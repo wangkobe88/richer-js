@@ -62,6 +62,8 @@ const POINT_TYPE_SHORT = {
   mm_early_sellpoint_block: '卖点早买',
   // P-20261222-0625-sellpoint-buy Round0d 卖点派发（active:false 试验期；短名 ≤4 全角宽）
   mm_early_sellpoint_famous: '卖点派发',
+    mm_early_sellpoint_peakcap: '卖点峰限',
+    early_sell_absorption_rebound: '承接反弹',
   // T363 做市币-后段做市（2026-12-17；滚动窗口版做市识别，针对发出后一段时间才形成做市形态的票）
   market_maker_late_pit:    '后段做市',
   late_pit_shakeout_reclaim: '波段坑位',

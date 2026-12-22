@@ -36,6 +36,8 @@ const MARKET_MAKER_BUY_TYPES = Object.freeze([
     'mm_early_sellpoint_block',
     'market_maker_late_pit',
     'mm_early_sellpoint_famous',
+    // Round0e E1：卖点峰限（派生自做市系；8→9）
+    'mm_early_sellpoint_peakcap',
 ]);
 const MARKET_MAKER_BUY_TYPE_SET = new Set(MARKET_MAKER_BUY_TYPES);
 

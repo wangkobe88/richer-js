@@ -50,9 +50,9 @@ const engineOpts = (policy) => {
 const viaReg = (policy, tf, extra = {}) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...engineOpts(policy), trendFactors: tf, ...extra });
 
 console.log('A. 常量 / 版本 / 注册');
-check('A1 版本 FP168 / PT312 / SPT8；阈值常量单一来源 75；臂函数导出', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP168');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT312');
+check('A1 版本 FP169 / PT314 / SPT8；阈值常量单一来源 75；臂函数导出', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP169');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT314');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.EPR_GMGN_CROWD_HIGH_THRESHOLD, 75);
   assert.strictEqual(typeof FP.armEprGmgnCrowdHigh, 'function');
@@ -139,7 +139,7 @@ check('C1 仅 early_pullback_hold_refined 激活；target policy 其它维度原
   });
   const on = R.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((t) => t.id);
   assert.deepStrictEqual(on, [ID]);
-  assert.strictEqual(R.POINT_TYPES.length, 21);
+  assert.strictEqual(R.POINT_TYPES.length, 23);
   for (const t of R.POINT_TYPES) {
     if (t.id === ID) continue;
     assert.ok(!((t.policy || {}).factorCheckArmActivate || []).includes(ARM), `${t.id} 不应激活 ${ARM}`);
@@ -253,7 +253,7 @@ console.log('F. BacktestEngine triggerOnly 路径回归');
     e._signalGateExcludedIds = () => null;
     e._premiseEnabled = false;
     e._buySignalThrottle = { admit: () => ({ ok: true }) };
-    e._classifyPointType = () => ({ type: ID, version: 'PT312', policy: TYPE.policy, snapshot: {} });
+    e._classifyPointType = () => ({ type: ID, version: 'PT314', policy: TYPE.policy, snapshot: {} });
     e._gateLayerUnified = true;
     e._gateLayerEvaluate = async (addr, gateToken, faState, signalId, strategy, fireFactors) => {
       calls.fireFactors = fireFactors;

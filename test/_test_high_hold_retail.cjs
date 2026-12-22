@@ -239,13 +239,13 @@ check('B1 条目存在 / active:false / label / 判据全文 / policy 全豁免+
   });
 });
 check('B2 版本 PT175（PT169=本臂名单参与子句；PT171=T319 续二 mm_early_confirm；PT175=删 T315/T321 休眠类型）+ assertPointTypesValid 过 FA 真键集', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT312');
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT314');
   assertPointTypesValid([...mkFA().getFactorKeys()]);
 });
 
 console.log('C. 排位锁');
-check('B3 因子门 FP168；high_hold_peak_dry 阈值 15（P-20261222-0400-hhr-peak-dry-rel15：恰线 15 拦 / 16 放）；policy 激活清单不变', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP168');
+check('B3 因子门 FP169；high_hold_peak_dry 阈值 15（P-20261222-0400-hhr-peak-dry-rel15：恰线 15 拦 / 16 放）；policy 激活清单不变', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP169');
   assert.strictEqual(FP.HIGH_HOLD_PEAK_DRY_MAX_REL_TRADES_60S, 15);
   assert.strictEqual(FP.armHighHoldPeakDry({ postPeakLiqPct: 8, athVsLaunchPct: 100, relTrades60s: 15 }).hit, true);
   assert.strictEqual(FP.armHighHoldPeakDry({ postPeakLiqPct: 8, athVsLaunchPct: 100, relTrades60s: 16 }).hit, false);
@@ -263,9 +263,10 @@ check('C1 排位：mm_early_confirm（T319 续二）→ unfired_low_activity →
   assert.strictEqual(ids[idx - 3], 'late_pit_shakeout_reclaim');
   assert.strictEqual(ids[idx - 4], 'mm_early_confirm');
   assert.strictEqual(ids[idx + 1], 'early_pullback_hold_refined');
-  assert.strictEqual(ids[idx + 2], 'normal');
+  assert.strictEqual(ids[idx + 2], 'early_sell_absorption_rebound');
+  assert.strictEqual(ids[idx + 3], 'normal');
   assert.strictEqual(ids[ids.length - (1)], 'normal');
-  assert.strictEqual(POINT_TYPES.length, 21); // T429 新增两类型 + T447 early_pullback_hold_refined + 卖点早买 + Round0d 卖点派发（不影响本类型相对排位）
+  assert.strictEqual(POINT_TYPES.length, 23); // T429 新增两类型 + T447 + 卖点早买 + Round0d famous + Round0e peakcap/absorption（不影响本类型相对排位）
 });
 check('C2 缺省有效阶梯不含本类型（对既有活跃类型零行为变化）', () => {
   const eff = effectivePointTypeActive(null);
@@ -453,19 +454,21 @@ check('E1 ★两层同文：注册表判据 ≡ 主包 P27 判据；无算术运
   assert.ok(!/[+\-*/]/.test(L27.condition), '判据不得含算术运算符');
   assert.strictEqual(validatePack(PACK_DEFINITION).valid, true);
 });
-check('E2 腿形状：买腿 15 条（P35 末位；P27 位置=倒数第十一位、P29 倒数第十、P31 倒数第九；P33+P34 倒数第四/第三、P28 倒数第二）/ pointType / first / cards 4 / signalGate', () => {
-  assert.strictEqual(PACK_DEFINITION.buyLegs.length, 15);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 11], L27);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 10].priority, 29);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 9].priority, 31);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 8].priority, 32);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 7].priority, 21);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 6].priority, 24);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 5].priority, 25);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 4].priority, 33);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 3].priority, 34);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 2].priority, 28);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 1].priority, 35);
+check('E2 腿形状：买腿 17 条（P27 倒数第十三、P29 倒数第十二、P31 倒数第十一；P33+P34 倒数第六/第五、P28 倒数第四、P35 倒数第三、Round0e P36/P37 末两位）/ pointType / first / cards 4 / signalGate', () => {
+  assert.strictEqual(PACK_DEFINITION.buyLegs.length, 17);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 13], L27);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 12].priority, 29);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 11].priority, 31);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 10].priority, 32);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 9].priority, 21);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 8].priority, 24);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 7].priority, 25);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 6].priority, 33);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 5].priority, 34);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 4].priority, 28);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 3].priority, 35);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 2].priority, 36);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 1].priority, 37);
   assert.strictEqual(L27.action, 'buy');
   assert.strictEqual(L27.pointType, ID);
   assert.strictEqual(L27.buyPhase, 'first');

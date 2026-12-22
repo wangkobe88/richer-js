@@ -33,7 +33,7 @@ let pass = 0, fail = 0;
 function ok(cond, name) {
     if (cond) { pass++; console.log('  ✓ ' + name); } else { fail++; console.error('  ✗ ' + name); }
 }
-const EXPECTED_TYPES = ['market_maker_rhythm_pit', 'mm_early_organic_momentum', 'high_momentum_cool_turnover', 'market_maker_regular_pit', 'mm_early_confirm', 'mm_early_sellpoint_block', 'market_maker_late_pit', 'mm_early_sellpoint_famous'];
+const EXPECTED_TYPES = ['market_maker_rhythm_pit', 'mm_early_organic_momentum', 'high_momentum_cool_turnover', 'market_maker_regular_pit', 'mm_early_confirm', 'mm_early_sellpoint_block', 'market_maker_late_pit', 'mm_early_sellpoint_famous', 'mm_early_sellpoint_peakcap'];
 const EXPECTED_COND = EXPECTED_TYPES.map((t) => `boughtByPointType == '${t}'`).join(' OR ');
 const EXPECTED_NOT = EXPECTED_TYPES.map((t) => `boughtByPointType != '${t}'`).join(' AND ');
 const ev = new ConditionEvaluator();
@@ -41,7 +41,7 @@ const leg = (id) => PACK.sellLegs.find((l) => l.id === id);
 
 console.log('A. 版本 + 做市买入类型清单（T440 当前在役做市系 6 类）');
 {
-    ok(R.POINT_TYPE_VERSION === 'PT312' && SPTR.SELL_POINT_TYPE_VERSION === 'SPT8', 'A1 版本 PT292 / SPT8');
+    ok(R.POINT_TYPE_VERSION === 'PT314' && SPTR.SELL_POINT_TYPE_VERSION === 'SPT8', 'A1 版本 PT292 / SPT8');
     ok(JSON.stringify([...MM.MARKET_MAKER_BUY_TYPES]) === JSON.stringify(EXPECTED_TYPES) && Object.isFrozen(MM.MARKET_MAKER_BUY_TYPES),
         'A2 清单 = 当前在役做市系 6 类（注册表顺序）：rhythm / mm_early_organic_momentum / high_momentum_cool_turnover / regular / mm_early_confirm / late_pit');
     ok(EXPECTED_TYPES.every((t) => MM.isMarketMakerBuyType(t)) && MM.isMarketMakerBuyType('market_maker_low_pit') === false
@@ -49,10 +49,10 @@ console.log('A. 版本 + 做市买入类型清单（T440 当前在役做市系 6
         && MM.isMarketMakerBuyType('normal') === false,
         'A3 新两类型纳入做市清单；已停用 low_pit / late_pit_shakeout_reclaim 移出；high_hold_retail（散户臂）/ normal 不算做市');
     ok(MM.marketMakerBuyTypeCondition() === EXPECTED_COND && MM.notMarketMakerBuyTypeCondition() === EXPECTED_NOT, 'A4 条件生成物逐字 = 新清单');
-    ok(EXPECTED_TYPES.filter((t) => t !== 'mm_early_sellpoint_block' && t !== 'mm_early_sellpoint_famous').every((t) => R.POINT_TYPES.some((x) => x.id === t && x.active === true)) && R.POINT_TYPES.find((x) => x.id === 'mm_early_sellpoint_block').active === false && R.POINT_TYPES.find((x) => x.id === 'mm_early_sellpoint_famous').active === false
+    ok(EXPECTED_TYPES.filter((t) => t !== 'mm_early_sellpoint_block' && t !== 'mm_early_sellpoint_famous' && t !== 'mm_early_sellpoint_peakcap').every((t) => R.POINT_TYPES.some((x) => x.id === t && x.active === true)) && R.POINT_TYPES.find((x) => x.id === 'mm_early_sellpoint_block').active === false && R.POINT_TYPES.find((x) => x.id === 'mm_early_sellpoint_famous').active === false && R.POINT_TYPES.find((x) => x.id === 'mm_early_sellpoint_peakcap').active === false
         && R.POINT_TYPES.find((x) => x.id === 'market_maker_low_pit').active === false
         && R.POINT_TYPES.find((x) => x.id === 'late_pit_shakeout_reclaim').active === false,
-        'A5 清单 8 类（两新卖点类型 active:false 试验期，其余 6 类缺省激活）；被移出的两类注册表留档 active:false');
+        'A5 清单 9 类（三卖点类型 active:false 试验期，其余 6 类缺省激活）；被移出的两类注册表留档 active:false');
 }
 
 console.log('B. 全卖侧条件同步新清单 + 老新类型行为差');
@@ -95,7 +95,7 @@ console.log('B. 全卖侧条件同步新清单 + 老新类型行为差');
         && ev.evaluate(mmA, { ...fA, boughtByPointType: 'market_maker_low_pit' }) === false
         && ev.evaluate(mmA, { ...fA, boughtByPointType: 'late_pit_shakeout_reclaim' }) === false
         && ev.evaluate(mmA, { ...fA, boughtByPointType: 'high_hold_retail' }) === false,
-        'B9 下跌止损做市豁免腿：只认当前 6 类做市臂（移出两类型 / HHR 不豁免）');
+        'B9 下跌止损做市豁免腿：只认当前 9 类做市臂（移出两类型 / HHR 不豁免）');
 }
 
 console.log('C. 下跌止损 A/B/F 各拆 5 腿（15 腿；原 3 腿移除）');

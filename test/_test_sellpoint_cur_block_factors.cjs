@@ -12,6 +12,9 @@
  *      缺 wallet 行 fail-open 0 / 无当前块 null / 块切换只读新块 / defer 乱序收敛 / 恰计一次 / 数值 0-1）
  *   E. full vs subset vs cheap Object.is 一致（含新键在 TRIGGER_CHEAP_KEYS / 子集清单内）
  *   F. FactorBuilder 自动透传 / getFactorKeys 自动收键 / 热路径字面量锁 / 新代码禁 Date.now
+ *   G. Round0e 新三键（prevBlockSellSharePct / prevBlockChgPct / sellStreakBlocks）：
+ *      rollover 结算 / carry-forward / 舍入 / 连续卖主块计数与重置 / 空块跳过 / 迟到旧块 /
+ *      defer 两阶段一致 / full·subset·cheap 逐键 Object.is 一致（peakMcapBnb 另有 _test_peak_mcap_factor.cjs）
  *
  * 用法：node test/_test_sellpoint_cur_block_factors.cjs
  */
@@ -516,6 +519,244 @@ check('F2 热路径锁：四键以普通键写入 _buildFactorMap 字面量（�
     assert.ok(!/Date\.now/.test(helperSrc), '新键写点/读点不得使用 Date.now（now 只走入参/状态）');
     assert.ok(helperSrc.includes('_curBlockSellBundleDump(state)'));
     assert.ok(helperSrc.includes('_curBlockPriceFactors(state)'));
+});
+
+
+// ─────────── G. Round0e 新三键（prevBlock* / sellStreakBlocks）───────────
+console.log('G. Round0e prevBlockSellSharePct / prevBlockChgPct / sellStreakBlocks');
+const R0E_BLOCK_KEYS = ['prevBlockSellSharePct', 'prevBlockChgPct', 'sellStreakBlocks'];
+const pickR0E = (f) => ({ prevBlockSellSharePct: f.prevBlockSellSharePct, prevBlockChgPct: f.prevBlockChgPct, sellStreakBlocks: f.sellStreakBlocks });
+function eqR0E(actual, expected, msg) {
+    for (const k of R0E_BLOCK_KEYS) {
+        assert.ok(Object.is(actual[k], expected[k]),
+            `${msg}: ${k} actual=${String(actual[k])} expected=${String(expected[k])}`);
+    }
+}
+
+check('G1 空态与首块：无上一闭合块 prev 两键 null / streak 0；块 rollover 在覆盖 _prevClosedBlkClose 前结算', () => {
+    const fa = newTokenFA();
+    let f = fa.buildFactorMap(TOKEN, nowOf(fa));
+    assert.strictEqual(f.prevBlockSellSharePct, null);
+    assert.strictEqual(f.prevBlockChgPct, null);
+    assert.strictEqual(f.sellStreakBlocks, 0);
+    const ce = new ConditionEvaluator();
+    assert.strictEqual(ce.evaluate('prevBlockSellSharePct >= 60', { prevBlockSellSharePct: f.prevBlockSellSharePct }), false);
+    assert.strictEqual(ce.evaluate('prevBlockChgPct <= -5', { prevBlockChgPct: f.prevBlockChgPct }), false);
+    assert.strictEqual(ce.evaluate('sellStreakBlocks >= 1', { sellStreakBlocks: f.sellStreakBlocks }), false);
+
+    // 块 100：首块，买 0.1 @1e-6（首块无前收 → 块级 prev 仍空）
+    feed(fa, [tick({ block_number: 100, trade_type: 'buy', price_bnb: 1e-6, bnb_amount: 0.1, log_index: 1 })]);
+    const st = fa._states.get(TOKEN);
+    assert.strictEqual(st._prevBlockStat, null, '当前块未闭合 → _prevBlockStat null');
+    f = fa.buildFactorMap(TOKEN, nowOf(fa));
+    eqR0E(pickR0E(f), { prevBlockSellSharePct: null, prevBlockChgPct: null, sellStreakBlocks: 0 }, '首块未闭合');
+
+    // 块 101 首 tick 触发块 100 结算：块 100 纯买 → share 0；无前收 → chg null；streak 0
+    feed(fa, [tick({ block_number: 101, trade_type: 'sell', price_bnb: 0.9e-6, bnb_amount: 0.3, log_index: 2, sender_address: '0xs1', trader_address: '0xs1' })]);
+    f = fa.buildFactorMap(TOKEN, nowOf(fa));
+    eqR0E(pickR0E(f), { prevBlockSellSharePct: 0, prevBlockChgPct: null, sellStreakBlocks: 0 }, '结算块 100');
+    assert.strictEqual(f.curBlockSellSharePct, 100, '当前块 101 不受 prev 结算影响');
+    // 块 101 继续：买 0.1 @0.95e-6 → 总 0.4 / 卖 0.3 → share 75；可靠收盘 0.95e-6
+    feed(fa, [tick({ block_number: 101, trade_type: 'buy', price_bnb: 0.95e-6, bnb_amount: 0.1, log_index: 3 })]);
+    f = fa.buildFactorMap(TOKEN, nowOf(fa));
+    assert.strictEqual(f.prevBlockSellSharePct, 0, '当前块内部 tick 不刷新 prevBlockStat');
+    assert.strictEqual(st._blkCur.relClose, 0.95e-6);
+});
+
+check('G2 连续卖主块计数（>=50 口径）与重置 / prevBlockChgPct 恰线舍入 / 当前块 close 前收', () => {
+    const fa = newTokenFA();
+    feed(fa, [
+        tick({ block_number: 100, trade_type: 'sell', price_bnb: 1e-6, bnb_amount: 0.2, log_index: 1, sender_address: '0xs1', trader_address: '0xs1' }),
+        tick({ block_number: 101, trade_type: 'sell', price_bnb: 0.9e-6, bnb_amount: 0.2, log_index: 2, sender_address: '0xs2', trader_address: '0xs2' }),
+    ]);
+    let f = fa.buildFactorMap(TOKEN, nowOf(fa));
+    eqR0E(pickR0E(f), { prevBlockSellSharePct: 100, prevBlockChgPct: null, sellStreakBlocks: 1 }, '块 100 结算 → 连续第 1 块（无前收 chg null）');
+    assert.strictEqual(f.curBlockChgPct, -10, '当前块 101 chg 使用同一块100收盘');
+
+    // 块 102 首 tick 结算块 101：prevShare 100；prevChg = (0.9/1 - 1)*100 = -10；streak 2
+    feed(fa, [tick({ block_number: 102, trade_type: 'buy', price_bnb: 1e-6, bnb_amount: 0.1, log_index: 3 })]);
+    f = fa.buildFactorMap(TOKEN, nowOf(fa));
+    eqR0E(pickR0E(f), { prevBlockSellSharePct: 100, prevBlockChgPct: -10, sellStreakBlocks: 2 }, '块 101 结算 → 连续第 2 块');
+    assert.strictEqual(f.curBlockChgPct, parseFloat(((1 / 0.9 - 1) * 100).toFixed(2)), '块 102 当前 chg 11.11');
+
+    // 块 103 首 tick 结算块 102：纯买 share 0 → streak 重置 0；prevChg = (1/0.9-1)*100 = 11.11
+    feed(fa, [tick({ block_number: 103, trade_type: 'sell', price_bnb: 0.95e-6, bnb_amount: 0.2, log_index: 4, sender_address: '0xs4', trader_address: '0xs4' })]);
+    f = fa.buildFactorMap(TOKEN, nowOf(fa));
+    eqR0E(pickR0E(f), { prevBlockSellSharePct: 0, prevBlockChgPct: parseFloat(((1 / 0.9 - 1) * 100).toFixed(2)), sellStreakBlocks: 0 }, '块 102 结算 → 重置');
+
+    // 恰 50% 算卖主块（>=50 口径），49.99% 不算
+    const faTh = newTokenFA();
+    feed(faTh, [
+        tick({ block_number: 100, trade_type: 'buy', price_bnb: 1e-6, bnb_amount: 0.5, log_index: 10 }),
+        tick({ block_number: 100, trade_type: 'sell', price_bnb: 1e-6, bnb_amount: 0.5, log_index: 11, sender_address: '0xs1', trader_address: '0xs1' }),
+        tick({ block_number: 101, trade_type: 'buy', price_bnb: 1e-6, bnb_amount: 0.5001, log_index: 12 }),
+        tick({ block_number: 101, trade_type: 'sell', price_bnb: 1e-6, bnb_amount: 0.4999, log_index: 13, sender_address: '0xs2', trader_address: '0xs2' }),
+    ]);
+    // 块 101 首 tick 结算块 100：share 恰 50 → streak 1；首块无前收 → chg null
+    f = faTh.buildFactorMap(TOKEN, nowOf(faTh));
+    assert.strictEqual(f.prevBlockSellSharePct, 50);
+    assert.strictEqual(f.prevBlockChgPct, null, '首块无前收 → null fail-closed');
+    assert.strictEqual(f.sellStreakBlocks, 1, '恰 50% 计入连续卖主块');
+    // 块 102 首 tick 结算块 101：share 49.99 → streak 重置 0
+    feed(faTh, [tick({ block_number: 102, trade_type: 'buy', price_bnb: 1e-6, bnb_amount: 0.1, log_index: 14 })]);
+    f = faTh.buildFactorMap(TOKEN, nowOf(faTh));
+    assert.strictEqual(f.prevBlockSellSharePct, 49.99);
+    assert.strictEqual(f.prevBlockChgPct, 0, '同价持平 0%');
+    assert.strictEqual(f.sellStreakBlocks, 0, '49.99% < 50 → 重置');
+    const faTh2 = newTokenFA();
+    feed(faTh2, [
+        tick({ block_number: 100, trade_type: 'buy', price_bnb: 1e-6, bnb_amount: 0.5, log_index: 15 }),
+        tick({ block_number: 100, trade_type: 'sell', price_bnb: 1e-6, bnb_amount: 0.5, log_index: 16, sender_address: '0xs1', trader_address: '0xs1' }),
+        tick({ block_number: 101, trade_type: 'buy', price_bnb: 1e-6, bnb_amount: 0.1, log_index: 17 }),
+    ]);
+    const fTh2 = faTh2.buildFactorMap(TOKEN, nowOf(faTh2));
+    assert.strictEqual(fTh2.prevBlockSellSharePct, 50);
+    assert.strictEqual(fTh2.sellStreakBlocks, 1, '恰 50% 计入连续卖主块');
+});
+
+check('G3 空块跳过（仅跳号无 tick 不重复计数）；旧块无可靠收盘 carry-forward prevChg=0；无前收 + 有收盘 → null', () => {
+    // 空块跳过：块 100 → 块 101 → 直接块 105（块 102/103/104 无 tick 不虚拟结算）
+    const fa = newTokenFA();
+    feed(fa, [
+        tick({ block_number: 100, trade_type: 'sell', price_bnb: 1e-6, bnb_amount: 0.2, log_index: 1, sender_address: '0xs1', trader_address: '0xs1' }),
+        tick({ block_number: 101, trade_type: 'sell', price_bnb: 1e-6, bnb_amount: 0.2, log_index: 2, sender_address: '0xs2', trader_address: '0xs2' }),
+    ]);
+    const st = fa._states.get(TOKEN);
+    assert.strictEqual(fa.buildFactorMap(TOKEN, nowOf(fa)).sellStreakBlocks, 1);
+    feed(fa, [tick({ block_number: 105, trade_type: 'buy', price_bnb: 1e-6, bnb_amount: 0.1, log_index: 3 })]);
+    const f = fa.buildFactorMap(TOKEN, nowOf(fa));
+    assert.strictEqual(st._prevBlockStat.bn, 101, 'prevBlockStat = 最近有 tick 的上一闭合块');
+    assert.strictEqual(f.prevBlockSellSharePct, 100);
+    assert.strictEqual(f.sellStreakBlocks, 2, '只结算块 101 一次（空块 102/103/104 不计）');
+
+    // 旧块仅尘 tick（无可靠收盘）：流量照计 share=100；closingClose carry 更早收盘 → prevChg=0
+    const faCf = newTokenFA();
+    feed(faCf, [
+        tick({ block_number: 100, trade_type: 'buy', price_bnb: 1e-6, bnb_amount: 0.1, log_index: 10 }),
+        tick({ block_number: 101, trade_type: 'sell', price_bnb: 0.5e-6, bnb_amount: 0.0015, log_index: 11, sender_address: '0xsd', trader_address: '0xsd' }),
+        tick({ block_number: 102, trade_type: 'buy', price_bnb: 1.05e-6, bnb_amount: 0.1, log_index: 12 }),
+    ]);
+    const fcf = faCf.buildFactorMap(TOKEN, nowOf(faCf));
+    assert.strictEqual(fcf.prevBlockSellSharePct, 100, '尘 tick 流量照计');
+    assert.strictEqual(fcf.prevBlockChgPct, 0, '块 101 无可靠收盘 → carry 块 100 收盘 1e-6，对旧前收 1e-6 → 0%');
+    assert.strictEqual(fcf.sellStreakBlocks, 1);
+    assert.strictEqual(fcf.curBlockChgPct, 5, '块 102 当前 chg 对比 carry 收盘 1e-6');
+
+    // 首块只有尘 tick（无收盘/无前收）→ 结算 prevChg null；下一块有可靠收盘后作为前收
+    const faN = newTokenFA();
+    feed(faN, [
+        tick({ block_number: 100, trade_type: 'sell', price_bnb: 0.5e-6, bnb_amount: 0.0015, log_index: 20, sender_address: '0xsd', trader_address: '0xsd' }),
+        tick({ block_number: 101, trade_type: 'buy', price_bnb: 1e-6, bnb_amount: 0.1, log_index: 21 }),
+    ]);
+    let fN = faN.buildFactorMap(TOKEN, nowOf(faN));
+    assert.strictEqual(fN.prevBlockSellSharePct, 100, '块 100 只有尘 tick 卖 → share 100');
+    assert.strictEqual(fN.prevBlockChgPct, null, '无前收 ∧ 无收盘 → null fail-closed');
+    assert.strictEqual(fN.sellStreakBlocks, 1);
+    feed(faN, [tick({ block_number: 102, trade_type: 'buy', price_bnb: 1.1e-6, bnb_amount: 0.1, log_index: 22 })]);
+    fN = faN.buildFactorMap(TOKEN, nowOf(faN));
+    assert.strictEqual(fN.prevBlockSellSharePct, 0, '块 101 纯买');
+    assert.strictEqual(fN.prevBlockChgPct, null, '块 100 无收盘 → 块 101 结算仍无前收 null（不冒充）');
+    assert.strictEqual(fN.sellStreakBlocks, 0, '块 101 纯买 → 重置');
+    // 块 102 有可靠收盘 1.1e-6 并成为下一块前收 → 块 103 结算时 prevChg 10%
+    feed(faN, [tick({ block_number: 103, trade_type: 'buy', price_bnb: 1.1e-6, bnb_amount: 0.1, log_index: 23 })]);
+    fN = faN.buildFactorMap(TOKEN, nowOf(faN));
+    assert.strictEqual(fN.prevBlockChgPct, 10, '(1.1/1.0 - 1)*100 = 10（块 101 收盘作前收）');
+});
+
+check('G4 迟到旧块不改 prev 状态；defer 两阶段（价格段 + 钱包段乱序回推）≡ 直推', () => {
+    const fa = newTokenFA();
+    feed(fa, [
+        tick({ block_number: 100, trade_type: 'sell', price_bnb: 1e-6, bnb_amount: 0.2, log_index: 1, sender_address: '0xs1', trader_address: '0xs1' }),
+        tick({ block_number: 101, trade_type: 'sell', price_bnb: 0.9e-6, bnb_amount: 0.2, log_index: 2, sender_address: '0xs2', trader_address: '0xs2' }),
+        tick({ block_number: 102, trade_type: 'buy', price_bnb: 0.95e-6, bnb_amount: 0.1, log_index: 3 }),
+    ]);
+    const before = fa.buildFactorMap(TOKEN, nowOf(fa));
+    feed(fa, [
+        tick({ block_number: 100, trade_type: 'sell', price_bnb: 0.2e-6, bnb_amount: 0.5, log_index: 50, sender_address: '0xlate', trader_address: '0xlate' }),
+        tick({ block_number: 101, trade_type: 'sell', price_bnb: 0.2e-6, bnb_amount: 0.5, log_index: 51, sender_address: '0xlate2', trader_address: '0xlate2' }),
+    ]);
+    const after = fa.buildFactorMap(TOKEN, nowOf(fa));
+    eqR0E(pickR0E(after), pickR0E(before), '迟到旧块不改变 prev 三键');
+    eq4({ curBlockChgPct: after.curBlockChgPct, curBlockTotalBnb: after.curBlockTotalBnb, curBlockSellSharePct: after.curBlockSellSharePct, curBlockSellBundleDump: after.curBlockSellBundleDump },
+        { curBlockChgPct: before.curBlockChgPct, curBlockTotalBnb: before.curBlockTotalBnb, curBlockSellSharePct: before.curBlockSellSharePct, curBlockSellBundleDump: before.curBlockSellBundleDump }, '迟到旧块不改变当前块');
+
+    const rows = seqTicks();
+    const direct = newTokenFA();
+    const defer = newTokenFA();
+    feed(direct, rows);
+    for (const t of rows) defer.processTick(t, { deferWallet: true, emitFactors: false });
+    for (const t of [...rows].reverse()) defer.applyWalletTick(t, { emitFactors: false });
+    const now = nowOf(direct);
+    const fd = direct.buildFactorMap(TOKEN, now);
+    const ff = defer.buildFactorMap(TOKEN, now);
+    eqR0E(pickR0E(ff), pickR0E(fd), 'defer 乱序回推 ≡ 直推（prev 三键）');
+    assert.strictEqual(fd.prevBlockSellSharePct, 50, '样本块 101 卖 0.2 / 总 0.4 = 50%');
+    assert.strictEqual(fd.prevBlockChgPct, parseFloat(((0.92 / 0.98 - 1) * 100).toFixed(2)), '样本 prevChg 非平凡');
+    assert.strictEqual(fd.sellStreakBlocks, 2, '块 100 卖 83.33% + 块 101 卖 50% → 连续 2');
+});
+
+check('G5 full / subset / cheap 三路径新键逐键 Object.is 一致（非平凡 + 空态 0/null）；清单与字面量/无 Date.now 源码锁', () => {
+    const fa = newTokenFA();
+    feed(fa, seqTicks());
+    const now = nowOf(fa);
+    const allKeys = ['peakMcapBnb', 'prevBlockSellSharePct', 'prevBlockChgPct', 'sellStreakBlocks'];
+    const full = fa.buildFactorMap(TOKEN, now);
+    const subset = fa.buildTriggerFactorMap(TOKEN, now, allKeys);
+    const cheap = fa.buildTriggerFactorMap(TOKEN, now, new Set(FA.TRIGGER_CHEAP_KEYS));
+    for (const k of allKeys) {
+        assert.ok(Object.prototype.hasOwnProperty.call(full, k), `full 缺 ${k}`);
+        assert.ok(Object.prototype.hasOwnProperty.call(subset, k), `subset 缺 ${k}`);
+        assert.ok(Object.prototype.hasOwnProperty.call(cheap, k), `cheap 缺 ${k}`);
+        assert.ok(Object.is(full[k], subset[k]), `full≠subset ${k}: ${String(full[k])} vs ${String(subset[k])}`);
+        assert.ok(Object.is(full[k], cheap[k]), `full≠cheap ${k}: ${String(full[k])} vs ${String(cheap[k])}`);
+        assert.ok(FA.TRIGGER_CHEAP_KEYS.includes(k), `TRIGGER_CHEAP_KEYS 缺 ${k}`);
+    }
+    assert.ok(full.peakMcapBnb > 0 && full.prevBlockSellSharePct !== null && full.prevBlockChgPct !== null && full.sellStreakBlocks === 2,
+        '样本新键非平凡');
+    const fa0 = newTokenFA();
+    const f0 = fa0.buildFactorMap(TOKEN, now);
+    const s0 = fa0.buildTriggerFactorMap(TOKEN, now, allKeys);
+    const c0 = fa0.buildTriggerFactorMap(TOKEN, now, new Set(FA.TRIGGER_CHEAP_KEYS));
+    for (const k of allKeys) {
+        assert.ok(Object.is(f0[k], s0[k]), `空态 full≠subset ${k}`);
+        assert.ok(Object.is(f0[k], c0[k]), `空态 full≠cheap ${k}`);
+    }
+    assert.strictEqual(f0.sellStreakBlocks, 0, '空态 sellStreakBlocks 有证据零值 0（非 null）');
+    assert.strictEqual(f0.prevBlockSellSharePct, null);
+    assert.strictEqual(f0.prevBlockChgPct, null);
+    // FactorBuilder 时序快照自动透传（值/0/null 原样）
+    const snapSample = buildFactorValuesForTimeSeries({
+        peakMcapBnb: full.peakMcapBnb, prevBlockSellSharePct: full.prevBlockSellSharePct,
+        prevBlockChgPct: full.prevBlockChgPct, sellStreakBlocks: full.sellStreakBlocks,
+    });
+    for (const k of allKeys) assert.strictEqual(snapSample[k], full[k], `FactorBuilder 透传 ${k}`);
+    const snapEmpty = buildFactorValuesForTimeSeries({
+        peakMcapBnb: null, prevBlockSellSharePct: null, prevBlockChgPct: null, sellStreakBlocks: 0,
+    });
+    assert.strictEqual(snapEmpty.peakMcapBnb, null);
+    assert.strictEqual(snapEmpty.prevBlockSellSharePct, null);
+    assert.strictEqual(snapEmpty.prevBlockChgPct, null);
+    assert.strictEqual(snapEmpty.sellStreakBlocks, 0);
+
+    const src = fs.readFileSync(FA_PATH, 'utf8');
+    const fast0 = src.indexOf('const _SUBSET_FAST_KEY_LIST = [');
+    const fast1 = src.indexOf('];', fast0);
+    const fastBlock = src.slice(fast0, fast1);
+    for (const k of allKeys) assert.ok(fastBlock.includes(`'${k}'`), `_SUBSET_FAST_KEY_LIST 缺 ${k}`);
+    const mapStart = src.indexOf('    _buildFactorMap(state, now, opts = null) {');
+    const litStart = src.indexOf('        const factors = {', mapStart);
+    const litEnd = src.indexOf('\n        };', litStart);
+    const literal = src.slice(litStart, litEnd);
+    for (const k of allKeys) assert.ok(literal.includes(`${k}: `), `因子表字面量缺普通键 ${k}`);
+    assert.ok(!/\.\.\./.test(literal), '因子表字面量不得出现对象展开');
+    // 新 helper 写点/读点区禁 Date.now（_updateCurBlockTick 至 T443 注释前）
+    const h0 = src.indexOf('    _updateCurBlockTick(state, blockNumber, isBuy, bnbAmount, ts) {');
+    const h1 = src.indexOf('T443 入场后小额捆绑砸盘读点', h0);
+    const helperSrc = src.slice(h0, h1);
+    assert.ok(h0 > 0 && h1 > h0);
+    assert.ok(!/Date\.now/.test(helperSrc), 'Round0e 新写点/读点不得使用 Date.now');
+    assert.ok(helperSrc.includes('_prevBlockPriceFactors(state)'));
+    assert.ok(helperSrc.includes('_peakMcapFactor(state)'));
 });
 
 console.log(`\n_test_sellpoint_cur_block_factors: ${pass} passed, ${fail} failed`);

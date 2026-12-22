@@ -39,8 +39,8 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAll
 
 console.log('A. 纯函数真值表 + 版本与注册');
 check('A1 版本 FP150 / PT287；常量 9；显式激活臂集/门码表/类别/确认帧补门不跳过', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP168');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT312');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP169');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT314');
   assert.strictEqual(FP.MM_EARLY_REAL_HOLDERS_THIN_MAX, 9);
   assert.strictEqual(typeof FP.armMmEarlyRealHoldersThin, 'function');
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -66,7 +66,7 @@ check('B1 仅 mm_early_confirm 激活（末位）；普通做市/强势/低位/�
   assert.strictEqual(pol(EARLY_ID).factorCheckArmActivate.slice(-13)[0], ARM);
   assert.strictEqual(pol(EARLY_ID).factorCheckArmActivate.length, 34);
   assert.strictEqual(pol(EARLY_ID).factorCheckArmActivate.filter((a) => a === ARM).length, 1);
-  assert.deepStrictEqual(pol('mm_early_sellpoint_block').factorCheckArmActivate, [], 'PT312：卖点早买空 FP 臂不激活本臂');
+  assert.deepStrictEqual(pol('mm_early_sellpoint_block').factorCheckArmActivate, [], 'PT314：卖点早买空 FP 臂不激活本臂');
   for (const t of PTR.POINT_TYPES) {
     if (t.id === EARLY_ID) continue;
     assert.ok(!((t.policy || {}).factorCheckArmActivate || []).includes(ARM), `${t.id} 不应激活`);
@@ -118,7 +118,7 @@ check('C2 门行 label / value / line / category；缺席值如实「—」；�
 console.log('D. 接线源码锁');
 check('D1 因子门源码：臂函数 / 评估调用 / onlyHits / buildFactorGates / 门行 / 导出', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP168';") && fp.includes('T430'));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP169';") && fp.includes('T430'));
   assert.ok(fp.includes('function armMmEarlyRealHoldersThin(tf)'));
   assert.ok(fp.includes("const mmEarlyRealHoldersThin = evalArm('mm_early_real_holders_thin', () => armMmEarlyRealHoldersThin(opts.trendFactors || null));"));
   assert.ok(fp.includes('...mmEarlyRealHoldersThinCode, ...highHoldSellTickHeavyCode, ...highHoldAct90HeavyCode, ...mmRegBlkNetBuyWeakCode, ...mmRegAct15sOverheatedCode, ...mmRegPostGapBuyThinCode, ...mmEarlyWaveCrowdCode, ...mmEarlyFirstBlockPumpCode, ...mmEarlyWeakMomentumCode, ...mmEarlyNeverDippedFloorCode, ...mmEarlyLowBlockNetBuyCode, ...mmEarlyHoldersCrowdedCode, ...highHoldAnchorWhaleBuyCode, ...mmLateWeakReboundPitCode, ...highHoldNetBuyNegativeCode, ...mmEarlyPostPeakLiqHighCode, ...mmEarlyMicroBundleSingleCode, ...mmRegEffectiveBuyersThinCode, ...mmEarlyBlockLiqUniformCode, ...mmEarlyFirstBlockShareHighCode, ...highHoldSybilClusterOverhangCode, ...highHoldBlockLiquidityHeavyCode, ...highHoldBurstWaveSellHeavyCode, ...mmEarlyAgeSinceFirstBigBuyRecentCode, ...mmEarlySameWalletRoundtripCode, ...mmEarlyHugeBlockBuyCode, ...mmSmallBundleShareHighCode, ...mmPostPeakSmallBuyDominantCode, ...eprGmgnCrowdHighCode, ...eprLaunchBelow140Code, ...eprLaunchAbove240Code, ...eprLifetimeVolumeHighCode, ...eprFirstBlockPumpCode, ...mmRegLaunchBundleClusterDomCode, ...highHoldLaunchBigBuyThinCode, ...highHoldRiseConcentrationLowCode, ...hmctSybilClusterThinCode, ...hmctChg30OverextendedCode];'));
@@ -129,7 +129,7 @@ check('D1 因子门源码：臂函数 / 评估调用 / onlyHits / buildFactorGat
   assert.ok(fp.includes("'mm_machine_net_buy_heavy', 'mm_early_real_holders_thin', 'high_hold_sell_tick_heavy', 'high_hold_act90_heavy', 'mm_reg_blk_net_buy_weak', 'mm_reg_act15s_overheated', 'mm_reg_post_gap_buy_thin', 'mm_early_wave_crowd', 'mm_early_first_block_pump', 'mm_early_weak_momentum', 'mm_early_never_dipped_floor', 'mm_early_low_block_net_buy', 'mm_early_holders_crowded', 'high_hold_anchor_whale_buy', 'mm_late_weak_rebound_pit', 'high_hold_net_buy_negative', 'mm_early_post_peak_liq_high', 'mm_early_micro_bundle_single', 'mm_reg_effective_buyers_thin', 'mm_early_block_liq_uniform', 'mm_early_first_block_share_high', 'high_hold_sybil_cluster_overhang', 'high_hold_block_liquidity_heavy', 'high_hold_burst_wave_sell_heavy', 'mm_early_age_since_first_big_buy_recent', 'mm_early_same_wallet_roundtrip', 'mm_early_huge_block_buy', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant', 'epr_gmgn_crowd_high', 'epr_launch_below_140', 'epr_launch_above_240', 'epr_lifetime_volume_high', 'epr_first_block_pump', 'mm_reg_launch_bundle_cluster_dom', 'high_hold_launch_big_buy_thin', 'high_hold_rise_concentration_low', 'hmct_sybil_cluster_thin', 'hmct_chg30_overextended']);"));
   assert.ok(fp.includes('MM_EARLY_REAL_HOLDERS_THIN_MAX, armMmEarlyRealHoldersThin,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT312';/.test(rsrc) && /T430/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT314';/.test(rsrc) && /T430/.test(rsrc));
   assert.ok(rsrc.includes("'mm_holder_fast_drawdown_rebound', 'mm_early_real_holders_thin', 'mm_early_wave_crowd', 'mm_early_first_block_pump', 'mm_early_weak_momentum', 'mm_early_never_dipped_floor', 'mm_early_low_block_net_buy', 'mm_early_holders_crowded', 'mm_early_post_peak_liq_high', 'mm_early_block_liq_uniform', 'mm_early_age_since_first_big_buy_recent', 'mm_early_same_wallet_roundtrip', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant'],"));});
 
 console.log(`\n_test_mm_early_real_holders_thin_arm: ${pass} passed, ${fail} failed`);

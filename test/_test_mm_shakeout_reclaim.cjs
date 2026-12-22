@@ -112,9 +112,9 @@ check('A4 子集快速路径与完整路径逐键对拍 + getFactorKeys/FactorBu
 console.log('B. 注册表：late_pit [120,450) 形态16条 + 候选类型（结构核心10 ∧ 坑位反弹，active:true）');
 const LATE = POINT_TYPES.find((t) => t.id === LATE_ID);
 const CAND = POINT_TYPES.find((t) => t.id === CAND_ID);
-check('B1 PT280 / 20 类型（T429 新两类型 + T447 + 卖点早买）/ late_pit [120,450) 形态16条判据 / policy 不变', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT312');
-  assert.strictEqual(POINT_TYPES.length, 21);
+check('B1 PT314 / 23 类型（T429 新两类型 + T447 + 卖点早买/famous/peakcap + 承接反弹）/ late_pit [120,450) 形态16条判据 / policy 不变', () => {
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT314');
+  assert.strictEqual(POINT_TYPES.length, 23);
   assert.ok(!POINT_TYPES.some((t) => t.id === 'high_cap_dip_bounce'));
   assert.strictEqual(LATE.active, true);
   assert.strictEqual(LATE.condition, LATE_COND);
@@ -181,16 +181,18 @@ check('B3 分类端到端：候选缺省激活且坑位确认成立优先；候�
 console.log('C. 两层同文 + 专属卖腿 dipBounceExit');
 const P31 = PACK_DEFINITION.buyLegs.find((l) => l.priority === 31);
 const P32 = PACK_DEFINITION.buyLegs.find((l) => l.priority === 32);
-check('C1 P31=旧 late_pit 判据/gate 3次30s；P32=候选判据/gate 6次60s；买 15 腿 P32 index7（Round0d P35 末位）；validatePack', () => {
-  assert.strictEqual(PACK_DEFINITION.buyLegs.length, 15);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 8], P32);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 7].priority, 21);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 6].priority, 24);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 5].priority, 25);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 4].priority, 33);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 3].priority, 34);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 2].priority, 28);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 1].priority, 35);
+check('C1 P31=旧 late_pit 判据/gate 3次30s；P32=候选判据/gate 6次60s；买 17 腿 P32 index7（Round0e P36/P37 末两位）；validatePack', () => {
+  assert.strictEqual(PACK_DEFINITION.buyLegs.length, 17);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 10], P32);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 9].priority, 21);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 8].priority, 24);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 7].priority, 25);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 6].priority, 33);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 5].priority, 34);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 4].priority, 28);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 3].priority, 35);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 2].priority, 36);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 1].priority, 37);
   assert.strictEqual(P31.condition, LATE.condition);
   assert.deepStrictEqual(P31.signalGate, { maxTriggers: 3, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'], triggerCooldownSec: 30 });
   assert.strictEqual(P32.pointType, CAND_ID);

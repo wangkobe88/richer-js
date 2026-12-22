@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// P-20261222-0400-reg-launch-bundle 普通做市币新增显式激活臂 mm_reg_launch_bundle_cluster_dom（FP168 / PT312）零 DB 零网络单测
+// P-20261222-0400-reg-launch-bundle 普通做市币新增显式激活臂 mm_reg_launch_bundle_cluster_dom（FP169 / PT314）零 DB 零网络单测
 //
 // 判据 = FA 既有键 launchBundleClusterSharePct >= 25.2
 //   （出生窗（首 tick 起 90s）内金额最大「同块首买簇」买入 BNB ÷ 出生窗总买入 BNB ×100；
@@ -54,9 +54,9 @@ const row = (r, id = ARM) => r.gates.find((g) => g.id === id);
 const triple = (r, id = ARM) => { const g = row(r, id); return [g.hit, g.activated, g.blocked]; };
 
 console.log('A. 版本 / 常量 / 注册 / 真值表');
-check('A1 版本 FP168 / PT312 / SPT8；阈值常量 25.2；臂函数导出；显式激活臂集与 GATE_ARM_CODES 末位', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP168');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT312');
+check('A1 版本 FP169 / PT314 / SPT8；阈值常量 25.2；臂函数导出；显式激活臂集与 GATE_ARM_CODES 末位', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP169');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT314');
   const SPTR = require(path.join(ROOT, 'src/market-analysis/sell-point-type-router.js'));
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.MM_REG_LAUNCH_BUNDLE_CLUSTER_DOM_MIN_PCT, 25.2);
@@ -126,7 +126,7 @@ check('B1 仅 market_maker_regular_pit 激活：regular policy 末位追加；�
     if (t.id === TYPE_ID) continue;
     assert.ok(!((t.policy && t.policy.factorCheckArmActivate) || []).includes(ARM), `${t.id} 不得激活本臂`);
   }
-  assert.strictEqual(R.POINT_TYPES.length, 21);
+  assert.strictEqual(R.POINT_TYPES.length, 23);
 });
 check('B2 非激活类型命中条件也不拦（门行未激活/裁剪时不落）；全臂链默认路径命中只展示不拦', () => {
   const early = R.POINT_TYPES.find((t) => t.id === 'mm_early_confirm');
@@ -216,7 +216,7 @@ check('D2 信号页类别镜像与模板版本 ?v=517', () => {
 });
 check('D3 源码接线：因子门臂函数/常量/evalArm/onlyHits/buildFactorGates/门行/类别/导出；router 仅 regular policy 1 处', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP168';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP169';"));
   assert.ok(fp.includes('const MM_REG_LAUNCH_BUNDLE_CLUSTER_DOM_MIN_PCT = 25.2;'));
   assert.ok(fp.includes('function armMmRegLaunchBundleClusterDom(tf)'));
   assert.ok(fp.includes("const mmRegLaunchBundleClusterDom = evalArm('mm_reg_launch_bundle_cluster_dom', () => armMmRegLaunchBundleClusterDom(opts.trendFactors || null));"));
@@ -229,7 +229,7 @@ check('D3 源码接线：因子门臂函数/常量/evalArm/onlyHits/buildFactorG
   assert.ok(fp.includes("MM_REG_LAUNCH_BUNDLE_CLUSTER_DOM_MIN_PCT, armMmRegLaunchBundleClusterDom,"));
   assert.ok(fp.includes("'epr_first_block_pump', 'mm_reg_launch_bundle_cluster_dom', 'high_hold_launch_big_buy_thin', 'high_hold_rise_concentration_low', 'hmct_sybil_cluster_thin', 'hmct_chg30_overextended']);"));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT312';"));
+  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT314';"));
   assert.ok(rsrc.includes("'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant', 'mm_reg_launch_bundle_cluster_dom'],"));
   const codeOnly = rsrc.replace(/\/\/.*$/gm, '');
   assert.strictEqual((codeOnly.match(/'mm_reg_launch_bundle_cluster_dom'/g) || []).length, 1, '注册表代码仅 regular policy 1 处');
