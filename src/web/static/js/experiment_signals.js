@@ -222,6 +222,7 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   epr_launch_below_140: 'entry', // P-20261222-0043 early_pullback_hold_refined band140·较发行价涨幅过低（currentVsLaunchPct<140；点位形态；显式激活，仅 early_pullback_hold_refined）
   epr_launch_above_240: 'entry', // P-20261222-0230 early_pullback_hold_refined ub240·较发行价涨幅过高（currentVsLaunchPct>240；点位形态；显式激活，仅 early_pullback_hold_refined）
   epr_lifetime_volume_high: 'liquidity', // P-20261222-0006 early_pullback_hold_refined 第 3 轮·买入前全史交易总额过高（lifetimeTradeVolumeBnb>=30；活跃度流动性；显式激活，仅 early_pullback_hold_refined）
+  high_hold_rise_concentration_low: 'entry', // P-20261222-0400 高点站住臂·上涨腿涨幅分散（多桶慢爬）（riseConcentrationEndPct<=50.1；点位形态；显式激活，仅 high_hold_retail）
   market_newborn_hot: 'liquidity', // T339 持续上涨臂·市场过热新币过多（持续上涨 / 聪明钱持续上涨 / 疑似弱庄激活）
   high_hold_thin_roundtrip: 'anti_cheat', // T344 高点站住臂·原数往返微单撑线（仅 high_hold_retail 激活）
   high_hold_thin_turnover: 'liquidity', // T344 高点站住臂·高市值低换手空心（仅 high_hold_retail 激活）
