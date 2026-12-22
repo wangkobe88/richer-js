@@ -39,6 +39,8 @@ const ARM_C1 = 'epr_gmgn_crowd_high';
 const ARM_LOW = 'epr_launch_below_140';
 const ARM_HIGH = 'epr_launch_above_240';
 const ARMS4 = [ARM_C1, ARM_LOW, ARM_HIGH, ARM];
+const ARM_FB = 'epr_first_block_pump';
+const ARMS5 = [...ARMS4, ARM_FB];
 const KEY = 'lifetimeTradeVolumeBnb';
 const ID = 'early_pullback_hold_refined';
 const TYPE = R.POINT_TYPES.find((t) => t.id === ID);
@@ -55,32 +57,35 @@ const engineOpts = (policy) => {
 const viaReg = (policy, tf, extra = {}) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...engineOpts(policy), trendFactors: tf, ...extra });
 
 console.log('A. 常量 / 版本 / 注册');
-check('A1 版本 FP160 / PT302 / SPT8；阈值常量单一来源 30；臂函数导出', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP160');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT302');
+check('A1 版本 FP161 / PT303 / SPT8；阈值常量单一来源 30；臂函数导出', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP161');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT303');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.EPR_LIFETIME_VOLUME_HIGH_THRESHOLD, 30);
   assert.strictEqual(typeof FP.armEprLifetimeVolumeHigh, 'function');
 });
 check('A2 注册末位：ACTIVATION_ONLY_ARM_CODES 末位 / GATE_ARM_CODES 末位 / 键值单码 / 类别 liquidity', () => {
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-1)[0], ARM);
-  assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-4), ARMS4);
-  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 94);
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-1)[0], ARM_FB);
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-2)[0], ARM);
+  assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-5), ARMS5);
+  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 95);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 96);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-1)[0], ARM);
-  assert.deepStrictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-4), ARMS4);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 97);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-1)[0], ARM_FB);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-2)[0], ARM);
+  assert.deepStrictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-5), ARMS5);
   assert.strictEqual(FP.factorGateCategory(ARM), 'liquidity');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'liquidity');
 });
 check('A3 门行末位与形状：id/label/value/line/hit/category', () => {
   const r = viaReg(TYPE.policy, { [KEY]: 30 });
   const ids = r.gates.map((g) => g.id);
-  assert.strictEqual(ids[ids.length - 1], ARM);
-  assert.strictEqual(ids[ids.length - 2], ARM_HIGH);
-  assert.strictEqual(ids[ids.length - 3], ARM_LOW);
-  assert.strictEqual(ids[ids.length - 4], ARM_C1);
+  assert.strictEqual(ids[ids.length - 1], ARM_FB);
+  assert.strictEqual(ids[ids.length - 2], ARM);
+  assert.strictEqual(ids[ids.length - 3], ARM_HIGH);
+  assert.strictEqual(ids[ids.length - 4], ARM_LOW);
+  assert.strictEqual(ids[ids.length - 5], ARM_C1);
   const g = row(r);
   assert.strictEqual(g.label, '活跃度·买入前全史交易总额过高（>=30 BNB）');
   assert.strictEqual(g.value, 30);
@@ -127,36 +132,38 @@ check('B2 fail-open：null / undefined / NaN / Infinity / -Infinity / 字符串 
     assert.strictEqual(row(ev).value, null);
   }
   const direct = FP.buildFactorGates({ famous: { trace: {}, reason: null } });
-  const last = direct[direct.length - 1];
+  const last = direct[direct.length - 2];
   assert.strictEqual(last.id, ARM);
+  assert.strictEqual(direct[direct.length - 1].id, ARM_FB);
   assert.strictEqual(last.value, null);
   assert.strictEqual(last.hit, false);
   const directHit = FP.buildFactorGates({ famous: { trace: {}, reason: null }, trendFactors: { [KEY]: 30 } });
-  assert.strictEqual(directHit[directHit.length - 1].id, ARM);
-  assert.strictEqual(directHit[directHit.length - 1].value, 30);
-  assert.strictEqual(directHit[directHit.length - 1].hit, true);
+  assert.strictEqual(directHit[directHit.length - 2].id, ARM);
+  assert.strictEqual(directHit[directHit.length - 1].id, ARM_FB);
+  assert.strictEqual(directHit[directHit.length - 2].value, 30);
+  assert.strictEqual(directHit[directHit.length - 2].hit, true);
 });
 
 console.log('C. 激活范围（仅 target policy）');
 check('C1 仅 early_pullback_hold_refined 激活精确四臂顺序；target policy 其它维度原样；其余 18 类型零变化', () => {
   assert.deepStrictEqual(TYPE.policy, {
     factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly',
-    factorCheckArmActivate: ARMS4,
+    factorCheckArmActivate: ARMS5,
   });
-  for (const arm of ARMS4) {
+  for (const arm of ARMS5) {
     const on = R.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(arm)).map((t) => t.id);
     assert.deepStrictEqual(on, [ID], `arm ${arm} 仅 target 激活`);
   }
   assert.strictEqual(R.POINT_TYPES.length, 19);
   for (const t of R.POINT_TYPES) {
     if (t.id === ID) continue;
-    for (const arm of ARMS4) {
+    for (const arm of ARMS5) {
       assert.ok(!((t.policy || {}).factorCheckArmActivate || []).includes(arm), `${t.id} 不应激活 ${arm}`);
     }
   }
   const act = GL.resolveGateActivation(TYPE.policy);
   assert.strictEqual(act.fp, 'skip');
-  assert.deepStrictEqual(act.fpActiveArms, ARMS4);
+  assert.deepStrictEqual(act.fpActiveArms, ARMS5);
   assert.strictEqual(act.af, 'pass');
   assert.strictEqual(act.cheat, 'skip');
   assert.strictEqual(act.bp, 'stuffingOnly');
@@ -180,19 +187,19 @@ check('D1 armed allow + pruneInactiveArms：30/100 拒 reason=ARM；仅本类型
   for (const v of [30, 100]) {
     const hit = FP.evaluateFactorPreBuy(cleanSnapshot(), { ...opts, trendFactors: { [KEY]: v } });
     assert.deepStrictEqual([hit.pass, hit.reason, hit.arms], [false, ARM, [ARM]], `v=${v}`);
-    assert.strictEqual(hit.gates.length, 4);
-    assert.deepStrictEqual(hit.gates.map((g) => g.id), ARMS4);
-    assert.deepStrictEqual(hit.gates.map((g) => g.blocked), [false, false, false, true]);
+    assert.strictEqual(hit.gates.length, 5);
+    assert.deepStrictEqual(hit.gates.map((g) => g.id), ARMS5);
+    assert.deepStrictEqual(hit.gates.map((g) => g.blocked), [false, false, false, true, false]);
     assert.deepStrictEqual(hit.rawHits, [ARM]);
   }
   const passEv = FP.evaluateFactorPreBuy(cleanSnapshot(), { ...opts, trendFactors: { [KEY]: 29.99 } });
   assert.deepStrictEqual([passEv.pass, passEv.reason], [true, null]);
-  assert.strictEqual(passEv.gates.length, 4);
-  assert.deepStrictEqual(passEv.gates.map((g) => g.blocked), [false, false, false, false]);
+  assert.strictEqual(passEv.gates.length, 5);
+  assert.deepStrictEqual(passEv.gates.map((g) => g.blocked), [false, false, false, false, false]);
   const missing = FP.evaluateFactorPreBuy(cleanSnapshot(), { ...opts, trendFactors: {} });
   assert.deepStrictEqual([missing.pass, missing.reason], [true, null]);
-  assert.strictEqual(missing.gates.length, 4);
-  assert.deepStrictEqual(missing.gates.map((g) => g.value), [null, null, null, null]);
+  assert.strictEqual(missing.gates.length, 5);
+  assert.deepStrictEqual(missing.gates.map((g) => g.value), [null, null, null, null, null]);
 });
 check('D2 未激活类型（含 armed 但 allow 不含本臂）：30/100 不拦且不因 prune 出错；unknown/null 安全', () => {
   for (const id of ['high_hold_retail', 'market_maker_regular_pit', 'normal']) {
@@ -204,7 +211,7 @@ check('D2 未激活类型（含 armed 但 allow 不含本臂）：30/100 不拦�
   assert.strictEqual(other.pass, true);
   assert.ok(!other.gates.some((g) => g.id === ARM));
   for (const tf of [{}, { [KEY]: null }, { [KEY]: 'x' }, { [KEY]: NaN }, { [KEY]: Infinity }, { [KEY]: -Infinity }, { unknownKey: 1 }]) {
-    const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: ARMS4, trendFactors: tf, pruneInactiveArms: true });
+    const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: ARMS5, trendFactors: tf, pruneInactiveArms: true });
     assert.strictEqual(r.pass, true);
   }
 });
@@ -215,7 +222,7 @@ check('E1 信号页类别镜像与后端一致；模板版本 ?v=515', () => {
   assert.ok(new RegExp(`${ARM}:\\s*'liquidity'`).test(js));
   assert.ok(/FACTOR_GATE_CATEGORY_BY_ID[\s\S]*?epr_lifetime_volume_high:\s*'liquidity'/.test(js));
   const html = fs.readFileSync(path.join(ROOT, 'src', 'web', 'templates', 'experiment_signals.html'), 'utf8');
-  assert.ok(html.includes('experiment_signals.js?v=515'));
+  assert.ok(html.includes('experiment_signals.js?v=516'));
   assert.ok(!html.includes('experiment_signals.js?v=512'));
 });
 check('E2 源码接线：FP 常量/臂函数/evalArm/onlyHits/buildFactorGates/门行/导出；router 仅 target policy 追加', () => {
@@ -223,16 +230,16 @@ check('E2 源码接线：FP 常量/臂函数/evalArm/onlyHits/buildFactorGates/�
   assert.ok(fp.includes('const EPR_LIFETIME_VOLUME_HIGH_THRESHOLD = 30;'));
   assert.ok(fp.includes('function armEprLifetimeVolumeHigh(tf)'));
   assert.ok(fp.includes("const eprLifetimeVolumeHigh = evalArm('epr_lifetime_volume_high', () => armEprLifetimeVolumeHigh(opts.trendFactors || null));"));
-  assert.ok(fp.includes('...eprGmgnCrowdHighCode, ...eprLaunchBelow140Code, ...eprLaunchAbove240Code, ...eprLifetimeVolumeHighCode];'));
-  assert.ok(fp.includes('eprGmgnCrowdHigh, eprLaunchBelow140, eprLaunchAbove240, eprLifetimeVolumeHigh, holderTrendLoss,'));
+  assert.ok(fp.includes('...eprGmgnCrowdHighCode, ...eprLaunchBelow140Code, ...eprLaunchAbove240Code, ...eprLifetimeVolumeHighCode, ...eprFirstBlockPumpCode];'));
+  assert.ok(fp.includes('eprGmgnCrowdHigh, eprLaunchBelow140, eprLaunchAbove240, eprLifetimeVolumeHigh, eprFirstBlockPump, holderTrendLoss,'));
   assert.ok(fp.includes("id: 'epr_lifetime_volume_high', label: '活跃度·买入前全史交易总额过高（>=30 BNB）',"));
   assert.ok(fp.includes("epr_lifetime_volume_high: ['epr_lifetime_volume_high'],"));
   assert.ok(fp.includes("epr_lifetime_volume_high: 'liquidity'"));
   assert.ok(fp.includes('EPR_LIFETIME_VOLUME_HIGH_THRESHOLD, armEprLifetimeVolumeHigh,'));
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP160';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP161';"));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT302';"));
-  assert.ok(rsrc.includes("factorCheckArmActivate: ['epr_gmgn_crowd_high', 'epr_launch_below_140', 'epr_launch_above_240', 'epr_lifetime_volume_high'],"));
+  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT303';"));
+  assert.ok(rsrc.includes("factorCheckArmActivate: ['epr_gmgn_crowd_high', 'epr_launch_below_140', 'epr_launch_above_240', 'epr_lifetime_volume_high', 'epr_first_block_pump'],"));
   const codeOnly = rsrc.replace(/\/\/.*$/gm, '');
   assert.strictEqual((codeOnly.match(/'epr_lifetime_volume_high'/g) || []).length, 1, '注册表代码仅 target 1 处');
 });
@@ -265,7 +272,7 @@ console.log('F. BacktestEngine triggerOnly 路径回归');
     e._signalGateExcludedIds = () => null;
     e._premiseEnabled = false;
     e._buySignalThrottle = { admit: () => ({ ok: true }) };
-    e._classifyPointType = () => ({ type: ID, version: 'PT302', policy: TYPE.policy, snapshot: {} });
+    e._classifyPointType = () => ({ type: ID, version: 'PT303', policy: TYPE.policy, snapshot: {} });
     e._gateLayerUnified = true;
     e._gateLayerEvaluate = async (addr, gateToken, faState, signalId, strategy, fireFactors) => {
       calls.fireFactors = fireFactors;
@@ -307,8 +314,8 @@ console.log('F. BacktestEngine triggerOnly 路径回归');
     assert.strictEqual(calls.fireFactors[KEY], 20, 'fireFactors 含完整 lifetimeTradeVolumeBnb 且非空');
     assert.strictEqual(calls.fpResult.pass, true);
     assert.strictEqual(calls.fpResult.reason, null);
-    assert.deepStrictEqual(calls.fpResult.gates.map((g) => g.id), ARMS4);
-    assert.deepStrictEqual(calls.fpResult.gates.map((g) => g.blocked), [false, false, false, false]);
+    assert.deepStrictEqual(calls.fpResult.gates.map((g) => g.id), ARMS5);
+    assert.deepStrictEqual(calls.fpResult.gates.map((g) => g.blocked), [false, false, false, false, false]);
   });
   await checkAsync('F2 triggerOnly fireFactors 含 lifetimeTradeVolumeBnb=30/45：epr_lifetime_volume_high 拒；29.99 放行', async () => {
     for (const [v, passExp] of [[30, false], [45, false], [29.99, true]]) {
@@ -322,8 +329,8 @@ console.log('F. BacktestEngine triggerOnly 路径回归');
       assert.strictEqual(calls.fireFactors[KEY], v, `fireFactors KEY v=${v}`);
       assert.strictEqual(calls.fpResult.pass, passExp, `pass v=${v}`);
       assert.strictEqual(calls.fpResult.reason, passExp ? null : ARM, `reason v=${v}`);
-      assert.deepStrictEqual(calls.fpResult.gates.map((g) => g.id), ARMS4);
-      assert.deepStrictEqual(calls.fpResult.gates.map((g) => g.blocked), [false, false, false, !passExp]);
+      assert.deepStrictEqual(calls.fpResult.gates.map((g) => g.id), ARMS5);
+      assert.deepStrictEqual(calls.fpResult.gates.map((g) => g.blocked), [false, false, false, !passExp, false]);
     }
   });
   console.log(`\n_test_epr_lifetime_volume_high: ${pass} passed, ${fail} failed`);
