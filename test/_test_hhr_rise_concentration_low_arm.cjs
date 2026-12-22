@@ -48,32 +48,35 @@ const engineOpts = (policy) => {
 const viaReg = (policy, tf, extra = {}) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...engineOpts(policy), trendFactors: tf, ...extra });
 
 console.log('A. 常量 / 版本 / 注册');
-check('A1 版本 FP166 / PT307 / SPT8；阈值常量单一来源 50.1；臂函数导出', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP166');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT307');
+check('A1 版本 FP167 / PT308 / SPT8；阈值常量单一来源 50.1；臂函数导出', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP167');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT308');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.HIGH_HOLD_RISE_CONCENTRATION_LOW_MAX_PCT, THRESHOLD);
   assert.strictEqual(typeof FP.armHighHoldRiseConcentrationLow, 'function');
 });
 check('A2 注册位置：ACTIVATION_ONLY 末位 / GATE_ARM_CODES 末位 / 键值单码 / 类别 entry', () => {
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-2)[0], ARM);
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-3)[0], 'high_hold_launch_big_buy_thin');
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-1)[0], 'hmct_sybil_cluster_thin');
-  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 99);
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-3)[0], ARM);
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-4)[0], 'high_hold_launch_big_buy_thin');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-2)[0], 'hmct_sybil_cluster_thin');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-1)[0], 'hmct_chg30_overextended');
+  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 100);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 101);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-2)[0], ARM);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-1)[0], 'hmct_sybil_cluster_thin');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 102);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-3)[0], ARM);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-2)[0], 'hmct_sybil_cluster_thin');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-1)[0], 'hmct_chg30_overextended');
   assert.strictEqual(FP.factorGateCategory(ARM), 'entry');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'entry');
 });
 check('A3 门行末位与形状：id/label/value/line/hit/category', () => {
   const r = viaReg(TYPE.policy, { [KEY]: 50.09 });
   const ids = r.gates.map((g) => g.id);
-  assert.strictEqual(ids[ids.length - 2], ARM);
-  assert.strictEqual(ids[ids.length - 3], 'high_hold_launch_big_buy_thin');
-  assert.strictEqual(ids[ids.length - 1], 'hmct_sybil_cluster_thin');
+  assert.strictEqual(ids[ids.length - 3], ARM);
+  assert.strictEqual(ids[ids.length - 4], 'high_hold_launch_big_buy_thin');
+  assert.strictEqual(ids[ids.length - 2], 'hmct_sybil_cluster_thin');
+  assert.strictEqual(ids[ids.length - 1], 'hmct_chg30_overextended');
   const g = row(r);
   assert.strictEqual(g.label, '点位形态·上涨腿涨幅分散（多桶慢爬）');
   assert.strictEqual(g.value, 50.09);
@@ -257,15 +260,15 @@ check('E1 信号页类别镜像与后端一致；模板版本 ?v=516', () => {
   assert.ok(new RegExp(`${ARM}:\\s*'entry'`).test(js));
   assert.ok(/high_hold_rise_concentration_low:\s*'entry'/.test(js));
   const html = fs.readFileSync(path.join(ROOT, 'src', 'web', 'templates', 'experiment_signals.html'), 'utf8');
-  assert.ok(html.includes('experiment_signals.js?v=521'));
+  assert.ok(html.includes('experiment_signals.js?v=522'));
 });
 check('E2 源码接线：FP 常量/臂函数/evalArm/onlyHits/buildFactorGates/门行/导出；router 仅 target policy', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
   assert.ok(fp.includes('const HIGH_HOLD_RISE_CONCENTRATION_LOW_MAX_PCT = 50.1;'));
   assert.ok(fp.includes('function armHighHoldRiseConcentrationLow(tf)'));
   assert.ok(fp.includes("const highHoldRiseConcentrationLow = evalArm('high_hold_rise_concentration_low', () => armHighHoldRiseConcentrationLow(opts.trendFactors || null));"));
-  assert.ok(fp.includes('...eprFirstBlockPumpCode, ...mmRegLaunchBundleClusterDomCode, ...highHoldLaunchBigBuyThinCode, ...highHoldRiseConcentrationLowCode, ...hmctSybilClusterThinCode];'));
-  assert.ok(fp.includes('eprFirstBlockPump, mmRegLaunchBundleClusterDom, highHoldLaunchBigBuyThin, highHoldRiseConcentrationLow, hmctSybilClusterThin, holderTrendLoss,'));
+  assert.ok(fp.includes('...eprFirstBlockPumpCode, ...mmRegLaunchBundleClusterDomCode, ...highHoldLaunchBigBuyThinCode, ...highHoldRiseConcentrationLowCode, ...hmctSybilClusterThinCode, ...hmctChg30OverextendedCode];'));
+  assert.ok(fp.includes('eprFirstBlockPump, mmRegLaunchBundleClusterDom, highHoldLaunchBigBuyThin, highHoldRiseConcentrationLow, hmctSybilClusterThin, hmctChg30Overextended, holderTrendLoss,'));
   assert.ok(fp.includes("id: 'high_hold_rise_concentration_low', label: '点位形态·上涨腿涨幅分散（多桶慢爬）',"));
   assert.ok(fp.includes("high_hold_rise_concentration_low: ['high_hold_rise_concentration_low'],"));
   assert.ok(fp.includes("high_hold_rise_concentration_low: 'entry'"));
