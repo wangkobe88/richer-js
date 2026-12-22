@@ -1133,7 +1133,7 @@ check('live-supervisor: FIFO 回合归因 / 已平仓损失票检测 / 去重 / 
 check('live-supervision: 配置/SKILL/契约/agent/playbook 接线一致', () => {
   const cfg = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'config.default.json'), 'utf8'));
   const ls = cfg.team.liveSupervisor;
-  assert.ok(ls && ls.enabled === true && ls.pollIntervalSec === 300);
+  assert.ok(ls && ls.enabled === true && ls.pollIntervalSec === 1200);
   assert.strictEqual(ls.notifyMessageType, 'loss_case_alert');
   assert.ok(ls.notifyTargets.includes('loop-case-analyst') && ls.notifyTargets.includes('loop-lead'));
   assert.strictEqual(ls.requireFullLoop, true);

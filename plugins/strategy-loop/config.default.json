@@ -160,7 +160,7 @@
         "trigger": "continuous",
         "script": "plugins/strategy-loop/scripts/live-supervisor.cjs",
         "flowDoc": "docs/agent-playbooks/flow-live-supervision.md",
-        "pollIntervalSec": 300,
+        "pollIntervalSec": 1200,
         "lossMinBnb": 0,
         "lossMinPct": 0,
         "notifyTargets": [
@@ -191,7 +191,7 @@
       "agent": "loop-live-supervisor",
       "script": "plugins/strategy-loop/scripts/live-supervisor.cjs",
       "flowDoc": "docs/agent-playbooks/flow-live-supervision.md",
-      "pollIntervalSec": 300,
+      "pollIntervalSec": 1200,
       "lossMinBnb": 0,
       "lossMinPct": 0,
       "notify": true,
@@ -543,7 +543,7 @@
         "requiresFullLoop": true,
         "mustPayCostRule": "必须支付成本（单票噪声/正常止损/滑点税/大盘同跌/正确拦截等）不改，写 noChangeReasons[]；仅普遍/显著+机制可解释+火帧可得+误伤反证齐备才立候选",
         "bossDecisionRule": "最终上线实盘/落定由 Boss 决策；Lead 必须把最终方案（落定建议/不落/必须支付成本）汇报 Boss 并等待下一步决策",
-        "pollIntervalSec": 300,
+        "pollIntervalSec": 1200,
         "configRef": "team.liveSupervisor"
       }
     },

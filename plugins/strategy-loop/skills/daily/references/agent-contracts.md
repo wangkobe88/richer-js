@@ -257,7 +257,7 @@ $BUS status --run-dir "$RUN_DIR"
 任务类型之一，owner=`loop-live-supervisor`（实盘监督员），协调=`loop-lead`，分析=`loop-case-analyst`（见 SKILL.md §0.1g 与 `docs/agent-playbooks/flow-live-supervision.md`）。目标：当前实盘出现损失票 → 立即通知 → Case 分析者完成找到问题到解决问题的闭环（系统性→原子门→skeptic→五窗 A/B→post_ab→最终方案）→ Lead 告知 Boss 下一步决策。
 
 ### 持续监督与告警（`plugins/strategy-loop/scripts/live-supervisor.cjs`）
-- 只读脚本：`--once` 单次 / `--loop --interval-sec 300` 持续（配置 `team.liveSupervisor.pollIntervalSec`）；自动发现唯一 `trading_mode='live'` 且 `status in ('running','initializing')` 的实验（`--exp <id>` 显式指定；多个 running live 报错不误报）；输出/状态写 `<RUN_DIR>/supervisor/`，不写库、不改策略/配置/实验行、不操作实盘。
+- 只读脚本：`--once` 单次 / `--loop --interval-sec 1200` 持续（配置 `team.liveSupervisor.pollIntervalSec`）；自动发现唯一 `trading_mode='live'` 且 `status in ('running','initializing')` 的实验（`--exp <id>` 显式指定；多个 running live 报错不误报）；输出/状态写 `<RUN_DIR>/supervisor/`，不写库、不改策略/配置/实验行、不操作实盘。
 - 损失票口径：成功成交（`trade_status='success'`）按 `token_address` 做 FIFO 回合归因（对齐 `ExperimentStatsService.calculateTokenPnL`）→ 已平仓（closed）且 `pnlBnb < 0` 的回合（未计 gas；未平仓浮亏不算）；`--loss-min-bnb`/`--loss-min-pct` 可设最小阈值（缺省 0=任何已平仓亏损都报）。
 - 去重：`caseKey = loss-<exp8>-<token10>-<buyTradeId8>`，已通知记录在 `state.json.experiments[expId].seenCases`；同代币新买入回合是新 Case。
 - 检出后自动：① 写 `<RUN_DIR>/supervisor/cases/<caseKey>.json`（case packet：`caseKey/expId/token/symbol/caseRef{expId,token,symbol,origin:'live_supervision',sourceUrl}`、`loss{pnlBnb,roiPct,costBnb,receivedBnb,holdSec,buyAt,firstSellAt,lastSellAt,...}`、`round`（含买卖紧凑成交/点位/卡牌）、`tokenSummary`、`requiredFlow`、`status`、`lifecycle[]`）；② team-bus 发 `loss_case_alert`（priority=high，确定性消息 id `msg-<caseKey>-<target>` 防重复）给 `notifyTargets`（缺省 `loop-case-analyst`、`loop-lead`）；③ 追加 `supervisor/events.jsonl`，更新 `supervisor/latest.json` 与 `state.json`。

@@ -18,15 +18,15 @@ node plugins/strategy-loop/scripts/live-supervisor.cjs --once --dry-run --json
 node plugins/strategy-loop/scripts/live-supervisor.cjs --once \
   --run-dir strategy-loop-runs/live-supervision-<expId8>
 
-# 持续运行（推荐；每 300s 轮询一次，可调 --interval-sec）
-node plugins/strategy-loop/scripts/live-supervisor.cjs --loop --interval-sec 300 \
+# 持续运行（推荐；每 1200s（20 分钟）轮询一次，可调 --interval-sec）
+node plugins/strategy-loop/scripts/live-supervisor.cjs --loop --interval-sec 1200 \
   --run-dir strategy-loop-runs/live-supervision-<expId8>
 
 # 182 后台常驻（Linux）：
-#   setsid nohup node plugins/strategy-loop/scripts/live-supervisor.cjs --loop --interval-sec 300 \
+#   setsid nohup node plugins/strategy-loop/scripts/live-supervisor.cjs --loop --interval-sec 1200 \
 #     --run-dir strategy-loop-runs/live-supervision-<expId8> > logs/live-supervisor.log 2>&1 < /dev/null &
 # 本地（单次小结果读取；macOS 无 setsid）：
-#   nohup node plugins/strategy-loop/scripts/live-supervisor.cjs --loop --interval-sec 300 \
+#   nohup node plugins/strategy-loop/scripts/live-supervisor.cjs --loop --interval-sec 1200 \
 #     --run-dir strategy-loop-runs/live-supervision-<expId8> > logs/live-supervisor.log 2>&1 &
 ```
 

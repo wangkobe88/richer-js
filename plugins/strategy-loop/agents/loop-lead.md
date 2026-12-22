@@ -60,7 +60,7 @@ node plugins/strategy-loop/scripts/ab-plan.cjs plan --run-dir "$RUN_DIR" \
 
 ## v0.2.24 实盘监督与损失票闭环（`live_supervision`，2026-12-22 用户要求）
 
-- **监督员**：`loop-live-supervisor` 持续运行 `plugins/strategy-loop/scripts/live-supervisor.cjs --loop --interval-sec 300`（只读），轮询当前 running live 实验 trades → 已平仓 FIFO 回合 `pnlBnb<0` 即损失票 → 落 `<RUN_DIR>/supervisor/cases/<caseKey>.json` 并发 `loss_case_alert` 给 `loop-case-analyst` 与你（`loop-lead`）。
+- **监督员**：`loop-live-supervisor` 持续运行 `plugins/strategy-loop/scripts/live-supervisor.cjs --loop --interval-sec 1200`（只读），轮询当前 running live 实验 trades → 已平仓 FIFO 回合 `pnlBnb<0` 即损失票 → 落 `<RUN_DIR>/supervisor/cases/<caseKey>.json` 并发 `loss_case_alert` 给 `loop-case-analyst` 与你（`loop-lead`）。
 - **你的职责（协调 + 闭环 + 汇报 Boss，不可省）**：
   1. 收到 `loss_case_alert` 立即确认 `loop-case-analyst` 已接手（必要时 `task_assign` 派发/催办），确保它完成端到端闭环：182 `case-inspect.cjs` 深挖 → 两项必答问题（`participationAssessment`/`pricePointAssessment`）+ `factorCapabilityAssessments[]` → 必须支付成本 vs 普遍/显著问题 → 系统性成立产出候选（一般是立门/原子门臂，门控简单原则）；
   2. 系统性候选 → 建 `proposals/<id>.json`（`source:'case_analysis'`、`track:'experiment_case_analysis'`、`subflow:'case_analysis'`、`caseRefs[]` 带 `origin:'live_supervision'` 与 loss 摘要）→ 驱动 `skeptic pre_ab → ab-plan.cjs → loop-ab-executor 隔离实现+单测 → loop-backtest-runner 五窗 A/B → post_ab` 拿到最终解决方案；不得停在分析报告或 must_pay_cost 空结论；

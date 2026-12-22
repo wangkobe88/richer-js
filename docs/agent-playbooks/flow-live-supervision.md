@@ -23,7 +23,7 @@
 ## 1. 持续运行
 
 - 核心 watcher：`plugins/strategy-loop/scripts/live-supervisor.cjs`。
-  - `--once`：单次轮询；`--loop --interval-sec 300`：持续轮询（默认 300s，配置 `team.liveSupervisor.pollIntervalSec`）。
+  - `--once`：单次轮询；`--loop --interval-sec 1200`：持续轮询（默认 1200s=20 分钟，配置 `team.liveSupervisor.pollIntervalSec`）。
   - 自动发现当前唯一 `trading_mode='live'` 且 `status in ('running','initializing')` 的实验；实盘切换后自动跟随（`state.experiments[expId]` 分桶，各自去重）。
   - 只读：只查询 `experiments` / `trades`，只写 `<RUN_DIR>/supervisor/` 与 team-bus 消息。
   - 运行位置：本地可做单次小结果读取（推荐本地常驻 `nohup ... --loop ... &` 直接写本地 run dir + 消息总线）；182 工作树亦可（`setsid nohup ...`，输出用 git/ssh 拉回）。

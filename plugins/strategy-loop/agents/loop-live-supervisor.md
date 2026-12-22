@@ -21,7 +21,7 @@ tools: Bash, Read, Write, Glob, Grep, SendMessage, ListAgents
 node plugins/strategy-loop/scripts/live-supervisor.cjs --once \
   --run-dir strategy-loop-runs/live-supervision-<expId8>
 # 持续运行（当前实盘新损失票一出现即落 case + 发 loss_case_alert）
-node plugins/strategy-loop/scripts/live-supervisor.cjs --loop --interval-sec 300 \
+node plugins/strategy-loop/scripts/live-supervisor.cjs --loop --interval-sec 1200 \
   --run-dir strategy-loop-runs/live-supervision-<expId8>
 # 预演/看当前实盘回合与损失票（不写文件不发消息）
 node plugins/strategy-loop/scripts/live-supervisor.cjs --once --dry-run --json
@@ -61,7 +61,7 @@ node plugins/strategy-loop/scripts/live-supervisor.cjs --once --dry-run --json
 - 每次催办/状态变化都追加 `lifecycle` 并写 `supervisor/events.jsonl`（可审计）。
 
 ### 3. 持续运行
-- 持续运行由 `live-supervisor.cjs --loop --interval-sec <N>` 承担（默认 300s；182 用 `setsid nohup ... > logs/live-supervisor.log 2>&1 < /dev/null &`，本地小查询模式用 `nohup ... &`）；同时在本会话/主会话按 team-bus 未读消息周期性唤醒（如 CronCreate 定时任务），把新 `loss_case_alert` 真正派发给 Case 分析 Agent。
+- 持续运行由 `live-supervisor.cjs --loop --interval-sec <N>` 承担（默认 1200s=20 分钟；182 用 `setsid nohup ... > logs/live-supervisor.log 2>&1 < /dev/null &`，本地小查询模式用 `nohup ... &`）；同时在本会话/主会话按 team-bus 未读消息周期性唤醒（如 CronCreate 定时任务），把新 `loss_case_alert` 真正派发给 Case 分析 Agent。
 - 监控对象随实盘切换自动跟随（`state.experiments[expId]` 按实验分桶，旧实验 seenCases 保留）；实盘健康检查仍由 `loop-live-ops` 负责，二者互不替代。
 
 ## 输出（只写这些路径，均在 `<RUN_DIR>/` 下）

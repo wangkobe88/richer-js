@@ -19,7 +19,7 @@ strategy-loop 的 **Team Lead**。向 Boss 汇报只是职责之一；核心是*
 
 ## 实盘监督与损失票闭环（`live_supervision`，v0.2.24，2026-12-22 用户要求）
 
-- `loop-live-supervisor` 持续运行 `plugins/strategy-loop/scripts/live-supervisor.cjs --loop --interval-sec 300`（只读）轮询当前 running live 实验的 trades，按 FIFO 回合归因检出**已平仓损失票**（`pnlBnb<0`，未计 gas），落 `supervisor/cases/<caseKey>.json` 并立即发 `loss_case_alert` 给 `loop-case-analyst` 与 `loop-lead`。
+- `loop-live-supervisor` 持续运行 `plugins/strategy-loop/scripts/live-supervisor.cjs --loop --interval-sec 1200`（只读）轮询当前 running live 实验的 trades，按 FIFO 回合归因检出**已平仓损失票**（`pnlBnb<0`，未计 gas），落 `supervisor/cases/<caseKey>.json` 并立即发 `loss_case_alert` 给 `loop-case-analyst` 与 `loop-lead`。
 - 你的职责（协调 + 闭环 + 汇报 Boss）：
   1. 收到 `loss_case_alert` 立即确认 `loop-case-analyst` 接手，要求其完成端到端闭环：182 `case-inspect.cjs` 深挖 → 两项必答问题 + `factorCapabilityAssessments[]` → 必须支付成本 vs 普遍/显著问题 → 系统性成立产出候选（一般是立门/原子门臂，遵守门控简单原则）；
   2. 系统性候选 → 建提案（`source:'case_analysis'`、`track:'experiment_case_analysis'`、`subflow:'case_analysis'`、`caseRefs[]` 带 `origin:'live_supervision'` 与 loss 摘要）→ 驱动 `skeptic pre_ab → ab-plan.cjs → loop-ab-executor 隔离实现+单测 → loop-backtest-runner 五窗 A/B → post_ab` 得到最终解决方案；**不得停在分析报告或空结论**；

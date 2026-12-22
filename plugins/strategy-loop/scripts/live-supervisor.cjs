@@ -9,14 +9,14 @@
  *
  * 用法（本地小结果读取或 182 工作树；service key）：
  *   node plugins/strategy-loop/scripts/live-supervisor.cjs --once
- *   node plugins/strategy-loop/scripts/live-supervisor.cjs --loop --interval-sec 300 \
+ *   node plugins/strategy-loop/scripts/live-supervisor.cjs --loop --interval-sec 1200 \
  *        --run-dir strategy-loop-runs/live-supervision-<expId8>
  *
  * 选项：
  *   --exp <id>              指定 live 实验（缺省自动发现唯一 running/initializing 的 live 实验）
  *   --run-dir <dir>         监督 run 目录（缺省 <repo>/strategy-loop-runs/live-supervision-<expId8>）
  *   --once | --loop         单次 / 持续轮询（缺省 --once；--loop 可配 --max-polls N）
- *   --interval-sec <N>      轮询间隔秒（缺省 config.team.liveSupervisor.pollIntervalSec=300）
+ *   --interval-sec <N>      轮询间隔秒（缺省 config.team.liveSupervisor.pollIntervalSec=1200）
  *   --loss-min-bnb <N>      损失票最小绝对亏损 BNB（缺省 0=任何已平仓亏损都报）
  *   --loss-min-pct <N>      损失票最小跌幅 %（缺省 0）
  *   --notify-targets <a,b>  通知对象（缺省 loop-case-analyst,loop-lead）
@@ -39,7 +39,7 @@ const EPS = 1e-9;
 const SUPERVISOR_AGENT = 'loop-live-supervisor';
 const DEFAULT_NOTIFY_TARGETS = Object.freeze(['loop-case-analyst', 'loop-lead']);
 const DEFAULT_SETTINGS = Object.freeze({
-  pollIntervalSec: 300,
+  pollIntervalSec: 1200,
   lossMinBnb: 0,
   lossMinPct: 0,
   notify: true,
@@ -810,7 +810,7 @@ function printSummary(res, asJson) {
 
 async function mainLoop(ctx) {
   const { args, repoRoot, settings } = ctx;
-  const intervalSec = args.intervalSec != null ? args.intervalSec : num(settings.pollIntervalSec || 300);
+  const intervalSec = args.intervalSec != null ? args.intervalSec : num(settings.pollIntervalSec || 1200);
   let stopping = false;
   const onSignal = () => { stopping = true; };
   process.on('SIGINT', onSignal);

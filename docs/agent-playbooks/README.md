@@ -94,7 +94,7 @@
 
 ## 实盘监督与损失票闭环（v0.2.24，2026-12-22 用户要求）
 
-- 任务类型 `live_supervision`（`flow-live-supervision.md`）：`loop-live-supervisor` 持续运行 `live-supervisor.cjs --loop --interval-sec 300`（只读）拉取当前 running live 实验 trades → FIFO 回合归因检出**已平仓损失票**（`pnlBnb<0`，未计 gas）→ 写 `supervisor/cases/<caseKey>.json` 并以 `loss_case_alert` 立即通知 `loop-case-analyst` 与 `loop-lead`（确定性消息 id 去重）。
+- 任务类型 `live_supervision`（`flow-live-supervision.md`）：`loop-live-supervisor` 持续运行 `live-supervisor.cjs --loop --interval-sec 1200`（只读）拉取当前 running live 实验 trades → FIFO 回合归因检出**已平仓损失票**（`pnlBnb<0`，未计 gas）→ 写 `supervisor/cases/<caseKey>.json` 并以 `loss_case_alert` 立即通知 `loop-case-analyst` 与 `loop-lead`（确定性消息 id 去重）。
 - `loop-case-analyst` 收到 `loss_case_alert` 必须完成端到端闭环（不得停在分析报告）：182 `case-inspect.cjs` 深挖 → 两项必答问题 + 因子体系能力评估 → 必须支付成本（`noChangeReasons[]` 不改）vs 普遍/显著问题 → 系统性成立产出候选（一般为立门/原子门臂）并推动 Lead 走完 `skeptic pre_ab → ab-plan → executor 实现+单测 → 五窗 A/B → post_ab` → 最终解决方案。
 - `loop-lead` 协调并跟踪 `supervisor/cases/<caseKey>.json` 生命周期（`notified→analyzing→findings_ready→proposal_created→skeptic_review→ab_running→post_ab_done→boss_reported→closed`），最终用 `escalation`/`final_conclusion` 向 Boss 汇报最终方案与待决策项（落定/上线实盘由 Boss 决策，不自动执行）。
 
