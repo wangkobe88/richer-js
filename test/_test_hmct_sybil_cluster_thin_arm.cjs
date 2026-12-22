@@ -3,7 +3,7 @@
 /**
  * P-20261222-0400-hmct-sybil-thin high_momentum_cool_turnover 因子门·显式激活臂单测（零 DB 零网络）：
  *   臂 hmct_sybil_cluster_thin = sybilClusterHolderCircPct <= 7.5 AND holdersExSybil < holders（证据门）
- *   A. 常量 / 版本（FP168 / PT310 / SPT8）/ 注册（末位 / 门码表 / 类别 / 激活集）
+ *   A. 常量 / 版本（FP168 / PT311 / SPT8）/ 注册（末位 / 门码表 / 类别 / 激活集）
  *   B. 真值表：恰线 7.5 命中 / 7.5001、8.2 放行 / 证据门 holdersExSybil<holders 正反 / 名单缺失或空 0 语义 fail-open / 非有限与缺键 fail-open
  *   C. 门层分派（HMCT 现行 policy）：命中拒 / 放行 / 未激活只展示不拦 / 门行三元组与读数 / 其它类型不激活 / 触发层与主包零改动
  *   D. 页面镜像 / 模板版本 ?v=516 / 源码锁
@@ -50,9 +50,9 @@ const HMCT_ARMS = [
 ];
 
 console.log('A. 常量 / 版本 / 注册');
-check('A1 版本 FP168 / PT310 / SPT8；阈值常量单一来源 7.5；臂函数导出', () => {
+check('A1 版本 FP168 / PT311 / SPT8；阈值常量单一来源 7.5；臂函数导出', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP168');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT310');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT311');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.HMCT_SYBIL_CLUSTER_THIN_MAX_PCT, 7.5);
   assert.strictEqual(typeof FP.armHmctSybilClusterThin, 'function');
@@ -222,7 +222,7 @@ check('D2 因子门源码锁：版本 / 常量 / 臂函数 / eval / onlyHits / b
   assert.ok(fp.includes("'high_hold_rise_concentration_low', 'hmct_sybil_cluster_thin', 'hmct_chg30_overextended']);"));
   assert.ok(fp.includes('HMCT_SYBIL_CLUSTER_THIN_MAX_PCT, armHmctSybilClusterThin,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT310';/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT311';/.test(rsrc));
   assert.ok(rsrc.includes("factorCheckArmActivate: ['mm_heavy_sell_pressure', 'mm_giant_buy_block', 'mm_big_buyer_dumping', 'mm_dev_partial_sell', 'mm_exact_roundtrip', 'mm_thin_main_blocks', 'mm_holder_stall', 'mm_holder_recent4_no_growth', 'mm_early_low_exact_sell', 'dev_unwound', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant', 'hmct_sybil_cluster_thin', 'hmct_chg30_overextended'],"));
   const codeOnly = rsrc.replace(/\/\/.*$/gm, '');
   assert.strictEqual((codeOnly.match(/'hmct_sybil_cluster_thin'/g) || []).length, 1, '注册表代码仅 HMCT policy 1 处');
