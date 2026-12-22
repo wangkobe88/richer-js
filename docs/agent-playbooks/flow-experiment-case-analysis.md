@@ -10,6 +10,9 @@ Agent Team 的任务类型之一：**通过分析实验中的具体 Case 得到�
   1. 流动性逐渐流失形态非常不健康 → 看看能不能控；
   2. 买点偏高、币龄偏大，跌下去再涨时应有更年轻更便宜点位 → 为什么没买入；
   3. 流动性前大后小 + 后段买家小额捆绑多（庄无钱）→ 看看有没有控的思路。
+- **两项必答问题（v0.2.23，2026-12-22 用户要求；每个 Case 必答）**：
+  4. **是否应该参与本代币的交易**：代币性质是流动性提供型/用户自然形成/二者结合；若为提供流动性，是资金实力 + 进一步拉盘意向（强庄）还是浓郁作弊味道；偏好热门、强庄，避免砸盘、冷门。
+  5. **是否有更好的买入点位与卖出点位**：若代币要参与，买点能否更便宜、基于什么规则；卖点能否更高、基于什么规则（规则须事前可算；事后价位只作参照）。
 
 ## 触发方式
 
@@ -36,6 +39,12 @@ Agent Team 的任务类型之一：**通过分析实验中的具体 Case 得到�
   - 系统性问题：**同类形态/问题在本实验或近期窗口重复出现（给样本量/占比/影响面；近窗 w0/w1 优先）** + 机制可解释 + 火帧可得 + 修补不误伤（top5/bigWinner/毕业票/坏票反证）。只有单个 Case 不足以立项（`needs_more_evidence`）。
 - 候选设计：遵守**门控简单原则**（单因子单阈值原子门优先；最多同机制证据门 2 条件；禁止多条件 OR 复合臂；拆成独立显式激活臂，可单独开关/拆除）；优先复用现有 FA 键 + policy 显式激活臂；不把过滤写进触发腿；查台账排除已否证方向。
 
+### 3a. 两项必答问题（`loop-case-analyst`，v0.2.23）
+- 每个 Case 必须回答并写入 `findings/case-<token>.json` + `case-analysis.md`：
+  1. `participationAssessment`：`tokenNature`（`liquidity_provided`/`organic`/`hybrid`/`unclear`）→ 提供流动性型/hybrid 资金方再判 `providerProfile{capitalStrength,pumpIntent,cheatingFlavor}` → `heat`（hot/warm/cold）与偏好对齐（**倾向热门、强庄；避免砸盘、冷门**）→ 明确 `verdict: participate|avoid|conditional` + `evidence[]`/`counterEvidence[]`/`why` + 对照实验实际（该买买没/不该买买没，`experimentAction`）。
+  2. `pricePointAssessment`（应参与时 `applicable=true`）：`betterEntry`（当前买点 / 事后参照 `observedBetter`［仅衡量空间，**严禁当规则**］/ **基于什么规则**能买得更便宜 `rules[]`：可观测条件、fire 帧可得、现有因子键、估计便宜幅度、verdict、误伤反证）与 `betterExit`（当前卖点/卖腿与卖后走势 / 事后参照 / **基于什么规则**能卖得更高 `rules[]`：延后持有、卖腿阈值、确认窗、回撤锁利、尖刺落袋、分卡、过滤门豁免、外盘 trailing 等，附回吐误伤反证）。
+- 规则必须事前可算（不得用买后/卖后信息或观察键）；需要新因子的走 3b 因子体系能力评估 → `new_factor_code`；形成的改进统一进 `improvementIdeas[]`/`candidates[]` 走既有 skeptic + 五窗 A/B 链路。
+
 ### 3b. 因子体系能力评估与新因子创建发起（`loop-case-analyst`，v0.2.21）
 - **先判现有因子能否描述现象**：对每个系统性候选，把现象量化为可计算量（窗口/分子分母/方向），穷尽现有 FA 因子全集（`FourMemeFactorAggregator.getFactorKeys()` + 源码语义）、fire 帧实值（`signals[].trendFactors` / `relevantGates`）、现有臂/判据与全池因子摘要，输出 `factorCapabilityAssessments[]`：`covered='yes'` → 复用现有键；`covered='partial'` → 现有键原子组合仍按门控简单原则；`decision='new_factor_code'` → 进入新因子创建。
 - **新因子创建发起**：产出 `type:'new_factor_code'`、`direction:'new_factor'` 候选 + 完整 `newFactorSpec`（key/type/meaning/formula/writePoint/dataSource/stateRequirements/liveTwoStageFeeding/fireFrameAvailable/backtestParity/nullSemantics/existingFactorCoverage/performance/tests/whitelist/versionBumps/implementationFiles），在 `findings/case-analysis.json` 的 `newFactorRequests[]` 登记，随 `proposal_ready` 发给 Lead 发起创建。
@@ -54,7 +63,7 @@ Agent Team 的任务类型之一：**通过分析实验中的具体 Case 得到�
 4. 每个 Case 的必须支付成本判定、无候选结论、因子能力评估与 `newFactorRequests`、候选 A/B 结果都写入 `improvement-points.json/.md`，不得停在一份分析报告；`new_factor_code` 即使 A/B 通过也按 `autoDecision.allowNewFactorCode=false` 交 Boss 裁定激活/上线，不自动落定。
 
 ### 6. 报告专节（Lead）
-`report.md` 必须新增「实验 Case 分析与解决」专节：逐 Case 的地址/实验/问题类、时间线与根因层级、是否必须支付成本、系统性证据（同类样本数/占比/窗口）、**因子体系能力评估（现有键是否覆盖/缺什么语义）与新因子规格/发起记录**、候选（机制/因子含义/改法/门控形状）、skeptic 裁决、A/B 逐窗与近期结果、最终结论（落定/否决/观察/必须支付成本不改/新因子待 Boss 裁定）。
+`report.md` 必须新增「实验 Case 分析与解决」专节：逐 Case 的地址/实验/问题类、时间线与根因层级、**两项必答问题结论（是否应该参与：代币性质/资金实力·拉盘意向 vs 作弊味道/偏好对齐/verdict；更优买点与卖点：基于什么事前规则能更便宜/更高及 verdict）**、是否必须支付成本、系统性证据（同类样本数/占比/窗口）、**因子体系能力评估（现有键是否覆盖/缺什么语义）与新因子规格/发起记录**、候选（机制/因子含义/改法/门控形状）、skeptic 裁决、A/B 逐窗与近期结果、最终结论（落定/否决/观察/必须支付成本不改/新因子待 Boss 裁定）。
 
 ## 红线
 

@@ -369,7 +369,104 @@
           "maxTicks": 200000,
           "topWallets": 10
         },
-        "note": "用户 2026-12-21 要求新增任务类型：实验 Case 分析与解决（见 SKILL §0.1f 与 flow-experiment-case-analysis.md）"
+        "note": "用户 2026-12-21 要求新增任务类型：实验 Case 分析与解决（见 SKILL §0.1f 与 flow-experiment-case-analysis.md）",
+        "requiredAnswers": {
+          "enabled": true,
+          "required": true,
+          "note": "每个 Case 都必须回答两项常见问题（不论用户原问题是什么），结论与证据写入 findings/case-<token>.json 与 case-analysis.md；缺失会被 Lead/skeptic 退回补答",
+          "questions": [
+            {
+              "id": "participationAssessment",
+              "question": "是否应该参与本代币的交易",
+              "tokenNatureEnum": [
+                "liquidity_provided",
+                "organic",
+                "hybrid",
+                "unclear"
+              ],
+              "providerProfileFields": [
+                "capitalStrength",
+                "pumpIntent",
+                "cheatingFlavor"
+              ],
+              "providerProfileEnum": [
+                "strong",
+                "moderate",
+                "weak",
+                "low",
+                "none",
+                "unclear"
+              ],
+              "heatEnum": [
+                "hot",
+                "warm",
+                "cold"
+              ],
+              "verdictEnum": [
+                "participate",
+                "avoid",
+                "conditional"
+              ],
+              "experimentJudgmentEnum": [
+                "right_buy",
+                "wrong_buy",
+                "missed_buy",
+                "right_skip"
+              ],
+              "preference": "倾向参与热门、强庄的代币（成交活跃、资金实力 + 进一步拉盘意向），避免砸盘、冷门的代币（尖刺砸盘/抽干/收割、低活跃低参与）",
+              "requiredFields": [
+                "verdict",
+                "tokenNature",
+                "providerProfile",
+                "heat",
+                "preferenceFit",
+                "experimentAction",
+                "evidence",
+                "counterEvidence",
+                "why"
+              ]
+            },
+            {
+              "id": "pricePointAssessment",
+              "question": "是否有更好的买入点位与卖出点位",
+              "applicableWhen": "participationAssessment.verdict != 'avoid'",
+              "betterEntryFields": [
+                "possible",
+                "current",
+                "observedBetter",
+                "rules",
+                "verdict"
+              ],
+              "betterExitFields": [
+                "possible",
+                "current",
+                "observedBetter",
+                "rules",
+                "verdict"
+              ],
+              "ruleFields": [
+                "ruleId",
+                "ruleStatement",
+                "observableCondition",
+                "fireFrameAvailable",
+                "existingFactorKeys",
+                "estimatedCheaperPct|estimatedHigherPct",
+                "verdict",
+                "rationale"
+              ],
+              "verdictEnum": [
+                "better_rule_found",
+                "no_rule",
+                "needs_more_evidence",
+                "must_pay_cost",
+                "not_applicable"
+              ],
+              "observedBetterRule": "observedBetter 是事后更优价位，只作衡量改善空间的参照，严禁写成规则/条件（不得用买后/卖后信息、不得用观察键）",
+              "rulesMustBeExAnte": true,
+              "newFactorPath": "factorCapabilityAssessments[] -> type:'new_factor_code'"
+            }
+          ]
+        }
       }
     },
     "communication": {

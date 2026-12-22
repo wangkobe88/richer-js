@@ -533,11 +533,39 @@ check('docs/config: 实验 Case 分析与解决任务 + 新 agent/playbook/flow/
   const method = fs.readFileSync(path.join(ROOT, 'docs/链上量化交易方法论.md'), 'utf8');
   for (const kw of ['loop-case-analyst', '实验 Case 分析与解决', 'case-inspect.cjs', '必须支付的成本']) assert.ok(method.includes(kw), `methodology 含 ${kw}`);
   const pj = JSON.parse(fs.readFileSync(path.join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8'));
-  assert.strictEqual(pj.version, '0.2.22');
+  assert.strictEqual(pj.version, '0.2.23');
   assert.ok(pj.description.includes('实验 Case 分析与解决'));
   // CLI --help 不触 DB
   const out = execFileSync(process.execPath, [path.join(P, 'case-inspect.cjs'), '--help'], { encoding: 'utf8' });
   assert.ok(out.includes('case-inspect.cjs') && out.includes('--url') && out.includes('--ticks-out'));
+});
+
+check('两项必答问题（v0.2.23）：是否参与本代币交易 + 更优买卖点规则（agent/playbook/flow/SKILL/contracts/README/config）', () => {
+  const agent = fs.readFileSync(path.join(PLUGIN, 'agents/loop-case-analyst.md'), 'utf8');
+  for (const kw of ['两项必答问题', '是否应该参与', '流动性提供', '自然形成', '资金实力', '拉盘意向', '作弊味道', '热门', '强庄', '砸盘', '冷门', 'participationAssessment', 'pricePointAssessment', 'tokenNature', 'providerProfile', 'capitalStrength', 'pumpIntent', 'cheatingFlavor', 'betterEntry', 'betterExit', 'observedBetter', 'ruleStatement', 'observableCondition', '严禁']) {
+    assert.ok(agent.includes(kw), `case agent 含 ${kw}`);
+  }
+  const pb = fs.readFileSync(path.join(ROOT, 'docs/agent-playbooks/loop-case-analyst.md'), 'utf8');
+  for (const kw of ['两项必答问题', 'participationAssessment', 'pricePointAssessment', 'tokenNature', 'capitalStrength', 'pumpIntent', 'cheatingFlavor', '热门', '强庄', '砸盘', '冷门', 'betterEntry', 'betterExit', 'observedBetter', 'ruleStatement']) assert.ok(pb.includes(kw), `case playbook 含 ${kw}`);
+  const flow = fs.readFileSync(path.join(ROOT, 'docs/agent-playbooks/flow-experiment-case-analysis.md'), 'utf8');
+  for (const kw of ['两项必答问题', 'participationAssessment', 'pricePointAssessment', 'observedBetter', '更便宜', '更高']) assert.ok(flow.includes(kw), `case flow 含 ${kw}`);
+  const skill = fs.readFileSync(path.join(PLUGIN, 'skills/daily/SKILL.md'), 'utf8');
+  for (const kw of ['两项必答问题', 'participationAssessment', 'pricePointAssessment', 'observedBetter', 'tokenNature']) assert.ok(skill.includes(kw), `SKILL 含 ${kw}`);
+  const contracts = fs.readFileSync(path.join(PLUGIN, 'skills/daily/references/agent-contracts.md'), 'utf8');
+  for (const kw of ['两项必答问题契约', 'participationAssessment', 'pricePointAssessment', 'tokenNature', 'providerProfile', 'observedBetter', 'ruleStatement']) assert.ok(contracts.includes(kw), `contracts 含 ${kw}`);
+  const readme = fs.readFileSync(path.join(PLUGIN, 'README.md'), 'utf8');
+  for (const kw of ['两项必答问题', 'participationAssessment', 'pricePointAssessment', 'v0.2.23']) assert.ok(readme.includes(kw), `README 含 ${kw}`);
+  const method = fs.readFileSync(path.join(ROOT, 'docs/链上量化交易方法论.md'), 'utf8');
+  for (const kw of ['两项必答问题', 'participationAssessment', 'pricePointAssessment', 'observedBetter']) assert.ok(method.includes(kw), `methodology 含 ${kw}`);
+  const cfg = JSON.parse(fs.readFileSync(path.join(PLUGIN, 'config.default.json'), 'utf8'));
+  const ra = cfg.team.taskTypes.experimentCaseAnalysis.requiredAnswers;
+  assert.strictEqual(ra.enabled, true);
+  assert.strictEqual(ra.required, true);
+  assert.deepStrictEqual(ra.questions.map(q => q.id), ['participationAssessment', 'pricePointAssessment']);
+  assert.ok(ra.questions[0].verdictEnum.includes('participate') && ra.questions[0].verdictEnum.includes('avoid') && ra.questions[0].verdictEnum.includes('conditional'));
+  assert.deepStrictEqual(ra.questions[0].tokenNatureEnum, ['liquidity_provided', 'organic', 'hybrid', 'unclear']);
+  assert.strictEqual(ra.questions[1].rulesMustBeExAnte, true);
+  assert.ok(ra.questions[1].observedBetterRule.includes('严禁'));
 });
 
 if (failed > 0) {

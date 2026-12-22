@@ -391,6 +391,7 @@ ssh ... "cat <WT>/strategy-loop-runs/<RUN_ID>/cases/case-<token>.inspect.json" >
 - 数据包含：实验配置/策略包腿条件、全部 signals（含被拒信号的门链/因子实际值）、trades（买入/卖出记录+近似回合）、前期 ticks（`earlyTicks`，默认 120）、1m/5m K 线（长生命周期票必看）、流动性阶段、参与结构（钱包/金额分档/等额簇/区块捆绑）、信号前后价格与 MFE/MAE。
 - 无信号/「为什么没买」：对照 `strategyPack.buyLegs.condition`、实验 `config.pointTypes.active`、`logs/experiment-<id>.log` 触发/冷却/配额日志；必要时 182 `node scripts/backtest-token-case.cjs --src <基底> --token <addr> --commit` 等单票回放（隔离树）。
 - 产出：`cases/case-<token>.inspect.json`、`findings/case-<token>.json`、`findings/case-analysis.json`、`findings/case-analysis.md`；向 `loop-lead` 发 `proposal_ready`/`status`；候选经 Lead 走 skeptic pre_ab → ab-plan → 五窗 A/B → post_ab → 落定。
+- **两项必答问题（v0.2.23）**：每个 Case 必答 ①`participationAssessment`（是否应该参与本代币交易：`tokenNature` 流动性提供/自然形成/结合 + `providerProfile{capitalStrength,pumpIntent,cheatingFlavor}` + `heat`/`preferenceFit`【热门强庄 vs 砸盘冷门】+ `verdict: participate|avoid|conditional` + `experimentAction` 对照实际）；②`pricePointAssessment`（应参与时：`betterEntry`/`betterExit` 更便宜买点与更高卖点**基于什么事前可算规则** `rules[]` + `observedBetter` 事后参照【只衡量空间、严禁当规则】+ verdict）；规则不得用买后/卖后信息或观察键，需新因子走因子体系能力评估，改进走既有候选链路。
 - 必须支付的成本（单票噪声/正常止损/滑点税/大盘同跌/正确拦截等）写 `noChangeReasons[]` **不改**；只有系统性（近窗 w0/w1 优先 + 全池重复出现）+ 机制可解释 + 火帧可得 + 误伤反证才立项；禁止个案加门/改判据。
 - **因子体系能力评估与新因子创建（v0.2.21）**：分析前先查现有因子全集（零 DB，本地/182 均可）：
   ```bash

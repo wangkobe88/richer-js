@@ -83,7 +83,7 @@
 
 ## 实验 Case 分析与解决任务（v0.2.20，2026-12-21 用户要求）
 
-- 任务类型 `experiment_case_analysis`（`flow-experiment-case-analysis.md`）：`loop-case-analyst` 对实验 Case（signals 页 URL / 实验+token）深挖——购买记录/信号门链明细、前期 ticks、长票 1m/5m K 线、参与结构（小额捆绑/等额簇/区块）；区分**必须支付的成本**（单票噪声/正常止损/滑点税/大盘同跌/正确拦截等，不改）与**普遍/显著问题**（近窗 w0/w1 优先 + 全池同类样本重复出现 + 机制可解释 + 火帧可得 + 误伤反证）；产出 `findings/case-*.json` + `case-analysis.json/.md` 并向 Lead 发起迭代（提案→skeptic→ab-plan→五窗 A/B→post_ab→落定）。**特殊能力（v0.2.21）**：分析 Case 时先评估现有因子体系能否描述现象（`factorCapabilityAssessments[]`）；能则复用现有键/原子组合，不能则发起新因子创建（`type:'new_factor_code'` + 完整 `newFactorSpec` + `newFactorRequests[]`，FA 键由 executor 在隔离分支实现+单测+白名单，`allowNewFactorCode=false` 需 Boss 裁定）。工具：`plugins/strategy-loop/scripts/case-inspect.cjs`（182 只读）。
+- 任务类型 `experiment_case_analysis`（`flow-experiment-case-analysis.md`）：`loop-case-analyst` 对实验 Case（signals 页 URL / 实验+token）深挖——购买记录/信号门链明细、前期 ticks、长票 1m/5m K 线、参与结构（小额捆绑/等额簇/区块）；区分**必须支付的成本**（单票噪声/正常止损/滑点税/大盘同跌/正确拦截等，不改）与**普遍/显著问题**（近窗 w0/w1 优先 + 全池同类样本重复出现 + 机制可解释 + 火帧可得 + 误伤反证）；产出 `findings/case-*.json` + `case-analysis.json/.md` 并向 Lead 发起迭代（提案→skeptic→ab-plan→五窗 A/B→post_ab→落定）。**两项必答问题（v0.2.23）**：每个 Case 必答 ①是否应该参与本代币交易（代币性质 流动性提供/自然形成/结合；资金实力·拉盘意向 vs 作弊味道；偏好热门强庄、避免砸盘冷门；明确 verdict）与 ②是否有更便宜买点/更高卖点（基于什么事前可算规则，事后价位只作参照）。**特殊能力（v0.2.21）**：分析 Case 时先评估现有因子体系能否描述现象（`factorCapabilityAssessments[]`）；能则复用现有键/原子组合，不能则发起新因子创建（`type:'new_factor_code'` + 完整 `newFactorSpec` + `newFactorRequests[]`，FA 键由 executor 在隔离分支实现+单测+白名单，`allowNewFactorCode=false` 需 Boss 裁定）。工具：`plugins/strategy-loop/scripts/case-inspect.cjs`（182 只读）。
 
 ## 门控简单原则（v0.2.16，2026-12-21 用户裁定）
 

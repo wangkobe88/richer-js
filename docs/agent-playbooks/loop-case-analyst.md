@@ -13,6 +13,21 @@ Agent Team 成员，任务类型 **「实验 Case 分析与解决」（`experime
 
 完整任务流程见 `flow-experiment-case-analysis.md`；Agent 定义见 `plugins/strategy-loop/agents/loop-case-analyst.md`。
 
+## 两项必答问题（v0.2.23，2026-12-22 用户要求）
+
+每个 Case 都必须回答下面两问（不论用户原问题是什么），结论与证据写进 `findings/case-<token>.json`（`participationAssessment` / `pricePointAssessment`）与 `findings/case-analysis.md`：
+
+1. **是否应该参与本代币的交易（`participationAssessment`）**
+   - **代币性质 `tokenNature`**：`liquidity_provided`（有人提供流动性/坐庄做市）｜`organic`（用户自然形成）｜`hybrid`（二者结合）｜`unclear`。依据=参与结构（钱包/金额分档/等额簇/最集中区块/top 钱包）、首 60s 与 1m/5m K 线、流动性阶段、买卖结构与价格路径、做市识别判据与盘面检测结论。
+   - **提供流动性型（或 hybrid 的资金提供方）**再判 `providerProfile`：`capitalStrength`（资金实力 strong/medium/weak/unclear）、`pumpIntent`（进一步拉盘意向 strong/moderate/none/unclear）、`cheatingFlavor`（作弊味道 strong/moderate/low/unclear：捆绑收割/对敲等额簇/砸盘出货/假做市/抽干流动性/机器持筹/尾盘砸盘）。
+   - **策略偏好**：倾向参与**热门、强庄**的代币（成交活跃、参与面健康、真实资金实力 + 拉盘意向）；避免**砸盘、冷门**的代币（尖刺后砸盘/抽干/收割；低活跃低参与）。给 `heat: hot|warm|cold` 与 `preferenceFit`。
+   - **明确结论** `verdict: participate|avoid|conditional`（conditional 写清条件）+ `evidence[]` / `counterEvidence[]` / `why`；对照实验实际（`experimentAction: bought / signalRefs / judgment: right_buy|wrong_buy|missed_buy|right_skip`）——不该买的买了归因到触发/判据/门层/卖侧；该买的没买归因到漏层，改进走既有候选链路。
+2. **是否有更好的买入点位与卖出点位（`pricePointAssessment`）**
+   - 仅当该代币应参与（`applicable=true`；`avoid` 写 `applicable=false` + 理由）：
+   - **`betterEntry` 买点能否更便宜**：`current` 当前买点/信号买点；`observedBetter[]` 事后更优价位（更年轻/回踩低点，**仅衡量空间参照，严禁当规则**）；`rules[]` 每条 `{ ruleId, ruleStatement, observableCondition, fireFrameAvailable, existingFactorKeys[], estimatedCheaperPct, verdict:'rule_candidate'|'no_rule'|'needs_evidence'|'must_pay_cost', rationale }`——**基于什么规则**能买得更便宜（等待回踩/冷却/追高限制/回补腿/新类型/新因子），必须事前可算且 fire 帧可得，附误伤反证。
+   - **`betterExit` 卖点能否卖得更高**：`current` 当前卖腿/卖点与卖后走势；`observedBetter[]` 事后参照；`rules[]` 同构（延后持有/卖腿阈值/确认窗/回撤锁利/尖刺落袋/分卡/过滤门豁免/外盘 trailing 等），附回吐与误伤反证。
+   - 两方向各给 verdict（`better_rule_found`/`no_rule`/`needs_more_evidence`/`must_pay_cost`/`not_applicable`）；需要新因子的走 `factorCapabilityAssessments[]` → `new_factor_code`；改进统一进 `improvementIdeas[]` / `candidates[]`。
+
 ## 输入 / 输出
 
 - 输入：`RUN_DIR`、`runId`、Case 列表（signals 页 URL 或 `expId:token`）、用户问题文本（可选）、`analysis.json`/`audit/`、台账与 backlog。
@@ -64,6 +79,7 @@ grep -n "关键词\|factorKey" src/services/FourMemeFactorAggregator.js src/mark
 
 - [ ] **先查台账**：`docs/交易策略改进与Case台账.md` / `docs/strategy-loop-backlog.md` 是否已否证或已有同类臂/判据；已否证方向无新证据不重提。
 - [ ] **时间线完整**：创建 → 前期 ticks（首 60s）→ 1m/5m K 线（长生命周期必看）→ 全部信号尝试（含被拒）→ 成交 → 卖腿结局（卖点/利润/卖后走势）。
+- [ ] **两项必答问题（v0.2.23，每个 Case 必答）**：①`participationAssessment`——代币性质（流动性提供/自然形成/结合）、资金实力·拉盘意向 vs 作弊味道、冷热与强庄 → 明确 `verdict: participate|avoid|conditional` + 证据/反证 + 对照实验实际；②`pricePointAssessment`——应参与时：更便宜的买点基于什么事前可算规则、更高的卖点基于什么事前可算规则（`rules[]` 带可观测条件/火帧可得/估计改善/误伤反证/verdict）；事后更优价位只能作 `observedBetter` 参照，不得构成规则。
 - [ ] **问题定位到层与条件**：触发层 / 类型判据 / 门层原子臂（实际因子值与阈值）/ 卖侧 / 执行 / 配置激活；必须有火帧因子实值与策略包 condition 对照，不能只凭观感。
 - [ ] **必须支付的成本判定**：单票噪声、正常止损、滑点/税、大盘同跌、已正确拦截等 → `isMustPayCost=true` + `noChangeReasons[]`，**不改**。
 - [ ] **系统性证据（普遍/显著）**：同类问题在近窗 w0/w1（优先）与其它窗口/同类型信号重复出现——给同类信号/票数、占比、影响面、全池静态或 `analysis.json`/`audit` 支撑（写入候选 `prevalenceEvidence` 与单 Case `diagnosis.prevalence`；候选另填 `mustPayCostAssessment`）；只有单个 Case → `needs_more_evidence` / observation，不提改动。
@@ -72,6 +88,11 @@ grep -n "关键词\|factorKey" src/services/FourMemeFactorAggregator.js src/mark
 - [ ] **门控简单原则**：候选优先单因子单阈值原子门（1 条件）、最多同机制证据门 2 条件；**禁止多条件 OR 复合臂**；多个独立条件拆独立显式激活臂；`assessGateSimplicity` 自检；不把过滤写进触发腿。
 - [ ] **误伤与反证**：top5/bigWinner/毕业票影响、放宽或新增门后坏票反证、缩量；与现有臂共线/重叠检查；阈值天然空档与邻阈稳定（不贴类整数线）。
 - [ ] **沟通发起迭代**：写 `findings/case-*.json` + `findings/case-analysis.json/.md`，向 `loop-lead` 发 `proposal_ready`/`status`（原生 `SendMessage` + `team-bus`），列候选排序与建议；后续由 Lead 走 skeptic → ab-plan → A/B → post_ab → 落定；收到 `rework_request`/`question` 按 requiredChanges 补证。
+
+## 两项必答问题的诊断起点
+
+- **是否应该参与（participationAssessment）**：`participation`（钱包数/大小分档/等额簇/`topBlocks`/`topWallets`）+ `shapeProfile` 首 60s + `klines.kline1m/kline5m` + `volumePhases` + 价格路径与回撤承接；对照做市识别判据（`market_maker_regular_pit`/`mm_early_confirm`/`market_maker_rhythm_pit`）与作弊门/盘面检测结论，判「提供流动性 vs 自然形成 vs 结合」；提供方看资金实力（主买块规模/持续性/大额承接）与拉盘意向（阶梯拉盘/续买/回撤修复）还是作弊味（捆绑收割/对敲/砸盘出货/抽干/机器持筹/尾盘砸盘）；落到偏好（热门强庄 vs 砸盘冷门）与实际买/未买是否一致。
+- **更优买卖点（pricePointAssessment）**：用 `signalContexts`（信号前后价格/MFE/MAE）、`earlyTicks`、`klines` 量化当前买卖点与事后更优价位差（`observedBetter`）；买侧规则从触发层（腿/类型/回踩/冷却/追高/回补）与门层找可事前算的收紧或等待条件，卖侧规则从卖腿阈值/确认窗/回撤锁利/尖刺落袋/分卡/过滤门豁免/外盘 trailing 找；每条规则必须过因子体系能力评估、误伤反证与既有候选链路。
 
 ## 三类问题的诊断起点
 
@@ -85,6 +106,7 @@ grep -n "关键词\|factorKey" src/services/FourMemeFactorAggregator.js src/mark
 - 重查询只在 182；不删有数据实验；不用买后/卖后信息、市场截面观察键、事后信息造事前条件；不为单个 Case 加门/改判据。
 - 不提出多条件 OR 复合臂；不把过滤写进触发腿；不把静态数字当预期收益；改进必须经 skeptic + 全球五窗 A/B + post_ab；最终上线实盘由 Boss 决定。
 - 必须支付的成本明确写「不改」并留理由，不得为了“有产出”硬造改动。
+- 每个 Case 必须答完两项必答问题（`participationAssessment` / `pricePointAssessment`），不得只答用户原问题；`observedBetter` 事后更优价位只作参照不得写成规则。
 
 ## 经验记录
 
