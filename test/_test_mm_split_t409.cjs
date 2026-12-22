@@ -43,7 +43,7 @@ const REGULAR = R.POINT_TYPES.find((t) => t.id === 'market_maker_regular_pit');
 const IDS = R.POINT_TYPES.map((t) => t.id);
 
 console.log(`A. 注册表（${R.POINT_TYPE_VERSION}）`);
-ok(R.POINT_TYPE_VERSION === 'PT308', 'A1 版本 PT280');
+ok(R.POINT_TYPE_VERSION === 'PT309', 'A1 版本 PT280');
 ok(!!RHYTHM && !!LOW && LOW.active === false && RHYTHM.active === true, 'A2 rhythm 缺省 active:true；T410 起 low active:false 留档不激活');
 ok(IDS.indexOf(LOW.id) === IDS.indexOf(RHYTHM.id) + 1
     && IDS.indexOf('mm_early_organic_momentum') === IDS.indexOf(LOW.id) + 1
@@ -101,7 +101,7 @@ const P20 = PACK.buyLegs.find((l) => l.priority === 20);
 const P21 = PACK.buyLegs.find((l) => l.priority === 21);
 ok(P20 && P20.pointType === 'market_maker_rhythm_pit' && P20.condition === RHYTHM.condition, 'B1 P20 绑定 rhythm 且 condition ≡ 注册表');
 ok(P21 && P21.pointType === 'market_maker_low_pit' && P21.condition === LOW.condition, 'B2 P21 绑定 low 且 condition ≡ 注册表');
-ok(PACK.buyLegs.indexOf(P21) === 8 && PACK.buyLegs.length === 13
+ok(PACK.buyLegs.indexOf(P21) === 8 && PACK.buyLegs.length === 14
     && PACK.buyLegs[9].priority === 24 && PACK.buyLegs[10].priority === 25,
     'B3 P21 位置保持索引 8（既有位置 id 零漂移）；T429 追加 P24/P25 到末位');
 ok(P21.buyPhase === 'first' && P21.maxExecutions === null && P21.cards === 4

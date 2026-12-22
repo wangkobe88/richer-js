@@ -191,7 +191,7 @@ console.log('C. 引擎门：类型 × 票龄 × 卖腿形状');
   eng._factorAggregator = { getSlamNoCoverExit: () => hit };
   const mkF = (bpt, age) => ({ boughtByPointType: bpt, tokenAgeSec: age });
   check('C1 适用类型：三类型通过；late / steady / null 拒绝', () => {
-    for (const t of ['mm_early_confirm', 'market_maker_regular_pit', 'market_maker_rhythm_pit', 'market_maker_low_pit']) {
+    for (const t of ['mm_early_confirm', 'market_maker_regular_pit', 'market_maker_rhythm_pit', 'market_maker_low_pit', 'mm_early_sellpoint_block']) {
       assert.strictEqual(eng._slamNoCoverExitHit('0xt', mkF(t, 7.8), 1), hit, t);
     }
     for (const t of ['market_maker_late_pit', 'steady_trend_climb', 'high_hold_retail', 'normal', null, undefined]) {
@@ -212,7 +212,7 @@ console.log('C. 引擎门：类型 × 票龄 × 卖腿形状');
     assert.strictEqual(FA.SLAM_NO_COVER.maxCoverRatio, 0.5);
     assert.strictEqual(FA.SLAM_NO_COVER.maxPreVolBnb, 20);
     assert.strictEqual(FA.SLAM_NO_COVER.maxTokenAgeSec, 30);
-    assert.deepStrictEqual([...FA.SLAM_NO_COVER_TYPES], ['mm_early_confirm', 'market_maker_regular_pit', 'market_maker_rhythm_pit', 'market_maker_low_pit']);
+    assert.deepStrictEqual([...FA.SLAM_NO_COVER_TYPES], ['mm_early_confirm', 'market_maker_regular_pit', 'market_maker_rhythm_pit', 'market_maker_low_pit', 'mm_early_sellpoint_block']);
   });
   check('C4 硬出口卖腿形状：id=slamNoCoverExit / 全清 / 立即卖 / P0 / 无上限 / 无锁', () => {
     const s = eng._slamNoCoverExitStrategy('0xt', hit);

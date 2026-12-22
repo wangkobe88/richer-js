@@ -159,8 +159,13 @@ const REG = [
   });
   check('A9 现行注册表：恰一个类型带 premise（mm_early_confirm → market_maker_regular_pit ≤3s，T319 续二 落地）；存量实验（未绑定早买腿或不激活该类型）零行为', () => {
     const withPremise = PTR.POINT_TYPES.filter((t) => t.premise !== undefined && t.premise !== null);
-    assert.deepStrictEqual(withPremise.map((t) => t.id), ['mm_early_confirm']);
-    assert.deepStrictEqual(EP.normalizePremise(withPremise[0], PTR.POINT_TYPES),
+    assert.deepStrictEqual(withPremise.map((t) => t.id), ['mm_early_sellpoint_block', 'mm_early_confirm']);
+    for (const t of withPremise) {
+      assert.deepStrictEqual(EP.normalizePremise(t, PTR.POINT_TYPES),
+        { confirmTypeId: 'market_maker_regular_pit', timeoutMs: 3000, confirmGate: false, confirmCondition: PTR.MM_EARLY_CONFIRM_CONDITION },
+        'P-20261222-0625：新类型 premise 逐字复制 mm_early_confirm（3s regular confirmGate:false）');
+    }
+    assert.deepStrictEqual(EP.normalizePremise(withPremise[1], PTR.POINT_TYPES),
       { confirmTypeId: 'market_maker_regular_pit', timeoutMs: 3000, confirmGate: false, confirmCondition: PTR.MM_EARLY_CONFIRM_CONDITION },
       'T354 起 confirmGate:false；T367 起 confirmCondition=普通做市币判据去掉两条累积子句（tradedBlkCount>=8 / minMaxBlockSpan>=8）；T418 再放宽四条确认线（act 2.1 / tps 1.3 / gap 75 / curVs 75）');
     const cc = PTR.MM_EARLY_CONFIRM_CONDITION;
@@ -171,7 +176,8 @@ const REG = [
       && !cc.includes('blockGapLe1Pct16 >= 80') && !cc.includes('currentVsLaunchPct >= 80'), '旧四条确认线不再出现在 confirmCondition');
     assert.strictEqual(PTR.MM_REGULAR_PIT_CONDITION, PTR.POINT_TYPES.find((t) => t.id === 'market_maker_regular_pit').condition, '普通做市币判据本身不动');
     assert.ok(PTR.MM_REGULAR_PIT_CONDITION.includes('tradedBlkCount >= 8') && PTR.MM_REGULAR_PIT_CONDITION.includes('AND minMaxBlockSpan >= 8'));
-    assert.strictEqual(withPremise[0].active, true);
+    assert.strictEqual(withPremise[0].active, false, '新类型 active:false 试验期');
+    assert.strictEqual(withPremise[1].active, true);
     EP.assertRegistryPremisesValid(PTR.POINT_TYPES);
   });
 }

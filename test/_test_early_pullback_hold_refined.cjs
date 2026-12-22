@@ -2,7 +2,7 @@
 'use strict';
 /**
  * T447 P-20261221-1208-early-pullback-hold-refined 新 pointType early_pullback_hold_refined 单测（零 DB 零网络）：
- *   A. 注册表：PT308/active:true/label/12 子句纯 AND condition/policy/排位 high_hold_retail 之后 normal 之前
+ *   A. 注册表：PT309/active:true/label/12 子句纯 AND condition/policy/排位 high_hold_retail 之后 normal 之前
  *   B. condition 真值表：12 子句临界（恰/越界）与 anchorTickIsBuy==1 必填/NULL fail-closed
  *   C. 两层同文：注册表 condition ≡ 主包 P33 condition 逐字；P33 位置/priority 33/buyPhase first/cards 4/
  *      maxExecutions null/signalGate maxTriggers3·triggerCooldownSec30·fpRetry0·bpPassLevels[good,neutral]；
@@ -49,12 +49,12 @@ const GOOD = {
 };
 
 console.log('A. 注册表');
-check('A1 类型存在 / active:true / label 逐字 / PT308; FP167; SPT8 不变', () => {
+check('A1 类型存在 / active:true / label 逐字 / PT309; FP168; SPT8 不变', () => {
   assert.ok(TYPE, '注册表缺 early_pullback_hold_refined');
   assert.strictEqual(TYPE.active, true);
   assert.strictEqual(TYPE.label, '首波后回落站住再启（强化）：强首波→回撤不破关键价格线/筹码留存/资金结构成立→再启买入');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT308');
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP167');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT309');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP168');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
 });
 check('A2 condition 逐字 = 12 子句纯 AND（含 anchorTickIsBuy == 1）且无 OR', () => {
@@ -130,7 +130,7 @@ check('B4 默认 active:true：满足条件帧分类归本类型且 snapshot 含
   const disabled = { ...R.effectivePointTypeActive(null), [ID]: false };
   assert.strictEqual(R.classifyPointType(GOOD, disabled).type, 'normal');
   assert.strictEqual(r.type, ID);
-  assert.strictEqual(r.version, 'PT308');
+  assert.strictEqual(r.version, 'PT309');
   assert.deepStrictEqual(r.policy, TYPE.policy);
   for (const k of [...NEW_KEYS, 'tokenAgeSec', 'athVsFloorPct', 'mcapFromPeakPct', 'anchorTickIsBuy']) {
     assert.ok(Object.prototype.hasOwnProperty.call(r.snapshot, k), `snapshot 缺 ${k}`);
@@ -140,11 +140,12 @@ check('B4 默认 active:true：满足条件帧分类归本类型且 snapshot 含
 
 console.log('C. 主包 P33 两层同文与形状');
 const L33 = PACK_DEFINITION.buyLegs.find((l) => l.priority === 33);
-check('C1 主包买腿 13 条；P33 保持 index 11、P34 追加末位；既有 11 腿优先级顺序不变', () => {
-  assert.strictEqual(PACK_DEFINITION.buyLegs.length, 13);
+check('C1 主包买腿 14 条；P33 保持 index 11、P34 index 12、P28 追加末位；既有 12 腿优先级顺序不变', () => {
+  assert.strictEqual(PACK_DEFINITION.buyLegs.length, 14);
   assert.strictEqual(PACK_DEFINITION.buyLegs[11], L33);
   assert.strictEqual(PACK_DEFINITION.buyLegs[12].priority, 34);
-  assert.deepStrictEqual(PACK_DEFINITION.buyLegs.map((l) => l.priority), [20, 22, 23, 26, 27, 29, 31, 32, 21, 24, 25, 33, 34]);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[13].priority, 28);
+  assert.deepStrictEqual(PACK_DEFINITION.buyLegs.map((l) => l.priority), [20, 22, 23, 26, 27, 29, 31, 32, 21, 24, 25, 33, 34, 28]);
   assert.ok(L33, '缺 P33');
 });
 check('C2 P33 形状：buy / pointType / condition ≡ 注册表逐字 / first / cards 4 / maxExecutions null / signalGate', () => {
@@ -186,7 +187,7 @@ check('D1 新腿提取 {minAgeMinutes:0.75, maxAgeMinutes:20}；首回合买腿�
 });
 
 console.log('E. UI 短名 / 模板版本');
-check('E1 POINT_TYPE_SHORT[id] = 回落再启（≤4 全角宽、无拉丁、与注册表一一对应）；模板版本 bump 6.18', () => {
+check('E1 POINT_TYPE_SHORT[id] = 回落再启（≤4 全角宽、无拉丁、与注册表一一对应）；模板版本 bump 6.19', () => {
   const js = fs.readFileSync(path.join(ROOT, 'src', 'web', 'static', 'js', 'experiment_token_returns.js'), 'utf8');
   const m = js.match(new RegExp(`${ID}:\\s*'([^']+)'`));
   assert.ok(m, 'POINT_TYPE_SHORT 缺条目');
@@ -194,7 +195,7 @@ check('E1 POINT_TYPE_SHORT[id] = 回落再启（≤4 全角宽、无拉丁、与
   const fw = [...m[1]].reduce((n, ch) => n + (ch.charCodeAt(0) > 0x2e7f ? 1 : 0.55), 0);
   assert.ok(fw <= 4 && !/[A-Za-z]/.test(m[1]));
   const html = fs.readFileSync(path.join(ROOT, 'src', 'web', 'templates', 'experiment_token_returns.html'), 'utf8');
-  assert.ok(html.includes('experiment_token_returns.js?v=6.18'), '模板脚本版本须 bump 到 6.18');
+  assert.ok(html.includes('experiment_token_returns.js?v=6.19'), '模板脚本版本须 bump 到 6.19');
 });
 
 console.log(`\n_test_early_pullback_hold_refined: ${pass} passed, ${fail} failed`);
