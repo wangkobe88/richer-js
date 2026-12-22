@@ -57,6 +57,9 @@ const MM_SHAPE_EXEMPT_BUY_TYPES = Object.freeze([
     'mm_early_sellpoint_famous',
     // Round0e E1：卖点峰限同对齐（6→7）
     'mm_early_sellpoint_peakcap',
+    // Round0f：卖点买额 + 做市承接同对齐（7→9）
+    'mm_early_sellpoint_effective_buy',
+    'mm_early_absorption_rebound',
 ]);
 
 const _isFiniteNum = (v) => typeof v === 'number' && Number.isFinite(v);

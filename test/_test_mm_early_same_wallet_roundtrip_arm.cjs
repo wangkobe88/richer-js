@@ -101,8 +101,8 @@ check('A3 探针含既有键 exactRoundTripSellSharePct / crossWalletExactSellCo
 });
 
 console.log('B. 版本/注册/base-arms 未激活');
-check('B1 版本 FP169 / PT314；常量 60 / 0；显式激活臂倒数第二、门码倒数第二、类别=participation；门码 90 / 显式 88', () => {    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP169');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT314');
+check('B1 版本 FP170 / PT316；常量 60 / 0；显式激活臂倒数第二、门码倒数第二、类别=participation；门码 90 / 显式 88', () => {    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP170');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT316');
     assert.strictEqual(FP.MM_EARLY_SAME_WALLET_ROUNDTRIP_MIN_SELL_SHARE_PCT, 60);
     assert.strictEqual(FP.MM_EARLY_SAME_WALLET_ROUNDTRIP_MAX_CROSS_SELLS, 0);
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
@@ -161,7 +161,7 @@ check('C2 信号页类别镜像 + 模板 ?v=509 + 源码接线锁 + 触发层/�
     const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
     assert.ok(html.includes('experiment_signals.js?v=509'), '模板版本 509');
     const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP169';"));
+    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP170';"));
     assert.ok(fp.includes('function armMmEarlySameWalletRoundtrip(tf)'));
     assert.ok(fp.includes('...mmEarlyAgeSinceFirstBigBuyRecentCode, ...mmEarlySameWalletRoundtripCode, ...mmEarlyHugeBlockBuyCode, ...mmSmallBundleShareHighCode, ...mmPostPeakSmallBuyDominantCode, ...eprGmgnCrowdHighCode, ...eprLaunchBelow140Code, ...eprLaunchAbove240Code, ...eprLifetimeVolumeHighCode, ...eprFirstBlockPumpCode, ...mmRegLaunchBundleClusterDomCode, ...highHoldLaunchBigBuyThinCode, ...highHoldRiseConcentrationLowCode, ...hmctSybilClusterThinCode, ...hmctChg30OverextendedCode];'));
     assert.ok(fp.includes('mmEarlyAgeSinceFirstBigBuyRecent, mmEarlySameWalletRoundtrip, mmEarlyHugeBlockBuy, mmSmallBundleShareHigh, mmPostPeakSmallBuyDominant, eprGmgnCrowdHigh, eprLaunchBelow140, eprLaunchAbove240, eprLifetimeVolumeHigh, eprFirstBlockPump, mmRegLaunchBundleClusterDom, highHoldLaunchBigBuyThin, highHoldRiseConcentrationLow, hmctSybilClusterThin, hmctChg30Overextended, holderTrendLoss,'));
@@ -169,7 +169,7 @@ check('C2 信号页类别镜像 + 模板 ?v=509 + 源码接线锁 + 触发层/�
     assert.ok(fp.includes("mm_early_same_wallet_roundtrip: 'participation',"));
     assert.ok(fp.includes("mm_early_same_wallet_roundtrip: ['mm_early_same_wallet_roundtrip'],"));
     const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-    assert.ok(/const POINT_TYPE_VERSION = 'PT314';/.test(rsrc));
+    assert.ok(/const POINT_TYPE_VERSION = 'PT316';/.test(rsrc));
     assert.ok(rsrc.includes("'mm_early_age_since_first_big_buy_recent', 'mm_early_same_wallet_roundtrip', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant'],"));    for (const id of ['market_maker_regular_pit', 'mm_early_confirm']) {
         const tp = R.POINT_TYPES.find((t) => t.id === id);
         assert.ok(!tp.condition.includes('exactRoundTripSellSharePct'), id + ' 触发条件零改动');

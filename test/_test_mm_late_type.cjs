@@ -312,7 +312,7 @@ check('A6 子集快速路径（buildTriggerFactorMap）六新键逐键等于全�
 console.log('B. 注册表条目与判据真值表');
 check('B1 注册表条目：PT217 / active:true 缺省激活 / label / condition ≡ 草案 / policy 全豁+塞单门（两臂）/ 排位紧跟 mm_early_confirm', () => {
     assert.ok(LATE, 'market_maker_late_pit 缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT314');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT316');
     assert.strictEqual(LATE.active, true, 'T363 续五落定：缺省激活');
     assert.strictEqual(LATE.label, '做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑');
     assert.strictEqual(LATE.condition, LATE_COND);
@@ -477,18 +477,20 @@ const L31 = byPrio(31);
 const L26 = byPrio(26);
 check('C1 ★P31：追加末位 / 绑定 market_maker_late_pit / condition ≡ 注册表 / buyPhase first / maxExecutions null / cards 4 / signalGate 同 P26', () => {
     assert.ok(L31, '缺 P31');
-    assert.strictEqual(PACK.buyLegs.length, 17);
-    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 11], L31, 'P31 在 P32 候选腿之前');
-    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 10].priority, 32, 'T387 方案A 新增候选买腿 P32');
-    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 9].priority, 21, 'T409 新增 P21 低位做市币');
-    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 8].priority, 24, 'T429 新增 P24 早买多渠道强动能末位区');
-    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 7].priority, 25, 'T429 新增 P25 高位强势换手不过热末位');
-    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 6].priority, 33, 'T447 新增 P33 回落再启末位');
-    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 5].priority, 34, '落定 B 新增 P34 repeat 末位');
-    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 4].priority, 28, 'P-20261222-0625 卖点早买 P28');
-    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 3].priority, 35, 'Round0d P35 卖点派发');
-    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 2].priority, 36, 'Round0e P36 卖点峰限');
-    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 1].priority, 37, 'Round0e P37 承接反弹');
+    assert.strictEqual(PACK.buyLegs.length, 19);
+    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 13], L31, 'P31 在 P32 候选腿之前');
+    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 12].priority, 32, 'T387 方案A 新增候选买腿 P32');
+    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 11].priority, 21, 'T409 新增 P21 低位做市币');
+    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 10].priority, 24, 'T429 新增 P24 早买多渠道强动能末位区');
+    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 9].priority, 25, 'T429 新增 P25 高位强势换手不过热末位');
+    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 8].priority, 33, 'T447 新增 P33 回落再启末位');
+    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 7].priority, 34, '落定 B 新增 P34 repeat 末位');
+    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 6].priority, 28, 'P-20261222-0625 卖点早买 P28');
+    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 5].priority, 35, 'Round0d P35 卖点派发');
+    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 4].priority, 36, 'Round0e P36 卖点峰限');
+    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 3].priority, 37, 'Round0e P37 承接反弹');
+    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 2].priority, 38, 'Round0f P38 卖点买额');
+    assert.strictEqual(PACK.buyLegs[PACK.buyLegs.length - 1].priority, 39, 'Round0f P39 做市承接');
     assert.strictEqual(L31.action, 'buy');
     assert.strictEqual(L31.pointType, LATE_ID);
     assert.strictEqual(L31.condition, LATE.condition, '两层逐字同文');
@@ -501,7 +503,7 @@ check('C1 ★P31：追加末位 / 绑定 market_maker_late_pit / condition ≡ �
     assert.strictEqual(validatePack(PACK).valid, true);
     const bind = R.assertLegPointTypeBindings(PACK.buyLegs, true);
     assert.ok(bind.some((b) => b.priority === 31 && b.pointType === LATE_ID), '腿↔类型绑定清单含 P31');
-    assert.deepStrictEqual(bind.filter((b) => MM.isMarketMakerBuyType(b.pointType)).map((b) => b.priority), [20, 26, 29, 31, 24, 25, 28, 35, 36], '做市类型清单（9 类；移出 P32/P21，纳入 P24/P25/P28/P35/P36）');
+    assert.deepStrictEqual(bind.filter((b) => MM.isMarketMakerBuyType(b.pointType)).map((b) => b.priority), [20, 26, 29, 31, 24, 25, 28, 35, 36, 38, 39], '做市类型清单（11 类；移出 P32/P21，纳入 P24/P25/P28/P35/P36/P38/P39）');
 });
 check('C2 ★红线 14：P31 age 子句区间 = {minAgeMinutes: 2, maxAgeMinutes: 7.5}（120s–450s），不压低/不抬首回合并集下界（首回合并集恒 0.05）', () => {
     assert.deepStrictEqual(ConditionEvaluator.extractBuyRangeFromCondition(L31.condition), { minAgeMinutes: 2, maxAgeMinutes: 7.5 });
@@ -518,7 +520,7 @@ check('C2 ★红线 14：P31 age 子句区间 = {minAgeMinutes: 2, maxAgeMinutes
 console.log('D. 做市类型清单四类与卖侧/回补条件同步');
 check('D1 清单（T440 按当前在役做市系 6 类重列，含后段做市）；marketMakerBuyTypeCondition / not 文本含后段做市', () => {
     assert.deepStrictEqual([...MM.MARKET_MAKER_BUY_TYPES],
-        ['market_maker_rhythm_pit', 'mm_early_organic_momentum', 'high_momentum_cool_turnover', 'market_maker_regular_pit', 'mm_early_confirm', 'mm_early_sellpoint_block', 'market_maker_late_pit', 'mm_early_sellpoint_famous', 'mm_early_sellpoint_peakcap']);
+        ['market_maker_rhythm_pit', 'mm_early_organic_momentum', 'high_momentum_cool_turnover', 'market_maker_regular_pit', 'mm_early_confirm', 'mm_early_sellpoint_block', 'market_maker_late_pit', 'mm_early_sellpoint_famous', 'mm_early_sellpoint_peakcap', 'mm_early_sellpoint_effective_buy', 'mm_early_absorption_rebound']);
     assert.ok(MM.isMarketMakerBuyType(LATE_ID));
     const pos = MM.marketMakerBuyTypeCondition();
     const neg = MM.notMarketMakerBuyTypeCondition();

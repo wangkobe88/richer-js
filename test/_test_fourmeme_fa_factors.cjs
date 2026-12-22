@@ -983,6 +983,8 @@ function scenarioFactorKeys(FA, baselineKeys) {
         'curBlockChgPct', 'curBlockTotalBnb', 'curBlockSellSharePct', 'curBlockSellBundleDump',
         // P-20261222-0625-sellpoint-buy Round0e 新四键（E1 peakcap / E3 absorption 判据载体）
         'peakMcapBnb', 'prevBlockSellSharePct', 'prevBlockChgPct', 'sellStreakBlocks',
+        // P-20261222-0625-sellpoint-buy Round0f 新键（F1/F2 effective-buy / F2/F3 mm-absorption 判据载体）
+        'curBlockBuyBnb',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删
