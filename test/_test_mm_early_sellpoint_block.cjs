@@ -2,14 +2,15 @@
 'use strict';
 /**
  * P-20261222-0625-sellpoint-buy（Boss BR-20261222-1）新 pointType mm_early_sellpoint_block 单测（零 DB 零网络）：
- *   A. 注册表：PT309/active:false/label/16 纯 AND 判据（=mm_early_confirm 类型判据 12 子句 + 4 卖点子句）/
- *      policy 与 premise 逐字复制 mm_early_confirm/排位 mm_early_confirm 紧前/assertPointTypesValid/未知因子拒
+ *   A. 注册表：PT310（Round0b 空 FP 臂）/active:false/label/16 纯 AND 判据（=mm_early_confirm 类型判据 12 子句 + 4 卖点子句）/
+ *      policy = 空 FP 臂诊断臂（factorCheckArmActivate=[] ∧ skip·pass·skip·stuffingOnly；其余维度同 mm_early_confirm）/
+ *      premise 逐字复制 mm_early_confirm/排位 mm_early_confirm 紧前/assertPointTypesValid/未知因子拒
  *   B. condition 真值表：16 子句边界（-8.5/-8.49、0.47/0.4699、51.8/51.79、dump 0/1/null）与 null fail-closed
  *   C. 两层同文：注册表 condition ≡ 主包 P28 condition 逐字；P28 字段（priority 28/buyPhase first/cards 4/
  *      maxExecutions null/signalGate 同 P29）；validatePack 通过；买腿 14 / 卖腿 40（T461 留）；既有腿位置零漂移
  *   D. 红线 14 preFilter：新腿 age 区间 {minAgeMinutes: 4/60}；首回合买腿并集仍 [3s, ∞)（替换/增量同）
  *   E. 做市类型清单同步（7 类）/ MM_SHAPE_EXEMPT（5）/ SLAM_NO_COVER（5）/ SPT 做市币止损档 / 卖腿条件真值表
- *   F. UI 短名「卖点早买」/ 模板版本 6.19 / 版本钉 PT309·FP168·SPT8
+ *   F. UI 短名「卖点早买」/ 模板版本 6.19 / 版本钉 PT310·FP168·SPT8
  *   G. A/B 激活表（20 键写全）与组装过滤控制/处理差异（替换式 P29 停用 → 后序腿组装序号前移 1；动态 id 不硬编码）
  *
  * 用法：node test/_test_mm_early_sellpoint_block.cjs
@@ -59,11 +60,11 @@ const GOOD = {
 
 // ─────────── A. 注册表 ───────────
 console.log('A. 注册表');
-check('A1 类型存在 / active:false / label 逐字 / 版本 PT309·FP168·SPT8 不变', () => {
+check('A1 类型存在 / active:false / label 逐字 / 版本 PT310·FP168·SPT8 不变', () => {
     assert.ok(TYPE, '注册表缺 mm_early_sellpoint_block');
     assert.strictEqual(TYPE.active, false);
     assert.strictEqual(TYPE.label, '做市币-早买·健康卖点回踩：早买底形 + 略大下跌卖块完成后入场（买在卖点而非买点）');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT309');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT310');
     assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP168');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
 });
@@ -78,13 +79,25 @@ check('A2 condition 逐字 = 16 子句纯 AND（0 OR）= mm_early_confirm 类型
     assert.deepStrictEqual(clauses.slice(0, 12), BASE_EC.split(' AND '));
     assert.deepStrictEqual(clauses.slice(12), ['curBlockChgPct <= -8.5', 'curBlockTotalBnb >= 0.47', 'curBlockSellSharePct >= 51.8', 'curBlockSellBundleDump == 0']);
 });
-check('A3 policy 与 premise 逐字复制 mm_early_confirm（34 臂 / skip·pass·skip·stuffingOnly / 3s regular confirmGate:false）', () => {
-    assert.deepStrictEqual(TYPE.policy, EC_TYPE.policy);
+check('A3 policy = Round0b 空 FP 臂诊断臂（factorCheckArmActivate=[] ∧ skip/pass/skip/stuffingOnly；其余维度同 mm_early_confirm 不动）；premise 仍逐字复制 mm_early_confirm', () => {
+    assert.deepStrictEqual(TYPE.policy, {
+        factorCheckArms: 'skip',
+        factorCheckArmActivate: [],
+        actFront: 'pass',
+        cheatCheck: 'skip',
+        buyPoint: 'stuffingOnly',
+    });
     assert.strictEqual(TYPE.policy.factorCheckArms, 'skip');
-    assert.strictEqual(TYPE.policy.factorCheckArmActivate.length, 34);
+    assert.deepStrictEqual(TYPE.policy.factorCheckArmActivate, []);
     assert.strictEqual(TYPE.policy.actFront, 'pass');
     assert.strictEqual(TYPE.policy.cheatCheck, 'skip');
     assert.strictEqual(TYPE.policy.buyPoint, 'stuffingOnly');
+    // 其余 target 其它维度不变：mm_early_confirm 仍带 34 臂、四维逐字相同（只有 factorCheckArmActivate 清空）
+    assert.strictEqual(EC_TYPE.policy.factorCheckArmActivate.length, 34);
+    assert.strictEqual(TYPE.policy.factorCheckArms, EC_TYPE.policy.factorCheckArms);
+    assert.strictEqual(TYPE.policy.actFront, EC_TYPE.policy.actFront);
+    assert.strictEqual(TYPE.policy.cheatCheck, EC_TYPE.policy.cheatCheck);
+    assert.strictEqual(TYPE.policy.buyPoint, EC_TYPE.policy.buyPoint);
     assert.deepStrictEqual(TYPE.premise, EC_TYPE.premise);
     assert.deepStrictEqual(TYPE.premise, {
         confirmType: 'market_maker_regular_pit', timeoutSec: 3, confirmGate: false,
@@ -331,7 +344,7 @@ check('G2 分类阶梯：卖点帧 control→mm_early_confirm；incremental/repl
     assert.strictEqual(rCtl.type, 'mm_early_confirm');
     assert.strictEqual(rInc.type, ID);
     assert.strictEqual(rRep.type, ID);
-    assert.strictEqual(rInc.version, 'PT309');
+    assert.strictEqual(rInc.version, 'PT310');
     assert.strictEqual(rInc.policy, TYPE.policy);
     for (const k of NEW_KEYS) assert.strictEqual(rInc.snapshot[k], GOOD[k]);
     const noSellpoint = { ...GOOD, curBlockChgPct: -1 };
