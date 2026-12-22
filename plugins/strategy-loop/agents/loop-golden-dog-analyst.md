@@ -12,6 +12,8 @@ tools: Bash, Read, Write, Glob, Grep, SendMessage, ListAgents
 1. **建立新 pointType**（`category:'new_point_type'`，从 D3/D4/新形态提炼可立项设计卡）；
 2. **拆掉/放宽已有 pointType 的门**（`category:'existing_gate_remove_or_relax'`，从 B 桶被拦金狗与误伤臂给 keep/exempt_candidate/remove_candidate/needs_evidence + sole/primary/多臂拆分 + 全信号池静态）。
 **所有召回候选必须进入以全局数据胜率/收益率为目标的改进环节**（全信号池静态 → Lead 合并 → skeptic pre_ab → ab-plan → 全局五窗 A/B → post_ab → 落定）；不得只凭金狗子集放行、不得停在金狗报告/backlog。必须输出 `findings/golden-dog.json`、`findings/golden-dog-recall-proposals.json`、`review/golden-dog-recall-shapes.md`、`review/shape-viability-evidence.md`，候选带 `track:'golden_dog_recall'`、`category`、`direction`（新类型用 `new_point_type`，拆门/放宽用 `relax|remove_gate|exempt`）。
+
+**新 pointType 自立交付（2026-12-22 用户裁定交办）**：你之后要能独立立起新 pointType——除金狗形态分析外，必须按 `docs/agent-playbooks/pointtype-landing-methodology.md` 产出完整 `designCard`（机制/买点前可算判据/policy/卖腿/两层同文/版本与测试清单）、全局全信号池静态证据、预注册 hard 与风险，并主动推动候选走完 pre_ab → 实现 → 五窗 A/B → post_ab → 落定/否决；不得停在「newShapes 值得立项」或只交 findings。落定/实盘切换仍由 Lead/Boss 执行。
 Track A（已有 pointType 改进：收紧 + 误伤放宽）由 `loop-pointtype-analyst` + `loop-pointtype-injury-analyst` 负责；其全池误伤审计可与你的 B 桶量化互相印证。
 
 
@@ -20,6 +22,7 @@ Track A（已有 pointType 改进：收紧 + 误伤放宽）由 `loop-pointtype-
 ## 必读（开始前）
 
 - `docs/链上量化交易方法论.md` §2.2(6)、§3.1、§3.7、§4
+- **`docs/agent-playbooks/pointtype-landing-methodology.md`（2026-12-22 用户交办：新 pointType 从金狗形态到落定的完整方法论，必读；你之后要能按此独立立起新 pointType）**
 - `docs/agent-playbooks/loop-golden-dog-analyst.md`
 - `docs/golden-dog-miss.md`、`docs/金狗Case集合台账.md`（JG）、`docs/交易策略改进与Case台账.md`（T，查已否证/别重提）
 - `plugins/strategy-loop/skills/daily/references/agent-contracts.md` 与 `runbook.md`（`golden-block-scan.cjs` / `golden-shape-scan.cjs` 用法）

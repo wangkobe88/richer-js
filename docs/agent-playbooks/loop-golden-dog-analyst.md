@@ -14,6 +14,8 @@
 
 > **门控简单原则（v0.2.16 用户裁定）**：金狗召回提出的拆门/放宽/新门必须原子化（一次一个臂/阈值/豁免分支，优先单因子单阈值；禁止多条件 OR 复合臂），便于单独拆除。
 
+> **新 pointType 落定方法论（2026-12-22 用户交办，必读）**：`docs/agent-playbooks/pointtype-landing-methodology.md`。目标=之后能自己立起 pointType：金狗形态 → 机制/设计卡 → 全局全信号池静态（只定方向）→ 完整 proposal（preWritten hard/风险/两层同文/版本与测试）→ skeptic pre_ab → executor 隔离分支实现 → 五窗 A/B（control/treatment 各 5 条全新实验、完整性全 0、behaviorChange 逐票）→ post_ab → 落定/否决。每个 `new_point_type` 候选必须按该文第 8 节最小交付清单给足 `designCard`、静态证据、预注册 hard 与最终结论，不得停在报告/backlog。
+
 
 - **金狗定义（2026-12-21 用户裁定）**：金狗不能只靠最高收益率判定——`wash` 流水盘 / `high_mcap_wash` 高市值流水盘 / `pump_dump` 拉高出货盘一律不算金狗；分类缺失（profile 未补全）不算；**很少几个区块以内一下子拉盘出内盘**的票也不算（`token_create` 块→`graduation` 块跨度 <4 块（4~100 块算金狗），`excluded-fast-graduation.json`）。近窗 token 的 `max_change_percent`/category 缺失时先跑 `scripts/build-token-profiles.cjs --experiment <近窗实验id>` 补 profile（w0 足够）。
 
@@ -32,7 +34,7 @@
 
 ## 红线
 
-- 只读；只写 `findings/golden-dog.json`；不改代码/台账/库；不 git 写。
+- 只读；只写 `findings/golden-dog.json` 等分析产物与提案文件；不改代码/台账/库；不 git 写（实现交 executor，落定/实盘由 Lead/Boss）。
 - 不用买后信息；静态仅 in-sample 线索。
 
 ## 经验记录

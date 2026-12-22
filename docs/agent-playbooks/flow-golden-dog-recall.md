@@ -30,3 +30,8 @@
 - 不因金狗正样本占比高就放宽门；放行带整体 ROAS/ex-top 检验、近期窗口、坏票反证必须齐全。
 - 不把事后 ATH 当买入后可达收益；不用买后/卖后信息、市场截面观察键造条件；不重复已否证方向（若重提须新窗口/新机制证据）。
 - 不得停在金狗报告/backlog：数据与机制可解释的候选必须进入 skeptic + 全局五窗 A/B 至最终结论。
+
+## 6. 新 pointType 自立方法论（2026-12-22 用户交办）
+
+- 完整方法论见 `docs/agent-playbooks/pointtype-landing-methodology.md`（`early_pullback_hold_refined` 从 VOYAGE 形态 → 建类型 → 多轮因子优化 → 五窗 A/B → 落定的完整样板）。
+- 金狗分析 Agent 对 `new_point_type` 候选必须给足：机制与对手盘逻辑 → `designCard`（买点前可算判据、policy 原子臂、两层同文、配套卖腿、版本/测试清单）→ 全局全信号池静态（只定方向、含右尾/逐窗/近期）→ 预注册 hard（确定性 behaviorChange、sample、ROI/median/winRate/净额、ex-top5/top5share、止损占比、完整性/隔离）→ 风险披露 → 推动 pre_ab/实现/五窗 A/B/post_ab/落定全链路；数据不支持或 reject 则如实归档，不调线重跑。不得停在金狗报告或 backlog。
