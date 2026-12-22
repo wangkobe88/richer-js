@@ -217,8 +217,8 @@ check('A3 ★排位：新类型紧随旧类型之后（持续上涨 → 旧做�
     assert.strictEqual(eff[eff.indexOf(OLD_ID) + 1], 'mm_early_organic_momentum', 'T435 默认激活 T429 两类型后，缺省下强势做市币其后为 mm_early_organic_momentum → high_momentum_cool_turnover → 普通做市币');
     assert.strictEqual(eff[eff.indexOf(OLD_ID) + 3], NEW_ID, 'T410 停用低位做市币 + T435 激活两类型后，普通做市币仍紧随其后');
     assert.strictEqual(eff.includes(LOW_ID), false, 'T410 起低位做市币缺省不激活');
-    assert.deepStrictEqual(eff.slice(eff.indexOf(NEW_ID) + 1, eff.indexOf(NEW_ID) + 4), ['mm_early_confirm', 'market_maker_late_pit', 'normal'],
-        '普通做市币之后：早买待确认 → 后段做市 → normal（PT280 波段坑位停用缺省不激活；T356 未火低活/high_hold_retail 缺省不激活）');
+    assert.deepStrictEqual(eff.slice(eff.indexOf(NEW_ID) + 1, eff.indexOf(NEW_ID) + 5), ['mm_early_confirm', 'market_maker_late_pit', 'early_pullback_hold_refined', 'normal'],
+        '普通做市币之后：早买待确认 → 后段做市 → early_pullback_hold_refined（active:true 落定 B）→ normal');
     assert.strictEqual(ids[ids.length - (1)], 'normal');
     assert.strictEqual(R.POINT_TYPES.length, 19); // T429 新增两类型 + T447 early_pullback_hold_refined
 });
@@ -255,7 +255,7 @@ const L26 = byPrio(26);
 const L20 = byPrio(20);
 check('B1 ★新腿 P26：绑定新类型、condition ≡ 注册表新判据、首买腿 / 不限次 / 4 卡、signalGate 同 P20（T317 起追加 P27 高点站住、T319 续二起追加 P29 早买待确认；T315/T321 三条休眠腿已删）', () => {
     assert.ok(L26, '缺 P26');
-    assert.strictEqual(PACK.buyLegs.length, 12);
+    assert.strictEqual(PACK.buyLegs.length, 13);
     assert.strictEqual(PACK.buyLegs[3], L26, 'T371 后买腿数组：P20(0)/P22(1)/P23(2)/P26(3)/P27(4)/P29(5)/P31(6)/P32(7)/P21低位(8)/T429 P24(9)/P25(10)');
     assert.strictEqual(L26.action, 'buy');
     assert.strictEqual(L26.pointType, NEW_ID);

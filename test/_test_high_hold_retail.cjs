@@ -441,16 +441,17 @@ check('E1 ★两层同文：注册表判据 ≡ 主包 P27 判据；无算术运
   assert.ok(!/[+\-*/]/.test(L27.condition), '判据不得含算术运算符');
   assert.strictEqual(validatePack(PACK_DEFINITION).valid, true);
 });
-check('E2 腿形状：T429 后买腿 11 条（P20/P22/P23/P26/P27/P29/P31/P32/P21/P24/P25；P27 位置=倒数第七位、P29 倒数第六、P31 倒数第五）/ pointType / first / cards 4 / signalGate', () => {
-  assert.strictEqual(PACK_DEFINITION.buyLegs.length, 12);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 8], L27);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 7].priority, 29);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 6].priority, 31);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 5].priority, 32);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 4].priority, 21);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 3].priority, 24);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 2].priority, 25);
-  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 1].priority, 33);
+check('E2 腿形状：落定 B 后买腿 13 条（P33+P34 末位；P27 位置=倒数第九位、P29 倒数第八、P31 倒数第七）/ pointType / first / cards 4 / signalGate', () => {
+  assert.strictEqual(PACK_DEFINITION.buyLegs.length, 13);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 9], L27);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 8].priority, 29);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 7].priority, 31);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 6].priority, 32);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 5].priority, 21);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 4].priority, 24);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 3].priority, 25);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 2].priority, 33);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[PACK_DEFINITION.buyLegs.length - 1].priority, 34);
   assert.strictEqual(L27.action, 'buy');
   assert.strictEqual(L27.pointType, ID);
   assert.strictEqual(L27.buyPhase, 'first');

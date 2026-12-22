@@ -526,7 +526,7 @@ console.log('G. T242 实验级点位类型激活（2026-11-26 用户指令「将
     throwsWith(() => assertLegPointTypeBindings([{ priority: 19, pointType: 'steady_trend_climb' }], false), '未启用 modules.pointType');
   });
   check('G12 注册表自洽：注册表缺省下未激活=downtrend_recovery_reentry / stall_recovery_reentry（PT280 用户裁定停用）+ famous_holder_cold_pit / smart_money_trend_climb / steady_trend_climb（PT216 T216 用户裁定「之后默认不开启，聚焦做市币/高热币」）+ 疑似弱庄 suspected_weak_zhuang（PT225 用户裁定「停 suspected_weak_zhuang」）+ 独舞 strongbacker_solo_dance（T356）/ 未火低活 unfired_low_activity（T356）/ 高点站住 high_hold_retail（T317）/ 波段坑位 late_pit_shakeout_reclaim（PT257）；旧做市 T362 与 T363 后段做市 T363续五落定 缺省激活；normal 末位', () => {
-    assert.deepStrictEqual(IDS.filter((id) => !registryDefault[id]), ['downtrend_recovery_reentry', 'stall_recovery_reentry', 'famous_holder_cold_pit', 'strongbacker_solo_dance', 'suspected_weak_zhuang', 'smart_money_trend_climb', 'steady_trend_climb', 'market_maker_low_pit', 'late_pit_shakeout_reclaim', 'unfired_low_activity', 'high_hold_retail', 'early_pullback_hold_refined']);
+    assert.deepStrictEqual(IDS.filter((id) => !registryDefault[id]), ['downtrend_recovery_reentry', 'stall_recovery_reentry', 'famous_holder_cold_pit', 'strongbacker_solo_dance', 'suspected_weak_zhuang', 'smart_money_trend_climb', 'steady_trend_climb', 'market_maker_low_pit', 'late_pit_shakeout_reclaim', 'unfired_low_activity', 'high_hold_retail']);
     assert.strictEqual(registryDefault.market_maker_late_pit, true);
     assert.strictEqual(IDS[IDS.length - 1], 'normal');
   });

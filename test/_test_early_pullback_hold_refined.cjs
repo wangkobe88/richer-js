@@ -2,7 +2,7 @@
 'use strict';
 /**
  * T447 P-20261221-1208-early-pullback-hold-refined 新 pointType early_pullback_hold_refined 单测（零 DB 零网络）：
- *   A. 注册表：PT301/active:false/label/12 子句纯 AND condition/policy/排位 high_hold_retail 之后 normal 之前
+ *   A. 注册表：PT301/active:true/label/12 子句纯 AND condition/policy/排位 high_hold_retail 之后 normal 之前
  *   B. condition 真值表：12 子句临界（恰/越界）与 anchorTickIsBuy==1 必填/NULL fail-closed
  *   C. 两层同文：注册表 condition ≡ 主包 P33 condition 逐字；P33 位置/priority 33/buyPhase first/cards 4/
  *      maxExecutions null/signalGate maxTriggers3·triggerCooldownSec30·fpRetry0·bpPassLevels[good,neutral]；
@@ -49,9 +49,9 @@ const GOOD = {
 };
 
 console.log('A. 注册表');
-check('A1 类型存在 / active:false / label 逐字 / PT301; FP159; SPT8 不变', () => {
+check('A1 类型存在 / active:true / label 逐字 / PT301; FP159; SPT8 不变', () => {
   assert.ok(TYPE, '注册表缺 early_pullback_hold_refined');
-  assert.strictEqual(TYPE.active, false);
+  assert.strictEqual(TYPE.active, true);
   assert.strictEqual(TYPE.label, '首波后回落站住再启（强化）：强首波→回撤不破关键价格线/筹码留存/资金结构成立→再启买入');
   assert.strictEqual(R.POINT_TYPE_VERSION, 'PT301');
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP159');
@@ -125,10 +125,10 @@ check('B3 任一子句键 null/缺席 → fail-closed false', () => {
     assert.strictEqual(ce.evaluate(COND, missing), false, `${k} 缺席`);
   }
 });
-check('B4 默认 active:false：满足条件帧分类落 normal；显式启用后归本类型且 snapshot 含 10 引用键', () => {
-  assert.strictEqual(R.classifyPointType(GOOD).type, 'normal');
-  const active = { ...R.effectivePointTypeActive(null), [ID]: true };
-  const r = R.classifyPointType(GOOD, active);
+check('B4 默认 active:true：满足条件帧分类归本类型且 snapshot 含 10 引用键；显式停用后落 normal', () => {
+  const r = R.classifyPointType(GOOD);
+  const disabled = { ...R.effectivePointTypeActive(null), [ID]: false };
+  assert.strictEqual(R.classifyPointType(GOOD, disabled).type, 'normal');
   assert.strictEqual(r.type, ID);
   assert.strictEqual(r.version, 'PT301');
   assert.deepStrictEqual(r.policy, TYPE.policy);
@@ -140,10 +140,11 @@ check('B4 默认 active:false：满足条件帧分类落 normal；显式启用�
 
 console.log('C. 主包 P33 两层同文与形状');
 const L33 = PACK_DEFINITION.buyLegs.find((l) => l.priority === 33);
-check('C1 主包买腿 12 条；P33 追加末位；既有 11 腿优先级顺序不变', () => {
-  assert.strictEqual(PACK_DEFINITION.buyLegs.length, 12);
+check('C1 主包买腿 13 条；P33 保持 index 11、P34 追加末位；既有 11 腿优先级顺序不变', () => {
+  assert.strictEqual(PACK_DEFINITION.buyLegs.length, 13);
   assert.strictEqual(PACK_DEFINITION.buyLegs[11], L33);
-  assert.deepStrictEqual(PACK_DEFINITION.buyLegs.map((l) => l.priority), [20, 22, 23, 26, 27, 29, 31, 32, 21, 24, 25, 33]);
+  assert.strictEqual(PACK_DEFINITION.buyLegs[12].priority, 34);
+  assert.deepStrictEqual(PACK_DEFINITION.buyLegs.map((l) => l.priority), [20, 22, 23, 26, 27, 29, 31, 32, 21, 24, 25, 33, 34]);
   assert.ok(L33, '缺 P33');
 });
 check('C2 P33 形状：buy / pointType / condition ≡ 注册表逐字 / first / cards 4 / maxExecutions null / signalGate', () => {

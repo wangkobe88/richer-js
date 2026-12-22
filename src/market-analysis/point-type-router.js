@@ -1207,12 +1207,12 @@ const POINT_TYPES = [
     // T447 P-20261221-1208-early-pullback-hold-refined（2026-12-21）：首波后回落站住再启（强化）——
     // 强首波（athVsFloorPct>=100）→ 回撤 25~60% → 峰后最低可靠价站住 ≥15s 不破 + 自低点抬升 ≥2% →
     // 前期主升净买 ≥6 BNB / 首波买方 ≥65% 仍净持仓 / 再启买单 ≥0.1 BNB（anchorTickIsBuy==1）。
-    // 排位：high_hold_retail 之后、normal 之前（全部既有类型之后，不抢现有类型）；active:false 试验期。
+    // 排位：high_hold_retail 之后、normal 之前（全部既有类型之后，不抢现有类型）；active:true（Boss 落定 B，2026-12-22）。
     // policy：全豁 + 塞单门（触发帧 currentVsLaunchPct 中位 342.3%，100% > 常规位置门 28.5%；
     //   回落站住窗 AF1 low/ultra 会拒；新增过滤门臂=0，塞单门 eqWallets>=8 仍兜底）。
     {
         id: 'early_pullback_hold_refined',
-        active: false,
+        active: true,
         label: '首波后回落站住再启（强化）：强首波→回撤不破关键价格线/筹码留存/资金结构成立→再启买入',
         condition: EARLY_PULLBACK_HOLD_REFINED_CONDITION,
         policy: {

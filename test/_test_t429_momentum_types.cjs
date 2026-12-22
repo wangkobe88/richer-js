@@ -184,7 +184,7 @@ console.log('D. 主包两层同文（P24/P25）');
 const L24 = PACK.buyLegs.find((l) => l.priority === 24);
 const L25 = PACK.buyLegs.find((l) => l.priority === 25);
 check('D1 P24/P25 追加买腿数组末位（既有位置 id 零漂移）；绑定新类型；condition ≡ 注册表', () => {
-    assert.strictEqual(PACK.buyLegs.length, 12);
+    assert.strictEqual(PACK.buyLegs.length, 13);
     assert.strictEqual(PACK.buyLegs[9], L24);
     assert.strictEqual(PACK.buyLegs[10], L25);
     assert.strictEqual(L24.pointType, ID_A);
