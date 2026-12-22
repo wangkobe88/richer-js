@@ -1358,6 +1358,8 @@ const _TRIGGER_CHEAP_KEY_LIST = [
     'upLegNetBnb', 'waveBuyerStillLongPct', 'buyTickBnb',
     // P-20261222-0625-sellpoint-buy 当前块四键（_blkCur 标量直读 / dump 读点按当前块 wallet 行小扫）
     'curBlockChgPct', 'curBlockTotalBnb', 'curBlockSellSharePct', 'curBlockSellBundleDump',
+    // Round0d mm_early_sellpoint_famous 条件新引用键（T137 现有 wallet 段键，子集/预筛支持）
+    'recentFamousSellBnb',
 ];
 const _TRIGGER_CHEAP_KEY_SET = new Set(_TRIGGER_CHEAP_KEY_LIST);
 
@@ -1414,6 +1416,8 @@ const _SUBSET_FAST_KEY_LIST = [
     'upLegNetBnb', 'waveBuyerStillLongPct', 'buyTickBnb',
     // P-20261222-0625-sellpoint-buy 当前块四键（子集快路径同式输出）
     'curBlockChgPct', 'curBlockTotalBnb', 'curBlockSellSharePct', 'curBlockSellBundleDump',
+    // Round0d mm_early_sellpoint_famous 条件新引用键（子集快路径同式输出）
+    'recentFamousSellBnb',
 ];
 const _SUBSET_FAST_KEY_SET = new Set(_SUBSET_FAST_KEY_LIST);
 
@@ -9563,6 +9567,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             factors.sinceLastFamousBigBuySec = state._famousBigBuyLastAt === null ? null
                 : Number(((now - state._famousBigBuyLastAt) / 1000).toFixed(1));
         }
+        if (need('recentFamousSellBnb')) factors.recentFamousSellBnb = Number(this._famousSellWindowBnb(state, now).toFixed(4));
         // T404 全史持有者块级形态因子（两门载体；与完整 _buildFactorMap 同源 helper）
         if (needAny(HOLDER_HISTORY_FACTOR_KEYS)) {
             const _hhf = this._holderHistoryFactors(state);
