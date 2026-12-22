@@ -94,12 +94,12 @@ const SELL_N = PACK.sellLegs.length; // 21 = T265 续二十腿 + T268 弱庄四�
   // ── 夹具自检：主包里确有自带 id 的卖腿（否则本单测的「事故面」为空、形同虚设）──
   const named = PACK.sellLegs.map((l, i) => (l.id ? [i, l.id] : null)).filter(Boolean);
   out('\n[A] 夹具：主包自带 id 的卖腿 = ' + named.map(([i, id]) => `${id}@${posId('sell', PACK.sellLegs[i], i)}`).join(' / '));
-  ok(named.length === 39 && SELL_N === 39 && ['stallStop', 'mmShapeBreak', 'downtrendStopAMm', 'downtrendStopAUltra', 'downtrendStopAHigh', 'downtrendStopAMid', 'downtrendStopALow',
+  ok(named.length === 40 && SELL_N === 40 && ['stallStop', 'mmShapeBreak', 'downtrendStopAMm', 'downtrendStopAUltra', 'downtrendStopAHigh', 'downtrendStopAMid', 'downtrendStopALow',
     'downtrendStopBMm', 'downtrendStopBUltra', 'downtrendStopBHigh', 'downtrendStopBMid', 'downtrendStopBLow', 'downtrendStopFMm', 'downtrendStopFUltra', 'downtrendStopFHigh', 'downtrendStopFMid', 'downtrendStopFLow',
     'weakZhuangTime60', 'weakZhuangTime180', 'weakZhuangTime300', 'weakZhuangProfit50', 'downtrendStopAFloor', 'downtrendStopBFloor', 'bundlePumpExit', 'mmBreakdownExit',
-    'profitLockExitMega', 'profitLockExitUltra', 'profitLockExitHigh', 'profitLockExitMid', 'profitLockExitLow', 'premiseFailExit', 'dipBounceExit', 'mmStrongShapeLostExit', 'mmInnerTradesExit', 'entrySmallSellBundleExit'].every((id) => namedIdx(id) >= 0)
+    'profitLockExitMega', 'profitLockExitUltra', 'profitLockExitHigh', 'profitLockExitMid', 'profitLockExitLow', 'premiseFailExit', 'dipBounceExit', 'mmStrongShapeLostExit', 'mmInnerTradesExit', 'entrySmallSellBundleExit', 'highProfitNoBackingExit'].every((id) => namedIdx(id) >= 0)
     && ['mmStopLoss', 'downtrendStopA', 'downtrendStopB', 'downtrendStopF', 'profitLockExit'].every((id) => namedIdx(id) < 0),
-    'A1 主包 39 条卖腿全部自带库内 id（T440 拆分：下跌止损 A/B/F 各 5 腿 + 高点回撤锁利五档 5 腿 + T443 entrySmallSellBundleExit；旧单腿 id 已移除）');
+    'A1 主包 40 条卖腿全部自带库内 id（T440 拆分：下跌止损 A/B/F 各 5 腿 + 高点回撤锁利五档 5 腿 + T443 entrySmallSellBundleExit + P-20261222-0406 highProfitNoBackingExit；旧单腿 id 已移除）');
   ok(named.every(([i]) => i < SELL_N) && STALL_FIRST === STALL_COND,
     'A2 首腿=断流止损腿，条件===buildStallLegConditionSparseHold()（T271 稀疏盘豁免两段式——历史上被错挂到别的腿上的那条「首腿条件」');
 

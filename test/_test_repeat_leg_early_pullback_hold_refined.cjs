@@ -84,10 +84,10 @@ check('A3 registry active 缺省表：target 激活；P22/P23 回补类型仍 in
 });
 
 console.log('B. 主包 PACK_DEFINITION：13 买腿 / P33+P34 / 结构');
-check('B1 主包 ENTRY_NAME 不变；buyLegs 13（末位 P34）；sellLegs 39；modules 不变', () => {
+check('B1 主包 ENTRY_NAME 不变；buyLegs 13（末位 P34）；sellLegs 40；modules 不变', () => {
   assert.strictEqual(ENTRY_NAME, 'trading-standard-v1');
   assert.strictEqual(PACK_DEFINITION.buyLegs.length, 13);
-  assert.strictEqual(PACK_DEFINITION.sellLegs.length, 39);
+  assert.strictEqual(PACK_DEFINITION.sellLegs.length, 40);
   assert.deepStrictEqual(Object.keys(PACK_DEFINITION).sort(), ['buyLegs', 'modules', 'sellLegs']);
   assert.deepStrictEqual(PACK_DEFINITION.modules, { pointType: 'v1', cheatCheck: 'v2', factorCheck: 'v1', actFrontGate: 'v2', buyPointCheck: 'v2' });
   assert.deepStrictEqual(PACK_DEFINITION.buyLegs.map((l) => l.priority), [20, 22, 23, 26, 27, 29, 31, 32, 21, 24, 25, 33, 34]);
@@ -190,7 +190,7 @@ check('D1 validatePack + validateLegs + loadStrategies；buyPhase first/repeat �
   const sells = PACK_DEFINITION.sellLegs.map((leg, idx) => ({ ...leg, action: leg.action || 'sell', id: leg.id || `sell_${idx}_${leg.priority || 0}`, name: leg.name || `卖出策略 ${idx}` }));
   const engine = new StrategyEngine();
   engine.loadStrategies([...buys, ...sells], available, preBuyIds, gmgnIds);
-  assert.strictEqual(engine._strategies.length, 52); // 13 buy + 39 sell
+  assert.strictEqual(engine._strategies.length, 53); // 13 buy + 40 sell
   const p33 = engine._strategies.find((s) => s.action === 'buy' && s.priority === 33);
   const p34 = engine._strategies.find((s) => s.action === 'buy' && s.priority === 34);
   assert.ok(p33 && p34);
