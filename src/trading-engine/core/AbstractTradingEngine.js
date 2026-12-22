@@ -3431,6 +3431,52 @@ class AbstractTradingEngine extends ITradingEngine {
       priority: 0, lockTokenAfterSell: false, maxExecutions: null, cumulativeLossLockPct: null,
     };
   }
+
+  /**
+   * post-fill rt wave exit（卖侧硬出口；P-20261222-4163-rtwave，Boss 裁定 k=4）：
+   *   做市系 6 类型（isMarketMakerBuyType）持仓后，成交后 ≤10s 早窗内出现「同块进→同块原数卖回」波次
+   *   （getPostFillRtWaveStats(token, 'default', nowMs).rtWaveMax >= minCount(4)：同钱包原数卖回 own 按
+   *   (买入块, 卖出块) 分组、早窗 [0, windowMs] 由 FA 状态与读点过滤）∧ 当前 profitPercent <
+   *   maxProfitPct(5)（未拉起=早窗对倒成波、无真承接）→ 返回 { rtWaveMax, anchorMs }，否则 null。
+   *   ⚠ 引擎条件只有两条（rtWaveMax>=4 ∧ profitPercent<5）：≤10s 早窗折进 FA 因子/读点语义
+   *   （见 FA _roundTripNoteTick / getPostFillRtWaveStats）。
+   *   防线：_sellHardExitsEnabled===false 停用（T412）；premise 未确认（如 mm_early_confirm）跳过，
+   *   避免抢跑 premiseExit（仿 _noBuyExitHit T347 续）；nowMs 非有限 → getPostFillRtWaveStats 返回
+   *   null fail-closed；缺价格（buyPriceBnb/currentPriceBnb<=0 或非有限）或 profitPercent 非有限 →
+   *   跳过 fail-open（仿 _postFillWashExitHit）。
+   *   两引擎持仓 tick 路径在 postFillWashExit 之后、引擎级止损之前调用（_emitPostFillRtWaveExitSell）。
+   */
+  _postFillRtWaveExitHit(tokenAddress, factors, nowMs) {
+    if (this._sellHardExitsEnabled === false) return null;
+    if (!factors || !isMarketMakerBuyType(factors.boughtByPointType)) return null;
+    const premise = this._factorAggregator.getEntryPremise(tokenAddress);
+    if (premise && !premise.confirmed) return null;
+    const { POST_FILL_RT_WAVE_EXIT } = require('../../services/FourMemeFactorAggregator');
+    if (!Number.isFinite(nowMs)) return null;
+    const st = this._factorAggregator.getPostFillRtWaveStats(tokenAddress, 'default', nowMs);
+    if (!st || !Number.isFinite(st.anchorMs)) return null;
+    if (!(st.rtWaveMax >= POST_FILL_RT_WAVE_EXIT.minCount)) return null;
+    const buyPx = factors.buyPriceBnb;
+    const curPx = factors.currentPriceBnb;
+    if (!(typeof buyPx === 'number' && Number.isFinite(buyPx) && buyPx > 0)) return null;
+    if (!(typeof curPx === 'number' && Number.isFinite(curPx) && curPx > 0)) return null;
+    if (!(typeof factors.profitPercent === 'number' && Number.isFinite(factors.profitPercent))) return null;
+    if (!(factors.profitPercent < POST_FILL_RT_WAVE_EXIT.maxProfitPct)) return null;
+    return { rtWaveMax: st.rtWaveMax, anchorMs: st.anchorMs };
+  }
+
+  /** 硬出口卖腿定义（两引擎 _emitPostFillRtWaveExitSell 共用）：全清、立即卖、不过确认窗与过滤门 */
+  _postFillRtWaveExitStrategy(tokenAddress, hit = null) {
+    const h = hit || this._factorAggregator.getPostFillRtWaveStats(tokenAddress);
+    const desc = h && Number.isFinite(h.rtWaveMax)
+      ? `成交后同块原数对倒 ${h.rtWaveMax} 笔`
+      : '成交后同块原数对倒';
+    return {
+      id: 'postFillRtWaveExit', name: `做市币早期原数对倒离场(${desc})`,
+      action: 'sell', sellPercentage: 1, cards: 'all', bypassDebounce: true,
+      priority: 0, lockTokenAfterSell: false, maxExecutions: null, cumulativeLossLockPct: null,
+    };
+  }
 }
 
 module.exports = { AbstractTradingEngine };

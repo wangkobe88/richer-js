@@ -2313,12 +2313,21 @@ class BacktestEngine extends AbstractTradingEngine {
           if (_pwHit) {
             await this._emitPostFillWashExitSell(token, factors, tickTs, _pwHit);
           } else {
+          // post-fill rt wave exit（做市系 6 类型）：成交后 ≤10s 内同块进→同块原数卖回波次 >=4 笔 ∧ 浮盈<5% → 立即全清
+          // 早窗 elapsed 与卖信号时刻均用 tickNow（虚拟块时钟，与 buyTime=fireTs 同域）：硬出口可在成交执行同 tick
+          // 触发（fireTs=lastTouch+200ms 落在秒内，下一块 vt=fireTs+250ms），若卖信号用整秒 tickTs 会早于买入
+          // createdAt（回测回合 FIFO 配对错位/官方对账 mismatch）→ 用 tickNow 保证卖信号时刻晚于买入信号。
+          const _prwHit = this._postFillRtWaveExitHit(tick.token_address, factors, tickNow);
+          if (_prwHit) {
+            await this._emitPostFillRtWaveExitSell(token, factors, tickNow, _prwHit);
+          } else {
           // 引擎级止损双腿（tick 即时路径，对齐实时挂点）：命中优先于策略腿——保命腿不等策略评估
           const _slHit = this._stopLossHit(factors);
           if (_slHit) {
             await this._emitStopLossSell(token, factors, _slHit, tickTs, tick);
           } else {
             await this._evaluateSellPath(token, factors, tick);
+          }
           }
           }
           }
@@ -3953,6 +3962,16 @@ class BacktestEngine extends AbstractTradingEngine {
   async _emitPostFillWashExitSell(token, factors, nowTs, hit = null) {
     const strategy = this._postFillWashExitStrategy(token.token, hit);
     this.logger.info(this._experimentId, 'PostFillWashExit',
+      `${token.symbol || token.token.slice(0, 10)} 触发${strategy.name}(回放) | profitPercent=${factors.profitPercent?.toFixed(1)}%`);
+    return this._emitSellSignal(token, strategy, factors, nowTs, null);
+  }
+
+  /**
+   * post-fill rt wave exit（回测版；postFillWashExit 同族：bypass 立即全清，不走卖确认窗 / 卖出过滤门）。
+   */
+  async _emitPostFillRtWaveExitSell(token, factors, nowTs, hit = null) {
+    const strategy = this._postFillRtWaveExitStrategy(token.token, hit);
+    this.logger.info(this._experimentId, 'PostFillRtWaveExit',
       `${token.symbol || token.token.slice(0, 10)} 触发${strategy.name}(回放) | profitPercent=${factors.profitPercent?.toFixed(1)}%`);
     return this._emitSellSignal(token, strategy, factors, nowTs, null);
   }

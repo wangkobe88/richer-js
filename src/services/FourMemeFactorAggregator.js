@@ -168,6 +168,15 @@ const SB_EQ_BNB_PAIR_BAND_LN = 1e-6;
 const SB_EQ_BNB_PAIR_KEEP_BLOCKS = 16;
 const POST_FILL_WASH_MIN_PAIRS = 3;
 const POST_FILL_WASH_MAX_PROFIT_PCT = 5;
+// 2026-12-22 实验 Case 立门（JINYANG 金羊 0x4163be6b…7777，P-20261222-4163-rtwave，Boss 裁定 k=4）：
+// 做市系持仓后·成交后 ≤10s 内「同块进→同块原数卖回」波次——复用 T326 同钱包原数卖回 own 口径
+// （token 量量化桶 buyMin.ord < 卖单 ord，ord=block*1e7+log_index），按 (买入块, 卖出块) 分组计数；
+// 持仓对象 pos 上维护本仓成交后 _pwRtWaveGroups（`${buyBlk}|${sellBlk}` → 笔数）与 _pwRtWaveMax
+// （setBuyState 重建 pos 即重锚 → 只计成交后卖单）。硬出口 postFillRtWaveExit = 做市系 6 类型 ∧
+// rtWaveMax >= 4 ∧ 成交后 elapsedMs ∈ [0, 10000] ∧ profitPercent < 5 → 立即全清。
+const POST_FILL_RT_WAVE_MIN_COUNT = 4;
+const POST_FILL_RT_WAVE_WINDOW_MS = 10000;
+const POST_FILL_RT_WAVE_MAX_PROFIT_PCT = 5;
 // T333 首块买入钱包清仓硬出口（卖侧，2026-12-16 用户裁定）：普通做市币持仓后 WINDOW 内，任一
 //   「首块（首笔非尘 tick 所在块）内买入 ≥ MIN_BNB 且买前仍持有」的钱包卖到累计买≈卖（净≈0）→ 引擎硬出口全清。
 //   静态依据：w48 三窗 Δ +0.6414 B（救 15/伤 2，逐窗 +0.232/+0.246/+0.164）+ 旧窗 pt155/w4
@@ -3515,6 +3524,31 @@ class FourMemeFactorAggregator extends EventEmitter {
             bk.c.exact += exact;
             if (cross) state._rtCrossExactSellCount += cross;
             if (exact) state._rtExactSellCount += exact;
+            // post-fill rt wave（P-20261222-4163-rtwave）：同钱包原数卖回 own 且买卖序均为块序时，
+            // 按 (买入块, 卖出块) 累加每个在场仓位 pos 的「成交后 ≤10s 早窗」同组笔数并刷新
+            // _pwRtWaveMax（pos 由 setBuyState 新建 → 只计成交后卖单；无仓位不记）。
+            // 事件时刻=回测虚拟块时钟 tick.vt（与 pos.buyTime=fireTs 同域，禁 Date.now）；live 无 vt
+            // 时退回落 tick.timestamp（链上块时；与 buyTime=Date.now() 的少量时钟偏斜只会少计=漏触发方向）。
+            // 早窗窗口语义在此处折进状态（不满足 [0, POST_FILL_RT_WAVE_WINDOW_MS] 的卖单不进组）。
+            if (same > 0 && state._positions && state._positions.size > 0) {
+                const ownOrdWave = bk.buyMin.get(walletAddr);
+                if (ownOrdWave !== undefined && ownOrdWave >= 1e7 && ord >= 1e7) {
+                    const _evTs = (tick && typeof tick.vt === 'number' && Number.isFinite(tick.vt))
+                        ? tick.vt
+                        : (tick && typeof tick.timestamp === 'number' && Number.isFinite(tick.timestamp) ? tick.timestamp : null);
+                    if (_evTs !== null) {
+                        const wk = `${Math.floor(ownOrdWave / 1e7)}|${Math.floor(ord / 1e7)}`;
+                        for (const _pos of state._positions.values()) {
+                            if (!_pos._pwRtWaveGroups || _pos.buyTime == null) continue;
+                            const _elapsed = _evTs - _pos.buyTime;
+                            if (!(_elapsed >= 0 && _elapsed <= POST_FILL_RT_WAVE_WINDOW_MS)) continue;
+                            const wc = (_pos._pwRtWaveGroups.get(wk) || 0) + 1;
+                            _pos._pwRtWaveGroups.set(wk, wc);
+                            if (wc > (_pos._pwRtWaveMax || 0)) _pos._pwRtWaveMax = wc;
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -4791,6 +4825,10 @@ class FourMemeFactorAggregator extends EventEmitter {
             // post-fill wash exit：成交时刻同块精确同额对倒对累计快照（差值锚；补买/新仓各自重锚，
             // 重启恢复取恢复时点计数 → 只计恢复后新对）
             _pwPairCountAtFill: state._sbEqBnbPairCount || 0,
+            // post-fill rt wave（P-20261222-4163-rtwave）：本仓成交后「同块进→同块原数卖回」分组计数
+            // （新 pos 即重锚 → 只计成交后卖单；补买/新仓/重启恢复各自从 0 起）
+            _pwRtWaveGroups: new Map(),
+            _pwRtWaveMax: 0,
         };
         // T147 等额捆绑簇入场清零（per-仓计数器语义：本仓入场以来最大簇——max 型
         // 差值会被入场前历史簇淹没，C1 夹具反证；清零点先于 set，本仓读数从 0 起）
@@ -4986,6 +5024,32 @@ class FourMemeFactorAggregator extends EventEmitter {
         return {
             anchorMs: pos.buyTime ?? null,
             pairCountDelta: Math.max(0, (state._sbEqBnbPairCount || 0) - pos._pwPairCountAtFill),
+        };
+    }
+
+    /**
+     * post-fill rt wave 读点（引擎持仓路径调用）：本仓成交后 ≤10s 早窗内「同块进→同块原数卖回」波次
+     * 最大同组笔数（pos._pwRtWaveMax；写点只把事件时刻 ∈ [buyTime, buyTime+windowMs] 的 own 原数卖回
+     * 计入组，setBuyState 新建 pos 即重锚）+ 成交锚 anchorMs=pos.buyTime。
+     * nowMs 传入时按早窗过期：elapsed=nowMs-anchorMs 不 ∈ [0, windowMs] → rtWaveMax 归零（早窗波次只在
+     * 成交后 10s 内有效；nowMs 非有限 → null fail-closed）。无持仓（仓位全清随 pos 删除）→ null；
+     * 无波次 → rtWaveMax=0（有证据零值 fail-closed）。
+     */
+    getPostFillRtWaveStats(tokenAddress, positionKey = 'default', nowMs = undefined) {
+        const state = this._states.get(tokenAddress);
+        if (!state) return null;
+        const pos = state._positions.get(positionKey)
+            || (state._lastPositionKey ? state._positions.get(state._lastPositionKey) : null);
+        if (!pos || pos.buyTime == null) return null;
+        let rtWaveMax = pos._pwRtWaveMax || 0;
+        if (nowMs !== undefined) {
+            if (typeof nowMs !== 'number' || !Number.isFinite(nowMs)) return null;
+            const elapsed = nowMs - pos.buyTime;
+            if (!(elapsed >= 0 && elapsed <= POST_FILL_RT_WAVE_WINDOW_MS)) rtWaveMax = 0;
+        }
+        return {
+            anchorMs: pos.buyTime,
+            rtWaveMax,
         };
     }
 
@@ -11904,6 +11968,11 @@ FourMemeFactorAggregator.SLAM_NO_COVER_TYPES = SLAM_NO_COVER_TYPES;
 // post-fill wash exit 参数（单一真相源——引擎 / 单测对锁；Boss 裁定 k=3）
 FourMemeFactorAggregator.POST_FILL_WASH_EXIT = Object.freeze({
     minPairs: POST_FILL_WASH_MIN_PAIRS, maxProfitPct: POST_FILL_WASH_MAX_PROFIT_PCT,
+});
+// post-fill rt wave exit 参数（单一真相源——引擎 / 单测对锁；Boss 裁定 k=4 ∧ 成交后 ≤10s）
+FourMemeFactorAggregator.POST_FILL_RT_WAVE_EXIT = Object.freeze({
+    minCount: POST_FILL_RT_WAVE_MIN_COUNT, windowMs: POST_FILL_RT_WAVE_WINDOW_MS,
+    maxProfitPct: POST_FILL_RT_WAVE_MAX_PROFIT_PCT,
 });
 // T383 做市买点帧门·连续小额多钱包捆绑块阈值（单一真相源——FA 计算 / 门臂文案 / 单测对锁）
 FourMemeFactorAggregator.MICRO_BUNDLE_LINES = Object.freeze({

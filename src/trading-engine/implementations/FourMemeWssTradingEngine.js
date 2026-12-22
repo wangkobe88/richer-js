@@ -2145,6 +2145,14 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
             `${token.symbol || tokenAddress.slice(0, 10)} 对倒洗盘离场异常: ${e.message}`));
         return;
       }
+      // post-fill rt wave exit（做市系 6 类型）：成交后 ≤10s 内同块进→同块原数卖回波次 >=4 笔 ∧ 浮盈<5% → 立即全清
+      const _prwHit = this._postFillRtWaveExitHit(tokenAddress, factors, Date.now());
+      if (_prwHit) {
+        this._emitPostFillRtWaveExitSell(token, factors, Date.now(), _prwHit)
+          .catch(e => this.logger.error(this._experimentId, 'PostFillRtWaveExit',
+            `${token.symbol || tokenAddress.slice(0, 10)} 早期原数对倒离场异常: ${e.message}`));
+        return;
+      }
       // 引擎级止损双腿（tick 即时路径）：命中优先于策略腿——保命腿不等策略评估
       const _slHit = this._stopLossHit(factors);
       if (_slHit) {
@@ -3800,6 +3808,16 @@ class FourMemeWssTradingEngine extends AbstractTradingEngine {
   async _emitPostFillWashExitSell(token, factors, nowMs, hit = null) {
     const strategy = this._postFillWashExitStrategy(token.token, hit);
     this.logger.info(this._experimentId, 'PostFillWashExit',
+      `${token.symbol || token.token.slice(0, 10)} 触发${strategy.name} | profitPercent=${factors.profitPercent?.toFixed(1)}%`);
+    return this._emitSellSignal(token, strategy, factors, null);
+  }
+
+  /**
+   * post-fill rt wave exit（实时版；postFillWashExit 同族：bypass 立即全清，不走卖确认窗 / 卖出过滤门）。
+   */
+  async _emitPostFillRtWaveExitSell(token, factors, nowMs, hit = null) {
+    const strategy = this._postFillRtWaveExitStrategy(token.token, hit);
+    this.logger.info(this._experimentId, 'PostFillRtWaveExit',
       `${token.symbol || token.token.slice(0, 10)} 触发${strategy.name} | profitPercent=${factors.profitPercent?.toFixed(1)}%`);
     return this._emitSellSignal(token, strategy, factors, null);
   }
