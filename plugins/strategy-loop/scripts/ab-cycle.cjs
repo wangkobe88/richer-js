@@ -170,10 +170,30 @@ function parseNewId(stdout) {
   return m ? m[1] : null;
 }
 
+function parseRunningBacktests(psText, selfPid = process.pid) {
+  const out = [];
+  for (const line of String(psText || '').split(/\r?\n/)) {
+    const m = line.match(/^\s*(\d+)\s+(.+?)\s*$/);
+    if (!m) continue;
+    const pid = Number(m[1]);
+    if (pid === selfPid) continue;
+    const cmd = m[2];
+    const parts = cmd.trim().split(/\s+/);
+    const exe = path.basename(parts[0] || '').replace(/^['"]|['"]$/g, '');
+    if (!/^node(?:js)?(?:\d+)?(?:[-\w.]*)?$/i.test(exe)) continue;
+    const hit = parts.slice(1).some((p) => {
+      const t = p.replace(/^['"]|['"]$/g, '');
+      return t === 'scripts/run-backtests-parallel.cjs' || t.endsWith('/scripts/run-backtests-parallel.cjs');
+    });
+    if (hit) out.push(`${pid} ${cmd.slice(0, 300)}`);
+  }
+  return out;
+}
+
 function readExistingRunningBacktest() {
   try {
-    const out = execFileSync('pgrep', ['-af', 'scripts/run-backtests-parallel.cjs'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-    return out ? out.split('\n').filter((l) => !l.includes('pgrep')) : [];
+    const out = execFileSync('ps', ['-eo', 'pid=,args='], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    return parseRunningBacktests(out, process.pid);
   } catch (_) { return []; }
 }
 
@@ -393,5 +413,5 @@ if (require.main === module) {
 module.exports = {
   sanitizeLabel, hashShort, parseArgs, loadBaseline, resolveWindowPlan, readTreeVersions,
   buildRunnerArgs, buildAnalyzeArgs, buildCompareArgs, buildCloneArgs, buildSetWindowArgs,
-  parseDoneFile, verifyDoneFiles, parseNewId, acquireLock, summarizeAb,
+  parseDoneFile, verifyDoneFiles, parseNewId, acquireLock, summarizeAb, parseRunningBacktests,
 };

@@ -36,6 +36,20 @@ check('ab-cycle: label 清洗 / baseline 解析 / 参数构建 / done 解析', (
   assert.ok(d.stats.includes('42 票'));
 });
 
+check('ab-cycle: parseRunningBacktests 只认真实 node runner（排除 shell 包装/pgrep/自身）', () => {
+  const ps = [
+    '  101 /bin/zsh -c node scripts/run-backtests-parallel.cjs abc label 60 PT1 v1 id1',
+    '  202 node scripts/run-backtests-parallel.cjs abc label 60 PT1 v1 id1',
+    '  303 /usr/bin/node /home/ubuntu/richer-js/scripts/run-backtests-parallel.cjs abc label 60 PT1 v1 id1',
+    '  404 pgrep -af scripts/run-backtests-parallel.cjs',
+    '  505 node plugins/strategy-loop/scripts/ab-cycle.cjs --commit abc',
+  ].join('\n');
+  const hits = ac.parseRunningBacktests(ps, 999);
+  assert.strictEqual(hits.length, 2);
+  assert.ok(hits[0].startsWith('202 '));
+  assert.ok(hits[1].startsWith('303 '));
+});
+
 check('ab-cycle: verifyDoneFiles 缺文件/非零指标检测', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rj-abcycle-'));
   fs.mkdirSync(path.join(dir, 'logs'));
