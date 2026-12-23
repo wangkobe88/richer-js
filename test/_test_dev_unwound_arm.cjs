@@ -233,7 +233,7 @@ console.log('D. 臂判据真值表 armDevUnwound');
     const arm = FP.armDevUnwound;
     check('D1 常量 7.5 / 留存上界 50 / 尘埃 1；FP 版本 FP69；注册表版本 PT138（本臂落地时 PT137）', () => {
         assert.strictEqual(FP.DEV_UNWOUND_MIN_SELFBUY_PCT, 7.5); assert.strictEqual(FP.DEV_UNWOUND_RETAIN_HIGH_PCT, 50); assert.strictEqual(FP.DEV_UNWOUND_RETAIN_DUST_PCT, 1);
-        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP175'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT323');
+        assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP176'); assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT324');
     });
     check('D2 ★U 型真值表：留存 ≥50%（还没走）拦 / 中间（卖一部分仍留一部分）放 / 尘埃（≤1% 全卖光）拦', () => {
         // 留存比 = devHold/devSelfBuy；尘埃线 = devHoldSupplyPct ≤ 1%（总量）
@@ -341,7 +341,7 @@ console.log('E. 激活范围与门层');
         const r = viaReg({ ...steady, factorCheckArmExempt: ['dev_unwound'] });
         assert.deepStrictEqual([r.pass, ...triple(r, 'dev_unwound')], [true, true, false, false]);
     });
-    const others = PTR.POINT_TYPES.filter((t) => t && t.policy && t.id !== 'steady_trend_climb' && t.id !== 'suspected_weak_zhuang' && t.id !== 'smart_money_trend_climb' && t.id !== 'high_momentum_cool_turnover');
+    const others = PTR.POINT_TYPES.filter((t) => t && t.policy && t.id !== 'steady_trend_climb' && t.id !== 'suspected_weak_zhuang' && t.id !== 'smart_money_trend_climb' && t.id !== 'high_momentum_cool_turnover' && t.id !== 'mm_early_organic_momentum' && t.id !== 'mm_early_organic_absorption');
     check('E11 其余类型逐个经真门层分派：同一帧一律放行且本臂不激活（含 unfired 叠加式 / 做市 / normal）', () => {
         for (const t of others) {
             const r = viaReg(t.policy);
