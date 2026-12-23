@@ -1368,6 +1368,10 @@ const _TRIGGER_CHEAP_KEY_LIST = [
     'recentFamousSellBnb',
     // Round0e peakcap/absorption 条件新引用键（_relHighestPriceBnb 纯读 / rollover 块状态标量直读）
     'peakMcapBnb', 'prevBlockSellSharePct', 'prevBlockChgPct', 'sellStreakBlocks',
+    // P-20261223-0157-near-grad-mm：标量直读键（state.platform / poolInflowBnb 与 state.quoteToken），
+    // 进 cheap 预筛让 P41 在 platform/进度/quote 盘维度即可确定 false 短路（actTotalBnb30s 属活动环
+    // 扫描族刻意不进 cheap；P41 全触发键集已全部落在 _SUBSET_FAST_KEY_LIST → 子集快路径不回落完整构建）
+    'graduationProgress', 'quoteToken',
 ];
 const _TRIGGER_CHEAP_KEY_SET = new Set(_TRIGGER_CHEAP_KEY_LIST);
 
@@ -1428,8 +1432,9 @@ const _SUBSET_FAST_KEY_LIST = [
     'recentFamousSellBnb',
     // Round0e peakcap/absorption 条件新引用键（子集快路径同式输出）
     'peakMcapBnb', 'prevBlockSellSharePct', 'prevBlockChgPct', 'sellStreakBlocks',
-    // P-20261223-0157-near-grad-mm 新增键 quoteToken（子集快路径同式输出；graduationProgress 仍不在快路径 → P41 触发键集回落完整路径）
-    'quoteToken',
+    // P-20261223-0157-near-grad-mm 新增键 quoteToken + 既有键 graduationProgress（子集快路径同式输出：
+    // P41 触发键集 platform/quoteToken/graduationProgress/actTotalBnb30s/devSelfBuySupplyPct 全部落在此清单 → 走子集快路径不回落完整构建）
+    'quoteToken', 'graduationProgress',
 ];
 const _SUBSET_FAST_KEY_SET = new Set(_SUBSET_FAST_KEY_LIST);
 
@@ -9130,6 +9135,14 @@ class FourMemeFactorAggregator extends EventEmitter {
 
         if (need('platform')) factors.platform = state.platform || null;
         if (need('quoteToken')) factors.quoteToken = state.quoteToken ? String(state.quoteToken).toLowerCase() : null;
+        if (need('graduationProgress')) {
+            // 与 _buildFactorMap 字面量逐字同式（flap/gang 资金口径 _graduationFundsProgress；four.meme 可靠价市值/锚）
+            factors.graduationProgress = state.platform === 'flap' || state.platform === 'gang'
+                ? this._graduationFundsProgress(state)
+                : (state.totalSupply > 0 && state._relPriceBnb > 0)
+                    ? (state._relPriceBnb * state.totalSupply) / this._fp.graduationAnchorBnb
+                    : null;
+        }
         if (need('age')) factors.age = age;
         if (need('tokenAgeSec')) factors.tokenAgeSec = tokenAgeSec;
         if (need('sinceFirstTradeSec')) factors.sinceFirstTradeSec = sinceFirstTradeSec;

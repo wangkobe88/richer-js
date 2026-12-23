@@ -4,7 +4,7 @@
  * P-20261223-0157-near-grad-mm 零 DB 零网络单测：near_graduation_mm pointType v2
  *   A. 注册表/版本/排位/policy/active:false/无 premise/非做市/短名表/模板版本
  *   B. trigger 真值表与边界（0.7 / 0.95 / actTotalBnb30s 2 / devSelfBuySupplyPct 5 / quoteToken null vs string / platform）
- *   C. FA quoteToken 键（写点/真值表/write-once/getFactorKeys/subset 快路径 + P41 回落完整路径语义等价/端到端分类）
+ *   C. FA quoteToken 键（写点/真值表/write-once/getFactorKeys/subset 快路径 + P41 全触发键集快路径不回落完整构建/端到端分类）
  *   D. 临时 A/B 包：主包 v183 不动（20买/40卖/hash）；临时包 21 买/40 卖；P41 两层同文/字段/SG 同 P31；
  *      34 条排除（30 通用 + 4 弱庄检测）+ 6 条正向腿单测锁 near 恒假；既有 26 类型与 NULL 手工买逐位等价；卖腿签名保持
  *   E. 三通道 quote_token 透传源码锁（window/source/case_ticks 同列同组装 + CaseCollectionService 复制）
@@ -176,7 +176,7 @@ check('C2 quoteToken 真值表：BNB tick.quote_token=null→null；quote 串→
     faFm.processTick(mkTick({ platform: 'fourmeme', quote_token: null }));
     assert.strictEqual(faFm.buildFactorMap(ADDR, T0 + 2000).quoteToken, null);
 });
-check('C3 子集快速路径 quoteToken 逐键一致；P41 键含 graduationProgress 不在快清单 → 回落完整路径语义等价', () => {
+check('C3 子集快速路径 quoteToken/graduationProgress 逐键一致；P41 全触发键集走子集快路径（不再回落完整构建）；cheap 标量预筛含两键', () => {
     const fa = newFA('flap');
     fa.registerToken(ADDR, { createdAtMs: T0, totalSupply: 1e9, symbol: 'N', platform: 'flap' });
     fa.processTick(mkTick({ quote_token: null, bnb_amount: 1 }));
@@ -187,12 +187,25 @@ check('C3 子集快速路径 quoteToken 逐键一致；P41 键含 graduationProg
     const subQt = fa.buildTriggerFactorMap(ADDR, now, new Set(['quoteToken']));
     assert.strictEqual(Object.keys(subQt).length, 1);
     assert.ok(Object.is(full.quoteToken, subQt.quoteToken));
-    // P41 触发键集：含 graduationProgress（不在 _SUBSET_FAST_KEY_LIST）→ _canUseSubsetFactorMap=false → 完整路径
+    // graduationProgress 同：单键子集快路径只返回 1 键且与全量同值
+    const subGp = fa.buildTriggerFactorMap(ADDR, now, new Set(['graduationProgress']));
+    assert.strictEqual(Object.keys(subGp).length, 1);
+    assert.ok(Object.is(full.graduationProgress, subGp.graduationProgress));
+    // P41 触发键集：graduationProgress 已补入 _SUBSET_FAST_KEY_LIST → 子集快路径（不回落完整构建），逐键一致且只返回 5 个请求键
     const p41Keys = ConditionEvaluator.collectFactorKeys(CONDITION);
     assert.ok(p41Keys.has('graduationProgress') && p41Keys.has('quoteToken'));
-    assert.strictEqual(fa._canUseSubsetFactorMap(p41Keys), false);
-    const slow = fa.buildTriggerFactorMap(ADDR, now, p41Keys);
-    for (const k of p41Keys) assert.ok(Object.is(full[k], slow[k]), `P41 回落完整路径逐键不一致 ${k}: ${full[k]} vs ${slow[k]}`);
+    assert.strictEqual(fa._canUseSubsetFactorMap(p41Keys), true);
+    const fast = fa.buildTriggerFactorMap(ADDR, now, p41Keys);
+    assert.strictEqual(Object.keys(fast).length, p41Keys.size, 'P41 触发键集应走子集快路径且只返回请求键');
+    for (const k of p41Keys) assert.ok(Object.is(full[k], fast[k]), `P41 子集快路径逐键不一致 ${k}: ${full[k]} vs ${fast[k]}`);
+    // cheap 标量预筛含 platform/quoteToken/graduationProgress/devSelfBuySupplyPct（actTotalBnb30s 属活动环留子集快路径）
+    const cheapSet = new Set(FA.TRIGGER_CHEAP_KEYS);
+    assert.ok(cheapSet.has('quoteToken') && cheapSet.has('graduationProgress'));
+    assert.strictEqual(cheapSet.has('actTotalBnb30s'), false);
+    const cheapP41 = new Set([...p41Keys].filter((k) => cheapSet.has(k)));
+    assert.strictEqual(cheapP41.size, 4);
+    const cheap = fa.buildTriggerFactorMap(ADDR, now, cheapP41);
+    for (const k of cheapP41) assert.ok(Object.is(full[k], cheap[k]), `P41 cheap 逐键不一致 ${k}`);
 });
 check('C4 端到端：flap BNB 盘 ticks → FA 因子 → 注册表 active:false 落 normal；实验激活 → near_graduation_mm；quote 盘/ fourmeme 不落', () => {
     const mk = (platform, quoteToken) => {
