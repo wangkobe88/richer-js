@@ -979,6 +979,12 @@ function scenarioFactorKeys(FA, baselineKeys) {
         // 2026-12-22 实验 Case 立门（E/Skill 0x238a0b30…7777，P-20261222-238a-postwash）：同块卖→买精确同额
         // BNB 对倒配对数 / 配对卖单占比 %（|ln|<=1e-6、块内 log_index 卖先于买；post-fill wash exit 观察/读点）
         'sbEqBnbPairCount', 'sbEqBnbPairSellSharePct',
+        // P-20261222-0625-sellpoint-buy 当前块四键（mm_early_sellpoint_block 判据载体；详见 _test_sellpoint_cur_block_factors.cjs）
+        'curBlockChgPct', 'curBlockTotalBnb', 'curBlockSellSharePct', 'curBlockSellBundleDump',
+        // P-20261222-0625-sellpoint-buy Round0e 新四键（E1 peakcap / E3 absorption 判据载体）
+        'peakMcapBnb', 'prevBlockSellSharePct', 'prevBlockChgPct', 'sellStreakBlocks',
+        // P-20261222-0625-sellpoint-buy Round0f 新键（F1/F2 effective-buy / F2/F3 mm-absorption 判据载体）
+        'curBlockBuyBnb',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删

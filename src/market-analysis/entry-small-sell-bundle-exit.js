@@ -31,6 +31,15 @@ const ENTRY_SMALL_SELL_BUNDLE = Object.freeze({
     DRAWDOWN_PCT: -20,
 });
 
+// P-20261222-0625-sellpoint-buy（Boss BR-20261222-1）：T4 loose05 小额多钱包砸盘排除口径常量
+// （curBlockSellBundleDump 复合键的 loose 分支；与 T443 exact 常量同宿主单一真相源）。
+// 判据：当前块卖方钱包数 >= 5 ∧ 每钱包卖额中位 <= 0.055 BNB ∧ 无前买占比 >= 80% ∧ 块卖 > 块买。
+const ENTRY_SMALL_SELL_BUNDLE_LOOSE05 = Object.freeze({
+    MIN_WALLETS: 5,
+    MAX_MEDIAN_BNB: 0.055,
+    MIN_NO_PRIOR_BUY_SHARE: 0.8,
+});
+
 const ENTRY_SMALL_SELL_BUNDLE_EXIT_CONDITION =
     `${ENTRY_SMALL_SELL_BUNDLE.SIGNATURE_FACTOR} <= ${ENTRY_SMALL_SELL_BUNDLE.WINDOW_SEC} `
     + `AND drawdownFromHighestSinceLastBuy <= ${ENTRY_SMALL_SELL_BUNDLE.DRAWDOWN_PCT}`;
@@ -60,6 +69,7 @@ function isEntrySmallSellBundleExitCondition(condText) {
 
 module.exports = {
     ENTRY_SMALL_SELL_BUNDLE,
+    ENTRY_SMALL_SELL_BUNDLE_LOOSE05,
     ENTRY_SMALL_SELL_BUNDLE_EXIT_CONDITION,
     ENTRY_SMALL_SELL_BUNDLE_EXIT_SELL_LEG,
     isEntrySmallSellBundleExitCondition,

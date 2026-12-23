@@ -12,6 +12,9 @@
  *   market_maker_regular_pit    「普通做市币」（T313 新形态：温和首波 → 控盘持有 → 台阶式二波；缺省激活）
  *   mm_early_confirm            「做市币-早买待确认」（T319 续二：普通做市币判据放宽三条证据累积子句先买
  *                               + 买入后 3 秒内普通做市币判据不成立即硬出口全清；缺省激活；确认后就是做市币仓位）
+ *   mm_early_sellpoint_block    「做市币-早买·健康卖点回踩」（P-20261222-0625-sellpoint-buy：早买底形 +
+ *                               略大下跌卖块完成后入场（买在卖点而非买点）；active:false 试验期；卖侧与
+ *                               mm_early_confirm 等价）
  *   market_maker_late_pit       「做市币-后段做市」（T363 / T387 方案A：滚动窗口版做市识别；缺省激活）
  *
  * 买成交点 FA 把买信号的 pointType 写进 boughtByPointType（写一次、首买定终身）。以下「做市专属卖侧逻辑」
@@ -30,7 +33,16 @@ const MARKET_MAKER_BUY_TYPES = Object.freeze([
     'high_momentum_cool_turnover',
     'market_maker_regular_pit',
     'mm_early_confirm',
+    'mm_early_sellpoint_block',
     'market_maker_late_pit',
+    'mm_early_sellpoint_famous',
+    // Round0e E1：卖点峰限（派生自做市系；8→9）
+    'mm_early_sellpoint_peakcap',
+    // Round0f F1/F2/F3：卖点买额 + 做市承接（做市早买延伸；9→11）
+    'mm_early_sellpoint_effective_buy',
+    'mm_early_absorption_rebound',
+    // Round0g：卖点精选（MM early 系；11→12）
+    'mm_early_sellpoint',
 ]);
 const MARKET_MAKER_BUY_TYPE_SET = new Set(MARKET_MAKER_BUY_TYPES);
 

@@ -50,9 +50,9 @@ const engineOpts = (policy) => {
 const viaReg = (policy, tf, extra = {}) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...engineOpts(policy), trendFactors: tf, ...extra });
 
 console.log('A. 常量 / 版本 / 注册');
-check('A1 版本 FP169 / PT308 / SPT8；阈值常量单一来源 75；臂函数导出', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP169');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT308');
+check('A1 版本 FP172 / PT318 / SPT8；阈值常量单一来源 75；臂函数导出', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP172');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT318');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.EPR_GMGN_CROWD_HIGH_THRESHOLD, 75);
   assert.strictEqual(typeof FP.armEprGmgnCrowdHigh, 'function');
@@ -60,9 +60,9 @@ check('A1 版本 FP169 / PT308 / SPT8；阈值常量单一来源 75；臂函数�
 check('A2 注册位置：ACTIVATION_ONLY_ARM_CODES 倒数第三（后接两 band 臂）/ GATE_ARM_CODES 同 / 键值单码 / 类别 participation', () => {
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-10)[0], ARM);
-  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 100);
+  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 102);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 102);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 104);
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-10)[0], ARM);
   assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'participation');
@@ -139,7 +139,7 @@ check('C1 仅 early_pullback_hold_refined 激活；target policy 其它维度原
   });
   const on = R.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((t) => t.id);
   assert.deepStrictEqual(on, [ID]);
-  assert.strictEqual(R.POINT_TYPES.length, 19);
+  assert.strictEqual(R.POINT_TYPES.length, 26);
   for (const t of R.POINT_TYPES) {
     if (t.id === ID) continue;
     assert.ok(!((t.policy || {}).factorCheckArmActivate || []).includes(ARM), `${t.id} 不应激活 ${ARM}`);
@@ -253,7 +253,7 @@ console.log('F. BacktestEngine triggerOnly 路径回归');
     e._signalGateExcludedIds = () => null;
     e._premiseEnabled = false;
     e._buySignalThrottle = { admit: () => ({ ok: true }) };
-    e._classifyPointType = () => ({ type: ID, version: 'PT308', policy: TYPE.policy, snapshot: {} });
+    e._classifyPointType = () => ({ type: ID, version: 'PT318', policy: TYPE.policy, snapshot: {} });
     e._gateLayerUnified = true;
     e._gateLayerEvaluate = async (addr, gateToken, faState, signalId, strategy, fireFactors) => {
       calls.fireFactors = fireFactors;

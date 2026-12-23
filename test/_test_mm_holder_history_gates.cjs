@@ -213,8 +213,8 @@ check('C2 defer 乱序回推：块末快照与 direct 逐点一致，7 因子逐
 
 console.log('D. FP 门臂 / 注册表 / 门行 / 镜像');
 check('D1 版本 FP140/PT280；两臂为 EXPLICIT ACTIVATION ONLY 末位；ARM_B 仅 mm_early_confirm 激活且末尾两位，ARM_A 另被 T429 新两类型保护臂清单激活', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP169');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT308');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP172');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT318');
   const act = [...FP.ACTIVATION_ONLY_ARM_CODES];
   const _iA = act.indexOf(ARM_A); const _iB = act.indexOf(ARM_B);
   assert.deepStrictEqual(act.slice(_iA, _iB + 1), [ARM_A, ARM_B]);
@@ -224,8 +224,9 @@ check('D1 版本 FP140/PT280；两臂为 EXPLICIT ACTIVATION ONLY 末位；ARM_B
   assert.strictEqual(FP.factorGateCategory(ARM_B), 'participation');
   const onA = PTR.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM_A)).map((t) => t.id);
   const onB = PTR.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM_B)).map((t) => t.id);
-  assert.deepStrictEqual(onA, ['mm_early_organic_momentum', 'high_momentum_cool_turnover', EARLY_ID]);
-  assert.deepStrictEqual(onB, [EARLY_ID]);
+  assert.deepStrictEqual(onA, ['mm_early_organic_momentum', 'high_momentum_cool_turnover', EARLY_ID], 'PT318：卖点早买空 FP 臂不激活');
+  assert.deepStrictEqual(onB, [EARLY_ID], 'PT318：卖点早买空 FP 臂不激活');
+  assert.deepStrictEqual(pol('mm_early_sellpoint_block').factorCheckArmActivate, []);
   const ep = pol(EARLY_ID).factorCheckArmActivate;
   assert.strictEqual(ep.length, 34);
   assert.deepStrictEqual(ep.slice(-11), ['mm_early_first_block_pump', 'mm_early_weak_momentum', 'mm_early_never_dipped_floor', 'mm_early_low_block_net_buy', 'mm_early_holders_crowded', 'mm_early_post_peak_liq_high', 'mm_early_block_liq_uniform', 'mm_early_age_since_first_big_buy_recent', 'mm_early_same_wallet_roundtrip', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant']);

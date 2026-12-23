@@ -51,6 +51,17 @@ const MM_SHAPE_BROKEN_MIN_SEC = 3;
 /** 本豁免适用的做市买入类型（前期三类型；late_pit 判据另一套且 T363 续五刻意保留 famous 拦截，不纳入） */
 const MM_SHAPE_EXEMPT_BUY_TYPES = Object.freeze([
     'market_maker_rhythm_pit', 'market_maker_low_pit', 'market_maker_regular_pit', 'mm_early_confirm',
+    // P-20261222-0625-sellpoint-buy：T390 famous 豁免与 mm_early_confirm 对齐（4→5）
+    'mm_early_sellpoint_block',
+    // Round0d：卖点派发同对齐（5→6）
+    'mm_early_sellpoint_famous',
+    // Round0e E1：卖点峰限同对齐（6→7）
+    'mm_early_sellpoint_peakcap',
+    // Round0f：卖点买额 + 做市承接同对齐（7→9）
+    'mm_early_sellpoint_effective_buy',
+    'mm_early_absorption_rebound',
+    // Round0g：卖点精选同对齐（9→10）
+    'mm_early_sellpoint',
 ]);
 
 const _isFiniteNum = (v) => typeof v === 'number' && Number.isFinite(v);

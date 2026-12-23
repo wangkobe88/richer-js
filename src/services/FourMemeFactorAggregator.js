@@ -97,7 +97,10 @@ const _MEGA_CAP_MCAP_BNB = _SELL_CAP_LINES.megaCapBnb;
 // T390 做市币形态持续监测（宽松形态判据；破位时长因子 mmShapeBrokenSec 原料；无环：monitor 不反向 require FA）
 const { isMmShapeAliveLoose: _isMmShapeAliveLoose, isMmShapeAliveStrict: _isMmShapeAliveStrict } = require('../market-analysis/mm-shape-monitor');
 // T443 买入后小额捆绑砸盘确认离场事件参数（单一真相源：FA 事件判定与策略包卖腿条件/门层签名共用）
-const { ENTRY_SMALL_SELL_BUNDLE: _ENTRY_SMALL_SELL_BUNDLE } = require('../market-analysis/entry-small-sell-bundle-exit');
+const {
+    ENTRY_SMALL_SELL_BUNDLE: _ENTRY_SMALL_SELL_BUNDLE,
+    ENTRY_SMALL_SELL_BUNDLE_LOOSE05: _ENTRY_SMALL_SELL_BUNDLE_LOOSE05,
+} = require('../market-analysis/entry-small-sell-bundle-exit');
 // PROTOCOL_ADDRS import 已随 earlyTrades* top1 剔除删除（T71 2026-10-26）——FA 内
 // 已无消费者；legacy preBuy 层自持引用（sniper-detector 单一真相源不动）
 
@@ -219,7 +222,7 @@ const SLAM_NO_COVER = Object.freeze({
     ringMaxMs: 65000,         // 事件环只保留票龄 ≤65s 的早期 tick（规则只活跃在 ≤30s 段）
     ringMaxLen: 5000,
 });
-const SLAM_NO_COVER_TYPES = Object.freeze(['mm_early_confirm', 'market_maker_regular_pit', 'market_maker_rhythm_pit', 'market_maker_low_pit']);
+const SLAM_NO_COVER_TYPES = Object.freeze(['mm_early_confirm', 'market_maker_regular_pit', 'market_maker_rhythm_pit', 'market_maker_low_pit', 'mm_early_sellpoint_block', 'mm_early_sellpoint_famous', 'mm_early_sellpoint_peakcap', 'mm_early_sellpoint_effective_buy', 'mm_early_absorption_rebound', 'mm_early_sellpoint']);
 // T383 做市买点帧门·连续小额多钱包捆绑块（2026-12-18 用户看 t380 五窗 w0 票 能源币 0xdbee62e4…7777
 //   「买入前形态极差，属于超小额捆绑买入占比极高」→ 读 ticks 后用户「捆绑数量多/额度小到不正常…重新设计门…
 //   同一区块内买入钱包数 >= 4 跟当前形态还是有点差异，把 4 改大一些」）——
@@ -1307,6 +1310,18 @@ const _EARLY_PULLBACK_HOLD_EMPTY = Object.freeze({
     postPeakLowAgeSec: null, reboundFromPostPeakLowPct: null, maxDrawdownFromPeakPct: null,
     upLegNetBnb: null, waveBuyerStillLongPct: null,
 });
+// P-20261222-0625-sellpoint-buy（mm_early_sellpoint_block）当前块四键：
+// curBlockChgPct / curBlockTotalBnb / curBlockSellSharePct（price 段状态 _blkCur/_prevClosedBlkClose 读点）
+// + curBlockSellBundleDump（读点复合：_blkCur.bn 引用 + wallet 段 _entrySmallSellBlocks.perW/_walletFirstBuyBlock）。
+const _CUR_BLOCK_FACTOR_KEYS = [
+    'curBlockChgPct', 'curBlockTotalBnb', 'curBlockSellSharePct', 'curBlockSellBundleDump', 'curBlockBuyBnb',
+];
+// P-20261222-0625-sellpoint-buy Round0e 新四键：
+//   peakMcapBnb（price 段纯读 _relHighestPriceBnb*totalSupply）；
+//   prevBlockSellSharePct/prevBlockChgPct/sellStreakBlocks（price 段块 rollover 结算状态）。
+const _SELLPOINT_BLOCK_EXTRA_KEYS = [
+    'peakMcapBnb', 'prevBlockSellSharePct', 'prevBlockChgPct', 'sellStreakBlocks',
+];
 const _CIRC_DEN_FACTOR_KEYS = [
     'top1HolderCircPct', 'top2HolderCircPct',
     'maxCopyWalletHolderCircPct', 'notoriousWalletCircPct', 'notoriousWalletSupplyPct',
@@ -1347,6 +1362,12 @@ const _TRIGGER_CHEAP_KEY_LIST = [
     // T447 early_pullback_hold_refined 六新键（标量直读；buyTickBnb 活动环同趟）
     'postPeakLowAgeSec', 'reboundFromPostPeakLowPct', 'maxDrawdownFromPeakPct',
     'upLegNetBnb', 'waveBuyerStillLongPct', 'buyTickBnb',
+    // P-20261222-0625-sellpoint-buy 当前块键（_blkCur 标量直读 / dump 读点按当前块 wallet 行小扫；Round0f +curBlockBuyBnb）
+    'curBlockChgPct', 'curBlockTotalBnb', 'curBlockSellSharePct', 'curBlockSellBundleDump', 'curBlockBuyBnb',
+    // Round0d mm_early_sellpoint_famous 条件新引用键（T137 现有 wallet 段键，子集/预筛支持）
+    'recentFamousSellBnb',
+    // Round0e peakcap/absorption 条件新引用键（_relHighestPriceBnb 纯读 / rollover 块状态标量直读）
+    'peakMcapBnb', 'prevBlockSellSharePct', 'prevBlockChgPct', 'sellStreakBlocks',
 ];
 const _TRIGGER_CHEAP_KEY_SET = new Set(_TRIGGER_CHEAP_KEY_LIST);
 
@@ -1401,6 +1422,12 @@ const _SUBSET_FAST_KEY_LIST = [
     // T447 early_pullback_hold_refined 六新键（子集快路径同式输出）
     'postPeakLowAgeSec', 'reboundFromPostPeakLowPct', 'maxDrawdownFromPeakPct',
     'upLegNetBnb', 'waveBuyerStillLongPct', 'buyTickBnb',
+    // P-20261222-0625-sellpoint-buy 当前块键（子集快路径同式输出；Round0f +curBlockBuyBnb）
+    'curBlockChgPct', 'curBlockTotalBnb', 'curBlockSellSharePct', 'curBlockSellBundleDump', 'curBlockBuyBnb',
+    // Round0d mm_early_sellpoint_famous 条件新引用键（子集快路径同式输出）
+    'recentFamousSellBnb',
+    // Round0e peakcap/absorption 条件新引用键（子集快路径同式输出）
+    'peakMcapBnb', 'prevBlockSellSharePct', 'prevBlockChgPct', 'sellStreakBlocks',
 ];
 const _SUBSET_FAST_KEY_SET = new Set(_SUBSET_FAST_KEY_LIST);
 
@@ -2563,6 +2590,10 @@ class FourMemeFactorAggregator extends EventEmitter {
             if (!state._blockLiqMap) state._blockLiqMap = new Map();
             state._blockLiqMap.set(blockNumber, (state._blockLiqMap.get(blockNumber) || 0) + bnbAmount);
         }
+        // ── P-20261222-0625-sellpoint-buy 当前块状态（curBlock* 四键）：价格段唯一写点、不依赖
+        //    sender 真值（直推 / defer 每 tick 恰计一次）；流量口径同 _blockLiqMap（chainLate/outlier
+        //    照计、只认当前/更大块号——迟到旧块 tick 不进当前块）；收盘只在 priceReliable 处更新。──
+        this._updateCurBlockTick(state, blockNumber, isBuy, bnbAmount, ts);
         // ── T402 续四 首个大买入块锚定因子原料（价格段写点；每 tick 恰计一次）：块首笔 ts（min）+ 块 tick 计数 ──
         if (blockNumber !== null) {
             const _bfs = state._blockFirstTsAll;
@@ -2609,6 +2640,8 @@ class FourMemeFactorAggregator extends EventEmitter {
         // ── 价格离群判定（_acceptPrice 副作用窗：recentPrices 推窗；chainLate 跳过）──
         const priceOutlier = !chainLate && priceBnb > 0 && !this._acceptPrice(state, priceBnb);
         const priceReliable = !chainLate && priceBnb > 0 && !priceOutlier && bnbAmount >= this._fp.minPriceUpdateBnb;
+        // P-20261222-0625-sellpoint-buy：当前块可靠价收盘（仅 priceReliable tick 更新；同块后到可靠价胜）
+        if (priceReliable) this._updateCurBlockReliable(state, blockNumber, priceBnb, logIdx);
 
         // ── T447 early_pullback_hold_refined 数据面/可靠价判定 + 五新键价格段写点 ──
         // rowOutlier：行情行自带 price_outlier 布尔（回测/落库行）为权威；缺字段（实时 collector 行）
@@ -5307,6 +5340,14 @@ class FourMemeFactorAggregator extends EventEmitter {
             _entrySmallSellBundlePruneAt: 0,
             // T443 卖方「此前是否买过本票」原料：钱包（小写）→ 首次买入块号（min 序无关；全史不裁同 _walletFirstBuyTs）
             _walletFirstBuyBlock: null,
+            // P-20261222-0625-sellpoint-buy 当前块四键原料（price 段唯一写点；独立于既有 _curBlock 链零漂移）：
+            //   _blkCur = null | { bn, buyBnb, sellBnb, buyTrades, sellTrades, relClose, relLogIdx, lastTs }
+            //   _prevClosedBlkClose = 上一已闭合块收盘（无可靠价块沿用更早收盘 carry-forward）
+            _blkCur: null,
+            _prevClosedBlkClose: null,
+            // Round0e 上一闭合块统计（最近有 tick 块）与连续卖主块计数（>=50% 口径；无上一块 null / 0）
+            _prevBlockStat: null,
+            _sellStreakBlocks: 0,
 
             // ── T447 early_pullback_hold_refined 五新键原料（price 段 O(1) 标量/有限 deque + wallet 段真 sender 汇合）──
             _eprHasPeak: false,        // 是否已见首个可靠价（无可靠价 → 三价键 null fail-closed）
@@ -8735,6 +8776,158 @@ class FourMemeFactorAggregator extends EventEmitter {
     }
 
     /**
+     * P-20261222-0625-sellpoint-buy（Boss BR-20261222-1）当前块状态·价格段写点（每 tick 恰一次；
+     * 直推 / defer 价格段同源；不依赖 sender 真值、禁 Date.now——只用 tick 入参 ts/block_number）。
+     *   - blockNumber 缺失/非法：不创建不推进（_blkCur 保持 null 或既有块 → 无块时四键 null fail-closed）；
+     *   - 更大块号：结算上一块收盘（relClose 缺可靠价则沿用 _prevClosedBlkClose carry-forward）后开新块；
+     *   - 更小块号（迟到旧块）：整段忽略（不污染当前块流量/收盘）；
+     *   - 同块：累计买/卖 BNB（流量口径同 _blockLiqMap——chainLate/outlier 照计；bnbAmount>0 才入桶）与
+     *     笔数；收盘由 _updateCurBlockReliable 在 priceReliable 处更新。
+     */
+    _updateCurBlockTick(state, blockNumber, isBuy, bnbAmount, ts) {
+        if (blockNumber === null || blockNumber === undefined) return;
+        const bn = Number(blockNumber);
+        if (!Number.isFinite(bn)) return;
+        let cur = state._blkCur;
+        if (!cur) {
+            cur = { bn, buyBnb: 0, sellBnb: 0, buyTrades: 0, sellTrades: 0, relClose: null, relLogIdx: null, lastTs: null };
+            state._blkCur = cur;
+        } else if (bn > cur.bn) {
+            // Round0e：结算上一块统计（先于覆盖 _prevClosedBlkClose——prevChgPct 须用旧前收；
+            //   carry-forward 同 curBlockChgPct：旧块无可靠收盘沿用更早收盘）
+            const _oldTotal = cur.buyBnb + cur.sellBnb;
+            const _prevSellSharePct = _oldTotal > 0
+                ? parseFloat((100 * cur.sellBnb / _oldTotal).toFixed(2))
+                : null;
+            const _prevPrevClose = state._prevClosedBlkClose;
+            const _closingClose = cur.relClose !== null ? cur.relClose : state._prevClosedBlkClose;
+            const _prevChgPct = (_closingClose !== null && _closingClose !== undefined
+                && _prevPrevClose !== null && _prevPrevClose !== undefined && _prevPrevClose > 0)
+                ? parseFloat(((_closingClose / _prevPrevClose - 1) * 100).toFixed(2))
+                : null;
+            const _streak = (_prevSellSharePct !== null && _prevSellSharePct >= 50)
+                ? ((state._sellStreakBlocks || 0) + 1) : 0;
+            state._sellStreakBlocks = _streak;
+            state._prevBlockStat = {
+                bn: cur.bn,
+                sellSharePct: _prevSellSharePct,
+                chgPct: _prevChgPct,
+                sellStreakBlocks: _streak,
+            };
+            // 结算上一块收盘：无可靠价块沿用更早收盘（T4 block 表 carry-forward 口径）
+            state._prevClosedBlkClose = cur.relClose !== null ? cur.relClose : state._prevClosedBlkClose;
+            cur = { bn, buyBnb: 0, sellBnb: 0, buyTrades: 0, sellTrades: 0, relClose: null, relLogIdx: null, lastTs: null };
+            state._blkCur = cur;
+        } else if (bn < cur.bn) {
+            return; // 迟到旧块 tick 不进当前块（流量与收盘都不计）
+        }
+        if (Number.isFinite(ts)) cur.lastTs = ts;
+        if (isBuy) cur.buyTrades++; else cur.sellTrades++;
+        if (bnbAmount > 0) {
+            if (isBuy) cur.buyBnb += bnbAmount; else cur.sellBnb += bnbAmount;
+        }
+    }
+
+    /** P-20261222-0625-sellpoint-buy：当前块可靠价收盘（仅 priceReliable tick；同块后到可靠价胜）。 */
+    _updateCurBlockReliable(state, blockNumber, priceBnb, logIdx) {
+        const cur = state._blkCur;
+        if (!cur || blockNumber === null || blockNumber === undefined) return;
+        const bn = Number(blockNumber);
+        if (!Number.isFinite(bn) || bn !== cur.bn) return;
+        cur.relClose = priceBnb;
+        cur.relLogIdx = logIdx !== null && logIdx !== undefined && Number.isFinite(Number(logIdx))
+            ? Number(logIdx) : null;
+    }
+
+    /**
+     * P-20261222-0625-sellpoint-buy 当前块三价格/量键读点（O(1)，纯读；full/subset 共用同式）：
+     *   curBlockChgPct = round2((curRelClose / prevClosedBlkClose - 1) * 100)；
+     *   curBlockTotalBnb = round4(cur.buyBnb + cur.sellBnb)；
+     *   curBlockSellSharePct = round2(100 * cur.sellBnb / total)。无块/缺前收/总量 0 → null fail-closed。
+     */
+    _curBlockPriceFactors(state) {
+        const cur = state._blkCur;
+        if (!cur) return { curBlockChgPct: null, curBlockTotalBnb: null, curBlockSellSharePct: null, curBlockBuyBnb: null };
+        const prev = state._prevClosedBlkClose;
+        const curBlockChgPct = (cur.relClose !== null && cur.relClose !== undefined
+            && prev !== null && prev !== undefined && prev > 0)
+            ? parseFloat(((cur.relClose / prev - 1) * 100).toFixed(2))
+            : null;
+        const total = cur.buyBnb + cur.sellBnb;
+        const curBlockTotalBnb = parseFloat(total.toFixed(4));
+        const curBlockSellSharePct = total > 0
+            ? parseFloat((100 * cur.sellBnb / total).toFixed(2))
+            : null;
+        const curBlockBuyBnb = parseFloat(cur.buyBnb.toFixed(4));
+        return { curBlockChgPct, curBlockTotalBnb, curBlockSellSharePct, curBlockBuyBnb };
+    }
+
+    /** Round0e：上一闭合块三键读点（O(1)，纯读；无上一块 prev 两键 null fail-closed / streak 恒 0）。 */
+    _prevBlockPriceFactors(state) {
+        const st = state._prevBlockStat;
+        return {
+            prevBlockSellSharePct: st ? st.sellSharePct : null,
+            prevBlockChgPct: st ? st.chgPct : null,
+            sellStreakBlocks: state._sellStreakBlocks ?? 0,
+        };
+    }
+
+    /** Round0e：peakMcapBnb = round4(_relHighestPriceBnb * totalSupply)；证据缺失 → null fail-closed。 */
+    _peakMcapFactor(state) {
+        if (!(state._relHighestPriceBnb > 0) || !(state.totalSupply > 0)) return null;
+        return parseFloat((state._relHighestPriceBnb * state.totalSupply).toFixed(4));
+    }
+
+    /**
+     * P-20261222-0625-sellpoint-buy curBlockSellBundleDump 读点复合（纯读；数值 0/1，无当前块 null）：
+     *   块号 = price 段 _blkCur.bn；逐卖方钱包 v=_entrySmallSellBlocks.get(bn).perW.get(w)，
+     *   prior-buy = _walletFirstBuyBlock.get(w)；undefined 或 > bn = 无前买（同块首买保守算前买）。
+     *   (A) T443 exact：v∈[0.015,0.15] 钱包数 q>=10 ∧ (q-qNoPrior)/q <= 0.2+1e-9 → 1；
+     *   (B) T4 loose05：卖方钱包数 n>=5 ∧ 每钱包卖额中位 <= 0.055 ∧ 无前买占比 >= 0.80-1e-9
+     *       ∧ _blkCur.sellBnb > _blkCur.buyBnb → 1；
+     *   否则 0。无当前块→null；e 缺失/perW 空→0（缺 wallet 证据 fail-open，不冒充 dump）。
+     *   注：ConditionEvaluator `==` 是严格 ===，故恒返回数值 0/1（不是 boolean）。
+     */
+    _curBlockSellBundleDump(state) {
+        const cur = state._blkCur;
+        if (!cur) return null;
+        const e = state._entrySmallSellBlocks ? state._entrySmallSellBlocks.get(cur.bn) : null;
+        if (!e || !e.perW || e.perW.size === 0) return 0;
+        const bn = cur.bn;
+        const fbMap = state._walletFirstBuyBlock || null;
+        const exact = _ENTRY_SMALL_SELL_BUNDLE;
+        const loose = _ENTRY_SMALL_SELL_BUNDLE_LOOSE05;
+        const lo = exact.MIN_WALLET_BNB;
+        const hi = exact.MAX_WALLET_BNB + 1e-9;
+        const vals = [];
+        let q = 0;
+        let qNoPrior = 0;
+        let noPriorAll = 0;
+        for (const [w, v] of e.perW) {
+            vals.push(v);
+            const fb = fbMap ? fbMap.get(w) : undefined;
+            const noPrior = fb === undefined || fb > bn;
+            if (noPrior) noPriorAll++;
+            if (v >= lo && v <= hi) {
+                q++;
+                if (noPrior) qNoPrior++;
+            }
+        }
+        // (A) T443 exact
+        if (q >= exact.MIN_WALLETS && (q - qNoPrior) / q <= exact.MAX_PRIOR_BUY_SHARE + 1e-9) return 1;
+        // (B) T4 loose05
+        const n = e.perW.size;
+        if (n >= loose.MIN_WALLETS
+            && noPriorAll / n >= loose.MIN_NO_PRIOR_BUY_SHARE - 1e-9
+            && cur.sellBnb > cur.buyBnb) {
+            vals.sort((a, b) => a - b);
+            const med = n % 2 === 1 ? vals[(n - 1) / 2] : (vals[n / 2 - 1] + vals[n / 2]) / 2;
+            if (med <= loose.MAX_MEDIAN_BNB) return 1;
+        }
+        return 0;
+    }
+
+    /**
      * T443 入场后小额捆绑砸盘读点（纯读；as-of 用 now 入参，禁 Date.now）：
      *   只认事件块 ts ∈ [pos 入场锚 buySignalAt??buyTime, now]；合格判据=
      *     块内卖额 ∈ [0.015, 0.15] BNB 的卖方钱包数 ≥ 10 ∧
@@ -9425,10 +9618,28 @@ class FourMemeFactorAggregator extends EventEmitter {
             factors.sinceLastFamousBigBuySec = state._famousBigBuyLastAt === null ? null
                 : Number(((now - state._famousBigBuyLastAt) / 1000).toFixed(1));
         }
+        if (need('recentFamousSellBnb')) factors.recentFamousSellBnb = Number(this._famousSellWindowBnb(state, now).toFixed(4));
         // T404 全史持有者块级形态因子（两门载体；与完整 _buildFactorMap 同源 helper）
         if (needAny(HOLDER_HISTORY_FACTOR_KEYS)) {
             const _hhf = this._holderHistoryFactors(state);
             for (const k of HOLDER_HISTORY_FACTOR_KEYS) if (need(k)) factors[k] = _hhf[k];
+        }
+        // P-20261222-0625-sellpoint-buy 当前块键（与完整路径共享 helper，逐键 Object.is 一致；Round0f +curBlockBuyBnb）
+        if (needAny(_CUR_BLOCK_FACTOR_KEYS)) {
+            const _curBlock = this._curBlockPriceFactors(state);
+            if (need('curBlockChgPct')) factors.curBlockChgPct = _curBlock.curBlockChgPct;
+            if (need('curBlockTotalBnb')) factors.curBlockTotalBnb = _curBlock.curBlockTotalBnb;
+            if (need('curBlockSellSharePct')) factors.curBlockSellSharePct = _curBlock.curBlockSellSharePct;
+            if (need('curBlockSellBundleDump')) factors.curBlockSellBundleDump = this._curBlockSellBundleDump(state);
+            if (need('curBlockBuyBnb')) factors.curBlockBuyBnb = _curBlock.curBlockBuyBnb;
+        }
+        // Round0e peakcap/absorption 四键（与完整路径共享 helper，逐键 Object.is 一致）
+        if (needAny(_SELLPOINT_BLOCK_EXTRA_KEYS)) {
+            const _pb = this._prevBlockPriceFactors(state);
+            if (need('peakMcapBnb')) factors.peakMcapBnb = this._peakMcapFactor(state);
+            if (need('prevBlockSellSharePct')) factors.prevBlockSellSharePct = _pb.prevBlockSellSharePct;
+            if (need('prevBlockChgPct')) factors.prevBlockChgPct = _pb.prevBlockChgPct;
+            if (need('sellStreakBlocks')) factors.sellStreakBlocks = _pb.sellStreakBlocks;
         }
         return factors;
     }
@@ -10114,6 +10325,32 @@ class FourMemeFactorAggregator extends EventEmitter {
             let _soloSell = 0;
             for (const _se of state._sellBlockMap.values()) if (_se.wallets.size === 1) _soloSell += _se.bnb;
             _singleSellerBlockSellBnb = parseFloat(_soloSell.toFixed(4));
+        }
+        // P-20261222-0625-sellpoint-buy 当前块键（先算成 const 再写普通键——禁对象展开保字面量快路径；Round0f +curBlockBuyBnb）
+        let _curBlockChgPct = null;
+        let _curBlockTotalBnb = null;
+        let _curBlockSellSharePct = null;
+        let _curBlockSellBundleDump = null;
+        let _curBlockBuyBnb = null;
+        if (_needAny(_CUR_BLOCK_FACTOR_KEYS)) {
+            const _curBlock = this._curBlockPriceFactors(state);
+            if (_need('curBlockChgPct')) _curBlockChgPct = _curBlock.curBlockChgPct;
+            if (_need('curBlockTotalBnb')) _curBlockTotalBnb = _curBlock.curBlockTotalBnb;
+            if (_need('curBlockSellSharePct')) _curBlockSellSharePct = _curBlock.curBlockSellSharePct;
+            if (_need('curBlockSellBundleDump')) _curBlockSellBundleDump = this._curBlockSellBundleDump(state);
+            if (_need('curBlockBuyBnb')) _curBlockBuyBnb = _curBlock.curBlockBuyBnb;
+        }
+        // Round0e peakcap/absorption 四键（先算 const 再写普通键——禁对象展开保字面量快路径）
+        let _peakMcapBnb = null;
+        let _prevBlockSellSharePct = null;
+        let _prevBlockChgPct = null;
+        let _sellStreakBlocks = 0;
+        if (_needAny(_SELLPOINT_BLOCK_EXTRA_KEYS)) {
+            const _pb = this._prevBlockPriceFactors(state);
+            if (_need('peakMcapBnb')) _peakMcapBnb = this._peakMcapFactor(state);
+            if (_need('prevBlockSellSharePct')) _prevBlockSellSharePct = _pb.prevBlockSellSharePct;
+            if (_need('prevBlockChgPct')) _prevBlockChgPct = _pb.prevBlockChgPct;
+            if (_need('sellStreakBlocks')) _sellStreakBlocks = _pb.sellStreakBlocks;
         }
         // T325 多钱包捆绑买盘钱包占比（先算成标量再写普通键；分母=_buyerAddresses 全史买入钱包）
         const _bundle4WalletBuyerSharePct = state._buyerAddresses.size > 0
@@ -10895,6 +11132,16 @@ class FourMemeFactorAggregator extends EventEmitter {
             //   缺证据 fail-closed）
             blockLiquidityMedBnb: _blockLiquidityMedBnb,
             blockLiquidityCv: _blockLiquidityCv,
+            // P-20261222-0625-sellpoint-buy 当前块四键（mm_early_sellpoint_block 判据载体；先算 const 写普通键）
+            curBlockChgPct: _curBlockChgPct,
+            curBlockTotalBnb: _curBlockTotalBnb,
+            curBlockSellSharePct: _curBlockSellSharePct,
+            curBlockSellBundleDump: _curBlockSellBundleDump,
+            curBlockBuyBnb: _curBlockBuyBnb,
+            peakMcapBnb: _peakMcapBnb,
+            prevBlockSellSharePct: _prevBlockSellSharePct,
+            prevBlockChgPct: _prevBlockChgPct,
+            sellStreakBlocks: _sellStreakBlocks,
             // T352 mm_pure_pair_share 豁免原料（单卖方块）：块内卖出钱包恰 1 个（允许同块有买入）的块累计卖出 BNB
             //   （钱包段真 sender 累计；0=无此类块有证据零值）
             singleSellerBlockSellBnb: _singleSellerBlockSellBnb,

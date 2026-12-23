@@ -48,9 +48,9 @@ const engineOpts = (policy) => {
 const viaReg = (policy, tf, extra = {}) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...engineOpts(policy), trendFactors: tf, ...extra });
 
 console.log('A. 常量 / 版本 / 注册');
-check('A1 版本 FP169 / PT308 / SPT8；阈值常量单一来源 50.1；臂函数导出', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP169');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT308');
+check('A1 版本 FP172 / PT318 / SPT8；阈值常量单一来源 50.1；臂函数导出', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP172');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT318');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.HIGH_HOLD_RISE_CONCENTRATION_LOW_MAX_PCT, THRESHOLD);
   assert.strictEqual(typeof FP.armHighHoldRiseConcentrationLow, 'function');
@@ -61,9 +61,9 @@ check('A2 注册位置：ACTIVATION_ONLY 末位 / GATE_ARM_CODES 末位 / 键值
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-4)[0], 'high_hold_launch_big_buy_thin');
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-2)[0], 'hmct_sybil_cluster_thin');
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-1)[0], 'hmct_chg30_overextended');
-  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 100);
+  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 102);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 102);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 104);
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-3)[0], ARM);
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-2)[0], 'hmct_sybil_cluster_thin');
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-1)[0], 'hmct_chg30_overextended');
@@ -149,7 +149,7 @@ check('C1 仅 high_hold_retail 激活；target policy 其它维度原样；其�
   assert.strictEqual(TYPE.policy.factorCheckArmActivate[18], ARM);
   const on = R.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((t) => t.id);
   assert.deepStrictEqual(on, [ID]);
-  assert.strictEqual(R.POINT_TYPES.length, 19);
+  assert.strictEqual(R.POINT_TYPES.length, 26);
   for (const t of R.POINT_TYPES) {
     if (t.id === ID) continue;
     assert.ok(!((t.policy || {}).factorCheckArmActivate || []).includes(ARM), `${t.id} 不应激活 ${ARM}`);
