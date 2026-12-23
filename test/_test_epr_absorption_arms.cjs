@@ -6,7 +6,7 @@
  *   epr_abs_max_block_buy_wallets_low（finite maxBlockBuyWallets <= 6 拒；0 有证据零值被拒；null/缺键/非有限 fail-open）
  *   epr_abs_mcap_from_peak_high（finite mcapFromPeakPct >= 40 拒；0 创新高放行；null/缺键/非有限 fail-open）
  * 覆盖：
- *   A. 注册表：PT322/FP175/SPT8/27 类型/顺序不变/active:false/label 不变/policy 三臂/assertPointTypesValid
+ *   A. 注册表：PT322/FP176/SPT8/27 类型/顺序不变/active:false/label 不变/policy 三臂/assertPointTypesValid
  *   B. trigger 不变：14 纯 AND/0 OR；两层同文（注册表 === P30 === 导出常量）；P30/P33 不变；age 区间不变
  *   C. FP 臂：两新臂边界、0/缺键值语义、null/缺键/非有限 fail-open；注册全链（GATE_ARM_CODES 顶部/ACTIVATION_ONLY/类别/门行 107/前端 mirror）
  *   D. armed 门行为：allow-only 不继承 EPR 5 臂；其它类型不激活；门行三元组；blocked-but-executed=0；链序 fall_stale 先
@@ -68,20 +68,21 @@ const triple = (r, id) => { const g = rowOf(r, id); return [g.hit, g.activated, 
 
 // ─────────── A. 注册表 ───────────
 console.log('A. 注册表');
-check('A1 PT322 / FP175 / SPT8；类型数 27；顺序不变（HHR(22)→epr_absorption(23)→EPR(24)→void(25)→normal(26)）', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT323');
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP175');
+check('A1 PT322 / FP176 / SPT8；类型数 27；顺序不变（HHR(22)→epr_absorption(23)→EPR(24)→void(25)→normal(26)）', () => {
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT324');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP176');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
-    assert.strictEqual(R.POINT_TYPES.length, 28);
+    assert.strictEqual(R.POINT_TYPES.length, 29);
     const ids = R.POINT_TYPES.map((t) => t.id);
     assert.strictEqual(ids.indexOf(ID), 24);
     assert.strictEqual(ids[23], 'high_hold_retail');
     assert.strictEqual(ids[25], 'early_pullback_hold_refined');
     assert.strictEqual(ids[26], 'early_sell_absorption_rebound');
-    assert.strictEqual(ids[27], 'normal');
+    assert.strictEqual(ids[27], 'near_graduation_mm');
+    assert.strictEqual(ids[28], 'normal');
     assert.strictEqual(ids[ids.indexOf('high_hold_retail') + 1], ID);
     assert.strictEqual(ids[ids.indexOf(ID) + 1], 'early_pullback_hold_refined');
-    assert.strictEqual(new Set(ids).size, 28);
+    assert.strictEqual(new Set(ids).size, 29);
 });
 check('A2 active:true（落定上线）/ label 不变 / policy armed 三臂（fall_stale → max_block → mcap_from_peak）/ 无 exempt·tpa·premise / 不入 MM 清单', () => {
     assert.ok(T, '注册表缺 epr_absorption');
@@ -278,10 +279,10 @@ check('C6 信号页类别镜像与后端逐键一致（含新臂）', () => {
     assert.strictEqual(jsMap[ARM], 'participation');
     assert.strictEqual(jsMap[ARM_PEAK], 'entry');
 });
-check('C7 源码锁：FP175/PT322 版本注记 + 两臂函数/门行/onlyHits 接线 + 导出', () => {
+check('C7 源码锁：FP176/PT324 版本注记 + 两臂函数/门行/onlyHits 接线 + 导出', () => {
     const fsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
     const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-    assert.ok(/FP175=2026-12-23 loop-20261223-0157Z-sellpoint-crossarm（P-20261223-0157-epr-absorption-combo）/.test(fsrc));
+    assert.ok(/FP176=2026-12-23 loop-20261223-0157Z-sellpoint-crossarm（P-20261223-0157-near-grad-rebase）/.test(fsrc));
     assert.ok(/PT322=2026-12-23 loop-20261223-0157Z-sellpoint-crossarm（P-20261223-0157-epr-absorption-combo）/.test(rsrc));
     assert.ok(fsrc.includes('function armEprAbsMaxBlockBuyWalletsLow(tf)'));
     assert.ok(fsrc.includes('function armEprAbsMcapFromPeakHigh(tf)'));
@@ -440,13 +441,13 @@ check('F1 experiment_token_returns.js 短名：回踩承接；27 键一一对应
     assert.ok(/epr_absorption:\s*'回踩承接'/.test(js));
     const block = js.slice(js.indexOf('const POINT_TYPE_SHORT = {'), js.indexOf('};', js.indexOf('const POINT_TYPE_SHORT = {')));
     const keys = [...block.matchAll(/^\s*([A-Za-z_][A-Za-z0-9_]*):\s*'/gm)].map((x) => x[1]);
-    assert.strictEqual(keys.length, 28, `短名表 27 键，实得 ${keys.length}`);
+    assert.strictEqual(keys.length, 29, `短名表 29 键，实得 ${keys.length}`);
     assert.deepStrictEqual(keys.sort(), R.POINT_TYPES.map((t) => t.id).sort());
 });
 check('F2 模板版本（experiment_signals.html ?v=524 / experiment_token_returns.html ?v=6.25）', () => {
     const h1 = fs.readFileSync(path.join(ROOT, 'src', 'web', 'templates', 'experiment_token_returns.html'), 'utf8');
     const h2 = fs.readFileSync(path.join(ROOT, 'src', 'web', 'templates', 'experiment_signals.html'), 'utf8');
-    assert.ok(h1.includes('experiment_token_returns.js?v=6.26'));
+    assert.ok(h1.includes('experiment_token_returns.js?v=6.27'));
     assert.ok(h2.includes('experiment_signals.js?v=524'));
 });
 

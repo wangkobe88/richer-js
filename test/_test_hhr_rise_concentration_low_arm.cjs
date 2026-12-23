@@ -48,9 +48,9 @@ const engineOpts = (policy) => {
 const viaReg = (policy, tf, extra = {}) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...engineOpts(policy), trendFactors: tf, ...extra });
 
 console.log('A. 常量 / 版本 / 注册');
-check('A1 版本 FP175 / PT322 / SPT8；阈值常量单一来源 50.1；臂函数导出', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP175');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT323');
+check('A1 版本 FP176 / PT322 / SPT8；阈值常量单一来源 50.1；臂函数导出', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP176');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT324');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.HIGH_HOLD_RISE_CONCENTRATION_LOW_MAX_PCT, THRESHOLD);
   assert.strictEqual(typeof FP.armHighHoldRiseConcentrationLow, 'function');
@@ -149,7 +149,7 @@ check('C1 仅 high_hold_retail 激活；target policy 其它维度原样；其�
   assert.strictEqual(TYPE.policy.factorCheckArmActivate[18], ARM);
   const on = R.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((t) => t.id);
   assert.deepStrictEqual(on, [ID]);
-  assert.strictEqual(R.POINT_TYPES.length, 28);
+  assert.strictEqual(R.POINT_TYPES.length, 29);
   for (const t of R.POINT_TYPES) {
     if (t.id === ID) continue;
     assert.ok(!((t.policy || {}).factorCheckArmActivate || []).includes(ARM), `${t.id} 不应激活 ${ARM}`);

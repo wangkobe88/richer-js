@@ -8,7 +8,7 @@
  *     - epr_abs_max_block_buy_wallets_low = maxBlockBuyWallets <= 6 拒（IP-13）
  *     - epr_abs_mcap_from_peak_high = mcapFromPeakPct >= 40 拒（IP-14）
  * 覆盖：
- *   A. 注册表：PT322/FP175/SPT8/27 类型/顺序 HHR→epr_absorption→EPR/active:false/label/policy armed 三臂/无 exempt·tpa·premise/assertPointTypesValid/不入 MM 清单
+ *   A. 注册表：PT322/FP176/SPT8/27 类型/顺序 HHR→epr_absorption→EPR/active:false/label/policy armed 三臂/无 exempt·tpa·premise/assertPointTypesValid/不入 MM 清单
  *   B. trigger：14 纯 AND/0 OR；与 EPR 减两子句+四子句逐字；两层同文；真值表边界/null fail-closed
  *   C. FP 臂：三臂边界、0/缺键值语义、null/缺键/非有限 fail-open；注册全链（GATE_ARM_CODES 顶部/ACTIVATION_ONLY/类别/门行 107/前端 mirror）
  *   D. armed 门行为：allow-only 不继承 EPR 5 臂；其它类型不激活；门行三元组；blocked-but-executed=0
@@ -72,20 +72,21 @@ const triple = (r, id) => { const g = rowOf(r, id); return [g.hit, g.activated, 
 
 // ─────────── A. 注册表 ───────────
 console.log('A. 注册表');
-check('A1 PT322 / FP175 / SPT8；类型数 27；HHR(22)→epr_absorption(23)→EPR(24)→void(25)→normal(26)', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT323');
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP175');
+check('A1 PT322 / FP176 / SPT8；类型数 27；HHR(22)→epr_absorption(23)→EPR(24)→void(25)→normal(26)', () => {
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT324');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP176');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
-    assert.strictEqual(R.POINT_TYPES.length, 28);
+    assert.strictEqual(R.POINT_TYPES.length, 29);
     const ids = R.POINT_TYPES.map((t) => t.id);
     assert.strictEqual(ids.indexOf(ID), 24);
     assert.strictEqual(ids[23], 'high_hold_retail');
     assert.strictEqual(ids[25], 'early_pullback_hold_refined');
     assert.strictEqual(ids[26], 'early_sell_absorption_rebound');
-    assert.strictEqual(ids[27], 'normal');
+    assert.strictEqual(ids[27], 'near_graduation_mm');
+    assert.strictEqual(ids[28], 'normal');
     assert.strictEqual(ids[ids.indexOf('high_hold_retail') + 1], ID);
     assert.strictEqual(ids[ids.indexOf(ID) + 1], 'early_pullback_hold_refined');
-    assert.strictEqual(new Set(ids).size, 28);
+    assert.strictEqual(new Set(ids).size, 29);
 });
 check('A2 active:true（落定上线）/ label 逐字 / policy armed 三臂（fall + wallets + peak）/ 无 exempt·tpa·premise / 不入 MM 清单', () => {
     assert.ok(T, '注册表缺新类型');
@@ -317,7 +318,7 @@ check('C6 信号页类别镜像与后端逐键一致（含三臂）', () => {
 });
 check('C7 源码接线锁：版本行 / 常量 / 臂函数 / evalArm / onlyHits push / buildFactorGates 门行 / 导出 / router policy 追加', () => {
     const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP175';"));
+    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP176';"));
     assert.ok(fp.includes('const EPR_ABS_MAX_BLOCK_BUY_WALLETS_MAX = 6;'));
     assert.ok(fp.includes('function armEprAbsMaxBlockBuyWalletsLow(tf)'));
     assert.ok(fp.includes('const EPR_ABS_MCAP_FROM_PEAK_HIGH_MIN_PCT = 40;'));
@@ -331,7 +332,7 @@ check('C7 源码接线锁：版本行 / 常量 / 臂函数 / evalArm / onlyHits 
     assert.ok(fp.includes('EPR_ABS_MAX_BLOCK_BUY_WALLETS_MAX, armEprAbsMaxBlockBuyWalletsLow,'));
     assert.ok(fp.includes('EPR_ABS_MCAP_FROM_PEAK_HIGH_MIN_PCT, armEprAbsMcapFromPeakHigh,'));
     const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-    assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT323';"));
+    assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT324';"));
     assert.ok(rsrc.includes(`factorCheckArmActivate: ['${ARM_FALL}', '${ARM_WALLETS}', '${ARM_PEAK}'],`));
 });
 
@@ -513,7 +514,7 @@ check('G1 experiment_token_returns.js 短名：回踩承接；27 键一一对应
     const block = js.slice(js.indexOf('const POINT_TYPE_SHORT = {'), js.indexOf('};', js.indexOf('const POINT_TYPE_SHORT = {')));
     const keys = [...block.matchAll(/^\s*([A-Za-z_][A-Za-z0-9_]*):\s*'/gm)].map((x) => x[1]);
     const names = [...block.matchAll(/^\s*[A-Za-z_][A-Za-z0-9_]*:\s*'([^']+)'/gm)].map((x) => x[1]);
-    assert.strictEqual(keys.length, 28, `短名表 27 键，实得 ${keys.length}`);
+    assert.strictEqual(keys.length, 29, `短名表 29 键，实得 ${keys.length}`);
     assert.deepStrictEqual(keys.sort(), R.POINT_TYPES.map((t) => t.id).sort());
     assert.strictEqual(new Set(names).size, names.length);
     const fwOf = (s) => [...s].reduce((n, ch) => n + (ch.charCodeAt(0) > 0x2e7f ? 1 : 0.55), 0);
@@ -522,7 +523,7 @@ check('G1 experiment_token_returns.js 短名：回踩承接；27 键一一对应
 check('G2 模板版本：experiment_token_returns.html ?v=6.25（短名未变）/ experiment_signals.html ?v=524（镜像改动 bump）', () => {
     const h1 = fs.readFileSync(path.join(ROOT, 'src', 'web', 'templates', 'experiment_token_returns.html'), 'utf8');
     const h2 = fs.readFileSync(path.join(ROOT, 'src', 'web', 'templates', 'experiment_signals.html'), 'utf8');
-    assert.ok(h1.includes('experiment_token_returns.js?v=6.26'));
+    assert.ok(h1.includes('experiment_token_returns.js?v=6.27'));
     assert.ok(!h1.includes('experiment_token_returns.js?v=6.24'));
     assert.ok(h2.includes('experiment_signals.js?v=524'));
     assert.ok(!h2.includes('experiment_signals.js?v=523'));

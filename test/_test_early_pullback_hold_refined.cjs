@@ -49,12 +49,12 @@ const GOOD = {
 };
 
 console.log('A. 注册表');
-check('A1 类型存在 / active:true / label 逐字 / PT322; FP175; SPT8 不变', () => {
+check('A1 类型存在 / active:true / label 逐字 / PT322; FP176; SPT8 不变', () => {
   assert.ok(TYPE, '注册表缺 early_pullback_hold_refined');
   assert.strictEqual(TYPE.active, true);
   assert.strictEqual(TYPE.label, '首波后回落站住再启（强化）：强首波→回撤不破关键价格线/筹码留存/资金结构成立→再启买入');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT323');
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP175');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT324');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP176');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
 });
 check('A2 condition 逐字 = 12 子句纯 AND（含 anchorTickIsBuy == 1）且无 OR', () => {
@@ -77,7 +77,8 @@ check('A4 排位：high_hold_retail 之后、normal 之前；全部既有激活�
   assert.strictEqual(ids[ids.indexOf('high_hold_retail') + 1], 'epr_absorption');
   assert.strictEqual(ids[ids.indexOf('epr_absorption') + 1], ID);
   assert.strictEqual(ids[ids.indexOf(ID) + 1], 'early_sell_absorption_rebound');
-  assert.strictEqual(ids[ids.indexOf('early_sell_absorption_rebound') + 1], 'normal');
+  assert.strictEqual(ids[ids.indexOf('early_sell_absorption_rebound') + 1], 'near_graduation_mm');
+  assert.strictEqual(ids[ids.indexOf('near_graduation_mm') + 1], 'normal');
   assert.strictEqual(ids[ids.length - 1], 'normal');
   for (const t of R.POINT_TYPES) {
     if (t.active !== false && t.id !== ID && t.id !== 'normal') {
@@ -132,7 +133,7 @@ check('B4 默认 active:true：满足条件帧分类归本类型且 snapshot 含
   const disabled = { ...R.effectivePointTypeActive(null), [ID]: false };
   assert.strictEqual(R.classifyPointType(GOOD, disabled).type, 'normal');
   assert.strictEqual(r.type, ID);
-  assert.strictEqual(r.version, 'PT323');
+  assert.strictEqual(r.version, 'PT324');
   assert.deepStrictEqual(r.policy, TYPE.policy);
   for (const k of [...NEW_KEYS, 'tokenAgeSec', 'athVsFloorPct', 'mcapFromPeakPct', 'anchorTickIsBuy']) {
     assert.ok(Object.prototype.hasOwnProperty.call(r.snapshot, k), `snapshot 缺 ${k}`);
@@ -198,7 +199,7 @@ check('E1 POINT_TYPE_SHORT[id] = 回落再启（≤4 全角宽、无拉丁、与
   const fw = [...m[1]].reduce((n, ch) => n + (ch.charCodeAt(0) > 0x2e7f ? 1 : 0.55), 0);
   assert.ok(fw <= 4 && !/[A-Za-z]/.test(m[1]));
   const html = fs.readFileSync(path.join(ROOT, 'src', 'web', 'templates', 'experiment_token_returns.html'), 'utf8');
-  assert.ok(html.includes('experiment_token_returns.js?v=6.26'), '模板脚本版本须 bump 到 6.20');
+  assert.ok(html.includes('experiment_token_returns.js?v=6.27'), '模板脚本版本须 bump 到 6.20');
 });
 
 console.log(`\n_test_early_pullback_hold_refined: ${pass} passed, ${fail} failed`);

@@ -8,7 +8,7 @@
  *   + 主包买腿数组末位追加 P41（追加不替换：P24 organic 保留；13 型 MM 卖腿条件同步）
  *
  * 覆盖：
- *   A. 注册表：PT323/FP175/SPT8/28 类型/index 11/HMCT 后 regular 前/active:false/label 逐字/
+ *   A. 注册表：PT324/FP176/SPT8/28 类型/index 11/HMCT 后 regular 前/active:false/label 逐字/
  *      policy 逐字继承 organic 11 臂/无 premise/无 exempt·tpa/assertPointTypesValid/MM 清单 13 含新类型/分类首匹配
  *   B. condition 7 纯 AND/0 OR 逐字（secSinceOrganicShape ∈ [20,30]）；边界/null fail-closed；
  *      两层同文（registry 常量===注册表===主包 P41 腿）
@@ -72,17 +72,17 @@ const PACK = DEPLOY.PACK_DEFINITION;
 const NEW_LEG = PACK.buyLegs.find((l) => l.pointType === ID);
 
 console.log('A. 注册表 / 版本 / policy');
-check('A1 PT323 / FP175 / SPT8；类型数 28；index 11：HMCT(10) → mm_early_organic_absorption(11) → regular(12)；无重复 id', () => {
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT323');
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP175', 'executor-brief：FP 保持 FP175（零新门臂）');
+check('A1 PT324 / FP176 / SPT8；类型数 28；index 11：HMCT(10) → mm_early_organic_absorption(11) → regular(12)；无重复 id', () => {
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT324');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP176', 'executor-brief：FP 保持 FP176（零新门臂）');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
-  assert.strictEqual(R.POINT_TYPES.length, 28);
+  assert.strictEqual(R.POINT_TYPES.length, 29);
   const ids = R.POINT_TYPES.map((t) => t.id);
   assert.strictEqual(ids.indexOf(ID), 11);
   assert.strictEqual(ids[10], 'high_momentum_cool_turnover');
   assert.strictEqual(ids[12], 'market_maker_regular_pit');
   assert.strictEqual(ids[ids.length - 1], 'normal');
-  assert.strictEqual(new Set(ids).size, 28);
+  assert.strictEqual(new Set(ids).size, 29);
 });
 check('A2 active:false / label 逐字 / policy 逐字继承 organic 11 臂 / 无 premise·exempt·tpa / 未激活缺省', () => {
   assert.ok(T, '注册表缺新类型');
@@ -190,16 +190,18 @@ check('C1 getFactorKeys 收 secSinceOrganicShape；TRIGGER_CHEAP_KEYS 含；条�
   }
   assert.strictEqual(FA.ORGANIC_SHAPE_DEPENDENCY_KEYS.length, 12);
 });
-check('C2 源码锁：PT323 版本注释在源；FP 保持 FP175（零新门臂/零 gate code）', () => {
+check('C2 源码锁：PT324 版本注释在源；FP 保持 FP176（零新门臂/零 gate code）', () => {
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
   const fsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT323';"));
-  assert.ok(rsrc.includes('PT323=2026-12-23 Boss 裁定 S1 L=20 作为新增臂合入 main、先不激活'));
+  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT324';"));
+  assert.ok(rsrc.includes('PT324=2026-12-23 loop-20261223-0157Z-sellpoint-crossarm（P-20261223-0157-near-grad-rebase）'), '当前版本注记（near-grad-rebase）');
+  assert.ok(rsrc.includes('PT323=2026-12-23 Boss 裁定 S1 L=20 作为新增臂合入 main、先不激活'), 'S1 旧版本注记保留');
   assert.ok(!rsrc.includes('临时 A/B 包 trt 专用'), '旧 switch 临时包描述应清理');
   assert.strictEqual(typeof DEPLOY.buildOrganicAbsorptionAbDefinition, 'undefined', '旧 P24 替换 builder 应移除');
   assert.ok(rsrc.includes("PT322=2026-12-23 loop-20261223-0157Z-sellpoint-crossarm（P-20261223-0157-epr-absorption-combo）"), '旧版本注记保留');
-  assert.ok(fsrc.includes("const FACTOR_PREBUY_VERSION = 'FP175';"), 'executor-brief：FP 保持 FP175（零新门臂）');
-  assert.ok(fsrc.includes('FP175=2026-12-23 loop-20261223-0157Z-sellpoint-crossarm（P-20261223-0157-epr-absorption-combo）'), 'FP175 注记保留');
+  assert.ok(fsrc.includes("const FACTOR_PREBUY_VERSION = 'FP176';"), 'executor-brief：FP 保持 FP176（零新门臂）');
+  assert.ok(fsrc.includes('FP176=2026-12-23 loop-20261223-0157Z-sellpoint-crossarm（P-20261223-0157-near-grad-rebase）'), '当前 FP 注记（near-grad-rebase）');
+  assert.ok(fsrc.includes('FP175=2026-12-23 loop-20261223-0157Z-sellpoint-crossarm（P-20261223-0157-epr-absorption-combo）'), 'combo 旧 FP 注记保留');
   // 零新门臂：门臂总数与字母序枚举未因本提案新增符号
   assert.ok(!fs.existsSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js.orig')));
 });
@@ -331,11 +333,11 @@ check('E4 未激活语义：注册表 active:false / effectivePointTypeActive(nu
 });
 
 console.log('F. 前端短名 / 模板 / 信号页镜像');
-check('F1 experiment_token_returns.js 短名=强动承接；短名表键数=28 与注册表一一对应；模板 ?v=6.26', () => {
+check('F1 experiment_token_returns.js 短名=强动承接；短名表键数=28 与注册表一一对应；模板 ?v=6.27', () => {
   const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_token_returns.js'), 'utf8');
   assert.ok(new RegExp(`${ID}:\\s*'${SHORT}'`).test(js));
   const tpl = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_token_returns.html'), 'utf8');
-  assert.ok(tpl.includes('experiment_token_returns.js?v=6.26'));
+  assert.ok(tpl.includes('experiment_token_returns.js?v=6.27'));
   // 与 _test_token_returns_point_type 同款：POINT_TYPE_SHORT 键集 == 注册表 id 集
   const m = js.match(/const POINT_TYPE_SHORT\s*=\s*\{([\s\S]*?)\n\};/);
   assert.ok(m, '找不到 POINT_TYPE_SHORT');

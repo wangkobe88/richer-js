@@ -20,6 +20,9 @@
  *   C. 源码锁②：flap collector _feedFa 喂 FA 对象透传 quote_token
  *   D. quote_token 标记先后/在不在均不改变 curVs 分母（口径统一后锁「统一」本身；
  *      write-once 捕获行为本身由毕业阈值学习消费）
+ *   E. P-20261223-0157 quoteToken 因子端到端（null / 小写 / 缺键 / getFactorKeys / 子集快路径）
+ *   F. 三通道 quote_token 透传源码锁（case_ticks/wss_price_ticks 同 TICK_SELECT_COLUMNS 列；
+ *      CaseCollectionService 复制 quote_token）
  *
  * 用法：node test/_test_backtest_quote_token_passthrough.cjs
  */
@@ -120,6 +123,60 @@ console.log('D. quote_token 标记先后/在不在均不改变 curVs 分母（20
     fa2.processTick(mkTick({ price_bnb: 6.6e-9, quote_token: null }));   // 后到标记消失
     check('已捕获 quote 后 → 标记消失分母也不变（write-once 捕获与分母解耦）', () =>
         assert.strictEqual(fa2.buildFactorMap('0xtoken', T0 + 2000).currentVsLaunchPct, wantFl));
+}
+
+// ═══════════════ E. P-20261223-0157 quoteToken 因子端到端 ═══════════════
+console.log('E. quoteToken 因子端到端（tick.quote_token → state.quoteToken → factor quoteToken）');
+{
+    const faBnb = newFA('flap');
+    faBnb.processTick(mkTick({ price_bnb: 6e-9, quote_token: null }));
+    const fBnb = faBnb.buildFactorMap('0xtoken', T0 + 2000);
+    check('BNB 盘 tick.quote_token=null → factor quoteToken=null', () =>
+        assert.ok(Object.prototype.hasOwnProperty.call(fBnb, 'quoteToken') && fBnb.quoteToken === null));
+
+    const faQ = newFA('flap');
+    faQ.processTick(mkTick({ price_bnb: 6e-9, quote_token: '0xAbCdEf0000000000000000000000000000000001' }));
+    const fQ = faQ.buildFactorMap('0xtoken', T0 + 2000);
+    check('quote 盘 tick.quote_token 混合大小写 → factor quoteToken 小写串', () =>
+        assert.strictEqual(fQ.quoteToken, '0xabcdef0000000000000000000000000000000001'));
+
+    const faMiss = newFA('flap');
+    const tMiss = mkTick({ price_bnb: 6e-9 });
+    delete tMiss.quote_token;
+    faMiss.processTick(tMiss);
+    check('tick 缺 quote_token 键 → factor quoteToken=null', () =>
+        assert.strictEqual(faMiss.buildFactorMap('0xtoken', T0 + 2000).quoteToken, null));
+
+    check('getFactorKeys 含 quoteToken（探针自动收键）', () =>
+        assert.ok(faBnb.getFactorKeys().has('quoteToken')));
+
+    // 子集快路径 quoteToken 单键与全量同值
+    const sub = faQ.buildTriggerFactorMap('0xtoken', T0 + 2000, new Set(['quoteToken']));
+    check('buildTriggerFactorMap({quoteToken}) 子集快路径与全量逐位一致', () => {
+        assert.strictEqual(Object.keys(sub).length, 1);
+        assert.ok(Object.is(sub.quoteToken, fQ.quoteToken));
+    });
+}
+
+// ═══════════════ F. 三通道 quote_token 透传源码锁 / CaseCollectionService 复制 ═══════════════
+console.log('F. 三通道 quote_token 透传源码锁 / CaseCollectionService 复制');
+{
+    const be = read('src/trading-engine/implementations/BacktestEngine.js');
+    check('BacktestEngine._tickSourceQuery 支持 case_ticks 与 wss_price_ticks（同 TICK_SELECT_COLUMNS 列）', () => {
+        assert.ok(/from\(this\._caseCollectionId \? 'case_ticks' : 'wss_price_ticks'\)/.test(be));
+        assert.ok((be.match(/\.select\(TICK_SELECT_COLUMNS/g) || []).length >= 2,
+            'countFetch/keysetFetch 两处共用 TICK_SELECT_COLUMNS（window/source/case_ticks 同列）');
+    });
+    check('窗口/源实验两通道共用 _loadWssTicks→_loadRawTickRows→_fetchPlatformTicksRows（同列同组装）', () => {
+        assert.ok(/this\._loadRawTickRows\(supabase, addresses\)/.test(be));
+        assert.ok(/async _loadRawTickRows\(/.test(be));
+        assert.ok(/quote_token:\s*row\.quote_token\s*\|\|\s*null/.test(be));
+    });
+    const cc = read('src/web/services/CaseCollectionService.js');
+    check('CaseCollectionService：wss_price_ticks select 含 quote_token', () =>
+        assert.ok(/\.select\('id, token_address,[^']*quote_token[^']*'\)/.test(cc)));
+    check('CaseCollectionService：case_ticks upsert rows 复制 quote_token', () =>
+        assert.ok(/quote_token:\s*r\.quote_token,/.test(cc)));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

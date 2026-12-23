@@ -5,7 +5,7 @@
  *   epr_absorption（active:false）组合候选 = EPR10 + 承接4 = 14 纯 AND trigger（逐字不变）
  *   + policy armed allow-only 三臂：epr_abs_fall_stale + epr_abs_max_block_buy_wallets_low + epr_abs_mcap_from_peak_high。
  * 覆盖（Boss 2026-12-23 IP-13 + IP-14 合并指令 + maxBlockBuyWallets 因子门补丁）：
- *   A. 版本/注册表：PT322 / FP175 / SPT8 / 27 类型 / 顺序 / active:false / 无 premise / 不入 MM 清单 / policy 逐字
+ *   A. 版本/注册表：PT322 / FP176 / SPT8 / 27 类型 / 顺序 / active:false / 无 premise / 不入 MM 清单 / policy 逐字
  *   B. trigger 14 子句不变：两层同文（注册表 === 导出常量 === PACK P30）；不含 maxBlockBuyWallets；
  *      mcapFromPeakPct 仅原 >=20 子句（不含臂阈值 >=40）；两新增臂仅 policy 项、可单独开关/拆除
  *   C. 三臂边界真值表：fall 9；wallets 0/6 拒、7 放；peak 0/39.99 放、40/60 拒；null/缺键/NaN/Infinity/字符串 fail-open；atomic
@@ -63,17 +63,18 @@ const rowOf = (r, id) => { const g = r.gates.find((x) => x.id === id); assert.ok
 const triple = (r, id) => { const g = rowOf(r, id); return [g.hit, g.activated, g.blocked]; };
 
 console.log('A. 版本 / 注册表 / policy');
-check('A1 PT322 / FP175 / SPT8；类型数 27；epr_absorption index 23（HHR 后 EPR 前）；active:false；label 逐字', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT323');
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP175');
+check('A1 PT322 / FP176 / SPT8；类型数 27；epr_absorption index 23（HHR 后 EPR 前）；active:false；label 逐字', () => {
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT324');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP176');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
-    assert.strictEqual(R.POINT_TYPES.length, 28);
+    assert.strictEqual(R.POINT_TYPES.length, 29);
     const ids = R.POINT_TYPES.map((t) => t.id);
     assert.strictEqual(ids.indexOf(ID), 24);
     assert.strictEqual(ids[23], 'high_hold_retail');
     assert.strictEqual(ids[25], 'early_pullback_hold_refined');
-    assert.strictEqual(ids[27], 'normal');
-    assert.strictEqual(new Set(ids).size, 28);
+    assert.strictEqual(ids[27], 'near_graduation_mm');
+    assert.strictEqual(ids[28], 'normal');
+    assert.strictEqual(new Set(ids).size, 29);
     assert.strictEqual(T.active, true);
     assert.strictEqual(T.label, LABEL);
 });

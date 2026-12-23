@@ -1380,6 +1380,10 @@ const _TRIGGER_CHEAP_KEY_LIST = [
     'peakMcapBnb', 'prevBlockSellSharePct', 'prevBlockChgPct', 'sellStreakBlocks',
     // P-20261223-0927-mm-early-organic-absorption 形状记忆键（cheap 预筛请求本键时子集路径强制物化 12 有机依赖键）
     'secSinceOrganicShape',
+    // P-20261223-0157-near-grad-mm：标量直读键（state.platform / poolInflowBnb 与 state.quoteToken），
+    // 进 cheap 预筛让 P41 在 platform/进度/quote 盘维度即可确定 false 短路（actTotalBnb30s 属活动环
+    // 扫描族刻意不进 cheap；P41 全触发键集已全部落在 _SUBSET_FAST_KEY_LIST → 子集快路径不回落完整构建）
+    'graduationProgress', 'quoteToken',
 ];
 const _TRIGGER_CHEAP_KEY_SET = new Set(_TRIGGER_CHEAP_KEY_LIST);
 
@@ -1442,6 +1446,10 @@ const _SUBSET_FAST_KEY_LIST = [
     'peakMcapBnb', 'prevBlockSellSharePct', 'prevBlockChgPct', 'sellStreakBlocks',
     // P-20261223-0927-mm-early-organic-absorption 形状记忆键（子集快路径同式输出；12 有机依赖键已全在表内）
     'secSinceOrganicShape',
+    // P-20261223-0157-near-grad-mm 新增键 quoteToken（子集快路径同式输出）
+    'quoteToken',
+    // P-20261223-0157-near-grad-mm 新增键 graduationProgress（子集快路径同式输出）
+    'graduationProgress',
 ];
 const _SUBSET_FAST_KEY_SET = new Set(_SUBSET_FAST_KEY_LIST);
 
@@ -9220,6 +9228,15 @@ class FourMemeFactorAggregator extends EventEmitter {
             ? ((currentPriceBnb - state.highestPriceBnb) / state.highestPriceBnb) * 100 : 0;
 
         if (need('platform')) factors.platform = state.platform || null;
+        if (need('quoteToken')) factors.quoteToken = state.quoteToken ? String(state.quoteToken).toLowerCase() : null;
+        if (need('graduationProgress')) {
+            // 与 _buildFactorMap 字面量逐字同式（flap/gang 资金口径 _graduationFundsProgress；four.meme 可靠价市值/锚）
+            factors.graduationProgress = state.platform === 'flap' || state.platform === 'gang'
+                ? this._graduationFundsProgress(state)
+                : (state.totalSupply > 0 && state._relPriceBnb > 0)
+                    ? (state._relPriceBnb * state.totalSupply) / this._fp.graduationAnchorBnb
+                    : null;
+        }
         if (need('age')) factors.age = age;
         if (need('tokenAgeSec')) factors.tokenAgeSec = tokenAgeSec;
         if (need('sinceFirstTradeSec')) factors.sinceFirstTradeSec = sinceFirstTradeSec;
@@ -10613,6 +10630,9 @@ class FourMemeFactorAggregator extends EventEmitter {
         // T447 early_pullback_hold_refined 五新键（先算 const 再写普通键；字面量禁对象展开）
         const _epr = _needAny(_EARLY_PULLBACK_HOLD_FACTOR_KEYS)
             ? this._earlyPullbackHoldFactors(state, now) : _EARLY_PULLBACK_HOLD_EMPTY;
+        // P-20261223-0157-near-grad-mm 新增 FA 键 quoteToken（先算 const 再写普通键；字面量禁对象展开）：
+        // state.quoteToken = processTick 价格段自 tick.quote_token 首个非空值 write-once 小写串（null=BNB 盘/非 flap/缺失）。
+        const _quoteToken = state.quoteToken ? String(state.quoteToken).toLowerCase() : null;
         const factors = {
             age,
             tokenAgeSec,
@@ -10621,6 +10641,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             // 供 condition 字符串等值分门（platform != 'flap'，2026-10-02 router 平台豁免）；
             // 2026-10-17 C84 起进快照白名单（单一买条件分门 + signals 页 chip 直读）
             platform: state.platform || null,
+            quoteToken: _quoteToken,
             currentPrice,
             firstPrice,
             collectionPrice: firstPrice,   // 兼容旧前端
