@@ -303,7 +303,7 @@ console.log('C. 激活范围（T293 同款显式激活臂：policy factorCheckAr
 
 console.log('D. 版本 / 常量对锁 / 源码口径 / 镜像 / 接线');
 {
-    check('D1 FP 版本=FP65（T294 最后一分钟买入多为超小额·靠尘埃单凑够现行）', () => assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP171'));
+    check('D1 FP 版本=FP65（T294 最后一分钟买入多为超小额·靠尘埃单凑够现行）', () => assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP172'));
     check('D2 ★对锁：镜像三线 ↔ FA TINY_BUY_CROWD_LINES（窗 60s=60000ms / 小额线 0.049 / 尘线 0.0029）；笔数 5 / 占比 75 与 T293 共用同一常量（改 FA 线忘改镜像=本条失败）',
         () => {
             assert.deepStrictEqual({ winMs: FP.TINY_BUY_CROWD_WIN_SEC * 1000, tiny: FP.TINY_BUY_CROWD_TINY_BNB, dust: FP.TINY_BUY_CROWD_DUST_BNB }, { winMs: LINES.windowMs, tiny: LINES.tinyBnb, dust: LINES.dustBnb });
@@ -344,13 +344,13 @@ console.log('D. 版本 / 常量对锁 / 源码口径 / 镜像 / 接线');
             assert.strictEqual(ids[ids.length - (78)], 'mm_burst_then_dry');
             assert.strictEqual(ids[ids.length - (77)], 'mm_holder_stall');
             assert.strictEqual(ids[ids.length - (74)], 'mm_multi_wallet_bundle');
-            assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 103);
+            assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 104);
             for (const id of Object.keys(FP.GATE_ARM_CODES)) assert.ok(FP.factorGateCategory(id), `门 ${id} 无类别`);
         });
     const srcRouter = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
     check('D4 注册表版本（T305 起钉 PT138〔T304 PT137〕；本臂落地时 PT115）+ 版本注记含 T294 + 本臂码恰出现 2 次（steady + 弱庄）',
         () => {
-            assert.strictEqual(require(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js')).POINT_TYPE_VERSION, 'PT317');
+            assert.strictEqual(require(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js')).POINT_TYPE_VERSION, 'PT318');
             assert.ok(srcRouter.includes('// PT115=T294'));
             assert.strictEqual((srcRouter.match(/'dust_padded_crowd'/g) || []).length, 2);
         });
