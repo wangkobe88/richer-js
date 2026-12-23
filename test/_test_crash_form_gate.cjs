@@ -143,7 +143,7 @@ console.log('\nB. 老门清理后：crash_form 因子门已删（纯判据保留
   const r = FP.evaluateFactorPreBuy(snap(base()));
   check('B1 形态命中不再被因子门拒：pass=true / reason=null / arms=[]，不产 trace.crashForm', [r.pass, r.reason, r.arms, 'crashForm' in r.trace], [true, null, [], false]);
   check('B2 crash_form 不在 GATE_ARM_CODES / 新信号门行 / CHEAT_CLASS_ARM_CODES', [FP.GATE_ARM_CODES.crash_form, r.gates.some((g) => g.id === 'crash_form'), FP.CHEAT_CLASS_ARM_CODES.has('crash_form')], [undefined, false, false]);
-  check('B3 门行数 107 且每行带类别（老门清理后 + base-arms 8 臂 + 0635Z 2 臂 + Case 立门 1 臂 + T445 立门 1 臂 + T446 立门 1 臂 + band/vol 臂 + epr_first_block_pump 臂 + reg-launch-bundle 臂 + P-20261222-0400 + rise_concentration 臂 + hmct 臂 + hmct_chg30_overextended 臂）', [r.gates.length, r.gates.filter((x) => !x.category).length], [109, 0]);
+  check('B3 门行数 107 且每行带类别（老门清理后 + base-arms 8 臂 + 0635Z 2 臂 + Case 立门 1 臂 + T445 立门 1 臂 + T446 立门 1 臂 + band/vol 臂 + epr_first_block_pump 臂 + reg-launch-bundle 臂 + P-20261222-0400 + rise_concentration 臂 + hmct 臂 + hmct_chg30_overextended 臂）', [r.gates.length, r.gates.filter((x) => !x.category).length], [110, 0]);
   check('B4 历史类别映射保留 crash_form→entry（旧信号行归类）', FP.factorGateCategory('crash_form'), 'entry');
 }
 
@@ -163,7 +163,7 @@ console.log('\nD. 单一真相源与版本锁');
   const frSrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-responders.js'), 'utf8');
   const fpSrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
   ok('D2 factor-responders 体内无判据实现（防两处判据漂移）', !/function judgeCrashForm\(/.test(frSrc) && !/CRASHFORM_VS_ATH_MAX = /.test(frSrc));
-  check('D3 版本常量', [FP.FACTOR_PREBUY_VERSION, FR.BUY_POINT_FACTOR_VERSION, FR.CHEAT_FACTOR_VERSION, FR.ACT_FRONT_FACTOR_VERSION], ['FP177', 'BPF3', 'CF1', 'AF3']);
+  check('D3 版本常量', [FP.FACTOR_PREBUY_VERSION, FR.BUY_POINT_FACTOR_VERSION, FR.CHEAT_FACTOR_VERSION, FR.ACT_FRONT_FACTOR_VERSION], ['FP178', 'BPF3', 'CF1', 'AF3']);
   ok('D4 crash_form 臂链挂点已删（源码不再有 _crashFormHit / arms.push(\'crash_form\')）', !fpSrc.includes('_crashFormHit') && !fpSrc.includes("arms.push('crash_form')") && !fpSrc.includes('id: \'crash_form\''));
   const bpSvc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/BuyPointCheckService.js'), 'utf8');
   const eng = fs.readFileSync(path.join(ROOT, 'src/trading-engine/core/AbstractTradingEngine.js'), 'utf8');
@@ -186,7 +186,7 @@ console.log('\nE. 引擎级：真快照 → service 因子门命中（零 DB：d
   const META = { symbol: 'TST', name: 'Test', platform: 'flap', createdAtMs: T0, totalSupply: 1e9, creatorAddress: w(9) };
   const { svc, calls } = mk(pureFormTicks);
   const fg = await svc.evaluateFactorPreBuy('0xtok', META, {}, {});
-  check('E1 纯形态：crash_form 门已删 → 因子门放行（pass=true / reason=null / arms=[]）', [fg.status, fg.pass, fg.reason, fg.version, fg.arms], ['assessed', true, null, 'FP177', []]);
+  check('E1 纯形态：crash_form 门已删 → 因子门放行（pass=true / reason=null / arms=[]）', [fg.status, fg.pass, fg.reason, fg.version, fg.arms], ['assessed', true, null, 'FP178', []]);
   check('E2 新信号门行无 crash_form、无 trace.crashForm', [fg.gates.some((x) => x.id === 'crash_form'), 'crashForm' in fg.trace], [false, false]);
   // BPF3：直接调 BP 门=放行
   const bp = await svc.gateBuyPoint('0xtok', META, { signalId: 'sig-e' }, {});

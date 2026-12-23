@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// P-20261223-1340-organic-dev-selfbuy-high · mm_early_organic_momentum 显式激活臂 organic_dev_selfbuy_high（FP177 / PT325）
+// P-20261223-1340-organic-dev-selfbuy-high · mm_early_organic_momentum 显式激活臂 organic_dev_selfbuy_high（FP178 / PT326）
 //   判据 = finite devSelfBuySupplyPct >= 7.5（拒；null/缺键/非有限 fail-open；7.49 fail-open 不拦）
 //   仅 mm_early_organic_momentum（及 policy 逐字一致的未激活 mm_early_organic_absorption）policy 末位激活；
 //   零新 FA 键；主包/触发层零改动。零 DB 零网络单测：node test/_test_organic_dev_selfbuy_high_arm.cjs
@@ -33,24 +33,26 @@ const engineOpts = (policy) => {
 const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...engineOpts(policy), trendFactors: tf });
 
 console.log('A. 常量 / 版本 / 注册 / 门行');
-check('A1 版本 FP177 / PT325 / SPT8；常量 7.5；臂函数导出', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP177');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT325');
+check('A1 版本 FP178 / PT326 / SPT8；常量 7.5；臂函数导出', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP178');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT326');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.ORGANIC_DEV_SELFBUY_HIGH_MIN_PCT, 7.5);
   assert.strictEqual(typeof FP.armOrganicDevSelfbuyHigh, 'function');
 });
 check('A2 注册：ACTIVATION_ONLY 首位 / GATE_ARM_CODES 首位 / 单码 / 类别 participation', () => {
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][0], 'hmct_holders_ex_dust_low');
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][1], ARM);
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][0], 'hhr_price_vs_mean180_low');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][1], 'hmct_holders_ex_dust_low');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][2], ARM);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[0], 'hmct_holders_ex_dust_low');
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[1], ARM);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[0], 'hhr_price_vs_mean180_low');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[1], 'hmct_holders_ex_dust_low');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[2], ARM);
   assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'participation');
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 109);
-  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 107);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 110);
+  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 108);
 });
 check('A3 真值表：>=7.5 命中（含恰线 7.5/8/100）；<7.5 放过；null/缺键/NaN/Infinity/字符串 fail-open', () => {
   for (const v of [7.5, 7.5001, 8, 9.1, 100]) {
@@ -71,15 +73,16 @@ check('A3 真值表：>=7.5 命中（含恰线 7.5/8/100）；<7.5 放过；null
 });
 check('A4 buildFactorGates 门行：首行本臂；label/value/line/hit/category 形状正确', () => {
   const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { trendFactors: { [KEY]: 7.5 } });
-  assert.strictEqual(r.gates[0].id, 'hmct_holders_ex_dust_low');
-  assert.strictEqual(r.gates[1].id, ARM);
+  assert.strictEqual(r.gates[0].id, 'hhr_price_vs_mean180_low');
+  assert.strictEqual(r.gates[1].id, 'hmct_holders_ex_dust_low');
+  assert.strictEqual(r.gates[2].id, ARM);
   const g = row(r, ARM);
   assert.strictEqual(g.label, '参与结构·dev开盘自买仓过重');
   assert.ok(String(g.value).includes('7.5'), g.value);
   assert.ok(g.line.includes('devSelfBuySupplyPct >= 7.5') && g.line.includes('fail-open'), g.line);
   assert.strictEqual(g.hit, true);
   assert.strictEqual(g.category, 'participation');
-  assert.strictEqual(r.gates.length, 109);
+  assert.strictEqual(r.gates.length, 110);
 });
 
 console.log('B. 真 policy 激活 / 门三元组 / 其它类型不激活');
@@ -139,7 +142,7 @@ check('C1 前端镜像类别 participation；模板 ?v=525', () => {
   const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_signals.js'), 'utf8');
   assert.ok(/FACTOR_GATE_CATEGORY_BY_ID[\s\S]*?organic_dev_selfbuy_high:\s*'participation'/.test(js));
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
-  assert.ok(html.includes('experiment_signals.js?v=526'));
+  assert.ok(html.includes('experiment_signals.js?v=527'));
 });
 check('C2 源码锁：常量/臂函数/evalArm/onlyHits/门行/注册/导出', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
@@ -152,7 +155,7 @@ check('C2 源码锁：常量/臂函数/evalArm/onlyHits/门行/注册/导出', (
   assert.ok(fp.includes("organic_dev_selfbuy_high: 'participation'"));
   assert.ok(fp.includes('ORGANIC_DEV_SELFBUY_HIGH_MIN_PCT, armOrganicDevSelfbuyHigh,'));
   const rs = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(rs.includes("const POINT_TYPE_VERSION = 'PT325';"));
+  assert.ok(rs.includes("const POINT_TYPE_VERSION = 'PT326';"));
   assert.ok(rs.includes("'mm_post_peak_small_buy_dominant', 'organic_dev_selfbuy_high'],"));
   const codeOnly = rs.replace(/\/\/.*$/gm, '');
   assert.strictEqual((codeOnly.match(/'organic_dev_selfbuy_high'/g) || []).length, 2, '注册表代码 organic + absorption 各 1 处');
