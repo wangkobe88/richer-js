@@ -2984,8 +2984,8 @@ const FACTOR_GATE_CATEGORY_BY_ID = Object.freeze({
   mm_early_age_since_first_big_buy_recent: 'entry', // loop-20261221-0635Z base-arms·早买首大买入块刚出现即追高（tokenAgeSecSinceFirstBigBuy05<=3.8；FP149 未激活）
   hmct_sybil_cluster_thin: 'participation', // P-20261222-0400 high_momentum_cool_turnover 因子门·sybil 协同簇持筹过薄（sybilClusterHolderCircPct<=7.5 ∧ holdersExSybil<holders 证据门；参与结构——sybil 协同簇持筹过薄=拉升无协同资金承接；显式激活，仅 high_momentum_cool_turnover）
   hmct_chg30_overextended: 'entry',
-  organic_dev_selfbuy_high: 'participation',
-  hmct_holders_ex_dust_low: 'participation', // P-20261223-1340 high_momentum_cool_turnover 显式激活臂·剔尘真实持币人过少（finite holdersExDust <= 21；参与结构——真实持币人数不足、急拉缺散户接力；显式激活，仅 high_momentum_cool_turnover） // P-20261223-1340 mm_early_organic_momentum 显式激活臂·dev开盘自买仓过重（finite devSelfBuySupplyPct >= 7.5；参与结构——开盘 dev 自买大仓形成头顶抛压；显式激活，仅 mm_early_organic_momentum） // P-20261222-0400 high_momentum_cool_turnover 显式激活臂·30 秒涨幅过热（chg30Pct>=211.5；点位形态——30 秒内（幼票不足 30s 时为自首可靠价起）涨幅 >=211.5%=极短时间直线拉高、买盘一次性透支；显式激活，仅 high_momentum_cool_turnover）
+  organic_dev_selfbuy_high: 'participation', // P-20261223-1340 mm_early_organic_momentum 显式激活臂·dev开盘自买仓过重（devSelfBuySupplyPct>=7.5；参与结构；显式激活，仅 mm_early_organic_momentum）
+  hmct_holders_ex_dust_low: 'participation', // P-20261223-1340 high_momentum_cool_turnover 显式激活臂·剔尘真实持币人过少（finite holdersExDust <= 21；参与结构——真实持币人数不足、急拉缺散户接力；显式激活，仅 high_momentum_cool_turnover）
   epr_abs_max_block_buy_wallets_low: 'participation', // P-20261223-0157 eprabs 优化臂·单块买方广度不足（finite maxBlockBuyWallets <= 6；参与结构——全史单块买入钱包数峰值 ≤6=从未形成 ≥7 钱包群众买盘块、承接仅靠少数钱包；显式激活，仅 epr_absorption）
   epr_abs_mcap_from_peak_high: 'entry', // P-20261223-0157 epr_absorption 显式激活臂·距峰值回撤过深（finite mcapFromPeakPct >= 40；点位形态——现价距历史最高市值回撤 ≥40%=趋势破位/深套盘持续释放、回踩已非健康洗盘；显式激活，仅 epr_absorption）
   epr_abs_fall_stale: 'entry', // P-20261223-0157 epr_absorption 显式激活臂·下跌腿已持续过久（finite fallLegSec >= 9；点位形态——延续性下跌腿中途承接、卖压未止；显式激活，仅 epr_absorption）
