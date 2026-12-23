@@ -91,8 +91,8 @@ const CASE_TICKS = [{"b":139483902,"ty":1,"bnb":1,"tok":153711975.3828892,"w":"0
 console.log('A. 纯函数真值表 + 版本与注册');
 const arm = FP.armMmExactRoundtrip;
 check('A1 版本 FP88 / PT177；常量 60/2；注册：显式激活臂集末位、门码 [本臂]、门码总数 59、类别=反作弊识别', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP177');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT325');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP178');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT326');
   assert.strictEqual(FP.MM_EXACT_ROUNDTRIP_MIN_SELL_SHARE_PCT, 60);
   assert.strictEqual(FP.MM_EXACT_ROUNDTRIP_MIN_CROSS_SELLS, 2);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -380,7 +380,7 @@ check('D1 门行末位=本臂（high_hold_60s_band 之后）；label / value / l
   assert.strictEqual(ids[ids.length - (67)], ARM);
   assert.strictEqual(ids[ids.length - (68)], 'high_hold_60s_band');
   assert.strictEqual(ids[ids.length - (69)], 'mm_multi_wallet_bundle');
-  assert.strictEqual(ids.length, 109);
+  assert.strictEqual(ids.length, 110);
   const g = row(r);
   assert.strictEqual(g.label, '反作弊识别·原数买回原数卖回');
   assert.ok(g.value.includes('60%') && g.value.includes('2 笔') && g.value.includes('13.79%'), g.value);

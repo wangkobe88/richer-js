@@ -234,25 +234,25 @@ check('B1 条目存在 / active:false / label / 判据全文 / policy 全豁免+
   assert.strictEqual(ENTRY.condition, COND);
   assert.deepStrictEqual(ENTRY.policy, {
     factorCheckArms: 'skip',
-    factorCheckArmActivate: ['high_hold_peak_dry', 'high_hold_long_gap', 'high_hold_60s_band', 'high_hold_mean180_premium', 'high_hold_thin_roundtrip', 'high_hold_thin_turnover', 'high_hold_ma60_deep_fall', 'high_hold_near_peak_high_cap', 'high_hold_holder_shrink', 'high_hold_gap90', 'high_hold_launch_mcap_dump', 'high_hold_sell_tick_heavy', 'high_hold_act90_heavy', 'high_hold_anchor_whale_buy', 'high_hold_net_buy_negative', 'high_hold_sybil_cluster_overhang', 'high_hold_burst_wave_sell_heavy', 'high_hold_launch_big_buy_thin', 'high_hold_rise_concentration_low'],
+    factorCheckArmActivate: ['hhr_price_vs_mean180_low', 'high_hold_peak_dry', 'high_hold_long_gap', 'high_hold_60s_band', 'high_hold_mean180_premium', 'high_hold_thin_roundtrip', 'high_hold_thin_turnover', 'high_hold_ma60_deep_fall', 'high_hold_near_peak_high_cap', 'high_hold_holder_shrink', 'high_hold_gap90', 'high_hold_launch_mcap_dump', 'high_hold_sell_tick_heavy', 'high_hold_act90_heavy', 'high_hold_anchor_whale_buy', 'high_hold_net_buy_negative', 'high_hold_sybil_cluster_overhang', 'high_hold_burst_wave_sell_heavy', 'high_hold_launch_big_buy_thin', 'high_hold_rise_concentration_low'],
     actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly',
   });
 });
 check('B2 版本 PT175（PT169=本臂名单参与子句；PT171=T319 续二 mm_early_confirm；PT175=删 T315/T321 休眠类型）+ assertPointTypesValid 过 FA 真键集', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT325');
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT326');
   assertPointTypesValid([...mkFA().getFactorKeys()]);
 });
 
 console.log('C. 排位锁');
-check('B3 因子门 FP177；high_hold_peak_dry 阈值 15（P-20261222-0400-hhr-peak-dry-rel15：恰线 15 拦 / 16 放）；policy 激活清单不变', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP177');
+check('B3 因子门 FP178；high_hold_peak_dry 阈值 15（P-20261222-0400-hhr-peak-dry-rel15：恰线 15 拦 / 16 放）；policy 激活清单不变', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP178');
   assert.strictEqual(FP.HIGH_HOLD_PEAK_DRY_MAX_REL_TRADES_60S, 15);
   assert.strictEqual(FP.armHighHoldPeakDry({ postPeakLiqPct: 8, athVsLaunchPct: 100, relTrades60s: 15 }).hit, true);
   assert.strictEqual(FP.armHighHoldPeakDry({ postPeakLiqPct: 8, athVsLaunchPct: 100, relTrades60s: 16 }).hit, false);
   assert.strictEqual(FP.armHighHoldPeakDry({ postPeakLiqPct: 8, athVsLaunchPct: 100, relTrades60s: null }).hit, false);
   assert.strictEqual(FP.armHighHoldPeakDry({ postPeakLiqPct: 8, athVsLaunchPct: 100, relTrades60s: NaN }).hit, false);
   assert.ok(ENTRY.policy.factorCheckArmActivate.includes('high_hold_peak_dry'));
-  assert.strictEqual(ENTRY.policy.factorCheckArmActivate.length, 19);
+  assert.strictEqual(ENTRY.policy.factorCheckArmActivate.length, 20);
 });
 
 check('C1 排位：mm_early_confirm（T319 续二）→ unfired_low_activity → high_hold_retail → normal（T315/T321 三类型已删）', () => {

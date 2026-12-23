@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 单测：P-20261222-0400 高点站住臂·开盘大买单薄弱门 high_hold_launch_big_buy_thin（FP177 / PT322）零 DB 零网络
+// 单测：P-20261222-0400 高点站住臂·开盘大买单薄弱门 high_hold_launch_big_buy_thin（FP178 / PT322）零 DB 零网络
 //   - 判据：launchBigBuyBnb <= 1.01（FA 既有键：出生窗 90s 内单钱包累计买入 ≥0.19 BNB 的大户合计买入额，
 //     出窗冻结永久属性）→ 触发帧当场拒；键缺失/null/undefined/NaN/Infinity/非数 fail-open 不命中；0=有证据零值命中
 //   - 恰线 1.01 命中；1.011 放过；1.009 命中；空档 (0.9245, 1.0884) 掩码锁定
@@ -74,7 +74,7 @@ check('A4 FA 既有键 launchBigBuyBnb 在探针键集内（零新 FA 键）', (
 console.log('B. 注册 / 真 policy / 门层三元组');
 check('B1 HHR policy 末位激活本臂（18 臂）；其余 18 类型 policy 不含本臂', () => {
   const acts = POLICY.factorCheckArmActivate;
-  assert.strictEqual(acts.length, 19);
+  assert.strictEqual(acts.length, 20);
   assert.strictEqual(acts[acts.length - 1], 'high_hold_rise_concentration_low');
   assert.strictEqual(acts[acts.length - 2], ARM);
   assert.strictEqual(acts[acts.length - 3], 'high_hold_burst_wave_sell_heavy');
@@ -132,8 +132,8 @@ check('B5 同帧多臂命中链序：本臂为 HHR 显式激活臂末位（前�
 
 console.log('C. 版本 / 注册末位 / 页面镜像 / 触发层零改动');
 check('C1 版本 FP161 / PT303 / SPT8；常量导出 / 函数导出 / GATE_ARM_CODES / ACTIVATION_ONLY 末位', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP177');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT325');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP178');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT326');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(typeof FP.armHighHoldLaunchBigBuyThin, 'function');
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
@@ -152,10 +152,10 @@ check('C2 前端镜像 experiment_signals.js + 模板 ?v=516 + 源码接线锁�
   const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_signals.js'), 'utf8');
   assert.ok(new RegExp(`${ARM}:\\s*'participation'`).test(js));
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
-  assert.ok(html.includes('/static/js/experiment_signals.js?v=526'));
+  assert.ok(html.includes('/static/js/experiment_signals.js?v=527'));
   assert.ok(!html.includes('/static/js/experiment_signals.js?v=517'));
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP177';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP178';"));
   assert.ok(fp.includes('const HIGH_HOLD_LAUNCH_BIG_BUY_THIN_MAX_BNB = 1.01;'));
   assert.ok(fp.includes('function armHighHoldLaunchBigBuyThin(tf)'));
   assert.ok(fp.includes("const highHoldLaunchBigBuyThin = evalArm('high_hold_launch_big_buy_thin', () => armHighHoldLaunchBigBuyThin(opts.trendFactors || null));"));
@@ -166,7 +166,7 @@ check('C2 前端镜像 experiment_signals.js + 模板 ?v=516 + 源码接线锁�
   assert.ok(fp.includes("high_hold_launch_big_buy_thin: 'participation',"));
   assert.ok(fp.includes('HIGH_HOLD_LAUNCH_BIG_BUY_THIN_MAX_BNB, armHighHoldLaunchBigBuyThin,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT325';/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT326';/.test(rsrc));
   assert.ok(rsrc.includes("'high_hold_sybil_cluster_overhang', 'high_hold_burst_wave_sell_heavy', 'high_hold_launch_big_buy_thin', 'high_hold_rise_concentration_low'],"));
 });
 check('C3 触发层零改动：HHR condition 不含 launchBigBuyBnb；policy 其余维度不变（skip/actFront pass/cheatCheck skip/buyPoint stuffingOnly）', () => {

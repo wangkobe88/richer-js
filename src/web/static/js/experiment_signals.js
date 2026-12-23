@@ -279,6 +279,7 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   hmct_chg30_overextended: 'entry',
   organic_dev_selfbuy_high: 'participation', // P-20261223-1340 mm_early_organic_momentum 显式激活臂·dev开盘自买仓过重（devSelfBuySupplyPct>=7.5；参与结构；显式激活，仅 mm_early_organic_momentum）
   hmct_holders_ex_dust_low: 'participation', // P-20261223-1340 high_momentum_cool_turnover 显式激活臂·剔尘真实持币人过少（holdersExDust<=21；参与结构；显式激活，仅 high_momentum_cool_turnover）
+  hhr_price_vs_mean180_low: 'entry', // P-20261223-1340 high_hold_retail 显式激活臂·买点贴180秒均笔价无溢价动能（priceVsMean180Pct<=1.56；点位形态；显式激活，仅 high_hold_retail） // P-20261223-1340 high_momentum_cool_turnover 显式激活臂·剔尘真实持币人过少（holdersExDust<=21；参与结构；显式激活，仅 high_momentum_cool_turnover）
   epr_abs_max_block_buy_wallets_low: 'participation', // P-20261223-0157 eprabs 优化臂·单块买方广度不足（finite maxBlockBuyWallets <= 6；参与结构；显式激活，仅 epr_absorption）
   epr_abs_mcap_from_peak_high: 'entry', // P-20261223-0157 epr_absorption 显式激活臂·距峰值回撤过深（finite mcapFromPeakPct >= 40；点位形态；显式激活，仅 epr_absorption）
   epr_abs_fall_stale: 'entry', // P-20261223-0157 epr_absorption 显式激活臂·下跌腿已持续过久（finite fallLegSec >= 9；点位形态；显式激活，仅 epr_absorption）
