@@ -3,7 +3,7 @@
 /**
  * P-20261223-0625-sellpoint-round0h-mm_early_fall_leg_stale_arm 单测（零 DB 零网络）：
  *   mm_early_sellpoint 新增显式激活臂 mm_early_fall_leg_stale（fallLegSec >= 0.55（拒）；单因子单阈值；null/缺失/非有限数 fail-open）
- *   A. 版本/注册表（FP173/PT320/SPT8/模板 6.24/短名 26 不变；仅 mm_early_sellpoint policy 末位追加；trigger 不变；active:true）
+ *   A. 版本/注册表（FP174/PT321/SPT8/模板 6.24/短名 26 不变；仅 mm_early_sellpoint policy 末位追加；trigger 不变；active:true）
  *   B. 臂函数边界（0.54/0.55/0.56、null/缺失/非有限数 fail-open、0 值语义）
  *   C. 注册全链（ACTIVATION_ONLY/GATE_ARM_CODES/category/门行 104/前后端镜像/源码锁）
  *   D. armed 门行为（门行三元组、仅单臂/只允许两臂、未激活不拦、0 blocked-but-executed 不变量）
@@ -47,9 +47,9 @@ const engineOpts = (policy) => {
 const viaPolicy = (tf, extra = {}) => FP.evaluateFactorPreBuy(cleanSnap(), { ...engineOpts(T.policy), trendFactors: tf, pruneInactiveArms: true, ...extra });
 
 console.log('A. 版本 / 注册表 / policy');
-check('A1 版本 FP173 / PT320 / SPT8；类型数 26；模板 6.24；active:false；trigger 18 子句不变', () => {
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP173');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT320');
+check('A1 版本 FP174 / PT321 / SPT8；类型数 26；模板 6.24；active:false；trigger 18 子句不变', () => {
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP174');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT321');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
     assert.strictEqual(R.POINT_TYPES.length, 27);
     assert.strictEqual(T.active, true);
@@ -116,19 +116,21 @@ check('B3 有证据零值语义：0 有限 → hit=false（缺失/null 才 fail-
 console.log('C. 注册全链 / 镜像 / 源码锁');
 check('C1 ACTIVATION_ONLY 首位 ARM / 第二 famous；GATE_ARM_CODES 首位 / 单码 / size 102 / keys 104 / category', () => {
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(0)[0], 'epr_abs_fall_stale');
-    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(1)[0], ARM);
-    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(2)[0], FAMOUS);
-    assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 103);
+    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(0)[0], 'epr_abs_max_block_buy_wallets_low');
+    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(1)[0], 'epr_abs_fall_stale');
+    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(2)[0], ARM);
+    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(3)[0], FAMOUS);
+    assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 104);
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(0)[0], 'epr_abs_fall_stale');
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(1)[0], ARM);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(2)[0], FAMOUS);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 105);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(0)[0], 'epr_abs_max_block_buy_wallets_low');
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(1)[0], 'epr_abs_fall_stale');
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(2)[0], ARM);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(3)[0], FAMOUS);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 106);
     assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], CAT);
     assert.strictEqual(FP.factorGateCategory(ARM), CAT);
     const r = FP.evaluateFactorPreBuy(cleanSnap());
-    assert.strictEqual(r.gates.length, 105, '门行数 104');
+    assert.strictEqual(r.gates.length, 106, '门行数 104');
     const row = rowOf(r, ARM);
     assert.ok(row && row.category === CAT && row.id === ARM);
     const rowF = rowOf(r, FAMOUS);
@@ -146,7 +148,7 @@ check('C2 信号页类别镜像与后端逐键一致（标记块解析对象 equ
 });
 check('C3 源码接线锁：版本行 / 常量 / 臂函数 / evalArm / onlyHits / buildFactorGates 门行 / 导出 / router 政策末位', () => {
     const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP173';"));
+    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP174';"));
     assert.ok(fp.includes(`const MM_EARLY_FALL_LEG_STALE_MIN_SEC = ${THRESHOLD};`) || fp.includes(`const MM_EARLY_FALL_LEG_STALE_MIN_SEC = 0.55;`));
     assert.ok(fp.includes('function armMmEarlyFallLegStale(tf)'));
     assert.ok(fp.includes(`evalArm('${ARM}', () => armMmEarlyFallLegStale(opts.trendFactors || null))`));
@@ -154,7 +156,7 @@ check('C3 源码接线锁：版本行 / 常量 / 臂函数 / evalArm / onlyHits 
     assert.ok(fp.includes(`id: '${ARM}'`));
     assert.ok(fp.includes(`MM_EARLY_FALL_LEG_STALE_MIN_SEC, armMmEarlyFallLegStale,`));
     const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-    assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT320';"));
+    assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT321';"));
     assert.ok(rsrc.includes(`factorCheckArmActivate: ['${FAMOUS}', '${ARM}'],`));
     const codeOnly = rsrc.replace(/\/\/.*$/gm, '');
     assert.strictEqual((codeOnly.match(new RegExp(`'${ARM}'`, 'g')) || []).length, 1, '注册表代码仅 policy 1 处');

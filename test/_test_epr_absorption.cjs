@@ -5,9 +5,9 @@
  *   epr_absorption（EPR 卖后承接，active:false，插在 high_hold_retail 之后、early_pullback_hold_refined 之前）
  *   + FP 单条原子显式激活臂 epr_abs_fall_stale（finite fallLegSec >= 9 拒）
  * 覆盖：
- *   A. 注册表：PT320/FP173/SPT8/27 类型/顺序 HHR→epr_absorption→EPR/active:false/label/policy armed 单臂/无 exempt·tpa·premise/assertPointTypesValid/不入 MM 清单
+ *   A. 注册表：PT321/FP174/SPT8/27 类型/顺序 HHR→epr_absorption→EPR/active:false/label/policy armed 两臂/无 exempt·tpa·premise/assertPointTypesValid/不入 MM 清单
  *   B. trigger：14 纯 AND/0 OR；与 EPR 减两子句+四子句逐字；两层同文；真值表边界/null fail-closed
- *   C. FP 臂：边界、0 有证据零值语义、null/缺键/非有限 fail-open；注册全链（GATE_ARM_CODES 顶部/ACTIVATION_ONLY/类别/门行 105/前端 mirror）
+ *   C. FP 臂：边界、0 有证据零值语义、null/缺键/非有限 fail-open；注册全链（GATE_ARM_CODES 顶部/ACTIVATION_ONLY/类别/门行 106/前端 mirror）
  *   D. armed 门行为：allow-only 不继承 EPR 5 臂；其它类型不激活；门行三元组；blocked-but-executed=0
  *   E. 阶梯/leg：P30 字段、priority 30 < 33、signalGate≡P33、分类首匹配
  *   F. 临时包 parity：PACK_DEFINITION 21 买/40 卖，前 20 买腿与 40 卖腿不变，validatePack/validateLegs
@@ -32,11 +32,12 @@ const { validatePack, validateLegs } = require(path.join(ROOT, 'src', 'web', 'se
 
 const ID = 'epr_absorption';
 const ARM_FALL = 'epr_abs_fall_stale';
+const ARM_WALLETS = 'epr_abs_max_block_buy_wallets_low';
 const LABEL = '首波后回落站住·卖后有承接（卖主释放后承接帧入场：EPR 结构+连续卖主块+块成交额+卖占比≤70+无小额捆绑砸盘）';
 const COND = 'tokenAgeSec >= 45 AND tokenAgeSec <= 1200 AND athVsFloorPct >= 100 AND maxDrawdownFromPeakPct >= 25 AND maxDrawdownFromPeakPct <= 60 AND mcapFromPeakPct >= 20 AND postPeakLowAgeSec >= 15 AND reboundFromPostPeakLowPct >= 2 AND upLegNetBnb >= 6 AND waveBuyerStillLongPct >= 65 AND sellStreakBlocks >= 1 AND curBlockTotalBnb >= 0.3 AND curBlockSellSharePct <= 70 AND curBlockSellBundleDump == 0';
 const POLICY = {
     factorCheckArms: 'skip',
-    factorCheckArmActivate: [ARM_FALL],
+    factorCheckArmActivate: [ARM_FALL, ARM_WALLETS],
     actFront: 'pass',
     cheatCheck: 'skip',
     buyPoint: 'stuffingOnly',
@@ -67,9 +68,9 @@ const triple = (r, id) => { const g = rowOf(r, id); return [g.hit, g.activated, 
 
 // ─────────── A. 注册表 ───────────
 console.log('A. 注册表');
-check('A1 PT320 / FP173 / SPT8；类型数 27；HHR(22)→epr_absorption(23)→EPR(24)→void(25)→normal(26)', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT320');
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP173');
+check('A1 PT321 / FP174 / SPT8；类型数 27；HHR(22)→epr_absorption(23)→EPR(24)→void(25)→normal(26)', () => {
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT321');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP174');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
     assert.strictEqual(R.POINT_TYPES.length, 27);
     const ids = R.POINT_TYPES.map((t) => t.id);
@@ -82,7 +83,7 @@ check('A1 PT320 / FP173 / SPT8；类型数 27；HHR(22)→epr_absorption(23)→E
     assert.strictEqual(ids[ids.indexOf(ID) + 1], 'early_pullback_hold_refined');
     assert.strictEqual(new Set(ids).size, 27);
 });
-check('A2 active:false / label 逐字 / policy armed 单臂 / 无 exempt·tpa·premise / 不入 MM 清单', () => {
+check('A2 active:false / label 逐字 / policy armed 两臂（fall_stale + max_block_buy_wallets_low）/ 无 exempt·tpa·premise / 不入 MM 清单', () => {
     assert.ok(T, '注册表缺新类型');
     assert.strictEqual(T.active, false);
     assert.strictEqual(T.label, LABEL);
@@ -95,13 +96,13 @@ check('A2 active:false / label 逐字 / policy armed 单臂 / 无 exempt·tpa·p
     assert.ok(!FA.SLAM_NO_COVER_TYPES.includes(ID));
     assert.strictEqual(R.effectivePointTypeActive(null)[ID], false);
 });
-check('A3 assertPointTypesValid 通过；condition 校验通过；resolveGateActivation armed → fpActiveArms=[单臂] / gateUsage.fp=true,bp=true', () => {
+check('A3 assertPointTypesValid 通过；condition 校验通过；resolveGateActivation armed → fpActiveArms=[两臂] / gateUsage.fp=true,bp=true', () => {
     const keys = new FA({}).getFactorKeys();
     assert.doesNotThrow(() => R.assertPointTypesValid(keys));
     assert.strictEqual(ce.validateCondition(ce.parseCondition(T.condition), keys).valid, true, ID);
     const act = GL.resolveGateActivation(T.policy);
     assert.strictEqual(act.fp, 'skip');
-    assert.deepStrictEqual(act.fpActiveArms, [ARM_FALL]);
+    assert.deepStrictEqual(act.fpActiveArms, [ARM_FALL, ARM_WALLETS]);
     assert.strictEqual(act.af, 'pass');
     assert.strictEqual(act.cheat, 'skip');
     assert.strictEqual(act.bp, 'stuffingOnly');
@@ -173,18 +174,20 @@ check('C2 fallLegSec 边界：8.99 false / 9 true / 9.01 true / 0 false（有证
         assert.strictEqual(r.fallLegSec, null);
     }
 });
-check('C4 注册全链：GATE_ARM_CODES 首键单码 / ACTIVATION_ONLY 首位 / 类别 entry / 键数 105·103', () => {
+check('C4 注册全链：GATE_ARM_CODES 首键单码 / ACTIVATION_ONLY 首位 / 类别 entry / 键数 106·104', () => {
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_FALL], [ARM_FALL]);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[0], ARM_FALL);
-    assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(0, 1), [ARM_FALL]);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 105);
-    assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 103);
+    assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_WALLETS], [ARM_WALLETS]);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[0], ARM_WALLETS);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[1], ARM_FALL);
+    assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(0, 2), [ARM_WALLETS, ARM_FALL]);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 106);
+    assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 104);
     assert.strictEqual(FP.factorGateCategory(ARM_FALL), 'entry');
     assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM_FALL], 'entry');
 });
-check('C5 门行形状：105 行；id/label/value(string)/line/hit；未传 trendFactors hit=false value 占位', () => {
+check('C5 门行形状：106 行；id/label/value(string)/line/hit；未传 trendFactors hit=false value 占位', () => {
     const r = FP.evaluateFactorPreBuy(cleanSnap());
-    assert.strictEqual(r.gates.length, 105);
+    assert.strictEqual(r.gates.length, 106);
     const g = rowOf(r, ARM_FALL);
     assert.strictEqual(typeof g.value, 'string');
     assert.strictEqual(typeof g.line, 'string');
