@@ -63,3 +63,7 @@
 
 - [2026-12-21] [loop-20261220-1355Z] 薄样本类型被用户要求「更激进修改」时，优先用单因子现成显式激活臂拦近期亏损子结构（reboundFromLow5sPct / launchPullbackN），同时并列 cardQuota 0.5 与 active:false 作分工明确的激进档位；不要用固定快止损——逐 tick 回放会砍全窗毕业右尾（late_pit −10% stop 把 PnL 2.013→1.206B）。
 - [2026-12-21] [loop-20261220-1355Z] 近期亏损归因必须拆买点/卖侧：逐票拉全部 sell 信号（含 blocked 行）可见 strong_downtrend_hold/famous_hold/smart_hold 延迟了停损/锁利，但假设放行首个被拦信号在全窗是负的（−0.400B / −0.071B），说明卖门是右尾代价而非可单点关闭的缺陷，应优先买侧门控。
+
+- [2026-12-23] [loop-20261223-0157Z-sellpoint-crossarm] **跨臂扫描先复现基线信号再分桶**：必须按 BlockClock fireTs=vt+200ms 取 as-of 因子（非 block_time；tokenAgeSec 差 1s 会误判 trigger），并与基线 audit 逐信号对拍（命中率/关键键偏差）后才用分桶结论；同时检查 priority/T110/premise 对静态机会的压缩（静态 36 → 引擎 eligible 15）。
+
+- [2026-12-23] [loop-20261223-0157Z-sellpoint-crossarm] **「买太晚」类反馈先做逐票时间线重放，并区分个案 vs 池级代价**：NBOOK 更早承接帧（21:07:13.9Z/21:07:17.95Z）存在且便宜 14.6~20.4%，但仅被 EPR `postPeakLowAgeSec>=15` 拦；pool 放宽 lowAge→0 五窗崩（n238/39.1%/med −19.67/ex-tail −24.22）。同时量化「更早」覆盖（EPR10 内仅 22~44% strict 票）与 ex-tail/广池，避免为个案漂亮帧放宽结构性质量门。

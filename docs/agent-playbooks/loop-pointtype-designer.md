@@ -35,3 +35,5 @@
 ## Track 归属（v0.2.15）
 
 新 pointType 设计是 Track B 金狗召回改进（`flow-golden-dog-recall.md`）的落地环节；设计卡/验证计划产出后仍须进入全局五窗 A/B 与 skeptic 闸门。
+
+- [2026-12-23] [loop-20261223-0157Z-sellpoint-crossarm] **新 pointType 卖侧先核 SPT8 sell-gate-layer 语义再写深止损**：SPT8 无 pp≥50 管辖门，famous/smart/machine 在场门会拦亏损卖腿；须按 entrySmallSellBundleExit/dipBounceExit 先例登记风险退出腿豁免+零DB单测，或改用纯持有并明确列出全部 40 卖腿处置（含 4 弱庄检测腿）。新 FA 键（如 quoteToken）必须写死 FP bump 与白名单/热路径/三通道透传。

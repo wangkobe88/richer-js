@@ -14,6 +14,7 @@
 - `thin_sample` / `recent_thin_sample` / `multiple_testing` / `volume_drop` / `collinearity` 等 → 写 flags 与风险，**不是自动否决**；机制能解释、实现正确、非前视/观察键、数据方向不反 → `approve_for_ab`，在 A/B 里验证。
 - `reject` / `revise` 必须给出充分理由（因子口径、机制缺口、数据反证），尤其是不能只写「样本薄」；`revise` 仅用于明确可修的口径/实现错误（如最大空档判据写错），不用于要求「补到显著再送审」。
 - **不做 OOS（2026-12-22 用户裁定，最高优先级）**：近窗（w0 最高优先、w1 次之）是迭代的最好素材，远窗不是优化目标。**不得要求或安排 OOS / 样本外 / 非重叠外窗验证，不得以「缺少 OOS / 样本外验证」为由 `revise`、`reject`、`hold` 或拒绝落定**；post_ab 只基于近窗优先的五窗 in-sample 结果 + 预注册判据 + 稳健性披露 + 机制/完整性审查裁决。防过拟合用 flags/风险披露与稳健性条件（ex-tail、top5/bigWinner、touch、阈值空档、广池方向、同窗反复迭代的选择偏倚），不设 OOS 门槛。
+- **ex-tail 判据（2026-12-23 用户裁定）**：旧 `ex-tail ROI>0 且 pnl>0` 硬门槛作废；ex-tail（剔 `graduation ∪ ROI≥150%`）仍强制披露（n/胜率/mean/median/ROI/pnl/逐窗/对 ctl），默认指标 `ROI ≥ −5% 且 median ≥ −15%`；破线但右尾特别好（不靠单票/单窗、毕业/大赢家数量多且分散、top5/bigWinner/graduation miss=0）**不是不行**，不得因 ex-tail 单独 reject，须记录右尾质量证据与豁免理由交 A/B/Boss；其它独立否决理由照常。
 - 裁决 JSON 必填：`factorMeaning`（因子是什么意思/怎么写/何时可得）、`changeExplanation`（改法是什么、拦谁、不拦谁）、`reasoning`（为什么合理/为什么不试行，含正反证据）。
 
 ## 伪规律模式库（持续积累）
@@ -67,3 +68,5 @@
 
 - [2026-12-21] [loop-20261220-1355Z] 跨类型 combo 的 post_ab 必须逐提案按 targetRows 独立裁定，并核对非目标类型 identical：非同票跨类型再成交（spillover）要量化并计入被拦臂机会成本（本轮 3 笔 −0.2125B 计入 early 后净 +1.0837B），不得当资金池耦合。
 - [2026-12-21] [loop-20261220-1355Z] post_ab 遇到「overall/recent 正但 ΔROI < autoDecision.minDeltaRoiPt 且单窗反证」的提案（P-11 +0.15pt / w4 −1.60pt）可 approve_land 但必须标 `requires_user_tradeoff_decision` 并要求 Boss 取舍，不可 auto-land；与已批准同类型臂的联合增量未验证须单列风险。
+
+- [2026-12-23] [loop-20261223-0157Z-sellpoint-crossarm] **post_ab 独立复核 guardrails 评估器**：本轮 runner 评估器漏检「overall treatment ROI ≥ ctl」条款（checks 无 key），须按提案 preRegisteredSuccessCriteria 逐条人工复算；增量新臂即使 target 达标也可能因 full-book 稀释/近窗 w0 退化（>1.5pt）而 pre-registered FAIL，按 stopRule 收口 reject（非永久否证机制，不 OOS/不扫阈值）。
