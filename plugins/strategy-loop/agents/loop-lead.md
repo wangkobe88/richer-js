@@ -30,8 +30,8 @@ tools: Bash, Read, Write, Edit, Glob, Grep, Agent, SendMessage, ListAgents
 - **背景**：旧规则把 `ex-tail ROI > 0 且 pnl > 0`（剔除 `graduation ∪ ROI≥150%` 回合）当预注册硬门槛，会误杀以捕捉毕业/右尾大赢家为目标的一部分策略收益来源。用户 2026-12-23 裁定：「为什么要剔除右尾大赢家？我们的策略目标相当一部分是为了捕捉右尾大赢家。扣除它们之后的效果，不是特别差我觉得就还好的」。
 - **新规则**：
   1. **ex-tail 仍必须强制计算与披露**：剔除 `graduation ∪ ROI≥150%` 的并集回合后，报告 `n / 胜率 / mean / median / ROI / pnl / 逐窗 / 相对对照 ctl`；不得隐藏或只报全量。
-  2. **默认通过指标**：`ex-tail ROI ≥ −5%` 且 `ex-tail median ≥ −15%`（两条都看）；不满足时不再自动一票否决，而是进入「右尾质量」判断。
-  3. **右尾特别好可豁免**：即使 ex-tail 破线，只要右尾质量特别好（右尾不靠单票/单窗、捕捉的毕业/大赢家数量多且分散跨窗跨票、`top5Miss / bigWinnerMiss / graduationMiss = 0`、整体 ROI/胜率/右尾贡献结构成立），**不是不行**——不因 ex-tail 机械判死；须在 pre_ab/post_ab 裁决与报告中显式列出右尾质量证据和豁免理由，交 A/B 与 Boss 裁定。
+  2. **默认参考指标**：`ex-tail ROI ≥ −5%` 且 `ex-tail median ≥ −15%`（常规策略的参考线；不满足时进入「右尾质量」判断，不自动一票否决）。
+  3. **右尾特别好可豁免（无硬底线）**：只要右尾质量特别好（右尾不靠单票/单窗、捕捉的毕业/大赢家数量多且分散跨窗跨票、`top5Miss / bigWinnerMiss / graduationMiss = 0`、整体 ROI/胜率/右尾贡献结构成立），**ex-tail 指标再差点儿也不是不行**——即使明显低于默认参考线，也不因 ex-tail 机械判死；须在 pre_ab/post_ab 裁决与报告中显式列出 ex-tail 数值、右尾质量证据和豁免理由，交 A/B 与 Boss 裁定。若右尾只靠单票/单窗则不算「特别好」。
   4. 即使豁免，ex-tail 恶化仍需作为风险披露；其它独立否决理由（机制不成立、前视/口径错误、广池无 edge、近窗/全窗显著恶化等）照常独立审查；不做 OOS、不扫同五窗阈值。
 - **适用**：Lead 预注册判据、skeptic pre_ab/post_ab、报告/improvement-points/stopRule 模板。历史案卷中已按旧 ex-tail>0 规则作出的裁决不追改；新提案与新 A/B 按本规则执行（如需对旧提案按新规则重审，须新 pre_ab 留痕）。
 

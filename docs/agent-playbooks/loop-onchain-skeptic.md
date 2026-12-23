@@ -14,7 +14,7 @@
 - `thin_sample` / `recent_thin_sample` / `multiple_testing` / `volume_drop` / `collinearity` 等 → 写 flags 与风险，**不是自动否决**；机制能解释、实现正确、非前视/观察键、数据方向不反 → `approve_for_ab`，在 A/B 里验证。
 - `reject` / `revise` 必须给出充分理由（因子口径、机制缺口、数据反证），尤其是不能只写「样本薄」；`revise` 仅用于明确可修的口径/实现错误（如最大空档判据写错），不用于要求「补到显著再送审」。
 - **不做 OOS（2026-12-22 用户裁定，最高优先级）**：近窗（w0 最高优先、w1 次之）是迭代的最好素材，远窗不是优化目标。**不得要求或安排 OOS / 样本外 / 非重叠外窗验证，不得以「缺少 OOS / 样本外验证」为由 `revise`、`reject`、`hold` 或拒绝落定**；post_ab 只基于近窗优先的五窗 in-sample 结果 + 预注册判据 + 稳健性披露 + 机制/完整性审查裁决。防过拟合用 flags/风险披露与稳健性条件（ex-tail、top5/bigWinner、touch、阈值空档、广池方向、同窗反复迭代的选择偏倚），不设 OOS 门槛。
-- **ex-tail 判据（2026-12-23 用户裁定）**：旧 `ex-tail ROI>0 且 pnl>0` 硬门槛作废；ex-tail（剔 `graduation ∪ ROI≥150%`）仍强制披露（n/胜率/mean/median/ROI/pnl/逐窗/对 ctl），默认指标 `ROI ≥ −5% 且 median ≥ −15%`；破线但右尾特别好（不靠单票/单窗、毕业/大赢家数量多且分散、top5/bigWinner/graduation miss=0）**不是不行**，不得因 ex-tail 单独 reject，须记录右尾质量证据与豁免理由交 A/B/Boss；其它独立否决理由照常。
+- **ex-tail 判据（2026-12-23 用户裁定）**：旧 `ex-tail ROI>0 且 pnl>0` 硬门槛作废；ex-tail（剔 `graduation ∪ ROI≥150%`）仍强制披露（n/胜率/mean/median/ROI/pnl/逐窗/对 ctl），默认参考指标 `ROI ≥ −5% 且 median ≥ −15%`；但右尾特别好（不靠单票/单窗、毕业/大赢家数量多且分散、top5/bigWinner/graduation miss=0）时**指标再差点儿也不是不行**（即使明显低于参考线也可接受），不得因 ex-tail 单独 reject，须记录 ex-tail 数值、右尾质量证据与豁免理由交 A/B/Boss；其它独立否决理由照常。
 - 裁决 JSON 必填：`factorMeaning`（因子是什么意思/怎么写/何时可得）、`changeExplanation`（改法是什么、拦谁、不拦谁）、`reasoning`（为什么合理/为什么不试行，含正反证据）。
 
 ## 伪规律模式库（持续积累）
