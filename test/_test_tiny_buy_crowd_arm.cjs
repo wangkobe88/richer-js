@@ -262,7 +262,7 @@ console.log('C. 激活范围（wash 同款显式激活臂：policy factorCheckAr
 
 console.log('D. 版本 / 常量 / 快照透传 / 源码口径 / 对锁');
 {
-    check('D1 FP 版本=FP65（T294 起；T293 最后一分钟涌入的买单大多是超小额臂现行）', () => assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP174'));
+    check('D1 FP 版本=FP65（T294 起；T293 最后一分钟涌入的买单大多是超小额臂现行）', () => assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP175'));
     check('D2 臂常量：笔数 5 / 占比 75', () => assert.deepStrictEqual([FP.TINY_BUY_CROWD_MIN_BUYS, FP.TINY_BUY_CROWD_MIN_SHARE_PCT], [5, 75]));
     const fb = FactorBuilder.buildFactorValuesForTimeSeries({ buyCount60s: 13, tinyBuySharePct60s: 84.62 });
     const fbNull = FactorBuilder.buildFactorValuesForTimeSeries({});
@@ -293,7 +293,7 @@ console.log('D. 版本 / 常量 / 快照透传 / 源码口径 / 对锁');
     const srcRouter = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
     check('D7 注册表版本 PT115 + 版本注记含 T293 + 两臂码各恰出现 2 次（steady + 弱庄）',
         () => {
-            assert.strictEqual(require(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js')).POINT_TYPE_VERSION, 'PT321');
+            assert.strictEqual(require(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js')).POINT_TYPE_VERSION, 'PT322');
             assert.ok(srcRouter.includes('// PT114=T293'));
             assert.strictEqual((srcRouter.match(/'tiny_buy_crowd'/g) || []).length, 2);
         });
