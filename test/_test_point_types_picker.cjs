@@ -47,6 +47,36 @@ const defaults = Object.fromEntries(IDS.map((id) => [id, TYPES.find((t) => t.id 
 const onlyOn = (...ids) => Object.fromEntries(IDS.map((id) => [id, id === 'normal' || ids.includes(id)]));
 const BOUND = P.boundLegsByType(PACK_DEFINITION);
 
+// 26 类型全组合 2^26 不可行（原注释「8 类型=256 种」）：穷举 8 个代表类型（覆盖激活/停用/专属腿/normal），
+// 另覆盖全注册表单类型开关 + 确定性伪随机抽样 256 组 + 全开/全关边界，保证 collectConfig 往返在全类型成立。
+const COMBO_IDS = ['normal', 'steady_trend_climb', 'market_maker_regular_pit', 'mm_early_confirm', 'mm_early_sellpoint_block', 'mm_early_sellpoint', 'high_hold_retail', 'early_pullback_hold_refined'];
+function comboChecks(idx) {
+  const checks = {};
+  IDS.forEach((id) => { checks[id] = id === 'normal'; });
+  COMBO_IDS.forEach((id, i) => { checks[id] = id === 'normal' ? true : !!(idx & (1 << i)); });
+  return checks;
+}
+function fullMaskChecks() {
+  const out = [];
+  IDS.forEach((id) => {
+    if (id === 'normal') return;
+    out.push(Object.fromEntries(IDS.map((x) => [x, x === 'normal' || x === id])));
+    out.push(Object.fromEntries(IDS.map((x) => [x, x !== id])));
+  });
+  out.push(Object.fromEntries(IDS.map((id) => [id, id === 'normal'])));
+  out.push(Object.fromEntries(IDS.map((id) => [id, true])));
+  let seed = 0x1234567;
+  for (let k = 0; k < 256; k++) {
+    const checks = {};
+    IDS.forEach((id) => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      checks[id] = id === 'normal' ? true : !!(seed & 0x80000000);
+    });
+    out.push(checks);
+  }
+  return out;
+}
+
 function testA() {
   console.log('A. 纯函数核');
   check('A1 专属腿绑定：主包 17 腿全绑定（T429 P24/P25 + P33/P34 early_pullback_hold_refined + P28 mm_early_sellpoint_block + Round0d P35 famous + Round0e P36 peakcap/P37 absorption；P1–P14 ladder、P16/P17/P19 与 P30 mm_recovery 已删）', BOUND,
@@ -68,20 +98,21 @@ function testA() {
   const rows = P.rows(TYPES, BOUND, { ...defaults, market_maker_regular_pit: false });
   check('A8 行模型：注册表顺序 / normal 标记 / 专属腿挂到对应类型 / 未勾如实 / 未激活缺省如实（T371 删 mm_recovery_reentry/P30）',
     [rows.map((r) => r.id), rows.filter((r) => r.isNormal).map((r) => r.id), rows.filter((r) => r.legs.length).map((r) => [r.id, r.legs]), rows.find((r) => r.id === 'market_maker_regular_pit').checked, rows.filter((r) => !r.registryActive).map((r) => r.id)],
-    [IDS, ['normal'], [['downtrend_recovery_reentry', ['P22']], ['stall_recovery_reentry', ['P23']], ['market_maker_rhythm_pit', ['P20']], ['market_maker_low_pit', ['P21']], ['mm_early_organic_momentum', ['P24']], ['high_momentum_cool_turnover', ['P25']], ['market_maker_regular_pit', ['P26']], ['mm_early_sellpoint_block', ['P28']], ['mm_early_sellpoint_famous', ['P35']], ['mm_early_sellpoint_peakcap', ['P36']], ['mm_early_sellpoint_effective_buy', ['P38']], ['mm_early_absorption_rebound', ['P39']], ['mm_early_sellpoint', ['P40']], ['mm_early_confirm', ['P29']], ['late_pit_shakeout_reclaim', ['P32']], ['market_maker_late_pit', ['P31']], ['high_hold_retail', ['P27']], ['early_pullback_hold_refined', ['P33', 'P34']], ['early_sell_absorption_rebound', ['P37']]], false, ['downtrend_recovery_reentry', 'stall_recovery_reentry', 'famous_holder_cold_pit', 'strongbacker_solo_dance', 'suspected_weak_zhuang', 'smart_money_trend_climb', 'steady_trend_climb', 'market_maker_low_pit', 'mm_early_sellpoint_block', 'mm_early_sellpoint_famous', 'mm_early_sellpoint_peakcap', 'mm_early_sellpoint_effective_buy', 'mm_early_absorption_rebound', 'mm_early_sellpoint', 'late_pit_shakeout_reclaim', 'unfired_low_activity', 'high_hold_retail', 'early_sell_absorption_rebound']]);
-  check('A9 摘要：缺省态（early_pullback_hold_refined active:true + P33/P34；T429 两类型缺省激活；缺省停用腿 P21/P22/P23/P27/P28/P32/P35/P36/P37）', P.summary(TYPES, BOUND, defaults), { activeN: 8, inactiveN: IDS.length - 8, disabledLegs: ['P21', 'P22', 'P23', 'P27', 'P28', 'P32', 'P35', 'P36', 'P37', 'P38', 'P39', 'P40'] });
+    [IDS, ['normal'], [['downtrend_recovery_reentry', ['P22']], ['stall_recovery_reentry', ['P23']], ['market_maker_rhythm_pit', ['P20']], ['market_maker_low_pit', ['P21']], ['mm_early_organic_momentum', ['P24']], ['high_momentum_cool_turnover', ['P25']], ['market_maker_regular_pit', ['P26']], ['mm_early_sellpoint_block', ['P28']], ['mm_early_sellpoint_famous', ['P35']], ['mm_early_sellpoint_peakcap', ['P36']], ['mm_early_sellpoint_effective_buy', ['P38']], ['mm_early_absorption_rebound', ['P39']], ['mm_early_sellpoint', ['P40']], ['mm_early_confirm', ['P29']], ['late_pit_shakeout_reclaim', ['P32']], ['market_maker_late_pit', ['P31']], ['high_hold_retail', ['P27']], ['early_pullback_hold_refined', ['P33', 'P34']], ['early_sell_absorption_rebound', ['P37']]], false, ['downtrend_recovery_reentry', 'stall_recovery_reentry', 'famous_holder_cold_pit', 'strongbacker_solo_dance', 'suspected_weak_zhuang', 'smart_money_trend_climb', 'steady_trend_climb', 'market_maker_low_pit', 'mm_early_sellpoint_block', 'mm_early_sellpoint_famous', 'mm_early_sellpoint_peakcap', 'mm_early_sellpoint_effective_buy', 'mm_early_absorption_rebound', 'mm_early_confirm', 'late_pit_shakeout_reclaim', 'unfired_low_activity', 'high_hold_retail', 'early_sell_absorption_rebound']]);
+  check('A9 摘要：缺省态（early_pullback_hold_refined active:true + P33/P34；T429 两类型缺省激活；缺省停用腿 P21/P22/P23/P27/P28/P29/P32/P35/P36/P37/P38/P39）', P.summary(TYPES, BOUND, defaults), { activeN: 8, inactiveN: IDS.length - 8, disabledLegs: ['P21', 'P22', 'P23', 'P27', 'P28', 'P29', 'P32', 'P35', 'P36', 'P37', 'P38', 'P39'] });
   check('A10 摘要：只激活 normal → 全部 17 条专属腿全停', P.summary(TYPES, BOUND, onlyOn()), { activeN: 1, inactiveN: IDS.length - 1, disabledLegs: ['P20', 'P21', 'P22', 'P23', 'P24', 'P25', 'P26', 'P27', 'P28', 'P29', 'P31', 'P32', 'P33', 'P34', 'P35', 'P36', 'P37', 'P38', 'P39', 'P40'] });
-  check('A11 摘要：无专属腿的类型停用不进停用腿清单（缺省态停用腿=P21/P22/P23/P27/P28/P32/P35/P36/P37）', P.summary(TYPES, BOUND, defaults).disabledLegs, ['P21', 'P22', 'P23', 'P27', 'P28', 'P32', 'P35', 'P36', 'P37', 'P38', 'P39', 'P40']);
+  check('A11 摘要：无专属腿的类型停用不进停用腿清单（缺省态停用腿=P21/P22/P23/P27/P28/P29/P32/P35/P36/P37/P38/P39）', P.summary(TYPES, BOUND, defaults).disabledLegs, ['P21', 'P22', 'P23', 'P27', 'P28', 'P29', 'P32', 'P35', 'P36', 'P37', 'P38', 'P39']);
 }
 
 function testB() {
   console.log('B. 页面产物 = 引擎认的配置');
   let allValid = true, allEqual = true;
-  const n = TYPES.length;
-  // 全组合（8 类型=256 种）：collectConfig 产物恒过 resolvePointTypeOverride，且
+  const combos = [];
+  for (let mask = 0; mask < (1 << COMBO_IDS.length); mask++) combos.push(comboChecks(mask));
+  combos.push(...fullMaskChecks());
+  // 代表组合+全类型抽样：collectConfig 产物恒过 resolvePointTypeOverride，且
   // effectivePointTypeActive(产物) === 勾选表；null（与缺省全等）时有效表 === 注册表缺省
-  for (let mask = 0; mask < (1 << n); mask++) {
-    const checks = {}; IDS.forEach((id, i) => { checks[id] = id === 'normal' ? true : !!(mask & (1 << i)); });
+  for (const checks of combos) {
     const cfg = P.collectConfig(TYPES, checks);
     try {
       const eff = routerMod.effectivePointTypeActive(routerMod.resolvePointTypeOverride(cfg));
@@ -89,7 +120,7 @@ function testB() {
       if (cfg === null && JSON.stringify(eff) !== JSON.stringify(defaults)) allEqual = false;
     } catch (e) { allValid = false; }
   }
-  ok(`B1 全部 ${1 << n} 种勾选组合：产物恒过 resolvePointTypeOverride（引擎不拒启）`, allValid);
+  ok(`B1 全部 ${combos.length} 种勾选组合：产物恒过 resolvePointTypeOverride（引擎不拒启）`, allValid);
   ok('B2 全部组合：有效激活表 === 勾选表（页面所见即引擎所得；缺省态产物 null → 注册表缺省）', allEqual);
   const viaUi = P.collectConfig(TYPES, P.initialChecks(TYPES, onlyOn('steady_trend_climb')));
   const cfgCli = {}; const changes = [];
@@ -175,13 +206,11 @@ function testE() {
     [[], { active: { normal: true }, foo: 1 }, { active: { nope: false } }, { active: { normal: 'true' } }, { active: { normal: false } }, { active: {} }].map((v) => validateExperimentPointTypes(v, main).valid),
     [false, false, false, false, false, false]);
   check('E4 脏形状 ∧ 包未启用 → 两条错都报（不互相遮蔽）', validateExperimentPointTypes({ active: {} }, noPt).errors.length, 2);
-  check('E5 产物回放：页面 collectConfig 产物过得了入库校验（256 组合）', (() => {
-    let all = true;
-    for (let mask = 0; mask < (1 << TYPES.length); mask++) {
-      const checks = {}; IDS.forEach((id, i) => { checks[id] = id === 'normal' ? true : !!(mask & (1 << i)); });
-      if (!validateExperimentPointTypes(P.collectConfig(TYPES, checks), main).valid) all = false;
-    }
-    return all;
+  check('E5 产物回放：页面 collectConfig 产物过得了入库校验（代表组合+全类型抽样）', (() => {
+    const combos = [];
+    for (let mask = 0; mask < (1 << COMBO_IDS.length); mask++) combos.push(comboChecks(mask));
+    combos.push(...fullMaskChecks());
+    return combos.every((checks) => validateExperimentPointTypes(P.collectConfig(TYPES, checks), main).valid);
   })(), true);
 }
 

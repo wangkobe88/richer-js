@@ -223,8 +223,8 @@ check('A3 ★排位：新类型紧随旧类型之后（持续上涨 → 旧做�
     assert.strictEqual(eff[eff.indexOf(OLD_ID) + 1], 'mm_early_organic_momentum', 'T435 默认激活 T429 两类型后，缺省下强势做市币其后为 mm_early_organic_momentum → high_momentum_cool_turnover → 普通做市币');
     assert.strictEqual(eff[eff.indexOf(OLD_ID) + 3], NEW_ID, 'T410 停用低位做市币 + T435 激活两类型后，普通做市币仍紧随其后');
     assert.strictEqual(eff.includes(LOW_ID), false, 'T410 起低位做市币缺省不激活');
-    assert.deepStrictEqual(eff.slice(eff.indexOf(NEW_ID) + 1, eff.indexOf(NEW_ID) + 5), ['mm_early_confirm', 'market_maker_late_pit', 'early_pullback_hold_refined', 'normal'],
-        '普通做市币之后：早买待确认 → 后段做市 → early_pullback_hold_refined（active:true 落定 B）→ normal');
+    assert.deepStrictEqual(eff.slice(eff.indexOf(NEW_ID) + 1, eff.indexOf(NEW_ID) + 5), ['mm_early_sellpoint', 'market_maker_late_pit', 'early_pullback_hold_refined', 'normal'],
+        '普通做市币之后：卖点精选（T465 激活，替代 mm_early_confirm）→ 后段做市 → early_pullback_hold_refined（active:true 落定 B）→ normal');
     assert.strictEqual(ids[ids.length - (1)], 'normal');
     assert.strictEqual(R.POINT_TYPES.length, 26); // T429 + T447 + Round0d/Round0e/Round0f/Round0g 新类型
 });
@@ -564,13 +564,13 @@ check('E4 只满足新判据（捆绑密度 <55、块数 50）：缺省归普通
     assert.strictEqual(R.classifyPointType(f).type, NEW_ID);
     assert.strictEqual(R.classifyPointType(f, OFF_OLD).type, NEW_ID);
 });
-check('E5 实验级停用普通做市币：BOTH 缺省仍归强势做市币；两者都停用 → 回落早买待确认；新判据子句逐条拆掉（停用旧类型下）都不再归普通做市币', () => {
+check('E5 实验级停用普通做市币：BOTH 缺省仍归强势做市币；两者都停用 → 回落 normal（早买待确认 T465 停用）；新判据子句逐条拆掉（停用旧类型下）都不再归普通做市币', () => {
     assert.strictEqual(R.classifyPointType(BOTH, OFF_NEW).type, OLD_ID);
     const offBoth = R.effectivePointTypeActive({ [OLD_ID]: false, [NEW_ID]: false });
     const r2 = R.classifyPointType(BOTH, offBoth);
-    // T319 续二 起紧随普通做市币之后的是早买待确认（其判据更宽，BOTH 满足）
-    assert.strictEqual(r2.type, 'mm_early_confirm');
-    assert.deepStrictEqual(r2.policy, EARLY_POLICY);
+    // T465 起 mm_early_confirm 缺省停用；BOTH 不满足 mm_early_sellpoint（无卖主块），沿阶梯落 normal 兜底
+    assert.strictEqual(r2.type, 'normal');
+    assert.deepStrictEqual(r2.policy, {});
     // 新判据十一子句逐条拆掉：停用旧类型下都不再归普通做市币（没有哪条子句是摆设）
     const broken = [{ tokenAgeSec: 2.9 }, { actTotalBnb: 2.49 }, { tradesPerSecSinceLaunch: 1.49 }, { blockGapLe1Pct16: 79.99 }, { bundle2WalletBnbSharePct: 59.99 },
         { firstBlockBuySupplyPct: 25 }, { launchBundleClusterSharePct: 40.01 }, { currentVsLaunchPct: 79.99 }, { currentVsLaunchPct: 300.01 },
