@@ -267,7 +267,7 @@ console.log('D. 主包 PACK_DEFINITION：40 腿末位 / 既有末尾位置 id / 
 check('D1 主包 40 卖腿；末位=本腿；既有末尾位置 id 零漂移（entrySmall -2 / mmInner -3 / mmStrong -4 / dipBounce -5 / premiseFail -6）', () => {
   const { PACK_DEFINITION } = require(path.join(ROOT, 'scripts/deploy-trading-strategy.cjs'));
   const L = PACK_DEFINITION.sellLegs;
-  assert.strictEqual(PACK_DEFINITION.buyLegs.length, 21, '买腿 20（P-20261222-0625 追加 P28 + Round0d P35 + Round0e P36/P37 + Round0f P38/P39 + Round0g P40）');
+  assert.strictEqual(PACK_DEFINITION.buyLegs.length, 22, '买腿 20（P-20261222-0625 追加 P28 + Round0d P35 + Round0e P36/P37 + Round0f P38/P39 + Round0g P40）');
   assert.strictEqual(L.length, 40, '卖腿 39→40');
   assert.deepStrictEqual(L[L.length - 1], JSON.parse(JSON.stringify(LEG)), '末位=highProfitNoBackingExit 字面量');
   assert.strictEqual(L[L.length - 1].id, 'highProfitNoBackingExit');

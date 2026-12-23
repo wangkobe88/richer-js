@@ -102,7 +102,7 @@ const P20 = PACK.buyLegs.find((l) => l.priority === 20);
 const P21 = PACK.buyLegs.find((l) => l.priority === 21);
 ok(P20 && P20.pointType === 'market_maker_rhythm_pit' && P20.condition === RHYTHM.condition, 'B1 P20 绑定 rhythm 且 condition ≡ 注册表');
 ok(P21 && P21.pointType === 'market_maker_low_pit' && P21.condition === LOW.condition, 'B2 P21 绑定 low 且 condition ≡ 注册表');
-ok(PACK.buyLegs.indexOf(P21) === 8 && PACK.buyLegs.length === 21
+ok(PACK.buyLegs.indexOf(P21) === 8 && PACK.buyLegs.length === 22
     && PACK.buyLegs[9].priority === 24 && PACK.buyLegs[10].priority === 25,
     'B3 P21 位置保持索引 8（既有位置 id 零漂移）；T429 追加 P24/P25 到末位');
 ok(P21.buyPhase === 'first' && P21.maxExecutions === null && P21.cards === 4

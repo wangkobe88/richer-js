@@ -163,7 +163,7 @@ console.log('D. P35 与临时包构造');
 const P28 = PACK_DEFINITION.buyLegs.find((l) => l.priority === 28);
 const P35 = PACK_DEFINITION.buyLegs.find((l) => l.priority === 35);
 check('D1 主包 PACK_DEFINITION：17 买腿（P28 index13 + P35 index14 + Round0e P36/P37）；P35 priority35/first/cards4/maxExecutions null/signalGate≡P28/condition≡registry 逐字', () => {
-    assert.strictEqual(PACK_DEFINITION.buyLegs.length, 21);
+    assert.strictEqual(PACK_DEFINITION.buyLegs.length, 22);
     assert.strictEqual(PACK_DEFINITION.buyLegs[13].priority, 28);
     assert.strictEqual(PACK_DEFINITION.buyLegs[14], P35);
     assert.ok(P35, '缺 P35');

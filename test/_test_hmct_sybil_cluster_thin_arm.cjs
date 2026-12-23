@@ -187,7 +187,7 @@ check('C5 触发层与主包零改动：HMCT 判据 / P25 买腿 condition 不�
   assert.ok(leg25 && leg25.pointType === ID);
   assert.strictEqual(leg25.condition, TYPE.condition);
   assert.ok(!leg25.condition.includes('sybilClusterHolderCircPct'));
-  assert.strictEqual(PACK.buyLegs.length, 21);
+  assert.strictEqual(PACK.buyLegs.length, 22);
 });
 check('C6 与其它臂同命中时链序：更前臂领拒因，本臂仍 blocked；本臂不变式成立', () => {
   // HMCT 清单中 mm_holder_stall 在更前位置：holderTrendMedianUp==0 触发

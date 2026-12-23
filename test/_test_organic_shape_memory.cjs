@@ -16,9 +16,9 @@
  *   J. defer 两阶段 processTick(deferWallet:true)+applyWalletTick 对拍直推；live 混时钟域 tick-ts/墙钟交错
  *   K. 源码锁：新方法不含墙上时钟调用；_buildFactorMap 字面量无对象展开
  *   L. 白名单：_SUBSET_FAST_KEY_LIST / _TRIGGER_CHEAP_KEY_LIST / getFactorKeys 收键
- *   M. 条件两层同文：注册表常量 === 注册表 condition === trt 临时包 P24 新腿 condition；6 纯 AND/0 OR
+ *   M. 条件两层同文：注册表常量 === 注册表 condition === 主包 P41 新腿 condition；7 纯 AND/0 OR（S1 L=20）
  *   N. MM：新类型在 MARKET_MAKER_BUY_TYPES（13）；marketMakerBuyTypeCondition/not 含新类型；MM 卖腿/P22/P23 同步
- *   O. preFilter：ctl vs trt 买腿 age 区间并集一致（下界 3s 无上界）
+ *   O. preFilter：主包买腿 age 区间并集（新腿 tokenAgeSec>=3 下界 3s 无上界）
  *
  * 用法：node test/_test_organic_shape_memory.cjs
  */
@@ -35,7 +35,7 @@ const { ConditionEvaluator } = require(path.join(ROOT, 'src/strategies/Condition
 const DEPLOY = require(path.join(ROOT, 'scripts/deploy-trading-strategy.cjs'));
 
 const KEY = 'secSinceOrganicShape';
-const COND = 'tokenAgeSec >= 3 AND secSinceOrganicShape <= 30 AND sellStreakBlocks >= 1 AND curBlockTotalBnb >= 0.3 AND curBlockSellSharePct <= 70 AND curBlockSellBundleDump == 0';
+const COND = 'tokenAgeSec >= 3 AND secSinceOrganicShape >= 20 AND secSinceOrganicShape <= 30 AND sellStreakBlocks >= 1 AND curBlockTotalBnb >= 0.3 AND curBlockSellSharePct <= 70 AND curBlockSellBundleDump == 0';
 const T0 = 1700000000000;
 const TOKEN = '0x' + 'cc'.repeat(20);
 const ROUTER = '0x9689992f5b5c09447f15906d8d11214944488341';
@@ -154,7 +154,9 @@ check('B1 真实 tick 序列 buildFactorMap：输出 0.0、latch=now、同帧条
   const st = fa._states.get(TOKEN);
   assert.strictEqual(st._organicShapeLastMs, NOW);
   assert.strictEqual(st._organicShapeLastEvalMs, NOW);
-  assert.strictEqual(ce.evaluate(COND, { ...GOOD, [KEY]: f[KEY], sellStreakBlocks: 1, curBlockTotalBnb: 0.3, curBlockSellSharePct: 70, curBlockSellBundleDump: 0 }), true);
+  // S1 L=20：当前帧 organic 满足（键=0）被下界排除 → 条件 false；把键置于 [20,30] 窗内 → 条件 true
+  assert.strictEqual(ce.evaluate(COND, { ...GOOD, [KEY]: f[KEY], sellStreakBlocks: 1, curBlockTotalBnb: 0.3, curBlockSellSharePct: 70, curBlockSellBundleDump: 0 }), false);
+  assert.strictEqual(ce.evaluate(COND, { ...GOOD, [KEY]: 20, sellStreakBlocks: 1, curBlockTotalBnb: 0.3, curBlockSellSharePct: 70, curBlockSellBundleDump: 0 }), true);
 });
 check('B2 状态机直调：GOOD at T0 → 0.0 / latch=T0', () => {
   const fa = mkFA();
@@ -514,29 +516,41 @@ check('L1 getFactorKeys 收键；TRIGGER_CHEAP_KEYS 含新键；DEP_KEYS 全在 
 });
 
 console.log('M/N/O. 条件两层同文 / MM 清单 / preFilter');
-check('M1 条件 6 纯 AND/0 OR 逐字：注册表常量 === 注册表 condition === trt P24 leg condition', () => {
+check('M1 条件 7 纯 AND/0 OR 逐字（S1 L=20）：注册表常量 === 注册表 condition === 主包 P41 leg condition', () => {
   const T = R.POINT_TYPES.find((t) => t.id === 'mm_early_organic_absorption');
   assert.ok(T);
   assert.strictEqual(R.MM_EARLY_ORGANIC_ABSORPTION_CONDITION, COND);
   assert.strictEqual(T.condition, COND);
   assert.ok(!/\bOR\b/.test(COND), '不得含 OR');
-  assert.strictEqual(COND.split(' AND ').length, 6);
-  const def = DEPLOY.buildOrganicAbsorptionAbDefinition();
-  const leg = def.buyLegs.find((l) => l.pointType === 'mm_early_organic_absorption');
-  assert.ok(leg);
+  assert.strictEqual(COND.split(' AND ').length, 7);
+  assert.deepStrictEqual(COND.split(' AND '), [
+    'tokenAgeSec >= 3',
+    'secSinceOrganicShape >= 20',
+    'secSinceOrganicShape <= 30',
+    'sellStreakBlocks >= 1',
+    'curBlockTotalBnb >= 0.3',
+    'curBlockSellSharePct <= 70',
+    'curBlockSellBundleDump == 0',
+  ]);
+  const leg = DEPLOY.PACK_DEFINITION.buyLegs.find((l) => l.pointType === 'mm_early_organic_absorption');
+  assert.ok(leg, '主包缺 P41 新腿');
   assert.strictEqual(leg.condition, COND);
-  assert.strictEqual(leg.priority, 24);
+  assert.strictEqual(leg.priority, 41);
   assert.strictEqual(leg.buyPhase, 'first');
   assert.strictEqual(leg.cards, 4);
   assert.strictEqual(leg.maxExecutions, null);
   assert.deepStrictEqual(leg.signalGate, { maxTriggers: 3, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'], triggerCooldownSec: 3 });
+  // 追加不替换：P24 organic 保留
+  const organ = DEPLOY.PACK_DEFINITION.buyLegs.find((l) => l.pointType === 'mm_early_organic_momentum');
+  assert.ok(organ && organ.priority === 24);
+  assert.strictEqual(organ.condition, R.MM_EARLY_ORGANIC_MOMENTUM_CONDITION);
 });
 check('N1 MM 清单 13 项含新类型；MM 条件/非 MM 条件含新类型；MM 卖腿与 P22/P23 同步含新类型', () => {
   assert.strictEqual(MM.MARKET_MAKER_BUY_TYPES.length, 13);
   assert.ok(MM.isMarketMakerBuyType('mm_early_organic_absorption'));
   assert.ok(MM.marketMakerBuyTypeCondition().includes("boughtByPointType == 'mm_early_organic_absorption'"));
   assert.ok(MM.notMarketMakerBuyTypeCondition().includes("boughtByPointType != 'mm_early_organic_absorption'"));
-  const def = DEPLOY.buildOrganicAbsorptionAbDefinition();
+  const def = DEPLOY.PACK_DEFINITION;
   // P22/P23 回补买腿
   for (const pt of ['downtrend_recovery_reentry', 'stall_recovery_reentry']) {
     const l = def.buyLegs.find((x) => x.pointType === pt);
@@ -557,18 +571,19 @@ check('N1 MM 清单 13 项含新类型；MM 条件/非 MM 条件含新类型；M
     assert.ok(R.POINT_TYPES.find((t) => t.id === id).condition.includes('mm_early_organic_absorption'));
   }
 });
-check('O1 preFilter：trt 与 ctl 买腿 age 区间并集一致（新增腿 tokenAgeSec>=3 替换 organic 同下界，无上界）', () => {
-  const ctl = DEPLOY.PACK_DEFINITION.buyLegs;
-  const trt = DEPLOY.buildOrganicAbsorptionAbDefinition().buyLegs;
-  const rangesOf = (legs) => legs
+check('O1 preFilter：主包买腿 age 区间并集（P41 新腿 tokenAgeSec>=3，与 organic 同下界，无上界）', () => {
+  const legs = DEPLOY.PACK_DEFINITION.buyLegs;
+  const rangesOf = (arr) => arr
     .map((l) => ConditionEvaluator.extractBuyRangeFromCondition(l.condition))
     .filter((r) => r != null);
-  assert.deepStrictEqual(rangesOf(trt), rangesOf(ctl));
+  const newLeg = legs.find((l) => l.pointType === 'mm_early_organic_absorption');
+  assert.ok(newLeg);
   const rNew = ConditionEvaluator.extractBuyRangeFromCondition(COND);
   assert.deepStrictEqual(rNew, { minAgeMinutes: 0.05 });
   assert.strictEqual(rNew.maxAgeMinutes, undefined);
+  assert.deepStrictEqual(rangesOf([newLeg]), [rNew]);
   // 包并集下界 3s、上界 ∞
-  const all = rangesOf(trt);
+  const all = rangesOf(legs);
   const minLower = Math.min(...all.map((r) => (r.minAgeMinutes ?? -Infinity)));
   const maxUpper = Math.max(...all.map((r) => (r.maxAgeMinutes ?? Infinity)));
   assert.strictEqual(minLower, 0.05);

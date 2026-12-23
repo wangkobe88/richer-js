@@ -269,7 +269,7 @@ check('E3 触发层 P25 / 注册表判据 / 主包 / 卖侧零改动：无新臂
   assert.strictEqual(TYPE.condition, R.HIGH_MOMENTUM_COOL_TURNOVER_CONDITION);
   assert.strictEqual(TYPE.condition,
     `${R.MM_ORGANIC_MOMENTUM_BASE_CONDITION} AND chg30Pct >= 175 AND relTrades180s <= 70 AND buyCount <= 42`);
-  assert.strictEqual(PACK.buyLegs.length, 21);
+  assert.strictEqual(PACK.buyLegs.length, 22);
   const packSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'deploy-trading-strategy.cjs'), 'utf8');
   assert.ok(!packSrc.includes(ARM), '主包/部署脚本不得引用本臂');
   assert.ok(!packSrc.includes('hmct_chg30_overextended'), '主包/部署脚本不得引用本臂');

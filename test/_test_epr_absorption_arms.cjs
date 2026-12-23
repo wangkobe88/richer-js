@@ -10,7 +10,7 @@
  *   B. trigger 不变：14 纯 AND/0 OR；两层同文（注册表 === P30 === 导出常量）；P30/P33 不变；age 区间不变
  *   C. FP 臂：两新臂边界、0/缺键值语义、null/缺键/非有限 fail-open；注册全链（GATE_ARM_CODES 顶部/ACTIVATION_ONLY/类别/门行 107/前端 mirror）
  *   D. armed 门行为：allow-only 不继承 EPR 5 臂；其它类型不激活；门行三元组；blocked-but-executed=0；链序 fall_stale 先
- *   E. 临时包 parity：PACK_DEFINITION 21 买/40 卖、前 20 买腿与 40 卖腿不变、validatePack/validateLegs、主包零改
+ *   E. 主包 parity：PACK_DEFINITION 22 买/40 卖、前 20 买腿与 40 卖腿不变、validatePack/validateLegs、主包零改
  *   F. 短名/模板不变/UI 镜像
  *
  * 用法：node test/_test_epr_absorption_arms.cjs
@@ -390,13 +390,13 @@ check('D5 blocked-but-executed=0 不变量（全帧扫描：pass === !blocked-an
     assert.ok(blockedSeen >= 6, `应观测 blocked 帧，实得 ${blockedSeen}`);
 });
 
-// ─────────── E. 临时包 parity ───────────
-console.log('E. 临时包 parity（PACK_DEFINITION）');
-check('E1 PACK_DEFINITION：21 买/40 卖；优先级序不变，末位仍 P30；sellLegs 40 不变；modules 不变；validatePack/validateLegs 过', () => {
+// ─────────── E. 主包 parity ───────────
+console.log('E. 主包 parity（PACK_DEFINITION）');
+check('E1 PACK_DEFINITION：22 买/40 卖；优先级序不变，末位仍 P30；sellLegs 40 不变；modules 不变；validatePack/validateLegs 过', () => {
     assert.strictEqual(ENTRY_NAME, 'trading-standard-v1');
-    assert.strictEqual(PACK_DEFINITION.buyLegs.length, 21);
+    assert.strictEqual(PACK_DEFINITION.buyLegs.length, 22);
     assert.strictEqual(PACK_DEFINITION.sellLegs.length, 40);
-    assert.deepStrictEqual(PACK_DEFINITION.buyLegs.map((l) => l.priority), [20, 22, 23, 26, 27, 29, 31, 32, 21, 24, 25, 33, 34, 28, 35, 36, 37, 38, 39, 40, 30]);
+    assert.deepStrictEqual(PACK_DEFINITION.buyLegs.map((l) => l.priority), [20, 22, 23, 26, 27, 29, 31, 32, 21, 24, 25, 33, 34, 28, 35, 36, 37, 38, 39, 40, 30, 41]);
     assert.strictEqual(PACK_DEFINITION.buyLegs[20].pointType, ID);
     assert.deepStrictEqual(PACK_DEFINITION.modules, { factorCheck: 'v1', cheatCheck: 'v2', actFrontGate: 'v2', buyPointCheck: 'v2', pointType: 'v1' });
     assert.strictEqual(validatePack(PACK_DEFINITION).valid, true, JSON.stringify(validatePack(PACK_DEFINITION).errors));

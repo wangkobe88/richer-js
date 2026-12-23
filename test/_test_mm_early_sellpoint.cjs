@@ -260,8 +260,8 @@ check('E1 MARKET_MAKER_BUY_TYPES 12 append mm_early_sellpoint；MMS/SLAM 10；SP
 // ─────────── F. PACK / UI / 分类 ───────────
 console.log('F. PACK P40 / UI / 分类');
 check('F1 PACK_DEFINITION：20 买腿；P40 priority40/first/cards4/maxExecutions null/signalGate≡P28/condition≡registry/无 premise；validatePack 通过', () => {
-    assert.strictEqual(PACK_DEFINITION.buyLegs.length, 21);
-    assert.deepStrictEqual(PACK_DEFINITION.buyLegs.map((l) => l.priority), [20, 22, 23, 26, 27, 29, 31, 32, 21, 24, 25, 33, 34, 28, 35, 36, 37, 38, 39, 40, 30]);
+    assert.strictEqual(PACK_DEFINITION.buyLegs.length, 22);
+    assert.deepStrictEqual(PACK_DEFINITION.buyLegs.map((l) => l.priority), [20, 22, 23, 26, 27, 29, 31, 32, 21, 24, 25, 33, 34, 28, 35, 36, 37, 38, 39, 40, 30, 41]);
     const P40 = PACK_DEFINITION.buyLegs.find((l) => l.priority === 40);
     const P28 = PACK_DEFINITION.buyLegs.find((l) => l.priority === 28);
     assert.ok(P40, '缺 P40');

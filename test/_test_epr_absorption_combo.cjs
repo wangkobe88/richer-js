@@ -11,7 +11,7 @@
  *   C. 三臂边界真值表：fall 9；wallets 0/6 拒、7 放；peak 0/39.99 放、40/60 拒；null/缺键/NaN/Infinity/字符串 fail-open；atomic
  *   D. 组合门行为：任一臂命中即拒；三臂同中/两两组合；policy 移除任一臂不影响 trigger 与其它臂
  *   E. 门行/ACTIVATION_ONLY 计数：107 / 105；前端 mirror
- *   F. 临时包：21 买 / 40 卖 / P30 同文 / validatePack / validateLegs
+ *   F. 临时包：22 买 / 40 卖 / P30 同文 / validatePack / validateLegs
  * 用法：node test/_test_epr_absorption_combo.cjs
  */
 const assert = require('assert');
@@ -280,10 +280,10 @@ check('E3 前端 mirror FACTOR_GATE_CATEGORY_BY_ID 与后端逐键一致（三�
     assert.strictEqual(jsMap[ARM_FALL], 'entry');
 });
 
-console.log('F. 临时 A/B 包（PACK_DEFINITION）');
-check('F1 21 买/40 卖；P30 同文（priority 30/first/cards4/signalGate≡P33）；前 20 买腿与 40 卖腿未污染', () => {
+console.log('F. 主包 PACK_DEFINITION（PACK_DEFINITION）');
+check('F1 22 买/40 卖；P30 同文（priority 30/first/cards4/signalGate≡P33）；前 20 买腿与 40 卖腿未污染', () => {
     assert.strictEqual(ENTRY_NAME, 'trading-standard-v1');
-    assert.strictEqual(PACK_DEFINITION.buyLegs.length, 21);
+    assert.strictEqual(PACK_DEFINITION.buyLegs.length, 22);
     assert.strictEqual(PACK_DEFINITION.sellLegs.length, 40);
     const p30 = PACK_DEFINITION.buyLegs.find((l) => l.pointType === ID);
     const p33 = PACK_DEFINITION.buyLegs.find((l) => l.pointType === 'early_pullback_hold_refined' && l.buyPhase === 'first');

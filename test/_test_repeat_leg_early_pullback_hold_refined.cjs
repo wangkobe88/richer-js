@@ -86,11 +86,11 @@ check('A3 registry active 缺省表：target 激活；P22/P23 回补类型仍 in
 console.log('B. 主包 PACK_DEFINITION：13 买腿 / P33+P34 / 结构');
 check('B1 主包 ENTRY_NAME 不变；buyLegs 17（P28 index13，Round0d P35 index14，Round0e P36/P37，P34 保持 index 12）；sellLegs 40；modules 不变', () => {
   assert.strictEqual(ENTRY_NAME, 'trading-standard-v1');
-  assert.strictEqual(PACK_DEFINITION.buyLegs.length, 21);
+  assert.strictEqual(PACK_DEFINITION.buyLegs.length, 22);
   assert.strictEqual(PACK_DEFINITION.sellLegs.length, 40);
   assert.deepStrictEqual(Object.keys(PACK_DEFINITION).sort(), ['buyLegs', 'modules', 'sellLegs']);
   assert.deepStrictEqual(PACK_DEFINITION.modules, { pointType: 'v1', cheatCheck: 'v2', factorCheck: 'v1', actFrontGate: 'v2', buyPointCheck: 'v2' });
-  assert.deepStrictEqual(PACK_DEFINITION.buyLegs.map((l) => l.priority), [20, 22, 23, 26, 27, 29, 31, 32, 21, 24, 25, 33, 34, 28, 35, 36, 37, 38, 39, 40, 30]);
+  assert.deepStrictEqual(PACK_DEFINITION.buyLegs.map((l) => l.priority), [20, 22, 23, 26, 27, 29, 31, 32, 21, 24, 25, 33, 34, 28, 35, 36, 37, 38, 39, 40, 30, 41]);
 });
 check('B2 P33 保持原位（index 11）且 12 子句/字段不变；P34 末位 priority34', () => {
   assert.strictEqual(P33.priority, 33);
@@ -190,7 +190,7 @@ check('D1 validatePack + validateLegs + loadStrategies；buyPhase first/repeat �
   const sells = PACK_DEFINITION.sellLegs.map((leg, idx) => ({ ...leg, action: leg.action || 'sell', id: leg.id || `sell_${idx}_${leg.priority || 0}`, name: leg.name || `卖出策略 ${idx}` }));
   const engine = new StrategyEngine();
   engine.loadStrategies([...buys, ...sells], available, preBuyIds, gmgnIds);
-  assert.strictEqual(engine._strategies.length, 61); // 21 buy + 40 sell (Round0g P40 + P30 epr_absorption)
+  assert.strictEqual(engine._strategies.length, 62); // 22 buy + 40 sell (Round0g P40 + P30 epr_absorption + P41 新增臂未激活)
   const p33 = engine._strategies.find((s) => s.action === 'buy' && s.priority === 33);
   const p34 = engine._strategies.find((s) => s.action === 'buy' && s.priority === 34);
   assert.ok(p33 && p34);

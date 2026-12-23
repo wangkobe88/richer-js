@@ -143,12 +143,12 @@ check('B4 默认 active:true：满足条件帧分类归本类型且 snapshot 含
 console.log('C. 主包 P33 两层同文与形状');
 const L33 = PACK_DEFINITION.buyLegs.find((l) => l.priority === 33);
 check('C1 主包买腿 17 条；P33 保持 index 11、P34 index 12、P28 index 13、Round0d P35 index 14、Round0e P36/P37；既有 12 腿优先级顺序不变', () => {
-  assert.strictEqual(PACK_DEFINITION.buyLegs.length, 21);
+  assert.strictEqual(PACK_DEFINITION.buyLegs.length, 22);
   assert.strictEqual(PACK_DEFINITION.buyLegs[11], L33);
   assert.strictEqual(PACK_DEFINITION.buyLegs[12].priority, 34);
   assert.strictEqual(PACK_DEFINITION.buyLegs[13].priority, 28);
   assert.strictEqual(PACK_DEFINITION.buyLegs[14].priority, 35);
-  assert.deepStrictEqual(PACK_DEFINITION.buyLegs.map((l) => l.priority), [20, 22, 23, 26, 27, 29, 31, 32, 21, 24, 25, 33, 34, 28, 35, 36, 37, 38, 39, 40, 30]);
+  assert.deepStrictEqual(PACK_DEFINITION.buyLegs.map((l) => l.priority), [20, 22, 23, 26, 27, 29, 31, 32, 21, 24, 25, 33, 34, 28, 35, 36, 37, 38, 39, 40, 30, 41]);
   assert.ok(L33, '缺 P33');
 });
 check('C2 P33 形状：buy / pointType / condition ≡ 注册表逐字 / first / cards 4 / maxExecutions null / signalGate', () => {

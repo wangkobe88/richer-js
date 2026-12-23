@@ -262,7 +262,7 @@ const L26 = byPrio(26);
 const L20 = byPrio(20);
 check('B1 ★新腿 P26：绑定新类型、condition ≡ 注册表新判据、首买腿 / 不限次 / 4 卡、signalGate 同 P20（T317 起追加 P27 高点站住、T319 续二起追加 P29 早买待确认；T315/T321 三条休眠腿已删）', () => {
     assert.ok(L26, '缺 P26');
-    assert.strictEqual(PACK.buyLegs.length, 21);
+    assert.strictEqual(PACK.buyLegs.length, 22);
     assert.strictEqual(PACK.buyLegs[3], L26, 'T371 后买腿数组：P20(0)/P22(1)/P23(2)/P26(3)/P27(4)/P29(5)/P31(6)/P32(7)/P21低位(8)/T429 P24(9)/P25(10)/P33(11)/P34(12)/P28(13)/Round0d P35(14)/Round0e P36(15)/P37(16)');
     assert.strictEqual(L26.action, 'buy');
     assert.strictEqual(L26.pointType, NEW_ID);
@@ -293,12 +293,12 @@ check('B2b T409 低位做市腿 P21：追加数组末位、绑定 market_maker_l
     assert.strictEqual(L21.cards, 4);
     assert.deepStrictEqual(L21.signalGate, L20.signalGate);
 });
-check('B3 主包校验通过；腿↔类型绑定清单含 P20↔旧类型与 P26↔新类型；主包里只有这两条腿绑做市类型', () => {
+check('B3 主包校验通过；腿↔类型绑定清单含 P20↔旧类型与 P26↔新类型；做市类型绑定腿清单（13 类）含 P41 mm_early_organic_absorption', () => {
     assert.strictEqual(validatePack(PACK).valid, true);
     const bind = R.assertLegPointTypeBindings(PACK.buyLegs, true);
     assert.ok(bind.some((b) => b.priority === 20 && b.pointType === OLD_ID));
     assert.ok(bind.some((b) => b.priority === 26 && b.pointType === NEW_ID && b.index === 3));
-    assert.deepStrictEqual(bind.filter((b) => MM.isMarketMakerBuyType(b.pointType)).map((b) => b.priority), [20, 26, 29, 31, 24, 25, 28, 35, 36, 38, 39, 40], '做市类型清单（12 类）：移出 P32/P21，纳入 P24/P25/P28/P35/P36/P38/P39/P40');
+    assert.deepStrictEqual(bind.filter((b) => MM.isMarketMakerBuyType(b.pointType)).map((b) => b.priority), [20, 26, 29, 31, 24, 25, 28, 35, 36, 38, 39, 40, 41], '做市类型清单（13 类）：移出 P32/P21，纳入 P24/P25/P28/P35/P36/P38/P39/P40 + P41 mm_early_organic_absorption（未激活）');
 });
 check('B4 ★preFilter 票龄区间（红线 14）：新腿与旧腿同为下界 3 秒、无上界——旧腿随类型停用后并集下界不抬回 15 秒', () => {
     assert.deepStrictEqual(ConditionEvaluator.extractBuyRangeFromCondition(L26.condition), { minAgeMinutes: 0.05 });

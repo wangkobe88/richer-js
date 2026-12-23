@@ -233,7 +233,7 @@ const P35 = PACK_DEFINITION.buyLegs.find((l) => l.priority === 35);
 const P36 = PACK_DEFINITION.buyLegs.find((l) => l.priority === 36);
 const P37 = PACK_DEFINITION.buyLegs.find((l) => l.priority === 37);
 check('D1 PACK_DEFINITION：17 买腿（P28 idx13 + P35 idx14 + P36 idx15 + P37 idx16）；P36/P37 字段/signalGate≡P28/condition≡registry 逐字/无 premise', () => {
-    assert.strictEqual(PACK_DEFINITION.buyLegs.length, 21);
+    assert.strictEqual(PACK_DEFINITION.buyLegs.length, 22);
     assert.strictEqual(PACK_DEFINITION.buyLegs[13].priority, 28);
     assert.strictEqual(PACK_DEFINITION.buyLegs[14].priority, 35);
     assert.strictEqual(PACK_DEFINITION.buyLegs[14], P35);

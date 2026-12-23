@@ -247,14 +247,14 @@ const P28 = PACK_DEFINITION.buyLegs.find((l) => l.priority === 28);
 const P38 = PACK_DEFINITION.buyLegs.find((l) => l.priority === 38);
 const P39 = PACK_DEFINITION.buyLegs.find((l) => l.priority === 39);
 check('D1 PACK_DEFINITION：19 买腿（P28 idx13 / P35 idx14 / P36 idx15 / P37 idx16 / P38 idx17 / P39 idx18）；P38/P39 字段/signalGate≡P28/condition≡registry/无 premise', () => {
-    assert.strictEqual(PACK_DEFINITION.buyLegs.length, 21);
+    assert.strictEqual(PACK_DEFINITION.buyLegs.length, 22);
     assert.strictEqual(PACK_DEFINITION.buyLegs[13].priority, 28);
     assert.strictEqual(PACK_DEFINITION.buyLegs[14].priority, 35);
     assert.strictEqual(PACK_DEFINITION.buyLegs[15].priority, 36);
     assert.strictEqual(PACK_DEFINITION.buyLegs[16].priority, 37);
     assert.strictEqual(PACK_DEFINITION.buyLegs[17], P38);
     assert.strictEqual(PACK_DEFINITION.buyLegs[18], P39);
-    assert.deepStrictEqual(PACK_DEFINITION.buyLegs.map((l) => l.priority), [20, 22, 23, 26, 27, 29, 31, 32, 21, 24, 25, 33, 34, 28, 35, 36, 37, 38, 39, 40, 30]);
+    assert.deepStrictEqual(PACK_DEFINITION.buyLegs.map((l) => l.priority), [20, 22, 23, 26, 27, 29, 31, 32, 21, 24, 25, 33, 34, 28, 35, 36, 37, 38, 39, 40, 30, 41]);
     const SG = { maxTriggers: 3, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'], triggerCooldownSec: 3 };
     for (const [leg, prio, id, cond] of [[P38, 38, F1_ID, F1_COND], [P39, 39, F2_ID, F2_COND]]) {
         assert.ok(leg, `缺 P${prio}`);

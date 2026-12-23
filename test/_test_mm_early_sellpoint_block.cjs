@@ -185,11 +185,11 @@ console.log('C. 主包 P28 两层同文与形状');
 const L28 = PACK_DEFINITION.buyLegs.find((l) => l.priority === 28);
 const L29 = PACK_DEFINITION.buyLegs.find((l) => l.priority === 29);
 check('C1 主包买腿 17 条（P28 index 13 + Round0d P35 index 14 + Round0e P36/P37）；既有腿位置 id 零漂移（P29 保持 index 5）', () => {
-    assert.strictEqual(PACK_DEFINITION.buyLegs.length, 21);
+    assert.strictEqual(PACK_DEFINITION.buyLegs.length, 22);
     assert.strictEqual(PACK_DEFINITION.buyLegs[13], L28);
     assert.strictEqual(PACK_DEFINITION.buyLegs[14].priority, 35);
     assert.strictEqual(PACK_DEFINITION.buyLegs[5], L29);
-    assert.deepStrictEqual(PACK_DEFINITION.buyLegs.map((l) => l.priority), [20, 22, 23, 26, 27, 29, 31, 32, 21, 24, 25, 33, 34, 28, 35, 36, 37, 38, 39, 40, 30]);
+    assert.deepStrictEqual(PACK_DEFINITION.buyLegs.map((l) => l.priority), [20, 22, 23, 26, 27, 29, 31, 32, 21, 24, 25, 33, 34, 28, 35, 36, 37, 38, 39, 40, 30, 41]);
     assert.ok(L28, '缺 P28');
     assert.strictEqual(PACK_DEFINITION.sellLegs.length, 40, '卖腿 40 不动（T461 第 40 卖腿保留）');
     assert.strictEqual(PACK_DEFINITION.sellLegs[39].id, 'highProfitNoBackingExit');
