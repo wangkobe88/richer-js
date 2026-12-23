@@ -2,7 +2,7 @@
 'use strict';
 /**
  * P-20261222-0625-sellpoint-round0g-early-sellpoint 单测（零 DB 零网络）：
- *   mm_early_sellpoint（卖点精选，active:false，MM early 系，插在现有 MM early 研究类型后 / mm_early_confirm 前）
+ *   mm_early_sellpoint（卖点精选，active:true，MM early 系，插在现有 MM early 研究类型后 / mm_early_confirm 前）
  *   + FP 显式激活臂 mm_early_sellpoint_famous_sell_high（finite recentFamousSellBnb > 0.795，strict >，null/缺键 fail-open）
  * 覆盖：
  *   A. 注册表：PT318/FP172/SPT8/26 类型/位置/active:false/label/armed policy 单臂/premise 复制 early MM/assertPointTypesValid
@@ -79,7 +79,7 @@ check('A1 PT318 / FP172 / SPT8；类型数 26；MM early research 后 / confirm 
     assert.strictEqual(new Set(ids).size, 26);
 });
 check('A2 active:false / label 逐字 / armed policy 单臂（无 exempt/tpa） / premise 复制 block / 无新 FA 键', () => {
-    assert.strictEqual(T.active, false);
+    assert.strictEqual(T.active, true);
     assert.strictEqual(T.label, '做市币-早买·健康卖点回踩（混合卖主块）+异常最高市值上限+recentFamousSellBnb因子门');
     assert.deepStrictEqual(T.policy, ARMED_POLICY);
     assert.ok(!Object.prototype.hasOwnProperty.call(T.policy, 'factorCheckArmExempt'));
@@ -90,7 +90,7 @@ check('A2 active:false / label 逐字 / armed policy 单臂（无 exempt/tpa） 
     assert.strictEqual(T.premise.timeoutSec, 3);
     assert.strictEqual(T.premise.confirmGate, false);
     assert.strictEqual(T.premise.confirmCondition, R.MM_EARLY_CONFIRM_CONDITION);
-    assert.strictEqual(R.effectivePointTypeActive(null)[ID], false);
+    assert.strictEqual(R.effectivePointTypeActive(null)[ID], true);
     assert.strictEqual(R.effectivePointTypeActive({ [ID]: true })[ID], true);
     const keys = new FA({}).getFactorKeys();
     assert.ok(keys.has('peakMcapBnb') && keys.has('recentFamousSellBnb'), '复用 FA 键在场');
@@ -107,7 +107,7 @@ check('A3 assertPointTypesValid 通过；condition 校验通过；resolveGateAct
     assert.strictEqual(act.bp, 'stuffingOnly');
     assert.strictEqual(GL.gateUsage(act).fp, true);
     assert.strictEqual(GL.gateUsage(act).bp, true);
-    assert.strictEqual(typeOf('mm_early_confirm').active, true);
+    assert.strictEqual(typeOf('mm_early_confirm').active, false);
 });
 
 // ─────────── B. condition ───────────

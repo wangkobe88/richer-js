@@ -181,8 +181,8 @@ const REG = [
     assert.strictEqual(withPremise[2].active, false, 'Round0e peakcap active:false 试验期');
     assert.strictEqual(withPremise[3].active, false, 'Round0f effective_buy active:false');
     assert.strictEqual(withPremise[4].active, false, 'Round0f mm_absorption active:false');
-    assert.strictEqual(withPremise[5].active, false, 'Round0g mm_early_sellpoint active:false');
-    assert.strictEqual(withPremise[6].active, true, 'mm_early_confirm 缺省激活');
+    assert.strictEqual(withPremise[5].active, true, '2026-12-23 落定 mm_early_sellpoint active:true');
+    assert.strictEqual(withPremise[6].active, false, 'mm_early_confirm 由 mm_early_sellpoint 替代，缺省不激活');
     EP.assertRegistryPremisesValid(PTR.POINT_TYPES);
   });
 }
@@ -211,9 +211,9 @@ console.log('B. 前提表解析（resolvePremiseByType / resolveEnginePremise）
     const { PACK_DEFINITION } = require('../scripts/deploy-trading-strategy.cjs');
     assert.deepStrictEqual(EP.resolveEnginePremise(PTR.POINT_TYPES, null, PACK_DEFINITION.buyLegs), {
       enabled: true,
-      byType: { mm_early_confirm: { confirmTypeId: 'market_maker_regular_pit', timeoutMs: 3000, confirmGate: false, confirmCondition: PTR.MM_EARLY_CONFIRM_CONDITION } },
+      byType: { mm_early_sellpoint: { confirmTypeId: 'market_maker_regular_pit', timeoutMs: 3000, confirmGate: false, confirmCondition: PTR.MM_EARLY_CONFIRM_CONDITION } },
     });
-    assert.deepStrictEqual(EP.resolveEnginePremise(PTR.POINT_TYPES, { mm_early_confirm: false }, PACK_DEFINITION.buyLegs),
+    assert.deepStrictEqual(EP.resolveEnginePremise(PTR.POINT_TYPES, { mm_early_sellpoint: false }, PACK_DEFINITION.buyLegs),
       { enabled: false, byType: {} }, '实验级停用早买类型 → 不启用');
   });
 }

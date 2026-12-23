@@ -93,7 +93,7 @@ check('A3 启动防线：assertPointTypesValid 通过；recentFamousSellBnb 是 
     assert.strictEqual(BLOCK.condition, BLOCK_COND);
     assert.strictEqual(BLOCK.condition.split(' AND ').length, 17);
     assert.deepStrictEqual(BLOCK.policy, EMPTY_POLICY);
-    assert.strictEqual(typeOf('mm_early_confirm').active, true);
+    assert.strictEqual(typeOf('mm_early_confirm').active, false);
 });
 
 // ─────────── B. condition 逐字 / 边界 ───────────

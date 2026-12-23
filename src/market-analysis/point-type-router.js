@@ -1135,7 +1135,7 @@ const POINT_TYPES = [
     // 不继承 34 臂）；premise 复制 Round0c/early MM。
     {
         id: 'mm_early_sellpoint',
-        active: false,
+        active: true,
         label: '做市币-早买·健康卖点回踩（混合卖主块）+异常最高市值上限+recentFamousSellBnb因子门',
         condition: MM_EARLY_SELLPOINT_CONDITION,
         policy: {
@@ -1149,7 +1149,7 @@ const POINT_TYPES = [
     },
     {
         id: 'mm_early_confirm',
-        active: true,
+        active: false,
         label: '做市币-早买待确认-同块钱包成对买入-每块有交易-证据未齐先买-3秒内不成做市币即离场',
         // T319 续二（2026-12-15 用户「我们买入是因为它是做市币，但如果这个前提不成立了，那么确实应该快速
         // 卖出而不是一直拿着」→ 三轮引擎 A/B 四窗 Δ +1.3748 B / 去重 +1.1377 B、样本外 15.5h Δ −0.0163 B →

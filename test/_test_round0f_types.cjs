@@ -124,7 +124,7 @@ check('A3 assertPointTypesValid 通过；curBlockBuyBnb 为 FA 真键；旧 bloc
     assert.deepStrictEqual(BLOCK.policy, EMPTY_POLICY);
     assert.strictEqual(typeOf(PEAKCAP_ID).condition, BLOCK_COND + ' AND peakMcapBnb <= 50');
     assert.strictEqual(typeOf(FAMOUS_ID).condition, BLOCK_COND + ' AND recentFamousSellBnb <= 0.795');
-    assert.strictEqual(typeOf('mm_early_confirm').active, true);
+    assert.strictEqual(typeOf('mm_early_confirm').active, false);
     assert.strictEqual(typeOf('normal').condition, null);
 });
 

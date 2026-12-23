@@ -118,7 +118,7 @@ check('A3 assertPointTypesValid 通过；4 新键为 FA 真键；旧 block/famou
     assert.strictEqual(FAMOUS.condition, BLOCK_COND + ' AND recentFamousSellBnb <= 0.795');
     assert.deepStrictEqual(FAMOUS.policy, EMPTY_POLICY);
     assert.deepStrictEqual(FAMOUS.premise, BLOCK.premise);
-    assert.strictEqual(typeOf('mm_early_confirm').active, true);
+    assert.strictEqual(typeOf('mm_early_confirm').active, false);
     assert.strictEqual(typeOf('early_pullback_hold_refined').active, true);
     assert.strictEqual(typeOf('normal').condition, null);
 });
