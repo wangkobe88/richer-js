@@ -244,6 +244,11 @@ const MICRO_BUNDLE_MAX_PER_WALLET_MEDIAN_BNB = 0.08;
 //   maxSingleBuyTickBnb = 全史单笔最大买入 BNB（钱包段唯一汇合点，每 tick 恰一次；豁免判据键）。
 const SMALL_BUNDLE_BLOCK_MIN_WALLETS = 5;
 const SMALL_BUNDLE_BLOCK_MAX_PER_WALLET_AVG_BNB = 0.2;
+// P-20261223-0915-hmct-low-quality-liquidity lowQualityBuySharePct 块内金额记账粒度（micro-BNB 整数）：
+//   块级并集贡献要求 defer 乱序两段喂食与直推**逐位一致**——浮点增量累加会因到达序产生 1ulp 漂移；
+//   统一换算为 1e-6 BNB 整数（Math.round）后做整数加减（交换律/结合律精确），读点再 ÷1e6；
+//   1e-6 BNB 远低于尘线 0.001 BNB（尘 tick 由喂食方挡在 FA 之外），对 2 位小数占比无影响。
+const LQ_BUY_SHARE_BNB_SCALE = 1e6;
 // T389 做市买点帧门·买单额度同区间（单庄分仓）两键原料口径（2026-12-18 用户看 t384-w0 票 666
 //   0x8e4862f8b3659c47d323d4690426c55be5957777 信号页「所有的买入额度，基本上都在一个区间，这种单庄币的味道
 //   非常浓」）——「核心带」= 去尘买单（bnb_amount >= 0.01）中金额 >= 中位买额 × 0.5 的部分；
@@ -3618,6 +3623,50 @@ class FourMemeFactorAggregator extends EventEmitter {
         }
     }
 
+    /**
+     * P-20261223-0915-hmct-low-quality-liquidity lowQualityBuySharePct 原料（wallet 段唯一汇合点，
+     *   与 _blockBuyWalletBnbAll / _trackSmallBundle5Block 同写点；直推 / defer 乱序回推恰计一次）：
+     *   LQBuyBnb = Σ_块 [ blockQ ? blockBuyBnb : blockRosterLqBnb ]
+     *   blockQ = 块内不同买入钱包数 >= SMALL_BUNDLE_BLOCK_MIN_WALLETS(5) ∧ 块内每钱包平均买入
+     *     < SMALL_BUNDLE_BLOCK_MAX_PER_WALLET_AVG_BNB(0.2 BNB)（与 T446 同一资格重判）；
+     *   blockRosterLqBnb = 该块内属于 notorious ∪ machine ∪ sybil 大簇（模块级名单 Set，未加载/空=贡献 0）
+     *     的买入钱包累计买入 BNB；块级并集去重（blockQ 命中时该块整块只计一次）→ 块贡献是块内当前
+     *     聚合态的纯函数，任意到达序收敛。旧贡献由旧块标量算、新贡献由更新后块标量算，差量计入
+     *     state._lqBuyBnb。**调用约定：必须在 walletBnbMap.set 本笔之前调用**（_oldSize/旧 total 即旧态）。
+     */
+    _trackLowQualityBuyShareBlock(state, blockNumber, walletBnbMap, walletAddr, bnbAmount, wasInBlock) {
+        if (!state._lqBlockBnb) state._lqBlockBnb = new Map();
+        let entry = state._lqBlockBnb.get(blockNumber);
+        if (!entry) {
+            entry = { total: 0, roster: 0 }; // micro-BNB 整数标量（×LQ_BUY_SHARE_BNB_SCALE）
+            state._lqBlockBnb.set(blockNumber, entry);
+        }
+        // 资格判式与 T446 _trackSmallBundle5Block 同一口径（块内 >=5 钱包 ∧ 块均买额 <0.2 BNB），
+        // 用整数交叉相乘判严格小于（避免浮点边界抖动）：total/S < 0.2 ⇔ total < 0.2*scale*S
+        const _maxAvgMicro = SMALL_BUNDLE_BLOCK_MAX_PER_WALLET_AVG_BNB * LQ_BUY_SHARE_BNB_SCALE;
+        const _oldSize = walletBnbMap.size;
+        const _oldQ = _oldSize >= SMALL_BUNDLE_BLOCK_MIN_WALLETS && entry.total < _maxAvgMicro * _oldSize;
+        const _oldContrib = _oldQ ? entry.total : entry.roster;
+        const _amt = Math.round(bnbAmount * LQ_BUY_SHARE_BNB_SCALE);
+        entry.total += _amt;
+        if (this._isLowQualityRosterWallet(walletAddr)) entry.roster += _amt;
+        const _newSize = _oldSize + (wasInBlock ? 0 : 1);
+        const _newQ = _newSize >= SMALL_BUNDLE_BLOCK_MIN_WALLETS && entry.total < _maxAvgMicro * _newSize;
+        const _newContrib = _newQ ? entry.total : entry.roster;
+        state._lqBuyBnbScaled = (state._lqBuyBnbScaled || 0) + (_newContrib - _oldContrib);
+        state._lqBuyBnb = state._lqBuyBnbScaled / LQ_BUY_SHARE_BNB_SCALE;
+    }
+
+    /** P-20261223-0915 低质量流动性名单并集：notorious(5 址) ∪ machine(v3) ∪ sybil 大簇(主+manual)；
+     *  未加载/空集合=该集合贡献 0（fail-open 方向不拦）；名单匹配统一小写。 */
+    _isLowQualityRosterWallet(walletAddr) {
+        if (!walletAddr) return false;
+        const w = String(walletAddr).toLowerCase();
+        return !!((_notoriousWallets && _notoriousWallets.size > 0 && _notoriousWallets.has(w))
+            || (_machineWallets && _machineWallets.size > 0 && _machineWallets.has(w))
+            || (_sybilClusterWallets && _sybilClusterWallets.size > 0 && _sybilClusterWallets.has(w)));
+    }
+
     _applyWalletAggregation(state, tick, vars) {
         const walletAddr = tick.sender_address || tick.trader_address || null;
         const { isBuy, bnbAmount, tokenAmount, blockNumber } = vars;
@@ -4184,6 +4233,8 @@ class FourMemeFactorAggregator extends EventEmitter {
                         state._blockBuyWalletBnbAll.set(blockNumber, _bwb);
                     }
                     const _bwbHas = _bwb.has(walletAddr);
+                    // P-20261223-0915 lowQualityBuySharePct 原料（块级低质量买额并集增量；须在 _bwb.set 前算旧块贡献）
+                    if (bnbAmount > 0) this._trackLowQualityBuyShareBlock(state, blockNumber, _bwb, walletAddr, bnbAmount, _bwbHas);
                     _bwb.set(walletAddr, (_bwb.get(walletAddr) || 0) + bnbAmount);
                     // T446 小额多钱包买入块（同块 >=5 钱包 ∧ 块内每钱包平均买入 < 0.2 BNB）原料：
                     //   按块聚合状态重判资格、增量维护 wallet→合格块计数（任意到达序收敛）
@@ -5431,6 +5482,12 @@ class FourMemeFactorAggregator extends EventEmitter {
             _smallBundle5BlockQualified: null,
             _smallBundle5WalletBlockCount: null,
             _maxSingleBuyTickBnb: 0, // T446 全史单笔最大买入 BNB（wallet 段写点，每 tick 恰一次）
+            // P-20261223-0915-hmct-low-quality-liquidity lowQualityBuySharePct 原料：
+            //   _lqBuyBnb=块级并集低质量买入额全局标量；_lqBlockBnb=块号 → { total, roster } 两标量
+            //   （wallet 段 _applyWalletAggregation 增量维护；全史不裁、任意到达序收敛）
+            _lqBuyBnb: 0,
+            _lqBuyBnbScaled: 0, // micro-BNB 整数累加器（精确交换律 → 到达序无关逐位收敛）
+            _lqBlockBnb: new Map(),
             _buyAmountsAll: [],   // T389 买单额度同区间原料：全史买入 tick 的 BNB 金额列表（钱包段唯一汇合点
                                   //   恰计一次；只追加、读点统计与序无关 → defer 乱序回推收敛）；去尘在读点按
                                   //   BUY_AMOUNT_CORE_DUST_BNB 过滤
@@ -10364,6 +10421,12 @@ class FourMemeFactorAggregator extends EventEmitter {
             : null;
         // T446 全史单笔最大买入 BNB（4 位小数；无买单=0 有证据零值）
         const _maxSingleBuyTickBnb = parseFloat((Number(state._maxSingleBuyTickBnb) || 0).toFixed(4));
+        // P-20261223-0915-hmct-low-quality-liquidity 低质量流动性买入占比 %（先算成标量再写普通键）：
+        //   = round(100 * LQBuyBnb / totalBuyBnb, 2)；totalBuyBnb<=0 → null（无买入 fail-closed）；
+        //   名单未加载/空集合只使名单贡献 0（小额多钱包块贡献仍按公式计）。
+        const _lowQualityBuySharePct = state.totalBuyBnb > 0
+            ? parseFloat((100 * (state._lqBuyBnb || 0) / state.totalBuyBnb).toFixed(2))
+            : null;
         // T448 峰后买入流动性质量三键（先算成标量再写普通键；无峰后买单 → 两份额 null fail-open）
         const _postPeakBuyBnb = parseFloat((Number(state._postPeakBuyBnb) || 0).toFixed(4));
         const _postPeakBuyCnt = Number(state._postPeakBuyCnt) || 0;
@@ -11447,6 +11510,11 @@ class FourMemeFactorAggregator extends EventEmitter {
             // T446 全史单笔最大买入 BNB（0=无买单有证据零值）：mm_small_bundle_share_high 的豁免判据键
             //   （单笔 >= 0.5 BNB ∧ top1HolderCircPct <= 20% → 有大额参与豁免不拦）。
             maxSingleBuyTickBnb: _maxSingleBuyTickBnb,
+            // P-20261223-0915-hmct-low-quality-liquidity 低质量流动性买入占比 %：
+            //   (notorious ∪ machine ∪ sybil 大簇 ∪ 小额多钱包买入块（同块>=5 钱包 ∧ 块均买额<0.2 BNB）)
+            //   块级并集买入 BNB ÷ 全史买入 BNB ×100；totalBuyBnb<=0 → null fail-closed；
+            //   显式激活臂 hmct_low_quality_liquidity_heavy（>=66）判据源。
+            lowQualityBuySharePct: _lowQualityBuySharePct,
             // T383 做市买点帧门·连续小额多钱包捆绑块（做市买点帧门 mm_micro_bundle_streak 判据源）：
             // microBundleBlockStreak = 块号严格相邻（bn+1）的「小额多钱包块」（同块买入钱包数 ≥6 ∧ 该块每钱包
             //   买入额中位 ≤0.08 BNB）最长连续数（无块=0 有证据零值）；microBundleBlockCount = 此类块总数。

@@ -69,8 +69,8 @@ const triple = (r, id) => { const g = rowOf(r, id); return [g.hit, g.activated, 
 // ─────────── A. 注册表 ───────────
 console.log('A. 注册表');
 check('A1 PT322 / FP175 / SPT8；类型数 27；顺序不变（HHR(22)→epr_absorption(23)→EPR(24)→void(25)→normal(26)）', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT322');
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP175');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT323');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP176');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
     assert.strictEqual(R.POINT_TYPES.length, 27);
     const ids = R.POINT_TYPES.map((t) => t.id);
@@ -228,8 +228,8 @@ check('C4 注册全链：GATE_ARM_CODES 首位 wallets / 次位 peak / 三位 fa
     assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[1], ARM_PEAK);
     assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[2], ARM_FALL);
     assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(0, 3), [ARM, ARM_PEAK, ARM_FALL]);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 107);
-    assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 105);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 108);
+    assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 106);
     assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
     assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'participation');
     assert.strictEqual(FP.factorGateCategory(ARM_PEAK), 'entry');
@@ -239,7 +239,7 @@ check('C4 注册全链：GATE_ARM_CODES 首位 wallets / 次位 peak / 三位 fa
 });
 check('C5 门行形状：107 行；id/label/value(string)/line/hit/category；未传 trendFactors hit=false value 占位', () => {
     const r = FP.evaluateFactorPreBuy(cleanSnap());
-    assert.strictEqual(r.gates.length, 107);
+    assert.strictEqual(r.gates.length, 108);
     const gp = rowOf(r, ARM_PEAK);
     assert.strictEqual(typeof gp.value, 'string');
     assert.strictEqual(typeof gp.line, 'string');
@@ -447,7 +447,7 @@ check('F2 模板版本（experiment_signals.html ?v=524 / experiment_token_retur
     const h1 = fs.readFileSync(path.join(ROOT, 'src', 'web', 'templates', 'experiment_token_returns.html'), 'utf8');
     const h2 = fs.readFileSync(path.join(ROOT, 'src', 'web', 'templates', 'experiment_signals.html'), 'utf8');
     assert.ok(h1.includes('experiment_token_returns.js?v=6.25'));
-    assert.ok(h2.includes('experiment_signals.js?v=524'));
+    assert.ok(h2.includes('experiment_signals.js?v=525'));
 });
 
 console.log(`\n_test_epr_absorption_arms: ${pass} passed, ${fail} failed`);

@@ -985,6 +985,9 @@ function scenarioFactorKeys(FA, baselineKeys) {
         'peakMcapBnb', 'prevBlockSellSharePct', 'prevBlockChgPct', 'sellStreakBlocks',
         // P-20261222-0625-sellpoint-buy Round0f 新键（F1/F2 effective-buy / F2/F3 mm-absorption 判据载体）
         'curBlockBuyBnb',
+        // P-20261223-0915-hmct-low-quality-liquidity 新键（notorious∪machine∪sybil 大簇 ∪ 小额多钱包块
+        // 块级并集买入 BNB ÷ 全史买入 BNB ×100；显式激活臂 hmct_low_quality_liquidity_heavy 判据载体）
+        'lowQualityBuySharePct',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删
