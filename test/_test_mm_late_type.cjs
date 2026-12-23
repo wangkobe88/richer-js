@@ -312,7 +312,7 @@ check('A6 子集快速路径（buildTriggerFactorMap）六新键逐键等于全�
 console.log('B. 注册表条目与判据真值表');
 check('B1 注册表条目：PT217 / active:true 缺省激活 / label / condition ≡ 草案 / policy 全豁+塞单门（两臂）/ 排位紧跟 mm_early_confirm', () => {
     assert.ok(LATE, 'market_maker_late_pit 缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT322');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT323');
     assert.strictEqual(LATE.active, true, 'T363 续五落定：缺省激活');
     assert.strictEqual(LATE.label, '做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑');
     assert.strictEqual(LATE.condition, LATE_COND);
@@ -522,7 +522,7 @@ check('C2 ★红线 14：P31 age 子句区间 = {minAgeMinutes: 2, maxAgeMinutes
 console.log('D. 做市类型清单四类与卖侧/回补条件同步');
 check('D1 清单（T440 按当前在役做市系 6 类重列，含后段做市）；marketMakerBuyTypeCondition / not 文本含后段做市', () => {
     assert.deepStrictEqual([...MM.MARKET_MAKER_BUY_TYPES],
-        ['market_maker_rhythm_pit', 'mm_early_organic_momentum', 'high_momentum_cool_turnover', 'market_maker_regular_pit', 'mm_early_confirm', 'mm_early_sellpoint_block', 'market_maker_late_pit', 'mm_early_sellpoint_famous', 'mm_early_sellpoint_peakcap', 'mm_early_sellpoint_effective_buy', 'mm_early_absorption_rebound', 'mm_early_sellpoint']);
+        ['market_maker_rhythm_pit', 'mm_early_organic_momentum', 'high_momentum_cool_turnover', 'market_maker_regular_pit', 'mm_early_confirm', 'mm_early_sellpoint_block', 'market_maker_late_pit', 'mm_early_sellpoint_famous', 'mm_early_sellpoint_peakcap', 'mm_early_sellpoint_effective_buy', 'mm_early_absorption_rebound', 'mm_early_sellpoint', 'mm_early_organic_absorption']);
     assert.ok(MM.isMarketMakerBuyType(LATE_ID));
     const pos = MM.marketMakerBuyTypeCondition();
     const neg = MM.notMarketMakerBuyTypeCondition();

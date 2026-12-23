@@ -43,13 +43,14 @@ const REGULAR = R.POINT_TYPES.find((t) => t.id === 'market_maker_regular_pit');
 const IDS = R.POINT_TYPES.map((t) => t.id);
 
 console.log(`A. 注册表（${R.POINT_TYPE_VERSION}）`);
-ok(R.POINT_TYPE_VERSION === 'PT322', 'A1 版本 PT280');
+ok(R.POINT_TYPE_VERSION === 'PT323', 'A1 版本 PT280');
 ok(!!RHYTHM && !!LOW && LOW.active === false && RHYTHM.active === true, 'A2 rhythm 缺省 active:true；T410 起 low active:false 留档不激活');
 ok(IDS.indexOf(LOW.id) === IDS.indexOf(RHYTHM.id) + 1
     && IDS.indexOf('mm_early_organic_momentum') === IDS.indexOf(LOW.id) + 1
     && IDS.indexOf('high_momentum_cool_turnover') === IDS.indexOf('mm_early_organic_momentum') + 1
-    && IDS.indexOf(REGULAR.id) === IDS.indexOf('high_momentum_cool_turnover') + 1,
-    'A3 排位 rhythm → low → T429 新类型 A/B → regular');
+    && IDS.indexOf('mm_early_organic_absorption') === IDS.indexOf('high_momentum_cool_turnover') + 1
+    && IDS.indexOf(REGULAR.id) === IDS.indexOf('mm_early_organic_absorption') + 1,
+    'A3 排位 rhythm → low → T429 新类型 A/B → mm_early_organic_absorption → regular');
 ok(R.effectivePointTypeActive(null)['market_maker_low_pit'] === false
     && R.effectivePointTypeActive({ market_maker_low_pit: true })['market_maker_low_pit'] === true,
     'A4 effectivePointTypeActive(null) 缺省不激活低位臂；实验级显式覆盖可再启用');

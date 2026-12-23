@@ -985,6 +985,8 @@ function scenarioFactorKeys(FA, baselineKeys) {
         'peakMcapBnb', 'prevBlockSellSharePct', 'prevBlockChgPct', 'sellStreakBlocks',
         // P-20261222-0625-sellpoint-buy Round0f 新键（F1/F2 effective-buy / F2/F3 mm-absorption 判据载体）
         'curBlockBuyBnb',
+        // P-20261223-0927-mm-early-organic-absorption 形状记忆键（organic 14 子句最近一次满足距 now 秒数）
+        'secSinceOrganicShape',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删

@@ -43,6 +43,8 @@ const MARKET_MAKER_BUY_TYPES = Object.freeze([
     'mm_early_absorption_rebound',
     // Round0g：卖点精选（MM early 系；11→12）
     'mm_early_sellpoint',
+    // P-20261223-0927-mm-early-organic-absorption：强动承接（organic 形状记忆+卖块释放后承接；12→13）
+    'mm_early_organic_absorption',
 ]);
 const MARKET_MAKER_BUY_TYPE_SET = new Set(MARKET_MAKER_BUY_TYPES);
 

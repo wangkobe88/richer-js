@@ -88,7 +88,7 @@ const STALL_LEG_CONDITION = buildStallLegConditionSparseHold();
 //   - 低市值（>= 6 且 < 8.1）：不设强度线（原低/地板门不激活）。
 // 非下跌腿（如高点回撤锁利）不引用 fallLegSec 子串、condition 零改动。
 const { SELL_CAP_LINES } = require('../src/market-analysis/sell-point-type-router');
-const { EARLY_PULLBACK_HOLD_REFINED_CONDITION, EPR_ABSORPTION_CONDITION, MM_EARLY_SELLPOINT_BLOCK_CONDITION, MM_EARLY_SELLPOINT_FAMOUS_CONDITION, MM_EARLY_SELLPOINT_PEAKCAP_CONDITION, MM_EARLY_SELLPOINT_EFFECTIVE_BUY_CONDITION, MM_EARLY_ABSORPTION_REBOUND_CONDITION, EARLY_SELL_ABSORPTION_REBOUND_CONDITION, MM_EARLY_SELLPOINT_CONDITION } = require('../src/market-analysis/point-type-router');
+const { EARLY_PULLBACK_HOLD_REFINED_CONDITION, EPR_ABSORPTION_CONDITION, MM_EARLY_ORGANIC_ABSORPTION_CONDITION, MM_EARLY_SELLPOINT_BLOCK_CONDITION, MM_EARLY_SELLPOINT_FAMOUS_CONDITION, MM_EARLY_SELLPOINT_PEAKCAP_CONDITION, MM_EARLY_SELLPOINT_EFFECTIVE_BUY_CONDITION, MM_EARLY_ABSORPTION_REBOUND_CONDITION, EARLY_SELL_ABSORPTION_REBOUND_CONDITION, MM_EARLY_SELLPOINT_CONDITION } = require('../src/market-analysis/point-type-router');
 // Boss 落定 B（2026-12-22）：P34 repeat 回补腿 condition = P33 12 子句逐字同文 + rebought/boughtByPointType guards
 const EARLY_PULLBACK_REPEAT_CONDITION = EARLY_PULLBACK_HOLD_REFINED_CONDITION + " AND rebought IS NULL AND boughtByPointType != 'early_pullback_hold_refined'";
 const { marketMakerBuyTypeCondition, notMarketMakerBuyTypeCondition } = require('../src/market-analysis/market-maker-types');
@@ -883,6 +883,55 @@ PACK_DEFINITION.sellLegs.push(JSON.parse(JSON.stringify(ENTRY_SMALL_SELL_BUNDLE_
 //   普通卖腿，受卖出门层管辖（无签名豁免）；主包 definition 变化 → 部署后 trading-standard-v1 v182→v183（PT303/FP161/SPT8 不变，零新 FA 键）
 PACK_DEFINITION.sellLegs.push(JSON.parse(JSON.stringify(HIGH_PROFIT_NO_BACKING_EXIT_SELL_LEG)));
 
+// ── P-20261223-0927-mm-early-organic-absorption：临时 A/B 包 trt 专用 P24 新买腿 ──
+// 被备方案（skeptic requiredChanges #4 / 提案 backup）：单包双 P24 会在 signals 页腿物化 / disabledLegs
+// 审计（仅按 priority 过滤）产生歧义——故 A/B 采用「trt 专用包 P24 替换为 new 类型/条件 + ctl 用基线包 v184」，
+// 保持单变量语义（treatment 相对 ctl 仅 organic=false + new=true；MM 卖腿条件按 13 型清单重新生成，
+// ctl 无新类型持仓 → 新增 OR 子句零行为变化）。PACK_DEFINITION 本体维持主包 21 买腿形状不动（不部署主包）。
+// 新腿字段与 v184 organic P24 逐项一致：priority 24 / buyPhase first / cards 4 / maxExecutions null /
+// signalGate {maxTriggers:3, recheckCondition:null, fpRetry:0, bpPassLevels:['good','neutral'], triggerCooldownSec:3}；
+// condition 与注册表常量 MM_EARLY_ORGANIC_ABSORPTION_CONDITION 逐字同文（两层同文）。
+const MM_EARLY_ORGANIC_ABSORPTION_BUY_LEG = {
+  action: 'buy',
+  priority: 24,
+  pointType: 'mm_early_organic_absorption',
+  condition: MM_EARLY_ORGANIC_ABSORPTION_CONDITION,
+  maxExecutions: null,
+  buyPhase: 'first',
+  signalGate: {
+    maxTriggers: 3,
+    recheckCondition: null,
+    fpRetry: 0,
+    bpPassLevels: [
+      'good',
+      'neutral',
+    ],
+    triggerCooldownSec: 3,
+  },
+  description: '做市币-早买·多渠道强动能·卖块释放后承接帧（P-20261223-0927-mm-early-organic-absorption；PT323/FP176/SPT8）。'
+    + 'pointType=mm_early_organic_absorption（强动承接）：organic 形状记忆 30s（新 FA 键 secSinceOrganicShape <= 30=最近 30s 曾满足 mm_early_organic_momentum 全 14 子句）'
+    + ' + 连续卖主块释放（sellStreakBlocks >= 1） + 承接块确认（curBlockTotalBnb >= 0.3 ∧ curBlockSellSharePct <= 70 ∧ curBlockSellBundleDump == 0）'
+    + ' = 6 纯 AND / 0 OR；condition 与注册表常量 MM_EARLY_ORGANIC_ABSORPTION_CONDITION 逐字同文。'
+    + 'switch 单变量臂：treatment 相对 ctl 仅 organic=false + new=true（HMCT 不变）；priority 24=原 organic 槽位（<26 regular / <29 confirm）；'
+    + '临时 A/B 包 trt 专用（P24 替换本腿）+ ctl 用基线包 trading-standard-v1 v184；active:false 试验期；主包 v184 不动不部署。',
+  cards: 4,
+};
+
+/**
+ * P-20261223-0927-mm-early-organic-absorption：构造 182 DB 临时 A/B 包（trt 专用）definition。
+ * 基底 = 本脚本 PACK_DEFINITION（主包 21 买腿形状；sellLegs 已按更新后 13 型 MARKET_MAKER_BUY_TYPES
+ * 重新生成所有 MM 相关腿条件——P22/P23 回补、mmShapeBreak、下跌止损 A/B/F 做市止损分支、hardStopLoss
+ * 排除 NOT_MM、mmBreakdownExit 等）；把 P24 organic 买腿原位替换为 MM_EARLY_ORGANIC_ABSORPTION_BUY_LEG
+ * （21 买/40 卖，其余买腿与全部非 MM 卖腿逐字同 v184）。不写库——182 侧 create 后 readback 断言。
+ */
+function buildOrganicAbsorptionAbDefinition() {
+  const def = JSON.parse(JSON.stringify(PACK_DEFINITION));
+  const idx = def.buyLegs.findIndex((l) => l && l.priority === 24 && l.pointType === 'mm_early_organic_momentum');
+  if (idx < 0) throw new Error('PACK_DEFINITION 找不到 P24 mm_early_organic_momentum 买腿');
+  def.buyLegs[idx] = JSON.parse(JSON.stringify(MM_EARLY_ORGANIC_ABSORPTION_BUY_LEG));
+  return def;
+}
+
 async function main() {
   const { validatePack } = require('../src/web/services/StrategyLibraryService');
   const check = validatePack(PACK_DEFINITION);
@@ -953,4 +1002,4 @@ async function main() {
 if (require.main === module) {
   main().then(() => process.exit(0)).catch((e) => { console.error('FATAL', e && e.stack || e); process.exit(1); });
 }
-module.exports = { ENTRY_NAME, PACK_DEFINITION, DOWNTREND_STOP_A_LEGS, DOWNTREND_STOP_B_LEGS, DOWNTREND_STOP_F_LEGS };
+module.exports = { ENTRY_NAME, PACK_DEFINITION, DOWNTREND_STOP_A_LEGS, DOWNTREND_STOP_B_LEGS, DOWNTREND_STOP_F_LEGS, MM_EARLY_ORGANIC_ABSORPTION_BUY_LEG, buildOrganicAbsorptionAbDefinition };

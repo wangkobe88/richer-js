@@ -65,7 +65,7 @@ check('A1 类型存在 / active:false / label 逐字 / 版本 PT322·FP175·SPT8
     assert.ok(TYPE, '注册表缺 mm_early_sellpoint_block');
     assert.strictEqual(TYPE.active, false);
     assert.strictEqual(TYPE.label, '做市币-早买·健康卖点回踩：早买底形 + 略大下跌卖块完成后入场（买在卖点而非买点）');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT322');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT323');
     assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP175');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
 });
@@ -107,8 +107,8 @@ check('A3 policy = Round0b 空 FP 臂诊断臂（factorCheckArmActivate=[] ∧ s
 });
 check('A4 排位：mm_early_confirm 紧前（index 12）；Round0d 卖点派发插在 12 后（index 13）；Round0e 卖点峰限 index 14；mm_early_confirm index 15；总数 23；normal 仍末位；id 唯一', () => {
     const ids = R.POINT_TYPES.map((t) => t.id);
-    assert.strictEqual(R.POINT_TYPES.length, 27);
-    assert.strictEqual(ids.indexOf(ID), 12);
+    assert.strictEqual(R.POINT_TYPES.length, 28);
+    assert.strictEqual(ids.indexOf(ID), 13);
     assert.strictEqual(ids[ids.indexOf(ID) - 1], 'market_maker_regular_pit');
     assert.strictEqual(ids[ids.indexOf(ID) + 1], 'mm_early_sellpoint_famous');
     assert.strictEqual(ids[ids.indexOf('mm_early_sellpoint_famous') + 1], 'mm_early_sellpoint_peakcap');
@@ -116,7 +116,7 @@ check('A4 排位：mm_early_confirm 紧前（index 12）；Round0d 卖点派发�
     assert.strictEqual(ids[ids.indexOf('mm_early_sellpoint_effective_buy') + 1], 'mm_early_absorption_rebound');
     assert.strictEqual(ids[ids.indexOf('mm_early_absorption_rebound') + 1], 'mm_early_sellpoint');
     assert.strictEqual(ids[ids.indexOf('mm_early_sellpoint') + 1], 'mm_early_confirm');
-    assert.strictEqual(ids.indexOf('mm_early_confirm'), 18);
+    assert.strictEqual(ids.indexOf('mm_early_confirm'), 19);
     assert.strictEqual(ids[ids.length - 1], 'normal');
     assert.strictEqual(new Set(ids).size, ids.length);
     assert.strictEqual(R.effectivePointTypeActive(null)[ID], false, '注册表缺省不激活');
@@ -246,7 +246,7 @@ check('D1 新腿 age 区间 = {minAgeMinutes: 4/60}（无上界）；首回合�
 // ─────────── E. 做市清单同步 / 卖侧等价 ───────────
 console.log('E. 做市类型清单同步与卖侧等价');
 check('E1 MARKET_MAKER_BUY_TYPES 6→7→8→9（Round0d 卖点派发 + Round0e 卖点峰限）；生成文本含新类型', () => {
-    const EXPECTED = ['market_maker_rhythm_pit', 'mm_early_organic_momentum', 'high_momentum_cool_turnover', 'market_maker_regular_pit', 'mm_early_confirm', ID, 'market_maker_late_pit', 'mm_early_sellpoint_famous', 'mm_early_sellpoint_peakcap', 'mm_early_sellpoint_effective_buy', 'mm_early_absorption_rebound', 'mm_early_sellpoint'];
+    const EXPECTED = ['market_maker_rhythm_pit', 'mm_early_organic_momentum', 'high_momentum_cool_turnover', 'market_maker_regular_pit', 'mm_early_confirm', ID, 'market_maker_late_pit', 'mm_early_sellpoint_famous', 'mm_early_sellpoint_peakcap', 'mm_early_sellpoint_effective_buy', 'mm_early_absorption_rebound', 'mm_early_sellpoint', 'mm_early_organic_absorption'];
     assert.deepStrictEqual([...MM.MARKET_MAKER_BUY_TYPES], EXPECTED);
     assert.ok(Object.isFrozen(MM.MARKET_MAKER_BUY_TYPES));
     assert.strictEqual(MM.isMarketMakerBuyType(ID), true);
@@ -318,7 +318,7 @@ check('F1 POINT_TYPE_SHORT[id] = 卖点早买（≤4 全角宽、无拉丁、唯
     const names = [...js.matchAll(/^\s*[A-Za-z_][A-Za-z0-9_]*:\s*'([^']+)',/gm)].map((x) => x[1]);
     assert.strictEqual(names.filter((x) => x === '卖点早买').length, 1, '短名唯一');
     const html = fs.readFileSync(path.join(ROOT, 'src', 'web', 'templates', 'experiment_token_returns.html'), 'utf8');
-    assert.ok(html.includes('experiment_token_returns.js?v=6.25'), '模板脚本版本须 bump 到 6.20');
+    assert.ok(html.includes('experiment_token_returns.js?v=6.26'), '模板脚本版本须 bump 到 6.20');
     assert.ok(!html.includes('experiment_token_returns.js?v=6.18'));
 });
 
@@ -335,7 +335,7 @@ const ACTIVE_REPLACE = { ...ACTIVE_CONTROL, mm_early_confirm: false, [ID]: true 
 const ACTIVE_INCREMENTAL = { ...ACTIVE_CONTROL, [ID]: true };
 check('G1 三张激活表写全 23 键（high_hold_retail=true / normal=true / 新类型显式）；替换差 2 键、增量差 1 键', () => {
     for (const [name, tbl] of [['control', ACTIVE_CONTROL], ['replace', ACTIVE_REPLACE], ['incremental', ACTIVE_INCREMENTAL]]) {
-        assert.strictEqual(Object.keys(tbl).length, 27, `${name} 须写全 27 键`);
+        assert.strictEqual(Object.keys(tbl).length, 28, `${name} 须写全 27 键`);
         assert.deepStrictEqual(Object.keys(tbl).sort(), R.POINT_TYPES.map((t) => t.id).sort());
         assert.strictEqual(tbl.normal, true);
         assert.strictEqual(tbl.high_hold_retail, true, 'A/B 基线 9 类含 high_hold_retail（注册表 false 但显式 true）');
@@ -358,7 +358,7 @@ check('G2 分类阶梯：卖点帧 control→mm_early_confirm；incremental/repl
     assert.strictEqual(rCtl.type, 'mm_early_confirm');
     assert.strictEqual(rInc.type, ID);
     assert.strictEqual(rRep.type, ID);
-    assert.strictEqual(rInc.version, 'PT322');
+    assert.strictEqual(rInc.version, 'PT323');
     assert.strictEqual(rInc.policy, TYPE.policy);
     for (const k of NEW_KEYS) assert.strictEqual(rInc.snapshot[k], GOOD[k]);
     const noSellpoint = { ...GOOD, curBlockChgPct: -1 };

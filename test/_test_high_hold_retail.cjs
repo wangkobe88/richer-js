@@ -239,7 +239,7 @@ check('B1 条目存在 / active:false / label / 判据全文 / policy 全豁免+
   });
 });
 check('B2 版本 PT175（PT169=本臂名单参与子句；PT171=T319 续二 mm_early_confirm；PT175=删 T315/T321 休眠类型）+ assertPointTypesValid 过 FA 真键集', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT322');
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT323');
   assertPointTypesValid([...mkFA().getFactorKeys()]);
 });
 
@@ -267,7 +267,7 @@ check('C1 排位：mm_early_confirm（T319 续二）→ unfired_low_activity →
   assert.strictEqual(ids[idx + 3], 'early_sell_absorption_rebound');
   assert.strictEqual(ids[idx + 4], 'normal');
   assert.strictEqual(ids[ids.length - (1)], 'normal');
-  assert.strictEqual(POINT_TYPES.length, 27); // T429 + T447 + 卖点早买/famous/peakcap/effective_buy/mm_absorption/void（不影响本类型相对排位）
+  assert.strictEqual(POINT_TYPES.length, 28); // T429 + T447 + 卖点早买/famous/peakcap/effective_buy/mm_absorption/void（不影响本类型相对排位）
 });
 check('C2 缺省有效阶梯不含本类型（对既有活跃类型零行为变化）', () => {
   const eff = effectivePointTypeActive(null);
