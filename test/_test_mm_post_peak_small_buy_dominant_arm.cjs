@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// T448 做市买点帧门·峰后流动性枯竭且峰后买单小额主导臂 mm_post_peak_small_buy_dominant（FP175 / PT322）零 DB 零网络单测
+// T448 做市买点帧门·峰后流动性枯竭且峰后买单小额主导臂 mm_post_peak_small_buy_dominant（FP176 / PT323）零 DB 零网络单测
 //
 // 用户原话（2026-12-21，实盘 59090132 票 躺 0xca58…7777「上涨到最高点后买入衰竭」）：
 //   「除了 postPeakLiqPct 之外，也辨别一下高点之后买入流动性的质量，小额买入/小额捆绑买入，在峰后占比如果很大，
@@ -89,17 +89,17 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...eng
 
 console.log('A. 纯函数真值表 + 版本与注册');
 const arm = FP.armMmPostPeakSmallBuyDominant;
-check('A1 版本 FP175 / PT322；常量 27 / 20 / 70；注册：显式激活臂集倒数第二（C1 epr_gmgn_crowd_high 末位）、门码 [本臂]、门码总数 93、类别=点位形态', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP175');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT322');
+check('A1 版本 FP176 / PT323；常量 27 / 20 / 70；注册：显式激活臂集倒数第二（C1 epr_gmgn_crowd_high 末位）、门码 [本臂]、门码总数 93、类别=点位形态', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP176');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT323');
   assert.strictEqual(FP.MM_POST_PEAK_SMALL_BUY_DOMINANT_MAX_LIQ_PCT, 27);
   assert.strictEqual(FP.MM_POST_PEAK_SMALL_BUY_DOMINANT_MIN_BNB_SHARE_PCT, 20);
   assert.strictEqual(FP.MM_POST_PEAK_SMALL_BUY_DOMINANT_MIN_CNT_SHARE_PCT, 70);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(11))[0], ARM);
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(12))[0], ARM);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 107);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(11))[0], ARM);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 108);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-(12))[0], ARM);
   assert.strictEqual(FP.factorGateCategory(ARM), 'entry');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'entry');
 });
@@ -238,7 +238,7 @@ check('B7 getFactorKeys 探针含三键 / FactorBuilder 透传 / ConditionEvalua
 console.log('C. 激活范围 / 真实门层分派');
 check('C1 ★激活面 = 做市系六类型 + 停用 low_pit 同组（共 7 类型，每类型本臂末位）；其余类型不激活', () => {
   const on = R.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((t) => t.id);
-  assert.deepStrictEqual([...on].sort(), [...MM_TYPES].filter((id) => id !== 'mm_early_sellpoint_block').sort(), 'PT322：卖点早买空 FP 臂不激活本臂');
+  assert.deepStrictEqual([...on].sort(), [...MM_TYPES].filter((id) => id !== 'mm_early_sellpoint_block').sort(), 'PT323：卖点早买空 FP 臂不激活本臂');
   assert.deepStrictEqual(pol('mm_early_sellpoint_block').factorCheckArmActivate, []);
   for (const id of MM_TYPES) {
     if (id === 'mm_early_sellpoint_block') continue;
@@ -253,6 +253,11 @@ check('C1 ★激活面 = 做市系六类型 + 停用 low_pit 同组（共 7 类�
       assert.strictEqual(list[list.length - 2], 'hmct_sybil_cluster_thin', `${id} 倒数第二=hmct-sybil-thin`);
       assert.strictEqual(list[list.length - 1], 'hmct_chg30_overextended', `${id} 末位=hmct-chg30-overextended`);
       assert.strictEqual(list[list.length - 4], 'mm_small_bundle_share_high', `${id} 本臂紧随 T446`);
+    } else if (id === 'mm_early_organic_momentum') {
+      // P-20261223-1023：organic policy 末位追加 mm_early_first_block_supply_high，本臂退居倒数第二
+      assert.strictEqual(list[list.length - 1], 'mm_early_first_block_supply_high', `${id} 末位=first-block-supply-high`);
+      assert.strictEqual(list[list.length - 2], ARM, `${id} 本臂倒数第二`);
+      assert.strictEqual(list[list.length - 3], 'mm_small_bundle_share_high', `${id} 本臂紧随 T446`);
     } else {
       assert.strictEqual(list[list.length - 1], ARM, `${id} 本臂末位`);
       assert.strictEqual(list[list.length - 2], 'mm_small_bundle_share_high', `${id} 本臂紧随 T446`);
@@ -285,7 +290,7 @@ check('C2 ★真门层分派（organic 真 policy）：命中 → 拒 reason=ARM
 });
 check('C3 其余做市类型经各自 policy 也拦；非做市类型不激活；常态（无 allow）只展示不拦', () => {
   for (const id of MM_TYPES) {
-    if (id === 'mm_early_sellpoint_block') continue; // PT322 空 FP 臂：不激活本臂
+    if (id === 'mm_early_sellpoint_block') continue; // PT323 空 FP 臂：不激活本臂
     const r = viaReg(pol(id), { [K_PL]: 20, [K_SB]: 100, [K_SC]: 100 });
     assert.strictEqual(r.reason, ARM, id);
   }
@@ -334,7 +339,7 @@ check('D3 接线源码锁：FA 常量/状态/写点/读点/普通键/静态挂�
   assert.ok(fa.includes('postPeakSmallBuyShareCntPct: _postPeakSmallBuyShareCntPct,'));
   assert.ok(fa.includes('FourMemeFactorAggregator.POST_PEAK_SMALL_BUY_LINES = Object.freeze({'));
   const fp = fs.readFileSync(path.join(__dirname, '..', 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP175';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP176';"));
   assert.ok(fp.includes('const MM_POST_PEAK_SMALL_BUY_DOMINANT_MAX_LIQ_PCT = 27;'));
   assert.ok(fp.includes('const MM_POST_PEAK_SMALL_BUY_DOMINANT_MIN_BNB_SHARE_PCT = 20;'));
   assert.ok(fp.includes('const MM_POST_PEAK_SMALL_BUY_DOMINANT_MIN_CNT_SHARE_PCT = 70;'));
@@ -342,11 +347,11 @@ check('D3 接线源码锁：FA 常量/状态/写点/读点/普通键/静态挂�
   assert.ok(fp.includes("id: 'mm_post_peak_small_buy_dominant', label: '点位形态·峰后流动性枯竭且峰后买单小额主导',"));
   assert.ok(fp.includes("mm_post_peak_small_buy_dominant: 'entry'") && fp.includes("mm_post_peak_small_buy_dominant: ['mm_post_peak_small_buy_dominant']"));
   assert.ok(fp.includes('...mmEarlyHugeBlockBuyCode, ...mmSmallBundleShareHighCode, ...mmPostPeakSmallBuyDominantCode, ...eprGmgnCrowdHighCode, ...eprLaunchBelow140Code, ...eprLaunchAbove240Code, ...eprLifetimeVolumeHighCode, ...eprFirstBlockPumpCode, ...mmRegLaunchBundleClusterDomCode, ...highHoldLaunchBigBuyThinCode, ...highHoldRiseConcentrationLowCode, ...hmctSybilClusterThinCode, ...hmctChg30OverextendedCode];'), 'onlyHits 接线');
-  assert.ok(fp.includes('mmEarlyHugeBlockBuy, mmSmallBundleShareHigh, mmPostPeakSmallBuyDominant, eprGmgnCrowdHigh, eprLaunchBelow140, eprLaunchAbove240, eprLifetimeVolumeHigh, eprFirstBlockPump, mmRegLaunchBundleClusterDom, highHoldLaunchBigBuyThin, highHoldRiseConcentrationLow, hmctSybilClusterThin, hmctChg30Overextended, holderTrendLoss,'), 'buildFactorGates 接线');
+  assert.ok(fp.includes('mmEarlyHugeBlockBuy, mmSmallBundleShareHigh, mmPostPeakSmallBuyDominant, eprGmgnCrowdHigh, eprLaunchBelow140, eprLaunchAbove240, eprLifetimeVolumeHigh, eprFirstBlockPump, mmRegLaunchBundleClusterDom, highHoldLaunchBigBuyThin, highHoldRiseConcentrationLow, hmctSybilClusterThin, hmctChg30Overextended, mmEarlyFirstBlockSupplyHigh, holderTrendLoss,'), 'buildFactorGates 接线');
   assert.ok(fp.includes('MM_POST_PEAK_SMALL_BUY_DOMINANT_MAX_LIQ_PCT, MM_POST_PEAK_SMALL_BUY_DOMINANT_MIN_BNB_SHARE_PCT, MM_POST_PEAK_SMALL_BUY_DOMINANT_MIN_CNT_SHARE_PCT, armMmPostPeakSmallBuyDominant,'), '导出');
   const rsrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT322';/.test(rsrc));
-  assert.strictEqual((rsrc.match(/'mm_post_peak_small_buy_dominant'/g) || []).length, 7, '注册表做市系七类型各 1 处（含停用 low_pit；PT322 卖点早买空 FP 臂）');
+  assert.ok(/const POINT_TYPE_VERSION = 'PT323';/.test(rsrc));
+  assert.strictEqual((rsrc.match(/'mm_post_peak_small_buy_dominant'/g) || []).length, 7, '注册表做市系七类型各 1 处（含停用 low_pit；PT323 卖点早买空 FP 臂）');
 });
 
 console.log(`\n做市买点帧门·峰后流动性枯竭且峰后买单小额主导（T448）单测：${pass} 通过，${fail} 失败`);

@@ -281,6 +281,7 @@ const FACTOR_GATE_CATEGORY_BY_ID = {
   epr_abs_mcap_from_peak_high: 'entry', // P-20261223-0157 epr_absorption 显式激活臂·距峰值回撤过深（finite mcapFromPeakPct >= 40；点位形态；显式激活，仅 epr_absorption）
   epr_abs_fall_stale: 'entry', // P-20261223-0157 epr_absorption 显式激活臂·下跌腿已持续过久（finite fallLegSec >= 9；点位形态；显式激活，仅 epr_absorption）
   mm_early_fall_leg_stale: 'entry', // P-20261223-0625 Round0h mm_early_fall_leg_stale（fallLegSec >= 0.55；点位形态；显式激活，仅 mm_early_sellpoint）
+  mm_early_first_block_supply_high: 'participation', // P-20261223-1023 QCAT 显式激活臂·早买首块买入占总供应过高（firstBlockBuySupplyPct >= 14.5；参与结构；显式激活，仅 mm_early_organic_momentum）
   mm_early_sellpoint_famous_sell_high: 'dumping', // P-20261222-0625 Round0g 卖点近期 famous 派发过高（finite recentFamousSellBnb > 0.795；砸盘出货；显式激活，仅 mm_early_sellpoint）
   high_hold_launch_big_buy_thin: 'participation', // P-20261222-0400 高点站住臂·开盘大买单薄弱（仅 high_hold_retail 激活；launchBigBuyBnb<=1.01；FP163）
   stall_restart: 'pathway',

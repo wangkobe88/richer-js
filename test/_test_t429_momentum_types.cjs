@@ -62,7 +62,7 @@ const ev = new ConditionEvaluator();
 
 console.log(`A. 注册表（${R.POINT_TYPE_VERSION}）`);
 check('A1 版本 PT292；两类型在场、PT287 起 active:true 缺省激活；排位 low → A → B → regular；normal 仍末位', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT322');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT323');
     assert.ok(TYPE_A && TYPE_B);
     assert.strictEqual(TYPE_A.active, true);
     assert.strictEqual(TYPE_B.active, true);
@@ -83,7 +83,7 @@ check('A2 label/判据逐字：A = 底形状 ∧ gmgnRouterBuySharePct <= 60 ∧
 });
 check('A3 policy：全豁 + 塞单门 + 十条保护臂（A；T445 起 +mm_early_huge_block_buy）/ 十三条（B 追加 dev_unwound / T446 / T448 / P-20261222-0400 hmct_chg30_overextended）', () => {
     const expA = {
-        factorCheckArms: 'skip', factorCheckArmActivate: [...PROTECT_ARMS, 'mm_early_huge_block_buy', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant'],
+        factorCheckArms: 'skip', factorCheckArmActivate: [...PROTECT_ARMS, 'mm_early_huge_block_buy', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant', 'mm_early_first_block_supply_high'],
         actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly',
     };
     assert.deepStrictEqual(TYPE_A.policy, expA);
@@ -172,7 +172,7 @@ check('C3 同开 A+B：B 帧归 B；同时满足 A/B 的帧 A 先认领（排位
     assert.strictEqual(rB.policy, TYPE_B.policy);
     assert.strictEqual(rBoth.type, ID_A);
     assert.strictEqual(rBoth.policy, TYPE_A.policy);
-    assert.strictEqual(rBoth.version, 'PT322');
+    assert.strictEqual(rBoth.version, 'PT323');
 });
 check('C4 只激活 normal：两帧一律落 normal（不泄漏给新类型）', () => {
     const eff = Object.fromEntries(IDS.map((id) => [id, id === 'normal']));
