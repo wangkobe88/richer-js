@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// 2026-12-21 实验 Case 立门·早买巨块买单臂 mm_early_huge_block_buy（FP172 / PT318）
+// 2026-12-21 实验 Case 立门·早买巨块买单臂 mm_early_huge_block_buy（FP172 / PT319）
 // 案源：实盘实验 9dab9702 票 ViceCity 0x3c209418…7777（flap，PT290/FP149，09:23:50.55Z P24 organic 买 0.2B）——
 //   买点前 1.6s block 140616317 买入 2.6247 B（4 钱包，单笔 1.98B）把价顶到 +241% launch 高位；fire 后 2s 见顶回落，
 //   profitLockExit fire 口径 −28.08%（实盘 −34.72%）。用户「不是 1 个 BNB 出头，是 2.6 个，立一个 2 为阈值的门，或者更高」。
@@ -137,9 +137,9 @@ check('A3 探针含既有键 maxBlockBuyBnb（零新增 FA 键）', () => {
 });
 
 console.log('B. 版本/注册/激活面（A/B 处理臂=organic 末位）');
-check('B1 版本 FP172 / PT318；常量 2.42；显式激活臂第 90 位、门码倒数第四、类别=entry；门码 96 / 显式 94', () => {
+check('B1 版本 FP172 / PT319；常量 2.42；显式激活臂第 90 位、门码倒数第四、类别=entry；门码 96 / 显式 94', () => {
     assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP172');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT318');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT319');
     assert.strictEqual(FP.MM_EARLY_HUGE_BLOCK_BUY_MIN_BNB, 2.42);
     assert.deepStrictEqual(FP.MM_EARLY_HUGE_BLOCK_BUY_EXEMPT, { minBlockLiquidityMedBnb: 0.83, maxBlockLiquidityCv: 0.72 });
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
@@ -213,7 +213,7 @@ check('C2 信号页类别镜像 + 模板 ?v=516 + 源码接线锁 + 触发层/�
     assert.ok(fp.includes("mm_early_huge_block_buy: ['mm_early_huge_block_buy'],"));
     assert.ok(fp.includes("id: 'mm_early_huge_block_buy', label: '点位形态·早买巨块买单拉盘',"));
     const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-    assert.ok(/const POINT_TYPE_VERSION = 'PT318';/.test(rsrc));
+    assert.ok(/const POINT_TYPE_VERSION = 'PT319';/.test(rsrc));
     assert.ok(rsrc.includes("'mm_holder_stall', 'mm_holder_recent4_no_growth', 'mm_early_huge_block_buy', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant'],"));    for (const id of ['market_maker_regular_pit', 'mm_early_confirm', 'high_momentum_cool_turnover']) {
         const tp = R.POINT_TYPES.find((t) => t.id === id);
         assert.ok(!tp.condition.includes('maxBlockBuyBnb'), id + ' 触发条件零改动');

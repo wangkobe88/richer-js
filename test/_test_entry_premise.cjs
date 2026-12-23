@@ -182,7 +182,7 @@ const REG = [
     assert.strictEqual(withPremise[3].active, false, 'Round0f effective_buy active:false');
     assert.strictEqual(withPremise[4].active, false, 'Round0f mm_absorption active:false');
     assert.strictEqual(withPremise[5].active, true, '2026-12-23 落定 mm_early_sellpoint active:true');
-    assert.strictEqual(withPremise[6].active, false, 'mm_early_confirm 由 mm_early_sellpoint 替代，缺省不激活');
+    assert.strictEqual(withPremise[6].active, true, 'T465 补充：mm_early_sellpoint 与 mm_early_confirm 并存（都缺省激活）');
     EP.assertRegistryPremisesValid(PTR.POINT_TYPES);
   });
 }
@@ -205,16 +205,19 @@ console.log('B. 前提表解析（resolvePremiseByType / resolveEnginePremise）
     assert.deepStrictEqual(EP.resolveEnginePremise(reg, null, []), { enabled: false, byType: {} });
     assert.deepStrictEqual(EP.resolveEnginePremise(reg, null, undefined), { enabled: false, byType: {} });
   });
-  check('B4 ★现行注册表：包里没有绑定早买类型的腿 → 不启用（存量实验零行为）；主包含 P29 早买腿 → 启用且仅 mm_early_confirm', () => {
+  check('B4 ★现行注册表：包里没有绑定早买类型的腿 → 不启用（存量实验零行为）；主包含 P29 早买腿 + P40 卖点精选腿 → 启用 mm_early_confirm 与 mm_early_sellpoint（T465 起并存）', () => {
     const legs = [{ pointType: 'market_maker_regular_pit' }, { pointType: 'steady_trend_climb' }, { pointType: 'early' }];
     assert.deepStrictEqual(EP.resolveEnginePremise(PTR.POINT_TYPES, null, legs), { enabled: false, byType: {} });
     const { PACK_DEFINITION } = require('../scripts/deploy-trading-strategy.cjs');
+    const prem = { confirmTypeId: 'market_maker_regular_pit', timeoutMs: 3000, confirmGate: false, confirmCondition: PTR.MM_EARLY_CONFIRM_CONDITION };
     assert.deepStrictEqual(EP.resolveEnginePremise(PTR.POINT_TYPES, null, PACK_DEFINITION.buyLegs), {
       enabled: true,
-      byType: { mm_early_sellpoint: { confirmTypeId: 'market_maker_regular_pit', timeoutMs: 3000, confirmGate: false, confirmCondition: PTR.MM_EARLY_CONFIRM_CONDITION } },
+      byType: { mm_early_confirm: prem, mm_early_sellpoint: prem },
     });
     assert.deepStrictEqual(EP.resolveEnginePremise(PTR.POINT_TYPES, { mm_early_sellpoint: false }, PACK_DEFINITION.buyLegs),
-      { enabled: false, byType: {} }, '实验级停用早买类型 → 不启用');
+      { enabled: true, byType: { mm_early_confirm: prem } }, '实验级停用卖点精选 → 早买待确认前提仍启用');
+    assert.deepStrictEqual(EP.resolveEnginePremise(PTR.POINT_TYPES, { mm_early_sellpoint: false, mm_early_confirm: false }, PACK_DEFINITION.buyLegs),
+      { enabled: false, byType: {} }, '早买两类型都停用 → 不启用');
   });
 }
 

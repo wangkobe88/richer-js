@@ -57,9 +57,9 @@ const engineOpts = (policy) => {
 const viaReg = (policy, tf, extra = {}) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...engineOpts(policy), trendFactors: tf, ...extra });
 
 console.log('A. 常量 / 版本 / 注册');
-check('A1 版本 FP172 / PT318 / SPT8；阈值常量单一来源 30；臂函数导出', () => {
+check('A1 版本 FP172 / PT319 / SPT8；阈值常量单一来源 30；臂函数导出', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP172');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT318');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT319');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.EPR_LIFETIME_VOLUME_HIGH_THRESHOLD, 30);
   assert.strictEqual(typeof FP.armEprLifetimeVolumeHigh, 'function');
@@ -263,7 +263,7 @@ check('E2 源码接线：FP 常量/臂函数/evalArm/onlyHits/buildFactorGates/�
   assert.ok(fp.includes('EPR_LIFETIME_VOLUME_HIGH_THRESHOLD, armEprLifetimeVolumeHigh,'));
   assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP172';"));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT318';"));
+  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT319';"));
   assert.ok(rsrc.includes("factorCheckArmActivate: ['epr_gmgn_crowd_high', 'epr_launch_below_140', 'epr_launch_above_240', 'epr_lifetime_volume_high', 'epr_first_block_pump'],"));
   const codeOnly = rsrc.replace(/\/\/.*$/gm, '');
   assert.strictEqual((codeOnly.match(/'epr_lifetime_volume_high'/g) || []).length, 1, '注册表代码仅 target 1 处');
@@ -297,7 +297,7 @@ console.log('F. BacktestEngine triggerOnly 路径回归');
     e._signalGateExcludedIds = () => null;
     e._premiseEnabled = false;
     e._buySignalThrottle = { admit: () => ({ ok: true }) };
-    e._classifyPointType = () => ({ type: ID, version: 'PT318', policy: TYPE.policy, snapshot: {} });
+    e._classifyPointType = () => ({ type: ID, version: 'PT319', policy: TYPE.policy, snapshot: {} });
     e._gateLayerUnified = true;
     e._gateLayerEvaluate = async (addr, gateToken, faState, signalId, strategy, fireFactors) => {
       calls.fireFactors = fireFactors;

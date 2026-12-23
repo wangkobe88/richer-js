@@ -48,9 +48,9 @@ const engineOpts = (policy) => {
 const viaReg = (policy, tf, extra = {}) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...engineOpts(policy), trendFactors: tf, ...extra });
 
 console.log('A. 常量 / 版本 / 注册');
-check('A1 版本 FP172 / PT318 / SPT8；阈值常量单一来源 50.1；臂函数导出', () => {
+check('A1 版本 FP172 / PT319 / SPT8；阈值常量单一来源 50.1；臂函数导出', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP172');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT318');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT319');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.HIGH_HOLD_RISE_CONCENTRATION_LOW_MAX_PCT, THRESHOLD);
   assert.strictEqual(typeof FP.armHighHoldRiseConcentrationLow, 'function');
