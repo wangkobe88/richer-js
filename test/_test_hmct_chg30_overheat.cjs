@@ -42,7 +42,7 @@ const ARMS13 = [
   'mm_heavy_sell_pressure', 'mm_giant_buy_block', 'mm_big_buyer_dumping', 'mm_dev_partial_sell',
   'mm_exact_roundtrip', 'mm_thin_main_blocks', 'mm_holder_stall', 'mm_holder_recent4_no_growth',
   'mm_early_low_exact_sell', 'dev_unwound', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant',
-  'hmct_sybil_cluster_thin', ARM,
+  'hmct_sybil_cluster_thin', ARM, 'hmct_holders_ex_dust_low',
 ];
 const cleanSnapshot = () => ({ ticks: [{ dt: 400 }], wallets: [{ maxBuyBnb: 0.2 }], buyDerived: {}, cheatDerived: {} });
 const pol = (id) => R.POINT_TYPES.find((t) => t.id === id).policy;
@@ -57,9 +57,9 @@ const engineOpts = (policy) => {
 const viaReg = (policy, tf, extra = {}) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...engineOpts(policy), trendFactors: tf, ...extra });
 
 console.log('A. 常量 / 版本 / 注册 / 门行');
-check('A1 版本 FP175 / PT322 / SPT8；阈值常量单一来源 211.5；臂函数导出', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP175');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT323');
+check('A1 版本 FP176 / PT322 / SPT8；阈值常量单一来源 211.5；臂函数导出', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP176');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT324');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.HMCT_CHG30_OVEREXTENDED_THRESHOLD, 211.5);
   assert.strictEqual(typeof FP.armHmctChg30Overextended, 'function');
@@ -68,9 +68,9 @@ check('A2 注册末位：ACTIVATION_ONLY_ARM_CODES 末位 / GATE_ARM_CODES 末�
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-1)[0], ARM);
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-2)[0], 'hmct_sybil_cluster_thin');
-  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 105);
+  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 106);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 107);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 108);
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-1)[0], ARM);
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-2)[0], 'hmct_sybil_cluster_thin');
   assert.strictEqual(FP.factorGateCategory(ARM), 'entry');
@@ -150,12 +150,12 @@ check('B2 fail-open：null / undefined / NaN / Infinity / -Infinity / 字符串 
 });
 
 console.log('C. 激活范围（仅 high_momentum_cool_turnover）');
-check('C1 HMCT policy = 13 臂（末位本臂），其它维度原样；其余 18 类型零变化', () => {
+check('C1 HMCT policy = 15 臂（末位 hmct_holders_ex_dust_low；本臂列前），其它维度原样；其余 18 类型零变化', () => {
   assert.deepStrictEqual(TYPE.policy, {
     factorCheckArms: 'skip', factorCheckArmActivate: ARMS13,
     actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly',
   });
-  assert.strictEqual(TYPE.policy.factorCheckArmActivate.length, 14);
+  assert.strictEqual(TYPE.policy.factorCheckArmActivate.length, 15);
   const on = R.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((t) => t.id);
   assert.deepStrictEqual(on, [ID]);
   assert.strictEqual(R.POINT_TYPES.length, 28);
@@ -182,12 +182,12 @@ check('C2 非目标类型命中场景不拦：其它类型 policy 下 chg30Pct=2
 });
 
 console.log('D. armed / pruneInactive allow 模式');
-check('D1 armed allow + pruneInactiveArms：211.5/213.09 拒 reason=本臂；14 门行在场；209.64/211.49/缺键 pass', () => {
+check('D1 armed allow + pruneInactiveArms：211.5/213.09 拒 reason=本臂；15 门行在场；209.64/211.49/缺键 pass', () => {
   const opts = { ...engineOpts(TYPE.policy), pruneInactiveArms: true };
   for (const v of [211.5, 213.09, 231.83, 275.11]) {
     const hit = FP.evaluateFactorPreBuy(cleanSnapshot(), { ...opts, trendFactors: { [KEY]: v } });
     assert.deepStrictEqual([hit.pass, hit.reason, hit.arms], [false, ARM, [ARM]], `v=${v}`);
-    assert.strictEqual(hit.gates.length, 14, `gates v=${v}`);
+    assert.strictEqual(hit.gates.length, 15, `gates v=${v}`);
     assert.deepStrictEqual([...hit.gates.map((g) => g.id)].sort(), [...ARMS13].sort());
     assert.strictEqual(hit.gates[hit.gates.length - 1].id, ARM, '门行末位为本臂');
     assert.deepStrictEqual(triple(hit, ARM), [true, true, true]);
@@ -196,13 +196,13 @@ check('D1 armed allow + pruneInactiveArms：211.5/213.09 拒 reason=本臂；14 
   for (const v of [175.02, 179, 209.64, 211.49]) {
     const keep = FP.evaluateFactorPreBuy(cleanSnapshot(), { ...opts, trendFactors: { [KEY]: v } });
     assert.deepStrictEqual([keep.pass, keep.reason], [true, null], `v=${v}`);
-    assert.strictEqual(keep.gates.length, 14);
+    assert.strictEqual(keep.gates.length, 15);
     assert.deepStrictEqual(triple(keep, ARM), [false, true, false]);
     assert.deepStrictEqual(keep.rawHits, []);
   }
   const missing = FP.evaluateFactorPreBuy(cleanSnapshot(), { ...opts, trendFactors: {} });
   assert.deepStrictEqual([missing.pass, missing.reason], [true, null]);
-  assert.strictEqual(missing.gates.length, 14);
+  assert.strictEqual(missing.gates.length, 15);
   assert.strictEqual(row(missing, ARM).value, null);
   assert.deepStrictEqual(triple(missing, ARM), [false, true, false]);
 });
@@ -239,12 +239,12 @@ check('E1 信号页类别镜像与后端一致；模板版本 ?v=516；旧 515 �
   assert.ok(/FACTOR_GATE_CATEGORY_BY_ID[\s\S]*?hmct_chg30_overextended:\s*'entry'/.test(js));
   assert.ok(/FACTOR_GATE_CATEGORY_BY_ID[\s\S]*?hmct_chg30_overextended:\s*'entry'[\s\S]*?FACTOR_GATE_CATEGORY_BY_ID:END/.test(js), '镜像须落在 BY_ID 块内');
   const html = fs.readFileSync(path.join(ROOT, 'src', 'web', 'templates', 'experiment_signals.html'), 'utf8');
-  assert.ok(html.includes('experiment_signals.js?v=524'));
+  assert.ok(html.includes('experiment_signals.js?v=525'));
   assert.ok(!html.includes('experiment_signals.js?v=521'));
 });
 check('E2 源码接线：FP 常量/臂函数/evalArm/onlyHits/buildFactorGates/门行/注册/导出；版本 FP161', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes('const FACTOR_PREBUY_VERSION = \'FP175\';'));
+  assert.ok(fp.includes('const FACTOR_PREBUY_VERSION = \'FP176\';'));
   assert.ok(fp.includes('const HMCT_CHG30_OVEREXTENDED_THRESHOLD = 211.5;'));
   assert.ok(fp.includes('function armHmctChg30Overextended(tf)'));
   assert.ok(fp.includes("const hmctChg30Overextended = evalArm('hmct_chg30_overextended', () => armHmctChg30Overextended(opts.trendFactors || null));"));
@@ -256,8 +256,8 @@ check('E2 源码接线：FP 常量/臂函数/evalArm/onlyHits/buildFactorGates/�
   assert.ok(fp.includes("'hmct_sybil_cluster_thin', 'hmct_chg30_overextended']);"));
   assert.ok(fp.includes('HMCT_CHG30_OVEREXTENDED_THRESHOLD, armHmctChg30Overextended,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT323';"));
-  assert.ok(rsrc.includes("'mm_post_peak_small_buy_dominant', 'hmct_sybil_cluster_thin', 'hmct_chg30_overextended'],"));
+  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT324';"));
+  assert.ok(rsrc.includes("'mm_post_peak_small_buy_dominant', 'hmct_sybil_cluster_thin', 'hmct_chg30_overextended', 'hmct_holders_ex_dust_low'],"));
   const codeOnly = rsrc.replace(/\/\/.*$/gm, '');
   assert.strictEqual((codeOnly.match(/'hmct_chg30_overextended'/g) || []).length, 1, '注册表代码仅 HMCT 1 处');
 });

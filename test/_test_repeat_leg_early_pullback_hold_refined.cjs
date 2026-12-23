@@ -50,10 +50,10 @@ const sortKeys = (v) => Array.isArray(v) ? v.map(sortKeys) : (v && typeof v === 
 const canonical = (v) => JSON.stringify(sortKeys(v));
 
 console.log('A. 注册表 active:true / target policy / 版本锁');
-check('A1 early_pullback_hold_refined active:true；PT322/FP175/SPT8；23 类型（Round0e +2）', () => {
+check('A1 early_pullback_hold_refined active:true；PT322/FP176/SPT8；23 类型（Round0e +2）', () => {
   assert.strictEqual(TYPE.active, true);
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT323');
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP175');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT324');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP176');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(R.POINT_TYPES.length, 28);
   assert.strictEqual(R.POINT_TYPES[R.POINT_TYPES.length - 1].id, 'normal');
