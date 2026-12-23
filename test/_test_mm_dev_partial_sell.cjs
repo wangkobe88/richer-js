@@ -50,7 +50,7 @@ const viaPolicy = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), {
 console.log('A. 判据真值表 + 常量 + 注册');
 check('A1 版本 FP140 / PT280；常量 7.5 / 50 / 75；注册：显式激活臂集含本臂、门码 [本臂]、类别=参与结构、确认帧补门跳过', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP175');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT322');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT323');
   assert.strictEqual(FP.MM_DEV_PARTIAL_SELL_MIN_SELFBUY_PCT, 7.5);
   assert.strictEqual(FP.MM_DEV_PARTIAL_SELL_MIN_HOLD_PCT, 6);
   assert.strictEqual(FP.MM_DEV_PARTIAL_SELL_MIN_RETAIN_PCT, 50);
@@ -102,7 +102,7 @@ check('A3 缺证据 fail-open：null / undefined / 缺键 / 非有限数 / 字�
 console.log('B. 激活面 / 门层分派 / 链序');
 check('B1 激活面=做市系六类型 + T429 新两类型（rhythm / low / 新 A / 新 B / regular / early / late / shakeout）；其余类型一律不激活', () => {
   const T429_ON = ['mm_early_organic_momentum', 'high_momentum_cool_turnover'];
-  const ON = ['market_maker_rhythm_pit', 'market_maker_low_pit', 'mm_early_organic_momentum', 'high_momentum_cool_turnover', 'market_maker_regular_pit', 'mm_early_confirm', 'late_pit_shakeout_reclaim', 'market_maker_late_pit'];
+  const ON = ['market_maker_rhythm_pit', 'market_maker_low_pit', 'mm_early_organic_momentum', 'high_momentum_cool_turnover', 'mm_early_organic_absorption', 'market_maker_regular_pit', 'mm_early_confirm', 'late_pit_shakeout_reclaim', 'market_maker_late_pit'];
   const on = PTR.POINT_TYPES.filter((t) => ((t.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((t) => t.id);
   assert.deepStrictEqual(on, ON);
   for (const id of MM_TYPES) {
@@ -192,7 +192,7 @@ check('C3 接线源码锁：FP 常量/臂函数/门行/类别/门码/onlyHits/bu
   assert.ok(fp.includes('mmMicroBundleStreak, mmFirstBlockSmallBundle, mmUniformBuyAmount, mmDevPartialSell, mmNoBuyerAfterFirstWave, mmRecentBlockRise, mmPostPeakDry, mmFirstBigBuyBlocks, mmFirstBigBuyStale, mmLaunchBreakBigAge, mmHolderRecent4NoGrowth, mmHolderFastDrawdownRebound, highHoldGap90, highHoldLaunchMcapDump, mmHolderRecent4Weak, mmTop2BundleHoldLow, mmMachineNetBuyHeavy, mmEarlyRealHoldersThin, highHoldSellTickHeavy, highHoldAct90Heavy, mmRegBlkNetBuyWeak, mmRegAct15sOverheated, mmRegPostGapBuyThin, mmEarlyWaveCrowd, mmEarlyFirstBlockPump, mmEarlyWeakMomentum, mmEarlyNeverDippedFloor, mmEarlyLowBlockNetBuy, mmEarlyHoldersCrowded, highHoldAnchorWhaleBuy, mmLateWeakReboundPit, highHoldNetBuyNegative, mmEarlyPostPeakLiqHigh, mmEarlyMicroBundleSingle, mmRegEffectiveBuyersThin, mmEarlyBlockLiqUniform, mmEarlyFirstBlockShareHigh, highHoldSybilClusterOverhang, highHoldBlockLiquidityHeavy, highHoldBurstWaveSellHeavy, mmEarlyAgeSinceFirstBigBuyRecent, mmEarlySameWalletRoundtrip, mmEarlyHugeBlockBuy, mmSmallBundleShareHigh, mmPostPeakSmallBuyDominant, eprGmgnCrowdHigh, eprLaunchBelow140, eprLaunchAbove240, eprLifetimeVolumeHigh, eprFirstBlockPump, mmRegLaunchBundleClusterDom, highHoldLaunchBigBuyThin, highHoldRiseConcentrationLow, hmctSybilClusterThin, hmctChg30Overextended, holderTrendLoss,'));
   assert.ok(fp.includes('MM_DEV_PARTIAL_SELL_MIN_SELFBUY_PCT, MM_DEV_PARTIAL_SELL_MIN_HOLD_PCT, MM_DEV_PARTIAL_SELL_MIN_RETAIN_PCT, MM_DEV_PARTIAL_SELL_MAX_RETAIN_PCT, MM_DEV_PARTIAL_SELL_EPS_PCT, armMmDevPartialSell,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.strictEqual((rsrc.match(/'mm_dev_partial_sell'/g) || []).length, 8, '注册表带引号臂码恰 8 处（T409 起做市系六类型 + T429 新两类型；PT322 卖点早买空 FP 臂）');
+  assert.strictEqual((rsrc.match(/'mm_dev_partial_sell'/g) || []).length, 9, '注册表带引号臂码恰 9 处（做市系 + T429 新两类型 + 新类型继承 organic 11 臂；卖点早买空 FP 臂）');
   assert.ok(rsrc.includes("'mm_micro_bundle_streak', 'mm_first_block_small_bundle', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_thin_main_blocks', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant'],"));
   assert.ok(rsrc.includes("'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_holder_recent4_weak', 'mm_machine_net_buy_heavy', 'mm_reg_blk_net_buy_weak', 'mm_reg_act15s_overheated', 'mm_reg_post_gap_buy_thin', 'mm_reg_effective_buyers_thin', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant', 'mm_reg_launch_bundle_cluster_dom'],"));
   assert.ok(rsrc.includes("factorCheckArmActivate: ['mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_recent_block_rise', 'mm_top2_bundle_hold_low'],"));

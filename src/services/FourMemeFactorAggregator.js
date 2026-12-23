@@ -1331,6 +1331,16 @@ const _CIRC_DEN_FACTOR_KEYS = [
     ..._BUNDLE_CLUSTER_FACTOR_KEYS,
     ..._FAMOUS_GROUP_FACTOR_KEYS,
 ];
+// P-20261223-0927-mm-early-organic-absorption：新 FA 形状记忆键 secSinceOrganicShape 依赖的
+// organic 14 子句 12 个唯一既有键（mm_early_organic_momentum 判据 = MM_EARLY_ORGANIC_MOMENTUM_CONDITION）。
+// 子集/cheap 快路径必须在同一「有效键集」（neededKeys ∪ 本清单）上驱动 need / needAny / helper 入参——
+// 其中 actTotalBnb 与 launchBundleClusterSharePct 不在 _TRIGGER_CHEAP_KEY_LIST，漏物化会让 organicMatched
+// 恒 false / latch 不推进。单测 _test_organic_shape_memory H/I 逐键 Object.is 对拍锁。
+const _ORGANIC_SHAPE_DEPENDENCY_KEYS = [
+    'tokenAgeSec', 'actTotalBnb', 'tradesPerSecSinceLaunch', 'blockGapLe1Pct16',
+    'bundle2WalletBnbSharePct', 'firstBlockBuySupplyPct', 'launchBundleClusterSharePct',
+    'currentVsLaunchPct', 'tradedBlkCount', 'minMaxBlockSpan', 'gmgnRouterBuySharePct', 'riseSpeed',
+];
 const _TRIGGER_CHEAP_KEY_LIST = [
     'platform', 'age', 'tokenAgeSec', 'sinceFirstTradeSec', 'earlyReturn', 'riseSpeed',
     'currentPrice', 'currentPriceBnb', 'firstPrice', 'firstPriceBnb', 'highestPrice',
@@ -1368,6 +1378,8 @@ const _TRIGGER_CHEAP_KEY_LIST = [
     'recentFamousSellBnb',
     // Round0e peakcap/absorption 条件新引用键（_relHighestPriceBnb 纯读 / rollover 块状态标量直读）
     'peakMcapBnb', 'prevBlockSellSharePct', 'prevBlockChgPct', 'sellStreakBlocks',
+    // P-20261223-0927-mm-early-organic-absorption 形状记忆键（cheap 预筛请求本键时子集路径强制物化 12 有机依赖键）
+    'secSinceOrganicShape',
 ];
 const _TRIGGER_CHEAP_KEY_SET = new Set(_TRIGGER_CHEAP_KEY_LIST);
 
@@ -1428,8 +1440,51 @@ const _SUBSET_FAST_KEY_LIST = [
     'recentFamousSellBnb',
     // Round0e peakcap/absorption 条件新引用键（子集快路径同式输出）
     'peakMcapBnb', 'prevBlockSellSharePct', 'prevBlockChgPct', 'sellStreakBlocks',
+    // P-20261223-0927-mm-early-organic-absorption 形状记忆键（子集快路径同式输出；12 有机依赖键已全在表内）
+    'secSinceOrganicShape',
 ];
 const _SUBSET_FAST_KEY_SET = new Set(_SUBSET_FAST_KEY_LIST);
+
+// ── P-20261223-0927-mm-early-organic-absorption：新 FA 键 secSinceOrganicShape 谓词 ──
+// organic 14 子句（mm_early_organic_momentum 形状条件 MM_EARLY_ORGANIC_MOMENTUM_CONDITION）全真判定；
+// 任一侧 null/缺失/非有限 → 该子句 false（镜像 ConditionEvaluator：null 比较恒 false；禁止 JS 隐式 0 比较）。
+// 14 子句 / 12 唯一键逐字：
+//   tokenAgeSec >= 3 ∧ actTotalBnb >= 2.1 ∧ tradesPerSecSinceLaunch >= 1.5
+//   ∧ blockGapLe1Pct16 >= 80 ∧ bundle2WalletBnbSharePct >= 60 ∧ firstBlockBuySupplyPct < 25
+//   ∧ launchBundleClusterSharePct <= 40 ∧ currentVsLaunchPct >= 80 ∧ currentVsLaunchPct <= 300
+//   ∧ tradedBlkCount >= 5 ∧ tradedBlkCount <= 70 ∧ minMaxBlockSpan >= 5
+//   ∧ gmgnRouterBuySharePct <= 60 ∧ riseSpeed >= 450
+function _finiteNum(v) {
+    return typeof v === 'number' && Number.isFinite(v);
+}
+function _isOrganicShapeMatched(factors) {
+    if (!factors) return false;
+    const tokenAgeSec = factors.tokenAgeSec;
+    if (!_finiteNum(tokenAgeSec) || !(tokenAgeSec >= 3)) return false;
+    const actTotalBnb = factors.actTotalBnb;
+    if (!_finiteNum(actTotalBnb) || !(actTotalBnb >= 2.1)) return false;
+    const tradesPerSecSinceLaunch = factors.tradesPerSecSinceLaunch;
+    if (!_finiteNum(tradesPerSecSinceLaunch) || !(tradesPerSecSinceLaunch >= 1.5)) return false;
+    const blockGapLe1Pct16 = factors.blockGapLe1Pct16;
+    if (!_finiteNum(blockGapLe1Pct16) || !(blockGapLe1Pct16 >= 80)) return false;
+    const bundle2WalletBnbSharePct = factors.bundle2WalletBnbSharePct;
+    if (!_finiteNum(bundle2WalletBnbSharePct) || !(bundle2WalletBnbSharePct >= 60)) return false;
+    const firstBlockBuySupplyPct = factors.firstBlockBuySupplyPct;
+    if (!_finiteNum(firstBlockBuySupplyPct) || !(firstBlockBuySupplyPct < 25)) return false;
+    const launchBundleClusterSharePct = factors.launchBundleClusterSharePct;
+    if (!_finiteNum(launchBundleClusterSharePct) || !(launchBundleClusterSharePct <= 40)) return false;
+    const currentVsLaunchPct = factors.currentVsLaunchPct;
+    if (!_finiteNum(currentVsLaunchPct) || !(currentVsLaunchPct >= 80) || !(currentVsLaunchPct <= 300)) return false;
+    const tradedBlkCount = factors.tradedBlkCount;
+    if (!_finiteNum(tradedBlkCount) || !(tradedBlkCount >= 5) || !(tradedBlkCount <= 70)) return false;
+    const minMaxBlockSpan = factors.minMaxBlockSpan;
+    if (!_finiteNum(minMaxBlockSpan) || !(minMaxBlockSpan >= 5)) return false;
+    const gmgnRouterBuySharePct = factors.gmgnRouterBuySharePct;
+    if (!_finiteNum(gmgnRouterBuySharePct) || !(gmgnRouterBuySharePct <= 60)) return false;
+    const riseSpeed = factors.riseSpeed;
+    if (!_finiteNum(riseSpeed) || !(riseSpeed >= 450)) return false;
+    return true;
+}
 
 class FourMemeFactorAggregator extends EventEmitter {
     /**
@@ -5256,6 +5311,11 @@ class FourMemeFactorAggregator extends EventEmitter {
             _mmShapeLastEvalMs: null,    // T390 上次形态监测评估时刻 ms（单调守卫：乱序/历史 as-of 不倒退）
             _mmShapeStrictBrokenSinceMs: null, // T399 强势做市币严格形态连续破位起点 ms（null=严格线内/证据不足）
             _mmShapeStrictLastEvalMs: null,    // T399 严格形态监测上次评估时刻 ms（单调守卫）
+            // P-20261223-0927-mm-early-organic-absorption 新 FA 键 secSinceOrganicShape 状态（token 级入场前属性；
+            // clearBuyState 不重置）：_organicShapeLastMs=最近一次因子构建帧满足 organic 14 子句的时刻（永不清零）；
+            // _organicShapeLastEvalMs=上次有效评估时刻（as-of 单调守卫：now < lastEval 跳过不倒退）
+            _organicShapeLastMs: null,
+            _organicShapeLastEvalMs: null,
             _tradedBlockPrices: [], // T249 有交易块末价链 {blockNumber,ts,price}（块窗键原料；同块末笔更新/push 新块；保留最近 40 块）
             _tradedBlockCount: 0, // T249 全史有交易块数（观察键——「撑不起趋势」的块数不足形状）
             _max5sRisePct: 0,  // PT45 陡升历史最大（5s 窗 min→max 涨幅单调 max——开源圣人 2s +74% 垂直拉案；famous 主导豁免原料）
@@ -6377,6 +6437,31 @@ class FourMemeFactorAggregator extends EventEmitter {
         if (since === null || since === undefined) return 0;
         if (typeof now !== 'number' || !Number.isFinite(now) || now < since) return 0;
         return parseFloat(((now - since) / 1000).toFixed(1));
+    }
+
+    /**
+     * P-20261223-0927-mm-early-organic-absorption：新 FA 键 secSinceOrganicShape 唯一写点（因子构建读点）。
+     * 读已物化 organic 12 依赖键的 factors 表判定 14 子句形状 → as-of 单调守卫推进 state latch → 返回秒数（2 位小数）。
+     *   - now 非有限 → 不推进、返回 null；
+     *   - now < _organicShapeLastEvalMs（迟到/历史 as-of 调用）→ 不推进不倒退（仍按读键公式出值）；
+     *   - organicMatched=true → _organicShapeLastMs = now（只写最近一次匹配时刻，永不清零）；
+     *   - 相同 now 重复评估允许（实时 defer 价格段/钱包段同刻重评，最后一次生效）；
+     *   - 先更新 latch 再读键：当前帧满足输出 0.0；从未满足 / now < lastMs → null fail-closed。
+     * 禁墙上时钟（now=asOf 由调用方传入）。live 时钟域说明：live 引擎部分 build 调用传引擎墙上时钟、
+     * processTick 传 tick.timestamp 块时间，二者同为 epoch-ms 单水位单调守卫——墙钟 build 可能把
+     * _organicShapeLastEvalMs 推前，令随后 ts 更早的 tick-ts build 跳过状态推进（不倒退、不覆写；其 ts 追平
+     * 水位后恢复推进）；live 买腿触发消费的 _runBuyEvaluation 引擎时钟全程同一墙钟域自洽。
+     * live parity/defer 审计留上线门（pass=null, gate=false）。
+     */
+    _noteOrganicShapeState(state, now, factors) {
+        if (!_finiteNum(now)) return null;
+        if (state._organicShapeLastEvalMs === null || now >= state._organicShapeLastEvalMs) {
+            if (_isOrganicShapeMatched(factors)) state._organicShapeLastMs = now;
+            state._organicShapeLastEvalMs = now;
+        }
+        const lastMs = state._organicShapeLastMs;
+        if (lastMs === null || lastMs === undefined || !_finiteNum(now) || now < lastMs) return null;
+        return Math.round(((now - lastMs) / 1000) * 100) / 100;
     }
 
     _pruneRelPriceTrend(state, now) {
@@ -9105,9 +9190,17 @@ class FourMemeFactorAggregator extends EventEmitter {
      * state._positions.size === 0（持仓票走完整路径保留峰值推进等副作用）。
      */
     _buildSubsetFactorMap(state, now, neededKeys) {
-        const need = (k) => neededKeys.has(k);
+        // P-20261223-0927-mm-early-organic-absorption：请求 secSinceOrganicShape 时构造统一有效键集
+        // （neededKeys ∪ 12 个 organic 依赖键）同时驱动 need / needAny 与传给 _activityFactors /
+        // _trendCognitionFactors 的键集——确保 cheap/子集路径也物化 actTotalBnb / launchBundleClusterSharePct
+        // （不在 _TRIGGER_CHEAP_KEY_LIST）。未请求本键 → _effNeeded === neededKeys 零额外计算。
+        const _wantOrganicShape = neededKeys.has('secSinceOrganicShape');
+        const _effNeeded = _wantOrganicShape
+            ? new Set([...neededKeys, ..._ORGANIC_SHAPE_DEPENDENCY_KEYS])
+            : neededKeys;
+        const need = (k) => _effNeeded.has(k);
         const needAny = (ks) => {
-            for (const k of ks) if (neededKeys.has(k)) return true;
+            for (const k of ks) if (_effNeeded.has(k)) return true;
             return false;
         };
         const factors = {};
@@ -9463,7 +9556,7 @@ class FourMemeFactorAggregator extends EventEmitter {
         if (need('priceMa60SlopePct')) factors.priceMa60SlopePct = _priceMaSlopeOf(state._relPriceTrend);
         if (need('minMaxBlockSpan')) factors.minMaxBlockSpan = this._blockRiseLegFactors(state).minMaxBlockSpan;
         if (needAny(_TREND_COG_FACTOR_KEYS)) {
-            const trendCog = this._trendCognitionFactors(state, now, neededKeys);
+            const trendCog = this._trendCognitionFactors(state, now, _effNeeded);
             for (const k of _TREND_COG_FACTOR_KEYS) if (need(k)) factors[k] = trendCog[k];
         }
         if (needAny(['tradedBlkChg5Pct', 'tradedBlkChg10Pct', 'tradedBlkChg20Pct', 'tradedBlkCount'])) {
@@ -9482,7 +9575,7 @@ class FourMemeFactorAggregator extends EventEmitter {
 
         // ── 活跃度滑窗 ──
         if (needAny(_ACTIVITY_FACTOR_KEYS)) {
-            const activity = this._activityFactors(state, now, neededKeys);
+            const activity = this._activityFactors(state, now, _effNeeded);
             for (const k of _ACTIVITY_FACTOR_KEYS) if (need(k)) factors[k] = activity[k];
         }
 
@@ -9641,6 +9734,11 @@ class FourMemeFactorAggregator extends EventEmitter {
             if (need('prevBlockChgPct')) factors.prevBlockChgPct = _pb.prevBlockChgPct;
             if (need('sellStreakBlocks')) factors.sellStreakBlocks = _pb.sellStreakBlocks;
         }
+        // ── P-20261223-0927-mm-early-organic-absorption：新 FA 键 secSinceOrganicShape ──
+        // 仅当请求本键时经同一 _noteOrganicShapeState 推进 latch 并发射（与完整路径逐位同源）。
+        if (_wantOrganicShape) {
+            factors.secSinceOrganicShape = this._noteOrganicShapeState(state, now, factors);
+        }
         return factors;
     }
 
@@ -9648,9 +9746,16 @@ class FourMemeFactorAggregator extends EventEmitter {
      * 因子图构建（键契约对齐 VirtualTradingEngine._buildFactors + 回迁批 1 的 68 新键）
      */
     _buildFactorMap(state, now, opts = null) {
-        const _neededKeys = opts && opts.neededKeys
+        const _rawNeededKeys = opts && opts.neededKeys
             ? (opts.neededKeys instanceof Set ? opts.neededKeys : new Set(opts.neededKeys))
             : null;
+        // P-20261223-0927-mm-early-organic-absorption：新 FA 键 secSinceOrganicShape 的有效键集——
+        // 完整路径（无 opts.neededKeys）恒算并推进；opts.neededKeys 路径仅当含 secSinceOrganicShape
+        // 时并入 12 个 organic 依赖键推进并发射本键；不含（含 ctl 臂）→ 原 neededKeys 原样、零额外计算零状态变化。
+        const _needOrganicShape = !_rawNeededKeys || _rawNeededKeys.has('secSinceOrganicShape');
+        const _neededKeys = (_rawNeededKeys && _needOrganicShape)
+            ? new Set([..._rawNeededKeys, ..._ORGANIC_SHAPE_DEPENDENCY_KEYS])
+            : _rawNeededKeys;
         const _need = (k) => !_neededKeys || _neededKeys.has(k);
         const _needAny = (ks) => !_neededKeys || ks.some((k) => _neededKeys.has(k));
         const bnbUsd = state.lastImpliedBnbUsd || 0;
@@ -11971,6 +12076,15 @@ class FourMemeFactorAggregator extends EventEmitter {
         if (!_neededKeys) this._noteMmShapeStrictState(state, now, factors);
         factors.mmShapeBrokenStrictSec = this._mmShapeBrokenStrictSecAt(state, now);
 
+        // ── P-20261223-0927-mm-early-organic-absorption：新 FA 键 secSinceOrganicShape ──
+        // 形状记忆 latch 唯一写点=因子构建读点（不写 processTick/applyWalletTick，避免两阶段半状态）；
+        // 完整无 opts 路径恒算/推进；opts.neededKeys 路径仅当请求本键（有效键集已并入 12 依赖键）才推进/发射；
+        // 不含（含 ctl 臂）零额外计算零状态变化。字面量区无对象展开（本键在字面量之后普通赋值发射）；
+        // 禁墙上时钟（asOf=now 由调用方传入）。
+        if (_needOrganicShape) {
+            factors.secSinceOrganicShape = this._noteOrganicShapeState(state, now, factors);
+        }
+
         return factors;
     }
 
@@ -12199,6 +12313,9 @@ FourMemeFactorAggregator.windowFloorStats = windowFloorStats;   // T317 滚动�
 FourMemeFactorAggregator._dualWindowFloorStats = _dualWindowFloorStats;
 FourMemeFactorAggregator.sweepBlockStats = _sweepBlockStats;   // T317 续四 捆绑块扫筹→小单托价纯函数（单测直调）
 FourMemeFactorAggregator.TRIGGER_CHEAP_KEYS = Object.freeze([..._TRIGGER_CHEAP_KEY_LIST]);
+// P-20261223-0927-mm-early-organic-absorption：secSinceOrganicShape 谓词/依赖键清单（单一真相源——单测对拍/审计）
+FourMemeFactorAggregator.isOrganicShapeMatched = _isOrganicShapeMatched;
+FourMemeFactorAggregator.ORGANIC_SHAPE_DEPENDENCY_KEYS = Object.freeze([..._ORGANIC_SHAPE_DEPENDENCY_KEYS]);
 // T333 首块买入钱包清仓硬出口参数（单一真相源——引擎 / 单测 / 台账对锁）
 FourMemeFactorAggregator.FIRST_BLOCK_BUYER_EXIT = Object.freeze({
     minBnb: FIRST_BLOCK_BUYER_MIN_BNB, windowMs: FIRST_BLOCK_BUYER_EXIT_WINDOW_MS,

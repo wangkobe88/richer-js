@@ -139,7 +139,7 @@ check('A3 探针含既有键 maxBlockBuyBnb（零新增 FA 键）', () => {
 console.log('B. 版本/注册/激活面（A/B 处理臂=organic 末位）');
 check('B1 版本 FP175 / PT322；常量 2.42；显式激活臂第 90 位、门码倒数第四、类别=entry；门码 96 / 显式 94', () => {
     assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP175');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT322');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT323');
     assert.strictEqual(FP.MM_EARLY_HUGE_BLOCK_BUY_MIN_BNB, 2.42);
     assert.deepStrictEqual(FP.MM_EARLY_HUGE_BLOCK_BUY_EXEMPT, { minBlockLiquidityMedBnb: 0.83, maxBlockLiquidityCv: 0.72 });
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
@@ -154,10 +154,12 @@ check('B1 版本 FP175 / PT322；常量 2.42；显式激活臂第 90 位、门�
 });
 check('B2 激活面：仅 mm_early_organic_momentum 激活（policy 11 条、第 9 条）；regular 27 / early 34 不含本臂；真 policy 命中拒', () => {
     const on = R.POINT_TYPES.filter((x) => ((x.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((x) => x.id);
-    assert.deepStrictEqual(on, ['mm_early_organic_momentum']);
+    assert.deepStrictEqual(on, ['mm_early_organic_momentum', 'mm_early_organic_absorption']);
     const organic = R.POINT_TYPES.find((x) => x.id === 'mm_early_organic_momentum').policy;
+    const absorp = R.POINT_TYPES.find((x) => x.id === 'mm_early_organic_absorption').policy;
     assert.strictEqual(organic.factorCheckArmActivate.length, 11);
     assert.strictEqual(organic.factorCheckArmActivate[8], ARM);
+    assert.deepStrictEqual(absorp.factorCheckArmActivate, organic.factorCheckArmActivate, '新类型逐字继承 organic 11 臂');
     assert.strictEqual(R.POINT_TYPES.find((x) => x.id === 'market_maker_regular_pit').policy.factorCheckArmActivate.length, 28);
     assert.strictEqual(R.POINT_TYPES.find((x) => x.id === 'mm_early_confirm').policy.factorCheckArmActivate.length, 34);
     const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: organic.factorCheckArmActivate, trendFactors: { [KEY]: 2.6247 } });
@@ -213,7 +215,7 @@ check('C2 信号页类别镜像 + 模板 ?v=516 + 源码接线锁 + 触发层/�
     assert.ok(fp.includes("mm_early_huge_block_buy: ['mm_early_huge_block_buy'],"));
     assert.ok(fp.includes("id: 'mm_early_huge_block_buy', label: '点位形态·早买巨块买单拉盘',"));
     const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-    assert.ok(/const POINT_TYPE_VERSION = 'PT322';/.test(rsrc));
+    assert.ok(/const POINT_TYPE_VERSION = 'PT323';/.test(rsrc));
     assert.ok(rsrc.includes("'mm_holder_stall', 'mm_holder_recent4_no_growth', 'mm_early_huge_block_buy', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant'],"));    for (const id of ['market_maker_regular_pit', 'mm_early_confirm', 'high_momentum_cool_turnover']) {
         const tp = R.POINT_TYPES.find((t) => t.id === id);
         assert.ok(!tp.condition.includes('maxBlockBuyBnb'), id + ' 触发条件零改动');

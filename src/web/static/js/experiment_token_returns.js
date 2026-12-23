@@ -83,6 +83,8 @@ const POINT_TYPE_SHORT = {
   early_pullback_hold_refined: '回落再启',
   // T429 五窗金狗漏放复盘新增两类型（2026-12-20；active:false 试验期；短名 ≤4 全角宽）
   mm_early_organic_momentum: '强动早买',
+  // P-20261223-0927-mm-early-organic-absorption（2026-12-23；active:false 试验期；短名 ≤4 全角宽）
+  mm_early_organic_absorption: '强动承接',
   high_momentum_cool_turnover: '强势换手',
   // T387 高市值后程票坑位反弹（active:false 试验臂；与注册表对锁）
   // T279 再点火回补类型（2026-12-01；active:false 未激活——每个类型都要有短名，与注册表对锁）

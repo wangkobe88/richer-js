@@ -229,16 +229,18 @@ function packKeys() {
       assert.ok(Object.is(full.maxBlockBuyCircPct, sub.maxBlockBuyCircPct));
     }
   });
-  check('B6b 低成本预筛键集 TRIGGER_CHEAP_KEYS：全部键存在且与全量逐键 Object.is 一致', () => {
+  check('B6b 低成本预筛键集 TRIGGER_CHEAP_KEYS：全部键存在且与全量逐键 Object.is 一致（含 secSinceOrganicShape 强制 12 有机依赖键）', () => {
     const cheapList = FA.TRIGGER_CHEAP_KEYS;
     assert.ok(Array.isArray(cheapList) && cheapList.length >= 60, `cheap=${cheapList.length}`);
     const cheapSet = new Set(cheapList);
+    // P-20261223-0927-mm-early-organic-absorption：cheap 集含 secSinceOrganicShape → 子集路径强制物化 12 有机依赖键
+    const expectKeys = new Set([...cheapSet, ...FA.ORGANIC_SHAPE_DEPENDENCY_KEYS]);
     for (const { ts, i } of samples) {
       const full = fa.buildFactorMap(token, ts);
       for (const k of cheapList) assert.ok(Object.prototype.hasOwnProperty.call(full, k), `cheap key missing from full: ${k}`);
       const cheap = fa.buildTriggerFactorMap(token, ts, cheapSet);
-      assert.strictEqual(Object.keys(cheap).length, cheapSet.size, 'cheap 快速路径只返回 neededKeys');
-      for (const k of cheapList) {
+      assert.strictEqual(Object.keys(cheap).length, expectKeys.size, 'cheap 快速路径只返回 neededKeys ∪ 12 有机依赖键');
+      for (const k of expectKeys) {
         assert.ok(Object.is(full[k], cheap[k]), `i=${i} cheap key=${k} full=${String(full[k])} cheap=${String(cheap[k])}`);
       }
     }
