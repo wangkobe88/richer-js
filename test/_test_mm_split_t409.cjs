@@ -43,7 +43,7 @@ const REGULAR = R.POINT_TYPES.find((t) => t.id === 'market_maker_regular_pit');
 const IDS = R.POINT_TYPES.map((t) => t.id);
 
 console.log(`A. 注册表（${R.POINT_TYPE_VERSION}）`);
-ok(R.POINT_TYPE_VERSION === 'PT324', 'A1 版本 PT280');
+ok(R.POINT_TYPE_VERSION === 'PT325', 'A1 版本 PT280');
 ok(!!RHYTHM && !!LOW && LOW.active === false && RHYTHM.active === true, 'A2 rhythm 缺省 active:true；T410 起 low active:false 留档不激活');
 ok(IDS.indexOf(LOW.id) === IDS.indexOf(RHYTHM.id) + 1
     && IDS.indexOf('mm_early_organic_momentum') === IDS.indexOf(LOW.id) + 1

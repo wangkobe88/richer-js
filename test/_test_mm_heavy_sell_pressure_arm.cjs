@@ -51,8 +51,8 @@ function cleanSnapshot() {
 
 console.log('A. 纯函数真值表 armMmHeavySellPressure');
 check('A1 版本常量 FP121/PT233 + 常量 0 / 110 + 在 ACTIVATION_ONLY_ARM_CODES 中', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP176');
-  assert.strictEqual(ROUTER.POINT_TYPE_VERSION, 'PT324');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP177');
+  assert.strictEqual(ROUTER.POINT_TYPE_VERSION, 'PT325');
   assert.strictEqual(FP.MM_SELL_PRESSURE_BLK_NET_MAX_PCT, 0);
   assert.strictEqual(FP.MM_SELL_PRESSURE_EXEMPT_CV_PCT, 110);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has('mm_heavy_sell_pressure'));

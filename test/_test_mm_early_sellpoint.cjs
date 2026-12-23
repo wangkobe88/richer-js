@@ -5,7 +5,7 @@
  *   mm_early_sellpoint（卖点精选，active:true，MM early 系，插在现有 MM early 研究类型后 / mm_early_confirm 前）
  *   + FP 显式激活臂 mm_early_sellpoint_famous_sell_high（finite recentFamousSellBnb > 0.795，strict >，null/缺键 fail-open）
  * 覆盖：
- *   A. 注册表：PT322/FP176/SPT8/26 类型/位置/active:false/label/armed policy 单臂/premise 复制 early MM/assertPointTypesValid
+ *   A. 注册表：PT322/FP177/SPT8/26 类型/位置/active:false/label/armed policy 单臂/premise 复制 early MM/assertPointTypesValid
  *   B. condition：block 17 子句逐字 + peakMcapBnb<=50（18 纯 AND/0 OR）；真值表边界/缺键 fail-closed
  *   C. FP arm：strict >0.795（0.795 不命中）、null/undefined/NaN/Infinity/string fail-open；注册全链（ACTIVATION_ONLY/GATE_ARM_CODES/category dumping/门行/前端 mirror）
  *   D. armed 门行为：allow 只评单臂、其余常规/显式臂不继承；hit/activated/blocked 三元组；0.795 放行/null fail-open 放行
@@ -60,9 +60,9 @@ const BLOCK = typeOf(BLOCK_ID);
 
 // ─────────── A. 注册表 ───────────
 console.log('A. 注册表');
-check('A1 PT322 / FP176 / SPT8；类型数 26；MM early research 后 / confirm 前（index17；confirm18；normal25）', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT324');
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP176');
+check('A1 PT322 / FP177 / SPT8；类型数 26；MM early research 后 / confirm 前（index17；confirm18；normal25）', () => {
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT325');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP177');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
     assert.strictEqual(R.POINT_TYPES.length, 28);
     const ids = R.POINT_TYPES.map((t) => t.id);
@@ -160,20 +160,22 @@ check('C1 常量 0.795 / strict >：0.795 不命中、0.7951/0.8462/13.8522 命�
 });
 check('C2 注册全链：ACTIVATION_ONLY 首位 max_block/次位 mcap/三位 fall / GATE_ARM_CODES 首位单码 / category dumping / 前端 mirror 一致 / 门行 107', () => {
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(0)[0], 'organic_dev_selfbuy_high');
-    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(1)[0], 'epr_abs_max_block_buy_wallets_low');
-    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(2)[0], 'epr_abs_mcap_from_peak_high');
-    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(3)[0], 'epr_abs_fall_stale');
-    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(4)[0], NEW_ARM);
-    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(5)[0], ARM);
+    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(0)[0], 'hmct_holders_ex_dust_low');
+    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(1)[0], 'organic_dev_selfbuy_high');
+    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(2)[0], 'epr_abs_max_block_buy_wallets_low');
+    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(3)[0], 'epr_abs_mcap_from_peak_high');
+    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(4)[0], 'epr_abs_fall_stale');
+    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(5)[0], NEW_ARM);
+    assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(6)[0], ARM);
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(0)[0], 'organic_dev_selfbuy_high');
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(1)[0], 'epr_abs_max_block_buy_wallets_low');
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(2)[0], 'epr_abs_mcap_from_peak_high');
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(3)[0], 'epr_abs_fall_stale');
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(4)[0], NEW_ARM);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(5)[0], ARM);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 108);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(0)[0], 'hmct_holders_ex_dust_low');
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(1)[0], 'organic_dev_selfbuy_high');
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(2)[0], 'epr_abs_max_block_buy_wallets_low');
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(3)[0], 'epr_abs_mcap_from_peak_high');
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(4)[0], 'epr_abs_fall_stale');
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(5)[0], NEW_ARM);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(6)[0], ARM);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 109);
     assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'dumping');
     assert.strictEqual(FP.factorGateCategory(ARM), 'dumping');
     const js = fs.readFileSync(path.join(ROOT, 'src', 'web', 'static', 'js', 'experiment_signals.js'), 'utf8');
@@ -182,7 +184,7 @@ check('C2 注册全链：ACTIVATION_ONLY 首位 max_block/次位 mcap/三位 fal
     assert.ok(new RegExp(`${ARM}:\\s*'dumping'`).test(m[1]), '前端 mirror id→dumping 在场');
     assert.ok(new RegExp(`${NEW_ARM}:\\s*'${NEW_CAT}'`).test(m[1]), '前端 mirror 新臂在场');
     const r0 = FP.evaluateFactorPreBuy({});
-    assert.strictEqual(r0.gates.length, 108, '门行数 107');
+    assert.strictEqual(r0.gates.length, 109, '门行数 107');
     assert.strictEqual(r0.gates.filter((g) => g.id === ARM && g.category === 'dumping').length, 1);
 });
 
@@ -303,7 +305,7 @@ check('F3 分类阶梯：GOOD 帧 active 表含新类型 → mm_early_sellpoint�
     for (const t of R.POINT_TYPES) table[t.id] = t.id === ID || t.id === 'normal';
     const r = R.classifyPointType(GOOD, table);
     assert.strictEqual(r.type, ID);
-    assert.strictEqual(r.version, 'PT324');
+    assert.strictEqual(r.version, 'PT325');
     assert.deepStrictEqual(r.policy, ARMED_POLICY);
     const js = fs.readFileSync(path.join(ROOT, 'src', 'web', 'static', 'js', 'experiment_token_returns.js'), 'utf8');
     const m = js.match(new RegExp(`${ID}:\\s*'([^']+)'`));

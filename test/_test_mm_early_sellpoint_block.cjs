@@ -11,7 +11,7 @@
  *      maxExecutions null/signalGate 同 P29）；validatePack 通过；买腿 14 / 卖腿 40（T461 留）；既有腿位置零漂移
  *   D. 红线 14 preFilter：新腿 age 区间 {minAgeMinutes: 4/60}；首回合买腿并集仍 [3s, ∞)（替换/增量同）
  *   E. 做市类型清单同步（7 类）/ MM_SHAPE_EXEMPT（5）/ SLAM_NO_COVER（5）/ SPT 做市币止损档 / 卖腿条件真值表
- *   F. UI 短名「卖点早买」/ 模板版本 6.20 / 版本钉 PT322·FP176·SPT8
+ *   F. UI 短名「卖点早买」/ 模板版本 6.20 / 版本钉 PT322·FP177·SPT8
  *   G. A/B 激活表（20 键写全）与组装过滤控制/处理差异（替换式 P29 停用 → 后序腿组装序号前移 1；动态 id 不硬编码）
  *
  * 用法：node test/_test_mm_early_sellpoint_block.cjs
@@ -61,12 +61,12 @@ const GOOD = {
 
 // ─────────── A. 注册表 ───────────
 console.log('A. 注册表');
-check('A1 类型存在 / active:false / label 逐字 / 版本 PT322·FP176·SPT8 不变', () => {
+check('A1 类型存在 / active:false / label 逐字 / 版本 PT322·FP177·SPT8 不变', () => {
     assert.ok(TYPE, '注册表缺 mm_early_sellpoint_block');
     assert.strictEqual(TYPE.active, false);
     assert.strictEqual(TYPE.label, '做市币-早买·健康卖点回踩：早买底形 + 略大下跌卖块完成后入场（买在卖点而非买点）');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT324');
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP176');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT325');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP177');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
 });
 check('A2 condition 逐字 = 17 子句纯 AND（0 OR）= mm_early_confirm 类型判据 12 子句 + 5 卖点子句（Round0c 加 <= 99）', () => {
@@ -358,7 +358,7 @@ check('G2 分类阶梯：卖点帧 control→mm_early_confirm；incremental/repl
     assert.strictEqual(rCtl.type, 'mm_early_confirm');
     assert.strictEqual(rInc.type, ID);
     assert.strictEqual(rRep.type, ID);
-    assert.strictEqual(rInc.version, 'PT324');
+    assert.strictEqual(rInc.version, 'PT325');
     assert.strictEqual(rInc.policy, TYPE.policy);
     for (const k of NEW_KEYS) assert.strictEqual(rInc.snapshot[k], GOOD[k]);
     const noSellpoint = { ...GOOD, curBlockChgPct: -1 };
