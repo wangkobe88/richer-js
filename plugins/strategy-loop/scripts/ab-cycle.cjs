@@ -368,9 +368,11 @@ async function main(argv) {
       `- commit=${headFull}  tree=${tree.fp}/${tree.pt}/${tree.spt} pack=${packVersion}`,
       `- windows=${keys.join(',')}  recent=${recentKeys.join('+')}`,
       `- integrity: ERROR=${integrity.errorCount} WRITE_FAIL=${integrity.writeFailCount} GATE_EXC=${integrity.gateExceptionCount} files_ok=${doneCheck.ok}`,
-      `- overall: ${ab.overall ? `${ab.overall.controlRoiPct}%→${ab.overall.treatmentRoiPct}% (Δ${ab.overall.deltaRoiPt}pt) pnl ${ab.overall.controlPnlBnb}→${ab.overall.treatmentPnlBnb ?? '—'} Δ${ab.overall.deltaPnlBnb}B` : '—'}`,
-      `- recent(${recentKeys.join('+')}): ${ab.recent ? `${ab.recent.control.roiPct}%→${ab.recent.treatment.roiPct}% (Δ${ab.recent.deltaRoiPt}pt, improved ${ab.recent.improvedWindows}/${ab.recent.windowsTotal})` : '—'}`,
+      `- overall: ${ab.overall ? `${ab.overall.controlRoiPct}%→${ab.overall.treatmentRoiPct}% (ΔROI ${ab.overall.deltaRoiPt}pt, win ${ab.overall.controlWinRatePct}%→${ab.overall.treatmentWinRatePct}% Δ${ab.overall.deltaWinRatePt}pt, Δpnl ${ab.overall.deltaPnlBnb}B, volumeDrop ${ab.overall.volumeDropPct}%)` : '—'}`,
+      `- recent(${recentKeys.join('+')}): ${ab.recent ? `${ab.recent.control.roiPct}%→${ab.recent.treatment.roiPct}% (ΔROI ${ab.recent.deltaRoiPt}pt, win ${ab.recent.control.winRatePct}%→${ab.recent.treatment.winRatePct}%, improved ${ab.recent.improvedWindows}/${ab.recent.windowsTotal})` : '—'}`,
       `- top5Miss=${summary.top5Miss} bigWinnerMiss=${summary.bigWinnerMiss} graduationMiss=${summary.graduationMiss}`,
+      `- pnl: ${ab.control ? ab.control.pnlBnb : '—'}→${ab.treatment ? ab.treatment.pnlBnb : '—'}B (Δ${ab.overall ? ab.overall.deltaPnlBnb : '—'}B)，rounds ${ab.control ? ab.control.n : '—'}→${ab.treatment ? ab.treatment.n : '—'}`,
+
       `- timings: clone=${summary.timingsMs.clone}ms run=${summary.timingsMs.run}ms verify=${summary.timingsMs.verify}ms analyze=${summary.timingsMs.analyze}ms compare=${summary.timingsMs.compare}ms total=${summary.timingsMs.total}ms`,
       `- outputs: ${outPrefix}-{trt,ctl,ab,integrity,summary}.json`, '',
     ].join('\n');
