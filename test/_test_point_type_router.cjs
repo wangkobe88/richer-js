@@ -526,7 +526,7 @@ console.log('G. T242 实验级点位类型激活（2026-11-26 用户指令「将
     throwsWith(() => assertLegPointTypeBindings([{ priority: 19, pointType: 'steady_trend_climb' }], false), '未启用 modules.pointType');
   });
   check('G12 注册表自洽：注册表缺省下未激活=downtrend_recovery_reentry / stall_recovery_reentry（PT280 用户裁定停用）+ famous_holder_cold_pit / smart_money_trend_climb / steady_trend_climb（PT216 T216 用户裁定「之后默认不开启，聚焦做市币/高热币」）+ 疑似弱庄 suspected_weak_zhuang（PT225 用户裁定「停 suspected_weak_zhuang」）+ 独舞 strongbacker_solo_dance（T356）/ 未火低活 unfired_low_activity（T356）/ 高点站住 high_hold_retail（T317）/ 波段坑位 late_pit_shakeout_reclaim（PT257）；旧做市 T362 与 T363 后段做市 T363续五落定 缺省激活；normal 末位', () => {
-    assert.deepStrictEqual(IDS.filter((id) => !registryDefault[id]), ['downtrend_recovery_reentry', 'stall_recovery_reentry', 'famous_holder_cold_pit', 'strongbacker_solo_dance', 'suspected_weak_zhuang', 'smart_money_trend_climb', 'steady_trend_climb', 'market_maker_low_pit', 'mm_early_sellpoint_block', 'mm_early_sellpoint_famous', 'mm_early_sellpoint_peakcap', 'mm_early_sellpoint_effective_buy', 'mm_early_absorption_rebound', 'late_pit_shakeout_reclaim', 'unfired_low_activity', 'high_hold_retail', 'early_sell_absorption_rebound']);
+    assert.deepStrictEqual(IDS.filter((id) => !registryDefault[id]), ['downtrend_recovery_reentry', 'stall_recovery_reentry', 'famous_holder_cold_pit', 'strongbacker_solo_dance', 'suspected_weak_zhuang', 'smart_money_trend_climb', 'steady_trend_climb', 'market_maker_low_pit', 'mm_early_sellpoint_block', 'mm_early_sellpoint_famous', 'mm_early_sellpoint_peakcap', 'mm_early_sellpoint_effective_buy', 'mm_early_absorption_rebound', 'late_pit_shakeout_reclaim', 'unfired_low_activity', 'high_hold_retail', 'epr_sellpoint', 'epr_sellpoint_broad', 'early_sell_absorption_rebound']);
     assert.strictEqual(registryDefault.market_maker_late_pit, true);
     assert.strictEqual(IDS[IDS.length - 1], 'normal');
   });
@@ -555,7 +555,7 @@ console.log('I. T272 低活跃度类型 activity_low（2026-12-01 用户指令�
   const BURST = { actTotalBnb30s: 0.3, actTraders: 3, burstStallMs: 45000, burstWaveSec: 4, burstWaveBuyBnb: 0.35, burstWaveBuyN: 3, burstWaveSellBnb: 0 };
   const BURST_KEYS = ['burstStallMs', 'burstWaveSec', 'burstWaveBuyBnb', 'burstWaveBuyN', 'burstWaveSellBnb'];
   check('I1 排位与激活：market_maker_regular_pit → mm_early_confirm（T319 续二）→ unfired_low_activity → high_hold_retail → normal（T315/T321 三类型已删）；T429 新增两类型排位在低位做市币之后、普通做市币之前；normal 仍末位兜底（condition=null）；id 唯一', () => {
-    assert.deepStrictEqual(IDS.slice(-20), ['steady_trend_climb', 'market_maker_rhythm_pit', 'market_maker_low_pit', 'mm_early_organic_momentum', 'high_momentum_cool_turnover', 'market_maker_regular_pit', 'mm_early_sellpoint_block', 'mm_early_sellpoint_famous', 'mm_early_sellpoint_peakcap', 'mm_early_sellpoint_effective_buy', 'mm_early_absorption_rebound', 'mm_early_sellpoint', 'mm_early_confirm', 'late_pit_shakeout_reclaim', 'market_maker_late_pit', 'unfired_low_activity', 'high_hold_retail', 'early_pullback_hold_refined', 'early_sell_absorption_rebound', 'normal']);
+    assert.deepStrictEqual(IDS.slice(-20), ['market_maker_low_pit', 'mm_early_organic_momentum', 'high_momentum_cool_turnover', 'market_maker_regular_pit', 'mm_early_sellpoint_block', 'mm_early_sellpoint_famous', 'mm_early_sellpoint_peakcap', 'mm_early_sellpoint_effective_buy', 'mm_early_absorption_rebound', 'mm_early_sellpoint', 'mm_early_confirm', 'late_pit_shakeout_reclaim', 'market_maker_late_pit', 'unfired_low_activity', 'high_hold_retail', 'epr_sellpoint', 'epr_sellpoint_broad', 'early_pullback_hold_refined', 'early_sell_absorption_rebound', 'normal']);
     assert.strictEqual(IDS[IDS.indexOf('market_maker_rhythm_pit') - 1], 'steady_trend_climb');
     assert.strictEqual(IDS[IDS.indexOf('market_maker_low_pit') - 1], 'market_maker_rhythm_pit', 'T409 低位做市币紧随强势做市币');
     assert.strictEqual(IDS[IDS.indexOf('unfired_low_activity') - 1], 'market_maker_late_pit');
@@ -572,7 +572,9 @@ console.log('I. T272 低活跃度类型 activity_low（2026-12-01 用户指令�
     assert.strictEqual(IDS[IDS.indexOf('high_momentum_cool_turnover') - 1], 'mm_early_organic_momentum', 'T429 新类型 A→B 相邻');
     assert.strictEqual(IDS[IDS.indexOf('mm_early_organic_momentum') - 1], 'market_maker_low_pit', 'T429 新类型 A 紧随低位做市币');
     assert.strictEqual(IDS[IDS.indexOf('unfired_low_activity') + 1], 'high_hold_retail', 'T317 高点站住紧随 unfired');
-    assert.strictEqual(IDS[IDS.indexOf('high_hold_retail') + 1], 'early_pullback_hold_refined', 'T447 回落再启紧随 high_hold_retail');
+    assert.strictEqual(IDS[IDS.indexOf('high_hold_retail') + 1], 'epr_sellpoint', 'P-20261223-0157 epr_sellpoint 紧随 high_hold_retail（strict 先）');
+    assert.strictEqual(IDS[IDS.indexOf('epr_sellpoint') + 1], 'epr_sellpoint_broad', 'epr_sellpoint_broad 紧随 strict');
+    assert.strictEqual(IDS[IDS.indexOf('epr_sellpoint_broad') + 1], 'early_pullback_hold_refined', 'T447 回落再启紧随 epr_sellpoint_broad');
     assert.strictEqual(IDS[IDS.indexOf('early_pullback_hold_refined') + 1], 'early_sell_absorption_rebound', 'Round0e 承接反弹插在 early_pullback 后、normal 前');
     assert.strictEqual(IDS[IDS.indexOf('early_sell_absorption_rebound') + 1], 'normal');
     assert.strictEqual(byId('unfired_low_activity').active, false, 'T356 缺省不激活');
@@ -580,7 +582,7 @@ console.log('I. T272 低活跃度类型 activity_low（2026-12-01 用户指令�
     assert.strictEqual(byId('normal').condition, null);
     assert.strictEqual(new Set(IDS).size, IDS.length);
   });
-  check('I1b 普通做市币 policy 末位含 mm_reg_launch_bundle_cluster_dom（P-20261222-0400，PT319/FP172）；其它类型不激活', () => {
+  check('I1b 普通做市币 policy 末位含 mm_reg_launch_bundle_cluster_dom（P-20261222-0400，PT320/FP173）；其它类型不激活', () => {
     const reg = byId('market_maker_regular_pit');
     const arms = reg.policy.factorCheckArmActivate;
     assert.strictEqual(arms.length, 28);
@@ -589,8 +591,8 @@ console.log('I. T272 低活跃度类型 activity_low（2026-12-01 用户指令�
       if (t.id === 'market_maker_regular_pit') continue;
       assert.ok(!((t.policy && t.policy.factorCheckArmActivate) || []).includes('mm_reg_launch_bundle_cluster_dom'), t.id);
     }
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT319');
-    assert.strictEqual(require(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js')).FACTOR_PREBUY_VERSION, 'FP172');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT320');
+    assert.strictEqual(require(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js')).FACTOR_PREBUY_VERSION, 'FP173');
   });
   check('I2 policy = factorCheckArmExempt:[\'act_low\']（T280 起：类型内关闭 FP act_low 臂——分类已声明「尚未过火」，门层不再重复拦；改造前靠 T205 让位实现同一效果；其余 FP 臂与 AF/cheat/BP 照走，与 normal 全门语义不再相同）', () => {
     assert.deepStrictEqual(byId('unfired_low_activity').policy, { factorCheckArmExempt: ['act_low'], factorCheckArmActivate: ['crowd_buy_in', 'rise_leg_absent', 'spike_end_entry'] }); // T282 涌入臂 + T285 下跌腿臂 + T289 买点最后一跳臂（三者的唯一激活方都是 unfired）

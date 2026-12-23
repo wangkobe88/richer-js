@@ -194,7 +194,7 @@ console.log('D. 注册表两类型逐字锁（T371 起 mm_recovery_reentry/P30 �
             assert.strictEqual(R.POINT_TYPES[0].id, DOWN);
             assert.strictEqual(R.POINT_TYPES[1].id, STALL);
             assert.ok(!R.POINT_TYPES.some((t) => t.id === 'mm_recovery_reentry'));
-            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT319');
+            assert.strictEqual(R.POINT_TYPE_VERSION, 'PT320');
         });
     check('D2 判据 / policy 逐字',
         () => {
@@ -257,7 +257,8 @@ console.log('E. 主包 P22/P23 腿形状锁');
             const bind = R.assertLegPointTypeBindings(legs, true);
             assert.deepStrictEqual(bind.filter((b) => b.priority === 22), [{ index: 1, priority: 22, pointType: DOWN }]);
             assert.deepStrictEqual(bind.filter((b) => b.priority === 23), [{ index: 2, priority: 23, pointType: STALL }]);
-            assert.ok(!legs.some((l) => l.priority === 30), 'P30 已删');
+            const p30 = bind.filter((b) => b.priority === 30);
+            assert.deepStrictEqual(p30.map((b) => b.pointType), ['epr_sellpoint', 'epr_sellpoint_broad'], 'P30/P30b 绑定两新类型（P-20261223-0157）');
         });
 
     check('E5 ★T355 判据只针对做市币形态：boughtByPointType 做市四类型通过 / 非做市类型与 null 被拒 / 离场 kind 不匹配（含 mm_exit=做市形态已破）被拒', () => {

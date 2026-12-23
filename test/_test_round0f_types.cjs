@@ -6,7 +6,7 @@
  *   mm_early_absorption_rebound（做市承接，active:false，插 effective_buy 后 / mm_early_confirm 前）
  *   两类型均做市早买系；void early_sell_absorption_rebound 保留 inactive 非 MM 不重用。
  * 覆盖：
- *   A. 注册表：PT319/FP172/SPT8/25 类型/位置/active:false/label/空 FP 臂/premise 复制 block/assertPointTypesValid/旧类型与 void 不变
+ *   A. 注册表：PT320/FP173/SPT8/25 类型/位置/active:false/label/空 FP 臂/premise 复制 block/assertPointTypesValid/旧类型与 void 不变
  *   B. condition：F1 18 纯 AND（block17 + curBlockBuyBnb>=0.05）、F2 20 纯 AND（早形14+承接6；base14+abs6）；边界/缺键 fail-closed
  *   C. MM 清单同步 11/9/9（两新类型均入）；void 非 MM 不在任何清单/SPT mega_cap
  *   D. PACK P38/P39：priority/buyPhase/cards/maxExecutions/signalGate 同 P28/condition 两层同文；r0e(17买/39卖)+P38/P39→19买/39卖 validatePack
@@ -73,11 +73,11 @@ const GOOD2 = {
 
 // ─────────── A. 注册表 ───────────
 console.log('A. 注册表');
-check('A1 PT319 / FP172 / SPT8；类型数 23→25；peakcap(14)→effective_buy(15)→mm_absorption(16)→confirm(17)；void(23)→normal(24)', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT319');
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP172');
+check('A1 PT320 / FP173 / SPT8；类型数 23→25；peakcap(14)→effective_buy(15)→mm_absorption(16)→confirm(17)；void(23)→normal(24)', () => {
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT320');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP173');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
-    assert.strictEqual(R.POINT_TYPES.length, 26);
+    assert.strictEqual(R.POINT_TYPES.length, 28);
     const ids = R.POINT_TYPES.map((t) => t.id);
     assert.strictEqual(ids[12], BLOCK_ID);
     assert.strictEqual(ids[13], FAMOUS_ID);
@@ -88,10 +88,12 @@ check('A1 PT319 / FP172 / SPT8；类型数 23→25；peakcap(14)→effective_buy
     assert.strictEqual(ids[18], 'mm_early_confirm');
     assert.strictEqual(ids[19], 'late_pit_shakeout_reclaim');
     assert.strictEqual(ids[22], 'high_hold_retail');
-    assert.strictEqual(ids[23], 'early_pullback_hold_refined');
-    assert.strictEqual(ids[24], VOID_ID);
-    assert.strictEqual(ids[25], 'normal');
-    assert.strictEqual(new Set(ids).size, 26);
+    assert.strictEqual(ids[23], 'epr_sellpoint');
+    assert.strictEqual(ids[24], 'epr_sellpoint_broad');
+    assert.strictEqual(ids[25], 'early_pullback_hold_refined');
+    assert.strictEqual(ids[26], VOID_ID);
+    assert.strictEqual(ids[27], 'normal');
+    assert.strictEqual(new Set(ids).size, 28);
 });
 check('A2 两新类型 active:false / label 逐字 / 空 FP 臂 policy / premise 复制 block（3s regular confirmGate:false）；void 保持 inactive 14 子句无 premise', () => {
     assert.strictEqual(T1.active, false);
@@ -246,14 +248,14 @@ const P28 = PACK_DEFINITION.buyLegs.find((l) => l.priority === 28);
 const P38 = PACK_DEFINITION.buyLegs.find((l) => l.priority === 38);
 const P39 = PACK_DEFINITION.buyLegs.find((l) => l.priority === 39);
 check('D1 PACK_DEFINITION：19 买腿（P28 idx13 / P35 idx14 / P36 idx15 / P37 idx16 / P38 idx17 / P39 idx18）；P38/P39 字段/signalGate≡P28/condition≡registry/无 premise', () => {
-    assert.strictEqual(PACK_DEFINITION.buyLegs.length, 20);
+    assert.strictEqual(PACK_DEFINITION.buyLegs.length, 22);
     assert.strictEqual(PACK_DEFINITION.buyLegs[13].priority, 28);
     assert.strictEqual(PACK_DEFINITION.buyLegs[14].priority, 35);
     assert.strictEqual(PACK_DEFINITION.buyLegs[15].priority, 36);
     assert.strictEqual(PACK_DEFINITION.buyLegs[16].priority, 37);
     assert.strictEqual(PACK_DEFINITION.buyLegs[17], P38);
     assert.strictEqual(PACK_DEFINITION.buyLegs[18], P39);
-    assert.deepStrictEqual(PACK_DEFINITION.buyLegs.map((l) => l.priority), [20, 22, 23, 26, 27, 29, 31, 32, 21, 24, 25, 33, 34, 28, 35, 36, 37, 38, 39, 40]);
+    assert.deepStrictEqual(PACK_DEFINITION.buyLegs.map((l) => l.priority), [20, 22, 23, 26, 27, 29, 31, 32, 21, 24, 25, 33, 34, 28, 35, 36, 37, 38, 39, 40, 30, 30]);
     const SG = { maxTriggers: 3, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'], triggerCooldownSec: 3 };
     for (const [leg, prio, id, cond] of [[P38, 38, F1_ID, F1_COND], [P39, 39, F2_ID, F2_COND]]) {
         assert.ok(leg, `缺 P${prio}`);
@@ -301,7 +303,7 @@ function tableFrom(activeIds) {
 }
 check('E1 25 键表写全且 resolvePointTypeOverride 通过；两新类型缺省 false；含两类型时装配出 P38/P39', () => {
     const tAll = tableFrom(['early_pullback_hold_refined', 'high_hold_retail', 'high_momentum_cool_turnover', 'market_maker_late_pit', 'market_maker_regular_pit', 'market_maker_rhythm_pit', 'mm_early_organic_momentum', 'normal', F1_ID, F2_ID]);
-    assert.strictEqual(Object.keys(tAll).length, 26);
+    assert.strictEqual(Object.keys(tAll).length, 28);
     assert.deepStrictEqual(Object.keys(tAll).sort(), R.POINT_TYPES.map((t) => t.id).sort());
     assert.strictEqual(tAll.normal, true);
     assert.strictEqual(tAll[F1_ID], true);
@@ -319,13 +321,13 @@ check('E1 25 键表写全且 resolvePointTypeOverride 通过；两新类型缺�
 check('E2 分类阶梯：F1 臂 GOOD1→mm_early_sellpoint_effective_buy；F2 臂 GOOD2→mm_early_absorption_rebound；越界不落；void 不认领', () => {
     const r1 = R.classifyPointType(GOOD1, tableFrom(['normal', F1_ID]));
     assert.strictEqual(r1.type, F1_ID);
-    assert.strictEqual(r1.version, 'PT319');
+    assert.strictEqual(r1.version, 'PT320');
     assert.deepStrictEqual(r1.policy, EMPTY_POLICY);
     const r1Over = R.classifyPointType({ ...GOOD1, curBlockBuyBnb: 0.0499 }, tableFrom(['normal', F1_ID]));
     assert.strictEqual(r1Over.type, 'normal');
     const r2 = R.classifyPointType(GOOD2, tableFrom(['normal', F2_ID]));
     assert.strictEqual(r2.type, F2_ID);
-    assert.strictEqual(r2.version, 'PT319');
+    assert.strictEqual(r2.version, 'PT320');
     assert.deepStrictEqual(r2.policy, EMPTY_POLICY);
     const r2Over = R.classifyPointType({ ...GOOD2, curBlockBuyBnb: 0.1999 }, tableFrom(['normal', F2_ID]));
     assert.strictEqual(r2Over.type, 'normal');
@@ -350,11 +352,11 @@ check('F1 POINT_TYPE_SHORT：effective_buy=卖点买额 / mm_absorption=做市�
     const SHORT_BLOCK = js.slice(js.indexOf('const POINT_TYPE_SHORT = {'), js.indexOf('};', js.indexOf('const POINT_TYPE_SHORT = {')));
     const keys = [...SHORT_BLOCK.matchAll(/^\s*([A-Za-z_][A-Za-z0-9_]*):\s*'/gm)].map((x) => x[1]);
     const names = [...SHORT_BLOCK.matchAll(/^\s*[A-Za-z_][A-Za-z0-9_]*:\s*'([^']+)'/gm)].map((x) => x[1]);
-    assert.strictEqual(keys.length, 26, `短名表 26 键，实得 ${keys.length}`);
+    assert.strictEqual(keys.length, 28, `短名表 26 键，实得 ${keys.length}`);
     assert.deepStrictEqual(keys.sort(), R.POINT_TYPES.map((t) => t.id).sort());
     assert.strictEqual(new Set(names).size, names.length, '短名唯一');
     const html = fs.readFileSync(path.join(ROOT, 'src', 'web', 'templates', 'experiment_token_returns.html'), 'utf8');
-    assert.ok(html.includes('experiment_token_returns.js?v=6.24'), '模板须 ?v=6.22');
+    assert.ok(html.includes('experiment_token_returns.js?v=6.25'), '模板须 ?v=6.22');
     assert.ok(!html.includes('experiment_token_returns.js?v=6.21'));
 });
 

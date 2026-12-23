@@ -420,7 +420,7 @@ async function testE() {
             && out.sellStrategies === self._strategyDefinition.sellLegs);
         check('E1d 审计 strategyResolved.pointTypes：source=registry / 未激活=downtrend_recovery_reentry,stall_recovery_reentry,famous_holder_cold_pit,strongbacker_solo_dance,suspected_weak_zhuang,smart_money_trend_climb,steady_trend_climb,late_pit_shakeout_reclaim,unfired_low_activity,high_hold_retail（PT280 两回补停用 + PT216 三类缺省关 + PT225 弱庄缺省关 + T356/T317 + PT257）/ 停用腿 [16,19]',
             self._strategyResolved.pointTypes.source === 'registry'
-            && self._strategyResolved.pointTypes.inactive.join(',') === 'downtrend_recovery_reentry,stall_recovery_reentry,famous_holder_cold_pit,strongbacker_solo_dance,suspected_weak_zhuang,smart_money_trend_climb,steady_trend_climb,market_maker_low_pit,mm_early_sellpoint_block,mm_early_sellpoint_famous,mm_early_sellpoint_peakcap,mm_early_sellpoint_effective_buy,mm_early_absorption_rebound,late_pit_shakeout_reclaim,unfired_low_activity,high_hold_retail,early_sell_absorption_rebound'
+            && self._strategyResolved.pointTypes.inactive.join(',') === 'downtrend_recovery_reentry,stall_recovery_reentry,famous_holder_cold_pit,strongbacker_solo_dance,suspected_weak_zhuang,smart_money_trend_climb,steady_trend_climb,market_maker_low_pit,mm_early_sellpoint_block,mm_early_sellpoint_famous,mm_early_sellpoint_peakcap,mm_early_sellpoint_effective_buy,mm_early_absorption_rebound,late_pit_shakeout_reclaim,unfired_low_activity,high_hold_retail,epr_sellpoint,epr_sellpoint_broad,early_sell_absorption_rebound'
             && self._strategyResolved.pointTypes.active.includes('market_maker_rhythm_pit')
             && self._strategyResolved.pointTypes.active.includes('market_maker_late_pit')
             && JSON.stringify(self._strategyResolved.pointTypes.disabledLegs) === '[16,19]'
@@ -503,9 +503,10 @@ async function testE() {
         await call(selfM);
         {
             const outM = build(selfM);
-            check('E7a 主包缺省（无覆盖；PT287 起 T429 两类型缺省激活；PT280 停用 downtrend/stall 两回补 + T410 停低位做市币 + 卖点早买 active:false 后：强势做市币 P20 + 普通做市币 P26 + 后段做市 P31 + 早买 P29 + T429 两类型 P24/P25 已组装，回补腿 P22/P23、P27、P32、P21、P28 不组装）；审计 disabledLegs=[22,23,27,32,21,28] / inactive 首位=downtrend_recovery_reentry / source=registry',
-                outM.buyStrategies.length === MAIN.buyLegs.length - 11
+            check('E7a 主包缺省（无覆盖；PT287 起 T429 两类型缺省激活；PT280 停用 downtrend/stall 两回补 + T410 停低位做市币 + 卖点早买 active:false + epr 两新类型 active:false 后：强势做市币 P20 + 普通做市币 P26 + 后段做市 P31 + 早买 P29 + T429 两类型 P24/P25 已组装，回补腿 P22/P23、P27、P32、P21、P28、P30×2 不组装）；审计 disabledLegs=[22,23,27,32,21,28,35,36,37,38,39,30,30] / inactive 首位=downtrend_recovery_reentry / source=registry',
+                outM.buyStrategies.length === MAIN.buyLegs.length - 13
                 && !outM.buyStrategies.some((l) => l.priority === 21)
+                && !outM.buyStrategies.some((l) => l.priority === 30)
                 && outM.buyStrategies.some((l) => l.priority === 33 && l.buyPhase === 'first')
                 && outM.buyStrategies.some((l) => l.priority === 34 && l.buyPhase === 'repeat')
                 && outM.buyStrategies.some((l) => l.priority === 24 && l.pointType === 'mm_early_organic_momentum')
@@ -525,7 +526,7 @@ async function testE() {
                                 && !outM.buyStrategies.some((l) => l.priority === 38)
                                 && !outM.buyStrategies.some((l) => l.priority === 39)
                                 
-                                && JSON.stringify(selfM._pointTypeDisabledLegs) === '[22,23,27,32,21,28,35,36,37,38,39]'
+                                && JSON.stringify(selfM._pointTypeDisabledLegs) === '[22,23,27,32,21,28,35,36,37,38,39,30,30]'
                 && selfM._strategyResolved.pointTypes.inactive[0] === 'downtrend_recovery_reentry'
                 && selfM._strategyResolved.pointTypes.source === 'registry');
             check('E7b 包缓存原样（主包买腿数组不被过滤落盘）', selfM._strategyDefinition.buyLegs.length === MAIN.buyLegs.length);
@@ -574,15 +575,17 @@ function testF() {
     };
     const legs = PACK_DEFINITION.buyLegs;
     const bound = legs.filter((l) => l.pointType !== undefined);
-    check('F1 主包 20 条买腿（T409 P21、T429 P24/P25、T447 P33/P34、P28 卖点早买、Round0d P35、Round0e P36/P37、Round0f P38/P39；全为绑定专属腿；P1–P14 ladder、P16/P17/P19 与 P30 已删）且绑定类型逐条正确',
-        legs.length === 20 && bound.length === 20
-        && legs.every((l) => (l.priority in BIND) && l.pointType === BIND[l.priority])
+    check('F1 主包 22 条买腿（T409 P21、T429 P24/P25、T447 P33/P34、P28 卖点早买、Round0d P35、Round0e P36/P37、Round0f P38/P39、Round0g P40、P-20261223-0157 P30/P30b；全为绑定专属腿）且绑定类型逐条正确',
+        legs.length === 22 && bound.length === 22
+        && legs.every((l) => (l.priority === 30
+            ? (l.pointType === 'epr_sellpoint' || l.pointType === 'epr_sellpoint_broad')
+            : (l.priority in BIND) && l.pointType === BIND[l.priority]))
         && legs.filter((l) => l.pointType === undefined).length === 0,
         JSON.stringify(bound.map((l) => [l.priority, l.pointType])));
-    check('F2 绑定类型全在注册表；缺省激活=P20 / P24 / P25 / P26 / P29 / P31（按包腿顺序；PT287 起 T429 两类型缺省激活）；缺省不激活=P22 / P23 / P27 / P32 / P21（PT280 停用 downtrend/stall + high_hold_retail + PT257 波段坑位 + T410 低位做市）',
+    check('F2 绑定类型全在注册表；缺省激活=P20 / P24 / P25 / P26 / P29 / P31 / P33 / P34 / P40（按包腿顺序；PT287 起 T429 两类型缺省激活；T447 early_pullback 缺省激活）；缺省不激活=P22 / P23 / P27 / P32 / P21 / P28 / P35~P39 / P30×2',
         bound.every((l) => POINT_TYPES.some((t) => t.id === l.pointType))
         && bound.filter((l) => POINT_TYPES.some((t) => t.id === l.pointType && t.active === true)).map((l) => l.pointType).join(',') === 'market_maker_rhythm_pit,market_maker_regular_pit,mm_early_confirm,market_maker_late_pit,mm_early_organic_momentum,high_momentum_cool_turnover,early_pullback_hold_refined,early_pullback_hold_refined,mm_early_sellpoint'
-        && bound.filter((l) => POINT_TYPES.some((t) => t.id === l.pointType && t.active === false)).map((l) => l.pointType).join(',') === 'downtrend_recovery_reentry,stall_recovery_reentry,high_hold_retail,late_pit_shakeout_reclaim,market_maker_low_pit,mm_early_sellpoint_block,mm_early_sellpoint_famous,mm_early_sellpoint_peakcap,early_sell_absorption_rebound,mm_early_sellpoint_effective_buy,mm_early_absorption_rebound');
+        && bound.filter((l) => POINT_TYPES.some((t) => t.id === l.pointType && t.active === false)).map((l) => l.pointType).join(',') === 'downtrend_recovery_reentry,stall_recovery_reentry,high_hold_retail,late_pit_shakeout_reclaim,market_maker_low_pit,mm_early_sellpoint_block,mm_early_sellpoint_famous,mm_early_sellpoint_peakcap,early_sell_absorption_rebound,mm_early_sellpoint_effective_buy,mm_early_absorption_rebound,epr_sellpoint,epr_sellpoint_broad');
     const mods = PACK_DEFINITION.modules;
     check('F3 主包启用 pointType 模块且 validatePack 通过', mods.pointType === 'v1' && validatePack(PACK_DEFINITION).valid === true);
     check('F4 主包门链 = 因子代（T241 用户裁定「主包切因子代」）：三门 v2，factorCheck/pointType v1',
