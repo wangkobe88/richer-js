@@ -87,9 +87,9 @@ check('A1 PT322 / FP175 / SPT8；类型数 27；HHR(22)→epr_absorption(23)→E
     assert.strictEqual(ids[ids.indexOf(ID) + 1], 'early_pullback_hold_refined');
     assert.strictEqual(new Set(ids).size, 27);
 });
-check('A2 active:false / label 逐字 / policy armed 三臂（fall + wallets + peak）/ 无 exempt·tpa·premise / 不入 MM 清单', () => {
+check('A2 active:true（落定上线）/ label 逐字 / policy armed 三臂（fall + wallets + peak）/ 无 exempt·tpa·premise / 不入 MM 清单', () => {
     assert.ok(T, '注册表缺新类型');
-    assert.strictEqual(T.active, false);
+    assert.strictEqual(T.active, true);
     assert.strictEqual(T.label, LABEL);
     assert.deepStrictEqual(T.policy, POLICY);
     assert.deepStrictEqual(T.policy.factorCheckArmActivate, [ARM_FALL, ARM_WALLETS, ARM_PEAK]);
@@ -99,7 +99,7 @@ check('A2 active:false / label 逐字 / policy armed 三臂（fall + wallets + p
     assert.ok(!MM.isMarketMakerBuyType(ID));
     assert.ok(!MMS.isMmShapeExemptBuyType(ID));
     assert.ok(!FA.SLAM_NO_COVER_TYPES.includes(ID));
-    assert.strictEqual(R.effectivePointTypeActive(null)[ID], false);
+    assert.strictEqual(R.effectivePointTypeActive(null)[ID], true);
 });
 check('A3 assertPointTypesValid 通过；condition 校验通过；resolveGateActivation armed → fpActiveArms=[fall, wallets, peak] / gateUsage.fp=true,bp=true', () => {
     const keys = new FA({}).getFactorKeys();
@@ -457,7 +457,7 @@ check('E2 分类首匹配顺序：同帧 epr_absorption+EPR 同时成立 → 认
     assert.strictEqual(r1.type, ID);
     assert.deepStrictEqual(r1.policy, POLICY);
     // epr_absorption 停用 → EPR 认领（anchor 条件满足）
-    const onlyEpr = { early_pullback_hold_refined: true, normal: true };
+    const onlyEpr = { epr_absorption: false, early_pullback_hold_refined: true, normal: true };
     const r2 = R.classifyPointType(frame, onlyEpr);
     assert.strictEqual(r2.type, 'early_pullback_hold_refined');
     // 条件不中（tokenAgeSec 44.99）→ normal

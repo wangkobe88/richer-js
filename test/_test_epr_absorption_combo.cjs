@@ -74,7 +74,7 @@ check('A1 PT322 / FP175 / SPT8；类型数 27；epr_absorption index 23（HHR �
     assert.strictEqual(ids[24], 'early_pullback_hold_refined');
     assert.strictEqual(ids[26], 'normal');
     assert.strictEqual(new Set(ids).size, 27);
-    assert.strictEqual(T.active, false);
+    assert.strictEqual(T.active, true);
     assert.strictEqual(T.label, LABEL);
 });
 check('A2 policy 逐字：skip + 三臂 activate（fall→wallets→peak）+ actFront pass + cheatCheck skip + buyPoint stuffingOnly', () => {

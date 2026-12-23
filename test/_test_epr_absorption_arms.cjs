@@ -83,9 +83,9 @@ check('A1 PT322 / FP175 / SPT8；类型数 27；顺序不变（HHR(22)→epr_abs
     assert.strictEqual(ids[ids.indexOf(ID) + 1], 'early_pullback_hold_refined');
     assert.strictEqual(new Set(ids).size, 27);
 });
-check('A2 active:false / label 不变 / policy armed 三臂（fall_stale → max_block → mcap_from_peak）/ 无 exempt·tpa·premise / 不入 MM 清单', () => {
+check('A2 active:true（落定上线）/ label 不变 / policy armed 三臂（fall_stale → max_block → mcap_from_peak）/ 无 exempt·tpa·premise / 不入 MM 清单', () => {
     assert.ok(T, '注册表缺 epr_absorption');
-    assert.strictEqual(T.active, false);
+    assert.strictEqual(T.active, true);
     assert.strictEqual(T.label, LABEL);
     assert.deepStrictEqual(T.policy, POLICY);
     assert.deepStrictEqual(T.policy.factorCheckArmActivate, [ARM_FALL, ARM, ARM_PEAK]);
@@ -94,7 +94,7 @@ check('A2 active:false / label 不变 / policy armed 三臂（fall_stale → max
     assert.ok(!Object.prototype.hasOwnProperty.call(T.policy, 'tpaCheck'));
     assert.ok(!MM.isMarketMakerBuyType(ID));
     assert.ok(!FA.SLAM_NO_COVER_TYPES.includes(ID));
-    assert.strictEqual(R.effectivePointTypeActive(null)[ID], false);
+    assert.strictEqual(R.effectivePointTypeActive(null)[ID], true);
 });
 check('A3 assertPointTypesValid 通过；condition 校验通过；resolveGateActivation armed → fpActiveArms=[fall_stale, wallets, peak]', () => {
     const keys = new FA({}).getFactorKeys();
