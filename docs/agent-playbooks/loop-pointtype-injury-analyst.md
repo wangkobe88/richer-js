@@ -31,6 +31,9 @@ node plugins/strategy-loop/scripts/gate-injury-scan.cjs \
 
 > **门控简单原则（v0.2.16 用户裁定）**：拆门/放宽/豁免提案一次只针对一个原子门臂/阈值/分支；评估复合门（P-7 已拆为 6 条独立原子臂）按单臂分别给 verdict 与拆分建议；不得新造多条件 OR 复合臂。
 
+> **门控误伤第一性检验（2026-12-23 Boss 新原则，最高优先级）**：对每个已激活门臂先问「**假设这个门本来不存在，基于同一份证据，我现在是否愿意加它？**」不愿/犹豫 → 不得以历史存在直接 `keep`，必须 `remove_gate` / `loosen_threshold` / `exempt_branch` 或登记待裁；`keep` 须给出「愿意重新加它」的正面机制与数据理由。**大金狗单门阻挡**、**多金狗双门/多门阻挡**必须逐票、逐对审查（哪门冗余/可拆、是否豁免），不得因另一门兜底而全部 keep。误伤侧激进拆门 ↔ 收紧侧可积极加门，但新门仍须单因子单阈值原子化、可单独开关/拆除与预注册误伤护栏。
+> 检查清单追加：`gateInjuryReview[]` 每项含 `wouldReadd`（yes/no/uncertain）与理由；`goldenSoleBlocks[]` / `goldenMultiBlocks[]` 逐票逐对列出并给 verdict；禁止只凭 `keep` 比例高就收口。
+
 ## 检查清单
 
 - [ ] 全门覆盖：目标 pointType `policy.factorCheckArmActivate` 每条已激活门臂都有 `gateInjuryReview`（含 keep/loosen_threshold/remove_gate/exempt_branch/needs_evidence + 理由）；无静默跳过。

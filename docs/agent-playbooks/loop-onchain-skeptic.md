@@ -38,6 +38,12 @@
 - pre_ab 必检：`change.condition` 顶层 OR 数、条件数、是否独立理由堆叠；可用 `assessGateSimplicity(proposal, cfg)`；违规 flag `gate_too_complex` / `multi_or_composite` 并 `revise` 要求拆原子臂（不因样本/置换否决）；不批准新增 legacy 复合门（`mm_early_bad_entry_quality` 登记 legacy 待原子化）。
 - 同机制证据门（如 `legPostGapBuyBnb<=0.594 AND legMaxGapSec>0`）允许；必须写清主条件与证据门为何不可拆。
 
+## 门控误伤第一性检验（2026-12-23 Boss 新原则）
+
+- 审既有门臂 keep/不拆结论与 A2 误伤分析时，先问「**假设这个门本来不存在，基于同一份证据，我现在是否愿意加它？**」；`gateInjuryReview` 须有 `wouldReadd` 与理由，不愿加仍保留 → `revise` 要求 `remove_gate`/`loosen_threshold`/`exempt_branch` 或登记待裁。
+- **大金狗单门阻挡 / 多金狗双门或多门阻挡**须逐票逐对审查（sole/multi/primary、替代拦截臂、哪门冗余可拆、豁免/放宽与全池反证）；缺失即 `revise` 补全；不得因另一门兜底全部 keep。
+- 防过拟合：误伤侧鼓励激进拆门；收紧侧允许较激进尝试可解释新门（仍须原子、可拆、预注册误伤护栏）；不做 OOS 规则不变。
+
 ## 检查清单
 
 - **近窗核心优先（近期窗口优先升级；误伤/放宽提案同适用近窗交易量与释放规模）**：pre_ab/post_ab 以 `staticEvidence.recent`/`ab.recent` 为主判据；**必须核对近窗（w0 最高优先/w1）胜率、ROI 与交易次数 n**；近期样本不足只标 `recent_thin_sample`（不否决）；近期明确反向且无机制解释 → `recent_window_regression`，w0/w1 退化即使 overall/远窗为正也不得 `approve_land`（用户显式裁定留痕除外）。 对误伤/放宽/拆门提案同样适用：必须核对近窗（w0/w1）释放信号数/预计交易量增量与近窗 ROI/胜率；**接受近窗交易量更大、远窗略折损**（近窗不恶化且远窗过“不要太差”护栏），不得仅以远窗略弱否决；反过来，对“缩量提 ROI”/近窗交易次数塌缩要警惕，标 `recent_trade_count_collapse` 风险。

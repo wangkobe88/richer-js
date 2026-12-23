@@ -106,7 +106,6 @@ argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-
 - **既有 legacy 复合臂已清零**：P-7 `mm_early_bad_entry_quality`（六条 OR）已于 2026-12-21 行为等价拆为 6 条独立原子臂（`mm_early_wave_crowd` / `mm_early_first_block_pump` / `mm_early_weak_momentum` / `mm_early_never_dipped_floor` / `mm_early_low_block_net_buy` / `mm_early_holders_crowded`），`team.gateSimplicity.legacyCompositeArms: []`；各臂可独立开关/拆除，不得再新增同类复合门。
 - **落地检查**：配置 `team.gateSimplicity`（`maxConditionsPerArm:2`、`maxIndependentClauses:1`、`allowOrComposite:false`、`legacyCompositeArms:[]`）；报告/提案卡必须标 `conditionShape`（`atomic|evidence_gated|composite_legacy`）与每臂条件数；拆门/放宽时一次只动一个原子臂/阈值。
 
-
 ### 0.1f 实验 Case 分析与解决（`taskType=experiment_case_analysis`，v0.2.20，2026-12-21 用户要求）
 
 **任务定义**：通过分析实验中的具体 Case 得到深入的问题，区分「必须支付的成本」与「普遍且显著的问题」，构建解决方案并经 skeptic + 全局五窗 A/B 验证后落地。完整流程 `docs/agent-playbooks/flow-experiment-case-analysis.md`。
@@ -123,6 +122,12 @@ argument-hint: "[--mode propose|interactive|auto] [--entry both|backtest|golden-
 - **两项必答问题（v0.2.23，2026-12-22 用户要求；每个 Case 必答）**：① `participationAssessment`——**是否应该参与本代币的交易**：判代币性质 `tokenNature`（`liquidity_provided` 有人提供流动性/坐庄做市｜`organic` 用户自然形成｜`hybrid` 二者结合｜`unclear`）；提供流动性型/hybrid 资金方再判 `providerProfile{capitalStrength 资金实力, pumpIntent 进一步拉盘意向, cheatingFlavor 作弊味道}`；策略偏好**倾向参与热门、强庄的代币，避免砸盘、冷门的代币**（`heat: hot|warm|cold` + `preferenceFit`）；给明确 `verdict: participate|avoid|conditional` + `evidence[]`/`counterEvidence[]`/`why` + 对照实验实际（`experimentAction{judgment: right_buy|wrong_buy|missed_buy|right_skip}`）。② `pricePointAssessment`——**是否有更好的买入点位与卖出点位**：仅 `applicable=true`（应参与）时；`betterEntry` 当前买点 + 事后参照 `observedBetter`（**仅衡量改善空间，严禁当规则/条件**）+ `rules[]`（**基于什么规则能买得更便宜**：ruleStatement/可观测条件/火帧可得/现有因子键/估计便宜幅度/verdict/误伤反证）；`betterExit` 当前卖点/卖腿与卖后走势 + 事后参照 + `rules[]`（**基于什么规则能卖得更高**：延后持有/卖腿阈值/确认窗/回撤锁利/尖刺落袋/分卡/过滤门豁免/外盘 trailing 等，附回吐与误伤反证）；两方向 verdict=`better_rule_found|no_rule|needs_more_evidence|must_pay_cost|not_applicable`。规则必须事前可算、fire/卖出时刻可得（不得用买后/卖后信息或观察键）；需新因子走 `factorCapabilityAssessments[]`→`new_factor_code`；改进统一进 `improvementIdeas[]`/`candidates[]` 走既有链路。
 - **候选与迭代**：候选遵守门控简单原则（单因子单阈值原子门优先 / 最多同机制证据门 2 条件 / 禁多条件 OR 复合臂 / 拆独立显式激活臂）；`source:'case_analysis'`、`track:'experiment_case_analysis'`、`subflow:'case_analysis'`；`loop-case-analyst` 写 `findings/case-<token>.json`（含 `factorCapabilityAssessments[]`）+ `findings/case-analysis.json/.md`（含 `newFactorRequests[]`）并向 `loop-lead` 发 `proposal_ready`/`status` 发起迭代 → Lead 建提案 → `loop-onchain-skeptic` pre_ab（审是否个案过拟合/系统性证据/必须支付成本误判）→ `ab-plan` → `loop-ab-executor` 隔离实现+单测 → `loop-backtest-runner` 五窗 A/B → post_ab → 落定（实盘上线由 Boss 决策）。每个 Case 的必须支付成本判定/无候选结论/候选 A/B 结果均入 `improvement-points.json/.md`，不得停在分析报告。
 - **配置**：`team.taskTypes.experimentCaseAnalysis`、`team.optionalAgents.caseAnalyst`。
+
+### 0.1f2 门控误伤第一性检验（2026-12-23 Boss 新原则，最高优先级）
+
+- **问题式检验**：对每个已激活门臂/触发因子子句先问「**假设这个门本来不存在，基于同一份证据，我现在是否愿意把它加进来？**」不愿/犹豫 → 不得以历史存在直接 `keep`；须给 `remove_gate` / `loosen_threshold` / `exempt_branch` 或登记待裁；`keep` 必须写出愿意重新加它的正面机制与数据理由。
+- **大金狗专项**：大金狗被单门阻挡、或多只金狗被双门/多门共同阻挡必须逐票、逐对审查（sole/multi/primary、替代拦截臂、哪门冗余可拆、是否豁免/放宽、全池反证）；不得因另一门兜底而全部 keep。
+- **防过拟合双轨**：误伤侧激进拆门；收紧/加门侧可保持积极尝试，但新门必须单因子单阈值原子化、可单独开关/拆除、预注册误伤护栏。不做 OOS、近窗（w0 主 + 断流后参考窗）优先规则不变。
 
 ### 0.1g 实盘监督与损失票闭环（`taskType=live_supervision`，v0.2.24，2026-12-22 用户要求）
 
