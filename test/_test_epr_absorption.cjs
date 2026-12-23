@@ -5,7 +5,7 @@
  *   epr_absorption（EPR 卖后承接，active:false，插在 high_hold_retail 之后、early_pullback_hold_refined 之前）
  *   + FP 单条原子显式激活臂 epr_abs_fall_stale（finite fallLegSec >= 9 拒）
  * 覆盖：
- *   A. 注册表：PT320/FP173/SPT8/27 类型/顺序 HHR→epr_absorption→EPR/active:false/label/policy armed 单臂/无 exempt·tpa·premise/assertPointTypesValid/不入 MM 清单
+ *   A. 注册表：PT321/FP173/SPT8/27 类型/顺序 HHR→epr_absorption→EPR/active:false/label/policy armed 单臂/无 exempt·tpa·premise/assertPointTypesValid/不入 MM 清单
  *   B. trigger：14 纯 AND/0 OR；与 EPR 减两子句+四子句逐字；两层同文；真值表边界/null fail-closed
  *   C. FP 臂：边界、0 有证据零值语义、null/缺键/非有限 fail-open；注册全链（GATE_ARM_CODES 顶部/ACTIVATION_ONLY/类别/门行 105/前端 mirror）
  *   D. armed 门行为：allow-only 不继承 EPR 5 臂；其它类型不激活；门行三元组；blocked-but-executed=0
@@ -33,7 +33,7 @@ const { validatePack, validateLegs } = require(path.join(ROOT, 'src', 'web', 'se
 const ID = 'epr_absorption';
 const ARM_FALL = 'epr_abs_fall_stale';
 const LABEL = '首波后回落站住·卖后有承接（卖主释放后承接帧入场：EPR 结构+连续卖主块+块成交额+卖占比≤70+无小额捆绑砸盘）';
-const COND = 'tokenAgeSec >= 45 AND tokenAgeSec <= 1200 AND athVsFloorPct >= 100 AND maxDrawdownFromPeakPct >= 25 AND maxDrawdownFromPeakPct <= 60 AND mcapFromPeakPct >= 20 AND postPeakLowAgeSec >= 15 AND reboundFromPostPeakLowPct >= 2 AND upLegNetBnb >= 6 AND waveBuyerStillLongPct >= 65 AND sellStreakBlocks >= 1 AND curBlockTotalBnb >= 0.3 AND curBlockSellSharePct <= 70 AND curBlockSellBundleDump == 0';
+const COND = 'tokenAgeSec >= 45 AND tokenAgeSec <= 1200 AND athVsFloorPct >= 100 AND maxDrawdownFromPeakPct >= 25 AND maxDrawdownFromPeakPct <= 60 AND mcapFromPeakPct >= 20 AND postPeakLowAgeSec >= 15 AND reboundFromPostPeakLowPct >= 2 AND upLegNetBnb >= 5 AND waveBuyerStillLongPct >= 65 AND sellStreakBlocks >= 1 AND curBlockTotalBnb >= 0.3 AND curBlockSellSharePct <= 70 AND curBlockSellBundleDump == 0';
 const POLICY = {
     factorCheckArms: 'skip',
     factorCheckArmActivate: [ARM_FALL],
@@ -43,7 +43,7 @@ const POLICY = {
 };
 const GOOD = {
     tokenAgeSec: 45, athVsFloorPct: 100, maxDrawdownFromPeakPct: 25, mcapFromPeakPct: 20,
-    postPeakLowAgeSec: 15, reboundFromPostPeakLowPct: 2, upLegNetBnb: 6,
+    postPeakLowAgeSec: 15, reboundFromPostPeakLowPct: 2, upLegNetBnb: 5,
     waveBuyerStillLongPct: 65, sellStreakBlocks: 1, curBlockTotalBnb: 0.3,
     curBlockSellSharePct: 70, curBlockSellBundleDump: 0,
 };
@@ -67,8 +67,8 @@ const triple = (r, id) => { const g = rowOf(r, id); return [g.hit, g.activated, 
 
 // ─────────── A. 注册表 ───────────
 console.log('A. 注册表');
-check('A1 PT320 / FP173 / SPT8；类型数 27；HHR(22)→epr_absorption(23)→EPR(24)→void(25)→normal(26)', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT320');
+check('A1 PT321 / FP173 / SPT8；类型数 27；HHR(22)→epr_absorption(23)→EPR(24)→void(25)→normal(26)', () => {
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT321');
     assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP173');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
     assert.strictEqual(R.POINT_TYPES.length, 27);
@@ -118,7 +118,8 @@ check('B1 14 纯 AND/0 OR；= EPR 去 buyTickBnb>=0.1 与 anchorTickIsBuy==1 + �
     assert.ok(!/\bOR\b/.test(T.condition));
     const epr = R.EARLY_PULLBACK_HOLD_REFINED_CONDITION;
     assert.strictEqual(epr, 'tokenAgeSec >= 45 AND tokenAgeSec <= 1200 AND athVsFloorPct >= 100 AND maxDrawdownFromPeakPct >= 25 AND maxDrawdownFromPeakPct <= 60 AND mcapFromPeakPct >= 20 AND postPeakLowAgeSec >= 15 AND reboundFromPostPeakLowPct >= 2 AND upLegNetBnb >= 6 AND waveBuyerStillLongPct >= 65 AND buyTickBnb >= 0.1 AND anchorTickIsBuy == 1');
-    const prefix = epr.replace(' AND buyTickBnb >= 0.1 AND anchorTickIsBuy == 1', '');
+    assert.ok(epr.includes('upLegNetBnb >= 6'), 'EPR 父条件 upLegNetBnb>=6 不得被 up-leg5 改动');
+    const prefix = epr.replace(' AND buyTickBnb >= 0.1 AND anchorTickIsBuy == 1', '').replace('upLegNetBnb >= 6', 'upLegNetBnb >= 5');
     assert.strictEqual(COND, prefix + ' AND sellStreakBlocks >= 1 AND curBlockTotalBnb >= 0.3 AND curBlockSellSharePct <= 70 AND curBlockSellBundleDump == 0');
     assert.ok(!COND.includes('buyTickBnb'));
     assert.ok(!COND.includes('anchorTickIsBuy'));
@@ -139,7 +140,7 @@ check('B3 真值表：全满足/恰线 true；各边界越界 false；缺键/nul
         [{ mcapFromPeakPct: 19.99 }, false],
         [{ postPeakLowAgeSec: 14.99 }, false],
         [{ reboundFromPostPeakLowPct: 1.99 }, false],
-        [{ upLegNetBnb: 5.99 }, false],
+        [{ upLegNetBnb: 4.99 }, false], [{ upLegNetBnb: 5 }, true], [{ upLegNetBnb: 5.01 }, true],
         [{ waveBuyerStillLongPct: 64.99 }, false],
         [{ sellStreakBlocks: 0 }, false], [{ sellStreakBlocks: 1 }, true],
         [{ curBlockTotalBnb: 0.2999 }, false], [{ curBlockTotalBnb: 0.3 }, true],
@@ -280,7 +281,7 @@ check('E1 P30 字段：priority30 / first / cards4 / maxExec null / signalGate�
     assert.strictEqual(prios.filter((p) => p === 30).length, 1);
 });
 check('E2 分类首匹配顺序：同帧 epr_absorption+EPR 同时成立 → 认领 epr_absorption；停用后 EPR 认领', () => {
-    const frame = { ...GOOD, buyTickBnb: 0.2, anchorTickIsBuy: 1 };
+    const frame = { ...GOOD, upLegNetBnb: 6, buyTickBnb: 0.2, anchorTickIsBuy: 1 };
     const allOn = Object.fromEntries(R.POINT_TYPES.map((t) => [t.id, true]));
     const r1 = R.classifyPointType(frame, allOn);
     assert.strictEqual(r1.type, ID);

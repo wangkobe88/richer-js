@@ -581,7 +581,7 @@ console.log('I. T272 低活跃度类型 activity_low（2026-12-01 用户指令�
     assert.strictEqual(byId('normal').condition, null);
     assert.strictEqual(new Set(IDS).size, IDS.length);
   });
-  check('I1b 普通做市币 policy 末位含 mm_reg_launch_bundle_cluster_dom（P-20261222-0400，PT320/FP173）；其它类型不激活', () => {
+  check('I1b 普通做市币 policy 末位含 mm_reg_launch_bundle_cluster_dom（P-20261222-0400，PT321/FP173）；其它类型不激活', () => {
     const reg = byId('market_maker_regular_pit');
     const arms = reg.policy.factorCheckArmActivate;
     assert.strictEqual(arms.length, 28);
@@ -590,7 +590,7 @@ console.log('I. T272 低活跃度类型 activity_low（2026-12-01 用户指令�
       if (t.id === 'market_maker_regular_pit') continue;
       assert.ok(!((t.policy && t.policy.factorCheckArmActivate) || []).includes('mm_reg_launch_bundle_cluster_dom'), t.id);
     }
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT320');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT321');
     assert.strictEqual(require(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js')).FACTOR_PREBUY_VERSION, 'FP173');
   });
   check('I2 policy = factorCheckArmExempt:[\'act_low\']（T280 起：类型内关闭 FP act_low 臂——分类已声明「尚未过火」，门层不再重复拦；改造前靠 T205 让位实现同一效果；其余 FP 臂与 AF/cheat/BP 照走，与 normal 全门语义不再相同）', () => {

@@ -38,9 +38,9 @@ const triple = (r) => { const g = row(r); return [g.hit, g.activated, g.blocked]
 const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: policy.factorCheckArmActivate, armExempt: policy.factorCheckArmExempt, trendFactors: tf });
 
 console.log('A. 纯函数真值表 + 版本与注册');
-check('A1 版本 FP173 / PT320；常量 2；显式激活臂集/门码表/类别/确认帧补门不跳过', () => {
+check('A1 版本 FP173 / PT321；常量 2；显式激活臂集/门码表/类别/确认帧补门不跳过', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP173');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT320');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT321');
   assert.strictEqual(FP.MM_EARLY_REAL_HOLDERS_THIN_MAX, 2);
   assert.strictEqual(typeof FP.armMmEarlyRealHoldersThin, 'function');
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -129,7 +129,7 @@ check('D1 因子门源码：臂函数 / 评估调用 / onlyHits / buildFactorGat
   assert.ok(fp.includes("'mm_machine_net_buy_heavy', 'mm_early_real_holders_thin', 'high_hold_sell_tick_heavy', 'high_hold_act90_heavy', 'mm_reg_blk_net_buy_weak', 'mm_reg_act15s_overheated', 'mm_reg_post_gap_buy_thin', 'mm_early_wave_crowd', 'mm_early_first_block_pump', 'mm_early_weak_momentum', 'mm_early_never_dipped_floor', 'mm_early_low_block_net_buy', 'mm_early_holders_crowded', 'high_hold_anchor_whale_buy', 'mm_late_weak_rebound_pit', 'high_hold_net_buy_negative', 'mm_early_post_peak_liq_high', 'mm_early_micro_bundle_single', 'mm_reg_effective_buyers_thin', 'mm_early_block_liq_uniform', 'mm_early_first_block_share_high', 'high_hold_sybil_cluster_overhang', 'high_hold_block_liquidity_heavy', 'high_hold_burst_wave_sell_heavy', 'mm_early_age_since_first_big_buy_recent', 'mm_early_same_wallet_roundtrip', 'mm_early_huge_block_buy', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant', 'epr_gmgn_crowd_high', 'epr_launch_below_140', 'epr_launch_above_240', 'epr_lifetime_volume_high', 'epr_first_block_pump', 'mm_reg_launch_bundle_cluster_dom', 'high_hold_launch_big_buy_thin', 'high_hold_rise_concentration_low', 'hmct_sybil_cluster_thin', 'hmct_chg30_overextended']);"));
   assert.ok(fp.includes('MM_EARLY_REAL_HOLDERS_THIN_MAX, armMmEarlyRealHoldersThin,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT320';/.test(rsrc) && /T430/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT321';/.test(rsrc) && /T430/.test(rsrc));
   assert.ok(rsrc.includes("'mm_holder_fast_drawdown_rebound', 'mm_early_real_holders_thin', 'mm_early_wave_crowd', 'mm_early_first_block_pump', 'mm_early_weak_momentum', 'mm_early_never_dipped_floor', 'mm_early_low_block_net_buy', 'mm_early_holders_crowded', 'mm_early_post_peak_liq_high', 'mm_early_block_liq_uniform', 'mm_early_age_since_first_big_buy_recent', 'mm_early_same_wallet_roundtrip', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant'],"));});
 
 console.log(`\n_test_mm_early_real_holders_thin_arm: ${pass} passed, ${fail} failed`);

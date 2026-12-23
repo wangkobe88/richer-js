@@ -5,7 +5,7 @@
  *   E1 mm_early_sellpoint_peakcap（卖点峰限，active:false，插在 famous 后 / mm_early_confirm 前）
  *   E3 early_sell_absorption_rebound（承接反弹，active:false，非做市，插在 early_pullback_hold_refined 后 / normal 前）
  * 覆盖：
- *   A. 注册表：PT320/FP173/SPT8/23 类型/位置/active:false/label/空 FP 臂 policy/E1 premise vs E3 无 premise/assertPointTypesValid/旧类型不变
+ *   A. 注册表：PT321/FP173/SPT8/23 类型/位置/active:false/label/空 FP 臂 policy/E1 premise vs E3 无 premise/assertPointTypesValid/旧类型不变
  *   B. condition：E1 18 纯 AND（Round0c block 17 逐字 + peakMcapBnb<=50）、E3 14 纯 AND；真值表边界与缺键 fail-closed
  *   C. MM 做市系清单同步 9/7/7（仅 E1）；E3 不进任何 MM 清单/SPT mega_cap
  *   D. PACK_DEFINITION P36/P37：priority/buyPhase/cards/maxExecutions/signalGate 同 P28/condition 两层同文；r0d(15买/39卖)+P36/P37→17买/39卖 validatePack
@@ -67,8 +67,8 @@ const GOOD3 = {
 
 // ─────────── A. 注册表 ───────────
 console.log('A. 注册表');
-check('A1 PT320 / FP173 / SPT8；类型数 21→23；block(12)→famous(13)→peakcap(14)→confirm(15)；early_pullback(20)→absorption(21)→normal(22)', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT320');
+check('A1 PT321 / FP173 / SPT8；类型数 21→23；block(12)→famous(13)→peakcap(14)→confirm(15)；early_pullback(20)→absorption(21)→normal(22)', () => {
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT321');
     assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP173');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
     assert.strictEqual(R.POINT_TYPES.length, 27);
@@ -307,13 +307,13 @@ check('E1 23 键表写全且 resolvePointTypeOverride 通过；E1/E3 缺省 fals
 check('E2 分类阶梯：E1 臂 GOOD1→mm_early_sellpoint_peakcap（peakMcapBnb>50 不落）；E3 臂 GOOD3→early_sell_absorption_rebound（prevBlockChgPct>-5 不落）', () => {
     const r1 = R.classifyPointType(GOOD1, tableFrom(['normal', E1_ID]));
     assert.strictEqual(r1.type, E1_ID);
-    assert.strictEqual(r1.version, 'PT320');
+    assert.strictEqual(r1.version, 'PT321');
     assert.deepStrictEqual(r1.policy, EMPTY_POLICY);
     const r1Over = R.classifyPointType({ ...GOOD1, peakMcapBnb: 50.0001 }, tableFrom(['normal', E1_ID]));
     assert.strictEqual(r1Over.type, 'normal');
     const r3 = R.classifyPointType(GOOD3, tableFrom(['normal', E3_ID]));
     assert.strictEqual(r3.type, E3_ID);
-    assert.strictEqual(r3.version, 'PT320');
+    assert.strictEqual(r3.version, 'PT321');
     assert.deepStrictEqual(r3.policy, EMPTY_POLICY);
     const r3Over = R.classifyPointType({ ...GOOD3, prevBlockChgPct: -4.99 }, tableFrom(['normal', E3_ID]));
     assert.strictEqual(r3Over.type, 'normal');
