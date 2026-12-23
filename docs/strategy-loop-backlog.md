@@ -314,3 +314,14 @@
 
 ### 2026-12-23 规则更新（Boss 裁定）：ex-tail 旧硬门槛作废
 - ex-tail（剔 graduation∪ROI≥150%）旧「ROI>0 且 pnl>0」硬门作废；仍强制披露。默认参考线 `ex-tail ROI ≥ −5%` 且 `median ≥ −15%`（**非硬底线**）；右尾质量特别好（非单票/单窗、跨窗跨票、miss=0、结构成立）即使明显低于参考线也可接受，须记录 ex-tail 数值/右尾证据/豁免理由交 A/B/Boss；其它独立否决理由照常；不做 OOS。本 run 模板：`strategy-loop-runs/loop-20261223-0157Z-sellpoint-crossarm/lead/prereg-template-v2.md`。`epr_absorption` 新规下达参考线但其它独立 pre_ab 理由仍在（保持 skeptic_rejected，是否重送待 Boss）；`epr_sellpoint` strict/broad 保持 land_rejected（其它独立 post_ab 理由仍在）。
+
+## 2026-12-23 · loop-20261223-0157Z-sellpoint-crossarm · Round3（epr_absorption 因子优化 Track A1+A2）
+
+| 日期 | runId | 提案/改进点 | 目标类型 | 机制/改法 | 状态 | 证据 |
+|---|---|---|---|---|---|---|
+| 2026-12-23 | loop-20261223-0157Z-sellpoint-crossarm | IP-13 `epr_abs_max_block_buy_wallets_low` | epr_absorption | `maxBlockBuyWallets <= 6` 拒（单原子显式激活臂） | **pre_ab conditional approve_for_ab；待 Boss 批本体实现+A/B**（最强：DROP8 −40.24/win12.5%；KEEP n33 75.8/+51.95/med41.24/ex-tail +12.87/+9.87/recent12 68.04/75%；miss 0/0/1 ARTEX 负收益毕业；邻阈平台） | `findings/pointtype-epr_absorption.json/.md`；`skeptic/P-...epr-abs-max-block-buy-wallets-low.json` |
+| 2026-12-23 | loop-20261223-0157Z-sellpoint-crossarm | IP-14 `epr_abs_mcap_from_peak_high` | epr_absorption | `mcapFromPeakPct >= 40` 拒 | **pre_ab conditional approve_for_ab；待 Boss**（DROP4 全亏；KEEP n37 70.3/41.20/ex-tail +4.63/+2.84/recent11 80.91/90.9%；risk VOYAGE 39.68 悬崖 0.32pt） | 同上 + `skeptic/P-...epr-abs-mcap-from-peak-high.json` |
+| 2026-12-23 | loop-20261223-0157Z-sellpoint-crossarm | IP-15 `epr_abs_chg30_low` | epr_absorption | `chg30Pct <= -19` 拒 | **pre_ab conditional approve_for_ab；待 Boss**（DROP3 全亏 −53.7；KEEP n38 68.4/40.88/ex-tail +5.73/−0.85；阈值带 1.05pt） | `skeptic/P-...epr-abs-chg30-low.json` |
+| 2026-12-23 | loop-20261223-0157Z-sellpoint-crossarm | IP-16 `epr_abs_holders_ex_dust_low` | epr_absorption | `holdersExDust <= 32` 拒 | **pre_ab conditional approve_for_ab；待 Boss**（DROP3 −24.86%；KEEP n38 65.8/38.60/ex-tail +1.80/−8.96/recent12 72.06/83.3%；与 top2 Jaccard1.0 共线） | `skeptic/P-...epr-abs-holders-ex-dust-low.json` |
+| 2026-12-23 | loop-20261223-0157Z-sellpoint-crossarm | IP-17 `epr_abs_block_gap_le1_16_low` | epr_absorption | `blockGapLe1Pct16 <= 32` 拒 | **pre_ab conditional approve_for_ab；待 Boss**（最弱/最低优先级；EPR10 池 drop ROI +9.88 反证；KEEP n38 65.8/38.88/ex-tail +2.29/−8.96） | `skeptic/P-...epr-abs-block-gap-le1-16-low.json` |
+| 2026-12-23 | loop-20261223-0157Z-sellpoint-crossarm | IP-18 `upLegNetBnb 6→5` | epr_absorption | trigger 子句放宽 6→5（单子句唯一变量/两层同文） | **pre_ab conditional approve_for_ab；待 Boss**（释放7票全正；full n48 68.8/+34.15/ex-tail +2.37/+1.97/recent n17 54.49/82.4%；recent均值−10.9pt 稀释；A/B 实为整类型≥5 vs main） | `findings/pointtype-injury-epr_absorption.json/.md`；`skeptic/P-...epr-abs-up-leg5.json` |
