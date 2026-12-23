@@ -92,6 +92,6 @@ tools: Bash, Read, Edit, Write, Glob, Grep, Agent, SendMessage, ListAgents
 - **受影响单测**（并行 + 已知基线失败吸收；不再手写 `for f in ...` 串行循环）：
   `node plugins/strategy-loop/scripts/test-runner.cjs --changed --base origin/main --jobs 4 --known-failures test/_test_known_failures.json`
   - 纯选择/JSON：`--list`、`--json <file>`；指定：`--only _test_gate_layer,_test_point_type_router`；
-  - 首次为当前 main 生成基线：`--write-known-failures test/_test_known_failures.json`（同文件 failCount/tail 命中=known_failure 不阻断；同文件失败数/tail 变化=known_file_changed 阻断）；
+  - 仓库已入库 `test/_test_known_failures.json`（main 存量 63 项基线失败，tail 已规范化 PID/仓库路径/ESM 警告噪声）；新增测试/存量修复后用 `--write-known-failures test/_test_known_failures.json` 重生成（同文件 failCount/tail 命中=known_failure 不阻断；同文件失败数/tail 变化=known_file_changed 阻断）；
   - `_test_replay_yield` / `parallel_runner` 自动走串行 lane；每测试独立 TMPDIR + 超时。
 - 新增臂后仍须按臂语义补顺序/注册锁测试（工具只同步版本/计数/模板，不替代语义断言）。
