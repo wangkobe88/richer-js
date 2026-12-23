@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 'use strict';
-// T446 做市买点帧门·小额多钱包买入块占比过高臂 mm_small_bundle_share_high（FP175 / PT322）零 DB 零网络单测
+// T446 做市买点帧门·小额多钱包买入块占比过高臂 mm_small_bundle_share_high（FP176 / PT322）零 DB 零网络单测
 //
 // 用户原话（2026-12-21，看完 T443-ctl 五窗 ≥5 钱包口径 (80,100] 12 张信号页后）：
 //   「把占比超过 6 成的全部干掉，可以豁免有大额参与的票」；豁免口径选「单笔≥0.5 且 top1≤20%」。
 //
 // 臂 = FA 新键 smallBundle5WalletBuyerSharePct > 60 ∧ 非豁免
-//   豁免 = maxSingleBuyTickBnb >= 0.5 ∧ top1HolderCircPct <= 20（有大额参与：单笔大额买入 + top1 持仓不高）。
+//   豁免 = maxSingleBuyTickBnb >= 0.45 ∧ top1HolderCircPct <= 20（有大额参与：单笔大额买入 + top1 持仓不高）。
 //   小买入块 = 同块买入钱包数 >= 5 ∧ 块内每钱包平均买入额（块买入 BNB ÷ 块买入钱包数）< 0.2 BNB；
 //   smallBundle5WalletBuyerSharePct = 合格块内买过的钱包并集 ÷ 全史买入钱包数 ×100（全史不裁；含当前开放块）。
 //   显式激活臂（ACTIVATION_ONLY）+ 不进常规臂链 + 做市系六类型 policy factorCheckArmActivate 激活才拦。
@@ -97,10 +97,10 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...eng
 
 console.log('A. 纯函数真值表 + 版本与注册');
 const arm = FP.armMmSmallBundleShareHigh;
-check('A1 版本 FP175 / PT322；常量 60 / 0.5 / 20；注册：显式激活臂集倒数第三（T448/C1 之后）、门码 [本臂]、门码总数 93、类别=参与结构', () => {  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP175');
+check('A1 版本 FP176 / PT323；常量 60 / 0.45 / 20；注册：显式激活臂集倒数第三（T448/C1 之后）、门码 [本臂]、门码总数 93、类别=参与结构', () => {  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP176');
   assert.strictEqual(R.POINT_TYPE_VERSION, 'PT323');
   assert.strictEqual(FP.MM_SMALL_BUNDLE_SHARE_HIGH_MIN_SHARE_PCT, 60);
-  assert.strictEqual(FP.MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MIN_SINGLE_BNB, 0.5);
+  assert.strictEqual(FP.MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MIN_SINGLE_BNB, 0.45);
   assert.strictEqual(FP.MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MAX_TOP1_PCT, 20);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(12))[0], ARM);
@@ -110,24 +110,24 @@ check('A1 版本 FP175 / PT322；常量 60 / 0.5 / 20；注册：显式激活臂
   assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'participation');
 });
-check('A2 真值表：share > 60 且非豁免才命中；豁免 = 单笔>=0.5 ∧ top1<=20（恰线豁免）；边界各一档', () => {
+check('A2 真值表：share > 60 且非豁免才命中；豁免 = 单笔>=0.45 ∧ top1<=20（恰线豁免）；边界各一档', () => {
   // 基准：无豁免
   assert.deepStrictEqual(arm({ [KEY]: 60, [SINGLE]: 0.1, [TOP1]: 5 }), { hit: false, sharePct: 60, maxSingleBuyBnb: 0.1, top1HolderCircPct: 5, exempt: false });
   assert.strictEqual(arm({ [KEY]: 60.01, [SINGLE]: 0.1, [TOP1]: 5 }).hit, true, '严格大于 60 才拦');
   assert.strictEqual(arm({ [KEY]: 80, [SINGLE]: 0.2, [TOP1]: 10 }).hit, true);
-  // 豁免恰线：single=0.5 且 top1=20 → 豁免不拦
-  assert.deepStrictEqual(arm({ [KEY]: 90, [SINGLE]: 0.5, [TOP1]: 20 }), { hit: false, sharePct: 90, maxSingleBuyBnb: 0.5, top1HolderCircPct: 20, exempt: true });
-  assert.strictEqual(arm({ [KEY]: 90, [SINGLE]: 0.4999, [TOP1]: 20 }).hit, true, '单笔 <0.5 不豁免');
-  assert.strictEqual(arm({ [KEY]: 90, [SINGLE]: 0.5, [TOP1]: 20.01 }).hit, true, 'top1 >20 不豁免');
+  // 豁免恰线：single=0.45 且 top1=20 → 豁免不拦
+  assert.deepStrictEqual(arm({ [KEY]: 90, [SINGLE]: 0.45, [TOP1]: 20 }), { hit: false, sharePct: 90, maxSingleBuyBnb: 0.45, top1HolderCircPct: 20, exempt: true });
+  assert.strictEqual(arm({ [KEY]: 90, [SINGLE]: 0.4499, [TOP1]: 20 }).hit, true, '单笔 <0.45 不豁免');
+  assert.strictEqual(arm({ [KEY]: 90, [SINGLE]: 0.45, [TOP1]: 20.01 }).hit, true, 'top1 >20 不豁免');
   assert.strictEqual(arm({ [KEY]: 90, [SINGLE]: 0.8, [TOP1]: 19.99 }).hit, false);
   // 案票：萤火虫 70.59 / 0.3553 / 12.7 → 拦；BURN-8ae6 80.56 / 0.8 / 11.19 → 豁免；马上有¥ 80.95 / 0.6968 / 13.4 → 豁免
   assert.strictEqual(arm({ [KEY]: 70.59, [SINGLE]: 0.3553, [TOP1]: 12.7 }).hit, true, '萤火虫');
   assert.strictEqual(arm({ [KEY]: 80.56, [SINGLE]: 0.8, [TOP1]: 11.19 }).hit, false, 'BURN-8ae6 豁免');
   assert.strictEqual(arm({ [KEY]: 80.95, [SINGLE]: 0.6968, [TOP1]: 13.4 }).hit, false, '马上有¥ 豁免');
-  // 断头台集中票：单笔大额但 top1 41% → 不豁免照拦；能源币 0.4945<0.5 → 照拦
+  // 断头台集中票：单笔大额但 top1 41% → 不豁免照拦；能源币 0.4945>=0.45 → 豁免（P-A2-1 释放）
   assert.strictEqual(arm({ [KEY]: 82.14, [SINGLE]: 1.4, [TOP1]: 41.4 }).hit, true, '雪球 top1 高不豁免');
   assert.strictEqual(arm({ [KEY]: 85.71, [SINGLE]: 0.5, [TOP1]: 41.0 }).hit, true, 'FA top1 高不豁免');
-  assert.strictEqual(arm({ [KEY]: 86.49, [SINGLE]: 0.4945, [TOP1]: 17.0 }).hit, true, '能源币 单笔<0.5 不豁免');
+  assert.strictEqual(arm({ [KEY]: 86.49, [SINGLE]: 0.4945, [TOP1]: 17.0 }).hit, false, '能源币 单笔>=0.45 豁免');
 });
 check('A3 缺证据语义：share 缺/非数值 → 不命中（读数 null）；share 有值而豁免键缺失 → 不豁免（照拦）；空表全 null', () => {
   for (const v of [null, undefined, NaN, '70', Infinity, -Infinity]) {
@@ -315,7 +315,7 @@ check('D1 门行倒数第三=本臂（mm_early_huge_block_buy 之后、T448/C1 �
   const g = row(r);
   assert.strictEqual(g.label, '参与结构·小额多钱包买入块占比过高');
   assert.ok(g.value.includes('70.59%') && g.value.includes('0.3553B') && g.value.includes('12.7%'), g.value);
-  assert.ok(g.line.includes(`${KEY} > 60`) && g.line.includes(`${SINGLE} >= 0.5`) && g.line.includes(`${TOP1} <= 20`) && g.line.includes('同块 >=5 买入钱包') && g.line.includes('0.2 BNB'), g.line);
+  assert.ok(g.line.includes(`${KEY} > 60`) && g.line.includes(`${SINGLE} >= 0.45`) && g.line.includes(`${TOP1} <= 20`) && g.line.includes('同块 >=5 买入钱包') && g.line.includes('0.2 BNB'), g.line);
   assert.strictEqual(g.category, 'participation');
   // 豁免票：门行 hit=false、value 带「大额参与豁免」
   const rEx = viaReg(pol('mm_early_organic_momentum'), { [KEY]: 80.56, [SINGLE]: 0.8, [TOP1]: 11.19 });
@@ -344,9 +344,9 @@ check('D3 接线源码锁：FA 常量/状态/写点/读点/普通键；FP 常量
   assert.ok(fa.includes('smallBundle5WalletBuyerSharePct: _smallBundle5WalletBuyerSharePct,'));
   assert.ok(fa.includes('maxSingleBuyTickBnb: _maxSingleBuyTickBnb,'));
   const fp = fs.readFileSync(path.join(__dirname, '..', 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP175';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP176';"));
   assert.ok(fp.includes('const MM_SMALL_BUNDLE_SHARE_HIGH_MIN_SHARE_PCT = 60;'));
-  assert.ok(fp.includes('const MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MIN_SINGLE_BNB = 0.5;'));
+  assert.ok(fp.includes('const MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MIN_SINGLE_BNB = 0.45;'));
   assert.ok(fp.includes('const MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MAX_TOP1_PCT = 20;'));
   assert.ok(fp.includes('function armMmSmallBundleShareHigh(tf)'));
   assert.ok(fp.includes("id: 'mm_small_bundle_share_high', label: '参与结构·小额多钱包买入块占比过高',"));

@@ -5,7 +5,7 @@
  *   mm_early_sellpoint（卖点精选，active:true，MM early 系，插在现有 MM early 研究类型后 / mm_early_confirm 前）
  *   + FP 显式激活臂 mm_early_sellpoint_famous_sell_high（finite recentFamousSellBnb > 0.795，strict >，null/缺键 fail-open）
  * 覆盖：
- *   A. 注册表：PT322/FP175/SPT8/26 类型/位置/active:false/label/armed policy 单臂/premise 复制 early MM/assertPointTypesValid
+ *   A. 注册表：PT322/FP176/SPT8/26 类型/位置/active:false/label/armed policy 单臂/premise 复制 early MM/assertPointTypesValid
  *   B. condition：block 17 子句逐字 + peakMcapBnb<=50（18 纯 AND/0 OR）；真值表边界/缺键 fail-closed
  *   C. FP arm：strict >0.795（0.795 不命中）、null/undefined/NaN/Infinity/string fail-open；注册全链（ACTIVATION_ONLY/GATE_ARM_CODES/category dumping/门行/前端 mirror）
  *   D. armed 门行为：allow 只评单臂、其余常规/显式臂不继承；hit/activated/blocked 三元组；0.795 放行/null fail-open 放行
@@ -60,9 +60,9 @@ const BLOCK = typeOf(BLOCK_ID);
 
 // ─────────── A. 注册表 ───────────
 console.log('A. 注册表');
-check('A1 PT322 / FP175 / SPT8；类型数 26；MM early research 后 / confirm 前（index17；confirm18；normal25）', () => {
+check('A1 PT322 / FP176 / SPT8；类型数 26；MM early research 后 / confirm 前（index17；confirm18；normal25）', () => {
     assert.strictEqual(R.POINT_TYPE_VERSION, 'PT323');
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP175');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP176');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
     assert.strictEqual(R.POINT_TYPES.length, 28);
     const ids = R.POINT_TYPES.map((t) => t.id);

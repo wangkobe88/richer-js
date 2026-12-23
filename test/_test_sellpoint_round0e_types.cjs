@@ -5,7 +5,7 @@
  *   E1 mm_early_sellpoint_peakcap（卖点峰限，active:false，插在 famous 后 / mm_early_confirm 前）
  *   E3 early_sell_absorption_rebound（承接反弹，active:false，非做市，插在 early_pullback_hold_refined 后 / normal 前）
  * 覆盖：
- *   A. 注册表：PT322/FP175/SPT8/23 类型/位置/active:false/label/空 FP 臂 policy/E1 premise vs E3 无 premise/assertPointTypesValid/旧类型不变
+ *   A. 注册表：PT322/FP176/SPT8/23 类型/位置/active:false/label/空 FP 臂 policy/E1 premise vs E3 无 premise/assertPointTypesValid/旧类型不变
  *   B. condition：E1 18 纯 AND（Round0c block 17 逐字 + peakMcapBnb<=50）、E3 14 纯 AND；真值表边界与缺键 fail-closed
  *   C. MM 做市系清单同步 9/7/7（仅 E1）；E3 不进任何 MM 清单/SPT mega_cap
  *   D. PACK_DEFINITION P36/P37：priority/buyPhase/cards/maxExecutions/signalGate 同 P28/condition 两层同文；r0d(15买/39卖)+P36/P37→17买/39卖 validatePack
@@ -67,9 +67,9 @@ const GOOD3 = {
 
 // ─────────── A. 注册表 ───────────
 console.log('A. 注册表');
-check('A1 PT322 / FP175 / SPT8；类型数 21→23；block(12)→famous(13)→peakcap(14)→confirm(15)；early_pullback(20)→absorption(21)→normal(22)', () => {
+check('A1 PT322 / FP176 / SPT8；类型数 21→23；block(12)→famous(13)→peakcap(14)→confirm(15)；early_pullback(20)→absorption(21)→normal(22)', () => {
     assert.strictEqual(R.POINT_TYPE_VERSION, 'PT323');
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP175');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP176');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
     assert.strictEqual(R.POINT_TYPES.length, 28);
     const ids = R.POINT_TYPES.map((t) => t.id);

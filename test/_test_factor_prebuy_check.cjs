@@ -211,7 +211,7 @@ console.log('\nD. 趋势值门 / 版本 / filterArmsByClass');
     assert.deepStrictEqual(r2.gates.map((g) => g.id), ['rise_leg_too_short']);
   });
   check('D2 版本常量 = 当前 FP 版本', () => {
-    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP175');
+    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP176');
   });
   check('D3 filterArmsByClass：allow 替换式只留 allow；exempt 可撤；cheatOnly 只留作弊类（现为空集）', () => {
     assert.deepStrictEqual(M.filterArmsByClass({ arms: ['a', 'b'] }, null, null, ['b']), { arms: ['b'], reason: 'b' });
