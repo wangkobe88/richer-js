@@ -34,8 +34,8 @@ const row = (r, id = ARM) => r.gates.find((g) => g.id === id);
 const triple = (r, id = ARM) => { const g = row(r, id); return [g.hit, g.activated, g.blocked]; };
 
 check('A1 版本 FP150 / PT292；常量 3.2；显式激活臂/门码/类别不变；落定仅激活 G1 两臂（其余 base-arms 新臂不激活）', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP173');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT320');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP174');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT321');
   assert.strictEqual(FP.MM_GIANT_BUY_BLOCK_MIN_BNB, 3.2);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
@@ -108,11 +108,11 @@ check('B2 真 policy 接线：mm_early_confirm / market_maker_regular_pit 本臂
 
 check('C1 源码锁：FP150 版本行 + 常量 3.2 + 注释留痕；PT292 不变', () => {
   const src = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-  assert.ok(src.includes("const FACTOR_PREBUY_VERSION = 'FP173';"));
+  assert.ok(src.includes("const FACTOR_PREBUY_VERSION = 'FP174';"));
   assert.ok(src.includes('const MM_GIANT_BUY_BLOCK_MIN_BNB = 3.2;'));
   assert.ok(src.includes('loop-20261221-0237Z G3 shared-arm relax'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT320';/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT321';/.test(rsrc));
 });
 
 console.log(`\n_test_loop0237_giant_relax: ${pass} passed, ${fail} failed`);
