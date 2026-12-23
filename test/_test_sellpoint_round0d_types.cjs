@@ -4,7 +4,7 @@
  * P-20261222-0625-sellpoint-round0d-famous-sell 单测（零 DB 零网络）：
  *   mm_early_sellpoint_famous（卖点派发，active:false，插在 mm_early_sellpoint_block 紧后 / mm_early_confirm 前）
  * 覆盖：
- *   A. 注册表：PT317/21 类型/插入位置/active:false/label/空 FP 臂 policy/premise 复制 block/assertPointTypesValid/旧 20 类型不变
+ *   A. 注册表：PT318/21 类型/插入位置/active:false/label/空 FP 臂 policy/premise 复制 block/assertPointTypesValid/旧 20 类型不变
  *   B. condition：= Round0c block 17 子句逐字 + recentFamousSellBnb <= 0.795（18 纯 AND/0 OR）；边界与缺键 fail-closed
  *   C. MM 做市系清单同步 8/6/6 与生成文本/卖腿前缀
  *   D. P35 临时包构造：priority35/first/cards4/maxExecutions null/signalGate 同 P28/condition 两层同文；r0c(14买/39卖)+P35→15买/39卖 validatePack
@@ -55,9 +55,9 @@ const GOOD = {
 
 // ─────────── A. 注册表 ───────────
 console.log('A. 注册表');
-check('A1 PT317 / FP171 / SPT8；类型数 23（Round0e 追加 2）；block(12) → famous(13) → peakcap(14) → confirm(15)；normal 末位', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT317');
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP171');
+check('A1 PT318 / FP172 / SPT8；类型数 23（Round0e 追加 2）；block(12) → famous(13) → peakcap(14) → confirm(15)；normal 末位', () => {
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT318');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP172');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
     assert.strictEqual(R.POINT_TYPES.length, 26);
     const ids = R.POINT_TYPES.map((t) => t.id);
@@ -235,8 +235,8 @@ check('E2 分类阶梯：GOOD 帧 control→mm_early_sellpoint_block；famous→
     const rFam = R.classifyPointType(GOOD, ACTIVE_FAMOUS);
     assert.strictEqual(rCtl.type, BLOCK_ID);
     assert.strictEqual(rFam.type, ID);
-    assert.strictEqual(rCtl.version, 'PT317');
-    assert.strictEqual(rFam.version, 'PT317');
+    assert.strictEqual(rCtl.version, 'PT318');
+    assert.strictEqual(rFam.version, 'PT318');
     assert.deepStrictEqual(rFam.policy, EMPTY_POLICY);
     const over = { ...GOOD, recentFamousSellBnb: 0.8462 };
     assert.strictEqual(R.classifyPointType(over, ACTIVE_CONTROL).type, BLOCK_ID, 'control 块无 famous 过滤（留给其它路径）');
@@ -259,7 +259,7 @@ check('F1 POINT_TYPE_SHORT[famous] = 卖点派发（≤4 全角宽、无拉丁�
     assert.deepStrictEqual(keys.sort(), R.POINT_TYPES.map((t) => t.id).sort());
     assert.strictEqual(new Set(names).size, names.length, '短名唯一');
     const html = fs.readFileSync(path.join(ROOT, 'src', 'web', 'templates', 'experiment_token_returns.html'), 'utf8');
-    assert.ok(html.includes('experiment_token_returns.js?v=6.23'), '模板须 ?v=6.21');
+    assert.ok(html.includes('experiment_token_returns.js?v=6.24'), '模板须 ?v=6.21');
     assert.ok(!html.includes('experiment_token_returns.js?v=6.19'));
 });
 
