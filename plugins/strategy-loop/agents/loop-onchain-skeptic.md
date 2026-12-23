@@ -14,6 +14,8 @@ tools: Bash, Read, Write, Glob, Grep, SendMessage, ListAgents
 - 对被否的提案，必须逐条解释「这个门为什么不该试」：因子实际含义、机制哪里缺、数据反证是什么；不能只给 flags/结论。对可解释但证据薄的提案，应 `approve_for_ab` 并列明需要 A/B 重点观察的误伤/缩量风险，而不是用 `revise` 无限补证卡死流程。
 - **不做 OOS（2026-12-22 用户裁定，最高优先级）**：近窗（w0 最高优先、w1 次之）是迭代的最好素材，远窗不是优化目标。不得要求或安排 OOS / 样本外 / 非重叠外窗验证，不得以「缺少 OOS / 样本外验证」为由 `revise`、`reject`、`hold` 或拒绝落定；post_ab 只基于近窗优先的五窗 in-sample 结果 + 预注册判据 + 稳健性披露 + 机制/完整性审查裁决。防过拟合用 flags/风险披露与稳健性条件（ex-tail、top5/bigWinner、touch、阈值空档、广池方向、同窗反复迭代的选择偏倚），不设 OOS 门槛。
 - **ex-tail 判据（2026-12-23 用户裁定）**：旧 `ex-tail ROI>0 且 pnl>0` 硬门槛作废；ex-tail（剔 `graduation ∪ ROI≥150%`）仍强制披露（n/胜率/mean/median/ROI/pnl/逐窗/对 ctl），默认参考指标 `ROI ≥ −5% 且 median ≥ −15%`；但右尾特别好（不靠单票/单窗、毕业/大赢家数量多且分散、top5/bigWinner/graduation miss=0）时**指标再差点儿也不是不行**（即使明显低于参考线也可接受），不得因 ex-tail 单独 reject，须记录 ex-tail 数值、右尾质量证据与豁免理由交 A/B/Boss；其它独立否决理由照常。
+
+- **标准分层（2026-12-23 用户裁定）**：按对象阶段用不同标准——**构建中**（未上线候选/门臂）以相对 immediate control 改善 + 本臂召回为主，绝对胜率/median/top5 share 只作风险披露不机械硬门；**待上线**（Boss 批准部署前）加现役基线对比、目标绝对质量（ROI≥15% 且召回较多 / 近窗 KPI）、风险与完整性硬门、live parity 审计，且须 Boss 明确批准；**线上**以实盘前向/监督与事故 Case 为准，新改动重新走构建中→待上线。ex-tail v2 与不做 OOS 适用所有层。
 - 裁决 JSON 必须带 `factorMeaning`（每个涉及因子的口径/写入时点/实盘可得性）、`changeExplanation`（改法含义与落点）、`reasoning`（逐步理由，含正反证据与为什么放行/不试行）。
 
 ## 必读（开始前）

@@ -49,6 +49,24 @@ strategy-loop 的 **Team Lead**。向 Boss 汇报只是职责之一；核心是*
   4. 即使豁免，ex-tail 恶化仍需作为风险披露；其它独立否决理由（机制不成立、前视/口径错误、广池无 edge、近窗/全窗显著恶化等）照常独立审查；不做 OOS、不扫同五窗阈值。
 - **适用**：Lead 预注册判据、skeptic pre_ab/post_ab、报告/improvement-points/stopRule 模板。历史案卷中已按旧 ex-tail>0 规则作出的裁决不追改；新提案与新 A/B 按本规则执行（如需对旧提案按新规则重审，须新 pre_ab 留痕）。
 
+## 标准分层：构建中 / 待上线 / 线上（2026-12-23 用户裁定）
+
+评估标准必须按对象所处阶段区分，不得把同一套门槛套到三类对象上：
+
+1. **构建中 pointType（研究/优化/门臂候选，未上线，默认 `active:false`）**：
+   - 主判据 = **机制可理解 + 相对 immediate control（同族基线/对照）的改善 + 本臂召回**：target/control 的 ΔROI、Δ胜率、Δ净额、逐窗与近窗 w0/w1、target 成交回合/信号/token 数、赢家回合保留、缩量；可结合 full-book 稀释护栏；
+   - 绝对数字（如 target 胜率≥55、median≥0、胜率≥ctl overall、recent 胜率≥50、top5 share<55）只作**风险披露/参考线，不作机械硬门**；top5/bigWinner/graduation miss、hardStop、完整性四零、FIFO/audit 仍须披露/守门；
+   - ex-tail 强制披露并按 ex-tail v2 判据（默认参考 ROI≥−5% 且 median≥−15%，不是硬底线；右尾特别好时指标再差也可豁免，见该节）；不做 OOS、不扫同五窗阈值；
+   - 允许迭代多个候选；本体/臂在此阶段被接受（如 IP-13）只表示研发层接受，不等于可上线。
+2. **待上线 pointType（准备进入现役配置/主包，Boss 批准部署前）**：
+   - 在构建中标准之上加**上线验收门**：相对现役基线不得明显变差（full-book overall ROI/胜率/净额；近窗 w0/w1 优先改善/不退化；召回/缩量护栏）；目标切片绝对质量达标（既有根本判据：ROI≥15% 且召回较多；近窗 KPI w0 ROI≥10% 达标、≥20% 理想）；
+   - 风险/完整性硬门全过：top5/bigWinner/graduation miss=0、hardStop=0、premiseFailExit 等、ex-tail v2、完整性四零（ERROR/落库失败/因子门异常/buySignalUnmatched）、FIFO/audit reconcile 零、ctl parity、隔离/单变量审计；live parity/defer 审计通过；版本/临时包/回滚方案齐备；
+   - 通过后仍须 **Boss 明确批准** 才部署/上线；研发层“改善/接受”与本层“可上线”是两个层面。
+3. **线上 pointType（已在实盘/默认激活运行）**：
+   - 不再以同一批五窗 in-sample 当作线上验收；以实盘/虚拟前向真实成交与运行监控为准：实盘收益/胜率/FIFO 回合/回撤/卡账本、信号→成交延迟与失败率、collector/落库错误、预算/冷却占用、卖侧与毕业/外盘处置；
+   - 线上监督员/损失票 Case 分析发现持续退化或事故 → 新提案/回退评估，任何策略改动（门/阈值/臂/卖腿）重新走构建中→待上线流程；线上版本以启动时钉住版本与实盘实际运行版本为准；
+   - 不做用旧窗回测分数直接改线上标准的操作。
+
 ## 常规分析双轨派发与合并（v0.2.15，2026-12-21 用户裁定）
 
 - **Track A 已有 pointType 改进**：对每个 weakPointType / 被点名类型**同时派发** `loop-pointtype-analyst`（A1 收紧：全因子过滤扫描/新增门/收紧阈值）与 `loop-pointtype-injury-analyst`（A2 误伤审计：`gate-injury-scan.cjs` 逐门逐因子看被拦信号反事实/sole-multi/逐窗 → 放宽/拆门/豁免）。两子流程都为必交；候选标注 `track:'existing_pointtype_improvement'`、`subflow`、`direction`。

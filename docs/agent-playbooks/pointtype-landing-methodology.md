@@ -99,6 +99,7 @@
 - 先做分桶分析（价格位置 `currentVsLaunchPct`、`lifetimeTradeVolumeBnb`、回撤/峰值/币龄等）找机制方向；再单阈值静态验证（含 ex-top5/top5share/逐窗/recent/坏票反证）；
 - 每一轮都重新走完整 proposal → pre_ab → implement → 五窗 A/B → post_ab；已落定前的同五窗反复使用仍是 **in-sample**，不是 OOS；多轮叠加（C1→band→vol→band140→P34→ub240）必须披露选择偏倚，K3/旧门槛未过不得宣称通过；**2026-12-22 Boss 裁定不做 OOS/样本外/非重叠外窗验证**——近窗是迭代最好素材、远窗不是优化目标；不要等待或要求 OOS，只需如实披露 in-sample 选择偏倚并用稳健性护栏把关；
 - **ex-tail 判据（2026-12-23 用户裁定）**：ex-tail（剔除 `graduation ∪ ROI≥150%` 并集回合）从旧「ROI>0/pnl>0 硬门槛」改为强制披露 + 默认参考指标 `ROI ≥ −5% 且 median ≥ −15%`；右尾特别好（不靠单票/单窗、毕业/大赢家数量多且跨窗分散、top5/bigWinner/graduation miss=0）时**指标再差点儿也不是不行**（无硬底线），可豁免，须记录 ex-tail 数值、右尾质量证据与理由；其它独立否决理由照常；不做 OOS。
+- **标准分层（2026-12-23 用户裁定）**：构建中（未上线）按相对 base/control 改善 + 本臂召回判定，绝对胜率/median/top5 share 作风险披露不机械硬门；待上线（部署前）加现役基线对比/目标绝对质量（ROI≥15% 且召回较多、近窗 KPI）/风险与完整性硬门/live parity，且须 Boss 批准；线上以实盘前向监督与事故 Case 为准，新改动重走构建中→待上线。ex-tail v2 与不做 OOS 适用所有层。
 - 阈值选择避开贴边与最大亏损票（例：240 避开 GPT6.3 247.85，240–247 同集）；边界语义写清单测真值表（例：`>240` 拒，240 边界 pass；null/非有限 fail-open）；
 - 注意行为副作用：新臂拒后同票/同腿后续 tick 可能重触发（ub240 的 TOKENKEYS/喜气羊羊 2 条重试回合），预注册 behaviorChange 必须按 executed set 逐票定义，发现漂移如实判 fail；
 - 近期窗口优先（w0/w1），但右尾保护 hard 不可省；净额下降/样本薄/单票依赖即使 ROI 上升也应披露，由 Boss 决策。
