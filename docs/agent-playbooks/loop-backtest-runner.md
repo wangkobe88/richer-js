@@ -43,3 +43,18 @@
 - [2026-12-21] [loop-20261220-1355Z] combo 五窗 A/B 必须同时跑 `analyze-windows summary` 后按 pointType 拆解（`baseline.byType` 或 targetRows）= 目标类型 n/胜率/ROI/净额 + recent + 非目标类型 identical 对比；仅看 overall 会漏掉同票跨类型 spillover 与类型级 ROI 稀释。
 
 - [2026-12-23] [loop-20261223-0927Z-buypoint-switch] ctl/trt 用不同策略包（ctl 主包 v184，trt 临时包 v1）时，runner 的 EXPECT_PACK 用公共子串 `trading-standard-v1` 过批量横幅闸门，再逐 done 文件精确断言各自 pack 名+版本与策略包 hash；并额外审计目标新类型 fire 条款/新 FA 键/full-vs-subset 一致、T110/registry/priority、MM 卖腿分布、spillover（非目标多出信号全部落在被停用类型 token 上时须明示）、新类型信号落非专属腿的 first-match 归类异常。compare-ab 的 graduationMiss 是 bigWinnerMiss 代理，真实毕业误伤需从 analysis/卖腿核对并并列披露。
+
+## 一键 A/B：`ab-cycle.cjs`（正式编排器，2026-12-24）
+
+在 182 候选 commit 的隔离 worktree 内（而不是脚本外手工 8~12 步）：
+```bash
+node plugins/strategy-loop/scripts/ab-cycle.cjs \
+  --run-id <runId> --label <tag> --commit <sha> \
+  --baseline-json <RUN_DIR>/evidence/baseline-ids.json \
+  --pack-version v184 --recent-keys w0,wp \
+  --max-concurrent 2 --timeout-sec 1800 \
+  --out-dir <RUN_DIR>
+```
+- 单命令完成：HEAD/版本断言 → 单实例锁 + pgrep 防重复 runner → 逐窗 clone-experiment + tmp-mm-set-window（每克隆一条立即写 `<label>-experiments.json` 保底）→ `run-backtests-parallel.cjs` → done 文件四零校验 + PARALLEL_DONE → ctl/trt summary（ctl 缓存）→ `compare-ab.cjs` → `ab/<label>-summary.{json,md}`。
+- `--dry-run` 零 DB/零进程打印完整计划；`--finalize-only --experiments <mapping.json>` 对已跑完实验补 summary/compare（不重跑不删行）；`--control-summary <json>` 复用既有对照；`--refresh-control` 强制重算。
+- 并发事故防线：锁文件 `logs/.ab-cycle-<label>.lock` 检测存活 pid；`pgrep scripts/run-backtests-parallel.cjs` 命中即失败退出（exit 3）。

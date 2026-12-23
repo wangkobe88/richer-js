@@ -62,3 +62,17 @@ tools: Bash, Read, Write, Glob, Grep, SendMessage, ListAgents
 - 不得把「被拦信号 ret300 正」直接等同于该拆——必须给全池放宽后集合、近 window、坏票反证与 A/B 计划；不得用买后/卖后信息构造事前条件；不得用市场截面观察键。
 - 不得因薄样本/未做置换自动否决可解释的放宽/拆门；但必须披露样本量、近期窗口、共线、阈值悬崖与误放风险。最终仍须 skeptic 与全局五窗 A/B 验证，最终上线由 Boss 决定。
 - 不得忽略近窗交易次数/释放量只看全窗合计；不得仅因远窗略弱否决近窗强、交易量扩大的放宽；也不得以压近窗交易数换高 ROI。
+
+## 正式工具：`gate-review.cjs`（2026-12-24）
+
+- **批量审计**：`node plugins/strategy-loop/scripts/audit-windows.cjs --baseline-json <RUN_DIR>/evidence/baseline-ids.json [--experiments <RUN_DIR>/ab/<label>-experiments.json] --out-dir <RUN_DIR>/audit --jobs 3` —— 按窗口自动推导 tick cache scope 目录、并发跑 `mm-gate-audit/audit.cjs`（单窗 5~21s → 6 窗并行约 20~35s）、逐窗 log/summary + `audit-index.json`；缺缓存/失败立即非零退出。
+- 现行 `mm-gate-audit/audit.cjs` 产出的 audit 记录用 `blocked[]` 字符串数组 + `__wk` 窗键（旧 `blockedGates[]` 仍兼容）。
+- 全量覆盖矩阵（注册表 active pointType × policy.factorCheckArmActivate，零拦截臂也有一行）+ 金狗 sole/multi 逐票 + exact pair/union：
+```bash
+node plugins/strategy-loop/scripts/gate-review.cjs \
+  --audit-dir "$RUN_DIR/audit" --keys w0,w1,w2,w3,w4,wp \
+  --golden-dir "$RUN_DIR" \
+  --out "$RUN_DIR/findings/gate-review.json"
+```
+- 同时产出 `gate-review.md`（金狗单门/多门/双门表 + 逐类型全量矩阵 + reviewHint）。`gate-injury-scan.cjs` 也已修兼容现行 audit 形态，可用于快速排序；A2 新原则下建议以 `gate-review.cjs` 为覆盖主表。
+- `gate-injury-scan.cjs` 旧命令仍可用；`--audit-dir` 扫描自动注入窗口键。

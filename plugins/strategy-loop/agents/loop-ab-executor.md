@@ -80,3 +80,18 @@ tools: Bash, Read, Edit, Write, Glob, Grep, Agent, SendMessage, ListAgents
 - 不得删除有数据的实验行；不得修改历史 ticks；不得在工作树有他人未提交改动时强行操作；不得在本地跑重查询/回测（只在 182）。
 - 不得用静态扫描数字替代 A/B；未完成 A/B 不得宣称有效；不得自行落定/上线实盘。
 - 发现提案实现困难/机制定义冲突 → 停手写 `blocker` 消息给 Lead（不要偷改策略定义或加掩盖兜底）。
+
+## 效率工具（2026-12-24 正式工具链）
+- **新隔离 worktree 就绪**（免手工 `ln -s node_modules` + `cp config/.env` + 漏 ignored migration）：
+  `node plugins/strategy-loop/scripts/prepare-worktree.cjs --worktree <新树>` → 自动从主树软链 `node_modules`、复制 `config/.env`（已存在不覆盖）、补齐被 .gitignore 忽略的历史 `migrations/*.sql` 软链，并打印 HEAD 与 FP/PT/SPT/门数；幂等可重跑。
+
+- **版本/门数/模板锁同步**（改完原子臂源码后先跑；避免手工 perl 改 100+ 测试文件）：
+  `node plugins/strategy-loop/scripts/sync-test-locks.cjs --base-ref HEAD --dry-run` 预览 →
+  `node plugins/strategy-loop/scripts/sync-test-locks.cjs --base-ref HEAD` 写入 →
+  `--check` 可作 CI 式断言（只改当前版本/门数/模板锁，保留 `FP175=2026-...` 历史注记）。
+- **受影响单测**（并行 + 已知基线失败吸收；不再手写 `for f in ...` 串行循环）：
+  `node plugins/strategy-loop/scripts/test-runner.cjs --changed --base origin/main --jobs 4 --known-failures test/_test_known_failures.json`
+  - 纯选择/JSON：`--list`、`--json <file>`；指定：`--only _test_gate_layer,_test_point_type_router`；
+  - 首次为当前 main 生成基线：`--write-known-failures test/_test_known_failures.json`（同文件 failCount/tail 命中=known_failure 不阻断；同文件失败数/tail 变化=known_file_changed 阻断）；
+  - `_test_replay_yield` / `parallel_runner` 自动走串行 lane；每测试独立 TMPDIR + 超时。
+- 新增臂后仍须按臂语义补顺序/注册锁测试（工具只同步版本/计数/模板，不替代语义断言）。

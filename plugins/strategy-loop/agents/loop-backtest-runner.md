@@ -52,3 +52,18 @@ tools: Bash, Read, Write, Glob, Grep, SendMessage, ListAgents
 - 不得删除任何实验行；不得强丢工作树内他人未提交改动（DIRTY_WORKTREE 即停）。
 - 出现「零效应」先核对版本 / 激活表 / 基线，不要自行归因市场机制。
 - 结束时在输出 JSON 的 `lessons` 里写 0–3 条经验（工具坑、闸门异常、耗时特征）。
+
+## 一键 A/B：`ab-cycle.cjs`（正式编排器，2026-12-24）
+
+在 182 候选 commit 的隔离 worktree 内（而不是脚本外手工 8~12 步）：
+```bash
+node plugins/strategy-loop/scripts/ab-cycle.cjs \
+  --run-id <runId> --label <tag> --commit <sha> \
+  --baseline-json <RUN_DIR>/evidence/baseline-ids.json \
+  --pack-version v184 --recent-keys w0,wp \
+  --max-concurrent 2 --timeout-sec 1800 \
+  --out-dir <RUN_DIR>
+```
+- 单命令完成：HEAD/版本断言 → 单实例锁 + pgrep 防重复 runner → 逐窗 clone-experiment + tmp-mm-set-window（每克隆一条立即写 `<label>-experiments.json` 保底）→ `run-backtests-parallel.cjs` → done 文件四零校验 + PARALLEL_DONE → ctl/trt summary（ctl 缓存）→ `compare-ab.cjs` → `ab/<label>-summary.{json,md}`。
+- `--dry-run` 零 DB/零进程打印完整计划；`--finalize-only --experiments <mapping.json>` 对已跑完实验补 summary/compare（不重跑不删行）；`--control-summary <json>` 复用既有对照；`--refresh-control` 强制重算。
+- 并发事故防线：锁文件 `logs/.ab-cycle-<label>.lock` 检测存活 pid；`pgrep scripts/run-backtests-parallel.cjs` 命中即失败退出（exit 3）。

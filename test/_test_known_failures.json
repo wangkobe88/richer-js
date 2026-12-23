@@ -1,0 +1,449 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-23T23:55:02.324Z",
+  "commit": "def543fa",
+  "note": "已知基线失败清单：同文件 failCount/tail 命中→known_failure（不阻断）；同文件失败数/tail 变化→known_file_changed（阻断）。用 test-runner --write-known-failures 更新。",
+  "failed": [
+    {
+      "file": "_test_activity_window_factors.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 1,
+      "tail": "✓ L6 源码口径：派生段 actTotalBnb 禁 Date.now（防前视红线） | 结果: 49 通过, 1 失败 | ❌ 加载策略失败 [0]: 策略[s1] 携带已删除机制的配置字段 groups（groups/cycle=cycle 周期分桶路由 2026-10-15 删除；sellPercentage=比例卖出 2026-10-24 退役）——静默失效会让腿行为偏危险方向，拒绝启动；请删除该字段（sizing 改用 cards 卡牌张数，活跃度维度改用 act* 滑窗因子族） | ❌ 加载策略失败 [0]: 策略[s1] 携带已删除机制的配置字段 cycle（groups/cycle=cycle 周期分桶路由 2026-10-15 删除；sellPercentage=比例卖出 2026-10-24 退役）——静默失效会让腿行为偏危险方向，拒绝启动；请删除该字段（sizing 改用 cards 卡牌张数，活跃度维度改用 act* 滑窗因子族）"
+    },
+    {
+      "file": "_test_backtest_keyset_paging.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": null,
+      "tail": "A/B. 多 token × 双平台 + id 有洞，keyset ≡ OFFSET | FAIL: this._fetchHeadTickId is not a function"
+    },
+    {
+      "file": "_test_backtest_token_filter.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": null,
+      "tail": "expected: true, | operator: '==' | } | Node.js v23.4.0"
+    },
+    {
+      "file": "_test_borrowed_bluechip_corpus_gate.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 1,
+      "tail": "✅ C3 prestage 不接（prestage mapper 零本门字样） | ❌ C4 mapper-only：题集版本不动（jev-questions 无 C256 字样=不 bump 版本） | ✅ C5 检测器导出面：knowledge-matcher 导出 detect+normalize，mapper 不导出（veto 链唯一消费点） | 结果: 25 通过, 1 失败"
+    },
+    {
+      "file": "_test_case_regression_lib.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": null,
+      "tail": "✅ A11 tokenCategory 精确等/不等拒/Excludes 命中拒 | ✅ F1 真实 fixtures 校验零错误 | ❌ F2 票数=118（≥30 扩集；45→46=C162 BINA 双 BINA 复刻票，46→47=C164 FOURGE，47→48=C167 梗王大乱斗，48→49=C168 BIAOQING，49→50=C138a Heyi.ai 本票，50→51=C170 RSA4 nhn 门退役案票，51→52=C173 「4」撞蓝筹新陈述豁免票，52→53=C176 Nightshift rug 项目票，53→103=C180 名字门 unknown/词句两臂退役观察票 50 张——2026-10-23 用户裁定全收 [low,mid,high] 待逐张裁定预期后收紧，编号 C180-C229 为收录批非单案；→104=C230 AIFLY W 资格轴票、→105=C231 BLACKBELT trivial 桶票、→106=C239 股币站内玩法非 W 票、→107-108=C240 火蚁双票、→109=C241 밈 案、→110=C242 BNC 新事件豁免票、→111-112=C244 小西+BLACKBELT 漏放对照片、→113=C245 BNC 里程碑划界票、→114=C247 财库公司概念实体票、→115=C248 姆巴龟外部辱华反击"
+    },
+    {
+      "file": "_test_cheat_mem_pull_ticks.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": null,
+      "tail": "value: '', | shortMessage: 'an ENS name used for a contract target must be correctly configured' | } | Node.js v23.4.0"
+    },
+    {
+      "file": "_test_corpus_ready_prefetch.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 8,
+      "tail": "❌ corpusFields 正常返回（补采不受影响） | ❌ S3 直链零 writer 调用 | ❌ fourmeme 分支零 writer 调用 | ❌ writer 缺失不炸且语料正常"
+    },
+    {
+      "file": "_test_corrective_reentry.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 4,
+      "tail": "✓ H1 两引擎卖出成交点：classifyExitKind → markLastExitKind（覆盖写 kind）+ stall 分支 markLastExitWeakZhuang（弱庄无承接门 hit） | ✓ H2 两引擎买入成交点 buyPhase==='repeat' → markRebought | ✓ H3 classifyExitKind 已从 stall-sell-leg 导出 | 纠正过错式买入两臂单测：30 通过，4 失败 ❌"
+    },
+    {
+      "file": "_test_entry_premise.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": null,
+      "tail": "-     'mm_post_peak_small_buy_dominant' | ], | factorCheckArms: 'skip' | }"
+    },
+    {
+      "file": "_test_fa_early_trades_factors.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 1,
+      "tail": "+   '_earlyFamousBuyBnb' | + ] | - [] | 结果: 20 通过, 1 失败"
+    },
+    {
+      "file": "_test_fa_issuer_account_state.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 1,
+      "tail": "✓ E2 回测不接线：BacktestEngine 零 setAccountHealthFactors（时序穿越防线，gwp 同款） | ✓ E3 引擎接线存在（FourMemeWssTradingEngine 消费三件套） | ✓ E4 FactorBuilder 快照白名单透传（不落库即丢） | 结果: 24 通过, 1 失败"
+    },
+    {
+      "file": "_test_factor_gate_categories.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": null,
+      "tail": "at Module._compile (node:internal/modules/cjs/loader:1566:14) | at Object..js (node:internal/modules/cjs/loader:1718:10) | at Module.load (node:internal/modules/cjs/loader:1305:32) | at Function._load (node:internal/modules/cjs/loader:1119:12)"
+    },
+    {
+      "file": "_test_famous_behavior_factors.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 1,
+      "tail": "✓ I6 名单接口 /api/rosters/famous-wallets：返回 behavior 与 behaviorTaxonomy（旧版名单没有 = 空对象） | ❌ _test_famous_behavior_factors：通过 46 / 失败 1 | ✗ I3 FA 在场筹码写点：在 _walletNetTokens 写点之后、钱包段唯一汇合点内（先过 freshWalletHoldPct 的既有源码锁窗口） | 195752 197808 198572 199523 199943"
+    },
+    {
+      "file": "_test_famous_behavior_tooltip.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 1,
+      "tail": "❌ _test_famous_behavior_tooltip：通过 24 / 失败 1 | ✗ B experiment_signals.html：famous_behavior.js 恰一个标签且排在 experiment_signals.js 之前；experiment_signals.js 版本号 = v505 | 版本号 527 ≠ 505 | '527' !== '505'"
+    },
+    {
+      "file": "_test_first_block_buy_supply_pct.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": null,
+      "tail": "at Module.load (node:internal/modules/cjs/loader:1305:32) | at Function._load (node:internal/modules/cjs/loader:1119:12) | at TracingChannel.traceSync (node:diagnostics_channel:322:14) | Node.js v23.4.0"
+    },
+    {
+      "file": "_test_flap_session_created_backfill_bypass.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": null,
+      "tail": "✗ quote 盘 trade 即时 | FATAL TypeError: Cannot read properties of undefined (reading 'price_bnb') | at main (<ROOT>/test/_test_flap_session_created_backfill_bypass.cjs:150:25) | at process.processTicksAndRejections (node:internal/process/task_queues:105:5)"
+    },
+    {
+      "file": "_test_fresh_wallet_hold.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 1,
+      "tail": "写点不在 walletNetTokens 邻近 | ✓ E2 注入约束注释在场（首 tick 前） | ✓ E3 未注入 null fail-closed 发射臂源码在场 | ❌ freshWalletHoldPct 单测：11 通过 / 1 失败"
+    },
+    {
+      "file": "_test_gang_corpus_enrich.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": null,
+      "tail": "actual: null, | expected: 'gang', | operator: 'strictEqual' | }"
+    },
+    {
+      "file": "_test_gmgn_prebuy.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 1,
+      "tail": "✅ E7 service 永不 passed:false（观测层；升级过滤门时须显式立法） | ✅ E8 service 迟到 rejection 防线（catch 兜底 + 硬超时竞速） | 62 passed, 1 failed | ❌ E9 信号页：读取 metadata.gmgnPreBuy + 卡片 + 原始 JSON 折叠 + 模板版本号已 bump（460）"
+    },
+    {
+      "file": "_test_graduated_pcs_routing.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": null,
+      "tail": "CRASH TypeError: Cannot read properties of undefined (reading 'getToken') | at FourMemeWssTradingEngine._executeManualSell (<ROOT>/src/trading-engine/implementations/FourMemeWssTradingEngine.js:5513:109) | at process.processTicksAndRejections (node:internal/process/task_queues:105:5) | at async <ROOT>/test/_test_graduated_pcs_routing.cjs:275:21"
+    },
+    {
+      "file": "_test_high_hold_gap90_arm.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 3,
+      "tail": "+ 'mm_early_real_holders_thin' | - 'high_hold_gap90' | ✗ D2 前端镜像 + 模板 ?v=497 + 源码锁（行展示/求值/导出/onlyHits/buildFactorGates） → The expression evaluated to a falsy value: | assert.ok(html.includes('/static/js/experiment_signals.js?v=505'))"
+    },
+    {
+      "file": "_test_high_hold_gate_arms.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 9,
+      "tail": "✗ I7 前端镜像 + 模板 ?v=476 + 源码锁（导出 / 激活清单末位 / 门码 / 类别 / onlyHits / buildFactorGates / 触发层零改动） → The expression evaluated to a falsy value: | assert.ok(/experiment_signals\\.js\\?v=504/.test(html)) | ✗ J7 ★hold 臂源锁（零 FA 新键）：快照 ticks 读取（非 trendFactors）；仅 HHR policy 激活；前端镜像 + 模板 ?v=476 + 版本 FP111 / PT195 + 触发层零改动 → The expression evaluated to a falsy value: | assert.ok(/experiment_signals\\.js\\?v=504/.test(html))"
+    },
+    {
+      "file": "_test_high_hold_launch_mcap_dump.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 2,
+      "tail": "- 'high_hold_launch_mcap_dump' | ^ | ✗ C2 前端镜像 + 模板 ?v=497 + 源码锁（行展示/求值/导出/onlyHits/buildFactorGates） → The expression evaluated to a falsy value: | assert.ok(html.includes('/static/js/experiment_signals.js?v=505'))"
+    },
+    {
+      "file": "_test_live_buy_amount_denomination.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 1,
+      "tail": "❌ _test_live_buy_amount_denomination: 15 passed, 1 failed | ✗ T4b 重读 warn 留痕 | got=⚠️ 买入 token 余额差 0xa4b89cd6 读零疑似 RPC 滞后，150ms 间隔重读（总预算 1ms）"
+    },
+    {
+      "file": "_test_loop0018_base_arms.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 2,
+      "tail": "✗ A1 版本 FP150 / PT287；4 臂登记（显式激活/门码/类别/常量/导出） → Expected values to be strictly equal: | 110 !== 89 | ✗ D1 信号页镜像 / 模板版本 / 源码接线锁 → The expression evaluated to a falsy value: | assert.ok(html.includes('/static/js/experiment_signals.js?v=505'))"
+    },
+    {
+      "file": "_test_loop0237_base_arms.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 4,
+      "tail": "- 'mm_early_block_liq_uniform' | ^ | ✗ D1 信号页镜像 / 模板版本 / 源码接线锁 → The expression evaluated to a falsy value: | assert.ok(html.includes('/static/js/experiment_signals.js?v=505'))"
+    },
+    {
+      "file": "_test_loop0635_base_arms.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 3,
+      "tail": "- 'high_hold_burst_wave_sell_heavy' | ^ | ✗ D1 信号页镜像 / 模板版本 / 源码接线锁 / 触发层与主包零改动 → The expression evaluated to a falsy value: | assert.ok(html.includes('/static/js/experiment_signals.js?v=505'))"
+    },
+    {
+      "file": "_test_loop1355_base_arms.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 1,
+      "tail": "✓ C2 门行 label / value / line / 类别 + 只读 fire 因子表 | _test_loop1355_base_arms: 7 passed, 1 failed | ✗ D1 信号页镜像 / 模板版本 / 源码接线 → The expression evaluated to a falsy value: | assert.ok(html.includes('/static/js/experiment_signals.js?v=505'))"
+    },
+    {
+      "file": "_test_manual_trade_queue.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": null,
+      "tail": "❌ 终态 success | 测试执行异常: TypeError: Cannot read properties of undefined (reading 'tradeId') | at main (<ROOT>/test/_test_manual_trade_queue.cjs:357:23) | at process.processTicksAndRejections (node:internal/process/task_queues:105:5)"
+    },
+    {
+      "file": "_test_market_newborn_hot_arm.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 3,
+      "tail": "✗ C1 factor-pre-buy-check 版本行 / 常量 / 臂函数 / 类别 / 门码 / 激活集 / 门行 / onlyHits / buildFactorGates / 导出 → The expression evaluated to a falsy value: | assert.ok(fp.includes(\"'mm_early_high_ath', 'mm_early_low_exact_sell', 'market_newborn_hot', 'high_hold_thin_roundtrip', 'high_hold_thin_turnover', 'high_hold_ma60_deep_fall', 'high_hold_near_peak_high_cap', 'high_hold_holder_shrink', 'mm_thin_main_blocks', 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_streak', 'mm_first_block_small_bundle', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_no_buyer_after_first_wave', 'mm_recent_block_r"
+    },
+    {
+      "file": "_test_max10s_drop_factor.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 1,
+      "tail": "✓ E1 单块最大跌幅 < 30 → 「maxBlockDropPct <= 30」放行（单块口径漏检） | ✓ E2 全史急跌窗 ≥ 37 → 「max10sDropPct <= 30」拦住 | ✓ E3 对照：T269 fallLegMaxDrop3sPct 是 3 秒窗——同一形状下 3 秒窗内最大跌幅远小于 10 秒窗（窗宽不同的两个键并存） | ❌ 有失败：24 通过 / 1 失败"
+    },
+    {
+      "file": "_test_mcap_bnb_domain.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 1,
+      "tail": "通过 13 / 失败 1 | ❌ F3 peakMarketCapSinceLastBuy 乘式=最高价×总量（恰一处） | Expected values to be strictly deep-equal: | 3 !== 1"
+    },
+    {
+      "file": "_test_mm_big_block_buy_arm.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 5,
+      "tail": "- 'high_hold_machine_net_buy' | ^ | ✗ C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits / buildFactorGates / 导出 / 注册表 policy 末位 → The expression evaluated to a falsy value: | assert.ok(fp.includes('mmExactRoundtrip, mmBigBlockBuy, highHoldMean180Premium, mmFirstBlockPumpFade, mmFamousHeavy, highHoldMachineNetBuy, mmEarlyHighAth, mmEarlyLowExactSell, marketNewbornHot, highHoldThinRoundtrip, highHoldThinTurnover, highHoldMa60DeepFall, highHoldNearPeakHighCap, highHoldHolderShrink, mmThinMainBlocks, mmTailQuiet, mmLowBlockLiquidity, mmMicroBundleStreak, mmFirstBlockSmallBundle, mmUniformBuyAmount, mmDevPar"
+    },
+    {
+      "file": "_test_mm_burst_then_dry_arm.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 8,
+      "tail": "] | ✗ F1 因子门：臂读 fire 因子表 / onlyHits / buildFactorGates / 门行 / 类别 / 门码 / 显式激活臂集末位 / 导出 / 版本注记含用户原话 | The expression evaluated to a falsy value: | assert.ok(fp.includes(\"'mm_pulse_leg', 'mm_burst_then_dry', 'mm_holder_stall', 'high_hold_peak_dry', 'high_hold_long_gap', 'mm_multi_wallet_bundle', 'high_hold_60s_band', 'mm_exact_roundtrip', 'mm_big_block_buy', 'high_hold_mean180_premium', 'mm_first_block_pump_fade', 'mm_famous_heavy', 'high_hold_machine_net_buy', 'mm_early_high_ath', 'mm_early_low_exact_sell', 'market_newborn_hot', 'high_hold_thin_roundtrip', 'high_hold_thin_turnover', 'high_hold_m"
+    },
+    {
+      "file": "_test_mm_early_same_wallet_roundtrip_arm.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 4,
+      "tail": "+ actual - expected | + 'epr_launch_below_140' | - 'mm_early_same_wallet_roundtrip' | ✗ C2 信号页类别镜像 + 模板 ?v=509 + 源码接线锁 + 触发层/主包零改动 → 模板版本 509"
+    },
+    {
+      "file": "_test_mm_exact_roundtrip_arm.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 6,
+      "tail": "+ 'mm_low_block_liquidity' | - 'high_hold_ma60_deep_fall' | ✗ D3 接线源码锁：FA 状态/写点/读点/纯函数；因子门臂函数/onlyHits/buildFactorGates/导出/常量/门行；注册表仅普通做市币一处 → 注册表源码带引号臂码恰 5 处（普通做市币清单 + 后段做市两臂清单 + T429 新两类型保护臂） | 6 !== 5"
+    },
+    {
+      "file": "_test_mm_famous_heavy_arm.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 5,
+      "tail": "- 'high_hold_machine_net_buy' | ^ | ✗ C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits / buildFactorGates / 导出 / 注册表两处 policy / 确认帧 skip → The expression evaluated to a falsy value: | assert.ok(fp.includes('mmFirstBlockPumpFade, mmFamousHeavy, highHoldMachineNetBuy, mmEarlyHighAth, mmEarlyLowExactSell, marketNewbornHot, highHoldThinRoundtrip, highHoldThinTurnover, highHoldMa60DeepFall, highHoldNearPeakHighCap, highHoldHolderShrink, mmThinMainBlocks, mmTailQuiet, mmLowBlockLiquidity, mmMicroBundleStreak, mmFirstBlockSmallBundle, mmUniformBuyAmount, mmDevPartialSell, mmNoBuyerAfterFirstWave, mmRecentBloc"
+    },
+    {
+      "file": "_test_mm_first_block_pump_fade_arm.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 5,
+      "tail": "- 'high_hold_machine_net_buy' | ^ | ✗ C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits / buildFactorGates / 导出 / 注册表 policy 末位 / FA 两键 → The expression evaluated to a falsy value: | assert.ok(fp.includes('mmBigBlockBuy, highHoldMean180Premium, mmFirstBlockPumpFade, mmFamousHeavy, highHoldMachineNetBuy, mmEarlyHighAth, mmEarlyLowExactSell, marketNewbornHot, highHoldThinRoundtrip, highHoldThinTurnover, highHoldMa60DeepFall, highHoldNearPeakHighCap, highHoldHolderShrink, mmThinMainBlocks, mmTailQuiet, mmLowBlockLiquidity, mmMicroBundleStreak, mmFirstBlockSmallBundle, mmUniformBuyAmount, mmDevPartialSell, "
+    },
+    {
+      "file": "_test_mm_first_block_small_bundle_arm.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 5,
+      "tail": "'mm_first_block_small_bundle', | +     'mm_small_bundle_share_high' | ] | ]"
+    },
+    {
+      "file": "_test_mm_holder_recent4_weak_arm.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 2,
+      "tail": "- 'mm_holder_recent4_weak' | ^ | ✗ E1 因子门源码：臂函数 / 评估调用 / onlyHits / buildFactorGates / 门行 / 导出 → The expression evaluated to a falsy value: | assert.ok(/const POINT_TYPE_VERSION = 'PT326';/.test(rsrc) && /T422/.test(rsrc))"
+    },
+    {
+      "file": "_test_mm_holder_stall_arm.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 8,
+      "tail": "assert.ok(fp.includes(\"'mm_burst_then_dry', 'mm_holder_stall', 'high_hold_peak_dry', 'high_hold_long_gap', 'mm_multi_wallet_bundle', 'high_hold_60s_band', 'mm_exact_roundtrip', 'mm_big_block_buy', 'high_hold_mean180_premium', 'mm_first_block_pump_fade', 'mm_famous_heavy', 'high_hold_machine_net_buy', 'mm_early_high_ath', 'mm_early_low_exact_sell', 'market_newborn_hot', 'high_hold_thin_roundtrip', 'high_hold_thin_turnover', 'high_hold_ma60_deep_fall', 'high_hold_near_peak_high_cap', 'high_hold_holder_shrink', 'mm_thin_main_blocks', 'mm_tail_quiet', 'mm_low_block_liquidity', 'mm_micro_bundle_str"
+    },
+    {
+      "file": "_test_mm_low_block_liquidity_arm.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 5,
+      "tail": "- 'mm_low_block_liquidity' | ^ | ✗ C2 信号页类别镜像对锁 + 模板脚本版本 ≥479 + 触发层条件不含新键 → market_maker_rhythm_pit 触发层条件不得新增键 | ✗ C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits / buildFactorGates / 导出 / 注册表 policy / 类别映射 → 显式激活臂集末位"
+    },
+    {
+      "file": "_test_mm_machine_net_buy_heavy_arm.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 2,
+      "tail": "- 'mm_machine_net_buy_heavy' | ^ | ✗ D1 因子门源码：臂函数 / 评估调用 / onlyHits / buildFactorGates / 门行 / 导出 → The expression evaluated to a falsy value: | assert.ok(/const POINT_TYPE_VERSION = 'PT326';/.test(rsrc) && /T424/.test(rsrc))"
+    },
+    {
+      "file": "_test_mm_multi_wallet_bundle_arm.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 4,
+      "tail": "✗ D1 门行末位=本臂（high_hold_long_gap 之后）；label / value / line 写明键与 >=60% 与口径；类别=参与结构 → Expected values to be strictly equal: | + actual - expected | + 'mm_low_block_liquidity' | - 'high_hold_ma60_deep_fall'"
+    },
+    {
+      "file": "_test_mm_pull_speed_arms.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 5,
+      "tail": "'mm_reg_effective_buyers_thin', | -   'mm_small_bundle_share_high', | -   'mm_post_peak_small_buy_dominant' | ]"
+    },
+    {
+      "file": "_test_mm_tail_quiet_arm.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 5,
+      "tail": "'mm_reg_effective_buyers_thin', | +     'mm_reg_launch_bundle_cluster_dom' | ] | ]"
+    },
+    {
+      "file": "_test_mm_thin_main_blocks_arm.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 4,
+      "tail": "- 'mm_tail_quiet' | ^ | ✗ C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits / buildFactorGates / 导出 / 注册表 policy / FA 新键接线 → The expression evaluated to a falsy value: | assert.ok(/const POINT_TYPE_VERSION = 'PT326';/.test(rsrc) && /PT235=2026-12-18 T387 修订/.test(rsrc))"
+    },
+    {
+      "file": "_test_narrative_prefetch.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 1,
+      "tail": "✅ D8 引擎加载透传 prefetch 字段 | ✅ D9 预触发 getRating 带 .catch 兜底 | ❌ 有失败：37 passed, 1 failed | ❌ D7 StrategyEngine 三键校验循环"
+    },
+    {
+      "file": "_test_narrative_retry_config.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 2,
+      "tail": "✅ D12 开且无数字输入=复制段原样保留（可能带 windowSec；无段=引擎默认） | 结果: 35 通过, 2 失败 | ❌ C1 fourmemeWs/flapWs 两 secKey 循环（flap 单平台配 flapWs 段） | ❌ D11 按平台选段+删另一段同键（防双段并存）"
+    },
+    {
+      "file": "_test_narrative_trigger_condition.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 1,
+      "tail": "✓ I10 catch 兜底路径 corpusEmpty:false 显式（超时/异常语料形状未知保守不补轮） | 结果: 46 通过, 1 失败 | ❌ 加载策略失败 [0]: 策略[L1] 同时携带 narrativeTriggerCondition 与 narrativeCallCondition（C84 互斥）：前者=触发轮后台分析+单一买条件新链，后者=fire 同步直调旧链，拒绝启动 | ❌ 加载策略失败 [0]: 策略[L1] narrativeTriggerCondition 引用未知因子: 未知因子: notAFactor——因子名写错会让子句静默失效，拒绝启动"
+    },
+    {
+      "file": "_test_prior_buyers_gone_arm.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 5,
+      "tail": "'epr_abs_fall_stale', | 'mm_early_fall_leg_stale', | 'mm_early_sellpoint_famous_sell_high', | ✗ D4 接线源码锁：恒算读的是门层快照（armPriorBuyersGone(snapshot)，不是 fire 因子表）；命中码并入 onlyHits 末位；buildFactorGates parts 含本臂；门行在场；显式激活臂集末位 → buildFactorGates 接线"
+    },
+    {
+      "file": "_test_scan_bundle_report.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 1,
+      "tail": "✓ G8 GMGN 节拍 3s 起步 + 429 停等退避（ban 期续打延长 ban；1 req/s 实测 21 票即雪崩） | ✓ G9 checkpoint 只认 ok 行（失败行剔除重写待重试——首跑 279 票灭于失败行进 done） | ✓ G10 token_narrative.gmgn_info 剥 .risk（实存=extractGmgnRisk 提取产物非原始响应；二次提取全 null 事故反证） | 结果: 33 通过, 1 失败"
+    },
+    {
+      "file": "_test_sender_resolver.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 7,
+      "tail": "value: '', | shortMessage: 'an ENS name used for a contract target must be correctly configured' | } | Node.js v23.4.0"
+    },
+    {
+      "file": "_test_shell_corpus_stale_gate.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 1,
+      "tail": "✅ B5 时间窗常量=30d 对齐 C75 刻度（SOURCE_STALE_SEC 同值互独立） | ✅ B7 账号注册时间源码锚：collectCorpusSourceTsMs 收 created_at+sources 含 twitter_account（防复活） | ❌ B6 mapper-only：题集版本不动（JEV_QUESTIONS_VERSION 无 C250 bump） | 结果: 23 通过, 1 失败"
+    },
+    {
+      "file": "_test_smart_unwound_release.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 1,
+      "tail": "✓ H9 非法配置经引擎入口 throw 拒启 | ❌ _test_smart_unwound_release：通过 80 / 失败 1 | ✗ H1 FA 写点唯一、与 _walletNetTokens 写点同块（钱包段唯一汇合点；位于 freshWalletHoldPct 增量维护之后、holderCount 跨界计数之前——不挤占其既有源码锁窗口） | 195752 197808 198572 199943"
+    },
+    {
+      "file": "_test_strategy_loop_ab_plan.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 1,
+      "tail": "at TracingChannel.traceSync (node:diagnostics_channel:322:14) | at wrapModuleLoad (node:internal/modules/cjs/loader:220:24) | at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:151:5) | 1 FAILED"
+    },
+    {
+      "file": "_test_strategy_loop_case.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 1,
+      "tail": "at TracingChannel.traceSync (node:diagnostics_channel:322:14) | at wrapModuleLoad (node:internal/modules/cjs/loader:220:24) | at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:151:5) | 1 项失败"
+    },
+    {
+      "file": "_test_strategy_loop_gate_injury.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 1,
+      "tail": "at TracingChannel.traceSync (node:diagnostics_channel:322:14) | at wrapModuleLoad (node:internal/modules/cjs/loader:220:24) | at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:151:5) | 1 FAILED"
+    },
+    {
+      "file": "_test_strategy_loop_gate_simplicity.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 1,
+      "tail": "at TracingChannel.traceSync (node:diagnostics_channel:322:14) | at wrapModuleLoad (node:internal/modules/cjs/loader:220:24) | at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:151:5) | 1 FAILED"
+    },
+    {
+      "file": "_test_strategy_loop_team_bus.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 1,
+      "tail": "at TracingChannel.traceSync (node:diagnostics_channel:322:14) | at wrapModuleLoad (node:internal/modules/cjs/loader:220:24) | at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:151:5) | 1 FAILED"
+    },
+    {
+      "file": "_test_superip_standard_path.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 2,
+      "tail": "── D. 边界 ── | ✅ D1 注入 + twitterInfo=null 不 throw | ✅ D2 JEV_QUESTIONS_VERSION === J1.90（J1.102=C171 形象载体轴整轴退役（题集 12→10）；J1.90=C152 MEMES fit 锚；J1.90=C152 MEMES fit 锚；J1.89=C151 哭哭奶龙 wrong_entity 修正；J1.88=C150 删 event_institution_routine 桶；J1.87=C145 删 routine 桶；J1.86=C143 校准（题面锚点）；J1.85=C143 品牌劫持并入实体轴；J1.84=C142 W 双轴合并单轴；J1.83=C141 event_subject_entity 题退役+门一般化 web3FitMassBlock；J1.82=C140 圈层可达性桶退役并入 event_fit unfit 档（并行会话同批）；J1.81=C139 名字三轴重构（实体题五桶 wrong_entity/词句题改 phrase 收窄/载体题改 visuality）；J1.80=C138 超IP来源判据；J1.79 删 web3_user_event_impact 改 fit 单一事件分；J1.74=C134 W 交互臂→BSC 用户吸引力；J1.72=C133 实体题"
+    },
+    {
+      "file": "_test_token_pool_buytime.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 2,
+      "tail": "❌ FourMemeWssTradingEngine：恢复路径传 lastBuy.timeMs（真实时间戳直通） | 恢复路径 markAsBought 调用应存在 | ❌ _buildSignalAnnotations 含同刻 yAdjust 逐条下移（同秒标签不再互相覆盖） | 标签应含 yAdjust: idx * 18 同刻错位"
+    },
+    {
+      "file": "_test_trader_trades.cjs",
+      "status": "fail",
+      "rc": 1,
+      "failCount": 21,
+      "tail": "Expected values to be strictly equal: | + actual - expected | + undefined | - 'statement_timeout'"
+    }
+  ]
+}

@@ -278,6 +278,160 @@ function evaluateMask(rounds, key, side, t, baseStats, top5Ids, bigWinnerIds, op
   };
 }
 
+// ── 快速掩码评估（与 evaluateMask 语义/数值逐位一致，仅消除 per-mask 重复过滤与 computeStats 重算）──
+function statsFromMeta(metas, idxList) {
+  const n = idxList.length;
+  if (!n) {
+    return { n: 0, wins: 0, winRatePct: 0, pnlBnb: 0, costBnb: 0, roiPct: 0, medianRoiPct: null, meanRoiPct: null, avgWinRoiPct: null, avgLossRoiPct: null };
+  }
+  let wins = 0, pnl = 0, cost = 0, winSum = 0, winN = 0, lossSum = 0, lossN = 0;
+  const rois = new Array(n);
+  for (let j = 0; j < n; j++) {
+    const m = metas[idxList[j]];
+    wins += m.win ? 1 : 0;
+    pnl += m.pnl;
+    cost += m.cost;
+    rois[j] = m.roiPct;
+    if (m.win) { winSum += m.rawRoiPct; winN++; } else { lossSum += m.rawRoiPct; lossN++; }
+  }
+  const sorted = rois.filter((x) => Number.isFinite(x)).sort((a, b) => a - b);
+  let med = null;
+  if (sorted.length) {
+    const mid = Math.floor(sorted.length / 2);
+    med = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  }
+  const meanRoi = rois.reduce((a, x) => a + x, 0) / n;
+  return {
+    n,
+    wins,
+    winRatePct: +(wins / n * 100).toFixed(2),
+    pnlBnb: +pnl.toFixed(6),
+    costBnb: +cost.toFixed(6),
+    roiPct: cost > 0 ? +(pnl / cost * 100).toFixed(2) : 0,
+    medianRoiPct: med === null ? null : +med.toFixed(2),
+    meanRoiPct: +meanRoi.toFixed(2),
+    avgWinRoiPct: winN ? +(winSum / winN).toFixed(2) : null,
+    avgLossRoiPct: lossN ? +(lossSum / lossN).toFixed(2) : null,
+  };
+}
+
+function prepareMaskContext(rounds, opts, top5Ids, bigWinnerIds) {
+  const recentWindowKeys = Array.isArray(opts.recentWindowKeys) && opts.recentWindowKeys.length
+    ? opts.recentWindowKeys : DEFAULT_RECENT_WINDOW_KEYS;
+  const recentSet = new Set(recentWindowKeys);
+  const metas = rounds.map((r) => {
+    const cost = Number(r.cost) || 0;
+    return {
+      r,
+      pnl: Number(r.pnl) || 0,
+      cost,
+      roiPct: Number.isFinite(r.roiPct) ? r.roiPct : (r.cost > 0 ? (r.pnl / r.cost) * 100 : 0),
+      rawRoiPct: r.roiPct,
+      win: r.pnl > 1e-9,
+      isT1: r.ordinal === 1,
+      isT2: r.ordinal !== 1 && r.ordinal > 1,
+      isTop5: top5Ids.has(r.signalId),
+      isBigWinner: bigWinnerIds.has(r.signalId),
+      windowKey: r.windowKey,
+      recent: recentSet.has(r.windowKey),
+    };
+  });
+  const windowIndices = new Map();
+  const recentAllIdx = [];
+  for (let i = 0; i < metas.length; i++) {
+    const m = metas[i];
+    if (!windowIndices.has(m.windowKey)) windowIndices.set(m.windowKey, []);
+    windowIndices.get(m.windowKey).push(i);
+    if (m.recent) recentAllIdx.push(i);
+  }
+  const windowBase = new Map();
+  for (const [wk, idxs] of windowIndices) windowBase.set(wk, statsFromMeta(metas, idxs));
+  const recentBase = recentAllIdx.length ? statsFromMeta(metas, recentAllIdx) : null;
+  return { rounds, metas, recentWindowKeys, recentSet, windowBase, recentBase, recentAllCount: recentAllIdx.length, baseStats: statsFromMeta(metas, metas.map((_, i) => i)) };
+}
+
+function evaluateMaskFast(ctx, vals, key, side, t) {
+  const { metas, recentWindowKeys, windowBase, recentBase, recentAllCount, baseStats } = ctx;
+  const drop = [];
+  const keep = [];
+  const recentDrop = [];
+  const recentKeep = [];
+  const t1 = [];
+  const t2 = [];
+  const dropByWindow = new Map();
+  const recentDropByWindow = new Map();
+  let top5Drop = 0;
+  let bigWinnerDrop = 0;
+  for (let i = 0; i < vals.length; i++) {
+    const v = vals[i];
+    if (typeof v !== 'number' || !Number.isFinite(v)) continue;
+    const hit = side === 'low' ? v <= t : v >= t;
+    if (hit) {
+      drop.push(i);
+      const m = metas[i];
+      if (m.isTop5) top5Drop++;
+      if (m.isBigWinner) bigWinnerDrop++;
+      if (m.isT1) t1.push(i);
+      else if (m.isT2) t2.push(i);
+      if (!dropByWindow.has(m.windowKey)) dropByWindow.set(m.windowKey, []);
+      dropByWindow.get(m.windowKey).push(i);
+      if (m.recent) {
+        recentDrop.push(i);
+        if (!recentDropByWindow.has(m.windowKey)) recentDropByWindow.set(m.windowKey, []);
+        recentDropByWindow.get(m.windowKey).push(i);
+      }
+    } else {
+      keep.push(i);
+      if (metas[i].recent) recentKeep.push(i);
+    }
+  }
+  if (!drop.length || !keep.length) return null;
+  const ds = statsFromMeta(metas, drop);
+  const ks = statsFromMeta(metas, keep);
+  const deltaRoiPt = +(ks.roiPct - baseStats.roiPct).toFixed(2);
+  const windowDrop = [];
+  for (const [wk, idxs] of dropByWindow) {
+    const st = statsFromMeta(metas, idxs);
+    const wb = windowBase.get(wk);
+    windowDrop.push({ windowKey: wk, n: st.n, winRatePct: st.winRatePct, roiPct: st.roiPct, pnlBnb: st.pnlBnb, baselineRoiPct: wb ? wb.roiPct : undefined });
+  }
+  const windowsDropNegative = windowDrop.filter((w) => w.pnlBnb < 0).length;
+  const recentDropStats = recentDrop.length ? statsFromMeta(metas, recentDrop) : null;
+  const recentKeepStats = recentKeep.length ? statsFromMeta(metas, recentKeep) : null;
+  const recentDeltaRoiPt = (recentKeepStats && recentBase) ? +(recentKeepStats.roiPct - recentBase.roiPct).toFixed(2) : null;
+  let recentWindowsDropNegative = 0;
+  for (const wk of recentWindowKeys) {
+    const idxs = recentDropByWindow.get(wk);
+    if (idxs && idxs.length && statsFromMeta(metas, idxs).pnlBnb < 0) recentWindowsDropNegative++;
+  }
+  const recentBoost = recentDeltaRoiPt != null ? recentDeltaRoiPt * 2 : 0;
+  return {
+    key, side, threshold: t,
+    drop: { ...ds, dropN: ds.n },
+    keep: ks,
+    deltaRoiPt,
+    windowsDropNegative,
+    windowsWithDrop: windowDrop.length,
+    windowDrop,
+    recent: {
+      windowKeys: recentWindowKeys,
+      nRounds: recentAllCount,
+      baseline: recentBase,
+      drop: recentDropStats ? { ...recentDropStats, dropN: recentDrop.length } : null,
+      keep: recentKeepStats,
+      deltaRoiPt: recentDeltaRoiPt,
+      dropN: recentDrop.length,
+      keepN: recentKeep.length,
+      windowsDropNegative: recentWindowsDropNegative,
+    },
+    t1Drop: t1.length ? statsFromMeta(metas, t1) : null,
+    t2Drop: t2.length ? statsFromMeta(metas, t2) : null,
+    top5Drop,
+    bigWinnerDrop,
+    score: +(deltaRoiPt + recentBoost + windowsDropNegative * 0.5 - top5Drop * 100 - bigWinnerDrop * 5).toFixed(4),
+  };
+}
+
 function compactScanCandidate(c) {
   if (!c) return null;
   const stat = (x) => x ? {
@@ -386,8 +540,10 @@ function scanType(roundsAll, opts = {}) {
   const allCandidates = [];
   let masksTested = 0;
   const thSet = [0.08, 0.16, 0.25, 0.34, 0.42, 0.5, 0.58, 0.66, 0.75, 0.84, 0.92];
+  const maskCtx = prepareMaskContext(rounds, opts, top5Ids, bigWinnerIds);
   for (const entry of scanEntries) {
     const { key, vals } = entry;
+    const valsByRound = rounds.map((r) => (r.factors ? r.factors[key] : undefined));
     let ths;
     if (thresholdMode === 'full') {
       const uniq = [...new Set(vals)];
@@ -404,7 +560,7 @@ function scanType(roundsAll, opts = {}) {
     for (const side of ['low', 'high']) {
       for (const t of ths) {
         masksTested++;
-        const c = evaluateMask(rounds, key, side, t, base, top5Ids, bigWinnerIds, opts);
+        const c = evaluateMaskFast(maskCtx, valsByRound, key, side, t);
         if (!c) continue;
         const prev = side === 'low' ? entry.bestLow : entry.bestHigh;
         if (!prev || c.score > prev.score || (c.score === prev.score && c.deltaRoiPt > prev.deltaRoiPt)) {
@@ -785,7 +941,7 @@ async function main() {
 
 module.exports = {
   computeStats, summarizeRounds, buildTypeStats, flattenFactorSnapshot,
-  scanType, scanCandidates, evaluateMask, compactScanCandidate, mulberry32, EXCLUDED_KEYS, OBSERVATION_ONLY_KEYS,
+  scanType, scanCandidates, evaluateMask, evaluateMaskFast, prepareMaskContext, statsFromMeta, compactScanCandidate, mulberry32, EXCLUDED_KEYS, OBSERVATION_ONLY_KEYS,
   DEFAULT_RECENT_WINDOW_KEYS,
 };
 

@@ -32,3 +32,11 @@
 - `improvement-points.json/.md` 每条记录 `track/subflow/direction`、业务理解、数据支持、验证结果与最终结论；
 - 未入选/否决/backlog 均留痕（`docs/strategy-loop-backlog.md`）；
 - 报告必须给该 pointType 的「因子过滤策略备选表」+「误伤/放宽/拆门审计表」（含逐门/逐因子的 sole/multi、被拦数、ret300、放宽后全池反事实、裁决与理由）。
+
+## 工具链快路径（2026-12-24 效率体系）
+
+Agent 处理已有 pointType 迭代时，把重复劳动交给正式脚本，自己聚焦机制/裁定：
+1. **实现期**：`sync-test-locks.cjs`（版本/门数/模板锁）+ `test-runner.cjs --changed`（并行受影响单测 + 基线失败吸收）。
+2. **回测期**：`ab-cycle.cjs`（单命令 clone 6 窗 + 跑批 + 完整性 + summary + compare-ab + 锁防重复）；`--dry-run` 可先审计划。
+3. **分析期**：A1 `analyze-windows.cjs all --recent-keys w0,wp`（约 21s/6 窗，含全因子 factorScan）；A2 `audit-windows.cjs` 并发批量审计（6 窗 20~35s）→ `gate-review.cjs`（全量覆盖矩阵 + 金狗单/双门）+ `gate-injury-scan.cjs`。
+4. 上述工具均零 DB 单测覆盖：`test/_test_strategy_loop_tooling.cjs`、`_test_strategy_loop_gate_review.cjs`、`_test_strategy_loop_ab_cycle.cjs`。

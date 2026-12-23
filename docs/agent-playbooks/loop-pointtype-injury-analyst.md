@@ -58,3 +58,17 @@ node plugins/strategy-loop/scripts/gate-injury-scan.cjs \
 
 - [2026-12-21] [loop-20261220-1355Z] 本轮首建：五窗 audit 11,640 信号 / 10,702 被拦 / 51 臂；误伤嫌疑分排序可快速定位被拦大、ret300 均值正的门（如 mm_double_giant_block 901 拦 / mean ret300 +6.81% / sole 14），但 sole 少（14/901）说明多数是多臂共拦，拆单臂未必放行——必须先做 sole/primary/多臂拆分再提放宽/拆门提案。
 - [2026-12-21] [用户补充] 误伤分析同样侧重近窗，并要同时看近窗交易次数/释放交易量（近窗交易数太少=实盘盈利低）：接受“近窗交易量更大、远窗略折损”的放宽（近窗 ROI/胜率不恶化 + 远窗过“不要太差”护栏），候选必须给出近窗释放信号数/预计成交增量，不得用压近窗交易数换 ROI。
+
+## 正式工具：`gate-review.cjs`（2026-12-24）
+
+- **批量审计**：`node plugins/strategy-loop/scripts/audit-windows.cjs --baseline-json <RUN_DIR>/evidence/baseline-ids.json [--experiments <RUN_DIR>/ab/<label>-experiments.json] --out-dir <RUN_DIR>/audit --jobs 3` —— 按窗口自动推导 tick cache scope 目录、并发跑 `mm-gate-audit/audit.cjs`（单窗 5~21s → 6 窗并行约 20~35s）、逐窗 log/summary + `audit-index.json`；缺缓存/失败立即非零退出。
+- 现行 `mm-gate-audit/audit.cjs` 产出的 audit 记录用 `blocked[]` 字符串数组 + `__wk` 窗键（旧 `blockedGates[]` 仍兼容）。
+- 全量覆盖矩阵（注册表 active pointType × policy.factorCheckArmActivate，零拦截臂也有一行）+ 金狗 sole/multi 逐票 + exact pair/union：
+```bash
+node plugins/strategy-loop/scripts/gate-review.cjs \
+  --audit-dir "$RUN_DIR/audit" --keys w0,w1,w2,w3,w4,wp \
+  --golden-dir "$RUN_DIR" \
+  --out "$RUN_DIR/findings/gate-review.json"
+```
+- 同时产出 `gate-review.md`（金狗单门/多门/双门表 + 逐类型全量矩阵 + reviewHint）。`gate-injury-scan.cjs` 也已修兼容现行 audit 形态，可用于快速排序；A2 新原则下建议以 `gate-review.cjs` 为覆盖主表。
+- `gate-injury-scan.cjs` 旧命令仍可用；`--audit-dir` 扫描自动注入窗口键。

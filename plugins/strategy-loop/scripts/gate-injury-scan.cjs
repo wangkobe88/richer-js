@@ -44,25 +44,31 @@ function winRate(arr) {
 /** 标准化一条 audit record（兼容压缩/字段缺失/旧版记录） */
 function normalizeAuditRecord(r, idx = 0) {
   if (!isObj(r)) return null;
-  const blockedGates = Array.isArray(r.blockedGates) ? r.blockedGates.filter(isObj) : [];
-  const blocked = Array.isArray(r.blocked) ? r.blocked : [];
+  const blockedGatesObj = Array.isArray(r.blockedGates) ? r.blockedGates.filter(isObj) : [];
+  const blockedRaw = Array.isArray(r.blocked) ? r.blocked : [];
+  // 兼容两种 audit 形态：
+  //   旧：blockedGates:[{id,label,category,...}]
+  //   新（scripts/mm-gate-audit/audit.cjs 现行）：blocked:['armA','armB'] + hit/rawHits/prim/gp
+  const blockedGates = blockedGatesObj.length
+    ? blockedGatesObj
+    : blockedRaw.map((x) => (isObj(x) ? x : { arm: String(x) }));
   const oc = isObj(r.oc) ? r.oc : {};
   const prim = isObj(r.prim) ? r.prim : {};
-  const primaryArm = prim.code ? String(prim.code).replace(/^factor_gate_/, '') : (prim.arm || null);
+  const primaryArm = prim.code ? String(prim.code).replace(/^factor_gate_/, '') : (prim.arm || (r.fr ? String(r.fr).replace(/^factor_gate_/, '') : null) || null);
   return {
     id: r.id || `rec-${idx}`,
     token: String(r.a || r.token || '').toLowerCase() || null,
     symbol: r.sym || r.symbol || null,
-    window: r.w || r.window || null,
+    window: r.w || r.window || r.__wk || null,
     pointType: r.type || r.pointType || null,
     leg: r.leg || r.legId || null,
     executed: r.exec === true,
-    passed: r.gp === true || (blockedGates.length === 0 && r.exec === true),
-    primaryGate: prim.gate || null,
+    passed: r.gp === true || r.passed === true || r.fp === true || (blockedGates.length === 0 && r.exec === true),
+    primaryGate: prim.gate || r.primGate || null,
     primaryArm,
-    blockedCount: blockedGates.length || blocked.length,
+    blockedCount: blockedGates.length,
     blockedGates: blockedGates.map((g) => ({
-      arm: g.id || g.code || g.arm || '(unknown)',
+      arm: g.arm || g.id || g.code || '(unknown)',
       code: g.code || null,
       label: g.label || null,
       category: g.category || null,
@@ -268,6 +274,12 @@ function readAuditFile(file) {
   return parseJsonlText(text);
 }
 
+function windowKeyFromFile(file) {
+  const bn = path.basename(String(file || ''));
+  const m = bn.match(/^audit-(.+?)\.jsonl(?:\.gz)?$/);
+  return m ? m[1] : null;
+}
+
 function listAuditFiles({ auditDir, auditFiles }) {
   if (Array.isArray(auditFiles) && auditFiles.length) return auditFiles;
   if (!auditDir) return [];
@@ -333,7 +345,12 @@ function main(argv) {
   const files = listAuditFiles({ auditDir, auditFiles });
   if (!files.length) throw new Error('未找到审计文件（--audit-dir 或 --audit-files）');
   let records = [];
-  for (const f of files) records = records.concat(readAuditFile(f));
+  for (const f of files) {
+    const wk = windowKeyFromFile(f);
+    for (const r of readAuditFile(f)) {
+      if (r && typeof r === 'object') records.push({ ...r, __wk: r.__wk || wk || null, w: r.w || r.window || wk || null });
+    }
+  }
   const res = scanGateInjury(records, {
     inputFiles: files,
     pointType: args.type && args.type !== true ? args.type : null,
@@ -356,4 +373,4 @@ if (require.main === module) {
   catch (e) { console.error(`GATE_INJURY_ERROR ${e.message}`); process.exitCode = 1; }
 }
 
-module.exports = { SCHEMA_VERSION, normalizeAuditRecord, scanGateInjury, renderInjuryMd, readAuditFile, listAuditFiles };
+module.exports = { SCHEMA_VERSION, normalizeAuditRecord, scanGateInjury, renderInjuryMd, readAuditFile, listAuditFiles, windowKeyFromFile };
