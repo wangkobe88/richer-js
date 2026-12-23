@@ -77,6 +77,8 @@ const POINT_TYPE_SHORT = {
   unfired_low_activity:     '未火低活',
   // T317 高点站住的散户票（2026-12-14；active:false 试验期）
   high_hold_retail:         '高点站住',
+  // P-20261223-0157-epr-absorption-v2（2026-12-23；active:false 试验期；短名 ≤4 全角宽）
+  epr_absorption:           '回踩承接',
   // P-20261221-1208-early-pullback-hold-refined（2026-12-21；active:false 试验期；短名 ≤4 全角宽）
   early_pullback_hold_refined: '回落再启',
   // T429 五窗金狗漏放复盘新增两类型（2026-12-20；active:false 试验期；短名 ≤4 全角宽）
