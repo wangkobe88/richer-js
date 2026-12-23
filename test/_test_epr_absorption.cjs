@@ -8,7 +8,7 @@
  *     - epr_abs_max_block_buy_wallets_low = maxBlockBuyWallets <= 6 拒（IP-13）
  *     - epr_abs_mcap_from_peak_high = mcapFromPeakPct >= 40 拒（IP-14）
  * 覆盖：
- *   A. 注册表：PT322/FP175/SPT8/27 类型/顺序 HHR→epr_absorption→EPR/active:false/label/policy armed 三臂/无 exempt·tpa·premise/assertPointTypesValid/不入 MM 清单
+ *   A. 注册表：PT322/FP176/SPT8/27 类型/顺序 HHR→epr_absorption→EPR/active:false/label/policy armed 三臂/无 exempt·tpa·premise/assertPointTypesValid/不入 MM 清单
  *   B. trigger：14 纯 AND/0 OR；与 EPR 减两子句+四子句逐字；两层同文；真值表边界/null fail-closed
  *   C. FP 臂：三臂边界、0/缺键值语义、null/缺键/非有限 fail-open；注册全链（GATE_ARM_CODES 顶部/ACTIVATION_ONLY/类别/门行 107/前端 mirror）
  *   D. armed 门行为：allow-only 不继承 EPR 5 臂；其它类型不激活；门行三元组；blocked-but-executed=0
@@ -72,9 +72,9 @@ const triple = (r, id) => { const g = rowOf(r, id); return [g.hit, g.activated, 
 
 // ─────────── A. 注册表 ───────────
 console.log('A. 注册表');
-check('A1 PT322 / FP175 / SPT8；类型数 27；HHR(22)→epr_absorption(23)→EPR(24)→void(25)→normal(26)', () => {
+check('A1 PT322 / FP176 / SPT8；类型数 27；HHR(22)→epr_absorption(23)→EPR(24)→void(25)→normal(26)', () => {
     assert.strictEqual(R.POINT_TYPE_VERSION, 'PT323');
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP175');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP176');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
     assert.strictEqual(R.POINT_TYPES.length, 28);
     const ids = R.POINT_TYPES.map((t) => t.id);
@@ -317,7 +317,7 @@ check('C6 信号页类别镜像与后端逐键一致（含三臂）', () => {
 });
 check('C7 源码接线锁：版本行 / 常量 / 臂函数 / evalArm / onlyHits push / buildFactorGates 门行 / 导出 / router policy 追加', () => {
     const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP175';"));
+    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP176';"));
     assert.ok(fp.includes('const EPR_ABS_MAX_BLOCK_BUY_WALLETS_MAX = 6;'));
     assert.ok(fp.includes('function armEprAbsMaxBlockBuyWalletsLow(tf)'));
     assert.ok(fp.includes('const EPR_ABS_MCAP_FROM_PEAK_HIGH_MIN_PCT = 40;'));

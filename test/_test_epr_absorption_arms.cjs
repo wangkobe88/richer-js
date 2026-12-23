@@ -6,7 +6,7 @@
  *   epr_abs_max_block_buy_wallets_low（finite maxBlockBuyWallets <= 6 拒；0 有证据零值被拒；null/缺键/非有限 fail-open）
  *   epr_abs_mcap_from_peak_high（finite mcapFromPeakPct >= 40 拒；0 创新高放行；null/缺键/非有限 fail-open）
  * 覆盖：
- *   A. 注册表：PT322/FP175/SPT8/27 类型/顺序不变/active:false/label 不变/policy 三臂/assertPointTypesValid
+ *   A. 注册表：PT322/FP176/SPT8/27 类型/顺序不变/active:false/label 不变/policy 三臂/assertPointTypesValid
  *   B. trigger 不变：14 纯 AND/0 OR；两层同文（注册表 === P30 === 导出常量）；P30/P33 不变；age 区间不变
  *   C. FP 臂：两新臂边界、0/缺键值语义、null/缺键/非有限 fail-open；注册全链（GATE_ARM_CODES 顶部/ACTIVATION_ONLY/类别/门行 107/前端 mirror）
  *   D. armed 门行为：allow-only 不继承 EPR 5 臂；其它类型不激活；门行三元组；blocked-but-executed=0；链序 fall_stale 先
@@ -68,9 +68,9 @@ const triple = (r, id) => { const g = rowOf(r, id); return [g.hit, g.activated, 
 
 // ─────────── A. 注册表 ───────────
 console.log('A. 注册表');
-check('A1 PT322 / FP175 / SPT8；类型数 27；顺序不变（HHR(22)→epr_absorption(23)→EPR(24)→void(25)→normal(26)）', () => {
+check('A1 PT322 / FP176 / SPT8；类型数 27；顺序不变（HHR(22)→epr_absorption(23)→EPR(24)→void(25)→normal(26)）', () => {
     assert.strictEqual(R.POINT_TYPE_VERSION, 'PT323');
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP175');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP176');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
     assert.strictEqual(R.POINT_TYPES.length, 28);
     const ids = R.POINT_TYPES.map((t) => t.id);
@@ -278,7 +278,7 @@ check('C6 信号页类别镜像与后端逐键一致（含新臂）', () => {
     assert.strictEqual(jsMap[ARM], 'participation');
     assert.strictEqual(jsMap[ARM_PEAK], 'entry');
 });
-check('C7 源码锁：FP175/PT322 版本注记 + 两臂函数/门行/onlyHits 接线 + 导出', () => {
+check('C7 源码锁：FP176/PT322 版本注记 + 两臂函数/门行/onlyHits 接线 + 导出', () => {
     const fsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
     const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
     assert.ok(/FP175=2026-12-23 loop-20261223-0157Z-sellpoint-crossarm（P-20261223-0157-epr-absorption-combo）/.test(fsrc));

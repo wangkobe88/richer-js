@@ -3,7 +3,7 @@
 /**
  * P-20261223-0625-sellpoint-round0h-mm_early_fall_leg_stale_arm 单测（零 DB 零网络）：
  *   mm_early_sellpoint 新增显式激活臂 mm_early_fall_leg_stale（fallLegSec >= 0.55（拒）；单因子单阈值；null/缺失/非有限数 fail-open）
- *   A. 版本/注册表（FP175/PT322/SPT8/模板 6.24/短名 26 不变；仅 mm_early_sellpoint policy 末位追加；trigger 不变；active:true）
+ *   A. 版本/注册表（FP176/PT322/SPT8/模板 6.24/短名 26 不变；仅 mm_early_sellpoint policy 末位追加；trigger 不变；active:true）
  *   B. 臂函数边界（0.54/0.55/0.56、null/缺失/非有限数 fail-open、0 值语义）
  *   C. 注册全链（ACTIVATION_ONLY/GATE_ARM_CODES/category/门行 105/前后端镜像/源码锁）
  *   D. armed 门行为（门行三元组、仅单臂/只允许两臂、未激活不拦、0 blocked-but-executed 不变量）
@@ -47,8 +47,8 @@ const engineOpts = (policy) => {
 const viaPolicy = (tf, extra = {}) => FP.evaluateFactorPreBuy(cleanSnap(), { ...engineOpts(T.policy), trendFactors: tf, pruneInactiveArms: true, ...extra });
 
 console.log('A. 版本 / 注册表 / policy');
-check('A1 版本 FP175 / PT322 / SPT8；类型数 26；模板 6.24；active:false；trigger 18 子句不变', () => {
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP175');
+check('A1 版本 FP176 / PT322 / SPT8；类型数 26；模板 6.24；active:false；trigger 18 子句不变', () => {
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP176');
     assert.strictEqual(R.POINT_TYPE_VERSION, 'PT323');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
     assert.strictEqual(R.POINT_TYPES.length, 28);
@@ -150,7 +150,7 @@ check('C2 信号页类别镜像与后端逐键一致（标记块解析对象 equ
 });
 check('C3 源码接线锁：版本行 / 常量 / 臂函数 / evalArm / onlyHits / buildFactorGates 门行 / 导出 / router 政策末位', () => {
     const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP175';"));
+    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP176';"));
     assert.ok(fp.includes(`const MM_EARLY_FALL_LEG_STALE_MIN_SEC = ${THRESHOLD};`) || fp.includes(`const MM_EARLY_FALL_LEG_STALE_MIN_SEC = 0.55;`));
     assert.ok(fp.includes('function armMmEarlyFallLegStale(tf)'));
     assert.ok(fp.includes(`evalArm('${ARM}', () => armMmEarlyFallLegStale(opts.trendFactors || null))`));
