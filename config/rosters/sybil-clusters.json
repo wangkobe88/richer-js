@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generatedAt": "2026-12-23T15:07:47.341Z",
+ "generatedAt": "2026-12-23T23:00:08.398Z",
  "note": "sybil 大簇（用户裁定 2026-10-20 乌龟案 + 2026-10-26 0x2fe5 团伙案；2026-12-22 边判据收紧为双边 AND）：edgeMode=and；一档强边(co>=50 且 同步卖与等额镜像均达线) + 二档强边(co>=20 且 两比均达线，新批次补盲) + 分发号通道(零买入纯卖 tokens>=50，pair 域结构性隐身) 连通分量 size>=3——FA 因子 sybilClusterHolderCircPct 原料（簇内钱包合计净持仓÷流通×100）。独立于 copy-wallet-roster.json（主名单 memberNeedsLeader 剪掉的闭环小簇在此补齐）；size=2 镜像对（铁指纹）走 sybil-clusters-manual.json 人工锚定（FA loader 合并，本脚本不覆盖）；维护=scripts/daily-model-update 例行流程 step5（14 天重扫 → 本脚本 --commit → 自动 commit/push）。",
  "params": {
   "edgeMode": "and",
@@ -66,7 +66,7 @@
   {
    "id": 2,
    "size": 10,
-   "maxCo": 158,
+   "maxCo": 160,
    "pairs": 45,
    "wallets": [
     "0x1480974a08aacc8e01b1224c9d964b3134a14eec",
@@ -153,23 +153,6 @@
   },
   {
    "id": 7,
-   "size": 9,
-   "maxCo": 105,
-   "pairs": 36,
-   "wallets": [
-    "0x4ebbb86ebf51a4d7aa30345a3e58172d0b4e9f28",
-    "0x6bcca52601aa0536b92234d1a357c52874d564f0",
-    "0x755b1518ef3ecbc7a87ad1d9037a3d85ba1aefb7",
-    "0x7df4f083a8092d1ff60a4cfa420ac3076213d79a",
-    "0x91789e9394ebedc7a4f27926bd1d67fc6a141c0d",
-    "0xdc2d5bbb81f3fa092dc4353063d975240d1a16a0",
-    "0xe3cce6b039e7a1f4f3eb39b74cb5b15f00e08a75",
-    "0xe424172c1350b1410ccdceb5a5059c863384cf51",
-    "0xfe941b48cb8dd2b152ee5ada743fae4e568ba044"
-   ]
-  },
-  {
-   "id": 8,
    "size": 8,
    "maxCo": 228,
    "pairs": 28,
@@ -185,7 +168,7 @@
    ]
   },
   {
-   "id": 9,
+   "id": 8,
    "size": 8,
    "maxCo": 29,
    "pairs": 28,
@@ -201,7 +184,7 @@
    ]
   },
   {
-   "id": 10,
+   "id": 9,
    "size": 8,
    "maxCo": 137,
    "pairs": 25,
@@ -214,6 +197,22 @@
     "0x84882614f9ce7f747c4ecc6e816880a0cc079655",
     "0xc37079ffc473d80162d2f95bfe85215359c52275",
     "0xea92c2857391f9639393a96f1fe59077745224fe"
+   ]
+  },
+  {
+   "id": 10,
+   "size": 8,
+   "maxCo": 107,
+   "pairs": 28,
+   "wallets": [
+    "0x4ebbb86ebf51a4d7aa30345a3e58172d0b4e9f28",
+    "0x6bcca52601aa0536b92234d1a357c52874d564f0",
+    "0x755b1518ef3ecbc7a87ad1d9037a3d85ba1aefb7",
+    "0x7df4f083a8092d1ff60a4cfa420ac3076213d79a",
+    "0x91789e9394ebedc7a4f27926bd1d67fc6a141c0d",
+    "0xdc2d5bbb81f3fa092dc4353063d975240d1a16a0",
+    "0xe3cce6b039e7a1f4f3eb39b74cb5b15f00e08a75",
+    "0xe424172c1350b1410ccdceb5a5059c863384cf51"
    ]
   },
   {
@@ -264,7 +263,7 @@
   {
    "id": 14,
    "size": 7,
-   "maxCo": 421,
+   "maxCo": 427,
    "pairs": 21,
    "wallets": [
     "0x2b9a0d0e91971800039ffe7769802838b74e26f6",
@@ -279,7 +278,7 @@
   {
    "id": 15,
    "size": 7,
-   "maxCo": 1036,
+   "maxCo": 1042,
    "pairs": 21,
    "wallets": [
     "0x2f9b3d68d12fc8241825440fa6fd8e60daf3a745",
@@ -309,7 +308,7 @@
   {
    "id": 17,
    "size": 7,
-   "maxCo": 45,
+   "maxCo": 46,
    "pairs": 21,
    "wallets": [
     "0x8a1587dbe751287a889136461ba269a73451cc3e",
@@ -408,7 +407,7 @@
   {
    "id": 24,
    "size": 6,
-   "maxCo": 47,
+   "maxCo": 49,
    "pairs": 15,
    "wallets": [
     "0x1f7a46c6f357cbe0a485f2fca3a215f7e38639e3",
@@ -450,7 +449,7 @@
   {
    "id": 27,
    "size": 6,
-   "maxCo": 554,
+   "maxCo": 567,
    "pairs": 10,
    "wallets": [
     "0x396d309a0994408bea99d2fd23f10ea943dfb9c6",
@@ -464,7 +463,7 @@
   {
    "id": 28,
    "size": 6,
-   "maxCo": 93,
+   "maxCo": 95,
    "pairs": 15,
    "wallets": [
     "0x43f0772ac83a334c34101fc5ebbfa13b97cdd5e4",
@@ -492,7 +491,7 @@
   {
    "id": 30,
    "size": 6,
-   "maxCo": 90,
+   "maxCo": 96,
    "pairs": 15,
    "wallets": [
     "0x5d658cc6dad45dab4af9651101e314bca7c1f2ab",
@@ -585,7 +584,7 @@
   {
    "id": 37,
    "size": 5,
-   "maxCo": 40,
+   "maxCo": 43,
    "pairs": 10,
    "wallets": [
     "0x142671e6863cba3fe5b2da0d22127acd0aa2f4b6",
@@ -637,7 +636,7 @@
   {
    "id": 41,
    "size": 5,
-   "maxCo": 278,
+   "maxCo": 280,
    "pairs": 10,
    "wallets": [
     "0x379ab25b1525435679a98e59e13e8328b26a4a1b",
@@ -650,7 +649,7 @@
   {
    "id": 42,
    "size": 5,
-   "maxCo": 373,
+   "maxCo": 376,
    "pairs": 10,
    "wallets": [
     "0x4411dbfbd55ec0947d76ed90544b74989ed70753",
@@ -676,7 +675,19 @@
   {
    "id": 44,
    "size": 4,
-   "maxCo": 133,
+   "maxCo": 157,
+   "pairs": 6,
+   "wallets": [
+    "0x0033d22a30820506dfdb6af64e54f0dfd1bc1027",
+    "0x2f11c81fc3f4ae593922d08dd8624142318e0da0",
+    "0x5b5f29eb5a9a0247b3574c1748f9c17ff796903d",
+    "0xda2629cb3d0e2213cd98703826ed4092f8b1cea4"
+   ]
+  },
+  {
+   "id": 45,
+   "size": 4,
+   "maxCo": 135,
    "pairs": 6,
    "wallets": [
     "0x009a6bdc0b14c1ece7bed45308bbdce9618f37a0",
@@ -686,9 +697,9 @@
    ]
   },
   {
-   "id": 45,
+   "id": 46,
    "size": 4,
-   "maxCo": 28,
+   "maxCo": 30,
    "pairs": 6,
    "wallets": [
     "0x02c89cb00da8aec602587b2f1bb5be7e278a1801",
@@ -698,7 +709,7 @@
    ]
   },
   {
-   "id": 46,
+   "id": 47,
    "size": 4,
    "maxCo": 91,
    "pairs": 6,
@@ -710,7 +721,7 @@
    ]
   },
   {
-   "id": 47,
+   "id": 48,
    "size": 4,
    "maxCo": 62,
    "pairs": 6,
@@ -722,7 +733,7 @@
    ]
   },
   {
-   "id": 48,
+   "id": 49,
    "size": 4,
    "maxCo": 77,
    "pairs": 6,
@@ -734,9 +745,9 @@
    ]
   },
   {
-   "id": 49,
+   "id": 50,
    "size": 4,
-   "maxCo": 55,
+   "maxCo": 62,
    "pairs": 6,
    "wallets": [
     "0x0eebcca86d96de9436d9b9f75b5ad9a05baa6f9e",
@@ -746,7 +757,7 @@
    ]
   },
   {
-   "id": 50,
+   "id": 51,
    "size": 4,
    "maxCo": 119,
    "pairs": 6,
@@ -758,7 +769,7 @@
    ]
   },
   {
-   "id": 51,
+   "id": 52,
    "size": 4,
    "maxCo": 104,
    "pairs": 6,
@@ -770,7 +781,7 @@
    ]
   },
   {
-   "id": 52,
+   "id": 53,
    "size": 4,
    "maxCo": 30,
    "pairs": 6,
@@ -782,7 +793,7 @@
    ]
   },
   {
-   "id": 53,
+   "id": 54,
    "size": 4,
    "maxCo": 124,
    "pairs": 4,
@@ -794,7 +805,7 @@
    ]
   },
   {
-   "id": 54,
+   "id": 55,
    "size": 4,
    "maxCo": 233,
    "pairs": 6,
@@ -806,7 +817,7 @@
    ]
   },
   {
-   "id": 55,
+   "id": 56,
    "size": 4,
    "maxCo": 36,
    "pairs": 6,
@@ -818,7 +829,7 @@
    ]
   },
   {
-   "id": 56,
+   "id": 57,
    "size": 4,
    "maxCo": 41,
    "pairs": 6,
@@ -830,9 +841,9 @@
    ]
   },
   {
-   "id": 57,
+   "id": 58,
    "size": 4,
-   "maxCo": 110,
+   "maxCo": 116,
    "pairs": 4,
    "wallets": [
     "0x34952e57f167605a76b9435afb6ba0ef9c9dee9a",
@@ -842,9 +853,9 @@
    ]
   },
   {
-   "id": 58,
+   "id": 59,
    "size": 4,
-   "maxCo": 124,
+   "maxCo": 131,
    "pairs": 3,
    "wallets": [
     "0x3537921f72bbb30857012016dccc743f8162960f",
@@ -854,7 +865,7 @@
    ]
   },
   {
-   "id": 59,
+   "id": 60,
    "size": 4,
    "maxCo": 131,
    "pairs": 3,
@@ -866,7 +877,7 @@
    ]
   },
   {
-   "id": 60,
+   "id": 61,
    "size": 4,
    "maxCo": 127,
    "pairs": 6,
@@ -878,7 +889,7 @@
    ]
   },
   {
-   "id": 61,
+   "id": 62,
    "size": 4,
    "maxCo": 33,
    "pairs": 6,
@@ -890,7 +901,7 @@
    ]
   },
   {
-   "id": 62,
+   "id": 63,
    "size": 4,
    "maxCo": 24,
    "pairs": 6,
@@ -902,7 +913,7 @@
    ]
   },
   {
-   "id": 63,
+   "id": 64,
    "size": 4,
    "maxCo": 46,
    "pairs": 6,
@@ -914,7 +925,7 @@
    ]
   },
   {
-   "id": 64,
+   "id": 65,
    "size": 4,
    "maxCo": 358,
    "pairs": 6,
@@ -926,7 +937,7 @@
    ]
   },
   {
-   "id": 65,
+   "id": 66,
    "size": 4,
    "maxCo": 41,
    "pairs": 6,
@@ -938,7 +949,7 @@
    ]
   },
   {
-   "id": 66,
+   "id": 67,
    "size": 4,
    "maxCo": 60,
    "pairs": 6,
@@ -947,18 +958,6 @@
     "0x9c960e4ad9eb6e1217df0874f6f96589aa169567",
     "0xc275341426145c9c91bc423def0265e5817404df",
     "0xf4171de3335e5bcc7a8f28c618b9f4493875ac26"
-   ]
-  },
-  {
-   "id": 67,
-   "size": 4,
-   "maxCo": 208,
-   "pairs": 6,
-   "wallets": [
-    "0x5e4121d64fd5527fcb892695c627e5cce0a82fba",
-    "0x79e2da66d3a9dc95a74b32de39cd883b5f8d07ad",
-    "0x84993d3af53eeaba9bb77ae8dadccfbc6074b5b2",
-    "0x9d26f02d6d4b38bf5215b147103ec1c8303e93b5"
    ]
   },
   {
@@ -1011,18 +1010,7 @@
   {
    "id": 72,
    "size": 3,
-   "maxCo": 153,
-   "pairs": 3,
-   "wallets": [
-    "0x0033d22a30820506dfdb6af64e54f0dfd1bc1027",
-    "0x2f11c81fc3f4ae593922d08dd8624142318e0da0",
-    "0x5b5f29eb5a9a0247b3574c1748f9c17ff796903d"
-   ]
-  },
-  {
-   "id": 73,
-   "size": 3,
-   "maxCo": 181,
+   "maxCo": 183,
    "pairs": 3,
    "wallets": [
     "0x00b870510c587a56ff181717116816de6af3c19c",
@@ -1031,7 +1019,7 @@
    ]
   },
   {
-   "id": 74,
+   "id": 73,
    "size": 3,
    "maxCo": 64,
    "pairs": 3,
@@ -1042,7 +1030,7 @@
    ]
   },
   {
-   "id": 75,
+   "id": 74,
    "size": 3,
    "maxCo": 80,
    "pairs": 2,
@@ -1053,9 +1041,9 @@
    ]
   },
   {
-   "id": 76,
+   "id": 75,
    "size": 3,
-   "maxCo": 158,
+   "maxCo": 161,
    "pairs": 2,
    "wallets": [
     "0x03cc7f8f5e39f5203efb15f511423e4b79736695",
@@ -1064,7 +1052,7 @@
    ]
   },
   {
-   "id": 77,
+   "id": 76,
    "size": 3,
    "maxCo": 72,
    "pairs": 3,
@@ -1075,9 +1063,9 @@
    ]
   },
   {
-   "id": 78,
+   "id": 77,
    "size": 3,
-   "maxCo": 44,
+   "maxCo": 47,
    "pairs": 3,
    "wallets": [
     "0x0659bc75e983dae7b7b94a286ad5e12b22c26666",
@@ -1086,7 +1074,7 @@
    ]
   },
   {
-   "id": 79,
+   "id": 78,
    "size": 3,
    "maxCo": 511,
    "pairs": 3,
@@ -1097,7 +1085,7 @@
    ]
   },
   {
-   "id": 80,
+   "id": 79,
    "size": 3,
    "maxCo": 57,
    "pairs": 2,
@@ -1108,7 +1096,7 @@
    ]
   },
   {
-   "id": 81,
+   "id": 80,
    "size": 3,
    "maxCo": 46,
    "pairs": 3,
@@ -1119,9 +1107,9 @@
    ]
   },
   {
-   "id": 82,
+   "id": 81,
    "size": 3,
-   "maxCo": 64,
+   "maxCo": 65,
    "pairs": 3,
    "wallets": [
     "0x0b11d1fd84dec8bc4c80296306391552716ca9ee",
@@ -1130,7 +1118,7 @@
    ]
   },
   {
-   "id": 83,
+   "id": 82,
    "size": 3,
    "maxCo": 46,
    "pairs": 3,
@@ -1141,7 +1129,7 @@
    ]
   },
   {
-   "id": 84,
+   "id": 83,
    "size": 3,
    "maxCo": 289,
    "pairs": 2,
@@ -1152,7 +1140,7 @@
    ]
   },
   {
-   "id": 85,
+   "id": 84,
    "size": 3,
    "maxCo": 213,
    "pairs": 3,
@@ -1163,7 +1151,7 @@
    ]
   },
   {
-   "id": 86,
+   "id": 85,
    "size": 3,
    "maxCo": 364,
    "pairs": 3,
@@ -1174,9 +1162,9 @@
    ]
   },
   {
-   "id": 87,
+   "id": 86,
    "size": 3,
-   "maxCo": 175,
+   "maxCo": 177,
    "pairs": 3,
    "wallets": [
     "0x1093ef388ce0fb051485440b90000d98eca6190b",
@@ -1185,7 +1173,7 @@
    ]
   },
   {
-   "id": 88,
+   "id": 87,
    "size": 3,
    "maxCo": 49,
    "pairs": 3,
@@ -1196,7 +1184,7 @@
    ]
   },
   {
-   "id": 89,
+   "id": 88,
    "size": 3,
    "maxCo": 22,
    "pairs": 2,
@@ -1204,6 +1192,17 @@
     "0x118a7bafbfa32cc5561710d447a8917184a42b5c",
     "0x5e2c6a2746220a8940d91c820dabede7fe8d3a00",
     "0xc673bf26f30cf83d9924b4c9ae3ac098c6477ff6"
+   ]
+  },
+  {
+   "id": 89,
+   "size": 3,
+   "maxCo": 24,
+   "pairs": 2,
+   "wallets": [
+    "0x120458f058568204b0a021238a3efed54b3fcb80",
+    "0x19b51b3062dedec35795302fe3bfbd127180bb54",
+    "0xdc0ba527a2fe708985bef6b0a4d8db0b866c3cbf"
    ]
   },
   {
@@ -1220,7 +1219,7 @@
   {
    "id": 91,
    "size": 3,
-   "maxCo": 33,
+   "maxCo": 34,
    "pairs": 3,
    "wallets": [
     "0x13fac7ebdaa67cafe9878e47322d242527923f7f",
@@ -1231,7 +1230,7 @@
   {
    "id": 92,
    "size": 3,
-   "maxCo": 141,
+   "maxCo": 142,
    "pairs": 3,
    "wallets": [
     "0x158b0cc0d6102fe8e012eea058e072f326495011",
@@ -1253,7 +1252,7 @@
   {
    "id": 94,
    "size": 3,
-   "maxCo": 197,
+   "maxCo": 200,
    "pairs": 3,
    "wallets": [
     "0x18fea953ac73de74ca6359ed9be70c9a86f79fe5",
@@ -1286,7 +1285,7 @@
   {
    "id": 97,
    "size": 3,
-   "maxCo": 129,
+   "maxCo": 131,
    "pairs": 3,
    "wallets": [
     "0x1b4ebcf98841e78755cea8d40205fe4d5eda27e2",
@@ -1297,7 +1296,7 @@
   {
    "id": 98,
    "size": 3,
-   "maxCo": 47,
+   "maxCo": 49,
    "pairs": 3,
    "wallets": [
     "0x1df3160f73fd6c1bec394c51fc20b7b2a91d6330",
@@ -1308,7 +1307,7 @@
   {
    "id": 99,
    "size": 3,
-   "maxCo": 471,
+   "maxCo": 483,
    "pairs": 3,
    "wallets": [
     "0x22f5451b3340197394fb8eb0b819a47381f04d26",
@@ -1341,7 +1340,7 @@
   {
    "id": 102,
    "size": 3,
-   "maxCo": 255,
+   "maxCo": 256,
    "pairs": 3,
    "wallets": [
     "0x2ae217b86d327b37cf9a55ad2fd7cdf969ec2aec",
@@ -1352,7 +1351,18 @@
   {
    "id": 103,
    "size": 3,
-   "maxCo": 159,
+   "maxCo": 41,
+   "pairs": 3,
+   "wallets": [
+    "0x2d679a72709a493e522e87aa88fcb024a65ae58b",
+    "0x3cecda061a2abea18ee52948911c09d66b95c341",
+    "0xad4719ed009df21ce31730da08b27e62597d5f66"
+   ]
+  },
+  {
+   "id": 104,
+   "size": 3,
+   "maxCo": 161,
    "pairs": 2,
    "wallets": [
     "0x2e4156f71c23b8dbc280af596d8e964b925e9dbb",
@@ -1361,7 +1371,7 @@
    ]
   },
   {
-   "id": 104,
+   "id": 105,
    "size": 3,
    "maxCo": 307,
    "pairs": 3,
@@ -1372,7 +1382,7 @@
    ]
   },
   {
-   "id": 105,
+   "id": 106,
    "size": 3,
    "maxCo": 27,
    "pairs": 3,
@@ -1383,7 +1393,7 @@
    ]
   },
   {
-   "id": 106,
+   "id": 107,
    "size": 3,
    "maxCo": 156,
    "pairs": 3,
@@ -1394,7 +1404,7 @@
    ]
   },
   {
-   "id": 107,
+   "id": 108,
    "size": 3,
    "maxCo": 78,
    "pairs": 3,
@@ -1405,7 +1415,7 @@
    ]
   },
   {
-   "id": 108,
+   "id": 109,
    "size": 3,
    "maxCo": 41,
    "pairs": 2,
@@ -1416,7 +1426,7 @@
    ]
   },
   {
-   "id": 109,
+   "id": 110,
    "size": 3,
    "maxCo": 54,
    "pairs": 2,
@@ -1427,7 +1437,7 @@
    ]
   },
   {
-   "id": 110,
+   "id": 111,
    "size": 3,
    "maxCo": 44,
    "pairs": 3,
@@ -1438,7 +1448,7 @@
    ]
   },
   {
-   "id": 111,
+   "id": 112,
    "size": 3,
    "maxCo": 134,
    "pairs": 3,
@@ -1449,7 +1459,7 @@
    ]
   },
   {
-   "id": 112,
+   "id": 113,
    "size": 3,
    "maxCo": 24,
    "pairs": 3,
@@ -1460,7 +1470,7 @@
    ]
   },
   {
-   "id": 113,
+   "id": 114,
    "size": 3,
    "maxCo": 98,
    "pairs": 3,
@@ -1471,7 +1481,7 @@
    ]
   },
   {
-   "id": 114,
+   "id": 115,
    "size": 3,
    "maxCo": 160,
    "pairs": 3,
@@ -1482,7 +1492,7 @@
    ]
   },
   {
-   "id": 115,
+   "id": 116,
    "size": 3,
    "maxCo": 181,
    "pairs": 3,
@@ -1493,7 +1503,7 @@
    ]
   },
   {
-   "id": 116,
+   "id": 117,
    "size": 3,
    "maxCo": 35,
    "pairs": 3,
@@ -1504,7 +1514,7 @@
    ]
   },
   {
-   "id": 117,
+   "id": 118,
    "size": 3,
    "maxCo": 345,
    "pairs": 3,
@@ -1515,7 +1525,7 @@
    ]
   },
   {
-   "id": 118,
+   "id": 119,
    "size": 3,
    "maxCo": 140,
    "pairs": 3,
@@ -1526,7 +1536,7 @@
    ]
   },
   {
-   "id": 119,
+   "id": 120,
    "size": 3,
    "maxCo": 137,
    "pairs": 2,
@@ -1537,9 +1547,9 @@
    ]
   },
   {
-   "id": 120,
+   "id": 121,
    "size": 3,
-   "maxCo": 83,
+   "maxCo": 85,
    "pairs": 3,
    "wallets": [
     "0x4b9fdc1429beaef70df73f458b6c57240cdd50a9",
@@ -1548,9 +1558,9 @@
    ]
   },
   {
-   "id": 121,
+   "id": 122,
    "size": 3,
-   "maxCo": 146,
+   "maxCo": 153,
    "pairs": 3,
    "wallets": [
     "0x4d54f5915b54fb358b1571d6e111dc33e1816688",
@@ -1559,9 +1569,20 @@
    ]
   },
   {
-   "id": 122,
+   "id": 123,
    "size": 3,
-   "maxCo": 45,
+   "maxCo": 49,
+   "pairs": 3,
+   "wallets": [
+    "0x51b2fd7b62c708350729a48495364f1fd367257a",
+    "0xb640c07415a8241a785546daa1ec2c5281cc6e39",
+    "0xe411e84076d6720017e0647c0f1734bf3de31b62"
+   ]
+  },
+  {
+   "id": 124,
+   "size": 3,
+   "maxCo": 48,
    "pairs": 3,
    "wallets": [
     "0x52f3e6ddb7291d232753dd67af7aa87fc0c0ccc3",
@@ -1570,9 +1591,9 @@
    ]
   },
   {
-   "id": 123,
+   "id": 125,
    "size": 3,
-   "maxCo": 59,
+   "maxCo": 60,
    "pairs": 3,
    "wallets": [
     "0x57825f68fc7b32eaaa1e90db1fd6cd997b5a4035",
@@ -1581,9 +1602,9 @@
    ]
   },
   {
-   "id": 124,
+   "id": 126,
    "size": 3,
-   "maxCo": 33,
+   "maxCo": 37,
    "pairs": 3,
    "wallets": [
     "0x589176a604c844c1af5c3a90c5e7db0ba69b8291",
@@ -1592,7 +1613,7 @@
    ]
   },
   {
-   "id": 125,
+   "id": 127,
    "size": 3,
    "maxCo": 234,
    "pairs": 3,
@@ -1603,7 +1624,7 @@
    ]
   },
   {
-   "id": 126,
+   "id": 128,
    "size": 3,
    "maxCo": 24,
    "pairs": 3,
@@ -1614,9 +1635,9 @@
    ]
   },
   {
-   "id": 127,
+   "id": 129,
    "size": 3,
-   "maxCo": 193,
+   "maxCo": 195,
    "pairs": 3,
    "wallets": [
     "0x648faa18f10c33aba83373a5123f340843863180",
@@ -1625,9 +1646,9 @@
    ]
   },
   {
-   "id": 128,
+   "id": 130,
    "size": 3,
-   "maxCo": 91,
+   "maxCo": 92,
    "pairs": 3,
    "wallets": [
     "0x6572bc35c620943da39822a0326fcc9793652e30",
@@ -1636,7 +1657,7 @@
    ]
   },
   {
-   "id": 129,
+   "id": 131,
    "size": 3,
    "maxCo": 27,
    "pairs": 3,
@@ -1647,9 +1668,9 @@
    ]
   },
   {
-   "id": 130,
+   "id": 132,
    "size": 3,
-   "maxCo": 121,
+   "maxCo": 122,
    "pairs": 3,
    "wallets": [
     "0x6d91729542f9dd7c5513dbf7c9c4424d28a4bdd4",
@@ -1658,7 +1679,7 @@
    ]
   },
   {
-   "id": 131,
+   "id": 133,
    "size": 3,
    "maxCo": 37,
    "pairs": 3,
@@ -1669,7 +1690,7 @@
    ]
   },
   {
-   "id": 132,
+   "id": 134,
    "size": 3,
    "maxCo": 86,
    "pairs": 3,
@@ -1680,7 +1701,7 @@
    ]
   },
   {
-   "id": 133,
+   "id": 135,
    "size": 3,
    "maxCo": 67,
    "pairs": 3,
@@ -1691,7 +1712,18 @@
    ]
   },
   {
-   "id": 134,
+   "id": 136,
+   "size": 3,
+   "maxCo": 211,
+   "pairs": 3,
+   "wallets": [
+    "0x79e2da66d3a9dc95a74b32de39cd883b5f8d07ad",
+    "0x84993d3af53eeaba9bb77ae8dadccfbc6074b5b2",
+    "0x9d26f02d6d4b38bf5215b147103ec1c8303e93b5"
+   ]
+  },
+  {
+   "id": 137,
    "size": 3,
    "maxCo": 136,
    "pairs": 3,
@@ -1702,7 +1734,7 @@
    ]
   },
   {
-   "id": 135,
+   "id": 138,
    "size": 3,
    "maxCo": 68,
    "pairs": 3,
@@ -1713,7 +1745,7 @@
    ]
   },
   {
-   "id": 136,
+   "id": 139,
    "size": 3,
    "maxCo": 43,
    "pairs": 3,
@@ -1724,7 +1756,7 @@
    ]
   },
   {
-   "id": 137,
+   "id": 140,
    "size": 3,
    "maxCo": 37,
    "pairs": 3,
@@ -1735,7 +1767,7 @@
    ]
   },
   {
-   "id": 138,
+   "id": 141,
    "size": 3,
    "maxCo": 61,
    "pairs": 3,
@@ -1746,9 +1778,9 @@
    ]
   },
   {
-   "id": 139,
+   "id": 142,
    "size": 3,
-   "maxCo": 30,
+   "maxCo": 32,
    "pairs": 3,
    "wallets": [
     "0x89379db27a315a656dff2e497f6a5a1ef9c8aeb6",
@@ -1757,7 +1789,7 @@
    ]
   },
   {
-   "id": 140,
+   "id": 143,
    "size": 3,
    "maxCo": 23,
    "pairs": 3,
@@ -1768,9 +1800,9 @@
    ]
   },
   {
-   "id": 141,
+   "id": 144,
    "size": 3,
-   "maxCo": 170,
+   "maxCo": 176,
    "pairs": 3,
    "wallets": [
     "0x91d0824439c4544a3b7bceecddb148cf909f9800",
@@ -1779,7 +1811,7 @@
    ]
   },
   {
-   "id": 142,
+   "id": 145,
    "size": 3,
    "maxCo": 38,
    "pairs": 2,
@@ -1790,7 +1822,7 @@
    ]
   },
   {
-   "id": 143,
+   "id": 146,
    "size": 3,
    "maxCo": 54,
    "pairs": 3,
@@ -1801,7 +1833,7 @@
    ]
   },
   {
-   "id": 144,
+   "id": 147,
    "size": 3,
    "maxCo": 22,
    "pairs": 3,
@@ -1812,9 +1844,9 @@
    ]
   },
   {
-   "id": 145,
+   "id": 148,
    "size": 3,
-   "maxCo": 524,
+   "maxCo": 533,
    "pairs": 3,
    "wallets": [
     "0x9b237131572f8da2e89980199a22203ec7a4b119",
@@ -1823,7 +1855,7 @@
    ]
   },
   {
-   "id": 146,
+   "id": 149,
    "size": 3,
    "maxCo": 183,
    "pairs": 3,
@@ -1834,9 +1866,9 @@
    ]
   },
   {
-   "id": 147,
+   "id": 150,
    "size": 3,
-   "maxCo": 187,
+   "maxCo": 188,
    "pairs": 3,
    "wallets": [
     "0xa61c172ef9bb6a747f3a131d915f15470fcb9daa",
@@ -1845,7 +1877,7 @@
    ]
   },
   {
-   "id": 148,
+   "id": 151,
    "size": 3,
    "maxCo": 52,
    "pairs": 3,
@@ -1856,7 +1888,7 @@
    ]
   },
   {
-   "id": 149,
+   "id": 152,
    "size": 3,
    "maxCo": 40,
    "pairs": 3,
@@ -1867,7 +1899,7 @@
    ]
   },
   {
-   "id": 150,
+   "id": 153,
    "size": 3,
    "maxCo": 69,
    "pairs": 3,
@@ -1878,9 +1910,9 @@
    ]
   },
   {
-   "id": 151,
+   "id": 154,
    "size": 3,
-   "maxCo": 216,
+   "maxCo": 220,
    "pairs": 3,
    "wallets": [
     "0xdd09e1cdbcb06949f16e7925d36f79b30b3bdff1",
@@ -2097,6 +2129,7 @@
   "0x1187e5940ed7970bf0c92bcf21de075eb4199959",
   "0x118a7bafbfa32cc5561710d447a8917184a42b5c",
   "0x11a1453dbf978a34e3f634ea93c3874b44fc4e1a",
+  "0x120458f058568204b0a021238a3efed54b3fcb80",
   "0x128e3a4c8a4ca419ecb01ba86d1c8152e5c2e3dd",
   "0x12d813b0c78bb3e4022bcfcb7c004a40766f5a9f",
   "0x130f3f10240372f07050916ccfc801b3c99e5b64",
@@ -2126,6 +2159,7 @@
   "0x18fea953ac73de74ca6359ed9be70c9a86f79fe5",
   "0x199776730d88cfa1aa54e7f41df386b80ac150c5",
   "0x19a34bcaaf6ad1c713d9b7c6ecb70df9c407a44e",
+  "0x19b51b3062dedec35795302fe3bfbd127180bb54",
   "0x19be346a290b005efb4b2ba35883aa3a569cd88a",
   "0x1a3c5cc0deeadc4887db4bcf64259d16e9917426",
   "0x1a6e423fd784b6a7c220c1c94b8969daa795193a",
@@ -2167,6 +2201,7 @@
   "0x2b9a0d0e91971800039ffe7769802838b74e26f6",
   "0x2c2854adb08d138eea7e9339bc1cf59bae22b7c9",
   "0x2c921756d3942464b242c4e71995a23ef243d813",
+  "0x2d679a72709a493e522e87aa88fcb024a65ae58b",
   "0x2ddbe74e3a68f7fa0bdb4b44cde81681e373b5ab",
   "0x2e303609a413c3ac8a9ed86969734a73b5efdf6d",
   "0x2e4156f71c23b8dbc280af596d8e964b925e9dbb",
@@ -2213,6 +2248,7 @@
   "0x3b8f9f0da5787aeb3f9368dc51188778c416852f",
   "0x3bd6c6231a71738d3a5cc3f031cadf4eed14e34c",
   "0x3cd3afc45f70a675369f6a52539abb4615808317",
+  "0x3cecda061a2abea18ee52948911c09d66b95c341",
   "0x3d867ed2f7b6d8a055eb79142047935c77f4f5af",
   "0x3d874eab2766bcf5ed67aa1e142722ab347d17b5",
   "0x3df3404db70954819aac0828e5cc4fe1add22709",
@@ -2368,6 +2404,7 @@
   "0x514e5bd19af57dc2e3580e6c152d5f347b952ce7",
   "0x515a8df8744d82071312c0d6b15e78409952e9ef",
   "0x5161d7b44e6666a94f59bf26861db717f03e8fd4",
+  "0x51b2fd7b62c708350729a48495364f1fd367257a",
   "0x51bac2f7240841058932ae048690e66073806262",
   "0x51df7f947c8570bf0d3a3a19c5cc46bf07855708",
   "0x52712c39baf3fe014cb05ba301269f52d7e6c1f6",
@@ -2406,7 +2443,6 @@
   "0x5d9230a0a083c1271dfcc203799a46c227bdb454",
   "0x5dddff2ed6200a27e689da425a91df67974144d9",
   "0x5e2c6a2746220a8940d91c820dabede7fe8d3a00",
-  "0x5e4121d64fd5527fcb892695c627e5cce0a82fba",
   "0x5e95797eeb79c1519a97eab7d368c0fc23c507b6",
   "0x5ec3d9f1836a8d42b5e47e9aaf1867ba690f5cf3",
   "0x5f50dfdd7b6e2a703d018c76e71bc506a8b03aa4",
@@ -2618,6 +2654,7 @@
   "0xacd0cea3607626a6198bbb50718eb84ee7e5799d",
   "0xacdd96a8d66dadeefb87207bec2ebe17503b6453",
   "0xad34531de043de4b438a453be42ddddddcdd5555",
+  "0xad4719ed009df21ce31730da08b27e62597d5f66",
   "0xae3ac2dfcf252cce0f4e293af8ad0be5bdce2d3e",
   "0xae4af8954d46cb566997d16b327cdc0a5245b9fa",
   "0xaf249a32cae6262e0ea5af6f5b302c835c029d08",
@@ -2641,6 +2678,7 @@
   "0xb5aefa41da153a35d409160415a96e7f197d8470",
   "0xb60b51a3fd9bc7093f51a0a54c03d87ce837a106",
   "0xb62daf1371b62596ffc7168f1dd328132920d063",
+  "0xb640c07415a8241a785546daa1ec2c5281cc6e39",
   "0xb6a734abc1c4a887252b184f36f569b7ec051d58",
   "0xb6bb27c4fd692bce9c4026596a6c3336e0465a66",
   "0xb7654cb783a27c41f6702569550ed2b217038397",
@@ -2737,6 +2775,7 @@
   "0xd78b6c230a51581d824bd0662b7d6c4d3b3ea130",
   "0xd80bf2b4d8158b21da727c3a510284a5f73747c3",
   "0xd906c45ca67eb61d7b377955292099f5315f720e",
+  "0xda2629cb3d0e2213cd98703826ed4092f8b1cea4",
   "0xda482fc6d87c143cb04837e88e1bc52f29f862ba",
   "0xda5d4a5390e5fa1519d95065fd3edbdb596f3653",
   "0xda7ffdcb165fc2aff87da067de4aab562d08362c",
@@ -2744,6 +2783,7 @@
   "0xdb2cbad147722ff2954394a3cc20b6ebb8725c11",
   "0xdb9b0d6417188f9b5ad36fe9bc648bd46d812567",
   "0xdbb13a6b3ab7026323297af937abeceffb4db788",
+  "0xdc0ba527a2fe708985bef6b0a4d8db0b866c3cbf",
   "0xdc2d5bbb81f3fa092dc4353063d975240d1a16a0",
   "0xdd0073b03680429002e59a69e88bad3d76ee03b3",
   "0xdd09e1cdbcb06949f16e7925d36f79b30b3bdff1",
@@ -2762,6 +2802,7 @@
   "0xe39e3f692cc1d1695d13fd61062fbb0b000a0285",
   "0xe3a4527faf35f166b9856d2c41ff9eb7d4bf68b6",
   "0xe3cce6b039e7a1f4f3eb39b74cb5b15f00e08a75",
+  "0xe411e84076d6720017e0647c0f1734bf3de31b62",
   "0xe424172c1350b1410ccdceb5a5059c863384cf51",
   "0xe42fc91a5a1a459ff4799800d6241e4cc266965b",
   "0xe4e471dade80e42e355412322b7d33c17b2e8cba",
@@ -2851,7 +2892,6 @@
   "0xfdd2033f255fccd8af13e768a1a085ac11fa7e1a",
   "0xfde960b7ac3a978526ab196efd05c9550320d109",
   "0xfe361fa4734cedfff02d5e4d61e606572caafce4",
-  "0xfe941b48cb8dd2b152ee5ada743fae4e568ba044",
   "0xfed441df9c890a1da47dc4401a9db3256ad0f322",
   "0xfed839b28dc4cde710d8c68376424b559ba66d36",
   "0xff351b686edee00753d88a4a5983a109b1356b90",
