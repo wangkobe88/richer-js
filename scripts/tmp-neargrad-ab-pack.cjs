@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // P-20261223-0157-near-grad-rebase A/B 临时策略包构建脚本（182 跑；不部署/不修改主包 trading-standard-v1 v184）：
-//   - 基底 = 主包 trading-standard-v1 v184 definition（22 买 / 40 卖；canonical sha256 断言）
+//   - 基底 = 主包 trading-standard-v1 v184 definition（DB 实际 21 买 / 40 卖；canonical sha256 断言；
+//     注意代码 PACK_DEFINITION 含 T467 S1 未部署 P41 为 22 买，DB v184 仍是 T466 部署的 21 买）
 //   - 买腿数组末位追加 P42（priority 42 / pointType near_graduation_mm / buyPhase first / cards 4 /
 //     maxExecutions null / signalGate 同 P31〔maxTriggers 3 / triggerCooldownSec 30 / bpPassLevels
 //     [good,neutral] / fpRetry 0 / recheckCondition null〕；condition 与注册表 near_graduation_mm 逐字同文）
@@ -18,10 +19,10 @@ const crypto = require('crypto');
 const PACK_NAME = 'trading-standard-v1-neargrad-v2-ab';
 const BASE_PACK_NAME = 'trading-standard-v1';
 const BASE_VERSION_EXPECTED = 184;
-const BASE_BUY_LEGS_EXPECTED = 22;
+const BASE_BUY_LEGS_EXPECTED = 21;
 const BASE_SELL_LEGS_EXPECTED = 40;
 // 主包 trading-standard-v1 v184 definition canonical（键排序）sha256——A/B 期间前后硬断言不变
-const BASE_DEFINITION_SHA256 = 'b97ed37d7d058d7204169121836118e7098a2f0c0bc3a1fb7fa5e9e43c956fcc';
+const BASE_DEFINITION_SHA256 = 'f4c8b86683cb4f2049a62b78b9a108ea2e96f7804015f53f39a06c5ffce6cb43'; // DB v184（21 买/40 卖，T466 部署；无 T467 未部署 P41）
 
 const EXCLUSION_CLAUSE = "(boughtByPointType IS NULL OR boughtByPointType != 'near_graduation_mm')";
 const GENERIC_EXCLUDED_30 = Object.freeze([
@@ -82,7 +83,7 @@ function buildP42Leg() {
 
 /**
  * 纯函数：从主包 v184 definition 构造临时 A/B 包 definition。
- * 断言 base 形状（买 22 / 卖 40、卖腿 id 集合恰为 30 通用 + 4 弱庄 + 6 正向、无 P42）。
+ * 断言 base 形状（买 21 / 卖 40、卖腿 id 集合恰为 30 通用 + 4 弱庄 + 6 正向、无 P42）。
  */
 function buildTempPackDefinition(baseDefinition) {
     if (!baseDefinition || !Array.isArray(baseDefinition.buyLegs) || !Array.isArray(baseDefinition.sellLegs)) {
@@ -141,7 +142,7 @@ async function main() {
     if (cur.error) throw new Error(cur.error.message);
     const assertTempDef = (d2) => {
         if (sha256Canonical(d2) !== defHash) throw new Error('回读：临时包 definition 与期望不一致');
-        if (d2.buyLegs.length !== 23 || d2.sellLegs.length !== 40) throw new Error(`回读：腿数不符（${d2.buyLegs.length} 买 / ${d2.sellLegs.length} 卖）`);
+        if (d2.buyLegs.length !== 22 || d2.sellLegs.length !== 40) throw new Error(`回读：腿数不符（${d2.buyLegs.length} 买 / ${d2.sellLegs.length} 卖）`);
         const p42 = d2.buyLegs[d2.buyLegs.length - 1];
         if (p42.priority !== 42 || p42.pointType !== 'near_graduation_mm') throw new Error('回读：末位买腿不是 P42');
         const nearCond = buildP42Leg().condition;

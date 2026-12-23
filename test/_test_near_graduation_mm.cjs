@@ -5,7 +5,7 @@
  *   A. 注册表/版本/排位/policy/active:false/无 premise/非做市/短名表/模板版本
  *   B. trigger 真值表与边界（0.7 / 0.95 / actTotalBnb30s 2 / devSelfBuySupplyPct 5 / quoteToken null vs string / platform）
  *   C. FA quoteToken 键（写点/真值表/write-once/getFactorKeys/subset 快路径 + P42 全触发键集快路径不回落完整构建/端到端分类）
- *   D. 临时 A/B 包：主包 v184 不动（22买/40卖/hash）；临时包 23 买/40 卖（与 brief 21→22 预期不同：实测主包 v184 为 22 买，披露）；P42 两层同文/字段/SG 同 P31；
+ *   D. 临时 A/B 包：主包 v184 不动（DB 实际 21 买/40 卖；代码 PACK_DEFINITION 22 买含 T467 未部署 P41）；临时包 22 买/40 卖；P42 两层同文/字段/SG 同 P31；
  *      34 条排除（30 通用 + 4 弱庄检测）+ 6 条正向腿单测锁 near 恒假；既有 28 类型与 NULL 手工买逐位等价；卖腿签名保持
  *   E. 三通道 quote_token 透传源码锁（window/source/case_ticks 同列同组装 + CaseCollectionService 复制）
  * 用法：node test/_test_near_graduation_mm.cjs
@@ -240,19 +240,29 @@ check('C4 端到端：flap BNB 盘 ticks → FA 因子 → 注册表 active:fals
 
 // ─────────── D. 临时 A/B 包 / 卖出侧处置 ───────────
 console.log('D. 临时 A/B 包（P42 + 34 排除 + 6 正向恒假）');
-const TEMP_DEF = T.buildTempPackDefinition(PACK_DEFINITION);
-const BASE_BY_ID = new Map(PACK_DEFINITION.sellLegs.map((l) => [l.id, l]));
+// DB 主包 v184 = 代码 PACK_DEFINITION 去掉 T467 未部署 P41（S1 mm_early_organic_absorption）→ 21 买/40 卖
+const BASE_V184 = JSON.parse(JSON.stringify(PACK_DEFINITION));
+BASE_V184.buyLegs = BASE_V184.buyLegs.filter((l) => l.priority !== 41);
+const TEMP_DEF = T.buildTempPackDefinition(BASE_V184);
+const BASE_BY_ID = new Map(BASE_V184.sellLegs.map((l) => [l.id, l]));
 const TEMP_BY_ID = new Map(TEMP_DEF.sellLegs.map((l) => [l.id, l]));
 const P42 = TEMP_DEF.buyLegs[TEMP_DEF.buyLegs.length - 1];
 const P31 = PACK_DEFINITION.buyLegs.find((l) => l.priority === 31);
-check('D1 主包 v184 不动：22 买 / 40 卖 + canonical sha256 锁，无 P42/near', () => {
-    assert.strictEqual(PACK_DEFINITION.buyLegs.length, 22);
+check('D1 主包 v184 不动：DB 基底 21 买 / 40 卖 + canonical sha256 锁（f4c8…）；代码主包 22 买含未部署 P41、无 P42/near', () => {
+    assert.strictEqual(T.BASE_PACK_NAME, 'trading-standard-v1');
+    assert.strictEqual(T.BASE_VERSION_EXPECTED, 184);
+    assert.strictEqual(T.BASE_BUY_LEGS_EXPECTED, 21);
+    assert.strictEqual(T.BASE_SELL_LEGS_EXPECTED, 40);
+    assert.strictEqual(T.BASE_DEFINITION_SHA256, 'f4c8b86683cb4f2049a62b78b9a108ea2e96f7804015f53f39a06c5ffce6cb43');
+    assert.strictEqual(BASE_V184.buyLegs.length, 21);
+    assert.strictEqual(BASE_V184.sellLegs.length, 40);
+    assert.strictEqual(PACK_DEFINITION.buyLegs.length, 22); // T467 S1 P41 追加在代码，未部署（DB v184 仍 21 买）
     assert.strictEqual(PACK_DEFINITION.sellLegs.length, 40);
-    assert.strictEqual(T.sha256Canonical(PACK_DEFINITION), T.BASE_DEFINITION_SHA256);
     assert.ok(!PACK_DEFINITION.buyLegs.some((l) => l.priority === 42 || l.pointType === TYPE_ID));
+    assert.throws(() => T.buildTempPackDefinition(PACK_DEFINITION), /基底形状不是 v184/);
 });
-check('D2 临时包 23 买 / 40 卖；P42 字段/SG 同 P31/condition 两层同文；无 premise；validatePack 通过', () => {
-    assert.strictEqual(TEMP_DEF.buyLegs.length, 23);
+check('D2 临时包 22 买 / 40 卖；P42 字段/SG 同 P31/condition 两层同文；无 premise；validatePack 通过', () => {
+    assert.strictEqual(TEMP_DEF.buyLegs.length, 22);
     assert.strictEqual(TEMP_DEF.sellLegs.length, 40);
     assert.strictEqual(P42.action, 'buy');
     assert.strictEqual(P42.priority, 42);
@@ -265,13 +275,13 @@ check('D2 临时包 23 买 / 40 卖；P42 字段/SG 同 P31/condition 两层同�
     assert.strictEqual(P42.premise, undefined);
     assert.deepStrictEqual(P42.signalGate, P31.signalGate);
     assert.deepStrictEqual(P42.signalGate, { maxTriggers: 3, recheckCondition: null, fpRetry: 0, bpPassLevels: ['good', 'neutral'], triggerCooldownSec: 30 });
-    assert.deepStrictEqual(TEMP_DEF.buyLegs.slice(0, 22), PACK_DEFINITION.buyLegs, '主包 22 买腿原样');
+    assert.deepStrictEqual(TEMP_DEF.buyLegs.slice(0, 21), BASE_V184.buyLegs, '主包 v184 的 21 买腿原样');
     const v = validatePack(TEMP_DEF);
     assert.strictEqual(v.valid, true, v.errors.join('；'));
     assert.ok(!TEMP_DEF.sellLegs.some((l) => l.id === 'nearGradDeepStop' || /near_graduation_mm/.test(l.id)));
 });
 check('D3 卖腿处置：顺序/字段不变；34 条追加排除子句（含 stallStop 整体括起）；6 条正向腿原样', () => {
-    assert.deepStrictEqual(TEMP_DEF.sellLegs.map((l) => l.id), PACK_DEFINITION.sellLegs.map((l) => l.id));
+    assert.deepStrictEqual(TEMP_DEF.sellLegs.map((l) => l.id), BASE_V184.sellLegs.map((l) => l.id));
     assert.strictEqual(T.EXCLUDED_34.length, 34);
     assert.strictEqual(T.GENERIC_EXCLUDED_30.length, 30);
     assert.strictEqual(T.WEAK_ZHUANG_EXCLUDED_4.length, 4);
