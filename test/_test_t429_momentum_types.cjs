@@ -62,7 +62,7 @@ const ev = new ConditionEvaluator();
 
 console.log(`A. 注册表（${R.POINT_TYPE_VERSION}）`);
 check('A1 版本 PT292；两类型在场、PT287 起 active:true 缺省激活；排位 low → A → B → regular；normal 仍末位', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT319');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT320');
     assert.ok(TYPE_A && TYPE_B);
     assert.strictEqual(TYPE_A.active, true);
     assert.strictEqual(TYPE_B.active, true);
@@ -70,7 +70,7 @@ check('A1 版本 PT292；两类型在场、PT287 起 active:true 缺省激活；
     assert.strictEqual(IDS.indexOf(ID_B), IDS.indexOf(ID_A) + 1);
     assert.strictEqual(IDS.indexOf('market_maker_regular_pit'), IDS.indexOf(ID_B) + 1);
     assert.strictEqual(IDS[IDS.length - 1], 'normal');
-    assert.strictEqual(IDS.length, 26);
+    assert.strictEqual(IDS.length, 27);
 });
 check('A2 label/判据逐字：A = 底形状 ∧ gmgnRouterBuySharePct <= 60 ∧ riseSpeed >= 450；B = 底形状 ∧ chg30Pct >= 175 ∧ relTrades180s <= 70 ∧ buyCount <= 42', () => {
     assert.strictEqual(TYPE_A.label, '做市币-早买·多渠道强动能：非GMGN主路由包场-开盘快速拉升');
@@ -172,7 +172,7 @@ check('C3 同开 A+B：B 帧归 B；同时满足 A/B 的帧 A 先认领（排位
     assert.strictEqual(rB.policy, TYPE_B.policy);
     assert.strictEqual(rBoth.type, ID_A);
     assert.strictEqual(rBoth.policy, TYPE_A.policy);
-    assert.strictEqual(rBoth.version, 'PT319');
+    assert.strictEqual(rBoth.version, 'PT320');
 });
 check('C4 只激活 normal：两帧一律落 normal（不泄漏给新类型）', () => {
     const eff = Object.fromEntries(IDS.map((id) => [id, id === 'normal']));

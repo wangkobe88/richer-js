@@ -985,6 +985,8 @@ function scenarioFactorKeys(FA, baselineKeys) {
         'peakMcapBnb', 'prevBlockSellSharePct', 'prevBlockChgPct', 'sellStreakBlocks',
         // P-20261222-0625-sellpoint-buy Round0f 新键（F1/F2 effective-buy / F2/F3 mm-absorption 判据载体）
         'curBlockBuyBnb',
+        // P-20261223-0157-near-grad-mm 新键（near_graduation_mm 判据载体：flap BNB 盘=null / quote 盘=小写地址）
+        'quoteToken',
     ];
     const added = [...keys].filter(k => !baselineKeys.has(k));
     // T71（2026-10-26）防复活反证：earlyTrades* 出生锚 90s 冻结窗十键整族已删
@@ -1012,6 +1014,36 @@ function scenarioFactorKeys(FA, baselineKeys) {
     ];
     const missing = MUST_KEEP.filter(k => !keys.has(k));
     ok(missing.length === 0, `存活抽查 ${MUST_KEEP.length} 活性键在册`, missing);
+}
+
+function scenarioQuoteTokenFactor(FA) {
+    // P-20261223-0157-near-grad-mm 新 FA 键 quoteToken 真值表：state.quoteToken 来自 processTick
+    // 价格段 tick.quote_token 首个非空 write-once 小写；null=BNB 盘/缺失。
+    const mkQ = (addr, o = {}) => Object.assign({
+        token_address: addr, trade_type: 'buy', trader_address: '0xq1', sender_address: '0xq1',
+        price_bnb: 1e-8, price_usd: 6e-6, bnb_amount: 1, token_amount: 1e6,
+        block_number: 100, timestamp: 1790802001000, tx_hash: '0xq' + (++txSeq), log_index: txSeq, platform: 'flap',
+    }, o);
+    const t0 = 1790802000000;
+    const fa = new FA({}, { info() {}, warn() {}, error() {} });
+    const A = 'TOK_QUOTE_NULL', B = 'TOK_QUOTE_MAIN', C = 'TOK_QUOTE_MISS';
+    for (const a of [A, B, C]) fa.registerToken(a, { createdAtMs: t0, totalSupply: 1e9, symbol: 'Q', platform: 'flap' });
+    fa.processTick(mkQ(A, { quote_token: null }), { emitFactors: false });
+    fa.processTick(mkQ(B, { quote_token: '0xAbCdEf0000000000000000000000000000000001' }), { emitFactors: false });
+    fa.processTick(mkQ(B, { quote_token: '0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF', block_number: 101 }), { emitFactors: false });
+    fa.processTick(mkQ(B, { quote_token: null, block_number: 102 }), { emitFactors: false });
+    const miss = mkQ(C);
+    delete miss.quote_token;
+    fa.processTick(miss, { emitFactors: false });
+    const fA = fa.buildFactorMap(A, t0 + 2000);
+    const fB = fa.buildFactorMap(B, t0 + 2000);
+    const fC = fa.buildFactorMap(C, t0 + 2000);
+    ok(fA && Object.prototype.hasOwnProperty.call(fA, 'quoteToken') && fA.quoteToken === null,
+        'quoteToken 真值表：tick.quote_token=null（BNB 盘）→ null', fA && fA.quoteToken);
+    ok(fB && fB.quoteToken === '0xabcdef0000000000000000000000000000000001',
+        'quoteToken 真值表：tick.quote_token 混合大小写 → 小写地址（write-once 首非空、后到不覆盖）', fB && fB.quoteToken);
+    ok(fC && fC.quoteToken === null,
+        'quoteToken 真值表：tick 缺 quote_token 键 → null', fC && fC.quoteToken);
 }
 
 // ─────────── 主流程 ───────────
@@ -1070,6 +1102,8 @@ function main() {
         console.log('  ✓ 名单因子 smartBotCount/sniperHolderShare');
         scenarioFactorKeys(CurrentFA, baselineKeys);
         console.log('  ✓ getFactorKeys 删除集精确（68 键）+ 存活抽查');
+        scenarioQuoteTokenFactor(CurrentFA);
+        console.log('  ✓ quoteToken 因子真值表（BNB null / quote 小写 write-once / 缺键 null）');
     } finally {
         // 基线文件不存在（首行写入失败）时静默
         try { fs.unlinkSync(BASELINE_PATH); } catch (_) {}

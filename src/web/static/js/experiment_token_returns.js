@@ -88,6 +88,8 @@ const POINT_TYPE_SHORT = {
   downtrend_recovery_reentry: '跌后回补',
   stall_recovery_reentry:     '断流回补',
   // T353 做市离场后·涨势恢复回补（2026-12-17；active:true 缺省激活——做市专属卖腿清仓后回升回补一次）
+  // P-20261223-0157-near-grad-mm：内盘后期做市币（active:false 试验期；短名 ≤4 全角宽）
+  near_graduation_mm:       '后期做市',
   normal:                   '普通',
 };
 

@@ -239,13 +239,13 @@ check('B1 条目存在 / active:false / label / 判据全文 / policy 全豁免+
   });
 });
 check('B2 版本 PT175（PT169=本臂名单参与子句；PT171=T319 续二 mm_early_confirm；PT175=删 T315/T321 休眠类型）+ assertPointTypesValid 过 FA 真键集', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT319');
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT320');
   assertPointTypesValid([...mkFA().getFactorKeys()]);
 });
 
 console.log('C. 排位锁');
-check('B3 因子门 FP172；high_hold_peak_dry 阈值 15（P-20261222-0400-hhr-peak-dry-rel15：恰线 15 拦 / 16 放）；policy 激活清单不变', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP172');
+check('B3 因子门 FP173；high_hold_peak_dry 阈值 15（P-20261222-0400-hhr-peak-dry-rel15：恰线 15 拦 / 16 放）；policy 激活清单不变', () => {
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP173');
   assert.strictEqual(FP.HIGH_HOLD_PEAK_DRY_MAX_REL_TRADES_60S, 15);
   assert.strictEqual(FP.armHighHoldPeakDry({ postPeakLiqPct: 8, athVsLaunchPct: 100, relTrades60s: 15 }).hit, true);
   assert.strictEqual(FP.armHighHoldPeakDry({ postPeakLiqPct: 8, athVsLaunchPct: 100, relTrades60s: 16 }).hit, false);
@@ -264,9 +264,10 @@ check('C1 排位：mm_early_confirm（T319 续二）→ unfired_low_activity →
   assert.strictEqual(ids[idx - 4], 'mm_early_confirm');
   assert.strictEqual(ids[idx + 1], 'early_pullback_hold_refined');
   assert.strictEqual(ids[idx + 2], 'early_sell_absorption_rebound');
-  assert.strictEqual(ids[idx + 3], 'normal');
+  assert.strictEqual(ids[idx + 3], 'near_graduation_mm');
+  assert.strictEqual(ids[idx + 4], 'normal');
   assert.strictEqual(ids[ids.length - (1)], 'normal');
-  assert.strictEqual(POINT_TYPES.length, 26); // T429 + T447 + 卖点早买/famous/peakcap/effective_buy/mm_absorption/void（不影响本类型相对排位）
+  assert.strictEqual(POINT_TYPES.length, 27); // T429 + T447 + 卖点早买/famous/peakcap/effective_buy/mm_absorption/void（不影响本类型相对排位）
 });
 check('C2 缺省有效阶梯不含本类型（对既有活跃类型零行为变化）', () => {
   const eff = effectivePointTypeActive(null);

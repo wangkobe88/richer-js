@@ -4,7 +4,7 @@
 //   4 条未激活显式激活臂：
 //     mm_early_block_liq_uniform（blockLiquidityCv <= 0.423）
 //     mm_early_first_block_share_high（firstBlockBuyAmountSharePct >= 37.62）
-//     high_hold_sybil_cluster_overhang（sybilClusterHolderCircPct >= 40，FP172 名单刷新重校准）
+//     high_hold_sybil_cluster_overhang（sybilClusterHolderCircPct >= 40，FP173 名单刷新重校准）
 //     high_hold_block_liquidity_heavy（blockLiquidityMedBnb >= 0.1988）
 // 覆盖：真值表逐字对提案 condition（恰线/缺键/null/NaN/Infinity/非数 fail-open）、未进任何 policy、
 // 门行 label/value/line/hit 三元组、类别映射、信号页镜像/模板版本/源码接线锁、各臂可独立激活/拆除。
@@ -66,8 +66,8 @@ const BI = [undefined, null, NaN, Infinity, -Infinity, '0', '1', 'x', {}];
 const bad = (tf, k, v) => { const o = { ...tf }; if (v === undefined) delete o[k]; else o[k] = v; return o; };
 
 check('A1 版本 FP150 / PT292；4 臂登记（显式激活/门码/类别/常量/导出）', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP172');
-  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT319');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP173');
+  assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT320');
   for (const a of ARMS) {
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(a), a + ' 显式激活');
     assert.deepStrictEqual(FP.GATE_ARM_CODES[a], [a]);
@@ -268,7 +268,7 @@ check('D1 信号页镜像 / 模板版本 / 源码接线锁', () => {
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
   assert.ok(html.includes('/static/js/experiment_signals.js?v=505'));
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP172';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP173';"));
   for (const fnName of ['armMmEarlyBlockLiqUniform', 'armMmEarlyFirstBlockShareHigh', 'armHighHoldSybilClusterOverhang', 'armHighHoldBlockLiquidityHeavy']) {
     assert.ok(fp.includes(`function ${fnName}(tf)`), '存在函数 ' + fnName);
   }
@@ -279,7 +279,7 @@ check('D1 信号页镜像 / 模板版本 / 源码接线锁', () => {
   assert.ok(fp.includes('HIGH_HOLD_SYBIL_CLUSTER_OVERHANG_MIN_PCT, armHighHoldSybilClusterOverhang,'));
   assert.ok(fp.includes('HIGH_HOLD_BLOCK_LIQUIDITY_HEAVY_MIN_BNB, armHighHoldBlockLiquidityHeavy,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT319';/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT320';/.test(rsrc));
 });
 
 console.log(`\n_test_loop0237_base_arms: ${pass} passed, ${fail} failed`);

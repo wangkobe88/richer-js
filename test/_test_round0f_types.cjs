@@ -6,7 +6,7 @@
  *   mm_early_absorption_rebound（做市承接，active:false，插 effective_buy 后 / mm_early_confirm 前）
  *   两类型均做市早买系；void early_sell_absorption_rebound 保留 inactive 非 MM 不重用。
  * 覆盖：
- *   A. 注册表：PT319/FP172/SPT8/25 类型/位置/active:false/label/空 FP 臂/premise 复制 block/assertPointTypesValid/旧类型与 void 不变
+ *   A. 注册表：PT320/FP173/SPT8/25 类型/位置/active:false/label/空 FP 臂/premise 复制 block/assertPointTypesValid/旧类型与 void 不变
  *   B. condition：F1 18 纯 AND（block17 + curBlockBuyBnb>=0.05）、F2 20 纯 AND（早形14+承接6；base14+abs6）；边界/缺键 fail-closed
  *   C. MM 清单同步 11/9/9（两新类型均入）；void 非 MM 不在任何清单/SPT mega_cap
  *   D. PACK P38/P39：priority/buyPhase/cards/maxExecutions/signalGate 同 P28/condition 两层同文；r0e(17买/39卖)+P38/P39→19买/39卖 validatePack
@@ -73,11 +73,11 @@ const GOOD2 = {
 
 // ─────────── A. 注册表 ───────────
 console.log('A. 注册表');
-check('A1 PT319 / FP172 / SPT8；类型数 23→25；peakcap(14)→effective_buy(15)→mm_absorption(16)→confirm(17)；void(23)→normal(24)', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT319');
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP172');
+check('A1 PT320 / FP173 / SPT8；类型数 23→25；peakcap(14)→effective_buy(15)→mm_absorption(16)→confirm(17)；void(23)→normal(24)', () => {
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT320');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP173');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
-    assert.strictEqual(R.POINT_TYPES.length, 26);
+    assert.strictEqual(R.POINT_TYPES.length, 27);
     const ids = R.POINT_TYPES.map((t) => t.id);
     assert.strictEqual(ids[12], BLOCK_ID);
     assert.strictEqual(ids[13], FAMOUS_ID);
@@ -90,8 +90,9 @@ check('A1 PT319 / FP172 / SPT8；类型数 23→25；peakcap(14)→effective_buy
     assert.strictEqual(ids[22], 'high_hold_retail');
     assert.strictEqual(ids[23], 'early_pullback_hold_refined');
     assert.strictEqual(ids[24], VOID_ID);
-    assert.strictEqual(ids[25], 'normal');
-    assert.strictEqual(new Set(ids).size, 26);
+    assert.strictEqual(ids[25], 'near_graduation_mm');
+    assert.strictEqual(ids[26], 'normal');
+    assert.strictEqual(new Set(ids).size, 27);
 });
 check('A2 两新类型 active:false / label 逐字 / 空 FP 臂 policy / premise 复制 block（3s regular confirmGate:false）；void 保持 inactive 14 子句无 premise', () => {
     assert.strictEqual(T1.active, false);
@@ -301,7 +302,7 @@ function tableFrom(activeIds) {
 }
 check('E1 25 键表写全且 resolvePointTypeOverride 通过；两新类型缺省 false；含两类型时装配出 P38/P39', () => {
     const tAll = tableFrom(['early_pullback_hold_refined', 'high_hold_retail', 'high_momentum_cool_turnover', 'market_maker_late_pit', 'market_maker_regular_pit', 'market_maker_rhythm_pit', 'mm_early_organic_momentum', 'normal', F1_ID, F2_ID]);
-    assert.strictEqual(Object.keys(tAll).length, 26);
+    assert.strictEqual(Object.keys(tAll).length, 27);
     assert.deepStrictEqual(Object.keys(tAll).sort(), R.POINT_TYPES.map((t) => t.id).sort());
     assert.strictEqual(tAll.normal, true);
     assert.strictEqual(tAll[F1_ID], true);
@@ -319,13 +320,13 @@ check('E1 25 键表写全且 resolvePointTypeOverride 通过；两新类型缺�
 check('E2 分类阶梯：F1 臂 GOOD1→mm_early_sellpoint_effective_buy；F2 臂 GOOD2→mm_early_absorption_rebound；越界不落；void 不认领', () => {
     const r1 = R.classifyPointType(GOOD1, tableFrom(['normal', F1_ID]));
     assert.strictEqual(r1.type, F1_ID);
-    assert.strictEqual(r1.version, 'PT319');
+    assert.strictEqual(r1.version, 'PT320');
     assert.deepStrictEqual(r1.policy, EMPTY_POLICY);
     const r1Over = R.classifyPointType({ ...GOOD1, curBlockBuyBnb: 0.0499 }, tableFrom(['normal', F1_ID]));
     assert.strictEqual(r1Over.type, 'normal');
     const r2 = R.classifyPointType(GOOD2, tableFrom(['normal', F2_ID]));
     assert.strictEqual(r2.type, F2_ID);
-    assert.strictEqual(r2.version, 'PT319');
+    assert.strictEqual(r2.version, 'PT320');
     assert.deepStrictEqual(r2.policy, EMPTY_POLICY);
     const r2Over = R.classifyPointType({ ...GOOD2, curBlockBuyBnb: 0.1999 }, tableFrom(['normal', F2_ID]));
     assert.strictEqual(r2Over.type, 'normal');
@@ -350,11 +351,11 @@ check('F1 POINT_TYPE_SHORT：effective_buy=卖点买额 / mm_absorption=做市�
     const SHORT_BLOCK = js.slice(js.indexOf('const POINT_TYPE_SHORT = {'), js.indexOf('};', js.indexOf('const POINT_TYPE_SHORT = {')));
     const keys = [...SHORT_BLOCK.matchAll(/^\s*([A-Za-z_][A-Za-z0-9_]*):\s*'/gm)].map((x) => x[1]);
     const names = [...SHORT_BLOCK.matchAll(/^\s*[A-Za-z_][A-Za-z0-9_]*:\s*'([^']+)'/gm)].map((x) => x[1]);
-    assert.strictEqual(keys.length, 26, `短名表 26 键，实得 ${keys.length}`);
+    assert.strictEqual(keys.length, 27, `短名表 26 键，实得 ${keys.length}`);
     assert.deepStrictEqual(keys.sort(), R.POINT_TYPES.map((t) => t.id).sort());
     assert.strictEqual(new Set(names).size, names.length, '短名唯一');
     const html = fs.readFileSync(path.join(ROOT, 'src', 'web', 'templates', 'experiment_token_returns.html'), 'utf8');
-    assert.ok(html.includes('experiment_token_returns.js?v=6.24'), '模板须 ?v=6.22');
+    assert.ok(html.includes('experiment_token_returns.js?v=6.25'), '模板须 ?v=6.22');
     assert.ok(!html.includes('experiment_token_returns.js?v=6.21'));
 });
 

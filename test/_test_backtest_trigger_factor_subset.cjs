@@ -212,6 +212,7 @@ function packKeys() {
       'riseConcentrationEndPct', 'riseLegTailJumpSharePct', 'swingDirSwitchN',
       'fallLegDepthPctAfterEntry', 'fallLegMaxDrop3sPct', 'legMaxGapSec', 'legGapRatioPct',
       'narrativeRating', 'cheatGrade', 'cheatBlocked', 'gmgnEntryChecked', 'issuerAccountState',
+      'quoteToken',
     ];
     const set = new Set(extra);
     for (const { ts, i } of samples.slice(0, 3)) {
@@ -254,6 +255,22 @@ function packKeys() {
     assert.strictEqual(fa2.getPreFilterSkipped(), 2);
   });
 
+  check('B7 P-20261223-0157 quoteToken：子集快路径逐键一致；P41 触发键集含 graduationProgress（不在快清单）回落完整路径语义一致', () => {
+    const { NEAR_GRADUATION_MM_CONDITION } = require(path.join(ROOT, 'src/market-analysis/point-type-router.js'));
+    const nearKeys = ConditionEvaluator.collectFactorKeys(NEAR_GRADUATION_MM_CONDITION);
+    assert.ok(nearKeys.has('quoteToken') && nearKeys.has('graduationProgress') && nearKeys.has('platform'));
+    for (const { ts, i } of samples.slice(0, 2)) {
+      const full = fa.buildFactorMap(token, ts);
+      // quoteToken 在 _SUBSET_FAST_KEY_LIST → 单键走子集快路径，只返回 1 键且与全量同值
+      const subQt = fa.buildTriggerFactorMap(token, ts, new Set(['quoteToken']));
+      assert.strictEqual(Object.keys(subQt).length, 1, `i=${i} quoteToken 子集快路径只返回 1 键`);
+      assert.ok(Object.is(full.quoteToken, subQt.quoteToken), `i=${i} quoteToken full=${full.quoteToken} sub=${subQt.quoteToken}`);
+      // P41 触发键集：graduationProgress 不在快清单 → _canUseSubsetFactorMap=false → 回落完整路径，逐键一致
+      assert.strictEqual(fa._canUseSubsetFactorMap(nearKeys), false);
+      const subNear = fa.buildTriggerFactorMap(token, ts, nearKeys);
+      for (const k of nearKeys) assert.ok(Object.is(full[k], subNear[k]), `i=${i} near key=${k} full=${String(full[k])} sub=${String(subNear[k])}`);
+    }
+  });
   console.log('C. BacktestEngine._runBuyEvaluation 触发子集接线');
   const mkEvalEngine = ({ buyTriggerKeys, tokenOverrides = {}, aggOverrides = {} } = {}) => {
     const e = Object.create(BacktestEngine.prototype);

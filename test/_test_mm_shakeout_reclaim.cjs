@@ -112,9 +112,9 @@ check('A4 子集快速路径与完整路径逐键对拍 + getFactorKeys/FactorBu
 console.log('B. 注册表：late_pit [120,450) 形态16条 + 候选类型（结构核心10 ∧ 坑位反弹，active:true）');
 const LATE = POINT_TYPES.find((t) => t.id === LATE_ID);
 const CAND = POINT_TYPES.find((t) => t.id === CAND_ID);
-check('B1 PT319 / 23 类型（T429 新两类型 + T447 + 卖点早买/famous/peakcap + 承接反弹）/ late_pit [120,450) 形态16条判据 / policy 不变', () => {
-  assert.strictEqual(POINT_TYPE_VERSION, 'PT319');
-  assert.strictEqual(POINT_TYPES.length, 26);
+check('B1 PT320 / 23 类型（T429 新两类型 + T447 + 卖点早买/famous/peakcap + 承接反弹）/ late_pit [120,450) 形态16条判据 / policy 不变', () => {
+  assert.strictEqual(POINT_TYPE_VERSION, 'PT320');
+  assert.strictEqual(POINT_TYPES.length, 27);
   assert.ok(!POINT_TYPES.some((t) => t.id === 'high_cap_dip_bounce'));
   assert.strictEqual(LATE.active, true);
   assert.strictEqual(LATE.condition, LATE_COND);

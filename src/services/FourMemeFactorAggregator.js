@@ -1428,6 +1428,8 @@ const _SUBSET_FAST_KEY_LIST = [
     'recentFamousSellBnb',
     // Round0e peakcap/absorption 条件新引用键（子集快路径同式输出）
     'peakMcapBnb', 'prevBlockSellSharePct', 'prevBlockChgPct', 'sellStreakBlocks',
+    // P-20261223-0157-near-grad-mm 新增键 quoteToken（子集快路径同式输出；graduationProgress 仍不在快路径 → P41 触发键集回落完整路径）
+    'quoteToken',
 ];
 const _SUBSET_FAST_KEY_SET = new Set(_SUBSET_FAST_KEY_LIST);
 
@@ -9127,6 +9129,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             ? ((currentPriceBnb - state.highestPriceBnb) / state.highestPriceBnb) * 100 : 0;
 
         if (need('platform')) factors.platform = state.platform || null;
+        if (need('quoteToken')) factors.quoteToken = state.quoteToken ? String(state.quoteToken).toLowerCase() : null;
         if (need('age')) factors.age = age;
         if (need('tokenAgeSec')) factors.tokenAgeSec = tokenAgeSec;
         if (need('sinceFirstTradeSec')) factors.sinceFirstTradeSec = sinceFirstTradeSec;
@@ -10508,6 +10511,9 @@ class FourMemeFactorAggregator extends EventEmitter {
         // T447 early_pullback_hold_refined 五新键（先算 const 再写普通键；字面量禁对象展开）
         const _epr = _needAny(_EARLY_PULLBACK_HOLD_FACTOR_KEYS)
             ? this._earlyPullbackHoldFactors(state, now) : _EARLY_PULLBACK_HOLD_EMPTY;
+        // P-20261223-0157-near-grad-mm 新增 FA 键 quoteToken（先算 const 再写普通键；字面量禁对象展开）：
+        // state.quoteToken = processTick 价格段自 tick.quote_token 首个非空值 write-once 小写串（null=BNB 盘/非 flap/缺失）。
+        const _quoteToken = state.quoteToken ? String(state.quoteToken).toLowerCase() : null;
         const factors = {
             age,
             tokenAgeSec,
@@ -10516,6 +10522,7 @@ class FourMemeFactorAggregator extends EventEmitter {
             // 供 condition 字符串等值分门（platform != 'flap'，2026-10-02 router 平台豁免）；
             // 2026-10-17 C84 起进快照白名单（单一买条件分门 + signals 页 chip 直读）
             platform: state.platform || null,
+            quoteToken: _quoteToken,
             currentPrice,
             firstPrice,
             collectionPrice: firstPrice,   // 兼容旧前端

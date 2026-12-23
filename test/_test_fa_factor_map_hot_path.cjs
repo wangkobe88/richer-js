@@ -40,6 +40,9 @@ check('A1 ★结构锁：因子表字面量（const factors = { … };）区域�
   const literal = src.slice(litStart, litEnd);
   assert.ok(literal.includes('dumpingBuyerMaxBuyBnb:') && literal.includes('maxBlockBuyBnb:') && literal.length > 50000, '切片应覆盖整张因子表字面量');
   assert.ok(!/\.\.\./.test(literal), '因子表字面量区域里出现展开（V8 放弃字面量快路径）：' + (literal.match(/\.\.\.[^\n]{0,40}/) || [''])[0]);
+  // P-20261223-0157-near-grad-mm：新键 quoteToken 须为普通键直写（const _quoteToken 先算，字面量禁展开）
+  assert.ok(literal.includes('quoteToken: _quoteToken,'), '因子表字面量缺普通键 quoteToken');
+  assert.ok(src.includes("const _quoteToken = state.quoteToken ? String(state.quoteToken).toLowerCase() : null;"), 'quoteToken 须先算 const');
 });
 check('A2 ★相对耗时锁：3000 次 buildFactorMap 耗时 ÷ 同大小因子表 3000 次 JSON.parse 耗时 < 4（修复后 ≈1.2；首版对象展开 ≈19）', () => {
   const script = [
