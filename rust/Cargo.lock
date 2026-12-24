@@ -320,6 +320,7 @@ version = "0.1.0"
 dependencies = [
  "indexmap",
  "richer-analysis",
+ "richer-collector",
  "richer-core",
  "richer-fa",
  "richer-strategy",

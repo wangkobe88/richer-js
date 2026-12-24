@@ -25,6 +25,7 @@ pub const MIGRATION_STATUS: &str = "M5-core-in-progress";
 
 pub mod r#abstract;
 pub mod config;
+pub mod engine;
 pub mod entities;
 pub mod factor_adapter;
 pub mod js_format;

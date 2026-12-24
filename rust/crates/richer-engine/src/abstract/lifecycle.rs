@@ -1,0 +1,1769 @@
+//! Engine lifecycle, injected ports and shared runtime state
+//! (abstract-engine-mechanisms.md §2, §5.3, §5.6, §11).
+//!
+//! M5-T2/T3/T4/T5/T6 live here as one `AbstractEngine` state machine whose
+//! methods are split across `abstract/{signals,buy_path,fp_retry,sell_path,
+//! scans,intervals,virtual,recover,external}.rs`. Every external effect goes
+//! through an injected port (`EnginePorts`); this crate never touches the wall
+//! clock, the network, the filesystem or the DB directly.
+
+use std::collections::{HashMap, HashSet};
+
+use indexmap::{IndexMap, IndexSet};
+use richer_core::buy_signal_throttle::BuySignalThrottle;
+use richer_core::fa_shared_constants::{BurstCooldownConfig, BURST_COOLDOWN_DEFAULTS};
+use richer_core::sell_confirm_debouncer::{DebounceMode, SellConfirmDebouncer};
+use richer_core::tick_debouncer::TickDebouncer;
+use richer_core::timer::{TimerHandle, TimerKind, TimerScheduler};
+use richer_fa::types::{BuyState, FactorMap, FactorsUpdatedEvent};
+use richer_fa::FactorAggregator;
+use richer_strategy::condition_evaluator::ConditionEvaluator;
+use richer_strategy::js_value::FactorResults;
+use richer_strategy::strategy::value::JsVal;
+use richer_strategy::strategy::{
+    get_available_factor_ids_from, NormalizedPremise, OrderedMap, PremiseLegIds,
+    ResolvedStrategyPack, StrategyEngine,
+};
+use richer_strategy::FactorKeySet;
+use crate::r#abstract::strategy_pack::{
+    assemble_buy_legs, assemble_sell_legs, build_strategy_config, resolve_strategy_pack_with_gate0,
+};
+use serde_json::{Map, Value};
+
+use crate::config::{
+    apply_ws_config, experiment_platforms, merged_ws_config, parse_card_config,
+    parse_external_market_config, parse_initial_balance, parse_stop_loss_config,
+    parse_trade_amount, retired_sell_debounce_keys, BuyAmountConfig, ExternalMarketConfig,
+    StopLossConfig, WsEngineConfig,
+};
+use crate::entities::{Experiment, RoundSummary};
+use crate::factor_adapter::adapter_for_frame;
+use crate::ledger::PortfolioManager;
+use crate::r#abstract::gate_orchestrator::GateServices;
+use crate::r#abstract::hard_exit::{is_stall_sell_leg, HardExitView};
+use crate::r#abstract::premise::{PremiseEvaluator, PremiseState};
+use crate::r#abstract::sell_gate_wrapper::SellGateWrapper;
+use crate::r#abstract::signals::SignalPipeline;
+use crate::r#abstract::status::{
+    build_experiment_status_patch, build_portfolio_snapshot_row, event_recording_config,
+    stats_check_due, EventRecordingConfig,
+};
+use crate::r#abstract::strategy_pack::{Gate0ConfigInput, UnifiedV2Mode};
+use crate::support::observation::{
+    observation_enabled, observation_enabled_log, observation_init_error_log, ObservationConfig,
+    ObservationSignalService,
+};
+use crate::token_pool::{PoolToken, TokenPool, TokenPoolConfig};
+use crate::traits::*;
+
+// ───────────────────────────── errors / enums ─────────────────────────────
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EngineError(pub String);
+
+impl EngineError {
+    pub fn new(message: impl Into<String>) -> Self {
+        Self(message.into())
+    }
+    pub fn message(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Display for EngineError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for EngineError {}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EngineMode {
+    Virtual,
+    Live,
+}
+
+impl EngineMode {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            EngineMode::Virtual => "virtual",
+            EngineMode::Live => "live",
+        }
+    }
+    pub fn is_live(&self) -> bool {
+        matches!(self, EngineMode::Live)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EngineStatus {
+    Initializing,
+    Running,
+    Stopped,
+    Completed,
+    Error,
+    WssDown,
+}
+
+impl EngineStatus {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            EngineStatus::Initializing => "initializing",
+            EngineStatus::Running => "running",
+            EngineStatus::Stopped => "stopped",
+            EngineStatus::Completed => "completed",
+            EngineStatus::Error => "error",
+            EngineStatus::WssDown => "wss_down",
+        }
+    }
+}
+
+// ───────────────────────────── FA engine port ─────────────────────────────
+
+/// Minimal read view of FA `TokenState` used by scans/guards.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FaTokenSnapshot {
+    pub last_tick_at: Option<f64>,
+    pub last_substantial_tick_at: Option<f64>,
+    pub graduated: bool,
+    pub last_funds_bnb: f64,
+    pub current_price_bnb: f64,
+    pub platform: Option<String>,
+    pub symbol: Option<String>,
+    pub total_supply: f64,
+    pub creator_address: Option<String>,
+    pub quote_token: Option<String>,
+    pub tick_count: i64,
+}
+
+/// Engine-facing FA surface. Production impl wraps `rich_fa::FactorAggregator`
+/// (below); tests inject a deterministic scripted FA.
+pub trait EngineFa: PremiseState + HardExitView {
+    fn build_factor_map(&mut self, token: &str, now_ms: f64) -> Option<FactorMap>;
+    fn register_token(&mut self, token: &str, info: &richer_fa::types::TokenInfo, now_ms: f64);
+    fn token_snapshot(&self, token: &str) -> Option<FaTokenSnapshot>;
+    fn mark_buy_fire(&mut self, token: &str, fire_price_bnb: f64);
+    fn clear_buy_fire(&mut self, token: &str);
+    fn set_buy_state(&mut self, token: &str, buy_state: &BuyState, now_ms: f64);
+    fn clear_buy_state(&mut self, token: &str, position_key: &str);
+    fn mark_bought_by_point_type(&mut self, token: &str, point_type: Option<&str>);
+    fn mark_entry_activity(&mut self, token: &str, as_of_ms: f64);
+    fn mark_entry_weak_zhuang(&mut self, token: &str, is_weak: bool);
+    fn mark_rebought(&mut self, token: &str);
+    fn mark_last_exit_kind(&mut self, token: &str, kind: &str, at_ms: Option<f64>);
+    fn mark_last_exit_weak_zhuang(&mut self, token: &str, hit: bool);
+    fn arm_burst_cooldown(&mut self, token: &str, t0_ms: f64, own_wallets: &[String]) -> bool;
+    fn burst_cooldown_view(
+        &self,
+        token: &str,
+        cfg: Option<&BurstCooldownConfig>,
+    ) -> Option<richer_core::fa_pure_monitors::BurstCooldownView>;
+    fn clear_burst_cooldown(&mut self, token: &str);
+    fn note_graduation(
+        &mut self,
+        token: Option<&str>,
+        funds_bnb: Option<f64>,
+        quote_token: Option<&str>,
+    );
+    fn prune_stale_tokens(
+        &mut self,
+        max_age_ms: f64,
+        held: &IndexSet<String>,
+        now_ms: f64,
+    ) -> i64;
+    fn set_burst_crew_ring_enabled(&mut self, on: bool);
+    fn compute_market_snapshot(&self, now_ms: f64) -> Option<richer_fa::market::MarketSnapshot>;
+    fn set_factor_pre_buy_factors(&mut self, token: &str, projection: &Value) -> bool;
+    fn get_factor_keys(&mut self, now_ms: f64) -> Vec<String>;
+    fn set_pre_filter(&mut self, ranges: Option<Vec<richer_fa::prefilter::AgeRange>>);
+    fn set_fresh_wallet_profiles(&mut self, winrates: Option<Vec<(String, f64)>>);
+    fn clear_cheat_factors(&mut self, token: &str) -> bool;
+    fn clear_factor_pre_buy_factors(&mut self, token: &str) -> bool;
+    fn drain_events(&mut self) -> Vec<FactorsUpdatedEvent>;
+}
+
+impl EngineFa for FactorAggregator {
+    fn build_factor_map(&mut self, token: &str, now_ms: f64) -> Option<FactorMap> {
+        FactorAggregator::build_factor_map(self, token, now_ms)
+    }
+    fn register_token(&mut self, token: &str, info: &richer_fa::types::TokenInfo, now_ms: f64) {
+        FactorAggregator::register_token(self, token, info, now_ms)
+    }
+    fn token_snapshot(&self, token: &str) -> Option<FaTokenSnapshot> {
+        let st = FactorAggregator::get_token_state(self, token)?;
+        Some(FaTokenSnapshot {
+            last_tick_at: st.last_tick_at,
+            last_substantial_tick_at: st.last_substantial_tick_at,
+            graduated: st.graduated,
+            last_funds_bnb: st.last_funds_bnb,
+            current_price_bnb: st.current_price_bnb,
+            platform: st.platform.clone(),
+            symbol: st.symbol.clone(),
+            total_supply: st.total_supply,
+            creator_address: st.creator_address.clone(),
+            quote_token: st.quote_token.clone(),
+            tick_count: st.tick_count,
+        })
+    }
+    fn mark_buy_fire(&mut self, token: &str, fire_price_bnb: f64) {
+        FactorAggregator::mark_buy_fire(self, token, fire_price_bnb)
+    }
+    fn clear_buy_fire(&mut self, token: &str) {
+        FactorAggregator::clear_buy_fire(self, token)
+    }
+    fn set_buy_state(&mut self, token: &str, buy_state: &BuyState, now_ms: f64) {
+        FactorAggregator::set_buy_state(self, token, buy_state, "default", now_ms)
+    }
+    fn clear_buy_state(&mut self, token: &str, position_key: &str) {
+        FactorAggregator::clear_buy_state(self, token, position_key)
+    }
+    fn mark_bought_by_point_type(&mut self, token: &str, point_type: Option<&str>) {
+        FactorAggregator::mark_bought_by_point_type(self, token, point_type)
+    }
+    fn mark_entry_activity(&mut self, token: &str, as_of_ms: f64) {
+        FactorAggregator::mark_entry_activity(self, token, as_of_ms)
+    }
+    fn mark_entry_weak_zhuang(&mut self, token: &str, is_weak: bool) {
+        FactorAggregator::mark_entry_weak_zhuang(self, token, is_weak)
+    }
+    fn mark_rebought(&mut self, token: &str) {
+        FactorAggregator::mark_rebought(self, token)
+    }
+    fn mark_last_exit_kind(&mut self, token: &str, kind: &str, at_ms: Option<f64>) {
+        FactorAggregator::mark_last_exit_kind(self, token, kind, at_ms)
+    }
+    fn mark_last_exit_weak_zhuang(&mut self, token: &str, hit: bool) {
+        FactorAggregator::mark_last_exit_weak_zhuang(self, token, hit)
+    }
+    fn arm_burst_cooldown(&mut self, token: &str, t0_ms: f64, own_wallets: &[String]) -> bool {
+        FactorAggregator::arm_burst_cooldown(self, token, t0_ms, own_wallets)
+    }
+    fn burst_cooldown_view(
+        &self,
+        token: &str,
+        cfg: Option<&BurstCooldownConfig>,
+    ) -> Option<richer_core::fa_pure_monitors::BurstCooldownView> {
+        FactorAggregator::get_burst_cooldown_view(self, token, cfg)
+    }
+    fn clear_burst_cooldown(&mut self, token: &str) {
+        FactorAggregator::clear_burst_cooldown(self, token)
+    }
+    fn note_graduation(
+        &mut self,
+        token: Option<&str>,
+        funds_bnb: Option<f64>,
+        quote_token: Option<&str>,
+    ) {
+        FactorAggregator::note_graduation(self, token, funds_bnb, quote_token)
+    }
+    fn prune_stale_tokens(
+        &mut self,
+        max_age_ms: f64,
+        held: &IndexSet<String>,
+        now_ms: f64,
+    ) -> i64 {
+        FactorAggregator::prune_stale_tokens(self, max_age_ms, held, now_ms)
+    }
+    fn set_burst_crew_ring_enabled(&mut self, on: bool) {
+        FactorAggregator::set_burst_crew_ring_enabled(self, on)
+    }
+    fn compute_market_snapshot(&self, now_ms: f64) -> Option<richer_fa::market::MarketSnapshot> {
+        FactorAggregator::compute_market_snapshot(self, now_ms)
+    }
+    fn set_factor_pre_buy_factors(&mut self, token: &str, projection: &Value) -> bool {
+        FactorAggregator::set_factor_pre_buy_factors(self, Some(token), projection.clone())
+    }
+    fn get_factor_keys(&mut self, now_ms: f64) -> Vec<String> {
+        FactorAggregator::get_factor_keys(self, now_ms)
+            .into_iter()
+            .collect()
+    }
+    fn set_pre_filter(&mut self, ranges: Option<Vec<richer_fa::prefilter::AgeRange>>) {
+        FactorAggregator::set_pre_filter(self, ranges)
+    }
+    fn set_fresh_wallet_profiles(&mut self, winrates: Option<Vec<(String, f64)>>) {
+        FactorAggregator::set_fresh_wallet_profiles(self, winrates)
+    }
+    fn clear_cheat_factors(&mut self, token: &str) -> bool {
+        FactorAggregator::clear_cheat_factors(self, Some(token))
+    }
+    fn clear_factor_pre_buy_factors(&mut self, token: &str) -> bool {
+        FactorAggregator::clear_factor_pre_buy_factors(self, Some(token))
+    }
+    fn drain_events(&mut self) -> Vec<FactorsUpdatedEvent> {
+        FactorAggregator::drain_events(self)
+    }
+}
+
+// ───────────────────────────── ports ─────────────────────────────
+
+pub trait StatsProvider {
+    fn calculate_stats(&self, experiment_id: &str) -> Result<Value, String>;
+}
+
+pub struct EnginePorts {
+    pub clock: Box<dyn Clock>,
+    pub ids: Box<dyn IdGenerator>,
+    pub logger: Box<dyn Logger>,
+    pub timer: Box<dyn TimerScheduler>,
+    pub fa: Box<dyn EngineFa>,
+    pub strategy_pack_repo: Option<Box<dyn StrategyPackRepo>>,
+    pub signal_repo: Option<Box<dyn SignalRepo>>,
+    pub trade_repo: Option<Box<dyn TradeRepo>>,
+    pub token_repo: Option<Box<dyn TokenRepo>>,
+    pub experiment_repo: Option<Box<dyn ExperimentRepo>>,
+    pub snapshot_repo: Option<Box<dyn SnapshotRepo>>,
+    pub market_regime_repo: Option<Box<dyn MarketRegimeRepo>>,
+    pub observation_repo: Option<Box<dyn ObservationRepo>>,
+    pub wss_event_repo: Option<Box<dyn WssEventRepo>>,
+    pub event_sink: Option<Box<dyn EventSink>>,
+    pub alert_sink: Option<Box<dyn AlertSink>>,
+    pub gate_services: Option<Box<dyn GateServices>>,
+    pub external_watcher: Option<Box<dyn ExternalMarketWatcher>>,
+    pub collectors: Vec<Box<dyn Collector>>,
+    pub sender_resolver: Option<Box<dyn SenderResolverHandle>>,
+    pub event_writer: Option<Box<dyn EventWriterHandle>>,
+    pub price_oracle: Option<Box<dyn PriceOracle>>,
+    pub chain_rpc: Option<Box<dyn ChainRpc>>,
+    pub fresh_wallet_loader: Option<Box<dyn FreshWalletProfilesLoader>>,
+    pub stats_provider: Option<Box<dyn StatsProvider>>,
+    pub base_root: Value,
+}
+
+impl EnginePorts {
+    pub fn new(
+        clock: Box<dyn Clock>,
+        ids: Box<dyn IdGenerator>,
+        logger: Box<dyn Logger>,
+        timer: Box<dyn TimerScheduler>,
+        fa: Box<dyn EngineFa>,
+    ) -> Self {
+        Self {
+            clock,
+            ids,
+            logger,
+            timer,
+            fa,
+            strategy_pack_repo: None,
+            signal_repo: None,
+            trade_repo: None,
+            token_repo: None,
+            experiment_repo: None,
+            snapshot_repo: None,
+            market_regime_repo: None,
+            observation_repo: None,
+            wss_event_repo: None,
+            event_sink: None,
+            alert_sink: None,
+            gate_services: None,
+            external_watcher: None,
+            collectors: Vec::new(),
+            sender_resolver: None,
+            event_writer: None,
+            price_oracle: None,
+            chain_rpc: None,
+            fresh_wallet_loader: None,
+            stats_provider: None,
+            base_root: Value::Object(Map::new()),
+        }
+    }
+}
+
+// ───────────────────────────── engine task / metrics ─────────────────────────────
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum EngineTaskKind {
+    SignalInsertRetry { signal_id: String },
+    Interval { name: String, delay_ms: f64 },
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct EngineMetrics {
+    pub factors_updated_count: u64,
+    pub last_factors_updated_at: Option<f64>,
+    pub debounce_suppressed: u64,
+    pub debounce_fired: u64,
+    pub last_buy_eval_at: Option<f64>,
+    pub buy_signal_throttled: u64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RoundLedgerEntry {
+    pub buy_usd: f64,
+    pub sell_usd_gross: f64,
+    pub buy_time: f64,
+    pub leg_count: u64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct RestoreAnchor {
+    pub buy_price_usd: f64,
+    pub buy_time: f64,
+    pub point_type: Option<String>,
+}
+
+/// Point-type / sell-point-type runtime config resolved from the pack.
+#[derive(Debug, Clone, Default)]
+pub struct PointTypeRuntime {
+    pub point_type_active_by_id: Option<OrderedMap>,
+    pub point_type_disabled_legs: Vec<JsVal>,
+    pub point_type_card_quota: Option<OrderedMap>,
+    pub sell_point_type_active_by_id: Option<OrderedMap>,
+    pub sell_point_type_policy_by_id: Option<OrderedMap>,
+}
+
+impl PointTypeRuntime {
+    pub fn sell_active_jsval(&self) -> JsVal {
+        match &self.sell_point_type_active_by_id {
+            Some(m) => m.to_js_val(),
+            None => JsVal::Null,
+        }
+    }
+    pub fn sell_policy_jsval(&self) -> JsVal {
+        match &self.sell_point_type_policy_by_id {
+            Some(m) => m.to_js_val(),
+            None => JsVal::Null,
+        }
+    }
+}
+
+// ───────────────────────────── engine state ─────────────────────────────
+
+pub struct AbstractEngine {
+    pub mode: EngineMode,
+    pub ws_section: &'static str,
+    pub status: EngineStatus,
+    pub is_stopped: bool,
+    pub initialized: bool,
+    pub experiment_id: String,
+    pub portfolio_id: String,
+    pub blockchain: String,
+    pub name: String,
+    pub experiment: Option<Experiment>,
+    pub experiment_row: Option<Value>,
+    pub experiment_config: Value,
+    pub ws_merged: Value,
+    pub ws: WsEngineConfig,
+    pub platforms: Vec<String>,
+    pub ports: EnginePorts,
+    pub token_pool: TokenPool,
+    pub portfolio_manager: PortfolioManager,
+    pub round_summary: Option<RoundSummary>,
+    pub strategy_engine: StrategyEngine,
+    pub strategy_definition: Option<JsVal>,
+    pub strategy_resolved: Option<JsVal>,
+    pub point_types: PointTypeRuntime,
+    pub premise_enabled: bool,
+    pub premise_by_type: Vec<(String, NormalizedPremise)>,
+    pub premise_leg_ids: PremiseLegIds,
+    pub premise_fail_exit_active: bool,
+    pub premise_eval: PremiseEvaluator,
+    pub unified_gate_layer: bool,
+    pub act_front_gate_enabled: bool,
+    pub factor_gate_enabled: bool,
+    pub sell_gate_wrapper: SellGateWrapper,
+    pub cumulative_loss_lock_pct: Option<f64>,
+    pub trade_amount: f64,
+    pub buy_amount_cfg: BuyAmountConfig,
+    pub cards_enabled: bool,
+    pub per_card_bnb: Option<f64>,
+    pub stop_loss: StopLossConfig,
+    pub sell_legs: Vec<JsVal>,
+    pub sell_leg_scan_enabled: bool,
+    pub stalled_sell_leg_scan_enabled: bool,
+    pub stalled_scan_after_sec: f64,
+    pub holdings_scan_ms: f64,
+    pub sell_leg_stall_ms: f64,
+    pub burst_cooldown: Option<BurstCooldownConfig>,
+    pub external_market_cfg: ExternalMarketConfig,
+    pub external_market_enabled: bool,
+    pub external_market_degraded: bool,
+    pub external_market_retry_ms: f64,
+    pub external_managed_tokens: IndexSet<String>,
+    pub external_watch_info: IndexMap<String, ExternalWatchInfo>,
+    pub external_trailing_states: IndexMap<String, Map<String, Value>>,
+    pub external_alerted: IndexSet<String>,
+    pub external_watch_pending: IndexSet<String>,
+    pub external_retry_attempts: u64,
+    pub external_retry_failures: u64,
+    pub external_last_error: Option<String>,
+    pub external_degraded_alerted: bool,
+    pub buying_tokens: IndexSet<String>,
+    pub selling_tokens: IndexSet<String>,
+    pub token_locks: IndexSet<String>,
+    pub cum_loss_totals: IndexMap<String, f64>,
+    pub manual_buy_locks: IndexSet<String>,
+    pub manual_sell_locks: IndexSet<String>,
+    pub buy_blocked_tokens: IndexSet<String>,
+    pub graduation_sold_tokens: IndexSet<String>,
+    pub sell_cooldown_until: IndexMap<String, f64>,
+    pub sell_fail_streak: IndexMap<String, u64>,
+    pub buy_fail_streak: IndexMap<String, u64>,
+    pub token_cards: IndexMap<String, i64>,
+    pub round_ledger: IndexMap<String, RoundLedgerEntry>,
+    pub restore_anchors: IndexMap<String, RestoreAnchor>,
+    pub seen_tokens: IndexSet<String>,
+    pub signal_source_trigger_counts: HashMap<String, HashMap<String, u64>>,
+    pub signal_source_last_trigger_at: HashMap<String, HashMap<String, f64>>,
+    pub sg_per_tick_excluded_ids: Option<Option<Vec<String>>>,
+    pub buy_signal_throttle: BuySignalThrottle,
+    pub buy_debouncer: TickDebouncer,
+    pub sell_confirm_debouncer: SellConfirmDebouncer,
+    pub fp_retry: richer_core::fp_retry_tracker::FpRetryTracker,
+    pub fp_retry_inflight: IndexSet<String>,
+    pub signals: SignalPipeline,
+    pub metrics: EngineMetrics,
+    pub loop_count: i64,
+    pub last_stats_time: Option<f64>,
+    pub stats_enabled: bool,
+    pub stats_interval: f64,
+    pub intervals: IndexMap<String, TimerHandle>,
+    pub engine_tasks: HashMap<TimerHandle, EngineTaskKind>,
+    pub wss_down_flagged: bool,
+    pub market_regime_write_fails: u64,
+    pub observation_service: Option<ObservationSignalService>,
+    pub last_known_bnb_usd: f64,
+    pub initial_balance: Option<f64>,
+    pub event_recording_config: EventRecordingConfig,
+    pub engine_config: Value,
+    pub own_wallets: Vec<String>,
+    pub wallet_address: Option<String>,
+    pub platform_override: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ExternalWatchInfo {
+    pub quote_token: Option<String>,
+    pub dex_pool: Option<String>,
+    pub platform: Option<String>,
+}
+
+impl AbstractEngine {
+    pub fn new(mode: EngineMode, ws_section: &'static str, ports: EnginePorts) -> Self {
+        Self {
+            mode,
+            ws_section,
+            status: EngineStatus::Stopped,
+            is_stopped: true,
+            initialized: false,
+            experiment_id: String::new(),
+            portfolio_id: String::new(),
+            blockchain: "bsc".to_string(),
+            name: "Abstract Trading Engine".to_string(),
+            experiment: None,
+            experiment_row: None,
+            experiment_config: Value::Object(Map::new()),
+            ws_merged: Value::Object(Map::new()),
+            ws: WsEngineConfig::default(),
+            platforms: vec!["fourmeme".to_string()],
+            ports,
+            token_pool: TokenPool::new(TokenPoolConfig::default()),
+            portfolio_manager: PortfolioManager::new(),
+            round_summary: None,
+            strategy_engine: StrategyEngine::new(),
+            strategy_definition: None,
+            strategy_resolved: None,
+            point_types: PointTypeRuntime::default(),
+            premise_enabled: false,
+            premise_by_type: Vec::new(),
+            premise_leg_ids: PremiseLegIds::default(),
+            premise_fail_exit_active: false,
+            premise_eval: PremiseEvaluator::new(),
+            unified_gate_layer: false,
+            act_front_gate_enabled: false,
+            factor_gate_enabled: false,
+            sell_gate_wrapper: SellGateWrapper::new(),
+            cumulative_loss_lock_pct: None,
+            trade_amount: 0.1,
+            buy_amount_cfg: BuyAmountConfig {
+                trade_amount: 0.1,
+                per_card_bnb: None,
+                cards_enabled: false,
+                point_type_card_quota: Map::new(),
+            },
+            cards_enabled: false,
+            per_card_bnb: None,
+            stop_loss: parse_stop_loss_config(&Value::Object(Map::new())),
+            sell_legs: Vec::new(),
+            sell_leg_scan_enabled: false,
+            stalled_sell_leg_scan_enabled: false,
+            stalled_scan_after_sec: 45.0,
+            holdings_scan_ms: 30000.0,
+            sell_leg_stall_ms: 60000.0,
+            burst_cooldown: None,
+            external_market_cfg: ExternalMarketConfig {
+                enabled: false,
+                drawdown_sell_pct: 25.0,
+                retry_interval_ms: 15000.0,
+            },
+            external_market_enabled: false,
+            external_market_degraded: false,
+            external_market_retry_ms: 15000.0,
+            external_managed_tokens: IndexSet::new(),
+            external_watch_info: IndexMap::new(),
+            external_trailing_states: IndexMap::new(),
+            external_alerted: IndexSet::new(),
+            external_watch_pending: IndexSet::new(),
+            external_retry_attempts: 0,
+            external_retry_failures: 0,
+            external_last_error: None,
+            external_degraded_alerted: false,
+            buying_tokens: IndexSet::new(),
+            selling_tokens: IndexSet::new(),
+            token_locks: IndexSet::new(),
+            cum_loss_totals: IndexMap::new(),
+            manual_buy_locks: IndexSet::new(),
+            manual_sell_locks: IndexSet::new(),
+            buy_blocked_tokens: IndexSet::new(),
+            graduation_sold_tokens: IndexSet::new(),
+            sell_cooldown_until: IndexMap::new(),
+            sell_fail_streak: IndexMap::new(),
+            buy_fail_streak: IndexMap::new(),
+            token_cards: IndexMap::new(),
+            round_ledger: IndexMap::new(),
+            restore_anchors: IndexMap::new(),
+            seen_tokens: IndexSet::new(),
+            signal_source_trigger_counts: HashMap::new(),
+            signal_source_last_trigger_at: HashMap::new(),
+            sg_per_tick_excluded_ids: None,
+            buy_signal_throttle: BuySignalThrottle::new(None, None, None),
+            buy_debouncer: TickDebouncer::new(Some(1500.0), Some(5000.0), DebounceMode::Real),
+            sell_confirm_debouncer: SellConfirmDebouncer::new(
+                Some(3500.0),
+                5.0,
+                120000.0,
+                DebounceMode::Real,
+            ),
+            fp_retry: richer_core::fp_retry_tracker::FpRetryTracker::new(200.0, 30000.0),
+            fp_retry_inflight: IndexSet::new(),
+            signals: SignalPipeline::new(),
+            metrics: EngineMetrics::default(),
+            loop_count: 0,
+            last_stats_time: None,
+            stats_enabled: true,
+            stats_interval: 1800000.0,
+            intervals: IndexMap::new(),
+            engine_tasks: HashMap::new(),
+            wss_down_flagged: false,
+            market_regime_write_fails: 0,
+            observation_service: None,
+            last_known_bnb_usd: 0.0,
+            initial_balance: None,
+            event_recording_config: EventRecordingConfig::default(),
+            engine_config: Value::Object(Map::new()),
+            own_wallets: Vec::new(),
+            wallet_address: None,
+            platform_override: None,
+        }
+    }
+
+    pub fn is_live(&self) -> bool {
+        self.mode.is_live()
+    }
+
+    pub fn now_ms(&self) -> f64 {
+        self.ports.clock.now_ms()
+    }
+
+    pub fn now_iso(&self) -> String {
+        self.ports.clock.now_iso()
+    }
+
+    pub fn log_info(&self, tag: &str, msg: &str) {
+        self.ports.logger.info(tag, msg);
+    }
+    pub fn log_warn(&self, tag: &str, msg: &str) {
+        self.ports.logger.warn(tag, msg);
+    }
+    pub fn log_error(&self, tag: &str, msg: &str) {
+        self.ports.logger.error(tag, msg);
+    }
+    pub fn log_debug(&self, tag: &str, msg: &str) {
+        self.ports.logger.debug(tag, msg);
+    }
+
+    pub fn exp_tag(&self) -> String {
+        format!("exp:{}", self.experiment_id)
+    }
+
+    // ── config helpers ──
+
+    pub fn get_bnb_usd(&mut self) -> f64 {
+        let mut value = 0.0f64;
+        for c in self.ports.collectors.iter() {
+            let v = c.get_bnb_usd();
+            if v > 0.0 {
+                value = v;
+                break;
+            }
+        }
+        if value > 0.0 {
+            self.last_known_bnb_usd = value;
+            return value;
+        }
+        if self.last_known_bnb_usd > 0.0 {
+            return self.last_known_bnb_usd;
+        }
+        if let Some(oracle) = self.ports.price_oracle.as_ref() {
+            if let Some(v) = oracle.bnb_usd() {
+                if v > 0.0 {
+                    self.last_known_bnb_usd = v;
+                    return v;
+                }
+            }
+        }
+        0.0
+    }
+
+    pub fn own_wallet_addresses(&self) -> Vec<String> {
+        if self.is_live() {
+            self.wallet_address
+                .as_ref()
+                .map(|w| vec![w.clone()])
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        }
+    }
+
+    // ── token pool views ──
+
+    pub fn get_token(&self, addr: &str) -> Option<&PoolToken> {
+        self.token_pool.get_token(addr, Some("bsc"))
+    }
+
+    /// JS TokenPool token object view passed to strategy eligibility, gates and filters.
+    pub fn token_jsval(token: &PoolToken) -> JsVal {
+        let execs: Vec<(String, JsVal)> = token
+            .strategy_executions
+            .iter()
+            .map(|(id, ex)| {
+                (
+                    id.clone(),
+                    JsVal::object_pairs([
+                        ("count", JsVal::Number(ex.count as f64)),
+                        (
+                            "lastExecuted",
+                            ex.last_executed
+                                .map(JsVal::Number)
+                                .unwrap_or(JsVal::Undefined),
+                        ),
+                    ]),
+                )
+            })
+            .collect();
+        let m = token_core_jsval(token, Vec::new(), Vec::new());
+        let mut entries = match m {
+            JsVal::Object(entries) => entries.as_ref().clone(),
+            _ => Vec::new(),
+        };
+        entries.push(("completedPairs".into(), JsVal::array(Vec::new())));
+        entries.push(("strategyExecutions".into(), JsVal::object_from(execs)));
+        JsVal::object_from(entries)
+    }
+
+    pub fn platform_for_token(&self, addr: &str) -> Option<String> {
+        if let Some(t) = self.get_token(addr) {
+            if !t.platform.is_empty() {
+                return Some(t.platform.clone());
+            }
+        }
+        self.ports
+            .fa
+            .token_snapshot(addr)
+            .and_then(|s| s.platform)
+            .filter(|p| !p.is_empty())
+    }
+
+    // ── status / metrics / snapshots ──
+
+    pub fn get_status(&self) -> EngineStatus {
+        self.status
+    }
+
+    pub fn get_metrics_value(&self) -> Value {
+        let portfolio = self
+            .portfolio_manager
+            .get_portfolio(&self.portfolio_id)
+            .map(|p| {
+                let mut m = Map::new();
+                m.insert("totalValue".into(), Value::String(p.total_value.value_of()));
+                m.insert("positionCount".into(), Value::from(p.positions.len() as i64));
+                Value::Object(m)
+            })
+            .unwrap_or(Value::Null);
+        let mut engine = Map::new();
+        engine.insert(
+            "id".into(),
+            Value::String(self.ports.ids.engine_id("engine", self.now_ms())),
+        );
+        engine.insert("name".into(), Value::String(self.name.clone()));
+        engine.insert("mode".into(), Value::String(self.mode.as_str().to_string()));
+        engine.insert(
+            "status".into(),
+            Value::String(self.status.as_str().to_string()),
+        );
+        engine.insert("loopCount".into(), Value::from(self.loop_count));
+        engine.insert("blockchain".into(), Value::String(self.blockchain.clone()));
+        let mut root = Map::new();
+        root.insert("engine".into(), Value::Object(engine));
+        root.insert("portfolio".into(), portfolio);
+        root.insert("summary".into(), Value::Null);
+        Value::Object(root)
+    }
+
+    pub fn build_portfolio_summary(&self) -> Value {
+        let pf = match self.portfolio_manager.get_portfolio(&self.portfolio_id) {
+            Some(p) => p,
+            None => return Value::Null,
+        };
+        let mut root = Map::new();
+        root.insert("totalValue".into(), Value::String(pf.total_value.value_of()));
+        root.insert(
+            "cashBalance".into(),
+            Value::String(pf.cash_balance.value_of()),
+        );
+        root.insert(
+            "availableBalance".into(),
+            Value::String(pf.cash_balance.value_of()),
+        );
+        root.insert("totalInvested".into(), Value::from(0));
+        root.insert("totalPnL".into(), Value::from(0));
+        root.insert("totalPnLPercentage".into(), Value::from(0));
+        root.insert("positionCount".into(), Value::from(pf.positions.len() as i64));
+        let positions: Vec<Value> = pf
+            .positions
+            .values()
+            .map(|p| {
+                let mut m = Map::new();
+                m.insert(
+                    "tokenAddress".into(),
+                    Value::String(p.token_address.clone()),
+                );
+                m.insert("symbol".into(), Value::String(p.token_symbol.clone()));
+                m.insert("amount".into(), Value::String(p.amount.value_of()));
+                m.insert(
+                    "averagePurchasePrice".into(),
+                    Value::String(p.average_price.value_of()),
+                );
+                m.insert(
+                    "currentPrice".into(),
+                    Value::String(p.current_price.value_of()),
+                );
+                m.insert("value".into(), Value::String(p.value.value_of()));
+                m.insert("pnl".into(), p.pnl.clone());
+                m.insert("pnlPercentage".into(), Value::Null);
+                Value::Object(m)
+            })
+            .collect();
+        root.insert("positions".into(), Value::Array(positions));
+        Value::Object(root)
+    }
+
+    pub fn current_balance(&mut self) -> f64 {
+        if let Some(pf) = self.portfolio_manager.get_portfolio(&self.portfolio_id) {
+            if pf.cash_balance.is_finite() {
+                return pf.cash_balance.to_number();
+            }
+        }
+        self.initial_balance.unwrap_or(0.0)
+    }
+
+    pub fn get_holding(&self, addr: &str) -> Option<crate::ledger::Position> {
+        self.portfolio_manager
+            .get_portfolio(&self.portfolio_id)
+            .and_then(|pf| pf.positions.get(&addr.to_lowercase()).cloned())
+    }
+
+    pub fn get_all_holdings(&self) -> Vec<crate::ledger::Position> {
+        self.portfolio_manager
+            .get_portfolio(&self.portfolio_id)
+            .map(|pf| pf.positions.values().cloned().collect())
+            .unwrap_or_default()
+    }
+
+    // ── experiment status / DB writes ──
+
+    pub fn update_experiment_status(&mut self, status: &str) {
+        let patch = build_experiment_status_patch(status, &*self.ports.clock);
+        let tag = self.exp_tag();
+        match self.ports.experiment_repo.as_ref() {
+            Some(repo) => {
+                if let Err(e) = repo.update_status(&self.experiment_id, &patch) {
+                    self.log_error(&tag, &format!("更新实验状态失败: {e}"));
+                }
+            }
+            None => self.log_error(&tag, "更新实验状态失败: ExperimentRepo 未注入"),
+        }
+    }
+
+    pub fn create_portfolio_snapshot(&mut self) {
+        let tag = self.exp_tag();
+        let portfolio = match self.portfolio_manager.get_portfolio(&self.portfolio_id) {
+            Some(p) => p.to_json(),
+            None => return,
+        };
+        let positions_count = self
+            .portfolio_manager
+            .get_portfolio(&self.portfolio_id)
+            .map(|p| p.positions.len())
+            .unwrap_or(0);
+        let row = build_portfolio_snapshot_row(
+            &self.experiment_id,
+            &portfolio,
+            positions_count,
+            self.loop_count,
+            &*self.ports.clock,
+        );
+        match self.ports.snapshot_repo.as_ref() {
+            Some(repo) => match repo.insert_portfolio_snapshot(&row) {
+                Ok(()) => self.log_info(&tag, "📸 投资组合快照已创建"),
+                Err(e) => self.log_error(&tag, &format!("创建投资组合快照失败: {e}")),
+            },
+            None => self.log_error(&tag, "创建投资组合快照失败: SnapshotRepo 未注入"),
+        }
+    }
+
+    pub fn calculate_and_save_stats(&mut self) -> Result<(), String> {
+        if !self.stats_enabled {
+            return Ok(());
+        }
+        let stats = match self.ports.stats_provider.as_ref() {
+            Some(p) => p.calculate_stats(&self.experiment_id)?,
+            None => return Err("统计服务未注入".to_string()),
+        };
+        let repo = self
+            .ports
+            .experiment_repo
+            .as_ref()
+            .ok_or_else(|| "ExperimentRepo 未注入".to_string())?;
+        repo.update_stats(&self.experiment_id, &stats)
+            .map_err(|e| format!("保存统计数据失败: {e}"))?;
+        let tag = self.exp_tag();
+        self.log_info(&tag, "统计已保存");
+        Ok(())
+    }
+
+    pub fn check_and_calculate_stats(&mut self) {
+        if !self.stats_enabled || !(self.stats_interval > 0.0) {
+            return;
+        }
+        let now = self.now_ms();
+        if stats_check_due(
+            self.stats_enabled,
+            self.stats_interval,
+            self.last_stats_time,
+            now,
+        ) {
+            if let Err(e) = self.calculate_and_save_stats() {
+                let tag = self.exp_tag();
+                self.log_error(&tag, &format!("计算统计数据失败: {e}"));
+            }
+            self.last_stats_time = Some(now);
+        }
+    }
+
+    // ── timer helpers ──
+
+    pub fn schedule_engine_timeout(
+        &mut self,
+        delay_ms: f64,
+        token: &str,
+        kind: TimerKind,
+        task: EngineTaskKind,
+    ) -> TimerHandle {
+        let handle = self
+            .ports
+            .timer
+            .set_timeout(delay_ms, token.to_string(), kind);
+        self.engine_tasks.insert(handle, task);
+        handle
+    }
+
+    pub fn clear_engine_timer(&mut self, handle: TimerHandle) {
+        self.ports.timer.clear_timeout(handle);
+        self.engine_tasks.remove(&handle);
+    }
+
+    // ── initialization ──
+
+    fn resolve_strategy_pack(
+        &mut self,
+        experiment_cfg_json: &Value,
+    ) -> Result<crate::r#abstract::strategy_pack::ResolvedPackWithMode, EngineError> {
+        let cfg_js = JsVal::from_json_value(experiment_cfg_json);
+        let exp_id_js = JsVal::String(self.experiment_id.clone());
+        let resolved_at = self.now_iso();
+        let input = Gate0ConfigInput::from_config(&cfg_js);
+        let repo = self.ports.strategy_pack_repo.as_deref().ok_or_else(|| {
+            EngineError::new("StrategyPackRepo 未注入（策略包解析需要策略库读取端口）")
+        })?;
+        resolve_strategy_pack_with_gate0(&cfg_js, &exp_id_js, &resolved_at, repo, &input)
+            .map_err(|e| EngineError::new(e.message().to_string()))
+    }
+
+    /// `initialize(experimentOrId)` (§2.1).
+    pub fn initialize(&mut self, experiment: ExperimentInit<'_>) -> Result<(), EngineError> {
+        let row = match experiment {
+            ExperimentInit::Id(id) => {
+                let repo = self
+                    .ports
+                    .experiment_repo
+                    .as_deref()
+                    .ok_or_else(|| EngineError::new("实验加载失败: ExperimentRepo 未注入"))?;
+                match repo.load(id) {
+                    Ok(v) => v,
+                    Err(RepoError::NotFound) => {
+                        return Err(EngineError::new("实验加载失败: 未找到实验"))
+                    }
+                    Err(RepoError::Db(msg)) => {
+                        return Err(EngineError::new(format!("实验加载失败: {msg}")))
+                    }
+                }
+            }
+            ExperimentInit::Row(v) => v.clone(),
+        };
+        let entity = Experiment::from_database_format(&row, &*self.ports.ids, &*self.ports.clock);
+        self.experiment_id = entity.id.clone();
+        self.portfolio_id = format!("portfolio_{}", self.experiment_id);
+        self.experiment_config = entity.config.clone();
+        self.experiment_row = Some(row.clone());
+        self.experiment = Some(entity);
+        self.blockchain = match self.experiment_config.get("blockchain").and_then(|v| v.as_str()) {
+            Some(s) if !s.is_empty() => s.to_string(),
+            _ => match row.get("blockchain").and_then(|v| v.as_str()) {
+                Some(s) if !s.is_empty() => s.to_string(),
+                _ => "bsc".to_string(),
+            },
+        };
+        self.platforms = match &self.platform_override {
+            Some(p) => p.clone(),
+            None => experiment_platforms(&self.experiment_config)
+                .into_iter()
+                .map(|s| s.to_string())
+                .collect(),
+        };
+        self.event_recording_config = event_recording_config(Some(&self.engine_config));
+        let exp_cfg_snapshot = self.experiment_config.clone();
+        let resolved = self.resolve_strategy_pack(&exp_cfg_snapshot)?;
+        self.strategy_definition = resolved.definition.clone();
+        self.unified_gate_layer = resolved.mode == UnifiedV2Mode::Unified;
+        if let Some(modules) = self.strategy_definition.as_ref().map(|d| d.prop("modules")) {
+            self.act_front_gate_enabled =
+                !matches!(modules.prop("actFrontGate"), JsVal::Undefined | JsVal::Null);
+            self.factor_gate_enabled =
+                !matches!(modules.prop("factorCheck"), JsVal::Undefined | JsVal::Null);
+        }
+        let pack = resolved.pack;
+        self.strategy_resolved = pack.strategy_resolved.clone();
+        self.point_types = PointTypeRuntime {
+            point_type_active_by_id: pack.point_type_active_by_id.clone(),
+            point_type_disabled_legs: pack.point_type_disabled_legs.clone(),
+            point_type_card_quota: pack.point_type_card_quota.clone(),
+            sell_point_type_active_by_id: Some(pack.sell_point_type_active_by_id.clone()),
+            sell_point_type_policy_by_id: pack.sell_point_type_policy_by_id.clone(),
+        };
+        self.premise_enabled = pack.premise_enabled;
+        self.premise_by_type = pack.premise_by_type.clone();
+        self.premise_leg_ids = pack.premise_leg_ids.clone();
+        self.premise_fail_exit_active = pack.premise_fail_exit_active;
+
+        // `_initializeComponents()`
+        let initial_balance = parse_initial_balance(self.initial_balance, &row);
+        self.initial_balance = Some(initial_balance);
+        let mut cfg_map = Map::new();
+        cfg_map.insert("id".into(), Value::String(self.portfolio_id.clone()));
+        cfg_map.insert("blockchain".into(), Value::String(self.blockchain.clone()));
+        cfg_map.insert("initialCapital".into(), serde_json::json!(initial_balance));
+        let initial_dec = richer_core::decimal::Decimal::from_f64_with(
+            richer_core::decimal::DECIMAL20,
+            initial_balance,
+        );
+        self.portfolio_id = self
+            .portfolio_manager
+            .create_portfolio(
+                &initial_dec,
+                &Value::Object(cfg_map),
+                &*self.ports.ids,
+                &*self.ports.clock,
+            )
+            .map_err(EngineError::new)?;
+        self.round_summary = Some(RoundSummary::new(&self.experiment_id, &self.blockchain));
+        self.init_stats_config();
+
+        // `_initializeDataSources()`
+        self.initialize_data_sources(&pack)?;
+
+        self.status = EngineStatus::Stopped;
+        self.is_stopped = true;
+        self.initialized = true;
+        let tag = self.exp_tag();
+        self.log_info(&tag, "引擎初始化完成");
+        Ok(())
+    }
+
+    fn init_stats_config(&mut self) {
+        let stats = self
+            .experiment_config
+            .get("strategiesConfig")
+            .and_then(|s| s.get("stats"));
+        match stats.and_then(|s| s.as_object()) {
+            None => {
+                self.stats_interval = 1800000.0;
+                self.stats_enabled = true;
+            }
+            Some(obj) => {
+                let interval = match obj.get("interval") {
+                    Some(v) if !matches!(v, Value::Null | Value::Bool(false)) => {
+                        let n = crate::config::to_js_number(v);
+                        if n == 0.0 || n.is_nan() { 1800000.0 } else { n }
+                    }
+                    _ => 1800000.0,
+                };
+                self.stats_interval = interval;
+                self.stats_enabled = !matches!(obj.get("enabled"), Some(Value::Bool(false)));
+            }
+        }
+        let tag = self.exp_tag();
+        self.log_info(&tag, "统计配置已初始化");
+    }
+
+    fn initialize_data_sources(
+        &mut self,
+        pack: &ResolvedStrategyPack,
+    ) -> Result<(), EngineError> {
+        let platform = self
+            .experiment_config
+            .get("platform")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        if platform == "both" {
+            self.name = "Dual WSS Trading Engine (fourmeme+flap)".to_string();
+            let tag = self.exp_tag();
+            self.log_info(&tag, "双平台模式已启用: fourmeme + flap");
+        }
+        self.ws_merged = merged_ws_config(
+            &self.ports.base_root,
+            self.ws_section,
+            Some(&self.experiment_config),
+        );
+        self.ws = apply_ws_config(&self.ws_merged);
+        for key in retired_sell_debounce_keys(&self.experiment_config, self.ws_section) {
+            let tag = self.exp_tag();
+            self.log_warn(&tag, &format!("ws 卖腿去抖键 `{key}` 已退役（忽略）"));
+        }
+        self.buy_debouncer = TickDebouncer::new(
+            Some(self.ws.signal_debounce_ms),
+            Some(self.ws.signal_debounce_max_wait_ms),
+            DebounceMode::Real,
+        );
+        self.sell_confirm_debouncer = SellConfirmDebouncer::new(
+            Some(self.ws.signal_debounce_ms),
+            0.0,
+            self.ws.signal_debounce_max_wait_ms,
+            DebounceMode::Real,
+        );
+        let cooldown = if self.ws.buy_signal_cooldown_ms.is_finite() {
+            Some(self.ws.buy_signal_cooldown_ms)
+        } else {
+            None
+        };
+        let max_per = if self.ws.buy_signal_max_per_token.is_finite() {
+            Some(self.ws.buy_signal_max_per_token)
+        } else {
+            None
+        };
+        let cool_ticks = if self.ws.buy_signal_cooldown_ticks.is_finite() {
+            Some(self.ws.buy_signal_cooldown_ticks)
+        } else {
+            None
+        };
+        self.buy_signal_throttle = BuySignalThrottle::new(cooldown, max_per, cool_ticks);
+
+        let tag = self.exp_tag();
+        let policy_by_id_js = self.point_types.sell_policy_jsval();
+        let raw_cfg = self
+            .ws_merged
+            .get("factorSellFilter")
+            .map(JsVal::from_json_value);
+        let logs = self
+            .sell_gate_wrapper
+            .init(raw_cfg.as_ref(), &self.experiment_id, &policy_by_id_js)
+            .map_err(|e| EngineError::new(e.message))?;
+        for l in logs {
+            self.log_info(&tag, &l);
+        }
+
+        // observationSignals (in scope, default off; failure disables only this service)
+        self.observation_service = None;
+        if observation_enabled(&self.ws_merged) {
+            let result: Result<String, String> = (|| {
+                let cfg = ObservationConfig::from_ws_merged(&self.ws_merged)?;
+                let repo = self
+                    .ports
+                    .observation_repo
+                    .as_deref()
+                    .ok_or_else(|| "ObservationRepo 未注入".to_string())?;
+                let mut svc = ObservationSignalService::new(&self.experiment_id, cfg);
+                svc.init(repo)?;
+                let log = observation_enabled_log(svc.cfg());
+                self.observation_service = Some(svc);
+                Ok(log)
+            })();
+            match result {
+                Ok(log) => self.log_info(&tag, &log),
+                Err(e) => {
+                    let msg = observation_init_error_log(&e);
+                    self.log_error(&tag, &msg);
+                    self.observation_service = None;
+                }
+            }
+        }
+
+        self.token_pool = TokenPool::new(TokenPoolConfig::default());
+
+        // fresh wallet profiles injection (failure throws)
+        if let Some(loader) = self.ports.fresh_wallet_loader.as_ref() {
+            match loader.load_fresh_wallet_winrates() {
+                Ok(map) => {
+                    let pairs: Vec<(String, f64)> = map.into_iter().collect();
+                    self.ports.fa.set_fresh_wallet_profiles(Some(pairs));
+                }
+                Err(e) => {
+                    return Err(EngineError::new(format!(
+                        "新钱包画像集注入失败（freshWalletHoldPct 依赖）: {e}"
+                    )));
+                }
+            }
+        } else {
+            self.ports.fa.set_fresh_wallet_profiles(None);
+        }
+
+        if self.is_live() {
+            self.init_external_market_watcher()?;
+        }
+
+        // strategy engine assembly
+        let strategy_config =
+            build_strategy_config(pack).map_err(|e| EngineError::new(e.message().to_string()))?;
+        let buy_legs = assemble_buy_legs(&strategy_config);
+        let sell_legs = assemble_sell_legs(&strategy_config);
+        let now = self.now_ms();
+        let fa_keys: FactorKeySet =
+            FactorKeySet::from_strings(self.ports.fa.get_factor_keys(now).into_iter());
+        let available = get_available_factor_ids_from(&fa_keys);
+        let pre_buy = richer_strategy::strategy::pre_buy_baseline_key_set();
+        let gmgn = richer_strategy::strategy::gmgn_baseline_key_set();
+        let mut engine = StrategyEngine::new();
+        let mut all_legs = buy_legs.clone();
+        all_legs.extend(sell_legs.iter().cloned());
+        engine
+            .load_strategies(&all_legs, Some(&available), Some(&pre_buy), Some(&gmgn))
+            .map_err(|e| EngineError::new(e.message().to_string()))?;
+        self.strategy_engine = engine;
+        self.cumulative_loss_lock_pct =
+            crate::r#abstract::strategy_pack::cumulative_loss_lock_pct(&strategy_config);
+
+        // FA preFilter (default on)
+        if !matches!(self.ws_merged.get("faPreFilter"), Some(Value::Bool(false))) {
+            let mut ranges = Vec::new();
+            for leg in &buy_legs {
+                if let Some(cond) = leg.prop("condition").as_str() {
+                    if let Some(ar) = ConditionEvaluator::extract_buy_range_from_condition(
+                        richer_strategy::condition_evaluator::ConditionInput::Str(cond),
+                    ) {
+                        ranges.push(richer_fa::prefilter::AgeRange::from_number_bounds(
+                            ar.min_age_minutes.unwrap_or(f64::NEG_INFINITY),
+                            ar.max_age_minutes.unwrap_or(f64::INFINITY),
+                        ));
+                    }
+                }
+            }
+            if ranges.is_empty() {
+                self.log_info(&tag, "FA preFilter 开启但无可提取 age 区间（不启用）");
+            } else {
+                let msg = format!("FA preFilter 已启用（{} 个 age 区间）", ranges.len());
+                self.ports.fa.set_pre_filter(Some(ranges));
+                self.log_info(&tag, &msg);
+            }
+        }
+
+        self.buy_amount_cfg = BuyAmountConfig::from_experiment_config(&self.experiment_config);
+        self.trade_amount = parse_trade_amount(&self.experiment_config);
+        let card = parse_card_config(&self.experiment_config);
+        self.per_card_bnb = card.per_card_bnb;
+        self.cards_enabled = card.cards_enabled;
+        self.stop_loss = parse_stop_loss_config(&self.experiment_config);
+
+        let sell_jsv: Vec<JsVal> = self
+            .strategy_engine
+            .strategies()
+            .iter()
+            .filter(|s| s.is_sell())
+            .map(|s| JsVal::from_json_value(&s.to_fixture_json()))
+            .collect();
+        let stall_legs: Vec<JsVal> = sell_jsv
+            .iter()
+            .filter(|l| is_stall_sell_leg(Some(l)))
+            .cloned()
+            .collect();
+        self.sell_legs = sell_jsv;
+        self.sell_leg_scan_enabled = !self.sell_legs.is_empty();
+        self.stalled_sell_leg_scan_enabled = !stall_legs.is_empty();
+        let mut stalled_after = 45.0f64;
+        for leg in &stall_legs {
+            if let JsVal::Number(n) = leg.prop("stalledScanAfterSec") {
+                if n.is_finite() && n > 0.0 {
+                    stalled_after = n;
+                    break;
+                }
+            }
+        }
+        self.stalled_scan_after_sec = stalled_after;
+        let sell_scan_sec = self
+            .experiment_config
+            .get("sellScanIntervalSec")
+            .map(crate::config::to_js_number)
+            .filter(|n| n.is_finite() && *n > 0.0)
+            .unwrap_or(30.0);
+        self.holdings_scan_ms = self
+            .stop_loss
+            .scan_interval_ms
+            .unwrap_or(sell_scan_sec * 1000.0);
+        self.sell_leg_stall_ms = 60000.0;
+
+        let bc_raw = self
+            .strategy_definition
+            .as_ref()
+            .map(|d| d.prop("burstCooldown"));
+        self.burst_cooldown = match bc_raw {
+            Some(v) if v.js_truthy() => Some(parse_burst_cooldown_config(&v)),
+            _ => None,
+        };
+        if self.burst_cooldown.is_some() {
+            self.ports.fa.set_burst_crew_ring_enabled(true);
+        }
+
+        // 25-27 second-level drivers registered at initialize time (JS setInterval at init)
+        if self.stalled_sell_leg_scan_enabled {
+            self.register_interval("stalledSellLegs", 1000.0);
+        }
+        if self.burst_cooldown.is_some() {
+            self.register_interval("burstCooldown", 1000.0);
+        }
+        if self.premise_enabled {
+            self.register_interval("premiseExit", 1000.0);
+        }
+        // 30. virtual restart recovery (live recovery is M5-T7)
+        if !self.is_live() {
+            self.load_holdings_virtual();
+        }
+        Ok(())
+    }
+
+    // ── start / stop ──
+
+    pub fn start(&mut self) -> Result<(), EngineError> {
+        if !self.initialized {
+            return Err(EngineError::new("引擎未初始化，请先调用 initialize()"));
+        }
+        if self.status == EngineStatus::Running {
+            let tag = self.exp_tag();
+            self.log_warn(&tag, "引擎已在运行中");
+            return Ok(());
+        }
+        self.status = EngineStatus::Running;
+        self.is_stopped = false;
+        self.update_experiment_status("running");
+        let tag = self.exp_tag();
+        self.log_info(&tag, "引擎启动");
+        self.run_main_loop();
+        Ok(())
+    }
+
+    pub fn stop(&mut self) {
+        if self.is_stopped {
+            return;
+        }
+        let tag = self.exp_tag();
+        let handles: Vec<TimerHandle> = self.intervals.values().copied().collect();
+        for h in handles {
+            self.ports.timer.clear_timeout(h);
+            self.engine_tasks.remove(&h);
+        }
+        self.intervals.clear();
+        self.buy_debouncer
+            .clear_all_with_scheduler(&mut *self.ports.timer);
+        self.sell_confirm_debouncer
+            .clear_all_with_scheduler(&mut *self.ports.timer);
+        if let Some(w) = self.ports.event_writer.as_mut() {
+            if let Err(e) = w.stop() {
+                self.log_error(&tag, &format!("eventWriter 停止失败: {e}"));
+            }
+        }
+        if let Some(r) = self.ports.sender_resolver.as_mut() {
+            if let Err(e) = r.stop() {
+                self.log_error(&tag, &format!("senderResolver 停止失败: {e}"));
+            }
+        }
+        let mut collectors = std::mem::take(&mut self.ports.collectors);
+        for c in collectors.iter_mut() {
+            if let Err(e) = c.stop() {
+                let label = c.platform_label().to_string();
+                self.log_error(&tag, &format!("collector({label}) 停止失败: {e}"));
+            }
+        }
+        if let Some(w) = self.ports.external_watcher.as_mut() {
+            if let Err(e) = w.stop() {
+                self.log_error(&tag, &format!("外盘 watcher 停止失败: {e}"));
+            }
+        }
+        self.ports.external_watcher = None;
+        self.external_market_enabled = false;
+        self.external_managed_tokens.clear();
+        self.external_trailing_states.clear();
+        self.external_watch_info.clear();
+        self.external_alerted.clear();
+        self.buy_signal_throttle.clear();
+        self.is_stopped = true;
+        self.status = EngineStatus::Stopped;
+        self.log_info(&tag, "引擎停止 totalTrades=undefined");
+        self.create_portfolio_snapshot();
+        self.update_experiment_status("stopped");
+        let msg = format!(
+            "🛑 引擎已停止: 实验 {} metrics=factorsUpdated:{} debounceFired:{}",
+            self.experiment_id, self.metrics.factors_updated_count, self.metrics.debounce_fired
+        );
+        self.log_info(&tag, &msg);
+    }
+
+    pub fn get_stats(&mut self) -> Value {
+        let now = self.now_ms();
+        let mut engine = Map::new();
+        engine.insert(
+            "id".into(),
+            Value::String(self.ports.ids.engine_id("engine", now)),
+        );
+        engine.insert("mode".into(), Value::String(self.mode.as_str().to_string()));
+        engine.insert(
+            "status".into(),
+            Value::String(self.status.as_str().to_string()),
+        );
+        engine.insert("loopCount".into(), Value::from(self.loop_count));
+        engine.insert("isLive".into(), Value::Bool(self.is_live()));
+        engine.insert(
+            "walletAddress".into(),
+            if self.is_live() {
+                self.wallet_address
+                    .clone()
+                    .map(Value::String)
+                    .unwrap_or(Value::Null)
+            } else {
+                Value::Null
+            },
+        );
+        let bnb_usd = self.get_bnb_usd();
+        engine.insert(
+            "bnbUsd".into(),
+            if self.is_live() {
+                serde_json::json!(bnb_usd)
+            } else {
+                Value::Null
+            },
+        );
+        engine.insert(
+            "sellCooldown".into(),
+            if self.is_live() {
+                Value::from(self.sell_cooldown_until.len() as i64)
+            } else {
+                Value::from(0)
+            },
+        );
+        let mut metrics = Map::new();
+        metrics.insert(
+            "factorsUpdatedCount".into(),
+            Value::from(self.metrics.factors_updated_count),
+        );
+        metrics.insert(
+            "debounceFired".into(),
+            Value::from(self.metrics.debounce_fired),
+        );
+        metrics.insert(
+            "debounceSuppressed".into(),
+            Value::from(self.metrics.debounce_suppressed),
+        );
+        metrics.insert(
+            "buySignalThrottled".into(),
+            Value::from(self.metrics.buy_signal_throttled),
+        );
+        let collectors: Vec<Value> = self
+            .ports
+            .collectors
+            .iter()
+            .map(|c| {
+                let mut m = Map::new();
+                m.insert(
+                    "platform".into(),
+                    Value::String(c.platform_label().to_string()),
+                );
+                m.insert(
+                    "lastMessageAt".into(),
+                    c.get_last_message_at()
+                        .map(Value::from)
+                        .unwrap_or(Value::Null),
+                );
+                Value::Object(m)
+            })
+            .collect();
+        let mut root = Map::new();
+        root.insert("engine".into(), Value::Object(engine));
+        root.insert("metrics".into(), Value::Object(metrics));
+        root.insert("collectors".into(), Value::Array(collectors));
+        root.insert("senderResolver".into(), Value::Null);
+        root.insert("eventWriter".into(), Value::Null);
+        root.insert("factorAggregator".into(), Value::Null);
+        root.insert("tokenPool".into(), Value::Null);
+        root.insert(
+            "debouncePending".into(),
+            Value::from(self.buy_debouncer.size() as i64),
+        );
+        let sell_debounce = {
+            let mut m = Map::new();
+            m.insert(
+                "pending".into(),
+                Value::from(self.sell_confirm_debouncer.size() as i64),
+            );
+            let st = self.sell_confirm_debouncer.stats();
+            m.insert("fired".into(), Value::from(st.fired as i64));
+            m.insert("suppressed".into(), Value::from(st.suppressed as i64));
+            m.insert("forceFired".into(), Value::from(st.force_fired as i64));
+            m.insert("deduped".into(), Value::from(st.deduped as i64));
+            Value::Object(m)
+        };
+        root.insert("sellDebounce".into(), sell_debounce);
+        root.insert("buying".into(), Value::from(self.buying_tokens.len() as i64));
+        root.insert(
+            "selling".into(),
+            Value::from(self.selling_tokens.len() as i64),
+        );
+        root.insert(
+            "tokenLocks".into(),
+            Value::from(self.token_locks.len() as i64),
+        );
+        root.insert("wssDownFlagged".into(), Value::Bool(self.wss_down_flagged));
+        let balance = self.current_balance();
+        root.insert("balance".into(), serde_json::json!(balance));
+        Value::Object(root)
+    }
+}
+
+/// Initialization source: an experiment id or a preloaded experiment row.
+pub enum ExperimentInit<'a> {
+    Id(&'a str),
+    Row(&'a Value),
+}
+
+fn parse_burst_cooldown_config(raw: &JsVal) -> BurstCooldownConfig {
+    let defaults = BURST_COOLDOWN_DEFAULTS;
+    let num = |key: &str, fallback: f64| -> f64 {
+        match raw.prop(key) {
+            JsVal::Number(n) => n,
+            _ => fallback,
+        }
+    };
+    BurstCooldownConfig {
+        check1_sec: num("check1Sec", defaults.check1_sec),
+        check1_min_absorb_bnb: num("check1MinAbsorbBnb", defaults.check1_min_absorb_bnb),
+        check2_confirm_sec: num("check2ConfirmSec", defaults.check2_confirm_sec),
+        check2_sec: num("check2Sec", defaults.check2_sec),
+        check2_min_absorb_bnb: num("check2MinAbsorbBnb", defaults.check2_min_absorb_bnb),
+    }
+}
+
+fn token_core_jsval(
+    token: &PoolToken,
+    extra_before: Vec<(String, JsVal)>,
+    extra_after: Vec<(String, JsVal)>,
+) -> JsVal {
+    let mut entries: Vec<(String, JsVal)> = extra_before;
+    entries.extend(vec![
+        ("token".into(), JsVal::String(token.token.clone())),
+        (
+            "symbol".into(),
+            token
+                .symbol
+                .clone()
+                .map(JsVal::String)
+                .unwrap_or(JsVal::Null),
+        ),
+        (
+            "name".into(),
+            token.name.clone().map(JsVal::String).unwrap_or(JsVal::Null),
+        ),
+        ("chain".into(), JsVal::String(token.chain.clone())),
+        ("platform".into(), JsVal::String(token.platform.clone())),
+        ("createdAt".into(), JsVal::Number(token.created_at)),
+        (
+            "creatorAddress".into(),
+            token
+                .creator_address
+                .clone()
+                .map(JsVal::String)
+                .unwrap_or(JsVal::Null),
+        ),
+    ]);
+    if let Some(bt) = token.buy_time {
+        entries.push(("buyTime".into(), JsVal::Number(bt)));
+    }
+    if let Some(bp) = token.buy_price {
+        entries.push(("buyPrice".into(), JsVal::Number(bp)));
+    }
+    entries.push(("status".into(), JsVal::String(token.status.clone())));
+    entries.extend(extra_after);
+    JsVal::object_from(entries)
+}
+
+// Shared helper exports used by sibling modules.
+
+pub fn factor_map_to_jsval(map: &FactorMap) -> JsVal {
+    let results = adapter_for_frame(map);
+    factor_results_to_jsval(&results)
+}
+
+pub fn factor_results_to_jsval(results: &FactorResults) -> JsVal {
+    match results {
+        FactorResults::Object(obj) => JsVal::object_from(
+            obj.iter()
+                .map(|(k, v)| (k.clone(), JsVal::from_js_value(v)))
+                .collect(),
+        ),
+        FactorResults::Map(entries) => JsVal::object_from(
+            entries
+                .iter()
+                .map(|(k, v)| {
+                    (
+                        JsVal::from_js_value(k).js_to_string(),
+                        JsVal::from_js_value(v),
+                    )
+                })
+                .collect(),
+        ),
+        FactorResults::Null => JsVal::Null,
+        FactorResults::Undefined => JsVal::Undefined,
+        FactorResults::Other(v) => JsVal::from_js_value(v),
+    }
+}
+
+/// Convert a JsVal into DB-safe JSON (JS `JSON.stringify` semantics: object
+/// properties with `undefined` omitted, non-finite numbers → null).
+pub fn jsval_to_json(v: &JsVal) -> Value {
+    match v {
+        JsVal::Undefined => Value::Null,
+        JsVal::Null => Value::Null,
+        JsVal::Bool(b) => Value::Bool(*b),
+        JsVal::Number(n) => {
+            if n.is_finite() {
+                serde_json::Number::from_f64(*n)
+                    .map(Value::Number)
+                    .unwrap_or(Value::Null)
+            } else {
+                Value::Null
+            }
+        }
+        JsVal::String(s) => Value::String(s.clone()),
+        JsVal::Array(items) => Value::Array(items.iter().map(jsval_to_json).collect()),
+        JsVal::Object(entries) => {
+            let mut m = Map::new();
+            for (k, v) in entries.iter() {
+                if matches!(v, JsVal::Undefined) {
+                    continue;
+                }
+                m.insert(k.clone(), jsval_to_json(v));
+            }
+            Value::Object(m)
+        }
+    }
+}
+
+/// `buildFactorValuesForTimeSeries(factorResults)` — full FA snapshot pass-through
+/// (`undefined` properties omitted, explicit nulls preserved).
+pub fn build_factor_values_for_time_series(factors: &JsVal) -> Value {
+    match factors {
+        JsVal::Object(_) => jsval_to_json(factors),
+        _ => Value::Object(Map::new()),
+    }
+}
+
+pub fn pool_token_to_json(token: &PoolToken) -> Value {
+    token.to_json()
+}
+
+pub fn current_holdings_lower(engine: &AbstractEngine) -> IndexSet<String> {
+    engine
+        .get_all_holdings()
+        .into_iter()
+        .map(|h| h.token_address.to_lowercase())
+        .collect()
+}
+
+/// Build a `BuyState` input for FA at fill.
+pub fn make_buy_state(
+    buy_price_bnb: Option<f64>,
+    buy_price_usd: Option<f64>,
+    buy_time_ms: Option<f64>,
+    buy_signal_at_ms: Option<f64>,
+    buy_executed_price_bnb: Option<f64>,
+) -> BuyState {
+    BuyState {
+        buy_price_bnb,
+        buy_price_usd,
+        buy_time: buy_time_ms,
+        buy_signal_at: buy_signal_at_ms,
+        buy_executed_price_bnb,
+    }
+}
+
+/// Expose `pool_token_to_jsval` (full token view used by sell/gate paths).
+pub fn pool_token_to_jsval(token: &PoolToken) -> JsVal {
+    let completed: Vec<JsVal> = token
+        .completed_pairs
+        .iter()
+        .map(|p| JsVal::from_json_value(&p.to_json()))
+        .collect();
+    let execs: Vec<(String, JsVal)> = token
+        .strategy_executions
+        .iter()
+        .map(|(id, ex)| {
+            (
+                id.clone(),
+                JsVal::object_pairs([
+                    ("count", JsVal::Number(ex.count as f64)),
+                    (
+                        "lastExecuted",
+                        ex.last_executed
+                            .map(JsVal::Number)
+                            .unwrap_or(JsVal::Undefined),
+                    ),
+                ]),
+            )
+        })
+        .collect();
+    let core = token_core_jsval(
+        token,
+        Vec::new(),
+        vec![
+            ("completedPairs".into(), JsVal::array(completed)),
+            ("strategyExecutions".into(), JsVal::object_from(execs)),
+        ],
+    );
+    core
+}
+
+/// Map parser helper used by external market tests.
+pub fn parse_external_cfg(ws: &Value) -> Result<ExternalMarketConfig, String> {
+    parse_external_market_config(ws)
+}
+
+/// Unused HashSet import guard for trait object helpers.
+pub fn set_is_string_set(_s: &HashSet<String>) {}

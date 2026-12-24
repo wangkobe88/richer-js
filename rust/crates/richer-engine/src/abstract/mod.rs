@@ -12,10 +12,20 @@
 //! `recover`, `manual`, `external`, `live`, `virtual`, `intervals`, `latency`) are staged
 //! in later M5 slices.
 
+pub mod buy_path;
+pub mod external;
+pub mod fp_retry;
 pub mod gate_orchestrator;
 pub mod hard_exit;
+pub mod intervals;
+pub mod lifecycle;
 pub mod live;
 pub mod premise;
+pub mod recover;
+pub mod scans;
 pub mod sell_gate_wrapper;
+pub mod sell_path;
+pub mod signals;
 pub mod status;
 pub mod strategy_pack;
+pub mod r#virtual;
