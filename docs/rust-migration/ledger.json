@@ -2,7 +2,7 @@
  "schemaVersion": 1,
  "baselineCommit": "093732b3",
  "baselineTag": "rust-migration-base-20261224",
- "updatedAt": "2026-12-24T06:56:05.662Z",
+ "updatedAt": "2026-12-24T08:36:10.514300+00:00",
  "owner": "rm-pm",
  "gates": {
   "M0": "approved-2026-12-24",
@@ -16,25 +16,27 @@
  },
  "crates": {
   "richer-core": {
-   "status": "M0-done",
-   "tests": "cargo test -p richer-core (11 passed)"
+   "status": "M1 core leaves PASS",
+   "tests": "cargo test -p richer-core (108 unit + fixtures all green)"
   },
   "richer-supabase": {
    "status": "M0-done",
    "tests": "cargo test -p richer-supabase (4 passed)"
   },
   "richer-cli": {
-   "status": "M0-skeleton",
-   "tests": "cargo test -p richer-cli (1 passed)"
+   "status": "M1 parity CLI ready",
+   "tests": "cargo test -p richer-cli (6 passed)"
   },
   "richer-config": {
    "status": "M0-skeleton"
   },
   "richer-strategy": {
-   "status": "M0-skeleton"
+   "status": "M1-T1/T2 PASS",
+   "tests": "cargo test -p richer-strategy (82 passed) + -p richer-cli (6 passed)"
   },
   "richer-fa": {
-   "status": "M0-skeleton"
+   "status": "M1-T4a PASS; T4b-T4i in progress",
+   "tests": "cargo test -p richer-fa (27 fixtures/2964 ops 0 diff + 21 unit)"
   },
   "richer-analysis": {
    "status": "M0-skeleton"
@@ -60,9 +62,9 @@
     "src/strategies/ConditionEvaluator.js"
    ],
    "milestone": "M1",
-   "status": "pending",
-   "spec": null,
-   "owner": null
+   "status": "PASS (QA 2026-12-24)",
+   "spec": "docs/rust-migration/specs/richer-strategy/condition-evaluator.md",
+   "owner": "rm-rust-dev"
   },
   {
    "id": "strategy.engine-legs",
@@ -71,9 +73,9 @@
     "src/strategies/StrategyEngine.js"
    ],
    "milestone": "M1",
-   "status": "pending",
-   "spec": null,
-   "owner": null
+   "status": "PASS (QA 2026-12-24)",
+   "spec": "docs/rust-migration/specs/richer-strategy/strategy-engine-legs.md",
+   "owner": "rm-rust-dev"
   },
   {
    "id": "core.pure-modules",
@@ -84,9 +86,9 @@
     "src/trading-engine/core/replay-yield.js"
    ],
    "milestone": "M1",
-   "status": "pending",
-   "spec": null,
-   "owner": null
+   "status": "PASS (QA 2026-12-24)",
+   "spec": "docs/rust-migration/specs/richer-core/core-pure-modules.md",
+   "owner": "rm-rust-dev"
   },
   {
    "id": "fa.factor-aggregator",
@@ -95,9 +97,9 @@
     "src/services/FourMemeFactorAggregator.js"
    ],
    "milestone": "M1",
-   "status": "pending",
-   "spec": null,
-   "owner": null
+   "status": "in-progress (T4a PASS QA 2026-12-24; T4b-T4i in progress)",
+   "spec": "docs/rust-migration/specs/richer-fa/factor-aggregator-plan.md",
+   "owner": "rm-rust-dev"
   },
   {
    "id": "analysis.point-type-router",
@@ -255,8 +257,10 @@
    "crate": "richer-core",
    "js": [],
    "milestone": "M1",
-   "status": "spec-pending",
-   "note": "ECMAScript String(number)/toFixed/Math.round/parseFloat 语义根"
+   "status": "PASS (QA 2026-12-24)",
+   "note": "ECMAScript String(number)/toFixed/Math.round/parseFloat 语义根",
+   "spec": "docs/rust-migration/specs/richer-core/js-numeric.md",
+   "owner": "rm-rust-dev"
   },
   {
    "id": "core.launch-price",
@@ -265,7 +269,9 @@
     "src/market-analysis/launch-price.js"
    ],
    "milestone": "M1",
-   "status": "spec-pending"
+   "status": "PASS (QA 2026-12-24)",
+   "spec": "docs/rust-migration/specs/richer-core/launch-price.md",
+   "owner": "rm-rust-dev"
   },
   {
    "id": "core.fa-shared-leaves",
@@ -282,8 +288,10 @@
     "src/market-analysis/buy-point-snapshot.js#detectSwings"
    ],
    "milestone": "M1",
-   "status": "spec-pending",
-   "note": "共享纯叶子下沉 core（按依赖裁定 §3）"
+   "status": "PASS (QA 2026-12-24)",
+   "note": "共享纯叶子下沉 core（按依赖裁定 §3）",
+   "spec": "docs/rust-migration/specs/richer-core/fa-shared-constants.md; fa-pure-monitors.md",
+   "owner": "rm-rust-dev"
   },
   {
    "id": "strategy.sell-point-type-router",
