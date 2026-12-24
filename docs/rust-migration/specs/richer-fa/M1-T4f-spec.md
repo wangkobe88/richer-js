@@ -139,7 +139,7 @@ EOF
 | 持仓查询 | `getHolderFactors` 5147–5153、`getOpenPositions` 5155–5161 | — |
 | burst 承接冷盘 API | `setBurstCrewRingEnabled` 4503–4505（T4a 存值）、`armBurstCooldown` 4514–4520、`getBurstCooldownView` 4526–4530、`clearBurstCooldown` 4533–4536 | — |
 | 写点（processTick 价格段） | `_nbCumBnb` 2491–2497；持仓峰/mcap40/最高持有人/pending peakAny 2748–2771；slam 直推 2781–2783；pending peakRel 3025–3027 | — |
-| 写点（钱包段） | `_firstBlockBuyerBnb` 3696–3699；`_walletEvents` 3766–3772；`_bcRing` 3777–3781；`_fbExitAt` 3798–3815（紧跟 `_roundTripNoteTick` 3795） | — |
+| 写点（钱包段） | `_firstBlockBuyerBnb` 3696–3699；`_bcRing` 3777–3781；`_fbExitAt` 3798–3815（紧跟 `_roundTripNoteTick` 3795）；`_walletEvents` 3766–3772 由 **T4b** `wallet.rs` 实现（Lead 签，T4f 只读不重复写） | — |
 | 写点（applyWalletTick） | slam defer 4414–4416 | — |
 | 写点（T4e `_roundTripNoteTick` 内） | `_pwRtWaveGroups` / `_pwRtWaveMax` 3621–3638 | — |
 | 读点 | `_buildFactorMap`：preFilter 持仓豁免 9782；`peakProfitPct` 推进 9803–9809；无仓 `positionFactors` 默认 9812–9852；最新仓选择 9853–9856；`entryPremiseFailed` 10588–10592；36 键映射 10633–10682 / 10959–10982 / 11642–11650 | — |
@@ -152,7 +152,7 @@ EOF
 | T4a（已实现） | `_createEmptyState` 骨架/字段预留、`registerToken`、`setBurstCrewRingEnabled` 布尔存值、`processTick`/`_applyWalletAggregation` 骨架与钩子位、`_buildFactorMap` 字面量框架、`preFilter`/`shouldSkipTickBuild`（含 `_positions.size===0` 判定）、`pruneStaleTokens`（`_positions.size>0` 持仓保护） | 本片在 T4a 预留槽位填实现；不重写 T4a 骨架；state 字段占位（`_positions: Vec<()>` 等）由本片替换为强类型 |
 | T4b | `_activityEvents` 写点（钱包段）、`_pruneActivityEvents`；`risePct5m/riseVel5m` 只读 `_positions` | 本片 `markEntryActivity` 只读 `_activityEvents`；本片不改 T4b 写点 |
 | T4c | `fallLeg*AfterEntry` 只读最新仓 `buySignalAt/buyTime/buyPriceBnb`；`_relPriceBnb` 写点 | 本片提供 `_positions/_lastPositionKey` 与 `_positionFactors`；T4c 只读；T4c spec 已把 `tokenAgeAtMcap40Sec` 写点让给本片 |
-| T4d | 钱包聚合（`_walletNetTokens`、famous 计数 `_famousNearLaunchBuys/_famousNearLaunchBuyBnb/_famousLaunchZoneBuyBnb/_famousLaunchZoneSellBnb`、`_firstBigBuyer`、名单等） | 本片 `setBuyState` 只快照 famous 计数锚；`_fbExitWatch` 只读 `_walletNetTokens` |
+| T4d | 钱包聚合（`_walletNetTokens`、famous 计数 `_famousNearLaunchBuys/_famousNearLaunchBuyBnb/_famousLaunchZoneBuyBnb/_famousLaunchZoneSellBnb`、名单等；`_firstBigBuyer` 写点归 T4b） | 本片 `setBuyState` 只快照 famous 计数锚；`_fbExitWatch` 只读 `_walletNetTokens` |
 | T4e | `_trackEntrySmallSellBundle`（写 `_entrySmallSellBlocks/_entrySmallSellBundleCandidateBlocks/_walletFirstBuyBlock`）、`_noteSameBlockEqBnbPair`（写 `_sbEqBnbPairCount`）、`_roundTripNoteTick`（写 `_rtWalletBuyTok/_rtWalletSellTok` 与 `_pwRtWave*`）、`_trackEqualBundleBuy`/`_settleEqualBundleBlock`（写 `_maxEqualBundleWallets`）、`rtApproxEq/rtAmountKey` | **Lead 已裁定（闭合）**：`_entrySmallSellBundleFactors` reader 仅 T4f 实现；T4e 只维护三个写状态字段（`_trackEntrySmallSellBundle`）。`_roundTripNoteTick` 属 T4e，写 T4f pos 字段 `_pwRtWaveGroups/_pwRtWaveMax` 必须经 T4f 导出的 helper `note_post_fill_rt_wave(state, tick, walletAddr, ownOrd, ord)` 或逐字同式（语义等价、单字段源、不得双份字段/语义；见 §1.4 #3/§5.10）。`rtApproxEq` 唯一 owner=T4e，T4f `_fbExitAt` 调用同一实现（§1.4 #14） |
 | T4g | `_updateDipState`、`_noteMmShape*`、`_noteOrganicShapeState`、EPR、峰后、市场截面 | 本片不碰；其读点不写 `_positions` |
 | T4h | 注入投影（cheat/narrative/issuer/gmgnEntry/FP/preCharge） | 本片无投影键；`entryPremiseFailed` 是状态现算键，不属注入投影 |
@@ -163,7 +163,7 @@ EOF
 1. **T4f 范围补全 burst API**：plan §6 T4f 范围行未列 `armBurstCooldown/getBurstCooldownView/clearBurstCooldown/setBurstCrewRingEnabled/_bcRing/_bcArm`，但 plan §4.F5 与本片键列表明确列 `burstCooldown` `_bcRing/_bcArm` 与引擎 `buildBurstCooldownView`；T4a spec §1.3/§3.3.1/§6 也把 `_bcRing/_bcArm` 写点与本片 API 划给 T4f。**本 spec 纳入 T4f**（`setBurstCrewRingEnabled` 本身沿用 T4a 已实现的布尔存值）。纯函数 `locateBurstCrew/buildBurstCooldownView/evaluateBurstCooldown` 已在 `fa-pure-monitors.md` §3 归属 **`richer_core::fa_pure_monitors`**，本片不重复迁移函数，只做 FA 状态/API 接线（Rust 模块名实测：`rust/crates/richer-core/src/fa_pure_monitors.rs`）。
 2. **`_entrySmallSellBundleFactors` 归属（Lead 已裁定，闭合）**：**T4f 拥有 reader `_entrySmallSellBundleFactors`（9025–9056）与两键发射；T4e 拥有 writer `_trackEntrySmallSellBundle`（8808–8871）与状态字段维护**。T4e spec 中的旧「T4f 实现或调用 T4e 共享 helper」表述按本裁定同步为「reader 仅 T4f；T4e 只写三字段」；T4f 独立 fixture 用 `patchTokenState` 种三字段覆盖读者全分支。
 3. **`_roundTripNoteTick` 写 T4f pos 字段（Lead 已裁定，闭合）**：`_roundTripNoteTick` 属 T4e；其中 3621–3638 写 `pos._pwRtWaveGroups/_pwRtWaveMax`（T4f pos 字段）**必须经 T4f 导出的 helper `note_post_fill_rt_wave(state, tick, walletAddr, ownOrd, ord)` 或逐字同式**（语义等价、单字段源、不得双份字段/语义；字段结构以本 spec §3.3 为准）。T4e spec 中「T4e 需实现同一函数」同步为「调用 T4f helper 或逐字同式」。
-4. **`_firstBlockBuyerBnb` / `_fbExitAt` / `_walletEvents` / `_bcRing` 钱包段钩子（已定）**：T4a spec §6 把槽位 4/10/11/13 标 `[hook→T4f]`；T4f 提供四个钩子函数并在 T4a `_applyWalletAggregation` 的 JS 原位置（3696/3766/3777/3798）调用；`_fbExitAt` 槽位严格在 T4e `_roundTripNoteTick`（3795）之后。plan §4.F5 写「首块买单累计（≥0.1）」措辞易误为累计带阈值：实际 3696–3699 **累计所有首块买单（`bnbAmount>0`、wallet 真值）不设门槛**；`0.1` 只在 `setBuyState` 构造 `_fbExitWatch` 时作资格线（`b >= 0.1`）。
+4. **`_firstBlockBuyerBnb` / `_fbExitAt` / `_walletEvents` / `_bcRing` 钱包段钩子（已定）**：T4a spec §6 把槽位 4/10/11/13 标 `[hook→T4f]`；T4f 提供 `_firstBlockBuyerBnb`/`_bcRing`/`_fbExitAt` 三个钩子（`_walletEvents` 槽位 3766–3772 归 T4b `wallet.rs`，Lead 签，T4f 不重复写）并在 T4a `_applyWalletAggregation` 的 JS 原位置（3696/3777/3798）调用；`_fbExitAt` 槽位严格在 T4e `_roundTripNoteTick`（3795）之后。plan §4.F5 写「首块买单累计（≥0.1）」措辞易误为累计带阈值：实际 3696–3699 **累计所有首块买单（`bnbAmount>0`、wallet 真值）不设门槛**；`0.1` 只在 `setBuyState` 构造 `_fbExitWatch` 时作资格线（`b >= 0.1`）。
 5. **`markEntryActivity` 上下界是双闭**：plan §4.F5 写 as-of 「严格上下界」；JS 实际 `e.ts >= asOfMs - 30000 && e.ts <= asOfMs`（两端闭；实测 §0.2 `asOf=T0+45000` 同时含 `T0+15000` 与 `T0+45000`）。本 spec 按 JS 双闭。
 6. **`getSlamNoCoverExit(token, nowMs)` 的 `nowMs` 未使用**：函数体不读 `nowMs`（JS 4987–5062 只在签名出现）；「as-of」由环内最后事件判定（`hit` 必须等于排序后最后事件的 `(ts,bn,li)`）。实测同一状态传入 `T0+7000` 与 `T0+999999` 返回相同对象。本 spec 要求保留签名但不参与计算。
 7. **`tokenAgeAtMcap40Sec` 写点在价格段**：JS 有两个写点：(a) `setBuyState` 入场初始化（4849–4851）；(b) `processTick` accepted 价格循环内（2758–2761，在 T4c `_pushPriceSeriesPoint` 2772 之前）。T4c spec §1.3 已把该键/写点归 T4f；T4a/T4c 的 Rust `process_tick.rs` 须在 Step 32 accepted 分支内（更新 `highest_price_bnb` 后、任何 T4c price-series push 前）插入本片 hook。
@@ -275,7 +275,7 @@ T4a `FaTick` 现有字段（`token_address/timestamp/trade_type/trader_address/s
 | `_maxEqualBundleWallets` | `setBuyState` 置 0；`_positionFactors` 读（`\|\|0`） | T4e 维护（`_settleEqualBundleBlock`） |
 | `_bundleCountingSince` | `setBuyState` 若 `== null` 置 `pos.buyTime \|\| now`；`revertEntryAnchors` 置 null | T4e 维护/读；Rust 类型 `Option<TimeMs>`（`TimeMs=f64`，不截断小数；T4a 当前占位 `Option<i64>` 按 Lead 接口补丁改 `Option<TimeMs>`，无整数回退） |
 | `_entryBundleBuyClusters` / `_entryBundlePairMinGapSec` / `_bundleClusterTs` | `setBuyState` 不动；`revertEntryAnchors` 清 null/0/null | T4e 维护/读 |
-| `_walletEvents` | 钱包段钩子 3766–3772 push+裁剪（按 `quietExitActiveWinMs`） | 写点 T4f 钩子；T4b `_snapshotQuietExit` 读 |
+| `_walletEvents` | 钱包段 3766–3772 push+裁剪（按 `quietExitActiveWinMs`） | **写点 T4b**（Lead 签，`wallet.rs` 已实现）；T4f 只读/不重复写；T4b `_snapshotQuietExit` 读 |
 | `_walletNetTokens` | `setBuyState` 读（watch 资格）；钱包段主写 | T4a/T4d |
 | `_activityEvents` | `markEntryActivity` 读 | T4b 写 |
 | `_rtWalletBuyTok` / `_rtWalletSellTok` | `_fbExitAt` 钩子读 | T4e `_roundTripNoteTick` 写 |
@@ -897,7 +897,7 @@ if (_pend && priceBnb > _pend.peakAnyBnb) { _pend.peakAnyBnb = priceBnb; _pend.p
 |---|---|---|---|
 | 步 9 | 2491–2497 | `_nbCumBnb` 累计（§5.8） | 在钱包段/价格追踪之前；直推与 defer 都执行；依赖 `state._positions` 已存在 |
 | 步 31 钱包段槽 4 | 3696–3699 | `_firstBlockBuyerBnb` 累计 | 仅非 defer 在此执行；defer 在 `applyWalletTick` 执行 |
-| 步 31 钱包段槽 10 | 3766–3772 | `_walletEvents` push+裁剪 | `walletAddr && bnbAmount>0`；cut=`tick.timestamp - fp.quietExitActiveWinMs`；头部 `< cut` 剔除（`<` 严格） |
+| 步 31 钱包段槽 10 | 3766–3772 | `_walletEvents` push+裁剪（**归 T4b 实现**，T4f 不重复写） | `walletAddr && bnbAmount>0`；cut=`tick.timestamp - fp.quietExitActiveWinMs`；头部 `< cut` 剔除（`<` 严格） |
 | 步 31 钱包段槽 11 | 3774–3782 | `_bcRing` push（`_bcRingEnabled`） | 见 §5.13 |
 | 步 31 钱包段槽 13 | 3798–3815 | `_fbExitAt` 锁存 | **严格在 T4e `_roundTripNoteTick`（3795）之后**；在 `tokenAmount>0` 分支内 |
 | 步 32 accepted 块 | 2748–2771 | 持仓峰 / `mcap40` / `highestHoldersSinceBuy` / pending peakAny | 在 `_pushPriceSeriesPoint`（2772，T4c）之前；在 `state.currentPriceBnb` 更新后 |
@@ -910,7 +910,7 @@ if (_pend && priceBnb > _pend.peakAnyBnb) { _pend.peakAnyBnb = priceBnb; _pend.p
 ### 6.2 `applyWalletTick`（T4a 已有骨架 4372–4446）中的 T4f 槽位
 
 - 进入时无 state 已 `throw WalletTickWithoutState`（T4a），T4f 不改。
-- 调 `_applyWalletAggregation`（其中执行钱包段槽 4/10/11/13；即 `_firstBlockBuyerBnb/_walletEvents/_bcRing/_fbExitAt`）。
+- 调 `_applyWalletAggregation`（其中执行钱包段槽 4/10/11/13；槽 10 `_walletEvents` 归 T4b，T4f 提供槽 4/11/13 即 `_firstBlockBuyerBnb/_bcRing/_fbExitAt`）。
 - **之后**（4414–4416）调 `_noteSlamEvent(..., tick.price_accepted === true && priceBnb > 0 ? priceBnb : null)`。
 - 再按 `opts.emitFactors !== false` 调 `_buildFactorMap(state, tick.timestamp)`（4420）并 emit；emit 的 `now` 是该 deferred tick 自己的 `timestamp`（不是最新 now；乱序回推时 as-of 键与最终 build 可不同；T4b §2.5 已记）。
 - slam / T4f 钩子均在 `_buildFactorMap` 之前完成；`_buildFactorMap` 内 peakProfitPct 推进对 apply 时的 state 生效。
@@ -920,7 +920,7 @@ if (_pend && priceBnb > _pend.peakAnyBnb) { _pend.peakAnyBnb = priceBnb; _pend.p
 | 键 / 状态 | 直推 vs defer（同 tick 序列、同序 apply） | 原因 / JS 行 |
 |---|---|---|
 | `_nbCumBnb` / `getPostFillBuyStats` | ≡（价格段双方都执行） | 2491–2497 |
-| `_firstBlockBuyerBnb` / `_walletEvents` / `_bcRing` / `_fbExitAt` | ≡（给定 apply 顺序相同；乱序回推时 `_fbExitAt` 依赖钱包事件到达序、`_walletEvents` 头部裁剪可留乱序旧行，见 T4b） | 3696/3766/3777/3798 |
+| `_firstBlockBuyerBnb` / `_bcRing` / `_fbExitAt`（T4f）；`_walletEvents`（T4b，Lead 签） | ≡（给定 apply 顺序相同；乱序回推时 `_fbExitAt` 依赖钱包事件到达序、`_walletEvents` 头部裁剪可留乱序旧行，见 T4b） | 3696/3777/3798（T4f）；3766–3772（T4b） |
 | `_pwRtWave*` / `getPostFillRtWaveStats` | ≡（wallet 段 `_roundTripNoteTick` 同源；注意 `tick.vt`/`tick.timestamp` 须同传；`_roundTripNoteTick` 属 T4e） | 3621–3638 |
 | `_slamRing` / `getSlamNoCoverExit` | `price_accepted===true` 且价格有效时 ≡；**若 defer tick 缺 `price_accepted`/为 false**，defer `p=null`、direct `p=priceBnb`（`t.p` 缺失可改写 lastRel/drop 判定） | 2782 vs 4415–4416 |
 | `highestHolderCountSinceLastBuy` / `holderDrawdown*` | **可不同**：direct 价格段在钱包段后看到本 tick holderCount；defer 价格段在 apply 前看到旧 holderCount，apply 不回补（直到下一 accepted tick） | 2748–2766 vs Step 31/32 顺序；§0.2 实测 |

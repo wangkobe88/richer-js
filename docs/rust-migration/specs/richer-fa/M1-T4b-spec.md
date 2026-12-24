@@ -154,10 +154,10 @@ T4a spec §5/§6 原把下列槽位标为 `[hook→T4c]`/`[hook→T4c/e]` 或 T4
 7. processTick 步 41 的 T4b 部分（L3178–3198）：`_lastTickGapSec`/`_maxTickGapSec`/`_maxTickGapAfter20TradesSec`/`_lastLongTickGapEndAt` —— **T4b 写**（`lastTickAt = Math.max` 更新本体 T4a）。
 8. processTick 步 42（L3206–3220）：足额水位累计（`_recentCumBnb/_recentCumStartTs` + `lastSubstantialTickAt`）—— **T4b 写**。
 9. wallet 段 L4081–4128：`_activityEvents`、`_blkFlow`、`_actBlockTs`、`_walletFirstSeenTs` 的**写入点**与 `_pruneActivityEvents` **调用点** —— **T4b 写/调**；`_pruneActivityEvents` **函数本体归 T4a**（`state.rs:383`，不另写第二份，见 §5.3/Q11）。
-10. 构建期读取辅助：§1.2 全列；其中 `_snapshotQuietExit` 依赖 T4f 的 `_walletEvents` 写入与 T4d/T4f 的 `_firstBigBuyer` 写入；T4b 只负责 quiet 定格调用与快照函数，不另行实现这些写点（见 §5.7）。
+10. 构建期读取辅助：§1.2 全列；其中 `_snapshotQuietExit` 依赖 `_walletEvents` 与 `_firstBigBuyer` 写入；**Lead 2026-12-24 签：`_walletEvents`/`_firstBigBuyer` 两写点均归 T4b（Rust `wallet.rs` 已实现；T4d/T4f 只读复用，禁止重复写）**；T4b 负责写点 + quiet 定格调用与快照函数（见 §5.7）。
 11. T4b 键 `risePct5m`/`riseVel5m` 依赖 `_positions`/`_lastPositionKey`（读 `pos.buyTime`）：**T4b 实现最小种子读取**（Rust `state.rs` 把 `_positions: Vec<()>` 换为 `IndexMap<String, PositionSeed>`，`PositionSeed` 至少带 `buyTime: Option<i64>`；T4f 后续扩展字段不改编码形状），fixture 经 `patchTokenState` 种 `_positions/_lastPositionKey` 验非 null（§8.1/§8.6 Q4），**不再延后**。
 12. T4b 键 `priceBackToAlmostLaunch` 依赖 T4c 的 `currentVsLaunchPct` 与模块级锚：**T4b 实现锚 API**（`markCheatGateEvaluated`/`getCheatGatePriceAnchor`/`clearCheatGatePriceAnchor`）与纯 helper `compute_price_back_to_almost_launch(vs_launch, token, anchors) -> Option<i64>`（内部锚 `minVsLaunch: Option<f64>`；T4h 接线 full build 时复用）；T4b 验收=无锚 null（真实 JS build）+ 锚 API 契约（真实 JS static）+ helper 真值表（Rust 单测，固定 JS 表达式期望）；完整 build 级 0/1 与 `currentVsLaunchPct` 接线在 T4h 集成 fixture 验收（§5.15/§8.6 Q2，**不再延后**）；R1/R2 后无“T4h 归属 API”旧句。
-13. **跨切片只读契约**：T4c 只读/复用 `_relPriceTrend`、`_relPriceTrendLastPruned` 与 T4b 动量纯函数（不重写）；T4e 只读自己的 `_blkCur*`（不写 T4b 块链）；T4a 只提供 `_tradedBlockPrices` 链与 `_pruneRecentTicks/_pruneActivityEvents` 本体；T4d/T4f 只提供 `_walletEvents`/`_firstBigBuyer`/`_positions` 生产写点（T4b 种子除外）。
+13. **跨切片只读契约**：T4c 只读/复用 `_relPriceTrend`、`_relPriceTrendLastPruned` 与 T4b 动量纯函数（不重写）；T4e 只读自己的 `_blkCur*`（不写 T4b 块链）；T4a 只提供 `_tradedBlockPrices` 链与 `_pruneRecentTicks/_pruneActivityEvents` 本体；`_walletEvents`/`_firstBigBuyer` 写点归 T4b（Lead 签）；`_positions` 生产写点归 T4f；T4d/T4f 不复写 `_walletEvents`/`_firstBigBuyer`。
 
 ### 1.4 plan 与 JS 实际核对偏差（已报告，指引实现）
 
@@ -236,7 +236,7 @@ T4a §2.1 已定义 `FaTick`；T4b 用到的字段逐项（T4b 不新增 tick �
 ### 2.5 两阶段喂食（defer）下的 T4b 差异与跨路径分类（QA B1；fixture 必测）
 
 - **价格段（processTick，无论 defer 与否都跑）**：`_blockGapRing`/`_lastTickGapBlocks`、router 累计、`_relPriceTrend` push + `_max5sRisePct`/`_max10sDropPct` + `_pruneRelPriceTrend`（与 T4a `_tradedBlockPrices` 交错，§1.3）、块收盘/涨跌链、`_recentTicks` push+prune、quiet/burst 状态机（含 quiet 触发时 `_quietExitSnap = _snapshotQuietExit(state, ts)` 定格）、lastTickAt/gap 统计、足额水位；这些在价格段 emit 时已是最新。
-- **钱包段（`_applyWalletAggregation`；defer 时在 `applyWalletTick` 才跑）**：`_activityEvents`/`_blkFlow`/`_actBlockTs`/`_walletFirstSeenTs`、`_pruneActivityEvents` 调用点；此外 T4d/T4f 生产写点 `_walletEvents`/`_firstBigBuyer` 也在此段（T4b 只读）。
+- **钱包段（`_applyWalletAggregation`；defer 时在 `applyWalletTick` 才跑）**：`_activityEvents`/`_blkFlow`/`_actBlockTs`/`_walletFirstSeenTs`、`_pruneActivityEvents` 调用点；此外 `_walletEvents`/`_firstBigBuyer` 由 T4b 钱包段写出（Lead 签归 T4b；T4d/T4f 只读）。
   - `processTick(deferWallet=true)` 的价格段 emit：`act*`、`splitBuy*`、`tailBuyBnb*`、`anchor*`、`buyTickBnb`、`tiny*`、`crowdWallets30s`、`tradesNetBuy*`、`blkNetBuyRatioPct`、`tradedBlkWin30s/60s` 均为**上一 tick（或更早 apply 进度）状态**（当前 tick 事件尚未入环）。
   - `applyWalletTick` 补喂后 emit：这些键按到达序纳入当前 event；`_recentTicks`/quiet/burst/gap/块链/动量键已在价格段更新，wallet 段不再重复写（`_applyWalletAggregation` 每 tick 恰一次）。
   - **⚠ emit 的 `now` = 该 deferred tick 自己的 `tick.timestamp`（JS L4422 `_buildFactorMap(state, tick.timestamp)`），不是最新 `now`**：乱序回推旧 tick 时，所有 as-of/now 型键（`act*` 窗口闭下界无上界、`buyCount60s`/`tiny*`、`crowdWallets30s` 上界、`quietSurgeSec`/`burstWaveSec`、`idle*`、`secSinceLastLongTickGap`、`recentMaxBlockRisePct`、`crashSpeedPctPerSec`、`tradedBlkWin*`、`maxTickGap*` 的输出）在该事件里按旧 `tick.timestamp` 现算，与最终 `buildFactorMap(latest now)` 可不同；**events 期望必须逐条按 JS 实录**，不得用手算「最新 now」替代。
@@ -308,8 +308,8 @@ T4a §2.1 已定义 `FaTick`；T4b 用到的字段逐项（T4b 不新增 tick �
 | `totalRouterBuyBnb` / `gmgnRouterBuyBnb` | `0`/`0` | T4b L2602/L2607 | 全史买腿累计 |
 | `_firstBuyPriceBnb` | `0` | T4a 写；T4b `quietExitVsLaunchPct` 读 | T4a |
 | `_perTokenLaunch()` | — | T4a；T4b quietExit/floor 读 | `richer-core::launch_price` |
-| `_walletEvents` | `[]` | **T4f 写**（L3767）；T4b `_snapshotQuietExit` 读 | T4b 不写 |
-| `_firstBigBuyer` | `null` | **T4d/T4f 写**（L3879–3881）；T4b 快照读 | latch `{wallet,tokens}` |
+| `_walletEvents` | `[]` | **T4b 写**（JS L3766–3772 / Rust `wallet.rs`；Lead 签）；T4d/T4f/`_snapshotQuietExit` 只读 | T4b 负责写点 |
+| `_firstBigBuyer` | `null` | **T4b 写**（JS L3879–3881 / Rust `wallet.rs`；Lead 签）；T4d/T4f/快照只读 | latch `{wallet,tokens}` |
 | `_walletNetTokens` | `new Map()` | T4a 写；T4b `latchHold` 读 | — |
 | `_positions` / `_lastPositionKey` | `Map()`/`null` | T4f 生产写；**T4b 定义最小 `PositionSeed{buyTime}` 种子类型/读取**，fixture 经 `patchTokenState` 种（§8.6 Q4） | 无仓→`_rsBuyTs=0`；Rust `state.rs` 占位 `Vec<()>` 换 `IndexMap<String, PositionSeed>`，`encode` 支持 `_positions`/`_lastPositionKey` |
 | `_cheatGatePriceAnchor`（模块级） | `null` | **T4b 实现锚 API 写（mark/get/clear，lowercase 写/raw 读）**；T4b `priceBackToAlmostLaunch` 读；T4h 接线 full build | 见 §5.15；内部锚 `minVsLaunch: Option<f64>` |
@@ -360,7 +360,7 @@ T4a §2.1 已定义 `FaTick`；T4b 用到的字段逐项（T4b 不新增 tick �
 
 | # | 键 | 类型/单位 | 公式（含舍入） | 依赖 state / 写点 | 窗口 / 时机 | null/边界/fail-closed | 最小数值例（JS 实测） | 测试锚 |
 |---:|---|---|---|---|---|---|---|---|
-| 32 | `quietExitBigBuyers` | integer\|null | `state._quietExitSnap ? snap.big : null`；snap 在 quiet 触发时由 `_snapshotQuietExit`: 活跃窗 `[出口ts - fp.quietExitActiveWinMs(600000), hi]` 内买单按钱包累计 `buyByW`，`b >= fp.firstBigBuyerMinBnb(0.3)` 的钱包数 | `_quietExitSnap`（quiet 写 L3146）；`_walletEvents`（T4f）；`_firstBigBuyer`；`fp.quietExitActiveWinMs/firstBigBuyerMinBnb` | 快照**在 quiet 触发瞬间的价格段定格**、之后 `applyWalletTick` 不重算（`now` 不改变）；`hi=触发前 lastTickAt`；仅 `e.ts <= hi` | 从未 quiet→null；窗内无大买→0（saved snap.big=0，非 null）；snap 存在但 `_walletEvents` 为空→0；defer 时 wallet 段未回推可定格旧态（§2.5 c2） | 大户买0.5、小户0.1、卖潮后静默71s → `1`；第二大户0.6 → `2`；defer-all 同场景→`0` | `_test_signal_source_factors` J（4 键之一，非 OthersBuyBnb）；`fa-t4b-quietexit-001` |
+| 32 | `quietExitBigBuyers` | integer\|null | `state._quietExitSnap ? snap.big : null`；snap 在 quiet 触发时由 `_snapshotQuietExit`: 活跃窗 `[出口ts - fp.quietExitActiveWinMs(600000), hi]` 内买单按钱包累计 `buyByW`，`b >= fp.firstBigBuyerMinBnb(0.3)` 的钱包数 | `_quietExitSnap`（quiet 写 L3146）；`_walletEvents`（T4b）；`_firstBigBuyer`（T4b）；`fp.quietExitActiveWinMs/firstBigBuyerMinBnb` | 快照**在 quiet 触发瞬间的价格段定格**、之后 `applyWalletTick` 不重算（`now` 不改变）；`hi=触发前 lastTickAt`；仅 `e.ts <= hi` | 从未 quiet→null；窗内无大买→0（saved snap.big=0，非 null）；snap 存在但 `_walletEvents` 为空→0；defer 时 wallet 段未回推可定格旧态（§2.5 c2） | 大户买0.5、小户0.1、卖潮后静默71s → `1`；第二大户0.6 → `2`；defer-all 同场景→`0` | `_test_signal_source_factors` J（4 键之一，非 OthersBuyBnb）；`fa-t4b-quietexit-001` |
 | 33 | `quietExitEndWithSell` | integer 0\|1\|null | `snap.endSell`：对 `_walletEvents` 中 `e.ts<=hi` 的全部事件取 `lastBuyTs/lastSellTs`（`e.buy? max ts : max ts`），`lastSellTs!==null && (lastBuyTs===null \|\| lastSellTs > lastBuyTs) ? 1 : 0` | 同上 | 同 #32；用全 `_walletEvents`（不仅活跃/尾窗）；定格后不重算 | 从未 quiet→null；无卖事件→0；买卖同 ts→0（严格 `>`）；defer 时 wallet 段未回推可定格 0（§2.5 c2） | 大户买1s→小户买2s→卖3s→大户卖4s→71s静默 → `1`；卖后跟进买 → `0`；从未 quiet→`null`；defer-all→`0` | `_test_signal_source_factors` J（4 键之一）；`fa-t4b-quietexit-001` |
 | 34 | `quietExitLatchHoldPct` | number %\|null | `snap.latchHold`：若 `state._firstBigBuyer && tokens>0`，`Math.round(((walletNetTokens.get(wallet)\|\|0)/tokens)*10000)/100`；否则 null | `_walletEvents`/`_firstBigBuyer`/`_walletNetTokens` | 同 #32（在出口时刻定格；latch/netTokens 为当时态） | 从未 quiet→null；snap 存在但 latch 未建或 tokens<=0→null；无净持仓→`0`；可 >100/负；defer 未回推 latch → null | 大户首买 800k tokens，出口时净 640k → `80`；无 latch→`null`；defer-all→`null` | `_test_signal_source_factors` J（4 键之一）；`fa-t4b-quietexit-001` |
 | 35 | `quietExitOthersBuyBnb` | number BNB\|null | `snap.othersBuy`：活跃窗 `[出口ts-600000, hi]` 内买单中 `w !== latchW` 的钱包累计和，`Math.round(sum*10000)/10000` | 同上 | 同 #32（定格不重算） | 从未 quiet→null；无他人买→0；latch 未建(latchW=null)时所有买单计入；defer 可定格 0 | 大户0.5(自买) + 小户0.1 → `0.1`；defer-all→`0` | **无 JS 单测断言本键输出**（`_test_signal_source_factors` J 只断言 big/tailBuyEx/endSell/latchHold + surgeSell；`_test_fourmeme_fa_factors` 仅键白名单）；首个真值断言=`fa-t4b-quietexit-001`（建议 JS 侧补最小断言） |
@@ -746,7 +746,7 @@ return { big, tailBuyEx: Math.round(tailBuyEx*10000)/10000,
          endSell: (lastSellTs !== null && (lastBuyTs === null || lastSellTs > lastBuyTs)) ? 1 : 0,
          latchHold, othersBuy: Math.round(othersBuy*10000)/10000 }
 ```
-- 依赖跨切片写点：`_walletEvents` 由 T4f 写（L3766–3772：`walletAddr && bnbAmount>0` 时 push `{ts,w,buy:isBuy===true,bnb}`，按 `tick.timestamp - quietExitActiveWinMs` 从头部剪 `ts<cut`）；`_firstBigBuyer` 由 T4d/T4f 写（L3879–3881：walletAddr 存在、tokenAmount>0、isBuy 且 bnb>=`firstBigBuyerMinBnb` 且未 latch 时 `{wallet,tokens}`）；T4b 只读。
+- 依赖写点（Lead 签归 T4b）：`_walletEvents` 由 T4b 写（L3766–3772：`walletAddr && bnbAmount>0` 时 push `{ts,w,buy:isBuy===true,bnb}`，按 `tick.timestamp - quietExitActiveWinMs` 从头部剪 `ts<cut`）；`_firstBigBuyer` 由 T4b 写（L3879–3881：walletAddr 存在、tokenAmount>0、isBuy 且 bnb>=`firstBigBuyerMinBnb` 且未 latch 时 `{wallet,tokens}`）；T4b 只读。
 - **定格语义（QA B1）**：`_quietExitSnap` 只在 quiet 触发分支（价格段）赋值一次，随后 `applyWalletTick` 不会重算它；defer 价格段时 `_firstBigBuyer` 可能尚未建/`_walletEvents` 无未回推行，快照按当时实际态定格（`latchHold=null`、`tailBuyEx` 不剔自买，fail-closed 方向）。直推 vs 全部 defer 后统一 apply 的实测差异见 §2.5(c)2；fixture 须按实际 op 时序分别录制。
 - **负阈值 quirk（QA B4）**：判定是 `ts - state.lastTickAt >= fp.quietThresholdMs`（无正数前提）。缺省 60000 时旧 tick 负 gap 不触发；若显式覆盖 `quietThresholdMs <= 0`，负 gap 满足 `>=` 也会触发 → `_quietSpanMs` 可为负，`_quietExitPriceBnb` 取旧 tick，`_quietExitSnap` 创建且因 `e.ts > hi` 才跳过（`hi=lastTickAt` 为最大 ts，旧 tick `e.ts<=hi` 会被纳入快照，包含等于 hi 的上一笔）。严格复刻，不“修正”为仅正 gap。
 - `latchHold` 的 `Math.round(x*10000)/100` 用 JS Math.round（负数半值向 +∞，`-0` 保留语义）。
@@ -976,7 +976,7 @@ _scanRecentTicks(state, now, buyTs):
 下游（后续切片）对 T4b 状态依赖（只列接口，不属 T4b 验收实现）：
 - T4c：`_relPriceTrend`、`_tradedBlockPrices`、`_relPriceTrendLastPruned`；`currentVsLaunchPct`（供 full build priceBack/T4h 接线；T4b helper 接收注入 vs）。
 - T4e：`_blockGapRing`（`blockGapLe1Pct16/64`）。
-- T4d/T4f：`_walletEvents`/`_firstBigBuyer` 写点（quietExit 快照）；`_positions/_lastPositionKey`（risePct5m）。
+- T4b：`_walletEvents`/`_firstBigBuyer` 写点（Lead 签，quietExit 快照）；T4f：`_positions/_lastPositionKey`（risePct5m）。
 - T4g：`_recentTicks`/`_scanRecentTicks`。
 - T4f：`markEntryActivity` 读 `_activityEvents`（同环；本 T4b 负责写点）。
 - T4i：`_SUBSET_FAST_KEY_LIST` 36 个 T4b 键 + `_TRIGGER_CHEAP_KEY_LIST` 17 个 T4b 键 + 其余键在完整/needed 路径占位。
@@ -987,7 +987,7 @@ _scanRecentTicks(state, now, buyTs):
 
 - T4b 不含 narrative/GMGN/cheat 投影键；**主要耦合键**是 `priceBackToAlmostLaunch`：未设锚（模块级 `_cheatGatePriceAnchor=null` 或未 `markCheatGateEvaluated`）时**必须输出 `null`**（fail-closed，条件裸比较恒 false）；不得删键或改 0。T4b 阶段默认输出 null + 实现锚 API/helper（helper 级 0/1 验收），T4h 接线后 full build 出 0/1（§4.4 #82/§5.15）。
 - `risePct5m`/`riseVel5m`：无持仓（`setBuyState` 未调用/`_positions` 空）时按公式恒 `null`；T4b 默认输出 null（不冒充 0）；**T4b 自身通过最小 `_positions` 种子验收非 null**（§4.4 #80–#81），不得因 T4f 未实现而删键或跳过。
-- quietExit 五键在 T4f/T4d 写点缺失/未回推时：从未 quiet→`null`；quiet 已触发但 `_walletEvents` 空/`_firstBigBuyer` null → `quietExitBigBuyers=0, quietExitOthersBuyBnb=0, quietExitTailBuyBnbEx=0, quietExitEndWithSell=0, quietExitLatchHoldPct=null`（快照对象仍创建并定格）——必须按实际 state 输出，不得省略；defer 定格旧态照实（§2.5 c2）。
+- quietExit 五键在 T4b 写点未回推/缺失时：从未 quiet→`null`；quiet 已触发但 `_walletEvents` 空/`_firstBigBuyer` null → `quietExitBigBuyers=0, quietExitOthersBuyBnb=0, quietExitTailBuyBnbEx=0, quietExitEndWithSell=0, quietExitLatchHoldPct=null`（快照对象仍创建并定格）——必须按实际 state 输出，不得省略；defer 定格旧态照实（§2.5 c2）。
 - `tradesRouterPct`/`gmgnRouterBuySharePct` 是现役策略键（非停用服务）；无 router 买时 `tradesRouterPct=0`、`gmgnRouterBuySharePct=null` 语义不得改动。
 - `gmgnWalletStats`/`onlineProfile`/`gmgnPreBuy` 等服务不投影 T4b 键；`_maintainCls` 轨迹（T4g）与本片 T4b 状态独立（`_recentTicks` vs `_clsTicks`），`_maintainCls=false` 不得影响 T4b 键。
 
