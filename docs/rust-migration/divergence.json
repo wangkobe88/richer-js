@@ -56,7 +56,7 @@
   {
    "id": "DIV-M3-002",
    "module": "richer-strategy/point-type-routing",
-   "commit": "26cxxxx (M3 point-type impl 269b3b42)",
+   "commit": "269b3b42 (M3 point-type impl)",
    "summary": "`effectivePolicyObject` 对含非 BMP 字符（emoji）的字符串参数做 JS UTF-16 码元 spread 会产出孤立代理项（lone surrogate）字符串；Rust UTF-8 字符串不能表示孤立代理项，采用 U+FFFD 有损替换（输入为非生产畸形配置，生产 policy 维度均为合法短 ASCII/中文维度值）；fixture `epo_emoji_utf16` 标 jsOnly/接受差异，不复刻孤立代理项",
    "status": "accepted-lead (2026-12-24 QA B-1)"
   }
