@@ -28,10 +28,8 @@ pub const SELL_DRIVEN_PRESEG_MIN_TICKS_PER_MIN: f64 = 6.0;
 pub const SELL_DRIVEN_EXIT_SELL_BUY_RATIO: f64 = 3.0;
 
 pub use richer_strategy::strategy::constants::{ACT_FRONT_FACTOR_VERSION, CHEAT_FACTOR_VERSION};
-
-pub fn factor_model(version: &str) -> String {
-    format!("factor@{}", version)
-}
+/// `factorModel(version)`: single owner is `factor_checks::responders` (JS `factor-responders.js`).
+pub use crate::factor_checks::responders::factor_model;
 
 /// `CHEAT_CHECK_DEFAULTS` as JS object.
 pub fn cheat_check_defaults_jsval() -> JsVal {

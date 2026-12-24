@@ -1220,6 +1220,20 @@ fn version_constants_reexport_richer_strategy_owner() {
     assert!(!cheat_types_src.contains("pub const CHEAT_FACTOR_VERSION"));
     assert!(!cheat_types_src.contains("pub const ACT_FRONT_FACTOR_VERSION"));
     assert!(cheat_types_src.contains("richer_strategy::strategy::constants"));
+    // B5: factorModel owner is factor_checks::responders; no local duplicate.
+    assert!(!cheat_types_src.contains("pub fn factor_model"));
+    assert!(!cheat_types_src.contains("format!(\"factor@{}"));
+    assert!(cheat_types_src.contains("crate::factor_checks::responders::factor_model"));
+    // version_js / version_key_str both derive from the CF1 constant owner.
+    assert!(cheat_types_src.contains("JsVal::str(CHEAT_FACTOR_VERSION)"));
+    assert!(cheat_types_src.contains("CHEAT_FACTOR_VERSION.to_string()"));
+    let cheat_service_mod_src = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/src/cheat_service/mod.rs"
+    ));
+    assert!(cheat_service_mod_src.contains("pub use types::*"));
+    assert_eq!(richer_analysis::cheat_service::factor_model("X"), factor_model("X"));
+    assert_eq!(richer_analysis::cheat_service::factor_model("X"), "factor@X");
     let eval_src = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/src/factor_checks/eval.rs"

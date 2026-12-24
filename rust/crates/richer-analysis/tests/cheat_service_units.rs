@@ -183,10 +183,18 @@ fn service_config_defaults_normalization_and_failfast() {
     deps.factor_mode = true;
     let svc = CheatCheckService::new(&d(json!({"enabled": true})), deps).unwrap();
     assert_eq!(svc.version_js().js_to_string(), "CF1");
+    assert_eq!(svc.version_key_str(), "CF1");
     assert_eq!(svc.factor_mode(), true);
     let svc = CheatCheckService::new(&d(json!({"enabled": true})), base_deps()).unwrap();
     assert!(matches!(svc.version_js(), JsVal::Null));
+    assert_eq!(svc.version_key_str(), "null");
     assert_eq!(svc.factor_mode(), false);
+    // B5: factor_model is a re-export of the factor-checks owner (same symbol/value).
+    assert_eq!(
+        richer_analysis::cheat_service::factor_model("CF1"),
+        richer_analysis::factor_checks::responders::factor_model("CF1")
+    );
+    assert_eq!(richer_analysis::cheat_service::factor_model("CF1"), "factor@CF1");
 }
 
 #[test]
