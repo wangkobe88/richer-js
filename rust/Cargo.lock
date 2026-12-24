@@ -315,7 +315,11 @@ dependencies = [
 name = "richer-engine"
 version = "0.1.0"
 dependencies = [
+ "indexmap",
+ "richer-analysis",
  "richer-core",
+ "richer-fa",
+ "richer-strategy",
  "serde",
  "serde_json",
 ]

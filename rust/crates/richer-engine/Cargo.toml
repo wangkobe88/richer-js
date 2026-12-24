@@ -6,5 +6,9 @@ license.workspace = true
 
 [dependencies]
 richer-core = { path = "../richer-core" }
+richer-strategy = { path = "../richer-strategy" }
+richer-fa = { path = "../richer-fa" }
+richer-analysis = { path = "../richer-analysis" }
 serde.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["preserve_order"] }
+indexmap.workspace = true

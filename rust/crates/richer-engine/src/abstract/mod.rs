@@ -1,0 +1,20 @@
+//! Abstract engine shared modules (frozen paths per abstract-engine-mechanisms.md §15.1).
+//!
+//! M2/M5 shared:
+//! - `strategy_pack` — Gate 0 fail-fast (E1/E5–E8, E2b U1/U2/U3, E3/E4), pack resolution, leg assembly
+//! - `gate_orchestrator` — unified v2 gate-layer orchestration (service call order / usage pruning / metadata payload)
+//! - `premise` — buy-premise confirmation glue
+//! - `hard_exit` — hard exits, stop-loss legs, strategy constructors, exit-kind classifier
+//! - `sell_gate_wrapper` — sell-gate wrapper over `richer-analysis::engine_contract`
+//! - `status` — signal status/metadata/notification/experiment-status payload semantics
+//!
+//! M5-only slots (`lifecycle`, `signals`, `buy_path`, `fp_retry`, `sell_path`, `scans`,
+//! `recover`, `manual`, `external`, `live`, `virtual`, `intervals`, `latency`) are staged
+//! in later M5 slices.
+
+pub mod gate_orchestrator;
+pub mod hard_exit;
+pub mod premise;
+pub mod sell_gate_wrapper;
+pub mod status;
+pub mod strategy_pack;
