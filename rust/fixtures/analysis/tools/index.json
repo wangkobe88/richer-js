@@ -3,7 +3,7 @@
   "generatedBy": "scripts/rust-parity/record-m3-tools-fixtures.cjs",
   "baselineCommit": "093732b3",
   "spec": "docs/rust-migration/specs/tools/analysis-tools.md",
-  "specSha256": "d273584c1d4a1750cdf6e794c839bf7419547bd1d929cb06f1e28cb9b98d5f36",
+  "specSha256": "6e7931f62a65ac4e9aa66c244b58c4d440cc9e2e9d6345946c00561344b73f95",
   "nodeVersion": "v23.4.0",
   "encoding": {
     "codec": "scripts/rust-parity/core-fixture-codec.cjs",
@@ -148,7 +148,7 @@
         "vis_ts_null_skipped"
       ],
       "bytes": 122557,
-      "sha256": "19ae131fd9f9160f22de3ec83fbaf33561aed4e23b45f2e5f07f33b994a7f3c7"
+      "sha256": "39a5ffe8e518753e9220f3b64f74aec99286d722afe8fa490ed25e4a0c9f7ef9"
     },
     {
       "id": "cheat_regression_lib",
@@ -194,7 +194,7 @@
         "obs_nulls"
       ],
       "bytes": 40227,
-      "sha256": "7b36c210b996901139fd1372d6b94ce8348ac4be29f9239e9ebc104675e35418"
+      "sha256": "14aa987242d95720c645d0c6102f9c8c4ca0a92bf731fbf6923b115efd0997ab"
     },
     {
       "id": "buy_point_lib",
@@ -234,7 +234,7 @@
         "filter_empty_token_grade"
       ],
       "bytes": 33295,
-      "sha256": "8aa89a3afa369c6266b87e7c4dae534d0035e2c88efaa4e8470ee598da5610f0"
+      "sha256": "a5eeca5e8c4ac6b25364b119106abafd944d159dde37ffd81e95736419fefac5"
     },
     {
       "id": "golden_dog_lib",
@@ -297,7 +297,7 @@
         "gate_none"
       ],
       "bytes": 40573,
-      "sha256": "06e37077d003079dcbc64d947f9673cbce37f1222cda88347a791ad3a666b1c7"
+      "sha256": "25163fabee4458fd989886c2f90591e9a529227262810299567cfeefd41daa82"
     },
     {
       "id": "mine_ladder",
@@ -314,14 +314,14 @@
         "ml_sorted_by_priority"
       ],
       "bytes": 22250,
-      "sha256": "c937b810c9ff942596864716479391c1b85fc496fdec5a92c2903389f481ec0e"
+      "sha256": "00fc15241def984453a3d235bca54653eb96e23dc8fc4596fca008869687660d"
     },
     {
       "id": "daily_parse",
       "file": "daily_parse.json",
       "description": "daily-model-update/lib/parse.js protocol parsers (incl CRLF/malformed)",
       "kind": "ops",
-      "opCount": 30,
+      "opCount": 35,
       "expectIds": [
         "dp_token_protocol",
         "dp_token_crlf",
@@ -352,10 +352,15 @@
         "dp_build_newlines",
         "dp_build_write_path_paren_backtrack",
         "dp_build_write_path_space_reject",
-        "dp_build_cache_zero_wallets"
+        "dp_build_cache_zero_wallets",
+        "dp_token_write_ws_only_version",
+        "dp_token_write_ws_newline_version",
+        "dp_token_write_ws_bom_ls_cr_version",
+        "dp_token_write_ws_prefix_version",
+        "dp_token_ws_bom_ls_protocol"
       ],
-      "bytes": 19629,
-      "sha256": "f2255309caa1d4d11969a5192d54c280d55e325036eed515a02698c51470a5c7"
+      "bytes": 21749,
+      "sha256": "848b84a2a99f10fad5b5795a50762d6922ce12e18bd9d22bef10c31275d3f3af"
     },
     {
       "id": "golden_dog_cli",
@@ -374,7 +379,7 @@
         "gd_empty_exp_usage"
       ],
       "bytes": 100186,
-      "sha256": "2bbe80a88393e3f7f8645bb3dffce954a2c50e2c4c7f9acbf4eb686f8d89e4d7",
+      "sha256": "54c425e6e161ccf0b750dca21b03da33e5dc106472ac63448be15fefdb693e32",
       "generatedBy": "scripts/rust-parity/record-m3-tools-cli-fixtures.cjs"
     },
     {
@@ -405,7 +410,7 @@
         "state_phase_counts_nullish"
       ],
       "bytes": 1109582,
-      "sha256": "ccadc7c3067c6498b2a8571717687f5bcba0e61476ff36605d0821c2af605e45"
+      "sha256": "77176f67bd7ff4173ab2c3559cde75f48819a632e8448fa7428c3e9bde9748f9"
     },
     {
       "id": "buy_point_run",
@@ -424,7 +429,7 @@
         "run_dry_missing_ticks"
       ],
       "bytes": 105734,
-      "sha256": "ebf5a315bead9d96a0492db0bd703da245aba34b4f43f8336e5cd599fc6550a8",
+      "sha256": "b15a880a64c497e68a6ab30fe16a8922bf158f05fdc61580567d6ec1b48abc04",
       "generatedBy": "scripts/rust-parity/m3-tools-batch2-fixtures.cjs"
     },
     {
@@ -448,7 +453,7 @@
         "bs_missing_exps"
       ],
       "bytes": 274248,
-      "sha256": "fae2ce2bf1bc2967ed9af0ad3d203abee303ddb60de7f5f1c83b3c3694709748",
+      "sha256": "80d0b1f07173c3e49e3377d474ab29ddac218e405e7e8c4495bbc55f3e7a526c",
       "generatedBy": "scripts/rust-parity/m3-tools-batch2-fixtures.cjs"
     },
     {
@@ -520,7 +525,7 @@
         "derive_bad_module_key"
       ],
       "bytes": 61206,
-      "sha256": "6d563cc056ab376b55aae178b981969e98abaa77023986d28bdc301d5ea40a31"
+      "sha256": "860687319dc600db4e174cbd48d0ffe1e031f4c1c751a48a7453c6d0680077ed"
     },
     {
       "id": "strategy_tools_cli",
@@ -566,7 +571,7 @@
         "clone_no_gates"
       ],
       "bytes": 311063,
-      "sha256": "05c4a4f613bdad4bce76b1fd07d4841cab6c54d8d3d2dd4fe99a225c51143cd3",
+      "sha256": "791efdb0fbaab5405fcbc261cb0a77b6ccbf2d05047d78ada7ebbb1bd03fc666",
       "generatedBy": "scripts/rust-parity/m3-tools-strategy-cli-fixtures.cjs"
     },
     {
@@ -584,7 +589,7 @@
         "noconv_two_unmatched_first"
       ],
       "bytes": 39962,
-      "sha256": "78c331a084d7cdf56c9e69180b64427e65d13291747beeef05150e3f9bb749db",
+      "sha256": "9388ea05136b958d314cf044a2714c74af03f810e126222e9092be3d9807a586",
       "generatedBy": "scripts/rust-parity/m3-tools-noconv-fixtures.cjs"
     },
     {
@@ -726,7 +731,7 @@
         "md5_64"
       ],
       "bytes": 101201,
-      "sha256": "1b1c6119690432f7308492f5faf2be7139f35e9d2379d4abd081749a153e7de4"
+      "sha256": "6a96802160bb4c92d3997780d9260a8fcf24bafdb544b958817068f4ee9447bf"
     },
     {
       "id": "backtest_token_case",
@@ -754,7 +759,7 @@
         "btc_report_empty"
       ],
       "bytes": 65810,
-      "sha256": "7fc05165584a7d9c5831608b36fcd405c1b1548606043387f457b586372f4778",
+      "sha256": "a831dec69a0738a4d754fbcce43e279af367731cd0187a85f8e79a1e257501e4",
       "generatedBy": "scripts/rust-parity/m3-tools-btc-fixtures.cjs"
     },
     {
@@ -806,7 +811,7 @@
         "cr_boundary_co200_hops0"
       ],
       "bytes": 134231,
-      "sha256": "e1a3c8bcb768a6d86bb83f6507f387a68f71b685e6c8c4b6d97775da16b0d282"
+      "sha256": "3700ccad897769cd3e3a000d0805fe2450ec9b76547384b32bd2351f6dd3efcc"
     },
     {
       "id": "participant_profile",
@@ -834,7 +839,7 @@
         "agg_all_miss"
       ],
       "bytes": 35465,
-      "sha256": "c5a0153b919a581b2eae51b0126e180b13f03a7fbd2444ef2e78cd137556ae35"
+      "sha256": "f35ae09cec9a4b14c5c74747290b87ee567bee82c113c9568901fa64b090585f"
     },
     {
       "id": "case_collection_sync_cli",
@@ -865,7 +870,7 @@
         "cs_multiple_targets_serial"
       ],
       "bytes": 392647,
-      "sha256": "5b181873dfda655f3c65c6f24a4bc9a996e40df524e2cee9cc19e9dcc337a8d8",
+      "sha256": "c82624bacd55870f286d3af7f75ba15f02861c03aae094e732942936c1435e1c",
       "generatedBy": "scripts/rust-parity/record-m3-tools-case-sync-fixtures.cjs"
     },
     {
@@ -910,7 +915,7 @@
         "gp_err_rank_by_flag_true"
       ],
       "bytes": 523810,
-      "sha256": "9a9a422b73a5ad914053d6628bf110ea7d41bf7ffa45256ef8b323b7ab85e8a3",
+      "sha256": "80e1e62c0fdfc6a07e2b89d4a4bcc62a056b3e7fe5784e33dbc6defb46516376",
       "generatedBy": "scripts/rust-parity/m3-tools-gmgn-fixtures.cjs"
     },
     {
@@ -949,7 +954,7 @@
         "gf_px_two_with_string_zero"
       ],
       "bytes": 505052,
-      "sha256": "384e0b44e60f90044761bb86f12debebfe748b3599b571ac9b13f5d48e393a6b",
+      "sha256": "a21706320a00cf4dc934e0ba60fcef4a605f1f09fc1ee1861d5fdeb75c2be318",
       "generatedBy": "scripts/rust-parity/m3-tools-gmgn-fixtures.cjs"
     },
     {
@@ -977,7 +982,7 @@
         "rep_empty"
       ],
       "bytes": 20653,
-      "sha256": "1f063d68bd6b4f33c4bd8001d979f1a55214f3fa61ac20f5894efa8c6b479384"
+      "sha256": "48052004fb854f9e81ec3a1dfca8689a3207f80bb8e8d78dfc16828589528fe1"
     },
     {
       "id": "scan_copy_trade_clusters_cli",
@@ -1005,7 +1010,7 @@
         "sc_from_cache_missing"
       ],
       "bytes": 266506,
-      "sha256": "0c95b4536794c883333b5084595d7b70fd623599da748aacbde8cb27bf3fbc72",
+      "sha256": "9b22cb8b29f076ad76d1211a32dddd94c9e9540c5e6524a78cf901dfb295f67d",
       "generatedBy": "scripts/rust-parity/record-m3-tools-daily-fixtures.cjs"
     },
     {
@@ -1029,7 +1034,7 @@
         "sy_flag_missing_value"
       ],
       "bytes": 25332,
-      "sha256": "511c970930358c25a8df33823a1e786e95013cf28fba6b2a0f287d2070ae3463",
+      "sha256": "9cb4b9c90a071404fce98275e2232e56fc20d594d2d169791344ea240a22021f",
       "generatedBy": "scripts/rust-parity/record-m3-tools-daily-fixtures.cjs"
     },
     {
@@ -1050,12 +1055,12 @@
         "mr_pagination_1001"
       ],
       "bytes": 170853,
-      "sha256": "6ccc9afe58f6f131fe819b282023003b0bd26efcc9b56567b1b6065edd94a3b0",
+      "sha256": "a679c7c348a459dcf670c67f4f5ef7645e5333b48439ea775fdedb86ea8fd8a1",
       "generatedBy": "scripts/rust-parity/record-m3-tools-daily-fixtures.cjs"
     }
   ],
-  "totalOps": 530,
-  "totalExpectIds": 530,
+  "totalOps": 535,
+  "totalExpectIds": 535,
   "totalCases": 180,
   "totalFixtureFiles": 24
 }

@@ -864,7 +864,14 @@ function buildDailyParseFixture() {
   o(ops, 'dp.sybilBuild', 'dp_build_write_path_paren_backtrack', { out: '已写入 p（q（1 簇 + 2 分发号 / 3 钱包）' });
   o(ops, 'dp.sybilBuild', 'dp_build_write_path_space_reject', { out: '已写入 p q（1 簇 + 2 分发号 / 3 钱包）' });
   o(ops, 'dp.sybilBuild', 'dp_build_cache_zero_wallets', { out: 'pair 缓存: 10 条（days=14，wallets 统计 0 个）\n判据模式: edgeMode=android' });
-  return [fx('daily_parse', 'daily-model-update/lib/parse.js protocol parsers (incl CRLF/malformed)', 'test/_test_daily_parse_summary.cjs + QA N3 + T13 edges', ops)];
+  // QA B1: JS `/\s*([^）]+)/` backtracks so whitespace-only version matches
+  // (trim → ""); zero chars between comma and `）` does NOT match.
+  o(ops, 'dp.token', 'dp_token_write_ws_only_version', { out: '写入 token_profiles 7 行（source=offline, ）' });
+  o(ops, 'dp.token', 'dp_token_write_ws_newline_version', { out: '写入 token_profiles 7 行（source=offline, \n）' });
+  o(ops, 'dp.token', 'dp_token_write_ws_bom_ls_cr_version', { out: '写入 token_profiles 7 行（source=offline,\ufeff\u2028\u2029 \r\n\t）' });
+  o(ops, 'dp.token', 'dp_token_write_ws_prefix_version', { out: '写入 token_profiles 7 行（source=offline, \n\u2028\ufeff bsc-v3\u3000）' });
+  o(ops, 'dp.token', 'dp_token_ws_bom_ls_protocol', { out: 'token 全集\ufeff\u2028\n123\nticks\u000b1\u2028/\u30002 token（3ms）\n写入 token_profiles 7 行（source=offline, \u00a0）' });
+  return [fx('daily_parse', 'daily-model-update/lib/parse.js protocol parsers (incl CRLF/malformed)', 'test/_test_daily_parse_summary.cjs + QA N3 + T13 edges + QA B1', ops)];
 }
 
 // ─────────────────────── dispatcher (shared by recording + check) ───────────────────────

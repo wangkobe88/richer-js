@@ -216,7 +216,10 @@ fn match_write_line_at(s: &str, pos: usize) -> Option<(Value, String)> {
     let (a, p1) = parse_digits(s, p)?;
     p = skip_ws(s, p1);
     p = strip_at(s, p, "行（source=offline,")?;
-    p = skip_ws(s, p);
+    // JS `\s*([^）]+)`: when only whitespace precedes `）`, `\s*` backtracks so
+    // `[^）]+` consumes at least one whitespace char (trim → ""); only zero
+    // chars between the comma and `）` fails to match. Take the raw span (no
+    // pre-skip_ws) and require it non-empty, then JS-trim.
     let rest = &s[p..];
     let end_off = rest.find('）')?;
     if end_off == 0 {
