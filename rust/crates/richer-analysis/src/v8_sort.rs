@@ -646,6 +646,12 @@ pub fn v8_sort_indices<F: Fn(usize, usize) -> Ordering>(n: usize, cmp: F) -> Vec
 
 /// In-place V8-stable sort of a Vec with comparator `cmp` (`None`/Equal semantics
 /// as `Ordering`; JS NaN comparefn result -> `Ordering::Equal`).
+///
+/// Contract note (N11): JS `Array.prototype.sort` moves `undefined` elements to
+/// the end without invoking the comparator; this generic wrapper cannot detect
+/// `undefined` for arbitrary `T`, so callers must not pass arrays containing
+/// JS `undefined` elements (all production snapshot/mapper arrays are filtered
+/// to defined ticks/wallets).
 pub fn v8_sort_by<T, F: Fn(&T, &T) -> Ordering>(arr: &mut Vec<T>, cmp: F) {
     let n = arr.len();
     if n < 2 {

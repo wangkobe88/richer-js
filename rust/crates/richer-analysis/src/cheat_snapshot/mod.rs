@@ -5,6 +5,33 @@
 //! famous roster loading and aggregator-router constants. Pure functions;
 //! no DB/network/clock. Values are built as `JsVal` so JS number quirks
 //! (NaN/±Infinity/-0/string numeric coercion) stay observable.
+//!
+//! Layout note: constants/model/wallets/activity are split into submodules
+//! (`constants.rs`, `model.rs`, `wallets.rs`, `activity.rs`). The sequential
+//! `computeDerived` anchor families (clusters/holdings/burst) intentionally
+//! remain in one ordered function here to preserve exact JS evaluation order
+//! and bit-level parity.
+
+mod activity;
+mod constants;
+mod model;
+mod wallets;
+
+pub use activity::count_pump_dumps;
+pub use constants::{
+    constant_value, AGGREGATOR_ROUTER_ADDRS, ALL_CONSTANT_NAMES,
+    ACTIVITY_BUCKET_SEC, ACTIVITY_CV_MIN_BUCKETS, ACTIVITY_DUST_AVG_BNB,
+    ACTIVITY_HIGH_TPM, ACTIVITY_LONG_GAP_SEC, ACTIVITY_LOW_TPM, ACTIVITY_ULTRA_TPM,
+    ACTIVITY_UNEVEN_CV, CHURN_WINDOW_SEC, EQUAL_AMOUNT_MIN_BNB, EQUAL_BAND_PCT,
+    EXPORTED_CONSTANT_NAMES, FAMOUS_DOM_HIGH_PCT, FAMOUS_DOM_MID_PCT,
+    FAMOUS_FOLLOW_WINDOW_SEC, GMGN_ROUTER_ADDR, POST_STALL_GAP_SEC,
+    PUMP_DUMP_MIN_PCT, PUMP_DUMP_SIGMA_MULT, PUMP_STABLE_MIN_POINTS,
+    PUMP_STABLE_R2, ROUTER_ENTRY_MIN_BUYS, SAME_BLOCK_CLUSTER_MIN,
+};
+pub use wallets::{
+    aggregate_wallets, is_router_trader, is_router_wallet, load_default_famous_roster,
+    load_famous_roster, resolve_famous_roster, resolve_wallet_set, wallet_of,
+};
 
 use indexmap::{IndexMap, IndexSet};
 use richer_core::jsnum;
@@ -13,67 +40,17 @@ use richer_strategy::JsVal;
 use crate::engine_contract::JsThrowError;
 use crate::jsutil::{
     js_add, js_gt, js_lowercase, js_lt, js_to_fixed_expr, prop, round, str_of, strict_eq,
-    to_fixed_num, to_fixed_str, to_num, truthy,
+    to_fixed_num, to_fixed_str, to_num,
 };
 use crate::jstime::date_parse_value;
 use crate::v8_sort::v8_sort_by;
-
-pub const AGGREGATOR_ROUTER_ADDRS: [&str; 9] = [
-    "0x1de460f363af910f51726def188f9004276bf4bc",
-    "0x9689992f5b5c09447f15906d8d11214944488341",
-    "0x3508dca95a64c9378cb07ef6f40553a50905372a",
-    "0xd36b6d646ac6e23672e9eedec558164c7f2d6deb",
-    "0x9e698d361bb2375bd335dad156accbbad45bf364",
-    "0x01a21c857a3219991fba2b1a2824b1b758966b54",
-    "0x296b00198dc7ec3410e12da814d9267bb8df506a",
-    "0x90497450f2a706f1951b5bdda52b4e5d16f34c06",
-    "0x168303a96a767e2a6b2e00cb862eb95e416f72fa",
-];
-
-pub const GMGN_ROUTER_ADDR: &str = "0x1de460f363af910f51726def188f9004276bf4bc";
-
-// ── internal constants (mirrors cheat-snapshot.js) ──
-const EQUAL_AMOUNT_ROUND: f64 = 10000.0;
-const EQUAL_AMOUNT_MIN_BNB: f64 = 0.001;
-const SAME_BLOCK_CLUSTER_MIN: usize = 3;
-const EXACT_EQUAL_BLOCK_MIN_WALLETS: usize = 2;
-const EQUAL_BAND_PCT: f64 = 0.02;
-const CHURN_WINDOW_SEC: f64 = 60.0;
-const ACTIVITY_LOW_TPM: f64 = 15.0;
-const ACTIVITY_HIGH_TPM: f64 = 70.0;
-const ACTIVITY_ULTRA_TPM: f64 = 140.0;
-const ACTIVITY_DUST_AVG_BNB: f64 = 0.05;
-const ACTIVITY_LONG_GAP_SEC: f64 = 120.0;
-const ACTIVITY_IDLE_GAP_SEC: f64 = 20.0;
-const ACTIVITY_BUCKET_SEC: f64 = 30.0;
-const ACTIVITY_CV_MIN_BUCKETS: f64 = 3.0;
-const ACTIVITY_UNEVEN_CV: f64 = 1.0;
-const PUMP_DUMP_MIN_PCT: f64 = 5.0;
-const PUMP_DUMP_SIGMA_MULT: f64 = 1.5;
-const NEAR_SEG_SEC: f64 = 30.0;
-const NEAR_PRE_BG_SEC: f64 = 120.0;
-const NEAR_PRE_WALLET_DUST_BNB: f64 = 0.02;
-const ROUTER_ENTRY_MIN_BUYS: f64 = 15.0;
-const NEAR_DUMP_MIN_SELLERS: usize = 4;
-const NEAR_DUMP_MIN_SELL_BNB: f64 = 0.5;
-const NEAR_DUMP_NEAR_SEC: f64 = 60.0;
-const BURST_WAVE_SEC: f64 = 5.0;
-const BURST_STALL_GAP_SEC: f64 = 30.0;
-const BURST_SEG_SEARCH_SEC: f64 = 60.0;
-const BURST_BUNDLE_WALLET_DUST_BNB: f64 = 0.03;
-const BURST_SCAN_DUST_BNB: f64 = 0.03;
-const BURST_WAVE_TAIL_GAP_SEC: f64 = 5.0;
-const SPIKE_SEC: f64 = 3.0;
-const SPIKE_CLUSTER_GAP_SEC: f64 = 60.0;
-const POST_STALL_GAP_SEC: f64 = 300.0;
-const PUMP_STABLE_R2: f64 = 0.95;
-const PUMP_STABLE_MIN_POINTS: usize = 4;
-const FAMOUS_FOLLOW_WINDOW_SEC: f64 = 60.0;
-const FAMOUS_DOM_HIGH_PCT: f64 = 50.0;
-const FAMOUS_DOM_MID_PCT: f64 = 25.0;
-const SR_HOLDER_DUST_BNB: f64 = 0.015;
-
-// ── small JS helpers ──
+use activity::count_pump_dumps_f64;
+use constants::*;
+use model::{
+    is_router_set_has, mkey, parse_tick_from_jsval, parse_tick_from_row,
+    parse_wallet_from_jsval, val_eq_str, MKey, Tick, Wallet,
+};
+use wallets::aggregate_wallets_internal;
 
 fn jn(x: f64) -> JsVal {
     JsVal::Number(x)
@@ -213,469 +190,6 @@ fn cmp_diff_desc(a: f64, b: f64) -> std::cmp::Ordering {
     } else {
         std::cmp::Ordering::Greater
     }
-}
-
-/// JS Map key (SameValueZero; number vs string preserved).
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-enum MKey {
-    Num(u64),
-    Str(String),
-    Bool(bool),
-    Null,
-    Undef,
-}
-
-fn num_key_bits(x: f64) -> u64 {
-    if x.is_nan() {
-        0x7ff8_0000_0000_0000u64
-    } else if x == 0.0 {
-        0u64
-    } else {
-        x.to_bits()
-    }
-}
-
-fn mkey(v: &JsVal) -> MKey {
-    match v {
-        JsVal::Number(n) => MKey::Num(num_key_bits(*n)),
-        JsVal::String(s) => MKey::Str(s.clone()),
-        JsVal::Bool(b) => MKey::Bool(*b),
-        JsVal::Null => MKey::Null,
-        JsVal::Undefined => MKey::Undef,
-        _ => MKey::Str(str_of(v)),
-    }
-}
-
-fn val_eq_str(v: &JsVal, s: &str) -> bool {
-    matches!(v, JsVal::String(x) if x == s)
-}
-
-fn is_router_set_has(s: &str) -> bool {
-    AGGREGATOR_ROUTER_ADDRS.contains(&s)
-}
-
-// ── public router / roster helpers ──
-
-pub fn is_router_wallet(wallet: &JsVal) -> bool {
-    if matches!(wallet, JsVal::Null) {
-        return false;
-    }
-    let s = js_lowercase(&str_of(wallet));
-    is_router_set_has(&s)
-}
-
-pub fn is_router_trader(row: &JsVal) -> bool {
-    let t = prop(row, "trader_address");
-    if !t.js_truthy() {
-        return false;
-    }
-    let s = js_lowercase(&str_of(&t));
-    is_router_set_has(&s)
-}
-
-pub fn wallet_of(row: &JsVal) -> JsVal {
-    let s = prop(row, "sender_address");
-    if s.js_truthy() {
-        return s;
-    }
-    let t = prop(row, "trader_address");
-    if t.js_truthy() {
-        return t;
-    }
-    JsVal::Null
-}
-
-const DEFAULT_ROSTER_JSON: &str =
-    include_str!("../../../../config/rosters/famous-copy-wallets.json");
-
-pub fn load_default_famous_roster() -> Option<Vec<String>> {
-    let parsed: serde_json::Value = serde_json::from_str(DEFAULT_ROSTER_JSON).ok()?;
-    let arr = parsed.get("wallets")?.as_array()?;
-    let mut out = Vec::with_capacity(arr.len());
-    for item in arr {
-        let s = match item {
-            serde_json::Value::String(s) => s.clone(),
-            other => other.to_string(),
-        };
-        out.push(js_lowercase(&s));
-    }
-    Some(out)
-}
-
-fn list_from_wallet_container(v: &JsVal) -> Option<Vec<String>> {
-    let raw: Vec<String> = match v {
-        JsVal::Array(a) => a.iter().map(str_of).collect(),
-        JsVal::Object(entries) => {
-            let get_arr = |k: &str| -> Option<Vec<JsVal>> {
-                for (ek, ev) in entries.iter() {
-                    if ek == k {
-                        if let JsVal::Array(a) = ev {
-                            return Some(a.as_ref().clone());
-                        }
-                    }
-                }
-                None
-            };
-            if let Some(a) = get_arr("$jsSet") {
-                a.iter().map(str_of).collect()
-            } else if let Some(a) = get_arr("injected") {
-                a.iter().map(str_of).collect()
-            } else {
-                return None;
-            }
-        }
-        _ => return None,
-    };
-    // JS Set semantics: preserve insertion order, preserve case (no lowercase),
-    // SameValueZero dedupe (strings: exact equality).
-    let mut out: Vec<String> = Vec::with_capacity(raw.len());
-    for s in raw {
-        if !out.contains(&s) {
-            out.push(s);
-        }
-    }
-    Some(out)
-}
-
-pub fn resolve_famous_roster(famous_roster_opt: &JsVal) -> Option<Vec<String>> {
-    match famous_roster_opt {
-        JsVal::Undefined => load_default_famous_roster(),
-        JsVal::Null => None,
-        JsVal::String(s) if s == "default" => load_default_famous_roster(),
-        other => list_from_wallet_container(other),
-    }
-}
-
-pub fn resolve_wallet_set(opt: &JsVal) -> Option<Vec<String>> {
-    match opt {
-        JsVal::Undefined | JsVal::Null => None,
-        other => list_from_wallet_container(other),
-    }
-}
-
-// ── internal row/tick/wallet model ──
-
-#[derive(Clone, Debug)]
-struct Tick {
-    i: usize,
-    dt: Option<f64>, // Some(NaN) is valid (dt=NaN quirk)
-    is_buy: bool,
-    bnb: JsVal,
-    tok: JsVal,
-    price_bnb: JsVal,
-    wallet: JsVal,
-    tr: JsVal,
-    se: JsVal,
-    block: JsVal,
-    tx_hash: JsVal,
-    via_router: bool,
-    outlier: bool,
-    quote: JsVal,
-    sender_missing: bool,
-}
-
-impl Tick {
-    fn bnb_or_zero(&self) -> JsVal {
-        js_or_zero(&self.bnb)
-    }
-    fn tok_or_zero(&self) -> JsVal {
-        js_or_zero(&self.tok)
-    }
-    fn wallet_key(&self) -> MKey {
-        mkey(&self.wallet)
-    }
-    fn side_str(&self) -> &'static str {
-        if self.is_buy {
-            "BUY"
-        } else {
-            "SELL"
-        }
-    }
-    fn to_jsval(&self) -> JsVal {
-        JsVal::object_from(vec![
-            ("i".to_string(), jn(self.i as f64)),
-            (
-                "dt".to_string(),
-                match self.dt {
-                    Some(v) => jn(v),
-                    None => JsVal::Null,
-                },
-            ),
-            ("side".to_string(), JsVal::str(self.side_str())),
-            ("bnb".to_string(), self.bnb.clone()),
-            ("tok".to_string(), self.tok.clone()),
-            ("priceBnb".to_string(), self.price_bnb.clone()),
-            ("wallet".to_string(), self.wallet.clone()),
-            ("tr".to_string(), self.tr.clone()),
-            ("se".to_string(), self.se.clone()),
-            ("block".to_string(), self.block.clone()),
-            ("txHash".to_string(), self.tx_hash.clone()),
-            ("viaRouter".to_string(), JsVal::Bool(self.via_router)),
-            ("outlier".to_string(), JsVal::Bool(self.outlier)),
-            ("quote".to_string(), self.quote.clone()),
-            ("senderMissing".to_string(), JsVal::Bool(self.sender_missing)),
-        ])
-    }
-}
-
-#[derive(Clone, Debug)]
-struct Wallet {
-    w: JsVal,
-    buy_bnb: JsVal,
-    buy_n: f64,
-    sell_bnb: JsVal,
-    sell_n: f64,
-    buy_tok: JsVal,
-    sell_tok: JsVal,
-    max_buy_bnb: JsVal,
-    first_buy_dt: Option<f64>,
-    first_sell_dt: Option<f64>,
-    last_act_dt: Option<f64>,
-    is_creator: bool,
-}
-
-impl Wallet {
-    fn to_jsval(&self) -> JsVal {
-        JsVal::object_from(vec![
-            ("w".to_string(), self.w.clone()),
-            ("buyBnb".to_string(), self.buy_bnb.clone()),
-            ("buyN".to_string(), jn(self.buy_n)),
-            ("sellBnb".to_string(), self.sell_bnb.clone()),
-            ("sellN".to_string(), jn(self.sell_n)),
-            ("buyTok".to_string(), self.buy_tok.clone()),
-            ("sellTok".to_string(), self.sell_tok.clone()),
-            ("maxBuyBnb".to_string(), self.max_buy_bnb.clone()),
-            (
-                "firstBuyDt".to_string(),
-                match self.first_buy_dt {
-                    Some(v) => jn(v),
-                    None => JsVal::Null,
-                },
-            ),
-            (
-                "firstSellDt".to_string(),
-                match self.first_sell_dt {
-                    Some(v) => jn(v),
-                    None => JsVal::Null,
-                },
-            ),
-            (
-                "lastActDt".to_string(),
-                match self.last_act_dt {
-                    Some(v) => jn(v),
-                    None => JsVal::Null,
-                },
-            ),
-            ("isCreator".to_string(), JsVal::Bool(self.is_creator)),
-        ])
-    }
-}
-
-fn parse_tick_from_row(r: &JsVal, i: usize, base_ms: &JsVal) -> Tick {
-    let ms = date_parse_value(&prop(r, "block_time"));
-    let dt = if ms.is_finite() && !matches!(base_ms, JsVal::Null) {
-        Some(js_round((ms - to_num(base_ms)) / 1000.0))
-    } else {
-        None
-    };
-    let is_buy = matches!(prop(r, "trade_type"), JsVal::String(ref s) if s == "buy");
-    let bnb = prop(r, "bnb_amount");
-    let tok = nullish_to_null(prop(r, "token_amount"));
-    let price_bnb = nullish_to_null(prop(r, "price_bnb"));
-    let wallet = wallet_of(r);
-    let trader = prop(r, "trader_address");
-    let sender = prop(r, "sender_address");
-    let tr = if trader.js_truthy() {
-        JsVal::String(js_lowercase(&str_of(&trader)))
-    } else {
-        JsVal::Null
-    };
-    let se = if sender.js_truthy() {
-        JsVal::String(js_lowercase(&str_of(&sender)))
-    } else {
-        JsVal::Null
-    };
-    let block = nullish_to_null(prop(r, "block_number"));
-    let tx_hash = nullish_to_null(prop(r, "tx_hash"));
-    let via_router = is_router_trader(r);
-    let outlier = matches!(prop(r, "price_outlier"), JsVal::Bool(true));
-    let quote = nullish_to_null(prop(r, "quote_token"));
-    let sender_missing = !sender.js_truthy();
-    Tick {
-        i,
-        dt,
-        is_buy,
-        bnb,
-        tok,
-        price_bnb,
-        wallet,
-        tr,
-        se,
-        block,
-        tx_hash,
-        via_router,
-        outlier,
-        quote,
-        sender_missing,
-    }
-}
-
-fn parse_tick_from_jsval(t: &JsVal, fallback_i: usize) -> Tick {
-    let dt = match prop(t, "dt") {
-        JsVal::Number(n) => Some(n),
-        JsVal::Null | JsVal::Undefined => None,
-        other => Some(to_num(&other)),
-    };
-    let i = match prop(t, "i") {
-        JsVal::Number(n) if n.is_finite() => n as usize,
-        _ => fallback_i,
-    };
-    let is_buy = match prop(t, "side") {
-        JsVal::String(ref s) => s == "BUY",
-        _ => false,
-    };
-    Tick {
-        i,
-        dt,
-        is_buy,
-        bnb: prop(t, "bnb"),
-        tok: prop(t, "tok"),
-        price_bnb: prop(t, "priceBnb"),
-        wallet: prop(t, "wallet"),
-        tr: prop(t, "tr"),
-        se: prop(t, "se"),
-        block: nullish_to_null(prop(t, "block")),
-        tx_hash: nullish_to_null(prop(t, "txHash")),
-        via_router: truthy(&prop(t, "viaRouter")),
-        outlier: matches!(prop(t, "outlier"), JsVal::Bool(true)),
-        quote: nullish_to_null(prop(t, "quote")),
-        sender_missing: truthy(&prop(t, "senderMissing")),
-    }
-}
-
-fn parse_wallet_from_jsval(w: &JsVal) -> Wallet {
-    let dt_opt = |k: &str| -> Option<f64> {
-        match prop(w, k) {
-            JsVal::Number(n) => Some(n),
-            JsVal::Null | JsVal::Undefined => None,
-            other => Some(to_num(&other)),
-        }
-    };
-    Wallet {
-        w: prop(w, "w"),
-        buy_bnb: prop(w, "buyBnb"),
-        buy_n: to_num(&prop(w, "buyN")),
-        sell_bnb: prop(w, "sellBnb"),
-        sell_n: to_num(&prop(w, "sellN")),
-        buy_tok: prop(w, "buyTok"),
-        sell_tok: prop(w, "sellTok"),
-        max_buy_bnb: prop(w, "maxBuyBnb"),
-        first_buy_dt: dt_opt("firstBuyDt"),
-        first_sell_dt: dt_opt("firstSellDt"),
-        last_act_dt: dt_opt("lastActDt"),
-        is_creator: truthy(&prop(w, "isCreator")),
-    }
-}
-
-fn aggregate_wallets_internal(ticks: &[Tick], token_meta: &JsVal) -> Vec<Wallet> {
-    let mut order: Vec<Wallet> = Vec::new();
-    let mut index: IndexMap<MKey, usize> = IndexMap::new();
-    for t in ticks.iter() {
-        if !t.wallet.js_truthy() {
-            continue;
-        }
-        if is_router_wallet(&t.wallet) {
-            continue;
-        }
-        let key = t.wallet_key();
-        let pos = match index.get(&key) {
-            Some(&p) => p,
-            None => {
-                let p = order.len();
-                order.push(Wallet {
-                    w: t.wallet.clone(),
-                    buy_bnb: jz(),
-                    buy_n: 0.0,
-                    sell_bnb: jz(),
-                    sell_n: 0.0,
-                    buy_tok: jz(),
-                    sell_tok: jz(),
-                    max_buy_bnb: jz(),
-                    first_buy_dt: None,
-                    first_sell_dt: None,
-                    last_act_dt: None,
-                    is_creator: false,
-                });
-                index.insert(key, p);
-                p
-            }
-        };
-        let e = &mut order[pos];
-        let bnb = t.bnb_or_zero();
-        let tok = t.tok_or_zero();
-        if t.is_buy {
-            e.buy_bnb = js_add(&e.buy_bnb, &bnb);
-            e.buy_n += 1.0;
-            e.buy_tok = js_add(&e.buy_tok, &tok);
-            if js_gt(&bnb, &e.max_buy_bnb) {
-                e.max_buy_bnb = bnb.clone();
-            }
-            if e.first_buy_dt.is_none() {
-                e.first_buy_dt = t.dt;
-            }
-        } else {
-            e.sell_bnb = js_add(&e.sell_bnb, &bnb);
-            e.sell_n += 1.0;
-            e.sell_tok = js_add(&e.sell_tok, &tok);
-            if e.first_sell_dt.is_none() {
-                e.first_sell_dt = t.dt;
-            }
-        }
-        if let Some(d) = t.dt {
-            match e.last_act_dt {
-                None => e.last_act_dt = Some(d),
-                Some(prev) => {
-                    if d > prev {
-                        e.last_act_dt = Some(d);
-                    }
-                }
-            }
-        }
-    }
-    let creator: Option<String> = {
-        let tm_truthy = token_meta.js_truthy();
-        let ca = if tm_truthy {
-            prop(token_meta, "creatorAddress")
-        } else {
-            JsVal::Undefined
-        };
-        if ca.js_truthy() {
-            Some(js_lowercase(&str_of(&ca)))
-        } else {
-            None
-        }
-    };
-    for e in order.iter_mut() {
-        e.is_creator = match &creator {
-            Some(c) => js_lowercase(&str_of(&e.w)) == *c,
-            None => false,
-        };
-    }
-    v8_sort_by(&mut order, |a, b| cmp_diff_desc(to_num(&a.buy_bnb), to_num(&b.buy_bnb)));
-    order
-}
-
-pub fn aggregate_wallets(ticks: &JsVal, token_meta: &JsVal) -> JsVal {
-    let items: Vec<Tick> = match ticks {
-        JsVal::Array(a) => a
-            .iter()
-            .enumerate()
-            .map(|(i, t)| parse_tick_from_jsval(t, i))
-            .collect(),
-        _ => Vec::new(),
-    };
-    let ws = aggregate_wallets_internal(&items, token_meta);
-    JsVal::array(ws.iter().map(|w| w.to_jsval()).collect())
 }
 
 fn spread_to_object(src: &JsVal) -> JsVal {
@@ -2000,7 +1514,7 @@ fn compute_derived_internal(
                 }
                 if dt > last_dt - 10.0 - NEAR_PRE_BG_SEC && t.wallet.js_truthy() {
                     let k = t.wallet_key();
-                    let prev = pre_bg_bnb.get(&k).cloned().unwrap_or_else(jz);
+                    let prev = js_or_zero(&pre_bg_bnb.get(&k).cloned().unwrap_or_else(jz));
                     pre_bg_bnb.insert(k, js_add(&prev, &t.bnb_or_zero()));
                 }
             }
@@ -2325,7 +1839,7 @@ fn compute_derived_internal(
                         continue;
                     }
                     let k = t.wallet_key();
-                    let prev = wave_wallet_buys.get(&k).cloned().unwrap_or_else(jz);
+                    let prev = js_or_zero(&wave_wallet_buys.get(&k).cloned().unwrap_or_else(jz));
                     wave_wallet_buys.insert(k, js_add(&prev, &t.bnb_or_zero()));
                 }
                 burst_exit_wave_wallets = Some(wave_wallet_buys.len() as f64);
@@ -2493,7 +2007,7 @@ fn compute_derived_internal(
                     let entry = block_buys_b
                         .entry(key)
                         .or_insert_with(|| (t.block.clone(), IndexMap::new()));
-                    let prev = entry.1.get(&bw).cloned().unwrap_or_else(jz);
+                    let prev = js_or_zero(&entry.1.get(&bw).cloned().unwrap_or_else(jz));
                     entry.1.insert(bw, js_add(&prev, &t.bnb_or_zero()));
                 }
                 let mut bl2: Vec<(JsVal, f64)> = block_buys_b
@@ -3882,105 +3396,5 @@ fn floor_launch_js(launch_const: &JsVal, min_rel: &JsVal) -> JsVal {
         return min_rel.clone();
     }
     launch_const.clone()
-}
-
-fn count_pump_dumps_f64(
-    prices: &[f64],
-    min_pct_opt: Option<f64>,
-    sigma_mult_opt: Option<f64>,
-) -> Option<(f64, f64)> {
-    let min_pct = match min_pct_opt {
-        Some(v) if v.is_finite() && v > 0.0 => v,
-        _ => PUMP_DUMP_MIN_PCT,
-    };
-    let sigma_mult = match sigma_mult_opt {
-        Some(v) if v.is_finite() && v > 0.0 => v,
-        _ => PUMP_DUMP_SIGMA_MULT,
-    };
-    if prices.len() < 3 {
-        return None;
-    }
-    let mut lr: Vec<f64> = Vec::new();
-    for i in 1..prices.len() {
-        let a = prices[i - 1];
-        let b = prices[i];
-        if a > 0.0 && b > 0.0 {
-            lr.push(js_log(b / a));
-        }
-    }
-    if lr.len() < 2 {
-        return None;
-    }
-    let mut mean = 0.0f64;
-    for v in lr.iter() {
-        mean += *v;
-    }
-    mean /= lr.len() as f64;
-    let mut variance = 0.0f64;
-    for v in lr.iter() {
-        variance += (*v - mean) * (*v - mean);
-    }
-    variance /= lr.len() as f64;
-    let sigma = js_sqrt(variance);
-    let theta = js_max_vals(&[min_pct / 100.0, sigma_mult * sigma]);
-    if !(theta > 0.0) || !theta.is_finite() {
-        return None;
-    }
-    let mut ext = prices[0];
-    let mut trend = 0i32;
-    let mut pumps = 0.0f64;
-    let mut dumps = 0.0f64;
-    for i in 1..prices.len() {
-        let p = prices[i];
-        if trend == 0 {
-            if p >= ext * (1.0 + theta) {
-                trend = 1;
-            } else if p <= ext * (1.0 - theta) {
-                trend = -1;
-            }
-        } else if trend == 1 {
-            if p > ext {
-                ext = p;
-            } else if p <= ext * (1.0 - theta) {
-                pumps += 1.0;
-                ext = p;
-                trend = -1;
-            }
-        } else if p < ext {
-            ext = p;
-        } else if p >= ext * (1.0 + theta) {
-            dumps += 1.0;
-            ext = p;
-            trend = 1;
-        }
-    }
-    Some((pumps, dumps))
-}
-
-fn read_opt_num(opts: &JsVal, k: &str) -> Option<f64> {
-    let v = prop(opts, k);
-    match v {
-        JsVal::Number(n) if n.is_finite() => Some(n),
-        _ => None,
-    }
-}
-
-pub fn count_pump_dumps(prices: &JsVal, opts: &JsVal) -> JsVal {
-    let arr: Vec<f64> = match prices {
-        JsVal::Array(a) => a.iter().map(to_num).collect(),
-        _ => {
-            return JsVal::Null;
-        }
-    };
-    let min_pct = read_opt_num(opts, "minPct");
-    let sigma_mult = read_opt_num(opts, "sigmaMult");
-    match count_pump_dumps_f64(&arr, min_pct, sigma_mult) {
-        Some((pumps, dumps)) => JsVal::object_from(vec![
-            ("pumps".to_string(), jn(pumps)),
-            ("dumps".to_string(), jn(dumps)),
-            ("total".to_string(), jn(pumps + dumps)),
-        ]),
-        None => JsVal::Null,
-    }
 }
 

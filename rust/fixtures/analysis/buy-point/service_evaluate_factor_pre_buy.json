@@ -52,6 +52,8 @@
     "fp_nonprebuilt_mem_hit_no_signal",
     "fp_nonprebuilt_mem_miss_db_tail",
     "fp_nonprebuilt_db_capped",
+    "fp_nonprebuilt_db_capped_overlap",
+    "fp_nonprebuilt_db_tail_under_limit",
     "fp_nonprebuilt_insufficient_mem",
     "fp_nonprebuilt_insufficient_db_empty",
     "fp_nonprebuilt_anchor_undefined_quirk",
@@ -1595,7 +1597,701 @@
                 "enabled": true
               },
               "minTicks": 2,
-              "pullLimit": 3,
+              "pullLimit": 10,
+              "headLimit": 10
+            },
+            "tokenAddress": "0xabababababababababababababababababababab",
+            "tokenMeta": {
+              "symbol": "FP",
+              "name": "Factor PreBuy",
+              "platform": "flap",
+              "createdAtMs": 1795600800000,
+              "creatorAddress": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            },
+            "arbBotSpec": {
+              "mode": "inject",
+              "list": []
+            },
+            "context": {},
+            "pullSpec": {
+              "mode": "undefined"
+            },
+            "timerMode": "virtual",
+            "settleFlushMs": 0,
+            "dbSpec": {
+              "ticksAsc": [
+                {
+                  "block_time": "2026-11-25T10:00:05.000Z",
+                  "block_number": 10,
+                  "log_index": 0,
+                  "tx_hash": "0xt10_0",
+                  "trade_type": "buy",
+                  "bnb_amount": 0.05,
+                  "token_amount": 1000000,
+                  "price_bnb": 1e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "sender_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:07.000Z",
+                  "block_number": 11,
+                  "log_index": 0,
+                  "tx_hash": "0xt11_0",
+                  "trade_type": "sell",
+                  "bnb_amount": 0.060000000000000005,
+                  "token_amount": 1000000,
+                  "price_bnb": 1.05e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+                  "sender_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:09.000Z",
+                  "block_number": 12,
+                  "log_index": 0,
+                  "tx_hash": "0xt12_0",
+                  "trade_type": "buy",
+                  "bnb_amount": 0.07,
+                  "token_amount": 1000000,
+                  "price_bnb": 1.1000000000000001e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+                  "sender_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:11.000Z",
+                  "block_number": 13,
+                  "log_index": 0,
+                  "tx_hash": "0xt13_0",
+                  "trade_type": "sell",
+                  "bnb_amount": 0.08,
+                  "token_amount": 1000000,
+                  "price_bnb": 1.15e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                  "sender_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:13.000Z",
+                  "block_number": 14,
+                  "log_index": 0,
+                  "tx_hash": "0xt14_0",
+                  "trade_type": "buy",
+                  "bnb_amount": 0.09,
+                  "token_amount": 1000000,
+                  "price_bnb": 1e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xffffffffffffffffffffffffffffffffffffffff",
+                  "sender_address": "0xffffffffffffffffffffffffffffffffffffffff",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:15.000Z",
+                  "block_number": 15,
+                  "log_index": 0,
+                  "tx_hash": "0xt15_0",
+                  "trade_type": "sell",
+                  "bnb_amount": 0.05,
+                  "token_amount": 1000000,
+                  "price_bnb": 1.05e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "sender_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:17.000Z",
+                  "block_number": 16,
+                  "log_index": 0,
+                  "tx_hash": "0xt16_0",
+                  "trade_type": "buy",
+                  "bnb_amount": 0.060000000000000005,
+                  "token_amount": 1000000,
+                  "price_bnb": 1.1000000000000001e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+                  "sender_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:19.000Z",
+                  "block_number": 17,
+                  "log_index": 0,
+                  "tx_hash": "0xt17_0",
+                  "trade_type": "sell",
+                  "bnb_amount": 0.07,
+                  "token_amount": 1000000,
+                  "price_bnb": 1.15e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+                  "sender_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:21.000Z",
+                  "block_number": 18,
+                  "log_index": 0,
+                  "tx_hash": "0xt18_0",
+                  "trade_type": "buy",
+                  "bnb_amount": 0.08,
+                  "token_amount": 1000000,
+                  "price_bnb": 1e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                  "sender_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:23.000Z",
+                  "block_number": 19,
+                  "log_index": 0,
+                  "tx_hash": "0xt19_0",
+                  "trade_type": "sell",
+                  "bnb_amount": 0.09,
+                  "token_amount": 1000000,
+                  "price_bnb": 1.05e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xffffffffffffffffffffffffffffffffffffffff",
+                  "sender_address": "0xffffffffffffffffffffffffffffffffffffffff",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:25.000Z",
+                  "block_number": 20,
+                  "log_index": 0,
+                  "tx_hash": "0xt20_0",
+                  "trade_type": "buy",
+                  "bnb_amount": 0.05,
+                  "token_amount": 1000000,
+                  "price_bnb": 1.1000000000000001e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "sender_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:27.000Z",
+                  "block_number": 21,
+                  "log_index": 0,
+                  "tx_hash": "0xt21_0",
+                  "trade_type": "sell",
+                  "bnb_amount": 0.060000000000000005,
+                  "token_amount": 1000000,
+                  "price_bnb": 1.15e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+                  "sender_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:29.000Z",
+                  "block_number": 22,
+                  "log_index": 0,
+                  "tx_hash": "0xt22_0",
+                  "trade_type": "buy",
+                  "bnb_amount": 0.07,
+                  "token_amount": 1000000,
+                  "price_bnb": 1e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+                  "sender_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:31.000Z",
+                  "block_number": 23,
+                  "log_index": 0,
+                  "tx_hash": "0xt23_0",
+                  "trade_type": "sell",
+                  "bnb_amount": 0.08,
+                  "token_amount": 1000000,
+                  "price_bnb": 1.05e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                  "sender_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:33.000Z",
+                  "block_number": 24,
+                  "log_index": 0,
+                  "tx_hash": "0xt24_0",
+                  "trade_type": "buy",
+                  "bnb_amount": 0.09,
+                  "token_amount": 1000000,
+                  "price_bnb": 1.1000000000000001e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xffffffffffffffffffffffffffffffffffffffff",
+                  "sender_address": "0xffffffffffffffffffffffffffffffffffffffff",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:35.000Z",
+                  "block_number": 25,
+                  "log_index": 0,
+                  "tx_hash": "0xt25_0",
+                  "trade_type": "sell",
+                  "bnb_amount": 0.05,
+                  "token_amount": 1000000,
+                  "price_bnb": 1.15e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "sender_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:37.000Z",
+                  "block_number": 26,
+                  "log_index": 0,
+                  "tx_hash": "0xt26_0",
+                  "trade_type": "buy",
+                  "bnb_amount": 0.060000000000000005,
+                  "token_amount": 1000000,
+                  "price_bnb": 1e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+                  "sender_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:39.000Z",
+                  "block_number": 27,
+                  "log_index": 0,
+                  "tx_hash": "0xt27_0",
+                  "trade_type": "sell",
+                  "bnb_amount": 0.07,
+                  "token_amount": 1000000,
+                  "price_bnb": 1.05e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+                  "sender_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:41.000Z",
+                  "block_number": 28,
+                  "log_index": 0,
+                  "tx_hash": "0xt28_0",
+                  "trade_type": "buy",
+                  "bnb_amount": 0.08,
+                  "token_amount": 1000000,
+                  "price_bnb": 1.1000000000000001e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                  "sender_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:43.000Z",
+                  "block_number": 29,
+                  "log_index": 0,
+                  "tx_hash": "0xt29_0",
+                  "trade_type": "sell",
+                  "bnb_amount": 0.09,
+                  "token_amount": 1000000,
+                  "price_bnb": 1.15e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xffffffffffffffffffffffffffffffffffffffff",
+                  "sender_address": "0xffffffffffffffffffffffffffffffffffffffff",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:45.000Z",
+                  "block_number": 30,
+                  "log_index": 0,
+                  "tx_hash": "0xt30_0",
+                  "trade_type": "buy",
+                  "bnb_amount": 0.05,
+                  "token_amount": 1000000,
+                  "price_bnb": 1e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "sender_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:47.000Z",
+                  "block_number": 31,
+                  "log_index": 0,
+                  "tx_hash": "0xt31_0",
+                  "trade_type": "sell",
+                  "bnb_amount": 0.060000000000000005,
+                  "token_amount": 1000000,
+                  "price_bnb": 1.05e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+                  "sender_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:49.000Z",
+                  "block_number": 32,
+                  "log_index": 0,
+                  "tx_hash": "0xt32_0",
+                  "trade_type": "buy",
+                  "bnb_amount": 0.07,
+                  "token_amount": 1000000,
+                  "price_bnb": 1.1000000000000001e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+                  "sender_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:51.000Z",
+                  "block_number": 33,
+                  "log_index": 0,
+                  "tx_hash": "0xt33_0",
+                  "trade_type": "sell",
+                  "bnb_amount": 0.08,
+                  "token_amount": 1000000,
+                  "price_bnb": 1.15e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                  "sender_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:53.000Z",
+                  "block_number": 34,
+                  "log_index": 0,
+                  "tx_hash": "0xt34_0",
+                  "trade_type": "buy",
+                  "bnb_amount": 0.09,
+                  "token_amount": 1000000,
+                  "price_bnb": 1e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xffffffffffffffffffffffffffffffffffffffff",
+                  "sender_address": "0xffffffffffffffffffffffffffffffffffffffff",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                }
+              ],
+              "events": [
+                {
+                  "token_address": "0xabababababababababababababababababababab",
+                  "kind": "token_create",
+                  "payload": {
+                    "creator": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                    "txHash": "0xcreatetx",
+                    "tx_hash": "0xcreate_tx_alt"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "service.evaluateFactorPreBuy",
+          "expectId": "fp_nonprebuilt_db_capped_overlap",
+          "input": {
+            "config": {
+              "factorCheck": {
+                "enabled": true
+              },
+              "minTicks": 2,
+              "pullLimit": 10,
+              "headLimit": 10
+            },
+            "tokenAddress": "0xabababababababababababababababababababab",
+            "tokenMeta": {
+              "symbol": "FP",
+              "name": "Factor PreBuy",
+              "platform": "flap",
+              "createdAtMs": 1795600800000,
+              "creatorAddress": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            },
+            "arbBotSpec": {
+              "mode": "inject",
+              "list": []
+            },
+            "context": {},
+            "pullSpec": {
+              "mode": "undefined"
+            },
+            "timerMode": "virtual",
+            "settleFlushMs": 0,
+            "dbSpec": {
+              "ticksAsc": [
+                {
+                  "block_time": "2026-11-25T10:00:05.000Z",
+                  "block_number": 10,
+                  "log_index": 0,
+                  "tx_hash": "0xt10_0",
+                  "trade_type": "buy",
+                  "bnb_amount": 0.04,
+                  "token_amount": 1000000,
+                  "price_bnb": 1e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "sender_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:07.000Z",
+                  "block_number": 11,
+                  "log_index": 0,
+                  "tx_hash": "0xt11_0",
+                  "trade_type": "sell",
+                  "bnb_amount": 0.05,
+                  "token_amount": 1000000,
+                  "price_bnb": 1.05e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+                  "sender_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:09.000Z",
+                  "block_number": 12,
+                  "log_index": 0,
+                  "tx_hash": "0xt12_0",
+                  "trade_type": "buy",
+                  "bnb_amount": 0.06,
+                  "token_amount": 1000000,
+                  "price_bnb": 1.1000000000000001e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+                  "sender_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:11.000Z",
+                  "block_number": 13,
+                  "log_index": 0,
+                  "tx_hash": "0xt13_0",
+                  "trade_type": "sell",
+                  "bnb_amount": 0.07,
+                  "token_amount": 1000000,
+                  "price_bnb": 1.15e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                  "sender_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:13.000Z",
+                  "block_number": 14,
+                  "log_index": 0,
+                  "tx_hash": "0xt14_0",
+                  "trade_type": "buy",
+                  "bnb_amount": 0.08,
+                  "token_amount": 1000000,
+                  "price_bnb": 1e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xffffffffffffffffffffffffffffffffffffffff",
+                  "sender_address": "0xffffffffffffffffffffffffffffffffffffffff",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:15.000Z",
+                  "block_number": 15,
+                  "log_index": 0,
+                  "tx_hash": "0xt15_0",
+                  "trade_type": "sell",
+                  "bnb_amount": 0.04,
+                  "token_amount": 1000000,
+                  "price_bnb": 1.05e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "sender_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:17.000Z",
+                  "block_number": 16,
+                  "log_index": 0,
+                  "tx_hash": "0xt16_0",
+                  "trade_type": "buy",
+                  "bnb_amount": 0.05,
+                  "token_amount": 1000000,
+                  "price_bnb": 1.1000000000000001e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+                  "sender_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:19.000Z",
+                  "block_number": 17,
+                  "log_index": 0,
+                  "tx_hash": "0xt17_0",
+                  "trade_type": "sell",
+                  "bnb_amount": 0.06,
+                  "token_amount": 1000000,
+                  "price_bnb": 1.15e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+                  "sender_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:21.000Z",
+                  "block_number": 18,
+                  "log_index": 0,
+                  "tx_hash": "0xt18_0",
+                  "trade_type": "buy",
+                  "bnb_amount": 0.07,
+                  "token_amount": 1000000,
+                  "price_bnb": 1e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                  "sender_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:23.000Z",
+                  "block_number": 19,
+                  "log_index": 0,
+                  "tx_hash": "0xt19_0",
+                  "trade_type": "sell",
+                  "bnb_amount": 0.08,
+                  "token_amount": 1000000,
+                  "price_bnb": 1.05e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xffffffffffffffffffffffffffffffffffffffff",
+                  "sender_address": "0xffffffffffffffffffffffffffffffffffffffff",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:25.000Z",
+                  "block_number": 20,
+                  "log_index": 0,
+                  "tx_hash": "0xt20_0",
+                  "trade_type": "buy",
+                  "bnb_amount": 0.04,
+                  "token_amount": 1000000,
+                  "price_bnb": 1.1000000000000001e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "sender_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:27.000Z",
+                  "block_number": 21,
+                  "log_index": 0,
+                  "tx_hash": "0xt21_0",
+                  "trade_type": "sell",
+                  "bnb_amount": 0.05,
+                  "token_amount": 1000000,
+                  "price_bnb": 1.15e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+                  "sender_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:29.000Z",
+                  "block_number": 22,
+                  "log_index": 0,
+                  "tx_hash": "0xt22_0",
+                  "trade_type": "buy",
+                  "bnb_amount": 0.06,
+                  "token_amount": 1000000,
+                  "price_bnb": 1e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+                  "sender_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:31.000Z",
+                  "block_number": 23,
+                  "log_index": 0,
+                  "tx_hash": "0xt23_0",
+                  "trade_type": "sell",
+                  "bnb_amount": 0.07,
+                  "token_amount": 1000000,
+                  "price_bnb": 1.05e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                  "sender_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                },
+                {
+                  "block_time": "2026-11-25T10:00:33.000Z",
+                  "block_number": 24,
+                  "log_index": 0,
+                  "tx_hash": "0xt24_0",
+                  "trade_type": "buy",
+                  "bnb_amount": 0.08,
+                  "token_amount": 1000000,
+                  "price_bnb": 1.1000000000000001e-9,
+                  "price_outlier": false,
+                  "trader_address": "0xffffffffffffffffffffffffffffffffffffffff",
+                  "sender_address": "0xffffffffffffffffffffffffffffffffffffffff",
+                  "quote_token": null,
+                  "token_address": "0xabababababababababababababababababababab"
+                }
+              ],
+              "events": [
+                {
+                  "token_address": "0xabababababababababababababababababababab",
+                  "kind": "token_create",
+                  "payload": {
+                    "creator": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                    "txHash": "0xcreatetx",
+                    "tx_hash": "0xcreate_tx_alt"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "service.evaluateFactorPreBuy",
+          "expectId": "fp_nonprebuilt_db_tail_under_limit",
+          "input": {
+            "config": {
+              "factorCheck": {
+                "enabled": true
+              },
+              "minTicks": 2,
+              "pullLimit": 10,
               "headLimit": 10
             },
             "tokenAddress": "0xabababababababababababababababababababab",
@@ -4874,6 +5570,737 @@
               "createTxHash": "0xcreatetx"
             },
             "anchor": {
+              "tickCount": 10
+            },
+            "capped": true,
+            "dtBase": "created",
+            "ticks": [
+              {
+                "dt": 5,
+                "side": "BUY",
+                "bnb": 0.05,
+                "tok": 1000000,
+                "priceBnb": 1e-9,
+                "wallet": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "block": 10
+              },
+              {
+                "dt": 7,
+                "side": "SELL",
+                "bnb": 0.060000000000000005,
+                "tok": 1000000,
+                "priceBnb": 1.05e-9,
+                "wallet": "0xcccccccccccccccccccccccccccccccccccccccc",
+                "block": 11
+              },
+              {
+                "dt": 9,
+                "side": "BUY",
+                "bnb": 0.07,
+                "tok": 1000000,
+                "priceBnb": 1.1000000000000001e-9,
+                "wallet": "0xdddddddddddddddddddddddddddddddddddddddd",
+                "block": 12
+              },
+              {
+                "dt": 11,
+                "side": "SELL",
+                "bnb": 0.08,
+                "tok": 1000000,
+                "priceBnb": 1.15e-9,
+                "wallet": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "block": 13
+              },
+              {
+                "dt": 13,
+                "side": "BUY",
+                "bnb": 0.09,
+                "tok": 1000000,
+                "priceBnb": 1e-9,
+                "wallet": "0xffffffffffffffffffffffffffffffffffffffff",
+                "block": 14
+              },
+              {
+                "dt": 15,
+                "side": "SELL",
+                "bnb": 0.05,
+                "tok": 1000000,
+                "priceBnb": 1.05e-9,
+                "wallet": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "block": 15
+              },
+              {
+                "dt": 17,
+                "side": "BUY",
+                "bnb": 0.060000000000000005,
+                "tok": 1000000,
+                "priceBnb": 1.1000000000000001e-9,
+                "wallet": "0xcccccccccccccccccccccccccccccccccccccccc",
+                "block": 16
+              },
+              {
+                "dt": 19,
+                "side": "SELL",
+                "bnb": 0.07,
+                "tok": 1000000,
+                "priceBnb": 1.15e-9,
+                "wallet": "0xdddddddddddddddddddddddddddddddddddddddd",
+                "block": 17
+              },
+              {
+                "dt": 21,
+                "side": "BUY",
+                "bnb": 0.08,
+                "tok": 1000000,
+                "priceBnb": 1e-9,
+                "wallet": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "block": 18
+              },
+              {
+                "dt": 23,
+                "side": "SELL",
+                "bnb": 0.09,
+                "tok": 1000000,
+                "priceBnb": 1.05e-9,
+                "wallet": "0xffffffffffffffffffffffffffffffffffffffff",
+                "block": 19
+              },
+              {
+                "dt": 35,
+                "side": "SELL",
+                "bnb": 0.05,
+                "tok": 1000000,
+                "priceBnb": 1.15e-9,
+                "wallet": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "block": 25
+              },
+              {
+                "dt": 37,
+                "side": "BUY",
+                "bnb": 0.060000000000000005,
+                "tok": 1000000,
+                "priceBnb": 1e-9,
+                "wallet": "0xcccccccccccccccccccccccccccccccccccccccc",
+                "block": 26
+              },
+              {
+                "dt": 39,
+                "side": "SELL",
+                "bnb": 0.07,
+                "tok": 1000000,
+                "priceBnb": 1.05e-9,
+                "wallet": "0xdddddddddddddddddddddddddddddddddddddddd",
+                "block": 27
+              },
+              {
+                "dt": 41,
+                "side": "BUY",
+                "bnb": 0.08,
+                "tok": 1000000,
+                "priceBnb": 1.1000000000000001e-9,
+                "wallet": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "block": 28
+              },
+              {
+                "dt": 43,
+                "side": "SELL",
+                "bnb": 0.09,
+                "tok": 1000000,
+                "priceBnb": 1.15e-9,
+                "wallet": "0xffffffffffffffffffffffffffffffffffffffff",
+                "block": 29
+              },
+              {
+                "dt": 45,
+                "side": "BUY",
+                "bnb": 0.05,
+                "tok": 1000000,
+                "priceBnb": 1e-9,
+                "wallet": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "block": 30
+              },
+              {
+                "dt": 47,
+                "side": "SELL",
+                "bnb": 0.060000000000000005,
+                "tok": 1000000,
+                "priceBnb": 1.05e-9,
+                "wallet": "0xcccccccccccccccccccccccccccccccccccccccc",
+                "block": 31
+              },
+              {
+                "dt": 49,
+                "side": "BUY",
+                "bnb": 0.07,
+                "tok": 1000000,
+                "priceBnb": 1.1000000000000001e-9,
+                "wallet": "0xdddddddddddddddddddddddddddddddddddddddd",
+                "block": 32
+              },
+              {
+                "dt": 51,
+                "side": "SELL",
+                "bnb": 0.08,
+                "tok": 1000000,
+                "priceBnb": 1.15e-9,
+                "wallet": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "block": 33
+              },
+              {
+                "dt": 53,
+                "side": "BUY",
+                "bnb": 0.09,
+                "tok": 1000000,
+                "priceBnb": 1e-9,
+                "wallet": "0xffffffffffffffffffffffffffffffffffffffff",
+                "block": 34
+              }
+            ],
+            "bd": {
+              "tokenAgeSec": 53,
+              "spanSec": 48,
+              "totalVolumeBnb": 1.4,
+              "holdersNow": 0,
+              "holdersDelta60": 0,
+              "launchPriceBnb": 1e-9,
+              "currentVsLaunchPct": 0,
+              "mcapBnb": null,
+              "firstBuyBnb": 0.05,
+              "firstBuySharePct": 7.1,
+              "firstBuyWallet": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "win60BuyBnb": 0.7,
+              "win60SellBnb": 0.7,
+              "arbBotHoldCircPct": null,
+              "arbBotHolderN": null,
+              "oversellBnb": 0,
+              "oversellerN": 0,
+              "famousFollowBnb": null
+            },
+            "cd": {
+              "totalBuyBnb": 0.7000000000000001,
+              "totalSellBnb": 0.7,
+              "buyN": 10,
+              "sellN": 10,
+              "activityLevel": "mid",
+              "walletCount": 5
+            },
+            "signalInfo": null,
+            "cheatBurst": null
+          },
+          "pullCalls": [
+            {
+              "token": "0xabababababababababababababababababababab",
+              "anchorMs": null,
+              "anchorMsPresent": false
+            }
+          ],
+          "dbCalls": {
+            "from": [
+              "wss_price_ticks",
+              "wss_price_ticks",
+              "wss_events"
+            ],
+            "tableCounts": {
+              "wss_price_ticks": 2,
+              "wss_events": 1
+            },
+            "queries": [
+              {
+                "table": "wss_price_ticks",
+                "ops": [
+                  {
+                    "op": "select",
+                    "cols": "block_time,block_number,log_index,tx_hash,trade_type,bnb_amount,token_amount,price_bnb,price_outlier,trader_address,sender_address,quote_token"
+                  },
+                  {
+                    "op": "eq",
+                    "col": "token_address",
+                    "val": "0xabababababababababababababababababababab"
+                  },
+                  {
+                    "op": "order",
+                    "col": "block_number",
+                    "opts": {
+                      "ascending": false
+                    }
+                  },
+                  {
+                    "op": "order",
+                    "col": "log_index",
+                    "opts": {
+                      "ascending": false
+                    }
+                  },
+                  {
+                    "op": "limit",
+                    "n": 10
+                  }
+                ]
+              },
+              {
+                "table": "wss_price_ticks",
+                "ops": [
+                  {
+                    "op": "select",
+                    "cols": "block_time,block_number,log_index,tx_hash,trade_type,bnb_amount,token_amount,price_bnb,price_outlier,trader_address,sender_address,quote_token"
+                  },
+                  {
+                    "op": "eq",
+                    "col": "token_address",
+                    "val": "0xabababababababababababababababababababab"
+                  },
+                  {
+                    "op": "order",
+                    "col": "block_number",
+                    "opts": {
+                      "ascending": true
+                    }
+                  },
+                  {
+                    "op": "order",
+                    "col": "log_index",
+                    "opts": {
+                      "ascending": true
+                    }
+                  },
+                  {
+                    "op": "limit",
+                    "n": 10
+                  }
+                ]
+              },
+              {
+                "table": "wss_events",
+                "ops": [
+                  {
+                    "op": "select",
+                    "cols": "payload"
+                  },
+                  {
+                    "op": "eq",
+                    "col": "token_address",
+                    "val": "0xabababababababababababababababababababab"
+                  },
+                  {
+                    "op": "eq",
+                    "col": "kind",
+                    "val": "token_create"
+                  },
+                  {
+                    "op": "limit",
+                    "n": 1
+                  }
+                ]
+              }
+            ],
+            "inCalls": [],
+            "inserts": [],
+            "insertsCount": 0
+          },
+          "logs": [
+            {
+              "level": "info",
+              "msg": " BuyPointCheck mem拉数miss（600ms+DB 兜底）| 0xabababababababababababababababababababab anchor=无"
+            }
+          ]
+        },
+        "fp_nonprebuilt_db_capped_overlap": {
+          "result": {
+            "status": "assessed",
+            "pass": true,
+            "reason": "ok",
+            "version": "FP1"
+          },
+          "stats": {
+            "analyzed": 0,
+            "skippedInsufficientTicks": 0,
+            "cooldownSkipped": 0,
+            "rowsWritten": 0,
+            "writeFailed": 0,
+            "timeouts": 0,
+            "errors": 0,
+            "inflightJoined": 0,
+            "gateNoted": 0,
+            "gateTimeouts": 0,
+            "gateAssessed": 0,
+            "settleIdleHits": 0,
+            "settleIdleTimeouts": 0,
+            "shadowAudits": 0,
+            "shadowMismatches": 0,
+            "shadowErrors": 0,
+            "persistSkipped": 0,
+            "factorAnswered": 0,
+            "factorNoted": 1,
+            "factorAssessed": 1,
+            "factorBlocked": 0,
+            "factorInsufficient": 0,
+            "factorErrors": 0,
+            "ppAggregated": 0,
+            "ppErrors": 0,
+            "ppSkippedDisabled": 0,
+            "gateLayerPrepared": 0,
+            "insufficientHistory": 0
+          },
+          "judgeCalls": 1,
+          "judgeOpts": [
+            {}
+          ],
+          "snapshotSummary": {
+            "tokenMeta": {
+              "address": "0xabababababababababababababababababababab",
+              "symbol": "FP",
+              "name": "Factor PreBuy",
+              "platform": "flap",
+              "quoteToken": null,
+              "createdAt": "2026-11-25T10:00:00.000Z",
+              "totalSupply": null,
+              "creatorAddress": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "createTxHash": "0xcreatetx"
+            },
+            "anchor": {
+              "tickCount": 10
+            },
+            "capped": true,
+            "dtBase": "created",
+            "ticks": [
+              {
+                "dt": 5,
+                "side": "BUY",
+                "bnb": 0.04,
+                "tok": 1000000,
+                "priceBnb": 1e-9,
+                "wallet": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "block": 10
+              },
+              {
+                "dt": 7,
+                "side": "SELL",
+                "bnb": 0.05,
+                "tok": 1000000,
+                "priceBnb": 1.05e-9,
+                "wallet": "0xcccccccccccccccccccccccccccccccccccccccc",
+                "block": 11
+              },
+              {
+                "dt": 9,
+                "side": "BUY",
+                "bnb": 0.06,
+                "tok": 1000000,
+                "priceBnb": 1.1000000000000001e-9,
+                "wallet": "0xdddddddddddddddddddddddddddddddddddddddd",
+                "block": 12
+              },
+              {
+                "dt": 11,
+                "side": "SELL",
+                "bnb": 0.07,
+                "tok": 1000000,
+                "priceBnb": 1.15e-9,
+                "wallet": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "block": 13
+              },
+              {
+                "dt": 13,
+                "side": "BUY",
+                "bnb": 0.08,
+                "tok": 1000000,
+                "priceBnb": 1e-9,
+                "wallet": "0xffffffffffffffffffffffffffffffffffffffff",
+                "block": 14
+              },
+              {
+                "dt": 15,
+                "side": "SELL",
+                "bnb": 0.04,
+                "tok": 1000000,
+                "priceBnb": 1.05e-9,
+                "wallet": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "block": 15
+              },
+              {
+                "dt": 17,
+                "side": "BUY",
+                "bnb": 0.05,
+                "tok": 1000000,
+                "priceBnb": 1.1000000000000001e-9,
+                "wallet": "0xcccccccccccccccccccccccccccccccccccccccc",
+                "block": 16
+              },
+              {
+                "dt": 19,
+                "side": "SELL",
+                "bnb": 0.06,
+                "tok": 1000000,
+                "priceBnb": 1.15e-9,
+                "wallet": "0xdddddddddddddddddddddddddddddddddddddddd",
+                "block": 17
+              },
+              {
+                "dt": 21,
+                "side": "BUY",
+                "bnb": 0.07,
+                "tok": 1000000,
+                "priceBnb": 1e-9,
+                "wallet": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "block": 18
+              },
+              {
+                "dt": 23,
+                "side": "SELL",
+                "bnb": 0.08,
+                "tok": 1000000,
+                "priceBnb": 1.05e-9,
+                "wallet": "0xffffffffffffffffffffffffffffffffffffffff",
+                "block": 19
+              },
+              {
+                "dt": 25,
+                "side": "BUY",
+                "bnb": 0.04,
+                "tok": 1000000,
+                "priceBnb": 1.1000000000000001e-9,
+                "wallet": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "block": 20
+              },
+              {
+                "dt": 27,
+                "side": "SELL",
+                "bnb": 0.05,
+                "tok": 1000000,
+                "priceBnb": 1.15e-9,
+                "wallet": "0xcccccccccccccccccccccccccccccccccccccccc",
+                "block": 21
+              },
+              {
+                "dt": 29,
+                "side": "BUY",
+                "bnb": 0.06,
+                "tok": 1000000,
+                "priceBnb": 1e-9,
+                "wallet": "0xdddddddddddddddddddddddddddddddddddddddd",
+                "block": 22
+              },
+              {
+                "dt": 31,
+                "side": "SELL",
+                "bnb": 0.07,
+                "tok": 1000000,
+                "priceBnb": 1.05e-9,
+                "wallet": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "block": 23
+              },
+              {
+                "dt": 33,
+                "side": "BUY",
+                "bnb": 0.08,
+                "tok": 1000000,
+                "priceBnb": 1.1000000000000001e-9,
+                "wallet": "0xffffffffffffffffffffffffffffffffffffffff",
+                "block": 24
+              }
+            ],
+            "bd": {
+              "tokenAgeSec": 33,
+              "spanSec": 28,
+              "totalVolumeBnb": 0.9,
+              "holdersNow": 3,
+              "holdersDelta60": 3,
+              "launchPriceBnb": 1e-9,
+              "currentVsLaunchPct": 10,
+              "mcapBnb": null,
+              "firstBuyBnb": 0.04,
+              "firstBuySharePct": 8.3,
+              "firstBuyWallet": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "win60BuyBnb": 0.48,
+              "win60SellBnb": 0.42,
+              "arbBotHoldCircPct": 0,
+              "arbBotHolderN": 0,
+              "oversellBnb": 0,
+              "oversellerN": 0,
+              "famousFollowBnb": null
+            },
+            "cd": {
+              "totalBuyBnb": 0.48,
+              "totalSellBnb": 0.42,
+              "buyN": 8,
+              "sellN": 7,
+              "activityLevel": "mid",
+              "walletCount": 5
+            },
+            "signalInfo": null,
+            "cheatBurst": null
+          },
+          "pullCalls": [
+            {
+              "token": "0xabababababababababababababababababababab",
+              "anchorMs": null,
+              "anchorMsPresent": false
+            }
+          ],
+          "dbCalls": {
+            "from": [
+              "wss_price_ticks",
+              "wss_price_ticks",
+              "wss_events"
+            ],
+            "tableCounts": {
+              "wss_price_ticks": 2,
+              "wss_events": 1
+            },
+            "queries": [
+              {
+                "table": "wss_price_ticks",
+                "ops": [
+                  {
+                    "op": "select",
+                    "cols": "block_time,block_number,log_index,tx_hash,trade_type,bnb_amount,token_amount,price_bnb,price_outlier,trader_address,sender_address,quote_token"
+                  },
+                  {
+                    "op": "eq",
+                    "col": "token_address",
+                    "val": "0xabababababababababababababababababababab"
+                  },
+                  {
+                    "op": "order",
+                    "col": "block_number",
+                    "opts": {
+                      "ascending": false
+                    }
+                  },
+                  {
+                    "op": "order",
+                    "col": "log_index",
+                    "opts": {
+                      "ascending": false
+                    }
+                  },
+                  {
+                    "op": "limit",
+                    "n": 10
+                  }
+                ]
+              },
+              {
+                "table": "wss_price_ticks",
+                "ops": [
+                  {
+                    "op": "select",
+                    "cols": "block_time,block_number,log_index,tx_hash,trade_type,bnb_amount,token_amount,price_bnb,price_outlier,trader_address,sender_address,quote_token"
+                  },
+                  {
+                    "op": "eq",
+                    "col": "token_address",
+                    "val": "0xabababababababababababababababababababab"
+                  },
+                  {
+                    "op": "order",
+                    "col": "block_number",
+                    "opts": {
+                      "ascending": true
+                    }
+                  },
+                  {
+                    "op": "order",
+                    "col": "log_index",
+                    "opts": {
+                      "ascending": true
+                    }
+                  },
+                  {
+                    "op": "limit",
+                    "n": 10
+                  }
+                ]
+              },
+              {
+                "table": "wss_events",
+                "ops": [
+                  {
+                    "op": "select",
+                    "cols": "payload"
+                  },
+                  {
+                    "op": "eq",
+                    "col": "token_address",
+                    "val": "0xabababababababababababababababababababab"
+                  },
+                  {
+                    "op": "eq",
+                    "col": "kind",
+                    "val": "token_create"
+                  },
+                  {
+                    "op": "limit",
+                    "n": 1
+                  }
+                ]
+              }
+            ],
+            "inCalls": [],
+            "inserts": [],
+            "insertsCount": 0
+          },
+          "logs": [
+            {
+              "level": "info",
+              "msg": " BuyPointCheck mem拉数miss（600ms+DB 兜底）| 0xabababababababababababababababababababab anchor=无"
+            }
+          ]
+        },
+        "fp_nonprebuilt_db_tail_under_limit": {
+          "result": {
+            "status": "assessed",
+            "pass": true,
+            "reason": "ok",
+            "version": "FP1"
+          },
+          "stats": {
+            "analyzed": 0,
+            "skippedInsufficientTicks": 0,
+            "cooldownSkipped": 0,
+            "rowsWritten": 0,
+            "writeFailed": 0,
+            "timeouts": 0,
+            "errors": 0,
+            "inflightJoined": 0,
+            "gateNoted": 0,
+            "gateTimeouts": 0,
+            "gateAssessed": 0,
+            "settleIdleHits": 0,
+            "settleIdleTimeouts": 0,
+            "shadowAudits": 0,
+            "shadowMismatches": 0,
+            "shadowErrors": 0,
+            "persistSkipped": 0,
+            "factorAnswered": 0,
+            "factorNoted": 1,
+            "factorAssessed": 1,
+            "factorBlocked": 0,
+            "factorInsufficient": 0,
+            "factorErrors": 0,
+            "ppAggregated": 0,
+            "ppErrors": 0,
+            "ppSkippedDisabled": 0,
+            "gateLayerPrepared": 0,
+            "insufficientHistory": 0
+          },
+          "judgeCalls": 1,
+          "judgeOpts": [
+            {}
+          ],
+          "snapshotSummary": {
+            "tokenMeta": {
+              "address": "0xabababababababababababababababababababab",
+              "symbol": "FP",
+              "name": "Factor PreBuy",
+              "platform": "flap",
+              "quoteToken": null,
+              "createdAt": "2026-11-25T10:00:00.000Z",
+              "totalSupply": null,
+              "creatorAddress": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "createTxHash": "0xcreatetx"
+            },
+            "anchor": {
               "tickCount": 5
             },
             "capped": false,
@@ -5001,7 +6428,7 @@
                   },
                   {
                     "op": "limit",
-                    "n": 3000
+                    "n": 10
                   }
                 ]
               },

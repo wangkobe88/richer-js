@@ -97,13 +97,24 @@ pub fn select_top_buyers(tick_rows: &JsVal, opts: &JsVal) -> Result<Vec<(String,
         }
         let bnb = num_or_zero(&prop(r, "bnb_amount"));
         let prev = agg.get(&w).copied().unwrap_or(0.0);
+        // JS `agg.get(w) || 0`: NaN / 0 / -0 -> 0 (Infinity preserved).
+        let prev = if prev.is_nan() || prev == 0.0 { 0.0 } else { prev };
         agg.insert(w, prev + bnb);
     }
     let mut pairs: Vec<(String, f64)> = agg
         .into_iter()
         .filter(|(_, bnb)| *bnb >= min_bnb)
         .collect();
-    pairs.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+    crate::v8_sort::v8_sort_by(&mut pairs, |a, b| {
+        let d = b.1 - a.1;
+        if d.is_nan() || d == 0.0 {
+            std::cmp::Ordering::Equal
+        } else if d < 0.0 {
+            std::cmp::Ordering::Less
+        } else {
+            std::cmp::Ordering::Greater
+        }
+    });
     let take = if top_n <= 0.0 {
         0usize
     } else if top_n >= pairs.len() as f64 {

@@ -880,12 +880,12 @@ pub fn compute_buy_point_derived(
                 }
                 if wv.js_truthy() && !is_router_wallet(&wv) {
                     let k = js_key(&wv);
-                    let e = buy_by.get(&k).cloned().unwrap_or_else(jz);
+                    let e = js_or_zero(&buy_by.get(&k).cloned().unwrap_or_else(jz));
                     buy_by.insert(k, js_add(&e, &bnb));
                 }
             } else if wv.js_truthy() && !is_router_wallet(&wv) {
                 let k = js_key(&wv);
-                let e = sell_by.get(&k).cloned().unwrap_or_else(jz);
+                let e = js_or_zero(&sell_by.get(&k).cloned().unwrap_or_else(jz));
                 sell_by.insert(k, js_add(&e, &bnb));
             }
         }
@@ -1212,7 +1212,7 @@ pub fn compute_buy_point_derived(
                     let wv = prop(t, "wallet");
                     if wv.js_truthy() && !is_router_wallet(&wv) {
                         let wk = js_key(&wv);
-                        let cur = e.sells.get(&wk).cloned().unwrap_or_else(jz);
+                        let cur = js_or_zero(&e.sells.get(&wk).cloned().unwrap_or_else(jz));
                         e.sells.insert(wk, js_add(&cur, &bnb));
                     }
                 }
@@ -1391,7 +1391,7 @@ pub fn compute_buy_point_derived(
                 best2_bnb = sell_bnb.clone();
                 let mut merged: IndexMap<String, JsVal> = e1.sells.clone();
                 for (w, v) in e2.sells.iter() {
-                    let cur = merged.get(w).cloned().unwrap_or_else(jz);
+                    let cur = js_or_zero(&merged.get(w).cloned().unwrap_or_else(jz));
                     merged.insert(w.clone(), js_add(&cur, v));
                 }
                 best2 = Some(mk_dump(

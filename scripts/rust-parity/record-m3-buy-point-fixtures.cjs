@@ -2042,6 +2042,54 @@ function fileSnapshotStrings() {
     baseRow({ trade_type: 'sell', bnb_amount: 0.05, block_number: 3, block_time: at(15), sender_address: W_C, trader_address: W_C, tx_hash: '0xc' }),
     baseRow({ trade_type: 'buy', bnb_amount: 0.1, block_number: 4, block_time: at(20), sender_address: W_D, trader_address: W_D, tx_hash: '0xd' }),
   ], {}, Object.assign({ arbBotWallets: { injected: [W_C.toLowerCase()] } }, { famousRoster: null }));
+  // B4: ±Infinity accumulation with JS `map.get(k) || 0` NaN reset semantics
+  mkCase('inf_near_pre10_wallets', [
+    baseRow({ trade_type: 'buy', bnb_amount: Infinity, token_amount: 1000, price_bnb: 1e-9, block_time: at(10), block_number: 1, log_index: 0, sender_address: W_B, trader_address: W_B, tx_hash: '0xinf0' }),
+    baseRow({ trade_type: 'sell', bnb_amount: -Infinity, token_amount: 1000, price_bnb: 1e-9, block_time: at(11), block_number: 2, log_index: 0, sender_address: W_B, trader_address: W_B, tx_hash: '0xinf1' }),
+    baseRow({ trade_type: 'buy', bnb_amount: 0.05, token_amount: 1000, price_bnb: 1e-9, block_time: at(12), block_number: 3, log_index: 0, sender_address: W_B, trader_address: W_B, tx_hash: '0xinf2' }),
+    baseRow({ trade_type: 'buy', bnb_amount: 0.1, token_amount: 1000, price_bnb: 1e-9, block_time: at(40), block_number: 4, log_index: 0, sender_address: W_C, trader_address: W_C, tx_hash: '0xinf3' }),
+  ], {}, {});
+  mkCase('inf_buy_sell_by_reset', [
+    baseRow({ trade_type: 'buy', bnb_amount: Infinity, token_amount: 1000, price_bnb: 1e-9, block_time: at(5), block_number: 1, log_index: 0, sender_address: W_B, trader_address: W_B, tx_hash: '0xinfb0' }),
+    baseRow({ trade_type: 'buy', bnb_amount: -Infinity, token_amount: 1000, price_bnb: 1e-9, block_time: at(10), block_number: 2, log_index: 0, sender_address: W_B, trader_address: W_B, tx_hash: '0xinfb1' }),
+    baseRow({ trade_type: 'buy', bnb_amount: 0.2, token_amount: 1000, price_bnb: 1e-9, block_time: at(15), block_number: 3, log_index: 0, sender_address: W_B, trader_address: W_B, tx_hash: '0xinfb2' }),
+    baseRow({ trade_type: 'sell', bnb_amount: 0.1, token_amount: 1000, price_bnb: 1e-9, block_time: at(20), block_number: 4, log_index: 0, sender_address: W_C, trader_address: W_C, tx_hash: '0xinfb3' }),
+  ], { platform: 'fourmeme', totalSupply: 1e9 }, { famousRoster: null });
+  // deterministic seeded fuzz with ±Infinity + strings/nulls/missing (seed 20261226)
+  {
+    let seed = 20261226;
+    const rnd = () => {
+      seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
+    const bnbVals = [Infinity, -Infinity, NaN, 0.05, 0.1, -0.05, 0.2, '0.1', null, 0, undefined];
+    const tokVals = [1000, Infinity, -Infinity, NaN, '1e6', null];
+    const wallets = [W_B, W_C, W_D, null];
+    const metas = [{}, { platform: 'fourmeme' }, { platform: 'flap', totalSupply: 1e9, createdAt: at(0) }];
+    for (let k = 0; k < 45; k++) {
+      const n = 2 + Math.floor(rnd() * 7);
+      const rows = [];
+      for (let i = 0; i < n; i++) {
+        const r = baseRow({
+          block_time: at(Math.floor(rnd() * 140)),
+          block_number: 1 + Math.floor(rnd() * 7),
+          log_index: Math.floor(rnd() * 3),
+          trade_type: rnd() < 0.5 ? 'buy' : 'sell',
+          bnb_amount: pick(bnbVals), token_amount: pick(tokVals),
+          price_bnb: (1 + rnd() * 2) * 1e-9,
+          price_outlier: rnd() < 0.1,
+          trader_address: pick(wallets), sender_address: pick(wallets), tx_hash: '0xif' + k + '_' + i,
+        });
+        if (r.bnb_amount === undefined) delete r.bnb_amount;
+        if (r.token_amount === undefined) delete r.token_amount;
+        rows.push(r);
+      }
+      mkCase('inf_fuzz_' + String(k).padStart(2, '0'), rows, pick(metas), optsNull());
+    }
+  }
   // deterministic seeded fuzz with strings/nulls/missing (seed 20261225)
   {
     let seed = 20261225;
@@ -2190,11 +2238,27 @@ function fileEvaluateFactorPreBuy() {
     pullSpec: { mode: 'null' }, timerMode: 'virtual', settleFlushMs: 0,
     dbSpec: { ticksAsc: DB_TICKS, events: DB_EVENTS },
   }));
-  // non-prebuilt DB capped (tail full + head)
+  // non-prebuilt DB capped (tail full + head); pullLimit/headLimit min=10 (config num min)
+  const DB_TICKS_25 = Array.from({ length: 25 }, (_, i) => tickRow(
+    10 + i, 0, 5 + i * 2, i % 2 ? 'sell' : 'buy', 0.05 + (i % 5) * 0.01,
+    (1 + (i % 4) * 0.05) * 1e-9, 1e6, [W_B, W_C, W_D, W_E, W_F][i % 5]));
+  const DB_TICKS_15 = Array.from({ length: 15 }, (_, i) => tickRow(
+    10 + i, 0, 5 + i * 2, i % 2 ? 'sell' : 'buy', 0.04 + (i % 5) * 0.01,
+    (1 + (i % 4) * 0.05) * 1e-9, 1e6, [W_B, W_C, W_D, W_E, W_F][i % 5]));
   o(ops, 'service.evaluateFactorPreBuy', 'fp_nonprebuilt_db_capped', base({
-    config: fpCfg({ pullLimit: 3, headLimit: 10 }), tokenMeta: fpMeta, context: {},
+    config: fpCfg({ pullLimit: 10, headLimit: 10 }), tokenMeta: fpMeta, context: {},
     pullSpec: { mode: 'undefined' }, timerMode: 'virtual', settleFlushMs: 0,
-    dbSpec: { ticksAsc: DB_TICKS, events: DB_EVENTS },
+    dbSpec: { ticksAsc: DB_TICKS_25, events: DB_EVENTS },
+  }));
+  o(ops, 'service.evaluateFactorPreBuy', 'fp_nonprebuilt_db_capped_overlap', base({
+    config: fpCfg({ pullLimit: 10, headLimit: 10 }), tokenMeta: fpMeta, context: {},
+    pullSpec: { mode: 'undefined' }, timerMode: 'virtual', settleFlushMs: 0,
+    dbSpec: { ticksAsc: DB_TICKS_15, events: DB_EVENTS },
+  }));
+  o(ops, 'service.evaluateFactorPreBuy', 'fp_nonprebuilt_db_tail_under_limit', base({
+    config: fpCfg({ pullLimit: 10, headLimit: 10 }), tokenMeta: fpMeta, context: {},
+    pullSpec: { mode: 'undefined' }, timerMode: 'virtual', settleFlushMs: 0,
+    dbSpec: { ticksAsc: DB_TICKS.slice(0, 5), events: DB_EVENTS },
   }));
   // insufficient ticks mem / db empty / anchorTickCount omitted quirk
   o(ops, 'service.evaluateFactorPreBuy', 'fp_nonprebuilt_insufficient_mem', base({
@@ -2359,7 +2423,9 @@ async function buildIndex(metas, defs) {
       'fuzz 用例为显式展开的确定性 rows（seed=20261224 写入 fixture id/description），不含录制时随机流；Rust 差分 fuzz 可另按 spec §6.2 扩展，但本 fixture 集已锁非有限/坏时间/非字符串 type/价格 0/块时间逆序/概率非有限与字符串等语义。',
       'mapper CHIP_GATE_ENABLED=true 为源代码字面行内存替换（const CHIP_GATE_ENABLED = false; → true; Module._compile），非仓库 JS 修改；Rust 侧应以参数/常量测 true 分支并保留默认 false；oracle 元数据（替换行 sha256、文件 sha 前后一致）见 mapper_gates.json 的 gate_chip_oracle_info。',
       'spec §3.5.4 evaluateFactorPreBuy 的 prebuilt 接缝与完整非 prebuilt 链路（settle/waitIdle、mem 命中/错过 DB tail、capped tail+head、minTicks 预门、loadCreateMeta、arbBot、judge 选项白名单/truthiness/throw）现已纳入 service_evaluate_factor_pre_buy.json（judge 经 harness 模块缓存 stub 捕获 opts/snapshot；真实 FP 判据归 factor-checks.md）；旧 _bpGateEvaluate/_chain 仍按 Lead Q10 不迁；retained judges（judgeMaliciousDump/judgeCrashNumeric/judgeCrashForm）在本 fixture 以纯函数 oracle 提供（权威归 factor-checks.md，BP crate 不重复实现）。',
-      'B2 deferWriteRow：JS evaluateFactorBp deferWriteRow:true 立即返回（rowsWritten=0）+ 后台 _writeRow；Rust 以 DeferredWriter 注入缝实现（ServiceDeps.deferred_writer；默认 QueuedDeferredWriter 排队，flush_deferred_writes/poll_deferred_writes/shutdown/Drop 落库；M5 引擎可注入执行器）。evaluateFactorBp fixture 的 defer 用例由 harness 在 evaluate 返回后 flush 再取终态（等价 JS 等待 setImmediate）。',
+      'B2/B5 deferWriteRow：JS evaluateFactorBp deferWriteRow:true 立即返回（rowsWritten=0）+ 后台 _writeRow；Rust 以 DeferredWriter 注入缝实现（ServiceDeps.deferred_writer；默认 ThreadedDeferredWriter 首次 submit 启动后台线程执行 DB insert，flush/poll/shutdown/Drop 先 poll 已完成结果再 drain 未决任务并应用统计/日志，不丢 completed-unpolled；M5 可注入其它执行器）。evaluateFactorBp fixture 的 defer 用例由 harness 在 evaluate 返回后 flush 再取终态（等价 JS 等待 setImmediate）。',
+      'B4 ±Infinity 累加 NaN 复位：snapshot_strings.json 含 QA 最小 4 行 nearPre10Wallets=1 反例、buy/sell map 复位与 seed=20261226 ±Infinity fuzz 45 例；Rust 所有 JS `map.get(k) || 0` 累加点以 js_or_zero 对齐（NaN/0/-0/空串/null/undefined/false→0，Infinity 保留）。',
+      'N13 capped fixture：fp_nonprebuilt_db_capped 改为有效 pullLimit=10/headLimit=10 + 25 行（anchor=10/capped=true/20 行），并新增 15 行重叠块去重（共 15 行）与 5 行未满 limit（capped=false）fixture；另有 Rust 直测 15/25 行。',
       'B1 非数值字符串：snapshot_strings.json 锁定 bnb_amount/price_bnb/token_amount 为字符串/布尔/空串/缺失/坏串时的 JS 求值顺序、TypeError 文案（含 V8 截断如 buyAmts[Math.floor(...)]/(t.bnb || 0)/_win.reduce(...)）与成功输出；cheat_snapshot_units 对 buyDerived 抛错用例显式跳过并计数（非静默）。',
       'evaluateFactorBp 的 mapper_error 通过 prebuilt.snapshot 上的 buyDerived getter 抛错构造（JS 语义：参数求值抛错被内层 catch 捕获）；Rust 侧需可注入 mapper 接缝或等价构造。chain_error 通过 prebuilt.token getter 抛错 / prebuilt=null 构造（外层 catch）。',
       '虚拟定时器语义：setTimeout 按虚拟时间排序（微任务优先于定时器），fire 顺序按 (due, seq)；仅用于测试作用域准备/旧链 op，不改变被测源码。',

@@ -9,7 +9,12 @@
 pub const CRATE_NAME: &str = "richer-analysis";
 
 pub mod buy_point;
+pub mod cheat_grade;
+pub mod cheat_result_mapper;
+pub mod cheat_service;
+pub mod cheat_shadow_judge;
 pub mod cheat_snapshot;
+pub mod cheat_state_builder;
 pub mod engine_contract;
 pub mod factor_sell_filter;
 pub mod jstime;

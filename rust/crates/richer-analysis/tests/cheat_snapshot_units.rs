@@ -58,6 +58,7 @@ fn cheat_snapshot_fixture_parity_snapshot_build() {
     let mut ran = 0usize;
     let mut failed = 0usize;
     let mut out_of_scope = 0usize;
+    let mut skipped_other_ops = 0usize;
     let mut failures: Vec<String> = Vec::new();
     for fname in files.iter() {
         let path = fixtures_dir().join(fname);
@@ -86,6 +87,9 @@ fn cheat_snapshot_fixture_parity_snapshot_build() {
                     continue;
                 }
                 if op_name != "snapshot.build" && op_name != "snapshot.computeDerivedFromSnapshot" {
+                    // Ops owned by buy_point_fixtures_parity (same fixture files shared
+                    // with buy-point): counted explicitly below, never silently skipped.
+                    skipped_other_ops += 1;
                     continue;
                 }
                 let eid = op.get("expectId").and_then(|v| v.as_str()).unwrap_or("");
@@ -190,10 +194,16 @@ fn cheat_snapshot_fixture_parity_snapshot_build() {
         }
     }
     println!(
-        "cheat_snapshot snapshot.build parity: ran={} failed={} buyDerivedThrowSkipped={}",
-        ran, failed, out_of_scope
+        "cheat_snapshot snapshot.build parity: ran={} failed={} buyDerivedThrowSkipped={} skippedOtherOps={}",
+        ran, failed, out_of_scope, skipped_other_ops
     );
-    assert!(ran > 0, "no snapshot.build ops found");
+    // buyDerived-layer throws are owned by buy_point_fixtures_parity (full
+    // snapshot.build replay over the same fixtures), not cheat_snapshot; lock the
+    // exact counts so silent fixture drift cannot hide skipped cases.
+    assert_eq!(ran, 241, "snapshot.build/computeDerived runnable ops changed");
+    assert_eq!(out_of_scope, 39, "buyDerived throw cases explicit count changed");
+    assert_eq!(skipped_other_ops, 82, "non-snapshot ops owned by buy_point parity changed");
+    assert_eq!(ran + out_of_scope + skipped_other_ops, 362, "total fixture ops changed");
     assert_eq!(failed, 0, "cheat_snapshot parity failures: {}", failed);
 }
 

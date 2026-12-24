@@ -130,6 +130,6 @@ fn m3_buy_point_fixtures_parity() {
     );
     assert_eq!(total_failed, 0, "fixture parity failures: {}", total_failed);
     assert_eq!(total_skipped, 12, "expected 12 jsOnly skips");
-    assert_eq!(total_run, 605, "expected 605 runnable ops (617 - 12 jsOnly)");
-    assert_eq!(total_passed, 605, "expected 605 passed ops");
+    assert_eq!(total_run, 654, "expected 654 runnable ops (666 - 12 jsOnly)");
+    assert_eq!(total_passed, 654, "expected 654 passed ops");
 }

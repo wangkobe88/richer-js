@@ -22,11 +22,12 @@ use richer_analysis::buy_point::responder::{
 use richer_analysis::buy_point::service::{
     defaults_jsval, BuyPointCheckService, DbClient, DeferredWriteJob, DeferredWriteOutcome,
     DeferredWriter, EvalBpHooks, FactorPreBuyJudge, LatencyTracer, PrepareOpts, PullTicks,
-    ServiceDeps, WaitIdle,
+    QueuedDeferredWriter, ServiceDeps, WaitIdle,
 };
 use richer_analysis::buy_point::snapshot::build_buy_point_snapshot;
 use richer_analysis::buy_point::BpError;
 use richer_analysis::jsutil::*;
+use richer_analysis::v8_sort::v8_sort_by;
 use richer_analysis::tpa_io::Logger;
 use richer_core::FixedClock;
 use richer_strategy::strategy::point_types;
@@ -652,6 +653,15 @@ fn participant_profile_examples_and_quirks() {
     )]);
     let age0 = aggregate_participant_profile(&top0, &profiles0, &obj(vec![("nowSec", JsVal::Number(1800000000.0))])).unwrap();
     assert_eq!(age0["youngPct"], json!(50));
+
+    // `agg.get(w) || 0`: NaN from Infinity + (-Infinity) resets to 0 on next add
+    let inf_rows = JsVal::array(vec![
+        obj(vec![("trade_type", JsVal::str("buy")), ("sender_address", JsVal::str("0xaa")), ("bnb_amount", JsVal::Number(f64::INFINITY))]),
+        obj(vec![("trade_type", JsVal::str("buy")), ("sender_address", JsVal::str("0xaa")), ("bnb_amount", JsVal::Number(f64::NEG_INFINITY))]),
+        obj(vec![("trade_type", JsVal::str("buy")), ("sender_address", JsVal::str("0xaa")), ("bnb_amount", JsVal::Number(0.5))]),
+    ]);
+    let top_inf = select_top_buyers(&inf_rows, &JsVal::object()).unwrap();
+    assert_eq!(top_inf, vec![("0xaa".to_string(), 0.5)]);
 }
 
 // ───────────────────────── service stubs ─────────────────────────
@@ -1008,12 +1018,12 @@ fn service_evaluate_factor_bp_contract() {
     assert_eq!(svc.stats.rows_written, 0);
 
     // writeRow=true persist=true inserts once; digest contains bp 18 keys + qualities null + answers_raw
-    let db_cell = std::rc::Rc::new(std::cell::RefCell::new(TestDb::default()));
-    struct Handle(std::rc::Rc<std::cell::RefCell<TestDb>>);
+    let db_cell = std::sync::Arc::new(std::sync::Mutex::new(TestDb::default()));
+    struct Handle(std::sync::Arc<std::sync::Mutex<TestDb>>);
     impl DbClient for Handle {
-        fn query_arb_bot_page(&mut self, a: Option<&str>, l: usize) -> Result<Vec<JsVal>, String> { self.0.borrow_mut().query_arb_bot_page(a, l) }
-        fn query_participant_profiles(&mut self, b: &[String]) -> Result<Vec<JsVal>, String> { self.0.borrow_mut().query_participant_profiles(b) }
-        fn insert_buy_point_analysis(&mut self, r: &JsVal) -> Result<(), String> { self.0.borrow_mut().insert_buy_point_analysis(r) }
+        fn query_arb_bot_page(&mut self, a: Option<&str>, l: usize) -> Result<Vec<JsVal>, String> { self.0.lock().unwrap().query_arb_bot_page(a, l) }
+        fn query_participant_profiles(&mut self, b: &[String]) -> Result<Vec<JsVal>, String> { self.0.lock().unwrap().query_participant_profiles(b) }
+        fn insert_buy_point_analysis(&mut self, r: &JsVal) -> Result<(), String> { self.0.lock().unwrap().insert_buy_point_analysis(r) }
     }
     let deps2 = ServiceDeps {
         db: Box::new(Handle(db_cell.clone())),
@@ -1031,7 +1041,7 @@ fn service_evaluate_factor_bp_contract() {
     assert_eq!(svc.stats.rows_written, 1);
     assert_eq!(svc.stats.analyzed, 1);
     assert_eq!(svc.stats.factor_answered, 1);
-    let rows_written = db_cell.borrow().inserts.clone();
+    let rows_written = db_cell.lock().unwrap().inserts.clone();
     assert_eq!(rows_written.len(), 1);
     let row = &rows_written[0];
     assert_eq!(row.prop("token_address"), JsVal::str("0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"));
@@ -1555,7 +1565,9 @@ fn production_redlines_and_export_metadata() {
     ] {
         files.push(base.join("buy_point").join(name));
     }
-    files.push(base.join("cheat_snapshot.rs"));
+    for name in ["constants.rs", "mod.rs", "model.rs", "wallets.rs", "activity.rs"] {
+        files.push(base.join("cheat_snapshot").join(name));
+    }
     files.push(base.join("v8_sort.rs"));
     let forbidden = [
         "unwrap(", "expect(", "panic!", "unreachable!", "todo!", "unimplemented!",
@@ -1590,10 +1602,10 @@ struct SharedDbState {
     insert_rows: Vec<JsVal>,
 }
 #[derive(Clone)]
-struct SharedDb(std::rc::Rc<std::cell::RefCell<SharedDbState>>);
+struct SharedDb(std::sync::Arc<std::sync::Mutex<SharedDbState>>);
 impl SharedDb {
     fn new() -> Self {
-        Self(std::rc::Rc::new(std::cell::RefCell::new(SharedDbState {
+        Self(std::sync::Arc::new(std::sync::Mutex::new(SharedDbState {
             inserts: 0,
             insert_err: None,
             insert_rows: Vec::new(),
@@ -1608,7 +1620,7 @@ impl DbClient for SharedDb {
         Ok(vec![])
     }
     fn insert_buy_point_analysis(&mut self, row: &JsVal) -> Result<(), String> {
-        let mut st = self.0.borrow_mut();
+        let mut st = self.0.lock().unwrap();
         st.inserts += 1;
         st.insert_rows.push(row.clone());
         if let Some(e) = &st.insert_err {
@@ -1634,77 +1646,6 @@ impl Logger for SharedLogger {
         self.0
             .borrow_mut()
             .push((level.to_string(), message.to_string()));
-    }
-}
-
-struct JournalWriterState {
-    jobs: Vec<DeferredWriteJob>,
-    outcomes: Vec<DeferredWriteOutcome>,
-    submitted: usize,
-}
-#[derive(Clone)]
-struct JournalWriter(std::rc::Rc<std::cell::RefCell<JournalWriterState>>);
-impl JournalWriter {
-    fn new() -> Self {
-        Self(std::rc::Rc::new(std::cell::RefCell::new(JournalWriterState {
-            jobs: Vec::new(),
-            outcomes: Vec::new(),
-            submitted: 0,
-        })))
-    }
-    fn complete_ok(&self) -> usize {
-        let mut st = self.0.borrow_mut();
-        if let Some(job) = st.jobs.pop() {
-            st.outcomes.push(DeferredWriteOutcome::Written {
-                prompt_key: job.prompt_key,
-                is_first: job.is_first,
-                has_raw: job.has_raw,
-            });
-        }
-        st.outcomes.len()
-    }
-    fn complete_err(&self, msg: &str) {
-        let mut st = self.0.borrow_mut();
-        if let Some(job) = st.jobs.pop() {
-            st.outcomes.push(DeferredWriteOutcome::Failed {
-                token: job.token,
-                message: msg.to_string(),
-            });
-        }
-    }
-    fn pending(&self) -> usize {
-        self.0.borrow().jobs.len()
-    }
-}
-impl DeferredWriter for JournalWriter {
-    fn submit(&mut self, job: DeferredWriteJob) {
-        let mut st = self.0.borrow_mut();
-        st.submitted += 1;
-        st.jobs.push(job);
-    }
-    fn poll(&mut self) -> Vec<DeferredWriteOutcome> {
-        self.0.borrow_mut().outcomes.drain(..).collect()
-    }
-    fn pending(&self) -> usize {
-        self.0.borrow().jobs.len()
-    }
-    fn drain(&mut self, insert: &mut dyn FnMut(&JsVal) -> Result<(), String>) -> Vec<DeferredWriteOutcome> {
-        let jobs: Vec<DeferredWriteJob> = self.0.borrow_mut().jobs.drain(..).collect();
-        let mut out = Vec::new();
-        for job in jobs {
-            match insert(&job.row) {
-                Ok(()) => out.push(DeferredWriteOutcome::Written {
-                    prompt_key: job.prompt_key,
-                    is_first: job.is_first,
-                    has_raw: job.has_raw,
-                }),
-                Err(message) => out.push(DeferredWriteOutcome::Failed {
-                    token: job.token,
-                    message,
-                }),
-            }
-        }
-        out
     }
 }
 
@@ -1735,22 +1676,34 @@ fn minimal_prebuilt_with_pull_rows(rows: JsVal) -> JsVal {
     ])
 }
 
-#[test]
-fn service_deferred_write_semantics() {
-    let cfg = obj(vec![
+fn deferred_cfg() -> JsVal {
+    obj(vec![
         ("enabled", JsVal::Bool(true)),
         ("minTicks", JsVal::Number(2.0)),
         ("factorCheck", obj(vec![("enabled", JsVal::Bool(true))])),
-    ]);
-    let pre = eval_prebuilt(match prop(&rows_fixture("service_prepare_gate_layer.json"), "pullSpec") {
+    ])
+}
+
+fn deferred_pre() -> JsVal {
+    eval_prebuilt(match prop(&rows_fixture("service_prepare_gate_layer.json"), "pullSpec") {
         ps => prop(&ps, "rows"),
-    });
-    let defer_opts = obj(vec![
+    })
+}
+
+fn defer_opts() -> JsVal {
+    obj(vec![
         ("writeRow", JsVal::Bool(true)),
         ("deferWriteRow", JsVal::Bool(true)),
-    ]);
+    ])
+}
 
-    // 1) default queued writer: evaluate returns before any insert; flush performs the write
+#[test]
+fn service_deferred_write_queue_semantics() {
+    let cfg = deferred_cfg();
+    let pre = deferred_pre();
+    let d_opts = defer_opts();
+
+    // explicit QueuedDeferredWriter: deterministic no-background queue semantics
     let db = SharedDb::new();
     let logger = SharedLogger::new();
     let deps = ServiceDeps {
@@ -1759,40 +1712,38 @@ fn service_deferred_write_semantics() {
         logger: Box::new(logger.clone()),
         arb_bot_wallets: Some(vec![]),
         factor_mode: true,
+        deferred_writer: Some(Box::new(QueuedDeferredWriter::default())),
         ..ServiceDeps::default()
     };
     let mut svc = make_service(cfg.clone(), deps);
-    let res = svc.evaluate_factor_bp(&pre, &JsVal::object(), &defer_opts).unwrap();
+    let res = svc.evaluate_factor_bp(&pre, &JsVal::object(), &d_opts).unwrap();
     assert_eq!(res.prop("status"), JsVal::str("assessed"));
     assert_eq!(svc.stats.analyzed, 1);
     assert_eq!(svc.stats.rows_written, 0);
     assert_eq!(svc.stats.write_failed, 0);
     assert_eq!(svc.pending_deferred_writes(), 1);
-    assert_eq!(db.0.borrow().inserts, 0, "deferWriteRow must not write before returning");
-    // poll alone cannot complete the queued writer
+    assert_eq!(db.0.lock().unwrap().inserts, 0);
     assert_eq!(svc.poll_deferred_writes(), 0);
     assert_eq!(svc.stats.rows_written, 0);
-    // flush completes synchronously
     assert_eq!(svc.flush_deferred_writes(), 1);
     assert_eq!(svc.stats.rows_written, 1);
     assert_eq!(svc.stats.write_failed, 0);
     assert_eq!(svc.pending_deferred_writes(), 0);
-    assert_eq!(db.0.borrow().inserts, 1);
+    assert_eq!(db.0.lock().unwrap().inserts, 1);
     assert!(logger.logs().is_empty());
-    // flush again is a no-op (no retry/duplicate)
     assert_eq!(svc.flush_deferred_writes(), 0);
-    assert_eq!(db.0.borrow().inserts, 1);
+    assert_eq!(db.0.lock().unwrap().inserts, 1);
 
-    // 2) failure: writeFailed + error log (same observability as sync), no retry
-    db.0.borrow_mut().insert_err = Some("defer insert fail".into());
-    let res = svc.evaluate_factor_bp(&pre, &JsVal::object(), &defer_opts).unwrap();
+    // failure: writeFailed + error log (same observability as sync), no retry
+    db.0.lock().unwrap().insert_err = Some("defer insert fail".into());
+    let res = svc.evaluate_factor_bp(&pre, &JsVal::object(), &d_opts).unwrap();
     assert_eq!(res.prop("status"), JsVal::str("assessed"));
     assert_eq!(svc.pending_deferred_writes(), 1);
     assert_eq!(svc.stats.write_failed, 0);
     assert_eq!(svc.flush_deferred_writes(), 1);
     assert_eq!(svc.stats.write_failed, 1);
     assert_eq!(svc.stats.rows_written, 1);
-    assert_eq!(db.0.borrow().inserts, 2);
+    assert_eq!(db.0.lock().unwrap().inserts, 2);
     let logs = logger.logs();
     assert_eq!(logs.len(), 1);
     assert_eq!(logs[0].0, "error");
@@ -1800,12 +1751,11 @@ fn service_deferred_write_semantics() {
         logs[0].1,
         "落库失败（行丢，loud 留痕） | 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd defer insert fail"
     );
-    // failed write can be retried only by caller re-submitting; no hidden retry
     assert_eq!(svc.flush_deferred_writes(), 0);
-    assert_eq!(db.0.borrow().inserts, 2);
+    assert_eq!(db.0.lock().unwrap().inserts, 2);
     assert_eq!(svc.stats.write_failed, 1);
 
-    // 3) persist=false / writeRow=false -> no submit, no write, no persistSkipped
+    // persist=false / writeRow=false -> no submit, no write, no persistSkipped
     let db2 = SharedDb::new();
     let mut cfg_no_persist_entries: Vec<(String, JsVal)> = Vec::new();
     spread_js_obj(&mut cfg_no_persist_entries, &cfg);
@@ -1817,21 +1767,22 @@ fn service_deferred_write_semantics() {
         logger: Box::new(SharedLogger::new()),
         arb_bot_wallets: Some(vec![]),
         factor_mode: true,
+        deferred_writer: Some(Box::new(QueuedDeferredWriter::default())),
         ..ServiceDeps::default()
     };
     let mut svc2 = make_service(cfg_no_persist, deps2);
-    svc2.evaluate_factor_bp(&pre, &JsVal::object(), &obj(vec![("writeRow", JsVal::Bool(true)), ("deferWriteRow", JsVal::Bool(true))])).unwrap();
+    svc2.evaluate_factor_bp(&pre, &JsVal::object(), &d_opts).unwrap();
     assert_eq!(svc2.pending_deferred_writes(), 0);
     assert_eq!(svc2.stats.persist_skipped, 0);
-    assert_eq!(db2.0.borrow().inserts, 0);
+    assert_eq!(db2.0.lock().unwrap().inserts, 0);
 
-    // writeRow=false defer=true -> no submit
     let deps3 = ServiceDeps {
         db: Box::new(SharedDb::new()),
         clock: Box::new(FixedClock::new(0.0)),
         logger: Box::new(SharedLogger::new()),
         arb_bot_wallets: Some(vec![]),
         factor_mode: true,
+        deferred_writer: Some(Box::new(QueuedDeferredWriter::default())),
         ..ServiceDeps::default()
     };
     let mut svc3 = make_service(cfg.clone(), deps3);
@@ -1839,7 +1790,7 @@ fn service_deferred_write_semantics() {
     assert_eq!(svc3.pending_deferred_writes(), 0);
     assert_eq!(svc3.stats.rows_written, 0);
 
-    // 4) row-build TypeError in deferred path: same sync writeFailed+error log as JS _writeRow try/catch
+    // row-build TypeError in deferred path: same sync writeFailed+error log as JS _writeRow try/catch
     let string_rows = JsVal::array(vec![obj(vec![
         ("trade_type", JsVal::str("sell")),
         ("bnb_amount", JsVal::str("0.1")),
@@ -1855,95 +1806,396 @@ fn service_deferred_write_semantics() {
         logger: Box::new(logger4.clone()),
         arb_bot_wallets: Some(vec![]),
         factor_mode: true,
+        deferred_writer: Some(Box::new(QueuedDeferredWriter::default())),
         ..ServiceDeps::default()
     };
     let mut svc4 = make_service(cfg.clone(), deps4);
-    let res = svc4.evaluate_factor_bp(&pre_bad, &JsVal::object(), &defer_opts).unwrap();
+    let res = svc4.evaluate_factor_bp(&pre_bad, &JsVal::object(), &d_opts).unwrap();
     assert_eq!(res.prop("status"), JsVal::str("assessed"));
     assert_eq!(svc4.pending_deferred_writes(), 0);
     assert_eq!(svc4.stats.write_failed, 1);
     assert_eq!(svc4.stats.rows_written, 0);
-    assert_eq!(db4.0.borrow().inserts, 0);
+    assert_eq!(db4.0.lock().unwrap().inserts, 0);
     let l4 = logger4.logs();
     assert_eq!(l4.len(), 1);
     assert_eq!(l4[0].0, "error");
     assert!(l4[0].1.contains("sellBnb.toFixed is not a function"), "{}", l4[0].1);
 }
 
-#[test]
-fn service_deferred_writer_poll_drop_shutdown() {
-    let cfg = obj(vec![
-        ("enabled", JsVal::Bool(true)),
-        ("minTicks", JsVal::Number(2.0)),
-        ("factorCheck", obj(vec![("enabled", JsVal::Bool(true))])),
-    ]);
-    let pre = eval_prebuilt(match prop(&rows_fixture("service_prepare_gate_layer.json"), "pullSpec") {
-        ps => prop(&ps, "rows"),
-    });
-    let defer_opts = obj(vec![
-        ("writeRow", JsVal::Bool(true)),
-        ("deferWriteRow", JsVal::Bool(true)),
-    ]);
+// Immediate-completion executor model: submit puts a finished outcome directly in
+// the poll queue; drain only handles jobs still running (there are none) and must
+// not re-execute/duplicate completed results.
+struct ImmediateWriter {
+    done: std::rc::Rc<std::cell::RefCell<Vec<DeferredWriteOutcome>>>,
+    polls: std::rc::Rc<std::cell::Cell<usize>>,
+    drains: std::rc::Rc<std::cell::Cell<usize>>,
+    fail: bool,
+}
+impl DeferredWriter for ImmediateWriter {
+    fn submit(&mut self, job: DeferredWriteJob) {
+        let out = if self.fail {
+            DeferredWriteOutcome::Failed {
+                token: job.token,
+                message: "immediate fail".to_string(),
+            }
+        } else {
+            DeferredWriteOutcome::Written {
+                prompt_key: job.prompt_key,
+                is_first: job.is_first,
+                has_raw: job.has_raw,
+            }
+        };
+        self.done.borrow_mut().push(out);
+    }
+    fn poll(&mut self) -> Vec<DeferredWriteOutcome> {
+        self.polls.set(self.polls.get() + 1);
+        self.done.borrow_mut().drain(..).collect()
+    }
+    fn pending(&self) -> usize {
+        self.done.borrow().len()
+    }
+    fn drain(
+        &mut self,
+        _insert: &mut dyn FnMut(&JsVal) -> Result<(), String>,
+    ) -> Vec<DeferredWriteOutcome> {
+        self.drains.set(self.drains.get() + 1);
+        Vec::new()
+    }
+}
 
-    // 1) controlled executor: submit returns immediately; outcomes applied on poll
-    let writer = JournalWriter::new();
-    let db = SharedDb::new();
-    let logger = SharedLogger::new();
+struct JournalWriterState {
+    jobs: Vec<DeferredWriteJob>,
+    outcomes: Vec<DeferredWriteOutcome>,
+    submitted: usize,
+}
+#[derive(Clone)]
+struct JournalWriter(std::rc::Rc<std::cell::RefCell<JournalWriterState>>);
+impl JournalWriter {
+    fn new() -> Self {
+        Self(std::rc::Rc::new(std::cell::RefCell::new(JournalWriterState {
+            jobs: Vec::new(),
+            outcomes: Vec::new(),
+            submitted: 0,
+        })))
+    }
+    fn complete_ok(&self) {
+        let mut st = self.0.borrow_mut();
+        if let Some(job) = st.jobs.pop() {
+            st.outcomes.push(DeferredWriteOutcome::Written {
+                prompt_key: job.prompt_key,
+                is_first: job.is_first,
+                has_raw: job.has_raw,
+            });
+        }
+    }
+    fn complete_err(&self, msg: &str) {
+        let mut st = self.0.borrow_mut();
+        if let Some(job) = st.jobs.pop() {
+            st.outcomes.push(DeferredWriteOutcome::Failed {
+                token: job.token,
+                message: msg.to_string(),
+            });
+        }
+    }
+    fn pending(&self) -> usize {
+        let st = self.0.borrow();
+        st.jobs.len() + st.outcomes.len()
+    }
+}
+impl DeferredWriter for JournalWriter {
+    fn submit(&mut self, job: DeferredWriteJob) {
+        let mut st = self.0.borrow_mut();
+        st.submitted += 1;
+        st.jobs.push(job);
+    }
+    fn poll(&mut self) -> Vec<DeferredWriteOutcome> {
+        self.0.borrow_mut().outcomes.drain(..).collect()
+    }
+    fn pending(&self) -> usize {
+        JournalWriter::pending(self)
+    }
+    fn drain(&mut self, insert: &mut dyn FnMut(&JsVal) -> Result<(), String>) -> Vec<DeferredWriteOutcome> {
+        let jobs: Vec<DeferredWriteJob> = self.0.borrow_mut().jobs.drain(..).collect();
+        let mut out = Vec::new();
+        for job in jobs {
+            match insert(&job.row) {
+                Ok(()) => out.push(DeferredWriteOutcome::Written {
+                    prompt_key: job.prompt_key,
+                    is_first: job.is_first,
+                    has_raw: job.has_raw,
+                }),
+                Err(message) => out.push(DeferredWriteOutcome::Failed {
+                    token: job.token,
+                    message,
+                }),
+            }
+        }
+        out
+    }
+}
+
+#[test]
+fn service_deferred_completed_unpolled_flush_shutdown_drop() {
+    let cfg = deferred_cfg();
+    let pre = deferred_pre();
+    let d_opts = defer_opts();
+
+    // Immediate-completion success: flush must poll completed outcomes before drain
+    let done = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let polls = std::rc::Rc::new(std::cell::Cell::new(0));
+    let drains = std::rc::Rc::new(std::cell::Cell::new(0));
     let deps = ServiceDeps {
-        db: Box::new(db.clone()),
+        db: Box::new(SharedDb::new()),
         clock: Box::new(FixedClock::new(0.0)),
-        logger: Box::new(logger.clone()),
+        logger: Box::new(SharedLogger::new()),
+        arb_bot_wallets: Some(vec![]),
+        factor_mode: true,
+        deferred_writer: Some(Box::new(ImmediateWriter {
+            done: done.clone(),
+            polls: polls.clone(),
+            drains: drains.clone(),
+            fail: false,
+        })),
+        ..ServiceDeps::default()
+    };
+    let mut svc = make_service(cfg.clone(), deps);
+    svc.evaluate_factor_bp(&pre, &JsVal::object(), &d_opts).unwrap();
+    assert_eq!(svc.stats.rows_written, 0);
+    assert_eq!(svc.stats.analyzed, 1);
+    assert_eq!(svc.pending_deferred_writes(), 1);
+    assert_eq!(done.borrow().len(), 1);
+    // flush without prior poll: poll first (1 outcome), drain (0), poll (0)
+    assert_eq!(svc.flush_deferred_writes(), 1);
+    assert_eq!(svc.stats.rows_written, 1);
+    assert_eq!(svc.stats.write_failed, 0);
+    assert_eq!(svc.pending_deferred_writes(), 0);
+    assert!(polls.get() >= 1);
+    assert!(drains.get() >= 1);
+    assert_eq!(done.borrow().len(), 0);
+    // shutdown collects completed-unpolled too, and is idempotent
+    svc.evaluate_factor_bp(&pre, &JsVal::object(), &d_opts).unwrap();
+    assert_eq!(svc.stats.rows_written, 1);
+    svc.shutdown();
+    assert_eq!(svc.stats.rows_written, 2);
+    assert_eq!(svc.pending_deferred_writes(), 0);
+    svc.shutdown();
+    assert_eq!(svc.stats.rows_written, 2);
+    assert_eq!(svc.flush_deferred_writes(), 0);
+
+    // Immediate-completion failure: flush applies writeFailed + error log
+    let logger_f = SharedLogger::new();
+    let done_f = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let deps_f = ServiceDeps {
+        db: Box::new(SharedDb::new()),
+        clock: Box::new(FixedClock::new(0.0)),
+        logger: Box::new(logger_f.clone()),
+        arb_bot_wallets: Some(vec![]),
+        factor_mode: true,
+        deferred_writer: Some(Box::new(ImmediateWriter {
+            done: done_f.clone(),
+            polls: std::rc::Rc::new(std::cell::Cell::new(0)),
+            drains: std::rc::Rc::new(std::cell::Cell::new(0)),
+            fail: true,
+        })),
+        ..ServiceDeps::default()
+    };
+    let mut svc_f = make_service(cfg.clone(), deps_f);
+    svc_f.evaluate_factor_bp(&pre, &JsVal::object(), &d_opts).unwrap();
+    assert_eq!(svc_f.stats.write_failed, 0);
+    assert!(logger_f.logs().is_empty());
+    assert_eq!(svc_f.flush_deferred_writes(), 1);
+    assert_eq!(svc_f.stats.write_failed, 1);
+    assert_eq!(svc_f.stats.rows_written, 0);
+    let lf = logger_f.logs();
+    assert_eq!(lf.len(), 1);
+    assert_eq!(lf[0].0, "error");
+    assert_eq!(
+        lf[0].1,
+        "落库失败（行丢，loud 留痕） | 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd immediate fail"
+    );
+    assert_eq!(svc_f.flush_deferred_writes(), 0);
+    assert_eq!(logger_f.logs().len(), 1);
+
+    // Drop with completed-but-unpolled failure: must apply outcome/log during Drop
+    let logger_d = SharedLogger::new();
+    let done_d = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let polls_d = std::rc::Rc::new(std::cell::Cell::new(0));
+    let deps_d = ServiceDeps {
+        db: Box::new(SharedDb::new()),
+        clock: Box::new(FixedClock::new(0.0)),
+        logger: Box::new(logger_d.clone()),
+        arb_bot_wallets: Some(vec![]),
+        factor_mode: true,
+        deferred_writer: Some(Box::new(ImmediateWriter {
+            done: done_d.clone(),
+            polls: polls_d.clone(),
+            drains: std::rc::Rc::new(std::cell::Cell::new(0)),
+            fail: true,
+        })),
+        ..ServiceDeps::default()
+    };
+    {
+        let mut svc_d = make_service(cfg.clone(), deps_d);
+        svc_d.evaluate_factor_bp(&pre, &JsVal::object(), &d_opts).unwrap();
+        assert_eq!(done_d.borrow().len(), 1);
+        assert!(logger_d.logs().is_empty());
+    }
+    let ld = logger_d.logs();
+    assert_eq!(ld.len(), 1);
+    assert_eq!(ld[0].0, "error");
+    assert!(ld[0].1.contains("immediate fail"), "{}", ld[0].1);
+    assert!(polls_d.get() >= 1);
+    assert_eq!(done_d.borrow().len(), 0);
+
+    // Delayed-completion writer: complete after evaluate, flush/Drop collect once
+    let writer = JournalWriter::new();
+    let logger_j = SharedLogger::new();
+    let deps_j = ServiceDeps {
+        db: Box::new(SharedDb::new()),
+        clock: Box::new(FixedClock::new(0.0)),
+        logger: Box::new(logger_j.clone()),
         arb_bot_wallets: Some(vec![]),
         factor_mode: true,
         deferred_writer: Some(Box::new(writer.clone())),
         ..ServiceDeps::default()
     };
-    let mut svc = make_service(cfg.clone(), deps);
-    svc.evaluate_factor_bp(&pre, &JsVal::object(), &defer_opts).unwrap();
+    let mut svc_j = make_service(cfg.clone(), deps_j);
+    svc_j.evaluate_factor_bp(&pre, &JsVal::object(), &d_opts).unwrap();
     assert_eq!(writer.0.borrow().submitted, 1);
-    assert_eq!(writer.pending(), 1);
-    assert_eq!(svc.stats.rows_written, 0);
-    assert_eq!(db.0.borrow().inserts, 0);
-    assert_eq!(svc.poll_deferred_writes(), 0);
+    assert_eq!(svc_j.stats.rows_written, 0);
     writer.complete_ok();
-    assert_eq!(svc.poll_deferred_writes(), 1);
-    assert_eq!(svc.stats.rows_written, 1);
-    assert_eq!(svc.pending_deferred_writes(), 0);
-
-    // async failure via poll -> writeFailed + error log
-    svc.evaluate_factor_bp(&pre, &JsVal::object(), &defer_opts).unwrap();
+    // completed-unpolled then flush applies
+    assert_eq!(svc_j.flush_deferred_writes(), 1);
+    assert_eq!(svc_j.stats.rows_written, 1);
+    assert_eq!(svc_j.pending_deferred_writes(), 0);
+    // delayed failure then Drop applies error log
+    svc_j.evaluate_factor_bp(&pre, &JsVal::object(), &d_opts).unwrap();
     writer.complete_err("async boom");
-    assert_eq!(svc.poll_deferred_writes(), 1);
-    assert_eq!(svc.stats.write_failed, 1);
-    assert_eq!(svc.stats.rows_written, 1);
-    let logs = logger.logs();
-    assert_eq!(logs.len(), 1);
-    assert_eq!(logs[0].0, "error");
+    drop(svc_j);
+    let lj = logger_j.logs();
+    assert_eq!(lj.len(), 1);
+    assert_eq!(lj[0].0, "error");
     assert_eq!(
-        logs[0].1,
+        lj[0].1,
         "落库失败（行丢，loud 留痕） | 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd async boom"
     );
+}
 
-    // 2) shutdown flushes pending default-queue job synchronously
-    let db2 = SharedDb::new();
-    let deps2 = ServiceDeps {
-        db: Box::new(db2.clone()),
+struct GateDbState {
+    inserts: usize,
+    entered_tx: Option<std::sync::mpsc::Sender<()>>,
+    release_rx: Option<std::sync::mpsc::Receiver<()>>,
+    done_tx: Option<std::sync::mpsc::Sender<()>>,
+}
+#[derive(Clone)]
+struct GateDb(std::sync::Arc<std::sync::Mutex<GateDbState>>);
+impl DbClient for GateDb {
+    fn query_arb_bot_page(&mut self, _: Option<&str>, _: usize) -> Result<Vec<JsVal>, String> {
+        Ok(vec![])
+    }
+    fn query_participant_profiles(&mut self, _: &[String]) -> Result<Vec<JsVal>, String> {
+        Ok(vec![])
+    }
+    fn insert_buy_point_analysis(&mut self, _row: &JsVal) -> Result<(), String> {
+        let (entered_tx, release_rx, done_tx) = {
+            let mut st = self.0.lock().unwrap();
+            st.inserts += 1;
+            (st.entered_tx.take(), st.release_rx.take(), st.done_tx.take())
+        };
+        if let Some(tx) = entered_tx {
+            let _ = tx.send(());
+        }
+        if let Some(rx) = release_rx {
+            let _ = rx.recv();
+        }
+        if let Some(tx) = done_tx {
+            let _ = tx.send(());
+        }
+        Ok(())
+    }
+}
+
+#[test]
+fn service_deferred_default_threaded_writer_background() {
+    let cfg = deferred_cfg();
+    let pre = deferred_pre();
+    let d_opts = defer_opts();
+
+    // 1) default writer runs a real background worker; evaluate returns while insert blocks
+    let (entered_tx, entered_rx) = std::sync::mpsc::channel::<()>();
+    let (release_tx, release_rx) = std::sync::mpsc::channel::<()>();
+    let (done_tx, done_rx) = std::sync::mpsc::channel::<()>();
+    let gate = GateDb(std::sync::Arc::new(std::sync::Mutex::new(GateDbState {
+        inserts: 0,
+        entered_tx: Some(entered_tx),
+        release_rx: Some(release_rx),
+        done_tx: Some(done_tx),
+    })));
+    let deps = ServiceDeps {
+        db: Box::new(gate.clone()),
         clock: Box::new(FixedClock::new(0.0)),
         logger: Box::new(SharedLogger::new()),
         arb_bot_wallets: Some(vec![]),
         factor_mode: true,
         ..ServiceDeps::default()
     };
-    let mut svc2 = make_service(cfg.clone(), deps2);
-    svc2.evaluate_factor_bp(&pre, &JsVal::object(), &defer_opts).unwrap();
-    assert_eq!(svc2.pending_deferred_writes(), 1);
-    svc2.shutdown();
-    assert_eq!(svc2.pending_deferred_writes(), 0);
-    assert_eq!(svc2.stats.rows_written, 1);
-    assert_eq!(db2.0.borrow().inserts, 1);
+    let mut svc = make_service(cfg.clone(), deps);
+    svc.evaluate_factor_bp(&pre, &JsVal::object(), &d_opts).unwrap();
+    assert_eq!(svc.stats.rows_written, 0);
+    assert_eq!(svc.stats.analyzed, 1);
+    assert_eq!(svc.pending_deferred_writes(), 1);
+    // background worker started the insert (evaluate already returned even though blocked)
+    entered_rx
+        .recv_timeout(std::time::Duration::from_secs(2))
+        .expect("background worker should start insert");
+    let _ = release_tx.send(());
+    done_rx
+        .recv_timeout(std::time::Duration::from_secs(2))
+        .expect("background insert should finish");
+    // flush waits/syncs and collects the completed outcome
+    assert_eq!(svc.flush_deferred_writes(), 1);
+    assert_eq!(svc.stats.rows_written, 1);
+    assert_eq!(svc.stats.write_failed, 0);
+    assert_eq!(svc.pending_deferred_writes(), 0);
+    assert_eq!(gate.0.lock().unwrap().inserts, 1);
+    // idempotent shutdown/flush/drop
+    svc.shutdown();
+    svc.shutdown();
+    assert_eq!(svc.stats.rows_written, 1);
+    assert_eq!(svc.flush_deferred_writes(), 0);
+    assert_eq!(gate.0.lock().unwrap().inserts, 1);
+    drop(svc);
 
-    // 3) Drop flushes pending default-queue job through the db
+    // 2) default writer failure path: flush collects failed outcome + error log
+    let db2 = SharedDb::new();
+    db2.0.lock().unwrap().insert_err = Some("threaded insert fail".into());
+    let logger2 = SharedLogger::new();
+    let deps2 = ServiceDeps {
+        db: Box::new(db2.clone()),
+        clock: Box::new(FixedClock::new(0.0)),
+        logger: Box::new(logger2.clone()),
+        arb_bot_wallets: Some(vec![]),
+        factor_mode: true,
+        ..ServiceDeps::default()
+    };
+    let mut svc2 = make_service(cfg.clone(), deps2);
+    svc2.evaluate_factor_bp(&pre, &JsVal::object(), &d_opts).unwrap();
+    assert_eq!(svc2.pending_deferred_writes(), 1);
+    assert_eq!(svc2.flush_deferred_writes(), 1);
+    assert_eq!(svc2.stats.write_failed, 1);
+    assert_eq!(svc2.stats.rows_written, 0);
+    assert_eq!(svc2.pending_deferred_writes(), 0);
+    assert_eq!(db2.0.lock().unwrap().inserts, 1);
+    let l2 = logger2.logs();
+    assert_eq!(l2.len(), 1);
+    assert_eq!(l2[0].0, "error");
+    assert!(l2[0].1.contains("threaded insert fail"), "{}", l2[0].1);
+    assert_eq!(svc2.flush_deferred_writes(), 0);
+    drop(svc2);
+
+    // 3) default writer Drop (no explicit poll/flush): flush+sync+collect applies log/stats and joins
     let db3 = SharedDb::new();
+    db3.0.lock().unwrap().insert_err = Some("drop insert fail".into());
     let logger3 = SharedLogger::new();
     let deps3 = ServiceDeps {
         db: Box::new(db3.clone()),
@@ -1955,12 +2207,213 @@ fn service_deferred_writer_poll_drop_shutdown() {
     };
     {
         let mut svc3 = make_service(cfg.clone(), deps3);
-        svc3.evaluate_factor_bp(&pre, &JsVal::object(), &defer_opts).unwrap();
-        assert_eq!(svc3.pending_deferred_writes(), 1);
-        assert_eq!(db3.0.borrow().inserts, 0);
+        svc3.evaluate_factor_bp(&pre, &JsVal::object(), &d_opts).unwrap();
+        assert!(logger3.logs().is_empty());
     }
-    assert_eq!(db3.0.borrow().inserts, 1, "Drop must flush pending deferred writes");
-    assert!(logger3.logs().is_empty());
+    assert_eq!(db3.0.lock().unwrap().inserts, 1);
+    let l3 = logger3.logs();
+    assert_eq!(l3.len(), 1);
+    assert_eq!(l3[0].0, "error");
+    assert!(l3[0].1.contains("drop insert fail"), "{}", l3[0].1);
+
+    // 4) default writer Drop success path writes row exactly once
+    let db4 = SharedDb::new();
+    let deps4 = ServiceDeps {
+        db: Box::new(db4.clone()),
+        clock: Box::new(FixedClock::new(0.0)),
+        logger: Box::new(SharedLogger::new()),
+        arb_bot_wallets: Some(vec![]),
+        factor_mode: true,
+        ..ServiceDeps::default()
+    };
+    {
+        let mut svc4 = make_service(cfg.clone(), deps4);
+        svc4.evaluate_factor_bp(&pre, &JsVal::object(), &d_opts).unwrap();
+    }
+    assert_eq!(db4.0.lock().unwrap().inserts, 1);
+}
+
+#[test]
+fn service_factor_prebuy_db_capped_direct_15_25() {
+    struct TickDb {
+        rows: Vec<JsVal>,
+        tail_calls: usize,
+        head_calls: usize,
+    }
+    impl DbClient for TickDb {
+        fn query_arb_bot_page(&mut self, _: Option<&str>, _: usize) -> Result<Vec<JsVal>, String> {
+            Ok(vec![])
+        }
+        fn query_participant_profiles(&mut self, _: &[String]) -> Result<Vec<JsVal>, String> {
+            Ok(vec![])
+        }
+        fn insert_buy_point_analysis(&mut self, _: &JsVal) -> Result<(), String> {
+            Ok(())
+        }
+        fn query_ticks_tail(
+            &mut self,
+            _token: &str,
+            _anchor_iso: Option<&str>,
+            limit: f64,
+        ) -> Result<Vec<JsVal>, String> {
+            self.tail_calls += 1;
+            let mut rows = self.rows.clone();
+            v8_sort_by(&mut rows, |a, b| {
+                cmp_desc_num(prop(a, "block_number"), prop(b, "block_number"))
+                    .then_with(|| cmp_desc_num(prop(a, "log_index"), prop(b, "log_index")))
+            });
+            rows.truncate(limit as usize);
+            Ok(rows)
+        }
+        fn query_ticks_head(
+            &mut self,
+            _token: &str,
+            _anchor_iso: Option<&str>,
+            limit: f64,
+        ) -> Result<Vec<JsVal>, String> {
+            self.head_calls += 1;
+            let mut rows = self.rows.clone();
+            v8_sort_by(&mut rows, |a, b| {
+                cmp_asc_num(prop(a, "block_number"), prop(b, "block_number"))
+                    .then_with(|| cmp_asc_num(prop(a, "log_index"), prop(b, "log_index")))
+            });
+            rows.truncate(limit as usize);
+            Ok(rows)
+        }
+        fn query_token_create_event(&mut self, _token: &str) -> Result<Option<JsVal>, String> {
+            Ok(None)
+        }
+    }
+    fn num_val(v: JsVal) -> f64 {
+        match v {
+            JsVal::Number(n) => n,
+            _ => f64::NAN,
+        }
+    }
+    fn cmp_asc_num(a: JsVal, b: JsVal) -> std::cmp::Ordering {
+        num_val(a)
+            .partial_cmp(&num_val(b))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    }
+    fn cmp_desc_num(a: JsVal, b: JsVal) -> std::cmp::Ordering {
+        cmp_asc_num(b, a)
+    }
+    struct CapJudge {
+        snapshots: std::rc::Rc<std::cell::RefCell<Vec<JsVal>>>,
+    }
+    impl FactorPreBuyJudge for CapJudge {
+        fn judge(&mut self, snap: &JsVal, _opts: &JsVal) -> Result<JsVal, String> {
+            self.snapshots.borrow_mut().push(snap.clone());
+            Ok(obj(vec![("pass", JsVal::Bool(true))]))
+        }
+    }
+    fn tick(i: usize) -> JsVal {
+        obj(vec![
+            ("block_time", JsVal::String(format!("2026-11-25T10:{:02}:{:02}.000Z", i / 60, i % 60))),
+            ("block_number", JsVal::Number(100.0 + i as f64)),
+            ("log_index", JsVal::Number(0.0)),
+            ("tx_hash", JsVal::String(format!("0x{}", i))),
+            ("trade_type", JsVal::str(if i % 2 == 0 { "buy" } else { "sell" })),
+            ("bnb_amount", JsVal::Number(0.05 + (i % 3) as f64 * 0.01)),
+            ("token_amount", JsVal::Number(1e6)),
+            ("price_bnb", JsVal::Number(1e-9)),
+            ("price_outlier", JsVal::Bool(false)),
+            ("trader_address", JsVal::str("0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")),
+            ("sender_address", JsVal::str("0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")),
+            ("quote_token", JsVal::Null),
+            ("token_address", JsVal::str("0xabababababababababababababababababababab")),
+        ])
+    }
+    for n in [25usize, 15usize] {
+        let snapshots = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let cfg = obj(vec![
+            ("factorCheck", obj(vec![("enabled", JsVal::Bool(true))])),
+            ("minTicks", JsVal::Number(2.0)),
+            ("pullLimit", JsVal::Number(10.0)),
+            ("headLimit", JsVal::Number(10.0)),
+        ]);
+        let deps = ServiceDeps {
+            db: Box::new(TickDb {
+                rows: (0..n).map(tick).collect(),
+                tail_calls: 0,
+                head_calls: 0,
+            }),
+            clock: Box::new(FixedClock::new(0.0)),
+            logger: Box::new(SharedLogger::new()),
+            arb_bot_wallets: Some(vec![]),
+            prebuy_judge: Some(Box::new(CapJudge {
+                snapshots: snapshots.clone(),
+            })),
+            ..ServiceDeps::default()
+        };
+        let mut svc = make_service(cfg, deps);
+        let r = svc
+            .evaluate_factor_pre_buy(
+                &JsVal::str("0xabababababababababababababababababababab"),
+                &JsVal::object(),
+                &JsVal::object(),
+                &JsVal::object(),
+            )
+            .unwrap();
+        assert_eq!(r.prop("status"), JsVal::str("assessed"));
+        let snaps = snapshots.borrow();
+        assert_eq!(snaps.len(), 1);
+        let snap = &snaps[0];
+        assert_eq!(prop(snap, "capped"), JsVal::Bool(true));
+        assert_eq!(prop(&prop(snap, "anchor"), "tickCount"), JsVal::Number(10.0));
+        let ticks = prop(snap, "ticks");
+        let len = match &ticks {
+            JsVal::Array(a) => a.len(),
+            _ => 0,
+        };
+        assert_eq!(len, if n == 25 { 20 } else { 15 });
+        // strict ascending unique block order (head-only + reversed tail, overlap deduped)
+        let blocks: Vec<f64> = match &ticks {
+            JsVal::Array(a) => a
+                .iter()
+                .map(|t| match prop(t, "block") {
+                    JsVal::Number(x) => x,
+                    _ => f64::NAN,
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
+        let expect: Vec<f64> = if n == 25 {
+            (0..10).chain(15..25).map(|i| 100.0 + i as f64).collect()
+        } else {
+            (0..15).map(|i| 100.0 + i as f64).collect()
+        };
+        assert_eq!(blocks, expect);
+    }
+}
+
+#[test]
+fn snapshot_infinity_accumulator_nan_reset_quirk() {
+    let mk = |dt: f64, bn: f64, side: &str, bnb: f64, w: &str| {
+        obj(vec![
+            ("block_time", JsVal::String(format!("2026-11-03T10:{:02}:{:02}Z", (dt / 60.0) as i64, (dt as i64) % 60))),
+            ("block_number", JsVal::Number(bn)),
+            ("log_index", JsVal::Number(0.0)),
+            ("tx_hash", JsVal::String(format!("0x{}", bn as i64))),
+            ("trade_type", JsVal::str(side)),
+            ("bnb_amount", JsVal::Number(bnb)),
+            ("token_amount", JsVal::Number(1000.0)),
+            ("price_bnb", JsVal::Number(1e-9)),
+            ("price_outlier", JsVal::Bool(false)),
+            ("trader_address", JsVal::str(w)),
+            ("sender_address", JsVal::str(w)),
+            ("quote_token", JsVal::Null),
+        ])
+    };
+    let rows = JsVal::array(vec![
+        mk(10.0, 1.0, "buy", f64::INFINITY, "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"),
+        mk(11.0, 2.0, "sell", f64::NEG_INFINITY, "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"),
+        mk(12.0, 3.0, "buy", 0.05, "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"),
+        mk(40.0, 4.0, "buy", 0.1, "0xcccccccccccccccccccccccccccccccccccccccc"),
+    ]);
+    let snap = build_buy_point_snapshot(&rows, &JsVal::object(), &JsVal::object()).unwrap();
+    let cd = prop(&snap, "cheatDerived");
+    assert_eq!(prop(&cd, "nearPre10Wallets"), JsVal::Number(1.0));
 }
 
 #[test]

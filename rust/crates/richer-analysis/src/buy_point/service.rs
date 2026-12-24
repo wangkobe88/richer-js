@@ -9,6 +9,9 @@
 //! logger are injected via traits in this module.
 
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::mpsc::{channel, Receiver, Sender, TryRecvError};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::thread::JoinHandle;
 
 use richer_core::jsnum;
 use richer_core::Clock;
@@ -73,7 +76,7 @@ impl Sleeper for NoopSleeper {
 }
 
 /// Injected DB client seam (mirrors the three supabase queries used by this service).
-pub trait DbClient {
+pub trait DbClient: Send {
     fn query_arb_bot_page(&mut self, after: Option<&str>, limit: usize) -> Result<Vec<JsVal>, String>;
     fn query_participant_profiles(&mut self, batch: &[String]) -> Result<Vec<JsVal>, String>;
     fn insert_buy_point_analysis(&mut self, row: &JsVal) -> Result<(), String>;
@@ -135,17 +138,23 @@ pub enum DeferredWriteOutcome {
 /// Asynchronous write offload seam for `evaluateFactorBp(..., {deferWriteRow:true})`
 /// (LAT-11: live gate pass path must not block on DB insert).
 ///
-/// `submit` MUST be non-blocking. An executor-backed implementation (M5 engine)
-/// can spawn the insert on a task/thread and surface completion through `poll`.
-/// The default [`QueuedDeferredWriter`] stores jobs until `poll`/`drain`; service
-/// `flush_deferred_writes()` / `Drop` drains them synchronously.
+/// Contract:
+/// - `submit` MUST be non-blocking.
+/// - `poll` returns completed outcomes once (removed from the writer's queue).
+/// - `pending` = submitted jobs whose outcome has not been collected yet.
+/// - `drain` MUST return all still-pending outcomes (already completed-but-unpolled
+///   plus still-running/queued jobs; a real executor waits for in-flight jobs).
+///   It MUST NOT double-execute jobs that already ran in the background.
+/// The default [`ThreadedDeferredWriter`] starts a background worker thread on
+/// first `submit`; M5 may inject another executor-backed implementation.
 pub trait DeferredWriter {
     fn submit(&mut self, job: DeferredWriteJob);
-    /// Non-blocking collection of completed write outcomes.
+    /// Non-blocking collection of completed write outcomes (each returned once).
     fn poll(&mut self) -> Vec<DeferredWriteOutcome>;
     /// Number of submitted jobs whose outcome has not yet been collected.
     fn pending(&self) -> usize;
-    /// Blocking flush of all not-yet-completed jobs; returns their outcomes in FIFO order.
+    /// Blocking flush: wait for/execute all not-yet-collected jobs and return
+    /// their outcomes in FIFO order (without re-executing completed jobs).
     fn drain(&mut self, insert: &mut dyn FnMut(&JsVal) -> Result<(), String>) -> Vec<DeferredWriteOutcome>;
 }
 
@@ -240,6 +249,171 @@ impl Default for ServiceDeps {
             deferred_writer: None,
             latency_tracer: None,
         }
+    }
+}
+
+pub type SharedDb = Arc<Mutex<Box<dyn DbClient>>>;
+
+/// Lock the shared DB handle, recovering from poisoning without panicking.
+pub(crate) fn lock_db(db: &SharedDb) -> MutexGuard<'_, Box<dyn DbClient>> {
+    match db.lock() {
+        Ok(g) => g,
+        Err(poisoned) => poisoned.into_inner(),
+    }
+}
+
+enum WriteCommand {
+    Job(DeferredWriteJob),
+    Sync(Sender<()>),
+    Stop,
+}
+
+/// Default deferred writer: lazily starts a real background worker thread that
+/// executes DB inserts via the shared `DbClient`, reporting outcomes through a
+/// channel. `poll` collects completed outcomes; `drain` syncs with the worker
+/// (FIFO: all previously submitted jobs completed) and collects every outcome;
+/// `Drop` stops and joins the worker.
+pub struct ThreadedDeferredWriter {
+    db: SharedDb,
+    cmd_tx: Option<Sender<WriteCommand>>,
+    res_rx: Option<Receiver<DeferredWriteOutcome>>,
+    handle: Option<JoinHandle<()>>,
+    outstanding: usize,
+    local_outcomes: VecDeque<DeferredWriteOutcome>,
+}
+
+impl ThreadedDeferredWriter {
+    pub fn new(db: SharedDb) -> Self {
+        Self {
+            db,
+            cmd_tx: None,
+            res_rx: None,
+            handle: None,
+            outstanding: 0,
+            local_outcomes: VecDeque::new(),
+        }
+    }
+
+    fn ensure_started(&mut self) {
+        if self.handle.is_some() {
+            return;
+        }
+        let worker_db = self.db.clone();
+        let (cmd_tx, cmd_rx) = channel::<WriteCommand>();
+        let (res_tx, res_rx) = channel::<DeferredWriteOutcome>();
+        let join = std::thread::spawn(move || {
+            while let Ok(cmd) = cmd_rx.recv() {
+                match cmd {
+                    WriteCommand::Job(job) => {
+                        let res = {
+                            let mut db = lock_db(&worker_db);
+                            db.insert_buy_point_analysis(&job.row)
+                        };
+                        let outcome = match res {
+                            Ok(()) => DeferredWriteOutcome::Written {
+                                prompt_key: job.prompt_key,
+                                is_first: job.is_first,
+                                has_raw: job.has_raw,
+                            },
+                            Err(message) => DeferredWriteOutcome::Failed {
+                                token: job.token,
+                                message,
+                            },
+                        };
+                        if res_tx.send(outcome).is_err() {
+                            break;
+                        }
+                    }
+                    WriteCommand::Sync(ack) => {
+                        let _ = ack.send(());
+                    }
+                    WriteCommand::Stop => break,
+                }
+            }
+        });
+        self.cmd_tx = Some(cmd_tx);
+        self.res_rx = Some(res_rx);
+        self.handle = Some(join);
+    }
+
+    /// Explicit worker stop (idempotent): drains/stops FIFO then joins the thread.
+    pub fn stop(&mut self) {
+        if let Some(tx) = self.cmd_tx.take() {
+            let _ = tx.send(WriteCommand::Stop);
+        }
+        if let Some(h) = self.handle.take() {
+            let _ = h.join();
+        }
+        self.res_rx = None;
+    }
+
+    fn collect_ready(&mut self) -> Vec<DeferredWriteOutcome> {
+        let mut out = Vec::new();
+        while let Some(o) = self.local_outcomes.pop_front() {
+            self.outstanding = self.outstanding.saturating_sub(1);
+            out.push(o);
+        }
+        if let Some(rx) = &self.res_rx {
+            loop {
+                match rx.try_recv() {
+                    Ok(o) => {
+                        self.outstanding = self.outstanding.saturating_sub(1);
+                        out.push(o);
+                    }
+                    Err(TryRecvError::Empty) | Err(TryRecvError::Disconnected) => break,
+                }
+            }
+        }
+        out
+    }
+}
+
+impl DeferredWriter for ThreadedDeferredWriter {
+    fn submit(&mut self, job: DeferredWriteJob) {
+        self.ensure_started();
+        self.outstanding += 1;
+        let send_err = match &self.cmd_tx {
+            Some(tx) => tx.send(WriteCommand::Job(job)).err(),
+            None => None,
+        };
+        if let Some(err) = send_err {
+            if let WriteCommand::Job(job) = err.0 {
+                self.local_outcomes.push_back(DeferredWriteOutcome::Failed {
+                    token: job.token,
+                    message: "deferred writer worker unavailable".to_string(),
+                });
+            }
+        }
+    }
+    fn poll(&mut self) -> Vec<DeferredWriteOutcome> {
+        self.collect_ready()
+    }
+    fn pending(&self) -> usize {
+        self.outstanding
+    }
+    fn drain(
+        &mut self,
+        _insert: &mut dyn FnMut(&JsVal) -> Result<(), String>,
+    ) -> Vec<DeferredWriteOutcome> {
+        if self.handle.is_none() {
+            return self.collect_ready();
+        }
+        self.ensure_started();
+        if self.outstanding > 0 {
+            if let Some(tx) = &self.cmd_tx {
+                let (ack_tx, ack_rx) = channel::<()>();
+                if tx.send(WriteCommand::Sync(ack_tx)).is_ok() {
+                    let _ = ack_rx.recv();
+                }
+            }
+        }
+        self.collect_ready()
+    }
+}
+
+impl Drop for ThreadedDeferredWriter {
+    fn drop(&mut self) {
+        self.stop();
     }
 }
 
@@ -398,7 +572,7 @@ pub struct BuyPointCheckService {
     arb_bot_wallets: Option<Vec<String>>,
     arb_bot_loaded: bool,
     prompt_written: HashSet<String>,
-    db: Box<dyn DbClient>,
+    db: SharedDb,
     clock: Box<dyn Clock>,
     logger: Box<dyn Logger>,
     wait_idle: Option<Box<dyn WaitIdle>>,
@@ -451,6 +625,11 @@ impl BuyPointCheckService {
             }
             out
         });
+        let db_arc: SharedDb = Arc::new(Mutex::new(deps.db));
+        let deferred: Box<dyn DeferredWriter> = match deps.deferred_writer {
+            Some(w) => w,
+            None => Box::new(ThreadedDeferredWriter::new(db_arc.clone())),
+        };
         let mut svc = Self {
             enabled_flag: enabled,
             factor_enabled_flag: factor_enabled,
@@ -470,16 +649,14 @@ impl BuyPointCheckService {
             arb_bot_wallets: injected_arb,
             arb_bot_loaded: false,
             prompt_written: HashSet::new(),
-            db: deps.db,
+            db: db_arc,
             clock: deps.clock,
             logger: deps.logger,
             wait_idle: deps.wait_idle,
             sleeper: deps.sleeper,
             pull_ticks: deps.pull_ticks,
             prebuy_judge: deps.prebuy_judge,
-            deferred: deps
-                .deferred_writer
-                .unwrap_or_else(|| Box::new(QueuedDeferredWriter::default())),
+            deferred,
             latency_tracer: deps.latency_tracer,
             create_meta_cache: HashMap::new(),
         };
@@ -561,17 +738,30 @@ impl BuyPointCheckService {
         n
     }
 
-    /// Flush all pending deferred writes synchronously through the injected `DbClient`.
+    /// Flush all pending deferred writes: first collect already-completed outcomes
+    /// via `poll`, then block on `drain` for still-pending/in-flight jobs, then
+    /// poll once more. Every outcome is applied (stats/logs) exactly once.
     pub fn flush_deferred_writes(&mut self) -> usize {
+        let mut total = 0usize;
+        let polled = self.deferred.poll();
+        total += polled.len();
+        for o in polled {
+            self.apply_write_outcome(o);
+        }
         let outcomes = {
             let Self { db, deferred, .. } = self;
-            deferred.drain(&mut |row| db.insert_buy_point_analysis(row))
+            deferred.drain(&mut |row| lock_db(db).insert_buy_point_analysis(row))
         };
-        let n = outcomes.len();
+        total += outcomes.len();
         for o in outcomes {
             self.apply_write_outcome(o);
         }
-        n
+        let polled2 = self.deferred.poll();
+        total += polled2.len();
+        for o in polled2 {
+            self.apply_write_outcome(o);
+        }
+        total
     }
 
     /// Stop/shutdown hook: flushes pending deferred writes (same as Drop).
@@ -718,7 +908,11 @@ impl BuyPointCheckService {
         let mut after: Option<String> = None;
         let mut failed: Option<String> = None;
         loop {
-            match self.db.query_arb_bot_page(after.as_deref(), 1000) {
+            let page_res = {
+                let mut db = lock_db(&self.db);
+                db.query_arb_bot_page(after.as_deref(), 1000)
+            };
+            match page_res {
                 Ok(page) => {
                     if page.is_empty() {
                         break;
@@ -1121,7 +1315,11 @@ impl BuyPointCheckService {
                 return;
             }
         };
-        let outcome = match self.db.insert_buy_point_analysis(&job.row) {
+        let insert_res = {
+            let mut db = lock_db(&self.db);
+            db.insert_buy_point_analysis(&job.row)
+        };
+        let outcome = match insert_res {
             Ok(()) => DeferredWriteOutcome::Written {
                 prompt_key: job.prompt_key,
                 is_first: job.is_first,
@@ -1380,7 +1578,11 @@ impl BuyPointCheckService {
             return v.clone();
         }
         let mut out = JsVal::object();
-        if let Ok(Some(p)) = self.db.query_token_create_event(token) {
+        let create_res = {
+            let mut db = lock_db(&self.db);
+            db.query_token_create_event(token)
+        };
+        if let Ok(Some(p)) = create_res {
             if p.js_truthy() {
                 let creator = prop(&p, "creator");
                 let c = if creator.js_truthy() { creator } else { JsVal::Null };
@@ -1405,10 +1607,11 @@ impl BuyPointCheckService {
             Some(ms) => Some(to_iso_string(ms)?),
             None => None,
         };
-        let tail_rows = self
-            .db
-            .query_ticks_tail(token, anchor_iso.as_deref(), self.pull_limit)
-            .map_err(|m| format!("ticks 拉取失败: {}", m))?;
+        let tail_rows = {
+            let mut db = lock_db(&self.db);
+            db.query_ticks_tail(token, anchor_iso.as_deref(), self.pull_limit)
+        }
+        .map_err(|m| format!("ticks 拉取失败: {}", m))?;
         if tail_rows.is_empty() {
             return Ok(JsVal::object_pairs([
                 ("rows", JsVal::array(Vec::new())),
@@ -1430,10 +1633,11 @@ impl BuyPointCheckService {
                 ("quoteToken", Self::latest_quote_token(&rows_val)),
             ]));
         }
-        let head_rows = self
-            .db
-            .query_ticks_head(token, anchor_iso.as_deref(), self.head_limit)
-            .map_err(|m| format!("ticks 首段拉取失败: {}", m))?;
+        let head_rows = {
+            let mut db = lock_db(&self.db);
+            db.query_ticks_head(token, anchor_iso.as_deref(), self.head_limit)
+        }
+        .map_err(|m| format!("ticks 首段拉取失败: {}", m))?;
         let mut seen: HashSet<String> = HashSet::new();
         for r in tail_rows.iter() {
             seen.insert(format!(
@@ -1695,7 +1899,10 @@ impl BuyPointCheckService {
             while i < top.len() {
                 let end = (i + 50).min(top.len());
                 let batch: Vec<String> = top[i..end].iter().map(|(w, _)| w.clone()).collect();
-                let rows = self.db.query_participant_profiles(&batch)?;
+                let rows = {
+                    let mut db = lock_db(&self.db);
+                    db.query_participant_profiles(&batch)?
+                };
                 for r in rows.iter() {
                     let addr = prop(r, "address");
                     let key = js_lowercase(&address_string(&addr));

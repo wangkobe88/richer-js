@@ -5,6 +5,7 @@ use std::cell::RefCell;
 use std::fs;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 
 use richer_analysis::buy_point::gate_layer::*;
 use richer_analysis::buy_point::judges::{judge_crash_form, judge_crash_numeric, judge_malicious_dump};
@@ -222,7 +223,7 @@ impl FakeDb {
 }
 
 #[derive(Clone)]
-struct FakeDbHandle(Rc<RefCell<FakeDb>>);
+struct FakeDbHandle(Arc<Mutex<FakeDb>>);
 
 impl DbClient for FakeDbHandle {
     fn query_arb_bot_page(
@@ -230,7 +231,7 @@ impl DbClient for FakeDbHandle {
         after: Option<&str>,
         limit: usize,
     ) -> Result<Vec<JsVal>, String> {
-        let mut db = self.0.borrow_mut();
+        let mut db = self.0.lock().unwrap();
         if let Some(msg) = &db.from_throw {
             return Err(msg.clone());
         }
@@ -290,7 +291,7 @@ impl DbClient for FakeDbHandle {
     }
 
     fn query_participant_profiles(&mut self, batch: &[String]) -> Result<Vec<JsVal>, String> {
-        let mut db = self.0.borrow_mut();
+        let mut db = self.0.lock().unwrap();
         if let Some(msg) = &db.from_throw {
             return Err(msg.clone());
         }
@@ -337,7 +338,7 @@ impl DbClient for FakeDbHandle {
     }
 
     fn insert_buy_point_analysis(&mut self, row: &JsVal) -> Result<(), String> {
-        let mut db = self.0.borrow_mut();
+        let mut db = self.0.lock().unwrap();
         if let Some(msg) = &db.from_throw {
             return Err(msg.clone());
         }
@@ -371,7 +372,7 @@ impl DbClient for FakeDbHandle {
     }
 
     fn query_token_create_event(&mut self, token: &str) -> Result<Option<JsVal>, String> {
-        let mut db = self.0.borrow_mut();
+        let mut db = self.0.lock().unwrap();
         if let Some(msg) = &db.from_throw {
             return Err(msg.clone());
         }
@@ -467,7 +468,7 @@ impl FakeDbHandle {
         limit: f64,
         ascending: bool,
     ) -> Result<Vec<JsVal>, String> {
-        let mut db = self.0.borrow_mut();
+        let mut db = self.0.lock().unwrap();
         if let Some(msg) = &db.from_throw {
             return Err(msg.clone());
         }
@@ -1429,7 +1430,7 @@ fn pp_service(input_raw: &Value) -> Result<Value, OpErr> {
         JsVal::Undefined => FROZEN_NOW_MS,
         other => to_num(&other),
     };
-    let db = Rc::new(RefCell::new(FakeDb::from_spec(&prop(&i, "dbSpec"))));
+    let db = Arc::new(Mutex::new(FakeDb::from_spec(&prop(&i, "dbSpec"))));
     let logger = Rc::new(RefCell::new(BpLogger::new()));
     let cfg = config_with_defaults(Some(&prop(&i, "config")));
     let deps = ServiceDeps {
@@ -1456,7 +1457,7 @@ fn pp_service(input_raw: &Value) -> Result<Value, OpErr> {
             "ppAggregated": jval(&prop(&stats, "ppAggregated")),
             "ppErrors": jval(&prop(&stats, "ppErrors"))
         },
-        "dbCalls": db.borrow().summary_value(),
+        "dbCalls": db.lock().unwrap().summary_value(),
         "logs": logger.borrow().logs_value()
     });
     Ok(out)
@@ -1471,7 +1472,7 @@ fn service_prepare(input_raw: &Value) -> Result<Value, OpErr> {
         JsVal::Undefined => FROZEN_NOW_MS,
         other => to_num(&other),
     };
-    let db = Rc::new(RefCell::new(FakeDb::from_spec(&prop(&i, "dbSpec"))));
+    let db = Arc::new(Mutex::new(FakeDb::from_spec(&prop(&i, "dbSpec"))));
     let logger = Rc::new(RefCell::new(BpLogger::new()));
     let pull_calls = Rc::new(RefCell::new(Vec::new()));
     let arb_spec = prop(&i, "arbBotSpec");
@@ -1563,7 +1564,7 @@ fn service_prepare(input_raw: &Value) -> Result<Value, OpErr> {
     out.insert("result".into(), jval(&result));
     out.insert("stats".into(), jval(&stats));
     out.insert("pullCalls".into(), pull_calls_value(&pull_calls));
-    out.insert("dbCalls".into(), db.borrow().summary_value());
+    out.insert("dbCalls".into(), db.lock().unwrap().summary_value());
     out.insert("logs".into(), logger.borrow().logs_value());
     let compare_cheat = matches!(prop(&i, "compareCheatDerived"), JsVal::Bool(true));
     if compare_cheat && matches!(prop(&result, "ok"), JsVal::Bool(true)) {
@@ -1603,7 +1604,7 @@ fn service_arbbot_preload(input_raw: &Value) -> Result<Value, OpErr> {
         JsVal::Undefined => FROZEN_NOW_MS,
         other => to_num(&other),
     };
-    let db = Rc::new(RefCell::new(FakeDb::from_spec(&prop(&i, "dbSpec"))));
+    let db = Arc::new(Mutex::new(FakeDb::from_spec(&prop(&i, "dbSpec"))));
     let logger = Rc::new(RefCell::new(BpLogger::new()));
     let arb_spec = prop(&i, "arbBotSpec");
     let injected: Option<Vec<String>> = if arb_spec.js_truthy()
@@ -1647,7 +1648,7 @@ fn service_arbbot_preload(input_raw: &Value) -> Result<Value, OpErr> {
         "size": set.len(),
         "sameRef": same_ref,
         "stats": jval(&stats),
-        "dbCalls": db.borrow().summary_value(),
+        "dbCalls": db.lock().unwrap().summary_value(),
         "logs": logger.borrow().logs_value()
     }))
 }
@@ -1661,7 +1662,7 @@ fn service_evaluate_factor_bp(input_raw: &Value) -> Result<Value, OpErr> {
         JsVal::Undefined => FROZEN_NOW_MS,
         other => to_num(&other),
     };
-    let db = Rc::new(RefCell::new(FakeDb::from_spec(&prop(&i, "dbSpec"))));
+    let db = Arc::new(Mutex::new(FakeDb::from_spec(&prop(&i, "dbSpec"))));
     let logger = Rc::new(RefCell::new(BpLogger::new()));
     let mut cfg_entries: Vec<(String, JsVal)> = Vec::new();
     // Object.assign({enabled:true}, I.config || {})
@@ -1810,8 +1811,8 @@ fn service_evaluate_factor_bp(input_raw: &Value) -> Result<Value, OpErr> {
         "result": jval(&result_val),
         "stats": jval(&stats),
         "version": jval(&version),
-        "insertedRows": db.borrow().inserted_rows(),
-        "dbCalls": db.borrow().summary_value(),
+        "insertedRows": db.lock().unwrap().inserted_rows(),
+        "dbCalls": db.lock().unwrap().summary_value(),
         "logs": logger.borrow().logs_value()
     });
     Ok(out)
@@ -1935,7 +1936,7 @@ fn service_evaluate_factor_pre_buy(input_raw: &Value) -> Result<Value, OpErr> {
         JsVal::Undefined => FROZEN_NOW_MS,
         other => to_num(&other),
     };
-    let db = Rc::new(RefCell::new(FakeDb::from_spec(&prop(&i, "dbSpec"))));
+    let db = Arc::new(Mutex::new(FakeDb::from_spec(&prop(&i, "dbSpec"))));
     let logger = Rc::new(RefCell::new(BpLogger::new()));
     let pull_calls = Rc::new(RefCell::new(Vec::new()));
     let arb_spec = prop(&i, "arbBotSpec");
@@ -2113,7 +2114,7 @@ fn service_evaluate_factor_pre_buy(input_raw: &Value) -> Result<Value, OpErr> {
         "judgeOpts": jval(&JsVal::array(calls_v)),
         "snapshotSummary": jval(&summary),
         "pullCalls": pull_calls_value(&pull_calls),
-        "dbCalls": db.borrow().summary_value(),
+        "dbCalls": db.lock().unwrap().summary_value(),
         "logs": logger.borrow().logs_value(),
     });
     Ok(out)
