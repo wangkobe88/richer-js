@@ -56,6 +56,7 @@ use richer_analysis::buy_point::service::{BuyPointCheckService, PullTicks, Servi
 use richer_analysis::cheat_service::{CheatCheckService, ServiceDeps as CheatDeps};
 use richer_analysis::engine_contract::stall_trigger_context;
 use richer_engine::r#abstract::sell_gate_wrapper::{sell_debounce_type_key, SellGateWrapper};
+use richer_engine::r#abstract::scans::burst_cooldown_desc;
 use richer_engine::r#abstract::premise::{
     premise_arm_at_fill, premise_confirm_gate, premise_leg_yields, premise_observe,
     premise_throttle_unanchor, revert_premise_round, PremiseConfirmGateCall,
@@ -2628,14 +2629,26 @@ impl LoopRuntime for BacktestRuntime {
                 richer_core::fa_pure_monitors::BurstCooldownVerdict::Release { .. } => {
                     ctx.fa.clear_burst_cooldown(&addr);
                 }
-                richer_core::fa_pure_monitors::BurstCooldownVerdict::Sell { batch, info, .. } => {
+                richer_core::fa_pure_monitors::BurstCooldownVerdict::Sell {
+                    batch,
+                    reason,
+                    info,
+                } => {
                     let Some(factors) = ctx.fa.build_factor_map(&addr, now_ts) else {
                         continue;
                     };
-                    let info_json = serde_json::to_value(&info).unwrap_or(Value::Null);
+                    let desc = burst_cooldown_desc(&batch, &cfg, &info);
+                    let mut burst_info = Map::new();
+                    burst_info.insert("batch".into(), Value::String(info.batch.clone()));
+                    burst_info.insert("w1Bnb".into(), json!(info.w1_bnb));
+                    burst_info.insert("w2Bnb".into(), json!(info.w2_bnb));
+                    burst_info.insert("crewSize".into(), Value::from(info.crew_size));
+                    burst_info.insert("elapsedSec".into(), Value::from(info.elapsed_sec));
+                    burst_info.insert("reason".into(), Value::String(reason.clone()));
+                    let info_val = Value::Object(burst_info);
                     let strat = burst_cooldown_strategy(
-                        &batch,
-                        JsVal::from_json_value(&info_json),
+                        &desc,
+                        JsVal::from_json_value(&info_val),
                     )
                     .to_jsval();
                     let val = jsval_to_serde(&strat);
