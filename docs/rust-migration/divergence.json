@@ -206,6 +206,62 @@
       "commit": "baseline 093732b3",
       "summary": "W1 边界：JS express.json 默认支持 brotli（合法 404、坏体 500 Decompression failed、空 500 unexpected end of file）；Rust W1 暂不实现 brotli（无新依赖），统一返回 500 unsupported content encoding \"br\"；W1 无消费请求体路由，W2 消费请求体前再评估是否实现或引入批准依赖",
       "status": "accepted-lead (Lead 2026-12-25 W1 boundary)"
+    },
+    {
+      "id": "DIV-M3-WALLET-004",
+      "module": "richer-analysis/wallet profile scoring",
+      "commit": "baseline 093732b3",
+      "summary": "DEFAULT_PARAMS/STRATEGIES 不可变常量（JS 导出对象未冻结可改写）；Rust 用不可变常量，fixture jsOnly，生产不改导出对象",
+      "status": "accepted-lead (spec §15)"
+    },
+    {
+      "id": "DIV-M3-WALLET-005",
+      "module": "richer-analysis/wallet profile scoring",
+      "commit": "baseline 093732b3",
+      "summary": "_computeWalletProfile(collectBreakdown) wrapper 缓存 quirk：bit-exact 复刻（无行为 divergence）",
+      "status": "accepted-lead (spec §15)"
+    },
+    {
+      "id": "DIV-M3-WALLET-006",
+      "module": "richer-analysis/wallet profile scoring",
+      "commit": "baseline 093732b3",
+      "summary": "_computeWalletProfilesBatch 首行无条件 _getClient()：trait 提供无条件 get_client()；bit-exact",
+      "status": "accepted-lead (spec §15)"
+    },
+    {
+      "id": "DIV-M3-WALLET-007",
+      "module": "richer-analysis/wallet profile scoring",
+      "commit": "baseline 093732b3",
+      "summary": "mergeLowLevelBadAction 双侧键不对称/mergeGoodAction 固定 4 键：值等价 bit-exact，引用同一性 jsOnly",
+      "status": "accepted-lead (spec §15)"
+    },
+    {
+      "id": "DIV-M3-WALLET-008",
+      "module": "richer-analysis/wallet profile scoring",
+      "commit": "baseline 093732b3",
+      "summary": "builder/scorer/observable NaN/Infinity/-0 传播与兜底：f64 逐字复刻（bit-exact，无行为 divergence）",
+      "status": "accepted-lead (spec §15)"
+    },
+    {
+      "id": "DIV-M3-WALLET-009",
+      "module": "richer-analysis/wallet profile scoring",
+      "commit": "baseline 093732b3",
+      "summary": "CLI GlobalTickCache/makeVisitor/spill/arg quirk（漏传 columnsTag/NaN 过窗/undefined→null/初值 0/dry-run false）：bit-exact 复刻",
+      "status": "accepted-lead (spec §15)"
+    },
+    {
+      "id": "DIV-M3-WALLET-010",
+      "module": "richer-analysis/wallet profile scoring",
+      "commit": "baseline 093732b3",
+      "summary": "墙钟面 Clock 显式注入（computed_at/updated_at/meta.savedAt/retry sleep/缺省 nowMs/asOf/TTL）：无行为 divergence，测试固定 Clock",
+      "status": "accepted-lead (spec §15)"
+    },
+    {
+      "id": "DIV-M3-WALLET-011",
+      "module": "richer-analysis/wallet profile scoring",
+      "commit": "baseline 093732b3",
+      "summary": "_badActionByHumanSet 全局单例改为显式快照注入（Option<&HashSet>）；加载/TTL 留适配层；无行为 divergence",
+      "status": "accepted-lead (spec §15)"
     }
   ]
 }
