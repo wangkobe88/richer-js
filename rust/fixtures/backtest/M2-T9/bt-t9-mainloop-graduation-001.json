@@ -1,0 +1,422 @@
+{
+  "fixtureId": "bt-t9-mainloop-graduation-001",
+  "slice": "M2-T9",
+  "baselineCommit": "093732b3",
+  "locale": "C.UTF-8",
+  "tz": "UTC",
+  "versions": {
+    "PT": "PT333",
+    "SPT": "SPT8",
+    "FP": "FP183",
+    "CF": "CF1",
+    "AF": "AF3",
+    "BPF": "BPF3"
+  },
+  "coverage": {
+    "pointTypes": {},
+    "sellPointTypes": {},
+    "gateArms": {},
+    "factorKeys": {}
+  },
+  "clockScript": {
+    "ExperimentStatusStoppedAt": [
+      "2026-12-24T08:37:40.316Z"
+    ],
+    "ExperimentStatusUpdatedAt": [
+      "2026-12-24T08:37:40.316Z"
+    ],
+    "StatsCalculatedAt": [
+      "2026-12-24T08:37:40.316Z"
+    ],
+    "ObservationOnly": "*"
+  },
+  "idScript": {},
+  "input": {
+    "experimentId": "exp-bt-t9-grad",
+    "initialBalance": 100,
+    "platforms": [
+      "fourmeme"
+    ],
+    "processedDataPoints": 5,
+    "ticks": [
+      {
+        "token_address": "0xt",
+        "trade_type": "buy",
+        "trader_address": "0xtrader",
+        "sender_address": "0xsender",
+        "price_bnb": 1.5e-9,
+        "price_usd": 9e-7,
+        "bnb_amount": 0.1,
+        "token_amount": 1000,
+        "block_number": 1,
+        "timestamp": 1700000001000,
+        "tx_hash": "0x00000000000000000000000000000000000000000000000000000000000000011",
+        "log_index": 1,
+        "price_outlier": false,
+        "platform": "fourmeme",
+        "quote_token": null
+      },
+      {
+        "token_address": "0xt",
+        "trade_type": "buy",
+        "trader_address": "0xtrader",
+        "sender_address": "0xsender",
+        "price_bnb": 1.5e-9,
+        "price_usd": 9e-7,
+        "bnb_amount": 0.1,
+        "token_amount": 1000,
+        "block_number": 2,
+        "timestamp": 1700000002000,
+        "tx_hash": "0x00000000000000000000000000000000000000000000000000000000000000021",
+        "log_index": 1,
+        "price_outlier": false,
+        "platform": "fourmeme",
+        "quote_token": null
+      },
+      {
+        "token_address": "0xt",
+        "trade_type": "buy",
+        "trader_address": "0xtrader",
+        "sender_address": "0xsender",
+        "price_bnb": 1.5e-9,
+        "price_usd": 9e-7,
+        "bnb_amount": 0.1,
+        "token_amount": 1000,
+        "block_number": 3,
+        "timestamp": 1700000003000,
+        "tx_hash": "0x00000000000000000000000000000000000000000000000000000000000000031",
+        "log_index": 1,
+        "price_outlier": false,
+        "platform": "fourmeme",
+        "quote_token": null
+      },
+      {
+        "token_address": "0xt",
+        "trade_type": "buy",
+        "trader_address": "0xtrader",
+        "sender_address": "0xsender",
+        "price_bnb": 1.5e-9,
+        "price_usd": 9e-7,
+        "bnb_amount": 0.1,
+        "token_amount": 1000,
+        "block_number": 4,
+        "timestamp": 1700000004000,
+        "tx_hash": "0x00000000000000000000000000000000000000000000000000000000000000041",
+        "log_index": 1,
+        "price_outlier": false,
+        "platform": "fourmeme",
+        "quote_token": null
+      },
+      {
+        "token_address": "0xt",
+        "trade_type": "buy",
+        "trader_address": "0xtrader",
+        "sender_address": "0xsender",
+        "price_bnb": 1.5e-9,
+        "price_usd": 9e-7,
+        "bnb_amount": 0.1,
+        "token_amount": 1000,
+        "block_number": 5,
+        "timestamp": 1700000005000,
+        "tx_hash": "0x00000000000000000000000000000000000000000000000000000000000000051",
+        "log_index": 1,
+        "price_outlier": false,
+        "platform": "fourmeme",
+        "quote_token": null
+      }
+    ],
+    "meta": {
+      "0xa": {
+        "symbol": "A",
+        "name": "Name A",
+        "platform": "fourmeme",
+        "createdAtSec": 1699999900,
+        "totalSupply": 1000000,
+        "creator": "0xcreator",
+        "graduationThresholdBnb": 15,
+        "createTxHash": "0xcreateA",
+        "launchPriceBnb": 0.0029
+      },
+      "0xb": {
+        "symbol": "B",
+        "name": "Name B",
+        "platform": "fourmeme",
+        "createdAtSec": 1699999900,
+        "totalSupply": 1000000,
+        "creator": "0xcreator",
+        "graduationThresholdBnb": 15,
+        "createTxHash": "0xcreateB",
+        "launchPriceBnb": 0.0029
+      },
+      "0xc": {
+        "symbol": "C",
+        "name": "Name C",
+        "platform": "fourmeme",
+        "createdAtSec": 1699999900,
+        "totalSupply": 1000000,
+        "creator": "0xcreator",
+        "graduationThresholdBnb": 15,
+        "createTxHash": "0xcreateC",
+        "launchPriceBnb": 0.0029
+      },
+      "0xd": {
+        "symbol": "D",
+        "name": "Name D",
+        "platform": "fourmeme",
+        "createdAtSec": 1699999900,
+        "totalSupply": 1000000,
+        "creator": "0xcreator",
+        "graduationThresholdBnb": 15,
+        "createTxHash": "0xcreateD",
+        "launchPriceBnb": 0.0029
+      }
+    },
+    "presetPool": [
+      {
+        "token": "0xt",
+        "symbol": "T",
+        "platform": "fourmeme",
+        "status": "monitoring",
+        "chain": "bsc"
+      },
+      {
+        "token": "0xa",
+        "symbol": "A",
+        "platform": "fourmeme",
+        "status": "bought",
+        "chain": "bsc"
+      },
+      {
+        "token": "0xb",
+        "symbol": "B",
+        "platform": "fourmeme",
+        "status": "monitoring",
+        "chain": "bsc"
+      },
+      {
+        "token": "0xc",
+        "symbol": "C",
+        "platform": "fourmeme",
+        "status": "bought",
+        "chain": "bsc"
+      },
+      {
+        "token": "0xd",
+        "symbol": "D",
+        "platform": "fourmeme",
+        "status": "bought",
+        "chain": "bsc"
+      }
+    ],
+    "preSeen": [
+      "0xt"
+    ],
+    "buyingTokens": [],
+    "fa": {
+      "factors": {
+        "0xt": {
+          "currentPrice": 1e-9
+        },
+        "0xa": {
+          "currentPrice": 1e-9,
+          "graduationProgress": 0.9
+        },
+        "0xc": {
+          "currentPrice": 2e-9,
+          "graduationProgress": 0.95
+        },
+        "0xd": {
+          "currentPrice": 3e-9,
+          "graduationProgress": 0.99
+        }
+      },
+      "skipBuild": [],
+      "failProcessTick": null
+    },
+    "graduationEvents": [
+      {
+        "token": "0xa",
+        "tsMs": 1700000001500,
+        "fundsBnb": 10,
+        "quoteToken": "0xq"
+      },
+      {
+        "token": "0xb",
+        "tsMs": 1700000002500,
+        "fundsBnb": 11,
+        "quoteToken": null
+      },
+      {
+        "token": "0xc",
+        "tsMs": 1700000003500,
+        "fundsBnb": null,
+        "quoteToken": null
+      },
+      {
+        "token": "0xd",
+        "tsMs": 1700000009000,
+        "fundsBnb": 12,
+        "quoteToken": null
+      }
+    ],
+    "emitSellSuccess": [
+      false,
+      true,
+      true,
+      true
+    ],
+    "flags": {
+      "signalDebounceMs": 99999999,
+      "signalDebounceMaxWaitMs": 0,
+      "dustTickGate": false,
+      "minTickBnb": 0.001,
+      "tickBuildSkip": false,
+      "stalledSellLegScanEnabled": false,
+      "burstCooldownEnabled": false,
+      "premiseEnabled": false,
+      "stopLossEnabled": false,
+      "faPruneMaxAgeMs": 0,
+      "writeBufferEnabled": true,
+      "maxSellDebounceMs": 3500
+    }
+  },
+  "expected": {
+    "events": [
+      "snapshot@2023-11-14T22:13:21.000Z",
+      "processTick@0xt",
+      "build@0xt@1700000001000",
+      "processTick@0xt",
+      "build@0xt@1700000002000",
+      "noteGrad@0xa",
+      "build@0xa@1700000001500",
+      "emitSell@0xa@graduationSell@1700000001500@fail",
+      "processTick@0xt",
+      "build@0xt@1700000003000",
+      "noteGrad@0xa",
+      "build@0xa@1700000001500",
+      "emitSell@0xa@graduationSell@1700000001500@ok",
+      "noteGrad@0xb",
+      "processTick@0xt",
+      "build@0xt@1700000004000",
+      "noteGrad@0xc",
+      "build@0xc@1700000003500",
+      "emitSell@0xc@graduationSell@1700000003500@ok",
+      "processTick@0xt",
+      "build@0xt@1700000005000",
+      "noteGrad@0xd",
+      "build@0xd@1700000009000",
+      "emitSell@0xd@graduationSell@1700000009000@ok",
+      "flush@exp-bt-t9-grad",
+      "status@completed",
+      "statsWrite"
+    ],
+    "metrics": {
+      "totalTrades": 0,
+      "successfulTrades": 0,
+      "failedTrades": 0,
+      "totalSignals": 0,
+      "executedSignals": 0,
+      "processedDataPoints": 5,
+      "debounceFired": 0,
+      "debounceSuppressed": 4
+    },
+    "counters": {
+      "dustTicksSkipped": 0,
+      "faPruned": 0,
+      "preFilterSkipped": 0
+    },
+    "faRegisterCalls": [],
+    "registeredPool": [],
+    "tokenRows": [],
+    "snapshots": [
+      {
+        "experiment_id": "exp-bt-t9-grad",
+        "snapshot_time": "2023-11-14T22:13:21.000Z",
+        "total_value": "100",
+        "total_value_change": "0",
+        "total_value_change_percent": "0",
+        "cash_balance": "100",
+        "cash_native_balance": "100",
+        "total_portfolio_value_native": "100",
+        "token_positions": "[]",
+        "positions_count": 0,
+        "metadata": "{\"loop_count\":1,\"availableBalance\":\"0\",\"totalInvested\":\"0\",\"totalPnL\":\"0\",\"timestamp\":\"2023-11-14T22:13:21.000Z\"}"
+      }
+    ],
+    "experimentsWrites": [
+      {
+        "status": "completed",
+        "updated_at": "2026-12-24T08:37:40.316Z",
+        "stopped_at": "2026-12-24T08:37:40.316Z"
+      },
+      {
+        "stats": {
+          "tokenCount": 0,
+          "profitCount": 0,
+          "lossCount": 0,
+          "winRate": 0,
+          "totalReturn": 0,
+          "bnbChange": 0,
+          "totalSpent": 0,
+          "totalReceived": 0,
+          "calculatedAt": "2026-12-24T08:37:40.316Z"
+        }
+      }
+    ],
+    "finalPendingCount": 0,
+    "finalStatus": "completed",
+    "finalStatusSet": true,
+    "graduatedTokens": [
+      "0xa",
+      "0xb",
+      "0xc",
+      "0xd"
+    ],
+    "graduationSoldTokens": [
+      "0xa",
+      "0xc",
+      "0xd"
+    ],
+    "gradEvtIdx": 4,
+    "noteGradCalls": [
+      {
+        "token": "0xa",
+        "fundsBnb": 10,
+        "quoteToken": "0xq"
+      },
+      {
+        "token": "0xa",
+        "fundsBnb": 10,
+        "quoteToken": "0xq"
+      },
+      {
+        "token": "0xb",
+        "fundsBnb": 11,
+        "quoteToken": null
+      },
+      {
+        "token": "0xc",
+        "fundsBnb": null,
+        "quoteToken": null
+      },
+      {
+        "token": "0xd",
+        "fundsBnb": 12,
+        "quoteToken": null
+      }
+    ],
+    "logsMustContain": [
+      "毕业事件驱动全清(回放)",
+      "✅ 回放完成",
+      "📊 实验终态: completed",
+      "📊 收益统计已写入"
+    ],
+    "logsMustNotContain": [
+      "❌ 回放执行失败",
+      "[ERROR]",
+      "落库失败"
+    ],
+    "notes": "Graduation consume: retry-on-fail (no pointer advance), monitoring token mark-only, tail drain Infinity; real JS _consumeGraduationEvents + _emitGraduationSell + per-token build/sell hooks. Internal engine._status difference same as stages fixture (not compared; DB writes match)."
+  },
+  "expectMode": "exact"
+}

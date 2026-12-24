@@ -1,0 +1,470 @@
+{
+  "fixtureId": "bt-t9-block-clock-001",
+  "slice": "M2-T9",
+  "baselineCommit": "093732b3",
+  "locale": "C.UTF-8",
+  "tz": "UTC",
+  "versions": {
+    "PT": "PT333",
+    "SPT": "SPT8",
+    "FP": "FP183",
+    "CF": "CF1",
+    "AF": "AF3",
+    "BPF": "BPF3"
+  },
+  "coverage": {
+    "pointTypes": {},
+    "sellPointTypes": {},
+    "gateArms": {},
+    "factorKeys": {}
+  },
+  "clockScript": {},
+  "idScript": {},
+  "input": {
+    "sequences": [
+      {
+        "name": "same_second_clamp_and_boundary",
+        "calls": [
+          {
+            "blockNumber": 100,
+            "blockTimeMs": 1700000000000
+          },
+          {
+            "blockNumber": 100,
+            "blockTimeMs": 1700000000000
+          },
+          {
+            "blockNumber": 101,
+            "blockTimeMs": 1700000000000
+          },
+          {
+            "blockNumber": 102,
+            "blockTimeMs": 1700000000000
+          },
+          {
+            "blockNumber": 103,
+            "blockTimeMs": 1700000000000
+          },
+          {
+            "blockNumber": 104,
+            "blockTimeMs": 1700000001000
+          }
+        ]
+      },
+      {
+        "name": "clamp_up_reanchor_regress",
+        "calls": [
+          {
+            "blockNumber": 200,
+            "blockTimeMs": 1700000000000
+          },
+          {
+            "blockNumber": 201,
+            "blockTimeMs": 1700000000000
+          },
+          {
+            "blockNumber": 202,
+            "blockTimeMs": 1700000001000
+          },
+          {
+            "blockNumber": 203,
+            "blockTimeMs": 1700000001000
+          },
+          {
+            "blockNumber": 299,
+            "blockTimeMs": 1700000005000
+          },
+          {
+            "blockNumber": 400,
+            "blockTimeMs": 1700000003000
+          }
+        ]
+      },
+      {
+        "name": "numeric_string_and_noblock",
+        "calls": [
+          {
+            "blockNumber": "101",
+            "blockTimeMs": 1700000000000
+          },
+          {
+            "blockNumber": "102",
+            "blockTimeMs": 1700000000000
+          },
+          {
+            "blockNumber": null,
+            "blockTimeMs": 1700000000123
+          },
+          {
+            "blockNumber": "abc",
+            "blockTimeMs": 1700000000456
+          },
+          {
+            "blockNumber": 103,
+            "blockTimeMs": 1700000001000
+          }
+        ]
+      },
+      {
+        "name": "interval_250",
+        "intervalOpts": {
+          "blockIntervalMs": 250
+        },
+        "calls": [
+          {
+            "blockNumber": 1,
+            "blockTimeMs": 1700000000000
+          },
+          {
+            "blockNumber": 2,
+            "blockTimeMs": 1700000000000
+          },
+          {
+            "blockNumber": 3,
+            "blockTimeMs": 1700000000000
+          },
+          {
+            "blockNumber": 4,
+            "blockTimeMs": 1700000000000
+          },
+          {
+            "blockNumber": 5,
+            "blockTimeMs": 1700000000000
+          }
+        ]
+      },
+      {
+        "name": "interval_1000_via_string",
+        "intervalOpts": {
+          "blockIntervalMs": "600"
+        },
+        "calls": [
+          {
+            "blockNumber": 10,
+            "blockTimeMs": 1700000000000
+          },
+          {
+            "blockNumber": 11,
+            "blockTimeMs": 1700000000000
+          },
+          {
+            "blockNumber": 12,
+            "blockTimeMs": 1700000001000
+          }
+        ]
+      }
+    ],
+    "annotateInputs": [
+      {
+        "name": "basic_and_missing",
+        "ticks": [
+          {
+            "block_number": 100,
+            "timestamp": 1700000000000
+          },
+          {
+            "block_number": 100,
+            "timestamp": 1700000000000
+          },
+          {
+            "block_number": 101,
+            "timestamp": 1700000000000
+          },
+          {
+            "block_number": 102,
+            "timestamp": 1700000000000
+          },
+          {
+            "block_number": null,
+            "timestamp": 1700000000123
+          },
+          {
+            "block_number": 103,
+            "timestamp": null
+          },
+          {
+            "timestamp": 1700000002000
+          },
+          {
+            "block_number": 104,
+            "timestamp": 0
+          }
+        ]
+      }
+    ],
+    "constructCases": [
+      {
+        "name": "default"
+      },
+      {
+        "name": "string_250",
+        "opts": {
+          "blockIntervalMs": "250"
+        }
+      },
+      {
+        "name": "number_999",
+        "opts": {
+          "blockIntervalMs": 999
+        }
+      },
+      {
+        "name": "zero",
+        "opts": {
+          "blockIntervalMs": 0
+        }
+      },
+      {
+        "name": "thousand",
+        "opts": {
+          "blockIntervalMs": 1000
+        }
+      },
+      {
+        "name": "nan_string",
+        "opts": {
+          "blockIntervalMs": "abc"
+        }
+      }
+    ],
+    "defaultIntervalMs": 450
+  },
+  "expected": {
+    "sequences": [
+      {
+        "name": "same_second_clamp_and_boundary",
+        "expected": {
+          "vts": [
+            1700000000000,
+            1700000000000,
+            1700000000450,
+            1700000000900,
+            1700000000999,
+            1700000001449
+          ],
+          "stats": {
+            "blocks": 5,
+            "clampUp": 0,
+            "clampDown": 1,
+            "reanchored": 0,
+            "timeRegress": 0,
+            "noBlock": 0
+          },
+          "cadence": {
+            "ok": false,
+            "clampDownRatio": 0.2,
+            "blocks": 5,
+            "clampDown": 1
+          },
+          "blockIntervalMs": 450
+        }
+      },
+      {
+        "name": "clamp_up_reanchor_regress",
+        "expected": {
+          "vts": [
+            1700000000000,
+            1700000000450,
+            1700000001000,
+            1700000001450,
+            1700000005999,
+            1700000005999
+          ],
+          "stats": {
+            "blocks": 6,
+            "clampUp": 1,
+            "clampDown": 2,
+            "reanchored": 0,
+            "timeRegress": 1,
+            "noBlock": 0
+          },
+          "cadence": {
+            "ok": false,
+            "clampDownRatio": 0.3333333333333333,
+            "blocks": 6,
+            "clampDown": 2
+          },
+          "blockIntervalMs": 450
+        }
+      },
+      {
+        "name": "numeric_string_and_noblock",
+        "expected": {
+          "vts": [
+            1700000000000,
+            1700000000450,
+            1700000000123,
+            1700000000456,
+            1700000001000
+          ],
+          "stats": {
+            "blocks": 3,
+            "clampUp": 1,
+            "clampDown": 0,
+            "reanchored": 0,
+            "timeRegress": 0,
+            "noBlock": 2
+          },
+          "cadence": {
+            "ok": true,
+            "clampDownRatio": 0,
+            "blocks": 3,
+            "clampDown": 0
+          },
+          "blockIntervalMs": 450
+        }
+      },
+      {
+        "name": "interval_250",
+        "expected": {
+          "vts": [
+            1700000000000,
+            1700000000250,
+            1700000000500,
+            1700000000750,
+            1700000000999
+          ],
+          "stats": {
+            "blocks": 5,
+            "clampUp": 0,
+            "clampDown": 1,
+            "reanchored": 0,
+            "timeRegress": 0,
+            "noBlock": 0
+          },
+          "cadence": {
+            "ok": false,
+            "clampDownRatio": 0.2,
+            "blocks": 5,
+            "clampDown": 1
+          },
+          "blockIntervalMs": 250
+        }
+      },
+      {
+        "name": "interval_1000_via_string",
+        "expected": {
+          "vts": [
+            1700000000000,
+            1700000000600,
+            1700000001200
+          ],
+          "stats": {
+            "blocks": 3,
+            "clampUp": 0,
+            "clampDown": 0,
+            "reanchored": 0,
+            "timeRegress": 0,
+            "noBlock": 0
+          },
+          "cadence": {
+            "ok": true,
+            "clampDownRatio": 0,
+            "blocks": 3,
+            "clampDown": 0
+          },
+          "blockIntervalMs": "600"
+        }
+      }
+    ],
+    "annotateResults": [
+      {
+        "name": "basic_and_missing",
+        "expected": {
+          "written": 7,
+          "ticks": [
+            {
+              "block_number": 100,
+              "timestamp": 1700000000000,
+              "vt": 1700000000000
+            },
+            {
+              "block_number": 100,
+              "timestamp": 1700000000000,
+              "vt": 1700000000000
+            },
+            {
+              "block_number": 101,
+              "timestamp": 1700000000000,
+              "vt": 1700000000450
+            },
+            {
+              "block_number": 102,
+              "timestamp": 1700000000000,
+              "vt": 1700000000900
+            },
+            {
+              "block_number": null,
+              "timestamp": 1700000000123,
+              "vt": 1700000000123
+            },
+            {
+              "block_number": 103,
+              "timestamp": null
+            },
+            {
+              "timestamp": 1700000002000,
+              "vt": 1700000002000
+            },
+            {
+              "block_number": 104,
+              "timestamp": 0,
+              "vt": 1700000000999
+            }
+          ],
+          "stats": {
+            "blocks": 4,
+            "clampUp": 0,
+            "clampDown": 1,
+            "reanchored": 0,
+            "timeRegress": 1,
+            "noBlock": 2
+          },
+          "cadence": {
+            "ok": false,
+            "clampDownRatio": 0.25,
+            "blocks": 4,
+            "clampDown": 1
+          }
+        }
+      }
+    ],
+    "constructResults": [
+      {
+        "name": "default",
+        "ok": true,
+        "blockIntervalMsNumeric": 450,
+        "blockIntervalMsRaw": 450
+      },
+      {
+        "name": "string_250",
+        "ok": true,
+        "blockIntervalMsNumeric": 250,
+        "blockIntervalMsRaw": "250"
+      },
+      {
+        "name": "number_999",
+        "ok": true,
+        "blockIntervalMsNumeric": 999,
+        "blockIntervalMsRaw": 999
+      },
+      {
+        "name": "zero",
+        "ok": false,
+        "errorMessage": "BlockClock: blockIntervalMs 须在 (0, 1000) 内，实际 0"
+      },
+      {
+        "name": "thousand",
+        "ok": false,
+        "errorMessage": "BlockClock: blockIntervalMs 须在 (0, 1000) 内，实际 1000"
+      },
+      {
+        "name": "nan_string",
+        "ok": false,
+        "errorMessage": "BlockClock: blockIntervalMs 须在 (0, 1000) 内，实际 abc"
+      }
+    ],
+    "notes": "JS BlockClock retains raw blockIntervalMs property (e.g. \"250\"); Rust typed BlockClock stores f64 250. Numeric value is asserted (blockIntervalMsNumeric); raw property retention is recorded as blockIntervalMsRaw and not asserted (non-behavioral internal type quirk noted for Lead)."
+  },
+  "expectMode": "exact"
+}
