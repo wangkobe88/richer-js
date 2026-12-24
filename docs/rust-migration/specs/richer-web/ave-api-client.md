@@ -40,9 +40,9 @@ new BaseAveAPI(baseURL = 'https://prod.ave-api.com', timeout = 30000, apiKey = n
   axios.create({ baseURL, timeout, headers })
 ```
 
-- 请求 URL = `baseURL + endpoint`（endpoint 均以 `/` 开头；`baseURL` 尾斜杠不归一化——若传 `https://prod.ave-api.com/` 会成 `//v2/...`，见 JS 原样）。
+- 请求 URL = axios `buildFullPath`：endpoint 为绝对 URL（含协议相对 `//`）时直接使用；否则 `combineURLs(baseURL, endpoint)`——先去掉 `baseURL` 末尾至多 2 个 `/`、再 trim 掉 `endpoint` 开头全部 `/` 后以单个 `/` 拼接（故 `baseURL` 带尾斜杠仍成 `https://prod.ave-api.com/v2/...`，`///v2/x` 也归一为单斜杠）。
 - 超时：axios `timeout`（ms，单请求）；超时由 axios 取消并产生 `code:'ECONNABORTED'`、`message:'timeout of <timeout>ms exceeded'`、带 `request`、无 `response` → 按 §2.3 映射为 `网络请求失败: ECONNABORTED - timeout of 30000ms exceeded`（箭头内 ms 随 timeout 值）。
-- `options.params`（GET query）序列化：axios 默认 `buildURL`；对象键按**插入顺序**输出；值为 `null`/`undefined` 的键**省略**；布尔输出 `true`/`false`，数字十进制字符串；字符串经 `encodeURIComponent` 后再解码 `%3A`→`:`,`%24`→`$`,`%2C`→`,`,`%20`→`+`,`%5B`→`[`,`%5D`→`]`。Rust 必须产出**逐字节相同 query 串**（fixture 断言）。
+- `options.params`（GET query）序列化：axios 默认 `buildURL`（`AxiosURLSearchParams`/`toFormData`）；对象键按**插入顺序**输出；值为 `null`/`undefined` 的键**省略**；布尔输出 `true`/`false`，数字十进制字符串；根层扁平数组输出 `key[]=v`、嵌套数组/对象输出下标/键括号（如 `a[0][0]`、`b[1][y][0]`）；字符串经 `encodeURIComponent` 后再解码 `%3A`→`:`,`%24`→`$`,`%2C`→`,`,`%20`→`+`（axios 1.13.4 的 `encode()` **不反转义** `%5B`/`%5D`，`[`/`]` 保持百分号编码）。query 非空时先剥掉 URL 的 `#fragment`，endpoint 已有 `?` 则用 `&` 追加；query 为空时不改 URL。Rust 必须产出**逐字节相同 query 串**（fixture 断言）。
 - `options.data`（POST body）：对象经 axios 默认 transformRequest 序列化为 JSON（键序=对象插入序）；请求头带 `Content-Type: application/json`（精确 charset 以 fixture 录制为准）。本客户端**仅 `getTokenPrices` 用 POST**（§3.4）。
 - 默认头（未显式设置的 axios 默认，如 `User-Agent`/`Accept-Encoding`）不纳入严格契约；严格契约的请求头子集 = `X-API-KEY`、`Accept`（apiKey 真值时 `*/*`）、POST 时 `Content-Type`（含 json）。
 - 响应解析（axios 默认 `transformResponse`）：字符串 body 尝试 `JSON.parse`，**解析失败静默保留原字符串，不抛错**；之后各方法对 string/undefined 取属性得 `undefined` → 走各自 `||` 默认值（畸形 JSON 200 常表现为空数据而非 error）。**例外**：`result` 为 truthy 且 `typeof result === 'object'` 且有 truthy `result.error` → 抛 `AveAPIError('AVE API 错误: <result.error>', 400)`（见 §2.2）。
@@ -79,7 +79,7 @@ catch (error) {
 | 其它（配置错误等） | 无 response 且无 request | `请求配置错误: ${error.message}`，`code = null` |
 
 - `response.data` 为非对象（字符串/数字）时 `response.data?.message` → `undefined` → 用 `error.message`（axios 的 `Request failed with status code <status>`）。若 `response.data` 是对象且 `message` 非空串/truthy → 取之（`||`）。
-- 3xx：axios 默认 `maxRedirects:5`；最终非 2xx 按上表。
+- 3xx：axios 1.13.4 未显式设 `maxRedirects`（follow-redirects 默认 21 跳，非 5）；跟随重定向后最终非 2xx 按上表。
 - 超时：见 §2.1 → 第二分支（`code:'ECONNABORTED'`）。连接拒绝/DNS 失败 → 第二分支（如 `ECONNREFUSED`/`ENOTFOUND`）。
 - `AveAPIError`（`10-16`）：`name='AveAPIError'`，`message`，`code`（默认 null）。Rust 实现同名错误结构（`name`/`message`/`code`），序列化到 HTTP 用 `message`，`code` 不落响应（仅可选日志/测试）。
 
@@ -126,7 +126,7 @@ catch (error) {
 
 - **校验**：`if (!tokenIds || tokenIds.length === 0) throw new Error('tokenIds不能为空')`；`if (tokenIds.length > 200) throw new Error('tokenIds不能超过200个')`。路由已先挡非数组/空（400 `tokenIds必须是非空数组`），client 的 `>200` 为 500。
 - **请求**：`POST /v2/tokens/price`，JSON body（对象字面量键序）：`{ token_ids: tokenIds, tvl_min: tvlMin, tx_24h_volume_min: tx24hVolumeMin }`。
-- **响应提取**：`prices = {}`；`dataSection = result.data || {}`；`for (const [tokenId, priceData] of Object.entries(dataSection))`（`result.data` 为字符串/数组时 Object.entries 语义：字符串按字符索引 0..n-1；数组按下标；`priceData` 非对象读取属性 → 字符串/数字不抛，null/undefined 抛 TypeError）。
+- **响应提取**：`prices = {}`；`dataSection = result.data || {}`；`for (const [tokenId, priceData] of Object.entries(dataSection))`（`result.data` 为字符串/数组时 Object.entries 语义：字符串按 **UTF-16 码元**索引 0..n-1〔emoji 占 2 项〕；数组按下标；`priceData` 非对象读取属性 → 字符串/数字不抛，null/undefined 抛 TypeError）。
 - **映射（每个 key 值）**：`current_price_usd: priceData.current_price_usd || ''`, `price_change_1d || ''`, `price_change_24h || ''`, `tvl || ''`, `fdv || ''`, `market_cap || ''`, `tx_volume_u_24h || ''`, `holders || 0`, `token_id: priceData.token_id || tokenId`, `updated_at || 0`。
 - **返回**：`prices`（对象，键序=响应 `data` 枚举序；JS 整数样键如 `"1"` 枚举时提前，Rust 若严格对象键序无关则仅需集合一致，数组顺序敏感）。
 

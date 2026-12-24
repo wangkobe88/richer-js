@@ -174,6 +174,37 @@ fn wallet_analysis_labels_rules() {
     let pure = calculate_label(&jv(json!({"fake_pump": 1, "no_user": 1})), &cfg_pure).unwrap();
     assert_eq!(pure["label"], json!("pump_group"));
     assert_eq!(pure["reason"], json!("纯流水盘占比50.0%"));
+    // W8-N1: falsy overrides are present keys and must override defaults
+    // (JS spread semantics; threshold comparisons use JS abstract relational).
+    for falsy in [json!(0), json!(null), json!(false), json!("")] {
+        let cfg = merged_algorithm_config(Some(&jv(json!({"pureFakePumpThreshold": falsy}))));
+        let out = calculate_label(&jv(json!({"fake_pump": 1, "no_user": 1})), &cfg).unwrap();
+        assert_eq!(out["label"], json!("pump_group"), "pure falsy {falsy}");
+        assert_eq!(out["reason"], json!("纯流水盘占比50.0%"), "pure falsy {falsy}");
+    }
+    for falsy in [json!(0), json!(null)] {
+        let cfg = merged_algorithm_config(Some(&jv(json!({"minFakePumpCount": falsy}))));
+        let out = calculate_label(&jv(json!({"fake_pump": 1, "no_user": 1})), &cfg).unwrap();
+        assert_eq!(out["label"], json!("pump_group"), "min falsy {falsy}");
+        assert_eq!(
+            out["reason"],
+            json!("混合型重度流水盘 (1次, 50.0%)"),
+            "min falsy {falsy}"
+        );
+    }
+    for falsy in [json!(0), json!(null), json!(false), json!("")] {
+        let cfg = merged_algorithm_config(Some(&jv(json!({
+            "minFakePumpCount": 1,
+            "mixedFakePumpThreshold": falsy
+        }))));
+        let out = calculate_label(&jv(json!({"fake_pump": 2, "no_user": 4})), &cfg).unwrap();
+        assert_eq!(out["label"], json!("pump_group"), "mixed falsy {falsy}");
+        assert_eq!(
+            out["reason"],
+            json!("混合型重度流水盘 (2次, 33.3%)"),
+            "mixed falsy {falsy}"
+        );
+    }
     let cfg_min = merged_algorithm_config(Some(&jv(json!({"minFakePumpCount": 2, "mixedFakePumpThreshold": 0.3}))));
     let heavy = calculate_label(&jv(json!({"fake_pump": 2, "no_user": 3})), &cfg_min).unwrap();
     assert_eq!(heavy["label"], json!("pump_group"));

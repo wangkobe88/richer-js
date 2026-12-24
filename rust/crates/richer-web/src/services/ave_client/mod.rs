@@ -78,16 +78,28 @@ impl AveClient {
         params: &[(String, JsVal)],
         body: Option<Value>,
     ) -> Result<Value, AveError> {
-        let query_string = serialize_params(params);
+        let serialized = serialize_params(params);
         let combined = if is_absolute_url(path) {
             path.to_string()
         } else {
             combine_urls(&self.base_url, path)
         };
-        let url = if query_string.is_empty() {
+        // axios `buildURL`: only a non-empty serialized query touches the URL;
+        // it strips `#fragment` first and uses `&` when the endpoint already
+        // carries `?query` (empty params leave `#fragment` untouched).
+        let url = if serialized.is_empty() {
             combined
         } else {
-            format!("{combined}?{query_string}")
+            let base_part = match combined.find('#') {
+                Some(idx) => combined[..idx].to_string(),
+                None => combined,
+            };
+            let sep = if base_part.contains('?') { '&' } else { '?' };
+            format!("{base_part}{sep}{serialized}")
+        };
+        let query_string = match url.find('?') {
+            Some(idx) => url[idx + 1..].to_string(),
+            None => String::new(),
         };
         let mut headers: BTreeMap<String, String> = BTreeMap::new();
         if let Some(key) = &self.api_key {
@@ -96,12 +108,28 @@ impl AveClient {
         }
         let body_text = body.map(|value| {
             if !headers.contains_key("content-type") {
-                headers.insert("content-type".to_string(), "application/json".to_string());
+                let content_type = match &value {
+                    // axios defaults post Content-Type is form-urlencoded; only
+                    // object-like payloads are re-tagged application/json by
+                    // transformRequest. String/null payloads keep the default.
+                    Value::Null | Value::String(_) => "application/x-www-form-urlencoded",
+                    _ => "application/json",
+                };
+                headers.insert("content-type".to_string(), content_type.to_string());
             }
-            jsjson::stringify(&value)
+            match &value {
+                Value::String(s) => s.clone(),
+                Value::Null => "null".to_string(),
+                _ => jsjson::stringify(&value),
+            }
         });
+        let normalized_method = if method.is_empty() {
+            "GET".to_string()
+        } else {
+            method.to_ascii_uppercase()
+        };
         let req = AveHttpRequest {
-            method: method.to_ascii_uppercase(),
+            method: normalized_method,
             base_url: self.base_url.clone(),
             path: path.to_string(),
             url,
