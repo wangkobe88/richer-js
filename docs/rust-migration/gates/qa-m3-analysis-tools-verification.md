@@ -5,13 +5,15 @@
 - 验收对象：commit `20189ac7`（首轮；`feat(rust-analysis,rust-cli): M3 analysis-tools (token classifier/cheat/golden-dog/buy-point/profile CLIs + 196 ops fixtures)`）
 - 复验 2 对象：commit `0f214162`（`fix(rust-analysis,rust-cli): analysis-tools QA B1-B2 (golden-dog output; non-ASCII panic) + tools fixtures 231 ops`；该提交本身 27 files / +5613 −382）
 - 复验 3 对象：commit `56678e1a`（`fix(rust-cli,rust-analysis): analysis-tools B3 root demask + cross-path check + fast_null`；9 files / +268 −66）
-- 验证快照：首轮 `git archive 4f136c3b | tar -x -C /private/tmp/rm-qa-m3-tools`（`20189ac7..4f136c3b` 对本次交付的 27 个文件 diff = 0 字节；验证期工作树 HEAD `1014fdf2` 仅多一份 wallet QA 文档）；复验 2 `git archive 0f214162 | tar -x -C /private/tmp/rm-qa-m3-tools-r2`（`4f136c3b..0f214162` 含中间 9 个其它提交〔M5/M6/traders〕共 101 files；目标 JS 文件 `4f136c3b..0f214162` diff = 0；中间提交不计入本片评判）；复验 3 `git archive 56678e1a | tar -x -C /private/tmp/rm-qa-m3-tools-r3`（工作树并行 analysis-tools 剩余批次 WIP 未提交、不在快照内；目标 JS 文件 `0f214162..56678e1a` diff = 0）
-- **当前结论：FAIL（复验 3，commit `56678e1a`）** —— B1、B2、fast_null 与 golden-dog CLI fixture 去作者路径本体均已闭合（证据见 §6–§7）；**未闭合阻断**：新增 B4——`record-m3-tools-cli-fixtures.cjs --check` 在干净 `git archive` 快照（无 `node_modules`，QA 以 `NODE_PATH` 提供离线依赖）中 rc=1（隔离子进程删除 `NODE_PATH` → 缺 `ws` → 深挖失败；`assertNoAbsolutePaths` 又把 `Require stack:\n` 误报为 `"k:\"`）；临时 symlink `node_modules` 后 cross-path/direct 均 rc=0，且 fixture 本身无宿主绝对路径。详见 §7。
+- 复验 4 对象：commit `f01cb335`（`fix(rust-parity): analysis-tools B4 isolated check NODE_PATH + path guard self-test`；仅 `scripts/rust-parity/record-m3-tools-cli-fixtures.cjs` 1 file / +74 −9）
+- 验证快照：首轮 `git archive 4f136c3b | tar -x -C /private/tmp/rm-qa-m3-tools`（`20189ac7..4f136c3b` 对本次交付的 27 个文件 diff = 0 字节；验证期工作树 HEAD `1014fdf2` 仅多一份 wallet QA 文档）；复验 2 `git archive 0f214162 | tar -x -C /private/tmp/rm-qa-m3-tools-r2`（`4f136c3b..0f214162` 含中间 9 个其它提交〔M5/M6/traders〕共 101 files；目标 JS 文件 `4f136c3b..0f214162` diff = 0；中间提交不计入本片评判）；复验 3 `git archive 56678e1a | tar -x -C /private/tmp/rm-qa-m3-tools-r3`（工作树并行 analysis-tools 剩余批次 WIP 未提交、不在快照内；目标 JS 文件 `0f214162..56678e1a` diff = 0）；复验 4 `git archive f01cb335 | tar -x -C /private/tmp/rm-qa-m3-tools-r4`（纯 archive 无 `node_modules`；父 `e9845062`；`56678e1a..f01cb335` 另含 M5 engine 提交 `7fd76a85` 与 docs，非本片但与回归有关；工作树并行 WIP 未触碰）
+- **当前结论：PASS（复验 4，commit `f01cb335`；本片交付子集）** —— B1、B2、B3 本体、fast_null、B4 均已闭合：干净 `git archive` 快照（无 `node_modules`）+ 仅 `NODE_PATH` 下 `record-m3-tools-cli-fixtures.cjs --check` cross-path/direct 均 rc=0；fixture 无宿主绝对路径；主 recorder `--check` rc=0；守卫自测通过；Rust 回归通过。残留非阻断：守卫边界仍非严格（N15：URL 等 `[A-Za-z]:/` 误命中、无 NODE_PATH 失败路径下 JSON 内 `Require stack:\n` 误报）、PM 台账 N11 未同步、M3 剩余工具/DB 占位网关未完成（详见 §8）。
 - 规格：`docs/rust-migration/specs/tools/analysis-tools.md`（956+ 行；实测 sha256 `128a8a040c166e21883f5b7675b444b47d7ad88f010b229ddc3c02abcde5a741`，与 fixture `index.json` / ledger 一致；规格预审 r3 QA PASS）
 - Fixtures：`rust/fixtures/analysis/tools/{token_classifier,cheat_regression_lib,buy_point_lib,golden_dog_lib,mine_ladder}.json` + `index.json`（5 fixtures / 196 ops / 196 expectIds / 0 jsOnly；247,093 bytes）
 - Recorder：`scripts/rust-parity/record-m3-tools-fixtures.cjs`（复验 2 新增 `scripts/rust-parity/record-m3-tools-cli-fixtures.cjs` + `m3-tools-golden-dog-sandbox.cjs`）
 - 复验 2 fixtures：`rust/fixtures/analysis/tools/{token_classifier,cheat_regression_lib,buy_point_lib,golden_dog_lib,mine_ladder,daily_parse}.json` + `index.json`（**6 fixtures / 231 ops / 231 expectIds**）+ `golden_dog_cli.json`（6 cases，未列入 index，见 §6.4）
 - 复验 3 fixtures：`index.json` 登记 **7 文件 / 234 ops / 234 expectIds / 6 CLI cases**（`golden_dog_lib` 49→52 +`fast_null_input`/`fast_undefined_input`/`fast_primitive_input`；`golden_dog_cli` 6 cases 入 index，kind=`cli-oracle`）；`golden_dog_cli.json` 以 `__ROOT__` 占位（`rootPlaceholder`）
+- 复验 4 fixtures：与复验 3 相同（`rust/fixtures` 在 `56678e1a..f01cb335` 间 0 改动；7 文件/234 ops/6 cases，8 个 JSON blob 与 `f01cb335` 一致）
 - 方法：`/tmp` 隔离快照编译/全量测试；Recorder `--check`；独立 Node oracle 探针（直接 `require`/`import` 真实 JS 模块，不依赖研发测试 harness）与独立 Rust 探针（临时 probe 测试直接调用公开 API，仅置于 `/tmp` 快照）；1,879 例随机 JS↔Rust 对拍；CLI 二进制冒烟与真实 366 案 `--list` 字节对拍；golden-dog CLI 输出/批处理探针；逐文件源码审查与静态禁用项扫描。未连接任何 DB/网络，未改仓库代码/spec/fixtures，未 commit；本报告为唯一新增仓库文件。
 
 ## 0. 首轮结论摘要（commit `20189ac7`；现行判定见 §6 复验 2）
@@ -370,3 +372,54 @@ Require stack:
 2. PM 同步 `ledger.json`/`fixture-index.json`/`test-matrix.json`/README（tools 7 文件/234 ops/6 cases；`tools.cli` 状态与 `migrationStage`）。
 3. 明确 `/home/` 门禁口径：`daily_parse.json` 3 处协议样本 `/home/ubuntu/...` 是否需脱敏或书面放行。
 4. 完成 1–2 后，本片已交付子集可改判 **PASS**（B1/B2/B3 本体已闭合）；整体 M3 analysis-tools / Gate 3 仍需完成剩余工具与真实 DB 网关接线（同 §6.6）。
+
+---
+
+## 8. 复验 4（2026-12-25，commit `f01cb335`）
+
+- 复验对象：commit `f01cb335`（`fix(rust-parity): analysis-tools B4 isolated check NODE_PATH + path guard self-test`；仅 `scripts/rust-parity/record-m3-tools-cli-fixtures.cjs` 1 file / +74 −9）
+- 快照：`git archive f01cb335 | tar -x -C /private/tmp/rm-qa-m3-tools-r4`（父 `e9845062`；纯 archive **无 `node_modules`**；`56678e1a..f01cb335` 另含 M5 engine 提交 `7fd76a85` 与 docs，非本片但与回归有关；工作树并行 WIP 未触碰）
+- 环境：`TZ=UTC`、`NODE_PATH=/private/tmp/qa-rec-deps/node_modules`、`CARGO_BUILD_JOBS=2 --offline`；零 DB/网络；未改代码/spec/fixtures，未 commit。
+
+### 8.1 复验 4 结论摘要
+
+**结论：PASS（复验 4，commit `f01cb335`；本片交付子集）** —— B4 已闭合：干净 `git archive` 快照（无 `node_modules`）+ 仅 `NODE_PATH` 下 CLI recorder `--check` cross-path/direct 均 rc=0；fixture 无宿主路径；主 recorder `--check` rc=0；守卫自测通过；Rust/workspace 回归通过。残留非阻断：N15 守卫边界仍非严格（URL `https://` 命中盘符臂；无 NODE_PATH 失败路径下 JSON 文件内容内 `Require stack:\n` 仍误报）、N11 PM 台账未同步、M3 剩余工具/DB 占位网关未完成（同 §6.6）。
+
+| 项目 | 复验结果 | 证据 |
+|---|---|---|
+| 干净快照 CLI `--check`（仅 `NODE_PATH`） | **PASS（B4 闭合）** | 无 `node_modules` 快照：`OK cross-path --check（isolated copy）：golden_dog_cli.json 字节一致（6 cases）` + `OK --check：golden_dog_cli.json 字节一致（6 cases）`，rc=0 |
+| fixture 无路径泄漏 | PASS | `golden_dog_cli.json` 对 `/Users/`、`/private/`、`/home/`、`/tmp/`、`/var/` 0 命中、`__ROOT__` 6 处；全 fixture 扫描仅既有 `daily_parse.json` 3 处协议样本 `/home/ubuntu/...`（非宿主泄漏）；index 7 文件/234 ops/6 cases、7 文件 bytes+sha 全匹配；8 个 fixture blob 与 `f01cb335` 一致（`56678e1a..f01cb335` 间 fixtures 0 改动） |
+| 守卫正反例 | PASS（边界残留 N15） | `selfTestAbsolutePathGuard()` 每次运行：9 个正例（含嵌套对象）全部拦截、4 个负例（原始 `Require stack:\n`/`__ROOT__` 等）不误报；独立边界反例见 §8.3 |
+| 主 recorder `--check` | PASS | 干净快照无 `NODE_PATH`/无 `node_modules`：`OK --check：6 op fixtures + 6 CLI cases + index 字节一致（234 ops / 234 expectIds / 7 files）` rc=0 |
+| 回归 / 告警 | PASS | `cargo test --workspace --offline`：**1,268 passed / 0 failed / 3 ignored**（151 result 块，exit 0；含 `tools_cli4` 3 passed、`tools_parity` 3 passed）；生产 src 禁用项 0 命中；告警仅 `richer-config` manifest 预存 1 条（目标相关 0） |
+| 红线 | PASS | 仅 `/tmp` 快照/探针目录；工作树并行 WIP 未触碰；未改代码/spec/fixtures；未 commit |
+
+### 8.2 B4 闭合核对
+
+- recorder 改动（`f01cb335` 仅此文件）：`env.NODE_PATH` 不再删除，按 `path.delimiter` 拆分并 `path.resolve(ROOT, p)` 转绝对后传入 isolated child（`:326-331`）；`<ROOT>/node_modules` 存在时仍 symlink；`assertNoAbsolutePaths` 改 `collectStrings` 递归收集原始字符串/对象键值后逐串匹配（`:50-82`），`runCase` 不再 `JSON.stringify` 整体（`:286`）；`main` 开头运行 `selfTestAbsolutePathGuard()`（`:352`）；fixture 校验对 `doc` 与 `encoded` 双调用（`:388-389`）。
+- 复验命令与结果：
+  - `cd /private/tmp/rm-qa-m3-tools-r4 && TZ=UTC NODE_PATH=/private/tmp/qa-rec-deps/node_modules node scripts/rust-parity/record-m3-tools-cli-fixtures.cjs --check` → rc=0（cross-path + direct 双 OK，纯 archive 无 `node_modules`）。
+  - `TZ=UTC node scripts/rust-parity/record-m3-tools-fixtures.cjs --check` → rc=0（234 ops / 234 expectIds / 7 files）。
+  - 附测相对 `NODE_PATH=../qa-rec-deps/node_modules`（按 ROOT 转绝对）→ 同命令 cross-path + direct rc=0。
+  - 快照内无残留 symlink/调试副本（调试用临时副本已删除）；fixture blob 与 commit 一致。
+- 自测正例：`/Users/…`、`/private/…`、`/home/…`、`/var/folders/…`、`/tmp/…`、`/root/…`、`C:\…`、`D:/…`、嵌套 `{files:{'report.md':'saved to /Users/…'}}` 全部拦截；负例原始 `Require stack:\n- node:internal/...`、`__ROOT__/scripts/...`、`tradeCount >= 1` 不误报。
+
+### 8.3 守卫边界残留（N15，非阻塞）
+
+独立反例（基于同一 `ABS_PATH_RE` 源码与无 `NODE_PATH` 失败路径调试）：
+1. **URL 误命中盘符臂**：`ABS_PATH_RE` 的 `[A-Za-z]:[\\/]` 对 `http://x` 匹配 `p:/`、`https://x` 匹配 `s:/`、`file:///x` 匹配 `e:/`（`node -e` 直接实测）；若捕获 stdout/stderr/files 出现 URL 会误报 `absolute path leak`。当前 6 case 与 fixture 均无 URL，干净快照 + `NODE_PATH` 流程不受影响。
+2. **JSON 文件内容内 `Require stack:\n` 仍误报**：在无 `NODE_PATH`（缺 `ws`）调试运行中，`golden-dogs.json` 的 `replayError` 字段值是内层 JSON 字符串，含字面 `\\n`：`Cannot find module 'ws'\\nRequire stack:\\n- __ROOT__/src/collectors/flap-ankr-ws-collector.js...`；原始字符串匹配仍命中 `k:\` → `absolute path leak in gd_exp_deep_write_files: "k:\\"`（本应报深挖失败/字节不一致）。成因：文件内容本身是 JSON 文本，内层换行被序列化为两字符 `\n`，与旧 `JSON.stringify` 误报同源。
+
+- 影响：仅在失败路径或含 URL 文本时产生误导错误，或未来 partial-fail 写文件场景下合法 `replayError` 被误拒；当前要求的干净快照 + `NODE_PATH` 流程 rc=0，不构成阻断。建议：盘符臂加边界（拒绝 `://`，如 `(?:^|[\s"'=(])[A-Za-z]:[\\/](?!/)`），并对 JSON 文件内容先解析再扫描或排除 `[A-Za-z]:\\n` 转义序列。
+
+### 8.4 N 项 / M3 边界复验 4
+
+- B1/B2（首轮）、B3 本体（fixture/index/tools_cli4）、N2 `fast_null`、B4 均已闭合（§6–§8）；N1/N3–N8 保持闭合。
+- N11 **仍未同步**：`f01cb335` 只改 recorder；`ledger.json`（`analysis-tools implementation pending`/`migrationStage` 仍 `"M2-batch2"`）、`fixture-index.json`（`tools/analysis-tools: implementation pending`）、`test-matrix.json`/README 仍缺 tools 7 文件/234 ops/6 cases 登记。
+- N9 部分（仍缺 §6.1 其余 CLI/DB fixture）；N10 全部 DB 网关仍 `Unavailable*` 占位；N12 重复实现未变；N13 残留同 §6.5；N15 见 §8.3。
+- M3 未实现清单/验收边界与 §6.6 一致：T2 `build-set`/`run --dry`、T7 GMGN、T8 noconv、T9 case-sync、T10 deploy/migrate/clone、T11 backtest-token-case、T12 exp-cleanup、T13 sybil/机器名单/run-daily 未交付；全 DB 网关占位——整体 M3 analysis-tools / Gate 3 仍未完成。
+
+### 8.5 结论与后续
+
+- 本片已交付子集（commit `f01cb335`）：**PASS**；B1–B4 阻断全部闭合，无新阻断。
+- 非阻断待办：PM 同步 N11（`ledger.json`/`fixture-index.json`/`test-matrix.json`/README、`migrationStage` 与 tools 7 文件/234 ops/6 cases 登记）；明确 `/home/` 扫描口径（`daily_parse.json` 3 处既有协议样本）；清理 N15 守卫边界；按计划推进剩余 M3 工具与真实 PostgREST 网关接线（§6.6）。
