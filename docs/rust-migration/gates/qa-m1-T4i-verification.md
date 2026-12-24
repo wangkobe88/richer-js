@@ -1,5 +1,7 @@
 # QA 验收报告：M1-T4i `richer-fa` 子集快路径 / 触发预筛 / 热路径 / 490 键
 
+> **复验 2 最终结论（commit `3356c2b4`，2026-12-24 追加）：PASS — B1/B2 已闭合、Lead Q5 口径已落盘（`74d5220d`）；详见文末 §9。** 下文 §0–§8 为复验 1（commit `abc9f8d4`，FAIL）的历史记录，最终结论以 §9 为准。
+
 - 验证人：rm-qa（独立 QA；不信任研发自测/harness，自写独立 codec/runner、JS 探针与独立 Rust 探针，逐段审查源码）
 - 日期：2026-12-24
 - 验证对象：commit `abc9f8d4`（`feat(rust-fa): M1-T4i subset/trigger fast path + 490 keys + bench (12/12 fixtures)`）
@@ -265,11 +267,86 @@ node rust/crates/richer-fa/benches/fa_t4i_js_bench.cjs
 
 临时产物均在 `/tmp/qa-t4i-*`、`/tmp/qa-t4i-indep/` 下（QA 自建）；仓库内仅新增本报告，未改代码/spec/fixtures，未 commit。
 
-## 8. 最终结论
+## 8. 最终结论（复验 1；已由 §9 复验 2 转 PASS 取代）
 
-**FAIL（commit `abc9f8d4`）**，blocking **2 项**：
+**FAIL（commit `abc9f8d4`，复验 1 历史结论）**，blocking **2 项**：
 
 1. **B1（功能）**：`should_skip_tick_build` 对 `createdAtMs=NaN` 使用 `!= 0.0` 而 build/subset 使用 `js_truthy_f64`，导致 preFilter `[2,10]` 下 Rust `shouldSkip=false / build=None / skipped 0→1`，与 JS `true / null / 2` 相反且破坏“已注册 token `should_skip ⇔ build is_none`”不变式（spec §6.2/§11.6）。修复：共享同一 age 算式/predicate + 补 NaN createdAtMs 单测与 fixture。
 2. **B2（交付物）**：spec §7.2 强制要求的 149 条件引用键闭包检查（含主包 85/53 ⊆ fast）在 Rust test/脚本中缺失；T4i 消费侧 fixture 在 `t4i_fixtures_parity.rs` 用测试本地 parser/evaluator 镜像而非生产 `richer-strategy`，违反 §9.3/§7.2。QA 独立验证当前生产 `richer-strategy` 行为 52/52 一致、149 键闭包成立，无已知功能分叉，但强制验收项须补齐或由 Lead 明确豁免登记。
 
 其余核心验收（171 项测试全绿与 env 集成、workspace 606 绿、12/12 fixtures 字节一致、元数据 12/12、独立 JS 回放 413+5+2+4 零差异、独立 Rust FA 探针 364/0、生产 strategy 探针 52/52、136/136 直接探针、静态红线/依赖/T4h 兼容）均通过。**Q5**：full 2.28–2.36× / fast 3.80–3.83× / cheap 3.06× 达标；8 键同集 1.28–1.29× 低于 2×，需 Lead 按 §4.4 明确口径（限定生产键集/full 基线）或签字豁免；若坚持 8 键硬门槛则升级 blocking。修复 B1/B2 并按 §4.4 落定 Q5 口径后建议复验转 PASS。
+
+---
+
+## 9. 复验 2（commit `3356c2b4`，2026-12-24）：B1/B2 闭合、Q5 口径落盘 → PASS
+
+### 9.1 复验对象与快照
+
+- 复验对象：commit `3356c2b4`（`fix(rust-fa,rust-strategy): T4i QA B1 shared age predicate + B2 149-key closure/production test`）；其链上含 Lead Q5 口径确认 commit `74d5220d`（`docs(rust-migration): Lead Q5 performance scope confirm`）。
+- 隔离快照：`git archive 3356c2b4 | tar -x -C /tmp/qa-t4i-r2-snap`（全部编译/测试/bench/探针在 `/tmp/qa-t4i-r2-snap` 与 `/tmp/qa-t4i-r2-indep` 完成，`CARGO_BUILD_JOBS=2`）。
+- `git diff --stat 093732b3..3356c2b4 -- src config` 为**空**；`3356c2b4` 自身只改 T4i 修复面 11 文件（+ `Cargo.lock`）；T4i 相关全链差异仅 12 文件（`richer-fa` 4 源码 + 2 测试、`richer-strategy` Cargo + 新测试、prefilter fixture + recorder、spec Q5 文档）；链上中间 commit（M4 collector/external-market/TPA 等）未改 T4i 语义。
+- 快照层级说明：`3356c2b4` 是 `abc9f8d4` 的后代且包含中间 M4/TPA 等提交（workspace 文件更多、`richer-collector` 既有 warning 不计入 T4i）；本轮全部 T4i 判定基于 `3356c2b4` 快照，fix 前后差异已单独核对。
+
+### 9.2 B1 闭合（共享 age 谓词 / NaN createdAtMs）
+
+| 检查 | 结果 | 证据 |
+|---|---|---|
+| 共享谓词落地 | **通过** | `util.rs:517` `state_age_minutes(created_at_ms, now_ms)`（`js_truthy_f64` 判 truthy，NaN→0）；`util.rs:526` `state_token_age_sec`；全部调用点统一：`factor_map.rs:59-60`、`subset.rs:188-189`、`lifecycle.rs:333`（`should_skip_tick_build`）；无残留 `created_at_ms != 0.0` 的 age 分支（全仓 grep 核对） |
+| JS vs Rust NaN 反例（`[2,10]`） | **一致** | `patch createdAtMs=$jsNumber NaN`，now=T0+5000：**JS** `shouldSkip=true / build=null / skipped=2`；**Rust 独立 nan_probe** `shouldSkip=true / build_is_none=true / skipped_after_skip=1 / skipped_after_build=2` |
+| NaN 在窗（`[-1,10]` / `[-1,1]`） | **一致** | JS `shouldSkip=false / build 非空`；Rust `shouldSkip=false / build_is_none=false / age=0` |
+| `should_skip ⇔ build is_none` | **通过** | 新单测 `t4i_prefilter_nan_created_at_matches_build_and_skip`（`t4i_units.rs`）两轮循环断言 skip/build/subset 三路与计数 +1/+2/+3、NaN 在窗 age=0；通过 |
+| 新 fixture 期望 | **通过** | `fa-t4i-prefilter-001` 新增 12 ops / 7 expects：`nanCreatedSkip=true`、`nanCreatedBuild=null`、`nanCreatedTrig=null`、`nanCreatedSk=15`、`nanInSkip=false`、`nanInSk=15`、`nanInSk2=15`；独立 JS 回放 65/65；独立 Rust FA 探针 prefilter 65/65 |
+
+### 9.3 B2 闭合（149 闭包 / 主包 85·53 / 生产 `richer-strategy` 驱动）
+
+| 检查 | 结果 | 证据 |
+|---|---|---|
+| 新测试存在与内容 | **通过** | `rust/crates/richer-strategy/tests/t4i_key_closure.rs`（398 行）两测试：`t4i_condition_key_closure_149_and_pack_85_53`、`t4i_cheap_fixture_consumer_ops_via_production_richer_strategy`；`cargo test -p richer-strategy --offline --test t4i_key_closure` → **2 passed / 0 failed** |
+| 基线输入与 JS 源一致 | **通过** | 独立 Node 对比：`registry_pt333.json` 29 entries/28 condition + 7 premise + 19 常量 与当前 JS `point-type-router` **0 差异**；`sell_registry_conditions.json` 7 entries/6 条件文本 **0 差异**；`pack-v185-load.json` mainPack buy 22/sell 40 共 62 条 condition 与 `scripts/deploy-trading-strategy.cjs` **0 差异**；合计 122 条件与测试断言一致 |
+| 149 闭包 | **通过** | 测试断言 `conds.len()==122`、union **149**、missing **0**；QA 独立 closure 探针（生产 `richer_strategy::ConditionEvaluator`）输出 `ALL_FACTOR_KEYS_COUNT=490 projKeys=490 conds=122 union=149 missing_from_490=0` |
+| 主包 85 / 53 子集 | **通过** | 测试断言 buyLegs=22、pack_buy=**85**、`pack_buy ⊆ SUBSET_FAST_KEYS`（not_fast=0）、`pack_buy ∩ TRIGGER_CHEAP_KEYS`=**53** 且 ⊆ cheap/fast；独立 closure 探针输出 `pack_buy=85 pack_cheap=53 pack_not_fast=0`，并与 fixture `packDerive` 的 `buyTriggerKeys`/`triggerCheapKeys` **逐键相等**（buy=true cheap=true） |
+| 49+3 消费 op 走生产 strategy | **通过** | 新测试遍历 cheap fixture：`consumer_ops` 49（collectFactorKeys 4 + extractBuyRange 16 + evaluateTri 26 + derive 3）+ `constant_ops` 3（getTriggerCheapKeys/getOrganicDependencyKeys/readSubsetFastKeys），逐项用生产 `ConditionEvaluator` / `richer_fa` 常量对拍并断言计数恰 49/3；QA 独立生产 strategy 探针 **52/52**（同 49+3） |
+| 测试本地镜像清除 | **通过** | `t4i_fixtures_parity.rs` 删除整段 test-local parser/evaluator/collect/evaluateTri（约 -614 行），无本地条件解析；仅显式 `CONSUMER_OPS` 4 类跳过并断言**只允许出现在 `fa-t4i-cheap-001` 且恰 49 个 expectId**，其余全部照常比较；常量 3 op 仍由 FA parity 与 strategy 测试双重验证 |
+| 依赖方向无环 | **通过** | `richer-strategy/Cargo.toml` 增加 **`[dev-dependencies] richer-fa`**（仅测试用常量）；`richer-fa` 依赖保持 `richer-core/serde/serde_json/indexmap`（**无** richer-strategy）；`cargo metadata`：`richer-strategy` 对 richer-fa 仅 `dev`，`richer-fa` 无 strategy 依赖，无环；`Cargo.lock` 另补齐 `richer-collector → richer-fa`（来自既有 M4 commit `1fd8dc67` 的 lock 滞后，非 T4i 新增依赖） |
+
+### 9.4 Fixtures 重录与独立双语言验证
+
+| 检查 | 结果 | 证据 |
+|---|---|---|
+| Recorder `--check` / 重录字节 | **通过** | `record-fa-t4i-fixtures.cjs --check` exit 0；重录到 `/tmp/qa-t4i-r2-recorded` 后 `diff -rq` 无差异；总量 **12 fixtures / 1641 ops / 425 expectIds / 2 events / 5 jsOnly / 4 oracleCalls**（prefilter：91 ops / 65 expects） |
+| 独立元数据校验 | **12/12 通过** | 自写 `meta.cjs` 对 r2 快照：全部 `fixtureSha256`/7 `sourceSha256` 复算一致、expectIds↔ops↔expect 同集、`keySetSorted` 排序/LEN 一致、oracle 490/23 一致；`TOTAL files=12 ops=1641 expect=425 events=2 jsOnly=5 oracle=4`；prefilter 新 sha `d5f811542d70…` |
+| 新 prefilter 字节独立 JS 验证 | **通过** | 自写独立 JS 回放器（支持新增 `patchTokenState` op）直接驱动快照 JS：全部 fixtures **非 jsOnly 420/420、jsOnly 5/5、events 2/2、oracle 4/4，0 diff**；prefilter **65/65**（含 `nanCreated*` 7 个新期望） |
+| 独立 Rust 探针 | **通过** | 独立 FA 探针（复制到 r2、path 指向 r2、支持 `patchTokenState`）：**371/371 pass，0 fail**（prefilter 65/65，+7 新期望），54 skipped（49 消费 op + 5 jsOnly）；events **2/2**；独立生产 `richer-strategy` 探针 **52/52**；独立 JS 直接探针 **136/136** |
+| B1 独立反证脚本 | **通过** | `/tmp/qa-t4i-r2-indep/rs-probe` 的 `nan_probe`：`shouldSkip=true build_is_none=true skipped_after_skip=1 skipped_after_build=2`，与 JS 完全一致（复验 1 反例已消失） |
+
+### 9.5 回归 / 测试 / 红线
+
+| 检查 | 结果 | 证据 |
+|---|---|---|
+| `cargo test -p richer-fa --offline` | **全绿** | **172 passed / 0 failed / 0 ignored**（原 171 + 新 NaN 单测 1），`richer-fa` 0 warning；T4i fixtures **12/12 PASS**（默认 `T4I_INTEGRATION=false`） |
+| env 集成 `T4G_INTEGRATION=1 T4H_INTEGRATION=1 T4I_INTEGRATION=1` | **全绿** | **172 passed / 0 failed / 0 ignored**；T4i fixtures **12/12 PASS**（`T4I_INTEGRATION=true`）；T4a–T4h 回归全绿 |
+| `cargo test --workspace --offline`（env 开） | **全绿** | **682 passed / 0 failed / 3 ignored**；T4i 相关 16 个测试 + strategy 2 个新测试全部 ok；warning 均来自中间 M4 的 `richer-collector`（lib/test 6+2+9+1 等）与 3 个既有 manifest `unused dependency`，**`richer-fa` 与 `richer-strategy` 0 warning** |
+| 红线扫描 | **通过** | `rust/crates/richer-fa/src/` 禁用模式（unwrap/expect/panic/unreachable/todo/unimplemented/SystemTime/std::time/Date.now/.round()/unsafe）**0 命中**；`richer-fa` 生产依赖未变 |
+| 旧测试适配 | **通过** | `t4i_fixtures_parity.rs` 仅移除本地镜像 + 新增 `patchTokenState` + 显式 49 消费 op 跳过（守卫夹具名与恰 49）；无其它断言弱化；T4a–T4h 回归 172/172 全绿 |
+
+### 9.6 Q5 口径落盘与技术复核
+
+- **Lead 口径（`74d5220d`，spec §8.2 item 6 + §14 Q5）**：≥2× 主目标同键集样本为 **full(490) / fast(176) / cheap(108)**（覆盖生产 85/53 键集）；极小键集（8 键）固定开销主导，同键集相对 JS ~1.28–1.29× 属**参考项不单独判 blocking**，但须报告相对 JS full（27.8×）与相对 Rust full（≤0.25×）比值；若未来要求极小键集也 ≥2× 另立优化任务；A2 镜像明确为 **`full / 同 490-key JSON parse < 4`**，`full / clone` 非有效镜像。文档与 §4.4 建议一致，口径冲突已消除。
+- **修复后 benchmark 复核**（同类 r2 快照；bench 脚本未改，受变更的 age helper 在热路径内联）：Rust median `full=37.83us / fast=14.12us / cheap=5.00us / small=3.00us / clone=1.92us / parse=37.71us`；同机 JS 两轮 median `full=86.04/83.23us / fast=51.29/52.54 / cheap=14.08/14.67 / small=3.79/3.92`。
+  - 主目标同键集：full **2.24×**（84.64/37.83）、fast **3.68×**（51.92/14.12）、cheap **2.88×**（14.38/5.00）均 **≥2×**；small **1.29×** 为参考项（vs JS full **22.0×**；small/full=0.079 ≤0.25×）。
+  - 结构参考：`full/parse=1.00 <4` 达标；`full/clone=19.74` 仅诊断、不作门槛。
+  - 结论：Q5 主目标达标，口径落盘完整；无新增 Q5 问题。
+
+### 9.7 遗留（非阻塞，未变）
+
+- 复验 1 的 N1（`fixture-index.json` 未登记 T4i/`ledger.json` pending/`active-surface`/`test-matrix` 未更新）、N2（`fa-t4i-large-001` 182 未建、独立 bench 数据文件未入库）、N4（键插入序非契约）、N6（不可达分支未登记 divergence）、N8（JS bench 噪声）、N9（`cargo clippy` 本机未安装）仍为流程/文档类遗留，不阻断 T4i 验收。N5（慢路径 clone needed 键集）、N7（B2 镜像）随本次修复已分别保持原状/已闭合；`richer-collector` 的既有 warning 属中间 M4 提交，不属 T4i。
+
+### 9.8 复验 2 结论
+
+**PASS（commit `3356c2b4`）**：
+
+- **B1 闭合**：共享 `state_age_minutes`/`state_token_age_sec`，NaN createdAtMs 下 JS 与 Rust `should_skip_tick_build`/`build_factor_map`/`build_trigger_factor_map` 一致（preFilter 出窗 true/null/null + 计数同步、在窗 false/非空），新单测 + 新 fixture 7 期望 + 独立两语言探针全部验证。
+- **B2 闭合**：新增 `richer-strategy/tests/t4i_key_closure.rs`（2/2 通过），闭包 122→149/0 缺失、主包 85/∩cheap 53/0 不在 fast、49+3 消费 op 全走生产 `richer-strategy`；独立 closure/strategy 探针复核一致；本地 parser/evaluator 镜像已删除；dev-dep 方向无环。
+- Fixtures 重录字节一致（12/1641 ops/425 expects），独立 JS 回放 420+5+2+4 零差异、独立 Rust FA 371/0、生产 strategy 52/52、直接探针 136/136；richer-fa 172/172、env 172/172、T4i 12/12（默认与 env）、workspace 682/0/3；红线 0 命中、`richer-fa`/`richer-strategy` 0 warning。
+- Lead Q5 口径已落盘（`74d5220d`）并与实测一致（full 2.24× / fast 3.68× / cheap 2.88× ≥2×；small 1.29× 参考；full/parse 1.00 <4）。**T4i 验收通过，剩余阻断 0 项。**
+
