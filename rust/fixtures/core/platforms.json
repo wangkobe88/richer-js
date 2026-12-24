@@ -1,0 +1,305 @@
+{
+  "schemaVersion": 1,
+  "file": "platforms.json",
+  "module": "richer-core.platforms",
+  "jsModule": "src/trading-engine/core/platforms.js",
+  "baselineCommit": "093732b3",
+  "fixtures": [
+    {
+      "id": "platforms_dual_constant",
+      "sourceTest": "test/_test_gang_architecture.cjs#A",
+      "description": "DUAL_PLATFORM 常量 = 'both'",
+      "op": "DUAL_PLATFORM",
+      "input": {},
+      "expected": "both"
+    },
+    {
+      "id": "platforms_resolve_both",
+      "sourceTest": "test/_test_gang_architecture.cjs#A",
+      "description": "resolvePlatforms(\"both\") 全等比较（大小写敏感）",
+      "op": "resolvePlatforms",
+      "input": {
+        "platform": "both"
+      },
+      "expected": [
+        "fourmeme",
+        "flap"
+      ]
+    },
+    {
+      "id": "platforms_resolve_fourmeme",
+      "sourceTest": "test/_test_gang_architecture.cjs#A",
+      "description": "resolvePlatforms(\"fourmeme\") 全等比较（大小写敏感）",
+      "op": "resolvePlatforms",
+      "input": {
+        "platform": "fourmeme"
+      },
+      "expected": [
+        "fourmeme"
+      ]
+    },
+    {
+      "id": "platforms_resolve_flap",
+      "sourceTest": "test/_test_gang_architecture.cjs#A",
+      "description": "resolvePlatforms(\"flap\") 全等比较（大小写敏感）",
+      "op": "resolvePlatforms",
+      "input": {
+        "platform": "flap"
+      },
+      "expected": [
+        "flap"
+      ]
+    },
+    {
+      "id": "platforms_resolve_gang",
+      "sourceTest": "test/_test_gang_architecture.cjs#A",
+      "description": "resolvePlatforms(\"gang\") 全等比较（大小写敏感）",
+      "op": "resolvePlatforms",
+      "input": {
+        "platform": "gang"
+      },
+      "expected": [
+        "gang"
+      ]
+    },
+    {
+      "id": "platforms_resolve_BOTH",
+      "sourceTest": "test/_test_gang_architecture.cjs#A",
+      "description": "resolvePlatforms(\"BOTH\") 全等比较（大小写敏感）",
+      "op": "resolvePlatforms",
+      "input": {
+        "platform": "BOTH"
+      },
+      "expected": [
+        "fourmeme"
+      ]
+    },
+    {
+      "id": "platforms_resolve_Both",
+      "sourceTest": "test/_test_gang_architecture.cjs#A",
+      "description": "resolvePlatforms(\"Both\") 全等比较（大小写敏感）",
+      "op": "resolvePlatforms",
+      "input": {
+        "platform": "Both"
+      },
+      "expected": [
+        "fourmeme"
+      ]
+    },
+    {
+      "id": "platforms_resolve_empty",
+      "sourceTest": "test/_test_gang_architecture.cjs#A",
+      "description": "resolvePlatforms(\"\") 全等比较（大小写敏感）",
+      "op": "resolvePlatforms",
+      "input": {
+        "platform": ""
+      },
+      "expected": [
+        "fourmeme"
+      ]
+    },
+    {
+      "id": "platforms_resolve_space_fourmeme",
+      "sourceTest": "test/_test_gang_architecture.cjs#A",
+      "description": "resolvePlatforms(\" fourmeme\") 全等比较（大小写敏感）",
+      "op": "resolvePlatforms",
+      "input": {
+        "platform": " fourmeme"
+      },
+      "expected": [
+        "fourmeme"
+      ]
+    },
+    {
+      "id": "platforms_resolve_trailing_space",
+      "sourceTest": "test/_test_gang_architecture.cjs#A",
+      "description": "resolvePlatforms(\"fourmeme \") 全等比较（大小写敏感）",
+      "op": "resolvePlatforms",
+      "input": {
+        "platform": "fourmeme "
+      },
+      "expected": [
+        "fourmeme"
+      ]
+    },
+    {
+      "id": "platforms_resolve_flap_space",
+      "sourceTest": "test/_test_gang_architecture.cjs#A",
+      "description": "resolvePlatforms(\"flap \") 全等比较（大小写敏感）",
+      "op": "resolvePlatforms",
+      "input": {
+        "platform": "flap "
+      },
+      "expected": [
+        "fourmeme"
+      ]
+    },
+    {
+      "id": "platforms_resolve_no_arg",
+      "sourceTest": "test/_test_gang_architecture.cjs#A",
+      "description": "resolvePlatforms() 无参（undefined）→ fourmeme",
+      "op": "resolvePlatforms",
+      "input": {},
+      "expected": [
+        "fourmeme"
+      ]
+    },
+    {
+      "id": "platforms_resolve_explicit_undefined",
+      "sourceTest": "test/_test_gang_architecture.cjs#A",
+      "description": "resolvePlatforms(undefined) 显式 undefined → fourmeme",
+      "op": "resolvePlatforms",
+      "input": {
+        "platform": {
+          "$jsUndefined": true
+        }
+      },
+      "expected": [
+        "fourmeme"
+      ]
+    },
+    {
+      "id": "platforms_resolve_raw_null",
+      "sourceTest": "test/_test_gang_architecture.cjs#A",
+      "description": "resolvePlatformsRaw(null) 非字符串输入 → fourmeme，不抛错",
+      "op": "resolvePlatformsRaw",
+      "input": {
+        "value": null
+      },
+      "expected": [
+        "fourmeme"
+      ]
+    },
+    {
+      "id": "platforms_resolve_raw_number_0",
+      "sourceTest": "test/_test_gang_architecture.cjs#A",
+      "description": "resolvePlatformsRaw(number_0) 非字符串输入 → fourmeme，不抛错",
+      "op": "resolvePlatformsRaw",
+      "input": {
+        "value": 0
+      },
+      "expected": [
+        "fourmeme"
+      ]
+    },
+    {
+      "id": "platforms_resolve_raw_number_1",
+      "sourceTest": "test/_test_gang_architecture.cjs#A",
+      "description": "resolvePlatformsRaw(number_1) 非字符串输入 → fourmeme，不抛错",
+      "op": "resolvePlatformsRaw",
+      "input": {
+        "value": 1
+      },
+      "expected": [
+        "fourmeme"
+      ]
+    },
+    {
+      "id": "platforms_resolve_raw_true",
+      "sourceTest": "test/_test_gang_architecture.cjs#A",
+      "description": "resolvePlatformsRaw(true) 非字符串输入 → fourmeme，不抛错",
+      "op": "resolvePlatformsRaw",
+      "input": {
+        "value": true
+      },
+      "expected": [
+        "fourmeme"
+      ]
+    },
+    {
+      "id": "platforms_resolve_raw_false",
+      "sourceTest": "test/_test_gang_architecture.cjs#A",
+      "description": "resolvePlatformsRaw(false) 非字符串输入 → fourmeme，不抛错",
+      "op": "resolvePlatformsRaw",
+      "input": {
+        "value": false
+      },
+      "expected": [
+        "fourmeme"
+      ]
+    },
+    {
+      "id": "platforms_resolve_raw_object",
+      "sourceTest": "test/_test_gang_architecture.cjs#A",
+      "description": "resolvePlatformsRaw(object) 非字符串输入 → fourmeme，不抛错",
+      "op": "resolvePlatformsRaw",
+      "input": {
+        "value": {}
+      },
+      "expected": [
+        "fourmeme"
+      ]
+    },
+    {
+      "id": "platforms_resolve_raw_array",
+      "sourceTest": "test/_test_gang_architecture.cjs#A",
+      "description": "resolvePlatformsRaw(array) 非字符串输入 → fourmeme，不抛错",
+      "op": "resolvePlatformsRaw",
+      "input": {
+        "value": []
+      },
+      "expected": [
+        "fourmeme"
+      ]
+    },
+    {
+      "id": "platforms_resolve_raw_nan",
+      "sourceTest": "test/_test_gang_architecture.cjs#A",
+      "description": "resolvePlatformsRaw(nan) 非字符串输入 → fourmeme，不抛错",
+      "op": "resolvePlatformsRaw",
+      "input": {
+        "value": {
+          "$jsNumber": "NaN"
+        }
+      },
+      "expected": [
+        "fourmeme"
+      ]
+    },
+    {
+      "id": "platforms_resolve_raw_infinity",
+      "sourceTest": "test/_test_gang_architecture.cjs#A",
+      "description": "resolvePlatformsRaw(infinity) 非字符串输入 → fourmeme，不抛错",
+      "op": "resolvePlatformsRaw",
+      "input": {
+        "value": {
+          "$jsNumber": "Infinity"
+        }
+      },
+      "expected": [
+        "fourmeme"
+      ]
+    },
+    {
+      "id": "platforms_resolve_raw_neg_infinity",
+      "sourceTest": "test/_test_gang_architecture.cjs#A",
+      "description": "resolvePlatformsRaw(neg_infinity) 非字符串输入 → fourmeme，不抛错",
+      "op": "resolvePlatformsRaw",
+      "input": {
+        "value": {
+          "$jsNumber": "-Infinity"
+        }
+      },
+      "expected": [
+        "fourmeme"
+      ]
+    },
+    {
+      "id": "platforms_returns_new_array",
+      "sourceTest": "test/_test_gang_architecture.cjs#A",
+      "description": "每次调用返回独立数组（两次引用不同；改第一次不影响下次）— jsOnly 引用身份断言",
+      "op": "resolvePlatformsNewArray",
+      "jsOnly": true,
+      "input": {
+        "platform": "both"
+      },
+      "expected": {
+        "distinct": true,
+        "afterMutate": [
+          "fourmeme",
+          "flap"
+        ]
+      }
+    }
+  ]
+}

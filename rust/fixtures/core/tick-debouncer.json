@@ -1,0 +1,4137 @@
+{
+  "schemaVersion": 1,
+  "file": "tick-debouncer.json",
+  "module": "richer-core.tick-debouncer",
+  "jsModule": "src/trading-engine/core/TickDebouncer.js",
+  "baselineCommit": "093732b3",
+  "fixtures": [
+    {
+      "id": "td_due_settlement_A",
+      "sourceTest": "test/_test_tick_debouncer.cjs#A",
+      "description": "A 事故现场反证：touch 25000，advance 25100 不 fire，advance 35000 → fireTs=到期时刻 25200（非 35000），tick=25000",
+      "ctor": {
+        "debounceMs": 200,
+        "maxWaitMs": 1000,
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "0x76b0",
+          "tick": {
+            "timestamp": 25000
+          },
+          "capture": "pending"
+        },
+        {
+          "op": "advance",
+          "nowTs": 25100
+        },
+        {
+          "op": "size"
+        },
+        {
+          "op": "advance",
+          "nowTs": 35000,
+          "capture": "stats"
+        },
+        {
+          "op": "size"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "snapshot": [
+              {
+                "token": "0x76b0",
+                "entry": {
+                  "burstStart": 25000,
+                  "lastTouch": 25000,
+                  "tick": {
+                    "timestamp": 25000
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": 1
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "0x76b0",
+                "tick": {
+                  "timestamp": 25000
+                },
+                "fireTs": 25200
+              }
+            ],
+            "snapshot": {
+              "fired": 1,
+              "suppressed": 0
+            }
+          },
+          {
+            "returns": 0
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 1,
+            "suppressed": 0
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_burst_reset_B",
+      "sourceTest": "test/_test_tick_debouncer.cjs#B",
+      "description": "B burst 内重置：touch 25000/25100；advance 25250 不 fire；advance 25300 → fireTs=25300（tick 取末笔 25100，suppressed=1）",
+      "ctor": {
+        "debounceMs": 200,
+        "maxWaitMs": 1000,
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "0xa",
+          "tick": {
+            "timestamp": 25000
+          }
+        },
+        {
+          "op": "touch",
+          "token": "0xa",
+          "tick": {
+            "timestamp": 25100
+          },
+          "capture": "pending"
+        },
+        {
+          "op": "advance",
+          "nowTs": 25250
+        },
+        {
+          "op": "size"
+        },
+        {
+          "op": "advance",
+          "nowTs": 25300,
+          "capture": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "snapshot": [
+              {
+                "token": "0xa",
+                "entry": {
+                  "burstStart": 25000,
+                  "lastTouch": 25100,
+                  "tick": {
+                    "timestamp": 25100
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": 1
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "0xa",
+                "tick": {
+                  "timestamp": 25100
+                },
+                "fireTs": 25300
+              }
+            ],
+            "snapshot": {
+              "fired": 1,
+              "suppressed": 1
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 1,
+            "suppressed": 1
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_maxwait_C",
+      "sourceTest": "test/_test_tick_debouncer.cjs#C",
+      "description": "C maxWait 到期：touch 0/300/600/900，debounce200 maxWait1000，advance1200 → fireTs=min(1100,1000)=1000",
+      "ctor": {
+        "debounceMs": 200,
+        "maxWaitMs": 1000,
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "0xa",
+          "tick": {
+            "timestamp": 0
+          }
+        },
+        {
+          "op": "touch",
+          "token": "0xa",
+          "tick": {
+            "timestamp": 300
+          }
+        },
+        {
+          "op": "touch",
+          "token": "0xa",
+          "tick": {
+            "timestamp": 600
+          }
+        },
+        {
+          "op": "touch",
+          "token": "0xa",
+          "tick": {
+            "timestamp": 900
+          },
+          "capture": "pending"
+        },
+        {
+          "op": "advance",
+          "nowTs": 1200,
+          "capture": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "snapshot": [
+              {
+                "token": "0xa",
+                "entry": {
+                  "burstStart": 0,
+                  "lastTouch": 900,
+                  "tick": {
+                    "timestamp": 900
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "0xa",
+                "tick": {
+                  "timestamp": 900
+                },
+                "fireTs": 1000
+              }
+            ],
+            "snapshot": {
+              "fired": 1,
+              "suppressed": 3
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 1,
+            "suppressed": 3
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_maxwait_C3",
+      "sourceTest": "test/_test_tick_debouncer.cjs#C",
+      "description": "C3 持续 touch 推迟静默腿：debounce500 maxWait1000 touch 0/990，advance1001 → burst 腿先到期 fireTs=1000",
+      "ctor": {
+        "debounceMs": 500,
+        "maxWaitMs": 1000,
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "0xa",
+          "tick": {
+            "timestamp": 0
+          }
+        },
+        {
+          "op": "touch",
+          "token": "0xa",
+          "tick": {
+            "timestamp": 990
+          },
+          "capture": "pending"
+        },
+        {
+          "op": "advance",
+          "nowTs": 1001,
+          "capture": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "snapshot": [
+              {
+                "token": "0xa",
+                "entry": {
+                  "burstStart": 0,
+                  "lastTouch": 990,
+                  "tick": {
+                    "timestamp": 990
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "0xa",
+                "tick": {
+                  "timestamp": 990
+                },
+                "fireTs": 1000
+              }
+            ],
+            "snapshot": {
+              "fired": 1,
+              "suppressed": 1
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 1,
+            "suppressed": 1
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_multi_token_D",
+      "sourceTest": "test/_test_tick_debouncer.cjs#D",
+      "description": "D 多 token 各自到期：debounce200 maxWait0；a@1000、b@5000；advance10000 → 快照插入序 fire a(1200) 后 b(5200)",
+      "ctor": {
+        "debounceMs": 200,
+        "maxWaitMs": 0,
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "0xa",
+          "tick": {
+            "timestamp": 1000
+          }
+        },
+        {
+          "op": "touch",
+          "token": "0xb",
+          "tick": {
+            "timestamp": 5000
+          },
+          "capture": "pending"
+        },
+        {
+          "op": "advance",
+          "nowTs": 10000,
+          "capture": "stats"
+        },
+        {
+          "op": "size"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "snapshot": [
+              {
+                "token": "0xa",
+                "entry": {
+                  "burstStart": 1000,
+                  "lastTouch": 1000,
+                  "tick": {
+                    "timestamp": 1000
+                  }
+                }
+              },
+              {
+                "token": "0xb",
+                "entry": {
+                  "burstStart": 5000,
+                  "lastTouch": 5000,
+                  "tick": {
+                    "timestamp": 5000
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "0xa",
+                "tick": {
+                  "timestamp": 1000
+                },
+                "fireTs": 1200
+              },
+              {
+                "token": "0xb",
+                "tick": {
+                  "timestamp": 5000
+                },
+                "fireTs": 5200
+              }
+            ],
+            "snapshot": {
+              "fired": 2,
+              "suppressed": 0
+            }
+          },
+          {
+            "returns": 0
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 2,
+            "suppressed": 0
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_immediate_virtual_E",
+      "sourceTest": "test/_test_tick_debouncer.cjs#E",
+      "description": "E debounceMs=0 virtual：touch 即 fire，fireTs=tick.timestamp=77000，3 参，无 pending",
+      "ctor": {
+        "debounceMs": 0,
+        "maxWaitMs": 0,
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "0xa",
+          "tick": {
+            "timestamp": 77000
+          },
+          "capture": "stats"
+        },
+        {
+          "op": "size"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "0xa",
+                "tick": {
+                  "timestamp": 77000
+                },
+                "fireTs": 77000
+              }
+            ],
+            "snapshot": {
+              "fired": 1,
+              "suppressed": 0
+            }
+          },
+          {
+            "returns": 0
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 1,
+            "suppressed": 0
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_immediate_real_E",
+      "sourceTest": "test/_test_tick_debouncer.cjs#E",
+      "description": "E debounceMs=0 real：touch 即 fire，fireTs=Date.now 假钟 1234，不挂 timer",
+      "ctor": {
+        "debounceMs": 0,
+        "maxWaitMs": 0,
+        "mode": "real"
+      },
+      "steps": [
+        {
+          "op": "advanceClock",
+          "toMs": 1234
+        },
+        {
+          "op": "touch",
+          "token": "0xa",
+          "tick": {
+            "timestamp": 1
+          },
+          "capture": "stats"
+        },
+        {
+          "op": "size"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "scheduler": {
+              "scheduled": [],
+              "cleared": [],
+              "fired": []
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "0xa",
+                "tick": {
+                  "timestamp": 1
+                },
+                "fireTs": 1234
+              }
+            ],
+            "scheduler": {
+              "scheduled": [],
+              "cleared": [],
+              "fired": []
+            },
+            "snapshot": {
+              "fired": 1,
+              "suppressed": 0
+            }
+          },
+          {
+            "returns": 0,
+            "scheduler": {
+              "scheduled": [],
+              "cleared": [],
+              "fired": []
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 1,
+            "suppressed": 0
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_real_noop_advance_E",
+      "sourceTest": "test/_test_tick_debouncer.cjs#E",
+      "description": "E real 模式 advance no-op：touch 后 advance(999999) 不触发 fire（timer 驱动域外），pending 保留",
+      "ctor": {
+        "debounceMs": 200,
+        "maxWaitMs": 0,
+        "mode": "real"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "0xb",
+          "tick": {
+            "timestamp": 1
+          },
+          "capture": "pending"
+        },
+        {
+          "op": "advance",
+          "nowTs": 999999
+        },
+        {
+          "op": "size"
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "scheduler": {
+              "scheduled": [
+                {
+                  "handle": 1,
+                  "dueMs": 200,
+                  "seq": 1,
+                  "token": "0xb",
+                  "kind": "Debounce"
+                }
+              ],
+              "cleared": [],
+              "fired": []
+            },
+            "snapshot": [
+              {
+                "token": "0xb",
+                "entry": {
+                  "burstStart": 0,
+                  "tick": {
+                    "timestamp": 1
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "scheduler": {
+              "scheduled": [],
+              "cleared": [],
+              "fired": []
+            }
+          },
+          {
+            "returns": 1,
+            "scheduler": {
+              "scheduled": [],
+              "cleared": [],
+              "fired": []
+            }
+          },
+          {
+            "returns": {
+              "fired": 0,
+              "suppressed": 0
+            },
+            "scheduler": {
+              "scheduled": [],
+              "cleared": [],
+              "fired": []
+            }
+          }
+        ],
+        "final": {
+          "size": 1,
+          "stats": {
+            "fired": 0,
+            "suppressed": 0
+          },
+          "pending": [
+            {
+              "token": "0xb",
+              "entry": {
+                "burstStart": 0,
+                "tick": {
+                  "timestamp": 1
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "td_clear_no_fire_E",
+      "sourceTest": "test/_test_tick_debouncer.cjs#E",
+      "description": "E virtual clear 不 fire：touch 后 clear 再 advance 巨大无 fire",
+      "ctor": {
+        "debounceMs": 200,
+        "maxWaitMs": 0,
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "0xc",
+          "tick": {
+            "timestamp": 1000
+          }
+        },
+        {
+          "op": "clear",
+          "token": "0xc"
+        },
+        {
+          "op": "advance",
+          "nowTs": 999999
+        },
+        {
+          "op": "size"
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": 0
+          },
+          {
+            "returns": {
+              "fired": 0,
+              "suppressed": 0
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 0,
+            "suppressed": 0
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_tail_drain_F",
+      "sourceTest": "test/_test_tick_debouncer.cjs#F",
+      "description": "F 尾 drain：lastTickTs=60000 touch，advance(660000=lastTickTs+10min) → fireTs=60200（非推进时刻），tick.timestamp=60000",
+      "ctor": {
+        "debounceMs": 200,
+        "maxWaitMs": 1000,
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "0xa",
+          "tick": {
+            "timestamp": 60000
+          },
+          "capture": "pending"
+        },
+        {
+          "op": "advance",
+          "nowTs": 660000,
+          "capture": "stats"
+        },
+        {
+          "op": "size"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "snapshot": [
+              {
+                "token": "0xa",
+                "entry": {
+                  "burstStart": 60000,
+                  "lastTouch": 60000,
+                  "tick": {
+                    "timestamp": 60000
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "0xa",
+                "tick": {
+                  "timestamp": 60000
+                },
+                "fireTs": 60200
+              }
+            ],
+            "snapshot": {
+              "fired": 1,
+              "suppressed": 0
+            }
+          },
+          {
+            "returns": 0
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 1,
+            "suppressed": 0
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_touch_ts_C9",
+      "sourceTest": "test/_test_backtest_block_clock.cjs#C9",
+      "description": "touchTs 第三参：touch({timestamp:1}, 999999) 用 touchTs 计 burstStart/lastTouch；advance 1000199 → fireTs 1000199",
+      "ctor": {
+        "debounceMs": 200,
+        "maxWaitMs": 1000,
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "0xa",
+          "tick": {
+            "timestamp": 1
+          },
+          "touchTs": 999999,
+          "capture": "pending"
+        },
+        {
+          "op": "advance",
+          "nowTs": 1000198
+        },
+        {
+          "op": "size"
+        },
+        {
+          "op": "advance",
+          "nowTs": 1000199,
+          "capture": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "snapshot": [
+              {
+                "token": "0xa",
+                "entry": {
+                  "burstStart": 999999,
+                  "lastTouch": 999999,
+                  "tick": {
+                    "timestamp": 1
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": 1
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "0xa",
+                "tick": {
+                  "timestamp": 1
+                },
+                "fireTs": 1000199
+              }
+            ],
+            "snapshot": {
+              "fired": 1,
+              "suppressed": 0
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 1,
+            "suppressed": 0
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_touch_ts_zero",
+      "sourceTest": "test/_test_backtest_block_clock.cjs#C9",
+      "description": "touchTs=0 合法不回退（burstStart=lastTouch=0）；advance 200 到期 fireTs=200",
+      "ctor": {
+        "debounceMs": 200,
+        "maxWaitMs": 1000,
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "0xa",
+          "tick": {
+            "timestamp": 1
+          },
+          "touchTs": 0,
+          "capture": "pending"
+        },
+        {
+          "op": "advance",
+          "nowTs": 200,
+          "capture": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "snapshot": [
+              {
+                "token": "0xa",
+                "entry": {
+                  "burstStart": 0,
+                  "lastTouch": 0,
+                  "tick": {
+                    "timestamp": 1
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "0xa",
+                "tick": {
+                  "timestamp": 1
+                },
+                "fireTs": 200
+              }
+            ],
+            "snapshot": {
+              "fired": 1,
+              "suppressed": 0
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 1,
+            "suppressed": 0
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_touch_ts_null",
+      "sourceTest": "test/_test_backtest_block_clock.cjs#C9",
+      "description": "touchTs=null 不回退（=== undefined 才回退）：burstStart=lastTouch=null；advance 1e9 → sinceBurst>=maxWait，fireTs=min(null+200=200, null+1000=1000)=200",
+      "ctor": {
+        "debounceMs": 200,
+        "maxWaitMs": 1000,
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "0xa",
+          "tick": {
+            "timestamp": 1
+          },
+          "touchTs": null,
+          "capture": "pending"
+        },
+        {
+          "op": "advance",
+          "nowTs": 1000000000,
+          "capture": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "snapshot": [
+              {
+                "token": "0xa",
+                "entry": {
+                  "burstStart": null,
+                  "lastTouch": null,
+                  "tick": {
+                    "timestamp": 1
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "0xa",
+                "tick": {
+                  "timestamp": 1
+                },
+                "fireTs": 200
+              }
+            ],
+            "snapshot": {
+              "fired": 1,
+              "suppressed": 0
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 1,
+            "suppressed": 0
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_touch_ts_undefined",
+      "sourceTest": "test/_test_backtest_block_clock.cjs#C9",
+      "description": "touchTs 显式 undefined 回退 tick.timestamp（burstStart=1）；advance 201 到期 fireTs=201",
+      "ctor": {
+        "debounceMs": 200,
+        "maxWaitMs": 1000,
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "0xa",
+          "tick": {
+            "timestamp": 1
+          },
+          "touchTs": {
+            "$jsUndefined": true
+          },
+          "capture": "pending"
+        },
+        {
+          "op": "advance",
+          "nowTs": 201,
+          "capture": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "snapshot": [
+              {
+                "token": "0xa",
+                "entry": {
+                  "burstStart": 1,
+                  "lastTouch": 1,
+                  "tick": {
+                    "timestamp": 1
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "0xa",
+                "tick": {
+                  "timestamp": 1
+                },
+                "fireTs": 201
+              }
+            ],
+            "snapshot": {
+              "fired": 1,
+              "suppressed": 0
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 1,
+            "suppressed": 0
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_touch_ts_decimal",
+      "sourceTest": "test/_test_backtest_block_clock.cjs#C9",
+      "description": "touchTs 小数原样参与 f64 运算：touchTs=1000.5，advance 1200.5 → fireTs 1200.5",
+      "ctor": {
+        "debounceMs": 200,
+        "maxWaitMs": 1000,
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "0xa",
+          "tick": {
+            "timestamp": 0
+          },
+          "touchTs": 1000.5,
+          "capture": "pending"
+        },
+        {
+          "op": "advance",
+          "nowTs": 1200.5,
+          "capture": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "snapshot": [
+              {
+                "token": "0xa",
+                "entry": {
+                  "burstStart": 1000.5,
+                  "lastTouch": 1000.5,
+                  "tick": {
+                    "timestamp": 0
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "0xa",
+                "tick": {
+                  "timestamp": 0
+                },
+                "fireTs": 1200.5
+              }
+            ],
+            "snapshot": {
+              "fired": 1,
+              "suppressed": 0
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 1,
+            "suppressed": 0
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_touch_ts_null_zero_debounce",
+      "sourceTest": "test/_test_backtest_block_clock.cjs#C9",
+      "description": "debounceMs<=0 且 virtual touchTs=null：即时 fireTs=null（不做数值化）",
+      "ctor": {
+        "debounceMs": 0,
+        "maxWaitMs": 1000,
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "0xa",
+          "tick": {
+            "timestamp": 1
+          },
+          "touchTs": null,
+          "capture": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "0xa",
+                "tick": {
+                  "timestamp": 1
+                },
+                "fireTs": null
+              }
+            ],
+            "snapshot": {
+              "fired": 1,
+              "suppressed": 0
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 1,
+            "suppressed": 0
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_block_clock_integration_200",
+      "sourceTest": "test/_test_backtest_block_clock.cjs#B2",
+      "description": "块时钟整合（sats 5 tick，vt=S,S,S,S+450,S+1000；debounce200 maxWait1000）：按块评估 3 次 fire（S+200/S+650/S+1200）",
+      "ctor": {
+        "debounceMs": 200,
+        "maxWaitMs": 1000,
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "advance",
+          "nowTs": 1700000000000
+        },
+        {
+          "op": "touch",
+          "token": "0xsats",
+          "tick": {
+            "timestamp": 1700000000000,
+            "block": 1000
+          },
+          "touchTs": 1700000000000
+        },
+        {
+          "op": "advance",
+          "nowTs": 1700000000000
+        },
+        {
+          "op": "touch",
+          "token": "0xsats",
+          "tick": {
+            "timestamp": 1700000000000,
+            "block": 1000
+          },
+          "touchTs": 1700000000000
+        },
+        {
+          "op": "advance",
+          "nowTs": 1700000000000
+        },
+        {
+          "op": "touch",
+          "token": "0xsats",
+          "tick": {
+            "timestamp": 1700000000000,
+            "block": 1000
+          },
+          "touchTs": 1700000000000
+        },
+        {
+          "op": "advance",
+          "nowTs": 1700000000450
+        },
+        {
+          "op": "touch",
+          "token": "0xsats",
+          "tick": {
+            "timestamp": 1700000000000,
+            "block": 1001
+          },
+          "touchTs": 1700000000450
+        },
+        {
+          "op": "advance",
+          "nowTs": 1700000001000
+        },
+        {
+          "op": "touch",
+          "token": "0xsats",
+          "tick": {
+            "timestamp": 1700000001000,
+            "block": 1002
+          },
+          "touchTs": 1700000001000
+        },
+        {
+          "op": "advance",
+          "nowTs": 1700000601000,
+          "capture": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "0xsats",
+                "tick": {
+                  "timestamp": 1700000000000,
+                  "block": 1000
+                },
+                "fireTs": 1700000000200
+              }
+            ]
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "0xsats",
+                "tick": {
+                  "timestamp": 1700000000000,
+                  "block": 1001
+                },
+                "fireTs": 1700000000650
+              }
+            ]
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "0xsats",
+                "tick": {
+                  "timestamp": 1700000001000,
+                  "block": 1002
+                },
+                "fireTs": 1700000001200
+              }
+            ],
+            "snapshot": {
+              "fired": 3,
+              "suppressed": 2
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 3,
+            "suppressed": 2
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_block_clock_integration_600",
+      "sourceTest": "test/_test_backtest_block_clock.cjs#B3",
+      "description": "块时钟整合 debounce600>块间隔450：跨块合并 2 次 fire（首次 S+1000=min(450+600,0+1000)，尾 S+1200）",
+      "ctor": {
+        "debounceMs": 600,
+        "maxWaitMs": 1000,
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "advance",
+          "nowTs": 1700000000000
+        },
+        {
+          "op": "touch",
+          "token": "0xsats",
+          "tick": {
+            "timestamp": 1700000000000,
+            "block": 1000
+          },
+          "touchTs": 1700000000000
+        },
+        {
+          "op": "advance",
+          "nowTs": 1700000000000
+        },
+        {
+          "op": "touch",
+          "token": "0xsats",
+          "tick": {
+            "timestamp": 1700000000000,
+            "block": 1000
+          },
+          "touchTs": 1700000000000
+        },
+        {
+          "op": "advance",
+          "nowTs": 1700000000000
+        },
+        {
+          "op": "touch",
+          "token": "0xsats",
+          "tick": {
+            "timestamp": 1700000000000,
+            "block": 1000
+          },
+          "touchTs": 1700000000000
+        },
+        {
+          "op": "advance",
+          "nowTs": 1700000000450
+        },
+        {
+          "op": "touch",
+          "token": "0xsats",
+          "tick": {
+            "timestamp": 1700000000000,
+            "block": 1001
+          },
+          "touchTs": 1700000000450
+        },
+        {
+          "op": "advance",
+          "nowTs": 1700000001000
+        },
+        {
+          "op": "touch",
+          "token": "0xsats",
+          "tick": {
+            "timestamp": 1700000001000,
+            "block": 1002
+          },
+          "touchTs": 1700000001000
+        },
+        {
+          "op": "advance",
+          "nowTs": 1700000601000,
+          "capture": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "0xsats",
+                "tick": {
+                  "timestamp": 1700000000000,
+                  "block": 1001
+                },
+                "fireTs": 1700000001000
+              }
+            ]
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "0xsats",
+                "tick": {
+                  "timestamp": 1700000001000,
+                  "block": 1002
+                },
+                "fireTs": 1700000001600
+              }
+            ],
+            "snapshot": {
+              "fired": 2,
+              "suppressed": 3
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 2,
+            "suppressed": 3
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_block_clock_off_seconds_200",
+      "sourceTest": "test/_test_backtest_block_clock.cjs#B1",
+      "description": "时钟关（整秒）同参数 debounce200 maxWait1000：同秒 4 笔合并，2 次 fire（S+200 / S+1200）",
+      "ctor": {
+        "debounceMs": 200,
+        "maxWaitMs": 1000,
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "advance",
+          "nowTs": 1700000000000
+        },
+        {
+          "op": "touch",
+          "token": "0xsats",
+          "tick": {
+            "timestamp": 1700000000000,
+            "block": 1000
+          },
+          "touchTs": {
+            "$jsUndefined": true
+          }
+        },
+        {
+          "op": "advance",
+          "nowTs": 1700000000000
+        },
+        {
+          "op": "touch",
+          "token": "0xsats",
+          "tick": {
+            "timestamp": 1700000000000,
+            "block": 1000
+          },
+          "touchTs": {
+            "$jsUndefined": true
+          }
+        },
+        {
+          "op": "advance",
+          "nowTs": 1700000000000
+        },
+        {
+          "op": "touch",
+          "token": "0xsats",
+          "tick": {
+            "timestamp": 1700000000000,
+            "block": 1000
+          },
+          "touchTs": {
+            "$jsUndefined": true
+          }
+        },
+        {
+          "op": "advance",
+          "nowTs": 1700000000000
+        },
+        {
+          "op": "touch",
+          "token": "0xsats",
+          "tick": {
+            "timestamp": 1700000000000,
+            "block": 1001
+          },
+          "touchTs": {
+            "$jsUndefined": true
+          }
+        },
+        {
+          "op": "advance",
+          "nowTs": 1700000001000
+        },
+        {
+          "op": "touch",
+          "token": "0xsats",
+          "tick": {
+            "timestamp": 1700000001000,
+            "block": 1002
+          },
+          "touchTs": {
+            "$jsUndefined": true
+          }
+        },
+        {
+          "op": "advance",
+          "nowTs": 1700000601000,
+          "capture": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "0xsats",
+                "tick": {
+                  "timestamp": 1700000000000,
+                  "block": 1001
+                },
+                "fireTs": 1700000000200
+              }
+            ]
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "0xsats",
+                "tick": {
+                  "timestamp": 1700000001000,
+                  "block": 1002
+                },
+                "fireTs": 1700000001200
+              }
+            ],
+            "snapshot": {
+              "fired": 2,
+              "suppressed": 3
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 2,
+            "suppressed": 3
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_real_fake_timer_basic",
+      "sourceTest": "test/_test_backtest_block_clock.cjs#C9b",
+      "description": "real 假钟假 timer：debounce200 maxWait1000；首 touch 设 debounce+maxWait；二 touch 只重置 debounce、保留 maxTimer 起点；先到者 fire 清另一，取最新 tick",
+      "ctor": {
+        "debounceMs": 200,
+        "maxWaitMs": 1000,
+        "mode": "real"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "T",
+          "tick": {
+            "timestamp": 1,
+            "tag": "first"
+          },
+          "touchTs": 999999,
+          "capture": "pending"
+        },
+        {
+          "op": "touch",
+          "token": "T",
+          "tick": {
+            "timestamp": 2,
+            "tag": "second"
+          },
+          "touchTs": 2000000,
+          "capture": "pending"
+        },
+        {
+          "op": "advanceClock",
+          "toMs": 100
+        },
+        {
+          "op": "runUntilIdle"
+        },
+        {
+          "op": "advanceClock",
+          "toMs": 200
+        },
+        {
+          "op": "fireNextDue",
+          "capture": "stats"
+        },
+        {
+          "op": "size"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "scheduler": {
+              "scheduled": [
+                {
+                  "handle": 1,
+                  "dueMs": 200,
+                  "seq": 1,
+                  "token": "T",
+                  "kind": "Debounce"
+                },
+                {
+                  "handle": 2,
+                  "dueMs": 1000,
+                  "seq": 2,
+                  "token": "T",
+                  "kind": "MaxWait"
+                }
+              ],
+              "cleared": [],
+              "fired": []
+            },
+            "snapshot": [
+              {
+                "token": "T",
+                "entry": {
+                  "burstStart": 0,
+                  "tick": {
+                    "timestamp": 1,
+                    "tag": "first"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "scheduler": {
+              "scheduled": [
+                {
+                  "handle": 3,
+                  "dueMs": 200,
+                  "seq": 3,
+                  "token": "T",
+                  "kind": "Debounce"
+                }
+              ],
+              "cleared": [
+                {
+                  "handle": 1,
+                  "dueMs": 200,
+                  "seq": 1,
+                  "token": "T",
+                  "kind": "Debounce"
+                }
+              ],
+              "fired": []
+            },
+            "snapshot": [
+              {
+                "token": "T",
+                "entry": {
+                  "burstStart": 0,
+                  "tick": {
+                    "timestamp": 2,
+                    "tag": "second"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "scheduler": {
+              "scheduled": [],
+              "cleared": [],
+              "fired": []
+            }
+          },
+          {
+            "returns": 0,
+            "scheduler": {
+              "scheduled": [],
+              "cleared": [],
+              "fired": []
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "scheduler": {
+              "scheduled": [],
+              "cleared": [],
+              "fired": []
+            }
+          },
+          {
+            "returns": {
+              "handle": 3,
+              "token": "T",
+              "kind": "Debounce",
+              "firedAt": 200
+            },
+            "events": [
+              {
+                "token": "T",
+                "tick": {
+                  "timestamp": 2,
+                  "tag": "second"
+                },
+                "fireTs": 200
+              }
+            ],
+            "scheduler": {
+              "scheduled": [],
+              "cleared": [
+                {
+                  "handle": 2,
+                  "dueMs": 1000,
+                  "seq": 2,
+                  "token": "T",
+                  "kind": "MaxWait"
+                }
+              ],
+              "fired": [
+                {
+                  "handle": 3,
+                  "dueMs": 200,
+                  "seq": 3,
+                  "token": "T",
+                  "kind": "Debounce",
+                  "firedAt": 200
+                }
+              ]
+            },
+            "snapshot": {
+              "fired": 1,
+              "suppressed": 1
+            }
+          },
+          {
+            "returns": 0,
+            "scheduler": {
+              "scheduled": [],
+              "cleared": [],
+              "fired": []
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 1,
+            "suppressed": 1
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_real_fake_timer_same_due_order",
+      "sourceTest": "test/_test_tick_debouncer.cjs#real",
+      "description": "real 同刻 due（debounce200=maxWait200）：debounce 先注册（seq1）先触发并清 maxTimer（seq2）；二次 fireNextDue 为 null",
+      "ctor": {
+        "debounceMs": 200,
+        "maxWaitMs": 200,
+        "mode": "real"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "T",
+          "tick": {
+            "timestamp": 1
+          },
+          "capture": "pending"
+        },
+        {
+          "op": "advanceClock",
+          "toMs": 200
+        },
+        {
+          "op": "fireNextDue"
+        },
+        {
+          "op": "fireNextDue"
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "scheduler": {
+              "scheduled": [
+                {
+                  "handle": 1,
+                  "dueMs": 200,
+                  "seq": 1,
+                  "token": "T",
+                  "kind": "Debounce"
+                },
+                {
+                  "handle": 2,
+                  "dueMs": 200,
+                  "seq": 2,
+                  "token": "T",
+                  "kind": "MaxWait"
+                }
+              ],
+              "cleared": [],
+              "fired": []
+            },
+            "snapshot": [
+              {
+                "token": "T",
+                "entry": {
+                  "burstStart": 0,
+                  "tick": {
+                    "timestamp": 1
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "scheduler": {
+              "scheduled": [],
+              "cleared": [],
+              "fired": []
+            }
+          },
+          {
+            "returns": {
+              "handle": 1,
+              "token": "T",
+              "kind": "Debounce",
+              "firedAt": 200
+            },
+            "events": [
+              {
+                "token": "T",
+                "tick": {
+                  "timestamp": 1
+                },
+                "fireTs": 200
+              }
+            ],
+            "scheduler": {
+              "scheduled": [],
+              "cleared": [
+                {
+                  "handle": 2,
+                  "dueMs": 200,
+                  "seq": 2,
+                  "token": "T",
+                  "kind": "MaxWait"
+                }
+              ],
+              "fired": [
+                {
+                  "handle": 1,
+                  "dueMs": 200,
+                  "seq": 1,
+                  "token": "T",
+                  "kind": "Debounce",
+                  "firedAt": 200
+                }
+              ]
+            }
+          },
+          {
+            "returns": null,
+            "scheduler": {
+              "scheduled": [],
+              "cleared": [],
+              "fired": []
+            }
+          },
+          {
+            "returns": {
+              "fired": 1,
+              "suppressed": 0
+            },
+            "scheduler": {
+              "scheduled": [],
+              "cleared": [],
+              "fired": []
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 1,
+            "suppressed": 0
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_real_fake_timer_maxwait_wins",
+      "sourceTest": "test/_test_tick_debouncer.cjs#real",
+      "description": "real maxTimer 先到：debounce500 maxWait1000；clock700 二 touch 把 debounce 推到 1200，clock1000 maxTimer 到期 fire（清 debounce，取最新 tick）",
+      "ctor": {
+        "debounceMs": 500,
+        "maxWaitMs": 1000,
+        "mode": "real"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "T",
+          "tick": {
+            "timestamp": 1,
+            "tag": "one"
+          }
+        },
+        {
+          "op": "advanceClock",
+          "toMs": 700
+        },
+        {
+          "op": "touch",
+          "token": "T",
+          "tick": {
+            "timestamp": 2,
+            "tag": "two"
+          },
+          "capture": "pending"
+        },
+        {
+          "op": "advanceClock",
+          "toMs": 1000
+        },
+        {
+          "op": "fireNextDue",
+          "capture": "stats"
+        },
+        {
+          "op": "size"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "scheduler": {
+              "scheduled": [
+                {
+                  "handle": 1,
+                  "dueMs": 500,
+                  "seq": 1,
+                  "token": "T",
+                  "kind": "Debounce"
+                },
+                {
+                  "handle": 2,
+                  "dueMs": 1000,
+                  "seq": 2,
+                  "token": "T",
+                  "kind": "MaxWait"
+                }
+              ],
+              "cleared": [],
+              "fired": []
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "scheduler": {
+              "scheduled": [],
+              "cleared": [],
+              "fired": []
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "scheduler": {
+              "scheduled": [
+                {
+                  "handle": 3,
+                  "dueMs": 1200,
+                  "seq": 3,
+                  "token": "T",
+                  "kind": "Debounce"
+                }
+              ],
+              "cleared": [
+                {
+                  "handle": 1,
+                  "dueMs": 500,
+                  "seq": 1,
+                  "token": "T",
+                  "kind": "Debounce"
+                }
+              ],
+              "fired": []
+            },
+            "snapshot": [
+              {
+                "token": "T",
+                "entry": {
+                  "burstStart": 0,
+                  "tick": {
+                    "timestamp": 2,
+                    "tag": "two"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "scheduler": {
+              "scheduled": [],
+              "cleared": [],
+              "fired": []
+            }
+          },
+          {
+            "returns": {
+              "handle": 2,
+              "token": "T",
+              "kind": "MaxWait",
+              "firedAt": 1000
+            },
+            "events": [
+              {
+                "token": "T",
+                "tick": {
+                  "timestamp": 2,
+                  "tag": "two"
+                },
+                "fireTs": 1000
+              }
+            ],
+            "scheduler": {
+              "scheduled": [],
+              "cleared": [
+                {
+                  "handle": 3,
+                  "dueMs": 1200,
+                  "seq": 3,
+                  "token": "T",
+                  "kind": "Debounce"
+                }
+              ],
+              "fired": [
+                {
+                  "handle": 2,
+                  "dueMs": 1000,
+                  "seq": 2,
+                  "token": "T",
+                  "kind": "MaxWait",
+                  "firedAt": 1000
+                }
+              ]
+            },
+            "snapshot": {
+              "fired": 1,
+              "suppressed": 1
+            }
+          },
+          {
+            "returns": 0,
+            "scheduler": {
+              "scheduled": [],
+              "cleared": [],
+              "fired": []
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 1,
+            "suppressed": 1
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_real_fake_timer_clear_all",
+      "sourceTest": "test/_test_tick_debouncer.cjs#E",
+      "description": "real clear/clearAll 清 timer 不 fire；stats 保留",
+      "ctor": {
+        "debounceMs": 40,
+        "maxWaitMs": 1000,
+        "mode": "real"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "X",
+          "tick": {
+            "timestamp": 1
+          }
+        },
+        {
+          "op": "touch",
+          "token": "Y",
+          "tick": {
+            "timestamp": 2
+          }
+        },
+        {
+          "op": "clear",
+          "token": "X",
+          "capture": "pending"
+        },
+        {
+          "op": "clearAll"
+        },
+        {
+          "op": "advanceClock",
+          "toMs": 2000
+        },
+        {
+          "op": "runUntilIdle"
+        },
+        {
+          "op": "size"
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "scheduler": {
+              "scheduled": [
+                {
+                  "handle": 1,
+                  "dueMs": 40,
+                  "seq": 1,
+                  "token": "X",
+                  "kind": "Debounce"
+                },
+                {
+                  "handle": 2,
+                  "dueMs": 1000,
+                  "seq": 2,
+                  "token": "X",
+                  "kind": "MaxWait"
+                }
+              ],
+              "cleared": [],
+              "fired": []
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "scheduler": {
+              "scheduled": [
+                {
+                  "handle": 3,
+                  "dueMs": 40,
+                  "seq": 3,
+                  "token": "Y",
+                  "kind": "Debounce"
+                },
+                {
+                  "handle": 4,
+                  "dueMs": 1000,
+                  "seq": 4,
+                  "token": "Y",
+                  "kind": "MaxWait"
+                }
+              ],
+              "cleared": [],
+              "fired": []
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "scheduler": {
+              "scheduled": [],
+              "cleared": [
+                {
+                  "handle": 1,
+                  "dueMs": 40,
+                  "seq": 1,
+                  "token": "X",
+                  "kind": "Debounce"
+                },
+                {
+                  "handle": 2,
+                  "dueMs": 1000,
+                  "seq": 2,
+                  "token": "X",
+                  "kind": "MaxWait"
+                }
+              ],
+              "fired": []
+            },
+            "snapshot": [
+              {
+                "token": "Y",
+                "entry": {
+                  "burstStart": 0,
+                  "tick": {
+                    "timestamp": 2
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "scheduler": {
+              "scheduled": [],
+              "cleared": [
+                {
+                  "handle": 3,
+                  "dueMs": 40,
+                  "seq": 3,
+                  "token": "Y",
+                  "kind": "Debounce"
+                },
+                {
+                  "handle": 4,
+                  "dueMs": 1000,
+                  "seq": 4,
+                  "token": "Y",
+                  "kind": "MaxWait"
+                }
+              ],
+              "fired": []
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "scheduler": {
+              "scheduled": [],
+              "cleared": [],
+              "fired": []
+            }
+          },
+          {
+            "returns": 0,
+            "scheduler": {
+              "scheduled": [],
+              "cleared": [],
+              "fired": []
+            }
+          },
+          {
+            "returns": 0,
+            "scheduler": {
+              "scheduled": [],
+              "cleared": [],
+              "fired": []
+            }
+          },
+          {
+            "returns": {
+              "fired": 0,
+              "suppressed": 0
+            },
+            "scheduler": {
+              "scheduled": [],
+              "cleared": [],
+              "fired": []
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 0,
+            "suppressed": 0
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_real_fake_timer_tick_null",
+      "sourceTest": "test/_test_tick_debouncer.cjs#E",
+      "description": "real tick=null 合法透传：pending.tick=null；timer 到点 fire tick=null",
+      "ctor": {
+        "debounceMs": 200,
+        "maxWaitMs": 1000,
+        "mode": "real"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "T",
+          "tick": null,
+          "capture": "pending"
+        },
+        {
+          "op": "advanceClock",
+          "toMs": 200
+        },
+        {
+          "op": "fireNextDue",
+          "capture": "stats"
+        },
+        {
+          "op": "size"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "scheduler": {
+              "scheduled": [
+                {
+                  "handle": 1,
+                  "dueMs": 200,
+                  "seq": 1,
+                  "token": "T",
+                  "kind": "Debounce"
+                },
+                {
+                  "handle": 2,
+                  "dueMs": 1000,
+                  "seq": 2,
+                  "token": "T",
+                  "kind": "MaxWait"
+                }
+              ],
+              "cleared": [],
+              "fired": []
+            },
+            "snapshot": [
+              {
+                "token": "T",
+                "entry": {
+                  "burstStart": 0,
+                  "tick": null
+                }
+              }
+            ]
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "scheduler": {
+              "scheduled": [],
+              "cleared": [],
+              "fired": []
+            }
+          },
+          {
+            "returns": {
+              "handle": 1,
+              "token": "T",
+              "kind": "Debounce",
+              "firedAt": 200
+            },
+            "events": [
+              {
+                "token": "T",
+                "tick": null,
+                "fireTs": 200
+              }
+            ],
+            "scheduler": {
+              "scheduled": [],
+              "cleared": [
+                {
+                  "handle": 2,
+                  "dueMs": 1000,
+                  "seq": 2,
+                  "token": "T",
+                  "kind": "MaxWait"
+                }
+              ],
+              "fired": [
+                {
+                  "handle": 1,
+                  "dueMs": 200,
+                  "seq": 1,
+                  "token": "T",
+                  "kind": "Debounce",
+                  "firedAt": 200
+                }
+              ]
+            },
+            "snapshot": {
+              "fired": 1,
+              "suppressed": 0
+            }
+          },
+          {
+            "returns": 0,
+            "scheduler": {
+              "scheduled": [],
+              "cleared": [],
+              "fired": []
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 1,
+            "suppressed": 0
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_boundary_virtual_tick_null_throws",
+      "sourceTest": "test/_test_tick_debouncer.cjs#E",
+      "description": "virtual tick=null（正常分支）：读 tick.timestamp 抛 TypeError（message 逐字）",
+      "ctor": {
+        "debounceMs": 200,
+        "maxWaitMs": 1000,
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "T",
+          "tick": null
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "throw": {
+              "name": "TypeError",
+              "message": "Cannot read properties of null (reading 'timestamp')"
+            }
+          },
+          {
+            "returns": {
+              "fired": 0,
+              "suppressed": 0
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 0,
+            "suppressed": 0
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_boundary_virtual_tick_null_zero_debounce_throws",
+      "sourceTest": "test/_test_tick_debouncer.cjs#E",
+      "description": "virtual debounceMs<=0 且 tick=null：立即路径读 tick.timestamp 抛 TypeError",
+      "ctor": {
+        "debounceMs": 0,
+        "maxWaitMs": 1000,
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "T",
+          "tick": null
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "throw": {
+              "name": "TypeError",
+              "message": "Cannot read properties of null (reading 'timestamp')"
+            }
+          },
+          {
+            "returns": {
+              "fired": 1,
+              "suppressed": 0
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 1,
+            "suppressed": 0
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_boundary_debounce_undefined",
+      "sourceTest": "test/_test_tick_debouncer.cjs#E",
+      "description": "debounceMs 缺省（undefined）且 maxWaitMs 缺省：undefined<=0 false 建 pending；advance 巨大不到期（silent>=undefined false、maxWait undefined>0 false）",
+      "ctor": {
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "T",
+          "tick": {
+            "timestamp": 0
+          },
+          "capture": "pending"
+        },
+        {
+          "op": "advance",
+          "nowTs": 1000000000
+        },
+        {
+          "op": "size"
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "snapshot": [
+              {
+                "token": "T",
+                "entry": {
+                  "burstStart": 0,
+                  "lastTouch": 0,
+                  "tick": {
+                    "timestamp": 0
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": 1
+          },
+          {
+            "returns": {
+              "fired": 0,
+              "suppressed": 0
+            }
+          }
+        ],
+        "final": {
+          "size": 1,
+          "stats": {
+            "fired": 0,
+            "suppressed": 0
+          },
+          "pending": [
+            {
+              "token": "T",
+              "entry": {
+                "burstStart": 0,
+                "lastTouch": 0,
+                "tick": {
+                  "timestamp": 0
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "td_boundary_debounce_undefined_with_maxwait",
+      "sourceTest": "test/_test_tick_debouncer.cjs#E",
+      "description": "quirk：debounceMs=undefined + maxWaitMs=1000 → advance 巨大时 burst 腿到期，fireTs=Math.min(NaN,1000)=NaN（$jsNumber NaN）",
+      "ctor": {
+        "maxWaitMs": 1000,
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "T",
+          "tick": {
+            "timestamp": 0
+          },
+          "capture": "pending"
+        },
+        {
+          "op": "advance",
+          "nowTs": 1000000000,
+          "capture": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "snapshot": [
+              {
+                "token": "T",
+                "entry": {
+                  "burstStart": 0,
+                  "lastTouch": 0,
+                  "tick": {
+                    "timestamp": 0
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "T",
+                "tick": {
+                  "timestamp": 0
+                },
+                "fireTs": {
+                  "$jsNumber": "NaN"
+                }
+              }
+            ],
+            "snapshot": {
+              "fired": 1,
+              "suppressed": 0
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 1,
+            "suppressed": 0
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_boundary_debounce_undefined_real",
+      "sourceTest": "test/_test_tick_debouncer.cjs#E",
+      "description": "real debounceMs=undefined：setTimeout(fn, undefined) 归一 0ms，runUntilIdle 立即 fire（fireTs=Date.now 0）",
+      "ctor": {
+        "maxWaitMs": 1000,
+        "mode": "real"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "T",
+          "tick": {
+            "timestamp": 1
+          },
+          "capture": "pending"
+        },
+        {
+          "op": "runUntilIdle",
+          "capture": "stats"
+        },
+        {
+          "op": "size"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "scheduler": {
+              "scheduled": [
+                {
+                  "handle": 1,
+                  "dueMs": 0,
+                  "seq": 1,
+                  "token": "T",
+                  "kind": "Debounce"
+                },
+                {
+                  "handle": 2,
+                  "dueMs": 1000,
+                  "seq": 2,
+                  "token": "T",
+                  "kind": "MaxWait"
+                }
+              ],
+              "cleared": [],
+              "fired": []
+            },
+            "snapshot": [
+              {
+                "token": "T",
+                "entry": {
+                  "burstStart": 0,
+                  "tick": {
+                    "timestamp": 1
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "returns": 1,
+            "events": [
+              {
+                "token": "T",
+                "tick": {
+                  "timestamp": 1
+                },
+                "fireTs": 0
+              }
+            ],
+            "scheduler": {
+              "scheduled": [],
+              "cleared": [
+                {
+                  "handle": 2,
+                  "dueMs": 1000,
+                  "seq": 2,
+                  "token": "T",
+                  "kind": "MaxWait"
+                }
+              ],
+              "fired": [
+                {
+                  "handle": 1,
+                  "dueMs": 0,
+                  "seq": 1,
+                  "token": "T",
+                  "kind": "Debounce",
+                  "firedAt": 0
+                }
+              ]
+            },
+            "snapshot": {
+              "fired": 1,
+              "suppressed": 0
+            }
+          },
+          {
+            "returns": 0,
+            "scheduler": {
+              "scheduled": [],
+              "cleared": [],
+              "fired": []
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 1,
+            "suppressed": 0
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_boundary_maxwait_zero",
+      "sourceTest": "test/_test_tick_debouncer.cjs#E",
+      "description": "maxWaitMs=0 关闭 maxWait：debounce 500 touch 0，advance 499 不 fire，advance 500 fireTs=500",
+      "ctor": {
+        "debounceMs": 500,
+        "maxWaitMs": 0,
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "T",
+          "tick": {
+            "timestamp": 0
+          }
+        },
+        {
+          "op": "advance",
+          "nowTs": 499
+        },
+        {
+          "op": "size"
+        },
+        {
+          "op": "advance",
+          "nowTs": 500,
+          "capture": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": 1
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "T",
+                "tick": {
+                  "timestamp": 0
+                },
+                "fireTs": 500
+              }
+            ],
+            "snapshot": {
+              "fired": 1,
+              "suppressed": 0
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 1,
+            "suppressed": 0
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_boundary_maxwait_neg",
+      "sourceTest": "test/_test_tick_debouncer.cjs#E",
+      "description": "maxWaitMs=-1 关闭 maxWait：debounce 500 touch 0，advance 499 不 fire，advance 500 fireTs=500",
+      "ctor": {
+        "debounceMs": 500,
+        "maxWaitMs": -1,
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "T",
+          "tick": {
+            "timestamp": 0
+          }
+        },
+        {
+          "op": "advance",
+          "nowTs": 499
+        },
+        {
+          "op": "size"
+        },
+        {
+          "op": "advance",
+          "nowTs": 500,
+          "capture": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": 1
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "T",
+                "tick": {
+                  "timestamp": 0
+                },
+                "fireTs": 500
+              }
+            ],
+            "snapshot": {
+              "fired": 1,
+              "suppressed": 0
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 1,
+            "suppressed": 0
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_boundary_maxwait_nan",
+      "sourceTest": "test/_test_tick_debouncer.cjs#E",
+      "description": "maxWaitMs=NaN 关闭 maxWait：debounce 500 touch 0，advance 499 不 fire，advance 500 fireTs=500",
+      "ctor": {
+        "debounceMs": 500,
+        "maxWaitMs": {
+          "$jsNumber": "NaN"
+        },
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "T",
+          "tick": {
+            "timestamp": 0
+          }
+        },
+        {
+          "op": "advance",
+          "nowTs": 499
+        },
+        {
+          "op": "size"
+        },
+        {
+          "op": "advance",
+          "nowTs": 500,
+          "capture": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": 1
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "T",
+                "tick": {
+                  "timestamp": 0
+                },
+                "fireTs": 500
+              }
+            ],
+            "snapshot": {
+              "fired": 1,
+              "suppressed": 0
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 1,
+            "suppressed": 0
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_boundary_maxwait_undefined",
+      "sourceTest": "test/_test_tick_debouncer.cjs#E",
+      "description": "maxWaitMs 缺省（undefined）：maxWaitMs>0 false 关闭 maxWait；advance 500 到期 fireTs=500",
+      "ctor": {
+        "debounceMs": 500,
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "T",
+          "tick": {
+            "timestamp": 0
+          }
+        },
+        {
+          "op": "advance",
+          "nowTs": 500,
+          "capture": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "T",
+                "tick": {
+                  "timestamp": 0
+                },
+                "fireTs": 500
+              }
+            ],
+            "snapshot": {
+              "fired": 1,
+              "suppressed": 0
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 1,
+            "suppressed": 0
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_multi_token_order",
+      "sourceTest": "test/_test_tick_debouncer.cjs#D",
+      "description": "多 token 插入序：先插 B(ts500) 后插 A(ts100)，advance 1000 回调顺序 B(700) 再 A(300)（按快照插入序非到期先后）",
+      "ctor": {
+        "debounceMs": 200,
+        "maxWaitMs": 1000,
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "B",
+          "tick": {
+            "timestamp": 500
+          }
+        },
+        {
+          "op": "touch",
+          "token": "A",
+          "tick": {
+            "timestamp": 100
+          },
+          "capture": "pending"
+        },
+        {
+          "op": "advance",
+          "nowTs": 1000,
+          "capture": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "snapshot": [
+              {
+                "token": "B",
+                "entry": {
+                  "burstStart": 500,
+                  "lastTouch": 500,
+                  "tick": {
+                    "timestamp": 500
+                  }
+                }
+              },
+              {
+                "token": "A",
+                "entry": {
+                  "burstStart": 100,
+                  "lastTouch": 100,
+                  "tick": {
+                    "timestamp": 100
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "B",
+                "tick": {
+                  "timestamp": 500
+                },
+                "fireTs": 700
+              },
+              {
+                "token": "A",
+                "tick": {
+                  "timestamp": 100
+                },
+                "fireTs": 300
+              }
+            ],
+            "snapshot": {
+              "fired": 2,
+              "suppressed": 0
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 2,
+            "suppressed": 0
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_advance_new_entry_not_in_sweep",
+      "sourceTest": "test/_test_tick_debouncer.cjs#E",
+      "description": "advance 后新 touch 的新 entry 留待下一趟：touch A/B 后 advance 1000 两者 fire；再 touch A 500 起新窗，advance 700 fire",
+      "ctor": {
+        "debounceMs": 200,
+        "maxWaitMs": 1000,
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "A",
+          "tick": {
+            "timestamp": 0
+          }
+        },
+        {
+          "op": "touch",
+          "token": "B",
+          "tick": {
+            "timestamp": 100
+          }
+        },
+        {
+          "op": "advance",
+          "nowTs": 1000,
+          "capture": "stats"
+        },
+        {
+          "op": "touch",
+          "token": "A",
+          "tick": {
+            "timestamp": 500
+          },
+          "capture": "pending"
+        },
+        {
+          "op": "advance",
+          "nowTs": 700,
+          "capture": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "A",
+                "tick": {
+                  "timestamp": 0
+                },
+                "fireTs": 200
+              },
+              {
+                "token": "B",
+                "tick": {
+                  "timestamp": 100
+                },
+                "fireTs": 300
+              }
+            ],
+            "snapshot": {
+              "fired": 2,
+              "suppressed": 0
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "snapshot": [
+              {
+                "token": "A",
+                "entry": {
+                  "burstStart": 500,
+                  "lastTouch": 500,
+                  "tick": {
+                    "timestamp": 500
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "A",
+                "tick": {
+                  "timestamp": 500
+                },
+                "fireTs": 700
+              }
+            ],
+            "snapshot": {
+              "fired": 3,
+              "suppressed": 0
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 3,
+            "suppressed": 0
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_clear_keeps_stats",
+      "sourceTest": "test/_test_tick_debouncer.cjs#E",
+      "description": "clear/clearAll 不 fire 不重置 stats：先 fire 1 次再 clear/clearAll，stats.fired 保留",
+      "ctor": {
+        "debounceMs": 200,
+        "maxWaitMs": 1000,
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "A",
+          "tick": {
+            "timestamp": 0
+          }
+        },
+        {
+          "op": "advance",
+          "nowTs": 300,
+          "capture": "stats"
+        },
+        {
+          "op": "touch",
+          "token": "B",
+          "tick": {
+            "timestamp": 0
+          }
+        },
+        {
+          "op": "clear",
+          "token": "B"
+        },
+        {
+          "op": "touch",
+          "token": "C",
+          "tick": {
+            "timestamp": 0
+          }
+        },
+        {
+          "op": "clearAll"
+        },
+        {
+          "op": "size"
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "A",
+                "tick": {
+                  "timestamp": 0
+                },
+                "fireTs": 200
+              }
+            ],
+            "snapshot": {
+              "fired": 1,
+              "suppressed": 0
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": 0
+          },
+          {
+            "returns": {
+              "fired": 1,
+              "suppressed": 0
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 1,
+            "suppressed": 0
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_onfire_throws_state_cleared",
+      "sourceTest": "test/_test_tick_debouncer.cjs#E",
+      "description": "onFire 抛错（case 级 onFireThrows 钩子）：异常向上传播（advance transcript 记 throw），旧 entry 已删、stats.fired 已增",
+      "ctor": {
+        "debounceMs": 200,
+        "maxWaitMs": 1000,
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "T",
+          "tick": {
+            "timestamp": 0
+          }
+        },
+        {
+          "op": "advance",
+          "nowTs": 300
+        },
+        {
+          "op": "size"
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "onFireThrows": true,
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "throw": {
+              "name": "Error",
+              "message": "onFire boom"
+            },
+            "events": [
+              {
+                "token": "T",
+                "tick": {
+                  "timestamp": 0
+                },
+                "fireTs": 200
+              }
+            ]
+          },
+          {
+            "returns": 0
+          },
+          {
+            "returns": {
+              "fired": 1,
+              "suppressed": 0
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 1,
+            "suppressed": 0
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_maxwait_boundary",
+      "sourceTest": "test/_test_tick_debouncer.cjs#E",
+      "description": "到期判定全闭区间：advance 恰 now-lastTouch==debounceMs（200）到期 fireTs=200",
+      "ctor": {
+        "debounceMs": 200,
+        "maxWaitMs": 1000,
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "T",
+          "tick": {
+            "timestamp": 0
+          }
+        },
+        {
+          "op": "advance",
+          "nowTs": 199
+        },
+        {
+          "op": "size"
+        },
+        {
+          "op": "advance",
+          "nowTs": 200,
+          "capture": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": 1
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "T",
+                "tick": {
+                  "timestamp": 0
+                },
+                "fireTs": 200
+              }
+            ],
+            "snapshot": {
+              "fired": 1,
+              "suppressed": 0
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 1,
+            "suppressed": 0
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_maxwait_boundary_burst_exact_silent_lt",
+      "sourceTest": "test/_test_tick_debouncer.cjs#E",
+      "description": "burst 闭区间恰线：debounce500 maxWait500 touch 0/100，advance 500 → silent 400<500 但 sinceBurst 500>=500 到期，fireTs=min(600,500)=500",
+      "ctor": {
+        "debounceMs": 500,
+        "maxWaitMs": 500,
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "T",
+          "tick": {
+            "timestamp": 0
+          }
+        },
+        {
+          "op": "touch",
+          "token": "T",
+          "tick": {
+            "timestamp": 100
+          },
+          "capture": "pending"
+        },
+        {
+          "op": "advance",
+          "nowTs": 500,
+          "capture": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "snapshot": [
+              {
+                "token": "T",
+                "entry": {
+                  "burstStart": 0,
+                  "lastTouch": 100,
+                  "tick": {
+                    "timestamp": 100
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "T",
+                "tick": {
+                  "timestamp": 100
+                },
+                "fireTs": 500
+              }
+            ],
+            "snapshot": {
+              "fired": 1,
+              "suppressed": 1
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 1,
+            "suppressed": 1
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_maxwait_boundary_equal_legs",
+      "sourceTest": "test/_test_tick_debouncer.cjs#E",
+      "description": "fireTs=min(dueSilent, dueBurst) 两腿相等：debounce500=maxWait500 touch 0，advance 500 → fireTs 500",
+      "ctor": {
+        "debounceMs": 500,
+        "maxWaitMs": 500,
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "T",
+          "tick": {
+            "timestamp": 0
+          }
+        },
+        {
+          "op": "advance",
+          "nowTs": 500,
+          "capture": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "T",
+                "tick": {
+                  "timestamp": 0
+                },
+                "fireTs": 500
+              }
+            ],
+            "snapshot": {
+              "fired": 1,
+              "suppressed": 0
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 1,
+            "suppressed": 0
+          },
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "td_maxwait_boundary_burst_only",
+      "sourceTest": "test/_test_tick_debouncer.cjs#E",
+      "description": "burst 闭区间 + lastTouch 重置：debounce500 maxWait1000；touch 0/400，advance899 不 fire，advance900 → silent500，dueSilent900 < dueBurst1000，fireTs=900",
+      "ctor": {
+        "debounceMs": 500,
+        "maxWaitMs": 1000,
+        "mode": "virtual"
+      },
+      "steps": [
+        {
+          "op": "touch",
+          "token": "T",
+          "tick": {
+            "timestamp": 0
+          }
+        },
+        {
+          "op": "touch",
+          "token": "T",
+          "tick": {
+            "timestamp": 400
+          },
+          "capture": "pending"
+        },
+        {
+          "op": "advance",
+          "nowTs": 899
+        },
+        {
+          "op": "size"
+        },
+        {
+          "op": "advance",
+          "nowTs": 900,
+          "capture": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "snapshot": [
+              {
+                "token": "T",
+                "entry": {
+                  "burstStart": 0,
+                  "lastTouch": 400,
+                  "tick": {
+                    "timestamp": 400
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": 1
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            },
+            "events": [
+              {
+                "token": "T",
+                "tick": {
+                  "timestamp": 400
+                },
+                "fireTs": 900
+              }
+            ],
+            "snapshot": {
+              "fired": 1,
+              "suppressed": 1
+            }
+          }
+        ],
+        "final": {
+          "size": 0,
+          "stats": {
+            "fired": 1,
+            "suppressed": 1
+          },
+          "pending": []
+        }
+      }
+    }
+  ]
+}

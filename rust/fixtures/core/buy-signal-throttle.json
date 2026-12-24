@@ -1,0 +1,2543 @@
+{
+  "schemaVersion": 1,
+  "file": "buy-signal-throttle.json",
+  "module": "richer-core.buy-signal-throttle",
+  "jsModule": "src/trading-engine/core/BuySignalThrottle.js",
+  "baselineCommit": "093732b3",
+  "fixtures": [
+    {
+      "id": "bst_ctor_omitted",
+      "sourceTest": "test/_test_buy_signal_throttle.cjs#A5",
+      "description": "构造参数归一（Number.isFinite ? max(0,floor) : 缺省）：全缺省 → 3000/5/0",
+      "op": "ctor",
+      "ctor": {},
+      "input": {},
+      "expected": {
+        "cooldownMs": 3000,
+        "maxPerToken": 5,
+        "cooldownTicks": 0,
+        "size": 0,
+        "cooldownDropped": 0,
+        "tickDropped": 0,
+        "capDropped": 0
+      }
+    },
+    {
+      "id": "bst_ctor_undefined_explicit",
+      "sourceTest": "test/_test_buy_signal_throttle.cjs#A5",
+      "description": "构造参数归一（Number.isFinite ? max(0,floor) : 缺省）：显式 undefined → 缺省",
+      "op": "ctor",
+      "ctor": {
+        "cooldownMs": {
+          "$jsUndefined": true
+        },
+        "maxPerToken": {
+          "$jsUndefined": true
+        },
+        "cooldownTicks": {
+          "$jsUndefined": true
+        }
+      },
+      "input": {},
+      "expected": {
+        "cooldownMs": 3000,
+        "maxPerToken": 5,
+        "cooldownTicks": 0,
+        "size": 0,
+        "cooldownDropped": 0,
+        "tickDropped": 0,
+        "capDropped": 0
+      }
+    },
+    {
+      "id": "bst_ctor_nan_infinity",
+      "sourceTest": "test/_test_buy_signal_throttle.cjs#A5",
+      "description": "构造参数归一（Number.isFinite ? max(0,floor) : 缺省）：NaN/Infinity → 缺省",
+      "op": "ctor",
+      "ctor": {
+        "cooldownMs": {
+          "$jsNumber": "NaN"
+        },
+        "maxPerToken": {
+          "$jsNumber": "Infinity"
+        },
+        "cooldownTicks": {
+          "$jsNumber": "NaN"
+        }
+      },
+      "input": {},
+      "expected": {
+        "cooldownMs": 3000,
+        "maxPerToken": 5,
+        "cooldownTicks": 0,
+        "size": 0,
+        "cooldownDropped": 0,
+        "tickDropped": 0,
+        "capDropped": 0
+      }
+    },
+    {
+      "id": "bst_ctor_neg_zero",
+      "sourceTest": "test/_test_buy_signal_throttle.cjs#A5",
+      "description": "构造参数归一（Number.isFinite ? max(0,floor) : 缺省）：-1/0/0 → 0/0/0",
+      "op": "ctor",
+      "ctor": {
+        "cooldownMs": -1,
+        "maxPerToken": 0,
+        "cooldownTicks": 0
+      },
+      "input": {},
+      "expected": {
+        "cooldownMs": 0,
+        "maxPerToken": 0,
+        "cooldownTicks": 0,
+        "size": 0,
+        "cooldownDropped": 0,
+        "tickDropped": 0,
+        "capDropped": 0
+      }
+    },
+    {
+      "id": "bst_ctor_floor",
+      "sourceTest": "test/_test_buy_signal_throttle.cjs#A5",
+      "description": "构造参数归一（Number.isFinite ? max(0,floor) : 缺省）：小数向下取整 → 0/2/3",
+      "op": "ctor",
+      "ctor": {
+        "cooldownMs": 0.9,
+        "maxPerToken": 2.9,
+        "cooldownTicks": 3.9
+      },
+      "input": {},
+      "expected": {
+        "cooldownMs": 0,
+        "maxPerToken": 2,
+        "cooldownTicks": 3,
+        "size": 0,
+        "cooldownDropped": 0,
+        "tickDropped": 0,
+        "capDropped": 0
+      }
+    },
+    {
+      "id": "bst_ctor_string_null",
+      "sourceTest": "test/_test_buy_signal_throttle.cjs#A5",
+      "description": "构造参数归一（Number.isFinite ? max(0,floor) : 缺省）：字符串/null/true 非有限 → 缺省 3000/5/0",
+      "op": "ctor",
+      "ctor": {
+        "cooldownMs": "3000",
+        "maxPerToken": null,
+        "cooldownTicks": true
+      },
+      "input": {},
+      "expected": {
+        "cooldownMs": 3000,
+        "maxPerToken": 5,
+        "cooldownTicks": 0,
+        "size": 0,
+        "cooldownDropped": 0,
+        "tickDropped": 0,
+        "capDropped": 0
+      }
+    },
+    {
+      "id": "bst_ctor_neg_infinity",
+      "sourceTest": "test/_test_buy_signal_throttle.cjs#A5",
+      "description": "构造参数归一（Number.isFinite ? max(0,floor) : 缺省）：-Infinity/字符串/undefined → 缺省",
+      "op": "ctor",
+      "ctor": {
+        "cooldownMs": {
+          "$jsNumber": "-Infinity"
+        },
+        "maxPerToken": "x",
+        "cooldownTicks": {
+          "$jsUndefined": true
+        }
+      },
+      "input": {},
+      "expected": {
+        "cooldownMs": 3000,
+        "maxPerToken": 5,
+        "cooldownTicks": 0,
+        "size": 0,
+        "cooldownDropped": 0,
+        "tickDropped": 0,
+        "capDropped": 0
+      }
+    },
+    {
+      "id": "bst_cooldown_boundary_A1",
+      "sourceTest": "test/_test_buy_signal_throttle.cjs#A1",
+      "description": "冷却半开窗边界：首放行；+2999 拦（reason 精确）；+3000 放行；+3001 拦；cooldownDropped=2",
+      "ctor": {
+        "cooldownMs": 3000,
+        "maxPerToken": 5
+      },
+      "steps": [
+        {
+          "op": "admit",
+          "token": "0xa",
+          "now": 1000000
+        },
+        {
+          "op": "admit",
+          "token": "0xa",
+          "now": 1002999
+        },
+        {
+          "op": "admit",
+          "token": "0xa",
+          "now": 1003000
+        },
+        {
+          "op": "admit",
+          "token": "0xa",
+          "now": 1003001
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          },
+          {
+            "returns": {
+              "ok": false,
+              "reason": "买信号冷却中（距上次发射 2999ms < 3000ms）"
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 2
+            }
+          },
+          {
+            "returns": {
+              "ok": false,
+              "reason": "买信号冷却中（距上次发射 1ms < 3000ms）"
+            }
+          },
+          {
+            "returns": {
+              "cooldownMs": 3000,
+              "maxPerToken": 5,
+              "cooldownTicks": 0,
+              "size": 1,
+              "cooldownDropped": 2,
+              "tickDropped": 0,
+              "capDropped": 0
+            }
+          }
+        ],
+        "final": {
+          "stats": {
+            "cooldownMs": 3000,
+            "maxPerToken": 5,
+            "cooldownTicks": 0,
+            "size": 1,
+            "cooldownDropped": 2,
+            "tickDropped": 0,
+            "capDropped": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "bst_blocked_no_record_A2",
+      "sourceTest": "test/_test_buy_signal_throttle.cjs#A2",
+      "description": "被拦不记账：1000 放、1500/2500/3500 拦、4000 距首发恰 3000 放（fireCount=2，锚未续窗）",
+      "ctor": {
+        "cooldownMs": 3000,
+        "maxPerToken": 5
+      },
+      "steps": [
+        {
+          "op": "admit",
+          "token": "0xa",
+          "now": 1000
+        },
+        {
+          "op": "admit",
+          "token": "0xa",
+          "now": 1500
+        },
+        {
+          "op": "admit",
+          "token": "0xa",
+          "now": 2500
+        },
+        {
+          "op": "admit",
+          "token": "0xa",
+          "now": 3500
+        },
+        {
+          "op": "admit",
+          "token": "0xa",
+          "now": 4000
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          },
+          {
+            "returns": {
+              "ok": false,
+              "reason": "买信号冷却中（距上次发射 500ms < 3000ms）"
+            }
+          },
+          {
+            "returns": {
+              "ok": false,
+              "reason": "买信号冷却中（距上次发射 1500ms < 3000ms）"
+            }
+          },
+          {
+            "returns": {
+              "ok": false,
+              "reason": "买信号冷却中（距上次发射 2500ms < 3000ms）"
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 2
+            }
+          },
+          {
+            "returns": {
+              "cooldownMs": 3000,
+              "maxPerToken": 5,
+              "cooldownTicks": 0,
+              "size": 1,
+              "cooldownDropped": 3,
+              "tickDropped": 0,
+              "capDropped": 0
+            }
+          }
+        ],
+        "final": {
+          "stats": {
+            "cooldownMs": 3000,
+            "maxPerToken": 5,
+            "cooldownTicks": 0,
+            "size": 1,
+            "cooldownDropped": 3,
+            "tickDropped": 0,
+            "capDropped": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "bst_cap_A3",
+      "sourceTest": "test/_test_buy_signal_throttle.cjs#A3",
+      "description": "次数帽：cooldown 0/max 5，连发 5 次全过，第 6 次拦 cap；capDropped=2",
+      "ctor": {
+        "cooldownMs": 0,
+        "maxPerToken": 5
+      },
+      "steps": [
+        {
+          "op": "admit",
+          "token": "0xb",
+          "now": 0
+        },
+        {
+          "op": "admit",
+          "token": "0xb",
+          "now": 1
+        },
+        {
+          "op": "admit",
+          "token": "0xb",
+          "now": 2
+        },
+        {
+          "op": "admit",
+          "token": "0xb",
+          "now": 3
+        },
+        {
+          "op": "admit",
+          "token": "0xb",
+          "now": 4
+        },
+        {
+          "op": "admit",
+          "token": "0xb",
+          "now": 9999
+        },
+        {
+          "op": "admit",
+          "token": "0xb",
+          "now": 99999
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 2
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 3
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 4
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 5
+            }
+          },
+          {
+            "returns": {
+              "ok": false,
+              "reason": "买信号次数上限（已发 5/5）"
+            }
+          },
+          {
+            "returns": {
+              "ok": false,
+              "reason": "买信号次数上限（已发 5/5）"
+            }
+          },
+          {
+            "returns": {
+              "cooldownMs": 0,
+              "maxPerToken": 5,
+              "cooldownTicks": 0,
+              "size": 1,
+              "cooldownDropped": 0,
+              "tickDropped": 0,
+              "capDropped": 2
+            }
+          }
+        ],
+        "final": {
+          "stats": {
+            "cooldownMs": 0,
+            "maxPerToken": 5,
+            "cooldownTicks": 0,
+            "size": 1,
+            "cooldownDropped": 0,
+            "tickDropped": 0,
+            "capDropped": 2
+          }
+        }
+      }
+    },
+    {
+      "id": "bst_disabled_A4",
+      "sourceTest": "test/_test_buy_signal_throttle.cjs#A4",
+      "description": "0/0 双关：同刻连发 20 次全过不限",
+      "ctor": {
+        "cooldownMs": 0,
+        "maxPerToken": 0
+      },
+      "steps": [
+        {
+          "op": "admit",
+          "token": "0xc",
+          "now": 0
+        },
+        {
+          "op": "admit",
+          "token": "0xc",
+          "now": 1
+        },
+        {
+          "op": "admit",
+          "token": "0xc",
+          "now": 2
+        },
+        {
+          "op": "admit",
+          "token": "0xc",
+          "now": 3
+        },
+        {
+          "op": "admit",
+          "token": "0xc",
+          "now": 4
+        },
+        {
+          "op": "admit",
+          "token": "0xc",
+          "now": 5
+        },
+        {
+          "op": "admit",
+          "token": "0xc",
+          "now": 6
+        },
+        {
+          "op": "admit",
+          "token": "0xc",
+          "now": 7
+        },
+        {
+          "op": "admit",
+          "token": "0xc",
+          "now": 8
+        },
+        {
+          "op": "admit",
+          "token": "0xc",
+          "now": 9
+        },
+        {
+          "op": "admit",
+          "token": "0xc",
+          "now": 10
+        },
+        {
+          "op": "admit",
+          "token": "0xc",
+          "now": 11
+        },
+        {
+          "op": "admit",
+          "token": "0xc",
+          "now": 12
+        },
+        {
+          "op": "admit",
+          "token": "0xc",
+          "now": 13
+        },
+        {
+          "op": "admit",
+          "token": "0xc",
+          "now": 14
+        },
+        {
+          "op": "admit",
+          "token": "0xc",
+          "now": 15
+        },
+        {
+          "op": "admit",
+          "token": "0xc",
+          "now": 16
+        },
+        {
+          "op": "admit",
+          "token": "0xc",
+          "now": 17
+        },
+        {
+          "op": "admit",
+          "token": "0xc",
+          "now": 18
+        },
+        {
+          "op": "admit",
+          "token": "0xc",
+          "now": 19
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 2
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 3
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 4
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 5
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 6
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 7
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 8
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 9
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 10
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 11
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 12
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 13
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 14
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 15
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 16
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 17
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 18
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 19
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 20
+            }
+          },
+          {
+            "returns": {
+              "cooldownMs": 0,
+              "maxPerToken": 0,
+              "cooldownTicks": 0,
+              "size": 1,
+              "cooldownDropped": 0,
+              "tickDropped": 0,
+              "capDropped": 0
+            }
+          }
+        ],
+        "final": {
+          "stats": {
+            "cooldownMs": 0,
+            "maxPerToken": 0,
+            "cooldownTicks": 0,
+            "size": 1,
+            "cooldownDropped": 0,
+            "tickDropped": 0,
+            "capDropped": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "bst_disabled_negative_A4",
+      "sourceTest": "test/_test_buy_signal_throttle.cjs#A4",
+      "description": "负 cooldownMs 归一 0 关闭：同刻两次均放行",
+      "ctor": {
+        "cooldownMs": -1,
+        "maxPerToken": 5
+      },
+      "steps": [
+        {
+          "op": "admit",
+          "token": "0xd",
+          "now": 1
+        },
+        {
+          "op": "admit",
+          "token": "0xd",
+          "now": 1
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 2
+            }
+          },
+          {
+            "returns": {
+              "cooldownMs": 0,
+              "maxPerToken": 5,
+              "cooldownTicks": 0,
+              "size": 1,
+              "cooldownDropped": 0,
+              "tickDropped": 0,
+              "capDropped": 0
+            }
+          }
+        ],
+        "final": {
+          "stats": {
+            "cooldownMs": 0,
+            "maxPerToken": 5,
+            "cooldownTicks": 0,
+            "size": 1,
+            "cooldownDropped": 0,
+            "tickDropped": 0,
+            "capDropped": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "bst_first_offer_pass_and_cap_A5",
+      "sourceTest": "test/_test_buy_signal_throttle.cjs#A5",
+      "description": "首发射放行 + 缺省冷却下 5 次后第 6 次被 cap 拦（fireCount 封顶 5）",
+      "ctor": {},
+      "steps": [
+        {
+          "op": "admit",
+          "token": "0xe",
+          "now": 0
+        },
+        {
+          "op": "admit",
+          "token": "0xe",
+          "now": 10000
+        },
+        {
+          "op": "admit",
+          "token": "0xe",
+          "now": 20000
+        },
+        {
+          "op": "admit",
+          "token": "0xe",
+          "now": 30000
+        },
+        {
+          "op": "admit",
+          "token": "0xe",
+          "now": 40000
+        },
+        {
+          "op": "admit",
+          "token": "0xe",
+          "now": 999999
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 2
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 3
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 4
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 5
+            }
+          },
+          {
+            "returns": {
+              "ok": false,
+              "reason": "买信号次数上限（已发 5/5）"
+            }
+          }
+        ],
+        "final": {
+          "stats": {
+            "cooldownMs": 3000,
+            "maxPerToken": 5,
+            "cooldownTicks": 0,
+            "size": 1,
+            "cooldownDropped": 0,
+            "tickDropped": 0,
+            "capDropped": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "bst_token_isolation_clear_A6_A7",
+      "sourceTest": "test/_test_buy_signal_throttle.cjs#A6-A7",
+      "description": "token 隔离 + clear：两 token 独立；被拦计数保留；clear 后 size 0 且重发放行 fireCount=1，观测计数不清零",
+      "ctor": {
+        "cooldownMs": 3000,
+        "maxPerToken": 5
+      },
+      "steps": [
+        {
+          "op": "admit",
+          "token": "0xf1",
+          "now": 1000
+        },
+        {
+          "op": "admit",
+          "token": "0xf2",
+          "now": 1000
+        },
+        {
+          "op": "admit",
+          "token": "0xf2",
+          "now": 1001,
+          "capture": "stats"
+        },
+        {
+          "op": "clear"
+        },
+        {
+          "op": "size"
+        },
+        {
+          "op": "stats"
+        },
+        {
+          "op": "admit",
+          "token": "0xf1",
+          "now": 1001
+        },
+        {
+          "op": "size"
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          },
+          {
+            "returns": {
+              "ok": false,
+              "reason": "买信号冷却中（距上次发射 1ms < 3000ms）"
+            },
+            "snapshot": {
+              "cooldownMs": 3000,
+              "maxPerToken": 5,
+              "cooldownTicks": 0,
+              "size": 2,
+              "cooldownDropped": 1,
+              "tickDropped": 0,
+              "capDropped": 0
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": 0
+          },
+          {
+            "returns": {
+              "cooldownMs": 3000,
+              "maxPerToken": 5,
+              "cooldownTicks": 0,
+              "size": 0,
+              "cooldownDropped": 1,
+              "tickDropped": 0,
+              "capDropped": 0
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          },
+          {
+            "returns": 1
+          },
+          {
+            "returns": {
+              "cooldownMs": 3000,
+              "maxPerToken": 5,
+              "cooldownTicks": 0,
+              "size": 1,
+              "cooldownDropped": 1,
+              "tickDropped": 0,
+              "capDropped": 0
+            }
+          }
+        ],
+        "final": {
+          "stats": {
+            "cooldownMs": 3000,
+            "maxPerToken": 5,
+            "cooldownTicks": 0,
+            "size": 1,
+            "cooldownDropped": 1,
+            "tickDropped": 0,
+            "capDropped": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "bst_tick_gate_A9",
+      "sourceTest": "test/_test_buy_signal_throttle.cjs#A9",
+      "description": "tick 双门 AND：首放行；时间过 tick 不足拦（tickDropped）；tick 过时间不足拦（cooldownDropped）；双过放行",
+      "ctor": {
+        "cooldownMs": 3000,
+        "maxPerToken": 0,
+        "cooldownTicks": 10
+      },
+      "steps": [
+        {
+          "op": "admit",
+          "token": "0xa",
+          "now": 0,
+          "tickCount": 100
+        },
+        {
+          "op": "admit",
+          "token": "0xa",
+          "now": 4000,
+          "tickCount": 105
+        },
+        {
+          "op": "admit",
+          "token": "0xa",
+          "now": 2000,
+          "tickCount": 200
+        },
+        {
+          "op": "admit",
+          "token": "0xa",
+          "now": 3000,
+          "tickCount": 110
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          },
+          {
+            "returns": {
+              "ok": false,
+              "reason": "买信号冷却中（距上次发射仅 5 ticks < 10）"
+            }
+          },
+          {
+            "returns": {
+              "ok": false,
+              "reason": "买信号冷却中（距上次发射 2000ms < 3000ms）"
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 2
+            }
+          },
+          {
+            "returns": {
+              "cooldownMs": 3000,
+              "maxPerToken": 0,
+              "cooldownTicks": 10,
+              "size": 1,
+              "cooldownDropped": 1,
+              "tickDropped": 1,
+              "capDropped": 0
+            }
+          }
+        ],
+        "final": {
+          "stats": {
+            "cooldownMs": 3000,
+            "maxPerToken": 0,
+            "cooldownTicks": 10,
+            "size": 1,
+            "cooldownDropped": 1,
+            "tickDropped": 1,
+            "capDropped": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "bst_tick_gate_halfopen_A9",
+      "sourceTest": "test/_test_buy_signal_throttle.cjs#A9",
+      "description": "tick 半开窗边界（时间门关）：+9 ticks 拦，恰 +10 ticks 放行",
+      "ctor": {
+        "cooldownMs": 0,
+        "maxPerToken": 0,
+        "cooldownTicks": 10
+      },
+      "steps": [
+        {
+          "op": "admit",
+          "token": "0xb",
+          "now": 0,
+          "tickCount": 100
+        },
+        {
+          "op": "admit",
+          "token": "0xb",
+          "now": 999999,
+          "tickCount": 109
+        },
+        {
+          "op": "admit",
+          "token": "0xb",
+          "now": 999999,
+          "tickCount": 110
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          },
+          {
+            "returns": {
+              "ok": false,
+              "reason": "买信号冷却中（距上次发射仅 9 ticks < 10）"
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 2
+            }
+          },
+          {
+            "returns": {
+              "cooldownMs": 0,
+              "maxPerToken": 0,
+              "cooldownTicks": 10,
+              "size": 1,
+              "cooldownDropped": 0,
+              "tickDropped": 1,
+              "capDropped": 0
+            }
+          }
+        ],
+        "final": {
+          "stats": {
+            "cooldownMs": 0,
+            "maxPerToken": 0,
+            "cooldownTicks": 10,
+            "size": 1,
+            "cooldownDropped": 0,
+            "tickDropped": 1,
+            "capDropped": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "bst_tick_gate_blocked_no_tick_anchor_A9",
+      "sourceTest": "test/_test_buy_signal_throttle.cjs#A9",
+      "description": "被拦不记 tick 锚：+5/+8 两笔被拦后，+10（110-100）恰过",
+      "ctor": {
+        "cooldownMs": 0,
+        "maxPerToken": 0,
+        "cooldownTicks": 10
+      },
+      "steps": [
+        {
+          "op": "admit",
+          "token": "0xc",
+          "now": 0,
+          "tickCount": 100
+        },
+        {
+          "op": "admit",
+          "token": "0xc",
+          "now": 500,
+          "tickCount": 105
+        },
+        {
+          "op": "admit",
+          "token": "0xc",
+          "now": 6000,
+          "tickCount": 108
+        },
+        {
+          "op": "admit",
+          "token": "0xc",
+          "now": 6000,
+          "tickCount": 110
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          },
+          {
+            "returns": {
+              "ok": false,
+              "reason": "买信号冷却中（距上次发射仅 5 ticks < 10）"
+            }
+          },
+          {
+            "returns": {
+              "ok": false,
+              "reason": "买信号冷却中（距上次发射仅 8 ticks < 10）"
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 2
+            }
+          },
+          {
+            "returns": {
+              "cooldownMs": 0,
+              "maxPerToken": 0,
+              "cooldownTicks": 10,
+              "size": 1,
+              "cooldownDropped": 0,
+              "tickDropped": 2,
+              "capDropped": 0
+            }
+          }
+        ],
+        "final": {
+          "stats": {
+            "cooldownMs": 0,
+            "maxPerToken": 0,
+            "cooldownTicks": 10,
+            "size": 1,
+            "cooldownDropped": 0,
+            "tickDropped": 2,
+            "capDropped": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "bst_tick_gate_first_tick0_A9",
+      "sourceTest": "test/_test_buy_signal_throttle.cjs#A9",
+      "description": "首发射 tickCount=0 放行（lastFireTicks=-Infinity 锚）",
+      "ctor": {
+        "cooldownMs": 0,
+        "maxPerToken": 0,
+        "cooldownTicks": 10
+      },
+      "steps": [
+        {
+          "op": "admit",
+          "token": "0xd",
+          "now": 0,
+          "tickCount": 0
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          }
+        ],
+        "final": {
+          "stats": {
+            "cooldownMs": 0,
+            "maxPerToken": 0,
+            "cooldownTicks": 10,
+            "size": 1,
+            "cooldownDropped": 0,
+            "tickDropped": 0,
+            "capDropped": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "bst_tick_gate_missing_tickcount_fail_open",
+      "sourceTest": "test/_test_buy_signal_throttle.cjs#A9",
+      "description": "tickCount 缺失/undefined/NaN → 跳过 tick 门 fail-open 且不误计 tickDropped",
+      "ctor": {
+        "cooldownMs": 0,
+        "maxPerToken": 0,
+        "cooldownTicks": 10
+      },
+      "steps": [
+        {
+          "op": "admit",
+          "token": "0xe",
+          "now": 0,
+          "tickCount": 100
+        },
+        {
+          "op": "admit",
+          "token": "0xe",
+          "now": 1
+        },
+        {
+          "op": "admit",
+          "token": "0xe",
+          "now": 2,
+          "tickCount": {
+            "$jsNumber": "NaN"
+          }
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 2
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 3
+            }
+          },
+          {
+            "returns": {
+              "cooldownMs": 0,
+              "maxPerToken": 0,
+              "cooldownTicks": 10,
+              "size": 1,
+              "cooldownDropped": 0,
+              "tickDropped": 0,
+              "capDropped": 0
+            }
+          }
+        ],
+        "final": {
+          "stats": {
+            "cooldownMs": 0,
+            "maxPerToken": 0,
+            "cooldownTicks": 10,
+            "size": 1,
+            "cooldownDropped": 0,
+            "tickDropped": 0,
+            "capDropped": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "bst_tick_gate_disabled_A9",
+      "sourceTest": "test/_test_buy_signal_throttle.cjs#A9",
+      "description": "cooldownTicks=0 关闭 tick 门：同 tickCount 连发过、tc 回退也不拦",
+      "ctor": {
+        "cooldownMs": 0,
+        "maxPerToken": 0,
+        "cooldownTicks": 0
+      },
+      "steps": [
+        {
+          "op": "admit",
+          "token": "0xf",
+          "now": 0,
+          "tickCount": 100
+        },
+        {
+          "op": "admit",
+          "token": "0xf",
+          "now": 1,
+          "tickCount": 100
+        },
+        {
+          "op": "admit",
+          "token": "0xf",
+          "now": 2,
+          "tickCount": 50
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 2
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 3
+            }
+          },
+          {
+            "returns": {
+              "cooldownMs": 0,
+              "maxPerToken": 0,
+              "cooldownTicks": 0,
+              "size": 1,
+              "cooldownDropped": 0,
+              "tickDropped": 0,
+              "capDropped": 0
+            }
+          }
+        ],
+        "final": {
+          "stats": {
+            "cooldownMs": 0,
+            "maxPerToken": 0,
+            "cooldownTicks": 0,
+            "size": 1,
+            "cooldownDropped": 0,
+            "tickDropped": 0,
+            "capDropped": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "bst_tick_gate_default_off",
+      "sourceTest": "test/_test_buy_signal_throttle.cjs#A5",
+      "description": "cooldownTicks 缺省 0 关闭：同 tickCount 连发过",
+      "ctor": {
+        "cooldownMs": 0,
+        "maxPerToken": 0
+      },
+      "steps": [
+        {
+          "op": "admit",
+          "token": "0xf0",
+          "now": 0,
+          "tickCount": 100
+        },
+        {
+          "op": "admit",
+          "token": "0xf0",
+          "now": 1,
+          "tickCount": 100
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 2
+            }
+          }
+        ],
+        "final": {
+          "stats": {
+            "cooldownMs": 0,
+            "maxPerToken": 0,
+            "cooldownTicks": 0,
+            "size": 1,
+            "cooldownDropped": 0,
+            "tickDropped": 0,
+            "capDropped": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "bst_unanchor_J1",
+      "sourceTest": "test/_test_entry_premise.cjs#J1-J2b",
+      "description": "J1 oracle：admit(1000) 放行 → unanchor(1000) true → admit(1500) 放行 fireCount2 → admit(2000) 拦 → 再 unanchor(1000) false",
+      "ctor": {
+        "cooldownMs": 3000,
+        "maxPerToken": 5,
+        "cooldownTicks": 0
+      },
+      "steps": [
+        {
+          "op": "admit",
+          "token": "0xpremise",
+          "now": 1000
+        },
+        {
+          "op": "unanchor",
+          "token": "0xpremise",
+          "emissionMs": 1000
+        },
+        {
+          "op": "admit",
+          "token": "0xpremise",
+          "now": 1500
+        },
+        {
+          "op": "admit",
+          "token": "0xpremise",
+          "now": 2000
+        },
+        {
+          "op": "unanchor",
+          "token": "0xpremise",
+          "emissionMs": 1000
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          },
+          {
+            "returns": true
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 2
+            }
+          },
+          {
+            "returns": {
+              "ok": false,
+              "reason": "买信号冷却中（距上次发射 500ms < 3000ms）"
+            }
+          },
+          {
+            "returns": false
+          },
+          {
+            "returns": {
+              "cooldownMs": 3000,
+              "maxPerToken": 5,
+              "cooldownTicks": 0,
+              "size": 1,
+              "cooldownDropped": 1,
+              "tickDropped": 0,
+              "capDropped": 0
+            }
+          }
+        ],
+        "final": {
+          "stats": {
+            "cooldownMs": 3000,
+            "maxPerToken": 5,
+            "cooldownTicks": 0,
+            "size": 1,
+            "cooldownDropped": 1,
+            "tickDropped": 0,
+            "capDropped": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "bst_unanchor_J1_cap",
+      "sourceTest": "test/_test_entry_premise.cjs#J1-J2b",
+      "description": "J1 次数帽场景：cap=2，admit(0) 撤锚 → admit(1) 放行 fireCount2 → admit(99999) 帽拦（fireCount 不回退）",
+      "ctor": {
+        "cooldownMs": 3000,
+        "maxPerToken": 2,
+        "cooldownTicks": 0
+      },
+      "steps": [
+        {
+          "op": "admit",
+          "token": "0xpremise",
+          "now": 0
+        },
+        {
+          "op": "unanchor",
+          "token": "0xpremise",
+          "emissionMs": 0
+        },
+        {
+          "op": "admit",
+          "token": "0xpremise",
+          "now": 1
+        },
+        {
+          "op": "admit",
+          "token": "0xpremise",
+          "now": 99999
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          },
+          {
+            "returns": true
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 2
+            }
+          },
+          {
+            "returns": {
+              "ok": false,
+              "reason": "买信号次数上限（已发 2/2）"
+            }
+          },
+          {
+            "returns": {
+              "cooldownMs": 3000,
+              "maxPerToken": 2,
+              "cooldownTicks": 0,
+              "size": 1,
+              "cooldownDropped": 0,
+              "tickDropped": 0,
+              "capDropped": 1
+            }
+          }
+        ],
+        "final": {
+          "stats": {
+            "cooldownMs": 3000,
+            "maxPerToken": 2,
+            "cooldownTicks": 0,
+            "size": 1,
+            "cooldownDropped": 0,
+            "tickDropped": 0,
+            "capDropped": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "bst_unanchor_J2_bad",
+      "sourceTest": "test/_test_entry_premise.cjs#J1-J2b",
+      "description": "J2 事故现场：不撤回时 admit(1000)→admit(1600) 拦且 reason 含冷却中",
+      "ctor": {
+        "cooldownMs": 3000,
+        "maxPerToken": 5,
+        "cooldownTicks": 0
+      },
+      "steps": [
+        {
+          "op": "admit",
+          "token": "0xpremise",
+          "now": 1000
+        },
+        {
+          "op": "admit",
+          "token": "0xpremise",
+          "now": 1600
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          },
+          {
+            "returns": {
+              "ok": false,
+              "reason": "买信号冷却中（距上次发射 600ms < 3000ms）"
+            }
+          }
+        ],
+        "final": {
+          "stats": {
+            "cooldownMs": 3000,
+            "maxPerToken": 5,
+            "cooldownTicks": 0,
+            "size": 1,
+            "cooldownDropped": 1,
+            "tickDropped": 0,
+            "capDropped": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "bst_unanchor_J2_good",
+      "sourceTest": "test/_test_entry_premise.cjs#J1-J2b",
+      "description": "J2 修复臂：admit(1000) 后 unanchor(1000)，1600 确认腿放行",
+      "ctor": {
+        "cooldownMs": 3000,
+        "maxPerToken": 5,
+        "cooldownTicks": 0
+      },
+      "steps": [
+        {
+          "op": "admit",
+          "token": "0xpremise",
+          "now": 1000
+        },
+        {
+          "op": "unanchor",
+          "token": "0xpremise",
+          "emissionMs": 1000
+        },
+        {
+          "op": "admit",
+          "token": "0xpremise",
+          "now": 1600
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          },
+          {
+            "returns": true
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 2
+            }
+          }
+        ],
+        "final": {
+          "stats": {
+            "cooldownMs": 3000,
+            "maxPerToken": 5,
+            "cooldownTicks": 0,
+            "size": 1,
+            "cooldownDropped": 0,
+            "tickDropped": 0,
+            "capDropped": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "bst_unanchor_J2b",
+      "sourceTest": "test/_test_entry_premise.cjs#J1-J2b",
+      "description": "J2b 撤回只认刚发射那一次：未知票/早于锚/超 2s/NaN/undefined 全 false 且锚不动 → 2500 拦、4000 放行",
+      "ctor": {
+        "cooldownMs": 3000,
+        "maxPerToken": 5,
+        "cooldownTicks": 0
+      },
+      "steps": [
+        {
+          "op": "unanchor",
+          "token": "0xnone",
+          "emissionMs": 1000
+        },
+        {
+          "op": "admit",
+          "token": "0xpremise",
+          "now": 1000
+        },
+        {
+          "op": "unanchor",
+          "token": "0xpremise",
+          "emissionMs": 999
+        },
+        {
+          "op": "unanchor",
+          "token": "0xpremise",
+          "emissionMs": 3001
+        },
+        {
+          "op": "unanchor",
+          "token": "0xpremise",
+          "emissionMs": {
+            "$jsNumber": "NaN"
+          }
+        },
+        {
+          "op": "unanchor",
+          "token": "0xpremise",
+          "emissionMs": {
+            "$jsUndefined": true
+          }
+        },
+        {
+          "op": "admit",
+          "token": "0xpremise",
+          "now": 2500
+        },
+        {
+          "op": "admit",
+          "token": "0xpremise",
+          "now": 4000
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": false
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          },
+          {
+            "returns": false
+          },
+          {
+            "returns": false
+          },
+          {
+            "returns": false
+          },
+          {
+            "returns": false
+          },
+          {
+            "returns": {
+              "ok": false,
+              "reason": "买信号冷却中（距上次发射 1500ms < 3000ms）"
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 2
+            }
+          },
+          {
+            "returns": {
+              "cooldownMs": 3000,
+              "maxPerToken": 5,
+              "cooldownTicks": 0,
+              "size": 1,
+              "cooldownDropped": 1,
+              "tickDropped": 0,
+              "capDropped": 0
+            }
+          }
+        ],
+        "final": {
+          "stats": {
+            "cooldownMs": 3000,
+            "maxPerToken": 5,
+            "cooldownTicks": 0,
+            "size": 1,
+            "cooldownDropped": 1,
+            "tickDropped": 0,
+            "capDropped": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "bst_unanchor_only_latest",
+      "sourceTest": "test/_test_entry_premise.cjs#J1-J2b",
+      "description": "两次 admit 后只撤最近一次：restore 到上一次锚；已撤过再撤 false",
+      "ctor": {
+        "cooldownMs": 3000,
+        "maxPerToken": 5,
+        "cooldownTicks": 0
+      },
+      "steps": [
+        {
+          "op": "admit",
+          "token": "T",
+          "now": 1000
+        },
+        {
+          "op": "admit",
+          "token": "T",
+          "now": 5000
+        },
+        {
+          "op": "unanchor",
+          "token": "T",
+          "emissionMs": 5000
+        },
+        {
+          "op": "admit",
+          "token": "T",
+          "now": 5001
+        },
+        {
+          "op": "unanchor",
+          "token": "T",
+          "emissionMs": 5001
+        },
+        {
+          "op": "unanchor",
+          "token": "T",
+          "emissionMs": 1000
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 2
+            }
+          },
+          {
+            "returns": true
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 3
+            }
+          },
+          {
+            "returns": true
+          },
+          {
+            "returns": false
+          },
+          {
+            "returns": {
+              "cooldownMs": 3000,
+              "maxPerToken": 5,
+              "cooldownTicks": 0,
+              "size": 1,
+              "cooldownDropped": 0,
+              "tickDropped": 0,
+              "capDropped": 0
+            }
+          }
+        ],
+        "final": {
+          "stats": {
+            "cooldownMs": 3000,
+            "maxPerToken": 5,
+            "cooldownTicks": 0,
+            "size": 1,
+            "cooldownDropped": 0,
+            "tickDropped": 0,
+            "capDropped": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "bst_unanchor_first_emission_restores_minus_inf",
+      "sourceTest": "test/_test_entry_premise.cjs#J1-J2b",
+      "description": "撤回首次发射 → 锚回 −Infinity（下一次 admit 立即可发）；随后 prev 为 -Infinity，再撤可恢复 -Infinity",
+      "ctor": {
+        "cooldownMs": 3000,
+        "maxPerToken": 5,
+        "cooldownTicks": 0
+      },
+      "steps": [
+        {
+          "op": "admit",
+          "token": "T",
+          "now": 1000
+        },
+        {
+          "op": "unanchor",
+          "token": "T",
+          "emissionMs": 1000
+        },
+        {
+          "op": "admit",
+          "token": "T",
+          "now": 1001
+        },
+        {
+          "op": "admit",
+          "token": "T",
+          "now": 1002
+        },
+        {
+          "op": "unanchor",
+          "token": "T",
+          "emissionMs": 1001
+        },
+        {
+          "op": "admit",
+          "token": "T",
+          "now": 1003
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          },
+          {
+            "returns": true
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 2
+            }
+          },
+          {
+            "returns": {
+              "ok": false,
+              "reason": "买信号冷却中（距上次发射 1ms < 3000ms）"
+            }
+          },
+          {
+            "returns": true
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 3
+            }
+          },
+          {
+            "returns": {
+              "cooldownMs": 3000,
+              "maxPerToken": 5,
+              "cooldownTicks": 0,
+              "size": 1,
+              "cooldownDropped": 1,
+              "tickDropped": 0,
+              "capDropped": 0
+            }
+          }
+        ],
+        "final": {
+          "stats": {
+            "cooldownMs": 3000,
+            "maxPerToken": 5,
+            "cooldownTicks": 0,
+            "size": 1,
+            "cooldownDropped": 1,
+            "tickDropped": 0,
+            "capDropped": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "bst_unanchor_window_edges",
+      "sourceTest": "test/_test_entry_premise.cjs#J1-J2b",
+      "description": "unanchor 窗口含端：diff=2000 允许；diff=2001 拒且锚不动（3999 拦、4000 放行）",
+      "ctor": {
+        "cooldownMs": 3000,
+        "maxPerToken": 5,
+        "cooldownTicks": 0
+      },
+      "steps": [
+        {
+          "op": "admit",
+          "token": "A",
+          "now": 1000
+        },
+        {
+          "op": "unanchor",
+          "token": "A",
+          "emissionMs": 3000
+        },
+        {
+          "op": "admit",
+          "token": "A",
+          "now": 3001
+        },
+        {
+          "op": "admit",
+          "token": "U",
+          "now": 1000
+        },
+        {
+          "op": "unanchor",
+          "token": "U",
+          "emissionMs": 3001
+        },
+        {
+          "op": "admit",
+          "token": "U",
+          "now": 3999
+        },
+        {
+          "op": "admit",
+          "token": "U",
+          "now": 4000
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          },
+          {
+            "returns": true
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 2
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          },
+          {
+            "returns": false
+          },
+          {
+            "returns": {
+              "ok": false,
+              "reason": "买信号冷却中（距上次发射 2999ms < 3000ms）"
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 2
+            }
+          },
+          {
+            "returns": {
+              "cooldownMs": 3000,
+              "maxPerToken": 5,
+              "cooldownTicks": 0,
+              "size": 2,
+              "cooldownDropped": 1,
+              "tickDropped": 0,
+              "capDropped": 0
+            }
+          }
+        ],
+        "final": {
+          "stats": {
+            "cooldownMs": 3000,
+            "maxPerToken": 5,
+            "cooldownTicks": 0,
+            "size": 2,
+            "cooldownDropped": 1,
+            "tickDropped": 0,
+            "capDropped": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "bst_unanchor_invalid_emission_types",
+      "sourceTest": "test/_test_entry_premise.cjs#J1-J2b",
+      "description": "emissionMs 非 number/非有限拒绝：字符串/Infinity/-Infinity/null/true 全 false",
+      "ctor": {
+        "cooldownMs": 3000,
+        "maxPerToken": 5,
+        "cooldownTicks": 0
+      },
+      "steps": [
+        {
+          "op": "admit",
+          "token": "S1",
+          "now": 1000
+        },
+        {
+          "op": "unanchor",
+          "token": "S1",
+          "emissionMs": "1000"
+        },
+        {
+          "op": "admit",
+          "token": "S2",
+          "now": 1000
+        },
+        {
+          "op": "unanchor",
+          "token": "S2",
+          "emissionMs": {
+            "$jsNumber": "Infinity"
+          }
+        },
+        {
+          "op": "admit",
+          "token": "S3",
+          "now": 1000
+        },
+        {
+          "op": "unanchor",
+          "token": "S3",
+          "emissionMs": {
+            "$jsNumber": "-Infinity"
+          }
+        },
+        {
+          "op": "admit",
+          "token": "S4",
+          "now": 1000
+        },
+        {
+          "op": "unanchor",
+          "token": "S4",
+          "emissionMs": null
+        },
+        {
+          "op": "admit",
+          "token": "S5",
+          "now": 1000
+        },
+        {
+          "op": "unanchor",
+          "token": "S5",
+          "emissionMs": true
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          },
+          {
+            "returns": false
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          },
+          {
+            "returns": false
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          },
+          {
+            "returns": false
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          },
+          {
+            "returns": false
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          },
+          {
+            "returns": false
+          }
+        ],
+        "final": {
+          "stats": {
+            "cooldownMs": 3000,
+            "maxPerToken": 5,
+            "cooldownTicks": 0,
+            "size": 5,
+            "cooldownDropped": 0,
+            "tickDropped": 0,
+            "capDropped": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "bst_reason_strings",
+      "sourceTest": "test/_test_buy_signal_throttle.cjs#A1-A3",
+      "description": "reason 精确文案与数值格式化：冷却 diff 2999.5→round 3000；负差→0；tick diff 9.6→round 10；cap 已发/上限",
+      "ctor": {
+        "cooldownMs": 3000,
+        "maxPerToken": 2,
+        "cooldownTicks": 10
+      },
+      "steps": [
+        {
+          "op": "admit",
+          "token": "R",
+          "now": 1000,
+          "tickCount": 100
+        },
+        {
+          "op": "admit",
+          "token": "R",
+          "now": 3999.5,
+          "tickCount": 100
+        },
+        {
+          "op": "admit",
+          "token": "R",
+          "now": 900,
+          "tickCount": 105
+        },
+        {
+          "op": "admit",
+          "token": "R2",
+          "now": 0,
+          "tickCount": 100
+        },
+        {
+          "op": "admit",
+          "token": "R2",
+          "now": 3000,
+          "tickCount": 109.6
+        },
+        {
+          "op": "admit",
+          "token": "R2",
+          "now": 4000,
+          "tickCount": 110
+        },
+        {
+          "op": "admit",
+          "token": "R2",
+          "now": 999999,
+          "tickCount": 999
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          },
+          {
+            "returns": {
+              "ok": false,
+              "reason": "买信号冷却中（距上次发射 3000ms < 3000ms）"
+            }
+          },
+          {
+            "returns": {
+              "ok": false,
+              "reason": "买信号冷却中（距上次发射 0ms < 3000ms）"
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          },
+          {
+            "returns": {
+              "ok": false,
+              "reason": "买信号冷却中（距上次发射仅 10 ticks < 10）"
+            }
+          },
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 2
+            }
+          },
+          {
+            "returns": {
+              "ok": false,
+              "reason": "买信号次数上限（已发 2/2）"
+            }
+          },
+          {
+            "returns": {
+              "cooldownMs": 3000,
+              "maxPerToken": 2,
+              "cooldownTicks": 10,
+              "size": 2,
+              "cooldownDropped": 2,
+              "tickDropped": 1,
+              "capDropped": 1
+            }
+          }
+        ],
+        "final": {
+          "stats": {
+            "cooldownMs": 3000,
+            "maxPerToken": 2,
+            "cooldownTicks": 10,
+            "size": 2,
+            "cooldownDropped": 2,
+            "tickDropped": 1,
+            "capDropped": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "bst_blocked_no_state_size",
+      "sourceTest": "test/_test_buy_signal_throttle.cjs#A6",
+      "description": "被拦不建新 state：多 token 中仅首次放行者入 Map（size 只计成功 token）；帽/冷却/ticks 拦均不加 state",
+      "ctor": {
+        "cooldownMs": 3000,
+        "maxPerToken": 1,
+        "cooldownTicks": 10
+      },
+      "steps": [
+        {
+          "op": "admit",
+          "token": "A",
+          "now": 0,
+          "tickCount": 100
+        },
+        {
+          "op": "admit",
+          "token": "A",
+          "now": 10,
+          "tickCount": 100
+        },
+        {
+          "op": "admit",
+          "token": "A",
+          "now": 99999,
+          "tickCount": 200
+        },
+        {
+          "op": "size"
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "ok": true,
+              "fireCount": 1
+            }
+          },
+          {
+            "returns": {
+              "ok": false,
+              "reason": "买信号次数上限（已发 1/1）"
+            }
+          },
+          {
+            "returns": {
+              "ok": false,
+              "reason": "买信号次数上限（已发 1/1）"
+            }
+          },
+          {
+            "returns": 1
+          },
+          {
+            "returns": {
+              "cooldownMs": 3000,
+              "maxPerToken": 1,
+              "cooldownTicks": 10,
+              "size": 1,
+              "cooldownDropped": 0,
+              "tickDropped": 0,
+              "capDropped": 2
+            }
+          }
+        ],
+        "final": {
+          "stats": {
+            "cooldownMs": 3000,
+            "maxPerToken": 1,
+            "cooldownTicks": 10,
+            "size": 1,
+            "cooldownDropped": 0,
+            "tickDropped": 0,
+            "capDropped": 2
+          }
+        }
+      }
+    }
+  ]
+}

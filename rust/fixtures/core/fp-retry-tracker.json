@@ -1,0 +1,2454 @@
+{
+  "schemaVersion": 1,
+  "file": "fp-retry-tracker.json",
+  "module": "richer-core.fp-retry-tracker",
+  "jsModule": "src/trading-engine/core/FpRetryTracker.js",
+  "baselineCommit": "093732b3",
+  "fixtures": [
+    {
+      "id": "fpr_ctor_defaults_omitted",
+      "sourceTest": "test/_test_fp_retry_gate.cjs#B",
+      "description": "构造：缺省构造 → spacingMs=200, horizonMs=30000",
+      "op": "ctor",
+      "input": {},
+      "expected": {
+        "spacingMs": 200,
+        "horizonMs": 30000
+      }
+    },
+    {
+      "id": "fpr_ctor_defaults_empty",
+      "sourceTest": "test/_test_fp_retry_gate.cjs#B",
+      "description": "构造：{} → 200/30000",
+      "op": "ctor",
+      "ctor": {},
+      "input": {},
+      "expected": {
+        "spacingMs": 200,
+        "horizonMs": 30000
+      }
+    },
+    {
+      "id": "fpr_ctor_custom_spacing",
+      "sourceTest": "test/_test_fp_retry_gate.cjs#B",
+      "description": "构造：{spacingMs:2000} → 2000/30000",
+      "op": "ctor",
+      "ctor": {
+        "spacingMs": 2000
+      },
+      "input": {},
+      "expected": {
+        "spacingMs": 2000,
+        "horizonMs": 30000
+      }
+    },
+    {
+      "id": "fpr_ctor_custom_horizon",
+      "sourceTest": "test/_test_fp_retry_gate.cjs#B",
+      "description": "构造：{horizonMs:1000} → 200/1000",
+      "op": "ctor",
+      "ctor": {
+        "horizonMs": 1000
+      },
+      "input": {},
+      "expected": {
+        "spacingMs": 200,
+        "horizonMs": 1000
+      }
+    },
+    {
+      "id": "fpr_ctor_no_validation_nan",
+      "sourceTest": "test/_test_fp_retry_gate.cjs#B",
+      "description": "构造：构造无校验：NaN/字符串直接存（$jsNumber NaN / \"x\"）",
+      "op": "ctor",
+      "ctor": {
+        "spacingMs": {
+          "$jsNumber": "NaN"
+        },
+        "horizonMs": "x"
+      },
+      "input": {},
+      "expected": {
+        "spacingMs": {
+          "$jsNumber": "NaN"
+        },
+        "horizonMs": "x"
+      }
+    },
+    {
+      "id": "fpr_register_noop",
+      "sourceTest": "test/_test_fp_retry_gate.cjs#B",
+      "description": "register no-op：budget 0/-1/1.5/NaN/undefined/\"x\"/null 与 signalId undefined/null 均返回 null；已登记 pending 不被 no-op 覆盖；budget \"2\"/true 经 Number() 强转生效；signalId 0/\"\"/false 合法",
+      "ctor": {},
+      "steps": [
+        {
+          "op": "register",
+          "token": "t",
+          "payload": {
+            "legId": "L",
+            "signalId": "s1",
+            "budget": 0,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "register",
+          "token": "t",
+          "payload": {
+            "legId": "L",
+            "signalId": "s1",
+            "budget": -1,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "register",
+          "token": "t",
+          "payload": {
+            "legId": "L",
+            "signalId": "s1",
+            "budget": 1.5,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "register",
+          "token": "t",
+          "payload": {
+            "legId": "L",
+            "signalId": "s1",
+            "budget": {
+              "$jsNumber": "NaN"
+            },
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "register",
+          "token": "t",
+          "payload": {
+            "legId": "L",
+            "signalId": "s1",
+            "budget": {
+              "$jsNumber": "Infinity"
+            },
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "register",
+          "token": "t",
+          "payload": {
+            "legId": "L",
+            "signalId": "s1",
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "register",
+          "token": "t",
+          "payload": {
+            "legId": "L",
+            "signalId": "s1",
+            "budget": "x",
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "register",
+          "token": "t",
+          "payload": {
+            "legId": "L",
+            "signalId": "s1",
+            "budget": null,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "register",
+          "token": "t",
+          "payload": {
+            "legId": "L",
+            "signalId": null,
+            "budget": 2,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "register",
+          "token": "t",
+          "payload": {
+            "legId": "L",
+            "budget": 2,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "pendingOf",
+          "token": "t"
+        },
+        {
+          "op": "register",
+          "token": "t",
+          "payload": {
+            "legId": "L",
+            "signalId": "s1",
+            "budget": 2,
+            "nowMs": 1700000000000,
+            "strategyName": "leg0"
+          }
+        },
+        {
+          "op": "register",
+          "token": "t",
+          "payload": {
+            "legId": "L",
+            "signalId": "s2",
+            "budget": 0,
+            "nowMs": 1700000000010
+          }
+        },
+        {
+          "op": "pendingOf",
+          "token": "t"
+        },
+        {
+          "op": "register",
+          "token": "t",
+          "payload": {
+            "legId": "L",
+            "signalId": "s2",
+            "budget": "2",
+            "nowMs": 1700000000020
+          }
+        },
+        {
+          "op": "register",
+          "token": "u",
+          "payload": {
+            "legId": "L",
+            "signalId": "su",
+            "budget": true,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "register",
+          "token": "v",
+          "payload": {
+            "legId": "L",
+            "signalId": "sv",
+            "budget": "",
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "register",
+          "token": "w",
+          "payload": {
+            "legId": "L",
+            "signalId": 0,
+            "budget": 2,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "register",
+          "token": "x",
+          "payload": {
+            "legId": "L",
+            "signalId": "",
+            "budget": 2,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "register",
+          "token": "y",
+          "payload": {
+            "legId": "L",
+            "signalId": false,
+            "budget": 2,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "size"
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": null
+          },
+          {
+            "returns": null
+          },
+          {
+            "returns": null
+          },
+          {
+            "returns": null
+          },
+          {
+            "returns": null
+          },
+          {
+            "returns": null
+          },
+          {
+            "returns": null
+          },
+          {
+            "returns": null
+          },
+          {
+            "returns": null
+          },
+          {
+            "returns": null
+          },
+          {
+            "returns": null
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s1",
+              "budget": 2,
+              "remaining": 2,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": "leg0",
+              "skips": 0
+            }
+          },
+          {
+            "returns": null
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s1",
+              "budget": 2,
+              "remaining": 2,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": "leg0",
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s2",
+              "budget": 2,
+              "remaining": 2,
+              "attempts": [],
+              "registeredAt": 1700000000020,
+              "lastEvalAt": 1700000000020,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "su",
+              "budget": 1,
+              "remaining": 1,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": null
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": 0,
+              "budget": 2,
+              "remaining": 2,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "",
+              "budget": 2,
+              "remaining": 2,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": false,
+              "budget": 2,
+              "remaining": 2,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": 5
+          },
+          {
+            "returns": {
+              "size": 5
+            }
+          }
+        ],
+        "final": {
+          "size": 5
+        }
+      }
+    },
+    {
+      "id": "fpr_state_machine_B",
+      "sourceTest": "test/_test_fp_retry_gate.cjs#B",
+      "description": "B 状态机：登记 pending(rem2)；+100 null；+200 eval；拒一次 rem1 attempts 留痕；+399 null；+400 eval；新信号覆盖 pending；拒耗尽清 pending；pass 清 pending；expired 带 budget/attempts 拷贝且 pending 仍在",
+      "ctor": {},
+      "steps": [
+        {
+          "op": "register",
+          "token": "t",
+          "payload": {
+            "legId": "L",
+            "signalId": "s1",
+            "budget": 2,
+            "nowMs": 1700000000000,
+            "strategyName": "leg0"
+          }
+        },
+        {
+          "op": "tickCheck",
+          "token": "t",
+          "nowMs": 1700000000100
+        },
+        {
+          "op": "tickCheck",
+          "token": "t",
+          "nowMs": 1700000000200
+        },
+        {
+          "op": "recordResult",
+          "token": "t",
+          "pass": false,
+          "reason": "launch_fail_dead",
+          "nowMs": 1700000000200
+        },
+        {
+          "op": "pendingOf",
+          "token": "t"
+        },
+        {
+          "op": "tickCheck",
+          "token": "t",
+          "nowMs": 1700000000399
+        },
+        {
+          "op": "tickCheck",
+          "token": "t",
+          "nowMs": 1700000000400
+        },
+        {
+          "op": "register",
+          "token": "t",
+          "payload": {
+            "legId": "L",
+            "signalId": "s2",
+            "budget": 1,
+            "nowMs": 1700000003500,
+            "strategyName": "leg0"
+          }
+        },
+        {
+          "op": "pendingOf",
+          "token": "t"
+        },
+        {
+          "op": "recordResult",
+          "token": "t",
+          "pass": false,
+          "reason": "tail_no_buyer_pressure",
+          "nowMs": 1700000006000
+        },
+        {
+          "op": "pendingOf",
+          "token": "t"
+        },
+        {
+          "op": "register",
+          "token": "u",
+          "payload": {
+            "legId": "L",
+            "signalId": "s3",
+            "budget": 2,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "recordResult",
+          "token": "u",
+          "pass": true,
+          "reason": null,
+          "nowMs": 1700000002100
+        },
+        {
+          "op": "pendingOf",
+          "token": "u"
+        },
+        {
+          "op": "tickCheck",
+          "token": "u",
+          "nowMs": 1700000009999
+        },
+        {
+          "op": "register",
+          "token": "v",
+          "payload": {
+            "legId": "L",
+            "signalId": "s4",
+            "budget": 3,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "tickCheck",
+          "token": "v",
+          "nowMs": 1700000031000
+        },
+        {
+          "op": "pendingOf",
+          "token": "v"
+        },
+        {
+          "op": "clear",
+          "token": "v"
+        },
+        {
+          "op": "pendingOf",
+          "token": "v"
+        },
+        {
+          "op": "size"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s1",
+              "budget": 2,
+              "remaining": 2,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": "leg0",
+              "skips": 0
+            }
+          },
+          {
+            "returns": null
+          },
+          {
+            "returns": {
+              "kind": "eval"
+            }
+          },
+          {
+            "returns": {
+              "pass": false,
+              "exhausted": false,
+              "remaining": 1,
+              "attempts": [
+                {
+                  "n": 1,
+                  "verdict": "reject",
+                  "reason": "launch_fail_dead",
+                  "at": 1700000000200
+                }
+              ]
+            }
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s1",
+              "budget": 2,
+              "remaining": 1,
+              "attempts": [
+                {
+                  "n": 1,
+                  "verdict": "reject",
+                  "reason": "launch_fail_dead",
+                  "at": 1700000000200
+                }
+              ],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000200,
+              "strategyName": "leg0",
+              "skips": 0
+            }
+          },
+          {
+            "returns": null
+          },
+          {
+            "returns": {
+              "kind": "eval"
+            }
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s2",
+              "budget": 1,
+              "remaining": 1,
+              "attempts": [],
+              "registeredAt": 1700000003500,
+              "lastEvalAt": 1700000003500,
+              "strategyName": "leg0",
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s2",
+              "budget": 1,
+              "remaining": 1,
+              "attempts": [],
+              "registeredAt": 1700000003500,
+              "lastEvalAt": 1700000003500,
+              "strategyName": "leg0",
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "pass": false,
+              "exhausted": true,
+              "remaining": 0,
+              "attempts": [
+                {
+                  "n": 1,
+                  "verdict": "reject",
+                  "reason": "tail_no_buyer_pressure",
+                  "at": 1700000006000
+                }
+              ]
+            }
+          },
+          {
+            "returns": null
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s3",
+              "budget": 2,
+              "remaining": 2,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "pass": true,
+              "exhausted": false,
+              "remaining": 0,
+              "attempts": [
+                {
+                  "n": 1,
+                  "verdict": "pass",
+                  "reason": null,
+                  "at": 1700000002100
+                }
+              ]
+            }
+          },
+          {
+            "returns": null
+          },
+          {
+            "returns": null
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s4",
+              "budget": 3,
+              "remaining": 3,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "kind": "expired",
+              "budget": 3,
+              "attempts": []
+            }
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s4",
+              "budget": 3,
+              "remaining": 3,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": null
+          },
+          {
+            "returns": 0
+          }
+        ],
+        "final": {
+          "size": 0
+        }
+      }
+    },
+    {
+      "id": "fpr_horizon_boundaries",
+      "sourceTest": "test/_test_fp_retry_gate.cjs#B",
+      "description": "地平线边界：+30000 不 expired（按 spacing 返回 eval）；+30001 expired（优先于 eval）；spacing 恰等 eval、差 1 null；tickCheck 不改 lastEvalAt",
+      "ctor": {},
+      "steps": [
+        {
+          "op": "register",
+          "token": "t",
+          "payload": {
+            "legId": "L",
+            "signalId": "s1",
+            "budget": 1,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "tickCheck",
+          "token": "t",
+          "nowMs": 1700000030000
+        },
+        {
+          "op": "tickCheck",
+          "token": "t",
+          "nowMs": 1700000030001
+        },
+        {
+          "op": "pendingOf",
+          "token": "t"
+        },
+        {
+          "op": "register",
+          "token": "u",
+          "payload": {
+            "legId": "L",
+            "signalId": "s2",
+            "budget": 1,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "tickCheck",
+          "token": "u",
+          "nowMs": 1700000000199
+        },
+        {
+          "op": "tickCheck",
+          "token": "u",
+          "nowMs": 1700000000200
+        },
+        {
+          "op": "tickCheck",
+          "token": "u",
+          "nowMs": 1700000000200
+        },
+        {
+          "op": "pendingOf",
+          "token": "u"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s1",
+              "budget": 1,
+              "remaining": 1,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "kind": "eval"
+            }
+          },
+          {
+            "returns": {
+              "kind": "expired",
+              "budget": 1,
+              "attempts": []
+            }
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s1",
+              "budget": 1,
+              "remaining": 1,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s2",
+              "budget": 1,
+              "remaining": 1,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": null
+          },
+          {
+            "returns": {
+              "kind": "eval"
+            }
+          },
+          {
+            "returns": {
+              "kind": "eval"
+            }
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s2",
+              "budget": 1,
+              "remaining": 1,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          }
+        ],
+        "final": {
+          "size": 2
+        }
+      }
+    },
+    {
+      "id": "fpr_note_skip",
+      "sourceTest": "test/_test_fp_retry_gate.cjs#E",
+      "description": "noteSkip：无 pending no-op；多次 +1；不动 lastEvalAt/remaining；recordResult 不重置 skips；clear/clearAll",
+      "ctor": {},
+      "steps": [
+        {
+          "op": "noteSkip",
+          "token": "missing"
+        },
+        {
+          "op": "register",
+          "token": "t",
+          "payload": {
+            "legId": "L",
+            "signalId": "s1",
+            "budget": 2,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "noteSkip",
+          "token": "t"
+        },
+        {
+          "op": "noteSkip",
+          "token": "t"
+        },
+        {
+          "op": "pendingOf",
+          "token": "t"
+        },
+        {
+          "op": "tickCheck",
+          "token": "t",
+          "nowMs": 1700000000200
+        },
+        {
+          "op": "recordResult",
+          "token": "t",
+          "pass": false,
+          "reason": "x",
+          "nowMs": 1700000000200
+        },
+        {
+          "op": "pendingOf",
+          "token": "t"
+        },
+        {
+          "op": "clear",
+          "token": "t"
+        },
+        {
+          "op": "pendingOf",
+          "token": "t"
+        },
+        {
+          "op": "register",
+          "token": "a",
+          "payload": {
+            "legId": "L",
+            "signalId": "s",
+            "budget": 1,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "register",
+          "token": "b",
+          "payload": {
+            "legId": "L",
+            "signalId": "s",
+            "budget": 1,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "clearAll"
+        },
+        {
+          "op": "size"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s1",
+              "budget": 2,
+              "remaining": 2,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s1",
+              "budget": 2,
+              "remaining": 2,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 2
+            }
+          },
+          {
+            "returns": {
+              "kind": "eval"
+            }
+          },
+          {
+            "returns": {
+              "pass": false,
+              "exhausted": false,
+              "remaining": 1,
+              "attempts": [
+                {
+                  "n": 1,
+                  "verdict": "reject",
+                  "reason": "x",
+                  "at": 1700000000200
+                }
+              ]
+            }
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s1",
+              "budget": 2,
+              "remaining": 1,
+              "attempts": [
+                {
+                  "n": 1,
+                  "verdict": "reject",
+                  "reason": "x",
+                  "at": 1700000000200
+                }
+              ],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000200,
+              "strategyName": null,
+              "skips": 2
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": null
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s",
+              "budget": 1,
+              "remaining": 1,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s",
+              "budget": 1,
+              "remaining": 1,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": 0
+          }
+        ],
+        "final": {
+          "size": 0
+        }
+      }
+    },
+    {
+      "id": "fpr_case_b6ee_old_2s",
+      "sourceTest": "test/_test_fp_retry_gate.cjs#C",
+      "description": "T203c 事故反证：旧 spacingMs=2000，拒后 +0.8/+1.8/+1.9s 三笔 tick 全不评，+31.8s expired（attempts 空）",
+      "ctor": {
+        "spacingMs": 2000
+      },
+      "steps": [
+        {
+          "op": "register",
+          "token": "b6ee",
+          "payload": {
+            "legId": "L",
+            "signalId": "s0",
+            "budget": 1,
+            "nowMs": 1762300218000
+          }
+        },
+        {
+          "op": "tickCheck",
+          "token": "b6ee",
+          "nowMs": 1762300218800
+        },
+        {
+          "op": "tickCheck",
+          "token": "b6ee",
+          "nowMs": 1762300219800
+        },
+        {
+          "op": "tickCheck",
+          "token": "b6ee",
+          "nowMs": 1762300219900
+        },
+        {
+          "op": "tickCheck",
+          "token": "b6ee",
+          "nowMs": 1762300249800
+        },
+        {
+          "op": "pendingOf",
+          "token": "b6ee"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s0",
+              "budget": 1,
+              "remaining": 1,
+              "attempts": [],
+              "registeredAt": 1762300218000,
+              "lastEvalAt": 1762300218000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": null
+          },
+          {
+            "returns": null
+          },
+          {
+            "returns": null
+          },
+          {
+            "returns": {
+              "kind": "expired",
+              "budget": 1,
+              "attempts": []
+            }
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s0",
+              "budget": 1,
+              "remaining": 1,
+              "attempts": [],
+              "registeredAt": 1762300218000,
+              "lastEvalAt": 1762300218000,
+              "strategyName": null,
+              "skips": 0
+            }
+          }
+        ],
+        "final": {
+          "size": 1
+        }
+      }
+    },
+    {
+      "id": "fpr_case_b6ee_new_200ms",
+      "sourceTest": "test/_test_fp_retry_gate.cjs#C",
+      "description": "T203c 修复臂：缺省 200ms + budget 2；+0.8s eval 拒（remaining1），+1.8s eval 过（清 pending，attempts 2 条）",
+      "ctor": {},
+      "steps": [
+        {
+          "op": "register",
+          "token": "b6ee",
+          "payload": {
+            "legId": "buy_0_1",
+            "signalId": "sig1",
+            "budget": 2,
+            "nowMs": 1762300218000
+          }
+        },
+        {
+          "op": "tickCheck",
+          "token": "b6ee",
+          "nowMs": 1762300218800
+        },
+        {
+          "op": "recordResult",
+          "token": "b6ee",
+          "pass": false,
+          "reason": "launch_fail_dead",
+          "nowMs": 1762300218800
+        },
+        {
+          "op": "tickCheck",
+          "token": "b6ee",
+          "nowMs": 1762300219800
+        },
+        {
+          "op": "recordResult",
+          "token": "b6ee",
+          "pass": true,
+          "reason": null,
+          "nowMs": 1762300219800
+        },
+        {
+          "op": "pendingOf",
+          "token": "b6ee"
+        },
+        {
+          "op": "size"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "legId": "buy_0_1",
+              "signalId": "sig1",
+              "budget": 2,
+              "remaining": 2,
+              "attempts": [],
+              "registeredAt": 1762300218000,
+              "lastEvalAt": 1762300218000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "kind": "eval"
+            }
+          },
+          {
+            "returns": {
+              "pass": false,
+              "exhausted": false,
+              "remaining": 1,
+              "attempts": [
+                {
+                  "n": 1,
+                  "verdict": "reject",
+                  "reason": "launch_fail_dead",
+                  "at": 1762300218800
+                }
+              ]
+            }
+          },
+          {
+            "returns": {
+              "kind": "eval"
+            }
+          },
+          {
+            "returns": {
+              "pass": true,
+              "exhausted": false,
+              "remaining": 0,
+              "attempts": [
+                {
+                  "n": 1,
+                  "verdict": "reject",
+                  "reason": "launch_fail_dead",
+                  "at": 1762300218800
+                },
+                {
+                  "n": 2,
+                  "verdict": "pass",
+                  "reason": null,
+                  "at": 1762300219800
+                }
+              ]
+            }
+          },
+          {
+            "returns": null
+          },
+          {
+            "returns": 0
+          }
+        ],
+        "final": {
+          "size": 0
+        }
+      }
+    },
+    {
+      "id": "fpr_case_b6ee_budget1",
+      "sourceTest": "test/_test_fp_retry_gate.cjs#C",
+      "description": "budget 1 反证：+0.8s 拒即耗尽清 pending，+1.8s 无预算可评（tickCheck null）",
+      "ctor": {},
+      "steps": [
+        {
+          "op": "register",
+          "token": "b6ee",
+          "payload": {
+            "legId": "buy_0_1",
+            "signalId": "sig1",
+            "budget": 1,
+            "nowMs": 1762300218000
+          }
+        },
+        {
+          "op": "tickCheck",
+          "token": "b6ee",
+          "nowMs": 1762300218800
+        },
+        {
+          "op": "recordResult",
+          "token": "b6ee",
+          "pass": false,
+          "reason": "launch_fail_dead",
+          "nowMs": 1762300218800
+        },
+        {
+          "op": "pendingOf",
+          "token": "b6ee"
+        },
+        {
+          "op": "tickCheck",
+          "token": "b6ee",
+          "nowMs": 1762300219800
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "legId": "buy_0_1",
+              "signalId": "sig1",
+              "budget": 1,
+              "remaining": 1,
+              "attempts": [],
+              "registeredAt": 1762300218000,
+              "lastEvalAt": 1762300218000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "kind": "eval"
+            }
+          },
+          {
+            "returns": {
+              "pass": false,
+              "exhausted": true,
+              "remaining": 0,
+              "attempts": [
+                {
+                  "n": 1,
+                  "verdict": "reject",
+                  "reason": "launch_fail_dead",
+                  "at": 1762300218800
+                }
+              ]
+            }
+          },
+          {
+            "returns": null
+          },
+          {
+            "returns": null
+          }
+        ],
+        "final": {
+          "size": 0
+        }
+      }
+    },
+    {
+      "id": "fpr_reason_falsy_and_truthy",
+      "sourceTest": "test/_test_fp_retry_gate.cjs#B",
+      "description": "Q8 quirk：reason || null（falsy→null，非空字符串/数字 1/true/对象/数组原样保留）；if(pass) truthy（1/\"x\" 走 pass 分支 verdict pass、返回 pass:true；0 走 reject）",
+      "ctor": {},
+      "steps": [
+        {
+          "op": "register",
+          "token": "f_empty_string",
+          "payload": {
+            "legId": "L",
+            "signalId": "s",
+            "budget": 2,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "recordResult",
+          "token": "f_empty_string",
+          "pass": false,
+          "reason": "",
+          "nowMs": 1700000000200
+        },
+        {
+          "op": "register",
+          "token": "f_zero",
+          "payload": {
+            "legId": "L",
+            "signalId": "s",
+            "budget": 2,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "recordResult",
+          "token": "f_zero",
+          "pass": false,
+          "reason": 0,
+          "nowMs": 1700000000200
+        },
+        {
+          "op": "register",
+          "token": "f_false",
+          "payload": {
+            "legId": "L",
+            "signalId": "s",
+            "budget": 2,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "recordResult",
+          "token": "f_false",
+          "pass": false,
+          "reason": false,
+          "nowMs": 1700000000200
+        },
+        {
+          "op": "register",
+          "token": "f_null",
+          "payload": {
+            "legId": "L",
+            "signalId": "s",
+            "budget": 2,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "recordResult",
+          "token": "f_null",
+          "pass": false,
+          "reason": null,
+          "nowMs": 1700000000200
+        },
+        {
+          "op": "register",
+          "token": "f_undefined",
+          "payload": {
+            "legId": "L",
+            "signalId": "s",
+            "budget": 2,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "recordResult",
+          "token": "f_undefined",
+          "pass": false,
+          "reason": {
+            "$jsUndefined": true
+          },
+          "nowMs": 1700000000200
+        },
+        {
+          "op": "register",
+          "token": "f_nan",
+          "payload": {
+            "legId": "L",
+            "signalId": "s",
+            "budget": 2,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "recordResult",
+          "token": "f_nan",
+          "pass": false,
+          "reason": {
+            "$jsNumber": "NaN"
+          },
+          "nowMs": 1700000000200
+        },
+        {
+          "op": "register",
+          "token": "t_str",
+          "payload": {
+            "legId": "L",
+            "signalId": "s",
+            "budget": 2,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "recordResult",
+          "token": "t_str",
+          "pass": false,
+          "reason": "x",
+          "nowMs": 1700000000200
+        },
+        {
+          "op": "register",
+          "token": "t_one",
+          "payload": {
+            "legId": "L",
+            "signalId": "s",
+            "budget": 2,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "recordResult",
+          "token": "t_one",
+          "pass": false,
+          "reason": 1,
+          "nowMs": 1700000000200
+        },
+        {
+          "op": "register",
+          "token": "t_true",
+          "payload": {
+            "legId": "L",
+            "signalId": "s",
+            "budget": 2,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "recordResult",
+          "token": "t_true",
+          "pass": false,
+          "reason": true,
+          "nowMs": 1700000000200
+        },
+        {
+          "op": "register",
+          "token": "t_obj",
+          "payload": {
+            "legId": "L",
+            "signalId": "s",
+            "budget": 2,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "recordResult",
+          "token": "t_obj",
+          "pass": false,
+          "reason": {
+            "a": 1
+          },
+          "nowMs": 1700000000200
+        },
+        {
+          "op": "register",
+          "token": "t_arr",
+          "payload": {
+            "legId": "L",
+            "signalId": "s",
+            "budget": 2,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "recordResult",
+          "token": "t_arr",
+          "pass": false,
+          "reason": [
+            1,
+            2
+          ],
+          "nowMs": 1700000000200
+        },
+        {
+          "op": "register",
+          "token": "p_one",
+          "payload": {
+            "legId": "L",
+            "signalId": "s",
+            "budget": 2,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "recordResult",
+          "token": "p_one",
+          "pass": 1,
+          "reason": "x",
+          "nowMs": 1700000000200
+        },
+        {
+          "op": "register",
+          "token": "p_str",
+          "payload": {
+            "legId": "L",
+            "signalId": "s",
+            "budget": 2,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "recordResult",
+          "token": "p_str",
+          "pass": "x",
+          "reason": "x",
+          "nowMs": 1700000000200
+        },
+        {
+          "op": "register",
+          "token": "p_zero",
+          "payload": {
+            "legId": "L",
+            "signalId": "s",
+            "budget": 2,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "recordResult",
+          "token": "p_zero",
+          "pass": 0,
+          "reason": "x",
+          "nowMs": 1700000000200
+        },
+        {
+          "op": "size"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s",
+              "budget": 2,
+              "remaining": 2,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "pass": false,
+              "exhausted": false,
+              "remaining": 1,
+              "attempts": [
+                {
+                  "n": 1,
+                  "verdict": "reject",
+                  "reason": null,
+                  "at": 1700000000200
+                }
+              ]
+            }
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s",
+              "budget": 2,
+              "remaining": 2,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "pass": false,
+              "exhausted": false,
+              "remaining": 1,
+              "attempts": [
+                {
+                  "n": 1,
+                  "verdict": "reject",
+                  "reason": null,
+                  "at": 1700000000200
+                }
+              ]
+            }
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s",
+              "budget": 2,
+              "remaining": 2,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "pass": false,
+              "exhausted": false,
+              "remaining": 1,
+              "attempts": [
+                {
+                  "n": 1,
+                  "verdict": "reject",
+                  "reason": null,
+                  "at": 1700000000200
+                }
+              ]
+            }
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s",
+              "budget": 2,
+              "remaining": 2,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "pass": false,
+              "exhausted": false,
+              "remaining": 1,
+              "attempts": [
+                {
+                  "n": 1,
+                  "verdict": "reject",
+                  "reason": null,
+                  "at": 1700000000200
+                }
+              ]
+            }
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s",
+              "budget": 2,
+              "remaining": 2,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "pass": false,
+              "exhausted": false,
+              "remaining": 1,
+              "attempts": [
+                {
+                  "n": 1,
+                  "verdict": "reject",
+                  "reason": null,
+                  "at": 1700000000200
+                }
+              ]
+            }
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s",
+              "budget": 2,
+              "remaining": 2,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "pass": false,
+              "exhausted": false,
+              "remaining": 1,
+              "attempts": [
+                {
+                  "n": 1,
+                  "verdict": "reject",
+                  "reason": null,
+                  "at": 1700000000200
+                }
+              ]
+            }
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s",
+              "budget": 2,
+              "remaining": 2,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "pass": false,
+              "exhausted": false,
+              "remaining": 1,
+              "attempts": [
+                {
+                  "n": 1,
+                  "verdict": "reject",
+                  "reason": "x",
+                  "at": 1700000000200
+                }
+              ]
+            }
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s",
+              "budget": 2,
+              "remaining": 2,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "pass": false,
+              "exhausted": false,
+              "remaining": 1,
+              "attempts": [
+                {
+                  "n": 1,
+                  "verdict": "reject",
+                  "reason": 1,
+                  "at": 1700000000200
+                }
+              ]
+            }
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s",
+              "budget": 2,
+              "remaining": 2,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "pass": false,
+              "exhausted": false,
+              "remaining": 1,
+              "attempts": [
+                {
+                  "n": 1,
+                  "verdict": "reject",
+                  "reason": true,
+                  "at": 1700000000200
+                }
+              ]
+            }
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s",
+              "budget": 2,
+              "remaining": 2,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "pass": false,
+              "exhausted": false,
+              "remaining": 1,
+              "attempts": [
+                {
+                  "n": 1,
+                  "verdict": "reject",
+                  "reason": {
+                    "a": 1
+                  },
+                  "at": 1700000000200
+                }
+              ]
+            }
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s",
+              "budget": 2,
+              "remaining": 2,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "pass": false,
+              "exhausted": false,
+              "remaining": 1,
+              "attempts": [
+                {
+                  "n": 1,
+                  "verdict": "reject",
+                  "reason": [
+                    1,
+                    2
+                  ],
+                  "at": 1700000000200
+                }
+              ]
+            }
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s",
+              "budget": 2,
+              "remaining": 2,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "pass": true,
+              "exhausted": false,
+              "remaining": 0,
+              "attempts": [
+                {
+                  "n": 1,
+                  "verdict": "pass",
+                  "reason": "x",
+                  "at": 1700000000200
+                }
+              ]
+            }
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s",
+              "budget": 2,
+              "remaining": 2,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "pass": true,
+              "exhausted": false,
+              "remaining": 0,
+              "attempts": [
+                {
+                  "n": 1,
+                  "verdict": "pass",
+                  "reason": "x",
+                  "at": 1700000000200
+                }
+              ]
+            }
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s",
+              "budget": 2,
+              "remaining": 2,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "pass": false,
+              "exhausted": false,
+              "remaining": 1,
+              "attempts": [
+                {
+                  "n": 1,
+                  "verdict": "reject",
+                  "reason": "x",
+                  "at": 1700000000200
+                }
+              ]
+            }
+          },
+          {
+            "returns": 12
+          }
+        ],
+        "final": {
+          "size": 12
+        }
+      }
+    },
+    {
+      "id": "fpr_ctor_and_noop_reset",
+      "sourceTest": "test/_test_fp_retry_gate.cjs#B",
+      "description": "覆盖与 clear：同 token 有效 register 覆盖旧 pending；clear/clearAll 清条目后 pendingOf null",
+      "ctor": {},
+      "steps": [
+        {
+          "op": "register",
+          "token": "p",
+          "payload": {
+            "legId": "L1",
+            "signalId": "s1",
+            "budget": 2,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "register",
+          "token": "q",
+          "payload": {
+            "legId": "L2",
+            "signalId": "s2",
+            "budget": 1,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "register",
+          "token": "p",
+          "payload": {
+            "legId": "L3",
+            "signalId": "s3",
+            "budget": 3,
+            "nowMs": 1700000000500
+          }
+        },
+        {
+          "op": "pendingOf",
+          "token": "p"
+        },
+        {
+          "op": "clear",
+          "token": "p"
+        },
+        {
+          "op": "pendingOf",
+          "token": "p"
+        },
+        {
+          "op": "pendingOf",
+          "token": "q"
+        },
+        {
+          "op": "clearAll"
+        },
+        {
+          "op": "pendingOf",
+          "token": "q"
+        },
+        {
+          "op": "size"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "legId": "L1",
+              "signalId": "s1",
+              "budget": 2,
+              "remaining": 2,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "legId": "L2",
+              "signalId": "s2",
+              "budget": 1,
+              "remaining": 1,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "legId": "L3",
+              "signalId": "s3",
+              "budget": 3,
+              "remaining": 3,
+              "attempts": [],
+              "registeredAt": 1700000000500,
+              "lastEvalAt": 1700000000500,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "legId": "L3",
+              "signalId": "s3",
+              "budget": 3,
+              "remaining": 3,
+              "attempts": [],
+              "registeredAt": 1700000000500,
+              "lastEvalAt": 1700000000500,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": null
+          },
+          {
+            "returns": {
+              "legId": "L2",
+              "signalId": "s2",
+              "budget": 1,
+              "remaining": 1,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": null
+          },
+          {
+            "returns": 0
+          }
+        ],
+        "final": {
+          "size": 0
+        }
+      }
+    },
+    {
+      "id": "fpr_tickcheck_boundaries",
+      "sourceTest": "test/_test_fp_retry_gate.cjs#B",
+      "description": "tickCheck 纯读：重复调不更新 lastEvalAt；expired 优先于 eval（spacing 已到且超地平线 → expired）；差 1 边界",
+      "ctor": {},
+      "steps": [
+        {
+          "op": "register",
+          "token": "t",
+          "payload": {
+            "legId": "L",
+            "signalId": "s",
+            "budget": 2,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "tickCheck",
+          "token": "t",
+          "nowMs": 1700000000199
+        },
+        {
+          "op": "tickCheck",
+          "token": "t",
+          "nowMs": 1700000000200
+        },
+        {
+          "op": "tickCheck",
+          "token": "t",
+          "nowMs": 1700000000200
+        },
+        {
+          "op": "pendingOf",
+          "token": "t"
+        },
+        {
+          "op": "tickCheck",
+          "token": "t",
+          "nowMs": 1700000030000
+        },
+        {
+          "op": "tickCheck",
+          "token": "t",
+          "nowMs": 1700000030001
+        },
+        {
+          "op": "pendingOf",
+          "token": "t"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s",
+              "budget": 2,
+              "remaining": 2,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": null
+          },
+          {
+            "returns": {
+              "kind": "eval"
+            }
+          },
+          {
+            "returns": {
+              "kind": "eval"
+            }
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s",
+              "budget": 2,
+              "remaining": 2,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "kind": "eval"
+            }
+          },
+          {
+            "returns": {
+              "kind": "expired",
+              "budget": 2,
+              "attempts": []
+            }
+          },
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s",
+              "budget": 2,
+              "remaining": 2,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          }
+        ],
+        "final": {
+          "size": 1
+        }
+      }
+    },
+    {
+      "id": "fpr_note_skip_and_exhaust",
+      "sourceTest": "test/_test_fp_retry_gate.cjs#E",
+      "description": "noteSkip 只在 pending 生命周期内；耗尽（remaining 恰 1→0）自动清 pending；后续 recordResult/tickCheck null",
+      "ctor": {},
+      "steps": [
+        {
+          "op": "register",
+          "token": "x",
+          "payload": {
+            "legId": "L",
+            "signalId": "s",
+            "budget": 1,
+            "nowMs": 1700000000000
+          }
+        },
+        {
+          "op": "noteSkip",
+          "token": "x"
+        },
+        {
+          "op": "recordResult",
+          "token": "x",
+          "pass": false,
+          "reason": "r",
+          "nowMs": 1700000000200
+        },
+        {
+          "op": "pendingOf",
+          "token": "x"
+        },
+        {
+          "op": "recordResult",
+          "token": "x",
+          "pass": false,
+          "reason": "r",
+          "nowMs": 1700000000400
+        },
+        {
+          "op": "tickCheck",
+          "token": "x",
+          "nowMs": 1700000000600
+        },
+        {
+          "op": "size"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "legId": "L",
+              "signalId": "s",
+              "budget": 1,
+              "remaining": 1,
+              "attempts": [],
+              "registeredAt": 1700000000000,
+              "lastEvalAt": 1700000000000,
+              "strategyName": null,
+              "skips": 0
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "pass": false,
+              "exhausted": true,
+              "remaining": 0,
+              "attempts": [
+                {
+                  "n": 1,
+                  "verdict": "reject",
+                  "reason": "r",
+                  "at": 1700000000200
+                }
+              ]
+            }
+          },
+          {
+            "returns": null
+          },
+          {
+            "returns": null
+          },
+          {
+            "returns": null
+          },
+          {
+            "returns": 0
+          }
+        ],
+        "final": {
+          "size": 0
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,1031 @@
+{
+  "schemaVersion": 1,
+  "file": "replay-yield.json",
+  "module": "richer-core.replay-yield",
+  "jsModule": "src/trading-engine/core/replay-yield.js",
+  "baselineCommit": "093732b3",
+  "fixtures": [
+    {
+      "id": "ry_default_constant",
+      "sourceTest": "test/_test_replay_yield.cjs#B5",
+      "description": "REPLAY_YIELD_SLICE_MS 常量 = 8",
+      "op": "REPLAY_YIELD_SLICE_MS",
+      "input": {},
+      "expected": 8
+    },
+    {
+      "id": "ry_validation_default",
+      "sourceTest": "test/_test_replay_yield.cjs#B5",
+      "description": "createReplayYielder 合法构造：缺省 opts → sliceMs 8",
+      "op": "createReplayYielder",
+      "input": {},
+      "expected": {
+        "sliceMs": 8,
+        "yields": 0,
+        "maxGapMs": 0
+      }
+    },
+    {
+      "id": "ry_validation_empty_obj",
+      "sourceTest": "test/_test_replay_yield.cjs#B5",
+      "description": "createReplayYielder 合法构造：{} → sliceMs 8",
+      "op": "createReplayYielder",
+      "ctor": {},
+      "input": {},
+      "expected": {
+        "sliceMs": 8,
+        "yields": 0,
+        "maxGapMs": 0
+      }
+    },
+    {
+      "id": "ry_validation_undefined_slice",
+      "sourceTest": "test/_test_replay_yield.cjs#B5",
+      "description": "createReplayYielder 合法构造：sliceMs undefined → 默认 8",
+      "op": "createReplayYielder",
+      "ctor": {
+        "sliceMs": {
+          "$jsUndefined": true
+        }
+      },
+      "input": {},
+      "expected": {
+        "sliceMs": 8,
+        "yields": 0,
+        "maxGapMs": 0
+      }
+    },
+    {
+      "id": "ry_validation_fraction",
+      "sourceTest": "test/_test_replay_yield.cjs#B5",
+      "description": "createReplayYielder 合法构造：合法小数 sliceMs 2.5",
+      "op": "createReplayYielder",
+      "ctor": {
+        "sliceMs": 2.5
+      },
+      "input": {},
+      "expected": {
+        "sliceMs": 2.5,
+        "yields": 0,
+        "maxGapMs": 0
+      }
+    },
+    {
+      "id": "ry_validation_invalid_0",
+      "sourceTest": "test/_test_replay_yield.cjs#B5",
+      "description": "createReplayYielder 非法 sliceMs=0 → throw 逐字 message",
+      "op": "createReplayYielder",
+      "ctor": {
+        "sliceMs": 0
+      },
+      "input": {},
+      "expected": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "createReplayYielder: sliceMs 须为正数（收到 0）"
+        }
+      }
+    },
+    {
+      "id": "ry_validation_invalid_neg1",
+      "sourceTest": "test/_test_replay_yield.cjs#B5",
+      "description": "createReplayYielder 非法 sliceMs=-1 → throw 逐字 message",
+      "op": "createReplayYielder",
+      "ctor": {
+        "sliceMs": -1
+      },
+      "input": {},
+      "expected": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "createReplayYielder: sliceMs 须为正数（收到 -1）"
+        }
+      }
+    },
+    {
+      "id": "ry_validation_invalid_nan",
+      "sourceTest": "test/_test_replay_yield.cjs#B5",
+      "description": "createReplayYielder 非法 sliceMs=NaN → throw 逐字 message",
+      "op": "createReplayYielder",
+      "ctor": {
+        "sliceMs": {
+          "$jsNumber": "NaN"
+        }
+      },
+      "input": {},
+      "expected": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "createReplayYielder: sliceMs 须为正数（收到 NaN）"
+        }
+      }
+    },
+    {
+      "id": "ry_validation_invalid_inf",
+      "sourceTest": "test/_test_replay_yield.cjs#B5",
+      "description": "createReplayYielder 非法 sliceMs=Infinity → throw 逐字 message",
+      "op": "createReplayYielder",
+      "ctor": {
+        "sliceMs": {
+          "$jsNumber": "Infinity"
+        }
+      },
+      "input": {},
+      "expected": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "createReplayYielder: sliceMs 须为正数（收到 Infinity）"
+        }
+      }
+    },
+    {
+      "id": "ry_validation_invalid_str8",
+      "sourceTest": "test/_test_replay_yield.cjs#B5",
+      "description": "createReplayYielder 非法 sliceMs='8'（字符串） → throw 逐字 message",
+      "op": "createReplayYielder",
+      "ctor": {
+        "sliceMs": "8"
+      },
+      "input": {},
+      "expected": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "createReplayYielder: sliceMs 须为正数（收到 8）"
+        }
+      }
+    },
+    {
+      "id": "ry_validation_invalid_null",
+      "sourceTest": "test/_test_replay_yield.cjs#B5",
+      "description": "createReplayYielder 非法 sliceMs=null → throw 逐字 message",
+      "op": "createReplayYielder",
+      "ctor": {
+        "sliceMs": null
+      },
+      "input": {},
+      "expected": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "createReplayYielder: sliceMs 须为正数（收到 null）"
+        }
+      }
+    },
+    {
+      "id": "ry_slice_sequence_B1_B3",
+      "sourceTest": "test/_test_replay_yield.cjs#B1-B3",
+      "description": "首 tick 恒让出（gap 0）；片内 +0/+7 不调度；恰 +8 让出 gap=8；stats 逐步",
+      "ctor": {
+        "sliceMs": 8
+      },
+      "steps": [
+        {
+          "op": "tick",
+          "nowMs": 1000
+        },
+        {
+          "op": "stats"
+        },
+        {
+          "op": "complete",
+          "gapMs": 0,
+          "completionNowMs": 1000
+        },
+        {
+          "op": "stats",
+          "capture": "stats"
+        },
+        {
+          "op": "tick",
+          "nowMs": 1000
+        },
+        {
+          "op": "tick",
+          "nowMs": 1007
+        },
+        {
+          "op": "tick",
+          "nowMs": 1008
+        },
+        {
+          "op": "complete",
+          "gapMs": 8,
+          "completionNowMs": 1008
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "pending": true,
+              "gapMs": 0
+            }
+          },
+          {
+            "returns": {
+              "sliceMs": 8,
+              "yields": 0,
+              "maxGapMs": 0
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "sliceMs": 8,
+              "yields": 1,
+              "maxGapMs": 0
+            },
+            "snapshot": {
+              "sliceMs": 8,
+              "yields": 1,
+              "maxGapMs": 0
+            }
+          },
+          {
+            "returns": {
+              "pending": false
+            }
+          },
+          {
+            "returns": {
+              "pending": false
+            }
+          },
+          {
+            "returns": {
+              "pending": true,
+              "gapMs": 8
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "sliceMs": 8,
+              "yields": 2,
+              "maxGapMs": 8
+            }
+          }
+        ],
+        "final": {
+          "stats": {
+            "sliceMs": 8,
+            "yields": 2,
+            "maxGapMs": 8
+          }
+        }
+      }
+    },
+    {
+      "id": "ry_request_vs_completion_B4",
+      "sourceTest": "test/_test_replay_yield.cjs#B4",
+      "description": "gap 取请求时刻、片起点取完成时刻：1028 请求 gap=20，完成于 1400 → 1407 未到片、1408 到片",
+      "ctor": {
+        "sliceMs": 8
+      },
+      "steps": [
+        {
+          "op": "tick",
+          "nowMs": 1000
+        },
+        {
+          "op": "complete",
+          "gapMs": 0,
+          "completionNowMs": 1000
+        },
+        {
+          "op": "tick",
+          "nowMs": 1008
+        },
+        {
+          "op": "complete",
+          "gapMs": 8,
+          "completionNowMs": 1008
+        },
+        {
+          "op": "tick",
+          "nowMs": 1015
+        },
+        {
+          "op": "tick",
+          "nowMs": 1028
+        },
+        {
+          "op": "complete",
+          "gapMs": 20,
+          "completionNowMs": 1400
+        },
+        {
+          "op": "stats"
+        },
+        {
+          "op": "tick",
+          "nowMs": 1407
+        },
+        {
+          "op": "tick",
+          "nowMs": 1408
+        },
+        {
+          "op": "complete",
+          "gapMs": 8,
+          "completionNowMs": 1408
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "pending": true,
+              "gapMs": 0
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "pending": true,
+              "gapMs": 8
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "pending": false
+            }
+          },
+          {
+            "returns": {
+              "pending": true,
+              "gapMs": 20
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "sliceMs": 8,
+              "yields": 3,
+              "maxGapMs": 20
+            }
+          },
+          {
+            "returns": {
+              "pending": false
+            }
+          },
+          {
+            "returns": {
+              "pending": true,
+              "gapMs": 8
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "sliceMs": 8,
+              "yields": 4,
+              "maxGapMs": 20
+            }
+          }
+        ],
+        "final": {
+          "stats": {
+            "sliceMs": 8,
+            "yields": 4,
+            "maxGapMs": 20
+          }
+        }
+      }
+    },
+    {
+      "id": "ry_clock_regress",
+      "sourceTest": "test/_test_replay_yield.cjs#B4",
+      "description": "时钟回拨（t < lastYieldMs）：返回 undefined 不抛，maxGap 不变",
+      "ctor": {
+        "sliceMs": 8
+      },
+      "steps": [
+        {
+          "op": "tick",
+          "nowMs": 1000
+        },
+        {
+          "op": "complete",
+          "gapMs": 0,
+          "completionNowMs": 1000
+        },
+        {
+          "op": "tick",
+          "nowMs": 1008
+        },
+        {
+          "op": "complete",
+          "gapMs": 8,
+          "completionNowMs": 1008
+        },
+        {
+          "op": "tick",
+          "nowMs": 500
+        },
+        {
+          "op": "tick",
+          "nowMs": 1007
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "pending": true,
+              "gapMs": 0
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "pending": true,
+              "gapMs": 8
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "pending": false
+            }
+          },
+          {
+            "returns": {
+              "pending": false
+            }
+          },
+          {
+            "returns": {
+              "sliceMs": 8,
+              "yields": 2,
+              "maxGapMs": 8
+            }
+          }
+        ],
+        "final": {
+          "stats": {
+            "sliceMs": 8,
+            "yields": 2,
+            "maxGapMs": 8
+          }
+        }
+      }
+    },
+    {
+      "id": "ry_fake_scheduler_protocol",
+      "sourceTest": "test/_test_replay_yield.cjs#B1-B3",
+      "description": "假调度器两阶段协议：tick 只调度（yields 不变）、complete 执行回调（yields++/maxGap）",
+      "ctor": {
+        "sliceMs": 8
+      },
+      "steps": [
+        {
+          "op": "tick",
+          "nowMs": 1000
+        },
+        {
+          "op": "stats"
+        },
+        {
+          "op": "complete",
+          "gapMs": 0,
+          "completionNowMs": 1000
+        },
+        {
+          "op": "stats"
+        },
+        {
+          "op": "tick",
+          "nowMs": 1008
+        },
+        {
+          "op": "stats"
+        },
+        {
+          "op": "complete",
+          "gapMs": 8,
+          "completionNowMs": 1008
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "pending": true,
+              "gapMs": 0
+            }
+          },
+          {
+            "returns": {
+              "sliceMs": 8,
+              "yields": 0,
+              "maxGapMs": 0
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "sliceMs": 8,
+              "yields": 1,
+              "maxGapMs": 0
+            }
+          },
+          {
+            "returns": {
+              "pending": true,
+              "gapMs": 8
+            }
+          },
+          {
+            "returns": {
+              "sliceMs": 8,
+              "yields": 1,
+              "maxGapMs": 0
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "sliceMs": 8,
+              "yields": 2,
+              "maxGapMs": 8
+            }
+          }
+        ],
+        "final": {
+          "stats": {
+            "sliceMs": 8,
+            "yields": 2,
+            "maxGapMs": 8
+          }
+        }
+      }
+    },
+    {
+      "id": "ry_boundaries_extra_slice_fraction",
+      "sourceTest": "test/_test_replay_yield.cjs#B2-B4",
+      "description": "sliceMs=2.5：diff 2<2.5 不调度；diff 2.5 恰到片调度 gap=2.5",
+      "ctor": {
+        "sliceMs": 2.5
+      },
+      "steps": [
+        {
+          "op": "tick",
+          "nowMs": 1000
+        },
+        {
+          "op": "complete",
+          "gapMs": 0,
+          "completionNowMs": 1000
+        },
+        {
+          "op": "tick",
+          "nowMs": 1002
+        },
+        {
+          "op": "tick",
+          "nowMs": 1002.5
+        },
+        {
+          "op": "complete",
+          "gapMs": 2.5,
+          "completionNowMs": 1002.5
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "pending": true,
+              "gapMs": 0
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "pending": false
+            }
+          },
+          {
+            "returns": {
+              "pending": true,
+              "gapMs": 2.5
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "sliceMs": 2.5,
+              "yields": 2,
+              "maxGapMs": 2.5
+            }
+          }
+        ],
+        "final": {
+          "stats": {
+            "sliceMs": 2.5,
+            "yields": 2,
+            "maxGapMs": 2.5
+          }
+        }
+      }
+    },
+    {
+      "id": "ry_boundaries_extra_completion_regress",
+      "sourceTest": "test/_test_replay_yield.cjs#B4",
+      "description": "完成时刻早于请求时刻：片起点=完成时刻 900（回拨），907 未到片、908 到片",
+      "ctor": {
+        "sliceMs": 8
+      },
+      "steps": [
+        {
+          "op": "tick",
+          "nowMs": 1000
+        },
+        {
+          "op": "complete",
+          "gapMs": 0,
+          "completionNowMs": 900
+        },
+        {
+          "op": "stats"
+        },
+        {
+          "op": "tick",
+          "nowMs": 907
+        },
+        {
+          "op": "tick",
+          "nowMs": 908
+        },
+        {
+          "op": "complete",
+          "gapMs": 8,
+          "completionNowMs": 908
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "pending": true,
+              "gapMs": 0
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "sliceMs": 8,
+              "yields": 1,
+              "maxGapMs": 0
+            }
+          },
+          {
+            "returns": {
+              "pending": false
+            }
+          },
+          {
+            "returns": {
+              "pending": true,
+              "gapMs": 8
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "sliceMs": 8,
+              "yields": 2,
+              "maxGapMs": 8
+            }
+          }
+        ],
+        "final": {
+          "stats": {
+            "sliceMs": 8,
+            "yields": 2,
+            "maxGapMs": 8
+          }
+        }
+      }
+    },
+    {
+      "id": "ry_boundaries_extra_first_tick_nan",
+      "sourceTest": "test/_test_replay_yield.cjs#B1",
+      "description": "非生产域 quirk：首 tick 永不看 now（now=NaN 仍调度 gap 0）；完成时刻 NaN → lastYieldMs=NaN；下一 tick NaN 比较 false 仍调度 gap=NaN（maxGap 不更新）",
+      "ctor": {
+        "sliceMs": 8
+      },
+      "steps": [
+        {
+          "op": "tick",
+          "nowMs": {
+            "$jsNumber": "NaN"
+          }
+        },
+        {
+          "op": "complete",
+          "gapMs": 0,
+          "completionNowMs": {
+            "$jsNumber": "NaN"
+          }
+        },
+        {
+          "op": "stats"
+        },
+        {
+          "op": "tick",
+          "nowMs": 100
+        },
+        {
+          "op": "complete",
+          "gapMs": {
+            "$jsNumber": "NaN"
+          },
+          "completionNowMs": 100
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "pending": true,
+              "gapMs": 0
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "sliceMs": 8,
+              "yields": 1,
+              "maxGapMs": 0
+            }
+          },
+          {
+            "returns": {
+              "pending": true,
+              "gapMs": {
+                "$jsNumber": "NaN"
+              }
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "sliceMs": 8,
+              "yields": 2,
+              "maxGapMs": 0
+            }
+          }
+        ],
+        "final": {
+          "stats": {
+            "sliceMs": 8,
+            "yields": 2,
+            "maxGapMs": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "ry_boundaries_extra_infinity",
+      "sourceTest": "test/_test_replay_yield.cjs#B4",
+      "description": "非生产域 quirk：now=-Infinity 首 tick 调度；完成后 lastYield=-Infinity，下一 tick 0 差 Infinity 调度 gap=Infinity → maxGapMs=Infinity",
+      "ctor": {
+        "sliceMs": 8
+      },
+      "steps": [
+        {
+          "op": "tick",
+          "nowMs": {
+            "$jsNumber": "-Infinity"
+          }
+        },
+        {
+          "op": "complete",
+          "gapMs": 0,
+          "completionNowMs": {
+            "$jsNumber": "-Infinity"
+          }
+        },
+        {
+          "op": "stats"
+        },
+        {
+          "op": "tick",
+          "nowMs": 0
+        },
+        {
+          "op": "complete",
+          "gapMs": {
+            "$jsNumber": "Infinity"
+          },
+          "completionNowMs": 0
+        },
+        {
+          "op": "stats"
+        }
+      ],
+      "expected": {
+        "transcript": [
+          {
+            "returns": {
+              "pending": true,
+              "gapMs": 0
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "sliceMs": 8,
+              "yields": 1,
+              "maxGapMs": 0
+            }
+          },
+          {
+            "returns": {
+              "pending": true,
+              "gapMs": {
+                "$jsNumber": "Infinity"
+              }
+            }
+          },
+          {
+            "returns": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "returns": {
+              "sliceMs": 8,
+              "yields": 2,
+              "maxGapMs": {
+                "$jsNumber": "Infinity"
+              }
+            }
+          }
+        ],
+        "final": {
+          "stats": {
+            "sliceMs": 8,
+            "yields": 2,
+            "maxGapMs": {
+              "$jsNumber": "Infinity"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "ry_no_yield_decision_neutral_C2",
+      "sourceTest": "test/_test_replay_yield.cjs#C2",
+      "description": "决策中性 C2 确定性模拟（4000 tick×37ms，eval 每 50 tick 一次）：开/关让出处理日志逐位相同；虚拟时钟不变；观测 yields/maxGap 仅由注入时钟决定",
+      "op": "decisionNeutralC2",
+      "input": {
+        "count": 4000,
+        "startTs": 1700000000000,
+        "stepMs": 37,
+        "sliceMs": 1,
+        "evalMod": 50,
+        "evalResidue": 37
+      },
+      "expected": {
+        "neutral": true,
+        "logLength": 4080,
+        "evalCount": 80,
+        "firstLog": "tick@1700000000000",
+        "lastLog": "tick@1700000147963",
+        "lastVirtualNow": 1700000147963,
+        "offStats": {
+          "sliceMs": 1,
+          "yields": 0,
+          "maxGapMs": 0
+        },
+        "onStats": {
+          "sliceMs": 1,
+          "yields": 4000,
+          "maxGapMs": 37
+        }
+      }
+    },
+    {
+      "id": "ry_log_format",
+      "sourceTest": "test/_test_replay_yield.cjs#D4",
+      "description": "收尾日志字符串格式（模板取自 BacktestEngine 源码）：事件循环让出=3次(最长占用20ms)",
+      "op": "logFormat",
+      "input": {
+        "yields": 3,
+        "maxGapMs": 20
+      },
+      "expected": "事件循环让出=3次(最长占用20ms)"
+    },
+    {
+      "id": "ry_stats_fresh_object",
+      "sourceTest": "test/_test_replay_yield.cjs#B4",
+      "description": "stats() 每次返回新对象：外部改第一次返回值不影响第二次（jsOnly 引用语义断言）",
+      "op": "statsFresh",
+      "jsOnly": true,
+      "input": {
+        "sliceMs": 8
+      },
+      "expected": {
+        "fresh": true,
+        "stats": {
+          "sliceMs": 8,
+          "yields": 0,
+          "maxGapMs": 0
+        }
+      }
+    }
+  ]
+}

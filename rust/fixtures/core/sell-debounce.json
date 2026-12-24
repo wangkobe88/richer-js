@@ -1,0 +1,3790 @@
+{
+  "schemaVersion": 1,
+  "file": "sell-debounce.json",
+  "module": "richer-core.sell-debounce",
+  "jsModule": "src/trading-engine/core/sell-debounce.js",
+  "baselineCommit": "093732b3",
+  "fixtures": [
+    {
+      "id": "sell_debounce_retired_keys_constant",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B13",
+      "description": "RETIRED_WS_SELL_DEBOUNCE_KEYS 常量顺序",
+      "op": "RETIRED_WS_SELL_DEBOUNCE_KEYS",
+      "input": {},
+      "expected": [
+        "sellDebounceMs",
+        "sellDebounceMinTicks",
+        "sellDebounceMaxWaitMs"
+      ]
+    },
+    {
+      "id": "sell_debounce_retired_keys_all",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B13",
+      "description": "退役键探测：全键+杂键（只看 hasOwnProperty，值无关，固定顺序）",
+      "op": "retiredSellDebounceKeys",
+      "input": {
+        "wsSection": {
+          "sellDebounceMs": 3500,
+          "foo": 1,
+          "sellDebounceMinTicks": 5,
+          "sellDebounceMaxWaitMs": 1
+        }
+      },
+      "expected": [
+        "sellDebounceMs",
+        "sellDebounceMinTicks",
+        "sellDebounceMaxWaitMs"
+      ]
+    },
+    {
+      "id": "sell_debounce_retired_keys_suffix",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B13",
+      "description": "退役键探测：仅后缀键（只看 hasOwnProperty，值无关，固定顺序）",
+      "op": "retiredSellDebounceKeys",
+      "input": {
+        "wsSection": {
+          "sellDebounceMinTicks": 5
+        }
+      },
+      "expected": [
+        "sellDebounceMinTicks"
+      ]
+    },
+    {
+      "id": "sell_debounce_retired_keys_empty",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B13",
+      "description": "退役键探测：空对象（只看 hasOwnProperty，值无关，固定顺序）",
+      "op": "retiredSellDebounceKeys",
+      "input": {
+        "wsSection": {}
+      },
+      "expected": []
+    },
+    {
+      "id": "sell_debounce_retired_keys_null",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B13",
+      "description": "退役键探测：null（只看 hasOwnProperty，值无关，固定顺序）",
+      "op": "retiredSellDebounceKeys",
+      "input": {
+        "wsSection": null
+      },
+      "expected": []
+    },
+    {
+      "id": "sell_debounce_retired_keys_string",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B13",
+      "description": "退役键探测：字符串（只看 hasOwnProperty，值无关，固定顺序）",
+      "op": "retiredSellDebounceKeys",
+      "input": {
+        "wsSection": "x"
+      },
+      "expected": []
+    },
+    {
+      "id": "sell_debounce_retired_keys_array",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B13",
+      "description": "退役键探测：数组按对象处理（只看 hasOwnProperty，值无关，固定顺序）",
+      "op": "retiredSellDebounceKeys",
+      "input": {
+        "wsSection": [
+          1,
+          2
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "sell_debounce_retired_keys_null_value",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B13",
+      "description": "退役键探测：键值 null 仍在场（只看 hasOwnProperty，值无关，固定顺序）",
+      "op": "retiredSellDebounceKeys",
+      "input": {
+        "wsSection": {
+          "sellDebounceMaxWaitMs": null
+        }
+      },
+      "expected": [
+        "sellDebounceMaxWaitMs"
+      ]
+    },
+    {
+      "id": "sell_debounce_retired_keys_empty_string_value",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B13",
+      "description": "退役键探测：键值空串仍在场（只看 hasOwnProperty，值无关，固定顺序）",
+      "op": "retiredSellDebounceKeys",
+      "input": {
+        "wsSection": {
+          "sellDebounceMs": ""
+        }
+      },
+      "expected": [
+        "sellDebounceMs"
+      ]
+    },
+    {
+      "id": "sell_debounce_retired_keys_undefined_value",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B13",
+      "description": "退役键探测：键值 undefined 仍在场（自有键）（只看 hasOwnProperty，值无关，固定顺序）",
+      "op": "retiredSellDebounceKeys",
+      "input": {
+        "wsSection": {
+          "sellDebounceMs": {
+            "$jsUndefined": true
+          },
+          "sellDebounceMaxWaitMs": 0
+        }
+      },
+      "expected": [
+        "sellDebounceMs",
+        "sellDebounceMaxWaitMs"
+      ]
+    },
+    {
+      "id": "sell_debounce_ctor_params_real",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B12",
+      "description": "sellDebouncerCtorParams 中性占位（mode=real 原样透传；onFire 原样透传为 js-only 断言：cp.onFire === input fn）",
+      "op": "sellDebouncerCtorParams",
+      "jsOnly": [
+        "onFire===input"
+      ],
+      "input": {
+        "mode": "real"
+      },
+      "expected": {
+        "debounceMs": 0,
+        "minTicks": 0,
+        "maxWaitMs": 120000,
+        "mode": "real"
+      }
+    },
+    {
+      "id": "sell_debounce_ctor_params_virtual",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B12",
+      "description": "sellDebouncerCtorParams 中性占位（mode=virtual 原样透传；onFire 原样透传为 js-only 断言：cp.onFire === input fn）",
+      "op": "sellDebouncerCtorParams",
+      "jsOnly": [
+        "onFire===input"
+      ],
+      "input": {
+        "mode": "virtual"
+      },
+      "expected": {
+        "debounceMs": 0,
+        "minTicks": 0,
+        "maxWaitMs": 120000,
+        "mode": "virtual"
+      }
+    },
+    {
+      "id": "sell_debounce_ctor_params_arbitrary",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B12",
+      "description": "sellDebouncerCtorParams 中性占位（mode=weird 原样透传；onFire 原样透传为 js-only 断言：cp.onFire === input fn）",
+      "op": "sellDebouncerCtorParams",
+      "jsOnly": [
+        "onFire===input"
+      ],
+      "input": {
+        "mode": "weird"
+      },
+      "expected": {
+        "debounceMs": 0,
+        "minTicks": 0,
+        "maxWaitMs": 120000,
+        "mode": "weird"
+      }
+    },
+    {
+      "id": "sell_debounce_bypass_trace",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B4",
+      "description": "立即卖留痕 {mode:\"bypass\"}",
+      "op": "sellDebounceBypassTrace",
+      "input": {},
+      "expected": {
+        "mode": "bypass"
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_bypass",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B1",
+      "description": "旁路腿 → {immediate:true, params:null, typeKey:null}",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s1",
+          "action": "sell",
+          "bypassDebounce": true,
+          "sellDebounce": null
+        }
+      },
+      "expected": {
+        "immediate": true,
+        "params": null,
+        "typeKey": null
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_bypass_with_bytype",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B16",
+      "description": "旁路腿即便带覆盖表仍 immediate（typeKey 恒 null）",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s1",
+          "action": "sell",
+          "bypassDebounce": true,
+          "sellDebounce": null,
+          "sellDebounceByType": {
+            "mid_cap": {
+              "debounceMs": 8000,
+              "minTicks": 5,
+              "maxWaitMs": 60000
+            }
+          }
+        },
+        "typeKey": "mid_cap"
+      },
+      "expected": {
+        "immediate": true,
+        "params": null,
+        "typeKey": null
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_window",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B2",
+      "description": "确认窗腿 → 三键副本 {debounceMs,minTicks,maxWaitMs}，typeKey null",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s2",
+          "action": "sell",
+          "bypassDebounce": false,
+          "sellDebounce": {
+            "debounceMs": 3500,
+            "minTicks": 5,
+            "maxWaitMs": 120000
+          }
+        }
+      },
+      "expected": {
+        "immediate": false,
+        "params": {
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000
+        },
+        "typeKey": null
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_window_typekey_null",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B15",
+      "description": "typeKey=null → 不做覆盖查找，基础三键 typeKey=null",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s2",
+          "action": "sell",
+          "bypassDebounce": false,
+          "sellDebounce": {
+            "debounceMs": 3500,
+            "minTicks": 5,
+            "maxWaitMs": 120000
+          },
+          "sellDebounceByType": {
+            "low_cap": {
+              "debounceMs": 1000,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            }
+          }
+        },
+        "typeKey": null
+      },
+      "expected": {
+        "immediate": false,
+        "params": {
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000
+        },
+        "typeKey": null
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_window_typekey_empty",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B15",
+      "description": "typeKey=''（falsy）→ 不查覆盖表，基础窗 typeKey null",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s2",
+          "action": "sell",
+          "bypassDebounce": false,
+          "sellDebounce": {
+            "debounceMs": 3500,
+            "minTicks": 5,
+            "maxWaitMs": 120000
+          },
+          "sellDebounceByType": {
+            "": {
+              "debounceMs": 1000,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            }
+          }
+        },
+        "typeKey": ""
+      },
+      "expected": {
+        "immediate": false,
+        "params": {
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000
+        },
+        "typeKey": null
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_window_no_range_check",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B2",
+      "description": "resolveSellLegDebounce 只读不验：debounceMs=999999 / minTicks=1.5 形状合法即放行（装载校验才拒启）",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s_nr",
+          "action": "sell",
+          "bypassDebounce": false,
+          "sellDebounce": {
+            "debounceMs": 999999,
+            "minTicks": 1.5,
+            "maxWaitMs": 1000
+          }
+        }
+      },
+      "expected": {
+        "immediate": false,
+        "params": {
+          "debounceMs": 999999,
+          "minTicks": 1.5,
+          "maxWaitMs": 1000
+        },
+        "typeKey": null
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_invalid_no_config",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B3",
+      "description": "非法卖腿配置不兜底 → throw：无任何配置（逐字 message 含 id/JSON 段）",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s3",
+          "action": "sell"
+        }
+      },
+      "expected": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "卖腿[s3] 去抖配置非法（T263：卖腿去抖是卖出策略的一部分——须 bypassDebounce:true 立即卖，或 sellDebounce 三键齐全 {debounceMs>0,minTicks,maxWaitMs} 确认窗；引擎级缺省已退役）: {}"
+        }
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_invalid_partial",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B3",
+      "description": "非法卖腿配置不兜底 → throw：部分段（逐字 message 含 id/JSON 段）",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s4",
+          "action": "sell",
+          "sellDebounce": {
+            "minTicks": 8
+          }
+        }
+      },
+      "expected": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "卖腿[s4] 去抖配置非法（T263：卖腿去抖是卖出策略的一部分——须 bypassDebounce:true 立即卖，或 sellDebounce 三键齐全 {debounceMs>0,minTicks,maxWaitMs} 确认窗；引擎级缺省已退役）: {\"sellDebounce\":{\"minTicks\":8}}"
+        }
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_invalid_debounce_zero",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B3",
+      "description": "非法卖腿配置不兜底 → throw：debounceMs=0（逐字 message 含 id/JSON 段）",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s5",
+          "action": "sell",
+          "sellDebounce": {
+            "debounceMs": 0,
+            "minTicks": 0,
+            "maxWaitMs": 120000
+          }
+        }
+      },
+      "expected": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "卖腿[s5] 去抖配置非法（T263：卖腿去抖是卖出策略的一部分——须 bypassDebounce:true 立即卖，或 sellDebounce 三键齐全 {debounceMs>0,minTicks,maxWaitMs} 确认窗；引擎级缺省已退役）: {\"sellDebounce\":{\"debounceMs\":0,\"minTicks\":0,\"maxWaitMs\":120000}}"
+        }
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_invalid_bypass_string",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B3",
+      "description": "非法卖腿配置不兜底 → throw：bypassDebounce:'true' 非严格 true（逐字 message 含 id/JSON 段）",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s6",
+          "action": "sell",
+          "bypassDebounce": "true"
+        }
+      },
+      "expected": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "卖腿[s6] 去抖配置非法（T263：卖腿去抖是卖出策略的一部分——须 bypassDebounce:true 立即卖，或 sellDebounce 三键齐全 {debounceMs>0,minTicks,maxWaitMs} 确认窗；引擎级缺省已退役）: {\"bypassDebounce\":\"true\"}"
+        }
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_invalid_bypass_one",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B3",
+      "description": "非法卖腿配置不兜底 → throw：bypassDebounce:1（逐字 message 含 id/JSON 段）",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s6b",
+          "action": "sell",
+          "bypassDebounce": 1
+        }
+      },
+      "expected": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "卖腿[s6b] 去抖配置非法（T263：卖腿去抖是卖出策略的一部分——须 bypassDebounce:true 立即卖，或 sellDebounce 三键齐全 {debounceMs>0,minTicks,maxWaitMs} 确认窗；引擎级缺省已退役）: {\"bypassDebounce\":1}"
+        }
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_invalid_null_strategy",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B3",
+      "description": "非法卖腿配置不兜底 → throw：strategy=null（逐字 message 含 id/JSON 段）",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": null
+      },
+      "expected": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "卖腿[?] 去抖配置非法（T263：卖腿去抖是卖出策略的一部分——须 bypassDebounce:true 立即卖，或 sellDebounce 三键齐全 {debounceMs>0,minTicks,maxWaitMs} 确认窗；引擎级缺省已退役）: {\"sellDebounce\":null}"
+        }
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_invalid_empty_object",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B3",
+      "description": "非法卖腿配置不兜底 → throw：strategy={}（id 缺失文案 ?，sellDebounce undefined）（逐字 message 含 id/JSON 段）",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {}
+      },
+      "expected": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "卖腿[undefined] 去抖配置非法（T263：卖腿去抖是卖出策略的一部分——须 bypassDebounce:true 立即卖，或 sellDebounce 三键齐全 {debounceMs>0,minTicks,maxWaitMs} 确认窗；引擎级缺省已退役）: {}"
+        }
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_invalid_sellDebounce_null",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B3",
+      "description": "非法卖腿配置不兜底 → throw：sellDebounce:null（逐字 message 含 id/JSON 段）",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s7",
+          "action": "sell",
+          "sellDebounce": null
+        }
+      },
+      "expected": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "卖腿[s7] 去抖配置非法（T263：卖腿去抖是卖出策略的一部分——须 bypassDebounce:true 立即卖，或 sellDebounce 三键齐全 {debounceMs>0,minTicks,maxWaitMs} 确认窗；引擎级缺省已退役）: {\"sellDebounce\":null}"
+        }
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_invalid_sellDebounce_empty_obj",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B3",
+      "description": "非法卖腿配置不兜底 → throw：sellDebounce:{}（逐字 message 含 id/JSON 段）",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s8",
+          "action": "sell",
+          "sellDebounce": {}
+        }
+      },
+      "expected": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "卖腿[s8] 去抖配置非法（T263：卖腿去抖是卖出策略的一部分——须 bypassDebounce:true 立即卖，或 sellDebounce 三键齐全 {debounceMs>0,minTicks,maxWaitMs} 确认窗；引擎级缺省已退役）: {\"sellDebounce\":{}}"
+        }
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_invalid_sellDebounce_string",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B3",
+      "description": "非法卖腿配置不兜底 → throw：sellDebounce:'x'（逐字 message 含 id/JSON 段）",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s9",
+          "action": "sell",
+          "sellDebounce": "x"
+        }
+      },
+      "expected": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "卖腿[s9] 去抖配置非法（T263：卖腿去抖是卖出策略的一部分——须 bypassDebounce:true 立即卖，或 sellDebounce 三键齐全 {debounceMs>0,minTicks,maxWaitMs} 确认窗；引擎级缺省已退役）: {\"sellDebounce\":\"x\"}"
+        }
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_invalid_sellDebounce_array",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B3",
+      "description": "非法卖腿配置不兜底 → throw：sellDebounce:[]（数组非窗口参数）（逐字 message 含 id/JSON 段）",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s10",
+          "action": "sell",
+          "sellDebounce": []
+        }
+      },
+      "expected": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "卖腿[s10] 去抖配置非法（T263：卖腿去抖是卖出策略的一部分——须 bypassDebounce:true 立即卖，或 sellDebounce 三键齐全 {debounceMs>0,minTicks,maxWaitMs} 确认窗；引擎级缺省已退役）: {\"sellDebounce\":[]}"
+        }
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_invalid_missing_keys",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B3",
+      "description": "非法卖腿配置不兜底 → throw：sellDebounce 缺 minTicks/maxWaitMs（逐字 message 含 id/JSON 段）",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s11",
+          "action": "sell",
+          "sellDebounce": {
+            "debounceMs": 100
+          }
+        }
+      },
+      "expected": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "卖腿[s11] 去抖配置非法（T263：卖腿去抖是卖出策略的一部分——须 bypassDebounce:true 立即卖，或 sellDebounce 三键齐全 {debounceMs>0,minTicks,maxWaitMs} 确认窗；引擎级缺省已退役）: {\"sellDebounce\":{\"debounceMs\":100}}"
+        }
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_invalid_string_numbers",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B3",
+      "description": "非法卖腿配置不兜底 → throw：字符串数字不认（Number.isFinite）（逐字 message 含 id/JSON 段）",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s12",
+          "action": "sell",
+          "sellDebounce": {
+            "debounceMs": "3500",
+            "minTicks": "5",
+            "maxWaitMs": "120000"
+          }
+        }
+      },
+      "expected": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "卖腿[s12] 去抖配置非法（T263：卖腿去抖是卖出策略的一部分——须 bypassDebounce:true 立即卖，或 sellDebounce 三键齐全 {debounceMs>0,minTicks,maxWaitMs} 确认窗；引擎级缺省已退役）: {\"sellDebounce\":{\"debounceMs\":\"3500\",\"minTicks\":\"5\",\"maxWaitMs\":\"120000\"}}"
+        }
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_invalid_minTicks_negative",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B3",
+      "description": "非法卖腿配置不兜底 → throw：minTicks<0（逐字 message 含 id/JSON 段）",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s13",
+          "action": "sell",
+          "sellDebounce": {
+            "debounceMs": 100,
+            "minTicks": -1,
+            "maxWaitMs": 1000
+          }
+        }
+      },
+      "expected": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "卖腿[s13] 去抖配置非法（T263：卖腿去抖是卖出策略的一部分——须 bypassDebounce:true 立即卖，或 sellDebounce 三键齐全 {debounceMs>0,minTicks,maxWaitMs} 确认窗；引擎级缺省已退役）: {\"sellDebounce\":{\"debounceMs\":100,\"minTicks\":-1,\"maxWaitMs\":1000}}"
+        }
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_invalid_maxWait_negative",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B3",
+      "description": "非法卖腿配置不兜底 → throw：maxWaitMs<0（逐字 message 含 id/JSON 段）",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s14",
+          "action": "sell",
+          "sellDebounce": {
+            "debounceMs": 100,
+            "minTicks": 0,
+            "maxWaitMs": -1
+          }
+        }
+      },
+      "expected": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "卖腿[s14] 去抖配置非法（T263：卖腿去抖是卖出策略的一部分——须 bypassDebounce:true 立即卖，或 sellDebounce 三键齐全 {debounceMs>0,minTicks,maxWaitMs} 确认窗；引擎级缺省已退役）: {\"sellDebounce\":{\"debounceMs\":100,\"minTicks\":0,\"maxWaitMs\":-1}}"
+        }
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_invalid_strategy_missing",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B3",
+      "description": "非法卖腿配置不兜底 → throw：strategy 缺省（undefined）（逐字 message 含 id/JSON 段）",
+      "op": "resolveSellLegDebounce",
+      "input": {},
+      "expected": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "卖腿[?] 去抖配置非法（T263：卖腿去抖是卖出策略的一部分——须 bypassDebounce:true 立即卖，或 sellDebounce 三键齐全 {debounceMs>0,minTicks,maxWaitMs} 确认窗；引擎级缺省已退役）: {\"sellDebounce\":null}"
+        }
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_bytype_market_maker_loss",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B14",
+      "description": "按类型覆盖命中 market_maker_loss：返回该类型三键副本 + typeKey='market_maker_loss'",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s7",
+          "action": "sell",
+          "bypassDebounce": false,
+          "sellDebounce": {
+            "debounceMs": 3500,
+            "minTicks": 5,
+            "maxWaitMs": 120000
+          },
+          "sellDebounceByType": {
+            "market_maker_loss": {
+              "debounceMs": 1100,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            },
+            "mega_cap": {
+              "debounceMs": 1200,
+              "minTicks": 2,
+              "maxWaitMs": 61000
+            },
+            "ultra_cap": {
+              "debounceMs": 1300,
+              "minTicks": 3,
+              "maxWaitMs": 62000
+            },
+            "high_cap": {
+              "debounceMs": 1400,
+              "minTicks": 4,
+              "maxWaitMs": 63000
+            },
+            "mid_cap": {
+              "debounceMs": 8000,
+              "minTicks": 5,
+              "maxWaitMs": 60000
+            },
+            "low_cap": {
+              "debounceMs": 1000,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            },
+            "normal": {
+              "debounceMs": 1600,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            }
+          }
+        },
+        "typeKey": "market_maker_loss"
+      },
+      "expected": {
+        "immediate": false,
+        "params": {
+          "debounceMs": 1100,
+          "minTicks": 1,
+          "maxWaitMs": 60000
+        },
+        "typeKey": "market_maker_loss"
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_bytype_mega_cap",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B14",
+      "description": "按类型覆盖命中 mega_cap：返回该类型三键副本 + typeKey='mega_cap'",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s7",
+          "action": "sell",
+          "bypassDebounce": false,
+          "sellDebounce": {
+            "debounceMs": 3500,
+            "minTicks": 5,
+            "maxWaitMs": 120000
+          },
+          "sellDebounceByType": {
+            "market_maker_loss": {
+              "debounceMs": 1100,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            },
+            "mega_cap": {
+              "debounceMs": 1200,
+              "minTicks": 2,
+              "maxWaitMs": 61000
+            },
+            "ultra_cap": {
+              "debounceMs": 1300,
+              "minTicks": 3,
+              "maxWaitMs": 62000
+            },
+            "high_cap": {
+              "debounceMs": 1400,
+              "minTicks": 4,
+              "maxWaitMs": 63000
+            },
+            "mid_cap": {
+              "debounceMs": 8000,
+              "minTicks": 5,
+              "maxWaitMs": 60000
+            },
+            "low_cap": {
+              "debounceMs": 1000,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            },
+            "normal": {
+              "debounceMs": 1600,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            }
+          }
+        },
+        "typeKey": "mega_cap"
+      },
+      "expected": {
+        "immediate": false,
+        "params": {
+          "debounceMs": 1200,
+          "minTicks": 2,
+          "maxWaitMs": 61000
+        },
+        "typeKey": "mega_cap"
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_bytype_ultra_cap",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B14",
+      "description": "按类型覆盖命中 ultra_cap：返回该类型三键副本 + typeKey='ultra_cap'",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s7",
+          "action": "sell",
+          "bypassDebounce": false,
+          "sellDebounce": {
+            "debounceMs": 3500,
+            "minTicks": 5,
+            "maxWaitMs": 120000
+          },
+          "sellDebounceByType": {
+            "market_maker_loss": {
+              "debounceMs": 1100,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            },
+            "mega_cap": {
+              "debounceMs": 1200,
+              "minTicks": 2,
+              "maxWaitMs": 61000
+            },
+            "ultra_cap": {
+              "debounceMs": 1300,
+              "minTicks": 3,
+              "maxWaitMs": 62000
+            },
+            "high_cap": {
+              "debounceMs": 1400,
+              "minTicks": 4,
+              "maxWaitMs": 63000
+            },
+            "mid_cap": {
+              "debounceMs": 8000,
+              "minTicks": 5,
+              "maxWaitMs": 60000
+            },
+            "low_cap": {
+              "debounceMs": 1000,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            },
+            "normal": {
+              "debounceMs": 1600,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            }
+          }
+        },
+        "typeKey": "ultra_cap"
+      },
+      "expected": {
+        "immediate": false,
+        "params": {
+          "debounceMs": 1300,
+          "minTicks": 3,
+          "maxWaitMs": 62000
+        },
+        "typeKey": "ultra_cap"
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_bytype_high_cap",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B14",
+      "description": "按类型覆盖命中 high_cap：返回该类型三键副本 + typeKey='high_cap'",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s7",
+          "action": "sell",
+          "bypassDebounce": false,
+          "sellDebounce": {
+            "debounceMs": 3500,
+            "minTicks": 5,
+            "maxWaitMs": 120000
+          },
+          "sellDebounceByType": {
+            "market_maker_loss": {
+              "debounceMs": 1100,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            },
+            "mega_cap": {
+              "debounceMs": 1200,
+              "minTicks": 2,
+              "maxWaitMs": 61000
+            },
+            "ultra_cap": {
+              "debounceMs": 1300,
+              "minTicks": 3,
+              "maxWaitMs": 62000
+            },
+            "high_cap": {
+              "debounceMs": 1400,
+              "minTicks": 4,
+              "maxWaitMs": 63000
+            },
+            "mid_cap": {
+              "debounceMs": 8000,
+              "minTicks": 5,
+              "maxWaitMs": 60000
+            },
+            "low_cap": {
+              "debounceMs": 1000,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            },
+            "normal": {
+              "debounceMs": 1600,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            }
+          }
+        },
+        "typeKey": "high_cap"
+      },
+      "expected": {
+        "immediate": false,
+        "params": {
+          "debounceMs": 1400,
+          "minTicks": 4,
+          "maxWaitMs": 63000
+        },
+        "typeKey": "high_cap"
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_bytype_mid_cap",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B14",
+      "description": "按类型覆盖命中 mid_cap：返回该类型三键副本 + typeKey='mid_cap'",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s7",
+          "action": "sell",
+          "bypassDebounce": false,
+          "sellDebounce": {
+            "debounceMs": 3500,
+            "minTicks": 5,
+            "maxWaitMs": 120000
+          },
+          "sellDebounceByType": {
+            "market_maker_loss": {
+              "debounceMs": 1100,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            },
+            "mega_cap": {
+              "debounceMs": 1200,
+              "minTicks": 2,
+              "maxWaitMs": 61000
+            },
+            "ultra_cap": {
+              "debounceMs": 1300,
+              "minTicks": 3,
+              "maxWaitMs": 62000
+            },
+            "high_cap": {
+              "debounceMs": 1400,
+              "minTicks": 4,
+              "maxWaitMs": 63000
+            },
+            "mid_cap": {
+              "debounceMs": 8000,
+              "minTicks": 5,
+              "maxWaitMs": 60000
+            },
+            "low_cap": {
+              "debounceMs": 1000,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            },
+            "normal": {
+              "debounceMs": 1600,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            }
+          }
+        },
+        "typeKey": "mid_cap"
+      },
+      "expected": {
+        "immediate": false,
+        "params": {
+          "debounceMs": 8000,
+          "minTicks": 5,
+          "maxWaitMs": 60000
+        },
+        "typeKey": "mid_cap"
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_bytype_low_cap",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B14",
+      "description": "按类型覆盖命中 low_cap：返回该类型三键副本 + typeKey='low_cap'",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s7",
+          "action": "sell",
+          "bypassDebounce": false,
+          "sellDebounce": {
+            "debounceMs": 3500,
+            "minTicks": 5,
+            "maxWaitMs": 120000
+          },
+          "sellDebounceByType": {
+            "market_maker_loss": {
+              "debounceMs": 1100,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            },
+            "mega_cap": {
+              "debounceMs": 1200,
+              "minTicks": 2,
+              "maxWaitMs": 61000
+            },
+            "ultra_cap": {
+              "debounceMs": 1300,
+              "minTicks": 3,
+              "maxWaitMs": 62000
+            },
+            "high_cap": {
+              "debounceMs": 1400,
+              "minTicks": 4,
+              "maxWaitMs": 63000
+            },
+            "mid_cap": {
+              "debounceMs": 8000,
+              "minTicks": 5,
+              "maxWaitMs": 60000
+            },
+            "low_cap": {
+              "debounceMs": 1000,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            },
+            "normal": {
+              "debounceMs": 1600,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            }
+          }
+        },
+        "typeKey": "low_cap"
+      },
+      "expected": {
+        "immediate": false,
+        "params": {
+          "debounceMs": 1000,
+          "minTicks": 1,
+          "maxWaitMs": 60000
+        },
+        "typeKey": "low_cap"
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_bytype_normal",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B14",
+      "description": "按类型覆盖命中 normal：返回该类型三键副本 + typeKey='normal'",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s7",
+          "action": "sell",
+          "bypassDebounce": false,
+          "sellDebounce": {
+            "debounceMs": 3500,
+            "minTicks": 5,
+            "maxWaitMs": 120000
+          },
+          "sellDebounceByType": {
+            "market_maker_loss": {
+              "debounceMs": 1100,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            },
+            "mega_cap": {
+              "debounceMs": 1200,
+              "minTicks": 2,
+              "maxWaitMs": 61000
+            },
+            "ultra_cap": {
+              "debounceMs": 1300,
+              "minTicks": 3,
+              "maxWaitMs": 62000
+            },
+            "high_cap": {
+              "debounceMs": 1400,
+              "minTicks": 4,
+              "maxWaitMs": 63000
+            },
+            "mid_cap": {
+              "debounceMs": 8000,
+              "minTicks": 5,
+              "maxWaitMs": 60000
+            },
+            "low_cap": {
+              "debounceMs": 1000,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            },
+            "normal": {
+              "debounceMs": 1600,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            }
+          }
+        },
+        "typeKey": "normal"
+      },
+      "expected": {
+        "immediate": false,
+        "params": {
+          "debounceMs": 1600,
+          "minTicks": 1,
+          "maxWaitMs": 60000
+        },
+        "typeKey": "normal"
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_bytype_raw",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B14",
+      "description": "原始腿读 sellDebounce.byType（段内）→ 命中 low_cap + typeKey",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s8",
+          "action": "sell",
+          "sellDebounce": {
+            "debounceMs": 3500,
+            "minTicks": 5,
+            "maxWaitMs": 120000,
+            "byType": {
+              "low_cap": {
+                "debounceMs": 1000,
+                "minTicks": 1,
+                "maxWaitMs": 60000
+              },
+              "mid_cap": {
+                "debounceMs": 8000,
+                "minTicks": 5,
+                "maxWaitMs": 60000
+              }
+            }
+          }
+        },
+        "typeKey": "low_cap"
+      },
+      "expected": {
+        "immediate": false,
+        "params": {
+          "debounceMs": 1000,
+          "minTicks": 1,
+          "maxWaitMs": 60000
+        },
+        "typeKey": "low_cap"
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_bytype_unknown",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B15",
+      "description": "未知类型 'unknown_cap' → 基础三键 typeKey null",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s7",
+          "action": "sell",
+          "bypassDebounce": false,
+          "sellDebounce": {
+            "debounceMs": 3500,
+            "minTicks": 5,
+            "maxWaitMs": 120000
+          },
+          "sellDebounceByType": {
+            "market_maker_loss": {
+              "debounceMs": 1100,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            },
+            "mega_cap": {
+              "debounceMs": 1200,
+              "minTicks": 2,
+              "maxWaitMs": 61000
+            },
+            "ultra_cap": {
+              "debounceMs": 1300,
+              "minTicks": 3,
+              "maxWaitMs": 62000
+            },
+            "high_cap": {
+              "debounceMs": 1400,
+              "minTicks": 4,
+              "maxWaitMs": 63000
+            },
+            "mid_cap": {
+              "debounceMs": 8000,
+              "minTicks": 5,
+              "maxWaitMs": 60000
+            },
+            "low_cap": {
+              "debounceMs": 1000,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            },
+            "normal": {
+              "debounceMs": 1600,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            }
+          }
+        },
+        "typeKey": "unknown_cap"
+      },
+      "expected": {
+        "immediate": false,
+        "params": {
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000
+        },
+        "typeKey": null
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_bytype_illegal_override",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B17",
+      "description": "覆盖条目非法（debounceMs:0 / 字符串）视同无覆盖 → 回落基础三键 typeKey null，不抛",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s9",
+          "action": "sell",
+          "sellDebounce": {
+            "debounceMs": 3500,
+            "minTicks": 5,
+            "maxWaitMs": 120000
+          },
+          "sellDebounceByType": {
+            "mid_cap": {
+              "debounceMs": 0,
+              "minTicks": 1,
+              "maxWaitMs": 3000
+            },
+            "ultra_cap": "x"
+          }
+        },
+        "typeKey": "mid_cap"
+      },
+      "expected": {
+        "immediate": false,
+        "params": {
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000
+        },
+        "typeKey": null
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_bytype_illegal_override_str",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B17",
+      "description": "覆盖条目为字符串 → 回落基础三键 typeKey null",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s9b",
+          "action": "sell",
+          "sellDebounce": {
+            "debounceMs": 3500,
+            "minTicks": 5,
+            "maxWaitMs": 120000
+          },
+          "sellDebounceByType": {
+            "ultra_cap": "x"
+          }
+        },
+        "typeKey": "ultra_cap"
+      },
+      "expected": {
+        "immediate": false,
+        "params": {
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000
+        },
+        "typeKey": null
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_bytype_priority_loaded_over_raw",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B14",
+      "description": "同时有 sellDebounceByType 与 sellDebounce.byType：只读前者（loaded 覆盖优先）",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s10",
+          "action": "sell",
+          "sellDebounce": {
+            "debounceMs": 3500,
+            "minTicks": 5,
+            "maxWaitMs": 120000,
+            "byType": {
+              "low_cap": {
+                "debounceMs": 2222,
+                "minTicks": 9,
+                "maxWaitMs": 99
+              }
+            }
+          },
+          "sellDebounceByType": {
+            "market_maker_loss": {
+              "debounceMs": 1100,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            },
+            "mega_cap": {
+              "debounceMs": 1200,
+              "minTicks": 2,
+              "maxWaitMs": 61000
+            },
+            "ultra_cap": {
+              "debounceMs": 1300,
+              "minTicks": 3,
+              "maxWaitMs": 62000
+            },
+            "high_cap": {
+              "debounceMs": 1400,
+              "minTicks": 4,
+              "maxWaitMs": 63000
+            },
+            "mid_cap": {
+              "debounceMs": 8000,
+              "minTicks": 5,
+              "maxWaitMs": 60000
+            },
+            "low_cap": {
+              "debounceMs": 1000,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            },
+            "normal": {
+              "debounceMs": 1600,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            }
+          }
+        },
+        "typeKey": "low_cap"
+      },
+      "expected": {
+        "immediate": false,
+        "params": {
+          "debounceMs": 1000,
+          "minTicks": 1,
+          "maxWaitMs": 60000
+        },
+        "typeKey": "low_cap"
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_bytype_empty_no_fallback",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B14",
+      "description": "sellDebounceByType:{} 优先且不回落 raw byType（空对象即无覆盖 → 基础三键）",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s11",
+          "action": "sell",
+          "sellDebounce": {
+            "debounceMs": 3500,
+            "minTicks": 5,
+            "maxWaitMs": 120000,
+            "byType": {
+              "low_cap": {
+                "debounceMs": 2222,
+                "minTicks": 9,
+                "maxWaitMs": 99
+              }
+            }
+          },
+          "sellDebounceByType": {}
+        },
+        "typeKey": "low_cap"
+      },
+      "expected": {
+        "immediate": false,
+        "params": {
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000
+        },
+        "typeKey": null
+      }
+    },
+    {
+      "id": "sell_debounce_bytype_priority_null_fallback_raw",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B14",
+      "description": "sellDebounceByType:null → falsy 回落 raw sellDebounce.byType（用 null 而非 {}）",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s12",
+          "action": "sell",
+          "sellDebounce": {
+            "debounceMs": 3500,
+            "minTicks": 5,
+            "maxWaitMs": 120000,
+            "byType": {
+              "low_cap": {
+                "debounceMs": 2222,
+                "minTicks": 9,
+                "maxWaitMs": 99
+              }
+            }
+          },
+          "sellDebounceByType": null
+        },
+        "typeKey": "low_cap"
+      },
+      "expected": {
+        "immediate": false,
+        "params": {
+          "debounceMs": 2222,
+          "minTicks": 9,
+          "maxWaitMs": 99
+        },
+        "typeKey": "low_cap"
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_typekey_number_quirk",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B20",
+      "description": "Q9 quirk：typeKey=数字 5 → JS hasOwnProperty 命中 \"5\" 并返回原 number 5（jsOnly；Rust adapter 归一为字符串 \"5\"）",
+      "op": "resolveSellLegDebounce",
+      "jsOnly": true,
+      "input": {
+        "strategy": {
+          "id": "s13",
+          "action": "sell",
+          "sellDebounce": {
+            "debounceMs": 3500,
+            "minTicks": 5,
+            "maxWaitMs": 120000
+          },
+          "sellDebounceByType": {
+            "5": {
+              "debounceMs": 555,
+              "minTicks": 1,
+              "maxWaitMs": 5000
+            }
+          }
+        },
+        "typeKey": 5
+      },
+      "expected": {
+        "immediate": false,
+        "params": {
+          "debounceMs": 555,
+          "minTicks": 1,
+          "maxWaitMs": 5000
+        },
+        "typeKey": 5
+      }
+    },
+    {
+      "id": "sell_debounce_resolve_typekey_string_5",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B20",
+      "description": "Q9：typeKey='5' 字符串命中 '5' 覆盖 → typeKey '5'（Rust 对拍主路径）",
+      "op": "resolveSellLegDebounce",
+      "input": {
+        "strategy": {
+          "id": "s14",
+          "action": "sell",
+          "sellDebounce": {
+            "debounceMs": 3500,
+            "minTicks": 5,
+            "maxWaitMs": 120000
+          },
+          "sellDebounceByType": {
+            "5": {
+              "debounceMs": 555,
+              "minTicks": 1,
+              "maxWaitMs": 5000
+            }
+          }
+        },
+        "typeKey": "5"
+      },
+      "expected": {
+        "immediate": false,
+        "params": {
+          "debounceMs": 555,
+          "minTicks": 1,
+          "maxWaitMs": 5000
+        },
+        "typeKey": "5"
+      }
+    },
+    {
+      "id": "sell_debounce_bytype_direct_null",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B14",
+      "description": "sellLegDebounceByType：null",
+      "op": "sellLegDebounceByType",
+      "input": {
+        "strategy": null
+      },
+      "expected": null
+    },
+    {
+      "id": "sell_debounce_bytype_direct_undefined",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B14",
+      "description": "sellLegDebounceByType：缺省 undefined",
+      "op": "sellLegDebounceByType",
+      "input": {},
+      "expected": null
+    },
+    {
+      "id": "sell_debounce_bytype_direct_string",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B14",
+      "description": "sellLegDebounceByType：字符串",
+      "op": "sellLegDebounceByType",
+      "input": {
+        "strategy": "x"
+      },
+      "expected": null
+    },
+    {
+      "id": "sell_debounce_bytype_direct_loaded",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B14",
+      "description": "sellLegDebounceByType：loaded sellDebounceByType",
+      "op": "sellLegDebounceByType",
+      "input": {
+        "strategy": {
+          "sellDebounceByType": {
+            "market_maker_loss": {
+              "debounceMs": 1100,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            },
+            "mega_cap": {
+              "debounceMs": 1200,
+              "minTicks": 2,
+              "maxWaitMs": 61000
+            },
+            "ultra_cap": {
+              "debounceMs": 1300,
+              "minTicks": 3,
+              "maxWaitMs": 62000
+            },
+            "high_cap": {
+              "debounceMs": 1400,
+              "minTicks": 4,
+              "maxWaitMs": 63000
+            },
+            "mid_cap": {
+              "debounceMs": 8000,
+              "minTicks": 5,
+              "maxWaitMs": 60000
+            },
+            "low_cap": {
+              "debounceMs": 1000,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            },
+            "normal": {
+              "debounceMs": 1600,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            }
+          },
+          "sellDebounce": {
+            "debounceMs": 3500,
+            "minTicks": 5,
+            "maxWaitMs": 120000
+          }
+        }
+      },
+      "expected": {
+        "market_maker_loss": {
+          "debounceMs": 1100,
+          "minTicks": 1,
+          "maxWaitMs": 60000
+        },
+        "mega_cap": {
+          "debounceMs": 1200,
+          "minTicks": 2,
+          "maxWaitMs": 61000
+        },
+        "ultra_cap": {
+          "debounceMs": 1300,
+          "minTicks": 3,
+          "maxWaitMs": 62000
+        },
+        "high_cap": {
+          "debounceMs": 1400,
+          "minTicks": 4,
+          "maxWaitMs": 63000
+        },
+        "mid_cap": {
+          "debounceMs": 8000,
+          "minTicks": 5,
+          "maxWaitMs": 60000
+        },
+        "low_cap": {
+          "debounceMs": 1000,
+          "minTicks": 1,
+          "maxWaitMs": 60000
+        },
+        "normal": {
+          "debounceMs": 1600,
+          "minTicks": 1,
+          "maxWaitMs": 60000
+        }
+      }
+    },
+    {
+      "id": "sell_debounce_bytype_direct_raw",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B14",
+      "description": "sellLegDebounceByType：raw sellDebounce.byType",
+      "op": "sellLegDebounceByType",
+      "input": {
+        "strategy": {
+          "sellDebounce": {
+            "debounceMs": 3500,
+            "minTicks": 5,
+            "maxWaitMs": 120000,
+            "byType": {
+              "low_cap": {
+                "debounceMs": 1000,
+                "minTicks": 1,
+                "maxWaitMs": 60000
+              },
+              "mid_cap": {
+                "debounceMs": 8000,
+                "minTicks": 5,
+                "maxWaitMs": 60000
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "low_cap": {
+          "debounceMs": 1000,
+          "minTicks": 1,
+          "maxWaitMs": 60000
+        },
+        "mid_cap": {
+          "debounceMs": 8000,
+          "minTicks": 5,
+          "maxWaitMs": 60000
+        }
+      }
+    },
+    {
+      "id": "sell_debounce_bytype_direct_loaded_priority",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B14",
+      "description": "sellLegDebounceByType：两者并存只读 loaded",
+      "op": "sellLegDebounceByType",
+      "input": {
+        "strategy": {
+          "sellDebounceByType": {
+            "a": {
+              "debounceMs": 1000,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            }
+          },
+          "sellDebounce": {
+            "debounceMs": 3500,
+            "minTicks": 5,
+            "maxWaitMs": 120000,
+            "byType": {
+              "low_cap": {
+                "debounceMs": 1000,
+                "minTicks": 1,
+                "maxWaitMs": 60000
+              },
+              "mid_cap": {
+                "debounceMs": 8000,
+                "minTicks": 5,
+                "maxWaitMs": 60000
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "a": {
+          "debounceMs": 1000,
+          "minTicks": 1,
+          "maxWaitMs": 60000
+        }
+      }
+    },
+    {
+      "id": "sell_debounce_bytype_direct_loaded_null_fallback",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B14",
+      "description": "sellLegDebounceByType：loaded null 回落 raw",
+      "op": "sellLegDebounceByType",
+      "input": {
+        "strategy": {
+          "sellDebounceByType": null,
+          "sellDebounce": {
+            "debounceMs": 3500,
+            "minTicks": 5,
+            "maxWaitMs": 120000,
+            "byType": {
+              "low_cap": {
+                "debounceMs": 1000,
+                "minTicks": 1,
+                "maxWaitMs": 60000
+              },
+              "mid_cap": {
+                "debounceMs": 8000,
+                "minTicks": 5,
+                "maxWaitMs": 60000
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "low_cap": {
+          "debounceMs": 1000,
+          "minTicks": 1,
+          "maxWaitMs": 60000
+        },
+        "mid_cap": {
+          "debounceMs": 8000,
+          "minTicks": 5,
+          "maxWaitMs": 60000
+        }
+      }
+    },
+    {
+      "id": "sell_debounce_bytype_direct_no_bytype",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B14",
+      "description": "sellLegDebounceByType：无覆盖表 → null",
+      "op": "sellLegDebounceByType",
+      "input": {
+        "strategy": {
+          "sellDebounce": {
+            "debounceMs": 3500,
+            "minTicks": 5,
+            "maxWaitMs": 120000
+          }
+        }
+      },
+      "expected": null
+    },
+    {
+      "id": "sell_debounce_fire_trace_base",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B5-B7/B20",
+      "description": "sellDebounceFireTrace：基础确认窗（非强制不带 forced 键）",
+      "op": "sellDebounceFireTrace",
+      "input": {
+        "info": {
+          "startTs": 1000,
+          "ticksSeen": 6,
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000,
+          "forced": false
+        },
+        "fireTs": 4512
+      },
+      "expected": {
+        "mode": "window",
+        "debounceMs": 3500,
+        "minTicks": 5,
+        "maxWaitMs": 120000,
+        "waitMs": 3512,
+        "ticks": 6
+      }
+    },
+    {
+      "id": "sell_debounce_fire_trace_forced",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B5-B7/B20",
+      "description": "sellDebounceFireTrace：到等待上限强制 fire → forced:true",
+      "op": "sellDebounceFireTrace",
+      "input": {
+        "info": {
+          "startTs": 1000,
+          "ticksSeen": 3,
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000,
+          "forced": true
+        },
+        "fireTs": 120003
+      },
+      "expected": {
+        "mode": "window",
+        "debounceMs": 3500,
+        "minTicks": 5,
+        "maxWaitMs": 120000,
+        "waitMs": 119003,
+        "ticks": 3,
+        "forced": true
+      }
+    },
+    {
+      "id": "sell_debounce_fire_trace_clock_regress",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B5-B7/B20",
+      "description": "sellDebounceFireTrace：时钟回拨 waitMs 下限 0",
+      "op": "sellDebounceFireTrace",
+      "input": {
+        "info": {
+          "startTs": 5000,
+          "ticksSeen": 6,
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000,
+          "forced": false
+        },
+        "fireTs": 4512
+      },
+      "expected": {
+        "mode": "window",
+        "debounceMs": 3500,
+        "minTicks": 5,
+        "maxWaitMs": 120000,
+        "waitMs": 0,
+        "ticks": 6
+      }
+    },
+    {
+      "id": "sell_debounce_fire_trace_round_half_0_5",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B5-B7/B20",
+      "description": "sellDebounceFireTrace：半毫秒舍入 diff=0.5 → 1",
+      "op": "sellDebounceFireTrace",
+      "input": {
+        "info": {
+          "startTs": 1000,
+          "ticksSeen": 6,
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000,
+          "forced": false
+        },
+        "fireTs": 1000.5
+      },
+      "expected": {
+        "mode": "window",
+        "debounceMs": 3500,
+        "minTicks": 5,
+        "maxWaitMs": 120000,
+        "waitMs": 1,
+        "ticks": 6
+      }
+    },
+    {
+      "id": "sell_debounce_fire_trace_round_half_1_5",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B5-B7/B20",
+      "description": "sellDebounceFireTrace：半毫秒舍入 diff=1.5 → 2",
+      "op": "sellDebounceFireTrace",
+      "input": {
+        "info": {
+          "startTs": 1000,
+          "ticksSeen": 6,
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000,
+          "forced": false
+        },
+        "fireTs": 1001.5
+      },
+      "expected": {
+        "mode": "window",
+        "debounceMs": 3500,
+        "minTicks": 5,
+        "maxWaitMs": 120000,
+        "waitMs": 2,
+        "ticks": 6
+      }
+    },
+    {
+      "id": "sell_debounce_fire_trace_round_neg_half",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B5-B7/B20",
+      "description": "sellDebounceFireTrace：负半毫秒 → waitMs 0",
+      "op": "sellDebounceFireTrace",
+      "input": {
+        "info": {
+          "startTs": 1000,
+          "ticksSeen": 6,
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000,
+          "forced": false
+        },
+        "fireTs": 999.5
+      },
+      "expected": {
+        "mode": "window",
+        "debounceMs": 3500,
+        "minTicks": 5,
+        "maxWaitMs": 120000,
+        "waitMs": 0,
+        "ticks": 6
+      }
+    },
+    {
+      "id": "sell_debounce_fire_trace_type_mid_cap",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B5-B7/B20",
+      "description": "sellDebounceFireTrace：覆盖窗 typeKey 命中 → 追加 type",
+      "op": "sellDebounceFireTrace",
+      "input": {
+        "info": {
+          "startTs": 1000,
+          "ticksSeen": 6,
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000,
+          "forced": false,
+          "typeKey": "mid_cap"
+        },
+        "fireTs": 4512
+      },
+      "expected": {
+        "mode": "window",
+        "debounceMs": 3500,
+        "minTicks": 5,
+        "maxWaitMs": 120000,
+        "waitMs": 3512,
+        "ticks": 6,
+        "type": "mid_cap"
+      }
+    },
+    {
+      "id": "sell_debounce_fire_trace_type_empty_string",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B5-B7/B20",
+      "description": "sellDebounceFireTrace：typeKey='' falsy 不带 type 键",
+      "op": "sellDebounceFireTrace",
+      "input": {
+        "info": {
+          "startTs": 1000,
+          "ticksSeen": 6,
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000,
+          "forced": false,
+          "typeKey": ""
+        },
+        "fireTs": 4512
+      },
+      "expected": {
+        "mode": "window",
+        "debounceMs": 3500,
+        "minTicks": 5,
+        "maxWaitMs": 120000,
+        "waitMs": 3512,
+        "ticks": 6
+      }
+    },
+    {
+      "id": "sell_debounce_fire_trace_type_zero",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B5-B7/B20",
+      "description": "sellDebounceFireTrace：typeKey=0 falsy 不带 type 键",
+      "op": "sellDebounceFireTrace",
+      "input": {
+        "info": {
+          "startTs": 1000,
+          "ticksSeen": 6,
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000,
+          "forced": false,
+          "typeKey": 0
+        },
+        "fireTs": 4512
+      },
+      "expected": {
+        "mode": "window",
+        "debounceMs": 3500,
+        "minTicks": 5,
+        "maxWaitMs": 120000,
+        "waitMs": 3512,
+        "ticks": 6
+      }
+    },
+    {
+      "id": "sell_debounce_fire_trace_type_null",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B5-B7/B20",
+      "description": "sellDebounceFireTrace：typeKey=null 不带 type 键",
+      "op": "sellDebounceFireTrace",
+      "input": {
+        "info": {
+          "startTs": 1000,
+          "ticksSeen": 6,
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000,
+          "forced": false,
+          "typeKey": null
+        },
+        "fireTs": 4512
+      },
+      "expected": {
+        "mode": "window",
+        "debounceMs": 3500,
+        "minTicks": 5,
+        "maxWaitMs": 120000,
+        "waitMs": 3512,
+        "ticks": 6
+      }
+    },
+    {
+      "id": "sell_debounce_fire_trace_forced_one",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B5-B7/B20",
+      "description": "sellDebounceFireTrace：forced:1 非严格 true 不带 forced 键",
+      "op": "sellDebounceFireTrace",
+      "input": {
+        "info": {
+          "startTs": 1000,
+          "ticksSeen": 6,
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000,
+          "forced": 1
+        },
+        "fireTs": 4512
+      },
+      "expected": {
+        "mode": "window",
+        "debounceMs": 3500,
+        "minTicks": 5,
+        "maxWaitMs": 120000,
+        "waitMs": 3512,
+        "ticks": 6
+      }
+    },
+    {
+      "id": "sell_debounce_fire_trace_ticks_zero",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B5-B7/B20",
+      "description": "sellDebounceFireTrace：ticksSeen=0",
+      "op": "sellDebounceFireTrace",
+      "input": {
+        "info": {
+          "startTs": 1000,
+          "ticksSeen": 0,
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000,
+          "forced": false
+        },
+        "fireTs": 4512
+      },
+      "expected": {
+        "mode": "window",
+        "debounceMs": 3500,
+        "minTicks": 5,
+        "maxWaitMs": 120000,
+        "waitMs": 3512,
+        "ticks": 0
+      }
+    },
+    {
+      "id": "sell_debounce_summarize_sample",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B8",
+      "description": "摘要样例（旁路×2 + 2000/3500×5/3500×8；买腿忽略；旁路最前）",
+      "op": "summarizeSellLegDebounce",
+      "input": {
+        "strategies": [
+          {
+            "id": "a",
+            "action": "sell",
+            "bypassDebounce": true,
+            "sellDebounce": null
+          },
+          {
+            "id": "b",
+            "action": "sell",
+            "bypassDebounce": true,
+            "sellDebounce": null
+          },
+          {
+            "id": "c",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 3500,
+              "minTicks": 5,
+              "maxWaitMs": 120000
+            }
+          },
+          {
+            "id": "d",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 2000,
+              "minTicks": 0,
+              "maxWaitMs": 120000
+            }
+          },
+          {
+            "id": "e",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 3500,
+              "minTicks": 8,
+              "maxWaitMs": 120000
+            }
+          },
+          {
+            "id": "f",
+            "action": "buy",
+            "bypassDebounce": false,
+            "sellDebounce": null
+          }
+        ]
+      },
+      "expected": "立即卖×2 ｜ 冻结2000ms·证据0tick·上限120s×1 ｜ 冻结3500ms·证据5tick·上限120s×1 ｜ 冻结3500ms·证据8tick·上限120s×1"
+    },
+    {
+      "id": "sell_debounce_summarize_bytype",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B19",
+      "description": "摘要带按类型覆盖（low_cap:… + mid_cap:…；基础窗×2）",
+      "op": "summarizeSellLegDebounce",
+      "input": {
+        "strategies": [
+          {
+            "id": "s7",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 3500,
+              "minTicks": 5,
+              "maxWaitMs": 120000
+            },
+            "sellDebounceByType": {
+              "market_maker_loss": {
+                "debounceMs": 1100,
+                "minTicks": 1,
+                "maxWaitMs": 60000
+              },
+              "mega_cap": {
+                "debounceMs": 1200,
+                "minTicks": 2,
+                "maxWaitMs": 61000
+              },
+              "ultra_cap": {
+                "debounceMs": 1300,
+                "minTicks": 3,
+                "maxWaitMs": 62000
+              },
+              "high_cap": {
+                "debounceMs": 1400,
+                "minTicks": 4,
+                "maxWaitMs": 63000
+              },
+              "mid_cap": {
+                "debounceMs": 8000,
+                "minTicks": 5,
+                "maxWaitMs": 60000
+              },
+              "low_cap": {
+                "debounceMs": 1000,
+                "minTicks": 1,
+                "maxWaitMs": 60000
+              },
+              "normal": {
+                "debounceMs": 1600,
+                "minTicks": 1,
+                "maxWaitMs": 60000
+              }
+            }
+          },
+          {
+            "id": "s2",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 3500,
+              "minTicks": 5,
+              "maxWaitMs": 120000
+            }
+          }
+        ]
+      },
+      "expected": "冻结3500ms·证据5tick·上限120s×2 ｜ 按类型覆盖 high_cap:冻结1400ms·证据4tick·上限63s×1 + low_cap:冻结1000ms·证据1tick·上限60s×1 + market_maker_loss:冻结1100ms·证据1tick·上限60s×1 + mega_cap:冻结1200ms·证据2tick·上限61s×1 + mid_cap:冻结8000ms·证据5tick·上限60s×1 + normal:冻结1600ms·证据1tick·上限60s×1 + ultra_cap:冻结1300ms·证据3tick·上限62s×1"
+    },
+    {
+      "id": "sell_debounce_summarize_empty",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B9",
+      "description": "摘要边界：空列表 → 空串",
+      "op": "summarizeSellLegDebounce",
+      "input": {
+        "strategies": []
+      },
+      "expected": ""
+    },
+    {
+      "id": "sell_debounce_summarize_null",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B9",
+      "description": "摘要边界：null → 空串",
+      "op": "summarizeSellLegDebounce",
+      "input": {
+        "strategies": null
+      },
+      "expected": ""
+    },
+    {
+      "id": "sell_debounce_summarize_buy_only",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B9",
+      "description": "摘要边界：只有买腿 → 空串",
+      "op": "summarizeSellLegDebounce",
+      "input": {
+        "strategies": [
+          {
+            "id": "b",
+            "action": "buy"
+          }
+        ]
+      },
+      "expected": ""
+    },
+    {
+      "id": "sell_debounce_summarize_bypass_only",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B9",
+      "description": "摘要边界：只有旁路腿",
+      "op": "summarizeSellLegDebounce",
+      "input": {
+        "strategies": [
+          {
+            "id": "a",
+            "action": "sell",
+            "bypassDebounce": true
+          }
+        ]
+      },
+      "expected": "立即卖×1"
+    },
+    {
+      "id": "sell_debounce_summarize_sorting_boundary",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B8",
+      "description": "排序边界（Q6）：localeCompare 下 冻结8000ms 排在 冻结800ms 前；1000/1500/2500/3500×2 证据数；1500ms 上限 round → 2s",
+      "op": "summarizeSellLegDebounce",
+      "input": {
+        "strategies": [
+          {
+            "id": "b1",
+            "action": "sell",
+            "bypassDebounce": true,
+            "sellDebounce": null
+          },
+          {
+            "id": "b2",
+            "action": "sell",
+            "bypassDebounce": true,
+            "sellDebounce": null
+          },
+          {
+            "id": "w1",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1000,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "w2",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1500,
+              "minTicks": 3,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "w3",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 2500,
+              "minTicks": 3,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "w4",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 3500,
+              "minTicks": 5,
+              "maxWaitMs": 120000
+            }
+          },
+          {
+            "id": "w5",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 3500,
+              "minTicks": 8,
+              "maxWaitMs": 120000
+            }
+          },
+          {
+            "id": "w6",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 8000,
+              "minTicks": 5,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "w7",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 800,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "w8",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1500,
+              "minTicks": 3,
+              "maxWaitMs": 1500
+            }
+          }
+        ]
+      },
+      "expected": "立即卖×2 ｜ 冻结1000ms·证据1tick·上限60s×1 ｜ 冻结1500ms·证据3tick·上限2s×1 ｜ 冻结1500ms·证据3tick·上限60s×1 ｜ 冻结2500ms·证据3tick·上限60s×1 ｜ 冻结3500ms·证据5tick·上限120s×1 ｜ 冻结3500ms·证据8tick·上限120s×1 ｜ 冻结8000ms·证据5tick·上限60s×1 ｜ 冻结800ms·证据1tick·上限60s×1"
+    },
+    {
+      "id": "sell_debounce_summarize_bytype_second_pass",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B19",
+      "description": "按类型覆盖第二趟：严格旁路腿跳过不统计；bypass:false 腿计入并累加；sellDebounceByType:{} 不回落 raw byType",
+      "op": "summarizeSellLegDebounce",
+      "input": {
+        "strategies": [
+          {
+            "id": "skip",
+            "action": "sell",
+            "bypassDebounce": true,
+            "sellDebounceByType": {
+              "low_cap": {
+                "debounceMs": 1000,
+                "minTicks": 1,
+                "maxWaitMs": 60000
+              }
+            }
+          },
+          {
+            "id": "keep",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 3500,
+              "minTicks": 5,
+              "maxWaitMs": 120000
+            },
+            "sellDebounceByType": {
+              "low_cap": {
+                "debounceMs": 1000,
+                "minTicks": 1,
+                "maxWaitMs": 60000
+              },
+              "mid_cap": {
+                "debounceMs": 8000,
+                "minTicks": 5,
+                "maxWaitMs": 60000
+              }
+            }
+          },
+          {
+            "id": "keep2",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 3500,
+              "minTicks": 5,
+              "maxWaitMs": 120000
+            },
+            "sellDebounceByType": {
+              "mid_cap": {
+                "debounceMs": 8000,
+                "minTicks": 5,
+                "maxWaitMs": 60000
+              }
+            }
+          },
+          {
+            "id": "empty_loaded",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 3500,
+              "minTicks": 5,
+              "maxWaitMs": 120000,
+              "byType": {
+                "low_cap": {
+                  "debounceMs": 1000,
+                  "minTicks": 1,
+                  "maxWaitMs": 60000
+                }
+              }
+            },
+            "sellDebounceByType": {}
+          }
+        ]
+      },
+      "expected": "立即卖×1 ｜ 冻结3500ms·证据5tick·上限120s×3 ｜ 按类型覆盖 low_cap:冻结1000ms·证据1tick·上限60s×1 + mid_cap:冻结8000ms·证据5tick·上限60s×2"
+    },
+    {
+      "id": "sell_debounce_summarize_invalid_leg_throws",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B3",
+      "description": "摘要遇非法卖腿 → resolveSellLegDebounce 抛错（不兜底）",
+      "op": "summarizeSellLegDebounce",
+      "input": {
+        "strategies": [
+          {
+            "id": "bad",
+            "action": "sell"
+          }
+        ]
+      },
+      "expected": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "卖腿[bad] 去抖配置非法（T263：卖腿去抖是卖出策略的一部分——须 bypassDebounce:true 立即卖，或 sellDebounce 三键齐全 {debounceMs>0,minTicks,maxWaitMs} 确认窗；引擎级缺省已退役）: {}"
+        }
+      }
+    },
+    {
+      "id": "sell_debounce_summarize_mixed_invalid_throws",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B3",
+      "description": "摘要混合合法+非法卖腿 → 遇非法即抛（message 指向该腿 id）",
+      "op": "summarizeSellLegDebounce",
+      "input": {
+        "strategies": [
+          {
+            "id": "s1",
+            "action": "sell",
+            "bypassDebounce": true,
+            "sellDebounce": null
+          },
+          {
+            "id": "bad2",
+            "action": "sell",
+            "sellDebounce": {
+              "minTicks": 8
+            }
+          }
+        ]
+      },
+      "expected": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "卖腿[bad2] 去抖配置非法（T263：卖腿去抖是卖出策略的一部分——须 bypassDebounce:true 立即卖，或 sellDebounce 三键齐全 {debounceMs>0,minTicks,maxWaitMs} 确认窗；引擎级缺省已退役）: {\"sellDebounce\":{\"minTicks\":8}}"
+        }
+      }
+    },
+    {
+      "id": "sell_debounce_summarize_main_pack_40",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#F21",
+      "description": "主包 40 卖腿全量摘要逐字（PACK_DEFINITION.sellLegs 投影 id/action:sell/bypassDebounce/sellDebounce；期望由真实 JS 模块运行得出）",
+      "op": "summarizeSellLegDebounce",
+      "input": {
+        "strategies": [
+          {
+            "id": "stallStop",
+            "action": "sell",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "id": "mmShapeBreak",
+            "action": "sell",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "id": "downtrendStopAMm",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 2500,
+              "minTicks": 3,
+              "maxWaitMs": 60000,
+              "byType": {
+                "low_cap": {
+                  "debounceMs": 1000,
+                  "minTicks": 1,
+                  "maxWaitMs": 60000
+                },
+                "mid_cap": {
+                  "debounceMs": 8000,
+                  "minTicks": 5,
+                  "maxWaitMs": 60000
+                }
+              }
+            }
+          },
+          {
+            "id": "downtrendStopAUltra",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 2500,
+              "minTicks": 3,
+              "maxWaitMs": 60000,
+              "byType": {
+                "low_cap": {
+                  "debounceMs": 1000,
+                  "minTicks": 1,
+                  "maxWaitMs": 60000
+                },
+                "mid_cap": {
+                  "debounceMs": 8000,
+                  "minTicks": 5,
+                  "maxWaitMs": 60000
+                }
+              }
+            }
+          },
+          {
+            "id": "downtrendStopAHigh",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 2500,
+              "minTicks": 3,
+              "maxWaitMs": 60000,
+              "byType": {
+                "low_cap": {
+                  "debounceMs": 1000,
+                  "minTicks": 1,
+                  "maxWaitMs": 60000
+                },
+                "mid_cap": {
+                  "debounceMs": 8000,
+                  "minTicks": 5,
+                  "maxWaitMs": 60000
+                }
+              }
+            }
+          },
+          {
+            "id": "downtrendStopAMid",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 2500,
+              "minTicks": 3,
+              "maxWaitMs": 60000,
+              "byType": {
+                "low_cap": {
+                  "debounceMs": 1000,
+                  "minTicks": 1,
+                  "maxWaitMs": 60000
+                },
+                "mid_cap": {
+                  "debounceMs": 8000,
+                  "minTicks": 5,
+                  "maxWaitMs": 60000
+                }
+              }
+            }
+          },
+          {
+            "id": "downtrendStopALow",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 2500,
+              "minTicks": 3,
+              "maxWaitMs": 60000,
+              "byType": {
+                "low_cap": {
+                  "debounceMs": 1000,
+                  "minTicks": 1,
+                  "maxWaitMs": 60000
+                },
+                "mid_cap": {
+                  "debounceMs": 8000,
+                  "minTicks": 5,
+                  "maxWaitMs": 60000
+                }
+              }
+            }
+          },
+          {
+            "id": "downtrendStopBMm",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 2500,
+              "minTicks": 3,
+              "maxWaitMs": 60000,
+              "byType": {
+                "low_cap": {
+                  "debounceMs": 1000,
+                  "minTicks": 1,
+                  "maxWaitMs": 60000
+                },
+                "mid_cap": {
+                  "debounceMs": 8000,
+                  "minTicks": 5,
+                  "maxWaitMs": 60000
+                }
+              }
+            }
+          },
+          {
+            "id": "downtrendStopBUltra",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 2500,
+              "minTicks": 3,
+              "maxWaitMs": 60000,
+              "byType": {
+                "low_cap": {
+                  "debounceMs": 1000,
+                  "minTicks": 1,
+                  "maxWaitMs": 60000
+                },
+                "mid_cap": {
+                  "debounceMs": 8000,
+                  "minTicks": 5,
+                  "maxWaitMs": 60000
+                }
+              }
+            }
+          },
+          {
+            "id": "downtrendStopBHigh",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 2500,
+              "minTicks": 3,
+              "maxWaitMs": 60000,
+              "byType": {
+                "low_cap": {
+                  "debounceMs": 1000,
+                  "minTicks": 1,
+                  "maxWaitMs": 60000
+                },
+                "mid_cap": {
+                  "debounceMs": 8000,
+                  "minTicks": 5,
+                  "maxWaitMs": 60000
+                }
+              }
+            }
+          },
+          {
+            "id": "downtrendStopBMid",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 2500,
+              "minTicks": 3,
+              "maxWaitMs": 60000,
+              "byType": {
+                "low_cap": {
+                  "debounceMs": 1000,
+                  "minTicks": 1,
+                  "maxWaitMs": 60000
+                },
+                "mid_cap": {
+                  "debounceMs": 8000,
+                  "minTicks": 5,
+                  "maxWaitMs": 60000
+                }
+              }
+            }
+          },
+          {
+            "id": "downtrendStopBLow",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 2500,
+              "minTicks": 3,
+              "maxWaitMs": 60000,
+              "byType": {
+                "low_cap": {
+                  "debounceMs": 1000,
+                  "minTicks": 1,
+                  "maxWaitMs": 60000
+                },
+                "mid_cap": {
+                  "debounceMs": 8000,
+                  "minTicks": 5,
+                  "maxWaitMs": 60000
+                }
+              }
+            }
+          },
+          {
+            "id": "hardStopLoss",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 3500,
+              "minTicks": 8,
+              "maxWaitMs": 120000
+            }
+          },
+          {
+            "id": "graduationTakeProfit1",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 3500,
+              "minTicks": 5,
+              "maxWaitMs": 120000
+            }
+          },
+          {
+            "id": "spikeUpTrim",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1500,
+              "minTicks": 3,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "profitTakeProfit100",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1500,
+              "minTicks": 3,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "downtrendStopFMm",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1000,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "downtrendStopFUltra",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1000,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "downtrendStopFHigh",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1000,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "downtrendStopFMid",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1000,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "downtrendStopFLow",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1000,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "weakZhuangTime60",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1500,
+              "minTicks": 3,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "weakZhuangTime180",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1500,
+              "minTicks": 3,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "weakZhuangTime300",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1500,
+              "minTicks": 3,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "weakZhuangProfit50",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1500,
+              "minTicks": 3,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "downtrendStopAFloor",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 8000,
+              "minTicks": 5,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "downtrendStopBFloor",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 8000,
+              "minTicks": 5,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "bundlePumpExit",
+            "action": "sell",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "id": "mmBreakdownExit",
+            "action": "sell",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "id": "profitLockExitMega",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1500,
+              "minTicks": 3,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "profitLockExitUltra",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1500,
+              "minTicks": 3,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "profitLockExitHigh",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1500,
+              "minTicks": 3,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "profitLockExitMid",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1500,
+              "minTicks": 3,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "profitLockExitLow",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1500,
+              "minTicks": 3,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "premiseFailExit",
+            "action": "sell",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "id": "dipBounceExit",
+            "action": "sell",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "id": "mmStrongShapeLostExit",
+            "action": "sell",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "id": "mmInnerTradesExit",
+            "action": "sell",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "id": "entrySmallSellBundleExit",
+            "action": "sell",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "id": "highProfitNoBackingExit",
+            "action": "sell",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "$jsUndefined": true
+            }
+          }
+        ]
+      },
+      "expected": "立即卖×10 ｜ 冻结1000ms·证据1tick·上限60s×5 ｜ 冻结1500ms·证据3tick·上限60s×11 ｜ 冻结2500ms·证据3tick·上限60s×10 ｜ 冻结3500ms·证据5tick·上限120s×1 ｜ 冻结3500ms·证据8tick·上限120s×1 ｜ 冻结8000ms·证据5tick·上限60s×2 ｜ 按类型覆盖 low_cap:冻结1000ms·证据1tick·上限60s×10 + mid_cap:冻结8000ms·证据5tick·上限60s×10"
+    },
+    {
+      "id": "sell_debounce_max_window_main_pack_40",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#F22",
+      "description": "主包 40 卖腿最大冻结时间（含 byType 覆盖窗）= 8000",
+      "op": "maxSellDebounceMs",
+      "input": {
+        "strategies": [
+          {
+            "id": "stallStop",
+            "action": "sell",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "id": "mmShapeBreak",
+            "action": "sell",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "id": "downtrendStopAMm",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 2500,
+              "minTicks": 3,
+              "maxWaitMs": 60000,
+              "byType": {
+                "low_cap": {
+                  "debounceMs": 1000,
+                  "minTicks": 1,
+                  "maxWaitMs": 60000
+                },
+                "mid_cap": {
+                  "debounceMs": 8000,
+                  "minTicks": 5,
+                  "maxWaitMs": 60000
+                }
+              }
+            }
+          },
+          {
+            "id": "downtrendStopAUltra",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 2500,
+              "minTicks": 3,
+              "maxWaitMs": 60000,
+              "byType": {
+                "low_cap": {
+                  "debounceMs": 1000,
+                  "minTicks": 1,
+                  "maxWaitMs": 60000
+                },
+                "mid_cap": {
+                  "debounceMs": 8000,
+                  "minTicks": 5,
+                  "maxWaitMs": 60000
+                }
+              }
+            }
+          },
+          {
+            "id": "downtrendStopAHigh",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 2500,
+              "minTicks": 3,
+              "maxWaitMs": 60000,
+              "byType": {
+                "low_cap": {
+                  "debounceMs": 1000,
+                  "minTicks": 1,
+                  "maxWaitMs": 60000
+                },
+                "mid_cap": {
+                  "debounceMs": 8000,
+                  "minTicks": 5,
+                  "maxWaitMs": 60000
+                }
+              }
+            }
+          },
+          {
+            "id": "downtrendStopAMid",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 2500,
+              "minTicks": 3,
+              "maxWaitMs": 60000,
+              "byType": {
+                "low_cap": {
+                  "debounceMs": 1000,
+                  "minTicks": 1,
+                  "maxWaitMs": 60000
+                },
+                "mid_cap": {
+                  "debounceMs": 8000,
+                  "minTicks": 5,
+                  "maxWaitMs": 60000
+                }
+              }
+            }
+          },
+          {
+            "id": "downtrendStopALow",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 2500,
+              "minTicks": 3,
+              "maxWaitMs": 60000,
+              "byType": {
+                "low_cap": {
+                  "debounceMs": 1000,
+                  "minTicks": 1,
+                  "maxWaitMs": 60000
+                },
+                "mid_cap": {
+                  "debounceMs": 8000,
+                  "minTicks": 5,
+                  "maxWaitMs": 60000
+                }
+              }
+            }
+          },
+          {
+            "id": "downtrendStopBMm",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 2500,
+              "minTicks": 3,
+              "maxWaitMs": 60000,
+              "byType": {
+                "low_cap": {
+                  "debounceMs": 1000,
+                  "minTicks": 1,
+                  "maxWaitMs": 60000
+                },
+                "mid_cap": {
+                  "debounceMs": 8000,
+                  "minTicks": 5,
+                  "maxWaitMs": 60000
+                }
+              }
+            }
+          },
+          {
+            "id": "downtrendStopBUltra",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 2500,
+              "minTicks": 3,
+              "maxWaitMs": 60000,
+              "byType": {
+                "low_cap": {
+                  "debounceMs": 1000,
+                  "minTicks": 1,
+                  "maxWaitMs": 60000
+                },
+                "mid_cap": {
+                  "debounceMs": 8000,
+                  "minTicks": 5,
+                  "maxWaitMs": 60000
+                }
+              }
+            }
+          },
+          {
+            "id": "downtrendStopBHigh",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 2500,
+              "minTicks": 3,
+              "maxWaitMs": 60000,
+              "byType": {
+                "low_cap": {
+                  "debounceMs": 1000,
+                  "minTicks": 1,
+                  "maxWaitMs": 60000
+                },
+                "mid_cap": {
+                  "debounceMs": 8000,
+                  "minTicks": 5,
+                  "maxWaitMs": 60000
+                }
+              }
+            }
+          },
+          {
+            "id": "downtrendStopBMid",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 2500,
+              "minTicks": 3,
+              "maxWaitMs": 60000,
+              "byType": {
+                "low_cap": {
+                  "debounceMs": 1000,
+                  "minTicks": 1,
+                  "maxWaitMs": 60000
+                },
+                "mid_cap": {
+                  "debounceMs": 8000,
+                  "minTicks": 5,
+                  "maxWaitMs": 60000
+                }
+              }
+            }
+          },
+          {
+            "id": "downtrendStopBLow",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 2500,
+              "minTicks": 3,
+              "maxWaitMs": 60000,
+              "byType": {
+                "low_cap": {
+                  "debounceMs": 1000,
+                  "minTicks": 1,
+                  "maxWaitMs": 60000
+                },
+                "mid_cap": {
+                  "debounceMs": 8000,
+                  "minTicks": 5,
+                  "maxWaitMs": 60000
+                }
+              }
+            }
+          },
+          {
+            "id": "hardStopLoss",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 3500,
+              "minTicks": 8,
+              "maxWaitMs": 120000
+            }
+          },
+          {
+            "id": "graduationTakeProfit1",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 3500,
+              "minTicks": 5,
+              "maxWaitMs": 120000
+            }
+          },
+          {
+            "id": "spikeUpTrim",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1500,
+              "minTicks": 3,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "profitTakeProfit100",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1500,
+              "minTicks": 3,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "downtrendStopFMm",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1000,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "downtrendStopFUltra",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1000,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "downtrendStopFHigh",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1000,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "downtrendStopFMid",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1000,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "downtrendStopFLow",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1000,
+              "minTicks": 1,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "weakZhuangTime60",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1500,
+              "minTicks": 3,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "weakZhuangTime180",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1500,
+              "minTicks": 3,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "weakZhuangTime300",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1500,
+              "minTicks": 3,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "weakZhuangProfit50",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1500,
+              "minTicks": 3,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "downtrendStopAFloor",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 8000,
+              "minTicks": 5,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "downtrendStopBFloor",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 8000,
+              "minTicks": 5,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "bundlePumpExit",
+            "action": "sell",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "id": "mmBreakdownExit",
+            "action": "sell",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "id": "profitLockExitMega",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1500,
+              "minTicks": 3,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "profitLockExitUltra",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1500,
+              "minTicks": 3,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "profitLockExitHigh",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1500,
+              "minTicks": 3,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "profitLockExitMid",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1500,
+              "minTicks": 3,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "profitLockExitLow",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 1500,
+              "minTicks": 3,
+              "maxWaitMs": 60000
+            }
+          },
+          {
+            "id": "premiseFailExit",
+            "action": "sell",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "id": "dipBounceExit",
+            "action": "sell",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "id": "mmStrongShapeLostExit",
+            "action": "sell",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "id": "mmInnerTradesExit",
+            "action": "sell",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "id": "entrySmallSellBundleExit",
+            "action": "sell",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "id": "highProfitNoBackingExit",
+            "action": "sell",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "$jsUndefined": true
+            }
+          }
+        ]
+      },
+      "expected": 8000
+    },
+    {
+      "id": "sell_debounce_max_window_sample",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B10-B11/B18",
+      "description": "maxSellDebounceMs：样例 legs 最大 3500（买腿忽略）",
+      "op": "maxSellDebounceMs",
+      "input": {
+        "strategies": [
+          {
+            "id": "a",
+            "action": "sell",
+            "bypassDebounce": true,
+            "sellDebounce": null
+          },
+          {
+            "id": "b",
+            "action": "sell",
+            "bypassDebounce": true,
+            "sellDebounce": null
+          },
+          {
+            "id": "c",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 3500,
+              "minTicks": 5,
+              "maxWaitMs": 120000
+            }
+          },
+          {
+            "id": "d",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 2000,
+              "minTicks": 0,
+              "maxWaitMs": 120000
+            }
+          },
+          {
+            "id": "e",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 3500,
+              "minTicks": 8,
+              "maxWaitMs": 120000
+            }
+          },
+          {
+            "id": "f",
+            "action": "buy",
+            "bypassDebounce": false,
+            "sellDebounce": null
+          }
+        ]
+      },
+      "expected": 3500
+    },
+    {
+      "id": "sell_debounce_max_window_bytype_loaded",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B10-B11/B18",
+      "description": "maxSellDebounceMs：loaded byType 覆盖窗 8000 > 基础 3500",
+      "op": "maxSellDebounceMs",
+      "input": {
+        "strategies": [
+          {
+            "id": "s7",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 3500,
+              "minTicks": 5,
+              "maxWaitMs": 120000
+            },
+            "sellDebounceByType": {
+              "market_maker_loss": {
+                "debounceMs": 1100,
+                "minTicks": 1,
+                "maxWaitMs": 60000
+              },
+              "mega_cap": {
+                "debounceMs": 1200,
+                "minTicks": 2,
+                "maxWaitMs": 61000
+              },
+              "ultra_cap": {
+                "debounceMs": 1300,
+                "minTicks": 3,
+                "maxWaitMs": 62000
+              },
+              "high_cap": {
+                "debounceMs": 1400,
+                "minTicks": 4,
+                "maxWaitMs": 63000
+              },
+              "mid_cap": {
+                "debounceMs": 8000,
+                "minTicks": 5,
+                "maxWaitMs": 60000
+              },
+              "low_cap": {
+                "debounceMs": 1000,
+                "minTicks": 1,
+                "maxWaitMs": 60000
+              },
+              "normal": {
+                "debounceMs": 1600,
+                "minTicks": 1,
+                "maxWaitMs": 60000
+              }
+            }
+          }
+        ]
+      },
+      "expected": 8000
+    },
+    {
+      "id": "sell_debounce_max_window_bytype_raw",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B10-B11/B18",
+      "description": "maxSellDebounceMs：raw sellDebounce.byType 覆盖窗 8000",
+      "op": "maxSellDebounceMs",
+      "input": {
+        "strategies": [
+          {
+            "id": "s8",
+            "action": "sell",
+            "sellDebounce": {
+              "debounceMs": 3500,
+              "minTicks": 5,
+              "maxWaitMs": 120000,
+              "byType": {
+                "low_cap": {
+                  "debounceMs": 1000,
+                  "minTicks": 1,
+                  "maxWaitMs": 60000
+                },
+                "mid_cap": {
+                  "debounceMs": 8000,
+                  "minTicks": 5,
+                  "maxWaitMs": 60000
+                }
+              }
+            }
+          }
+        ]
+      },
+      "expected": 8000
+    },
+    {
+      "id": "sell_debounce_max_window_bypass_only",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B10-B11/B18",
+      "description": "maxSellDebounceMs：只有旁路 → 0",
+      "op": "maxSellDebounceMs",
+      "input": {
+        "strategies": [
+          {
+            "id": "x",
+            "action": "sell",
+            "bypassDebounce": true,
+            "sellDebounce": null
+          }
+        ]
+      },
+      "expected": 0
+    },
+    {
+      "id": "sell_debounce_max_window_empty",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B10-B11/B18",
+      "description": "maxSellDebounceMs：空列表 → 0",
+      "op": "maxSellDebounceMs",
+      "input": {
+        "strategies": []
+      },
+      "expected": 0
+    },
+    {
+      "id": "sell_debounce_max_window_null",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B10-B11/B18",
+      "description": "maxSellDebounceMs：null → 0",
+      "op": "maxSellDebounceMs",
+      "input": {
+        "strategies": null
+      },
+      "expected": 0
+    },
+    {
+      "id": "sell_debounce_max_window_bypass_with_bytype",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B10-B11/B18",
+      "description": "maxSellDebounceMs：旁路腿带合法 byType 仍计入（第二趟无条件）",
+      "op": "maxSellDebounceMs",
+      "input": {
+        "strategies": [
+          {
+            "id": "x",
+            "action": "sell",
+            "bypassDebounce": true,
+            "sellDebounceByType": {
+              "high_cap": {
+                "debounceMs": 9000,
+                "minTicks": 1,
+                "maxWaitMs": 60000
+              }
+            }
+          }
+        ]
+      },
+      "expected": 9000
+    },
+    {
+      "id": "sell_debounce_max_window_maxwait_not_counted",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B10-B11/B18",
+      "description": "maxSellDebounceMs：只算 debounceMs 不计 maxWaitMs",
+      "op": "maxSellDebounceMs",
+      "input": {
+        "strategies": [
+          {
+            "id": "x",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 2000,
+              "minTicks": 1,
+              "maxWaitMs": 120000
+            }
+          }
+        ]
+      },
+      "expected": 2000
+    },
+    {
+      "id": "sell_debounce_max_window_empty_loaded_no_raw",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B10-B11/B18",
+      "description": "maxSellDebounceMs：sellDebounceByType:{} 不回落 raw byType",
+      "op": "maxSellDebounceMs",
+      "input": {
+        "strategies": [
+          {
+            "id": "x",
+            "action": "sell",
+            "bypassDebounce": false,
+            "sellDebounce": {
+              "debounceMs": 3500,
+              "minTicks": 5,
+              "maxWaitMs": 120000,
+              "byType": {
+                "low_cap": {
+                  "debounceMs": 9000,
+                  "minTicks": 1,
+                  "maxWaitMs": 60000
+                }
+              }
+            },
+            "sellDebounceByType": {}
+          }
+        ]
+      },
+      "expected": 3500
+    },
+    {
+      "id": "sell_debounce_max_window_invalid_leg_throws",
+      "sourceTest": "test/_test_sell_debounce_leg_config.cjs#B3",
+      "description": "maxSellDebounceMs 遇非法卖腿 → throw",
+      "op": "maxSellDebounceMs",
+      "input": {
+        "strategies": [
+          {
+            "id": "bad",
+            "action": "sell"
+          }
+        ]
+      },
+      "expected": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "卖腿[bad] 去抖配置非法（T263：卖腿去抖是卖出策略的一部分——须 bypassDebounce:true 立即卖，或 sellDebounce 三键齐全 {debounceMs>0,minTicks,maxWaitMs} 确认窗；引擎级缺省已退役）: {}"
+        }
+      }
+    }
+  ]
+}

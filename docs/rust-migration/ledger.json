@@ -484,6 +484,19 @@
     500
    ],
    "knownJsDivergence": "公开 evaluateTri 与内部 _evaluateNodeTri 在 knownKeys falsy 时不等价：以公开 API 为准"
+  },
+  "core_pure": {
+   "files": [
+    "rust/fixtures/core/block-clock.json",
+    "rust/fixtures/core/sell-debounce.json",
+    "rust/fixtures/core/replay-yield.json",
+    "rust/fixtures/core/sell-confirm-debouncer.json",
+    "rust/fixtures/core/tick-debouncer.json",
+    "rust/fixtures/core/buy-signal-throttle.json",
+    "rust/fixtures/core/fp-retry-tracker.json",
+    "rust/fixtures/core/platforms.json"
+   ],
+   "cases": 331
   }
  }
 }
