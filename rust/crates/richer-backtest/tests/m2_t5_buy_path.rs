@@ -650,10 +650,10 @@ fn t5_fp_retry_expired_and_condition_flip_skip() {
     let handled = rt.try_fp_retry("0xt", &token, Some(&fm), &tick0, 1200.0, &mut ctx, &mut state);
     assert!(handled);
     ctx.sink.flush("exp-t5").unwrap();
+    // F4: skip tick writes NO fpRetry metadata (skeleton preserved; skips only
+    // surfaced on later attempt/exhausted/expired update).
     let updates: Vec<_> = store.lock().unwrap().signal_updates.clone();
-    assert_eq!(updates.len(), 1);
-    assert_eq!(updates[0].1["metadata"]["fpRetry"]["skipped"].as_u64(), Some(1));
-    assert_eq!(updates[0].1["metadata"]["fpRetry"]["attempts"].as_array().unwrap().len(), 0);
+    assert!(updates.is_empty(), "unexpected updates: {:?}", updates);
     // pending retained after skip (skip does not burn budget)
     // expiry > 30s after registration (1000 + 30000 => 31001)
     assert!(rt.fp_retry_due("0xt", 31_001.0, &mut ctx, &mut state));
