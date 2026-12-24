@@ -53,6 +53,44 @@ impl fmt::Display for JsTypeError {
 }
 impl std::error::Error for JsTypeError {}
 
+/// Error for Number.prototype formatting methods: either RangeError or the
+/// TypeError thrown when coercing a BigInt parameter.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum JsNumberError {
+    Range(JsRangeError),
+    Type(JsTypeError),
+}
+impl JsNumberError {
+    pub fn name(&self) -> &'static str {
+        match self {
+            JsNumberError::Range(_) => "RangeError",
+            JsNumberError::Type(_) => "TypeError",
+        }
+    }
+    pub fn message(&self) -> &str {
+        match self {
+            JsNumberError::Range(e) => e.message,
+            JsNumberError::Type(e) => &e.message,
+        }
+    }
+}
+impl fmt::Display for JsNumberError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.message())
+    }
+}
+impl std::error::Error for JsNumberError {}
+impl From<JsRangeError> for JsNumberError {
+    fn from(e: JsRangeError) -> Self {
+        JsNumberError::Range(e)
+    }
+}
+impl From<JsTypeError> for JsNumberError {
+    fn from(e: JsTypeError) -> Self {
+        JsNumberError::Type(e)
+    }
+}
+
 pub use bitwise::{imul, shr_u, to_int32, to_uint32};
 pub use fixture::{bits_be, decode_value, encode_number, encode_value};
 pub use json::{json_parse_number, json_parse_value, json_stringify_number};
@@ -66,18 +104,19 @@ pub use value::{
     array_includes, array_index_of, ge, get_property, global_is_finite_value, global_is_nan_value,
     gt, le, logical_and, logical_or, loose_equal, lt, nullish_coalesce, number_is_finite_value,
     number_is_integer_value, number_is_nan_value, object_is, same_value_zero, strict_equal,
-    to_number_value, to_string_value, truthy, JsValue,
+    to_number_implicit, to_number_value, to_string_value, truthy, JsValue,
 };
 
-/// ToIntegerOrInfinity (ES 7.1.4).
-pub fn to_integer_or_infinity(v: &JsValue) -> f64 {
-    let n = to_number_value(v);
+/// ToIntegerOrInfinity (ES 7.1.4). Uses implicit ToNumber: BigInt throws
+/// `TypeError: Cannot convert a BigInt value to a number`.
+pub fn to_integer_or_infinity(v: &JsValue) -> Result<f64, JsTypeError> {
+    let n = to_number_implicit(v)?;
     if n.is_nan() || n == 0.0 {
-        0.0
+        Ok(0.0)
     } else if n.is_infinite() {
-        n
+        Ok(n)
     } else {
-        n.trunc()
+        Ok(n.trunc())
     }
 }
 

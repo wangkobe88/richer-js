@@ -1,6 +1,7 @@
 //! Math.round / floor / ceil / trunc / abs / max / min.
 
-use super::value::{to_number_value, JsValue};
+use super::value::{to_number_implicit, JsValue};
+use super::JsTypeError;
 
 pub fn round(x: f64) -> f64 {
     if !x.is_finite() || x == 0.0 {
@@ -36,30 +37,39 @@ pub fn abs(x: f64) -> f64 {
     x.abs()
 }
 
-pub fn max(args: &[JsValue]) -> f64 {
-    let mut acc = f64::NEG_INFINITY;
+/// `Math.max(...args)`: every argument is coerced with implicit ToNumber first
+/// (a BigInt argument throws even if an earlier argument is NaN), then NaN
+/// propagates and `+0` wins over `-0`.
+pub fn max(args: &[JsValue]) -> Result<f64, JsTypeError> {
+    let mut vals: Vec<f64> = Vec::with_capacity(args.len());
     for v in args {
-        let x = to_number_value(v);
+        vals.push(to_number_implicit(v)?);
+    }
+    let mut acc = f64::NEG_INFINITY;
+    for x in vals {
         if x.is_nan() {
-            return f64::NAN;
+            return Ok(f64::NAN);
         }
         if x > acc || (x == 0.0 && acc == 0.0 && x.is_sign_positive()) {
             acc = x;
         }
     }
-    acc
+    Ok(acc)
 }
 
-pub fn min(args: &[JsValue]) -> f64 {
-    let mut acc = f64::INFINITY;
+pub fn min(args: &[JsValue]) -> Result<f64, JsTypeError> {
+    let mut vals: Vec<f64> = Vec::with_capacity(args.len());
     for v in args {
-        let x = to_number_value(v);
+        vals.push(to_number_implicit(v)?);
+    }
+    let mut acc = f64::INFINITY;
+    for x in vals {
         if x.is_nan() {
-            return f64::NAN;
+            return Ok(f64::NAN);
         }
         if x < acc || (x == 0.0 && acc == 0.0 && x.is_sign_negative()) {
             acc = x;
         }
     }
-    acc
+    Ok(acc)
 }

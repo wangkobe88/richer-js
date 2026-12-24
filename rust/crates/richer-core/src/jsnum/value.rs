@@ -84,6 +84,18 @@ pub fn to_number_value(v: &JsValue) -> f64 {
     }
 }
 
+/// Implicit ECMAScript `ToNumber` (used by Math.* / isFinite / isNaN / number
+/// parameter coercion): a BigInt operand throws `TypeError: Cannot convert a
+/// BigInt value to a number`, unlike explicit `Number(bigint)`.
+pub fn to_number_implicit(v: &JsValue) -> Result<f64, JsTypeError> {
+    match v {
+        JsValue::BigInt(_) => Err(JsTypeError {
+            message: "Cannot convert a BigInt value to a number".to_string(),
+        }),
+        _ => Ok(to_number_value(v)),
+    }
+}
+
 pub fn to_string_value(v: &JsValue) -> String {
     match v {
         JsValue::Undefined => "undefined".to_string(),
@@ -134,16 +146,16 @@ pub fn number_is_finite_value(v: &JsValue) -> bool {
     matches!(v, JsValue::Number(x) if x.is_finite())
 }
 
-pub fn global_is_finite_value(v: &JsValue) -> bool {
-    to_number_value(v).is_finite()
+pub fn global_is_finite_value(v: &JsValue) -> Result<bool, JsTypeError> {
+    Ok(to_number_implicit(v)?.is_finite())
 }
 
 pub fn number_is_nan_value(v: &JsValue) -> bool {
     matches!(v, JsValue::Number(x) if x.is_nan())
 }
 
-pub fn global_is_nan_value(v: &JsValue) -> bool {
-    to_number_value(v).is_nan()
+pub fn global_is_nan_value(v: &JsValue) -> Result<bool, JsTypeError> {
+    Ok(to_number_implicit(v)?.is_nan())
 }
 
 pub fn number_is_integer_value(v: &JsValue) -> bool {
@@ -358,8 +370,21 @@ impl CmpExt for Ordering {
 fn abstract_lt(a: &JsValue, b: &JsValue) -> Option<bool> {
     let px = to_primitive(a);
     let py = to_primitive(b);
-    if let (Prim::Str(sx), Prim::Str(sy)) = (&px, &py) {
-        return Some(utf16_cmp(sx, sy) == Ordering::Less);
+    match (&px, &py) {
+        (Prim::Str(sx), Prim::Str(sy)) => {
+            return Some(utf16_cmp(sx, sy) == Ordering::Less);
+        }
+        // ES BigInt ↔ String relational: strings are parsed with
+        // StringToBigInt; parse failure -> undefined (all relational ops false).
+        (Prim::Str(sx), Prim::BigInt(by)) => {
+            return string_to_bigint(sx)
+                .map(|bx| bx.cmp_signed(by) == Ordering::Less);
+        }
+        (Prim::BigInt(bx), Prim::Str(sy)) => {
+            return string_to_bigint(sy)
+                .map(|by| bx.cmp_signed(&by) == Ordering::Less);
+        }
+        _ => {}
     }
     let nx = prim_to_numeric(&px);
     let ny = prim_to_numeric(&py);

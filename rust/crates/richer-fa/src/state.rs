@@ -13,7 +13,7 @@ use crate::util::{value_to_number, value_to_opt_f64};
 
 fn js_max_values(xs: &[f64]) -> f64 {
     let vals: Vec<JsValue> = xs.iter().map(|x| JsValue::Number(*x)).collect();
-    jsnum::max(&vals)
+    jsnum::max(&vals).expect("f64-only inputs cannot raise BigInt TypeError")
 }
 
 fn value_num_prop(v: &Value, key: &str) -> f64 {

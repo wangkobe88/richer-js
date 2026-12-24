@@ -170,14 +170,20 @@ fn run_case(case: &Value) -> Value {
             let max = input_val(case, "maxRaisingWei");
             let rate = input_val(case, "quoteBnbRate");
             match p0_bnb_from_max_raising(&max, &rate) {
-                Some(v) => encode_number(v),
-                None => Value::Null,
+                Ok(Some(v)) => encode_number(v),
+                Ok(None) => Value::Null,
+                Err(e) => json!({"$jsThrow": {"name": "TypeError", "message": e.message}}),
             }
         }
         "mulberry32" => {
             let seed = input_val(case, "seed");
             let count = case["input"]["count"].as_u64().unwrap_or(0) as usize;
-            let mut rnd = Mulberry32::from_js_value(&seed);
+            let mut rnd = match Mulberry32::from_js_value(&seed) {
+                Ok(r) => r,
+                Err(e) => {
+                    return json!({"$jsThrow": {"name": "TypeError", "message": e.message}});
+                }
+            };
             let seed_i32 = rnd.seed_i32();
             let mut u32s = Vec::new();
             let mut f64s = Vec::new();
@@ -383,4 +389,107 @@ fn launch_price_constants_bits() {
     assert_eq!(bits_be(FOURMEME_LAUNCH_PRICE_BNB), "3e334f98528da557");
     assert_eq!(bits_be(FLAP_LAUNCH_PRICE_BNB), "3e37d2435bacbcee");
     assert_eq!(bits_be(FOURMEME_P0_MAXRAISING_COEF), "3df5e9cbd963978f");
+}
+
+#[test]
+fn qa_blocking_b2_n3_launch_price_value_semantics() {
+    let bi = |s: &str| JsValue::BigInt(s.to_string());
+    let st = |s: &str| JsValue::Str(s.to_string());
+
+    // B2 propagation: floorLaunchPriceBnb(1n, "2e-9") -> 1n
+    let out = floor_launch_price_bnb_value(&bi("1"), &st("2e-9"));
+    assert_eq!(out, JsValue::BigInt("1".to_string()));
+    let out = floor_launch_price_bnb_value(&bi("16"), &st("0x10"));
+    assert_eq!(out, JsValue::BigInt("16".to_string()));
+    let out = floor_launch_price_bnb_value(&bi("100"), &st("10"));
+    assert_eq!(out, st("10"));
+    assert_eq!(floor_launch_price_bnb_value(&bi("16"), &st(" 10 ")), st(" 10 "));
+    assert_eq!(floor_launch_price_bnb_value(&bi("100"), &st("0x10")), st("0x10"));
+    assert_eq!(
+        floor_launch_price_bnb_value(&bi("16"), &st("\u{00A0}2\u{00A0}")),
+        st("\u{00A0}2\u{00A0}")
+    );
+    assert_eq!(
+        floor_launch_price_bnb_value(&bi("16"), &st("\u{0085}2")),
+        bi("16")
+    );
+    assert_eq!(floor_launch_price_bnb_value(&bi("1"), &st("12.5")), bi("1"));
+    assert_eq!(floor_launch_price_bnb_value(&bi("1"), &st("Infinity")), bi("1"));
+    let out = floor_launch_price_bnb_value(&bi("1"), &JsValue::Number(0.5));
+    assert_eq!(out, JsValue::Number(0.5));
+    let out = floor_launch_price_bnb_value(&bi("100"), &JsValue::Number(2.0));
+    assert_eq!(out, JsValue::Number(2.0));
+
+    // N3: quoteBnbRate BigInt positive -> mixed multiplication TypeError
+    let err = p0_bnb_from_max_raising(&JsValue::Number(2e-9), &bi("10"))
+        .unwrap_err();
+    assert_eq!(
+        err.message,
+        "Cannot mix BigInt and other types, use explicit conversions"
+    );
+    assert!(p0_bnb_from_max_raising(&JsValue::Number(2e-9), &bi("10")).is_err());
+    // BigInt rate <= 0 or nullish short-circuits to null before multiplication
+    assert_eq!(
+        p0_bnb_from_max_raising(&JsValue::Number(1.0), &bi("0")).unwrap(),
+        None
+    );
+    assert_eq!(
+        p0_bnb_from_max_raising(&JsValue::Number(1.0), &bi("-1")).unwrap(),
+        None
+    );
+    assert_eq!(
+        p0_bnb_from_max_raising(&JsValue::Null, &bi("10")).unwrap(),
+        None
+    );
+    assert_eq!(
+        p0_bnb_from_max_raising(&bi("0"), &bi("10")).unwrap(),
+        None
+    );
+    // explicit Number(maxRaisingWei) accepts BigInt; non-mixed rate computes
+    let v = p0_bnb_from_max_raising(&bi("14100000000000000000"), &JsValue::Number(1.0))
+        .unwrap()
+        .unwrap();
+    assert_eq!(bits_be(v), "3e334fa20ac62a5d");
+    let v = p0_bnb_from_max_raising(&JsValue::Number(1.0), &JsValue::Number(2.0))
+        .unwrap()
+        .unwrap();
+    assert_eq!(bits_be(v), "3a4943a79f4bbfb5");
+
+    // fitFlapP0Bnb numeric BigInt fields throw mixed TypeError in loss arithmetic
+    let mut ticks = vec![
+        tick("buy", JsValue::Number(0.1), JsValue::Number(1e7), JsValue::Number(5.5e-9)),
+        tick("buy", JsValue::Number(0.2), JsValue::Number(1.8e7), JsValue::Number(5.8e-9)),
+    ];
+    ticks[1] = tick("buy", bi("1"), JsValue::Number(1e7), JsValue::Number(5.5e-9));
+    let err = fit_flap_p0_bnb_value(&JsValue::Array(ticks)).unwrap_err();
+    assert_eq!(
+        err.message,
+        "Cannot mix BigInt and other types, use explicit conversions"
+    );
+    // mulberry32 seed BigInt: `a |= 0` throws mixed TypeError
+    let err = Mulberry32::from_js_value(&bi("1")).unwrap_err();
+    assert_eq!(
+        err.message,
+        "Cannot mix BigInt and other types, use explicit conversions"
+    );
+    assert_eq!(Mulberry32::from_js_value(&JsValue::Number(4294967296.0)).unwrap().seed_i32(), 0);
+    assert_eq!(Mulberry32::from_js_value(&JsValue::Null).unwrap().seed_i32(), 0);
+    // early cutoff Infinity before reaching a later BigInt field must not throw (lazy JS eval)
+    let ticks_early = vec![
+        tick("buy", JsValue::Number(0.1), JsValue::Number(0.0), JsValue::Number(5.5e-9)),
+        tick("buy", bi("1"), JsValue::Number(1e7), JsValue::Number(5.5e-9)),
+    ];
+    let p0 = fit_flap_p0_bnb_value(&JsValue::Array(ticks_early)).unwrap().unwrap();
+    assert_eq!(bits_be(p0), bits_be(FLAP_LAUNCH_PRICE_BNB));
+    // trade_type BigInt is not coerced (strict !== 'buy'), no throw
+    let ticks = vec![
+        tick("buy", JsValue::Number(0.1), JsValue::Number(1e7), JsValue::Number(5.5e-9)),
+        JsValue::Object(vec![
+            ("trade_type".to_string(), bi("1")),
+            ("bnb_amount".to_string(), JsValue::Number(0.2)),
+            ("token_amount".to_string(), JsValue::Number(1.8e7)),
+            ("price_bnb".to_string(), JsValue::Number(5.8e-9)),
+        ]),
+    ];
+    assert!(fit_flap_p0_bnb_value(&JsValue::Array(ticks)).is_ok());
 }

@@ -7,7 +7,7 @@ use super::bigint::BigUint;
 use super::number_to_string::{number_to_string, shortest_digits};
 use super::parse::parse_float;
 use super::value::JsValue;
-use super::{to_integer_or_infinity, JsRangeError};
+use super::{to_integer_or_infinity, JsNumberError, JsRangeError};
 
 const TO_FIXED_MSG: &str = "toFixed() digits argument must be between 0 and 100";
 const TO_PREC_MSG: &str = "toPrecision() argument must be between 1 and 100";
@@ -44,16 +44,16 @@ fn exponent_suffix(e: i32) -> String {
     }
 }
 
-pub fn to_fixed(x: f64, digits: Option<&JsValue>) -> Result<String, JsRangeError> {
+pub fn to_fixed(x: f64, digits: Option<&JsValue>) -> Result<String, JsNumberError> {
     let f = match digits {
         None => 0.0,
         Some(JsValue::Undefined) => 0.0,
-        Some(v) => to_integer_or_infinity(v),
+        Some(v) => to_integer_or_infinity(v).map_err(JsNumberError::Type)?,
     };
     if !f.is_finite() || f < 0.0 || f > 100.0 {
-        return Err(JsRangeError {
+        return Err(JsNumberError::Range(JsRangeError {
             message: TO_FIXED_MSG,
-        });
+        }));
     }
     let f = f as usize;
     if let Some(s) = nonfinite_string(x) {
@@ -99,7 +99,7 @@ pub fn to_fixed(x: f64, digits: Option<&JsValue>) -> Result<String, JsRangeError
     Ok(out)
 }
 
-pub fn to_fixed_to_f64(x: f64, digits: Option<&JsValue>) -> Result<f64, JsRangeError> {
+pub fn to_fixed_to_f64(x: f64, digits: Option<&JsValue>) -> Result<f64, JsNumberError> {
     let s = to_fixed(x, digits)?;
     Ok(parse_float(&s))
 }
@@ -173,18 +173,18 @@ fn round_significant(m: u64, e: i32, p: usize) -> (String, i32) {
     (ds, e10)
 }
 
-pub fn to_precision(x: f64, precision: Option<&JsValue>) -> Result<String, JsRangeError> {
+pub fn to_precision(x: f64, precision: Option<&JsValue>) -> Result<String, JsNumberError> {
     let p_val = match precision {
         None | Some(JsValue::Undefined) => return Ok(number_to_string(x)),
-        Some(v) => to_integer_or_infinity(v),
+        Some(v) => to_integer_or_infinity(v).map_err(JsNumberError::Type)?,
     };
     if let Some(s) = nonfinite_string(x) {
         return Ok(s);
     }
     if !p_val.is_finite() || p_val < 1.0 || p_val > 100.0 {
-        return Err(JsRangeError {
+        return Err(JsNumberError::Range(JsRangeError {
             message: TO_PREC_MSG,
-        });
+        }));
     }
     let p = p_val as usize;
     if x == 0.0 {
@@ -233,10 +233,10 @@ pub fn to_precision(x: f64, precision: Option<&JsValue>) -> Result<String, JsRan
     Ok(out)
 }
 
-pub fn to_exponential(x: f64, fraction_digits: Option<&JsValue>) -> Result<String, JsRangeError> {
+pub fn to_exponential(x: f64, fraction_digits: Option<&JsValue>) -> Result<String, JsNumberError> {
     let f_opt = match fraction_digits {
         None | Some(JsValue::Undefined) => None,
-        Some(v) => Some(to_integer_or_infinity(v)),
+        Some(v) => Some(to_integer_or_infinity(v).map_err(JsNumberError::Type)?),
     };
     if let Some(s) = nonfinite_string(x) {
         return Ok(s);
@@ -262,9 +262,9 @@ pub fn to_exponential(x: f64, fraction_digits: Option<&JsValue>) -> Result<Strin
         }
         Some(f_val) => {
             if !f_val.is_finite() || f_val < 0.0 || f_val > 100.0 {
-                return Err(JsRangeError {
+                return Err(JsNumberError::Range(JsRangeError {
                     message: TO_EXP_MSG,
-                });
+                }));
             }
             let f = f_val as usize;
             let p = f + 1;

@@ -53,6 +53,7 @@ pub fn js_max_zero(x: f64) -> f64 {
 /// JS `Math.max(a, b)` for two f64 values (NaN propagates; +0 wins over -0).
 pub fn js_max2(a: f64, b: f64) -> f64 {
     jsnum::max(&[JsValue::Number(a), JsValue::Number(b)])
+        .expect("f64-only inputs cannot raise BigInt TypeError")
 }
 
 /// JS `Math.max(a, b)` for two integers (no NaN involved).

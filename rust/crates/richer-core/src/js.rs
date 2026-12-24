@@ -150,6 +150,7 @@ pub fn js_math_max(a: f64, b: f64) -> f64 {
         crate::jsnum::JsValue::Number(a),
         crate::jsnum::JsValue::Number(b),
     ])
+    .expect("js_math_max receives Numbers only")
 }
 
 /// JS `Math.min(a, b)` (NaN propagates; `-0` wins over `+0`).
@@ -158,6 +159,7 @@ pub fn js_math_min(a: f64, b: f64) -> f64 {
         crate::jsnum::JsValue::Number(a),
         crate::jsnum::JsValue::Number(b),
     ])
+    .expect("js_math_min receives Numbers only")
 }
 
 /// JS truthiness (`ToBoolean`).

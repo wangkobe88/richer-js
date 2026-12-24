@@ -54,6 +54,14 @@ fn ok_val(v: JsValue) -> OpResult {
     Ok((encode_value(&v), f))
 }
 
+fn input_math_f64(case: &Value, key: &str) -> Result<f64, (String, String)> {
+    let v = input_val(case, key).unwrap_or(JsValue::Undefined);
+    match jsnum::to_number_implicit(&v) {
+        Ok(_) => Ok(input_f64(case, key)),
+        Err(e) => Err(err("TypeError", e.message)),
+    }
+}
+
 fn run_case(case: &Value) -> OpResult {
     let op = case["op"].as_str().unwrap_or("");
     let input = &case["input"];
@@ -81,7 +89,10 @@ fn run_case(case: &Value) -> OpResult {
         "parse_int" => {
             let v = input_val(case, "s").unwrap_or(JsValue::Undefined);
             let radix = input.get("radix").map(decode_value);
-            ok_num(jsnum::parse_int_value(&v, radix))
+            match jsnum::parse_int_value(&v, radix) {
+                Ok(x) => ok_num(x),
+                Err(e) => Err(err("TypeError", e.message)),
+            }
         }
         "to_fixed" => {
             let x = input_f64(case, "x");
@@ -89,7 +100,7 @@ fn run_case(case: &Value) -> OpResult {
             let dref = digits.as_ref();
             match jsnum::to_fixed(x, dref) {
                 Ok(s) => Ok((Value::String(s), None)),
-                Err(e) => Err(err("RangeError", e.message)),
+                Err(e) => Err(err(e.name(), e.message().to_string())),
             }
         }
         "to_fixed_to_f64" => {
@@ -98,7 +109,7 @@ fn run_case(case: &Value) -> OpResult {
             let dref = digits.as_ref();
             match jsnum::to_fixed_to_f64(x, dref) {
                 Ok(v) => ok_num(v),
-                Err(e) => Err(err("RangeError", e.message)),
+                Err(e) => Err(err(e.name(), e.message().to_string())),
             }
         }
         "to_precision" => {
@@ -107,7 +118,7 @@ fn run_case(case: &Value) -> OpResult {
             let pref = precision.as_ref();
             match jsnum::to_precision(x, pref) {
                 Ok(s) => Ok((Value::String(s), None)),
-                Err(e) => Err(err("RangeError", e.message)),
+                Err(e) => Err(err(e.name(), e.message().to_string())),
             }
         }
         "to_exponential" => {
@@ -116,34 +127,43 @@ fn run_case(case: &Value) -> OpResult {
             let fref = fd.as_ref();
             match jsnum::to_exponential(x, fref) {
                 Ok(s) => Ok((Value::String(s), None)),
-                Err(e) => Err(err("RangeError", e.message)),
+                Err(e) => Err(err(e.name(), e.message().to_string())),
             }
         }
-        "round" => ok_num(jsnum::round(input_f64(case, "x"))),
-        "floor" => ok_num(jsnum::floor(input_f64(case, "x"))),
-        "ceil" => ok_num(jsnum::ceil(input_f64(case, "x"))),
-        "trunc" => ok_num(jsnum::trunc(input_f64(case, "x"))),
-        "abs" => ok_num(jsnum::abs(input_f64(case, "x"))),
+        "round" => ok_num(jsnum::round(input_math_f64(case, "x")?)),
+        "floor" => ok_num(jsnum::floor(input_math_f64(case, "x")?)),
+        "ceil" => ok_num(jsnum::ceil(input_math_f64(case, "x")?)),
+        "trunc" => ok_num(jsnum::trunc(input_math_f64(case, "x")?)),
+        "abs" => ok_num(jsnum::abs(input_math_f64(case, "x")?)),
         "max" => {
             let args = match decode_value(&input["args"]) {
                 JsValue::Array(a) => a,
                 _ => Vec::new(),
             };
-            ok_num(jsnum::max(&args))
+            match jsnum::max(&args) {
+                Ok(x) => ok_num(x),
+                Err(e) => Err(err("TypeError", e.message)),
+            }
         }
         "min" => {
             let args = match decode_value(&input["args"]) {
                 JsValue::Array(a) => a,
                 _ => Vec::new(),
             };
-            ok_num(jsnum::min(&args))
+            match jsnum::min(&args) {
+                Ok(x) => ok_num(x),
+                Err(e) => Err(err("TypeError", e.message)),
+            }
         }
-        "log" => ok_num(jsnum::log(input_f64(case, "x"))),
-        "log2" => ok_num(jsnum::log2(input_f64(case, "x"))),
-        "log10" => ok_num(jsnum::log10(input_f64(case, "x"))),
-        "exp" => ok_num(jsnum::exp(input_f64(case, "x"))),
-        "pow" => ok_num(jsnum::pow(input_f64(case, "x"), input_f64(case, "y"))),
-        "sqrt" => ok_num(jsnum::sqrt(input_f64(case, "x"))),
+        "log" => ok_num(jsnum::log(input_math_f64(case, "x")?)),
+        "log2" => ok_num(jsnum::log2(input_math_f64(case, "x")?)),
+        "log10" => ok_num(jsnum::log10(input_math_f64(case, "x")?)),
+        "exp" => ok_num(jsnum::exp(input_math_f64(case, "x")?)),
+        "pow" => ok_num(jsnum::pow(
+            input_math_f64(case, "x")?,
+            input_math_f64(case, "y")?,
+        )),
+        "sqrt" => ok_num(jsnum::sqrt(input_math_f64(case, "x")?)),
         "to_int32" => ok_num(jsnum::to_int32(input_f64(case, "x")) as f64),
         "to_uint32" => ok_num(jsnum::to_uint32(input_f64(case, "x")) as f64),
         "imul" => ok_num(jsnum::imul(input_f64(case, "a"), input_f64(case, "b")) as f64),
@@ -154,7 +174,10 @@ fn run_case(case: &Value) -> OpResult {
         }
         "global_is_finite" => {
             let v = input_val(case, "x").unwrap_or(JsValue::Undefined);
-            Ok((Value::Bool(jsnum::global_is_finite_value(&v)), None))
+            match jsnum::global_is_finite_value(&v) {
+                Ok(b) => Ok((Value::Bool(b), None)),
+                Err(e) => Err(err("TypeError", e.message)),
+            }
         }
         "number_is_nan" => {
             let v = input_val(case, "x").unwrap_or(JsValue::Undefined);
@@ -162,7 +185,10 @@ fn run_case(case: &Value) -> OpResult {
         }
         "global_is_nan" => {
             let v = input_val(case, "x").unwrap_or(JsValue::Undefined);
-            Ok((Value::Bool(jsnum::global_is_nan_value(&v)), None))
+            match jsnum::global_is_nan_value(&v) {
+                Ok(b) => Ok((Value::Bool(b), None)),
+                Err(e) => Err(err("TypeError", e.message)),
+            }
         }
         "number_is_integer" => {
             let v = input_val(case, "x").unwrap_or(JsValue::Undefined);
@@ -360,7 +386,7 @@ fn jsnum_tie_whitespace_bigradix_gates() {
     assert!(jsnum::string_to_number("\u{0085}1").is_nan());
     assert!(jsnum::string_to_number("\u{0085}").is_nan());
     assert!(jsnum::parse_float("\u{0085}1").is_nan());
-    assert!(jsnum::parse_int_value(&JsValue::Str("\u{0085}1".into()), None).is_nan());
+    assert!(jsnum::parse_int_value(&JsValue::Str("\u{0085}1".into()), None).unwrap().is_nan());
     assert_eq!(jsnum::string_to_number("\u{FEFF}2"), 2.0);
     assert_eq!(jsnum::string_to_number("\u{00A0}1\u{00A0}"), 1.0);
     assert_eq!(jsnum::string_to_number("\u{200B}1").is_nan(), true);
@@ -374,7 +400,7 @@ fn jsnum_tie_whitespace_bigradix_gates() {
     // parseInt("-0") preserves -0.
     let z = jsnum::parse_int("-0", None);
     assert_eq!(z.to_bits(), (-0.0f64).to_bits());
-    let z2 = jsnum::parse_int_value(&JsValue::Str("-0".into()), Some(JsValue::Number(16.0)));
+    let z2 = jsnum::parse_int_value(&JsValue::Str("-0".into()), Some(JsValue::Number(16.0))).unwrap();
     assert_eq!(z2.to_bits(), (-0.0f64).to_bits());
 }
 
@@ -744,13 +770,374 @@ fn dump_fuzz_samples() {
         ));
     }
 
+    // ── BigInt comparisons / parseInt V8-semantics differential samples ──
+    let mut bigint_samples: Vec<String> = Vec::new();
+    for fixed in [
+        "0", "1", "-1", "9007199254740991", "9007199254740992", "9007199254740993",
+        "9007199254740994", "-9007199254740993", "14100000000000000000",
+        "18446744073709551615", "18446744073709551616",
+    ] {
+        bigint_samples.push(fixed.to_string());
+    }
+    for k in 0..80 {
+        let v = (1u64 << (k % 63)) - 1;
+        bigint_samples.push(v.to_string());
+    }
+    for _ in 0..1500 {
+        let len = 1 + (rng.next_u64() % 40) as usize;
+        let mut s = String::new();
+        for j in 0..len {
+            let d = if j == 0 {
+                1 + (rng.next_u64() % 9)
+            } else {
+                rng.next_u64() % 10
+            };
+            s.push((b'0' + d as u8) as char);
+        }
+        if rng.next_u64() & 1 == 1 {
+            s.insert(0, '-');
+        }
+        bigint_samples.push(s);
+    }
+
+    let mut num_cmp_cases: Vec<u64> = Vec::new();
+    for b in [
+        0u64, 0x8000000000000000, 0x3ff0000000000000, 0xbff0000000000000,
+        0x7ff0000000000000, 0xfff0000000000000, 0x7ff8000000000000,
+        0x3f1a36e2eb1c432d, // 0.0001
+        0x0000000000000001, 0x000fffffffffffff, 0x0010000000000000,
+        0x3f50000000000000, // 2^-11
+        0x3f40000000000000, // 2^-12
+        0x3fe0000000000000, // 0.5
+        0x4340000000000000, 0x4340000000000001,
+    ] {
+        num_cmp_cases.push(b);
+    }
+    for _ in 0..3000 {
+        if rng.next_u64() & 1 == 0 {
+            // small magnitudes (incl. < 2^-11)
+            let exp = (rng.next_u64() % 1030) as u64;
+            let frac = rng.next_u64() & ((1u64 << 52) - 1);
+            let sign = (rng.next_u64() & 1) << 63;
+            num_cmp_cases.push(sign | (exp << 52) | frac);
+        } else {
+            let sign = (rng.next_u64() & 1) << 63;
+            let exp = 1 + (rng.next_u64() % 2046);
+            let frac = rng.next_u64() & ((1u64 << 52) - 1);
+            num_cmp_cases.push(sign | (exp << 52) | frac);
+        }
+    }
+    for xb in &num_cmp_cases {
+        let bstr = &bigint_samples[(rng.next_u64() as usize) % bigint_samples.len()];
+        let bv = JsValue::BigInt(bstr.clone());
+        let xv = JsValue::Number(f64::from_bits(*xb));
+        let flags: Vec<char> = [
+            jsnum::lt(&bv, &xv),
+            jsnum::le(&bv, &xv),
+            jsnum::gt(&bv, &xv),
+            jsnum::ge(&bv, &xv),
+            jsnum::loose_equal(&bv, &xv),
+            jsnum::lt(&xv, &bv),
+            jsnum::le(&xv, &bv),
+            jsnum::gt(&xv, &bv),
+            jsnum::ge(&xv, &bv),
+            jsnum::loose_equal(&xv, &bv),
+        ]
+        .iter()
+        .map(|b| if *b { '1' } else { '0' })
+        .collect();
+        out.push_str(&format!(
+            "cmpn {} {:016x} {}\n",
+            bstr,
+            xb,
+            flags.into_iter().collect::<String>()
+        ));
+    }
+
+    let mut str_cmp_samples: Vec<String> = vec![
+        "".into(), " ".into(), " 10 ".into(), "+10".into(), "-10".into(), "016".into(),
+        "0x10".into(), "0X10".into(), "0b10".into(), "0o10".into(), "+0x10".into(),
+        "-0x10".into(), "12.5".into(), "1e3".into(), "Infinity".into(), "-0".into(),
+        "9007199254740993".into(), "9007199254740992".into(), "10n".into(), "1_0".into(),
+        "\u{00A0}16\u{00A0}".into(), "\u{FEFF}16".into(), "\u{0085}16".into(),
+        "0x".into(), "0b2".into(), "  -0x1f  ".into(), "  +123  ".into(),
+    ];
+    for _ in 0..1500 {
+        let base = &bigint_samples[(rng.next_u64() as usize) % bigint_samples.len()];
+        match rng.next_u64() % 8 {
+            0 => str_cmp_samples.push(base.clone()),
+            1 => str_cmp_samples.push(format!("  {}  ", base)),
+            2 => {
+                let hex = format!("{:x}", rng.next_u64());
+                str_cmp_samples.push(format!("0x{}", hex));
+            }
+            3 => {
+                let hex = format!("{:X}", rng.next_u64());
+                str_cmp_samples.push(format!("0x{}", hex));
+            }
+            4 => {
+                let bin: String = (0..(1 + rng.next_u64() % 60))
+                    .map(|_| if rng.next_u64() & 1 == 0 { '0' } else { '1' })
+                    .collect();
+                str_cmp_samples.push(format!("0b{}", bin));
+            }
+            5 => {
+                let s = format!(
+                    "{}{}.{}e{}",
+                    if rng.next_u64() & 1 == 0 { "" } else { "-" },
+                    rng.next_u64() % 1000,
+                    rng.next_u64() % 1000,
+                    (rng.next_u64() % 20) as i32 - 10
+                );
+                str_cmp_samples.push(s);
+            }
+            6 => str_cmp_samples.push(format!("{}{}", base, ["x", "n", "_", ".5"][(rng.next_u64() % 4) as usize])),
+            _ => str_cmp_samples.push(format!("{:+}", base.parse::<i128>().unwrap_or(0))),
+        }
+    }
+    for i in 0..str_cmp_samples.len() {
+        let sstr = &str_cmp_samples[i];
+        let bstr = &bigint_samples[(rng.next_u64() as usize) % bigint_samples.len()];
+        let bv = JsValue::BigInt(bstr.clone());
+        let sv = JsValue::Str(sstr.clone());
+        let flags: Vec<char> = [
+            jsnum::lt(&bv, &sv),
+            jsnum::le(&bv, &sv),
+            jsnum::gt(&bv, &sv),
+            jsnum::ge(&bv, &sv),
+            jsnum::loose_equal(&bv, &sv),
+            jsnum::lt(&sv, &bv),
+            jsnum::le(&sv, &bv),
+            jsnum::gt(&sv, &bv),
+            jsnum::ge(&sv, &bv),
+            jsnum::loose_equal(&sv, &bv),
+        ]
+        .iter()
+        .map(|b| if *b { '1' } else { '0' })
+        .collect();
+        out.push_str(&format!(
+            "cmps {} {} {}\n",
+            bstr,
+            hex_string(sstr),
+            flags.into_iter().collect::<String>()
+        ));
+    }
+
+    let mut parse_cases: Vec<(i32, String)> = Vec::new();
+    for radix in [0i32, 2, 3, 4, 5, 7, 8, 10, 16, 32, 36, 1, 37, -1, 100] {
+        parse_cases.push((radix, "".to_string()));
+        parse_cases.push((radix, "0".to_string()));
+        parse_cases.push((radix, "-0".to_string()));
+        parse_cases.push((radix, "000".to_string()));
+        parse_cases.push((radix, "10".to_string()));
+        parse_cases.push((radix, "z".repeat(17)));
+        parse_cases.push((radix, "z".repeat(65)));
+        parse_cases.push((radix, "0x10".to_string()));
+        parse_cases.push((radix, "  -0x1f  ".to_string()));
+        parse_cases.push((radix, "+0b101".to_string()));
+    }
+    let alpha = b"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    for _ in 0..5000 {
+        let radix_choices = [0i32, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 16, 20, 24, 32, 33, 36];
+        let radix = radix_choices[(rng.next_u64() as usize) % radix_choices.len()];
+        let len = (rng.next_u64() % 90) as usize;
+        let effective = if radix == 0 { 36 } else { radix as usize };
+        let mut s = String::new();
+        if rng.next_u64() % 3 == 0 {
+            s.push('0');
+        }
+        if rng.next_u64() & 1 == 0 && radix == 0 {
+            s.push_str(if rng.next_u64() & 1 == 0 { "0x" } else { "0X" });
+        }
+        for _ in 0..len {
+            let idx = (rng.next_u64() as usize) % effective.min(36);
+            s.push(alpha[idx] as char);
+        }
+        if rng.next_u64() % 5 == 0 {
+            s.push_str(&["px", "junk", " ", ".5"][(rng.next_u64() % 4) as usize]);
+        }
+        if rng.next_u64() % 6 == 0 {
+            s.insert(0, '-');
+        } else if rng.next_u64() % 6 == 0 {
+            s.insert(0, '+');
+        }
+        if rng.next_u64() % 7 == 0 {
+            s.insert_str(0, "  ");
+        }
+        parse_cases.push((radix, s));
+    }
+    for (radix, s) in &parse_cases {
+        let v = jsnum::parse_int(s, Some(*radix as f64));
+        let bits = if v.is_nan() {
+            "nan".to_string()
+        } else {
+            format!("{:016x}", v.to_bits())
+        };
+        out.push_str(&format!("parseint {} {} {}\n", radix, hex_string(s), bits));
+    }
+
     fs::write(&path, out).expect("write fuzz dump");
     println!(
-        "dumped str={} pos={} (log/log2/log10 each) exp={} pow={} -> {}",
+        "dumped str={} pos={} (log/log2/log10 each) exp={} pow={} cmpn={} cmps={} parseint={} -> {}",
         str_bits.len(),
         pos.len(),
         exp_x.len(),
         pow_pairs.len(),
+        num_cmp_cases.len(),
+        str_cmp_samples.len(),
+        parse_cases.len(),
         path
     );
+}
+
+#[test]
+fn qa_blocking_b1_b2_bigint_comparisons() {
+    use jsnum::{ge, gt, le, loose_equal, lt};
+    let bi = |s: &str| JsValue::BigInt(s.to_string());
+    let num = JsValue::Number;
+    let st = |s: &str| JsValue::Str(s.to_string());
+
+    // B1: BigInt vs tiny/fractional Number
+    for x in [0.0001, 1e-300, 2f64.powi(-11), 2f64.powi(-12), 0.5] {
+        assert!(lt(&bi("0"), &num(x)), "0n < {x}");
+        assert!(le(&bi("0"), &num(x)), "0n <= {x}");
+        assert!(!gt(&bi("0"), &num(x)), "0n > {x}");
+        assert!(!ge(&bi("0"), &num(x)), "0n >= {x}");
+        assert!(!loose_equal(&bi("0"), &num(x)), "0n == {x}");
+        assert!(!loose_equal(&num(x), &bi("0")), "{x} == 0n");
+        assert!(lt(&num(x), &bi("1")), "{x} < 1n");
+        assert!(gt(&bi("1"), &num(x)), "1n > {x}");
+    }
+    assert!(gt(&bi("0"), &num(-0.5)));
+    assert!(ge(&bi("0"), &num(-0.5)));
+    assert!(lt(&bi("-1"), &num(0.5)));
+    assert!(le(&bi("-1"), &num(0.5)));
+    assert!(loose_equal(&bi("0"), &num(0.0)));
+    assert!(loose_equal(&bi("0"), &num(-0.0)));
+    let big = 9007199254740993i64;
+    assert!(!lt(&bi(&big.to_string()), &num(9007199254740992.0)));
+    assert!(gt(&bi(&big.to_string()), &num(9007199254740992.0)));
+    assert!(ge(&bi(&big.to_string()), &num(9007199254740992.0)));
+
+    // B2: BigInt ↔ String relational / loose equality (StringToBigInt)
+    assert!(!gt(&st("12.5"), &bi("0")));
+    assert!(!ge(&st("12.5"), &bi("0")));
+    assert!(!lt(&st("-1.5"), &bi("0")));
+    assert!(!gt(&st("1e3"), &bi("0")));
+    assert!(!gt(&st("Infinity"), &bi("-1")));
+    assert!(!gt(&st("12.5"), &bi("0")));
+    assert!(!gt(&bi("9007199254740993"), &st("9007199254740993")));
+    assert!(loose_equal(&bi("9007199254740993"), &st("9007199254740993")));
+    assert!(gt(&bi("9007199254740993"), &st("9007199254740992")));
+    assert!(lt(&bi("9007199254740992"), &st("9007199254740993")));
+    // Valid StringToBigInt forms
+    assert!(gt(&st("0x10"), &bi("15")));
+    assert!(gt(&st("10"), &bi("9")));
+    assert!(gt(&st(" 10 "), &bi("9")));
+    assert!(gt(&st("016"), &bi("15")));
+    assert!(gt(&st("+10"), &bi("9")));
+    assert!(gt(&st("-10"), &bi("-11")));
+    assert!(le(&st("-0"), &bi("0")));
+    assert!(loose_equal(&st(" 0x10 "), &bi("16")));
+    assert!(loose_equal(&st(""), &bi("0")));
+    assert!(loose_equal(&st(" "), &bi("0")));
+    assert!(!loose_equal(&st("10n"), &bi("10")));
+    assert!(!loose_equal(&st("1_0"), &bi("10")));
+    assert!(!loose_equal(&st("+0x10"), &bi("16")));
+    assert!(!loose_equal(&st("-0x10"), &bi("-16")));
+    // Bool / null / array coercion with BigInt
+    assert!(lt(&JsValue::Bool(true), &bi("2")));
+    assert!(gt(&JsValue::Bool(true), &bi("0")));
+    assert!(loose_equal(&JsValue::Bool(true), &bi("1")));
+    assert!(loose_equal(&JsValue::Bool(false), &bi("0")));
+    assert!(lt(&JsValue::Null, &bi("1")));
+    assert!(!loose_equal(&JsValue::Null, &bi("0")));
+    assert!(loose_equal(
+        &JsValue::Array(vec![bi("1")]),
+        &bi("1")
+    ));
+    assert!(lt(&JsValue::Array(vec![bi("1")]), &bi("2")));
+    assert!(!loose_equal(&st("1n"), &bi("1")));
+    // failure forms are incomparable for all four relational ops
+    for bad in ["12.5", "1e3", "Infinity", "+0x10", "-0x10", "10n", "1_0", "0b2", "0x"] {
+        assert!(!lt(&st(bad), &bi("0")), "lt {bad}");
+        assert!(!le(&st(bad), &bi("0")), "le {bad}");
+        assert!(!gt(&st(bad), &bi("0")), "gt {bad}");
+        assert!(!ge(&st(bad), &bi("0")), "ge {bad}");
+        assert!(!lt(&bi("0"), &st(bad)), "lt0 {bad}");
+        assert!(!le(&bi("0"), &st(bad)), "le0 {bad}");
+        assert!(!gt(&bi("0"), &st(bad)), "gt0 {bad}");
+        assert!(!ge(&bi("0"), &st(bad)), "ge0 {bad}");
+    }
+}
+
+#[test]
+fn qa_blocking_n1_parse_int_v8_semantics() {
+    let bits = |v: f64| format!("{:016x}", v.to_bits());
+    let pi = |s: &str, r: Option<f64>| jsnum::parse_int(s, r);
+    assert_eq!(bits(pi("718419035430997600", Some(36.0))), "459a0c2ed4a618ce");
+    assert_eq!(bits(pi("zzzzzzzzzzzzzzzzz", Some(36.0))), "456d9fe779881945");
+    assert_eq!(bits(pi("zzzzzzzzzzzzzzzz", Some(36.0))), "451a553f8878fa04");
+    assert_eq!(bits(pi("hello", Some(36.0))), "417be15dc0000000");
+    assert_eq!(bits(pi("parseint", Some(36.0))), "427cd99521df9000");
+    assert_eq!(bits(pi(&"2".repeat(48), Some(3.0))), "44b0e425c56daffb");
+    assert_eq!(bits(pi("-0x10", Some(10.0))), "8000000000000000");
+    assert_eq!(bits(pi("00x10", None)), "0000000000000000");
+    assert_eq!(bits(pi("000z", Some(36.0))), "4041800000000000");
+    assert_eq!(bits(pi("-0000", Some(36.0))), "8000000000000000");
+    assert_eq!(bits(pi(&"1".repeat(60), Some(2.0))), "43b0000000000000");
+    assert_eq!(bits(pi("ffffffffffffffffffff", Some(16.0))), "44f0000000000000");
+    // power-of-two radix 4 / 32
+    assert_eq!(pi("10", Some(4.0)), 4.0);
+    assert_eq!(bits(pi("vvvvvvvvvvvvvvvvvvvv", Some(32.0))), "4630000000000000");
+    assert_eq!(bits(pi("333333333333333333333333333333333333", Some(4.0))), "4470000000000000");
+    // radix 10 base-10 V8 Strtod buffer limits (310 digits -> Infinity)
+    assert_eq!(bits(pi(&format!("1{}", "0".repeat(308)), Some(10.0))), "7fe1ccf385ebc8a0");
+    assert_eq!(bits(pi(&format!("1{}", "0".repeat(309)), Some(10.0))), "7ff0000000000000");
+    assert_eq!(bits(pi(&"9".repeat(309), Some(10.0))), "7ff0000000000000");
+    assert_eq!(bits(pi(&format!("-{}", "9".repeat(310)), Some(10.0))), "fff0000000000000");
+    assert_eq!(bits(pi(&"f".repeat(260), Some(16.0))), "7ff0000000000000");
+    assert_eq!(bits(pi(&"7777".repeat(80), Some(8.0))), "7bf0000000000000");
+}
+
+#[test]
+fn qa_blocking_n3_bigint_implicit_tonumber_throws() {
+    let bi = |s: &str| JsValue::BigInt(s.to_string());
+    let msg = "Cannot convert a BigInt value to a number";
+    assert_eq!(jsnum::global_is_finite_value(&bi("1")).unwrap_err().message, msg);
+    assert_eq!(jsnum::global_is_nan_value(&bi("1")).unwrap_err().message, msg);
+    assert_eq!(jsnum::max(&[bi("1"), JsValue::Number(2.0)]).unwrap_err().message, msg);
+    assert_eq!(jsnum::max(&[JsValue::Number(f64::NAN), bi("1")]).unwrap_err().message, msg);
+    assert_eq!(jsnum::min(&[bi("1")]).unwrap_err().message, msg);
+    assert!(jsnum::max(&[JsValue::Array(vec![bi("1")]), JsValue::Number(2.0)]).is_ok());
+    // Number.isFinite/isNaN/isInteger do not coerce and never throw
+    assert!(!jsnum::number_is_finite_value(&bi("1")));
+    assert!(!jsnum::number_is_nan_value(&bi("1")));
+    assert!(!jsnum::number_is_integer_value(&bi("1")));
+    // formatting parameter ToIntegerOrInfinity throws TypeError before range/nonfinite
+    for (res, name) in [
+        (jsnum::to_fixed(1.2, Some(&bi("2"))).map(|_| ()), "TypeError"),
+        (jsnum::to_fixed(f64::NAN, Some(&bi("2"))).map(|_| ()), "TypeError"),
+        (jsnum::to_fixed_to_f64(1.2, Some(&bi("2"))).map(|_| ()), "TypeError"),
+        (jsnum::to_precision(1.2, Some(&bi("3"))).map(|_| ()), "TypeError"),
+        (jsnum::to_precision(f64::NAN, Some(&bi("3"))).map(|_| ()), "TypeError"),
+        (jsnum::to_exponential(1.2, Some(&bi("2"))).map(|_| ()), "TypeError"),
+        (jsnum::to_exponential(f64::NAN, Some(&bi("2"))).map(|_| ()), "TypeError"),
+    ] {
+        let e = res.unwrap_err();
+        assert_eq!(e.name(), name);
+        assert_eq!(e.message(), msg);
+    }
+    // explicit Number(BigInt) / ToString(BigInt) still allowed
+    assert_eq!(jsnum::to_number_value(&bi("14100000000000000000")), 14100000000000000000.0);
+    assert_eq!(jsnum::parse_float_value(&bi("1")), 1.0);
+    assert_eq!(jsnum::parse_int_value(&bi("10"), None).unwrap(), 10.0);
+    let pe = jsnum::parse_int_value(&JsValue::Str("10".into()), Some(bi("2"))).unwrap_err();
+    assert_eq!(pe.message, msg);
+    // Number.prototype.toPrecision(undefined) short-circuits before coercion
+    assert_eq!(jsnum::to_precision(1.2, Some(&JsValue::Undefined)).unwrap(), "1.2");
+    // non-BigInt range error still preserved
+    let re = jsnum::to_fixed(1.2, Some(&JsValue::Number(-1.0))).unwrap_err();
+    assert_eq!(re.name(), "RangeError");
+    assert_eq!(re.message(), "toFixed() digits argument must be between 0 and 100");
 }

@@ -378,6 +378,17 @@ impl BigInt {
         self.mag.cmp(&other.mag)
     }
 
+    /// Exact signed BigInt comparison.
+    pub fn cmp_signed(&self, other: &Self) -> Ordering {
+        use Ordering::*;
+        match (self.neg, other.neg) {
+            (false, false) => self.mag.cmp(&other.mag),
+            (true, true) => other.mag.cmp(&self.mag),
+            (true, false) => Less,
+            (false, true) => Greater,
+        }
+    }
+
     pub fn to_number(&self) -> f64 {
         let f = self.mag.to_f64();
         if self.neg {
@@ -431,7 +442,9 @@ pub fn cmp_biguint_f64(mag: &BigUint, x: f64) -> Option<Ordering> {
                 true
             } else {
                 let sh = (-e) as usize;
-                sh >= 64 || (mant & ((1u64 << sh) - 1)) == 0
+                // mant is a non-zero 53-bit integer: for sh >= 64 the value is
+                // strictly between 0 and 1 (never an integer).
+                sh < 64 && (mant & ((1u64 << sh) - 1)) == 0
             };
             if is_int {
                 Some(Equal)
