@@ -1,0 +1,2521 @@
+{
+  "schemaVersion": 1,
+  "file": "fa-shared-constants.json",
+  "module": "richer-core::fa_shared_constants",
+  "jsModule": [
+    "src/trading-engine/pre-check/aggregator-routers.js",
+    "src/market-analysis/market-maker-types.js",
+    "src/market-analysis/act-stage.js",
+    "src/market-analysis/cheat-grade.js",
+    "src/market-analysis/sell-point-type-router.js",
+    "src/trading-engine/core/sell-gate-layer.js",
+    "src/market-analysis/entry-small-sell-bundle-exit.js",
+    "src/trading-engine/core/burst-cooldown-exit.js",
+    "src/market-analysis/holder-concentration-factor.js"
+  ],
+  "baselineCommit": "093732b3",
+  "nodeVersion": "v23.4.0",
+  "generatedBy": "scripts/rust-parity/record-core-shared-fixtures.cjs",
+  "sourceSha256": {
+    "src/market-analysis/act-stage.js": "ce5dcd8fd882747f2ada295a52e11217464db10ede30d9274249c1acc8819891",
+    "src/market-analysis/cheat-grade.js": "1b305b4c37ce4729e0523b176f983fb88cd3faada5b9c79daec358946c6387bd",
+    "src/market-analysis/entry-small-sell-bundle-exit.js": "8293d71b19582b79e6ed156366cd2096efd1a11dea6c0972fc3f4dd689e64b9c",
+    "src/market-analysis/holder-concentration-factor.js": "1a88f1d2882588f6576347f0b26948aaa2f1dfc6fe4f87afea2f359f0471a227",
+    "src/market-analysis/market-maker-types.js": "f6067b65553ef7ce296327f1105a5712c0fbfdd6ab686327fbb98231ab87ef3f",
+    "src/market-analysis/sell-point-type-router.js": "08d7bc9834b8990b9bdb149f405f49c653c93b5953f1cbad324d5ccc6497bce7",
+    "src/strategies/StrategyEngine.js": "caef728431bb4d3dfd9501c6545253d8dc0891f366fc4cfc5b2d375cbcd4994a",
+    "src/trading-engine/core/burst-cooldown-exit.js": "44b1488b168e5b185b1a2481c9c6854a298b6b5716b8abf3326071e2683c240c",
+    "src/trading-engine/core/sell-gate-layer.js": "72373d4f4a2bc1a2f0778334237716accef40b85a2a04c8cf435ae6499728b19",
+    "src/trading-engine/pre-check/aggregator-routers.js": "b062327742c84bf65e435240b7754eabbc5f0120e92380ff1856f29c25b4104f"
+  },
+  "consumerEvidence": {
+    "src/strategies/StrategyEngine.js": "normalizeSellKind 错误文案插值 SELL_PASS_GATE_IDS.join('/')（fixture sell_pass_gate_ids_exact_and_source）"
+  },
+  "fixtures": [
+    {
+      "id": "routers_constants_exact",
+      "module": "aggregator-routers",
+      "op": "AGGREGATOR_ROUTER_ADDRS+GMGN_ROUTER_ADDR",
+      "sourceTest": "test/_test_gmgn_router_share.cjs#A1-A4/B3",
+      "description": "聚合路由常量全集精确值：Set 9 址按插入序、size=9、GMGN 值且为首项/在集内、全部 0x+40hex 小写",
+      "input": {},
+      "expected": {
+        "AGGREGATOR_ROUTER_ADDRS": [
+          "0x1de460f363af910f51726def188f9004276bf4bc",
+          "0x9689992f5b5c09447f15906d8d11214944488341",
+          "0x3508dca95a64c9378cb07ef6f40553a50905372a",
+          "0xd36b6d646ac6e23672e9eedec558164c7f2d6deb",
+          "0x9e698d361bb2375bd335dad156accbbad45bf364",
+          "0x01a21c857a3219991fba2b1a2824b1b758966b54",
+          "0x296b00198dc7ec3410e12da814d9267bb8df506a",
+          "0x90497450f2a706f1951b5bdda52b4e5d16f34c06",
+          "0x168303a96a767e2a6b2e00cb862eb95e416f72fa"
+        ],
+        "size": 9,
+        "isSet": true,
+        "GMGN_ROUTER_ADDR": "0x1de460f363af910f51726def188f9004276bf4bc",
+        "gmgnIsFirst": true,
+        "gmgnInSet": true,
+        "allLowercaseHex42": true
+      }
+    },
+    {
+      "id": "routers_lookup_case_contract",
+      "module": "aggregator-routers",
+      "op": "AGGREGATOR_ROUTER_ADDRS.has+consumerLowerHas",
+      "sourceTest": "test/_test_gmgn_router_share.cjs#B",
+      "description": "raw Set.has 严格精确字符串（大小写/非字符串→false）；消费者口径 String(x).toLowerCase() 后查表混合/大写算命中",
+      "input": {
+        "cases": [
+          {
+            "name": "raw_lower_gmgn",
+            "kind": "rawHas",
+            "value": "0x1de460f363af910f51726def188f9004276bf4bc"
+          },
+          {
+            "name": "raw_upper_gmgn",
+            "kind": "rawHas",
+            "value": "0X1DE460F363AF910F51726DEF188F9004276BF4BC"
+          },
+          {
+            "name": "raw_mixed_gmgn",
+            "kind": "rawHas",
+            "value": "0x1DE460F363AF910F51726DEF188F9004276BF4BC"
+          },
+          {
+            "name": "raw_second_seed",
+            "kind": "rawHas",
+            "value": "0x9689992f5b5c09447f15906d8d11214944488341"
+          },
+          {
+            "name": "raw_trailing_space",
+            "kind": "rawHas",
+            "value": "0x1de460f363af910f51726def188f9004276bf4bc "
+          },
+          {
+            "name": "raw_empty_string",
+            "kind": "rawHas",
+            "value": ""
+          },
+          {
+            "name": "raw_null",
+            "kind": "rawHas",
+            "value": null
+          },
+          {
+            "name": "raw_undefined",
+            "kind": "rawHas",
+            "value": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "name": "raw_number",
+            "kind": "rawHas",
+            "value": 123
+          },
+          {
+            "name": "raw_boolean",
+            "kind": "rawHas",
+            "value": true
+          },
+          {
+            "name": "raw_object",
+            "kind": "rawHas",
+            "value": {}
+          },
+          {
+            "name": "raw_array",
+            "kind": "rawHas",
+            "value": []
+          },
+          {
+            "name": "consumer_lower_mixed",
+            "kind": "consumerLowerHas",
+            "value": "0x1DE460F363AF910F51726DEF188F9004276BF4BC"
+          },
+          {
+            "name": "consumer_lower_upper",
+            "kind": "consumerLowerHas",
+            "value": "0X1DE460F363AF910F51726DEF188F9004276BF4BC"
+          },
+          {
+            "name": "consumer_lower_second_seed",
+            "kind": "consumerLowerHas",
+            "value": "0x9689992f5b5c09447f15906d8d11214944488341"
+          },
+          {
+            "name": "consumer_lower_trailing_space",
+            "kind": "consumerLowerHas",
+            "value": "0x1de460f363af910f51726def188f9004276bf4bc "
+          },
+          {
+            "name": "consumer_lower_null",
+            "kind": "consumerLowerHas",
+            "value": null
+          },
+          {
+            "name": "consumer_lower_undefined",
+            "kind": "consumerLowerHas",
+            "value": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "name": "consumer_lower_number",
+            "kind": "consumerLowerHas",
+            "value": 123
+          },
+          {
+            "name": "consumer_lower_empty",
+            "kind": "consumerLowerHas",
+            "value": ""
+          }
+        ]
+      },
+      "expected": {
+        "results": [
+          {
+            "name": "raw_lower_gmgn",
+            "result": true
+          },
+          {
+            "name": "raw_upper_gmgn",
+            "result": false
+          },
+          {
+            "name": "raw_mixed_gmgn",
+            "result": false
+          },
+          {
+            "name": "raw_second_seed",
+            "result": true
+          },
+          {
+            "name": "raw_trailing_space",
+            "result": false
+          },
+          {
+            "name": "raw_empty_string",
+            "result": false
+          },
+          {
+            "name": "raw_null",
+            "result": false
+          },
+          {
+            "name": "raw_undefined",
+            "result": false
+          },
+          {
+            "name": "raw_number",
+            "result": false
+          },
+          {
+            "name": "raw_boolean",
+            "result": false
+          },
+          {
+            "name": "raw_object",
+            "result": false
+          },
+          {
+            "name": "raw_array",
+            "result": false
+          },
+          {
+            "name": "consumer_lower_mixed",
+            "result": true
+          },
+          {
+            "name": "consumer_lower_upper",
+            "result": true
+          },
+          {
+            "name": "consumer_lower_second_seed",
+            "result": true
+          },
+          {
+            "name": "consumer_lower_trailing_space",
+            "result": false
+          },
+          {
+            "name": "consumer_lower_null",
+            "result": false
+          },
+          {
+            "name": "consumer_lower_undefined",
+            "result": false
+          },
+          {
+            "name": "consumer_lower_number",
+            "result": false
+          },
+          {
+            "name": "consumer_lower_empty",
+            "result": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "routers_gmgn_member",
+      "module": "aggregator-routers",
+      "op": "AGGREGATOR_ROUTER_ADDRS.has(GMGN_ROUTER_ADDR)",
+      "sourceTest": "test/_test_gmgn_router_share.cjs#B3",
+      "description": "GMGN_ROUTER_ADDR 在 9 址聚合路由集合内",
+      "input": {
+        "addr": "0x1de460f363af910f51726def188f9004276bf4bc"
+      },
+      "expected": true
+    },
+    {
+      "id": "mm_types_list_order_frozen",
+      "module": "market-maker-types",
+      "op": "MARKET_MAKER_BUY_TYPES+MARKET_MAKER_BUY_TYPE_SET",
+      "sourceTest": "test/_test_t440_sell_split_legs.cjs#A3/A4",
+      "description": "做市买入类型 13 项按数组顺序逐字锁定、length=13、Set 大小与顺序一致；Object.freeze 事实记 jsOnly",
+      "input": {},
+      "expected": {
+        "types": [
+          "market_maker_rhythm_pit",
+          "mm_early_organic_momentum",
+          "high_momentum_cool_turnover",
+          "market_maker_regular_pit",
+          "mm_early_confirm",
+          "mm_early_sellpoint_block",
+          "market_maker_late_pit",
+          "mm_early_sellpoint_famous",
+          "mm_early_sellpoint_peakcap",
+          "mm_early_sellpoint_effective_buy",
+          "mm_early_absorption_rebound",
+          "mm_early_sellpoint",
+          "mm_early_organic_absorption"
+        ],
+        "length": 13,
+        "setEntries": [
+          "market_maker_rhythm_pit",
+          "mm_early_organic_momentum",
+          "high_momentum_cool_turnover",
+          "market_maker_regular_pit",
+          "mm_early_confirm",
+          "mm_early_sellpoint_block",
+          "market_maker_late_pit",
+          "mm_early_sellpoint_famous",
+          "mm_early_sellpoint_peakcap",
+          "mm_early_sellpoint_effective_buy",
+          "mm_early_absorption_rebound",
+          "mm_early_sellpoint",
+          "mm_early_organic_absorption"
+        ],
+        "setSize": 13,
+        "setOrderEqualsArray": true
+      },
+      "jsOnly": {
+        "typesFrozen": true,
+        "setFrozen": false,
+        "setIsSet": true
+      }
+    },
+    {
+      "id": "mm_condition_strings_exact",
+      "module": "market-maker-types",
+      "op": "marketMakerBuyTypeCondition+notMarketMakerBuyTypeCondition",
+      "sourceTest": "test/_test_t440_sell_split_legs.cjs#A4",
+      "description": "两条条件串全文逐字（13 臂 OR / 13 臂 AND，无尾随空格）",
+      "input": {},
+      "expected": {
+        "marketMakerBuyTypeCondition": "boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'mm_early_organic_momentum' OR boughtByPointType == 'high_momentum_cool_turnover' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'mm_early_sellpoint_block' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'mm_early_sellpoint_famous' OR boughtByPointType == 'mm_early_sellpoint_peakcap' OR boughtByPointType == 'mm_early_sellpoint_effective_buy' OR boughtByPointType == 'mm_early_absorption_rebound' OR boughtByPointType == 'mm_early_sellpoint' OR boughtByPointType == 'mm_early_organic_absorption'",
+        "notMarketMakerBuyTypeCondition": "boughtByPointType != 'market_maker_rhythm_pit' AND boughtByPointType != 'mm_early_organic_momentum' AND boughtByPointType != 'high_momentum_cool_turnover' AND boughtByPointType != 'market_maker_regular_pit' AND boughtByPointType != 'mm_early_confirm' AND boughtByPointType != 'mm_early_sellpoint_block' AND boughtByPointType != 'market_maker_late_pit' AND boughtByPointType != 'mm_early_sellpoint_famous' AND boughtByPointType != 'mm_early_sellpoint_peakcap' AND boughtByPointType != 'mm_early_sellpoint_effective_buy' AND boughtByPointType != 'mm_early_absorption_rebound' AND boughtByPointType != 'mm_early_sellpoint' AND boughtByPointType != 'mm_early_organic_absorption'",
+        "buyClauseCount": 13,
+        "notClauseCount": 13
+      }
+    },
+    {
+      "id": "mm_is_type_truth_table",
+      "module": "market-maker-types",
+      "op": "isMarketMakerBuyType",
+      "sourceTest": "test/_test_t440_sell_split_legs.cjs#A3",
+      "description": "isMarketMakerBuyType 严格 Set.has 真值表：13 个类型 true；停用/非做市/空/null/undefined/数字/对象/尾空格/大写全 false（无 String 强转）",
+      "input": {
+        "cases": [
+          {
+            "name": "member_market_maker_rhythm_pit",
+            "value": "market_maker_rhythm_pit"
+          },
+          {
+            "name": "member_mm_early_organic_momentum",
+            "value": "mm_early_organic_momentum"
+          },
+          {
+            "name": "member_high_momentum_cool_turnover",
+            "value": "high_momentum_cool_turnover"
+          },
+          {
+            "name": "member_market_maker_regular_pit",
+            "value": "market_maker_regular_pit"
+          },
+          {
+            "name": "member_mm_early_confirm",
+            "value": "mm_early_confirm"
+          },
+          {
+            "name": "member_mm_early_sellpoint_block",
+            "value": "mm_early_sellpoint_block"
+          },
+          {
+            "name": "member_market_maker_late_pit",
+            "value": "market_maker_late_pit"
+          },
+          {
+            "name": "member_mm_early_sellpoint_famous",
+            "value": "mm_early_sellpoint_famous"
+          },
+          {
+            "name": "member_mm_early_sellpoint_peakcap",
+            "value": "mm_early_sellpoint_peakcap"
+          },
+          {
+            "name": "member_mm_early_sellpoint_effective_buy",
+            "value": "mm_early_sellpoint_effective_buy"
+          },
+          {
+            "name": "member_mm_early_absorption_rebound",
+            "value": "mm_early_absorption_rebound"
+          },
+          {
+            "name": "member_mm_early_sellpoint",
+            "value": "mm_early_sellpoint"
+          },
+          {
+            "name": "member_mm_early_organic_absorption",
+            "value": "mm_early_organic_absorption"
+          },
+          {
+            "name": "removed_market_maker_low_pit",
+            "value": "market_maker_low_pit"
+          },
+          {
+            "name": "removed_late_pit_shakeout_reclaim",
+            "value": "late_pit_shakeout_reclaim"
+          },
+          {
+            "name": "normal",
+            "value": "normal"
+          },
+          {
+            "name": "high_hold_retail",
+            "value": "high_hold_retail"
+          },
+          {
+            "name": "empty_string",
+            "value": ""
+          },
+          {
+            "name": "null",
+            "value": null
+          },
+          {
+            "name": "undefined",
+            "value": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "name": "number_123",
+            "value": 123
+          },
+          {
+            "name": "boolean_true",
+            "value": true
+          },
+          {
+            "name": "object",
+            "value": {}
+          },
+          {
+            "name": "array",
+            "value": []
+          },
+          {
+            "name": "trailing_space",
+            "value": "market_maker_rhythm_pit "
+          },
+          {
+            "name": "uppercase",
+            "value": "MARKET_MAKER_RHYTHM_PIT"
+          }
+        ]
+      },
+      "expected": {
+        "results": [
+          {
+            "name": "member_market_maker_rhythm_pit",
+            "result": true
+          },
+          {
+            "name": "member_mm_early_organic_momentum",
+            "result": true
+          },
+          {
+            "name": "member_high_momentum_cool_turnover",
+            "result": true
+          },
+          {
+            "name": "member_market_maker_regular_pit",
+            "result": true
+          },
+          {
+            "name": "member_mm_early_confirm",
+            "result": true
+          },
+          {
+            "name": "member_mm_early_sellpoint_block",
+            "result": true
+          },
+          {
+            "name": "member_market_maker_late_pit",
+            "result": true
+          },
+          {
+            "name": "member_mm_early_sellpoint_famous",
+            "result": true
+          },
+          {
+            "name": "member_mm_early_sellpoint_peakcap",
+            "result": true
+          },
+          {
+            "name": "member_mm_early_sellpoint_effective_buy",
+            "result": true
+          },
+          {
+            "name": "member_mm_early_absorption_rebound",
+            "result": true
+          },
+          {
+            "name": "member_mm_early_sellpoint",
+            "result": true
+          },
+          {
+            "name": "member_mm_early_organic_absorption",
+            "result": true
+          },
+          {
+            "name": "removed_market_maker_low_pit",
+            "result": false
+          },
+          {
+            "name": "removed_late_pit_shakeout_reclaim",
+            "result": false
+          },
+          {
+            "name": "normal",
+            "result": false
+          },
+          {
+            "name": "high_hold_retail",
+            "result": false
+          },
+          {
+            "name": "empty_string",
+            "result": false
+          },
+          {
+            "name": "null",
+            "result": false
+          },
+          {
+            "name": "undefined",
+            "result": false
+          },
+          {
+            "name": "number_123",
+            "result": false
+          },
+          {
+            "name": "boolean_true",
+            "result": false
+          },
+          {
+            "name": "object",
+            "result": false
+          },
+          {
+            "name": "array",
+            "result": false
+          },
+          {
+            "name": "trailing_space",
+            "result": false
+          },
+          {
+            "name": "uppercase",
+            "result": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "act_stage_constants_and_cold_stage_table",
+      "module": "act-stage",
+      "op": "isColdStage",
+      "sourceTest": "test/_test_stall_restart.cjs#L24/L104 + _test_cheat_grade.cjs",
+      "description": "ACT_STAGE_HOT_MIN_ATH_VS_PCT=80 + isColdStage 真值表（有限 number 且严格 <80 才 true；null/非数/NaN/±Infinity 均 false）",
+      "input": {
+        "cases": [
+          {
+            "name": "79.999999",
+            "value": 79.999999
+          },
+          {
+            "name": "80_exact_line",
+            "value": 80
+          },
+          {
+            "name": "80.01",
+            "value": 80.01
+          },
+          {
+            "name": "0",
+            "value": 0
+          },
+          {
+            "name": "negative_zero",
+            "value": {
+              "$jsNumber": "-0"
+            }
+          },
+          {
+            "name": "-1",
+            "value": -1
+          },
+          {
+            "name": "-50",
+            "value": -50
+          },
+          {
+            "name": "79",
+            "value": 79
+          },
+          {
+            "name": "81",
+            "value": 81
+          },
+          {
+            "name": "null",
+            "value": null
+          },
+          {
+            "name": "undefined",
+            "value": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "name": "string_50",
+            "value": "50"
+          },
+          {
+            "name": "string_79.999999",
+            "value": "79.999999"
+          },
+          {
+            "name": "empty_string",
+            "value": ""
+          },
+          {
+            "name": "false",
+            "value": false
+          },
+          {
+            "name": "true",
+            "value": true
+          },
+          {
+            "name": "object",
+            "value": {}
+          },
+          {
+            "name": "array",
+            "value": []
+          },
+          {
+            "name": "NaN",
+            "value": {
+              "$jsNumber": "NaN"
+            }
+          },
+          {
+            "name": "Infinity",
+            "value": {
+              "$jsNumber": "Infinity"
+            }
+          },
+          {
+            "name": "-Infinity",
+            "value": {
+              "$jsNumber": "-Infinity"
+            }
+          },
+          {
+            "name": "no_arg"
+          }
+        ]
+      },
+      "expected": {
+        "ACT_STAGE_HOT_MIN_ATH_VS_PCT": 80,
+        "results": [
+          {
+            "name": "79.999999",
+            "result": true
+          },
+          {
+            "name": "80_exact_line",
+            "result": false
+          },
+          {
+            "name": "80.01",
+            "result": false
+          },
+          {
+            "name": "0",
+            "result": true
+          },
+          {
+            "name": "negative_zero",
+            "result": true
+          },
+          {
+            "name": "-1",
+            "result": true
+          },
+          {
+            "name": "-50",
+            "result": true
+          },
+          {
+            "name": "79",
+            "result": true
+          },
+          {
+            "name": "81",
+            "result": false
+          },
+          {
+            "name": "null",
+            "result": false
+          },
+          {
+            "name": "undefined",
+            "result": false
+          },
+          {
+            "name": "string_50",
+            "result": false
+          },
+          {
+            "name": "string_79.999999",
+            "result": false
+          },
+          {
+            "name": "empty_string",
+            "result": false
+          },
+          {
+            "name": "false",
+            "result": false
+          },
+          {
+            "name": "true",
+            "result": false
+          },
+          {
+            "name": "object",
+            "result": false
+          },
+          {
+            "name": "array",
+            "result": false
+          },
+          {
+            "name": "NaN",
+            "result": false
+          },
+          {
+            "name": "Infinity",
+            "result": false
+          },
+          {
+            "name": "-Infinity",
+            "result": false
+          },
+          {
+            "name": "no_arg",
+            "result": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "cheat_level_scores_exact_table",
+      "module": "cheat-grade",
+      "op": "CHEAT_LEVEL_SCORES",
+      "sourceTest": "test/_test_cheat_grade.cjs#L609-618",
+      "description": "CHEAT_LEVEL_SCORES 五子表逐键值（grade/level/sbw/activity/dominance），键序与无 abnormal 键",
+      "input": {},
+      "expected": {
+        "CHEAT_LEVEL_SCORES": {
+          "grade": {
+            "healthy": 0,
+            "unhealthy": 1,
+            "cheat": 2
+          },
+          "level": {
+            "none": 0,
+            "weak": 1,
+            "moderate": 2,
+            "strong": 3
+          },
+          "sbw": {
+            "none": 0,
+            "burst": 1
+          },
+          "activity": {
+            "low": 0,
+            "mid": 1,
+            "high": 2,
+            "ultra": 3
+          },
+          "dominance": {
+            "low": 0,
+            "mid": 1,
+            "high": 2
+          }
+        },
+        "topKeys": [
+          "grade",
+          "level",
+          "sbw",
+          "activity",
+          "dominance"
+        ],
+        "subKeys": {
+          "grade": [
+            "healthy",
+            "unhealthy",
+            "cheat"
+          ],
+          "level": [
+            "none",
+            "weak",
+            "moderate",
+            "strong"
+          ],
+          "sbw": [
+            "none",
+            "burst"
+          ],
+          "activity": [
+            "low",
+            "mid",
+            "high",
+            "ultra"
+          ],
+          "dominance": [
+            "low",
+            "mid",
+            "high"
+          ]
+        },
+        "hasAbnormalTopKey": false,
+        "hasAbnormalLevelKey": false
+      },
+      "jsOnly": {
+        "frozen": false
+      }
+    },
+    {
+      "id": "cheat_grade_projection_lookup",
+      "module": "cheat-grade",
+      "op": "CHEAT_LEVEL_SCORES.grade_projection",
+      "sourceTest": "test/_test_cheat_grade.cjs#L609-618 + FA L11912",
+      "description": "FA 投影片段 `_CHEAT_LEVEL_SCORES.grade[_cg.grade] ?? null` 查表：healthy→0/unhealthy→1/cheat→2/未知/legacy abnormal/null/undefined→null",
+      "input": {
+        "cases": [
+          {
+            "name": "healthy",
+            "value": "healthy"
+          },
+          {
+            "name": "unhealthy",
+            "value": "unhealthy"
+          },
+          {
+            "name": "cheat",
+            "value": "cheat"
+          },
+          {
+            "name": "unknown_string",
+            "value": "unknown"
+          },
+          {
+            "name": "legacy_abnormal",
+            "value": "abnormal"
+          },
+          {
+            "name": "empty_string",
+            "value": ""
+          },
+          {
+            "name": "null",
+            "value": null
+          },
+          {
+            "name": "undefined",
+            "value": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "name": "number_123",
+            "value": 123
+          },
+          {
+            "name": "boolean_true",
+            "value": true
+          }
+        ]
+      },
+      "expected": {
+        "results": [
+          {
+            "name": "healthy",
+            "result": 0
+          },
+          {
+            "name": "unhealthy",
+            "result": 1
+          },
+          {
+            "name": "cheat",
+            "result": 2
+          },
+          {
+            "name": "unknown_string",
+            "result": null
+          },
+          {
+            "name": "legacy_abnormal",
+            "result": null
+          },
+          {
+            "name": "empty_string",
+            "result": null
+          },
+          {
+            "name": "null",
+            "result": null
+          },
+          {
+            "name": "undefined",
+            "result": null
+          },
+          {
+            "name": "number_123",
+            "result": null
+          },
+          {
+            "name": "boolean_true",
+            "result": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "sell_cap_lines_exact",
+      "module": "sell-point-type-router",
+      "op": "SELL_CAP_LINES+SELL_CAP_USD_PER_BNB+MEGA_CAP_FIRST_REACH_MAX_AGE_SEC",
+      "sourceTest": "test/_test_sell_point_type_router.cjs#A11/A12",
+      "description": "市值线 5 键精确值与键序、美元换算率 745、极高市值首达票龄上限 180、SPT 版本 SPT8；frozen 事实记 jsOnly",
+      "input": {},
+      "expected": {
+        "SELL_CAP_LINES": {
+          "megaCapBnb": 40,
+          "ultraCapBnb": 27,
+          "highCapBnb": 13.4,
+          "midCapBnb": 8.1,
+          "lowCapBnb": 6
+        },
+        "SELL_CAP_LINES_keys": [
+          "megaCapBnb",
+          "ultraCapBnb",
+          "highCapBnb",
+          "midCapBnb",
+          "lowCapBnb"
+        ],
+        "SELL_CAP_USD_PER_BNB": 745,
+        "MEGA_CAP_FIRST_REACH_MAX_AGE_SEC": 180,
+        "SELL_POINT_TYPE_VERSION": "SPT8"
+      },
+      "jsOnly": {
+        "SELL_CAP_LINES_frozen": true
+      }
+    },
+    {
+      "id": "sell_cap_usd_note_table",
+      "module": "sell-point-type-router",
+      "op": "sellCapUsdNote",
+      "sourceTest": "test/_test_sell_point_type_router.cjs#A13",
+      "description": "sellCapUsdNote：Math.round(bnb*745/100)/10 后 `$`+JS Number::toString+`K`——13 组 spec 样例 + 6 组舍入边界",
+      "input": {
+        "cases": [
+          {
+            "name": "spec_0_40",
+            "bnb": 40
+          },
+          {
+            "name": "spec_1_27",
+            "bnb": 27
+          },
+          {
+            "name": "spec_2_13.4",
+            "bnb": 13.4
+          },
+          {
+            "name": "spec_3_8.1",
+            "bnb": 8.1
+          },
+          {
+            "name": "spec_4_6",
+            "bnb": 6
+          },
+          {
+            "name": "spec_5_100",
+            "bnb": 100
+          },
+          {
+            "name": "spec_6_1",
+            "bnb": 1
+          },
+          {
+            "name": "spec_7_5.6",
+            "bnb": 5.6
+          },
+          {
+            "name": "spec_8_0",
+            "bnb": 0
+          },
+          {
+            "name": "spec_9_0.001",
+            "bnb": 0.001
+          },
+          {
+            "name": "spec_10_0.1",
+            "bnb": 0.1
+          },
+          {
+            "name": "spec_11_0.67",
+            "bnb": 0.67
+          },
+          {
+            "name": "spec_12_0.675",
+            "bnb": 0.675
+          },
+          {
+            "name": "edge_0.067",
+            "bnb": 0.067
+          },
+          {
+            "name": "edge_0.0672",
+            "bnb": 0.0672
+          },
+          {
+            "name": "edge_0.0001",
+            "bnb": 0.0001
+          },
+          {
+            "name": "edge_0.5",
+            "bnb": 0.5
+          },
+          {
+            "name": "edge_9.999",
+            "bnb": 9.999
+          },
+          {
+            "name": "edge_1000",
+            "bnb": 1000
+          }
+        ]
+      },
+      "expected": {
+        "results": [
+          {
+            "name": "spec_0_40",
+            "result": "$29.8K"
+          },
+          {
+            "name": "spec_1_27",
+            "result": "$20.1K"
+          },
+          {
+            "name": "spec_2_13.4",
+            "result": "$10K"
+          },
+          {
+            "name": "spec_3_8.1",
+            "result": "$6K"
+          },
+          {
+            "name": "spec_4_6",
+            "result": "$4.5K"
+          },
+          {
+            "name": "spec_5_100",
+            "result": "$74.5K"
+          },
+          {
+            "name": "spec_6_1",
+            "result": "$0.7K"
+          },
+          {
+            "name": "spec_7_5.6",
+            "result": "$4.2K"
+          },
+          {
+            "name": "spec_8_0",
+            "result": "$0K"
+          },
+          {
+            "name": "spec_9_0.001",
+            "result": "$0K"
+          },
+          {
+            "name": "spec_10_0.1",
+            "result": "$0.1K"
+          },
+          {
+            "name": "spec_11_0.67",
+            "result": "$0.5K"
+          },
+          {
+            "name": "spec_12_0.675",
+            "result": "$0.5K"
+          },
+          {
+            "name": "edge_0.067",
+            "result": "$0K"
+          },
+          {
+            "name": "edge_0.0672",
+            "result": "$0.1K"
+          },
+          {
+            "name": "edge_0.0001",
+            "result": "$0K"
+          },
+          {
+            "name": "edge_0.5",
+            "result": "$0.4K"
+          },
+          {
+            "name": "edge_9.999",
+            "result": "$7.4K"
+          },
+          {
+            "name": "edge_1000",
+            "result": "$745K"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sell_policy_domain_modes_defaults_exact",
+      "module": "sell-point-type-router",
+      "op": "SELL_POLICY_VALUE_DOMAIN+STALL_QUIET_HOLD_*+ACTIVITY_HOLD_DEFAULTS",
+      "sourceTest": "test/_test_sell_point_type_router.cjs#A10/A23/A23b",
+      "description": "policy 开关维度白名单（6 键均单元素 [skip]）、断流过滤模式/缺省参数、活跃度门缺省参数；键序/同对象引用/frozen 事实",
+      "input": {},
+      "expected": {
+        "SELL_POLICY_VALUE_DOMAIN": {
+          "famousHold": [
+            "skip"
+          ],
+          "smartHold": [
+            "skip"
+          ],
+          "machineHold": [
+            "skip"
+          ],
+          "recoveryHold": [
+            "skip"
+          ],
+          "stallQuietHold": [
+            "skip"
+          ],
+          "spikeExempt": [
+            "skip"
+          ]
+        },
+        "SELL_POLICY_VALUE_DOMAIN_keys": [
+          "famousHold",
+          "smartHold",
+          "machineHold",
+          "recoveryHold",
+          "stallQuietHold",
+          "spikeExempt"
+        ],
+        "SELL_POLICY_VALUE_DOMAIN_valueLengths": {
+          "famousHold": 1,
+          "smartHold": 1,
+          "machineHold": 1,
+          "recoveryHold": 1,
+          "stallQuietHold": 1,
+          "spikeExempt": 1
+        },
+        "STALL_QUIET_HOLD_MODES": [
+          "filter",
+          "extend"
+        ],
+        "STALL_QUIET_HOLD_DEFAULTS": {
+          "lowActBnb30s": 0.49,
+          "maxDrawdownPct": 3,
+          "mode": "filter",
+          "extendIdleSec": 120
+        },
+        "STALL_QUIET_HOLD_DEFAULTS_keys": [
+          "lowActBnb30s",
+          "maxDrawdownPct",
+          "mode",
+          "extendIdleSec"
+        ],
+        "ACTIVITY_HOLD_DEFAULTS": {
+          "minActBnb30s": 0.49,
+          "maxLossPct": 10
+        },
+        "ACTIVITY_HOLD_DEFAULTS_keys": [
+          "minActBnb30s",
+          "maxLossPct"
+        ],
+        "activityHoldDefaultsSameRefInSellGateLayer": true,
+        "stallQuietDefaultsModeEqualsModes0": true
+      },
+      "jsOnly": {
+        "SELL_POLICY_VALUE_DOMAIN_frozen": false,
+        "SELL_POLICY_VALUE_DOMAIN_valueArraysFrozen": {
+          "famousHold": false,
+          "smartHold": false,
+          "machineHold": false,
+          "recoveryHold": false,
+          "stallQuietHold": false,
+          "spikeExempt": false
+        },
+        "STALL_QUIET_HOLD_MODES_frozen": true,
+        "STALL_QUIET_HOLD_DEFAULTS_frozen": true,
+        "ACTIVITY_HOLD_DEFAULTS_frozen": true
+      }
+    },
+    {
+      "id": "sell_pass_gate_ids_exact_and_source",
+      "module": "sell-gate-layer",
+      "op": "SELL_PASS_GATE_IDS",
+      "sourceTest": "test/_test_weak_zhuang_system.cjs#L225 + test/_test_sell_point_type_router.cjs#A23b",
+      "description": "SELL_PASS_GATE_IDS 冻结单元素 [weak_zhuang]；来源行号/原文；StrategyEngine.normalizeSellKind 对未知 passGate 的逐字错误文案与合法通过门结果",
+      "input": {},
+      "expected": {
+        "SELL_PASS_GATE_IDS": [
+          "weak_zhuang"
+        ],
+        "length": 1,
+        "sourceFile": "src/trading-engine/core/sell-gate-layer.js",
+        "sourceLine": 147,
+        "sourceLineText": "const SELL_PASS_GATE_IDS = Object.freeze(['weak_zhuang']);",
+        "sourceLineMatchesLiteralDecl": true,
+        "normalizeSellKindUnknownPass": {
+          "normalized": null,
+          "error": "passGate 未知通过门 \"foo\"（可用：weak_zhuang）"
+        },
+        "normalizeSellKindValidPass": {
+          "normalized": {
+            "sellKind": "detection",
+            "passGate": "weak_zhuang"
+          },
+          "error": null
+        }
+      },
+      "jsOnly": {
+        "SELL_PASS_GATE_IDS_frozen": true
+      }
+    },
+    {
+      "id": "entry_small_sell_bundle_constants_leg_exact",
+      "module": "entry-small-sell-bundle-exit",
+      "op": "ENTRY_SMALL_SELL_BUNDLE+LOOSE05+EXIT_CONDITION+EXIT_SELL_LEG",
+      "sourceTest": "test/_test_entry_small_sell_bundle_exit.cjs#A1/A2",
+      "description": "五个导出全量：事件/loose05 常量、条件全文、卖腿对象全字段（含中文 description 逐字、priority=0、maxExecutions=null）；frozen 事实记 jsOnly",
+      "input": {},
+      "expected": {
+        "ENTRY_SMALL_SELL_BUNDLE": {
+          "SIGNATURE_FACTOR": "secSinceEntrySmallSellBundle",
+          "WALLETS_FACTOR": "entrySmallSellBundleWallets",
+          "MIN_WALLETS": 10,
+          "MIN_WALLET_BNB": 0.015,
+          "MAX_WALLET_BNB": 0.15,
+          "MAX_PRIOR_BUY_SHARE": 0.2,
+          "WINDOW_SEC": 30,
+          "DRAWDOWN_PCT": -20
+        },
+        "ENTRY_SMALL_SELL_BUNDLE_keys": [
+          "SIGNATURE_FACTOR",
+          "WALLETS_FACTOR",
+          "MIN_WALLETS",
+          "MIN_WALLET_BNB",
+          "MAX_WALLET_BNB",
+          "MAX_PRIOR_BUY_SHARE",
+          "WINDOW_SEC",
+          "DRAWDOWN_PCT"
+        ],
+        "ENTRY_SMALL_SELL_BUNDLE_LOOSE05": {
+          "MIN_WALLETS": 5,
+          "MAX_MEDIAN_BNB": 0.055,
+          "MIN_NO_PRIOR_BUY_SHARE": 0.8
+        },
+        "ENTRY_SMALL_SELL_BUNDLE_LOOSE05_keys": [
+          "MIN_WALLETS",
+          "MAX_MEDIAN_BNB",
+          "MIN_NO_PRIOR_BUY_SHARE"
+        ],
+        "ENTRY_SMALL_SELL_BUNDLE_EXIT_CONDITION": "secSinceEntrySmallSellBundle <= 30 AND drawdownFromHighestSinceLastBuy <= -20",
+        "ENTRY_SMALL_SELL_BUNDLE_EXIT_SELL_LEG": {
+          "id": "entrySmallSellBundleExit",
+          "name": "买入后小额捆绑砸盘-回撤确认全清",
+          "action": "sell",
+          "cards": "all",
+          "priority": 0,
+          "condition": "secSinceEntrySmallSellBundle <= 30 AND drawdownFromHighestSinceLastBuy <= -20",
+          "bypassDebounce": true,
+          "cooldownSec": 10,
+          "maxExecutions": null,
+          "description": "【T443 买入后小额捆绑砸盘确认离场腿】买入后同一 block 内 ≥10 个卖方钱包各卖 0.015~0.15 BNB 且 ≥80% 卖方此前无本票买入记录（马甲/分发特征；FakeCZ 案 10 钱包含 9 个无前买马甲）→ 事件成立；事件完成后 30 秒内持仓期最高点回撤 ≥20%（secSinceEntrySmallSellBundle <= 30 AND drawdownFromHighestSinceLastBuy <= -20）→ 立即全清（cards:all、bypassDebounce、P0、冷却 10s）。sell-gate-layer 按签名豁免 famous/smart/machine/recovery 四个在场门（exempt=small_sell_bundle_exit）。"
+        },
+        "ENTRY_SMALL_SELL_BUNDLE_EXIT_SELL_LEG_keys": [
+          "id",
+          "name",
+          "action",
+          "cards",
+          "priority",
+          "condition",
+          "bypassDebounce",
+          "cooldownSec",
+          "maxExecutions",
+          "description"
+        ],
+        "legConditionEqualsCondition": true
+      },
+      "jsOnly": {
+        "ENTRY_SMALL_SELL_BUNDLE_frozen": true,
+        "ENTRY_SMALL_SELL_BUNDLE_LOOSE05_frozen": true,
+        "ENTRY_SMALL_SELL_BUNDLE_EXIT_SELL_LEG_frozen": true
+      }
+    },
+    {
+      "id": "entry_small_sell_bundle_signature_fn_table",
+      "module": "entry-small-sell-bundle-exit",
+      "op": "isEntrySmallSellBundleExitCondition",
+      "sourceTest": "test/_test_entry_small_sell_bundle_exit.cjs#A2",
+      "description": "isEntrySmallSellBundleExitCondition：仅 string 且 includes 签名因子→true（宽松子串，无词边界；null/undefined/非字符串→false）",
+      "input": {
+        "cases": [
+          {
+            "name": "leg_condition",
+            "condText": "secSinceEntrySmallSellBundle <= 30 AND drawdownFromHighestSinceLastBuy <= -20"
+          },
+          {
+            "name": "factor_with_operator",
+            "condText": "secSinceEntrySmallSellBundle <= 30"
+          },
+          {
+            "name": "factor_embedded",
+            "condText": "x secSinceEntrySmallSellBundle_y"
+          },
+          {
+            "name": "factor_suffix_no_boundary",
+            "condText": "secSinceEntrySmallSellBundleX"
+          },
+          {
+            "name": "factor_only",
+            "condText": "secSinceEntrySmallSellBundle"
+          },
+          {
+            "name": "other_condition",
+            "condText": "profitPercent <= -30"
+          },
+          {
+            "name": "empty_string",
+            "condText": ""
+          },
+          {
+            "name": "null",
+            "condText": null
+          },
+          {
+            "name": "undefined",
+            "condText": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "name": "number_123",
+            "condText": 123
+          },
+          {
+            "name": "object",
+            "condText": {}
+          },
+          {
+            "name": "boolean_true",
+            "condText": true
+          },
+          {
+            "name": "array",
+            "condText": [
+              "secSinceEntrySmallSellBundle"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "results": [
+          {
+            "name": "leg_condition",
+            "result": true
+          },
+          {
+            "name": "factor_with_operator",
+            "result": true
+          },
+          {
+            "name": "factor_embedded",
+            "result": true
+          },
+          {
+            "name": "factor_suffix_no_boundary",
+            "result": true
+          },
+          {
+            "name": "factor_only",
+            "result": true
+          },
+          {
+            "name": "other_condition",
+            "result": false
+          },
+          {
+            "name": "empty_string",
+            "result": false
+          },
+          {
+            "name": "null",
+            "result": false
+          },
+          {
+            "name": "undefined",
+            "result": false
+          },
+          {
+            "name": "number_123",
+            "result": false
+          },
+          {
+            "name": "object",
+            "result": false
+          },
+          {
+            "name": "boolean_true",
+            "result": false
+          },
+          {
+            "name": "array",
+            "result": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "burst_cooldown_constants_exact",
+      "module": "burst-cooldown-exit",
+      "op": "BURST_COOLDOWN_DEFAULTS+BURST_CREW_*",
+      "sourceTest": "test/_test_burst_cooldown_exit.cjs#L233-239",
+      "description": "burst 承接冷盘默认线值（15/0.1/8/30/0.05，键序固定）与波窗/环上限常量 60000/5000/5000/2000；frozen 事实记 jsOnly",
+      "input": {},
+      "expected": {
+        "BURST_COOLDOWN_DEFAULTS": {
+          "check1Sec": 15,
+          "check1MinAbsorbBnb": 0.1,
+          "check2ConfirmSec": 8,
+          "check2Sec": 30,
+          "check2MinAbsorbBnb": 0.05
+        },
+        "BURST_COOLDOWN_DEFAULTS_keys": [
+          "check1Sec",
+          "check1MinAbsorbBnb",
+          "check2ConfirmSec",
+          "check2Sec",
+          "check2MinAbsorbBnb"
+        ],
+        "BURST_CREW_LOOKBACK_MS": 60000,
+        "BURST_CREW_WIN_MS": 5000,
+        "BURST_CREW_END_GRACE_MS": 5000,
+        "BURST_CREW_RING_MAX": 2000
+      },
+      "jsOnly": {
+        "BURST_COOLDOWN_DEFAULTS_frozen": true
+      }
+    },
+    {
+      "id": "holder_concentration_constants_exact",
+      "module": "holder-concentration-factor",
+      "op": "constants",
+      "sourceTest": "test/_test_holder_concentration_factor.cjs#E4",
+      "description": "holder_concentration 观察因子全部导出常量（12 number + LEVEL_BUCKETS 四桶序）",
+      "input": {},
+      "expected": {
+        "exportNames": [
+          "judgeHolderConcentration",
+          "HOLDER_STRONG_TOP1_PCT",
+          "HOLDER_STRONG_TOP2_PCT",
+          "HOLDER_STRONG_TOP3_PCT",
+          "HOLDER_LAYER_MIN_WALLETS",
+          "HOLDER_LAYER_MIN_MID_WALLETS",
+          "HOLDER_SOLO_TOP1_PCT",
+          "HOLDER_SOLO_MIN_BUYERS",
+          "HOLDER_SOLO_MAX_HOLDERS",
+          "HOLDER_CLUSTER_MIN_CIRC_PCT",
+          "HOLDER_WEAK_TOP1_PCT",
+          "HOLDER_WEAK_TOP2_PCT",
+          "HOLDER_PRICE_EXEMPT_MAX_VS_LAUNCH_PCT",
+          "LEVEL_BUCKETS"
+        ],
+        "constants": {
+          "HOLDER_STRONG_TOP1_PCT": 45,
+          "HOLDER_STRONG_TOP2_PCT": 55,
+          "HOLDER_STRONG_TOP3_PCT": 70,
+          "HOLDER_LAYER_MIN_WALLETS": 10,
+          "HOLDER_LAYER_MIN_MID_WALLETS": 6,
+          "HOLDER_SOLO_TOP1_PCT": 90,
+          "HOLDER_SOLO_MIN_BUYERS": 10,
+          "HOLDER_SOLO_MAX_HOLDERS": 2,
+          "HOLDER_CLUSTER_MIN_CIRC_PCT": 50,
+          "HOLDER_WEAK_TOP1_PCT": 15,
+          "HOLDER_WEAK_TOP2_PCT": 35,
+          "HOLDER_PRICE_EXEMPT_MAX_VS_LAUNCH_PCT": 10,
+          "LEVEL_BUCKETS": [
+            "none",
+            "weak",
+            "moderate",
+            "strong"
+          ]
+        }
+      },
+      "jsOnly": {
+        "LEVEL_BUCKETS_frozen": false
+      }
+    },
+    {
+      "id": "holder_concentration_judge_table",
+      "module": "holder-concentration-factor",
+      "op": "judgeHolderConcentration",
+      "sourceTest": "test/_test_holder_concentration_factor.cjs#A1-E4",
+      "description": "judgeHolderConcentration 分层/佐证/一人控盘/价格豁免/null 容缺全分支输出 {level,bucket,branch,trace} 逐键",
+      "input": {
+        "cases": [
+          {
+            "name": "A1_top1_46",
+            "a": {
+              "posHolderCount": 20,
+              "top1HoldCircPct": 46,
+              "top1Top2HoldCircPct": 30,
+              "top3HoldCircPct": 40,
+              "sameBlockHoldCircPct": null,
+              "equalBandHoldCircPct": null,
+              "buyerWalletCount": 25
+            },
+            "vsLaunchPct": 60
+          },
+          {
+            "name": "A2_top2_56",
+            "a": {
+              "posHolderCount": 20,
+              "top1HoldCircPct": 20,
+              "top1Top2HoldCircPct": 56,
+              "top3HoldCircPct": 40,
+              "sameBlockHoldCircPct": null,
+              "equalBandHoldCircPct": null,
+              "buyerWalletCount": 25
+            },
+            "vsLaunchPct": 60
+          },
+          {
+            "name": "A3_top3_71",
+            "a": {
+              "posHolderCount": 20,
+              "top1HoldCircPct": 20,
+              "top1Top2HoldCircPct": 30,
+              "top3HoldCircPct": 71,
+              "sameBlockHoldCircPct": null,
+              "equalBandHoldCircPct": null,
+              "buyerWalletCount": 25
+            },
+            "vsLaunchPct": 60
+          },
+          {
+            "name": "A4_exact_lines_45_55_70",
+            "a": {
+              "posHolderCount": 20,
+              "top1HoldCircPct": 45,
+              "top1Top2HoldCircPct": 55,
+              "top3HoldCircPct": 70,
+              "sameBlockHoldCircPct": null,
+              "equalBandHoldCircPct": null,
+              "buyerWalletCount": 25
+            },
+            "vsLaunchPct": 60
+          },
+          {
+            "name": "A5_default_weak",
+            "a": {
+              "posHolderCount": 20,
+              "top1HoldCircPct": 20,
+              "top1Top2HoldCircPct": 30,
+              "top3HoldCircPct": 40,
+              "sameBlockHoldCircPct": null,
+              "equalBandHoldCircPct": null,
+              "buyerWalletCount": 25
+            },
+            "vsLaunchPct": 60
+          },
+          {
+            "name": "A6_scattered",
+            "a": {
+              "posHolderCount": 20,
+              "top1HoldCircPct": 8,
+              "top1Top2HoldCircPct": 15,
+              "top3HoldCircPct": 40,
+              "sameBlockHoldCircPct": null,
+              "equalBandHoldCircPct": null,
+              "buyerWalletCount": 25
+            },
+            "vsLaunchPct": 60
+          },
+          {
+            "name": "A7_top1_null_top2_60",
+            "a": {
+              "posHolderCount": 20,
+              "top1HoldCircPct": null,
+              "top1Top2HoldCircPct": 60,
+              "top3HoldCircPct": 40,
+              "sameBlockHoldCircPct": null,
+              "equalBandHoldCircPct": null,
+              "buyerWalletCount": 25
+            },
+            "vsLaunchPct": 60
+          },
+          {
+            "name": "A8_weak_top1_exact_15",
+            "a": {
+              "posHolderCount": 20,
+              "top1HoldCircPct": 15,
+              "top1Top2HoldCircPct": 25,
+              "top3HoldCircPct": 35,
+              "sameBlockHoldCircPct": null,
+              "equalBandHoldCircPct": null,
+              "buyerWalletCount": 25
+            },
+            "vsLaunchPct": 60
+          },
+          {
+            "name": "A9_weak_top2_exact_35",
+            "a": {
+              "posHolderCount": 20,
+              "top1HoldCircPct": 10,
+              "top1Top2HoldCircPct": 35,
+              "top3HoldCircPct": 40,
+              "sameBlockHoldCircPct": null,
+              "equalBandHoldCircPct": null,
+              "buyerWalletCount": 25
+            },
+            "vsLaunchPct": 60
+          },
+          {
+            "name": "B1_cluster_sameblock_55",
+            "a": {
+              "posHolderCount": 7,
+              "top1HoldCircPct": 50,
+              "top1Top2HoldCircPct": 30,
+              "top3HoldCircPct": 40,
+              "sameBlockHoldCircPct": 55,
+              "equalBandHoldCircPct": null,
+              "buyerWalletCount": 25
+            },
+            "vsLaunchPct": 60
+          },
+          {
+            "name": "B2_cluster_equalband_60",
+            "a": {
+              "posHolderCount": 7,
+              "top1HoldCircPct": 50,
+              "top1Top2HoldCircPct": 30,
+              "top3HoldCircPct": 40,
+              "sameBlockHoldCircPct": null,
+              "equalBandHoldCircPct": 60,
+              "buyerWalletCount": 25
+            },
+            "vsLaunchPct": 60
+          },
+          {
+            "name": "B3_unsupported",
+            "a": {
+              "posHolderCount": 7,
+              "top1HoldCircPct": 50,
+              "top1Top2HoldCircPct": 30,
+              "top3HoldCircPct": 40,
+              "sameBlockHoldCircPct": null,
+              "equalBandHoldCircPct": null,
+              "buyerWalletCount": 25
+            },
+            "vsLaunchPct": 60
+          },
+          {
+            "name": "B4_cluster_null_keys",
+            "a": {
+              "posHolderCount": 7,
+              "top1HoldCircPct": 50,
+              "top1Top2HoldCircPct": 30,
+              "top3HoldCircPct": 40,
+              "sameBlockHoldCircPct": null,
+              "equalBandHoldCircPct": null,
+              "buyerWalletCount": 25
+            },
+            "vsLaunchPct": 60
+          },
+          {
+            "name": "B5_cluster_exact_50",
+            "a": {
+              "posHolderCount": 6,
+              "top1HoldCircPct": 50,
+              "top1Top2HoldCircPct": 30,
+              "top3HoldCircPct": 40,
+              "sameBlockHoldCircPct": 50,
+              "equalBandHoldCircPct": null,
+              "buyerWalletCount": 25
+            },
+            "vsLaunchPct": 60
+          },
+          {
+            "name": "C1_solo_control",
+            "a": {
+              "posHolderCount": 2,
+              "top1HoldCircPct": 95,
+              "top1Top2HoldCircPct": null,
+              "top3HoldCircPct": null,
+              "sameBlockHoldCircPct": null,
+              "equalBandHoldCircPct": null,
+              "buyerWalletCount": 12
+            },
+            "vsLaunchPct": 60
+          },
+          {
+            "name": "C2_small_pool_buyers_5",
+            "a": {
+              "posHolderCount": 3,
+              "top1HoldCircPct": 95,
+              "top1Top2HoldCircPct": 30,
+              "top3HoldCircPct": 40,
+              "sameBlockHoldCircPct": null,
+              "equalBandHoldCircPct": null,
+              "buyerWalletCount": 5
+            },
+            "vsLaunchPct": 60
+          },
+          {
+            "name": "C3_small_pool_top1_50",
+            "a": {
+              "posHolderCount": 3,
+              "top1HoldCircPct": 50,
+              "top1Top2HoldCircPct": 30,
+              "top3HoldCircPct": 40,
+              "sameBlockHoldCircPct": null,
+              "equalBandHoldCircPct": null,
+              "buyerWalletCount": 30
+            },
+            "vsLaunchPct": 60
+          },
+          {
+            "name": "C4_small_pool_weak",
+            "a": {
+              "posHolderCount": 3,
+              "top1HoldCircPct": 20,
+              "top1Top2HoldCircPct": 30,
+              "top3HoldCircPct": 40,
+              "sameBlockHoldCircPct": null,
+              "equalBandHoldCircPct": null,
+              "buyerWalletCount": 25
+            },
+            "vsLaunchPct": 60
+          },
+          {
+            "name": "C5_solo_top1_exact_90_not_solo",
+            "a": {
+              "posHolderCount": 2,
+              "top1HoldCircPct": 90,
+              "top1Top2HoldCircPct": null,
+              "top3HoldCircPct": null,
+              "sameBlockHoldCircPct": null,
+              "equalBandHoldCircPct": null,
+              "buyerWalletCount": 12
+            },
+            "vsLaunchPct": 60
+          },
+          {
+            "name": "C6_solo_buyers_exact_10",
+            "a": {
+              "posHolderCount": 2,
+              "top1HoldCircPct": 91,
+              "top1Top2HoldCircPct": null,
+              "top3HoldCircPct": null,
+              "sameBlockHoldCircPct": null,
+              "equalBandHoldCircPct": null,
+              "buyerWalletCount": 10
+            },
+            "vsLaunchPct": 60
+          },
+          {
+            "name": "D1_price_exempt_8",
+            "a": {
+              "posHolderCount": 20,
+              "top1HoldCircPct": 46,
+              "top1Top2HoldCircPct": 30,
+              "top3HoldCircPct": 40,
+              "sameBlockHoldCircPct": null,
+              "equalBandHoldCircPct": null,
+              "buyerWalletCount": 25
+            },
+            "vsLaunchPct": 8
+          },
+          {
+            "name": "D2_price_exempt_negative_5",
+            "a": {
+              "posHolderCount": 20,
+              "top1HoldCircPct": 46,
+              "top1Top2HoldCircPct": 30,
+              "top3HoldCircPct": 40,
+              "sameBlockHoldCircPct": null,
+              "equalBandHoldCircPct": null,
+              "buyerWalletCount": 25
+            },
+            "vsLaunchPct": -5
+          },
+          {
+            "name": "D3_price_exempt_exact_10",
+            "a": {
+              "posHolderCount": 20,
+              "top1HoldCircPct": 46,
+              "top1Top2HoldCircPct": 30,
+              "top3HoldCircPct": 40,
+              "sameBlockHoldCircPct": null,
+              "equalBandHoldCircPct": null,
+              "buyerWalletCount": 25
+            },
+            "vsLaunchPct": 10
+          },
+          {
+            "name": "D4_no_exempt_10.5",
+            "a": {
+              "posHolderCount": 20,
+              "top1HoldCircPct": 46,
+              "top1Top2HoldCircPct": 30,
+              "top3HoldCircPct": 40,
+              "sameBlockHoldCircPct": null,
+              "equalBandHoldCircPct": null,
+              "buyerWalletCount": 25
+            },
+            "vsLaunchPct": 10.5
+          },
+          {
+            "name": "D5_no_exempt_null_vsLaunch",
+            "a": {
+              "posHolderCount": 20,
+              "top1HoldCircPct": 46,
+              "top1Top2HoldCircPct": 30,
+              "top3HoldCircPct": 40,
+              "sameBlockHoldCircPct": null,
+              "equalBandHoldCircPct": null,
+              "buyerWalletCount": 25
+            },
+            "vsLaunchPct": null
+          },
+          {
+            "name": "D6_no_exempt_missing_vsLaunch",
+            "a": {
+              "posHolderCount": 20,
+              "top1HoldCircPct": 46,
+              "top1Top2HoldCircPct": 30,
+              "top3HoldCircPct": 40,
+              "sameBlockHoldCircPct": null,
+              "equalBandHoldCircPct": null,
+              "buyerWalletCount": 25
+            }
+          },
+          {
+            "name": "D7_exempt_only_level3",
+            "a": {
+              "posHolderCount": 7,
+              "top1HoldCircPct": 50,
+              "top1Top2HoldCircPct": 30,
+              "top3HoldCircPct": 40,
+              "sameBlockHoldCircPct": null,
+              "equalBandHoldCircPct": null,
+              "buyerWalletCount": 25
+            },
+            "vsLaunchPct": 5
+          },
+          {
+            "name": "E1_empty_all_missing",
+            "a": {},
+            "vsLaunchPct": null
+          },
+          {
+            "name": "E2_posHolderCount_null",
+            "a": {
+              "posHolderCount": null,
+              "top1HoldCircPct": 20,
+              "top1Top2HoldCircPct": 30,
+              "top3HoldCircPct": 40,
+              "sameBlockHoldCircPct": null,
+              "equalBandHoldCircPct": null,
+              "buyerWalletCount": 25
+            },
+            "vsLaunchPct": 60
+          },
+          {
+            "name": "E3_a_null",
+            "a": null,
+            "vsLaunchPct": 60
+          },
+          {
+            "name": "E4_nonfinite_nan",
+            "a": {
+              "posHolderCount": 20,
+              "top1HoldCircPct": {
+                "$jsNumber": "NaN"
+              },
+              "top1Top2HoldCircPct": 30,
+              "top3HoldCircPct": 40,
+              "sameBlockHoldCircPct": null,
+              "equalBandHoldCircPct": null,
+              "buyerWalletCount": 25
+            },
+            "vsLaunchPct": {
+              "$jsNumber": "NaN"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "results": [
+          {
+            "name": "A1_top1_46",
+            "result": {
+              "level": 3,
+              "bucket": "strong",
+              "branch": "monopoly_sat",
+              "trace": {
+                "posHolderCount": 20,
+                "top1HoldCircPct": 46,
+                "top1Top2HoldCircPct": 30,
+                "top3HoldCircPct": 40,
+                "sameBlockHoldCircPct": null,
+                "equalBandHoldCircPct": null,
+                "buyerWalletCount": 25,
+                "currentVsLaunchPct": 60
+              }
+            }
+          },
+          {
+            "name": "A2_top2_56",
+            "result": {
+              "level": 3,
+              "bucket": "strong",
+              "branch": "monopoly_sat",
+              "trace": {
+                "posHolderCount": 20,
+                "top1HoldCircPct": 20,
+                "top1Top2HoldCircPct": 56,
+                "top3HoldCircPct": 40,
+                "sameBlockHoldCircPct": null,
+                "equalBandHoldCircPct": null,
+                "buyerWalletCount": 25,
+                "currentVsLaunchPct": 60
+              }
+            }
+          },
+          {
+            "name": "A3_top3_71",
+            "result": {
+              "level": 3,
+              "bucket": "strong",
+              "branch": "monopoly_sat",
+              "trace": {
+                "posHolderCount": 20,
+                "top1HoldCircPct": 20,
+                "top1Top2HoldCircPct": 30,
+                "top3HoldCircPct": 71,
+                "sameBlockHoldCircPct": null,
+                "equalBandHoldCircPct": null,
+                "buyerWalletCount": 25,
+                "currentVsLaunchPct": 60
+              }
+            }
+          },
+          {
+            "name": "A4_exact_lines_45_55_70",
+            "result": {
+              "level": 1,
+              "bucket": "weak",
+              "branch": "weak_top",
+              "trace": {
+                "posHolderCount": 20,
+                "top1HoldCircPct": 45,
+                "top1Top2HoldCircPct": 55,
+                "top3HoldCircPct": 70,
+                "sameBlockHoldCircPct": null,
+                "equalBandHoldCircPct": null,
+                "buyerWalletCount": 25,
+                "currentVsLaunchPct": 60
+              }
+            }
+          },
+          {
+            "name": "A5_default_weak",
+            "result": {
+              "level": 1,
+              "bucket": "weak",
+              "branch": "weak_top",
+              "trace": {
+                "posHolderCount": 20,
+                "top1HoldCircPct": 20,
+                "top1Top2HoldCircPct": 30,
+                "top3HoldCircPct": 40,
+                "sameBlockHoldCircPct": null,
+                "equalBandHoldCircPct": null,
+                "buyerWalletCount": 25,
+                "currentVsLaunchPct": 60
+              }
+            }
+          },
+          {
+            "name": "A6_scattered",
+            "result": {
+              "level": 0,
+              "bucket": "none",
+              "branch": "scattered",
+              "trace": {
+                "posHolderCount": 20,
+                "top1HoldCircPct": 8,
+                "top1Top2HoldCircPct": 15,
+                "top3HoldCircPct": 40,
+                "sameBlockHoldCircPct": null,
+                "equalBandHoldCircPct": null,
+                "buyerWalletCount": 25,
+                "currentVsLaunchPct": 60
+              }
+            }
+          },
+          {
+            "name": "A7_top1_null_top2_60",
+            "result": {
+              "level": 3,
+              "bucket": "strong",
+              "branch": "monopoly_sat",
+              "trace": {
+                "posHolderCount": 20,
+                "top1HoldCircPct": null,
+                "top1Top2HoldCircPct": 60,
+                "top3HoldCircPct": 40,
+                "sameBlockHoldCircPct": null,
+                "equalBandHoldCircPct": null,
+                "buyerWalletCount": 25,
+                "currentVsLaunchPct": 60
+              }
+            }
+          },
+          {
+            "name": "A8_weak_top1_exact_15",
+            "result": {
+              "level": 1,
+              "bucket": "weak",
+              "branch": "weak_top",
+              "trace": {
+                "posHolderCount": 20,
+                "top1HoldCircPct": 15,
+                "top1Top2HoldCircPct": 25,
+                "top3HoldCircPct": 35,
+                "sameBlockHoldCircPct": null,
+                "equalBandHoldCircPct": null,
+                "buyerWalletCount": 25,
+                "currentVsLaunchPct": 60
+              }
+            }
+          },
+          {
+            "name": "A9_weak_top2_exact_35",
+            "result": {
+              "level": 1,
+              "bucket": "weak",
+              "branch": "weak_top",
+              "trace": {
+                "posHolderCount": 20,
+                "top1HoldCircPct": 10,
+                "top1Top2HoldCircPct": 35,
+                "top3HoldCircPct": 40,
+                "sameBlockHoldCircPct": null,
+                "equalBandHoldCircPct": null,
+                "buyerWalletCount": 25,
+                "currentVsLaunchPct": 60
+              }
+            }
+          },
+          {
+            "name": "B1_cluster_sameblock_55",
+            "result": {
+              "level": 3,
+              "bucket": "strong",
+              "branch": "monopoly_cluster",
+              "trace": {
+                "posHolderCount": 7,
+                "top1HoldCircPct": 50,
+                "top1Top2HoldCircPct": 30,
+                "top3HoldCircPct": 40,
+                "sameBlockHoldCircPct": 55,
+                "equalBandHoldCircPct": null,
+                "buyerWalletCount": 25,
+                "currentVsLaunchPct": 60
+              }
+            }
+          },
+          {
+            "name": "B2_cluster_equalband_60",
+            "result": {
+              "level": 3,
+              "bucket": "strong",
+              "branch": "monopoly_cluster",
+              "trace": {
+                "posHolderCount": 7,
+                "top1HoldCircPct": 50,
+                "top1Top2HoldCircPct": 30,
+                "top3HoldCircPct": 40,
+                "sameBlockHoldCircPct": null,
+                "equalBandHoldCircPct": 60,
+                "buyerWalletCount": 25,
+                "currentVsLaunchPct": 60
+              }
+            }
+          },
+          {
+            "name": "B3_unsupported",
+            "result": {
+              "level": 2,
+              "bucket": "moderate",
+              "branch": "monopoly_unsupported",
+              "trace": {
+                "posHolderCount": 7,
+                "top1HoldCircPct": 50,
+                "top1Top2HoldCircPct": 30,
+                "top3HoldCircPct": 40,
+                "sameBlockHoldCircPct": null,
+                "equalBandHoldCircPct": null,
+                "buyerWalletCount": 25,
+                "currentVsLaunchPct": 60
+              }
+            }
+          },
+          {
+            "name": "B4_cluster_null_keys",
+            "result": {
+              "level": 2,
+              "bucket": "moderate",
+              "branch": "monopoly_unsupported",
+              "trace": {
+                "posHolderCount": 7,
+                "top1HoldCircPct": 50,
+                "top1Top2HoldCircPct": 30,
+                "top3HoldCircPct": 40,
+                "sameBlockHoldCircPct": null,
+                "equalBandHoldCircPct": null,
+                "buyerWalletCount": 25,
+                "currentVsLaunchPct": 60
+              }
+            }
+          },
+          {
+            "name": "B5_cluster_exact_50",
+            "result": {
+              "level": 3,
+              "bucket": "strong",
+              "branch": "monopoly_cluster",
+              "trace": {
+                "posHolderCount": 6,
+                "top1HoldCircPct": 50,
+                "top1Top2HoldCircPct": 30,
+                "top3HoldCircPct": 40,
+                "sameBlockHoldCircPct": 50,
+                "equalBandHoldCircPct": null,
+                "buyerWalletCount": 25,
+                "currentVsLaunchPct": 60
+              }
+            }
+          },
+          {
+            "name": "C1_solo_control",
+            "result": {
+              "level": 3,
+              "bucket": "strong",
+              "branch": "solo_control",
+              "trace": {
+                "posHolderCount": 2,
+                "top1HoldCircPct": 95,
+                "top1Top2HoldCircPct": null,
+                "top3HoldCircPct": null,
+                "sameBlockHoldCircPct": null,
+                "equalBandHoldCircPct": null,
+                "buyerWalletCount": 12,
+                "currentVsLaunchPct": 60
+              }
+            }
+          },
+          {
+            "name": "C2_small_pool_buyers_5",
+            "result": {
+              "level": 2,
+              "bucket": "moderate",
+              "branch": "small_pool_over",
+              "trace": {
+                "posHolderCount": 3,
+                "top1HoldCircPct": 95,
+                "top1Top2HoldCircPct": 30,
+                "top3HoldCircPct": 40,
+                "sameBlockHoldCircPct": null,
+                "equalBandHoldCircPct": null,
+                "buyerWalletCount": 5,
+                "currentVsLaunchPct": 60
+              }
+            }
+          },
+          {
+            "name": "C3_small_pool_top1_50",
+            "result": {
+              "level": 2,
+              "bucket": "moderate",
+              "branch": "small_pool_over",
+              "trace": {
+                "posHolderCount": 3,
+                "top1HoldCircPct": 50,
+                "top1Top2HoldCircPct": 30,
+                "top3HoldCircPct": 40,
+                "sameBlockHoldCircPct": null,
+                "equalBandHoldCircPct": null,
+                "buyerWalletCount": 30,
+                "currentVsLaunchPct": 60
+              }
+            }
+          },
+          {
+            "name": "C4_small_pool_weak",
+            "result": {
+              "level": 1,
+              "bucket": "weak",
+              "branch": "weak_top",
+              "trace": {
+                "posHolderCount": 3,
+                "top1HoldCircPct": 20,
+                "top1Top2HoldCircPct": 30,
+                "top3HoldCircPct": 40,
+                "sameBlockHoldCircPct": null,
+                "equalBandHoldCircPct": null,
+                "buyerWalletCount": 25,
+                "currentVsLaunchPct": 60
+              }
+            }
+          },
+          {
+            "name": "C5_solo_top1_exact_90_not_solo",
+            "result": {
+              "level": 2,
+              "bucket": "moderate",
+              "branch": "small_pool_over",
+              "trace": {
+                "posHolderCount": 2,
+                "top1HoldCircPct": 90,
+                "top1Top2HoldCircPct": null,
+                "top3HoldCircPct": null,
+                "sameBlockHoldCircPct": null,
+                "equalBandHoldCircPct": null,
+                "buyerWalletCount": 12,
+                "currentVsLaunchPct": 60
+              }
+            }
+          },
+          {
+            "name": "C6_solo_buyers_exact_10",
+            "result": {
+              "level": 3,
+              "bucket": "strong",
+              "branch": "solo_control",
+              "trace": {
+                "posHolderCount": 2,
+                "top1HoldCircPct": 91,
+                "top1Top2HoldCircPct": null,
+                "top3HoldCircPct": null,
+                "sameBlockHoldCircPct": null,
+                "equalBandHoldCircPct": null,
+                "buyerWalletCount": 10,
+                "currentVsLaunchPct": 60
+              }
+            }
+          },
+          {
+            "name": "D1_price_exempt_8",
+            "result": {
+              "level": 2,
+              "bucket": "moderate",
+              "branch": "price_exempt",
+              "trace": {
+                "posHolderCount": 20,
+                "top1HoldCircPct": 46,
+                "top1Top2HoldCircPct": 30,
+                "top3HoldCircPct": 40,
+                "sameBlockHoldCircPct": null,
+                "equalBandHoldCircPct": null,
+                "buyerWalletCount": 25,
+                "currentVsLaunchPct": 8
+              }
+            }
+          },
+          {
+            "name": "D2_price_exempt_negative_5",
+            "result": {
+              "level": 2,
+              "bucket": "moderate",
+              "branch": "price_exempt",
+              "trace": {
+                "posHolderCount": 20,
+                "top1HoldCircPct": 46,
+                "top1Top2HoldCircPct": 30,
+                "top3HoldCircPct": 40,
+                "sameBlockHoldCircPct": null,
+                "equalBandHoldCircPct": null,
+                "buyerWalletCount": 25,
+                "currentVsLaunchPct": -5
+              }
+            }
+          },
+          {
+            "name": "D3_price_exempt_exact_10",
+            "result": {
+              "level": 2,
+              "bucket": "moderate",
+              "branch": "price_exempt",
+              "trace": {
+                "posHolderCount": 20,
+                "top1HoldCircPct": 46,
+                "top1Top2HoldCircPct": 30,
+                "top3HoldCircPct": 40,
+                "sameBlockHoldCircPct": null,
+                "equalBandHoldCircPct": null,
+                "buyerWalletCount": 25,
+                "currentVsLaunchPct": 10
+              }
+            }
+          },
+          {
+            "name": "D4_no_exempt_10.5",
+            "result": {
+              "level": 3,
+              "bucket": "strong",
+              "branch": "monopoly_sat",
+              "trace": {
+                "posHolderCount": 20,
+                "top1HoldCircPct": 46,
+                "top1Top2HoldCircPct": 30,
+                "top3HoldCircPct": 40,
+                "sameBlockHoldCircPct": null,
+                "equalBandHoldCircPct": null,
+                "buyerWalletCount": 25,
+                "currentVsLaunchPct": 10.5
+              }
+            }
+          },
+          {
+            "name": "D5_no_exempt_null_vsLaunch",
+            "result": {
+              "level": 3,
+              "bucket": "strong",
+              "branch": "monopoly_sat",
+              "trace": {
+                "posHolderCount": 20,
+                "top1HoldCircPct": 46,
+                "top1Top2HoldCircPct": 30,
+                "top3HoldCircPct": 40,
+                "sameBlockHoldCircPct": null,
+                "equalBandHoldCircPct": null,
+                "buyerWalletCount": 25,
+                "currentVsLaunchPct": null
+              }
+            }
+          },
+          {
+            "name": "D6_no_exempt_missing_vsLaunch",
+            "result": {
+              "level": 3,
+              "bucket": "strong",
+              "branch": "monopoly_sat",
+              "trace": {
+                "posHolderCount": 20,
+                "top1HoldCircPct": 46,
+                "top1Top2HoldCircPct": 30,
+                "top3HoldCircPct": 40,
+                "sameBlockHoldCircPct": null,
+                "equalBandHoldCircPct": null,
+                "buyerWalletCount": 25,
+                "currentVsLaunchPct": null
+              }
+            }
+          },
+          {
+            "name": "D7_exempt_only_level3",
+            "result": {
+              "level": 2,
+              "bucket": "moderate",
+              "branch": "monopoly_unsupported",
+              "trace": {
+                "posHolderCount": 7,
+                "top1HoldCircPct": 50,
+                "top1Top2HoldCircPct": 30,
+                "top3HoldCircPct": 40,
+                "sameBlockHoldCircPct": null,
+                "equalBandHoldCircPct": null,
+                "buyerWalletCount": 25,
+                "currentVsLaunchPct": 5
+              }
+            }
+          },
+          {
+            "name": "E1_empty_all_missing",
+            "result": {
+              "level": null,
+              "bucket": null,
+              "branch": "unrated",
+              "trace": {
+                "posHolderCount": null,
+                "top1HoldCircPct": null,
+                "top1Top2HoldCircPct": null,
+                "top3HoldCircPct": null,
+                "sameBlockHoldCircPct": null,
+                "equalBandHoldCircPct": null,
+                "buyerWalletCount": null,
+                "currentVsLaunchPct": null
+              }
+            }
+          },
+          {
+            "name": "E2_posHolderCount_null",
+            "result": {
+              "level": null,
+              "bucket": null,
+              "branch": "unrated",
+              "trace": {
+                "posHolderCount": null,
+                "top1HoldCircPct": 20,
+                "top1Top2HoldCircPct": 30,
+                "top3HoldCircPct": 40,
+                "sameBlockHoldCircPct": null,
+                "equalBandHoldCircPct": null,
+                "buyerWalletCount": 25,
+                "currentVsLaunchPct": 60
+              }
+            }
+          },
+          {
+            "name": "E3_a_null",
+            "result": {
+              "level": null,
+              "bucket": null,
+              "branch": "unrated",
+              "trace": {
+                "posHolderCount": null,
+                "top1HoldCircPct": null,
+                "top1Top2HoldCircPct": null,
+                "top3HoldCircPct": null,
+                "sameBlockHoldCircPct": null,
+                "equalBandHoldCircPct": null,
+                "buyerWalletCount": null,
+                "currentVsLaunchPct": 60
+              }
+            }
+          },
+          {
+            "name": "E4_nonfinite_nan",
+            "result": {
+              "level": 0,
+              "bucket": "none",
+              "branch": "scattered",
+              "trace": {
+                "posHolderCount": 20,
+                "top1HoldCircPct": null,
+                "top1Top2HoldCircPct": 30,
+                "top3HoldCircPct": 40,
+                "sameBlockHoldCircPct": null,
+                "equalBandHoldCircPct": null,
+                "buyerWalletCount": 25,
+                "currentVsLaunchPct": null
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "frozen_flags_summary",
+      "module": "all-shared-constants",
+      "op": "Object.isFrozen",
+      "sourceTest": "spec §2.2",
+      "description": "共享常量冻结事实汇总：Object.freeze 的数组/对象常量 true；AGGREGATOR_ROUTER_ADDRS(Set)/MARKET_MAKER_BUY_TYPE_SET(Set)/SELL_POLICY_VALUE_DOMAIN 及值数组/CHEAT_LEVEL_SCORES/LEVEL_BUCKETS 按实测冻结位记录",
+      "input": {},
+      "expected": {
+        "AGGREGATOR_ROUTER_ADDRS_frozen": false,
+        "MARKET_MAKER_BUY_TYPES_frozen": true,
+        "MARKET_MAKER_BUY_TYPE_SET_frozen": false,
+        "CHEAT_LEVEL_SCORES_frozen": false,
+        "SELL_CAP_LINES_frozen": true,
+        "SELL_POLICY_VALUE_DOMAIN_frozen": false,
+        "SELL_POLICY_VALUE_DOMAIN_valueArraysFrozen": {
+          "famousHold": false,
+          "smartHold": false,
+          "machineHold": false,
+          "recoveryHold": false,
+          "stallQuietHold": false,
+          "spikeExempt": false
+        },
+        "STALL_QUIET_HOLD_MODES_frozen": true,
+        "STALL_QUIET_HOLD_DEFAULTS_frozen": true,
+        "ACTIVITY_HOLD_DEFAULTS_frozen": true,
+        "SELL_PASS_GATE_IDS_frozen": true,
+        "ENTRY_SMALL_SELL_BUNDLE_frozen": true,
+        "ENTRY_SMALL_SELL_BUNDLE_LOOSE05_frozen": true,
+        "ENTRY_SMALL_SELL_BUNDLE_EXIT_SELL_LEG_frozen": true,
+        "BURST_COOLDOWN_DEFAULTS_frozen": true,
+        "LEVEL_BUCKETS_frozen": false
+      }
+    }
+  ]
+}
