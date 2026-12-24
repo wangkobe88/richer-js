@@ -15,7 +15,9 @@
 
 ## 0. 结论摘要
 
-**结论：FAIL（NEEDS-FIX）**。第二批补齐了配置解析、Gate0 主体、覆盖矩阵校验、runner 库/驱动与 `richer-cli backtest` 入口，目标 crate 124 测试全绿、0 warning、生产源码禁用项扫描为零、错误文案大体逐字对齐，质量明显高于骨架阶段。但独立反例实测发现 **6 项 blocking**：其中 `memPullTicksFromIndex` 截帽 head 行 `block_time` 与 JS 不一致（T148d 数据缺口）、Gate0 E3/E4 扫描顺序早于 `resolveModules` 标准校验、状态写回 payload 与 spec/JS 不一致（`running` 丢 `stopped_at:null`、`--force` initializing 多写 `updated_at`、启动失败 payload 与 JS/spec 冲突）、抽象 spec r5 已把 `observationSignals` 踢出 E8 而实现仍拒启、serial 失败时 note 与 done 输出顺序与 shell/spec 相反、`FROZEN_MODE=""` 未按 `|| 'auto'` 回落。
+> **修订状态（复验 2，2026-12-25）**：初验对象 `37efcf4f` 结论 **FAIL（6 blocking）**（下方 §0–§5 保留为初验记录）。复验对象 **`075213c5`** 结论：**FAIL（NEEDS-FIX，剩 1 项新 blocking B7）**——初验 B1–B6 与所列高优先非阻塞项**已全部闭合**（独立反例复测通过），spec 已按 r5/v2.2 同步；但 B3 修复引入新的错误诊断回归（`validate_pack_standard` 用假 pack name/version 与假 experimentId 跑标准校验），且 tick-cache §5.4.1 新增一句与同文 §5.4.1 #7/Q-STATUS 冲突的措辞。详见文末「复验 2」。
+
+**初验结论（`37efcf4f`）：FAIL（NEEDS-FIX）**。第二批补齐了配置解析、Gate0 主体、覆盖矩阵校验、runner 库/驱动与 `richer-cli backtest` 入口，目标 crate 124 测试全绿、0 warning、生产源码禁用项扫描为零、错误文案大体逐字对齐，质量明显高于骨架阶段。但独立反例实测发现 **6 项 blocking**：其中 `memPullTicksFromIndex` 截帽 head 行 `block_time` 与 JS 不一致（T148d 数据缺口）、Gate0 E3/E4 扫描顺序早于 `resolveModules` 标准校验、状态写回 payload 与 spec/JS 不一致（`running` 丢 `stopped_at:null`、`--force` initializing 多写 `updated_at`、启动失败 payload 与 JS/spec 冲突）、抽象 spec r5 已把 `observationSignals` 踢出 E8 而实现仍拒启、serial 失败时 note 与 done 输出顺序与 shell/spec 相反、`FROZEN_MODE=""` 未按 `|| 'auto'` 回落。
 
 | 维度 | 结论 | 一句话 |
 |---|---|---|
@@ -221,3 +223,96 @@
 6. 补 T1 fixture（`bt-t1-*`/`bt-t1-gate0-*`）或取得 Lead 边界豁免；加回归测试并重跑目标 crate + workspace + 静态扫描。
 
 （本报告仅创建上述文件；未修改代码/spec/fixtures；未 commit。）
+
+---
+
+## 复验 2（commit `075213c5`，2026-12-25）
+
+- **复验对象**：`075213c5e27dbd504ea9be73e8fd6613b3ec8241`（`fix(rust-backtest,rust-cli): M2 batch2 QA B1-B6 + spec sync (r5/v2.2)`）
+- **隔离方式**：`git archive 075213c5 | tar -x -C /tmp/qa-m2b2`；全部编译/测试/独立探针只在 `/tmp/qa-m2b2`（临时探针 `rust/crates/richer-cli/tests/qa_probe.rs` 未入库）；未触碰工作树代码/spec/fixtures；未 commit；仅更新本报告。
+- **spec sha256 核对（四份均与任务/提交一致）**：
+  - `backtest-engine.md` `c8d318564d3c5d985961c5017e24dfd780f2da96ec9f54584bbcf3bb54196982`
+  - `tick-cache-writebuffer-stats.md` `6eac8f47499fef661e6e3f921e0acc6c74c44f403d77f935bf59576746ea6f44`
+  - `abstract-engine-mechanisms.md` `fd138dc2d9093c143e0627b852b091903ef925a6d5884c94bec81d5599181dff`
+  - `traders-live.md` `c3caf31b46be2fe19f08dd806876c0fc34804f1cbe88850dad8ad4b5928705d1`
+
+### R2.0 复验结论
+
+**最终结论：FAIL（NEEDS-FIX，剩 1 项新 blocking B7）**。
+
+- 初验 **B1–B6 全部闭合**（独立反例复测通过；详见 R2.2）。
+- 所列高优先非阻塞项（断言清理/parallel spawn 顺序/serial fallback/信号 RC/chain order NaN/coverage 收紧/maxTickRows/Logger）**已闭合**（详见 R2.3）。
+- spec 已同步 abstract r5 / traders 新改 / v2.2；B2/B3/B4 跨档表述一致；但新发现 **B7（B3 修复回归）** 与一处 tick-cache 措辞自相矛盾（R2.4）。
+
+| 复验维度 | 结论 | 证据 |
+|---|---|---|
+| `cargo test -p richer-backtest -p richer-cli --offline` | **PASS** | **130 passed / 0 failed / 2 ignored（perf）**，0 warning（`/tmp/qa-m2b2/test_bt_cli.log`） |
+| `cargo test --workspace --offline` | **PASS（附注）** | **735 passed / 0 failed / 3 ignored**；3 条其它 crate manifest `unused dependency richer-core`（`richer-config`/`richer-engine`/`richer-web`，非 M2 改动文件） |
+| 生产源码禁用项静态扫描 | **PASS** | `richer-backtest/src`、`richer-cli/src` 无裸 `.unwrap()/.expect(/panic!/unreachable!/SystemTime/Date.now/.round()/unsafe`；仅既有 `condition.rs` bench `Instant` |
+| 依赖 / 零 DB 零网络 | **PASS** | 本提交未改 Cargo 依赖；生产测试仍全 trait/fake；生产 adapter 仍 fail-loud 占位 |
+| B1–B6 闭合 | **PASS** | 独立探针 5 组 + Node oracle 复算 + 130 测试复测全通过（R2.2） |
+| 高优先非阻断闭合 | **PASS** | R2.3 逐项核对 |
+| 新回归 / 新矛盾 | **FAIL** | **B7**：标准校验错误信息用假 pack name/version（`p v1`）与假 experimentId（`validate_startup`）代替真实值；tick-cache §5.4.1 #5 一句措辞与 #7/Q-STATUS 矛盾（R2.4） |
+
+### R2.1 测试 / 静态 / 依赖复验证据
+
+- 目标 crate 逐项：fixtures_parity 14、hourly 4、parallel_plan 4、perf 0(2 ignored)、qa_fixes 11、stats 9、t1_config_gate0 **21**（+2：B1 fixture、B3/observation 等）、tick_cache 13、units 5、write_buffer 11、richer-cli lib 6、m2_t8_cli **15**（+2：混合包、status payload）、m2_t8_runner **17**（+2：serial signal RC、serial fallback）。
+- workspace：`EXIT=0`，735 passed / 0 failed / 3 ignored；warning 仅 3 条历史 manifest 警告（见上），无本批代码 warning。
+- 独立探针（`/tmp/qa-m2b2/rust/crates/richer-cli/tests/qa_probe.rs`，全部通过）：
+  1. `mem_pull` 5000 行 head/输入回写/锚点截窗；
+  2. `observationSignals` Gate0 正例 + `SkeletonEngine` 走到 `BACKTEST_UNIMPLEMENTED`；`richer-backtest/src`/`richer-cli/src` 无 `OBSERVE`/observation 写点（grep 仅 gate0 注释两处）；
+  3. 混合非法包（unknown module + legacy leg）标准错优先；E2 仍先于标准校验；
+  4. 状态 payload 5 形态；`FROZEN_MODE=""`；`maxTickRows:"abc"` → NaN 不拦；
+  5. serial 输出顺序/信号 RC=143/fallback 顺序。
+- Node oracle 独立复算 `rust/fixtures/backtest/mem-pull/mem_pull_capped_block_time.json`：`capped/rows/anchorTickCount/firstId/tailFirstId/headFirstBlockTime/tailFirstBlockTime/indexRow0BlockTime/indexRow299BlockTime` **9/9 全匹配**。
+- 生产 CLI `richer-cli backtest` 仍 fail-loud（无 DB adapter exit1、清锁）；`--help/status/parity/condition*` 保留（本提交未改 CLI 参数面）。
+
+### R2.2 B1–B6 闭合核对
+
+| 项 | 状态 | 独立复验证据 |
+|---|---|---|
+| **B1** memPull 截帽 head `block_time` + 就地回写 | **闭合** | `pure.rs` 签名改 `&mut`，先 `apply_block_time_patch(&mut rows[..cut])` 再切 `as_of`；探针：5000 行 `head0=2023-11-14T22:13:20.001Z`、`tail300=...22.001Z`、`input0=...20.001Z`、`input299=...20.300Z`；anchor 截窗 1000 行时 index[999] 已补、index[1000] 未补；重复调用幂等；Node oracle 9/9 匹配；新 fixture `bt.mem_pull.capped_block_time` 存在并被单测消费 |
+| **B2** observationSignals 移出 E8 | **闭合** | `DEFAULT_OFF_SERVICES` 仅四项；Gate0 三形态（fourmemeWs/flapWs/both+root）返回 Ok；`SkeletonEngine` 在 both+root+ws 全开 observationSignals 下通过 Gate0 走到 `BACKTEST_UNIMPLEMENTED`（非 Gate0）；生产 src 无 OBSERVE 构造/写点（Backtest 零接线）；M2 spec §2.7/§5.2/§6.2/§7.3/§10/§12.1/§7.3 正例、abstract r5、traders 同步一致；测试锁定 3 个正例与 E8 集合不含 observation |
+| **B3** Gate0 相序（标准校验先于 E3/E4） | **闭合（但引出 B7）** | `check_gate0_config/modules/legs` 拆相位；`SkeletonEngine` 与 `BacktestEngine::validate_startup` 改为 config→modules→`validate_pack_standard`→legs；独立探针混合包（bogus module + preBuyCheckCondition）返回 `BACKTEST_STRATEGY_PACK_INVALID` / `策略包 modules 携带未知模块名 "bogus"` 且不含 preBuyCheckCondition；E2 混合包仍返回 Gate0 E2；无 clock 消耗（与 JS resolvedAt 在全部校验之后一致）；纯 `check_gate0` 全量聚合顺序未变 |
+| **B4** 状态 payload / Clock 序列 | **闭合** | 独立探针逐字：running=`{"status":"running","updated_at":"U","started_at":"S","stopped_at":null}`；initializing=`{"status":"initializing"}`；startup failed=`{"status":"failed","stopped_at":"STOP"}`；replay failed=`{"status":"failed","updated_at":"U"}`；completed=`{"status":"completed","updated_at":"U","stopped_at":"STOP"}`。Clock 序列（测试+代码核对）：`--force` 成功=ObservationOnly + running UpdatedAt→StartedAt + completed UpdatedAt→StoppedAt（5 次，initializing 零 Clock）；启动失败=ObservationOnly + `ExperimentStatusStoppedAt`×2 取第二（payload 用第二值）；回放失败=ObservationOnly + running 两次 + replay failed UpdatedAt；与 JS `_updateExperimentStatus`/`ExperimentFactory.updateStatus` 逐位一致。M2 spec §2.7/§5.2.5/§7.2/Q-STATUS、tick-cache §5.4.1 #4–#7/#5.4.3、abstract r5、traders 已同步；「BacktestApp 在 engine.start 前写 running」被 Lead 裁定写入 spec（`BacktestEngineRun::start` 不得再写） |
+| **B5** serial done→FAIL note 顺序 | **闭合** | 独立探针：found-log 失败路径 stdout `done pos=40 < FAIL note pos=189`；summary 同样 done 原始块在 FAIL note 前、`SERIAL_DONE` 在末尾；成功路径 success note 在检查后；缺失日志路径保持只 note FAIL 不写 done（shell parity） |
+| **B6** `FROZEN_MODE=""` | **闭合** | 独立探针：`parse_frozen_mode(Some(""))` = Auto；`None`=Auto；其它非法仍报 `FROZEN_MODE 仅支持 auto|all|off（当前 X）`；tick-cache §5.2.1 已注明明示空串同未设 |
+
+### R2.3 高优先非阻塞闭合核对
+
+- **Logger**：`FileLogger::new` 返回 `Result`（`ensure_dir` Err 上抛；CLI 打印 `创建日志目录失败` exit1）；空 experimentId 回落 `main`；测试已更新（`logs/experiment-main-...`、`[main]`、ensure_dir 失败）。
+- **parallel spawn 输出顺序**：`━━ 开始` 在 spawn 前输出；spawn 失败/fallback 输出在开始之后；测试断言 `start < fallback` 与 `start < FAIL spawn`。
+- **serial fallback / 信号 RC**：serial `ENGINE_FALLBACK=js` 已实现并测（首 Rust 命令→node main.js，start<fallback，rc0）；`signal_wait_status` 映射 SIGTERM=143/SIGKILL=137/SIGINT=130/`signal:15` 等，serial done `RC=143` 独立探针通过；未知信号仍 fail 为 `signal:?`（边缘遗留）。
+- **chain order NaN**：`compare_by_chain_order` 改为保留最后项（全 NaN/NaN||0||NaN 返回 NaN），测试覆盖；与 JS `||` 一致（此前非阻塞项闭合）。
+- **coverage 收紧**：`eng-gate0-*` schema 检查移到两条 exit 分支外；`settleScript` 由可选改必填 `[]`；`check_coverage` 默认校验 29/7/119/490 + builtin cross-check（`check_coverage_with_baseline(..., false)` 仅供 mini 单测）；`CoverageReport.universeErrors` 输出；测试覆盖。
+- **maxTickRows**：`resolve_max_tick_rows` 真值输入直接 `js_to_number`（NaN 保留），"abc"→NaN 不拦（guard 不触发），"100"→100，`[]`→0 触发；测试覆盖；非数值字符串错误文案边界见 R2.5。
+- **断言清理**：删除无意义 `!c.cache_enabled || c.cache_enabled`；新增 B1/B2/B3/B4/B5/B6 回归测试。
+
+### R2.4 新 blocking：B7 `validate_pack_standard` 用假 pack name/version 与假 experimentId 生成标准错误
+
+- **位置**：`rust/crates/richer-backtest/src/engine.rs:211-243`（`validate_pack_standard` 构造 `PackRow { id: strategy_id, name: strategy_id, version: 1.0 }`，并传 `experiment_id = "validate_startup"`）；调用点 `rust/crates/richer-cli/src/backtest.rs:371`（`SkeletonEngine::initialize` 用假行先跑标准校验）、`engine.rs:137`（`validate_startup`）。
+- **最小反例（独立探针实测）**：FakeRepo 返回真实 `PackRow{ id:"p", name:"realname", version:7 }`，definition sellLeg 缺去抖配置（模块 U3 合法），config `strategyId:"p"`：
+  - 实际错误：`[T263] 策略包 p v1 有 1/1 条卖腿未按新口径配置去抖...`
+  - 期望（JS `AbstractTradingEngine._resolveStrategyPack` 用 DB 行 `data.name`/`data.version`；M1 解析器实际行契约）：`[T263] 策略包 realname v7 有 1/1 条卖腿...`。
+  - 同类受影响：`[T202] 策略包 <data.name> definition 非法`（L200-205）、`[T233] 策略包 <name> v<version> 携带已退役段 stallClose`（L319-326）、`[T29X] ...`（L388-398）；以及 `[pointType] 实验 <experiment_id> 的点位类型激活覆盖使买腿清空`（L247-255，实测传 `"validate_startup"` 而非 `ctx.record.id` / 真实实验 id）。
+- **影响**：B3 修复前 `SkeletonEngine` 在 `check_gate0` 后直接以真实 `row` 调 `resolve_strategy_pack_strict`，标准错误含真实 name/version/expId；现在 `validate_pack_standard` 先行且失败即返回，真实 resolver 永不到达 → 所有标准校验失败路径（T202/T233/T263/T29X/pointType 清空，以及未来依赖 pack 元数据的错误）的错误诊断身份/版本错误。M2 §2.7/§7.3 要求错误文案逐字精确、fixture 可锁定该文案；属新的回归。
+- **修复建议**：`validate_pack_standard` 接收真实 `PackRow`（或至少 `name/version/experiment_id`）并透传给 `resolve_strategy_pack_strict`；`SkeletonEngine` 传 `row`/`ctx.record.id`；`BacktestEngine::validate_startup` 若只拿到 definition，应把可选 pack 元数据作为参数或在 Skeleton/T3 调用处统一使用真实行。补单测：非法 sellDebounce + 自定义 name/version 断言真实值出现。
+- **spec 依据**：M2 §2.7 B 固定序（E2/E2b → 标准校验 → E3/E4）、§2.5/§7.3 错误文案逐字；M1/JS `AbstractTradingEngine._resolveStrategyPack` 标准错误模板（`策略包 ${data.name} v${data.version}` / `实验 ${experimentId}`）。
+
+### R2.5 spec 同步检查与新矛盾（非阻塞）
+
+- **已一致**：M2 §2.7 B / §5.2.5 / §7.2 / Q-STATUS-FAILED、tick-cache v2.2 §5.2.1/§5.3/§5.4.1/§5.4.3、abstract r5 §3.6/§0.1/§2.3/§3.6.3/§17.1、traders §0/§4.10.6/§5 均同步 B2 的 Observation 例外、B4 的启动失败 `{status,stopped_at}`/initializing 仅 status/running 显式 null、回放内部 failed 仅 `{status,updated_at}`、以及 BacktestApp running 拆分（`BacktestEngineRun::start` 不得再写 running）。未发现 Observation/E8 或 stopped_at 的旧口径残余（仅指向回放内部 failed 的「不写 stopped_at」表述保留，语义正确）。
+- **新措辞矛盾（非阻塞，建议改字）**：`tick-cache-writebuffer-stats.md:1348` 新增句「完成/内部失败写 `completed`/`failed`、`stopped` 写均带 `stopped_at`」易读成内部 failed 也带 stopped_at，与同文 §5.4.1 #7（回放内部 failed `{status,updated_at}` 不写 stopped_at）、M2 Q-STATUS-FAILED、abstract r5 不一致；实际代码/测试是正确的「completed/stopped 带 stopped_at，内部 failed 不带」。建议改为「`completed`/`stopped` 写带 `stopped_at`，内部 `failed` 写 `{status,updated_at}` 不带」。
+- **其他遗留**：
+  - 新 fixture `mem-pull/mem_pull_capped_block_time.json` 内容/期望经 JS oracle 复算全匹配，但**未登记 `rust/fixtures/backtest/index.json`**，且 schema 与 §7.3 通用 M2 fixture 骨架不同（仅本片单测直接读取）；M2-T1 `bt-t1-*`/`bt-t1-gate0-*` 整套 fixture 仍缺（与初验一致的交付边界遗留，T3 的 `eng-gate0-*`、T9 recorder 仍边界外）。
+  - `parallel driver` 的 `t0_ms` 改到 `spawn()` 之前（JS 在 `spawn` 返回后取 `Date.now()`）；正常 spawn 差异为毫秒级，但 fallback 首次失败耗时会计入超时；非阻塞边缘。
+  - `rich-cli` 生产入口在获取锁/加载实验前构造 `FileLogger`（日志目录不可写时直接 exit1，不写 failed/不建锁；JS 在引擎构造期才创建 Logger，catch 会 release lock + 启动失败 status）。属于仅日志目录不可写时边缘差异（非阻塞）。
+  - `Gate0Violation::to_json` 的 `value` 被代码注释声称为「JS violation schema」字符串（实际 JS 无结构化 violations 对象）；spec 仍未显式定义 `value` 序列化类型，建议在 spec 补一句（非阻塞）。
+  - `validate_pack_standard` 双重校验（fake 行 + 真实行再次 `resolve_strategy_pack_strict`）本身语义无害但重复；修复 B7 时建议直接用真实行校验并在通过后复用结果/注入时钟后组装，避免维护两份元数据。
+  - 既有非阻塞遗留仍在：DB/`TickQueryClient` 生产 adapter、runner 生产入口/`ENGINE` 分发接线、`rust_decimal` 20 位精度、自动化静态扫描测试、workspace 3 条非本批 manifest warning、`factorSellFilter` 校验 T6 接线、E1 token meta/case 平台并集未接 Skeleton（T2/T3）。
+
+### R2.6 复验后建议
+
+1. 修 B7（真实 PackRow name/version/experimentId 透传 + 回归单测）；修复后目标 crate/workspace 重跑即可关闭本报告。
+2. 顺手修正 tick-cache §5.4.1 #5 的「内部 failed 带 stopped_at」措辞。
+3. 把 `mem_pull` fixture 登记进 `rust/fixtures/backtest/index.json`（或说明其为 M2-T1 独立 oracle fixture）；按原边界继续推进 T1 fixture/T3/M2-T9。
