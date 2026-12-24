@@ -10,7 +10,7 @@
 
 ## 结论摘要
 
-**结论：FAIL（1 项 blocking B1；其余 T4d 75 键实现、22 仓内 fixtures、T4a/T4b/T4c 回归、loader/状态编码/TimeMs 均通过）**
+**结论：PASS（复验后；初验 FAIL，唯一 blocking B1 已由 T4e commit `8fc920fc` 统一块表写点修复并经 §6 复验闭合；T4d 75 键实现、22 仓内 fixtures、T4a/T4b/T4c/T4d 回归、loader/状态编码/TimeMs 均通过；T4e 文件归 T4e 验证范围）**
 
 | 项 | 结果 | 证据 |
 |---|---|---|
@@ -93,7 +93,7 @@ qa-t4d-edge-patched-maxset.json:
 
 ## 2. Blocking
 
-### B1. T4d 越界实现的最小 `_blockBuy*` 写点与 JS 语义不一致（`wallet.rs:710–713`）
+### B1. T4d 越界实现的最小 `_blockBuy*` 写点与 JS 语义不一致（`wallet.rs:710–713`）〔初验记录；已由 `8fc920fc` 修复，见 §6〕
 
 **归属/spec 依据**：`_maxBuyBlockWallets/_maxBlockBuyTokens/_maxBlockBuyBlk/_blockBuyWalletsAll/_blockBuyBnbAll/_blockBuyAgg` 的写点在 T4d spec §1.3 / §1.4 #3 明确属 **T4e**；T4d 只需提供 `sweep_block_stats`/`max_block_buy_circ_pct` 共享 helper，并用 `patchTokenState` 种子表来验收。`29cd1957` 在 `wallet.rs` step 18 新增了 `apply_block_buy_write_points`（约 L637–725）以让 fixtures 打通，但该最小实现的语义与 JS 不一致，且直接影响 T4d 键 `maxBlockBuyCircPct`（以及 `_maxBuyBlockWallets` 状态快照）。
 
@@ -191,4 +191,44 @@ RICER_FA_T4D_FIXTURES=/tmp/qa-t4d-edge-probes CARGO_TARGET_DIR=/tmp/qa-t4d-targe
   cargo test --manifest-path rust/Cargo.toml -p richer-fa --offline --test t4d_fixtures_parity t4d_all_fixtures_parity -- --nocapture   # 预期 0/2（B1）
 ```
 
-**最终结论：FAIL（M1-T4d 75 键与 fixtures 主体通过；1 项 blocking B1：29cd1957 越界实现的最小 `_blockBuy*` 写点 `else if` 并入旧 `_maxBuyBlockWallets` 句柄与 JS 引用别名语义不符，最小 5-op 反例 maxBlockBuyCircPct 49.5 vs 50.5；修正或交回 T4e 按 JS 语义重写后即可转 PASS）。**
+**初验最终结论（保留）：FAIL（M1-T4d 75 键与 fixtures 主体通过；1 项 blocking B1：29cd1957 越界实现的最小 `_blockBuy*` 写点 `else if` 并入旧 `_maxBuyBlockWallets` 句柄与 JS 引用别名语义不符，最小 5-op 反例 maxBlockBuyCircPct 49.5 vs 50.5；修正或交回 T4e 按 JS 语义重写后即可转 PASS）。**
+
+---
+
+## 6. 复验（HEAD `31823ebf`，T4e 代码 `8fc920fc`）
+
+- 复验触发：初验报告的 blocking B1 位于 `29cd1957` 的临时最小 `_blockBuy*` 写点（`wallet.rs`）。T4e 实现（`8fc920fc`）已移除该旧写点，统一到 `block_tables.rs::apply_block_buy_tables`。本次基于 HEAD `31823ebf` 重跑初验的两个最小反例、独立探针及隔离快照 `richer-fa` 全切片测试（T4a/B/C/D/E）。
+- 版本核对：`git diff 8fc920fc..31823ebf -- rust/crates/richer-fa rust/fixtures/fa/t4d scripts/rust-parity/record-fa-t4d-fixtures.cjs scripts/rust-parity/fa-t4d-fixture-harness.cjs` **为空**（代码/夹具/录制器同 `8fc920fc`）；`git diff 29cd1957..31823ebf --stat -- rust/fixtures/fa/t4d` 为空（T4d fixtures 未变）。
+- 隔离说明：复验使用 `git archive 31823ebf` 干净快照 `/tmp/qa-t4d-v2` 与独立 `CARGO_TARGET_DIR=/tmp/qa-t4d-v2-target`。仓库代码/spec/fixtures 未修改，仅更新本报告，未 commit。
+
+### 6.1 B1 修复源码核对
+
+- `rust/crates/richer-fa/src/wallet.rs:643` 改为调用 `block_tables::apply_block_buy_tables(...)`；旧的 `apply_block_buy_write_points` 及 `else if state._max_block_buy_blk == Some(bn) { ... extend(...) }` 分支已移除。
+- `rust/crates/richer-fa/src/types.rs` 的 `BlockBuyAgg { t: TimeMs, b: f64, bnb_b: f64, wallets: Rc<RefCell<IndexSet<String>>> }`：块表条目持有共享钱包集合；`rust/crates/richer-fa/src/block_tables.rs:219–265` 在 `cur_b > state._max_block_buy_tokens` 时仅做 `_max_block_buy_tokens = cur_b` / `_max_block_buy_blk = Some(bn)` / `_max_buy_block_wallets = Some(Rc::clone(&a.wallets))`（JS 引用别名语义），无任何 `else` 合并分支；同块继续买只更新 `agg.wallets`（共享同一 `Rc`），因此 `_maxBuyBlockWallets` 保持指向最新最大块的钱包集。B1 的根因（旧 `else if` 把同块新钱包并入已失效的旧块句柄）已消除。
+
+### 6.2 最小反例复跑（原 5-op 与延迟旧块）
+
+命令（在 `/tmp/qa-t4d-v2`）：
+
+```bash
+RICER_FA_T4D_FIXTURES=/tmp/qa-t4d-edge-probes CARGO_TARGET_DIR=/tmp/qa-t4d-v2-target \
+  cargo test --manifest-path rust/Cargo.toml -p richer-fa --offline --test t4d_fixtures_parity t4d_all_fixtures_parity -- --nocapture
+```
+
+结果：**2/2 PASS**。
+- `qa-t4d-edge-blockbuy-prune.json`（65 块后 prune、迟到旧块）：JS `maxBlockBuyCircPct=50`、`_maxBuyBlockWallets` len=1；Rust 一致（初验旧实现为 60 / len2）。
+- `qa-t4d-edge-patched-maxset.json`（patch `_maxBlockBuyBlk=5`、`_maxBlockBuyTokens=100`、`_maxBuyBlockWallets=Set(["0xa"])` 后同块买 `0xb`）：JS `49.5`、集合 len=1；Rust 一致（初验旧实现为 50.5 / len2）。
+
+### 6.3 隔离快照测试（`31823ebf`）
+
+- `cargo test --manifest-path rust/Cargo.toml -p richer-fa --offline`：**105 passed / 0 failed / 0 ignored**，0 warning。分片：T4a fixtures 32/32 + units 23；T4b fixtures 20/20 + units 12；T4c fixtures 20/20 + units 29；T4d fixtures 22/22 + units 11；T4e fixtures 24/24 + units 20。
+- T4d 回归：官方 T4d fixtures **22/22 PASS**（fixtures 字节未变、`t4d_fixtures_parity` 与 `t4d_units` 全绿；测试对 full-map 新接入 T4e 81 键的投影适配不改变 T4d 断言面）。
+- `cargo test --manifest-path rust/Cargo.toml --workspace --offline`：**410 passed / 0 failed / 1 ignored**（唯一 ignored 仍为 richer-core `jsnum_fixtures_parity` 既有项）。
+- 独立 Node 探针（原 21 个，自写 runner 不依赖研发 harness 执行器）：复验未见 T4d 语义回归。未改临时测试副本直接跑为 19/21，仅 `keysets`、`needed-edge` 因临时 `getFactorMapKeys` op 不在官方测试 harness 中而失败（非实现问题）；在 `/tmp/qa-t4d-v2` 的临时 `t4d_fixtures_parity.rs` 副本补该 op 并按 T4a–D 切片过滤后 **21/21 PASS**（T4e 给 full map 增加的 81 键已按切片隔离；仓库内测试未改）。
+
+### 6.4 复验结论
+
+- **B1 已修复**：原因子（`_maxBuyBlockWallets` 旧块句柄被 `else if` 合并）在 `8fc920fc`/`31823ebf` 统一写点中不存在；两个最小反例由初验 0/2 转为 2/2 PASS。
+- **T4d 回归通过**：T4d fixtures 字节未变、22/22 通过，units 11 通过；T4a/B/C 及 T4e 测试均全绿；workspace 全绿。
+- **范围说明**：`block_tables.rs`、T4e 81 键与其 fixtures 属 T4e 验证范围；本报告仅确认 T4d 所需的 B1 闭合与 T4d 回归。
+- **最终结论：PASS（初验 B1 已由 T4e `8fc920fc` 统一块表写点修复；无新增 blocking；N1–N9 非阻塞项保留为文档/测试备注）。**
