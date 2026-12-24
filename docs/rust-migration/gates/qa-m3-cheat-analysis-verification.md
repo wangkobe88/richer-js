@@ -2,10 +2,14 @@
 
 - 验证人：rm-qa（独立验证）
 - 日期：2026-12-25
-- 验证对象：commit `544d99eb`（`feat(richer-analysis): M3 cheat-analysis implementation + buy-point QA B4/B5 fixes`）
+- 首验对象：commit `544d99eb`（`feat(richer-analysis): M3 cheat-analysis implementation + buy-point QA B4/B5 fixes`）
 - 语义基线：`093732b3`（`rust-migration-base-20261224`）；spec `docs/rust-migration/specs/richer-analysis/cheat-analysis.md` r3（sha256 `172b9b7daf5633e0926b8277f9dfedb3706d68d4db844efdd503f717ba643603`，1190 行，QA 预审 PASS）
-- 验证环境：`git archive 544d99eb` 导出隔离快照 `/private/tmp/qa-m3-cheat-544d99eb`；所有编译/测试/cargo target 在 `/private/tmp`（`CARGO_TARGET_DIR=/private/tmp/qa-m3-cheat-target`，`CARGO_BUILD_JOBS=2`，`--offline`）；JS 物化只读使用现有 `node_modules`；独立探针程序位于 `/private/tmp/qa-cheat-probe` 与 `/private/tmp/qa-m3-cheat-target/release/qa-cheat-probe`、`svc_probe`；未改动工作树代码/spec/fixtures，未 commit（仅创建本报告）。
-- 结论：**FAIL（存在 2 项行为差异阻断项 + 1 项 JS quirk 隐藏兜底阻断项 + 1 项跨 owner 重复实现/归属冲突阻断项）**
+- 首验环境：`git archive 544d99eb` 导出隔离快照 `/private/tmp/qa-m3-cheat-544d99eb`；所有编译/测试/cargo target 在 `/private/tmp`（`CARGO_TARGET_DIR=/private/tmp/qa-m3-cheat-target`，`CARGO_BUILD_JOBS=2`，`--offline`）；JS 物化只读使用现有 `node_modules`；独立探针程序位于 `/private/tmp/qa-cheat-probe` 与 `/private/tmp/qa-m3-cheat-target/release/qa-cheat-probe`、`svc_probe`；未改动工作树代码/spec/fixtures，未 commit（仅创建本报告）。
+- 首验结论：**FAIL（存在 2 项行为差异阻断项 + 1 项 JS quirk 隐藏兜底阻断项 + 1 项跨 owner 重复实现/归属冲突阻断项）**
+- 复验 2 对象：commit `b02e7bd0`（父 `27ceeeec` factor-checks owner 收口），隔离快照 `/private/tmp/qa-m3-cheat-b02e7bd0`；cargo target `/private/tmp/qa-m3-cheat-b02-target`、探针 target `/private/tmp/qa-m3-cheat-b02-target-probe`；独立探针 `/private/tmp/qa-cheat-probe-b02`；同样只改本报告、未 commit。
+- 复验 2 结论：**FAIL（仅 1 项阻断项 B5：B4 收口遗留 owner 单一真相源重复常量；B1、B2 已闭合，B3 主路径已闭合，B4 三主件已闭合；另有 2 个非阻塞 state quirk 反例与文档/台账未同步）——详见 §7。**
+- 复验 3 对象：commit `0ae868f2`（`fix(rust-analysis): factor-checks QA B1-B3 (-Inf famous guard, actFront pull TypeError, constants owner)`，父 `64ebb057`；含 B5 常量 owner 收口），隔离快照 `/private/tmp/qa-m3-cheat-0ae868f2`；cargo target `/private/tmp/qa-m3-cheat-b02-target`；只读审查 + 定向/全量 `richer-analysis` 测试；只改本报告、未 commit。
+- **复验 3 结论（最新）：FAIL（B5 未完全闭合：版本常量本地字面量已清除，`types.rs:30` / `responders.rs:13` 统一从 `richer_strategy::strategy::constants` 再导出，`version_js`/`version_key_str` 与 owner 一致；但 `cheat_service/types.rs:32` 仍本地重复定义 `factor_model`，JS/Rust owner 为 `factor_responders`/`factor_checks::responders::factor_model`，且新增源码锁未覆盖它）——详见文末 §8。**
 
 ---
 
@@ -237,3 +241,181 @@ NODE_PATH=/Users/nobody1/Desktop/Codes/richer-js/node_modules TZ=UTC node top_st
 4. 修复/复验后重跑：`-p richer-analysis`、`-p richer-core -p richer-strategy`、workspace、`record --self-check` + 字节 diff、独立探针（probe/svc_indep/micro_fuzz/top_state_fuzz）与本报告证据表。
 
 > 本次仅创建本报告文件，未修改任何代码/spec/fixtures，未 commit。
+
+---
+
+## 7. 复验 2（commit `b02e7bd0`）：B1–B4 闭合度复核
+
+- 验证对象：`b02e7bd0`（父 `27ceeeec`；`git show --stat` 18 文件：B1/B2/B3 源码与测试 + AF/FA owner 收口 + fixtures 595 ops）。隔离快照 `/private/tmp/qa-m3-cheat-b02e7bd0`（`git archive b02e7bd0`）。
+- 语义基线：`093732b3`；spec 未改（sha256 `172b9b7daf...` 一致）。未改工作树代码/spec/fixtures，未 commit（仅更新本报告）。
+- **复验 2 结论：FAIL（阻断项仅 1 项 B5：owner 单一真相源残留重复；B1、B2 已闭合，B3 主路径已闭合，B4 三主件已闭合）。**
+
+### 7.1 复验总表
+
+| 维度 | 结论 | 关键证据 |
+|---|---|---|
+| B1 `strongbackerShapeHit` NaN/非数值 `>=` | **PASS（闭合）** | `gte_coerced` 改 `js_gte(v, Number(threshold))`（`cheat_grade.rs:466-470`）；独立定向探针 31 例（NaN、`"abc"`、`"2.2"`、`"4.5"`、Infinity、null/undefined、`sa` true/`""`、wash `"0"`/false/1、activity low/undefined 等）JS vs Rust 全一致；旧探针 100 fuzz 通过；fixture `strongbacker_rule_SB1` 17 ops 含新增 NaN/字符串/数字字符串 4 例 |
+| B2 `holdSec` NaN 保留 | **PASS（闭合）** | `cheat_state_builder.rs:470-478` 只对 `<0` clamp，NaN 保留；定向 NaN 首卖距首买、负值 clamp、`:NaN`/负 0.4/Infinity 边界 7 例 JS vs Rust 全文一致；state fuzz 200 例 `bad=0`（首验 6 例 NaN 全消）；fixture `state_hold_sec_nan` 期望 promptChars=3208 含 `首卖距首买 NaN 秒` |
+| B3 fmt*/buildCheatState/pull digest/writeRow | **PASS（主路径闭合；2 类手工 malformed-derived quirk 非阻塞）** | `fmt_bnb/fmt_bnb_fine/fmt_price` 返回 `Result<JsThrowError>` 逐位 V8 文案；`build_cheat_state` 返回 `Result` 并 `?` 传播；`build_digest` 用 `js_add` 累加 + `js_to_fixed_expr("buyBnb"/"sellBnb")`；`write_row` Err → `writeFailed++` + loud error 日志 + return（不 insert、不 mark prompt）。独立：fmt 22 值 ×3 全一致；state 55 个 TypeError/求值序用例 54 一致（1 例为手工 derived 守卫差异，见 §7.4）；writeRow 14 例全一致（含 8 个新增定向：buy/sell 字符串、object、true、array、null、负数、先成功后失败） |
+| B4 owner 收口（af_compat/judge/fa_projection） | **主件 PASS；收口残留 B5 阻断** | `af_compat.rs`、`fa_projection.rs` 已删；`cheat_service/mod.rs` 委托 `factor_checks::{act_front::act_front_route, act_judge::{judge_act_front_factor*, ACT_JUDGE_VERSION}, responders::judge_cheat_factor_default}`；`judgeCheatFactor(null,null)` 已抛 JS 同款 `TypeError: Cannot read properties of null (reading 'ruleset')`；AF 独立探针 120 fuzz + 720 路由全一致；测试 oracle 移至 `tests/support/cheat_fa_projection_reference.rs`（仅测试编译，不在 src）；生产 richer-fa `project_cheat`/CD381 由 workspace `t4b/t4h` 测试通过。**但 `cheat_service/types.rs:30-35,428,438` 仍重复定义 CF1/AF3/factor_model 且 service `*_version` 使用本地副本（B5）** |
+| Fixtures 自检/字节/元数据 | **PASS** | recorder `--self-check` exit 0：595 expectIds 全部重放一致 + 9 文件字节不变 + 无路径泄漏；regen 目录与提交 fixtures 全部 `cmp` 一致；独立统计 29 fixtures / 595 ops / 595 expectIds / 16 jsOnly / 3,671,575 bytes；19 个 sourceSha 对 `git 093732b3` 与 b02 快照全部一致；16 jsOnly 非静默 |
+| 单测/回归/红线 | **PASS** | `richer-analysis` 140 passed / 0 failed / 0 ignored（24 result lines，exit 0，`-D warnings` 0 warning）；`richer-core + richer-strategy` 254 passed / 0 failed / 1 ignored（既有 `dump_fuzz_samples`），0 warning；workspace 908 passed / 0 failed / 3 ignored（2 bench + 1 既有 ignored）exit 0；14 个生产 cheat 源文件禁用项/Gate0 泄漏 0 命中；无依赖改动 |
+| JS 基线 / 语义 diff | **PASS** | 12 个 JS 基线测试快照内全部 exit 0（660/142/22/32/73/74/136/120/200/181/17/20 断言）；`git diff --name-only 093732b3..b02e7bd0`（及 `..HEAD`）目标 JS/config/cheat 脚本/测试 diff=0 |
+| 文档/台账 | **未同步** | `ledger.json` 仍写 cheat FAIL B1–B4；`fixture-index.json` 仍 583 ops；`test-matrix`/`fixture-index smallFixtures` 未收口；见 §7.8 |
+
+### 7.2 B1 闭合证据
+
+- 代码：`cheat_grade.rs` `gte_coerced` 旧实现 `!js_lt`（NaN 取反成 true）已改为 `js_gte(v, &JsVal::Number(threshold))`；`lt_coerced` 未变（`sameAmountWalletPct < 15` 保持 JS 强制转换/NaN false）。
+- 独立定向探针（`b1234_targeted.cjs` B1 段，31 例全 PASS）：`burstWaveBuyBnb:NaN`→false、`"abc"`→false、`"2.2"`→true、`2.1999`→false、`true`→false、`Infinity`→true；`top2HoldSupplyPct:NaN/"abc"`→false、`"4.5"`→true、null/undefined→false；`sameAmountWalletPct:null/undefined/NaN/"abc"/15`→false、`"10"`→true、`14.999`→true、`true`/`""`→true（JS ToNumber）；`washPairCount:"0"/false/1`→false、`0`/null/undefined→true；activity `low`→false、undefined→true。
+- 回归探针 `probe.cjs` strongbacker 100 fuzz PASS；b02 新 fixture 4 例（`sb_burst_nan_false`、`sb_burst_str_abc_false`、`sb_top2_str_abc_false`、`sb_burst_numeric_str_true`）由 JS 实跑录制并经 Rust parity 通过。
+
+### 7.3 B2 闭合证据
+
+- 代码：`hold_sec` 改为 `let r = round(diff); let m = if r < 0.0 { 0.0 } else { r };`（JS `Math.max(0, Math.round(NaN))`→NaN；仅负值归 0），`js_to_number` 强制转换与 JS `-` 一致。
+- 独立探针（`b1234_targeted.cjs`）：直接 `firstBuyDt=NaN, firstSellDt=5` → 两边 `首卖距首买 NaN 秒` 全文一致；负值 clamp `0 秒`；补测 `diff=-0.4→0`、`Infinity`、`NaN`、同刻 0 全部 `SAME`；按 rows 最小反例（首行坏 `block_time` + `createdAt:null`）JS/Rust 全文一致。
+- 回归：`top_state_fuzz.cjs` state fuzz 200 例 `bad=0`（首验 6 例 case75/79/97/119/135/151 全部不再出现）；fixture `state_hold_sec_nan`（3 行，含坏时间）期望 `promptChars=3208` 且 `持仓分布` 含 `首卖距首买 NaN 秒`。
+
+### 7.4 B3 闭合证据（含残余 quirk）
+
+- 主路径：
+  - `fmt_bnb`/`fmt_bnb_fine`/`fmt_price` 返回 `Result<String, JsThrowError>`：Null/Undefined→`"?"`，Number 按 JS 分支，非 number 非 nullish 抛 `TypeError` 精确文案（`fmt_bnb`: `x.toFixed is not a function`；`fmt_bnb_fine`: `js_gte(0.0001)` 真→`x.toFixed...`，假→`x.toExponential is not a function`；`fmt_price`: `p.toExponential is not a function`）；独立 fmt 22 值（含 NaN/±Inf/字符串/布尔/对象/数组/空串等）×3 全一致（`diffs=0`）。
+  - `build_cheat_state` 逐调用 `?` 传播，`to_fixed_v` 按 JS 源码表达式名生成 V8 文案；独立 state 55 例中 54 例逐位一致，含：`x.toFixed`（totalBuy/BuySell/postStall/creatorBuy/Sell/tick/wallet/holdings）、`d.top1BuyPct/d.top2BuyPct/d.washPairSellPct/d.washPairBuyPct/d.noBuySellPct/d.noBuySellVolumePct/d.sameAmountWalletPct/d.exactEqualBlockBuyPct/d.top1HoldSupplyPct/d.top1HoldCircPct/e.supplyPct/e.circPct/d.top1Top2HoldSupplyPct/d.top1Top2HoldCircPct/d.top3HoldCircPct/d.creatorPeakHoldSupplyPct/d.sameBlockHoldCircPct/d.equalBandHoldCircPct/d.clusterRoundTripPct/d.clusterRoundTripSellPct/b.sellBnb/c.buyBnb/c.amt`、`p.toExponential`（priceArc first/ath/last、tick priceBnb）、`x.toExponential`（fmtBnbFine `{}`/`[]`）。
+  - 求值序反例均一致：`exactEqualBlockClusters[].amt` 先于 `d.exactEqualBlockBuyPct`；cluster `b.sellBnb` 先于 `c.buyBnb` 先于 `d.clusterRoundTripPct`；`priceArc` first→ath→last；tick bnb→priceBnb；`top1` 在 `top2` 前；supply 在 circ 在 buy/sell 前；`undefined` 值进入未 null 守卫抛 `Cannot read properties of undefined (reading 'toFixed')`。
+  - `pull.rs::build_digest` 用 JS `+`（`js_add`）累加，字符串拼接后抛 `buyBnb`/`sellBnb` TypeError；`contract.rs::write_row` Err 分支：`stats.write_failed += 1`、`log("error", "落库失败（行丢，loud 留痕） | {token} {message}")`、直接 return（不 insert、不 mark `prompt_written`）。
+  - `svc_indep.cjs` writeRow 14 例全一致（原 6 + 新 8）。关键实测：
+    - buy `bnb_amount:"abc"` / object / `[0.1]`：`rowsWritten=0, writeFailed=1, persistSkipped=0, inserts=0, prompt=0`，日志 `CheatCheck 落库失败（行丢，loud 留痕） | 0xtok buyBnb.toFixed is not a function`；
+    - sell `bnb_amount:"abc"`：同上但日志 `sellBnb.toFixed is not a function`；
+    - 首调用正常 + 次调用 buy string：`rowsWritten=1, writeFailed=1, inserts=1, prompt=1` + 同款错误日志；
+    - `true`/`null`/`-0.1` 金额：JS `0+true=1`、`null||0=0`、负数均正常落库，与 Rust 一致。
+- **非阻塞残余（手工 malformed-derived，正常 `buildSnapshotFromRows` 管道产物不可达）**：
+  1. `burstExitWaveBuyBnb` 为 truthy 非 Number（`"3"`/true/`[1]`）时，JS `>0` 强制成立后 `fmtBnb` 抛 `x.toFixed is not a function`；Rust 守卫 `matches!(Number n if n>0)` 落入孤儿分支不抛（`burstLastGapSec=31` 下 state 8920 vs JS throw）。零买入分支 `burstWaveNetBnb="-2"` 同样（`<0` 仅 Number 匹配）。正常管道若任一买行为非 number，必先污染 `totalBuyBnb` 并在首个 `fmtBnb(totalBuyBnb)` 两边同抛，故仅手工构造 derived 触发。
+  2. `creatorWallet=null` 且 `holdingsProfile[].w=null`：JS `e.w === (d.creatorWallet || '')` 为 `null===''`→false 渲染创建者行；Rust 直接 `js_strict_eq(e.w, creatorWallet)`→null===null true 跳过该行。正常管道 `holdingsProfile[].w` 来自钱包键恒字符串。
+  3. 结构非数组（`exactEqualBlockClusters`/`clusterRoundTrips`/`blocks`/`ticks`/`wallets` 为对象或字符串）：JS 抛 `cls.slice is not a function`/`...is not iterable` 等，Rust 当空数组继续；同属手工畸形快照，`buildSnapshotFromRows` 固定产出数组。
+
+### 7.5 B4 收口与 B5（阻断项）
+
+- **已闭合**：
+  - `rust/crates/richer-analysis/src/cheat_service/af_compat.rs`、`fa_projection.rs` 从 b02 删除（`test -f` 不存在；源码无 `af_compat`/`fa_projection` mod）。
+  - `cheat_service/mod.rs:22-24`：`pub use crate::factor_checks::act_front::act_front_route;`、`use crate::factor_checks::act_judge::{judge_act_front_factor, judge_act_front_factor_full, ACT_JUDGE_VERSION};`；`:110` `judge_cheat_factor_default()` 走 `crate::factor_checks::responders`。
+  - 独立探针 `judgeCheatFactor(null,null)` → JS/Rust 同为 `TypeError: Cannot read properties of null (reading 'ruleset')`；`judgeCheatFactor(null,{})`、`undefined` 与 JS 全一致；旧 120 fuzz derived / 720 actFrontRoute / AF full judge 在 b02 探针全 PASS。
+  - `tests/support/cheat_fa_projection_reference.rs` 头部声明 TEST-ONLY；仅由 `tests/cheat_fixtures_parity.rs`/`tests/cheat_service_units.rs` `#[path] mod` 引入，`src/` 无引用，生产 `richer-analysis` 不依赖 `richer-fa`；生产 owner `richer-fa/src/injections.rs::project_cheat` + `price_back.rs` 由 workspace `t4h_units`（13 tests，含 `t4h_cheat_projection_full_and_retired_passthrough`/`t4h_default_golden_and_own_properties`/`t4h_anchor_full_build_trajectory_and_apis`）与 `t4b/t4h` fixture parity 覆盖并通过。`fa_projection_shape.json` 5 ops 仍由测试 oracle 重放（非生产 richer-fa 直测），已登记为非阻塞归属观察项。
+- **B5（阻断，B4 收口残留）owner 单一真相源仍有重复常量/fn**
+  - 位置：`rust/crates/richer-analysis/src/cheat_service/types.rs:30-35` 仍 `pub const CHEAT_FACTOR_VERSION: &str = "CF1"; pub const ACT_FRONT_FACTOR_VERSION: &str = "AF3"; pub fn factor_model(version: &str) -> String { ... }`；`:428`/`:438` `version_js`/`version_key_str` 读本地 `CHEAT_FACTOR_VERSION`；`pub use types::*`（`mod.rs:30`）对外导出。`ACT_FRONT_FACTOR_VERSION`/`factor_model` 在 cheat_service 内无使用点。
+  - Spec 依据：§14.1 L1091「`CHEAT_FACTOR_VERSION='CF1'` / `ACT_FRONT_FACTOR_VERSION='AF3'` / `ACT_JUDGE_VERSION='AF3'` 归 factor-checks §3.5（`factor_responders.rs`/`act_judge.rs`）——**不重复列 AF3**」；§14.1 L1090 跨 owner 引用不复制；JS `CheatCheckService.js:96` 从 `./factor-responders` 导入 `CHEAT_FACTOR_VERSION, ACT_FRONT_FACTOR_VERSION`（单一源）。
+  - 最小反例（静态）：`grep -n 'pub const CHEAT_FACTOR_VERSION\|pub const ACT_FRONT_FACTOR_VERSION\|pub fn factor_model'` 命中 owner `factor_checks/responders.rs:13/14/25` 与 `cheat_service/types.rs:30/31/33` 两处；行为当前恰好同值（"CF1"/"AF3"/`factor@`）故现有 fixture 不暴露；但下次 owner bump 时 `CheatCheckService._version`/`question_version` 不会跟随 `judge_cheat_factor` 的 `model`，将产生版本域漂移。
+  - 期望：删除 `types.rs` 三个定义，改由 `crate::factor_checks::responders::{CHEAT_FACTOR_VERSION, ACT_FRONT_FACTOR_VERSION, factor_model}` 引用/再导出（`mod.rs` 加 import；`pub use types::*` 测试命名不受影响）；在 `cheat_service_units.rs` B4 源码锁补断言无本地常量/fn 定义。修复后无需改 fixtures（行为/output 不变）。
+
+### 7.6 Fixtures 独立复验（b02）
+
+- Recorder：`NODE_PATH=… TZ=UTC node scripts/rust-parity/record-m3-cheat-fixtures.cjs --out /private/tmp/qa-b02-fixtures-regen --self-check` → **exit 0**，`自检通过：595 expectIds 全部重放一致 + 字节不变 + 无路径泄漏`；9 个 domain all `✓ 重放一致`/`✓ 字节不变`。对提交快照 fixtures 逐文件 `cmp`（含 `index.json`）全部一致，0 字节差异。
+- 独立元数据（不依赖 recorder/index 自述）：9 文件 / 29 fixtures / 595 ops / 595 expectIds / 16 jsOnly / 3,671,575 bytes（较首验 583 ops / 3,632,033 bytes +12 ops / +39,542 bytes）。文件分布：snapshot_zeroday 7、snapshot_micro 77、state_builder 24、mapper 32、grade 133、shadow 33、service_exemption 153（jsOnly 1）、service_v2 131（jsOnly 15）、fa_projection 5；纯函数 306 ops + service/fa 273 ops = 579 可执行 + 16 jsOnly = 595。
+- `expectIds` 与 flatten ops 顺序/集合一致、`jsOnlyExpectIds` 与 `op.jsOnly===true` 一致；16 jsOnly 明细：`service_exemption.json:cd410_service_end_to_end_jsOnly` + `service_v2.json` 15（14 个 `flow_*` v1 状态机 + `bootstrap_history_query_and_recovery`），测试断言 `skipped==16 / ran==273`、pure `skipped==0 / ran==306`，总计 579+16=595，不静默。
+- 独立 hash 校验：9 文件 bytes/sha256 与 `index.json` 一致；`specSha256=172b9b7daf...` 与 b02 spec 一致；19 个唯一 `sourceSha256` 既等于 `git show 093732b3:<rel>` 也等于 b02 快照文件实测；无 `/private/tmp`、`/Users`、`rec-work` 路径泄漏；`baselineCommit=093732b3`。`index.json` 顶层 `files` 9 项 bytes/sha 全部匹配。
+- 新 fixtures 覆盖：`state_hold_sec_nan`、`state_string_bnb_throws`、`state_buildSnapshot_top1_string_throws`、4 个 `state.fmtSingle_*_throws`、`strongbacker_rule_SB1` 4 个新例、`writeRow_string_bnb_typeerror`。
+
+### 7.7 全量回归 / 红线 / JS 基线
+
+| 命令（隔离快照 `/private/tmp/qa-m3-cheat-b02e7bd0/rust`） | 结果 | 备注 |
+|---|---|---|
+| `RUSTFLAGS="-D warnings" cargo test -p richer-analysis --offline -- --test-threads=2` | **exit 0**，140 passed / 0 failed / 0 ignored（22 test binary + doctest 0） | 24 条 `test result: ok`；richer-analysis 0 rustc warning |
+| `RUSTFLAGS="-D warnings" cargo test -p richer-core -p richer-strategy --offline -- --test-threads=2` | **exit 0**，254 passed / 0 failed / 1 ignored（既有 `jsnum dump_fuzz_samples`） | 0 warning |
+| `CARGO_TARGET_DIR=… cargo test --workspace --offline -- --test-threads=2` | **exit 0**，908 passed / 0 failed / 3 ignored（`m2_perf` 2 bench + `jsnum dump_fuzz_samples`） | 107 test binaries；仅 4 条非本片 warning（richer-engine `m5_factor_adapter` unused import、`m5_hard_exit` unused mut；richer-config/richer-web manifest unused dep richer-core），目标 crate 0 warning；含 t4b/t4h 等 richer-fa 全量 |
+| 生产 cheat 源码静态红线（14 文件：cheat_grade/mapper/shadow/state_builder + cheat_snapshot/* + cheat_service/*） | **0 命中** | `.unwrap(/.expect(/panic!/unreachable!/todo!/unimplemented!/unsafe/SystemTime/Date.now/.round()`；Gate0 扫描无 JevClient/cheat-questions/LLM/reqwest/tokio/http；`richer-analysis/Cargo.toml` 依赖仍仅 5 项，b02 未改 Cargo.toml/lock |
+| JS 基线 12 测试（快照内） | **全部 exit 0** | `_test_cheat_detection_lib` 660、`_test_cheat_grade` 142、`_test_cheat_shadow_judge` 22、`_test_act_judge` 32、`_test_stall_restart` 73、`_test_act_front_gate` 74、`_test_factor_responders` 136、`_test_gate_layer` 120、`_test_cheat_detection_service` 200、`_test_cheat_gate_engine` 181、`_test_cheat_crew_roster` 17、`_test_cheat_market_reset` 20 |
+| JS 语义 diff | **0** | `git diff --name-only 093732b3..b02e7bd0` 与 `..HEAD` 对 `src/market-analysis`、`FourMemeFactorAggregator.js`、`gate-layer/AbstractTradingEngine`、`config/`、`scripts/cheat-detection/`、目标 12 测试均 0 文件 |
+| b02 变更范围 | 18 文件，仅 rust/richer-analysis、tests/support（oracle 迁移）、fixtures、rust-parity harness/recorder | 未改 spec、Cargo 依赖、JS 源 |
+
+独立探针复跑汇总（b02，均直接调 `richer_analysis` 库，不经 harness）：`probe.cjs` 17 checks / 0 failed / 2267 calls（zeroday snapshot/state、golden42 28/42 与 23/11/8、CD410、57/33 白名单、59 键 JS 基线、mapper、state 边界、shadow、strongbacker 100 fuzz、grade 150 fuzz、snapshot 120 fuzz、AF 120 fuzz + 720 routes、exemption 150 fuzz）；`svc_indep.cjs` 5 checks / 0 failed（writeRow 14 例）；`micro_fuzz.cjs` 4 checks / 0 failed（weird snapshot 200 bad=0，state 25 bad=0）；`top_state_fuzz.cjs` state fuzz 200 bad=0 + mapper/levels/grade 120 bad=0（仅既有 `options=null` DIFF）；`sr_test.cjs` PASS true；`b1234_targeted.cjs` 97 checks / 95 pass / 2 fail（上述 2 个手工 quirk）；`edge_probe.cjs` 14 例中 10 例 diff（手工结构非数组/非数值真值）。
+
+### 7.8 非阻塞遗留更新（复验 2）
+
+- 首验 §4.1–§4.14 仍有效（famous roster `include_str!`、布局差异、`compute_derived` 吞错、`options=null`、mapper 非 schema 边缘、Gate0 合成返回、query plan seam、错误文案边界、`_test_cheat_mem_pull_ticks` 未跑等）。
+- 新增非阻塞：§7.4 的 3 类手工 malformed snapshot/derived quirk（`burstExitWaveBuyBnb`/`burstWaveNetBnb` 非数值真值与零分支、`creatorWallet||''`、结构字段非数组）；均需手工构造，正常 `buildSnapshotFromRows` 产物不触发；建议按 JS 收紧守卫或登记 `divergence.json`。
+- `fa_projection_shape.json` 的 Rust 侧 parity 仍走测试 oracle `tests/support/cheat_fa_projection_reference.rs`，不是生产 richer-fa 直测（生产由 richer-fa `t4h`/`t4b` 覆盖）；B4 允许测试 oracle，但建议后续把 fixture 迁到 richer-fa 或标注引用关系。
+- 测试注释小漂移：`tests/cheat_fixtures_parity.rs:711` 注释仍写「583 ops」，下两行断言已为 595；建议随 B5 一起改注释。
+- 文档/台账待同步：`docs/rust-migration/ledger.json` 仍 `cheat-analysis FAIL B1–B4`、`fixture-index.json` 仍写 cheat `583 ops`（实为 595）；`test-matrix.json` cheat 条目/`smallFixtures`/`divergence.json` 尚未收口，需在 B5 修复后随报告一并更新。
+
+### 7.9 复验 2 复现命令
+
+```bash
+# 快照
+git archive b02e7bd0 | tar -x -C /private/tmp/qa-m3-cheat-b02e7bd0
+# Rust 测试（target /tmp，离线）
+source "$HOME/.cargo/env"; cd /private/tmp/qa-m3-cheat-b02e7bd0/rust
+CARGO_BUILD_JOBS=2 CARGO_TARGET_DIR=/private/tmp/qa-m3-cheat-b02-target RUSTFLAGS="-D warnings" \
+  cargo test -p richer-analysis --offline -- --test-threads=2            # 140 passed
+CARGO_BUILD_JOBS=2 CARGO_TARGET_DIR=/private/tmp/qa-m3-cheat-b02-target RUSTFLAGS="-D warnings" \
+  cargo test -p richer-core -p richer-strategy --offline -- --test-threads=2  # 254 passed
+CARGO_BUILD_JOBS=2 CARGO_TARGET_DIR=/private/tmp/qa-m3-cheat-b02-target \
+  cargo test --workspace --offline -- --test-threads=2                   # 908 passed / 3 ignored
+# Recorder 自检 + 字节
+cd /private/tmp/qa-m3-cheat-b02e7bd0
+NODE_PATH=/Users/nobody1/Desktop/Codes/richer-js/node_modules TZ=UTC \
+  node scripts/rust-parity/record-m3-cheat-fixtures.cjs --out /private/tmp/qa-b02-fixtures-regen --self-check
+for f in rust/fixtures/analysis/cheat/*.json; do cmp "$f" "/private/tmp/qa-b02-fixtures-regen/$(basename "$f")" || echo DIFF; done
+# 独立 JS/Rust 探针（b02）
+cd /private/tmp/qa-cheat-probe-b02/js
+NODE_PATH=/Users/nobody1/Desktop/Codes/richer-js/node_modules TZ=UTC node probe.cjs         # 17/0
+NODE_PATH=/Users/nobody1/Desktop/Codes/richer-js/node_modules TZ=UTC node svc_indep.cjs     # 5/0（writeRow 14）
+NODE_PATH=/Users/nobody1/Desktop/Codes/richer-js/node_modules TZ=UTC node micro_fuzz.cjs    # 4/0
+NODE_PATH=/Users/nobody1/Desktop/Codes/richer-js/node_modules TZ=UTC node top_state_fuzz.cjs # state 200 bad=0
+NODE_PATH=/Users/nobody1/Desktop/Codes/richer-js/node_modules TZ=UTC node b1234_targeted.cjs # 97 checks / 2 手工 quirk
+```
+
+### 7.10 复验 2 下一步
+
+1. 修 B5：`cheat_service/types.rs` 删除 `CHEAT_FACTOR_VERSION`/`ACT_FRONT_FACTOR_VERSION`/`factor_model` 本地定义，统一引用 `factor_checks::responders`（或再导出）；补 B4 源码锁；建议同时修状态守卫 3 类 quirk 或登记 `divergence.json`，并改 `cheat_fixtures_parity.rs:711` 注释 583→595。
+2. 同步 `ledger.json`（cheat 595 ops / QA 结论）、`test-matrix.json`、`fixture-index.json`、`divergence.json`、README/active-surface。
+3. B5 修复后重跑：`cargo test -p richer-analysis`（140+）、`-p richer-core -p richer-strategy`、workspace；fixtures 无需重录（行为不变）但可复跑 recorder `--self-check` 与探针；届时可更新为 **PASS**。
+
+---
+
+## 8. 复验 3（commit `0ae868f2`）：B5 owner 常量收口复核
+
+- 验证对象：`0ae868f2`（父 `64ebb057`；commit 标题 `fix(rust-analysis): factor-checks QA B1-B3 (-Inf famous guard, actFront pull TypeError, constants owner)`；8 文件，含作弊相关 `cheat_service/types.rs`、`cheat_service/mod.rs`、`factor_checks/responders.rs` 及 `factor_checks_units.rs` 新源码锁）。隔离快照 `/private/tmp/qa-m3-cheat-0ae868f2`（`git archive 0ae868f2`）。
+- 验证环境：复用 `/private/tmp/qa-m3-cheat-b02-target`（`CARGO_BUILD_JOBS=2`、`--offline`、`RUSTFLAGS="-D warnings"`）；未改工作树代码/spec/fixtures，未 commit（仅更新本报告）。
+- **复验 3 结论：FAIL（B5 部分闭合：版本常量本地字面量已清除且 version 字段引用 owner；仅剩 `cheat_service/types.rs:32` 本地 `factor_model` 重复，及源码锁未覆盖该函数）。**
+
+### 8.1 核对表
+
+| 核对项 | 结论 | 实测证据 |
+|---|---|---|
+| `types.rs` 本地 `CHEAT/ACT_FRONT_FACTOR_VERSION` 字面量 | **PASS（闭合）** | `cheat_service/types.rs:30` 已删两条 `pub const ... = "CF1"/"AF3"`，改为 `pub use richer_strategy::strategy::constants::{ACT_FRONT_FACTOR_VERSION, CHEAT_FACTOR_VERSION};`；`grep 'pub const CHEAT_FACTOR_VERSION\|pub const ACT_FRONT_FACTOR_VERSION'` 在 src 内无命中（仅 tests 源码锁断言字符串含该文本） |
+| 常量 owner 单一真相源 | **PASS** | 唯一定义=`richer-strategy/src/strategy/constants.rs:25-27`（`CHEAT_FACTOR_VERSION="CF1"`, `ACT_FRONT_FACTOR_VERSION="AF3"`, `BUY_POINT_FACTOR_VERSION="BPF3"`）；`factor_checks/responders.rs:13-16` 与 `cheat_service/types.rs:30` 均为 `pub use`（非字面量）；`factor_checks/registry.rs` `FACTOR_PREBUY_VERSION` 也 re-export；`factor_checks/eval.rs` 不再写 `"FP183"` 改 `FACTOR_PREBUY_VERSION` |
+| `version_js` / `version_key_str` 引用来源无漂移 | **PASS** | `cheat_service/types.rs:425-438`：`version_js` 用 `JsVal::str(CHEAT_FACTOR_VERSION)`、`version_key_str` 用 `CHEAT_FACTOR_VERSION.to_string()`；该名来自 L30 `pub use richer_strategy::strategy::constants::CHEAT_FACTOR_VERSION`（非本地常量），与 owner 同符号；测试 `cheat_service_units.rs:185` 断言 `version_js()=="CF1"`、`:1116` 断言 row `question_version=="CF1"`，全量单测通过 |
+| cheat_service 其它本地版本字面量 | **PASS** | `grep -rn '"CF1"\|"AF3"\|"BPF3"' rust/crates/richer-analysis/src/cheat_service` 仅命中 `mod.rs:7` 注释，无代码字面量；`mod.rs:24/250/317` 使用 owner `factor_checks::act_judge::ACT_JUDGE_VERSION`（见 §8.3 注） |
+| **`factor_model` 归属/本地重复** | **FAIL（B5 残余阻断）** | JS owner：`src/market-analysis/factor-responders.js:52` 定义 `factorModel(version) { return \`factor@${version}\`; }`、`:160` 导出；`CheatCheckService.js:96` 只导入 `judgeCheatFactor/judgeActFrontFactor*/CHEAT_FACTOR_VERSION/ACT_FRONT_FACTOR_VERSION`，不导入 factorModel。Rust owner：`factor_checks/responders.rs:24-26` 同名函数 + `factor_checks/mod.rs:53`、`buy_point/responder.rs:4` 再导出。**但 `cheat_service/types.rs:32-34` 仍本地定义 `pub fn factor_model(version: &str) -> String { format!("factor@{}", version) }`**（重复 owner，且经 `mod.rs:30 pub use types::*` 对外导出于 `cheat_service::factor_model`）；该本地函数无消费方（src 内仅 responders 与 types 两个定义；tests 仅调用 `factor_checks` owner 的 `factor_model`） |
+| 新增源码锁检查 | **部分覆盖，未锁 factor_model** | `factor_checks_units.rs:1168-1230` `version_constants_reexport_richer_strategy_owner`：断言各常量值 == `richer_strategy::strategy::constants` owner；锁 `responders.rs`/`cheat_service/types.rs` 无 `pub const CHEAT_FACTOR_VERSION/ACT_FRONT_FACTOR_VERSION` 且含 `richer_strategy::strategy::constants`；锁 `registry.rs` 无 `pub const FACTOR_PREBUY_VERSION`、`eval.rs` 无 `"FP183"`。**未断言 `//! types.rs` 无 `pub fn factor_model`，也未断言 `version_js`/`version_key_str` 引用符号**；定向跑该测试退出 0（1 passed） |
+| `richer-analysis` 回归（0ae 快照） | **PASS** | `RUSTFLAGS="-D warnings" cargo test -p richer-analysis --offline -- --test-threads=2` → **exit 0**，143 passed / 0 failed / 0 ignored（24 result lines，22 test binaries，0 warning）；含 `cheat_service_and_fa_fixture_parity`（273+16 jsOnly）、`cheat_pure_modules_fixture_parity`（306）、`cheat_service_units`、`cheat_state_builder_units`、`factor_checks_units` 13 tests |
+| 0ae 改动范围/无回归面 | **PASS（仅作弊侧检查）** | 相对 b02：`git diff --name-only` 对 `rust/fixtures/analysis/cheat`、`scripts/rust-parity/m3-cheat-*`、`src/market-analysis/cheat*`/`CheatCheckService.js`/`factor-responders.js`、cheat-analysis/factor-checks spec 均为空；0ae 自身仅 8 文件（含与 B5 无关的 factor-checks B1–B3 修复、`mod.rs` `pull_v` null 守卫）；fixtures 未改无需重录；未重跑 workspace（richer-analysis 全量已覆盖本片，b02 workspace 结果见 §7.7） |
+
+> 说明：`richer_strategy::strategy::constants` 被 `factor-checks.md:1049/1367/1386` 指定为版本常量权威（本 crate 不复制常量定义），`factor_checks::responders` 与 `cheat_service::types` 均仅 re-export，满足单一来源；但 cheat-analysis spec §14.1 L1091 仍写「跨 owner 归 factor-checks §3.5」——措辞应按实施现状同步为「权威 richer-strategy::strategy::constants，经 factor-checks 再导出」（文档同步项，非行为阻断）。JS 行为与当前值（CF1/AF3）仍逐字一致。
+
+### 8.2 B5 残余阻断项（最小反例/期望/spec 依据）
+
+- **事实**：`rust/crates/richer-analysis/src/cheat_service/types.rs:32-34` 仍存在本地 `pub fn factor_model`，实现与 `factor_checks/responders.rs:24-26` 相同；JS `factor-responders.js` 是该函数唯一 owner（`CheatCheckService` 不导入它，仅消费 `j.model`）。
+- **Spec 依据**：cheat-analysis.md §11.1 L974「**跨 owner 仅引用，不在本模块迁移/对拍**：… `buildFactorObservation`/`factorModel` 归 `factor-checks.md` §3.5（`factor_responders.rs`/…）」；§14.1 L1090「**本 spec 不创建 … `factor_responders.rs` 副本**」；factor-checks.md §3.5/§12.1 导出清单含 `factorModel`。
+- **风险**：当前两处实现 bit 相同因而不暴露；但本模块导出 public `cheat_service::factor_model` 是第二份定义，若 owner 调整 `factorModel`（模型串格式/版本语义），此处会静默漂移；同时新增源码锁未覆盖，回归时无法自动发现。
+- **最小修复**：删除 `types.rs:32-34` 本地函数，改为 `pub use crate::factor_checks::responders::factor_model;`（保留对外路径则由此再导出；无消费方也可直接删）；在 `version_constants_reexport_richer_strategy_owner` 补 `assert!(!cheat_types_src.contains("pub fn factor_model"))`（若选择 re-export，再断言 `cheat_types_src.contains("factor_checks::responders::factor_model")`），可选补断言 `version_js`/`version_key_str` 片段使用 `CHEAT_FACTOR_VERSION` 且无 `"CF1"` 字面量。此改动不改变任何行为/fixtures。
+- **非阻塞观察（owner 侧）**：`factor_checks/act_judge.rs:12` 仍有 `ACT_JUDGE_VERSION="AF3"`（factor-checks spec L1379 文件布局明确列归 act_judge）且 `:673/:688` 两处 `"factor@AF3"` 字面量；cheat_service `mod.rs:250/317` 的 `version` 字段使用 `ACT_JUDGE_VERSION`（JS 用 `ACT_FRONT_FACTOR_VERSION` 同值 "AF3"）。按 factor-checks spec 当前固定值行为一致，属 owner 内部常量命名，未计入 cheat B5；若未来 AF3 bump，需 owner 一起同步（建议后续统一经 `factor_model(ACT_FRONT_FACTOR_VERSION)` 或常量引用）。
+
+### 8.3 复验 3 结论与下一步
+
+- **B5 状态**：版本常量本地字面量部分**已闭合**（`types.rs:30`/`responders.rs:13` re-export `richer-strategy::strategy::constants`，`version_js`/`version_key_str` 引用同一 owner 符号、无本地 `"CF1"/"AF3"` 字面量）；**`factor_model` 本地重复仍未闭合**，且源码锁未覆盖 → 综合仍 **FAIL**。
+- 下一步（仅一项小修）：`cheat_service/types.rs` 改为复用 `crate::factor_checks::responders::factor_model`（或删除）；补源码锁断言；同步 cheat-analysis spec L1091 与 `mod.rs:7` 注释关于 richer-strategy 权威的表述；重跑 `cargo test -p richer-analysis --offline`（预期仍 143 passed）与锁测试即可改判 **PASS**。fixtures/JS 无需改动。
+
+复现命令：
+
+```bash
+git archive 0ae868f2 | tar -x -C /private/tmp/qa-m3-cheat-0ae868f2
+source "$HOME/.cargo/env"; cd /private/tmp/qa-m3-cheat-0ae868f2/rust
+CARGO_BUILD_JOBS=2 CARGO_TARGET_DIR=/private/tmp/qa-m3-cheat-b02-target RUSTFLAGS="-D warnings" \
+  cargo test -p richer-analysis --offline -- --test-threads=2            # 143 passed / 0 failed / 0 warning
+CARGO_BUILD_JOBS=2 CARGO_TARGET_DIR=/private/tmp/qa-m3-cheat-b02-target RUSTFLAGS="-D warnings" \
+  cargo test -p richer-analysis --offline --test factor_checks_units \
+  version_constants_reexport_richer_strategy_owner -- --exact             # 1 passed
+grep -rn 'pub const CHEAT_FACTOR_VERSION\|pub const ACT_FRONT_FACTOR_VERSION\|pub fn factor_model' \
+  crates/richer-analysis/src crates/richer-strategy/src                 # 仅 richer-strategy 常量定义 + responders/types 两处 factor_model
+```
+
+
