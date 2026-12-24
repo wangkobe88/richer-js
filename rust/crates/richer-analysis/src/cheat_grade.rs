@@ -10,7 +10,7 @@ use crate::cheat_result_mapper::{
     anchor_num, anchor_pct, EXT_PHENOMENON_IDS, PHENOMENON_IDS,
 };
 use crate::engine_contract::JsThrowError;
-use crate::jsutil::{js_lt, prop, to_fixed_str};
+use crate::jsutil::{js_gte, js_lt, prop, to_fixed_str};
 
 pub const CHEAT_GRADE_RULES_VERSION: &str = "G24";
 pub const CHEAT_RULESET_IDS: [&str; 3] = ["g23", "g23NoSlowGrind", "g23NoE"];
@@ -464,10 +464,9 @@ pub fn grade_observation(
 }
 
 fn gte_coerced(v: &JsVal, threshold: f64) -> bool {
-    match v {
-        JsVal::Undefined | JsVal::Null => false,
-        _ => !js_lt(v, &JsVal::Number(threshold)),
-    }
+    // JS `>=`: ToNumber coercion (numeric strings coerce, NaN / non-numeric
+    // strings compare false). Never express as `!js_lt` (NaN would invert).
+    js_gte(v, &JsVal::Number(threshold))
 }
 
 fn lt_coerced(v: &JsVal, threshold: f64) -> bool {

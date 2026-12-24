@@ -261,7 +261,17 @@ impl CheatCheckService {
         let prompt_key = format!("{}\0{}", token, self.version_key_str());
         let is_first = !self.prompt_written.contains(&prompt_key);
         let strong = self.strongbacker_like.contains(token);
-        let digest = build_digest(pull, mapped, derived, strong);
+        let digest = match build_digest(pull, mapped, derived, strong) {
+            Ok(d) => d,
+            Err(e) => {
+                self.stats.write_failed += 1;
+                self.log(
+                    "error",
+                    &format!("落库失败（行丢，loud 留痕） | {} {}", token, e.message),
+                );
+                return;
+            }
+        };
         let version = self.version_js();
         let row = build_row(
             token, meta, pull, mapped, raw, context, digest, version, is_first,

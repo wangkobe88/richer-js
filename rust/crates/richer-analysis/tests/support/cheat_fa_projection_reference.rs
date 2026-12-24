@@ -1,13 +1,20 @@
-//! FA cheat factor projection helpers (^_cheatFactorOverrides + CD381 price anchor).
-//! Pure; the real FA writes these keys from `state.cheatFactors` / `_cheatGatePriceAnchor`.
+//! TEST-ONLY reference oracle for `fa_projection_shape.json` cheat fixture parity.
+//!
+//! Production owner is `richer-fa` (`injections::project_cheat` /
+//! `project_pre_cheat_and_price_back` / `price_back::compute_price_back_to_almost_launch`,
+//! covered by richer-fa `t4h_units` / `t4h_fixtures_parity`). `richer-analysis` does
+//! not depend on `richer-fa` (layering / no reverse dependency), so this test-support
+//! file mirrors the 59-key projection + CD381 anchor solely to replay the swap-domain
+//! fixtures. It must not be exposed from production `cheat_service`.
+#![allow(dead_code)]
 
 use std::collections::HashMap;
 
 use richer_core::fa_shared_constants::judge_holder_concentration;
 use richer_strategy::JsVal;
 
-use crate::cheat_grade::{cheat_level_scores_map, score_level};
-use crate::jsutil::{jval, min2, prop};
+use richer_analysis::cheat_grade::{cheat_level_scores_map, score_level};
+use richer_analysis::jsutil::{jval, min2, prop};
 
 pub const ALMOST_LAUNCH_PCT: f64 = 10.0;
 
@@ -329,7 +336,7 @@ impl CheatFaState {
             }
             let min_v = prop(anchor, "minVsLaunch");
             if !matches!(min_v, JsVal::Null | JsVal::Undefined) {
-                let le = crate::jsutil::js_lte(&min_v, &JsVal::Number(ALMOST_LAUNCH_PCT));
+                let le = richer_analysis::jsutil::js_lte(&min_v, &JsVal::Number(ALMOST_LAUNCH_PCT));
                 price_back = JsVal::Number(if le { 1.0 } else { 0.0 });
             }
         }

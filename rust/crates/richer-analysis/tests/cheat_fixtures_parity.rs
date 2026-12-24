@@ -39,6 +39,8 @@ use richer_core::compare::{compare_json, CompareOptions};
 use richer_strategy::JsVal;
 use serde_json::{json, Value};
 
+#[path = "support/cheat_fa_projection_reference.rs"]
+mod cheat_fa_projection_reference;
 #[path = "support/cheat_service_ops.rs"]
 mod cheat_service_ops;
 
@@ -311,9 +313,9 @@ fn run_op(op: &str, input: &Value) -> Result<Value, JsThrowError> {
                 let fname = c.get("fn").and_then(|v| v.as_str()).unwrap_or("");
                 let val = dec(c.get("value").unwrap_or(&Value::Null));
                 let s = match fname {
-                    "fmtBnb" => fmt_bnb(&val),
-                    "fmtBnbFine" => fmt_bnb_fine(&val),
-                    "fmtPrice" => fmt_price(&val),
+                    "fmtBnb" => fmt_bnb(&val)?,
+                    "fmtBnbFine" => fmt_bnb_fine(&val)?,
+                    "fmtPrice" => fmt_price(&val)?,
                     "shortWallet" => short_wallet(&val),
                     "fmtDt" => fmt_dt(&val),
                     _ => String::new(),
@@ -324,7 +326,24 @@ fn run_op(op: &str, input: &Value) -> Result<Value, JsThrowError> {
         }
         "state.build" => {
             let snap = build_snap_value(input);
-            Ok(jval(&build_cheat_state(&snap)))
+            Ok(jval(&build_cheat_state(&snap)?))
+        }
+        "state.buildSnapshot" => {
+            let snap = opt_key(input, "snapshot");
+            Ok(jval(&build_cheat_state(&snap)?))
+        }
+        "state.fmtSingle" => {
+            let fname = input.get("fn").and_then(|v| v.as_str()).unwrap_or("");
+            let val = dec(input.get("value").unwrap_or(&Value::Null));
+            let s = match fname {
+                "fmtBnb" => fmt_bnb(&val)?,
+                "fmtBnbFine" => fmt_bnb_fine(&val)?,
+                "fmtPrice" => fmt_price(&val)?,
+                "shortWallet" => short_wallet(&val),
+                "fmtDt" => fmt_dt(&val),
+                other => return Err(JsThrowError::error(format!("unknown fmt {}", other))),
+            };
+            Ok(Value::String(s))
         }
         "mapper.constants" => Ok(json!({
             "exportKeys": ["buildObservation", "PHENOMENON_IDS", "EXT_PHENOMENON_IDS", "LEVEL_ORDER",
@@ -664,7 +683,7 @@ fn cheat_pure_modules_fixture_parity() {
     println!("pure total ran={} failed={} skipped={}", ran, failed, skipped);
     assert_eq!(failed, 0, "cheat pure fixture parity failed={}", failed);
     assert_eq!(skipped, 0, "pure files must have no jsOnly ops");
-    assert_eq!(ran, 295, "pure fixture op count changed (expected 295)");
+    assert_eq!(ran, 306, "pure fixture op count changed (expected 306)");
 }
 
 #[test]
@@ -688,12 +707,12 @@ fn cheat_service_and_fa_fixture_parity() {
     assert_eq!(failed, 0, "cheat service fixture parity failed={}", failed);
     // service_exemption 1 + service_v2 15 jsOnly ops (v1 Jev state machine)
     assert_eq!(skipped, 16, "expected 16 jsOnly ops");
-    assert_eq!(ran, 272, "service fixture op count changed (expected 272)");
+    assert_eq!(ran, 273, "service fixture op count changed (expected 273)");
     // Lock fixture inventory from index.json (29 fixture groups / 583 ops / 16 jsOnly).
     let idx_path = fixtures_dir().join("index.json");
     let idx: Value = serde_json::from_str(&fs::read_to_string(&idx_path).unwrap()).unwrap();
     assert_eq!(idx["stats"]["totalFixtures"].as_u64(), Some(29));
-    assert_eq!(idx["stats"]["totalOps"].as_u64(), Some(583));
+    assert_eq!(idx["stats"]["totalOps"].as_u64(), Some(595));
     assert_eq!(idx["stats"]["totalJsOnly"].as_u64(), Some(16));
-    assert_eq!(ran + skipped, 272 + 16);
+    assert_eq!(ran + skipped, 273 + 16);
 }

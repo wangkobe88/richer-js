@@ -3,13 +3,11 @@
 //! Scope: `CheatCheckService` config/factor gate/AF prebuilt+chain/pull/
 //! shadowAudit/normalizeMeta/loadCreateMeta/writeRow, exemption pure logic,
 //! pure M5 engine hooks (`_actFrontGateEvaluate` / `_cheatGateFactorEvaluate` /
-//! `_cheatBurstForBp`) and FA cheat projection helpers. Jev v1 state machine is
-//! intentionally not migrated (Gate 0).
+//! `_cheatBurstForBp`). Jev v1 state machine is intentionally not migrated
+//! (Gate 0). AF3/CF1 rule tables are re-used from `factor_checks` (single owner).
 
-pub mod af_compat;
 pub mod contract;
 pub mod exemptions;
-pub mod fa_projection;
 pub mod pull;
 pub mod types;
 
@@ -21,8 +19,8 @@ use crate::engine_contract::JsThrowError;
 use crate::jsutil::{is_num, js_lt, prop};
 use crate::sell_side::stall_restart::evaluate_stall_restart_val;
 
-pub use af_compat::act_front_route;
-use af_compat::{
+pub use crate::factor_checks::act_front::act_front_route;
+use crate::factor_checks::act_judge::{
     judge_act_front_factor, judge_act_front_factor_full, ACT_JUDGE_VERSION,
 };
 pub use exemptions::{
@@ -59,18 +57,6 @@ pub fn stall_restart_jsval(derived: &JsVal) -> (bool, JsVal) {
             ("fail", fail_v),
         ]),
     )
-}
-
-/// Default CF1 factor cheat judge (`judgeCheatFactor()` with no snapshot/opts).
-/// Single owner: `factor_checks::responders` (§1.2 `factor-responders.js`).
-pub fn judge_cheat_factor_default() -> Result<JsVal, String> {
-    crate::factor_checks::responders::judge_cheat_factor_default().map_err(|e| e.message)
-}
-
-/// `judgeCheatFactor(snapshot = null, opts = {})` (CF1; ruleset diff only).
-/// Delegates to the factor-responders owner.
-pub fn judge_cheat_factor(snapshot: &JsVal, opts: &JsVal) -> Result<JsVal, String> {
-    crate::factor_checks::responders::judge_cheat_factor(snapshot, opts).map_err(|e| e.message)
 }
 
 pub struct PulledActFront {
@@ -121,7 +107,8 @@ impl CheatCheckService {
     pub fn factor_gate(&mut self) -> JsVal {
         let judged = match self.deps.factor_judge.as_mut() {
             Some(f) => f().map_err(|m| m),
-            None => judge_cheat_factor_default(),
+            None => crate::factor_checks::responders::judge_cheat_factor_default()
+                .map_err(|e| e.message),
         };
         match judged {
             Ok(v) => {

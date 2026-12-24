@@ -6,7 +6,8 @@ use richer_core::jsnum;
 use richer_strategy::JsVal;
 
 use crate::cheat_snapshot::is_router_wallet;
-use crate::jsutil::{prop, round};
+use crate::engine_contract::JsThrowError;
+use crate::jsutil::{js_gt, js_gte, js_to_fixed_str_expr, prop, round};
 
 pub const MAX_STATE_CHARS: usize = 20000;
 pub const TICK_SHOW_MAX: usize = 300;
@@ -63,47 +64,48 @@ fn utf16_len(s: &str) -> usize {
     s.encode_utf16().count()
 }
 
-/// `fmtBnb(x)`.
-pub fn fmt_bnb(v: &JsVal) -> String {
+/// `fmtBnb(x)` — non-number receiver throws V8 TypeError (`x.toFixed is not a function`).
+pub fn fmt_bnb(v: &JsVal) -> Result<String, JsThrowError> {
     match v {
-        JsVal::Null | JsVal::Undefined => "?".to_string(),
-        JsVal::Number(n) => {
-            if *n >= 0.01 {
-                to_fixed_js(*n, 3)
+        JsVal::Null | JsVal::Undefined => Ok("?".to_string()),
+        JsVal::Number(n) => Ok(if *n >= 0.01 {
+            to_fixed_js(*n, 3)
+        } else {
+            to_fixed_js(*n, 4)
+        }),
+        _ => Err(JsThrowError::type_error("x.toFixed is not a function")),
+    }
+}
+
+/// `fmtBnbFine(x)` — branch (`>= 0.0001`) decides which missing method V8 names.
+pub fn fmt_bnb_fine(v: &JsVal) -> Result<String, JsThrowError> {
+    match v {
+        JsVal::Null | JsVal::Undefined => Ok("?".to_string()),
+        JsVal::Number(n) => Ok(if *n >= 0.0001 {
+            to_fixed_js(*n, 4)
+        } else {
+            to_exp_js(*n, 1)
+        }),
+        _ => {
+            if js_gte(v, &JsVal::Number(0.0001)) {
+                Err(JsThrowError::type_error("x.toFixed is not a function"))
             } else {
-                to_fixed_js(*n, 4)
+                Err(JsThrowError::type_error(
+                    "x.toExponential is not a function",
+                ))
             }
-        }
-        other => {
-            // JS would throw `x.toFixed is not a function`; non-number inputs
-            // do not occur for derived fields. Mirror String fallback safely.
-            let _ = other;
-            "?".to_string()
         }
     }
 }
 
-/// `fmtBnbFine(x)`.
-pub fn fmt_bnb_fine(v: &JsVal) -> String {
+/// `fmtPrice(p)` — non-number receiver throws `p.toExponential is not a function`.
+pub fn fmt_price(v: &JsVal) -> Result<String, JsThrowError> {
     match v {
-        JsVal::Null | JsVal::Undefined => "?".to_string(),
-        JsVal::Number(n) => {
-            if *n >= 0.0001 {
-                to_fixed_js(*n, 4)
-            } else {
-                to_exp_js(*n, 1)
-            }
-        }
-        _ => "?".to_string(),
-    }
-}
-
-/// `fmtPrice(p)`.
-pub fn fmt_price(v: &JsVal) -> String {
-    match v {
-        JsVal::Null | JsVal::Undefined => "?".to_string(),
-        JsVal::Number(n) => to_exp_js(*n, 2),
-        _ => "?".to_string(),
+        JsVal::Null | JsVal::Undefined => Ok("?".to_string()),
+        JsVal::Number(n) => Ok(to_exp_js(*n, 2)),
+        _ => Err(JsThrowError::type_error(
+            "p.toExponential is not a function",
+        )),
     }
 }
 
@@ -124,11 +126,8 @@ pub fn fmt_dt(v: &JsVal) -> String {
     }
 }
 
-fn to_fixed_v(v: &JsVal, d: u32) -> String {
-    match v {
-        JsVal::Number(n) => to_fixed_js(*n, d),
-        _ => "?".to_string(),
-    }
+fn to_fixed_v(v: &JsVal, d: u32, expr: &str) -> Result<String, JsThrowError> {
+    js_to_fixed_str_expr(v, d, expr)
 }
 
 fn prop_or_empty(v: &JsVal) -> JsVal {
@@ -153,7 +152,8 @@ fn truthy_field(v: &JsVal, key: &str) -> bool {
 }
 
 /// `buildCheatState(snapshot)` → `{state, promptChars, truncated}`.
-pub fn build_cheat_state(snapshot: &JsVal) -> JsVal {
+/// Propagates JS `toFixed`/`toExponential` TypeErrors (no `"?"` fallback).
+pub fn build_cheat_state(snapshot: &JsVal) -> Result<JsVal, JsThrowError> {
     let meta = prop_or_empty(&prop(snapshot, "tokenMeta"));
     let d = prop_or_empty(&prop(snapshot, "derived"));
     let mut parts: Vec<String> = Vec::new();
@@ -229,9 +229,9 @@ pub fn build_cheat_state(snapshot: &JsVal) -> JsVal {
         let mut lines: Vec<String> = Vec::new();
         lines.push(format!(
             "总买入 {} BNB / {} 笔；总卖出 {} BNB / {} 笔",
-            fmt_bnb(&prop(&d, "totalBuyBnb")),
+            fmt_bnb(&prop(&d, "totalBuyBnb"))?,
             num_tpl(&prop(&d, "buyN")),
-            fmt_bnb(&prop(&d, "totalSellBnb")),
+            fmt_bnb(&prop(&d, "totalSellBnb"))?,
             num_tpl(&prop(&d, "sellN"))
         ));
         lines.push(format!(
@@ -240,16 +240,17 @@ pub fn build_cheat_state(snapshot: &JsVal) -> JsVal {
         ));
         let top1 = prop(&d, "top1BuyPct");
         if !matches!(top1, JsVal::Null) {
+            // JS template evaluates top1 before top2 — preserve error order.
+            let top1_txt = to_fixed_v(&top1, 1, "d.top1BuyPct")?;
             let top2 = prop(&d, "top2BuyPct");
             let top2_part = if !matches!(top2, JsVal::Null) {
-                format!(" / top2 合计 {}%", to_fixed_v(&top2, 1))
+                format!(" / top2 合计 {}%", to_fixed_v(&top2, 1, "d.top2BuyPct")?)
             } else {
                 String::new()
             };
             lines.push(format!(
                 "买入 top1 钱包占比 {}%{}（分母=总买入，剔除 router 伪钱包；仅作盘面健康参考，不作作弊判据）",
-                to_fixed_v(&top1, 1),
-                top2_part
+                top1_txt, top2_part
             ));
         } else {
             lines.push("买入 top1 钱包占比: 无可归因买入".to_string());
@@ -261,12 +262,12 @@ pub fn build_cheat_state(snapshot: &JsVal) -> JsVal {
             let sp_txt = if matches!(sp, JsVal::Null) {
                 "—".to_string()
             } else {
-                format!("{}%", to_fixed_v(&sp, 1))
+                format!("{}%", to_fixed_v(&sp, 1, "d.washPairSellPct")?)
             };
             let bp_txt = if matches!(bp, JsVal::Null) {
                 "—".to_string()
             } else {
-                format!("{}%", to_fixed_v(&bp, 1))
+                format!("{}%", to_fixed_v(&bp, 1, "d.washPairBuyPct")?)
             };
             lines.push(format!(
                 "同块对敲: {} 对，配对买额占全部卖出 {} / 占全部买入 {}（同一 block 内一笔卖出与一笔买入金额 ±2% 带内配对、每笔卖出至多配一次；自然交易中同块等额一卖一买发生率≈0，对数与占比一起看）",
@@ -278,16 +279,16 @@ pub fn build_cheat_state(snapshot: &JsVal) -> JsVal {
             lines.push(format!(
                 "零买入纯卖方: {} 个钱包（窗内零买入、只卖出）合计卖出 {} BNB，占全部卖出 {}%，占窗口总交易量（买入+卖出合计）{}%（口径：钱包聚合已剔聚合路由伪钱包；是否存在链外转入分仓出货由你结合 insider_supply_sell 判断）",
                 num_tpl(&prop(&d, "noBuySellWallets")),
-                fmt_bnb(&prop(&d, "noBuySellBnb")),
-                to_fixed_v(&nbs, 1),
-                to_fixed_v(&prop(&d, "noBuySellVolumePct"), 1)
+                fmt_bnb(&prop(&d, "noBuySellBnb"))?,
+                to_fixed_v(&nbs, 1, "d.noBuySellPct")?,
+                to_fixed_v(&prop(&d, "noBuySellVolumePct"), 1, "d.noBuySellVolumePct")?
             ));
         }
         let sa = prop(&d, "sameAmountWalletPct");
         if !val_is_nullish(&sa) {
             lines.push(format!(
                 "同档金额参考: 最大同档金额的钱包去重占全部买入钱包 {}%（参考数值非门槛——同档聚集可以来自前端默认交易额（0.1/0.05 档）等真实来源，但真实盘不必然聚档、众数落在哪一档不是判据；跨块长尾同档=跟风非分仓；真实用户像不像，由你结合 [TICKS] 时间/金额/行为序列综合判断）",
-                to_fixed_v(&sa, 1)
+                to_fixed_v(&sa, 1, "d.sameAmountWalletPct")?
             ));
         }
         let eeb = prop(&d, "exactEqualBlockBuyPct");
@@ -300,23 +301,23 @@ pub fn build_cheat_state(snapshot: &JsVal) -> JsVal {
             let mut p: Vec<String> = items
                 .iter()
                 .take(3)
-                .map(|c| {
-                    format!(
+                .map(|c| -> Result<String, JsThrowError> {
+                    Ok(format!(
                         "t+{}s 块{} 内 {} 钱包各买 {}",
                         num_tpl(&prop(c, "firstDt")),
                         num_tpl(&prop(c, "block")),
                         num_tpl(&prop(c, "wallets")),
-                        to_fixed_v(&prop(c, "amt"), 4)
-                    )
+                        to_fixed_v(&prop(c, "amt"), 4, "c.amt")?
+                    ))
                 })
-                .collect();
+                .collect::<Result<Vec<String>, JsThrowError>>()?;
             if items.len() > 3 {
                 p.push(format!("另有 {} 簇", items.len() - 3));
             }
             lines.push(format!(
                 "精确等额同块购买: {} 簇合计占窗口总买入 {}%（{}）——事实数值非门槛：完全相等金额（四位小数）∧同一区块的多钱包买入=时间+金额双协同形状（同块撞块的独立买家金额通常各异；前端默认档跟风是跨块长尾不聚同块；经聚合路由的默认档买入钱包同址天然不成簇）；簇占比高且金额反推名义非常见默认档=配置单痕迹，如何定档由你按 equal_amount_split 题面判读",
                 num_tpl(&prop(&d, "exactEqualBlockClusterCount")),
-                to_fixed_v(&eeb, 1),
+                to_fixed_v(&eeb, 1, "d.exactEqualBlockBuyPct")?,
                 p.join("；")
             ));
         }
@@ -334,7 +335,7 @@ pub fn build_cheat_state(snapshot: &JsVal) -> JsVal {
                 "断流重启段: 窗内最长完全静默 {} 秒后重启，段长 {} 秒、段内买入 {} BNB / {} 个买入钱包（其中断流前从未出现过的新钱包占 {}），段内精确等额同块簇买入占段内买入 {} / 段内最大单块买入占段内买入 {}（口径：段=最长静默 ≥300 秒之后的全部行；**占比分母=段内买入——全窗口径的占比会被断流前的流量稀释，本行段内口径单独度量重启段的集中度**。长静默后重启段内多波同块等额簇且买家全新=协同结构证据（波间间隔即静默本身）；慢热盘断流后自然回暖的买家通常新旧混合、同块等额簇不聚集；事实数值非门槛，如何定档由你按各题面判读）",
                 num_tpl(&prop(&d, "maxGapSec")),
                 num_tpl(&ps_span),
-                fmt_bnb(&prop(&d, "postStallBuyBnb")),
+                fmt_bnb(&prop(&d, "postStallBuyBnb"))?,
                 num_tpl(&prop(&d, "postStallBuyerCount")),
                 pct_txt("postStallFreshBuyerPct"),
                 pct_txt("postStallEqualClusterPct"),
@@ -360,7 +361,7 @@ pub fn build_cheat_state(snapshot: &JsVal) -> JsVal {
                     "出口行起 5 秒波（波首=断流出口行）: t+{}s~t+{}s，波内买入 {} BNB、{} 个钱包（户均 {} / 中位 {} BNB）",
                     num_tpl(&prop(&d, "burstExitWaveFromDt")),
                     num_tpl(&prop(&d, "burstExitWaveEndDt")),
-                    fmt_bnb(&wave_buy),
+                    fmt_bnb(&wave_buy)?,
                     num_tpl(&prop(&d, "burstExitWaveWallets")),
                     num_tpl(&prop(&d, "burstWaveWalletAvgBnb")),
                     num_tpl(&prop(&d, "burstWaveWalletMedianBnb"))
@@ -371,7 +372,7 @@ pub fn build_cheat_state(snapshot: &JsVal) -> JsVal {
                 } else {
                     format!(
                         "；波窗自身净流 {} BNB（窗内 Σ买−Σ卖，净负=该波由卖出带来）",
-                        fmt_bnb(&wn)
+                        fmt_bnb(&wn)?
                     )
                 };
                 let wwn = prop(&d, "burstWaveWalletNetBnb");
@@ -380,7 +381,7 @@ pub fn build_cheat_state(snapshot: &JsVal) -> JsVal {
                 } else {
                     format!(
                         "；波钱包全窗净额 {} BNB（Σ买−Σ卖，可为负=已流出）/ 卖回率 {}%（Σ卖÷Σ买）",
-                        fmt_bnb(&wwn),
+                        fmt_bnb(&wwn)?,
                         num_tpl(&prop(&d, "burstWaveSellBackPct"))
                     )
                 };
@@ -401,7 +402,7 @@ pub fn build_cheat_state(snapshot: &JsVal) -> JsVal {
                 } else if matches!(&wn0, JsVal::Number(n) if *n < 0.0) {
                     format!(
                         "，但波窗自身净流 {} BNB（出口 5 秒窗内只有卖出——沉积后被用于出货）",
-                        fmt_bnb(&wn0)
+                        fmt_bnb(&wn0)?
                     )
                 } else {
                     String::new()
@@ -442,14 +443,14 @@ pub fn build_cheat_state(snapshot: &JsVal) -> JsVal {
             };
             lines.push(format!(
                 "单一钱包持仓集中度: 占总供应量 {}% / 占在场流通 {}%{}（分子同=最大单一正净持仓钱包；占总供应量过大=单一钱包控盘的事实证据；占总供应量低但占在场流通高=在场筹码少所致，单一钱包吃独食形状不算控盘（豁免——**仅在场正净持有者 ≤5 时成立**：筹码还没散开的极早窗独食是常态；持有者 ≥10 时在场筹码已实质分散，独食=真实垄断证据，豁免失效）——本豁免只覆盖单一钱包独占形状，不外推：同块簇/捆绑簇成员**合计**占在场流通高的组合垄断不适用本豁免，看「捆绑簇持仓集中度」行按组合垄断判读）",
-                to_fixed_v(&t1s, 1),
-                to_fixed_v(&t1c, 1),
+                to_fixed_v(&t1s, 1, "d.top1HoldSupplyPct")?,
+                to_fixed_v(&t1c, 1, "d.top1HoldCircPct")?,
                 holder_n
             ));
         } else if !matches!(t1c, JsVal::Null) {
             lines.push(format!(
                 "单一钱包持仓集中度: 总供应量未知（占供应量口径缺失）；占在场流通 {}%（判控盘须两口径齐备，仅流通口径不作控盘判据）",
-                to_fixed_v(&t1c, 1)
+                to_fixed_v(&t1c, 1, "d.top1HoldCircPct")?
             ));
         } else {
             lines.push("单一钱包持仓集中度: 无正净持仓（无可主导筹码）".to_string());
@@ -463,16 +464,14 @@ pub fn build_cheat_state(snapshot: &JsVal) -> JsVal {
             let prof_lines: Vec<String> = prof_items
                 .iter()
                 .enumerate()
-                .map(|(i, e)| {
+                .map(|(i, e)| -> Result<String, JsThrowError> {
                     let fbd = prop(e, "firstBuyDt");
                     let fsd = prop(e, "firstSellDt");
                     let hold_sec = if !matches!(fbd, JsVal::Null) && !matches!(fsd, JsVal::Null) {
-                        let diff = match (&fsd, &fbd) {
-                            (JsVal::Number(a), JsVal::Number(b)) => a - b,
-                            _ => f64::NAN,
-                        };
+                        let diff = fsd.js_to_number() - fbd.js_to_number();
                         let r = round(diff);
-                        let m = if r.is_nan() || r < 0.0 { 0.0 } else { r };
+                        // JS Math.max(0, Math.round(x)): NaN stays NaN; only negatives clamp to 0.
+                        let m = if r < 0.0 { 0.0 } else { r };
                         format!("，首卖距首买 {} 秒", jsnum::number_to_string(m))
                     } else {
                         String::new()
@@ -480,55 +479,49 @@ pub fn build_cheat_state(snapshot: &JsVal) -> JsVal {
                     let sup = prop(e, "supplyPct");
                     let circ = prop(e, "circPct");
                     let sup_txt = if !matches!(sup, JsVal::Null) {
-                        format!("{}%", to_fixed_v(&sup, 1))
+                        format!("{}%", to_fixed_v(&sup, 1, "e.supplyPct")?)
                     } else {
                         "?".to_string()
                     };
                     let circ_txt = if !matches!(circ, JsVal::Null) {
-                        format!(" / 占在场流通 {}%", to_fixed_v(&circ, 1))
+                        format!(" / 占在场流通 {}%", to_fixed_v(&circ, 1, "e.circPct")?)
                     } else {
                         String::new()
                     };
-                    let net_tok = match prop(e, "netTok") {
-                        JsVal::Number(n) => n / 1_000_000.0,
-                        _ => f64::NAN,
-                    };
+                    let net_tok = prop(e, "netTok").js_to_number() / 1_000_000.0;
                     let fbb = prop(e, "firstBuyBlock");
                     let blk_txt = if !matches!(fbb, JsVal::Null) {
                         format!("（块 {}）", num_tpl(&fbb))
                     } else {
                         String::new()
                     };
-                    format!(
+                    Ok(format!(
                         "第{}大 {}: 占总供应量 {}{}（净持 {}M），买 {}×{} / 卖 {}×{}，首买@{}{}{}",
                         i + 1,
                         short_wallet(&prop(e, "w")),
                         sup_txt,
                         circ_txt,
                         to_fixed_js(net_tok, 2),
-                        fmt_bnb(&prop(e, "buyBnb")),
+                        fmt_bnb(&prop(e, "buyBnb"))?,
                         num_tpl(&prop(e, "buyN")),
-                        fmt_bnb(&prop(e, "sellBnb")),
+                        fmt_bnb(&prop(e, "sellBnb"))?,
                         num_tpl(&prop(e, "sellN")),
                         fmt_dt(&fbd),
                         blk_txt,
                         hold_sec
-                    )
+                    ))
                 })
-                .collect();
+                .collect::<Result<Vec<String>, JsThrowError>>()?;
             let mut dist_tail = String::new();
             let t12s = prop(&d, "top1Top2HoldSupplyPct");
             if !matches!(t12s, JsVal::Null) {
                 dist_tail.push_str(&format!(
                     "；前两大合计占总供应量 {}%",
-                    to_fixed_v(&t12s, 1)
+                    to_fixed_v(&t12s, 1, "d.top1Top2HoldSupplyPct")?
                 ));
                 let gap = prop(&d, "top1Top2FirstBuyGapSec");
                 if !matches!(gap, JsVal::Null) {
-                    let r = match gap {
-                        JsVal::Number(n) => round(n),
-                        _ => f64::NAN,
-                    };
+                    let r = round(gap.js_to_number());
                     dist_tail.push_str(&format!("（首买相差 {} 秒）", jsnum::number_to_string(r)));
                 }
             } else {
@@ -538,11 +531,11 @@ pub fn build_cheat_state(snapshot: &JsVal) -> JsVal {
             if !val_is_nullish(&t12c) {
                 dist_tail.push_str(&format!(
                     "；前两大合计占在场流通 {}%",
-                    to_fixed_v(&t12c, 1)
+                    to_fixed_v(&t12c, 1, "d.top1Top2HoldCircPct")?
                 ));
                 let t3c = prop(&d, "top3HoldCircPct");
                 if !val_is_nullish(&t3c) {
-                    dist_tail.push_str(&format!("、前三大合计 {}%", to_fixed_v(&t3c, 1)));
+                    dist_tail.push_str(&format!("、前三大合计 {}%", to_fixed_v(&t3c, 1, "d.top3HoldCircPct")?));
                 }
             }
             let cps = prop(&d, "creatorPeakHoldSupplyPct");
@@ -554,10 +547,10 @@ pub fn build_cheat_state(snapshot: &JsVal) -> JsVal {
                 if !has_creator {
                     dist_tail.push_str(&format!(
                         "；创建者已不在前三（曾持峰值占总供应量 {}%，买 {}×{} / 卖 {}×{}）",
-                        to_fixed_v(&cps, 2),
-                        fmt_bnb(&prop(&d, "creatorBuyBnb")),
+                        to_fixed_v(&cps, 2, "d.creatorPeakHoldSupplyPct")?,
+                        fmt_bnb(&prop(&d, "creatorBuyBnb"))?,
                         num_tpl(&prop(&d, "creatorBuyN")),
-                        fmt_bnb(&prop(&d, "creatorSellBnb")),
+                        fmt_bnb(&prop(&d, "creatorSellBnb"))?,
                         num_tpl(&prop(&d, "creatorSellN"))
                     ));
                 }
@@ -583,12 +576,12 @@ pub fn build_cheat_state(snapshot: &JsVal) -> JsVal {
         let ebhc = prop(&d, "equalBandHoldCircPct");
         if !val_is_nullish(&sbhc) || !val_is_nullish(&ebhc) {
             let sb_txt = if !val_is_nullish(&sbhc) {
-                format!("{}%", to_fixed_v(&sbhc, 1))
+                format!("{}%", to_fixed_v(&sbhc, 1, "d.sameBlockHoldCircPct")?)
             } else {
                 "—".to_string()
             };
             let eb_txt = if !val_is_nullish(&ebhc) {
-                format!("{}%", to_fixed_v(&ebhc, 1))
+                format!("{}%", to_fixed_v(&ebhc, 1, "d.equalBandHoldCircPct")?)
             } else {
                 "—".to_string()
             };
@@ -606,7 +599,7 @@ pub fn build_cheat_state(snapshot: &JsVal) -> JsVal {
             let ex: Vec<String> = trips
                 .iter()
                 .take(3)
-                .map(|c| {
+                .map(|c| -> Result<String, JsThrowError> {
                     let blocks = match prop(c, "blocks") {
                         JsVal::Array(a) => a.as_ref().clone(),
                         _ => Vec::new(),
@@ -614,30 +607,30 @@ pub fn build_cheat_state(snapshot: &JsVal) -> JsVal {
                     let sell_txt: Vec<String> = blocks
                         .iter()
                         .take(3)
-                        .map(|b| {
-                            format!(
+                        .map(|b| -> Result<String, JsThrowError> {
+                            Ok(format!(
                                 "{} 同块 {} 笔 Σ{}",
                                 fmt_dt(&prop(b, "dt")),
                                 num_tpl(&prop(b, "n")),
-                                to_fixed_v(&prop(b, "sellBnb"), 3)
-                            )
+                                to_fixed_v(&prop(b, "sellBnb"), 3, "b.sellBnb")?
+                            ))
                         })
-                        .collect();
+                        .collect::<Result<Vec<String>, JsThrowError>>()?;
                     let kind = match prop(c, "kind") {
                         JsVal::String(s) if s == "equal" => "等额簇",
                         _ => "同块簇",
                     };
-                    format!(
+                    Ok(format!(
                         "{} {}（{} 钱包 {} 买入 Σ{}）→ {}",
                         kind,
                         prop(c, "label").js_to_string(),
                         num_tpl(&prop(c, "wallets")),
                         fmt_dt(&prop(c, "firstDt")),
-                        to_fixed_v(&prop(c, "buyBnb"), 3),
+                        to_fixed_v(&prop(c, "buyBnb"), 3, "c.buyBnb")?,
                         sell_txt.join("+")
-                    )
+                    ))
                 })
-                .collect();
+                .collect::<Result<Vec<String>, JsThrowError>>()?;
             let any_more_blocks = trips.iter().any(|c| match prop(c, "blocks") {
                 JsVal::Array(a) => a.len() > 3,
                 _ => false,
@@ -647,19 +640,19 @@ pub fn build_cheat_state(snapshot: &JsVal) -> JsVal {
             } else {
                 ""
             };
-            let pct_txt = |k: &str| -> String {
+            let pct_txt = |k: &str| -> Result<String, JsThrowError> {
                 let v = prop(&d, k);
                 if val_is_nullish(&v) {
-                    "—".to_string()
+                    Ok("—".to_string())
                 } else {
-                    format!("{}%", to_fixed_v(&v, 1))
+                    Ok(format!("{}%", to_fixed_v(&v, 1, &format!("d.{}", k))?))
                 }
             };
             lines.push(format!(
                 "簇买→同块卖回闭环: {} 个同块卖回块（同一买入簇 ≥2 成员同块卖出），闭环卖出占簇成员买入 {} / 占全部卖出 {}（口径：对每个合格买入簇（同块 ≥3 笔/等额 ≥3 钱包）找「≥2 成员同块卖出」的块，卖块须不早于各自首买块；同簇跨块买→同块卖回=「一起买→一起卖」的闭环证据，与同块内卖→买等额换手（「同块对敲」行）互补；高活跃盘不同批次各自同块离场≠闭环——本行已按买入同簇联立过滤）。例：{}{}",
                 num_tpl(&crtb),
-                pct_txt("clusterRoundTripPct"),
-                pct_txt("clusterRoundTripSellPct"),
+                pct_txt("clusterRoundTripPct")?,
+                pct_txt("clusterRoundTripSellPct")?,
                 ex.join("；"),
                 more_note
             ));
@@ -688,10 +681,10 @@ pub fn build_cheat_state(snapshot: &JsVal) -> JsVal {
                 if !val_is_nullish(&idle) { format!("{}%", num_tpl(&idle)) } else { "未知".to_string() },
                 num_str_or_q(&buy_n),
                 num_str_or_q(&sell_n),
-                fmt_bnb(&prop(&d, "totalBuyBnb")),
-                fmt_bnb(&prop(&d, "totalSellBnb")),
+                fmt_bnb(&prop(&d, "totalBuyBnb"))?,
+                fmt_bnb(&prop(&d, "totalSellBnb"))?,
                 zero_sell,
-                fmt_bnb_fine(&prop(&d, "buyMedianBnb")),
+                fmt_bnb_fine(&prop(&d, "buyMedianBnb"))?,
                 num_str_or_q(&prop(&d, "throughputBnbPerMin")),
                 num_str_or_q(&prop(&d, "maxDrawdownPct")),
                 num_str_or_q(&prop(&d, "actWeightedThroughputBnbPerMin")),
@@ -707,7 +700,7 @@ pub fn build_cheat_state(snapshot: &JsVal) -> JsVal {
                 num_tpl(&prop(&d, "nearSegBuyN")),
                 num_tpl(&prop(&d, "nearSegSellN")),
                 num_tpl(&prop(&d, "nearSegTicksPerMin")),
-                fmt_bnb_fine(&prop(&d, "nearSegBuyMedianBnb")),
+                fmt_bnb_fine(&prop(&d, "nearSegBuyMedianBnb"))?,
                 num_tpl(&prop(&d, "nearSegBnbPerMin")),
                 num_tpl(&prop(&d, "nearSegMaxGapSec"))
             ));
@@ -722,7 +715,7 @@ pub fn build_cheat_state(snapshot: &JsVal) -> JsVal {
                 num_tpl(&prop(&d, "nearPre20BnbPerMin")),
                 num_tpl(&prop(&d, "nearTail5TickN")),
                 num_tpl(&prop(&d, "nearTail5BuyN")),
-                fmt_bnb_fine(&prop(&d, "nearTail5BuyBnb"))
+                fmt_bnb_fine(&prop(&d, "nearTail5BuyBnb"))?
             ));
         }
         let usc = prop(&d, "unresolvedSenderTickCount");
@@ -746,18 +739,17 @@ pub fn build_cheat_state(snapshot: &JsVal) -> JsVal {
             let ath = prop(&pa, "ath");
             let last = prop(&pa, "last");
             let ath_dt = prop(&pa, "athDt");
-            let dd = match (&ath, &last) {
-                (JsVal::Number(a), JsVal::Number(l)) if *a > 0.0 => {
-                    to_fixed_js((l / a - 1.0) * 100.0, 1)
-                }
-                _ => "?".to_string(),
+            let dd = if js_gt(&ath, &JsVal::Number(0.0)) {
+                to_fixed_js((last.js_to_number() / ath.js_to_number() - 1.0) * 100.0, 1)
+            } else {
+                "?".to_string()
             };
             lines.push(format!(
                 "价格拱（仅可靠价行 price_outlier=false）: 首 {} → ATH {}（{}）→ 末 {}（较 ATH {}%）",
-                fmt_price(&first),
-                fmt_price(&ath),
+                fmt_price(&first)?,
+                fmt_price(&ath)?,
                 fmt_dt(&ath_dt),
-                fmt_price(&last),
+                fmt_price(&last)?,
                 dd
             ));
         } else {
@@ -845,8 +837,8 @@ pub fn build_cheat_state(snapshot: &JsVal) -> JsVal {
                 "{} {} {} @{} {}{}{}{}",
                 fmt_dt(&prop(t, "dt")),
                 prop(t, "side").js_to_string(),
-                fmt_bnb(&prop(t, "bnb")),
-                fmt_price(&prop(t, "priceBnb")),
+                fmt_bnb(&prop(t, "bnb"))?,
+                fmt_price(&prop(t, "priceBnb"))?,
                 w,
                 blk,
                 tx,
@@ -883,9 +875,9 @@ pub fn build_cheat_state(snapshot: &JsVal) -> JsVal {
             lines.push(format!(
                 "{} 买 {}×{} 卖 {}×{} 首买@{} 首卖@{} 末动@{}{}",
                 short_wallet(&prop(e, "w")),
-                fmt_bnb(&prop(e, "buyBnb")),
+                fmt_bnb(&prop(e, "buyBnb"))?,
                 prop(e, "buyN").js_to_string(),
-                fmt_bnb(&prop(e, "sellBnb")),
+                fmt_bnb(&prop(e, "sellBnb"))?,
                 prop(e, "sellN").js_to_string(),
                 fmt_dt(&prop(e, "firstBuyDt")),
                 fmt_dt(&prop(e, "firstSellDt")),
@@ -917,7 +909,7 @@ pub fn build_cheat_state(snapshot: &JsVal) -> JsVal {
         state = format!("{}{}", prefix, clipped);
     }
     let prompt_chars = utf16_len(&state);
-    JsVal::object_pairs([
+    Ok(JsVal::object_pairs([
         ("state", JsVal::String(state)),
         ("promptChars", JsVal::Number(prompt_chars as f64)),
         (
@@ -928,5 +920,5 @@ pub fn build_cheat_state(snapshot: &JsVal) -> JsVal {
                 ("hardCap", JsVal::Bool(tr_hard_cap)),
             ]),
         ),
-    ])
+    ]))
 }

@@ -48,30 +48,30 @@ fn base_meta() -> Value {
 
 #[test]
 fn state_fmt_table_quirks() {
-    assert_eq!(fmt_bnb(&JsVal::Null), "?");
-    assert_eq!(fmt_bnb(&JsVal::Undefined), "?");
-    assert_eq!(fmt_bnb(&JsVal::Number(0.1)), "0.100");
-    assert_eq!(fmt_bnb(&JsVal::Number(0.01)), "0.010");
-    assert_eq!(fmt_bnb(&JsVal::Number(0.009999)), "0.0100");
-    assert_eq!(fmt_bnb(&JsVal::Number(0.0001)), "0.0001");
-    assert_eq!(fmt_bnb(&JsVal::Number(0.0)), "0.0000");
-    assert_eq!(fmt_bnb(&JsVal::Number(-1.0)), "-1.0000");
-    assert_eq!(fmt_bnb(&JsVal::Number(f64::NAN)), "NaN");
+    assert_eq!(fmt_bnb(&JsVal::Null).unwrap(), "?");
+    assert_eq!(fmt_bnb(&JsVal::Undefined).unwrap(), "?");
+    assert_eq!(fmt_bnb(&JsVal::Number(0.1)).unwrap(), "0.100");
+    assert_eq!(fmt_bnb(&JsVal::Number(0.01)).unwrap(), "0.010");
+    assert_eq!(fmt_bnb(&JsVal::Number(0.009999)).unwrap(), "0.0100");
+    assert_eq!(fmt_bnb(&JsVal::Number(0.0001)).unwrap(), "0.0001");
+    assert_eq!(fmt_bnb(&JsVal::Number(0.0)).unwrap(), "0.0000");
+    assert_eq!(fmt_bnb(&JsVal::Number(-1.0)).unwrap(), "-1.0000");
+    assert_eq!(fmt_bnb(&JsVal::Number(f64::NAN)).unwrap(), "NaN");
 
-    assert_eq!(fmt_bnb_fine(&JsVal::Null), "?");
-    assert_eq!(fmt_bnb_fine(&JsVal::Undefined), "?");
-    assert_eq!(fmt_bnb_fine(&JsVal::Number(0.0001)), "0.0001");
-    assert_eq!(fmt_bnb_fine(&JsVal::Number(0.00009999)), "1.0e-4");
-    assert_eq!(fmt_bnb_fine(&JsVal::Number(0.5)), "0.5000");
-    assert_eq!(fmt_bnb_fine(&JsVal::Number(0.0)), "0.0e+0");
-    assert_eq!(fmt_bnb_fine(&JsVal::Number(f64::NAN)), "NaN");
+    assert_eq!(fmt_bnb_fine(&JsVal::Null).unwrap(), "?");
+    assert_eq!(fmt_bnb_fine(&JsVal::Undefined).unwrap(), "?");
+    assert_eq!(fmt_bnb_fine(&JsVal::Number(0.0001)).unwrap(), "0.0001");
+    assert_eq!(fmt_bnb_fine(&JsVal::Number(0.00009999)).unwrap(), "1.0e-4");
+    assert_eq!(fmt_bnb_fine(&JsVal::Number(0.5)).unwrap(), "0.5000");
+    assert_eq!(fmt_bnb_fine(&JsVal::Number(0.0)).unwrap(), "0.0e+0");
+    assert_eq!(fmt_bnb_fine(&JsVal::Number(f64::NAN)).unwrap(), "NaN");
 
-    assert_eq!(fmt_price(&JsVal::Null), "?");
-    assert_eq!(fmt_price(&JsVal::Undefined), "?");
-    assert_eq!(fmt_price(&JsVal::Number(2e-9)), "2.00e-9");
-    assert_eq!(fmt_price(&JsVal::Number(1e-9)), "1.00e-9");
-    assert_eq!(fmt_price(&JsVal::Number(6.467e-9)), "6.47e-9");
-    assert_eq!(fmt_price(&JsVal::Number(0.0)), "0.00e+0");
+    assert_eq!(fmt_price(&JsVal::Null).unwrap(), "?");
+    assert_eq!(fmt_price(&JsVal::Undefined).unwrap(), "?");
+    assert_eq!(fmt_price(&JsVal::Number(2e-9)).unwrap(), "2.00e-9");
+    assert_eq!(fmt_price(&JsVal::Number(1e-9)).unwrap(), "1.00e-9");
+    assert_eq!(fmt_price(&JsVal::Number(6.467e-9)).unwrap(), "6.47e-9");
+    assert_eq!(fmt_price(&JsVal::Number(0.0)).unwrap(), "0.00e+0");
 
     assert_eq!(short_wallet(&JsVal::Null), "UNKNOWN");
     assert_eq!(short_wallet(&JsVal::Undefined), "UNKNOWN");
@@ -100,7 +100,7 @@ fn state_fmt_table_quirks() {
 fn state_single_tick_sections_and_flags() {
     let rows = vec![row(0.0, 100, 0, "buy", 0.1, "0xaaaa000000000000000000000000000000000001", Some("0xaaaa000000000000000000000000000000000001"))];
     let snap = build(rows, base_meta(), json!({}));
-    let st = build_cheat_state(&snap);
+    let st = build_cheat_state(&snap).unwrap();
     let text = state_text(&st);
     let chars = text.encode_utf16().count() as f64;
     assert_eq!(prop(&st, "promptChars").js_to_number(), chars);
@@ -160,7 +160,7 @@ fn state_token_special_notes_and_row_flags() {
         }),
     ];
     let snap = build(rows, meta, json!({"capped": true, "anchorTickCount": 20}));
-    let st = build_cheat_state(&snap);
+    let st = build_cheat_state(&snap).unwrap();
     let text = state_text(&st);
     assert!(text.contains("quote_token=0xq（非 BNB 计价盘：下列 bnb 金额已在写入时换算为 BNB 域"));
     assert!(text.contains("createTx=ABCDEF12"));
@@ -198,7 +198,7 @@ fn state_tick_and_wallet_truncation() {
         }));
     }
     let snap = build(rows, base_meta(), json!({}));
-    let st = build_cheat_state(&snap);
+    let st = build_cheat_state(&snap).unwrap();
     let text = state_text(&st);
     let tr = prop(&st, "truncated");
     assert!(matches!(prop(&tr, "ticks"), JsVal::Bool(true)));
@@ -228,10 +228,163 @@ fn state_hard_cap_20048_and_prefix() {
     meta["name"] = json!("X".repeat(30000));
     let rows = vec![row(0.0, 1, 0, "buy", 0.1, "0xaaaa000000000000000000000000000000000001", Some("0xaaaa000000000000000000000000000000000001"))];
     let snap = build(rows, meta, json!({}));
-    let st = build_cheat_state(&snap);
+    let st = build_cheat_state(&snap).unwrap();
     let text = state_text(&st);
     assert_eq!(text.encode_utf16().count(), 20048);
     assert_eq!(prop(&st, "promptChars").js_to_number(), 20048.0);
     assert!(matches!(prop(&prop(&st, "truncated"), "hardCap"), JsVal::Bool(true)));
     assert!(text.starts_with("⚠（材料超 20000 字符预算，尾部被硬截断——[PRECOMPUTED] 事实段完整可信）\n"));
+}
+
+fn derived_only_snap(derived: Value) -> JsVal {
+    d(json!({
+        "tokenMeta": {"address": "0xs1", "symbol": "S1", "name": "S1", "platform": "flap", "createdAt": null, "creatorAddress": null},
+        "anchor": {"tickCount": 1},
+        "capped": false,
+        "ticks": [],
+        "wallets": [],
+        "derived": derived,
+    }))
+}
+
+fn base_derived_ok() -> serde_json::Map<String, Value> {
+    let mut m = serde_json::Map::new();
+    m.insert("totalBuyBnb".into(), json!(0.1));
+    m.insert("totalSellBnb".into(), json!(0.2));
+    m.insert("buyN".into(), json!(1));
+    m.insert("sellN".into(), json!(1));
+    m.insert("walletCount".into(), json!(1));
+    // JS full snapshot always carries these keys; null skips the guarded branches.
+    for k in [
+        "top1BuyPct", "top2BuyPct", "washPairCount", "noBuySellPct", "sameAmountWalletPct",
+        "exactEqualBlockBuyPct", "postStallSpanSec", "burstLastGapSec", "pumpStablePoints",
+        "top1HoldSupplyPct", "top1HoldCircPct", "top1Top2HoldSupplyPct", "top1Top2HoldCircPct",
+        "creatorPeakHoldSupplyPct", "posHolderCount", "sameBlockHoldCircPct",
+        "equalBandHoldCircPct", "nearSegTickN", "nearTail10TickN", "priceArc",
+    ] {
+        m.insert(k.into(), Value::Null);
+    }
+    m.insert("clusterRoundTripBlocks".into(), json!(0));
+    m
+}
+
+#[test]
+fn state_fmt_typeerror_branches_and_messages() {
+    // fmtBnb: any non-nullish non-number throws x.toFixed
+    for v in [
+        json!("0.1"), json!(true), json!(false), json!({}), json!([]), json!([1]),
+    ] {
+        let e = fmt_bnb(&d(v.clone())).unwrap_err();
+        assert_eq!(e.name, "TypeError");
+        assert_eq!(e.message, "x.toFixed is not a function", "value {}", v);
+    }
+    // fmtBnbFine: branch comparison decides which method V8 names.
+    let e = fmt_bnb_fine(&d(json!("0.1"))).unwrap_err();
+    assert_eq!((e.name, e.message.as_str()), ("TypeError", "x.toFixed is not a function"));
+    let e = fmt_bnb_fine(&d(json!(true))).unwrap_err();
+    assert_eq!(e.message, "x.toFixed is not a function");
+    let e = fmt_bnb_fine(&d(json!({}))).unwrap_err();
+    assert_eq!(e.message, "x.toExponential is not a function");
+    let e = fmt_bnb_fine(&d(json!([]))).unwrap_err();
+    assert_eq!(e.message, "x.toExponential is not a function");
+    let e = fmt_bnb_fine(&d(json!([1]))).unwrap_err();
+    assert_eq!(e.message, "x.toFixed is not a function");
+    // fmtPrice: p.toExponential
+    for v in [json!("0.1"), json!(true), json!({}), json!([])] {
+        let e = fmt_price(&d(v.clone())).unwrap_err();
+        assert_eq!((e.name, e.message.as_str()), ("TypeError", "p.toExponential is not a function"), "value {}", v);
+    }
+    // Number NaN/Infinity still format (JS quirk preserved)
+    assert_eq!(fmt_bnb(&d(json!({"$jsNumber": "Infinity"}))).unwrap(), "Infinity");
+    assert_eq!(fmt_bnb_fine(&d(json!({"$jsNumber": "-Infinity"}))).unwrap(), "-Infinity");
+    assert_eq!(fmt_price(&d(json!({"$jsNumber": "Infinity"}))).unwrap(), "Infinity");
+}
+
+#[test]
+fn state_hold_sec_nan_and_b3_propagation() {
+    // B2 minimal counterexample: first tick bad block_time + createdAt null + same-wallet buy/sell.
+    let rows = vec![
+        json!({
+            "block_time": "bad", "block_number": 1, "log_index": 0, "trade_type": "buy",
+            "bnb_amount": 0.1, "price_bnb": 1e-9, "price_outlier": false,
+            "trader_address": "0xbbbb000000000000000000000000000000000001",
+            "sender_address": "0xbbbb000000000000000000000000000000000001",
+            "token_amount": 100, "quote_token": null,
+        }),
+        json!({
+            "block_time": "2026-10-30T00:00:01.000Z", "block_number": 2, "log_index": 0, "trade_type": "buy",
+            "bnb_amount": 0.2, "price_bnb": 1e-9, "price_outlier": false,
+            "trader_address": "0xaaaa000000000000000000000000000000000001",
+            "sender_address": "0xaaaa000000000000000000000000000000000001",
+            "token_amount": 100, "quote_token": null,
+        }),
+        json!({
+            "block_time": "2026-10-30T00:00:02.000Z", "block_number": 3, "log_index": 0, "trade_type": "sell",
+            "bnb_amount": 0.05, "price_bnb": 1e-9, "price_outlier": false,
+            "trader_address": "0xaaaa000000000000000000000000000000000001",
+            "sender_address": "0xaaaa000000000000000000000000000000000001",
+            "token_amount": 50, "quote_token": null,
+        }),
+    ];
+    let mut meta = base_meta();
+    meta["createdAt"] = json!(null);
+    let snap = build(rows, meta, json!({}));
+    let st = build_cheat_state(&snap).unwrap();
+    let text = state_text(&st);
+    assert!(text.contains("首卖距首买 NaN 秒"), "missing NaN hold sec:\n{}", text);
+
+    // B3 string bnb -> TypeError x.toFixed is not a function
+    let str_rows = vec![json!({
+        "block_time": "2026-10-30T00:00:00.000Z", "block_number": 1, "log_index": 0, "trade_type": "buy",
+        "bnb_amount": "0.1", "price_bnb": 1e-9, "price_outlier": false,
+        "trader_address": "0xaaaa000000000000000000000000000000000001",
+        "sender_address": "0xaaaa000000000000000000000000000000000001",
+        "token_amount": 100, "quote_token": null,
+    })];
+    let snap = build(str_rows, base_meta(), json!({}));
+    let e = build_cheat_state(&snap).unwrap_err();
+    assert_eq!((e.name, e.message.as_str()), ("TypeError", "x.toFixed is not a function"));
+
+    // direct toFixed expression labels & JS evaluation order
+    let mut d1 = base_derived_ok();
+    d1.insert("top1BuyPct".into(), json!("abc"));
+    let e = build_cheat_state(&derived_only_snap(Value::Object(d1))).unwrap_err();
+    assert_eq!(e.message, "d.top1BuyPct.toFixed is not a function");
+    let mut d2 = base_derived_ok();
+    d2.insert("top1BuyPct".into(), json!("abc"));
+    d2.insert("top2BuyPct".into(), json!("xyz"));
+    let e = build_cheat_state(&derived_only_snap(Value::Object(d2))).unwrap_err();
+    assert_eq!(e.message, "d.top1BuyPct.toFixed is not a function");
+    let mut d3 = base_derived_ok();
+    d3.insert("top1BuyPct".into(), json!(0.5));
+    d3.insert("top2BuyPct".into(), json!("xyz"));
+    let e = build_cheat_state(&derived_only_snap(Value::Object(d3))).unwrap_err();
+    assert_eq!(e.message, "d.top2BuyPct.toFixed is not a function");
+    let mut d4 = base_derived_ok();
+    d4.insert("priceArc".into(), json!({"first": 1e-9, "ath": 1e-9, "last": "abc", "athDt": 0}));
+    let e = build_cheat_state(&derived_only_snap(Value::Object(d4))).unwrap_err();
+    assert_eq!(e.message, "p.toExponential is not a function");
+    let mut d5 = base_derived_ok();
+    d5.insert("holdingsProfile".into(), json!([{
+        "w": "0xaaaa000000000000000000000000000000000001", "supplyPct": "abc",
+        "circPct": 1, "netTok": 100, "buyBnb": 0.1, "buyN": 1, "sellBnb": 0, "sellN": 0,
+        "firstBuyDt": 0, "firstSellDt": null, "firstBuyBlock": 1
+    }]));
+    let e = build_cheat_state(&derived_only_snap(Value::Object(d5))).unwrap_err();
+    assert_eq!(e.message, "e.supplyPct.toFixed is not a function");
+    let mut d6 = base_derived_ok();
+    d6.insert("exactEqualBlockBuyPct".into(), json!(1));
+    d6.insert("exactEqualBlockClusters".into(), json!([{"firstDt": 0, "block": 1, "wallets": 2, "amt": "abc"}]));
+    let e = build_cheat_state(&derived_only_snap(Value::Object(d6))).unwrap_err();
+    assert_eq!(e.message, "c.amt.toFixed is not a function");
+    let mut d7 = base_derived_ok();
+    d7.insert("clusterRoundTripBlocks".into(), json!(1));
+    d7.insert("clusterRoundTripPct".into(), json!(0.5));
+    d7.insert("clusterRoundTripSellPct".into(), json!(0.5));
+    d7.insert("clusterRoundTrips".into(), json!([{
+        "kind": "equal", "label": "x", "wallets": 2, "firstDt": 0, "buyBnb": 0.1,
+        "blocks": [{"dt": 0, "n": 2, "sellBnb": "abc"}]
+    }]));
+    let e = build_cheat_state(&derived_only_snap(Value::Object(d7))).unwrap_err();
+    assert_eq!(e.message, "b.sellBnb.toFixed is not a function");
 }

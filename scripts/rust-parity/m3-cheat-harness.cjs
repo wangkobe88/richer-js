@@ -703,6 +703,8 @@ const OPS = {
     const snap = mods().SN.buildSnapshotFromRows(input.rows, input.tokenMeta, opts);
     return mods().SB.buildCheatState(snap);
   },
+  'state.buildSnapshot': async (input) => mods().SB.buildCheatState(input.snapshot),
+  'state.fmtSingle': async (input) => instr().state.__fmt[input.fn](input.value),
 
   // ══════════ mapper ══════════
   'mapper.constants': async () => {
@@ -1739,6 +1741,8 @@ const OP_CATALOG = {
   'state.constants': '输出 buildCheatState/MAX_STATE_CHARS 导出 + 内部常量 + 格式化函数名。',
   'state.fmtTable': '输入 {cases:[{fn,value}]} → 真实 fmtBnb/fmtBnbFine/fmtPrice/shortWallet/fmtDt 结果表。',
   'state.build': '输入 {rows,tokenMeta,options?} → buildCheatState(buildSnapshotFromRows(...)) 全量 {state,promptChars,truncated}。',
+  'state.buildSnapshot': '输入 {snapshot} → buildCheatState(snapshot) 直接调用（校准 toFixed/TypeError 文案）。',
+  'state.fmtSingle': '输入 {fn,value} → 真实 fmtBnb/fmtBnbFine/fmtPrice 单值（含 $jsThrow）。',
   'mapper.constants': '输出 cheat-result-mapper 导出清单/常量/id 域。',
   'mapper.buildObservation': '输入 {answers,anchors?} → buildObservation（strict 现象题/容缺 ext/90 anchors）。',
   'mapper.keyOrders': '输入 {answers,anchors?} → 顶层/子对象键序与 anchors 计数。',

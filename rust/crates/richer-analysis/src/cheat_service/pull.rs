@@ -5,7 +5,7 @@ use richer_core::jsnum;
 use richer_strategy::JsVal;
 
 use crate::engine_contract::JsThrowError;
-use crate::jsutil::{js_lt, js_lte, prop, to_fixed_num};
+use crate::jsutil::{js_add, js_lt, js_lte, js_to_fixed_expr, prop};
 use crate::jstime::{date_ms_of, to_iso_string};
 
 pub const MAX_SAFE_INTEGER: f64 = 9007199254740991.0;
@@ -218,26 +218,30 @@ pub fn build_digest(
     mapped: &JsVal,
     derived: &JsVal,
     strongbacker_like: bool,
-) -> JsVal {
+) -> Result<JsVal, JsThrowError> {
     let rows: Vec<JsVal> = match prop(pull, "rows") {
         JsVal::Array(a) => a.as_ref().clone(),
         _ => Vec::new(),
     };
-    let mut buy_bnb = 0.0f64;
-    let mut sell_bnb = 0.0f64;
+    // JS: `let buyBnb = 0; buyBnb += r.bnb_amount || 0; Number(buyBnb.toFixed(4))`.
+    // `+=` uses JS `+` (string bnb_amount concatenates → `.toFixed` TypeError).
+    let mut buy_bnb = JsVal::Number(0.0);
+    let mut sell_bnb = JsVal::Number(0.0);
     for r in rows.iter() {
         let bnb_v = prop(r, "bnb_amount");
-        let bnb = if bnb_v.js_truthy() {
-            bnb_v.js_to_number()
+        let add = if bnb_v.js_truthy() {
+            bnb_v
         } else {
-            0.0
+            JsVal::Number(0.0)
         };
         if matches!(prop(r, "trade_type"), JsVal::String(s) if s == "buy") {
-            buy_bnb += bnb;
+            buy_bnb = js_add(&buy_bnb, &add);
         } else {
-            sell_bnb += bnb;
+            sell_bnb = js_add(&sell_bnb, &add);
         }
     }
+    let buy_bnb_num = js_to_fixed_expr(&buy_bnb, 4, "buyBnb")?;
+    let sell_bnb_num = js_to_fixed_expr(&sell_bnb, 4, "sellBnb")?;
     let mut act_entries: Vec<(String, JsVal)> = Vec::with_capacity(29);
     for k in ACTIVITY_KEYS.iter() {
         act_entries.push((
@@ -259,13 +263,13 @@ pub fn build_digest(
     ));
     let quote = prop(pull, "quoteToken");
     let m = |k: &str| nullish_coalesce(&prop(mapped, k), JsVal::Null);
-    JsVal::object_pairs([
+    Ok(JsVal::object_pairs([
         ("tickCount", prop(pull, "anchorTickCount")),
         ("capped", prop(pull, "capped")),
         ("watermark", prop(pull, "watermark")),
         ("quoteToken", if quote.js_truthy() { quote } else { JsVal::Null }),
-        ("buyBnb", JsVal::Number(to_fixed_num(buy_bnb, 4))),
-        ("sellBnb", JsVal::Number(to_fixed_num(sell_bnb, 4))),
+        ("buyBnb", JsVal::Number(buy_bnb_num)),
+        ("sellBnb", JsVal::Number(sell_bnb_num)),
         ("phenomena", m("phenomena")),
         ("extLevels", m("extLevels")),
         ("activityLevel", m("activityLevel")),
@@ -281,7 +285,7 @@ pub fn build_digest(
             JsVal::Number(if strongbacker_like { 1.0 } else { 0.0 }),
         ),
         ("activity", JsVal::object_from(act_entries)),
-    ])
+    ]))
 }
 
 /// `_writeRow` cheat_detection row object.

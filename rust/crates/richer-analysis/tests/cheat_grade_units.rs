@@ -459,6 +459,28 @@ fn grade_strongbacker_shape_hit_boundaries() {
     assert!(strongbacker_shape_hit(&base(json!(2.2), json!(4.5), json!(14.9), json!(null), json!(null))));
     // missing burst/top2 defaults (??0) fail
     assert!(!strongbacker_shape_hit(&d(json!({"sameAmountWalletPct": 1, "activityLevel": "mid"}))));
+    // JS `>=` semantics: NaN / non-numeric strings compare false; numeric strings coerce.
+    assert!(!strongbacker_shape_hit(&d(json!({
+        "burstWaveBuyBnb": {"$jsNumber": "NaN"}, "top2HoldSupplyPct": 4.5,
+        "sameAmountWalletPct": 14.9, "washPairCount": null, "activityLevel": "mid"
+    }))));
+    assert!(!strongbacker_shape_hit(&d(json!({
+        "burstWaveBuyBnb": "abc", "top2HoldSupplyPct": 4.5,
+        "sameAmountWalletPct": 14.9, "washPairCount": null, "activityLevel": "mid"
+    }))));
+    assert!(!strongbacker_shape_hit(&d(json!({
+        "burstWaveBuyBnb": 3, "top2HoldSupplyPct": "abc",
+        "sameAmountWalletPct": 14.9, "washPairCount": null, "activityLevel": "mid"
+    }))));
+    assert!(strongbacker_shape_hit(&d(json!({
+        "burstWaveBuyBnb": "2.5", "top2HoldSupplyPct": 4.5,
+        "sameAmountWalletPct": 14.9, "washPairCount": null, "activityLevel": "mid"
+    }))));
+    // NaN in sameAmountWalletPct: `NaN < 15` false -> no hit
+    assert!(!strongbacker_shape_hit(&d(json!({
+        "burstWaveBuyBnb": 3, "top2HoldSupplyPct": 5,
+        "sameAmountWalletPct": {"$jsNumber": "NaN"}, "washPairCount": null, "activityLevel": "mid"
+    }))));
 }
 
 #[test]

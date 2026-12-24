@@ -71,6 +71,8 @@
       "state.constants": "输出 buildCheatState/MAX_STATE_CHARS 导出 + 内部常量 + 格式化函数名。",
       "state.fmtTable": "输入 {cases:[{fn,value}]} → 真实 fmtBnb/fmtBnbFine/fmtPrice/shortWallet/fmtDt 结果表。",
       "state.build": "输入 {rows,tokenMeta,options?} → buildCheatState(buildSnapshotFromRows(...)) 全量 {state,promptChars,truncated}。",
+      "state.buildSnapshot": "输入 {snapshot} → buildCheatState(snapshot) 直接调用（校准 toFixed/TypeError 文案）。",
+      "state.fmtSingle": "输入 {fn,value} → 真实 fmtBnb/fmtBnbFine/fmtPrice 单值（含 $jsThrow）。",
       "mapper.constants": "输出 cheat-result-mapper 导出清单/常量/id 域。",
       "mapper.buildObservation": "输入 {answers,anchors?} → buildObservation（strict 现象题/容缺 ext/90 anchors）。",
       "mapper.keyOrders": "输入 {answers,anchors?} → 顶层/子对象键序与 anchors 计数。",
@@ -261,15 +263,15 @@
     {
       "domain": "state_builder",
       "file": "state_builder.json",
-      "bytes": 604510,
-      "sha256": "9e0a4cbfe33afb652910b46005fcb9696c7ebd0a3f7e6816b4645c617889ed42",
+      "bytes": 618166,
+      "sha256": "5ac35c6bc6e85427f4ab484698e8be2a4a411bcd11e21572002e49b8ac1689e5",
       "fixtureCount": 2,
       "fixtureIds": [
         "state_builder_cases",
         "state_precomputed_branches"
       ],
-      "opCount": 17,
-      "expectCount": 17,
+      "opCount": 24,
+      "expectCount": 24,
       "expectIds": [
         "state_constants",
         "state_fmt_table",
@@ -287,7 +289,14 @@
         "state_near_dump_row",
         "state_post_stall_row",
         "state_exact_equal_row",
-        "state_empty_rows"
+        "state_empty_rows",
+        "state_hold_sec_nan",
+        "state_string_bnb_throws",
+        "state_buildSnapshot_top1_string_throws",
+        "state_fmtSingle_bnb_string_throws",
+        "state_fmtSingle_bnbFine_string_throws",
+        "state_fmtSingle_bnbFine_object_throws",
+        "state_fmtSingle_price_string_throws"
       ],
       "jsOnlyExpectIds": []
     },
@@ -344,8 +353,8 @@
     {
       "domain": "grade_golden42_and_channels",
       "file": "grade_golden42_and_channels.json",
-      "bytes": 247230,
-      "sha256": "b7a287d99f438181df5c1d5fe6b03e198d12bcedcf041c99c15a26cf4e2a8f62",
+      "bytes": 249088,
+      "sha256": "24d6a96c027376f8a98874e4008e16fcb0e133f958d56ead735f6e153a4304c5",
       "fixtureCount": 4,
       "fixtureIds": [
         "golden42_all",
@@ -353,8 +362,8 @@
         "levels_from_observation_57_whitelist",
         "strongbacker_rule_SB1"
       ],
-      "opCount": 129,
-      "expectCount": 129,
+      "opCount": 133,
+      "expectCount": 133,
       "expectIds": [
         "golden_CD44",
         "golden_CD56",
@@ -482,6 +491,10 @@
         "sb_same_amount_null_false",
         "sb_activity_low_false",
         "sb_activity_null_true",
+        "sb_burst_nan_false",
+        "sb_burst_str_abc_false",
+        "sb_top2_str_abc_false",
+        "sb_burst_numeric_str_true",
         "sb_null_derived_false",
         "sb_empty_derived_false",
         "sb_undefined_input"
@@ -711,8 +724,8 @@
     {
       "domain": "service_v2",
       "file": "service_v2.json",
-      "bytes": 1621133,
-      "sha256": "a093841fc594241afaa6e13974302afbcb49ee9e07b5bbb695258f33698eaf89",
+      "bytes": 1645161,
+      "sha256": "f9d4972ef0ec8d119ce57ffae53578d735468a8d320904fa428b0fa95f41c94c",
       "fixtureCount": 6,
       "fixtureIds": [
         "v2_gate_factor_mode",
@@ -722,8 +735,8 @@
         "v2_db_io_contracts",
         "v1_state_machine_jsOnly"
       ],
-      "opCount": 130,
-      "expectCount": 130,
+      "opCount": 131,
+      "expectCount": 131,
       "expectIds": [
         "v2_gate_default",
         "v2_gate_always_recheck_config",
@@ -840,6 +853,7 @@
         "writeRow_persist_false_skipped",
         "writeRow_insert_error_loud_warn",
         "writeRow_factor_mode_version_CF1",
+        "writeRow_string_bnb_typeerror",
         "flow_healthySticky",
         "flow_unhealthyReanalyses",
         "flow_cheatBlocked",
@@ -897,10 +911,10 @@
   ],
   "stats": {
     "totalFixtures": 29,
-    "totalOps": 583,
-    "totalExpectIds": 583,
+    "totalOps": 595,
+    "totalExpectIds": 595,
     "totalJsOnly": 16,
-    "totalBytes": 3632033,
+    "totalBytes": 3671575,
     "jsOnly": [
       {
         "file": "service_exemption.json",

@@ -6,15 +6,19 @@ use std::rc::Rc;
 
 use richer_analysis::cheat_grade::levels_from_observation;
 use richer_analysis::cheat_result_mapper::build_observation;
-use richer_analysis::cheat_service::fa_projection::*;
 use richer_analysis::cheat_service::pull::*;
 use richer_analysis::cheat_service::types::*;
 use richer_analysis::cheat_service::{
     act_front_gate_evaluate, act_front_route, apply_activity_exempt, cheat_burst_for_bp,
     cheat_gate_factor_evaluate, exempt_denied_reason, is_activity_exempt, is_cheat_burst_exempt,
-    is_cheat_exempt_eligible, is_stall_burst_exempt, judge_cheat_factor_default,
+    is_cheat_exempt_eligible, is_stall_burst_exempt,
     ActFrontGateService, CheatCheckService, CheatFactorGateService, EngineHookSink,
 };
+use richer_analysis::factor_checks::responders::judge_cheat_factor_default;
+
+#[path = "support/cheat_fa_projection_reference.rs"]
+mod cheat_fa_projection_reference;
+use cheat_fa_projection_reference::*;
 use richer_analysis::jsutil::{decode_fixture, jval, prop};
 use richer_core::launch_price::FOURMEME_LAUNCH_PRICE_BNB;
 use richer_strategy::JsVal;
@@ -1286,6 +1290,65 @@ fn service_fa_projection_59_keys_holes_and_price_anchor() {
 }
 
 #[test]
+fn service_write_row_string_bnb_typeerror_loud_warn_no_insert() {
+    let dbw = Rc::new(RefCell::new(MiniDb {
+        rows: vec![], events: vec![], error_events: None, insert_error: None, fail_tail: None,
+        inserts: vec![], tail_anchors: vec![], queries: vec![], row_sink: None,
+    }));
+    let logs: Rc<RefCell<Vec<(String, String)>>> = Rc::new(RefCell::new(Vec::new()));
+    let logs2 = logs.clone();
+    let mut deps = base_deps();
+    deps.factor_mode = true;
+    deps.db = Some(Box::new(SharedMinDb(dbw.clone())));
+    deps.logger = Some(Box::new(move |l, m| logs2.borrow_mut().push((l.to_string(), m.to_string()))));
+    let mut svc = CheatCheckService::new(&d(json!({"enabled": true})), deps).unwrap();
+    let pull = obj(vec![
+        ("rows", d(json!([{"trade_type": "buy", "bnb_amount": "0.1"}]))),
+        ("anchorTickCount", JsVal::Number(1.0)),
+        ("capped", JsVal::Bool(false)),
+        ("watermark", obj(vec![("block", JsVal::Number(1.0)), ("log", JsVal::Number(0.0)), ("key", JsVal::str("1:0"))])),
+        ("quoteToken", JsVal::Null),
+    ]);
+    let meta = d(json!({"platform": "flap"}));
+    let mapped = d(json!({"grade": "healthy"}));
+    let raw = d(json!({"answers": {}, "model": "m", "usage": null, "state": "S"}));
+    let ctx = d(json!({}));
+    let derived = d(json!({}));
+    svc.write_row("0xstr", &meta, &pull, &mapped, &raw, &ctx, &derived);
+    assert_eq!(svc.stats.write_failed, 1);
+    assert_eq!(svc.stats.rows_written, 0);
+    assert!(svc.stats.persist_skipped == 0);
+    assert_eq!(svc.prompt_written.len(), 0);
+    assert!(dbw.borrow().inserts.is_empty());
+    assert_eq!(svc.stats.factor_errors, 0);
+    let lg = logs.borrow();
+    assert_eq!(lg.len(), 1);
+    assert_eq!(lg[0].0, "error");
+    assert_eq!(
+        lg[0].1,
+        " CheatCheck 落库失败（行丢，loud 留痕） | 0xstr buyBnb.toFixed is not a function"
+    );
+    // sell-side string also throws (sellBnb.toFixed)
+    let mut deps = base_deps();
+    deps.factor_mode = true;
+    deps.db = Some(Box::new(SharedMinDb(Rc::new(RefCell::new(MiniDb {
+        rows: vec![], events: vec![], error_events: None, insert_error: None, fail_tail: None,
+        inserts: vec![], tail_anchors: vec![], queries: vec![], row_sink: None,
+    })))));
+    let mut svc = CheatCheckService::new(&d(json!({"enabled": true})), deps).unwrap();
+    let pull_sell = obj(vec![
+        ("rows", d(json!([{"trade_type": "sell", "bnb_amount": "0.2"}]))),
+        ("anchorTickCount", JsVal::Number(1.0)),
+        ("capped", JsVal::Bool(false)),
+        ("watermark", JsVal::Null),
+        ("quoteToken", JsVal::Null),
+    ]);
+    svc.write_row("0xsell", &meta, &pull_sell, &mapped, &raw, &ctx, &derived);
+    assert_eq!(svc.stats.write_failed, 1);
+    assert_eq!(svc.stats.rows_written, 0);
+}
+
+#[test]
 fn production_redlines_cheat_sources() {
     use std::path::PathBuf;
     let base = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src");
@@ -1297,7 +1360,7 @@ fn production_redlines_cheat_sources() {
     ];
     for (dir, names) in [
         ("cheat_snapshot", &["mod.rs", "constants.rs", "model.rs", "wallets.rs", "activity.rs"][..]),
-        ("cheat_service", &["mod.rs", "types.rs", "exemptions.rs", "pull.rs", "contract.rs", "af_compat.rs", "fa_projection.rs"][..]),
+        ("cheat_service", &["mod.rs", "types.rs", "exemptions.rs", "pull.rs", "contract.rs"][..]),
     ] {
         for n in names {
             files.push(base.join(dir).join(n));
@@ -1314,5 +1377,14 @@ fn production_redlines_cheat_sources() {
         }
     }
     // No wall-clock source in pure modules; only injected now (cheat_service has no SystemTime)
-    assert_eq!(files.len(), 16);
+    assert_eq!(files.len(), 14);
+    // B4 single-owner lock: cheat_service must not carry owner implementations.
+    let svc_mod = std::fs::read_to_string(base.join("cheat_service/mod.rs")).unwrap();
+    assert!(!svc_mod.contains("pub mod af_compat"));
+    assert!(!svc_mod.contains("pub mod fa_projection"));
+    assert!(!svc_mod.contains("fn judge_cheat_factor"));
+    assert!(svc_mod.contains("crate::factor_checks::act_judge::"));
+    assert!(svc_mod.contains("crate::factor_checks::responders::judge_cheat_factor_default"));
+    assert!(!base.join("cheat_service/af_compat.rs").exists());
+    assert!(!base.join("cheat_service/fa_projection.rs").exists());
 }

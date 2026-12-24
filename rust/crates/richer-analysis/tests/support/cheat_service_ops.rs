@@ -10,13 +10,12 @@ use richer_analysis::cheat_grade::{
 use richer_analysis::cheat_result_mapper::{
     build_observation, anchor_pct, anchor_num,
 };
-use richer_analysis::cheat_service::af_compat::act_front_route;
 use richer_analysis::cheat_service::exemptions::*;
-use richer_analysis::cheat_service::fa_projection::*;
+use super::cheat_fa_projection_reference::*;
 use richer_analysis::cheat_service::pull::*;
 use richer_analysis::cheat_service::types::*;
 use richer_analysis::cheat_service::{
-    cheat_burst_for_bp, cheat_gate_factor_evaluate, act_front_gate_evaluate, judge_cheat_factor_default,
+    act_front_route, cheat_burst_for_bp, cheat_gate_factor_evaluate, act_front_gate_evaluate,
     ActFrontGateService, CheatCheckService, CheatFactorGateService, EngineHookSink,
 };
 use richer_analysis::cheat_snapshot::try_build_snapshot_from_rows;
@@ -1572,6 +1571,5 @@ fn _keep_unused() {
     let _ = anchor_pct;
     let _ = anchor_num;
     let _ = act_front_route;
-    let _ = judge_cheat_factor_default;
     let _ = js_to_string;
 }
