@@ -346,3 +346,50 @@
 | B11 | sidecar 正常模式内容推导规则缺失（token-meta 查询/二分/去重/七键映射；graduation 批50/case_events/blockTimeMs/跳过/anchor/fundsBnb 0→null/闭区间），只给形状与 hash 不足以实现逐字段一致的 sidecar | spec L186-208；`BacktestEngine.js` L1461-1627、L2554-2664 |
 
 修订上述项（B1–B11 均为文档/契约级，无需重审公式主体）后，建议做一次**针对性复审**（核对修订文本、B9/B10 的 Lead 签字、fixture 清单同步即可）再放行 M2 配套切片。
+
+---
+
+## 8. v2 复验（2026-12-24，commit `c4b13a8d`）
+
+- 复验对象：`docs/rust-migration/specs/richer-backtest/tick-cache-writebuffer-stats.md`（1623 行），sha256 `863f27e8ccc6d67cb16e1be09ec7ee63b4bf1f38f4d489f9d15723c079590dd4`（与协调消息一致）
+- 复验基线：commit `c4b13a8d`（仅改本 spec；`git show --stat` 380 insertions / 169 deletions）；目标 JS/脚本相对 `093732b3` 仍 0 字节差异；审阅期间并行会话提交了伴随 `backtest-engine.md` v2（commit `7f998320`，535+/379-），其总述/§1.2 已同步引用本文为权威配套 spec 并映射 M2-T2/T7/T8（见 B10 复验）
+- 方法：逐项核对 §0.1、§2.2.1–2.2.5、§2.4、§2.9、§2.11–2.13、§3.1、§3.6–3.7、§3.9–3.11、§4.0–4.8、§5.1、§5.4.1–5.4.3、§7、§10；独立 Node 复算样本/合成 payload sha256、字节数、gzip size、JSON.stringify 数字/字符串规则、opts 强转表、localeCompare；对 `BacktestEngine.js` 相关段与 `token-create-meta.js` / `ExperimentDataService.js` / `AbstractTradingEngine.js` 复核 sidecar 与 disabled 路径细节。
+
+### 8.1 复验结论摘要
+
+| 编号 | 复验结果 | 独立核对证据 |
+|---|---|---|
+| **B1** | **闭合，可实施；样本 sha 正确** | 复算真实样本解压 payload sha256 = `63ce944ff1e034d6c2146336ff0dc8f6e9ebaba42ea8be1991c9ff00a0e7caef`（16,264,477 字节，与 L164 一致）；对 26,992 行逐行 `JSON.stringify(JSON.parse(line))` 0 行差异、重写 payload sha 同值（支撑 L179 compaction 不变锚）。§2.9 合成行 1/2/3/4 各 404 字节；base 810 字节 sha `4fcf04e7…f9887c`、delta 810 字节 sha `9ec5ffb8…002486`、Node gzipSync(base)=257 字节、头 10 字节 `1f8b0800000000000013` 全部一致。Node 探针复核 L172/L172 字符串/数字规则：`1.0→1`、`100.0→100`、`1e20→100000000000000000000`、`1e21→1e+21`、`1e-6→0.000001`、`1e-7→1e-7`、`-0→0`、`0.0000044013061271390045` 十进制、`5.612148472697304e-9` 保持、`NaN/±Infinity→null`、U+2028/U+2029 与 CJK/emoji 原样、控制字符 `\u0001`；`serde_json 1.0.157` 反例仍在档。RawValue 读侧透传 + JS 兼容序列化器写新行/合并/compaction 方案可实施；§2.11 新增 `bt.tick_cache.json_serialization`，§7 测试 4/5/5b/9 与验收门槛同步。 |
+| **B2** | **闭合** | 独立逐值复测 L568-586：`dbWriteMaxAttempts` `'3'→3`、`'2'→2`、`true→1`、`null/false/0/-1/1.5/3.5/'abc'/''/[]/undefined→4`；`dbWriteRetryBaseMs` `'250'→250`、`true→1`、`null/false/0/''/[]→0`、`-1/'abc'/undefined→500`、`1.5→1.5`、`3.5→3.5`；`signalUpdateConcurrency` `'4'→4`、`true→1`、其余非法→8。源码 `_dbWriteMaxAttempts` 总尝试次数语义一致；新增 `opts_coercion` fixture 与测试 19。 |
+| **B3** | **闭合** | 对照 `BacktestEngine.js` L1488-1515 / L1593-1617：frozen entry 校验确为 `len===2 ∧ entry[1] 真值 object`，不校验 `entry[0]`（L265）；`absorb` 为严格 `<` 比较、Map 首次插入序不改序（L227-228）；`entries` 按 `_platforms` 块拼接、`platformCounts` 键序=`_platforms` 序（L249-254）；空窗口写空 sidecar、裁剪后置；`bt.tick_cache.sidecars` 已加对应断言。TC-OQ-7 对 `entry[0]` 非字符串键给出默认与边界说明。 |
+| **B4** | **闭合** | 对照 `ExperimentHourlyStatsService.js` L287-322、L345-351、L1057-1067：`experimentInfo` 精确为 `tradingMode`（非 `trading_mode`）、`windowSource` 非有限=`'missing'`、`platforms` 覆盖为 `PLATFORMS` 过滤序；dirty 分支 `summary` 用 `expandPlatforms` 结果；平台集取自 `tokensByHour`（有效 `discovered_at`，缺省 `fourmeme`）；错误文案带回 `（res.error.message）`；30 满页截断含恰 30000 行；refresh `'1'|'true'`；路由成功/失败形状一致。 |
+| **B5** | **闭合** | L1152/L1156 明确 planner `case:<lower>` ≠ 缓存目录 `case-<lower>`；仅窗口 key 逐字相同；`src:<id>` ≠ 目录 `<id>`；与 `backtest-parallel-plan.cjs` L38、`BacktestEngine.js` L229 及单测 A4 分别断言一致。 |
+| **B6** | **闭合** | 逐项对照 `BacktestEngine.js` L4734-4774（`_bufferSignalUpdate` 关闭时 no-op）、L3156-3165/L4243-4251/L4586-4593（`tradeSignal.save()` 三类错误文案）、L4717-4721（`trade.save()`）、`ExperimentDataService.js` L30/L693/L717（独立 Logger `experimentId:'data-service'`、`保存代币失败:`/`更新代币状态失败:` 吞错返回 false）、`AbstractTradingEngine.js` L1600-1638（snapshot 直写真实时钟、ERROR `创建投资组合快照失败`、info `投资组合快照已创建`）。L757-766 与源码一致；新增 `bt.write_buffer.disabled_paths`、测试 28b、`WB-OQ-6` 默认照 JS。 |
+| **B7** | **闭合** | 对照 `main.js` L96-223、`AbstractTradingEngine.js` L302-322、`BacktestEngine.js` L2465-2537：退出码三态准确（启动/锁拒绝非 0；回放错误内部 catch 不外抛、终态 failed、无 stats、JS 退出 0，runner 靠 ERROR/无统计行判败；成功 0）；CLI 统一 `richer-cli backtest -e <id> --force`（`--experiment-id` 等价，弃 `--experiment`），L1341 锁读 OS cmdline 与 `experiment-instance-lock.js` L28-113 一致；新增 §5.4.3 #1 验收与 §7 门槛。 |
+| **B8** | **闭合** | 全部查询重试点改为“最多尝试 3 次=1 初试+2 重试（2 次 sleep 1000ms）”：§2.4 L407/413/419/421/424、§2.2.4 L235、§2.2.5 L280、§4.3 L1065；核对 `PROBE_ATTEMPTS=PAGE_ATTEMPTS=GRAD_ATTEMPTS=3` 循环与 sleep 位置一致；全文无残留“重试 3 次”旧表述（仅说明性否定句）；`probe_shapes` 增加调用次数=3/sleep=2 断言。 |
+| **B9** | **闭合（Lead 默认已落文）** | §4.0 L815-830：固定 `TZ=UTC`、fixture 只带偏移时间、无偏移按 UTC；数字/locale 以 `richer-core::jsnum` 为语义源；`localeCompare` 仅两处终极 tie、fixture 小写 UUID、Rust 固定码点/UTF-8 字节序、禁 runtime locale（本机 default/en-US/zh-CN 探针与其一致，非 UUID 须录 oracle）；DB 分页确定序 `(created_at ASC, id ASC)` 与 JS 现行缺 id tie 的 divergence 登记、fixture 无跨页同刻；ST-OQ-5 双复刻 1e-8/1e-11 + 对账 1e-9 throw、测试 34 固化分歧、删除“必须二选一”阻塞；§4.1.1/§4.2.4/§4.8/§7 同步；新增测试 36/37b 与 §7 验收门槛。 |
+| **B10** | **闭合（文件已签；companion 已入库交叉引用）** | §0.1 L14-39 写明本文为 TickCache/WriteBuffer/Stats/sidecar/runner 权威，`backtest-engine.md` 只负责引擎本体；切片映射 S1–S4→M2-T2、W1–W3/ST1–ST3→M2-T7、HR1/HR2→M6、R1–R5→M2-T8/T9。核对 `backtest-engine.md`（commit `7f998320`，535+/379-）：总述/§1.2/§3.4/§5.3/§5.4 已改为引用本文并声明不重复定义，与 §0.1 一致；跨引用已入库，无残余过程项。 |
+| **B11** | **闭合** | §2.2.4 A L223-257 逐条核对 `_loadTokenMetadataFromEvents`（L1461-1627）：`_canUseMetaSidecar` 条件、平台并行/结果 `_platforms` 序、`absorb` 严格 `<`/Map 首次序、查询列/闭区间/无 ORDER BY/最多 3 次、`runLimited` 每平台 ≤2 并发 + 左右 `Promise.all`、count 对账/失配/≤1s 叶子、九键 `tokenMetaFromCreatePayload` 键序与 FLAP/GANG 常量（实测均 1e9）、`launchPriceBnb` 仅 number、`createdAtSec` NaN/sidecar null、同地址跨平台覆盖与 entries 保留、platformCounts 补 0、空窗口 warn、写后 `_tokenAddressFilter` 裁剪。§2.2.5 A L273-301 核对 `_loadGraduationEvents` L2554-2664：批 50/并发 5/工表 case_events + collection_id/wss_events、重试 3 次、`blockTimeMs || block_time`、`!tsMs` 跳过 WARN、闭区间过滤、`fundsBnb Number||null`（0/NaN/空串→null，负保留）、`quoteToken ?? null`、稳定 sort、sidecar 键序、失败传播、frozen 校验缺 scopeKey 与读回字段/稳定排序/日志。`bt.tick_cache.sidecars` 覆盖对应场景与字节断言。 |
+
+### 8.2 非阻断勘误复验
+
+- 第 1（互斥位置拆分）、2（锚回缩例 60→30）、3（合成行原文+sha，已复算吻合）、4（单测 F 成功写入 2 次/总调用 3 次）、5（graduation 不校验 scopeKey quirk）、6（Hourly refresh 真值/meta 文案/30 满页/平台集/clamp）、7（SIGTERM 默认逐字对标 JS）、8（Logger 同 inode 跳过 echo quirk）、9（锁读 OS cmdline 与跨引擎 argv 含 id）、10（HR1/HR2 命名与 Hourly 行数 490）、11（空 gzip 20 字节标 JS oracle）均已落到正文，核对一致。
+- 第 12（parseFloat vs Number NaN 边界）已补 §4.1.2 L895 与 fixture L1093：`'0.5abc'` → parseFloat 0.5 / Number NaN、`'abc'` → 两者 NaN 正确；但同段的“`totalBNBReceived += NaN` 变 NaN”表述过度一般化：若仅 `input_amount='abc'` 而 `output_amount` 合法，官方 `remainingToSell=NaN` 使 while 不执行，而 `totalBNBReceived += outputAmount` 仍为非 NaN；只有 `output_amount` 也非数值时才变 NaN。属文案精度问题，不影响两算子分歧与 fixture 指引（建议 fixture 分开录 input 非法/output 合法 与 output 非法两例）。
+
+### 8.3 剩余非阻断项（建议 v2.1 / 开工前顺手处理，不阻塞放行）
+
+1. **B1 “既有缓存/行”透传范围的措辞**（§2.2.1 L171/L173）：建议明确写成“仅已落盘缓存文件（base/delta/sidecar）的原始行文本可 RawValue 原样透传；从 PostgREST/DB **新拉取**的行即使 HTTP 响应是原始 JSON 文本，也必须先解码为值再按 JS `JSON.stringify` 兼容规则重写（不得透传 DB 侧数字文本，如 PostgreSQL 指数 `e-06`/scale 差异）”。现 L172 的“新写缓存必须与 JS JSON.stringify 逐字节兼容”与 L173 已给出硬规则，但 L171 的“缓存/行”与 L173“而非原始 JSON 文本”易被实现者理解为 DB 原始文本可直通；补一句 + 一个 PostgREST 风格输入（如 `4.4013061271390045e-06`）规范化 fixture 即可完全固化。
+2. **JS 转义十六进制大小写**：Node `JSON.stringify` 对控制字符输出小写 `\u001f`/`\u000b`；spec L172 只写 `\uXXXX`。建议补“小写 hex”并在 `json_serialization` fixture 加 `\u001f` 用例。
+3. **§3.1 L581 表 `1.5 / 3.5` 的 retryBase 列写“—”，实测为 1.5 / 3.5**（`Number.isFinite && >=0` 接受）；若 fixture 不测该两值可改为“1.5 / 3.5”避免歧义。
+4. **§4.1.4 L887 仍写“tradesData 按 `created_at` 升序分页”**：应与 §4.0 #4 对齐写成“严格对拍默认按 `(created_at ASC, id ASC)`；JS 现行缺 id tie 为已登记 divergence”。
+5. **§4.3 L1062 括号“（窗口 clamp 若已发生则为 true）”**：clamp 后 `windowEnd = windowStart + 45d > windowStart`，不会再进 dirty 分支，dirty 分支返回的 `warnings.windowClamped` 恒 false；建议删/改写该括号。
+6. **TC-OQ-7 对象键引用语义**：JS 每 entry 新对象作 Map 键按引用相等（两结构相同对象不合并），Rust 若用 Raw JSON 文本或 `Value` 值相等作键会把它们合并。建议 fixture 明确仅覆盖原始标量/单对象场景，或规定每 entry 分配唯一键槽位以逐位复刻引用语义。
+7. **B9 ST-OQ-4 真实 182 A/B 残余风险（已登记）**：Rust 确定序 `(created_at,id)` 与 JS 现行无 id tie 在跨页同刻行上可能取数集合不同（单页同刻由内存三级 comparator 吸收）；单任务 A/B 若遇 >1000 行且同刻跨页需按 divergence 说明复跑/登记，非 spec 缺口。
+8. **companion `backtest-engine.md` 交叉引用已随 `7f998320` 入库**（原过程项解除）。
+9. **ST-OQ-10 外部前置**：ST1/ST2 依赖 `richer-core::jsnum` 修复状态，仍待 Lead/QA 在验收前确认（spec 已标风险，非本文可解）。
+
+### 8.4 放行判断
+
+- B1–B11 全部按预审要求闭合：B1 样本 payload sha、合成字节/sha 与 JS 序列化规则独立复算一致且实现路径可落地；B9 Lead 默认口径（UTC / 确定性排序 / locale 固定 + 两套尘阈值固化）已写入且与实测一致；B10 权威边界与切片映射已在本文与 companion 同时落文；B11 sidecar 正常模式推导规则完整且逐分支与源码吻合；12 项非阻断勘误 11 项完全闭合、第 12 项仅剩一处 NaN 文案精度问题。
+- 剩余 8 条均为**非阻断**（措辞精化、表注、一处文案、边界 quirk、外部依赖前置），不影响切片开工与 fixture 录制，可在 M2 实施前顺手修订或作为实施注意事项；companion 已入库（`7f998320`）。
+- **v2 复验最终结论：PASS**（无剩余阻断；原 §7 的 NEEDS-FIX 结论由本节替代）。
