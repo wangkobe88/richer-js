@@ -21,7 +21,7 @@ use richer_fa::util::{
 };
 use richer_fa::{
     FaConfig, FaError, FaLogger, FaTick, FactorAggregator, FactorMap, FactorValue, FlapFitTick,
-    ProcessOptions, SharedFaState, TokenInfo, T4A_KEYS,
+    ProcessOptions, SharedFaState, TokenInfo, T4A_KEYS, T4B_KEYS,
 };
 use serde_json::{Map, Value};
 
@@ -101,6 +101,7 @@ struct Harness {
     default_config: FaConfig,
     default_clock: i64,
     tmp_dir: TempDir,
+    slice: String,
     expect: Map<String, Value>,
     events: Vec<Value>,
 }
@@ -224,6 +225,11 @@ impl Harness {
             .and_then(|c| c.get("nowMs"))
             .and_then(|v| value_to_opt_i64(Some(v)))
             .unwrap_or(0);
+        let slice = def
+            .get("slice")
+            .and_then(|v| v.as_str())
+            .unwrap_or("M1-T4a")
+            .to_string();
         let mut h = Harness {
             shared,
             instances: IndexMap::new(),
@@ -231,6 +237,7 @@ impl Harness {
             default_config: default_config.clone(),
             default_clock,
             tmp_dir,
+            slice,
             expect: Map::new(),
             events: Vec::new(),
         };
@@ -722,7 +729,45 @@ impl Harness {
                 let keys = rec.fa.get_factor_keys(now);
                 let mut sorted: Vec<String> = keys.into_iter().collect();
                 sorted.sort();
-                let expected_sorted = if sorted.len() >= T4A_KEYS.len() {
+                let is_full = sorted.len() > richer_fa::GRADUAL_KEYS.len();
+                if self.slice == "M1-T4b" {
+                    if is_full {
+                        let set: IndexSet<&str> = sorted.iter().map(|s| s.as_str()).collect();
+                        for k in T4A_KEYS.iter().chain(T4B_KEYS.iter()).chain(richer_fa::GRADUAL_KEYS.iter()) {
+                            if !set.contains(k) {
+                                return Err(HarnessError::error(format!(
+                                    "[harness] getFactorKeys 缺键 {}",
+                                    k
+                                )));
+                            }
+                        }
+                        let mut union: Vec<String> = T4A_KEYS
+                            .iter()
+                            .chain(T4B_KEYS.iter())
+                            .chain(richer_fa::GRADUAL_KEYS.iter())
+                            .map(|s| (*s).to_string())
+                            .collect();
+                        union.sort();
+                        if sorted != union {
+                            return Err(HarnessError::error(format!(
+                                "[harness] T4b getFactorKeys 键集应恰为 143 键 (实际 {})",
+                                sorted.len()
+                            )));
+                        }
+                        let mut m = Map::new();
+                        m.insert(
+                            "$jsSet".to_string(),
+                            Value::Array(union.into_iter().map(Value::String).collect()),
+                        );
+                        return Ok(Value::Object(m));
+                    }
+                    if sorted.len() != 23 {
+                        return Err(HarnessError::error(format!(
+                            "[harness] getFactorKeys 非全量路径键数异常: {}",
+                            sorted.len()
+                        )));
+                    }
+                } else if is_full {
                     let set: IndexSet<&str> = sorted.iter().map(|s| s.as_str()).collect();
                     for k in T4A_KEYS {
                         if !set.contains(k) {
@@ -746,31 +791,17 @@ impl Harness {
                         .map(|s| (*s).to_string())
                         .collect();
                     union.sort();
-                    if sorted != union {
-                        return Err(HarnessError::error(format!(
-                            "[harness] T4a getFactorKeys 键集应恰为 61 键 (实际 {})",
-                            sorted.len()
-                        )));
-                    }
-                    union
-                } else {
-                    if sorted.len() != 23 {
-                        return Err(HarnessError::error(format!(
-                            "[harness] getFactorKeys 非全量路径键数异常: {}",
-                            sorted.len()
-                        )));
-                    }
-                    sorted
-                };
+                    sorted = union;
+                } else if sorted.len() != 23 {
+                    return Err(HarnessError::error(format!(
+                        "[harness] getFactorKeys 非全量路径键数异常: {}",
+                        sorted.len()
+                    )));
+                }
                 let mut m = Map::new();
                 m.insert(
                     "$jsSet".to_string(),
-                    Value::Array(
-                        expected_sorted
-                            .into_iter()
-                            .map(Value::String)
-                            .collect(),
-                    ),
+                    Value::Array(sorted.into_iter().map(Value::String).collect()),
                 );
                 Ok(Value::Object(m))
             }

@@ -100,9 +100,10 @@ impl FactorAggregator {
             logger,
             events,
             ignore_launch_price_bnb,
+            substantial_tick_bnb,
             ..
         } = self;
-        let shared_guard = crate::lock_shared(shared);
+        let mut shared_guard = crate::lock_shared(shared);
 
         stats.ticks_processed += 1;
         let wallet_addr = tick_wallet_addr(tick);
@@ -132,6 +133,9 @@ impl FactorAggregator {
         let price_bnb = tick.price_bnb;
         let token_amount = tick.token_amount;
         let block_number = tick.block_number;
+
+        // Step 11: block gap ring / last block gap (T4b, JS L2505–2515).
+        crate::gaps::block_gap_ring_update(state, block_number);
 
         // Step 12: implied BNB/USD + funds/offers (raw > 0 guards).
         if let Some(usd) = tick.price_usd {
@@ -219,6 +223,18 @@ impl FactorAggregator {
                 lv.buy += bnb_amount;
             } else {
                 lv.sell += bnb_amount;
+            }
+        }
+
+        // Step 19: router buy accumulators (T4b, JS L2600–2609).
+        if is_buy {
+            if let Some(tr) = js_truthy_str(tick.trader_address.as_ref()) {
+                if richer_core::fa_shared_constants::is_aggregator_router_addr(tr) {
+                    state.total_router_buy_bnb += bnb_amount;
+                    if richer_core::fa_shared_constants::is_gmgn_router_addr(tr) {
+                        state.gmgn_router_buy_bnb += bnb_amount;
+                    }
+                }
             }
         }
 
@@ -370,7 +386,12 @@ impl FactorAggregator {
                 }
             }
 
-            // Step 34.2: traded-block closing-price chain.
+            // Step 34.1a: reliable-price trend push (T4b, JS L2861).
+            crate::momentum::push_rel_price_trend(state, ts, price_bnb, block_number);
+            // Step 34.1b: T4g _updateDipState hook slot (no-op in T4b).
+            crate::momentum::update_dip_state_hook(state, ts, price_bnb);
+
+            // Step 34.2: traded-block closing-price chain (T4a, unchanged).
             let last_same = state
                 ._traded_block_prices
                 .last()
@@ -399,13 +420,69 @@ impl FactorAggregator {
                 traded_block_chains_by_token
                     .insert(token_address.clone(), state._traded_block_prices.clone());
             }
+
+            // Step 34.2b–d: max5s/max10s latches + relPriceTrend prune.
+            state._max5s_rise_pct =
+                crate::momentum::max5s_rise_of_last(&state._rel_price_trend, state._max5s_rise_pct);
+            state._max10s_drop_pct =
+                crate::momentum::max10s_drop_of(&state._rel_price_trend, state._max10s_drop_pct);
+            crate::momentum::prune_rel_price_trend_at(state, ts);
+            // Step 34.2e: T4c trend callback hook slot (no-op in T4b; must stay after prune).
+
+            // Step 34.8: block closing-price / rise-drop chain (T4b, JS L3029–3087).
+            crate::block_window::update_block_chain(state, ts, price_bnb, block_number);
         }
 
-        // Step 41: lastTickAt with Math.max anti-rollback.
+        // Step 36: recent-ticks sliding window push + prune (JS L3100–3102).
+        {
+            use richer_core::jsnum;
+            use serde_json::{Map, Value};
+            let mut tk = Map::new();
+            tk.insert("ts".to_string(), jsnum::encode_number(ts as f64));
+            tk.insert("isBuy".to_string(), Value::Bool(is_buy));
+            tk.insert("bnb".to_string(), jsnum::encode_number(bnb_amount));
+            tk.insert("priceBnb".to_string(), jsnum::encode_number(price_bnb));
+            tk.insert("priceReliable".to_string(), Value::Bool(price_reliable));
+            tk.insert(
+                "blockNumber".to_string(),
+                match block_number {
+                    Some(b) => Value::Number(b.into()),
+                    None => Value::Null,
+                },
+            );
+            state._recent_ticks.push(Value::Object(tk));
+            state.prune_recent_ticks_at(ts);
+        }
+
+        // Step 39: quiet state machine (T4b, JS L3126–3153).
+        crate::quiet_burst::quiet_state_update(
+            state,
+            ts,
+            price_bnb,
+            price_reliable,
+            is_buy,
+            bnb_amount,
+            fp,
+        );
+
+        // Step 40: burst wave state machine (T4b, JS L3155–3174).
+        crate::quiet_burst::burst_state_update(state, ts, is_buy, bnb_amount);
+
+        // Step 41: lastTickAt with Math.max anti-rollback + tick-gap stats.
+        let prev_tick_at = state.last_tick_at;
         state.last_tick_at = match state.last_tick_at {
             None => Some(ts),
             Some(prev) => Some(js_max_i64(prev, ts)),
         };
+        crate::gaps::update_tick_gaps(state, ts, prev_tick_at);
+
+        // Step 42: substantial-tick watermark (JS L3206–3220).
+        crate::gaps::update_substantial_watermark(
+            state,
+            ts,
+            bnb_amount,
+            *substantial_tick_bnb,
+        );
 
         // Step 43: factor build/emit.
         let mut factors = None;
@@ -416,10 +493,11 @@ impl FactorAggregator {
                 fp,
                 pre_filter,
                 pre_filter_skipped,
-                &shared_guard,
+                &mut *shared_guard,
                 lifetime_volumes,
                 grad_funds_thresholds,
                 *ignore_launch_price_bnb,
+                None,
             );
             if let Some(fmap) = built {
                 stats.factors_emitted += 1;

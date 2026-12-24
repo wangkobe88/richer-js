@@ -3,7 +3,7 @@
 use crate::config::FactorParams;
 use crate::shared::SharedFaState;
 use crate::state::TokenState;
-use crate::types::{FaTick, FactorMap, ProcessOptions, WashDir};
+use crate::types::{FaTick, FactorMap, FirstBigBuyer, ProcessOptions, WalletEvent, WashDir};
 use crate::util::{js_max_zero, js_truthy_str};
 use crate::FactorAggregator;
 
@@ -35,12 +35,33 @@ pub(crate) fn apply_wallet_aggregation(
     state: &mut TokenState,
     tick: &FaTick,
     vars: WalletVars,
-    _fp: &FactorParams,
+    fp: &FactorParams,
     shared: &SharedFaState,
 ) {
     let wallet_addr = tick_wallet_addr(tick);
     let _ = vars.block_number;
     let _ = vars.smart_bot_eligible;
+
+    // T225 quietExit snapshot raw ring write (JS L3766–3772): wallet-truth ring
+    // consumed by `_snapshotQuietExit`; exact JS placement is the wallet segment.
+    if let (Some(w), ts) = (wallet_addr.as_deref(), tick.timestamp.unwrap_or(0)) {
+        if vars.bnb_amount > 0.0 {
+            state._wallet_events.push(WalletEvent {
+                ts: ts as f64,
+                w: Some(w.to_string()),
+                buy: vars.is_buy,
+                bnb: vars.bnb_amount,
+            });
+            let cut = ts as f64 - fp.quiet_exit_active_win_ms;
+            let mut i = 0usize;
+            while i < state._wallet_events.len() && state._wallet_events[i].ts < cut {
+                i += 1;
+            }
+            if i > 0 {
+                state._wallet_events.drain(0..i);
+            }
+        }
+    }
 
     // Step 7: dev self-buy in creation tx.
     if vars.is_buy {
@@ -95,6 +116,18 @@ pub(crate) fn apply_wallet_aggregation(
             } else if prev > d && cur <= d {
                 state.holder_count_ex_dust -= 1;
             }
+
+            // T214 first-big-buyer latch (JS L3879–3881): write-once per token in
+            // the wallet segment (walletAddr && tokenAmount > 0 && isBuy).
+            if vars.is_buy
+                && state._first_big_buyer.is_none()
+                && vars.bnb_amount >= fp.first_big_buyer_min_bnb
+            {
+                state._first_big_buyer = Some(FirstBigBuyer {
+                    wallet: wallet_addr.clone(),
+                    tokens: vars.token_amount,
+                });
+            }
         }
 
         // Step 14: K group (independent of tokenAmount).
@@ -123,6 +156,20 @@ pub(crate) fn apply_wallet_aggregation(
             }
         }
     }
+
+    // T4b activity ring write points (JS L4081–4128; spec §5.10): _activityEvents,
+    // _blkFlow, _actBlockTs, _walletFirstSeenTs, _pruneActivityEvents.
+    let ts = tick.timestamp.unwrap_or(0);
+    crate::activity::write_activity_wallet_segment(
+        state,
+        tick,
+        vars.is_buy,
+        vars.bnb_amount,
+        vars.block_number,
+        ts,
+        wallet_addr.as_deref(),
+        fp,
+    );
 
     // Step 18: circulating token scalar (JS L4141, T4a scalar write point).
     state._circ_tokens += if vars.is_buy {
@@ -168,7 +215,7 @@ impl crate::FactorAggregator {
             ignore_launch_price_bnb,
             ..
         } = self;
-        let shared_guard = crate::lock_shared(shared);
+        let mut shared_guard = crate::lock_shared(shared);
         let state = match states.get_mut(&token_address) {
             Some(s) => s,
             None => {
@@ -210,10 +257,11 @@ impl crate::FactorAggregator {
                 fp,
                 pre_filter,
                 pre_filter_skipped,
-                &shared_guard,
+                &mut *shared_guard,
                 lifetime_volumes,
                 grad_funds_thresholds,
                 *ignore_launch_price_bnb,
+                None,
             );
             if let Some(fmap) = built {
                 stats.factors_emitted += 1;

@@ -361,17 +361,18 @@ impl FactorAggregator {
             ..
         } = self;
         let state = states.get_mut(token)?;
-        let shared_guard = crate::lock_shared(shared);
+        let mut shared_guard = crate::lock_shared(shared);
         build_factor_map_inner(
             state,
             now_ms,
             fp,
             pre_filter,
             pre_filter_skipped,
-            &shared_guard,
+            &mut *shared_guard,
             lifetime_volumes,
             grad_funds_thresholds,
             *ignore_launch_price_bnb,
+            None,
         )
     }
 
@@ -404,17 +405,18 @@ impl FactorAggregator {
             ..
         } = self;
         let mut probe = TokenState::new("__FACTOR_KEY_PROBE__".to_string(), now_ms);
-        let shared_guard = crate::lock_shared(shared);
+        let mut shared_guard = crate::lock_shared(shared);
         let factors = build_factor_map_inner(
             &mut probe,
             now_ms,
             fp,
             pre_filter,
             pre_filter_skipped,
-            &shared_guard,
+            &mut *shared_guard,
             lifetime_volumes,
             grad_funds_thresholds,
             *ignore_launch_price_bnb,
+            None,
         );
         merge_gradual_keys(factors.as_ref())
     }
@@ -588,6 +590,12 @@ impl FactorAggregator {
     pub fn prune_recent_ticks(&mut self, token: &str, now_ms: i64) {
         if let Some(state) = self.states.get_mut(token) {
             state.prune_recent_ticks_at(now_ms);
+        }
+    }
+
+    pub fn prune_rel_price_trend(&mut self, token: &str, now_ms: i64) {
+        if let Some(state) = self.states.get_mut(token) {
+            crate::momentum::prune_rel_price_trend_at(state, now_ms);
         }
     }
 

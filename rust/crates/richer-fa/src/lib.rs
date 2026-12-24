@@ -6,15 +6,23 @@
 //! Dependencies: only `richer-core` (jsnum / launch_price) + serde/serde_json
 //! + indexmap. Zero DB, zero network, no system clock reads.
 
+pub mod activity;
+pub mod block_window;
 pub mod config;
 pub mod encode;
 pub mod factor_map;
 pub mod flap_p0;
+pub mod flow;
+pub mod gaps;
 pub mod lifecycle;
+pub mod momentum;
+pub mod price_back;
+pub mod quiet_burst;
 pub mod prefilter;
 pub mod process_tick;
 pub mod shared;
 pub mod state;
+pub mod t4b_factors;
 pub mod types;
 pub mod util;
 pub mod wallet;
@@ -30,7 +38,7 @@ pub use state::TokenState;
 pub use types::{
     EventTick, FactorsUpdatedEvent, FactorMap, FactorValue, FaError, FaTick, FlapFitTick,
     LifetimeVolume, ProcessOptions, ProcessResult, Stats, TokenInfo, TradedBlockPrice, WashDir,
-    GRADUAL_KEYS, T4A_KEYS,
+    GRADUAL_KEYS, T4A_KEYS, T4B_KEYS,
 };
 
 /// Logger sink for P0-cache warnings (JS `logger.warn`).
@@ -200,5 +208,30 @@ impl FactorAggregator {
         groups: Option<Vec<(String, String)>>,
     ) -> Option<IndexMap<String, String>> {
         lock_shared(&self.shared).set_famous_behavior_groups_for_test(groups)
+    }
+
+    /// JS static `markCheatGateEvaluated(tokenAddress, vsLaunchPct)` bound to
+    /// this instance's module-level shared anchor map.
+    pub fn mark_cheat_gate_evaluated(
+        &self,
+        token_address: Option<&str>,
+        vs_launch_pct: f64,
+    ) -> bool {
+        lock_shared(&self.shared).mark_cheat_gate_evaluated(token_address, vs_launch_pct)
+    }
+
+    /// JS static `getCheatGatePriceAnchor(tokenAddress)`.
+    pub fn get_cheat_gate_price_anchor(
+        &self,
+        token_address: Option<&str>,
+    ) -> Option<crate::types::CheatGatePriceAnchor> {
+        lock_shared(&self.shared)
+            .get_cheat_gate_price_anchor(token_address)
+            .cloned()
+    }
+
+    /// JS static `clearCheatGatePriceAnchor(tokenAddress)`.
+    pub fn clear_cheat_gate_price_anchor(&self, token_address: Option<&str>) -> bool {
+        lock_shared(&self.shared).clear_cheat_gate_price_anchor(token_address)
     }
 }

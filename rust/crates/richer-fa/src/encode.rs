@@ -6,7 +6,10 @@ use richer_core::jsnum::{self, decode_value, encode_number, to_number_value, JsV
 use serde_json::{Map, Value};
 
 use crate::state::TokenState;
-use crate::types::{FlapFitTick, TradedBlockPrice, WashDir};
+use crate::types::{
+    BlockFlow, FirstBigBuyer, FlapFitTick, PositionSeed, QuietExitSnap,
+    TradedBlockPrice, WalletEvent, WashDir,
+};
 use crate::util::{
     decode_map_entries, decode_string_set, value_is_js_undefined, value_is_nullish, value_truthy,
 };
@@ -92,6 +95,48 @@ pub const EXTRA_STATE_FIELDS: &[&str] = &[
     "_activityEvents",
     "_bundleEvents",
     "_blockBuyAgg",
+    // T4b fields (spec §8.1)
+    "_blockGapRing",
+    "_blockGapLast",
+    "_lastTickGapBlocks",
+    "_maxTickGapSec",
+    "_maxTickGapAfter20TradesSec",
+    "_lastLongTickGapEndAt",
+    "_lastTickGapSec",
+    "lastSubstantialTickAt",
+    "_quietSpanMs",
+    "_quietSurgeStartTs",
+    "_quietSurgeBuyBnb",
+    "_quietSurgeSellBnb",
+    "_quietExitPriceBnb",
+    "_quietExitSnap",
+    "_burstStallMs",
+    "_burstWaveStartTs",
+    "_burstWaveBuyBnb",
+    "_burstWaveSellBnb",
+    "_burstWaveBuyN",
+    "_blkFlow",
+    "_blkFlowMax",
+    "_actBlockTs",
+    "_walletFirstSeenTs",
+    "_relPriceTrend",
+    "_relPriceTrendLastPruned",
+    "_max5sRisePct",
+    "_max10sDropPct",
+    "_curBlock",
+    "_curBlockClose",
+    "_curBlockHigh",
+    "_prevBlockClose",
+    "_maxBlockDropPct",
+    "_maxBlockRisePct",
+    "_blockRiseRing",
+    "_blockCloseRing",
+    "totalRouterBuyBnb",
+    "gmgnRouterBuyBnb",
+    "_walletEvents",
+    "_firstBigBuyer",
+    "_positions",
+    "_lastPositionKey",
 ];
 
 pub fn is_allowed_state_field(field: &str) -> bool {
@@ -185,6 +230,177 @@ fn traded_block_json(arr: &[TradedBlockPrice]) -> Value {
 
 fn fit_ticks_json(arr: &[FlapFitTick]) -> Value {
     Value::Array(arr.iter().map(|t| t.to_json_encoded()).collect())
+}
+
+fn opt_f64_json(v: Option<f64>) -> Value {
+    match v {
+        Some(x) => encode_number(x),
+        None => Value::Null,
+    }
+}
+
+fn f64_list_json(xs: &[f64]) -> Value {
+    Value::Array(xs.iter().map(|x| encode_number(*x)).collect())
+}
+
+fn blk_flow_json(map: &IndexMap<i64, BlockFlow>) -> Value {
+    let mut m = Map::new();
+    m.insert(
+        "$jsMap".to_string(),
+        Value::Array(
+            map.iter()
+                .map(|(k, v)| {
+                    let mut obj = Map::new();
+                    obj.insert("b".to_string(), encode_number(v.b));
+                    obj.insert("s".to_string(), encode_number(v.s));
+                    Value::Array(vec![Value::Number((*k).into()), Value::Object(obj)])
+                })
+                .collect(),
+        ),
+    );
+    Value::Object(m)
+}
+
+fn act_block_ts_json(map: &Option<IndexMap<i64, i64>>) -> Value {
+    match map {
+        None => Value::Null,
+        Some(m) => {
+            let mut out = Map::new();
+            out.insert(
+                "$jsMap".to_string(),
+                Value::Array(
+                    m.iter()
+                        .map(|(k, v)| {
+                            Value::Array(vec![
+                                Value::Number((*k).into()),
+                                Value::Number((*v).into()),
+                            ])
+                        })
+                        .collect(),
+                ),
+            );
+            Value::Object(out)
+        }
+    }
+}
+
+fn i64_string_map_json(map: &IndexMap<String, i64>) -> Value {
+    let mut m = Map::new();
+    m.insert(
+        "$jsMap".to_string(),
+        Value::Array(
+            map.iter()
+                .map(|(k, v)| {
+                    Value::Array(vec![
+                        Value::String(k.clone()),
+                        Value::Number((*v).into()),
+                    ])
+                })
+                .collect(),
+        ),
+    );
+    Value::Object(m)
+}
+
+fn positions_json(map: &IndexMap<String, PositionSeed>) -> Value {
+    let mut m = Map::new();
+    m.insert(
+        "$jsMap".to_string(),
+        Value::Array(
+            map.iter()
+                .map(|(k, v)| {
+                    Value::Array(vec![Value::String(k.clone()), v.to_encoded()])
+                })
+                .collect(),
+        ),
+    );
+    Value::Object(m)
+}
+
+fn wallet_events_json(evs: &[WalletEvent]) -> Value {
+    Value::Array(evs.iter().map(|e| e.to_encoded()).collect())
+}
+
+fn first_big_buyer_json(fb: &Option<FirstBigBuyer>) -> Value {
+    match fb {
+        Some(b) => b.to_encoded(),
+        None => Value::Null,
+    }
+}
+
+fn quiet_exit_snap_json(snap: &Option<QuietExitSnap>) -> Value {
+    match snap {
+        Some(s) => s.to_encoded(),
+        None => Value::Null,
+    }
+}
+
+fn raw_option_json(v: &Option<Value>) -> Value {
+    match v {
+        Some(x) => x.clone(),
+        None => Value::Null,
+    }
+}
+
+fn decode_i64_map_key(k: &Value) -> Option<i64> {
+    let x = decode_f64(k);
+    if x.is_finite() {
+        Some(x as i64)
+    } else {
+        None
+    }
+}
+
+fn decode_i64_keyed_map(v: &Value) -> Option<IndexMap<i64, i64>> {
+    let entries = decode_map_entries(v)?;
+    let mut out = IndexMap::new();
+    for (k, val) in entries {
+        let key = decode_i64_map_key(&k)?;
+        out.insert(key, decode_i64(&val));
+    }
+    Some(out)
+}
+
+fn decode_blk_flow(v: &Value) -> Option<IndexMap<i64, BlockFlow>> {
+    let entries = decode_map_entries(v)?;
+    let mut out = IndexMap::new();
+    for (k, val) in entries {
+        let key = decode_i64_map_key(&k)?;
+        let b = match val.get("b") {
+            Some(x) => decode_f64(x),
+            None => f64::NAN,
+        };
+        let s = match val.get("s") {
+            Some(x) => decode_f64(x),
+            None => f64::NAN,
+        };
+        out.insert(key, BlockFlow { b, s });
+    }
+    Some(out)
+}
+
+fn decode_positions(v: &Value) -> Option<IndexMap<String, PositionSeed>> {
+    let entries = decode_map_entries(v)?;
+    let mut out = IndexMap::new();
+    for (k, val) in entries {
+        let key = match k {
+            Value::String(s) => s,
+            other => jsnum::to_string_value(&decode_value(&other)),
+        };
+        out.insert(key, PositionSeed::from_encoded(&val));
+    }
+    Some(out)
+}
+
+fn decode_wallet_events(v: &Value) -> Option<Vec<WalletEvent>> {
+    let arr = v.as_array()?;
+    Some(arr.iter().map(WalletEvent::from_encoded).collect())
+}
+
+
+fn decode_f64_vec(v: &Value) -> Option<Vec<f64>> {
+    let arr = v.as_array()?;
+    Some(arr.iter().map(decode_f64).collect())
 }
 
 /// Encode a whitelisted state field to fixture JSON form.
@@ -307,6 +523,48 @@ pub fn encode_state_field(state: &TokenState, field: &str) -> Option<Value> {
             );
             Value::Object(m)
         }
+        // ── T4b fields ──
+        "_blockGapRing" => f64_list_json(&state._block_gap_ring),
+        "_blockGapLast" => opt_i64_json(state._block_gap_last),
+        "_lastTickGapBlocks" => opt_i64_json(state._last_tick_gap_blocks),
+        "_maxTickGapSec" => opt_f64_json(state._max_tick_gap_sec),
+        "_maxTickGapAfter20TradesSec" => opt_f64_json(state._max_tick_gap_after20_trades_sec),
+        "_lastLongTickGapEndAt" => opt_i64_json(state._last_long_tick_gap_end_at),
+        "_lastTickGapSec" => opt_f64_json(state._last_tick_gap_sec),
+        "lastSubstantialTickAt" => opt_i64_json(state.last_substantial_tick_at),
+        "_quietSpanMs" => encode_number(state._quiet_span_ms),
+        "_quietSurgeStartTs" => opt_i64_json(state._quiet_surge_start_ts),
+        "_quietSurgeBuyBnb" => encode_number(state._quiet_surge_buy_bnb),
+        "_quietSurgeSellBnb" => encode_number(state._quiet_surge_sell_bnb),
+        "_quietExitPriceBnb" => opt_f64_json(state._quiet_exit_price_bnb),
+        "_quietExitSnap" => quiet_exit_snap_json(&state._quiet_exit_snap),
+        "_burstStallMs" => encode_number(state._burst_stall_ms),
+        "_burstWaveStartTs" => opt_i64_json(state._burst_wave_start_ts),
+        "_burstWaveBuyBnb" => encode_number(state._burst_wave_buy_bnb),
+        "_burstWaveSellBnb" => encode_number(state._burst_wave_sell_bnb),
+        "_burstWaveBuyN" => Value::Number(state._burst_wave_buy_n.into()),
+        "_blkFlow" => blk_flow_json(&state._blk_flow),
+        "_blkFlowMax" => Value::Number(state._blk_flow_max.into()),
+        "_actBlockTs" => act_block_ts_json(&state._act_block_ts),
+        "_walletFirstSeenTs" => i64_string_map_json(&state._wallet_first_seen_ts),
+        "_relPriceTrend" => Value::Array(state._rel_price_trend.clone()),
+        "_relPriceTrendLastPruned" => raw_option_json(&state._rel_price_trend_last_pruned),
+        "_max5sRisePct" => encode_number(state._max5s_rise_pct),
+        "_max10sDropPct" => encode_number(state._max10s_drop_pct),
+        "_curBlock" => opt_i64_json(state._cur_block),
+        "_curBlockClose" => opt_f64_json(state._cur_block_close),
+        "_curBlockHigh" => opt_f64_json(state._cur_block_high),
+        "_prevBlockClose" => opt_f64_json(state._prev_block_close),
+        "_maxBlockDropPct" => opt_f64_json(state._max_block_drop_pct),
+        "_maxBlockRisePct" => opt_f64_json(state._max_block_rise_pct),
+        "_blockRiseRing" => Value::Array(state._block_rise_ring.clone()),
+        "_blockCloseRing" => f64_list_json(&state._block_close_ring),
+        "totalRouterBuyBnb" => encode_number(state.total_router_buy_bnb),
+        "gmgnRouterBuyBnb" => encode_number(state.gmgn_router_buy_bnb),
+        "_walletEvents" => wallet_events_json(&state._wallet_events),
+        "_firstBigBuyer" => first_big_buyer_json(&state._first_big_buyer),
+        "_positions" => positions_json(&state._positions),
+        "_lastPositionKey" => opt_str_json(&state._last_position_key),
         _ => return None,
     };
     Some(v)
@@ -589,6 +847,108 @@ pub fn patch_state_field(
         }
         "_blockBuyAgg" => {
             state._block_buy_agg = decode_map_entries(value).ok_or("bad _blockBuyAgg")?;
+        }
+        "_blockGapRing" => {
+            state._block_gap_ring = decode_f64_vec(value).ok_or("bad _blockGapRing")?;
+        }
+        "_blockGapLast" => state._block_gap_last = decode_opt_i64(value),
+        "_lastTickGapBlocks" => state._last_tick_gap_blocks = decode_opt_i64(value),
+        "_maxTickGapSec" => state._max_tick_gap_sec = decode_opt_f64(value),
+        "_maxTickGapAfter20TradesSec" => {
+            state._max_tick_gap_after20_trades_sec = decode_opt_f64(value)
+        }
+        "_lastLongTickGapEndAt" => state._last_long_tick_gap_end_at = decode_opt_i64(value),
+        "_lastTickGapSec" => state._last_tick_gap_sec = decode_opt_f64(value),
+        "lastSubstantialTickAt" => state.last_substantial_tick_at = decode_opt_i64(value),
+        "_quietSpanMs" => state._quiet_span_ms = decode_f64(value),
+        "_quietSurgeStartTs" => state._quiet_surge_start_ts = decode_opt_i64(value),
+        "_quietSurgeBuyBnb" => state._quiet_surge_buy_bnb = decode_f64(value),
+        "_quietSurgeSellBnb" => state._quiet_surge_sell_bnb = decode_f64(value),
+        "_quietExitPriceBnb" => state._quiet_exit_price_bnb = decode_opt_f64(value),
+        "_quietExitSnap" => {
+            state._quiet_exit_snap = if value_is_nullish(value) {
+                None
+            } else {
+                Some(QuietExitSnap::from_encoded(value))
+            };
+        }
+        "_burstStallMs" => state._burst_stall_ms = decode_f64(value),
+        "_burstWaveStartTs" => state._burst_wave_start_ts = decode_opt_i64(value),
+        "_burstWaveBuyBnb" => state._burst_wave_buy_bnb = decode_f64(value),
+        "_burstWaveSellBnb" => state._burst_wave_sell_bnb = decode_f64(value),
+        "_burstWaveBuyN" => state._burst_wave_buy_n = decode_i64(value),
+        "_blkFlow" => {
+            state._blk_flow = decode_blk_flow(value).ok_or("bad _blkFlow")?;
+        }
+        "_blkFlowMax" => state._blk_flow_max = decode_i64(value),
+        "_actBlockTs" => {
+            state._act_block_ts = if value_is_nullish(value) {
+                None
+            } else {
+                Some(decode_i64_keyed_map(value).ok_or("bad _actBlockTs")?)
+            };
+        }
+        "_walletFirstSeenTs" => {
+            let entries = decode_map_entries(value).ok_or("bad _walletFirstSeenTs")?;
+            let mut out = IndexMap::new();
+            for (k, val) in entries {
+                let key = match k {
+                    Value::String(s) => s,
+                    other => jsnum::to_string_value(&decode_value(&other)),
+                };
+                out.insert(key, decode_i64(&val));
+            }
+            state._wallet_first_seen_ts = out;
+        }
+        "_relPriceTrend" => {
+            state._rel_price_trend =
+                value.as_array().cloned().ok_or("bad _relPriceTrend")?;
+        }
+        "_relPriceTrendLastPruned" => {
+            state._rel_price_trend_last_pruned = if value_is_nullish(value) {
+                None
+            } else {
+                Some(value.clone())
+            };
+        }
+        "_max5sRisePct" => state._max5s_rise_pct = decode_f64(value),
+        "_max10sDropPct" => state._max10s_drop_pct = decode_f64(value),
+        "_curBlock" => state._cur_block = decode_opt_i64(value),
+        "_curBlockClose" => state._cur_block_close = decode_opt_f64(value),
+        "_curBlockHigh" => state._cur_block_high = decode_opt_f64(value),
+        "_prevBlockClose" => state._prev_block_close = decode_opt_f64(value),
+        "_maxBlockDropPct" => state._max_block_drop_pct = decode_opt_f64(value),
+        "_maxBlockRisePct" => state._max_block_rise_pct = decode_opt_f64(value),
+        "_blockRiseRing" => {
+            state._block_rise_ring =
+                value.as_array().cloned().ok_or("bad _blockRiseRing")?;
+        }
+        "_blockCloseRing" => {
+            state._block_close_ring =
+                decode_f64_vec(value).ok_or("bad _blockCloseRing")?;
+        }
+        "totalRouterBuyBnb" => state.total_router_buy_bnb = decode_f64(value),
+        "gmgnRouterBuyBnb" => state.gmgn_router_buy_bnb = decode_f64(value),
+        "_walletEvents" => {
+            state._wallet_events =
+                decode_wallet_events(value).ok_or("bad _walletEvents")?;
+        }
+        "_firstBigBuyer" => {
+            state._first_big_buyer = if value_is_nullish(value) {
+                None
+            } else {
+                Some(FirstBigBuyer::from_encoded(value))
+            };
+        }
+        "_positions" => {
+            state._positions = decode_positions(value).ok_or("bad _positions")?;
+        }
+        "_lastPositionKey" => {
+            state._last_position_key = if value_is_nullish(value) {
+                None
+            } else {
+                decode_opt_string(value)
+            };
         }
         _ => return Err(format!("[harness] patchTokenState 非白名单字段: {}", field)),
     }

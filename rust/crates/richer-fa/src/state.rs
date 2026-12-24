@@ -8,7 +8,10 @@ use richer_core::jsnum::JsValue;
 use serde_json::Value;
 
 use crate::config::FactorParams;
-use crate::types::{FlapFitTick, TradedBlockPrice, WashDir};
+use crate::types::{
+    BlockFlow, FirstBigBuyer, FlapFitTick, PositionSeed, QuietExitSnap, TradedBlockPrice,
+    WalletEvent, WashDir,
+};
 use crate::util::{value_to_number, value_to_opt_f64};
 
 
@@ -186,7 +189,7 @@ define_token_state! {
 
     _recent_ticks: Vec<Value> = Vec::new(),
     _activity_events: Vec<Value> = Vec::new(),
-    _blk_flow: IndexMap<i64, Value> = IndexMap::new(),
+    _blk_flow: IndexMap<i64, BlockFlow> = IndexMap::new(),
     _blk_flow_max: i64 = -1,
     _act_block_ts: Option<IndexMap<i64, i64>> = None,
     _wallet_first_seen_ts: IndexMap<String, i64> = IndexMap::new(),
@@ -236,7 +239,7 @@ define_token_state! {
     _launch_block_sell_wallets: IndexMap<i64, IndexSet<String>> = IndexMap::new(),
     _launch_block_buys: IndexMap<i64, IndexMap<String, f64>> = IndexMap::new(),
 
-    _positions: Vec<()> = Vec::new(),
+    _positions: IndexMap<String, PositionSeed> = IndexMap::new(),
     _last_position_key: Option<String> = None,
     _first_block_buyer_bnb: IndexMap<String, f64> = IndexMap::new(),
     _slam_ring: Option<Value> = None,
@@ -330,9 +333,9 @@ define_token_state! {
     _trend_pullback_n: i64 = 0,
     _trend_max_pullback_pct: f64 = 0.0,
     _quiet_exit_price_bnb: Option<f64> = None,
-    _first_big_buyer: Option<Value> = None,
-    _wallet_events: Vec<Value> = Vec::new(),
-    _quiet_exit_snap: Option<Value> = None,
+    _first_big_buyer: Option<FirstBigBuyer> = None,
+    _wallet_events: Vec<WalletEvent> = Vec::new(),
+    _quiet_exit_snap: Option<QuietExitSnap> = None,
     _last_chain_block: Option<i64> = None,
     _last_chain_log_idx: Option<i64> = None,
     _holder_events: Vec<Value> = Vec::new(),

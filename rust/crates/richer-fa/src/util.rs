@@ -1,6 +1,6 @@
 //! Small JS semantic helpers used across the T4a implementation.
 
-use richer_core::jsnum::{self, decode_value, to_number_value, truthy};
+use richer_core::jsnum::{self, decode_value, parse_float, to_fixed, to_number_value, truthy, JsValue};
 use serde_json::Value;
 
 /// JS truthiness for an f64 (`0`, `-0`, `NaN` are falsy).
@@ -243,5 +243,126 @@ pub fn decode_map_entries(v: &Value) -> Option<Vec<(Value, Value)>> {
             Some(out)
         }
         _ => None,
+    }
+}
+
+
+/// JS `Math.min(...xs)` over f64 inputs: NaN propagates, `-0` wins over `+0`,
+/// empty input yields `+Infinity`.
+pub fn js_math_min_values(xs: &[f64]) -> f64 {
+    let mut acc = f64::INFINITY;
+    for &x in xs {
+        if x.is_nan() {
+            return f64::NAN;
+        }
+        if x < acc || (x == 0.0 && acc == 0.0 && x.is_sign_negative()) {
+            acc = x;
+        }
+    }
+    acc
+}
+
+/// JS `Math.min(a, b)` for two f64 values.
+pub fn js_min2(a: f64, b: f64) -> f64 {
+    js_math_min_values(&[a, b])
+}
+
+/// JS property read `obj[key]` coerced with `Number(...)` / arithmetic:
+/// missing or `undefined` -> NaN; `null` -> +0; other values -> ToNumber.
+pub fn prop_number(v: &Value, key: &str) -> f64 {
+    match v.get(key) {
+        None => f64::NAN,
+        Some(Value::Null) => 0.0,
+        Some(x) if value_is_js_undefined(x) => f64::NAN,
+        Some(x) => value_to_number(x),
+    }
+}
+
+/// JS `Number.isFinite(obj[key]) ? obj[key] : -Infinity` (strict number check;
+/// strings/null/undefined/NaN/Infinity -> -Infinity).
+pub fn prop_strict_finite_or_neg_inf(v: &Value, key: &str) -> f64 {
+    match v.get(key) {
+        None => f64::NEG_INFINITY,
+        Some(x) => match value_strict_number_opt(Some(x)) {
+            Some(n) if n.is_finite() => n,
+            _ => f64::NEG_INFINITY,
+        },
+    }
+}
+
+/// JS `Number.isFinite(obj[key]) ? obj[key] : null`-style strict number read.
+pub fn prop_strict_finite_opt(v: &Value, key: &str) -> Option<f64> {
+    match v.get(key) {
+        None => None,
+        Some(x) => value_strict_number_opt(Some(x)).filter(|n| n.is_finite()),
+    }
+}
+
+/// JS truthiness of `obj[key]` (missing/undefined falsy).
+pub fn prop_truthy(v: &Value, key: &str) -> bool {
+    match v.get(key) {
+        None => false,
+        Some(Value::Null) => false,
+        Some(x) if value_is_js_undefined(x) => false,
+        Some(x) => value_truthy(x),
+    }
+}
+
+/// JS `obj[key] == null` (true for missing/undefined/null).
+pub fn prop_is_nullish(v: &Value, key: &str) -> bool {
+    match v.get(key) {
+        None => true,
+        Some(Value::Null) => true,
+        Some(x) if value_is_js_undefined(x) => true,
+        Some(_) => false,
+    }
+}
+
+/// JS key identity for wallet values (`e.w === null`, Set/Map keys).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum JsKey {
+    Null,
+    Undef,
+    Str(String),
+    Other(String),
+}
+
+impl JsKey {
+    pub fn is_null(&self) -> bool {
+        matches!(self, JsKey::Null)
+    }
+    pub fn is_nullish(&self) -> bool {
+        matches!(self, JsKey::Null | JsKey::Undef)
+    }
+    pub fn as_str(&self) -> Option<&str> {
+        match self {
+            JsKey::Str(s) => Some(s.as_str()),
+            _ => None,
+        }
+    }
+}
+
+/// Read `obj[key]` as a JS SameValueZero key (missing = `undefined`).
+pub fn prop_js_key(v: &Value, key: &str) -> JsKey {
+    match v.get(key) {
+        None => JsKey::Undef,
+        Some(Value::Null) => JsKey::Null,
+        Some(x) if value_is_js_undefined(x) => JsKey::Undef,
+        Some(Value::String(s)) => JsKey::Str(s.clone()),
+        Some(x) => JsKey::Other(jsnum::to_string_value(&decode_value(x))),
+    }
+}
+
+/// JS `String(value)` for a fixture/state JSON value.
+pub fn js_to_string_value(v: &Value) -> String {
+    jsnum::to_string_value(&decode_value(v))
+}
+
+/// JS `+(x.toFixed(digits))` / `parseFloat(x.toFixed(digits))`.
+pub fn round_fixed(x: f64, digits: usize) -> f64 {
+    let d = JsValue::Number(digits as f64);
+    match to_fixed(x, Some(&d)) {
+        Ok(s) => parse_float(&s),
+        Err(_) => x,
     }
 }

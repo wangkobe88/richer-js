@@ -5,6 +5,8 @@
 use indexmap::{IndexMap, IndexSet};
 use serde_json::Value;
 
+use crate::types::CheatGatePriceAnchor;
+
 /// Minimal placeholder for the market-regime singleton (T4g fills fields).
 #[derive(Debug, Clone, Default)]
 pub struct MarketRegimePlaceholder {
@@ -52,7 +54,7 @@ pub struct SharedFaState {
     pub account_health_overrides: Option<IndexMap<String, Value>>,
     pub gmgn_entry_overrides: Option<IndexMap<String, Value>>,
     pub cheat_factor_overrides: Option<IndexMap<String, Value>>,
-    pub cheat_gate_price_anchor: Option<IndexMap<String, Value>>,
+    pub cheat_gate_price_anchor: Option<IndexMap<String, CheatGatePriceAnchor>>,
     pub factor_pre_buy_overrides: Option<IndexMap<String, Value>>,
 }
 
@@ -180,6 +182,50 @@ impl SharedFaState {
                 self.famous_behavior_groups = Some(map.clone());
                 Some(map)
             }
+        }
+    }
+
+    /// JS `FourMemeFactorAggregator.markCheatGateEvaluated(tokenAddress, vsLaunchPct)`.
+    pub fn mark_cheat_gate_evaluated(
+        &mut self,
+        token_address: Option<&str>,
+        vs_launch_pct: f64,
+    ) -> bool {
+        let token = match token_address {
+            Some(t) if !t.is_empty() => t,
+            _ => return false,
+        };
+        let min_vs_launch = if vs_launch_pct.is_finite() {
+            Some(vs_launch_pct)
+        } else {
+            None
+        };
+        let map = self
+            .cheat_gate_price_anchor
+            .get_or_insert_with(IndexMap::new);
+        map.insert(
+            token.to_lowercase(),
+            CheatGatePriceAnchor { min_vs_launch },
+        );
+        true
+    }
+
+    /// JS `getCheatGatePriceAnchor(tokenAddress)`: lowercase lookup; `None`
+    /// when the anchor map or key is absent.
+    pub fn get_cheat_gate_price_anchor(
+        &self,
+        token_address: Option<&str>,
+    ) -> Option<&CheatGatePriceAnchor> {
+        let key = token_address.unwrap_or("").to_lowercase();
+        self.cheat_gate_price_anchor.as_ref()?.get(&key)
+    }
+
+    /// JS `clearCheatGatePriceAnchor(tokenAddress)`.
+    pub fn clear_cheat_gate_price_anchor(&mut self, token_address: Option<&str>) -> bool {
+        let key = token_address.unwrap_or("").to_lowercase();
+        match self.cheat_gate_price_anchor.as_mut() {
+            None => false,
+            Some(map) => map.shift_remove(&key).is_some(),
         }
     }
 }

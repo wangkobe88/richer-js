@@ -53,6 +53,181 @@ pub const T4A_KEYS: [&str; 38] = [
     "tradesPerSecSinceLaunch",
 ];
 
+/// M1-T4b 82 factor keys (spec §1.1, fixed order).
+pub const T4B_KEYS: [&str; 82] = [
+    "actAvgTradeBnb",
+    "actBuyBnb",
+    "actBuyers",
+    "actNetBnb",
+    "actNewTraders",
+    "actNewTradersRatio",
+    "actSellBnb",
+    "actSellers",
+    "actTotalBnb",
+    "actTotalBnb15s",
+    "actTotalBnb300s",
+    "actTotalBnb30s",
+    "actTotalBnb60Ex15",
+    "actTotalBnb60Ex15Buy",
+    "actTotalBnb60s",
+    "actTotalBnb90Ex60",
+    "actTotalBnb90Ex60Buy",
+    "actTotalBnb90s",
+    "actTraders",
+    "actTradersPerBnb",
+    "actTrades",
+    "actTradesPerSec",
+    "actTradesPerSec30s",
+    "anchor15sMaxBuyBnb",
+    "anchorTickIsBuy",
+    "buyTickBnb",
+    "tailBuyBnb4s",
+    "tailBuyBnb6s",
+    "splitBuyBnb90",
+    "splitBuySharePct90",
+    "splitBuyWallets90",
+    "quietExitBigBuyers",
+    "quietExitEndWithSell",
+    "quietExitLatchHoldPct",
+    "quietExitOthersBuyBnb",
+    "quietExitTailBuyBnbEx",
+    "quietExitVsLaunchPct",
+    "quietSpanMs",
+    "quietSurgeBuyBnb",
+    "quietSurgeSec",
+    "quietSurgeSellBnb",
+    "burstStallMs",
+    "burstWaveBuyBnb",
+    "burstWaveBuyN",
+    "burstWaveSec",
+    "burstWaveSellBnb",
+    "idleSecSinceLastSubstantialTick",
+    "idleSecSinceLastTick",
+    "maxTickGapAfter20TradesSec",
+    "maxTickGapSec",
+    "prevTickGapBlocks",
+    "prevTickGapSec",
+    "secSinceLastLongTickGap",
+    "tradedBlkWin30s",
+    "tradedBlkWin60s",
+    "buyCount60s",
+    "tinyBuySharePct60s",
+    "crowdWallets30s",
+    "tradesNetBuyRatioLongWin",
+    "tradesNetBuyRatioShortWin",
+    "tradesNetBuyShortWinBnb",
+    "blkNetBuyRatioPct",
+    "tradesRouterPct",
+    "gmgnRouterBuySharePct",
+    "maxBlockDropPct",
+    "maxBlockRisePct",
+    "recentMaxBlockRisePct",
+    "recentBlockDropPct",
+    "max5sRisePct",
+    "max10sDropPct",
+    "chg3Pct",
+    "chg5Pct",
+    "chg10Pct",
+    "chg30Pct",
+    "chg60Pct",
+    "chg300Pct",
+    "priceMa60SlopePct",
+    "reboundFromLow5sPct",
+    "crashSpeedPctPerSec",
+    "risePct5m",
+    "riseVel5m",
+    "priceBackToAlmostLaunch",
+];
+
+/// JS `_ACTIVITY_FACTOR_KEYS` (31 keys).
+pub const ACTIVITY_FACTOR_KEYS: [&str; 31] = [
+    "actBuyBnb",
+    "actSellBnb",
+    "actNetBnb",
+    "actTotalBnb",
+    "actTotalBnb15s",
+    "actTotalBnb30s",
+    "actTotalBnb60s",
+    "actTotalBnb60Ex15",
+    "actTotalBnb90s",
+    "actTotalBnb90Ex60",
+    "actTotalBnb60Ex15Buy",
+    "actTotalBnb90Ex60Buy",
+    "splitBuyBnb90",
+    "splitBuyWallets90",
+    "splitBuySharePct90",
+    "actTotalBnb300s",
+    "anchorTickIsBuy",
+    "anchor15sMaxBuyBnb",
+    "buyTickBnb",
+    "actTrades",
+    "actTraders",
+    "actBuyers",
+    "actSellers",
+    "actNewTraders",
+    "actTradersPerBnb",
+    "actNewTradersRatio",
+    "actAvgTradeBnb",
+    "actTradesPerSec",
+    "actTradesPerSec30s",
+    "tailBuyBnb4s",
+    "tailBuyBnb6s",
+];
+
+pub const TINY_BUY_CROWD_FACTOR_KEYS: [&str; 2] = ["buyCount60s", "tinyBuySharePct60s"];
+
+pub const NET_BUY_WIN_FACTOR_KEYS: [&str; 3] = [
+    "tradesNetBuyRatioShortWin",
+    "tradesNetBuyShortWinBnb",
+    "tradesNetBuyRatioLongWin",
+];
+
+pub const SCAN_RECENT_FACTOR_KEYS: [&str; 3] = [
+    "crashSpeedPctPerSec",
+    "risePct5m",
+    "riseVel5m",
+];
+
+/// T4b keys in JS `_SUBSET_FAST_KEY_LIST` (36 keys; T4i face).
+pub const SUBSET_FAST_T4B_KEYS: [&str; 36] = [
+    "actTotalBnb",
+    "actTotalBnb15s",
+    "actTotalBnb300s",
+    "actTotalBnb30s",
+    "actTotalBnb60Ex15",
+    "actTotalBnb60Ex15Buy",
+    "actTotalBnb60s",
+    "actTotalBnb90Ex60Buy",
+    "actTotalBnb90s",
+    "actTradesPerSec",
+    "actTradesPerSec30s",
+    "anchor15sMaxBuyBnb",
+    "anchorTickIsBuy",
+    "buyTickBnb",
+    "quietExitBigBuyers",
+    "quietExitEndWithSell",
+    "quietExitLatchHoldPct",
+    "quietExitOthersBuyBnb",
+    "quietExitTailBuyBnbEx",
+    "quietExitVsLaunchPct",
+    "quietSpanMs",
+    "quietSurgeBuyBnb",
+    "quietSurgeSec",
+    "quietSurgeSellBnb",
+    "maxTickGapSec",
+    "tradedBlkWin30s",
+    "tradedBlkWin60s",
+    "tradesRouterPct",
+    "gmgnRouterBuySharePct",
+    "maxBlockDropPct",
+    "max5sRisePct",
+    "max10sDropPct",
+    "chg5Pct",
+    "chg10Pct",
+    "chg30Pct",
+    "priceMa60SlopePct",
+];
+
 /// Explicit gradual trend/holderTrend keys always merged by `getFactorKeys`.
 pub const GRADUAL_KEYS: [&str; 23] = [
     "trendTotalReturn",
@@ -610,6 +785,229 @@ impl Stats {
             Value::Number((tracked_tokens as i64).into()),
         );
         Value::Object(m)
+    }
+}
+
+/// T4b `TokenState._positions` value seed (JS `{buyTime, ...}`).
+/// Extra fields are preserved verbatim for T4f extension without changing the
+/// encoding shape (JS camelCase keys).
+#[derive(Debug, Clone, Default)]
+pub struct PositionSeed {
+    pub buy_time: Option<i64>,
+    pub fields: IndexMap<String, Value>,
+}
+
+impl PositionSeed {
+    pub fn from_buy_time(ms: i64) -> Self {
+        let mut fields = IndexMap::new();
+        fields.insert("buyTime".to_string(), jsnum::encode_number(ms as f64));
+        Self {
+            buy_time: Some(ms),
+            fields,
+        }
+    }
+
+    pub fn from_encoded(v: &Value) -> Self {
+        let mut fields = IndexMap::new();
+        if let Value::Object(obj) = v {
+            for (k, val) in obj {
+                fields.insert(k.clone(), val.clone());
+            }
+        }
+        let buy_time = match fields.get("buyTime") {
+            None => None,
+            Some(x) => value_to_opt_i64(Some(x)),
+        };
+        Self { buy_time, fields }
+    }
+
+    /// `Number(pos?.buyTime) || 0` (missing/null/NaN/0 -> 0; negative kept).
+    pub fn buy_time_number(&self) -> f64 {
+        match self.fields.get("buyTime") {
+            None => 0.0,
+            Some(v) if value_is_nullish(v) => 0.0,
+            Some(v) => js_or_zero(crate::util::value_to_number(v)),
+        }
+    }
+
+    pub fn to_encoded(&self) -> Value {
+        let mut out = serde_json::Map::new();
+        if self.fields.is_empty() {
+            if let Some(t) = self.buy_time {
+                out.insert("buyTime".to_string(), jsnum::encode_number(t as f64));
+            }
+        } else {
+            for (k, v) in &self.fields {
+                out.insert(k.clone(), v.clone());
+            }
+        }
+        Value::Object(out)
+    }
+}
+
+/// T4b `_quietExitSnap` value (JS camelCase keys).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct QuietExitSnap {
+    pub big: i64,
+    pub tail_buy_ex: f64,
+    pub end_sell: i64,
+    pub latch_hold: Option<f64>,
+    pub others_buy: f64,
+}
+
+impl QuietExitSnap {
+    pub fn to_encoded(&self) -> Value {
+        let mut out = serde_json::Map::new();
+        out.insert("big".to_string(), jsnum::encode_number(self.big as f64));
+        out.insert(
+            "tailBuyEx".to_string(),
+            jsnum::encode_number(self.tail_buy_ex),
+        );
+        out.insert(
+            "endSell".to_string(),
+            jsnum::encode_number(self.end_sell as f64),
+        );
+        out.insert(
+            "latchHold".to_string(),
+            match self.latch_hold {
+                Some(x) => jsnum::encode_number(x),
+                None => Value::Null,
+            },
+        );
+        out.insert(
+            "othersBuy".to_string(),
+            jsnum::encode_number(self.others_buy),
+        );
+        Value::Object(out)
+    }
+
+    pub fn from_encoded(v: &Value) -> Self {
+        let get_num = |k: &str| -> f64 {
+            match v.get(k) {
+                Some(Value::Number(n)) => n.as_f64().unwrap_or(f64::NAN),
+                Some(x) => crate::util::value_to_opt_f64(Some(x)).unwrap_or(f64::NAN),
+                None => f64::NAN,
+            }
+        };
+        let big = get_num("big");
+        let end_sell = get_num("endSell");
+        let latch_hold = match v.get("latchHold") {
+            None => None,
+            Some(Value::Null) => None,
+            Some(x) if value_is_nullish(x) => None,
+            Some(x) => crate::util::value_to_opt_f64(Some(x)),
+        };
+        Self {
+            big: if big.is_finite() { big as i64 } else { 0 },
+            tail_buy_ex: get_num("tailBuyEx"),
+            end_sell: if end_sell.is_finite() { end_sell as i64 } else { 0 },
+            latch_hold,
+            others_buy: get_num("othersBuy"),
+        }
+    }
+}
+
+/// T4b `_walletEvents` entry (JS `{ts, w, buy, bnb}`).
+#[derive(Debug, Clone, Default)]
+pub struct WalletEvent {
+    pub ts: f64,
+    pub w: Option<String>,
+    pub buy: bool,
+    pub bnb: f64,
+}
+
+impl WalletEvent {
+    pub fn to_encoded(&self) -> Value {
+        let mut out = serde_json::Map::new();
+        out.insert("ts".to_string(), jsnum::encode_number(self.ts));
+        out.insert(
+            "w".to_string(),
+            match &self.w {
+                Some(s) => Value::String(s.clone()),
+                None => Value::Null,
+            },
+        );
+        out.insert("buy".to_string(), Value::Bool(self.buy));
+        out.insert("bnb".to_string(), jsnum::encode_number(self.bnb));
+        Value::Object(out)
+    }
+
+    pub fn from_encoded(v: &Value) -> Self {
+        let ts = match v.get("ts") {
+            None => f64::NAN,
+            Some(x) => crate::util::value_to_opt_f64(Some(x)).unwrap_or(f64::NAN),
+        };
+        let w = match v.get("w") {
+            Some(Value::String(s)) => Some(s.clone()),
+            _ => None,
+        };
+        let buy = crate::util::prop_truthy(v, "buy");
+        let bnb = match v.get("bnb") {
+            None => f64::NAN,
+            Some(x) => crate::util::value_to_opt_f64(Some(x)).unwrap_or(f64::NAN),
+        };
+        Self { ts, w, buy, bnb }
+    }
+}
+
+/// T4b `_firstBigBuyer` latch (JS `{wallet, tokens}`).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct FirstBigBuyer {
+    pub wallet: Option<String>,
+    pub tokens: f64,
+}
+
+impl FirstBigBuyer {
+    pub fn to_encoded(&self) -> Value {
+        let mut out = serde_json::Map::new();
+        out.insert(
+            "wallet".to_string(),
+            match &self.wallet {
+                Some(s) => Value::String(s.clone()),
+                None => Value::Null,
+            },
+        );
+        out.insert("tokens".to_string(), jsnum::encode_number(self.tokens));
+        Value::Object(out)
+    }
+
+    pub fn from_encoded(v: &Value) -> Self {
+        let wallet = match v.get("wallet") {
+            Some(Value::String(s)) => Some(s.clone()),
+            _ => None,
+        };
+        let tokens = match v.get("tokens") {
+            None => f64::NAN,
+            Some(x) => crate::util::value_to_opt_f64(Some(x)).unwrap_or(f64::NAN),
+        };
+        Self { wallet, tokens }
+    }
+}
+
+/// T4b `_blkFlow` block aggregate (JS `{b, s}`).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct BlockFlow {
+    pub b: f64,
+    pub s: f64,
+}
+
+/// T4b `_cheatGatePriceAnchor` entry (JS `{minVsLaunch}`).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct CheatGatePriceAnchor {
+    pub min_vs_launch: Option<f64>,
+}
+
+impl CheatGatePriceAnchor {
+    pub fn to_encoded(&self) -> Value {
+        let mut out = serde_json::Map::new();
+        out.insert(
+            "minVsLaunch".to_string(),
+            match self.min_vs_launch {
+                Some(x) => jsnum::encode_number(x),
+                None => Value::Null,
+            },
+        );
+        Value::Object(out)
     }
 }
 

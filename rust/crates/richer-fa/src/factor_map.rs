@@ -2,12 +2,13 @@
 
 use indexmap::IndexMap;
 use richer_core::jsnum::{parse_float, to_fixed, JsValue};
+use indexmap::IndexSet;
 
 use crate::config::FactorParams;
 use crate::prefilter::{in_any_range, AgeRange};
 use crate::shared::SharedFaState;
 use crate::state::TokenState;
-use crate::types::{FactorMap, FactorValue, LifetimeVolume, GRADUAL_KEYS, T4A_KEYS};
+use crate::types::{FactorMap, FactorValue, LifetimeVolume, GRADUAL_KEYS, T4A_KEYS, T4B_KEYS};
 use crate::util::{js_or, js_or_zero};
 
 fn round_fixed(x: f64, digits: usize) -> f64 {
@@ -38,10 +39,11 @@ pub fn build_factor_map_inner(
     fp: &FactorParams,
     pre_filter: &Option<Vec<AgeRange>>,
     pre_filter_skipped: &mut u64,
-    shared: &SharedFaState,
+    shared: &mut SharedFaState,
     lifetime_volumes: &IndexMap<String, LifetimeVolume>,
     grad_funds_thresholds: &IndexMap<Option<String>, f64>,
     ignore_launch_price_bnb: bool,
+    needed_keys: Option<&IndexSet<String>>,
 ) -> Option<FactorMap> {
     let bnb_usd = js_or_zero(state.last_implied_bnb_usd);
     let current_price_bnb = js_or_zero(state.current_price_bnb);
@@ -192,9 +194,6 @@ pub fn build_factor_map_inner(
     let lifetime_buy = lv.map(|v| v.buy).unwrap_or(0.0);
     let lifetime_trade = lv.map(|v| v.buy + v.sell).unwrap_or(0.0);
 
-    // `_perTokenLaunch` / launch anchor is only needed by later slices; T4a
-    // keys do not read it (kept in signature for uniform build context).
-    let _ = ignore_launch_price_bnb;
 
     let mut factors = FactorMap::new();
     match &state.platform {
@@ -282,7 +281,20 @@ pub fn build_factor_map_inner(
         opt_number(trades_per_sec_since_launch),
     );
 
-    debug_assert_eq!(factors.len(), T4A_KEYS.len());
+    // T4b 82 keys (spec §4; full path when needed_keys is None).
+    let t4b = crate::t4b_factors::build_t4b_factors(
+        state,
+        now_ms,
+        fp,
+        ignore_launch_price_bnb,
+        shared,
+        needed_keys,
+    );
+    for (k, v) in t4b {
+        factors.fields.insert(k, v);
+    }
+
+    debug_assert_eq!(factors.len(), T4A_KEYS.len() + T4B_KEYS.len());
     Some(factors)
 }
 
