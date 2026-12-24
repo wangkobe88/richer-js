@@ -114,9 +114,10 @@ console.log('C. 下跌止损 A/B/F 各拆 5 腿（15 腿；原 3 腿移除）');
             `C-${fam}2 逐腿继承原 ${fam} 腿 debounce（${fam === 'F' ? '快窗 1000/1/60s' : '2500/3/60s + byType 低 1000/1 · 中等 8000/5'}）`);
     }
     const ids = PACK.sellLegs.map((l) => l.id);
-    ok(ids.indexOf('downtrendStopAMm') < ids.indexOf('downtrendStopBLow') && ids.indexOf('downtrendStopBLow') < ids.indexOf('downtrendStopFMm')
+    ok(ids.indexOf('downtrendStopFMm') < ids.indexOf('downtrendStopAMm') && ids.indexOf('downtrendStopAMm') < ids.indexOf('downtrendStopBMm')
+        && ids.indexOf('downtrendStopBLow') < ids.indexOf('downtrendStopAFloor')
         && ids.indexOf('downtrendStopFLow') < ids.indexOf('downtrendStopAFloor') && ids.indexOf('mmBreakdownExit') < ids.indexOf('profitLockExitMega'),
-        'C3 顺序：A×5 → B×5 → F×5 原位展开；地板臂 / mmBreakdownExit / profitLock 位置不变（同优先级评估序保持）');
+        'C3 顺序：P-20261224-1530-sell-f-order F×5 → A×5 → B×5（F 前置到 A 前；F/A/B 各自内部 Mm→Ultra→High→Mid→Low 不变）；地板臂 / mmBreakdownExit / profitLock 位置不变');
 }
 
 console.log('D. 高点回撤锁利（profitLock）T440 拆 5 腿 + mcapPeakBnb');

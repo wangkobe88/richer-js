@@ -157,6 +157,13 @@
    "commit": "baseline 093732b3",
    "summary": "JS M5 默认 corpusEnrich.enabled=true 会异步调用 TokenCorpusEnricher 补采语料并 updateTokenCorpus/raw_api_data；Rust 不迁 TokenCorpusEnricher/IpfsCacheWriter（Gate 0 排除），不补采/不写语料字段，但保留 saveToken 的 narrative_material_id 提取落列；对应 M6/叙事离线语料完整性差异",
    "status": "accepted-lead (Gate0 narrative exclusion; M5 S11)"
+  },
+  {
+   "id": "DIV-M3-PACK-001",
+   "module": "richer-strategy/main-pack",
+   "commit": "0a6d8fc1 + P-20261224-1530-sell-f-order (branch commit)",
+   "summary": "JS 主包 trading-standard-v1 v185→v186：仅 sellLegs 数组序——downtrendStopF×5 前置到 downtrendStopA×5 前（同 priority 1）；条件/去抖/优先级/冷却/腿集合零变化；位置 id 重编号 F=sell_2_1..6_1、A=sell_7_1..11_1、B=sell_12_1..16_1、hardStop=sell_17_2、grad=sell_18_3、spike=sell_19_5、profitTP=sell_20_7（index≥21 不变）。Rust parity fixtures：pack-v185-load.json 已按 v186 重录；main_pack_v185.json / main_pack_expected.json 显式钉 v185 基线（v186 次序由 pack-v185-load derived.f24bSellOrder 覆盖）；spec §4.1/§5.1 已同步",
+   "status": "pin-v185 + pack-v185-load re-recorded v186 (2026-12-25)"
   }
  ]
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // M1-T2 StrategyEngine JS oracle fixture 录制器（零 DB 零网络）。
 // 产物：rust/fixtures/strategy/engine/
-//   - pack-v185-load.json   主包 PACK_DEFINITION v185（22 buy / 40 sell）真实 loadStrategies
+//   - pack-v185-load.json   主包 PACK_DEFINITION（历史文件名 pack-v185-load；P-20261224-1530-sell-f-order 起录制 v186 次序：22 buy / 40 sell）真实 loadStrategies
 //                           （live/backtest 组装 × 全量/默认 PT 注册表过滤）+ validatePack/
 //                           validateLegs/_resolveStrategyPack（纯内存桩）/validateExperimentPointTypes
 //   - invalid-cases.json    合成非法/边界配置（必填、退役字段、三分集未知因子、互斥、去抖、
@@ -228,7 +228,7 @@ function buildPackRawSpecs(mainState) {
     const mainRow = {
         id: mainState.packId,
         name: ENTRY_NAME,
-        version: 185,
+        version: 186,
         definition: PACK_DEFINITION,
     };
     add('SE-PACK-004', 'pack-v185-resolve', 'strategyPackResolve', {
@@ -426,13 +426,16 @@ async function main() {
     const packCases = await runCases(packRawSpecs, ctx, globalIds);
 
     // 主包断言：F24b 卖腿排序 / cooldown 数组 / 默认组装买腿顺序 / Strategy 28 键形状
+    // v186（P-20261224-1530-sell-f-order）：F×5 前置到 A×5 前 → 位置 id 重编号
+    //   F=sell_2_1..6_1 / A=sell_7_1..11_1 / B=sell_12_1..16_1 / hardStop=sell_17_2 / grad=sell_18_3 /
+    //   spike=sell_19_5 / profitTP=sell_20_7，index≥21 不变。
     const expectedSellOrder = [
         'sell_0_0', 'sell_29_0', 'sell_30_0', 'sell_31_0', 'sell_32_0', 'sell_33_0', 'sell_34_0',
         'sell_35_0', 'sell_38_0', 'sell_1_1', 'sell_2_1', 'sell_3_1', 'sell_4_1', 'sell_5_1',
-        'sell_6_1', 'sell_7_1', 'sell_8_1', 'sell_9_1', 'sell_10_1', 'sell_11_1', 'sell_16_1',
-        'sell_17_1', 'sell_18_1', 'sell_19_1', 'sell_20_1', 'sell_25_1', 'sell_26_1', 'sell_28_1',
-        'sell_36_1', 'sell_37_1', 'sell_12_2', 'sell_21_2', 'sell_22_2', 'sell_23_2', 'sell_24_2',
-        'sell_27_2', 'sell_39_2', 'sell_13_3', 'sell_14_5', 'sell_15_7',
+        'sell_6_1', 'sell_7_1', 'sell_8_1', 'sell_9_1', 'sell_10_1', 'sell_11_1', 'sell_12_1',
+        'sell_13_1', 'sell_14_1', 'sell_15_1', 'sell_16_1', 'sell_25_1', 'sell_26_1', 'sell_28_1',
+        'sell_36_1', 'sell_37_1', 'sell_17_2', 'sell_21_2', 'sell_22_2', 'sell_23_2', 'sell_24_2',
+        'sell_27_2', 'sell_39_2', 'sell_18_3', 'sell_19_5', 'sell_20_7',
     ];
     const expectedSellCooldown = [
         10, null, null, null, null, null, null, null, 10, null, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
@@ -495,7 +498,7 @@ async function main() {
         fixture: 'pack-v185-load',
         encoding: ENCODING_SCHEMA_NOTE,
         schemaNotes: {
-            mainPack: 'PACK_DEFINITION（scripts/deploy-trading-strategy.cjs 导出，v185：22 buy / 40 sell；顶层键 buyLegs/sellLegs/modules）经 encoding 编码；packSha256 为 encodeValue(PACK_DEFINITION) 的 sha256。',
+            mainPack: 'PACK_DEFINITION（scripts/deploy-trading-strategy.cjs 导出，v186〔P-20261224-1530-sell-f-order：downtrendStopF×5 前置到 A×5 前〕：22 buy / 40 sell；顶层键 buyLegs/sellLegs/modules）经 encoding 编码；packSha256 为 encodeValue(PACK_DEFINITION) 的 sha256。文件名 pack-v185-load 为路径兼容保留（Rust 迁移期既有路径约定）；v185 基线静态 fixture 见 rust/crates/richer-strategy/tests/fixtures/main_pack_v185.json（显式钉 v185）。',
             keySets: 'keySetDefinitions.baseline = FA 490 / PreBuy 82 / GMGN 28 真实键集（$jsSet）；case.input.keySets 用标签引用。',
             resolveStrategyPackHarness: '_resolveStrategyPack 用例在录制期对 dbManager.getClient() / ExperimentFactory.getInstance() / global.Date 做纯内存打桩（调用后 finally 还原）；fixedClockIso 固定 resolvedAt；无 DB/网络访问。expected 的 strategyResolved 即 JS 真实产物。',
             assemblyNote: 'case.input.strategyConfigs 按 docs/rust-migration/specs/richer-strategy/strategy-engine-legs.md §4.4.6 白名单组装（harness liveAssemble 镜像 FourMemeWssTradingEngine L857-955；backtestAssemble 镜像 BacktestEngine L658-729）后原样传入真实 StrategyEngine.loadStrategies。variant 标明组装/过滤来源。',

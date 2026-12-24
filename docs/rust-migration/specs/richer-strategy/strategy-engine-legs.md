@@ -683,8 +683,8 @@ return null
 - **Rust 实现要求（Lead 裁定 Q7/Q25）**：不得把 priority 映射为「`to_number_js` + NaN→0」的排序键再稳定排序；须复刻 comparator（返回 `Ordering::Less/Greater/Equal`，NaN diff → `Equal`）并使用与 V8 TimSort 对非传递 comparator 比较序列一致的排序实现（**必须逐位一致，不得以输入边界或 divergence 回避；实测不一致即修实现**；见 §6 Q7/Q25）；fixture 须由基线 JS oracle 录制混合类型/NaN 用例（含非有限数编码，§5.5）。
 - **不**对 priority 做校验/归一（仅 `=== undefined` 拒启；`null`/字符串/布尔/NaN 均可入列）；若未来业务层限定「仅数值 priority」，须登记 divergence，不能改本模块 JS 语义。
 - 排序作用于**全部买+卖策略混合数组**；`evaluate` 调用方通常传 `actionFilter` 分离买/卖腿（持仓中只看卖腿以免同优先级买腿遮蔽卖出）。
-- 单测 F24b 主包 40 卖腿排序结果（仅卖腿装载，输入=包顺序，stable sort 后）：
-  `sell_0_0, sell_29_0, sell_30_0, sell_31_0, sell_32_0, sell_33_0, sell_34_0, sell_35_0, sell_38_0, sell_1_1, sell_2_1, sell_3_1, sell_4_1, sell_5_1, sell_6_1, sell_7_1, sell_8_1, sell_9_1, sell_10_1, sell_11_1, sell_16_1, sell_17_1, sell_18_1, sell_19_1, sell_20_1, sell_25_1, sell_26_1, sell_28_1, sell_36_1, sell_37_1, sell_12_2, sell_21_2, sell_22_2, sell_23_2, sell_24_2, sell_27_2, sell_39_2, sell_13_3, sell_14_5, sell_15_7`
+- 单测 F24b 主包 40 卖腿排序结果（仅卖腿装载，输入=包顺序，stable sort 后；**v186** P-20261224-1530-sell-f-order：F×5 前置到 A×5 前，位置 id 重编号 F=2..6 / A=7..11 / B=12..16 / hardStop=17 / grad=18 / spike=19 / profitTP=20，index≥21 不变）：
+  `sell_0_0, sell_29_0, sell_30_0, sell_31_0, sell_32_0, sell_33_0, sell_34_0, sell_35_0, sell_38_0, sell_1_1, sell_2_1, sell_3_1, sell_4_1, sell_5_1, sell_6_1, sell_7_1, sell_8_1, sell_9_1, sell_10_1, sell_11_1, sell_12_1, sell_13_1, sell_14_1, sell_15_1, sell_16_1, sell_25_1, sell_26_1, sell_28_1, sell_36_1, sell_37_1, sell_17_2, sell_21_2, sell_22_2, sell_23_2, sell_24_2, sell_27_2, sell_39_2, sell_18_3, sell_19_5, sell_20_7`
   对应 `cooldownSec` 数组（同序，40 项，JS 实测/F24b 原样）：`[10, null, null, null, null, null, null, null, 10, null, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 10, 10, 10, null, 3600, 3600, 3600, 3600, 10, 10, null, 60, 60]`（fixture 直接以数组转储对拍，勿手写）。
 
 ### 4.2 执行次数 / 阶段 / 冷却字段归一
@@ -706,7 +706,7 @@ return null
 - **配置载体**：卖腿去抖是卖出策略的一部分，逐腿二选一（`bypassDebounce:true` / `sellDebounce` 三键齐全），**无引擎级缺省**；`sellDebounce.byType` 按卖出点位类型覆盖（覆盖条目本身三键齐全且 `debounceMs>0`；基础三键仍必填）。退役字段 `sellDebounceMs/sellDebounceMinTicks/sellDebounceMaxWaitMs` 在实验 ws 段只告警不拒启（T3 §5.1）。
 - **装载接线**：`loadStrategies` 为卖腿调 `normalizeSellLegDebounce` → `bypassDebounce`（bool）/`sellDebounce`（三键对象|null）/`sellDebounceByType`（覆盖表|null）；买腿 `bypassDebounce:false / sellDebounce:null / sellDebounceByType:null`。
 - **运行时消费（T3 §5.2）**：`core/sell-debounce.js` 的 `resolveSellLegDebounce(strategy, typeKey)`（旁路 → `{immediate:true,params:null,typeKey:null}`；确认窗命中覆盖 → 覆盖三键 + `typeKey`；否则基础三键 + `typeKey:null`；非法手构腿 throw 不兜底）；`summarizeSellLegDebounce` / `maxSellDebounceMs` 供启动日志与回测收尾（`maxSellDebounceMs` 必须计入 byType 覆盖窗）。
-- **主包分布（v185 40 卖腿）**：立即卖 10（`stallStop, mmShapeBreak, bundlePumpExit, mmBreakdownExit, premiseFailExit, dipBounceExit, mmStrongShapeLostExit, mmInnerTradesExit, entrySmallSellBundleExit, highProfitNoBackingExit`）；确认窗 30：
+- **主包分布（v186 40 卖腿；卖腿数组序 v186 见 §4.1 / §5.1）**：立即卖 10（`stallStop, mmShapeBreak, bundlePumpExit, mmBreakdownExit, premiseFailExit, dipBounceExit, mmStrongShapeLostExit, mmInnerTradesExit, entrySmallSellBundleExit, highProfitNoBackingExit`）；确认窗 30：
   - 1000ms·1tick·60s ×5（F 五腿）
   - 1500ms·3tick·60s ×11（spikeUpTrim、profitTakeProfit100、weakZhuang×4、profitLock×5）
   - 2500ms·3tick·60s ×10（A/B 十腿；带 `byType:{low_cap:{1000,1,60000}, mid_cap:{8000,5,60000}}`）
@@ -834,6 +834,8 @@ return null
 
 ### 5.1 现行主包 fixtures（`PACK_DEFINITION` @ baseline `093732b3`；v185 形状：22 buy / 40 sell）
 
+> **v186 变更（P-20261224-1530-sell-f-order）**：仅 sellLegs 数组序——`downtrendStopF×5` 整体前置到 `downtrendStopA×5` 之前（同 priority 1）。buyLegs/modules/条件/去抖/冷却/优先级不变。`rust/fixtures/strategy/engine/pack-v185-load.json` 已按 v186 重录（文件名保留路径兼容）；`rust/crates/richer-strategy/tests/fixtures/main_pack_v185.json` 与 `main_pack_expected.json` 显式钉 v185 基线（`main_pack_v185_parity` 用例名/内容均按 v185，v186 次序由 pack-v185-load 覆盖）；divergence 见 `DIV-M3-PACK-001`。
+
 来源：`scripts/deploy-trading-strategy.cjs` → `PACK_DEFINITION`（与 `docs/rust-migration/pointtype-arm-matrix.json` 同基线；**不连 DB**）。当前实见：
 - 顶层键：`['buyLegs','sellLegs','modules']`；`modules = {factorCheck:'v1', cheatCheck:'v2', actFrontGate:'v2', buyPointCheck:'v2', pointType:'v1'}`。
 - `buyLegs` 22 条（全部带 `pointType` 绑定、`cards:4`、`signalGate` 含 `maxTriggers/recheckCondition/fpRetry/bpPassLevels/triggerCooldownSec`、多数 `buyPhase:'first'`）：
@@ -865,8 +867,8 @@ return null
 
 - 默认注册表（PT333）下 `_buildStrategyConfig` 组装结果：保留 10 条买腿，`disabledLegs = [22,23,27,32,21,28,35,36,37,38,39,41]`（按包内出现序），过滤后位置 id：`buy_0_20, buy_1_26, buy_2_29, buy_3_31, buy_4_24, buy_5_25, buy_6_33, buy_7_34, buy_8_40, buy_9_30`；全量装载后按 priority 稳定排序顺序：`buy_0_20(P20), buy_4_24, buy_5_25, buy_1_26, buy_2_29, buy_9_30, buy_3_31, buy_6_33, buy_7_34, buy_8_40`（同 priority 无冲突；full pack 中与 40 条卖腿一起按 priority 混合排序，卖腿顺序按 F24b）。
 - `sellLegs` 40 条（与 `_test_sell_debounce_leg_config` F4/F5/F6/F18/F19b/F24b 锁一致）：
-  - 位置 id 数组（包顺序）：`sell_0_0, sell_1_1, sell_2_1, sell_3_1, sell_4_1, sell_5_1, sell_6_1, sell_7_1, sell_8_1, sell_9_1, sell_10_1, sell_11_1, sell_12_2, sell_13_3, sell_14_5, sell_15_7, sell_16_1, sell_17_1, sell_18_1, sell_19_1, sell_20_1, sell_21_2, sell_22_2, sell_23_2, sell_24_2, sell_25_1, sell_26_1, sell_27_2, sell_28_1, sell_29_0, sell_30_0, sell_31_0, sell_32_0, sell_33_0, sell_34_0, sell_35_0, sell_36_1, sell_37_1, sell_38_0, sell_39_2`
-  - priority 数组：`[0,1,1,1,1,1,1,1,1,1,1,1,2,3,5,7,1,1,1,1,1,2,2,2,2,1,1,2,1,0,0,0,0,0,0,0,1,1,0,2]`
+  - 位置 id 数组（包顺序，**v186**）：`sell_0_0, sell_1_1, sell_2_1, sell_3_1, sell_4_1, sell_5_1, sell_6_1, sell_7_1, sell_8_1, sell_9_1, sell_10_1, sell_11_1, sell_12_1, sell_13_1, sell_14_1, sell_15_1, sell_16_1, sell_17_2, sell_18_3, sell_19_5, sell_20_7, sell_21_2, sell_22_2, sell_23_2, sell_24_2, sell_25_1, sell_26_1, sell_27_2, sell_28_1, sell_29_0, sell_30_0, sell_31_0, sell_32_0, sell_33_0, sell_34_0, sell_35_0, sell_36_1, sell_37_1, sell_38_0, sell_39_2`（v185 旧序：F=sell_16_1..20_1、A=sell_2_1..6_1、B=sell_7_1..11_1、hardStop=sell_12_2、grad=sell_13_3、spike=sell_14_5、profitTP=sell_15_7）
+  - priority 数组（v186）：`[0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,3,5,7,2,2,2,2,1,1,2,1,0,0,0,0,0,0,0,1,1,0,2]`
   - 包内 id / priority / 去抖 / 分类 摘要（逐腿 fixture）：
     - `stallStop` P0 cards 'all' cooldown 10 bypass stalledScanAfterSec 45；`mmShapeBreak` P1 bypass；`bundlePumpExit` P2 bypass cooldown10；`mmBreakdownExit` P1 bypass cooldown10；`premiseFailExit` P0 bypass；`dipBounceExit` P0 bypass；`mmStrongShapeLostExit` P1 bypass cooldown10；`mmInnerTradesExit` P1 bypass cooldown10；`entrySmallSellBundleExit` P0 bypass cooldown10；`highProfitNoBackingExit` P2 bypass cooldown10
     - A 十腿（`downtrendStopAMm/Ultra/High/Mid/Low`、`downtrendStopBMm/.../Low`）P1 cards 'all' cooldown 3 bypass false sellDebounce `{debounceMs:2500,minTicks:3,maxWaitMs:60000,byType:{low_cap:{1000,1,60000},mid_cap:{8000,5,60000}}}`
@@ -1077,7 +1079,7 @@ return null
 
 建议目录：`rust/fixtures/strategy/legs/`：
 
-- `main-pack-v185.json`：`PACK_DEFINITION` 原样（或由基线脚本导出）+ `_resolveStrategyPack`/`_buildStrategyConfig`/`loadStrategies`（含 FA 490 / PreBuy 82 / GMGN 28 键集）期望：`disabledLegs`、loaded strategies 全量序列化（AST 用 T1 约定的 AST JSON 形态）。
+- `main-pack-v185.json`（**显式钉 v185 基线**；v186 次序由 `pack-v185-load.json` 覆盖）：`PACK_DEFINITION` 原样（或由基线脚本导出）+ `_resolveStrategyPack`/`_buildStrategyConfig`/`loadStrategies`（含 FA 490 / PreBuy 82 / GMGN 28 键集）期望：`disabledLegs`、loaded strategies 全量序列化（AST 用 T1 约定的 AST JSON 形态）。
 - **fixture 值编码契约（Q26 裁定，全 fixture 统一）**：`serde_json::Value` 无法表示 NaN/±Infinity、JS `undefined`，统一用带标记对象编码——非有限数 `{"$jsNumber":"NaN"}` / `{"$jsNumber":"Infinity"}` / `{"$jsNumber":"-Infinity"}`；JS `undefined`（如 `getStrategy('missing')` 返回）`{"$jsUndefined":true}`；错误 `{"throw":{"message":"..."}}` 或 `{"throw":{"messageContains":"..."}}`；输出对象中缺失键 ≠ null（缺失表示对象无该键，null 表示键在且值为 null）。Rust 序列化 `f64` 非有限数须走同一编码（自定义 Serializer 或 fixture 层适配），比较器按 `$jsNumber` 特殊规则比较（NaN 与 NaN 相等、Infinity 与 Infinity 相等，与普通浮点 ≤1e-9 不同）；若某 fixture 输出含非有限数但用普通 JSON number 则录制失败——oracle 录制脚本负责编码（见 `docs/rust-migration/README.md` / T1 OPEN-10 约定）。
 - `synthetic-invalid.json`：§5.2 表全部用例（id/input/keySets/expect；**每条显式带 `keySets`（§5.2 约定）**；`expect` 支持 `{"throw":{"message":"..."}}` 或 `{"throw":{"messageContains":"..."}}`；建议对中文固定消息做**全文精确**对拍）。
 - `normalization.json`：`SE-NORM-*`（cards/cooldown/stalled/cumLock/sellDebounce/byType/signalGate/sellKind）。
@@ -1143,7 +1145,7 @@ src/pack.rs                （可选，纯数据）module 键常量/校验、poi
 - **全部 7 个 sellPointType**（SPT8：`market_maker_loss, mega_cap, ultra_cap, high_cap, mid_cap, low_cap, normal`）：`sellDebounce.byType` 对每个 id 合法；未知 id 报错列出全部 7 id；临时开启对拍用 `clone --sell-point-types`。
 - **门臂 119 个**：本模块**不**做臂表达式解析/校验（臂码出现在 pointType policy 的 `factorCheckArmActivate/Exempt`，其校验是 `assertPointTypesValid` 的字符串数组形状检查，不校验码是否存在于 119 集——「未知码=无害空操作」）；119 臂语义归 `richer-analysis`。验收本模块只需保证 `validatePack`/`_resolveStrategyPack` 不丢弃/不误解 policy 字符串（若 fixture 带完整 pointType registry 可透传）。
 - **因子键**：FA 490 每键在 `condition` 都被接受（逐键 fixture）；PreBuy 82 每键在 `preBuyCheckCondition`/`repeatBuyCheckCondition` 接受、跨集拒绝；GMGN 28 每键在 `gmgnCheckCondition` 接受；FA 专有键在 PreBuy 字段拒、PreBuy 专有键在主 condition 拒（若不在 FA）——逐键表由基线 JS 录制。
-- **主包 v185**：`PACK_DEFINITION` 22/40 腿全量装入（mock 包解析 + `loadStrategies`）与期望 loaded strategies 逐位对拍；`validatePack(PACK_DEFINITION)` valid；`_buildStrategyConfig` 默认 PT333 产出 10 买腿 + 40 卖腿；所有 40 卖腿经 `normalizeSellLegDebounce` 无 error（与 T3 `resolveSellLegDebounce` 消费联测）。
+- **主包 v185（显式钉基线；v186 由 pack-v185-load 对拍）**：`PACK_DEFINITION` 22/40 腿全量装入（mock 包解析 + `loadStrategies`）与期望 loaded strategies 逐位对拍；`validatePack(PACK_DEFINITION)` valid；`_buildStrategyConfig` 默认 PT333 产出 10 买腿 + 40 卖腿；所有 40 卖腿经 `normalizeSellLegDebounce` 无 error（与 T3 `resolveSellLegDebounce` 消费联测）。
 - 现有 JS 单测可作行为对照：§0.3 列表；建议 QA 在 JS 侧把每条 fixture 以 oracle 运行并落期望。
 
 ---
@@ -1173,7 +1175,7 @@ src/pack.rs                （可选，纯数据）module 键常量/校验、poi
 17. **Q17 日志格式/开关 → 不要求同格式日志**（对拍不比较 stdout/stderr）；保留可选 `LogSink`/no-op；关键错误消息走 `Error Display`。
 18. **Q18 `loadStrategies` 失败后部分状态 → Rust `load_strategies` 返回 `Result` 且不暴露半初始化引擎**（构造失败语义等价；已确认构造/调用路径不依赖部分状态）；JS 半保留状态仅作为 fixture 记录或标 `js-only`。
 19. **Q19 未知模块名双错误 → 保持双错误逐字且同序，不去重**：`modules.nope: 策略包 modules 携带未知模块名 ...` 后 `modules 携带未知模块名 ...`；fixture 锁 SE-VL-014 全量 errors（§2.5.2 给出两条完整字符串）。
-20. **Q20 主包版本号 v185 → 编译期 fixture 以基线 commit `093732b3` 的 `PACK_DEFINITION`（22/40）为准**；另把 182 库 v185 definition 快照入 `fixture-index.json` 大 fixture 供核对（需在 182 录制时确认）；`strategyResolved.version` 属运行期 DB 字段，fixture 用 mock version。
+20. **Q20 主包版本号 v185 → 编译期 fixture 以基线 commit `093732b3` 的 `PACK_DEFINITION`（22/40）为准**；**2026-12-25 补（P-20261224-1530-sell-f-order，主包 v185 → v186，仅卖腿数组序）：`main_pack_v185.json` / `main_pack_expected.json` 显式钉 v185 基线不改；`pack-v185-load.json` 已按 v186 重录（F×5 前置到 A×5 前、位置 id 重编号），Rust 侧 loadStrategies 排序对拍以其 derived.f24bSellOrder 为准**；另把 182 库 v185 definition 快照入 `fixture-index.json` 大 fixture 供核对（需在 182 录制时确认）；`strategyResolved.version` 属运行期 DB 字段，fixture 用 mock version。
 21. **Q21 组装层 leg `name` 差异 → 复刻两边差异**：live 固定模板丢弃包 name；backtest `s.name || 模板`；`Strategy.name` 仅展示；fixture 两种组装输出都锁。统一需用户裁定。
 22. **Q22 `validateLegs` 不校验 stalled/cooldown/maxExec → 保持**：入库放行脏值、`loadStrategies` 静默归一 null 为 JS 现状；fixture 锁脏值经 loadStrategies → null/quirk；不在 validateLegs 新增校验。
 23. **Q23 `recheckCondition` 顺序差异 → 保持**：`loadStrategies` 步骤 11 在不分 action、normalize 前校验（FA 集 truthy 时 parse 裸抛、validateCondition 未知因子；fa null 整段跳过含语法）；`validateLegs` 仅在买腿 `sg.normalized != null` 后校验（`else if` 分支语义 + §2.3.5 四条消息模板）。fixture 两侧分别锁（501 字符/语法错/卖腿/fa null 四例 → `SE-RULE-011b~e`、`SE-UNK-019`）。

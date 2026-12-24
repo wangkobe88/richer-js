@@ -118,7 +118,7 @@ const SELL_N = PACK.sellLegs.length; // 21 = T265 续二十腿 + T268 弱庄四�
   ok(sc.sellStrategies.length === PACK.sellLegs.length && sc.buyStrategies.length === PACK.buyLegs.length, 'B2 腿数与包一致（买 ' + PACK.buyLegs.length + ' / 卖 ' + PACK.sellLegs.length + '）');
   ok(sc.sellStrategies.every((l, i) => l.id === posId('sell', PACK.sellLegs[i], i)) && sc.buyStrategies.every((l, i) => l.id === posId('buy', PACK.buyLegs[i], i)),
     'B3 每条腿 id === 引擎位置 id（买/卖全量）');
-  ok(sc.sellStrategies.every((l, i) => l.packLegId === (PACK.sellLegs[i].id || null)) && !sc.sellStrategies.some((l) => l.id === 'downtrendStopA') && sc.sellStrategies[2].packLegId === 'downtrendStopAMm',
+  ok(sc.sellStrategies.every((l, i) => l.packLegId === (PACK.sellLegs[i].id || null)) && !sc.sellStrategies.some((l) => l.id === 'downtrendStopA') && sc.sellStrategies[2].packLegId === 'downtrendStopFMm',
     'B4 包内原名留 packLegId、不再占用 id 位');
   ok(inst._packVersionNote === '', 'B5 库版本==启动解析版本：无漂移注记');
 
@@ -131,7 +131,7 @@ const SELL_N = PACK.sellLegs.length; // 21 = T265 续二十腿 + T268 弱庄四�
   const tl = namedIdx('downtrendStopAMm');
   const TL_ID = posId('sell', PACK.sellLegs[tl], tl);
   const tlCond = inst._getBuyCondition('sell', TL_ID);
-  ok(TL_ID === 'sell_2_1' && tlCond === TL_COND && !tlCond.includes('idleSecSinceLastSubstantialTick'),
+  ok(TL_ID === 'sell_7_1' && tlCond === TL_COND && !tlCond.includes('idleSecSinceLastSubstantialTick'),
     `C1 ${TL_ID}（下跌止损A·做市币止损豁免腿）条件=基础线+T440 拆分后的做市币止损分支、不含断流因子`);
   const sb = namedIdx('stallStop');
   const sbCond = inst._getBuyCondition('sell', posId('sell', PACK.sellLegs[sb], sb));
@@ -232,10 +232,10 @@ const SELL_N = PACK.sellLegs.length; // 21 = T265 续二十腿 + T268 弱庄四�
     execution_status: 'executed', trendFactors: tf, ...gateOf(legObj(tl)) });
   ok(hTlDrift.includes(TL_COND) && hTlDrift.includes('⚠ 策略包已改版'),
     'F3 漂移下命中腿照常展示条件，并带改版注记');
-  const hSwap = render({ strategyId: 'sell_2_1', strategyName: '做市形态破位-浮亏全清', price: 1e-8, profitPercent: -21,
+  const hSwap = render({ strategyId: 'sell_7_1', strategyName: '做市形态破位-浮亏全清', price: 1e-8, profitPercent: -21,
     execution_status: 'executed', trendFactors: tf, tradeResult: { trade: { success: true } } });
   ok(hSwap.includes(TL_COND) && hSwap.includes('⚠ 策略包已改版'),
-    'F3b 位置 id 两版都在但腿已换（v77 的 sell_2_1=做市破位 → 库 v78 同位置=下跌止损A）：展示当前库版条件 + 改版注记（不冒充触发时的腿）');
+    'F3b 位置 id 两版都在但腿已换（v77 的 sell_2_1=做市破位 → P-20261224-1530-sell-f-order 后 sell_2_1=下跌止损F；此处取 A Mm=sell_7_1）：展示当前库版条件 + 改版注记（不冒充触发时的腿）');
 
   // ── G. 停用专属腿后的买腿序号（引擎 _buildStrategyConfig 过滤后编号，同构保持）──
   const bound = PACK.buyLegs.map((l, i) => (l.pointType ? i : -1)).filter((i) => i >= 0);
