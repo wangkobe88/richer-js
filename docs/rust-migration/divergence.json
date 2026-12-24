@@ -101,6 +101,13 @@
    "commit": "baseline 093732b3",
    "summary": "JS tmp-round-pnl signals 查询未选 id 致 fetchAll 翻页依赖 data[last].id（>=1000 行死循环）；Rust 补选 id 并固定确定序分页",
    "status": "accepted-lead (2026-12-24 M2 ST-OQ-9)"
+  },
+  {
+   "id": "DIV-M3-FC-001",
+   "module": "richer-analysis/factor-checks",
+   "commit": "baseline 093732b3",
+   "summary": "trendFactors `dumpingBuyerMaxBuyBnb` 有限正数且 `dumpingBuyerLastSellSec` 为非 number 非 null（字符串/布尔）时，`armMmBigBuyerDumping` 回填原值，`buildFactorGates` 行模板 `.toFixed(1)` 抛 TypeError: bd.lastSellSec.toFixed is not a function；该畸形输入标 jsOnly/接受差异，Rust typed f64 路径不做该 TypeError；正常 number/null/非有限输入逐位复刻",
+   "status": "accepted-lead (2026-12-24 fixtures 实测)"
   }
  ]
 }
