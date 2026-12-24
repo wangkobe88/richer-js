@@ -115,6 +115,44 @@ function buildOps() {
       { id: 'ra', experiment_name: '-', trading_mode: 'backtest' },
       { id: 'rb', experiment_name: '5', trading_mode: 'backtest' },
     ], { match: '^[a-\\d]$' }],
+    // QA reverify B1: class /i membership via JS non-u Canonicalize (multi-case Unicode chars)
+    ['sel_class_sigma', [
+      { id: 'a', experiment_name: 'σ', trading_mode: 'backtest' },
+      { id: 'b', experiment_name: 'ς', trading_mode: 'backtest' },
+      { id: 'c', experiment_name: 'Σ', trading_mode: 'backtest' },
+      { id: 'd', experiment_name: 'τ', trading_mode: 'backtest' },
+    ], { match: '^[σ]$' }],
+    ['sel_class_final_sigma', [
+      { id: 'a', experiment_name: 'σ', trading_mode: 'backtest' },
+      { id: 'b', experiment_name: 'ς', trading_mode: 'backtest' },
+      { id: 'c', experiment_name: 'Σ', trading_mode: 'backtest' },
+      { id: 'd', experiment_name: 'τ', trading_mode: 'backtest' },
+    ], { match: '^[ς]$' }],
+    ['sel_class_sigma_range', [
+      { id: 'a', experiment_name: 'σ', trading_mode: 'backtest' },
+      { id: 'b', experiment_name: 'ς', trading_mode: 'backtest' },
+      { id: 'c', experiment_name: 'τ', trading_mode: 'backtest' },
+      { id: 'd', experiment_name: 'ω', trading_mode: 'backtest' },
+      { id: 'e', experiment_name: 'Ω', trading_mode: 'backtest' },
+      { id: 'f', experiment_name: 'a', trading_mode: 'backtest' },
+    ], { match: '^[σ-ω]$' }],
+    ['sel_class_sharp_s', [
+      { id: 'a', experiment_name: 'ß', trading_mode: 'backtest' },
+      { id: 'b', experiment_name: 'ẞ', trading_mode: 'backtest' },
+      { id: 'c', experiment_name: 'ss', trading_mode: 'backtest' },
+    ], { match: '^[ß]$' }],
+    ['sel_class_dz', [
+      { id: 'a', experiment_name: 'ǅ', trading_mode: 'backtest' },
+      { id: 'b', experiment_name: 'ǆ', trading_mode: 'backtest' },
+      { id: 'c', experiment_name: 'Ǆ', trading_mode: 'backtest' },
+      { id: 'd', experiment_name: 'Ǉ', trading_mode: 'backtest' },
+    ], { match: '^[ǅ]$' }],
+    ['sel_literal_sigma', [
+      { id: 'a', experiment_name: 'σ', trading_mode: 'backtest' },
+      { id: 'b', experiment_name: 'ς', trading_mode: 'backtest' },
+      { id: 'c', experiment_name: 'Σ', trading_mode: 'backtest' },
+      { id: 'd', experiment_name: 'τ', trading_mode: 'backtest' },
+    ], { match: '^σ$' }],
   ];
   for (const [id, allRows, opts] of selCases) {
     add('ec.selectCandidates', id, { allRows, opts }, () => EC.selectCandidates(allRows, opts));

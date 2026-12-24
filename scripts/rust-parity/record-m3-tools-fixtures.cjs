@@ -1031,6 +1031,10 @@ async function main() {
     { id: 'strategy_tools_pure', file: 'strategy_tools_pure.json', kind: 'ops', description: 'migrate-sell-debounce-legs + clone-experiment + deploy-factor-generation-pack pure functions' },
     { id: 'strategy_tools_cli', file: 'strategy_tools_cli.json', kind: 'cli-oracle', description: 'strategy deploy/derive-pack/migrate-debounce + clone-experiment CLI JS oracle' },
     { id: 'noconv_tokens', file: 'noconv_tokens.json', kind: 'cli-oracle', description: 'tmp-noconv-tokens widened buy-signal matching JS oracle' },
+    { id: 'exp_cleanup_pure', file: 'exp_cleanup_pure.json', kind: 'ops', description: 'exp-cleanup unified + legacy four-step pure JS oracle (selectCandidates/parseArgs/isTransientError/chunkArray/md5/regex safe subset)' },
+    { id: 'backtest_token_case', file: 'backtest_token_case.json', kind: 'cli-oracle', description: 'backtest-token-case create/run/report CLI JS oracle (sandbox exitCode/stdout/stderr/files)' },
+    { id: 'roster_pure', file: 'roster_pure.json', kind: 'ops', description: 'sybil roster + copy-roster-build + machine wallet roster pure JS oracle' },
+    { id: 'participant_profile', file: 'participant_profile.json', kind: 'ops', description: 'participant-profile select/aggregate pure JS oracle' },
   ];
   const mergedSourceSha256 = { ...sourceSha256 };
   let totalCases = cliCases.length;

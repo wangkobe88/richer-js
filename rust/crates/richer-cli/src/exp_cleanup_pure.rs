@@ -128,7 +128,15 @@ enum Node {
     Empty,
     Char(u16),
     Any,
-    Class { negated: bool, items: Vec<ClassItem> },
+    /// Character class compiled for ignore-case semantics: `chars` holds the
+    /// canonicalized code-unit set (ranges expanded at compile time),
+    /// `escapes` holds `\d \D \s \S \w \W` predicates.
+    Class {
+        negated: bool,
+        ci: bool,
+        chars: HashSet<u16>,
+        escapes: Vec<ClassItem>,
+    },
     Start,
     End,
     /// `\b` (`negated=false`) / `\B` (`negated=true`).
@@ -199,12 +207,11 @@ fn single_case_map(mut it: impl Iterator<Item = char>) -> Option<char> {
     Some(first)
 }
 
-/// JS non-`u` ignore-case Canonicalize (ASCII lowers; non-ASCII uppercases
-/// when single and non-ASCII, otherwise stays unchanged — mirrors V8).
+/// JS non-`u` ignore-case Canonicalize: if `toUpperCase` yields exactly one
+/// code unit and it is not the blocked "non-ASCII → ASCII" fold, return that
+/// uppercase code unit; otherwise return the original. No non-ASCII
+/// `to_lowercase` folding (e.g. `ß` stays `ß`; `ẞ` stays `ẞ`; `σ`/`ς` → `Σ`).
 fn canonicalize(u: u16) -> u16 {
-    if u < 128 {
-        return if (0x41..=0x5A).contains(&u) { u + 32 } else { u };
-    }
     let ch = match char::from_u32(u as u32) {
         Some(c) => c,
         None => return u,
@@ -214,38 +221,33 @@ fn canonicalize(u: u16) -> u16 {
         None => return u,
     };
     let code = up as u32;
-    if code < 128 || code > 0xFFFF {
+    if code > 0xFFFF || (u >= 128 && code < 128) {
         return u;
     }
     code as u16
 }
 
-/// Case variants used for character-class range tests under ignore-case
-/// (raw code unit plus single-char upper/lower mappings, never folding
-/// non-ASCII into ASCII — matches JS `/[a-z]/i` not matching Kelvin sign).
-fn case_variants(u: u16) -> Vec<u16> {
-    let mut out = vec![u];
-    let Some(ch) = char::from_u32(u as u32) else {
-        return out;
-    };
-    for mapped in [single_case_map(ch.to_uppercase()), single_case_map(ch.to_lowercase())]
-        .into_iter()
-        .flatten()
-    {
-        let code = mapped as u32;
-        if code <= 0xFFFF && (u < 128 || code >= 128) {
-            let c = code as u16;
-            if !out.contains(&c) {
-                out.push(c);
+/// Compile a parsed character class into its canonicalized membership set.
+fn build_class(negated: bool, items: Vec<ClassItem>, ci: bool) -> Node {
+    let mut chars: HashSet<u16> = HashSet::new();
+    let mut escapes: Vec<ClassItem> = Vec::new();
+    for item in items {
+        match item {
+            ClassItem::Range(lo, hi) => {
+                for v in lo..=hi {
+                    chars.insert(if ci { canonicalize(v) } else { v });
+                }
             }
+            other => escapes.push(other),
         }
     }
-    out
+    Node::Class { negated, ci, chars, escapes }
 }
 
 struct Parser {
     pat: Vec<u16>,
     pos: usize,
+    ci: bool,
 }
 
 impl Parser {
@@ -529,7 +531,7 @@ impl Parser {
                 items.push(item);
             }
         }
-        Ok(Node::Class { negated, items })
+        Ok(build_class(negated, items, self.ci))
     }
     fn read_hex_escape(&mut self, n: usize, fallback: u16) -> u16 {
         // `self.pos` points at the first digit after `\x` / `\u`.
@@ -569,22 +571,22 @@ impl Parser {
     fn parse_escape_outside(&mut self) -> Result<Node, String> {
         let e = self.next().ok_or_else(|| "\\ at end of pattern".to_string())?;
         if e == u_ch('d') {
-            return Ok(Node::Class { negated: false, items: vec![ClassItem::Digit(false)] });
+            return Ok(build_class(false, vec![ClassItem::Digit(false)], self.ci));
         }
         if e == u_ch('D') {
-            return Ok(Node::Class { negated: false, items: vec![ClassItem::Digit(true)] });
+            return Ok(build_class(false, vec![ClassItem::Digit(true)], self.ci));
         }
         if e == u_ch('s') {
-            return Ok(Node::Class { negated: false, items: vec![ClassItem::Space(false)] });
+            return Ok(build_class(false, vec![ClassItem::Space(false)], self.ci));
         }
         if e == u_ch('S') {
-            return Ok(Node::Class { negated: false, items: vec![ClassItem::Space(true)] });
+            return Ok(build_class(false, vec![ClassItem::Space(true)], self.ci));
         }
         if e == u_ch('w') {
-            return Ok(Node::Class { negated: false, items: vec![ClassItem::Word(false)] });
+            return Ok(build_class(false, vec![ClassItem::Word(false)], self.ci));
         }
         if e == u_ch('W') {
-            return Ok(Node::Class { negated: false, items: vec![ClassItem::Word(true)] });
+            return Ok(build_class(false, vec![ClassItem::Word(true)], self.ci));
         }
         if e == u_ch('b') {
             return Ok(Node::WordBoundary(false));
@@ -731,25 +733,30 @@ fn char_eq(a: u16, b: u16, ci: bool) -> bool {
     }
 }
 
-fn class_matches(c: u16, items: &[ClassItem], ci: bool) -> bool {
-    for it in items {
-        let hit = match it {
-            ClassItem::Range(lo, hi) => {
-                if ci {
-                    case_variants(c).into_iter().any(|v| v >= *lo && v <= *hi)
-                } else {
-                    c >= *lo && c <= *hi
-                }
+fn class_matches(
+    c: u16,
+    negated: bool,
+    ci: bool,
+    chars: &HashSet<u16>,
+    escapes: &[ClassItem],
+) -> bool {
+    let target = if ci { canonicalize(c) } else { c };
+    let mut hit = chars.contains(&target);
+    if !hit {
+        for it in escapes {
+            let h = match it {
+                ClassItem::Range(lo, hi) => c >= *lo && c <= *hi,
+                ClassItem::Digit(neg) => is_ascii_digit(c) != *neg,
+                ClassItem::Space(neg) => js_is_space(c) != *neg,
+                ClassItem::Word(neg) => is_ascii_word(c) != *neg,
+            };
+            if h {
+                hit = true;
+                break;
             }
-            ClassItem::Digit(neg) => is_ascii_digit(c) != *neg,
-            ClassItem::Space(neg) => js_is_space(c) != *neg,
-            ClassItem::Word(neg) => is_ascii_word(c) != *neg,
-        };
-        if hit {
-            return true;
         }
     }
-    false
+    hit != negated
 }
 
 #[derive(Debug, Clone)]
@@ -759,7 +766,7 @@ pub struct JsRegex {
 }
 
 pub fn compile_regex(pattern: &str, ci: bool) -> Result<JsRegex, String> {
-    let mut p = Parser { pat: pattern.encode_utf16().collect(), pos: 0 };
+    let mut p = Parser { pat: pattern.encode_utf16().collect(), pos: 0, ci };
     let ast = p.parse_alt()?;
     if p.pos < p.pat.len() {
         if p.pat[p.pos] == u_ch(')') {
@@ -785,10 +792,9 @@ fn ends(node: &Node, text: &[u16], pos: usize, ci: bool) -> Vec<usize> {
             }
             _ => Vec::new(),
         },
-        Node::Class { negated, items } => match text.get(pos) {
+        Node::Class { negated, ci: class_ci, chars, escapes } => match text.get(pos) {
             Some(t) => {
-                let hit = class_matches(*t, items, ci);
-                if hit != *negated {
+                if class_matches(*t, *negated, *class_ci, chars, escapes) {
                     vec![pos + 1]
                 } else {
                     Vec::new()

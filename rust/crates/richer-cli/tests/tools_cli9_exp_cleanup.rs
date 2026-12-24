@@ -95,7 +95,7 @@ fn exp_cleanup_pure_fixture_parity() {
     let text = fs::read_to_string(tools_dir().join("exp_cleanup_pure.json")).unwrap();
     let doc: Value = serde_json::from_str(&text).unwrap();
     let ops = doc["ops"].as_array().unwrap();
-    assert_eq!(ops.len(), 74);
+    assert_eq!(ops.len(), 80);
     let opts_cmp = CompareOptions { max_diffs: 10, ..CompareOptions::default() };
     let mut checked = 0usize;
     for op in ops {
@@ -195,7 +195,7 @@ fn exp_cleanup_pure_fixture_parity() {
         }
         checked += 1;
     }
-    assert_eq!(checked, 74);
+    assert_eq!(checked, 80);
 }
 
 // ───────────────────────────── fake gateway ─────────────────────────────
@@ -1266,6 +1266,38 @@ fn regex_safe_subset_qa_counterexamples_and_fail_fast() {
     assert!(mixed.test("5"));
     assert!(mixed.test("a"));
     assert!(!mixed.test("b"));
+
+    // QA reverify B1: class /i = ∃ member a: Canonicalize(a)==Canonicalize(input)
+    // (JS non-u Canonicalize; no non-ASCII to_lowercase folding)
+    let sigma_rows = bt_rows(&[("a", "σ"), ("b", "ς"), ("c", "Σ"), ("d", "τ")]);
+    assert_eq!(cand_ids(&select_with(&sigma_rows, "^[σ]$").unwrap()), vec!["a", "b", "c"]);
+    assert_eq!(cand_ids(&select_with(&sigma_rows, "^[ς]$").unwrap()), vec!["a", "b", "c"]);
+    assert_eq!(cand_ids(&select_with(&sigma_rows, "^σ$").unwrap()), vec!["a", "b", "c"]);
+    let range_rows = bt_rows(&[("a", "σ"), ("b", "ς"), ("c", "τ"), ("d", "ω"), ("e", "Ω"), ("f", "a")]);
+    assert_eq!(
+        cand_ids(&select_with(&range_rows, "^[σ-ω]$").unwrap()),
+        vec!["a", "b", "c", "d", "e"]
+    );
+    let sharp_rows = bt_rows(&[("a", "ß"), ("b", "ẞ"), ("c", "ss")]);
+    assert_eq!(cand_ids(&select_with(&sharp_rows, "^[ß]$").unwrap()), vec!["a"]);
+    let dz_rows = bt_rows(&[("a", "ǅ"), ("b", "ǆ"), ("c", "Ǆ"), ("d", "Ǉ")]);
+    assert_eq!(cand_ids(&select_with(&dz_rows, "^[ǅ]$").unwrap()), vec!["a", "b", "c"]);
+    // negated class uses the same canonicalized set
+    assert_eq!(
+        cand_ids(&select_with(&sigma_rows, "^[^σ]$").unwrap()),
+        vec!["d"]
+    );
+    assert!(compile_regex("^σ$", true).unwrap().test("ς"));
+    assert!(compile_regex("^σ$", true).unwrap().test("Σ"));
+    assert!(compile_regex("^[σ]$", true).unwrap().test("ς"));
+    assert!(compile_regex("^[ς]$", true).unwrap().test("σ"));
+    assert!(!compile_regex("^[ß]$", true).unwrap().test("ẞ"));
+    assert!(!compile_regex("^[ẞ]$", true).unwrap().test("ß"));
+    let dz = compile_regex("^[ǅ]$", true).unwrap();
+    assert!(dz.test("ǅ") && dz.test("ǆ") && dz.test("Ǆ") && !dz.test("Ǉ"));
+    // no-`i` path stays exact code-unit membership
+    assert!(!compile_regex("^[σ]$", false).unwrap().test("ς"));
+    assert!(compile_regex("^[σ]$", false).unwrap().test("σ"));
 }
 
 #[test]
