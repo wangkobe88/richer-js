@@ -318,3 +318,33 @@ Lead 裁定（本轮必须核对并回写）：
 ### 7.3 最终结论
 
 **PASS。** B1–B7 与 §3 非阻断勘误均已闭合：Lead 跨切片所有权/helper 禁双公式/`_evenBuyBuckets` 写点/`_entrySmallSellBundleFactors` reader/`_roundTripNoteTick` pos 契约落实；`TimeMs=f64` 全链与必含整数+小数 fixture 落实；`bundleCluster*` 无序 defer 结构性不收敛的最小反例（P24）已独立复现并写入 §1.4/§2.5/§8.17/§12.3/§13；三投影模式（full/neededKeys/subset）与 69/12/445/32 实测对齐；测试锚/基线红/`loose5`/`blockLiquidity`/Rust 基线均修正；81 键清单、sha、空态默认与公式主体未受本次修订影响。剩余仅为上述非阻断文字/跨文档同步项，建议在 rust-dev 开工与 fixture 录制前由 Lead 顺手修正并与 T4a/T4d/T4f/plan 同步签收。
+
+---
+
+## 8. r3 复验（2026-12-24，commit `a19e7568`）
+
+- **复验对象**：`docs/rust-migration/specs/richer-fa/M1-T4e-spec.md`，commit `a19e7568`（`docs(rust-migration): M1-T4e spec r3（blockBuyAgg prune 路径相关/mixed/jsOnly 约定）`），1867 行；实测 sha256 = `bbf5f19cad0e5b327e5f4775d15d52bc0e66a5384970965bc54b15ea3ed63b4a`（与协调者提供一致）；81 键清单 sha `c70a58e144f003a044eb76be4a1358df3ef8e15a3bace6b33a02e00c996aed72` 未变（`fa-t4e-fixture-harness.cjs` 常量断言通过）。
+- **同步对象**：已提交 fixtures `d7ab9d66`（24 fixtures / 7187 ops / 457 expectIds，`rust/fixtures/fa/t4e/`）与录制器 `scripts/rust-parity/record-fa-t4e-fixtures.cjs`、T4e harness `scripts/rust-parity/fa-t4e-fixture-harness.cjs`。
+- **方法**：读 r3 diff（`git diff a19e7568^ a19e7568`，66 行改动）与 r3 全文；独立 Node 零 DB 探针复现 `_blockBuyAgg` prune 反例；逐项核对已提交 fixture 的 `projection`/`jsOnlyExpectIds`/`callBundleClusterFactors`/`events`/`_positions` 实际编码；未改 spec/代码，仅追加本报告，不 commit。
+
+### 8.1 定向修订闭合复核
+
+| r3 修订项 | 复验结果 | 独立核对要点 |
+|---|---|---|
+| **(1) `maxBlockBuyBnb/top2BlockBuyBnb` 在 `_blockBuyAgg > 64` 剪枝下归路径相关 (c)** | **准确闭合** | 独立探针（65 块：blk100 两笔 0.2995+0.5005=0.8，另 64 块各 0.01、跨 33s > 2×10s）输出与 spec 实测逐位一致：direct `maxBlockBuyBnb=0.8`（`top2=0.81`）vs unordered defer `0.5005`（`top2=0.5105`）；`_pruneBundleEvents`（L6305–6319）确为 `size>64` 时按到达 `tick.timestamp` 删 `agg.t < now-2*bundleWinMs`，晚到块行部分和重建。`§1.4 #28`、`§2.5`（A≡C 否，(c) 类，仅当 >64 块且时间跨度 >2×`bundleWinMs`）、`§6.10.7`、`§8.17 #11`、`§11.3 #7`、`§12.3` 表述一致且未再要求 unordered ≡ direct；条件为必要条件（<=64 块或跨度 <=2×窗时 cutoff 不删任何条目，不触发分叉）。 |
+| **(2) 顶层 projection `mode:"mixed"`** | **准确闭合** | `fa-t4e-neededkeys-001.json` 实测 `projection.mode="mixed"`、`modes=["neededKeys","subset"]`、`sliceKeyCount=81`、`projectionKeyCount=281`、`projection.expectIds` 与顶层 `expectIds` 逐项相等（19 个）；`nkAge` `{presentKeys(69),absentKeys(12),values(69)}`、`nkSubset32` `{requestedKeys(32),actualKeys(32),values}`、`nkCallBundle` `{factors,out}`、`nkFull` 为 full 投影。§9.1/§12.1 四模式（full/neededKeys/subset/mixed）与 §12.2 `projectFactors(...opName...)` 一致，无残留「三模式」冲突。 |
+| **(3) `jsOnlyExpectIds` / op `jsOnly`** | **准确闭合** | 24 个 fixture 中仅 `fa-t4e-errors-001.json` 带 `jsOnlyExpectIds:["errStrTokenAmount"]`；对应 op 为 `processTick` 且 `"jsOnly":true`、`tick.token_amount:"100000000"`；`expect.errStrTokenAmount` 实测 `{"$jsThrow":{"name":"TypeError","message":"tokenAmount.toPrecision is not a function"}}`，与 §9.1/§1.4 #19/§12.3 逐字一致；其余 fixture 均省略该顶层键（符合「仅非空时输出」）。 |
+| **(4) `callBundleClusterFactors` factors 11 键 / out 10 键** | **准确闭合** | `nkCallBundle` 实测 `factors` 恰 11 个 T4e 键（不含 `maxBlockBuyCircPct`）、`out` 恰 10 键 `blk,wallets,windowBuyBnb,circTokens,maxBlockBuyTokens,maxBlockBuyBlk,maxAllBlockHoldTokens,top2UnionHoldTokens,top3UnionHoldTokens,evenUnionHoldTokens`（不含 `maxBlockBuyHoldTokens`）；与 JS `_bundleClusterFactors` 原生 12 键 + `out` 11 字段的差异正是投影约定（T4d helper 负责 `maxBlockBuyCircPct`/`out.maxBlockBuyHoldTokens`；T4e 11 键的 hold 值用 `maxAllBlkHold` 而非 `maxBlkHold`），§7.1 步 13/§9.1/§12.2/§12.3 一致。 |
+| **(5) events tick 固定 8 字段** | **准确闭合** | `fa-t4e-defer-order-001.json` 实含 6 条 events，每条顶层键 `instance,name,tokenAddress,tick,factors`；`tick` 键恰为 8 个且顺序/字段名与 spec 一致：`token_address,trade_type,price_bnb,price_usd,block_number,timestamp,tx_hash,log_index`（无 `trader_address/sender_address/bnb_amount/token_amount` 等）。§9.1/§12.1/§12.3 一致。 |
+| **(6) inert pos 哨兵 4 键** | **准确闭合** | `fa-t4e-roundtrip-001.json` 等 fixture 的 `patchTokenState._positions` 实测形状与 §9.1 完全一致（`buyTime/buySignalAt` 含小数、`buyPriceBnb:1e-8`、`highestPriceSinceBuyBnb:1e9`、`highestPriceSinceBuyAt:0`、`mcap40TokenAgeSec:0`、`highestHoldersSinceBuy:1e9`、`highestHoldersSinceBuyAt:0`、`peakProfitPct:1e9`、`_pwRtWaveGroups:Map()`、`_pwRtWaveMax:0`）；`getTokenState` 原样回显全部键，仅 `_pwRtWaveGroups/_pwRtWaveMax` 被 T4e 改写，哨兵 4 键保持不变（录制器 L3791/L4189/L4251 断言在案）。 |
+
+### 8.2 r3 残留项（不阻塞 r3 修订闭合，但需落地）
+
+1. **`fa-t4e-blockbuyagg-prune-unordered-001` 尚未落地且无未覆盖标注**：已提交 24 个 fixture（`d7ab9d66`）中**不存在**该文件；`fa-t4e-random-001..003` 的 `notes/description` 也未标注「<64 块、未覆盖 `_blockBuyAgg` prune quirk」，`docs/rust-migration/fixture-index.json` 当前为空（`smallFixtures: []`）。§12.3 该行写明「若本轮不录须在 fixture-index/notes 显式标注未覆盖」，当前两个落点均无记录；§1.4 #28/§2.5/§8.17 #11/§11.3 #7 则按「需 fixture 锁定」表述。本 QA 已用独立探针复现该 quirk（见 §8.1），spec 技术结论成立，但建议在 rust-dev 验收前补录该 fixture，或按 §12.3 豁免条款在 `fa-t4e-random-*/prune-001` notes 或 fixture-index 显式标注未覆盖，避免「必含 fixture 清单」与实际 24 fixtures 资产不一致。
+2. **r2 非阻断项未顺手修正**（r3 范围外，仍非阻断）：§2.5 L274 仍写 `fa-t4e-launch-defer-unordered-001`，实际 fixture 为 `fa-t4e-launch-defer-001`（§1.4 #5/§12.3/§13 同引）；§10 `_test_peak_mcap_factor` 行仍写「A1–A5」（实为 A1–A6/6 项 6/0）。
+3. **`mode:"mixed"` 的 `modes` 列表语义**：`fa-t4e-neededkeys-001` 的 `modes` 为 `["neededKeys","subset"]`，但同 fixture 也包含 `buildFactorMap`（full）与 `callBundleClusterFactors`（helpers 投影）；spec §12.1 已按 op 名明确列举这四类 op，实际录制与 spec 一致，仅 `modes` 列表是「非 full 的特殊模式」缩写，建议在 §12.1 用一句注明以免后续工具误以为 `modes` 穷举全部 op 模式。
+4. **跨文档同步仍待 Lead/PM**：T4a/T4d/T4f/plan 旧归属与旧 `TimeMs` 签名同步仍未签收（同 r2 §7.2 #4，r3 未改其它文件）。
+
+### 8.3 r3 最终结论
+
+**PASS。** r3 三项定向修订均准确闭合且与已提交 JS fixtures 实测一致：`maxBlockBuyBnb/top2BlockBuyBnb` 的 `_blockBuyAgg>64` prune 路径相关归类与 exact 反例（direct `0.8` vs unordered `0.5005`）经独立探针复现、各章分类/清单同步无矛盾；`projection.mode:"mixed"` 与 `fa-t4e-neededkeys-001` 实际元数据一致；`jsOnlyExpectIds/op.jsOnly`、`callBundleClusterFactors` 11 键/out 10 键、events tick 8 字段、inert pos 4 键哨兵均与 fixture/harness 实测一致。81 键清单与 sha 未变。剩余为 §8.2 的非阻断文字/跨文档项，以及 `fa-t4e-blockbuyagg-prune-unordered-001` 的 fixture 补录或未覆盖标注（技术结论已独立验证，需在实现验收前闭环）。
