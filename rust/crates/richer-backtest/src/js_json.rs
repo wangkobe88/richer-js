@@ -1,0 +1,506 @@
+//! JS-compatible JSON model + serializer (`JSON.stringify` / `JSON.parse`).
+//!
+//! Why not `serde_json::Value` round-trips: `serde_json` formats floats with its
+//! own rules (`1.0` -> `1.0`, `1e20` -> `1e+20`, `0.000004401...` -> `4.401...e-6`),
+//! which differ byte-for-byte from ECMAScript `Number::toString` (spec B1).
+//! This module keeps object key insertion order and delegates every number to
+//! `richer_core::jsnum` (`json_stringify_number`, `string_to_number`, ...).
+//!
+//! Raw cache lines are represented externally as `raw: String` (TickRow) so
+//! reads never re-serialize existing payloads.
+
+use richer_core::jsnum;
+use richer_core::jsnum::JsValue;
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum JsonValue {
+    Null,
+    Bool(bool),
+    Number(f64),
+    String(String),
+    Array(Vec<JsonValue>),
+    Object(Vec<(String, JsonValue)>),
+    /// Pre-serialized JSON text emitted verbatim.
+    Raw(String),
+}
+
+impl JsonValue {
+    pub fn object(entries: Vec<(String, JsonValue)>) -> Self {
+        JsonValue::Object(entries)
+    }
+
+    pub fn string(s: impl Into<String>) -> Self {
+        JsonValue::String(s.into())
+    }
+
+    pub fn get(&self, key: &str) -> Option<&JsonValue> {
+        match self {
+            JsonValue::Object(entries) => {
+                // JS JSON.parse duplicate keys: last value wins, first position kept.
+                entries
+                    .iter()
+                    .rev()
+                    .find(|(k, _)| k == key)
+                    .map(|(_, v)| v)
+            }
+            _ => None,
+        }
+    }
+
+    pub fn has(&self, key: &str) -> bool {
+        self.get(key).is_some()
+    }
+
+    pub fn as_str(&self) -> Option<&str> {
+        match self {
+            JsonValue::String(s) => Some(s),
+            _ => None,
+        }
+    }
+
+    pub fn as_f64(&self) -> Option<f64> {
+        match self {
+            JsonValue::Number(x) => Some(*x),
+            _ => None,
+        }
+    }
+
+    pub fn as_bool(&self) -> Option<bool> {
+        match self {
+            JsonValue::Bool(b) => Some(*b),
+            _ => None,
+        }
+    }
+
+    pub fn is_null(&self) -> bool {
+        matches!(self, JsonValue::Null)
+    }
+
+    /// JS `x != null` (only null/undefined are nullish; missing is handled by caller).
+    pub fn is_not_null(&self) -> bool {
+        !matches!(self, JsonValue::Null)
+    }
+
+    pub fn is_nullish(&self) -> bool {
+        matches!(self, JsonValue::Null)
+    }
+
+    pub fn as_array(&self) -> Option<&[JsonValue]> {
+        match self {
+            JsonValue::Array(a) => Some(a),
+            _ => None,
+        }
+    }
+
+    pub fn as_object(&self) -> Option<&[(String, JsonValue)]> {
+        match self {
+            JsonValue::Object(o) => Some(o),
+            _ => None,
+        }
+    }
+
+    /// JS truthiness (`Boolean(x)`).
+    pub fn truthy(&self) -> bool {
+        jsnum::truthy(&self.to_js_value())
+    }
+
+    /// JS `String(x)` (template-literal interpolation / String()).
+    pub fn js_to_string(&self) -> String {
+        jsnum::to_string_value(&self.to_js_value())
+    }
+
+    /// JS `Number(x)`.
+    pub fn js_to_number(&self) -> f64 {
+        jsnum::to_number_value(&self.to_js_value())
+    }
+
+    pub fn to_js_value(&self) -> JsValue {
+        match self {
+            JsonValue::Null => JsValue::Null,
+            JsonValue::Bool(b) => JsValue::Bool(*b),
+            JsonValue::Number(x) => JsValue::Number(*x),
+            JsonValue::String(s) => JsValue::Str(s.clone()),
+            JsonValue::Array(a) => JsValue::Array(a.iter().map(|v| v.to_js_value()).collect()),
+            JsonValue::Object(o) => JsValue::Object(
+                o.iter()
+                    .map(|(k, v)| (k.clone(), v.to_js_value()))
+                    .collect(),
+            ),
+            JsonValue::Raw(raw) => parse_json(raw)
+                .map(|v| v.to_js_value())
+                .unwrap_or(JsValue::Undefined),
+        }
+    }
+
+    /// Byte-exact `JSON.stringify(value)` text.
+    pub fn stringify(&self) -> String {
+        let mut out = String::new();
+        self.write_to(&mut out);
+        out
+    }
+
+    fn write_to(&self, out: &mut String) {
+        match self {
+            JsonValue::Null => out.push_str("null"),
+            JsonValue::Bool(true) => out.push_str("true"),
+            JsonValue::Bool(false) => out.push_str("false"),
+            JsonValue::Number(x) => out.push_str(&jsnum::json_stringify_number(*x)),
+            JsonValue::String(s) => write_json_string(s, out),
+            JsonValue::Array(items) => {
+                out.push('[');
+                for (i, item) in items.iter().enumerate() {
+                    if i > 0 {
+                        out.push(',');
+                    }
+                    item.write_to(out);
+                }
+                out.push(']');
+            }
+            JsonValue::Object(entries) => {
+                out.push('{');
+                let mut first = true;
+                for (k, v) in entries {
+                    if !first {
+                        out.push(',');
+                    }
+                    first = false;
+                    write_json_string(k, out);
+                    out.push(':');
+                    v.write_to(out);
+                }
+                out.push('}');
+            }
+            JsonValue::Raw(raw) => out.push_str(raw),
+        }
+    }
+}
+
+/// JS `JSON.stringify` string quoting (ES2019 well-formed JSON.stringify).
+pub fn write_json_string(s: &str, out: &mut String) {
+    out.push('"');
+    for ch in s.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\u{0008}' => out.push_str("\\b"),
+            '\u{0009}' => out.push_str("\\t"),
+            '\u{000A}' => out.push_str("\\n"),
+            '\u{000C}' => out.push_str("\\f"),
+            '\u{000D}' => out.push_str("\\r"),
+            c if (c as u32) < 0x20 => {
+                out.push_str("\\u");
+                let v = c as u32;
+                const HEX: &[u8; 16] = b"0123456789abcdef";
+                out.push(HEX[((v >> 12) & 0xF) as usize] as char);
+                out.push(HEX[((v >> 8) & 0xF) as usize] as char);
+                out.push(HEX[((v >> 4) & 0xF) as usize] as char);
+                out.push(HEX[(v & 0xF) as usize] as char);
+            }
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+}
+
+/// JS `JSON.stringify(s)` for a string value.
+pub fn stringify_string(s: &str) -> String {
+    let mut out = String::new();
+    write_json_string(s, &mut out);
+    out
+}
+
+/// Parse JSON text with ECMAScript number semantics and key insertion order.
+/// Duplicate keys: value last-wins, key keeps first position (JS JSON.parse).
+pub fn parse_json(text: &str) -> Result<JsonValue, String> {
+    let mut p = Parser {
+        bytes: text.as_bytes(),
+        text,
+        i: 0,
+    };
+    p.skip_ws();
+    let v = p.parse_value()?;
+    p.skip_ws();
+    if p.i != p.bytes.len() {
+        return Err(p.error());
+    }
+    Ok(v)
+}
+
+struct Parser<'a> {
+    bytes: &'a [u8],
+    text: &'a str,
+    i: usize,
+}
+
+impl<'a> Parser<'a> {
+    fn error(&self) -> String {
+        let rest = self.text.get(self.i..).unwrap_or("");
+        let shown: String = rest.chars().take(16).collect();
+        format!("Unexpected token in JSON at position {}: {}", self.i, shown)
+    }
+
+    fn skip_ws(&mut self) {
+        while self.i < self.bytes.len() {
+            match self.bytes[self.i] {
+                b' ' | b'\t' | b'\n' | b'\r' => self.i += 1,
+                _ => break,
+            }
+        }
+    }
+
+    fn parse_value(&mut self) -> Result<JsonValue, String> {
+        self.skip_ws();
+        if self.i >= self.bytes.len() {
+            return Err(self.error());
+        }
+        match self.bytes[self.i] {
+            b'{' => self.parse_object(),
+            b'[' => self.parse_array(),
+            b'"' => Ok(JsonValue::String(self.parse_string()?)),
+            b't' => {
+                if self.text[self.i..].starts_with("true") {
+                    self.i += 4;
+                    Ok(JsonValue::Bool(true))
+                } else {
+                    Err(self.error())
+                }
+            }
+            b'f' => {
+                if self.text[self.i..].starts_with("false") {
+                    self.i += 5;
+                    Ok(JsonValue::Bool(false))
+                } else {
+                    Err(self.error())
+                }
+            }
+            b'n' => {
+                if self.text[self.i..].starts_with("null") {
+                    self.i += 4;
+                    Ok(JsonValue::Null)
+                } else {
+                    Err(self.error())
+                }
+            }
+            b'-' | b'0'..=b'9' => self.parse_number(),
+            _ => Err(self.error()),
+        }
+    }
+
+    fn parse_number(&mut self) -> Result<JsonValue, String> {
+        let start = self.i;
+        if self.bytes[self.i] == b'-' {
+            self.i += 1;
+        }
+        if self.i >= self.bytes.len() {
+            return Err(self.error());
+        }
+        if self.bytes[self.i] == b'0' {
+            self.i += 1;
+        } else if self.bytes[self.i].is_ascii_digit() {
+            while self.i < self.bytes.len() && self.bytes[self.i].is_ascii_digit() {
+                self.i += 1;
+            }
+        } else {
+            return Err(self.error());
+        }
+        if self.i < self.bytes.len() && self.bytes[self.i] == b'.' {
+            self.i += 1;
+            let ds = self.i;
+            while self.i < self.bytes.len() && self.bytes[self.i].is_ascii_digit() {
+                self.i += 1;
+            }
+            if self.i == ds {
+                return Err(self.error());
+            }
+        }
+        if self.i < self.bytes.len() && (self.bytes[self.i] == b'e' || self.bytes[self.i] == b'E') {
+            self.i += 1;
+            if self.i < self.bytes.len()
+                && (self.bytes[self.i] == b'+' || self.bytes[self.i] == b'-')
+            {
+                self.i += 1;
+            }
+            let ds = self.i;
+            while self.i < self.bytes.len() && self.bytes[self.i].is_ascii_digit() {
+                self.i += 1;
+            }
+            if self.i == ds {
+                return Err(self.error());
+            }
+        }
+        let sub = &self.text[start..self.i];
+        Ok(JsonValue::Number(jsnum::string_to_number(sub)))
+    }
+
+    fn parse_string(&mut self) -> Result<String, String> {
+        // assumes current byte is '"'
+        self.i += 1;
+        let mut out = String::new();
+        while self.i < self.bytes.len() {
+            let b = self.bytes[self.i];
+            if b == b'"' {
+                self.i += 1;
+                return Ok(out);
+            }
+            if b == b'\\' {
+                self.i += 1;
+                if self.i >= self.bytes.len() {
+                    return Err(self.error());
+                }
+                let esc = self.bytes[self.i];
+                self.i += 1;
+                match esc {
+                    b'"' => out.push('"'),
+                    b'\\' => out.push('\\'),
+                    b'/' => out.push('/'),
+                    b'b' => out.push('\u{0008}'),
+                    b'f' => out.push('\u{000C}'),
+                    b'n' => out.push('\n'),
+                    b'r' => out.push('\r'),
+                    b't' => out.push('\t'),
+                    b'u' => {
+                        if self.i + 4 > self.bytes.len() {
+                            return Err(self.error());
+                        }
+                        let hex = &self.text[self.i..self.i + 4];
+                        let code = u32::from_str_radix(hex, 16).map_err(|_| self.error())?;
+                        self.i += 4;
+                        if (0xD800..=0xDBFF).contains(&code) {
+                            let mut combined = false;
+                            if self.i + 6 <= self.bytes.len()
+                                && &self.bytes[self.i..self.i + 2] == b"\\u"
+                            {
+                                if let Ok(lo) =
+                                    u32::from_str_radix(&self.text[self.i + 2..self.i + 6], 16)
+                                {
+                                    if (0xDC00..=0xDFFF).contains(&lo) {
+                                        self.i += 6;
+                                        let cp =
+                                            0x10000 + ((code - 0xD800) << 10) + (lo - 0xDC00);
+                                        if let Some(ch) = char::from_u32(cp) {
+                                            out.push(ch);
+                                        }
+                                        combined = true;
+                                    }
+                                }
+                            }
+                            if !combined {
+                                out.push('\u{FFFD}');
+                            }
+                        } else if (0xDC00..=0xDFFF).contains(&code) {
+                            out.push('\u{FFFD}');
+                        } else {
+                            out.push(char::from_u32(code).unwrap_or('\u{FFFD}'));
+                        }
+                    }
+                    _ => return Err(self.error()),
+                }
+            } else if b < 0x20 {
+                return Err(self.error());
+            } else {
+                let start = self.i;
+                while self.i < self.bytes.len()
+                    && self.bytes[self.i] != b'"'
+                    && self.bytes[self.i] != b'\\'
+                {
+                    self.i += 1;
+                }
+                out.push_str(&self.text[start..self.i]);
+            }
+        }
+        Err(self.error())
+    }
+
+    fn parse_array(&mut self) -> Result<JsonValue, String> {
+        self.i += 1;
+        let mut items = Vec::new();
+        self.skip_ws();
+        if self.i < self.bytes.len() && self.bytes[self.i] == b']' {
+            self.i += 1;
+            return Ok(JsonValue::Array(items));
+        }
+        loop {
+            let v = self.parse_value()?;
+            items.push(v);
+            self.skip_ws();
+            if self.i >= self.bytes.len() {
+                return Err(self.error());
+            }
+            match self.bytes[self.i] {
+                b',' => self.i += 1,
+                b']' => {
+                    self.i += 1;
+                    return Ok(JsonValue::Array(items));
+                }
+                _ => return Err(self.error()),
+            }
+        }
+    }
+
+    fn parse_object(&mut self) -> Result<JsonValue, String> {
+        self.i += 1;
+        let mut entries: Vec<(String, JsonValue)> = Vec::new();
+        self.skip_ws();
+        if self.i < self.bytes.len() && self.bytes[self.i] == b'}' {
+            self.i += 1;
+            return Ok(JsonValue::Object(entries));
+        }
+        loop {
+            self.skip_ws();
+            if self.i >= self.bytes.len() || self.bytes[self.i] != b'"' {
+                return Err(self.error());
+            }
+            let key = self.parse_string()?;
+            self.skip_ws();
+            if self.i >= self.bytes.len() || self.bytes[self.i] != b':' {
+                return Err(self.error());
+            }
+            self.i += 1;
+            let val = self.parse_value()?;
+            if let Some(slot) = entries.iter_mut().find(|(k, _)| *k == key) {
+                slot.1 = val;
+            } else {
+                entries.push((key, val));
+            }
+            self.skip_ws();
+            if self.i >= self.bytes.len() {
+                return Err(self.error());
+            }
+            match self.bytes[self.i] {
+                b',' => self.i += 1,
+                b'}' => {
+                    self.i += 1;
+                    return Ok(JsonValue::Object(entries));
+                }
+                _ => return Err(self.error()),
+            }
+        }
+    }
+}
+
+/// JS `String(number)` for error/log interpolation.
+pub fn json_number_display(x: f64) -> String {
+    jsnum::number_to_string(x)
+}
+
+/// JS `String.prototype.slice(0, n)` measured in UTF-16 code units (approximate
+/// for lone surrogate splits; sufficient for error-message truncation).
+pub fn slice_utf16(s: &str, n: usize) -> String {
+    let units: Vec<u16> = s.encode_utf16().collect();
+    if units.len() <= n {
+        return s.to_string();
+    }
+    String::from_utf16_lossy(&units[..n])
+}
+
+/// JS `Array.isArray(v)`.
+pub fn is_array(v: &JsonValue) -> bool {
+    matches!(v, JsonValue::Array(_))
+}
+
+/// JS `typeof v === 'object' && v !== null && !Array.isArray(v)` check used by
+/// sidecar validators (`typeof entry[1] === 'object'` includes arrays in JS!).
+pub fn is_object_including_array(v: &JsonValue) -> bool {
+    matches!(v, JsonValue::Object(_) | JsonValue::Array(_))
+}
+
