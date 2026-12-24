@@ -1,0 +1,6771 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "m3-point-armed-regular-arm-block",
+  "file": "armed_regular_arm_block.json",
+  "module": "richer-analysis::gate_layer::fp_arms",
+  "jsModule": [
+    "src/market-analysis/factor-pre-buy-check.js",
+    "src/trading-engine/core/gate-layer.js",
+    "src/market-analysis/point-type-router.js"
+  ],
+  "baselineCommit": "093732b360a3301b47c136114567afcf3b8284df",
+  "spec": "docs/rust-migration/specs/richer-analysis/point-type-routing.md",
+  "specSha256": "ba4dd47b37b176281249abfc6ba3f530750fc1ff731a821af961c66ce1f46dd9",
+  "nodeVersion": "v23.4.0",
+  "generatedBy": "scripts/rust-parity/record-m3-point-type-fixtures.cjs",
+  "sourceSha256": {
+    "src/market-analysis/factor-pre-buy-check.js": "8616363d8a5483310c81b70e084ef0f8d0bfeb2ee078efb525782b48f1d42a39",
+    "src/market-analysis/market-maker-types.js": "f6067b65553ef7ce296327f1105a5712c0fbfdd6ab686327fbb98231ab87ef3f",
+    "src/market-analysis/point-type-router.js": "93d3e96d88a9755c494498f9d9e91fcacbf4633fea43d586b9a94a0726b3f537",
+    "src/market-analysis/sell-point-type-router.js": "08d7bc9834b8990b9bdb149f405f49c653c93b5953f1cbad324d5ccc6497bce7",
+    "src/services/FourMemeFactorAggregator.js": "46a010caab88d5d05682db64fa2cd33a16c92048e11a78b1d5b6c053cfbfb82f",
+    "src/strategies/ConditionEvaluator.js": "b1c3576be271ba6f0b08d55ea0737b5c46ec453c9be8b2b349562c53b18cd639",
+    "src/trading-engine/core/entry-premise.js": "a53b703c6ffe0e03efbba0aae4512a17829bc63dc5cd1eaf389c1ba658754b61",
+    "src/trading-engine/core/gate-layer.js": "016740f13978073e530ac90ffde64b38652eb87afe3b0d2027ffffc45d3ff2ae"
+  },
+  "encoding": {
+    "codec": "scripts/rust-parity/core-fixture-codec.cjs",
+    "conventions": "NaN/±Infinity/-0→$jsNumber; undefined→$jsUndefined; Set→$jsSet; Map→$jsMap; Error→$jsThrow; 缺失键≠null（域内对象缺键即不出现）"
+  },
+  "description": "B5 armed 常规臂反例：weak/steady/smart 的 real policy（armed allow 含 3 常规臂码 fam_holding_thin/fam_holding_dumping/holder_trend_loss）经 evaluateFactorPreBuy 常规臂链参与拦截；rhythm 等 allow 不含常规码不因常规臂拒；allow 缺口合成 policy 逐项验证；显式臂 wash_wallet_cluster / crowd_buy_in 按 allow·add 拦截；pruneInactiveArms true/false 行为不变（门行集合差异留痕）；cheatOnly/叠加式",
+  "note": "evaluateFactorPreBuyProbe 的 engineOpts 镜像 AbstractTradingEngine._gateLayerEvaluate（cheatOnly→armClass:cheat；非 skip 且 exempt 非空→armExempt；skip+allow→armAllow；非 skip+add→armAdd；pruneInactiveArms:true 缺省；usage.fp=false 时引擎不调 FP，探针返回 fpCalled:false/pass:true）。门行输出 selectedRows 仅含 gateIds 中实际存在的行；缺席=按激活集裁剪未计算。",
+  "triggers": {
+    "clean": "无臂命中",
+    "ht": "trendFactors holderTrendSlope -0.06 / holderTrendGrowthRatio -30",
+    "thin": "snapshot famousTraces 薄盘",
+    "dump": "snapshot famousTraces 砸落 chg30Pct -20",
+    "wash": "trendFactors buyCountRatioPct 81.6 / washWalletCount 6",
+    "crowd": "trendFactors crowdWallets30s 15",
+    "rise": "trendFactors riseLegSec 0 / fallLegSec 15",
+    "spike": "trendFactors riseLegSec 30 / riseLegAmplPct 14 / riseLegTailJumpSharePct 60"
+  },
+  "expectIds": [
+    "armed_suspected_weak_zhuang_clean",
+    "armed_suspected_weak_zhuang_ht",
+    "armed_suspected_weak_zhuang_thin",
+    "armed_suspected_weak_zhuang_dump",
+    "armed_suspected_weak_zhuang_wash",
+    "armed_smart_money_trend_climb_clean",
+    "armed_smart_money_trend_climb_ht",
+    "armed_smart_money_trend_climb_thin",
+    "armed_smart_money_trend_climb_dump",
+    "armed_smart_money_trend_climb_wash",
+    "armed_steady_trend_climb_clean",
+    "armed_steady_trend_climb_ht",
+    "armed_steady_trend_climb_thin",
+    "armed_steady_trend_climb_dump",
+    "armed_steady_trend_climb_wash",
+    "armed_market_maker_rhythm_pit_clean",
+    "armed_market_maker_rhythm_pit_ht",
+    "armed_market_maker_rhythm_pit_thin",
+    "armed_market_maker_rhythm_pit_dump",
+    "armed_market_maker_rhythm_pit_wash",
+    "armed_market_maker_regular_pit_clean",
+    "armed_market_maker_regular_pit_ht",
+    "armed_market_maker_regular_pit_thin",
+    "armed_market_maker_regular_pit_dump",
+    "armed_market_maker_regular_pit_wash",
+    "armed_mm_early_confirm_clean",
+    "armed_mm_early_confirm_ht",
+    "armed_mm_early_confirm_thin",
+    "armed_mm_early_confirm_dump",
+    "armed_mm_early_confirm_wash",
+    "armed_famous_holder_cold_pit_clean",
+    "armed_famous_holder_cold_pit_ht",
+    "armed_famous_holder_cold_pit_thin",
+    "armed_famous_holder_cold_pit_dump",
+    "armed_famous_holder_cold_pit_wash",
+    "armed_unfired_low_activity_clean",
+    "armed_unfired_low_activity_ht",
+    "armed_unfired_low_activity_thin",
+    "armed_unfired_low_activity_dump",
+    "armed_unfired_low_activity_wash",
+    "armed_strongbacker_solo_dance_clean",
+    "armed_strongbacker_solo_dance_ht",
+    "armed_strongbacker_solo_dance_thin",
+    "armed_strongbacker_solo_dance_dump",
+    "armed_strongbacker_solo_dance_wash",
+    "armed_market_maker_late_pit_clean",
+    "armed_market_maker_late_pit_ht",
+    "armed_market_maker_late_pit_thin",
+    "armed_market_maker_late_pit_dump",
+    "armed_market_maker_late_pit_wash",
+    "armed_unfired_low_activity_crowd",
+    "armed_unfired_low_activity_rise",
+    "armed_unfired_low_activity_spike",
+    "armed_gap_weak_allow_wash_only_clean",
+    "armed_gap_weak_allow_wash_only_ht",
+    "armed_gap_weak_allow_wash_only_thin",
+    "armed_gap_weak_allow_wash_only_dump",
+    "armed_gap_weak_allow_wash_only_wash",
+    "armed_gap_allow_ht_only_ht",
+    "armed_gap_allow_ht_only_thin",
+    "armed_gap_allow_ht_only_dump",
+    "armed_gap_allow_ht_only_wash",
+    "armed_gap_rhythm_synth_allow_ht",
+    "armed_gap_rhythm_synth_allow_wash",
+    "armed_rhythm_real_plus_wash_allow",
+    "armed_prune_true_rhythm_ht",
+    "armed_prune_false_rhythm_ht",
+    "armed_prune_true_weak_dump",
+    "armed_prune_false_weak_dump",
+    "armed_additive_clean",
+    "armed_additive_ht",
+    "armed_additive_wash",
+    "armed_additive_crowd",
+    "armed_cheatOnly_clean",
+    "armed_cheatOnly_wash",
+    "armed_cheatOnly_thin",
+    "gateActivated_ht_allow",
+    "gateActivated_wash_set_exempt_allow",
+    "gateActivated_wash_set_exempt_allow_exempted",
+    "gateActivated_fam_holding_array_exempt_addonly",
+    "filterArmsByClass_allow",
+    "filterArmsByClass_add",
+    "filterArmsByClass_cheat"
+  ],
+  "ops": [
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "suspected_weak_zhuang",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_suspected_weak_zhuang_clean"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "suspected_weak_zhuang",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "holderTrendSlope": -0.06,
+        "holderTrendGrowthRatio": -30
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_suspected_weak_zhuang_ht"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "suspected_weak_zhuang",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          },
+          "famousTraces": {
+            "wallets": [
+              "0xf1"
+            ],
+            "groupBuyBnb": 1,
+            "groupSellBnb": 0.5
+          }
+        },
+        "cheatDerived": {
+          "totalBuyBnb": 1
+        }
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_suspected_weak_zhuang_thin"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "suspected_weak_zhuang",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          },
+          "chg30Pct": -20,
+          "famousTraces": {
+            "wallets": [
+              "0xf1"
+            ],
+            "groupBuyBnb": 1,
+            "groupSellBnb": 0.5
+          }
+        },
+        "cheatDerived": {
+          "totalBuyBnb": 5
+        }
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_suspected_weak_zhuang_dump"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "suspected_weak_zhuang",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "buyCountRatioPct": 81.6,
+        "washWalletCount": 6
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_suspected_weak_zhuang_wash"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "smart_money_trend_climb",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_smart_money_trend_climb_clean"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "smart_money_trend_climb",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "holderTrendSlope": -0.06,
+        "holderTrendGrowthRatio": -30
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_smart_money_trend_climb_ht"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "smart_money_trend_climb",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          },
+          "famousTraces": {
+            "wallets": [
+              "0xf1"
+            ],
+            "groupBuyBnb": 1,
+            "groupSellBnb": 0.5
+          }
+        },
+        "cheatDerived": {
+          "totalBuyBnb": 1
+        }
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_smart_money_trend_climb_thin"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "smart_money_trend_climb",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          },
+          "chg30Pct": -20,
+          "famousTraces": {
+            "wallets": [
+              "0xf1"
+            ],
+            "groupBuyBnb": 1,
+            "groupSellBnb": 0.5
+          }
+        },
+        "cheatDerived": {
+          "totalBuyBnb": 5
+        }
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_smart_money_trend_climb_dump"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "smart_money_trend_climb",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "buyCountRatioPct": 81.6,
+        "washWalletCount": 6
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_smart_money_trend_climb_wash"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "steady_trend_climb",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_steady_trend_climb_clean"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "steady_trend_climb",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "holderTrendSlope": -0.06,
+        "holderTrendGrowthRatio": -30
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_steady_trend_climb_ht"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "steady_trend_climb",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          },
+          "famousTraces": {
+            "wallets": [
+              "0xf1"
+            ],
+            "groupBuyBnb": 1,
+            "groupSellBnb": 0.5
+          }
+        },
+        "cheatDerived": {
+          "totalBuyBnb": 1
+        }
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_steady_trend_climb_thin"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "steady_trend_climb",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          },
+          "chg30Pct": -20,
+          "famousTraces": {
+            "wallets": [
+              "0xf1"
+            ],
+            "groupBuyBnb": 1,
+            "groupSellBnb": 0.5
+          }
+        },
+        "cheatDerived": {
+          "totalBuyBnb": 5
+        }
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_steady_trend_climb_dump"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "steady_trend_climb",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "buyCountRatioPct": 81.6,
+        "washWalletCount": 6
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_steady_trend_climb_wash"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "market_maker_rhythm_pit",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_market_maker_rhythm_pit_clean"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "market_maker_rhythm_pit",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "holderTrendSlope": -0.06,
+        "holderTrendGrowthRatio": -30
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_market_maker_rhythm_pit_ht"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "market_maker_rhythm_pit",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          },
+          "famousTraces": {
+            "wallets": [
+              "0xf1"
+            ],
+            "groupBuyBnb": 1,
+            "groupSellBnb": 0.5
+          }
+        },
+        "cheatDerived": {
+          "totalBuyBnb": 1
+        }
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_market_maker_rhythm_pit_thin"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "market_maker_rhythm_pit",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          },
+          "chg30Pct": -20,
+          "famousTraces": {
+            "wallets": [
+              "0xf1"
+            ],
+            "groupBuyBnb": 1,
+            "groupSellBnb": 0.5
+          }
+        },
+        "cheatDerived": {
+          "totalBuyBnb": 5
+        }
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_market_maker_rhythm_pit_dump"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "market_maker_rhythm_pit",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "buyCountRatioPct": 81.6,
+        "washWalletCount": 6
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_market_maker_rhythm_pit_wash"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "market_maker_regular_pit",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_market_maker_regular_pit_clean"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "market_maker_regular_pit",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "holderTrendSlope": -0.06,
+        "holderTrendGrowthRatio": -30
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_market_maker_regular_pit_ht"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "market_maker_regular_pit",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          },
+          "famousTraces": {
+            "wallets": [
+              "0xf1"
+            ],
+            "groupBuyBnb": 1,
+            "groupSellBnb": 0.5
+          }
+        },
+        "cheatDerived": {
+          "totalBuyBnb": 1
+        }
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_market_maker_regular_pit_thin"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "market_maker_regular_pit",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          },
+          "chg30Pct": -20,
+          "famousTraces": {
+            "wallets": [
+              "0xf1"
+            ],
+            "groupBuyBnb": 1,
+            "groupSellBnb": 0.5
+          }
+        },
+        "cheatDerived": {
+          "totalBuyBnb": 5
+        }
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_market_maker_regular_pit_dump"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "market_maker_regular_pit",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "buyCountRatioPct": 81.6,
+        "washWalletCount": 6
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_market_maker_regular_pit_wash"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "mm_early_confirm",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_mm_early_confirm_clean"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "mm_early_confirm",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "holderTrendSlope": -0.06,
+        "holderTrendGrowthRatio": -30
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_mm_early_confirm_ht"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "mm_early_confirm",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          },
+          "famousTraces": {
+            "wallets": [
+              "0xf1"
+            ],
+            "groupBuyBnb": 1,
+            "groupSellBnb": 0.5
+          }
+        },
+        "cheatDerived": {
+          "totalBuyBnb": 1
+        }
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_mm_early_confirm_thin"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "mm_early_confirm",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          },
+          "chg30Pct": -20,
+          "famousTraces": {
+            "wallets": [
+              "0xf1"
+            ],
+            "groupBuyBnb": 1,
+            "groupSellBnb": 0.5
+          }
+        },
+        "cheatDerived": {
+          "totalBuyBnb": 5
+        }
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_mm_early_confirm_dump"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "mm_early_confirm",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "buyCountRatioPct": 81.6,
+        "washWalletCount": 6
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_mm_early_confirm_wash"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "famous_holder_cold_pit",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_famous_holder_cold_pit_clean"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "famous_holder_cold_pit",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "holderTrendSlope": -0.06,
+        "holderTrendGrowthRatio": -30
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_famous_holder_cold_pit_ht"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "famous_holder_cold_pit",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          },
+          "famousTraces": {
+            "wallets": [
+              "0xf1"
+            ],
+            "groupBuyBnb": 1,
+            "groupSellBnb": 0.5
+          }
+        },
+        "cheatDerived": {
+          "totalBuyBnb": 1
+        }
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_famous_holder_cold_pit_thin"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "famous_holder_cold_pit",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          },
+          "chg30Pct": -20,
+          "famousTraces": {
+            "wallets": [
+              "0xf1"
+            ],
+            "groupBuyBnb": 1,
+            "groupSellBnb": 0.5
+          }
+        },
+        "cheatDerived": {
+          "totalBuyBnb": 5
+        }
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_famous_holder_cold_pit_dump"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "famous_holder_cold_pit",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "buyCountRatioPct": 81.6,
+        "washWalletCount": 6
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_famous_holder_cold_pit_wash"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "unfired_low_activity",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_unfired_low_activity_clean"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "unfired_low_activity",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "holderTrendSlope": -0.06,
+        "holderTrendGrowthRatio": -30
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_unfired_low_activity_ht"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "unfired_low_activity",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          },
+          "famousTraces": {
+            "wallets": [
+              "0xf1"
+            ],
+            "groupBuyBnb": 1,
+            "groupSellBnb": 0.5
+          }
+        },
+        "cheatDerived": {
+          "totalBuyBnb": 1
+        }
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_unfired_low_activity_thin"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "unfired_low_activity",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          },
+          "chg30Pct": -20,
+          "famousTraces": {
+            "wallets": [
+              "0xf1"
+            ],
+            "groupBuyBnb": 1,
+            "groupSellBnb": 0.5
+          }
+        },
+        "cheatDerived": {
+          "totalBuyBnb": 5
+        }
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_unfired_low_activity_dump"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "unfired_low_activity",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "buyCountRatioPct": 81.6,
+        "washWalletCount": 6
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_unfired_low_activity_wash"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "strongbacker_solo_dance",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_strongbacker_solo_dance_clean"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "strongbacker_solo_dance",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "holderTrendSlope": -0.06,
+        "holderTrendGrowthRatio": -30
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_strongbacker_solo_dance_ht"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "strongbacker_solo_dance",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          },
+          "famousTraces": {
+            "wallets": [
+              "0xf1"
+            ],
+            "groupBuyBnb": 1,
+            "groupSellBnb": 0.5
+          }
+        },
+        "cheatDerived": {
+          "totalBuyBnb": 1
+        }
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_strongbacker_solo_dance_thin"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "strongbacker_solo_dance",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          },
+          "chg30Pct": -20,
+          "famousTraces": {
+            "wallets": [
+              "0xf1"
+            ],
+            "groupBuyBnb": 1,
+            "groupSellBnb": 0.5
+          }
+        },
+        "cheatDerived": {
+          "totalBuyBnb": 5
+        }
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_strongbacker_solo_dance_dump"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "strongbacker_solo_dance",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "buyCountRatioPct": 81.6,
+        "washWalletCount": 6
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_strongbacker_solo_dance_wash"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "market_maker_late_pit",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_market_maker_late_pit_clean"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "market_maker_late_pit",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "holderTrendSlope": -0.06,
+        "holderTrendGrowthRatio": -30
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_market_maker_late_pit_ht"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "market_maker_late_pit",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          },
+          "famousTraces": {
+            "wallets": [
+              "0xf1"
+            ],
+            "groupBuyBnb": 1,
+            "groupSellBnb": 0.5
+          }
+        },
+        "cheatDerived": {
+          "totalBuyBnb": 1
+        }
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_market_maker_late_pit_thin"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "market_maker_late_pit",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          },
+          "chg30Pct": -20,
+          "famousTraces": {
+            "wallets": [
+              "0xf1"
+            ],
+            "groupBuyBnb": 1,
+            "groupSellBnb": 0.5
+          }
+        },
+        "cheatDerived": {
+          "totalBuyBnb": 5
+        }
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_market_maker_late_pit_dump"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "market_maker_late_pit",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "buyCountRatioPct": 81.6,
+        "washWalletCount": 6
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_market_maker_late_pit_wash"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "unfired_low_activity",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "crowdWallets30s": 15
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_unfired_low_activity_crowd"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "unfired_low_activity",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "riseLegSec": 0,
+        "fallLegSec": 15
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_unfired_low_activity_rise"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "unfired_low_activity",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "riseLegSec": 30,
+        "riseLegAmplPct": 14,
+        "riseLegTailJumpSharePct": 60
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_unfired_low_activity_spike"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policy": {
+        "factorCheckArms": "skip",
+        "factorCheckArmActivate": [
+          "wash_wallet_cluster"
+        ],
+        "actFront": "pass",
+        "cheatCheck": "skip",
+        "buyPoint": "stuffingOnly"
+      },
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_gap_weak_allow_wash_only_clean"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policy": {
+        "factorCheckArms": "skip",
+        "factorCheckArmActivate": [
+          "wash_wallet_cluster"
+        ],
+        "actFront": "pass",
+        "cheatCheck": "skip",
+        "buyPoint": "stuffingOnly"
+      },
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "holderTrendSlope": -0.06,
+        "holderTrendGrowthRatio": -30
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_gap_weak_allow_wash_only_ht"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policy": {
+        "factorCheckArms": "skip",
+        "factorCheckArmActivate": [
+          "wash_wallet_cluster"
+        ],
+        "actFront": "pass",
+        "cheatCheck": "skip",
+        "buyPoint": "stuffingOnly"
+      },
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          },
+          "famousTraces": {
+            "wallets": [
+              "0xf1"
+            ],
+            "groupBuyBnb": 1,
+            "groupSellBnb": 0.5
+          }
+        },
+        "cheatDerived": {
+          "totalBuyBnb": 1
+        }
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_gap_weak_allow_wash_only_thin"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policy": {
+        "factorCheckArms": "skip",
+        "factorCheckArmActivate": [
+          "wash_wallet_cluster"
+        ],
+        "actFront": "pass",
+        "cheatCheck": "skip",
+        "buyPoint": "stuffingOnly"
+      },
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          },
+          "chg30Pct": -20,
+          "famousTraces": {
+            "wallets": [
+              "0xf1"
+            ],
+            "groupBuyBnb": 1,
+            "groupSellBnb": 0.5
+          }
+        },
+        "cheatDerived": {
+          "totalBuyBnb": 5
+        }
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_gap_weak_allow_wash_only_dump"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policy": {
+        "factorCheckArms": "skip",
+        "factorCheckArmActivate": [
+          "wash_wallet_cluster"
+        ],
+        "actFront": "pass",
+        "cheatCheck": "skip",
+        "buyPoint": "stuffingOnly"
+      },
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "buyCountRatioPct": 81.6,
+        "washWalletCount": 6
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_gap_weak_allow_wash_only_wash"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policy": {
+        "factorCheckArms": "skip",
+        "factorCheckArmActivate": [
+          "holder_trend_loss"
+        ],
+        "actFront": "pass",
+        "cheatCheck": "skip",
+        "buyPoint": "stuffingOnly"
+      },
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "holderTrendSlope": -0.06,
+        "holderTrendGrowthRatio": -30
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_gap_allow_ht_only_ht"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policy": {
+        "factorCheckArms": "skip",
+        "factorCheckArmActivate": [
+          "holder_trend_loss"
+        ],
+        "actFront": "pass",
+        "cheatCheck": "skip",
+        "buyPoint": "stuffingOnly"
+      },
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          },
+          "famousTraces": {
+            "wallets": [
+              "0xf1"
+            ],
+            "groupBuyBnb": 1,
+            "groupSellBnb": 0.5
+          }
+        },
+        "cheatDerived": {
+          "totalBuyBnb": 1
+        }
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_gap_allow_ht_only_thin"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policy": {
+        "factorCheckArms": "skip",
+        "factorCheckArmActivate": [
+          "holder_trend_loss"
+        ],
+        "actFront": "pass",
+        "cheatCheck": "skip",
+        "buyPoint": "stuffingOnly"
+      },
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          },
+          "chg30Pct": -20,
+          "famousTraces": {
+            "wallets": [
+              "0xf1"
+            ],
+            "groupBuyBnb": 1,
+            "groupSellBnb": 0.5
+          }
+        },
+        "cheatDerived": {
+          "totalBuyBnb": 5
+        }
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_gap_allow_ht_only_dump"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policy": {
+        "factorCheckArms": "skip",
+        "factorCheckArmActivate": [
+          "holder_trend_loss"
+        ],
+        "actFront": "pass",
+        "cheatCheck": "skip",
+        "buyPoint": "stuffingOnly"
+      },
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "buyCountRatioPct": 81.6,
+        "washWalletCount": 6
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_gap_allow_ht_only_wash"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policy": {
+        "factorCheckArms": "skip",
+        "factorCheckArmActivate": [
+          "holder_trend_loss"
+        ],
+        "actFront": "pass",
+        "cheatCheck": "skip",
+        "buyPoint": "stuffingOnly"
+      },
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "holderTrendSlope": -0.06,
+        "holderTrendGrowthRatio": -30
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_gap_rhythm_synth_allow_ht"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policy": {
+        "factorCheckArms": "skip",
+        "factorCheckArmActivate": [
+          "wash_wallet_cluster"
+        ],
+        "actFront": "pass",
+        "cheatCheck": "skip",
+        "buyPoint": "stuffingOnly"
+      },
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "buyCountRatioPct": 81.6,
+        "washWalletCount": 6
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_gap_rhythm_synth_allow_wash"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policy": {
+        "factorCheckArms": "skip",
+        "factorCheckArmActivate": [
+          "mm_micro_bundle_streak",
+          "mm_first_block_small_bundle",
+          "mm_uniform_buy_amount",
+          "mm_dev_partial_sell",
+          "mm_thin_main_blocks",
+          "mm_small_bundle_share_high",
+          "wash_wallet_cluster"
+        ],
+        "actFront": "pass",
+        "cheatCheck": "skip",
+        "buyPoint": "stuffingOnly"
+      },
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "buyCountRatioPct": 81.6,
+        "washWalletCount": 6
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_rhythm_real_plus_wash_allow"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "market_maker_rhythm_pit",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "holderTrendSlope": -0.06,
+        "holderTrendGrowthRatio": -30
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "pruneInactiveArms": true,
+      "expectId": "armed_prune_true_rhythm_ht"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "market_maker_rhythm_pit",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "holderTrendSlope": -0.06,
+        "holderTrendGrowthRatio": -30
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "pruneInactiveArms": false,
+      "expectId": "armed_prune_false_rhythm_ht"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "suspected_weak_zhuang",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          },
+          "chg30Pct": -20,
+          "famousTraces": {
+            "wallets": [
+              "0xf1"
+            ],
+            "groupBuyBnb": 1,
+            "groupSellBnb": 0.5
+          }
+        },
+        "cheatDerived": {
+          "totalBuyBnb": 5
+        }
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "pruneInactiveArms": true,
+      "expectId": "armed_prune_true_weak_dump"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policyId": "suspected_weak_zhuang",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          },
+          "chg30Pct": -20,
+          "famousTraces": {
+            "wallets": [
+              "0xf1"
+            ],
+            "groupBuyBnb": 1,
+            "groupSellBnb": 0.5
+          }
+        },
+        "cheatDerived": {
+          "totalBuyBnb": 5
+        }
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "pruneInactiveArms": false,
+      "expectId": "armed_prune_false_weak_dump"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policy": {
+        "factorCheckArms": "all",
+        "factorCheckArmExempt": [
+          "act_low"
+        ],
+        "factorCheckArmActivate": [
+          "wash_wallet_cluster",
+          "crowd_buy_in"
+        ],
+        "actFront": "pass",
+        "cheatCheck": "skip",
+        "buyPoint": "stuffingOnly"
+      },
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_additive_clean"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policy": {
+        "factorCheckArms": "all",
+        "factorCheckArmExempt": [
+          "act_low"
+        ],
+        "factorCheckArmActivate": [
+          "wash_wallet_cluster",
+          "crowd_buy_in"
+        ],
+        "actFront": "pass",
+        "cheatCheck": "skip",
+        "buyPoint": "stuffingOnly"
+      },
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "holderTrendSlope": -0.06,
+        "holderTrendGrowthRatio": -30
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_additive_ht"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policy": {
+        "factorCheckArms": "all",
+        "factorCheckArmExempt": [
+          "act_low"
+        ],
+        "factorCheckArmActivate": [
+          "wash_wallet_cluster",
+          "crowd_buy_in"
+        ],
+        "actFront": "pass",
+        "cheatCheck": "skip",
+        "buyPoint": "stuffingOnly"
+      },
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "buyCountRatioPct": 81.6,
+        "washWalletCount": 6
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_additive_wash"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policy": {
+        "factorCheckArms": "all",
+        "factorCheckArmExempt": [
+          "act_low"
+        ],
+        "factorCheckArmActivate": [
+          "wash_wallet_cluster",
+          "crowd_buy_in"
+        ],
+        "actFront": "pass",
+        "cheatCheck": "skip",
+        "buyPoint": "stuffingOnly"
+      },
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "crowdWallets30s": 15
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_additive_crowd"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policy": {
+        "factorCheckArms": "cheatOnly",
+        "actFront": "pass",
+        "cheatCheck": "skip",
+        "buyPoint": "skip"
+      },
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_cheatOnly_clean"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policy": {
+        "factorCheckArms": "cheatOnly",
+        "actFront": "pass",
+        "cheatCheck": "skip",
+        "buyPoint": "skip"
+      },
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          }
+        },
+        "cheatDerived": {}
+      },
+      "trendFactors": {
+        "buyCountRatioPct": 81.6,
+        "washWalletCount": 6
+      },
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_cheatOnly_wash"
+    },
+    {
+      "op": "evaluateFactorPreBuyProbe",
+      "policy": {
+        "factorCheckArms": "cheatOnly",
+        "actFront": "pass",
+        "cheatCheck": "skip",
+        "buyPoint": "skip"
+      },
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3
+          },
+          "famousTraces": {
+            "wallets": [
+              "0xf1"
+            ],
+            "groupBuyBnb": 1,
+            "groupSellBnb": 0.5
+          }
+        },
+        "cheatDerived": {
+          "totalBuyBnb": 1
+        }
+      },
+      "trendFactors": {},
+      "gateIds": [
+        "holder_trend_loss",
+        "fam_holding",
+        "wash_wallet",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "expectId": "armed_cheatOnly_thin"
+    },
+    {
+      "op": "gateActivated",
+      "gateId": "holder_trend_loss",
+      "exempt": [],
+      "allow": [
+        "holder_trend_loss"
+      ],
+      "addOnly": null,
+      "expectId": "gateActivated_ht_allow"
+    },
+    {
+      "op": "gateActivated",
+      "gateId": "wash_wallet",
+      "exempt": {
+        "$jsSet": [
+          "act_low"
+        ]
+      },
+      "allow": [
+        "wash_wallet_cluster"
+      ],
+      "addOnly": null,
+      "expectId": "gateActivated_wash_set_exempt_allow"
+    },
+    {
+      "op": "gateActivated",
+      "gateId": "wash_wallet",
+      "exempt": {
+        "$jsSet": [
+          "wash_wallet_cluster"
+        ]
+      },
+      "allow": [
+        "wash_wallet_cluster"
+      ],
+      "addOnly": null,
+      "expectId": "gateActivated_wash_set_exempt_allow_exempted"
+    },
+    {
+      "op": "gateActivated",
+      "gateId": "fam_holding",
+      "exempt": [
+        "fam_holding_thin"
+      ],
+      "allow": null,
+      "addOnly": [
+        "fam_holding_thin"
+      ],
+      "expectId": "gateActivated_fam_holding_array_exempt_addonly"
+    },
+    {
+      "op": "filterArmsByClass",
+      "parts": {
+        "arms": [
+          "fam_holding_thin",
+          "holder_trend_loss",
+          "wash_wallet_cluster"
+        ],
+        "famousReason": "fam_holding_thin"
+      },
+      "armClass": null,
+      "exempt": [],
+      "allow": [
+        "holder_trend_loss",
+        "wash_wallet_cluster"
+      ],
+      "add": null,
+      "expectId": "filterArmsByClass_allow"
+    },
+    {
+      "op": "filterArmsByClass",
+      "parts": {
+        "arms": [
+          "holder_trend_loss"
+        ],
+        "famousReason": null
+      },
+      "armClass": null,
+      "exempt": [
+        "act_low"
+      ],
+      "allow": null,
+      "add": [
+        "wash_wallet_cluster",
+        "holder_trend_loss"
+      ],
+      "expectId": "filterArmsByClass_add"
+    },
+    {
+      "op": "filterArmsByClass",
+      "parts": {
+        "arms": [
+          "wash_wallet_cluster",
+          "holder_trend_loss"
+        ],
+        "famousReason": null
+      },
+      "armClass": "cheat",
+      "exempt": [],
+      "allow": null,
+      "add": [
+        "wash_wallet_cluster"
+      ],
+      "expectId": "filterArmsByClass_cheat"
+    }
+  ],
+  "expect": {
+    "armed_suspected_weak_zhuang_clean": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": null
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "holder_trend_loss"
+        },
+        {
+          "id": "wash_wallet",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "wash_wallet_cluster"
+        },
+        {
+          "id": "crowd_buy_in",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "crowd_buy_in"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss",
+        "wash_wallet",
+        "split_buy",
+        "gap_split",
+        "late_reheat",
+        "crowd_buy_in",
+        "rise_leg_too_short",
+        "rise_leg_start_high",
+        "tiny_buy_crowd",
+        "dust_padded_crowd",
+        "launch_bundle_dom",
+        "dev_unwound",
+        "mm_holder_stall"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_suspected_weak_zhuang_ht": {
+      "fpCalled": true,
+      "pass": false,
+      "reason": "holder_trend_loss",
+      "arms": [
+        "holder_trend_loss"
+      ],
+      "rawHits": [
+        "holder_trend_loss"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": null
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "code": "holder_trend_loss"
+        },
+        {
+          "id": "wash_wallet",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "wash_wallet_cluster"
+        },
+        {
+          "id": "crowd_buy_in",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "crowd_buy_in"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss",
+        "wash_wallet",
+        "split_buy",
+        "gap_split",
+        "late_reheat",
+        "crowd_buy_in",
+        "rise_leg_too_short",
+        "rise_leg_start_high",
+        "tiny_buy_crowd",
+        "dust_padded_crowd",
+        "launch_bundle_dom",
+        "dev_unwound",
+        "mm_holder_stall"
+      ],
+      "blockedGateIds": [
+        "holder_trend_loss"
+      ],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_suspected_weak_zhuang_thin": {
+      "fpCalled": true,
+      "pass": false,
+      "reason": "fam_holding_thin",
+      "arms": [
+        "fam_holding_thin"
+      ],
+      "rawHits": [
+        "fam_holding_thin"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "code": "fam_holding_thin"
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "holder_trend_loss"
+        },
+        {
+          "id": "wash_wallet",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "wash_wallet_cluster"
+        },
+        {
+          "id": "crowd_buy_in",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "crowd_buy_in"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss",
+        "wash_wallet",
+        "split_buy",
+        "gap_split",
+        "late_reheat",
+        "crowd_buy_in",
+        "rise_leg_too_short",
+        "rise_leg_start_high",
+        "tiny_buy_crowd",
+        "dust_padded_crowd",
+        "launch_bundle_dom",
+        "dev_unwound",
+        "mm_holder_stall"
+      ],
+      "blockedGateIds": [
+        "fam_holding"
+      ],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_suspected_weak_zhuang_dump": {
+      "fpCalled": true,
+      "pass": false,
+      "reason": "fam_holding_dumping",
+      "arms": [
+        "fam_holding_dumping"
+      ],
+      "rawHits": [
+        "fam_holding_dumping"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "code": "fam_holding_dumping"
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "holder_trend_loss"
+        },
+        {
+          "id": "wash_wallet",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "wash_wallet_cluster"
+        },
+        {
+          "id": "crowd_buy_in",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "crowd_buy_in"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss",
+        "wash_wallet",
+        "split_buy",
+        "gap_split",
+        "late_reheat",
+        "crowd_buy_in",
+        "rise_leg_too_short",
+        "rise_leg_start_high",
+        "tiny_buy_crowd",
+        "dust_padded_crowd",
+        "launch_bundle_dom",
+        "dev_unwound",
+        "mm_holder_stall"
+      ],
+      "blockedGateIds": [
+        "fam_holding"
+      ],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_suspected_weak_zhuang_wash": {
+      "fpCalled": true,
+      "pass": false,
+      "reason": "wash_wallet_cluster",
+      "arms": [
+        "wash_wallet_cluster"
+      ],
+      "rawHits": [
+        "wash_wallet_cluster"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": null
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "holder_trend_loss"
+        },
+        {
+          "id": "wash_wallet",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "code": "wash_wallet_cluster"
+        },
+        {
+          "id": "crowd_buy_in",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "crowd_buy_in"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss",
+        "wash_wallet",
+        "split_buy",
+        "gap_split",
+        "late_reheat",
+        "crowd_buy_in",
+        "rise_leg_too_short",
+        "rise_leg_start_high",
+        "tiny_buy_crowd",
+        "dust_padded_crowd",
+        "launch_bundle_dom",
+        "dev_unwound",
+        "mm_holder_stall"
+      ],
+      "blockedGateIds": [
+        "wash_wallet"
+      ],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_smart_money_trend_climb_clean": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": null
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "holder_trend_loss"
+        },
+        {
+          "id": "wash_wallet",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "wash_wallet_cluster"
+        },
+        {
+          "id": "crowd_buy_in",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "crowd_buy_in"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss",
+        "wash_wallet",
+        "split_buy",
+        "gap_split",
+        "late_reheat",
+        "crowd_buy_in",
+        "rise_leg_too_short",
+        "rise_leg_start_high",
+        "tiny_buy_crowd",
+        "dust_padded_crowd",
+        "launch_bundle_dom",
+        "dev_unwound",
+        "mm_holder_stall"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_smart_money_trend_climb_ht": {
+      "fpCalled": true,
+      "pass": false,
+      "reason": "holder_trend_loss",
+      "arms": [
+        "holder_trend_loss"
+      ],
+      "rawHits": [
+        "holder_trend_loss"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": null
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "code": "holder_trend_loss"
+        },
+        {
+          "id": "wash_wallet",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "wash_wallet_cluster"
+        },
+        {
+          "id": "crowd_buy_in",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "crowd_buy_in"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss",
+        "wash_wallet",
+        "split_buy",
+        "gap_split",
+        "late_reheat",
+        "crowd_buy_in",
+        "rise_leg_too_short",
+        "rise_leg_start_high",
+        "tiny_buy_crowd",
+        "dust_padded_crowd",
+        "launch_bundle_dom",
+        "dev_unwound",
+        "mm_holder_stall"
+      ],
+      "blockedGateIds": [
+        "holder_trend_loss"
+      ],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_smart_money_trend_climb_thin": {
+      "fpCalled": true,
+      "pass": false,
+      "reason": "fam_holding_thin",
+      "arms": [
+        "fam_holding_thin"
+      ],
+      "rawHits": [
+        "fam_holding_thin"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "code": "fam_holding_thin"
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "holder_trend_loss"
+        },
+        {
+          "id": "wash_wallet",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "wash_wallet_cluster"
+        },
+        {
+          "id": "crowd_buy_in",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "crowd_buy_in"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss",
+        "wash_wallet",
+        "split_buy",
+        "gap_split",
+        "late_reheat",
+        "crowd_buy_in",
+        "rise_leg_too_short",
+        "rise_leg_start_high",
+        "tiny_buy_crowd",
+        "dust_padded_crowd",
+        "launch_bundle_dom",
+        "dev_unwound",
+        "mm_holder_stall"
+      ],
+      "blockedGateIds": [
+        "fam_holding"
+      ],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_smart_money_trend_climb_dump": {
+      "fpCalled": true,
+      "pass": false,
+      "reason": "fam_holding_dumping",
+      "arms": [
+        "fam_holding_dumping"
+      ],
+      "rawHits": [
+        "fam_holding_dumping"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "code": "fam_holding_dumping"
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "holder_trend_loss"
+        },
+        {
+          "id": "wash_wallet",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "wash_wallet_cluster"
+        },
+        {
+          "id": "crowd_buy_in",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "crowd_buy_in"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss",
+        "wash_wallet",
+        "split_buy",
+        "gap_split",
+        "late_reheat",
+        "crowd_buy_in",
+        "rise_leg_too_short",
+        "rise_leg_start_high",
+        "tiny_buy_crowd",
+        "dust_padded_crowd",
+        "launch_bundle_dom",
+        "dev_unwound",
+        "mm_holder_stall"
+      ],
+      "blockedGateIds": [
+        "fam_holding"
+      ],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_smart_money_trend_climb_wash": {
+      "fpCalled": true,
+      "pass": false,
+      "reason": "wash_wallet_cluster",
+      "arms": [
+        "wash_wallet_cluster"
+      ],
+      "rawHits": [
+        "wash_wallet_cluster"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": null
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "holder_trend_loss"
+        },
+        {
+          "id": "wash_wallet",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "code": "wash_wallet_cluster"
+        },
+        {
+          "id": "crowd_buy_in",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "crowd_buy_in"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss",
+        "wash_wallet",
+        "split_buy",
+        "gap_split",
+        "late_reheat",
+        "crowd_buy_in",
+        "rise_leg_too_short",
+        "rise_leg_start_high",
+        "tiny_buy_crowd",
+        "dust_padded_crowd",
+        "launch_bundle_dom",
+        "dev_unwound",
+        "mm_holder_stall"
+      ],
+      "blockedGateIds": [
+        "wash_wallet"
+      ],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_steady_trend_climb_clean": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": null
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "holder_trend_loss"
+        },
+        {
+          "id": "wash_wallet",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "wash_wallet_cluster"
+        },
+        {
+          "id": "crowd_buy_in",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "crowd_buy_in"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss",
+        "wash_wallet",
+        "split_buy",
+        "gap_split",
+        "late_reheat",
+        "crowd_buy_in",
+        "rise_leg_too_short",
+        "rise_leg_start_high",
+        "tiny_buy_crowd",
+        "dust_padded_crowd",
+        "launch_bundle_dom",
+        "dev_unwound",
+        "mm_holder_stall",
+        "market_newborn_hot"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_steady_trend_climb_ht": {
+      "fpCalled": true,
+      "pass": false,
+      "reason": "holder_trend_loss",
+      "arms": [
+        "holder_trend_loss"
+      ],
+      "rawHits": [
+        "holder_trend_loss"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": null
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "code": "holder_trend_loss"
+        },
+        {
+          "id": "wash_wallet",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "wash_wallet_cluster"
+        },
+        {
+          "id": "crowd_buy_in",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "crowd_buy_in"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss",
+        "wash_wallet",
+        "split_buy",
+        "gap_split",
+        "late_reheat",
+        "crowd_buy_in",
+        "rise_leg_too_short",
+        "rise_leg_start_high",
+        "tiny_buy_crowd",
+        "dust_padded_crowd",
+        "launch_bundle_dom",
+        "dev_unwound",
+        "mm_holder_stall",
+        "market_newborn_hot"
+      ],
+      "blockedGateIds": [
+        "holder_trend_loss"
+      ],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_steady_trend_climb_thin": {
+      "fpCalled": true,
+      "pass": false,
+      "reason": "fam_holding_thin",
+      "arms": [
+        "fam_holding_thin"
+      ],
+      "rawHits": [
+        "fam_holding_thin"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "code": "fam_holding_thin"
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "holder_trend_loss"
+        },
+        {
+          "id": "wash_wallet",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "wash_wallet_cluster"
+        },
+        {
+          "id": "crowd_buy_in",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "crowd_buy_in"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss",
+        "wash_wallet",
+        "split_buy",
+        "gap_split",
+        "late_reheat",
+        "crowd_buy_in",
+        "rise_leg_too_short",
+        "rise_leg_start_high",
+        "tiny_buy_crowd",
+        "dust_padded_crowd",
+        "launch_bundle_dom",
+        "dev_unwound",
+        "mm_holder_stall",
+        "market_newborn_hot"
+      ],
+      "blockedGateIds": [
+        "fam_holding"
+      ],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_steady_trend_climb_dump": {
+      "fpCalled": true,
+      "pass": false,
+      "reason": "fam_holding_dumping",
+      "arms": [
+        "fam_holding_dumping"
+      ],
+      "rawHits": [
+        "fam_holding_dumping"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "code": "fam_holding_dumping"
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "holder_trend_loss"
+        },
+        {
+          "id": "wash_wallet",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "wash_wallet_cluster"
+        },
+        {
+          "id": "crowd_buy_in",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "crowd_buy_in"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss",
+        "wash_wallet",
+        "split_buy",
+        "gap_split",
+        "late_reheat",
+        "crowd_buy_in",
+        "rise_leg_too_short",
+        "rise_leg_start_high",
+        "tiny_buy_crowd",
+        "dust_padded_crowd",
+        "launch_bundle_dom",
+        "dev_unwound",
+        "mm_holder_stall",
+        "market_newborn_hot"
+      ],
+      "blockedGateIds": [
+        "fam_holding"
+      ],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_steady_trend_climb_wash": {
+      "fpCalled": true,
+      "pass": false,
+      "reason": "wash_wallet_cluster",
+      "arms": [
+        "wash_wallet_cluster"
+      ],
+      "rawHits": [
+        "wash_wallet_cluster"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": null
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "holder_trend_loss"
+        },
+        {
+          "id": "wash_wallet",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "code": "wash_wallet_cluster"
+        },
+        {
+          "id": "crowd_buy_in",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "crowd_buy_in"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss",
+        "wash_wallet",
+        "split_buy",
+        "gap_split",
+        "late_reheat",
+        "crowd_buy_in",
+        "rise_leg_too_short",
+        "rise_leg_start_high",
+        "tiny_buy_crowd",
+        "dust_padded_crowd",
+        "launch_bundle_dom",
+        "dev_unwound",
+        "mm_holder_stall",
+        "market_newborn_hot"
+      ],
+      "blockedGateIds": [
+        "wash_wallet"
+      ],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_market_maker_rhythm_pit_clean": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [],
+      "activatedGateIds": [
+        "mm_thin_main_blocks",
+        "mm_micro_bundle_streak",
+        "mm_first_block_small_bundle",
+        "mm_uniform_buy_amount",
+        "mm_dev_partial_sell",
+        "mm_small_bundle_share_high"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_market_maker_rhythm_pit_ht": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [],
+      "activatedGateIds": [
+        "mm_thin_main_blocks",
+        "mm_micro_bundle_streak",
+        "mm_first_block_small_bundle",
+        "mm_uniform_buy_amount",
+        "mm_dev_partial_sell",
+        "mm_small_bundle_share_high"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_market_maker_rhythm_pit_thin": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [],
+      "activatedGateIds": [
+        "mm_thin_main_blocks",
+        "mm_micro_bundle_streak",
+        "mm_first_block_small_bundle",
+        "mm_uniform_buy_amount",
+        "mm_dev_partial_sell",
+        "mm_small_bundle_share_high"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_market_maker_rhythm_pit_dump": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [],
+      "activatedGateIds": [
+        "mm_thin_main_blocks",
+        "mm_micro_bundle_streak",
+        "mm_first_block_small_bundle",
+        "mm_uniform_buy_amount",
+        "mm_dev_partial_sell",
+        "mm_small_bundle_share_high"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_market_maker_rhythm_pit_wash": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [],
+      "activatedGateIds": [
+        "mm_thin_main_blocks",
+        "mm_micro_bundle_streak",
+        "mm_first_block_small_bundle",
+        "mm_uniform_buy_amount",
+        "mm_dev_partial_sell",
+        "mm_small_bundle_share_high"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_market_maker_regular_pit_clean": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [],
+      "activatedGateIds": [
+        "mm_heavy_sell_pressure",
+        "mm_notorious_holder",
+        "mm_giant_buy_block",
+        "mm_double_giant_block",
+        "mm_big_buyer_dumping",
+        "mm_fast_block_pull",
+        "mm_pulse_leg",
+        "mm_burst_then_dry",
+        "mm_holder_stall",
+        "mm_multi_wallet_bundle",
+        "mm_exact_roundtrip",
+        "mm_big_block_buy",
+        "mm_first_block_pump_fade",
+        "mm_thin_main_blocks",
+        "mm_tail_quiet",
+        "mm_low_block_liquidity",
+        "mm_micro_bundle_streak",
+        "mm_uniform_buy_amount",
+        "mm_dev_partial_sell",
+        "mm_holder_recent4_weak",
+        "mm_machine_net_buy_heavy",
+        "mm_reg_blk_net_buy_weak",
+        "mm_reg_act15s_overheated",
+        "mm_reg_post_gap_buy_thin",
+        "mm_reg_effective_buyers_thin",
+        "mm_small_bundle_share_high",
+        "mm_post_peak_small_buy_dominant",
+        "mm_reg_launch_bundle_cluster_dom"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_market_maker_regular_pit_ht": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [],
+      "activatedGateIds": [
+        "mm_heavy_sell_pressure",
+        "mm_notorious_holder",
+        "mm_giant_buy_block",
+        "mm_double_giant_block",
+        "mm_big_buyer_dumping",
+        "mm_fast_block_pull",
+        "mm_pulse_leg",
+        "mm_burst_then_dry",
+        "mm_holder_stall",
+        "mm_multi_wallet_bundle",
+        "mm_exact_roundtrip",
+        "mm_big_block_buy",
+        "mm_first_block_pump_fade",
+        "mm_thin_main_blocks",
+        "mm_tail_quiet",
+        "mm_low_block_liquidity",
+        "mm_micro_bundle_streak",
+        "mm_uniform_buy_amount",
+        "mm_dev_partial_sell",
+        "mm_holder_recent4_weak",
+        "mm_machine_net_buy_heavy",
+        "mm_reg_blk_net_buy_weak",
+        "mm_reg_act15s_overheated",
+        "mm_reg_post_gap_buy_thin",
+        "mm_reg_effective_buyers_thin",
+        "mm_small_bundle_share_high",
+        "mm_post_peak_small_buy_dominant",
+        "mm_reg_launch_bundle_cluster_dom"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_market_maker_regular_pit_thin": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [],
+      "activatedGateIds": [
+        "mm_heavy_sell_pressure",
+        "mm_notorious_holder",
+        "mm_giant_buy_block",
+        "mm_double_giant_block",
+        "mm_big_buyer_dumping",
+        "mm_fast_block_pull",
+        "mm_pulse_leg",
+        "mm_burst_then_dry",
+        "mm_holder_stall",
+        "mm_multi_wallet_bundle",
+        "mm_exact_roundtrip",
+        "mm_big_block_buy",
+        "mm_first_block_pump_fade",
+        "mm_thin_main_blocks",
+        "mm_tail_quiet",
+        "mm_low_block_liquidity",
+        "mm_micro_bundle_streak",
+        "mm_uniform_buy_amount",
+        "mm_dev_partial_sell",
+        "mm_holder_recent4_weak",
+        "mm_machine_net_buy_heavy",
+        "mm_reg_blk_net_buy_weak",
+        "mm_reg_act15s_overheated",
+        "mm_reg_post_gap_buy_thin",
+        "mm_reg_effective_buyers_thin",
+        "mm_small_bundle_share_high",
+        "mm_post_peak_small_buy_dominant",
+        "mm_reg_launch_bundle_cluster_dom"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_market_maker_regular_pit_dump": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [],
+      "activatedGateIds": [
+        "mm_heavy_sell_pressure",
+        "mm_notorious_holder",
+        "mm_giant_buy_block",
+        "mm_double_giant_block",
+        "mm_big_buyer_dumping",
+        "mm_fast_block_pull",
+        "mm_pulse_leg",
+        "mm_burst_then_dry",
+        "mm_holder_stall",
+        "mm_multi_wallet_bundle",
+        "mm_exact_roundtrip",
+        "mm_big_block_buy",
+        "mm_first_block_pump_fade",
+        "mm_thin_main_blocks",
+        "mm_tail_quiet",
+        "mm_low_block_liquidity",
+        "mm_micro_bundle_streak",
+        "mm_uniform_buy_amount",
+        "mm_dev_partial_sell",
+        "mm_holder_recent4_weak",
+        "mm_machine_net_buy_heavy",
+        "mm_reg_blk_net_buy_weak",
+        "mm_reg_act15s_overheated",
+        "mm_reg_post_gap_buy_thin",
+        "mm_reg_effective_buyers_thin",
+        "mm_small_bundle_share_high",
+        "mm_post_peak_small_buy_dominant",
+        "mm_reg_launch_bundle_cluster_dom"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_market_maker_regular_pit_wash": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [],
+      "activatedGateIds": [
+        "mm_heavy_sell_pressure",
+        "mm_notorious_holder",
+        "mm_giant_buy_block",
+        "mm_double_giant_block",
+        "mm_big_buyer_dumping",
+        "mm_fast_block_pull",
+        "mm_pulse_leg",
+        "mm_burst_then_dry",
+        "mm_holder_stall",
+        "mm_multi_wallet_bundle",
+        "mm_exact_roundtrip",
+        "mm_big_block_buy",
+        "mm_first_block_pump_fade",
+        "mm_thin_main_blocks",
+        "mm_tail_quiet",
+        "mm_low_block_liquidity",
+        "mm_micro_bundle_streak",
+        "mm_uniform_buy_amount",
+        "mm_dev_partial_sell",
+        "mm_holder_recent4_weak",
+        "mm_machine_net_buy_heavy",
+        "mm_reg_blk_net_buy_weak",
+        "mm_reg_act15s_overheated",
+        "mm_reg_post_gap_buy_thin",
+        "mm_reg_effective_buyers_thin",
+        "mm_small_bundle_share_high",
+        "mm_post_peak_small_buy_dominant",
+        "mm_reg_launch_bundle_cluster_dom"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_mm_early_confirm_clean": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [],
+      "activatedGateIds": [
+        "confirm_age_stale",
+        "mm_heavy_sell_pressure",
+        "mm_notorious_holder",
+        "mm_giant_buy_block",
+        "mm_double_giant_block",
+        "mm_big_buyer_dumping",
+        "mm_fast_block_pull",
+        "mm_burst_then_dry",
+        "mm_holder_stall",
+        "mm_early_high_ath",
+        "mm_early_low_exact_sell",
+        "mm_thin_main_blocks",
+        "mm_micro_bundle_streak",
+        "mm_uniform_buy_amount",
+        "mm_dev_partial_sell",
+        "mm_no_buyer_after_first_wave",
+        "mm_post_peak_dry",
+        "mm_first_big_buy_blocks",
+        "mm_first_big_buy_stale",
+        "mm_launch_break_big_age",
+        "mm_holder_recent4_no_growth",
+        "mm_holder_fast_drawdown_rebound",
+        "mm_early_real_holders_thin",
+        "mm_early_wave_crowd",
+        "mm_early_first_block_pump",
+        "mm_early_weak_momentum",
+        "mm_early_never_dipped_floor",
+        "mm_early_low_block_net_buy",
+        "mm_early_holders_crowded",
+        "mm_early_post_peak_liq_high",
+        "mm_early_block_liq_uniform",
+        "mm_early_age_since_first_big_buy_recent",
+        "mm_early_same_wallet_roundtrip",
+        "mm_small_bundle_share_high",
+        "mm_post_peak_small_buy_dominant"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_mm_early_confirm_ht": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [],
+      "activatedGateIds": [
+        "confirm_age_stale",
+        "mm_heavy_sell_pressure",
+        "mm_notorious_holder",
+        "mm_giant_buy_block",
+        "mm_double_giant_block",
+        "mm_big_buyer_dumping",
+        "mm_fast_block_pull",
+        "mm_burst_then_dry",
+        "mm_holder_stall",
+        "mm_early_high_ath",
+        "mm_early_low_exact_sell",
+        "mm_thin_main_blocks",
+        "mm_micro_bundle_streak",
+        "mm_uniform_buy_amount",
+        "mm_dev_partial_sell",
+        "mm_no_buyer_after_first_wave",
+        "mm_post_peak_dry",
+        "mm_first_big_buy_blocks",
+        "mm_first_big_buy_stale",
+        "mm_launch_break_big_age",
+        "mm_holder_recent4_no_growth",
+        "mm_holder_fast_drawdown_rebound",
+        "mm_early_real_holders_thin",
+        "mm_early_wave_crowd",
+        "mm_early_first_block_pump",
+        "mm_early_weak_momentum",
+        "mm_early_never_dipped_floor",
+        "mm_early_low_block_net_buy",
+        "mm_early_holders_crowded",
+        "mm_early_post_peak_liq_high",
+        "mm_early_block_liq_uniform",
+        "mm_early_age_since_first_big_buy_recent",
+        "mm_early_same_wallet_roundtrip",
+        "mm_small_bundle_share_high",
+        "mm_post_peak_small_buy_dominant"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_mm_early_confirm_thin": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [],
+      "activatedGateIds": [
+        "confirm_age_stale",
+        "mm_heavy_sell_pressure",
+        "mm_notorious_holder",
+        "mm_giant_buy_block",
+        "mm_double_giant_block",
+        "mm_big_buyer_dumping",
+        "mm_fast_block_pull",
+        "mm_burst_then_dry",
+        "mm_holder_stall",
+        "mm_early_high_ath",
+        "mm_early_low_exact_sell",
+        "mm_thin_main_blocks",
+        "mm_micro_bundle_streak",
+        "mm_uniform_buy_amount",
+        "mm_dev_partial_sell",
+        "mm_no_buyer_after_first_wave",
+        "mm_post_peak_dry",
+        "mm_first_big_buy_blocks",
+        "mm_first_big_buy_stale",
+        "mm_launch_break_big_age",
+        "mm_holder_recent4_no_growth",
+        "mm_holder_fast_drawdown_rebound",
+        "mm_early_real_holders_thin",
+        "mm_early_wave_crowd",
+        "mm_early_first_block_pump",
+        "mm_early_weak_momentum",
+        "mm_early_never_dipped_floor",
+        "mm_early_low_block_net_buy",
+        "mm_early_holders_crowded",
+        "mm_early_post_peak_liq_high",
+        "mm_early_block_liq_uniform",
+        "mm_early_age_since_first_big_buy_recent",
+        "mm_early_same_wallet_roundtrip",
+        "mm_small_bundle_share_high",
+        "mm_post_peak_small_buy_dominant"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_mm_early_confirm_dump": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [],
+      "activatedGateIds": [
+        "confirm_age_stale",
+        "mm_heavy_sell_pressure",
+        "mm_notorious_holder",
+        "mm_giant_buy_block",
+        "mm_double_giant_block",
+        "mm_big_buyer_dumping",
+        "mm_fast_block_pull",
+        "mm_burst_then_dry",
+        "mm_holder_stall",
+        "mm_early_high_ath",
+        "mm_early_low_exact_sell",
+        "mm_thin_main_blocks",
+        "mm_micro_bundle_streak",
+        "mm_uniform_buy_amount",
+        "mm_dev_partial_sell",
+        "mm_no_buyer_after_first_wave",
+        "mm_post_peak_dry",
+        "mm_first_big_buy_blocks",
+        "mm_first_big_buy_stale",
+        "mm_launch_break_big_age",
+        "mm_holder_recent4_no_growth",
+        "mm_holder_fast_drawdown_rebound",
+        "mm_early_real_holders_thin",
+        "mm_early_wave_crowd",
+        "mm_early_first_block_pump",
+        "mm_early_weak_momentum",
+        "mm_early_never_dipped_floor",
+        "mm_early_low_block_net_buy",
+        "mm_early_holders_crowded",
+        "mm_early_post_peak_liq_high",
+        "mm_early_block_liq_uniform",
+        "mm_early_age_since_first_big_buy_recent",
+        "mm_early_same_wallet_roundtrip",
+        "mm_small_bundle_share_high",
+        "mm_post_peak_small_buy_dominant"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_mm_early_confirm_wash": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [],
+      "activatedGateIds": [
+        "confirm_age_stale",
+        "mm_heavy_sell_pressure",
+        "mm_notorious_holder",
+        "mm_giant_buy_block",
+        "mm_double_giant_block",
+        "mm_big_buyer_dumping",
+        "mm_fast_block_pull",
+        "mm_burst_then_dry",
+        "mm_holder_stall",
+        "mm_early_high_ath",
+        "mm_early_low_exact_sell",
+        "mm_thin_main_blocks",
+        "mm_micro_bundle_streak",
+        "mm_uniform_buy_amount",
+        "mm_dev_partial_sell",
+        "mm_no_buyer_after_first_wave",
+        "mm_post_peak_dry",
+        "mm_first_big_buy_blocks",
+        "mm_first_big_buy_stale",
+        "mm_launch_break_big_age",
+        "mm_holder_recent4_no_growth",
+        "mm_holder_fast_drawdown_rebound",
+        "mm_early_real_holders_thin",
+        "mm_early_wave_crowd",
+        "mm_early_first_block_pump",
+        "mm_early_weak_momentum",
+        "mm_early_never_dipped_floor",
+        "mm_early_low_block_net_buy",
+        "mm_early_holders_crowded",
+        "mm_early_post_peak_liq_high",
+        "mm_early_block_liq_uniform",
+        "mm_early_age_since_first_big_buy_recent",
+        "mm_early_same_wallet_roundtrip",
+        "mm_small_bundle_share_high",
+        "mm_post_peak_small_buy_dominant"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_famous_holder_cold_pit_clean": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": null
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "prior_buyers_gone"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": true,
+        "bp": true
+      }
+    },
+    "armed_famous_holder_cold_pit_ht": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": null
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "prior_buyers_gone"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": true,
+        "bp": true
+      }
+    },
+    "armed_famous_holder_cold_pit_thin": {
+      "fpCalled": true,
+      "pass": false,
+      "reason": "fam_holding_thin",
+      "arms": [
+        "fam_holding_thin"
+      ],
+      "rawHits": [
+        "fam_holding_thin"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "code": "fam_holding_thin"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "prior_buyers_gone"
+      ],
+      "blockedGateIds": [
+        "fam_holding"
+      ],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": true,
+        "bp": true
+      }
+    },
+    "armed_famous_holder_cold_pit_dump": {
+      "fpCalled": true,
+      "pass": false,
+      "reason": "fam_holding_dumping",
+      "arms": [
+        "fam_holding_dumping"
+      ],
+      "rawHits": [
+        "fam_holding_dumping"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "code": "fam_holding_dumping"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "prior_buyers_gone"
+      ],
+      "blockedGateIds": [
+        "fam_holding"
+      ],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": true,
+        "bp": true
+      }
+    },
+    "armed_famous_holder_cold_pit_wash": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": null
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "prior_buyers_gone"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": true,
+        "bp": true
+      }
+    },
+    "armed_unfired_low_activity_clean": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": null
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "holder_trend_loss"
+        },
+        {
+          "id": "crowd_buy_in",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "crowd_buy_in"
+        },
+        {
+          "id": "rise_leg_absent",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "rise_leg_absent"
+        },
+        {
+          "id": "spike_end_entry",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "spike_end_entry"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": true,
+        "cheat": true,
+        "bp": true
+      }
+    },
+    "armed_unfired_low_activity_ht": {
+      "fpCalled": true,
+      "pass": false,
+      "reason": "holder_trend_loss",
+      "arms": [
+        "holder_trend_loss"
+      ],
+      "rawHits": [
+        "holder_trend_loss"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": null
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "code": "holder_trend_loss"
+        },
+        {
+          "id": "crowd_buy_in",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "crowd_buy_in"
+        },
+        {
+          "id": "rise_leg_absent",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "rise_leg_absent"
+        },
+        {
+          "id": "spike_end_entry",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "spike_end_entry"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "blockedGateIds": [
+        "holder_trend_loss"
+      ],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": true,
+        "cheat": true,
+        "bp": true
+      }
+    },
+    "armed_unfired_low_activity_thin": {
+      "fpCalled": true,
+      "pass": false,
+      "reason": "fam_holding_thin",
+      "arms": [
+        "fam_holding_thin"
+      ],
+      "rawHits": [
+        "fam_holding_thin"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "code": "fam_holding_thin"
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "holder_trend_loss"
+        },
+        {
+          "id": "crowd_buy_in",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "crowd_buy_in"
+        },
+        {
+          "id": "rise_leg_absent",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "rise_leg_absent"
+        },
+        {
+          "id": "spike_end_entry",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "spike_end_entry"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "blockedGateIds": [
+        "fam_holding"
+      ],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": true,
+        "cheat": true,
+        "bp": true
+      }
+    },
+    "armed_unfired_low_activity_dump": {
+      "fpCalled": true,
+      "pass": false,
+      "reason": "fam_holding_dumping",
+      "arms": [
+        "fam_holding_dumping"
+      ],
+      "rawHits": [
+        "fam_holding_dumping"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "code": "fam_holding_dumping"
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "holder_trend_loss"
+        },
+        {
+          "id": "crowd_buy_in",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "crowd_buy_in"
+        },
+        {
+          "id": "rise_leg_absent",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "rise_leg_absent"
+        },
+        {
+          "id": "spike_end_entry",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "spike_end_entry"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "blockedGateIds": [
+        "fam_holding"
+      ],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": true,
+        "cheat": true,
+        "bp": true
+      }
+    },
+    "armed_unfired_low_activity_wash": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": null
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "holder_trend_loss"
+        },
+        {
+          "id": "crowd_buy_in",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "crowd_buy_in"
+        },
+        {
+          "id": "rise_leg_absent",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "rise_leg_absent"
+        },
+        {
+          "id": "spike_end_entry",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "spike_end_entry"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": true,
+        "cheat": true,
+        "bp": true
+      }
+    },
+    "armed_strongbacker_solo_dance_clean": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": null
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "holder_trend_loss"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": true,
+        "bp": true
+      }
+    },
+    "armed_strongbacker_solo_dance_ht": {
+      "fpCalled": true,
+      "pass": false,
+      "reason": "holder_trend_loss",
+      "arms": [
+        "holder_trend_loss"
+      ],
+      "rawHits": [
+        "holder_trend_loss"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": null
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "code": "holder_trend_loss"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss"
+      ],
+      "blockedGateIds": [
+        "holder_trend_loss"
+      ],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": true,
+        "bp": true
+      }
+    },
+    "armed_strongbacker_solo_dance_thin": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [
+        "fam_holding_thin"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": true,
+          "activated": true,
+          "blocked": false,
+          "code": "fam_holding_thin"
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "holder_trend_loss"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": true,
+        "bp": true
+      }
+    },
+    "armed_strongbacker_solo_dance_dump": {
+      "fpCalled": true,
+      "pass": false,
+      "reason": "fam_holding_dumping",
+      "arms": [
+        "fam_holding_dumping"
+      ],
+      "rawHits": [
+        "fam_holding_dumping"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "code": "fam_holding_dumping"
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "holder_trend_loss"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss"
+      ],
+      "blockedGateIds": [
+        "fam_holding"
+      ],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": true,
+        "bp": true
+      }
+    },
+    "armed_strongbacker_solo_dance_wash": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": null
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "holder_trend_loss"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": true,
+        "bp": true
+      }
+    },
+    "armed_market_maker_late_pit_clean": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [],
+      "activatedGateIds": [
+        "mm_late_no_pit_drop",
+        "mm_exact_roundtrip",
+        "mm_micro_bundle_streak",
+        "mm_uniform_buy_amount",
+        "mm_dev_partial_sell",
+        "mm_recent_block_rise",
+        "mm_top2_bundle_hold_low",
+        "mm_late_weak_rebound_pit",
+        "mm_small_bundle_share_high",
+        "mm_post_peak_small_buy_dominant"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_market_maker_late_pit_ht": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [],
+      "activatedGateIds": [
+        "mm_late_no_pit_drop",
+        "mm_exact_roundtrip",
+        "mm_micro_bundle_streak",
+        "mm_uniform_buy_amount",
+        "mm_dev_partial_sell",
+        "mm_recent_block_rise",
+        "mm_top2_bundle_hold_low",
+        "mm_late_weak_rebound_pit",
+        "mm_small_bundle_share_high",
+        "mm_post_peak_small_buy_dominant"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_market_maker_late_pit_thin": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [],
+      "activatedGateIds": [
+        "mm_late_no_pit_drop",
+        "mm_exact_roundtrip",
+        "mm_micro_bundle_streak",
+        "mm_uniform_buy_amount",
+        "mm_dev_partial_sell",
+        "mm_recent_block_rise",
+        "mm_top2_bundle_hold_low",
+        "mm_late_weak_rebound_pit",
+        "mm_small_bundle_share_high",
+        "mm_post_peak_small_buy_dominant"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_market_maker_late_pit_dump": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [],
+      "activatedGateIds": [
+        "mm_late_no_pit_drop",
+        "mm_exact_roundtrip",
+        "mm_micro_bundle_streak",
+        "mm_uniform_buy_amount",
+        "mm_dev_partial_sell",
+        "mm_recent_block_rise",
+        "mm_top2_bundle_hold_low",
+        "mm_late_weak_rebound_pit",
+        "mm_small_bundle_share_high",
+        "mm_post_peak_small_buy_dominant"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_market_maker_late_pit_wash": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [],
+      "activatedGateIds": [
+        "mm_late_no_pit_drop",
+        "mm_exact_roundtrip",
+        "mm_micro_bundle_streak",
+        "mm_uniform_buy_amount",
+        "mm_dev_partial_sell",
+        "mm_recent_block_rise",
+        "mm_top2_bundle_hold_low",
+        "mm_late_weak_rebound_pit",
+        "mm_small_bundle_share_high",
+        "mm_post_peak_small_buy_dominant"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_unfired_low_activity_crowd": {
+      "fpCalled": true,
+      "pass": false,
+      "reason": "crowd_buy_in",
+      "arms": [
+        "crowd_buy_in"
+      ],
+      "rawHits": [
+        "crowd_buy_in"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": null
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "holder_trend_loss"
+        },
+        {
+          "id": "crowd_buy_in",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "code": "crowd_buy_in"
+        },
+        {
+          "id": "rise_leg_absent",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "rise_leg_absent"
+        },
+        {
+          "id": "spike_end_entry",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "spike_end_entry"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "blockedGateIds": [
+        "crowd_buy_in"
+      ],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": true,
+        "cheat": true,
+        "bp": true
+      }
+    },
+    "armed_unfired_low_activity_rise": {
+      "fpCalled": true,
+      "pass": false,
+      "reason": "rise_leg_absent",
+      "arms": [
+        "rise_leg_absent"
+      ],
+      "rawHits": [
+        "rise_leg_absent"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": null
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "holder_trend_loss"
+        },
+        {
+          "id": "crowd_buy_in",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "crowd_buy_in"
+        },
+        {
+          "id": "rise_leg_absent",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "code": "rise_leg_absent"
+        },
+        {
+          "id": "spike_end_entry",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "spike_end_entry"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "blockedGateIds": [
+        "rise_leg_absent"
+      ],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": true,
+        "cheat": true,
+        "bp": true
+      }
+    },
+    "armed_unfired_low_activity_spike": {
+      "fpCalled": true,
+      "pass": false,
+      "reason": "spike_end_entry",
+      "arms": [
+        "spike_end_entry"
+      ],
+      "rawHits": [
+        "spike_end_entry"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": null
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "holder_trend_loss"
+        },
+        {
+          "id": "crowd_buy_in",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "crowd_buy_in"
+        },
+        {
+          "id": "rise_leg_absent",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "rise_leg_absent"
+        },
+        {
+          "id": "spike_end_entry",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "code": "spike_end_entry"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss",
+        "crowd_buy_in",
+        "rise_leg_absent",
+        "spike_end_entry"
+      ],
+      "blockedGateIds": [
+        "spike_end_entry"
+      ],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": true,
+        "cheat": true,
+        "bp": true
+      }
+    },
+    "armed_gap_weak_allow_wash_only_clean": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "wash_wallet",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "wash_wallet_cluster"
+        }
+      ],
+      "activatedGateIds": [
+        "wash_wallet"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_gap_weak_allow_wash_only_ht": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "wash_wallet",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "wash_wallet_cluster"
+        }
+      ],
+      "activatedGateIds": [
+        "wash_wallet"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_gap_weak_allow_wash_only_thin": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "wash_wallet",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "wash_wallet_cluster"
+        }
+      ],
+      "activatedGateIds": [
+        "wash_wallet"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_gap_weak_allow_wash_only_dump": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "wash_wallet",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "wash_wallet_cluster"
+        }
+      ],
+      "activatedGateIds": [
+        "wash_wallet"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_gap_weak_allow_wash_only_wash": {
+      "fpCalled": true,
+      "pass": false,
+      "reason": "wash_wallet_cluster",
+      "arms": [
+        "wash_wallet_cluster"
+      ],
+      "rawHits": [
+        "wash_wallet_cluster"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "wash_wallet",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "code": "wash_wallet_cluster"
+        }
+      ],
+      "activatedGateIds": [
+        "wash_wallet"
+      ],
+      "blockedGateIds": [
+        "wash_wallet"
+      ],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_gap_allow_ht_only_ht": {
+      "fpCalled": true,
+      "pass": false,
+      "reason": "holder_trend_loss",
+      "arms": [
+        "holder_trend_loss"
+      ],
+      "rawHits": [
+        "holder_trend_loss"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "holder_trend_loss",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "code": "holder_trend_loss"
+        }
+      ],
+      "activatedGateIds": [
+        "holder_trend_loss"
+      ],
+      "blockedGateIds": [
+        "holder_trend_loss"
+      ],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_gap_allow_ht_only_thin": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "holder_trend_loss",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "holder_trend_loss"
+        }
+      ],
+      "activatedGateIds": [
+        "holder_trend_loss"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_gap_allow_ht_only_dump": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "holder_trend_loss",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "holder_trend_loss"
+        }
+      ],
+      "activatedGateIds": [
+        "holder_trend_loss"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_gap_allow_ht_only_wash": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "holder_trend_loss",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "holder_trend_loss"
+        }
+      ],
+      "activatedGateIds": [
+        "holder_trend_loss"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_gap_rhythm_synth_allow_ht": {
+      "fpCalled": true,
+      "pass": false,
+      "reason": "holder_trend_loss",
+      "arms": [
+        "holder_trend_loss"
+      ],
+      "rawHits": [
+        "holder_trend_loss"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "holder_trend_loss",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "code": "holder_trend_loss"
+        }
+      ],
+      "activatedGateIds": [
+        "holder_trend_loss"
+      ],
+      "blockedGateIds": [
+        "holder_trend_loss"
+      ],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_gap_rhythm_synth_allow_wash": {
+      "fpCalled": true,
+      "pass": false,
+      "reason": "wash_wallet_cluster",
+      "arms": [
+        "wash_wallet_cluster"
+      ],
+      "rawHits": [
+        "wash_wallet_cluster"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "wash_wallet",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "code": "wash_wallet_cluster"
+        }
+      ],
+      "activatedGateIds": [
+        "wash_wallet"
+      ],
+      "blockedGateIds": [
+        "wash_wallet"
+      ],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_rhythm_real_plus_wash_allow": {
+      "fpCalled": true,
+      "pass": false,
+      "reason": "wash_wallet_cluster",
+      "arms": [
+        "wash_wallet_cluster"
+      ],
+      "rawHits": [
+        "wash_wallet_cluster"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "wash_wallet",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "code": "wash_wallet_cluster"
+        }
+      ],
+      "activatedGateIds": [
+        "wash_wallet",
+        "mm_thin_main_blocks",
+        "mm_micro_bundle_streak",
+        "mm_first_block_small_bundle",
+        "mm_uniform_buy_amount",
+        "mm_dev_partial_sell",
+        "mm_small_bundle_share_high"
+      ],
+      "blockedGateIds": [
+        "wash_wallet"
+      ],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_prune_true_rhythm_ht": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [],
+      "activatedGateIds": [
+        "mm_thin_main_blocks",
+        "mm_micro_bundle_streak",
+        "mm_first_block_small_bundle",
+        "mm_uniform_buy_amount",
+        "mm_dev_partial_sell",
+        "mm_small_bundle_share_high"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_prune_false_rhythm_ht": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [
+        "holder_trend_loss"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": false,
+          "activated": false,
+          "blocked": false,
+          "code": null
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": true,
+          "activated": false,
+          "blocked": false,
+          "code": "holder_trend_loss"
+        },
+        {
+          "id": "wash_wallet",
+          "hit": false,
+          "activated": false,
+          "blocked": false,
+          "code": "wash_wallet_cluster"
+        },
+        {
+          "id": "crowd_buy_in",
+          "hit": false,
+          "activated": false,
+          "blocked": false,
+          "code": "crowd_buy_in"
+        },
+        {
+          "id": "rise_leg_absent",
+          "hit": false,
+          "activated": false,
+          "blocked": false,
+          "code": "rise_leg_absent"
+        },
+        {
+          "id": "spike_end_entry",
+          "hit": false,
+          "activated": false,
+          "blocked": false,
+          "code": "spike_end_entry"
+        }
+      ],
+      "activatedGateIds": [
+        "mm_thin_main_blocks",
+        "mm_micro_bundle_streak",
+        "mm_first_block_small_bundle",
+        "mm_uniform_buy_amount",
+        "mm_dev_partial_sell",
+        "mm_small_bundle_share_high"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_prune_true_weak_dump": {
+      "fpCalled": true,
+      "pass": false,
+      "reason": "fam_holding_dumping",
+      "arms": [
+        "fam_holding_dumping"
+      ],
+      "rawHits": [
+        "fam_holding_dumping"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "code": "fam_holding_dumping"
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "holder_trend_loss"
+        },
+        {
+          "id": "wash_wallet",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "wash_wallet_cluster"
+        },
+        {
+          "id": "crowd_buy_in",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "crowd_buy_in"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss",
+        "wash_wallet",
+        "split_buy",
+        "gap_split",
+        "late_reheat",
+        "crowd_buy_in",
+        "rise_leg_too_short",
+        "rise_leg_start_high",
+        "tiny_buy_crowd",
+        "dust_padded_crowd",
+        "launch_bundle_dom",
+        "dev_unwound",
+        "mm_holder_stall"
+      ],
+      "blockedGateIds": [
+        "fam_holding"
+      ],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_prune_false_weak_dump": {
+      "fpCalled": true,
+      "pass": false,
+      "reason": "fam_holding_dumping",
+      "arms": [
+        "fam_holding_dumping"
+      ],
+      "rawHits": [
+        "fam_holding_dumping"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "code": "fam_holding_dumping"
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "holder_trend_loss"
+        },
+        {
+          "id": "wash_wallet",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "wash_wallet_cluster"
+        },
+        {
+          "id": "crowd_buy_in",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "crowd_buy_in"
+        },
+        {
+          "id": "rise_leg_absent",
+          "hit": false,
+          "activated": false,
+          "blocked": false,
+          "code": "rise_leg_absent"
+        },
+        {
+          "id": "spike_end_entry",
+          "hit": false,
+          "activated": false,
+          "blocked": false,
+          "code": "spike_end_entry"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss",
+        "wash_wallet",
+        "split_buy",
+        "gap_split",
+        "late_reheat",
+        "crowd_buy_in",
+        "rise_leg_too_short",
+        "rise_leg_start_high",
+        "tiny_buy_crowd",
+        "dust_padded_crowd",
+        "launch_bundle_dom",
+        "dev_unwound",
+        "mm_holder_stall"
+      ],
+      "blockedGateIds": [
+        "fam_holding"
+      ],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_additive_clean": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": null
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "holder_trend_loss"
+        },
+        {
+          "id": "wash_wallet",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "wash_wallet_cluster"
+        },
+        {
+          "id": "crowd_buy_in",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "crowd_buy_in"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss",
+        "wash_wallet",
+        "crowd_buy_in"
+      ],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_additive_ht": {
+      "fpCalled": true,
+      "pass": false,
+      "reason": "holder_trend_loss",
+      "arms": [
+        "holder_trend_loss"
+      ],
+      "rawHits": [
+        "holder_trend_loss"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": null
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "code": "holder_trend_loss"
+        },
+        {
+          "id": "wash_wallet",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "wash_wallet_cluster"
+        },
+        {
+          "id": "crowd_buy_in",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "crowd_buy_in"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss",
+        "wash_wallet",
+        "crowd_buy_in"
+      ],
+      "blockedGateIds": [
+        "holder_trend_loss"
+      ],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_additive_wash": {
+      "fpCalled": true,
+      "pass": false,
+      "reason": "wash_wallet_cluster",
+      "arms": [
+        "wash_wallet_cluster"
+      ],
+      "rawHits": [
+        "wash_wallet_cluster"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": null
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "holder_trend_loss"
+        },
+        {
+          "id": "wash_wallet",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "code": "wash_wallet_cluster"
+        },
+        {
+          "id": "crowd_buy_in",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "crowd_buy_in"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss",
+        "wash_wallet",
+        "crowd_buy_in"
+      ],
+      "blockedGateIds": [
+        "wash_wallet"
+      ],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_additive_crowd": {
+      "fpCalled": true,
+      "pass": false,
+      "reason": "crowd_buy_in",
+      "arms": [
+        "crowd_buy_in"
+      ],
+      "rawHits": [
+        "crowd_buy_in"
+      ],
+      "version": "FP183",
+      "gates": [
+        {
+          "id": "fam_holding",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": null
+        },
+        {
+          "id": "holder_trend_loss",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "holder_trend_loss"
+        },
+        {
+          "id": "wash_wallet",
+          "hit": false,
+          "activated": true,
+          "blocked": false,
+          "code": "wash_wallet_cluster"
+        },
+        {
+          "id": "crowd_buy_in",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "code": "crowd_buy_in"
+        }
+      ],
+      "activatedGateIds": [
+        "fam_holding",
+        "holder_trend_loss",
+        "wash_wallet",
+        "crowd_buy_in"
+      ],
+      "blockedGateIds": [
+        "crowd_buy_in"
+      ],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": true
+      }
+    },
+    "armed_cheatOnly_clean": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [],
+      "activatedGateIds": [],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": false
+      }
+    },
+    "armed_cheatOnly_wash": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [],
+      "activatedGateIds": [],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": false
+      }
+    },
+    "armed_cheatOnly_thin": {
+      "fpCalled": true,
+      "pass": true,
+      "reason": null,
+      "arms": [],
+      "rawHits": [],
+      "version": "FP183",
+      "gates": [],
+      "activatedGateIds": [],
+      "blockedGateIds": [],
+      "usage": {
+        "fp": true,
+        "tpa": false,
+        "af": false,
+        "cheat": false,
+        "bp": false
+      }
+    },
+    "gateActivated_ht_allow": true,
+    "gateActivated_wash_set_exempt_allow": true,
+    "gateActivated_wash_set_exempt_allow_exempted": false,
+    "gateActivated_fam_holding_array_exempt_addonly": true,
+    "filterArmsByClass_allow": {
+      "arms": [
+        "holder_trend_loss",
+        "wash_wallet_cluster"
+      ],
+      "reason": "holder_trend_loss"
+    },
+    "filterArmsByClass_add": {
+      "arms": [
+        "holder_trend_loss"
+      ],
+      "reason": "holder_trend_loss"
+    },
+    "filterArmsByClass_cheat": {
+      "arms": [
+        "wash_wallet_cluster"
+      ],
+      "reason": "wash_wallet_cluster"
+    }
+  },
+  "fixtureSha256": "f91ef026c0680c5452c3146ebe8d420e92b90a508de27fda34a7375f80720baf"
+}

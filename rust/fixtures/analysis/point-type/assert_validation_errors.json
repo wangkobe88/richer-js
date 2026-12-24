@@ -1,0 +1,2229 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "m3-point-assert-validation-errors",
+  "file": "assert_validation_errors.json",
+  "module": "richer-strategy::point_type::assert_validation",
+  "jsModule": [
+    "src/market-analysis/point-type-router.js",
+    "src/market-analysis/sell-point-type-router.js",
+    "src/trading-engine/core/entry-premise.js"
+  ],
+  "baselineCommit": "093732b360a3301b47c136114567afcf3b8284df",
+  "spec": "docs/rust-migration/specs/richer-analysis/point-type-routing.md",
+  "specSha256": "ba4dd47b37b176281249abfc6ba3f530750fc1ff731a821af961c66ce1f46dd9",
+  "nodeVersion": "v23.4.0",
+  "generatedBy": "scripts/rust-parity/record-m3-point-type-fixtures.cjs",
+  "sourceSha256": {
+    "src/market-analysis/factor-pre-buy-check.js": "8616363d8a5483310c81b70e084ef0f8d0bfeb2ee078efb525782b48f1d42a39",
+    "src/market-analysis/market-maker-types.js": "f6067b65553ef7ce296327f1105a5712c0fbfdd6ab686327fbb98231ab87ef3f",
+    "src/market-analysis/point-type-router.js": "93d3e96d88a9755c494498f9d9e91fcacbf4633fea43d586b9a94a0726b3f537",
+    "src/market-analysis/sell-point-type-router.js": "08d7bc9834b8990b9bdb149f405f49c653c93b5953f1cbad324d5ccc6497bce7",
+    "src/services/FourMemeFactorAggregator.js": "46a010caab88d5d05682db64fa2cd33a16c92048e11a78b1d5b6c053cfbfb82f",
+    "src/strategies/ConditionEvaluator.js": "b1c3576be271ba6f0b08d55ea0737b5c46ec453c9be8b2b349562c53b18cd639",
+    "src/trading-engine/core/entry-premise.js": "a53b703c6ffe0e03efbba0aae4512a17829bc63dc5cd1eaf389c1ba658754b61",
+    "src/trading-engine/core/gate-layer.js": "016740f13978073e530ac90ffde64b38652eb87afe3b0d2027ffffc45d3ff2ae"
+  },
+  "encoding": {
+    "codec": "scripts/rust-parity/core-fixture-codec.cjs",
+    "conventions": "NaN/±Infinity/-0→$jsNumber; undefined→$jsUndefined; Set→$jsSet; Map→$jsMap; Error→$jsThrow; 缺失键≠null（域内对象缺键即不出现）"
+  },
+  "description": "assertPointTypesValid / assertSellPointTypesValid / assertLegPointTypeBindings 正反例与逐字错误文案、检查顺序（B3 Case A/B/C、normal active 在 continue 前、premise 先于循环、逐类型 active→condition→premise.confirmCondition→policy→normal 末位；sell 逐类型 active→note→policy→condition→normal 末位）；坏注册表通过 fresh Module._compile + 内存 mutations 注入（不改仓库文件）",
+  "factorKeys": [
+    "actAvgTradeBnb",
+    "actBuyBnb",
+    "actBuyers",
+    "actNetBnb",
+    "actNewTraders",
+    "actNewTradersRatio",
+    "actSellBnb",
+    "actSellers",
+    "actTotalBnb",
+    "actTotalBnb15s",
+    "actTotalBnb300s",
+    "actTotalBnb30s",
+    "actTotalBnb60Ex15",
+    "actTotalBnb60Ex15Buy",
+    "actTotalBnb60s",
+    "actTotalBnb90Ex60",
+    "actTotalBnb90Ex60Buy",
+    "actTotalBnb90s",
+    "actTraders",
+    "actTradersPerBnb",
+    "actTrades",
+    "actTradesPerSec",
+    "actTradesPerSec30s",
+    "age",
+    "anchor15sMaxBuyBnb",
+    "anchorTickIsBuy",
+    "athVsFloorPct",
+    "athVsLaunchPct",
+    "bigBuyersCount",
+    "bigBuyersHeldDust",
+    "bigHolderPresent",
+    "bigHolderShare",
+    "bigHolderTotal",
+    "blkNetBuyRatioPct",
+    "blockGapLe1Pct16",
+    "blockGapLe1Pct64",
+    "blockLiquidityCv",
+    "blockLiquidityMedBnb",
+    "boughtByPointType",
+    "bpHolderConcentration",
+    "bundle2WalletBnbSharePct",
+    "bundle2WalletBnbShareWin32Pct",
+    "bundle2WalletBnbShareWinPct",
+    "bundle4WalletBuyerSharePct",
+    "bundle4WalletPerWalletMedianBnb",
+    "bundleBlockDensityPct",
+    "bundleClusterAmountRatio",
+    "bundleClusterEvenGap",
+    "bundleClusterHoldCircPct",
+    "bundleClusterSameTrader",
+    "bundleClusterSharePct",
+    "bundleClusterSize",
+    "bundledAvgTradeBnb300",
+    "bundledEffBuyers300",
+    "burstStallMs",
+    "burstWaveBuyBnb",
+    "burstWaveBuyN",
+    "burstWaveSec",
+    "burstWaveSellBnb",
+    "buyAmountCoreCount",
+    "buyAmountCoreRatio",
+    "buyCount",
+    "buyCount60s",
+    "buyCountRatioPct",
+    "buyExecutedAt",
+    "buyExecutedPriceBnb",
+    "buyPrice",
+    "buyPriceBnb",
+    "buySignalAt",
+    "buyTickBnb",
+    "buyVolumeBnb",
+    "buyVolumeBnbExSybil",
+    "buyVolumeBnbSinceFirstBigBuy05",
+    "buyVolumeBnbSinceFirstBigBuy08",
+    "buyWallets",
+    "cheatAbnormalBehaviorRatio",
+    "cheatActivityLevel",
+    "cheatAmountTiering",
+    "cheatAnchorBuySellRatio",
+    "cheatBlocked",
+    "cheatBundledDominance",
+    "cheatBurstMaxGapSec",
+    "cheatBurstSpikeConcentration",
+    "cheatBurstWaveBuyBnb",
+    "cheatBurstWaveWallets",
+    "cheatBuyerWalletCount",
+    "cheatClusterHoldSupplyPct",
+    "cheatCoordinatedSellBack",
+    "cheatCreatorFrontRun",
+    "cheatCreatorPeakHoldSupplyPct",
+    "cheatCrewBuyBnb",
+    "cheatCrewWallets",
+    "cheatEqualAmountSplit",
+    "cheatEqualBandHoldCircPct",
+    "cheatEqualBandHoldPct",
+    "cheatExactEqualBlockBuyPct",
+    "cheatGrade",
+    "cheatHoldingsBalance",
+    "cheatInsiderSellBuyPct",
+    "cheatInsiderSellPct",
+    "cheatInsiderSellWallets",
+    "cheatInsiderSupplyCodeLevel",
+    "cheatInsiderSupplySell",
+    "cheatMaxBlockBuyCount",
+    "cheatMaxBlockBuyPct",
+    "cheatMaxBlockPreGapSec",
+    "cheatNoBuySellPct",
+    "cheatNoBuySellVolumePctExCreator",
+    "cheatNoBuySellWalletsExCreator",
+    "cheatRouterEntryBuyPct",
+    "cheatSameAmountWalletPct",
+    "cheatSameBlockBuyWave",
+    "cheatSameBlockHoldCircPct",
+    "cheatSameBlockHoldPct",
+    "cheatSellDispersion",
+    "cheatSlowGrindPump",
+    "cheatSpikeBuyPctInBurst",
+    "cheatSpikeHoldPctAll",
+    "cheatStallBurstWave",
+    "cheatStrongBackerPressure",
+    "cheatStrongbackerLike",
+    "cheatT1PlusClusterSupplyPct",
+    "cheatTop1HoldCircPct",
+    "cheatTop1HoldSupplyPct",
+    "cheatTop1Top2FirstBuyGapSec",
+    "cheatTop1Top2HoldSupplyPct",
+    "cheatTop2HoldSupplyPct",
+    "cheatUnhealthyGrades",
+    "cheatWashPair",
+    "cheatWashPairBuyPct",
+    "cheatWashPairCodeLevel",
+    "cheatWashPairCount",
+    "cheatWashPairSellPct",
+    "chg10Pct",
+    "chg300Pct",
+    "chg30Pct",
+    "chg3Pct",
+    "chg5Pct",
+    "chg60Pct",
+    "collectionPrice",
+    "counterpartyOverlapRate",
+    "counterpartyOverlapVolume",
+    "crashSpeedPctPerSec",
+    "crossWalletExactSellCount",
+    "crowdWallets30s",
+    "curBlockBuyBnb",
+    "curBlockChgPct",
+    "curBlockSellBundleDump",
+    "curBlockSellSharePct",
+    "curBlockTotalBnb",
+    "currentPrice",
+    "currentPriceBnb",
+    "currentVsFloorPct",
+    "currentVsLaunchPct",
+    "dataCollectionRound",
+    "devHoldSupplyPct",
+    "devSelfBuySupplyPct",
+    "dipActive",
+    "dipPreHighMcap",
+    "dipReboundPct",
+    "dipTriggerDropPct",
+    "drawdownFromHighest",
+    "drawdownFromHighestSinceLastBuy",
+    "dumpingBuyerLastSellSec",
+    "dumpingBuyerMaxBuyBnb",
+    "earlyReturn",
+    "entryActTotalBnb30s",
+    "entryBundleBuyClusters",
+    "entryBundlePairGapSec",
+    "entryMarketCap",
+    "entryPremiseFailed",
+    "entrySmallSellBundleWallets",
+    "entryWeakZhuangShape",
+    "evenClusterGroups",
+    "evenClusterHoldCircPct",
+    "evenClusterWallets",
+    "exactRoundTripSellSharePct",
+    "exactRoundTripWalletSharePct",
+    "factorPreBuyBlocked",
+    "factorPreBuyReason",
+    "fallLegDepthPct",
+    "fallLegDepthPctAfterEntry",
+    "fallLegDepthPctFlex",
+    "fallLegDepthPctFlexAfterEntry",
+    "fallLegMaxDrop3sPct",
+    "fallLegSec",
+    "fallLegSecAfterEntry",
+    "fallLegSecFlex",
+    "fallLegSecFlexAfterEntry",
+    "famousBuySharePct",
+    "famousCopyWalletCircPct",
+    "famousCopyWalletSupplyPct",
+    "famousEarlyBuySharePct",
+    "famousFollowSlotMaxWallets",
+    "famousHoldSharePct",
+    "famousHolderBuyBnb",
+    "famousHolderBuyN",
+    "famousHolderHoldSharePct",
+    "famousHolderSinceBuySec",
+    "famousLifetimeBuyBnb",
+    "famousLifetimeBuyN",
+    "famousPartialBuyBnb",
+    "famousPartialBuyN",
+    "famousPartialHoldSharePct",
+    "famousPartialSinceBuySec",
+    "famousParticipantWallets",
+    "famousScalperBuyBnb",
+    "famousScalperBuyN",
+    "famousScalperHoldSharePct",
+    "famousScalperSinceBuySec",
+    "famousSellPendingSec",
+    "famousSwingBuyBnb",
+    "famousSwingBuyN",
+    "famousSwingHoldSharePct",
+    "famousSwingSinceBuySec",
+    "fdv",
+    "firstBigBuyerHoldPct",
+    "firstBlockBuyAmountSharePct",
+    "firstBlockBuyMaxWalletBnb",
+    "firstBlockBuyShare",
+    "firstBlockBuySupplyPct",
+    "firstBlockBuyTotalBnb",
+    "firstBlockRiseFromLaunchPct",
+    "firstPrice",
+    "firstPriceBnb",
+    "freshWalletHoldPct",
+    "gmgnEntryChecked",
+    "gmgnEntryPresent",
+    "gmgnEntryRenownedWallets",
+    "gmgnEntrySmartWallets",
+    "gmgnEntryWhaleWallets",
+    "gmgnProfiledBuyerPct",
+    "gmgnRouterBuySharePct",
+    "gmgnUserPct",
+    "graduationProgress",
+    "highestHolderCountSinceLastBuy",
+    "highestPrice",
+    "highestPriceSinceLastBuy",
+    "highestPriceTimestamp",
+    "holdDuration",
+    "holderDrawdownFromHighestSinceLastBuy",
+    "holderFastDrawdownAbs",
+    "holderFastDrawdownDropBlocks",
+    "holderFastDrawdownHit",
+    "holderFastDrawdownReboundJump",
+    "holderFastDrawdownRecoveryBlocks",
+    "holderFastDrawdownRecoveryMs",
+    "holderRecent4BlockNetChange",
+    "holderTrendCV",
+    "holderTrendConsecutiveDecreases",
+    "holderTrendDataPoints",
+    "holderTrendDataPointsExSniper",
+    "holderTrendGrowthRatio",
+    "holderTrendHolderCountUp",
+    "holderTrendMedianUp",
+    "holderTrendRecent4RiseCount",
+    "holderTrendRecentDecreaseCount",
+    "holderTrendRecentDecreaseRatio",
+    "holderTrendRiseRatio",
+    "holderTrendSlope",
+    "holderTrendSlopeExSniper",
+    "holderTrendStrengthScore",
+    "holders",
+    "holdersExDust",
+    "holdersExSybil",
+    "idleSecSinceLastSubstantialTick",
+    "idleSecSinceLastTick",
+    "issuerAccountState",
+    "lastExitKind",
+    "lastExitWeakZhuang",
+    "launchBigBuyBnb",
+    "launchBundleClusterSharePct",
+    "launchBundleClusterSize",
+    "launchBundleWaveMaxBnb",
+    "launchBundleWaveMaxWalletBnb",
+    "launchBundleWaveMinWallets",
+    "launchBuyBundleDominancePct",
+    "launchBuyBundleWaves",
+    "launchConstVsPct",
+    "launchEqualClusterBnb",
+    "launchEqualClusterWallets",
+    "launchFirstBlockWallets",
+    "launchFirstSecondBuyBnb",
+    "launchFirstWaveWallets",
+    "launchMaxPullbackPct",
+    "launchMinVsFloorPct",
+    "launchPostFirstSecondMaxWalletBuyBnb",
+    "launchPrice",
+    "launchPullbackN",
+    "launchSellBundleClusterSize",
+    "launchToFirstBigBuy05Sec",
+    "launchToFirstBigBuy08Sec",
+    "legGapRatioPct",
+    "legMaxGapSec",
+    "legPostGapBuyBnb",
+    "legPreGapBuyBnb",
+    "legPrePostBuyRatioPct",
+    "lifetimeBuyVolumeBnb",
+    "lifetimeTradeVolumeBnb",
+    "machineNetBuy180",
+    "marketActiveBuyers10m",
+    "marketActiveSellers10m",
+    "marketActiveWallets10m",
+    "marketAvgTradeBnb10m",
+    "marketBnbPerWallet10m",
+    "marketBuyBnb10m",
+    "marketCap",
+    "marketDeathRate30m",
+    "marketFlowBsRatio10m",
+    "marketNewbornCount1h",
+    "marketRocketRate30m",
+    "marketSellBnb10m",
+    "marketTotalBnb10m",
+    "marketTradeCount10m",
+    "marketYoungMeanRet30m",
+    "max10sDropPct",
+    "max5sRisePct",
+    "maxBlockBuyBnb",
+    "maxBlockBuyCircPct",
+    "maxBlockBuyWallets",
+    "maxBlockDropPct",
+    "maxBlockRisePct",
+    "maxCopyWalletHolderCircPct",
+    "maxDrawdownFromPeakPct",
+    "maxSingleBuyTickBnb",
+    "maxTickGapAfter20TradesSec",
+    "maxTickGapSec",
+    "mcapFromPeakPct",
+    "mcapPeakBnb",
+    "mcapRiseHalfSec",
+    "microBundleBlockCount",
+    "microBundleBlockStreak",
+    "minCurVs180sPct",
+    "minCurVs300sPct",
+    "minMaxBlockSpan",
+    "minMaxBlockSpanSinceFirstBigBuy05",
+    "minMaxBlockSpanSinceFirstBigBuy08",
+    "minMcap180s",
+    "minMcap300s",
+    "minVsFirstPricePct",
+    "mmShapeBrokenSec",
+    "mmShapeBrokenStrictSec",
+    "narrativeCategory",
+    "narrativeRating",
+    "narrativeRetryDue",
+    "narrativeRounds",
+    "narrativeSuperIp",
+    "narrativeSuperIpSlogan",
+    "notoriousWalletCircPct",
+    "notoriousWalletSupplyPct",
+    "peakMarketCapSinceLastBuy",
+    "peakMcapBnb",
+    "peakProfitPct",
+    "platform",
+    "postPeakBuyBnb",
+    "postPeakLiqPct",
+    "postPeakLowAgeSec",
+    "postPeakSmallBuyShareBnbPct",
+    "postPeakSmallBuyShareCntPct",
+    "postSweepMedBlockBuyBnb",
+    "preCheatResult",
+    "prevBlockChgPct",
+    "prevBlockSellSharePct",
+    "prevTickGapBlocks",
+    "prevTickGapSec",
+    "priceBackToAlmostLaunch",
+    "priceMa60SlopePct",
+    "priceVsMean180Pct",
+    "profitPercent",
+    "quietExitBigBuyers",
+    "quietExitEndWithSell",
+    "quietExitLatchHoldPct",
+    "quietExitOthersBuyBnb",
+    "quietExitTailBuyBnbEx",
+    "quietExitVsLaunchPct",
+    "quietSpanMs",
+    "quietSurgeBuyBnb",
+    "quietSurgeSec",
+    "quietSurgeSellBnb",
+    "realHoldDuration",
+    "rebought",
+    "reboundFromLow5sPct",
+    "reboundFromPostPeakLowPct",
+    "recentBlockDropPct",
+    "recentFamousSellBnb",
+    "recentMaxBlockRisePct",
+    "recentSmartSellBnb",
+    "relTrades180s",
+    "relTrades60s",
+    "riseConcentrationEndPct",
+    "riseConcentrationPct",
+    "riseLegAmplPct",
+    "riseLegSec",
+    "riseLegStartVsFirstPct",
+    "riseLegTailJumpSharePct",
+    "risePct5m",
+    "riseSpeed",
+    "riseVel5m",
+    "rsi14Sec",
+    "rsi9Bar5mRt",
+    "sbEqBnbPairCount",
+    "sbEqBnbPairSellSharePct",
+    "secSinceEntrySmallSellBundle",
+    "secSinceLastExit",
+    "secSinceLastLongTickGap",
+    "secSinceMcapPeak",
+    "secSinceOrganicShape",
+    "secSincePeak",
+    "sellCount",
+    "sellStreakBlocks",
+    "shakeoutReclaim",
+    "sinceEntryEqualBundleWallets",
+    "sinceEntryFamousLaunchZoneBuyBnb",
+    "sinceEntryFamousLaunchZoneNetBnb",
+    "sinceEntryFamousLaunchZoneSellBnb",
+    "sinceEntryFamousNearLaunchBuyBnb",
+    "sinceEntryFamousNearLaunchBuys",
+    "sinceFirstTradeSec",
+    "sinceLastFamousAnyBuySec",
+    "sinceLastFamousBigBuySec",
+    "sinceLastSmartAnyBuySec",
+    "sinceLastSmartBigBuySec",
+    "sinceLaunchTrades",
+    "singleSellerBlockSellBnb",
+    "smallBundle5WalletBuyerSharePct",
+    "smartBigPosRemainPct",
+    "smartBigPosWallets",
+    "smartBotCount",
+    "smartCopyWalletCircPct",
+    "smartInflowReady",
+    "smartLifetimeBuyN",
+    "sniperHolderShare",
+    "splitBuyBnb90",
+    "splitBuySharePct90",
+    "splitBuyWallets90",
+    "surgeStartSec",
+    "swingDirSwitchN",
+    "sybilClusterHolderCircPct",
+    "tailBuyBnb4s",
+    "tailBuyBnb6s",
+    "tinyBuySharePct60s",
+    "tokenAgeAtMcap40Sec",
+    "tokenAgeSec",
+    "tokenAgeSecSinceFirstBigBuy05",
+    "tokenAgeSecSinceFirstBigBuy08",
+    "top1HolderCircPct",
+    "top1HolderSupplyPct",
+    "top2BlockBuyBnb",
+    "top2BundleClusterHoldCircPct",
+    "top2HolderCircPct",
+    "top2HolderSupplyPct",
+    "top3BundleClusterHoldCircPct",
+    "top3HolderShare",
+    "top5HolderShare",
+    "tradeCount",
+    "tradedBlkChg10Pct",
+    "tradedBlkChg20Pct",
+    "tradedBlkChg5Pct",
+    "tradedBlkConcPct",
+    "tradedBlkCount",
+    "tradedBlkCountSinceFirstBigBuy05",
+    "tradedBlkCountSinceFirstBigBuy08",
+    "tradedBlkWin30s",
+    "tradedBlkWin60s",
+    "tradesNetBuyRatioLongWin",
+    "tradesNetBuyRatioShortWin",
+    "tradesNetBuyShortWinBnb",
+    "tradesPerSecSinceFirstBigBuy05",
+    "tradesPerSecSinceFirstBigBuy08",
+    "tradesPerSecSinceLaunch",
+    "tradesRouterPct",
+    "trendCV",
+    "trendConsecutiveDowns",
+    "trendDataPoints",
+    "trendDrawdownFromWindowHigh",
+    "trendMedianUp",
+    "trendPriceUp",
+    "trendRecentDownCount",
+    "trendRecentDownRatio",
+    "trendRiseRatio",
+    "trendSlope",
+    "trendStrengthScore",
+    "trendTotalReturn",
+    "tvl",
+    "tweetAuthorType",
+    "txVolumeU24h",
+    "uniqueTraderCount",
+    "upLegNetBnb",
+    "washWalletCount",
+    "waveBuyerStillLongPct"
+  ],
+  "factorKeysCount": 490,
+  "factorKeysSha256": "07d95b246e88e620210e0d12bdc840b2fe46a09a1c65d6de6f07a1ddb2735039",
+  "mutationOps": [
+    "set_active",
+    "set_condition",
+    "set_condition_text",
+    "set_condition_raw",
+    "set_note",
+    "set_policy",
+    "set_premise",
+    "set_raw_field",
+    "delete_field",
+    "reorder_normal",
+    "append_type"
+  ],
+  "expectIds": [
+    "av_001_point_valid_fa490",
+    "av_002_sell_valid_fa490",
+    "av_003_point_missing_keys_subset",
+    "av_004_sell_missing_keys_subset",
+    "av_005_point_empty_keys",
+    "av_006_sell_empty_keys",
+    "av_007_point_caseA_cond_parse_before_later_active",
+    "av_008_point_caseB_same_type_active_before_condition",
+    "av_009_point_caseC_normal_active_non_bool",
+    "av_010_point_active_non_bool_null",
+    "av_011_point_active_non_bool_number",
+    "av_012_point_active_missing_field",
+    "av_013_point_cond_unknown_factor",
+    "av_014_point_cond_two_unknown_factors",
+    "av_015_point_cond_syntax_missing_operator",
+    "av_016_point_cond_syntax_bad_bracket",
+    "av_017_point_cond_non_string",
+    "av_018_point_order_cond_before_policy",
+    "av_019_point_order_cond_parse_before_policy",
+    "av_020_point_order_premise_before_policy",
+    "av_021_point_premise_shape_first_before_earlier_active",
+    "av_022_point_premise_not_object",
+    "av_023_point_premise_extra_and_missing_keys",
+    "av_024_point_premise_confirmtype_not_found",
+    "av_025_point_premise_confirmtype_self",
+    "av_026_point_premise_confirmtype_normal",
+    "av_027_point_premise_timeout_gt_60",
+    "av_028_point_premise_timeout_zero",
+    "av_029_point_premise_timeout_string",
+    "av_030_point_premise_confirmgate_non_bool",
+    "av_031_point_premise_confirmcondition_empty",
+    "av_032_point_premise_confirmcondition_syntax",
+    "av_033_point_premise_on_normal_no_condition",
+    "av_034_point_premise_null_treated_absent_passes",
+    "av_035_point_policy_unknown_dim",
+    "av_036_point_policy_factorCheckArms_invalid",
+    "av_037_point_policy_actFront_invalid",
+    "av_038_point_policy_cheatCheck_invalid",
+    "av_039_point_policy_buyPoint_invalid",
+    "av_040_point_policy_tpaCheck_invalid",
+    "av_041_point_policy_exempt_empty_array",
+    "av_042_point_policy_exempt_not_array",
+    "av_043_point_policy_exempt_empty_element",
+    "av_044_point_policy_exempt_non_string_element",
+    "av_045_point_policy_activate_empty_array_valid",
+    "av_046_point_policy_activate_not_array",
+    "av_047_point_policy_activate_empty_element",
+    "av_048_point_policy_activate_non_string_element",
+    "av_049_point_policy_unknown_arm_code_ok",
+    "av_050_point_normal_reordered_first",
+    "av_051_point_normal_reordered_middle",
+    "av_052_point_append_after_normal",
+    "av_053_point_policy_error_before_normal_reorder",
+    "av_054_point_earlier_active_before_later_cond_bad",
+    "av_055_sell_bad_active",
+    "av_056_sell_normal_bad_active",
+    "av_057_sell_note_empty",
+    "av_058_sell_note_null",
+    "av_059_sell_note_number",
+    "av_060_sell_normal_note_empty",
+    "av_061_sell_policy_unknown_dim",
+    "av_062_sell_policy_invalid_value",
+    "av_063_sell_policy_strongdowntrend_removed",
+    "av_064_sell_policy_activity_invalid",
+    "av_065_sell_policy_stall_invalid",
+    "av_066_sell_condition_syntax_bad",
+    "av_067_sell_condition_unknown_factor",
+    "av_068_sell_normal_reordered_first",
+    "av_069_sell_normal_reordered_second_last",
+    "av_070_sell_order_active_before_note_same_type",
+    "av_071_sell_order_note_before_policy_same_type",
+    "av_072_sell_order_policy_before_condition_same_type",
+    "av_073_sell_order_active_before_condition_same_type",
+    "av_074_sell_policy_error_before_normal_reorder",
+    "av_075_sell_normal_policy_checked_before_continue",
+    "av_076_sell_normal_ok_order_normal_last_after_restore_guard",
+    "av_077_leg_bind_valid",
+    "av_078_leg_bind_empty_buy_legs",
+    "av_079_leg_bind_null_buy_legs",
+    "av_080_leg_bind_null_leg_entries",
+    "av_081_leg_bind_module_disabled",
+    "av_082_leg_bind_normal_invalid",
+    "av_083_leg_bind_unknown_id",
+    "av_084_leg_bind_non_string_number",
+    "av_085_leg_bind_non_string_bool",
+    "av_086_leg_bind_priority_missing_in_message",
+    "av_087_leg_bind_priority_undefined_module_disabled"
+  ],
+  "ops": [
+    {
+      "op": "assertPointTypesValid",
+      "expectId": "av_001_point_valid_fa490"
+    },
+    {
+      "op": "assertSellPointTypesValid",
+      "expectId": "av_002_sell_valid_fa490"
+    },
+    {
+      "op": "assertPointTypesValid",
+      "factorKeys": [
+        "tokenAgeSec"
+      ],
+      "expectId": "av_003_point_missing_keys_subset"
+    },
+    {
+      "op": "assertSellPointTypesValid",
+      "factorKeys": [
+        "tokenAgeSec"
+      ],
+      "expectId": "av_004_sell_missing_keys_subset"
+    },
+    {
+      "op": "assertPointTypesValid",
+      "factorKeys": [],
+      "expectId": "av_005_point_empty_keys"
+    },
+    {
+      "op": "assertSellPointTypesValid",
+      "factorKeys": [],
+      "expectId": "av_006_sell_empty_keys"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_condition",
+          "id": "downtrend_recovery_reentry",
+          "value": "tokenAgeSec >="
+        },
+        {
+          "op": "set_active",
+          "id": "stall_recovery_reentry",
+          "value": "yes"
+        }
+      ],
+      "expectId": "av_007_point_caseA_cond_parse_before_later_active"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_active",
+          "id": "downtrend_recovery_reentry",
+          "value": "yes"
+        },
+        {
+          "op": "set_condition",
+          "id": "downtrend_recovery_reentry",
+          "value": "tokenAgeSec >="
+        }
+      ],
+      "expectId": "av_008_point_caseB_same_type_active_before_condition"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_active",
+          "id": "normal",
+          "value": "yes"
+        }
+      ],
+      "expectId": "av_009_point_caseC_normal_active_non_bool"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_active",
+          "id": "market_maker_rhythm_pit",
+          "value": null
+        }
+      ],
+      "expectId": "av_010_point_active_non_bool_null"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_active",
+          "id": "market_maker_rhythm_pit",
+          "value": 0
+        }
+      ],
+      "expectId": "av_011_point_active_non_bool_number"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "delete_field",
+          "id": "market_maker_rhythm_pit",
+          "field": "active"
+        }
+      ],
+      "expectId": "av_012_point_active_missing_field"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_condition",
+          "id": "market_maker_rhythm_pit",
+          "value": "zzFake > 1"
+        }
+      ],
+      "expectId": "av_013_point_cond_unknown_factor"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_condition",
+          "id": "market_maker_rhythm_pit",
+          "value": "zzFake > 1 AND yyFake > 2"
+        }
+      ],
+      "expectId": "av_014_point_cond_two_unknown_factors"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_condition",
+          "id": "market_maker_rhythm_pit",
+          "value": "tokenAgeSec"
+        }
+      ],
+      "expectId": "av_015_point_cond_syntax_missing_operator"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_condition",
+          "id": "market_maker_rhythm_pit",
+          "value": "(tokenAgeSec >= 1"
+        }
+      ],
+      "expectId": "av_016_point_cond_syntax_bad_bracket"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_condition",
+          "id": "market_maker_rhythm_pit",
+          "value": 123
+        }
+      ],
+      "expectId": "av_017_point_cond_non_string"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_condition",
+          "id": "market_maker_rhythm_pit",
+          "value": "zzFake > 1"
+        },
+        {
+          "op": "set_policy",
+          "id": "market_maker_rhythm_pit",
+          "value": {
+            "foo": "skip"
+          }
+        }
+      ],
+      "expectId": "av_018_point_order_cond_before_policy"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_condition",
+          "id": "market_maker_rhythm_pit",
+          "value": "tokenAgeSec >="
+        },
+        {
+          "op": "set_policy",
+          "id": "market_maker_rhythm_pit",
+          "value": {
+            "foo": "skip"
+          }
+        }
+      ],
+      "expectId": "av_019_point_order_cond_parse_before_policy"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_premise",
+          "id": "mm_early_confirm",
+          "value": {
+            "confirmType": "market_maker_regular_pit",
+            "timeoutSec": 3,
+            "confirmGate": false,
+            "confirmCondition": "zzFake > 1"
+          }
+        },
+        {
+          "op": "set_policy",
+          "id": "mm_early_confirm",
+          "value": {
+            "foo": "skip"
+          }
+        }
+      ],
+      "expectId": "av_020_point_order_premise_before_policy"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_active",
+          "id": "downtrend_recovery_reentry",
+          "value": "yes"
+        },
+        {
+          "op": "set_premise",
+          "id": "mm_early_confirm",
+          "value": "bad"
+        }
+      ],
+      "expectId": "av_021_point_premise_shape_first_before_earlier_active"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_premise",
+          "id": "mm_early_confirm",
+          "value": "bad"
+        }
+      ],
+      "expectId": "av_022_point_premise_not_object"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_premise",
+          "id": "mm_early_confirm",
+          "value": {
+            "confirmType": "market_maker_regular_pit",
+            "timeoutSec": 3,
+            "foo": 1
+          }
+        }
+      ],
+      "expectId": "av_023_point_premise_extra_and_missing_keys"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_premise",
+          "id": "mm_early_confirm",
+          "value": {
+            "confirmType": "nope",
+            "timeoutSec": 3
+          }
+        }
+      ],
+      "expectId": "av_024_point_premise_confirmtype_not_found"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_premise",
+          "id": "mm_early_confirm",
+          "value": {
+            "confirmType": "mm_early_confirm",
+            "timeoutSec": 3
+          }
+        }
+      ],
+      "expectId": "av_025_point_premise_confirmtype_self"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_premise",
+          "id": "mm_early_confirm",
+          "value": {
+            "confirmType": "normal",
+            "timeoutSec": 3
+          }
+        }
+      ],
+      "expectId": "av_026_point_premise_confirmtype_normal"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_premise",
+          "id": "mm_early_confirm",
+          "value": {
+            "confirmType": "market_maker_regular_pit",
+            "timeoutSec": 61
+          }
+        }
+      ],
+      "expectId": "av_027_point_premise_timeout_gt_60"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_premise",
+          "id": "mm_early_confirm",
+          "value": {
+            "confirmType": "market_maker_regular_pit",
+            "timeoutSec": 0
+          }
+        }
+      ],
+      "expectId": "av_028_point_premise_timeout_zero"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_premise",
+          "id": "mm_early_confirm",
+          "value": {
+            "confirmType": "market_maker_regular_pit",
+            "timeoutSec": "3"
+          }
+        }
+      ],
+      "expectId": "av_029_point_premise_timeout_string"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_premise",
+          "id": "mm_early_confirm",
+          "value": {
+            "confirmType": "market_maker_regular_pit",
+            "timeoutSec": 3,
+            "confirmGate": "yes"
+          }
+        }
+      ],
+      "expectId": "av_030_point_premise_confirmgate_non_bool"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_premise",
+          "id": "mm_early_confirm",
+          "value": {
+            "confirmType": "market_maker_regular_pit",
+            "timeoutSec": 3,
+            "confirmCondition": ""
+          }
+        }
+      ],
+      "expectId": "av_031_point_premise_confirmcondition_empty"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_premise",
+          "id": "mm_early_confirm",
+          "value": {
+            "confirmType": "market_maker_regular_pit",
+            "timeoutSec": 3,
+            "confirmCondition": "tokenAgeSec >="
+          }
+        }
+      ],
+      "expectId": "av_032_point_premise_confirmcondition_syntax"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_premise",
+          "id": "normal",
+          "value": {
+            "confirmType": "market_maker_regular_pit",
+            "timeoutSec": 3
+          }
+        }
+      ],
+      "expectId": "av_033_point_premise_on_normal_no_condition"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_premise",
+          "id": "mm_early_confirm",
+          "value": null
+        }
+      ],
+      "expectId": "av_034_point_premise_null_treated_absent_passes"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_policy",
+          "id": "market_maker_rhythm_pit",
+          "value": {
+            "foo": "skip"
+          }
+        }
+      ],
+      "expectId": "av_035_point_policy_unknown_dim"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_policy",
+          "id": "market_maker_rhythm_pit",
+          "value": {
+            "factorCheckArms": "all"
+          }
+        }
+      ],
+      "expectId": "av_036_point_policy_factorCheckArms_invalid"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_policy",
+          "id": "market_maker_rhythm_pit",
+          "value": {
+            "actFront": "skip"
+          }
+        }
+      ],
+      "expectId": "av_037_point_policy_actFront_invalid"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_policy",
+          "id": "market_maker_rhythm_pit",
+          "value": {
+            "cheatCheck": "g4"
+          }
+        }
+      ],
+      "expectId": "av_038_point_policy_cheatCheck_invalid"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_policy",
+          "id": "market_maker_rhythm_pit",
+          "value": {
+            "buyPoint": "full"
+          }
+        }
+      ],
+      "expectId": "av_039_point_policy_buyPoint_invalid"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_policy",
+          "id": "market_maker_rhythm_pit",
+          "value": {
+            "tpaCheck": "skip"
+          }
+        }
+      ],
+      "expectId": "av_040_point_policy_tpaCheck_invalid"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_policy",
+          "id": "market_maker_rhythm_pit",
+          "value": {
+            "factorCheckArmExempt": []
+          }
+        }
+      ],
+      "expectId": "av_041_point_policy_exempt_empty_array"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_policy",
+          "id": "market_maker_rhythm_pit",
+          "value": {
+            "factorCheckArmExempt": "x"
+          }
+        }
+      ],
+      "expectId": "av_042_point_policy_exempt_not_array"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_policy",
+          "id": "market_maker_rhythm_pit",
+          "value": {
+            "factorCheckArmExempt": [
+              ""
+            ]
+          }
+        }
+      ],
+      "expectId": "av_043_point_policy_exempt_empty_element"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_policy",
+          "id": "market_maker_rhythm_pit",
+          "value": {
+            "factorCheckArmExempt": [
+              1
+            ]
+          }
+        }
+      ],
+      "expectId": "av_044_point_policy_exempt_non_string_element"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_policy",
+          "id": "market_maker_rhythm_pit",
+          "value": {
+            "factorCheckArmActivate": []
+          }
+        }
+      ],
+      "expectId": "av_045_point_policy_activate_empty_array_valid"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_policy",
+          "id": "market_maker_rhythm_pit",
+          "value": {
+            "factorCheckArmActivate": "x"
+          }
+        }
+      ],
+      "expectId": "av_046_point_policy_activate_not_array"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_policy",
+          "id": "market_maker_rhythm_pit",
+          "value": {
+            "factorCheckArmActivate": [
+              ""
+            ]
+          }
+        }
+      ],
+      "expectId": "av_047_point_policy_activate_empty_element"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_policy",
+          "id": "market_maker_rhythm_pit",
+          "value": {
+            "factorCheckArmActivate": [
+              null
+            ]
+          }
+        }
+      ],
+      "expectId": "av_048_point_policy_activate_non_string_element"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_policy",
+          "id": "market_maker_rhythm_pit",
+          "value": {
+            "factorCheckArmActivate": [
+              "totally_unknown_code"
+            ]
+          }
+        }
+      ],
+      "expectId": "av_049_point_policy_unknown_arm_code_ok"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "reorder_normal",
+          "position": "first"
+        }
+      ],
+      "expectId": "av_050_point_normal_reordered_first"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "reorder_normal",
+          "position": "middle"
+        }
+      ],
+      "expectId": "av_051_point_normal_reordered_middle"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "append_type",
+          "entry": {
+            "id": "zz_tail",
+            "active": true,
+            "label": "tail",
+            "condition": null,
+            "policy": {}
+          }
+        }
+      ],
+      "expectId": "av_052_point_append_after_normal"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "reorder_normal",
+          "position": "first"
+        },
+        {
+          "op": "set_policy",
+          "id": "market_maker_rhythm_pit",
+          "value": {
+            "foo": "skip"
+          }
+        }
+      ],
+      "expectId": "av_053_point_policy_error_before_normal_reorder"
+    },
+    {
+      "op": "assertPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_active",
+          "id": "famous_holder_cold_pit",
+          "value": "yes"
+        },
+        {
+          "op": "set_condition",
+          "id": "strongbacker_solo_dance",
+          "value": "tokenAgeSec >="
+        }
+      ],
+      "expectId": "av_054_point_earlier_active_before_later_cond_bad"
+    },
+    {
+      "op": "assertSellPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_active",
+          "id": "market_maker_loss",
+          "value": "yes"
+        }
+      ],
+      "expectId": "av_055_sell_bad_active"
+    },
+    {
+      "op": "assertSellPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_active",
+          "id": "normal",
+          "value": "yes"
+        }
+      ],
+      "expectId": "av_056_sell_normal_bad_active"
+    },
+    {
+      "op": "assertSellPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_note",
+          "id": "market_maker_loss",
+          "value": ""
+        }
+      ],
+      "expectId": "av_057_sell_note_empty"
+    },
+    {
+      "op": "assertSellPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_note",
+          "id": "market_maker_loss",
+          "value": null
+        }
+      ],
+      "expectId": "av_058_sell_note_null"
+    },
+    {
+      "op": "assertSellPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_note",
+          "id": "market_maker_loss",
+          "value": 123
+        }
+      ],
+      "expectId": "av_059_sell_note_number"
+    },
+    {
+      "op": "assertSellPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_note",
+          "id": "normal",
+          "value": ""
+        }
+      ],
+      "expectId": "av_060_sell_normal_note_empty"
+    },
+    {
+      "op": "assertSellPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_policy",
+          "id": "ultra_cap",
+          "value": {
+            "foo": "skip"
+          }
+        }
+      ],
+      "expectId": "av_061_sell_policy_unknown_dim"
+    },
+    {
+      "op": "assertSellPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_policy",
+          "id": "ultra_cap",
+          "value": {
+            "famousHold": "off"
+          }
+        }
+      ],
+      "expectId": "av_062_sell_policy_invalid_value"
+    },
+    {
+      "op": "assertSellPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_policy",
+          "id": "high_cap",
+          "value": {
+            "strongDowntrend": "skip"
+          }
+        }
+      ],
+      "expectId": "av_063_sell_policy_strongdowntrend_removed"
+    },
+    {
+      "op": "assertSellPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_policy",
+          "id": "mid_cap",
+          "value": {
+            "activityHold": {
+              "maxLossPct": 100
+            }
+          }
+        }
+      ],
+      "expectId": "av_064_sell_policy_activity_invalid"
+    },
+    {
+      "op": "assertSellPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_policy",
+          "id": "low_cap",
+          "value": {
+            "stallQuietHold": {
+              "mode": "hold"
+            }
+          }
+        }
+      ],
+      "expectId": "av_065_sell_policy_stall_invalid"
+    },
+    {
+      "op": "assertSellPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_condition_text",
+          "id": "ultra_cap",
+          "value": "marketCap >="
+        }
+      ],
+      "expectId": "av_066_sell_condition_syntax_bad"
+    },
+    {
+      "op": "assertSellPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_condition_text",
+          "id": "ultra_cap",
+          "value": "zzFake > 1"
+        }
+      ],
+      "expectId": "av_067_sell_condition_unknown_factor"
+    },
+    {
+      "op": "assertSellPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "reorder_normal",
+          "position": "first"
+        }
+      ],
+      "expectId": "av_068_sell_normal_reordered_first"
+    },
+    {
+      "op": "assertSellPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "reorder_normal",
+          "position": "secondLast"
+        }
+      ],
+      "expectId": "av_069_sell_normal_reordered_second_last"
+    },
+    {
+      "op": "assertSellPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_active",
+          "id": "market_maker_loss",
+          "value": "yes"
+        },
+        {
+          "op": "set_note",
+          "id": "market_maker_loss",
+          "value": ""
+        }
+      ],
+      "expectId": "av_070_sell_order_active_before_note_same_type"
+    },
+    {
+      "op": "assertSellPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_note",
+          "id": "market_maker_loss",
+          "value": ""
+        },
+        {
+          "op": "set_policy",
+          "id": "market_maker_loss",
+          "value": {
+            "foo": "skip"
+          }
+        }
+      ],
+      "expectId": "av_071_sell_order_note_before_policy_same_type"
+    },
+    {
+      "op": "assertSellPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_policy",
+          "id": "ultra_cap",
+          "value": {
+            "foo": "skip"
+          }
+        },
+        {
+          "op": "set_condition_text",
+          "id": "ultra_cap",
+          "value": "marketCap >="
+        }
+      ],
+      "expectId": "av_072_sell_order_policy_before_condition_same_type"
+    },
+    {
+      "op": "assertSellPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_active",
+          "id": "ultra_cap",
+          "value": "yes"
+        },
+        {
+          "op": "set_condition_text",
+          "id": "ultra_cap",
+          "value": "marketCap >="
+        }
+      ],
+      "expectId": "av_073_sell_order_active_before_condition_same_type"
+    },
+    {
+      "op": "assertSellPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "reorder_normal",
+          "position": "first"
+        },
+        {
+          "op": "set_policy",
+          "id": "ultra_cap",
+          "value": {
+            "foo": "skip"
+          }
+        }
+      ],
+      "expectId": "av_074_sell_policy_error_before_normal_reorder"
+    },
+    {
+      "op": "assertSellPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "reorder_normal",
+          "position": "first"
+        },
+        {
+          "op": "set_policy",
+          "id": "normal",
+          "value": {
+            "foo": "skip"
+          }
+        }
+      ],
+      "expectId": "av_075_sell_normal_policy_checked_before_continue"
+    },
+    {
+      "op": "assertSellPointTypesValidWithMutations",
+      "mutations": [
+        {
+          "op": "set_note",
+          "id": "ultra_cap",
+          "value": "ok note"
+        }
+      ],
+      "expectId": "av_076_sell_normal_ok_order_normal_last_after_restore_guard"
+    },
+    {
+      "op": "assertLegPointTypeBindings",
+      "buyLegs": [
+        {
+          "priority": 26,
+          "pointType": "market_maker_regular_pit"
+        },
+        {
+          "priority": 27
+        },
+        {
+          "priority": 28,
+          "pointType": null
+        },
+        {
+          "priority": 29,
+          "pointType": "mm_early_confirm"
+        }
+      ],
+      "moduleEnabled": true,
+      "expectId": "av_077_leg_bind_valid"
+    },
+    {
+      "op": "assertLegPointTypeBindings",
+      "buyLegs": [],
+      "moduleEnabled": true,
+      "expectId": "av_078_leg_bind_empty_buy_legs"
+    },
+    {
+      "op": "assertLegPointTypeBindings",
+      "buyLegs": null,
+      "moduleEnabled": true,
+      "expectId": "av_079_leg_bind_null_buy_legs"
+    },
+    {
+      "op": "assertLegPointTypeBindings",
+      "buyLegs": [
+        null,
+        {
+          "priority": 30
+        }
+      ],
+      "moduleEnabled": false,
+      "expectId": "av_080_leg_bind_null_leg_entries"
+    },
+    {
+      "op": "assertLegPointTypeBindings",
+      "buyLegs": [
+        {
+          "priority": 26,
+          "pointType": "market_maker_regular_pit"
+        }
+      ],
+      "moduleEnabled": false,
+      "expectId": "av_081_leg_bind_module_disabled"
+    },
+    {
+      "op": "assertLegPointTypeBindings",
+      "buyLegs": [
+        {
+          "priority": 26,
+          "pointType": "normal"
+        }
+      ],
+      "moduleEnabled": true,
+      "expectId": "av_082_leg_bind_normal_invalid"
+    },
+    {
+      "op": "assertLegPointTypeBindings",
+      "buyLegs": [
+        {
+          "priority": 26,
+          "pointType": "nope_type"
+        }
+      ],
+      "moduleEnabled": true,
+      "expectId": "av_083_leg_bind_unknown_id"
+    },
+    {
+      "op": "assertLegPointTypeBindings",
+      "buyLegs": [
+        {
+          "priority": 26,
+          "pointType": 123
+        }
+      ],
+      "moduleEnabled": true,
+      "expectId": "av_084_leg_bind_non_string_number"
+    },
+    {
+      "op": "assertLegPointTypeBindings",
+      "buyLegs": [
+        {
+          "priority": 26,
+          "pointType": true
+        }
+      ],
+      "moduleEnabled": true,
+      "expectId": "av_085_leg_bind_non_string_bool"
+    },
+    {
+      "op": "assertLegPointTypeBindings",
+      "buyLegs": [
+        {
+          "pointType": "nope_type"
+        }
+      ],
+      "moduleEnabled": true,
+      "expectId": "av_086_leg_bind_priority_missing_in_message"
+    },
+    {
+      "op": "assertLegPointTypeBindings",
+      "buyLegs": [
+        {
+          "pointType": "market_maker_regular_pit"
+        }
+      ],
+      "moduleEnabled": false,
+      "expectId": "av_087_leg_bind_priority_undefined_module_disabled"
+    }
+  ],
+  "expect": {
+    "av_001_point_valid_fa490": {
+      "$jsUndefined": true
+    },
+    "av_002_sell_valid_fa490": {
+      "$jsUndefined": true
+    },
+    "av_003_point_missing_keys_subset": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 downtrend_recovery_reentry condition 非法：未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: lastExitKind；未知因子: riseLegSec；未知因子: chg5Pct；未知因子: chg10Pct；未知因子: chg30Pct；未知因子: surgeStartSec；未知因子: riseLegAmplPct；未知因子: riseConcentrationPct；未知因子: riseConcentrationPct；未知因子: tradedBlkConcPct；未知因子: tradedBlkConcPct；未知因子: tradedBlkChg5Pct；未知因子: tradedBlkChg5Pct；未知因子: tradedBlkConcPct；未知因子: tradedBlkChg5Pct；未知因子: secSinceLastExit；未知因子: currentVsLaunchPct"
+      }
+    },
+    "av_004_sell_missing_keys_subset": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 market_maker_loss condition 非法：未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: profitPercent"
+      }
+    },
+    "av_005_point_empty_keys": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 downtrend_recovery_reentry condition 非法：未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: lastExitKind；未知因子: riseLegSec；未知因子: chg5Pct；未知因子: chg10Pct；未知因子: chg30Pct；未知因子: surgeStartSec；未知因子: riseLegAmplPct；未知因子: riseConcentrationPct；未知因子: riseConcentrationPct；未知因子: tradedBlkConcPct；未知因子: tradedBlkConcPct；未知因子: tradedBlkChg5Pct；未知因子: tradedBlkChg5Pct；未知因子: tradedBlkConcPct；未知因子: tradedBlkChg5Pct；未知因子: secSinceLastExit；未知因子: currentVsLaunchPct"
+      }
+    },
+    "av_006_sell_empty_keys": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 market_maker_loss condition 非法：未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: boughtByPointType；未知因子: profitPercent"
+      }
+    },
+    "av_007_point_caseA_cond_parse_before_later_active": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "期望右操作数"
+      }
+    },
+    "av_008_point_caseB_same_type_active_before_condition": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 downtrend_recovery_reentry 缺 active 布尔字段（2026-11-25 起必填）"
+      }
+    },
+    "av_009_point_caseC_normal_active_non_bool": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 normal 缺 active 布尔字段（2026-11-25 起必填）"
+      }
+    },
+    "av_010_point_active_non_bool_null": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 market_maker_rhythm_pit 缺 active 布尔字段（2026-11-25 起必填）"
+      }
+    },
+    "av_011_point_active_non_bool_number": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 market_maker_rhythm_pit 缺 active 布尔字段（2026-11-25 起必填）"
+      }
+    },
+    "av_012_point_active_missing_field": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 market_maker_rhythm_pit 缺 active 布尔字段（2026-11-25 起必填）"
+      }
+    },
+    "av_013_point_cond_unknown_factor": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 market_maker_rhythm_pit condition 非法：未知因子: zzFake"
+      }
+    },
+    "av_014_point_cond_two_unknown_factors": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 market_maker_rhythm_pit condition 非法：未知因子: zzFake；未知因子: yyFake"
+      }
+    },
+    "av_015_point_cond_syntax_missing_operator": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "期望比较运算符"
+      }
+    },
+    "av_016_point_cond_syntax_bad_bracket": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "括号不匹配"
+      }
+    },
+    "av_017_point_cond_non_string": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "条件表达式必须是字符串"
+      }
+    },
+    "av_018_point_order_cond_before_policy": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 market_maker_rhythm_pit condition 非法：未知因子: zzFake"
+      }
+    },
+    "av_019_point_order_cond_parse_before_policy": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "期望右操作数"
+      }
+    },
+    "av_020_point_order_premise_before_policy": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 mm_early_confirm premise.confirmCondition 非法：未知因子: zzFake"
+      }
+    },
+    "av_021_point_premise_shape_first_before_earlier_active": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 mm_early_confirm premise 非法：须为对象 {confirmType, timeoutSec}"
+      }
+    },
+    "av_022_point_premise_not_object": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 mm_early_confirm premise 非法：须为对象 {confirmType, timeoutSec}"
+      }
+    },
+    "av_023_point_premise_extra_and_missing_keys": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 mm_early_confirm premise 非法：键须恰为 {confirmType, timeoutSec}（缺 无；多 foo）"
+      }
+    },
+    "av_024_point_premise_confirmtype_not_found": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 mm_early_confirm premise 非法：confirmType \"nope\" 不是注册表内的类型"
+      }
+    },
+    "av_025_point_premise_confirmtype_self": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 mm_early_confirm premise 非法：confirmType 不能是类型自己（前提永远与触发同时成立 = 无意义）"
+      }
+    },
+    "av_026_point_premise_confirmtype_normal": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 mm_early_confirm premise 非法：confirmType normal 没有判据（兜底类型不可作前提）"
+      }
+    },
+    "av_027_point_premise_timeout_gt_60": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 mm_early_confirm premise 非法：timeoutSec 不得大于 60"
+      }
+    },
+    "av_028_point_premise_timeout_zero": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 mm_early_confirm premise 非法：timeoutSec 须为正有限数（秒）"
+      }
+    },
+    "av_029_point_premise_timeout_string": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 mm_early_confirm premise 非法：timeoutSec 须为正有限数（秒）"
+      }
+    },
+    "av_030_point_premise_confirmgate_non_bool": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 mm_early_confirm premise 非法：confirmGate 须为布尔（true=确认帧补门）"
+      }
+    },
+    "av_031_point_premise_confirmcondition_empty": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 mm_early_confirm premise 非法：confirmCondition 须为非空字符串"
+      }
+    },
+    "av_032_point_premise_confirmcondition_syntax": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 mm_early_confirm premise 非法：confirmCondition 语法非法：期望右操作数"
+      }
+    },
+    "av_033_point_premise_on_normal_no_condition": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 normal premise 非法：携带 premise 的类型自身须有判据（normal 兜底不可携带）"
+      }
+    },
+    "av_034_point_premise_null_treated_absent_passes": {
+      "$jsUndefined": true
+    },
+    "av_035_point_policy_unknown_dim": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 market_maker_rhythm_pit policy 携带未知维度 foo"
+      }
+    },
+    "av_036_point_policy_factorCheckArms_invalid": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 market_maker_rhythm_pit policy.factorCheckArms 非法值 \"all\"（可用：cheatOnly/skip）"
+      }
+    },
+    "av_037_point_policy_actFront_invalid": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 market_maker_rhythm_pit policy.actFront 非法值 \"skip\"（可用：pass）"
+      }
+    },
+    "av_038_point_policy_cheatCheck_invalid": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 market_maker_rhythm_pit policy.cheatCheck 非法值 \"g4\"（可用：g23/g23NoSlowGrind/g23NoE/skip）"
+      }
+    },
+    "av_039_point_policy_buyPoint_invalid": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 market_maker_rhythm_pit policy.buyPoint 非法值 \"full\"（可用：stuffingOnly/skip）"
+      }
+    },
+    "av_040_point_policy_tpaCheck_invalid": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 market_maker_rhythm_pit policy.tpaCheck 非法值 \"skip\"（可用：active）"
+      }
+    },
+    "av_041_point_policy_exempt_empty_array": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 market_maker_rhythm_pit policy.factorCheckArmExempt 须为非空字符串数组"
+      }
+    },
+    "av_042_point_policy_exempt_not_array": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 market_maker_rhythm_pit policy.factorCheckArmExempt 须为非空字符串数组"
+      }
+    },
+    "av_043_point_policy_exempt_empty_element": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 market_maker_rhythm_pit policy.factorCheckArmExempt 须为非空字符串数组"
+      }
+    },
+    "av_044_point_policy_exempt_non_string_element": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 market_maker_rhythm_pit policy.factorCheckArmExempt 须为非空字符串数组"
+      }
+    },
+    "av_045_point_policy_activate_empty_array_valid": {
+      "$jsUndefined": true
+    },
+    "av_046_point_policy_activate_not_array": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 market_maker_rhythm_pit policy.factorCheckArmActivate 须为字符串数组（元素非空字符串；可为空数组=无显式激活臂）"
+      }
+    },
+    "av_047_point_policy_activate_empty_element": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 market_maker_rhythm_pit policy.factorCheckArmActivate 须为字符串数组（元素非空字符串；可为空数组=无显式激活臂）"
+      }
+    },
+    "av_048_point_policy_activate_non_string_element": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 market_maker_rhythm_pit policy.factorCheckArmActivate 须为字符串数组（元素非空字符串；可为空数组=无显式激活臂）"
+      }
+    },
+    "av_049_point_policy_unknown_arm_code_ok": {
+      "$jsUndefined": true
+    },
+    "av_050_point_normal_reordered_first": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] normal 兜底类型必须位于阶梯末位"
+      }
+    },
+    "av_051_point_normal_reordered_middle": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] normal 兜底类型必须位于阶梯末位"
+      }
+    },
+    "av_052_point_append_after_normal": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] normal 兜底类型必须位于阶梯末位"
+      }
+    },
+    "av_053_point_policy_error_before_normal_reorder": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 market_maker_rhythm_pit policy 携带未知维度 foo"
+      }
+    },
+    "av_054_point_earlier_active_before_later_cond_bad": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 类型 famous_holder_cold_pit 缺 active 布尔字段（2026-11-25 起必填）"
+      }
+    },
+    "av_055_sell_bad_active": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 market_maker_loss 缺 active 布尔字段"
+      }
+    },
+    "av_056_sell_normal_bad_active": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 normal 缺 active 布尔字段"
+      }
+    },
+    "av_057_sell_note_empty": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 market_maker_loss 缺 note（美元备注——用户裁定「备注中补充美元市值」）"
+      }
+    },
+    "av_058_sell_note_null": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 market_maker_loss 缺 note（美元备注——用户裁定「备注中补充美元市值」）"
+      }
+    },
+    "av_059_sell_note_number": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 market_maker_loss 缺 note（美元备注——用户裁定「备注中补充美元市值」）"
+      }
+    },
+    "av_060_sell_normal_note_empty": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 normal 缺 note（美元备注——用户裁定「备注中补充美元市值」）"
+      }
+    },
+    "av_061_sell_policy_unknown_dim": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 ultra_cap policy 携带未知维度 foo"
+      }
+    },
+    "av_062_sell_policy_invalid_value": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 ultra_cap policy.famousHold 非法值 \"off\"（可用：skip/active）"
+      }
+    },
+    "av_063_sell_policy_strongdowntrend_removed": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 high_cap policy 携带未知维度 strongDowntrend"
+      }
+    },
+    "av_064_sell_policy_activity_invalid": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 mid_cap policy.activityHold 非法：须为 {minActBnb30s>0?, maxLossPct>0且<100?} 或 'skip'，实际 {\"maxLossPct\":100}"
+      }
+    },
+    "av_065_sell_policy_stall_invalid": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 low_cap policy.stallQuietHold.mode 非法值 \"hold\"（可用：filter/extend）"
+      }
+    },
+    "av_066_sell_condition_syntax_bad": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "期望右操作数"
+      }
+    },
+    "av_067_sell_condition_unknown_factor": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 ultra_cap condition 非法：未知因子: zzFake"
+      }
+    },
+    "av_068_sell_normal_reordered_first": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] normal 兜底类型必须位于阶梯末位"
+      }
+    },
+    "av_069_sell_normal_reordered_second_last": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] normal 兜底类型必须位于阶梯末位"
+      }
+    },
+    "av_070_sell_order_active_before_note_same_type": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 market_maker_loss 缺 active 布尔字段"
+      }
+    },
+    "av_071_sell_order_note_before_policy_same_type": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 market_maker_loss 缺 note（美元备注——用户裁定「备注中补充美元市值」）"
+      }
+    },
+    "av_072_sell_order_policy_before_condition_same_type": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 ultra_cap policy 携带未知维度 foo"
+      }
+    },
+    "av_073_sell_order_active_before_condition_same_type": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 ultra_cap 缺 active 布尔字段"
+      }
+    },
+    "av_074_sell_policy_error_before_normal_reorder": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 ultra_cap policy 携带未知维度 foo"
+      }
+    },
+    "av_075_sell_normal_policy_checked_before_continue": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 normal policy 携带未知维度 foo"
+      }
+    },
+    "av_076_sell_normal_ok_order_normal_last_after_restore_guard": {
+      "$jsUndefined": true
+    },
+    "av_077_leg_bind_valid": [
+      {
+        "index": 0,
+        "priority": 26,
+        "pointType": "market_maker_regular_pit"
+      },
+      {
+        "index": 3,
+        "priority": 29,
+        "pointType": "mm_early_confirm"
+      }
+    ],
+    "av_078_leg_bind_empty_buy_legs": [],
+    "av_079_leg_bind_null_buy_legs": [],
+    "av_080_leg_bind_null_leg_entries": [],
+    "av_081_leg_bind_module_disabled": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 买腿 P26 携带 pointType 绑定 market_maker_regular_pit 但策略包未启用 modules.pointType——绑定无消费点（腿↔类型绑定依赖类型路由），拒启"
+      }
+    },
+    "av_082_leg_bind_normal_invalid": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 买腿[0]（P26）pointType 绑定非法 \"normal\"（须为注册表内非 normal 类型 id：downtrend_recovery_reentry/stall_recovery_reentry/famous_holder_cold_pit/strongbacker_solo_dance/suspected_weak_zhuang/smart_money_trend_climb/steady_trend_climb/market_maker_rhythm_pit/market_maker_low_pit/mm_early_organic_momentum/high_momentum_cool_turnover/mm_early_organic_absorption/market_maker_regular_pit/mm_early_sellpoint_block/mm_early_sellpoint_famous/mm_early_sellpoint_peakcap/mm_early_sellpoint_effective_buy/mm_early_absorption_rebound/mm_early_sellpoint/mm_early_confirm/late_pit_shakeout_reclaim/market_maker_late_pit/unfired_low_activity/quiet_hold_low_turnover/high_hold_retail/epr_absorption/early_pullback_hold_refined/early_sell_absorption_rebound/normal）"
+      }
+    },
+    "av_083_leg_bind_unknown_id": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 买腿[0]（P26）pointType 绑定非法 \"nope_type\"（须为注册表内非 normal 类型 id：downtrend_recovery_reentry/stall_recovery_reentry/famous_holder_cold_pit/strongbacker_solo_dance/suspected_weak_zhuang/smart_money_trend_climb/steady_trend_climb/market_maker_rhythm_pit/market_maker_low_pit/mm_early_organic_momentum/high_momentum_cool_turnover/mm_early_organic_absorption/market_maker_regular_pit/mm_early_sellpoint_block/mm_early_sellpoint_famous/mm_early_sellpoint_peakcap/mm_early_sellpoint_effective_buy/mm_early_absorption_rebound/mm_early_sellpoint/mm_early_confirm/late_pit_shakeout_reclaim/market_maker_late_pit/unfired_low_activity/quiet_hold_low_turnover/high_hold_retail/epr_absorption/early_pullback_hold_refined/early_sell_absorption_rebound/normal）"
+      }
+    },
+    "av_084_leg_bind_non_string_number": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 买腿[0]（P26）pointType 绑定非法 123（须为注册表内非 normal 类型 id：downtrend_recovery_reentry/stall_recovery_reentry/famous_holder_cold_pit/strongbacker_solo_dance/suspected_weak_zhuang/smart_money_trend_climb/steady_trend_climb/market_maker_rhythm_pit/market_maker_low_pit/mm_early_organic_momentum/high_momentum_cool_turnover/mm_early_organic_absorption/market_maker_regular_pit/mm_early_sellpoint_block/mm_early_sellpoint_famous/mm_early_sellpoint_peakcap/mm_early_sellpoint_effective_buy/mm_early_absorption_rebound/mm_early_sellpoint/mm_early_confirm/late_pit_shakeout_reclaim/market_maker_late_pit/unfired_low_activity/quiet_hold_low_turnover/high_hold_retail/epr_absorption/early_pullback_hold_refined/early_sell_absorption_rebound/normal）"
+      }
+    },
+    "av_085_leg_bind_non_string_bool": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 买腿[0]（P26）pointType 绑定非法 true（须为注册表内非 normal 类型 id：downtrend_recovery_reentry/stall_recovery_reentry/famous_holder_cold_pit/strongbacker_solo_dance/suspected_weak_zhuang/smart_money_trend_climb/steady_trend_climb/market_maker_rhythm_pit/market_maker_low_pit/mm_early_organic_momentum/high_momentum_cool_turnover/mm_early_organic_absorption/market_maker_regular_pit/mm_early_sellpoint_block/mm_early_sellpoint_famous/mm_early_sellpoint_peakcap/mm_early_sellpoint_effective_buy/mm_early_absorption_rebound/mm_early_sellpoint/mm_early_confirm/late_pit_shakeout_reclaim/market_maker_late_pit/unfired_low_activity/quiet_hold_low_turnover/high_hold_retail/epr_absorption/early_pullback_hold_refined/early_sell_absorption_rebound/normal）"
+      }
+    },
+    "av_086_leg_bind_priority_missing_in_message": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 买腿[0]（P-）pointType 绑定非法 \"nope_type\"（须为注册表内非 normal 类型 id：downtrend_recovery_reentry/stall_recovery_reentry/famous_holder_cold_pit/strongbacker_solo_dance/suspected_weak_zhuang/smart_money_trend_climb/steady_trend_climb/market_maker_rhythm_pit/market_maker_low_pit/mm_early_organic_momentum/high_momentum_cool_turnover/mm_early_organic_absorption/market_maker_regular_pit/mm_early_sellpoint_block/mm_early_sellpoint_famous/mm_early_sellpoint_peakcap/mm_early_sellpoint_effective_buy/mm_early_absorption_rebound/mm_early_sellpoint/mm_early_confirm/late_pit_shakeout_reclaim/market_maker_late_pit/unfired_low_activity/quiet_hold_low_turnover/high_hold_retail/epr_absorption/early_pullback_hold_refined/early_sell_absorption_rebound/normal）"
+      }
+    },
+    "av_087_leg_bind_priority_undefined_module_disabled": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 买腿 Pundefined 携带 pointType 绑定 market_maker_regular_pit 但策略包未启用 modules.pointType——绑定无消费点（腿↔类型绑定依赖类型路由），拒启"
+      }
+    }
+  },
+  "fixtureSha256": "26516d180215056344a4073f80c68957904d535e51bd0cbb33961a8c74d79275"
+}

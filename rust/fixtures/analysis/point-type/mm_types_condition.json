@@ -1,0 +1,255 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "m3-point-mm-types-condition",
+  "file": "mm_types_condition.json",
+  "module": "richer-core::fa_shared_constants::market_maker_types",
+  "jsModule": [
+    "src/market-analysis/market-maker-types.js"
+  ],
+  "baselineCommit": "093732b360a3301b47c136114567afcf3b8284df",
+  "spec": "docs/rust-migration/specs/richer-analysis/point-type-routing.md",
+  "specSha256": "ba4dd47b37b176281249abfc6ba3f530750fc1ff731a821af961c66ce1f46dd9",
+  "nodeVersion": "v23.4.0",
+  "generatedBy": "scripts/rust-parity/record-m3-point-type-fixtures.cjs",
+  "sourceSha256": {
+    "src/market-analysis/factor-pre-buy-check.js": "8616363d8a5483310c81b70e084ef0f8d0bfeb2ee078efb525782b48f1d42a39",
+    "src/market-analysis/market-maker-types.js": "f6067b65553ef7ce296327f1105a5712c0fbfdd6ab686327fbb98231ab87ef3f",
+    "src/market-analysis/point-type-router.js": "93d3e96d88a9755c494498f9d9e91fcacbf4633fea43d586b9a94a0726b3f537",
+    "src/market-analysis/sell-point-type-router.js": "08d7bc9834b8990b9bdb149f405f49c653c93b5953f1cbad324d5ccc6497bce7",
+    "src/services/FourMemeFactorAggregator.js": "46a010caab88d5d05682db64fa2cd33a16c92048e11a78b1d5b6c053cfbfb82f",
+    "src/strategies/ConditionEvaluator.js": "b1c3576be271ba6f0b08d55ea0737b5c46ec453c9be8b2b349562c53b18cd639",
+    "src/trading-engine/core/entry-premise.js": "a53b703c6ffe0e03efbba0aae4512a17829bc63dc5cd1eaf389c1ba658754b61",
+    "src/trading-engine/core/gate-layer.js": "016740f13978073e530ac90ffde64b38652eb87afe3b0d2027ffffc45d3ff2ae"
+  },
+  "encoding": {
+    "codec": "scripts/rust-parity/core-fixture-codec.cjs",
+    "conventions": "NaN/±Infinity/-0→$jsNumber; undefined→$jsUndefined; Set→$jsSet; Map→$jsMap; Error→$jsThrow; 缺失键≠null（域内对象缺键即不出现）"
+  },
+  "description": "MARKET_MAKER_BUY_TYPES 13 项顺序锁定；isMarketMakerBuyType 真值表（含 null/undefined/非字符串/大小写/原型名）；marketMakerBuyTypeCondition / notMarketMakerBuyTypeCondition 精确串",
+  "expectIds": [
+    "mm_info",
+    "mm_is_type_market_maker_rhythm_pit",
+    "mm_is_type_mm_early_organic_momentum",
+    "mm_is_type_high_momentum_cool_turnover",
+    "mm_is_type_market_maker_regular_pit",
+    "mm_is_type_mm_early_confirm",
+    "mm_is_type_mm_early_sellpoint_block",
+    "mm_is_type_market_maker_late_pit",
+    "mm_is_type_mm_early_sellpoint_famous",
+    "mm_is_type_mm_early_sellpoint_peakcap",
+    "mm_is_type_mm_early_sellpoint_effective_buy",
+    "mm_is_type_mm_early_absorption_rebound",
+    "mm_is_type_mm_early_sellpoint",
+    "mm_is_type_mm_early_organic_absorption",
+    "mm_is_type_edge_null",
+    "mm_is_type_edge_undefined",
+    "mm_is_type_edge_empty",
+    "mm_is_type_edge_zero",
+    "mm_is_type_edge_false",
+    "mm_is_type_edge_one",
+    "mm_is_type_edge_upper",
+    "mm_is_type_edge_constructor",
+    "mm_is_type_edge_toString",
+    "mm_is_type_edge_array",
+    "mm_is_type_edge_object"
+  ],
+  "ops": [
+    {
+      "op": "getMarketMakerInfo",
+      "expectId": "mm_info"
+    },
+    {
+      "op": "isMarketMakerBuyType",
+      "value": "market_maker_rhythm_pit",
+      "expectId": "mm_is_type_market_maker_rhythm_pit"
+    },
+    {
+      "op": "isMarketMakerBuyType",
+      "value": "mm_early_organic_momentum",
+      "expectId": "mm_is_type_mm_early_organic_momentum"
+    },
+    {
+      "op": "isMarketMakerBuyType",
+      "value": "high_momentum_cool_turnover",
+      "expectId": "mm_is_type_high_momentum_cool_turnover"
+    },
+    {
+      "op": "isMarketMakerBuyType",
+      "value": "market_maker_regular_pit",
+      "expectId": "mm_is_type_market_maker_regular_pit"
+    },
+    {
+      "op": "isMarketMakerBuyType",
+      "value": "mm_early_confirm",
+      "expectId": "mm_is_type_mm_early_confirm"
+    },
+    {
+      "op": "isMarketMakerBuyType",
+      "value": "mm_early_sellpoint_block",
+      "expectId": "mm_is_type_mm_early_sellpoint_block"
+    },
+    {
+      "op": "isMarketMakerBuyType",
+      "value": "market_maker_late_pit",
+      "expectId": "mm_is_type_market_maker_late_pit"
+    },
+    {
+      "op": "isMarketMakerBuyType",
+      "value": "mm_early_sellpoint_famous",
+      "expectId": "mm_is_type_mm_early_sellpoint_famous"
+    },
+    {
+      "op": "isMarketMakerBuyType",
+      "value": "mm_early_sellpoint_peakcap",
+      "expectId": "mm_is_type_mm_early_sellpoint_peakcap"
+    },
+    {
+      "op": "isMarketMakerBuyType",
+      "value": "mm_early_sellpoint_effective_buy",
+      "expectId": "mm_is_type_mm_early_sellpoint_effective_buy"
+    },
+    {
+      "op": "isMarketMakerBuyType",
+      "value": "mm_early_absorption_rebound",
+      "expectId": "mm_is_type_mm_early_absorption_rebound"
+    },
+    {
+      "op": "isMarketMakerBuyType",
+      "value": "mm_early_sellpoint",
+      "expectId": "mm_is_type_mm_early_sellpoint"
+    },
+    {
+      "op": "isMarketMakerBuyType",
+      "value": "mm_early_organic_absorption",
+      "expectId": "mm_is_type_mm_early_organic_absorption"
+    },
+    {
+      "op": "isMarketMakerBuyType",
+      "value": null,
+      "expectId": "mm_is_type_edge_null"
+    },
+    {
+      "op": "isMarketMakerBuyType",
+      "value": {
+        "$jsUndefined": true
+      },
+      "expectId": "mm_is_type_edge_undefined"
+    },
+    {
+      "op": "isMarketMakerBuyType",
+      "value": "",
+      "expectId": "mm_is_type_edge_empty"
+    },
+    {
+      "op": "isMarketMakerBuyType",
+      "value": 0,
+      "expectId": "mm_is_type_edge_zero"
+    },
+    {
+      "op": "isMarketMakerBuyType",
+      "value": false,
+      "expectId": "mm_is_type_edge_false"
+    },
+    {
+      "op": "isMarketMakerBuyType",
+      "value": 1,
+      "expectId": "mm_is_type_edge_one"
+    },
+    {
+      "op": "isMarketMakerBuyType",
+      "value": "MARKET_MAKER_REGULAR_PIT",
+      "expectId": "mm_is_type_edge_upper"
+    },
+    {
+      "op": "isMarketMakerBuyType",
+      "value": "constructor",
+      "expectId": "mm_is_type_edge_constructor"
+    },
+    {
+      "op": "isMarketMakerBuyType",
+      "value": "toString",
+      "expectId": "mm_is_type_edge_toString"
+    },
+    {
+      "op": "isMarketMakerBuyType",
+      "value": [
+        "market_maker_regular_pit"
+      ],
+      "expectId": "mm_is_type_edge_array"
+    },
+    {
+      "op": "isMarketMakerBuyType",
+      "value": {},
+      "expectId": "mm_is_type_edge_object"
+    }
+  ],
+  "expect": {
+    "mm_info": {
+      "types": [
+        "market_maker_rhythm_pit",
+        "mm_early_organic_momentum",
+        "high_momentum_cool_turnover",
+        "market_maker_regular_pit",
+        "mm_early_confirm",
+        "mm_early_sellpoint_block",
+        "market_maker_late_pit",
+        "mm_early_sellpoint_famous",
+        "mm_early_sellpoint_peakcap",
+        "mm_early_sellpoint_effective_buy",
+        "mm_early_absorption_rebound",
+        "mm_early_sellpoint",
+        "mm_early_organic_absorption"
+      ],
+      "setSize": 13,
+      "setMembers": [
+        "market_maker_rhythm_pit",
+        "mm_early_organic_momentum",
+        "high_momentum_cool_turnover",
+        "market_maker_regular_pit",
+        "mm_early_confirm",
+        "mm_early_sellpoint_block",
+        "market_maker_late_pit",
+        "mm_early_sellpoint_famous",
+        "mm_early_sellpoint_peakcap",
+        "mm_early_sellpoint_effective_buy",
+        "mm_early_absorption_rebound",
+        "mm_early_sellpoint",
+        "mm_early_organic_absorption"
+      ],
+      "condition": "boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'mm_early_organic_momentum' OR boughtByPointType == 'high_momentum_cool_turnover' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'mm_early_sellpoint_block' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'mm_early_sellpoint_famous' OR boughtByPointType == 'mm_early_sellpoint_peakcap' OR boughtByPointType == 'mm_early_sellpoint_effective_buy' OR boughtByPointType == 'mm_early_absorption_rebound' OR boughtByPointType == 'mm_early_sellpoint' OR boughtByPointType == 'mm_early_organic_absorption'",
+      "notCondition": "boughtByPointType != 'market_maker_rhythm_pit' AND boughtByPointType != 'mm_early_organic_momentum' AND boughtByPointType != 'high_momentum_cool_turnover' AND boughtByPointType != 'market_maker_regular_pit' AND boughtByPointType != 'mm_early_confirm' AND boughtByPointType != 'mm_early_sellpoint_block' AND boughtByPointType != 'market_maker_late_pit' AND boughtByPointType != 'mm_early_sellpoint_famous' AND boughtByPointType != 'mm_early_sellpoint_peakcap' AND boughtByPointType != 'mm_early_sellpoint_effective_buy' AND boughtByPointType != 'mm_early_absorption_rebound' AND boughtByPointType != 'mm_early_sellpoint' AND boughtByPointType != 'mm_early_organic_absorption'",
+      "exportKeys": [
+        "MARKET_MAKER_BUY_TYPES",
+        "MARKET_MAKER_BUY_TYPE_SET",
+        "isMarketMakerBuyType",
+        "marketMakerBuyTypeCondition",
+        "notMarketMakerBuyTypeCondition"
+      ]
+    },
+    "mm_is_type_market_maker_rhythm_pit": true,
+    "mm_is_type_mm_early_organic_momentum": true,
+    "mm_is_type_high_momentum_cool_turnover": true,
+    "mm_is_type_market_maker_regular_pit": true,
+    "mm_is_type_mm_early_confirm": true,
+    "mm_is_type_mm_early_sellpoint_block": true,
+    "mm_is_type_market_maker_late_pit": true,
+    "mm_is_type_mm_early_sellpoint_famous": true,
+    "mm_is_type_mm_early_sellpoint_peakcap": true,
+    "mm_is_type_mm_early_sellpoint_effective_buy": true,
+    "mm_is_type_mm_early_absorption_rebound": true,
+    "mm_is_type_mm_early_sellpoint": true,
+    "mm_is_type_mm_early_organic_absorption": true,
+    "mm_is_type_edge_null": false,
+    "mm_is_type_edge_undefined": false,
+    "mm_is_type_edge_empty": false,
+    "mm_is_type_edge_zero": false,
+    "mm_is_type_edge_false": false,
+    "mm_is_type_edge_one": false,
+    "mm_is_type_edge_upper": false,
+    "mm_is_type_edge_constructor": false,
+    "mm_is_type_edge_toString": false,
+    "mm_is_type_edge_array": false,
+    "mm_is_type_edge_object": false
+  },
+  "fixtureSha256": "71e06e51280086362bbf2d44cf8ae804e3cac41459493424b5a7cb7dd1bbb6ab"
+}

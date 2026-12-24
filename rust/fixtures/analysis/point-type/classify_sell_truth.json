@@ -1,0 +1,1893 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "m3-point-classify-sell-truth",
+  "file": "classify_sell_truth.json",
+  "module": "richer-strategy::sell_point_type::classify",
+  "jsModule": [
+    "src/market-analysis/sell-point-type-router.js",
+    "src/market-analysis/market-maker-types.js"
+  ],
+  "baselineCommit": "093732b360a3301b47c136114567afcf3b8284df",
+  "spec": "docs/rust-migration/specs/richer-analysis/point-type-routing.md",
+  "specSha256": "ba4dd47b37b176281249abfc6ba3f530750fc1ff731a821af961c66ce1f46dd9",
+  "nodeVersion": "v23.4.0",
+  "generatedBy": "scripts/rust-parity/record-m3-point-type-fixtures.cjs",
+  "sourceSha256": {
+    "src/market-analysis/factor-pre-buy-check.js": "8616363d8a5483310c81b70e084ef0f8d0bfeb2ee078efb525782b48f1d42a39",
+    "src/market-analysis/market-maker-types.js": "f6067b65553ef7ce296327f1105a5712c0fbfdd6ab686327fbb98231ab87ef3f",
+    "src/market-analysis/point-type-router.js": "93d3e96d88a9755c494498f9d9e91fcacbf4633fea43d586b9a94a0726b3f537",
+    "src/market-analysis/sell-point-type-router.js": "08d7bc9834b8990b9bdb149f405f49c653c93b5953f1cbad324d5ccc6497bce7",
+    "src/services/FourMemeFactorAggregator.js": "46a010caab88d5d05682db64fa2cd33a16c92048e11a78b1d5b6c053cfbfb82f",
+    "src/strategies/ConditionEvaluator.js": "b1c3576be271ba6f0b08d55ea0737b5c46ec453c9be8b2b349562c53b18cd639",
+    "src/trading-engine/core/entry-premise.js": "a53b703c6ffe0e03efbba0aae4512a17829bc63dc5cd1eaf389c1ba658754b61",
+    "src/trading-engine/core/gate-layer.js": "016740f13978073e530ac90ffde64b38652eb87afe3b0d2027ffffc45d3ff2ae"
+  },
+  "encoding": {
+    "codec": "scripts/rust-parity/core-fixture-codec.cjs",
+    "conventions": "NaN/±Infinity/-0→$jsNumber; undefined→$jsUndefined; Set→$jsSet; Map→$jsMap; Error→$jsThrow; 缺失键≠null（域内对象缺键即不出现）"
+  },
+  "description": "classifySellPointType 7 档阶梯：市值边界 5.999/6/8.099/8.1/13.399/13.4/26.999/27/39.999/40；mega_cap 13 做市类型 + 年龄 180/180.001/null/missing/undefined/string + 非做市回落 ultra_cap；market_maker_loss ±25 边界/非做市/null/NaN/字符串；空/假值因子表；snapshot/policy/note/version 全对象",
+  "expectIds": [
+    "sell_empty_object",
+    "sell_null",
+    "sell_undefined",
+    "sell_zero",
+    "sell_empty_string",
+    "sell_false",
+    "sell_true",
+    "sell_cap_mc_5_999",
+    "sell_cap_mc_6",
+    "sell_cap_mc_8_099",
+    "sell_cap_mc_8_1",
+    "sell_cap_mc_13_399",
+    "sell_cap_mc_13_4",
+    "sell_cap_mc_26_999",
+    "sell_cap_mc_27",
+    "sell_cap_mc_39_999",
+    "sell_cap_mc_40",
+    "sell_cap_mc_50",
+    "sell_mc_negative",
+    "sell_mc_null",
+    "sell_mc_missing",
+    "sell_mc_nan",
+    "sell_mc_string_30",
+    "sell_mc_infinity",
+    "sell_mega_mm_market_maker_rhythm_pit",
+    "sell_mega_mm_mm_early_organic_momentum",
+    "sell_mega_mm_high_momentum_cool_turnover",
+    "sell_mega_mm_market_maker_regular_pit",
+    "sell_mega_mm_mm_early_confirm",
+    "sell_mega_mm_mm_early_sellpoint_block",
+    "sell_mega_mm_market_maker_late_pit",
+    "sell_mega_mm_mm_early_sellpoint_famous",
+    "sell_mega_mm_mm_early_sellpoint_peakcap",
+    "sell_mega_mm_mm_early_sellpoint_effective_buy",
+    "sell_mega_mm_mm_early_absorption_rebound",
+    "sell_mega_mm_mm_early_sellpoint",
+    "sell_mega_mm_mm_early_organic_absorption",
+    "sell_mega_nonmm_high_hold_retail",
+    "sell_mega_nonmm_suspected_weak_zhuang",
+    "sell_mega_nonmm_steady_trend_climb",
+    "sell_mega_nonmm_normal",
+    "sell_mega_nonmm_empty",
+    "sell_mega_nonmm_null",
+    "sell_mega_nonmm_0",
+    "sell_mega_missing_bpt",
+    "sell_mega_age_180",
+    "sell_mega_age_180_001",
+    "sell_mega_age_null",
+    "sell_mega_age_missing",
+    "sell_mega_age_undefined",
+    "sell_mega_age_string_180",
+    "sell_mega_mc_39_999_mm_age_100",
+    "sell_mm_loss_pp_-25",
+    "sell_mm_loss_pp_-25_001",
+    "sell_mm_loss_pp_-24_999",
+    "sell_loss_mm_market_maker_rhythm_pit",
+    "sell_loss_mm_mm_early_organic_momentum",
+    "sell_loss_mm_high_momentum_cool_turnover",
+    "sell_loss_mm_market_maker_regular_pit",
+    "sell_loss_mm_mm_early_confirm",
+    "sell_loss_mm_mm_early_sellpoint_block",
+    "sell_loss_mm_market_maker_late_pit",
+    "sell_loss_mm_mm_early_sellpoint_famous",
+    "sell_loss_mm_mm_early_sellpoint_peakcap",
+    "sell_loss_mm_mm_early_sellpoint_effective_buy",
+    "sell_loss_mm_mm_early_absorption_rebound",
+    "sell_loss_mm_mm_early_sellpoint",
+    "sell_loss_mm_mm_early_organic_absorption",
+    "sell_loss_nonmm_has_mc",
+    "sell_loss_missing_bpt_has_mc",
+    "sell_loss_pp_null_has_mc",
+    "sell_loss_pp_missing_has_mc",
+    "sell_missing_profitPercent_mm_no_cap",
+    "sell_pp_-24_999_has_mc",
+    "sell_loss_pp_nan_has_mc",
+    "sell_loss_pp_string_has_mc",
+    "sell_loss_before_mega",
+    "sell_pp_-24_999_mega",
+    "sell_loss_snapshot_order",
+    "sell_mega_snapshot_order",
+    "sell_ultra_snapshot_extra_key"
+  ],
+  "ops": [
+    {
+      "op": "classifySellPointType",
+      "factors": {},
+      "oneArgOnly": true,
+      "expectId": "sell_empty_object"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": null,
+      "oneArgOnly": true,
+      "expectId": "sell_null"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "$jsUndefined": true
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_undefined"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": 0,
+      "oneArgOnly": true,
+      "expectId": "sell_zero"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": "",
+      "oneArgOnly": true,
+      "expectId": "sell_empty_string"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": false,
+      "oneArgOnly": true,
+      "expectId": "sell_false"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": true,
+      "oneArgOnly": true,
+      "expectId": "sell_true"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 5.999
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_cap_mc_5_999"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 6
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_cap_mc_6"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 8.099
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_cap_mc_8_099"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 8.1
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_cap_mc_8_1"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 13.399
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_cap_mc_13_399"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 13.4
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_cap_mc_13_4"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 26.999
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_cap_mc_26_999"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 27
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_cap_mc_27"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 39.999
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_cap_mc_39_999"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 40
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_cap_mc_40"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 50
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_cap_mc_50"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": -1
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mc_negative"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": null
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mc_null"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {},
+      "oneArgOnly": true,
+      "expectId": "sell_mc_missing"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": {
+          "$jsNumber": "NaN"
+        }
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mc_nan"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": "30"
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mc_string_30"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": {
+          "$jsNumber": "Infinity"
+        }
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mc_infinity"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 50,
+        "boughtByPointType": "market_maker_rhythm_pit",
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mega_mm_market_maker_rhythm_pit"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 50,
+        "boughtByPointType": "mm_early_organic_momentum",
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mega_mm_mm_early_organic_momentum"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 50,
+        "boughtByPointType": "high_momentum_cool_turnover",
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mega_mm_high_momentum_cool_turnover"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 50,
+        "boughtByPointType": "market_maker_regular_pit",
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mega_mm_market_maker_regular_pit"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 50,
+        "boughtByPointType": "mm_early_confirm",
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mega_mm_mm_early_confirm"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 50,
+        "boughtByPointType": "mm_early_sellpoint_block",
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mega_mm_mm_early_sellpoint_block"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 50,
+        "boughtByPointType": "market_maker_late_pit",
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mega_mm_market_maker_late_pit"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 50,
+        "boughtByPointType": "mm_early_sellpoint_famous",
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mega_mm_mm_early_sellpoint_famous"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 50,
+        "boughtByPointType": "mm_early_sellpoint_peakcap",
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mega_mm_mm_early_sellpoint_peakcap"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 50,
+        "boughtByPointType": "mm_early_sellpoint_effective_buy",
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mega_mm_mm_early_sellpoint_effective_buy"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 50,
+        "boughtByPointType": "mm_early_absorption_rebound",
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mega_mm_mm_early_absorption_rebound"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 50,
+        "boughtByPointType": "mm_early_sellpoint",
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mega_mm_mm_early_sellpoint"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 50,
+        "boughtByPointType": "mm_early_organic_absorption",
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mega_mm_mm_early_organic_absorption"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 50,
+        "boughtByPointType": "high_hold_retail",
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mega_nonmm_high_hold_retail"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 50,
+        "boughtByPointType": "suspected_weak_zhuang",
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mega_nonmm_suspected_weak_zhuang"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 50,
+        "boughtByPointType": "steady_trend_climb",
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mega_nonmm_steady_trend_climb"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 50,
+        "boughtByPointType": "normal",
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mega_nonmm_normal"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 50,
+        "boughtByPointType": "",
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mega_nonmm_empty"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 50,
+        "boughtByPointType": null,
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mega_nonmm_null"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 50,
+        "boughtByPointType": 0,
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mega_nonmm_0"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 50,
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mega_missing_bpt"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 40,
+        "boughtByPointType": "market_maker_regular_pit",
+        "tokenAgeAtMcap40Sec": 180
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mega_age_180"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 40,
+        "boughtByPointType": "market_maker_regular_pit",
+        "tokenAgeAtMcap40Sec": 180.001
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mega_age_180_001"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 40,
+        "boughtByPointType": "market_maker_regular_pit",
+        "tokenAgeAtMcap40Sec": null
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mega_age_null"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 40,
+        "boughtByPointType": "market_maker_regular_pit"
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mega_age_missing"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 40,
+        "boughtByPointType": "market_maker_regular_pit",
+        "tokenAgeAtMcap40Sec": {
+          "$jsUndefined": true
+        }
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mega_age_undefined"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 40,
+        "boughtByPointType": "market_maker_regular_pit",
+        "tokenAgeAtMcap40Sec": "180"
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mega_age_string_180"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 39.999,
+        "boughtByPointType": "market_maker_regular_pit",
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mega_mc_39_999_mm_age_100"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "profitPercent": -25,
+        "boughtByPointType": "mm_early_confirm"
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mm_loss_pp_-25"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "profitPercent": -25.001,
+        "boughtByPointType": "mm_early_confirm"
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mm_loss_pp_-25_001"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "profitPercent": -24.999,
+        "boughtByPointType": "mm_early_confirm"
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mm_loss_pp_-24_999"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "profitPercent": -30,
+        "boughtByPointType": "market_maker_rhythm_pit"
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_loss_mm_market_maker_rhythm_pit"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "profitPercent": -30,
+        "boughtByPointType": "mm_early_organic_momentum"
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_loss_mm_mm_early_organic_momentum"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "profitPercent": -30,
+        "boughtByPointType": "high_momentum_cool_turnover"
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_loss_mm_high_momentum_cool_turnover"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "profitPercent": -30,
+        "boughtByPointType": "market_maker_regular_pit"
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_loss_mm_market_maker_regular_pit"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "profitPercent": -30,
+        "boughtByPointType": "mm_early_confirm"
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_loss_mm_mm_early_confirm"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "profitPercent": -30,
+        "boughtByPointType": "mm_early_sellpoint_block"
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_loss_mm_mm_early_sellpoint_block"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "profitPercent": -30,
+        "boughtByPointType": "market_maker_late_pit"
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_loss_mm_market_maker_late_pit"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "profitPercent": -30,
+        "boughtByPointType": "mm_early_sellpoint_famous"
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_loss_mm_mm_early_sellpoint_famous"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "profitPercent": -30,
+        "boughtByPointType": "mm_early_sellpoint_peakcap"
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_loss_mm_mm_early_sellpoint_peakcap"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "profitPercent": -30,
+        "boughtByPointType": "mm_early_sellpoint_effective_buy"
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_loss_mm_mm_early_sellpoint_effective_buy"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "profitPercent": -30,
+        "boughtByPointType": "mm_early_absorption_rebound"
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_loss_mm_mm_early_absorption_rebound"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "profitPercent": -30,
+        "boughtByPointType": "mm_early_sellpoint"
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_loss_mm_mm_early_sellpoint"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "profitPercent": -30,
+        "boughtByPointType": "mm_early_organic_absorption"
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_loss_mm_mm_early_organic_absorption"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "profitPercent": -30,
+        "boughtByPointType": "high_hold_retail",
+        "marketCap": 30
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_loss_nonmm_has_mc"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "profitPercent": -30,
+        "marketCap": 30
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_loss_missing_bpt_has_mc"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "profitPercent": null,
+        "boughtByPointType": "mm_early_confirm",
+        "marketCap": 30
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_loss_pp_null_has_mc"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "boughtByPointType": "mm_early_confirm",
+        "marketCap": 30
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_loss_pp_missing_has_mc"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "boughtByPointType": "mm_early_confirm"
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_missing_profitPercent_mm_no_cap"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "profitPercent": -24.999,
+        "boughtByPointType": "mm_early_confirm",
+        "marketCap": 30
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_pp_-24_999_has_mc"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "profitPercent": {
+          "$jsNumber": "NaN"
+        },
+        "boughtByPointType": "mm_early_confirm",
+        "marketCap": 30
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_loss_pp_nan_has_mc"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "profitPercent": "-30",
+        "boughtByPointType": "mm_early_confirm",
+        "marketCap": 30
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_loss_pp_string_has_mc"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "profitPercent": -30,
+        "boughtByPointType": "mm_early_confirm",
+        "marketCap": 50,
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_loss_before_mega"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "profitPercent": -24.999,
+        "boughtByPointType": "mm_early_confirm",
+        "marketCap": 50,
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_pp_-24_999_mega"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "profitPercent": -30,
+        "boughtByPointType": "mm_early_confirm",
+        "zzExtra": 1
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_loss_snapshot_order"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 50,
+        "boughtByPointType": "market_maker_regular_pit",
+        "tokenAgeAtMcap40Sec": 100,
+        "extraKey": 9
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_mega_snapshot_order"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 30,
+        "profitPercent": -5,
+        "boughtByPointType": "x",
+        "zz": 1
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_ultra_snapshot_extra_key"
+    }
+  ],
+  "expect": {
+    "sell_empty_object": {
+      "type": "normal",
+      "label": "地板市值（接近发行价）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {},
+      "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）"
+    },
+    "sell_null": {
+      "type": "normal",
+      "label": "地板市值（接近发行价）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {},
+      "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）"
+    },
+    "sell_undefined": {
+      "type": "normal",
+      "label": "地板市值（接近发行价）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {},
+      "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）"
+    },
+    "sell_zero": {
+      "type": "normal",
+      "label": "地板市值（接近发行价）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {},
+      "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）"
+    },
+    "sell_empty_string": {
+      "type": "normal",
+      "label": "地板市值（接近发行价）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {},
+      "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）"
+    },
+    "sell_false": {
+      "type": "normal",
+      "label": "地板市值（接近发行价）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {},
+      "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）"
+    },
+    "sell_true": {
+      "type": "normal",
+      "label": "地板市值（接近发行价）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {},
+      "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）"
+    },
+    "sell_cap_mc_5_999": {
+      "type": "normal",
+      "label": "地板市值（接近发行价）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {},
+      "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）"
+    },
+    "sell_cap_mc_6": {
+      "type": "low_cap",
+      "label": "低市值（尚未脱离地面）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 6
+      },
+      "note": "6 ~ 8.1 BNB ≈ $4.5K ~ $6K"
+    },
+    "sell_cap_mc_8_099": {
+      "type": "low_cap",
+      "label": "低市值（尚未脱离地面）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 8.099
+      },
+      "note": "6 ~ 8.1 BNB ≈ $4.5K ~ $6K"
+    },
+    "sell_cap_mc_8_1": {
+      "type": "mid_cap",
+      "label": "中等市值（小涨幅）",
+      "policy": {
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 8.1
+      },
+      "note": "8.1 ~ 13.4 BNB ≈ $6K ~ $10K"
+    },
+    "sell_cap_mc_13_399": {
+      "type": "mid_cap",
+      "label": "中等市值（小涨幅）",
+      "policy": {
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 13.399
+      },
+      "note": "8.1 ~ 13.4 BNB ≈ $6K ~ $10K"
+    },
+    "sell_cap_mc_13_4": {
+      "type": "high_cap",
+      "label": "高市值（已经大涨）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 13.4
+      },
+      "note": "13.4 ~ 27 BNB ≈ $10K ~ $20.1K"
+    },
+    "sell_cap_mc_26_999": {
+      "type": "high_cap",
+      "label": "高市值（已经大涨）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 26.999
+      },
+      "note": "13.4 ~ 27 BNB ≈ $10K ~ $20.1K"
+    },
+    "sell_cap_mc_27": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 27
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_cap_mc_39_999": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 39.999
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_cap_mc_40": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 40
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_cap_mc_50": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 50
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_mc_negative": {
+      "type": "normal",
+      "label": "地板市值（接近发行价）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {},
+      "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）"
+    },
+    "sell_mc_null": {
+      "type": "normal",
+      "label": "地板市值（接近发行价）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {},
+      "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）"
+    },
+    "sell_mc_missing": {
+      "type": "normal",
+      "label": "地板市值（接近发行价）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {},
+      "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）"
+    },
+    "sell_mc_nan": {
+      "type": "normal",
+      "label": "地板市值（接近发行价）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {},
+      "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）"
+    },
+    "sell_mc_string_30": {
+      "type": "normal",
+      "label": "地板市值（接近发行价）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {},
+      "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）"
+    },
+    "sell_mc_infinity": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": {
+          "$jsNumber": "Infinity"
+        }
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_mega_mm_market_maker_rhythm_pit": {
+      "type": "mega_cap",
+      "label": "极高市值（价格已经足够高）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "market_maker_rhythm_pit",
+        "marketCap": 50,
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "note": "≥ 40 BNB ≈ $29.8K"
+    },
+    "sell_mega_mm_mm_early_organic_momentum": {
+      "type": "mega_cap",
+      "label": "极高市值（价格已经足够高）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "mm_early_organic_momentum",
+        "marketCap": 50,
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "note": "≥ 40 BNB ≈ $29.8K"
+    },
+    "sell_mega_mm_high_momentum_cool_turnover": {
+      "type": "mega_cap",
+      "label": "极高市值（价格已经足够高）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "high_momentum_cool_turnover",
+        "marketCap": 50,
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "note": "≥ 40 BNB ≈ $29.8K"
+    },
+    "sell_mega_mm_market_maker_regular_pit": {
+      "type": "mega_cap",
+      "label": "极高市值（价格已经足够高）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "market_maker_regular_pit",
+        "marketCap": 50,
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "note": "≥ 40 BNB ≈ $29.8K"
+    },
+    "sell_mega_mm_mm_early_confirm": {
+      "type": "mega_cap",
+      "label": "极高市值（价格已经足够高）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "mm_early_confirm",
+        "marketCap": 50,
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "note": "≥ 40 BNB ≈ $29.8K"
+    },
+    "sell_mega_mm_mm_early_sellpoint_block": {
+      "type": "mega_cap",
+      "label": "极高市值（价格已经足够高）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "mm_early_sellpoint_block",
+        "marketCap": 50,
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "note": "≥ 40 BNB ≈ $29.8K"
+    },
+    "sell_mega_mm_market_maker_late_pit": {
+      "type": "mega_cap",
+      "label": "极高市值（价格已经足够高）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "market_maker_late_pit",
+        "marketCap": 50,
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "note": "≥ 40 BNB ≈ $29.8K"
+    },
+    "sell_mega_mm_mm_early_sellpoint_famous": {
+      "type": "mega_cap",
+      "label": "极高市值（价格已经足够高）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "mm_early_sellpoint_famous",
+        "marketCap": 50,
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "note": "≥ 40 BNB ≈ $29.8K"
+    },
+    "sell_mega_mm_mm_early_sellpoint_peakcap": {
+      "type": "mega_cap",
+      "label": "极高市值（价格已经足够高）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "mm_early_sellpoint_peakcap",
+        "marketCap": 50,
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "note": "≥ 40 BNB ≈ $29.8K"
+    },
+    "sell_mega_mm_mm_early_sellpoint_effective_buy": {
+      "type": "mega_cap",
+      "label": "极高市值（价格已经足够高）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "mm_early_sellpoint_effective_buy",
+        "marketCap": 50,
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "note": "≥ 40 BNB ≈ $29.8K"
+    },
+    "sell_mega_mm_mm_early_absorption_rebound": {
+      "type": "mega_cap",
+      "label": "极高市值（价格已经足够高）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "mm_early_absorption_rebound",
+        "marketCap": 50,
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "note": "≥ 40 BNB ≈ $29.8K"
+    },
+    "sell_mega_mm_mm_early_sellpoint": {
+      "type": "mega_cap",
+      "label": "极高市值（价格已经足够高）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "mm_early_sellpoint",
+        "marketCap": 50,
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "note": "≥ 40 BNB ≈ $29.8K"
+    },
+    "sell_mega_mm_mm_early_organic_absorption": {
+      "type": "mega_cap",
+      "label": "极高市值（价格已经足够高）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "mm_early_organic_absorption",
+        "marketCap": 50,
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "note": "≥ 40 BNB ≈ $29.8K"
+    },
+    "sell_mega_nonmm_high_hold_retail": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 50
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_mega_nonmm_suspected_weak_zhuang": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 50
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_mega_nonmm_steady_trend_climb": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 50
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_mega_nonmm_normal": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 50
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_mega_nonmm_empty": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 50
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_mega_nonmm_null": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 50
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_mega_nonmm_0": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 50
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_mega_missing_bpt": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 50
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_mega_age_180": {
+      "type": "mega_cap",
+      "label": "极高市值（价格已经足够高）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "market_maker_regular_pit",
+        "marketCap": 40,
+        "tokenAgeAtMcap40Sec": 180
+      },
+      "note": "≥ 40 BNB ≈ $29.8K"
+    },
+    "sell_mega_age_180_001": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 40
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_mega_age_null": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 40
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_mega_age_missing": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 40
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_mega_age_undefined": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 40
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_mega_age_string_180": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 40
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_mega_mc_39_999_mm_age_100": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 39.999
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_mm_loss_pp_-25": {
+      "type": "market_maker_loss",
+      "label": "做市币止损",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "mm_early_confirm",
+        "profitPercent": -25
+      },
+      "note": "买入点位类型=做市币（强势做市币 / 普通做市币 / 早买待确认）∧ 亏损比例 ≥25%——大户在场门（famous/聪明钱/机器）不拦（亏过 25% 大概率做市者已跑）"
+    },
+    "sell_mm_loss_pp_-25_001": {
+      "type": "market_maker_loss",
+      "label": "做市币止损",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "mm_early_confirm",
+        "profitPercent": -25.001
+      },
+      "note": "买入点位类型=做市币（强势做市币 / 普通做市币 / 早买待确认）∧ 亏损比例 ≥25%——大户在场门（famous/聪明钱/机器）不拦（亏过 25% 大概率做市者已跑）"
+    },
+    "sell_mm_loss_pp_-24_999": {
+      "type": "normal",
+      "label": "地板市值（接近发行价）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {},
+      "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）"
+    },
+    "sell_loss_mm_market_maker_rhythm_pit": {
+      "type": "market_maker_loss",
+      "label": "做市币止损",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "market_maker_rhythm_pit",
+        "profitPercent": -30
+      },
+      "note": "买入点位类型=做市币（强势做市币 / 普通做市币 / 早买待确认）∧ 亏损比例 ≥25%——大户在场门（famous/聪明钱/机器）不拦（亏过 25% 大概率做市者已跑）"
+    },
+    "sell_loss_mm_mm_early_organic_momentum": {
+      "type": "market_maker_loss",
+      "label": "做市币止损",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "mm_early_organic_momentum",
+        "profitPercent": -30
+      },
+      "note": "买入点位类型=做市币（强势做市币 / 普通做市币 / 早买待确认）∧ 亏损比例 ≥25%——大户在场门（famous/聪明钱/机器）不拦（亏过 25% 大概率做市者已跑）"
+    },
+    "sell_loss_mm_high_momentum_cool_turnover": {
+      "type": "market_maker_loss",
+      "label": "做市币止损",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "high_momentum_cool_turnover",
+        "profitPercent": -30
+      },
+      "note": "买入点位类型=做市币（强势做市币 / 普通做市币 / 早买待确认）∧ 亏损比例 ≥25%——大户在场门（famous/聪明钱/机器）不拦（亏过 25% 大概率做市者已跑）"
+    },
+    "sell_loss_mm_market_maker_regular_pit": {
+      "type": "market_maker_loss",
+      "label": "做市币止损",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "market_maker_regular_pit",
+        "profitPercent": -30
+      },
+      "note": "买入点位类型=做市币（强势做市币 / 普通做市币 / 早买待确认）∧ 亏损比例 ≥25%——大户在场门（famous/聪明钱/机器）不拦（亏过 25% 大概率做市者已跑）"
+    },
+    "sell_loss_mm_mm_early_confirm": {
+      "type": "market_maker_loss",
+      "label": "做市币止损",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "mm_early_confirm",
+        "profitPercent": -30
+      },
+      "note": "买入点位类型=做市币（强势做市币 / 普通做市币 / 早买待确认）∧ 亏损比例 ≥25%——大户在场门（famous/聪明钱/机器）不拦（亏过 25% 大概率做市者已跑）"
+    },
+    "sell_loss_mm_mm_early_sellpoint_block": {
+      "type": "market_maker_loss",
+      "label": "做市币止损",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "mm_early_sellpoint_block",
+        "profitPercent": -30
+      },
+      "note": "买入点位类型=做市币（强势做市币 / 普通做市币 / 早买待确认）∧ 亏损比例 ≥25%——大户在场门（famous/聪明钱/机器）不拦（亏过 25% 大概率做市者已跑）"
+    },
+    "sell_loss_mm_market_maker_late_pit": {
+      "type": "market_maker_loss",
+      "label": "做市币止损",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "market_maker_late_pit",
+        "profitPercent": -30
+      },
+      "note": "买入点位类型=做市币（强势做市币 / 普通做市币 / 早买待确认）∧ 亏损比例 ≥25%——大户在场门（famous/聪明钱/机器）不拦（亏过 25% 大概率做市者已跑）"
+    },
+    "sell_loss_mm_mm_early_sellpoint_famous": {
+      "type": "market_maker_loss",
+      "label": "做市币止损",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "mm_early_sellpoint_famous",
+        "profitPercent": -30
+      },
+      "note": "买入点位类型=做市币（强势做市币 / 普通做市币 / 早买待确认）∧ 亏损比例 ≥25%——大户在场门（famous/聪明钱/机器）不拦（亏过 25% 大概率做市者已跑）"
+    },
+    "sell_loss_mm_mm_early_sellpoint_peakcap": {
+      "type": "market_maker_loss",
+      "label": "做市币止损",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "mm_early_sellpoint_peakcap",
+        "profitPercent": -30
+      },
+      "note": "买入点位类型=做市币（强势做市币 / 普通做市币 / 早买待确认）∧ 亏损比例 ≥25%——大户在场门（famous/聪明钱/机器）不拦（亏过 25% 大概率做市者已跑）"
+    },
+    "sell_loss_mm_mm_early_sellpoint_effective_buy": {
+      "type": "market_maker_loss",
+      "label": "做市币止损",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "mm_early_sellpoint_effective_buy",
+        "profitPercent": -30
+      },
+      "note": "买入点位类型=做市币（强势做市币 / 普通做市币 / 早买待确认）∧ 亏损比例 ≥25%——大户在场门（famous/聪明钱/机器）不拦（亏过 25% 大概率做市者已跑）"
+    },
+    "sell_loss_mm_mm_early_absorption_rebound": {
+      "type": "market_maker_loss",
+      "label": "做市币止损",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "mm_early_absorption_rebound",
+        "profitPercent": -30
+      },
+      "note": "买入点位类型=做市币（强势做市币 / 普通做市币 / 早买待确认）∧ 亏损比例 ≥25%——大户在场门（famous/聪明钱/机器）不拦（亏过 25% 大概率做市者已跑）"
+    },
+    "sell_loss_mm_mm_early_sellpoint": {
+      "type": "market_maker_loss",
+      "label": "做市币止损",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "mm_early_sellpoint",
+        "profitPercent": -30
+      },
+      "note": "买入点位类型=做市币（强势做市币 / 普通做市币 / 早买待确认）∧ 亏损比例 ≥25%——大户在场门（famous/聪明钱/机器）不拦（亏过 25% 大概率做市者已跑）"
+    },
+    "sell_loss_mm_mm_early_organic_absorption": {
+      "type": "market_maker_loss",
+      "label": "做市币止损",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "mm_early_organic_absorption",
+        "profitPercent": -30
+      },
+      "note": "买入点位类型=做市币（强势做市币 / 普通做市币 / 早买待确认）∧ 亏损比例 ≥25%——大户在场门（famous/聪明钱/机器）不拦（亏过 25% 大概率做市者已跑）"
+    },
+    "sell_loss_nonmm_has_mc": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 30
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_loss_missing_bpt_has_mc": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 30
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_loss_pp_null_has_mc": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 30
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_loss_pp_missing_has_mc": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 30
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_missing_profitPercent_mm_no_cap": {
+      "type": "normal",
+      "label": "地板市值（接近发行价）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {},
+      "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）"
+    },
+    "sell_pp_-24_999_has_mc": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 30
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_loss_pp_nan_has_mc": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 30
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_loss_pp_string_has_mc": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 30
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_loss_before_mega": {
+      "type": "market_maker_loss",
+      "label": "做市币止损",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "mm_early_confirm",
+        "profitPercent": -30
+      },
+      "note": "买入点位类型=做市币（强势做市币 / 普通做市币 / 早买待确认）∧ 亏损比例 ≥25%——大户在场门（famous/聪明钱/机器）不拦（亏过 25% 大概率做市者已跑）"
+    },
+    "sell_pp_-24_999_mega": {
+      "type": "mega_cap",
+      "label": "极高市值（价格已经足够高）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "mm_early_confirm",
+        "marketCap": 50,
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "note": "≥ 40 BNB ≈ $29.8K"
+    },
+    "sell_loss_snapshot_order": {
+      "type": "market_maker_loss",
+      "label": "做市币止损",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "mm_early_confirm",
+        "profitPercent": -30
+      },
+      "note": "买入点位类型=做市币（强势做市币 / 普通做市币 / 早买待确认）∧ 亏损比例 ≥25%——大户在场门（famous/聪明钱/机器）不拦（亏过 25% 大概率做市者已跑）"
+    },
+    "sell_mega_snapshot_order": {
+      "type": "mega_cap",
+      "label": "极高市值（价格已经足够高）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "boughtByPointType": "market_maker_regular_pit",
+        "marketCap": 50,
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "note": "≥ 40 BNB ≈ $29.8K"
+    },
+    "sell_ultra_snapshot_extra_key": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 30
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    }
+  },
+  "fixtureSha256": "10a5d47feb8135b9706cb52c6b58c77272d594d387facead92c592cc4ff32611"
+}

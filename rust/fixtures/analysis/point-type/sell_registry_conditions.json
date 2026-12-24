@@ -1,0 +1,583 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "m3-point-sell-registry-conditions",
+  "file": "sell_registry_conditions.json",
+  "module": "richer-strategy::sell_point_type",
+  "jsModule": [
+    "src/market-analysis/sell-point-type-router.js",
+    "src/market-analysis/market-maker-types.js"
+  ],
+  "baselineCommit": "093732b360a3301b47c136114567afcf3b8284df",
+  "spec": "docs/rust-migration/specs/richer-analysis/point-type-routing.md",
+  "specSha256": "ba4dd47b37b176281249abfc6ba3f530750fc1ff731a821af961c66ce1f46dd9",
+  "nodeVersion": "v23.4.0",
+  "generatedBy": "scripts/rust-parity/record-m3-point-type-fixtures.cjs",
+  "sourceSha256": {
+    "src/market-analysis/factor-pre-buy-check.js": "8616363d8a5483310c81b70e084ef0f8d0bfeb2ee078efb525782b48f1d42a39",
+    "src/market-analysis/market-maker-types.js": "f6067b65553ef7ce296327f1105a5712c0fbfdd6ab686327fbb98231ab87ef3f",
+    "src/market-analysis/point-type-router.js": "93d3e96d88a9755c494498f9d9e91fcacbf4633fea43d586b9a94a0726b3f537",
+    "src/market-analysis/sell-point-type-router.js": "08d7bc9834b8990b9bdb149f405f49c653c93b5953f1cbad324d5ccc6497bce7",
+    "src/services/FourMemeFactorAggregator.js": "46a010caab88d5d05682db64fa2cd33a16c92048e11a78b1d5b6c053cfbfb82f",
+    "src/strategies/ConditionEvaluator.js": "b1c3576be271ba6f0b08d55ea0737b5c46ec453c9be8b2b349562c53b18cd639",
+    "src/trading-engine/core/entry-premise.js": "a53b703c6ffe0e03efbba0aae4512a17829bc63dc5cd1eaf389c1ba658754b61",
+    "src/trading-engine/core/gate-layer.js": "016740f13978073e530ac90ffde64b38652eb87afe3b0d2027ffffc45d3ff2ae"
+  },
+  "encoding": {
+    "codec": "scripts/rust-parity/core-fixture-codec.cjs",
+    "conventions": "NaN/±Infinity/-0→$jsNumber; undefined→$jsUndefined; Set→$jsSet; Map→$jsMap; Error→$jsThrow; 缺失键≠null（域内对象缺键即不出现）"
+  },
+  "description": "7 条 sellPointType 注册表展开（id/active/label/conditionText/conditionIsFunction/note/policy 键序）；SPT8 常量（SELL_CAP_LINES/MEGA_CAP_FIRST_REACH_MAX_AGE_SEC/SELL_POLICY_VALUE_DOMAIN/STALL_QUIET_HOLD_MODES/DEFAULTS/ACTIVITY_HOLD_DEFAULTS）；sellCapUsdNote 表；7 条 conditionText 与 _refsOf；conditionText null 安全/非字符串返回 null",
+  "expectIds": [
+    "sell_registry_dump",
+    "sell_constants",
+    "sell_refs_market_maker_loss",
+    "sell_cond_text_market_maker_loss",
+    "sell_refs_mega_cap",
+    "sell_cond_text_mega_cap",
+    "sell_refs_ultra_cap",
+    "sell_cond_text_ultra_cap",
+    "sell_refs_high_cap",
+    "sell_cond_text_high_cap",
+    "sell_refs_mid_cap",
+    "sell_cond_text_mid_cap",
+    "sell_refs_low_cap",
+    "sell_cond_text_low_cap",
+    "sell_refs_normal",
+    "sell_cond_text_normal",
+    "sell_note_40",
+    "sell_note_27",
+    "sell_note_13_4",
+    "sell_note_8_1",
+    "sell_note_6",
+    "sell_note_10",
+    "sell_note_12_5",
+    "sell_note_0",
+    "sell_note_0_1",
+    "sell_note_39_95",
+    "sell_note_13_45",
+    "sell_note_neg5",
+    "sell_note_1000",
+    "sell_note_nan",
+    "sell_note_inf",
+    "sell_note_neg0",
+    "sell_cond_text_raw_null",
+    "sell_cond_text_raw_undefined",
+    "sell_cond_text_raw_emptyObject",
+    "sell_cond_text_raw_nullCondition",
+    "sell_cond_text_raw_nonString",
+    "sell_cond_text_raw_nullReturn",
+    "sell_cond_text_raw_undefinedReturn",
+    "sell_cond_text_raw_throwInCondition"
+  ],
+  "ops": [
+    {
+      "op": "getSellRegistryDump",
+      "expectId": "sell_registry_dump"
+    },
+    {
+      "op": "getSellConstants",
+      "expectId": "sell_constants"
+    },
+    {
+      "op": "refsOf",
+      "target": "sell",
+      "id": "market_maker_loss",
+      "expectId": "sell_refs_market_maker_loss"
+    },
+    {
+      "op": "sellConditionText",
+      "id": "market_maker_loss",
+      "expectId": "sell_cond_text_market_maker_loss"
+    },
+    {
+      "op": "refsOf",
+      "target": "sell",
+      "id": "mega_cap",
+      "expectId": "sell_refs_mega_cap"
+    },
+    {
+      "op": "sellConditionText",
+      "id": "mega_cap",
+      "expectId": "sell_cond_text_mega_cap"
+    },
+    {
+      "op": "refsOf",
+      "target": "sell",
+      "id": "ultra_cap",
+      "expectId": "sell_refs_ultra_cap"
+    },
+    {
+      "op": "sellConditionText",
+      "id": "ultra_cap",
+      "expectId": "sell_cond_text_ultra_cap"
+    },
+    {
+      "op": "refsOf",
+      "target": "sell",
+      "id": "high_cap",
+      "expectId": "sell_refs_high_cap"
+    },
+    {
+      "op": "sellConditionText",
+      "id": "high_cap",
+      "expectId": "sell_cond_text_high_cap"
+    },
+    {
+      "op": "refsOf",
+      "target": "sell",
+      "id": "mid_cap",
+      "expectId": "sell_refs_mid_cap"
+    },
+    {
+      "op": "sellConditionText",
+      "id": "mid_cap",
+      "expectId": "sell_cond_text_mid_cap"
+    },
+    {
+      "op": "refsOf",
+      "target": "sell",
+      "id": "low_cap",
+      "expectId": "sell_refs_low_cap"
+    },
+    {
+      "op": "sellConditionText",
+      "id": "low_cap",
+      "expectId": "sell_cond_text_low_cap"
+    },
+    {
+      "op": "refsOf",
+      "target": "sell",
+      "id": "normal",
+      "expectId": "sell_refs_normal"
+    },
+    {
+      "op": "sellConditionText",
+      "id": "normal",
+      "expectId": "sell_cond_text_normal"
+    },
+    {
+      "op": "sellCapUsdNote",
+      "bnb": 40,
+      "expectId": "sell_note_40"
+    },
+    {
+      "op": "sellCapUsdNote",
+      "bnb": 27,
+      "expectId": "sell_note_27"
+    },
+    {
+      "op": "sellCapUsdNote",
+      "bnb": 13.4,
+      "expectId": "sell_note_13_4"
+    },
+    {
+      "op": "sellCapUsdNote",
+      "bnb": 8.1,
+      "expectId": "sell_note_8_1"
+    },
+    {
+      "op": "sellCapUsdNote",
+      "bnb": 6,
+      "expectId": "sell_note_6"
+    },
+    {
+      "op": "sellCapUsdNote",
+      "bnb": 10,
+      "expectId": "sell_note_10"
+    },
+    {
+      "op": "sellCapUsdNote",
+      "bnb": 12.5,
+      "expectId": "sell_note_12_5"
+    },
+    {
+      "op": "sellCapUsdNote",
+      "bnb": 0,
+      "expectId": "sell_note_0"
+    },
+    {
+      "op": "sellCapUsdNote",
+      "bnb": 0.1,
+      "expectId": "sell_note_0_1"
+    },
+    {
+      "op": "sellCapUsdNote",
+      "bnb": 39.95,
+      "expectId": "sell_note_39_95"
+    },
+    {
+      "op": "sellCapUsdNote",
+      "bnb": 13.45,
+      "expectId": "sell_note_13_45"
+    },
+    {
+      "op": "sellCapUsdNote",
+      "bnb": -5,
+      "expectId": "sell_note_neg5"
+    },
+    {
+      "op": "sellCapUsdNote",
+      "bnb": 1000,
+      "expectId": "sell_note_1000"
+    },
+    {
+      "op": "sellCapUsdNote",
+      "bnb": {
+        "$jsNumber": "NaN"
+      },
+      "expectId": "sell_note_nan"
+    },
+    {
+      "op": "sellCapUsdNote",
+      "bnb": {
+        "$jsNumber": "Infinity"
+      },
+      "expectId": "sell_note_inf"
+    },
+    {
+      "op": "sellCapUsdNote",
+      "bnb": {
+        "$jsNumber": "-0"
+      },
+      "expectId": "sell_note_neg0"
+    },
+    {
+      "op": "sellConditionTextRaw",
+      "mode": "null",
+      "expectId": "sell_cond_text_raw_null"
+    },
+    {
+      "op": "sellConditionTextRaw",
+      "mode": "undefined",
+      "expectId": "sell_cond_text_raw_undefined"
+    },
+    {
+      "op": "sellConditionTextRaw",
+      "mode": "emptyObject",
+      "expectId": "sell_cond_text_raw_emptyObject"
+    },
+    {
+      "op": "sellConditionTextRaw",
+      "mode": "nullCondition",
+      "expectId": "sell_cond_text_raw_nullCondition"
+    },
+    {
+      "op": "sellConditionTextRaw",
+      "mode": "nonString",
+      "expectId": "sell_cond_text_raw_nonString"
+    },
+    {
+      "op": "sellConditionTextRaw",
+      "mode": "nullReturn",
+      "expectId": "sell_cond_text_raw_nullReturn"
+    },
+    {
+      "op": "sellConditionTextRaw",
+      "mode": "undefinedReturn",
+      "expectId": "sell_cond_text_raw_undefinedReturn"
+    },
+    {
+      "op": "sellConditionTextRaw",
+      "mode": "throwInCondition",
+      "expectId": "sell_cond_text_raw_throwInCondition"
+    }
+  ],
+  "expect": {
+    "sell_registry_dump": {
+      "version": "SPT8",
+      "count": 7,
+      "exportKeys": [
+        "SELL_POINT_TYPE_VERSION",
+        "MEGA_CAP_FIRST_REACH_MAX_AGE_SEC",
+        "SELL_CAP_LINES",
+        "SELL_CAP_USD_PER_BNB",
+        "SELL_POLICY_VALUE_DOMAIN",
+        "STALL_QUIET_HOLD_MODES",
+        "STALL_QUIET_HOLD_DEFAULTS",
+        "ACTIVITY_HOLD_DEFAULTS",
+        "SELL_POINT_TYPES",
+        "sellCapUsdNote",
+        "sellPointTypeConditionText",
+        "classifySellPointType",
+        "assertSellPointTypesValid",
+        "resolveSellPointTypeOverride",
+        "resolveSellPointTypePolicyOverride",
+        "effectiveSellPointTypeActive",
+        "effectiveSellPointTypePolicy",
+        "effectivePolicyObject",
+        "validatePolicyDims"
+      ],
+      "entries": [
+        {
+          "id": "market_maker_loss",
+          "active": true,
+          "label": "做市币止损",
+          "conditionText": "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'mm_early_organic_momentum' OR boughtByPointType == 'high_momentum_cool_turnover' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'mm_early_sellpoint_block' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'mm_early_sellpoint_famous' OR boughtByPointType == 'mm_early_sellpoint_peakcap' OR boughtByPointType == 'mm_early_sellpoint_effective_buy' OR boughtByPointType == 'mm_early_absorption_rebound' OR boughtByPointType == 'mm_early_sellpoint' OR boughtByPointType == 'mm_early_organic_absorption') AND profitPercent <= -25",
+          "conditionIsFunction": true,
+          "note": "买入点位类型=做市币（强势做市币 / 普通做市币 / 早买待确认）∧ 亏损比例 ≥25%——大户在场门（famous/聪明钱/机器）不拦（亏过 25% 大概率做市者已跑）",
+          "policy": {
+            "famousHold": "skip",
+            "smartHold": "skip",
+            "machineHold": "skip"
+          },
+          "keys": [
+            "id",
+            "active",
+            "label",
+            "condition",
+            "note",
+            "policy"
+          ]
+        },
+        {
+          "id": "mega_cap",
+          "active": true,
+          "label": "极高市值（价格已经足够高）",
+          "conditionText": "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'mm_early_organic_momentum' OR boughtByPointType == 'high_momentum_cool_turnover' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'mm_early_sellpoint_block' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'mm_early_sellpoint_famous' OR boughtByPointType == 'mm_early_sellpoint_peakcap' OR boughtByPointType == 'mm_early_sellpoint_effective_buy' OR boughtByPointType == 'mm_early_absorption_rebound' OR boughtByPointType == 'mm_early_sellpoint' OR boughtByPointType == 'mm_early_organic_absorption') AND marketCap >= 40 AND tokenAgeAtMcap40Sec <= 180",
+          "conditionIsFunction": true,
+          "note": "≥ 40 BNB ≈ $29.8K",
+          "policy": {
+            "famousHold": "skip",
+            "smartHold": "skip",
+            "machineHold": "skip"
+          },
+          "keys": [
+            "id",
+            "active",
+            "label",
+            "condition",
+            "note",
+            "policy"
+          ]
+        },
+        {
+          "id": "ultra_cap",
+          "active": true,
+          "label": "超高市值（基本确认金狗）",
+          "conditionText": "marketCap >= 27",
+          "conditionIsFunction": true,
+          "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K",
+          "policy": {},
+          "keys": [
+            "id",
+            "active",
+            "label",
+            "condition",
+            "note",
+            "policy"
+          ]
+        },
+        {
+          "id": "high_cap",
+          "active": true,
+          "label": "高市值（已经大涨）",
+          "conditionText": "marketCap >= 13.4",
+          "conditionIsFunction": true,
+          "note": "13.4 ~ 27 BNB ≈ $10K ~ $20.1K",
+          "policy": {},
+          "keys": [
+            "id",
+            "active",
+            "label",
+            "condition",
+            "note",
+            "policy"
+          ]
+        },
+        {
+          "id": "mid_cap",
+          "active": true,
+          "label": "中等市值（小涨幅）",
+          "conditionText": "marketCap >= 8.1",
+          "conditionIsFunction": true,
+          "note": "8.1 ~ 13.4 BNB ≈ $6K ~ $10K",
+          "policy": {
+            "smartHold": "skip",
+            "machineHold": "skip"
+          },
+          "keys": [
+            "id",
+            "active",
+            "label",
+            "condition",
+            "note",
+            "policy"
+          ]
+        },
+        {
+          "id": "low_cap",
+          "active": true,
+          "label": "低市值（尚未脱离地面）",
+          "conditionText": "marketCap >= 6",
+          "conditionIsFunction": true,
+          "note": "6 ~ 8.1 BNB ≈ $4.5K ~ $6K",
+          "policy": {
+            "famousHold": "skip",
+            "smartHold": "skip",
+            "machineHold": "skip"
+          },
+          "keys": [
+            "id",
+            "active",
+            "label",
+            "condition",
+            "note",
+            "policy"
+          ]
+        },
+        {
+          "id": "normal",
+          "active": true,
+          "label": "地板市值（接近发行价）",
+          "conditionText": null,
+          "conditionIsFunction": false,
+          "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）",
+          "policy": {
+            "famousHold": "skip",
+            "smartHold": "skip",
+            "machineHold": "skip"
+          },
+          "keys": [
+            "id",
+            "active",
+            "label",
+            "condition",
+            "note",
+            "policy"
+          ]
+        }
+      ]
+    },
+    "sell_constants": {
+      "SELL_POINT_TYPE_VERSION": "SPT8",
+      "MEGA_CAP_FIRST_REACH_MAX_AGE_SEC": 180,
+      "SELL_CAP_LINES": {
+        "megaCapBnb": 40,
+        "ultraCapBnb": 27,
+        "highCapBnb": 13.4,
+        "midCapBnb": 8.1,
+        "lowCapBnb": 6
+      },
+      "SELL_CAP_USD_PER_BNB": 745,
+      "SELL_POLICY_VALUE_DOMAIN": {
+        "famousHold": [
+          "skip"
+        ],
+        "smartHold": [
+          "skip"
+        ],
+        "machineHold": [
+          "skip"
+        ],
+        "recoveryHold": [
+          "skip"
+        ],
+        "stallQuietHold": [
+          "skip"
+        ],
+        "spikeExempt": [
+          "skip"
+        ]
+      },
+      "STALL_QUIET_HOLD_MODES": [
+        "filter",
+        "extend"
+      ],
+      "STALL_QUIET_HOLD_DEFAULTS": {
+        "lowActBnb30s": 0.49,
+        "maxDrawdownPct": 3,
+        "mode": "filter",
+        "extendIdleSec": 120
+      },
+      "ACTIVITY_HOLD_DEFAULTS": {
+        "minActBnb30s": 0.49,
+        "maxLossPct": 10
+      }
+    },
+    "sell_refs_market_maker_loss": [
+      "boughtByPointType",
+      "market_maker_rhythm_pit",
+      "mm_early_organic_momentum",
+      "high_momentum_cool_turnover",
+      "market_maker_regular_pit",
+      "mm_early_confirm",
+      "mm_early_sellpoint_block",
+      "market_maker_late_pit",
+      "mm_early_sellpoint_famous",
+      "mm_early_sellpoint_peakcap",
+      "mm_early_sellpoint_effective_buy",
+      "mm_early_absorption_rebound",
+      "mm_early_sellpoint",
+      "mm_early_organic_absorption",
+      "profitPercent"
+    ],
+    "sell_cond_text_market_maker_loss": "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'mm_early_organic_momentum' OR boughtByPointType == 'high_momentum_cool_turnover' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'mm_early_sellpoint_block' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'mm_early_sellpoint_famous' OR boughtByPointType == 'mm_early_sellpoint_peakcap' OR boughtByPointType == 'mm_early_sellpoint_effective_buy' OR boughtByPointType == 'mm_early_absorption_rebound' OR boughtByPointType == 'mm_early_sellpoint' OR boughtByPointType == 'mm_early_organic_absorption') AND profitPercent <= -25",
+    "sell_refs_mega_cap": [
+      "boughtByPointType",
+      "market_maker_rhythm_pit",
+      "mm_early_organic_momentum",
+      "high_momentum_cool_turnover",
+      "market_maker_regular_pit",
+      "mm_early_confirm",
+      "mm_early_sellpoint_block",
+      "market_maker_late_pit",
+      "mm_early_sellpoint_famous",
+      "mm_early_sellpoint_peakcap",
+      "mm_early_sellpoint_effective_buy",
+      "mm_early_absorption_rebound",
+      "mm_early_sellpoint",
+      "mm_early_organic_absorption",
+      "marketCap",
+      "tokenAgeAtMcap40Sec"
+    ],
+    "sell_cond_text_mega_cap": "(boughtByPointType == 'market_maker_rhythm_pit' OR boughtByPointType == 'mm_early_organic_momentum' OR boughtByPointType == 'high_momentum_cool_turnover' OR boughtByPointType == 'market_maker_regular_pit' OR boughtByPointType == 'mm_early_confirm' OR boughtByPointType == 'mm_early_sellpoint_block' OR boughtByPointType == 'market_maker_late_pit' OR boughtByPointType == 'mm_early_sellpoint_famous' OR boughtByPointType == 'mm_early_sellpoint_peakcap' OR boughtByPointType == 'mm_early_sellpoint_effective_buy' OR boughtByPointType == 'mm_early_absorption_rebound' OR boughtByPointType == 'mm_early_sellpoint' OR boughtByPointType == 'mm_early_organic_absorption') AND marketCap >= 40 AND tokenAgeAtMcap40Sec <= 180",
+    "sell_refs_ultra_cap": [
+      "marketCap"
+    ],
+    "sell_cond_text_ultra_cap": "marketCap >= 27",
+    "sell_refs_high_cap": [
+      "marketCap"
+    ],
+    "sell_cond_text_high_cap": "marketCap >= 13.4",
+    "sell_refs_mid_cap": [
+      "marketCap"
+    ],
+    "sell_cond_text_mid_cap": "marketCap >= 8.1",
+    "sell_refs_low_cap": [
+      "marketCap"
+    ],
+    "sell_cond_text_low_cap": "marketCap >= 6",
+    "sell_refs_normal": [],
+    "sell_cond_text_normal": null,
+    "sell_note_40": "$29.8K",
+    "sell_note_27": "$20.1K",
+    "sell_note_13_4": "$10K",
+    "sell_note_8_1": "$6K",
+    "sell_note_6": "$4.5K",
+    "sell_note_10": "$7.5K",
+    "sell_note_12_5": "$9.3K",
+    "sell_note_0": "$0K",
+    "sell_note_0_1": "$0.1K",
+    "sell_note_39_95": "$29.8K",
+    "sell_note_13_45": "$10K",
+    "sell_note_neg5": "$-3.7K",
+    "sell_note_1000": "$745K",
+    "sell_note_nan": "$NaNK",
+    "sell_note_inf": "$InfinityK",
+    "sell_note_neg0": "$0K",
+    "sell_cond_text_raw_null": null,
+    "sell_cond_text_raw_undefined": null,
+    "sell_cond_text_raw_emptyObject": null,
+    "sell_cond_text_raw_nullCondition": null,
+    "sell_cond_text_raw_nonString": null,
+    "sell_cond_text_raw_nullReturn": null,
+    "sell_cond_text_raw_undefinedReturn": null,
+    "sell_cond_text_raw_throwInCondition": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "m3 condition boom"
+      }
+    }
+  },
+  "fixtureSha256": "e835de74147e257ceba44dd0a5b713648a75e90d75835e969107646b8e63d03e"
+}

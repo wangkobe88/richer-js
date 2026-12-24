@@ -1,0 +1,370 @@
+{
+  "schemaVersion": 1,
+  "generatedBy": "scripts/rust-parity/record-m3-point-type-fixtures.cjs",
+  "baselineCommit": "093732b360a3301b47c136114567afcf3b8284df",
+  "spec": "docs/rust-migration/specs/richer-analysis/point-type-routing.md",
+  "specSha256": "ba4dd47b37b176281249abfc6ba3f530750fc1ff731a821af961c66ce1f46dd9",
+  "nodeVersion": "v23.4.0",
+  "directoryConvention": {
+    "chosen": "rust/fixtures/analysis/point-type/",
+    "note": "spec §5.1 建议目录名为 rust/fixtures/analysis/point-type-routing/；本切片按任务约定落 rust/fixtures/analysis/point-type/（既有 fixtures 无 analysis/ 目录）。"
+  },
+  "encoding": {
+    "codec": "scripts/rust-parity/core-fixture-codec.cjs",
+    "conventions": "$jsNumber: NaN/Infinity/-Infinity/-0；$jsUndefined；$jsSet；$jsMap；$jsThrow{name,message}；缺失键≠null"
+  },
+  "harness": "scripts/rust-parity/m3-point-type-harness.cjs",
+  "sourceSha256": {
+    "src/market-analysis/factor-pre-buy-check.js": "8616363d8a5483310c81b70e084ef0f8d0bfeb2ee078efb525782b48f1d42a39",
+    "src/market-analysis/market-maker-types.js": "f6067b65553ef7ce296327f1105a5712c0fbfdd6ab686327fbb98231ab87ef3f",
+    "src/market-analysis/point-type-router.js": "93d3e96d88a9755c494498f9d9e91fcacbf4633fea43d586b9a94a0726b3f537",
+    "src/market-analysis/sell-point-type-router.js": "08d7bc9834b8990b9bdb149f405f49c653c93b5953f1cbad324d5ccc6497bce7",
+    "src/services/FourMemeFactorAggregator.js": "46a010caab88d5d05682db64fa2cd33a16c92048e11a78b1d5b6c053cfbfb82f",
+    "src/strategies/ConditionEvaluator.js": "b1c3576be271ba6f0b08d55ea0737b5c46ec453c9be8b2b349562c53b18cd639",
+    "src/trading-engine/core/entry-premise.js": "a53b703c6ffe0e03efbba0aae4512a17829bc63dc5cd1eaf389c1ba658754b61",
+    "src/trading-engine/core/gate-layer.js": "016740f13978073e530ac90ffde64b38652eb87afe3b0d2027ffffc45d3ff2ae"
+  },
+  "fixtureCount": 16,
+  "totalOps": 1116,
+  "totalExpectIds": 1116,
+  "jsOnlyExpectIdsByFile": {
+    "classify_prototype_js_only.json": [
+      "proto_point_inherited_rhythm",
+      "proto_point_inherited_famous",
+      "proto_point_object_prototype_pollution",
+      "proto_sell_object_prototype_pollution",
+      "proto_point_getter_throws"
+    ],
+    "classify_sell_override.json": [
+      "sell_eff_policy_ref_identity_market_maker_loss",
+      "sell_eff_policy_ref_not_identity_market_maker_loss",
+      "sell_eff_policy_ref_identity_mega_cap",
+      "sell_eff_policy_ref_not_identity_mega_cap",
+      "sell_eff_policy_ref_identity_ultra_cap",
+      "sell_eff_policy_ref_not_identity_ultra_cap",
+      "sell_eff_policy_ref_identity_high_cap",
+      "sell_eff_policy_ref_not_identity_high_cap",
+      "sell_eff_policy_ref_identity_mid_cap",
+      "sell_eff_policy_ref_not_identity_mid_cap",
+      "sell_eff_policy_ref_identity_low_cap",
+      "sell_eff_policy_ref_not_identity_low_cap",
+      "sell_eff_policy_ref_identity_normal",
+      "sell_eff_policy_ref_not_identity_normal"
+    ]
+  },
+  "fixtures": [
+    {
+      "fixtureId": "m3-point-registry-pt333",
+      "file": "registry_pt333.json",
+      "module": "richer-strategy::point_type",
+      "jsModule": [
+        "src/market-analysis/point-type-router.js",
+        "src/market-analysis/sell-point-type-router.js",
+        "src/market-analysis/market-maker-types.js"
+      ],
+      "opCount": 3,
+      "expectIdCount": 3,
+      "jsOnlyExpectIds": [],
+      "fixtureSha256": "c5d225b913e2374a2bad8272d6754409f30682f1a11a643dea7b7c6db6fa6c33"
+    },
+    {
+      "fixtureId": "m3-point-classify-truth",
+      "file": "classify_point_truth.json",
+      "module": "richer-strategy::point_type::classify",
+      "jsModule": [
+        "src/market-analysis/point-type-router.js",
+        "src/strategies/ConditionEvaluator.js"
+      ],
+      "opCount": 177,
+      "expectIdCount": 177,
+      "jsOnlyExpectIds": [],
+      "fixtureSha256": "eccee664f5618ff06aab69cb48319a5ca51fecf47a5599a42bd91f154d575932"
+    },
+    {
+      "fixtureId": "m3-point-classify-activation",
+      "file": "classify_point_activation.json",
+      "module": "richer-strategy::point_type::classify",
+      "jsModule": [
+        "src/market-analysis/point-type-router.js"
+      ],
+      "opCount": 86,
+      "expectIdCount": 86,
+      "jsOnlyExpectIds": [],
+      "fixtureSha256": "724719b37ccae16e9a544fdfa58915ef4e36e2529b45001151f6fa3ee0374ce9"
+    },
+    {
+      "fixtureId": "m3-point-classify-snapshot",
+      "file": "classify_point_snapshot.json",
+      "module": "richer-strategy::point_type::refs_snapshot",
+      "jsModule": [
+        "src/market-analysis/point-type-router.js",
+        "src/market-analysis/sell-point-type-router.js"
+      ],
+      "opCount": 49,
+      "expectIdCount": 49,
+      "jsOnlyExpectIds": [],
+      "fixtureSha256": "9a97fc3f3032b646b99ba4a0b45d4c912c397f9e29dc24704228747d84c718d2"
+    },
+    {
+      "fixtureId": "m3-point-classify-prototype",
+      "file": "classify_prototype_js_only.json",
+      "module": "richer-strategy::point_type::classify",
+      "jsModule": [
+        "src/market-analysis/point-type-router.js",
+        "src/market-analysis/sell-point-type-router.js"
+      ],
+      "opCount": 6,
+      "expectIdCount": 6,
+      "jsOnlyExpectIds": [
+        "proto_point_inherited_rhythm",
+        "proto_point_inherited_famous",
+        "proto_point_object_prototype_pollution",
+        "proto_sell_object_prototype_pollution",
+        "proto_point_getter_throws"
+      ],
+      "fixtureSha256": "3b4684647ec310558a789c0fe39f665adc753c00f2d46dfb1a3fe058d98ec0ad"
+    },
+    {
+      "fixtureId": "m3-point-classify-ladder",
+      "file": "classify_point_ladder_order.json",
+      "module": "richer-strategy::point_type::classify",
+      "jsModule": [
+        "src/market-analysis/point-type-router.js"
+      ],
+      "opCount": 37,
+      "expectIdCount": 37,
+      "jsOnlyExpectIds": [],
+      "fixtureSha256": "5515e62f867e7008da68b9cb7e28bcc3e8c762be20e40337333f7b590f4fe651"
+    },
+    {
+      "fixtureId": "m3-point-classify-bad-ast",
+      "file": "classify_bad_ast.json",
+      "module": "richer-strategy::point_type::classify_injected",
+      "jsModule": [
+        "src/market-analysis/point-type-router.js",
+        "src/market-analysis/sell-point-type-router.js"
+      ],
+      "opCount": 7,
+      "expectIdCount": 7,
+      "jsOnlyExpectIds": [],
+      "fixtureSha256": "0f6f2c8cddd937448e2fe5fce3ecd71c0a2893bfe0097013ecdf94e9acf3e06f"
+    },
+    {
+      "fixtureId": "m3-point-classify-sell-truth",
+      "file": "classify_sell_truth.json",
+      "module": "richer-strategy::sell_point_type::classify",
+      "jsModule": [
+        "src/market-analysis/sell-point-type-router.js",
+        "src/market-analysis/market-maker-types.js"
+      ],
+      "opCount": 81,
+      "expectIdCount": 81,
+      "jsOnlyExpectIds": [],
+      "fixtureSha256": "10a5d47feb8135b9706cb52c6b58c77272d594d387facead92c592cc4ff32611"
+    },
+    {
+      "fixtureId": "m3-point-classify-sell-override",
+      "file": "classify_sell_override.json",
+      "module": "richer-strategy::sell_point_type::override",
+      "jsModule": [
+        "src/market-analysis/sell-point-type-router.js",
+        "src/market-analysis/point-type-router.js"
+      ],
+      "opCount": 98,
+      "expectIdCount": 98,
+      "jsOnlyExpectIds": [
+        "sell_eff_policy_ref_identity_market_maker_loss",
+        "sell_eff_policy_ref_not_identity_market_maker_loss",
+        "sell_eff_policy_ref_identity_mega_cap",
+        "sell_eff_policy_ref_not_identity_mega_cap",
+        "sell_eff_policy_ref_identity_ultra_cap",
+        "sell_eff_policy_ref_not_identity_ultra_cap",
+        "sell_eff_policy_ref_identity_high_cap",
+        "sell_eff_policy_ref_not_identity_high_cap",
+        "sell_eff_policy_ref_identity_mid_cap",
+        "sell_eff_policy_ref_not_identity_mid_cap",
+        "sell_eff_policy_ref_identity_low_cap",
+        "sell_eff_policy_ref_not_identity_low_cap",
+        "sell_eff_policy_ref_identity_normal",
+        "sell_eff_policy_ref_not_identity_normal"
+      ],
+      "fixtureSha256": "2c17415341dc2b66f67c557c6d9fec6de55987f80da3ca2c64d3e5d7e5fada44"
+    },
+    {
+      "fixtureId": "m3-point-policy-dims-validation",
+      "file": "policy_dims_validation.json",
+      "module": "richer-strategy::sell_point_type::validation",
+      "jsModule": [
+        "src/market-analysis/sell-point-type-router.js",
+        "src/market-analysis/point-type-router.js"
+      ],
+      "opCount": 113,
+      "expectIdCount": 113,
+      "jsOnlyExpectIds": [],
+      "fixtureSha256": "cd58cb5f7d14637ce5cdebe1e4ca76c9eac958a8e861d3b0670835c43d5dfccc"
+    },
+    {
+      "fixtureId": "m3-point-assert-validation-errors",
+      "file": "assert_validation_errors.json",
+      "module": "richer-strategy::point_type::assert_validation",
+      "jsModule": [
+        "src/market-analysis/point-type-router.js",
+        "src/market-analysis/sell-point-type-router.js",
+        "src/trading-engine/core/entry-premise.js"
+      ],
+      "opCount": 87,
+      "expectIdCount": 87,
+      "jsOnlyExpectIds": [],
+      "fixtureSha256": "26516d180215056344a4073f80c68957904d535e51bd0cbb33961a8c74d79275"
+    },
+    {
+      "fixtureId": "m3-point-armed-regular-arm-block",
+      "file": "armed_regular_arm_block.json",
+      "module": "richer-analysis::gate_layer::fp_arms",
+      "jsModule": [
+        "src/market-analysis/factor-pre-buy-check.js",
+        "src/trading-engine/core/gate-layer.js",
+        "src/market-analysis/point-type-router.js"
+      ],
+      "opCount": 83,
+      "expectIdCount": 83,
+      "jsOnlyExpectIds": [],
+      "fixtureSha256": "f91ef026c0680c5452c3146ebe8d420e92b90a508de27fda34a7375f80720baf"
+    },
+    {
+      "fixtureId": "m3-point-gate-activation-matrix",
+      "file": "gate_activation_matrix.json",
+      "module": "richer-analysis::gate_layer::activation_matrix",
+      "jsModule": [
+        "src/trading-engine/core/gate-layer.js",
+        "src/market-analysis/factor-pre-buy-check.js",
+        "src/market-analysis/point-type-router.js"
+      ],
+      "opCount": 206,
+      "expectIdCount": 206,
+      "jsOnlyExpectIds": [],
+      "fixtureSha256": "709769d98f0d099abb25a9a948c20c708ca820d14aadb4c464dea63ecf68ba45"
+    },
+    {
+      "fixtureId": "m3-point-mm-types-condition",
+      "file": "mm_types_condition.json",
+      "module": "richer-core::fa_shared_constants::market_maker_types",
+      "jsModule": [
+        "src/market-analysis/market-maker-types.js"
+      ],
+      "opCount": 25,
+      "expectIdCount": 25,
+      "jsOnlyExpectIds": [],
+      "fixtureSha256": "71e06e51280086362bbf2d44cf8ae804e3cac41459493424b5a7cb7dd1bbb6ab"
+    },
+    {
+      "fixtureId": "m3-point-sell-registry-conditions",
+      "file": "sell_registry_conditions.json",
+      "module": "richer-strategy::sell_point_type",
+      "jsModule": [
+        "src/market-analysis/sell-point-type-router.js",
+        "src/market-analysis/market-maker-types.js"
+      ],
+      "opCount": 40,
+      "expectIdCount": 40,
+      "jsOnlyExpectIds": [],
+      "fixtureSha256": "e835de74147e257ceba44dd0a5b713648a75e90d75835e969107646b8e63d03e"
+    },
+    {
+      "fixtureId": "m3-point-premise-derive",
+      "file": "premise_derive.json",
+      "module": "richer-strategy::point_type::premise",
+      "jsModule": [
+        "src/market-analysis/point-type-router.js",
+        "src/trading-engine/core/entry-premise.js"
+      ],
+      "opCount": 18,
+      "expectIdCount": 18,
+      "jsOnlyExpectIds": [],
+      "fixtureSha256": "e5367d7ad6895f32dc4e9f4afe31f2e3930435157c22a6eae469bc4bee947500"
+    }
+  ],
+  "opCatalog": {
+    "note": "executeFixture(def) 接收已解码 def（ops 参数的 $js* 已还原为 JS 值）；每 op 含 op/expectId；expect 编码自 JS 返回值或 $jsThrow。activeByIdRef 查 def.activeTables；缺省 activeById 不传=JS 默认 null。",
+    "ops": {
+      "getRegistryDump": "→ {version,count,exportKeys,entries(29 JS shape),entryKeys,premiseKeyPresent}",
+      "getPointConstants": "→ 全部非函数导出常量（保持 export 键序）",
+      "getSellRegistryDump": "→ {version,count,exportKeys,entries(id/active/label/conditionText/conditionIsFunction/note/policy/keys)}",
+      "getSellConstants": "→ 8 个 SPT8 常量对象（保持键序）",
+      "getMarketMakerInfo": "→ {types,setSize,setMembers,condition,notCondition,exportKeys}",
+      "isMarketMakerBuyType": "{value} → bool（Set.has 严格成员）",
+      "getGateArmCodes": "→ {gateArmCodes,gateIds,gateIdCount,uniqueSubcodes,uniqueSubcodeCount,activationOnlyArmCodes,activationOnlyCount,regularArmCodes,regularArmCodeCount,cheatClassArmCodes,cheatClassArmCodeCount,derivedNote}",
+      "policyRefCounts": "→ 注册表 policy 引用统计 + refsNotInGateSubcodes + dormantGateSubcodes",
+      "refsOf": "{target:\"point\"|\"sell\",id} → string[]（真实 _refsOf 输出）",
+      "sellConditionText": "{id} → string|null；sellConditionTextRaw {mode} → null/string/throw（null 安全）",
+      "sellCapUsdNote": "{bnb} → \"$<k>K\"（JS number→string）",
+      "deriveEarlyConfirmCondition": "{regularCondition?} → string | $jsThrow",
+      "premiseNormalize": "{id} → {confirmTypeId,timeoutMs,confirmGate,confirmCondition?} | null | $jsThrow",
+      "classifyPointType": "{factors,activeById?|activeByIdRef?|activeByIdProto?} → {type,label,policy,version,snapshot} | null",
+      "classifySellPointType": "{factors,opts?|oneArgOnly?|activeById?|activeByIdRef?|policyById?} → {type,label,policy,version,snapshot,note} | null",
+      "classifyPointTypeWithMutations": "fresh 模块 + mutations → classifyPointType 结果/throw",
+      "classifySellPointTypeWithMutations": "fresh sell 模块 + mutations → classifySellPointType 结果/throw",
+      "classifyPointTypeProtoInherited": "{protoFactors,ownFactors?,activeByIdRef} → 原型继承因子表分类（jsOnly）",
+      "classifyPointTypeObjectPrototypePollution": "{prototypeFactors,factors,activeByIdRef} → 临时污染 Object.prototype 分类（jsOnly，自动恢复）",
+      "classifySellPointTypeObjectPrototypePollution": "{prototypeFactors,factors,opts} → 同上 sell（jsOnly）",
+      "classifyPointTypeThrowingGetter": "{getterKey,ownFactors,activeByIdRef} → getter 抛错被 catch 的分类（jsOnly）",
+      "classifySellPointTypeProtoInherited": "{protoActiveById,ownActiveById?,factors,policyById?} → 原型 activeById（非 jsOnly）",
+      "assertPointTypesValid": "{factorKeys?} → undefined 或 $jsThrow；factorKeys 缺省用 fixture 顶层 factorKeys",
+      "assertPointTypesValidWithMutations": "{mutations,factorKeys?} → fresh 模块变异后 assert 结果/$jsThrow",
+      "assertSellPointTypesValid": "{factorKeys?} → undefined 或 $jsThrow",
+      "assertSellPointTypesValidWithMutations": "{mutations,factorKeys?} → fresh sell 模块变异后 assert 结果/$jsThrow",
+      "assertLegPointTypeBindings": "{buyLegs,moduleEnabled} → bindings 数组或 $jsThrow",
+      "resolvePointTypeOverride": "{cfg?} → override 对象|null|$jsThrow",
+      "resolvePointTypeCardQuota": "{cfg?} → quota 对象|null|$jsThrow",
+      "effectivePointTypeActive": "{override?} → 29 键布尔表",
+      "resolveSellPointTypeOverride": "{cfg?} → override|null|$jsThrow",
+      "resolveSellPointTypePolicyOverride": "{cfgPolicy?} → policy 覆盖|null|$jsThrow",
+      "effectiveSellPointTypeActive": "{override?} → 7 键布尔表",
+      "effectiveSellPointTypePolicy": "{id,policyById} → 有效 policy 对象",
+      "effectiveSellPointTypePolicyRefIdentity": "{id,policyById} → bool（JS 指针身份，jsOnly）",
+      "effectivePolicyObject": "{policy,dim,defaults?} → 对象|\"skip\"|null（JS spread 精确语义）",
+      "validatePolicyDims": "{dims,where?} → 归一对象|$jsThrow",
+      "resolveGateActivation": "{policy} → {fp,fpExempt,fpActiveArms,tpa,af,cheat,cheatRuleset,bp}",
+      "gateUsage": "{activation} → {fp,tpa,af,cheat,bp}",
+      "gateProbe": "{policy|policyId} → {activation,usage,mode,regularArmsInAllow,regularNeededPruneTrue}",
+      "gateActivated": "{gateId,armClass?,exempt?,allow?,addOnly?} → bool",
+      "filterArmsByClass": "{parts,armClass?,exempt?,allow?,add?} → {arms,reason}",
+      "evaluateFactorPreBuyProbe": "{policy|policyId,snapshot,trendFactors,gateIds?,pruneInactiveArms?} → {fpCalled,pass,reason,arms,rawHits,version,gates(selected rows),activatedGateIds,blockedGateIds,usage}"
+    },
+    "mutations": [
+      "set_active",
+      "set_condition",
+      "set_condition_text",
+      "set_condition_raw",
+      "set_note",
+      "set_policy",
+      "set_premise",
+      "set_raw_field",
+      "delete_field",
+      "reorder_normal(position first|middle|secondLast)",
+      "append_type"
+    ]
+  },
+  "rustBoundaryTypes": {
+    "FactorInput": "fixture 的 factors → FactorResults：普通对象→FactorResults::Object(FactorObject 保持插入序)；{\"$jsMap\":[[k,v]...]}→FactorResults::Map（evaluate 走 Map.get、snapshot 用 own 查找为 false→{}）；null→Null；{\"$jsUndefined\":true}→Undefined；0/空串/false 等标量按 JsValue 传。",
+    "JsVal": "输出编码 $jsNumber(NaN/±Inf/-0)、$jsUndefined、$jsSet、$jsMap、$jsThrow。snapshot 值保留因子表原值类型；缺失键不出现，键存在值 undefined 写 $jsUndefined。",
+    "PolicyAndActive": "activeById 为 OrderedMap<string,bool>；仅有 own 键且 ===true 生效，缺键回注册表 type.active!==false；policy/policyById 为有序对象（键序保留）。",
+    "Errors": "assert*/derive/validatePolicyDims/resolve* 抛错编码 $jsThrow{name:\"Error\",message}；Rust 侧 assert_*_valid(_for) 返回 Result<(), String>，message 逐字对齐（Error 名可缺省）。",
+    "knownKeys": "classifyPointType / classifySellPointType 无 knownKeys 参数（spec §1.5：knownKeys 夹具复用 T1 evaluate/evaluateTri 规则）；本切片已知键集语义由 assertPointTypesValid / assertSellPointTypesValid 的 factorKeys → new Set(factorKeys) 覆盖（assert_validation_errors.json 顶层 factorKeys 490 键为真源，另有缺键集合负例；T1 evaluateTri 夹具独立覆盖三值评估 knownKeys）。"
+  },
+  "notRecordedHere": {
+    "fa_factor_adapter.json": "B2 FA FactorMap→FactorResults 适配语义归 richer-engine::factor_adapter（T2/M3 适配器测试），本切片 JS harness 无 FactorMap 类型。",
+    "gate0_jev_v1_runtime_failfast.json": "R1/B4 运行时消费入口（resolveStrategyPack / BacktestEngine §2.7 / 引擎启动）归 M3/M2/M5 引擎切片，不属纯点类型路由。",
+    "baseline_red_oracle.json": "spec §5.4 基线红测试仅为旧断言/版本号漂移，明确禁止作为 oracle；行为真值已在本切片逐 fixture 由当前 JS 重录。"
+  },
+  "specGapsAndNotes": [
+    "normal _refsOf 直调 quirk：point-type-router.js 的私有 _refsOf 对 normal（condition=null）调用 type.condition.match 会抛 TypeError；classifyPointType 的 normal 分支在 snapshot 循环前直接返回 {}，从不调用 _refsOf。spec 附录 B 记 normal refs=0，本 fixture 按 0 录制（Rust refs(normal)=[] 不得抛）。",
+    "classifySellPointType(fx, null) 未定义：JS `opts = {}` 默认只在 undefined 生效，显式 null 会在 opts.activeById 抛 TypeError；spec §1.3 未约定。Rust 若以 Option/None 表示缺省，建议 null 与 undefined 同为无 opts（本切片未录该负例）。",
+    "sellPointTypeConditionText 对非函数 condition 抛 TypeError（自身不 catch）；classifySellPointType 把它包在 try 内 → hit=false。fixture classify_bad_ast 录了 classify 路径；assert* 直调时该 TypeError 原样抛出（未单独录）。",
+    "premise.confirmCondition 的两类错误归属不同：语法错在 assertRegistryPremisesValid（先于主循环）被 normalizePremise 包成「[pointType] 类型 X premise 非法：confirmCondition 语法非法：…」；未知因子通过 parse 后在主循环 validateCondition 报「[pointType] 类型 X premise.confirmCondition 非法：未知因子: …」。",
+    "classifyPointType 无 knownKeys 参数（spec §1.5）；knownKeys 语义由 assert*Valid 的 factorKeys → Set 校验承载（见 assert_validation_errors.json），三值评估 evaluateTri 的 knownKeys 属 T1 夹具。",
+    "effectiveSellPointTypePolicy 无覆盖时返回注册表 policy 原对象引用（===），有覆盖时新对象；fixture 用 structure 输出 + jsOnly RefIdentity 布尔分别锁定（Rust 用结构相等/等价实现）。",
+    "point_types_v1.json 对 22 条无 premise 条目显式写 \"premise\": null，JS 注册表对象无该键；registry_pt333.json 保留 JS 形状并附 premiseKeyPresent 逐条布尔，T2 Rust 解析 None 等价。",
+    "Rust REGULAR_ARM_CODES 不在 factor-pre-buy-check.js 的 module.exports 中；harness 用「GATE_ARM_CODES 全子码 − ACTIVATION_ONLY_ARM_CODES」同式派生（两常量均 JS 导出），且 B5 行为由 evaluateFactorPreBuy 真实白盒探针锁定，不依赖派生值判分。"
+  ]
+}

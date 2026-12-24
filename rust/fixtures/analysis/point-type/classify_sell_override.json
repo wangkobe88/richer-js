@@ -1,0 +1,1836 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "m3-point-classify-sell-override",
+  "file": "classify_sell_override.json",
+  "module": "richer-strategy::sell_point_type::override",
+  "jsModule": [
+    "src/market-analysis/sell-point-type-router.js",
+    "src/market-analysis/point-type-router.js"
+  ],
+  "baselineCommit": "093732b360a3301b47c136114567afcf3b8284df",
+  "spec": "docs/rust-migration/specs/richer-analysis/point-type-routing.md",
+  "specSha256": "ba4dd47b37b176281249abfc6ba3f530750fc1ff731a821af961c66ce1f46dd9",
+  "nodeVersion": "v23.4.0",
+  "generatedBy": "scripts/rust-parity/record-m3-point-type-fixtures.cjs",
+  "sourceSha256": {
+    "src/market-analysis/factor-pre-buy-check.js": "8616363d8a5483310c81b70e084ef0f8d0bfeb2ee078efb525782b48f1d42a39",
+    "src/market-analysis/market-maker-types.js": "f6067b65553ef7ce296327f1105a5712c0fbfdd6ab686327fbb98231ab87ef3f",
+    "src/market-analysis/point-type-router.js": "93d3e96d88a9755c494498f9d9e91fcacbf4633fea43d586b9a94a0726b3f537",
+    "src/market-analysis/sell-point-type-router.js": "08d7bc9834b8990b9bdb149f405f49c653c93b5953f1cbad324d5ccc6497bce7",
+    "src/services/FourMemeFactorAggregator.js": "46a010caab88d5d05682db64fa2cd33a16c92048e11a78b1d5b6c053cfbfb82f",
+    "src/strategies/ConditionEvaluator.js": "b1c3576be271ba6f0b08d55ea0737b5c46ec453c9be8b2b349562c53b18cd639",
+    "src/trading-engine/core/entry-premise.js": "a53b703c6ffe0e03efbba0aae4512a17829bc63dc5cd1eaf389c1ba658754b61",
+    "src/trading-engine/core/gate-layer.js": "016740f13978073e530ac90ffde64b38652eb87afe3b0d2027ffffc45d3ff2ae"
+  },
+  "encoding": {
+    "codec": "scripts/rust-parity/core-fixture-codec.cjs",
+    "conventions": "NaN/±Infinity/-0→$jsNumber; undefined→$jsUndefined; Set→$jsSet; Map→$jsMap; Error→$jsThrow; 缺失键≠null（域内对象缺键即不出现）"
+  },
+  "description": "sellPointType activeById 停用回落/严格 === true/缺键回退/原型继承不生效；policyById star/own/整维覆盖/空；effectiveSellPointTypePolicy 结构与引用身份（jsOnly）；effective*Active 表；effectivePolicyObject B7 spread 全边界（字符串 UTF-16/数字/数组/布尔/带 defaults 键序）",
+  "jsOnlyNote": "effectiveSellPointTypePolicyRefIdentity 断言 JS 指针身份（=== type.policy），Rust 用结构相等与「无覆盖复用注册表 policy」语义实现；标 jsOnly 不参与逐位判分。",
+  "expectIds": [
+    "sell_override_ultra_false",
+    "sell_override_high_false",
+    "sell_override_mid_false",
+    "sell_override_low_false",
+    "sell_override_mega_false",
+    "sell_override_loss_false",
+    "sell_override_normal_false",
+    "sell_override_all_false_null",
+    "sell_override_empty_object_default",
+    "sell_override_null_active",
+    "sell_override_no_opts_one_arg",
+    "sell_override_opts_undefined",
+    "sell_override_opts_empty",
+    "sell_override_strict_number_1",
+    "sell_override_strict_string_true",
+    "sell_override_strict_low_zero",
+    "sell_override_strict_normal_number_1",
+    "sell_override_strict_normal_true",
+    "sell_override_missing_key_fallback_strong_true",
+    "sell_override_missing_normal_key_fallback_true",
+    "sell_override_proto_inherited_not_own",
+    "sell_policy_star_only",
+    "sell_policy_own_unrelated",
+    "sell_policy_star_plus_own",
+    "sell_policy_mid_own_override",
+    "sell_policy_mid_object_own",
+    "sell_policy_object_whole_override_own",
+    "sell_policy_star_object_then_own_scalar",
+    "sell_policy_star_null",
+    "sell_policy_own_null_ultra",
+    "sell_policy_own_null_with_star",
+    "sell_policy_policyById_null",
+    "sell_policy_low_cap_mid_cap_disable_policy_check",
+    "sell_eff_policy_none_market_maker_loss",
+    "sell_eff_policy_star_market_maker_loss",
+    "sell_eff_policy_own_market_maker_loss",
+    "sell_eff_policy_ref_identity_market_maker_loss",
+    "sell_eff_policy_ref_not_identity_market_maker_loss",
+    "sell_eff_policy_none_mega_cap",
+    "sell_eff_policy_star_mega_cap",
+    "sell_eff_policy_own_mega_cap",
+    "sell_eff_policy_ref_identity_mega_cap",
+    "sell_eff_policy_ref_not_identity_mega_cap",
+    "sell_eff_policy_none_ultra_cap",
+    "sell_eff_policy_star_ultra_cap",
+    "sell_eff_policy_own_ultra_cap",
+    "sell_eff_policy_ref_identity_ultra_cap",
+    "sell_eff_policy_ref_not_identity_ultra_cap",
+    "sell_eff_policy_none_high_cap",
+    "sell_eff_policy_star_high_cap",
+    "sell_eff_policy_own_high_cap",
+    "sell_eff_policy_ref_identity_high_cap",
+    "sell_eff_policy_ref_not_identity_high_cap",
+    "sell_eff_policy_none_mid_cap",
+    "sell_eff_policy_star_mid_cap",
+    "sell_eff_policy_own_mid_cap",
+    "sell_eff_policy_ref_identity_mid_cap",
+    "sell_eff_policy_ref_not_identity_mid_cap",
+    "sell_eff_policy_none_low_cap",
+    "sell_eff_policy_star_low_cap",
+    "sell_eff_policy_own_low_cap",
+    "sell_eff_policy_ref_identity_low_cap",
+    "sell_eff_policy_ref_not_identity_low_cap",
+    "sell_eff_policy_none_normal",
+    "sell_eff_policy_star_normal",
+    "sell_eff_policy_own_normal",
+    "sell_eff_policy_ref_identity_normal",
+    "sell_eff_policy_ref_not_identity_normal",
+    "sell_effective_active_null",
+    "sell_effective_active_undefined",
+    "sell_effective_active_empty",
+    "sell_effective_active_partial",
+    "sell_effective_active_nonbool",
+    "point_effective_active_null",
+    "point_effective_active_empty",
+    "point_effective_active_partial",
+    "epo_stall_mode_extend",
+    "epo_stall_absent",
+    "epo_stall_null",
+    "epo_stall_skip",
+    "epo_activity_partial",
+    "epo_policy_null_activity",
+    "epo_policy_undefined_activity",
+    "epo_defaults_null_absent",
+    "epo_defaults_null_string_ab",
+    "epo_string_ab_with_defaults",
+    "epo_number_5",
+    "epo_number_5_with_defaults",
+    "epo_array_1_2",
+    "epo_array_1_2_with_defaults",
+    "epo_object_merge_z_a",
+    "epo_null_with_defaults",
+    "epo_true_bool",
+    "epo_true_bool_with_defaults",
+    "epo_emoji_utf16",
+    "epo_skip_with_defaults",
+    "epo_missing_dim_defaults_undefined",
+    "epo_string_ab_defaults_key_order"
+  ],
+  "ops": [
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 30
+      },
+      "activeById": {
+        "ultra_cap": false
+      },
+      "expectId": "sell_override_ultra_false"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 15
+      },
+      "activeById": {
+        "high_cap": false
+      },
+      "expectId": "sell_override_high_false"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 9
+      },
+      "activeById": {
+        "mid_cap": false
+      },
+      "expectId": "sell_override_mid_false"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 7
+      },
+      "activeById": {
+        "low_cap": false
+      },
+      "expectId": "sell_override_low_false"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 50,
+        "boughtByPointType": "market_maker_regular_pit",
+        "tokenAgeAtMcap40Sec": 100
+      },
+      "activeById": {
+        "mega_cap": false
+      },
+      "expectId": "sell_override_mega_false"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "profitPercent": -30,
+        "boughtByPointType": "mm_early_confirm",
+        "marketCap": 30
+      },
+      "activeById": {
+        "market_maker_loss": false
+      },
+      "expectId": "sell_override_loss_false"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 1
+      },
+      "activeById": {
+        "normal": false
+      },
+      "expectId": "sell_override_normal_false"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 30
+      },
+      "activeById": {
+        "market_maker_loss": false,
+        "mega_cap": false,
+        "ultra_cap": false,
+        "high_cap": false,
+        "mid_cap": false,
+        "low_cap": false,
+        "normal": false
+      },
+      "expectId": "sell_override_all_false_null"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 30
+      },
+      "activeById": {},
+      "expectId": "sell_override_empty_object_default"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 30
+      },
+      "activeById": null,
+      "expectId": "sell_override_null_active"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 30
+      },
+      "oneArgOnly": true,
+      "expectId": "sell_override_no_opts_one_arg"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 30
+      },
+      "opts": {
+        "$jsUndefined": true
+      },
+      "expectId": "sell_override_opts_undefined"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 30
+      },
+      "opts": {},
+      "expectId": "sell_override_opts_empty"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 30
+      },
+      "activeById": {
+        "ultra_cap": 1
+      },
+      "expectId": "sell_override_strict_number_1"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 30
+      },
+      "activeById": {
+        "ultra_cap": "true"
+      },
+      "expectId": "sell_override_strict_string_true"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 7
+      },
+      "activeById": {
+        "low_cap": 0
+      },
+      "expectId": "sell_override_strict_low_zero"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 1
+      },
+      "activeById": {
+        "normal": 1
+      },
+      "expectId": "sell_override_strict_normal_number_1"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 1
+      },
+      "activeById": {
+        "normal": true
+      },
+      "expectId": "sell_override_strict_normal_true"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 30
+      },
+      "activeById": {
+        "market_maker_loss": false,
+        "mega_cap": false,
+        "high_cap": false,
+        "mid_cap": false,
+        "low_cap": false,
+        "normal": true
+      },
+      "expectId": "sell_override_missing_key_fallback_strong_true"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 1
+      },
+      "activeById": {
+        "market_maker_loss": false,
+        "mega_cap": false,
+        "ultra_cap": false,
+        "high_cap": false,
+        "mid_cap": false,
+        "low_cap": false
+      },
+      "expectId": "sell_override_missing_normal_key_fallback_true"
+    },
+    {
+      "op": "classifySellPointTypeProtoInherited",
+      "protoActiveById": {
+        "ultra_cap": false
+      },
+      "factors": {
+        "marketCap": 30
+      },
+      "description": "activeById 原型键 ultra_cap:false 不算 own → 回落注册表默认 active → ultra_cap（hasOwnProperty 语义，非 divergence）",
+      "expectId": "sell_override_proto_inherited_not_own"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 30
+      },
+      "policyById": {
+        "*": {
+          "famousHold": "skip"
+        }
+      },
+      "expectId": "sell_policy_star_only"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 30
+      },
+      "policyById": {
+        "mid_cap": {
+          "machineHold": "skip"
+        }
+      },
+      "expectId": "sell_policy_own_unrelated"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 30
+      },
+      "policyById": {
+        "*": {
+          "famousHold": "skip"
+        },
+        "ultra_cap": {
+          "machineHold": "skip"
+        }
+      },
+      "expectId": "sell_policy_star_plus_own"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 9
+      },
+      "policyById": {
+        "*": {
+          "famousHold": "skip"
+        },
+        "mid_cap": {
+          "machineHold": "active"
+        }
+      },
+      "expectId": "sell_policy_mid_own_override"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 9
+      },
+      "policyById": {
+        "mid_cap": {
+          "stallQuietHold": {
+            "mode": "extend"
+          }
+        }
+      },
+      "expectId": "sell_policy_mid_object_own"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 9
+      },
+      "policyById": {
+        "*": {
+          "stallQuietHold": {
+            "mode": "extend",
+            "lowActBnb30s": 0.6
+          }
+        },
+        "mid_cap": {
+          "stallQuietHold": {
+            "lowActBnb30s": 0.7
+          }
+        }
+      },
+      "expectId": "sell_policy_object_whole_override_own"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 30
+      },
+      "policyById": {
+        "*": {
+          "stallQuietHold": {
+            "mode": "extend"
+          },
+          "famousHold": "skip"
+        },
+        "ultra_cap": {
+          "famousHold": "active"
+        }
+      },
+      "expectId": "sell_policy_star_object_then_own_scalar"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 30
+      },
+      "policyById": {
+        "*": null
+      },
+      "expectId": "sell_policy_star_null"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 30
+      },
+      "policyById": {
+        "ultra_cap": null
+      },
+      "expectId": "sell_policy_own_null_ultra"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 30
+      },
+      "policyById": {
+        "*": {
+          "famousHold": "skip"
+        },
+        "ultra_cap": null
+      },
+      "expectId": "sell_policy_own_null_with_star"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 30
+      },
+      "policyById": null,
+      "expectId": "sell_policy_policyById_null"
+    },
+    {
+      "op": "classifySellPointType",
+      "factors": {
+        "marketCap": 7
+      },
+      "policyById": {
+        "low_cap": {
+          "activityHold": {
+            "maxLossPct": 5
+          }
+        }
+      },
+      "expectId": "sell_policy_low_cap_mid_cap_disable_policy_check"
+    },
+    {
+      "op": "effectiveSellPointTypePolicy",
+      "id": "market_maker_loss",
+      "policyById": null,
+      "expectId": "sell_eff_policy_none_market_maker_loss"
+    },
+    {
+      "op": "effectiveSellPointTypePolicy",
+      "id": "market_maker_loss",
+      "policyById": {
+        "*": {
+          "recoveryHold": "skip"
+        }
+      },
+      "expectId": "sell_eff_policy_star_market_maker_loss"
+    },
+    {
+      "op": "effectiveSellPointTypePolicy",
+      "id": "market_maker_loss",
+      "policyById": {
+        "market_maker_loss": {
+          "spikeExempt": "active"
+        }
+      },
+      "expectId": "sell_eff_policy_own_market_maker_loss"
+    },
+    {
+      "op": "effectiveSellPointTypePolicyRefIdentity",
+      "id": "market_maker_loss",
+      "policyById": null,
+      "jsOnly": true,
+      "expectId": "sell_eff_policy_ref_identity_market_maker_loss"
+    },
+    {
+      "op": "effectiveSellPointTypePolicyRefIdentity",
+      "id": "market_maker_loss",
+      "policyById": {
+        "*": {
+          "famousHold": "skip"
+        }
+      },
+      "jsOnly": true,
+      "expectId": "sell_eff_policy_ref_not_identity_market_maker_loss"
+    },
+    {
+      "op": "effectiveSellPointTypePolicy",
+      "id": "mega_cap",
+      "policyById": null,
+      "expectId": "sell_eff_policy_none_mega_cap"
+    },
+    {
+      "op": "effectiveSellPointTypePolicy",
+      "id": "mega_cap",
+      "policyById": {
+        "*": {
+          "recoveryHold": "skip"
+        }
+      },
+      "expectId": "sell_eff_policy_star_mega_cap"
+    },
+    {
+      "op": "effectiveSellPointTypePolicy",
+      "id": "mega_cap",
+      "policyById": {
+        "mega_cap": {
+          "spikeExempt": "active"
+        }
+      },
+      "expectId": "sell_eff_policy_own_mega_cap"
+    },
+    {
+      "op": "effectiveSellPointTypePolicyRefIdentity",
+      "id": "mega_cap",
+      "policyById": null,
+      "jsOnly": true,
+      "expectId": "sell_eff_policy_ref_identity_mega_cap"
+    },
+    {
+      "op": "effectiveSellPointTypePolicyRefIdentity",
+      "id": "mega_cap",
+      "policyById": {
+        "*": {
+          "famousHold": "skip"
+        }
+      },
+      "jsOnly": true,
+      "expectId": "sell_eff_policy_ref_not_identity_mega_cap"
+    },
+    {
+      "op": "effectiveSellPointTypePolicy",
+      "id": "ultra_cap",
+      "policyById": null,
+      "expectId": "sell_eff_policy_none_ultra_cap"
+    },
+    {
+      "op": "effectiveSellPointTypePolicy",
+      "id": "ultra_cap",
+      "policyById": {
+        "*": {
+          "recoveryHold": "skip"
+        }
+      },
+      "expectId": "sell_eff_policy_star_ultra_cap"
+    },
+    {
+      "op": "effectiveSellPointTypePolicy",
+      "id": "ultra_cap",
+      "policyById": {
+        "ultra_cap": {
+          "spikeExempt": "active"
+        }
+      },
+      "expectId": "sell_eff_policy_own_ultra_cap"
+    },
+    {
+      "op": "effectiveSellPointTypePolicyRefIdentity",
+      "id": "ultra_cap",
+      "policyById": null,
+      "jsOnly": true,
+      "expectId": "sell_eff_policy_ref_identity_ultra_cap"
+    },
+    {
+      "op": "effectiveSellPointTypePolicyRefIdentity",
+      "id": "ultra_cap",
+      "policyById": {
+        "*": {
+          "famousHold": "skip"
+        }
+      },
+      "jsOnly": true,
+      "expectId": "sell_eff_policy_ref_not_identity_ultra_cap"
+    },
+    {
+      "op": "effectiveSellPointTypePolicy",
+      "id": "high_cap",
+      "policyById": null,
+      "expectId": "sell_eff_policy_none_high_cap"
+    },
+    {
+      "op": "effectiveSellPointTypePolicy",
+      "id": "high_cap",
+      "policyById": {
+        "*": {
+          "recoveryHold": "skip"
+        }
+      },
+      "expectId": "sell_eff_policy_star_high_cap"
+    },
+    {
+      "op": "effectiveSellPointTypePolicy",
+      "id": "high_cap",
+      "policyById": {
+        "high_cap": {
+          "spikeExempt": "active"
+        }
+      },
+      "expectId": "sell_eff_policy_own_high_cap"
+    },
+    {
+      "op": "effectiveSellPointTypePolicyRefIdentity",
+      "id": "high_cap",
+      "policyById": null,
+      "jsOnly": true,
+      "expectId": "sell_eff_policy_ref_identity_high_cap"
+    },
+    {
+      "op": "effectiveSellPointTypePolicyRefIdentity",
+      "id": "high_cap",
+      "policyById": {
+        "*": {
+          "famousHold": "skip"
+        }
+      },
+      "jsOnly": true,
+      "expectId": "sell_eff_policy_ref_not_identity_high_cap"
+    },
+    {
+      "op": "effectiveSellPointTypePolicy",
+      "id": "mid_cap",
+      "policyById": null,
+      "expectId": "sell_eff_policy_none_mid_cap"
+    },
+    {
+      "op": "effectiveSellPointTypePolicy",
+      "id": "mid_cap",
+      "policyById": {
+        "*": {
+          "recoveryHold": "skip"
+        }
+      },
+      "expectId": "sell_eff_policy_star_mid_cap"
+    },
+    {
+      "op": "effectiveSellPointTypePolicy",
+      "id": "mid_cap",
+      "policyById": {
+        "mid_cap": {
+          "spikeExempt": "active"
+        }
+      },
+      "expectId": "sell_eff_policy_own_mid_cap"
+    },
+    {
+      "op": "effectiveSellPointTypePolicyRefIdentity",
+      "id": "mid_cap",
+      "policyById": null,
+      "jsOnly": true,
+      "expectId": "sell_eff_policy_ref_identity_mid_cap"
+    },
+    {
+      "op": "effectiveSellPointTypePolicyRefIdentity",
+      "id": "mid_cap",
+      "policyById": {
+        "*": {
+          "famousHold": "skip"
+        }
+      },
+      "jsOnly": true,
+      "expectId": "sell_eff_policy_ref_not_identity_mid_cap"
+    },
+    {
+      "op": "effectiveSellPointTypePolicy",
+      "id": "low_cap",
+      "policyById": null,
+      "expectId": "sell_eff_policy_none_low_cap"
+    },
+    {
+      "op": "effectiveSellPointTypePolicy",
+      "id": "low_cap",
+      "policyById": {
+        "*": {
+          "recoveryHold": "skip"
+        }
+      },
+      "expectId": "sell_eff_policy_star_low_cap"
+    },
+    {
+      "op": "effectiveSellPointTypePolicy",
+      "id": "low_cap",
+      "policyById": {
+        "low_cap": {
+          "spikeExempt": "active"
+        }
+      },
+      "expectId": "sell_eff_policy_own_low_cap"
+    },
+    {
+      "op": "effectiveSellPointTypePolicyRefIdentity",
+      "id": "low_cap",
+      "policyById": null,
+      "jsOnly": true,
+      "expectId": "sell_eff_policy_ref_identity_low_cap"
+    },
+    {
+      "op": "effectiveSellPointTypePolicyRefIdentity",
+      "id": "low_cap",
+      "policyById": {
+        "*": {
+          "famousHold": "skip"
+        }
+      },
+      "jsOnly": true,
+      "expectId": "sell_eff_policy_ref_not_identity_low_cap"
+    },
+    {
+      "op": "effectiveSellPointTypePolicy",
+      "id": "normal",
+      "policyById": null,
+      "expectId": "sell_eff_policy_none_normal"
+    },
+    {
+      "op": "effectiveSellPointTypePolicy",
+      "id": "normal",
+      "policyById": {
+        "*": {
+          "recoveryHold": "skip"
+        }
+      },
+      "expectId": "sell_eff_policy_star_normal"
+    },
+    {
+      "op": "effectiveSellPointTypePolicy",
+      "id": "normal",
+      "policyById": {
+        "normal": {
+          "spikeExempt": "active"
+        }
+      },
+      "expectId": "sell_eff_policy_own_normal"
+    },
+    {
+      "op": "effectiveSellPointTypePolicyRefIdentity",
+      "id": "normal",
+      "policyById": null,
+      "jsOnly": true,
+      "expectId": "sell_eff_policy_ref_identity_normal"
+    },
+    {
+      "op": "effectiveSellPointTypePolicyRefIdentity",
+      "id": "normal",
+      "policyById": {
+        "*": {
+          "famousHold": "skip"
+        }
+      },
+      "jsOnly": true,
+      "expectId": "sell_eff_policy_ref_not_identity_normal"
+    },
+    {
+      "op": "effectiveSellPointTypeActive",
+      "override": null,
+      "expectId": "sell_effective_active_null"
+    },
+    {
+      "op": "effectiveSellPointTypeActive",
+      "override": {
+        "$jsUndefined": true
+      },
+      "expectId": "sell_effective_active_undefined"
+    },
+    {
+      "op": "effectiveSellPointTypeActive",
+      "override": {},
+      "expectId": "sell_effective_active_empty"
+    },
+    {
+      "op": "effectiveSellPointTypeActive",
+      "override": {
+        "mid_cap": false,
+        "ultra_cap": true
+      },
+      "expectId": "sell_effective_active_partial"
+    },
+    {
+      "op": "effectiveSellPointTypeActive",
+      "override": {
+        "mid_cap": 1,
+        "high_cap": "true"
+      },
+      "expectId": "sell_effective_active_nonbool"
+    },
+    {
+      "op": "effectivePointTypeActive",
+      "override": null,
+      "expectId": "point_effective_active_null"
+    },
+    {
+      "op": "effectivePointTypeActive",
+      "override": {},
+      "expectId": "point_effective_active_empty"
+    },
+    {
+      "op": "effectivePointTypeActive",
+      "override": {
+        "market_maker_rhythm_pit": false,
+        "famous_holder_cold_pit": true,
+        "normal": 1
+      },
+      "expectId": "point_effective_active_partial"
+    },
+    {
+      "op": "effectivePolicyObject",
+      "policy": {
+        "stallQuietHold": {
+          "mode": "extend"
+        }
+      },
+      "dim": "stallQuietHold",
+      "expectId": "epo_stall_mode_extend",
+      "defaults": {
+        "lowActBnb30s": 0.49,
+        "maxDrawdownPct": 3,
+        "mode": "filter",
+        "extendIdleSec": 120
+      }
+    },
+    {
+      "op": "effectivePolicyObject",
+      "policy": {},
+      "dim": "stallQuietHold",
+      "expectId": "epo_stall_absent",
+      "defaults": {
+        "lowActBnb30s": 0.49,
+        "maxDrawdownPct": 3,
+        "mode": "filter",
+        "extendIdleSec": 120
+      }
+    },
+    {
+      "op": "effectivePolicyObject",
+      "policy": {
+        "stallQuietHold": null
+      },
+      "dim": "stallQuietHold",
+      "expectId": "epo_stall_null",
+      "defaults": {
+        "lowActBnb30s": 0.49,
+        "maxDrawdownPct": 3,
+        "mode": "filter",
+        "extendIdleSec": 120
+      }
+    },
+    {
+      "op": "effectivePolicyObject",
+      "policy": {
+        "stallQuietHold": "skip"
+      },
+      "dim": "stallQuietHold",
+      "expectId": "epo_stall_skip",
+      "defaults": {
+        "lowActBnb30s": 0.49,
+        "maxDrawdownPct": 3,
+        "mode": "filter",
+        "extendIdleSec": 120
+      }
+    },
+    {
+      "op": "effectivePolicyObject",
+      "policy": {
+        "activityHold": {
+          "maxLossPct": 5
+        }
+      },
+      "dim": "activityHold",
+      "expectId": "epo_activity_partial",
+      "defaults": {
+        "minActBnb30s": 0.49,
+        "maxLossPct": 10
+      }
+    },
+    {
+      "op": "effectivePolicyObject",
+      "policy": null,
+      "dim": "activityHold",
+      "expectId": "epo_policy_null_activity",
+      "defaults": {
+        "minActBnb30s": 0.49,
+        "maxLossPct": 10
+      }
+    },
+    {
+      "op": "effectivePolicyObject",
+      "policy": {
+        "$jsUndefined": true
+      },
+      "dim": "activityHold",
+      "expectId": "epo_policy_undefined_activity",
+      "defaults": {
+        "minActBnb30s": 0.49,
+        "maxLossPct": 10
+      }
+    },
+    {
+      "op": "effectivePolicyObject",
+      "policy": {},
+      "dim": "stallQuietHold",
+      "expectId": "epo_defaults_null_absent",
+      "defaults": null
+    },
+    {
+      "op": "effectivePolicyObject",
+      "policy": {
+        "activityHold": "ab"
+      },
+      "dim": "activityHold",
+      "expectId": "epo_defaults_null_string_ab",
+      "defaults": null
+    },
+    {
+      "op": "effectivePolicyObject",
+      "policy": {
+        "activityHold": "ab"
+      },
+      "dim": "activityHold",
+      "expectId": "epo_string_ab_with_defaults",
+      "defaults": {
+        "minActBnb30s": 0.49,
+        "maxLossPct": 10
+      }
+    },
+    {
+      "op": "effectivePolicyObject",
+      "policy": {
+        "activityHold": 5
+      },
+      "dim": "activityHold",
+      "expectId": "epo_number_5",
+      "defaults": null
+    },
+    {
+      "op": "effectivePolicyObject",
+      "policy": {
+        "activityHold": 5
+      },
+      "dim": "activityHold",
+      "expectId": "epo_number_5_with_defaults",
+      "defaults": {
+        "minActBnb30s": 0.49,
+        "maxLossPct": 10
+      }
+    },
+    {
+      "op": "effectivePolicyObject",
+      "policy": {
+        "activityHold": [
+          1,
+          2
+        ]
+      },
+      "dim": "activityHold",
+      "expectId": "epo_array_1_2",
+      "defaults": null
+    },
+    {
+      "op": "effectivePolicyObject",
+      "policy": {
+        "activityHold": [
+          1,
+          2
+        ]
+      },
+      "dim": "activityHold",
+      "expectId": "epo_array_1_2_with_defaults",
+      "defaults": {
+        "minActBnb30s": 0.49,
+        "maxLossPct": 10
+      }
+    },
+    {
+      "op": "effectivePolicyObject",
+      "policy": {
+        "activityHold": {
+          "a": 1
+        }
+      },
+      "dim": "activityHold",
+      "expectId": "epo_object_merge_z_a",
+      "defaults": {
+        "z": 0
+      }
+    },
+    {
+      "op": "effectivePolicyObject",
+      "policy": {
+        "activityHold": null
+      },
+      "dim": "activityHold",
+      "expectId": "epo_null_with_defaults",
+      "defaults": {
+        "minActBnb30s": 0.49,
+        "maxLossPct": 10
+      }
+    },
+    {
+      "op": "effectivePolicyObject",
+      "policy": {
+        "activityHold": true
+      },
+      "dim": "activityHold",
+      "expectId": "epo_true_bool",
+      "defaults": null
+    },
+    {
+      "op": "effectivePolicyObject",
+      "policy": {
+        "activityHold": true
+      },
+      "dim": "activityHold",
+      "expectId": "epo_true_bool_with_defaults",
+      "defaults": {
+        "minActBnb30s": 0.49,
+        "maxLossPct": 10
+      }
+    },
+    {
+      "op": "effectivePolicyObject",
+      "policy": {
+        "activityHold": "😀"
+      },
+      "dim": "activityHold",
+      "expectId": "epo_emoji_utf16",
+      "defaults": null
+    },
+    {
+      "op": "effectivePolicyObject",
+      "policy": {
+        "stallQuietHold": "skip"
+      },
+      "dim": "stallQuietHold",
+      "expectId": "epo_skip_with_defaults",
+      "defaults": {
+        "lowActBnb30s": 0.49,
+        "maxDrawdownPct": 3,
+        "mode": "filter",
+        "extendIdleSec": 120
+      }
+    },
+    {
+      "op": "effectivePolicyObject",
+      "policy": {
+        "stallQuietHold": {}
+      },
+      "dim": "stallQuietHold",
+      "expectId": "epo_missing_dim_defaults_undefined"
+    },
+    {
+      "op": "effectivePolicyObject",
+      "policy": {
+        "activityHold": "ba"
+      },
+      "dim": "activityHold",
+      "expectId": "epo_string_ab_defaults_key_order",
+      "defaults": {
+        "z": 0,
+        "a": 1
+      }
+    }
+  ],
+  "expect": {
+    "sell_override_ultra_false": {
+      "type": "high_cap",
+      "label": "高市值（已经大涨）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 30
+      },
+      "note": "13.4 ~ 27 BNB ≈ $10K ~ $20.1K"
+    },
+    "sell_override_high_false": {
+      "type": "mid_cap",
+      "label": "中等市值（小涨幅）",
+      "policy": {
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 15
+      },
+      "note": "8.1 ~ 13.4 BNB ≈ $6K ~ $10K"
+    },
+    "sell_override_mid_false": {
+      "type": "low_cap",
+      "label": "低市值（尚未脱离地面）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 9
+      },
+      "note": "6 ~ 8.1 BNB ≈ $4.5K ~ $6K"
+    },
+    "sell_override_low_false": {
+      "type": "normal",
+      "label": "地板市值（接近发行价）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {},
+      "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）"
+    },
+    "sell_override_mega_false": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 50
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_override_loss_false": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 30
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_override_normal_false": null,
+    "sell_override_all_false_null": null,
+    "sell_override_empty_object_default": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 30
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_override_null_active": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 30
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_override_no_opts_one_arg": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 30
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_override_opts_undefined": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 30
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_override_opts_empty": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 30
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_override_strict_number_1": {
+      "type": "high_cap",
+      "label": "高市值（已经大涨）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 30
+      },
+      "note": "13.4 ~ 27 BNB ≈ $10K ~ $20.1K"
+    },
+    "sell_override_strict_string_true": {
+      "type": "high_cap",
+      "label": "高市值（已经大涨）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 30
+      },
+      "note": "13.4 ~ 27 BNB ≈ $10K ~ $20.1K"
+    },
+    "sell_override_strict_low_zero": {
+      "type": "normal",
+      "label": "地板市值（接近发行价）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {},
+      "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）"
+    },
+    "sell_override_strict_normal_number_1": null,
+    "sell_override_strict_normal_true": {
+      "type": "normal",
+      "label": "地板市值（接近发行价）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {},
+      "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）"
+    },
+    "sell_override_missing_key_fallback_strong_true": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 30
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_override_missing_normal_key_fallback_true": {
+      "type": "normal",
+      "label": "地板市值（接近发行价）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {},
+      "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）"
+    },
+    "sell_override_proto_inherited_not_own": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 30
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_policy_star_only": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {
+        "famousHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 30
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_policy_own_unrelated": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 30
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_policy_star_plus_own": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {
+        "famousHold": "skip",
+        "machineHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 30
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_policy_mid_own_override": {
+      "type": "mid_cap",
+      "label": "中等市值（小涨幅）",
+      "policy": {
+        "smartHold": "skip",
+        "machineHold": "active",
+        "famousHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 9
+      },
+      "note": "8.1 ~ 13.4 BNB ≈ $6K ~ $10K"
+    },
+    "sell_policy_mid_object_own": {
+      "type": "mid_cap",
+      "label": "中等市值（小涨幅）",
+      "policy": {
+        "smartHold": "skip",
+        "machineHold": "skip",
+        "stallQuietHold": {
+          "mode": "extend"
+        }
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 9
+      },
+      "note": "8.1 ~ 13.4 BNB ≈ $6K ~ $10K"
+    },
+    "sell_policy_object_whole_override_own": {
+      "type": "mid_cap",
+      "label": "中等市值（小涨幅）",
+      "policy": {
+        "smartHold": "skip",
+        "machineHold": "skip",
+        "stallQuietHold": {
+          "lowActBnb30s": 0.7
+        }
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 9
+      },
+      "note": "8.1 ~ 13.4 BNB ≈ $6K ~ $10K"
+    },
+    "sell_policy_star_object_then_own_scalar": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {
+        "stallQuietHold": {
+          "mode": "extend"
+        },
+        "famousHold": "active"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 30
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_policy_star_null": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 30
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_policy_own_null_ultra": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 30
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_policy_own_null_with_star": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {
+        "famousHold": "skip"
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 30
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_policy_policyById_null": {
+      "type": "ultra_cap",
+      "label": "超高市值（基本确认金狗）",
+      "policy": {},
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 30
+      },
+      "note": "27 ~ 40 BNB ≈ $20.1K ~ $29.8K"
+    },
+    "sell_policy_low_cap_mid_cap_disable_policy_check": {
+      "type": "low_cap",
+      "label": "低市值（尚未脱离地面）",
+      "policy": {
+        "famousHold": "skip",
+        "smartHold": "skip",
+        "machineHold": "skip",
+        "activityHold": {
+          "maxLossPct": 5
+        }
+      },
+      "version": "SPT8",
+      "snapshot": {
+        "marketCap": 7
+      },
+      "note": "6 ~ 8.1 BNB ≈ $4.5K ~ $6K"
+    },
+    "sell_eff_policy_none_market_maker_loss": {
+      "famousHold": "skip",
+      "smartHold": "skip",
+      "machineHold": "skip"
+    },
+    "sell_eff_policy_star_market_maker_loss": {
+      "famousHold": "skip",
+      "smartHold": "skip",
+      "machineHold": "skip",
+      "recoveryHold": "skip"
+    },
+    "sell_eff_policy_own_market_maker_loss": {
+      "famousHold": "skip",
+      "smartHold": "skip",
+      "machineHold": "skip",
+      "spikeExempt": "active"
+    },
+    "sell_eff_policy_ref_identity_market_maker_loss": true,
+    "sell_eff_policy_ref_not_identity_market_maker_loss": false,
+    "sell_eff_policy_none_mega_cap": {
+      "famousHold": "skip",
+      "smartHold": "skip",
+      "machineHold": "skip"
+    },
+    "sell_eff_policy_star_mega_cap": {
+      "famousHold": "skip",
+      "smartHold": "skip",
+      "machineHold": "skip",
+      "recoveryHold": "skip"
+    },
+    "sell_eff_policy_own_mega_cap": {
+      "famousHold": "skip",
+      "smartHold": "skip",
+      "machineHold": "skip",
+      "spikeExempt": "active"
+    },
+    "sell_eff_policy_ref_identity_mega_cap": true,
+    "sell_eff_policy_ref_not_identity_mega_cap": false,
+    "sell_eff_policy_none_ultra_cap": {},
+    "sell_eff_policy_star_ultra_cap": {
+      "recoveryHold": "skip"
+    },
+    "sell_eff_policy_own_ultra_cap": {
+      "spikeExempt": "active"
+    },
+    "sell_eff_policy_ref_identity_ultra_cap": true,
+    "sell_eff_policy_ref_not_identity_ultra_cap": false,
+    "sell_eff_policy_none_high_cap": {},
+    "sell_eff_policy_star_high_cap": {
+      "recoveryHold": "skip"
+    },
+    "sell_eff_policy_own_high_cap": {
+      "spikeExempt": "active"
+    },
+    "sell_eff_policy_ref_identity_high_cap": true,
+    "sell_eff_policy_ref_not_identity_high_cap": false,
+    "sell_eff_policy_none_mid_cap": {
+      "smartHold": "skip",
+      "machineHold": "skip"
+    },
+    "sell_eff_policy_star_mid_cap": {
+      "smartHold": "skip",
+      "machineHold": "skip",
+      "recoveryHold": "skip"
+    },
+    "sell_eff_policy_own_mid_cap": {
+      "smartHold": "skip",
+      "machineHold": "skip",
+      "spikeExempt": "active"
+    },
+    "sell_eff_policy_ref_identity_mid_cap": true,
+    "sell_eff_policy_ref_not_identity_mid_cap": false,
+    "sell_eff_policy_none_low_cap": {
+      "famousHold": "skip",
+      "smartHold": "skip",
+      "machineHold": "skip"
+    },
+    "sell_eff_policy_star_low_cap": {
+      "famousHold": "skip",
+      "smartHold": "skip",
+      "machineHold": "skip",
+      "recoveryHold": "skip"
+    },
+    "sell_eff_policy_own_low_cap": {
+      "famousHold": "skip",
+      "smartHold": "skip",
+      "machineHold": "skip",
+      "spikeExempt": "active"
+    },
+    "sell_eff_policy_ref_identity_low_cap": true,
+    "sell_eff_policy_ref_not_identity_low_cap": false,
+    "sell_eff_policy_none_normal": {
+      "famousHold": "skip",
+      "smartHold": "skip",
+      "machineHold": "skip"
+    },
+    "sell_eff_policy_star_normal": {
+      "famousHold": "skip",
+      "smartHold": "skip",
+      "machineHold": "skip",
+      "recoveryHold": "skip"
+    },
+    "sell_eff_policy_own_normal": {
+      "famousHold": "skip",
+      "smartHold": "skip",
+      "machineHold": "skip",
+      "spikeExempt": "active"
+    },
+    "sell_eff_policy_ref_identity_normal": true,
+    "sell_eff_policy_ref_not_identity_normal": false,
+    "sell_effective_active_null": {
+      "market_maker_loss": true,
+      "mega_cap": true,
+      "ultra_cap": true,
+      "high_cap": true,
+      "mid_cap": true,
+      "low_cap": true,
+      "normal": true
+    },
+    "sell_effective_active_undefined": {
+      "market_maker_loss": true,
+      "mega_cap": true,
+      "ultra_cap": true,
+      "high_cap": true,
+      "mid_cap": true,
+      "low_cap": true,
+      "normal": true
+    },
+    "sell_effective_active_empty": {
+      "market_maker_loss": true,
+      "mega_cap": true,
+      "ultra_cap": true,
+      "high_cap": true,
+      "mid_cap": true,
+      "low_cap": true,
+      "normal": true
+    },
+    "sell_effective_active_partial": {
+      "market_maker_loss": true,
+      "mega_cap": true,
+      "ultra_cap": true,
+      "high_cap": true,
+      "mid_cap": false,
+      "low_cap": true,
+      "normal": true
+    },
+    "sell_effective_active_nonbool": {
+      "market_maker_loss": true,
+      "mega_cap": true,
+      "ultra_cap": true,
+      "high_cap": false,
+      "mid_cap": false,
+      "low_cap": true,
+      "normal": true
+    },
+    "point_effective_active_null": {
+      "downtrend_recovery_reentry": false,
+      "stall_recovery_reentry": false,
+      "famous_holder_cold_pit": false,
+      "strongbacker_solo_dance": false,
+      "suspected_weak_zhuang": false,
+      "smart_money_trend_climb": false,
+      "steady_trend_climb": false,
+      "market_maker_rhythm_pit": true,
+      "market_maker_low_pit": false,
+      "mm_early_organic_momentum": true,
+      "high_momentum_cool_turnover": true,
+      "mm_early_organic_absorption": false,
+      "market_maker_regular_pit": true,
+      "mm_early_sellpoint_block": false,
+      "mm_early_sellpoint_famous": false,
+      "mm_early_sellpoint_peakcap": false,
+      "mm_early_sellpoint_effective_buy": false,
+      "mm_early_absorption_rebound": false,
+      "mm_early_sellpoint": true,
+      "mm_early_confirm": true,
+      "late_pit_shakeout_reclaim": false,
+      "market_maker_late_pit": true,
+      "unfired_low_activity": false,
+      "quiet_hold_low_turnover": true,
+      "high_hold_retail": false,
+      "epr_absorption": true,
+      "early_pullback_hold_refined": true,
+      "early_sell_absorption_rebound": false,
+      "normal": true
+    },
+    "point_effective_active_empty": {
+      "downtrend_recovery_reentry": false,
+      "stall_recovery_reentry": false,
+      "famous_holder_cold_pit": false,
+      "strongbacker_solo_dance": false,
+      "suspected_weak_zhuang": false,
+      "smart_money_trend_climb": false,
+      "steady_trend_climb": false,
+      "market_maker_rhythm_pit": true,
+      "market_maker_low_pit": false,
+      "mm_early_organic_momentum": true,
+      "high_momentum_cool_turnover": true,
+      "mm_early_organic_absorption": false,
+      "market_maker_regular_pit": true,
+      "mm_early_sellpoint_block": false,
+      "mm_early_sellpoint_famous": false,
+      "mm_early_sellpoint_peakcap": false,
+      "mm_early_sellpoint_effective_buy": false,
+      "mm_early_absorption_rebound": false,
+      "mm_early_sellpoint": true,
+      "mm_early_confirm": true,
+      "late_pit_shakeout_reclaim": false,
+      "market_maker_late_pit": true,
+      "unfired_low_activity": false,
+      "quiet_hold_low_turnover": true,
+      "high_hold_retail": false,
+      "epr_absorption": true,
+      "early_pullback_hold_refined": true,
+      "early_sell_absorption_rebound": false,
+      "normal": true
+    },
+    "point_effective_active_partial": {
+      "downtrend_recovery_reentry": false,
+      "stall_recovery_reentry": false,
+      "famous_holder_cold_pit": true,
+      "strongbacker_solo_dance": false,
+      "suspected_weak_zhuang": false,
+      "smart_money_trend_climb": false,
+      "steady_trend_climb": false,
+      "market_maker_rhythm_pit": false,
+      "market_maker_low_pit": false,
+      "mm_early_organic_momentum": true,
+      "high_momentum_cool_turnover": true,
+      "mm_early_organic_absorption": false,
+      "market_maker_regular_pit": true,
+      "mm_early_sellpoint_block": false,
+      "mm_early_sellpoint_famous": false,
+      "mm_early_sellpoint_peakcap": false,
+      "mm_early_sellpoint_effective_buy": false,
+      "mm_early_absorption_rebound": false,
+      "mm_early_sellpoint": true,
+      "mm_early_confirm": true,
+      "late_pit_shakeout_reclaim": false,
+      "market_maker_late_pit": true,
+      "unfired_low_activity": false,
+      "quiet_hold_low_turnover": true,
+      "high_hold_retail": false,
+      "epr_absorption": true,
+      "early_pullback_hold_refined": true,
+      "early_sell_absorption_rebound": false,
+      "normal": false
+    },
+    "epo_stall_mode_extend": {
+      "lowActBnb30s": 0.49,
+      "maxDrawdownPct": 3,
+      "mode": "extend",
+      "extendIdleSec": 120
+    },
+    "epo_stall_absent": {
+      "lowActBnb30s": 0.49,
+      "maxDrawdownPct": 3,
+      "mode": "filter",
+      "extendIdleSec": 120
+    },
+    "epo_stall_null": {
+      "lowActBnb30s": 0.49,
+      "maxDrawdownPct": 3,
+      "mode": "filter",
+      "extendIdleSec": 120
+    },
+    "epo_stall_skip": "skip",
+    "epo_activity_partial": {
+      "minActBnb30s": 0.49,
+      "maxLossPct": 5
+    },
+    "epo_policy_null_activity": {
+      "minActBnb30s": 0.49,
+      "maxLossPct": 10
+    },
+    "epo_policy_undefined_activity": {
+      "minActBnb30s": 0.49,
+      "maxLossPct": 10
+    },
+    "epo_defaults_null_absent": null,
+    "epo_defaults_null_string_ab": {
+      "0": "a",
+      "1": "b"
+    },
+    "epo_string_ab_with_defaults": {
+      "0": "a",
+      "1": "b",
+      "minActBnb30s": 0.49,
+      "maxLossPct": 10
+    },
+    "epo_number_5": {},
+    "epo_number_5_with_defaults": {
+      "minActBnb30s": 0.49,
+      "maxLossPct": 10
+    },
+    "epo_array_1_2": {
+      "0": 1,
+      "1": 2
+    },
+    "epo_array_1_2_with_defaults": {
+      "0": 1,
+      "1": 2,
+      "minActBnb30s": 0.49,
+      "maxLossPct": 10
+    },
+    "epo_object_merge_z_a": {
+      "z": 0,
+      "a": 1
+    },
+    "epo_null_with_defaults": {
+      "minActBnb30s": 0.49,
+      "maxLossPct": 10
+    },
+    "epo_true_bool": {},
+    "epo_true_bool_with_defaults": {
+      "minActBnb30s": 0.49,
+      "maxLossPct": 10
+    },
+    "epo_emoji_utf16": {
+      "0": "\ud83d",
+      "1": "\ude00"
+    },
+    "epo_skip_with_defaults": "skip",
+    "epo_missing_dim_defaults_undefined": {},
+    "epo_string_ab_defaults_key_order": {
+      "0": "b",
+      "1": "a",
+      "z": 0,
+      "a": 1
+    }
+  },
+  "jsOnlyExpectIds": [
+    "sell_eff_policy_ref_identity_market_maker_loss",
+    "sell_eff_policy_ref_not_identity_market_maker_loss",
+    "sell_eff_policy_ref_identity_mega_cap",
+    "sell_eff_policy_ref_not_identity_mega_cap",
+    "sell_eff_policy_ref_identity_ultra_cap",
+    "sell_eff_policy_ref_not_identity_ultra_cap",
+    "sell_eff_policy_ref_identity_high_cap",
+    "sell_eff_policy_ref_not_identity_high_cap",
+    "sell_eff_policy_ref_identity_mid_cap",
+    "sell_eff_policy_ref_not_identity_mid_cap",
+    "sell_eff_policy_ref_identity_low_cap",
+    "sell_eff_policy_ref_not_identity_low_cap",
+    "sell_eff_policy_ref_identity_normal",
+    "sell_eff_policy_ref_not_identity_normal"
+  ],
+  "fixtureSha256": "2c17415341dc2b66f67c557c6d9fec6de55987f80da3ca2c64d3e5d7e5fada44"
+}

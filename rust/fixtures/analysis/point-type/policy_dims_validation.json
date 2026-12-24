@@ -1,0 +1,1704 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "m3-point-policy-dims-validation",
+  "file": "policy_dims_validation.json",
+  "module": "richer-strategy::sell_point_type::validation",
+  "jsModule": [
+    "src/market-analysis/sell-point-type-router.js",
+    "src/market-analysis/point-type-router.js"
+  ],
+  "baselineCommit": "093732b360a3301b47c136114567afcf3b8284df",
+  "spec": "docs/rust-migration/specs/richer-analysis/point-type-routing.md",
+  "specSha256": "ba4dd47b37b176281249abfc6ba3f530750fc1ff731a821af961c66ce1f46dd9",
+  "nodeVersion": "v23.4.0",
+  "generatedBy": "scripts/rust-parity/record-m3-point-type-fixtures.cjs",
+  "sourceSha256": {
+    "src/market-analysis/factor-pre-buy-check.js": "8616363d8a5483310c81b70e084ef0f8d0bfeb2ee078efb525782b48f1d42a39",
+    "src/market-analysis/market-maker-types.js": "f6067b65553ef7ce296327f1105a5712c0fbfdd6ab686327fbb98231ab87ef3f",
+    "src/market-analysis/point-type-router.js": "93d3e96d88a9755c494498f9d9e91fcacbf4633fea43d586b9a94a0726b3f537",
+    "src/market-analysis/sell-point-type-router.js": "08d7bc9834b8990b9bdb149f405f49c653c93b5953f1cbad324d5ccc6497bce7",
+    "src/services/FourMemeFactorAggregator.js": "46a010caab88d5d05682db64fa2cd33a16c92048e11a78b1d5b6c053cfbfb82f",
+    "src/strategies/ConditionEvaluator.js": "b1c3576be271ba6f0b08d55ea0737b5c46ec453c9be8b2b349562c53b18cd639",
+    "src/trading-engine/core/entry-premise.js": "a53b703c6ffe0e03efbba0aae4512a17829bc63dc5cd1eaf389c1ba658754b61",
+    "src/trading-engine/core/gate-layer.js": "016740f13978073e530ac90ffde64b38652eb87afe3b0d2027ffffc45d3ff2ae"
+  },
+  "encoding": {
+    "codec": "scripts/rust-parity/core-fixture-codec.cjs",
+    "conventions": "NaN/±Infinity/-0→$jsNumber; undefined→$jsUndefined; Set→$jsSet; Map→$jsMap; Error→$jsThrow; 缺失键≠null（域内对象缺键即不出现）"
+  },
+  "description": "validatePolicyDims / resolveSellPointTypeOverride / resolveSellPointTypePolicyOverride / resolvePointTypeOverride / resolvePointTypeCardQuota 全量真值与精确错误文案（T2 §4.4.4 锁；期望执行 JS 得出）",
+  "expectIds": [
+    "pd_001_valid_empty",
+    "pd_002_valid_famous_skip",
+    "pd_003_valid_active_explicit",
+    "pd_004_valid_spike_active",
+    "pd_005_valid_spike_skip",
+    "pd_006_valid_stall_skip",
+    "pd_007_valid_stall_empty_obj",
+    "pd_008_valid_stall_full",
+    "pd_009_valid_activity_skip",
+    "pd_010_valid_activity_empty",
+    "pd_011_valid_activity_full",
+    "pd_012_invalid_null",
+    "pd_013_invalid_undefined",
+    "pd_014_invalid_array",
+    "pd_015_invalid_string",
+    "pd_016_invalid_number",
+    "pd_017_invalid_unknown_dim",
+    "pd_018_invalid_famous_off",
+    "pd_019_invalid_famous_number",
+    "pd_020_invalid_famous_bool",
+    "pd_021_invalid_activity_active",
+    "pd_022_invalid_activity_array",
+    "pd_023_invalid_activity_zero",
+    "pd_024_invalid_activity_neg",
+    "pd_025_invalid_activity_maxloss_100",
+    "pd_026_invalid_activity_maxloss_0",
+    "pd_027_invalid_activity_string_num",
+    "pd_028_invalid_activity_inf",
+    "pd_029_invalid_activity_unknown_key",
+    "pd_030_invalid_activity_null",
+    "pd_031_invalid_stall_active",
+    "pd_032_invalid_stall_array",
+    "pd_033_invalid_stall_mode",
+    "pd_034_invalid_stall_lowact_neg",
+    "pd_035_invalid_stall_drawdown_neg",
+    "pd_036_invalid_stall_extend_0",
+    "pd_037_invalid_stall_unknown_key",
+    "pd_038_invalid_stall_null",
+    "pd_039_invalid_where_custom",
+    "pd_040_sell_override_undefined",
+    "pd_041_sell_override_null",
+    "pd_042_sell_override_array",
+    "pd_043_sell_override_unknown_top",
+    "pd_044_sell_override_empty_active",
+    "pd_045_sell_override_unknown_id",
+    "pd_046_sell_override_old_big_profit",
+    "pd_047_sell_override_nonbool",
+    "pd_048_sell_override_normal_false",
+    "pd_049_sell_override_valid_mid_false",
+    "pd_050_sell_override_policy_only_null",
+    "pd_051_sell_override_empty_active_with_policy_null",
+    "pd_052_sell_override_active_null_with_policy_null",
+    "pd_053_sell_override_active_null_no_policy",
+    "pd_054_sell_override_active_array",
+    "pd_055_sell_override_active_string",
+    "pd_056_sell_override_active_valid_plus_unknown_key",
+    "pd_057_sell_override_policy_not_validated_here",
+    "pd_058_sell_policy_override_undefined",
+    "pd_059_sell_policy_override_null",
+    "pd_060_sell_policy_override_array",
+    "pd_061_sell_policy_override_empty",
+    "pd_062_sell_policy_override_unknown_id",
+    "pd_063_sell_policy_override_empty_entry",
+    "pd_064_sell_policy_override_unknown_dim",
+    "pd_065_sell_policy_override_bad_value",
+    "pd_066_sell_policy_override_stall_mode",
+    "pd_067_sell_policy_override_stall_neg",
+    "pd_068_sell_policy_override_stall_extend_0",
+    "pd_069_sell_policy_override_stall_unknown_key",
+    "pd_070_sell_policy_override_strongdowntrend_obj",
+    "pd_071_sell_policy_override_strongdowntrend_skip",
+    "pd_072_sell_policy_override_stall_active",
+    "pd_073_sell_policy_override_activity_active",
+    "pd_074_sell_policy_override_activity_maxloss_100",
+    "pd_075_sell_policy_override_activity_maxloss_0",
+    "pd_076_sell_policy_override_activity_min_0",
+    "pd_077_sell_policy_override_activity_string",
+    "pd_078_sell_policy_override_activity_unknown_key",
+    "pd_079_sell_policy_override_spike_on",
+    "pd_080_sell_policy_override_spike_bool",
+    "pd_081_sell_policy_override_valid_mixed",
+    "pd_082_sell_policy_override_valid_activity_empty_skip",
+    "pd_083_sell_policy_override_valid_spike_active",
+    "pd_084_sell_policy_override_valid_spike_skip",
+    "pd_085_point_override_undefined",
+    "pd_086_point_override_null",
+    "pd_087_point_override_array",
+    "pd_088_point_override_empty",
+    "pd_089_point_override_active_null",
+    "pd_090_point_override_active_empty",
+    "pd_091_point_override_unknown_id",
+    "pd_092_point_override_nonbool",
+    "pd_093_point_override_normal_false",
+    "pd_094_point_override_unknown_top_key",
+    "pd_095_point_override_cardquota_only_rejected",
+    "pd_096_point_override_valid_active_only",
+    "pd_097_point_override_valid_with_quota",
+    "pd_098_point_override_bad_quota_rejected",
+    "pd_099_quota_undefined",
+    "pd_100_quota_null",
+    "pd_101_quota_no_field_null",
+    "pd_102_quota_array_cfg",
+    "pd_103_quota_not_object",
+    "pd_104_quota_string",
+    "pd_105_quota_empty",
+    "pd_106_quota_unknown_type",
+    "pd_107_quota_zero",
+    "pd_108_quota_negative",
+    "pd_109_quota_gt_1",
+    "pd_110_quota_nan",
+    "pd_111_quota_string_num",
+    "pd_112_quota_infinity",
+    "pd_113_quota_valid"
+  ],
+  "ops": [
+    {
+      "op": "validatePolicyDims",
+      "dims": {},
+      "expectId": "pd_001_valid_empty"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "famousHold": "skip"
+      },
+      "where": "类型 test policy",
+      "expectId": "pd_002_valid_famous_skip"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "famousHold": "active",
+        "recoveryHold": "active"
+      },
+      "expectId": "pd_003_valid_active_explicit"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "spikeExempt": "active"
+      },
+      "expectId": "pd_004_valid_spike_active"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "spikeExempt": "skip"
+      },
+      "expectId": "pd_005_valid_spike_skip"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "stallQuietHold": "skip"
+      },
+      "expectId": "pd_006_valid_stall_skip"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "stallQuietHold": {}
+      },
+      "expectId": "pd_007_valid_stall_empty_obj"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "stallQuietHold": {
+          "lowActBnb30s": 0,
+          "maxDrawdownPct": 0,
+          "mode": "extend",
+          "extendIdleSec": 1
+        }
+      },
+      "expectId": "pd_008_valid_stall_full"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "activityHold": "skip"
+      },
+      "expectId": "pd_009_valid_activity_skip"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "activityHold": {}
+      },
+      "expectId": "pd_010_valid_activity_empty"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "activityHold": {
+          "minActBnb30s": 0.5,
+          "maxLossPct": 5
+        }
+      },
+      "expectId": "pd_011_valid_activity_full"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": null,
+      "expectId": "pd_012_invalid_null"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "$jsUndefined": true
+      },
+      "expectId": "pd_013_invalid_undefined"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": [],
+      "expectId": "pd_014_invalid_array"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": "x",
+      "expectId": "pd_015_invalid_string"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": 42,
+      "expectId": "pd_016_invalid_number"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "foo": "skip"
+      },
+      "expectId": "pd_017_invalid_unknown_dim"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "famousHold": "off"
+      },
+      "expectId": "pd_018_invalid_famous_off"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "famousHold": 1
+      },
+      "expectId": "pd_019_invalid_famous_number"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "famousHold": true
+      },
+      "expectId": "pd_020_invalid_famous_bool"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "activityHold": "active"
+      },
+      "expectId": "pd_021_invalid_activity_active"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "activityHold": []
+      },
+      "expectId": "pd_022_invalid_activity_array"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "activityHold": {
+          "minActBnb30s": 0
+        }
+      },
+      "expectId": "pd_023_invalid_activity_zero"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "activityHold": {
+          "minActBnb30s": -1
+        }
+      },
+      "expectId": "pd_024_invalid_activity_neg"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "activityHold": {
+          "maxLossPct": 100
+        }
+      },
+      "expectId": "pd_025_invalid_activity_maxloss_100"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "activityHold": {
+          "maxLossPct": 0
+        }
+      },
+      "expectId": "pd_026_invalid_activity_maxloss_0"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "activityHold": {
+          "maxLossPct": "10"
+        }
+      },
+      "expectId": "pd_027_invalid_activity_string_num"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "activityHold": {
+          "minActBnb30s": {
+            "$jsNumber": "Infinity"
+          }
+        }
+      },
+      "expectId": "pd_028_invalid_activity_inf"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "activityHold": {
+          "foo": 1
+        }
+      },
+      "expectId": "pd_029_invalid_activity_unknown_key"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "activityHold": null
+      },
+      "expectId": "pd_030_invalid_activity_null"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "stallQuietHold": "active"
+      },
+      "expectId": "pd_031_invalid_stall_active"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "stallQuietHold": []
+      },
+      "expectId": "pd_032_invalid_stall_array"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "stallQuietHold": {
+          "mode": "hold"
+        }
+      },
+      "expectId": "pd_033_invalid_stall_mode"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "stallQuietHold": {
+          "lowActBnb30s": -1
+        }
+      },
+      "expectId": "pd_034_invalid_stall_lowact_neg"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "stallQuietHold": {
+          "maxDrawdownPct": -0.1
+        }
+      },
+      "expectId": "pd_035_invalid_stall_drawdown_neg"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "stallQuietHold": {
+          "extendIdleSec": 0
+        }
+      },
+      "expectId": "pd_036_invalid_stall_extend_0"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "stallQuietHold": {
+          "foo": 1
+        }
+      },
+      "expectId": "pd_037_invalid_stall_unknown_key"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "stallQuietHold": null
+      },
+      "expectId": "pd_038_invalid_stall_null"
+    },
+    {
+      "op": "validatePolicyDims",
+      "dims": {
+        "foo": "skip"
+      },
+      "where": "实验 config.sellPointTypes.policy.x",
+      "expectId": "pd_039_invalid_where_custom"
+    },
+    {
+      "op": "resolveSellPointTypeOverride",
+      "expectId": "pd_040_sell_override_undefined"
+    },
+    {
+      "op": "resolveSellPointTypeOverride",
+      "cfg": null,
+      "expectId": "pd_041_sell_override_null"
+    },
+    {
+      "op": "resolveSellPointTypeOverride",
+      "cfg": [],
+      "expectId": "pd_042_sell_override_array"
+    },
+    {
+      "op": "resolveSellPointTypeOverride",
+      "cfg": {
+        "foo": 1
+      },
+      "expectId": "pd_043_sell_override_unknown_top"
+    },
+    {
+      "op": "resolveSellPointTypeOverride",
+      "cfg": {
+        "active": {}
+      },
+      "expectId": "pd_044_sell_override_empty_active"
+    },
+    {
+      "op": "resolveSellPointTypeOverride",
+      "cfg": {
+        "active": {
+          "nope": true
+        }
+      },
+      "expectId": "pd_045_sell_override_unknown_id"
+    },
+    {
+      "op": "resolveSellPointTypeOverride",
+      "cfg": {
+        "active": {
+          "big_profit": true
+        }
+      },
+      "expectId": "pd_046_sell_override_old_big_profit"
+    },
+    {
+      "op": "resolveSellPointTypeOverride",
+      "cfg": {
+        "active": {
+          "mid_cap": 1
+        }
+      },
+      "expectId": "pd_047_sell_override_nonbool"
+    },
+    {
+      "op": "resolveSellPointTypeOverride",
+      "cfg": {
+        "active": {
+          "normal": false
+        }
+      },
+      "expectId": "pd_048_sell_override_normal_false"
+    },
+    {
+      "op": "resolveSellPointTypeOverride",
+      "cfg": {
+        "active": {
+          "mid_cap": false
+        }
+      },
+      "expectId": "pd_049_sell_override_valid_mid_false"
+    },
+    {
+      "op": "resolveSellPointTypeOverride",
+      "cfg": {
+        "policy": {
+          "*": {
+            "stallQuietHold": "skip"
+          }
+        }
+      },
+      "expectId": "pd_050_sell_override_policy_only_null"
+    },
+    {
+      "op": "resolveSellPointTypeOverride",
+      "cfg": {
+        "active": {},
+        "policy": {
+          "*": {
+            "stallQuietHold": "skip"
+          }
+        }
+      },
+      "expectId": "pd_051_sell_override_empty_active_with_policy_null"
+    },
+    {
+      "op": "resolveSellPointTypeOverride",
+      "cfg": {
+        "active": null,
+        "policy": {
+          "*": {
+            "stallQuietHold": "skip"
+          }
+        }
+      },
+      "expectId": "pd_052_sell_override_active_null_with_policy_null"
+    },
+    {
+      "op": "resolveSellPointTypeOverride",
+      "cfg": {
+        "active": null
+      },
+      "expectId": "pd_053_sell_override_active_null_no_policy"
+    },
+    {
+      "op": "resolveSellPointTypeOverride",
+      "cfg": {
+        "active": []
+      },
+      "expectId": "pd_054_sell_override_active_array"
+    },
+    {
+      "op": "resolveSellPointTypeOverride",
+      "cfg": {
+        "active": "x"
+      },
+      "expectId": "pd_055_sell_override_active_string"
+    },
+    {
+      "op": "resolveSellPointTypeOverride",
+      "cfg": {
+        "active": {
+          "mid_cap": true
+        },
+        "foo": 1
+      },
+      "expectId": "pd_056_sell_override_active_valid_plus_unknown_key"
+    },
+    {
+      "op": "resolveSellPointTypeOverride",
+      "cfg": {
+        "policy": {
+          "*": {
+            "foo": "bar"
+          }
+        }
+      },
+      "expectId": "pd_057_sell_override_policy_not_validated_here"
+    },
+    {
+      "op": "resolveSellPointTypePolicyOverride",
+      "cfgPolicy": {
+        "$jsUndefined": true
+      },
+      "expectId": "pd_058_sell_policy_override_undefined"
+    },
+    {
+      "op": "resolveSellPointTypePolicyOverride",
+      "cfgPolicy": null,
+      "expectId": "pd_059_sell_policy_override_null"
+    },
+    {
+      "op": "resolveSellPointTypePolicyOverride",
+      "cfgPolicy": [],
+      "expectId": "pd_060_sell_policy_override_array"
+    },
+    {
+      "op": "resolveSellPointTypePolicyOverride",
+      "cfgPolicy": {},
+      "expectId": "pd_061_sell_policy_override_empty"
+    },
+    {
+      "op": "resolveSellPointTypePolicyOverride",
+      "cfgPolicy": {
+        "big_profit": {
+          "famousHold": "skip"
+        }
+      },
+      "expectId": "pd_062_sell_policy_override_unknown_id"
+    },
+    {
+      "op": "resolveSellPointTypePolicyOverride",
+      "cfgPolicy": {
+        "mid_cap": {}
+      },
+      "expectId": "pd_063_sell_policy_override_empty_entry"
+    },
+    {
+      "op": "resolveSellPointTypePolicyOverride",
+      "cfgPolicy": {
+        "*": {
+          "nope": "skip"
+        }
+      },
+      "expectId": "pd_064_sell_policy_override_unknown_dim"
+    },
+    {
+      "op": "resolveSellPointTypePolicyOverride",
+      "cfgPolicy": {
+        "*": {
+          "famousHold": "off"
+        }
+      },
+      "expectId": "pd_065_sell_policy_override_bad_value"
+    },
+    {
+      "op": "resolveSellPointTypePolicyOverride",
+      "cfgPolicy": {
+        "*": {
+          "stallQuietHold": {
+            "mode": "hold"
+          }
+        }
+      },
+      "expectId": "pd_066_sell_policy_override_stall_mode"
+    },
+    {
+      "op": "resolveSellPointTypePolicyOverride",
+      "cfgPolicy": {
+        "*": {
+          "stallQuietHold": {
+            "lowActBnb30s": -1
+          }
+        }
+      },
+      "expectId": "pd_067_sell_policy_override_stall_neg"
+    },
+    {
+      "op": "resolveSellPointTypePolicyOverride",
+      "cfgPolicy": {
+        "*": {
+          "stallQuietHold": {
+            "extendIdleSec": 0
+          }
+        }
+      },
+      "expectId": "pd_068_sell_policy_override_stall_extend_0"
+    },
+    {
+      "op": "resolveSellPointTypePolicyOverride",
+      "cfgPolicy": {
+        "*": {
+          "stallQuietHold": {
+            "foo": 1
+          }
+        }
+      },
+      "expectId": "pd_069_sell_policy_override_stall_unknown_key"
+    },
+    {
+      "op": "resolveSellPointTypePolicyOverride",
+      "cfgPolicy": {
+        "high_cap": {
+          "strongDowntrend": {
+            "minLegSec": 30,
+            "minDepthPct": 20
+          }
+        }
+      },
+      "expectId": "pd_070_sell_policy_override_strongdowntrend_obj"
+    },
+    {
+      "op": "resolveSellPointTypePolicyOverride",
+      "cfgPolicy": {
+        "mid_cap": {
+          "strongDowntrend": "skip"
+        }
+      },
+      "expectId": "pd_071_sell_policy_override_strongdowntrend_skip"
+    },
+    {
+      "op": "resolveSellPointTypePolicyOverride",
+      "cfgPolicy": {
+        "*": {
+          "stallQuietHold": "active"
+        }
+      },
+      "expectId": "pd_072_sell_policy_override_stall_active"
+    },
+    {
+      "op": "resolveSellPointTypePolicyOverride",
+      "cfgPolicy": {
+        "*": {
+          "activityHold": "active"
+        }
+      },
+      "expectId": "pd_073_sell_policy_override_activity_active"
+    },
+    {
+      "op": "resolveSellPointTypePolicyOverride",
+      "cfgPolicy": {
+        "*": {
+          "activityHold": {
+            "maxLossPct": 100
+          }
+        }
+      },
+      "expectId": "pd_074_sell_policy_override_activity_maxloss_100"
+    },
+    {
+      "op": "resolveSellPointTypePolicyOverride",
+      "cfgPolicy": {
+        "*": {
+          "activityHold": {
+            "maxLossPct": 0
+          }
+        }
+      },
+      "expectId": "pd_075_sell_policy_override_activity_maxloss_0"
+    },
+    {
+      "op": "resolveSellPointTypePolicyOverride",
+      "cfgPolicy": {
+        "*": {
+          "activityHold": {
+            "minActBnb30s": 0
+          }
+        }
+      },
+      "expectId": "pd_076_sell_policy_override_activity_min_0"
+    },
+    {
+      "op": "resolveSellPointTypePolicyOverride",
+      "cfgPolicy": {
+        "*": {
+          "activityHold": {
+            "maxLossPct": "10"
+          }
+        }
+      },
+      "expectId": "pd_077_sell_policy_override_activity_string"
+    },
+    {
+      "op": "resolveSellPointTypePolicyOverride",
+      "cfgPolicy": {
+        "*": {
+          "activityHold": {
+            "foo": 1
+          }
+        }
+      },
+      "expectId": "pd_078_sell_policy_override_activity_unknown_key"
+    },
+    {
+      "op": "resolveSellPointTypePolicyOverride",
+      "cfgPolicy": {
+        "*": {
+          "spikeExempt": "on"
+        }
+      },
+      "expectId": "pd_079_sell_policy_override_spike_on"
+    },
+    {
+      "op": "resolveSellPointTypePolicyOverride",
+      "cfgPolicy": {
+        "*": {
+          "spikeExempt": true
+        }
+      },
+      "expectId": "pd_080_sell_policy_override_spike_bool"
+    },
+    {
+      "op": "resolveSellPointTypePolicyOverride",
+      "cfgPolicy": {
+        "*": {
+          "stallQuietHold": "skip"
+        },
+        "mid_cap": {
+          "activityHold": {
+            "minActBnb30s": 0.6
+          }
+        }
+      },
+      "expectId": "pd_081_sell_policy_override_valid_mixed"
+    },
+    {
+      "op": "resolveSellPointTypePolicyOverride",
+      "cfgPolicy": {
+        "*": {
+          "activityHold": {}
+        },
+        "low_cap": {
+          "activityHold": "skip"
+        }
+      },
+      "expectId": "pd_082_sell_policy_override_valid_activity_empty_skip"
+    },
+    {
+      "op": "resolveSellPointTypePolicyOverride",
+      "cfgPolicy": {
+        "*": {
+          "spikeExempt": "active"
+        }
+      },
+      "expectId": "pd_083_sell_policy_override_valid_spike_active"
+    },
+    {
+      "op": "resolveSellPointTypePolicyOverride",
+      "cfgPolicy": {
+        "*": {
+          "spikeExempt": "skip"
+        }
+      },
+      "expectId": "pd_084_sell_policy_override_valid_spike_skip"
+    },
+    {
+      "op": "resolvePointTypeOverride",
+      "expectId": "pd_085_point_override_undefined"
+    },
+    {
+      "op": "resolvePointTypeOverride",
+      "cfg": null,
+      "expectId": "pd_086_point_override_null"
+    },
+    {
+      "op": "resolvePointTypeOverride",
+      "cfg": [],
+      "expectId": "pd_087_point_override_array"
+    },
+    {
+      "op": "resolvePointTypeOverride",
+      "cfg": {},
+      "expectId": "pd_088_point_override_empty"
+    },
+    {
+      "op": "resolvePointTypeOverride",
+      "cfg": {
+        "active": null
+      },
+      "expectId": "pd_089_point_override_active_null"
+    },
+    {
+      "op": "resolvePointTypeOverride",
+      "cfg": {
+        "active": {}
+      },
+      "expectId": "pd_090_point_override_active_empty"
+    },
+    {
+      "op": "resolvePointTypeOverride",
+      "cfg": {
+        "active": {
+          "nope": true
+        }
+      },
+      "expectId": "pd_091_point_override_unknown_id"
+    },
+    {
+      "op": "resolvePointTypeOverride",
+      "cfg": {
+        "active": {
+          "normal": 1
+        }
+      },
+      "expectId": "pd_092_point_override_nonbool"
+    },
+    {
+      "op": "resolvePointTypeOverride",
+      "cfg": {
+        "active": {
+          "normal": false
+        }
+      },
+      "expectId": "pd_093_point_override_normal_false"
+    },
+    {
+      "op": "resolvePointTypeOverride",
+      "cfg": {
+        "active": {
+          "normal": true
+        },
+        "foo": 1
+      },
+      "expectId": "pd_094_point_override_unknown_top_key"
+    },
+    {
+      "op": "resolvePointTypeOverride",
+      "cfg": {
+        "cardQuota": {
+          "high_hold_retail": 0.5
+        }
+      },
+      "expectId": "pd_095_point_override_cardquota_only_rejected"
+    },
+    {
+      "op": "resolvePointTypeOverride",
+      "cfg": {
+        "active": {
+          "normal": true
+        }
+      },
+      "expectId": "pd_096_point_override_valid_active_only"
+    },
+    {
+      "op": "resolvePointTypeOverride",
+      "cfg": {
+        "active": {
+          "normal": true,
+          "high_hold_retail": true
+        },
+        "cardQuota": {
+          "high_hold_retail": 0.5
+        }
+      },
+      "expectId": "pd_097_point_override_valid_with_quota"
+    },
+    {
+      "op": "resolvePointTypeOverride",
+      "cfg": {
+        "active": {
+          "normal": true
+        },
+        "cardQuota": {
+          "high_hold_retail": 0
+        }
+      },
+      "expectId": "pd_098_point_override_bad_quota_rejected"
+    },
+    {
+      "op": "resolvePointTypeCardQuota",
+      "expectId": "pd_099_quota_undefined"
+    },
+    {
+      "op": "resolvePointTypeCardQuota",
+      "cfg": null,
+      "expectId": "pd_100_quota_null"
+    },
+    {
+      "op": "resolvePointTypeCardQuota",
+      "cfg": {
+        "active": {
+          "normal": true
+        }
+      },
+      "expectId": "pd_101_quota_no_field_null"
+    },
+    {
+      "op": "resolvePointTypeCardQuota",
+      "cfg": [],
+      "expectId": "pd_102_quota_array_cfg"
+    },
+    {
+      "op": "resolvePointTypeCardQuota",
+      "cfg": {
+        "active": {
+          "normal": true
+        },
+        "cardQuota": []
+      },
+      "expectId": "pd_103_quota_not_object"
+    },
+    {
+      "op": "resolvePointTypeCardQuota",
+      "cfg": {
+        "active": {
+          "normal": true
+        },
+        "cardQuota": "half"
+      },
+      "expectId": "pd_104_quota_string"
+    },
+    {
+      "op": "resolvePointTypeCardQuota",
+      "cfg": {
+        "active": {
+          "normal": true
+        },
+        "cardQuota": {}
+      },
+      "expectId": "pd_105_quota_empty"
+    },
+    {
+      "op": "resolvePointTypeCardQuota",
+      "cfg": {
+        "active": {
+          "normal": true
+        },
+        "cardQuota": {
+          "nope": 0.5
+        }
+      },
+      "expectId": "pd_106_quota_unknown_type"
+    },
+    {
+      "op": "resolvePointTypeCardQuota",
+      "cfg": {
+        "active": {
+          "normal": true
+        },
+        "cardQuota": {
+          "high_hold_retail": 0
+        }
+      },
+      "expectId": "pd_107_quota_zero"
+    },
+    {
+      "op": "resolvePointTypeCardQuota",
+      "cfg": {
+        "active": {
+          "normal": true
+        },
+        "cardQuota": {
+          "high_hold_retail": -0.5
+        }
+      },
+      "expectId": "pd_108_quota_negative"
+    },
+    {
+      "op": "resolvePointTypeCardQuota",
+      "cfg": {
+        "active": {
+          "normal": true
+        },
+        "cardQuota": {
+          "high_hold_retail": 1.5
+        }
+      },
+      "expectId": "pd_109_quota_gt_1"
+    },
+    {
+      "op": "resolvePointTypeCardQuota",
+      "cfg": {
+        "active": {
+          "normal": true
+        },
+        "cardQuota": {
+          "high_hold_retail": {
+            "$jsNumber": "NaN"
+          }
+        }
+      },
+      "expectId": "pd_110_quota_nan"
+    },
+    {
+      "op": "resolvePointTypeCardQuota",
+      "cfg": {
+        "active": {
+          "normal": true
+        },
+        "cardQuota": {
+          "high_hold_retail": "0.5"
+        }
+      },
+      "expectId": "pd_111_quota_string_num"
+    },
+    {
+      "op": "resolvePointTypeCardQuota",
+      "cfg": {
+        "active": {
+          "normal": true
+        },
+        "cardQuota": {
+          "high_hold_retail": {
+            "$jsNumber": "Infinity"
+          }
+        }
+      },
+      "expectId": "pd_112_quota_infinity"
+    },
+    {
+      "op": "resolvePointTypeCardQuota",
+      "cfg": {
+        "active": {
+          "normal": true
+        },
+        "cardQuota": {
+          "high_hold_retail": 0.5,
+          "mm_early_organic_momentum": 1
+        }
+      },
+      "expectId": "pd_113_quota_valid"
+    }
+  ],
+  "expect": {
+    "pd_001_valid_empty": {},
+    "pd_002_valid_famous_skip": {
+      "famousHold": "skip"
+    },
+    "pd_003_valid_active_explicit": {
+      "famousHold": "active",
+      "recoveryHold": "active"
+    },
+    "pd_004_valid_spike_active": {
+      "spikeExempt": "active"
+    },
+    "pd_005_valid_spike_skip": {
+      "spikeExempt": "skip"
+    },
+    "pd_006_valid_stall_skip": {
+      "stallQuietHold": "skip"
+    },
+    "pd_007_valid_stall_empty_obj": {
+      "stallQuietHold": {}
+    },
+    "pd_008_valid_stall_full": {
+      "stallQuietHold": {
+        "lowActBnb30s": 0,
+        "maxDrawdownPct": 0,
+        "mode": "extend",
+        "extendIdleSec": 1
+      }
+    },
+    "pd_009_valid_activity_skip": {
+      "activityHold": "skip"
+    },
+    "pd_010_valid_activity_empty": {
+      "activityHold": {}
+    },
+    "pd_011_valid_activity_full": {
+      "activityHold": {
+        "minActBnb30s": 0.5,
+        "maxLossPct": 5
+      }
+    },
+    "pd_012_invalid_null": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 test policy 须为对象 {维度: 值}，实际 null"
+      }
+    },
+    "pd_013_invalid_undefined": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 test policy 须为对象 {维度: 值}，实际 undefined"
+      }
+    },
+    "pd_014_invalid_array": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 test policy 须为对象 {维度: 值}，实际 []"
+      }
+    },
+    "pd_015_invalid_string": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 test policy 须为对象 {维度: 值}，实际 \"x\""
+      }
+    },
+    "pd_016_invalid_number": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 test policy 须为对象 {维度: 值}，实际 42"
+      }
+    },
+    "pd_017_invalid_unknown_dim": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 test policy 携带未知维度 foo"
+      }
+    },
+    "pd_018_invalid_famous_off": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 test policy.famousHold 非法值 \"off\"（可用：skip/active）"
+      }
+    },
+    "pd_019_invalid_famous_number": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 test policy.famousHold 非法值 \"1\"（可用：skip/active）"
+      }
+    },
+    "pd_020_invalid_famous_bool": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 test policy.famousHold 非法值 \"true\"（可用：skip/active）"
+      }
+    },
+    "pd_021_invalid_activity_active": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 test policy.activityHold 非法：须为 {minActBnb30s>0?, maxLossPct>0且<100?} 或 'skip'，实际 \"active\""
+      }
+    },
+    "pd_022_invalid_activity_array": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 test policy.activityHold 非法：须为 {minActBnb30s>0?, maxLossPct>0且<100?} 或 'skip'，实际 []"
+      }
+    },
+    "pd_023_invalid_activity_zero": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 test policy.activityHold 非法：须为 {minActBnb30s>0?, maxLossPct>0且<100?} 或 'skip'，实际 {\"minActBnb30s\":0}"
+      }
+    },
+    "pd_024_invalid_activity_neg": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 test policy.activityHold 非法：须为 {minActBnb30s>0?, maxLossPct>0且<100?} 或 'skip'，实际 {\"minActBnb30s\":-1}"
+      }
+    },
+    "pd_025_invalid_activity_maxloss_100": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 test policy.activityHold 非法：须为 {minActBnb30s>0?, maxLossPct>0且<100?} 或 'skip'，实际 {\"maxLossPct\":100}"
+      }
+    },
+    "pd_026_invalid_activity_maxloss_0": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 test policy.activityHold 非法：须为 {minActBnb30s>0?, maxLossPct>0且<100?} 或 'skip'，实际 {\"maxLossPct\":0}"
+      }
+    },
+    "pd_027_invalid_activity_string_num": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 test policy.activityHold 非法：须为 {minActBnb30s>0?, maxLossPct>0且<100?} 或 'skip'，实际 {\"maxLossPct\":\"10\"}"
+      }
+    },
+    "pd_028_invalid_activity_inf": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 test policy.activityHold 非法：须为 {minActBnb30s>0?, maxLossPct>0且<100?} 或 'skip'，实际 {\"minActBnb30s\":null}"
+      }
+    },
+    "pd_029_invalid_activity_unknown_key": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 test policy.activityHold 非法：须为 {minActBnb30s>0?, maxLossPct>0且<100?} 或 'skip'，实际 {\"foo\":1}"
+      }
+    },
+    "pd_030_invalid_activity_null": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 test policy.activityHold 非法：须为 {minActBnb30s>0?, maxLossPct>0且<100?} 或 'skip'，实际 null"
+      }
+    },
+    "pd_031_invalid_stall_active": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 test policy.stallQuietHold 非法：须为 {lowActBnb30s?, maxDrawdownPct?, mode?, extendIdleSec?} 或 'skip'，实际 \"active\""
+      }
+    },
+    "pd_032_invalid_stall_array": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 test policy.stallQuietHold 非法：须为 {lowActBnb30s?, maxDrawdownPct?, mode?, extendIdleSec?} 或 'skip'，实际 []"
+      }
+    },
+    "pd_033_invalid_stall_mode": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 test policy.stallQuietHold.mode 非法值 \"hold\"（可用：filter/extend）"
+      }
+    },
+    "pd_034_invalid_stall_lowact_neg": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 test policy.stallQuietHold.lowActBnb30s 非法值 -1（须有限数 ≥0）"
+      }
+    },
+    "pd_035_invalid_stall_drawdown_neg": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 test policy.stallQuietHold.maxDrawdownPct 非法值 -0.1（须有限数 ≥0）"
+      }
+    },
+    "pd_036_invalid_stall_extend_0": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 test policy.stallQuietHold.extendIdleSec 非法值 0（须有限数 >0）"
+      }
+    },
+    "pd_037_invalid_stall_unknown_key": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 test policy.stallQuietHold 携带未知键 \"foo\"（仅支持 lowActBnb30s/maxDrawdownPct/mode/extendIdleSec）"
+      }
+    },
+    "pd_038_invalid_stall_null": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 类型 test policy.stallQuietHold 非法：须为 {lowActBnb30s?, maxDrawdownPct?, mode?, extendIdleSec?} 或 'skip'，实际 null"
+      }
+    },
+    "pd_039_invalid_where_custom": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 实验 config.sellPointTypes.policy.x 携带未知维度 foo"
+      }
+    },
+    "pd_040_sell_override_undefined": null,
+    "pd_041_sell_override_null": null,
+    "pd_042_sell_override_array": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 实验 config.sellPointTypes 须为对象 {active: {类型 id: 布尔}, policy: {类型 id 或 *: {维度: 值}}}"
+      }
+    },
+    "pd_043_sell_override_unknown_top": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 实验 config.sellPointTypes 携带未知键 foo（仅支持 active/policy）"
+      }
+    },
+    "pd_044_sell_override_empty_active": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 实验 config.sellPointTypes.active 为空（无覆盖请删除该段）"
+      }
+    },
+    "pd_045_sell_override_unknown_id": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 实验 config.sellPointTypes.active 未知类型 \"nope\"（可用：market_maker_loss/mega_cap/ultra_cap/high_cap/mid_cap/low_cap/normal）"
+      }
+    },
+    "pd_046_sell_override_old_big_profit": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 实验 config.sellPointTypes.active 未知类型 \"big_profit\"（可用：market_maker_loss/mega_cap/ultra_cap/high_cap/mid_cap/low_cap/normal）"
+      }
+    },
+    "pd_047_sell_override_nonbool": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 实验 config.sellPointTypes.active.mid_cap 须为布尔，实际 1"
+      }
+    },
+    "pd_048_sell_override_normal_false": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] normal 兜底类型不可停用——未命中任何类型的卖出信号恒走 normal，停用只会丢分类留痕（要停的是各类型时 normal 恒保留）"
+      }
+    },
+    "pd_049_sell_override_valid_mid_false": {
+      "mid_cap": false
+    },
+    "pd_050_sell_override_policy_only_null": null,
+    "pd_051_sell_override_empty_active_with_policy_null": null,
+    "pd_052_sell_override_active_null_with_policy_null": null,
+    "pd_053_sell_override_active_null_no_policy": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 实验 config.sellPointTypes 为空（无覆盖请删除该段）"
+      }
+    },
+    "pd_054_sell_override_active_array": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 实验 config.sellPointTypes.active 须为对象 {类型 id: 布尔}"
+      }
+    },
+    "pd_055_sell_override_active_string": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 实验 config.sellPointTypes.active 须为对象 {类型 id: 布尔}"
+      }
+    },
+    "pd_056_sell_override_active_valid_plus_unknown_key": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 实验 config.sellPointTypes 携带未知键 foo（仅支持 active/policy）"
+      }
+    },
+    "pd_057_sell_override_policy_not_validated_here": null,
+    "pd_058_sell_policy_override_undefined": null,
+    "pd_059_sell_policy_override_null": null,
+    "pd_060_sell_policy_override_array": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 实验 config.sellPointTypes.policy 须为对象 {类型 id 或 *: {维度: 值}}"
+      }
+    },
+    "pd_061_sell_policy_override_empty": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 实验 config.sellPointTypes.policy 为空（无覆盖请删除该键）"
+      }
+    },
+    "pd_062_sell_policy_override_unknown_id": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 实验 config.sellPointTypes.policy 未知类型或通配 \"big_profit\"（可用：*/market_maker_loss/mega_cap/ultra_cap/high_cap/mid_cap/low_cap/normal）"
+      }
+    },
+    "pd_063_sell_policy_override_empty_entry": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 实验 config.sellPointTypes.policy.mid_cap 为空对象（无覆盖请删除该键）"
+      }
+    },
+    "pd_064_sell_policy_override_unknown_dim": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 实验 config.sellPointTypes.policy.* 携带未知维度 nope"
+      }
+    },
+    "pd_065_sell_policy_override_bad_value": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 实验 config.sellPointTypes.policy.*.famousHold 非法值 \"off\"（可用：skip/active）"
+      }
+    },
+    "pd_066_sell_policy_override_stall_mode": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 实验 config.sellPointTypes.policy.*.stallQuietHold.mode 非法值 \"hold\"（可用：filter/extend）"
+      }
+    },
+    "pd_067_sell_policy_override_stall_neg": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 实验 config.sellPointTypes.policy.*.stallQuietHold.lowActBnb30s 非法值 -1（须有限数 ≥0）"
+      }
+    },
+    "pd_068_sell_policy_override_stall_extend_0": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 实验 config.sellPointTypes.policy.*.stallQuietHold.extendIdleSec 非法值 0（须有限数 >0）"
+      }
+    },
+    "pd_069_sell_policy_override_stall_unknown_key": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 实验 config.sellPointTypes.policy.*.stallQuietHold 携带未知键 \"foo\"（仅支持 lowActBnb30s/maxDrawdownPct/mode/extendIdleSec）"
+      }
+    },
+    "pd_070_sell_policy_override_strongdowntrend_obj": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 实验 config.sellPointTypes.policy.high_cap 携带未知维度 strongDowntrend"
+      }
+    },
+    "pd_071_sell_policy_override_strongdowntrend_skip": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 实验 config.sellPointTypes.policy.mid_cap 携带未知维度 strongDowntrend"
+      }
+    },
+    "pd_072_sell_policy_override_stall_active": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 实验 config.sellPointTypes.policy.*.stallQuietHold 非法：须为 {lowActBnb30s?, maxDrawdownPct?, mode?, extendIdleSec?} 或 'skip'，实际 \"active\""
+      }
+    },
+    "pd_073_sell_policy_override_activity_active": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 实验 config.sellPointTypes.policy.*.activityHold 非法：须为 {minActBnb30s>0?, maxLossPct>0且<100?} 或 'skip'，实际 \"active\""
+      }
+    },
+    "pd_074_sell_policy_override_activity_maxloss_100": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 实验 config.sellPointTypes.policy.*.activityHold 非法：须为 {minActBnb30s>0?, maxLossPct>0且<100?} 或 'skip'，实际 {\"maxLossPct\":100}"
+      }
+    },
+    "pd_075_sell_policy_override_activity_maxloss_0": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 实验 config.sellPointTypes.policy.*.activityHold 非法：须为 {minActBnb30s>0?, maxLossPct>0且<100?} 或 'skip'，实际 {\"maxLossPct\":0}"
+      }
+    },
+    "pd_076_sell_policy_override_activity_min_0": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 实验 config.sellPointTypes.policy.*.activityHold 非法：须为 {minActBnb30s>0?, maxLossPct>0且<100?} 或 'skip'，实际 {\"minActBnb30s\":0}"
+      }
+    },
+    "pd_077_sell_policy_override_activity_string": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 实验 config.sellPointTypes.policy.*.activityHold 非法：须为 {minActBnb30s>0?, maxLossPct>0且<100?} 或 'skip'，实际 {\"maxLossPct\":\"10\"}"
+      }
+    },
+    "pd_078_sell_policy_override_activity_unknown_key": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 实验 config.sellPointTypes.policy.*.activityHold 非法：须为 {minActBnb30s>0?, maxLossPct>0且<100?} 或 'skip'，实际 {\"foo\":1}"
+      }
+    },
+    "pd_079_sell_policy_override_spike_on": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 实验 config.sellPointTypes.policy.*.spikeExempt 非法值 \"on\"（可用：skip/active）"
+      }
+    },
+    "pd_080_sell_policy_override_spike_bool": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[sellPointType] 实验 config.sellPointTypes.policy.*.spikeExempt 非法值 \"true\"（可用：skip/active）"
+      }
+    },
+    "pd_081_sell_policy_override_valid_mixed": {
+      "*": {
+        "stallQuietHold": "skip"
+      },
+      "mid_cap": {
+        "activityHold": {
+          "minActBnb30s": 0.6
+        }
+      }
+    },
+    "pd_082_sell_policy_override_valid_activity_empty_skip": {
+      "*": {
+        "activityHold": {}
+      },
+      "low_cap": {
+        "activityHold": "skip"
+      }
+    },
+    "pd_083_sell_policy_override_valid_spike_active": {
+      "*": {
+        "spikeExempt": "active"
+      }
+    },
+    "pd_084_sell_policy_override_valid_spike_skip": {
+      "*": {
+        "spikeExempt": "skip"
+      }
+    },
+    "pd_085_point_override_undefined": null,
+    "pd_086_point_override_null": null,
+    "pd_087_point_override_array": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 实验 config.pointTypes 须为对象 {active: {类型 id: 布尔}, cardQuota?: {类型 id: 比例}}"
+      }
+    },
+    "pd_088_point_override_empty": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 实验 config.pointTypes.active 须为对象 {类型 id: 布尔}"
+      }
+    },
+    "pd_089_point_override_active_null": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 实验 config.pointTypes.active 须为对象 {类型 id: 布尔}"
+      }
+    },
+    "pd_090_point_override_active_empty": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 实验 config.pointTypes.active 为空（无覆盖请删除该段）"
+      }
+    },
+    "pd_091_point_override_unknown_id": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 实验 config.pointTypes.active 未知类型 \"nope\"（可用：downtrend_recovery_reentry/stall_recovery_reentry/famous_holder_cold_pit/strongbacker_solo_dance/suspected_weak_zhuang/smart_money_trend_climb/steady_trend_climb/market_maker_rhythm_pit/market_maker_low_pit/mm_early_organic_momentum/high_momentum_cool_turnover/mm_early_organic_absorption/market_maker_regular_pit/mm_early_sellpoint_block/mm_early_sellpoint_famous/mm_early_sellpoint_peakcap/mm_early_sellpoint_effective_buy/mm_early_absorption_rebound/mm_early_sellpoint/mm_early_confirm/late_pit_shakeout_reclaim/market_maker_late_pit/unfired_low_activity/quiet_hold_low_turnover/high_hold_retail/epr_absorption/early_pullback_hold_refined/early_sell_absorption_rebound/normal）"
+      }
+    },
+    "pd_092_point_override_nonbool": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 实验 config.pointTypes.active.normal 须为布尔，实际 1"
+      }
+    },
+    "pd_093_point_override_normal_false": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] normal 兜底类型不可停用——未命中任何类型的信号恒走 normal 全门语义，停用只会丢分类留痕（要停的是各类型时 normal 恒保留）"
+      }
+    },
+    "pd_094_point_override_unknown_top_key": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 实验 config.pointTypes 携带未知键 foo（仅支持 active / cardQuota）"
+      }
+    },
+    "pd_095_point_override_cardquota_only_rejected": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 实验 config.pointTypes.active 须为对象 {类型 id: 布尔}"
+      }
+    },
+    "pd_096_point_override_valid_active_only": {
+      "normal": true
+    },
+    "pd_097_point_override_valid_with_quota": {
+      "normal": true,
+      "high_hold_retail": true
+    },
+    "pd_098_point_override_bad_quota_rejected": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 实验 config.pointTypes.cardQuota.high_hold_retail 须为 (0,1] 的数（1=全额，0.5=半额；不激活请用 active:false），实际 0"
+      }
+    },
+    "pd_099_quota_undefined": null,
+    "pd_100_quota_null": null,
+    "pd_101_quota_no_field_null": null,
+    "pd_102_quota_array_cfg": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 实验 config.pointTypes 须为对象 {active: {...}, cardQuota?: {类型 id: 比例}}"
+      }
+    },
+    "pd_103_quota_not_object": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 实验 config.pointTypes.cardQuota 须为对象 {类型 id: 比例(0,1]}"
+      }
+    },
+    "pd_104_quota_string": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 实验 config.pointTypes.cardQuota 须为对象 {类型 id: 比例(0,1]}"
+      }
+    },
+    "pd_105_quota_empty": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 实验 config.pointTypes.cardQuota 为空（无覆盖请删除该键）"
+      }
+    },
+    "pd_106_quota_unknown_type": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 实验 config.pointTypes.cardQuota 未知类型 \"nope\"（可用：downtrend_recovery_reentry/stall_recovery_reentry/famous_holder_cold_pit/strongbacker_solo_dance/suspected_weak_zhuang/smart_money_trend_climb/steady_trend_climb/market_maker_rhythm_pit/market_maker_low_pit/mm_early_organic_momentum/high_momentum_cool_turnover/mm_early_organic_absorption/market_maker_regular_pit/mm_early_sellpoint_block/mm_early_sellpoint_famous/mm_early_sellpoint_peakcap/mm_early_sellpoint_effective_buy/mm_early_absorption_rebound/mm_early_sellpoint/mm_early_confirm/late_pit_shakeout_reclaim/market_maker_late_pit/unfired_low_activity/quiet_hold_low_turnover/high_hold_retail/epr_absorption/early_pullback_hold_refined/early_sell_absorption_rebound/normal）"
+      }
+    },
+    "pd_107_quota_zero": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 实验 config.pointTypes.cardQuota.high_hold_retail 须为 (0,1] 的数（1=全额，0.5=半额；不激活请用 active:false），实际 0"
+      }
+    },
+    "pd_108_quota_negative": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 实验 config.pointTypes.cardQuota.high_hold_retail 须为 (0,1] 的数（1=全额，0.5=半额；不激活请用 active:false），实际 -0.5"
+      }
+    },
+    "pd_109_quota_gt_1": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 实验 config.pointTypes.cardQuota.high_hold_retail 须为 (0,1] 的数（1=全额，0.5=半额；不激活请用 active:false），实际 1.5"
+      }
+    },
+    "pd_110_quota_nan": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 实验 config.pointTypes.cardQuota.high_hold_retail 须为 (0,1] 的数（1=全额，0.5=半额；不激活请用 active:false），实际 null"
+      }
+    },
+    "pd_111_quota_string_num": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 实验 config.pointTypes.cardQuota.high_hold_retail 须为 (0,1] 的数（1=全额，0.5=半额；不激活请用 active:false），实际 \"0.5\""
+      }
+    },
+    "pd_112_quota_infinity": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[pointType] 实验 config.pointTypes.cardQuota.high_hold_retail 须为 (0,1] 的数（1=全额，0.5=半额；不激活请用 active:false），实际 null"
+      }
+    },
+    "pd_113_quota_valid": {
+      "high_hold_retail": 0.5,
+      "mm_early_organic_momentum": 1
+    }
+  },
+  "fixtureSha256": "cd58cb5f7d14637ce5cdebe1e4ca76c9eac958a8e861d3b0670835c43d5dfccc"
+}
