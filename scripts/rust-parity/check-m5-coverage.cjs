@@ -325,7 +325,8 @@ for (const sec of sections) {
     };
     unionCoverageOut[sec] = { universe: u.length, covered: all.length, missing: allMissing };
     diff[sec] = allMissing;
-    if (allMissing.length > 0) pass = false;
+    // Engine fixtures alone must cover the universe (union with M1/M3 cannot mask an engine gap).
+    if (allMissing.length > 0 || engMissing.length > 0) pass = false;
 }
 
 const GENERATOR = 'scripts/rust-parity/check-m5-coverage.cjs';

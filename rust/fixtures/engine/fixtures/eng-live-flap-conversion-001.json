@@ -1,0 +1,381 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-live-flap-conversion-001",
+  "description": "Flap NativeToQuoteSwapNotSupported (0x6a855977) nested revert error candidate matrix (real JS FlapPortalTrader._isNativeToQuoteSwapNotSupported)",
+  "sourceTest": "traders-live §8.4 flap_conversion; _test_flap_quote_conversion A; T425",
+  "kind": "module_contract",
+  "areas": [
+    "module_contract",
+    "live",
+    "flap_conversion"
+  ],
+  "oracle": "js",
+  "input": {
+    "module_calls": [
+      {
+        "id": "f01_string_selector",
+        "target": "traders.flap_native_quote_error",
+        "args": {
+          "error": "0x6a855977"
+        }
+      },
+      {
+        "id": "f02_data_exact",
+        "target": "traders.flap_native_quote_error",
+        "args": {
+          "error": {
+            "data": "0x6a855977"
+          }
+        }
+      },
+      {
+        "id": "f03_data_uppercase",
+        "target": "traders.flap_native_quote_error",
+        "args": {
+          "error": {
+            "data": "0X6A855977"
+          }
+        }
+      },
+      {
+        "id": "f04_nested_error_data",
+        "target": "traders.flap_native_quote_error",
+        "args": {
+          "error": {
+            "error": {
+              "data": "0x6a855977"
+            }
+          }
+        }
+      },
+      {
+        "id": "f05_info_error_data",
+        "target": "traders.flap_native_quote_error",
+        "args": {
+          "error": {
+            "info": {
+              "error": {
+                "data": "0x6a855977"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "f06_revert_object_data",
+        "target": "traders.flap_native_quote_error",
+        "args": {
+          "error": {
+            "revert": {
+              "data": "0x6a855977"
+            }
+          }
+        }
+      },
+      {
+        "id": "f07_revert_string",
+        "target": "traders.flap_native_quote_error",
+        "args": {
+          "error": {
+            "revert": "0x6a855977"
+          }
+        }
+      },
+      {
+        "id": "f08_message_contains_selector",
+        "target": "traders.flap_native_quote_error",
+        "args": {
+          "error": {
+            "message": "execution reverted data=\"0x6a855977\""
+          }
+        }
+      },
+      {
+        "id": "f09_message_without_0x_false",
+        "target": "traders.flap_native_quote_error",
+        "args": {
+          "error": {
+            "message": "revert 6a855977"
+          }
+        }
+      },
+      {
+        "id": "f10_other_selector_false",
+        "target": "traders.flap_native_quote_error",
+        "args": {
+          "error": {
+            "data": "0xdeadbeef",
+            "message": "execution reverted"
+          }
+        }
+      },
+      {
+        "id": "f11_null_false",
+        "target": "traders.flap_native_quote_error",
+        "args": {
+          "error": null
+        }
+      },
+      {
+        "id": "f12_number_false",
+        "target": "traders.flap_native_quote_error",
+        "args": {
+          "error": 123
+        }
+      },
+      {
+        "id": "f13_non_string_data_false",
+        "target": "traders.flap_native_quote_error",
+        "args": {
+          "error": {
+            "data": 123,
+            "message": "reverted"
+          }
+        }
+      },
+      {
+        "id": "f14_dead_data_message_selector_true",
+        "target": "traders.flap_native_quote_error",
+        "args": {
+          "error": {
+            "data": "0xdeadbeef",
+            "message": "0x6a855977"
+          }
+        }
+      },
+      {
+        "id": "f15_nested_info_missing_false",
+        "target": "traders.flap_native_quote_error",
+        "args": {
+          "error": {
+            "info": {
+              "error": {}
+            },
+            "message": "execution reverted"
+          }
+        }
+      }
+    ]
+  },
+  "script": [
+    {
+      "op": "module_call",
+      "id": "f01_string_selector",
+      "target": "traders.flap_native_quote_error",
+      "args": {
+        "error": "0x6a855977"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "f02_data_exact",
+      "target": "traders.flap_native_quote_error",
+      "args": {
+        "error": {
+          "data": "0x6a855977"
+        }
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "f03_data_uppercase",
+      "target": "traders.flap_native_quote_error",
+      "args": {
+        "error": {
+          "data": "0X6A855977"
+        }
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "f04_nested_error_data",
+      "target": "traders.flap_native_quote_error",
+      "args": {
+        "error": {
+          "error": {
+            "data": "0x6a855977"
+          }
+        }
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "f05_info_error_data",
+      "target": "traders.flap_native_quote_error",
+      "args": {
+        "error": {
+          "info": {
+            "error": {
+              "data": "0x6a855977"
+            }
+          }
+        }
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "f06_revert_object_data",
+      "target": "traders.flap_native_quote_error",
+      "args": {
+        "error": {
+          "revert": {
+            "data": "0x6a855977"
+          }
+        }
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "f07_revert_string",
+      "target": "traders.flap_native_quote_error",
+      "args": {
+        "error": {
+          "revert": "0x6a855977"
+        }
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "f08_message_contains_selector",
+      "target": "traders.flap_native_quote_error",
+      "args": {
+        "error": {
+          "message": "execution reverted data=\"0x6a855977\""
+        }
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "f09_message_without_0x_false",
+      "target": "traders.flap_native_quote_error",
+      "args": {
+        "error": {
+          "message": "revert 6a855977"
+        }
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "f10_other_selector_false",
+      "target": "traders.flap_native_quote_error",
+      "args": {
+        "error": {
+          "data": "0xdeadbeef",
+          "message": "execution reverted"
+        }
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "f11_null_false",
+      "target": "traders.flap_native_quote_error",
+      "args": {
+        "error": null
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "f12_number_false",
+      "target": "traders.flap_native_quote_error",
+      "args": {
+        "error": 123
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "f13_non_string_data_false",
+      "target": "traders.flap_native_quote_error",
+      "args": {
+        "error": {
+          "data": 123,
+          "message": "reverted"
+        }
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "f14_dead_data_message_selector_true",
+      "target": "traders.flap_native_quote_error",
+      "args": {
+        "error": {
+          "data": "0xdeadbeef",
+          "message": "0x6a855977"
+        }
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "f15_nested_info_missing_false",
+      "target": "traders.flap_native_quote_error",
+      "args": {
+        "error": {
+          "info": {
+            "error": {}
+          },
+          "message": "execution reverted"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "f01_string_selector": {
+        "hit": true
+      },
+      "f02_data_exact": {
+        "hit": true
+      },
+      "f03_data_uppercase": {
+        "hit": true
+      },
+      "f04_nested_error_data": {
+        "hit": true
+      },
+      "f05_info_error_data": {
+        "hit": true
+      },
+      "f06_revert_object_data": {
+        "hit": true
+      },
+      "f07_revert_string": {
+        "hit": true
+      },
+      "f08_message_contains_selector": {
+        "hit": true
+      },
+      "f09_message_without_0x_false": {
+        "hit": false
+      },
+      "f10_other_selector_false": {
+        "hit": false
+      },
+      "f11_null_false": {
+        "hit": false
+      },
+      "f12_number_false": {
+        "hit": false
+      },
+      "f13_non_string_data_false": {
+        "hit": false
+      },
+      "f14_dead_data_message_selector_true": {
+        "hit": true
+      },
+      "f15_nested_info_missing_false": {
+        "hit": false
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "module-contract",
+    "live",
+    "flap-conversion"
+  ]
+}

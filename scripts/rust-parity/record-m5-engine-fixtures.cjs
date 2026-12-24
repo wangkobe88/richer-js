@@ -1618,6 +1618,1784 @@ async function genLiveDustCloseFixtures() {
     return out;
 }
 
+
+
+// ───────────────────────────── telegram / event / nonce recovery module fixtures ─────────────────────────────
+
+function withEnvVars(env, fn) {
+    const keys = ['TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID', 'ENCRYPTION_KEY', 'WEB_BASE_URL'];
+    const saved = {};
+    for (const k of keys) saved[k] = process.env[k];
+    for (const k of keys) delete process.env[k];
+    for (const [k, v] of Object.entries(env || {})) process.env[k] = v;
+    try {
+        return fn();
+    } finally {
+        for (const k of keys) {
+            if (saved[k] === undefined) delete process.env[k];
+            else process.env[k] = saved[k];
+        }
+    }
+}
+
+async function genTelegramEventFixtures() {
+    const TelegramNotifier = require(path.join(ROOT, 'src/services/TelegramNotifier.js'));
+    const ExperimentEventService = require(path.join(ROOT, 'src/web/services/ExperimentEventService.js'));
+    const out = [];
+
+    // 1) Telegram scenario: disabled v.s. enabled, payload, retry backoff, errors, testConnection
+    {
+        const scenarios = [
+            {
+                id: 'c1',
+                config: { enabled: 'true' },
+                env: { TELEGRAM_BOT_TOKEN: 'TOK', TELEGRAM_CHAT_ID: 'CHAT' },
+                responses: [],
+                operations: [{ op: 'send', message: 'hi' }],
+            },
+            {
+                id: 'c2',
+                config: { enabled: true },
+                env: { TELEGRAM_BOT_TOKEN: 'TOK', TELEGRAM_CHAT_ID: 'CHAT' },
+                responses: [
+                    { status: 200, status_text: 'OK', body: '{"ok":true,"result":{"message_id":1}}' },
+                    { status: 500, status_text: 'Internal', body: '{"description":"bad"}' },
+                    { status: 200, status_text: 'OK', body: '{"ok":true,"result":7}' },
+                    { status: 400, status_text: 'Bad Request', body: '{"description":"chat not found"}' },
+                    { status: 200, status_text: 'OK', body: '{"ok":false}' },
+                ],
+                operations: [
+                    { op: 'send', message: 'hello' },
+                    { op: 'sendWithRetry', message: 'm', maxRetries: 3 },
+                    { op: 'send', message: 'x' },
+                    { op: 'send', message: 'x2' },
+                ],
+            },
+            {
+                id: 'c2b',
+                config: { enabled: true },
+                env: { TELEGRAM_BOT_TOKEN: 'TOK', TELEGRAM_CHAT_ID: 'CHAT' },
+                responses: [
+                    { status: 200, status_text: 'OK', body: '{"ok":true,"result":true}' },
+                ],
+                operations: [{ op: 'testConnection' }],
+            },
+            {
+                id: 'c3',
+                config: { enabled: true },
+                env: {},
+                responses: [],
+                operations: [{ op: 'send', message: 'hi' }],
+            },
+            {
+                id: 'c4',
+                config: { enabled: true },
+                env: { TELEGRAM_BOT_TOKEN: 'TOK', TELEGRAM_CHAT_ID: 'CHAT' },
+                responses: [
+                    { throw: 'net1' },
+                    { status: 500, status_text: 'Internal', body: '{"description":"bad"}' },
+                    { throw: 'net2' },
+                ],
+                operations: [{ op: 'sendWithRetry', message: 'm', maxRetries: 3 }],
+            },
+        ];
+        const calls = [];
+        for (const sc of scenarios) {
+            const expected = await withFrozenDate(T0, async () => {
+                const realWarn = console.warn;
+                const realLog = console.log;
+                const realErr = console.error;
+                const warns = [];
+                console.warn = (...a) => warns.push(a.join(' '));
+                console.log = () => {};
+                console.error = () => {};
+                const queue = sc.responses.map((r) => ({ ...r }));
+                const requests = [];
+                const realFetch = global.fetch;
+                global.fetch = async (url, init) => {
+                    requests.push({ url, payload: JSON.parse(init.body) });
+                    const r = queue.shift() || { status: 200, status_text: 'OK', body: '{"ok":true,"result":{"message_id":1}}' };
+                    if (r.throw) throw new Error(r.throw);
+                    return {
+                        ok: r.status >= 200 && r.status < 300,
+                        status: r.status,
+                        statusText: r.status_text,
+                        json: async () => JSON.parse(r.body),
+                    };
+                };
+                try {
+                    const res = withEnvVars(sc.env, () => {
+                        const n = new TelegramNotifier(sc.config || {});
+                        const sleeps = [];
+                        n.sleep = async (ms) => { sleeps.push(ms); };
+                        return { n, sleeps };
+                    });
+                    const { n, sleeps } = res;
+                    const ops = [];
+                    const opsRes = await (async () => {
+                        const arr = [];
+                        for (const op of sc.operations) {
+                            const before = sleeps.length;
+                            let r;
+                            if (op.op === 'send') {
+                                try { r = { ok: true, value: await n.sendMessage(op.message) }; }
+                                catch (e) { r = { ok: false, error: e.message }; }
+                            } else if (op.op === 'sendWithRetry') {
+                                try { r = { ok: true, value: await n.sendWithRetry(op.message, op.maxRetries) }; }
+                                catch (e) { r = { ok: false, error: e.message }; }
+                            } else if (op.op === 'testConnection') {
+                                try { r = { ok: true, value: await n.testConnection() }; }
+                                catch (e) { r = { ok: false, error: e.message }; }
+                            } else {
+                                r = { ok: false, error: `unsupported telegram op ${op.op}` };
+                            }
+                            r.sleeps = sleeps.slice(before);
+                            arr.push(r);
+                        }
+                        return arr;
+                    })();
+                    return {
+                        enabled: n.enabled,
+                        apiUrl: n.apiUrl,
+                        warnedNoCreds: n._warnedNoCreds === true,
+                        warns,
+                        ops: opsRes,
+                        requests,
+                    };
+                } finally {
+                    global.fetch = realFetch;
+                    console.warn = realWarn;
+                    console.log = realLog;
+                    console.error = realErr;
+                }
+            });
+            calls.push({
+                id: sc.id,
+                target: 'support.telegram.scenario',
+                args: { config: sc.config, env: sc.env, responses: sc.responses, operations: sc.operations },
+                expected,
+            });
+        }
+        out.push(moduleFixture({
+            id: 'eng-live-telegram-events-001',
+            description: 'TelegramNotifier constructor/sendMessage/sendWithRetry backoff/testConnection (real JS, stub fetch; zero network)',
+            target: 'support.telegram.scenario',
+            calls,
+            tags: ['module-contract', 'live', 'telegram'],
+            sourceTest: 'traders-live §4.10.4; m5_traders_support telegram_notifier_contract',
+        }));
+    }
+
+    // 2) Telegram utils (pure formatting/url helpers)
+    {
+        const n = new TelegramNotifier({});
+        const gmgn = [
+            { token: '0xabc', chain: 'ethereum' },
+            { token: '0xabc', chain: '' },
+            { token: '0xabc', chain: 'flap' },
+            { token: '0xabc', chain: 'unknown-chain' },
+        ].map((c) => ({ ...c, expected: n.buildGMGNUrl(c.token, c.chain) }));
+        const shorten = ['0x1111111111111111111111111111111111111111', '0x1234', ''].map((a) => ({ address: a, expected: n.shortenAddress(a) }));
+        const formatNumber = [{ num: 0, md: 2 }, { num: 1500000, md: 2 }, { num: 12.345, md: 2 }, { num: 0.005, md: 2 }, { num: 0.0000005, md: 2 }, { num: 999, md: 2 }, { num: null, md: 2 }]
+            .map(({ num, md }) => ({ num, maxDecimals: md, expected: n.formatNumber(num, md) }));
+        const formatPercent = [12.34, -1.25, 0, null].map((v) => ({ value: v, expected: n.formatPercent(v) }));
+        const formatDate = [0, T0, T0 + 123].map((ms) => ({ ms, expected: n.formatDate(new Date(ms)) }));
+        const args = {
+            gmgn: gmgn.map(({ token, chain }) => ({ token, chain })),
+            shorten: shorten.map((x) => x.address),
+            formatNumber: formatNumber.map(({ num, maxDecimals }) => ({ num, maxDecimals })),
+            formatPercent: formatPercent.map(({ value }) => ({ value })),
+            formatDate: formatDate.map(({ ms }) => ({ ms })),
+        };
+        const expected = {
+            gmgn: gmgn.map((x) => ({ value: x.expected })),
+            shorten: shorten.map((x) => ({ value: x.expected })),
+            formatNumber: formatNumber.map((x) => ({ value: x.expected })),
+            formatPercent: formatPercent.map((x) => ({ value: x.expected })),
+            formatDate: formatDate.map((x) => ({ value: x.expected })),
+        };
+        out.push(moduleFixture({
+            id: 'eng-live-telegram-events-002',
+            description: 'TelegramNotifier buildGMGNUrl/shortenAddress/formatNumber/formatPercent/formatDate (real JS; TZ=UTC offset 0)',
+            target: 'support.telegram.utils',
+            calls: [{ id: 'u', args, expected }],
+            tags: ['module-contract', 'live', 'telegram'],
+            sourceTest: 'src/services/TelegramNotifier.js utility methods',
+        }));
+    }
+
+    // 3) ExperimentEventService.createEvent row shape
+    {
+        const buySignal = {
+            experiment_id: 'exp1', token_address: '0xabc', token_symbol: 'TOK',
+            action: 'buy', executed: false, chain: 'bsc', created_at: '2026-12-24T00:00:00Z',
+            metadata: {
+                trendFactors: { fdv: 10, earlyReturn: 5 },
+                regularFactors: { fdv: 20 },
+                execution_reason: '',
+                preBuyCheckResult: { reason: 'r1', checkReason: 'r2' },
+            },
+        };
+        const sellSignal = {
+            experiment_id: 'exp1', token_address: '0xtok', token_symbol: 'T',
+            action: 'sell', executed: false,
+            metadata: {
+                execution_reason: 'why',
+                cards: 'all',
+                trendFactors: {
+                    currentPrice: 2.5, buyPrice: 1.0, highestPrice: 3.0,
+                    drawdownFromHighest: -16.7, profitPercent: 150.0, holdDuration: 60,
+                    fdv: 99, earlyReturn: 7,
+                },
+                regularFactors: {},
+            },
+        };
+        const okSell = {
+            token_address: '0xtok', action: 'sell', executed: true,
+            metadata: { trendFactors: { currentPrice: 2.5 }, execution_reason: 'ignored' },
+        };
+        const minimal = { token_address: '0xmin', action: 'unknown', chain: 'bsc' };
+        const events = [
+            { signal: buySignal, experimentInfo: { id: 'exp1', name: 'Exp One', mode: 'live', blockchain: 'bsc' } },
+            { signal: sellSignal, experimentInfo: { id: 'exp1', mode: 'live', blockchain: 'all' } },
+            { signal: okSell, experimentInfo: { id: 'e2', name: 'N', mode: 'backtest', blockchain: 'eth' } },
+            { signal: minimal, experimentInfo: { id: 'e3', blockchain: 'bsc' } },
+            { signal: buySignal, experimentInfo: null },
+        ];
+        const rows = [];
+        const logs = [];
+        const mockClient = {
+            from(table) {
+                if (table === 'strategy_signals') {
+                    const chain = {
+                        select: () => chain,
+                        eq: () => chain,
+                        lte: async () => ({ count: 4, error: null }),
+                    };
+                    return chain;
+                }
+                if (table === 'experiment_events') {
+                    return {
+                        insert: async (row) => { rows.push(JSON.parse(JSON.stringify(row))); return { error: null }; },
+                    };
+                }
+                throw new Error(`unexpected table ${table}`);
+            },
+        };
+        dbManager.isInitialized = true;
+        dbManager.client = mockClient;
+        dbManager.getClient = () => dbManager.client;
+        const svc = new ExperimentEventService();
+        svc._logger = {
+            error: (module, message, meta) => logs.push({ module, message, error: String((meta && meta.error) || '') }),
+            info: () => {}, warn: () => {},
+        };
+        for (const ev of events) {
+            // `createEvent(signal, experimentInfo)` — null experimentInfo throws inside catch
+            try {
+                await svc.createEvent(ev.signal, ev.experimentInfo);
+            } catch (e) {
+                svc._logger.error('EventService', '创建事件异常', { error: e.message });
+            }
+        }
+        setDbClient({ from(t) { throw new Error(`recorder: unexpected DB access on table ${t}`); } });
+        out.push(moduleFixture({
+            id: 'eng-live-telegram-events-003',
+            description: 'ExperimentEventService.createEvent row shape (buy/sell/minimal/null experimentInfo; real JS + stub db)',
+            target: 'support.event.scenario',
+            calls: [{ id: 'ev', args: { env: {}, buyCount: 4, events }, expected: { rows, logs } }],
+            tags: ['module-contract', 'live', 'telegram', 'event'],
+            sourceTest: 'traders-live §4.10.4; m5_traders_support experiment_event_service_contract',
+        }));
+    }
+
+    return out;
+}
+
+function genNonceRecoveryFixtures() {
+    const BaseTrader = require(path.join(ROOT, 'src/trading-engine/traders/core/BaseTrader'));
+    const proto = BaseTrader.prototype;
+    const messages = [
+        'nonce too low: next nonce 2, tx nonce 1',
+        'nonce has already been used',
+        'replacement transaction underpriced',
+        'incorrect nonce',
+        'gas price too low',
+        'already known',
+        'Already Known',
+        'nonce too low', // exact phrase
+        'tx already known to node',
+        'insufficient funds for gas',
+    ];
+    const calls = messages.map((message, i) => ({
+        id: `c${i + 1}`,
+        target: 'traders.nonce_error_classify',
+        args: { message },
+        expected: {
+            nonce: proto._isNonceError.call({}, { message }),
+            alreadyKnown: proto._isAlreadyKnownError.call({}, { message }),
+        },
+    }));
+    const rawCases = [
+        { info: { payload: { params: ['0xdeadbeef'] } } },
+        { transaction: '0xabcd' },
+        { transaction: { serialized: '0x1234' } },
+        {},
+        { info: { payload: { params: ['not-hex'] } } },
+        { transaction: 'nope', info: { payload: { params: [null] } } },
+    ];
+    for (const err of rawCases) {
+        calls.push({
+            id: `c${calls.length + 1}`,
+            target: 'traders.nonce_error_raw_tx',
+            args: { error: err },
+            expected: { raw: proto._errorRawTx.call({}, err) },
+        });
+    }
+    return [moduleFixture({
+        id: 'eng-live-nonce-recovery-001',
+        description: 'BaseTrader nonce/already-known error classification + raw-tx extraction sources (real JS BaseTrader)',
+        target: null,
+        calls: [],
+        tags: ['module-contract', 'live', 'nonce'],
+        sourceTest: 'traders-live §8.3 item 3; m5_traders_base nonce helpers',
+    })].map(() => {
+        const script = [];
+        const outputs = {};
+        for (const c of calls) {
+            script.push({ op: 'module_call', id: c.id, target: c.target, args: c.args });
+            outputs[c.id] = c.expected;
+        }
+        return fixtureDoc({
+            id: 'eng-live-nonce-recovery-001',
+            description: 'BaseTrader nonce/already-known error classification + raw-tx extraction sources (real JS BaseTrader)',
+            areas: ['live'],
+            tags: ['module-contract', 'live', 'nonce'],
+            kind: 'module_contract',
+            sourceTest: 'traders-live §8.3 item 3; m5_traders_base nonce helpers',
+            input: { module_calls: calls.map((c) => ({ id: c.id, target: c.target, args: c.args })) },
+            script,
+            expect: { exit: 'ok', outputs },
+            coverage: emptyCoverage(),
+        });
+    });
+}
+
+
+// ───────────────────────────── live wallet matrix (real JS engine + fake trader factory) ─────────────────────────────
+
+function encryptDeterministicFixed(key, plain, saltHex, ivHex) {
+    const nodeCrypto = require('crypto');
+    const oldKey = process.env.ENCRYPTION_KEY;
+    process.env.ENCRYPTION_KEY = key;
+    const realRandom = nodeCrypto.randomBytes;
+    const seq = [Buffer.from(saltHex, 'hex'), Buffer.from(ivHex, 'hex')];
+    let i = 0;
+    nodeCrypto.randomBytes = (n) => {
+        const b = seq[i++];
+        if (!b || b.length !== n) throw new Error(`unexpected randomBytes(${n})`);
+        return b;
+    };
+    try {
+        return new CryptoUtils().encrypt(plain);
+    } finally {
+        nodeCrypto.randomBytes = realRandom;
+        if (oldKey === undefined) delete process.env.ENCRYPTION_KEY;
+        else process.env.ENCRYPTION_KEY = oldKey;
+    }
+}
+
+async function withLiveEnv(env, fn) {
+    const keys = ['ANKR_HTTP_RPC_URL', 'ANKR_API_KEY', 'ANKR_WS_URL', 'ENCRYPTION_KEY'];
+    const saved = {};
+    for (const k of keys) saved[k] = process.env[k];
+    for (const k of keys) delete process.env[k];
+    for (const [k, v] of Object.entries(env || {})) process.env[k] = v;
+    try {
+        return await fn();
+    } finally {
+        for (const k of keys) {
+            if (saved[k] === undefined) delete process.env[k];
+            else process.env[k] = saved[k];
+        }
+    }
+}
+
+function makeExecMockClient(rows, errors) {
+    return {
+        from(table) {
+            if (table !== 'executors') throw new Error(`recorder: unexpected DB table ${table}`);
+            const eqs = {};
+            const q = {
+                select() { return q; },
+                eq(k, v) { eqs[k] = v; return q; },
+                single() {
+                    const id = eqs.id;
+                    if (errors && Object.prototype.hasOwnProperty.call(errors, id)) {
+                        return Promise.resolve({ data: null, error: { message: errors[id] } });
+                    }
+                    const row = (rows || []).find((r) => r.id === id);
+                    return Promise.resolve({
+                        data: row ? { ...row } : null,
+                        error: row ? null : { code: 'PGRST116', message: '不存在' },
+                    });
+                },
+            };
+            return q;
+        },
+    };
+}
+
+async function genLiveWalletMatrixFixture() {
+    const { FourMemeWssTradingEngine } = require(path.join(ROOT, 'src/trading-engine/implementations/FourMemeWssTradingEngine'));
+    const tradersModule = require(path.join(ROOT, 'src/trading-engine/traders/index.js'));
+    const { ethers } = require('ethers');
+    const KEY = 'fixture-wallet-matrix-key';
+    const PK1 = '0x' + '22'.repeat(32);
+    const ADDR1 = new ethers.Wallet(PK1).address;
+    const PK2 = '0x' + '33'.repeat(32);
+    const ADDR2 = new ethers.Wallet(PK2).address;
+    const DEAD = '0xdeadbeef00000000000000000000000000000000';
+    const CIPHER1 = encryptDeterministicFixed(KEY, PK1, '0102030405060708090a0b0c0d0e0f10', '1112131415161718191a1b1c1d1e1f20');
+    const CIPHER2 = encryptDeterministicFixed(KEY, PK2, '2122232425262728292a2b2c2d2e2f30', '3132333435363738393a3b3c3d3e3f40');
+    const silentLogger = { info() {}, warn() {}, error() {}, debug() {}, setExperimentId() {} };
+    const decryptMap = { [CIPHER1]: PK1, [CIPHER2]: PK2 };
+
+    const cases = [
+        { id: 'w01_missing_wallet_config', config: {} },
+        { id: 'w02_mutual_exclusion', config: { wallet: { executorId: 'ex1', address: ADDR1, privateKey: CIPHER1 } } },
+        { id: 'w03_config_pk_success_public_rpc', config: { wallet: { address: ADDR1, privateKey: CIPHER1 } } },
+        { id: 'w04_missing_address', config: { wallet: { privateKey: CIPHER1 } } },
+        { id: 'w05_missing_private_key', config: { wallet: { address: ADDR1 } } },
+        { id: 'w06_decrypt_failure', config: { wallet: { address: ADDR1, privateKey: 'corrupt' } } },
+        {
+            id: 'w07_executor_success_reserve',
+            config: { wallet: { executorId: 'ex1' } },
+            executorRows: [{ id: 'ex1', name: 'Executor One', address: ADDR2, auth_token: CIPHER2, blockchain: 'bsc', reserve_native: 0.25 }],
+            primaryAddress: ADDR2,
+            decryptMap: { [CIPHER2]: PK2 },
+        },
+        {
+            id: 'w08_executor_reserve_shadowed_by_ws_live',
+            config: { wallet: { executorId: 'ex1' } },
+            wsLive: { reserveNative: 0.01 },
+            executorRows: [{ id: 'ex1', name: 'Executor One', address: ADDR2, auth_token: CIPHER2, blockchain: 'bsc', reserve_native: 0.25 }],
+            primaryAddress: ADDR2,
+            decryptMap: { [CIPHER2]: PK2 },
+        },
+        {
+            id: 'w09_executor_reserve_string',
+            config: { wallet: { executorId: 'ex1' } },
+            executors: { ex1: { name: 'E', address: ADDR2, auth_token: CIPHER2, blockchain: 'bsc', reserve_native: '0.4' } },
+            primaryAddress: ADDR2,
+            decryptMap: { [CIPHER2]: PK2 },
+        },
+        { id: 'w10_executor_missing', config: { wallet: { executorId: 'missing' } } },
+        { id: 'w11_executor_db_error', config: { wallet: { executorId: 'ex1' } }, executorErrors: { ex1: 'db down' } },
+        {
+            id: 'w12_executor_blockchain_mismatch',
+            config: { wallet: { executorId: 'ex1' } },
+            executorRows: [{ id: 'ex1', name: 'E', address: ADDR2, auth_token: CIPHER2, blockchain: 'eth', reserve_native: 0.1 }],
+            primaryAddress: ADDR2,
+            decryptMap: { [CIPHER2]: PK2 },
+        },
+        {
+            id: 'w13_executor_blockchain_null',
+            config: { wallet: { executorId: 'ex1' } },
+            executorRows: [{ id: 'ex1', name: 'E', address: ADDR2, auth_token: CIPHER2, blockchain: null, reserve_native: 0.1 }],
+            primaryAddress: ADDR2,
+            decryptMap: { [CIPHER2]: PK2 },
+        },
+        {
+            id: 'w14_executor_decrypt_failure',
+            config: { wallet: { executorId: 'ex1' } },
+            executorRows: [{ id: 'ex1', name: 'E', address: ADDR2, auth_token: 'bad-token', blockchain: 'bsc', reserve_native: 0.1 }],
+            primaryAddress: ADDR2,
+        },
+        {
+            id: 'w15_config_address_mismatch',
+            config: { wallet: { address: DEAD, privateKey: CIPHER1 } },
+            primaryAddress: ADDR1,
+            decryptMap: { [CIPHER1]: PK1 },
+        },
+        {
+            id: 'w16_executor_address_mismatch',
+            config: { wallet: { executorId: 'ex1' } },
+            executorRows: [{ id: 'ex1', name: 'E', address: DEAD, auth_token: CIPHER2, blockchain: 'bsc', reserve_native: 0.1 }],
+            primaryAddress: ADDR2,
+            decryptMap: { [CIPHER2]: PK2 },
+        },
+        { id: 'w17_rpc_ankr_http_highest', config: { wallet: { address: ADDR1, privateKey: CIPHER1 } }, env: { ANKR_HTTP_RPC_URL: 'https://ankr-http', ANKR_API_KEY: 'key', ANKR_WS_URL: 'wss://rpc.ankr.com/bsc/ws/abcdef/' }, primaryAddress: ADDR1, decryptMap: { [CIPHER1]: PK1 } },
+        { id: 'w18_rpc_ankr_api_key', config: { wallet: { address: ADDR1, privateKey: CIPHER1 } }, env: { ANKR_API_KEY: 'key123' }, primaryAddress: ADDR1, decryptMap: { [CIPHER1]: PK1 } },
+        { id: 'w19_rpc_ankr_ws_key', config: { wallet: { address: ADDR1, privateKey: CIPHER1 } }, env: { ANKR_WS_URL: 'wss://rpc.ankr.com/bsc/ws/abcdef0123/' }, primaryAddress: ADDR1, decryptMap: { [CIPHER1]: PK1 } },
+        { id: 'w20_rpc_public_fallback', config: { wallet: { address: ADDR1, privateKey: CIPHER1 } }, primaryAddress: ADDR1, decryptMap: { [CIPHER1]: PK1 } },
+        { id: 'w21_rpc_malformed_ws_fallback', config: { wallet: { address: ADDR1, privateKey: CIPHER1 } }, env: { ANKR_WS_URL: 'wss://rpc.ankr.com/bsc/ws/XYZ/' }, primaryAddress: ADDR1, decryptMap: { [CIPHER1]: PK1 } },
+        { id: 'w22_dual_platform_share_signer', config: { wallet: { address: ADDR1, privateKey: CIPHER1 } }, platforms: ['fourmeme', 'flap'], primaryAddress: ADDR1, decryptMap: { [CIPHER1]: PK1 } },
+        { id: 'w23_single_platform_no_share', config: { wallet: { address: ADDR1, privateKey: CIPHER1 } }, primaryAddress: ADDR1, decryptMap: { [CIPHER1]: PK1 } },
+        { id: 'w24_set_wallet_error_passthrough', config: { wallet: { address: ADDR1, privateKey: CIPHER1 } }, failSetWalletByPlatform: { fourmeme: 'Failed to set wallet: Invalid private key length' }, primaryAddress: ADDR1, decryptMap: { [CIPHER1]: PK1 } },
+        { id: 'w25_share_signer_error_passthrough', config: { wallet: { address: ADDR1, privateKey: CIPHER1 } }, platforms: ['fourmeme', 'flap'], failShareByPlatform: { flap: 'share boom' }, primaryAddress: ADDR1, decryptMap: { [CIPHER1]: PK1 } },
+        { id: 'w26_factory_create_error', config: { wallet: { address: ADDR1, privateKey: CIPHER1 } }, failCreate: 'factory boom', primaryAddress: ADDR1, decryptMap: { [CIPHER1]: PK1 } },
+    ];
+
+    const outputs = [];
+    for (const c of cases) {
+        const env = { ...(c.env || {}), ENCRYPTION_KEY: KEY };
+        const rows = c.executorRows || (c.executors ? Object.entries(c.executors).map(([id, r]) => ({ id, ...r })) : []);
+        setDbClient(makeExecMockClient(rows, c.executorErrors));
+        const state = {
+            platforms: c.platforms || ['fourmeme'],
+            overrideAddress: c.walletAddressOverride || null,
+            created: [],
+        };
+        const origCreate = tradersModule.createTrader;
+        tradersModule.createTrader = (type, config) => {
+            if (c.failCreate) throw new Error(c.failCreate);
+            const platform = c.platforms && c.platforms.length === 2
+                ? (type === 'flap' ? 'flap' : 'fourmeme')
+                : (c.platforms ? c.platforms[0] : 'fourmeme');
+            const rec = {
+                platform,
+                rpcUrl: config && config.network && config.network.rpcUrl ? config.network.rpcUrl : null,
+                setWalletCalls: [],
+                shareCalls: 0,
+                shareFrom: [],
+                walletPk: null,
+                nativeBalanceCalls: 0,
+                txWaitTimeoutMs: null,
+                _trader: null,
+            };
+            const t = {
+                wallet: null,
+                provider: {},
+                txWaitTimeoutMs: null,
+                txSeenSignal: null,
+                setLogger() {},
+                async setWallet(pk) {
+                    rec.setWalletCalls.push(pk);
+                    if (c.failSetWalletByPlatform && c.failSetWalletByPlatform[platform]) {
+                        throw new Error(c.failSetWalletByPlatform[platform]);
+                    }
+                    if (c.failSetWallet) throw new Error(c.failSetWallet);
+                    rec.walletPk = pk;
+                    const addr = state.overrideAddress || (pk === PK2 ? ADDR2 : ADDR1);
+                    t.wallet = { privateKey: pk, address: addr };
+                },
+                async shareSignerFrom(other) {
+                    rec.shareCalls += 1;
+                    rec.shareFrom.push(other.wallet.address);
+                    if (c.failShareByPlatform && c.failShareByPlatform[platform]) {
+                        throw new Error(c.failShareByPlatform[platform]);
+                    }
+                    rec.walletPk = other.wallet.privateKey;
+                    t.wallet = { ...other.wallet };
+                },
+                async getNativeBalance() {
+                    rec.nativeBalanceCalls += 1;
+                    return '1.0';
+                },
+            };
+            rec._trader = t;
+            state.created.push(rec);
+            return t;
+        };
+        let res;
+        try {
+            res = await withLiveEnv(env, async () => {
+                const engine = new FourMemeWssTradingEngine({ tradingMode: 'live', initialBalance: 100 });
+                engine.logger = silentLogger;
+                engine._logger = silentLogger;
+                engine._experimentId = 'exp-1';
+                engine._experiment = { config: c.config };
+                engine._applyWsConfig({ live: c.wsLive || {} });
+                engine._wsPlatforms = () => state.platforms.slice();
+                engine._liveTraderTypeFor = (p) => (p === 'flap' ? 'flap' : 'fourmeme');
+                engine._postTraderInit = async () => {};
+                engine._fetchBnbUsdOnce = async () => {};
+                engine._prefetchLiveNonce = () => {};
+                engine._liveTraderMap = new Map();
+                engine._trader = null;
+                engine._walletAddress = null;
+                engine._walletSource = null;
+                engine._lastKnownBnbUsd = 0;
+                try {
+                    await engine._initializeLiveTrader();
+                    return { ok: true, error: null, engine };
+                } catch (e) {
+                    return { ok: false, error: String(e && e.message ? e.message : e), engine };
+                }
+            });
+        } finally {
+            tradersModule.createTrader = origCreate;
+        }
+        if (res.ok) {
+            const eng = res.engine;
+            outputs.push({
+                id: c.id,
+                ok: true,
+                error: null,
+                walletAddress: eng._walletAddress,
+                walletSource: eng._walletSource,
+                reserveNative: eng._reserveNative.toString(),
+                platforms: state.platforms.slice(),
+                traders: state.created.map((r) => ({
+                    platform: r.platform,
+                    rpcUrl: r.rpcUrl,
+                    setWalletCalls: r.setWalletCalls,
+                    shareCalls: r.shareCalls,
+                    shareFrom: r.shareFrom,
+                    walletPk: r.walletPk,
+                    nativeBalanceCalls: r.nativeBalanceCalls,
+                    txWaitTimeoutMs: r._trader.txWaitTimeoutMs,
+                })),
+            });
+        } else {
+            outputs.push({ id: c.id, ok: false, error: res.error });
+        }
+    }
+    setDbClient({
+        from(table) { throw new Error(`recorder: unexpected DB access on table ${table}`); },
+    });
+    const rustCases = cases.map((c) => ({
+        id: c.id,
+        config: c.config,
+        env: c.env || {},
+        wsLive: c.wsLive || null,
+        platforms: c.platforms || null,
+        executorRows: (c.executorRows || (c.executors ? Object.entries(c.executors).map(([id, r]) => ({ id, ...r })) : [])),
+        executorErrors: c.executorErrors || null,
+        primaryAddress: c.primaryAddress || ADDR1,
+        decryptMap: c.decryptMap || decryptMap,
+        failSetWalletByPlatform: c.failSetWalletByPlatform || null,
+        failShareByPlatform: c.failShareByPlatform || null,
+        failCreate: c.failCreate || null,
+    }));
+    return [fixtureDoc({
+        id: 'eng-live-wallet-matrix-001',
+        description: 'live wallet/trader initialization matrix (real JS _initializeLiveTrader + fake trader factory): dual-source validation, executor load/decrypt/reserve, RPC resolution, dual-platform shareSigner, error passthrough',
+        areas: ['live', 'wallet_matrix'],
+        tags: ['module-contract', 'live', 'wallet-matrix'],
+        kind: 'module_contract',
+        sourceTest: 'traders-live §8.4 wallet_matrix; _test_live_executor_loading / _test_live_dual_platform / m5_live_wallet',
+        input: { live_wallet_matrix: { cases: rustCases } },
+        script: [{ op: 'module_call', id: 'matrix', target: 'support.live_wallet_matrix.scenario', args: { cases: rustCases } }],
+        expect: { exit: 'ok', outputs: { matrix: outputs } },
+        coverage: emptyCoverage(),
+    })];
+}
+
+
+
+// ───────────────────────────── flap conversion error shape matrix ─────────────────────────────
+
+function genFlapConversionFixtures() {
+    const trader = Object.create(FlapPortalTrader.prototype);
+    const errors = [
+        { id: 'f01_string_selector', error: '0x6a855977' },
+        { id: 'f02_data_exact', error: { data: '0x6a855977' } },
+        { id: 'f03_data_uppercase', error: { data: '0X6A855977' } },
+        { id: 'f04_nested_error_data', error: { error: { data: '0x6a855977' } } },
+        { id: 'f05_info_error_data', error: { info: { error: { data: '0x6a855977' } } } },
+        { id: 'f06_revert_object_data', error: { revert: { data: '0x6a855977' } } },
+        { id: 'f07_revert_string', error: { revert: '0x6a855977' } },
+        { id: 'f08_message_contains_selector', error: { message: 'execution reverted data="0x6a855977"' } },
+        { id: 'f09_message_without_0x_false', error: { message: 'revert 6a855977' } },
+        { id: 'f10_other_selector_false', error: { data: '0xdeadbeef', message: 'execution reverted' } },
+        { id: 'f11_null_false', error: null },
+        { id: 'f12_number_false', error: 123 },
+        { id: 'f13_non_string_data_false', error: { data: 123, message: 'reverted' } },
+        { id: 'f14_dead_data_message_selector_true', error: { data: '0xdeadbeef', message: '0x6a855977' } },
+        { id: 'f15_nested_info_missing_false', error: { info: { error: {} }, message: 'execution reverted' } },
+    ];
+    const calls = errors.map(({ id, error }) => ({
+        id,
+        target: 'traders.flap_native_quote_error',
+        args: { error },
+        expected: { hit: trader._isNativeToQuoteSwapNotSupported(error) },
+    }));
+    const script = [];
+    const outputs = {};
+    for (const c of calls) {
+        script.push({ op: 'module_call', id: c.id, target: c.target, args: c.args });
+        outputs[c.id] = c.expected;
+    }
+    return [fixtureDoc({
+        id: 'eng-live-flap-conversion-001',
+        description: 'Flap NativeToQuoteSwapNotSupported (0x6a855977) nested revert error candidate matrix (real JS FlapPortalTrader._isNativeToQuoteSwapNotSupported)',
+        areas: ['module_contract', 'live', 'flap_conversion'],
+        tags: ['module-contract', 'live', 'flap-conversion'],
+        kind: 'module_contract',
+        sourceTest: 'traders-live §8.4 flap_conversion; _test_flap_quote_conversion A; T425',
+        input: { module_calls: calls.map((c) => ({ id: c.id, target: c.target, args: c.args })) },
+        script,
+        expect: { exit: 'ok', outputs },
+        coverage: emptyCoverage(),
+    })];
+}
+
+
+// ───────────────────────────── live buy execution matrix ─────────────────────────────
+
+function normJsTradeRow(t) {
+    if (!t) return null;
+    const m = t.metadata || {};
+    return {
+        direction: t.tradeDirection ?? null,
+        inputAmount: t.inputAmount != null ? String(t.inputAmount) : null,
+        outputAmount: t.outputAmount != null ? String(t.outputAmount) : null,
+        unitPrice: t.unitPrice != null ? String(t.unitPrice) : null,
+        success: t.success ?? null,
+        isVirtualTrade: t.isVirtualTrade ?? null,
+        txHash: t.txHash ?? null,
+        metadata: {
+            pointType: m.pointType ?? null,
+            pointTypeCardQuota: m.pointTypeCardQuota ?? null,
+            cardTrade: m.cardTrade ?? null,
+            amountInBnb: m.amountInBnb ?? null,
+            bnbUsd: m.bnbUsd ?? null,
+            protocol: m.protocol ?? null,
+            method: m.method ?? null,
+        },
+    };
+}
+
+async function runLiveBuyCase(c) {
+    const { PortfolioManager } = require(path.join(ROOT, 'src/portfolio/core/PortfolioManager'));
+    const Decimal = require(path.join(ROOT, 'node_modules/decimal.js'));
+    const entities = require(path.join(ROOT, 'src/trading-engine/entities'));
+    const { FourMemeWssTradingEngine } = require(path.join(ROOT, 'src/trading-engine/implementations/FourMemeWssTradingEngine'));
+    const ADDR = '0xaaa0000000000000000000000000000000000001';
+    const OTHER = '0xbbb0000000000000000000000000000000000002';
+    const buyCalls = [];
+    const alerts = [];
+    const logs = [];
+    const savedTrades = [];
+    const buyResults = (c.buyResults || []).slice();
+    const balances = (c.nativeBalances || []).slice();
+    const trader = {
+        wallet: { address: '0xmain' },
+        async getNativeBalance() {
+            if (balances.length > 0) return balances.shift();
+            return '1.0';
+        },
+        async buyToken(token, amountInWei, options) {
+            buyCalls.push({
+                token,
+                amountWei: amountInWei.toString(),
+                slippageTolerance: options.slippageTolerance ?? null,
+                maxGasPrice: options.maxGasPrice ?? null,
+                minOutRatio: options.minOutRatio ?? null,
+                expectedTokenOut: options.expectedTokenOut === undefined ? null : options.expectedTokenOut,
+            });
+            const r = buyResults.length > 0 ? buyResults.shift() : { success: true, actualAmountOut: '100', transactionHash: '0xtx-buy', gasUsed: '210000', gasPrice: '1000000000', protocol: 'FourMeme TokenManager2', method: 'buyTokenAMAP' };
+            if (r && r.throw) throw new Error(r.throw);
+            return {
+                success: r.success !== false,
+                actualAmountOut: r.actualAmountOut !== undefined ? r.actualAmountOut : '100',
+                transactionHash: r.transactionHash !== undefined ? r.transactionHash : (r.success === false ? null : '0xtx-buy'),
+                gasUsed: r.gasUsed ?? '210000',
+                gasPrice: r.gasPrice ?? '1000000000',
+                protocol: r.protocol ?? 'FourMeme TokenManager2',
+                method: r.method ?? 'buyTokenAMAP',
+                error: r.error ?? null,
+                preflightReject: r.preflightReject === true,
+            };
+        },
+    };
+    const logger = {
+        info: (exp, mod, msg) => logs.push({ level: 'info', mod, msg: String(msg) }),
+        warn: (exp, mod, msg) => logs.push({ level: 'warn', mod, msg: String(msg) }),
+        error: (exp, mod, msg) => logs.push({ level: 'error', mod, msg: String(msg) }),
+        debug: (exp, mod, msg) => logs.push({ level: 'debug', mod, msg: String(msg) }),
+    };
+    const pm = new PortfolioManager();
+    const pid = await pm.createPortfolio(1000, { blockchain: 'bsc' });
+    if (c.seedHolding) {
+        await pm.executeTrade(pid, c.seedHolding, 'buy', '1', 1, 0);
+    }
+    const self = Object.create(FourMemeWssTradingEngine.prototype);
+    const reserve = c.reserveNative === undefined ? 0.01 : c.reserveNative;
+    Object.assign(self, {
+        _experimentId: 'exp-1',
+        _isLive: true,
+        logger,
+        _logger: logger,
+        _portfolioManager: pm,
+        _portfolioId: pid,
+        _trader: trader,
+        _liveTraderMap: null,
+        _liveTraderFor: () => trader,
+        _tokenCards: new Map(),
+        _roundLedger: new Map(),
+        _buyFailStreak: new Map(),
+        _buyBlockedTokens: new Set(),
+        _buyCbFailures: 3,
+        _nativeBalanceEpoch: 0,
+        _nativeBalancePrefetch: null,
+        _tradeAmount: c.tradeAmount === undefined ? 0.1 : c.tradeAmount,
+        _cardsEnabled: c.cardsEnabled === true,
+        _perCardBNB: c.perCard === undefined ? null : c.perCard,
+        _pointTypeCardQuota: c.cardQuota || null,
+        _liveMaxPositionTokens: c.maxPositionTokens || 0,
+        _reserveNative: new Decimal(reserve),
+        _liveSlippagePct: 5,
+        _liveMaxGasPriceGwei: 10,
+        _liveMinOutRatio: 0.5,
+        _getBnbUsd: () => (c.bnbUsd === undefined ? 300 : c.bnbUsd),
+        _notifyLiveAlert: (title, message) => { alerts.push({ title, message }); },
+        _reconcileLiveCash: async () => {},
+    });
+    const RealTrade = entities.Trade;
+    entities.Trade = class {
+        constructor(d) { Object.assign(this, d); savedTrades.push(this); }
+        async save() { return `trade-${savedTrades.length}`; }
+    };
+    const runs = [];
+    try {
+        for (let i = 0; i < (c.runs || 1); i++) {
+            const signal = {
+                tokenAddress: c.signalToken || ADDR,
+                symbol: 'AAA',
+                chain: 'bsc',
+                price: c.price === undefined ? 1.5 : c.price,
+                cards: c.cards === undefined ? null : c.cards,
+                manualAmountBnb: c.manualAmountBnb === undefined ? null : c.manualAmountBnb,
+                metadata: c.pointType ? { pointType: { type: c.pointType } } : {},
+            };
+            const res = await withFrozenDate(T0, () => self._executeBuyLive(signal, c.signalId || null, c.metadata || {}));
+            runs.push({
+                success: !!(res && res.success),
+                reason: res && res.reason !== undefined ? res.reason : null,
+                error: res && res.error !== undefined ? res.error : null,
+                txHash: res && res.txHash !== undefined ? res.txHash : null,
+                priceUsd: res && res.priceUsd !== undefined ? res.priceUsd : null,
+                priceBnb: res && res.priceBnb !== undefined ? res.priceBnb : null,
+            });
+        }
+    } finally {
+        entities.Trade = RealTrade;
+    }
+    const streak = {};
+    for (const [k, v] of [...self._buyFailStreak.entries()].sort((a, b) => a[0].localeCompare(b[0]))) streak[k] = v;
+    const cards = {};
+    for (const [k, v] of [...self._tokenCards.entries()].sort((a, b) => a[0].localeCompare(b[0]))) cards[k] = v;
+    const ledger = {};
+    for (const [k, v] of [...self._roundLedger.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+        ledger[k] = { buyUsd: v.buyUsd, sellUsdGross: v.sellUsdGross, legCount: v.legCount };
+    }
+    return {
+        id: c.id,
+        runs,
+        buyCalls,
+        alerts: alerts.map((a) => a.title),
+        buyFailStreak: streak,
+        buyBlocked: [...self._buyBlockedTokens].sort(),
+        tokenCards: cards,
+        roundLedger: ledger,
+        tradeRows: savedTrades.map(normJsTradeRow),
+    };
+}
+
+async function genLiveBuyExecutionFixture() {
+    const cases = [
+        { id: 'b01_amount_zero', tradeAmount: -1 },
+        { id: 'b02_cards_quota_math_success', tradeAmount: 0.1, cardsEnabled: true, perCard: 0.05, cards: 4, cardQuota: { market_maker_regular_pit: 0.5 }, pointType: 'market_maker_regular_pit', signalId: 'sig-cards', metadata: { loopCount: 1 } },
+        { id: 'b03_manual_amount_overrides_cards', tradeAmount: 0.1, cardsEnabled: true, perCard: 0.05, cards: 4, manualAmountBnb: 0.3 },
+        { id: 'b04_new_open_blocked_by_max_positions', tradeAmount: 0.1, maxPositionTokens: 1, seedHolding: '0xbbb0000000000000000000000000000000000002' },
+        { id: 'b05_add_existing_allowed_by_max_positions', tradeAmount: 0.1, maxPositionTokens: 1, seedHolding: '0xaaa0000000000000000000000000000000000001', signalToken: '0xaaa0000000000000000000000000000000000001' },
+        { id: 'b06_native_balance_insufficient_reserve', tradeAmount: 0.1, reserveNative: 0.02, nativeBalances: ['0.11'] },
+        { id: 'b07_preflight_reject_no_breaker', tradeAmount: 0.1, buyResults: [{ success: false, error: 'tax too high', preflightReject: true }] },
+        { id: 'b08_failure_streak_trips_breaker', tradeAmount: 0.1, runs: 3, buyResults: [{ success: false, error: 'first fail' }, { success: false, error: 'second fail' }, { success: false, error: 'third fail' }] },
+        { id: 'b09_success_resets_streak', tradeAmount: 0.1, runs: 3, buyResults: [{ success: false, error: 'f1' }, { success: false, error: 'f2' }, { success: true, actualAmountOut: '100', transactionHash: '0xtx1' }] },
+        { id: 'b10_actual_fill_estimate_fallback', tradeAmount: 0.1, price: 1.5, buyResults: [{ success: true, actualAmountOut: 'not-a-number', transactionHash: '0xtx1' }] },
+        { id: 'b11_invalid_quantity_early_return', tradeAmount: 0.1, price: 0, bnbUsd: 0, buyResults: [{ success: true, actualAmountOut: '0', transactionHash: '0xtx1' }] },
+        { id: 'b12_trader_exception_counts_failure', tradeAmount: 0.1, buyResults: [{ throw: 'rpc exploded' }] },
+        { id: 'b13_bnbusd_zero_expected_null', tradeAmount: 0.1, price: 1.5, bnbUsd: 0 },
+    ];
+    const outputs = [];
+    for (const c of cases) outputs.push(await runLiveBuyCase(c));
+    return [fixtureDoc({
+        id: 'eng-live-buy-execution-001',
+        description: '_executeBuyLive branch matrix (real JS engine + fake trader/PM): amount zero, card quota, manual amount, max positions, reserve balance gate, preflightReject, streak/breaker, fill estimate fallback, invalid qty, trader exception, bnbUsd zero',
+        areas: ['live', 'buy_execution'],
+        tags: ['module-contract', 'live', 'buy-execution'],
+        kind: 'module_contract',
+        sourceTest: 'traders-live §8.4 buy_execution; m5_live_buy / _test_live_buy_amount_denomination',
+        input: { live_buy_execution: { cases } },
+        script: [{ op: 'module_call', id: 'buy', target: 'support.live_buy_execution.scenario', args: { cases } }],
+        expect: { exit: 'ok', outputs: { buy: outputs } },
+        coverage: emptyCoverage(),
+    })];
+}
+
+
+// ───────────────────────────── live sell execution matrix ─────────────────────────────
+
+function normSellTradeRow(t) {
+    if (!t) return null;
+    const m = t.metadata || {};
+    return {
+        direction: t.tradeDirection ?? null,
+        inputAmount: t.inputAmount != null ? String(t.inputAmount) : null,
+        outputAmount: t.outputAmount != null ? String(t.outputAmount) : null,
+        unitPrice: t.unitPrice != null ? String(t.unitPrice) : null,
+        success: t.success ?? null,
+        isVirtualTrade: t.isVirtualTrade ?? null,
+        txHash: t.txHash ?? null,
+        metadata: {
+            cardTrade: m.cardTrade ?? null,
+            bnbReceived: m.bnbReceived != null ? String(m.bnbReceived) : null,
+            sellPercentage: m.sellPercentage ?? null,
+            dustClose: m.dustClose === true,
+            expectedNativeOut: m.expectedNativeOut != null ? String(m.expectedNativeOut) : null,
+            protocol: m.protocol ?? null,
+            method: m.method ?? null,
+        },
+    };
+}
+
+async function runLiveSellCase(c) {
+    const { PortfolioManager } = require(path.join(ROOT, 'src/portfolio/core/PortfolioManager'));
+    const Decimal = require(path.join(ROOT, 'node_modules/decimal.js'));
+    const entities = require(path.join(ROOT, 'src/trading-engine/entities'));
+    const { FourMemeWssTradingEngine } = require(path.join(ROOT, 'src/trading-engine/implementations/FourMemeWssTradingEngine'));
+    const ADDR = '0xaaa0000000000000000000000000000000000001';
+    const sellCalls = [];
+    const alerts = [];
+    const savedTrades = [];
+    let sellResults = (c.sellResults || []).slice();
+    const trader = {
+        wallet: { address: '0xmain' },
+        async sellToken(token, amountOutWei, options) {
+            sellCalls.push({
+                token,
+                amountWei: amountOutWei.toString(),
+                slippageTolerance: options.slippageTolerance ?? null,
+                maxGasPrice: options.maxGasPrice ?? null,
+                minOutRatio: options.minOutRatio ?? null,
+                expectedNativeOut: options.expectedNativeOut === undefined ? null : options.expectedNativeOut,
+            });
+            const r = sellResults.length > 0
+                ? sellResults.shift()
+                : { success: true, actualReceived: '0.0029', transactionHash: '0xsell', gasUsed: '150000', gasPrice: '50000000' };
+            if (r && r.throw) throw new Error(r.throw);
+            if (r.success === false) return { success: false, error: r.error || 'live 卖出交易失败' };
+            return {
+                success: true,
+                actualReceived: r.actualReceived !== undefined ? r.actualReceived : '0.0029',
+                transactionHash: r.transactionHash !== undefined ? r.transactionHash : '0xsell',
+                gasUsed: r.gasUsed ?? '150000',
+                gasPrice: r.gasPrice ?? '50000000',
+                protocol: r.protocol ?? 'FourMeme TokenManager2',
+                method: r.method ?? 'sellToken',
+            };
+        },
+    };
+    const logger = { info() {}, warn() {}, error() {}, debug() {} };
+    const pm = new PortfolioManager();
+    const pid = await pm.createPortfolio(1000, { blockchain: 'bsc' });
+    if (c.seedHolding !== false) {
+        await pm.executeTrade(pid, ADDR, 'buy', String(c.qty), c.buyPrice === undefined ? 0.1 : c.buyPrice, 0);
+    }
+    let poolStatus = c.seedHolding === false ? null : 'bought';
+    const completedPairs = [];
+    const tokenPool = {
+        getToken: (a, ch) => ({ token: a, symbol: 'AAA', chain: ch || 'bsc', buyTime: T0, status: poolStatus }),
+        addCompletedPair: (token, chain, pair) => { completedPairs.push(pair); },
+        markAsSold: () => { poolStatus = 'sold'; },
+    };
+    const self = Object.create(FourMemeWssTradingEngine.prototype);
+    const tokenCards = new Map();
+    if (c.initialCards) tokenCards.set(ADDR, c.initialCards);
+    const roundLedger = new Map();
+    if (c.initialLedger) roundLedger.set(ADDR, { ...c.initialLedger });
+    Object.assign(self, {
+        _isLive: true,
+        _experimentId: 'exp-1',
+        logger,
+        _logger: logger,
+        _portfolioManager: pm,
+        _portfolioId: pid,
+        _liveRecordTrade: FourMemeWssTradingEngine.prototype._liveRecordTrade,
+        _closeDustPosition: FourMemeWssTradingEngine.prototype._closeDustPosition,
+        _reconcileLiveCash: async () => {},
+        _dustCloseValueBnb: c.dustLine === undefined ? 0 : c.dustLine,
+        _liveSlippagePct: 5,
+        _liveMaxGasPriceGwei: 10,
+        _liveMinOutRatio: 0.5,
+        _getOnChainTokenBalance: async () => (c.onChainQty === undefined ? null : c.onChainQty),
+        _getBnbUsd: () => 300,
+        _liveGraduatedInfo: async () => ({ graduated: false, quoteToken: null }),
+        _liveTraderFor: () => trader,
+        _notifyLiveAlert: (title, message) => { alerts.push({ title, message }); },
+        _tokenCards: tokenCards,
+        _roundLedger: roundLedger,
+        _tokenPool: tokenPool,
+        dataService: { updateTokenStatus: async () => {} },
+        _factorAggregator: { clearBuyState: () => {} },
+        _externalManagedTokens: new Set(),
+        _tokenStatusWriteChains: new Map(),
+        _sellCooldownUntil: new Map(),
+        _sellFailStreak: new Map(),
+        _sellCbFailures: 5,
+        _sellCbCooldownMs: 1800000,
+        _sellFailureCooldownMs: 60000,
+    });
+    const RealTrade = entities.Trade;
+    entities.Trade = class {
+        constructor(d) { Object.assign(this, d); savedTrades.push(this); }
+        async save() { return `trade-${savedTrades.length}`; }
+    };
+    const runs = [];
+    try {
+        for (let i = 0; i < (c.runs || 1); i++) {
+            const signal = {
+                tokenAddress: ADDR,
+                symbol: 'AAA',
+                chain: 'bsc',
+                price: c.price === undefined ? 0.03 : c.price,
+                sellPercentage: c.sellPct === undefined ? 1 : c.sellPct,
+                cardTrade: c.cardTrade || null,
+            };
+            const res = await withFrozenDate(T0, () => self._executeSell(signal, `sig-${i + 1}`, {}, null));
+            runs.push({
+                success: !!(res && res.success),
+                reason: res && res.reason !== undefined ? res.reason : null,
+                error: res && res.error !== undefined ? res.error : null,
+                externalDisposal: !!(res && res.externalDisposal),
+                graduatedManual: !!(res && res.graduatedManual),
+                dustClose: !!(res && res.dustClose),
+                qtySold: res && res.qtySold !== undefined && res.qtySold !== null ? Number(res.qtySold) : null,
+                bnbReceived: res && res.bnbReceived !== undefined && res.bnbReceived !== null ? Number(res.bnbReceived) : null,
+                priceUsd: res && res.priceUsd !== undefined && res.priceUsd !== null ? Number(res.priceUsd) : null,
+                txHash: res && res.txHash !== undefined ? res.txHash : null,
+            });
+        }
+    } finally {
+        entities.Trade = RealTrade;
+    }
+    const pos = pm.getPortfolio(pid)?.positions?.get(ADDR) || pm.getPortfolio(pid)?.positions?.get(ADDR.toLowerCase());
+    const cards = {};
+    for (const [k, v] of [...tokenCards.entries()].sort((a, b) => a[0].localeCompare(b[0]))) cards[k] = v;
+    const ledger = {};
+    for (const [k, v] of [...roundLedger.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+        ledger[k] = { buyUsd: v.buyUsd, sellUsdGross: v.sellUsdGross, legCount: v.legCount };
+    }
+    const streak = {};
+    for (const [k, v] of [...self._sellFailStreak.entries()].sort((a, b) => a[0].localeCompare(b[0]))) streak[k] = v;
+    const cd = {};
+    for (const [k, v] of [...self._sellCooldownUntil.entries()].sort((a, b) => a[0].localeCompare(b[0]))) cd[k] = v;
+    return {
+        id: c.id,
+        runs,
+        sellCalls,
+        alerts: alerts.map((a) => a.title),
+        tradeRows: savedTrades.map(normSellTradeRow),
+        final: {
+            positionAmount: pos ? pos.amount.toString() : null,
+            tokenCards: cards,
+            roundLedger: ledger,
+            sellFailStreak: streak,
+            sellCooldownUntilMs: cd,
+            tokenPoolStatus: poolStatus,
+            completedPairCount: completedPairs.length,
+        },
+    };
+}
+
+async function genLiveSellExecutionFixture() {
+    const cases = [
+        { id: 's01_no_holding', seedHolding: false, price: 0.03, sellPct: 1 },
+        { id: 's02_partial_sell_50_with_card', qty: 100, buyPrice: 0.1, price: 0.03, sellPct: 0.5, initialCards: 2, initialLedger: { buyUsd: 30, sellUsdGross: 0, buyTime: T0, legCount: 0 }, cardTrade: { cards: 1, before: 2, after: 1 }, sellResults: [{ success: true, actualReceived: '0.00145', transactionHash: '0xsell1' }] },
+        { id: 's03_full_sell_all_cards', qty: 100, buyPrice: 0.1, price: 0.03, sellPct: 1, initialCards: 2, initialLedger: { buyUsd: 30, sellUsdGross: 0, buyTime: T0, legCount: 0 }, cardTrade: { cards: 2, before: 2, after: 0 }, sellResults: [{ success: true, actualReceived: '0.0029', transactionHash: '0xsell2' }] },
+        { id: 's04_trader_failure_short_cooldown', qty: 100, price: 0.03, sellPct: 1, sellResults: [{ success: false, error: 'Pancake: K' }] },
+        { id: 's05_five_failures_breaker', qty: 100, price: 0.03, sellPct: 1, runs: 5, sellResults: [1, 2, 3, 4, 5].map((n) => ({ success: false, error: `fail ${n}` })) },
+        { id: 's06_trader_throws', qty: 100, price: 0.03, sellPct: 1, sellResults: [{ throw: 'rpc exploded' }] },
+        { id: 's07_external_disposal', qty: 100, price: 0.03, sellPct: 1, onChainQty: 0, sellResults: [] },
+        { id: 's08_onchain_cap_sells_chain_qty', qty: 100, price: 0.03, sellPct: 1, onChainQty: 40, sellResults: [{ success: true, actualReceived: '0.00116', transactionHash: '0xsell3' }] },
+        { id: 's09_failure_then_success_clears_state', qty: 100, price: 0.03, sellPct: 1, runs: 2, sellResults: [{ success: false, error: 'temp' }, { success: true, actualReceived: '0.0029', transactionHash: '0xok' }] },
+        { id: 's10_actual_received_fallback_estimate', qty: 100, price: 0.03, sellPct: 1, sellResults: [{ success: true, actualReceived: '0', transactionHash: '0xsell4' }] },
+    ];
+    const outputs = [];
+    for (const c of cases) outputs.push(await runLiveSellCase(c));
+    return [fixtureDoc({
+        id: 'eng-live-sell-execution-001',
+        description: '_executeSell/_executeSellLive branch matrix (real JS engine + fake trader/PM): no holding, partial sell card ledger, full sell, failure cooldown, 5-failure breaker, trader exception, externalDisposal, on-chain cap, success clears streak/cooldown, received fallback',
+        areas: ['live', 'sell_execution'],
+        tags: ['module-contract', 'live', 'sell-execution'],
+        kind: 'module_contract',
+        sourceTest: 'traders-live §8.4 sell_execution; m5_live_sell',
+        input: { live_sell_execution: { cases } },
+        script: [{ op: 'module_call', id: 'sell', target: 'support.live_sell_execution.scenario', args: { cases } }],
+        expect: { exit: 'ok', outputs: { sell: outputs } },
+        coverage: emptyCoverage(),
+    })];
+}
+
+// ───────────────────────────── default projection / zero-call ─────────────────────────────
+
+function genDefaultProjectionFixtures() {
+    const TOKEN = '0x1111111111111111111111111111111111111111';
+    const createdAtMs = T0;
+    const nowMs = T0 + 1000;
+    const fa = new FA({});
+    fa.registerToken(TOKEN, { createdAtMs, totalSupply: 1e9, name: 'T', symbol: 'T' });
+    const factors = fa.buildFactorMap(TOKEN, nowMs);
+    if (!factors) throw new Error('default projection: buildFactorMap returned null');
+    const keys = [
+        'issuerAccountState',
+        'gmgnEntryChecked',
+        'gmgnEntryPresent',
+        'gmgnEntrySmartWallets',
+        'gmgnEntryWhaleWallets',
+        'gmgnEntryRenownedWallets',
+    ];
+    const six = {};
+    for (const k of keys) six[k] = factors[k] === undefined ? null : factors[k];
+    const hasMetadataKeys = {};
+    for (const k of ['gmgnPreBuy', 'gmgnEntryObs', 'pointType']) {
+        hasMetadataKeys[k] = Object.prototype.hasOwnProperty.call(factors, k);
+    }
+    const expected = { factors: six, hasMetadataKeys };
+    const args = { token: TOKEN, createdAtMs, nowMs, totalSupply: 1e9, name: 'T', symbol: 'T' };
+    const doc1 = fixtureDoc({
+        id: 'eng-live-default-projection-zero-call-001',
+        description: 'FA default projection 6 keys (issuerAccountState=null; gmgnEntryChecked=0; 4 gmgnEntry* null) + metadata marker keys absent (real JS FA)',
+        areas: ['module_contract', 'live', 'default_projection'],
+        tags: ['module-contract', 'live', 'default-projection'],
+        kind: 'module_contract',
+        sourceTest: 'traders-live §8.4 default_projection_zero_call; pointtype-arm-matrix factorKeys',
+        input: { default_projection: args },
+        script: [{ op: 'module_call', id: 'proj', target: 'support.default_projection.scenario', args }],
+        expect: { exit: 'ok', outputs: { proj: expected } },
+        coverage: emptyCoverage(),
+    });
+    const pack = {
+        id: 'pack-dp',
+        name: 'dp',
+        version: 1,
+        definition: {
+            modules: {},
+            buyLegs: [{ id: 'b1', priority: 1, condition: 'tokenAgeSec >= 5' }],
+            sellLegs: [{ id: 's1', priority: 1, condition: 'profitPercent > 100', bypassDebounce: true }],
+        },
+    };
+    const doc2 = {
+        schema: SCHEMA,
+        id: 'eng-live-default-projection-zero-call-002',
+        description: 'default-off services zero-call: observationSignals absent -> no ObservationSignalService constructed; gate services untouched at initialize (rust-spec engine scenario)',
+        kind: 'engine_scenario',
+        areas: ['live', 'default_projection'],
+        oracle: 'rust-spec',
+        input: {
+            engine: {
+                class: 'fourmeme',
+                trading_mode: 'virtual',
+                engine_config: { initialBalance: 100 },
+                experiment: {
+                    id: 'exp-1',
+                    experiment_name: 'default projection zero call',
+                    status: 'initializing',
+                    trading_mode: 'virtual',
+                    blockchain: 'bsc',
+                    config: { platform: 'fourmeme', strategyId: pack.id, tradeAmount: 0.1 },
+                },
+                base_config: { fourmemeWs: { corpusEnrich: { enabled: true }, gmgnPreBuy: { enabled: false } } },
+            },
+            db: { strategy_library: [pack] },
+        },
+        script: [{ op: 'initialize' }, { op: 'inspect_default_projection', id: 'proj' }],
+        expect: {
+            exit: 'ok',
+            outputs: { proj: { observationService: false, liveTraders: 0 } },
+            call_counts: { 'gate.prepare': 0, 'gate.fp': 0 },
+        },
+        coverage: emptyCoverage(),
+        tags: ['engine-scenario', 'live', 'default-projection', 'rust-spec'],
+    };
+    return [doc1, doc2];
+}
+
+// ───────────────────────────── gate0 rust-spec fixtures (E2/E2b/E5-E11) ─────────────────────────────
+
+const GATE0_HEADER = '[T-Gate0/B1] BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY（Jev v1 module excluded by Gate 0 / 存在未迁移的 Gate 0 停用服务依赖）：';
+const GATE0_ZERO_CALLS = { preBuyCheck: 0, gmgn: 0, narrative: 0, opb: 0, corpus: 0 };
+
+function gate0Leg(extra = {}) {
+    return {
+        id: 'b1',
+        priority: 1,
+        condition: 'tokenAgeSec >= 5',
+        ...extra,
+    };
+}
+
+function gate0SellLeg() {
+    return { id: 's1', priority: 1, condition: 'profitPercent > 100', bypassDebounce: true };
+}
+
+function gate0Pack(id, modules, buyLegs, sellLegs) {
+    return {
+        id,
+        name: id,
+        version: 1,
+        definition: {
+            modules,
+            buyLegs: buyLegs || [gate0Leg()],
+            sellLegs: sellLegs || [gate0SellLeg()],
+        },
+    };
+}
+
+function gate0Fixture({ id, desc, config, pack, baseConfig, failFast, errorContains }) {
+    const input = {
+        engine: {
+            class: 'fourmeme',
+            trading_mode: 'virtual',
+            engine_config: { initialBalance: 100 },
+            experiment: {
+                id: 'exp-1',
+                experiment_name: id,
+                status: 'initializing',
+                trading_mode: 'virtual',
+                blockchain: 'bsc',
+                config: { platform: 'fourmeme', strategyId: pack.id, tradeAmount: 0.1, ...(config || {}) },
+            },
+            base_config: baseConfig || {},
+        },
+        db: { strategy_library: [pack] },
+    };
+    const expect = failFast
+        ? {
+            exit: 'startup_fail_fast',
+            error_code: 'BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY',
+            error_contains: [GATE0_HEADER, ...errorContains],
+            calls: [],
+            call_counts: GATE0_ZERO_CALLS,
+        }
+        : { exit: 'ok', error_code: null, error_contains: [], calls: [] };
+    return {
+        schema: SCHEMA,
+        id,
+        description: desc,
+        areas: ['gate0'],
+        oracle: 'rust-spec',
+        input,
+        script: [{ op: 'initialize' }],
+        expect,
+        coverage: emptyCoverage(),
+        tags: ['gate0', 'rust-spec'],
+    };
+}
+
+
+// ───────────────────────────── route harness (real express + fake supabase) ─────────────────────────────
+
+const SAFE_EXECUTOR_COLS = ['id', 'name', 'address', 'blockchain', 'reserve_native', 'created_at', 'updated_at'];
+const MANUAL_LIST_COLS = ['id', 'token_address', 'direction', 'amount_bnb', 'sell_pct', 'cards', 'status', 'requested_by', 'requested_at', 'executed_at', 'result', 'error'];
+
+function projectRow(row, cols) {
+    const out = {};
+    for (const c of cols) out[c] = row[c] === undefined ? null : row[c];
+    return out;
+}
+
+/** Minimal in-memory supabase-js query-builder emulation for route fixtures. */
+function makeRouteDb(seed) {
+    const state = {
+        tables: {
+            experiments: (seed.experiments || []).map((r) => ({ ...r })),
+            experiment_tokens: (seed.experiment_tokens || []).map((r) => ({ id: r.id || `tok-${r.token_address}`, manual_sell_locked: false, manual_buy_locked: false, ...r })),
+            manual_trade_requests: (seed.manual_trade_requests || []).map((r) => ({ ...r })),
+            executors: (seed.executors || []).map((r) => ({ blockchain: 'bsc', reserve_native: 0.01, ...r })),
+        },
+        manualSeq: 0,
+        executorSeq: 0,
+        nowMs: T0,
+    };
+    function nextExecutorTimes() {
+        state.executorSeq += 1;
+        const t = iso(state.nowMs + state.executorSeq * 1000);
+        return { created_at: t, updated_at: t };
+    }
+    function run(q) {
+        const rows = state.tables[q.table];
+        if (!rows) throw new Error(`fake route db: unknown table ${q.table}`);
+        const matches = (r) => q.filters.every(([k, v]) => r[k] === v);
+        if (q.op === 'select') {
+            let out = rows.filter(matches).map((r) => ({ ...r }));
+            if (q.count === true || q.count === 'exact') {
+                return { data: null, count: out.length, error: null };
+            }
+            if (q.orderBy) {
+                const [k, asc] = q.orderBy;
+                out.sort((a, b) => (a[k] < b[k] ? -1 : a[k] > b[k] ? 1 : 0) * (asc ? 1 : -1));
+            }
+            if (q.limit != null) out = out.slice(0, q.limit);
+            if (q.cols && q.cols !== '*') {
+                const cols = q.cols.split(',').map((s) => s.trim());
+                out = out.map((r) => projectRow(r, cols));
+            }
+            if (q.single) {
+                if (out.length === 0) return { data: null, error: { code: 'PGRST116', message: 'no rows' } };
+                return { data: out[0], error: null };
+            }
+            return { data: out, error: null };
+        }
+        if (q.op === 'insert') {
+            const inserted = [];
+            for (const raw of q.insertRows) {
+                if (q.table === 'executors') {
+                    const dup = rows.some((r) => String(r.address).toLowerCase() === String(raw.address).toLowerCase());
+                    if (dup) return { data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint' } };
+                    state.executorSeq += 1;
+                    const t = iso(state.nowMs + state.executorSeq * 1000);
+                    const row = { id: `exe-${state.executorSeq}`, ...raw, created_at: t, updated_at: t };
+                    rows.push(row);
+                    inserted.push(row);
+                } else if (q.table === 'manual_trade_requests') {
+                    state.manualSeq += 1;
+                    const row = {
+                        id: `req-${state.manualSeq}`,
+                        experiment_id: raw.experiment_id,
+                        token_address: raw.token_address,
+                        direction: raw.direction,
+                        amount_bnb: raw.amount_bnb ?? null,
+                        sell_pct: raw.sell_pct ?? null,
+                        cards: raw.cards ?? null,
+                        status: 'pending',
+                        requested_by: null,
+                        requested_at: iso(state.nowMs + state.manualSeq * 1000),
+                        executed_at: null,
+                        result: null,
+                        error: null,
+                    };
+                    rows.push(row);
+                    inserted.push(row);
+                } else {
+                    const row = { ...raw };
+                    rows.push(row);
+                    inserted.push(row);
+                }
+            }
+            if (q.single) return { data: inserted[0] ?? null, error: null };
+            return { data: inserted, error: null };
+        }
+        if (q.op === 'update') {
+            const updated = [];
+            for (const r of rows) {
+                if (!matches(r)) continue;
+                Object.assign(r, q.patch);
+                updated.push({ ...r });
+            }
+            if (q.single) {
+                if (updated.length === 0) return { data: null, error: { code: 'PGRST116', message: 'no rows' } };
+                return { data: updated[0], error: null };
+            }
+            return { data: updated, error: null };
+        }
+        if (q.op === 'delete') {
+            const kept = [];
+            for (const r of rows) {
+                if (!matches(r)) kept.push(r);
+            }
+            state.tables[q.table] = kept;
+            return { data: null, error: null };
+        }
+        throw new Error(`fake route db: unknown op ${q.op}`);
+    }
+    function makeChain(table) {
+        const q = { table, op: 'select', cols: '*', filters: [], orderBy: null, limit: null, single: false, count: null, insertRows: null, patch: null };
+        const chain = {
+            select(cols, opts) { if (q.op === 'select') { q.cols = cols || '*'; } else if (cols && cols !== '*') { q.cols = cols; } if (opts && opts.count) q.count = opts.count; if (opts && opts.head) q.head = true; return chain; },
+            insert(rows) { q.op = 'insert'; q.insertRows = Array.isArray(rows) ? rows : [rows]; return chain; },
+            update(patch) { q.op = 'update'; q.patch = patch; return chain; },
+            delete() { q.op = 'delete'; return chain; },
+            eq(k, v) { q.filters.push([k, v]); return chain; },
+            order(k, opts) { q.orderBy = [k, opts ? opts.ascending !== false : true]; return chain; },
+            limit(n) { q.limit = n; return chain; },
+            single() { q.single = true; return chain; },
+            then(resolve, reject) {
+                try {
+                    let res = run(q);
+                    if (q.single && !res.error && res.data && q.cols && q.cols !== '*' && q.op !== 'select') {
+                        const cols = q.cols.split(',').map((s) => s.trim());
+                        res = { ...res, data: projectRow(res.data, cols) };
+                    }
+                    resolve(res);
+                } catch (e) {
+                    reject(e);
+                }
+            },
+        };
+        return chain;
+    }
+    return {
+        state,
+        client: { from(table) { return makeChain(table); } },
+    };
+}
+
+function purgeRouteModules(rels) {
+    for (const rel of rels) {
+        const p = require.resolve(path.join(ROOT, rel));
+        delete require.cache[p];
+    }
+}
+
+function makeExpressApp(seed, routerRel, purgeRels) {
+    const db = makeRouteDb(seed);
+    setDbClient(db.client);
+    purgeRouteModules([routerRel, ...(purgeRels || [])]);
+    const router = require(path.join(ROOT, routerRel));
+    const express = require(path.join(ROOT, 'node_modules/express'));
+    const app = express();
+    app.use(router);
+    return { app, db };
+}
+
+function invokeRoute(app, { method, path: urlPath, body }) {
+    return new Promise((resolve, reject) => {
+        let statusCode = 200;
+        let settled = false;
+        let timer = null;
+        const finish = (v) => {
+            if (settled) return;
+            settled = true;
+            if (timer) clearTimeout(timer);
+            resolve(v);
+        };
+        const req = {
+            method: method.toUpperCase(),
+            url: urlPath,
+            originalUrl: urlPath,
+            baseUrl: '',
+            path: urlPath,
+            headers: { 'content-type': 'application/json' },
+            body: body === undefined ? {} : body,
+            params: {},
+            query: {},
+            get() { return undefined; },
+            on() {},
+        };
+        const res = {
+            statusCode: 200,
+            status(code) { statusCode = code; this.statusCode = code; return this; },
+            json(payload) {
+                const cloned = payload === undefined ? null : JSON.parse(JSON.stringify(payload));
+                finish({ status: statusCode, body: cloned });
+                return this;
+            },
+            send(payload) { return this.json(payload); },
+            end() { finish({ status: statusCode, body: null }); return this; },
+            set() { return this; },
+            setHeader() { return this; },
+            sendStatus(code) { this.status(code); this.json(null); return this; },
+        };
+        try {
+            app(req, res);
+        } catch (e) {
+            if (!settled) { settled = true; if (timer) clearTimeout(timer); reject(e); }
+        }
+        timer = setTimeout(() => {
+            if (!settled) { settled = true; reject(new Error(`route timeout: ${method} ${urlPath}`)); }
+        }, 500);
+    });
+}
+
+function routeScenarioToOutputs(results, ops) {
+    return results.map((r, i) => ({ id: ops[i].id, status: r.status, body: r.body }));
+}
+
+async function genManualTradesRoutesFixture() {
+    const ADDR1 = '0x1111111111111111111111111111111111111111';
+    const ADDR2 = '0x2222222222222222222222222222222222222222';
+    const ADDR3 = '0x3333333333333333333333333333333333333333';
+    const seed = {
+        experiments: [
+            { id: 'exp-run', experiment_name: 'Run Exp', trading_mode: 'virtual', status: 'running' },
+            { id: 'exp-stop', experiment_name: 'Stop Exp', trading_mode: 'virtual', status: 'stopped' },
+            { id: 'exp-bt', experiment_name: 'Backtest Exp', trading_mode: 'backtest', status: 'stopped' },
+        ],
+        experiment_tokens: [
+            { experiment_id: 'exp-run', token_address: ADDR1 },
+            { experiment_id: 'exp-stop', token_address: ADDR1 },
+            { experiment_id: 'exp-bt', token_address: ADDR1 },
+        ],
+    };
+    const ops = [
+        { id: 'm01_post_bad_address', op: 'manual_post', experimentId: 'exp-run', body: { tokenAddress: '0x123', direction: 'buy', amountBnb: 0.5 } },
+        { id: 'm02_post_bad_direction', op: 'manual_post', experimentId: 'exp-run', body: { tokenAddress: ADDR1, direction: 'hold', amountBnb: 0.5 } },
+        { id: 'm03_post_bad_cards_zero', op: 'manual_post', experimentId: 'exp-run', body: { tokenAddress: ADDR1, direction: 'buy', cards: 0 } },
+        { id: 'm04_post_bad_cards_fraction', op: 'manual_post', experimentId: 'exp-run', body: { tokenAddress: ADDR1, direction: 'buy', cards: 1.5 } },
+        { id: 'm05_post_buy_both', op: 'manual_post', experimentId: 'exp-run', body: { tokenAddress: ADDR1, direction: 'buy', amountBnb: 0.5, cards: 2 } },
+        { id: 'm06_post_buy_missing_amount', op: 'manual_post', experimentId: 'exp-run', body: { tokenAddress: ADDR1, direction: 'buy' } },
+        { id: 'm07_post_buy_over_cap', op: 'manual_post', experimentId: 'exp-run', body: { tokenAddress: ADDR1, direction: 'buy', amountBnb: 100.1 } },
+        { id: 'm08_post_sell_both', op: 'manual_post', experimentId: 'exp-run', body: { tokenAddress: ADDR1, direction: 'sell', cards: 2, sellPct: 0.5 } },
+        { id: 'm09_post_sell_bad_pct', op: 'manual_post', experimentId: 'exp-run', body: { tokenAddress: ADDR1, direction: 'sell', sellPct: 0 } },
+        { id: 'm10_post_missing_exp', op: 'manual_post', experimentId: 'exp-missing', body: { tokenAddress: ADDR1, direction: 'buy', amountBnb: 0.5 } },
+        { id: 'm11_post_backtest', op: 'manual_post', experimentId: 'exp-bt', body: { tokenAddress: ADDR1, direction: 'buy', amountBnb: 0.1 } },
+        { id: 'm12_post_token_not_in_pool', op: 'manual_post', experimentId: 'exp-run', body: { tokenAddress: ADDR3, direction: 'buy', amountBnb: 0.5 } },
+        { id: 'm13_post_buy_amount_ok', op: 'manual_post', experimentId: 'exp-run', body: { tokenAddress: ADDR1, direction: 'buy', amountBnb: 0.5 } },
+        { id: 'm14_post_buy_cards_stopped_warning', op: 'manual_post', experimentId: 'exp-stop', body: { tokenAddress: ADDR1, direction: 'buy', cards: 3 } },
+        { id: 'm15_post_sell_pct_ok', op: 'manual_post', experimentId: 'exp-run', body: { tokenAddress: ADDR1, direction: 'sell', sellPct: 0.5 } },
+        { id: 'm16_post_sell_cards_ok', op: 'manual_post', experimentId: 'exp-run', body: { tokenAddress: ADDR1, direction: 'sell', cards: 2 } },
+        { id: 'm17_get_list_run', op: 'manual_get', experimentId: 'exp-run' },
+        { id: 'm18_get_list_stop', op: 'manual_get', experimentId: 'exp-stop' },
+        { id: 'm19_put_sell_lock_bad_addr', op: 'manual_put_sell_lock', experimentId: 'exp-run', body: { tokenAddress: '0xbad', locked: true } },
+        { id: 'm20_put_sell_lock_bad_bool', op: 'manual_put_sell_lock', experimentId: 'exp-run', body: { tokenAddress: ADDR1, locked: 'yes' } },
+        { id: 'm21_put_sell_lock_not_in_pool', op: 'manual_put_sell_lock', experimentId: 'exp-run', body: { tokenAddress: ADDR2, locked: true } },
+        { id: 'm22_put_sell_lock_ok', op: 'manual_put_sell_lock', experimentId: 'exp-run', body: { tokenAddress: ADDR1, locked: true } },
+        { id: 'm23_put_buy_lock_bad_bool', op: 'manual_put_buy_lock', experimentId: 'exp-run', body: { tokenAddress: ADDR1, locked: 1 } },
+        { id: 'm24_put_buy_lock_ok', op: 'manual_put_buy_lock', experimentId: 'exp-run', body: { tokenAddress: ADDR1, locked: false } },
+    ];
+    const results = await withFrozenDate(T0, async () => {
+        const { app } = makeExpressApp(seed, 'src/web/routes/manual-trades.routes.js');
+        const out = [];
+        for (const o of ops) {
+            let method, pathUrl;
+            if (o.op === 'manual_post') { method = 'POST'; pathUrl = `/experiment/${o.experimentId}/manual-trade`; }
+            else if (o.op === 'manual_get') { method = 'GET'; pathUrl = `/experiment/${o.experimentId}/manual-trades`; }
+            else if (o.op === 'manual_put_sell_lock') { method = 'PUT'; pathUrl = `/experiment/${o.experimentId}/manual-sell-lock`; }
+            else if (o.op === 'manual_put_buy_lock') { method = 'PUT'; pathUrl = `/experiment/${o.experimentId}/manual-buy-lock`; }
+            else throw new Error(`unknown manual route op ${o.op}`);
+            out.push(await invokeRoute(app, { method, path: pathUrl, body: o.body }));
+        }
+        return out;
+    });
+    return [fixtureDoc({
+        id: 'eng-manual-trades-routes-001',
+        description: 'manual-trades routes (real JS express router + in-memory DB mock): validation, backtest refusal, token pool check, 201 warning, GET history, sell/buy locks',
+        areas: ['module_contract', 'manual_routes'],
+        tags: ['module-contract', 'manual-trades-routes'],
+        kind: 'module_contract',
+        sourceTest: 'src/web/routes/manual-trades.routes.js + _test_manual_trade_queue',
+        input: { route_scenario: { target: 'support.manual_routes.scenario', seed, operations: ops } },
+        script: [{ op: 'module_call', id: 'routes', target: 'support.manual_routes.scenario', args: { seed, operations: ops } }],
+        expect: { exit: 'ok', outputs: { routes: routeScenarioToOutputs(results, ops) } },
+        coverage: { modules: ['manual-trades-routes'] },
+    })];
+}
+
+async function genExecutorRoutesFixture() {
+    const ADDR1 = '0x1111111111111111111111111111111111111111';
+    const ADDR2 = '0x2222222222222222222222222222222222222222';
+    const seed = {
+        executors: [
+            { id: 'exe-seed', name: 'seed', address: ADDR2, auth_token: 'opaque-cipher', created_at: iso(T0), updated_at: iso(T0) },
+        ],
+        experiments: [
+            { id: 'exp-live-1', experiment_name: 'Live One', trading_mode: 'live', config: { wallet: { executorId: 'exe-seed' } } },
+            { id: 'exp-live-2', experiment_name: null, trading_mode: 'live', config: { wallet: { executorId: 'exe-seed' } } },
+            { id: 'exp-bt-1', experiment_name: 'Backtest One', trading_mode: 'backtest', config: { wallet: { executorId: 'exe-seed' } } },
+        ],
+    };
+    const ops = [
+        { id: 'e01_list', op: 'exec_list' },
+        { id: 'e02_get_seed', op: 'exec_get', idArg: 'exe-seed' },
+        { id: 'e03_get_missing', op: 'exec_get', idArg: 'missing' },
+        { id: 'e04_post_empty_name', op: 'exec_post', body: { name: '  ', address: ADDR1, auth_token: 'opaque' } },
+        { id: 'e05_post_bad_address', op: 'exec_post', body: { name: 'main', address: '0x123', auth_token: 'opaque' } },
+        { id: 'e06_post_missing_token', op: 'exec_post', body: { name: 'main', address: ADDR1 } },
+        { id: 'e07_post_negative_reserve', op: 'exec_post', body: { name: 'main', address: ADDR1, auth_token: 'opaque', reserve_native: -1 } },
+        { id: 'e08_post_ok', op: 'exec_post', body: { name: ' main ', address: ADDR1, auth_token: 'ciphertext-executor-key', reserve_native: 0.5 } },
+        { id: 'e09_post_duplicate', op: 'exec_post', body: { name: 'dup', address: ADDR1, auth_token: 'opaque' } },
+        { id: 'e10_put_no_fields', op: 'exec_put', idArg: 'exe-1', body: {} },
+        { id: 'e11_put_bad_address', op: 'exec_put', idArg: 'exe-1', body: { address: '0xbad' } },
+        { id: 'e12_put_negative_reserve', op: 'exec_put', idArg: 'exe-1', body: { reserve_native: -2 } },
+        { id: 'e13_put_ok_rename', op: 'exec_put', idArg: 'exe-1', body: { name: 'renamed' } },
+        { id: 'e14_put_missing', op: 'exec_put', idArg: 'missing', body: { name: 'x' } },
+        { id: 'e15_delete_linked', op: 'exec_delete', idArg: 'exe-seed' },
+        { id: 'e16_delete_ok', op: 'exec_delete', idArg: 'exe-1' },
+        { id: 'e17_list_after_delete', op: 'exec_list' },
+    ];
+    const results = await withFrozenDate(T0, async () => {
+        const { app } = makeExpressApp(seed, 'src/web/routes/executors.routes.js', ['src/web/services/ExecutorService.js']);
+        const out = [];
+        for (const o of ops) {
+            let method, pathUrl, body;
+            if (o.op === 'exec_list') { method = 'GET'; pathUrl = '/'; }
+            else if (o.op === 'exec_get') { method = 'GET'; pathUrl = `/${o.idArg}`; }
+            else if (o.op === 'exec_post') { method = 'POST'; pathUrl = '/'; body = o.body; }
+            else if (o.op === 'exec_put') { method = 'PUT'; pathUrl = `/${o.idArg}`; body = o.body; }
+            else if (o.op === 'exec_delete') { method = 'DELETE'; pathUrl = `/${o.idArg}`; }
+            else throw new Error(`unknown executor route op ${o.op}`);
+            out.push(await invokeRoute(app, { method, path: pathUrl, body }));
+        }
+        return out;
+    });
+    return [fixtureDoc({
+        id: 'eng-manual-executors-routes-001',
+        description: 'executors routes (real JS express router + ExecutorService + in-memory DB mock): CRUD validation, safe columns (auth_token never returned), linked-live-experiment delete refusal',
+        areas: ['module_contract', 'manual_routes'],
+        tags: ['module-contract', 'executors-routes'],
+        kind: 'module_contract',
+        sourceTest: 'src/web/routes/executors.routes.js + src/web/services/ExecutorService.js',
+        input: { route_scenario: { target: 'support.executors.routes.scenario', seed, operations: ops } },
+        script: [{ op: 'module_call', id: 'routes', target: 'support.executors.routes.scenario', args: { seed, operations: ops } }],
+        expect: { exit: 'ok', outputs: { routes: routeScenarioToOutputs(results, ops) } },
+        coverage: { modules: ['executors-routes'] },
+    })];
+}
+
+function genGate0RustSpecFixtures() {
+    const unifiedModules = { cheatCheck: 'v2', actFrontGate: 'v2', buyPointCheck: 'v2', factorCheck: 'v1' };
+    const out = [];
+
+    out.push(gate0Fixture({
+        id: 'eng-gate0-e2-module-non-v2',
+        desc: 'E2: strategy pack factor-gate modules non-v2 (M3 helper messages in module key order)',
+        pack: gate0Pack('pack-e2', { buyPointCheck: 'v1', cheatCheck: 'v1', actFrontGate: 'v1', factorCheck: 'v1' }),
+        failFast: true,
+        errorContains: [
+            '策略包 modules.buyPointCheck="v1" 为 Jev 代（非因子代 "v2"）—— Jev v1 不迁移',
+            '策略包 modules.cheatCheck="v1" 为 Jev 代（非因子代 "v2"）—— Jev v1 不迁移',
+            '策略包 modules.actFrontGate="v1" 为 Jev 代（非因子代 "v2"）—— Jev v1 不迁移',
+        ],
+    }));
+
+    out.push(gate0Fixture({
+        id: 'eng-gate0-e2b-missing-factorcheck',
+        desc: 'E2b U1: three gate modules v2 but factorCheck absent -> fail-fast',
+        pack: gate0Pack('pack-e2b-fc', { cheatCheck: 'v2', actFrontGate: 'v2', buyPointCheck: 'v2' }),
+        failFast: true,
+        errorContains: ['策略包 modules.factorCheck 缺席（unified v2 门层需 factorCheck 启用）'],
+    }));
+
+    out.push(gate0Fixture({
+        id: 'eng-gate0-e2b-signalgate-no-gates',
+        desc: 'E2b U2: signalGate buy leg with no gate modules -> missing gate keys + factorCheck + signalGate reason',
+        pack: gate0Pack('pack-e2b-sg', {}, [gate0Leg({ signalGate: { maxTriggers: 1 } })]),
+        failFast: true,
+        errorContains: [
+            '策略包 modules.cheatCheck 缺席（M5 仅迁 unified v2 门层：cheatCheck/actFrontGate/buyPointCheck 须全为 "v2"）',
+            '策略包 modules.actFrontGate 缺席（M5 仅迁 unified v2 门层：cheatCheck/actFrontGate/buyPointCheck 须全为 "v2"）',
+            '策略包 modules.buyPointCheck 缺席（M5 仅迁 unified v2 门层：cheatCheck/actFrontGate/buyPointCheck 须全为 "v2"）',
+            '策略包 modules.factorCheck 缺席（unified v2 门层需 factorCheck 启用）',
+            '策略包含 signalGate 买腿但 modules 未启用 unified v2 门层（cheatCheck/actFrontGate/buyPointCheck 须全为 "v2" 且 factorCheck 在场）',
+        ],
+    }));
+
+    out.push(gate0Fixture({
+        id: 'eng-gate0-e5-experiment-prebuy',
+        desc: 'E5: experiment.config.preBuyCheck present -> legacy preBuy chain fail-fast',
+        config: { preBuyCheck: { foo: 1 } },
+        pack: gate0Pack('pack-e5', unifiedModules),
+        failFast: true,
+        errorContains: ['实验配置 config.preBuyCheck 在场（={"foo":1}）—— legacy preBuy 链不迁移'],
+    }));
+
+    out.push(gate0Fixture({
+        id: 'eng-gate0-e5-base-prebuy-ok',
+        desc: 'E5 positive: base_config root preBuyCheck object does NOT trigger (experiment own key only)',
+        pack: gate0Pack('pack-e5-ok', unifiedModules),
+        baseConfig: { preBuyCheck: { knownFactorShortCircuit: true } },
+        failFast: false,
+    }));
+
+    out.push(gate0Fixture({
+        id: 'eng-gate0-e6-permanent-block',
+        desc: 'E6: experiment.config.strategiesConfig.permanentBlockCondition non-empty -> fail-fast',
+        config: { strategiesConfig: { permanentBlockCondition: 'block == 1' } },
+        pack: gate0Pack('pack-e6', unifiedModules),
+        failFast: true,
+        errorContains: ['实验配置 config.strategiesConfig.permanentBlockCondition 在场（="block == 1"）—— legacy 永久阻断链不迁移'],
+    }));
+
+    out.push(gate0Fixture({
+        id: 'eng-gate0-e8-default-off-services',
+        desc: 'E8: four default-off services explicitly enabled under fourmemeWs -> fail-fast (4 ordered items)',
+        config: {
+            fourmemeWs: {
+                gmgnPreBuy: { enabled: true },
+                gmgnWalletStats: { enabled: true },
+                accountHealthCheck: { enabled: true },
+                gmgnEntryCheck: { enabled: true },
+            },
+        },
+        pack: gate0Pack('pack-e8', unifiedModules),
+        failFast: true,
+        errorContains: [
+            '实验配置 config.fourmemeWs.gmgnPreBuy.enabled=true（gmgnPreBuy 默认关服务不迁移；仅实验级覆盖触发，base 默认不触发）—— Gate 0 停用服务不迁移',
+            '实验配置 config.fourmemeWs.gmgnWalletStats.enabled=true（gmgnWalletStats 默认关服务不迁移；仅实验级覆盖触发，base 默认不触发）—— Gate 0 停用服务不迁移',
+            '实验配置 config.fourmemeWs.accountHealthCheck.enabled=true（accountHealthCheck 默认关服务不迁移；仅实验级覆盖触发，base 默认不触发）—— Gate 0 停用服务不迁移',
+            '实验配置 config.fourmemeWs.gmgnEntryCheck.enabled=true（gmgnEntryCheck 默认关服务不迁移；仅实验级覆盖触发，base 默认不触发）—— Gate 0 停用服务不迁移',
+        ],
+    }));
+
+    out.push(gate0Fixture({
+        id: 'eng-gate0-e8-observation-exception-ok',
+        desc: 'E8 exception: observationSignals.enabled=true does NOT fail-fast (in-scope default-off service)',
+        config: { observationSignals: { enabled: true }, fourmemeWs: { observationSignals: { enabled: true } } },
+        pack: gate0Pack('pack-e8-obs', unifiedModules),
+        failFast: false,
+    }));
+
+    out.push(gate0Fixture({
+        id: 'eng-gate0-e10-corpus-enrich-ok',
+        desc: 'E10: corpusEnrich base/experiment true is active config and does NOT trigger Gate 0',
+        config: { fourmemeWs: { corpusEnrich: { enabled: true } }, flapWs: { corpusEnrich: { enabled: true } } },
+        baseConfig: { fourmemeWs: { corpusEnrich: { enabled: true } } },
+        pack: gate0Pack('pack-e10', unifiedModules),
+        failFast: false,
+    }));
+
+    out.push(gate0Fixture({
+        id: 'eng-gate0-e11-backtest-key-ignored-ok',
+        desc: 'E11: experiment.config.backtest.knownFactorShortCircuit is ignored by M5 realtime/virtual',
+        config: { backtest: { knownFactorShortCircuit: true } },
+        pack: gate0Pack('pack-e11', unifiedModules),
+        failFast: false,
+    }));
+
+    out.push({
+        schema: SCHEMA,
+        id: 'eng-e9-retired-stall-close',
+        description: 'E9: strategy pack carries retired definition.stallClose -> regular fail-fast [T233] (non-Gate0 error path)',
+        areas: ['failfast'],
+        oracle: 'rust-spec',
+        input: {
+            engine: {
+                class: 'fourmeme',
+                trading_mode: 'virtual',
+                engine_config: { initialBalance: 100 },
+                experiment: {
+                    id: 'exp-1',
+                    experiment_name: 'e9 legacy embedded legs',
+                    status: 'initializing',
+                    trading_mode: 'virtual',
+                    blockchain: 'bsc',
+                    config: {
+                        platform: 'fourmeme',
+                        strategyId: 'pack-e9',
+                        tradeAmount: 0.1,
+                    },
+                },
+                base_config: {},
+            },
+            db: { strategy_library: [{
+                ...gate0Pack('pack-e9', {}, undefined, undefined),
+                definition: {
+                    modules: {},
+                    stallClose: { idleSec: 55 },
+                    buyLegs: [gate0Leg()],
+                    sellLegs: [gate0SellLeg()],
+                },
+            }] },
+        },
+        script: [{ op: 'initialize' }],
+        expect: {
+            exit: 'startup_fail_fast',
+            error_contains: ['[T233]', '已退役段 stallClose'],
+            calls: [],
+            call_counts: GATE0_ZERO_CALLS,
+        },
+        coverage: emptyCoverage(),
+        tags: ['failfast', 'rust-spec'],
+    });
+
+    return out;
+}
+
 // ───────────────────────────── assemble / write / check ─────────────────────────────
 
 function matchesOnly(doc, only) {
@@ -1688,12 +3466,23 @@ async function generateAll() {
         ...(await genVirtualExecutionFixtures()),
         ...(await genRecoverVirtualFixtures()),
         ...(await genLiveDustCloseFixtures()),
+        ...genGate0RustSpecFixtures(),
+        ...(await genTelegramEventFixtures()),
+        ...genNonceRecoveryFixtures(),
+        ...(await genManualTradesRoutesFixture()),
+        ...(await genExecutorRoutesFixture()),
+        ...(await genLiveWalletMatrixFixture()),
+        ...genDefaultProjectionFixtures(),
+        ...genFlapConversionFixtures(),
+        ...(await genLiveBuyExecutionFixture()),
+        ...(await genLiveSellExecutionFixture()),
     ];
     return docs;
 }
 
 function buildArtifacts(docs, only) {
     const gate = loadExistingGate0();
+    const docIds = new Set(docs.map((d) => d.id));
     const generated = [];
     const seen = new Set();
     for (const doc of docs) {
@@ -1735,7 +3524,7 @@ function buildArtifacts(docs, only) {
         }
         generated.push({ doc, text, bytes, entry, write });
     }
-    const entries = gate.entries.concat(generated.map((g) => g.entry));
+    const entries = gate.entries.filter((e) => !docIds.has(e.id)).concat(generated.map((g) => g.entry));
     // index.json sorted by id for stable ordering; fixture_runner merges coverage in index order.
     entries.sort((a, b) => a.id.localeCompare(b.id));
     const coverage = buildCoverage(entries);
@@ -1745,7 +3534,7 @@ function buildArtifacts(docs, only) {
         entries,
         indexText: jsonText(entries),
         coverageText: jsonText(coverage),
-        gateEntries: gate.entries,
+        gateEntries: gate.entries.filter((e) => !docIds.has(e.id)),
     };
 }
 

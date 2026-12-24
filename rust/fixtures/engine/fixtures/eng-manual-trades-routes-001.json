@@ -1,0 +1,849 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-manual-trades-routes-001",
+  "description": "manual-trades routes (real JS express router + in-memory DB mock): validation, backtest refusal, token pool check, 201 warning, GET history, sell/buy locks",
+  "sourceTest": "src/web/routes/manual-trades.routes.js + _test_manual_trade_queue",
+  "kind": "module_contract",
+  "areas": [
+    "module_contract",
+    "manual_routes"
+  ],
+  "oracle": "js",
+  "input": {
+    "route_scenario": {
+      "target": "support.manual_routes.scenario",
+      "seed": {
+        "experiments": [
+          {
+            "id": "exp-run",
+            "experiment_name": "Run Exp",
+            "trading_mode": "virtual",
+            "status": "running"
+          },
+          {
+            "id": "exp-stop",
+            "experiment_name": "Stop Exp",
+            "trading_mode": "virtual",
+            "status": "stopped"
+          },
+          {
+            "id": "exp-bt",
+            "experiment_name": "Backtest Exp",
+            "trading_mode": "backtest",
+            "status": "stopped"
+          }
+        ],
+        "experiment_tokens": [
+          {
+            "experiment_id": "exp-run",
+            "token_address": "0x1111111111111111111111111111111111111111"
+          },
+          {
+            "experiment_id": "exp-stop",
+            "token_address": "0x1111111111111111111111111111111111111111"
+          },
+          {
+            "experiment_id": "exp-bt",
+            "token_address": "0x1111111111111111111111111111111111111111"
+          }
+        ]
+      },
+      "operations": [
+        {
+          "id": "m01_post_bad_address",
+          "op": "manual_post",
+          "experimentId": "exp-run",
+          "body": {
+            "tokenAddress": "0x123",
+            "direction": "buy",
+            "amountBnb": 0.5
+          }
+        },
+        {
+          "id": "m02_post_bad_direction",
+          "op": "manual_post",
+          "experimentId": "exp-run",
+          "body": {
+            "tokenAddress": "0x1111111111111111111111111111111111111111",
+            "direction": "hold",
+            "amountBnb": 0.5
+          }
+        },
+        {
+          "id": "m03_post_bad_cards_zero",
+          "op": "manual_post",
+          "experimentId": "exp-run",
+          "body": {
+            "tokenAddress": "0x1111111111111111111111111111111111111111",
+            "direction": "buy",
+            "cards": 0
+          }
+        },
+        {
+          "id": "m04_post_bad_cards_fraction",
+          "op": "manual_post",
+          "experimentId": "exp-run",
+          "body": {
+            "tokenAddress": "0x1111111111111111111111111111111111111111",
+            "direction": "buy",
+            "cards": 1.5
+          }
+        },
+        {
+          "id": "m05_post_buy_both",
+          "op": "manual_post",
+          "experimentId": "exp-run",
+          "body": {
+            "tokenAddress": "0x1111111111111111111111111111111111111111",
+            "direction": "buy",
+            "amountBnb": 0.5,
+            "cards": 2
+          }
+        },
+        {
+          "id": "m06_post_buy_missing_amount",
+          "op": "manual_post",
+          "experimentId": "exp-run",
+          "body": {
+            "tokenAddress": "0x1111111111111111111111111111111111111111",
+            "direction": "buy"
+          }
+        },
+        {
+          "id": "m07_post_buy_over_cap",
+          "op": "manual_post",
+          "experimentId": "exp-run",
+          "body": {
+            "tokenAddress": "0x1111111111111111111111111111111111111111",
+            "direction": "buy",
+            "amountBnb": 100.1
+          }
+        },
+        {
+          "id": "m08_post_sell_both",
+          "op": "manual_post",
+          "experimentId": "exp-run",
+          "body": {
+            "tokenAddress": "0x1111111111111111111111111111111111111111",
+            "direction": "sell",
+            "cards": 2,
+            "sellPct": 0.5
+          }
+        },
+        {
+          "id": "m09_post_sell_bad_pct",
+          "op": "manual_post",
+          "experimentId": "exp-run",
+          "body": {
+            "tokenAddress": "0x1111111111111111111111111111111111111111",
+            "direction": "sell",
+            "sellPct": 0
+          }
+        },
+        {
+          "id": "m10_post_missing_exp",
+          "op": "manual_post",
+          "experimentId": "exp-missing",
+          "body": {
+            "tokenAddress": "0x1111111111111111111111111111111111111111",
+            "direction": "buy",
+            "amountBnb": 0.5
+          }
+        },
+        {
+          "id": "m11_post_backtest",
+          "op": "manual_post",
+          "experimentId": "exp-bt",
+          "body": {
+            "tokenAddress": "0x1111111111111111111111111111111111111111",
+            "direction": "buy",
+            "amountBnb": 0.1
+          }
+        },
+        {
+          "id": "m12_post_token_not_in_pool",
+          "op": "manual_post",
+          "experimentId": "exp-run",
+          "body": {
+            "tokenAddress": "0x3333333333333333333333333333333333333333",
+            "direction": "buy",
+            "amountBnb": 0.5
+          }
+        },
+        {
+          "id": "m13_post_buy_amount_ok",
+          "op": "manual_post",
+          "experimentId": "exp-run",
+          "body": {
+            "tokenAddress": "0x1111111111111111111111111111111111111111",
+            "direction": "buy",
+            "amountBnb": 0.5
+          }
+        },
+        {
+          "id": "m14_post_buy_cards_stopped_warning",
+          "op": "manual_post",
+          "experimentId": "exp-stop",
+          "body": {
+            "tokenAddress": "0x1111111111111111111111111111111111111111",
+            "direction": "buy",
+            "cards": 3
+          }
+        },
+        {
+          "id": "m15_post_sell_pct_ok",
+          "op": "manual_post",
+          "experimentId": "exp-run",
+          "body": {
+            "tokenAddress": "0x1111111111111111111111111111111111111111",
+            "direction": "sell",
+            "sellPct": 0.5
+          }
+        },
+        {
+          "id": "m16_post_sell_cards_ok",
+          "op": "manual_post",
+          "experimentId": "exp-run",
+          "body": {
+            "tokenAddress": "0x1111111111111111111111111111111111111111",
+            "direction": "sell",
+            "cards": 2
+          }
+        },
+        {
+          "id": "m17_get_list_run",
+          "op": "manual_get",
+          "experimentId": "exp-run"
+        },
+        {
+          "id": "m18_get_list_stop",
+          "op": "manual_get",
+          "experimentId": "exp-stop"
+        },
+        {
+          "id": "m19_put_sell_lock_bad_addr",
+          "op": "manual_put_sell_lock",
+          "experimentId": "exp-run",
+          "body": {
+            "tokenAddress": "0xbad",
+            "locked": true
+          }
+        },
+        {
+          "id": "m20_put_sell_lock_bad_bool",
+          "op": "manual_put_sell_lock",
+          "experimentId": "exp-run",
+          "body": {
+            "tokenAddress": "0x1111111111111111111111111111111111111111",
+            "locked": "yes"
+          }
+        },
+        {
+          "id": "m21_put_sell_lock_not_in_pool",
+          "op": "manual_put_sell_lock",
+          "experimentId": "exp-run",
+          "body": {
+            "tokenAddress": "0x2222222222222222222222222222222222222222",
+            "locked": true
+          }
+        },
+        {
+          "id": "m22_put_sell_lock_ok",
+          "op": "manual_put_sell_lock",
+          "experimentId": "exp-run",
+          "body": {
+            "tokenAddress": "0x1111111111111111111111111111111111111111",
+            "locked": true
+          }
+        },
+        {
+          "id": "m23_put_buy_lock_bad_bool",
+          "op": "manual_put_buy_lock",
+          "experimentId": "exp-run",
+          "body": {
+            "tokenAddress": "0x1111111111111111111111111111111111111111",
+            "locked": 1
+          }
+        },
+        {
+          "id": "m24_put_buy_lock_ok",
+          "op": "manual_put_buy_lock",
+          "experimentId": "exp-run",
+          "body": {
+            "tokenAddress": "0x1111111111111111111111111111111111111111",
+            "locked": false
+          }
+        }
+      ]
+    }
+  },
+  "script": [
+    {
+      "op": "module_call",
+      "id": "routes",
+      "target": "support.manual_routes.scenario",
+      "args": {
+        "seed": {
+          "experiments": [
+            {
+              "id": "exp-run",
+              "experiment_name": "Run Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            },
+            {
+              "id": "exp-stop",
+              "experiment_name": "Stop Exp",
+              "trading_mode": "virtual",
+              "status": "stopped"
+            },
+            {
+              "id": "exp-bt",
+              "experiment_name": "Backtest Exp",
+              "trading_mode": "backtest",
+              "status": "stopped"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "experiment_id": "exp-run",
+              "token_address": "0x1111111111111111111111111111111111111111"
+            },
+            {
+              "experiment_id": "exp-stop",
+              "token_address": "0x1111111111111111111111111111111111111111"
+            },
+            {
+              "experiment_id": "exp-bt",
+              "token_address": "0x1111111111111111111111111111111111111111"
+            }
+          ]
+        },
+        "operations": [
+          {
+            "id": "m01_post_bad_address",
+            "op": "manual_post",
+            "experimentId": "exp-run",
+            "body": {
+              "tokenAddress": "0x123",
+              "direction": "buy",
+              "amountBnb": 0.5
+            }
+          },
+          {
+            "id": "m02_post_bad_direction",
+            "op": "manual_post",
+            "experimentId": "exp-run",
+            "body": {
+              "tokenAddress": "0x1111111111111111111111111111111111111111",
+              "direction": "hold",
+              "amountBnb": 0.5
+            }
+          },
+          {
+            "id": "m03_post_bad_cards_zero",
+            "op": "manual_post",
+            "experimentId": "exp-run",
+            "body": {
+              "tokenAddress": "0x1111111111111111111111111111111111111111",
+              "direction": "buy",
+              "cards": 0
+            }
+          },
+          {
+            "id": "m04_post_bad_cards_fraction",
+            "op": "manual_post",
+            "experimentId": "exp-run",
+            "body": {
+              "tokenAddress": "0x1111111111111111111111111111111111111111",
+              "direction": "buy",
+              "cards": 1.5
+            }
+          },
+          {
+            "id": "m05_post_buy_both",
+            "op": "manual_post",
+            "experimentId": "exp-run",
+            "body": {
+              "tokenAddress": "0x1111111111111111111111111111111111111111",
+              "direction": "buy",
+              "amountBnb": 0.5,
+              "cards": 2
+            }
+          },
+          {
+            "id": "m06_post_buy_missing_amount",
+            "op": "manual_post",
+            "experimentId": "exp-run",
+            "body": {
+              "tokenAddress": "0x1111111111111111111111111111111111111111",
+              "direction": "buy"
+            }
+          },
+          {
+            "id": "m07_post_buy_over_cap",
+            "op": "manual_post",
+            "experimentId": "exp-run",
+            "body": {
+              "tokenAddress": "0x1111111111111111111111111111111111111111",
+              "direction": "buy",
+              "amountBnb": 100.1
+            }
+          },
+          {
+            "id": "m08_post_sell_both",
+            "op": "manual_post",
+            "experimentId": "exp-run",
+            "body": {
+              "tokenAddress": "0x1111111111111111111111111111111111111111",
+              "direction": "sell",
+              "cards": 2,
+              "sellPct": 0.5
+            }
+          },
+          {
+            "id": "m09_post_sell_bad_pct",
+            "op": "manual_post",
+            "experimentId": "exp-run",
+            "body": {
+              "tokenAddress": "0x1111111111111111111111111111111111111111",
+              "direction": "sell",
+              "sellPct": 0
+            }
+          },
+          {
+            "id": "m10_post_missing_exp",
+            "op": "manual_post",
+            "experimentId": "exp-missing",
+            "body": {
+              "tokenAddress": "0x1111111111111111111111111111111111111111",
+              "direction": "buy",
+              "amountBnb": 0.5
+            }
+          },
+          {
+            "id": "m11_post_backtest",
+            "op": "manual_post",
+            "experimentId": "exp-bt",
+            "body": {
+              "tokenAddress": "0x1111111111111111111111111111111111111111",
+              "direction": "buy",
+              "amountBnb": 0.1
+            }
+          },
+          {
+            "id": "m12_post_token_not_in_pool",
+            "op": "manual_post",
+            "experimentId": "exp-run",
+            "body": {
+              "tokenAddress": "0x3333333333333333333333333333333333333333",
+              "direction": "buy",
+              "amountBnb": 0.5
+            }
+          },
+          {
+            "id": "m13_post_buy_amount_ok",
+            "op": "manual_post",
+            "experimentId": "exp-run",
+            "body": {
+              "tokenAddress": "0x1111111111111111111111111111111111111111",
+              "direction": "buy",
+              "amountBnb": 0.5
+            }
+          },
+          {
+            "id": "m14_post_buy_cards_stopped_warning",
+            "op": "manual_post",
+            "experimentId": "exp-stop",
+            "body": {
+              "tokenAddress": "0x1111111111111111111111111111111111111111",
+              "direction": "buy",
+              "cards": 3
+            }
+          },
+          {
+            "id": "m15_post_sell_pct_ok",
+            "op": "manual_post",
+            "experimentId": "exp-run",
+            "body": {
+              "tokenAddress": "0x1111111111111111111111111111111111111111",
+              "direction": "sell",
+              "sellPct": 0.5
+            }
+          },
+          {
+            "id": "m16_post_sell_cards_ok",
+            "op": "manual_post",
+            "experimentId": "exp-run",
+            "body": {
+              "tokenAddress": "0x1111111111111111111111111111111111111111",
+              "direction": "sell",
+              "cards": 2
+            }
+          },
+          {
+            "id": "m17_get_list_run",
+            "op": "manual_get",
+            "experimentId": "exp-run"
+          },
+          {
+            "id": "m18_get_list_stop",
+            "op": "manual_get",
+            "experimentId": "exp-stop"
+          },
+          {
+            "id": "m19_put_sell_lock_bad_addr",
+            "op": "manual_put_sell_lock",
+            "experimentId": "exp-run",
+            "body": {
+              "tokenAddress": "0xbad",
+              "locked": true
+            }
+          },
+          {
+            "id": "m20_put_sell_lock_bad_bool",
+            "op": "manual_put_sell_lock",
+            "experimentId": "exp-run",
+            "body": {
+              "tokenAddress": "0x1111111111111111111111111111111111111111",
+              "locked": "yes"
+            }
+          },
+          {
+            "id": "m21_put_sell_lock_not_in_pool",
+            "op": "manual_put_sell_lock",
+            "experimentId": "exp-run",
+            "body": {
+              "tokenAddress": "0x2222222222222222222222222222222222222222",
+              "locked": true
+            }
+          },
+          {
+            "id": "m22_put_sell_lock_ok",
+            "op": "manual_put_sell_lock",
+            "experimentId": "exp-run",
+            "body": {
+              "tokenAddress": "0x1111111111111111111111111111111111111111",
+              "locked": true
+            }
+          },
+          {
+            "id": "m23_put_buy_lock_bad_bool",
+            "op": "manual_put_buy_lock",
+            "experimentId": "exp-run",
+            "body": {
+              "tokenAddress": "0x1111111111111111111111111111111111111111",
+              "locked": 1
+            }
+          },
+          {
+            "id": "m24_put_buy_lock_ok",
+            "op": "manual_put_buy_lock",
+            "experimentId": "exp-run",
+            "body": {
+              "tokenAddress": "0x1111111111111111111111111111111111111111",
+              "locked": false
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "routes": [
+        {
+          "id": "m01_post_bad_address",
+          "status": 400,
+          "body": {
+            "success": false,
+            "error": "tokenAddress 必须是 EVM 地址（0x + 40 hex）"
+          }
+        },
+        {
+          "id": "m02_post_bad_direction",
+          "status": 400,
+          "body": {
+            "success": false,
+            "error": "direction 必须是 'buy' 或 'sell'"
+          }
+        },
+        {
+          "id": "m03_post_bad_cards_zero",
+          "status": 400,
+          "body": {
+            "success": false,
+            "error": "cards 必须是 [1, 1000] 整数（按卡张数）"
+          }
+        },
+        {
+          "id": "m04_post_bad_cards_fraction",
+          "status": 400,
+          "body": {
+            "success": false,
+            "error": "cards 必须是 [1, 1000] 整数（按卡张数）"
+          }
+        },
+        {
+          "id": "m05_post_buy_both",
+          "status": 400,
+          "body": {
+            "success": false,
+            "error": "买入 amountBnb 与 cards 二选一（cards=按卡计价，amountBnb=显式金额）"
+          }
+        },
+        {
+          "id": "m06_post_buy_missing_amount",
+          "status": 400,
+          "body": {
+            "success": false,
+            "error": "买入必填 amountBnb 或 cards（BNB 金额 >0 或按卡张数）"
+          }
+        },
+        {
+          "id": "m07_post_buy_over_cap",
+          "status": 400,
+          "body": {
+            "success": false,
+            "error": "amountBnb 超过硬上限 100 BNB（手滑防线）"
+          }
+        },
+        {
+          "id": "m08_post_sell_both",
+          "status": 400,
+          "body": {
+            "success": false,
+            "error": "卖出 sellPct 与 cards 二选一（cards=按卡张数，sellPct=余仓比例）"
+          }
+        },
+        {
+          "id": "m09_post_sell_bad_pct",
+          "status": 400,
+          "body": {
+            "success": false,
+            "error": "sellPct 必须在 (0, 1]（余仓比例）"
+          }
+        },
+        {
+          "id": "m10_post_missing_exp",
+          "status": 404,
+          "body": {
+            "success": false,
+            "error": "实验不存在"
+          }
+        },
+        {
+          "id": "m11_post_backtest",
+          "status": 400,
+          "body": {
+            "success": false,
+            "error": "手工交易不支持 backtest 实验（当前 backtest）——无实验进程消费者，命令将永久滞留"
+          }
+        },
+        {
+          "id": "m12_post_token_not_in_pool",
+          "status": 400,
+          "body": {
+            "success": false,
+            "error": "token 不在本实验代币池（引擎未发现过该票），拒绝落命令"
+          }
+        },
+        {
+          "id": "m13_post_buy_amount_ok",
+          "status": 201,
+          "body": {
+            "success": true,
+            "data": {
+              "id": "req-1",
+              "status": "pending",
+              "requested_at": "2023-11-14T22:13:21.000Z",
+              "cards": null
+            },
+            "warning": null
+          }
+        },
+        {
+          "id": "m14_post_buy_cards_stopped_warning",
+          "status": 201,
+          "body": {
+            "success": true,
+            "data": {
+              "id": "req-2",
+              "status": "pending",
+              "requested_at": "2023-11-14T22:13:22.000Z",
+              "cards": 3
+            },
+            "warning": "实验当前状态 stopped（非 running）：命令将滞留 pending，实验启动后 10min 内消费或过期"
+          }
+        },
+        {
+          "id": "m15_post_sell_pct_ok",
+          "status": 201,
+          "body": {
+            "success": true,
+            "data": {
+              "id": "req-3",
+              "status": "pending",
+              "requested_at": "2023-11-14T22:13:23.000Z",
+              "cards": null
+            },
+            "warning": null
+          }
+        },
+        {
+          "id": "m16_post_sell_cards_ok",
+          "status": 201,
+          "body": {
+            "success": true,
+            "data": {
+              "id": "req-4",
+              "status": "pending",
+              "requested_at": "2023-11-14T22:13:24.000Z",
+              "cards": 2
+            },
+            "warning": null
+          }
+        },
+        {
+          "id": "m17_get_list_run",
+          "status": 200,
+          "body": {
+            "success": true,
+            "data": [
+              {
+                "id": "req-4",
+                "token_address": "0x1111111111111111111111111111111111111111",
+                "direction": "sell",
+                "amount_bnb": null,
+                "sell_pct": null,
+                "cards": 2,
+                "status": "pending",
+                "requested_by": null,
+                "requested_at": "2023-11-14T22:13:24.000Z",
+                "executed_at": null,
+                "result": null,
+                "error": null
+              },
+              {
+                "id": "req-3",
+                "token_address": "0x1111111111111111111111111111111111111111",
+                "direction": "sell",
+                "amount_bnb": null,
+                "sell_pct": 0.5,
+                "cards": null,
+                "status": "pending",
+                "requested_by": null,
+                "requested_at": "2023-11-14T22:13:23.000Z",
+                "executed_at": null,
+                "result": null,
+                "error": null
+              },
+              {
+                "id": "req-1",
+                "token_address": "0x1111111111111111111111111111111111111111",
+                "direction": "buy",
+                "amount_bnb": 0.5,
+                "sell_pct": null,
+                "cards": null,
+                "status": "pending",
+                "requested_by": null,
+                "requested_at": "2023-11-14T22:13:21.000Z",
+                "executed_at": null,
+                "result": null,
+                "error": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "m18_get_list_stop",
+          "status": 200,
+          "body": {
+            "success": true,
+            "data": [
+              {
+                "id": "req-2",
+                "token_address": "0x1111111111111111111111111111111111111111",
+                "direction": "buy",
+                "amount_bnb": null,
+                "sell_pct": null,
+                "cards": 3,
+                "status": "pending",
+                "requested_by": null,
+                "requested_at": "2023-11-14T22:13:22.000Z",
+                "executed_at": null,
+                "result": null,
+                "error": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "m19_put_sell_lock_bad_addr",
+          "status": 400,
+          "body": {
+            "success": false,
+            "error": "tokenAddress 必须是 EVM 地址（0x + 40 hex）"
+          }
+        },
+        {
+          "id": "m20_put_sell_lock_bad_bool",
+          "status": 400,
+          "body": {
+            "success": false,
+            "error": "locked 必须是 boolean（true=停止卖出 / false=恢复卖出）"
+          }
+        },
+        {
+          "id": "m21_put_sell_lock_not_in_pool",
+          "status": 400,
+          "body": {
+            "success": false,
+            "error": "token 不在本实验代币池，拒绝写锁"
+          }
+        },
+        {
+          "id": "m22_put_sell_lock_ok",
+          "status": 200,
+          "body": {
+            "success": true,
+            "data": {
+              "token_address": "0x1111111111111111111111111111111111111111",
+              "manual_sell_locked": true
+            }
+          }
+        },
+        {
+          "id": "m23_put_buy_lock_bad_bool",
+          "status": 400,
+          "body": {
+            "success": false,
+            "error": "locked 必须是 boolean（true=禁止买入 / false=恢复买入）"
+          }
+        },
+        {
+          "id": "m24_put_buy_lock_ok",
+          "status": 200,
+          "body": {
+            "success": true,
+            "data": {
+              "token_address": "0x1111111111111111111111111111111111111111",
+              "manual_buy_locked": false
+            }
+          }
+        }
+      ]
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "module-contract",
+    "manual-trades-routes"
+  ]
+}

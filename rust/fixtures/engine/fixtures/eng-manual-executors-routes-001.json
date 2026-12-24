@@ -1,0 +1,566 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-manual-executors-routes-001",
+  "description": "executors routes (real JS express router + ExecutorService + in-memory DB mock): CRUD validation, safe columns (auth_token never returned), linked-live-experiment delete refusal",
+  "sourceTest": "src/web/routes/executors.routes.js + src/web/services/ExecutorService.js",
+  "kind": "module_contract",
+  "areas": [
+    "module_contract",
+    "manual_routes"
+  ],
+  "oracle": "js",
+  "input": {
+    "route_scenario": {
+      "target": "support.executors.routes.scenario",
+      "seed": {
+        "executors": [
+          {
+            "id": "exe-seed",
+            "name": "seed",
+            "address": "0x2222222222222222222222222222222222222222",
+            "auth_token": "opaque-cipher",
+            "created_at": "2023-11-14T22:13:20.000Z",
+            "updated_at": "2023-11-14T22:13:20.000Z"
+          }
+        ],
+        "experiments": [
+          {
+            "id": "exp-live-1",
+            "experiment_name": "Live One",
+            "trading_mode": "live",
+            "config": {
+              "wallet": {
+                "executorId": "exe-seed"
+              }
+            }
+          },
+          {
+            "id": "exp-live-2",
+            "experiment_name": null,
+            "trading_mode": "live",
+            "config": {
+              "wallet": {
+                "executorId": "exe-seed"
+              }
+            }
+          },
+          {
+            "id": "exp-bt-1",
+            "experiment_name": "Backtest One",
+            "trading_mode": "backtest",
+            "config": {
+              "wallet": {
+                "executorId": "exe-seed"
+              }
+            }
+          }
+        ]
+      },
+      "operations": [
+        {
+          "id": "e01_list",
+          "op": "exec_list"
+        },
+        {
+          "id": "e02_get_seed",
+          "op": "exec_get",
+          "idArg": "exe-seed"
+        },
+        {
+          "id": "e03_get_missing",
+          "op": "exec_get",
+          "idArg": "missing"
+        },
+        {
+          "id": "e04_post_empty_name",
+          "op": "exec_post",
+          "body": {
+            "name": "  ",
+            "address": "0x1111111111111111111111111111111111111111",
+            "auth_token": "opaque"
+          }
+        },
+        {
+          "id": "e05_post_bad_address",
+          "op": "exec_post",
+          "body": {
+            "name": "main",
+            "address": "0x123",
+            "auth_token": "opaque"
+          }
+        },
+        {
+          "id": "e06_post_missing_token",
+          "op": "exec_post",
+          "body": {
+            "name": "main",
+            "address": "0x1111111111111111111111111111111111111111"
+          }
+        },
+        {
+          "id": "e07_post_negative_reserve",
+          "op": "exec_post",
+          "body": {
+            "name": "main",
+            "address": "0x1111111111111111111111111111111111111111",
+            "auth_token": "opaque",
+            "reserve_native": -1
+          }
+        },
+        {
+          "id": "e08_post_ok",
+          "op": "exec_post",
+          "body": {
+            "name": " main ",
+            "address": "0x1111111111111111111111111111111111111111",
+            "auth_token": "ciphertext-executor-key",
+            "reserve_native": 0.5
+          }
+        },
+        {
+          "id": "e09_post_duplicate",
+          "op": "exec_post",
+          "body": {
+            "name": "dup",
+            "address": "0x1111111111111111111111111111111111111111",
+            "auth_token": "opaque"
+          }
+        },
+        {
+          "id": "e10_put_no_fields",
+          "op": "exec_put",
+          "idArg": "exe-1",
+          "body": {}
+        },
+        {
+          "id": "e11_put_bad_address",
+          "op": "exec_put",
+          "idArg": "exe-1",
+          "body": {
+            "address": "0xbad"
+          }
+        },
+        {
+          "id": "e12_put_negative_reserve",
+          "op": "exec_put",
+          "idArg": "exe-1",
+          "body": {
+            "reserve_native": -2
+          }
+        },
+        {
+          "id": "e13_put_ok_rename",
+          "op": "exec_put",
+          "idArg": "exe-1",
+          "body": {
+            "name": "renamed"
+          }
+        },
+        {
+          "id": "e14_put_missing",
+          "op": "exec_put",
+          "idArg": "missing",
+          "body": {
+            "name": "x"
+          }
+        },
+        {
+          "id": "e15_delete_linked",
+          "op": "exec_delete",
+          "idArg": "exe-seed"
+        },
+        {
+          "id": "e16_delete_ok",
+          "op": "exec_delete",
+          "idArg": "exe-1"
+        },
+        {
+          "id": "e17_list_after_delete",
+          "op": "exec_list"
+        }
+      ]
+    }
+  },
+  "script": [
+    {
+      "op": "module_call",
+      "id": "routes",
+      "target": "support.executors.routes.scenario",
+      "args": {
+        "seed": {
+          "executors": [
+            {
+              "id": "exe-seed",
+              "name": "seed",
+              "address": "0x2222222222222222222222222222222222222222",
+              "auth_token": "opaque-cipher",
+              "created_at": "2023-11-14T22:13:20.000Z",
+              "updated_at": "2023-11-14T22:13:20.000Z"
+            }
+          ],
+          "experiments": [
+            {
+              "id": "exp-live-1",
+              "experiment_name": "Live One",
+              "trading_mode": "live",
+              "config": {
+                "wallet": {
+                  "executorId": "exe-seed"
+                }
+              }
+            },
+            {
+              "id": "exp-live-2",
+              "experiment_name": null,
+              "trading_mode": "live",
+              "config": {
+                "wallet": {
+                  "executorId": "exe-seed"
+                }
+              }
+            },
+            {
+              "id": "exp-bt-1",
+              "experiment_name": "Backtest One",
+              "trading_mode": "backtest",
+              "config": {
+                "wallet": {
+                  "executorId": "exe-seed"
+                }
+              }
+            }
+          ]
+        },
+        "operations": [
+          {
+            "id": "e01_list",
+            "op": "exec_list"
+          },
+          {
+            "id": "e02_get_seed",
+            "op": "exec_get",
+            "idArg": "exe-seed"
+          },
+          {
+            "id": "e03_get_missing",
+            "op": "exec_get",
+            "idArg": "missing"
+          },
+          {
+            "id": "e04_post_empty_name",
+            "op": "exec_post",
+            "body": {
+              "name": "  ",
+              "address": "0x1111111111111111111111111111111111111111",
+              "auth_token": "opaque"
+            }
+          },
+          {
+            "id": "e05_post_bad_address",
+            "op": "exec_post",
+            "body": {
+              "name": "main",
+              "address": "0x123",
+              "auth_token": "opaque"
+            }
+          },
+          {
+            "id": "e06_post_missing_token",
+            "op": "exec_post",
+            "body": {
+              "name": "main",
+              "address": "0x1111111111111111111111111111111111111111"
+            }
+          },
+          {
+            "id": "e07_post_negative_reserve",
+            "op": "exec_post",
+            "body": {
+              "name": "main",
+              "address": "0x1111111111111111111111111111111111111111",
+              "auth_token": "opaque",
+              "reserve_native": -1
+            }
+          },
+          {
+            "id": "e08_post_ok",
+            "op": "exec_post",
+            "body": {
+              "name": " main ",
+              "address": "0x1111111111111111111111111111111111111111",
+              "auth_token": "ciphertext-executor-key",
+              "reserve_native": 0.5
+            }
+          },
+          {
+            "id": "e09_post_duplicate",
+            "op": "exec_post",
+            "body": {
+              "name": "dup",
+              "address": "0x1111111111111111111111111111111111111111",
+              "auth_token": "opaque"
+            }
+          },
+          {
+            "id": "e10_put_no_fields",
+            "op": "exec_put",
+            "idArg": "exe-1",
+            "body": {}
+          },
+          {
+            "id": "e11_put_bad_address",
+            "op": "exec_put",
+            "idArg": "exe-1",
+            "body": {
+              "address": "0xbad"
+            }
+          },
+          {
+            "id": "e12_put_negative_reserve",
+            "op": "exec_put",
+            "idArg": "exe-1",
+            "body": {
+              "reserve_native": -2
+            }
+          },
+          {
+            "id": "e13_put_ok_rename",
+            "op": "exec_put",
+            "idArg": "exe-1",
+            "body": {
+              "name": "renamed"
+            }
+          },
+          {
+            "id": "e14_put_missing",
+            "op": "exec_put",
+            "idArg": "missing",
+            "body": {
+              "name": "x"
+            }
+          },
+          {
+            "id": "e15_delete_linked",
+            "op": "exec_delete",
+            "idArg": "exe-seed"
+          },
+          {
+            "id": "e16_delete_ok",
+            "op": "exec_delete",
+            "idArg": "exe-1"
+          },
+          {
+            "id": "e17_list_after_delete",
+            "op": "exec_list"
+          }
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "routes": [
+        {
+          "id": "e01_list",
+          "status": 200,
+          "body": {
+            "success": true,
+            "data": [
+              {
+                "id": "exe-seed",
+                "name": "seed",
+                "address": "0x2222222222222222222222222222222222222222",
+                "blockchain": "bsc",
+                "reserve_native": 0.01,
+                "created_at": "2023-11-14T22:13:20.000Z",
+                "updated_at": "2023-11-14T22:13:20.000Z"
+              }
+            ]
+          }
+        },
+        {
+          "id": "e02_get_seed",
+          "status": 200,
+          "body": {
+            "success": true,
+            "data": {
+              "id": "exe-seed",
+              "name": "seed",
+              "address": "0x2222222222222222222222222222222222222222",
+              "blockchain": "bsc",
+              "reserve_native": 0.01,
+              "created_at": "2023-11-14T22:13:20.000Z",
+              "updated_at": "2023-11-14T22:13:20.000Z"
+            }
+          }
+        },
+        {
+          "id": "e03_get_missing",
+          "status": 404,
+          "body": {
+            "success": false,
+            "error": "执行器不存在"
+          }
+        },
+        {
+          "id": "e04_post_empty_name",
+          "status": 400,
+          "body": {
+            "success": false,
+            "error": "name 必填"
+          }
+        },
+        {
+          "id": "e05_post_bad_address",
+          "status": 400,
+          "body": {
+            "success": false,
+            "error": "address 必须是 EVM 地址（0x + 40 hex）"
+          }
+        },
+        {
+          "id": "e06_post_missing_token",
+          "status": 400,
+          "body": {
+            "success": false,
+            "error": "auth_token 必填（明文私钥或密文）"
+          }
+        },
+        {
+          "id": "e07_post_negative_reserve",
+          "status": 400,
+          "body": {
+            "success": false,
+            "error": "reserve_native 必须为非负数（BNB）"
+          }
+        },
+        {
+          "id": "e08_post_ok",
+          "status": 201,
+          "body": {
+            "success": true,
+            "data": {
+              "id": "exe-1",
+              "name": "main",
+              "address": "0x1111111111111111111111111111111111111111",
+              "blockchain": "bsc",
+              "reserve_native": 0.5,
+              "created_at": "2023-11-14T22:13:21.000Z",
+              "updated_at": "2023-11-14T22:13:21.000Z"
+            }
+          }
+        },
+        {
+          "id": "e09_post_duplicate",
+          "status": 400,
+          "body": {
+            "success": false,
+            "error": "该地址已存在执行器: 0x1111111111111111111111111111111111111111"
+          }
+        },
+        {
+          "id": "e10_put_no_fields",
+          "status": 400,
+          "body": {
+            "success": false,
+            "error": "无可更新字段"
+          }
+        },
+        {
+          "id": "e11_put_bad_address",
+          "status": 400,
+          "body": {
+            "success": false,
+            "error": "address 必须是 EVM 地址（0x + 40 hex）"
+          }
+        },
+        {
+          "id": "e12_put_negative_reserve",
+          "status": 400,
+          "body": {
+            "success": false,
+            "error": "reserve_native 必须为非负数（BNB）"
+          }
+        },
+        {
+          "id": "e13_put_ok_rename",
+          "status": 200,
+          "body": {
+            "success": true,
+            "data": {
+              "id": "exe-1",
+              "name": "renamed",
+              "address": "0x1111111111111111111111111111111111111111",
+              "blockchain": "bsc",
+              "reserve_native": 0.5,
+              "created_at": "2023-11-14T22:13:21.000Z",
+              "updated_at": "2023-11-14T22:13:20.000Z"
+            }
+          }
+        },
+        {
+          "id": "e14_put_missing",
+          "status": 404,
+          "body": {
+            "success": false,
+            "error": "执行器不存在: missing"
+          }
+        },
+        {
+          "id": "e15_delete_linked",
+          "status": 400,
+          "body": {
+            "success": false,
+            "error": "该执行器关联了 2 个 live 实验，请先解除关联（实验: Live One, exp-live-2）",
+            "linked": [
+              {
+                "id": "exp-live-1",
+                "name": "Live One"
+              },
+              {
+                "id": "exp-live-2",
+                "name": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "e16_delete_ok",
+          "status": 200,
+          "body": {
+            "success": true
+          }
+        },
+        {
+          "id": "e17_list_after_delete",
+          "status": 200,
+          "body": {
+            "success": true,
+            "data": [
+              {
+                "id": "exe-seed",
+                "name": "seed",
+                "address": "0x2222222222222222222222222222222222222222",
+                "blockchain": "bsc",
+                "reserve_native": 0.01,
+                "created_at": "2023-11-14T22:13:20.000Z",
+                "updated_at": "2023-11-14T22:13:20.000Z"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "module-contract",
+    "executors-routes"
+  ]
+}

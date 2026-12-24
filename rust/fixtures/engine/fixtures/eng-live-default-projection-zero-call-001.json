@@ -1,0 +1,69 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-live-default-projection-zero-call-001",
+  "description": "FA default projection 6 keys (issuerAccountState=null; gmgnEntryChecked=0; 4 gmgnEntry* null) + metadata marker keys absent (real JS FA)",
+  "sourceTest": "traders-live §8.4 default_projection_zero_call; pointtype-arm-matrix factorKeys",
+  "kind": "module_contract",
+  "areas": [
+    "module_contract",
+    "live",
+    "default_projection"
+  ],
+  "oracle": "js",
+  "input": {
+    "default_projection": {
+      "token": "0x1111111111111111111111111111111111111111",
+      "createdAtMs": 1700000000000,
+      "nowMs": 1700000001000,
+      "totalSupply": 1000000000,
+      "name": "T",
+      "symbol": "T"
+    }
+  },
+  "script": [
+    {
+      "op": "module_call",
+      "id": "proj",
+      "target": "support.default_projection.scenario",
+      "args": {
+        "token": "0x1111111111111111111111111111111111111111",
+        "createdAtMs": 1700000000000,
+        "nowMs": 1700000001000,
+        "totalSupply": 1000000000,
+        "name": "T",
+        "symbol": "T"
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "proj": {
+        "factors": {
+          "issuerAccountState": null,
+          "gmgnEntryChecked": 0,
+          "gmgnEntryPresent": null,
+          "gmgnEntrySmartWallets": null,
+          "gmgnEntryWhaleWallets": null,
+          "gmgnEntryRenownedWallets": null
+        },
+        "hasMetadataKeys": {
+          "gmgnPreBuy": false,
+          "gmgnEntryObs": false,
+          "pointType": false
+        }
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "module-contract",
+    "live",
+    "default-projection"
+  ]
+}

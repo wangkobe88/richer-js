@@ -1,0 +1,375 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-live-telegram-events-003",
+  "description": "ExperimentEventService.createEvent row shape (buy/sell/minimal/null experimentInfo; real JS + stub db)",
+  "sourceTest": "traders-live §4.10.4; m5_traders_support experiment_event_service_contract",
+  "kind": "module_contract",
+  "areas": [
+    "module_contract"
+  ],
+  "oracle": "js",
+  "input": {
+    "module_calls": [
+      {
+        "id": "ev",
+        "target": "support.event.scenario",
+        "args": {
+          "env": {},
+          "buyCount": 4,
+          "events": [
+            {
+              "signal": {
+                "experiment_id": "exp1",
+                "token_address": "0xabc",
+                "token_symbol": "TOK",
+                "action": "buy",
+                "executed": false,
+                "chain": "bsc",
+                "created_at": "2026-12-24T00:00:00Z",
+                "metadata": {
+                  "trendFactors": {
+                    "fdv": 10,
+                    "earlyReturn": 5
+                  },
+                  "regularFactors": {
+                    "fdv": 20
+                  },
+                  "execution_reason": "",
+                  "preBuyCheckResult": {
+                    "reason": "r1",
+                    "checkReason": "r2"
+                  }
+                }
+              },
+              "experimentInfo": {
+                "id": "exp1",
+                "name": "Exp One",
+                "mode": "live",
+                "blockchain": "bsc"
+              }
+            },
+            {
+              "signal": {
+                "experiment_id": "exp1",
+                "token_address": "0xtok",
+                "token_symbol": "T",
+                "action": "sell",
+                "executed": false,
+                "metadata": {
+                  "execution_reason": "why",
+                  "cards": "all",
+                  "trendFactors": {
+                    "currentPrice": 2.5,
+                    "buyPrice": 1,
+                    "highestPrice": 3,
+                    "drawdownFromHighest": -16.7,
+                    "profitPercent": 150,
+                    "holdDuration": 60,
+                    "fdv": 99,
+                    "earlyReturn": 7
+                  },
+                  "regularFactors": {}
+                }
+              },
+              "experimentInfo": {
+                "id": "exp1",
+                "mode": "live",
+                "blockchain": "all"
+              }
+            },
+            {
+              "signal": {
+                "token_address": "0xtok",
+                "action": "sell",
+                "executed": true,
+                "metadata": {
+                  "trendFactors": {
+                    "currentPrice": 2.5
+                  },
+                  "execution_reason": "ignored"
+                }
+              },
+              "experimentInfo": {
+                "id": "e2",
+                "name": "N",
+                "mode": "backtest",
+                "blockchain": "eth"
+              }
+            },
+            {
+              "signal": {
+                "token_address": "0xmin",
+                "action": "unknown",
+                "chain": "bsc"
+              },
+              "experimentInfo": {
+                "id": "e3",
+                "blockchain": "bsc"
+              }
+            },
+            {
+              "signal": {
+                "experiment_id": "exp1",
+                "token_address": "0xabc",
+                "token_symbol": "TOK",
+                "action": "buy",
+                "executed": false,
+                "chain": "bsc",
+                "created_at": "2026-12-24T00:00:00Z",
+                "metadata": {
+                  "trendFactors": {
+                    "fdv": 10,
+                    "earlyReturn": 5
+                  },
+                  "regularFactors": {
+                    "fdv": 20
+                  },
+                  "execution_reason": "",
+                  "preBuyCheckResult": {
+                    "reason": "r1",
+                    "checkReason": "r2"
+                  }
+                }
+              },
+              "experimentInfo": null
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "script": [
+    {
+      "op": "module_call",
+      "id": "ev",
+      "target": "support.event.scenario",
+      "args": {
+        "env": {},
+        "buyCount": 4,
+        "events": [
+          {
+            "signal": {
+              "experiment_id": "exp1",
+              "token_address": "0xabc",
+              "token_symbol": "TOK",
+              "action": "buy",
+              "executed": false,
+              "chain": "bsc",
+              "created_at": "2026-12-24T00:00:00Z",
+              "metadata": {
+                "trendFactors": {
+                  "fdv": 10,
+                  "earlyReturn": 5
+                },
+                "regularFactors": {
+                  "fdv": 20
+                },
+                "execution_reason": "",
+                "preBuyCheckResult": {
+                  "reason": "r1",
+                  "checkReason": "r2"
+                }
+              }
+            },
+            "experimentInfo": {
+              "id": "exp1",
+              "name": "Exp One",
+              "mode": "live",
+              "blockchain": "bsc"
+            }
+          },
+          {
+            "signal": {
+              "experiment_id": "exp1",
+              "token_address": "0xtok",
+              "token_symbol": "T",
+              "action": "sell",
+              "executed": false,
+              "metadata": {
+                "execution_reason": "why",
+                "cards": "all",
+                "trendFactors": {
+                  "currentPrice": 2.5,
+                  "buyPrice": 1,
+                  "highestPrice": 3,
+                  "drawdownFromHighest": -16.7,
+                  "profitPercent": 150,
+                  "holdDuration": 60,
+                  "fdv": 99,
+                  "earlyReturn": 7
+                },
+                "regularFactors": {}
+              }
+            },
+            "experimentInfo": {
+              "id": "exp1",
+              "mode": "live",
+              "blockchain": "all"
+            }
+          },
+          {
+            "signal": {
+              "token_address": "0xtok",
+              "action": "sell",
+              "executed": true,
+              "metadata": {
+                "trendFactors": {
+                  "currentPrice": 2.5
+                },
+                "execution_reason": "ignored"
+              }
+            },
+            "experimentInfo": {
+              "id": "e2",
+              "name": "N",
+              "mode": "backtest",
+              "blockchain": "eth"
+            }
+          },
+          {
+            "signal": {
+              "token_address": "0xmin",
+              "action": "unknown",
+              "chain": "bsc"
+            },
+            "experimentInfo": {
+              "id": "e3",
+              "blockchain": "bsc"
+            }
+          },
+          {
+            "signal": {
+              "experiment_id": "exp1",
+              "token_address": "0xabc",
+              "token_symbol": "TOK",
+              "action": "buy",
+              "executed": false,
+              "chain": "bsc",
+              "created_at": "2026-12-24T00:00:00Z",
+              "metadata": {
+                "trendFactors": {
+                  "fdv": 10,
+                  "earlyReturn": 5
+                },
+                "regularFactors": {
+                  "fdv": 20
+                },
+                "execution_reason": "",
+                "preBuyCheckResult": {
+                  "reason": "r1",
+                  "checkReason": "r2"
+                }
+              }
+            },
+            "experimentInfo": null
+          }
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "ev": {
+        "rows": [
+          {
+            "experiment_id": "exp1",
+            "experiment_name": "Exp One",
+            "experiment_mode": "live",
+            "token_address": "0xabc",
+            "token_symbol": "TOK",
+            "action": "buy",
+            "executed": false,
+            "chain": "bsc",
+            "summary": {
+              "signalIndex": 4,
+              "marketCap": 20,
+              "earlyReturn": 5
+            },
+            "details": {
+              "executionReason": "r1",
+              "gmgnUrl": "https://gmgn.ai/bsc/token/0xabc",
+              "signalsUrl": "http://localhost:3010/experiment/exp1/signals#token=0xabc"
+            }
+          },
+          {
+            "experiment_id": "exp1",
+            "experiment_name": null,
+            "experiment_mode": "live",
+            "token_address": "0xtok",
+            "token_symbol": "T",
+            "action": "sell",
+            "executed": false,
+            "chain": "bsc",
+            "summary": {
+              "marketCap": 99,
+              "profitPercent": 150,
+              "earlyReturn": 7,
+              "holdDuration": 60,
+              "cards": "all"
+            },
+            "details": {
+              "buyPrice": 1,
+              "sellPrice": 2.5,
+              "highestPrice": 3,
+              "drawdownFromHighest": -16.7,
+              "executionReason": "why",
+              "gmgnUrl": "https://gmgn.ai/bsc/token/0xtok",
+              "signalsUrl": "http://localhost:3010/experiment/exp1/signals#token=0xtok"
+            }
+          },
+          {
+            "experiment_id": "e2",
+            "experiment_name": "N",
+            "experiment_mode": "backtest",
+            "token_address": "0xtok",
+            "token_symbol": null,
+            "action": "sell",
+            "executed": true,
+            "chain": "eth",
+            "summary": {},
+            "details": {
+              "sellPrice": 2.5,
+              "gmgnUrl": "https://gmgn.ai/bsc/token/0xtok",
+              "signalsUrl": "http://localhost:3010/experiment/e2/signals#token=0xtok"
+            }
+          },
+          {
+            "experiment_id": "e3",
+            "experiment_name": null,
+            "experiment_mode": null,
+            "token_address": "0xmin",
+            "token_symbol": null,
+            "action": "unknown",
+            "executed": false,
+            "chain": "bsc",
+            "summary": {},
+            "details": {
+              "gmgnUrl": "https://gmgn.ai/bsc/token/0xmin",
+              "signalsUrl": "http://localhost:3010/experiment/e3/signals#token=0xmin"
+            }
+          }
+        ],
+        "logs": [
+          {
+            "module": "EventService",
+            "message": "创建事件异常",
+            "error": "Cannot read properties of null (reading 'id')"
+          }
+        ]
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "module-contract",
+    "live",
+    "telegram",
+    "event"
+  ]
+}

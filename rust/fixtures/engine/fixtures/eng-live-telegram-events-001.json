@@ -1,0 +1,524 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-live-telegram-events-001",
+  "description": "TelegramNotifier constructor/sendMessage/sendWithRetry backoff/testConnection (real JS, stub fetch; zero network)",
+  "sourceTest": "traders-live §4.10.4; m5_traders_support telegram_notifier_contract",
+  "kind": "module_contract",
+  "areas": [
+    "module_contract"
+  ],
+  "oracle": "js",
+  "input": {
+    "module_calls": [
+      {
+        "id": "c1",
+        "target": "support.telegram.scenario",
+        "args": {
+          "config": {
+            "enabled": "true"
+          },
+          "env": {
+            "TELEGRAM_BOT_TOKEN": "TOK",
+            "TELEGRAM_CHAT_ID": "CHAT"
+          },
+          "responses": [],
+          "operations": [
+            {
+              "op": "send",
+              "message": "hi"
+            }
+          ]
+        }
+      },
+      {
+        "id": "c2",
+        "target": "support.telegram.scenario",
+        "args": {
+          "config": {
+            "enabled": true
+          },
+          "env": {
+            "TELEGRAM_BOT_TOKEN": "TOK",
+            "TELEGRAM_CHAT_ID": "CHAT"
+          },
+          "responses": [
+            {
+              "status": 200,
+              "status_text": "OK",
+              "body": "{\"ok\":true,\"result\":{\"message_id\":1}}"
+            },
+            {
+              "status": 500,
+              "status_text": "Internal",
+              "body": "{\"description\":\"bad\"}"
+            },
+            {
+              "status": 200,
+              "status_text": "OK",
+              "body": "{\"ok\":true,\"result\":7}"
+            },
+            {
+              "status": 400,
+              "status_text": "Bad Request",
+              "body": "{\"description\":\"chat not found\"}"
+            },
+            {
+              "status": 200,
+              "status_text": "OK",
+              "body": "{\"ok\":false}"
+            }
+          ],
+          "operations": [
+            {
+              "op": "send",
+              "message": "hello"
+            },
+            {
+              "op": "sendWithRetry",
+              "message": "m",
+              "maxRetries": 3
+            },
+            {
+              "op": "send",
+              "message": "x"
+            },
+            {
+              "op": "send",
+              "message": "x2"
+            }
+          ]
+        }
+      },
+      {
+        "id": "c2b",
+        "target": "support.telegram.scenario",
+        "args": {
+          "config": {
+            "enabled": true
+          },
+          "env": {
+            "TELEGRAM_BOT_TOKEN": "TOK",
+            "TELEGRAM_CHAT_ID": "CHAT"
+          },
+          "responses": [
+            {
+              "status": 200,
+              "status_text": "OK",
+              "body": "{\"ok\":true,\"result\":true}"
+            }
+          ],
+          "operations": [
+            {
+              "op": "testConnection"
+            }
+          ]
+        }
+      },
+      {
+        "id": "c3",
+        "target": "support.telegram.scenario",
+        "args": {
+          "config": {
+            "enabled": true
+          },
+          "env": {},
+          "responses": [],
+          "operations": [
+            {
+              "op": "send",
+              "message": "hi"
+            }
+          ]
+        }
+      },
+      {
+        "id": "c4",
+        "target": "support.telegram.scenario",
+        "args": {
+          "config": {
+            "enabled": true
+          },
+          "env": {
+            "TELEGRAM_BOT_TOKEN": "TOK",
+            "TELEGRAM_CHAT_ID": "CHAT"
+          },
+          "responses": [
+            {
+              "throw": "net1"
+            },
+            {
+              "status": 500,
+              "status_text": "Internal",
+              "body": "{\"description\":\"bad\"}"
+            },
+            {
+              "throw": "net2"
+            }
+          ],
+          "operations": [
+            {
+              "op": "sendWithRetry",
+              "message": "m",
+              "maxRetries": 3
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "script": [
+    {
+      "op": "module_call",
+      "id": "c1",
+      "target": "support.telegram.scenario",
+      "args": {
+        "config": {
+          "enabled": "true"
+        },
+        "env": {
+          "TELEGRAM_BOT_TOKEN": "TOK",
+          "TELEGRAM_CHAT_ID": "CHAT"
+        },
+        "responses": [],
+        "operations": [
+          {
+            "op": "send",
+            "message": "hi"
+          }
+        ]
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c2",
+      "target": "support.telegram.scenario",
+      "args": {
+        "config": {
+          "enabled": true
+        },
+        "env": {
+          "TELEGRAM_BOT_TOKEN": "TOK",
+          "TELEGRAM_CHAT_ID": "CHAT"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "status_text": "OK",
+            "body": "{\"ok\":true,\"result\":{\"message_id\":1}}"
+          },
+          {
+            "status": 500,
+            "status_text": "Internal",
+            "body": "{\"description\":\"bad\"}"
+          },
+          {
+            "status": 200,
+            "status_text": "OK",
+            "body": "{\"ok\":true,\"result\":7}"
+          },
+          {
+            "status": 400,
+            "status_text": "Bad Request",
+            "body": "{\"description\":\"chat not found\"}"
+          },
+          {
+            "status": 200,
+            "status_text": "OK",
+            "body": "{\"ok\":false}"
+          }
+        ],
+        "operations": [
+          {
+            "op": "send",
+            "message": "hello"
+          },
+          {
+            "op": "sendWithRetry",
+            "message": "m",
+            "maxRetries": 3
+          },
+          {
+            "op": "send",
+            "message": "x"
+          },
+          {
+            "op": "send",
+            "message": "x2"
+          }
+        ]
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c2b",
+      "target": "support.telegram.scenario",
+      "args": {
+        "config": {
+          "enabled": true
+        },
+        "env": {
+          "TELEGRAM_BOT_TOKEN": "TOK",
+          "TELEGRAM_CHAT_ID": "CHAT"
+        },
+        "responses": [
+          {
+            "status": 200,
+            "status_text": "OK",
+            "body": "{\"ok\":true,\"result\":true}"
+          }
+        ],
+        "operations": [
+          {
+            "op": "testConnection"
+          }
+        ]
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c3",
+      "target": "support.telegram.scenario",
+      "args": {
+        "config": {
+          "enabled": true
+        },
+        "env": {},
+        "responses": [],
+        "operations": [
+          {
+            "op": "send",
+            "message": "hi"
+          }
+        ]
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c4",
+      "target": "support.telegram.scenario",
+      "args": {
+        "config": {
+          "enabled": true
+        },
+        "env": {
+          "TELEGRAM_BOT_TOKEN": "TOK",
+          "TELEGRAM_CHAT_ID": "CHAT"
+        },
+        "responses": [
+          {
+            "throw": "net1"
+          },
+          {
+            "status": 500,
+            "status_text": "Internal",
+            "body": "{\"description\":\"bad\"}"
+          },
+          {
+            "throw": "net2"
+          }
+        ],
+        "operations": [
+          {
+            "op": "sendWithRetry",
+            "message": "m",
+            "maxRetries": 3
+          }
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "c1": {
+        "enabled": false,
+        "apiUrl": "https://api.telegram.org/botTOK",
+        "warnedNoCreds": false,
+        "warns": [],
+        "ops": [
+          {
+            "ok": true,
+            "value": null,
+            "sleeps": []
+          }
+        ],
+        "requests": []
+      },
+      "c2": {
+        "enabled": true,
+        "apiUrl": "https://api.telegram.org/botTOK",
+        "warnedNoCreds": false,
+        "warns": [],
+        "ops": [
+          {
+            "ok": true,
+            "value": {
+              "message_id": 1
+            },
+            "sleeps": []
+          },
+          {
+            "ok": true,
+            "value": 7,
+            "sleeps": [
+              2000
+            ]
+          },
+          {
+            "ok": false,
+            "error": "Telegram API error: 400 - chat not found",
+            "sleeps": []
+          },
+          {
+            "ok": false,
+            "error": "Telegram API error: Unknown error",
+            "sleeps": []
+          }
+        ],
+        "requests": [
+          {
+            "url": "https://api.telegram.org/botTOK/sendMessage",
+            "payload": {
+              "chat_id": "CHAT",
+              "text": "hello",
+              "parse_mode": "Markdown",
+              "disable_web_page_preview": true
+            }
+          },
+          {
+            "url": "https://api.telegram.org/botTOK/sendMessage",
+            "payload": {
+              "chat_id": "CHAT",
+              "text": "m",
+              "parse_mode": "Markdown",
+              "disable_web_page_preview": true
+            }
+          },
+          {
+            "url": "https://api.telegram.org/botTOK/sendMessage",
+            "payload": {
+              "chat_id": "CHAT",
+              "text": "m",
+              "parse_mode": "Markdown",
+              "disable_web_page_preview": true
+            }
+          },
+          {
+            "url": "https://api.telegram.org/botTOK/sendMessage",
+            "payload": {
+              "chat_id": "CHAT",
+              "text": "x",
+              "parse_mode": "Markdown",
+              "disable_web_page_preview": true
+            }
+          },
+          {
+            "url": "https://api.telegram.org/botTOK/sendMessage",
+            "payload": {
+              "chat_id": "CHAT",
+              "text": "x2",
+              "parse_mode": "Markdown",
+              "disable_web_page_preview": true
+            }
+          }
+        ]
+      },
+      "c2b": {
+        "enabled": true,
+        "apiUrl": "https://api.telegram.org/botTOK",
+        "warnedNoCreds": false,
+        "warns": [],
+        "ops": [
+          {
+            "ok": true,
+            "value": true,
+            "sleeps": []
+          }
+        ],
+        "requests": [
+          {
+            "url": "https://api.telegram.org/botTOK/sendMessage",
+            "payload": {
+              "chat_id": "CHAT",
+              "text": "🧪 *Telegram 连接测试*\n\n✅ Bot Token 配置正确\n✅ Channel ID 配置正确\n🕐 测试时间: 2023-11-14 22:13:20\n\n如果看到此消息，说明通知系统工作正常！",
+              "parse_mode": "Markdown",
+              "disable_web_page_preview": true
+            }
+          }
+        ]
+      },
+      "c3": {
+        "enabled": false,
+        "apiUrl": "https://api.telegram.org/bot<missing-credentials>",
+        "warnedNoCreds": true,
+        "warns": [
+          "[TelegramNotifier] 已启用通知但缺少 TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID 环境变量——通知静默禁用"
+        ],
+        "ops": [
+          {
+            "ok": true,
+            "value": null,
+            "sleeps": []
+          }
+        ],
+        "requests": []
+      },
+      "c4": {
+        "enabled": true,
+        "apiUrl": "https://api.telegram.org/botTOK",
+        "warnedNoCreds": false,
+        "warns": [],
+        "ops": [
+          {
+            "ok": false,
+            "error": "net2",
+            "sleeps": [
+              2000,
+              4000
+            ]
+          }
+        ],
+        "requests": [
+          {
+            "url": "https://api.telegram.org/botTOK/sendMessage",
+            "payload": {
+              "chat_id": "CHAT",
+              "text": "m",
+              "parse_mode": "Markdown",
+              "disable_web_page_preview": true
+            }
+          },
+          {
+            "url": "https://api.telegram.org/botTOK/sendMessage",
+            "payload": {
+              "chat_id": "CHAT",
+              "text": "m",
+              "parse_mode": "Markdown",
+              "disable_web_page_preview": true
+            }
+          },
+          {
+            "url": "https://api.telegram.org/botTOK/sendMessage",
+            "payload": {
+              "chat_id": "CHAT",
+              "text": "m",
+              "parse_mode": "Markdown",
+              "disable_web_page_preview": true
+            }
+          }
+        ]
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "module-contract",
+    "live",
+    "telegram"
+  ]
+}

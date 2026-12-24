@@ -1,0 +1,103 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-live-default-projection-zero-call-002",
+  "description": "default-off services zero-call: observationSignals absent -> no ObservationSignalService constructed; gate services untouched at initialize (rust-spec engine scenario)",
+  "kind": "engine_scenario",
+  "areas": [
+    "live",
+    "default_projection"
+  ],
+  "oracle": "rust-spec",
+  "input": {
+    "engine": {
+      "class": "fourmeme",
+      "trading_mode": "virtual",
+      "engine_config": {
+        "initialBalance": 100
+      },
+      "experiment": {
+        "id": "exp-1",
+        "experiment_name": "default projection zero call",
+        "status": "initializing",
+        "trading_mode": "virtual",
+        "blockchain": "bsc",
+        "config": {
+          "platform": "fourmeme",
+          "strategyId": "pack-dp",
+          "tradeAmount": 0.1
+        }
+      },
+      "base_config": {
+        "fourmemeWs": {
+          "corpusEnrich": {
+            "enabled": true
+          },
+          "gmgnPreBuy": {
+            "enabled": false
+          }
+        }
+      }
+    },
+    "db": {
+      "strategy_library": [
+        {
+          "id": "pack-dp",
+          "name": "dp",
+          "version": 1,
+          "definition": {
+            "modules": {},
+            "buyLegs": [
+              {
+                "id": "b1",
+                "priority": 1,
+                "condition": "tokenAgeSec >= 5"
+              }
+            ],
+            "sellLegs": [
+              {
+                "id": "s1",
+                "priority": 1,
+                "condition": "profitPercent > 100",
+                "bypassDebounce": true
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "script": [
+    {
+      "op": "initialize"
+    },
+    {
+      "op": "inspect_default_projection",
+      "id": "proj"
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "proj": {
+        "observationService": false,
+        "liveTraders": 0
+      }
+    },
+    "call_counts": {
+      "gate.prepare": 0,
+      "gate.fp": 0
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "engine-scenario",
+    "live",
+    "default-projection",
+    "rust-spec"
+  ]
+}
