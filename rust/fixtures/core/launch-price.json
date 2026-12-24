@@ -1,0 +1,5741 @@
+{
+  "schemaVersion": 1,
+  "file": "launch-price.json",
+  "module": "core.launch-price",
+  "jsModule": "src/market-analysis/launch-price.js",
+  "baselineCommit": "093732b3",
+  "baselineCommitFull": "093732b360a3301b47c136114567afcf3b8284df",
+  "recordedAtGitHead": "a6cd02571d094e073030e54d5f8cc2c3076ea959",
+  "oracle": {
+    "node": "v23.4.0",
+    "v8": "12.9.202.28-node.11"
+  },
+  "generator": "scripts/rust-parity/record-core-leaf-fixtures.cjs",
+  "sourceDigests": {
+    "src/market-analysis/launch-price.js": "c15c8272247b9db34743aac35e2cb6df119b63c2b5cd37d7c6542b7b7e264e5b",
+    "src/services/FourMemeFactorAggregator.js": "46a010caab88d5d05682db64fa2cd33a16c92048e11a78b1d5b6c053cfbfb82f",
+    "test/_test_launch_price_p0.cjs": "45c2360eb6f0aa0d491962e792cae1aeefb31e555ed8a496dad8cc024585987a",
+    "test/_test_fa_backtest_speedups.cjs": "5eb691b1eb6e0b4d9f941868c9bc270f327467aa8a3e9c743d65dd1234a45d2c",
+    "docs/rust-migration/specs/richer-core/js-numeric.md": "91b05d38581faeae8f7fc257709df08dd84246ce1c3e1b96afc3980fa9ea5adf",
+    "docs/rust-migration/specs/richer-core/launch-price.md": "f72e9543aa5d606015a4b2e02184e83efa21a77299c27a873998a69441b5549b",
+    "scripts/rust-parity/record-core-leaf-fixtures.cjs": "cf3d197996a59a33bf2e8c7b30b83c0eb5f0cb8b6b80b196a49651138a0e3927"
+  },
+  "encoding": {
+    "$jsNumber": "{\"$jsNumber\":\"NaN\"|\"Infinity\"|\"-Infinity\"|\"-0\"}",
+    "$jsUndefined": "{\"$jsUndefined\":true}",
+    "$jsBigInt": "{\"$jsBigInt\":\"<十进制整数>\"}（仅输入侧：p0_bnb_from_max_raising 的 maxRaisingWei BigInt 入参）",
+    "$jsThrow": "{\"$jsThrow\":{\"name\":\"TypeError\"|\"Error\",\"message\":\"<Node v23.4.0 实测逐字文案>\"}}（仅期望输出）"
+  },
+  "inputSemantics": {
+    "ops": "constants / resolve_launch_price_bnb / floor_launch_price_bnb / p0_bnb_from_max_raising / mulberry32 / fit_flap_p0_bnb / cache_fingerprint / cache_line / cache_line_parse / cache_load_missing。",
+    "arguments": "键缺席=参数省略；$jsUndefined=显式 undefined；floor 非 number 入参标 jsOnly（JS 关系比较强转、返回值原样透传）。",
+    "fit": {
+      "fit_expected_shape": "fit_flap_p0_bnb 返回 p0 非 null 时，expected = { p0, p0_bits_be, seed, seed_str, best_l0, best_l0_bits_be, accepts, snapshots? }；p0 为 null 时 expected=null；元素为 null/undefined 时 expected=$jsThrow。",
+      "snapshots": "snapshots 键为 \"0\"/\"299\"/\"1799\"（该轮迭代结束后、含 step 减半后的状态）；每个字段 b0/b1/b2/b3/bestL/step0/step1/step2/step3 为 { value, bits_be }。",
+      "trace_source": "录制器从真实 fitFlapP0Bnb.toString() 提取源码，仅注入只读观测语句（seed/bestL0/accepts/snapshots）后运行，并逐例断言 Object.is(inst.p0, 真实模块返回值)；未改动任何算术/顺序。",
+      "bits": "bits_be 为 16 位大端 hex（DataView setFloat64 → getUint32(0)/getUint32(4)）；NaN 的 bits_be 为 null（V8 NaN payload 依运算而异，以 $jsNumber 结构比较）。"
+    },
+    "mulberry32": "输入 seed 按 JS a|=0 ToInt32；expected.u32 为 f64*2^32 精确整数，f64/f64_bits_be 为前 count 个输出。",
+    "cache": "cache_fingerprint 的 fp = \"flap-fit-v1|\"+len+\"|\"+每 tick \"trade_type,bnb_amount,token_amount,price_bnb|\"；sha1 为 UTF-8 小写 hex；cache_line 为 `${hash} ${p0}\\n`；cache_line_parse 经真实 FA._loadFlapP0Cache 读临时文件，expected 为 Map 插入序 entries [{hash,value,bits_be,value_text}]。",
+    "cacheRoundtrip": "录制器已用真实 FA(flapP0CachePath=tmpdir) 喂 36 tick 验证：首跑落盘行 == sha1+空格+p0+\"\\n\"，第二实例命中不追加重写；tmp 文件结束即删。"
+  },
+  "counts": {
+    "total": 221,
+    "byGroup": {
+      "constants": 1,
+      "resolve_launch_price_bnb": 24,
+      "floor_launch_price_bnb": 43,
+      "p0_bnb_from_max_raising": 72,
+      "mulberry32": 22,
+      "fit_flap_p0_bnb": 39,
+      "cache_fingerprint": 9,
+      "cache_line": 2,
+      "cache_line_parse": 9
+    }
+  },
+  "fixtures": [
+    {
+      "id": "lp-const-001",
+      "group": "constants",
+      "op": "constants",
+      "input": {},
+      "expected": {
+        "FOURMEME_LAUNCH_PRICE_BNB": {
+          "value": 4.496173469e-9,
+          "bits_be": "3e334f98528da557",
+          "string": "4.496173469e-9"
+        },
+        "FLAP_LAUNCH_PRICE_BNB": {
+          "value": 5.546337995470633e-9,
+          "bits_be": "3e37d2435bacbcee",
+          "string": "5.546337995470633e-9"
+        },
+        "FOURMEME_P0_MAXRAISING_COEF": {
+          "value": 3.1888e-10,
+          "bits_be": "3df5e9cbd963978f",
+          "string": "3.1888e-10"
+        }
+      },
+      "sourceTest": "src/market-analysis/launch-price.js#L29-L34"
+    },
+    {
+      "id": "lp-resolve-001",
+      "group": "resolve_launch_price_bnb",
+      "op": "resolve_launch_price_bnb",
+      "input": {
+        "platform": "fourmeme",
+        "quoteToken": "0xquote"
+      },
+      "expected": 4.496173469e-9,
+      "expected_bits_be": "3e334f98528da557",
+      "sourceTest": "src/market-analysis/launch-price.js#L41"
+    },
+    {
+      "id": "lp-resolve-002",
+      "group": "resolve_launch_price_bnb",
+      "op": "resolve_launch_price_bnb",
+      "input": {
+        "platform": "fourmeme",
+        "quoteToken": null
+      },
+      "expected": 4.496173469e-9,
+      "expected_bits_be": "3e334f98528da557",
+      "sourceTest": "src/market-analysis/launch-price.js#L41"
+    },
+    {
+      "id": "lp-resolve-003",
+      "group": "resolve_launch_price_bnb",
+      "op": "resolve_launch_price_bnb",
+      "input": {
+        "platform": "fourmeme",
+        "quoteToken": {
+          "$jsUndefined": true
+        }
+      },
+      "expected": 4.496173469e-9,
+      "expected_bits_be": "3e334f98528da557",
+      "sourceTest": "src/market-analysis/launch-price.js#L41"
+    },
+    {
+      "id": "lp-resolve-004",
+      "group": "resolve_launch_price_bnb",
+      "op": "resolve_launch_price_bnb",
+      "input": {
+        "platform": "fourmeme",
+        "quoteToken": ""
+      },
+      "expected": 4.496173469e-9,
+      "expected_bits_be": "3e334f98528da557",
+      "sourceTest": "src/market-analysis/launch-price.js#L41"
+    },
+    {
+      "id": "lp-resolve-005",
+      "group": "resolve_launch_price_bnb",
+      "op": "resolve_launch_price_bnb",
+      "input": {
+        "platform": "flap",
+        "quoteToken": "0xquote"
+      },
+      "expected": 5.546337995470633e-9,
+      "expected_bits_be": "3e37d2435bacbcee",
+      "sourceTest": "src/market-analysis/launch-price.js#L41"
+    },
+    {
+      "id": "lp-resolve-006",
+      "group": "resolve_launch_price_bnb",
+      "op": "resolve_launch_price_bnb",
+      "input": {
+        "platform": "flap",
+        "quoteToken": null
+      },
+      "expected": 5.546337995470633e-9,
+      "expected_bits_be": "3e37d2435bacbcee",
+      "sourceTest": "src/market-analysis/launch-price.js#L41"
+    },
+    {
+      "id": "lp-resolve-007",
+      "group": "resolve_launch_price_bnb",
+      "op": "resolve_launch_price_bnb",
+      "input": {
+        "platform": "flap",
+        "quoteToken": {
+          "$jsUndefined": true
+        }
+      },
+      "expected": 5.546337995470633e-9,
+      "expected_bits_be": "3e37d2435bacbcee",
+      "sourceTest": "src/market-analysis/launch-price.js#L41"
+    },
+    {
+      "id": "lp-resolve-008",
+      "group": "resolve_launch_price_bnb",
+      "op": "resolve_launch_price_bnb",
+      "input": {
+        "platform": "flap",
+        "quoteToken": ""
+      },
+      "expected": 5.546337995470633e-9,
+      "expected_bits_be": "3e37d2435bacbcee",
+      "sourceTest": "src/market-analysis/launch-price.js#L41"
+    },
+    {
+      "id": "lp-resolve-009",
+      "group": "resolve_launch_price_bnb",
+      "op": "resolve_launch_price_bnb",
+      "input": {
+        "platform": "gang",
+        "quoteToken": "0xquote"
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L41"
+    },
+    {
+      "id": "lp-resolve-010",
+      "group": "resolve_launch_price_bnb",
+      "op": "resolve_launch_price_bnb",
+      "input": {
+        "platform": "FOURMEME",
+        "quoteToken": null
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L41"
+    },
+    {
+      "id": "lp-resolve-011",
+      "group": "resolve_launch_price_bnb",
+      "op": "resolve_launch_price_bnb",
+      "input": {
+        "platform": "Flap",
+        "quoteToken": null
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L41"
+    },
+    {
+      "id": "lp-resolve-012",
+      "group": "resolve_launch_price_bnb",
+      "op": "resolve_launch_price_bnb",
+      "input": {
+        "platform": "flap ",
+        "quoteToken": null
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L41"
+    },
+    {
+      "id": "lp-resolve-013",
+      "group": "resolve_launch_price_bnb",
+      "op": "resolve_launch_price_bnb",
+      "input": {
+        "platform": " fourmeme",
+        "quoteToken": null
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L41"
+    },
+    {
+      "id": "lp-resolve-014",
+      "group": "resolve_launch_price_bnb",
+      "op": "resolve_launch_price_bnb",
+      "input": {
+        "platform": "",
+        "quoteToken": null
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L41"
+    },
+    {
+      "id": "lp-resolve-015",
+      "group": "resolve_launch_price_bnb",
+      "op": "resolve_launch_price_bnb",
+      "input": {
+        "platform": null,
+        "quoteToken": null
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L41"
+    },
+    {
+      "id": "lp-resolve-016",
+      "group": "resolve_launch_price_bnb",
+      "op": "resolve_launch_price_bnb",
+      "input": {
+        "platform": {
+          "$jsUndefined": true
+        },
+        "quoteToken": {
+          "$jsUndefined": true
+        }
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L41"
+    },
+    {
+      "id": "lp-resolve-017",
+      "group": "resolve_launch_price_bnb",
+      "op": "resolve_launch_price_bnb",
+      "input": {
+        "platform": 123,
+        "quoteToken": null
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L41"
+    },
+    {
+      "id": "lp-resolve-018",
+      "group": "resolve_launch_price_bnb",
+      "op": "resolve_launch_price_bnb",
+      "input": {
+        "platform": 123,
+        "quoteToken": "0xquote"
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L41"
+    },
+    {
+      "id": "lp-resolve-019",
+      "group": "resolve_launch_price_bnb",
+      "op": "resolve_launch_price_bnb",
+      "input": {
+        "platform": true,
+        "quoteToken": null
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L41"
+    },
+    {
+      "id": "lp-resolve-020",
+      "group": "resolve_launch_price_bnb",
+      "op": "resolve_launch_price_bnb",
+      "input": {
+        "platform": {},
+        "quoteToken": null
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L41"
+    },
+    {
+      "id": "lp-resolve-021",
+      "group": "resolve_launch_price_bnb",
+      "op": "resolve_launch_price_bnb",
+      "input": {
+        "platform": [],
+        "quoteToken": null
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L41"
+    },
+    {
+      "id": "lp-resolve-022",
+      "group": "resolve_launch_price_bnb",
+      "op": "resolve_launch_price_bnb",
+      "input": {
+        "platform": "0xabc",
+        "quoteToken": null
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L41"
+    },
+    {
+      "id": "lp-resolve-023",
+      "group": "resolve_launch_price_bnb",
+      "op": "resolve_launch_price_bnb",
+      "input": {
+        "platform": "FLAP",
+        "quoteToken": "0xquote"
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L41"
+    },
+    {
+      "id": "lp-resolve-001b",
+      "group": "resolve_launch_price_bnb",
+      "op": "resolve_launch_price_bnb",
+      "input": {
+        "platform": "flap"
+      },
+      "expected": 5.546337995470633e-9,
+      "expected_bits_be": "3e37d2435bacbcee",
+      "sourceTest": "src/market-analysis/launch-price.js#L41",
+      "note": "quoteToken 键缺席（undefined 实参）"
+    },
+    {
+      "id": "lp-floor-001",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": null,
+        "minRelPriceBnb": 1e-9
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L64"
+    },
+    {
+      "id": "lp-floor-002",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": 0,
+        "minRelPriceBnb": 1e-9
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L64"
+    },
+    {
+      "id": "lp-floor-003",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": {
+          "$jsNumber": "-0"
+        },
+        "minRelPriceBnb": 1e-9
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L64"
+    },
+    {
+      "id": "lp-floor-004",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": -1,
+        "minRelPriceBnb": 1e-9
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L64"
+    },
+    {
+      "id": "lp-floor-005",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": {
+          "$jsNumber": "NaN"
+        },
+        "minRelPriceBnb": 1e-9
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L64"
+    },
+    {
+      "id": "lp-floor-006",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": {
+          "$jsUndefined": true
+        },
+        "minRelPriceBnb": 1e-9
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L64"
+    },
+    {
+      "id": "lp-floor-007",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": {
+          "$jsNumber": "Infinity"
+        },
+        "minRelPriceBnb": 1e-9
+      },
+      "expected": 1e-9,
+      "expected_bits_be": "3e112e0be826d695",
+      "sourceTest": "src/market-analysis/launch-price.js#L64"
+    },
+    {
+      "id": "lp-floor-008",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": {
+          "$jsNumber": "Infinity"
+        },
+        "minRelPriceBnb": 0
+      },
+      "expected": {
+        "$jsNumber": "Infinity"
+      },
+      "expected_bits_be": "7ff0000000000000",
+      "sourceTest": "src/market-analysis/launch-price.js#L64"
+    },
+    {
+      "id": "lp-floor-009",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": {
+          "$jsNumber": "Infinity"
+        },
+        "minRelPriceBnb": null
+      },
+      "expected": {
+        "$jsNumber": "Infinity"
+      },
+      "expected_bits_be": "7ff0000000000000",
+      "sourceTest": "src/market-analysis/launch-price.js#L64"
+    },
+    {
+      "id": "lp-floor-010",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": {
+          "$jsNumber": "Infinity"
+        },
+        "minRelPriceBnb": {
+          "$jsUndefined": true
+        }
+      },
+      "expected": {
+        "$jsNumber": "Infinity"
+      },
+      "expected_bits_be": "7ff0000000000000",
+      "sourceTest": "src/market-analysis/launch-price.js#L64"
+    },
+    {
+      "id": "lp-floor-011",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": {
+          "$jsNumber": "Infinity"
+        },
+        "minRelPriceBnb": {
+          "$jsNumber": "NaN"
+        }
+      },
+      "expected": {
+        "$jsNumber": "Infinity"
+      },
+      "expected_bits_be": "7ff0000000000000",
+      "sourceTest": "src/market-analysis/launch-price.js#L64"
+    },
+    {
+      "id": "lp-floor-012",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": {
+          "$jsNumber": "Infinity"
+        },
+        "minRelPriceBnb": -1
+      },
+      "expected": {
+        "$jsNumber": "Infinity"
+      },
+      "expected_bits_be": "7ff0000000000000",
+      "sourceTest": "src/market-analysis/launch-price.js#L64"
+    },
+    {
+      "id": "lp-floor-013",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": {
+          "$jsNumber": "Infinity"
+        },
+        "minRelPriceBnb": {
+          "$jsNumber": "Infinity"
+        }
+      },
+      "expected": {
+        "$jsNumber": "Infinity"
+      },
+      "expected_bits_be": "7ff0000000000000",
+      "sourceTest": "src/market-analysis/launch-price.js#L64"
+    },
+    {
+      "id": "lp-floor-014",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": 4.5e-9,
+        "minRelPriceBnb": 0
+      },
+      "expected": 4.5e-9,
+      "expected_bits_be": "3e3353cd652bb167",
+      "sourceTest": "src/market-analysis/launch-price.js#L64"
+    },
+    {
+      "id": "lp-floor-015",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": 4.5e-9,
+        "minRelPriceBnb": null
+      },
+      "expected": 4.5e-9,
+      "expected_bits_be": "3e3353cd652bb167",
+      "sourceTest": "src/market-analysis/launch-price.js#L64"
+    },
+    {
+      "id": "lp-floor-016",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": 4.5e-9,
+        "minRelPriceBnb": {
+          "$jsUndefined": true
+        }
+      },
+      "expected": 4.5e-9,
+      "expected_bits_be": "3e3353cd652bb167",
+      "sourceTest": "src/market-analysis/launch-price.js#L64"
+    },
+    {
+      "id": "lp-floor-017",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": 4.5e-9,
+        "minRelPriceBnb": {
+          "$jsNumber": "NaN"
+        }
+      },
+      "expected": 4.5e-9,
+      "expected_bits_be": "3e3353cd652bb167",
+      "sourceTest": "src/market-analysis/launch-price.js#L64"
+    },
+    {
+      "id": "lp-floor-018",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": 4.5e-9,
+        "minRelPriceBnb": -1
+      },
+      "expected": 4.5e-9,
+      "expected_bits_be": "3e3353cd652bb167",
+      "sourceTest": "src/market-analysis/launch-price.js#L64"
+    },
+    {
+      "id": "lp-floor-019",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": 4.5e-9,
+        "minRelPriceBnb": {
+          "$jsNumber": "-0"
+        }
+      },
+      "expected": 4.5e-9,
+      "expected_bits_be": "3e3353cd652bb167",
+      "sourceTest": "src/market-analysis/launch-price.js#L64"
+    },
+    {
+      "id": "lp-floor-020",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": 4.5e-9,
+        "minRelPriceBnb": 1e-9
+      },
+      "expected": 1e-9,
+      "expected_bits_be": "3e112e0be826d695",
+      "sourceTest": "src/market-analysis/launch-price.js#L64"
+    },
+    {
+      "id": "lp-floor-021",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": 4.5e-9,
+        "minRelPriceBnb": 4.5e-9
+      },
+      "expected": 4.5e-9,
+      "expected_bits_be": "3e3353cd652bb167",
+      "sourceTest": "src/market-analysis/launch-price.js#L64"
+    },
+    {
+      "id": "lp-floor-022",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": 4.5e-9,
+        "minRelPriceBnb": 5e-9
+      },
+      "expected": 4.5e-9,
+      "expected_bits_be": "3e3353cd652bb167",
+      "sourceTest": "src/market-analysis/launch-price.js#L64"
+    },
+    {
+      "id": "lp-floor-023",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": 4.5e-9,
+        "minRelPriceBnb": {
+          "$jsNumber": "Infinity"
+        }
+      },
+      "expected": 4.5e-9,
+      "expected_bits_be": "3e3353cd652bb167",
+      "sourceTest": "src/market-analysis/launch-price.js#L64"
+    },
+    {
+      "id": "lp-floor-024",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": 5e-9,
+        "minRelPriceBnb": 4e-9
+      },
+      "expected": 4e-9,
+      "expected_bits_be": "3e312e0be826d695",
+      "sourceTest": "src/market-analysis/launch-price.js#L64"
+    },
+    {
+      "id": "lp-floor-025",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": "4.5e-9",
+        "minRelPriceBnb": 0
+      },
+      "expected": "4.5e-9",
+      "sourceTest": "src/market-analysis/launch-price.js#L64",
+      "note": "JS 强转边界（非 number 入参；floor 不做显式 Number 转换，比较走 JS 关系运算，结果原样返回）",
+      "jsOnly": true
+    },
+    {
+      "id": "lp-floor-026",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": "4.5e-9",
+        "minRelPriceBnb": "1e-9"
+      },
+      "expected": "1e-9",
+      "sourceTest": "src/market-analysis/launch-price.js#L64",
+      "note": "JS 强转边界（非 number 入参；floor 不做显式 Number 转换，比较走 JS 关系运算，结果原样返回）",
+      "jsOnly": true
+    },
+    {
+      "id": "lp-floor-027",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": 4.5e-9,
+        "minRelPriceBnb": "1e-9"
+      },
+      "expected": "1e-9",
+      "sourceTest": "src/market-analysis/launch-price.js#L64",
+      "note": "JS 强转边界（非 number 入参；floor 不做显式 Number 转换，比较走 JS 关系运算，结果原样返回）",
+      "jsOnly": true
+    },
+    {
+      "id": "lp-floor-028",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": true,
+        "minRelPriceBnb": 1e-9
+      },
+      "expected": 1e-9,
+      "expected_bits_be": "3e112e0be826d695",
+      "sourceTest": "src/market-analysis/launch-price.js#L64",
+      "note": "JS 强转边界（非 number 入参；floor 不做显式 Number 转换，比较走 JS 关系运算，结果原样返回）",
+      "jsOnly": true
+    },
+    {
+      "id": "lp-floor-029",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": true,
+        "minRelPriceBnb": 0
+      },
+      "expected": true,
+      "sourceTest": "src/market-analysis/launch-price.js#L64",
+      "note": "JS 强转边界（非 number 入参；floor 不做显式 Number 转换，比较走 JS 关系运算，结果原样返回）",
+      "jsOnly": true
+    },
+    {
+      "id": "lp-floor-030",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": true,
+        "minRelPriceBnb": 2e-9
+      },
+      "expected": 2e-9,
+      "expected_bits_be": "3e212e0be826d695",
+      "sourceTest": "src/market-analysis/launch-price.js#L64",
+      "note": "JS 强转边界（非 number 入参；floor 不做显式 Number 转换，比较走 JS 关系运算，结果原样返回）",
+      "jsOnly": true
+    },
+    {
+      "id": "lp-floor-031",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": false,
+        "minRelPriceBnb": 1e-9
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L64",
+      "note": "JS 强转边界（非 number 入参；floor 不做显式 Number 转换，比较走 JS 关系运算，结果原样返回）",
+      "jsOnly": true
+    },
+    {
+      "id": "lp-floor-032",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": "",
+        "minRelPriceBnb": 1e-9
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L64",
+      "note": "JS 强转边界（非 number 入参；floor 不做显式 Number 转换，比较走 JS 关系运算，结果原样返回）",
+      "jsOnly": true
+    },
+    {
+      "id": "lp-floor-033",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": "0",
+        "minRelPriceBnb": 1e-9
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L64",
+      "note": "JS 强转边界（非 number 入参；floor 不做显式 Number 转换，比较走 JS 关系运算，结果原样返回）",
+      "jsOnly": true
+    },
+    {
+      "id": "lp-floor-034",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": "abc",
+        "minRelPriceBnb": 1e-9
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L64",
+      "note": "JS 强转边界（非 number 入参；floor 不做显式 Number 转换，比较走 JS 关系运算，结果原样返回）",
+      "jsOnly": true
+    },
+    {
+      "id": "lp-floor-035",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": true,
+        "minRelPriceBnb": "x"
+      },
+      "expected": true,
+      "sourceTest": "src/market-analysis/launch-price.js#L64",
+      "note": "JS 强转边界（非 number 入参；floor 不做显式 Number 转换，比较走 JS 关系运算，结果原样返回）",
+      "jsOnly": true
+    },
+    {
+      "id": "lp-floor-036",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": 1,
+        "minRelPriceBnb": 0.5
+      },
+      "expected": 0.5,
+      "expected_bits_be": "3fe0000000000000",
+      "sourceTest": "src/market-analysis/launch-price.js#L64"
+    },
+    {
+      "id": "lp-floor-037",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": "1",
+        "minRelPriceBnb": "2"
+      },
+      "expected": "1",
+      "sourceTest": "src/market-analysis/launch-price.js#L64",
+      "note": "JS 强转边界（非 number 入参；floor 不做显式 Number 转换，比较走 JS 关系运算，结果原样返回）",
+      "jsOnly": true
+    },
+    {
+      "id": "lp-floor-038",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": 4.496173469e-9,
+        "minRelPriceBnb": 4e-9
+      },
+      "expected": 4e-9,
+      "expected_bits_be": "3e312e0be826d695",
+      "sourceTest": "src/market-analysis/launch-price.js#L64"
+    },
+    {
+      "id": "lp-floor-039",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": 5.546337995470633e-9,
+        "minRelPriceBnb": 5e-9
+      },
+      "expected": 5e-9,
+      "expected_bits_be": "3e35798ee2308c3a",
+      "sourceTest": "src/market-analysis/launch-price.js#L64"
+    },
+    {
+      "id": "lp-floor-040",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": {
+          "$jsUndefined": true
+        },
+        "minRelPriceBnb": {
+          "$jsUndefined": true
+        }
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L64"
+    },
+    {
+      "id": "lp-floor-041",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": null,
+        "minRelPriceBnb": null
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L64"
+    },
+    {
+      "id": "lp-floor-042",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": {
+          "$jsNumber": "NaN"
+        },
+        "minRelPriceBnb": {
+          "$jsNumber": "NaN"
+        }
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L64"
+    },
+    {
+      "id": "lp-floor-043",
+      "group": "floor_launch_price_bnb",
+      "op": "floor_launch_price_bnb",
+      "input": {
+        "launchConstBnb": {
+          "$jsNumber": "-Infinity"
+        },
+        "minRelPriceBnb": 1e-9
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L64"
+    },
+    {
+      "id": "lp-p0-001",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsBigInt": "14100000000000000000"
+        },
+        "quoteBnbRate": 1
+      },
+      "expected": 4.496208e-9,
+      "expected_bits_be": "3e334fa20ac62a5d",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-002",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsBigInt": "10000000000000000000000"
+        },
+        "quoteBnbRate": 0.002173913043478261
+      },
+      "expected": 6.932173913043478e-9,
+      "expected_bits_be": "3e3dc6017da05bd6",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-003",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": "14100000000000000000",
+        "quoteBnbRate": 1
+      },
+      "expected": 4.496208e-9,
+      "expected_bits_be": "3e334fa20ac62a5d",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-004",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": 14100000000000000000,
+        "quoteBnbRate": 1
+      },
+      "expected": 4.496208e-9,
+      "expected_bits_be": "3e334fa20ac62a5d",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-005",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": "  0x10 ",
+        "quoteBnbRate": 1
+      },
+      "expected": 5.10208e-27,
+      "expected_bits_be": "3a7943a79f4bbfb5",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-006",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsBigInt": "123456789012345678901234567890"
+        },
+        "quoteBnbRate": 1.23
+      },
+      "expected": 48.42251808271584,
+      "expected_bits_be": "4048361512919dd8",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-007",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsBigInt": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "quoteBnbRate": 1
+      },
+      "expected": {
+        "$jsNumber": "Infinity"
+      },
+      "expected_bits_be": "7ff0000000000000",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-008",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsBigInt": "1"
+        },
+        "quoteBnbRate": 0.5
+      },
+      "expected": 1.5944e-28,
+      "expected_bits_be": "3a2943a79f4bbfb5",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-009",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsBigInt": "9007199254740993"
+        },
+        "quoteBnbRate": 1
+      },
+      "expected": 2.8722156983518075e-12,
+      "expected_bits_be": "3d8943a79f4bbfb5",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-010",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsBigInt": "14100000000000000001"
+        },
+        "quoteBnbRate": 1
+      },
+      "expected": 4.496208e-9,
+      "expected_bits_be": "3e334fa20ac62a5d",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-011",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsBigInt": "9007199254740992"
+        },
+        "quoteBnbRate": 1
+      },
+      "expected": 2.8722156983518075e-12,
+      "expected_bits_be": "3d8943a79f4bbfb5",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-012",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsBigInt": "9007199254740991"
+        },
+        "quoteBnbRate": 1
+      },
+      "expected": 2.872215698351807e-12,
+      "expected_bits_be": "3d8943a79f4bbfb4",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-013",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": 1.7976931348623157e+308,
+        "quoteBnbRate": 1
+      },
+      "expected": 5.732483868448952e+280,
+      "expected_bits_be": "7a3943a79f4bbfb4",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-014",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": true,
+        "quoteBnbRate": 1
+      },
+      "expected": 3.1888e-28,
+      "expected_bits_be": "3a3943a79f4bbfb5",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-015",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": 1,
+        "quoteBnbRate": {
+          "$jsNumber": "Infinity"
+        }
+      },
+      "expected": {
+        "$jsNumber": "Infinity"
+      },
+      "expected_bits_be": "7ff0000000000000",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-016",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": 1,
+        "quoteBnbRate": "0.5"
+      },
+      "expected": 1.5944e-28,
+      "expected_bits_be": "3a2943a79f4bbfb5",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-017",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": 1,
+        "quoteBnbRate": true
+      },
+      "expected": 3.1888e-28,
+      "expected_bits_be": "3a3943a79f4bbfb5",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-018",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": 1,
+        "quoteBnbRate": "  0x10 "
+      },
+      "expected": 5.10208e-27,
+      "expected_bits_be": "3a7943a79f4bbfb5",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-019",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": 1,
+        "quoteBnbRate": "Infinity"
+      },
+      "expected": {
+        "$jsNumber": "Infinity"
+      },
+      "expected_bits_be": "7ff0000000000000",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-020",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": 1,
+        "quoteBnbRate": "NaN"
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-021",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsBigInt": "0"
+        },
+        "quoteBnbRate": 1
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-022",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": "",
+        "quoteBnbRate": 1
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-023",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": "abc",
+        "quoteBnbRate": 1
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-024",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsBigInt": "-1"
+        },
+        "quoteBnbRate": 1
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-025",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsNumber": "NaN"
+        },
+        "quoteBnbRate": 1
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-026",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": null,
+        "quoteBnbRate": 1
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-027",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsUndefined": true
+        },
+        "quoteBnbRate": 1
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-028",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": 0,
+        "quoteBnbRate": 1
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-029",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsNumber": "-0"
+        },
+        "quoteBnbRate": 1
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-030",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsNumber": "Infinity"
+        },
+        "quoteBnbRate": 1
+      },
+      "expected": {
+        "$jsNumber": "Infinity"
+      },
+      "expected_bits_be": "7ff0000000000000",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-031",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsNumber": "-Infinity"
+        },
+        "quoteBnbRate": 1
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-032",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": false,
+        "quoteBnbRate": 1
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-033",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": "   ",
+        "quoteBnbRate": 1
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-034",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": "1e309",
+        "quoteBnbRate": 1
+      },
+      "expected": {
+        "$jsNumber": "Infinity"
+      },
+      "expected_bits_be": "7ff0000000000000",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-035",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": "1e-400",
+        "quoteBnbRate": 1
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-036",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": "0b101",
+        "quoteBnbRate": 1
+      },
+      "expected": 1.5944e-27,
+      "expected_bits_be": "3a5f9491871eafa2",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-037",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": "0o17",
+        "quoteBnbRate": 1
+      },
+      "expected": 4.7831999999999994e-27,
+      "expected_bits_be": "3a77af6d255703b9",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-038",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": "1e3",
+        "quoteBnbRate": 1
+      },
+      "expected": 3.1888e-25,
+      "expected_bits_be": "3ad8ac11b18ff937",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-039",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": "0x1ffffffffffffffffffffffff",
+        "quoteBnbRate": 1
+      },
+      "expected": 50.52855292509722,
+      "expected_bits_be": "404943a79f4bbfb5",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-040",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsBigInt": "14100000000000000000"
+        },
+        "quoteBnbRate": 0
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-041",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsBigInt": "14100000000000000000"
+        },
+        "quoteBnbRate": null
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-042",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsBigInt": "14100000000000000000"
+        },
+        "quoteBnbRate": {
+          "$jsUndefined": true
+        }
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-043",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsBigInt": "14100000000000000000"
+        },
+        "quoteBnbRate": -1
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-044",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsBigInt": "14100000000000000000"
+        },
+        "quoteBnbRate": {
+          "$jsNumber": "NaN"
+        }
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-045",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsBigInt": "14100000000000000000"
+        },
+        "quoteBnbRate": "abc"
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-046",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsBigInt": "14100000000000000000"
+        },
+        "quoteBnbRate": "0"
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-047",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsBigInt": "14100000000000000000"
+        },
+        "quoteBnbRate": " -1 "
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-048",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": "14100000000000000000n",
+        "quoteBnbRate": 1
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-049",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": 1,
+        "quoteBnbRate": 1e-300
+      },
+      "expected": 0,
+      "expected_bits_be": "0000000000000000",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-050",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": 1,
+        "quoteBnbRate": 1e+300
+      },
+      "expected": 3.1888000000000004e+272,
+      "expected_bits_be": "7882dcd24f079d6e",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-051",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": 9007199254740991,
+        "quoteBnbRate": 1
+      },
+      "expected": 2.872215698351807e-12,
+      "expected_bits_be": "3d8943a79f4bbfb4",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-052",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": 5e-324,
+        "quoteBnbRate": 1
+      },
+      "expected": 0,
+      "expected_bits_be": "0000000000000000",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-053",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": 1e-10,
+        "quoteBnbRate": 1
+      },
+      "expected": 3.1888e-38,
+      "expected_bits_be": "3825b3ac53666a69",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-054",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": 1.5,
+        "quoteBnbRate": 2.5
+      },
+      "expected": 1.1957999999999999e-27,
+      "expected_bits_be": "3a57af6d255703b9",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-055",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": 509428369348,
+        "quoteBnbRate": 3.4747196047025026
+      },
+      "expected": 5.644561022616144e-16,
+      "expected_bits_be": "3cc456304a0813b3",
+      "sourceTest": "src/market-analysis/launch-price.js#L82",
+      "note": "运算顺序敏感：期望=(Number(m)*c/1e18)*rate 左结合；m*c*(rate/1e18) 会差 1ulp"
+    },
+    {
+      "id": "lp-p0-056",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": 73757541832,
+        "quoteBnbRate": 7.663965673411101
+      },
+      "expected": 1.802549777007957e-16,
+      "expected_bits_be": "3ca9fa3c21502779",
+      "sourceTest": "src/market-analysis/launch-price.js#L82",
+      "note": "运算顺序敏感：期望=(Number(m)*c/1e18)*rate 左结合；m*c*(rate/1e18) 会差 1ulp"
+    },
+    {
+      "id": "lp-p0-057",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": 996826439398,
+        "quoteBnbRate": 8.250225851071834
+      },
+      "expected": 2.6224829145425706e-15,
+      "expected_bits_be": "3ce79f08ad5c708c",
+      "sourceTest": "src/market-analysis/launch-price.js#L82",
+      "note": "运算顺序敏感：期望=(Number(m)*c/1e18)*rate 左结合；m*c*(rate/1e18) 会差 1ulp"
+    },
+    {
+      "id": "lp-p0-058",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": 459934873507,
+        "quoteBnbRate": 9.458442860042512
+      },
+      "expected": 1.387213370683333e-15,
+      "expected_bits_be": "3cd8fd647b488ee1",
+      "sourceTest": "src/market-analysis/launch-price.js#L82",
+      "note": "运算顺序敏感：期望=(Number(m)*c/1e18)*rate 左结合；m*c*(rate/1e18) 会差 1ulp"
+    },
+    {
+      "id": "lp-p0-059",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": 453041196103,
+        "quoteBnbRate": 0.7337013131397069
+      },
+      "expected": 1.0599473000494384e-16,
+      "expected_bits_be": "3c9e8d07d7625d0b",
+      "sourceTest": "src/market-analysis/launch-price.js#L82",
+      "note": "运算顺序敏感：期望=(Number(m)*c/1e18)*rate 左结合；m*c*(rate/1e18) 会差 1ulp"
+    },
+    {
+      "id": "lp-p0-060",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsBigInt": "1686378717888146688"
+        },
+        "quoteBnbRate": 3.4551418323442347e-7
+      },
+      "expected": 1.8580109701003665e-16,
+      "expected_bits_be": "3caac6d9bef9ef8e",
+      "sourceTest": "src/market-analysis/launch-price.js#L82",
+      "note": "运算顺序敏感：期望=(Number(m)*c/1e18)*rate 左结合；m*c*(rate/1e18) 会差 1ulp"
+    },
+    {
+      "id": "lp-p0-061",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsBigInt": "1251589997671544544"
+        },
+        "quoteBnbRate": 0.000007429534857463092
+      },
+      "expected": 2.9651795054881778e-15,
+      "expected_bits_be": "3ceab53d09ff41ea",
+      "sourceTest": "src/market-analysis/launch-price.js#L82",
+      "note": "运算顺序敏感：期望=(Number(m)*c/1e18)*rate 左结合；m*c*(rate/1e18) 会差 1ulp"
+    },
+    {
+      "id": "lp-p0-062",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsBigInt": "1618686220608651648"
+        },
+        "quoteBnbRate": 0.000007735572542831303
+      },
+      "expected": 3.992844658306259e-15,
+      "expected_bits_be": "3cf1fb6fbc923049",
+      "sourceTest": "src/market-analysis/launch-price.js#L82",
+      "note": "运算顺序敏感：期望=(Number(m)*c/1e18)*rate 左结合；m*c*(rate/1e18) 会差 1ulp"
+    },
+    {
+      "id": "lp-p0-063",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsBigInt": "1137811534805223344"
+        },
+        "quoteBnbRate": 0.000006869132094386965
+      },
+      "expected": 2.492295202891335e-15,
+      "expected_bits_be": "3ce672d76a9c1083",
+      "sourceTest": "src/market-analysis/launch-price.js#L82",
+      "note": "运算顺序敏感：期望=(Number(m)*c/1e18)*rate 左结合；m*c*(rate/1e18) 会差 1ulp"
+    },
+    {
+      "id": "lp-p0-064",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsBigInt": "1083073089597746736"
+        },
+        "quoteBnbRate": 6.242221960090101e-7
+      },
+      "expected": 2.1558783632271181e-16,
+      "expected_bits_be": "3caf11c98b7364dd",
+      "sourceTest": "src/market-analysis/launch-price.js#L82",
+      "note": "运算顺序敏感：期望=(Number(m)*c/1e18)*rate 左结合；m*c*(rate/1e18) 会差 1ulp"
+    },
+    {
+      "id": "lp-p0-065",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsBigInt": "18446744073709551616"
+        },
+        "quoteBnbRate": 1
+      },
+      "expected": 5.882297750224502e-9,
+      "expected_bits_be": "3e3943a79f4bbfb5",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-066",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsBigInt": "9007199254740993"
+        },
+        "quoteBnbRate": 1
+      },
+      "expected": 2.8722156983518075e-12,
+      "expected_bits_be": "3d8943a79f4bbfb5",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-067",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsBigInt": "9007199254740995"
+        },
+        "quoteBnbRate": 1
+      },
+      "expected": 2.8722156983518087e-12,
+      "expected_bits_be": "3d8943a79f4bbfb8",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-068",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsBigInt": "18446744073709551617"
+        },
+        "quoteBnbRate": 1
+      },
+      "expected": 5.882297750224502e-9,
+      "expected_bits_be": "3e3943a79f4bbfb5",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-069",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsBigInt": "1152921504606846977"
+        },
+        "quoteBnbRate": 1
+      },
+      "expected": 3.6764360938903136e-10,
+      "expected_bits_be": "3df943a79f4bbfb5",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-070",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsBigInt": "18446744073709551615"
+        },
+        "quoteBnbRate": 1
+      },
+      "expected": 5.882297750224502e-9,
+      "expected_bits_be": "3e3943a79f4bbfb5",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-071",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsBigInt": "18446744073709551616"
+        },
+        "quoteBnbRate": 1
+      },
+      "expected": 5.882297750224502e-9,
+      "expected_bits_be": "3e3943a79f4bbfb5",
+      "sourceTest": "src/market-analysis/launch-price.js#L82"
+    },
+    {
+      "id": "lp-p0-001b",
+      "group": "p0_bnb_from_max_raising",
+      "op": "p0_bnb_from_max_raising",
+      "input": {
+        "maxRaisingWei": {
+          "$jsBigInt": "14100000000000000000"
+        }
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L82",
+      "note": "quoteBnbRate 键缺席（undefined 实参）"
+    },
+    {
+      "id": "lp-mulberry32-001",
+      "group": "mulberry32",
+      "op": "mulberry32",
+      "input": {
+        "seed": 0,
+        "count": 4
+      },
+      "expected": {
+        "seed_i32": 0,
+        "u32": [
+          1144304738,
+          1416247,
+          958946056,
+          627933444
+        ],
+        "f64": [
+          0.26642920868471265,
+          0.0003297457005828619,
+          0.2232720274478197,
+          0.1462021479383111
+        ],
+        "f64_bits_be": [
+          "3fd10d2d18800000",
+          "3f359c3700000000",
+          "3fcc942d84000000",
+          "3fc2b6c082000000"
+        ]
+      },
+      "sourceTest": "src/market-analysis/launch-price.js#L115-L121"
+    },
+    {
+      "id": "lp-mulberry32-002",
+      "group": "mulberry32",
+      "op": "mulberry32",
+      "input": {
+        "seed": 1,
+        "count": 4
+      },
+      "expected": {
+        "seed_i32": 1,
+        "u32": [
+          2693262067,
+          11749833,
+          2265367787,
+          4213581821
+        ],
+        "f64": [
+          0.6270739405881613,
+          0.002735721180215478,
+          0.5274470399599522,
+          0.9810509674716741
+        ],
+        "f64_bits_be": [
+          "3fe410fd5e600000",
+          "3f66693920000000",
+          "3fe0e0d89d600000",
+          "3fef64c4ffa00000"
+        ]
+      },
+      "sourceTest": "src/market-analysis/launch-price.js#L115-L121"
+    },
+    {
+      "id": "lp-mulberry32-003",
+      "group": "mulberry32",
+      "op": "mulberry32",
+      "input": {
+        "seed": -1,
+        "count": 4
+      },
+      "expected": {
+        "seed_i32": -1,
+        "u32": [
+          3850105811,
+          813802916,
+          3073704848,
+          4054706436
+        ],
+        "f64": [
+          0.8964226141106337,
+          0.189478256739676,
+          0.7156526781618595,
+          0.9440599093213677
+        ],
+        "f64_bits_be": [
+          "3fecaf7e7a600000",
+          "3fc840d2d2000000",
+          "3fe6e6a072000000",
+          "3fee35bd20800000"
+        ]
+      },
+      "sourceTest": "src/market-analysis/launch-price.js#L115-L121"
+    },
+    {
+      "id": "lp-mulberry32-004",
+      "group": "mulberry32",
+      "op": "mulberry32",
+      "input": {
+        "seed": 4294967295,
+        "count": 4
+      },
+      "expected": {
+        "seed_i32": -1,
+        "u32": [
+          3850105811,
+          813802916,
+          3073704848,
+          4054706436
+        ],
+        "f64": [
+          0.8964226141106337,
+          0.189478256739676,
+          0.7156526781618595,
+          0.9440599093213677
+        ],
+        "f64_bits_be": [
+          "3fecaf7e7a600000",
+          "3fc840d2d2000000",
+          "3fe6e6a072000000",
+          "3fee35bd20800000"
+        ]
+      },
+      "sourceTest": "src/market-analysis/launch-price.js#L115-L121"
+    },
+    {
+      "id": "lp-mulberry32-005",
+      "group": "mulberry32",
+      "op": "mulberry32",
+      "input": {
+        "seed": 4294967296,
+        "count": 4
+      },
+      "expected": {
+        "seed_i32": 0,
+        "u32": [
+          1144304738,
+          1416247,
+          958946056,
+          627933444
+        ],
+        "f64": [
+          0.26642920868471265,
+          0.0003297457005828619,
+          0.2232720274478197,
+          0.1462021479383111
+        ],
+        "f64_bits_be": [
+          "3fd10d2d18800000",
+          "3f359c3700000000",
+          "3fcc942d84000000",
+          "3fc2b6c082000000"
+        ]
+      },
+      "sourceTest": "src/market-analysis/launch-price.js#L115-L121"
+    },
+    {
+      "id": "lp-mulberry32-006",
+      "group": "mulberry32",
+      "op": "mulberry32",
+      "input": {
+        "seed": {
+          "$jsNumber": "NaN"
+        },
+        "count": 4
+      },
+      "expected": {
+        "seed_i32": 0,
+        "u32": [
+          1144304738,
+          1416247,
+          958946056,
+          627933444
+        ],
+        "f64": [
+          0.26642920868471265,
+          0.0003297457005828619,
+          0.2232720274478197,
+          0.1462021479383111
+        ],
+        "f64_bits_be": [
+          "3fd10d2d18800000",
+          "3f359c3700000000",
+          "3fcc942d84000000",
+          "3fc2b6c082000000"
+        ]
+      },
+      "sourceTest": "src/market-analysis/launch-price.js#L115-L121"
+    },
+    {
+      "id": "lp-mulberry32-007",
+      "group": "mulberry32",
+      "op": "mulberry32",
+      "input": {
+        "seed": 696778,
+        "count": 4
+      },
+      "expected": {
+        "seed_i32": 696778,
+        "u32": [
+          4217061222,
+          172430807,
+          3205568762,
+          1453486305
+        ],
+        "f64": [
+          0.981861078646034,
+          0.04014717577956617,
+          0.746354638133198,
+          0.33841615193523467
+        ],
+        "f64_bits_be": [
+          "3fef6b67ecc00000",
+          "3fa48e2bae000000",
+          "3fe7e2231f400000",
+          "3fd5a89c38400000"
+        ]
+      },
+      "sourceTest": "src/market-analysis/launch-price.js#L115-L121"
+    },
+    {
+      "id": "lp-mulberry32-008",
+      "group": "mulberry32",
+      "op": "mulberry32",
+      "input": {
+        "seed": 775375,
+        "count": 4
+      },
+      "expected": {
+        "seed_i32": 775375,
+        "u32": [
+          681777991,
+          1454962765,
+          2961554572,
+          2181565206
+        ],
+        "f64": [
+          0.15873880847357213,
+          0.33875991706736386,
+          0.6895406572148204,
+          0.5079352310858667
+        ],
+        "f64_bits_be": [
+          "3fc4518da3800000",
+          "3fd5ae3e13400000",
+          "3fe610b791800000",
+          "3fe0410162c00000"
+        ]
+      },
+      "sourceTest": "src/market-analysis/launch-price.js#L115-L121"
+    },
+    {
+      "id": "lp-mulberry32-009",
+      "group": "mulberry32",
+      "op": "mulberry32",
+      "input": {
+        "seed": 18010,
+        "count": 4
+      },
+      "expected": {
+        "seed_i32": 18010,
+        "u32": [
+          748353811,
+          3670272258,
+          1325482709,
+          2217572930
+        ],
+        "f64": [
+          0.1742396994959563,
+          0.8545518522150815,
+          0.3086129922885448,
+          0.5163189326412976
+        ],
+        "f64_bits_be": [
+          "3fc64d7c89800000",
+          "3feb587d20400000",
+          "3fd3c050b5400000",
+          "3fe085af48400000"
+        ]
+      },
+      "sourceTest": "src/market-analysis/launch-price.js#L115-L121"
+    },
+    {
+      "id": "lp-mulberry32-010",
+      "group": "mulberry32",
+      "op": "mulberry32",
+      "input": {
+        "seed": 379222,
+        "count": 4
+      },
+      "expected": {
+        "seed_i32": 379222,
+        "u32": [
+          1835804985,
+          668765753,
+          2686970425,
+          3159817628
+        ],
+        "f64": [
+          0.4274316562805325,
+          0.1557091607246548,
+          0.6256090535316616,
+          0.7357023721560836
+        ],
+        "f64_bits_be": [
+          "3fdb5b0a4e400000",
+          "3fc3ee471c800000",
+          "3fe404fd47200000",
+          "3fe78adfb3800000"
+        ]
+      },
+      "sourceTest": "src/market-analysis/launch-price.js#L115-L121"
+    },
+    {
+      "id": "lp-mulberry32-011",
+      "group": "mulberry32",
+      "op": "mulberry32",
+      "input": {
+        "seed": 2147483647,
+        "count": 4
+      },
+      "expected": {
+        "seed_i32": 2147483647,
+        "u32": [
+          1842962257,
+          546041740,
+          1654754255,
+          1702490205
+        ],
+        "f64": [
+          0.4290980885270983,
+          0.12713524978607893,
+          0.3852774982806295,
+          0.39639189024455845
+        ],
+        "f64_bits_be": [
+          "3fdb7657d4400000",
+          "3fc045f7c6000000",
+          "3fd8a862f3c00000",
+          "3fd95e7c17400000"
+        ]
+      },
+      "sourceTest": "src/market-analysis/launch-price.js#L115-L121"
+    },
+    {
+      "id": "lp-mulberry32-012",
+      "group": "mulberry32",
+      "op": "mulberry32",
+      "input": {
+        "seed": -2147483648,
+        "count": 4
+      },
+      "expected": {
+        "seed_i32": -2147483648,
+        "u32": [
+          3524353788,
+          1924613307,
+          3365584844,
+          2199219949
+        ],
+        "f64": [
+          0.8205775609239936,
+          0.4481089550536126,
+          0.7836112855002284,
+          0.5120457962621003
+        ],
+        "f64_bits_be": [
+          "3fea422bdf800000",
+          "3fdcadd12ec00000",
+          "3fe91357f9800000",
+          "3fe062addda00000"
+        ]
+      },
+      "sourceTest": "src/market-analysis/launch-price.js#L115-L121"
+    },
+    {
+      "id": "lp-mulberry32-013",
+      "group": "mulberry32",
+      "op": "mulberry32",
+      "input": {
+        "seed": 1.5,
+        "count": 4
+      },
+      "expected": {
+        "seed_i32": 1,
+        "u32": [
+          2693262067,
+          11749833,
+          2265367787,
+          4213581821
+        ],
+        "f64": [
+          0.6270739405881613,
+          0.002735721180215478,
+          0.5274470399599522,
+          0.9810509674716741
+        ],
+        "f64_bits_be": [
+          "3fe410fd5e600000",
+          "3f66693920000000",
+          "3fe0e0d89d600000",
+          "3fef64c4ffa00000"
+        ]
+      },
+      "sourceTest": "src/market-analysis/launch-price.js#L115-L121"
+    },
+    {
+      "id": "lp-mulberry32-014",
+      "group": "mulberry32",
+      "op": "mulberry32",
+      "input": {
+        "seed": -1.5,
+        "count": 4
+      },
+      "expected": {
+        "seed_i32": -1,
+        "u32": [
+          3850105811,
+          813802916,
+          3073704848,
+          4054706436
+        ],
+        "f64": [
+          0.8964226141106337,
+          0.189478256739676,
+          0.7156526781618595,
+          0.9440599093213677
+        ],
+        "f64_bits_be": [
+          "3fecaf7e7a600000",
+          "3fc840d2d2000000",
+          "3fe6e6a072000000",
+          "3fee35bd20800000"
+        ]
+      },
+      "sourceTest": "src/market-analysis/launch-price.js#L115-L121"
+    },
+    {
+      "id": "lp-mulberry32-015",
+      "group": "mulberry32",
+      "op": "mulberry32",
+      "input": {
+        "seed": "17",
+        "count": 4
+      },
+      "expected": {
+        "seed_i32": 17,
+        "u32": [
+          2908338376,
+          827455176,
+          2282276500,
+          710698180
+        ],
+        "f64": [
+          0.6771502960473299,
+          0.19265692122280598,
+          0.5313839064911008,
+          0.1654723146930337
+        ],
+        "f64_bits_be": [
+          "3fe5ab3719000000",
+          "3fc8a8fb64000000",
+          "3fe10118d2800000",
+          "3fc52e3262000000"
+        ]
+      },
+      "sourceTest": "src/market-analysis/launch-price.js#L115-L121"
+    },
+    {
+      "id": "lp-mulberry32-016",
+      "group": "mulberry32",
+      "op": "mulberry32",
+      "input": {
+        "seed": {
+          "$jsUndefined": true
+        },
+        "count": 4
+      },
+      "expected": {
+        "seed_i32": 0,
+        "u32": [
+          1144304738,
+          1416247,
+          958946056,
+          627933444
+        ],
+        "f64": [
+          0.26642920868471265,
+          0.0003297457005828619,
+          0.2232720274478197,
+          0.1462021479383111
+        ],
+        "f64_bits_be": [
+          "3fd10d2d18800000",
+          "3f359c3700000000",
+          "3fcc942d84000000",
+          "3fc2b6c082000000"
+        ]
+      },
+      "sourceTest": "src/market-analysis/launch-price.js#L115-L121"
+    },
+    {
+      "id": "lp-mulberry32-017",
+      "group": "mulberry32",
+      "op": "mulberry32",
+      "input": {
+        "seed": null,
+        "count": 4
+      },
+      "expected": {
+        "seed_i32": 0,
+        "u32": [
+          1144304738,
+          1416247,
+          958946056,
+          627933444
+        ],
+        "f64": [
+          0.26642920868471265,
+          0.0003297457005828619,
+          0.2232720274478197,
+          0.1462021479383111
+        ],
+        "f64_bits_be": [
+          "3fd10d2d18800000",
+          "3f359c3700000000",
+          "3fcc942d84000000",
+          "3fc2b6c082000000"
+        ]
+      },
+      "sourceTest": "src/market-analysis/launch-price.js#L115-L121"
+    },
+    {
+      "id": "lp-mulberry32-018",
+      "group": "mulberry32",
+      "op": "mulberry32",
+      "input": {
+        "seed": {
+          "$jsNumber": "Infinity"
+        },
+        "count": 4
+      },
+      "expected": {
+        "seed_i32": 0,
+        "u32": [
+          1144304738,
+          1416247,
+          958946056,
+          627933444
+        ],
+        "f64": [
+          0.26642920868471265,
+          0.0003297457005828619,
+          0.2232720274478197,
+          0.1462021479383111
+        ],
+        "f64_bits_be": [
+          "3fd10d2d18800000",
+          "3f359c3700000000",
+          "3fcc942d84000000",
+          "3fc2b6c082000000"
+        ]
+      },
+      "sourceTest": "src/market-analysis/launch-price.js#L115-L121"
+    },
+    {
+      "id": "lp-mulberry32-019",
+      "group": "mulberry32",
+      "op": "mulberry32",
+      "input": {
+        "seed": {
+          "$jsNumber": "-Infinity"
+        },
+        "count": 4
+      },
+      "expected": {
+        "seed_i32": 0,
+        "u32": [
+          1144304738,
+          1416247,
+          958946056,
+          627933444
+        ],
+        "f64": [
+          0.26642920868471265,
+          0.0003297457005828619,
+          0.2232720274478197,
+          0.1462021479383111
+        ],
+        "f64_bits_be": [
+          "3fd10d2d18800000",
+          "3f359c3700000000",
+          "3fcc942d84000000",
+          "3fc2b6c082000000"
+        ]
+      },
+      "sourceTest": "src/market-analysis/launch-price.js#L115-L121"
+    },
+    {
+      "id": "lp-mulberry32-020",
+      "group": "mulberry32",
+      "op": "mulberry32",
+      "input": {
+        "seed": 0.5,
+        "count": 4
+      },
+      "expected": {
+        "seed_i32": 0,
+        "u32": [
+          1144304738,
+          1416247,
+          958946056,
+          627933444
+        ],
+        "f64": [
+          0.26642920868471265,
+          0.0003297457005828619,
+          0.2232720274478197,
+          0.1462021479383111
+        ],
+        "f64_bits_be": [
+          "3fd10d2d18800000",
+          "3f359c3700000000",
+          "3fcc942d84000000",
+          "3fc2b6c082000000"
+        ]
+      },
+      "sourceTest": "src/market-analysis/launch-price.js#L115-L121"
+    },
+    {
+      "id": "lp-mulberry32-021",
+      "group": "mulberry32",
+      "op": "mulberry32",
+      "input": {
+        "seed": 4294967297,
+        "count": 4
+      },
+      "expected": {
+        "seed_i32": 1,
+        "u32": [
+          2693262067,
+          11749833,
+          2265367787,
+          4213581821
+        ],
+        "f64": [
+          0.6270739405881613,
+          0.002735721180215478,
+          0.5274470399599522,
+          0.9810509674716741
+        ],
+        "f64_bits_be": [
+          "3fe410fd5e600000",
+          "3f66693920000000",
+          "3fe0e0d89d600000",
+          "3fef64c4ffa00000"
+        ]
+      },
+      "sourceTest": "src/market-analysis/launch-price.js#L115-L121"
+    },
+    {
+      "id": "lp-mulberry32-022",
+      "group": "mulberry32",
+      "op": "mulberry32",
+      "input": {
+        "seed": -4294967297,
+        "count": 4
+      },
+      "expected": {
+        "seed_i32": -1,
+        "u32": [
+          3850105811,
+          813802916,
+          3073704848,
+          4054706436
+        ],
+        "f64": [
+          0.8964226141106337,
+          0.189478256739676,
+          0.7156526781618595,
+          0.9440599093213677
+        ],
+        "f64_bits_be": [
+          "3fecaf7e7a600000",
+          "3fc840d2d2000000",
+          "3fe6e6a072000000",
+          "3fee35bd20800000"
+        ]
+      },
+      "sourceTest": "src/market-analysis/launch-price.js#L115-L121"
+    },
+    {
+      "id": "lp-fit-001",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.1,
+            "token_amount": 17566378.978682518,
+            "price_bnb": 5.726635762198851e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11682941969615794,
+            "token_amount": 19829439.690503716,
+            "price_bnb": 5.940929266525981e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11818594853651364,
+            "token_amount": 19338510.084670305,
+            "price_bnb": 6.161715969909439e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.10282240016119736,
+            "token_amount": 16264597.305317879,
+            "price_bnb": 6.3570782671601286e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.08486395009384144,
+            "token_amount": 13049243.595958114,
+            "price_bnb": 6.520616211018592e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.08082151450673723,
+            "token_amount": 12125092.478969812,
+            "price_bnb": 6.678295000605164e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.09441169003602148,
+            "token_amount": 13804221.240232825,
+            "price_bnb": 6.864873067545817e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11313973197437578,
+            "token_amount": 16052932.584842205,
+            "price_bnb": 7.091847777546241e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11978716493246765,
+            "token_amount": 16441095.350273132,
+            "price_bnb": 7.336181386180061e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.10824236970483514,
+            "token_amount": 14388696.701277137,
+            "price_bnb": 7.560525719803961e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.0891195777822126,
+            "token_amount": 11527732.721524239,
+            "price_bnb": 7.747772102468045e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.08000019586898593,
+            "token_amount": 10111959.429436922,
+            "price_bnb": 7.917808891362513e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.0892685416399913,
+            "token_amount": 11028795.70596981,
+            "price_bnb": 8.109723917940873e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.10840334073653282,
+            "token_amount": 13044851.064844131,
+            "price_bnb": 8.345865897823333e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11981214711389741,
+            "token_amount": 13991958.770383477,
+            "price_bnb": 8.610803044826441e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11300575680314234,
+            "token_amount": 12805225.40432036,
+            "price_bnb": 8.864483064190259e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.0942419336666987,
+            "token_amount": 10400089.458156228,
+            "price_bnb": 9.078857540821243e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.08077205016240888,
+            "token_amount": 8718999.621818662,
+            "price_bnb": 9.264630064445814e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.08498025506456648,
+            "token_amount": 8985559.696421027,
+            "price_bnb": 9.4621123288927e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.10299754419325906,
+            "token_amount": 10641109.016099215,
+            "price_bnb": 9.70425599119923e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11825890501455255,
+            "token_amount": 11892989.254807949,
+            "price_bnb": 9.986051436712202e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11673311277072113,
+            "token_amount": 11412634.552024364,
+            "price_bnb": 1.0268166489985152e-8
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.09982297381419193,
+            "token_amount": 9511863.377653599,
+            "price_bnb": 1.0512530950291857e-8
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.08307559191649659,
+            "token_amount": 7748119.564287543,
+            "price_bnb": 1.0718089091275723e-8
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.08188843275986753,
+            "token_amount": 7492640.79190433,
+            "price_bnb": 1.0922657617565263e-8
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.09735296499804455,
+            "token_amount": 8726201.316687942,
+            "price_bnb": 1.116837476210915e-8
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11525116900959206,
+            "token_amount": 10084170.767501116,
+            "price_bnb": 1.1462799762740017e-8
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11912751856809006,
+            "token_amount": 10152954.20720923,
+            "price_bnb": 1.1771153399572269e-8
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.10541811576615738,
+            "token_amount": 8763824.059489727,
+            "price_bnb": 1.2047434346698776e-8
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.08672732231574065,
+            "token_amount": 7059848.251176238,
+            "price_bnb": 1.227713310489003e-8
+          }
+        ]
+      },
+      "expected": {
+        "p0": 5.546337995470633e-9,
+        "p0_bits_be": "3e37d2435bacbcee",
+        "seed": 696778,
+        "seed_str": "5.726635762198851e-9|17566378.978682518",
+        "best_l0": 0,
+        "best_l0_bits_be": "0000000000000000",
+        "accepts": 0,
+        "snapshots": {
+          "0": {
+            "b0": {
+              "value": 6.14,
+              "bits_be": "40188f5c28f5c28f"
+            },
+            "b1": {
+              "value": 107036752,
+              "bits_be": "4199850140000000"
+            },
+            "b2": {
+              "value": 0.99,
+              "bits_be": "3fefae147ae147ae"
+            },
+            "b3": {
+              "value": 1.01,
+              "bits_be": "3ff028f5c28f5c29"
+            },
+            "bestL": {
+              "value": 0,
+              "bits_be": "0000000000000000"
+            },
+            "step0": {
+              "value": 1,
+              "bits_be": "3ff0000000000000"
+            },
+            "step1": {
+              "value": 20000000,
+              "bits_be": "417312d000000000"
+            },
+            "step2": {
+              "value": 0.02,
+              "bits_be": "3f947ae147ae147b"
+            },
+            "step3": {
+              "value": 0.02,
+              "bits_be": "3f947ae147ae147b"
+            }
+          },
+          "299": {
+            "b0": {
+              "value": 6.14,
+              "bits_be": "40188f5c28f5c28f"
+            },
+            "b1": {
+              "value": 107036752,
+              "bits_be": "4199850140000000"
+            },
+            "b2": {
+              "value": 0.99,
+              "bits_be": "3fefae147ae147ae"
+            },
+            "b3": {
+              "value": 1.01,
+              "bits_be": "3ff028f5c28f5c29"
+            },
+            "bestL": {
+              "value": 0,
+              "bits_be": "0000000000000000"
+            },
+            "step0": {
+              "value": 0.5,
+              "bits_be": "3fe0000000000000"
+            },
+            "step1": {
+              "value": 10000000,
+              "bits_be": "416312d000000000"
+            },
+            "step2": {
+              "value": 0.01,
+              "bits_be": "3f847ae147ae147b"
+            },
+            "step3": {
+              "value": 0.01,
+              "bits_be": "3f847ae147ae147b"
+            }
+          },
+          "1799": {
+            "b0": {
+              "value": 6.14,
+              "bits_be": "40188f5c28f5c28f"
+            },
+            "b1": {
+              "value": 107036752,
+              "bits_be": "4199850140000000"
+            },
+            "b2": {
+              "value": 0.99,
+              "bits_be": "3fefae147ae147ae"
+            },
+            "b3": {
+              "value": 1.01,
+              "bits_be": "3ff028f5c28f5c29"
+            },
+            "bestL": {
+              "value": 0,
+              "bits_be": "0000000000000000"
+            },
+            "step0": {
+              "value": 0.015625,
+              "bits_be": "3f90000000000000"
+            },
+            "step1": {
+              "value": 312500,
+              "bits_be": "411312d000000000"
+            },
+            "step2": {
+              "value": 0.0003125,
+              "bits_be": "3f347ae147ae147b"
+            },
+            "step3": {
+              "value": 0.0003125,
+              "bits_be": "3f347ae147ae147b"
+            }
+          }
+        }
+      },
+      "note": "B1 合成主档 30 tick（R=6.14,h=107036752,lb=0.99）：初值 loss=0，零次接受",
+      "sourceTest": "test/_test_launch_price_p0.cjs#B1"
+    },
+    {
+      "id": "lp-fit-002",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.1,
+            "token_amount": 12286500.42484653,
+            "price_bnb": 8.151141501161056e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11682941969615794,
+            "token_amount": 14001883.71045649,
+            "price_bnb": 8.371117984478161e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11818594853651364,
+            "token_amount": 13792570.808220863,
+            "price_bnb": 8.596628751205746e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.10282240016119736,
+            "token_amount": 11706698.769190073,
+            "price_bnb": 8.795262482478498e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.08486395009384144,
+            "token_amount": 9463633.439954042,
+            "price_bnb": 8.960912760334422e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.08082151450673723,
+            "token_amount": 8850871.518505692,
+            "price_bnb": 9.12010914535879e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.09441169003602148,
+            "token_amount": 10144631.399040341,
+            "price_bnb": 9.307849524933293e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11313973197437578,
+            "token_amount": 11889328.583560824,
+            "price_bnb": 9.535350625616812e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11978716493246765,
+            "token_amount": 12280759.229148984,
+            "price_bnb": 9.779211996343024e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.10824236970483514,
+            "token_amount": 10835086.419845343,
+            "price_bnb": 1.0002218835562688e-8
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.0891195777822126,
+            "token_amount": 8740207.541723132,
+            "price_bnb": 1.0187714996243098e-8
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.08000019586898593,
+            "token_amount": 7710783.522476435,
+            "price_bnb": 1.0355681423311456e-8
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.0892685416399913,
+            "token_amount": 8457199.767679453,
+            "price_bnb": 1.054472866348816e-8
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.10840334073653282,
+            "token_amount": 10067446.402836442,
+            "price_bnb": 1.077659745147813e-8
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11981214711389741,
+            "token_amount": 10876602.3495965,
+            "price_bnb": 1.103580273677351e-8
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11300575680314234,
+            "token_amount": 10025809.99922514,
+            "price_bnb": 1.1283105698525496e-8
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.0942419336666987,
+            "token_amount": 8193657.449924588,
+            "price_bnb": 1.1491441284589622e-8
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.08077205016240888,
+            "token_amount": 6904709.429019332,
+            "price_bnb": 1.1671516429110636e-8
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.08498025506456648,
+            "token_amount": 7149929.323511958,
+            "price_bnb": 1.1862484728434777e-8
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.10299754419325906,
+            "token_amount": 8512419.193481922,
+            "price_bnb": 1.2096018931982661e-8
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11825890501455255,
+            "token_amount": 9572299.431624413,
+            "price_bnb": 1.2366963742478157e-8
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11673311277072113,
+            "token_amount": 9244205.856538177,
+            "price_bnb": 1.2637355954762571e-8
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.09982297381419193,
+            "token_amount": 7748777.010378242,
+            "price_bnb": 1.287089809698503e-8
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.08307559191649659,
+            "token_amount": 6341881.360846758,
+            "price_bnb": 1.3066888923454235e-8
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.08188843275986753,
+            "token_amount": 6158498.848771334,
+            "price_bnb": 1.3261528391300834e-8
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.09735296499804455,
+            "token_amount": 7204509.22610116,
+            "price_bnb": 1.3494797502599079e-8
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11525116900959206,
+            "token_amount": 8369006.4364026785,
+            "price_bnb": 1.377358177364728e-8
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11912751856809006,
+            "token_amount": 8473405.991535544,
+            "price_bnb": 1.4064738353354776e-8
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.10541811576615738,
+            "token_amount": 7352556.891119361,
+            "price_bnb": 1.4324927856756011e-8
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.08672732231574065,
+            "token_amount": 5949098.489080429,
+            "price_bnb": 1.454077330648072e-8
+          }
+        ]
+      },
+      "expected": {
+        "p0": 7.937777509615086e-9,
+        "p0_bits_be": "3e410bd6deacf562",
+        "seed": 775375,
+        "seed_str": "8.151141501161056e-9|12286500.42484653",
+        "best_l0": 9.921259696927162,
+        "best_l0_bits_be": "4023d7af59dad99e",
+        "accepts": 115,
+        "snapshots": {
+          "0": {
+            "b0": {
+              "value": 6.598738808473572,
+              "bits_be": "401a651bc944f5c2"
+            },
+            "b1": {
+              "value": 90878047.37828267,
+              "bits_be": "4195aac17d835c88"
+            },
+            "b2": {
+              "value": 1.00665975592006,
+              "bits_be": "3ff01b47429e0419"
+            },
+            "b3": {
+              "value": 1.01,
+              "bits_be": "3ff028f5c28f5c29"
+            },
+            "bestL": {
+              "value": 5.640484817142851,
+              "bits_be": "40168fdb407cda33"
+            },
+            "step0": {
+              "value": 1,
+              "bits_be": "3ff0000000000000"
+            },
+            "step1": {
+              "value": 20000000,
+              "bits_be": "417312d000000000"
+            },
+            "step2": {
+              "value": 0.02,
+              "bits_be": "3f947ae147ae147b"
+            },
+            "step3": {
+              "value": 0.02,
+              "bits_be": "3f947ae147ae147b"
+            }
+          },
+          "299": {
+            "b0": {
+              "value": 8.192313847327604,
+              "bits_be": "40206276f5e9ae14"
+            },
+            "b1": {
+              "value": 38362498.05755508,
+              "bits_be": "41824aec1075df70"
+            },
+            "b2": {
+              "value": 0.9834010605709628,
+              "bits_be": "3fef7805804020c5"
+            },
+            "b3": {
+              "value": 1.01,
+              "bits_be": "3ff028f5c28f5c29"
+            },
+            "bestL": {
+              "value": 0.005250493086110978,
+              "bits_be": "3f75818a817bc8c4"
+            },
+            "step0": {
+              "value": 0.5,
+              "bits_be": "3fe0000000000000"
+            },
+            "step1": {
+              "value": 10000000,
+              "bits_be": "416312d000000000"
+            },
+            "step2": {
+              "value": 0.01,
+              "bits_be": "3f847ae147ae147b"
+            },
+            "step3": {
+              "value": 0.01,
+              "bits_be": "3f847ae147ae147b"
+            }
+          },
+          "1799": {
+            "b0": {
+              "value": 8.424821848885628,
+              "bits_be": "4020d9823fd72e18"
+            },
+            "b1": {
+              "value": 61357771.57782286,
+              "bits_be": "418d41f65c9f6197"
+            },
+            "b2": {
+              "value": 0.9885185441297657,
+              "bits_be": "3fefa1f1a450dc2c"
+            },
+            "b3": {
+              "value": 1.01,
+              "bits_be": "3ff028f5c28f5c29"
+            },
+            "bestL": {
+              "value": 0.0004349407986886697,
+              "bits_be": "3f3c8118818d684d"
+            },
+            "step0": {
+              "value": 0.015625,
+              "bits_be": "3f90000000000000"
+            },
+            "step1": {
+              "value": 312500,
+              "bits_be": "411312d000000000"
+            },
+            "step2": {
+              "value": 0.0003125,
+              "bits_be": "3f347ae147ae147b"
+            },
+            "step3": {
+              "value": 0.0003125,
+              "bits_be": "3f347ae147ae147b"
+            }
+          }
+        }
+      },
+      "note": "B2 合成高开档 30 tick（R=8.53,h=70911234,lb=0.99）：完整下降路径锚",
+      "sourceTest": "test/_test_launch_price_p0.cjs#B2"
+    },
+    {
+      "id": "lp-fit-003",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.1,
+            "token_amount": 10000000,
+            "price_bnb": 5.5e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.2,
+            "token_amount": 18000000,
+            "price_bnb": 5.8e-9
+          }
+        ]
+      },
+      "expected": {
+        "p0": 5.481268760417286e-9,
+        "p0_bits_be": "3e378ab7ff26a30a",
+        "seed": 614913,
+        "seed_str": "5.5e-9|10000000",
+        "best_l0": 0.7201387347594347,
+        "best_l0_bits_be": "3fe70b60634bfca5",
+        "accepts": 64
+      },
+      "note": "2 tick buy+buy（首 tick 5.5e-9）",
+      "sourceTest": "src/market-analysis/launch-price.js#L133"
+    },
+    {
+      "id": "lp-fit-004",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.1,
+            "token_amount": 10000000,
+            "price_bnb": 5.5e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.05,
+            "token_amount": 8000000,
+            "price_bnb": 6.1e-9
+          }
+        ]
+      },
+      "expected": {
+        "p0": 5.7331300078656605e-9,
+        "p0_bits_be": "3e389fa4a2ac66fb",
+        "seed": 614913,
+        "seed_str": "5.5e-9|10000000",
+        "best_l0": 0.36030734074735243,
+        "best_l0_bits_be": "3fd70f46854130db",
+        "accepts": 59
+      },
+      "note": "2 tick buy+sell",
+      "sourceTest": "src/market-analysis/launch-price.js#L133"
+    },
+    {
+      "id": "lp-fit-005",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.1,
+            "token_amount": 10000000,
+            "price_bnb": 5.5e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.2,
+            "token_amount": 18000000,
+            "price_bnb": 5.8e-9
+          }
+        ]
+      },
+      "expected": {
+        "p0": 5.658242017999786e-9,
+        "p0_bits_be": "3e384d4d8a4d26e5",
+        "seed": 614913,
+        "seed_str": "5.5e-9|10000000",
+        "best_l0": 0.8527501330624296,
+        "best_l0_bits_be": "3feb49baa5a53586",
+        "accepts": 97
+      },
+      "note": "2 tick sell+buy",
+      "sourceTest": "src/market-analysis/launch-price.js#L133"
+    },
+    {
+      "id": "lp-fit-006",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.1,
+            "token_amount": 10000000,
+            "price_bnb": 5.5e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.2,
+            "token_amount": 18000000,
+            "price_bnb": 5.8e-9
+          }
+        ]
+      },
+      "expected": {
+        "p0": 5.8222217777198235e-9,
+        "p0_bits_be": "3e390199bd41f9d1",
+        "seed": 614913,
+        "seed_str": "5.5e-9|10000000",
+        "best_l0": 1.0629917144450642,
+        "best_l0_bits_be": "3ff1020399975e4c",
+        "accepts": 104
+      },
+      "note": "2 tick all-sell（sell 0.1/1e7/5.5e-9；sell 0.2/1.8e7/5.8e-9）",
+      "sourceTest": "src/market-analysis/launch-price.js#L133"
+    },
+    {
+      "id": "lp-fit-007",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0,
+            "token_amount": 0,
+            "price_bnb": 0
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0,
+            "token_amount": 0,
+            "price_bnb": 0
+          }
+        ]
+      },
+      "expected": {
+        "p0": 5.546337995470633e-9,
+        "p0_bits_be": "3e37d2435bacbcee",
+        "seed": 50020,
+        "seed_str": "0|0",
+        "best_l0": {
+          "$jsNumber": "NaN"
+        },
+        "best_l0_bits_be": null,
+        "accepts": 0
+      },
+      "note": "2 tick 全零（bnb=0,tok=0,price=0）",
+      "sourceTest": "src/market-analysis/launch-price.js#L133"
+    },
+    {
+      "id": "lp-fit-008",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "buy",
+            "bnb_amount": {
+              "$jsNumber": "NaN"
+            },
+            "token_amount": 10000000,
+            "price_bnb": 5.5e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.2,
+            "token_amount": 18000000,
+            "price_bnb": 5.8e-9
+          }
+        ]
+      },
+      "expected": {
+        "p0": 5.546337995470633e-9,
+        "p0_bits_be": "3e37d2435bacbcee",
+        "seed": 614913,
+        "seed_str": "5.5e-9|10000000",
+        "best_l0": {
+          "$jsNumber": "NaN"
+        },
+        "best_l0_bits_be": null,
+        "accepts": 0
+      },
+      "note": "2 tick NaN bnb_amount",
+      "sourceTest": "src/market-analysis/launch-price.js#L133"
+    },
+    {
+      "id": "lp-fit-009",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.1,
+            "token_amount": 10000000,
+            "price_bnb": 0
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.2,
+            "token_amount": 18000000,
+            "price_bnb": 5.8e-9
+          }
+        ]
+      },
+      "expected": {
+        "p0": 5.546337995470633e-9,
+        "p0_bits_be": "3e37d2435bacbcee",
+        "seed": 883824,
+        "seed_str": "0|10000000",
+        "best_l0": {
+          "$jsNumber": "Infinity"
+        },
+        "best_l0_bits_be": "7ff0000000000000",
+        "accepts": 0
+      },
+      "note": "2 tick 价格含 0",
+      "sourceTest": "src/market-analysis/launch-price.js#L133"
+    },
+    {
+      "id": "lp-fit-010",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.1,
+            "token_amount": 0,
+            "price_bnb": 5.5e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.2,
+            "token_amount": 18000000,
+            "price_bnb": 5.8e-9
+          }
+        ]
+      },
+      "expected": {
+        "p0": 5.546337995470633e-9,
+        "p0_bits_be": "3e37d2435bacbcee",
+        "seed": 235294,
+        "seed_str": "5.5e-9|0",
+        "best_l0": {
+          "$jsNumber": "Infinity"
+        },
+        "best_l0_bits_be": "7ff0000000000000",
+        "accepts": 0
+      },
+      "note": "2 tick token_amount 含 0",
+      "sourceTest": "src/market-analysis/launch-price.js#L133"
+    },
+    {
+      "id": "lp-fit-011",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": [
+          {},
+          {}
+        ]
+      },
+      "expected": {
+        "p0": 5.546337995470633e-9,
+        "p0_bits_be": "3e37d2435bacbcee",
+        "seed": 468039,
+        "seed_str": "undefined|undefined",
+        "best_l0": {
+          "$jsNumber": "NaN"
+        },
+        "best_l0_bits_be": null,
+        "accepts": 0
+      },
+      "note": "2 tick 缺字段 {}",
+      "sourceTest": "src/market-analysis/launch-price.js#L133"
+    },
+    {
+      "id": "lp-fit-012",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "BUY",
+            "bnb_amount": 0.1,
+            "token_amount": 10000000,
+            "price_bnb": 5.5e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.05,
+            "token_amount": 8000000,
+            "price_bnb": 6.1e-9
+          }
+        ]
+      },
+      "expected": {
+        "p0": 5.949796676056158e-9,
+        "p0_bits_be": "3e398ddee17dd0d3",
+        "seed": 614913,
+        "seed_str": "5.5e-9|10000000",
+        "best_l0": 0.49535897668584317,
+        "best_l0_bits_be": "3fdfb3f623295386",
+        "accepts": 39
+      },
+      "note": "大写 'BUY' + 'sell'（严格 === 'buy'，大写走卖分支）",
+      "sourceTest": "src/market-analysis/launch-price.js#L133"
+    },
+    {
+      "id": "lp-fit-017a",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.1,
+            "token_amount": 10000000,
+            "price_bnb": 5.5000001e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.2,
+            "token_amount": 18000000,
+            "price_bnb": 5.8e-9
+          }
+        ]
+      },
+      "expected": {
+        "p0": 5.47781547094182e-9,
+        "p0_bits_be": "3e3786ebfb6b7874",
+        "seed": 921062,
+        "seed_str": "5.5000001e-9|10000000",
+        "best_l0": 0.7201387288859613,
+        "best_l0_bits_be": "3fe70b606024be2c",
+        "accepts": 73
+      },
+      "note": "种子敏感性：首 tick price 文本变化 → seed 变化 → p0 变化",
+      "sourceTest": "src/market-analysis/launch-price.js#L161"
+    },
+    {
+      "id": "lp-fit-017b",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.1,
+            "token_amount": 10000000,
+            "price_bnb": 5.5001e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.2,
+            "token_amount": 18000000,
+            "price_bnb": 5.8e-9
+          }
+        ]
+      },
+      "expected": {
+        "p0": 5.4692050683917604e-9,
+        "p0_bits_be": "3e377d745e874209",
+        "seed": 664236,
+        "seed_str": "5.5001e-9|10000000",
+        "best_l0": 0.7201328626603489,
+        "best_l0_bits_be": "3fe70b5412bcd578",
+        "accepts": 58
+      },
+      "note": "种子敏感性：首 tick price 文本变化 → seed 变化 → p0 变化",
+      "sourceTest": "src/market-analysis/launch-price.js#L161"
+    },
+    {
+      "id": "lp-fit-013a",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": []
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L132",
+      "note": "null 分支：[]"
+    },
+    {
+      "id": "lp-fit-013b",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.1,
+            "token_amount": 10000000,
+            "price_bnb": 5e-9
+          }
+        ]
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L132",
+      "note": "null 分支：单元素数组"
+    },
+    {
+      "id": "lp-fit-013c",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": null
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L132",
+      "note": "null 分支：null 入参"
+    },
+    {
+      "id": "lp-fit-013d",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": {
+          "$jsUndefined": true
+        }
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L132",
+      "note": "null 分支：undefined 入参"
+    },
+    {
+      "id": "lp-fit-013e",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": {
+          "length": 2
+        }
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L132",
+      "note": "null 分支：{length:2} 非数组"
+    },
+    {
+      "id": "lp-fit-013f",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": "ab"
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L132",
+      "note": "null 分支：字符串非数组"
+    },
+    {
+      "id": "lp-fit-013g",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": 123
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L132",
+      "note": "null 分支：数字非数组"
+    },
+    {
+      "id": "lp-fit-013h",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": {}
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L132",
+      "note": "null 分支：对象非数组"
+    },
+    {
+      "id": "lp-fit-013i",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": true
+      },
+      "expected": null,
+      "sourceTest": "src/market-analysis/launch-price.js#L132",
+      "note": "null 分支：布尔非数组"
+    },
+    {
+      "id": "lp-fit-014a",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": [
+          null,
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.1,
+            "token_amount": 10000000,
+            "price_bnb": 5.5e-9
+          }
+        ]
+      },
+      "expected": {
+        "$jsThrow": {
+          "name": "TypeError",
+          "message": "Cannot read properties of null (reading 'trade_type')"
+        }
+      },
+      "sourceTest": "src/market-analysis/launch-price.js#L133",
+      "note": "首元素 null：预抽循环读取 t.trade_type 抛 TypeError"
+    },
+    {
+      "id": "lp-fit-014b",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": [
+          {
+            "$jsUndefined": true
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.1,
+            "token_amount": 10000000,
+            "price_bnb": 5.5e-9
+          }
+        ]
+      },
+      "expected": {
+        "$jsThrow": {
+          "name": "TypeError",
+          "message": "Cannot read properties of undefined (reading 'trade_type')"
+        }
+      },
+      "sourceTest": "src/market-analysis/launch-price.js#L133",
+      "note": "首元素 undefined：预抽循环读取 t.trade_type 抛 TypeError"
+    },
+    {
+      "id": "lp-fit-015",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.05,
+            "token_amount": 9090909090909.092,
+            "price_bnb": 5.5e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.07,
+            "token_amount": 12791228871630.883,
+            "price_bnb": 5.4725e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.09,
+            "token_amount": 16202823341967.34,
+            "price_bnb": 5.554587499999999e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.11,
+            "token_amount": 19510788917530.46,
+            "price_bnb": 5.637906312499998e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.13,
+            "token_amount": 23174075461662.496,
+            "price_bnb": 5.609716780937498e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "token_amount": 8781385169254.452,
+            "price_bnb": 5.69386253265156e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.07,
+            "token_amount": 12112255405868.21,
+            "price_bnb": 5.779270470641333e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.09,
+            "token_amount": 15651155585472.203,
+            "price_bnb": 5.750374118288126e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11,
+            "token_amount": 18846492768494.17,
+            "price_bnb": 5.836629730062447e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.13,
+            "token_amount": 21943968292917.535,
+            "price_bnb": 5.924179176013383e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "token_amount": 8482399803988.224,
+            "price_bnb": 5.894558280133316e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.07,
+            "token_amount": 11699861798604.447,
+            "price_bnb": 5.982976654335315e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.09,
+            "token_amount": 14820373847634.064,
+            "price_bnb": 6.0727213041503445e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11,
+            "token_amount": 18204814329868.758,
+            "price_bnb": 6.042357697629593e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.13,
+            "token_amount": 21196828149421.75,
+            "price_bnb": 6.132993063094036e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.05,
+            "token_amount": 8032144050557.694,
+            "price_bnb": 6.224987959040446e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.07,
+            "token_amount": 11301509216865.098,
+            "price_bnb": 6.193863019245244e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.09,
+            "token_amount": 14315775221926.232,
+            "price_bnb": 6.286770964533922e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.11,
+            "token_amount": 17238481383819.219,
+            "price_bnb": 6.38107252900193e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.13,
+            "token_amount": 20475126358122.414,
+            "price_bnb": 6.349167166356921e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "token_amount": 7758668570717.098,
+            "price_bnb": 6.444404673852274e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.07,
+            "token_amount": 10701611821678.758,
+            "price_bnb": 6.541070743960057e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.09,
+            "token_amount": 13828356984222.37,
+            "price_bnb": 6.5083653902402565e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11,
+            "token_amount": 16651551924077.293,
+            "price_bnb": 6.60599087109386e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.13,
+            "token_amount": 19388282580654.26,
+            "price_bnb": 6.7050807341602676e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "token_amount": 7494504283206.131,
+            "price_bnb": 6.671555330489466e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.07,
+            "token_amount": 10337247287180.873,
+            "price_bnb": 6.771628660446807e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.09,
+            "token_amount": 13094331539004.623,
+            "price_bnb": 6.873203090353509e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11,
+            "token_amount": 16084606022227.902,
+            "price_bnb": 6.8388370749017415e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.13,
+            "token_amount": 18728157482217.89,
+            "price_bnb": 6.941419631025267e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.05,
+            "token_amount": 7096687185380.026,
+            "price_bnb": 7.045540925490646e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.07,
+            "token_amount": 9985288502042.248,
+            "price_bnb": 7.0103132208631926e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.09,
+            "token_amount": 12648500565570.758,
+            "price_bnb": 7.11546791917614e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.11,
+            "token_amount": 15230816225646.236,
+            "price_bnb": 7.222199937963781e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.13,
+            "token_amount": 18090508079799.094,
+            "price_bnb": 7.186088938273962e-9
+          }
+        ]
+      },
+      "expected": {
+        "p0": 2.91637548546756e-10,
+        "p0_bits_be": "3df40a8ac1453783",
+        "seed": 18010,
+        "seed_str": "5.5e-9|9090909090909.092",
+        "best_l0": 6697.775111311161,
+        "best_l0_bits_be": "40ba29c66db1e432",
+        "accepts": 1952,
+        "snapshots": {
+          "0": {
+            "b0": {
+              "value": 4.985448147784918,
+              "bits_be": "4013f11951ba8f5c"
+            },
+            "b1": {
+              "value": 119209011.8457709,
+              "bits_be": "419c6bf0cf6211c4"
+            },
+            "b2": {
+              "value": 1.0004227470783518,
+              "bits_be": "3ff001bb484e0419"
+            },
+            "b3": {
+              "value": 1.033433442566544,
+              "bits_be": "3ff088f18166a7f0"
+            },
+            "bestL": {
+              "value": 6505.609875239191,
+              "bits_be": "40b9699c20c89ef7"
+            },
+            "step0": {
+              "value": 1,
+              "bits_be": "3ff0000000000000"
+            },
+            "step1": {
+              "value": 20000000,
+              "bits_be": "417312d000000000"
+            },
+            "step2": {
+              "value": 0.02,
+              "bits_be": "3f947ae147ae147b"
+            },
+            "step3": {
+              "value": 0.02,
+              "bits_be": "3f947ae147ae147b"
+            }
+          },
+          "299": {
+            "b0": {
+              "value": 1.3844910614285624,
+              "bits_be": "3ff626e019670a40"
+            },
+            "b1": {
+              "value": 4935530701.426339,
+              "bits_be": "41f262e38cd6d249"
+            },
+            "b2": {
+              "value": 1.4990058335876097,
+              "bits_be": "3ff7fbed8a7c5a1f"
+            },
+            "b3": {
+              "value": 1.499556934742257,
+              "bits_be": "3ff7fe2f699353f8"
+            },
+            "bestL": {
+              "value": 5048.497603695595,
+              "bits_be": "40b3b87f62f4aef3"
+            },
+            "step0": {
+              "value": 0.5,
+              "bits_be": "3fe0000000000000"
+            },
+            "step1": {
+              "value": 10000000,
+              "bits_be": "416312d000000000"
+            },
+            "step2": {
+              "value": 0.01,
+              "bits_be": "3f847ae147ae147b"
+            },
+            "step3": {
+              "value": 0.01,
+              "bits_be": "3f847ae147ae147b"
+            }
+          },
+          "1799": {
+            "b0": {
+              "value": 3.054883595253923,
+              "bits_be": "40087066cf759eb8"
+            },
+            "b1": {
+              "value": 9474932362.024559,
+              "bits_be": "4201a5fff450324c"
+            },
+            "b2": {
+              "value": 1.4999865877497947,
+              "bits_be": "3ff7fff1efad2f1d"
+            },
+            "b3": {
+              "value": 1.4999879950233153,
+              "bits_be": "3ff7fff3697048b4"
+            },
+            "bestL": {
+              "value": 5031.213478919617,
+              "bits_be": "40b3a736a68df224"
+            },
+            "step0": {
+              "value": 0.015625,
+              "bits_be": "3f90000000000000"
+            },
+            "step1": {
+              "value": 312500,
+              "bits_be": "411312d000000000"
+            },
+            "step2": {
+              "value": 0.0003125,
+              "bits_be": "3f347ae147ae147b"
+            },
+            "step3": {
+              "value": 0.0003125,
+              "bits_be": "3f347ae147ae147b"
+            }
+          }
+        }
+      },
+      "note": "FA 惰性拟合 35-tick mkTicks(1)（C1 同式）",
+      "sourceTest": "test/_test_fa_backtest_speedups.cjs#C1"
+    },
+    {
+      "id": "lp-cache-fp-001",
+      "group": "cache_fingerprint",
+      "op": "cache_fingerprint",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.05,
+            "token_amount": 9090909090909.092,
+            "price_bnb": 5.5e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.07,
+            "token_amount": 12791228871630.883,
+            "price_bnb": 5.4725e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.09,
+            "token_amount": 16202823341967.34,
+            "price_bnb": 5.554587499999999e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.11,
+            "token_amount": 19510788917530.46,
+            "price_bnb": 5.637906312499998e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.13,
+            "token_amount": 23174075461662.496,
+            "price_bnb": 5.609716780937498e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "token_amount": 8781385169254.452,
+            "price_bnb": 5.69386253265156e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.07,
+            "token_amount": 12112255405868.21,
+            "price_bnb": 5.779270470641333e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.09,
+            "token_amount": 15651155585472.203,
+            "price_bnb": 5.750374118288126e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11,
+            "token_amount": 18846492768494.17,
+            "price_bnb": 5.836629730062447e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.13,
+            "token_amount": 21943968292917.535,
+            "price_bnb": 5.924179176013383e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "token_amount": 8482399803988.224,
+            "price_bnb": 5.894558280133316e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.07,
+            "token_amount": 11699861798604.447,
+            "price_bnb": 5.982976654335315e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.09,
+            "token_amount": 14820373847634.064,
+            "price_bnb": 6.0727213041503445e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11,
+            "token_amount": 18204814329868.758,
+            "price_bnb": 6.042357697629593e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.13,
+            "token_amount": 21196828149421.75,
+            "price_bnb": 6.132993063094036e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.05,
+            "token_amount": 8032144050557.694,
+            "price_bnb": 6.224987959040446e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.07,
+            "token_amount": 11301509216865.098,
+            "price_bnb": 6.193863019245244e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.09,
+            "token_amount": 14315775221926.232,
+            "price_bnb": 6.286770964533922e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.11,
+            "token_amount": 17238481383819.219,
+            "price_bnb": 6.38107252900193e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.13,
+            "token_amount": 20475126358122.414,
+            "price_bnb": 6.349167166356921e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "token_amount": 7758668570717.098,
+            "price_bnb": 6.444404673852274e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.07,
+            "token_amount": 10701611821678.758,
+            "price_bnb": 6.541070743960057e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.09,
+            "token_amount": 13828356984222.37,
+            "price_bnb": 6.5083653902402565e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11,
+            "token_amount": 16651551924077.293,
+            "price_bnb": 6.60599087109386e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.13,
+            "token_amount": 19388282580654.26,
+            "price_bnb": 6.7050807341602676e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "token_amount": 7494504283206.131,
+            "price_bnb": 6.671555330489466e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.07,
+            "token_amount": 10337247287180.873,
+            "price_bnb": 6.771628660446807e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.09,
+            "token_amount": 13094331539004.623,
+            "price_bnb": 6.873203090353509e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11,
+            "token_amount": 16084606022227.902,
+            "price_bnb": 6.8388370749017415e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.13,
+            "token_amount": 18728157482217.89,
+            "price_bnb": 6.941419631025267e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.05,
+            "token_amount": 7096687185380.026,
+            "price_bnb": 7.045540925490646e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.07,
+            "token_amount": 9985288502042.248,
+            "price_bnb": 7.0103132208631926e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.09,
+            "token_amount": 12648500565570.758,
+            "price_bnb": 7.11546791917614e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.11,
+            "token_amount": 15230816225646.236,
+            "price_bnb": 7.222199937963781e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.13,
+            "token_amount": 18090508079799.094,
+            "price_bnb": 7.186088938273962e-9
+          }
+        ]
+      },
+      "expected": {
+        "fp": "flap-fit-v1|35|sell,0.05,9090909090909.092,5.5e-9|buy,0.07,12791228871630.883,5.4725e-9|buy,0.09,16202823341967.34,5.554587499999999e-9|sell,0.11,19510788917530.46,5.637906312499998e-9|buy,0.13,23174075461662.496,5.609716780937498e-9|buy,0.05,8781385169254.452,5.69386253265156e-9|sell,0.07,12112255405868.21,5.779270470641333e-9|buy,0.09,15651155585472.203,5.750374118288126e-9|buy,0.11,18846492768494.17,5.836629730062447e-9|sell,0.13,21943968292917.535,5.924179176013383e-9|buy,0.05,8482399803988.224,5.894558280133316e-9|buy,0.07,11699861798604.447,5.982976654335315e-9|sell,0.09,14820373847634.064,6.0727213041503445e-9|buy,0.11,18204814329868.758,6.042357697629593e-9|buy,0.13,21196828149421.75,6.132993063094036e-9|sell,0.05,8032144050557.694,6.224987959040446e-9|buy,0.07,11301509216865.098,6.193863019245244e-9|buy,0.09,14315775221926.232,6.286770964533922e-9|sell,0.11,17238481383819.219,6.38107252900193e-9|buy,0.13,20475126358122.414,6.349167166356921e-9|buy,0.05,7758668570717.098,6.444404673852274e-9|sell,0.07,10701611821678.758,6.541070743960057e-9|buy,0.09,13828356984222.37,6.5083653902402565e-9|buy,0.11,16651551924077.293,6.60599087109386e-9|sell,0.13,19388282580654.26,6.7050807341602676e-9|buy,0.05,7494504283206.131,6.671555330489466e-9|buy,0.07,10337247287180.873,6.771628660446807e-9|sell,0.09,13094331539004.623,6.873203090353509e-9|buy,0.11,16084606022227.902,6.8388370749017415e-9|buy,0.13,18728157482217.89,6.941419631025267e-9|sell,0.05,7096687185380.026,7.045540925490646e-9|buy,0.07,9985288502042.248,7.0103132208631926e-9|buy,0.09,12648500565570.758,7.11546791917614e-9|sell,0.11,15230816225646.236,7.222199937963781e-9|buy,0.13,18090508079799.094,7.186088938273962e-9|",
+        "fp_length": 1702,
+        "sha1": "19cb3cadefc9dbe3941e2ce6b02e34739654b5a4"
+      },
+      "sourceTest": "test/_test_fa_backtest_speedups.cjs#C1"
+    },
+    {
+      "id": "lp-cache-line-001",
+      "group": "cache_line",
+      "op": "cache_line",
+      "input": {
+        "hash": "19cb3cadefc9dbe3941e2ce6b02e34739654b5a4",
+        "p0": 2.91637548546756e-10
+      },
+      "expected": "19cb3cadefc9dbe3941e2ce6b02e34739654b5a4 2.91637548546756e-10\n",
+      "sourceTest": "src/services/FourMemeFactorAggregator.js#_fitFlapP0"
+    },
+    {
+      "id": "lp-fit-016",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.05,
+            "token_amount": 9090909090909.092,
+            "price_bnb": 5.5005499999999996e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.07,
+            "token_amount": 12791228871630.883,
+            "price_bnb": 5.47304725e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.09,
+            "token_amount": 16202823341967.34,
+            "price_bnb": 5.555142958749999e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.11,
+            "token_amount": 19510788917530.46,
+            "price_bnb": 5.638470103131248e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.13,
+            "token_amount": 23174075461662.496,
+            "price_bnb": 5.610277752615592e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "token_amount": 8781385169254.452,
+            "price_bnb": 5.694431918904825e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.07,
+            "token_amount": 12112255405868.21,
+            "price_bnb": 5.7798483976883966e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.09,
+            "token_amount": 15651155585472.203,
+            "price_bnb": 5.750949155699954e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11,
+            "token_amount": 18846492768494.17,
+            "price_bnb": 5.837213393035453e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.13,
+            "token_amount": 21943968292917.535,
+            "price_bnb": 5.924771593930985e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "token_amount": 8482399803988.224,
+            "price_bnb": 5.89514773596133e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.07,
+            "token_amount": 11699861798604.447,
+            "price_bnb": 5.983574952000749e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.09,
+            "token_amount": 14820373847634.064,
+            "price_bnb": 6.0733285762807594e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11,
+            "token_amount": 18204814329868.758,
+            "price_bnb": 6.0429619333993555e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.13,
+            "token_amount": 21196828149421.75,
+            "price_bnb": 6.1336063624003456e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.05,
+            "token_amount": 8032144050557.694,
+            "price_bnb": 6.22561045783635e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.07,
+            "token_amount": 11301509216865.098,
+            "price_bnb": 6.194482405547168e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.09,
+            "token_amount": 14315775221926.232,
+            "price_bnb": 6.287399641630375e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.11,
+            "token_amount": 17238481383819.219,
+            "price_bnb": 6.38171063625483e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.13,
+            "token_amount": 20475126358122.414,
+            "price_bnb": 6.3498020830735565e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "token_amount": 7758668570717.098,
+            "price_bnb": 6.4450491143196585e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.07,
+            "token_amount": 10701611821678.758,
+            "price_bnb": 6.541724851034453e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.09,
+            "token_amount": 13828356984222.37,
+            "price_bnb": 6.509016226779281e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11,
+            "token_amount": 16651551924077.293,
+            "price_bnb": 6.606651470180969e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.13,
+            "token_amount": 19388282580654.26,
+            "price_bnb": 6.705751242233684e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "token_amount": 7494504283206.131,
+            "price_bnb": 6.672222486022515e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.07,
+            "token_amount": 10337247287180.873,
+            "price_bnb": 6.772305823312852e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.09,
+            "token_amount": 13094331539004.623,
+            "price_bnb": 6.873890410662544e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11,
+            "token_amount": 16084606022227.902,
+            "price_bnb": 6.839520958609232e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.13,
+            "token_amount": 18728157482217.89,
+            "price_bnb": 6.94211377298837e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.05,
+            "token_amount": 7096687185380.026,
+            "price_bnb": 7.046245479583195e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.07,
+            "token_amount": 9985288502042.248,
+            "price_bnb": 7.011014252185279e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.09,
+            "token_amount": 12648500565570.758,
+            "price_bnb": 7.1161794659680575e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.11,
+            "token_amount": 15230816225646.236,
+            "price_bnb": 7.222922157957577e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.13,
+            "token_amount": 18090508079799.094,
+            "price_bnb": 7.18680754716779e-9
+          }
+        ]
+      },
+      "expected": {
+        "p0": 2.9004661064854216e-10,
+        "p0_bits_be": "3df3ee8dcec149e1",
+        "seed": 379222,
+        "seed_str": "5.5005499999999996e-9|9090909090909.092",
+        "best_l0": 6697.774582214103,
+        "best_l0_bits_be": "40ba29c64b051da3",
+        "accepts": 1948,
+        "snapshots": {
+          "0": {
+            "b0": {
+              "value": 5.684290839275345,
+              "bits_be": "4016bcb6bcde8f5c"
+            },
+            "b1": {
+              "value": 125548933.07063323,
+              "bits_be": "419deee614485414"
+            },
+            "b2": {
+              "value": 1.0052037507100031,
+              "bits_be": "3ff015508731db23"
+            },
+            "b3": {
+              "value": 1.0161940489234402,
+              "bits_be": "3ff04254b0e84189"
+            },
+            "bestL": {
+              "value": 6610.055085262257,
+              "bits_be": "40b9d20e1a1157e3"
+            },
+            "step0": {
+              "value": 1,
+              "bits_be": "3ff0000000000000"
+            },
+            "step1": {
+              "value": 20000000,
+              "bits_be": "417312d000000000"
+            },
+            "step2": {
+              "value": 0.02,
+              "bits_be": "3f947ae147ae147b"
+            },
+            "step3": {
+              "value": 0.02,
+              "bits_be": "3f947ae147ae147b"
+            }
+          },
+          "299": {
+            "b0": {
+              "value": 1.4920491288974889,
+              "bits_be": "3ff7df6ee84a3d74"
+            },
+            "b1": {
+              "value": 4644967485.46838,
+              "bits_be": "41f14dc943d77e7c"
+            },
+            "b2": {
+              "value": 1.497494203088805,
+              "bits_be": "3ff7f5bc7b4374bc"
+            },
+            "b3": {
+              "value": 1.4999216598505154,
+              "bits_be": "3ff7ffaddab9eb85"
+            },
+            "bestL": {
+              "value": 5052.751420268581,
+              "bits_be": "40b3bcc05d14271b"
+            },
+            "step0": {
+              "value": 0.5,
+              "bits_be": "3fe0000000000000"
+            },
+            "step1": {
+              "value": 10000000,
+              "bits_be": "416312d000000000"
+            },
+            "step2": {
+              "value": 0.01,
+              "bits_be": "3f847ae147ae147b"
+            },
+            "step3": {
+              "value": 0.01,
+              "bits_be": "3f847ae147ae147b"
+            }
+          },
+          "1799": {
+            "b0": {
+              "value": 3.0071587131088022,
+              "bits_be": "40080ea93a357853"
+            },
+            "b1": {
+              "value": 9367846417.459652,
+              "bits_be": "420172eff08bad5e"
+            },
+            "b2": {
+              "value": 1.4999734942824579,
+              "bits_be": "3ff7ffe434ecf5c2"
+            },
+            "b3": {
+              "value": 1.4999216598505154,
+              "bits_be": "3ff7ffaddab9eb85"
+            },
+            "bestL": {
+              "value": 5031.375031281532,
+              "bits_be": "40b3a760020cd128"
+            },
+            "step0": {
+              "value": 0.015625,
+              "bits_be": "3f90000000000000"
+            },
+            "step1": {
+              "value": 312500,
+              "bits_be": "411312d000000000"
+            },
+            "step2": {
+              "value": 0.0003125,
+              "bits_be": "3f347ae147ae147b"
+            },
+            "step3": {
+              "value": 0.0003125,
+              "bits_be": "3f347ae147ae147b"
+            }
+          }
+        }
+      },
+      "note": "FA 惰性拟合 35-tick mkTicks(1.0001)（C1 同式）",
+      "sourceTest": "test/_test_fa_backtest_speedups.cjs#C1"
+    },
+    {
+      "id": "lp-cache-fp-002",
+      "group": "cache_fingerprint",
+      "op": "cache_fingerprint",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.05,
+            "token_amount": 9090909090909.092,
+            "price_bnb": 5.5005499999999996e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.07,
+            "token_amount": 12791228871630.883,
+            "price_bnb": 5.47304725e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.09,
+            "token_amount": 16202823341967.34,
+            "price_bnb": 5.555142958749999e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.11,
+            "token_amount": 19510788917530.46,
+            "price_bnb": 5.638470103131248e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.13,
+            "token_amount": 23174075461662.496,
+            "price_bnb": 5.610277752615592e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "token_amount": 8781385169254.452,
+            "price_bnb": 5.694431918904825e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.07,
+            "token_amount": 12112255405868.21,
+            "price_bnb": 5.7798483976883966e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.09,
+            "token_amount": 15651155585472.203,
+            "price_bnb": 5.750949155699954e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11,
+            "token_amount": 18846492768494.17,
+            "price_bnb": 5.837213393035453e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.13,
+            "token_amount": 21943968292917.535,
+            "price_bnb": 5.924771593930985e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "token_amount": 8482399803988.224,
+            "price_bnb": 5.89514773596133e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.07,
+            "token_amount": 11699861798604.447,
+            "price_bnb": 5.983574952000749e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.09,
+            "token_amount": 14820373847634.064,
+            "price_bnb": 6.0733285762807594e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11,
+            "token_amount": 18204814329868.758,
+            "price_bnb": 6.0429619333993555e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.13,
+            "token_amount": 21196828149421.75,
+            "price_bnb": 6.1336063624003456e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.05,
+            "token_amount": 8032144050557.694,
+            "price_bnb": 6.22561045783635e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.07,
+            "token_amount": 11301509216865.098,
+            "price_bnb": 6.194482405547168e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.09,
+            "token_amount": 14315775221926.232,
+            "price_bnb": 6.287399641630375e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.11,
+            "token_amount": 17238481383819.219,
+            "price_bnb": 6.38171063625483e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.13,
+            "token_amount": 20475126358122.414,
+            "price_bnb": 6.3498020830735565e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "token_amount": 7758668570717.098,
+            "price_bnb": 6.4450491143196585e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.07,
+            "token_amount": 10701611821678.758,
+            "price_bnb": 6.541724851034453e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.09,
+            "token_amount": 13828356984222.37,
+            "price_bnb": 6.509016226779281e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11,
+            "token_amount": 16651551924077.293,
+            "price_bnb": 6.606651470180969e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.13,
+            "token_amount": 19388282580654.26,
+            "price_bnb": 6.705751242233684e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "token_amount": 7494504283206.131,
+            "price_bnb": 6.672222486022515e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.07,
+            "token_amount": 10337247287180.873,
+            "price_bnb": 6.772305823312852e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.09,
+            "token_amount": 13094331539004.623,
+            "price_bnb": 6.873890410662544e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.11,
+            "token_amount": 16084606022227.902,
+            "price_bnb": 6.839520958609232e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.13,
+            "token_amount": 18728157482217.89,
+            "price_bnb": 6.94211377298837e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.05,
+            "token_amount": 7096687185380.026,
+            "price_bnb": 7.046245479583195e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.07,
+            "token_amount": 9985288502042.248,
+            "price_bnb": 7.011014252185279e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.09,
+            "token_amount": 12648500565570.758,
+            "price_bnb": 7.1161794659680575e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.11,
+            "token_amount": 15230816225646.236,
+            "price_bnb": 7.222922157957577e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.13,
+            "token_amount": 18090508079799.094,
+            "price_bnb": 7.18680754716779e-9
+          }
+        ]
+      },
+      "expected": {
+        "fp": "flap-fit-v1|35|sell,0.05,9090909090909.092,5.5005499999999996e-9|buy,0.07,12791228871630.883,5.47304725e-9|buy,0.09,16202823341967.34,5.555142958749999e-9|sell,0.11,19510788917530.46,5.638470103131248e-9|buy,0.13,23174075461662.496,5.610277752615592e-9|buy,0.05,8781385169254.452,5.694431918904825e-9|sell,0.07,12112255405868.21,5.7798483976883966e-9|buy,0.09,15651155585472.203,5.750949155699954e-9|buy,0.11,18846492768494.17,5.837213393035453e-9|sell,0.13,21943968292917.535,5.924771593930985e-9|buy,0.05,8482399803988.224,5.89514773596133e-9|buy,0.07,11699861798604.447,5.983574952000749e-9|sell,0.09,14820373847634.064,6.0733285762807594e-9|buy,0.11,18204814329868.758,6.0429619333993555e-9|buy,0.13,21196828149421.75,6.1336063624003456e-9|sell,0.05,8032144050557.694,6.22561045783635e-9|buy,0.07,11301509216865.098,6.194482405547168e-9|buy,0.09,14315775221926.232,6.287399641630375e-9|sell,0.11,17238481383819.219,6.38171063625483e-9|buy,0.13,20475126358122.414,6.3498020830735565e-9|buy,0.05,7758668570717.098,6.4450491143196585e-9|sell,0.07,10701611821678.758,6.541724851034453e-9|buy,0.09,13828356984222.37,6.509016226779281e-9|buy,0.11,16651551924077.293,6.606651470180969e-9|sell,0.13,19388282580654.26,6.705751242233684e-9|buy,0.05,7494504283206.131,6.672222486022515e-9|buy,0.07,10337247287180.873,6.772305823312852e-9|sell,0.09,13094331539004.623,6.873890410662544e-9|buy,0.11,16084606022227.902,6.839520958609232e-9|buy,0.13,18728157482217.89,6.94211377298837e-9|sell,0.05,7096687185380.026,7.046245479583195e-9|buy,0.07,9985288502042.248,7.011014252185279e-9|buy,0.09,12648500565570.758,7.1161794659680575e-9|sell,0.11,15230816225646.236,7.222922157957577e-9|buy,0.13,18090508079799.094,7.18680754716779e-9|",
+        "fp_length": 1722,
+        "sha1": "3aa0fc10919e3c8a294c71875d4bb76173ee49ca"
+      },
+      "sourceTest": "test/_test_fa_backtest_speedups.cjs#C1"
+    },
+    {
+      "id": "lp-cache-line-002",
+      "group": "cache_line",
+      "op": "cache_line",
+      "input": {
+        "hash": "3aa0fc10919e3c8a294c71875d4bb76173ee49ca",
+        "p0": 2.9004661064854216e-10
+      },
+      "expected": "3aa0fc10919e3c8a294c71875d4bb76173ee49ca 2.9004661064854216e-10\n",
+      "sourceTest": "src/services/FourMemeFactorAggregator.js#_fitFlapP0"
+    },
+    {
+      "id": "lp-cache-fp-003",
+      "group": "cache_fingerprint",
+      "op": "cache_fingerprint",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "buy",
+            "bnb_amount": {
+              "$jsUndefined": true
+            },
+            "token_amount": {
+              "$jsUndefined": true
+            },
+            "price_bnb": {
+              "$jsUndefined": true
+            }
+          },
+          {
+            "trade_type": "sell"
+          }
+        ]
+      },
+      "expected": {
+        "fp": "flap-fit-v1|2|buy,undefined,undefined,undefined|sell,undefined,undefined,undefined|",
+        "fp_length": 83,
+        "sha1": "3b0a2a2bdf37feb7466ce04c895d3b1cf26b4c14"
+      },
+      "sourceTest": "src/services/FourMemeFactorAggregator.js#_fitFlapP0",
+      "jsOnly": true
+    },
+    {
+      "id": "lp-cache-fp-004",
+      "group": "cache_fingerprint",
+      "op": "cache_fingerprint",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "buy",
+            "bnb_amount": null,
+            "token_amount": null,
+            "price_bnb": null
+          },
+          {
+            "trade_type": null,
+            "bnb_amount": 0.1,
+            "token_amount": 10000000,
+            "price_bnb": 5.5e-9
+          }
+        ]
+      },
+      "expected": {
+        "fp": "flap-fit-v1|2|buy,null,null,null|null,0.1,10000000,5.5e-9|",
+        "fp_length": 58,
+        "sha1": "ae7d97a45c461205dc8577d17ccb65caa004d172"
+      },
+      "sourceTest": "src/services/FourMemeFactorAggregator.js#_fitFlapP0",
+      "jsOnly": true
+    },
+    {
+      "id": "lp-cache-fp-005",
+      "group": "cache_fingerprint",
+      "op": "cache_fingerprint",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "buy",
+            "bnb_amount": {
+              "$jsNumber": "NaN"
+            },
+            "token_amount": {
+              "$jsNumber": "NaN"
+            },
+            "price_bnb": {
+              "$jsNumber": "NaN"
+            }
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": {
+              "$jsNumber": "-0"
+            },
+            "token_amount": 0,
+            "price_bnb": {
+              "$jsNumber": "Infinity"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "fp": "flap-fit-v1|2|buy,NaN,NaN,NaN|sell,0,0,Infinity|",
+        "fp_length": 48,
+        "sha1": "aac66ac0d173e78c35f94e15c5cc61055b53dcc5"
+      },
+      "sourceTest": "src/services/FourMemeFactorAggregator.js#_fitFlapP0",
+      "jsOnly": true
+    },
+    {
+      "id": "lp-cache-fp-006",
+      "group": "cache_fingerprint",
+      "op": "cache_fingerprint",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "buy",
+            "bnb_amount": "0.05",
+            "token_amount": "1e7",
+            "price_bnb": "5.5e-9"
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": {
+              "$jsNumber": "-0"
+            },
+            "token_amount": {
+              "$jsNumber": "-0"
+            },
+            "price_bnb": {
+              "$jsNumber": "-0"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "fp": "flap-fit-v1|2|buy,0.05,1e7,5.5e-9|sell,0,0,0|",
+        "fp_length": 45,
+        "sha1": "0394c2664043a1ec4fe7cd237c34ff612ca1ee62"
+      },
+      "sourceTest": "src/services/FourMemeFactorAggregator.js#_fitFlapP0",
+      "jsOnly": true
+    },
+    {
+      "id": "lp-cache-fp-007",
+      "group": "cache_fingerprint",
+      "op": "cache_fingerprint",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.1,
+            "token_amount": 10000000,
+            "price_bnb": 5.5e-9
+          }
+        ]
+      },
+      "expected": {
+        "fp": "flap-fit-v1|1|buy,0.1,10000000,5.5e-9|",
+        "fp_length": 38,
+        "sha1": "5ad603e15eaee10d285352046b8c964f4c584fc0"
+      },
+      "sourceTest": "src/services/FourMemeFactorAggregator.js#_fitFlapP0"
+    },
+    {
+      "id": "lp-cache-fp-008",
+      "group": "cache_fingerprint",
+      "op": "cache_fingerprint",
+      "input": {
+        "ticks": []
+      },
+      "expected": {
+        "fp": "flap-fit-v1|0|",
+        "fp_length": 14,
+        "sha1": "ae4045d6db17f65806300ecfa638af8bdd4fd22d"
+      },
+      "sourceTest": "src/services/FourMemeFactorAggregator.js#_fitFlapP0"
+    },
+    {
+      "id": "lp-cache-fp-009",
+      "group": "cache_fingerprint",
+      "op": "cache_fingerprint",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "buy",
+            "bnb_amount": 1e+21,
+            "token_amount": 1e-7,
+            "price_bnb": 5e-324
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 1.005,
+            "token_amount": 2.675,
+            "price_bnb": 17566378.978682518
+          }
+        ]
+      },
+      "expected": {
+        "fp": "flap-fit-v1|2|buy,1e+21,1e-7,5e-324|sell,1.005,2.675,17566378.978682518|",
+        "fp_length": 72,
+        "sha1": "e586dd9be8bf963e313060851755a412a0ebbaaf"
+      },
+      "sourceTest": "src/services/FourMemeFactorAggregator.js#_fitFlapP0"
+    },
+    {
+      "id": "lp-cache-parse-001",
+      "group": "cache_line_parse",
+      "op": "cache_line_parse",
+      "input": {
+        "txt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 0.5\n"
+      },
+      "expected": [
+        {
+          "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "value": 0.5,
+          "bits_be": "3fe0000000000000",
+          "value_text": "0.5"
+        }
+      ],
+      "sourceTest": "src/services/FourMemeFactorAggregator.js#_loadFlapP0Cache",
+      "note": "有效单行"
+    },
+    {
+      "id": "lp-cache-parse-002",
+      "group": "cache_line_parse",
+      "op": "cache_line_parse",
+      "input": {
+        "txt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 5\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 0.5\ncccccccccccccccccccccccccccccccccccccccc\t0.7\n"
+      },
+      "expected": [
+        {
+          "hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "value": 0.5,
+          "bits_be": "3fe0000000000000",
+          "value_text": "0.5"
+        }
+      ],
+      "sourceTest": "src/services/FourMemeFactorAggregator.js#_loadFlapP0Cache",
+      "note": "长度 <43 跳过（40位hash+\" 5\"=42）/ 长度 44 接受 / line[40] 非空格跳过"
+    },
+    {
+      "id": "lp-cache-parse-003",
+      "group": "cache_line_parse",
+      "op": "cache_line_parse",
+      "input": {
+        "txt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 0x10\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb  1\ncccccccccccccccccccccccccccccccccccccccc 1e-9 \ndddddddddddddddddddddddddddddddddddddddd Infinity\neeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee NaN\nffffffffffffffffffffffffffffffffffffffff 0\n1111111111111111111111111111111111111111 -1\n2222222222222222222222222222222222222222 -0\n"
+      },
+      "expected": [
+        {
+          "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "value": 16,
+          "bits_be": "4030000000000000",
+          "value_text": "16"
+        },
+        {
+          "hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "value": 1,
+          "bits_be": "3ff0000000000000",
+          "value_text": "1"
+        },
+        {
+          "hash": "cccccccccccccccccccccccccccccccccccccccc",
+          "value": 1e-9,
+          "bits_be": "3e112e0be826d695",
+          "value_text": "1e-9"
+        }
+      ],
+      "sourceTest": "src/services/FourMemeFactorAggregator.js#_loadFlapP0Cache",
+      "note": "Number() 规则：0x10→16 / 前导空格 / 尾随空格 / Infinity/NaN/0/-1/-0 拒"
+    },
+    {
+      "id": "lp-cache-parse-004",
+      "group": "cache_line_parse",
+      "op": "cache_line_parse",
+      "input": {
+        "txt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 0.5\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 1\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 0.7\n"
+      },
+      "expected": [
+        {
+          "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "value": 0.7,
+          "bits_be": "3fe6666666666666",
+          "value_text": "0.7"
+        }
+      ],
+      "sourceTest": "src/services/FourMemeFactorAggregator.js#_loadFlapP0Cache",
+      "note": "重复 hash 后者覆盖前者（Map 插入序保持首次位置）"
+    },
+    {
+      "id": "lp-cache-parse-005",
+      "group": "cache_line_parse",
+      "op": "cache_line_parse",
+      "input": {
+        "txt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 1e-9\r\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 2.5\r\n"
+      },
+      "expected": [
+        {
+          "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "value": 1e-9,
+          "bits_be": "3e112e0be826d695",
+          "value_text": "1e-9"
+        },
+        {
+          "hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "value": 2.5,
+          "bits_be": "4004000000000000",
+          "value_text": "2.5"
+        }
+      ],
+      "sourceTest": "src/services/FourMemeFactorAggregator.js#_loadFlapP0Cache",
+      "note": "CRLF 行尾（Number 会 trim \\r）"
+    },
+    {
+      "id": "lp-cache-parse-006",
+      "group": "cache_line_parse",
+      "op": "cache_line_parse",
+      "input": {
+        "txt": ""
+      },
+      "expected": [],
+      "sourceTest": "src/services/FourMemeFactorAggregator.js#_loadFlapP0Cache",
+      "note": "空文件 / 仅换行 / hash 不校验 hex 合法性"
+    },
+    {
+      "id": "lp-cache-parse-007",
+      "group": "cache_line_parse",
+      "op": "cache_line_parse",
+      "input": {
+        "txt": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz 0.123\n"
+      },
+      "expected": [
+        {
+          "hash": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+          "value": 0.123,
+          "bits_be": "3fbf7ced916872b0",
+          "value_text": "0.123"
+        }
+      ],
+      "sourceTest": "src/services/FourMemeFactorAggregator.js#_loadFlapP0Cache",
+      "note": "非 hex hash（任意 40 字符）也接受"
+    },
+    {
+      "id": "lp-cache-parse-008",
+      "group": "cache_line_parse",
+      "op": "cache_line_parse",
+      "input": {
+        "txt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 1 2\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 0.5abc\n"
+      },
+      "expected": [],
+      "sourceTest": "src/services/FourMemeFactorAggregator.js#_loadFlapP0Cache",
+      "note": "额外字段：40位hash + 空格 + 含空格文本（Number 前缀规则）"
+    },
+    {
+      "id": "lp-cache-parse-009",
+      "group": "cache_line_parse",
+      "op": "cache_load_missing",
+      "input": {},
+      "expected": [],
+      "sourceTest": "src/services/FourMemeFactorAggregator.js#_loadFlapP0Cache",
+      "note": "ENOENT 静默：缓存文件缺失 → 空 Map，不抛"
+    },
+    {
+      "id": "lp-fit-fuzz-001",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.054512888044118885,
+            "token_amount": 7069594.8684588075,
+            "price_bnb": 4.899192878756322e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.15368664259091022,
+            "token_amount": 14575663.780793548,
+            "price_bnb": 4.784315677183907e-9
+          }
+        ]
+      },
+      "expected": {
+        "p0": 4.880798248009187e-9,
+        "p0_bits_be": "3e34f67e92bc6f79",
+        "seed": 468926,
+        "seed_str": "4.899192878756322e-9|7069594.8684588075",
+        "best_l0": 0.6863121414567032,
+        "best_l0_bits_be": "3fe5f644e14cefbf",
+        "accepts": 86
+      },
+      "note": "fit 随机小样本 fuzz #1（n=2，seed=0x51A7F17）",
+      "sourceTest": "docs/rust-migration/specs/richer-core/launch-price.md#6.3"
+    },
+    {
+      "id": "lp-fit-fuzz-002",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.18976778303273023,
+            "token_amount": 11660302.271135151,
+            "price_bnb": 6.816880187163687e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.08837918596342206,
+            "token_amount": 7455038.720741868,
+            "price_bnb": 6.7603910574199974e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.13810310092754663,
+            "token_amount": 4556382.94480741,
+            "price_bnb": 6.97445255110427e-9
+          }
+        ]
+      },
+      "expected": {
+        "p0": 7.465895160252475e-9,
+        "p0_bits_be": "3e40086b554b297e",
+        "seed": 590892,
+        "seed_str": "6.816880187163687e-9|11660302.271135151",
+        "best_l0": 5.897187051899036,
+        "best_l0_bits_be": "401796b833d9343d",
+        "accepts": 98
+      },
+      "note": "fit 随机小样本 fuzz #2（n=3，seed=0x51A7F17）",
+      "sourceTest": "docs/rust-migration/specs/richer-core/launch-price.md#6.3"
+    },
+    {
+      "id": "lp-fit-fuzz-003",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.0197594091668725,
+            "token_amount": 3648794.846609235,
+            "price_bnb": 5.963283574962166e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.02349831498228014,
+            "token_amount": 2376860.048621893,
+            "price_bnb": 6.047407311902023e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.16915534119121733,
+            "token_amount": 14478506.184183061,
+            "price_bnb": 6.049233098078431e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.06150813767686487,
+            "token_amount": 17281994.958408177,
+            "price_bnb": 5.997392868569319e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.08482360932044684,
+            "token_amount": 20567100.680433214,
+            "price_bnb": 5.951142546170169e-9
+          }
+        ]
+      },
+      "expected": {
+        "p0": 5.912912084885069e-9,
+        "p0_bits_be": "3e396550ca983820",
+        "seed": 910004,
+        "seed_str": "5.963283574962166e-9|3648794.846609235",
+        "best_l0": 1.1923910352575513,
+        "best_l0_bits_be": "3ff314089f4798a4",
+        "accepts": 72
+      },
+      "note": "fit 随机小样本 fuzz #3（n=5，seed=0x51A7F17）",
+      "sourceTest": "docs/rust-migration/specs/richer-core/launch-price.md#6.3"
+    },
+    {
+      "id": "lp-fit-fuzz-004",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.03011871011927724,
+            "token_amount": 9355108.671821654,
+            "price_bnb": 6.16925651760751e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.15604575121775272,
+            "token_amount": 5052947.58733362,
+            "price_bnb": 6.23709917145407e-9
+          }
+        ]
+      },
+      "expected": {
+        "p0": 6.063803472151337e-9,
+        "p0_bits_be": "3e3a0b38f0ec0c0d",
+        "seed": 284942,
+        "seed_str": "6.16925651760751e-9|9355108.671821654",
+        "best_l0": 3.1607615111213394,
+        "best_l0_bits_be": "4009493d54c5c607",
+        "accepts": 735
+      },
+      "note": "fit 随机小样本 fuzz #4（n=2，seed=0x51A7F17）",
+      "sourceTest": "docs/rust-migration/specs/richer-core/launch-price.md#6.3"
+    },
+    {
+      "id": "lp-fit-fuzz-005",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.12608373136259615,
+            "token_amount": 1741467.8297936916,
+            "price_bnb": 4.4414185280498626e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.14893176526762547,
+            "token_amount": 9916154.578328133,
+            "price_bnb": 4.513828437475262e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.07213491447269917,
+            "token_amount": 2074178.3631965518,
+            "price_bnb": 4.652268373865857e-9
+          }
+        ]
+      },
+      "expected": {
+        "p0": 5.773111023177871e-9,
+        "p0_bits_be": "3e38cb9a4a71ac76",
+        "seed": 750741,
+        "seed_str": "4.4414185280498626e-9|1741467.8297936916",
+        "best_l0": 11.27984318977084,
+        "best_l0_bits_be": "40268f479b4825ee",
+        "accepts": 625
+      },
+      "note": "fit 随机小样本 fuzz #5（n=3，seed=0x51A7F17）",
+      "sourceTest": "docs/rust-migration/specs/richer-core/launch-price.md#6.3"
+    },
+    {
+      "id": "lp-fit-fuzz-006",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.19702238728292287,
+            "token_amount": 20243965.060450137,
+            "price_bnb": 5.195399995013218e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.10065113347023726,
+            "token_amount": 11607465.063221753,
+            "price_bnb": 5.259895365509681e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.10579514837823809,
+            "token_amount": 19166583.27821642,
+            "price_bnb": 5.2476416980769804e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.1397912156675011,
+            "token_amount": 15986593.122594059,
+            "price_bnb": 5.392086331355254e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.18121151187457146,
+            "token_amount": 18591541.14406556,
+            "price_bnb": 5.492097605301486e-9
+          }
+        ]
+      },
+      "expected": {
+        "p0": 5.290745494791661e-9,
+        "p0_bits_be": "3e36b93c77058db8",
+        "seed": 217471,
+        "seed_str": "5.195399995013218e-9|20243965.060450137",
+        "best_l0": 1.1272037119460416,
+        "best_l0_bits_be": "3ff20906c26bcf11",
+        "accepts": 77
+      },
+      "note": "fit 随机小样本 fuzz #6（n=5，seed=0x51A7F17）",
+      "sourceTest": "docs/rust-migration/specs/richer-core/launch-price.md#6.3"
+    },
+    {
+      "id": "lp-fit-fuzz-007",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.015192024679854513,
+            "token_amount": 13855866.16024375,
+            "price_bnb": 6.177425697693149e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.20366012499667707,
+            "token_amount": 6841510.901227593,
+            "price_bnb": 6.24611052713398e-9
+          }
+        ]
+      },
+      "expected": {
+        "p0": 5.88418947634785e-9,
+        "p0_bits_be": "3e3945bc18876760",
+        "seed": 37375,
+        "seed_str": "6.177425697693149e-9|13855866.16024375",
+        "best_l0": 5.351504581290499,
+        "best_l0_bits_be": "401567f0d12425c0",
+        "accepts": 322
+      },
+      "note": "fit 随机小样本 fuzz #7（n=2，seed=0x51A7F17）",
+      "sourceTest": "docs/rust-migration/specs/richer-core/launch-price.md#6.3"
+    },
+    {
+      "id": "lp-fit-fuzz-008",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.11084348595701159,
+            "token_amount": 20521439.699456096,
+            "price_bnb": 6.418944673713592e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.20989557969383899,
+            "token_amount": 11894702.444784343,
+            "price_bnb": 6.253061314290055e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.04810128411278129,
+            "token_amount": 14143201.77771151,
+            "price_bnb": 6.370944008230376e-9
+          }
+        ]
+      },
+      "expected": {
+        "p0": 6.710093451778419e-9,
+        "p0_bits_be": "3e3cd1d365e7a17d",
+        "seed": 936852,
+        "seed_str": "6.418944673713592e-9|20521439.699456096",
+        "best_l0": 1.8016076038929876,
+        "best_l0_bits_be": "3ffcd3627eaf1ff7",
+        "accepts": 76
+      },
+      "note": "fit 随机小样本 fuzz #8（n=3，seed=0x51A7F17）",
+      "sourceTest": "docs/rust-migration/specs/richer-core/launch-price.md#6.3"
+    },
+    {
+      "id": "lp-fit-fuzz-009",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.1274949066247791,
+            "token_amount": 19185209.95322615,
+            "price_bnb": 6.991097720386795e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.15414511309005322,
+            "token_amount": 17133681.079372764,
+            "price_bnb": 6.98115454088985e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.1279212063550949,
+            "token_amount": 12104979.873634875,
+            "price_bnb": 7.209975040758747e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.09949241759255528,
+            "token_amount": 19651581.31811768,
+            "price_bnb": 7.4260596606509056e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.19300488181412223,
+            "token_amount": 2298585.1569101214,
+            "price_bnb": 7.376176559308044e-9
+          }
+        ]
+      },
+      "expected": {
+        "p0": 7.022703472685649e-9,
+        "p0_bits_be": "3e3e298b4be22ef9",
+        "seed": 764877,
+        "seed_str": "6.991097720386795e-9|19185209.95322615",
+        "best_l0": 7.683165634827927,
+        "best_l0_bits_be": "401ebb8fc5ad591d",
+        "accepts": 93
+      },
+      "note": "fit 随机小样本 fuzz #9（n=5，seed=0x51A7F17）",
+      "sourceTest": "docs/rust-migration/specs/richer-core/launch-price.md#6.3"
+    },
+    {
+      "id": "lp-fit-fuzz-010",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.15262808701023461,
+            "token_amount": 16791284.43263471,
+            "price_bnb": 7.3541848540583584e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.09573531862348318,
+            "token_amount": 8983203.418552876,
+            "price_bnb": 7.363079441379937e-9
+          }
+        ]
+      },
+      "expected": {
+        "p0": 7.520644531649233e-9,
+        "p0_bits_be": "3e4026849f48569c",
+        "seed": 47798,
+        "seed_str": "7.3541848540583584e-9|16791284.43263471",
+        "best_l0": 1.5503948963697547,
+        "best_l0_bits_be": "3ff8ce6ae0fcb1ca",
+        "accepts": 77
+      },
+      "note": "fit 随机小样本 fuzz #10（n=2，seed=0x51A7F17）",
+      "sourceTest": "docs/rust-migration/specs/richer-core/launch-price.md#6.3"
+    },
+    {
+      "id": "lp-fit-fuzz-011",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.19284367220476273,
+            "token_amount": 8326121.758669615,
+            "price_bnb": 7.2248496590549925e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.06155606619082392,
+            "token_amount": 12251608.412712812,
+            "price_bnb": 7.051625792383192e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.04184009469114244,
+            "token_amount": 17972405.817359686,
+            "price_bnb": 7.039170644143606e-9
+          }
+        ]
+      },
+      "expected": {
+        "p0": 7.055878704115053e-9,
+        "p0_bits_be": "3e3e4e054b3df2a2",
+        "seed": 215461,
+        "seed_str": "7.2248496590549925e-9|8326121.758669615",
+        "best_l0": 3.920038742657094,
+        "best_l0_bits_be": "400f5c3d45b61f16",
+        "accepts": 328
+      },
+      "note": "fit 随机小样本 fuzz #11（n=3，seed=0x51A7F17）",
+      "sourceTest": "docs/rust-migration/specs/richer-core/launch-price.md#6.3"
+    },
+    {
+      "id": "lp-fit-fuzz-012",
+      "group": "fit_flap_p0_bnb",
+      "op": "fit_flap_p0_bnb",
+      "input": {
+        "ticks": [
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.07093203192576766,
+            "token_amount": 5796403.851360083,
+            "price_bnb": 7.535145237234436e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.12449507726356387,
+            "token_amount": 7682916.949503124,
+            "price_bnb": 7.497081984104296e-9
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.17290120417252186,
+            "token_amount": 7372481.496073306,
+            "price_bnb": 7.732660384088258e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.056328534046188004,
+            "token_amount": 8801505.904644728,
+            "price_bnb": 7.675877378993511e-9
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 0.15489007815718653,
+            "token_amount": 5774087.2297436,
+            "price_bnb": 7.656316027287476e-9
+          }
+        ]
+      },
+      "expected": {
+        "p0": 7.533338530482424e-9,
+        "p0_bits_be": "3e402d7f24ca3655",
+        "seed": 237769,
+        "seed_str": "7.535145237234436e-9|5796403.851360083",
+        "best_l0": 6.972655115653609,
+        "best_l0_bits_be": "401be3ffb3e013d0",
+        "accepts": 92
+      },
+      "note": "fit 随机小样本 fuzz #12（n=5，seed=0x51A7F17）",
+      "sourceTest": "docs/rust-migration/specs/richer-core/launch-price.md#6.3"
+    }
+  ]
+}
