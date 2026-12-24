@@ -10,6 +10,8 @@ pub mod decimal;
 pub mod error;
 pub mod fp_retry_tracker;
 pub mod js;
+pub mod jsnum;
+pub mod launch_price;
 pub mod ordered;
 pub mod platforms;
 pub mod replay_yield;

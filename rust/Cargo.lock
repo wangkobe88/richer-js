@@ -269,6 +269,7 @@ dependencies = [
 name = "richer-cli"
 version = "0.1.0"
 dependencies = [
+ "richer-strategy",
  "serde_json",
 ]
 
@@ -297,6 +298,7 @@ dependencies = [
  "rust_decimal",
  "serde",
  "serde_json",
+ "zmij",
 ]
 
 [[package]]
@@ -324,6 +326,7 @@ dependencies = [
  "richer-core",
  "serde",
  "serde_json",
+ "zmij",
 ]
 
 [[package]]
