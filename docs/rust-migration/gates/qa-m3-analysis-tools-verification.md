@@ -2,14 +2,17 @@
 
 - 验收人：rm-qa（独立验证）
 - 日期：2026-12-25
-- 验收对象：commit `20189ac7`（`feat(rust-analysis,rust-cli): M3 analysis-tools (token classifier/cheat/golden-dog/buy-point/profile CLIs + 196 ops fixtures)`）
-- 验证快照：`git archive 4f136c3b | tar -x -C /private/tmp/rm-qa-m3-tools`（`20189ac7..4f136c3b` 对本次交付的 27 个文件 diff = 0 字节；验证期工作树 HEAD `1014fdf2` 仅多一份 wallet QA 文档）
+- 验收对象：commit `20189ac7`（首轮；`feat(rust-analysis,rust-cli): M3 analysis-tools (token classifier/cheat/golden-dog/buy-point/profile CLIs + 196 ops fixtures)`）
+- 复验 2 对象：commit `0f214162`（`fix(rust-analysis,rust-cli): analysis-tools QA B1-B2 (golden-dog output; non-ASCII panic) + tools fixtures 231 ops`；该提交本身 27 files / +5613 −382）
+- 验证快照：首轮 `git archive 4f136c3b | tar -x -C /private/tmp/rm-qa-m3-tools`（`20189ac7..4f136c3b` 对本次交付的 27 个文件 diff = 0 字节；验证期工作树 HEAD `1014fdf2` 仅多一份 wallet QA 文档）；复验 2 `git archive 0f214162 | tar -x -C /private/tmp/rm-qa-m3-tools-r2`（`4f136c3b..0f214162` 含中间 9 个其它提交〔M5/M6/traders〕共 101 files；目标 JS 文件 `4f136c3b..0f214162` diff = 0；中间提交不计入本片评判）
+- **当前结论：FAIL（复验 2，commit `0f214162`）** —— 首轮 B1、B2 **已闭合**（证据见 §6）；新增 **阻断 B3**：`golden_dog_cli.json` 内嵌作者本机绝对路径，导致隔离快照/非作者路径 `record-m3-tools-cli-fixtures.cjs --check` 失败且 fixture 不可移植（见 §6.4）。首轮结论与证据保留在 §0–§5。
 - 规格：`docs/rust-migration/specs/tools/analysis-tools.md`（956+ 行；实测 sha256 `128a8a040c166e21883f5b7675b444b47d7ad88f010b229ddc3c02abcde5a741`，与 fixture `index.json` / ledger 一致；规格预审 r3 QA PASS）
 - Fixtures：`rust/fixtures/analysis/tools/{token_classifier,cheat_regression_lib,buy_point_lib,golden_dog_lib,mine_ladder}.json` + `index.json`（5 fixtures / 196 ops / 196 expectIds / 0 jsOnly；247,093 bytes）
-- Recorder：`scripts/rust-parity/record-m3-tools-fixtures.cjs`
+- Recorder：`scripts/rust-parity/record-m3-tools-fixtures.cjs`（复验 2 新增 `scripts/rust-parity/record-m3-tools-cli-fixtures.cjs` + `m3-tools-golden-dog-sandbox.cjs`）
+- 复验 2 fixtures：`rust/fixtures/analysis/tools/{token_classifier,cheat_regression_lib,buy_point_lib,golden_dog_lib,mine_ladder,daily_parse}.json` + `index.json`（**6 fixtures / 231 ops / 231 expectIds**）+ `golden_dog_cli.json`（6 cases，未列入 index，见 §6.4）
 - 方法：`/tmp` 隔离快照编译/全量测试；Recorder `--check`；独立 Node oracle 探针（直接 `require`/`import` 真实 JS 模块，不依赖研发测试 harness）与独立 Rust 探针（临时 probe 测试直接调用公开 API，仅置于 `/tmp` 快照）；1,879 例随机 JS↔Rust 对拍；CLI 二进制冒烟与真实 366 案 `--list` 字节对拍；golden-dog CLI 输出/批处理探针；逐文件源码审查与静态禁用项扫描。未连接任何 DB/网络，未改仓库代码/spec/fixtures，未 commit；本报告为唯一新增仓库文件。
 
-## 0. 结论摘要
+## 0. 首轮结论摘要（commit `20189ac7`；现行判定见 §6 复验 2）
 
 **结论：FAIL（本片 commit `20189ac7`）** —— 纯函数库、196 ops fixture、Recorder、现有单测与正常域随机对拍整体扎实；但独立探针发现 **2 项 blocking**（1 项 normal-data CLI 输出与 JS 不一致且测试锁死错误行为；1 项校验器对非 ASCII 输入运行期 panic），另有若干 Value 域边界差异、未交付 M3 工具/DB 网关占位与 PM 台账待同步。
 
@@ -185,3 +188,105 @@
   - `RJ_ROOT=<snapshot> richer-cli cheat-regression --list | cmp - <(node scripts/cheat-detection/run.mjs --list)`（字节一致）
   - `qa_tools_probe.rs`（129 定向探针）、`qa_fuzz_probe.rs`（1,879 随机对拍）、`qa_gd_probe.rs`（golden-dog 输出/报告）、`qa_gd_batch_probe.rs`（250 候选批/翻页/partialFail exit0）
 - 放行条件：修复 B1（横幅恰一次、report.md null→`-`、D4 type null→空串、修正锁定错误行为的测试并补内容断言）与 B2（字节安全校验 + 非 ASCII 反例）；建议同批处理 N4/N5/N6/N7 的 fail-loud/文案对齐、N1/N2 登记或修复、补 golden-dog 批/翻页与 CLI 协议测试；Lead/PM 明确本片与剩余 M3 工具切片边界并同步 ledger/fixture-index/test-matrix/README 与 `DIV-M3-TOOLS-004`。
+
+---
+
+## 6. 复验 2（2026-12-25，commit `0f214162`）
+
+- 复验对象：`0f214162 fix(rust-analysis,rust-cli): analysis-tools QA B1-B2 (golden-dog output; non-ASCII panic) + tools fixtures 231 ops`
+- 快照：`git archive 0f214162 | tar -x -C /private/tmp/rm-qa-m3-tools-r2`（commit 本身 27 files / +5613 −382；`4f136c3b..0f214162` 含中间 9 个其它提交共 101 files，非本片改动不计入评判；目标 JS 文件在 `4f136c3b..0f214162` 间 diff = 0）
+- 环境：`CARGO_BUILD_JOBS=2`、`cargo --offline`、`TZ=UTC`、`NODE_PATH=/private/tmp/qa-rec-deps/node_modules`；零 DB/网络；临时探针测试 `qa_tools_probe.rs`/`qa_fuzz_probe.rs`/`qa_gd_probe.rs` 仅写入 `/tmp` 快照（快照内 fixture 已回读校验与 commit blob 逐字节一致）；未改仓库代码/spec/fixtures，未 commit；除本报告外无仓库文件改动。
+
+### 6.1 复验 2 结论摘要
+
+**结论：FAIL（复验 2，commit `0f214162`）** —— 首轮 **B1、B2 均已闭合**；但新增 **1 项阻断 B3**：新录制的 `golden_dog_cli.json` 内嵌作者本机绝对路径，隔离快照/非作者路径执行 CLI recorder `--check` 直接 `MISMATCH`（仅在原仓库路径下通过），且该 fixture 未纳入 `index.json`。其余：目标 crate 257 tests / 0 warning、主 fixture `--check` 231 ops、独立随机对拍 1,879/1,879、独立 golden-dog 探针均通过；N1–N8/N13 大部分闭合，少量残留与 PM 台账/剩余 M3 边界见下。
+
+| 项目 | 复验结果 | 证据 |
+|---|---|---|
+| 编译 / 目标 crate 单测 / 告警 | PASS | `cargo test -p richer-cli -p richer-analysis --offline`：**257 passed / 0 failed / 0 ignored / 0 warning**（38 result 块；richer-analysis 173 + richer-cli 84：lib 6、m2_t8_cli 16、m2_t8_runner 17、tools_cli 15、tools_cli2 8、tools_cli3 7、**tools_cli4 3**、wallet_profile 12；`tools_parity` 3） |
+| 全 workspace 回归 | **PASS**（exit 0） | `cargo test --workspace --offline`：**1,255 passed / 0 failed / 3 ignored**（154 result 块；含本 QA `/tmp` 临时探针 3 个测试，原生 1,252；较首轮 1,113 的增量为快照间 M5/M6/traders 中间提交）；告警仅 `richer-config` manifest 预存 1 条 + QA 临时探针 2 条，目标改动相关 0 新告警 |
+| 生产 src 禁用项 | PASS | 扫描 `richer-analysis/src` 与 `richer-cli/src` 全部生产文件中的 `.unwrap(`/`.expect(`/`panic!(`/`unreachable!(`/`unsafe {`/`SystemTime`/`Date.now`/`.round(`（过滤行注释） = **0 命中**；新增代码无隐式 panic 字节切片（B2 修复） |
+| JS 基线 | PASS | `git diff 4f136c3b 0f214162 -- scripts/golden-dog-miss scripts/cheat-detection scripts/buy-point scripts/daily scripts/rust-parity/core-fixture-codec.cjs` = 0 字节；`0f214162` 仅 Rust 代码/fixture/new recorder/sandbox |
+| **B1** golden-dog CLI 输出 | **已闭合 PASS** | 真实 JS oracle `golden_dog_cli.json` 6 cases + `tools_cli4` exit/stdout/stderr/文件字节对拍通过；独立 `qa_gd_probe.rs` 输出横幅恰 1 次、`report.md` null→`-`、D4 type null→空串、快出内盘 report 补 `%`；证据见 §6.2 |
+| **B2** 非 ASCII 校验 panic | **已闭合 PASS** | `cheat_regression_lib.rs` 改 `as_bytes().starts_with`；4 个非 ASCII fixture op；CLI 实测 `Cé/C€/CD€/é+40a` 均 `fixtures 校验失败` exit 2 无 panic；证据见 §6.3 |
+| 主 fixtures `--check` / 元数据 | PASS | `record-m3-tools-fixtures.cjs --check` → `OK --check：6 fixtures + index 字节一致（231 ops / 231 expectIds）` rc 0；规格 sha256 与 index/6 文件 `specSha256` 全匹配；`golden_dog_cli.json` 的 `specSha256` 与 3 项 `sourceSha256` 亦匹配；快照 8 个 fixture JSON 与 `git show 0f214162:` blob 逐文件一致 |
+| **CLI fixture `--check`** | **FAIL（B3）** | 隔离快照 `record-m3-tools-cli-fixtures.cjs --check` → `MISMATCH golden_dog_cli.json` rc 1；committed fixture 5 行 stdout 含 `/Users/nobody1/Desktop/Codes/richer-js/...`；根因/修复见 §6.4 |
+| 独立 JS 探针 / 随机对拍 | PASS（余 1 边界） | 125 个可比探针 key 中 124 完全一致，唯一差异 `gd.fast_null_input`（JS TypeError vs Rust `false`，N2 残留）；1,879 例随机对拍 **0 mismatch**（`fuzz_rust_out.json` 逐 id 与 JS `expect` 比对） |
+| N1–N13 | 多数闭合 / 部分残留 | 见 §6.5 |
+| 剩余 M3 工具 / 验收边界 | 未完成（同 §4） | 未实现清单与 DB 占位网关复验无变化；见 §6.6 |
+
+### 6.2 B1 复验（已闭合）
+
+**代码核对**：`golden_dog_miss.rs` 金狗横幅只 push 一次（`:982` 单处日志）；`build_report_markdown` 对 final/peak/category null 渲染 `-`（`:714`，`should_buy_type` null→空串）；快出内盘 `report.md` 行含 `%`（`(2块, 700%)`）；`arg_val_truthy` 复刻 JS 空串 falsy（`--exp ""` → usage exit 1）；`legs_for_replay` 改 `Result` 并 FATAL 处理；写文件失败 fail-loud 返回 1；`tools_cli2` 已把「横幅恰一次」改为正确断言（原错误断言已删）。
+
+**新增 JS oracle**：`scripts/rust-parity/m3-tools-golden-dog-sandbox.cjs`（stub `dotenv`/`dbManager` 内存 PostgREST 查询/fake Date，捕获 stdout/stderr/文件）；`record-m3-tools-cli-fixtures.cjs` 直接跑真实 `scripts/golden-dog-miss/run.mjs` 产出 `golden_dog_cli.json`（6 cases：`gd_exp_deep_dry`、`gd_exp_deep_write_files`、`gd_window_list`、`gd_window_deep_partial_fail`、`gd_exp_signals_bucket_b_dry`、`gd_empty_exp_usage`）；`tools_cli4::golden_dog_cli_js_oracle_parity` 逐 case 断言 exit、stdout（双方仅归一化绝对数据目录前缀）、stderr、4 个落盘文件字节，并断言 `partialFail` 仍 exit 0。
+
+**独立内容断言（不依赖研发 harness）**：
+- 解码 committed `golden_dog_cli.json`：5 个正常 case 的 stdout 中 `== 金狗 ==` 均**恰 1 次**；`gd_empty_exp_usage` exit 1、banner 0；`gd_window_deep_partial_fail` exit 0 且 stderr 含 `⚠ 深挖失败`。
+- `report.md`：`- 最高涨幅 900% / 最终 800% / 分类 quality / 峰值市值 $9000` 与 `- 最高涨幅 900% / 最终 -% / 分类 quality / 峰值市值 $-`；`- 快出内盘剔除：0xdddd…(2块, 700%)`；D4 摘要 `→ P1  @ 2026-01-01T00:00:00.000Z`（type 为空串，两空格）。
+- 独立探针 `qa_gd_probe.rs`（自建 fake gateway，非 tools_cli4 harness）在 `/private/tmp/rm-qa-m3-tools-r2` 输出同样满足：横幅单次、null final/peak→`-`、D4 摘要空类型、CSV BOM+空值列、4 文件写出；`--dry` 零写文件。
+
+### 6.3 B2 复验（已闭合）
+
+- `cheat_regression_lib.rs`：`is_valid_cd` = `bytes.len()>=3 && bytes.starts_with(b"CD") && bytes[2..].all(is_ascii_digit)`；`is_addr` = `bytes.len()==42 && bytes.starts_with(b"0x") && bytes[2..].all(is_ascii_hexdigit)`——不再对非 char-boundary 做 `&s[..2]`。
+- Fixtures：`cheat_regression_lib.json` 31→**35 ops**，新增 `val_non_ascii_caseid` / `val_non_ascii_addr` / `val_non_ascii_addr2` / `val_non_ascii_both`（JS 输出 errors 非 throw）；`tools_cli.rs` 新增非 ASCII CLI exit 2 断言。
+- 独立 CLI 实测（r2 二进制，fixture 置于 `/tmp/nonascii_rj/scripts/cheat-detection/fixtures.json`）：
+  - `caseId='Cé'`/`'C€'`/`'CD€'`：均 `RC=2`，stderr `fixtures 校验失败:` + `caseId 须为 CD<n>`，无 panic；
+  - `addr='é'+'a'*40`：`RC=2`，stderr `addr 须为 0x+40hex`。
+- 独立探针原 `cheat.val_non_ascii_*` 与 Rust 一致（返回 `{cases, errors}`）。
+
+### 6.4 新增阻断 B3：`golden_dog_cli.json` 绝对路径污染导致 `--check` 不可复现
+
+**最小复现**：
+```bash
+cd /private/tmp/rm-qa-m3-tools-r2          # 任意非作者路径的 git archive 快照
+TZ=UTC NODE_PATH=/private/tmp/qa-rec-deps/node_modules \
+  node scripts/rust-parity/record-m3-tools-cli-fixtures.cjs --check
+# 实际：MISMATCH golden_dog_cli.json   rc=1
+```
+对照：在 `/Users/nobody1/Desktop/Codes/richer-js` 执行同命令 → `OK --check：golden_dog_cli.json 字节一致（6 cases）` rc 0。
+
+**证据/根因**：
+- committed `rust/fixtures/analysis/tools/golden_dog_cli.json` 有 **5 行**预期 stdout 内嵌绝对路径（行 432/857/1275/1660/2122），如 `[dry-run] 未写文件；输出目录 = /Users/nobody1/Desktop/Codes/richer-js/scripts/golden-dog-miss/data/…`（泄漏作者本机路径与用户名）。
+- `scripts/golden-dog-miss/run.mjs:423` 用 `path.join(__dirname,'data',ts)`，路径必然随仓库检出位置变化；recorder 直接录制 raw stdout，未归一化 ROOT；`tools_cli4.rs:204 normalize_stdout_lines` 仅在 Rust 测试比对时把 `…/scripts/golden-dog-miss/data/` 前缀替换为 `DATA/`，因此测试全绿却掩盖了 fixture 本身不可移植。sandbox capture 的 `files` 键为相对路径、文件内容无路径，仅 stdout 5 行受影响。
+- 该 fixture 未列入 `rust/fixtures/analysis/tools/index.json`（index 仍 6 fixtures / 231 ops / 231 expectIds；`golden_dog_cli.json` 6 cases 不在其中），`ledger.json`/`fixture-index.json`/test-matrix 亦无登记。
+
+**影响**：任何 `git archive` 快照、182 工作树（`/home/ubuntu/richer-js`）、CI 都无法用 `--check` 复验该 fixture；换路径重录产生不同字节；fixture 失去确定性/可移植性，且违反首轮「fixture 无绝对路径泄漏」基线。主 fixture `--check`（6 文件）不受影响。
+
+**修复要求**：
+1. recorder 写入前把 ROOT 归一化为稳定占位（如 `<ROOT>` 或 `DATA/`），Rust 测试 `normalize_stdout_lines` 同步识别；重录 `golden_dog_cli.json`；recorder `--check` 在隔离快照/不同路径下必须 rc 0；
+2. fixture 生成/校验加「无 `/Users/`、无绝对路径」断言；
+3. 将 `golden_dog_cli`（6 cases）纳入 `index.json` 或明确独立索引并在 `fixture-index.json`/`test-matrix.json`/README 登记 7 文件 / 231 ops + 6 cases；PM 同步 `ledger.json`（`tools.cli` 状态/pending/migrationStage）。
+
+### 6.5 N 项复验状态（N1–N13）
+
+| # | 状态 | 复验证据 / 残留 |
+|---|---|---|
+| N1 | **已闭合** | 7 项探针（`tc.metrics_empty`、`metrics_traders_1_vs_str`、`blockdrops_nan_bn`、`cfm_ratio_string`、`cfm_mc_string`、`ct_lowact_missing_ts`、`fc_ts_missing`）全部与 JS 一致；`compute_*` 返回 `Result`，空 metrics 抛 TypeError；SameValueZero Set/块号；`metric_to_fixed` 非数抛 TypeError；raw ts 保留 |
+| N2 | 基本闭合（余 1） | `fast_below_null`、`legs_edge`、`select_exclude_string`、`filter_grade_false`、`fwd_horizon_str` 均一致；**残留** `gd.fast_null_input`：`isFastGraduation(null)` JS 抛 TypeError，Rust 返回 `false`（新增 `is_fast_graduation` 仅 `Undefined` 默认，但 null 仍先被解构/未 throw）；`tc.maxblockdrop_nan_bn` 附加探针经 JS 复算 = -50 与 Rust 一致 |
+| N3 | **已闭合** | daily_parse 8 项 CRLF/缺空格/缺单位/跨行/空路径探针全部一致；`daily_parse.json` 16 ops fixture + `tools_cli4` 逐 op JS oracle 对拍通过 |
+| N4 | **已闭合** | `buy_point.rs` 存在但解析失败的 ticks 文件 `parse_ordered` Err → stderr + exit 1（不再 warn 跳过）；`tools_cli3` 断言 |
+| N5 | **已闭合（余奇数参数 quirk）** | `load_token_meta` 前缀 `wss_events 查询失败:`；main 顺序已改为 JS 同序（先读/校验 fixtures → `--list` → `--add` → ...，缺 fixtures 时 exit1 与 JS 一致；`--list --experiment` 不再误触 exit3）；dry 头行 null→`"null"`；`--update-expect` undefined→`"undefined"`；replay 缺 data 目录 exit1；`--show` 非数 anchor 原样输出；仍余奇数非 `--` 参数 quirk 未复刻（spec/divergence 未登记） |
+| N6 | **已闭合** | `EXP_MISSING null`（`exp_tools.rs`），`tools_cli3` 断言已同步 |
+| N7 | **已闭合** | 实验查询错误/无行分流（`实验不存在: null` / `FATAL`）、`latest_tick` 无行 `…失败: null`、resume 追加 fail-loud、`done_total = chunk_count - done.size()`（可负）、`opt_iso_truthy`、`latest_ms` 改 `date_ms_of` |
+| N8 | **已闭合** | 空串 `--exp ""`/`--window ""`/`--exclude-cat ""`/`--pack ""` 按 JS falsy 回落；`golden_dog_cli` 的 `gd_empty_exp_usage` case 锁定 |
+| N9 | 部分闭合 | 新增 `golden_dog_cli`（6 cases）+ `daily_parse`（16 ops）+ 批/分页断言（250 候选 → batch `[100,100,50]`、offset `[0,1000]×3`）+ 弱断言清理；但仍缺 spec §6.1 多数 CLI/DB fixture（cheat_run_dry、live_llm_guard、build_set_db_queries、build_set_signals、scan_unknown_factors、build_token_profiles 等）；`mine_ladder` factorParams 路径与非字符串 condition 文案仍未覆盖 |
+| N10 | **未变（未接线）** | 全部 DB 网关仍为 `Unavailable*` 占位（scan/cheat/golden-dog/build-token-profiles/exp-types/exp-window/buy-point build-set-signals）；二进制不可部署切日更 |
+| N11 | 部分闭合 | `golden_dog_miss.rs:6` 注释已改为 `OQ-5 / spec §2.3.2 B4 quirk`（删除不存在的 `DIV-M3-TOOLS-004` 引用）；但 `0f214162` 未改任何 docs：`ledger.json` 仍「analysis-tools implementation pending」/pending 列仍含本片、`migrationStage` 仍 `"M2-batch2"`、`fixture-index.json`/test-matrix/README 未更新、`golden_dog_cli` 未登记 |
+| N12 | **未变** | 跨 crate jstime/v8_sort/jsutil 重复实现仍存在（owner 未合并） |
+| N13 | 部分闭合 | ① `exp-window` 读回缺 backtest → FATAL exit1（已修）；③ golden-dog 写文件失败 exit1；④ cheat 存档/update-expect 写失败 FATAL exit1（`write_fixtures_safely` Err→FATAL）；**残留**② `exp-window` 非字符串 `experiment_description` 真值被转字符串（JS 原样传值）；⑤ `build-set-signals` 无 `--set` 仍 usage exit1（JS `args[0]` quirk 未复刻） |
+
+### 6.6 未实现工具清单 / 验收边界（复验 2）
+
+复验确认与 §4 一致，无新增工具落地（仅补 golden-dog CLI oracle fixture 与 daily_parse fixture）：
+- 已实现子集：token_classifier、cheat_regression_lib、buy_point_lib、golden_dog_lib、mine_ladder、daily_parse（16 ops）、tools_json + CLI `scan-unknown-factors`、`cheat-regression`（list/dry/replay/update-expect/experiment --dry + live-LLM exit3 守卫）、`golden-dog-miss`、`build-token-profiles`、`exp-types`、`exp-window`、`buy-point build-set-signals`（+ run 非 dry exit3 守卫）。
+- **仍未实现**：spec T2 `build-set`（DIV-M3-TOOLS-001 ladder v2 契约待落）与 `buy-point run --dry`、`mine-ladder` 独立 CLI；T7 GMGN 两工具 + `richer-cli::gmgn_client`；T8 `tmp-noconv-tokens`；T9 `case-sync` + `richer-analysis::case_collection`；T10 `deploy`/`derive`/`migrate`/`clone-experiment`/`strategy_library`；T11 `backtest-token-case`；T12 `exp-cleanup`；T13 daily sybil/机器名单/`run-daily`；T14/T15 归 M6/M4。
+- 全部 DB 网关为 `Unavailable*` fail-loud 占位（无 PostgREST 执行器接线）——**本片仍不是可部署态**，不能宣称 M3 工具链结项或 Gate 3 通过。
+- 本片实际交付子集在修复 B3 并同步登记后，可判定该子集 PASS；整体 M3 analysis-tools 仍为未完成（剩余清单 + DB 网关 + PM 台账）。
+
+### 6.7 放行条件（复验 2）
+
+1. 修复 **B3**：CLI recorder 归一化 ROOT（+ Rust normalize 同步）、重录 `golden_dog_cli.json`、隔离快照/异路径 `--check` rc 0，并加无绝对路径断言；将 `golden_dog_cli`（6 cases）纳入索引/登记。
+2. PM 同步：`ledger.json`（`tools.cli` 状态/pending/migrationStage）、`fixture-index.json`（tools 条目 7 文件/231 ops+6 cases）、`test-matrix.json`、README。
+3. 建议同批清理残留：N2 `gd.fast_null_input`（null 输入 throw 或显式登记 divergence）、N13②/⑤、N5 奇数参数登记、N9 其余 spec §6.1 CLI fixture；N10/N12 按既定切片与 owner 计划推进。
+4. 完成 1–2（及选择性 3）后，本片交付子集可改判 **PASS**；全 M3 analysis-tools / Gate 3 仍需完成 §6.6 剩余工具与真实 DB 网关接线。
