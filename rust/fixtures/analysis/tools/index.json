@@ -3,7 +3,7 @@
   "generatedBy": "scripts/rust-parity/record-m3-tools-fixtures.cjs",
   "baselineCommit": "093732b3",
   "spec": "docs/rust-migration/specs/tools/analysis-tools.md",
-  "specSha256": "3ff85ca42ea35bc19d52a0bf2b6c0b908e2ec5c943093ea61b38cbfd7df58b47",
+  "specSha256": "d088030d4a23b6e5a6a46b363ee984428aa91cc1a850764d9d912f5938c901e6",
   "nodeVersion": "v23.4.0",
   "encoding": {
     "codec": "scripts/rust-parity/core-fixture-codec.cjs",
@@ -140,7 +140,7 @@
         "vis_ts_null_skipped"
       ],
       "bytes": 122557,
-      "sha256": "ac7ddc1648f4482aa62485a020e6aae76e7ae4b9be048237c7c96445f3345f5b"
+      "sha256": "8b480cf38ab13058cb49565ed0f22d6f8374e51577ff3bb0cd0a0ee85c8ca685"
     },
     {
       "id": "cheat_regression_lib",
@@ -186,7 +186,7 @@
         "obs_nulls"
       ],
       "bytes": 40227,
-      "sha256": "23f1d4343d84dd57fc2180ace8891dfcfef903b5ec3ef09d42448516ea78aecf"
+      "sha256": "925f636ebe489f77d5b36756ab00e115b519e44d7808d7124cc737662d8cf154"
     },
     {
       "id": "buy_point_lib",
@@ -226,7 +226,7 @@
         "filter_empty_token_grade"
       ],
       "bytes": 33295,
-      "sha256": "f4e57d730b1da1ae799d2e8fbd6732b4ca008ef47eb4554d0b596d36fe3d912c"
+      "sha256": "20fa3d9c19bf30269cefc282d4e6beb07ba42b23ec047c063c5eb29c8f327071"
     },
     {
       "id": "golden_dog_lib",
@@ -289,7 +289,7 @@
         "gate_none"
       ],
       "bytes": 40573,
-      "sha256": "3e142b0d6bc3d72449e32fbf367193916da59456412b287be79de1ad9744faa9"
+      "sha256": "f0bfe27c0c0e383b5cb385ca5d75739eb2fcb8e0ca2b588354d55f40b9e8847c"
     },
     {
       "id": "mine_ladder",
@@ -306,7 +306,7 @@
         "ml_sorted_by_priority"
       ],
       "bytes": 22250,
-      "sha256": "9b0a3bf8fc88bb3bc30d3e7da85869bcf88a07cc7634d0461493cba870dec4d8"
+      "sha256": "4932a6d7819454619726672bd3546aac83e21287d0cd28238cbd33dcd38dd650"
     },
     {
       "id": "daily_parse",
@@ -333,7 +333,7 @@
         "dp_build_no_unit"
       ],
       "bytes": 11956,
-      "sha256": "e74954fc7d0aa9382d78742243a6140a63f03f89923fea779d79e08a6e498a06"
+      "sha256": "6ca462077faa940026cb27144d4c9028d14ab0ec101b859b8618fc771154c793"
     },
     {
       "id": "golden_dog_cli",
@@ -352,7 +352,7 @@
         "gd_empty_exp_usage"
       ],
       "bytes": 100186,
-      "sha256": "4fcbdb85344cf2d66c9a02cb2d3d5aac5fe8216f9651e0b1e1635f231182be16",
+      "sha256": "2d3c4918944a9f6928633bd51e5c8295ae61a5ca16065f3c3cad5534c64690f0",
       "generatedBy": "scripts/rust-parity/record-m3-tools-cli-fixtures.cjs"
     },
     {
@@ -383,7 +383,7 @@
         "state_phase_counts_nullish"
       ],
       "bytes": 1109582,
-      "sha256": "c586ef948da12ccc3c8f4930adb7287c3a0a612c23e32887c7030be7d866859d"
+      "sha256": "c8c465747843a86f8f6b69206fcff489d01538cca371e6097b8fe728e3e4f12c"
     },
     {
       "id": "buy_point_run",
@@ -402,7 +402,7 @@
         "run_dry_missing_ticks"
       ],
       "bytes": 105734,
-      "sha256": "7432afd36ce430d0f40641f16dacdf32a272bc5cac0762be0b99bb742733c169",
+      "sha256": "30baf876d1876e12a8289855d5231d2dd5e670f9df8dd1c7761d036ecd233da0",
       "generatedBy": "scripts/rust-parity/m3-tools-batch2-fixtures.cjs"
     },
     {
@@ -426,7 +426,7 @@
         "bs_missing_exps"
       ],
       "bytes": 274248,
-      "sha256": "edef8a092316b9d433395597023a235d47e1840bcb1da40b960a6a3a2e6e2a52",
+      "sha256": "b44e81e89ac171bc4198de5f1077bbf0c951f7fe715516ff0c3fe3dc7290a7ec",
       "generatedBy": "scripts/rust-parity/m3-tools-batch2-fixtures.cjs"
     },
     {
@@ -498,7 +498,7 @@
         "derive_bad_module_key"
       ],
       "bytes": 61206,
-      "sha256": "d6ca07277b5573e399eb284eb3425b6f1cbebe9cdd79e2a5694e02ca00d61592"
+      "sha256": "ded57e5d53281153609c7b7a2443c00df8bc7c3027a36f871fe26ec426a9a7eb"
     },
     {
       "id": "strategy_tools_cli",
@@ -544,7 +544,7 @@
         "clone_no_gates"
       ],
       "bytes": 311063,
-      "sha256": "0151c452f6c89beca35d5d5f0e0ae5dafb155e8f0e39b10c33e75d92f2da5ae4",
+      "sha256": "29e357d726d01be3e7e4c19a39f71386e5697907d4f0db1544ed66942fdcb4ce",
       "generatedBy": "scripts/rust-parity/m3-tools-strategy-cli-fixtures.cjs"
     },
     {
@@ -562,7 +562,7 @@
         "noconv_two_unmatched_first"
       ],
       "bytes": 39962,
-      "sha256": "79da4a8e9ef8298e2029b1e1ee1d0f8727ffa55a2cf57c5c2e8c5b49120d7cc4",
+      "sha256": "58098e47b5c086dfff0cfdea24609ca42f95c943c9fc80f52bdcccd6586ecc69",
       "generatedBy": "scripts/rust-parity/m3-tools-noconv-fixtures.cjs"
     },
     {
@@ -570,7 +570,7 @@
       "file": "exp_cleanup_pure.json",
       "description": "exp-cleanup unified + legacy four-step pure JS oracle (selectCandidates/parseArgs/isTransientError/chunkArray/md5/regex safe subset)",
       "kind": "ops",
-      "opCount": 80,
+      "opCount": 130,
       "expectIds": [
         "sel_before_match_keep",
         "sel_match_only",
@@ -602,6 +602,56 @@
         "sel_class_sharp_s",
         "sel_class_dz",
         "sel_literal_sigma",
+        "sel_u16_pair0_lit_a",
+        "sel_u16_pair0_lit_b",
+        "sel_u16_pair0_class_a",
+        "sel_u16_pair0_class_b",
+        "sel_u16_pair0_range_a",
+        "sel_u16_pair0_range_b",
+        "sel_u16_pair0_neg_a",
+        "sel_u16_pair1_lit_a",
+        "sel_u16_pair1_lit_b",
+        "sel_u16_pair1_class_a",
+        "sel_u16_pair1_class_b",
+        "sel_u16_pair1_range_a",
+        "sel_u16_pair1_range_b",
+        "sel_u16_pair1_neg_a",
+        "sel_u16_pair2_lit_a",
+        "sel_u16_pair2_lit_b",
+        "sel_u16_pair2_class_a",
+        "sel_u16_pair2_class_b",
+        "sel_u16_pair2_range_a",
+        "sel_u16_pair2_range_b",
+        "sel_u16_pair2_neg_a",
+        "sel_u16_pair3_lit_a",
+        "sel_u16_pair3_lit_b",
+        "sel_u16_pair3_class_a",
+        "sel_u16_pair3_class_b",
+        "sel_u16_pair3_range_a",
+        "sel_u16_pair3_range_b",
+        "sel_u16_pair3_neg_a",
+        "sel_u16_pair4_lit_a",
+        "sel_u16_pair4_lit_b",
+        "sel_u16_pair4_class_a",
+        "sel_u16_pair4_class_b",
+        "sel_u16_pair4_range_a",
+        "sel_u16_pair4_range_b",
+        "sel_u16_pair4_neg_a",
+        "sel_u16_pair5_lit_a",
+        "sel_u16_pair5_lit_b",
+        "sel_u16_pair5_class_a",
+        "sel_u16_pair5_class_b",
+        "sel_u16_pair5_range_a",
+        "sel_u16_pair5_range_b",
+        "sel_u16_pair5_neg_a",
+        "sel_u16_pair6_lit_a",
+        "sel_u16_pair6_lit_b",
+        "sel_u16_pair6_class_a",
+        "sel_u16_pair6_class_b",
+        "sel_u16_pair6_range_a",
+        "sel_u16_pair6_range_b",
+        "sel_u16_pair6_neg_a",
+        "sel_u16_range_multi",
         "args_defaults",
         "args_help",
         "args_missing",
@@ -653,8 +703,8 @@
         "md5_unicode",
         "md5_64"
       ],
-      "bytes": 59402,
-      "sha256": "81594e4937c0753cd3759ad623a7fb34928a3c8983056226f941bb35deca5c8c"
+      "bytes": 101201,
+      "sha256": "4ad02a90f8e438f5642fb72a755c955c21fd02ed5bc62517cce7714bff86f04a"
     },
     {
       "id": "backtest_token_case",
@@ -682,7 +732,7 @@
         "btc_report_empty"
       ],
       "bytes": 65810,
-      "sha256": "1358b385de48395d53c00bf4e38846d6138e6955696b3259a895af56c415accb",
+      "sha256": "2500a5da21ea487fe3081705c2e7023df65a40084ca7822b80291d5ba441216a",
       "generatedBy": "scripts/rust-parity/m3-tools-btc-fixtures.cjs"
     },
     {
@@ -729,7 +779,7 @@
         "cr_boundary_co200_hops0"
       ],
       "bytes": 93595,
-      "sha256": "59ad60de10198c879bca901da9084cbd28322d1bf9ca18c776eed0ca11a23b2e"
+      "sha256": "73b4a8f5a2569798b3a0035f321315b32a9ec6ef1ca46ac964ac6122ccc6eee5"
     },
     {
       "id": "participant_profile",
@@ -757,11 +807,11 @@
         "agg_all_miss"
       ],
       "bytes": 35465,
-      "sha256": "fc43d8127b3df835e646bc0f6c4929cbb6abff160c46865f69a371ac703ca6d3"
+      "sha256": "4f3bc29d1be42bcb122c35166d1269c4ac8f0bd4373dbbbc2423cc39c004393d"
     }
   ],
-  "totalOps": 445,
-  "totalExpectIds": 445,
+  "totalOps": 495,
+  "totalExpectIds": 495,
   "totalCases": 74,
   "totalFixtureFiles": 17
 }

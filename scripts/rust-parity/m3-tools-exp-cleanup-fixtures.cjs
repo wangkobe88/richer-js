@@ -154,6 +154,36 @@ function buildOps() {
       { id: 'd', experiment_name: 'τ', trading_mode: 'backtest' },
     ], { match: '^σ$' }],
   ];
+  // QA reverify2: rustc Unicode table is newer than Node 23.4.0 / V8 12.9
+  // (Unicode 16.0); these 7 pairs must NOT fold under JS non-u /i Canonicalize.
+  const u16Pairs = [
+    ['\u0277', '\uA7DD'], ['\u027C', '\uA7E2'], ['\uA7CE', '\uA7CF'],
+    ['\uA7D2', '\uA7D3'], ['\uA7D4', '\uA7D5'], ['\uAB4B', '\uAB6C'],
+    ['\uAB4C', '\uAB6D'],
+  ];
+  u16Pairs.forEach(([a, b], i) => {
+    const pairRows = [
+      { id: 'a', experiment_name: a, trading_mode: 'backtest' },
+      { id: 'b', experiment_name: b, trading_mode: 'backtest' },
+    ];
+    selCases.push(
+      [`sel_u16_pair${i}_lit_a`, pairRows, { match: `^${a}$` }],
+      [`sel_u16_pair${i}_lit_b`, pairRows, { match: `^${b}$` }],
+      [`sel_u16_pair${i}_class_a`, pairRows, { match: `^[${a}]$` }],
+      [`sel_u16_pair${i}_class_b`, pairRows, { match: `^[${b}]$` }],
+      [`sel_u16_pair${i}_range_a`, pairRows, { match: `^[${a}-${a}]$` }],
+      [`sel_u16_pair${i}_range_b`, pairRows, { match: `^[${b}-${b}]$` }],
+      [`sel_u16_pair${i}_neg_a`, pairRows, { match: `^[^${a}]$` }],
+    );
+  });
+  selCases.push(['sel_u16_range_multi', [
+    { id: 'a', experiment_name: '\u0277', trading_mode: 'backtest' },
+    { id: 'b', experiment_name: '\u026A', trading_mode: 'backtest' },
+    { id: 'c', experiment_name: '\u027C', trading_mode: 'backtest' },
+    { id: 'd', experiment_name: '\uA7DD', trading_mode: 'backtest' },
+    { id: 'e', experiment_name: '\uA7E2', trading_mode: 'backtest' },
+  ], { match: '^[\u0277-\u027C]$' }]);
+
   for (const [id, allRows, opts] of selCases) {
     add('ec.selectCandidates', id, { allRows, opts }, () => EC.selectCandidates(allRows, opts));
   }

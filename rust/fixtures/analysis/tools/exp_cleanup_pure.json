@@ -4,7 +4,7 @@
   "generatedBy": "scripts/rust-parity/m3-tools-exp-cleanup-fixtures.cjs",
   "baselineCommit": "093732b3",
   "spec": "docs/rust-migration/specs/tools/analysis-tools.md",
-  "specSha256": "3ff85ca42ea35bc19d52a0bf2b6c0b908e2ec5c943093ea61b38cbfd7df58b47",
+  "specSha256": "d088030d4a23b6e5a6a46b363ee984428aa91cc1a850764d9d912f5938c901e6",
   "nodeVersion": "v23.4.0",
   "encoding": "core-fixture-codec.cjs",
   "sourceSha256": {
@@ -1788,6 +1788,1936 @@
           {
             "id": "d",
             "experiment_name": "τ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair0_lit_a",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "ɷ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꟝",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^ɷ$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "a",
+            "experiment_name": "ɷ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "b",
+            "experiment_name": "꟝",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair0_lit_b",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "ɷ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꟝",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^꟝$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "b",
+            "experiment_name": "꟝",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "a",
+            "experiment_name": "ɷ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair0_class_a",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "ɷ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꟝",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[ɷ]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "a",
+            "experiment_name": "ɷ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "b",
+            "experiment_name": "꟝",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair0_class_b",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "ɷ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꟝",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[꟝]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "b",
+            "experiment_name": "꟝",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "a",
+            "experiment_name": "ɷ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair0_range_a",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "ɷ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꟝",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[ɷ-ɷ]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "a",
+            "experiment_name": "ɷ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "b",
+            "experiment_name": "꟝",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair0_range_b",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "ɷ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꟝",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[꟝-꟝]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "b",
+            "experiment_name": "꟝",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "a",
+            "experiment_name": "ɷ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair0_neg_a",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "ɷ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꟝",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[^ɷ]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "b",
+            "experiment_name": "꟝",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "a",
+            "experiment_name": "ɷ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair1_lit_a",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "ɼ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꟢",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^ɼ$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "a",
+            "experiment_name": "ɼ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "b",
+            "experiment_name": "꟢",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair1_lit_b",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "ɼ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꟢",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^꟢$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "b",
+            "experiment_name": "꟢",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "a",
+            "experiment_name": "ɼ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair1_class_a",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "ɼ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꟢",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[ɼ]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "a",
+            "experiment_name": "ɼ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "b",
+            "experiment_name": "꟢",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair1_class_b",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "ɼ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꟢",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[꟢]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "b",
+            "experiment_name": "꟢",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "a",
+            "experiment_name": "ɼ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair1_range_a",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "ɼ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꟢",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[ɼ-ɼ]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "a",
+            "experiment_name": "ɼ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "b",
+            "experiment_name": "꟢",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair1_range_b",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "ɼ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꟢",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[꟢-꟢]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "b",
+            "experiment_name": "꟢",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "a",
+            "experiment_name": "ɼ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair1_neg_a",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "ɼ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꟢",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[^ɼ]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "b",
+            "experiment_name": "꟢",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "a",
+            "experiment_name": "ɼ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair2_lit_a",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "꟎",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꟏",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^꟎$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "a",
+            "experiment_name": "꟎",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "b",
+            "experiment_name": "꟏",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair2_lit_b",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "꟎",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꟏",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^꟏$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "b",
+            "experiment_name": "꟏",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "a",
+            "experiment_name": "꟎",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair2_class_a",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "꟎",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꟏",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[꟎]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "a",
+            "experiment_name": "꟎",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "b",
+            "experiment_name": "꟏",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair2_class_b",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "꟎",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꟏",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[꟏]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "b",
+            "experiment_name": "꟏",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "a",
+            "experiment_name": "꟎",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair2_range_a",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "꟎",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꟏",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[꟎-꟎]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "a",
+            "experiment_name": "꟎",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "b",
+            "experiment_name": "꟏",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair2_range_b",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "꟎",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꟏",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[꟏-꟏]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "b",
+            "experiment_name": "꟏",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "a",
+            "experiment_name": "꟎",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair2_neg_a",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "꟎",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꟏",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[^꟎]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "b",
+            "experiment_name": "꟏",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "a",
+            "experiment_name": "꟎",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair3_lit_a",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "꟒",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "ꟓ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^꟒$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "a",
+            "experiment_name": "꟒",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "b",
+            "experiment_name": "ꟓ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair3_lit_b",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "꟒",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "ꟓ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^ꟓ$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "b",
+            "experiment_name": "ꟓ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "a",
+            "experiment_name": "꟒",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair3_class_a",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "꟒",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "ꟓ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[꟒]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "a",
+            "experiment_name": "꟒",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "b",
+            "experiment_name": "ꟓ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair3_class_b",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "꟒",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "ꟓ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[ꟓ]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "b",
+            "experiment_name": "ꟓ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "a",
+            "experiment_name": "꟒",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair3_range_a",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "꟒",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "ꟓ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[꟒-꟒]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "a",
+            "experiment_name": "꟒",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "b",
+            "experiment_name": "ꟓ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair3_range_b",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "꟒",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "ꟓ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[ꟓ-ꟓ]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "b",
+            "experiment_name": "ꟓ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "a",
+            "experiment_name": "꟒",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair3_neg_a",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "꟒",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "ꟓ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[^꟒]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "b",
+            "experiment_name": "ꟓ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "a",
+            "experiment_name": "꟒",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair4_lit_a",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "꟔",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "ꟕ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^꟔$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "a",
+            "experiment_name": "꟔",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "b",
+            "experiment_name": "ꟕ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair4_lit_b",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "꟔",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "ꟕ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^ꟕ$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "b",
+            "experiment_name": "ꟕ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "a",
+            "experiment_name": "꟔",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair4_class_a",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "꟔",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "ꟕ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[꟔]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "a",
+            "experiment_name": "꟔",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "b",
+            "experiment_name": "ꟕ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair4_class_b",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "꟔",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "ꟕ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[ꟕ]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "b",
+            "experiment_name": "ꟕ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "a",
+            "experiment_name": "꟔",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair4_range_a",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "꟔",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "ꟕ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[꟔-꟔]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "a",
+            "experiment_name": "꟔",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "b",
+            "experiment_name": "ꟕ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair4_range_b",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "꟔",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "ꟕ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[ꟕ-ꟕ]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "b",
+            "experiment_name": "ꟕ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "a",
+            "experiment_name": "꟔",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair4_neg_a",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "꟔",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "ꟕ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[^꟔]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "b",
+            "experiment_name": "ꟕ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "a",
+            "experiment_name": "꟔",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair5_lit_a",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "ꭋ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꭬",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^ꭋ$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "a",
+            "experiment_name": "ꭋ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "b",
+            "experiment_name": "꭬",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair5_lit_b",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "ꭋ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꭬",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^꭬$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "b",
+            "experiment_name": "꭬",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "a",
+            "experiment_name": "ꭋ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair5_class_a",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "ꭋ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꭬",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[ꭋ]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "a",
+            "experiment_name": "ꭋ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "b",
+            "experiment_name": "꭬",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair5_class_b",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "ꭋ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꭬",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[꭬]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "b",
+            "experiment_name": "꭬",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "a",
+            "experiment_name": "ꭋ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair5_range_a",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "ꭋ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꭬",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[ꭋ-ꭋ]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "a",
+            "experiment_name": "ꭋ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "b",
+            "experiment_name": "꭬",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair5_range_b",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "ꭋ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꭬",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[꭬-꭬]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "b",
+            "experiment_name": "꭬",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "a",
+            "experiment_name": "ꭋ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair5_neg_a",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "ꭋ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꭬",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[^ꭋ]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "b",
+            "experiment_name": "꭬",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "a",
+            "experiment_name": "ꭋ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair6_lit_a",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "ꭌ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꭭",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^ꭌ$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "a",
+            "experiment_name": "ꭌ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "b",
+            "experiment_name": "꭭",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair6_lit_b",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "ꭌ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꭭",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^꭭$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "b",
+            "experiment_name": "꭭",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "a",
+            "experiment_name": "ꭌ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair6_class_a",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "ꭌ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꭭",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[ꭌ]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "a",
+            "experiment_name": "ꭌ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "b",
+            "experiment_name": "꭭",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair6_class_b",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "ꭌ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꭭",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[꭭]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "b",
+            "experiment_name": "꭭",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "a",
+            "experiment_name": "ꭌ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair6_range_a",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "ꭌ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꭭",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[ꭌ-ꭌ]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "a",
+            "experiment_name": "ꭌ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "b",
+            "experiment_name": "꭭",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair6_range_b",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "ꭌ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꭭",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[꭭-꭭]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "b",
+            "experiment_name": "꭭",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "a",
+            "experiment_name": "ꭌ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_pair6_neg_a",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "ꭌ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "꭭",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[^ꭌ]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "b",
+            "experiment_name": "꭭",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "a",
+            "experiment_name": "ꭌ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u16_range_multi",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "ɷ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "b",
+            "experiment_name": "ɪ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "c",
+            "experiment_name": "ɼ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "d",
+            "experiment_name": "꟝",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "e",
+            "experiment_name": "꟢",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[ɷ-ɼ]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "a",
+            "experiment_name": "ɷ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "c",
+            "experiment_name": "ɼ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "b",
+            "experiment_name": "ɪ",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "d",
+            "experiment_name": "꟝",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "e",
+            "experiment_name": "꟢",
             "trading_mode": "backtest"
           }
         ],

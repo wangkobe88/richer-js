@@ -95,7 +95,7 @@ fn exp_cleanup_pure_fixture_parity() {
     let text = fs::read_to_string(tools_dir().join("exp_cleanup_pure.json")).unwrap();
     let doc: Value = serde_json::from_str(&text).unwrap();
     let ops = doc["ops"].as_array().unwrap();
-    assert_eq!(ops.len(), 80);
+    assert_eq!(ops.len(), 130);
     let opts_cmp = CompareOptions { max_diffs: 10, ..CompareOptions::default() };
     let mut checked = 0usize;
     for op in ops {
@@ -195,7 +195,7 @@ fn exp_cleanup_pure_fixture_parity() {
         }
         checked += 1;
     }
-    assert_eq!(checked, 80);
+    assert_eq!(checked, 130);
 }
 
 // ───────────────────────────── fake gateway ─────────────────────────────
@@ -1298,6 +1298,55 @@ fn regex_safe_subset_qa_counterexamples_and_fail_fast() {
     // no-`i` path stays exact code-unit membership
     assert!(!compile_regex("^[σ]$", false).unwrap().test("ς"));
     assert!(compile_regex("^[σ]$", false).unwrap().test("σ"));
+
+    // QA reverify2: Node v23.4.0 / V8 12.9 (Unicode 16.0) table is pinned;
+    // rustc's newer Unicode table folded these 7 pairs (false positives).
+    let u16_pairs: [(char, char); 7] = [
+        ('\u{0277}', '\u{A7DD}'),
+        ('\u{027C}', '\u{A7E2}'),
+        ('\u{A7CE}', '\u{A7CF}'),
+        ('\u{A7D2}', '\u{A7D3}'),
+        ('\u{A7D4}', '\u{A7D5}'),
+        ('\u{AB4B}', '\u{AB6C}'),
+        ('\u{AB4C}', '\u{AB6D}'),
+    ];
+    for (a, b) in u16_pairs {
+        let sa = a.to_string();
+        let sb = b.to_string();
+        let rows = vec![bt_row("a", &sa), bt_row("b", &sb)];
+        for (pat, expect_id, other) in [
+            (format!("^{a}$"), "a", &sb),
+            (format!("^{b}$"), "b", &sa),
+            (format!("^[{a}]$"), "a", &sb),
+            (format!("^[{b}]$"), "b", &sa),
+            (format!("^[{a}-{a}]$"), "a", &sb),
+            (format!("^[{b}-{b}]$"), "b", &sa),
+            (format!("^[^{a}]$"), "b", &sa),
+        ] {
+            assert_eq!(
+                cand_ids(&select_with(&rows, &pat).unwrap()),
+                vec![expect_id],
+                "pattern {pat} on {:?}/{:?}",
+                sa,
+                sb
+            );
+            let re = compile_regex(&pat, true).unwrap();
+            assert!(re.test(if expect_id == "a" { &sa } else { &sb }), "{pat}");
+            assert!(!re.test(other), "{pat}");
+        }
+    }
+    // Multi-code-point range: only U+0277..=U+027C members, never the A7xx side.
+    let multi_rows = bt_rows(&[
+        ("a", "\u{0277}"),
+        ("b", "\u{026A}"),
+        ("c", "\u{027C}"),
+        ("d", "\u{A7DD}"),
+        ("e", "\u{A7E2}"),
+    ]);
+    assert_eq!(
+        cand_ids(&select_with(&multi_rows, "^[\u{0277}-\u{027C}]$").unwrap()),
+        vec!["a", "c"]
+    );
 }
 
 #[test]
