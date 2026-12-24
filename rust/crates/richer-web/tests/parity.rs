@@ -79,7 +79,7 @@ fn w1_pages_fixture_has_27_active_and_5_x() {
         .count();
     assert_eq!(active, 27);
     assert_eq!(x, 5);
-    assert_eq!(spec.cases.len(), 57, "32 template pages + 25 sendFile/Range/conditional cases");
+    assert_eq!(spec.cases.len(), 61, "32 template pages + 29 sendFile/Range/conditional cases");
     for c in &template_cases {
         if c.expect.status == 404 {
             assert_eq!(c.divergence.as_deref(), Some("DIV-M6-002"), "{}", c.id);

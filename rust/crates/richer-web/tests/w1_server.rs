@@ -525,4 +525,55 @@ fn server_qa_regressions_b1_b4() {
         b"{\"a\":1}",
     );
     assert_eq!(empty_ce.status, 404);
+
+    // R3-B1: INM takes precedence over IMS on pages and static
+    let p_inm_ims = send_http(
+        addr,
+        "GET",
+        "/experiments",
+        &[("if-none-match", "*"), ("if-modified-since", "Wed, 21 Oct 2015 07:28:00 GMT")],
+        b"",
+    );
+    assert_eq!(p_inm_ims.status, 304);
+    assert!(p_inm_ims.body.is_empty());
+    let s_inm_ims_range = send_http(
+        addr,
+        "GET",
+        "/static/css/style.css",
+        &[
+            ("if-none-match", "*"),
+            ("if-modified-since", "Wed, 21 Oct 2015 07:28:00 GMT"),
+            ("range", "bytes=0-1"),
+        ],
+        b"",
+    );
+    assert_eq!(s_inm_ims_range.status, 304);
+    assert!(s_inm_ims_range.body.is_empty());
+
+    // R3-B2: static If-Match / If-Unmodified-Since preconditions -> 500
+    for (name, value) in [
+        ("if-match", "*"),
+        ("if-match", "W/\"nope\""),
+        ("if-unmodified-since", "Wed, 21 Oct 2015 07:28:00 GMT"),
+        ("if-unmodified-since", "Wed, 21 Oct 2099 07:28:00 GMT"),
+    ] {
+        let r = send_http(addr, "GET", "/static/css/style.css", &[(name, value)], b"");
+        assert_eq!(r.status, 500, "{name}={value}");
+        assert_eq!(r.header("Content-Type"), Some("text/css; charset=utf-8"));
+        assert_eq!(r.header("Content-Length"), Some("47"));
+        assert_eq!(
+            String::from_utf8_lossy(&r.body),
+            "{\"success\":false,\"error\":\"Precondition Failed\"}"
+        );
+    }
+    let empty_match = send_http(addr, "GET", "/static/css/style.css", &[("if-match", "")], b"");
+    assert_eq!(empty_match.status, 200);
+    let garbage_ius = send_http(
+        addr,
+        "GET",
+        "/static/css/style.css",
+        &[("if-unmodified-since", "garbage")],
+        b"",
+    );
+    assert_eq!(garbage_ius.status, 200);
 }

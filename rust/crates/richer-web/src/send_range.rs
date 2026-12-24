@@ -223,31 +223,32 @@ pub fn is_fresh(req: &Request, etag: Option<&str>, last_modified_ms: Option<f64>
             return false;
         }
     }
+    // fresh@ semantics: when If-None-Match is present it exclusively decides
+    // freshness (`*` or matching token => true; otherwise false) and
+    // If-Modified-Since is not consulted at all.
     if let Some(none_match) = inm {
-        if none_match != "*" {
-            let response_etag = match etag {
-                Some(e) => e,
-                None => return false,
-            };
-            if !parse_token_list(none_match)
-                .iter()
-                .any(|token| token_matches_etag(token, response_etag))
-            {
-                return false;
-            }
+        if none_match == "*" {
+            return true;
         }
+        let response_etag = match etag {
+            Some(e) => e,
+            None => return false,
+        };
+        return parse_token_list(none_match)
+            .iter()
+            .any(|token| token_matches_etag(token, response_etag));
     }
     if let Some(modified_since) = ims {
         let since_ms = match parse_http_date_ms(modified_since) {
             Some(v) => v,
             None => return false,
         };
-        match last_modified_ms {
-            Some(lm) if lm <= since_ms => {}
-            _ => return false,
-        }
+        return match last_modified_ms {
+            Some(lm) => lm <= since_ms,
+            None => false,
+        };
     }
-    true
+    false
 }
 
 /// send `isRangeFresh`: absent/empty If-Range => fresh; ETag substring match

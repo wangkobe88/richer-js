@@ -11,7 +11,10 @@ use std::path::Path;
 
 use crate::fs::{FsError, FsKind, WebFs, WebRoots};
 use crate::http::{percent_decode, Request, Response};
-use crate::send_range::{is_bytes_range, is_fresh, is_range_fresh, parse_ranges, RangeParse};
+use crate::send_range::{
+    if_match_failure, if_unmodified_since_failure, is_bytes_range, is_fresh, is_range_fresh,
+    parse_ranges, RangeParse,
+};
 
 #[derive(Debug)]
 pub enum StaticOutcome {
@@ -183,7 +186,28 @@ fn base_headers(full_path: &Path) -> Vec<(String, String)> {
 fn file_response(req: &Request, full_path: &Path, data: Vec<u8>) -> StaticOutcome {
     let length = data.len();
     let headers = base_headers(full_path);
-    // send conditional GET (etag + lastModified disabled on prepareStatic).
+    // send conditional GET preconditions (etag + lastModified disabled on
+    // serve-static: If-Match and any valid If-Unmodified-Since fail).
+    if let Some(if_match) = req
+        .header("if-match")
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+    {
+        if if_match_failure(if_match, None) {
+            return StaticOutcome::HttpError {
+                message: "Precondition Failed".to_string(),
+                headers,
+            };
+        }
+    }
+    if let Some(if_unmodified) = req.header("if-unmodified-since") {
+        if if_unmodified_since_failure(if_unmodified, None) {
+            return StaticOutcome::HttpError {
+                message: "Precondition Failed".to_string(),
+                headers,
+            };
+        }
+    }
     if is_fresh(req, None, None) {
         let mut resp = Response::new(304, Vec::new());
         apply_cache_headers(&mut resp, full_path);

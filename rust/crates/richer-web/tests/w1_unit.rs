@@ -1028,6 +1028,76 @@ fn static_range_semantics_send_compat() {
     assert_eq!(png_ok.status, 206);
     assert_eq!(png_ok.header("Content-Type"), Some("image/png"));
     assert_eq!(png_ok.header("Content-Range"), Some("bytes 0-9/104712"));
+
+    // R3-B1: If-None-Match present exclusively decides freshness (IMS ignored)
+    for ims in [
+        "Wed, 21 Oct 2015 07:28:00 GMT",
+        "Wed, 21 Oct 2099 07:28:00 GMT",
+    ] {
+        let inm_star = built.app.handle(req_with_headers(
+            "GET",
+            "/static/css/style.css",
+            &[("if-none-match", "*"), ("if-modified-since", ims)],
+        ));
+        assert_eq!(inm_star.status, 304, "ims={ims}");
+        assert!(inm_star.body.is_empty());
+        let inm_star_range = built.app.handle(req_with_headers(
+            "GET",
+            "/static/css/style.css",
+            &[("if-none-match", "*"), ("if-modified-since", ims), ("range", "bytes=0-1")],
+        ));
+        assert_eq!(inm_star_range.status, 304, "range ims={ims}");
+        assert!(inm_star_range.body.is_empty());
+    }
+    let inm_bad_ims = built.app.handle(req_with_headers(
+        "GET",
+        "/static/css/style.css",
+        &[
+            ("if-none-match", "W/\"nope\""),
+            ("if-modified-since", "Wed, 21 Oct 2099 07:28:00 GMT"),
+        ],
+    ));
+    assert_eq!(inm_bad_ims.status, 200);
+
+    // R3-B2: static preconditions (etag/lastModified disabled => both fail)
+    for (header_name, header_value, expected) in [
+        ("if-match", "*", 500),
+        ("if-match", "W/\"nope\"", 500),
+        ("if-match", "", 200),
+        ("if-match", "   ", 200),
+        ("if-unmodified-since", "Wed, 21 Oct 2015 07:28:00 GMT", 500),
+        ("if-unmodified-since", "Wed, 21 Oct 2099 07:28:00 GMT", 500),
+        ("if-unmodified-since", "garbage", 200),
+        ("if-unmodified-since", "", 200),
+    ] {
+        let resp = built.app.handle(req_with_headers(
+            "GET",
+            "/static/css/style.css",
+            &[(header_name, header_value)],
+        ));
+        assert_eq!(resp.status, expected, "{header_name}={header_value:?}");
+        if expected == 500 {
+            assert_eq!(resp.header("Content-Type"), Some("text/css; charset=utf-8"));
+            assert_eq!(resp.header("Cache-Control"), Some("public, max-age=0"));
+            assert_eq!(resp.header("Accept-Ranges"), Some("bytes"));
+            assert_eq!(resp.header("Content-Length"), Some("47"));
+            assert_eq!(
+                body_text(&resp),
+                "{\"success\":false,\"error\":\"Precondition Failed\"}"
+            );
+        }
+    }
+    let if_match_range = built.app.handle(req_with_headers(
+        "GET",
+        "/static/css/style.css",
+        &[("if-match", "*"), ("range", "bytes=0-1")],
+    ));
+    assert_eq!(if_match_range.status, 500);
+    assert_eq!(if_match_range.header("Content-Range"), None);
+    assert_eq!(
+        body_text(&if_match_range),
+        "{\"success\":false,\"error\":\"Precondition Failed\"}"
+    );
 }
 
 fn parse_body_raw(
@@ -1444,4 +1514,29 @@ fn page_send_file_range_and_conditions() {
         &[("range", "bytes=0-4"), ("if-range", "")],
     ));
     assert_eq!(ir_empty.status, 206);
+
+    // R3-B1: page INM exact/star + old IMS -> 304 (INM takes precedence)
+    for inm in [etag.as_str(), "*"] {
+        let resp = built.app.handle(req_with_headers(
+            "GET",
+            "/experiments",
+            &[
+                ("if-none-match", inm),
+                ("if-modified-since", "Wed, 21 Oct 2015 07:28:00 GMT"),
+            ],
+        ));
+        assert_eq!(resp.status, 304, "inm={inm}");
+        assert!(resp.body.is_empty());
+        assert_eq!(resp.header("Content-Type"), None);
+        assert_eq!(resp.header("Content-Length"), None);
+    }
+    let inm_bad_future = built.app.handle(req_with_headers(
+        "GET",
+        "/experiments",
+        &[
+            ("if-none-match", "W/\"nope\""),
+            ("if-modified-since", "Wed, 21 Oct 2099 07:28:00 GMT"),
+        ],
+    ));
+    assert_eq!(inm_bad_future.status, 200);
 }

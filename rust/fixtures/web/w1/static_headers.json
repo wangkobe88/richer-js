@@ -3179,6 +3179,547 @@
       }
     },
     {
+      "id": "w1-static-inm-star-ims-past",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "if-none-match": "*",
+          "if-modified-since": "Wed, 21 Oct 2015 07:28:00 GMT"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 304,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0"
+        },
+        "raw_body": "",
+        "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "body_length": 0,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-inm-star-ims-future",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "if-none-match": "*",
+          "if-modified-since": "Wed, 21 Oct 2099 07:28:00 GMT"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 304,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0"
+        },
+        "raw_body": "",
+        "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "body_length": 0,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-inm-star-ims-range",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "if-none-match": "*",
+          "if-modified-since": "Wed, 21 Oct 2015 07:28:00 GMT",
+          "range": "bytes=0-1"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 304,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0"
+        },
+        "raw_body": "",
+        "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "body_length": 0,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-inm-bad-ims-future",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "if-none-match": "W/\"nope\"",
+          "if-modified-since": "Wed, 21 Oct 2099 07:28:00 GMT"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-length": "15502"
+        },
+        "body_sha256": "5c7209bbb9fcf0a9d1240d8a46c7c9b782ca1c309846efd5c3bbefedfb68fd34",
+        "body_length": 15502,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-if-match-star",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "if-match": "*"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-length": "47"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Precondition Failed\"}",
+        "body_sha256": "6bf9c7e6529b5196434d38f1762d49ad149ffc46492f873f84dd370b35b92663",
+        "body_length": 47,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-if-match-bad",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "if-match": "W/\"nope\""
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-length": "47"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Precondition Failed\"}",
+        "body_sha256": "6bf9c7e6529b5196434d38f1762d49ad149ffc46492f873f84dd370b35b92663",
+        "body_length": 47,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-if-match-empty",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "if-match": ""
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-length": "15502"
+        },
+        "body_sha256": "5c7209bbb9fcf0a9d1240d8a46c7c9b782ca1c309846efd5c3bbefedfb68fd34",
+        "body_length": 15502,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-if-match-whitespace",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "if-match": "   "
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-length": "15502"
+        },
+        "body_sha256": "5c7209bbb9fcf0a9d1240d8a46c7c9b782ca1c309846efd5c3bbefedfb68fd34",
+        "body_length": 15502,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-if-match-star-range",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "if-match": "*",
+          "range": "bytes=0-1"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-length": "47"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Precondition Failed\"}",
+        "body_sha256": "6bf9c7e6529b5196434d38f1762d49ad149ffc46492f873f84dd370b35b92663",
+        "body_length": 47,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-if-unmodified-past",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "if-unmodified-since": "Wed, 21 Oct 2015 07:28:00 GMT"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-length": "47"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Precondition Failed\"}",
+        "body_sha256": "6bf9c7e6529b5196434d38f1762d49ad149ffc46492f873f84dd370b35b92663",
+        "body_length": 47,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-if-unmodified-future",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "if-unmodified-since": "Wed, 21 Oct 2099 07:28:00 GMT"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-length": "47"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Precondition Failed\"}",
+        "body_sha256": "6bf9c7e6529b5196434d38f1762d49ad149ffc46492f873f84dd370b35b92663",
+        "body_length": 47,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-if-unmodified-garbage",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "if-unmodified-since": "garbage"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-length": "15502"
+        },
+        "body_sha256": "5c7209bbb9fcf0a9d1240d8a46c7c9b782ca1c309846efd5c3bbefedfb68fd34",
+        "body_length": 15502,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-if-unmodified-empty",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "if-unmodified-since": ""
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-length": "15502"
+        },
+        "body_sha256": "5c7209bbb9fcf0a9d1240d8a46c7c9b782ca1c309846efd5c3bbefedfb68fd34",
+        "body_length": 15502,
+        "db_calls": []
+      }
+    },
+    {
       "id": "w1-static-range-open-end",
       "request": {
         "method": "GET",
