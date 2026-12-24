@@ -2,14 +2,14 @@
 
 - 审阅人：rm-qa（独立验证）
 - 日期：2026-12-25
-- 验证对象：首次验证 commit `64ebb057a3921d8200f305aa8c1fb976961c61b5`（`feat(rust-web): M6 W1 core server + fixtures (165 cases, 43 static/27 pages parity)`）；**复验 2 针对修复提交 `d1be4c0698a74d96b225ed2b44739b350176b018`（B1–B4 修复 + fixtures 237），见文末「复验 2」**；**复验 3 针对修复提交 `52a1b1f5`（R2 残留修复 + fixtures 307）及 `6acd3f0f`（登记 DIV-M6-007 br 裁定），见文末「复验 3」**
+- 验证对象：首次验证 commit `64ebb057a3921d8200f305aa8c1fb976961c61b5`（`feat(rust-web): M6 W1 core server + fixtures (165 cases, 43 static/27 pages parity)`）；**复验 2 针对修复提交 `d1be4c0698a74d96b225ed2b44739b350176b018`（B1–B4 修复 + fixtures 237），见文末「复验 2」**；**复验 3 针对修复提交 `52a1b1f5`（R2 残留修复 + fixtures 307）及 `6acd3f0f`（登记 DIV-M6-007 br 裁定），见文末「复验 3」**；**复验 4 针对修复提交 `4407ac70`（R3-B1/B2 修复 + fixtures 324）**
 - 规格：`docs/rust-migration/specs/richer-web/web-server-core.md`（sha256 `50aab9aa3897dcffdb72b293280238420a34fd72e0e0a57aa527a169dfa34a1f`，1594 行，已独立复算一致；rv2，QA 预审复验 3 PASS）
 - JS 语义基线：commit `093732b3`（tag `rust-migration-base-20261224`）
 - 方法：`git archive 64ebb057` 导出隔离快照到 `/tmp/qa-m6-w1`，仅在快照/`/private/tmp` 编译、测试、录制与启动二进制；未修改工作树代码/spec/fixtures，未连 182/DB/外部网络（仅 127.0.0.1 loopback），未 commit。本报告为仓库内唯一新增文件。
 
 ## 结论摘要
 
-**总体判定（复验 3 后）：FAIL（复验 2 全部残留项已闭合；复验 3 独立条件矩阵新发现 2 组条件请求残留阻断；br 已登记 DIV-M6-007 非阻断）。** 复验 2 列出的 R2-B1a 页面 `sendFile` Range/条件/HEAD/ETag、R2-B1b 静态空 `If-Range`、R2-B1c PNG unsat CT、R2-B4a gzip/deflate 坏头、R2-B4b 截断文案、R2-B4c trailing zeros/空 `Content-Encoding` 经 `6acd3f0f` 独立 oracle 复核全部闭合；但新发现 **R3-B1 `is_fresh` 的 `If-None-Match`/`If-Modified-Since` 优先级（页面+静态）** 与 **R3-B2 静态文件未实现 `If-Match`/`If-Unmodified-Since` precondition（JS 500 vs Rust 200）** 两组 status 级残留。`br` 行为与 DIV-M6-007 一致，按 accepted-lead 非阻断处理；另有损坏 Huffman 流的错误文案差异（status 同 500）与 PM 台账同步为非阻断。详见文末「复验 3」。
+**总体判定（复验 4 后）：PASS（R3-B1/R3-B2 已闭合，无新阻断项；br 按 DIV-M6-007 非阻断，其余为非阻断遗留）。** 复验 2/3 的全部 blocking 项（B1–B4、R2-B1a/B1b/B1c、R2-B4a/B4b/B4c、R3-B1 `is_fresh` INM/IMS 优先级、R3-B2 静态 `If-Match`/`If-Unmodified-Since` precondition）在 `4407ac70` 上经独立 JS oracle 与真实 loopback 二进制复核全部闭合；fixtures 324/`recorder --check` 字节一致；红线/0 warning/无新依赖通过。非阻断遗留：损坏 Huffman 流的错误文案差异（21/560 fuzz，status 全 500 一致）、`br`（DIV-M6-007 accepted-lead）、`fixture-index`/`ledger` 仍待 PM 同步至 324 与最新状态、首验 §4 spec 文本同步项仍待 Gate 前修订。详见文末「复验 4」。
 
 | 项目 | 结果 | 摘要 |
 |---|---|---|
@@ -338,3 +338,58 @@ git diff 64ebb057^..64ebb057 -- rust/Cargo.lock  -> 空（锁文件未变）。
 ### 10.5 复验 3 最终判定
 
 **FAIL（仅剩 2 组局部条件请求残留，修复后可过）**：`52a1b1f5` 完整闭合复验 2 的全部 R2 残留（R2-B1a/B1b/B1c/B4a/B4b/B4c）与 307 fixtures/`--check`/红线/依赖/真实 loopback；`6acd3f0f` 的 DIV-M6-007 br 裁定与行为一致、非阻断成立。但独立扩展条件矩阵新发现 **R3-B1（`is_fresh` 的 INM/IMS 优先级，页面 INM+旧 IMS 与静态 INM*+任意 IMS 均 JS 304 vs Rust 200/206）** 与 **R3-B2（静态 `If-Match` / `If-Unmodified-Since` 缺 send precondition，JS 500 Precondition Failed vs Rust 200）**，均为小范围局部修复 + 补 fixtures；建议合并为一次小修提交后复验 4，通过即可 Gate。
+
+---
+
+## 11. 复验 4（commit `4407ac70`：R3-B1/B2 修复 + fixtures 324）
+
+- **对象**：`4407ac70963448eb299f638a3f45ac62d5384f86`（`fix(rust-web): M6 W1 R3-B1/B2 (INM priority, static preconditions) + fixtures 324`）；规格仍为 `web-server-core.md` sha256 `50aab9aa…`（未改，独立复算一致）；改动 8 文件：`src/{send_range,static_files}.rs`、`tests/{parity,w1_unit,w1_server}.rs`、fixtures `pages.json`/`static_headers.json`、`record-web-fixtures.cjs`；`Cargo.toml`/`Cargo.lock` 未改。
+- **方式**：`git archive 4407ac70` → `/tmp/qa-m6-w1-r4`；隔离仓库 `/private/tmp/rec-verify4` 跑 `record-web-fixtures.cjs --check`；启动快照二进制（`--repo-root /private/tmp/rec-verify4`，loopback 端口 61240）与 JS 基线（同一文件树保证 mtime/ETag 可比）做独立 HTTP/raw oracle 对拍；未改代码/spec/fixtures，未连 182/DB/外网，本报告为唯一修改文件。
+
+### 11.1 复验 4 结论摘要
+
+**复验 4 判定：PASS（R3-B1/R3-B2 闭合，无新 blocking；非阻断遗留见 11.4）。**
+
+| 项 | 状态 | 证据摘要 |
+|---|---|---|
+| `cargo test -p richer-web --offline` | PASS | parity 4 函数 / **324 cases**；`w1_json_oracle` 3（600 条表）；`w1_unit` 22；`w1_server` 3；全绿零 warning。 |
+| 构建 / warning / 红线 / 依赖 | PASS | 二进制构建通过；`-D warnings --all-targets` 0 warning；workspace 仅既有 `richer-config` 1 条 unused-dependency warning；src 无 `unwrap(`/`expect(`/`panic!`/`unreachable!`/`SystemTime`/`Date.now`/`.round()`/`unsafe`；仅 `server.rs` 触 socket；`Cargo.lock`/`Cargo.toml` 未改，无新依赖。 |
+| Fixtures 元数据 / recorder | PASS | 8 文件 **324 cases**（auth 23 / body_errors 110 / cors 11 / health_api 11 / injection 1 / not_found 12 / pages 61 / static_headers 95），324 unique id；`pages.json` 32 模板页（27 提供 + 5 X）+29 sendFile/Range/条件；`static_headers.json` 43 文件 + 52 特殊；`not_found` 6 条 `not_recorded` + D 路由保留；`recorder --check` 输出 `{"ok":true,"check":true,...counts 324}` 字节一致。 |
+| **R3-B1 闭合** | PASS | 页面/静态 `If-None-Match` 存在时仅据 INM 决定 fresh 并直接返回、不再看 IMS（`send_range.rs:226-240`）；focused 44 例 + 118 例页面/静态 oracle 全一致（仅 JS JSON 错误自动 ETag 属 OQ-8 排除）。 |
+| **R3-B2 闭合** | PASS | 静态 `file_response` 在 `is_fresh`/Range 前复用 `if_match_failure(..., None)` / `if_unmodified_since_failure(..., None)`：`If-Match` 非空/`If-Unmodified-Since` 任意合法日期 → 500 `Precondition Failed` 且保留静态头（`Content-Type text/css; charset=utf-8`/PNG `image/png; charset=utf-8`、Cache-Control、Accept-Ranges、Vary/ACAC、CL47）；空/空白 If-Match、空/非法 IUS → 200；precondition 先于 Range/304/INM。focused 44 例含 PNG/组合 0 diff。 |
+| 独立回归 oracle | PASS | JSON 673 例 0 diff；旧 edge70（仅 raw-socket text/json ECONNRESET 抖动，稳健 HTTP 双端 404）/V8 25/range 67/page 14 全 0 真实 diff；enc1 82 仅 3 个 br diff、enc2 38 仅 1 个 br diff；body142 仅 4 个 br diff + 同 raw 抖动；560 压缩 fuzz `statusDiff=0`/`rustDown=0`（21 条 corrupt Huffman 文案差异已知非阻断）。 |
+| 真实 loopback / auth / 缺失模板 | PASS | r4 二进制 61240 承载全部矩阵；auth/CORS 31 例通过；缺失模板 `/experiments` → 500 `ENOENT ...`（133 bytes，Vary/ACAC 在）；`server.rs/config/auth/cors/bin` 相对复验 3 无改。 |
+| DIV-M6-007 / br | PASS（非阻断） | `divergence.json` 29 entries 无重复；DIV-M6-007 与实测行为一致（详见 11.4）；本提交未改。 |
+
+### 11.2 R3-B1 / R3-B2 闭合独立证据
+
+在 `/private/tmp/qa-r3-residual-oracle.cjs`（独立 Node HTTP oracle，JS 与 Rust 读同一 `rec-verify4` 文件树）44 例 **0 diff**，另 118 例宽矩阵（27 有效页面 basic + 34 页面条件 + 12 If-Range + 20 页面 Range/HEAD + 20 静态条件 + PNG 等）除 5 例 JS JSON 错误响应自动 ETag（Express `res.json` 自动 ETag，OQ-8 明确排除 ETag 具体值）外 **全部一致**：
+
+- **R3-B1（INM 优先）**：
+  - 页面 `/experiments`：`If-None-Match: *` / 当前 ETag + `If-Modified-Since`（旧 2015 / 新 2099 / `garbage`）→ 双端 **304**（无 CT/CL/body）；`If-None-Match: W/"nope"` + 未来 IMS → 双端 200；`INM *` + 旧 IMS + `Range: bytes=0-9` → 双端 304；`HEAD` + INM*+旧 IMS → 304；`INM *` + 未来 IMS + `Cache-Control: no-cache` → 双端 200；纯 IMS 旧/新仍分别 200/304。
+  - 静态 `/static/css/style.css`：`INM: *` + IMS（2015 / 2099 / garbage）→ 双端 **304**；`INM *` + IMS + `Range: bytes=0-1` → 双端 304；`INM: W/"nope"` + IMS（2099/garbage）→ 双端 200；`/token-detail` 同款 304。
+- **R3-B2（静态 precondition）**：
+  - `If-Match: *` / `W/"nope"` / `"abc"` / 列表 `W/"a", W/"b"` → 双端 500 `{"success":false,"error":"Precondition Failed"}` CL47；保留 `Content-Type: text/css; charset=utf-8`、`Cache-Control: public, max-age=0`、`Accept-Ranges: bytes`、Vary/ACAC；`If-Match: ""`/空白 → 双端 200。
+  - `If-Unmodified-Since` 2015/2099（任意合法日期）→ 双端 500 Precondition Failed；`garbage`/空 → 双端 200。
+  - 顺序：`If-Match: *` + Range → 500 Precondition Failed（非 206）；`If-Match: W/"nope"` + `Range: bytes=999999-` → 500 Precondition Failed（非 Range Not Satisfiable）；`If-Unmodified-Since` 旧 + Range → 500 Precondition Failed；`If-Match: bad` + `If-Unmodified-Since: garbage` → 500（If-Match 先）；`If-Match: ""` + IUS past → 500；`If-Match: bad` + `If-None-Match: *` → 500（precondition 先于 fresh）。
+  - PNG：`If-Match: bad` / IUS past → 双端 500 Precondition Failed，`Content-Type: image/png; charset=utf-8`（含 charset 补全）；空 If-Match → 200。
+  - 页面 `If-Match: bad` + Range unsat → 双端 500 Precondition Failed（页面路径序一致）。
+
+### 11.3 回归与端到端证据
+
+- **Cargo**：`cargo test -p richer-web --offline` → parity 4/4、`w1_json_oracle` 3/3、`w1_server` 3/3、`w1_unit` 22/22、doc 0；`cargo build --bin richer-web` 成功。
+- **Fixtures**：324 cases 计数表（auth 23 / body_errors 110 / cors 11 / health_api 11 / injection 1 / not_found 12 / pages 61 / static_headers 95）；`raw_body`/`body_sha256`/`body_length` 自洽、27 模板 sha、43 静态文件 sha 全对得上快照；`recorder --check`（`/private/tmp/rec-verify4`，带 `093732b3` 合成基线 ref）退出 0、counts 324、字节一致；6 条 `not_recorded` 与 D 路由显式保留。
+- **独立 oracle**（r4 二进制 61240）：JSON 673 例 0 diff；旧 edge 70 仅 `j-text-json-bad` raw-socket ECONNRESET 抖动（稳健 HTTP 复测 text/json 双端 404）；V8 25 0 diff；range 67 0 diff；page 14 0 diff；enc 82 仅 br 3 diff；enc2 38 仅 `ce-form-br`（br）；body 142 仅 br 4 + `ct-textjson` raw 抖动（稳健 HTTP 双端 404）；560 fuzz `statusDiff=0`、`rustDown=0`、`msgDiff=21`（未变化，见 11.4）；宽矩阵 118 仅 5 例 OQ-8 自动 ETag；focused R3 44 例 0 diff。
+- **真实 loopback**：r4 二进制 `--repo-root /private/tmp/rec-verify4 --env-file …`（实际端口 61240）承载全部 HTTP 矩阵；另起 auth 实例（31 例：401 JSON/text、静态放行、重复 token、cookie、OPTIONS/CORS 全部符合首验 fixture）与缺失模板实例（`/experiments` → 500 JSON `ENOENT: no such file or directory, stat '/private/tmp/qa-rust-missing/src/web/templates/experiments.html'`，带 Vary/ACAC）。
+- **红线/依赖**：生产 src 禁用项扫描 0 命中；网络仅 `server.rs`；`Cargo.lock`/`Cargo.toml`/workspace 清单未变；`richer-web` `-D warnings` 0 warning；workspace 仅既有 `richer-config` warning。
+
+### 11.4 非阻断遗留（不影响 PASS）
+
+1. **损坏动态 Huffman 流错误文案（21/560 fuzz，status 全 500 一致）**：JS zlib 报 `invalid bit length repeat` / `invalid literal/lengths set` / `invalid distances set`，Rust 归并 `invalid code lengths set` / `invalid distance too far back`；非 fixtures 路径、无状态码差异、无崩溃（`rustDown=0`）；可作后续可选细化。
+2. **`br`（DIV-M6-007 accepted-lead）**：实测与登记一致（JS 支持 br：合法 404 / 坏 500 `Decompression failed` / 空 500 `unexpected end of file`；urlencoded+br 500 `unexpected end of file`；Rust 统一 500 `unsupported content encoding "br"`）；W1 无消费 body 路由，W2 前再评估实现/依赖。
+3. **PM 台账同步**：`fixture-index.json` 仍索引 web/w1 **237 cases（8 文件）**、`ledger.json` `web.backend` 仍写「W1 implementation 64ebb057+d1be4c06 (237 cases) / reverify 2 FAIL … fix/reverify 3 in progress」；需 PM 更新至 324 cases 与复验 4 PASS。
+4. **Spec 文本同步**：spec 未改（sha `50aab9aa…`）；首验 §4 列出的 spec 过时项（CORS ACAC 恒 true、静态 `.js` `text/javascript`、页面 Cache-Control、root 协商等）仍建议 Gate 前修订；页面 ETag/Last-Modified 已实现并独立锁定，recorder 仍按 OQ-8 排除二者，如需 fixtures 断言可后续补充。
+
+### 11.5 复验 4 最终判定
+
+**PASS**：`4407ac70` 完整闭合 R3-B1（`is_fresh` INM 优先、忽略 IMS）与 R3-B2（静态 If-Match/If-Unmodified-Since precondition 与 500 头/体），focused 44 例与宽矩阵 118 例、全部历史回归 oracle、324 fixtures/recorder `--check`、真实 loopback/auth/缺失模板、红线/0 warning/无新依赖全部通过；未发现新 blocking。非阻断遗留仅 corrupt Huffman 文案、br（DIV-M6-007）、PM 台账与 spec 文本同步。
