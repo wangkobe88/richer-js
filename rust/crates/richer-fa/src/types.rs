@@ -588,6 +588,82 @@ pub const T4G_KEYS: [&str; 31] = [
 /// sha256(sorted(T4G_KEYS).join("\n")) (spec §0.1).
 pub const T4G_KEY_HASH: &str = "90bbeb6b5eab24a41cab49a43eddf0119caa22f1c1d7a51f4ed45b1898e39fbf";
 
+/// M1-T4h 67 factor keys (spec §1.2 fixed numbering; injection projections).
+/// Cross-slice keys excluded per Lead ruling: `gmgnEntry*` 5 keys belong to
+/// T4d; `priceBackToAlmostLaunch` belongs to T4b.
+pub const T4H_KEYS: [&str; 67] = [
+    "cheatAbnormalBehaviorRatio",
+    "cheatActivityLevel",
+    "cheatAmountTiering",
+    "cheatAnchorBuySellRatio",
+    "cheatBlocked",
+    "cheatBundledDominance",
+    "cheatBurstMaxGapSec",
+    "cheatBurstSpikeConcentration",
+    "cheatBurstWaveBuyBnb",
+    "cheatBurstWaveWallets",
+    "cheatBuyerWalletCount",
+    "cheatClusterHoldSupplyPct",
+    "cheatCoordinatedSellBack",
+    "cheatCreatorFrontRun",
+    "cheatCreatorPeakHoldSupplyPct",
+    "cheatEqualAmountSplit",
+    "cheatEqualBandHoldCircPct",
+    "cheatEqualBandHoldPct",
+    "cheatExactEqualBlockBuyPct",
+    "cheatGrade",
+    "cheatHoldingsBalance",
+    "cheatInsiderSellBuyPct",
+    "cheatInsiderSellPct",
+    "cheatInsiderSellWallets",
+    "cheatInsiderSupplyCodeLevel",
+    "cheatInsiderSupplySell",
+    "cheatMaxBlockBuyCount",
+    "cheatMaxBlockBuyPct",
+    "cheatMaxBlockPreGapSec",
+    "cheatNoBuySellPct",
+    "cheatNoBuySellVolumePctExCreator",
+    "cheatNoBuySellWalletsExCreator",
+    "cheatRouterEntryBuyPct",
+    "cheatSameAmountWalletPct",
+    "cheatSameBlockBuyWave",
+    "cheatSameBlockHoldCircPct",
+    "cheatSameBlockHoldPct",
+    "cheatSellDispersion",
+    "cheatSlowGrindPump",
+    "cheatSpikeBuyPctInBurst",
+    "cheatSpikeHoldPctAll",
+    "cheatStallBurstWave",
+    "cheatStrongBackerPressure",
+    "cheatStrongbackerLike",
+    "cheatT1PlusClusterSupplyPct",
+    "cheatTop1HoldCircPct",
+    "cheatTop1HoldSupplyPct",
+    "cheatTop1Top2FirstBuyGapSec",
+    "cheatTop1Top2HoldSupplyPct",
+    "cheatTop2HoldSupplyPct",
+    "cheatUnhealthyGrades",
+    "cheatWashPair",
+    "cheatWashPairBuyPct",
+    "cheatWashPairCodeLevel",
+    "cheatWashPairCount",
+    "cheatWashPairSellPct",
+    "preCheatResult",
+    "bpHolderConcentration",
+    "factorPreBuyBlocked",
+    "factorPreBuyReason",
+    "narrativeCategory",
+    "narrativeRating",
+    "narrativeRetryDue",
+    "narrativeRounds",
+    "narrativeSuperIp",
+    "narrativeSuperIpSlogan",
+    "issuerAccountState",
+];
+
+/// sha256(sorted(T4H_KEYS).join("\n")) (spec §0.1).
+pub const T4H_KEY_HASH: &str = "8246f95ea1b2cb47a359ec7d2eb49e2fb628fabf269287a53861ada01cbd8a00";
+
 /// T4g keys present in the JS `_SUBSET_FAST_KEY_LIST` (25 keys; T4i subset face).
 pub const SUBSET_FAST_T4G_KEYS: [&str; 25] = [
     "dipActive",
@@ -1134,6 +1210,7 @@ impl ProcessOptions {
 #[derive(Debug, Clone, PartialEq)]
 pub enum FactorValue {
     Number(f64),
+    Bool(bool),
     Str(&'static str),
     StrOwned(String),
     Null,
@@ -1162,6 +1239,7 @@ impl FactorValue {
     pub fn to_json(&self) -> Value {
         match self {
             FactorValue::Number(x) => jsnum::encode_number(*x),
+            FactorValue::Bool(b) => Value::Bool(*b),
             FactorValue::Str(s) => Value::String((*s).to_string()),
             FactorValue::StrOwned(s) => Value::String(s.clone()),
             FactorValue::Null => Value::Null,
@@ -1187,8 +1265,17 @@ impl FactorMap {
         self.fields.insert(key.to_string(), FactorValue::Number(value));
     }
 
+    pub fn insert_bool(&mut self, key: &str, value: bool) {
+        self.fields.insert(key.to_string(), FactorValue::Bool(value));
+    }
+
     pub fn insert_null(&mut self, key: &str) {
         self.fields.insert(key.to_string(), FactorValue::Null);
+    }
+
+    pub fn insert_undefined(&mut self, key: &str) {
+        self.fields
+            .insert(key.to_string(), FactorValue::Undefined);
     }
 
     pub fn insert_str(&mut self, key: &str, value: &'static str) {
@@ -1223,6 +1310,7 @@ impl FactorMap {
         for (k, v) in &self.fields {
             let enc = match v {
                 FactorValue::Number(x) => jsnum::encode_number(*x),
+                FactorValue::Bool(b) => Value::Bool(*b),
                 FactorValue::Str(s) => Value::String((*s).to_string()),
                 FactorValue::StrOwned(s) => Value::String(s.clone()),
                 FactorValue::Null => Value::Null,

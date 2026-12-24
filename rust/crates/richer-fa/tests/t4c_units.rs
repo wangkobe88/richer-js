@@ -151,8 +151,8 @@ fn t4c_key_list_sha_and_probe() {
     );
     let mut fa = make_fa();
     let keys = fa.get_factor_keys(T0);
-    assert_eq!(keys.len(), 38 + 82 + 57 + 23 + 75 + 81 + 36 + 31);
-    assert_eq!(keys.len(), 423);
+    assert_eq!(keys.len(), 38 + 82 + 57 + 23 + 75 + 81 + 36 + 31 + 67);
+    assert_eq!(keys.len(), 490);
     for k in T4A_KEYS.iter().chain(T4B_KEYS.iter()).chain(T4C_KEYS.iter()) {
         assert!(keys.contains(*k), "probe missing {}", k);
     }
@@ -383,7 +383,7 @@ fn t4c_mature_state_has_all_80_keys() {
         assert!(f.get(k).is_some(), "mature map missing {}", k);
     }
     // all 80 T4c keys present; total keys = 38+82+80 = 200
-    assert_eq!(f.len(), 423);
+    assert_eq!(f.len(), 490);
 }
 
 // ───────────────────────── anchors ─────────────────────────

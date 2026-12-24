@@ -21,7 +21,7 @@ use richer_fa::util::{
 };
 use richer_fa::{
     FaConfig, FaError, FaLogger, FaTick, FactorAggregator, FactorMap, FactorValue, FlapFitTick,
-    ProcessOptions, SharedFaState, TokenInfo, T4A_KEYS, T4B_KEYS, T4C_KEYS, T4D_KEYS, T4E_KEYS, T4F_KEYS, T4G_KEYS,
+    ProcessOptions, SharedFaState, TokenInfo, T4A_KEYS, T4B_KEYS, T4C_KEYS, T4D_KEYS, T4E_KEYS, T4F_KEYS, T4G_KEYS, T4H_KEYS,
 };
 use richer_fa::rosters::{self, RosterStub};
 use richer_fa::types::{DumpBest, JsKey, SmartPosEv, SmartPosPeak, SmartPosState, TimeMs};
@@ -133,6 +133,7 @@ fn parse_config(v: Option<&Value>, tmp_dir: &str) -> FaConfig {
 fn factor_value_to_json(fv: &FactorValue) -> Value {
     match fv {
         FactorValue::Number(x) => jsnum::encode_number(*x),
+        FactorValue::Bool(b) => Value::Bool(*b),
         FactorValue::Str(s) => Value::String((*s).to_string()),
         FactorValue::StrOwned(s) => Value::String(s.clone()),
         FactorValue::Null => Value::Null,
@@ -1471,6 +1472,10 @@ impl Harness {
                             .keys()
                             .filter(|k| T4G_KEYS.contains(&k.as_str()))
                             .count();
+                        let t4h_present = map
+                            .keys()
+                            .filter(|k| T4H_KEYS.contains(&k.as_str()))
+                            .count();
                         m.insert(
                             "count".to_string(),
                             Value::Number(
@@ -1478,6 +1483,7 @@ impl Harness {
                                     - t4e_present
                                     - t4f_present
                                     - t4g_present
+                                    - t4h_present
                                     + overhead)
                                     .into(),
                             ),

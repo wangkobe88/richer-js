@@ -192,7 +192,7 @@ fn t4e_keys_sha_and_empty_defaults() {
 
     // getFactorKeys probe: T4a∪T4b∪T4c∪T4e = 281 keys (plus T4d 75 = 356 in current slice).
     let keys = fa.get_factor_keys(T0 + 60000.0);
-    assert_eq!(keys.len(), 423);
+    assert_eq!(keys.len(), 490);
     for k in T4E_KEYS.iter() {
         assert!(keys.contains(*k), "probe missing T4e key {}", k);
     }

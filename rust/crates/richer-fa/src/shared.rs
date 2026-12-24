@@ -56,7 +56,7 @@ pub struct SharedFaState {
     pub factor_pre_buy_overrides: Option<IndexMap<String, Value>>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct NarrativeFactorConfig {
     pub interval_ms: f64,
     pub max_analyses: f64,
@@ -72,6 +72,67 @@ impl Default for NarrativeFactorConfig {
             no_corpus_interval_ms: 10000.0,
             no_corpus_max_analyses: 10.0,
         }
+    }
+}
+
+impl NarrativeFactorConfig {
+    /// JS `{ ..._NARRATIVE_FACTOR_DEFAULTS }` shallow copy (key order preserved).
+    pub fn to_value(&self) -> Value {
+        let mut m = serde_json::Map::new();
+        m.insert(
+            "intervalMs".to_string(),
+            richer_core::jsnum::encode_number(self.interval_ms),
+        );
+        m.insert(
+            "maxAnalyses".to_string(),
+            richer_core::jsnum::encode_number(self.max_analyses),
+        );
+        m.insert(
+            "noCorpusIntervalMs".to_string(),
+            richer_core::jsnum::encode_number(self.no_corpus_interval_ms),
+        );
+        m.insert(
+            "noCorpusMaxAnalyses".to_string(),
+            richer_core::jsnum::encode_number(self.no_corpus_max_analyses),
+        );
+        Value::Object(m)
+    }
+}
+
+/// JS `map && map.get(token) || null` over a lazily-created override map.
+fn snapshot_lookup<'a>(
+    map: &'a Option<IndexMap<String, Value>>,
+    token_address: &str,
+) -> Option<&'a Value> {
+    let map = map.as_ref()?;
+    let val = map.get(token_address)?;
+    if crate::util::value_truthy(val) {
+        Some(val)
+    } else {
+        None
+    }
+}
+
+fn snapshot_set(
+    map: &mut Option<IndexMap<String, Value>>,
+    token_address: &str,
+    snapshot: Value,
+) -> bool {
+    if token_address.is_empty() {
+        return false;
+    }
+    map.get_or_insert_with(IndexMap::new)
+        .insert(token_address.to_string(), snapshot);
+    true
+}
+
+fn snapshot_clear(
+    map: &mut Option<IndexMap<String, Value>>,
+    token_address: &str,
+) -> bool {
+    match map.as_mut() {
+        None => false,
+        Some(m) => m.shift_remove(token_address).is_some(),
     }
 }
 
@@ -237,6 +298,105 @@ impl SharedFaState {
                 Some(map)
             }
         }
+    }
+
+    // ── T4h snapshot channels (4 channels × set/get/clear) ──
+
+    pub fn set_narrative_factors(&mut self, token_address: &str, snapshot: Value) -> bool {
+        snapshot_set(&mut self.narrative_factor_overrides, token_address, snapshot)
+    }
+
+    pub fn get_narrative_factors(&self, token_address: &str) -> Option<&Value> {
+        snapshot_lookup(&self.narrative_factor_overrides, token_address)
+    }
+
+    pub fn clear_narrative_factors(&mut self, token_address: &str) -> bool {
+        snapshot_clear(&mut self.narrative_factor_overrides, token_address)
+    }
+
+    pub fn set_account_health_factors(&mut self, token_address: &str, snapshot: Value) -> bool {
+        snapshot_set(&mut self.account_health_overrides, token_address, snapshot)
+    }
+
+    pub fn get_account_health_factors(&self, token_address: &str) -> Option<&Value> {
+        snapshot_lookup(&self.account_health_overrides, token_address)
+    }
+
+    pub fn clear_account_health_factors(&mut self, token_address: &str) -> bool {
+        snapshot_clear(&mut self.account_health_overrides, token_address)
+    }
+
+    pub fn set_cheat_factors(&mut self, token_address: &str, snapshot: Value) -> bool {
+        snapshot_set(&mut self.cheat_factor_overrides, token_address, snapshot)
+    }
+
+    pub fn get_cheat_factors(&self, token_address: &str) -> Option<&Value> {
+        snapshot_lookup(&self.cheat_factor_overrides, token_address)
+    }
+
+    pub fn clear_cheat_factors(&mut self, token_address: &str) -> bool {
+        snapshot_clear(&mut self.cheat_factor_overrides, token_address)
+    }
+
+    pub fn set_factor_pre_buy_factors(&mut self, token_address: &str, snapshot: Value) -> bool {
+        snapshot_set(&mut self.factor_pre_buy_overrides, token_address, snapshot)
+    }
+
+    pub fn get_factor_pre_buy_factors(&self, token_address: &str) -> Option<&Value> {
+        snapshot_lookup(&self.factor_pre_buy_overrides, token_address)
+    }
+
+    pub fn clear_factor_pre_buy_factors(&mut self, token_address: &str) -> bool {
+        snapshot_clear(&mut self.factor_pre_buy_overrides, token_address)
+    }
+
+    /// JS static `setNarrativeFactorConfig(cfg)`: falsy cfg -> no-op; each of
+    /// the four keys is validated independently (partial update).
+    pub fn set_narrative_factor_config(&mut self, cfg: &Value) {
+        if !crate::util::value_truthy(cfg) {
+            return;
+        }
+        let obj = match cfg {
+            Value::Object(m) => m,
+            _ => return,
+        };
+        if let Some(x) =
+            crate::util::value_strict_number_opt(obj.get("intervalMs"))
+        {
+            if x == f64::INFINITY || x > 0.0 {
+                self.narrative_factor_config.interval_ms = x;
+            }
+        }
+        if let Some(x) =
+            crate::util::value_strict_number_opt(obj.get("maxAnalyses"))
+        {
+            if x.is_finite() && x.fract() == 0.0 && x >= 0.0 {
+                self.narrative_factor_config.max_analyses = x;
+            }
+        }
+        if let Some(x) =
+            crate::util::value_strict_number_opt(obj.get("noCorpusIntervalMs"))
+        {
+            if x == f64::INFINITY || x > 0.0 {
+                self.narrative_factor_config.no_corpus_interval_ms = x;
+            }
+        }
+        if let Some(x) =
+            crate::util::value_strict_number_opt(obj.get("noCorpusMaxAnalyses"))
+        {
+            if x.is_finite() && x.fract() == 0.0 && x >= 0.0 {
+                self.narrative_factor_config.no_corpus_max_analyses = x;
+            }
+        }
+    }
+
+    pub fn narrative_factor_config(&self) -> &NarrativeFactorConfig {
+        &self.narrative_factor_config
+    }
+
+    /// JS static `getNarrativeFactorDefaults()`: fresh copy of the constants.
+    pub fn narrative_factor_defaults() -> NarrativeFactorConfig {
+        NarrativeFactorConfig::default()
     }
 
     /// JS `FourMemeFactorAggregator.markCheatGateEvaluated(tokenAddress, vsLaunchPct)`.

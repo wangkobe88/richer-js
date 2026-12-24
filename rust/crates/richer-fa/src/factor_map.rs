@@ -12,7 +12,7 @@ use crate::state::TokenState;
 use crate::trend_detector::TrendDetector;
 use crate::types::{
     FactorMap, FactorValue, LifetimeVolume, TimeMs, GRADUAL_KEYS, SYBIL_FACTOR_KEYS, T4A_KEYS,
-    T4B_KEYS, T4C_KEYS, T4D_KEYS, T4E_KEYS, T4F_KEYS,
+    T4B_KEYS, T4C_KEYS, T4D_KEYS, T4E_KEYS, T4F_KEYS, T4H_KEYS,
 };
 use crate::util::{js_or, js_or_zero, js_truthy_f64};
 
@@ -375,7 +375,8 @@ pub fn build_factor_map_inner(
         + T4D_KEYS.len()
         + T4E_KEYS.len()
         + T4F_KEYS.len()
-        + crate::types::T4G_KEYS.len();
+        + crate::types::T4G_KEYS.len()
+        + T4H_KEYS.len();
     // neededKeys slow path omits 9 conditional T4c keys (holderHistory 7 +
     // holderTrendDataPoints/ExSniper), up to 12 T4e firstBigBuy keys, and
     // secSinceOrganicShape when not requested.

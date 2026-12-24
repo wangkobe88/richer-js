@@ -209,9 +209,9 @@ pub(crate) fn build_t4g_factors(
         mkt_opt(&mkt, |m| m.bnb_per_wallet),
     );
 
-    // ── T4h injection projection slot: M1-T4h's projected keys execute here,
-    //    before the T4g tail three keys (spec §2.4/§3.5). T4g does not reorder
-    //    or overwrite T4h injected values. ──
+    // ── T4h injection projection slot: executes here, before the T4g tail
+    //    three keys (spec §4.1/§4.8). Unconditional (ignores neededKeys). ──
+    crate::injections::project_injections(factors, state, now_ms, shared);
 
     // mmShape tail: full path advances state; neededKeys slow path read-only.
     if needed.is_none() {

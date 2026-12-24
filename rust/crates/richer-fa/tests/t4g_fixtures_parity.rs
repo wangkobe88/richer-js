@@ -137,6 +137,7 @@ fn parse_config(v: Option<&Value>, tmp_dir: &str) -> FaConfig {
 fn factor_value_to_json(fv: &FactorValue) -> Value {
     match fv {
         FactorValue::Number(x) => jsnum::encode_number(*x),
+        FactorValue::Bool(b) => Value::Bool(*b),
         FactorValue::Str(s) => Value::String((*s).to_string()),
         FactorValue::StrOwned(s) => Value::String(s.clone()),
         FactorValue::Null => Value::Null,

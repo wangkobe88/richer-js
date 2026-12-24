@@ -377,6 +377,7 @@ impl TrendCognitionFactors {
 pub fn factor_value_to_json(v: &FactorValue) -> Value {
     match v {
         FactorValue::Number(x) => jsnum::encode_number(*x),
+        FactorValue::Bool(b) => Value::Bool(*b),
         FactorValue::Str(s) => Value::String((*s).to_string()),
         FactorValue::StrOwned(s) => Value::String(s.clone()),
         FactorValue::Null => Value::Null,
