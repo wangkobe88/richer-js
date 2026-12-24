@@ -164,7 +164,41 @@
       "commit": "baseline 093732b3",
       "summary": "用户红线①：绝不删有数据的实验行。JS web-server.js:1195-1210/2746-2764 DELETE /api/experiment/:id 与 /api/experiments/clear-all 直接 DB 级联删除（会级联丢 experiment 归属数据）；Rust fail-closed：按固定 14 表归属 count-head 探针检查，任何归属数据存在或实验 running → 409 拒绝且零 DELETE，仅零数据且非 running 的空实验才按 JS 语义删除并 200；探针错误 500 零删除；clear-all 任一有数据/running 整体 409 拒绝",
       "status": "accepted-lead (safety divergence; user red line; Lead 2026-12-25)"
+    },
+    {
+      "id": "DIV-M6-002",
+      "module": "richer-web/disabled routes",
+      "commit": "baseline 093732b3",
+      "summary": "Gate0 停用服务路由 X 33 条 + 不迁 U 路由统一 404 {success:false,error:'Not found'}；/api/events 去叙事 enrich（summary/details 原样返回）；/token-detail 页面保留但叙事/Twitter API 404 降级；JS 基线页面 200 HTML/API 业务 JSON 且 events enrich 注入叙事字段",
+      "status": "accepted-lead (Lead 2026-12-25)"
+    },
+    {
+      "id": "DIV-M6-003",
+      "module": "richer-web/experiment create gang",
+      "commit": "baseline 093732b3",
+      "summary": "Gate0 gang 不迁：POST /api/experiments platform='gang' 返回 400 fail-fast（platform=gang 已停用且不在 Gate 0 迁移范围（可选 fourmeme / flap / both）），删除 BAW 分支/gangWs 透传与校验；W4/W7 gang 仅历史只读兼容、live-wallets 历史 baw 只读；JS VALID_PLATFORMS 含 gang/BAW/gangWs",
+      "status": "accepted-lead (Lead 2026-12-25)"
+    },
+    {
+      "id": "DIV-M6-004",
+      "module": "richer-web/experiment metrics",
+      "commit": "baseline 093732b3",
+      "summary": "D 路由 /api/experiment/:id/metrics：JS 调未定义 getRuntimeMetrics → TypeError 500；Rust 不实现 → 404",
+      "status": "accepted-lead (Lead 2026-12-25)"
+    },
+    {
+      "id": "DIV-M6-005",
+      "module": "richer-web/ave-api-client malformed error text",
+      "commit": "baseline 093732b3",
+      "summary": "AVE 客户端畸形响应路径的 JS 运行时 TypeError/JSON.parse 文案不逐字（仅保证 500 {success:false,error} 与正常形状逐位）；见 ave-api-client.md §9",
+      "status": "accepted-lead (Lead 2026-12-25)"
+    },
+    {
+      "id": "DIV-M6-006",
+      "module": "richer-web/api-status providers",
+      "commit": "baseline 093732b3",
+      "summary": "/api/api-status providers 9→4，固定顺序 [apidance, ave, gmgn, ankr]；排除 siliconflow/typesafe/glm-news/news-watch/justoneapi 等停用服务；不读 config/narrative-engine.json / src/narrative/utils；checkedAt 动态 ISO/静态 null；locale en-US；OQ-5 保持默认旧口径不复用此号",
+      "status": "accepted-lead (Lead 2026-12-25)"
     }
-  ],
-  "updatedAt": null
+  ]
 }

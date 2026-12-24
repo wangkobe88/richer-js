@@ -527,7 +527,7 @@ WebAppState {
   | `news-monitor.html` | `/news-monitor` | X | 停用 |
   | `news-accounts.html` | `/news-accounts` | X | 停用 |
 - `res.sendFile` 语义（Express 5）：文件存在 → 200，`Content-Type: text/html; charset=utf-8`，`Content-Length`，`ETag`/`Last-Modified`（`send` 默认，与静态中间件不同）；文件缺失 → 调用 `next(err)`（ENOENT）→ 错误中间件 → `500 {success:false,error:'ENOENT: ...'}`（**不是 404**）；`res.sendFile` 不写 `Cache-Control`（页面可能被浏览器缓存）。Rust 复刻：模板缺失 fail-loud 500（或按 OQ 约定）；页面响应头按录制 fixture。
-- **HTML 契约 vs JSON 契约分开**：页面验收=模板字节（sha256）与 `Content-Type`/状态码；API 验收=JSON 结构/字段/顺序/错误文案/状态码。前端 JS 的 DOM 契约由既有 Node 冒烟脚本锁（`scripts/tmp-signals-*.cjs`、`scripts/tmp-famous-group-tooltip-realdom.cjs` 等，零 DB），Rust 不需重写前端，只需保持其依赖的 API 响应形状。
+- **HTML 契约 vs JSON 契约分开**：页面验收=模板字节（sha256）与 `Content-Type`/状态码；API 验收=JSON 结构/字段/顺序/错误文案/状态码。前端 JS 的 DOM 契约由既有冒烟脚本锁（分类见 §3.9：five-layer/sell-gate 为零 DB 纯 eval；famous realdom 为自包含 Chrome+stub API；trade-focus/window-ticks/leg-lookup 需本地 web 实例+真实 API+Chrome/测试数据），Rust 不需重写前端，只需保持其依赖的 API 响应形状。
 
 ### 3.5 核心路由输入/输出（W1）
 
@@ -602,7 +602,7 @@ WebAppState {
       "id": "w1-health-200",
       "request": { "method": "GET", "path": "/health", "headers": {}, "query": {}, "body": null },
       "env": { "API_TOKEN": null, "ALLOWED_ORIGINS": null },
-      "clock": { "now_ms": 1798161600000 },
+      "clock": { "now_ms": 1798156800000 },
       "fake_db": { "state": {}, "errors": {}, "calls": [] },
       "expect": {
         "status": 200,
@@ -615,7 +615,7 @@ WebAppState {
       "id": "w1-supabase-config-missing-env",
       "request": { "method": "GET", "path": "/api/supabase-config", "headers": {}, "query": {}, "body": null },
       "env": { "API_TOKEN": null, "SUPABASE_URL": null, "SUPABASE_ANON_KEY": null },
-      "clock": { "now_ms": 1798161600000 },
+      "clock": { "now_ms": 1798156800000 },
       "fake_db": { "state": {}, "errors": {}, "calls": [] },
       "expect": {
         "status": 200,
@@ -633,8 +633,10 @@ WebAppState {
 - **fake DB 约定与调用日志**（N11）：`fake_db.state = { "<table>": [rows...] }`；`fake_db.errors = { "<table>.<op>": {message,code,details} }`（按序匹配）；`fake_db.calls` 每项 `{ "table": "...", "op": "select|insert|update|upsert|delete|count_head", "columns": "...", "filters": [["eq","experiment_id","x"],["in","id",[...]],["gt","id",0],["order","created_at","desc"]], "range": [0,999], "limit": 1000, "single": "single|maybeSingle|null", "body": {...}|null }`（列/过滤/排序/range 顺序敏感；`head:true count exact` 记 `op:"count_head"`）。JS 录制器与 Rust 对拍器共用此 schema；对拍比较 `expect.json` + `expect.db_calls` 前缀完全相等（含调用顺序与次数；错误分支亦断言未发出多余调用）。
 - **录制器 / 对拍器入口（N11）**：JS 录制器建议 `scripts/rust-parity/record-web-fixtures.cjs`（不在本次任务创建/修改代码，由 W1 实现切片落地）：`NODE_OPTIONS` 零 DB 零网络，启动前注入 `dbManager.getClient()` 内存 fake、`global.fetch` stub、`process.env` 注入、冻结 `Date`（用 `libfaketime` 等价或进程内 `Clock` 注入；W1 需给 `server.js` 加测试可注入 Clock 工厂）；通过 ephemeral `127.0.0.1:0` 起 Express 发 HTTP 请求写 JSON 到 `rust/fixtures/web/<slice>/`。Rust 侧 `cargo test -p richer-web --test parity` 读取同一 fixture 目录逐 case 断言（`web_case_v1` 结构体）。测试命令：`cargo test -p richer-web`（全量）、`cargo test -p richer-web --test parity -- w1`（切片过滤）。
 - **真实 DOM 冒烟指向 Rust 的明确步骤（N11；改前端/静态必跑清单）**：
-  1. 纯 eval 类（读 `<repo>/src/web/static/js/*.js` 直接运行、零 HTTP）：`node scripts/tmp-signals-five-layer-smoke.cjs`、`node scripts/tmp-signals-sell-gate-smoke.cjs`、`node scripts/tmp-signals-trade-focus-smoke.cjs`、`node scripts/tmp-signals-window-ticks-smoke.cjs` → 这些脚本直接 eval 仓库静态 JS（Rust 不改前端字节），验收条件 = W1 静态/模板 byte sha256 fixture 全过 + 上述脚本全绿。
-  2. 真实 DOM 浏览器类：`node scripts/tmp-signals-leg-lookup-realdom.cjs`；`node scripts/tmp-famous-group-tooltip-realdom.cjs`（本机 Chrome headless + CDP + 页面内 fetch 桩，自带仅服务模板与 `/static` 的本地 http server；需 Chrome 且能访问模板 CDN）。指向 Rust 的步骤：先凭证 W1 `pages.json`/`static_headers.json` 字节 sha256 与 Rust `GET /static/*`、页面路由逐字节一致；再在验收环境启动 Rust `WEB_PORT=<port>`，用同款反代（仅把该脚本内临时 server 的模板/静态响应改为转发至 `http://127.0.0.1:<port>`，`/api/*` 仍由页面内 fetch 桩拦截）运行原脚本逻辑，断言同原脚本（脚本过程文件不提交）。**W1 必跑子集**：`cargo test -p richer-web --test parity -- w1` + 上述 6 个 DOM 冒烟（其中 5 个 eval 类必过；famous realdom 在有机 Chrome 环境必过）+ `node test/_test_famous_behavior_tooltip.cjs`、`node test/_test_signals_leg_lookup.cjs`、`node test/_test_sell_debounce_leg_config.cjs`、`node test/_test_factor_gate_categories.cjs`（静态资产契约）。
+  1. 零 DB 纯 eval 类（Node 内 stub `global.fetch`，直接读/eval `<repo>/src/web/static/js/*.js`，零 HTTP 服务）：`node scripts/tmp-signals-five-layer-smoke.cjs`、`node scripts/tmp-signals-sell-gate-smoke.cjs` → 验收条件 = W1 静态/模板 byte sha256 fixture 全过 + 上述脚本全绿。
+  2. 需本地 web 实例+真实 API 的 Chrome/CDP 类：`node scripts/tmp-signals-trade-focus-smoke.cjs [baseUrl=http://localhost:3010] [expId] [tokenAddress]`、`node scripts/tmp-signals-window-ticks-smoke.cjs [baseUrl] [expId]`、`node scripts/tmp-signals-leg-lookup-realdom.cjs [baseUrl] [expId] [tokenAddress]`（均启动本机 Chrome headless+CDP，真实 `fetch` 目标 baseUrl 的页面与 `/api/*`；需可用的本地 web 实例、实验/代币数据与索引；非纯 eval/零 HTTP）。指向 Rust：先凭证 W1 `pages.json`/`static_headers.json` 字节 sha256 与 Rust `GET /static/*`、页面路由逐字节一致；再对 Rust 实例 `WEB_PORT=<port>` 运行原脚本（数据用独立测试实验/fixture，禁重查询 182 生产库；脚本过程文件不提交）。
+  3. 自包含 Chrome+stub API 类：`node scripts/tmp-famous-group-tooltip-realdom.cjs`（本机 Chrome headless+CDP，页面内 fetch 桩拦截 `/api/*`，自带仅服务模板与 `/static` 的本地 http server；不连库/不占 3010/不起 web-server 进程；需 Chrome 且能访问模板 CDN）。指向 Rust：仅将脚本内临时 server 的模板/静态响应转发至 Rust `WEB_PORT=<port>`（`/api/*` 仍页面内 stub），断言同原脚本。
+  **W1 必跑子集**：`cargo test -p richer-web --test parity -- w1` + 零 DB 纯 eval 2 脚本必过；famous realdom 在有机 Chrome 环境必过；trade-focus/window-ticks/leg-lookup 在有可用测试实验+Chrome 环境必过（无 Chrome/数据则显式跳过并记录原因，不得冒充通过）；`node test/_test_famous_behavior_tooltip.cjs`、`node test/_test_signals_leg_lookup.cjs`、`node test/_test_sell_debounce_leg_config.cjs`、`node test/_test_factor_gate_categories.cjs`（静态资产契约）。
 
 ### 3.10 W1 测试映射与 Rust 建议
 
@@ -1115,10 +1117,6 @@ WebAppState {
   - lazy require `TpaGateService`（`src/market-analysis/tpa-gate`，owner `richer-analysis/tpa-sell-gate.md`）与 `wallet-scorer`（owner `richer-analysis/wallet-profile-scoring.md`）；`new TpaGateService({walletScore:{enabled:true}}, {})`；`now = Clock().now_ms()`；`await analyzer._fetchAndBuildProfile(address, now, {collectBreakdown:true})`（**实时全历史 ticks 画像**；离线体系已退役 `offlineProfile=null`）；`incrementalProfile = breakdown?.inc ? analyzer._packProfile(breakdown.inc,{source:'realtime'}) : null`；
   - **步骤顺序（N6 修正）**：先 `scoreProfile(merged)`（失败 `console.warn` 吞 → null）→ **之后**才查 DB `wallets.select('category,tags').eq('address',address).limit(1)`（无 `.single()`；查询 error 未检查，`w` 非数组/空 → 跳过）并将 `w[0].tags`/`w[0].category` **仅在 `mergedProfile.tags == null` / `mergedProfile.category == null` 时**写入 `mergedProfile`（`w[0].tags || null` / `w[0].category || null`）→ 最后 `classifyHolderDetail(mergedProfile)`（失败 warn → null）。**⚠`scoreProfile` 使用 DB 合并前对象（tags/category 尚未注入），`classifyHolderDetail` 才看到合并后对象——必须逐位复刻，不得调序**。
   - 返回 `{success:true, data:{address, analyzedAt: new Date().toISOString(), offline:null, incremental, profile: mergedProfile, score, nature}}`（`analyzedAt` 在 `_fetchAndBuildProfile` 之后取 nowISO；`profile` 为合并后对象）；catch 返回 `{success:false,error}`。
-  - lazy require `TpaGateService`（`src/market-analysis/tpa-gate`）与 `wallet-scorer`；`new TpaGateService({walletScore:{enabled:true}}, {})`；`now=Date.now()`；`await analyzer._fetchAndBuildProfile(address, now, {collectBreakdown:true})`（**实时全历史 ticks 画像**；离线体系已退役 `offlineProfile=null`）；`incrementalProfile = breakdown?.inc ? analyzer._packProfile(breakdown.inc,{source:'realtime'}) : null`；
-  - 补 DB `wallets.select('category,tags').eq('address',address).limit(1)` 写回 `mergedProfile.tags/category`（仅 null 时）；
-  - `scoreProfile(merged)`（失败 warn 吞 → null）；`classifyHolderDetail(merged)`（失败 warn → null）；
-  - 返回 `{success:true, data:{address, analyzedAt: nowISO, offline:null, incremental, profile: merged, score, nature}}`；catch 返回 `{success:false,error}`。
 - 依赖：**M3 `TpaGateService`/`wallet-scorer`**（owner=`richer-analysis`：`tpa-sell-gate.md` §3.2 与 `wallet-profile-scoring.md` r2；不重复实现/定义）；Web 只做 HTTP 包装。性能：`_fetchAndBuildProfile` 查 `wss_price_ticks` 全历史该钱包（按 `sender_address || trader_address`）；本地大钱包可能慢/受索引依赖（trader 详情页记忆）。Rust 需注入 Clock 并复用 richer-analysis 实现；fixture 注入 fake ticks/profile（零 DB）。
 - 测试锚：`_test_trader_trades.cjs` 测的是 W6 服务（见 §8.6）；`analyzeWallet` 无直接单测（跨 `_test_tpa_gate` 等）。
 
@@ -1435,7 +1433,7 @@ WebAppState {
   - W6：`_test_holder_series_rebuild.cjs`、`_test_price_series_rebuild.cjs`、`_test_trader_trades.cjs`（OQ-5）、`_test_signals_leg_lookup.cjs`、`_test_factor_gate_categories.cjs`、`_test_famous_behavior_tooltip.cjs`。
   - W7：无额外（事件/model-metrics 无单测）。
   - 配置校验：`_test_observation_config.cjs`、`_test_narrative_retry_config.cjs`（创建路由形状校验；observationSignals 保留校验不拒建；narrativeRetry 保留纯校验）。
-- **真实 DOM 冒烟（前端资产，不改模板/JS 前提下原样跑）**：`scripts/tmp-signals-five-layer-smoke.cjs`、`tmp-signals-sell-gate-smoke.cjs`、`tmp-signals-trade-focus-smoke.cjs`、`tmp-signals-window-ticks-smoke.cjs`、`tmp-signals-leg-lookup-realdom.cjs`、`tmp-famous-group-tooltip-realdom.cjs`（零 DB、Node 内 stub DOM）。
+- **真实 DOM 冒烟（前端资产，不改模板/JS 前提下原样跑）**：`scripts/tmp-signals-five-layer-smoke.cjs`、`tmp-signals-sell-gate-smoke.cjs`（零 DB 纯 eval/stub fetch）；`tmp-signals-trade-focus-smoke.cjs`、`tmp-signals-window-ticks-smoke.cjs`、`tmp-signals-leg-lookup-realdom.cjs`（需本地 web 实例+真实 API+Chrome/测试数据）；`tmp-famous-group-tooltip-realdom.cjs`（自包含 Chrome+stub API）。分类与必跑子集见 §3.9。
 - **基线已有红灯/污染登记（不得归因迁移）**：`_test_manual_trade_queue` 部分断言依赖 stub `markBoughtByPointType`（M5 spec §9.3 已登记）；`_test_graduated_pcs_routing` 基线红（external spec §1.2）。M6 不修复这些 JS 测试；验收以新增 Rust 单测 + 对拍 fixture 为主。
 
 ### 12.2 对拍 fixture 体系（零 DB / 零网络，录制快照 + fake 注入）
@@ -1525,11 +1523,11 @@ WebAppState {
 | DIV | 状态 | 内容 | JS 基线对照 |
 |---|---|---|---|
 | **DIV-M6-001** | **accepted-lead（safety，Lead 批准）** | 实验删除红线 fail-closed：`DELETE /api/experiment/:id` 先按 14 表固定顺序做归属 count-head 探针（任一 DB 错 500 零删）→ 命中任一 → **409** `{success:false,error:'实验存在归属数据（…），拒绝删除：绝不删有数据的实验（红线①），请只停进程并置 status=stopped 留行，是否删除须由用户裁定', blockingTables:[…]}` 且零 DELETE；再 load 检查 running → 409；仅空且非 running 才 delete → 200 `{success:true}`。`DELETE /api/experiments/clear-all` 任一列表实验有数据/running → 整体 409 零 DELETE；全空才逐个删；delete 失败中止 500 不虚增 cleared。 | JS `web-server.js:1195-1210` → `ExperimentFactory.delete`（`ExperimentFactory.js:274-295`）直接 DB `delete().eq('id')` 级联删子表；`clear-all`（`web-server.js:2746-2764`）循环 1000 条、忽略 delete 返回值 `cleared++`。差异：Rust 绝不级联删有数据实验（用户红线①）。fixture：`w2/delete_guard.json`（14 表序探针、有数据 409、running 409、空 200 一次 delete、探针错 500、clear-all 整体拒绝/全空/中途失败；断言 `db_calls` 无 delete 于拒绝场景）。 |
-| **DIV-M6-002** 候选 | 待 Lead 登记（默认） | X 33 路由 + 5 不迁 U 路由统一 404；`/api/events` 不执行叙事 enrich（`summary/details` 原样返回）；`/token-detail` 页面保留但叙事/Twitter API 404 降级。 | JS 页面 200 HTML、API 业务 JSON；events enrich 注入叙事字段。Gate 0 已接受随服务不迁。 |
-| **DIV-M6-003** 候选 | 待 Lead 登记（B6 Lead 裁定） | `POST /api/experiments` 拒绝 `platform='gang'`（400 `platform=gang 已停用且不在 Gate 0 迁移范围（可选 fourmeme / flap / both）`）并删除 BAW 分支/`gangWs` 透传与校验；W4/W7 gang 只读历史兼容。 | JS `VALID_PLATFORMS` 含 gang、BAW 第四源、`gangWs` live 段、gang 校验循环。Gate 0 gang 不迁。 |
-| **DIV-M6-004** 候选 | 待 Lead 登记（默认） | D 路由 `/api/experiment/:id/metrics` 恒 500 → Rust 404。 | JS 调未定义 `getRuntimeMetrics` → TypeError 500。 |
-| **DIV-M6-005** 候选 | 待 Lead 登记（ave-api-client rv1 §9） | AVE 客户端畸形响应路径的 JS 运行时 TypeError/JSON.parse 文案不逐字（仅保证 500 `{success:false,error}` 与正常形状逐位）。 | JS 映射阶段 `data.map is not a function`/`Cannot read properties of null ...` 等 V8 文案；axios 非 JSON 静默。 |
-| **DIV-M6-006** 候选 | 待 Lead 登记（默认/OQ-17） | `/api/api-status` providers 9→4（`[apidance, ave, gmgn, ankr]`）；不读叙事配置；排除服务探活取消；OQ-5 若改裁新口径亦用此号（二选一使用）。 | JS 6 动态（apidance/siliconflow/typesafe/ave/glm-news/news-watch）+3 静态（gmgn/justoneapi/ankr）。 |
+| **DIV-M6-002** | **accepted-lead**（默认口径，Lead 2026-12-25 批准登记） | X 33 路由 + 5 不迁 U 路由统一 404；`/api/events` 不执行叙事 enrich（`summary/details` 原样返回）；`/token-detail` 页面保留但叙事/Twitter API 404 降级。 | JS 页面 200 HTML、API 业务 JSON；events enrich 注入叙事字段。Gate 0 已接受随服务不迁。 |
+| **DIV-M6-003** | **accepted-lead**（B6 Lead 裁定 2026-12-25；已登记） | `POST /api/experiments` 拒绝 `platform='gang'`（400 `platform=gang 已停用且不在 Gate 0 迁移范围（可选 fourmeme / flap / both）`）并删除 BAW 分支/`gangWs` 透传与校验；W4/W7 gang 只读历史兼容。 | JS `VALID_PLATFORMS` 含 gang、BAW 第四源、`gangWs` live 段、gang 校验循环。Gate 0 gang 不迁。 |
+| **DIV-M6-004** | **accepted-lead**（默认口径，Lead 2026-12-25 批准登记） | D 路由 `/api/experiment/:id/metrics` 恒 500 → Rust 404。 | JS 调未定义 `getRuntimeMetrics` → TypeError 500。 |
+| **DIV-M6-005** | **accepted-lead**（ave-api-client rv1 §9，Lead 2026-12-25 批准登记） | AVE 客户端畸形响应路径的 JS 运行时 TypeError/JSON.parse 文案不逐字（仅保证 500 `{success:false,error}` 与正常形状逐位）。 | JS 映射阶段 `data.map is not a function`/`Cannot read properties of null ...` 等 V8 文案；axios 非 JSON 静默。 |
+| **DIV-M6-006** | **accepted-lead**（OQ-17 api-status 9→4，Lead 2026-12-25 批准登记；OQ-5 保持默认旧口径不复用此号） | `/api/api-status` providers 9→4（`[apidance, ave, gmgn, ankr]`）；不读叙事配置；排除服务探活取消；OQ-5 若改裁新口径亦用此号（二选一使用）。 | JS 6 动态（apidance/siliconflow/typesafe/ave/glm-news/news-watch）+3 静态（gmgn/justoneapi/ankr）。 |
 | 说明 | — | **非 DIV 的内部事实修正**（B1–B4、N1–N18）均为 JS 基线逐位复刻，不产生偏离。 | — |
 
 ### M5 / M2 / M3 接线边界汇总（供 QA 预审）
