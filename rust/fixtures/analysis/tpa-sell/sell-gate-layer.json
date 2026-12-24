@@ -25862,13 +25862,115 @@
         ],
         "type_matrix_policy_override": [
           {
-            "pointType": "mid_cap",
+            "pointType": "high_cap",
+            "blocked": false,
+            "rule": null,
+            "infoKeyCount": 37,
+            "summary": {
+              "total": 7,
+              "activated": 2,
+              "hit": 1,
+              "exempt": 0,
+              "blocked": 0
+            },
+            "rows": [
+              {
+                "id": "weak_zhuang",
+                "kind": "pass",
+                "hit": false,
+                "activated": false,
+                "blocked": false,
+                "offBy": [
+                  "not_detection_signal"
+                ],
+                "exempt": null,
+                "triggerRule": null,
+                "code": null
+              },
+              {
+                "id": "famous_hold",
+                "kind": "filter",
+                "hit": true,
+                "activated": false,
+                "blocked": false,
+                "offBy": [
+                  "policy_skip"
+                ],
+                "exempt": null,
+                "triggerRule": null,
+                "code": null
+              },
+              {
+                "id": "smart_hold",
+                "kind": "filter",
+                "hit": false,
+                "activated": true,
+                "blocked": false,
+                "offBy": [],
+                "exempt": null,
+                "triggerRule": null,
+                "code": null
+              },
+              {
+                "id": "machine_hold",
+                "kind": "filter",
+                "hit": false,
+                "activated": true,
+                "blocked": false,
+                "offBy": [],
+                "exempt": null,
+                "triggerRule": null,
+                "code": null
+              },
+              {
+                "id": "recovery_hold",
+                "kind": "filter",
+                "hit": false,
+                "activated": false,
+                "blocked": false,
+                "offBy": [
+                  "policy_skip"
+                ],
+                "exempt": false,
+                "triggerRule": null,
+                "code": null
+              },
+              {
+                "id": "stall_quiet_hold",
+                "kind": "filter",
+                "hit": false,
+                "activated": false,
+                "blocked": false,
+                "offBy": [
+                  "policy_skip"
+                ],
+                "exempt": null,
+                "triggerRule": null,
+                "code": null
+              },
+              {
+                "id": "activity_hold",
+                "kind": "filter",
+                "hit": false,
+                "activated": false,
+                "blocked": false,
+                "offBy": [
+                  "policy_skip"
+                ],
+                "exempt": null,
+                "triggerRule": null,
+                "code": null
+              }
+            ]
+          },
+          {
+            "pointType": "high_cap",
             "blocked": true,
             "rule": "famous_hold",
             "infoKeyCount": 37,
             "summary": {
               "total": 7,
-              "activated": 2,
+              "activated": 4,
               "hit": 1,
               "exempt": 0,
               "blocked": 1
@@ -25902,11 +26004,9 @@
                 "id": "smart_hold",
                 "kind": "filter",
                 "hit": false,
-                "activated": false,
+                "activated": true,
                 "blocked": false,
-                "offBy": [
-                  "policy_skip"
-                ],
+                "offBy": [],
                 "exempt": null,
                 "triggerRule": null,
                 "code": null
@@ -25915,11 +26015,9 @@
                 "id": "machine_hold",
                 "kind": "filter",
                 "hit": false,
-                "activated": false,
+                "activated": true,
                 "blocked": false,
-                "offBy": [
-                  "policy_skip"
-                ],
+                "offBy": [],
                 "exempt": null,
                 "triggerRule": null,
                 "code": null
@@ -25970,8 +26068,8 @@
             "infoKeyCount": 37,
             "summary": {
               "total": 7,
-              "activated": 2,
-              "hit": 1,
+              "activated": 3,
+              "hit": 3,
               "exempt": 0,
               "blocked": 1
             },
@@ -26003,7 +26101,7 @@
               {
                 "id": "smart_hold",
                 "kind": "filter",
-                "hit": false,
+                "hit": true,
                 "activated": false,
                 "blocked": false,
                 "offBy": [
@@ -26016,7 +26114,7 @@
               {
                 "id": "machine_hold",
                 "kind": "filter",
-                "hit": false,
+                "hit": true,
                 "activated": false,
                 "blocked": false,
                 "offBy": [
@@ -26041,11 +26139,9 @@
                 "id": "stall_quiet_hold",
                 "kind": "filter",
                 "hit": false,
-                "activated": false,
+                "activated": true,
                 "blocked": false,
-                "offBy": [
-                  "policy_skip"
-                ],
+                "offBy": [],
                 "exempt": null,
                 "triggerRule": null,
                 "code": null
@@ -26072,7 +26168,7 @@
             "infoKeyCount": 37,
             "summary": {
               "total": 7,
-              "activated": 2,
+              "activated": 3,
               "hit": 3,
               "exempt": 0,
               "blocked": 1
@@ -26156,113 +26252,9 @@
                 "id": "activity_hold",
                 "kind": "filter",
                 "hit": false,
-                "activated": false,
-                "blocked": false,
-                "offBy": [
-                  "policy_skip"
-                ],
-                "exempt": null,
-                "triggerRule": null,
-                "code": null
-              }
-            ]
-          },
-          {
-            "pointType": "mid_cap",
-            "blocked": true,
-            "rule": "famous_hold",
-            "infoKeyCount": 37,
-            "summary": {
-              "total": 7,
-              "activated": 2,
-              "hit": 3,
-              "exempt": 0,
-              "blocked": 1
-            },
-            "rows": [
-              {
-                "id": "weak_zhuang",
-                "kind": "pass",
-                "hit": false,
-                "activated": false,
-                "blocked": false,
-                "offBy": [
-                  "not_detection_signal"
-                ],
-                "exempt": null,
-                "triggerRule": null,
-                "code": null
-              },
-              {
-                "id": "famous_hold",
-                "kind": "filter",
-                "hit": true,
-                "activated": true,
-                "blocked": true,
-                "offBy": [],
-                "exempt": null,
-                "triggerRule": null,
-                "code": "famous_hold"
-              },
-              {
-                "id": "smart_hold",
-                "kind": "filter",
-                "hit": true,
-                "activated": false,
-                "blocked": false,
-                "offBy": [
-                  "policy_skip"
-                ],
-                "exempt": null,
-                "triggerRule": null,
-                "code": null
-              },
-              {
-                "id": "machine_hold",
-                "kind": "filter",
-                "hit": true,
-                "activated": false,
-                "blocked": false,
-                "offBy": [
-                  "policy_skip"
-                ],
-                "exempt": null,
-                "triggerRule": null,
-                "code": null
-              },
-              {
-                "id": "recovery_hold",
-                "kind": "filter",
-                "hit": false,
                 "activated": true,
                 "blocked": false,
                 "offBy": [],
-                "exempt": false,
-                "triggerRule": null,
-                "code": null
-              },
-              {
-                "id": "stall_quiet_hold",
-                "kind": "filter",
-                "hit": false,
-                "activated": false,
-                "blocked": false,
-                "offBy": [
-                  "policy_skip"
-                ],
-                "exempt": null,
-                "triggerRule": null,
-                "code": null
-              },
-              {
-                "id": "activity_hold",
-                "kind": "filter",
-                "hit": false,
-                "activated": false,
-                "blocked": false,
-                "offBy": [
-                  "policy_skip"
-                ],
                 "exempt": null,
                 "triggerRule": null,
                 "code": null

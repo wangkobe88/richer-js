@@ -3,6 +3,8 @@
 
 use std::sync::{Arc, OnceLock};
 
+use richer_core::wallet_profile::PREMISE_FAIL_FACTOR;
+
 use crate::ast::Ast;
 use crate::condition_evaluator::ConditionEvaluator;
 use crate::fast_plan::{eval_plan_bool, Plan};
@@ -767,7 +769,7 @@ pub fn is_premise_fail_leg(leg: &JsVal) -> bool {
             _ => String::new(),
         },
     };
-    text.contains("entryPremiseFailed")
+    text.contains(PREMISE_FAIL_FACTOR)
 }
 
 // ── Condition reference extraction (`_refsOf`) ──────────────────────────────

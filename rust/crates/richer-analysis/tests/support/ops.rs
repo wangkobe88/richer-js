@@ -858,15 +858,15 @@ fn run_type_matrix(i: &JsVal) -> Result<Value, OpErr> {
             let policy_raw = prop(c, "policyById");
             let has_a = c.has_own("activeById") && !matches!(active_raw, JsVal::Undefined);
             let has_p = c.has_own("policyById") && !matches!(policy_raw, JsVal::Undefined);
+            // JS 5-param positional binding: activeById is always the 4th arg,
+            // policyById always the 5th (explicit null when absent).
             let mut active = JsVal::Null;
             let mut policy = JsVal::Null;
             if has_a {
                 active = active_raw;
-                if has_p {
-                    policy = policy_raw;
-                }
-            } else if has_p {
-                active = policy_raw;
+            }
+            if has_p {
+                policy = policy_raw;
             }
             let r = judge_sell_gate_layer(
                 Some(&cfg),

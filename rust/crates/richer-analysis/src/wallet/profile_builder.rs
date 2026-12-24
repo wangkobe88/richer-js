@@ -520,11 +520,11 @@ pub fn merge_offline_profile(offline: &JsVal, inc: &JsVal) -> Result<JsVal, Stri
     let first_seen = min_ignore_null(&[prop(o, "firstSeenMs"), prop(i, "firstSeenMs")]);
     let bad_action = JsVal::Bool(prop(o, "badAction").js_truthy() || prop(i, "badAction").js_truthy());
 
+    // Keep every own key even when the value is `undefined` (JS object still has
+    // the own property; fixture codec encodes it as `{"$jsUndefined": true}`).
     let mut entries: Vec<(String, JsVal)> = Vec::new();
     let mut push = |k: &str, v: JsVal| {
-        if !matches!(v, JsVal::Undefined) {
-            entries.push((k.to_string(), v));
-        }
+        entries.push((k.to_string(), v));
     };
     push("rawTotal", prop(o, "tokenCount"));
     push("tokenCount", prop(o, "tokenCount"));

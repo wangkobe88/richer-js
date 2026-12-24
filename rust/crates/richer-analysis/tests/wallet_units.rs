@@ -266,6 +266,44 @@ fn builder_empty_and_merge_offline() {
     assert_eq!(o["firstSeenMs"], json!(100));
     assert_eq!(o["tokenCount"], json!(3));
     assert_eq!(o["badBuyRatio"], json!(0.5));
+
+    // B5: offline/inc missing fields keep JS own keys with value `undefined`
+    // (29 keys; 9 undefined → encoded `$jsUndefined`), not omitted.
+    let empty = merge_offline_profile(&j(json!({})), &j(json!({}))).expect("merge");
+    let eo = jval(&empty);
+    let obj = eo.as_object().expect("object");
+    assert_eq!(obj.len(), 29, "JS mergeOfflineProfile(empty, empty) has 29 own keys");
+    let undef_keys = [
+        "rawTotal",
+        "tokenCount",
+        "effectiveTokenCount",
+        "buckets",
+        "dustRatio",
+        "lowRatio",
+        "lowTinyRatio",
+        "avgHoldSeconds",
+        "medianHoldSeconds",
+    ];
+    for k in undef_keys {
+        assert_eq!(obj.get(k), Some(&json!({"$jsUndefined": true})), "{}", k);
+    }
+    assert_eq!(obj.get("firstSeenMs"), Some(&Value::Null));
+    assert_eq!(obj.get("tier2Ratio"), Some(&Value::Null));
+    assert_eq!(obj.get("avgBnb"), Some(&json!(0)));
+    assert_eq!(obj.get("badAction"), Some(&json!(false)));
+
+    // Partial offline: present key stays present, missing effectiveTokenCount remains undefined.
+    let partial = merge_offline_profile(
+        &j(json!({"tickCount": 0, "tokenCount": 7, "buckets": {"total": 7}})),
+        &j(json!({})),
+    )
+    .expect("merge partial");
+    let po = jval(&partial);
+    assert_eq!(po["tokenCount"], json!(7));
+    assert_eq!(po["rawTotal"], json!(7));
+    assert_eq!(po["buckets"], json!({"total": 7}));
+    assert_eq!(po["effectiveTokenCount"], json!({"$jsUndefined": true}));
+    assert_eq!(po.as_object().map(|m| m.len()), Some(29));
 }
 
 #[test]
@@ -600,9 +638,21 @@ fn scorer_aggregate_and_end_to_end() {
 
 #[test]
 fn jstime_timeclip_and_date_ms() {
-    use richer_analysis::jstime::date_ms_of;
+    use richer_analysis::jstime::{date_ms_of, date_parse_ms};
     let dm = |v: JsVal| date_ms_of(&v);
-    assert_eq!(dm(j(json!(-0.5))), 0.0);
+    let z = dm(j(json!(-0.5)));
+    assert_eq!(z, 0.0);
+    assert!(z.is_sign_positive(), "JS TimeClip(-0.5) must be +0 (not -0)");
+    let z2 = dm(j(json!(-0.0)));
+    assert!(z2.is_sign_positive(), "TimeClip(-0) → +0");
+    // V8 Date.parse day overflow (MakeDay): DD 01-31 accepted then normalized.
+    assert_eq!(date_parse_ms("2025-02-29"), 1_740_787_200_000.0);
+    assert_eq!(date_parse_ms("2025-04-31"), 1_746_057_600_000.0);
+    assert_eq!(date_parse_ms("2025-02-30T00:00:00Z"), 1_740_873_600_000.0);
+    assert_eq!(date_parse_ms("2025-12-31T24:00:00Z"), 1_767_225_600_000.0);
+    assert!(date_parse_ms("2025-02-32").is_nan());
+    assert!(date_parse_ms("2025-01-00").is_nan());
+    assert!(date_parse_ms("2025-13-01").is_nan());
     assert_eq!(dm(j(json!(1.9))), 1.0);
     assert_eq!(dm(j(json!(-1.9))), -1.0);
     assert_eq!(dm(j(json!(8640000000000000i64))), 8640000000000000.0);

@@ -1276,7 +1276,11 @@ async function executeOp(op, input) {
       const results = [];
       for (const c of I.cases || []) {
         const args = [I.cfg, c.factors, c.leg != null ? c.leg : null];
-        if (c.activeById !== undefined) args.push(c.activeById);
+        if (c.activeById !== undefined) {
+          args.push(c.activeById);
+        } else if (c.policyById !== undefined) {
+          args.push(null);
+        }
         if (c.policyById !== undefined) args.push(c.policyById);
         const r = SGL.judgeSellGateLayer(...args);
         results.push({

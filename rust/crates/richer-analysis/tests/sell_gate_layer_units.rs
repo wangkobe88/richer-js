@@ -500,3 +500,88 @@ fn judge_sell_gate_layer_policy_only_spike_exempt_b3() {
     assert_eq!(r2.rule, Some("famous_hold"));
     assert_eq!(r2.to_value()["pointType"]["type"], json!("high_cap"));
 }
+
+#[test]
+fn judge_sell_gate_layer_typematrix_policy_only_b3r() {
+    // QA B3-R: `sgl.typeMatrix` policyById-only cases must bind policyById to the
+    // 5th parameter (activeById explicitly null). Anchors match direct JS
+    // judgeSellGateLayer(cfg, factors, leg, null, policy).
+    let cfg = norm(json!({"enabled": true, "machineHold": {"enabled": true}}));
+    let fame = json!({"sinceLastFamousBigBuySec": 5, "recentFamousSellBnb": 0});
+    let mut all_ev = fame.as_object().cloned().unwrap_or_default();
+    all_ev.insert("sinceLastSmartBigBuySec".into(), json!(5));
+    all_ev.insert("recentSmartSellBnb".into(), json!(0));
+    all_ev.insert("machineNetBuy180".into(), json!(0.5));
+    all_ev.insert("chg30Pct".into(), json!(-2));
+    let all_ev = Value::Object(all_ev);
+    let run = |factors: &Value, policy: &Value| {
+        let r = judge_sell_gate_layer(
+            Some(&cfg),
+            Some(&j(factors.clone())),
+            Some(&j(json!(null))),
+            Some(&j(json!(null))),
+            Some(&j(policy.clone())),
+        );
+        let v = r.to_value();
+        (v, r.blocked, r.rule.map(|x| x.to_string()))
+    };
+
+    // case 0: high_cap famousHold='skip' + '*' recoveryHold='skip' → no block; famous hit but policy_skip
+    let mut f0 = json!({"marketCap": 20});
+    f0.as_object_mut().unwrap().extend(fame.as_object().unwrap().clone());
+    let (v0, b0, r0) = run(&f0, &json!({"high_cap": {"famousHold": "skip"}, "*": {"recoveryHold": "skip"}}));
+    assert_eq!(v0["pointType"]["type"], json!("high_cap"));
+    assert!(!b0);
+    assert_eq!(r0, None);
+    assert_eq!(v0["gateLayer"]["summary"], json!({"total": 7, "activated": 2, "hit": 1, "exempt": 0, "blocked": 0}));
+    let rows0 = v0["gateLayer"]["rows"].as_array().expect("rows");
+    let famous0 = rows0.iter().find(|r| r["id"] == json!("famous_hold")).unwrap();
+    assert_eq!(famous0["hit"], json!(true));
+    assert_eq!(famous0["activated"], json!(false));
+    assert_eq!(famous0["offBy"], json!(["policy_skip"]));
+    let recovery0 = rows0.iter().find(|r| r["id"] == json!("recovery_hold")).unwrap();
+    assert_eq!(recovery0["activated"], json!(false));
+    assert_eq!(recovery0["offBy"], json!(["policy_skip"]));
+
+    // case 1: '*' famousHold='skip' + high_cap famousHold='active' → active overrides; famous blocks
+    let (v1, b1, r1) = run(&f0, &json!({"*": {"famousHold": "skip"}, "high_cap": {"famousHold": "active"}}));
+    assert_eq!(v1["pointType"]["type"], json!("high_cap"));
+    assert!(b1);
+    assert_eq!(r1.as_deref(), Some("famous_hold"));
+    assert_eq!(v1["gateLayer"]["summary"]["activated"], json!(4));
+    assert_eq!(v1["gateLayer"]["summary"]["blocked"], json!(1));
+
+    // case 2: '*' stallQuietHold extend → stall gate activated (3 gates active)
+    let mut f2 = json!({"marketCap": 10});
+    f2.as_object_mut().unwrap().extend(all_ev.as_object().unwrap().clone());
+    let (v2, b2, r2) = run(&f2, &json!({"*": {"stallQuietHold": {"mode": "extend", "extendIdleSec": 120}}}));
+    assert_eq!(v2["pointType"]["type"], json!("mid_cap"));
+    assert!(b2);
+    assert_eq!(r2.as_deref(), Some("famous_hold"));
+    assert_eq!(v2["gateLayer"]["summary"]["activated"], json!(3));
+    let rows2 = v2["gateLayer"]["rows"].as_array().unwrap();
+    assert_eq!(rows2.iter().find(|r| r["id"] == json!("stall_quiet_hold")).unwrap()["activated"], json!(true));
+
+    // case 3: '*' activityHold override → activity gate activated (3 gates active)
+    let (v3, b3, r3) = run(&f2, &json!({"*": {"activityHold": {"minActBnb30s": 0.5, "maxLossPct": 20}}}));
+    assert_eq!(v3["pointType"]["type"], json!("mid_cap"));
+    assert!(b3);
+    assert_eq!(r3.as_deref(), Some("famous_hold"));
+    assert_eq!(v3["gateLayer"]["summary"]["activated"], json!(3));
+    let rows3 = v3["gateLayer"]["rows"].as_array().unwrap();
+    assert_eq!(rows3.iter().find(|r| r["id"] == json!("activity_hold")).unwrap()["activated"], json!(true));
+
+    // case 4 (activeById-only) remains correct: high_cap with market_maker_loss/low_cap/normal override
+    let r4 = judge_sell_gate_layer(
+        Some(&cfg),
+        Some(&j(f0)),
+        Some(&j(json!(null))),
+        Some(&j(json!({"market_maker_loss": false, "low_cap": true, "normal": true}))),
+        Some(&j(json!(null))),
+    );
+    assert!(r4.blocked);
+    assert_eq!(r4.rule, Some("famous_hold"));
+    let v4 = r4.to_value();
+    assert_eq!(v4["pointType"]["type"], json!("high_cap"));
+    assert_eq!(v4["gateLayer"]["summary"]["activated"], json!(4));
+}
