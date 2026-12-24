@@ -79,10 +79,16 @@ impl StrategyEngine {
     /// `new StrategyEngine(config)` with arbitrary JS config value (`config.strategies` truthy → load).
     pub fn from_config(config: &JsVal) -> Result<Self, StrategyError> {
         let mut engine = Self::new();
-        let strategies = if config.is_nullish() {
-            JsVal::Undefined
-        } else {
-            config.prop("strategies")
+        let strategies = match config {
+            // JS `constructor(config = {})`: `undefined` (and no-arg) uses the `{}`
+            // default; `null` is NOT defaulted and throws on `config.strategies`.
+            JsVal::Undefined => JsVal::Undefined,
+            JsVal::Null => {
+                return Err(StrategyError::type_error(
+                    "Cannot read properties of null (reading 'strategies')",
+                ));
+            }
+            other => other.prop("strategies"),
         };
         if strategies.js_truthy() {
             engine.load_strategies_value(&strategies, None, None, None)?;
@@ -101,7 +107,7 @@ impl StrategyEngine {
         gmgn_available_factor_ids: Option<&FactorKeySet>,
     ) -> Result<(), StrategyError> {
         let items: Vec<JsVal> = match strategy_configs {
-            JsVal::Array(items) => items.clone(),
+            JsVal::Array(items) => items.as_ref().clone(),
             JsVal::Null => {
                 return Err(StrategyError::type_error(
                     "Cannot read properties of null (reading 'length')",

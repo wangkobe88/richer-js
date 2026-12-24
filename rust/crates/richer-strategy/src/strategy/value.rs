@@ -9,6 +9,7 @@
 use std::collections::HashMap;
 use std::fmt;
 use std::hash::{Hash, Hasher};
+use std::sync::Arc;
 
 use serde::de::{MapAccess, Visitor};
 use serde::{Deserialize, Deserializer};
@@ -24,8 +25,11 @@ pub enum JsVal {
     Bool(bool),
     Number(f64),
     String(String),
-    Array(Vec<JsVal>),
-    Object(Vec<(String, JsVal)>),
+    /// Arrays/objects carry shared identity (`Arc`): JS `===` compares object
+    /// identity, and cloning a value must preserve that identity (including
+    /// different empty aggregates, which compare unequal).
+    Array(Arc<Vec<JsVal>>),
+    Object(Arc<Vec<(String, JsVal)>>),
 }
 
 impl JsVal {
@@ -34,7 +38,15 @@ impl JsVal {
     }
 
     pub fn object() -> Self {
-        JsVal::Object(Vec::new())
+        JsVal::Object(Arc::new(Vec::new()))
+    }
+
+    pub fn array(items: Vec<JsVal>) -> Self {
+        JsVal::Array(Arc::new(items))
+    }
+
+    pub fn object_from(entries: Vec<(String, JsVal)>) -> Self {
+        JsVal::Object(Arc::new(entries))
     }
 
     pub fn object_pairs<I, K, V>(pairs: I) -> Self
@@ -47,7 +59,7 @@ impl JsVal {
         for (k, v) in pairs {
             insert_ordered(&mut entries, k.into(), v.into());
         }
-        JsVal::Object(entries)
+        JsVal::Object(Arc::new(entries))
     }
 
     /// Convert a plain `serde_json::Value` (no fixture markers decoded).
@@ -58,15 +70,15 @@ impl JsVal {
             serde_json::Value::Number(n) => JsVal::Number(n.as_f64().unwrap_or(f64::NAN)),
             serde_json::Value::String(s) => JsVal::String(s.clone()),
             serde_json::Value::Array(items) => {
-                JsVal::Array(items.iter().map(JsVal::from_json_value).collect())
+                JsVal::Array(Arc::new(items.iter().map(JsVal::from_json_value).collect()))
             }
             serde_json::Value::Object(map) => {
                 // serde_json::Map is BTreeMap (sorted) without `preserve_order`.
-                JsVal::Object(
+                JsVal::Object(Arc::new(
                     map.iter()
                         .map(|(k, v)| (k.clone(), JsVal::from_json_value(v)))
                         .collect(),
-                )
+                ))
             }
         }
     }
@@ -86,7 +98,7 @@ impl JsVal {
                 for item in items {
                     out.push(JsVal::from_fixture_json(item)?);
                 }
-                Ok(JsVal::Array(out))
+                Ok(JsVal::Array(Arc::new(out)))
             }
             serde_json::Value::Object(map) => {
                 if map.len() == 1 {
@@ -116,7 +128,7 @@ impl JsVal {
                 for (k, v) in map {
                     out.push((k.clone(), JsVal::from_fixture_json(v)?));
                 }
-                Ok(JsVal::Object(out))
+                Ok(JsVal::Object(Arc::new(out)))
             }
         }
     }
@@ -129,19 +141,19 @@ impl JsVal {
             JsValue::Bool(b) => JsVal::Bool(*b),
             JsValue::Number(n) => JsVal::Number(*n),
             JsValue::String(s) => JsVal::String(s.clone()),
-            JsValue::Array(items) => JsVal::Array(items.iter().map(JsVal::from_js_value).collect()),
-            JsValue::Object(map) => JsVal::Object(
+            JsValue::Array(items) => JsVal::Array(Arc::new(items.iter().map(JsVal::from_js_value).collect())),
+            JsValue::Object(map) => JsVal::Object(Arc::new(
                 map.iter()
                     .map(|(k, v)| (k.clone(), JsVal::from_js_value(v)))
                     .collect(),
-            ),
-            JsValue::Map(entries) => JsVal::Object(
+            )),
+            JsValue::Map(entries) => JsVal::Object(Arc::new(
                 entries
                     .iter()
                     .map(|(k, v)| (js_to_string_val(&JsVal::from_js_value(k)), JsVal::from_js_value(v)))
                     .collect(),
-            ),
-            JsValue::Set(items) => JsVal::Array(items.iter().map(JsVal::from_js_value).collect()),
+            )),
+            JsValue::Set(items) => JsVal::Array(Arc::new(items.iter().map(JsVal::from_js_value).collect())),
         }
     }
 
@@ -155,7 +167,7 @@ impl JsVal {
             JsVal::Array(items) => JsValue::Array(items.iter().map(JsVal::to_js_value).collect()),
             JsVal::Object(entries) => {
                 let mut map = std::collections::BTreeMap::new();
-                for (k, v) in entries {
+                for (k, v) in entries.iter() {
                     map.insert(k.clone(), v.to_js_value());
                 }
                 JsValue::Object(map)
@@ -176,7 +188,7 @@ impl JsVal {
             }
             JsVal::Object(entries) => {
                 let mut map = serde_json::Map::new();
-                for (k, v) in entries {
+                for (k, v) in entries.iter() {
                     map.insert(k.clone(), v.to_fixture_json());
                 }
                 serde_json::Value::Object(map)
@@ -280,7 +292,7 @@ impl JsVal {
 
     pub fn own_entries(&self) -> Vec<(String, JsVal)> {
         match self {
-            JsVal::Object(entries) => entries.clone(),
+            JsVal::Object(entries) => entries.as_ref().clone(),
             _ => Vec::new(),
         }
     }
@@ -343,15 +355,11 @@ impl JsVal {
             (JsVal::Bool(a), JsVal::Bool(b)) => a == b,
             (JsVal::Number(a), JsVal::Number(b)) => a == b, // NaN != NaN, +0 == -0
             (JsVal::String(a), JsVal::String(b)) => a == b,
-            (JsVal::Array(a), JsVal::Array(b)) => same_ref(a.as_ptr(), b.as_ptr()) && a.len() == b.len(),
-            (JsVal::Object(a), JsVal::Object(b)) => same_ref(a.as_ptr(), b.as_ptr()) && a.len() == b.len(),
+            (JsVal::Array(a), JsVal::Array(b)) => Arc::ptr_eq(a, b),
+            (JsVal::Object(a), JsVal::Object(b)) => Arc::ptr_eq(a, b),
             _ => false,
         }
     }
-}
-
-fn same_ref<T>(a: *const T, b: *const T) -> bool {
-    a == b && !a.is_null()
 }
 
 fn insert_ordered(entries: &mut Vec<(String, JsVal)>, key: String, value: JsVal) {
@@ -374,7 +382,7 @@ impl PartialEq for JsVal {
             }
             (JsVal::String(a), JsVal::String(b)) => a == b,
             (JsVal::Array(a), JsVal::Array(b)) => {
-                a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x == y)
+                a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| x == y)
             }
             (JsVal::Object(a), JsVal::Object(b)) => {
                 a.len() == b.len()
@@ -408,7 +416,7 @@ impl Hash for JsVal {
             JsVal::Array(items) => items.hash(state),
             JsVal::Object(entries) => {
                 entries.len().hash(state);
-                for (k, v) in entries {
+                for (k, v) in entries.iter() {
                     k.hash(state);
                     v.hash(state);
                 }
@@ -453,7 +461,7 @@ pub fn js_to_string_val(v: &JsVal) -> String {
         JsVal::String(s) => s.clone(),
         JsVal::Array(items) => {
             let mut parts = Vec::with_capacity(items.len());
-            for item in items {
+            for item in items.iter() {
                 match item {
                     JsVal::Null | JsVal::Undefined => parts.push(String::new()),
                     other => parts.push(js_to_string_val(other)),
@@ -528,7 +536,7 @@ fn json_stringify_inner(v: &JsVal) -> Option<String> {
         }
         JsVal::Object(entries) => {
             let mut parts = Vec::new();
-            for (k, val) in entries {
+            for (k, val) in entries.iter() {
                 if let Some(sv) = json_stringify_inner(val) {
                     parts.push(format!("{}:{}", json_quote(k), sv));
                 }
@@ -649,7 +657,7 @@ impl<'de> Visitor<'de> for JsValVisitor {
         while let Some(item) = seq.next_element::<JsVal>()? {
             out.push(item);
         }
-        Ok(JsVal::Array(out))
+        Ok(JsVal::Array(Arc::new(out)))
     }
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<JsVal, A::Error> {
         let mut entries: Vec<(String, JsVal)> = Vec::new();
@@ -677,7 +685,7 @@ impl<'de> Visitor<'de> for JsValVisitor {
                 _ => {}
             }
         }
-        Ok(JsVal::Object(entries))
+        Ok(JsVal::Object(Arc::new(entries)))
     }
 }
 
@@ -710,10 +718,10 @@ impl OrderedMap {
         self.0.iter().any(|(k, _)| k == key)
     }
     pub fn into_js_val(self) -> JsVal {
-        JsVal::Object(self.0)
+        JsVal::Object(Arc::new(self.0))
     }
     pub fn to_js_val(&self) -> JsVal {
-        JsVal::Object(self.0.clone())
+        JsVal::Object(Arc::new(self.0.clone()))
     }
     pub fn entries(&self) -> &[(String, JsVal)] {
         &self.0
@@ -728,12 +736,12 @@ impl From<OrderedMap> for JsVal {
 
 /// Helper: build an ordered object and drop `undefined` values (JS object spread mimic is not used).
 pub fn ordered_object(pairs: Vec<(&str, JsVal)>) -> JsVal {
-    JsVal::Object(
+    JsVal::Object(Arc::new(
         pairs
             .into_iter()
             .map(|(k, v)| (k.to_string(), v))
             .collect(),
-    )
+    ))
 }
 
 /// Lookup helper for a `HashMap<String, ...>` from a JsVal object's string keys.

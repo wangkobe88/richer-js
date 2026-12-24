@@ -151,34 +151,70 @@ pub fn js_parse_float(value: &JsValue) -> f64 {
     }
 }
 
+/// Parse zmij scientific/shortest output into `(digits, dec_exp)` where the
+/// value is `0.digits × 10^(dec_exp + 1)` (first digit has place `10^dec_exp`).
+fn parse_zmij_decimal(s: &str) -> (String, i32) {
+    let mut t = s;
+    if let Some(rest) = t.strip_prefix('-') {
+        t = rest;
+    }
+    let (mant, exp) = match t.find(['e', 'E']) {
+        Some(i) => {
+            let e = t[i + 1..].parse::<i32>().unwrap_or(0);
+            (&t[..i], e)
+        }
+        None => (t, 0),
+    };
+    let (int_part, frac_part) = match mant.find('.') {
+        Some(i) => (&mant[..i], &mant[i + 1..]),
+        None => (mant, ""),
+    };
+    let combined = format!("{}{}", int_part, frac_part);
+    let bytes = combined.as_bytes();
+    let first = match bytes.iter().position(|&b| b != b'0') {
+        Some(i) => i,
+        None => return ("0".to_string(), 0),
+    };
+    let raw = int_part.len() as i32 - first as i32 - 1;
+    let dec_exp = raw + exp;
+    let mut digits = combined[first..].to_string();
+    while digits.ends_with('0') {
+        digits.pop();
+    }
+    if digits.is_empty() {
+        digits.push('0');
+    }
+    (digits, dec_exp)
+}
+
 /// JS Number::toString for radix 10 (shortest round-trip representation).
+///
+/// Uses `zmij` (Schubfach/yy, tie-even shortest) for the shortest digit string,
+/// then applies ES2023 `Number::toString` notation thresholds (instead of Rust
+/// `{:e}`/`Display`, whose tie rule is odd and disagrees with V8; see
+/// `docs/rust-migration/specs/richer-core/js-numeric.md` §3.1).
 pub fn js_number_to_string(n: f64) -> String {
     if n.is_nan() {
         return "NaN".to_string();
+    }
+    if n == f64::INFINITY {
+        return "Infinity".to_string();
+    }
+    if n == f64::NEG_INFINITY {
+        return "-Infinity".to_string();
     }
     if n == 0.0 {
         // Both +0 and -0 stringify to "0" in JS.
         return "0".to_string();
     }
-    if n.is_infinite() {
-        return if n < 0.0 { "-Infinity" } else { "Infinity" }.to_string();
-    }
     let neg = n < 0.0;
     let abs = n.abs();
-    // Rust `{:e}` gives shortest round-trip mantissa/exponent (e.g. "1.5e0").
-    let sci = format!("{:e}", abs);
-    let (mantissa, exp_str) = match sci.split_once('e') {
-        Some(pair) => pair,
-        None => return sci,
-    };
-    let exp: i32 = exp_str.parse().unwrap_or(0);
-    let digits: String = mantissa.chars().filter(|c| *c != '.').collect();
+    let mut buf = zmij::Buffer::new();
+    let zmij_str = buf.format_finite(abs);
+    let (digits, dec_exp) = parse_zmij_decimal(zmij_str);
     let k = digits.len() as i32;
-    let n_pos = exp + 1;
+    let n_pos = dec_exp + 1;
     let mut out = String::new();
-    if neg {
-        out.push('-');
-    }
     if k <= n_pos && n_pos <= 21 {
         out.push_str(&digits);
         for _ in 0..(n_pos - k) {
@@ -207,12 +243,17 @@ pub fn js_number_to_string(n: f64) -> String {
         out.push('e');
         if e >= 0 {
             out.push('+');
+            out.push_str(&e.to_string());
         } else {
             out.push('-');
+            out.push_str(&(-e).to_string());
         }
-        out.push_str(&e.abs().to_string());
     }
-    out
+    if neg {
+        format!("-{}", out)
+    } else {
+        out
+    }
 }
 
 fn parse_radix_prefix(rest: &str, radix: u32) -> f64 {
@@ -656,6 +697,16 @@ mod tests {
             (-2.5, "-2.5"),
             (1e300, "1e+300"),
             (1e-300, "1e-300"),
+            // Shortest-representation tie counterexamples (odd tie rule would
+            // emit the neighbouring decimal ending in 3; V8 ties to even).
+            (619768206561690.2, "619768206561690.2"),
+            (-1785568599259355.2, "-1785568599259355.2"),
+            (1802677504824551.2, "1802677504824551.2"),
+            (-11386215960006.062, "-11386215960006.062"),
+            (-209233491811365.12, "-209233491811365.12"),
+            (f64::from_bits(0x4311a9745977b851), "1242847946599956.2"),
+            (f64::from_bits(0x42b9639a44af5290), "27915580649298.562"),
+            (f64::from_bits(0x42d6eaac64f9c128), "100788681828100.62"),
         ];
         for (n, expected) in cases {
             assert_eq!(js_number_to_string(*n), *expected, "String({n:?})");

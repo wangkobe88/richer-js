@@ -13,10 +13,11 @@ fn fixture_dir() -> PathBuf {
         .join("rust/fixtures/strategy/engine")
 }
 
-fn load_fixture(name: &str) -> Option<JsVal> {
+fn load_fixture(name: &str) -> JsVal {
     let p = fixture_dir().join(name);
-    let text = std::fs::read_to_string(p).ok()?;
-    Some(serde_json::from_str::<JsVal>(&text).expect("fixture json must parse"))
+    let text = std::fs::read_to_string(&p)
+        .unwrap_or_else(|e| panic!("missing fixture {}: {}", p.display(), e));
+    serde_json::from_str::<JsVal>(&text).expect("fixture json must parse")
 }
 
 fn from_json_value(v: serde_json::Value) -> JsVal {
@@ -45,9 +46,9 @@ fn is_throw(expect: &JsVal) -> Option<(String, String)> {
 }
 
 fn actual_throw(err: &StrategyError) -> JsVal {
-    JsVal::Object(vec![(
+    JsVal::object_from(vec![(
         "$jsThrow".to_string(),
-        JsVal::Object(vec![
+        JsVal::object_from(vec![
             ("name".into(), JsVal::str(err.name())),
             ("message".into(), JsVal::str(err.message())),
         ]),
@@ -117,17 +118,17 @@ fn check_load_expect(cid: &str, engine: &StrategyEngine, expect: &JsVal) {
         ("count".to_string(), JsVal::Number(engine.get_strategy_count() as f64)),
         (
             "order".into(),
-            JsVal::Array(engine.strategies().iter().map(|s| JsVal::String(s.id.js_to_string())).collect()),
+            JsVal::array(engine.strategies().iter().map(|s| JsVal::String(s.id.js_to_string())).collect()),
         ),
         (
             "strategies".into(),
-            JsVal::Array(engine.strategies().iter().map(strategy_js).collect()),
+            JsVal::array(engine.strategies().iter().map(strategy_js).collect()),
         ),
     ];
     if expect.has_own("sellOrder") {
         entries.push((
             "sellOrder".into(),
-            JsVal::Array(
+            JsVal::array(
                 engine
                     .strategies()
                     .iter()
@@ -138,7 +139,7 @@ fn check_load_expect(cid: &str, engine: &StrategyEngine, expect: &JsVal) {
         ));
         entries.push((
             "sellCooldownSec".into(),
-            JsVal::Array(
+            JsVal::array(
                 engine
                     .strategies()
                     .iter()
@@ -151,7 +152,7 @@ fn check_load_expect(cid: &str, engine: &StrategyEngine, expect: &JsVal) {
             ),
         ));
     }
-    let actual = JsVal::Object(entries);
+    let actual = JsVal::object_from(entries);
     assert_eq!(&actual, expect, "{cid}: loadStrategies output mismatch");
 }
 
@@ -168,19 +169,19 @@ fn run_load_like(cid: &str, input: &JsVal, expect: &JsVal, defs: &JsVal, constru
                 check_load_expect(cid, &engine, expect);
             } else {
                 // order-only shape (loadStrategiesOrder)
-                let actual = JsVal::Object(vec![
+                let actual = JsVal::object_from(vec![
                     ("count".into(), JsVal::Number(engine.get_strategy_count() as f64)),
                     (
                         "order".into(),
-                        JsVal::Array(engine.strategies().iter().map(|s| JsVal::String(s.id.js_to_string())).collect()),
+                        JsVal::array(engine.strategies().iter().map(|s| JsVal::String(s.id.js_to_string())).collect()),
                     ),
                     (
                         "priorities".into(),
-                        JsVal::Array(engine.strategies().iter().map(|s| s.priority.clone()).collect()),
+                        JsVal::array(engine.strategies().iter().map(|s| s.priority.clone()).collect()),
                     ),
                     (
                         "actions".into(),
-                        JsVal::Array(engine.strategies().iter().map(|s| s.action.clone()).collect()),
+                        JsVal::array(engine.strategies().iter().map(|s| s.action.clone()).collect()),
                     ),
                 ]);
                 assert_eq!(&actual, expect, "{cid}: order output mismatch");
@@ -267,23 +268,35 @@ fn run_stat_methods(cid: &str, input: &JsVal, expect: &JsVal, defs: &JsVal) {
     let probe = input.prop("probeId");
     let set_val = input.prop("setEnabledValue");
     let summary_before = engine.get_status_summary();
-    let missing_is_none = engine.get_strategy(&JsVal::str("__missing__")).is_none();
+    let missing_lookup = engine.get_strategy(&JsVal::str("__missing__")).map(strategy_js);
+    let missing_val = missing_lookup.clone().unwrap_or(JsVal::Undefined);
+    let missing_is_undefined = matches!(missing_val, JsVal::Undefined);
+    let missing_is_null = matches!(missing_val, JsVal::Null);
     let existing = engine.get_strategy(&probe).map(strategy_js);
     let status_missing = engine.get_strategy_status(&JsVal::str("__missing__"));
     let status_existing = engine.get_strategy_status(&probe);
     let status_keys: JsVal = match &status_existing {
-        Some(s) => JsVal::Array(s.keys().into_iter().map(JsVal::String).collect()),
+        Some(s) => JsVal::array(s.keys().into_iter().map(JsVal::String).collect()),
         None => JsVal::Null,
     };
-    let all_status = JsVal::Array(engine.get_all_strategies_status());
+    let all_status = JsVal::array(engine.get_all_strategies_status());
     let count = engine.get_strategy_count();
-    let all_ids = JsVal::Array(
-        engine
-            .get_all_strategies()
+    let all_refs_a = engine.get_all_strategies();
+    let all_refs_b = engine.get_all_strategies();
+    let all_ids = JsVal::array(
+        all_refs_a
             .iter()
             .map(|s| JsVal::String(s.id.js_to_string()))
             .collect(),
     );
+    // JS `all !== engine._strategies`: two calls return distinct arrays.
+    let all_is_copy = !std::ptr::eq(all_refs_a.as_ptr(), all_refs_b.as_ptr());
+    // JS `all.every((s,i) => s === engine._strategies[i])`: elements are the same Strategy refs.
+    let all_same_refs = all_refs_a.len() == engine.strategies().len()
+        && all_refs_a
+            .iter()
+            .zip(engine.strategies().iter())
+            .all(|(a, b)| std::ptr::eq(*a, b));
     let set_existing = engine.set_strategy_enabled(&probe, set_val.clone());
     let set_missing = engine.set_strategy_enabled(&JsVal::str("__missing__"), set_val);
     let enabled_after = engine
@@ -291,16 +304,13 @@ fn run_stat_methods(cid: &str, input: &JsVal, expect: &JsVal, defs: &JsVal) {
         .map(|s| s.enabled.clone())
         .unwrap_or(JsVal::Undefined);
     let status_after = engine.get_strategy_status(&probe).unwrap_or(JsVal::Null);
-    let actual = JsVal::Object(vec![
-        (
-            "getStrategyMissing".into(),
-            existing.clone().map(|_| ()).map(|_| JsVal::Undefined).unwrap_or(JsVal::Undefined),
-        ),
+    let actual = JsVal::object_from(vec![
+        ("getStrategyMissing".into(), missing_val),
         (
             "getStrategyMissingIsUndefined".into(),
-            JsVal::Bool(missing_is_none),
+            JsVal::Bool(missing_is_undefined),
         ),
-        ("getStrategyMissingIsNull".into(), JsVal::Bool(false)),
+        ("getStrategyMissingIsNull".into(), JsVal::Bool(missing_is_null)),
         (
             "getStrategyStatusMissing".into(),
             status_missing.clone().unwrap_or(JsVal::Null),
@@ -311,8 +321,8 @@ fn run_stat_methods(cid: &str, input: &JsVal, expect: &JsVal, defs: &JsVal) {
         ("getAllStrategiesStatus".into(), all_status),
         ("getStrategyCount".into(), JsVal::Number(count as f64)),
         ("getAllStrategiesIds".into(), all_ids),
-        ("getAllStrategiesIsCopy".into(), JsVal::Bool(true)),
-        ("getAllStrategiesElementsSameRefs".into(), JsVal::Bool(true)),
+        ("getAllStrategiesIsCopy".into(), JsVal::Bool(all_is_copy)),
+        ("getAllStrategiesElementsSameRefs".into(), JsVal::Bool(all_same_refs)),
         ("setStrategyEnabledExisting".into(), JsVal::Bool(set_existing)),
         ("setStrategyEnabledMissing".into(), JsVal::Bool(set_missing)),
         ("strategyEnabledAfterSet".into(), enabled_after),
@@ -323,7 +333,7 @@ fn run_stat_methods(cid: &str, input: &JsVal, expect: &JsVal, defs: &JsVal) {
 }
 
 fn binding_js(b: &LegPointTypeBinding) -> JsVal {
-    JsVal::Object(vec![
+    JsVal::object_from(vec![
         ("index".into(), JsVal::Number(b.index as f64)),
         ("priority".into(), b.priority.clone()),
         ("pointType".into(), JsVal::String(b.point_type.clone())),
@@ -338,7 +348,7 @@ fn normalize_premise_js(p: &NormalizedPremise) -> JsVal {
     entries.push(("confirmGate".into(), JsVal::Bool(p.confirm_gate)));
     entries.push(("confirmTypeId".into(), JsVal::String(p.confirm_type_id.clone())));
     entries.push(("timeoutMs".into(), JsVal::Number(p.timeout_ms)));
-    JsVal::Object(entries)
+    JsVal::object_from(entries)
 }
 
 fn run_pack_resolve(cid: &str, input: &JsVal, expect: &JsVal) {
@@ -376,7 +386,7 @@ fn run_pack_resolve(cid: &str, input: &JsVal, expect: &JsVal) {
                 "success" => ConfigUpdateOutcome::Ok(JsVal::object_pairs([("success", true)])),
                 "undefined" => ConfigUpdateOutcome::Ok(JsVal::Undefined),
                 "null" => ConfigUpdateOutcome::Ok(JsVal::Null),
-                "successFalse" => ConfigUpdateOutcome::Ok(JsVal::Object(vec![
+                "successFalse" => ConfigUpdateOutcome::Ok(JsVal::object_from(vec![
                     ("success".into(), JsVal::Bool(false)),
                     ("error".into(), JsVal::str("stub-down")),
                 ])),
@@ -385,13 +395,23 @@ fn run_pack_resolve(cid: &str, input: &JsVal, expect: &JsVal) {
             };
             let update_called = res.strategy_resolved.is_some();
             let resolved_val = res.strategy_resolved.clone().unwrap_or(JsVal::Null);
-            let memory_updated = if update_called {
-                apply_strategy_resolved_writeback(&cfg, &resolved_val, outcome)
-                    .updated_config
-                    .is_some()
+            let wb = if update_called {
+                Some(apply_strategy_resolved_writeback(&cfg, &resolved_val, outcome))
             } else {
-                false
+                None
             };
+            let merged_has_resolved = wb
+                .as_ref()
+                .is_some_and(|w| w.merged_config.has_own("strategyResolved"));
+            let memory_updated = wb.as_ref().is_some_and(|w| {
+                w.updated_config
+                    .as_ref()
+                    .is_some_and(|c| c.has_own("strategyResolved"))
+            });
+            let memory_replaced = wb.as_ref().and_then(|w| w.updated_config.as_ref()).is_some_and(|c| {
+                // JS `engine._experiment.config !== originalConfigObject` (object identity).
+                !c.js_strict_eq(&cfg)
+            });
 
             let build_val = match res.build_strategy_config() {
                 Ok(built) => {
@@ -400,7 +420,7 @@ fn run_pack_resolve(cid: &str, input: &JsVal, expect: &JsVal) {
                     let buy_arr = buys.as_array().unwrap_or(&[]);
                     let sell_arr = sells.as_array().unwrap_or(&[]);
                     let id_of = |kind: &str, legs: &[JsVal]| -> JsVal {
-                        JsVal::Array(
+                        JsVal::array(
                             legs.iter()
                                 .enumerate()
                                 .map(|(idx, l)| {
@@ -411,21 +431,31 @@ fn run_pack_resolve(cid: &str, input: &JsVal, expect: &JsVal) {
                                 .collect(),
                         )
                     };
+                    let def = res
+                        .strategy_definition
+                        .as_ref()
+                        .expect("build_strategy_config Ok implies definition");
+                    let buy_same = built
+                        .prop("buyStrategies")
+                        .js_strict_eq(&def.prop("buyLegs"));
+                    let sell_same = built
+                        .prop("sellStrategies")
+                        .js_strict_eq(&def.prop("sellLegs"));
                     let mut entries = vec![
                         ("buyCount".to_string(), JsVal::Number(buy_arr.len() as f64)),
                         ("sellCount".into(), JsVal::Number(sell_arr.len() as f64)),
                         (
                             "buySameAsDefinitionBuyLegs".into(),
-                            JsVal::Bool(res.point_type_active_by_id.is_none()),
+                            JsVal::Bool(buy_same),
                         ),
-                        ("sellSameAsDefinitionSellLegs".into(), JsVal::Bool(true)),
+                        ("sellSameAsDefinitionSellLegs".into(), JsVal::Bool(sell_same)),
                         (
                             "buyPriorities".into(),
-                            JsVal::Array(buy_arr.iter().map(|l| l.prop("priority")).collect()),
+                            JsVal::array(buy_arr.iter().map(|l| l.prop("priority")).collect()),
                         ),
                         (
                             "buyPointTypes".into(),
-                            JsVal::Array(
+                            JsVal::array(
                                 buy_arr
                                     .iter()
                                     .map(|l| {
@@ -437,7 +467,7 @@ fn run_pack_resolve(cid: &str, input: &JsVal, expect: &JsVal) {
                         ),
                         (
                             "sellLegIds".into(),
-                            JsVal::Array(
+                            JsVal::array(
                                 sell_arr
                                     .iter()
                                     .map(|l| {
@@ -453,25 +483,25 @@ fn run_pack_resolve(cid: &str, input: &JsVal, expect: &JsVal) {
                         ("backtestSellIds".into(), id_of("sell", sell_arr)),
                     ];
                     entries.shrink_to_fit();
-                    JsVal::Object(entries)
+                    JsVal::object_from(entries)
                 }
-                Err(e) => JsVal::Object(vec![("buildError".into(), actual_throw(&e))]),
+                Err(e) => JsVal::object_from(vec![("buildError".into(), actual_throw(&e))]),
             };
             let premise_by_type = if res.strategy_resolved.is_none() {
                 JsVal::Null
             } else {
-                JsVal::Object(
+                JsVal::object_from(
                     res.premise_by_type
                         .iter()
                         .map(|(k, p)| (k.clone(), normalize_premise_js(p)))
                         .collect(),
                 )
             };
-            let actual = JsVal::Object(vec![
+            let actual = JsVal::object_from(vec![
                 ("strategyResolved".into(), resolved_val),
                 (
                     "pointTypeDisabledLegs".into(),
-                    JsVal::Array(res.point_type_disabled_legs.clone()),
+                    JsVal::array(res.point_type_disabled_legs.clone()),
                 ),
                 (
                     "pointTypeActiveById".into(),
@@ -499,7 +529,7 @@ fn run_pack_resolve(cid: &str, input: &JsVal, expect: &JsVal) {
                 ("premiseByType".into(), premise_by_type),
                 (
                     "premiseLegIds".into(),
-                    JsVal::Array(
+                    JsVal::array(
                         res.premise_leg_ids
                             .premise_leg_ids
                             .iter()
@@ -511,7 +541,7 @@ fn run_pack_resolve(cid: &str, input: &JsVal, expect: &JsVal) {
                 ("updateConfigCalled".into(), JsVal::Bool(update_called)),
                 (
                     "updateConfigMergedHasResolved".into(),
-                    JsVal::Bool(update_called),
+                    JsVal::Bool(merged_has_resolved),
                 ),
                 (
                     "memoryConfigHasResolved".into(),
@@ -519,7 +549,7 @@ fn run_pack_resolve(cid: &str, input: &JsVal, expect: &JsVal) {
                 ),
                 (
                     "memoryConfigObjectReplaced".into(),
-                    JsVal::Bool(memory_updated),
+                    JsVal::Bool(memory_replaced),
                 ),
             ]);
             assert_eq!(&actual, expect, "{cid}: pack resolve mismatch");
@@ -574,7 +604,7 @@ fn run_case(cid: &str, op: &str, input: &JsVal, expect: &JsVal, defs: &JsVal) {
             match assert_leg_point_type_bindings(&buy_legs, module_on) {
                 Ok(list) => {
                     assert!(is_throw(expect).is_none(), "{cid}: expected throw");
-                    let actual = JsVal::Array(list.iter().map(binding_js).collect());
+                    let actual = JsVal::array(list.iter().map(binding_js).collect());
                     assert_eq!(&actual, expect, "{cid}");
                 }
                 Err(msg) => {
@@ -594,10 +624,7 @@ fn run_case(cid: &str, op: &str, input: &JsVal, expect: &JsVal, defs: &JsVal) {
 }
 
 fn run_fixture_file(name: &str) -> usize {
-    let Some(root) = load_fixture(name) else {
-        eprintln!("skip {name}: fixture file not found under rust/fixtures/strategy/engine/");
-        return 0;
-    };
+    let root = load_fixture(name);
     let defs = root.prop("keySetDefinitions");
     // sanity: embedded baseline key sets match fixture keySetDefinitions
     assert_eq!(
@@ -630,23 +657,17 @@ fn run_fixture_file(name: &str) -> usize {
 #[test]
 fn fixtures_pack_v185_load() {
     let n = run_fixture_file("pack-v185-load.json");
-    if n > 0 {
-        assert!(n >= 16, "expected at least 16 cases, got {n}");
-    }
+    assert!(n >= 16, "expected at least 16 cases, got {n}");
 }
 
 #[test]
 fn fixtures_invalid_cases() {
     let n = run_fixture_file("invalid-cases.json");
-    if n > 0 {
-        assert!(n >= 463, "expected at least 463 cases, got {n}");
-    }
+    assert!(n >= 463, "expected at least 463 cases, got {n}");
 }
 
 #[test]
 fn fixtures_eval_sort_cases() {
     let n = run_fixture_file("eval-sort-cases.json");
-    if n > 0 {
-        assert!(n >= 85, "expected at least 85 cases, got {n}");
-    }
+    assert!(n >= 85, "expected at least 85 cases, got {n}");
 }

@@ -11,7 +11,7 @@ fn js(text: &str) -> JsVal {
 }
 
 fn obj(pairs: Vec<(&str, JsVal)>) -> JsVal {
-    JsVal::Object(pairs.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
+    JsVal::object_from(pairs.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
 }
 
 fn leg_base() -> JsVal {
@@ -38,6 +38,7 @@ fn sell_base() -> JsVal {
 
 fn set(mut base: JsVal, key: &str, val: JsVal) -> JsVal {
     if let JsVal::Object(entries) = &mut base {
+        let entries = std::sync::Arc::make_mut(entries);
         if let Some(slot) = entries.iter_mut().find(|(k, _)| k == key) {
             slot.1 = val;
         } else {
@@ -49,6 +50,7 @@ fn set(mut base: JsVal, key: &str, val: JsVal) -> JsVal {
 
 fn del(mut base: JsVal, key: &str) -> JsVal {
     if let JsVal::Object(entries) = &mut base {
+        let entries = std::sync::Arc::make_mut(entries);
         entries.retain(|(k, _)| k != key);
     }
     base
@@ -368,7 +370,7 @@ fn normalize_cards_truth_table() {
         JsVal::str(""),
         JsVal::Null,
         JsVal::Bool(true),
-        JsVal::Array(vec![]),
+        JsVal::array(vec![]),
     ] {
         assert_eq!(normalize_cards(&raw, "buy"), Cards::Null, "raw {raw:?}");
     }
@@ -1971,8 +1973,8 @@ fn pack_sell(prio: f64) -> JsVal {
 
 fn pack_def(buy: Vec<JsVal>, sell: Vec<JsVal>, modules: Option<JsVal>) -> JsVal {
     let mut pairs = vec![
-        ("buyLegs", JsVal::Array(buy)),
-        ("sellLegs", JsVal::Array(sell)),
+        ("buyLegs", JsVal::array(buy)),
+        ("sellLegs", JsVal::array(sell)),
     ];
     if let Some(m) = modules {
         pairs.push(("modules", m));
@@ -2059,7 +2061,7 @@ fn resolve_pack_and_build_strategy_config() {
         "策略包 modules.cheatCheck 携带未知版本键 \"v7\"（可用：v1/v2）"
     );
     // modules shape error
-    let def = pack_def(vec![pack_buy(1.0, None)], vec![pack_sell(2.0)], Some(JsVal::Array(vec![])));
+    let def = pack_def(vec![pack_buy(1.0, None)], vec![pack_sell(2.0)], Some(JsVal::array(vec![])));
     let d7 = resolve_deps(Some(row(def, "m", JsVal::Number(1.0))));
     assert_eq!(
         resolve_cfg(cfg_sid.clone(), &d7).unwrap_err().message(),
@@ -2153,7 +2155,7 @@ fn resolve_pack_point_types_card_quota_and_premise() {
             .iter()
             .map(|(k, _)| (k.clone(), JsVal::Bool(k == "normal")))
             .collect();
-        JsVal::object_pairs([("active", JsVal::Object(entries))])
+        JsVal::object_pairs([("active", JsVal::object_from(entries))])
     };
     let cfg = obj(vec![
         ("strategyId", JsVal::str("pack-id-1")),
@@ -2166,7 +2168,7 @@ fn resolve_pack_point_types_card_quota_and_premise() {
     );
     let audit = res.strategy_resolved.as_ref().unwrap().prop("pointTypes");
     assert_eq!(audit.prop("source"), JsVal::str("experiment"));
-    assert_eq!(audit.prop("active"), JsVal::Array(vec![JsVal::str("normal")]));
+    assert_eq!(audit.prop("active"), JsVal::array(vec![JsVal::str("normal")]));
     assert_eq!(audit.prop("inactive").as_array().unwrap().len(), 28);
     // E3 partial
     let partial_entries: Vec<(String, JsVal)> = effective_point_type_active(None)
@@ -2179,7 +2181,7 @@ fn resolve_pack_point_types_card_quota_and_premise() {
         .collect();
     let cfg = obj(vec![
         ("strategyId", JsVal::str("pack-id-1")),
-        ("pointTypes", JsVal::object_pairs([("active", JsVal::Object(partial_entries))])),
+        ("pointTypes", JsVal::object_pairs([("active", JsVal::object_from(partial_entries))])),
     ]);
     let res = resolve_cfg(cfg, &d).unwrap();
     assert_eq!(
@@ -2425,4 +2427,167 @@ fn non_finite_and_undefined_fixture_encoding() {
     let engine = StrategyEngine::new();
     assert!(engine.get_strategy(&JsVal::str("missing")).is_none());
     assert!(engine.get_strategy_status(&JsVal::str("missing")).is_none());
+}
+
+#[test]
+fn from_config_null_throws_and_undefined_defaults() {
+    // JS `new StrategyEngine()` / `new StrategyEngine(undefined)` uses default `{}` -> empty engine.
+    assert!(StrategyEngine::from_config(&JsVal::Undefined).unwrap().strategies().is_empty());
+    let empty_cfg = js("{}");
+    assert!(StrategyEngine::from_config(&empty_cfg).unwrap().strategies().is_empty());
+    // JS `new StrategyEngine(null)` reads `config.strategies` -> exact TypeError.
+    let err = match StrategyEngine::from_config(&JsVal::Null) {
+        Ok(_) => panic!("expected TypeError"),
+        Err(e) => e,
+    };
+    assert!(err.is_type_error);
+    assert_eq!(err.message(), "Cannot read properties of null (reading 'strategies')");
+    // config.strategies falsy/nullish skips loading (JS `if (config.strategies)`).
+    let cfg = js(r#"{"strategies":null}"#);
+    assert!(StrategyEngine::from_config(&cfg).unwrap().strategies().is_empty());
+    // loadStrategies(null / undefined) throws TypeError on `.length`.
+    let mut engine = StrategyEngine::new();
+    let err = engine.load_strategies_value(&JsVal::Null, None, None, None).unwrap_err();
+    assert!(err.is_type_error);
+    assert_eq!(err.message(), "Cannot read properties of null (reading 'length')");
+    let err = engine.load_strategies_value(&JsVal::Undefined, None, None, None).unwrap_err();
+    assert!(err.is_type_error);
+    assert_eq!(err.message(), "Cannot read properties of undefined (reading 'length')");
+    // array-like object with length 0 behaves as empty
+    let cfg = js(r#"{"strategies":{"length":0}}"#);
+    assert!(StrategyEngine::from_config(&cfg).unwrap().strategies().is_empty());
+}
+
+#[test]
+fn js_strict_eq_aggregate_identity() {
+    // Different empty aggregates are distinct references.
+    let a1 = JsVal::array(vec![]);
+    let a2 = JsVal::array(vec![]);
+    assert!(!a1.js_strict_eq(&a2));
+    assert!(a1.js_strict_eq(&a1.clone())); // clone shares identity
+    let o1 = JsVal::object_from(vec![]);
+    let o2 = JsVal::object_from(vec![]);
+    assert!(!o1.js_strict_eq(&o2));
+    assert!(o1.js_strict_eq(&o1.clone()));
+    // Non-empty different references also unequal even with identical structure.
+    let n1 = JsVal::array(vec![JsVal::Number(1.0)]);
+    let n2 = JsVal::array(vec![JsVal::Number(1.0)]);
+    assert!(!n1.js_strict_eq(&n2));
+    assert!(n1.js_strict_eq(&n1.clone()));
+    // Structural equality still holds for ordinary comparisons (fixtures/tests).
+    assert_eq!(JsVal::array(vec![JsVal::Number(1.0)]), JsVal::array(vec![JsVal::Number(1.0)]));
+    assert_eq!(JsVal::object_from(vec![("a".into(), JsVal::Bool(true))]), js(r#"{"a":true}"#));
+
+    // Strategy whose id is an empty array reference: only the same reference matches.
+    let id_ref = JsVal::array(vec![]);
+    let cfg = set(simple_leg("A", "buy", JsVal::Number(1.0), "x > 1"), "id", id_ref.clone());
+    let mut engine = load_many(vec![cfg]);
+    assert!(engine.get_strategy(&JsVal::array(vec![])).is_none());
+    assert!(engine.get_strategy_status(&JsVal::array(vec![])).is_none());
+    assert!(engine.get_strategy(&JsVal::object_from(vec![])).is_none());
+    assert!(engine.get_strategy(&id_ref).is_some());
+    assert!(engine.set_strategy_enabled(&JsVal::array(vec![]), JsVal::Bool(false)) == false);
+    assert!(engine.set_strategy_enabled(&id_ref.clone(), JsVal::Bool(false)));
+    assert!(engine.set_strategy_enabled(&id_ref, JsVal::Bool(true)));
+    // excludeStrategyIds uses strict equality too.
+    let factors = FactorResults::from_object_pairs([("x", JsValue::Number(2.0))]);
+    let opts_diff = EvalOptions { exclude_strategy_ids: Some(vec![JsVal::array(vec![])]) };
+    assert!(engine.evaluate(&factors, 0.0, None, None, Some(&opts_diff)).unwrap().is_some());
+    let opts_same = EvalOptions { exclude_strategy_ids: Some(vec![id_ref.clone()]) };
+    assert!(engine.evaluate(&factors, 0.0, None, None, Some(&opts_same)).unwrap().is_none());
+}
+
+#[test]
+fn number_to_string_tie_in_engine_error_message() {
+    // B-2 T2 path: numeric id is rendered via JsVal::js_to_string (Number::toString).
+    let cfg = js(
+        r#"{"id":619768206561690.2,"name":"n","action":"hold","priority":1,"condition":"x > 1"}"#,
+    );
+    let err = load_err(cfg, None);
+    assert_eq!(
+        err,
+        "策略[619768206561690.2]的action必须是 'buy' 或 'sell'"
+    );
+}
+
+#[test]
+fn json_key_order_preserved_and_used_in_error_messages() {
+    // Non-canonical (non-sorted) key order must survive parsing into JsVal.
+    let raw: JsVal = serde_json::from_str(r#"{"z":1,"a":2,"m":3}"#).unwrap();
+    assert_eq!(raw.keys(), vec!["z", "a", "m"]);
+    assert_eq!(raw.js_json_stringify(), r#"{"z":1,"a":2,"m":3}"#);
+    // Direct serde_json::Value -> JsVal path also preserves order (preserve_order).
+    let v: serde_json::Value = serde_json::from_str(r#"{"z":1,"a":2,"m":3}"#).unwrap();
+    assert_eq!(JsVal::from_json_value(&v).keys(), vec!["z", "a", "m"]);
+    // Error message embeds JSON.stringify(raw) in insertion order.
+    let raw_non_object = js(r#"[{"z":1,"a":2,"m":3}]"#);
+    let r = normalize_sell_debounce_by_type(&raw_non_object);
+    let msg = r.error.unwrap();
+    assert!(
+        msg.contains(r#"[{"z":1,"a":2,"m":3}]"#),
+        "message should keep insertion order: {msg}"
+    );
+    let ks = FactorKeySets::baseline();
+    let legs = js(r#"[{"id":"L","action":"buy","priority":1,"condition":"tradeCount >= 1","buyPhase":{"z":1,"a":2}}]"#);
+    let vr = validate_legs_value(&JsVal::str("buy"), &legs, &ks);
+    assert!(!vr.valid);
+    assert!(
+        vr.errors.iter().any(|e| e.contains(r#"{"z":1,"a":2}"#)),
+        "validate message should keep insertion order: {:?}",
+        vr.errors
+    );
+    // High-precision JSON number parsing round-trips (float_roundtrip feature).
+    let n: JsVal = serde_json::from_str("6.214220940698814e+302").unwrap();
+    assert_eq!(n.as_f64(), Some(6.214220940698814e+302f64));
+}
+
+#[test]
+fn point_type_and_sell_labels_present() {
+    let pts = point_types();
+    assert_eq!(pts.len(), 29);
+    for t in pts {
+        assert!(!t.label.is_empty(), "point type {} missing label", t.id);
+    }
+    assert_eq!(
+        pts.iter().find(|t| t.id == "normal").unwrap().label,
+        "未归入任何类型（丢弃不交易）"
+    );
+    let sells = sell_point_types();
+    let expected = [
+        ("market_maker_loss", "做市币止损"),
+        ("mega_cap", "极高市值（价格已经足够高）"),
+        ("ultra_cap", "超高市值（基本确认金狗）"),
+        ("high_cap", "高市值（已经大涨）"),
+        ("mid_cap", "中等市值（小涨幅）"),
+        ("low_cap", "低市值（尚未脱离地面）"),
+        ("normal", "地板市值（接近发行价）"),
+    ];
+    assert_eq!(sells.len(), expected.len());
+    for (t, (id, label)) in sells.iter().zip(expected) {
+        assert_eq!(t.id, id);
+        assert_eq!(t.label, label);
+    }
+}
+
+#[test]
+fn evaluate_tri_ast_and_string_and_arc_agree() {
+    let engine = StrategyEngine::new();
+    let ev = engine.evaluator();
+    let factors = FactorResults::from_object_pairs([
+        ("x", JsValue::Number(2.0)),
+        ("y", JsValue::Null),
+    ]);
+    let known = KnownKeys::All;
+    let cond = "x > 1 AND (y IS NULL OR z > 3)";
+    let ast = ev.parse_condition(cond).unwrap();
+    let from_str = ev
+        .evaluate_tri(ConditionInput::Str(cond), &factors, known)
+        .unwrap();
+    let from_ast = ev
+        .evaluate_tri(ConditionInput::Ast(&ast), &factors, known)
+        .unwrap();
+    let from_arc = ev.evaluate_tri_arc(&ast, &factors, known).unwrap();
+    assert_eq!(from_str, Some(true));
+    assert_eq!(from_ast, from_str);
+    assert_eq!(from_arc, from_str);
 }

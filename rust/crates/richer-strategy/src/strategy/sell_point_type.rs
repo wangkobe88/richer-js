@@ -22,6 +22,7 @@ const MM_BUY_TYPES: &str = "boughtByPointType == 'market_maker_rhythm_pit' OR bo
 pub struct SellPointTypeEntry {
     pub id: &'static str,
     pub active: bool,
+    pub label: &'static str,
     pub condition: Option<String>,
     pub policy: JsVal,
     pub note: &'static str,
@@ -41,6 +42,7 @@ pub fn sell_point_types() -> &'static [SellPointTypeEntry] {
             SellPointTypeEntry {
                 id: "market_maker_loss",
                 active: true,
+                label: "做市币止损",
                 condition: Some(format!("({}) AND profitPercent <= -25", MM_BUY_TYPES)),
                 policy: no_presence(),
                 note: "买入点位类型=做市币（强势做市币 / 普通做市币 / 早买待确认）∧ 亏损比例 ≥25%——大户在场门（famous/聪明钱/机器）不拦（亏过 25% 大概率做市者已跑）",
@@ -48,6 +50,7 @@ pub fn sell_point_types() -> &'static [SellPointTypeEntry] {
             SellPointTypeEntry {
                 id: "mega_cap",
                 active: true,
+                label: "极高市值（价格已经足够高）",
                 condition: Some(format!(
                     "({}) AND marketCap >= 40 AND tokenAgeAtMcap40Sec <= 180",
                     MM_BUY_TYPES
@@ -58,6 +61,7 @@ pub fn sell_point_types() -> &'static [SellPointTypeEntry] {
             SellPointTypeEntry {
                 id: "ultra_cap",
                 active: true,
+                label: "超高市值（基本确认金狗）",
                 condition: Some("marketCap >= 27".to_string()),
                 policy: JsVal::object(),
                 note: "27 ~ 40 BNB ≈ $20.1K ~ $29.8K",
@@ -65,6 +69,7 @@ pub fn sell_point_types() -> &'static [SellPointTypeEntry] {
             SellPointTypeEntry {
                 id: "high_cap",
                 active: true,
+                label: "高市值（已经大涨）",
                 condition: Some("marketCap >= 13.4".to_string()),
                 policy: JsVal::object(),
                 note: "13.4 ~ 27 BNB ≈ $10K ~ $20.1K",
@@ -72,6 +77,7 @@ pub fn sell_point_types() -> &'static [SellPointTypeEntry] {
             SellPointTypeEntry {
                 id: "mid_cap",
                 active: true,
+                label: "中等市值（小涨幅）",
                 condition: Some("marketCap >= 8.1".to_string()),
                 policy: JsVal::object_pairs([
                     ("smartHold", JsVal::str("skip")),
@@ -82,6 +88,7 @@ pub fn sell_point_types() -> &'static [SellPointTypeEntry] {
             SellPointTypeEntry {
                 id: "low_cap",
                 active: true,
+                label: "低市值（尚未脱离地面）",
                 condition: Some("marketCap >= 6".to_string()),
                 policy: no_presence(),
                 note: "6 ~ 8.1 BNB ≈ $4.5K ~ $6K",
@@ -89,6 +96,7 @@ pub fn sell_point_types() -> &'static [SellPointTypeEntry] {
             SellPointTypeEntry {
                 id: "normal",
                 active: true,
+                label: "地板市值（接近发行价）",
                 condition: None,
                 policy: no_presence(),
                 note: "< 6 BNB ≈ $4.5K 以下（或市值不可得）",
@@ -160,7 +168,7 @@ pub fn validate_policy_dims(dims: &JsVal, where_: &str) -> Result<OrderedMap, St
             if !matches!(max, JsVal::Undefined) {
                 o.push(("maxLossPct".to_string(), max));
             }
-            out.insert(dim, JsVal::Object(o));
+            out.insert(dim, JsVal::object_from(o));
             continue;
         }
         if dim == "stallQuietHold" {
@@ -403,13 +411,13 @@ pub fn effective_sell_point_type_policy(
     }
     let mut out = OrderedMap::new();
     if let JsVal::Object(entries) = &type_.policy {
-        for (k, v) in entries {
+        for (k, v) in entries.iter() {
             out.insert(k.clone(), v.clone());
         }
     }
     for layer in [star, own].into_iter().flatten() {
         if let JsVal::Object(entries) = layer {
-            for (k, v) in entries {
+            for (k, v) in entries.iter() {
                 out.insert(k.clone(), v.clone());
             }
         }

@@ -176,7 +176,7 @@ pub fn status_summary_to_json(strategies: &[Strategy]) -> JsVal {
     let items: Vec<JsVal> = strategies
         .iter()
         .map(|s| {
-            JsVal::Object(vec![
+            JsVal::object_from(vec![
                 ("id".into(), s.id.clone()),
                 ("name".into(), s.name.clone()),
                 ("action".into(), s.action.clone()),
@@ -186,16 +186,16 @@ pub fn status_summary_to_json(strategies: &[Strategy]) -> JsVal {
             ])
         })
         .collect();
-    JsVal::Object(vec![
+    JsVal::object_from(vec![
         ("totalStrategies".into(), JsVal::Number(total as f64)),
         ("enabledStrategies".into(), JsVal::Number(enabled as f64)),
-        ("strategies".into(), JsVal::Array(items)),
+        ("strategies".into(), JsVal::array(items)),
     ])
 }
 
 /// `getStrategyStatus()` output (5 keys) or `None` (= JS null).
 pub fn strategy_status_to_json(s: &Strategy) -> JsVal {
-    JsVal::Object(vec![
+    JsVal::object_from(vec![
         ("id".into(), s.id.clone()),
         ("name".into(), s.name.clone()),
         ("action".into(), s.action.clone()),

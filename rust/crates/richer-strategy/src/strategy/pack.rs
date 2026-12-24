@@ -112,7 +112,7 @@ pub fn resolve_strategy_pack(
         .filter(|(_, v)| matches!(v, JsVal::Bool(false)))
         .map(|(k, _)| JsVal::String(k.clone()))
         .collect();
-    let sell_audit = JsVal::Object(vec![
+    let sell_audit = JsVal::object_from(vec![
         (
             "version".into(),
             JsVal::String(SELL_POINT_TYPE_VERSION.to_string()),
@@ -128,8 +128,8 @@ pub fn resolve_strategy_pack(
                 .to_string(),
             ),
         ),
-        ("active".into(), JsVal::Array(sell_audit_active)),
-        ("inactive".into(), JsVal::Array(sell_audit_inactive)),
+        ("active".into(), JsVal::array(sell_audit_active)),
+        ("inactive".into(), JsVal::array(sell_audit_inactive)),
         (
             "policyOverride".into(),
             match &sell_policy {
@@ -265,7 +265,7 @@ pub fn resolve_strategy_pack(
             .filter(|(_, v)| matches!(v, JsVal::Bool(false)))
             .map(|(k, _)| JsVal::String(k.clone()))
             .collect();
-        let audit = JsVal::Object(vec![
+        let audit = JsVal::object_from(vec![
             (
                 "source".into(),
                 JsVal::String(
@@ -277,9 +277,9 @@ pub fn resolve_strategy_pack(
                     .to_string(),
                 ),
             ),
-            ("active".into(), JsVal::Array(active_ids)),
-            ("inactive".into(), JsVal::Array(inactive_ids)),
-            ("disabledLegs".into(), JsVal::Array(disabled.clone())),
+            ("active".into(), JsVal::array(active_ids)),
+            ("inactive".into(), JsVal::array(inactive_ids)),
+            ("disabledLegs".into(), JsVal::array(disabled.clone())),
             (
                 "cardQuota".into(),
                 match &card_quota {
@@ -405,7 +405,7 @@ pub fn resolve_strategy_pack(
         ("modules".into(), modules_resolved.to_js_val()),
         (
             "legs".into(),
-            JsVal::Object(vec![
+            JsVal::object_from(vec![
                 ("buyLegs".into(), buy_legs.clone()),
                 ("sellLegs".into(), sell_legs.clone()),
             ]),
@@ -415,7 +415,7 @@ pub fn resolve_strategy_pack(
         resolved_entries.push(("pointTypes".into(), pt));
     }
     resolved_entries.push(("sellPointTypes".into(), sell_audit.clone()));
-    let strategy_resolved = JsVal::Object(resolved_entries);
+    let strategy_resolved = JsVal::object_from(resolved_entries);
 
     state.strategy_definition = Some(def);
     state.strategy_resolved = Some(strategy_resolved);
@@ -446,10 +446,10 @@ impl ResolvedStrategyPack {
                         !matches!(active.get(&key), Some(JsVal::Bool(false)))
                     })
                     .collect();
-                JsVal::Array(filtered)
+                JsVal::array(filtered)
             }
         };
-        Ok(JsVal::Object(vec![
+        Ok(JsVal::object_from(vec![
             ("buyStrategies".into(), buy_out),
             ("sellStrategies".into(), sell_legs),
         ]))
@@ -473,6 +473,9 @@ pub enum ConfigUpdateOutcome {
 
 #[derive(Debug, Clone)]
 pub struct WritebackOutcome {
+    /// Merged config passed to `updateConfig` (`{...cfg, strategyResolved}`, always built
+    /// before the update call — faithful to JS even when the update fails/throws).
+    pub merged_config: JsVal,
     /// Merged config to keep in memory (`None` = memory not updated).
     pub updated_config: Option<JsVal>,
     pub warning: Option<String>,
@@ -485,8 +488,19 @@ pub fn apply_strategy_resolved_writeback(
     resolved: &JsVal,
     outcome: ConfigUpdateOutcome,
 ) -> WritebackOutcome {
+    let mut entries = match cfg {
+        JsVal::Object(entries) => entries.as_ref().clone(),
+        _ => Vec::new(),
+    };
+    if let Some(slot) = entries.iter_mut().find(|(k, _)| k == "strategyResolved") {
+        slot.1 = resolved.clone();
+    } else {
+        entries.push(("strategyResolved".to_string(), resolved.clone()));
+    }
+    let merged_config = JsVal::object_from(entries);
     match outcome {
         ConfigUpdateOutcome::Err(msg) => WritebackOutcome {
+            merged_config,
             updated_config: None,
             warning: Some(format!(
                 "strategyResolved 审计写回异常（不影响启动）: {}",
@@ -504,6 +518,7 @@ pub fn apply_strategy_resolved_writeback(
                     "未知错误".to_string()
                 };
                 return WritebackOutcome {
+                    merged_config,
                     updated_config: None,
                     warning: Some(format!(
                         "strategyResolved 审计写回失败（不影响启动）: {}",
@@ -511,17 +526,9 @@ pub fn apply_strategy_resolved_writeback(
                     )),
                 };
             }
-            let mut entries = match cfg {
-                JsVal::Object(entries) => entries.clone(),
-                _ => Vec::new(),
-            };
-            if let Some(slot) = entries.iter_mut().find(|(k, _)| k == "strategyResolved") {
-                slot.1 = resolved.clone();
-            } else {
-                entries.push(("strategyResolved".to_string(), resolved.clone()));
-            }
             WritebackOutcome {
-                updated_config: Some(JsVal::Object(entries)),
+                updated_config: Some(merged_config.clone()),
+                merged_config,
                 warning: None,
             }
         }

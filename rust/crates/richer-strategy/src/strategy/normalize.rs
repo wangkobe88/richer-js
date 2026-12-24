@@ -177,7 +177,7 @@ impl SellDebounceByType {
     }
 
     pub fn to_js_val(&self) -> JsVal {
-        JsVal::Object(
+        JsVal::object_from(
             self.entries
                 .iter()
                 .map(|(k, v)| (k.clone(), v.to_js_val()))
@@ -254,7 +254,7 @@ impl SellDebounceSection {
                 _ => {}
             }
         }
-        JsVal::Object(out)
+        JsVal::object_from(out)
     }
 
     pub fn to_fixture_json(&self) -> serde_json::Value {
@@ -785,7 +785,7 @@ pub fn normalize_signal_gate(raw: &JsVal) -> NormalizeResult<SignalGate> {
     let bp = raw.prop("bpPassLevels");
     if !bp.is_nullish() {
         let arr: Vec<JsVal> = match &bp {
-            JsVal::Array(items) => items.clone(),
+            JsVal::Array(items) => items.as_ref().clone(),
             other => vec![other.clone()],
         };
         let valid = !arr.is_empty()

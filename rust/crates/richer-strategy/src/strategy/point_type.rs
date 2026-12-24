@@ -13,6 +13,7 @@ use super::value::{JsVal, OrderedMap};
 pub struct PointTypeEntry {
     pub id: String,
     pub active: bool,
+    pub label: String,
     pub condition: Option<String>,
     pub policy: JsVal,
     pub premise: Option<JsVal>,
@@ -23,9 +24,10 @@ fn parse_registry() -> Vec<PointTypeEntry> {
         .expect("embedded point_types_v1.json must parse");
     let mut out = Vec::new();
     if let JsVal::Array(items) = raw {
-        for item in items {
+        for item in items.iter() {
             let id = item.prop("id").as_str().map(|s| s.to_string()).unwrap_or_default();
             let active = matches!(item.prop("active"), JsVal::Bool(true));
+            let label = item.prop("label").as_str().unwrap_or("").to_string();
             let condition = match item.prop("condition") {
                 JsVal::String(s) => Some(s),
                 _ => None,
@@ -41,6 +43,7 @@ fn parse_registry() -> Vec<PointTypeEntry> {
             out.push(PointTypeEntry {
                 id,
                 active,
+                label,
                 condition,
                 policy,
                 premise,
@@ -84,43 +87,55 @@ pub fn assert_point_types_valid(fa_keys: &FactorKeySet) -> Result<(), String> {
     let registry = point_types();
     assert_registry_premises_valid(registry)?;
     let evaluator = ConditionEvaluator::new();
-    for t in registry {
-        if let Some(cond) = &t.condition {
-            let ast = evaluator
-                .parse_condition(cond)
-                .map_err(|e| format!("[pointType] 类型 {} condition 解析失败：{}", t.id, e.message()))?;
-            let v = evaluator.validate_condition(&ast, fa_keys);
-            if !v.valid {
+    // JS `typeof type.active !== 'boolean'` check (structurally impossible on the
+    // embedded baseline; re-read raw JSON so a hand-edited registry still fails loud).
+    let raw: JsVal = serde_json::from_str(POINT_TYPES_BASELINE_JSON)
+        .expect("embedded point_types_v1.json must parse");
+    if let JsVal::Array(items) = raw {
+        for item in items.iter() {
+            if !matches!(item.prop("active"), JsVal::Bool(_)) {
                 return Err(format!(
-                    "[pointType] 类型 {} condition 非法：{}",
-                    t.id,
-                    v.errors.join("；")
+                    "[pointType] 类型 {} 缺 active 布尔字段（2026-11-25 起必填）",
+                    item.prop("id").js_to_string()
                 ));
             }
-            if let Some(p) = &t.premise {
-                let cc = p.prop("confirmCondition");
-                if matches!(cc, JsVal::String(_)) {
-                    let text = cc.as_str().unwrap_or("");
-                    let past = evaluator.parse_condition(text).map_err(|e| {
-                        format!(
-                            "[pointType] 类型 {} premise.confirmCondition 解析失败：{}",
-                            t.id,
-                            e.message()
-                        )
-                    })?;
-                    let pv = evaluator.validate_condition(&past, fa_keys);
-                    if !pv.valid {
-                        return Err(format!(
-                            "[pointType] 类型 {} premise.confirmCondition 非法：{}",
-                            t.id,
-                            pv.errors.join("；")
-                        ));
-                    }
+        }
+    }
+    for t in registry {
+        // JS `if (type.condition == null) continue;` skips parse/premise/policy for normal.
+        let Some(cond) = &t.condition else {
+            continue;
+        };
+        let ast = evaluator
+            .parse_condition(cond)
+            .map_err(|e| e.message().to_string())?;
+        let v = evaluator.validate_condition(&ast, fa_keys);
+        if !v.valid {
+            return Err(format!(
+                "[pointType] 类型 {} condition 非法：{}",
+                t.id,
+                v.errors.join("；")
+            ));
+        }
+        if let Some(p) = &t.premise {
+            let cc = p.prop("confirmCondition");
+            if matches!(cc, JsVal::String(_)) {
+                let text = cc.as_str().unwrap_or("");
+                let past = evaluator
+                    .parse_condition(text)
+                    .map_err(|e| e.message().to_string())?;
+                let pv = evaluator.validate_condition(&past, fa_keys);
+                if !pv.valid {
+                    return Err(format!(
+                        "[pointType] 类型 {} premise.confirmCondition 非法：{}",
+                        t.id,
+                        pv.errors.join("；")
+                    ));
                 }
             }
         }
         if let JsVal::Object(entries) = &t.policy {
-            for (dim, value) in entries {
+            for (dim, value) in entries.iter() {
                 if dim == "factorCheckArmExempt" || dim == "factorCheckArmActivate" {
                     let is_activate = dim == "factorCheckArmActivate";
                     let ok = match value {

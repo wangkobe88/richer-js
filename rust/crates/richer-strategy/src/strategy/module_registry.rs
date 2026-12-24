@@ -142,7 +142,7 @@ pub fn list_module_versions() -> OrderedMap {
         let variants = module_variants(name).unwrap_or(&[]);
         out.insert(
             (*name).to_string(),
-            JsVal::Array(
+            JsVal::array(
                 variants
                     .iter()
                     .map(|v| JsVal::String((*v).to_string()))
