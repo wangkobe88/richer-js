@@ -4,7 +4,7 @@
  * M6 W1+W2+W3+W4 richer-web JS oracle fixture recorder (zero DB / zero external network).
  *
  * Usage:
- *   node scripts/rust-parity/record-web-fixtures.cjs [--slice w1|w2|w3|w4|all]
+ *   node scripts/rust-parity/record-web-fixtures.cjs [--slice w1|w2|w3|w4|w5|all]
  *   node scripts/rust-parity/record-web-fixtures.cjs --check [--slice all]
  *   node scripts/rust-parity/record-web-fixtures.cjs --w2-oracle
  *   node scripts/rust-parity/record-web-fixtures.cjs --w3-oracle
@@ -6557,6 +6557,809 @@ async function runW4Oracle() {
   return { ok, mode: 'w4-oracle', total: checks.length, passed: checks.filter((c) => c.ok).length, failed: checks.filter((c) => !c.ok) };
 }
 
+
+// ---------------------------------------------------------------------------
+// W5: wallets / token holders / executors / manual trades / live wallets / analyze
+// ---------------------------------------------------------------------------
+
+const W5_OUT_DIR = path.join(ROOT, 'rust/fixtures/web/w5');
+const W5_W1 = '0x0000000000000000000000000000000000000001';
+const W5_W2 = '0x0000000000000000000000000000000000000002';
+const W5_W3 = '0x0000000000000000000000000000000000000003';
+const W5_LP1 = '0x5c952063c7fc8610ffdb798152d69f0b9550762b';
+const W5_LP1_UP = '0x5C952063C7FC8610FFDB798152D69F0B9550762B';
+const W5_LP2 = '0xe2ce6ab80874fa9fa2aae65d277dd6b8e65c9de0';
+const W5_TOKEN = '0x00000000000000000000000000000000000000aa';
+const W5_EXP = 'exp-w5-1';
+const W5_PK = '0x' + 'ab'.repeat(32);
+const W5_PK_BADHEX = '0x' + 'z'.repeat(64);
+const W5_ENC_KEY = 'w5-test-encryption-key';
+const W5_NOW_ISO = new Date(FIXED_CLOCK).toISOString();
+const W5_T1_ISO = new Date(FIXED_CLOCK - 3600 * 1000).toISOString();
+const W5_T2_ISO = new Date(FIXED_CLOCK - 7200 * 1000).toISOString();
+const W5_T3_ISO = new Date(FIXED_CLOCK - 10800 * 1000).toISOString();
+
+function w5ExpectFromChild(result) {
+  const headers = filterHeaders(result.headers);
+  let json;
+  let hasJson = false;
+  try {
+    json = JSON.parse(result.body_text);
+    hasJson = true;
+  } catch (e) {
+    hasJson = false;
+  }
+  const expect = { status: result.status, headers_subset: headers };
+  if (hasJson) expect.json = json;
+  else expect.raw_body = result.body_text;
+  expect.body_sha256 = sha256(Buffer.from(result.body_text, 'utf8'));
+  expect.body_length = Buffer.byteLength(result.body_text, 'utf8');
+  expect.db_calls = result.db_calls || [];
+  return expect;
+}
+
+function w5RecordHttp(file, id, description, defs) {
+  const built = defs.map((d) => w2BuildCase(d));
+  const results = w2RunGroup(Object.assign({}, FAKE_DB_BOOT), built.map((b) => b.child));
+  const cases = [];
+  for (const b of built) {
+    const result = results[b.child.id];
+    if (!result) throw new Error(`missing w5 child result for ${b.child.id}`);
+    b.caseObj.expect = w5ExpectFromChild(result);
+    cases.push(b.caseObj);
+  }
+  const content = JSON.stringify({
+    schema: 'web-case/v1',
+    id,
+    slice: 'w5',
+    description,
+    cases,
+  }, null, 2) + '\n';
+  return { file, content, count: cases.length };
+}
+
+function w5WalletRow(over = {}) {
+  return Object.assign({
+    id: 'w1',
+    address: W5_W1,
+    chain: 'bsc',
+    name: 'Wallet One',
+    category: 'pump_group',
+    created_at: '2026-12-01T00:00:00.000Z',
+    updated_at: '2026-12-01T00:00:00.000Z',
+  }, over);
+}
+
+function w5SnapshotRow(over = {}) {
+  return Object.assign({
+    id: 1,
+    token_address: W5_TOKEN,
+    experiment_id: 'exp-abc123456',
+    holder_data: {
+      holders: [
+        { address: W5_W1, holder: W5_W1, balance_ratio: 0.05, balance_usd: 100, main_coin_balance: '1.5' },
+        { address: W5_W2, holder: W5_W2, balance_ratio: 0, balance_usd: 0, main_coin_balance: 0 },
+        { holder: W5_W3, balance_ratio: '2%', balance_usd: '5' },
+      ],
+    },
+    snapshot_id: 's1',
+    checked_at: '2026-12-24T01:00:00.000Z',
+    created_at: '2026-12-24T00:00:00.000Z',
+  }, over);
+}
+
+function buildW5WalletCases() {
+  const cases = [];
+  const add = (def) => cases.push(def);
+  add({ id: 'w5-wallets-list-ok', method: 'GET', path: '/api/wallets',
+    state: { wallets: [
+      w5WalletRow({ id: 'w1', address: W5_W1 }),
+      w5WalletRow({ id: 'w10', address: W5_W2, name: 'Wallet Ten', category: 'dev' }),
+      w5WalletRow({ id: 'w5', address: W5_W3, name: null, category: null }),
+    ] } });
+  add({ id: 'w5-wallets-list-db-error-empty', method: 'GET', path: '/api/wallets',
+    state: { wallets: [w5WalletRow()] },
+    errors: { 'wallets.select': { message: 'boom' } } });
+  add({ id: 'w5-wallets-create-ok', method: 'POST', path: '/api/wallets',
+    body: { address: W5_W1, name: 'Named', category: 'good_holder' }, state: { wallets: [] } });
+  add({ id: 'w5-wallets-create-empty-name-category', method: 'POST', path: '/api/wallets',
+    body: { address: W5_W1, name: '', category: 0 }, state: { wallets: [] } });
+  add({ id: 'w5-wallets-create-missing-address', method: 'POST', path: '/api/wallets',
+    body: { name: 'x' }, state: { wallets: [] } });
+  add({ id: 'w5-wallets-create-zero-address', method: 'POST', path: '/api/wallets',
+    body: { address: '', name: 'x' }, state: { wallets: [] } });
+  add({ id: 'w5-wallets-create-array-body', method: 'POST', path: '/api/wallets',
+    body: [], state: { wallets: [] } });
+  add({ id: 'w5-wallets-create-no-body', method: 'POST', path: '/api/wallets',
+    state: { wallets: [] } });
+  add({ id: 'w5-wallets-create-null-body', method: 'POST', path: '/api/wallets',
+    body: 'null', state: { wallets: [] } });
+  add({ id: 'w5-wallets-create-duplicate', method: 'POST', path: '/api/wallets',
+    body: { address: W5_W1, name: 'New', category: 'pump_group' },
+    state: { wallets: [w5WalletRow({ address: W5_W1.toUpperCase().replace('0X', '0x'), name: 'Existing' })] },
+    errors: { 'wallets.insert': { message: 'duplicate key value violates unique constraint "wallets_address_chain_key"', code: '23505' } } });
+  add({ id: 'w5-wallets-create-duplicate-message-only', method: 'POST', path: '/api/wallets',
+    body: { address: W5_W2, name: 'New' },
+    state: { wallets: [w5WalletRow({ address: W5_W2, name: 'Existing' })] },
+    errors: { 'wallets.insert': { message: 'duplicate key value violates unique constraint' } } });
+  add({ id: 'w5-wallets-create-other-error', method: 'POST', path: '/api/wallets',
+    body: { address: W5_W1, name: 'New' }, state: { wallets: [] },
+    errors: { 'wallets.insert': { message: 'insert failed hard' } } });
+  add({ id: 'w5-wallets-update-ok', method: 'PUT', path: '/api/wallets/w1',
+    body: { name: 'Updated', category: 'dev' },
+    state: { wallets: [w5WalletRow({ id: 'w1' })] } });
+  add({ id: 'w5-wallets-update-partial-null', method: 'PUT', path: '/api/wallets/w1',
+    body: { name: null }, state: { wallets: [w5WalletRow({ id: 'w1' })] } });
+  add({ id: 'w5-wallets-update-not-found', method: 'PUT', path: '/api/wallets/nope',
+    body: { name: 'Updated' }, state: { wallets: [] } });
+  add({ id: 'w5-wallets-update-error', method: 'PUT', path: '/api/wallets/w1',
+    body: { name: 'Updated' }, state: { wallets: [w5WalletRow({ id: 'w1' })] },
+    errors: { 'wallets.update': { message: 'update boom' } } });
+  add({ id: 'w5-wallets-update-no-body', method: 'PUT', path: '/api/wallets/w1',
+    state: { wallets: [w5WalletRow({ id: 'w1' })] } });
+  add({ id: 'w5-wallets-batch-delete-ok', method: 'POST', path: '/api/wallets/batch-delete',
+    body: { addresses: [W5_W1, W5_W2, W5_W3] },
+    state: { wallets: [
+      w5WalletRow({ id: 'w1', address: W5_W1 }),
+      w5WalletRow({ id: 'w2', address: W5_W2 }),
+    ] } });
+  add({ id: 'w5-wallets-batch-delete-delete-error', method: 'POST', path: '/api/wallets/batch-delete',
+    body: { addresses: [W5_W1] },
+    state: { wallets: [w5WalletRow({ id: 'w1', address: W5_W1 })] },
+    errors: { 'wallets.delete': { message: 'delete boom' } } });
+  add({ id: 'w5-wallets-batch-delete-missing', method: 'POST', path: '/api/wallets/batch-delete',
+    body: {}, state: { wallets: [] } });
+  add({ id: 'w5-wallets-batch-delete-empty', method: 'POST', path: '/api/wallets/batch-delete',
+    body: { addresses: [] }, state: { wallets: [] } });
+  add({ id: 'w5-wallets-batch-delete-nonarray', method: 'POST', path: '/api/wallets/batch-delete',
+    body: { addresses: 'x' }, state: { wallets: [] } });
+  add({ id: 'w5-wallets-delete-address-ok', method: 'DELETE', path: `/api/wallets/address/${W5_W1}`,
+    state: { wallets: [w5WalletRow({ id: 'w1', address: W5_W1 })] } });
+  add({ id: 'w5-wallets-delete-address-case-insensitive', method: 'DELETE', path: `/api/wallets/address/${W5_W1.toUpperCase().replace('0X', '0x')}`,
+    state: { wallets: [w5WalletRow({ id: 'w1', address: W5_W1 })] } });
+  add({ id: 'w5-wallets-delete-address-not-found', method: 'DELETE', path: `/api/wallets/address/${W5_W2}`,
+    state: { wallets: [w5WalletRow({ id: 'w1', address: W5_W1 })] } });
+  add({ id: 'w5-wallets-delete-address-select-error', method: 'DELETE', path: `/api/wallets/address/${W5_W1}`,
+    state: { wallets: [w5WalletRow({ id: 'w1', address: W5_W1 })] },
+    errors: { 'wallets.select': { message: 'select boom' } } });
+  add({ id: 'w5-wallets-delete-address-delete-error', method: 'DELETE', path: `/api/wallets/address/${W5_W1}`,
+    state: { wallets: [w5WalletRow({ id: 'w1', address: W5_W1 })] },
+    errors: { 'wallets.delete': { message: 'delete boom' } } });
+  add({ id: 'w5-wallets-delete-by-id-ok', method: 'DELETE', path: '/api/wallets/w1',
+    state: { wallets: [w5WalletRow({ id: 'w1' })] } });
+  add({ id: 'w5-wallets-delete-by-id-error', method: 'DELETE', path: '/api/wallets/w1',
+    state: { wallets: [w5WalletRow({ id: 'w1' })] },
+    errors: { 'wallets.delete': { message: 'delete boom' } } });
+  // precedence: DELETE /address/:address must win over /:id
+  add({ id: 'w5-wallets-delete-address-precedence', method: 'DELETE', path: '/api/wallets/address/not-an-address',
+    state: { wallets: [] } });
+  add({ id: 'w5-wallets-add-single-missing', method: 'POST', path: '/api/wallets/add-single',
+    body: {}, state: { wallets: [] } });
+  add({ id: 'w5-wallets-add-single-existing', method: 'POST', path: '/api/wallets/add-single',
+    body: { address: W5_W1, name: 'Ignored' },
+    state: { wallets: [w5WalletRow({ id: 'w1', address: W5_W1, name: 'Existing' })] } });
+  add({ id: 'w5-wallets-add-single-create-default', method: 'POST', path: '/api/wallets/add-single',
+    body: { address: W5_W2 }, state: { wallets: [] } });
+  add({ id: 'w5-wallets-add-single-create-custom', method: 'POST', path: '/api/wallets/add-single',
+    body: { address: W5_W3, name: 'Custom', category: 'dev' }, state: { wallets: [] } });
+  add({ id: 'w5-wallets-add-single-create-duplicate-outcome', method: 'POST', path: '/api/wallets/add-single',
+    body: { address: W5_W1 },
+    state: { wallets: [w5WalletRow({ id: 'w1', address: W5_W1, name: 'Existing' })] },
+    errors: { 'wallets.insert': [{ message: 'duplicate key value violates unique constraint', code: '23505' }] } });
+  add({ id: 'w5-wallets-add-single-duplicate-branch-null-data', method: 'POST', path: '/api/wallets/add-single',
+    body: { address: W5_W1 }, state: { wallets: [w5WalletRow({ id: 'w1', address: W5_W1 })] },
+    errors: {
+      'wallets.select': { message: 'select boom' },
+      'wallets.insert': { message: 'duplicate key value violates unique constraint', code: '23505' },
+    } });
+  add({ id: 'w5-wallets-method-patch-404', method: 'PATCH', path: '/api/wallets', state: {} });
+  add({ id: 'w5-wallets-extra-segment-404', method: 'GET', path: `/api/wallets/${W5_W1}/extra`, state: {} });
+  add({ id: 'w5-wallets-add-single-insert-fail', method: 'POST', path: '/api/wallets/add-single',
+    body: { address: W5_W1 }, state: { wallets: [] },
+    errors: { 'wallets.insert': { message: 'create boom' } } });
+  add({ id: 'w5-wallets-add-single-insert-fail-empty-msg', method: 'POST', path: '/api/wallets/add-single',
+    body: { address: W5_W1 }, state: { wallets: [] },
+    errors: { 'wallets.insert': { message: '' } } });
+  add({ id: 'w5-wallets-add-single-no-body', method: 'POST', path: '/api/wallets/add-single',
+    state: { wallets: [] } });
+  add({ id: 'w5-wallets-detail-ok', method: 'GET', path: `/api/wallets/${W5_W1}`,
+    state: { wallets: [w5WalletRow({ id: 'w1', address: W5_W1, chain: 'bsc', name: 'A', category: 'dev' })] } });
+  add({ id: 'w5-wallets-detail-exact-case-miss', method: 'GET', path: `/api/wallets/${W5_W1.toUpperCase().replace('0X', '0x')}`,
+    state: { wallets: [w5WalletRow({ id: 'w1', address: W5_W1 })] } });
+  add({ id: 'w5-wallets-detail-empty', method: 'GET', path: `/api/wallets/${W5_W2}`, state: { wallets: [] } });
+  add({ id: 'w5-wallets-detail-error', method: 'GET', path: `/api/wallets/${W5_W1}`,
+    state: { wallets: [w5WalletRow()] },
+    errors: { 'wallets.select': { message: 'select boom' } } });
+  return cases;
+}
+
+function w5ExpErr() {
+  return { 'experiments.select': { message: 'column experiments.name does not exist', code: '42703' } };
+}
+
+function buildW5TokenHolderCases() {
+  const cases = [];
+  const add = (def) => cases.push(def);
+  add({ id: 'w5-holders-get-no-snapshots', method: 'GET', path: `/api/token-holders/${W5_TOKEN}`,
+    state: { token_holders: [] } });
+  add({ id: 'w5-holders-get-snapshots-full', method: 'GET', path: `/api/token-holders/${W5_TOKEN}`,
+    state: {
+      token_holders: [
+        w5SnapshotRow({ id: 2, experiment_id: 'exp-abc123456', checked_at: '2026-12-24T02:00:00.000Z' }),
+        w5SnapshotRow({ id: 1, experiment_id: null, checked_at: '2026-12-24T01:00:00.000Z' }),
+      ],
+      experiment_tokens: [{ token_address: W5_TOKEN, raw_api_data: JSON.stringify({ creator_address: '0xCREATOR1' }) }],
+      wallets: [
+        { address: W5_W1.toUpperCase().replace('0X', '0x'), category: 'dev', name: 'Dev Wallet' },
+        { address: W5_W2, category: 'good_holder', name: 'Good Wallet' },
+        { address: W5_W3, category: null, name: null },
+      ],
+    },
+    errors: w5ExpErr() });
+  add({ id: 'w5-holders-get-exp-map-hit', method: 'GET', path: `/api/token-holders/${W5_TOKEN}`,
+    state: { token_holders: [w5SnapshotRow({ experiment_id: 'exp-abc123456' })] },
+    responses: { 'experiments.select': [{ id: 'exp-abc123456', name: 'Mapped Experiment' }, { id: 'exp-other', name: '' }] } });
+  add({ id: 'w5-holders-get-exp-fallback-substring', method: 'GET', path: `/api/token-holders/${W5_TOKEN}`,
+    state: { token_holders: [w5SnapshotRow({ experiment_id: 'exp-abc123456' })] },
+    errors: w5ExpErr() });
+  add({ id: 'w5-holders-get-creator-object-raw', method: 'GET', path: `/api/token-holders/${W5_TOKEN}`,
+    state: {
+      token_holders: [w5SnapshotRow()],
+      experiment_tokens: [{ token_address: W5_TOKEN, raw_api_data: { creator_address: '0xOBJCREATOR' } }],
+    },
+    errors: w5ExpErr() });
+  add({ id: 'w5-holders-get-creator-bad-json', method: 'GET', path: `/api/token-holders/${W5_TOKEN}`,
+    state: {
+      token_holders: [w5SnapshotRow()],
+      experiment_tokens: [{ token_address: W5_TOKEN, raw_api_data: '{not json' }],
+    },
+    errors: w5ExpErr() });
+  add({ id: 'w5-holders-get-creator-query-error', method: 'GET', path: `/api/token-holders/${W5_TOKEN}`,
+    state: { token_holders: [w5SnapshotRow()] },
+    errors: Object.assign(w5ExpErr(), { 'experiment_tokens.select': { message: 'creator boom' } }) });
+  add({ id: 'w5-holders-get-wallets-query-error', method: 'GET', path: `/api/token-holders/${W5_TOKEN}`,
+    state: {
+      token_holders: [w5SnapshotRow()],
+      wallets: [{ address: W5_W1, category: 'dev', name: 'Dev Wallet' }],
+    },
+    errors: Object.assign(w5ExpErr(), { 'wallets.select': { message: 'wallet boom' } }) });
+  add({ id: 'w5-holders-get-snapshot-query-error', method: 'GET', path: `/api/token-holders/${W5_TOKEN}`,
+    state: { token_holders: [] },
+    errors: { 'token_holders.select': { message: 'snapshot boom' } } });
+  add({ id: 'w5-holders-get-holder-null', method: 'GET', path: `/api/token-holders/${W5_TOKEN}`,
+    state: { token_holders: [w5SnapshotRow({ holder_data: { holders: [null] } })] } });
+  add({ id: 'w5-holders-get-holders-not-array', method: 'GET', path: `/api/token-holders/${W5_TOKEN}`,
+    state: { token_holders: [w5SnapshotRow({ holder_data: { holders: 'x' } })] } });
+  add({ id: 'w5-holders-get-empty-holder-data', method: 'GET', path: `/api/token-holders/${W5_TOKEN}`,
+    state: { token_holders: [w5SnapshotRow({ holder_data: null })] } });
+  add({ id: 'w5-holders-list-ok', method: 'GET', path: '/api/token-holders',
+    state: { token_holders: [
+      { token_address: W5_TOKEN, experiment_id: 'e1', checked_at: '2026-12-24T01:00:00.000Z' },
+      { token_address: W5_W1, experiment_id: 'e1', checked_at: '2026-12-24T02:00:00.000Z' },
+      { token_address: W5_TOKEN, experiment_id: 'e1', checked_at: '2026-12-24T03:00:00.000Z' },
+      { token_address: W5_W2, experiment_id: 'e2', checked_at: '2026-12-24T04:00:00.000Z' },
+    ] } });
+  add({ id: 'w5-holders-list-filter-exp', method: 'GET', path: '/api/token-holders',
+    query: { experiment: 'e1' },
+    state: { token_holders: [
+      { token_address: W5_TOKEN, experiment_id: 'e1', checked_at: '2026-12-24T01:00:00.000Z' },
+      { token_address: W5_W2, experiment_id: 'e2', checked_at: '2026-12-24T02:00:00.000Z' },
+    ] } });
+  add({ id: 'w5-holders-list-empty-exp-ignored', method: 'GET', path: '/api/token-holders',
+    query: { experiment: '' },
+    state: { token_holders: [
+      { token_address: W5_TOKEN, experiment_id: 'e1', checked_at: '2026-12-24T01:00:00.000Z' },
+    ] } });
+  add({ id: 'w5-holders-get-add-pump-group-path-is-param', method: 'GET', path: '/api/token-holders/add-pump-group',
+    state: { token_holders: [] } });
+  add({ id: 'w5-holders-extra-segment-404', method: 'GET', path: `/api/token-holders/${W5_TOKEN}/extra`, state: {} });
+  add({ id: 'w5-holders-list-error', method: 'GET', path: '/api/token-holders',
+    state: { token_holders: [] },
+    errors: { 'token_holders.select': { message: 'list boom' } } });
+  return cases;
+}
+
+function buildW5AddHoldersCases() {
+  const cases = [];
+  const add = (def) => cases.push(def);
+  const baseHolders = [
+    { address: W5_W1, balance_ratio: 1 },
+    { address: W5_W2, balance_ratio: '0.1%' },
+    { address: W5_W3, balance_ratio: 0.0005 },
+    { address: W5_LP1, balance_ratio: 50 },
+    { address: W5_LP1_UP, balance_ratio: 50 },
+    { address: W5_LP2, balance_ratio: 50 },
+    { address: W5_W1, balance_ratio: null },
+    { address: W5_W2, balance_ratio: undefined },
+    { address: W5_W3, balance_ratio: ' 2 % ' },
+    { address: W5_W1, balance_ratio: 'abc' },
+    { address: W5_W1, balance_ratio: -1 },
+    { address: W5_W1, balance_ratio: '50%%' },
+    { address: W5_W1, balance_ratio: '0.05%' },
+    { balance_ratio: 80 },
+    { address: '', balance_ratio: 80 },
+  ];
+  // remove undefined entry for JSON serializability (undefined balance_ratio key omitted)
+  const holdersJson = baseHolders.map((h) => {
+    const o = {};
+    for (const k of Object.keys(h)) if (h[k] !== undefined) o[k] = h[k];
+    return o;
+  });
+  add({ id: 'w5-pump-add-filter-ok', method: 'POST', path: '/api/token-holders/add-pump-group',
+    body: { holders: holdersJson, snapshotDate: '2026-12-01T10:00:00.000Z' },
+    state: { wallets: [] } });
+  add({ id: 'w5-pump-add-default-date', method: 'POST', path: '/api/token-holders/add-pump-group',
+    body: { holders: [{ address: W5_W1, balance_ratio: 1 }] }, state: { wallets: [] } });
+  add({ id: 'w5-pump-add-array-body', method: 'POST', path: '/api/token-holders/add-pump-group',
+    body: [], state: { wallets: [] } });
+  add({ id: 'w5-pump-add-holders-not-array', method: 'POST', path: '/api/token-holders/add-pump-group',
+    body: { holders: 'x' }, state: { wallets: [] } });
+  add({ id: 'w5-pump-add-holders-null', method: 'POST', path: '/api/token-holders/add-pump-group',
+    body: { holders: null }, state: { wallets: [] } });
+  add({ id: 'w5-pump-add-no-body', method: 'POST', path: '/api/token-holders/add-pump-group',
+    state: { wallets: [] } });
+  add({ id: 'w5-pump-add-empty-targets', method: 'POST', path: '/api/token-holders/add-pump-group',
+    body: { holders: [{ address: W5_LP1, balance_ratio: 50 }, { address: W5_W1, balance_ratio: 0.0005 }] },
+    state: { wallets: [] } });
+  add({ id: 'w5-pump-add-invalid-date', method: 'POST', path: '/api/token-holders/add-pump-group',
+    body: { holders: [{ address: W5_W1, balance_ratio: 1 }], snapshotDate: 'not-a-date' },
+    state: { wallets: [] } });
+  add({ id: 'w5-pump-add-date-number', method: 'POST', path: '/api/token-holders/add-pump-group',
+    body: { holders: [{ address: W5_W1, balance_ratio: 1 }], snapshotDate: FIXED_CLOCK - 86400000 },
+    state: { wallets: [] } });
+  add({ id: 'w5-pump-add-mixed-duplicate', method: 'POST', path: '/api/token-holders/add-pump-group',
+    body: { holders: [
+      { address: W5_W1, balance_ratio: 1 },
+      { address: W5_W2, balance_ratio: 1 },
+      { address: W5_W3, balance_ratio: 1 },
+    ], snapshotDate: '2026-12-02T00:00:00.000Z' },
+    state: { wallets: [] },
+    errors: { 'wallets.insert': [
+      null,
+      { message: 'duplicate key value violates unique constraint "wallets_address_chain_key"', code: '23505' },
+      { message: 'insert boom' },
+    ] } });
+  add({ id: 'w5-pump-add-holder-null-element', method: 'POST', path: '/api/token-holders/add-pump-group',
+    body: { holders: [null] }, state: { wallets: [] } });
+  add({ id: 'w5-good-add-ok', method: 'POST', path: '/api/token-holders/add-good-holders',
+    body: { holders: [
+      { address: W5_W1, balance_ratio: 0.0005 },
+      { address: W5_W2 },
+      { address: W5_LP1 },
+      { address: W5_LP2 },
+      { address: '' },
+      { holder: 'no-address' },
+    ], snapshotDate: '2026-12-03T05:06:07.000Z' },
+    state: { wallets: [] } });
+  add({ id: 'w5-good-add-array-body', method: 'POST', path: '/api/token-holders/add-good-holders',
+    body: [], state: { wallets: [] } });
+  add({ id: 'w5-good-add-not-array', method: 'POST', path: '/api/token-holders/add-good-holders',
+    body: { holders: {} }, state: { wallets: [] } });
+  add({ id: 'w5-good-add-empty', method: 'POST', path: '/api/token-holders/add-good-holders',
+    body: { holders: [{ address: W5_LP1 }] }, state: { wallets: [] } });
+  add({ id: 'w5-good-add-invalid-date', method: 'POST', path: '/api/token-holders/add-good-holders',
+    body: { holders: [{ address: W5_W1 }], snapshotDate: { bad: true } },
+    state: { wallets: [] } });
+  add({ id: 'w5-good-add-duplicate', method: 'POST', path: '/api/token-holders/add-good-holders',
+    body: { holders: [{ address: W5_W1 }, { address: W5_W2 }] },
+    state: { wallets: [] },
+    errors: { 'wallets.insert': [
+      { message: 'duplicate key value violates unique constraint', code: '23505' },
+      null,
+    ] } });
+  add({ id: 'w5-good-add-null-element', method: 'POST', path: '/api/token-holders/add-good-holders',
+    body: { holders: [null] }, state: { wallets: [] } });
+  return cases;
+}
+
+function w5ExecutorRow(over = {}) {
+  return Object.assign({
+    id: 'ex1',
+    name: 'Main',
+    address: W5_W1,
+    auth_token: 'cipher-stored',
+    blockchain: 'bsc',
+    reserve_native: 0.01,
+    created_at: '2026-12-01T00:00:00.000Z',
+    updated_at: '2026-12-01T00:00:00.000Z',
+  }, over);
+}
+
+function buildW5ExecutorCases() {
+  const cases = [];
+  const add = (def) => cases.push(def);
+  add({ id: 'w5-exec-list-ok', method: 'GET', path: '/api/executors',
+    state: { executors: [
+      w5ExecutorRow({ id: 'ex1', created_at: '2026-12-01T00:00:00.000Z' }),
+      w5ExecutorRow({ id: 'ex2', address: W5_W2, created_at: '2026-12-02T00:00:00.000Z', auth_token: 'secret' }),
+    ] } });
+  add({ id: 'w5-exec-list-error', method: 'GET', path: '/api/executors',
+    state: { executors: [] }, errors: { 'executors.select': { message: 'list boom' } } });
+  add({ id: 'w5-exec-get-ok', method: 'GET', path: '/api/executors/ex1',
+    state: { executors: [w5ExecutorRow()] } });
+  add({ id: 'w5-exec-get-missing', method: 'GET', path: '/api/executors/nope',
+    state: { executors: [w5ExecutorRow()] } });
+  add({ id: 'w5-exec-get-error', method: 'GET', path: '/api/executors/ex1',
+    state: { executors: [w5ExecutorRow()] }, errors: { 'executors.select': { message: 'get boom' } } });
+  add({ id: 'w5-exec-create-missing-name', method: 'POST', path: '/api/executors',
+    body: { address: W5_W1, auth_token: 'cipher' }, state: {} });
+  add({ id: 'w5-exec-create-blank-name', method: 'POST', path: '/api/executors',
+    body: { name: '   ', address: W5_W1, auth_token: 'cipher' }, state: {} });
+  add({ id: 'w5-exec-create-name-empty-array', method: 'POST', path: '/api/executors',
+    body: { name: [], address: W5_W1, auth_token: 'cipher' }, state: {} });
+  add({ id: 'w5-exec-create-name-number-truthy', method: 'POST', path: '/api/executors',
+    body: { name: 5, address: W5_W1, auth_token: 'cipher' }, state: {} });
+  add({ id: 'w5-exec-create-bad-address-missing', method: 'POST', path: '/api/executors',
+    body: { name: 'N', auth_token: 'cipher' }, state: {} });
+  add({ id: 'w5-exec-create-bad-address-short', method: 'POST', path: '/api/executors',
+    body: { name: 'N', address: '0x1234', auth_token: 'cipher' }, state: {} });
+  add({ id: 'w5-exec-create-bad-address-nonhex', method: 'POST', path: '/api/executors',
+    body: { name: 'N', address: '0x' + 'g'.repeat(40), auth_token: 'cipher' }, state: {} });
+  add({ id: 'w5-exec-create-bad-address-upper-X', method: 'POST', path: '/api/executors',
+    body: { name: 'N', address: '0X' + 'a'.repeat(40), auth_token: 'cipher' }, state: {} });
+  add({ id: 'w5-exec-create-missing-auth', method: 'POST', path: '/api/executors',
+    body: { name: 'N', address: W5_W1 }, state: {} });
+  add({ id: 'w5-exec-create-empty-auth', method: 'POST', path: '/api/executors',
+    body: { name: 'N', address: W5_W1, auth_token: '' }, state: {} });
+  add({ id: 'w5-exec-create-nonstring-auth', method: 'POST', path: '/api/executors',
+    body: { name: 'N', address: W5_W1, auth_token: 123 }, state: {} });
+  add({ id: 'w5-exec-create-array-auth', method: 'POST', path: '/api/executors',
+    body: { name: 'N', address: W5_W1, auth_token: ['x'] }, state: {} });
+  add({ id: 'w5-exec-create-negative-reserve', method: 'POST', path: '/api/executors',
+    body: { name: 'N', address: W5_W1, auth_token: 'cipher', reserve_native: -1 }, state: {} });
+  add({ id: 'w5-exec-create-nan-reserve', method: 'POST', path: '/api/executors',
+    body: { name: 'N', address: W5_W1, auth_token: 'cipher', reserve_native: 'abc' }, state: {} });
+  add({ id: 'w5-exec-create-ok-cipher', method: 'POST', path: '/api/executors',
+    body: { name: '  New Exec  ', address: W5_W1, auth_token: 'cipher-v1' }, state: {} });
+  add({ id: 'w5-exec-create-ok-reserve-zero-string', method: 'POST', path: '/api/executors',
+    body: { name: 'N', address: W5_W1, auth_token: 'cipher', reserve_native: '0' }, state: {} });
+  add({ id: 'w5-exec-create-ok-reserve-number-string', method: 'POST', path: '/api/executors',
+    body: { name: 'N', address: W5_W1, auth_token: 'cipher', reserve_native: '2.5' }, state: {} });
+  add({ id: 'w5-exec-create-ok-reserve-false', method: 'POST', path: '/api/executors',
+    body: { name: 'N', address: W5_W1, auth_token: 'cipher', reserve_native: false }, state: {} });
+  add({ id: 'w5-exec-create-ok-reserve-null', method: 'POST', path: '/api/executors',
+    body: { name: 'N', address: W5_W1, auth_token: 'cipher', reserve_native: null }, state: {} });
+  add({ id: 'w5-exec-create-ok-plain-key', method: 'POST', path: '/api/executors',
+    body: { name: '  Key Exec  ', address: W5_W1, auth_token: W5_PK }, state: {},
+    env: { ENCRYPTION_KEY: W5_ENC_KEY } });
+  add({ id: 'w5-exec-create-plain-key-nonhex-sniffed', method: 'POST', path: '/api/executors',
+    body: { name: 'N', address: W5_W1, auth_token: W5_PK_BADHEX }, state: {},
+    env: { ENCRYPTION_KEY: W5_ENC_KEY } });
+  add({ id: 'w5-exec-create-duplicate', method: 'POST', path: '/api/executors',
+    body: { name: 'N', address: W5_W1, auth_token: 'cipher' }, state: {},
+    errors: { 'executors.insert': { message: 'duplicate key value violates unique constraint', code: '23505' } } });
+  add({ id: 'w5-exec-create-insert-error', method: 'POST', path: '/api/executors',
+    body: { name: 'N', address: W5_W1, auth_token: 'cipher' }, state: {},
+    errors: { 'executors.insert': { message: 'insert boom' } } });
+  add({ id: 'w5-exec-create-array-body', method: 'POST', path: '/api/executors',
+    body: [], state: {} });
+  add({ id: 'w5-exec-update-ok-name', method: 'PUT', path: '/api/executors/ex1',
+    body: { name: '  Renamed  ' },
+    state: { executors: [w5ExecutorRow()] } });
+  add({ id: 'w5-exec-update-name-empty-string', method: 'PUT', path: '/api/executors/ex1',
+    body: { name: '   ' },
+    state: { executors: [w5ExecutorRow()] } });
+  add({ id: 'w5-exec-update-ok-address-reserve', method: 'PUT', path: '/api/executors/ex1',
+    body: { address: W5_W2, reserve_native: '3' },
+    state: { executors: [w5ExecutorRow()] } });
+  add({ id: 'w5-exec-update-bad-address', method: 'PUT', path: '/api/executors/ex1',
+    body: { address: 'bad' }, state: { executors: [w5ExecutorRow()] } });
+  add({ id: 'w5-exec-update-bad-reserve', method: 'PUT', path: '/api/executors/ex1',
+    body: { reserve_native: -0.5 }, state: { executors: [w5ExecutorRow()] } });
+  add({ id: 'w5-exec-update-both-bad-checks-address-first', method: 'PUT', path: '/api/executors/ex1',
+    body: { address: 'bad', reserve_native: -1 }, state: { executors: [w5ExecutorRow()] } });
+  add({ id: 'w5-exec-update-no-fields', method: 'PUT', path: '/api/executors/ex1',
+    body: {}, state: { executors: [w5ExecutorRow()] } });
+  add({ id: 'w5-exec-update-null-fields-noop', method: 'PUT', path: '/api/executors/ex1',
+    body: { name: null, address: null, reserve_native: null, auth_token: '' },
+    state: { executors: [w5ExecutorRow()] } });
+  add({ id: 'w5-exec-update-auth-empty-with-name', method: 'PUT', path: '/api/executors/ex1',
+    body: { name: 'N', auth_token: '' }, state: { executors: [w5ExecutorRow()] } });
+  add({ id: 'w5-exec-update-auth-plain', method: 'PUT', path: '/api/executors/ex1',
+    body: { auth_token: W5_PK }, state: { executors: [w5ExecutorRow()] },
+    env: { ENCRYPTION_KEY: W5_ENC_KEY } });
+  add({ id: 'w5-exec-update-auth-truthy-number', method: 'PUT', path: '/api/executors/ex1',
+    body: { auth_token: 123 }, state: { executors: [w5ExecutorRow()] } });
+  add({ id: 'w5-exec-update-duplicate', method: 'PUT', path: '/api/executors/ex1',
+    body: { address: W5_W2 }, state: { executors: [w5ExecutorRow()] },
+    errors: { 'executors.update': { message: 'dup', code: '23505' } } });
+  add({ id: 'w5-exec-update-duplicate-no-address', method: 'PUT', path: '/api/executors/ex1',
+    body: { name: 'x' }, state: { executors: [w5ExecutorRow()] },
+    errors: { 'executors.update': { message: 'dup', code: '23505' } } });
+  add({ id: 'w5-exec-update-not-found', method: 'PUT', path: '/api/executors/nope',
+    body: { name: 'x' }, state: { executors: [] } });
+  add({ id: 'w5-exec-update-other-error', method: 'PUT', path: '/api/executors/ex1',
+    body: { name: 'x' }, state: { executors: [w5ExecutorRow()] },
+    errors: { 'executors.update': { message: 'update boom' } } });
+  add({ id: 'w5-exec-delete-ok', method: 'DELETE', path: '/api/executors/ex1',
+    state: { executors: [w5ExecutorRow()], experiments: [] } });
+  add({ id: 'w5-exec-delete-linked', method: 'DELETE', path: '/api/executors/ex1',
+    state: {
+      executors: [w5ExecutorRow()],
+      experiments: [
+        { id: 'e1', experiment_name: 'Live One', trading_mode: 'live', config: { wallet: { executorId: 'ex1' } } },
+        { id: 'e2', experiment_name: null, trading_mode: 'live', config: { wallet: { executorId: 'ex1' } } },
+        { id: 'e3', experiment_name: 'Virt', trading_mode: 'virtual', config: { wallet: { executorId: 'ex1' } } },
+        { id: 'e4', experiment_name: 'Strict Number', trading_mode: 'live', config: { wallet: { executorId: 1 } } },
+        { id: 'e5', experiment_name: 'No Wallet', trading_mode: 'live', config: null },
+        { id: 'e6', experiment_name: 'Config Str', trading_mode: 'live', config: 'not-object' },
+      ],
+    } });
+  add({ id: 'w5-exec-delete-exp-query-error', method: 'DELETE', path: '/api/executors/ex1',
+    state: { executors: [w5ExecutorRow()] },
+    errors: { 'experiments.select': { message: 'exp boom' } } });
+  add({ id: 'w5-exec-extra-segment-404', method: 'GET', path: '/api/executors/ex1/extra', state: {} });
+  add({ id: 'w5-exec-delete-db-error', method: 'DELETE', path: '/api/executors/ex1',
+    state: { executors: [w5ExecutorRow()], experiments: [] },
+    errors: { 'executors.delete': { message: 'delete boom' } } });
+  return cases;
+}
+
+function buildW5LiveWalletCases() {
+  const cases = [];
+  const add = (def) => cases.push(def);
+  const liveExp = (id, created_at, over = {}) => Object.assign({
+    id,
+    experiment_name: null,
+    status: 'stopped',
+    trading_mode: 'live',
+    config: {},
+    created_at,
+    updated_at: created_at,
+  }, over);
+  add({ id: 'w5-live-wallets-dedup-skip', method: 'GET', path: '/api/live-wallets',
+    state: { experiments: [
+      liveExp('e-newest', '2026-12-10T00:00:00.000Z', {
+        experiment_name: 'Newest',
+        config: { wallet: { address: '0xAbCdEf0123456789abcdef0123456789AbCdEf01', privateKey: 'enc' } },
+      }),
+      liveExp('e-dup', '2026-12-09T00:00:00.000Z', {
+        experiment_name: 'Dup',
+        config: { wallet: { address: '0xabcdef0123456789abcdef0123456789abcdef01', privateKey: 'enc2' } },
+      }),
+      liveExp('e-cfgname', '2026-12-08T00:00:00.000Z', {
+        config: { name: 'Cfg Name', wallet: { address: W5_W1 } },
+      }),
+      liveExp('e-execid', '2026-12-07T00:00:00.000Z', {
+        experiment_name: 'Has executor',
+        config: { wallet: { address: W5_W2, executorId: 'ex1' } },
+      }),
+      liveExp('e-noaddr', '2026-12-06T00:00:00.000Z', {
+        config: { wallet: { privateKey: 'x' } },
+      }),
+      liveExp('e-nowallet', '2026-12-05T00:00:00.000Z', { config: { name: 'No Wallet' } }),
+      liveExp('e-expname', '2026-12-04T00:00:00.000Z', {
+        experiment_name: 'Named Exp',
+        config: { name: 'cfg-lower', wallet: { address: W5_W3, privateKey: 'pk' } },
+      }),
+      liveExp('e-fallback-id', '2026-12-03T00:00:00.000Z', {
+        experiment_name: '',
+        config: { wallet: { address: '0x1234567890abcdef1234567890abcdef12345678' } },
+      }),
+      liveExp('e-virtual', '2026-12-02T00:00:00.000Z', {
+        trading_mode: 'virtual',
+        config: { wallet: { address: '0x9999999999999999999999999999999999999999' } },
+      }),
+    ] } });
+  add({ id: 'w5-live-wallets-db-error-empty', method: 'GET', path: '/api/live-wallets',
+    state: { experiments: [liveExp('e1', '2026-12-10T00:00:00.000Z', { config: { wallet: { address: W5_W1 } } })] },
+    errors: { 'experiments.select': { message: 'list boom' } } });
+  add({ id: 'w5-live-wallets-trailing-slash', method: 'GET', path: '/api/live-wallets/', state: { experiments: [] } });
+  add({ id: 'w5-live-wallets-empty', method: 'GET', path: '/api/live-wallets',
+    state: { experiments: [] } });
+  add({ id: 'w5-live-wallets-bad-address-type', method: 'GET', path: '/api/live-wallets',
+    state: { experiments: [liveExp('e1', '2026-12-10T00:00:00.000Z', { config: { wallet: { address: 5 } } })] } });
+  return cases;
+}
+
+function buildW5ManualCases() {
+  const cases = [];
+  const add = (def) => cases.push(def);
+  const expRow = (over = {}) => Object.assign({
+    id: W5_EXP,
+    experiment_name: 'Manual Exp',
+    trading_mode: 'virtual',
+    status: 'running',
+  }, over);
+  const etRow = (over = {}) => Object.assign({
+    id: 'et1',
+    experiment_id: W5_EXP,
+    token_address: W5_TOKEN,
+    manual_sell_locked: false,
+    manual_buy_locked: false,
+  }, over);
+  const baseBody = { tokenAddress: W5_TOKEN, direction: 'buy', amountBnb: 0.5 };
+  const post = (id, body, state, errors, extra = {}) => add(Object.assign({
+    id, method: 'POST', path: `/api/experiment/${W5_EXP}/manual-trade`,
+    body, state, errors,
+  }, extra));
+  post('w5-manual-post-buy-amount-ok', baseBody, { experiments: [expRow()], experiment_tokens: [etRow()], manual_trade_requests: [] });
+  post('w5-manual-post-buy-amount-string', { tokenAddress: W5_TOKEN, direction: 'buy', amountBnb: '0.75' }, { experiments: [expRow()], experiment_tokens: [etRow()], manual_trade_requests: [] });
+  post('w5-manual-post-buy-running-null-warning', baseBody, { experiments: [expRow({ status: 'running' })], experiment_tokens: [etRow()], manual_trade_requests: [] });
+  post('w5-manual-post-buy-stopped-warning', baseBody, { experiments: [expRow({ status: 'stopped' })], experiment_tokens: [etRow()], manual_trade_requests: [] });
+  post('w5-manual-post-buy-status-null-warning', baseBody, { experiments: [expRow({ status: null })], experiment_tokens: [etRow()], manual_trade_requests: [] });
+  post('w5-manual-post-buy-cards-ok', { tokenAddress: W5_TOKEN, direction: 'buy', cards: 3 }, { experiments: [expRow()], experiment_tokens: [etRow()], manual_trade_requests: [] });
+  post('w5-manual-post-buy-cards-zero', { tokenAddress: W5_TOKEN, direction: 'buy', cards: 0 }, { experiments: [expRow()], experiment_tokens: [etRow()] });
+  post('w5-manual-post-buy-cards-too-big', { tokenAddress: W5_TOKEN, direction: 'buy', cards: 1001 }, { experiments: [expRow()], experiment_tokens: [etRow()] });
+  post('w5-manual-post-buy-cards-float', { tokenAddress: W5_TOKEN, direction: 'buy', cards: 1.5 }, { experiments: [expRow()], experiment_tokens: [etRow()] });
+  post('w5-manual-post-buy-cards-string', { tokenAddress: W5_TOKEN, direction: 'buy', cards: '1' }, { experiments: [expRow()], experiment_tokens: [etRow()] });
+  post('w5-manual-post-buy-cards-and-amount', { tokenAddress: W5_TOKEN, direction: 'buy', cards: 1, amountBnb: 0.1 }, { experiments: [expRow()], experiment_tokens: [etRow()] });
+  post('w5-manual-post-buy-missing-amount', { tokenAddress: W5_TOKEN, direction: 'buy' }, { experiments: [expRow()], experiment_tokens: [etRow()] });
+  post('w5-manual-post-buy-amount-zero', { tokenAddress: W5_TOKEN, direction: 'buy', amountBnb: 0 }, { experiments: [expRow()], experiment_tokens: [etRow()] });
+  post('w5-manual-post-buy-amount-negative', { tokenAddress: W5_TOKEN, direction: 'buy', amountBnb: -1 }, { experiments: [expRow()], experiment_tokens: [etRow()] });
+  post('w5-manual-post-buy-amount-over-cap', { tokenAddress: W5_TOKEN, direction: 'buy', amountBnb: 100.0001 }, { experiments: [expRow()], experiment_tokens: [etRow()] });
+  post('w5-manual-post-buy-amount-cap-equal', { tokenAddress: W5_TOKEN, direction: 'buy', amountBnb: 100 }, { experiments: [expRow()], experiment_tokens: [etRow()], manual_trade_requests: [] });
+  post('w5-manual-post-buy-amount-nan', { tokenAddress: W5_TOKEN, direction: 'buy', amountBnb: 'abc' }, { experiments: [expRow()], experiment_tokens: [etRow()] });
+  post('w5-manual-post-buy-cards-null-falls-to-amount', { tokenAddress: W5_TOKEN, direction: 'buy', cards: null, amountBnb: 0.2 }, { experiments: [expRow()], experiment_tokens: [etRow()], manual_trade_requests: [] });
+  post('w5-manual-post-sell-default-full', { tokenAddress: W5_TOKEN, direction: 'sell' }, { experiments: [expRow()], experiment_tokens: [etRow()], manual_trade_requests: [] });
+  post('w5-manual-post-sell-pct-half', { tokenAddress: W5_TOKEN, direction: 'sell', sellPct: 0.5 }, { experiments: [expRow()], experiment_tokens: [etRow()], manual_trade_requests: [] });
+  post('w5-manual-post-sell-pct-string', { tokenAddress: W5_TOKEN, direction: 'sell', sellPct: '1' }, { experiments: [expRow()], experiment_tokens: [etRow()], manual_trade_requests: [] });
+  post('w5-manual-post-sell-pct-zero', { tokenAddress: W5_TOKEN, direction: 'sell', sellPct: 0 }, { experiments: [expRow()], experiment_tokens: [etRow()] });
+  post('w5-manual-post-sell-pct-over-one', { tokenAddress: W5_TOKEN, direction: 'sell', sellPct: 1.01 }, { experiments: [expRow()], experiment_tokens: [etRow()] });
+  post('w5-manual-post-sell-pct-nan', { tokenAddress: W5_TOKEN, direction: 'sell', sellPct: 'x' }, { experiments: [expRow()], experiment_tokens: [etRow()] });
+  post('w5-manual-post-sell-cards-ok', { tokenAddress: W5_TOKEN, direction: 'sell', cards: 2 }, { experiments: [expRow()], experiment_tokens: [etRow()], manual_trade_requests: [] });
+  post('w5-manual-post-sell-cards-and-pct', { tokenAddress: W5_TOKEN, direction: 'sell', cards: 2, sellPct: 0.5 }, { experiments: [expRow()], experiment_tokens: [etRow()] });
+  post('w5-manual-post-sell-cards-null-pct-ok', { tokenAddress: W5_TOKEN, direction: 'sell', cards: 2, sellPct: null }, { experiments: [expRow()], experiment_tokens: [etRow()], manual_trade_requests: [] });
+  post('w5-manual-post-bad-token-address', { tokenAddress: '0x1234', direction: 'buy', amountBnb: 1 }, { experiments: [expRow()], experiment_tokens: [etRow()] });
+  post('w5-manual-post-missing-token-address', { direction: 'buy', amountBnb: 1 }, { experiments: [expRow()], experiment_tokens: [etRow()] });
+  post('w5-manual-post-bad-direction', { tokenAddress: W5_TOKEN, direction: 'hold', amountBnb: 1 }, { experiments: [expRow()], experiment_tokens: [etRow()] });
+  post('w5-manual-post-missing-direction', { tokenAddress: W5_TOKEN, amountBnb: 1 }, { experiments: [expRow()], experiment_tokens: [etRow()] });
+  post('w5-manual-post-exp-not-found', baseBody, { experiments: [], experiment_tokens: [] });
+  post('w5-manual-post-exp-query-error', baseBody, { experiments: [], experiment_tokens: [] },
+    { 'experiments.select': { message: 'exp boom' } });
+  post('w5-manual-post-backtest-reject', baseBody, { experiments: [expRow({ trading_mode: 'backtest' })], experiment_tokens: [etRow()] });
+  post('w5-manual-post-token-not-in-pool', baseBody, { experiments: [expRow()], experiment_tokens: [] });
+  post('w5-manual-post-token-count-error', baseBody, { experiments: [expRow()], experiment_tokens: [etRow()] },
+    { 'experiment_tokens.count_head': { message: 'count boom' } });
+  post('w5-manual-post-insert-error', baseBody, { experiments: [expRow()], experiment_tokens: [etRow()], manual_trade_requests: [] },
+    { 'manual_trade_requests.insert': { message: 'insert boom' } });
+  post('w5-manual-post-live-exp', baseBody, { experiments: [expRow({ trading_mode: 'live' })], experiment_tokens: [etRow()], manual_trade_requests: [] });
+  add({ id: 'w5-manual-extra-segment-404', method: 'POST', path: `/api/experiment/${W5_EXP}/manual-trade/extra`, body: baseBody, state: {} });
+  // GET manual-trades
+  add({ id: 'w5-manual-list-ok', method: 'GET', path: `/api/experiment/${W5_EXP}/manual-trades`,
+    state: { manual_trade_requests: [
+      { id: 'm1', experiment_id: W5_EXP, token_address: W5_TOKEN, direction: 'buy', amount_bnb: 0.5, sell_pct: null, cards: null, status: 'pending', requested_by: 'web', requested_at: '2026-12-24T01:00:00.000Z', executed_at: null, result: null, error: null },
+      { id: 'm2', experiment_id: W5_EXP, token_address: W5_TOKEN, direction: 'sell', amount_bnb: null, sell_pct: 1, cards: null, status: 'success', requested_by: 'web', requested_at: '2026-12-24T02:00:00.000Z', executed_at: '2026-12-24T02:00:01.000Z', result: { tradeId: 7 }, error: null },
+      { id: 'm3', experiment_id: 'other', token_address: W5_TOKEN, direction: 'sell', amount_bnb: null, sell_pct: 1, cards: null, status: 'pending', requested_by: 'web', requested_at: '2026-12-24T03:00:00.000Z', executed_at: null, result: null, error: null },
+    ] } });
+  add({ id: 'w5-manual-list-error', method: 'GET', path: `/api/experiment/${W5_EXP}/manual-trades`,
+    state: { manual_trade_requests: [] },
+    errors: { 'manual_trade_requests.select': { message: 'list boom' } } });
+  // lock routes
+  for (const kind of ['sell', 'buy']) {
+    const col = kind === 'sell' ? 'manual_sell_locked' : 'manual_buy_locked';
+    const msg = kind === 'sell'
+      ? 'locked 必须是 boolean（true=停止卖出 / false=恢复卖出）'
+      : 'locked 必须是 boolean（true=禁止买入 / false=恢复买入）';
+    const put = (id, body, state, errors) => add(Object.assign({
+      id, method: 'PUT', path: `/api/experiment/${W5_EXP}/manual-${kind}-lock`, body, state, errors,
+    }));
+    put(`w5-manual-${kind}-lock-ok`, { tokenAddress: W5_TOKEN, locked: true },
+      { experiment_tokens: [etRow()] });
+    put(`w5-manual-${kind}-lock-false`, { tokenAddress: W5_TOKEN, locked: false },
+      { experiment_tokens: [etRow({ [col]: true })] });
+    put(`w5-manual-${kind}-lock-bad-token`, { tokenAddress: 'bad', locked: true },
+      { experiment_tokens: [etRow()] });
+    put(`w5-manual-${kind}-lock-locked-string`, { tokenAddress: W5_TOKEN, locked: 'true' },
+      { experiment_tokens: [etRow()] });
+    put(`w5-manual-${kind}-lock-locked-missing`, { tokenAddress: W5_TOKEN },
+      { experiment_tokens: [etRow()] });
+    put(`w5-manual-${kind}-lock-not-in-pool`, { tokenAddress: W5_TOKEN, locked: true },
+      { experiment_tokens: [] });
+    put(`w5-manual-${kind}-lock-count-error`, { tokenAddress: W5_TOKEN, locked: true },
+      { experiment_tokens: [etRow()] },
+      { 'experiment_tokens.count_head': { message: 'count boom' } });
+    put(`w5-manual-${kind}-lock-update-error`, { tokenAddress: W5_TOKEN, locked: true },
+      { experiment_tokens: [etRow()] },
+      { 'experiment_tokens.update': { message: 'update boom' } });
+    void msg;
+  }
+  return cases;
+}
+
+function buildW5AnalyzeCases() {
+  const cases = [];
+  const add = (def) => cases.push(def);
+  const wallet = '0xABCDEF0123456789abcdef0123456789aBcDeF01';
+  const walletLower = wallet.toLowerCase();
+  const tick = (over = {}) => Object.assign({
+    id: 1,
+    token_address: W5_TOKEN,
+    bnb_amount: '0.5',
+    price_usd: '0.001',
+    trade_type: 'buy',
+    block_time: W5_T1_ISO,
+    block_number: 1000,
+    sender_address: walletLower,
+    trader_address: '0xROUTER',
+  }, over);
+  const tokenProfile = (over = {}) => Object.assign({
+    token_address: W5_TOKEN,
+    category: 'good',
+    profile: { first_tick_time: W5_T2_ISO, flash_crash_period: null },
+    classified_at: W5_T3_ISO,
+    category_visible_at: null,
+  }, over);
+  add({ id: 'w5-analyze-ok-profile-score-nature', method: 'POST', path: `/api/trader/${walletLower}/analyze-position`,
+    state: {
+      wss_price_ticks: [
+        tick({ id: 1, trade_type: 'buy', bnb_amount: '1.5', price_usd: '0.001', block_time: W5_T1_ISO }),
+        tick({ id: 2, trade_type: 'sell', bnb_amount: '0.4', price_usd: '0.002', block_time: W5_T2_ISO, sender_address: null, trader_address: walletLower }),
+        tick({ id: 3, token_address: '0x00000000000000000000000000000000000000bb', trade_type: 'buy', bnb_amount: '0.2', price_usd: '0.003', block_time: W5_T3_ISO }),
+      ],
+      token_profiles: [tokenProfile()],
+      wallets: [{ address: walletLower, category: 'dev', tags: ['bad_action_by_human'] }],
+    } });
+  add({ id: 'w5-analyze-no-ticks', method: 'POST', path: `/api/trader/${walletLower}/analyze-position`,
+    state: { wss_price_ticks: [], token_profiles: [], wallets: [] } });
+  add({ id: 'w5-analyze-wallets-query-error', method: 'POST', path: `/api/trader/${walletLower}/analyze-position`,
+    state: {
+      wss_price_ticks: [tick({ id: 1 })],
+      token_profiles: [tokenProfile()],
+      wallets: [{ address: walletLower, category: 'dev', tags: ['t1'] }],
+    },
+    errors: { 'wallets.select': { message: 'wallet boom' } } });
+  add({ id: 'w5-analyze-token-profiles-error', method: 'POST', path: `/api/trader/${walletLower}/analyze-position`,
+    state: {
+      wss_price_ticks: [tick({ id: 1 })],
+      token_profiles: [tokenProfile()],
+      wallets: [],
+    },
+    errors: { 'token_profiles.select': { message: 'profiles boom' } } });
+  add({ id: 'w5-analyze-ticks-query-error', method: 'POST', path: `/api/trader/${walletLower}/analyze-position`,
+    state: { wss_price_ticks: [tick({ id: 1 })] },
+    errors: { 'wss_price_ticks.select': { message: 'ticks boom' } } });
+  add({ id: 'w5-analyze-existing-wallet-merge', method: 'POST', path: `/api/trader/${walletLower}/analyze-position`,
+    state: {
+      wss_price_ticks: [tick({ id: 1 })],
+      token_profiles: [tokenProfile()],
+      wallets: [{ address: walletLower, category: 'pump_group', tags: ['x', 'y'] }],
+    } });
+  return cases;
+}
+
+function recordW5() {
+  assertBaselineClean();
+  fs.mkdirSync(W5_OUT_DIR, { recursive: true });
+  const docs = [
+    w5RecordHttp('wallets_routes.json', 'w5-wallets-routes',
+      'W5 wallets CRUD + batch-delete + add-single + detail HTTP route fixtures', buildW5WalletCases()),
+    w5RecordHttp('token_holders_fake_db.json', 'w5-token-holders',
+      'W5 token_holders snapshot merge / list HTTP route fixtures (experiments.name error fallback)', buildW5TokenHolderCases()),
+    w5RecordHttp('add_pump_good.json', 'w5-add-pump-good',
+      'W5 add-pump-group / add-good-holders filtering + bulk insert fixtures', buildW5AddHoldersCases()),
+    w5RecordHttp('executors_routes.json', 'w5-executors-routes',
+      'W5 executors CRUD + validation + encryption fixture cases', buildW5ExecutorCases()),
+    w5RecordHttp('manual_routes.json', 'w5-manual-routes',
+      'W5 manual trade queue + locks HTTP route fixtures', buildW5ManualCases()),
+    w5RecordHttp('live_wallets.json', 'w5-live-wallets',
+      'W5 GET /api/live-wallets dedup/skip/source fixtures', buildW5LiveWalletCases()),
+    w5RecordHttp('analyze_wallet.json', 'w5-analyze-wallet',
+      'W5 POST /api/trader/:address/analyze-position fixtures (fake ticks/token_profiles/wallets)', buildW5AnalyzeCases()),
+  ];
+  const counts = {};
+  let ok = true;
+  for (const doc of docs) {
+    counts[doc.file] = doc.count;
+    const target = path.join(W5_OUT_DIR, doc.file);
+    if (CHECK_MODE) {
+      const existing = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null;
+      if (existing !== doc.content) {
+        console.error(`fixture diff: w5/${doc.file}`);
+        ok = false;
+      }
+    } else {
+      fs.writeFileSync(target, doc.content);
+    }
+  }
+  if (CHECK_MODE) {
+    console.log(JSON.stringify({ ok, check: true, outDir: path.relative(ROOT, W5_OUT_DIR), counts }));
+    if (!ok) process.exit(1);
+  } else {
+    console.log(JSON.stringify({ ok: true, outDir: path.relative(ROOT, W5_OUT_DIR), counts }));
+  }
+}
+
 function parseSliceArg() {
   const i = process.argv.indexOf('--slice');
   if (i < 0 || i + 1 >= process.argv.length) return 'all';
@@ -6607,6 +7410,7 @@ if (process.argv.includes('--child')) {
     if (slice === 'w2' || slice === 'all') recordW2();
     if (slice === 'w3' || slice === 'all') recordW3();
     if (slice === 'w4' || slice === 'all') recordW4();
+    if (slice === 'w5' || slice === 'all') recordW5();
   } catch (err) {
     console.error(err && err.stack ? err.stack : String(err));
     process.exit(1);

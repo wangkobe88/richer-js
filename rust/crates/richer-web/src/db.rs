@@ -1072,23 +1072,29 @@ impl WebDb for FakeDb {
                             result_rows.push(body_row.clone());
                             continue;
                         }
-                        let id = body_row.get("id").cloned();
-                        let mut merged_row = body_row.clone();
-                        if let Some(id_val) = &id {
-                            if let Some(existing) = table.iter_mut().find(|r| {
-                                r.get("id").map(|v| v == id_val).unwrap_or(false)
-                            }) {
-                                if let (Some(emap), Some(bmap)) =
-                                    (existing.as_object_mut(), body_row.as_object())
-                                {
-                                    for (k, v) in bmap {
-                                        emap.insert(k.clone(), v.clone());
+                        // resolution=merge-duplicates: match on the same
+                        // `on_conflict` target the wire sends to PostgREST
+                        // (default `id`); update in place or insert.
+                        let match_idx = table.iter().position(|existing| {
+                            conflict_cols.iter().all(|col| {
+                                match (existing.get(col), body_row.get(col)) {
+                                    (Some(a), Some(b)) => {
+                                        !a.is_null() && !b.is_null() && js_eq(Some(a), b)
                                     }
+                                    _ => false,
                                 }
-                                merged_row = existing.clone();
-                            } else {
-                                table.push(body_row.clone());
+                            })
+                        });
+                        let mut merged_row = body_row.clone();
+                        if let Some(idx) = match_idx {
+                            if let (Some(emap), Some(bmap)) =
+                                (table[idx].as_object_mut(), body_row.as_object())
+                            {
+                                for (k, v) in bmap {
+                                    emap.insert(k.clone(), v.clone());
+                                }
                             }
+                            merged_row = table[idx].clone();
                         } else {
                             table.push(body_row.clone());
                         }

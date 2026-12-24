@@ -83,20 +83,23 @@ fn raw_string<T: JsInput + ?Sized>(v: Option<&T>) -> String {
     }
 }
 
-/// `String(v || '').trim()`
-fn or_default_trimmed<T: JsInput + ?Sized>(v: Option<&T>) -> String {
+/// `String(v || '').trim()` with JS ToPrimitive TypeError propagation
+/// (W3-B4 checked semantics; `ServiceError::plain` → route fallback 500).
+fn or_default_trimmed<T: JsInput + ?Sized>(
+    v: Option<&T>,
+) -> Result<String, ServiceError> {
     let raw = match v {
         Some(x) => {
             let jv = x.to_js_val();
             if js::truthy_js(&jv) {
-                js::to_string_js_val(&jv)
+                jv.js_to_string_checked().map_err(ServiceError::plain)?
             } else {
                 String::new()
             }
         }
         None => String::new(),
     };
-    js_trim(&raw).to_string()
+    Ok(js_trim(&raw).to_string())
 }
 
 /// JS `String.prototype.slice(start, end)` over UTF-16 code units (lossy for
@@ -159,7 +162,7 @@ fn normalize_token_address_inner<T: JsInput + ?Sized>(
         Some(v) => {
             let jv = v.to_js_val();
             if js::truthy_js(&jv) {
-                js::to_string_js_val(&jv)
+                jv.js_to_string_checked().map_err(ServiceError::plain)?
             } else {
                 String::new()
             }
@@ -214,7 +217,7 @@ fn validate_collection_input_inner<T: JsInput + ?Sized>(
     if js::js_length(trimmed) > 120 {
         return Err(ServiceError::with_status(400, "name 过长（≤120 字符）"));
     }
-    let desc = or_default_trimmed(description);
+    let desc = or_default_trimmed(description)?;
     Ok((trimmed.to_string(), desc))
 }
 
@@ -283,7 +286,9 @@ fn normalize_tags_inner<T: JsInput + ?Sized>(
         Some(JsVal::Array(items)) => items.as_ref().clone(),
         other => {
             let s = match other {
-                Some(jv) if js::truthy_js(&jv) => js::to_string_js_val(&jv),
+                Some(jv) if js::truthy_js(&jv) => {
+                    jv.js_to_string_checked().map_err(ServiceError::plain)?
+                }
                 _ => String::new(),
             };
             if js_trim(&s).is_empty() {
@@ -782,6 +787,7 @@ fn add_token_inner<T: JsInput + ?Sized>(
             format!("该代币已在本集合中: {}", addr),
         ));
     }
+    let note_trimmed = or_default_trimmed(note)?;
     let insert_body = super::obj_req(vec![
         ("collection_id", collection_id.clone()),
         ("token_address", Value::String(addr.clone())),
@@ -791,7 +797,7 @@ fn add_token_inner<T: JsInput + ?Sized>(
                 .cloned()
                 .unwrap_or(Value::Null),
         ),
-        ("note", Value::String(or_default_trimmed(note))),
+        ("note", Value::String(note_trimmed)),
         ("token_meta", build_token_meta_snapshot(&chosen)),
     ]);
     let ins_q = Query::insert("case_collection_tokens", insert_body)
@@ -838,7 +844,8 @@ fn update_token_note_inner<T: JsInput + ?Sized>(
     note: Option<&T>,
 ) -> Result<Value, ServiceError> {
     let addr = normalize_token_address_inner(token_address)?;
-    let body = super::obj_req(vec![("note", Value::String(or_default_trimmed(note)))]);
+    let note_trimmed = or_default_trimmed(note)?;
+    let body = super::obj_req(vec![("note", Value::String(note_trimmed))]);
     let q = Query::update("case_collection_tokens", body)
         .eq("collection_id", collection_id.clone())
         .eq_str("token_address", &addr)
@@ -1053,6 +1060,10 @@ pub fn remove_token_tag(
     ]))
 }
 
+/// DIV-M6-010 (Lead 2026-12-25 accepted): JS uses `tag.localeCompare`, which
+/// depends on runtime default locale/ICU; Rust uses deterministic UTF-16
+/// code-unit order (`js::string_cmp_js`; precedent DIV-M1-T3-001). Mixed
+/// case/CJK/emoji tie ordering is locked by `w4_unit` tests.
 fn locale_compare_tags(a: &Value, b: &Value) -> std::cmp::Ordering {
     js::string_cmp_js(&js::to_string_js(a), &js::to_string_js(b))
 }

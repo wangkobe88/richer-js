@@ -192,21 +192,101 @@ impl ExpCleanupGateway for UnavailableExpCleanupGateway {
 }
 
 /// Engine process probe (JS: `ps -eo pid,args | grep -E 'node .*(run-engine|main\.js)' | grep -v grep || true`).
+///
+/// **Safety divergence (registered as DIV-M3-TOOLS-004; Lead-assigned)**:
+/// unlike the JS baseline (which catches
+/// probe failures and treats them as "no engine process"), the Rust probe is
+/// fail-closed: spawn failure / non-zero exit / non-empty stderr / non-UTF-8
+/// output returns `Err` and aborts before any candidate re-check or delete.
 pub trait ProcProbe {
-    fn list_engine_processes(&mut self) -> String;
+    fn list_engine_processes(&mut self) -> Result<String, String>;
 }
 
-pub struct RealProcProbe;
-impl ProcProbe for RealProcProbe {
-    fn list_engine_processes(&mut self) -> String {
-        let out = std::process::Command::new("bash")
-            .arg("-c")
-            .arg("ps -eo pid,args | grep -E 'node .*(run-engine|main\\.js)' | grep -v grep || true")
-            .output();
-        match out {
-            Ok(o) => String::from_utf8_lossy(&o.stdout).to_string(),
-            Err(_) => String::new(),
+/// Filter `ps -eo pid,args` output with the same semantics as
+/// `grep -E 'node .*(run-engine|main\.js)' | grep -v grep`.
+pub fn filter_engine_process_lines(ps_stdout: &str) -> String {
+    let mut out: Vec<&str> = Vec::new();
+    for line in ps_stdout.lines() {
+        if line.contains("grep") {
+            continue;
         }
+        let Some(idx) = line.find("node ") else {
+            continue;
+        };
+        let rest = &line[idx + "node ".len()..];
+        if rest.contains("run-engine") || rest.contains("main.js") {
+            out.push(line);
+        }
+    }
+    if out.is_empty() {
+        String::new()
+    } else {
+        let mut s = out.join("\n");
+        s.push('\n');
+        s
+    }
+}
+
+pub struct RealProcProbe {
+    pub ps_program: String,
+}
+
+impl RealProcProbe {
+    pub fn new() -> Self {
+        RealProcProbe { ps_program: "ps".to_string() }
+    }
+    pub fn with_program(program: impl Into<String>) -> Self {
+        RealProcProbe { ps_program: program.into() }
+    }
+}
+
+impl Default for RealProcProbe {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Validate the raw `ps -eo pid,args` output fail-closed (non-zero exit,
+/// signal death, non-empty stderr or non-UTF-8 stdout all return `Err`).
+pub fn validate_ps_output(
+    program: &str,
+    exit_code: Option<i32>,
+    stdout: Vec<u8>,
+    stderr: Vec<u8>,
+) -> Result<String, String> {
+    if exit_code != Some(0) {
+        let code = match exit_code {
+            Some(c) => c.to_string(),
+            None => "signal".to_string(),
+        };
+        let stderr_s = String::from_utf8_lossy(&stderr);
+        return Err(format!(
+            "进程探针失败：{} 退出码 {}（stderr: {}）",
+            program,
+            code,
+            stderr_s.trim()
+        ));
+    }
+    let stderr_s = String::from_utf8_lossy(&stderr);
+    if !stderr_s.trim().is_empty() {
+        return Err(format!(
+            "进程探针失败：{} stderr 非空：{}",
+            program,
+            stderr_s.trim()
+        ));
+    }
+    let stdout_s = String::from_utf8(stdout)
+        .map_err(|e| format!("进程探针失败：{} 输出非 UTF-8：{}", program, e))?;
+    Ok(filter_engine_process_lines(&stdout_s))
+}
+
+impl ProcProbe for RealProcProbe {
+    fn list_engine_processes(&mut self) -> Result<String, String> {
+        let out = std::process::Command::new(&self.ps_program)
+            .args(["-eo", "pid,args"])
+            .output()
+            .map_err(|e| format!("进程探针失败：无法执行 {}：{}", self.ps_program, e))?;
+        validate_ps_output(&self.ps_program, out.status.code(), out.stdout, out.stderr)
     }
 }
 
@@ -304,7 +384,7 @@ impl ExpCleanupEnv {
             root,
             clock,
             gateway,
-            proc_probe: Box::new(FakeProcProbe { out: String::new() }),
+            proc_probe: Box::new(FakeProcProbe { out: String::new(), err: None }),
             derived: Box::new(FakeDerivedRunner::default()),
             tar: Box::new(FakeTarRunner::default()),
             sleeps: Vec::new(),
@@ -318,10 +398,15 @@ impl ExpCleanupEnv {
 
 pub struct FakeProcProbe {
     pub out: String,
+    /// `Some(msg)` simulates a failed probe (fail-closed error path).
+    pub err: Option<String>,
 }
 impl ProcProbe for FakeProcProbe {
-    fn list_engine_processes(&mut self) -> String {
-        self.out.clone()
+    fn list_engine_processes(&mut self) -> Result<String, String> {
+        match &self.err {
+            Some(msg) => Err(msg.clone()),
+            None => Ok(self.out.clone()),
+        }
     }
 }
 
@@ -946,7 +1031,7 @@ fn run_inner(argv: &[String], env: &mut ExpCleanupEnv) -> Result<i32, String> {
     }
 
     // ── 6. 删除前断言 + 并发删除 ──
-    let procs = ctx.env.proc_probe.list_engine_processes();
+    let procs = ctx.env.proc_probe.list_engine_processes()?;
     let proc_hits: Vec<&str> = procs
         .split('\n')
         .filter(|l| !l.is_empty() && want_ids.iter().any(|id| l.contains(id.as_str())))
@@ -1635,7 +1720,7 @@ pub fn run_cli_subcommand(args: &[String]) -> i32 {
         clock,
         Box::new(UnavailableExpCleanupGateway),
     );
-    env.proc_probe = Box::new(RealProcProbe);
+    env.proc_probe = Box::new(RealProcProbe::new());
     env.derived = Box::new(RealDerivedRunner::new());
     env.tar = Box::new(RealTarRunner);
     env.sleep_enabled = true;

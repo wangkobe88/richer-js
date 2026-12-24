@@ -237,6 +237,9 @@ impl WebApp {
         if let Some(resp) = crate::w4::dispatch(&self.state, req) {
             return resp;
         }
+        if let Some(resp) = crate::w5::dispatch(&self.state, req) {
+            return resp;
+        }
         if let Some(page) = pages::match_page(req) {
             return match self.serve_page(req, page) {
                 StaticOutcome::Handled(resp) => resp,

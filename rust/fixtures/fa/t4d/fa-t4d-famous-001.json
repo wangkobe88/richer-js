@@ -26,7 +26,7 @@
     "config/rosters/smartmoney-accum.json": "3460a35437938b98c7efaaf2feabe49936e4580f1d806322ba45be59608b590f",
     "config/rosters/machine-wallets.json": "27cfb37fab2af44141512b29d8516d1c61e192435a8579ef53ccbecbd9b65bb3",
     "config/rosters/gmgn-profiled-wallets.json": "74c927b5f1e67fa0ad19f1fd13278da9b2c1c5a929187c369063ec3afdc5e3f0",
-    "config/rosters/sybil-clusters.json": "aacba728405e8289308c859b0c49800d932ad15e2e05e9e5a74a1ede8c0798b2",
+    "config/rosters/sybil-clusters.json": "55298bd0a7028216e87b9f21c51a38ace4bd056c0c0011b3b1bf32441879d67e",
     "config/rosters/sybil-clusters-manual.json": "7738323e67882f7e441e1242d34d91b4ae7d19b71c1bd9bbf4d6ee821a363685",
     "config/rosters/cheat-crew-wallets.json": "38d6d5b29b1cd1d6f8151405fe4fbff69bfbc030d9e85fa94fa7960aed9b06c3"
   },
@@ -10280,5 +10280,5 @@
     }
   },
   "events": [],
-  "fixtureSha256": "db897f5f3cd3a3bf9d04ffc2c5db2165b4334ab3230745a9fd262f4f495b5bd9"
+  "fixtureSha256": "25c3536ab7def9fd8f9dd883defece0d70ffc21acf0f475b963a9b3480b89896"
 }

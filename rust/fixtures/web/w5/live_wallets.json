@@ -1,0 +1,532 @@
+{
+  "schema": "web-case/v1",
+  "id": "w5-live-wallets",
+  "slice": "w5",
+  "description": "W5 GET /api/live-wallets dedup/skip/source fixtures",
+  "cases": [
+    {
+      "id": "w5-live-wallets-dedup-skip",
+      "request": {
+        "method": "GET",
+        "path": "/api/live-wallets",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "e-newest",
+              "experiment_name": "Newest",
+              "status": "stopped",
+              "trading_mode": "live",
+              "config": {
+                "wallet": {
+                  "address": "0xAbCdEf0123456789abcdef0123456789AbCdEf01",
+                  "privateKey": "enc"
+                }
+              },
+              "created_at": "2026-12-10T00:00:00.000Z",
+              "updated_at": "2026-12-10T00:00:00.000Z"
+            },
+            {
+              "id": "e-dup",
+              "experiment_name": "Dup",
+              "status": "stopped",
+              "trading_mode": "live",
+              "config": {
+                "wallet": {
+                  "address": "0xabcdef0123456789abcdef0123456789abcdef01",
+                  "privateKey": "enc2"
+                }
+              },
+              "created_at": "2026-12-09T00:00:00.000Z",
+              "updated_at": "2026-12-09T00:00:00.000Z"
+            },
+            {
+              "id": "e-cfgname",
+              "experiment_name": null,
+              "status": "stopped",
+              "trading_mode": "live",
+              "config": {
+                "name": "Cfg Name",
+                "wallet": {
+                  "address": "0x0000000000000000000000000000000000000001"
+                }
+              },
+              "created_at": "2026-12-08T00:00:00.000Z",
+              "updated_at": "2026-12-08T00:00:00.000Z"
+            },
+            {
+              "id": "e-execid",
+              "experiment_name": "Has executor",
+              "status": "stopped",
+              "trading_mode": "live",
+              "config": {
+                "wallet": {
+                  "address": "0x0000000000000000000000000000000000000002",
+                  "executorId": "ex1"
+                }
+              },
+              "created_at": "2026-12-07T00:00:00.000Z",
+              "updated_at": "2026-12-07T00:00:00.000Z"
+            },
+            {
+              "id": "e-noaddr",
+              "experiment_name": null,
+              "status": "stopped",
+              "trading_mode": "live",
+              "config": {
+                "wallet": {
+                  "privateKey": "x"
+                }
+              },
+              "created_at": "2026-12-06T00:00:00.000Z",
+              "updated_at": "2026-12-06T00:00:00.000Z"
+            },
+            {
+              "id": "e-nowallet",
+              "experiment_name": null,
+              "status": "stopped",
+              "trading_mode": "live",
+              "config": {
+                "name": "No Wallet"
+              },
+              "created_at": "2026-12-05T00:00:00.000Z",
+              "updated_at": "2026-12-05T00:00:00.000Z"
+            },
+            {
+              "id": "e-expname",
+              "experiment_name": "Named Exp",
+              "status": "stopped",
+              "trading_mode": "live",
+              "config": {
+                "name": "cfg-lower",
+                "wallet": {
+                  "address": "0x0000000000000000000000000000000000000003",
+                  "privateKey": "pk"
+                }
+              },
+              "created_at": "2026-12-04T00:00:00.000Z",
+              "updated_at": "2026-12-04T00:00:00.000Z"
+            },
+            {
+              "id": "e-fallback-id",
+              "experiment_name": "",
+              "status": "stopped",
+              "trading_mode": "live",
+              "config": {
+                "wallet": {
+                  "address": "0x1234567890abcdef1234567890abcdef12345678"
+                }
+              },
+              "created_at": "2026-12-03T00:00:00.000Z",
+              "updated_at": "2026-12-03T00:00:00.000Z"
+            },
+            {
+              "id": "e-virtual",
+              "experiment_name": null,
+              "status": "stopped",
+              "trading_mode": "virtual",
+              "config": {
+                "wallet": {
+                  "address": "0x9999999999999999999999999999999999999999"
+                }
+              },
+              "created_at": "2026-12-02T00:00:00.000Z",
+              "updated_at": "2026-12-02T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "540"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "experimentId": "e-newest",
+              "experimentName": "Newest",
+              "address": "0xAbCdEf0123456789abcdef0123456789AbCdEf01",
+              "source": "eoa"
+            },
+            {
+              "experimentId": "e-cfgname",
+              "experimentName": "Cfg Name",
+              "address": "0x0000000000000000000000000000000000000001",
+              "source": "baw"
+            },
+            {
+              "experimentId": "e-expname",
+              "experimentName": "Named Exp",
+              "address": "0x0000000000000000000000000000000000000003",
+              "source": "eoa"
+            },
+            {
+              "experimentId": "e-fallback-id",
+              "experimentName": "e-fallback-id",
+              "address": "0x1234567890abcdef1234567890abcdef12345678",
+              "source": "baw"
+            }
+          ]
+        },
+        "body_sha256": "f1250124d6b802a08b4930f4aa0766c81ec4871de62782f91f3dc2217d123288",
+        "body_length": 540,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ],
+              [
+                "eq",
+                "trading_mode",
+                "live"
+              ]
+            ],
+            "limit": 200,
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-live-wallets-db-error-empty",
+      "request": {
+        "method": "GET",
+        "path": "/api/live-wallets",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "e1",
+              "experiment_name": null,
+              "status": "stopped",
+              "trading_mode": "live",
+              "config": {
+                "wallet": {
+                  "address": "0x0000000000000000000000000000000000000001"
+                }
+              },
+              "created_at": "2026-12-10T00:00:00.000Z",
+              "updated_at": "2026-12-10T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "experiments.select": {
+            "message": "list boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "26"
+        },
+        "json": {
+          "success": true,
+          "data": []
+        },
+        "body_sha256": "b35b9264b97e135fed319953849ce5e95241f2e836f10e9a73bb7c9689113dba",
+        "body_length": 26,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ],
+              [
+                "eq",
+                "trading_mode",
+                "live"
+              ]
+            ],
+            "limit": 200,
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-live-wallets-trailing-slash",
+      "request": {
+        "method": "GET",
+        "path": "/api/live-wallets/",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "26"
+        },
+        "json": {
+          "success": true,
+          "data": []
+        },
+        "body_sha256": "b35b9264b97e135fed319953849ce5e95241f2e836f10e9a73bb7c9689113dba",
+        "body_length": 26,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ],
+              [
+                "eq",
+                "trading_mode",
+                "live"
+              ]
+            ],
+            "limit": 200,
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-live-wallets-empty",
+      "request": {
+        "method": "GET",
+        "path": "/api/live-wallets",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "26"
+        },
+        "json": {
+          "success": true,
+          "data": []
+        },
+        "body_sha256": "b35b9264b97e135fed319953849ce5e95241f2e836f10e9a73bb7c9689113dba",
+        "body_length": 26,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ],
+              [
+                "eq",
+                "trading_mode",
+                "live"
+              ]
+            ],
+            "limit": 200,
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-live-wallets-bad-address-type",
+      "request": {
+        "method": "GET",
+        "path": "/api/live-wallets",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "e1",
+              "experiment_name": null,
+              "status": "stopped",
+              "trading_mode": "live",
+              "config": {
+                "wallet": {
+                  "address": 5
+                }
+              },
+              "created_at": "2026-12-10T00:00:00.000Z",
+              "updated_at": "2026-12-10T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "72"
+        },
+        "json": {
+          "success": false,
+          "error": "wallet.address.toLowerCase is not a function"
+        },
+        "body_sha256": "50a5f42bca6627e72d10c60ebce5fc4585ba3d17b2afce5a7bc7a40265526a54",
+        "body_length": 72,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ],
+              [
+                "eq",
+                "trading_mode",
+                "live"
+              ]
+            ],
+            "limit": 200,
+            "body": null
+          }
+        ]
+      }
+    }
+  ]
+}

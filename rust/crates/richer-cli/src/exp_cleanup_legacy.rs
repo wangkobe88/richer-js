@@ -173,13 +173,13 @@ fn print_out(env: &mut ExpCleanupEnv, s: String) {
     env.logs.push(s);
 }
 
-fn proc_hits(env: &mut ExpCleanupEnv, want_ids: &[String]) -> Vec<String> {
-    let procs = env.proc_probe.list_engine_processes();
-    procs
+fn proc_hits(env: &mut ExpCleanupEnv, want_ids: &[String]) -> Result<Vec<String>, String> {
+    let procs = env.proc_probe.list_engine_processes()?;
+    Ok(procs
         .split('\n')
         .filter(|l| !l.is_empty() && want_ids.iter().any(|id| l.contains(id.as_str())))
         .map(|s| s.to_string())
-        .collect()
+        .collect())
 }
 
 // ───────────────────────────── legacy list ─────────────────────────────
@@ -208,7 +208,7 @@ fn list_inner(argv: &[String], env: &mut ExpCleanupEnv) -> Result<i32, String> {
         return Ok(2);
     }
     let re = compile_regex(&match_pat, true)
-        .map_err(|e| format!("Invalid regular expression: /{}/: {}", match_pat, e))?;
+        .map_err(|e| format!("Invalid regular expression: /{}/i: {}", match_pat, e))?;
     // fetchAllExperiments: order id range(off, off+999), r.error checked
     let mut rows: Vec<JsVal> = Vec::new();
     let mut off = 0usize;
@@ -498,7 +498,7 @@ fn delete_inner(argv: &[String], env: &mut ExpCleanupEnv) -> Result<i32, String>
     }
     let arch_bytes = fs::read(&arch_file).map_err(|e| e.to_string())?;
     let md5 = md5_hex(&arch_bytes);
-    let hits = proc_hits(env, &want_ids);
+    let hits = proc_hits(env, &want_ids)?;
     if !hits.is_empty() {
         let joined = hits.join(" | ");
         return Ok(die(
@@ -815,7 +815,7 @@ fn readback_inner(argv: &[String], env: &mut ExpCleanupEnv) -> Result<i32, Strin
         match_str.clone()
     };
     let re = compile_regex(&re_pattern, true)
-        .map_err(|e| format!("Invalid regular expression: /{}/: {}", re_pattern, e))?;
+        .map_err(|e| format!("Invalid regular expression: /{}/i: {}", re_pattern, e))?;
     let (rows, total_count) = match env.gateway.readback_experiments_page(0, 1000) {
         Ok(v) => v,
         Err(e) => return Err(format!("experiments: {}", raw_msg(e))),
@@ -995,7 +995,7 @@ fn make_env() -> ExpCleanupEnv {
         clock,
         Box::new(crate::exp_cleanup::UnavailableExpCleanupGateway),
     );
-    env.proc_probe = Box::new(crate::exp_cleanup::RealProcProbe);
+    env.proc_probe = Box::new(crate::exp_cleanup::RealProcProbe::new());
     env.derived = Box::new(crate::exp_cleanup::RealDerivedRunner::new());
     env.tar = Box::new(crate::exp_cleanup::RealTarRunner);
     env

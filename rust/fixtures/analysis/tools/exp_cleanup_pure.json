@@ -4,7 +4,7 @@
   "generatedBy": "scripts/rust-parity/m3-tools-exp-cleanup-fixtures.cjs",
   "baselineCommit": "093732b3",
   "spec": "docs/rust-migration/specs/tools/analysis-tools.md",
-  "specSha256": "128a8a040c166e21883f5b7675b444b47d7ad88f010b229ddc3c02abcde5a741",
+  "specSha256": "00560f865043517abfb6b58c8eac8c12357a4a3d332b45d8a8664d01aa66eb80",
   "nodeVersion": "v23.4.0",
   "encoding": "core-fixture-codec.cjs",
   "sourceSha256": {
@@ -836,6 +836,604 @@
           "name": "SyntaxError",
           "message": "Invalid regular expression: /(/i: Unterminated group"
         }
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_word_boundary",
+      "input": {
+        "allRows": [
+          {
+            "id": "wa",
+            "experiment_name": "t31b-backup",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "wb",
+            "experiment_name": "t31",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "wc",
+            "experiment_name": "T31_",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "wd",
+            "experiment_name": "x t31",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^t31\\b"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "wb",
+            "experiment_name": "t31",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "wa",
+            "experiment_name": "t31b-backup",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "wc",
+            "experiment_name": "T31_",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "wd",
+            "experiment_name": "x t31",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_word_boundary_leading",
+      "input": {
+        "allRows": [
+          {
+            "id": "la",
+            "experiment_name": "t1-w0",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "lb",
+            "experiment_name": "xt1",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "lc",
+            "experiment_name": "t1",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "\\bt1"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "la",
+            "experiment_name": "t1-w0",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "lc",
+            "experiment_name": "t1",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "lb",
+            "experiment_name": "xt1",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_non_word_boundary",
+      "input": {
+        "allRows": [
+          {
+            "id": "na",
+            "experiment_name": "t11",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "nb",
+            "experiment_name": "t1-1",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^t1\\B"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "na",
+            "experiment_name": "t11",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "nb",
+            "experiment_name": "t1-1",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_escape_hex",
+      "input": {
+        "allRows": [
+          {
+            "id": "ha",
+            "experiment_name": "t31-a",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "hb",
+            "experiment_name": "x74-b",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^\\x74"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "ha",
+            "experiment_name": "t31-a",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "hb",
+            "experiment_name": "x74-b",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_escape_unicode",
+      "input": {
+        "allRows": [
+          {
+            "id": "ua",
+            "experiment_name": "t31-a",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "ub",
+            "experiment_name": "u0074-b",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^\\u0074"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "ua",
+            "experiment_name": "t31-a",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "ub",
+            "experiment_name": "u0074-b",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_bad_brace_order",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "t1-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          },
+          {
+            "id": "b",
+            "experiment_name": "t1-w1",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T02:00:00+00:00"
+          },
+          {
+            "id": "c",
+            "experiment_name": "t1-w2",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T03:00:00+00:00"
+          },
+          {
+            "id": "d",
+            "experiment_name": "t2-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:30:00+00:00"
+          },
+          {
+            "id": "e",
+            "experiment_name": "live-x",
+            "trading_mode": "live",
+            "created_at": "2026-12-19T00:00:00+00:00"
+          },
+          {
+            "id": "f",
+            "experiment_name": "t1-virtual",
+            "trading_mode": "virtual",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          }
+        ],
+        "opts": {
+          "match": "a{2,1}"
+        }
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "SyntaxError",
+          "message": "Invalid regular expression: /a{2,1}/i: numbers out of order in {} quantifier"
+        }
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_bad_class_range",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "t1-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          },
+          {
+            "id": "b",
+            "experiment_name": "t1-w1",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T02:00:00+00:00"
+          },
+          {
+            "id": "c",
+            "experiment_name": "t1-w2",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T03:00:00+00:00"
+          },
+          {
+            "id": "d",
+            "experiment_name": "t2-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:30:00+00:00"
+          },
+          {
+            "id": "e",
+            "experiment_name": "live-x",
+            "trading_mode": "live",
+            "created_at": "2026-12-19T00:00:00+00:00"
+          },
+          {
+            "id": "f",
+            "experiment_name": "t1-virtual",
+            "trading_mode": "virtual",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          }
+        ],
+        "opts": {
+          "match": "[z-a]"
+        }
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "SyntaxError",
+          "message": "Invalid regular expression: /[z-a]/i: Range out of order in character class"
+        }
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_unmatched_paren",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "t1-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          },
+          {
+            "id": "b",
+            "experiment_name": "t1-w1",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T02:00:00+00:00"
+          },
+          {
+            "id": "c",
+            "experiment_name": "t1-w2",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T03:00:00+00:00"
+          },
+          {
+            "id": "d",
+            "experiment_name": "t2-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:30:00+00:00"
+          },
+          {
+            "id": "e",
+            "experiment_name": "live-x",
+            "trading_mode": "live",
+            "created_at": "2026-12-19T00:00:00+00:00"
+          },
+          {
+            "id": "f",
+            "experiment_name": "t1-virtual",
+            "trading_mode": "virtual",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          }
+        ],
+        "opts": {
+          "match": "a)"
+        }
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "SyntaxError",
+          "message": "Invalid regular expression: /a)/i: Unmatched ')'"
+        }
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_brace_literal",
+      "input": {
+        "allRows": [
+          {
+            "id": "ba",
+            "experiment_name": "a{,2}",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "bb",
+            "experiment_name": "aa",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^a{,2}$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "ba",
+            "experiment_name": "a{,2}",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "bb",
+            "experiment_name": "aa",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_dot_line_terminator",
+      "input": {
+        "allRows": [
+          {
+            "id": "da",
+            "experiment_name": "a b",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "db",
+            "experiment_name": "a\nb",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "dc",
+            "experiment_name": "axb",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^a.b$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "dc",
+            "experiment_name": "axb",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "da",
+            "experiment_name": "a b",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "db",
+            "experiment_name": "a\nb",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_u2028_literal",
+      "input": {
+        "allRows": [
+          {
+            "id": "da",
+            "experiment_name": "a b",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "dd",
+            "experiment_name": "a b",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "dc",
+            "experiment_name": "axb",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^a b$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "da",
+            "experiment_name": "a b",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "dd",
+            "experiment_name": "a b",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "dc",
+            "experiment_name": "axb",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_class_case_variants",
+      "input": {
+        "allRows": [
+          {
+            "id": "ca",
+            "experiment_name": "k",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "cb",
+            "experiment_name": "K",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "cc",
+            "experiment_name": "K",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[a-z]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "ca",
+            "experiment_name": "k",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "cb",
+            "experiment_name": "K",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "cc",
+            "experiment_name": "K",
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_class_escape_range",
+      "input": {
+        "allRows": [
+          {
+            "id": "ra",
+            "experiment_name": "-",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "rb",
+            "experiment_name": "5",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^[a-\\d]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "ra",
+            "experiment_name": "-",
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "rb",
+            "experiment_name": "5",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [],
+        "matchedButKept": []
       }
     },
     {

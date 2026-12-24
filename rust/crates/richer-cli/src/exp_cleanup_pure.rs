@@ -96,11 +96,28 @@ pub fn md5_hex(buf: &[u8]) -> String {
     out
 }
 
-// ─────────────────────── mini JS regex engine (test only) ───────────────────────
+// ────────────────── JS-compatible safe-subset regex engine ──────────────────
+//
+// `--match <正则>` in `exp-cleanup` (unified + legacy list/readback) is JS
+// `new RegExp(pattern, 'i')`. This engine implements a **safe subset** of
+// JS RegExp semantics (non-`u`, ignore-case) used by the cleanup tool:
+// literals, `.` (excludes \n \r U+2028 U+2029), `^`/`$` (non-multiline),
+// alternation, (non-)capturing groups, quantifiers `* + ? {m} {m,} {m,n}`
+// (lazy suffix accepted — match-existence is unaffected), character classes
+// with ranges and `\d \D \s \S \w \W`, escapes `\n \r \t \f \v \0 \xHH \uHHHH
+// \cX` plus JS identity escapes, and word boundaries `\b \B`.
+//
+// Unsupported JS constructs (lookahead/lookbehind, named groups/backrefs,
+// numbered backrefs, Unicode property escapes `\p`/`\P`, legacy octal) are
+// **fail-fast** (spec DIV-M3-TOOLS-003): `compile_regex` returns an explicit
+// error and callers abort before reading/deleting candidates. Invalid syntax (`(`, `a{2,1}`, `[z-a]`,
+// unmatched `)` ...) likewise returns JS-style SyntaxError messages.
+//
+// Matching runs on UTF-16 code units to match JS non-`u` code-unit semantics.
 
 #[derive(Debug, Clone)]
 enum ClassItem {
-    Range(char, char),
+    Range(u16, u16),
     Digit(bool),
     Space(bool),
     Word(bool),
@@ -109,33 +126,143 @@ enum ClassItem {
 #[derive(Debug, Clone)]
 enum Node {
     Empty,
-    Char(char),
+    Char(u16),
     Any,
     Class { negated: bool, items: Vec<ClassItem> },
     Start,
     End,
+    /// `\b` (`negated=false`) / `\B` (`negated=true`).
+    WordBoundary(bool),
     Seq(Vec<Node>),
     Alt(Vec<Node>),
     Repeat { node: Box<Node>, min: usize, max: Option<usize> },
 }
 
+enum ClassAtom {
+    Char(u16),
+    Item(ClassItem),
+}
+
+enum BraceParse {
+    Valid { min: usize, max: Option<usize>, consumed: usize },
+    OutOfOrder,
+    Invalid,
+}
+
+fn u_ch(c: char) -> u16 {
+    c as u16
+}
+
+fn hex_val(u: u16) -> Option<u16> {
+    match u {
+        0x30..=0x39 => Some(u - 0x30),
+        0x41..=0x46 => Some(u - 0x41 + 10),
+        0x61..=0x66 => Some(u - 0x61 + 10),
+        _ => None,
+    }
+}
+
+fn is_ascii_digit(u: u16) -> bool {
+    (0x30..=0x39).contains(&u)
+}
+
+fn is_ascii_word(u: u16) -> bool {
+    (0x30..=0x39).contains(&u)
+        || (0x41..=0x5A).contains(&u)
+        || (0x61..=0x7A).contains(&u)
+        || u == u_ch('_')
+}
+
+/// JS `\s` whitespace code-unit set (ECMA-262 WhiteSpace + LineTerminator).
+fn js_is_space(u: u16) -> bool {
+    matches!(
+        u,
+        0x0009..=0x000D
+            | 0x0020
+            | 0x00A0
+            | 0x1680
+            | 0x2000..=0x200A
+            | 0x2028
+            | 0x2029
+            | 0x202F
+            | 0x205F
+            | 0x3000
+            | 0xFEFF
+    )
+}
+
+fn single_case_map(mut it: impl Iterator<Item = char>) -> Option<char> {
+    let first = it.next()?;
+    if it.next().is_some() {
+        return None;
+    }
+    Some(first)
+}
+
+/// JS non-`u` ignore-case Canonicalize (ASCII lowers; non-ASCII uppercases
+/// when single and non-ASCII, otherwise stays unchanged — mirrors V8).
+fn canonicalize(u: u16) -> u16 {
+    if u < 128 {
+        return if (0x41..=0x5A).contains(&u) { u + 32 } else { u };
+    }
+    let ch = match char::from_u32(u as u32) {
+        Some(c) => c,
+        None => return u,
+    };
+    let up = match single_case_map(ch.to_uppercase()) {
+        Some(c) => c,
+        None => return u,
+    };
+    let code = up as u32;
+    if code < 128 || code > 0xFFFF {
+        return u;
+    }
+    code as u16
+}
+
+/// Case variants used for character-class range tests under ignore-case
+/// (raw code unit plus single-char upper/lower mappings, never folding
+/// non-ASCII into ASCII — matches JS `/[a-z]/i` not matching Kelvin sign).
+fn case_variants(u: u16) -> Vec<u16> {
+    let mut out = vec![u];
+    let Some(ch) = char::from_u32(u as u32) else {
+        return out;
+    };
+    for mapped in [single_case_map(ch.to_uppercase()), single_case_map(ch.to_lowercase())]
+        .into_iter()
+        .flatten()
+    {
+        let code = mapped as u32;
+        if code <= 0xFFFF && (u < 128 || code >= 128) {
+            let c = code as u16;
+            if !out.contains(&c) {
+                out.push(c);
+            }
+        }
+    }
+    out
+}
+
 struct Parser {
-    chars: Vec<char>,
+    pat: Vec<u16>,
     pos: usize,
 }
 
 impl Parser {
-    fn peek(&self) -> Option<char> {
-        self.chars.get(self.pos).copied()
+    fn peek(&self) -> Option<u16> {
+        self.pat.get(self.pos).copied()
     }
-    fn next(&mut self) -> Option<char> {
+    fn peek_n(&self, n: usize) -> Option<u16> {
+        self.pat.get(self.pos + n).copied()
+    }
+    fn next(&mut self) -> Option<u16> {
         let c = self.peek()?;
         self.pos += 1;
         Some(c)
     }
     fn parse_alt(&mut self) -> Result<Node, String> {
         let mut branches = vec![self.parse_seq()?];
-        while self.peek() == Some('|') {
+        while self.peek() == Some(u_ch('|')) {
             self.pos += 1;
             branches.push(self.parse_seq()?);
         }
@@ -148,7 +275,7 @@ impl Parser {
     fn parse_seq(&mut self) -> Result<Node, String> {
         let mut items: Vec<Node> = Vec::new();
         while let Some(c) = self.peek() {
-            if c == ')' || c == '|' {
+            if c == u_ch(')') || c == u_ch('|') {
                 break;
             }
             items.push(self.parse_term()?);
@@ -163,77 +290,99 @@ impl Parser {
     }
     fn parse_term(&mut self) -> Result<Node, String> {
         let atom = self.parse_atom()?;
-        match self.peek() {
-            Some('*') => {
+        let quant: Option<(usize, Option<usize>)> = match self.peek() {
+            Some(c) if c == u_ch('*') => {
                 self.pos += 1;
-                Ok(Node::Repeat { node: Box::new(atom), min: 0, max: None })
+                Some((0, None))
             }
-            Some('+') => {
+            Some(c) if c == u_ch('+') => {
                 self.pos += 1;
-                Ok(Node::Repeat { node: Box::new(atom), min: 1, max: None })
+                Some((1, None))
             }
-            Some('?') => {
+            Some(c) if c == u_ch('?') => {
                 self.pos += 1;
-                Ok(Node::Repeat { node: Box::new(atom), min: 0, max: Some(1) })
+                Some((0, Some(1)))
             }
-            Some('{') => {
-                if let Some((min, max, consumed)) = self.try_parse_brace_quantifier() {
+            Some(c) if c == u_ch('{') => match self.parse_brace_at(self.pos) {
+                BraceParse::Valid { min, max, consumed } => {
                     self.pos += consumed;
-                    Ok(Node::Repeat { node: Box::new(atom), min, max })
-                } else {
-                    Ok(atom)
+                    Some((min, max))
                 }
+                BraceParse::OutOfOrder => {
+                    return Err("numbers out of order in {} quantifier".to_string());
+                }
+                BraceParse::Invalid => None,
+            },
+            _ => None,
+        };
+        if let Some((min, max)) = quant {
+            if matches!(atom, Node::Start | Node::End | Node::WordBoundary(_)) {
+                return Err("Nothing to repeat".to_string());
             }
-            _ => Ok(atom),
+            // Lazy suffix (`*?`, `+?`, `??`, `{m,n}?`): match-existence is same.
+            if self.peek() == Some(u_ch('?')) {
+                self.pos += 1;
+            }
+            Ok(Node::Repeat { node: Box::new(atom), min, max })
+        } else {
+            Ok(atom)
         }
     }
-    fn try_parse_brace_quantifier(&self) -> Option<(usize, Option<usize>, usize)> {
-        let mut i = self.pos + 1;
-        let mut min_digits = String::new();
-        while let Some(c) = self.chars.get(i).copied() {
-            if c.is_ascii_digit() {
-                min_digits.push(c);
-                i += 1;
-            } else {
+    fn parse_digits(&self, mut i: usize) -> (Option<usize>, usize) {
+        let mut val: Option<usize> = Some(0);
+        let start = i;
+        while let Some(c) = self.pat.get(i).copied() {
+            if !is_ascii_digit(c) {
                 break;
             }
+            let d = (c - 0x30) as usize;
+            val = match val {
+                Some(v) => v.checked_mul(10).and_then(|v| v.checked_add(d)),
+                None => None,
+            };
+            i += 1;
         }
-        if min_digits.is_empty() {
-            return None;
+        if i == start {
+            (None, i)
+        } else {
+            (val, i)
         }
-        let min: usize = min_digits.parse().ok()?;
-        let mut max: Option<usize> = Some(min);
-        match self.chars.get(i).copied() {
-            Some('}') => {
-                return Some((min, max, i + 1 - self.pos));
-            }
-            Some(',') => {
+    }
+    fn parse_brace_at(&self, start: usize) -> BraceParse {
+        let mut i = start + 1;
+        let (min_opt, next_i) = self.parse_digits(i);
+        if next_i == i {
+            return BraceParse::Invalid;
+        }
+        i = next_i;
+        let min = min_opt.unwrap_or(usize::MAX);
+        match self.pat.get(i).copied() {
+            Some(c) if c == u_ch('}') => BraceParse::Valid {
+                min,
+                max: Some(min),
+                consumed: i + 1 - start,
+            },
+            Some(c) if c == u_ch(',') => {
                 i += 1;
-                let mut max_digits = String::new();
-                while let Some(c) = self.chars.get(i).copied() {
-                    if c.is_ascii_digit() {
-                        max_digits.push(c);
-                        i += 1;
-                    } else {
-                        break;
-                    }
+                let digits_start = i;
+                let (max_opt, next_i) = self.parse_digits(i);
+                i = next_i;
+                if self.pat.get(i).copied() != Some(u_ch('}')) {
+                    return BraceParse::Invalid;
                 }
-                if self.chars.get(i).copied() != Some('}') {
-                    return None;
-                }
-                if max_digits.is_empty() {
-                    max = None;
+                let max = if i == digits_start {
+                    None
                 } else {
-                    max = Some(max_digits.parse().ok()?);
-                }
+                    Some(max_opt.unwrap_or(usize::MAX))
+                };
                 if let Some(mx) = max {
                     if mx < min {
-                        return None;
+                        return BraceParse::OutOfOrder;
                     }
                 }
-                return Some((min, max, i + 1 - self.pos));
+                BraceParse::Valid { min, max, consumed: i + 1 - start }
             }
-            _ => None,
+            _ => BraceParse::Invalid,
         }
     }
     fn parse_atom(&mut self) -> Result<Node, String> {
@@ -241,32 +390,73 @@ impl Parser {
             Some(c) => c,
             None => return Ok(Node::Empty),
         };
-        match c {
-            '^' => Ok(Node::Start),
-            '$' => Ok(Node::End),
-            '.' => Ok(Node::Any),
-            '(' => {
-                if self.peek() == Some('?') && self.chars.get(self.pos + 1) == Some(&':') {
-                    self.pos += 2;
-                }
-                let inner = self.parse_alt()?;
-                if self.next() != Some(')') {
-                    return Err("Unterminated group".to_string());
-                }
-                Ok(inner)
-            }
-            '[' => self.parse_class(),
-            '\\' => {
-                let e = self.next().ok_or_else(|| "\\ at end of pattern".to_string())?;
-                Ok(escape_node(e))
-            }
-            '*' | '+' | '?' => Err("Nothing to repeat".to_string()),
-            ')' => Err("Unmatched )".to_string()),
-            other => Ok(Node::Char(other)),
+        if c == u_ch('^') {
+            return Ok(Node::Start);
         }
+        if c == u_ch('$') {
+            return Ok(Node::End);
+        }
+        if c == u_ch('.') {
+            return Ok(Node::Any);
+        }
+        if c == u_ch('(') {
+            if self.peek() == Some(u_ch('?')) {
+                if self.peek_n(1) == Some(u_ch(':')) {
+                    self.pos += 2;
+                } else {
+                    let pair = (self.peek_n(1), self.peek_n(2));
+                    let is_lookbehind = pair.0 == Some(u_ch('<'))
+                        && matches!(pair.1, Some(x) if x == u_ch('=') || x == u_ch('!'));
+                    let is_lookahead = pair.0 == Some(u_ch('=')) || pair.0 == Some(u_ch('!'));
+                    let is_named = pair.0 == Some(u_ch('<'));
+                    if is_lookbehind {
+                        return Err(
+                            "Unsupported regex construct (JS-safe subset): lookbehind".to_string()
+                        );
+                    }
+                    if is_lookahead {
+                        return Err(
+                            "Unsupported regex construct (JS-safe subset): lookahead".to_string()
+                        );
+                    }
+                    if is_named {
+                        return Err(
+                            "Unsupported regex construct (JS-safe subset): named group".to_string()
+                        );
+                    }
+                    return Err("Invalid group".to_string());
+                }
+            }
+            let inner = self.parse_alt()?;
+            if self.next() != Some(u_ch(')')) {
+                return Err("Unterminated group".to_string());
+            }
+            return Ok(inner);
+        }
+        if c == u_ch('[') {
+            return self.parse_class();
+        }
+        if c == u_ch('\\') {
+            return self.parse_escape_outside();
+        }
+        if c == u_ch('*') || c == u_ch('+') || c == u_ch('?') {
+            return Err("Nothing to repeat".to_string());
+        }
+        if c == u_ch('{') {
+            return match self.parse_brace_at(self.pos - 1) {
+                BraceParse::Valid { .. } | BraceParse::OutOfOrder => {
+                    Err("Nothing to repeat".to_string())
+                }
+                BraceParse::Invalid => Ok(Node::Char(c)),
+            };
+        }
+        if c == u_ch(')') {
+            return Err("Unmatched ')'".to_string());
+        }
+        Ok(Node::Char(c))
     }
     fn parse_class(&mut self) -> Result<Node, String> {
-        let negated = if self.peek() == Some('^') {
+        let negated = if self.peek() == Some(u_ch('^')) {
             self.pos += 1;
             true
         } else {
@@ -275,103 +465,285 @@ impl Parser {
         let mut items: Vec<ClassItem> = Vec::new();
         loop {
             let c = self.next().ok_or_else(|| "Unterminated character class".to_string())?;
-            if c == ']' {
+            if c == u_ch(']') {
                 break;
             }
-            let item_char: Option<char>;
-            if c == '\\' {
-                let e = self.next().ok_or_else(|| "\\ at end of pattern".to_string())?;
-                match e {
-                    'd' => {
-                        items.push(ClassItem::Digit(false));
-                        item_char = None;
-                    }
-                    'D' => {
-                        items.push(ClassItem::Digit(true));
-                        item_char = None;
-                    }
-                    's' => {
-                        items.push(ClassItem::Space(false));
-                        item_char = None;
-                    }
-                    'S' => {
-                        items.push(ClassItem::Space(true));
-                        item_char = None;
-                    }
-                    'w' => {
-                        items.push(ClassItem::Word(false));
-                        item_char = None;
-                    }
-                    'W' => {
-                        items.push(ClassItem::Word(true));
-                        item_char = None;
-                    }
-                    'n' => item_char = Some('\n'),
-                    'r' => item_char = Some('\r'),
-                    't' => item_char = Some('\t'),
-                    other => item_char = Some(other),
-                }
+            let atom = if c == u_ch('\\') {
+                self.parse_class_escape()?
             } else {
-                item_char = Some(c);
-            }
-            if let Some(ch) = item_char {
-                if self.peek() == Some('-') && self.chars.get(self.pos + 1) != Some(&']') {
-                    self.pos += 1;
-                    let end = self.next().ok_or_else(|| "Unterminated character class".to_string())?;
-                    let end_ch = if end == '\\' {
-                        self.next().ok_or_else(|| "\\ at end of pattern".to_string())?
+                ClassAtom::Char(c)
+            };
+            if let ClassAtom::Char(lo) = atom {
+                if self.peek() == Some(u_ch('-'))
+                    && self.peek_n(1).is_some()
+                    && self.peek_n(1) != Some(u_ch(']'))
+                {
+                    let next_is_multi_escape = self.peek_n(1) == Some(u_ch('\\'))
+                        && matches!(
+                            self.peek_n(2),
+                            Some(x) if x == u_ch('d')
+                                || x == u_ch('D')
+                                || x == u_ch('s')
+                                || x == u_ch('S')
+                                || x == u_ch('w')
+                                || x == u_ch('W')
+                        );
+                    self.pos += 1; // consume '-'
+                    if next_is_multi_escape {
+                        // JS: `[a-\d]` = 'a', '-', \d (range endpoint can't be a class escape)
+                        items.push(ClassItem::Range(lo, lo));
+                        items.push(ClassItem::Range(u_ch('-'), u_ch('-')));
+                        continue;
+                    }
+                    let end_atom = if self.peek() == Some(u_ch('\\')) {
+                        self.pos += 1;
+                        Some(self.parse_class_escape()?)
                     } else {
-                        end
+                        match self.next() {
+                            Some(x) => Some(ClassAtom::Char(x)),
+                            None => None,
+                        }
                     };
-                    items.push(ClassItem::Range(ch, end_ch));
-                } else {
-                    items.push(ClassItem::Range(ch, ch));
+                    match end_atom {
+                        Some(ClassAtom::Char(hi)) => {
+                            if hi < lo {
+                                return Err(
+                                    "Range out of order in character class".to_string()
+                                );
+                            }
+                            items.push(ClassItem::Range(lo, hi));
+                        }
+                        Some(ClassAtom::Item(item)) => {
+                            items.push(ClassItem::Range(lo, lo));
+                            items.push(ClassItem::Range(u_ch('-'), u_ch('-')));
+                            items.push(item);
+                        }
+                        None => {
+                            return Err("Unterminated character class".to_string());
+                        }
+                    }
+                    continue;
                 }
+                items.push(ClassItem::Range(lo, lo));
+            } else if let ClassAtom::Item(item) = atom {
+                items.push(item);
             }
         }
         Ok(Node::Class { negated, items })
     }
-}
-
-fn escape_node(e: char) -> Node {
-    match e {
-        'd' => Node::Class { negated: false, items: vec![ClassItem::Digit(false)] },
-        'D' => Node::Class { negated: false, items: vec![ClassItem::Digit(true)] },
-        's' => Node::Class { negated: false, items: vec![ClassItem::Space(false)] },
-        'S' => Node::Class { negated: false, items: vec![ClassItem::Space(true)] },
-        'w' => Node::Class { negated: false, items: vec![ClassItem::Word(false)] },
-        'W' => Node::Class { negated: false, items: vec![ClassItem::Word(true)] },
-        'n' => Node::Char('\n'),
-        'r' => Node::Char('\r'),
-        't' => Node::Char('\t'),
-        other => Node::Char(other),
+    fn read_hex_escape(&mut self, n: usize, fallback: u16) -> u16 {
+        // `self.pos` points at the first digit after `\x` / `\u`.
+        if self.pos + n <= self.pat.len() {
+            let mut val: u16 = 0;
+            let mut ok = true;
+            for k in 0..n {
+                match hex_val(self.pat[self.pos + k]) {
+                    Some(h) => val = (val << 4) | h,
+                    None => {
+                        ok = false;
+                        break;
+                    }
+                }
+            }
+            if ok {
+                self.pos += n;
+                return val;
+            }
+        }
+        fallback
+    }
+    fn read_control_escape(&mut self) -> Result<u16, String> {
+        match self.peek() {
+            Some(x)
+                if (0x41..=0x5A).contains(&x) || (0x61..=0x7A).contains(&x) =>
+            {
+                self.pos += 1;
+                let code = if (0x41..=0x5A).contains(&x) { x } else { x - 32 };
+                Ok(code % 32)
+            }
+            _ => Err(
+                "Unsupported regex construct (JS-safe subset): control escape \\c".to_string(),
+            ),
+        }
+    }
+    fn parse_escape_outside(&mut self) -> Result<Node, String> {
+        let e = self.next().ok_or_else(|| "\\ at end of pattern".to_string())?;
+        if e == u_ch('d') {
+            return Ok(Node::Class { negated: false, items: vec![ClassItem::Digit(false)] });
+        }
+        if e == u_ch('D') {
+            return Ok(Node::Class { negated: false, items: vec![ClassItem::Digit(true)] });
+        }
+        if e == u_ch('s') {
+            return Ok(Node::Class { negated: false, items: vec![ClassItem::Space(false)] });
+        }
+        if e == u_ch('S') {
+            return Ok(Node::Class { negated: false, items: vec![ClassItem::Space(true)] });
+        }
+        if e == u_ch('w') {
+            return Ok(Node::Class { negated: false, items: vec![ClassItem::Word(false)] });
+        }
+        if e == u_ch('W') {
+            return Ok(Node::Class { negated: false, items: vec![ClassItem::Word(true)] });
+        }
+        if e == u_ch('b') {
+            return Ok(Node::WordBoundary(false));
+        }
+        if e == u_ch('B') {
+            return Ok(Node::WordBoundary(true));
+        }
+        if e == u_ch('n') {
+            return Ok(Node::Char(u_ch('\n')));
+        }
+        if e == u_ch('r') {
+            return Ok(Node::Char(u_ch('\r')));
+        }
+        if e == u_ch('t') {
+            return Ok(Node::Char(u_ch('\t')));
+        }
+        if e == u_ch('f') {
+            return Ok(Node::Char(0x0C));
+        }
+        if e == u_ch('v') {
+            return Ok(Node::Char(0x0B));
+        }
+        if e == u_ch('0') {
+            if matches!(self.peek(), Some(x) if is_ascii_digit(x)) {
+                return Err(
+                    "Unsupported regex construct (JS-safe subset): legacy octal escape".to_string(),
+                );
+            }
+            return Ok(Node::Char(0));
+        }
+        if (u_ch('1')..=u_ch('9')).contains(&e) {
+            return Err(
+                "Unsupported regex construct (JS-safe subset): backreference".to_string(),
+            );
+        }
+        if e == u_ch('x') {
+            let v = self.read_hex_escape(2, u_ch('x'));
+            return Ok(Node::Char(v));
+        }
+        if e == u_ch('u') {
+            let v = self.read_hex_escape(4, u_ch('u'));
+            return Ok(Node::Char(v));
+        }
+        if e == u_ch('c') {
+            return Ok(Node::Char(self.read_control_escape()?));
+        }
+        if e == u_ch('k') {
+            return Err(
+                "Unsupported regex construct (JS-safe subset): named backreference".to_string(),
+            );
+        }
+        if e == u_ch('p') || e == u_ch('P') {
+            return Err(
+                "Unsupported regex construct (JS-safe subset): Unicode property escape".to_string(),
+            );
+        }
+        // JS non-`u` identity escape (e.g. `\/`, `\-`, `\e`, non-ASCII char).
+        Ok(Node::Char(e))
+    }
+    fn parse_class_escape(&mut self) -> Result<ClassAtom, String> {
+        let e = self.next().ok_or_else(|| "\\ at end of pattern".to_string())?;
+        if e == u_ch('d') {
+            return Ok(ClassAtom::Item(ClassItem::Digit(false)));
+        }
+        if e == u_ch('D') {
+            return Ok(ClassAtom::Item(ClassItem::Digit(true)));
+        }
+        if e == u_ch('s') {
+            return Ok(ClassAtom::Item(ClassItem::Space(false)));
+        }
+        if e == u_ch('S') {
+            return Ok(ClassAtom::Item(ClassItem::Space(true)));
+        }
+        if e == u_ch('w') {
+            return Ok(ClassAtom::Item(ClassItem::Word(false)));
+        }
+        if e == u_ch('W') {
+            return Ok(ClassAtom::Item(ClassItem::Word(true)));
+        }
+        if e == u_ch('b') {
+            return Ok(ClassAtom::Char(0x08));
+        }
+        if e == u_ch('B') {
+            return Ok(ClassAtom::Char(u_ch('B')));
+        }
+        if e == u_ch('n') {
+            return Ok(ClassAtom::Char(u_ch('\n')));
+        }
+        if e == u_ch('r') {
+            return Ok(ClassAtom::Char(u_ch('\r')));
+        }
+        if e == u_ch('t') {
+            return Ok(ClassAtom::Char(u_ch('\t')));
+        }
+        if e == u_ch('f') {
+            return Ok(ClassAtom::Char(0x0C));
+        }
+        if e == u_ch('v') {
+            return Ok(ClassAtom::Char(0x0B));
+        }
+        if e == u_ch('0') {
+            if matches!(self.peek(), Some(x) if is_ascii_digit(x)) {
+                return Err(
+                    "Unsupported regex construct (JS-safe subset): legacy octal escape".to_string(),
+                );
+            }
+            return Ok(ClassAtom::Char(0));
+        }
+        if (u_ch('1')..=u_ch('9')).contains(&e) {
+            return Err(
+                "Unsupported regex construct (JS-safe subset): backreference".to_string(),
+            );
+        }
+        if e == u_ch('x') {
+            let v = self.read_hex_escape(2, u_ch('x'));
+            return Ok(ClassAtom::Char(v));
+        }
+        if e == u_ch('u') {
+            let v = self.read_hex_escape(4, u_ch('u'));
+            return Ok(ClassAtom::Char(v));
+        }
+        if e == u_ch('c') {
+            return Ok(ClassAtom::Char(self.read_control_escape()?));
+        }
+        if e == u_ch('k') {
+            return Err(
+                "Unsupported regex construct (JS-safe subset): named backreference".to_string(),
+            );
+        }
+        if e == u_ch('p') || e == u_ch('P') {
+            return Err(
+                "Unsupported regex construct (JS-safe subset): Unicode property escape".to_string(),
+            );
+        }
+        Ok(ClassAtom::Char(e))
     }
 }
 
-fn char_eq(a: char, b: char, ci: bool) -> bool {
+fn char_eq(a: u16, b: u16, ci: bool) -> bool {
     if ci {
-        a.to_lowercase().eq(b.to_lowercase())
+        canonicalize(a) == canonicalize(b)
     } else {
         a == b
     }
 }
 
-fn class_matches(c: char, items: &[ClassItem], ci: bool) -> bool {
+fn class_matches(c: u16, items: &[ClassItem], ci: bool) -> bool {
     for it in items {
         let hit = match it {
             ClassItem::Range(lo, hi) => {
                 if ci {
-                    let lc = c.to_lowercase().next().unwrap_or(c);
-                    let lo_l = lo.to_lowercase().next().unwrap_or(*lo);
-                    let hi_l = hi.to_lowercase().next().unwrap_or(*hi);
-                    (lc >= lo_l && lc <= hi_l) || (c >= *lo && c <= *hi)
+                    case_variants(c).into_iter().any(|v| v >= *lo && v <= *hi)
                 } else {
                     c >= *lo && c <= *hi
                 }
             }
-            ClassItem::Digit(neg) => c.is_ascii_digit() != *neg,
-            ClassItem::Space(neg) => c.is_whitespace() != *neg,
-            ClassItem::Word(neg) => (c.is_ascii_alphanumeric() || c == '_') != *neg,
+            ClassItem::Digit(neg) => is_ascii_digit(c) != *neg,
+            ClassItem::Space(neg) => js_is_space(c) != *neg,
+            ClassItem::Word(neg) => is_ascii_word(c) != *neg,
         };
         if hit {
             return true;
@@ -380,21 +752,25 @@ fn class_matches(c: char, items: &[ClassItem], ci: bool) -> bool {
     false
 }
 
+#[derive(Debug, Clone)]
 pub struct JsRegex {
     ast: Node,
     ci: bool,
 }
 
 pub fn compile_regex(pattern: &str, ci: bool) -> Result<JsRegex, String> {
-    let mut p = Parser { chars: pattern.chars().collect(), pos: 0 };
+    let mut p = Parser { pat: pattern.encode_utf16().collect(), pos: 0 };
     let ast = p.parse_alt()?;
-    if p.pos < p.chars.len() {
+    if p.pos < p.pat.len() {
+        if p.pat[p.pos] == u_ch(')') {
+            return Err("Unmatched ')'".to_string());
+        }
         return Err(format!("Unexpected token in regex: {}", pattern));
     }
     Ok(JsRegex { ast, ci })
 }
 
-fn ends(node: &Node, text: &[char], pos: usize, ci: bool) -> Vec<usize> {
+fn ends(node: &Node, text: &[u16], pos: usize, ci: bool) -> Vec<usize> {
     match node {
         Node::Empty => vec![pos],
         Node::Char(c) => match text.get(pos) {
@@ -402,7 +778,11 @@ fn ends(node: &Node, text: &[char], pos: usize, ci: bool) -> Vec<usize> {
             _ => Vec::new(),
         },
         Node::Any => match text.get(pos) {
-            Some(t) if *t != '\n' && *t != '\r' => vec![pos + 1],
+            Some(t)
+                if *t != 0x0A && *t != 0x0D && *t != 0x2028 && *t != 0x2029 =>
+            {
+                vec![pos + 1]
+            }
             _ => Vec::new(),
         },
         Node::Class { negated, items } => match text.get(pos) {
@@ -425,6 +805,16 @@ fn ends(node: &Node, text: &[char], pos: usize, ci: bool) -> Vec<usize> {
         }
         Node::End => {
             if pos == text.len() {
+                vec![pos]
+            } else {
+                Vec::new()
+            }
+        }
+        Node::WordBoundary(negated) => {
+            let prev_word = pos > 0 && is_ascii_word(text[pos - 1]);
+            let next_word = pos < text.len() && is_ascii_word(text[pos]);
+            let boundary = prev_word != next_word;
+            if boundary != *negated {
                 vec![pos]
             } else {
                 Vec::new()
@@ -462,7 +852,7 @@ fn ends(node: &Node, text: &[char], pos: usize, ci: bool) -> Vec<usize> {
         Node::Repeat { node, min, max } => {
             let cap = match max {
                 Some(m) => *m,
-                None => *min + text.len() + 1,
+                None => min.saturating_add(text.len()).saturating_add(1),
             };
             let mut results: Vec<usize> = Vec::new();
             if *min == 0 {
@@ -489,6 +879,14 @@ fn ends(node: &Node, text: &[char], pos: usize, ci: bool) -> Vec<usize> {
                     }
                 }
                 if prev_frontier.as_ref() == Some(&next) {
+                    if k < *min {
+                        // Stable zero-width frontier: iteration `min` yields the same set.
+                        for q in next.iter().copied() {
+                            if !results.contains(&q) {
+                                results.push(q);
+                            }
+                        }
+                    }
                     break;
                 }
                 prev_frontier = Some(next.clone());
@@ -502,9 +900,9 @@ fn ends(node: &Node, text: &[char], pos: usize, ci: bool) -> Vec<usize> {
 impl JsRegex {
     /// `regex.test(text)` (unanchored search, JS non-multiline semantics).
     pub fn test(&self, text: &str) -> bool {
-        let chars: Vec<char> = text.chars().collect();
-        for start in 0..=chars.len() {
-            if !ends(&self.ast, &chars, start, self.ci).is_empty() {
+        let units: Vec<u16> = text.encode_utf16().collect();
+        for start in 0..=units.len() {
+            if !ends(&self.ast, &units, start, self.ci).is_empty() {
                 return true;
             }
         }
