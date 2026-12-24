@@ -122,6 +122,31 @@ fn push_filter(params: &mut Vec<String>, col: &str, raw: &str) {
     params.push(format!("{}={}", encode_q(col), encode_q(raw)));
 }
 
+/// supabase-js array-body `columns=` query parameter (`PostgrestQueryBuilder.ts`
+/// `insert`/`upsert`): flatten `Object.keys(row)` across every row in encounter
+/// order, dedupe by first occurrence, wrap each key in double quotes and join
+/// with `,` (then `URLSearchParams`-encoded by `encode_q`, so `"` -> `%22` and
+/// `,` -> `%2C`). Non-array bodies (single objects) and arrays without any
+/// object keys emit no `columns=` parameter.
+pub fn array_body_columns(body: Option<&Value>) -> Option<String> {
+    let rows = body?.as_array()?;
+    let mut cols: Vec<&str> = Vec::new();
+    for row in rows {
+        if let Value::Object(map) = row {
+            for key in map.keys() {
+                if !cols.iter().any(|c| *c == key.as_str()) {
+                    cols.push(key.as_str());
+                }
+            }
+        }
+    }
+    if cols.is_empty() {
+        return None;
+    }
+    let quoted: Vec<String> = cols.iter().map(|c| format!("\"{c}\"")).collect();
+    Some(quoted.join(","))
+}
+
 /// Build the PostgREST HTTP request for a `DbCall` (pure; unit-tested).
 pub fn build_request(cfg: &DbConfig, call: &DbCall) -> PreparedRequest {
     let mut params: Vec<String> = Vec::new();
@@ -142,9 +167,18 @@ pub fn build_request(cfg: &DbConfig, call: &DbCall) -> PreparedRequest {
     };
     let is_mutation = matches!(call.op.as_str(), "insert" | "upsert" | "update" | "delete");
 
-    // supabase-js: upsert() sets on_conflict first; .select() then sets select.
+    // supabase-js: upsert() sets on_conflict (only when onConflict is provided;
+    // W2/W4 callers either pass the actual conflict target or rely on the
+    // default `id`), then insert()/upsert() set columns for array bodies,
+    // then .select() sets select.
     if call.op == "upsert" {
-        params.push(format!("on_conflict={}", encode_q("id")));
+        let conflict = call.on_conflict.as_deref().unwrap_or("id");
+        params.push(format!("on_conflict={}", encode_q(conflict)));
+    }
+    if matches!(call.op.as_str(), "insert" | "upsert") {
+        if let Some(cols) = array_body_columns(call.body.as_ref()) {
+            params.push(format!("columns={}", encode_q(&cols)));
+        }
     }
     if matches!(call.op.as_str(), "select" | "count_head") {
         let cols = clean_select_columns(call.columns.as_deref().unwrap_or("*"));
@@ -282,7 +316,14 @@ pub fn build_request(cfg: &DbConfig, call: &DbCall) -> PreparedRequest {
     }
     let mut prefer: Vec<String> = Vec::new();
     if call.op == "upsert" {
-        prefer.push("resolution=merge-duplicates".to_string());
+        // supabase-js defaults ignoreDuplicates=false -> merge-duplicates;
+        // explicit true -> ignore-duplicates.
+        let resolution = if call.ignore_duplicates == Some(true) {
+            "resolution=ignore-duplicates"
+        } else {
+            "resolution=merge-duplicates"
+        };
+        prefer.push(resolution.to_string());
     }
     if is_count {
         prefer.push("count=exact".to_string());

@@ -886,6 +886,10 @@ pub fn remove_token_tag(
     ]))
 }
 
+/// DIV-M6-010 (Lead 2026-12-25 accepted): JS uses `tag.localeCompare`, which
+/// depends on runtime default locale/ICU; Rust uses deterministic UTF-16
+/// code-unit order (`js::string_cmp_js`; precedent DIV-M1-T3-001). Mixed
+/// case/CJK/emoji tie ordering is locked by `w4_unit` tests.
 fn locale_compare_tags(a: &Value, b: &Value) -> std::cmp::Ordering {
     js::string_cmp_js(&js::to_string_js(a), &js::to_string_js(b))
 }

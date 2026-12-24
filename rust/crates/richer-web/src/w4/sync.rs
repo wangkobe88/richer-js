@@ -122,8 +122,10 @@ impl CaseCollectionRuntime {
     }
 
     /// `_ensureSweep()`: process-boot leftover `syncing` rows (< bootAt) →
-    /// `failed` (retryable, watermarks idempotent). Runs once; failure only
-    /// resets the flag + warns (does not block business).
+    /// `failed` (retryable, watermarks idempotent). Runs once; query errors
+    /// are ignored and `_swept` stays true, mirroring the real JS baseline
+    /// (supabase-js returns `{error}` without throwing; see spec §6.2 N5
+    /// erratum and fixture `w4-sync-sweep-error-ignored`).
     pub fn ensure_sweep(&self, db: &dyn WebDb, logger: &dyn Log) {
         if self.swept.load(Ordering::SeqCst) {
             return;
