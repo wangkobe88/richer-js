@@ -263,3 +263,71 @@ if trailing_bits >= 8 || trailing_bytes > 0 {
 - 未使用并行会话未提交的 `richer-fa`/`richer-strategy` 改动；仅核对 `b8410a78` 内容。
 - 真实样本测试依赖本机 `data/tick-cache/...`（已存在并实际运行）；干净仓库无样本时会静默跳过（N11）。
 - `cargo test --workspace --offline` 在隔离快照运行（当时未放样本；随后在补齐样本的快照上重跑 `-p richer-backtest` 全量 60 通过）。
+
+---
+
+## 6. v2 修复复验与最终结论（commit `b9c53255`）
+
+- 复验人：rm-qa（独立复验）
+- 复验日期：2026-12-24
+- 复验对象：`b9c53255`（研发修复 `46cae129` + fixtures 更新 `b9c53255`；含 B1–B9 修复、34 fixtures `--self-check` 一致）
+- 规格：同一 v2.1 `tick-cache-writebuffer-stats.md`，sha256 `663febc26694811986d71ff23180308183c043e73ea72188c98c44534b98b0ad`（未变更）
+- 隔离方式：`git archive b9c53255 rust src config scripts test package.json docs` 解压至 `/tmp/qa-m2-fix`；补齐本机真实缓存样本 `data/tick-cache/backtest/case-b052ea7e-.../flap.{jsonl.gz,meta.json}` 与 `node_modules` 软链；未取用并行会话未提交的 `richer-fa`/`richer-analysis` 中间态。
+- 纪律：仅追加本报告；未修改代码 / spec / fixtures；未 commit。独立探针/临时脚本均在 `/tmp`。
+
+### 6.1 最终结论
+
+**结论：PASS（M2 第一批 B1–B9 修复复验通过，可关闭本批 QA blocking；无新增 blocking）**。前文 §0–§5 为 `b8410a78` 初验记录，保留作历史；本节的复验证据与结论为最终结论。
+
+- **B1–B9 全部闭合**：原 9 个 blocking 反例均已按 spec/JS 语义修复并有独立证据（见 6.2/6.3）。
+- **fixtures 与测试**：`richer-backtest` 71 passed / 0 failed / 2 ignored（仅 `m2_perf` 手工基准）/ 0 warning；workspace 476 passed / 0 failed（仅其它 crate 4 处历史 `unused dependency richer-core` manifest warning，共 8 行；`richer-backtest` 0 warning）；独立复录 34/34 一致、6 个 fixture 文件与仓内逐字节相同。
+- **独立 Node/Rust 对拍**：不依赖研发 parity 测试的独立 Node 重放全部 0 diff；独立新增 Rust 探针 `tests/qa_v2.rs`（仅存在于 `/tmp` 快照）8/8 PASS；大窗口/流式内存与性能满足目标（27k 行冻结装载约 0.18–0.25s、孤立 RSS 约 38–44MB；270k 行约 2.58s、RSS 219MB）。
+- **残余非阻塞项**见 6.4（均在单成员/真实 runner/正常数据形状之外，不影响本批验收；建议后续清理/登记）。
+- **验收范围不变**：本批仍是 M2-T2/T7 纯逻辑 + 接缝 + HR/R1/R2 提前实现；R3–R5 runner 进程编排、BacktestEngine T1–T9、`ENGINE=rust` 入口、`tmp-round-pnl` CLI、`richer-web` 路由仍未完成，**不能据此宣称端到端回测可切换 Rust**。
+
+### 6.2 Blocking 闭合逐项证据（B1–B9）
+
+| 项 | 复验结论 | 独立证据（`b9c53255`） |
+|---|---|---|
+| **B1** JSON 健壮性 | **闭合** | 独立 Rust 探针原反例：`"\u你你"`/`"\ud800\u你你"`/`"\u+123"`/`"\u12"`/原始控制字符均 `Err`；100k `[` 与 20k 嵌套对象返回 depth 错误不栈溢出；20,000 随机畸形串 fuzz 0 panic；512/513 层深度边界正确；合法 `\u4e2d`、重复键、数字序列化保持。实现为 `hex4` 原始字节严格 4 hex + `MAX_JSON_DEPTH=512` + 字节扫描避免非 char-boundary 切片。 |
+| **B2** lone surrogate | **闭合（登记）** | `divergence.json` 已登记 `DIV-M2-001`（accepted-lead，2026-12-24 M2 first-batch QA B2）；`js_json.rs` 显式常量 `DIV_M2_001_LONE_SURROGATE_REPLACEMENT='\u{FFFD}'` 与注释；独立探针验证 lone high/low→U+FFFD、合法代理对 `\ud83d\ude00`→😀、`slice_utf16` 半截代理→U+FFFD，未改写 fixture oracle。 |
+| **B3** task_result 真实 outPath | **闭合** | `TaskResultInput` 增 `tag`/`out_path`（默认 `logs/run-parallel-<tag>-<id>.out`），退出码 note 按 `WT`（logsDir 父目录）`path.relative` 语义；fixture `bt.runner.task_result_parse` 重录两条真实路径 note（`logs/run-parallel-tag-exp5.out`、`__TMP__/wt/logs/run-parallel-tag-exp6.out`），实际 JS runner 抽取重放 8/8 case 一致（0 diff）；独立 JS runner oracle 6 个新 case：5 个逐字段一致（含 TAG、非零退出码、超时+空 signal→`signal:?`、最新日志选择），另 1 个显式 outPath 在 WT 外为已知残余（6.4）。 |
+| **B4** TC-OQ-3 真实引用共享 | **闭合** | `state.rs` pending 结果改 `Result<Arc<FetchOutcome>, TickCacheError>`，owner/waiter 返回同一 `Arc`；独立探针双线程（owner 阻塞在 fetch、waiter 进 pending）断言 `fetch` 仅 1 次、`Arc::ptr_eq(&r1,&r2)=true`、`std::ptr::eq(&r1.rows,&r2.rows)=true`、`strong_count>=2`；研发 parity 测试也已改为真实 `Arc::ptr_eq` + `rows` 指针比较。 |
+| **B5** divergence / ST-OQ 治理 | **闭合** | `divergence.json` 已登记 `DIV-M2-002`（get_trades 确定序 `(created_at,id)` vs JS 缺 id tie，accepted-lead）、`DIV-M2-003`（round-pnl signals 补 id，accepted-lead，对应 ST-OQ-9）；ST-OQ-9 需求已落入修复/登记。ST-OQ-10：M1 jsnum 已有 QA PASS 报告（`qa-m1-core-leaves-verification.md`、`qa-m1-T4b-verification.md`），本批 34 fixtures、独立 Node 重放与 Rust 数值/分页探针均以 `richer-core::jsnum` 语义 0 diff；仓库内尚无单独 M2 Lead 签字行，建议 Gate 台账补一行确认（非代码 blocking）。 |
+| **B6** gzip 尾字节/坏流 | **闭合** | 新 `GzipReader` 流式 inflate + 严格 8 字节 trailer CRC32/ISIZE 校验：原 900 组「trailer 前插零」逐组对真实 Node 结果：Node 接受 30 / 拒绝 870，Rust 接受 30 / 拒绝 870，结果与 payload **diff=0**（30 组为 Node 也接受的空 payload 零填充退化形状，非旧版 48）。另 45 组 saved Node 样本按真实 Node 结果 0 diff；50 组新 Node gzip（level 0/1/6/9、stored/fixed/dynamic、0B~1MB、随机/重复/混合）Rust 全部解压字节一致；Rust 写出的 52 组（含 300KB/1MB 流式、非均匀写入、drain 阈值）经 Node `gunzipSync` 全部字节一致；截断前缀全拒、2000 次 bitflip fuzz 0 panic；真实样本 16,264,477B / sha256 `63ce94…caef` 一致。残余 post-trailer/多成员见 6.4。 |
+| **B7** Hourly 日志与 404 | **闭合** | `HourlyStatsService` 注入 `&dyn Logger`：dirty 窗口 WARN `时间窗不可用（start=... end=...），返回空序列`、源实验 30 页截断 WARN（tag 为 `tokenUniverseId`）`experiment_tokens 超过 30000 行保护上限，截断统计`、单平台毕业失败 ERROR `毕业事件拉取失败（platform=...）: ...`、meta 失败 `HourlyServiceError{status:404}`。独立 Rust 探针逐项断言日志级别/实验 id/tag/全文与 404；独立 Node 加载真实 `ExperimentHourlyStatsService` 重放 14/14 case，`out/calls/timerDelays/logs/status` 与更新后 fixture **0 diff**；fixture 已为全部 case 补 `logs`、metadata error 补 `status:404`（原 14 case 结果值不变）。 |
+| **B8** 构造期 frozen+forceRefresh 互斥 | **闭合** | `load_wss_ticks` 入口按 JS 构造器顺序先 `frozen && !cache_enabled` 再 `frozen && force_refresh_cache`，返回构造期文案；独立 Rust 探针覆盖 config/env frozen 组合 4 例（含 cacheEnabled 优先、未命中构造互斥时走 frozen 不可用且不触 DB），全部通过；fixture `bt.tick_cache.engine_load` 新增 `constructor_mutex_frozen_and_forceRefresh` case（实际 JS 构造器守卫源码抽取生成，期望文案 `backtest.frozenTickCache 与 backtest.forceRefreshCache 互斥（冻结只读模式不能重建缓存）`），Rust parity 通过。 |
+| **B9** 大窗口流式/内存 | **闭合** | `GzipWriter` 256KB 输入分块 + `DRAIN_THRESHOLD_BYTES=4MB` 暂存刷写 + 固定 32K LZ ring；`GzipReader` 32K history ring + 增量 CRC/ISIZE；`store::write_sorted` 流式写、`stream_read` 64KB chunk 流式读；`engine_load` 预解码 `ChainSortKey` 一次排序并改 typed `ReplayTick`（消除 O(N log N) 重解析）。release 实测：27k 行 write/streamRead/frozenLoad ≈ 109–146ms / 86–114ms / 178–248ms（多次波动；原为 ~2.0s），孤立 RSS 37.6–44.1MB；270k 行 3.14s / 1.78s / 2.58s，最大 RSS 218.9MB；16MB gzip 编/解 ≈ 62–94ms / 51–97ms，孤立 RSS 49.6MB；真实样本 26,992 行 `stream_read` 重建 payload 逐字节一致，`write_sorted` 产物 4,524,773B 被 Node `gunzipSync` 解出同一 payload 且 meta `gzipBytes`=实际文件大小。 |
+
+### 6.3 独立验证证据表（v2）
+
+| 项目 | 命令/方法 | 结果 |
+|---|---|---|
+| 隔离快照与 spec | `git archive b9c53255 ...` 到 `/tmp/qa-m2-fix`；sha256 spec | 快照只含目标提交；spec sha `663febc2…b0ad` 未变 |
+| `cargo test -p richer-backtest --offline` | 隔离快照 | **71 passed / 0 failed / 2 ignored（perf）/ 0 warning**（14 parity + 4 hourly + 4 parallel + 11 qa_fixes + 9 stats + 13 tick_cache + 5 units + 11 write_buffer） |
+| `cargo test --workspace --offline` | 隔离快照 | **476 passed / 0 failed**；仅其它 crate 8 行 manifest warning（4 处 `unused dependency richer-core`）；`richer-backtest` 0 warning |
+| JS oracle 重录 | `node scripts/rust-parity/record-m2-cache-stats-fixtures.cjs --out /tmp/qa-m2-fix-fixtures --self-check` 及 `cmp` | **34/34 一致**；`index.json`、`tick_cache.json`、`write_buffer.json`、`stats.json`、`hourly_stats.json`、`scope_planner.json` 与仓内 **逐字节相同** |
+| fixtures 变更审计 | 解码对比 `b8410a78` vs `b9c53255` | 仅 3 个 fixture 变更 + index：`engine_load` 新增 B8 case（旧 case 不变）；`hourly_stats.orchestration` 仅新增 `logs`/error `status`；`task_result_parse` 仅两条 note 改真实 run-parallel TAG 路径；`stats`/`write_buffer` 未改 |
+| fixtures 完整性（独立 Node） | `/tmp/qa-verify-fixtures-v2.cjs` | **277 项 ok / 0 fail**；index sha/bytes、fixtureCount、34 unique、specSha、`validateEncoded`、artifact sha/bytes/payload sha、sidecar hash 文件名/紧凑文本/键序/frozen 零查询全部通过（故意 corrupt 的 sidecar 负例按预期跳过内容解析） |
+| 独立 Node fixture 重放 | `/tmp/qa-replay*-v2.cjs`、`/tmp/qa-hourly-independent-v2.cjs` | stats/FIFO/round/from_returns/log 模板/get_trades paging、hourly pure、scope_planner、write_buffer 全场景、tick_cache synthetic MISS/STALE/FROZEN、concurrent dedup、task_result/sidecar：**全部 exit 0 / 0 diff**；hourly 实际 JS service 14/14（含 logs/status）0 diff |
+| 独立 Rust 探针 | `/tmp/qa-m2-fix/rust/crates/richer-backtest/tests/qa_v2.rs`（仅快照内） | **8/8 passed**：B1 原反例+20k fuzz、B2 DIV、B3 JS runner oracle、B4 真实 Arc/rows、B6 900 组+45/50 组+52 输出+截断/fuzz+真实样本写、B7 日志/status、B8 互斥 4 变体、B9 真实样本读写/阈值刷写 |
+| 真实样本互操作（Node） | `/tmp/qa-verify-rust-outputs-v2.cjs` | Rust 写出的 52 个 gzip（含 300KB/1MB 流式、非均匀写）Node 解压 payload 全部逐字节一致；真实样本重写文件 4,524,773B，Node 解压 16,264,477B / sha `63ce94…caef` / 26,992 行 / 首尾 id 正确 / meta `gzipBytes` 一致 |
+| release 性能/内存 | 直接运行 `m2_perf` release 二进制 + `/usr/bin/time -l` | 27k 行：≈0.18–0.25s frozenLoad、孤立 RSS 37.6–44.1MB；270k 行：frozenLoad 2.58s、写 3.14s、读 1.78s、最大 RSS 218.9MB；16MB gzip：编 62–94ms / 解 51–97ms、孤立 RSS 49.6MB |
+
+### 6.4 非阻塞残余（建议后续处理，不阻断本批）
+
+1. **gzip post-trailer / 多成员边角（B6 残余）**：新 `GzipReader` 在读完首个成员 trailer 后忽略其后所有字节。实测末尾追加非零 `junk` 时 Rust 返回 Ok，而 Node `gunzipSync` 抛 `incorrect header check`（追加全零 Node 接受，与 Rust 同）；拼接两个 gzip 成员时 Rust 只回第一成员（示例 11B），Node 返回拼接 payload（15B）。spec 容器定义为单 RFC1952 member，生产缓存由本实现/Node 单成员写出，且 `meta.gzipBytes` 在解压前校验文件大小，故不影响生产；但代码注释「bytes after trailer are ignored like Node zlib.gunzipSync」不准确，建议要么严格做到 trailer 后仅允许零填充/报错，要么在 divergence/spec 明确「单 member，忽略尾随字节」。另 `GzipReader::read_chunk(&mut [])` 返回 0（文档称 0=EOF 且已校验 trailer），空切片调用并未推进校验；`store` 始终传 64KB 非空缓冲，无实际影响，建议空切片改为 Err 或文档说明。
+2. **B3 显式 `out_path` 在 WT 外的 note 相对路径**：JS `path.relative(WT, outPath)` 给 `../other/custom.out`，Rust 当 `out_path` 不以 logsDir 父目录前缀开头时回落绝对路径。真实 runner 的 outPath 恒为 `LOG_DIR/run-parallel-<TAG>-<id>.out`，不会走到；仅测试/外部注入显式路径时可见。
+3. **TaskResult 日志目录无斜杠/尾斜杠规范化**：实现会 `trim_end_matches('/')`；真实 runner `LOG_DIR` 无尾斜杠，属 safe normalization。
+4. **`engine_load` 内存/并发残余**：`outcome.rows.clone()` 在 token 过滤前无条件克隆一份 rows（即使 `tokenAddressFilter=None`），大窗口增加峰值内存；平台装载仍倒序串行且 sidecar 二分/平台串行（原 N1/N10），`LOAD_POOL_CONCURRENCY` 常量仍未使用；建议后续用 `Arc<[TickRow]>` 切片过滤并补并发。`engine_load` 字段缺失边角（原 N7：price_bnb 缺失 0 vs NaN、truthy 非字符串强转、platform 倒序）仍保留，正常 DB 行不受影响。
+5. **`MAX_JSON_DEPTH=512` 与 Node 的深嵌套接受上限不同**：512 层以上合法 JSON 会被拒（避免栈溢出）；正常缓存/sidecar 结构远低于该深度。建议记 spec 实现限制。
+6. **parity 测试残留旧 oracle 修补分支**：`m2_fixtures_parity.rs` 仍保留 QA-B3 旧 fixture 的 `legacy_outpath_patches` 分支；新 fixture 实测 `legacy_outpath_patches=0`，不会改写，但建议删除死分支避免以后旧 fixture 静默放行。
+7. **原 N 系列其余项未变**：N2 `write_disabled` 边角、N3 WriteBuffer 重试毫秒取整/phase2 串行/3 路并发 FIFO、N4 `time_iso` 非 ISO 边角、N5 Hourly 纯函数边角、N6 Stats 非字符串地址、N8 已修 `signal:?` 与 logs_dir 尾斜杠（split surrogate 归 DIV-M2-001）、N9 tick_source 边角、N11 真实样本缺失时测试仍静默跳过（建议改 ignore/显式注入）、N12 错误内层消息、N13 sidecar 边角。均非本批 blocking。
+8. **ST-OQ-10 记录形式**：M1 jsnum QA PASS 已满足语义前置，本次复验已据此确认；建议 Lead 在 Gate 台账补一行书面确认引用。
+9. **Hourly 路由/服务范围**：仍无 HTTP 路由与 refresh 解析（spec 映射 `richer-web` M6），`HourlyServiceError.status` 已可供后续路由 404/500 映射；本批仅验收服务层。
+
+### 6.5 复验限制
+
+- 仍全部零 DB/零网络、未跑真实回测/虚拟实验；性能数据为本机 release 合成基准与真实样本重写，非 182 大窗口全链路。
+- 复验未修改仓库任何代码/spec/fixture；新增的 `qa_v2.rs`、Node 脚本和产物均在 `/tmp`，不进入提交。
+- 并行会话的 `richer-fa`/`richer-analysis` 工作区改动未纳入；隔离快照严格取自 `b9c53255`（含其 `richer-backtest` 与 fixtures）。
