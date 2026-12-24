@@ -199,6 +199,13 @@
       "commit": "baseline 093732b3",
       "summary": "/api/api-status providers 9→4，固定顺序 [apidance, ave, gmgn, ankr]；排除 siliconflow/typesafe/glm-news/news-watch/justoneapi 等停用服务；不读 config/narrative-engine.json / src/narrative/utils；checkedAt 动态 ISO/静态 null；locale en-US；OQ-5 保持默认旧口径不复用此号",
       "status": "accepted-lead (Lead 2026-12-25)"
+    },
+    {
+      "id": "DIV-M6-007",
+      "module": "richer-web/body content-encoding br",
+      "commit": "baseline 093732b3",
+      "summary": "W1 边界：JS express.json 默认支持 brotli（合法 404、坏体 500 Decompression failed、空 500 unexpected end of file）；Rust W1 暂不实现 brotli（无新依赖），统一返回 500 unsupported content encoding \"br\"；W1 无消费请求体路由，W2 消费请求体前再评估是否实现或引入批准依赖",
+      "status": "accepted-lead (Lead 2026-12-25 W1 boundary)"
     }
   ]
 }
