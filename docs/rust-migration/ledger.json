@@ -1,321 +1,405 @@
 {
-  "schemaVersion": 1,
-  "baselineCommit": "093732b3",
-  "baselineTag": "rust-migration-base-20261224",
-  "updatedAt": "2026-12-24T00:00:00Z",
-  "owner": "rm-pm",
-  "gates": {
-    "M0": "approved-2026-12-24",
-    "M1": "in-progress-user-approved-2026-12-24",
-    "M2": "not-started",
-    "M3": "not-started",
-    "M4": "not-started",
-    "M5": "not-started",
-    "M6": "not-started",
-    "M7": "not-started"
+ "schemaVersion": 1,
+ "baselineCommit": "093732b3",
+ "baselineTag": "rust-migration-base-20261224",
+ "updatedAt": "2026-12-24T00:00:00Z",
+ "owner": "rm-pm",
+ "gates": {
+  "M0": "approved-2026-12-24",
+  "M1": "in-progress-user-approved-2026-12-24",
+  "M2": "not-started",
+  "M3": "not-started",
+  "M4": "not-started",
+  "M5": "not-started",
+  "M6": "not-started",
+  "M7": "not-started"
+ },
+ "crates": {
+  "richer-core": {
+   "status": "M0-done",
+   "tests": "cargo test -p richer-core (11 passed)"
   },
-  "crates": {
-    "richer-core": {
-      "status": "M0-done",
-      "tests": "cargo test -p richer-core (11 passed)"
-    },
-    "richer-supabase": {
-      "status": "M0-done",
-      "tests": "cargo test -p richer-supabase (4 passed)"
-    },
-    "richer-cli": {
-      "status": "M0-skeleton",
-      "tests": "cargo test -p richer-cli (1 passed)"
-    },
-    "richer-config": {
-      "status": "M0-skeleton"
-    },
-    "richer-strategy": {
-      "status": "M0-skeleton"
-    },
-    "richer-fa": {
-      "status": "M0-skeleton"
-    },
-    "richer-analysis": {
-      "status": "M0-skeleton"
-    },
-    "richer-backtest": {
-      "status": "M0-skeleton"
-    },
-    "richer-engine": {
-      "status": "M0-skeleton"
-    },
-    "richer-collector": {
-      "status": "M0-skeleton"
-    },
-    "richer-web": {
-      "status": "M0-skeleton"
-    }
+  "richer-supabase": {
+   "status": "M0-done",
+   "tests": "cargo test -p richer-supabase (4 passed)"
   },
-  "modules": [
-    {
-      "id": "strategy.condition-evaluator",
-      "crate": "richer-strategy",
-      "js": [
-        "src/strategies/ConditionEvaluator.js"
-      ],
-      "milestone": "M1",
-      "status": "pending",
-      "spec": null,
-      "owner": null
-    },
-    {
-      "id": "strategy.engine-legs",
-      "crate": "richer-strategy",
-      "js": [
-        "src/strategies/StrategyEngine.js"
-      ],
-      "milestone": "M1",
-      "status": "pending",
-      "spec": null,
-      "owner": null
-    },
-    {
-      "id": "core.pure-modules",
-      "crate": "richer-core",
-      "js": [
-        "src/trading-engine/core/block-clock.js",
-        "src/trading-engine/core/sell-debounce.js",
-        "src/trading-engine/core/replay-yield.js"
-      ],
-      "milestone": "M1",
-      "status": "pending",
-      "spec": null,
-      "owner": null
-    },
-    {
-      "id": "fa.factor-aggregator",
-      "crate": "richer-fa",
-      "js": [
-        "src/services/FourMemeFactorAggregator.js"
-      ],
-      "milestone": "M1",
-      "status": "pending",
-      "spec": null,
-      "owner": null
-    },
-    {
-      "id": "analysis.point-type-router",
-      "crate": "richer-analysis",
-      "js": [
-        "src/market-analysis/point-type-router.js",
-        "src/market-analysis/sell-point-type-router.js",
-        "src/market-analysis/market-maker-types.js"
-      ],
-      "milestone": "M3",
-      "status": "pending",
-      "spec": null,
-      "owner": null
-    },
-    {
-      "id": "analysis.factor-gates",
-      "crate": "richer-analysis",
-      "js": [
-        "src/market-analysis/factor-pre-buy-check.js",
-        "src/market-analysis/factor-responders.js",
-        "src/market-analysis/gate-layer.js"
-      ],
-      "milestone": "M3",
-      "status": "pending",
-      "spec": null,
-      "owner": null
-    },
-    {
-      "id": "analysis.snapshots-tpa",
-      "crate": "richer-analysis",
-      "js": [
-        "src/market-analysis/cheat-snapshot.js",
-        "src/market-analysis/buy-point-snapshot.js",
-        "src/market-analysis/tpa-gate.js",
-        "src/market-analysis/tpa-conviction.js",
-        "src/market-analysis/act-stage.js",
-        "src/market-analysis/stall-restart.js"
-      ],
-      "milestone": "M3",
-      "status": "pending",
-      "spec": null,
-      "owner": null
-    },
-    {
-      "id": "backtest.engine",
-      "crate": "richer-backtest",
-      "js": [
-        "src/trading-engine/implementations/BacktestEngine.js",
-        "src/trading-engine/core/BacktestTickCache.js",
-        "src/trading-engine/backtest/BacktestWriteBuffer.js",
-        "src/web/services/ExperimentStatsService.js"
-      ],
-      "milestone": "M2",
-      "status": "pending",
-      "spec": null,
-      "owner": null
-    },
-    {
-      "id": "collector.wss",
-      "crate": "richer-collector",
-      "js": [
-        "src/collectors/fourmeme-ankr-ws-collector.js",
-        "src/collectors/flap-ankr-ws-collector.js",
-        "src/collectors/sender-resolver.js",
-        "src/collectors/wss-event-writer.js",
-        "src/collectors/token-create-backfill.js"
-      ],
-      "milestone": "M4",
-      "status": "pending",
-      "spec": null,
-      "owner": null
-    },
-    {
-      "id": "collector.external-market",
-      "crate": "richer-collector",
-      "js": [
-        "src/collectors/external-market-watcher.js",
-        "src/collectors/external-market/*"
-      ],
-      "milestone": "M4",
-      "status": "pending",
-      "spec": null,
-      "owner": null
-    },
-    {
-      "id": "engine.core",
-      "crate": "richer-engine",
-      "js": [
-        "src/trading-engine/core/AbstractTradingEngine.js",
-        "src/trading-engine/implementations/FourMemeWssTradingEngine.js",
-        "src/trading-engine/implementations/FlapWssTradingEngine.js"
-      ],
-      "milestone": "M5",
-      "status": "pending",
-      "spec": null,
-      "owner": null
-    },
-    {
-      "id": "engine.traders",
-      "crate": "richer-engine",
-      "js": [
-        "src/trading-engine/traders/implementations/FourMemeDirectTrader.js",
-        "src/trading-engine/traders/implementations/FlapPortalTrader.js",
-        "src/trading-engine/traders/implementations/PancakeSwapV2Trader.js"
-      ],
-      "milestone": "M5",
-      "status": "pending",
-      "spec": null,
-      "owner": null
-    },
-    {
-      "id": "web.backend",
-      "crate": "richer-web",
-      "js": [
-        "src/web-server.js",
-        "src/web/routes/*",
-        "src/web/services/*"
-      ],
-      "milestone": "M6",
-      "status": "pending",
-      "spec": null,
-      "owner": null
-    },
-    {
-      "id": "tools.cli",
-      "crate": "richer-cli",
-      "js": [
-        "scripts/run-backtests-parallel.cjs",
-        "scripts/cheat-detection/run.mjs",
-        "scripts/buy-point/*",
-        "scripts/exp-cleanup.cjs"
-      ],
-      "milestone": "M2/M3",
-      "status": "pending",
-      "spec": null,
-      "owner": null
-    },
-    {
-      "id": "engine.portfolio",
-      "crate": "richer-engine",
-      "js": [
-        "src/portfolio/core/PortfolioManager.js",
-        "src/portfolio/trackers/PortfolioTracker.js",
-        "src/portfolio/calculators/PortfolioCalculator.js",
-        "src/portfolio/interfaces/IPortfolio.js"
-      ],
-      "milestone": "M5",
-      "status": "pending",
-      "spec": null,
-      "owner": null,
-      "note": "AbstractTradingEngine 硬依赖；非死代码"
-    }
-  ],
-  "excludedServicesPendingApproval": [
-    "src/narrative/** (confirmed)",
-    "src/market-analysis/llm/* (Jev v1, confirmed)",
-    "gang platform (confirmed)",
-    "gmgnPreBuy/gmgnWalletStats/accountHealthCheck/gmgnEntryCheck/onlineProfile (confirmed; OPB=OnlineProfileBuilder 现役 false/Backtest 无嵌)",
-    "legacy preBuy/GMGN/narrative-call condition chain: PreBuyCheckService/EarlyParticipant/SameName/StrongTrader/WalletCluster/WalletLabel/sniper/GmgnRiskCheckService/GmgnWalletStatsService/NarrativeDirectCaller/SameNarrativeLeader/router-gate-state (confirmed; 现役主包 v185 22 买腿全 signalGate 0 legacy)",
-    "src/news-monitor/** (confirmed by user 2026-12-24)",
-    "historical scripts/tmp-* not referenced by runbooks"
-  ],
-  "matrixFiles": [
-    "docs/rust-migration/pointtype-arm-matrix.json",
-    "docs/rust-migration/route-matrix.json",
-    "docs/rust-migration/test-matrix.json"
-  ],
-  "pointtypeArmMatrixStats": {
-    "pointTypes": 29,
-    "pointTypesActive": 11,
-    "pointTypesInactive": 18,
-    "sellPointTypes": 7,
-    "gateArms": 119,
-    "factorKeys": 490,
-    "policyMissingFromGateArms": 8,
-    "testsTotal": 491,
-    "testsExcludedCandidate": 78
+  "richer-cli": {
+   "status": "M0-skeleton",
+   "tests": "cargo test -p richer-cli (1 passed)"
   },
-  "m1Tasks": [
-    {
-      "id": "M1-T1",
-      "title": "richer-strategy ConditionEvaluator 完整迁移",
-      "crate": "richer-strategy",
-      "status": "spec-in-progress",
-      "owner": "rm-js-archaeologist"
-    },
-    {
-      "id": "M1-T2",
-      "title": "richer-strategy StrategyEngine 加载/校验/腿组装",
-      "crate": "richer-strategy",
-      "status": "pending-spec",
-      "owner": null
-    },
-    {
-      "id": "M1-T3",
-      "title": "richer-core 纯模块（Decimal/单位/时间/block-clock/去抖等）",
-      "crate": "richer-core",
-      "status": "spec-in-progress",
-      "owner": "rm-js-archaeologist"
-    },
-    {
-      "id": "M1-T4",
-      "title": "richer-fa 全量因子键（按因子族切片，覆盖 pointtype-arm-matrix 490 键）",
-      "crate": "richer-fa",
-      "status": "pending-spec",
-      "owner": null
-    }
-  ],
-  "mustKeepFromExcludedModules": [
-    {
-      "file": "src/trading-engine/pre-check/aggregator-routers.js",
-      "reason": "AGGREGATOR_ROUTER_ADDRS/GMGN_ROUTER_ADDR 被现役 FA 与 cheat-snapshot 引用",
-      "crate": "richer-fa / richer-analysis"
-    },
-    {
-      "file": "token_profiles 表读取路径",
-      "reason": "Web 页面与 TPA 门消费；离线 build-token-profiles.cjs 仍属 M3 CLI",
-      "crate": "richer-web / richer-analysis"
-    }
-  ]
+  "richer-config": {
+   "status": "M0-skeleton"
+  },
+  "richer-strategy": {
+   "status": "M0-skeleton"
+  },
+  "richer-fa": {
+   "status": "M0-skeleton"
+  },
+  "richer-analysis": {
+   "status": "M0-skeleton"
+  },
+  "richer-backtest": {
+   "status": "M0-skeleton"
+  },
+  "richer-engine": {
+   "status": "M0-skeleton"
+  },
+  "richer-collector": {
+   "status": "M0-skeleton"
+  },
+  "richer-web": {
+   "status": "M0-skeleton"
+  }
+ },
+ "modules": [
+  {
+   "id": "strategy.condition-evaluator",
+   "crate": "richer-strategy",
+   "js": [
+    "src/strategies/ConditionEvaluator.js"
+   ],
+   "milestone": "M1",
+   "status": "pending",
+   "spec": null,
+   "owner": null
+  },
+  {
+   "id": "strategy.engine-legs",
+   "crate": "richer-strategy",
+   "js": [
+    "src/strategies/StrategyEngine.js"
+   ],
+   "milestone": "M1",
+   "status": "pending",
+   "spec": null,
+   "owner": null
+  },
+  {
+   "id": "core.pure-modules",
+   "crate": "richer-core",
+   "js": [
+    "src/trading-engine/core/block-clock.js",
+    "src/trading-engine/core/sell-debounce.js",
+    "src/trading-engine/core/replay-yield.js"
+   ],
+   "milestone": "M1",
+   "status": "pending",
+   "spec": null,
+   "owner": null
+  },
+  {
+   "id": "fa.factor-aggregator",
+   "crate": "richer-fa",
+   "js": [
+    "src/services/FourMemeFactorAggregator.js"
+   ],
+   "milestone": "M1",
+   "status": "pending",
+   "spec": null,
+   "owner": null
+  },
+  {
+   "id": "analysis.point-type-router",
+   "crate": "richer-analysis",
+   "js": [
+    "src/market-analysis/point-type-router.js",
+    "src/market-analysis/sell-point-type-router.js",
+    "src/market-analysis/market-maker-types.js"
+   ],
+   "milestone": "M3",
+   "status": "pending",
+   "spec": null,
+   "owner": null
+  },
+  {
+   "id": "analysis.factor-gates",
+   "crate": "richer-analysis",
+   "js": [
+    "src/market-analysis/factor-pre-buy-check.js",
+    "src/market-analysis/factor-responders.js",
+    "src/market-analysis/gate-layer.js"
+   ],
+   "milestone": "M3",
+   "status": "pending",
+   "spec": null,
+   "owner": null
+  },
+  {
+   "id": "analysis.snapshots-tpa",
+   "crate": "richer-analysis",
+   "js": [
+    "src/market-analysis/cheat-snapshot.js",
+    "src/market-analysis/buy-point-snapshot.js",
+    "src/market-analysis/tpa-gate.js",
+    "src/market-analysis/tpa-conviction.js",
+    "src/market-analysis/act-stage.js",
+    "src/market-analysis/stall-restart.js"
+   ],
+   "milestone": "M3",
+   "status": "pending",
+   "spec": null,
+   "owner": null
+  },
+  {
+   "id": "backtest.engine",
+   "crate": "richer-backtest",
+   "js": [
+    "src/trading-engine/implementations/BacktestEngine.js",
+    "src/trading-engine/core/BacktestTickCache.js",
+    "src/trading-engine/backtest/BacktestWriteBuffer.js",
+    "src/web/services/ExperimentStatsService.js"
+   ],
+   "milestone": "M2",
+   "status": "pending",
+   "spec": null,
+   "owner": null
+  },
+  {
+   "id": "collector.wss",
+   "crate": "richer-collector",
+   "js": [
+    "src/collectors/fourmeme-ankr-ws-collector.js",
+    "src/collectors/flap-ankr-ws-collector.js",
+    "src/collectors/sender-resolver.js",
+    "src/collectors/wss-event-writer.js",
+    "src/collectors/token-create-backfill.js"
+   ],
+   "milestone": "M4",
+   "status": "pending",
+   "spec": null,
+   "owner": null
+  },
+  {
+   "id": "collector.external-market",
+   "crate": "richer-collector",
+   "js": [
+    "src/collectors/external-market-watcher.js",
+    "src/collectors/external-market/*"
+   ],
+   "milestone": "M4",
+   "status": "pending",
+   "spec": null,
+   "owner": null
+  },
+  {
+   "id": "engine.core",
+   "crate": "richer-engine",
+   "js": [
+    "src/trading-engine/core/AbstractTradingEngine.js",
+    "src/trading-engine/implementations/FourMemeWssTradingEngine.js",
+    "src/trading-engine/implementations/FlapWssTradingEngine.js"
+   ],
+   "milestone": "M5",
+   "status": "pending",
+   "spec": null,
+   "owner": null
+  },
+  {
+   "id": "engine.traders",
+   "crate": "richer-engine",
+   "js": [
+    "src/trading-engine/traders/implementations/FourMemeDirectTrader.js",
+    "src/trading-engine/traders/implementations/FlapPortalTrader.js",
+    "src/trading-engine/traders/implementations/PancakeSwapV2Trader.js"
+   ],
+   "milestone": "M5",
+   "status": "pending",
+   "spec": null,
+   "owner": null
+  },
+  {
+   "id": "web.backend",
+   "crate": "richer-web",
+   "js": [
+    "src/web-server.js",
+    "src/web/routes/*",
+    "src/web/services/*"
+   ],
+   "milestone": "M6",
+   "status": "pending",
+   "spec": null,
+   "owner": null
+  },
+  {
+   "id": "tools.cli",
+   "crate": "richer-cli",
+   "js": [
+    "scripts/run-backtests-parallel.cjs",
+    "scripts/cheat-detection/run.mjs",
+    "scripts/buy-point/*",
+    "scripts/exp-cleanup.cjs"
+   ],
+   "milestone": "M2/M3",
+   "status": "pending",
+   "spec": null,
+   "owner": null
+  },
+  {
+   "id": "engine.portfolio",
+   "crate": "richer-engine",
+   "js": [
+    "src/portfolio/core/PortfolioManager.js",
+    "src/portfolio/trackers/PortfolioTracker.js",
+    "src/portfolio/calculators/PortfolioCalculator.js",
+    "src/portfolio/interfaces/IPortfolio.js"
+   ],
+   "milestone": "M5",
+   "status": "pending",
+   "spec": null,
+   "owner": null,
+   "note": "AbstractTradingEngine 硬依赖；非死代码"
+  }
+ ],
+ "excludedServicesPendingApproval": [
+  "src/narrative/** (confirmed)",
+  "src/market-analysis/llm/* (Jev v1, confirmed)",
+  "gang platform (confirmed)",
+  "gmgnPreBuy/gmgnWalletStats/accountHealthCheck/gmgnEntryCheck/onlineProfile (confirmed; OPB=OnlineProfileBuilder 现役 false/Backtest 无嵌)",
+  "legacy preBuy/GMGN/narrative-call condition chain: PreBuyCheckService/EarlyParticipant/SameName/StrongTrader/WalletCluster/WalletLabel/sniper/GmgnRiskCheckService/GmgnWalletStatsService/NarrativeDirectCaller/SameNarrativeLeader/router-gate-state (confirmed; 现役主包 v185 22 买腿全 signalGate 0 legacy)",
+  "src/news-monitor/** (confirmed by user 2026-12-24)",
+  "historical scripts/tmp-* not referenced by runbooks"
+ ],
+ "matrixFiles": [
+  "docs/rust-migration/pointtype-arm-matrix.json",
+  "docs/rust-migration/route-matrix.json",
+  "docs/rust-migration/test-matrix.json"
+ ],
+ "pointtypeArmMatrixStats": {
+  "pointTypes": 29,
+  "pointTypesActive": 11,
+  "pointTypesInactive": 18,
+  "sellPointTypes": 7,
+  "gateArms": 119,
+  "factorKeys": 490,
+  "policyMissingFromGateArms": 8,
+  "testsTotal": 491,
+  "testsExcludedCandidate": 78
+ },
+ "m1Tasks": [
+  {
+   "id": "M1-T1",
+   "title": "richer-strategy ConditionEvaluator 完整迁移",
+   "crate": "richer-strategy",
+   "status": "spec-done-qa-pre-review",
+   "owner": "rm-js-archaeologist"
+  },
+  {
+   "id": "M1-T2",
+   "title": "richer-strategy StrategyEngine 加载/校验/腿组装",
+   "crate": "richer-strategy",
+   "status": "pending-spec",
+   "owner": null
+  },
+  {
+   "id": "M1-T3",
+   "title": "richer-core 纯模块（Decimal/单位/时间/block-clock/去抖等）",
+   "crate": "richer-core",
+   "status": "spec-done-qa-pre-review",
+   "owner": "rm-js-archaeologist"
+  },
+  {
+   "id": "M1-T4",
+   "title": "richer-fa 全量因子键（按因子族切片，覆盖 pointtype-arm-matrix 490 键）",
+   "crate": "richer-fa",
+   "status": "plan-done-sliced-T4a..i",
+   "owner": null
+  },
+  {
+   "id": "M1-T4a",
+   "title": "基础行情/身份/计数/骨架",
+   "crate": "richer-fa",
+   "keys": 38,
+   "status": "pending",
+   "owner": null
+  },
+  {
+   "id": "M1-T4b",
+   "title": "活跃度/流量/静默/burst/块窗/动量",
+   "crate": "richer-fa",
+   "keys": 82,
+   "status": "pending",
+   "owner": null
+  },
+  {
+   "id": "M1-T4c",
+   "title": "趋势/价格锚/腿/RSI/holderTrend/history",
+   "crate": "richer-fa",
+   "keys": 80,
+   "status": "pending",
+   "owner": null
+  },
+  {
+   "id": "M1-T4d",
+   "title": "集中度/钱包聚合/名单族",
+   "crate": "richer-fa",
+   "keys": 75,
+   "status": "pending",
+   "owner": null
+  },
+  {
+   "id": "M1-T4e",
+   "title": "捆绑/launch/首块/块表/当前块",
+   "crate": "richer-fa",
+   "keys": 81,
+   "status": "pending",
+   "owner": null
+  },
+  {
+   "id": "M1-T4f",
+   "title": "持仓/入场/离场状态/硬出口",
+   "crate": "richer-fa",
+   "keys": 36,
+   "status": "pending",
+   "owner": null
+  },
+  {
+   "id": "M1-T4g",
+   "title": "状态机派生/市场截面",
+   "crate": "richer-fa",
+   "keys": 31,
+   "status": "pending",
+   "owner": null
+  },
+  {
+   "id": "M1-T4h",
+   "title": "注入投影/停用模块耦合",
+   "crate": "richer-fa",
+   "keys": 67,
+   "status": "pending",
+   "owner": null
+  },
+  {
+   "id": "M1-T4i",
+   "title": "子集快路径/触发预筛/热路径（横切）",
+   "crate": "richer-fa",
+   "keys": 0,
+   "status": "pending",
+   "owner": null
+  }
+ ],
+ "mustKeepFromExcludedModules": [
+  {
+   "file": "src/trading-engine/pre-check/aggregator-routers.js",
+   "reason": "AGGREGATOR_ROUTER_ADDRS/GMGN_ROUTER_ADDR 被现役 FA 与 cheat-snapshot 引用",
+   "crate": "richer-fa / richer-analysis"
+  },
+  {
+   "file": "token_profiles 表读取路径",
+   "reason": "Web 页面与 TPA 门消费；离线 build-token-profiles.cjs 仍属 M3 CLI",
+   "crate": "richer-web / richer-analysis"
+  }
+ ],
+ "m1TaskCards": [
+  "M1-T1-condition-evaluator",
+  "M1-T2-strategy-engine-legs",
+  "M1-T3-core-pure-modules",
+  "M1-T4-fa-factor-aggregator"
+ ],
+ "leadDecisions": [
+  "T1/T3 全部 OPEN-QUESTION 默认严格逐位复刻 JS 行为，不修 JS 历史遗留；如需语义变更另行登记用户裁定",
+  "T3 纳入 5 个纯模块到 M1/richer-core：SellConfirmDebouncer/TickDebouncer/BuySignalThrottle/FpRetryTracker/platforms",
+  "全部 pointType/判据/臂全量迁移，含 inactive 逐项开启对拍",
+  "OPB 在线服务与 legacy preBuy/GMGN/叙事直调链不迁（现役回测/实盘不用）；保留 aggregator-routers 常量与 token_profiles 读取"
+ ]
 }
