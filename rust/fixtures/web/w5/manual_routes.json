@@ -4954,6 +4954,450 @@
           }
         ]
       }
+    },
+    {
+      "id": "w5-manual-post-token-tostring",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": {
+            "toString": 1
+          },
+          "direction": "buy",
+          "amountBnb": 1
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ],
+          "manual_trade_requests": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "68"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot convert object to primitive value"
+        },
+        "body_sha256": "1488c2d6f446a16a4663ea960406176b2c9529bb3f19963cbc058febbaa6b0b0",
+        "body_length": 68,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-manual-amount-tostring",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "buy",
+          "amountBnb": {
+            "toString": 1
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ],
+          "manual_trade_requests": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "68"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot convert object to primitive value"
+        },
+        "body_sha256": "1488c2d6f446a16a4663ea960406176b2c9529bb3f19963cbc058febbaa6b0b0",
+        "body_length": 68,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-manual-sell-pct-tostring",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "sell",
+          "sellPct": {
+            "toString": 1
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ],
+          "manual_trade_requests": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "68"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot convert object to primitive value"
+        },
+        "body_sha256": "1488c2d6f446a16a4663ea960406176b2c9529bb3f19963cbc058febbaa6b0b0",
+        "body_length": 68,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-manual-post-exp-status-tostring",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "buy",
+          "amountBnb": 0.5
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": {
+                "toString": 1
+              }
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ],
+          "manual_trade_requests": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "68"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot convert object to primitive value"
+        },
+        "body_sha256": "1488c2d6f446a16a4663ea960406176b2c9529bb3f19963cbc058febbaa6b0b0",
+        "body_length": 68,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name, trading_mode, status",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "exp-w5-1"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "manual_trade_requests",
+            "op": "insert",
+            "columns": "id, status, requested_at, cards",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "direction": "buy",
+              "amount_bnb": 0.5,
+              "sell_pct": null,
+              "cards": null,
+              "status": "pending"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-manual-sell-lock-token-tostring",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/exp-w5-1/manual-sell-lock",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": {
+            "toString": 1
+          },
+          "locked": true
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "68"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot convert object to primitive value"
+        },
+        "body_sha256": "1488c2d6f446a16a4663ea960406176b2c9529bb3f19963cbc058febbaa6b0b0",
+        "body_length": 68,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-manual-buy-lock-token-tostring",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/exp-w5-1/manual-buy-lock",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": {
+            "toString": 1
+          },
+          "locked": true
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "68"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot convert object to primitive value"
+        },
+        "body_sha256": "1488c2d6f446a16a4663ea960406176b2c9529bb3f19963cbc058febbaa6b0b0",
+        "body_length": 68,
+        "db_calls": []
+      }
     }
   ]
 }

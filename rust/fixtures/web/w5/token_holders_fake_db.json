@@ -2391,6 +2391,350 @@
           }
         ]
       }
+    },
+    {
+      "id": "w5-holders-get-exp-id-number-name-hit",
+      "request": {
+        "method": "GET",
+        "path": "/api/token-holders/0x00000000000000000000000000000000000000aa",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "token_holders": [
+            {
+              "id": 1,
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "experiment_id": 123,
+              "holder_data": {
+                "holders": [
+                  {
+                    "address": "0x0000000000000000000000000000000000000001",
+                    "holder": "0x0000000000000000000000000000000000000001",
+                    "balance_ratio": 0.05,
+                    "balance_usd": 100,
+                    "main_coin_balance": "1.5"
+                  },
+                  {
+                    "address": "0x0000000000000000000000000000000000000002",
+                    "holder": "0x0000000000000000000000000000000000000002",
+                    "balance_ratio": 0,
+                    "balance_usd": 0,
+                    "main_coin_balance": 0
+                  },
+                  {
+                    "holder": "0x0000000000000000000000000000000000000003",
+                    "balance_ratio": "2%",
+                    "balance_usd": "5"
+                  }
+                ]
+              },
+              "snapshot_id": "s1",
+              "checked_at": "2026-12-24T01:00:00.000Z",
+              "created_at": "2026-12-24T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": [],
+        "responses": {
+          "experiments.select": [
+            {
+              "id": 123,
+              "name": "NumName"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "1021"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "token_address": "0x00000000000000000000000000000000000000aa",
+            "creator_address": null,
+            "snapshots": [
+              {
+                "id": 1,
+                "experiment_id": 123,
+                "experiment_name": "NumName",
+                "checked_at": "2026-12-24T01:00:00.000Z",
+                "created_at": "2026-12-24T00:00:00.000Z",
+                "snapshot_id": "s1",
+                "holders": [
+                  {
+                    "address": "0x0000000000000000000000000000000000000001",
+                    "holder": "0x0000000000000000000000000000000000000001",
+                    "balance_ratio": 0.05,
+                    "balance_usd": 100,
+                    "main_coin_balance": "1.5",
+                    "category": null,
+                    "wallet_name": ""
+                  },
+                  {
+                    "address": "0x0000000000000000000000000000000000000002",
+                    "holder": "0x0000000000000000000000000000000000000002",
+                    "balance_ratio": "",
+                    "balance_usd": "",
+                    "main_coin_balance": "",
+                    "category": null,
+                    "wallet_name": ""
+                  },
+                  {
+                    "address": "0x0000000000000000000000000000000000000003",
+                    "holder": "0x0000000000000000000000000000000000000003",
+                    "balance_ratio": "2%",
+                    "balance_usd": "5",
+                    "main_coin_balance": "",
+                    "category": null,
+                    "wallet_name": ""
+                  }
+                ],
+                "holders_count": 3,
+                "blacklisted_count": 0
+              }
+            ],
+            "stats": {
+              "total_snapshots": 1,
+              "total_holders": 3,
+              "blacklisted_holders": 0
+            }
+          }
+        },
+        "body_sha256": "58a9482b1b35795427b4027bcb61a155e3a6ba9d156714d7fb47456b9157deed",
+        "body_length": 1021,
+        "db_calls": [
+          {
+            "table": "token_holders",
+            "op": "select",
+            "columns": "id, token_address, experiment_id, holder_data, snapshot_id, checked_at, created_at",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ],
+              [
+                "order",
+                "checked_at",
+                "desc"
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "raw_api_data",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "limit": 1,
+            "single": "maybeSingle",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, name",
+            "filters": [
+              [
+                "in",
+                "id",
+                [
+                  123
+                ]
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "address, category, name",
+            "filters": [
+              [
+                "in",
+                "address",
+                [
+                  "0x0000000000000000000000000000000000000001",
+                  "0x0000000000000000000000000000000000000002"
+                ]
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-holders-get-exp-id-number-no-map",
+      "request": {
+        "method": "GET",
+        "path": "/api/token-holders/0x00000000000000000000000000000000000000aa",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "token_holders": [
+            {
+              "id": 1,
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "experiment_id": 123,
+              "holder_data": {
+                "holders": [
+                  {
+                    "address": "0x0000000000000000000000000000000000000001",
+                    "holder": "0x0000000000000000000000000000000000000001",
+                    "balance_ratio": 0.05,
+                    "balance_usd": 100,
+                    "main_coin_balance": "1.5"
+                  },
+                  {
+                    "address": "0x0000000000000000000000000000000000000002",
+                    "holder": "0x0000000000000000000000000000000000000002",
+                    "balance_ratio": 0,
+                    "balance_usd": 0,
+                    "main_coin_balance": 0
+                  },
+                  {
+                    "holder": "0x0000000000000000000000000000000000000003",
+                    "balance_ratio": "2%",
+                    "balance_usd": "5"
+                  }
+                ]
+              },
+              "snapshot_id": "s1",
+              "checked_at": "2026-12-24T01:00:00.000Z",
+              "created_at": "2026-12-24T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "experiments.select": {
+            "message": "column experiments.name does not exist",
+            "code": "42703"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "78"
+        },
+        "json": {
+          "success": false,
+          "error": "snapshot.experiment_id.substring is not a function"
+        },
+        "body_sha256": "f0751a69bf453d6b594109b45076654324b3c1027ba47e6691bfef7e6ff9085e",
+        "body_length": 78,
+        "db_calls": [
+          {
+            "table": "token_holders",
+            "op": "select",
+            "columns": "id, token_address, experiment_id, holder_data, snapshot_id, checked_at, created_at",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ],
+              [
+                "order",
+                "checked_at",
+                "desc"
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "raw_api_data",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "limit": 1,
+            "single": "maybeSingle",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, name",
+            "filters": [
+              [
+                "in",
+                "id",
+                [
+                  123
+                ]
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "address, category, name",
+            "filters": [
+              [
+                "in",
+                "address",
+                [
+                  "0x0000000000000000000000000000000000000001",
+                  "0x0000000000000000000000000000000000000002"
+                ]
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
     }
   ]
 }

@@ -1,22 +1,22 @@
-//! W5 fixture parity (198 cases across 7 recorded HTTP fixture files).
+//! W5 fixture parity (223 cases across 7 recorded HTTP fixture files).
 //! Drives the pure `WebApp` pipeline against FakeDb (zero DB / zero network).
 
 mod support;
 
 use std::path::PathBuf;
 
-use serde_json::Value;
+use serde_json::{json, Value};
 
 fn w5_dir() -> PathBuf {
     support::fixtures_dir_slice("w5")
 }
 
 const FILES: &[(&str, usize)] = &[
-    ("wallets_routes.json", 45),
-    ("token_holders_fake_db.json", 18),
-    ("add_pump_good.json", 18),
-    ("executors_routes.json", 49),
-    ("manual_routes.json", 57),
+    ("wallets_routes.json", 47),
+    ("token_holders_fake_db.json", 20),
+    ("add_pump_good.json", 27),
+    ("executors_routes.json", 55),
+    ("manual_routes.json", 63),
     ("live_wallets.json", 5),
     ("analyze_wallet.json", 6),
 ];
@@ -53,7 +53,7 @@ fn w5_http_fixtures_parity() {
             }
         }
     }
-    assert_eq!(total, 198, "expected 196 W5 HTTP fixture cases");
+    assert_eq!(total, 223, "expected 223 W5 HTTP fixture cases");
     assert!(
         failures.is_empty(),
         "W5 parity failures ({}):\n{}",
@@ -151,6 +151,85 @@ fn w5_fixture_structure_and_anti_examples() {
     assert!(ins["body"]["amount_bnb"].is_null());
     assert!(ins["body"]["sell_pct"].is_null());
     assert_eq!(ins["body"]["cards"], 3);
+
+    // W5-B1 ToPrimitive TypeError cases: JS 500 same message, zero DB before throw.
+    let exec = load("executors_routes.json");
+    for id in [
+        "w5-exec-create-name-tostring",
+        "w5-exec-create-address-tostring",
+        "w5-exec-create-reserve-tostring",
+        "w5-exec-put-name-tostring",
+        "w5-exec-put-address-tostring",
+        "w5-exec-put-reserve-tostring",
+    ] {
+        let c = find(&exec, id);
+        assert_eq!(c["expect"]["status"], 500, "{id}");
+        assert_eq!(
+            c["expect"]["json"]["error"],
+            "Cannot convert object to primitive value",
+            "{id}"
+        );
+        assert_eq!(c["expect"]["db_calls"].as_array().unwrap().len(), 0, "{id}");
+    }
+    let manual = load("manual_routes.json");
+    for id in [
+        "w5-manual-post-token-tostring",
+        "w5-manual-amount-tostring",
+        "w5-manual-sell-pct-tostring",
+        "w5-manual-sell-lock-token-tostring",
+        "w5-manual-buy-lock-token-tostring",
+    ] {
+        let c = find(&manual, id);
+        assert_eq!(c["expect"]["status"], 500, "{id}");
+        assert_eq!(c["expect"]["json"]["error"], "Cannot convert object to primitive value", "{id}");
+        assert_eq!(c["expect"]["db_calls"].as_array().unwrap().len(), 0, "{id}");
+    }
+    // manual warning status template throws AFTER insert (3 DB calls recorded).
+    let status_throw = find(&manual, "w5-manual-post-exp-status-tostring");
+    assert_eq!(status_throw["expect"]["status"], 500);
+    assert_eq!(status_throw["expect"]["json"]["error"], "Cannot convert object to primitive value");
+    assert_eq!(status_throw["expect"]["db_calls"].as_array().unwrap().len(), 3);
+
+    // W5-B2 ±Infinity holder semantics (raw 1e400 JSON).
+    let pump = load("add_pump_good.json");
+    let neg_inf = find(&pump, "w5-pump-balance-neg-1e400");
+    assert_eq!(neg_inf["expect"]["status"], 200);
+    assert_eq!(neg_inf["expect"]["json"]["message"], "没有符合条件的新钱包需要添加");
+    assert_eq!(neg_inf["expect"]["db_calls"].as_array().unwrap().len(), 0);
+    let inf_no_addr = find(&pump, "w5-pump-balance-inf-no-address");
+    assert_eq!(inf_no_addr["expect"]["json"]["message"], "成功添加 0 个钱包，跳过 0 个已存在的钱包");
+    assert_eq!(inf_no_addr["expect"]["json"]["data"]["walletName"], "流水盘钱包群-20261203");
+    let addr_inf = find(&pump, "w5-pump-holder-address-1e400");
+    assert_eq!(addr_inf["expect"]["status"], 500);
+    assert_eq!(addr_inf["expect"]["json"]["error"], "h.address?.toLowerCase is not a function");
+    for id in ["w5-pump-holder-element-1e400", "w5-pump-holder-element-neg-1e400"] {
+        let c = find(&pump, id);
+        assert_eq!(c["expect"]["status"], 200, "{id}");
+        assert_eq!(c["expect"]["json"]["message"], "没有符合条件的新钱包需要添加", "{id}");
+    }
+    let date_obj = find(&pump, "w5-pump-date-tostring-object");
+    assert_eq!(date_obj["expect"]["status"], 500);
+    assert_eq!(date_obj["expect"]["json"]["error"], "Cannot convert object to primitive value");
+    let date_inf = find(&pump, "w5-pump-date-1e400");
+    assert_eq!(date_inf["expect"]["status"], 500);
+    assert_eq!(date_inf["expect"]["json"]["error"], "Invalid time value");
+
+    // batch-delete object-with-own-toString: caught per address → notFound, never 500/delete.
+    let obj_match = find(&wallets, "w5-wallets-batch-delete-object-matching");
+    assert_eq!(obj_match["expect"]["status"], 200);
+    assert_eq!(obj_match["expect"]["json"]["data"], json!({"deleted": 0, "notFound": 1}));
+    assert_eq!(obj_match["expect"]["db_calls"][0]["filters"][0], json!(["ilike", "address", {"toString": 1}]));
+
+    // token_holders experiment id number + truthy name (JS short-circuit before substring).
+    let holders_num = find(&holders, "w5-holders-get-exp-id-number-name-hit");
+    assert_eq!(holders_num["expect"]["status"], 200);
+    assert_eq!(
+        holders_num["expect"]["json"]["data"]["snapshots"][0]["experiment_name"],
+        "NumName"
+    );
+    let holders_num_miss = find(&holders, "w5-holders-get-exp-id-number-no-map");
+    assert_eq!(holders_num_miss["expect"]["status"], 500);
+    assert_eq!(holders_num_miss["expect"]["json"]["error"], "snapshot.experiment_id.substring is not a function");
 
     // analyze wallet: N6 order — wallets select happens after tick/token_profile reads;
     // score computed before merge but profile includes merged tags/category.

@@ -6578,6 +6578,7 @@ const W5_NOW_ISO = new Date(FIXED_CLOCK).toISOString();
 const W5_T1_ISO = new Date(FIXED_CLOCK - 3600 * 1000).toISOString();
 const W5_T2_ISO = new Date(FIXED_CLOCK - 7200 * 1000).toISOString();
 const W5_T3_ISO = new Date(FIXED_CLOCK - 10800 * 1000).toISOString();
+function w5B64(text) { return Buffer.from(text, 'utf8').toString('base64'); }
 
 function w5ExpectFromChild(result) {
   const headers = filterHeaders(result.headers);
@@ -6770,6 +6771,12 @@ function buildW5WalletCases() {
   add({ id: 'w5-wallets-detail-error', method: 'GET', path: `/api/wallets/${W5_W1}`,
     state: { wallets: [w5WalletRow()] },
     errors: { 'wallets.select': { message: 'select boom' } } });
+  add({ id: 'w5-wallets-batch-delete-object-matching', method: 'POST', path: '/api/wallets/batch-delete',
+    body: { addresses: [{ toString: 1 }] },
+    state: { wallets: [w5WalletRow({ id: 'w1', address: '[object Object]' })] } });
+  add({ id: 'w5-wallets-batch-delete-object-nomatch', method: 'POST', path: '/api/wallets/batch-delete',
+    body: { addresses: [{ toString: 1 }] },
+    state: { wallets: [w5WalletRow({ id: 'w1', address: W5_W1 })] } });
   return cases;
 }
 
@@ -6856,6 +6863,12 @@ function buildW5TokenHolderCases() {
   add({ id: 'w5-holders-list-error', method: 'GET', path: '/api/token-holders',
     state: { token_holders: [] },
     errors: { 'token_holders.select': { message: 'list boom' } } });
+  add({ id: 'w5-holders-get-exp-id-number-name-hit', method: 'GET', path: `/api/token-holders/${W5_TOKEN}`,
+    state: { token_holders: [w5SnapshotRow({ experiment_id: 123 })] },
+    responses: { 'experiments.select': [{ id: 123, name: 'NumName' }] } });
+  add({ id: 'w5-holders-get-exp-id-number-no-map', method: 'GET', path: `/api/token-holders/${W5_TOKEN}`,
+    state: { token_holders: [w5SnapshotRow({ experiment_id: 123 })] },
+    errors: w5ExpErr() });
   return cases;
 }
 
@@ -6949,6 +6962,21 @@ function buildW5AddHoldersCases() {
     ] } });
   add({ id: 'w5-good-add-null-element', method: 'POST', path: '/api/token-holders/add-good-holders',
     body: { holders: [null] }, state: { wallets: [] } });
+  add({ id: 'w5-pump-date-tostring-object', method: 'POST', path: '/api/token-holders/add-pump-group',
+    body: { holders: [{ address: W5_W1, balance_ratio: 5 }], snapshotDate: { toString: 1 } },
+    state: { wallets: [] } });
+  const pumpRaw = (id, raw) => add({ id, method: 'POST', path: '/api/token-holders/add-pump-group',
+    bodyBase64: w5B64(raw), state: { wallets: [] } });
+  pumpRaw('w5-pump-balance-1e400', '{"holders":[{"address":"0x0000000000000000000000000000000000000001","balance_ratio":1e400}],"snapshotDate":"2026-12-03T00:00:00.000Z"}');
+  pumpRaw('w5-pump-balance-neg-1e400', '{"holders":[{"address":"0x0000000000000000000000000000000000000001","balance_ratio":-1e400}],"snapshotDate":"2026-12-03T00:00:00.000Z"}');
+  pumpRaw('w5-pump-balance-inf-no-address', '{"holders":[{"balance_ratio":1e400}],"snapshotDate":"2026-12-03T00:00:00.000Z"}');
+  pumpRaw('w5-pump-holder-address-1e400', '{"holders":[{"address":1e400}],"snapshotDate":"2026-12-03T00:00:00.000Z"}');
+  pumpRaw('w5-pump-holder-element-1e400', '{"holders":[1e400],"snapshotDate":"2026-12-03T00:00:00.000Z"}');
+  pumpRaw('w5-pump-holder-element-neg-1e400', '{"holders":[-1e400],"snapshotDate":"2026-12-03T00:00:00.000Z"}');
+  pumpRaw('w5-pump-date-1e400', '{"holders":[{"address":"0x0000000000000000000000000000000000000001","balance_ratio":2}],"snapshotDate":1e400}');
+  add({ id: 'w5-pump-balance-1e400-string', method: 'POST', path: '/api/token-holders/add-pump-group',
+    body: { holders: [{ address: W5_W1, balance_ratio: '1e400' }], snapshotDate: '2026-12-03T00:00:00.000Z' },
+    state: { wallets: [] } });
   return cases;
 }
 
@@ -7092,6 +7120,18 @@ function buildW5ExecutorCases() {
   add({ id: 'w5-exec-delete-db-error', method: 'DELETE', path: '/api/executors/ex1',
     state: { executors: [w5ExecutorRow()], experiments: [] },
     errors: { 'executors.delete': { message: 'delete boom' } } });
+  add({ id: 'w5-exec-create-name-tostring', method: 'POST', path: '/api/executors',
+    body: { name: { toString: 1 }, address: W5_W1, auth_token: 'cipher' }, state: {} });
+  add({ id: 'w5-exec-create-address-tostring', method: 'POST', path: '/api/executors',
+    body: { name: 'N', address: { toString: 1 }, auth_token: 'cipher' }, state: {} });
+  add({ id: 'w5-exec-create-reserve-tostring', method: 'POST', path: '/api/executors',
+    body: { name: 'N', address: W5_W1, auth_token: 'cipher', reserve_native: { toString: 1 } }, state: {} });
+  add({ id: 'w5-exec-put-name-tostring', method: 'PUT', path: '/api/executors/ex1',
+    body: { name: { toString: 1 } }, state: { executors: [w5ExecutorRow()] } });
+  add({ id: 'w5-exec-put-address-tostring', method: 'PUT', path: '/api/executors/ex1',
+    body: { address: { toString: 1 } }, state: { executors: [w5ExecutorRow()] } });
+  add({ id: 'w5-exec-put-reserve-tostring', method: 'PUT', path: '/api/executors/ex1',
+    body: { reserve_native: { toString: 1 } }, state: { executors: [w5ExecutorRow()] } });
   return cases;
 }
 
@@ -7254,6 +7294,18 @@ function buildW5ManualCases() {
       { 'experiment_tokens.update': { message: 'update boom' } });
     void msg;
   }
+  post('w5-manual-post-token-tostring', { tokenAddress: { toString: 1 }, direction: 'buy', amountBnb: 1 },
+    { experiments: [expRow()], experiment_tokens: [etRow()], manual_trade_requests: [] });
+  post('w5-manual-amount-tostring', { tokenAddress: W5_TOKEN, direction: 'buy', amountBnb: { toString: 1 } },
+    { experiments: [expRow()], experiment_tokens: [etRow()], manual_trade_requests: [] });
+  post('w5-manual-sell-pct-tostring', { tokenAddress: W5_TOKEN, direction: 'sell', sellPct: { toString: 1 } },
+    { experiments: [expRow()], experiment_tokens: [etRow()], manual_trade_requests: [] });
+  post('w5-manual-post-exp-status-tostring', baseBody,
+    { experiments: [expRow({ status: { toString: 1 } })], experiment_tokens: [etRow()], manual_trade_requests: [] });
+  add({ id: 'w5-manual-sell-lock-token-tostring', method: 'PUT', path: `/api/experiment/${W5_EXP}/manual-sell-lock`,
+    body: { tokenAddress: { toString: 1 }, locked: true }, state: { experiment_tokens: [etRow()] } });
+  add({ id: 'w5-manual-buy-lock-token-tostring', method: 'PUT', path: `/api/experiment/${W5_EXP}/manual-buy-lock`,
+    body: { tokenAddress: { toString: 1 }, locked: true }, state: { experiment_tokens: [etRow()] } });
   return cases;
 }
 

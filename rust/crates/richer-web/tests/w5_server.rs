@@ -335,6 +335,27 @@ fn loopback_w5_pages_and_api_roundtrips() {
     assert_eq!(j["data"]["analyzedAt"], NOW_ISO);
     assert!(j["data"]["profile"]["tokenCount"].as_i64().unwrap() >= 1);
 
+    // Shared page route malformed percent → 500 JSON zero DB (Express decode).
+    let r = http_request(addr, "GET", "/experiment/%ZZ/manual", &[], None);
+    assert_eq!(r.status, 500);
+    assert_eq!(
+        r.header("content-type"),
+        Some("application/json; charset=utf-8")
+    );
+    assert_eq!(
+        r.json(),
+        json!({"success": false, "error": "Failed to decode param '%ZZ'"})
+    );
+    let r = http_request(addr, "GET", "/experiment/%E0%A4%A/manual", &[], None);
+    assert_eq!(r.status, 500);
+    assert_eq!(
+        r.json(),
+        json!({"success": false, "error": "Failed to decode param '%E0%A4%A'"})
+    );
+    let r = http_request(addr, "GET", "/experiment/%61bc/manual", &[], None);
+    assert_eq!(r.status, 200);
+    assert_eq!(r.body, template_bytes("experiment_manual.html"));
+
     // Unknown paths / method misses → 404 Not found.
     for (m, p) in [
         ("GET", "/api/wallets/unknown/extra"),

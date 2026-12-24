@@ -9,7 +9,7 @@ use crate::http::{Request, Response};
 use crate::js;
 use crate::repo::{self, Query};
 use crate::w2::ok_data;
-use crate::w5::{body_prop_or_empty, or_empty_string};
+use crate::w5::{body_prop_or_empty, number_opt_checked, or_empty_string_checked};
 use richer_strategy::strategy::value::JsVal;
 
 pub const AMOUNT_BNB_HARD_CAP: f64 = 100.0;
@@ -32,7 +32,10 @@ fn is_js_integer(v: &JsVal) -> Option<f64> {
 
 pub fn create_manual_trade(state: &WebAppState, req: &Request, experiment_id: &str) -> Response {
     let token_raw = body_prop_or_empty(req, "tokenAddress");
-    let token_str = or_empty_string(token_raw.as_ref());
+    let token_str = match or_empty_string_checked(token_raw.as_ref()) {
+        Ok(s) => s,
+        Err(msg) => return crate::w2::error_json(500, &msg),
+    };
     if !is_evm_address_str(&token_str) {
         return crate::w2::error_json(400, "tokenAddress 必须是 EVM 地址（0x + 40 hex）");
     }
@@ -75,7 +78,10 @@ pub fn create_manual_trade(state: &WebAppState, req: &Request, experiment_id: &s
             );
         }
         if !cards_present {
-            let n = js::js_number_js(amount_raw.as_ref());
+            let n = match number_opt_checked(amount_raw.as_ref()) {
+                Ok(n) => n,
+                Err(msg) => return crate::w2::error_json(500, &msg),
+            };
             if !(n > 0.0) {
                 return crate::w2::error_json(
                     400,
@@ -96,7 +102,10 @@ pub fn create_manual_trade(state: &WebAppState, req: &Request, experiment_id: &s
             "卖出 sellPct 与 cards 二选一（cards=按卡张数，sellPct=余仓比例）",
         );
     } else if sell_present {
-        let n = js::js_number_js(sell_raw.as_ref());
+        let n = match number_opt_checked(sell_raw.as_ref()) {
+            Ok(n) => n,
+            Err(msg) => return crate::w2::error_json(500, &msg),
+        };
         if !(n > 0.0 && n <= 1.0) {
             return crate::w2::error_json(400, "sellPct 必须在 (0, 1]（余仓比例）");
         }
@@ -191,10 +200,17 @@ pub fn create_manual_trade(state: &WebAppState, req: &Request, experiment_id: &s
         Ok(resp) => resp.rows.into_iter().next().unwrap_or(Value::Null),
         Err(err) => return crate::w2::error_json(500, &err.message),
     };
-    let warning = if matches!(exp.get("status"), Some(Value::String(s)) if s == "running") {
+    let status_jv = match exp.get("status") {
+        Some(v) => JsVal::from_json_value(v),
+        None => JsVal::Undefined,
+    };
+    let warning = if matches!(&status_jv, JsVal::String(s) if s == "running") {
         Value::Null
     } else {
-        let status = js::to_string_opt(exp.get("status"));
+        let status = match status_jv.js_to_string_checked() {
+            Ok(s) => s,
+            Err(msg) => return crate::w2::error_json(500, &msg),
+        };
         Value::String(format!(
             "实验当前状态 {status}（非 running）：命令将滞留 pending，实验启动后 10min 内消费或过期"
         ))
@@ -221,7 +237,10 @@ pub fn list_manual_trades(state: &WebAppState, experiment_id: &str) -> Response 
 
 fn set_lock(state: &WebAppState, req: &Request, experiment_id: &str, buy: bool) -> Response {
     let token_raw = body_prop_or_empty(req, "tokenAddress");
-    let token_str = or_empty_string(token_raw.as_ref());
+    let token_str = match or_empty_string_checked(token_raw.as_ref()) {
+        Ok(s) => s,
+        Err(msg) => return crate::w2::error_json(500, &msg),
+    };
     if !is_evm_address_str(&token_str) {
         return crate::w2::error_json(400, "tokenAddress 必须是 EVM 地址（0x + 40 hex）");
     }

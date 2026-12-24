@@ -25,7 +25,7 @@ const EXCLUDE_ADDRESSES: [&str; 2] = [
 
 fn lowercase_wallet_field(v: Option<&Value>) -> Result<String, W5Error> {
     match v {
-        Some(Value::String(s)) => Ok(s.to_ascii_lowercase()),
+        Some(Value::String(s)) => Ok(s.to_lowercase()),
         Some(Value::Null) => Err(W5Error::plain(
             "Cannot read properties of null (reading 'toLowerCase')",
         )),
@@ -43,7 +43,7 @@ fn lowercase_wallet_field(v: Option<&Value>) -> Result<String, W5Error> {
 fn lowercase_holder_address(v: Option<&Value>) -> Result<Option<String>, W5Error> {
     match v {
         None | Some(Value::Null) => Ok(None),
-        Some(Value::String(s)) => Ok(Some(s.to_ascii_lowercase())),
+        Some(Value::String(s)) => Ok(Some(s.to_lowercase())),
         Some(_) => Err(W5Error::plain(
             "holder.address?.toLowerCase is not a function",
         )),
@@ -169,32 +169,36 @@ pub fn get_token_holders_data(
                     Value::Object(map) => map.get("id"),
                     _ => None,
                 };
-                let id_str = match id_val {
-                    Some(Value::String(s)) => s.clone(),
-                    Some(Value::Null) => {
-                        return Err(W5Error::plain(
-                            "Cannot read properties of null (reading 'substring')",
-                        ))
-                    }
-                    None => {
-                        return Err(W5Error::plain(
-                            "Cannot read properties of undefined (reading 'substring')",
-                        ))
-                    }
-                    Some(_) => {
-                        return Err(W5Error::plain(
-                            "exp.id.substring is not a function",
-                        ))
-                    }
+                // `map[exp.id] = exp.name || exp.id.substring(0, 8)` — property
+                // key coercion applies ToPrimitive; substring only evaluated when
+                // exp.name is falsy (truthy name never touches a non-string id).
+                let id_key = match id_val {
+                    Some(v) => JsVal::from_json_value(v).js_to_string_checked(),
+                    None => Ok("undefined".to_string()),
+                }
+                .map_err(W5Error::plain)?;
+                let name_val = match exp.get("name").filter(|v| js::truthy(v)).cloned() {
+                    Some(v) => v,
+                    None => match id_val {
+                        Some(Value::String(s)) => Value::String(js_slice_utf16(s, 0, 8)),
+                        Some(Value::Null) => {
+                            return Err(W5Error::plain(
+                                "Cannot read properties of null (reading 'substring')",
+                            ))
+                        }
+                        None => {
+                            return Err(W5Error::plain(
+                                "Cannot read properties of undefined (reading 'substring')",
+                            ))
+                        }
+                        Some(_) => {
+                            return Err(W5Error::plain(
+                                "exp.id.substring is not a function",
+                            ))
+                        }
+                    },
                 };
-                let name_val = exp
-                    .get("name")
-                    .filter(|v| js::truthy(v))
-                    .cloned()
-                    .unwrap_or_else(|| {
-                        Value::String(js_slice_utf16(&id_str, 0, 8))
-                    });
-                experiment_map.insert(id_str, name_val);
+                experiment_map.insert(id_key, name_val);
             }
         }
     }
@@ -302,7 +306,9 @@ pub fn get_token_holders_data(
         };
         let experiment_name = if exp_id.map(js::truthy).unwrap_or(false) {
             let exp_id_val = exp_id.cloned().unwrap_or(Value::Null);
-            let key = js::to_string_js(&exp_id_val);
+            let key = JsVal::from_json_value(&exp_id_val)
+                .js_to_string_checked()
+                .map_err(W5Error::plain)?;
             let mapped = experiment_map.get(&key).filter(|v| js::truthy(v)).cloned();
             match mapped {
                 Some(v) => v,
@@ -424,73 +430,95 @@ pub fn list_token_holders(state: &WebAppState, req: &Request) -> Response {
     }
 }
 
-/// JS `h.address?.toLowerCase()` used by the LP exclusion filter.
-fn filter_lower_address(h: &Value) -> Result<Option<String>, W5Error> {
-    if h.is_null() {
-        return Err(W5Error::plain(
-            "Cannot read properties of null (reading 'address')",
-        ));
+fn js_prop<'a>(h: &'a JsVal, key: &str) -> Option<&'a JsVal> {
+    match h {
+        JsVal::Object(entries) => entries.iter().find(|(k, _)| k == key).map(|(_, v)| v),
+        _ => None,
     }
-    match holder_prop(h, "address") {
-        None | Some(Value::Null) => Ok(None),
-        Some(Value::String(s)) => Ok(Some(s.to_ascii_lowercase())),
+}
+
+/// `h.address` read with JS property-access TypeError semantics.
+fn holder_address_field(h: &JsVal) -> Result<Option<&JsVal>, W5Error> {
+    match h {
+        JsVal::Null => Err(W5Error::plain(
+            "Cannot read properties of null (reading 'address')",
+        )),
+        JsVal::Undefined => Err(W5Error::plain(
+            "Cannot read properties of undefined (reading 'address')",
+        )),
+        JsVal::Object(entries) => {
+            Ok(entries.iter().find(|(k, _)| k == "address").map(|(_, v)| v))
+        }
+        _ => Ok(None),
+    }
+}
+
+/// `h.address?.toLowerCase()` — optional chain: nullish → None; string →
+/// lowercase; any other non-nullish primitive/object → TypeError.
+fn lower_address_js(addr: Option<&JsVal>) -> Result<Option<String>, W5Error> {
+    match addr {
+        None | Some(JsVal::Null) | Some(JsVal::Undefined) => Ok(None),
+        Some(JsVal::String(s)) => Ok(Some(s.to_lowercase())),
         Some(_) => Err(W5Error::plain(
             "h.address?.toLowerCase is not a function",
         )),
     }
 }
 
-/// `h.address && h.address.length > 0`
-fn address_truthy_nonempty(h: &Value) -> bool {
-    let addr = holder_prop(h, "address");
+/// `h.address && h.address.length > 0` with JS ToBoolean + relational semantics.
+fn address_truthy_nonempty_js(addr: Option<&JsVal>) -> Result<bool, W5Error> {
     let addr = match addr {
-        Some(v) if js::truthy(v) => v,
-        _ => return false,
+        Some(v) if js::truthy_js(v) => v,
+        _ => return Ok(false),
     };
-    match addr {
-        Value::String(s) => !s.is_empty(),
-        Value::Array(items) => !items.is_empty(),
-        Value::Object(map) => match map.get("length") {
-            Some(v) => js::js_number(Some(v)) > 0.0,
-            None => false,
-        },
-        _ => false,
-    }
+    let len = match addr {
+        JsVal::String(s) => JsVal::Number(s.encode_utf16().count() as f64),
+        JsVal::Array(items) => JsVal::Number(items.len() as f64),
+        JsVal::Object(entries) => entries
+            .iter()
+            .find(|(k, _)| k == "length")
+            .map(|(_, v)| v.clone())
+            .unwrap_or(JsVal::Undefined),
+        _ => JsVal::Undefined,
+    };
+    richer_strategy::strategy::value::js_lt_checked(&JsVal::Number(0.0), &len)
+        .map_err(W5Error::plain)
 }
 
-fn contains_excluded(h: &Value) -> Result<bool, W5Error> {
-    if h.is_null() {
-        return Err(W5Error::plain(
-            "Cannot read properties of null (reading 'address')",
-        ));
-    }
-    let lower = filter_lower_address(h)?;
-    Ok(match lower {
-        Some(s) => EXCLUDE_ADDRESSES.contains(&s.as_str()),
-        None => false,
-    })
-}
-
-/// pump_group ratio filter: `balance_ratio` absent/null → address non-empty;
-/// number → value; string → strip first `%`, trim, parseFloat||0 /100;
-/// keep ratio > 0.0005.
-fn pump_group_keep(h: &Value) -> Result<bool, W5Error> {
-    if h.is_null() {
-        return Err(W5Error::plain(
-            "Cannot read properties of null (reading 'address')",
-        ));
-    }
-    if contains_excluded(h)? {
-        return Ok(false);
-    }
-    let balance_ratio = holder_prop(h, "balance_ratio");
-    match balance_ratio {
-        None | Some(Value::Null) => Ok(address_truthy_nonempty(h)),
-        Some(Value::Number(n)) => {
-            let ratio = n.as_f64().unwrap_or(f64::NAN);
-            Ok(ratio > 0.0005)
+/// Evaluate `EXCLUDE_ADDRESSES.includes(h.address?.toLowerCase())`.
+/// Returns `None` when excluded, else `Some(addr_field)` for reuse.
+fn check_exclusion_js<'a>(h: &'a JsVal) -> Result<Option<Option<&'a JsVal>>, W5Error> {
+    let addr = holder_address_field(h)?;
+    let lower = lower_address_js(addr)?;
+    if let Some(s) = lower {
+        if EXCLUDE_ADDRESSES.contains(&s.as_str()) {
+            return Ok(None);
         }
-        Some(Value::String(s)) => {
+    }
+    Ok(Some(addr))
+}
+
+/// pump_group ratio filter (spec §7.2 / JS `web-server.js:1699-1773`):
+/// `balance_ratio` absent/null → `h.address && h.address.length > 0`;
+/// number (±Infinity included) → value; string → strip first `%`, trim,
+/// parseFloat||0 / 100; keep ratio > 0.0005.
+fn pump_group_keep_js(h: &JsVal) -> Result<bool, W5Error> {
+    if h.is_nullish() {
+        return Err(W5Error::plain(
+            "Cannot read properties of null (reading 'address')",
+        ));
+    }
+    let addr = match check_exclusion_js(h)? {
+        Some(a) => a,
+        None => return Ok(false),
+    };
+    let balance_ratio = js_prop(h, "balance_ratio");
+    match balance_ratio {
+        None | Some(JsVal::Undefined) | Some(JsVal::Null) => {
+            address_truthy_nonempty_js(addr)
+        }
+        Some(JsVal::Number(n)) => Ok(*n > 0.0005),
+        Some(JsVal::String(s)) => {
             let cleaned = match s.find('%') {
                 Some(idx) => format!("{}{}", &s[..idx], &s[idx + 1..]),
                 None => s.clone(),
@@ -508,21 +536,50 @@ fn pump_group_keep(h: &Value) -> Result<bool, W5Error> {
     }
 }
 
-fn good_holder_keep(h: &Value) -> Result<bool, W5Error> {
-    if h.is_null() {
+fn good_holder_keep_js(h: &JsVal) -> Result<bool, W5Error> {
+    if h.is_nullish() {
         return Err(W5Error::plain(
             "Cannot read properties of null (reading 'address')",
         ));
     }
-    if contains_excluded(h)? {
-        return Ok(false);
+    let addr = match check_exclusion_js(h)? {
+        Some(a) => a,
+        None => return Ok(false),
+    };
+    address_truthy_nonempty_js(addr)
+}
+
+/// `new Date(value)` with JS ToPrimitive TypeError propagation.
+fn date_get_time_checked(v: &JsVal) -> Result<f64, String> {
+    fn clip(n: f64) -> f64 {
+        if !n.is_finite() || n.abs() > 8_640_000_000_000_000.0 {
+            f64::NAN
+        } else {
+            n.trunc()
+        }
     }
-    Ok(address_truthy_nonempty(h))
+    match v {
+        JsVal::Undefined => Ok(f64::NAN),
+        JsVal::Null => Ok(0.0),
+        JsVal::Bool(b) => Ok(if *b { 1.0 } else { 0.0 }),
+        JsVal::Number(n) => Ok(clip(*n)),
+        JsVal::String(s) => Ok(js::date_parse_ms(s)),
+        JsVal::Array(_) | JsVal::Object(_) => {
+            let prim = richer_strategy::strategy::value::js_to_primitive_val(v)?;
+            match prim {
+                JsVal::String(s) => Ok(js::date_parse_ms(&s)),
+                JsVal::Number(n) => Ok(clip(n)),
+                JsVal::Bool(b) => Ok(if b { 1.0 } else { 0.0 }),
+                JsVal::Null => Ok(0.0),
+                _ => Ok(f64::NAN),
+            }
+        }
+    }
 }
 
 fn snapshot_date_str(state: &WebAppState, snapshot_date: Option<&JsVal>) -> Result<String, W5Error> {
     let ms = match snapshot_date {
-        Some(v) if js::truthy_js(v) => js::date_get_time_js(Some(v)),
+        Some(v) if js::truthy_js(v) => date_get_time_checked(v).map_err(W5Error::plain)?,
         _ => state.clock.now_ms(),
     };
     let iso = iso_from_ms(ms).map_err(|e| W5Error::plain(e.message()))?;
@@ -534,26 +591,26 @@ fn add_holders(state: &WebAppState, req: &Request, is_pump: bool) -> Response {
     if let Some(resp) = destructure_guard(req, "holders") {
         return resp;
     }
-    let holders: Vec<Value> = match body_prop(req, "holders") {
-        Some(JsVal::Array(items)) => items
-            .iter()
-            .map(|v| js::jsval_to_value(v).unwrap_or(Value::Null))
-            .collect(),
+    let holders: Vec<JsVal> = match body_prop(req, "holders") {
+        Some(JsVal::Array(items)) => items.as_ref().clone(),
         _ => return error_json(400, "持有者数据格式错误"),
     };
     let mut target_addresses: Vec<Value> = Vec::new();
     for h in &holders {
         let keep = if is_pump {
-            pump_group_keep(h)
+            pump_group_keep_js(h)
         } else {
-            good_holder_keep(h)
+            good_holder_keep_js(h)
         };
         let keep = match keep {
             Ok(v) => v,
             Err(err) => return crate::w5::fail(err, 500),
         };
         if keep {
-            let addr = holder_prop(h, "address").cloned().unwrap_or(Value::Null);
+            let addr = match js_prop(h, "address") {
+                Some(v) => js::jsval_to_value(v).unwrap_or(Value::Null),
+                None => Value::Null,
+            };
             target_addresses.push(addr);
         }
     }
