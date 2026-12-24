@@ -3,7 +3,7 @@
   "generatedBy": "scripts/rust-parity/record-m3-tools-fixtures.cjs",
   "baselineCommit": "093732b3",
   "spec": "docs/rust-migration/specs/tools/analysis-tools.md",
-  "specSha256": "d273584c1d4a1750cdf6e794c839bf7419547bd1d929cb06f1e28cb9b98d5f36",
+  "specSha256": "6e7931f62a65ac4e9aa66c244b58c4d440cc9e2e9d6345946c00561344b73f95",
   "nodeVersion": "v23.4.0",
   "encoding": {
     "codec": "scripts/rust-parity/core-fixture-codec.cjs",
@@ -21,7 +21,7 @@
   },
   "fixtureId": "tools.daily_parse",
   "description": "daily-model-update/lib/parse.js protocol parsers (incl CRLF/malformed)",
-  "sourceTest": "test/_test_daily_parse_summary.cjs + QA N3 + T13 edges",
+  "sourceTest": "test/_test_daily_parse_summary.cjs + QA N3 + T13 edges + QA B1",
   "notes": null,
   "ops": [
     {
@@ -600,6 +600,86 @@
         "written_clusters": null,
         "written_distributors": null,
         "written_wallets": null
+      }
+    },
+    {
+      "op": "dp.token",
+      "expectId": "dp_token_write_ws_only_version",
+      "input": {
+        "out": "写入 token_profiles 7 行（source=offline, ）"
+      },
+      "expect": {
+        "tokens": null,
+        "ticks": null,
+        "tokens_with_ticks": null,
+        "fetch_ms": null,
+        "written": 7,
+        "classifier_version": "",
+        "category_counts": {}
+      }
+    },
+    {
+      "op": "dp.token",
+      "expectId": "dp_token_write_ws_newline_version",
+      "input": {
+        "out": "写入 token_profiles 7 行（source=offline, \n）"
+      },
+      "expect": {
+        "tokens": null,
+        "ticks": null,
+        "tokens_with_ticks": null,
+        "fetch_ms": null,
+        "written": 7,
+        "classifier_version": "",
+        "category_counts": {}
+      }
+    },
+    {
+      "op": "dp.token",
+      "expectId": "dp_token_write_ws_bom_ls_cr_version",
+      "input": {
+        "out": "写入 token_profiles 7 行（source=offline,﻿   \r\n\t）"
+      },
+      "expect": {
+        "tokens": null,
+        "ticks": null,
+        "tokens_with_ticks": null,
+        "fetch_ms": null,
+        "written": 7,
+        "classifier_version": "",
+        "category_counts": {}
+      }
+    },
+    {
+      "op": "dp.token",
+      "expectId": "dp_token_write_ws_prefix_version",
+      "input": {
+        "out": "写入 token_profiles 7 行（source=offline, \n ﻿ bsc-v3　）"
+      },
+      "expect": {
+        "tokens": null,
+        "ticks": null,
+        "tokens_with_ticks": null,
+        "fetch_ms": null,
+        "written": 7,
+        "classifier_version": "bsc-v3",
+        "category_counts": {}
+      }
+    },
+    {
+      "op": "dp.token",
+      "expectId": "dp_token_ws_bom_ls_protocol",
+      "input": {
+        "out": "token 全集﻿ \n123\nticks\u000b1 /　2 token（3ms）\n写入 token_profiles 7 行（source=offline,  ）"
+      },
+      "expect": {
+        "tokens": 123,
+        "ticks": 1,
+        "tokens_with_ticks": 2,
+        "fetch_ms": 3,
+        "written": 7,
+        "classifier_version": "",
+        "category_counts": {}
       }
     }
   ]

@@ -164,6 +164,42 @@ fn daily_parse_sybil_protocol() {
     assert_eq!(old["edge_mode"], json!("and"));
 }
 
+#[test]
+fn daily_parse_write_version_whitespace_backtrack_b1() {
+    // JS `/^写入 token_profiles\s+(\d+)\s*行（source=offline,\s*([^）]+)）/m`:
+    // `\s*` backtracks so `[^）]+` eats one whitespace when only whitespace
+    // precedes `）`; trim yields "". Zero chars between comma and `）` fails.
+    let cases: [(&str, Option<u64>, Option<&str>); 6] = [
+        ("写入 token_profiles 7 行（source=offline, ）", Some(7), Some("")),
+        ("写入 token_profiles 7 行（source=offline, \n）", Some(7), Some("")),
+        (
+            "写入 token_profiles 7 行（source=offline,\u{feff}\u{2028}\u{2029} \r\n\t）",
+            Some(7),
+            Some(""),
+        ),
+        (
+            "写入 token_profiles 7 行（source=offline, \n\u{2028}\u{feff} bsc-v3\u{3000}）",
+            Some(7),
+            Some("bsc-v3"),
+        ),
+        ("写入 token_profiles 7 行（source=offline,）", None, None),
+        ("写入 token_profiles 7 行（source=offline, \u{00a0}）", Some(7), Some("")),
+    ];
+    for (text, exp_written, exp_ver) in cases {
+        let r = parse_token_profile_run(text);
+        let got_written = r["written"].as_u64();
+        let got_ver = r["classifier_version"].as_str();
+        assert_eq!(got_written, exp_written, "written for {text:?}");
+        assert_eq!(got_ver, exp_ver, "classifier_version for {text:?}");
+    }
+    // Mixed whitespace around version keeps inner whitespace after JS trim.
+    let r = parse_token_profile_run(
+        "写入 token_profiles 7 行（source=offline, \u{2028} bsc v3 \t）",
+    );
+    assert_eq!(r["written"], json!(7));
+    assert_eq!(r["classifier_version"], json!("bsc v3"));
+}
+
 // ───────────────────────── scan-unknown-factors ─────────────────────────
 
 struct FakeScanGateway {
