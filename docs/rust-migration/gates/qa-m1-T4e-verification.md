@@ -10,7 +10,10 @@
 
 ## 结论摘要
 
-**结论：FAIL（1 项 blocking：direct `processTick` 吞掉 `BundleBlockMissing` 错误、返回 `None` 而非复刻 JS throw；其余验收项全部通过）**
+> **状态更新（2026-12-24 增量复验，commit `19cc3625`）**：初始 blocking B1 已由 T4f 提交一并修复（`process_tick` 改 `Result<Option<ProcessResult>, FaError>` + `?` 传播）；**增量复验结论 = PASS**（详见 §7）。以下 §1–§6 为针对初始实现 `8fc920fc` 的验证记录，保留作历史依据。
+
+**初始结论（`8fc920fc`）：FAIL（1 项 blocking：direct `processTick` 吞掉 `BundleBlockMissing` 错误、返回 `None` 而非复刻 JS throw；其余验收项全部通过）**
+**增量结论（`19cc3625`）：PASS（B1 闭合；T4e 24 fixtures + 全 workspace 全绿；独立探针 0 差异）**
 
 | 项 | 结果 | 证据 |
 |---|---|---|
@@ -244,3 +247,71 @@ CARGO_TARGET_DIR=/tmp/qa-t4e-target cargo test --manifest-path /tmp/qa-t4e-clean
 - **Blocking（1）**：**B1** direct `processTick` 把 `_applyWalletAggregation` 的 `BundleBlockMissing` 错误静默转为 `None`（`process_tick.rs:392-409`），未按 spec §2.2/§5.2/§5.3/§11.2/§11.3#5 复刻 JS throw 文案；已在干净快照用「256 个高块 + 乱序旧块 500 买单」最小反例复现（JS 抛出逐字 Error；Rust 返回 None、无任何错误），状态部分一致但错误契约违背、且与非法 tick 返回 None 混淆。现有 `fa-t4e-errors-001` 只测了 `applyWalletTick` throw，direct 路径未被 fixture 覆盖。
 - **其余全部通过**：干净快照 `richer-fa` 105 测试全绿（T4a 32+23 / T4b 20+12 / T4c 20+29 / T4d 22+11 / T4e 24+20）、workspace 410 passed / 0 failed / 1 ignored、richer-fa 零警告；五套 JS oracle 重算逐字节一致；T4e 24 fixtures 元数据 24/24 与 81 键全覆盖；独立 JS/Rust 探针 12 场景（P24/prune quirk/entrySmall/rtwave/blocktables/needed/subset/mixed/events/raw/random 三臂等）**0 差异**；源码静态红线/依赖/禁用模块零违规；67/67 T4e 字段 encode 双向覆盖；T4a–T4d 无回归、测试改动无弱化；基线 JS 零无关改动。
 - **转 PASS 条件**：修复 B1（让 direct `processTick` 以可观测错误返回/传播 `BundleBlockMissing` 并保留逐字文案；若需调整 `process_tick` API 签名，须 Lead 签收并同步 harness/callers/tests），补 direct 路径最小反例测试；其余非阻塞项（F1 的 quirk fixture 补录或显式未覆盖标注、R1 的 T4f 写点/reader 与端到端验收、R2–R4 文档/typed 边界）按建议在 T4f/Gate 收口前处置。修复后复核现 24 fixtures + 独立探针 + B1 反例转绿即可放行。
+
+---
+
+## 7. 增量复验：B1 修复（commit `19cc3625`）—— 增量结论 PASS
+
+- 增量验证对象：commit `19cc3625`（`feat(richer-fa): M1-T4f 持仓/入场/离场状态与硬出口 36 键实现（18 fixtures 2966 ops 0 diff）+ T4e B1 processTick Result 修复`）
+- 隔离说明：`git archive 19cc3625 rust src config scripts test` → `/tmp/qa-t4e-fix`，独立 `CARGO_TARGET_DIR=/tmp/qa-t4e-fix-target`；`git diff 093732b3..19cc3625 -- src/ config/` 仅基线 M0 的 `test/_test_rust_parity_compare.cjs`（运行时 JS 0 改动）；工作区并行会话的未提交 analysis/docs 改动未纳入，未改仓库代码/spec/fixtures，仅更新本报告，未 commit。
+
+### 7.1 B1 修复核对（源码 + 独立最小反例）
+
+- **签名与传播**：`rust/crates/richer-fa/src/process_tick.rs:76-79` 改为 `pub fn process_tick(...) -> Result<Option<ProcessResult>, FaError>`；无效 token/timestamp 仍 `Ok(None)`（`:80-86`，与 JS `null` 对应）；direct 钱包段 `apply_wallet_aggregation(...); res?;`（`:415`）向上返回 `FaError::BundleBlockMissing`，不再吞成 `None`；`apply_wallet_tick` 的 `?` 路径与逐字文案（`types.rs`）不变。
+- **独立最小反例**（QA 自写 `qa_probe.rs::qa_direct_process_tick_missing_bundle_block`，与 §2 B1 完全同序列：256 个买单块 `1000..1255` + 乱序旧买块 `500` direct）：
+  - Rust `process_tick` 返回 `Err(FaError::BundleBlockMissing { token: "0x…0abc", block: 500 })`；`err.name() == "Error"`；`err.message() == "[FA] 捆绑拉盘簇：钱包段先于价格段登记（token 0x…0abc 块 500 不在块表）——两阶段喂食契约被破坏"`，与 §1.5 / §2 记录的 JS throw 逐字一致。
+  - 错误后的部分写入状态与 JS 抛错态一致：`_total_trades=256`、`_circ_tokens=256*1e7=2.56e9`、`_bundle_blocks.len()==256` 且无 500、`_block_buy_agg` 无 500。
+  - 非法 tick 仍返回 `Ok(None)`：T4e `fa-t4e-errors-001` 的 `nullPtNoToken`/`nullPtTs0`（以及 `nullAwtNoToken`/`nullAwtTs0`）在 19cc3625 上通过；更新后的 harness `match rec.fa.process_tick(&tick, opts).map_err(HarnessError::from_fa)? { None => Ok(Value::Null), ... }` 与 JS null 语义一致。
+  - T4f 同提交新增 `t4f_units::t4f_process_tick_propagates_bundle_block_missing`（256 块 + 旧块 500，断言 `Err(BundleBlockMissing{token,block})` 与逐字文案），与 QA 独立反例互补（QA 另断言部分写入状态）。
+- **harness/调用方适配核对**：T4a–T4f fixtures harness 均改为 `process_tick(...).map_err(HarnessError::from_fa)?`；各单测为 `process_tick(...).expect("t"/"tick")`；未见吞错兜底或跳过。
+
+### 7.2 测试与 T4e fixtures 复跑（`19cc3625` 干净快照）
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| `cargo test -p richer-fa --offline -- --nocapture` | **全绿** | **124 passed / 0 failed / 0 ignored**，零 warning：T4a 32+23、T4b 20+12、T4c 20+29、T4d 22+11、**T4e 24/24 fixtures（7187 ops / 457 expectIds / 12 events）+ 20 units**、T4f 18+17 |
+| `cargo test --workspace --offline` | **全绿** | **465 passed / 0 failed / 1 ignored**（既有 richer-core `jsnum_fixtures_parity` ignored）；警告仅 4 个骨架 crate（richer-collector/config/engine/web）既有 `unused dependency richer-core`；`cargo check -p richer-fa` 零 warning |
+| T4e JS oracle 重算 | **字节一致** | 在 19cc3625 快照重跑 `record-fa-t4e-fixtures.cjs --out /tmp/qa-t4e-fix-recompute` → 24 fixtures / 7187 ops / 457 expectIds / 12 events；`diff -rq` 与仓内 `rust/fixtures/fa/t4e` **逐字节一致**；`git diff 8fc920fc 19cc3625 -- rust/fixtures/fa/t4e` 为空（T4e fixtures/recorders 未被 T4f 提交触碰） |
+| T4e 元数据 / sourceSha | **通过** | 24 fixtures 沿用前次 24/24 元数据校验（sha/expectIds/projection mixed/events/jsOnly 均未变）；`sourceSha256` 3 个文件实测匹配 `19cc3625` blob（与工作区字节一致） |
+| 独立 JS/Rust 探针复跑 | **0 差异** | 原 `/tmp/qa-t4e-scenarios.json` 与 `/tmp/qa-t4e-js-out.json` 不变；`qa_probe.rs` 仅适配 `process_tick(...).expect("process tick")`；19cc3625 上 12 场景（P24、prune quirk、entrySmall 6 臂、rtwave/inert pos、blocktables、needed/subset/mixed、events 8 字段、raw prune、empty、launch-freeze、random 三臂）JS↔Rust **0 差异**；Rust `getFactorKeys=392`（356 + T4f 36，T4e 81 全在；T4e fixture 投影 281 不变） |
+| T4e 测试改动审计 | **无弱化** | `t4e_units.rs` 仅 `356→392`（+T4f 36）与 `.expect("tick")`；`t4e_fixtures_parity.rs` 仅 process_tick Result 适配与 `countFactorKeys` 减去 T4F 键后 overhead 更新（467-333 / 445-312）；T4a/T4b/T4c/T4d tests 仅 Result/PositionState/键数 +36 适配；无 T4e 断言删除或期望改小 |
+
+### 7.3 与 T4f 提交耦合的 T4e 相关变更核对
+
+- `roundtrip.rs` 删除 T4e 内联 `note_post_fill_rt_wave`，改调 `position::note_post_fill_rt_wave`（T4f `JsField` 版）；独立探针 rtwave 场景 0 差异：小数 `buyTime/buySignalAt/vt`、elapsed 0/10000/>10000、组键累加、`_pwRtWaveMax`、inert pos 哨兵保留全部一致；T4e 24 fixtures 全过。
+- T4f 在 `wallet.rs` 新增 Slot 4 `_firstBlockBuyerBnb` 写点（原 §4 R1 的该项）、Slot 11 `_bcRing`、Slot 13 fbExit；`process_tick.rs` 新增 Slot 9 `_nbCumBnb`、Step 32/33/34.7 T4f 写点。T4e 独立探针 12 场景仍 0 差异，T4e 24 fixtures + T4a–T4d 回归全过；T4f 自身 18 fixtures / 17 units 通过（**T4f 的独立验收归 T4f QA，本报告不替代**）。
+- **非阻塞观察（类型回退）**：T4f 提交把 T4e `_bundle_cluster_ts` 从强类型 `Option<Vec<TimeMs>>` 改回 `Option<Value>`（`state.rs:99`；`block_tables.rs:143-171` 用 `value_to_number`/`encode_number`；`encode.rs` patch 改为原样 clone）。T4e spec §3.1/§3.4 的强类型约束因此回退；规范数值数组行为与编码不变（T4e 24/24 fixtures + 独立探针 0 差异，含 `fa-t4e-misc-001`/`prune-001`），且更贴近 JS patch 原样保留非数组值。建议 Lead 在 T4f/T4e 文档同步该类型决定，或确认 T4f patch 场景保留 raw 的必要性。
+
+### 7.4 非阻塞遗留状态（更新）
+
+- **F1 仍在**：`fa-t4e-blockbuyagg-prune-unordered-001` 仍未录且 fixture-index/notes 未显式标注未覆盖（T4e fixtures 未变）；实现已在 19cc3625 由独立探针复核与 JS 0 差异。建议补录或按 spec §12.3 明确标注。
+- **R1 部分进展**：`_firstBlockBuyerBnb` 写点已由 19cc3625（T4f Slot 4）实现，其余 T4f 写点/reader（`_bundleCountingSince`、`_maxEqualBundleWallets` 清零、`_entrySmallSellBundleFactors`）亦随 T4f 提交落地；T4f 端到端一致性由 T4f QA 验收，T4e 本次独立探针仍按隔离 patch 口径 0 差异。
+- **R2–R4**：ledger/test-matrix 状态与注释小项待 Lead/PM 更新（`t4e_fixtures_parity.rs` 头注仍写 T4d 275 等）；非规范 typed patch 边界同前（规范输入全部一致）；快照无 node_modules 的说明同前。
+
+### 7.5 增量复现命令与临时产物
+
+```bash
+rm -rf /tmp/qa-t4e-fix /tmp/qa-t4e-fix-target && mkdir -p /tmp/qa-t4e-fix
+git archive 19cc3625 rust src config scripts test | tar -x -C /tmp/qa-t4e-fix
+export PATH="$HOME/.cargo/bin:$PATH"
+CARGO_TARGET_DIR=/tmp/qa-t4e-fix-target cargo test --manifest-path /tmp/qa-t4e-fix/rust/Cargo.toml -p richer-fa --offline -- --nocapture
+CARGO_TARGET_DIR=/tmp/qa-t4e-fix-target cargo test --manifest-path /tmp/qa-t4e-fix/rust/Cargo.toml --workspace --offline
+
+# T4e oracle 重算字节比对
+node /tmp/qa-t4e-fix/scripts/rust-parity/record-fa-t4e-fixtures.cjs --out /tmp/qa-t4e-fix-recompute
+diff -rq /tmp/qa-t4e-fix-recompute /tmp/qa-t4e-fix/rust/fixtures/fa/t4e
+
+# B1 最小反例与 12 场景独立探针（qa_probe.rs 位于 /tmp 快照，不入库）
+CARGO_TARGET_DIR=/tmp/qa-t4e-fix-target cargo test --manifest-path /tmp/qa-t4e-fix/rust/Cargo.toml \
+  -p richer-fa --offline --test qa_probe -- --nocapture
+```
+
+临时产物：`/tmp/qa-t4e-fix`（19cc3625 干净快照，内含临时 `tests/qa_probe.rs`）、`/tmp/qa-t4e-fix-target`、`/tmp/qa-t4e-fix-recompute/`、`/tmp/qa-t4e-fix-fa.log`、`/tmp/qa-t4e-fix-ws.log`、`/tmp/qa-t4e-fix-rec.log`。
+
+### 7.6 增量最终结论
+
+**PASS（commit `19cc3625`）。**
+
+- **B1 已闭合**：direct `processTick` 现在把 `BundleBlockMissing` 以 `Result::Err` 向上返回，`name/message` 与 JS throw 逐字一致，错误后部分写入状态与 JS 一致；无效 tick 仍 `Ok(None)`；最小反例独立复现通过；不改写 `applyWalletTick`/fixtures 既有行为。
+- **T4e 验收面全绿**：19cc3625 干净快照 `richer-fa` **124 passed / 0 failed / 0 ignored**（T4a 32+23 / T4b 20+12 / T4c 20+29 / T4d 22+11 / **T4e 24+20** / T4f 18+17），workspace **465 passed / 0 failed / 1 ignored**，richer-fa 零 warning；T4e JS oracle 重算逐字节一致；独立 JS/Rust 探针 12 场景 0 差异；T4e 测试改动仅 Result/count 适配、无弱化。
+- **剩余仅非阻塞**：F1（quirk fixture 补录/显式未覆盖标注）、类型回退观察（`_bundleClusterTs`）与 R2–R4 文档/typed 边界；T4f 独立验收由 T4f QA 报告负责。
