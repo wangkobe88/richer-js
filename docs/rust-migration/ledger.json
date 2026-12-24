@@ -255,7 +255,8 @@
     "src/narrative/** (confirmed)",
     "src/market-analysis/llm/* (Jev v1, confirmed)",
     "gang platform (confirmed)",
-    "gmgnPreBuy/gmgnWalletStats/accountHealthCheck/gmgnEntryCheck/onlineProfile (confirmed)",
+    "gmgnPreBuy/gmgnWalletStats/accountHealthCheck/gmgnEntryCheck/onlineProfile (confirmed; OPB=OnlineProfileBuilder 现役 false/Backtest 无嵌)",
+    "legacy preBuy/GMGN/narrative-call condition chain: PreBuyCheckService/EarlyParticipant/SameName/StrongTrader/WalletCluster/WalletLabel/sniper/GmgnRiskCheckService/GmgnWalletStatsService/NarrativeDirectCaller/SameNarrativeLeader/router-gate-state (confirmed; 现役主包 v185 22 买腿全 signalGate 0 legacy)",
     "src/news-monitor/** (confirmed by user 2026-12-24)",
     "historical scripts/tmp-* not referenced by runbooks"
   ],
@@ -303,6 +304,18 @@
       "crate": "richer-fa",
       "status": "pending-spec",
       "owner": null
+    }
+  ],
+  "mustKeepFromExcludedModules": [
+    {
+      "file": "src/trading-engine/pre-check/aggregator-routers.js",
+      "reason": "AGGREGATOR_ROUTER_ADDRS/GMGN_ROUTER_ADDR 被现役 FA 与 cheat-snapshot 引用",
+      "crate": "richer-fa / richer-analysis"
+    },
+    {
+      "file": "token_profiles 表读取路径",
+      "reason": "Web 页面与 TPA 门消费；离线 build-token-profiles.cjs 仍属 M3 CLI",
+      "crate": "richer-web / richer-analysis"
     }
   ]
 }

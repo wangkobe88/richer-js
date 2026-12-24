@@ -28,11 +28,14 @@
 | 叙事分析引擎 `src/narrative/**`、C84 `narrativeTriggerCondition`/`narrativeCallCondition`/narrativePrefetch、叙事观察信号、叙事回归工具 | 用户裁定“叙事分析可不迁移”；现役全因子代策略不引用 narrative 条件 | 不迁；保留活跃/留档 condition 引用到的因子键默认值（如 `narrativeRating=null`、`narrativeCategory=null`）并纳入对拍 |
 | Jev 代 v1 检测链 `src/market-analysis/llm/*`、Cheat/BuyPoint service 的 Jev 题集路径、`JevClient`、module-registry v1 | 2026-11-25 起 active pack 三模块均为 v2 因子代（Jev 退役），v1 仅回滚基线 | 不迁 Jev/LLM 代码；保留 v2 确定性计算与门层快照（`prepareGateLayer`/FP/responders） |
 | gang 平台：GangWssTradingEngine/GangBawTrader/gang collector/token-create gang 分支/gang 路由 | CLAUDE.md「gang 平台已停止」全子空间否证 | 不迁；代码留 JS 仓库 |
-| 默认关服务：gmgnPreBuy、gmgnWalletStats、accountHealthCheck、gmgnEntryCheck、onlineProfile worker、legacy preBuyCheck/GMGN 条件层 | `config/default.json` 全 false / 引擎接线已删 / 仅 legacy 腿引用 | 不迁；若活跃/留档条件引用其因子键，只保留默认值投影 |
+| 默认关服务：gmgnPreBuy、gmgnWalletStats、accountHealthCheck、gmgnEntryCheck | `config/default.json` 全 false / 引擎接线已删 / 仅 legacy 腿引用 | 不迁；若活跃/留档条件引用其因子键，只保留默认值投影 |
+| **OPB 在线分类服务** `src/services/OnlineProfileBuilder.js`（onlineProfile worker） | `fourmemeWs.onlineProfile.enabled` 缺省 false 且 182 当前 running 实盘配置也 false；`start/checkAndEnqueue` 首行 `if(!enabled) return`（实际零写入）；`BacktestEngine` 不嵌 OPB；不参与交易决策 | **不迁**（2026-12-24 用户确认）。保留 `token_profiles` **读取**（Web/TPA）；离线 `scripts/build-token-profiles.cjs` 属另一工具，仍在 M3 CLI 范围内 |
+| **legacy preBuy / GMGN / 叙事直调条件链**：`PreBuyCheckService`、`EarlyParticipantCheckService`、`SameNameTokenService`、`StrongTraderPositionService`、`WalletClusterService`、`WalletLabelService`、`sniper-detector`、`GmgnRiskCheckService`、`GmgnWalletStatsService`、`NarrativeDirectCaller`、`SameNarrativeLeaderService`、`router-gate-state`、`preBuyCheckCondition`/`repeatBuyCheckCondition`/`gmgnCheckCondition` 评估段 | 182 当前主包 `trading-standard-v1` v185 共 22 条买腿**全部 `signalGate=true`、legacy 字段 0 条**；代码注释明确：`signalGate` 与七个旧门字段互斥（loadStrategies fail-fast）→ 下方 preBuy/叙事直调/旧版 cheat/GMGN 天然 no-op；`BacktestEngine` 无 legacy 买腿时跳过 `PreBuyCheckService.initialize` 并打日志；现役 live 配置无 `preBuyCheck` 段 | **不迁**（2026-12-24 用户确认）。⚠**例外必须迁**：`src/trading-engine/pre-check/aggregator-routers.js` 的 `AGGREGATOR_ROUTER_ADDRS`/`GMGN_ROUTER_ADDR` 被现役 FA 与 cheat 快照引用，随 `richer-fa`/`richer-analysis` 迁移 |
 | 历史一次性 `scripts/tmp-*`（未被现行 runbook/命令引用的） | 研究留档 | 不迁，留 JS 参考 |
 
 **Gate 0 用户裁定（2026-12-24）**
 - `src/news-monitor/**`：**不迁**（用户确认不需要迁移）。
+- **OPB 在线分类服务**与 **legacy preBuy/GMGN 条件链**：**不迁**（用户确认；现役回测/实盘均不使用，证据见上表）；只保 `aggregator-routers.js` 常量与 `token_profiles` 读取。
 - `src/portfolio/**`：**保留迁移**——M0 可达性核对：`AbstractTradingEngine.getLazyModules()` 硬 require `src/portfolio/core/PortfolioManager`，虚拟/回测/实盘持仓/现金账本与 `portfolio_snapshots` 落库依赖它（不是死代码）。
 - 停用模块页面/API（叙事/新闻等路由）：可接受随服务不迁；M6 仅实现 Gate 0 现役路由子集（`route-matrix.json` 中剔除停用服务路由）。
 - 停用模块剔除清单其余项（叙事分析、Jev v1、gang、默认关服务、历史 tmp 脚本）：用户确认无问题。
