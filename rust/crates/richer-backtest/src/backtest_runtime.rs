@@ -1052,6 +1052,15 @@ impl BacktestRuntime {
                                 let budget_json = serde_json::Number::from_f64(sg.fp_retry)
                                     .map(Value::Number)
                                     .unwrap_or(Value::Null);
+                                ctx.logger.log(
+                                    LogLevel::Info,
+                                    Some(&self.init.experiment_id),
+                                    "FpRetry",
+                                    &format!(
+                                        "FP 拒后挂起重试 | budget={} signalId={}",
+                                        sg.fp_retry, sid
+                                    ),
+                                );
                                 if self
                                     .fp_retry
                                     .register(
@@ -1956,16 +1965,6 @@ impl BacktestRuntime {
                 json!({"metadata": {"pointType": jsval_to_serde(&pt.to_js_val())}}),
             );
         }
-        if pt_info.as_ref().map(|p| p.type_id == "normal").unwrap_or(false) {
-            ctx.sink.add_signal_update(
-                Value::String(signal_id.clone()),
-                json!({"metadata": {
-                    "execution_status": "blocked",
-                    "execution_reason": "未归入任何点位类型（丢弃不交易）",
-                }}),
-            );
-            return true;
-        }
         let factors_js = factor_results_to_jsval(&fr);
         let token_js = gate_token_jsval(token, ctx.token_meta, token_address);
         let fa_state = ctx.fa.fa_state_jsval(token_address).unwrap_or(JsVal::Null);
@@ -2066,12 +2065,25 @@ impl BacktestRuntime {
         }
         self.update_signal_fp_meta(&signal_id, Value::Object(fp), ctx);
         if rec.pass {
+            // F8: normal classification is resolved after gate re-eval +
+            // recordResult (JS records the attempt/clears pending first).
+            if pt_info.as_ref().map(|p| p.type_id == "normal").unwrap_or(false) {
+                ctx.sink.add_signal_update(
+                    Value::String(signal_id.clone()),
+                    json!({"metadata": {
+                        "execution_status": "blocked",
+                        "execution_reason": "未归入任何点位类型（丢弃不交易）",
+                    }}),
+                );
+                return true;
+            }
             ctx.logger.log(
                 LogLevel::Info,
                 Some(&self.init.experiment_id),
                 "FpRetry",
                 &format!(
-                    "FpRetry 重评通过 → 续跑 | {} leg={} signal={}",
+                    "FpRetry 重评通过（第 {} 次）→ 续跑 | {} leg={} signal={}",
+                    rec.attempts.len(),
                     token_address,
                     strategy.id.js_to_string(),
                     signal_id
