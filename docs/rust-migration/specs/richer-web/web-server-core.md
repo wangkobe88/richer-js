@@ -1196,6 +1196,7 @@ WebAppState {
   - 遍历 `*.json`；跳过名以 `-ticks` 结尾；若名以 `-signals` 结尾且同名去掉 `-signals` 后的 `<base>.json` 存在 → 跳过（伴生信号文件不是 set；无 base 的 `-signals` 是真 set 照列，27-29）。
   - JSON 解析成功 → `{name, builtAt: doc.builtAt||null, points: Array.isArray(doc.points)?doc.points.length:0, tokens: doc.counts&&doc.counts.tokens||0, source: doc.sampleRule&&doc.sampleRule.source||null}`；解析失败 → `{name, builtAt:null, points:0, tokens:0, source:null, error:'解析失败: '+e.message}`（不抛）。
   - 排序：`String(b.builtAt||'').localeCompare(String(a.builtAt||''))`（降序；空置后；locale 语义如 Node 23 默认 — 迁移按 `richer-core/js-numeric` 约定或记录 divergence）。
+  - **排序注记（DIV-M6-012，Lead 2026-12-25 接受）**：按 `DIV-M1-T3-001`/`DIV-M6-010` 先例，Rust 使用确定性 UTF-16 码元序降序（js::string_cmp_js），跨 locale 差异非契约；ISO `builtAt` 两种语义等价，unit 锁定非 ISO 确定性序。
   - 响应 `{success:true,data:sets}`；错误 500（目录读失败等）。
 - `GET /api/buy-point-set`（2781-2790）：query 必填 `set`，缺失 400 `{success:false,error:'缺少必需参数: set'}`；`getSet(set, token||null)`：
   - `assertSetName(name)`：`!/^[\w.-]+$/.test(String(name||'')) || includes('..')` → error.status=400 `set 名非法: ${name}`（**路径穿越防线**）。

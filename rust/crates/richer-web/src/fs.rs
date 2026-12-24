@@ -25,6 +25,10 @@ pub trait WebFs: Send + Sync {
     fn modified_ms(&self, _path: &Path) -> Option<f64> {
         None
     }
+    /// `fs.readdirSync(path)` — immediate child entry names of a directory.
+    fn read_dir(&self, _path: &Path) -> Result<Vec<String>, FsError> {
+        Err(FsError::Io("readdir unsupported".to_string()))
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -50,6 +54,23 @@ impl WebFs for RealFs {
             }
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => FsKind::NotFound,
             Err(err) => FsKind::Error(err.to_string()),
+        }
+    }
+
+    fn read_dir(&self, path: &Path) -> Result<Vec<String>, FsError> {
+        match std::fs::read_dir(path) {
+            Ok(entries) => {
+                let mut names: Vec<String> = Vec::new();
+                for entry in entries {
+                    match entry {
+                        Ok(e) => names.push(e.file_name().to_string_lossy().into_owned()),
+                        Err(err) => return Err(FsError::Io(err.to_string())),
+                    }
+                }
+                Ok(names)
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => Err(FsError::NotFound),
+            Err(err) => Err(FsError::Io(err.to_string())),
         }
     }
 
@@ -145,6 +166,36 @@ impl WebFs for MemoryFs {
 
     fn modified_ms(&self, path: &Path) -> Option<f64> {
         self.mtimes.get(path).copied()
+    }
+
+    fn read_dir(&self, path: &Path) -> Result<Vec<String>, FsError> {
+        if self.files.contains_key(path) {
+            return Err(FsError::Io(format!(
+                "ENOTDIR: not a directory, scandir '{}'",
+                path.display()
+            )));
+        }
+        if !matches!(self.kind(path), FsKind::Dir) {
+            return Err(FsError::NotFound);
+        }
+        let mut names: BTreeSet<String> = BTreeSet::new();
+        let mut add_from = |candidate: &Path| {
+            if let Ok(rest) = candidate.strip_prefix(path) {
+                if let Some(first) = rest.components().next() {
+                    let name = first.as_os_str().to_string_lossy().into_owned();
+                    if !name.is_empty() {
+                        names.insert(name);
+                    }
+                }
+            }
+        };
+        for file in self.files.keys() {
+            add_from(file);
+        }
+        for dir in &self.dirs {
+            add_from(dir);
+        }
+        Ok(names.into_iter().collect())
     }
 }
 

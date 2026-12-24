@@ -6,6 +6,7 @@
 //! the binary (pure logic modules never touch the network).
 
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
 use serde_json::{Map as JsonMap, Value};
@@ -145,11 +146,23 @@ enum FakeErrorSpec {
     Sequence(Vec<Option<DbError>>),
 }
 
+struct SyntheticResponse {
+    /// Per-call page sizes (last entry repeats if more calls occur).
+    page_sizes: Vec<usize>,
+    /// Row template cloned `page_size` times per call.
+    row: Value,
+    /// Optional `count` override (`null` = explicit null).
+    count: Option<Option<i64>>,
+    cursor: AtomicUsize,
+}
+
 struct FakeResponseSpec {
     rows: Vec<Value>,
     /// Optional `count` override (`null` = explicit null); used by W4 to
     /// exercise count-reconcile guards without huge synthetic row sets.
     count: Option<Option<i64>>,
+    /// W6: synthetic paged responses for series guard-order fixtures.
+    synthetic: Option<SyntheticResponse>,
 }
 
 pub struct FakeDb {
@@ -263,6 +276,7 @@ impl FakeDb {
                             FakeResponseSpec {
                                 rows: rows.clone(),
                                 count: None,
+                                synthetic: None,
                             },
                         );
                     }
@@ -289,7 +303,63 @@ impl FakeDb {
                             }
                             None => None,
                         };
-                        db.responses.insert(key.clone(), FakeResponseSpec { rows, count });
+                        let synthetic = match obj.get("synthetic") {
+                            Some(Value::Object(syn)) => {
+                                let mut page_sizes: Vec<usize> = Vec::new();
+                                if let Some(Value::Array(items)) = syn.get("page_sizes") {
+                                    for item in items {
+                                        let n = item.as_u64().ok_or_else(|| {
+                                            format!(
+                                                "fake_db.responses[{key}].synthetic.page_sizes 须为非负整数"
+                                            )
+                                        })?;
+                                        page_sizes.push(n as usize);
+                                    }
+                                } else if syn.get("page_sizes").is_some() {
+                                    return Err(format!(
+                                        "fake_db.responses[{key}].synthetic.page_sizes 须为数组"
+                                    ));
+                                }
+                                let row = syn.get("row").cloned().unwrap_or(Value::Null);
+                                let syn_count = match syn.get("count") {
+                                    Some(Value::Null) => Some(None),
+                                    Some(Value::Number(n)) => match n.as_i64() {
+                                        Some(v) => Some(Some(v)),
+                                        None => {
+                                            return Err(format!(
+                                                "fake_db.responses[{key}].synthetic.count 须为整数或 null"
+                                            ))
+                                        }
+                                    },
+                                    Some(other) => {
+                                        return Err(format!(
+                                            "fake_db.responses[{key}].synthetic.count 须为整数或 null，实际: {other}"
+                                        ))
+                                    }
+                                    None => None,
+                                };
+                                Some(SyntheticResponse {
+                                    page_sizes,
+                                    row,
+                                    count: syn_count,
+                                    cursor: AtomicUsize::new(0),
+                                })
+                            }
+                            None => None,
+                            Some(other) => {
+                                return Err(format!(
+                                    "fake_db.responses[{key}].synthetic 须为对象，实际: {other}"
+                                ))
+                            }
+                        };
+                        db.responses.insert(
+                            key.clone(),
+                            FakeResponseSpec {
+                                rows,
+                                count,
+                                synthetic,
+                            },
+                        );
                     }
                     other => {
                         return Err(format!(
@@ -936,6 +1006,33 @@ impl WebDb for FakeDb {
             None => {}
         }
         if let Some(spec) = self.responses.get(&err_key) {
+            if let Some(syn) = &spec.synthetic {
+                let idx = syn.cursor.fetch_add(1, Ordering::SeqCst);
+                let size = if syn.page_sizes.is_empty() {
+                    0
+                } else {
+                    syn.page_sizes[idx.min(syn.page_sizes.len() - 1)]
+                };
+                let projected: Vec<Value> = (0..size)
+                    .map(|_| match &syn.row {
+                        Value::Object(map) => project_row(map, call.columns.as_deref()),
+                        other => other.clone(),
+                    })
+                    .collect();
+                validate_single(call, &projected)?;
+                let count = if call.count.is_some() {
+                    match syn.count {
+                        Some(v) => v,
+                        None => Some(projected.len() as i64),
+                    }
+                } else {
+                    None
+                };
+                return Ok(DbResponse {
+                    rows: projected,
+                    count,
+                });
+            }
             let projected: Vec<Value> = spec
                 .rows
                 .iter()

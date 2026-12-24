@@ -1,0 +1,1261 @@
+{
+  "schema": "web-case/v1",
+  "id": "w6-trader-trades",
+  "slice": "w6",
+  "description": "W6 /api/trader/:address/trades inline legacy baseline fixtures (OQ-5)",
+  "cases": [
+    {
+      "id": "w6-trader-ok",
+      "request": {
+        "method": "GET",
+        "path": "/api/trader/0x0000000000000000000000000000000000000001/trades",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wss_price_ticks": [
+            {
+              "block_time": "2026-12-24T23:00:00.000Z",
+              "block_number": 100,
+              "log_index": 1,
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "price_usd": "0.001",
+              "price_bnb": "0.0000001",
+              "bnb_amount": "1",
+              "token_amount": "1000",
+              "trade_type": "buy",
+              "trader_address": "0x0000000000000000000000000000000000000001",
+              "sender_address": "0x0000000000000000000000000000000000000001",
+              "tx_hash": "0x1",
+              "platform": "fourmeme",
+              "price_outlier": false,
+              "experiment_id": "exp-w6-1"
+            },
+            {
+              "block_time": "2026-12-24T23:00:01.000Z",
+              "block_number": 100,
+              "log_index": 2,
+              "token_address": "0x00000000000000000000000000000000000000bb",
+              "price_usd": "0.001",
+              "price_bnb": "0.0000001",
+              "bnb_amount": "1",
+              "token_amount": "1000",
+              "trade_type": "sell",
+              "trader_address": "0x0000000000000000000000000000000000000001",
+              "sender_address": "0x0000000000000000000000000000000000000001",
+              "tx_hash": "0x2",
+              "platform": "fourmeme",
+              "price_outlier": false,
+              "experiment_id": "exp-w6-1"
+            },
+            {
+              "block_time": "2026-12-24T23:00:02.000Z",
+              "block_number": 100,
+              "log_index": 3,
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "price_usd": "0.001",
+              "price_bnb": "0.0000001",
+              "bnb_amount": "2",
+              "token_amount": "1000",
+              "trade_type": "buy",
+              "trader_address": "0x0000000000000000000000000000000000000001",
+              "sender_address": "0x0000000000000000000000000000000000000001",
+              "tx_hash": "0x3",
+              "platform": "fourmeme",
+              "price_outlier": false,
+              "experiment_id": "exp-w6-1"
+            },
+            {
+              "block_time": "2026-12-24T23:00:03.000Z",
+              "block_number": 100,
+              "log_index": 4,
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "price_usd": "0.001",
+              "price_bnb": "0.0000001",
+              "bnb_amount": "1",
+              "token_amount": "1000",
+              "trade_type": "buy",
+              "trader_address": "0x0000000000000000000000000000000000000002",
+              "sender_address": "0x0000000000000000000000000000000000000002",
+              "tx_hash": "0x4",
+              "platform": "fourmeme",
+              "price_outlier": false,
+              "experiment_id": "exp-w6-1"
+            },
+            {
+              "block_time": "2026-12-24T23:00:04.000Z",
+              "block_number": 100,
+              "log_index": 5,
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "price_usd": "0.001",
+              "price_bnb": "0.0000001",
+              "bnb_amount": "1",
+              "token_amount": "1000",
+              "trade_type": "buy",
+              "trader_address": "0x0000000000000000000000000000000000000001",
+              "sender_address": "0x0000000000000000000000000000000000000001",
+              "tx_hash": "0x5",
+              "platform": "fourmeme",
+              "price_outlier": true,
+              "experiment_id": "exp-w6-1"
+            },
+            {
+              "block_time": "2026-12-24T23:00:05.000Z",
+              "block_number": 100,
+              "log_index": 6,
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "price_usd": "0.001",
+              "price_bnb": "0.0000001",
+              "bnb_amount": "1",
+              "token_amount": "1000",
+              "trade_type": "buy",
+              "trader_address": "0x0000000000000000000000000000000000000001",
+              "sender_address": "0x0000000000000000000000000000000000000001",
+              "tx_hash": "0x6",
+              "platform": "flap",
+              "price_outlier": false,
+              "experiment_id": "exp-w6-2"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "token_symbol": "AAA",
+              "platform": "fourmeme",
+              "discovered_at": "2026-12-24T23:00:00.100Z"
+            },
+            {
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "token_symbol": null,
+              "platform": "flap",
+              "discovered_at": "2026-12-24T23:00:00.200Z"
+            },
+            {
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "token_symbol": "A2",
+              "platform": "ignored",
+              "discovered_at": "2026-12-24T23:00:00.050Z"
+            },
+            {
+              "token_address": "0x00000000000000000000000000000000000000bb",
+              "token_symbol": "BBB",
+              "platform": "flap",
+              "discovered_at": "2026-12-24T23:00:00.010Z"
+            }
+          ],
+          "token_profiles": [
+            {
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "category": "good",
+              "source": null,
+              "profile": {
+                "max_market_cap_usd": "555"
+              },
+              "classified_at": null,
+              "peak_mcap_usd": null
+            },
+            {
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "category": null,
+              "source": "x",
+              "profile": null,
+              "classified_at": null,
+              "peak_mcap_usd": 1
+            },
+            {
+              "token_address": "0x00000000000000000000000000000000000000bb",
+              "category": "wash",
+              "source": "offline",
+              "profile": null,
+              "classified_at": "2026-12-24T23:00:00.000Z",
+              "peak_mcap_usd": "123"
+            }
+          ],
+          "experiments": [
+            {
+              "id": "exp-w6-1",
+              "experiment_name": "Exp One",
+              "trading_mode": "virtual"
+            },
+            {
+              "id": "exp-w6-2",
+              "experiment_name": null,
+              "trading_mode": "live"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "1636"
+        },
+        "json": {
+          "success": true,
+          "traderAddress": "0x0000000000000000000000000000000000000001",
+          "total": 4,
+          "truncated": false,
+          "tokenSymbols": {
+            "0x00000000000000000000000000000000000000aa": "AAA",
+            "0x00000000000000000000000000000000000000bb": "BBB"
+          },
+          "tokenPlatforms": {
+            "0x00000000000000000000000000000000000000aa": "flap",
+            "0x00000000000000000000000000000000000000bb": "flap"
+          },
+          "tokenClassifications": {
+            "0x00000000000000000000000000000000000000aa": {
+              "category": "good",
+              "source": null,
+              "maxMcap": "555",
+              "classifiedAt": null
+            },
+            "0x00000000000000000000000000000000000000bb": {
+              "category": "wash",
+              "source": "offline",
+              "maxMcap": "123",
+              "classifiedAt": "2026-12-24T23:00:00.000Z"
+            }
+          },
+          "experimentInfo": {
+            "exp-w6-1": {
+              "name": "Exp One",
+              "mode": "virtual"
+            },
+            "exp-w6-2": {
+              "name": null,
+              "mode": "live"
+            }
+          },
+          "data": [
+            {
+              "block_time": "2026-12-24T23:00:05.000Z",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "trade_type": "buy",
+              "bnb_amount": "1",
+              "price_usd": "0.001",
+              "experiment_id": "exp-w6-2",
+              "tx_hash": "0x6",
+              "platform": "flap"
+            },
+            {
+              "block_time": "2026-12-24T23:00:02.000Z",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "trade_type": "buy",
+              "bnb_amount": "2",
+              "price_usd": "0.001",
+              "experiment_id": "exp-w6-1",
+              "tx_hash": "0x3",
+              "platform": "fourmeme"
+            },
+            {
+              "block_time": "2026-12-24T23:00:01.000Z",
+              "token_address": "0x00000000000000000000000000000000000000bb",
+              "trade_type": "sell",
+              "bnb_amount": "1",
+              "price_usd": "0.001",
+              "experiment_id": "exp-w6-1",
+              "tx_hash": "0x2",
+              "platform": "fourmeme"
+            },
+            {
+              "block_time": "2026-12-24T23:00:00.000Z",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "trade_type": "buy",
+              "bnb_amount": "1",
+              "price_usd": "0.001",
+              "experiment_id": "exp-w6-1",
+              "tx_hash": "0x1",
+              "platform": "fourmeme"
+            }
+          ]
+        },
+        "body_sha256": "b340d52d7961997c31e7590cbd58d2ab73e74f849e3b244bc6a1abd0d0b21c08",
+        "body_length": 1636,
+        "db_calls": [
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "block_time, token_address, trade_type, bnb_amount, price_usd, experiment_id, tx_hash, platform",
+            "filters": [
+              [
+                "eq",
+                "trader_address",
+                "0x0000000000000000000000000000000000000001"
+              ],
+              [
+                "eq",
+                "price_outlier",
+                false
+              ],
+              [
+                "order",
+                "block_time",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "token_address, token_symbol, platform, discovered_at",
+            "filters": [
+              [
+                "in",
+                "token_address",
+                [
+                  "0x00000000000000000000000000000000000000aa",
+                  "0x00000000000000000000000000000000000000bb"
+                ]
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "token_profiles",
+            "op": "select",
+            "columns": "token_address,category,source,profile,classified_at,peak_mcap_usd",
+            "filters": [
+              [
+                "in",
+                "token_address",
+                [
+                  "0x00000000000000000000000000000000000000aa",
+                  "0x00000000000000000000000000000000000000bb"
+                ]
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name, trading_mode",
+            "filters": [
+              [
+                "in",
+                "id",
+                [
+                  "exp-w6-2",
+                  "exp-w6-1"
+                ]
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w6-trader-empty",
+      "request": {
+        "method": "GET",
+        "path": "/api/trader/0x0000000000000000000000000000000000000001/trades",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wss_price_ticks": [
+            {
+              "block_time": "2026-12-24T23:00:00.000Z",
+              "block_number": 100,
+              "log_index": 1,
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "price_usd": "0.001",
+              "price_bnb": "0.0000001",
+              "bnb_amount": "1",
+              "token_amount": "1000",
+              "trade_type": "buy",
+              "trader_address": "0x0000000000000000000000000000000000000002",
+              "sender_address": "0x0000000000000000000000000000000000000002",
+              "tx_hash": "0xt",
+              "platform": "fourmeme",
+              "price_outlier": false,
+              "experiment_id": "exp-w6-1"
+            },
+            {
+              "block_time": "2026-12-24T23:00:00.000Z",
+              "block_number": 100,
+              "log_index": 1,
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "price_usd": "0.001",
+              "price_bnb": "0.0000001",
+              "bnb_amount": "1",
+              "token_amount": "1000",
+              "trade_type": "buy",
+              "trader_address": "0x0000000000000000000000000000000000000001",
+              "sender_address": "0x0000000000000000000000000000000000000001",
+              "tx_hash": "0xt",
+              "platform": "fourmeme",
+              "price_outlier": true,
+              "experiment_id": "exp-w6-1"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "199"
+        },
+        "json": {
+          "success": true,
+          "traderAddress": "0x0000000000000000000000000000000000000001",
+          "total": 0,
+          "truncated": false,
+          "tokenSymbols": {},
+          "tokenPlatforms": {},
+          "tokenClassifications": {},
+          "experimentInfo": {},
+          "data": []
+        },
+        "body_sha256": "fe6cee6d81c2b65ace59be3ac112307d6041651555071e89461924ab2d98d5f0",
+        "body_length": 199,
+        "db_calls": [
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "block_time, token_address, trade_type, bnb_amount, price_usd, experiment_id, tx_hash, platform",
+            "filters": [
+              [
+                "eq",
+                "trader_address",
+                "0x0000000000000000000000000000000000000001"
+              ],
+              [
+                "eq",
+                "price_outlier",
+                false
+              ],
+              [
+                "order",
+                "block_time",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w6-trader-main-error",
+      "request": {
+        "method": "GET",
+        "path": "/api/trader/0x0000000000000000000000000000000000000001/trades",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wss_price_ticks": [
+            {
+              "block_time": "2026-12-24T23:00:00.000Z",
+              "block_number": 100,
+              "log_index": 1,
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "price_usd": "0.001",
+              "price_bnb": "0.0000001",
+              "bnb_amount": "1",
+              "token_amount": "1000",
+              "trade_type": "buy",
+              "trader_address": "0x0000000000000000000000000000000000000001",
+              "sender_address": "0x0000000000000000000000000000000000000001",
+              "tx_hash": "0xt",
+              "platform": "fourmeme",
+              "price_outlier": false,
+              "experiment_id": "exp-w6-1"
+            }
+          ]
+        },
+        "errors": {
+          "wss_price_ticks.select": {
+            "message": "trader boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "39"
+        },
+        "json": {
+          "success": false,
+          "error": "trader boom"
+        },
+        "body_sha256": "30a629aef4a12610292e66521738ef6675c92012d588b067cdb40583eaf52080",
+        "body_length": 39,
+        "db_calls": [
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "block_time, token_address, trade_type, bnb_amount, price_usd, experiment_id, tx_hash, platform",
+            "filters": [
+              [
+                "eq",
+                "trader_address",
+                "0x0000000000000000000000000000000000000001"
+              ],
+              [
+                "eq",
+                "price_outlier",
+                false
+              ],
+              [
+                "order",
+                "block_time",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w6-trader-symbol-error",
+      "request": {
+        "method": "GET",
+        "path": "/api/trader/0x0000000000000000000000000000000000000001/trades",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wss_price_ticks": [
+            {
+              "block_time": "2026-12-24T23:00:00.000Z",
+              "block_number": 100,
+              "log_index": 1,
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "price_usd": "0.001",
+              "price_bnb": "0.0000001",
+              "bnb_amount": "1",
+              "token_amount": "1000",
+              "trade_type": "buy",
+              "trader_address": "0x0000000000000000000000000000000000000001",
+              "sender_address": "0x0000000000000000000000000000000000000001",
+              "tx_hash": "0x1",
+              "platform": "fourmeme",
+              "price_outlier": false,
+              "experiment_id": "exp-w6-1"
+            },
+            {
+              "block_time": "2026-12-24T23:00:00.000Z",
+              "block_number": 100,
+              "log_index": 2,
+              "token_address": "0x00000000000000000000000000000000000000bb",
+              "price_usd": "0.001",
+              "price_bnb": "0.0000001",
+              "bnb_amount": "1",
+              "token_amount": "1000",
+              "trade_type": "buy",
+              "trader_address": "0x0000000000000000000000000000000000000001",
+              "sender_address": "0x0000000000000000000000000000000000000001",
+              "tx_hash": "0x2",
+              "platform": "fourmeme",
+              "price_outlier": false,
+              "experiment_id": "exp-w6-1"
+            }
+          ],
+          "token_profiles": [],
+          "experiments": []
+        },
+        "errors": {
+          "experiment_tokens.select": {
+            "message": "sym boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "646"
+        },
+        "json": {
+          "success": true,
+          "traderAddress": "0x0000000000000000000000000000000000000001",
+          "total": 2,
+          "truncated": false,
+          "tokenSymbols": {},
+          "tokenPlatforms": {},
+          "tokenClassifications": {},
+          "experimentInfo": {},
+          "data": [
+            {
+              "block_time": "2026-12-24T23:00:00.000Z",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "trade_type": "buy",
+              "bnb_amount": "1",
+              "price_usd": "0.001",
+              "experiment_id": "exp-w6-1",
+              "tx_hash": "0x1",
+              "platform": "fourmeme"
+            },
+            {
+              "block_time": "2026-12-24T23:00:00.000Z",
+              "token_address": "0x00000000000000000000000000000000000000bb",
+              "trade_type": "buy",
+              "bnb_amount": "1",
+              "price_usd": "0.001",
+              "experiment_id": "exp-w6-1",
+              "tx_hash": "0x2",
+              "platform": "fourmeme"
+            }
+          ]
+        },
+        "body_sha256": "6452d60d5fb16f80fb7995a1f1daee41d8943ba514a5e38533d056c1ceb8dd5b",
+        "body_length": 646,
+        "db_calls": [
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "block_time, token_address, trade_type, bnb_amount, price_usd, experiment_id, tx_hash, platform",
+            "filters": [
+              [
+                "eq",
+                "trader_address",
+                "0x0000000000000000000000000000000000000001"
+              ],
+              [
+                "eq",
+                "price_outlier",
+                false
+              ],
+              [
+                "order",
+                "block_time",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "token_address, token_symbol, platform, discovered_at",
+            "filters": [
+              [
+                "in",
+                "token_address",
+                [
+                  "0x00000000000000000000000000000000000000aa",
+                  "0x00000000000000000000000000000000000000bb"
+                ]
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "token_profiles",
+            "op": "select",
+            "columns": "token_address,category,source,profile,classified_at,peak_mcap_usd",
+            "filters": [
+              [
+                "in",
+                "token_address",
+                [
+                  "0x00000000000000000000000000000000000000aa",
+                  "0x00000000000000000000000000000000000000bb"
+                ]
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name, trading_mode",
+            "filters": [
+              [
+                "in",
+                "id",
+                [
+                  "exp-w6-1"
+                ]
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w6-trader-profiles-error",
+      "request": {
+        "method": "GET",
+        "path": "/api/trader/0x0000000000000000000000000000000000000001/trades",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wss_price_ticks": [
+            {
+              "block_time": "2026-12-24T23:00:00.000Z",
+              "block_number": 100,
+              "log_index": 1,
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "price_usd": "0.001",
+              "price_bnb": "0.0000001",
+              "bnb_amount": "1",
+              "token_amount": "1000",
+              "trade_type": "buy",
+              "trader_address": "0x0000000000000000000000000000000000000001",
+              "sender_address": "0x0000000000000000000000000000000000000001",
+              "tx_hash": "0x1",
+              "platform": "fourmeme",
+              "price_outlier": false,
+              "experiment_id": "exp-w6-1"
+            }
+          ],
+          "experiment_tokens": [],
+          "experiments": []
+        },
+        "errors": {
+          "token_profiles.select": {
+            "message": "tp boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "422"
+        },
+        "json": {
+          "success": true,
+          "traderAddress": "0x0000000000000000000000000000000000000001",
+          "total": 1,
+          "truncated": false,
+          "tokenSymbols": {},
+          "tokenPlatforms": {},
+          "tokenClassifications": {},
+          "experimentInfo": {},
+          "data": [
+            {
+              "block_time": "2026-12-24T23:00:00.000Z",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "trade_type": "buy",
+              "bnb_amount": "1",
+              "price_usd": "0.001",
+              "experiment_id": "exp-w6-1",
+              "tx_hash": "0x1",
+              "platform": "fourmeme"
+            }
+          ]
+        },
+        "body_sha256": "12a83d58e5f155a845c0b0cb092b7d07dec51928ed9d4867c75c054e5201f563",
+        "body_length": 422,
+        "db_calls": [
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "block_time, token_address, trade_type, bnb_amount, price_usd, experiment_id, tx_hash, platform",
+            "filters": [
+              [
+                "eq",
+                "trader_address",
+                "0x0000000000000000000000000000000000000001"
+              ],
+              [
+                "eq",
+                "price_outlier",
+                false
+              ],
+              [
+                "order",
+                "block_time",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "token_address, token_symbol, platform, discovered_at",
+            "filters": [
+              [
+                "in",
+                "token_address",
+                [
+                  "0x00000000000000000000000000000000000000aa"
+                ]
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "token_profiles",
+            "op": "select",
+            "columns": "token_address,category,source,profile,classified_at,peak_mcap_usd",
+            "filters": [
+              [
+                "in",
+                "token_address",
+                [
+                  "0x00000000000000000000000000000000000000aa"
+                ]
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name, trading_mode",
+            "filters": [
+              [
+                "in",
+                "id",
+                [
+                  "exp-w6-1"
+                ]
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w6-trader-experiments-error",
+      "request": {
+        "method": "GET",
+        "path": "/api/trader/0x0000000000000000000000000000000000000001/trades",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wss_price_ticks": [
+            {
+              "block_time": "2026-12-24T23:00:00.000Z",
+              "block_number": 100,
+              "log_index": 1,
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "price_usd": "0.001",
+              "price_bnb": "0.0000001",
+              "bnb_amount": "1",
+              "token_amount": "1000",
+              "trade_type": "buy",
+              "trader_address": "0x0000000000000000000000000000000000000001",
+              "sender_address": "0x0000000000000000000000000000000000000001",
+              "tx_hash": "0x1",
+              "platform": "fourmeme",
+              "price_outlier": false,
+              "experiment_id": "exp-w6-1"
+            }
+          ],
+          "experiment_tokens": [],
+          "token_profiles": []
+        },
+        "errors": {
+          "experiments.select": {
+            "message": "exp boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "422"
+        },
+        "json": {
+          "success": true,
+          "traderAddress": "0x0000000000000000000000000000000000000001",
+          "total": 1,
+          "truncated": false,
+          "tokenSymbols": {},
+          "tokenPlatforms": {},
+          "tokenClassifications": {},
+          "experimentInfo": {},
+          "data": [
+            {
+              "block_time": "2026-12-24T23:00:00.000Z",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "trade_type": "buy",
+              "bnb_amount": "1",
+              "price_usd": "0.001",
+              "experiment_id": "exp-w6-1",
+              "tx_hash": "0x1",
+              "platform": "fourmeme"
+            }
+          ]
+        },
+        "body_sha256": "12a83d58e5f155a845c0b0cb092b7d07dec51928ed9d4867c75c054e5201f563",
+        "body_length": 422,
+        "db_calls": [
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "block_time, token_address, trade_type, bnb_amount, price_usd, experiment_id, tx_hash, platform",
+            "filters": [
+              [
+                "eq",
+                "trader_address",
+                "0x0000000000000000000000000000000000000001"
+              ],
+              [
+                "eq",
+                "price_outlier",
+                false
+              ],
+              [
+                "order",
+                "block_time",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "token_address, token_symbol, platform, discovered_at",
+            "filters": [
+              [
+                "in",
+                "token_address",
+                [
+                  "0x00000000000000000000000000000000000000aa"
+                ]
+              ],
+              [
+                "order",
+                "discovered_at",
+                "desc"
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "token_profiles",
+            "op": "select",
+            "columns": "token_address,category,source,profile,classified_at,peak_mcap_usd",
+            "filters": [
+              [
+                "in",
+                "token_address",
+                [
+                  "0x00000000000000000000000000000000000000aa"
+                ]
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name, trading_mode",
+            "filters": [
+              [
+                "in",
+                "id",
+                [
+                  "exp-w6-1"
+                ]
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w6-trader-no-evm-validation",
+      "request": {
+        "method": "GET",
+        "path": "/api/trader/not-an-address/trades",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "171"
+        },
+        "json": {
+          "success": true,
+          "traderAddress": "not-an-address",
+          "total": 0,
+          "truncated": false,
+          "tokenSymbols": {},
+          "tokenPlatforms": {},
+          "tokenClassifications": {},
+          "experimentInfo": {},
+          "data": []
+        },
+        "body_sha256": "0a26071cdd60c1cdb8b1e7fd056a1aef25739592f0ee099a02ad30d653691e89",
+        "body_length": 171,
+        "db_calls": [
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "block_time, token_address, trade_type, bnb_amount, price_usd, experiment_id, tx_hash, platform",
+            "filters": [
+              [
+                "eq",
+                "trader_address",
+                "not-an-address"
+              ],
+              [
+                "eq",
+                "price_outlier",
+                false
+              ],
+              [
+                "order",
+                "block_time",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w6-trader-encoded-address",
+      "request": {
+        "method": "GET",
+        "path": "/api/trader/0xAB%2FCD/trades",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "164"
+        },
+        "json": {
+          "success": true,
+          "traderAddress": "0xAB/CD",
+          "total": 0,
+          "truncated": false,
+          "tokenSymbols": {},
+          "tokenPlatforms": {},
+          "tokenClassifications": {},
+          "experimentInfo": {},
+          "data": []
+        },
+        "body_sha256": "ac4a9e801914ffa6817e897b59616cbd97d8051bb5be239030053865ace444a1",
+        "body_length": 164,
+        "db_calls": [
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "block_time, token_address, trade_type, bnb_amount, price_usd, experiment_id, tx_hash, platform",
+            "filters": [
+              [
+                "eq",
+                "trader_address",
+                "0xAB/CD"
+              ],
+              [
+                "eq",
+                "price_outlier",
+                false
+              ],
+              [
+                "order",
+                "block_time",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          }
+        ]
+      }
+    }
+  ]
+}
