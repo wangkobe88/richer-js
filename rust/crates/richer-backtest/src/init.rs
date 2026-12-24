@@ -528,7 +528,7 @@ pub fn engine_load_config_from_backtest(
         strip_sender_address: cfg.strip_sender_address,
         start_time_filter: cfg.start_time_ms,
         end_time_filter: cfg.end_time_ms,
-        max_tick_rows: Some(crate::js_json::JsonValue::Number(cfg.max_tick_rows)),
+        max_tick_rows: Some(cfg.max_tick_rows_raw.clone()),
         experiment_id: experiment_id.or_else(|| cfg.experiment_id.clone()),
     }
 }
@@ -586,23 +586,24 @@ pub fn run_load_pipeline(input: &mut LoadPipelineInput<'_>) -> Result<LoadPipeli
         input.addresses.to_vec(),
         input.experiment_id.map(|s| s.to_string()),
     );
-    let mut ticks_out: Option<EngineLoadOutcome> = None;
-    let mut pdp: usize = 0;
-    let mut grad_out: Option<Vec<GradEvent>> = None;
-    let mut tpa_preload_out: Option<TpaPreloadOutcome> = None;
-    for kind in order {
+    let mut ticks_res: Option<Result<EngineLoadOutcome, TickCacheError>> = None;
+    let mut grad_res: Option<Result<Vec<GradEvent>, TickCacheError>> = None;
+    let mut tpa_res: Option<Result<TpaPreloadOutcome, TickCacheError>> = None;
+    // JS Promise.all maps all groupA tasks immediately: start every active task
+    // even if an earlier one fails; then choose the failure winner by settle order.
+    // Launch order follows deterministic settle/input order (script) for logs.
+    for kind in &order {
         match kind {
             GroupTaskKind::Ticks => {
-                let outcome = load_wss_ticks(
+                let r = load_wss_ticks(
                     input.tick_client,
                     &load_cfg,
                     input.cache_dir,
                     input.logger,
                     input.sleeper,
                     0.0,
-                )?;
-                pdp = outcome.processed_data_points;
-                ticks_out = Some(outcome);
+                );
+                ticks_res = Some(r);
             }
             GroupTaskKind::Graduation => {
                 let cfg = GraduationLoadConfig {
@@ -620,34 +621,64 @@ pub fn run_load_pipeline(input: &mut LoadPipelineInput<'_>) -> Result<LoadPipeli
                     logger: input.logger,
                     sleeper: input.sleeper,
                 };
-                let events = load_graduation_events(
+                let r = load_graduation_events(
                     input.graduation_source,
                     &cfg,
                     input.graduation_trace,
-                )?;
-                grad_out = Some(events);
+                );
+                grad_res = Some(r);
             }
             GroupTaskKind::Tpa => {
-                let port = input.tpa_port.as_deref_mut().ok_or_else(|| {
-                    TickCacheError("TPA 预载失败: TpaGatePort 未注入".to_string())
-                })?;
-                let profiles = input.tpa_profiles.as_deref_mut().ok_or_else(|| {
-                    TickCacheError("TPA 预载失败: TpaProfileSource 未注入".to_string())
-                })?;
-                input.tpa_trace.preload_calls.push(input.addresses.to_vec());
-                let out = port
-                    .preload_token_profiles(input.addresses, profiles)
-                    .map_err(|e| TickCacheError(format!("TPA 预载失败: {}", e)))?;
-                input.tpa_trace.preload_tokens = Some(out.token_count);
-                input.tpa_trace.preload_cache = Some(out.cache_count);
-                tpa_preload_out = Some(out);
+                let r = (|| -> Result<TpaPreloadOutcome, TickCacheError> {
+                    let port = input.tpa_port.as_deref_mut().ok_or_else(|| {
+                        TickCacheError("TPA 预载失败: TpaGatePort 未注入".to_string())
+                    })?;
+                    let profiles = input.tpa_profiles.as_deref_mut().ok_or_else(|| {
+                        TickCacheError("TPA 预载失败: TpaProfileSource 未注入".to_string())
+                    })?;
+                    input.tpa_trace.preload_calls.push(input.addresses.to_vec());
+                    let out = port
+                        .preload_token_profiles(input.addresses, profiles)
+                        .map_err(|e| TickCacheError(format!("TPA 预载失败: {}", e)))?;
+                    input.tpa_trace.preload_tokens = Some(out.token_count);
+                    input.tpa_trace.preload_cache = Some(out.cache_count);
+                    Ok(out)
+                })();
+                tpa_res = Some(r);
             }
         }
     }
-    let mut ticks = ticks_out
-        .ok_or_else(|| TickCacheError("装载管线缺少 ticks 结果".to_string()))?
-        .ticks;
-    let grad_events = grad_out.unwrap_or_default();
+    // Winner selection: first rejection in settle-script order among errored tasks,
+    // else first by active order. Unlisted tasks follow in input order.
+    let mut winner: Option<TickCacheError> = None;
+    for kind in &order {
+        let err = match kind {
+            GroupTaskKind::Ticks => ticks_res.as_ref().and_then(|r| r.as_ref().err().cloned()),
+            GroupTaskKind::Graduation => grad_res.as_ref().and_then(|r| r.as_ref().err().cloned()),
+            GroupTaskKind::Tpa => tpa_res.as_ref().and_then(|r| r.as_ref().err().cloned()),
+        };
+        if let Some(e) = err {
+            winner = Some(e);
+            break;
+        }
+    }
+    if let Some(e) = winner {
+        return Err(e);
+    }
+    let ticks_out = match ticks_res {
+        Some(Ok(o)) => o,
+        _ => return Err(TickCacheError("装载管线缺少 ticks 结果".to_string())),
+    };
+    let pdp = ticks_out.processed_data_points;
+    let mut ticks = ticks_out.ticks;
+    let grad_events = match grad_res {
+        Some(Ok(v)) => v,
+        _ => Vec::new(),
+    };
+    let tpa_preload_out = match tpa_res {
+        Some(Ok(v)) => Some(v),
+        _ => None,
+    };
 
     input.logger.log(
         LogLevel::Info,
@@ -724,6 +755,16 @@ pub fn run_load_pipeline(input: &mut LoadPipelineInput<'_>) -> Result<LoadPipeli
         });
     }
 
+    // TPA: ensure block_time BEFORE building the per-token tick index (JS index
+    // holds shared tick object references mutated in place by ensureTicksBlockTime,
+    // so patched block_time must be visible in out.token_tick_index).
+    let mut tpa_outcome: Option<TpaWalletIndexOutcome> = None;
+    let mut patched = 0usize;
+    if input.tpa_load_active {
+        patched = ensure_ticks_block_time(&mut ticks).map_err(TickCacheError)?;
+        input.tpa_trace.block_time_patched = Some(patched);
+    }
+
     // Per-token tick index (lowercase address, chain order; skip empty).
     let mut idx_map: IndexMap<String, Vec<crate::js_json::JsonValue>> = IndexMap::new();
     for t in &ticks {
@@ -735,12 +776,7 @@ pub fn run_load_pipeline(input: &mut LoadPipelineInput<'_>) -> Result<LoadPipeli
     }
     let token_tick_index: Vec<(String, Vec<crate::js_json::JsonValue>)> = idx_map.into_iter().collect();
 
-    // TPA: ensure block_time before wallet index.
-    let mut tpa_outcome: Option<TpaWalletIndexOutcome> = None;
-    let mut patched = 0usize;
     if input.tpa_load_active {
-        patched = ensure_ticks_block_time(&mut ticks).map_err(TickCacheError)?;
-        input.tpa_trace.block_time_patched = Some(patched);
         let port = input.tpa_port.as_deref_mut().ok_or_else(|| {
             TickCacheError("TPA 钱包索引注入失败: TpaGatePort 未注入".to_string())
         })?;
@@ -815,9 +851,7 @@ pub fn apply_fa_prefilter(
         );
         bundle.pre_filter_ranges.len()
     } else {
-        if bundle.pre_filter_applied {
-            fa.set_pre_filter(None);
-        }
+        fa.set_pre_filter(None);
         logger.log(
             LogLevel::Info,
             experiment_id,

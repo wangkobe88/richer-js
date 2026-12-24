@@ -95,6 +95,9 @@ pub struct BacktestConfig {
     pub frozen_tick_cache: bool,
     pub env_frozen: bool,
     pub max_tick_rows: f64,
+    /// Raw `backtest.maxTickRows` JS value (preserves [] -> 0 / "abc" -> NaN
+    /// truthiness through engine_load_config_from_backtest; N1).
+    pub max_tick_rows_raw: JsonValue,
     pub max_tracked_tokens: JsonValue,
     pub fa_prune_max_age_ms: f64,
     pub fa_prune_interval_ms: f64,
@@ -318,6 +321,10 @@ pub fn parse_backtest_config(
         ));
     }
 
+    let max_tick_rows_raw = match bt.get("maxTickRows") {
+        Some(v) if v.truthy() => v.clone(),
+        _ => JsonValue::Number(1_000_000.0),
+    };
     let max_tick_rows = crate::tick_source::resolve_max_tick_rows(bt.get("maxTickRows"));
     let max_tracked_tokens = match non_nullish(bt.get("maxTrackedTokens")) {
         Some(v) => v.clone(),
@@ -456,6 +463,7 @@ pub fn parse_backtest_config(
         frozen_tick_cache,
         env_frozen,
         max_tick_rows,
+        max_tick_rows_raw,
         max_tracked_tokens,
         fa_prune_max_age_ms,
         fa_prune_interval_ms,

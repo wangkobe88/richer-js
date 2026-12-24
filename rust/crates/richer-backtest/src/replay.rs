@@ -197,7 +197,7 @@ fn tick_to_fa_tick(t: &ReplayTick) -> richer_fa::types::FaTick {
         },
         platform: Some(t.platform.clone()),
         quote_token: t.quote_token.clone(),
-        price_outlier: Some(t.price_outlier),
+        price_outlier: Some(crate::engine_load::tick_price_outlier_truthy(&t.price_outlier)),
         price_accepted: None,
         vt: t.vt,
     }
@@ -844,8 +844,12 @@ impl ReplayEngine {
             Some(config.buy_signal_max_per_token),
             Some(config.buy_signal_cooldown_ticks),
         );
-        if config.pre_filter_enabled && !config.pre_filter_ranges.is_empty() {
-            fa.set_pre_filter(Some(config.pre_filter_ranges.clone()));
+        if config.pre_filter_enabled {
+            if config.pre_filter_ranges.is_empty() {
+                fa.set_pre_filter(None);
+            } else {
+                fa.set_pre_filter(Some(config.pre_filter_ranges.clone()));
+            }
         }
         if config.burst_cooldown.is_some() {
             fa.set_burst_crew_ring_enabled(true);

@@ -388,9 +388,27 @@ fn script_rank(order: Option<&[String]>, id: &str, fallback: usize) -> (usize, u
     }
 }
 
+/// Error propagated through the binary window tree, carrying the originating
+/// leaf id + settle rank so nested double-errors pick the globally earliest
+/// settling leaf (JS `Promise.all` rejection winner, Q-PROMISE-WINNER).
+struct WindowFail {
+    err: TickCacheError,
+    leaf_id: String,
+    rank: (usize, usize),
+}
+
+impl WindowFail {
+    fn at_node(err: TickCacheError, platform: &str, start_ms: f64, end_ms: f64, completion_order: Option<&[String]>, error_seq: &mut usize) -> Self {
+        let id = leaf_id(platform, start_ms, end_ms);
+        let rank = script_rank(completion_order, &id, *error_seq);
+        *error_seq += 1;
+        Self { err, leaf_id: id, rank }
+    }
+}
+
 /// Plan/query the binary-split window tree (JS `loadWindow` shape), recording
 /// leaves in DFS dispatch order. Both siblings are queried; when both error,
-/// the error whose leaf settles first per `completion_order` wins.
+/// the error whose originating leaf settles first per `completion_order` wins.
 fn plan_window_tree(
     source: &mut dyn TokenCreateSource,
     sleeper: &dyn Sleeper,
@@ -400,15 +418,34 @@ fn plan_window_tree(
     leaves: &mut Vec<WindowLeafTrace>,
     completion_order: Option<&[String]>,
     error_seq: &mut usize,
-) -> Result<WindowNode, TickCacheError> {
-    let page = fetch_window_retry(source, sleeper, platform, start_ms, end_ms)?;
+) -> Result<WindowNode, WindowFail> {
+    let page = match fetch_window_retry(source, sleeper, platform, start_ms, end_ms) {
+        Ok(p) => p,
+        Err(e) => {
+            return Err(WindowFail::at_node(
+                e,
+                platform,
+                start_ms,
+                end_ms,
+                completion_order,
+                error_seq,
+            ))
+        }
+    };
     let count = match page.count {
         Some(c) => c,
         None => {
-            return Err(TickCacheError(format!(
-                "wss_events token_create count 形状异常（null）: platform={}",
-                platform
-            )))
+            return Err(WindowFail::at_node(
+                TickCacheError(format!(
+                    "wss_events token_create count 形状异常（null）: platform={}",
+                    platform
+                )),
+                platform,
+                start_ms,
+                end_ms,
+                completion_order,
+                error_seq,
+            ))
         }
     };
     if count == 0.0 {
@@ -416,14 +453,21 @@ fn plan_window_tree(
     }
     if count <= 1000.0 {
         if page.data.len() as f64 != count {
-            return Err(TickCacheError(format!(
-                "窗口 token_create 对账失配（无序页 {} ≠ count {}）: platform={} {}~{}",
-                page.data.len(),
-                js_json::json_number_display(count),
+            return Err(WindowFail::at_node(
+                TickCacheError(format!(
+                    "窗口 token_create 对账失配（无序页 {} ≠ count {}）: platform={} {}~{}",
+                    page.data.len(),
+                    js_json::json_number_display(count),
+                    platform,
+                    iso_of(start_ms),
+                    iso_of(end_ms)
+                )),
                 platform,
-                iso_of(start_ms),
-                iso_of(end_ms)
-            )));
+                start_ms,
+                end_ms,
+                completion_order,
+                error_seq,
+            ));
         }
         let id = leaf_id(platform, start_ms, end_ms);
         let idx = leaves.len();
@@ -438,13 +482,20 @@ fn plan_window_tree(
         return Ok(WindowNode::Leaf(idx));
     }
     if end_ms - start_ms < 1000.0 {
-        return Err(TickCacheError(format!(
-            "窗口二分到 ≤1s 仍 {} 行 > 页上限（数据形状异常，宁拒不漏）: platform={} {}~{}",
-            js_json::json_number_display(count),
+        return Err(WindowFail::at_node(
+            TickCacheError(format!(
+                "窗口二分到 ≤1s 仍 {} 行 > 页上限（数据形状异常，宁拒不漏）: platform={} {}~{}",
+                js_json::json_number_display(count),
+                platform,
+                iso_of(start_ms),
+                iso_of(end_ms)
+            )),
             platform,
-            iso_of(start_ms),
-            iso_of(end_ms)
-        )));
+            start_ms,
+            end_ms,
+            completion_order,
+            error_seq,
+        ));
     }
     let mid = jsnum::floor((start_ms + end_ms) / 2.0);
     let left = plan_window_tree(
@@ -472,13 +523,9 @@ fn plan_window_tree(
         (Err(e), Ok(_)) => Err(e),
         (Ok(_), Err(e)) => Err(e),
         (Err(el), Err(er)) => {
-            let id_l = leaf_id(platform, start_ms, mid);
-            let id_r = leaf_id(platform, mid + 1.0, end_ms);
-            let rank_l = script_rank(completion_order, &id_l, *error_seq);
-            *error_seq += 1;
-            let rank_r = script_rank(completion_order, &id_r, *error_seq);
-            *error_seq += 1;
-            if rank_r < rank_l {
+            // Propagate the error from the leaf whose global completion rank
+            // is earliest (ties: deterministic leaf-id order).
+            if er.rank < el.rank || (er.rank == el.rank && er.leaf_id < el.leaf_id) {
                 Err(er)
             } else {
                 Err(el)
@@ -561,7 +608,8 @@ pub fn build_token_meta_sidecar_traced(
             &mut leaves,
             completion_order,
             &mut error_seq,
-        )?;
+        )
+        .map_err(|f| f.err)?;
         let mut leaf_indices: Vec<usize> = Vec::new();
         collect_leaf_indices(&tree, &mut leaf_indices);
         let mut ordered: Vec<((usize, usize), usize)> = leaf_indices
