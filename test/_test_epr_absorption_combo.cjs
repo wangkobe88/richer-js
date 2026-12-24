@@ -64,16 +64,17 @@ const triple = (r, id) => { const g = rowOf(r, id); return [g.hit, g.activated, 
 
 console.log('A. 版本 / 注册表 / policy');
 check('A1 PT322 / FP178 / SPT8；类型数 27；epr_absorption index 23（HHR 后 EPR 前）；active:false；label 逐字', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT329');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT330');
     assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP181');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
-    assert.strictEqual(R.POINT_TYPES.length, 28);
+    assert.strictEqual(R.POINT_TYPES.length, 29);
     const ids = R.POINT_TYPES.map((t) => t.id);
-    assert.strictEqual(ids.indexOf(ID), 24);
-    assert.strictEqual(ids[23], 'high_hold_retail');
-    assert.strictEqual(ids[25], 'early_pullback_hold_refined');
-    assert.strictEqual(ids[27], 'normal');
-    assert.strictEqual(new Set(ids).size, 28);
+    assert.strictEqual(ids.indexOf(ID), 25);
+    assert.strictEqual(ids[23], 'quiet_hold_low_turnover');
+    assert.strictEqual(ids[24], 'high_hold_retail');
+    assert.strictEqual(ids[26], 'early_pullback_hold_refined');
+    assert.strictEqual(ids[28], 'normal');
+    assert.strictEqual(new Set(ids).size, 29);
     assert.strictEqual(T.active, true);
     assert.strictEqual(T.label, LABEL);
 });

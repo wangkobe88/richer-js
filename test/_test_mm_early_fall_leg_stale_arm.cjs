@@ -49,16 +49,16 @@ const viaPolicy = (tf, extra = {}) => FP.evaluateFactorPreBuy(cleanSnap(), { ...
 console.log('A. 版本 / 注册表 / policy');
 check('A1 版本 FP178 / PT322 / SPT8；类型数 26；模板 6.24；active:false；trigger 18 子句不变', () => {
     assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP181');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT329');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT330');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
-    assert.strictEqual(R.POINT_TYPES.length, 28);
+    assert.strictEqual(R.POINT_TYPES.length, 29);
     assert.strictEqual(T.active, true);
     assert.strictEqual(T.condition, EXPECTED_COND);
     assert.strictEqual(T.condition, R.MM_EARLY_SELLPOINT_CONDITION);
     assert.strictEqual(T.condition.split(' AND ').length, 18);
     assert.ok(!/\bOR\b/.test(T.condition));
     const html = fs.readFileSync(path.join(ROOT, 'src', 'web', 'templates', 'experiment_token_returns.html'), 'utf8');
-    assert.ok(html.includes('experiment_token_returns.js?v=6.26'), '模板须 ?v=6.24');
+    assert.ok(html.includes('experiment_token_returns.js?v=6.27'), '模板须 ?v=6.24');
     assert.ok(!html.includes('experiment_token_returns.js?v=6.23'));
 });
 check('A2 policy = [famous, ARM]（末位追加）；其它 25 类型不激活 ARM；premise 不变', () => {
@@ -166,7 +166,7 @@ check('C3 源码接线锁：版本行 / 常量 / 臂函数 / evalArm / onlyHits 
     assert.ok(fp.includes(`id: '${ARM}'`));
     assert.ok(fp.includes(`MM_EARLY_FALL_LEG_STALE_MIN_SEC, armMmEarlyFallLegStale,`));
     const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-    assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT329';"));
+    assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT330';"));
     assert.ok(rsrc.includes(`factorCheckArmActivate: ['${FAMOUS}', '${ARM}'],`));
     const codeOnly = rsrc.replace(/\/\/.*$/gm, '');
     assert.strictEqual((codeOnly.match(new RegExp(`'${ARM}'`, 'g')) || []).length, 1, '注册表代码仅 policy 1 处');
@@ -249,12 +249,12 @@ check('E1 短名 26 键不变；FA 既有键在场（零新 FA 键）；模板 6
     const js = fs.readFileSync(path.join(ROOT, 'src', 'web', 'static', 'js', 'experiment_token_returns.js'), 'utf8');
     const SHORT_BLOCK = js.slice(js.indexOf('const POINT_TYPE_SHORT = {'), js.indexOf('};', js.indexOf('const POINT_TYPE_SHORT = {')));
     const keys = [...SHORT_BLOCK.matchAll(/^\s*([A-Za-z_][A-Za-z0-9_]*):\s*'/gm)].map((x) => x[1]);
-    assert.strictEqual(keys.length, 28, `短名表 27 键，实得 ${keys.length}`);
+    assert.strictEqual(keys.length, 29, `短名表 29 键，实得 ${keys.length}`);
     assert.deepStrictEqual(keys.sort(), R.POINT_TYPES.map((t) => t.id).sort());
     const faKeys = new FA({}).getFactorKeys();
     assert.ok(faKeys.has(KEY), `FA 既有键 ${KEY} 在场`);
     const html = fs.readFileSync(path.join(ROOT, 'src', 'web', 'templates', 'experiment_token_returns.html'), 'utf8');
-    assert.ok(html.includes('experiment_token_returns.js?v=6.26'));
+    assert.ok(html.includes('experiment_token_returns.js?v=6.27'));
 });
 
 console.log(`\n_test_${'mm_early_fall_leg_stale_arm'}: ${pass} passed, ${fail} failed`);

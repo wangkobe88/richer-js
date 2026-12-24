@@ -56,10 +56,10 @@ const GOOD = {
 // ─────────── A. 注册表 ───────────
 console.log('A. 注册表');
 check('A1 PT322 / FP178 / SPT8；类型数 23（Round0e 追加 2）；block(12) → famous(13) → peakcap(14) → confirm(15)；normal 末位', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT329');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT330');
     assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP181');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
-    assert.strictEqual(R.POINT_TYPES.length, 28);
+    assert.strictEqual(R.POINT_TYPES.length, 29);
     const ids = R.POINT_TYPES.map((t) => t.id);
     assert.strictEqual(ids[13], BLOCK_ID);
     assert.strictEqual(ids[14], ID);
@@ -68,11 +68,12 @@ check('A1 PT322 / FP178 / SPT8；类型数 23（Round0e 追加 2）；block(12) 
     assert.strictEqual(ids[17], 'mm_early_absorption_rebound');
     assert.strictEqual(ids[18], 'mm_early_sellpoint');
     assert.strictEqual(ids[19], 'mm_early_confirm');
-    assert.strictEqual(ids[27], 'normal');
-    assert.strictEqual(new Set(ids).size, 28);
-    assert.strictEqual(ids.indexOf('high_hold_retail'), 23);
-    assert.strictEqual(ids.indexOf('epr_absorption'), 24);
-    assert.strictEqual(ids.indexOf('early_pullback_hold_refined'), 25);
+    assert.strictEqual(ids[28], 'normal');
+    assert.strictEqual(new Set(ids).size, 29);
+    assert.strictEqual(ids.indexOf('quiet_hold_low_turnover'), 23);
+    assert.strictEqual(ids.indexOf('high_hold_retail'), 24);
+    assert.strictEqual(ids.indexOf('epr_absorption'), 25);
+    assert.strictEqual(ids.indexOf('early_pullback_hold_refined'), 26);
 });
 check('A2 active:false / label 逐字 / policy 空 FP 臂 / premise 复制 mm_early_sellpoint_block（3s regular confirmGate:false）', () => {
     assert.strictEqual(T.active, false);
@@ -214,7 +215,7 @@ const ACTIVE_CONTROL = tableFrom([...BASE_ACTIVE_IDS, BLOCK_ID]);
 const ACTIVE_FAMOUS = tableFrom([...BASE_ACTIVE_IDS, ID]);
 check('E1 两臂 23 键写全；control/famous 仅差 block/famous 两键（mm_early_confirm 均 false）；组装买腿 9/9，control P28 启用/P35 禁用、famous P35 启用/P28 禁用', () => {
     for (const [name, tbl] of [['control', ACTIVE_CONTROL], ['famous', ACTIVE_FAMOUS]]) {
-        assert.strictEqual(Object.keys(tbl).length, 28, `${name} 须 27 键`);
+        assert.strictEqual(Object.keys(tbl).length, 29, `${name} 须 29 键`);
         assert.deepStrictEqual(Object.keys(tbl).sort(), R.POINT_TYPES.map((t) => t.id).sort());
         assert.strictEqual(tbl.normal, true);
         assert.strictEqual(tbl.mm_early_confirm, false);
@@ -236,8 +237,8 @@ check('E2 分类阶梯：GOOD 帧 control→mm_early_sellpoint_block；famous→
     const rFam = R.classifyPointType(GOOD, ACTIVE_FAMOUS);
     assert.strictEqual(rCtl.type, BLOCK_ID);
     assert.strictEqual(rFam.type, ID);
-    assert.strictEqual(rCtl.version, 'PT329');
-    assert.strictEqual(rFam.version, 'PT329');
+    assert.strictEqual(rCtl.version, 'PT330');
+    assert.strictEqual(rFam.version, 'PT330');
     assert.deepStrictEqual(rFam.policy, EMPTY_POLICY);
     const over = { ...GOOD, recentFamousSellBnb: 0.8462 };
     assert.strictEqual(R.classifyPointType(over, ACTIVE_CONTROL).type, BLOCK_ID, 'control 块无 famous 过滤（留给其它路径）');
@@ -256,11 +257,11 @@ check('F1 POINT_TYPE_SHORT[famous] = 卖点派发（≤4 全角宽、无拉丁�
     const SHORT_BLOCK = js.slice(js.indexOf('const POINT_TYPE_SHORT = {'), js.indexOf('};', js.indexOf('const POINT_TYPE_SHORT = {')));
     const keys = [...SHORT_BLOCK.matchAll(/^\s*([A-Za-z_][A-Za-z0-9_]*):\s*'/gm)].map((x) => x[1]);
     const names = [...SHORT_BLOCK.matchAll(/^\s*[A-Za-z_][A-Za-z0-9_]*:\s*'([^']+)'/gm)].map((x) => x[1]);
-    assert.strictEqual(keys.length, 28, `短名表 27 键，实得 ${keys.length}`);
+    assert.strictEqual(keys.length, 29, `短名表 29 键，实得 ${keys.length}`);
     assert.deepStrictEqual(keys.sort(), R.POINT_TYPES.map((t) => t.id).sort());
     assert.strictEqual(new Set(names).size, names.length, '短名唯一');
     const html = fs.readFileSync(path.join(ROOT, 'src', 'web', 'templates', 'experiment_token_returns.html'), 'utf8');
-    assert.ok(html.includes('experiment_token_returns.js?v=6.26'), '模板须 ?v=6.21');
+    assert.ok(html.includes('experiment_token_returns.js?v=6.27'), '模板须 ?v=6.21');
     assert.ok(!html.includes('experiment_token_returns.js?v=6.19'));
 });
 

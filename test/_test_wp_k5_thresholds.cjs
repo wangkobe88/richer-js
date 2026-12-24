@@ -13,9 +13,9 @@ const rows = () => FP.evaluateFactorPreBuy(clean(), {}).gates;
 const lineOf = (id) => (rows().find((g) => g.id === id) || {}).line || '';
 
 console.log('A. 版本与常量');
-check('版本 FP181 / PT329 不变；14 常量精确值', () => {
+check('版本 FP181 / PT330 不变；14 常量精确值', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP181');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT329');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT330');
   assert.strictEqual(FP.MM_REG_ACT15S_OVERHEATED_MIN_BNB, 8.0);
   assert.strictEqual(FP.MM_REG_BLK_NET_BUY_WEAK_MAX_PCT, 45);
   assert.strictEqual(FP.MM_NOTORIOUS_MIN_SUPPLY_PCT, 10);

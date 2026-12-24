@@ -1331,7 +1331,7 @@ function armMmHolderRecent4Weak(tf) {
 //   「top2BundleClusterHoldCircPct 也落一个门试试，不过当前的准入判定条件改了，它的阈值是不是也要动？这个因子
 //   控的是整体涨幅就是几个大捆绑拉上来的那种，散户活跃度不太够，你也可以通过 famous 参与豁免一下」）──
 //   判据 = FA 既有键 top2BundleClusterHoldCircPct <= 12（A1 K5 FP181：32.3→12）∧ famousLifetimeBuyBnb < 1.0（前两大捆绑簇持仓占流通
-//   占比 ≤32.3% 且 famous 买入额 < 1.0 BNB → 拒；famous 高热（famousLifetimeBuyBnb >= 1.0 BNB）即豁免不拦）。
+//   占比 ≤12% 且 famous 买入额 < 1.0 BNB → 拒；famous 高热（famousLifetimeBuyBnb >= 1.0 BNB）即豁免不拦）。
 //   语义：top2 捆绑簇持仓占比过低 = 前期拉升靠少数大捆绑买完就走、筹码落散户手里、承接力度不够 → 追高易亏；
 //   famous 高热（famous 买入额 ≥1.0 BNB）则说明有人气/真实承接 → 豁免（同 high_hold_gap90 的高热 famous 口径）。
 //   阈值：T421 四线收紧（actTotalBnb>=2.5 / actTradesPerSec>=2.5 / chg30Pct>=10 / athVsLaunchPct<=300）后
@@ -1641,7 +1641,7 @@ function armHighHoldChg60Band(tf) {
 // ── T317 续九 高点站住臂·近 180s 均价升水过高臂（FP90 / PT179，2026-12-16 用户「上涨后站住，也同样希望买入到一个
 //    合适的价位，性价比够好，可以看一下，买入点距离最高点，或者平均价格的距离，我认为相对价格还是要低一些的」）──
 //   high_hold_mean180_premium：priceVsMean180Pct > 25 → 拒（A1 K5 FP181：12→25；买点价较近 180 秒可靠成交均笔价的升水 >25%）。
-//   机制：站在高位的票，买点若比近 180 秒的平均成交价还贵 12% 以上，等于在站住横盘之后的再脉冲顶端追进去
+//   机制：站在高位的票，买点若比近 180 秒的平均成交价还贵 25% 以上，等于在站住横盘之后的再脉冲顶端追进去
 //   （与 T317 续八 chg60Pct 倒 U 带同源：急拉后买点赔率差）；买点在近 180s 均笔价附近或下方才是「相对便宜的站住」。
 //   键 priceVsMean180Pct 为 FA 新键（T317 续九：_relPriceTrend 在 (now-180s, now] 可靠价简单均值 mean180 →
 //   (currentPriceBnb/mean180−1)×100；与 relTrades180s 同窗，缺证据 null fail-closed）。
@@ -2050,7 +2050,7 @@ function armMmEarlySameWalletRoundtrip(tf) {
 // 把价顶到 +241% launch 高位；fire 后 2s 见顶回落，profitLockExit fire 口径 −28.08%（实盘 −34.72%）。
 // 用户看信号页「买入前有一个块非常大，明显是不对的——不是 1 个 BNB 出头，是 2.6 个，立一个 2 为阈值的门，
 // 或者更高」。
-// ⚠数据反证（先查现有臂未照搬）：直接把 regular 的 mm_big_block_buy（maxBlockBuyBnb>=1.35）加到 organic
+// ⚠数据反证（先查现有臂未照搬）：直接把 regular 的 mm_big_block_buy（maxBlockBuyBnb>=1.35，当时阈值；A1 K5 FP181 后 2.6）加到 organic
 //   五窗 120 回合命中 56/120、46.4% 胜 / +2.3198B / ROI +20.7% vs 留集 16.08%（拦了伤 −2.16pt）；mm_double_giant_block
 //   / mm_recent_block_rise / mm_early_high_ath / mm_reg_act15s_overheated / mm_early_holders_crowded 命中组均净正；
 //   regular 全臂拿过来 118/120 全拦（留集 ROI 9.05%）——早买 organic 帧上「大块」是开盘主升浪常态。
@@ -2387,7 +2387,7 @@ function armHmctHoldersExDustLow(tf) {
 
 // ── P-20261223-1340-hhr-price-vs-mean180-low high_hold_retail 显式激活臂 hhr_price_vs_mean180_low（FP178 / PT326）──
 //    判据 = finite priceVsMean180Pct <= 1.56（买点价较近 180 秒可靠成交均笔价升水 <=1.56% = 上涨腿动能耗尽、
-//    高点站住实为均笔价附近横盘派发；与既有高端臂 high_hold_mean180_premium >12% 互补，定义健康溢价带 [1.56%,12%]）。
+//    高点站住实为均笔价附近横盘派发；与既有高端臂 high_hold_mean180_premium >25% 互补，定义健康溢价带 [1.56%,25%]）。
 //    FA 既有键 priceVsMean180Pct（fire 因子表透传零取数；无可靠价/180s 均价=null fail-open 不命中）；
 //    单因子单阈值、无 OR；门语义拒绝、触发帧当场拒。
 //    显式激活臂（ACTIVATION_ONLY_ARM_CODES 首位，与 GATE_ARM_CODES 首位同位；不进常规臂链）；
@@ -3412,7 +3412,7 @@ function buildFactorGates(parts) {
     g.push({
       id: 'hhr_price_vs_mean180_low', label: '点位形态·买点贴180秒均笔价无溢价动能',
       value: `较180s均笔价${num !== null ? ` ${num}%` : ' —'}`,
-      line: `priceVsMean180Pct <= ${HHR_PRICE_VS_MEAN180_LOW_MAX_PCT}（买点价较近180秒可靠成交均笔价升水 <=1.56%=上涨动能耗尽、均笔价附近横盘派发；与现有 high_hold_mean180_premium >12% 高端互补；无180s均价/null/缺键 fail-open——激活=policy factorCheckArmActivate，仅 high_hold_retail）`,
+      line: `priceVsMean180Pct <= ${HHR_PRICE_VS_MEAN180_LOW_MAX_PCT}（买点价较近180秒可靠成交均笔价升水 <=1.56%=上涨动能耗尽、均笔价附近横盘派发；与现有 high_hold_mean180_premium >${HIGH_HOLD_PRICE_VS_MEAN180_MAX_PCT}% 高端互补；无180s均价/null/缺键 fail-open——激活=policy factorCheckArmActivate，仅 high_hold_retail）`,
       hit,
     });
   }
@@ -4579,7 +4579,7 @@ function buildFactorGates(parts) {
     g.push({
       id: 'mm_early_huge_block_buy', label: '点位形态·早买巨块买单拉盘',
       value: `最大单块买额${hasEh ? ` ${eh.maxBlockBuyBnb}B` : ' —'}｜块成交额中位${hasEhMed ? ` ${eh.blockLiquidityMedBnb}B` : ' —'}｜块成交额CV${hasEhCv ? ` ${eh.blockLiquidityCv}` : ' —'}${eh && eh.exempt ? '（形态豁免·整体大额块）' : ''}`,
-      line: `maxBlockBuyBnb >= ${MM_EARLY_HUGE_BLOCK_BUY_MIN_BNB}B（全史单个区块买入总额最大值 ≥2.42 BNB——一个块的大买单把价格顶上去、买点接在巨块顶部；阈值取数据空档 2.3862~2.6247 内、高于普通做市币 mm_big_block_buy 线 1.35（organic 帧上 1.35 命中组 ROI +20.7% 为反证）；**形态豁免**：blockLiquidityMedBnb >= ${MM_EARLY_HUGE_BLOCK_BUY_EXEMPT.minBlockLiquidityMedBnb} ∧ blockLiquidityCv <= ${MM_EARLY_HUGE_BLOCK_BUY_EXEMPT.maxBlockLiquidityCv} = 整体买入块基本都是大额（全块大额均匀）→ 不拦；cv/med 缺键豁免不成立照拦；键缺席/null/非有限数 fail-open——激活=policy factorCheckArmActivate）`,
+      line: `maxBlockBuyBnb >= ${MM_EARLY_HUGE_BLOCK_BUY_MIN_BNB}B（全史单个区块买入总额最大值 ≥2.42 BNB——一个块的大买单把价格顶上去、买点接在巨块顶部；阈值取数据空档 2.3862~2.6247 内、高于当时普通做市币 mm_big_block_buy 线 1.35（A1 K5 FP181 后 2.6；organic 帧上 1.35 命中组 ROI +20.7% 为反证）；**形态豁免**：blockLiquidityMedBnb >= ${MM_EARLY_HUGE_BLOCK_BUY_EXEMPT.minBlockLiquidityMedBnb} ∧ blockLiquidityCv <= ${MM_EARLY_HUGE_BLOCK_BUY_EXEMPT.maxBlockLiquidityCv} = 整体买入块基本都是大额（全块大额均匀）→ 不拦；cv/med 缺键豁免不成立照拦；键缺席/null/非有限数 fail-open——激活=policy factorCheckArmActivate）`,
       hit: !!(eh && eh.hit),
     });
   }
