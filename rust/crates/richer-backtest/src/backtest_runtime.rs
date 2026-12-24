@@ -6,6 +6,10 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+use richer_core::sell_debounce::{
+    resolve_sell_leg_debounce, sell_debounce_bypass_trace, sell_debounce_fire_trace, FireInfo,
+};
+use richer_core::sell_confirm_debouncer::SellLegOpts;
 use richer_engine::factor_adapter::adapter_for_frame;
 use richer_engine::ledger::sell_card_sizing;
 use richer_engine::token_pool::PoolToken;
@@ -32,7 +36,7 @@ use crate::prebuy::{
 };
 use crate::pure::{mem_pull_ticks_from_index, MemPullResult, StopLossKind, stop_loss_hit};
 use crate::replay::{
-    ForceSellOutcome, ForceSellRequest, HardExitKind, LoopRuntime, PremiseConfirmGate,
+    ForceSellOutcome, ForceSellRequest, HardExitKind, LoopFa, LoopRuntime, PremiseConfirmGate,
     PremiseVerdict, ReplayCtx, ReplayState,
 };
 use crate::engine_load::ReplayTick;
@@ -45,11 +49,20 @@ use richer_engine::r#abstract::lifecycle::{
 };
 use richer_engine::r#abstract::signals::TradeOutcome;
 use richer_engine::r#abstract::hard_exit::{
-    first_block_exit_strategy, stop_loss_price_strategy, stop_loss_time_strategy,
+    first_block_exit_strategy, is_stall_sell_leg, stop_loss_price_strategy, stop_loss_time_strategy,
 };
 use richer_fa::types::FactorMap;
 use richer_analysis::buy_point::service::{BuyPointCheckService, PullTicks, ServiceDeps as BpDeps};
 use richer_analysis::cheat_service::{CheatCheckService, ServiceDeps as CheatDeps};
+use richer_analysis::engine_contract::stall_trigger_context;
+use richer_engine::r#abstract::sell_gate_wrapper::{sell_debounce_type_key, SellGateWrapper};
+use richer_engine::r#abstract::hard_exit::{
+    burst_cooldown_strategy, first_block_exit_hit, no_buy_exit_hit, no_buy_exit_strategy,
+    post_fill_rt_wave_exit_hit, post_fill_rt_wave_exit_strategy, post_fill_wash_exit_hit,
+    post_fill_wash_exit_strategy, slam_no_cover_exit_hit, slam_no_cover_exit_strategy,
+    HardExitView,
+};
+use richer_engine::r#abstract::lifecycle::factor_map_to_jsval;
 use richer_engine::r#abstract::gate_orchestrator::FactorChecksPreBuyJudge;
 
 struct CtxClock<'a> {
@@ -59,6 +72,51 @@ struct CtxClock<'a> {
 impl richer_engine::traits::Clock for CtxClock<'_> {
     fn now_ms(&self) -> f64 {
         self.clock.now_ms(self.site).map(|v| v as f64).unwrap_or(0.0)
+    }
+}
+
+fn ordered_map_to_js(m: &OrderedMap) -> JsVal {
+    JsVal::object_from(m.entries().to_vec())
+}
+
+fn extract_sell_gate(fsf: &JsVal) -> Option<(Value, Value)> {
+    let gl = fsf.prop("gateLayer");
+    if !gl.js_truthy() {
+        return None;
+    }
+    let pt = fsf.prop("pointType");
+    Some((jsval_to_json(&pt), jsval_to_json(&gl)))
+}
+
+struct RuntimeHardView<'a> {
+    fa: &'a mut dyn LoopFa,
+    _state: &'a ReplayState,
+}
+impl HardExitView for RuntimeHardView<'_> {
+    fn first_block_buyer_exit(&self, token: &str) -> Option<richer_fa::types::FirstBlockExit> {
+        self.fa.get_first_block_buyer_exit(token)
+    }
+    fn clear_first_block_buyer_exit(&mut self, token: &str) {
+        self.fa.clear_first_block_buyer_exit(token);
+    }
+    fn entry_premise(&self, _token: &str) -> Option<richer_fa::types::EntryPremise> {
+        None
+    }
+    fn post_fill_buy_stats(&self, token: &str) -> Option<richer_fa::types::PostFillBuyStats> {
+        self.fa.get_post_fill_buy_stats(token, "default", 0.0)
+    }
+    fn post_fill_wash_stats(&self, token: &str) -> Option<richer_fa::types::PostFillWashStats> {
+        self.fa.get_post_fill_wash_stats(token, "default", 0.0)
+    }
+    fn post_fill_rt_wave_stats(
+        &self,
+        token: &str,
+        now_ms: Option<f64>,
+    ) -> Option<richer_fa::types::PostFillRtWaveStats> {
+        self.fa.get_post_fill_rt_wave_stats(token, "default", now_ms.unwrap_or(0.0))
+    }
+    fn slam_no_cover_exit(&self, token: &str, now_ms: f64) -> Option<richer_fa::types::SlamHit> {
+        self.fa.get_slam_no_cover_exit(token, now_ms)
     }
 }
 
@@ -86,6 +144,10 @@ pub struct RuntimeInit {
     pub stop_loss: ParsedStopLoss,
     pub sell_hard_exits_enabled: bool,
     pub burst_cooldown: bool,
+    pub burst_cooldown_config: Option<richer_core::fa_shared_constants::BurstCooldownConfig>,
+    pub stalled_sell_leg_scan_enabled: bool,
+    pub stalled_scan_after_sec: f64,
+    pub max_sell_debounce_ms: f64,
     pub premise_enabled: bool,
     pub cum_loss_lock_pct: Option<f64>,
     pub strategy_engine: StrategyEngine,
@@ -134,6 +196,10 @@ impl RuntimeInit {
             stop_loss: base.stop_loss.clone(),
             sell_hard_exits_enabled: base.sell_hard_exits_enabled,
             burst_cooldown: bundle.burst_cooldown.is_some(),
+            burst_cooldown_config: bundle.burst_cooldown.clone(),
+            stalled_sell_leg_scan_enabled: bundle.stalled_sell_leg_scan_enabled,
+            stalled_scan_after_sec: bundle.stalled_scan_after_sec,
+            max_sell_debounce_ms: bundle.max_sell_debounce_ms,
             premise_enabled: bundle.premise_enabled,
             cum_loss_lock_pct: bundle.cum_loss_lock_pct,
             strategy_engine: clone_strategy_engine(&bundle.strategy_engine)?,
@@ -263,6 +329,9 @@ pub struct BacktestRuntime {
     pub cards_enabled: bool,
     pub per_card_bnb: f64,
     gate_services: Option<AnalysisGateServices>,
+    fsf: SellGateWrapper,
+    sell_active_js: JsVal,
+    sell_policy_js: JsVal,
     pull_index: Arc<Mutex<Vec<(String, Vec<JsonValue>)>>>,
     pull_ready: bool,
     trigger_counts: HashMap<String, HashMap<String, u64>>,
@@ -293,6 +362,23 @@ impl BacktestRuntime {
             clock.clone(),
             ids.clone(),
         )?;
+        let sell_active_js = ordered_map_to_js(&init.sell_point_type_active_by_id);
+        let sell_policy_js = init
+            .sell_point_type_policy_by_id
+            .as_ref()
+            .map(ordered_map_to_js)
+            .unwrap_or(JsVal::Null);
+        let mut fsf = SellGateWrapper::new();
+        let raw_cfg_js = init
+            .factor_sell_filter
+            .as_ref()
+            .map(JsVal::from_json_value);
+        let fsf_logs = fsf
+            .init(raw_cfg_js.as_ref(), &init.experiment_id, &sell_policy_js)
+            .map_err(|e| format!("因子卖出过滤配置非法: {}", e.message))?;
+        let mut init = init;
+        init.factor_sell_filter = None;
+        let _ = fsf_logs;
         let pull_index = Arc::new(Mutex::new(Vec::new()));
         let gate_services = if init.signal_gate_real
             && init.unified_gate_layer
@@ -310,6 +396,9 @@ impl BacktestRuntime {
             cards_enabled,
             per_card_bnb,
             gate_services,
+            fsf,
+            sell_active_js,
+            sell_policy_js,
             pull_index,
             pull_ready: false,
             trigger_counts: HashMap::new(),
@@ -976,6 +1065,303 @@ impl BacktestRuntime {
         Ok(())
     }
 
+    // ── T6 sell path helpers ──
+
+    #[allow(clippy::too_many_arguments)]
+    fn fsf_eval(
+        &mut self,
+        token: &PoolToken,
+        strategy_js: &JsVal,
+        factors: &FactorMap,
+        now_ts: f64,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
+    ) -> JsVal {
+        let token_js = pool_token_to_jsval(token);
+        let factors_js = factor_map_to_jsval(factors);
+        let detection = matches!(strategy_js.prop("sellKind"), JsVal::String(ref s) if s == "detection");
+        if !self.fsf.cfg_present() && !detection {
+            return JsVal::object_pairs([
+                ("blocked", JsVal::Bool(false)),
+                ("rule", JsVal::Null),
+                ("info", JsVal::Null),
+            ]);
+        }
+        let outcome = self.fsf.evaluate(
+            Some(&self.sell_active_js),
+            Some(&self.sell_policy_js),
+            &token_js,
+            strategy_js,
+            &factors_js,
+            now_ts,
+            &self.init.experiment_id,
+        );
+        for l in &outcome.logs {
+            ctx.logger.log(
+                LogLevel::Info,
+                Some(&self.init.experiment_id),
+                "SellEval",
+                l,
+            );
+        }
+        if let Some(_persisted) = &outcome.persisted {
+            let fallback = now_ts;
+            let now_js = JsVal::Number(now_ts);
+            let shape = SellGateWrapper::blocked_signal_shape(
+                &JsVal::String(self.init.experiment_id.clone()),
+                &token_js,
+                strategy_js,
+                &factors_js,
+                &outcome.result,
+                &now_js,
+                fallback,
+            );
+            let mut meta = Map::new();
+            for (k, v) in &shape.metadata {
+                if matches!(v, JsVal::Undefined) {
+                    continue;
+                }
+                meta.insert(k.clone(), jsval_to_json(v));
+            }
+            let row = build_signal_row(
+                &*self.ids,
+                &self.init.experiment_id,
+                &token.token,
+                token.symbol.as_deref().unwrap_or_default(),
+                "SELL",
+                "sell",
+                0.0,
+                &shape.reason,
+                Value::Object(meta),
+                shape.created_at_ms,
+            );
+            match row {
+                Ok(r) => ctx.sink.direct_signal_insert(r),
+                Err(e) => {
+                    ctx.logger.log(
+                        LogLevel::Warn,
+                        Some(&self.init.experiment_id),
+                        "SellEval",
+                        &format!("因子卖出过滤拦截行构造失败（已吞）: {}", e),
+                    );
+                }
+            }
+        }
+        let _ = state;
+        outcome.result
+    }
+
+    fn start_sell_leg_cooldown(
+        &self,
+        token: &PoolToken,
+        strategy_js: &JsVal,
+        now_ms: f64,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
+    ) {
+        let cd = strategy_js.prop("cooldownSec");
+        if matches!(cd, JsVal::Null | JsVal::Undefined) {
+            return;
+        }
+        if let JsVal::String(id) = strategy_js.prop("id") {
+            let clk = CtxClock { clock: &*ctx.clock, site: ClockSite::TokenPoolScanNow };
+            state.token_pool.touch_strategy_cooldown(
+                &token.token,
+                Some(&token.chain),
+                &id,
+                Some(now_ms),
+                &clk,
+            );
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn evaluate_sell_path_at(
+        &mut self,
+        token_address: &str,
+        factors: &FactorMap,
+        now_ts: f64,
+        tick: Option<&ReplayTick>,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
+    ) -> TradeOutcome {
+        let Some(token) = state.get_pool_token(token_address, Some("bsc")).cloned() else {
+            return TradeOutcome::fail("非持有状态");
+        };
+        if token.status != "bought" {
+            return TradeOutcome::fail("非持有状态");
+        }
+        if state.selling_tokens.contains(token_address) {
+            return TradeOutcome::fail("卖出执行中");
+        }
+        let factor_results = adapter_for_frame(factors);
+        let token_js = pool_token_to_jsval(&token);
+        let strategy: Strategy = match self.init.strategy_engine.evaluate(
+            &factor_results,
+            now_ts,
+            Some(&token_js),
+            Some("sell"),
+            None,
+        ) {
+            Ok(Some(s)) => s.clone(),
+            Ok(None) => {
+                ctx.sell_confirm_debouncer.clear(token_address);
+                return TradeOutcome::fail("无触发卖出策略");
+            }
+            Err(e) => {
+                let msg = format!("卖出策略评估失败: {}", e.message());
+                ctx.logger.log(
+                    LogLevel::Error,
+                    Some(&self.init.experiment_id),
+                    "SellEval",
+                    &msg,
+                );
+                return TradeOutcome::fail(msg);
+            }
+        };
+        let leg_value = strategy.to_fixture_json();
+        let leg_js = JsVal::from_json_value(&leg_value);
+        let fsf = self.fsf_eval(&token, &leg_js, factors, now_ts, ctx, state);
+        if matches!(fsf.prop("blocked"), JsVal::Bool(true)) {
+            ctx.sell_confirm_debouncer.clear(token_address);
+            self.start_sell_leg_cooldown(&token, &leg_js, now_ts, ctx, state);
+            let rule = match fsf.prop("rule") {
+                JsVal::String(s) => s,
+                _ => String::new(),
+            };
+            return TradeOutcome::fail(format!("因子卖出过滤拦截（{}）", rule));
+        }
+        let factors_js = factor_map_to_jsval(factors);
+        let type_key = sell_debounce_type_key(
+            Some(&factors_js),
+            Some(&fsf),
+            Some(&leg_js),
+            Some(&self.sell_active_js),
+        );
+        let sd = match resolve_sell_leg_debounce(Some(&leg_value), type_key.as_deref()) {
+            Ok(sd) => sd,
+            Err(e) => {
+                let msg = format!("卖出腿去抖配置非法: {}", e);
+                ctx.logger.log(
+                    LogLevel::Error,
+                    Some(&self.init.experiment_id),
+                    "SellEval",
+                    &msg,
+                );
+                return TradeOutcome::fail(msg);
+            }
+        };
+        let gate_layers = extract_sell_gate(&fsf);
+        if sd.immediate {
+            ctx.sell_confirm_debouncer.clear(token_address);
+            let trace = serde_json::to_value(sell_debounce_bypass_trace()).unwrap_or(Value::Null);
+            return self.emit_sell_signal_inner(
+                &token,
+                &leg_value,
+                Some(&strategy),
+                factors,
+                now_ts,
+                tick,
+                gate_layers.as_ref().map(|(p, g)| (p, g)),
+                Some(trace),
+                ctx,
+                state,
+            );
+        }
+        let params = match &sd.params {
+            Some(p) => p,
+            None => return TradeOutcome::fail("卖出确认去抖中"),
+        };
+        let opts = SellLegOpts::from_f64s(
+            Some(params.debounce_ms),
+            Some(params.min_ticks),
+            Some(params.max_wait_ms),
+            sd.type_key.as_deref(),
+        );
+        let tick_val = tick.map(|t| t.to_json());
+        if let Ok(events) = ctx
+            .sell_confirm_debouncer
+            .touch_virtual(token_address, tick_val.as_ref(), Some(&opts))
+        {
+            for ev in events {
+                let info = ev.info.clone();
+                let fire_ts = ev.fire_ts.to_number();
+                let _ = self.reconfirm_and_sell_at(
+                    token_address,
+                    fire_ts,
+                    info.as_ref(),
+                    ctx,
+                    state,
+                );
+            }
+        }
+        TradeOutcome::fail("卖出确认去抖中")
+    }
+
+    fn reconfirm_and_sell_at(
+        &mut self,
+        token_address: &str,
+        now_ts: f64,
+        fire_info: Option<&FireInfo>,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
+    ) -> TradeOutcome {
+        let Some(token) = state.get_pool_token(token_address, Some("bsc")).cloned() else {
+            return TradeOutcome::fail("非持有状态");
+        };
+        if token.status != "bought" {
+            return TradeOutcome::fail("非持有状态");
+        }
+        if state.selling_tokens.contains(token_address) {
+            return TradeOutcome::fail("卖出执行中");
+        }
+        let Some(factors) = ctx.fa.build_factor_map(token_address, now_ts) else {
+            return TradeOutcome::fail("无有效因子");
+        };
+        let factor_results = adapter_for_frame(&factors);
+        let token_js = pool_token_to_jsval(&token);
+        let strategy: Strategy = match self.init.strategy_engine.evaluate(
+            &factor_results,
+            now_ts,
+            Some(&token_js),
+            Some("sell"),
+            None,
+        ) {
+            Ok(Some(s)) => s.clone(),
+            Ok(None) => return TradeOutcome::fail("条件恢复，不卖"),
+            Err(e) => {
+                return TradeOutcome::fail(format!("卖出策略评估失败: {}", e.message()));
+            }
+        };
+        let leg_value = strategy.to_fixture_json();
+        let leg_js = JsVal::from_json_value(&leg_value);
+        let fsf = self.fsf_eval(&token, &leg_js, &factors, now_ts, ctx, state);
+        if matches!(fsf.prop("blocked"), JsVal::Bool(true)) {
+            self.start_sell_leg_cooldown(&token, &leg_js, now_ts, ctx, state);
+            let rule = match fsf.prop("rule") {
+                JsVal::String(s) => s,
+                _ => String::new(),
+            };
+            return TradeOutcome::fail(format!("因子卖出过滤拦截（{}）", rule));
+        }
+        let trace = fire_info.map(|info| {
+            serde_json::to_value(sell_debounce_fire_trace(info, now_ts)).unwrap_or(Value::Null)
+        });
+        let gate_layers = extract_sell_gate(&fsf);
+        self.emit_sell_signal_inner(
+            &token,
+            &leg_value,
+            Some(&strategy),
+            &factors,
+            now_ts,
+            None,
+            gate_layers.as_ref().map(|(p, g)| (p, g)),
+            trace,
+            ctx,
+            state,
+        )
+    }
+
     // ── sell signal / execution core (T6 base + T7 rows) ──
 
     #[allow(clippy::too_many_arguments)]
@@ -1057,6 +1443,7 @@ impl BacktestRuntime {
 
         let factors_val = factor_results_to_jsval(&adapter_for_frame(factors));
         let trend_factors = build_factor_values_for_time_series(&factors_val);
+        let strategy_js = JsVal::from_json_value(strategy_val);
         let mut metadata = Map::new();
         metadata.insert("price".into(), Value::from(latest_price));
         metadata.insert("strategyId".into(), strat_id.clone());
@@ -1074,6 +1461,11 @@ impl BacktestRuntime {
             hold_duration.map(Value::from).unwrap_or(Value::Null),
         );
         metadata.insert("trendFactors".into(), trend_factors);
+        if is_stall_sell_leg(Some(&strategy_js)) {
+            if let Some(sc) = stall_trigger_context(Some(&factors_val), Some(&strategy_js)) {
+                metadata.insert("stallClose".into(), jsval_to_json(&sc));
+            }
+        }
         if let Some((pt, gl)) = sell_gate_layers {
             metadata.insert("sellPointType".into(), pt.clone());
             metadata.insert("sellGateLayer".into(), gl.clone());
@@ -1558,8 +1950,8 @@ impl LoopRuntime for BacktestRuntime {
         kind: HardExitKind,
         token_address: &str,
         factors: &FactorMap,
-        _tick_ts: f64,
-        _tick_now: f64,
+        tick_ts: f64,
+        tick_now: f64,
         ctx: &mut ReplayCtx,
         state: &mut ReplayState,
     ) -> bool {
@@ -1571,21 +1963,53 @@ impl LoopRuntime for BacktestRuntime {
                 let cfg = self.init.stop_loss.hit_config();
                 let profit = factor_field_number(factors, "profitPercent");
                 let real_hold = factor_field_number(factors, "realHoldDuration");
-                if stop_loss_hit(&cfg, profit, real_hold).is_some() {
-                    return true;
-                }
-                false
-            }
-            HardExitKind::FirstBlock => {
-                if !self.init.sell_hard_exits_enabled {
-                    return false;
-                }
-                let _ = ctx.fa.get_first_block_buyer_exit(token_address);
-                false
+                stop_loss_hit(&cfg, profit, real_hold).is_some()
             }
             _ => {
-                let _ = state;
-                false
+                let f_js = factor_map_to_jsval(factors);
+                let mut view = RuntimeHardView { fa: ctx.fa, _state: state };
+                let f_opt = Some(&f_js);
+                match kind {
+                    HardExitKind::FirstBlock => first_block_exit_hit(
+                        &mut view,
+                        token_address,
+                        f_opt,
+                        self.init.sell_hard_exits_enabled,
+                    )
+                    .is_some(),
+                    HardExitKind::NoBuy => no_buy_exit_hit(
+                        &view,
+                        token_address,
+                        f_opt,
+                        tick_ts,
+                        self.init.sell_hard_exits_enabled,
+                    )
+                    .is_some(),
+                    HardExitKind::SlamNoCover => slam_no_cover_exit_hit(
+                        &view,
+                        token_address,
+                        f_opt,
+                        tick_ts,
+                        self.init.sell_hard_exits_enabled,
+                    )
+                    .is_some(),
+                    HardExitKind::PostFillWash => post_fill_wash_exit_hit(
+                        &view,
+                        token_address,
+                        f_opt,
+                        self.init.sell_hard_exits_enabled,
+                    )
+                    .is_some(),
+                    HardExitKind::PostFillRtWave => post_fill_rt_wave_exit_hit(
+                        &view,
+                        token_address,
+                        f_opt,
+                        tick_now,
+                        self.init.sell_hard_exits_enabled,
+                    )
+                    .is_some(),
+                    HardExitKind::StopLoss => false,
+                }
             }
         }
     }
@@ -1600,6 +2024,7 @@ impl LoopRuntime for BacktestRuntime {
         ctx: &mut ReplayCtx,
         state: &mut ReplayState,
     ) -> TradeOutcome {
+        let f_js = factor_map_to_jsval(factors);
         let strategy = match kind {
             HardExitKind::StopLoss => {
                 let profit = factor_field_number(factors, "profitPercent").unwrap_or(f64::NAN);
@@ -1614,8 +2039,86 @@ impl LoopRuntime for BacktestRuntime {
                     None => return TradeOutcome::fail("止损条件不满足"),
                 }
             }
-            HardExitKind::FirstBlock => first_block_exit_strategy(),
-            _ => return TradeOutcome::fail(format!("硬出口{}未实现", kind.name())),
+            HardExitKind::FirstBlock => {
+                let mut view = RuntimeHardView { fa: ctx.fa, _state: state };
+                let hit = first_block_exit_hit(
+                    &mut view,
+                    &token.token,
+                    Some(&f_js),
+                    self.init.sell_hard_exits_enabled,
+                );
+                if hit.is_none() {
+                    return TradeOutcome::fail("首块清仓条件不满足");
+                }
+                first_block_exit_strategy()
+            }
+            HardExitKind::NoBuy => {
+                let view = RuntimeHardView { fa: ctx.fa, _state: state };
+                let hit = no_buy_exit_hit(
+                    &view,
+                    &token.token,
+                    Some(&f_js),
+                    now_ts,
+                    self.init.sell_hard_exits_enabled,
+                );
+                let stats = view.post_fill_buy_stats(&token.token);
+                match hit {
+                    Some(h) => no_buy_exit_strategy(Some(&h), Some(h.elapsed_ms), Some(h.cum_buy_bnb)),
+                    None => {
+                        let _ = stats;
+                        return TradeOutcome::fail("无新买盘条件不满足");
+                    }
+                }
+            }
+            HardExitKind::SlamNoCover => {
+                let view = RuntimeHardView { fa: ctx.fa, _state: state };
+                let hit = slam_no_cover_exit_hit(
+                    &view,
+                    &token.token,
+                    Some(&f_js),
+                    now_ts,
+                    self.init.sell_hard_exits_enabled,
+                );
+                match hit {
+                    Some(h) => slam_no_cover_exit_strategy(Some(&h)),
+                    None => return TradeOutcome::fail("砸盘无承接条件不满足"),
+                }
+            }
+            HardExitKind::PostFillWash => {
+                let view = RuntimeHardView { fa: ctx.fa, _state: state };
+                let hit = post_fill_wash_exit_hit(
+                    &view,
+                    &token.token,
+                    Some(&f_js),
+                    self.init.sell_hard_exits_enabled,
+                );
+                let stats = view.post_fill_wash_stats(&token.token);
+                match hit {
+                    Some(h) => post_fill_wash_exit_strategy(Some(&h), Some(h.pair_count_delta)),
+                    None => {
+                        let _ = stats;
+                        return TradeOutcome::fail("对倒洗盘条件不满足");
+                    }
+                }
+            }
+            HardExitKind::PostFillRtWave => {
+                let view = RuntimeHardView { fa: ctx.fa, _state: state };
+                let hit = post_fill_rt_wave_exit_hit(
+                    &view,
+                    &token.token,
+                    Some(&f_js),
+                    now_ts,
+                    self.init.sell_hard_exits_enabled,
+                );
+                let stats = view.post_fill_rt_wave_stats(&token.token, Some(now_ts));
+                match hit {
+                    Some(h) => post_fill_rt_wave_exit_strategy(Some(&h), Some(h.rt_wave_max)),
+                    None => {
+                        let _ = stats;
+                        return TradeOutcome::fail("原数对倒波条件不满足");
+                    }
+                }
+            }
         };
         let sv = strategy.to_jsval();
         let val = jsval_to_serde(&sv);
@@ -1624,28 +2127,124 @@ impl LoopRuntime for BacktestRuntime {
 
     fn evaluate_sell_path(
         &mut self,
-        _token: &PoolToken,
-        _factors: &FactorMap,
-        _tick: &ReplayTick,
-        _ctx: &mut ReplayCtx,
-        _state: &mut ReplayState,
+        token: &PoolToken,
+        factors: &FactorMap,
+        tick: &ReplayTick,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
     ) -> TradeOutcome {
-        TradeOutcome::fail("卖出策略评估未接线")
+        self.evaluate_sell_path_at(&token.token, factors, tick.timestamp, Some(tick), ctx, state)
     }
 
     fn on_sell_debounce_fire(
         &mut self,
-        _token_address: &str,
+        token_address: &str,
         _tick: Option<&Value>,
-        _fire_ts: f64,
-        _info: Option<&richer_core::sell_debounce::FireInfo>,
-        _ctx: &mut ReplayCtx,
-        _state: &mut ReplayState,
+        fire_ts: f64,
+        info: Option<&richer_core::sell_debounce::FireInfo>,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
     ) {
+        let Some(token) = state.get_pool_token(token_address, Some("bsc")).cloned() else {
+            return;
+        };
+        if token.status != "bought" || state.buying_tokens.contains(token_address) {
+            return;
+        }
+        let _ = self.reconfirm_and_sell_at(token_address, fire_ts, info, ctx, state);
     }
 
-    fn scan_stalled_sell_legs(&mut self, _tick_ts: f64, _ctx: &mut ReplayCtx, _state: &mut ReplayState) {}
-    fn scan_burst_cooldown(&mut self, _now_ts: f64, _ctx: &mut ReplayCtx, _state: &mut ReplayState) {}
+    fn scan_stalled_sell_legs(&mut self, tick_ts: f64, ctx: &mut ReplayCtx, state: &mut ReplayState) {
+        if !self.init.stalled_sell_leg_scan_enabled {
+            return;
+        }
+        let pre_scan_ms = self.init.stalled_scan_after_sec * 1000.0;
+        let holdings: Vec<String> = state.holdings.keys().cloned().collect();
+        for addr in holdings {
+            if state.selling_tokens.contains(&addr) || state.buying_tokens.contains(&addr) {
+                continue;
+            }
+            let Some(token) = state.get_pool_token(&addr, Some("bsc")).cloned() else {
+                continue;
+            };
+            if token.status != "bought" {
+                continue;
+            }
+            let Some(st) = ctx.fa.get_state(&addr) else {
+                continue;
+            };
+            let water = match (st.last_substantial_tick_at, st.last_tick_at) {
+                (Some(a), _) => Some(a),
+                (None, Some(b)) => Some(b),
+                _ => None,
+            };
+            let Some(water_at) = water else {
+                continue;
+            };
+            if tick_ts - water_at <= pre_scan_ms {
+                continue;
+            }
+            if let Some(factors) = ctx.fa.build_factor_map(&addr, tick_ts) {
+                let _ = self.evaluate_sell_path_at(&addr, &factors, tick_ts, None, ctx, state);
+            }
+        }
+    }
+
+    fn scan_burst_cooldown(&mut self, now_ts: f64, ctx: &mut ReplayCtx, state: &mut ReplayState) {
+        let Some(cfg) = self.init.burst_cooldown_config.clone() else {
+            return;
+        };
+        let holdings: Vec<String> = state.holdings.keys().cloned().collect();
+        for addr in holdings {
+            if state.selling_tokens.contains(&addr) || state.buying_tokens.contains(&addr) {
+                continue;
+            }
+            let Some(token) = state.get_pool_token(&addr, Some("bsc")).cloned() else {
+                continue;
+            };
+            if token.status != "bought" {
+                continue;
+            }
+            let view = ctx.fa.burst_cooldown_view(&addr, Some(&cfg));
+            let Some(verdict) = richer_core::fa_pure_monitors::evaluate_burst_cooldown(
+                view.as_ref(),
+                now_ts,
+                &cfg,
+            ) else {
+                continue;
+            };
+            match verdict {
+                richer_core::fa_pure_monitors::BurstCooldownVerdict::Release { .. } => {
+                    ctx.fa.clear_burst_cooldown(&addr);
+                }
+                richer_core::fa_pure_monitors::BurstCooldownVerdict::Sell { batch, info, .. } => {
+                    let Some(factors) = ctx.fa.build_factor_map(&addr, now_ts) else {
+                        continue;
+                    };
+                    let info_json = serde_json::to_value(&info).unwrap_or(Value::Null);
+                    let strat = burst_cooldown_strategy(
+                        &batch,
+                        JsVal::from_json_value(&info_json),
+                    )
+                    .to_jsval();
+                    let val = jsval_to_serde(&strat);
+                    let _ = self.emit_sell_signal_inner(
+                        &token,
+                        &val,
+                        None,
+                        &factors,
+                        now_ts,
+                        None,
+                        None,
+                        None,
+                        ctx,
+                        state,
+                    );
+                }
+            }
+        }
+    }
+
     fn scan_premise_exit(&mut self, _now_ts: f64, _ctx: &mut ReplayCtx, _state: &mut ReplayState) {}
 
     fn scan_holdings_stop_loss(&mut self, now_ts: f64, ctx: &mut ReplayCtx, state: &mut ReplayState) {
