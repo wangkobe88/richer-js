@@ -1,9 +1,16 @@
-//! BacktestEngine M2 entry seam (M2-T1 config/Gate0 + first-batch tick load).
+//! BacktestEngine M2 entry seam.
 //!
-//! T2–T7/T9 (replay main loop, buy/sell paths, ledger, write buffer wiring,
-//! end-to-end parity) depend on M3/M5 and are intentionally NOT implemented in
-//! this batch. `run_main_loop` returns an explicit unimplemented error so the
-//! CLI can fail loudly instead of silently producing an empty backtest.
+//! Landed slices: M2-T1 (config/Gate0), M2-T2 (`data_sources`: token metadata
+//! three channels, window trace, graduation loader/sidecars, promise-winner),
+//! M2-T3 (`init`: strategy pack + backtest array assembly + load pipeline +
+//! BlockClock wiring), M2-T4 (`replay`: main loop skeleton with real stage
+//! ordering / registration / graduation consume / snapshots / prune / stop /
+//! getStats; T5/T6 paths attach via `replay::LoopHooks`/`ReplaySink`).
+//!
+//! `run_main_loop` executes the real replay when a `ReplayEngine` is attached
+//! (`attach_replay` / `run_replay`). On the legacy M2-T8 CLI skeleton path (no
+//! replay attached) it stays fail-loud `UnimplementedMainLoop` (exit 1) until
+//! the CLI wires full DB-backed initialization.
 //!
 //! Shared ownership aligned with M5 r4 (S6/S7/S8): `entry-premise` owner is
 //! `richer-strategy`; FA→strategy frame conversion is owned solely by
@@ -11,6 +18,7 @@
 //! adapter); shared abstract modules live in `richer-engine` and are consumed
 //! one-way from `richer-backtest`.
 
+use std::cell::RefCell;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
@@ -19,6 +27,11 @@ use richer_strategy::strategy::value::JsVal;
 use crate::config::{parse_backtest_config, BacktestConfig, ConfigError};
 use crate::determinism::{Clock, IdGenerator};
 use crate::engine_load::{load_wss_ticks, EngineLoadConfig, EngineLoadOutcome};
+use crate::init::{
+    build_backtest_strategy_bundle, run_load_pipeline, BacktestStrategyBundle, LoadPipelineInput,
+    LoadPipelineOutcome,
+};
+use crate::replay::{ReplayEngine, ReplayRunOutcome};
 use crate::gate0::{
     check_gate0_config, check_gate0_legs, check_gate0_modules, Gate0Error, Gate0Input,
     Gate0PackInput,
@@ -98,6 +111,10 @@ pub struct BacktestEngine {
     pub id: String,
     pub options: BacktestEngineOptions,
     config: Mutex<Option<BacktestConfig>>,
+    /// Attached M2-T4 replay engine (consumed by `run_main_loop`). `None` on
+    /// the legacy M2-T8 CLI skeleton path (fail-loud `UnimplementedMainLoop`).
+    replay: RefCell<Option<ReplayEngine>>,
+    last_replay_outcome: RefCell<Option<ReplayRunOutcome>>,
 }
 
 impl BacktestEngine {
@@ -110,6 +127,8 @@ impl BacktestEngine {
             id,
             options,
             config: Mutex::new(None),
+            replay: RefCell::new(None),
+            last_replay_outcome: RefCell::new(None),
         }
     }
 
@@ -249,10 +268,89 @@ impl BacktestEngine {
             .map_err(EngineError::Load)
     }
 
-    /// Main replay loop entry: unimplemented in this batch (T2–T7/T9).
-    pub fn run_main_loop(&self) -> Result<(), EngineError> {
-        Err(EngineError::UnimplementedMainLoop)
+    /// Attach a fully constructed M2-T4 replay engine (loaded ticks + FA +
+    /// hooks + sink) so `run_main_loop` executes the real main loop.
+    pub fn attach_replay(&self, replay: ReplayEngine) {
+        *self.replay.borrow_mut() = Some(replay);
     }
+
+    /// Attach a replay engine constructed by the caller and execute it.
+    pub fn run_replay(&self, replay: ReplayEngine) -> ReplayRunOutcome {
+        replay_run_to_outcome(replay, &self.last_replay_outcome)
+    }
+
+    /// Main replay loop entry.
+    ///
+    /// When a replay engine is attached, executes the real M2-T4 main loop
+    /// (JS parity: internal replay failures are caught, logged, status=failed
+    /// and `Ok(())` is returned; the outcome is observable via
+    /// [`BacktestEngine::last_replay_outcome`]). On the legacy M2-T8 CLI
+    /// skeleton path (no replay attached) this remains fail-loud
+    /// `UnimplementedMainLoop` (exit 1) until the CLI wires full initialization.
+    pub fn run_main_loop(&self) -> Result<(), EngineError> {
+        let replay = self.replay.borrow_mut().take();
+        match replay {
+            Some(mut engine) => {
+                engine.config.engine_id = Some(self.id.clone());
+                let outcome = engine.run();
+                *self.last_replay_outcome.borrow_mut() = Some(outcome);
+                Ok(())
+            }
+            None => Err(EngineError::UnimplementedMainLoop),
+        }
+    }
+
+    /// Outcome of the last `run_main_loop` execution (attached replay only).
+    pub fn last_replay_outcome(&self) -> Option<ReplayRunOutcome> {
+        self.last_replay_outcome.borrow().clone()
+    }
+
+    /// M2-T3: resolve strategy pack + Gate 0 + build strategy engine bundle
+    /// (delegates to `richer-engine::abstract::strategy_pack`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn resolve_strategies(
+        &self,
+        cfg_js: &JsVal,
+        experiment_id: &str,
+        resolved_at: &str,
+        repo: &dyn richer_engine::traits::StrategyPackRepo,
+        resolved_platforms: Option<Vec<String>>,
+        token_meta_platforms: &[String],
+        signal_gate_real: bool,
+        fa_pre_filter: bool,
+        fa_extra_keys: Option<&[String]>,
+    ) -> Result<BacktestStrategyBundle, EngineError> {
+        build_backtest_strategy_bundle(
+            cfg_js,
+            experiment_id,
+            resolved_at,
+            repo,
+            resolved_platforms,
+            token_meta_platforms,
+            signal_gate_real,
+            fa_pre_filter,
+            fa_extra_keys,
+        )
+    }
+
+    /// M2-T3: run `_runLoadPipeline` (ticks + graduation + TPA preload,
+    /// deterministic failure winner, BlockClock annotate/cadence, token tick
+    /// index, ensureTicksBlockTime + TPA wallet index).
+    pub fn run_pipeline(
+        &self,
+        input: &mut LoadPipelineInput<'_>,
+    ) -> Result<LoadPipelineOutcome, EngineError> {
+        run_load_pipeline(input).map_err(EngineError::Load)
+    }
+}
+
+fn replay_run_to_outcome(
+    mut replay: ReplayEngine,
+    slot: &RefCell<Option<ReplayRunOutcome>>,
+) -> ReplayRunOutcome {
+    let outcome = replay.run();
+    *slot.borrow_mut() = Some(outcome.clone());
+    outcome
 }
 
 /// Standard strategy-pack resolution/validation used between Gate 0 modules

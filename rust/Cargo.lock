@@ -262,7 +262,10 @@ dependencies = [
 name = "richer-backtest"
 version = "0.1.0"
 dependencies = [
+ "indexmap",
  "richer-core",
+ "richer-engine",
+ "richer-fa",
  "richer-strategy",
  "rust_decimal",
  "serde",

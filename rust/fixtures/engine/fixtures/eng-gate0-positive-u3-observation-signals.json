@@ -1,0 +1,101 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-gate0-positive-u3-observation-signals",
+  "description": "Positive: U3 pure condition pack + base preBuyCheck/corpusEnrich true + experiment observationSignals.enabled=true (excluded from E8) — no violation",
+  "areas": [
+    "gate0"
+  ],
+  "oracle": "rust-spec",
+  "input": {
+    "engine": {
+      "class": "fourmeme",
+      "trading_mode": "virtual",
+      "engine_config": {
+        "initialBalance": 100
+      },
+      "experiment": {
+        "id": "exp-1",
+        "experiment_name": "Pos",
+        "status": "initializing",
+        "trading_mode": "virtual",
+        "blockchain": "bsc",
+        "config": {
+          "platform": "fourmeme",
+          "strategyId": "pack-u3",
+          "tradeAmount": 0.1,
+          "observationSignals": {
+            "enabled": true
+          },
+          "fourmemeWs": {
+            "observationSignals": {
+              "enabled": true
+            },
+            "corpusEnrich": {
+              "enabled": true
+            }
+          },
+          "externalMarket": {
+            "enabled": true
+          }
+        }
+      },
+      "base_config": {
+        "preBuyCheck": {
+          "knownFactorShortCircuit": true
+        },
+        "fourmemeWs": {
+          "corpusEnrich": {
+            "enabled": true
+          },
+          "gmgnPreBuy": {
+            "enabled": false
+          }
+        }
+      }
+    },
+    "db": {
+      "strategy_library": [
+        {
+          "id": "pack-u3",
+          "name": "u3",
+          "version": 1,
+          "definition": {
+            "modules": {},
+            "buyLegs": [
+              {
+                "id": "b1",
+                "priority": 1,
+                "condition": "tokenAgeSec >= 5"
+              }
+            ],
+            "sellLegs": [
+              {
+                "id": "s1",
+                "priority": 1,
+                "condition": "profitPercent > 100",
+                "bypassDebounce": true
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "script": [
+    {
+      "op": "initialize"
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "error_code": null,
+    "error_contains": [],
+    "calls": []
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  }
+}

@@ -1087,6 +1087,127 @@ pub fn assemble_sell_legs(strategies_config: &JsVal) -> Vec<JsVal> {
     out
 }
 
+/// Backtest engine strategy array assembly (M2 §2.4 / JS BacktestEngine
+/// L658-729): `[['buy', buyStrategies], ['sell', sellStrategies]]` mapped
+/// through ONE shared object literal (positions ids use filtered-array index).
+/// Keys: id,name,description,action,condition,priority,maxExecutions,buyPhase,
+/// preBuyCheckCondition,repeatBuyCheckCondition,gmgnCheckCondition,
+/// cheatCheckCondition,signalGate,narrativeCallCondition,
+/// narrativeTriggerCondition,bypassDebounce,lockTokenAfterSell,
+/// cumulativeLossLockPct,sellDebounce,sellPercentage,cards,cooldownSec,
+/// sellKind,passGate,groups,cycle,enabled. Not transmitted:
+/// pointType/stalledScanAfterSec/factorSellFilter/narrativePrefetchCondition.
+pub fn assemble_backtest_strategy_array(strategies_config: &JsVal) -> Vec<JsVal> {
+    let mut out = Vec::new();
+    for (kind, list_key) in [("buy", "buyStrategies"), ("sell", "sellStrategies")] {
+        let list_val = strategies_config.prop(list_key);
+        let items = match list_val.as_array() {
+            Some(a) => a,
+            None => continue,
+        };
+        for (idx, s) in items.iter().enumerate() {
+            let priority = or_default(s.prop("priority"), JsVal::Number(0.0));
+            let priority_disp = priority.js_to_string();
+            let phase = s.prop("buyPhase");
+            let phase_suffix = match phase.as_str() {
+                Some("first") if kind == "buy" => "·首买",
+                Some("repeat") if kind == "buy" => "·再买",
+                _ => "",
+            };
+            let default_name = format!(
+                "{}策略 P{}{}",
+                if kind == "buy" { "买入" } else { "卖出" },
+                priority_disp,
+                phase_suffix
+            );
+            let id = format!("{}_{}_{}", kind, idx, priority_disp);
+            let explicit_name = s.prop("name");
+            let name = if explicit_name.js_truthy() {
+                explicit_name
+            } else {
+                JsVal::String(default_name)
+            };
+            let cumulative = match s.prop("cumulativeLossLockPct") {
+                JsVal::Number(_) => s.prop("cumulativeLossLockPct"),
+                _ => JsVal::Null,
+            };
+            let entries = vec![
+                ("id".to_string(), JsVal::String(id)),
+                ("name".to_string(), name),
+                (
+                    "description".to_string(),
+                    or_default(s.prop("description"), JsVal::String(String::new())),
+                ),
+                ("action".to_string(), JsVal::String(kind.to_string())),
+                ("condition".to_string(), s.prop("condition")),
+                ("priority".to_string(), priority),
+                (
+                    "maxExecutions".to_string(),
+                    or_default(s.prop("maxExecutions"), JsVal::Null),
+                ),
+                (
+                    "buyPhase".to_string(),
+                    or_default(s.prop("buyPhase"), JsVal::Null),
+                ),
+                (
+                    "preBuyCheckCondition".to_string(),
+                    or_default(s.prop("preBuyCheckCondition"), JsVal::Null),
+                ),
+                (
+                    "repeatBuyCheckCondition".to_string(),
+                    or_default(s.prop("repeatBuyCheckCondition"), JsVal::Null),
+                ),
+                (
+                    "gmgnCheckCondition".to_string(),
+                    or_default(s.prop("gmgnCheckCondition"), JsVal::Null),
+                ),
+                (
+                    "cheatCheckCondition".to_string(),
+                    or_default(s.prop("cheatCheckCondition"), JsVal::Null),
+                ),
+                (
+                    "signalGate".to_string(),
+                    or_default(s.prop("signalGate"), JsVal::Null),
+                ),
+                (
+                    "narrativeCallCondition".to_string(),
+                    or_default(s.prop("narrativeCallCondition"), JsVal::Null),
+                ),
+                (
+                    "narrativeTriggerCondition".to_string(),
+                    or_default(s.prop("narrativeTriggerCondition"), JsVal::Null),
+                ),
+                (
+                    "bypassDebounce".to_string(),
+                    JsVal::Bool(s.prop("bypassDebounce").js_truthy()),
+                ),
+                (
+                    "lockTokenAfterSell".to_string(),
+                    JsVal::Bool(s.prop("lockTokenAfterSell").js_truthy()),
+                ),
+                ("cumulativeLossLockPct".to_string(), cumulative),
+                ("sellDebounce".to_string(), s.prop("sellDebounce")),
+                ("sellPercentage".to_string(), s.prop("sellPercentage")),
+                ("cards".to_string(), s.prop("cards")),
+                ("cooldownSec".to_string(), s.prop("cooldownSec")),
+                (
+                    "sellKind".to_string(),
+                    or_default(s.prop("sellKind"), JsVal::Null),
+                ),
+                (
+                    "passGate".to_string(),
+                    or_default(s.prop("passGate"), JsVal::Null),
+                ),
+                ("groups".to_string(), s.prop("groups")),
+                ("cycle".to_string(), s.prop("cycle")),
+                ("enabled".to_string(), JsVal::Bool(true)),
+            ];
+            out.push(JsVal::object_from(entries));
+        }
+    }
+    out
+}
+
 /// `_cumLossLockPct`: maximum non-null `cumulativeLossLockPct` over sell legs.
 pub fn cumulative_loss_lock_pct(strategies_config: &JsVal) -> Option<f64> {
     let sells = strategies_config.prop("sellStrategies");

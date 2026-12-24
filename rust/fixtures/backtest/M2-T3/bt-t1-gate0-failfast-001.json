@@ -1,0 +1,69 @@
+{
+  "fixtureId": "bt-t1-gate0-failfast-001",
+  "slice": "M2-T3",
+  "baselineCommit": "093732b3",
+  "locale": "C.UTF-8",
+  "tz": "UTC",
+  "versions": {
+    "PT": "PT333",
+    "SPT": "SPT8",
+    "FP": "FP183",
+    "CF": "CF1",
+    "AF": "AF3",
+    "BPF": "BPF3"
+  },
+  "coverage": {
+    "pointTypes": {},
+    "sellPointTypes": {},
+    "gateArms": {},
+    "factorKeys": {}
+  },
+  "config": {
+    "experiment": {
+      "id": "exp-bt-gate0-001",
+      "config": {
+        "strategyId": "pack-u3",
+        "platform": "fourmeme",
+        "backtest": {
+          "knownFactorShortCircuit": true
+        }
+      }
+    }
+  },
+  "db": {
+    "strategy_library": [
+      {
+        "id": "pack-u3",
+        "name": "u3",
+        "version": 1,
+        "definition": {
+          "modules": {},
+          "buyLegs": [
+            {
+              "id": "b1",
+              "priority": 1,
+              "condition": "tokenAgeSec >= 5"
+            }
+          ],
+          "sellLegs": [
+            {
+              "id": "s1",
+              "priority": 1,
+              "condition": "profitPercent > 100",
+              "bypassDebounce": true
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "expect": {
+    "exit": "startup_fail_fast",
+    "error_code": "BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY",
+    "error_contains": [
+      "[T-Gate0/B1] BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY（Jev v1 module excluded by Gate 0 / 存在未迁移的 Gate 0 停用服务依赖）：",
+      "实验配置 config.backtest.knownFactorShortCircuit 在场（=true）—— legacy preBuy 链不迁移"
+    ]
+  },
+  "expectMode": "exact"
+}

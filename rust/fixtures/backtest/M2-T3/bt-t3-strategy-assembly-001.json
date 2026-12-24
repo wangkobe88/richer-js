@@ -1,0 +1,79 @@
+{
+  "fixtureId": "bt-t3-strategy-assembly-001",
+  "slice": "M2-T3",
+  "baselineCommit": "093732b3",
+  "locale": "C.UTF-8",
+  "tz": "UTC",
+  "versions": {
+    "PT": "PT333",
+    "SPT": "SPT8",
+    "FP": "FP183",
+    "CF": "CF1",
+    "AF": "AF3",
+    "BPF": "BPF3"
+  },
+  "coverage": {
+    "pointTypes": {},
+    "sellPointTypes": {},
+    "gateArms": {},
+    "factorKeys": {}
+  },
+  "input": {
+    "strategiesConfig": {
+      "buyStrategies": [
+        {
+          "priority": 1,
+          "buyPhase": "first",
+          "condition": "tokenAgeSec >= 15 AND tokenAgeSec <= 120",
+          "stalledScanAfterSec": 999,
+          "pointType": "p",
+          "narrativePrefetchCondition": null
+        }
+      ],
+      "sellStrategies": [
+        {
+          "priority": 2,
+          "condition": "profitPercent > 100",
+          "bypassDebounce": true,
+          "cumulativeLossLockPct": -25
+        }
+      ]
+    }
+  },
+  "expected": {
+    "arrayLen": 2,
+    "buyKeys": [
+      "id",
+      "name",
+      "description",
+      "action",
+      "condition",
+      "priority",
+      "maxExecutions",
+      "buyPhase",
+      "preBuyCheckCondition",
+      "repeatBuyCheckCondition",
+      "gmgnCheckCondition",
+      "cheatCheckCondition",
+      "signalGate",
+      "narrativeCallCondition",
+      "narrativeTriggerCondition",
+      "bypassDebounce",
+      "lockTokenAfterSell",
+      "cumulativeLossLockPct",
+      "sellDebounce",
+      "sellPercentage",
+      "cards",
+      "cooldownSec",
+      "sellKind",
+      "passGate",
+      "groups",
+      "cycle",
+      "enabled"
+    ],
+    "buyId": "buy_0_1",
+    "sellId": "sell_0_2",
+    "stalledScanAfterSec": 45.0
+  },
+  "expectMode": "exact"
+}
