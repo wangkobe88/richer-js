@@ -325,6 +325,9 @@ impl<'a, C: TickQueryClient + ?Sized> DbTickSource<'a, C> {
             if let Some(e) = first_err {
                 return Err(e);
             }
+            // Cumulative maxTickRows guard across chunks (prior_row_count + all
+            // rows merged so far; boundary exactly at limit allowed, > rejects).
+            self.guard(&rows)?;
         }
         Ok(rows)
     }
