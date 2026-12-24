@@ -165,7 +165,7 @@ pub struct CountFetchPage {
 
 /// `_fetchPlatformTicksRows` + probe/anchor adapter implementing `TickSource`.
 /// `case_collection_id` is fixed at construction (`None` = wss_price_ticks).
-pub struct DbTickSource<'a, C: TickQueryClient> {
+pub struct DbTickSource<'a, C: TickQueryClient + ?Sized> {
     pub client: &'a mut C,
     pub tokens: Vec<String>,
     pub platform: String,
@@ -180,7 +180,7 @@ pub struct DbTickSource<'a, C: TickQueryClient> {
     pub prefetched_head: Option<f64>,
 }
 
-impl<'a, C: TickQueryClient> DbTickSource<'a, C> {
+impl<'a, C: TickQueryClient + ?Sized> DbTickSource<'a, C> {
     pub fn new(
         client: &'a mut C,
         tokens: Vec<String>,
@@ -228,7 +228,7 @@ impl<'a, C: TickQueryClient> DbTickSource<'a, C> {
     }
 }
 
-impl<'a, C: TickQueryClient> TickSource for DbTickSource<'a, C> {
+impl<'a, C: TickQueryClient + ?Sized> TickSource for DbTickSource<'a, C> {
     fn probe_max_id(&mut self, anchor: f64) -> Result<Option<f64>, TickCacheError> {
         let queries = build_probe_queries(&self.tokens, &self.platform, anchor);
         if queries.is_empty() {
@@ -269,7 +269,7 @@ impl<'a, C: TickQueryClient> TickSource for DbTickSource<'a, C> {
     }
 }
 
-impl<'a, C: TickQueryClient> DbTickSource<'a, C> {
+impl<'a, C: TickQueryClient + ?Sized> DbTickSource<'a, C> {
     /// `_fetchPlatformTicksRows` body given an already-fetched head anchor.
     pub fn fetch_rows_with_head(&mut self, after_id: f64, head: f64) -> Result<Vec<TickRow>, TickCacheError> {
         if let Some(l) = self.logger {

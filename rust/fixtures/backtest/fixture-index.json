@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "generatedBy": "M2-T2/T3/T4 slice",
+  "baselineCommit": "093732b3",
+  "pendingPm": "新增 M2-T2/T3/T4 fixtures 与 eng-gate0-* 共享 fixtures 待 PM 合并登记到 batch fixture-index / coverage-matrix",
+  "engGate0": [
+    {
+      "id": "eng-gate0-u1-missing-module",
+      "file": "../engine/fixtures/eng-gate0-u1-missing-module.json",
+      "sha256": "0efbdc610b7a7dab57ad85c816cc94b49a6fe8ef37e94eea2b62357319e3b0e0"
+    },
+    {
+      "id": "eng-gate0-u2-signal-gate-only",
+      "file": "../engine/fixtures/eng-gate0-u2-signal-gate-only.json",
+      "sha256": "de04ca1184fc572623905ffa881d6deb03a4cfc64a6b21a9f3ba292b844073e2"
+    },
+    {
+      "id": "eng-gate0-e7-online-profile",
+      "file": "../engine/fixtures/eng-gate0-e7-online-profile.json",
+      "sha256": "ada8252a17453eb6afc51a3b88df6a4102f0e6d8c2d067dc5ce16a806fb9265f"
+    },
+    {
+      "id": "eng-gate0-positive-u3-observation-signals",
+      "file": "../engine/fixtures/eng-gate0-positive-u3-observation-signals.json",
+      "sha256": "2a7201736666b3ee816056071d362d4ecafd8f1148128a43ad8f012b2b3b829c"
+    },
+    {
+      "id": "eng-gate0-e4-prefetch-sell-leg",
+      "file": "../engine/fixtures/eng-gate0-e4-prefetch-sell-leg.json",
+      "sha256": "c53608e925d1234431d28cfd7dd76ff85051609f48477e2bf93b914667943336"
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "bt-t2-source-meta-001",
+      "file": "M2-T2/bt-t2-source-meta-001.json",
+      "sha256": "f5b70d314fb7de1e839ee1d815cc415f0d441c1f51363eb74f0ca228ca634213",
+      "slice": "M2-T2",
+      "expectMode": "exact",
+      "coverage": {
+        "pointTypes": {},
+        "sellPointTypes": {},
+        "gateArms": {},
+        "factorKeys": {}
+      },
+      "status": "pending-pm-registration"
+    },
+    {
+      "id": "bt-quirk-window-absorb-order",
+      "file": "M2-T2/bt-quirk-window-absorb-order.json",
+      "sha256": "d6b5e228003e01dded919cf21282a6fcef5715dd90c5a9894d9af328f30b36b4",
+      "slice": "M2-T2",
+      "expectMode": "exact",
+      "coverage": {
+        "pointTypes": {},
+        "sellPointTypes": {},
+        "gateArms": {},
+        "factorKeys": {}
+      },
+      "status": "pending-pm-registration"
+    },
+    {
+      "id": "bt-quirk-case-count-null",
+      "file": "M2-T2/bt-quirk-case-count-null.json",
+      "sha256": "643a8a1efbcb49defbdc705d821f3ffef40c346e5f9d64a3a9f51bb0f0d6d6eb",
+      "slice": "M2-T2",
+      "expectMode": "exact",
+      "coverage": {
+        "pointTypes": {},
+        "sellPointTypes": {},
+        "gateArms": {},
+        "factorKeys": {}
+      },
+      "status": "pending-pm-registration"
+    },
+    {
+      "id": "bt-quirk-grad-tie",
+      "file": "M2-T2/bt-quirk-grad-tie.json",
+      "sha256": "a7734a02f0761cb3134ba34714fc286d06cfeca41f13d9b33ee6efa0e5602f04",
+      "slice": "M2-T2",
+      "expectMode": "exact",
+      "coverage": {
+        "pointTypes": {},
+        "sellPointTypes": {},
+        "gateArms": {},
+        "factorKeys": {}
+      },
+      "status": "pending-pm-registration"
+    },
+    {
+      "id": "bt-t3-strategy-assembly-001",
+      "file": "M2-T3/bt-t3-strategy-assembly-001.json",
+      "sha256": "9fa90d2e554dcdc4774d8361e0dbf0586e10b840e5f8e640595185da08d8ae70",
+      "slice": "M2-T3",
+      "expectMode": "exact",
+      "coverage": {
+        "pointTypes": {},
+        "sellPointTypes": {},
+        "gateArms": {},
+        "factorKeys": {}
+      },
+      "status": "pending-pm-registration"
+    },
+    {
+      "id": "bt-t1-gate0-failfast-001",
+      "file": "M2-T3/bt-t1-gate0-failfast-001.json",
+      "sha256": "081a555e230c33f1b2d51aa470be9b55c13f5eb948b396e77c4effb4f2d5fd88",
+      "slice": "M2-T3",
+      "expectMode": "exact",
+      "coverage": {
+        "pointTypes": {},
+        "sellPointTypes": {},
+        "gateArms": {},
+        "factorKeys": {}
+      },
+      "status": "pending-pm-registration"
+    },
+    {
+      "id": "bt-t4-loop-001",
+      "file": "M2-T4/bt-t4-loop-001.json",
+      "sha256": "9f03aff281f192aae763a9b40b66df5702828fb41b1ba120dbed6b1d056e975e",
+      "slice": "M2-T4",
+      "expectMode": "exact",
+      "coverage": {
+        "pointTypes": {},
+        "sellPointTypes": {},
+        "gateArms": {},
+        "factorKeys": {}
+      },
+      "status": "pending-pm-registration"
+    }
+  ]
+}

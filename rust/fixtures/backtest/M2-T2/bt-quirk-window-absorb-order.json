@@ -1,0 +1,75 @@
+{
+  "fixtureId": "bt-quirk-window-absorb-order",
+  "slice": "M2-T2",
+  "baselineCommit": "093732b3",
+  "locale": "C.UTF-8",
+  "tz": "UTC",
+  "versions": {
+    "PT": "PT333",
+    "SPT": "SPT8",
+    "FP": "FP183",
+    "CF": "CF1",
+    "AF": "AF3",
+    "BPF": "BPF3"
+  },
+  "coverage": {
+    "pointTypes": {},
+    "sellPointTypes": {},
+    "gateArms": {},
+    "factorKeys": {}
+  },
+  "quirk": "Q-ABSORB-ORDER",
+  "input": {
+    "platforms": [
+      "fourmeme"
+    ],
+    "scopeKey": "win-1000-5000",
+    "startMs": 1000,
+    "endMs": 5000,
+    "leaves": [
+      {
+        "id": "fourmeme:1000:3000",
+        "count": 1,
+        "rows": [
+          {
+            "token_address": "0xAA",
+            "symbol": "LEFT",
+            "block_time": "2026-01-01T00:00:01.000Z"
+          }
+        ]
+      },
+      {
+        "id": "fourmeme:3001:5000",
+        "count": 2,
+        "rows": [
+          {
+            "token_address": "0xAA",
+            "symbol": "RIGHT_EARLY",
+            "block_time": "2026-01-01T00:00:00.500Z"
+          },
+          {
+            "token_address": "0xCC",
+            "symbol": "RIGHT",
+            "block_time": "2026-01-01T00:00:02.000Z"
+          }
+        ]
+      }
+    ],
+    "completionOrder": [
+      "fourmeme:3001:5000",
+      "fourmeme:1000:3000"
+    ]
+  },
+  "expected": {
+    "entriesOrder": [
+      "0xAA",
+      "0xCC"
+    ],
+    "absorbOrder": [
+      "fourmeme:3001:5000",
+      "fourmeme:1000:3000"
+    ],
+    "0xAA.symbol": "RIGHT_EARLY"
+  },
+  "expectMode": "exact"
+}

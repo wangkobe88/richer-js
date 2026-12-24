@@ -1,0 +1,68 @@
+{
+  "fixtureId": "bt-quirk-grad-tie",
+  "slice": "M2-T2",
+  "baselineCommit": "093732b3",
+  "locale": "C.UTF-8",
+  "tz": "UTC",
+  "versions": {
+    "PT": "PT333",
+    "SPT": "SPT8",
+    "FP": "FP183",
+    "CF": "CF1",
+    "AF": "AF3",
+    "BPF": "BPF3"
+  },
+  "coverage": {
+    "pointTypes": {},
+    "sellPointTypes": {},
+    "gateArms": {},
+    "factorKeys": {}
+  },
+  "quirk": "Q-GRAD-TIE",
+  "input": {
+    "addresses": [
+      "0xA",
+      "0xB"
+    ],
+    "batches": [
+      {
+        "batchIndex": 0,
+        "rows": [
+          {
+            "token_address": "0xB",
+            "payload": {
+              "blockTimeMs": 2000,
+              "fundsBnb": 2
+            },
+            "block_time": "2026-01-01T00:00:00Z"
+          },
+          {
+            "token_address": "0xA",
+            "payload": {
+              "blockTimeMs": 2000,
+              "fundsBnb": 3
+            },
+            "block_time": "2026-01-01T00:00:00Z"
+          }
+        ]
+      }
+    ],
+    "window": {
+      "startMs": 1000,
+      "endMs": 3000
+    }
+  },
+  "expected": {
+    "sortedEvents": [
+      {
+        "token": "0xB",
+        "tsMs": 2000
+      },
+      {
+        "token": "0xA",
+        "tsMs": 2000
+      }
+    ]
+  },
+  "expectMode": "exact"
+}

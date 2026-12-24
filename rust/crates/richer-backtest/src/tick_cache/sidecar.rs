@@ -119,7 +119,7 @@ impl JsMap {
 
 // ── Normal token-meta derivation ──
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct WindowEventRow {
     pub token_address: JsonValue,
     pub platform: JsonValue,
@@ -348,6 +348,289 @@ pub fn build_token_meta_sidecar(
     })
 }
 
+
+/// Per-leaf trace entry for the window token_create 二分 tree (`windowCreateTrace`, §7.2 B).
+#[derive(Debug, Clone, PartialEq)]
+pub struct WindowLeafTrace {
+    pub platform: String,
+    pub id: String,
+    pub start_ms: f64,
+    pub end_ms: f64,
+    pub count: f64,
+    pub rows: Vec<WindowEventRow>,
+}
+
+/// Deterministic `windowCreateTrace` (spec §7.2 B): leaf spans, completion
+/// order, absorb order, and final merged entries/platformCounts.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct WindowCreateTrace {
+    pub platforms: Vec<String>,
+    pub leaves: Vec<WindowLeafTrace>,
+    pub completion_order: Vec<String>,
+    pub absorb_order: Vec<String>,
+    pub entries: Vec<(JsonValue, JsonValue)>,
+    pub platform_counts: Vec<(String, usize)>,
+}
+
+fn leaf_id(platform: &str, start_ms: f64, end_ms: f64) -> String {
+    format!(
+        "{}:{}:{}",
+        platform,
+        js_json::json_number_display(start_ms),
+        js_json::json_number_display(end_ms)
+    )
+}
+
+fn script_rank(order: Option<&[String]>, id: &str, fallback: usize) -> (usize, usize) {
+    match order.and_then(|o| o.iter().position(|x| x == id)) {
+        Some(pos) => (0, pos),
+        None => (1, fallback),
+    }
+}
+
+/// Plan/query the binary-split window tree (JS `loadWindow` shape), recording
+/// leaves in DFS dispatch order. Both siblings are queried; when both error,
+/// the error whose leaf settles first per `completion_order` wins.
+fn plan_window_tree(
+    source: &mut dyn TokenCreateSource,
+    sleeper: &dyn Sleeper,
+    platform: &str,
+    start_ms: f64,
+    end_ms: f64,
+    leaves: &mut Vec<WindowLeafTrace>,
+    completion_order: Option<&[String]>,
+    error_seq: &mut usize,
+) -> Result<WindowNode, TickCacheError> {
+    let page = fetch_window_retry(source, sleeper, platform, start_ms, end_ms)?;
+    let count = match page.count {
+        Some(c) => c,
+        None => {
+            return Err(TickCacheError(format!(
+                "wss_events token_create count 形状异常（null）: platform={}",
+                platform
+            )))
+        }
+    };
+    if count == 0.0 {
+        return Ok(WindowNode::Empty);
+    }
+    if count <= 1000.0 {
+        if page.data.len() as f64 != count {
+            return Err(TickCacheError(format!(
+                "窗口 token_create 对账失配（无序页 {} ≠ count {}）: platform={} {}~{}",
+                page.data.len(),
+                js_json::json_number_display(count),
+                platform,
+                iso_of(start_ms),
+                iso_of(end_ms)
+            )));
+        }
+        let id = leaf_id(platform, start_ms, end_ms);
+        let idx = leaves.len();
+        leaves.push(WindowLeafTrace {
+            platform: platform.to_string(),
+            id,
+            start_ms,
+            end_ms,
+            count,
+            rows: page.data,
+        });
+        return Ok(WindowNode::Leaf(idx));
+    }
+    if end_ms - start_ms < 1000.0 {
+        return Err(TickCacheError(format!(
+            "窗口二分到 ≤1s 仍 {} 行 > 页上限（数据形状异常，宁拒不漏）: platform={} {}~{}",
+            js_json::json_number_display(count),
+            platform,
+            iso_of(start_ms),
+            iso_of(end_ms)
+        )));
+    }
+    let mid = jsnum::floor((start_ms + end_ms) / 2.0);
+    let left = plan_window_tree(
+        source,
+        sleeper,
+        platform,
+        start_ms,
+        mid,
+        leaves,
+        completion_order,
+        error_seq,
+    );
+    let right = plan_window_tree(
+        source,
+        sleeper,
+        platform,
+        mid + 1.0,
+        end_ms,
+        leaves,
+        completion_order,
+        error_seq,
+    );
+    match (left, right) {
+        (Ok(l), Ok(r)) => Ok(WindowNode::Split(Box::new(l), Box::new(r))),
+        (Err(e), Ok(_)) => Err(e),
+        (Ok(_), Err(e)) => Err(e),
+        (Err(el), Err(er)) => {
+            let id_l = leaf_id(platform, start_ms, mid);
+            let id_r = leaf_id(platform, mid + 1.0, end_ms);
+            let rank_l = script_rank(completion_order, &id_l, *error_seq);
+            *error_seq += 1;
+            let rank_r = script_rank(completion_order, &id_r, *error_seq);
+            *error_seq += 1;
+            if rank_r < rank_l {
+                Err(er)
+            } else {
+                Err(el)
+            }
+        }
+    }
+}
+
+enum WindowNode {
+    Empty,
+    Leaf(usize),
+    Split(Box<WindowNode>, Box<WindowNode>),
+}
+
+fn collect_leaf_indices(node: &WindowNode, out: &mut Vec<usize>) {
+    match node {
+        WindowNode::Empty => {}
+        WindowNode::Leaf(i) => out.push(*i),
+        WindowNode::Split(l, r) => {
+            collect_leaf_indices(l, out);
+            collect_leaf_indices(r, out);
+        }
+    }
+}
+
+/// Traced window token-meta derivation. Normal-mode loader uses this so
+/// absorb order follows JS completion order (`windowCreateTrace`); existing
+/// [`build_token_meta_sidecar`] keeps left-then-right behavior for fixtures.
+#[allow(clippy::too_many_arguments)]
+pub fn build_token_meta_sidecar_traced(
+    platforms: &[String],
+    scope_key: &str,
+    start_ms: Option<f64>,
+    end_ms: Option<f64>,
+    source: &mut dyn TokenCreateSource,
+    sleeper: &dyn Sleeper,
+    logger: &dyn Logger,
+    experiment_id: Option<&str>,
+    saved_at: &str,
+    completion_order: Option<&[String]>,
+    emit_empty_warn: bool,
+    trace: &mut WindowCreateTrace,
+) -> Result<TokenMetaSidecar, TickCacheError> {
+    let pk = codec::platform_key(platforms);
+    let mut platform_counts: Vec<(String, usize)> = Vec::new();
+    let mut per_platform: Vec<(String, Vec<(JsonValue, WindowEventRow)>)> = Vec::new();
+    let mut entries: Vec<(JsonValue, JsonValue)> = Vec::new();
+    let mut total_entries = 0usize;
+    trace.platforms = platforms.to_vec();
+    let (s, e) = match (start_ms, end_ms) {
+        (Some(s), Some(e)) => (s, e),
+        _ => {
+            for p in platforms {
+                platform_counts.push((p.clone(), 0));
+            }
+            let json = token_meta_sidecar_json(scope_key, &pk, start_ms, end_ms, saved_at, &platform_counts, &entries);
+            trace.platform_counts = platform_counts.clone();
+            trace.entries = entries.clone();
+            return Ok(TokenMetaSidecar {
+                scope_key: scope_key.to_string(),
+                platform_key: pk,
+                start_ms,
+                end_ms,
+                platform_counts,
+                per_platform,
+                entries,
+                json,
+            });
+        }
+    };
+    for platform in platforms {
+        let mut leaves: Vec<WindowLeafTrace> = Vec::new();
+        let mut error_seq = 0usize;
+        let tree = plan_window_tree(
+            source,
+            sleeper,
+            platform,
+            s,
+            e,
+            &mut leaves,
+            completion_order,
+            &mut error_seq,
+        )?;
+        let mut leaf_indices: Vec<usize> = Vec::new();
+        collect_leaf_indices(&tree, &mut leaf_indices);
+        let mut ordered: Vec<((usize, usize), usize)> = leaf_indices
+            .iter()
+            .enumerate()
+            .map(|(fallback, idx)| (script_rank(completion_order, &leaves[*idx].id, fallback), *idx))
+            .collect();
+        ordered.sort_by_key(|(rank, _)| *rank);
+        let mut collected: Vec<(JsMapKey, WindowEventRow)> = Vec::new();
+        for (_, idx) in ordered {
+            let leaf = &leaves[idx];
+            trace.completion_order.push(leaf.id.clone());
+            if !leaf.rows.is_empty() {
+                trace.absorb_order.push(leaf.id.clone());
+                absorb_rows(&mut collected, leaf.rows.clone());
+            }
+        }
+        trace.leaves.extend(leaves);
+        platform_counts.push((platform.clone(), collected.len()));
+        let mut platform_rows: Vec<(JsonValue, WindowEventRow)> = Vec::new();
+        for (_, row) in collected.iter() {
+            let meta = codec::token_meta_from_create_payload(
+                Some(&row.platform),
+                Some(&row.payload),
+                Some(&row.block_time),
+            );
+            entries.push((row.token_address.clone(), meta));
+            platform_rows.push((row.token_address.clone(), row.clone()));
+            total_entries += 1;
+        }
+        logger.log(
+            LogLevel::Info,
+            experiment_id,
+            "BacktestEngine",
+            &format!(
+                "时间范围通道 token 集 ({}): 窗口 token_create {} 票",
+                platform,
+                collected.len()
+            ),
+        );
+        per_platform.push((platform.clone(), platform_rows));
+    }
+    if total_entries == 0 && emit_empty_warn {
+        logger.log(
+            LogLevel::Warn,
+            experiment_id,
+            "BacktestEngine",
+            &format!(
+                "窗口内无 token_create 事件（{} ~ {}）——空 token 集合法形状，回放将零信号",
+                iso_of(s),
+                iso_of(e)
+            ),
+        );
+    }
+    let json = token_meta_sidecar_json(scope_key, &pk, start_ms, end_ms, saved_at, &platform_counts, &entries);
+    trace.entries = entries.clone();
+    trace.platform_counts = platform_counts.clone();
+    Ok(TokenMetaSidecar {
+        scope_key: scope_key.to_string(),
+        platform_key: pk,
+        start_ms,
+        end_ms,
+        platform_counts,
+        per_platform,
+        entries,
+        json,
+    })
+}
+
 fn sidecar_ms(v: Option<f64>) -> JsonValue {
     match v {
         Some(x) => JsonValue::Number(x),
@@ -563,7 +846,7 @@ pub fn validate_token_meta_frozen(
 
 // ── Graduation sidecar ──
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct GradRow {
     pub token_address: JsonValue,
     pub payload: JsonValue,
@@ -580,7 +863,7 @@ pub trait GraduationSource {
     ) -> Result<Vec<GradRow>, TickCacheError>;
 }
 
-fn fetch_grad_retry(
+pub(crate) fn fetch_grad_retry(
     source: &mut dyn GraduationSource,
     sleeper: &dyn Sleeper,
     case_collection_id: Option<&str>,
@@ -604,7 +887,7 @@ fn fetch_grad_retry(
     )))
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct GradEvent {
     pub token: String,
     pub ts_ms: f64,
@@ -635,6 +918,86 @@ fn js_truthy_f64(x: f64) -> bool {
     !(x == 0.0 || x.is_nan())
 }
 
+/// Convert one graduation row to a `GradEvent` (timestamp precedence
+/// `payload.blockTimeMs` -> `block_time`, closed window filter, zero/NaN
+/// funds -> null, missing anchor warn+skip). Shared by sidecar and loader.
+pub(crate) fn grad_row_to_event(
+    row: GradRow,
+    start_ms: Option<f64>,
+    end_ms: Option<f64>,
+    logger: &dyn Logger,
+    experiment_id: Option<&str>,
+) -> Option<GradEvent> {
+    let empty = JsonValue::Object(Vec::new());
+    let payload = if row.payload.truthy() {
+        &row.payload
+    } else {
+        &empty
+    };
+    let btm = payload.get("blockTimeMs").map(|v| v.js_to_number()).unwrap_or(f64::NAN);
+    let ts_ms = if js_truthy_f64(btm) {
+        btm
+    } else if row.block_time.truthy() {
+        time_iso::js_date_value_ms(Some(&row.block_time))
+    } else {
+        0.0
+    };
+    if !js_truthy_f64(ts_ms) {
+        let token_display = row.token_address.js_to_string();
+        logger.log(
+            LogLevel::Warn,
+            experiment_id,
+            "BacktestEngine",
+            &format!("graduation 事件缺时间锚，跳过 | {}", token_display),
+        );
+        return None;
+    }
+    if let Some(s) = start_ms {
+        if js_truthy_f64(s) && ts_ms < s {
+            return None;
+        }
+    }
+    if let Some(e) = end_ms {
+        if js_truthy_f64(e) && ts_ms > e {
+            return None;
+        }
+    }
+    let funds_raw = payload.get("fundsBnb").map(|v| v.js_to_number()).unwrap_or(f64::NAN);
+    let funds_bnb = if funds_raw.is_nan() || funds_raw == 0.0 {
+        JsonValue::Null
+    } else {
+        JsonValue::Number(funds_raw)
+    };
+    let quote_token = match payload.get("quoteToken") {
+        None | Some(JsonValue::Null) => JsonValue::Null,
+        Some(v) => v.clone(),
+    };
+    let token = match &row.token_address {
+        JsonValue::String(s) => s.clone(),
+        other => other.js_to_string(),
+    };
+    Some(GradEvent {
+        token,
+        ts_ms,
+        funds_bnb,
+        quote_token,
+    })
+}
+
+/// JS stable sort by `(a.tsMs - b.tsMs)` (NaN-equivalent diff treated equal).
+pub(crate) fn sort_grad_events(events: &mut [GradEvent]) {
+    events.sort_by(|a, b| {
+        let d = a.ts_ms - b.ts_ms;
+        if d.is_nan() || d == 0.0 {
+            Ordering::Equal
+        } else if d < 0.0 {
+            Ordering::Less
+        } else {
+            Ordering::Greater
+        }
+    });
+}
+
 /// Normal-mode graduation derivation (B11): batches of 50, retries (1 try + 2
 /// retries with 1000ms sleep), blockTimeMs fallback, window filter, stable sort.
 #[allow(clippy::too_many_arguments)]
@@ -657,73 +1020,12 @@ pub fn build_graduation_sidecar(
     for batch in addresses.chunks(50) {
         let rows = fetch_grad_retry(source, sleeper, case_collection_id, batch)?;
         for row in rows {
-            let empty = JsonValue::Object(Vec::new());
-            let payload = if row.payload.truthy() {
-                &row.payload
-            } else {
-                &empty
-            };
-            let btm = payload.get("blockTimeMs").map(|v| v.js_to_number()).unwrap_or(f64::NAN);
-            let ts_ms = if js_truthy_f64(btm) {
-                btm
-            } else if row.block_time.truthy() {
-                time_iso::js_date_value_ms(Some(&row.block_time))
-            } else {
-                0.0
-            };
-            if !js_truthy_f64(ts_ms) {
-                let token_display = row.token_address.js_to_string();
-                logger.log(
-                    LogLevel::Warn,
-                    experiment_id,
-                    "BacktestEngine",
-                    &format!("graduation 事件缺时间锚，跳过 | {}", token_display),
-                );
-                continue;
+            if let Some(ev) = grad_row_to_event(row, start_ms, end_ms, logger, experiment_id) {
+                events.push(ev);
             }
-            if let Some(s) = start_ms {
-                if js_truthy_f64(s) && ts_ms < s {
-                    continue;
-                }
-            }
-            if let Some(e) = end_ms {
-                if js_truthy_f64(e) && ts_ms > e {
-                    continue;
-                }
-            }
-            let funds_raw = payload.get("fundsBnb").map(|v| v.js_to_number()).unwrap_or(f64::NAN);
-            let funds_bnb = if funds_raw.is_nan() || funds_raw == 0.0 {
-                JsonValue::Null
-            } else {
-                JsonValue::Number(funds_raw)
-            };
-            let quote_token = match payload.get("quoteToken") {
-                None | Some(JsonValue::Null) => JsonValue::Null,
-                Some(v) => v.clone(),
-            };
-            let token = match &row.token_address {
-                JsonValue::String(s) => s.clone(),
-                other => other.js_to_string(),
-            };
-            events.push(GradEvent {
-                token,
-                ts_ms,
-                funds_bnb,
-                quote_token,
-            });
         }
     }
-    // JS stable sort by (a.tsMs - b.tsMs); NaN-equivalent diff treated as equal.
-    events.sort_by(|a, b| {
-        let d = a.ts_ms - b.ts_ms;
-        if d.is_nan() || d == 0.0 {
-            Ordering::Equal
-        } else if d < 0.0 {
-            Ordering::Less
-        } else {
-            Ordering::Greater
-        }
-    });
+    sort_grad_events(&mut events);
     let total = events.len();
     logger.log(
         LogLevel::Info,
@@ -752,7 +1054,7 @@ pub fn build_graduation_sidecar(
     })
 }
 
-fn graduation_sidecar_json(
+pub(crate) fn graduation_sidecar_json(
     scope_key: &str,
     platform_key: &str,
     start_ms: Option<f64>,

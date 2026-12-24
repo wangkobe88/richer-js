@@ -1,0 +1,86 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-gate0-e4-prefetch-sell-leg",
+  "description": "E4 seventh field narrativePrefetchCondition on a sell leg fails fast",
+  "areas": [
+    "gate0"
+  ],
+  "oracle": "rust-spec",
+  "input": {
+    "engine": {
+      "class": "fourmeme",
+      "trading_mode": "virtual",
+      "engine_config": {
+        "initialBalance": 100
+      },
+      "experiment": {
+        "id": "exp-1",
+        "experiment_name": "E4",
+        "status": "initializing",
+        "trading_mode": "virtual",
+        "blockchain": "bsc",
+        "config": {
+          "platform": "fourmeme",
+          "strategyId": "pack-e4",
+          "tradeAmount": 0.1
+        }
+      },
+      "base_config": {}
+    },
+    "db": {
+      "strategy_library": [
+        {
+          "id": "pack-e4",
+          "name": "e4",
+          "version": 1,
+          "definition": {
+            "modules": {},
+            "buyLegs": [
+              {
+                "id": "b1",
+                "priority": 1,
+                "condition": "tokenAgeSec >= 5"
+              }
+            ],
+            "sellLegs": [
+              {
+                "id": "s1",
+                "priority": 1,
+                "condition": "profitPercent > 100",
+                "bypassDebounce": true,
+                "narrativePrefetchCondition": "x > 1"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "script": [
+    {
+      "op": "initialize"
+    }
+  ],
+  "expect": {
+    "exit": "startup_fail_fast",
+    "error_code": "BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY",
+    "error_contains": [
+      "[T-Gate0/B1] BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY（Jev v1 module excluded by Gate 0 / 存在未迁移的 Gate 0 停用服务依赖）：",
+      "策略腿字段 narrativePrefetchCondition（sell[0] id=s1）=\"x > 1\" —— legacy 叙事直调/触发/预触发不迁移"
+    ],
+    "calls": [],
+    "call_counts": {
+      "preBuyCheck": 0,
+      "gmgn": 0,
+      "narrative": 0,
+      "opb": 0,
+      "corpus": 0
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  }
+}
