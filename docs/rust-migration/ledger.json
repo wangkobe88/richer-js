@@ -470,5 +470,20 @@
   "doc": "docs/rust-migration/design/crate-dependency-adjudication.md",
   "signedByLead": true,
   "rule": "richer-fa 只依赖 richer-core；共享纯叶子下沉 core；sell-point-type-router 主体归 richer-strategy；无环依赖"
+ },
+ "fixtures": {
+  "strategy_conditions": {
+   "files": [
+    "rust/fixtures/strategy/conditions/real-conditions.json",
+    "rust/fixtures/strategy/conditions/edge-syntax-eval.json",
+    "rust/fixtures/strategy/conditions/fuzz-corpus.json"
+   ],
+   "counts": [
+    99,
+    979,
+    500
+   ],
+   "knownJsDivergence": "公开 evaluateTri 与内部 _evaluateNodeTri 在 knownKeys falsy 时不等价：以公开 API 为准"
+  }
  }
 }
