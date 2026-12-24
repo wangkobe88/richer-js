@@ -788,7 +788,13 @@ fn t5_premise_observe_confirm_and_timeout() {
     fa2.premise.as_mut().unwrap().confirm_condition = Some("currentPrice > 100".into());
     let v2 = run_premise_observe(&mut rt2, &mut fa2, 2001.0);
     assert_eq!(v2, PremiseVerdict::Due);
-    assert!(fa2.premise.as_ref().unwrap().failed);
+    // R1: timeout `due` does NOT latch failed=true; condition recovering can still confirm.
+    assert!(!fa2.premise.as_ref().unwrap().failed);
+    assert!(!fa2.premise.as_ref().unwrap().confirmed);
+    fa2.premise.as_mut().unwrap().confirm_condition = Some("currentPrice > 0".into());
+    let v3 = run_premise_observe(&mut rt2, &mut fa2, 2002.0);
+    assert_eq!(v3, PremiseVerdict::Confirmed);
+    assert!(fa2.premise.as_ref().unwrap().confirmed);
 }
 
 #[test]
@@ -941,11 +947,7 @@ fn t6_b11_burst_cooldown_reason_desc_and_metadata() {
         .find(|r| r["action"] == "sell")
         .unwrap();
     assert_eq!(sell_sig["reason"], "burst承接冷盘(15s承接0<0.1B)");
-    let bc = &sell_sig["metadata"]["burstCooldownInfo"];
-    assert_eq!(bc["batch"], "w1");
-    assert_eq!(bc["w1Bnb"].as_f64(), Some(0.0));
-    assert_eq!(bc["w2Bnb"].as_f64(), Some(0.0));
-    assert_eq!(bc["crewSize"].as_f64(), Some(3.0));
-    assert_eq!(bc["elapsedSec"].as_f64(), Some(16.0));
-    assert_eq!(bc["reason"], "burst 承接冷盘·批1(15s 承接不足)");
+    // R5: JS _emitSellSignal metadata whitelist does NOT include
+    // burstCooldownInfo (it lives only on the strategy object).
+    assert!(sell_sig["metadata"].get("burstCooldownInfo").is_none());
 }

@@ -139,8 +139,8 @@ impl HardExitView for RuntimeHardView<'_> {
     fn clear_first_block_buyer_exit(&mut self, token: &str) {
         self.fa.clear_first_block_buyer_exit(token);
     }
-    fn entry_premise(&self, _token: &str) -> Option<richer_fa::types::EntryPremise> {
-        None
+    fn entry_premise(&self, token: &str) -> Option<richer_fa::types::EntryPremise> {
+        self.fa.get_entry_premise(token)
     }
     fn post_fill_buy_stats(&self, token: &str) -> Option<richer_fa::types::PostFillBuyStats> {
         self.fa.get_post_fill_buy_stats(token, "default", 0.0)
@@ -2098,23 +2098,15 @@ impl BacktestRuntime {
             }
             PremiseObserveVerdict::Holds => PremiseVerdict::Holds,
             PremiseObserveVerdict::Due => {
-                let _ = ctx.fa.mark_entry_premise_failed(token_address);
+                // JS timeout `due` does NOT latch failed=true; factor
+                // entryPremiseFailed is derived from overdue as-of now.
                 ctx.logger.log(
                     LogLevel::Info,
                     Some(&self.init.experiment_id),
                     "EntryPremise",
                     PREMISE_FAIL_EXIT_LOG,
                 );
-                if let Some(f2) = ctx.fa.build_factor_map(token_address, now_ts) {
-                    let _ = self.evaluate_sell_path_at(
-                        token_address,
-                        &f2,
-                        now_ts,
-                        None,
-                        ctx,
-                        state,
-                    );
-                }
+                let _ = state;
                 PremiseVerdict::Due
             }
             _ => PremiseVerdict::None,
@@ -2357,14 +2349,6 @@ impl BacktestRuntime {
         if let Some(trace) = &debounce_trace {
             metadata.insert("sellDebounce".into(), trace.clone());
         }
-        if let Some(bc) = strategy_val.get("burstCooldownInfo") {
-            metadata.insert("burstCooldownInfo".into(), bc.clone());
-        }
-        if let Some(Value::Object(em)) = strategy_val.get("emitMetadata") {
-            for (k, v) in em {
-                metadata.insert(k.clone(), v.clone());
-            }
-        }
         let row = match build_signal_row(
             &*self.ids,
             &self.init.experiment_id,
@@ -2474,6 +2458,23 @@ impl BacktestRuntime {
             ctx.sell_confirm_debouncer.clear(&addr);
             let exit_kind = richer_engine::r#abstract::hard_exit::classify_exit_kind(&strategy_js);
             ctx.fa.mark_last_exit_kind(&addr, exit_kind, Some(now_ts));
+            if exit_kind == "stall" {
+                let wz_hit = sell_gate_layers
+                    .as_ref()
+                    .map(|(_, gl)| {
+                        gl.get("rows")
+                            .and_then(|r| r.as_array())
+                            .map(|rows| {
+                                rows.iter().any(|r| {
+                                    r.get("id").and_then(|v| v.as_str()) == Some("weak_zhuang")
+                                        && r.get("hit").and_then(|v| v.as_bool()) == Some(true)
+                                })
+                            })
+                            .unwrap_or(false)
+                    })
+                    .unwrap_or(false);
+                ctx.fa.mark_last_exit_weak_zhuang(&addr, wz_hit);
+            }
             // cumulative loss lock
             if let Some(lock) = self.init.cum_loss_lock_pct {
                 let cur = state.cum_loss_totals.get(&addr).copied().unwrap_or(0.0);
@@ -3250,6 +3251,11 @@ impl LoopRuntime for BacktestRuntime {
             };
             let verdict = self.premise_observe_inner(&addr, &factors, now_ts, ctx, state);
             match verdict {
+                PremiseVerdict::Due => {
+                    if let Some(f2) = ctx.fa.build_factor_map(&addr, now_ts) {
+                        let _ = self.evaluate_sell_path_at(&addr, &f2, now_ts, None, ctx, state);
+                    }
+                }
                 PremiseVerdict::Holds => {
                     let cg = self.premise_confirm_gate_inner(&token, &factors, now_ts, ctx, state);
                     if cg == PremiseConfirmGate::Due {
