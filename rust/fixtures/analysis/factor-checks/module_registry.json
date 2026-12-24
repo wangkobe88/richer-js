@@ -1,0 +1,1254 @@
+{
+  "schemaVersion": 1,
+  "file": "module_registry.json",
+  "module": "richer-strategy::strategy::module_registry",
+  "jsModule": ["src/market-analysis/module-registry.js","src/market-analysis/factor-pre-buy-check.js","src/market-analysis/factor-responders.js","src/market-analysis/point-type-router.js","src/market-analysis/llm/cheat-questions.mjs","src/market-analysis/llm/buy-point-questions.mjs"],
+  "baselineCommit": "093732b360a3301b47c136114567afcf3b8284df",
+  "nodeVersion": "v23.4.0",
+  "generatedBy": "scripts/rust-parity/record-m3-factor-checks-fixtures.cjs",
+  "spec": "docs/rust-migration/specs/richer-analysis/factor-checks.md",
+  "specSha256": "7c487073fff4709470bb0efc96bd5550307ad6885f281270eb4498ad9711b269",
+  "sourceSha256": {
+    "docs/rust-migration/pointtype-arm-matrix.json": "1997486faad5d8545e249ea96e1023ccea797978f5e9114caef74c900af46117",
+    "src/market-analysis/BuyPointCheckService.js": "a00bd0faa7fb0f7d3f76586c5fc1a300ec587c9c00a233857a840012b7fbc869",
+    "src/market-analysis/CheatCheckService.js": "f4e3d83e42daa30fd6e3a57763d8358a8c43147b14025f87162e3b9144236fa9",
+    "src/market-analysis/act-judge.js": "361187f02bf0f58e2e5f9eacdab73f9c04ae717efad526361d987a2f19f00707",
+    "src/market-analysis/act-stage.js": "ce5dcd8fd882747f2ada295a52e11217464db10ede30d9274249c1acc8819891",
+    "src/market-analysis/buy-point-result-mapper.js": "c8a908e5142232627f50139cac77b09848899044fb4ea8722cf189fd47c66853",
+    "src/market-analysis/buy-point-snapshot.js": "744eda87349a8a5aaa53afadccbb5a651ab114f30e2f7edfac12eaca126b9df3",
+    "src/market-analysis/cheat-grade.js": "1b305b4c37ce4729e0523b176f983fb88cd3faada5b9c79daec358946c6387bd",
+    "src/market-analysis/cheat-result-mapper.js": "7414d2610a78079343af5688409025754689818fc3b859dd03cb4801e8f73829",
+    "src/market-analysis/cheat-snapshot.js": "0a1d3bffc769770f3479192c9ca9e5d43eceb7791940c1148414511b19f28c2b",
+    "src/market-analysis/factor-pre-buy-check.js": "8616363d8a5483310c81b70e084ef0f8d0bfeb2ee078efb525782b48f1d42a39",
+    "src/market-analysis/factor-responders.js": "9038af5d690cd301ca99baf0d6cdb9266dd28fa56f00a4e042359221189e7549",
+    "src/market-analysis/llm/buy-point-questions.mjs": "996e4c69b6cfce0f448c2666e3f74b24f10f1c3943155ea0fafa406262bae37d",
+    "src/market-analysis/llm/cheat-questions.mjs": "d1071b84538355a00e06b5c72ad034a02bcc07fc9bd975747ecdb9d65cc46f99",
+    "src/market-analysis/module-registry.js": "8d9a929a9b85006b0282de7d8ab5faeec57fe6a1294ac0d39bb1d019f3156060",
+    "src/market-analysis/point-type-router.js": "93d3e96d88a9755c494498f9d9e91fcacbf4633fea43d586b9a94a0726b3f537",
+    "src/market-analysis/stall-restart.js": "9c74cacab45c5e99b8a91d670f0fff0488dde2002c6c4a489511aa6abb6c9b32",
+    "src/market-analysis/tpa-gate.js": "81f7c47df21ae3d4abdcb7d6225ed59ae287a6eeeade2057e47c6d6728f728a7",
+    "src/trading-engine/core/gate-layer.js": "016740f13978073e530ac90ffde64b38652eb87afe3b0d2027ffffc45d3ff2ae"
+  },
+  "clock": {
+    "tz": "UTC",
+    "frozenNowMs": 1700000000000,
+    "note": "服务层 op 临时冻结 Date.now；纯函数模块零时钟"
+  },
+  "encoding": {
+    "codec": "scripts/rust-parity/core-fixture-codec.cjs",
+    "conventions": "$jsNumber: NaN/Infinity/-Infinity/-0；$jsUndefined；$jsSet；$jsMap；$jsThrow{name,message}；缺失键≠null"
+  },
+  "description": "module-registry 纯解析 JS oracle（MODULE_NAMES/FACTOR_GENERATION_KEY/listModuleVersions/isFactorGeneration/assertModuleKey 逐字错误文案/resolveModules 含 v1→D3.81·AF1·BP69、混代、null/undefined→{}、形状/未知键 throw）；另附 spec §10.7 runtime_v1_gate_table（非 JS oracle，Rust Gate 0 策略表，源标记 spec-authoritative-rust-gate0）",
+  "specAuthoritativeTables": {
+    "runtime_v1_gate_table": {
+      "source": "spec-authoritative-rust-gate0",
+      "authoritativeImplementation": "rust/crates/richer-strategy/src/strategy/gate0.rs",
+      "authoritativeTest": "rust/crates/richer-strategy/tests/point_type_routing_spec.rs::gate0_jev_v1_runtime_fail_fast_helper",
+      "constants": {
+        "BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY": "BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY",
+        "JEV_V1_MODULE_EXCLUDED_BY_GATE0": "Jev v1 module excluded by Gate 0",
+        "GATE0_JEV_MODULES": ["cheatCheck","actFrontGate","buyPointCheck"]
+      },
+      "predicate": "modules 为对象时，自有键按原序遍历；键 ∈ GATE0_JEV_MODULES 且值 !== 严格字符串 \"v2\" → 违规；不短路；非对象/数组/nullish → 空违规",
+      "messageTemplate": "策略包 modules.<module>=<JSON.stringify(value)> 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移",
+      "aggregateTemplate": "[T-Gate0/B1] BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY（Jev v1 module excluded by Gate 0 / 存在未迁移的 Gate 0 停用服务依赖）：\\n  - <messages join \"\\n  - \">",
+      "optionalResolveStrategyPackStrict": "可选：先对 pack_row.definition.modules 调 assert_gate0_jev_modules_allowed，Err 直接返回（优先于 resolve_strategy_pack 后段校验），Ok 再委托纯 resolve_strategy_pack（结果逐位同纯解析）；纯 resolve_strategy_pack 不调 gate、v1 三模块仍可解析",
+      "cases": [
+        {
+          "id": "allowed_null",
+          "modules": null,
+          "allowed": true,
+          "hasViolation": false,
+          "violations": [],
+          "errorMessage": null,
+          "note": null
+        },
+        {
+          "id": "allowed_undefined",
+          "modules": {
+            "$jsUndefined": true
+          },
+          "allowed": true,
+          "hasViolation": false,
+          "violations": [],
+          "errorMessage": null,
+          "note": null
+        },
+        {
+          "id": "allowed_empty_obj",
+          "modules": {},
+          "allowed": true,
+          "hasViolation": false,
+          "violations": [],
+          "errorMessage": null,
+          "note": null
+        },
+        {
+          "id": "allowed_all_v2",
+          "modules": {
+            "cheatCheck": "v2",
+            "actFrontGate": "v2",
+            "buyPointCheck": "v2"
+          },
+          "allowed": true,
+          "hasViolation": false,
+          "violations": [],
+          "errorMessage": null,
+          "note": null
+        },
+        {
+          "id": "allowed_pure_code_v1",
+          "modules": {
+            "factorCheck": "v1",
+            "pointType": "v1"
+          },
+          "allowed": true,
+          "hasViolation": false,
+          "violations": [],
+          "errorMessage": null,
+          "note": null
+        },
+        {
+          "id": "allowed_point_type_v1",
+          "modules": {
+            "pointType": "v1"
+          },
+          "allowed": true,
+          "hasViolation": false,
+          "violations": [],
+          "errorMessage": null,
+          "note": null
+        },
+        {
+          "id": "allowed_factor_v1_cheat_v2",
+          "modules": {
+            "factorCheck": "v1",
+            "cheatCheck": "v2"
+          },
+          "allowed": true,
+          "hasViolation": false,
+          "violations": [],
+          "errorMessage": null,
+          "note": null
+        },
+        {
+          "id": "allowed_cheat_only_v2",
+          "modules": {
+            "cheatCheck": "v2"
+          },
+          "allowed": true,
+          "hasViolation": false,
+          "violations": [],
+          "errorMessage": null,
+          "note": null
+        },
+        {
+          "id": "allowed_triple_v2_plus_pure",
+          "modules": {
+            "factorCheck": "v1",
+            "pointType": "v1",
+            "cheatCheck": "v2",
+            "actFrontGate": "v2",
+            "buyPointCheck": "v2"
+          },
+          "allowed": true,
+          "hasViolation": false,
+          "violations": [],
+          "errorMessage": null,
+          "note": null
+        },
+        {
+          "id": "allowed_array_shape",
+          "modules": [],
+          "allowed": true,
+          "hasViolation": false,
+          "violations": [],
+          "errorMessage": null,
+          "note": "非对象形状不产违规（形状错误留给 resolveModules）"
+        },
+        {
+          "id": "allowed_string_shape",
+          "modules": "x",
+          "allowed": true,
+          "hasViolation": false,
+          "violations": [],
+          "errorMessage": null,
+          "note": "非对象形状不产违规"
+        },
+        {
+          "id": "allowed_number_shape",
+          "modules": 123,
+          "allowed": true,
+          "hasViolation": false,
+          "violations": [],
+          "errorMessage": null,
+          "note": "非对象形状不产违规"
+        },
+        {
+          "id": "allowed_bool_shape",
+          "modules": true,
+          "allowed": true,
+          "hasViolation": false,
+          "violations": [],
+          "errorMessage": null,
+          "note": "非对象形状不产违规"
+        },
+        {
+          "id": "denied_cheatCheck_v1",
+          "modules": {
+            "cheatCheck": "v1"
+          },
+          "allowed": false,
+          "hasViolation": true,
+          "violations": [
+            {
+              "module": "cheatCheck",
+              "value": "v1",
+              "key": "v1",
+              "message": "策略包 modules.cheatCheck=\"v1\" 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移"
+            }
+          ],
+          "errorMessage": "[T-Gate0/B1] BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY（Jev v1 module excluded by Gate 0 / 存在未迁移的 Gate 0 停用服务依赖）：\n  - 策略包 modules.cheatCheck=\"v1\" 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移",
+          "note": null
+        },
+        {
+          "id": "denied_actFrontGate_v1",
+          "modules": {
+            "actFrontGate": "v1"
+          },
+          "allowed": false,
+          "hasViolation": true,
+          "violations": [
+            {
+              "module": "actFrontGate",
+              "value": "v1",
+              "key": "v1",
+              "message": "策略包 modules.actFrontGate=\"v1\" 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移"
+            }
+          ],
+          "errorMessage": "[T-Gate0/B1] BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY（Jev v1 module excluded by Gate 0 / 存在未迁移的 Gate 0 停用服务依赖）：\n  - 策略包 modules.actFrontGate=\"v1\" 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移",
+          "note": null
+        },
+        {
+          "id": "denied_buyPointCheck_v1",
+          "modules": {
+            "buyPointCheck": "v1"
+          },
+          "allowed": false,
+          "hasViolation": true,
+          "violations": [
+            {
+              "module": "buyPointCheck",
+              "value": "v1",
+              "key": "v1",
+              "message": "策略包 modules.buyPointCheck=\"v1\" 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移"
+            }
+          ],
+          "errorMessage": "[T-Gate0/B1] BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY（Jev v1 module excluded by Gate 0 / 存在未迁移的 Gate 0 停用服务依赖）：\n  - 策略包 modules.buyPointCheck=\"v1\" 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移",
+          "note": null
+        },
+        {
+          "id": "denied_cheat_v3",
+          "modules": {
+            "cheatCheck": "v3"
+          },
+          "allowed": false,
+          "hasViolation": true,
+          "violations": [
+            {
+              "module": "cheatCheck",
+              "value": "v3",
+              "key": "v3",
+              "message": "策略包 modules.cheatCheck=\"v3\" 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移"
+            }
+          ],
+          "errorMessage": "[T-Gate0/B1] BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY（Jev v1 module excluded by Gate 0 / 存在未迁移的 Gate 0 停用服务依赖）：\n  - 策略包 modules.cheatCheck=\"v3\" 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移",
+          "note": null
+        },
+        {
+          "id": "denied_cheat_null",
+          "modules": {
+            "cheatCheck": null
+          },
+          "allowed": false,
+          "hasViolation": true,
+          "violations": [
+            {
+              "module": "cheatCheck",
+              "value": null,
+              "key": null,
+              "message": "策略包 modules.cheatCheck=null 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移"
+            }
+          ],
+          "errorMessage": "[T-Gate0/B1] BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY（Jev v1 module excluded by Gate 0 / 存在未迁移的 Gate 0 停用服务依赖）：\n  - 策略包 modules.cheatCheck=null 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移",
+          "note": null
+        },
+        {
+          "id": "denied_af_null",
+          "modules": {
+            "actFrontGate": null
+          },
+          "allowed": false,
+          "hasViolation": true,
+          "violations": [
+            {
+              "module": "actFrontGate",
+              "value": null,
+              "key": null,
+              "message": "策略包 modules.actFrontGate=null 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移"
+            }
+          ],
+          "errorMessage": "[T-Gate0/B1] BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY（Jev v1 module excluded by Gate 0 / 存在未迁移的 Gate 0 停用服务依赖）：\n  - 策略包 modules.actFrontGate=null 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移",
+          "note": null
+        },
+        {
+          "id": "denied_bp_1",
+          "modules": {
+            "buyPointCheck": 1
+          },
+          "allowed": false,
+          "hasViolation": true,
+          "violations": [
+            {
+              "module": "buyPointCheck",
+              "value": 1,
+              "key": null,
+              "message": "策略包 modules.buyPointCheck=1 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移"
+            }
+          ],
+          "errorMessage": "[T-Gate0/B1] BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY（Jev v1 module excluded by Gate 0 / 存在未迁移的 Gate 0 停用服务依赖）：\n  - 策略包 modules.buyPointCheck=1 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移",
+          "note": null
+        },
+        {
+          "id": "denied_cheat_array_v1",
+          "modules": {
+            "cheatCheck": ["v1"]
+          },
+          "allowed": false,
+          "hasViolation": true,
+          "violations": [
+            {
+              "module": "cheatCheck",
+              "value": ["v1"],
+              "key": null,
+              "message": "策略包 modules.cheatCheck=[\"v1\"] 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移"
+            }
+          ],
+          "errorMessage": "[T-Gate0/B1] BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY（Jev v1 module excluded by Gate 0 / 存在未迁移的 Gate 0 停用服务依赖）：\n  - 策略包 modules.cheatCheck=[\"v1\"] 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移",
+          "note": null
+        },
+        {
+          "id": "denied_cheat_obj",
+          "modules": {
+            "cheatCheck": {
+              "v": "v1"
+            }
+          },
+          "allowed": false,
+          "hasViolation": true,
+          "violations": [
+            {
+              "module": "cheatCheck",
+              "value": {
+                "v": "v1"
+              },
+              "key": null,
+              "message": "策略包 modules.cheatCheck={\"v\":\"v1\"} 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移"
+            }
+          ],
+          "errorMessage": "[T-Gate0/B1] BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY（Jev v1 module excluded by Gate 0 / 存在未迁移的 Gate 0 停用服务依赖）：\n  - 策略包 modules.cheatCheck={\"v\":\"v1\"} 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移",
+          "note": null
+        },
+        {
+          "id": "denied_af_false",
+          "modules": {
+            "actFrontGate": false
+          },
+          "allowed": false,
+          "hasViolation": true,
+          "violations": [
+            {
+              "module": "actFrontGate",
+              "value": false,
+              "key": null,
+              "message": "策略包 modules.actFrontGate=false 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移"
+            }
+          ],
+          "errorMessage": "[T-Gate0/B1] BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY（Jev v1 module excluded by Gate 0 / 存在未迁移的 Gate 0 停用服务依赖）：\n  - 策略包 modules.actFrontGate=false 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移",
+          "note": null
+        },
+        {
+          "id": "denied_bp_empty",
+          "modules": {
+            "buyPointCheck": ""
+          },
+          "allowed": false,
+          "hasViolation": true,
+          "violations": [
+            {
+              "module": "buyPointCheck",
+              "value": "",
+              "key": "",
+              "message": "策略包 modules.buyPointCheck=\"\" 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移"
+            }
+          ],
+          "errorMessage": "[T-Gate0/B1] BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY（Jev v1 module excluded by Gate 0 / 存在未迁移的 Gate 0 停用服务依赖）：\n  - 策略包 modules.buyPointCheck=\"\" 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移",
+          "note": null
+        },
+        {
+          "id": "multi_authoritative_order",
+          "modules": {
+            "buyPointCheck": "v1",
+            "factorCheck": "v1",
+            "cheatCheck": "v1",
+            "actFrontGate": "v1",
+            "pointType": "v1"
+          },
+          "allowed": false,
+          "hasViolation": true,
+          "violations": [
+            {
+              "module": "buyPointCheck",
+              "value": "v1",
+              "key": "v1",
+              "message": "策略包 modules.buyPointCheck=\"v1\" 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移"
+            },
+            {
+              "module": "cheatCheck",
+              "value": "v1",
+              "key": "v1",
+              "message": "策略包 modules.cheatCheck=\"v1\" 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移"
+            },
+            {
+              "module": "actFrontGate",
+              "value": "v1",
+              "key": "v1",
+              "message": "策略包 modules.actFrontGate=\"v1\" 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移"
+            }
+          ],
+          "errorMessage": "[T-Gate0/B1] BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY（Jev v1 module excluded by Gate 0 / 存在未迁移的 Gate 0 停用服务依赖）：\n  - 策略包 modules.buyPointCheck=\"v1\" 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移\n  - 策略包 modules.cheatCheck=\"v1\" 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移\n  - 策略包 modules.actFrontGate=\"v1\" 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移",
+          "note": null
+        },
+        {
+          "id": "multi_reverse_order",
+          "modules": {
+            "actFrontGate": "v1",
+            "cheatCheck": "v1",
+            "buyPointCheck": "v1"
+          },
+          "allowed": false,
+          "hasViolation": true,
+          "violations": [
+            {
+              "module": "actFrontGate",
+              "value": "v1",
+              "key": "v1",
+              "message": "策略包 modules.actFrontGate=\"v1\" 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移"
+            },
+            {
+              "module": "cheatCheck",
+              "value": "v1",
+              "key": "v1",
+              "message": "策略包 modules.cheatCheck=\"v1\" 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移"
+            },
+            {
+              "module": "buyPointCheck",
+              "value": "v1",
+              "key": "v1",
+              "message": "策略包 modules.buyPointCheck=\"v1\" 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移"
+            }
+          ],
+          "errorMessage": "[T-Gate0/B1] BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY（Jev v1 module excluded by Gate 0 / 存在未迁移的 Gate 0 停用服务依赖）：\n  - 策略包 modules.actFrontGate=\"v1\" 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移\n  - 策略包 modules.cheatCheck=\"v1\" 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移\n  - 策略包 modules.buyPointCheck=\"v1\" 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移",
+          "note": null
+        },
+        {
+          "id": "multi_mixed_values",
+          "modules": {
+            "cheatCheck": "v1",
+            "actFrontGate": null,
+            "buyPointCheck": 1
+          },
+          "allowed": false,
+          "hasViolation": true,
+          "violations": [
+            {
+              "module": "cheatCheck",
+              "value": "v1",
+              "key": "v1",
+              "message": "策略包 modules.cheatCheck=\"v1\" 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移"
+            },
+            {
+              "module": "actFrontGate",
+              "value": null,
+              "key": null,
+              "message": "策略包 modules.actFrontGate=null 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移"
+            },
+            {
+              "module": "buyPointCheck",
+              "value": 1,
+              "key": null,
+              "message": "策略包 modules.buyPointCheck=1 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移"
+            }
+          ],
+          "errorMessage": "[T-Gate0/B1] BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY（Jev v1 module excluded by Gate 0 / 存在未迁移的 Gate 0 停用服务依赖）：\n  - 策略包 modules.cheatCheck=\"v1\" 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移\n  - 策略包 modules.actFrontGate=null 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移\n  - 策略包 modules.buyPointCheck=1 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移",
+          "note": null
+        },
+        {
+          "id": "multi_extra_modules_interleaved",
+          "modules": {
+            "factorCheck": "v1",
+            "buyPointCheck": "v1",
+            "pointType": "v1",
+            "cheatCheck": "v3",
+            "actFrontGate": ["v1"]
+          },
+          "allowed": false,
+          "hasViolation": true,
+          "violations": [
+            {
+              "module": "buyPointCheck",
+              "value": "v1",
+              "key": "v1",
+              "message": "策略包 modules.buyPointCheck=\"v1\" 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移"
+            },
+            {
+              "module": "cheatCheck",
+              "value": "v3",
+              "key": "v3",
+              "message": "策略包 modules.cheatCheck=\"v3\" 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移"
+            },
+            {
+              "module": "actFrontGate",
+              "value": ["v1"],
+              "key": null,
+              "message": "策略包 modules.actFrontGate=[\"v1\"] 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移"
+            }
+          ],
+          "errorMessage": "[T-Gate0/B1] BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY（Jev v1 module excluded by Gate 0 / 存在未迁移的 Gate 0 停用服务依赖）：\n  - 策略包 modules.buyPointCheck=\"v1\" 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移\n  - 策略包 modules.cheatCheck=\"v3\" 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移\n  - 策略包 modules.actFrontGate=[\"v1\"] 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移",
+          "note": null
+        }
+      ]
+    }
+  },
+  "expectIds": ["mr_meta_constants","mr_assert_factorCheck_v1","mr_assert_cheatCheck_v1","mr_assert_cheatCheck_v2","mr_assert_actFrontGate_v2","mr_assert_buyPointCheck_v2","mr_assert_pointType_v1","mr_assert_factorCheck_v2_throws","mr_assert_pointType_v2_throws","mr_assert_unknown_module_bogus","mr_assert_unknown_module_empty","mr_assert_unknown_module_null","mr_assert_unknown_module_undefined","mr_assert_unknown_module_number","mr_assert_unknown_module_object","mr_assert_unknown_module_array","mr_assert_unknown_module_proto","mr_assert_unknown_module_constructor","mr_assert_unknown_module_toString","mr_assert_unknown_version_v3","mr_assert_unknown_version_upper","mr_assert_unknown_version_empty","mr_assert_unknown_version_null","mr_assert_unknown_version_undefined","mr_assert_unknown_version_number","mr_assert_unknown_version_proto","mr_assert_unknown_version_constructor","mr_resolve_no_args","mr_resolve_undefined","mr_resolve_null","mr_resolve_empty_obj","mr_resolve_all_v1","mr_resolve_factor_and_point_v1","mr_resolve_three_v2","mr_resolve_mixed","mr_resolve_mixed_v1_v2","mr_resolve_order_preserved_reverse","mr_resolve_factorCheck_v2_throws","mr_resolve_cheatCheck_v3_throws","mr_resolve_bogus_module_throws","mr_resolve_array_shape_throws","mr_resolve_string_shape_throws","mr_resolve_number_shape_throws","mr_resolve_bool_shape_throws","mr_resolve_null_proto_key_throws"],
+  "jsOnlyExpectIds": [],
+  "fixtures": [
+    {
+      "id": "pure_resolver_parity",
+      "description": "module-registry 6 导出纯解析 parity（T2 richer-strategy 已有实现保持逐位一致；v1 三模块可解析）",
+      "sourceTest": "_test_factor_responders E / spec §5.2 §5.3 §10.7",
+      "notes": "resolve_strategy_pack 既有输入（含 E1 {\"cheatCheck\":\"v1\",\"pointType\":\"v1\"} → Ok、disabledLegs=[16,19]）由既有 rust/fixtures/strategy 与 point-type-routing spec 覆盖，本文件不重复录制；本文件只锁定 module-registry.js 导出。",
+      "ops": [
+        {
+          "expectId": "mr_meta_constants",
+          "op": "mr.meta",
+          "input": {}
+        },
+        {
+          "expectId": "mr_assert_factorCheck_v1",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "assertModuleKey",
+            "args": ["factorCheck","v1"]
+          }
+        },
+        {
+          "expectId": "mr_assert_cheatCheck_v1",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "assertModuleKey",
+            "args": ["cheatCheck","v1"]
+          }
+        },
+        {
+          "expectId": "mr_assert_cheatCheck_v2",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "assertModuleKey",
+            "args": ["cheatCheck","v2"]
+          }
+        },
+        {
+          "expectId": "mr_assert_actFrontGate_v2",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "assertModuleKey",
+            "args": ["actFrontGate","v2"]
+          }
+        },
+        {
+          "expectId": "mr_assert_buyPointCheck_v2",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "assertModuleKey",
+            "args": ["buyPointCheck","v2"]
+          }
+        },
+        {
+          "expectId": "mr_assert_pointType_v1",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "assertModuleKey",
+            "args": ["pointType","v1"]
+          }
+        },
+        {
+          "expectId": "mr_assert_factorCheck_v2_throws",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "assertModuleKey",
+            "args": ["factorCheck","v2"]
+          }
+        },
+        {
+          "expectId": "mr_assert_pointType_v2_throws",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "assertModuleKey",
+            "args": ["pointType","v2"]
+          }
+        },
+        {
+          "expectId": "mr_assert_unknown_module_bogus",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "assertModuleKey",
+            "args": ["bogus","v1"]
+          }
+        },
+        {
+          "expectId": "mr_assert_unknown_module_empty",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "assertModuleKey",
+            "args": ["","v1"]
+          }
+        },
+        {
+          "expectId": "mr_assert_unknown_module_null",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "assertModuleKey",
+            "args": [null,"v1"]
+          }
+        },
+        {
+          "expectId": "mr_assert_unknown_module_undefined",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "assertModuleKey",
+            "args": [
+              {
+                "$jsUndefined": true
+              },
+              "v1"
+            ]
+          }
+        },
+        {
+          "expectId": "mr_assert_unknown_module_number",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "assertModuleKey",
+            "args": [123,"v1"]
+          }
+        },
+        {
+          "expectId": "mr_assert_unknown_module_object",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "assertModuleKey",
+            "args": [
+              {},
+              "v1"
+            ]
+          }
+        },
+        {
+          "expectId": "mr_assert_unknown_module_array",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "assertModuleKey",
+            "args": [["factorCheck"],"v1"]
+          }
+        },
+        {
+          "expectId": "mr_assert_unknown_module_proto",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "assertModuleKey",
+            "args": ["__proto__","v1"]
+          }
+        },
+        {
+          "expectId": "mr_assert_unknown_module_constructor",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "assertModuleKey",
+            "args": ["constructor","v1"]
+          }
+        },
+        {
+          "expectId": "mr_assert_unknown_module_toString",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "assertModuleKey",
+            "args": ["toString","v1"]
+          }
+        },
+        {
+          "expectId": "mr_assert_unknown_version_v3",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "assertModuleKey",
+            "args": ["cheatCheck","v3"]
+          }
+        },
+        {
+          "expectId": "mr_assert_unknown_version_upper",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "assertModuleKey",
+            "args": ["cheatCheck","V1"]
+          }
+        },
+        {
+          "expectId": "mr_assert_unknown_version_empty",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "assertModuleKey",
+            "args": ["cheatCheck",""]
+          }
+        },
+        {
+          "expectId": "mr_assert_unknown_version_null",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "assertModuleKey",
+            "args": ["cheatCheck",null]
+          }
+        },
+        {
+          "expectId": "mr_assert_unknown_version_undefined",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "assertModuleKey",
+            "args": [
+              "cheatCheck",
+              {
+                "$jsUndefined": true
+              }
+            ]
+          }
+        },
+        {
+          "expectId": "mr_assert_unknown_version_number",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "assertModuleKey",
+            "args": ["cheatCheck",1]
+          }
+        },
+        {
+          "expectId": "mr_assert_unknown_version_proto",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "assertModuleKey",
+            "args": ["cheatCheck","__proto__"]
+          }
+        },
+        {
+          "expectId": "mr_assert_unknown_version_constructor",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "assertModuleKey",
+            "args": ["cheatCheck","constructor"]
+          }
+        },
+        {
+          "expectId": "mr_resolve_no_args",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "resolveModules",
+            "args": []
+          }
+        },
+        {
+          "expectId": "mr_resolve_undefined",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "resolveModules",
+            "args": [
+              {
+                "$jsUndefined": true
+              }
+            ]
+          }
+        },
+        {
+          "expectId": "mr_resolve_null",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "resolveModules",
+            "args": [null]
+          }
+        },
+        {
+          "expectId": "mr_resolve_empty_obj",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "resolveModules",
+            "args": [
+              {}
+            ]
+          }
+        },
+        {
+          "expectId": "mr_resolve_all_v1",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "resolveModules",
+            "args": [
+              {
+                "factorCheck": "v1",
+                "cheatCheck": "v1",
+                "actFrontGate": "v1",
+                "buyPointCheck": "v1",
+                "pointType": "v1"
+              }
+            ]
+          }
+        },
+        {
+          "expectId": "mr_resolve_factor_and_point_v1",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "resolveModules",
+            "args": [
+              {
+                "factorCheck": "v1",
+                "pointType": "v1"
+              }
+            ]
+          }
+        },
+        {
+          "expectId": "mr_resolve_three_v2",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "resolveModules",
+            "args": [
+              {
+                "cheatCheck": "v2",
+                "actFrontGate": "v2",
+                "buyPointCheck": "v2"
+              }
+            ]
+          }
+        },
+        {
+          "expectId": "mr_resolve_mixed",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "resolveModules",
+            "args": [
+              {
+                "factorCheck": "v1",
+                "cheatCheck": "v2",
+                "actFrontGate": "v2",
+                "buyPointCheck": "v2",
+                "pointType": "v1"
+              }
+            ]
+          }
+        },
+        {
+          "expectId": "mr_resolve_mixed_v1_v2",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "resolveModules",
+            "args": [
+              {
+                "cheatCheck": "v1",
+                "actFrontGate": "v2"
+              }
+            ]
+          }
+        },
+        {
+          "expectId": "mr_resolve_order_preserved_reverse",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "resolveModules",
+            "args": [
+              {
+                "pointType": "v1",
+                "buyPointCheck": "v2",
+                "actFrontGate": "v2",
+                "cheatCheck": "v1",
+                "factorCheck": "v1"
+              }
+            ]
+          }
+        },
+        {
+          "expectId": "mr_resolve_factorCheck_v2_throws",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "resolveModules",
+            "args": [
+              {
+                "factorCheck": "v2"
+              }
+            ]
+          }
+        },
+        {
+          "expectId": "mr_resolve_cheatCheck_v3_throws",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "resolveModules",
+            "args": [
+              {
+                "cheatCheck": "v3"
+              }
+            ]
+          }
+        },
+        {
+          "expectId": "mr_resolve_bogus_module_throws",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "resolveModules",
+            "args": [
+              {
+                "bogus": "v1"
+              }
+            ]
+          }
+        },
+        {
+          "expectId": "mr_resolve_array_shape_throws",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "resolveModules",
+            "args": [[]]
+          }
+        },
+        {
+          "expectId": "mr_resolve_string_shape_throws",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "resolveModules",
+            "args": ["x"]
+          }
+        },
+        {
+          "expectId": "mr_resolve_number_shape_throws",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "resolveModules",
+            "args": [123]
+          }
+        },
+        {
+          "expectId": "mr_resolve_bool_shape_throws",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "resolveModules",
+            "args": [true]
+          }
+        },
+        {
+          "expectId": "mr_resolve_null_proto_key_throws",
+          "op": "js.callExport",
+          "input": {
+            "module": "mr",
+            "fn": "resolveModules",
+            "args": [
+              {}
+            ]
+          }
+        }
+      ],
+      "expect": {
+        "mr_meta_constants": {
+          "MODULE_NAMES": ["factorCheck","cheatCheck","actFrontGate","buyPointCheck","pointType"],
+          "FACTOR_GENERATION_KEY": "v2",
+          "exportKeys": ["assertModuleKey","resolveModules","listModuleVersions","MODULE_NAMES","FACTOR_GENERATION_KEY","isFactorGeneration"],
+          "listModuleVersions": {
+            "factorCheck": ["v1"],
+            "cheatCheck": ["v1","v2"],
+            "actFrontGate": ["v1","v2"],
+            "buyPointCheck": ["v1","v2"],
+            "pointType": ["v1"]
+          },
+          "isFactorGenerationKeys": [
+            "v2",
+            "v1",
+            "V2",
+            "",
+            null,
+            {
+              "$jsUndefined": true
+            },
+            2,
+            ["v2"]
+          ],
+          "isFactorGenerationResults": [true,false,false,false,false,false,false,false]
+        },
+        "mr_assert_factorCheck_v1": true,
+        "mr_assert_cheatCheck_v1": true,
+        "mr_assert_cheatCheck_v2": true,
+        "mr_assert_actFrontGate_v2": true,
+        "mr_assert_buyPointCheck_v2": true,
+        "mr_assert_pointType_v1": true,
+        "mr_assert_factorCheck_v2_throws": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "策略包 modules.factorCheck 携带未知版本键 \"v2\"（可用：v1）"
+          }
+        },
+        "mr_assert_pointType_v2_throws": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "策略包 modules.pointType 携带未知版本键 \"v2\"（可用：v1）"
+          }
+        },
+        "mr_assert_unknown_module_bogus": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "策略包 modules 携带未知模块名 \"bogus\"（可用：factorCheck/cheatCheck/actFrontGate/buyPointCheck/pointType）"
+          }
+        },
+        "mr_assert_unknown_module_empty": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "策略包 modules 携带未知模块名 \"\"（可用：factorCheck/cheatCheck/actFrontGate/buyPointCheck/pointType）"
+          }
+        },
+        "mr_assert_unknown_module_null": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "策略包 modules 携带未知模块名 null（可用：factorCheck/cheatCheck/actFrontGate/buyPointCheck/pointType）"
+          }
+        },
+        "mr_assert_unknown_module_undefined": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "策略包 modules 携带未知模块名 undefined（可用：factorCheck/cheatCheck/actFrontGate/buyPointCheck/pointType）"
+          }
+        },
+        "mr_assert_unknown_module_number": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "策略包 modules 携带未知模块名 123（可用：factorCheck/cheatCheck/actFrontGate/buyPointCheck/pointType）"
+          }
+        },
+        "mr_assert_unknown_module_object": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "策略包 modules 携带未知模块名 {}（可用：factorCheck/cheatCheck/actFrontGate/buyPointCheck/pointType）"
+          }
+        },
+        "mr_assert_unknown_module_array": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "策略包 modules 携带未知模块名 [\"factorCheck\"]（可用：factorCheck/cheatCheck/actFrontGate/buyPointCheck/pointType）"
+          }
+        },
+        "mr_assert_unknown_module_proto": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "策略包 modules 携带未知模块名 \"__proto__\"（可用：factorCheck/cheatCheck/actFrontGate/buyPointCheck/pointType）"
+          }
+        },
+        "mr_assert_unknown_module_constructor": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "策略包 modules 携带未知模块名 \"constructor\"（可用：factorCheck/cheatCheck/actFrontGate/buyPointCheck/pointType）"
+          }
+        },
+        "mr_assert_unknown_module_toString": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "策略包 modules 携带未知模块名 \"toString\"（可用：factorCheck/cheatCheck/actFrontGate/buyPointCheck/pointType）"
+          }
+        },
+        "mr_assert_unknown_version_v3": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "策略包 modules.cheatCheck 携带未知版本键 \"v3\"（可用：v1/v2）"
+          }
+        },
+        "mr_assert_unknown_version_upper": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "策略包 modules.cheatCheck 携带未知版本键 \"V1\"（可用：v1/v2）"
+          }
+        },
+        "mr_assert_unknown_version_empty": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "策略包 modules.cheatCheck 携带未知版本键 \"\"（可用：v1/v2）"
+          }
+        },
+        "mr_assert_unknown_version_null": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "策略包 modules.cheatCheck 携带未知版本键 null（可用：v1/v2）"
+          }
+        },
+        "mr_assert_unknown_version_undefined": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "策略包 modules.cheatCheck 携带未知版本键 undefined（可用：v1/v2）"
+          }
+        },
+        "mr_assert_unknown_version_number": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "策略包 modules.cheatCheck 携带未知版本键 1（可用：v1/v2）"
+          }
+        },
+        "mr_assert_unknown_version_proto": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "策略包 modules.cheatCheck 携带未知版本键 \"__proto__\"（可用：v1/v2）"
+          }
+        },
+        "mr_assert_unknown_version_constructor": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "策略包 modules.cheatCheck 携带未知版本键 \"constructor\"（可用：v1/v2）"
+          }
+        },
+        "mr_resolve_no_args": {},
+        "mr_resolve_undefined": {},
+        "mr_resolve_null": {},
+        "mr_resolve_empty_obj": {},
+        "mr_resolve_all_v1": {
+          "factorCheck": "FP183",
+          "cheatCheck": "D3.81",
+          "actFrontGate": "AF1",
+          "buyPointCheck": "BP69",
+          "pointType": "PT333"
+        },
+        "mr_resolve_factor_and_point_v1": {
+          "factorCheck": "FP183",
+          "pointType": "PT333"
+        },
+        "mr_resolve_three_v2": {
+          "cheatCheck": "CF1",
+          "actFrontGate": "AF3",
+          "buyPointCheck": "BPF3"
+        },
+        "mr_resolve_mixed": {
+          "factorCheck": "FP183",
+          "cheatCheck": "CF1",
+          "actFrontGate": "AF3",
+          "buyPointCheck": "BPF3",
+          "pointType": "PT333"
+        },
+        "mr_resolve_mixed_v1_v2": {
+          "cheatCheck": "D3.81",
+          "actFrontGate": "AF3"
+        },
+        "mr_resolve_order_preserved_reverse": {
+          "pointType": "PT333",
+          "buyPointCheck": "BPF3",
+          "actFrontGate": "AF3",
+          "cheatCheck": "D3.81",
+          "factorCheck": "FP183"
+        },
+        "mr_resolve_factorCheck_v2_throws": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "策略包 modules.factorCheck 携带未知版本键 \"v2\"（可用：v1）"
+          }
+        },
+        "mr_resolve_cheatCheck_v3_throws": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "策略包 modules.cheatCheck 携带未知版本键 \"v3\"（可用：v1/v2）"
+          }
+        },
+        "mr_resolve_bogus_module_throws": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "策略包 modules 携带未知模块名 \"bogus\"（可用：factorCheck/cheatCheck/actFrontGate/buyPointCheck/pointType）"
+          }
+        },
+        "mr_resolve_array_shape_throws": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "策略包 modules 段形状非法（须为对象）"
+          }
+        },
+        "mr_resolve_string_shape_throws": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "策略包 modules 段形状非法（须为对象）"
+          }
+        },
+        "mr_resolve_number_shape_throws": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "策略包 modules 段形状非法（须为对象）"
+          }
+        },
+        "mr_resolve_bool_shape_throws": {
+          "$jsThrow": {
+            "name": "Error",
+            "message": "策略包 modules 段形状非法（须为对象）"
+          }
+        },
+        "mr_resolve_null_proto_key_throws": {}
+      }
+    }
+  ],
+  "fixtureSha256": "ef77983168a2d1cbee954be6cecea107cc20715ec3375975f2b9c2cca06d8d19"
+}
