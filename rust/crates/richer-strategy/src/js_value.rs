@@ -5,13 +5,16 @@
 //! Maps, Sets). Per spec §1.4 / OPEN-3/5/7 we preserve the JS value kind rather
 //! than eagerly `String()`-normalizing.
 
+use std::borrow::Cow;
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashSet};
 use std::hash::{Hash, Hasher};
 
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::numeric::{js_number_parse, js_number_to_string, js_trim};
+use crate::fast::{fast_hash_str, FastBuild};
+use crate::numeric::{js_number_parse, js_number_parse_str, js_number_to_string, js_trim};
 
 /// Any JS value needed by `ConditionEvaluator` semantics.
 ///
@@ -400,6 +403,268 @@ pub fn js_is_numeric_literal(value: &JsValue) -> bool {
     crate::numeric::js_numeric_literal_regex_str(js_trim(&s))
 }
 
+/// JS `ToPrimitive` (hint number) result for relational comparison.
+///
+/// Only primitive kinds appear; aggregates are stringified first
+/// (Array -> `join(',')`, Object -> `"[object Object]"`, Map/Set -> their
+/// `Object.prototype.toString` tags). Note that `ConditionEvaluator` blocks
+/// relational comparisons when the *original* operand is a string; this path
+/// is reached for arrays/objects/bools/numbers (spec fuzz domain fix).
+#[derive(Debug, Clone)]
+pub enum JsPrimitive<'a> {
+    Number(f64),
+    Bool(bool),
+    Str(Cow<'a, str>),
+    Null,
+    Undefined,
+}
+
+impl JsPrimitive<'_> {
+    pub fn to_number(&self) -> f64 {
+        match self {
+            JsPrimitive::Number(n) => *n,
+            JsPrimitive::Bool(b) => {
+                if *b {
+                    1.0
+                } else {
+                    0.0
+                }
+            }
+            JsPrimitive::Str(s) => js_number_parse_str(s),
+            JsPrimitive::Null => 0.0,
+            JsPrimitive::Undefined => f64::NAN,
+        }
+    }
+}
+
+/// JS `ToPrimitive(value, hint number)` for `ConditionEvaluator` values.
+#[inline]
+pub fn js_to_primitive(value: &JsValue) -> JsPrimitive<'_> {
+    match value {
+        JsValue::Number(n) => JsPrimitive::Number(*n),
+        JsValue::Bool(b) => JsPrimitive::Bool(*b),
+        JsValue::String(s) => JsPrimitive::Str(Cow::Borrowed(s.as_str())),
+        JsValue::Null => JsPrimitive::Null,
+        JsValue::Undefined => JsPrimitive::Undefined,
+        JsValue::Array(items) => {
+            if items.is_empty() {
+                JsPrimitive::Str(Cow::Borrowed(""))
+            } else {
+                JsPrimitive::Str(Cow::Owned(js_to_string(value)))
+            }
+        }
+        JsValue::Object(_) => JsPrimitive::Str(Cow::Borrowed("[object Object]")),
+        JsValue::Map(_) => JsPrimitive::Str(Cow::Borrowed("[object Map]")),
+        JsValue::Set(_) => JsPrimitive::Str(Cow::Borrowed("[object Set]")),
+    }
+}
+
+/// JS UTF-16 code-unit string comparison (no allocation).
+#[inline]
+pub fn js_utf16_cmp(a: &str, b: &str) -> Ordering {
+    let mut ai = a.encode_utf16();
+    let mut bi = b.encode_utf16();
+    loop {
+        match (ai.next(), bi.next()) {
+            (None, None) => return Ordering::Equal,
+            (None, Some(_)) => return Ordering::Less,
+            (Some(_), None) => return Ordering::Greater,
+            (Some(x), Some(y)) => {
+                if x != y {
+                    return x.cmp(&y);
+                }
+            }
+        }
+    }
+}
+
+/// JS relational comparison (`<`, `>`, `<=`, `>=`) after the caller's
+/// nullish / original-string guards. Implements `ToPrimitive` + string-vs-
+/// number algorithm exactly (including arrays/objects in the fuzz domain).
+#[inline]
+pub fn js_relational(
+    left: &JsValue,
+    right: &JsValue,
+    op: &str,
+) -> bool {
+    let lp = js_to_primitive(left);
+    let rp = js_to_primitive(right);
+    js_relational_primitives(&lp, &rp, op)
+}
+
+/// Shared relational core over already-ToPrimitive'd values.
+#[inline]
+pub fn js_relational_primitives(
+    lp: &JsPrimitive<'_>,
+    rp: &JsPrimitive<'_>,
+    op: &str,
+) -> bool {
+    let ord: Option<Ordering> = match (lp, rp) {
+        (JsPrimitive::Str(a), JsPrimitive::Str(b)) => Some(js_utf16_cmp(a, b)),
+        _ => {
+            let a = lp.to_number();
+            let b = rp.to_number();
+            if a.is_nan() || b.is_nan() {
+                None
+            } else if a < b {
+                Some(Ordering::Less)
+            } else if a > b {
+                Some(Ordering::Greater)
+            } else {
+                Some(Ordering::Equal)
+            }
+        }
+    };
+    match (op, ord) {
+        ("<", Some(Ordering::Less)) => true,
+        (">", Some(Ordering::Greater)) => true,
+        ("<=", Some(Ordering::Less | Ordering::Equal)) => true,
+        (">=", Some(Ordering::Greater | Ordering::Equal)) => true,
+        _ => false,
+    }
+}
+
+/// Fast open-addressed plain-JS-object factor table.
+///
+/// Semantics: string property keys, explicit own-key lookup only (no
+/// `Object.prototype` chain — OPEN-7). Entries are hash-indexed once at
+/// construction; lookups accept a precomputed Fx hash so compiled plans hash
+/// each key once at compile time instead of per evaluation.
+#[derive(Debug, Clone)]
+pub struct FactorObject {
+    entries: Vec<(String, JsValue)>,
+    slots: Vec<FactorSlot>,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct FactorSlot {
+    hash: u64,
+    idx: u32,
+}
+
+const EMPTY_SLOT: FactorSlot = FactorSlot {
+    hash: 0,
+    idx: u32::MAX,
+};
+
+impl FactorObject {
+    pub fn new() -> Self {
+        Self {
+            entries: Vec::new(),
+            slots: Vec::new(),
+        }
+    }
+
+    pub fn from_map(map: BTreeMap<String, JsValue>) -> Self {
+        let entries: Vec<(String, JsValue)> = map.into_iter().collect();
+        Self::from_entries(entries)
+    }
+
+    pub fn from_entries(entries: Vec<(String, JsValue)>) -> Self {
+        let n = entries.len();
+        let slots = if n == 0 {
+            Vec::new()
+        } else {
+            let cap = (n * 2).next_power_of_two().max(4);
+            let mut slots = vec![EMPTY_SLOT; cap];
+            let mask = cap - 1;
+            for (i, (k, _)) in entries.iter().enumerate() {
+                let hash = fast_hash_str(k);
+                let mut p = (hash as usize) & mask;
+                while slots[p].idx != u32::MAX {
+                    p = (p + 1) & mask;
+                }
+                slots[p] = FactorSlot {
+                    hash,
+                    idx: i as u32,
+                };
+            }
+            slots
+        };
+        Self { entries, slots }
+    }
+
+    #[inline]
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    #[inline]
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    /// Lookup with a precomputed `fast_hash_str(key)`.
+    #[inline]
+    pub fn get_str_prehashed(&self, key: &str, hash: u64) -> Option<&JsValue> {
+        if self.slots.is_empty() {
+            return None;
+        }
+        let mask = self.slots.len() - 1;
+        let mut p = (hash as usize) & mask;
+        loop {
+            let slot = unsafe { *self.slots.get_unchecked(p) };
+            if slot.idx == u32::MAX {
+                return None;
+            }
+            if slot.hash == hash {
+                let (k, v) = unsafe { self.entries.get_unchecked(slot.idx as usize) };
+                if k == key {
+                    return Some(v);
+                }
+            }
+            p = (p + 1) & mask;
+        }
+    }
+
+    #[inline]
+    pub fn get_str(&self, key: &str) -> Option<&JsValue> {
+        self.get_str_prehashed(key, fast_hash_str(key))
+    }
+
+    /// JS `ToPropertyKey` lookup for arbitrary JS key values.
+    #[inline]
+    pub fn get_js_key(&self, key: &JsValue) -> Option<&JsValue> {
+        match key {
+            JsValue::String(s) => self.get_str(s),
+            other => {
+                let prop = js_to_string(other);
+                self.get_str(&prop)
+            }
+        }
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = (&String, &JsValue)> {
+        self.entries.iter().map(|(k, v)| (k, v))
+    }
+
+    pub fn into_map(self) -> BTreeMap<String, JsValue> {
+        self.entries.into_iter().collect()
+    }
+}
+
+impl Default for FactorObject {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl PartialEq for FactorObject {
+    fn eq(&self, other: &Self) -> bool {
+        self.entries.len() == other.entries.len()
+            && self
+                .entries
+                .iter()
+                .all(|(k, v)| other.get_str(k).map(|w| v == w).unwrap_or(false))
+    }
+}
+
+impl From<BTreeMap<String, JsValue>> for FactorObject {
+    fn from(map: BTreeMap<String, JsValue>) -> Self {
+        Self::from_map(map)
+    }
+}
+
 /// `factorResults` argument:
 /// - `Object`: plain JS object (ToPropertyKey lookup, no prototype chain — OPEN-7)
 /// - `Map`: JS `Map` (SameValueZero on original key value)
@@ -408,7 +673,7 @@ pub fn js_is_numeric_literal(value: &JsValue) -> bool {
 ///   arrays and strings; other primitives yield `undefined`)
 #[derive(Debug, Clone, PartialEq)]
 pub enum FactorResults {
-    Object(BTreeMap<String, JsValue>),
+    Object(FactorObject),
     Map(Vec<(JsValue, JsValue)>),
     Null,
     Undefined,
@@ -418,7 +683,7 @@ pub enum FactorResults {
 impl FactorResults {
     pub fn from_js_value(value: &JsValue) -> Self {
         match value {
-            JsValue::Object(map) => FactorResults::Object(map.clone()),
+            JsValue::Object(map) => FactorResults::Object(FactorObject::from_map(map.clone())),
             JsValue::Map(entries) => FactorResults::Map(entries.clone()),
             JsValue::Null => FactorResults::Null,
             JsValue::Undefined => FactorResults::Undefined,
@@ -437,31 +702,34 @@ impl FactorResults {
         K: Into<String>,
         V: Into<JsValue>,
     {
-        let mut map = BTreeMap::new();
+        let mut entries = Vec::new();
         for (k, v) in pairs {
-            map.insert(k.into(), v.into());
+            entries.push((k.into(), v.into()));
         }
-        FactorResults::Object(map)
+        FactorResults::Object(FactorObject::from_entries(entries))
     }
 
     pub fn empty_object() -> Self {
-        FactorResults::Object(BTreeMap::new())
+        FactorResults::Object(FactorObject::new())
     }
 }
 
 /// JS `Set<JsValue>` used for `knownKeys` / `availableFactorIds` in the typed API.
 ///
 /// Membership uses SameValueZero (`-0`/`0`, `NaN` equal) and preserves value
-/// kinds (string `"true"` is distinct from boolean `true`).
+/// kinds (string `"true"` is distinct from boolean `true`). A parallel string
+/// index allows allocation-free `contains_str` for compiled plan keys.
 #[derive(Debug, Clone, Default)]
 pub struct FactorKeySet {
-    inner: HashSet<JsValue>,
+    inner: HashSet<JsValue, FastBuild>,
+    strings: HashSet<Box<str>, FastBuild>,
 }
 
 impl FactorKeySet {
     pub fn new() -> Self {
         Self {
-            inner: HashSet::new(),
+            inner: HashSet::default(),
+            strings: HashSet::default(),
         }
     }
 
@@ -486,19 +754,31 @@ impl FactorKeySet {
     }
 
     pub fn insert(&mut self, value: JsValue) {
+        match &value {
+            JsValue::String(s) => {
+                self.strings.insert(s.as_str().into());
+            }
+            _ => {}
+        }
         self.inner.insert(value);
     }
 
     pub fn insert_str(&mut self, value: &str) {
+        self.strings.insert(value.into());
         self.inner.insert(JsValue::String(value.to_string()));
     }
 
+    #[inline]
     pub fn contains(&self, value: &JsValue) -> bool {
-        self.inner.contains(value)
+        match value {
+            JsValue::String(s) => self.strings.contains(s.as_str()),
+            _ => self.inner.contains(value),
+        }
     }
 
+    #[inline]
     pub fn contains_str(&self, value: &str) -> bool {
-        self.inner.contains(&JsValue::String(value.to_string()))
+        self.strings.contains(value)
     }
 
     pub fn len(&self) -> usize {

@@ -33,7 +33,7 @@ fn obj(pairs: &[(&str, JsValue)]) -> FactorResults {
     for (k, v) in pairs {
         map.insert((*k).to_string(), v.clone());
     }
-    FactorResults::Object(map)
+    FactorResults::Object(map.into())
 }
 
 fn factor_map(pairs: &[(&str, JsValue)]) -> FactorResults {
@@ -1059,7 +1059,7 @@ fn evaluate_tri_compiled_equals_recursive_except_falsy_known_keys() {
                 JsValue::Null
             },
         );
-        let factors = FactorResults::Object(map);
+        let factors = FactorResults::Object(map.into());
         let mut known = FactorKeySet::new();
         for k in [
             "a", "b", "c", "d", "missing1", "missing2", "missing3", "missing4", "platform",
@@ -1821,4 +1821,178 @@ fn parse_real_condition_corpus_shapes() {
         let _ = ConditionEvaluator::extract_buy_range_from_condition(ConditionInput::Ast(&ast));
         let _ = e.validate_condition(&ast, &key_set(&[]));
     }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 9. JS ToPrimitive relational comparison (arrays / objects in fuzz domain)
+// ─────────────────────────────────────────────────────────────────────────────
+
+#[test]
+fn relational_to_primitive_arrays_objects() {
+    let e = ev();
+    // Minimal repro from fuzz domain: a < b, a=[], b=[1,2] -> "'' < '1,2'" true
+    let f = obj(&[
+        ("a", JsValue::Array(vec![])),
+        ("b", JsValue::Array(vec![num(1.0), num(2.0)])),
+    ]);
+    assert_bool(&e, "a < b", &f, true);
+    assert_bool(&e, "a > b", &f, false);
+    assert_bool(&e, "a <= b", &f, true);
+    assert_bool(&e, "a >= b", &f, false);
+
+    // Both stringified -> UTF-16 lexicographic, not numeric
+    let f_numish = obj(&[
+        ("a", JsValue::Array(vec![num(2.0)])),
+        ("b", JsValue::Array(vec![num(10.0)])),
+    ]);
+    assert_bool(&e, "a < b", &f_numish, false); // "2" < "10" false
+    assert_bool(&e, "a > b", &f_numish, true);
+
+    // Array vs number: ToPrimitive array -> string, then ToNumber both
+    let f_arr_num = obj(&[
+        ("a", JsValue::Array(vec![num(3.0)])),
+        ("n", num(5.0)),
+    ]);
+    assert_bool(&e, "a < n", &f_arr_num, true);
+    assert_bool(&e, "a > n", &f_arr_num, false);
+    let f_empty_num = obj(&[("a", JsValue::Array(vec![])), ("n", num(0.0))]);
+    assert_bool(&e, "a <= n", &f_empty_num, true);
+    assert_bool(&e, "a < n", &f_empty_num, false);
+
+    // Array with null/undefined elements joins to empty slots
+    let f_holes = obj(&[
+        ("a", JsValue::Array(vec![JsValue::Null])),
+        ("b", JsValue::Array(vec![num(1.0)])),
+    ]);
+    assert_bool(&e, "a < b", &f_holes, true); // "" < "1" true
+
+    // Plain objects both stringify to "[object Object]" -> equal strings
+    let f_obj = obj(&[
+        ("a", JsValue::object()),
+        ("b", JsValue::object()),
+        ("n", num(0.0)),
+    ]);
+    assert_bool(&e, "a < b", &f_obj, false);
+    assert_bool(&e, "a <= b", &f_obj, true);
+    assert_bool(&e, "a >= b", &f_obj, true);
+    assert_bool(&e, "a < n", &f_obj, false); // Number("[object Object]") NaN
+    assert_bool(&e, "a <= n", &f_obj, false);
+    assert_bool(&e, "a >= n", &f_obj, false);
+
+    // Object vs array
+    let f_obj_arr = obj(&[
+        ("o", JsValue::object()),
+        ("a", JsValue::Array(vec![num(1.0)])),
+    ]);
+    // "[object Object]" vs "1": '[' (0x5B) > '1' (0x31) -> o > a true
+    assert_bool(&e, "o > a", &f_obj_arr, true);
+    assert_bool(&e, "o < a", &f_obj_arr, false);
+
+    // Map / Set tags
+    let f_ms = obj(&[
+        ("m", JsValue::Map(vec![])),
+        ("s", JsValue::Set(vec![])),
+    ]);
+    // "[object Map]" < "[object Set]" ('M' < 'S')
+    assert_bool(&e, "m < s", &f_ms, true);
+    assert_bool(&e, "s > m", &f_ms, true);
+
+    // null / undefined operands still short-circuit false (including !=)
+    let f_null = obj(&[
+        ("a", JsValue::Array(vec![])),
+        ("n", JsValue::Null),
+        ("u", JsValue::Undefined),
+    ]);
+    assert_bool(&e, "a < n", &f_null, false);
+    assert_bool(&e, "a > u", &f_null, false);
+    assert_bool(&e, "a != n", &f_null, false);
+
+    // Booleans keep ToNumber semantics
+    let f_bool = obj(&[("b", JsValue::Bool(true)), ("n", num(0.0)), ("a", JsValue::Array(vec![]))]);
+    assert_bool(&e, "b > n", &f_bool, true);
+    assert_bool(&e, "a < b", &f_bool, true); // 0 < 1
+
+    // Original string operands still blocked for relational (guard unchanged)
+    let f_str = obj(&[("s", s("2")), ("a", JsValue::Array(vec![num(10.0)]))]);
+    assert_bool(&e, "s < a", &f_str, false);
+    assert_bool(&e, "a > s", &f_str, false);
+
+    // Strict equality rules preserved for aggregates (no ToPrimitive on ==)
+    let f_eq = obj(&[
+        ("a", JsValue::Array(vec![])),
+        ("b", JsValue::Array(vec![])),
+        ("n", num(0.0)),
+    ]);
+    assert_bool(&e, "a == b", &f_eq, false);
+    assert_bool(&e, "a != b", &f_eq, true);
+    assert_bool(&e, "a == n", &f_eq, false);
+    assert_bool(&e, "a != n", &f_eq, true);
+
+    // Same factor entry referenced twice: JS object identity === true for arrays
+    let f_same = obj(&[("b", JsValue::Array(vec![num(1.0), s("2")]))]);
+    assert_bool(&e, "b == b", &f_same, true);
+    assert_bool(&e, "b != b", &f_same, false);
+    assert_tri(&e, "b == b", &f_same, KnownKeys::Set(&key_set(&["b"])), Some(true));
+    // evaluate_node_tri oracle must preserve this identity too
+    let ast_bb = parse("b == b");
+    assert_eq!(
+        e.evaluate_node_tri(&ast_bb, &f_same, KnownKeys::Set(&key_set(&["b"])))
+            .unwrap(),
+        Some(true)
+    );
+
+    // evaluateTri / evaluateWithScore follow same comparison path
+    let f_tri = obj(&[
+        ("a", JsValue::Array(vec![])),
+        ("b", JsValue::Array(vec![num(1.0), num(2.0)])),
+    ]);
+    assert_tri(&e, "a < b", &f_tri, KnownKeys::All, Some(true));
+    assert_eq!(e.evaluate_with_score("a < b", &f_tri).unwrap(), 100.0);
+    // Nested array join + UTF-16 order
+    let f_nested = obj(&[
+        ("a", JsValue::Array(vec![JsValue::Array(vec![num(1.0), num(2.0)])])),
+        ("b", s("1,2")),
+    ]);
+    // right original string -> blocked
+    assert_bool(&e, "a < b", &f_nested, false);
+    let f_nested2 = obj(&[
+        ("a", JsValue::Array(vec![JsValue::Array(vec![num(1.0), num(2.0)])])),
+        ("b", JsValue::Array(vec![num(1.0), num(2.0)])),
+    ]);
+    // a -> "1,2", b -> "1,2" equal
+    assert_bool(&e, "a < b", &f_nested2, false);
+    assert_bool(&e, "a <= b", &f_nested2, true);
+}
+
+#[test]
+fn deep_mixed_nesting_iterative_fallback() {
+    // Alternating AND/OR nesting deeper than REC_DEPTH_LIMIT exercises the
+    // explicit-stack fallback in both direct AST and compiled plan paths.
+    let e = ev();
+    let mut cond = String::from("a == 1");
+    for i in 0..200 {
+        if i % 2 == 0 {
+            cond = format!("({cond} OR a == 2)");
+        } else {
+            cond = format!("({cond} AND a == 1)");
+        }
+    }
+    let ast = parse(&cond);
+    let f = obj(&[("a", num(1.0))]);
+    assert_eq!(e.evaluate_ast(&ast, &f).unwrap(), true);
+    assert_eq!(e.evaluate_str(&cond, &f).unwrap(), true);
+    assert_eq!(
+        e.evaluate_tri_str(&cond, &f, KnownKeys::Set(&key_set(&["a"])))
+            .unwrap(),
+        Some(true)
+    );
+    assert_eq!(
+        e.evaluate_node_tri(&ast, &f, KnownKeys::Set(&key_set(&["a"])))
+            .unwrap(),
+        Some(true)
+    );
+    // false branch at the innermost position
+    let f0 = obj(&[("a", num(9.0))]);
+    assert_eq!(e.evaluate_ast(&ast, &f0).unwrap(), false);
+    assert_eq!(e.evaluate_str(&cond, &f0).unwrap(), false);
 }

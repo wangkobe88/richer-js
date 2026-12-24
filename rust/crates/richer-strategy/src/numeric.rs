@@ -38,19 +38,21 @@ pub fn is_js_whitespace(c: char) -> bool {
 }
 
 /// JS `String.prototype.trim`.
+#[inline]
 pub fn js_trim(s: &str) -> &str {
-    s.trim_matches(is_js_whitespace)
-}
-
-fn starts_with_literal(chars: &[char], pos: usize, lit: &str) -> bool {
-    let mut i = pos;
-    for expected in lit.chars() {
-        if i >= chars.len() || chars[i] != expected {
-            return false;
+    let b = s.as_bytes();
+    if let (Some(&first), Some(&last)) = (b.first(), b.last()) {
+        if first < 0x80
+            && last < 0x80
+            && !matches!(first, 0x09..=0x0D | 0x20)
+            && !matches!(last, 0x09..=0x0D | 0x20)
+        {
+            return s;
         }
-        i += 1;
+    } else {
+        return s;
     }
-    true
+    s.trim_matches(is_js_whitespace)
 }
 
 /// JS `parseFloat(string)` (string input, already ToString'ed by caller).
@@ -63,76 +65,158 @@ fn starts_with_literal(chars: &[char], pos: usize, lit: &str) -> bool {
 /// - exponent mark without digits backtracks (`"1e"` -> `1`),
 /// - stops at first invalid char (`"12abc"` -> `12`),
 /// - NaN when no digits precede/after the dot.
+const POW10: [f64; 23] = [
+    1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16,
+    1e17, 1e18, 1e19, 1e20, 1e21, 1e22,
+];
+
 pub fn js_parse_float_str(input: &str) -> f64 {
+    // Fast zero-allocation byte parser. Decimal grammar is ASCII-only; any
+    // non-ASCII byte is not a valid digit/dot/exponent/sign and terminates the
+    // numeric prefix exactly like JS `parseFloat`. Leading/trailing JS
+    // whitespace is already stripped by `js_trim`.
     let s = js_trim(input);
-    let chars: Vec<char> = s.chars().collect();
-    let len = chars.len();
+    let b = s.as_bytes();
+    let len = b.len();
+    if len == 0 {
+        return f64::NAN;
+    }
+    let first = b[0];
+    if !(first.is_ascii_digit()
+        || first == b'.'
+        || first == b'+'
+        || first == b'-'
+        || first == b'I')
+    {
+        return f64::NAN;
+    }
     let mut i = 0usize;
     let mut neg = false;
-    if i < len && (chars[i] == '+' || chars[i] == '-') {
-        neg = chars[i] == '-';
+    if b[i] == b'+' || b[i] == b'-' {
+        neg = b[i] == b'-';
         i += 1;
     }
-
-    // `Infinity` is case-sensitive and prefix-matched ("Infinityabc" -> inf).
-    if starts_with_literal(&chars, i, "Infinity") {
+    // Case-sensitive `Infinity` prefix (e.g. "Infinityabc" -> inf).
+    if b.len() >= i + 8 && &b[i..i + 8] == b"Infinity" {
         return if neg {
             f64::NEG_INFINITY
         } else {
             f64::INFINITY
         };
     }
-
     let int_start = i;
-    while i < len && chars[i].is_ascii_digit() {
+    while i < len && b[i].is_ascii_digit() {
         i += 1;
     }
     let int_end = i;
-
-    let mut saw_dot = false;
     let mut frac_start = i;
     let mut frac_end = i;
-    if i < len && chars[i] == '.' {
-        saw_dot = true;
+    if i < len && b[i] == b'.' {
         i += 1;
         frac_start = i;
-        while i < len && chars[i].is_ascii_digit() {
+        while i < len && b[i].is_ascii_digit() {
             i += 1;
         }
         frac_end = i;
-    }
-
-    let has_int = int_end > int_start;
-    let has_frac = frac_end > frac_start;
-    if !has_int && !has_frac {
+        if int_end == int_start && frac_end == frac_start {
+            return f64::NAN;
+        }
+    } else if int_end == int_start {
         return f64::NAN;
     }
-
     let mantissa_end = i;
-
-    // Exponent: valid only when 'e'/'E' is followed by optional sign and >=1 digit.
-    let mut exponent: Option<String> = None;
-    if i < len && (chars[i] == 'e' || chars[i] == 'E') {
-        let e_start = i;
+    // Exponent: valid only when 'e'/'E' + optional sign + >=1 digit.
+    let mut end = mantissa_end;
+    let mut exp_val: i64 = 0;
+    if i < len && (b[i] == b'e' || b[i] == b'E') {
         let mut j = i + 1;
-        if j < len && (chars[j] == '+' || chars[j] == '-') {
+        let mut exp_neg = false;
+        if j < len && (b[j] == b'+' || b[j] == b'-') {
+            exp_neg = b[j] == b'-';
             j += 1;
         }
         let digits_start = j;
-        while j < len && chars[j].is_ascii_digit() {
+        while j < len && b[j].is_ascii_digit() {
             j += 1;
         }
         if j > digits_start {
-            exponent = Some(chars[e_start..j].iter().collect());
+            end = j;
+            let mut e: i64 = 0;
+            let mut overflow = false;
+            for &d in &b[digits_start..j] {
+                if e > 1_000_000_000 {
+                    overflow = true;
+                    break;
+                }
+                e = e * 10 + (d - b'0') as i64;
+            }
+            if overflow {
+                let magnitude = s[int_start..end].parse::<f64>().unwrap_or(f64::NAN);
+                return if neg { -magnitude } else { magnitude };
+            }
+            exp_val = if exp_neg { -e } else { e };
         }
     }
-    let _ = saw_dot;
 
-    let mut normalized: String = chars[int_start..mantissa_end].iter().collect();
-    if let Some(exp) = exponent {
-        normalized.push_str(&exp);
+    // Fast correctly-rounded decimal path: <=15 significant digits with a
+    // decimal power in [-22, 22] (10^k is exact as f64 up to 1e22, and the
+    // single mul/div is correctly rounded). Otherwise fall back to Rust parse.
+    let int_digits = &b[int_start..int_end];
+    let frac_digits = &b[frac_start..frac_end];
+    let int_len = int_digits.len();
+    let total_len = int_len + frac_digits.len();
+    if total_len <= 18 {
+        let mut first_nz: Option<usize> = None;
+        let mut last_nz: Option<usize> = None;
+        for k in 0..total_len {
+            let d = if k < int_len {
+                int_digits[k]
+            } else {
+                frac_digits[k - int_len]
+            };
+            if d != b'0' {
+                if first_nz.is_none() {
+                    first_nz = Some(k);
+                }
+                last_nz = Some(k);
+            }
+        }
+        match (first_nz, last_nz) {
+            (None, _) => {
+                return if neg { -0.0 } else { 0.0 };
+            }
+            (Some(f), Some(l)) if l - f + 1 <= 15 => {
+                let mut mant: u64 = 0;
+                for k in f..=l {
+                    let d = if k < int_len {
+                        int_digits[k]
+                    } else {
+                        frac_digits[k - int_len]
+                    };
+                    mant = mant * 10 + (d - b'0') as u64;
+                }
+                let base_pow = if l < int_len {
+                    (int_len - 1 - l) as i64
+                } else {
+                    -((l - int_len + 1) as i64)
+                };
+                let total_pow = base_pow + exp_val;
+                if (-22..=22).contains(&total_pow) {
+                    let mag = if total_pow >= 0 {
+                        (mant as f64) * POW10[total_pow as usize]
+                    } else {
+                        (mant as f64) / POW10[(-total_pow) as usize]
+                    };
+                    return if neg { -mag } else { mag };
+                }
+            }
+            _ => {}
+        }
     }
-    let magnitude = match normalized.parse::<f64>() {
+
+    // Fallback: slice guaranteed to match Rust's f64 decimal grammar (forms
+    // like "1.", ".5", "1.e3", ".5e2" are all accepted).
+    let magnitude = match s[int_start..end].parse::<f64>() {
         Ok(v) => v,
         Err(_) => return f64::NAN,
     };
@@ -146,7 +230,20 @@ pub fn js_parse_float_str(input: &str) -> f64 {
 /// JS `parseFloat(arg)` for an arbitrary JS value (calls `ToString(arg)` first).
 pub fn js_parse_float(value: &JsValue) -> f64 {
     match value {
-        JsValue::Number(n) => js_parse_float_str(&js_number_to_string(*n)),
+        JsValue::String(s) => js_parse_float_str(s),
+        JsValue::Number(n) => {
+            // `ToString(n)` is the shortest round-trip decimal, so finite
+            // non-zero numbers parse back to themselves; NaN stays NaN; -0
+            // stringifies to "0" -> +0.
+            if n.is_nan() {
+                f64::NAN
+            } else if *n == 0.0 {
+                0.0
+            } else {
+                *n
+            }
+        }
+        JsValue::Null | JsValue::Undefined | JsValue::Bool(_) => f64::NAN,
         other => js_parse_float_str(&js_to_string(other)),
     }
 }

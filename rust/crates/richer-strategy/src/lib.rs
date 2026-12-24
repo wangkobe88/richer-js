@@ -6,6 +6,8 @@
 pub const CRATE_NAME: &str = "richer-strategy";
 pub const MIGRATION_STATUS: &str = "M1-T1-implemented";
 
+mod fast;
+mod fast_plan;
 pub mod ast;
 pub mod condition_evaluator;
 pub mod error;
@@ -19,7 +21,7 @@ pub use condition_evaluator::{
     ConditionEvaluator, ConditionInput, KnownKeys, KnownKeysOwned, OperandTri, ValidationResult,
 };
 pub use error::ConditionError;
-pub use js_value::{FactorKeySet, FactorResults, JsValue};
+pub use js_value::{FactorKeySet, FactorObject, FactorResults, JsValue};
 pub use strategy::{
     EvalOptions, FactorKeySets, JsVal, LogSink, PackResolveDeps, PackRow, Strategy,
     StrategyEngine, StrategyError, ValidationOutcome,

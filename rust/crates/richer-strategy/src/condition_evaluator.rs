@@ -16,16 +16,24 @@
 //!   OR (it counts satisfied ratio across COMPARISON leaves only).
 
 use std::borrow::Cow;
-use std::collections::{BTreeSet, HashMap};
+use std::cell::RefCell;
+use std::collections::hash_map::Entry;
+use std::collections::BTreeSet;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering as AtomicOrdering};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 
 use serde::{Deserialize, Serialize, Serializer};
 
 use crate::ast::{Ast, ComparisonNode};
 use crate::error::ConditionError;
+use crate::fast::{fast_hash_str, FastHashMap, StringCache};
+use crate::fast_plan::{
+    eval_ast_bool, eval_ast_node_tri_oracle, eval_comparison_direct, eval_plan_bool,
+    eval_plan_tri, normalize_plan_known, operand_value_direct, Plan, PlanKnown,
+};
 use crate::js_value::{
-    js_is_numeric_literal, js_same_value_zero_ref, js_strict_eq, js_to_number, js_to_string,
-    js_truthy, FactorKeySet, FactorResults, JsValue,
+    js_is_numeric_literal, js_relational, js_same_value_zero_ref, js_strict_eq, js_to_number,
+    js_to_string, js_truthy, FactorKeySet, FactorResults, JsValue,
 };
 use crate::numeric::{is_js_whitespace, js_parse_float, js_trim};
 
@@ -454,15 +462,115 @@ impl CompiledNode {
 // Evaluator
 // ─────────────────────────────────────────────────────────────────────────────
 
-struct CompiledCacheEntry {
-    weak: Weak<Ast>,
-    plan: Arc<CompiledNode>,
+static NEXT_EVAL_ID: AtomicU64 = AtomicU64::new(1);
+
+const TLS_SLOTS: usize = 4;
+
+struct TlsPlanEntry {
+    evaluator_id: u64,
+    generation: u64,
+    key: Box<str>,
+    plan: Arc<Plan>,
 }
 
-/// JS `ConditionEvaluator` instance (parse cache + tri compile cache).
+struct TlsPlanCache {
+    entries: [Option<TlsPlanEntry>; TLS_SLOTS],
+    next: usize,
+}
+
+thread_local! {
+    static PLAN_TLS: RefCell<TlsPlanCache> = RefCell::new(TlsPlanCache {
+        entries: [None, None, None, None],
+        next: 0,
+    });
+}
+
+/// Evaluate via a per-thread plan cache (exact string key comparison, so it
+/// cannot false-hit; invalidated by evaluator id + `clear_cache` generation).
+fn tls_eval_bool(
+    evaluator_id: u64,
+    generation: u64,
+    key: &str,
+    factors: &FactorResults,
+) -> Option<Result<bool, ConditionError>> {
+    PLAN_TLS.with(|cell| {
+        let cache = cell.borrow();
+        for entry in cache.entries.iter().flatten() {
+            if entry.evaluator_id == evaluator_id
+                && entry.generation == generation
+                && entry.key.as_ref() == key
+            {
+                return Some(eval_plan_bool(&entry.plan, factors));
+            }
+        }
+        None
+    })
+}
+
+fn tls_eval_tri(
+    evaluator_id: u64,
+    generation: u64,
+    key: &str,
+    factors: &FactorResults,
+    norm: PlanKnown<'_>,
+) -> Option<Result<Option<bool>, ConditionError>> {
+    PLAN_TLS.with(|cell| {
+        let cache = cell.borrow();
+        for entry in cache.entries.iter().flatten() {
+            if entry.evaluator_id == evaluator_id
+                && entry.generation == generation
+                && entry.key.as_ref() == key
+            {
+                return Some(if matches!(norm, PlanKnown::Off) {
+                    eval_plan_bool(&entry.plan, factors).map(Some)
+                } else {
+                    eval_plan_tri(&entry.plan, factors, norm)
+                });
+            }
+        }
+        None
+    })
+}
+
+fn tls_store_plan(evaluator_id: u64, generation: u64, key: &str, plan: &Arc<Plan>) {
+    PLAN_TLS.with(|cell| {
+        let mut cache = cell.borrow_mut();
+        for entry in cache.entries.iter().flatten() {
+            if entry.evaluator_id == evaluator_id
+                && entry.generation == generation
+                && entry.key.as_ref() == key
+            {
+                return;
+            }
+        }
+        let idx = cache.next;
+        cache.next = (idx + 1) % TLS_SLOTS;
+        cache.entries[idx] = Some(TlsPlanEntry {
+            evaluator_id,
+            generation,
+            key: key.into(),
+            plan: plan.clone(),
+        });
+    });
+}
+
+struct CacheEntry {
+    ast: Arc<Ast>,
+    plan: Arc<Plan>,
+}
+
+struct PlanCacheEntry {
+    weak: Weak<Ast>,
+    plan: Arc<Plan>,
+}
+
+/// JS `ConditionEvaluator` instance (parse cache + compiled plan cache).
 pub struct ConditionEvaluator {
-    cache: Mutex<HashMap<String, Arc<Ast>>>,
-    tri_compiled: Mutex<HashMap<usize, CompiledCacheEntry>>,
+    id: u64,
+    generation: AtomicU64,
+    tri_has_plans: AtomicBool,
+    cache: Mutex<StringCache<CacheEntry>>,
+    tri_compiled: Mutex<FastHashMap<usize, PlanCacheEntry>>,
 }
 
 impl Default for ConditionEvaluator {
@@ -474,8 +582,11 @@ impl Default for ConditionEvaluator {
 impl ConditionEvaluator {
     pub fn new() -> Self {
         Self {
-            cache: Mutex::new(HashMap::new()),
-            tri_compiled: Mutex::new(HashMap::new()),
+            id: NEXT_EVAL_ID.fetch_add(1, AtomicOrdering::Relaxed),
+            generation: AtomicU64::new(0),
+            tri_has_plans: AtomicBool::new(false),
+            cache: Mutex::new(StringCache::new()),
+            tri_compiled: Mutex::new(FastHashMap::default()),
         }
     }
 
@@ -491,14 +602,23 @@ impl ConditionEvaluator {
             return Err(ConditionError::expected_string());
         }
         let trimmed = js_trim(condition);
+        let hash = fast_hash_str(trimmed);
         let mut cache = lock(&self.cache);
-        if let Some(ast) = cache.get(trimmed) {
-            return Ok(ast.clone());
+        if let Some(entry) = cache.get_prehashed(trimmed, hash) {
+            return Ok(entry.ast.clone());
         }
-        let ast = parse_expression(trimmed)?;
-        let arc = Arc::new(ast);
-        cache.insert(trimmed.to_string(), arc.clone());
-        Ok(arc)
+        let ast = Arc::new(parse_expression(trimmed)?);
+        let plan = Arc::new(Plan::compile(&ast));
+        cache.insert(
+            trimmed.to_string(),
+            hash,
+            CacheEntry {
+                ast: ast.clone(),
+                plan,
+            },
+        );
+        drop(cache);
+        Ok(ast)
     }
 
     /// JS `parseCondition(value)` with arbitrary JS value input (falsy or
@@ -518,6 +638,7 @@ impl ConditionEvaluator {
     /// `clearCache()`: clears parse cache only (`_triCompiled` is untouched).
     pub fn clear_cache(&self) {
         lock(&self.cache).clear();
+        self.generation.fetch_add(1, AtomicOrdering::Release);
     }
 
     // ── validateCondition ────────────────────────────────────────────────
@@ -618,18 +739,45 @@ impl ConditionEvaluator {
     ) -> Result<bool, ConditionError> {
         match condition {
             ConditionInput::Str(s) => self.evaluate_str(s, factors),
-            ConditionInput::Ast(ast) => self.evaluate_node(ast, factors),
+            ConditionInput::Ast(ast) => self.evaluate_ast(ast, factors),
         }
     }
 
-    /// String-only convenience path (uses parse cache).
+    /// String-only convenience path (uses parse cache + compiled plan).
     pub fn evaluate_str(
         &self,
         condition: &str,
         factors: &FactorResults,
     ) -> Result<bool, ConditionError> {
-        let ast = self.parse_condition(condition)?;
-        self.evaluate_node(&ast, factors)
+        if condition.is_empty() {
+            return Err(ConditionError::expected_string());
+        }
+        let trimmed = js_trim(condition);
+        let generation = self.generation.load(AtomicOrdering::Acquire);
+        if let Some(res) = tls_eval_bool(self.id, generation, trimmed, factors) {
+            return res;
+        }
+        let hash = fast_hash_str(trimmed);
+        let mut cache = lock(&self.cache);
+        if let Some(entry) = cache.get_prehashed(trimmed, hash) {
+            let plan = entry.plan.clone();
+            drop(cache);
+            tls_store_plan(self.id, generation, trimmed, &plan);
+            return eval_plan_bool(&plan, factors);
+        }
+        let ast = Arc::new(parse_expression(trimmed)?);
+        let plan = Arc::new(Plan::compile(&ast));
+        cache.insert(
+            trimmed.to_string(),
+            hash,
+            CacheEntry {
+                ast,
+                plan: plan.clone(),
+            },
+        );
+        drop(cache);
+        tls_store_plan(self.id, generation, trimmed, &plan);
+        eval_plan_bool(&plan, factors)
     }
 
     /// AST-only convenience path.
@@ -638,7 +786,19 @@ impl ConditionEvaluator {
         ast: &Ast,
         factors: &FactorResults,
     ) -> Result<bool, ConditionError> {
-        self.evaluate_node(ast, factors)
+        // Safe cache hit: a live Arc at this address proved by strong_count>0
+        // means this `&Ast` is that same allocation (plan cache is populated
+        // by `evaluate_tri_arc`). Skipped entirely until a plan exists.
+        if self.tri_has_plans.load(AtomicOrdering::Relaxed) {
+            let key = ast as *const Ast as usize;
+            let cache = lock(&self.tri_compiled);
+            if let Some(entry) = cache.get(&key) {
+                if entry.weak.strong_count() > 0 {
+                    return eval_plan_bool(&entry.plan, factors);
+                }
+            }
+        }
+        eval_ast_bool(ast, factors)
     }
 
     /// Raw JS value input (string parsed; non-string treated as AST node).
@@ -651,7 +811,7 @@ impl ConditionEvaluator {
             JsValue::String(s) => self.evaluate_str(s, factors),
             other => {
                 let ast = Ast::from_js_value(other);
-                self.evaluate_node(&ast, factors)
+                eval_ast_bool(&ast, factors)
             }
         }
     }
@@ -659,64 +819,15 @@ impl ConditionEvaluator {
     /// `_evaluateNode(node, factorResults)` — public because
     /// `PreBuyCheckService._evaluateKnownFalseTerm` calls it directly.
     ///
-    /// Iterative implementation; preserves JS short-circuiting (left `false`
-    /// for AND / left `true` for OR must not evaluate right, which is
-    /// observable when factorResults is null and right would throw TypeError).
+    /// Preserves JS short-circuiting (left `false` for AND / left `true` for
+    /// OR must not evaluate right, which is observable when factorResults is
+    /// null and right would throw TypeError).
     pub fn evaluate_node(
         &self,
         node: &Ast,
         factors: &FactorResults,
     ) -> Result<bool, ConditionError> {
-        enum Task<'a> {
-            Eval(&'a Ast),
-            AndAfterLeft(&'a Ast),
-            OrAfterLeft(&'a Ast),
-        }
-        let mut tasks: Vec<Task<'_>> = vec![Task::Eval(node)];
-        let mut values: Vec<bool> = Vec::new();
-        while let Some(task) = tasks.pop() {
-            match task {
-                Task::Eval(n) => match n {
-                    Ast::And { left, right } => {
-                        tasks.push(Task::AndAfterLeft(right));
-                        tasks.push(Task::Eval(left));
-                    }
-                    Ast::Or { left, right } => {
-                        tasks.push(Task::OrAfterLeft(right));
-                        tasks.push(Task::Eval(left));
-                    }
-                    Ast::IsNull { operand } => {
-                        let val = self.get_operand_value_cow(operand, factors)?;
-                        values.push(val.is_nullish());
-                    }
-                    Ast::IsNotNull { operand } => {
-                        let val = self.get_operand_value_cow(operand, factors)?;
-                        values.push(!val.is_nullish());
-                    }
-                    Ast::Comparison(c) => {
-                        values.push(self.evaluate_comparison(c, factors)?);
-                    }
-                    Ast::Invalid(_) => values.push(false),
-                },
-                Task::AndAfterLeft(right) => {
-                    let left = values.pop().unwrap_or(false);
-                    if !left {
-                        values.push(false);
-                    } else {
-                        tasks.push(Task::Eval(right));
-                    }
-                }
-                Task::OrAfterLeft(right) => {
-                    let left = values.pop().unwrap_or(false);
-                    if left {
-                        values.push(true);
-                    } else {
-                        tasks.push(Task::Eval(right));
-                    }
-                }
-            }
-        }
-        Ok(values.pop().unwrap_or(false))
+        self.evaluate_ast(node, factors)
     }
 
     /// `_evaluateComparison(node, factorResults)`.
@@ -725,13 +836,7 @@ impl ConditionEvaluator {
         node: &ComparisonNode,
         factors: &FactorResults,
     ) -> Result<bool, ConditionError> {
-        let left = self.get_operand_value_cow(&node.left, factors)?;
-        let right: Cow<'_, JsValue> = if node.right_is_string_literal() {
-            Cow::Borrowed(&node.right)
-        } else {
-            self.get_operand_value_cow(&node.right, factors)?
-        };
-        Ok(compare_values(left.as_ref(), right.as_ref(), &node.operator))
+        eval_comparison_direct(node, factors)
     }
 
     /// `_getOperandValue(operand, factorResults)`.
@@ -740,27 +845,15 @@ impl ConditionEvaluator {
         operand: &JsValue,
         factors: &FactorResults,
     ) -> Result<JsValue, ConditionError> {
-        Ok(self.get_operand_value_cow(operand, factors)?.into_owned())
-    }
-
-    fn get_operand_value_cow<'a>(
-        &self,
-        operand: &JsValue,
-        factors: &'a FactorResults,
-    ) -> Result<Cow<'a, JsValue>, ConditionError> {
-        let pf = js_parse_float(operand);
-        if !pf.is_nan() {
-            return Ok(Cow::Owned(JsValue::Number(pf)));
-        }
-        lookup_factor_cow(operand, factors)
+        operand_value_direct(operand, factors)
     }
 
     // ── Tri-valued evaluation ────────────────────────────────────────────
 
     /// `evaluateTri(condition, factorResults, knownKeys)`.
     ///
-    /// `ConditionInput::Ast` compiles fresh; use [`Self::evaluate_tri_arc`] or a
-    /// string input to hit the per-instance compile cache.
+    /// `ConditionInput::Ast` uses the safe Arc-identity plan cache when the
+    /// AST was registered, else compiles a plan for this call.
     pub fn evaluate_tri(
         &self,
         condition: ConditionInput<'_>,
@@ -769,22 +862,79 @@ impl ConditionEvaluator {
     ) -> Result<Option<bool>, ConditionError> {
         match condition {
             ConditionInput::Str(s) => self.evaluate_tri_str(s, factors, known_keys),
-            ConditionInput::Ast(ast) => {
-                let plan = self.compile_tri_node(ast);
-                plan.eval(factors, known_keys)
-            }
+            ConditionInput::Ast(ast) => self.evaluate_tri_ast_borrowed(ast, factors, known_keys),
         }
     }
 
-    /// String input path (parse cache -> arc compile cache).
+    fn evaluate_tri_ast_borrowed(
+        &self,
+        ast: &Ast,
+        factors: &FactorResults,
+        known_keys: KnownKeys<'_>,
+    ) -> Result<Option<bool>, ConditionError> {
+        let norm = normalize_plan_known(known_keys);
+        if matches!(norm, PlanKnown::Off) {
+            // Compiled JS closure with falsy knownKeys = no filter = binary eval.
+            return self.evaluate_ast(ast, factors).map(Some);
+        }
+        if self.tri_has_plans.load(AtomicOrdering::Relaxed) {
+            let key = ast as *const Ast as usize;
+            let cache = lock(&self.tri_compiled);
+            if let Some(entry) = cache.get(&key) {
+                if entry.weak.strong_count() > 0 {
+                    return eval_plan_tri(&entry.plan, factors, norm);
+                }
+            }
+        }
+        let plan = Plan::compile(ast);
+        eval_plan_tri(&plan, factors, norm)
+    }
+
+    /// String input path (parse cache -> compiled plan).
     pub fn evaluate_tri_str(
         &self,
         condition: &str,
         factors: &FactorResults,
         known_keys: KnownKeys<'_>,
     ) -> Result<Option<bool>, ConditionError> {
-        let ast = self.parse_condition(condition)?;
-        self.evaluate_tri_arc(&ast, factors, known_keys)
+        if condition.is_empty() {
+            return Err(ConditionError::expected_string());
+        }
+        let trimmed = js_trim(condition);
+        let norm = normalize_plan_known(known_keys);
+        let generation = self.generation.load(AtomicOrdering::Acquire);
+        if let Some(res) = tls_eval_tri(self.id, generation, trimmed, factors, norm) {
+            return res;
+        }
+        let hash = fast_hash_str(trimmed);
+        let mut cache = lock(&self.cache);
+        if let Some(entry) = cache.get_prehashed(trimmed, hash) {
+            let plan = entry.plan.clone();
+            drop(cache);
+            tls_store_plan(self.id, generation, trimmed, &plan);
+            return if matches!(norm, PlanKnown::Off) {
+                eval_plan_bool(&plan, factors).map(Some)
+            } else {
+                eval_plan_tri(&plan, factors, norm)
+            };
+        }
+        let ast = Arc::new(parse_expression(trimmed)?);
+        let plan = Arc::new(Plan::compile(&ast));
+        cache.insert(
+            trimmed.to_string(),
+            hash,
+            CacheEntry {
+                ast,
+                plan: plan.clone(),
+            },
+        );
+        drop(cache);
+        tls_store_plan(self.id, generation, trimmed, &plan);
+        if matches!(norm, PlanKnown::Off) {
+            eval_plan_bool(&plan, factors).map(Some)
+        } else {
+            eval_plan_tri(&plan, factors, norm)
+        }
     }
 
     /// Arc AST path — hits the WeakMap-equivalent compiled plan cache
@@ -795,8 +945,37 @@ impl ConditionEvaluator {
         factors: &FactorResults,
         known_keys: KnownKeys<'_>,
     ) -> Result<Option<bool>, ConditionError> {
-        let plan = self.compiled_plan(ast);
-        plan.eval(factors, known_keys)
+        let norm = normalize_plan_known(known_keys);
+        let key = Arc::as_ptr(ast) as usize;
+        let mut cache = lock(&self.tri_compiled);
+        if cache.len() > 4096 {
+            cache.retain(|_, e| e.weak.strong_count() > 0);
+        }
+        let entry = match cache.entry(key) {
+            Entry::Occupied(mut occ) => {
+                if occ.get().weak.strong_count() == 0 {
+                    let plan = Arc::new(Plan::compile(ast.as_ref()));
+                    occ.insert(PlanCacheEntry {
+                        weak: Arc::downgrade(ast),
+                        plan,
+                    });
+                }
+                occ.into_mut()
+            }
+            Entry::Vacant(vac) => {
+                let plan = Arc::new(Plan::compile(ast.as_ref()));
+                vac.insert(PlanCacheEntry {
+                    weak: Arc::downgrade(ast),
+                    plan,
+                })
+            }
+        };
+        self.tri_has_plans.store(true, AtomicOrdering::Relaxed);
+        if matches!(norm, PlanKnown::Off) {
+            eval_plan_bool(&entry.plan, factors).map(Some)
+        } else {
+            eval_plan_tri(&entry.plan, factors, norm)
+        }
     }
 
     /// Raw JS value condition input (string parsed; other values treated as AST).
@@ -810,8 +989,7 @@ impl ConditionEvaluator {
             JsValue::String(s) => self.evaluate_tri_str(s, factors, known_keys),
             other => {
                 let ast = Ast::from_js_value(other);
-                let plan = self.compile_tri_node(&ast);
-                plan.eval(factors, known_keys)
+                self.evaluate_tri_ast_borrowed(&ast, factors, known_keys)
             }
         }
     }
@@ -828,118 +1006,7 @@ impl ConditionEvaluator {
         factors: &FactorResults,
         known_keys: KnownKeys<'_>,
     ) -> Result<Option<bool>, ConditionError> {
-        enum Task<'a> {
-            Eval(&'a Ast),
-            AndAfterLeft(&'a Ast),
-            AndCombine,
-            OrAfterLeft(&'a Ast),
-            OrCombine,
-        }
-        let mut tasks: Vec<Task<'_>> = vec![Task::Eval(node)];
-        let mut values: Vec<Option<bool>> = Vec::new();
-        while let Some(task) = tasks.pop() {
-            match task {
-                Task::Eval(n) => match n {
-                    Ast::And { left, right } => {
-                        tasks.push(Task::AndAfterLeft(right));
-                        tasks.push(Task::Eval(left));
-                    }
-                    Ast::Or { left, right } => {
-                        tasks.push(Task::OrAfterLeft(right));
-                        tasks.push(Task::Eval(left));
-                    }
-                    Ast::IsNull { operand } => {
-                        let v = self.get_operand_tri(operand, factors, known_keys)?;
-                        values.push(if v.known {
-                            Some(v.value.is_nullish())
-                        } else {
-                            None
-                        });
-                    }
-                    Ast::IsNotNull { operand } => {
-                        let v = self.get_operand_tri(operand, factors, known_keys)?;
-                        values.push(if v.known {
-                            Some(!v.value.is_nullish())
-                        } else {
-                            None
-                        });
-                    }
-                    Ast::Comparison(c) => {
-                        let left = self.get_operand_tri(&c.left, factors, known_keys)?;
-                        if !left.known {
-                            values.push(None);
-                        } else {
-                            let right = if c.right_is_string_literal() {
-                                OperandTri::known(c.right.clone())
-                            } else {
-                                self.get_operand_tri(&c.right, factors, known_keys)?
-                            };
-                            if !right.known {
-                                values.push(None);
-                            } else {
-                                values.push(Some(compare_values(
-                                    &left.value,
-                                    &right.value,
-                                    &c.operator,
-                                )));
-                            }
-                        }
-                    }
-                    Ast::Invalid(_) => values.push(Some(false)),
-                },
-                Task::AndAfterLeft(right) => {
-                    let lv = match values.last() {
-                        Some(v) => *v,
-                        None => Some(false),
-                    };
-                    if lv == Some(false) {
-                        values.pop();
-                        values.push(Some(false));
-                    } else {
-                        tasks.push(Task::AndCombine);
-                        tasks.push(Task::Eval(right));
-                    }
-                }
-                Task::AndCombine => {
-                    let rv = values.pop().unwrap_or(Some(false));
-                    let lv = values.pop().unwrap_or(Some(false));
-                    let res = if rv == Some(false) {
-                        Some(false)
-                    } else if lv == Some(true) && rv == Some(true) {
-                        Some(true)
-                    } else {
-                        None
-                    };
-                    values.push(res);
-                }
-                Task::OrAfterLeft(right) => {
-                    let lv = match values.last() {
-                        Some(v) => *v,
-                        None => Some(false),
-                    };
-                    if lv == Some(true) {
-                        values.pop();
-                        values.push(Some(true));
-                    } else {
-                        tasks.push(Task::OrCombine);
-                        tasks.push(Task::Eval(right));
-                    }
-                }
-                Task::OrCombine => {
-                    let rv = values.pop().unwrap_or(Some(false));
-                    let lv = values.pop().unwrap_or(Some(false));
-                    let res = if rv == Some(true) {
-                        Some(true)
-                    } else if lv == Some(false) && rv == Some(false) {
-                        Some(false)
-                    } else {
-                        None
-                    };
-                    values.push(res);
-                }
-            }
-        }
-        Ok(values.pop().unwrap_or(Some(false)))
+        eval_ast_node_tri_oracle(node, factors, known_keys)
     }
 
     /// `_getOperandTri(operand, factorResults, knownKeys)`.
@@ -1033,30 +1100,6 @@ impl ConditionEvaluator {
             }
         }
         values.pop().unwrap_or(CompiledNode::ConstantFalse)
-    }
-
-    fn compiled_plan(&self, ast: &Arc<Ast>) -> Arc<CompiledNode> {
-        let key = Arc::as_ptr(ast) as usize;
-        let mut cache = lock(&self.tri_compiled);
-        if let Some(entry) = cache.get(&key) {
-            if let Some(strong) = entry.weak.upgrade() {
-                if Arc::ptr_eq(&strong, ast) {
-                    return entry.plan.clone();
-                }
-            }
-        }
-        let plan = Arc::new(self.compile_tri_node(ast.as_ref()));
-        if cache.len() > 4096 {
-            cache.retain(|_, e| e.weak.strong_count() > 0);
-        }
-        cache.insert(
-            key,
-            CompiledCacheEntry {
-                weak: Arc::downgrade(ast),
-                plan: plan.clone(),
-            },
-        );
-        plan
     }
 
     // ── evaluateWithScore ────────────────────────────────────────────────
@@ -1403,13 +1446,10 @@ fn lookup_factor_cow<'a>(
                 Ok(Cow::Owned(JsValue::Undefined))
             }
         }
-        FactorResults::Object(map) => {
-            let prop = js_to_string(key); // ToPropertyKey
-            match map.get(&prop) {
-                Some(value) => Ok(Cow::Borrowed(value)),
-                None => Ok(Cow::Owned(JsValue::Undefined)),
-            }
-        }
+        FactorResults::Object(obj) => match obj.get_js_key(key) {
+            Some(value) => Ok(Cow::Borrowed(value)),
+            None => Ok(Cow::Owned(JsValue::Undefined)),
+        },
         FactorResults::Null => Err(type_error_read("null", key)),
         FactorResults::Undefined => Err(type_error_read("undefined", key)),
         FactorResults::Other(value) => {
@@ -1433,10 +1473,7 @@ fn compare_values(left: &JsValue, right: &JsValue, operator: &JsValue) -> bool {
         return false;
     }
     match op {
-        Some(">") => js_to_number(left) > js_to_number(right),
-        Some("<") => js_to_number(left) < js_to_number(right),
-        Some(">=") => js_to_number(left) >= js_to_number(right),
-        Some("<=") => js_to_number(left) <= js_to_number(right),
+        Some(rel @ (">" | "<" | ">=" | "<=")) => js_relational(left, right, rel),
         Some("==") | Some("=") => js_strict_eq(left, right),
         Some("!=") => !js_strict_eq(left, right),
         _ => false,
