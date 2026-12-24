@@ -281,7 +281,7 @@
    "id": "M1-T1",
    "title": "richer-strategy ConditionEvaluator 完整迁移",
    "crate": "richer-strategy",
-   "status": "spec-done-qa-pre-review",
+   "status": "spec-fix-in-progress(after-qa-needs-fix)",
    "owner": "rm-js-archaeologist"
   },
   {
@@ -295,14 +295,14 @@
    "id": "M1-T3",
    "title": "richer-core 纯模块（Decimal/单位/时间/block-clock/去抖等）",
    "crate": "richer-core",
-   "status": "spec-done-qa-pre-review",
+   "status": "spec-fix-in-progress(after-qa-needs-fix)",
    "owner": "rm-js-archaeologist"
   },
   {
    "id": "M1-T4",
    "title": "richer-fa 全量因子键（按因子族切片，覆盖 pointtype-arm-matrix 490 键）",
    "crate": "richer-fa",
-   "status": "plan-done-sliced-T4a..i",
+   "status": "slice-spec-in-progress(T4a)",
    "owner": null
   },
   {
@@ -400,6 +400,11 @@
   "T1/T3 全部 OPEN-QUESTION 默认严格逐位复刻 JS 行为，不修 JS 历史遗留；如需语义变更另行登记用户裁定",
   "T3 纳入 5 个纯模块到 M1/richer-core：SellConfirmDebouncer/TickDebouncer/BuySignalThrottle/FpRetryTracker/platforms",
   "全部 pointType/判据/臂全量迁移，含 inactive 逐项开启对拍",
-  "OPB 在线服务与 legacy preBuy/GMGN/叙事直调链不迁（现役回测/实盘不用）；保留 aggregator-routers 常量与 token_profiles 读取"
+  "OPB 在线服务与 legacy preBuy/GMGN/叙事直调链不迁（现役回测/实盘不用）；保留 aggregator-routers 常量与 token_profiles 读取",
+  "T1 fixture 特殊值/错误编码采用 $jsNumber/$jsUndefined/$jsMap/$jsThrow，错误按 JS 精确 message 字符串；gate arms 不属 ConditionEvaluator 归 M3",
+  "T3 TimeMs=f64、TimerScheduler 抽象、M1 仅纯状态机 real timer 归 M2/M5；T3 5 个纯模块纳入 M1；FA 依赖须先做无环归属裁定"
+ ],
+ "qaReports": [
+  "docs/rust-migration/gates/qa-m1-spec-review-T1-T3.md"
  ]
 }
