@@ -13,6 +13,8 @@
  *   Set                             -> {"$jsSet":[...]}（插入序）
  *   Map                             -> {"$jsMap":[[k,v],...]}（插入序）
  *   Error                           -> {"$jsThrow":{"name":"...","message":"..."}}
+ *   BigInt                          -> {"$jsBigInt":"<十进制整数>"}
+ * 编码/解码/校验统一走 core-fixture-codec.cjs（与 T1/T3 同一实现；header jsModule 允许 string 或 string[]）。
  * 所有 expected 均由真实 require JS 源码模块运行得出（不手写猜测）。
  *
  * 单调用 case：{ id, module, op, sourceTest, description, input, expected }
@@ -22,6 +24,11 @@
  * FourMemeFactorAggregator.js 的 _detectSwingsOnArr / TREND_SWING_PCT 是模块私有符号（未导出）：
  * 本录制器在内存中用 Node Module._compile 编译「源码原文 + 两行 module.exports 附加导出」，
  * 不修改任何源文件；所有结果均来自真实源码执行。
+ *
+ * 另录 rust/fixtures/core/t3-extra.json（T3 集成层补录清单，QA T3-verification §3 七类）：
+ * 非规范键序错误文案 / 构造 opts null·undefined 边界 / onDebounceTimer·onMaxTimer 带 handle 步骤 /
+ * undefined vs null tick / legOpts 非 number / fireTrace 非字符串 typeKey / BlockClock annotate
+ * noBlock 非数值 timestamp。全部由真实 JS 模块在确定性 FakeScheduler/假时钟下运行录制。
  */
 const fs = require('fs');
 const path = require('path');
@@ -33,130 +40,10 @@ const OUT_DIR = path.join(ROOT, 'rust', 'fixtures', 'core');
 const BASELINE_COMMIT = '093732b3';
 const GENERATOR = 'scripts/rust-parity/record-core-shared-fixtures.cjs';
 
-// ───────────────────────── 编码 / 解码 / 校验 ─────────────────────────
-const JS_NUMBER_VALUES = new Set(['NaN', 'Infinity', '-Infinity', '-0']);
-
-function encode(value, at = '$') {
-  if (value === undefined) return { $jsUndefined: true };
-  if (value === null) return null;
-  const t = typeof value;
-  if (t === 'number') {
-    if (Number.isNaN(value)) return { $jsNumber: 'NaN' };
-    if (value === Infinity) return { $jsNumber: 'Infinity' };
-    if (value === -Infinity) return { $jsNumber: '-Infinity' };
-    if (Object.is(value, -0)) return { $jsNumber: '-0' };
-    return value;
-  }
-  if (t === 'string' || t === 'boolean') return value;
-  if (t === 'function') throw new Error(`encode: 函数不可编码 (${at})`);
-  if (t === 'bigint' || t === 'symbol') throw new Error(`encode: ${t} 不可编码 (${at})`);
-  if (Array.isArray(value)) return value.map((v, i) => encode(v, `${at}[${i}]`));
-  if (value instanceof Set) return { $jsSet: [...value].map((v, i) => encode(v, `${at}.$jsSet[${i}]`)) };
-  if (value instanceof Map) {
-    return { $jsMap: [...value.entries()].map(([k, v], i) => [
-      encode(k, `${at}.$jsMap[${i}][0]`), encode(v, `${at}.$jsMap[${i}][1]`),
-    ]) };
-  }
-  if (value instanceof Error) return { $jsThrow: { name: value.name || 'Error', message: String(value.message) } };
-  if (t === 'object') {
-    const out = {};
-    for (const k of Object.keys(value)) out[k] = encode(value[k], `${at}.${k}`);
-    return out;
-  }
-  throw new Error(`encode: 不支持的类型 ${t} (${at})`);
-}
-
-function decode(value, at = '$') {
-  if (value === null || typeof value !== 'object') return value;
-  if (Array.isArray(value)) return value.map((v, i) => decode(v, `${at}[${i}]`));
-  const keys = Object.keys(value);
-  if (keys.length === 1 && keys[0].startsWith('$js')) {
-    const k = keys[0];
-    const v = value[k];
-    if (k === '$jsNumber') {
-      if (!JS_NUMBER_VALUES.has(v)) throw new Error(`decode: 非法 $jsNumber ${JSON.stringify(v)} (${at})`);
-      if (v === 'NaN') return NaN;
-      if (v === 'Infinity') return Infinity;
-      if (v === '-Infinity') return -Infinity;
-      return -0;
-    }
-    if (k === '$jsUndefined') {
-      if (v !== true) throw new Error(`decode: $jsUndefined 须为 true (${at})`);
-      return undefined;
-    }
-    if (k === '$jsSet') {
-      if (!Array.isArray(v)) throw new Error(`decode: $jsSet 须为数组 (${at})`);
-      return new Set(v.map((x, i) => decode(x, `${at}.$jsSet[${i}]`)));
-    }
-    if (k === '$jsMap') {
-      if (!Array.isArray(v)) throw new Error(`decode: $jsMap 须为数组 (${at})`);
-      return new Map(v.map((pair, i) => {
-        if (!Array.isArray(pair) || pair.length !== 2) throw new Error(`decode: $jsMap 条目须为 [k,v] (${at}[${i}])`);
-        return [decode(pair[0], `${at}.$jsMap[${i}][0]`), decode(pair[1], `${at}.$jsMap[${i}][1]`)];
-      }));
-    }
-    if (k === '$jsThrow') throw new Error(`decode: $jsThrow 只用于期望输出 (${at})`);
-    throw new Error(`decode: 未知编码键 ${k} (${at})`);
-  }
-  const out = {};
-  for (const k of keys) out[k] = decode(value[k], `${at}.${k}`);
-  return out;
-}
-
-function validateEncoded(value, at = '$') {
-  if (value === null) return;
-  const t = typeof value;
-  if (t === 'number') {
-    if (!Number.isFinite(value)) throw new Error(`validateEncoded: 裸非有限数 (${at})`);
-    return;
-  }
-  if (t === 'string' || t === 'boolean') return;
-  if (t !== 'object') throw new Error(`validateEncoded: 非法类型 ${t} (${at})`);
-  if (Array.isArray(value)) { value.forEach((v, i) => validateEncoded(v, `${at}[${i}]`)); return; }
-  const keys = Object.keys(value);
-  if (keys.some((k) => k.startsWith('$js'))) {
-    if (keys.length !== 1) throw new Error(`validateEncoded: $js 编码必须单键 (${at})`);
-    const k = keys[0];
-    const v = value[k];
-    if (k === '$jsNumber') {
-      if (!JS_NUMBER_VALUES.has(v)) throw new Error(`validateEncoded: 非法 $jsNumber ${JSON.stringify(v)} (${at})`);
-      return;
-    }
-    if (k === '$jsUndefined') {
-      if (v !== true) throw new Error(`validateEncoded: $jsUndefined 须为 true (${at})`);
-      return;
-    }
-    if (k === '$jsSet') {
-      if (!Array.isArray(v)) throw new Error(`validateEncoded: $jsSet 须为数组 (${at})`);
-      v.forEach((x, i) => validateEncoded(x, `${at}.$jsSet[${i}]`));
-      return;
-    }
-    if (k === '$jsMap') {
-      if (!Array.isArray(v)) throw new Error(`validateEncoded: $jsMap 须为数组 (${at})`);
-      v.forEach((pair, i) => {
-        if (!Array.isArray(pair) || pair.length !== 2) throw new Error(`validateEncoded: $jsMap 条目须为 [k,v] (${at}[${i}])`);
-        validateEncoded(pair[0], `${at}.$jsMap[${i}][0]`);
-        validateEncoded(pair[1], `${at}.$jsMap[${i}][1]`);
-      });
-      return;
-    }
-    if (k === '$jsThrow') {
-      if (!v || typeof v !== 'object') throw new Error(`validateEncoded: 非法 $jsThrow (${at})`);
-      const kk = Object.keys(v).sort().join(',');
-      if (kk !== 'message,name') throw new Error(`validateEncoded: $jsThrow 键须为 name,message (${at})`);
-      if (typeof v.name !== 'string' || typeof v.message !== 'string') {
-        throw new Error(`validateEncoded: $jsThrow name/message 须为字符串 (${at})`);
-      }
-      return;
-    }
-    throw new Error(`validateEncoded: 未知 $js 编码键 ${k} (${at})`);
-  }
-  for (const k of keys) validateEncoded(value[k], `${at}.${k}`);
-}
-
-function sha256(text) {
-  return crypto.createHash('sha256').update(Buffer.from(text, 'utf8')).digest('hex');
-}
+// ───────────────────────── 编码 / 解码 / 校验（统一 core-fixture-codec） ─────────────────────────
+const {
+  encode, decode, validateEncoded, validateJsModuleHeader, sha256, JS_NUMBER_VALUES,
+} = require('./core-fixture-codec.cjs');
 function fileSha256(absPath) {
   return crypto.createHash('sha256').update(fs.readFileSync(absPath)).digest('hex');
 }
@@ -219,6 +106,24 @@ const FA_INTERNAL = loadWithInternalExports(path.join(ROOT, SRC.fa), {
   __TREND_SWING_PCT: 'TREND_SWING_PCT',
 });
 
+// T3 集成层补录模块（t3-extra.json）
+const T3_SRC = {
+  blockClock: 'src/trading-engine/core/block-clock.js',
+  sellDebounce: 'src/trading-engine/core/sell-debounce.js',
+  replayYield: 'src/trading-engine/core/replay-yield.js',
+  sellConfirm: 'src/trading-engine/core/SellConfirmDebouncer.js',
+  tickDebouncer: 'src/trading-engine/core/TickDebouncer.js',
+  fpRetry: 'src/trading-engine/core/FpRetryTracker.js',
+};
+const T3MOD = {
+  blockClock: req(T3_SRC.blockClock),
+  sellDebounce: req(T3_SRC.sellDebounce),
+  replayYield: req(T3_SRC.replayYield),
+  sellConfirm: req(T3_SRC.sellConfirm),
+  tickDebouncer: req(T3_SRC.tickDebouncer),
+  fpRetry: req(T3_SRC.fpRetry),
+};
+
 // ───────────────────────── case 构建辅助 ─────────────────────────
 function callCapture(fn) {
   try {
@@ -253,6 +158,7 @@ function makeCase(def) {
   return c;
 }
 function makeFixture({ file, module, jsModule, sourcePaths, fixtures, extraHeader }) {
+  validateJsModuleHeader(jsModule, `${file}.jsModule`);
   return {
     schemaVersion: 1,
     file,
@@ -1495,6 +1401,120 @@ function buildPureMonitorCases() {
   }));
 
   out.push(makeCase({
+    id: 'swings_bp_adapter_ext_duplicate_index',
+    module: 'buy-point-snapshot',
+    op: 'detectSwings',
+    sourceTest: 'spec §4.2-6/§4.4/§9 裁定 5（QA F2 ext_index 必补项）',
+    description: 'BP ext_index 规则：重复 (dt,priceBnb) 不同附加字段时 ext 必为最后更新下标元素（原对象含附加字段）；ext 为原输入对象引用/值回填',
+    input: {
+      cases: [
+        {
+          name: 'duplicate_ext_dirneg1_last_equal_wins',
+          rel: [
+            { dt: 1, priceBnb: 100, tag: 'a' },
+            { dt: 2, priceBnb: 120, tag: 'b' },
+            { dt: 3, priceBnb: 114, tag: 'c1', blk: 31 },
+            { dt: 3, priceBnb: 114, tag: 'c2', blk: 32 },
+          ],
+          thrPct: 5,
+        },
+        {
+          name: 'duplicate_ext_dir0_equal_points_last_wins',
+          rel: [
+            { dt: 1, priceBnb: 100, tag: 'a' },
+            { dt: 1, priceBnb: 100, tag: 'b', blk: 7 },
+          ],
+          thrPct: 5,
+        },
+        {
+          name: 'duplicate_ext_dirpos1_last_equal_wins',
+          rel: [
+            { dt: 1, priceBnb: 100, tag: 'a' },
+            { dt: 2, priceBnb: 90, tag: 'b' },
+            { dt: 3, priceBnb: 96, tag: 'c1' },
+            { dt: 3, priceBnb: 96, tag: 'c2', blk: 9 },
+          ],
+          thrPct: 5,
+        },
+        {
+          name: 'duplicate_ext_earlier_equal_not_ext_after_later_higher',
+          rel: [
+            { dt: 1, priceBnb: 100, tag: 'a' },
+            { dt: 2, priceBnb: 120, tag: 'b' },
+            { dt: 3, priceBnb: 114, tag: 'c1' },
+            { dt: 3, priceBnb: 114, tag: 'c2' },
+            { dt: 4, priceBnb: 115, tag: 'd' },
+          ],
+          thrPct: 5,
+        },
+        {
+          name: 'duplicate_triple_same_key_last_wins',
+          rel: [
+            { dt: 1, priceBnb: 100, tag: 'a' },
+            { dt: 2, priceBnb: 120, tag: 'b' },
+            { dt: 5, priceBnb: 114, tag: 'x' },
+            { dt: 5, priceBnb: 114, tag: 'y' },
+            { dt: 5, priceBnb: 114, tag: 'z' },
+          ],
+          thrPct: 5,
+        },
+      ],
+    },
+    run: (inp) => runBatch(inp, (c) => MOD.buyPointSnapshot.detectSwings(c.rel, c.thrPct)),
+  }));
+
+  out.push(makeCase({
+    id: 'swings_bp_adapter_ext_index_rules',
+    module: 'buy-point-snapshot',
+    op: 'detectSwings',
+    sourceTest: 'spec §4.2/§4.3/§4.4（ext_index 规则用例）',
+    description: 'ext_index 规则补充：同价不同 dt 后者相等更新胜、同 dt 不同价按方向更新（dir -1 更低/ dir 1 更高）、dir=0 相等流更新到较后元素、runMax 相等更新',
+    input: {
+      cases: [
+        {
+          name: 'same_price_different_dt_dirpos1_later_equal_wins',
+          rel: [
+            { dt: 1, priceBnb: 100, tag: 'a' },
+            { dt: 2, priceBnb: 90, tag: 'b' },
+            { dt: 3, priceBnb: 96, tag: 'c' },
+            { dt: 4, priceBnb: 96, tag: 'd' },
+          ],
+          thrPct: 5,
+        },
+        {
+          name: 'same_dt_different_price_dirneg1_lower_updates',
+          rel: [
+            { dt: 1, priceBnb: 100, tag: 'a' },
+            { dt: 2, priceBnb: 120, tag: 'b' },
+            { dt: 3, priceBnb: 114, tag: 'c' },
+            { dt: 3, priceBnb: 113, tag: 'd' },
+          ],
+          thrPct: 5,
+        },
+        {
+          name: 'dir0_equal_low_points_last_wins',
+          rel: [
+            { dt: 1, priceBnb: 100, tag: 'a' },
+            { dt: 2, priceBnb: 90, tag: 'b' },
+            { dt: 2, priceBnb: 90, tag: 'c' },
+          ],
+          thrPct: 5,
+        },
+        {
+          name: 'duplicate_runmax_before_peak_confirm',
+          rel: [
+            { dt: 2, priceBnb: 120, tag: 'x' },
+            { dt: 2, priceBnb: 120, tag: 'y' },
+            { dt: 3, priceBnb: 114, tag: 'z' },
+          ],
+          thrPct: 5,
+        },
+      ],
+    },
+    run: (inp) => runBatch(inp, (c) => MOD.buyPointSnapshot.detectSwings(c.rel, c.thrPct)),
+  }));
+
+  out.push(makeCase({
     id: 'swings_bp_null_throws',
     module: 'buy-point-snapshot',
     op: 'detectSwings',
@@ -1959,6 +1979,780 @@ function buildPureMonitorCases() {
           method: 'Node Module._compile 内存中编译源码原文 + 附加 module.exports 导出行；源文件未改动',
         },
       },
+      qaAdditions: {
+        swingsExtIndex: 'QA F2 补齐：swings_bp_adapter_ext_duplicate_index（重复 (dt,priceBnb) 不同附加字段 → ext 必为最后更新下标元素；保留原对象附加字段）+ swings_bp_adapter_ext_index_rules（同价不同 dt / 同 dt 不同价 / dir=0 相等低点 / runMax 重复）。核心 SwingCoreResult 须返回 ext_index（spec §4.4/§9 裁定 5）。',
+        t3IntegrationExtras: 'T3 集成层 7 类补录（onDebounceTimer/onMaxTimer 带 handle、ctor opts null/undefined、非规范键序错误文案、undefined vs null tick、legOpts 非 number、fireTrace 非字符串 typeKey、BlockClock annotate noBlock 非数值 timestamp）录于 rust/fixtures/core/t3-extra.json（同脚本产出），不并入本文件以免既有 35 例及 T3 既有 fixtures 变动。',
+      },
+    },
+  });
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// t3-extra.json —— T3 集成层补录（QA qa-m1-T3-verification.md §3 七类）
+// ══════════════════════════════════════════════════════════════════════
+class T3Scheduler {
+  constructor() {
+    this.clock = 0;
+    this.nextHandle = 0;
+    this.timers = new Map();
+    this.meta = new Map();
+    this.touchCtx = null;
+    this.orig = null;
+  }
+  install() {
+    if (this.orig) return;
+    this.orig = { now: Date.now, setTimeout: global.setTimeout, clearTimeout: global.clearTimeout };
+    Date.now = () => this.clock;
+    global.setTimeout = (cb, delay) => this.schedule(cb, delay);
+    global.clearTimeout = (h) => this.clear(h);
+  }
+  restore() {
+    if (!this.orig) return;
+    Date.now = this.orig.now;
+    global.setTimeout = this.orig.setTimeout;
+    global.clearTimeout = this.orig.clearTimeout;
+    this.orig = null;
+  }
+  beginTouch(token) { this.touchCtx = { token, count: 0 }; }
+  endTouch() { this.touchCtx = null; }
+  schedule(cb, delay) {
+    const handle = ++this.nextHandle;
+    let d;
+    if (delay === undefined || delay === null) d = 0;
+    else if (typeof delay === 'number') d = delay;
+    else d = Number(delay);
+    if (Number.isNaN(d) || d === -Infinity || d < 0) d = 0;
+    let token = null;
+    let kind = 'Debounce';
+    if (this.touchCtx) {
+      this.touchCtx.count++;
+      token = this.touchCtx.token;
+      kind = this.touchCtx.count === 1 ? 'Debounce' : 'MaxWait';
+    }
+    const timer = { handle, seq: handle, dueMs: this.clock + d, token, kind, cb };
+    this.timers.set(handle, timer);
+    this.meta.set(handle, { token, kind });
+    return handle;
+  }
+  clear(handle) {
+    if (handle === undefined || handle === null || handle === 0) return;
+    this.meta.delete(handle);
+    this.timers.delete(handle);
+  }
+  advanceClock(toMs) { this.clock = toMs; }
+  earliestDue() {
+    let best = null;
+    for (const t of this.timers.values()) {
+      if (t.dueMs <= this.clock) {
+        if (!best || t.dueMs < best.dueMs || (t.dueMs === best.dueMs && t.seq < best.seq)) best = t;
+      }
+    }
+    return best;
+  }
+  // 显式手柄回调（SellConfirm：validateMeta=true，先消费 meta 再校验 token/kind，匹配 stale/unknown/mismatch no-op；
+  // TickDebouncer：validateMeta=false，按 handle 调真实 timer 闭包，查当前 pending）
+  invokeHandle(kind, token, handle, nowMs, opts) {
+    const t = this.timers.get(handle);
+    if (opts && opts.validateMeta) {
+      const meta = this.meta.get(handle);
+      if (!meta) return false;
+      this.meta.delete(handle);
+      if (meta.token !== token || meta.kind !== kind) return false;
+      if (!t) return false;
+      this.timers.delete(handle);
+      const prev = this.clock;
+      this.clock = nowMs;
+      try { t.cb(); } finally { this.clock = prev; }
+      return true;
+    }
+    if (!t) return false;
+    this.meta.delete(handle);
+    this.timers.delete(handle);
+    const prev = this.clock;
+    this.clock = nowMs;
+    try { t.cb(); } finally { this.clock = prev; }
+    return true;
+  }
+}
+
+function buildT3ExtraCases() {
+  const out = [];
+  const SRC_Q = 'docs/rust-migration/gates/qa-m1-T3-verification.md#3';
+
+  function encErr(e) {
+    return { $jsThrow: { name: e && e.name ? String(e.name) : 'Error', message: e && e.message !== undefined ? String(e.message) : String(e) } };
+  }
+  function makeSingle({ id, module, op, sourceTest, description, hasCtor = false, ctor, input = {}, run, jsOnly }) {
+    const c = { id, module, op, sourceTest, description };
+    if (hasCtor) c.ctor = encode(ctor);
+    c.input = encode(input);
+    const decCtor = hasCtor ? decode(c.ctor) : undefined;
+    const decInput = decode(c.input);
+    let r;
+    try { r = run(decCtor, decInput); } catch (e) { r = encErr(e); }
+    if (r && typeof r === 'object' && hasOwn(r, '$jsThrow')) c.expected = r;
+    else c.expected = encode(r);
+    if (jsOnly !== undefined) c.jsOnly = jsOnly;
+    return c;
+  }
+
+  function entrySnapshotSc(e) {
+    return {
+      startTs: e.startTs, ticksSeen: e.ticksSeen, tick: e.tick, seenKeys: e.seenKeys,
+      debounceMs: e.debounceMs, minTicks: e.minTicks, maxWaitMs: e.maxWaitMs, armed: e.armed, typeKey: e.typeKey,
+    };
+  }
+  function snapshotSc(d) {
+    return [...d.pending.entries()].map(([token, e]) => ({ token, entry: entrySnapshotSc(e) }));
+  }
+  function entrySnapshotTd(e, mode) {
+    if (mode === 'virtual') return { burstStart: e.burstStart, lastTouch: e.lastTouch, tick: e.tick };
+    return { burstStart: e.burstStart, tick: e.tick };
+  }
+  function snapshotTd(d) {
+    return [...d.pending.entries()].map(([token, e]) => ({ token, entry: entrySnapshotTd(e, d._mode) }));
+  }
+
+  function runState({ module, ctor, steps }) {
+    const scheduler = new T3Scheduler();
+    scheduler.install();
+    let events = [];
+    try {
+      const mkOpts = () => {
+        const opts = {};
+        if (ctor !== undefined && ctor !== null && typeof ctor === 'object') for (const k of Object.keys(ctor)) opts[k] = ctor[k];
+        if (module === 'sell-confirm-debouncer') {
+          opts.onFire = (token, tick, fireTs, ...rest) => {
+            const ev = { token, tick, fireTs };
+            if (rest.length >= 1) ev.info = rest[0];
+            events.push(ev);
+          };
+        } else {
+          opts.onFire = (token, tick, fireTs) => { events.push({ token, tick, fireTs }); };
+        }
+        return opts;
+      };
+      let d;
+      if (module === 'sell-confirm-debouncer') d = new T3MOD.sellConfirm.SellConfirmDebouncer(mkOpts());
+      else if (module === 'tick-debouncer') d = new T3MOD.tickDebouncer.TickDebouncer(mkOpts());
+      else throw new Error(`t3-extra 未知 state module ${module}`);
+      const real = module === 'sell-confirm-debouncer'
+        ? d._mode !== 'virtual'
+        : d._mode !== 'virtual';
+      const isTd = module === 'tick-debouncer';
+      const transcript = [];
+      for (const step of steps) {
+        events = [];
+        let ret;
+        let thrown = null;
+        let hasRet = true;
+        try {
+          const op = step.op;
+          if (op === 'touch') {
+            const token = step.token;
+            const tick = hasOwn(step, 'tick') ? step.tick : undefined;
+            if (real) scheduler.beginTouch(token);
+            try {
+              if (isTd) {
+                if (hasOwn(step, 'legOpts')) throw new Error('tick-debouncer touch 不接受 legOpts');
+                if (hasOwn(step, 'touchTs')) ret = d.touch(token, tick, step.touchTs);
+                else ret = d.touch(token, tick);
+              } else {
+                const legOpts = hasOwn(step, 'legOpts') ? step.legOpts : undefined;
+                ret = d.touch(token, tick, legOpts);
+              }
+            } finally {
+              if (real) scheduler.endTouch();
+            }
+          } else if (op === 'advance') {
+            ret = d.advance(step.nowTs);
+          } else if (op === 'clear') {
+            ret = d.clear(step.token);
+          } else if (op === 'clearAll') {
+            ret = d.clearAll();
+          } else if (op === 'size') {
+            ret = d.size;
+          } else if (op === 'stats') {
+            ret = { ...d.stats };
+          } else if (op === 'advanceClock') {
+            scheduler.advanceClock(step.toMs);
+            ret = undefined;
+          } else if (op === 'onDebounceTimer' || op === 'onMaxTimer') {
+            const kind = op === 'onDebounceTimer' ? 'Debounce' : 'MaxWait';
+            scheduler.invokeHandle(kind, step.token, step.handle, step.nowMs, {
+              validateMeta: !isTd,
+            });
+            ret = events.length ? events[0] : null;
+          } else {
+            throw new Error(`t3-extra 未知 state step op ${op}`);
+          }
+        } catch (e) {
+          thrown = e;
+          hasRet = false;
+        }
+        const entry = {};
+        if (thrown) entry.throw = { name: thrown && thrown.name ? String(thrown.name) : 'Error', message: thrown && thrown.message !== undefined ? String(thrown.message) : String(thrown) };
+        else if (hasRet) entry.returns = ret;
+        else entry.returns = undefined;
+        if (events.length) entry.events = events.slice();
+        if (hasOwn(step, 'capture')) {
+          const cap = step.capture;
+          if (cap === 'pending') entry.snapshot = isTd ? snapshotTd(d) : snapshotSc(d);
+          else if (cap === 'stats') entry.snapshot = { ...d.stats };
+          else if (cap === 'size') entry.snapshot = d.size;
+          else throw new Error(`t3-extra 未知 capture ${cap}`);
+        }
+        transcript.push(entry);
+      }
+      const finalRaw = { size: d.size, stats: { ...d.stats }, pending: isTd ? snapshotTd(d) : snapshotSc(d) };
+      return { transcript, final: finalRaw };
+    } finally {
+      scheduler.restore();
+    }
+  }
+
+  function makeState({ id, module, sourceTest, description, ctor, steps, jsOnly }) {
+    const c = { id, module, sourceTest, description, ctor: encode(ctor), steps: encode(steps) };
+    const decCtor = decode(c.ctor);
+    const decSteps = decode(c.steps);
+    const expectedRaw = runState({ module, ctor: decCtor, steps: decSteps });
+    c.expected = encode(expectedRaw);
+    if (jsOnly !== undefined) c.jsOnly = jsOnly;
+    return c;
+  }
+
+  // ── 1) sell-debounce 错误文案 JSON.stringify 键序 / 特殊载荷 ─────────────
+  {
+    const SD = T3MOD.sellDebounce;
+    const runResolve = (_, inp) => (hasOwn(inp, 'typeKey') ? SD.resolveSellLegDebounce(inp.strategy, inp.typeKey) : SD.resolveSellLegDebounce(inp.strategy));
+    out.push(makeSingle({
+      id: 't3x_sd_error_minTicks_first_key_order',
+      module: 'sell-debounce', op: 'resolveSellLegDebounce', sourceTest: SRC_Q + '#3-1',
+      description: '非法配置错误文案 JSON.stringify 保留非规范键序：minTicks 在 debounceMs 前',
+      input: { strategy: { id: 'x', action: 'sell', sellDebounce: { minTicks: 8, debounceMs: 0 } } },
+      run: runResolve,
+    }));
+    out.push(makeSingle({
+      id: 't3x_sd_error_nested_byType_key_order',
+      module: 'sell-debounce', op: 'resolveSellLegDebounce', sourceTest: SRC_Q + '#3-1',
+      description: '嵌套 byType 双向键序 + 顶层 bypassDebounce 在前：错误文案逐字保留插入序',
+      input: {
+        strategy: {
+          id: 'y', action: 'sell', bypassDebounce: false,
+          sellDebounce: {
+            minTicks: 8, debounceMs: 0,
+            byType: {
+              mid_cap: { maxWaitMs: 5, debounceMs: 0, minTicks: 1 },
+              low_cap: { minTicks: 2, maxWaitMs: 3, debounceMs: 4 },
+            },
+          },
+        },
+      },
+      run: runResolve,
+    }));
+    out.push(makeSingle({
+      id: 't3x_sd_error_set_map_serialize_empty_object',
+      module: 'sell-debounce', op: 'resolveSellLegDebounce', sourceTest: SRC_Q + '#3-1',
+      description: 'Set/Map 载荷经 JSON.stringify 输出 {}（$jsSet/$jsMap 编码输入，错误文案含 "set":{},"map":{}）',
+      input: {
+        strategy: {
+          id: 'z', action: 'sell',
+          sellDebounce: { minTicks: 8, debounceMs: 0, set: new Set([1, 2]), map: new Map([['a', 1]]) },
+        },
+      },
+      run: runResolve,
+    }));
+    out.push(makeSingle({
+      id: 't3x_sd_error_sellDebounce_undefined_omitted',
+      module: 'sell-debounce', op: 'resolveSellLegDebounce', sourceTest: SRC_Q + '#3-1',
+      description: 'sellDebounce 显式 undefined：JSON.stringify 省略键（错误文案 : {}）',
+      input: { strategy: { id: 'u', action: 'sell', sellDebounce: undefined } },
+      run: runResolve,
+    }));
+    out.push(makeSingle({
+      id: 't3x_sd_error_numeric_index_keys_first',
+      module: 'sell-debounce', op: 'resolveSellLegDebounce', sourceTest: SRC_Q + '#3-1',
+      description: 'JSON.stringify 纯数字索引键提前升序输出（"1","2" 先于 minTicks/debounceMs）',
+      input: { strategy: { id: 'n', action: 'sell', sellDebounce: { 2: 'two', minTicks: 8, debounceMs: 0, 1: 'one' } } },
+      run: runResolve,
+    }));
+    out.push(makeSingle({
+      id: 't3x_sd_valid_minTicks_first_config',
+      module: 'sell-debounce', op: 'resolveSellLegDebounce', sourceTest: SRC_Q + '#3-1',
+      description: '合法配置键序不影响语义（minTicks 在前仍返回三键归一 params）',
+      input: { strategy: { id: 'ok', action: 'sell', sellDebounce: { minTicks: 2, debounceMs: 1000, maxWaitMs: 60000 } } },
+      run: runResolve,
+    }));
+  }
+
+  // ── 2) sellDebounceFireTrace 非字符串 truthy typeKey ────────────────────
+  {
+    const SD = T3MOD.sellDebounce;
+    const baseInfo = (extra) => ({ startTs: 1000, ticksSeen: 2, debounceMs: 100, minTicks: 0, maxWaitMs: 1000, forced: false, ...(extra || {}) });
+    const variants = [
+      ['type_number_5', 5, '数字 truthy 原样 type:5'],
+      ['type_object', { a: 1 }, '对象 truthy 原样 type:{a:1}'],
+      ['type_array', [1, 2], '数组 truthy 原样 type:[1,2]'],
+      ['type_boolean_true', true, 'true 原样 type:true'],
+      ['type_string', 'mid_cap', '字符串原样 type:"mid_cap"'],
+      ['type_infinity', Infinity, 'Infinity truthy 原样'],
+      ['type_zero_omitted', 0, 'falsy 0 省略 type 键'],
+      ['type_empty_string_omitted', '', 'falsy "" 省略 type 键'],
+      ['type_false_omitted', false, 'falsy false 省略 type 键'],
+      ['type_null_omitted', null, 'falsy null 省略 type 键'],
+      ['type_undefined_omitted', undefined, 'falsy undefined 省略 type 键'],
+      ['type_nan_omitted', NaN, 'falsy NaN 省略 type 键'],
+      ['type_missing_omitted', undefined, 'info 无 typeKey 键省略 type 键'],
+    ];
+    for (const [label, val, desc] of variants) {
+      const info = label === 'type_missing_omitted' ? baseInfo() : baseInfo({ typeKey: val });
+      out.push(makeSingle({
+        id: `t3x_sd_firetrace_${label}`,
+        module: 'sell-debounce', op: 'sellDebounceFireTrace', sourceTest: SRC_Q + '#3-6',
+        description: `sellDebounceFireTrace ${desc}（waitMs/ticks/mode/window 字段同源）`,
+        input: { info, fireTs: 1100 },
+        run: (_, inp) => SD.sellDebounceFireTrace(inp.info, inp.fireTs),
+      }));
+    }
+  }
+
+  // ── 3) 构造 opts null/undefined/primitive 边界（5 模块）──────────────────
+  {
+    const specs = [
+      {
+        module: 'block-clock', prefix: 't3x_block_clock_ctor',
+        run: (ctor) => { const c = new T3MOD.blockClock.BlockClock(ctor); return { blockIntervalMs: c.blockIntervalMs }; },
+      },
+      {
+        module: 'replay-yield', prefix: 't3x_replay_yield_ctor',
+        run: (ctor) => T3MOD.replayYield.createReplayYielder(ctor).stats(),
+      },
+      {
+        module: 'fp-retry-tracker', prefix: 't3x_fp_retry_ctor',
+        run: (ctor) => { const t = new T3MOD.fpRetry.FpRetryTracker(ctor); return { spacingMs: t.spacingMs, horizonMs: t.horizonMs }; },
+      },
+      {
+        module: 'tick-debouncer', prefix: 't3x_tick_debouncer_ctor',
+        run: (ctor) => { const d = new T3MOD.tickDebouncer.TickDebouncer(ctor); return { debounceMs: d._debounceMs, maxWaitMs: d._maxWaitMs, mode: d._mode }; },
+      },
+      {
+        module: 'sell-confirm-debouncer', prefix: 't3x_sell_confirm_ctor',
+        run: (ctor) => { const d = new T3MOD.sellConfirm.SellConfirmDebouncer(ctor); return { debounceMs: d._debounceMs, minTicks: d._minTicks, maxWaitMs: d._maxWaitMs, mode: d._mode }; },
+      },
+    ];
+    const variants = [
+      ['null', true, null],
+      ['undefined', true, undefined],
+      ['missing', false, undefined],
+      ['number5', true, 5],
+      ['string_x', true, 'x'],
+      ['boolean_true', true, true],
+      ['array_empty', true, []],
+      ['object_empty', true, {}],
+    ];
+    for (const spec of specs) {
+      for (const [label, hasCtor, ctor] of variants) {
+        out.push(makeSingle({
+          id: `${spec.prefix}_${label}`,
+          module: spec.module, op: 'ctor', sourceTest: SRC_Q + '#3-2',
+          description: `${spec.module} 构造 opts=${label}：null/undefined 逐字 TypeError 或默认/primitive 盒化默认值`,
+          hasCtor, ctor, input: {},
+          run: (decCtor) => spec.run(decCtor),
+        }));
+      }
+    }
+  }
+
+  // ── 4) onDebounceTimer / onMaxTimer 带 handle 的 steps 用例 ──────────────
+  out.push(makeState({
+    id: 't3x_scd_on_timer_debounce_insufficient_then_max_force',
+    module: 'sell-confirm-debouncer', sourceTest: SRC_Q + '#3-3',
+    description: 'onDebounceTimer 到点但证据不足 minTicks=2 → null/pending 保留；onMaxTimer 到点强制 fire（forced=true，event tick 首真）',
+    ctor: { debounceMs: 50, minTicks: 2, maxWaitMs: 200, mode: 'real' },
+    steps: [
+      { op: 'touch', token: 'T', tick: { timestamp: 1 } },
+      { op: 'advanceClock', toMs: 50 },
+      { op: 'onDebounceTimer', token: 'T', handle: 1, nowMs: 50, capture: 'pending' },
+      { op: 'size' },
+      { op: 'advanceClock', toMs: 200 },
+      { op: 'onMaxTimer', token: 'T', handle: 2, nowMs: 200, capture: 'stats' },
+      { op: 'size' },
+    ],
+  }));
+  out.push(makeState({
+    id: 't3x_scd_on_timer_stale_after_clear_then_fresh_fires',
+    module: 'sell-confirm-debouncer', sourceTest: SRC_Q + '#3-3',
+    description: 'clear 后旧 debounce/max handle 回调 no-op（不 fire 旧 entry、不删新 pending）；新 epoch 的 fresh debounce handle 用捕获 entry 正常 fire',
+    ctor: { debounceMs: 50, minTicks: 1, maxWaitMs: 500, mode: 'real' },
+    steps: [
+      { op: 'touch', token: 'T', tick: { timestamp: 1 } },
+      { op: 'clear', token: 'T' },
+      { op: 'advanceClock', toMs: 50 },
+      { op: 'touch', token: 'T', tick: { timestamp: 2 } },
+      { op: 'touch', token: 'T', tick: { timestamp: 3 } },
+      { op: 'onDebounceTimer', token: 'T', handle: 1, nowMs: 50 },
+      { op: 'onMaxTimer', token: 'T', handle: 2, nowMs: 500 },
+      { op: 'size' },
+      { op: 'advanceClock', toMs: 150 },
+      { op: 'onDebounceTimer', token: 'T', handle: 3, nowMs: 150, capture: 'stats' },
+      { op: 'onMaxTimer', token: 'T', handle: 4, nowMs: 550 },
+      { op: 'size' },
+    ],
+  }));
+  out.push(makeState({
+    id: 't3x_scd_on_timer_wrong_token_guard',
+    module: 'sell-confirm-debouncer', sourceTest: SRC_Q + '#3-3',
+    description: '错误 token 的 handle 回调 → null 且消费 meta；随后同 handle 正确 token 也 no-op（meta 已消费）',
+    ctor: { debounceMs: 50, minTicks: 0, maxWaitMs: 500, mode: 'real' },
+    steps: [
+      { op: 'touch', token: 'T', tick: { timestamp: 1 } },
+      { op: 'onDebounceTimer', token: 'OTHER', handle: 1, nowMs: 50 },
+      { op: 'size' },
+      { op: 'stats' },
+      { op: 'onDebounceTimer', token: 'T', handle: 1, nowMs: 50 },
+      { op: 'size' },
+    ],
+  }));
+  out.push(makeState({
+    id: 't3x_scd_on_timer_wrong_kind_fresh_handle',
+    module: 'sell-confirm-debouncer', sourceTest: SRC_Q + '#3-3',
+    description: '独立 fresh handle 的错误 kind（debounce 入口传 max handle）→ null 消耗该 meta；live debounce handle 证据不足仍 null',
+    ctor: { debounceMs: 50, minTicks: 1, maxWaitMs: 500, mode: 'real' },
+    steps: [
+      { op: 'touch', token: 'T', tick: { timestamp: 1 } },
+      { op: 'onDebounceTimer', token: 'T', handle: 2, nowMs: 60 },
+      { op: 'onDebounceTimer', token: 'T', handle: 1, nowMs: 50 },
+      { op: 'onMaxTimer', token: 'T', handle: 2, nowMs: 500 },
+      { op: 'size' },
+      { op: 'stats' },
+    ],
+  }));
+  out.push(makeState({
+    id: 't3x_scd_on_timer_unknown_handle_noop',
+    module: 'sell-confirm-debouncer', sourceTest: SRC_Q + '#3-3',
+    description: '未知 handle / 无 pending 的 onDebounceTimer/onMaxTimer → null，零事件零状态变化',
+    ctor: { debounceMs: 50, minTicks: 0, maxWaitMs: 500, mode: 'real' },
+    steps: [
+      { op: 'onDebounceTimer', token: 'T', handle: 999, nowMs: 10 },
+      { op: 'onMaxTimer', token: 'T', handle: 999, nowMs: 10 },
+      { op: 'size' },
+      { op: 'stats' },
+    ],
+  }));
+  out.push(makeState({
+    id: 't3x_scd_on_timer_virtual_returns_null',
+    module: 'sell-confirm-debouncer', sourceTest: SRC_Q + '#3-3',
+    description: 'virtual 模式无定时器 handle：onDebounceTimer/onMaxTimer → null（real 专属入口）',
+    ctor: { debounceMs: 100, minTicks: 0, maxWaitMs: 120000, mode: 'virtual' },
+    steps: [
+      { op: 'touch', token: 'T', tick: { timestamp: 1000 } },
+      { op: 'onDebounceTimer', token: 'T', handle: 1, nowMs: 1100 },
+      { op: 'onMaxTimer', token: 'T', handle: 1, nowMs: 1100 },
+      { op: 'size' },
+    ],
+  }));
+  out.push(makeState({
+    id: 't3x_td_on_debounce_timer_fires_latest_tick',
+    module: 'tick-debouncer', sourceTest: SRC_Q + '#3-3',
+    description: 'Tick onDebounceTimer 按 handle 调真实 timer 闭包：重置后取最新 entry.tick；fire 清 maxTimer 另一 handle；旧 handle 再到 → null',
+    ctor: { debounceMs: 200, maxWaitMs: 1000, mode: 'real' },
+    steps: [
+      { op: 'touch', token: 'T', tick: { timestamp: 1000 } },
+      { op: 'advanceClock', toMs: 100 },
+      { op: 'touch', token: 'T', tick: { timestamp: 2000 } },
+      { op: 'advanceClock', toMs: 300 },
+      { op: 'onDebounceTimer', token: 'T', handle: 3, nowMs: 300, capture: 'stats' },
+      { op: 'onMaxTimer', token: 'T', handle: 2, nowMs: 1000 },
+      { op: 'size' },
+    ],
+  }));
+  out.push(makeState({
+    id: 't3x_td_on_max_timer_force_and_clears_debounce',
+    module: 'tick-debouncer', sourceTest: SRC_Q + '#3-3',
+    description: 'Tick onMaxTimer 到点 fire 取最新 tick、fireTs=nowMs、清 debounce handle；随后 size=0',
+    ctor: { debounceMs: 500, maxWaitMs: 1000, mode: 'real' },
+    steps: [
+      { op: 'touch', token: 'T', tick: { timestamp: 1000 } },
+      { op: 'advanceClock', toMs: 1000 },
+      { op: 'onMaxTimer', token: 'T', handle: 2, nowMs: 1000, capture: 'stats' },
+      { op: 'size' },
+    ],
+  }));
+  out.push(makeState({
+    id: 't3x_td_on_debounce_timer_cleared_handle_noop',
+    module: 'tick-debouncer', sourceTest: SRC_Q + '#3-3',
+    description: 'clear 后旧 handle 回调无 pending → null（不 fire）',
+    ctor: { debounceMs: 200, maxWaitMs: 0, mode: 'real' },
+    steps: [
+      { op: 'touch', token: 'T', tick: { timestamp: 1000 } },
+      { op: 'clear', token: 'T' },
+      { op: 'onDebounceTimer', token: 'T', handle: 1, nowMs: 200 },
+      { op: 'size' },
+      { op: 'stats' },
+    ],
+  }));
+
+  // ── 5) undefined vs null tick ────────────────────────────────────────────
+  out.push(makeState({
+    id: 't3x_scd_undef_tick_virtual_immediate_throws',
+    module: 'sell-confirm-debouncer', sourceTest: SRC_Q + '#3-4',
+    description: 'virtual debounceMs<=0 + tick=undefined → TypeError 文案含 undefined（stats.fired 已增）',
+    ctor: { debounceMs: 0, minTicks: 0, maxWaitMs: 120000, mode: 'virtual' },
+    steps: [{ op: 'touch', token: 'T', tick: undefined }],
+  }));
+  out.push(makeState({
+    id: 't3x_scd_null_tick_virtual_immediate_throws',
+    module: 'sell-confirm-debouncer', sourceTest: SRC_Q + '#3-4',
+    description: 'virtual debounceMs<=0 + tick=null → TypeError 文案含 null（与 undefined 区分）',
+    ctor: { debounceMs: 0, minTicks: 0, maxWaitMs: 120000, mode: 'virtual' },
+    steps: [{ op: 'touch', token: 'T', tick: null }],
+  }));
+  out.push(makeState({
+    id: 't3x_scd_undef_null_tick_virtual_noop',
+    module: 'sell-confirm-debouncer', sourceTest: SRC_Q + '#3-4',
+    description: 'virtual 正常分支首触 tick=undefined 与 tick=null 均 no-op（不建 pending、不抛）',
+    ctor: { debounceMs: 100, minTicks: 0, maxWaitMs: 120000, mode: 'virtual' },
+    steps: [
+      { op: 'touch', token: 'T', tick: undefined },
+      { op: 'touch', token: 'T', tick: null },
+      { op: 'size' },
+      { op: 'stats' },
+    ],
+  }));
+  out.push(makeState({
+    id: 't3x_scd_undef_tick_real_snapshot_and_fire',
+    module: 'sell-confirm-debouncer', sourceTest: SRC_Q + '#3-4',
+    description: 'real tick=undefined：pending 快照/onFire 事件保留 $jsUndefined（非 null）',
+    ctor: { debounceMs: 100, minTicks: 0, maxWaitMs: 120000, mode: 'real' },
+    steps: [
+      { op: 'touch', token: 'T', tick: undefined, capture: 'pending' },
+      { op: 'advanceClock', toMs: 100 },
+      { op: 'onDebounceTimer', token: 'T', handle: 1, nowMs: 100 },
+      { op: 'size' },
+    ],
+  }));
+  out.push(makeState({
+    id: 't3x_scd_null_tick_real_snapshot_and_fire',
+    module: 'sell-confirm-debouncer', sourceTest: SRC_Q + '#3-4',
+    description: 'real tick=null：pending 快照/onFire 事件保留 null',
+    ctor: { debounceMs: 100, minTicks: 0, maxWaitMs: 120000, mode: 'real' },
+    steps: [
+      { op: 'touch', token: 'T', tick: null, capture: 'pending' },
+      { op: 'advanceClock', toMs: 100 },
+      { op: 'onDebounceTimer', token: 'T', handle: 1, nowMs: 100 },
+      { op: 'size' },
+    ],
+  }));
+  out.push(makeState({
+    id: 't3x_scd_undef_null_tick_not_evidence',
+    module: 'sell-confirm-debouncer', sourceTest: SRC_Q + '#3-4',
+    description: '已 pending 后 tick=undefined/null 不增 ticksSeen（只 suppressed++）；真实 tick 才凑证据',
+    ctor: { debounceMs: 100, minTicks: 2, maxWaitMs: 60000, mode: 'virtual' },
+    steps: [
+      { op: 'touch', token: 'T', tick: { timestamp: 1000 } },
+      { op: 'touch', token: 'T', tick: undefined, capture: 'pending' },
+      { op: 'touch', token: 'T', tick: null },
+      { op: 'touch', token: 'T', tick: { timestamp: 1050 }, capture: 'pending' },
+      { op: 'advance', nowTs: 1100 },
+      { op: 'size' },
+      { op: 'stats' },
+    ],
+  }));
+  out.push(makeState({
+    id: 't3x_td_undef_tick_virtual_immediate_throws',
+    module: 'tick-debouncer', sourceTest: SRC_Q + '#3-4',
+    description: 'Tick virtual debounceMs<=0 + tick=undefined（无 touchTs）→ TypeError 文案含 undefined',
+    ctor: { debounceMs: 0, maxWaitMs: 0, mode: 'virtual' },
+    steps: [{ op: 'touch', token: 'T', tick: undefined }],
+  }));
+  out.push(makeState({
+    id: 't3x_td_null_tick_virtual_immediate_throws',
+    module: 'tick-debouncer', sourceTest: SRC_Q + '#3-4',
+    description: 'Tick virtual debounceMs<=0 + tick=null（无 touchTs）→ TypeError 文案含 null',
+    ctor: { debounceMs: 0, maxWaitMs: 0, mode: 'virtual' },
+    steps: [{ op: 'touch', token: 'T', tick: null }],
+  }));
+  out.push(makeState({
+    id: 't3x_td_tick_null_virtual_immediate_with_touchTs',
+    module: 'tick-debouncer', sourceTest: SRC_Q + '#3-4',
+    description: 'Tick virtual debounceMs<=0 + tick=null + touchTs=500 不读 tick.timestamp，fireTs=500、tick 保持 null',
+    ctor: { debounceMs: 0, maxWaitMs: 0, mode: 'virtual' },
+    steps: [{ op: 'touch', token: 'T', tick: null, touchTs: 500 }],
+  }));
+  out.push(makeState({
+    id: 't3x_td_undef_tick_real_snapshot_and_fire',
+    module: 'tick-debouncer', sourceTest: SRC_Q + '#3-4',
+    description: 'Tick real tick=undefined：pending 快照与事件保留 $jsUndefined',
+    ctor: { debounceMs: 100, maxWaitMs: 0, mode: 'real' },
+    steps: [
+      { op: 'touch', token: 'T', tick: undefined, capture: 'pending' },
+      { op: 'advanceClock', toMs: 100 },
+      { op: 'onDebounceTimer', token: 'T', handle: 1, nowMs: 100 },
+      { op: 'size' },
+    ],
+  }));
+  out.push(makeState({
+    id: 't3x_td_null_tick_real_snapshot_and_fire',
+    module: 'tick-debouncer', sourceTest: SRC_Q + '#3-4',
+    description: 'Tick real tick=null：pending 快照与事件保留 null',
+    ctor: { debounceMs: 100, maxWaitMs: 0, mode: 'real' },
+    steps: [
+      { op: 'touch', token: 'T', tick: null, capture: 'pending' },
+      { op: 'advanceClock', toMs: 100 },
+      { op: 'onDebounceTimer', token: 'T', handle: 1, nowMs: 100 },
+      { op: 'size' },
+    ],
+  }));
+  out.push(makeState({
+    id: 't3x_td_undef_tick_virtual_with_touchTs_null',
+    module: 'tick-debouncer', sourceTest: SRC_Q + '#3-4',
+    description: 'Tick virtual tick=undefined + touchTs=null：不读 tick.timestamp；burstStart/lastTouch=null，tick 保留 $jsUndefined，advance 1000ms 到期 fire',
+    ctor: { debounceMs: 100, maxWaitMs: 0, mode: 'virtual' },
+    steps: [
+      { op: 'touch', token: 'T', tick: undefined, touchTs: null, capture: 'pending' },
+      { op: 'advance', nowTs: 100 },
+      { op: 'size' },
+      { op: 'stats' },
+    ],
+  }));
+
+  // ── 6) legOpts 非 number 原始类型保留 + typeKey ─────────────────────────
+  out.push(makeState({
+    id: 't3x_scd_legopts_non_number_preserved',
+    module: 'sell-confirm-debouncer', sourceTest: SRC_Q + '#3-5',
+    description: 'legOpts 数字字符串 {debounceMs:"100",minTicks:"1",maxWaitMs:"5000",typeKey:7}：info 保留原值且运算按 to_number；typeKey 固化为 "7"',
+    ctor: { debounceMs: 0, minTicks: 0, maxWaitMs: 120000, mode: 'virtual' },
+    steps: [
+      { op: 'touch', token: 'T', tick: { timestamp: 1000 }, legOpts: { debounceMs: '100', minTicks: '1', maxWaitMs: '5000', typeKey: 7 }, capture: 'pending' },
+      { op: 'touch', token: 'T', tick: { timestamp: 1050 }, legOpts: { debounceMs: '100', minTicks: '1', maxWaitMs: '5000', typeKey: 7 } },
+      { op: 'advance', nowTs: 1100, capture: 'stats' },
+      { op: 'size' },
+    ],
+  }));
+  out.push(makeState({
+    id: 't3x_scd_legopts_empty_string_debounce_immediate',
+    module: 'sell-confirm-debouncer', sourceTest: SRC_Q + '#3-5',
+    description: 'legOpts debounceMs=""（非 null 取值）→ ToNumber("")=0 ≤0 立即 fire（3 参无 info）；minTicks:null/maxWaitMs:undefined 回落构造',
+    ctor: { debounceMs: 100, minTicks: 0, maxWaitMs: 120000, mode: 'virtual' },
+    steps: [
+      { op: 'touch', token: 'T', tick: { timestamp: 1000 }, legOpts: { debounceMs: '', minTicks: null, maxWaitMs: undefined }, capture: 'stats' },
+      { op: 'size' },
+    ],
+  }));
+  out.push(makeState({
+    id: 't3x_scd_legopts_null_undefined_fallback',
+    module: 'sell-confirm-debouncer', sourceTest: SRC_Q + '#3-5',
+    description: 'legOpts {minTicks:null,maxWaitMs:undefined} → 逐键回落构造值（3 / 120000）；armed=true',
+    ctor: { debounceMs: 100, minTicks: 3, maxWaitMs: 120000, mode: 'virtual' },
+    steps: [
+      { op: 'touch', token: 'T', tick: { timestamp: 1000 }, legOpts: { minTicks: null, maxWaitMs: undefined }, capture: 'pending' },
+      { op: 'advance', nowTs: 1100, capture: 'stats' },
+      { op: 'size' },
+    ],
+  }));
+  out.push(makeState({
+    id: 't3x_scd_legopts_nan_minTicks',
+    module: 'sell-confirm-debouncer', sourceTest: SRC_Q + '#3-5',
+    description: 'legOpts minTicks=NaN（非 null 取值）→ armed=false（NaN>0 假），info 保留 NaN；时间到即 fire',
+    ctor: { debounceMs: 100, minTicks: 3, maxWaitMs: 120000, mode: 'virtual' },
+    steps: [
+      { op: 'touch', token: 'T', tick: { timestamp: 1000 }, legOpts: { minTicks: NaN }, capture: 'pending' },
+      { op: 'advance', nowTs: 1100, capture: 'stats' },
+      { op: 'size' },
+    ],
+  }));
+  out.push(makeState({
+    id: 't3x_scd_typekey_number_and_empty_frozen_entry',
+    module: 'sell-confirm-debouncer', sourceTest: SRC_Q + '#3-5/#3-6',
+    description: 'SellConfirm 冻结 entry typeKey 恒为字符串/null：5→"5"、""→""、null→null；FireInfo 同步输出',
+    ctor: { debounceMs: 10, minTicks: 0, maxWaitMs: 120000, mode: 'virtual' },
+    steps: [
+      { op: 'touch', token: 'A', tick: { timestamp: 1000 }, legOpts: { typeKey: 5 }, capture: 'pending' },
+      { op: 'touch', token: 'B', tick: { timestamp: 1000 }, legOpts: { typeKey: '' } },
+      { op: 'touch', token: 'C', tick: { timestamp: 1000 }, legOpts: { typeKey: null } },
+      { op: 'advance', nowTs: 1100 },
+      { op: 'size' },
+    ],
+  }));
+
+  // ── 7) BlockClock annotate noBlock 非数值 timestamp ──────────────────────
+  {
+    const mkTicks = () => [
+      { block_number: null, timestamp: '1700000000123' },
+      { timestamp: false },
+      { block_number: null, timestamp: true },
+      { block_number: 'abc', timestamp: [123] },
+      { block_number: 'not-a-number', timestamp: { a: 1 } },
+      { block_number: null, timestamp: NaN },
+      { block_number: null, timestamp: Infinity },
+      { block_number: null, timestamp: -0 },
+      { block_number: '100', timestamp: 1700000000000 },
+      { block_number: 101, timestamp: 1700000000450 },
+      { block_number: 100, timestamp: 1700000000000 },
+      { block_number: 1, timestamp: null },
+      { block_number: 1, timestamp: undefined },
+    ];
+    const runAnnotate = (_, inp) => {
+      const clock = new T3MOD.blockClock.BlockClock();
+      const ticks = inp.ticks;
+      const repeat = inp.repeat === undefined ? 1 : inp.repeat;
+      const counts = [];
+      for (let r = 0; r < repeat; r++) counts.push(clock.annotate(ticks));
+      return { counts, ticks, stats: { ...clock.stats } };
+    };
+    out.push(makeSingle({
+      id: 't3x_block_clock_annotate_noblock_raw_timestamps',
+      module: 'block-clock', op: 'annotate', sourceTest: SRC_Q + '#3-7',
+      description: 'annotate noBlock（block_number null/缺失/非数）vt 写回原 timestamp（字符串/布尔/数组/对象/$jsNumber NaN/Inf/-0）；noBlock 计数，状态不动；有效块号仍数值计算；timestamp null/undefined 跳过',
+      input: { ticks: mkTicks(), repeat: 1 },
+      run: runAnnotate,
+    }));
+    out.push(makeSingle({
+      id: 't3x_block_clock_annotate_noblock_repeat_twice',
+      module: 'block-clock', op: 'annotate', sourceTest: SRC_Q + '#3-7',
+      description: '重复 annotate 同一 ticks：vt 覆盖原值、noBlock 每次各计一次、valid 块重复不增 blocks',
+      input: {
+        ticks: [
+          { block_number: null, timestamp: '1700000000123' },
+          { block_number: 100, timestamp: 1700000000000 },
+          { block_number: 101, timestamp: 1700000000450 },
+        ],
+        repeat: 2,
+      },
+      run: runAnnotate,
+    }));
+  }
+
+  return makeFixture({
+    file: 't3-extra.json',
+    module: 'richer-core::t3_extra',
+    jsModule: Object.values(T3_SRC),
+    sourcePaths: Object.values(T3_SRC),
+    fixtures: out,
+    extraHeader: {
+      protocol: {
+        single: '{id,module,op,sourceTest,description, ctor?(encoded), input(encoded), expected}；op=ctor 时构造参数在 ctor 键（缺失=无参调用，$jsUndefined=显式 undefined）；expected 为返回值或 $jsThrow:{name,message}。',
+        state: '{id,module,sourceTest,description, ctor(encoded), steps(encoded), expected:{transcript:[...],final}}；transcript 条目含 returns/throw/events/snapshot（本文件不附 scheduler 字段，handle 编号=1 起始确定性调度序）。',
+        ctor_expected: {
+          'block-clock': '{blockIntervalMs}',
+          'replay-yield': '{sliceMs,yields,maxGapMs}',
+          'fp-retry-tracker': '{spacingMs,horizonMs}',
+          'tick-debouncer': '{debounceMs,maxWaitMs,mode}（_debounceMs/_maxWaitMs 缺省 $jsUndefined）',
+          'sell-confirm-debouncer': '{debounceMs,minTicks,maxWaitMs,mode}',
+        },
+        onTimer: 'onDebounceTimer/onMaxTimer 步骤 {op,token,handle,nowMs}：returns = 触发事件或 null（等价 on_debounce_timer/on_max_timer 的 Option 返回；触发时同一事件同时记入 events，与 onFire 记录一致）。SellConfirm：先消费注册 meta 再校验 token/kind，stale/unknown/mismatched handle → null；TickDebouncer：按 handle 调用真实 timer 闭包（查当前 pending，不校验 handle/kind）。',
+        handles: 'SellConfirm handle 顺序：首 touch 为 debounce(1)/max(2)（armed && maxWaitMs>0 才有 2）；clear 后重 touch 顺序递增；TickDebouncer：首 touch debounce(1)/max(2)，后续 touch 只清旧 debounce 并新分配 debounce handle，max handle 保留。',
+        scheduler: 'state transcript 省略 scheduler 轨迹字段（与既有 T3 state fixture 的差别），t3-extra runner 不应附加 scheduler。',
+      },
+      qaChecklist: {
+        '1_error_key_order': 't3x_sd_error_*（minTicks 在前 / 嵌套 byType / Set·Map→{} / undefined 省略 / 数字索引键提前升序）',
+        '2_ctor_opts_boundary': 't3x_{block_clock,replay_yield,fp_retry,tick_debouncer,sell_confirm}_ctor_*（null/undefined/missing/number5/string_x/boolean_true/array_empty/object_empty）',
+        '3_on_debounce_max_timer_handle': 't3x_scd_on_timer_* / t3x_td_on_*（正常触发、证据不足转等待、max 强制、stale-after-clear、wrong token/kind、unknown handle、virtual null）',
+        '4_undefined_vs_null_tick': 't3x_scd_*tick* / t3x_td_*tick*（virtual 即时 TypeError 文案、real 快照/事件、touchTs null、不增证据）',
+        '5_legopts_non_number': 't3x_scd_legopts_*（数字字符串保留原值、空串 debounce 立即 fire、null/undefined 回落、NaN minTicks、typeKey 字符串化）',
+        '6_firetrace_typekey': 't3x_sd_firetrace_*（非字符串 truthy 原样 type；falsy/NaN/缺失省略 type）',
+        '7_block_clock_annotate_noblock': 't3x_block_clock_annotate_noblock_*（字符串/布尔/数组/对象/NaN/Infinity/-0 原值 vt、noBlock 计数、重复 annotate）',
+      },
     },
   });
 }
@@ -1973,6 +2767,7 @@ function validateFixture(fixture, fileLabel) {
     if (!hasOwn(fixture, k)) throw new Error(`${fileLabel}: 缺头字段 ${k}`);
   }
   if (fixture.schemaVersion !== 1) throw new Error(`${fileLabel}: schemaVersion 须为 1`);
+  validateJsModuleHeader(fixture.jsModule, `${fileLabel}.jsModule`);
   if (typeof fixture.nodeVersion !== 'string' || !/^v\d+/.test(fixture.nodeVersion)) {
     throw new Error(`${fileLabel}: nodeVersion 非法 ${fixture.nodeVersion}`);
   }
@@ -1991,12 +2786,28 @@ function validateFixture(fixture, fileLabel) {
   for (const c of fixture.fixtures) {
     if (!c.id || ids.has(c.id)) throw new Error(`${fileLabel}: 重复/缺失 case id ${c.id}`);
     ids.add(c.id);
+    if (typeof c.id !== 'string' || typeof c.module !== 'string') {
+      throw new Error(`${c.id}: id/module 须为字符串`);
+    }
+    if (hasOwn(c, 'steps')) {
+      // T3 集成层 state case（t3-extra.json）
+      for (const k of ['id', 'module', 'sourceTest', 'description', 'ctor', 'steps', 'expected']) {
+        if (!hasOwn(c, k)) throw new Error(`${c.id}: state 缺字段 ${k}`);
+      }
+      if (!c.expected || !Array.isArray(c.expected.transcript)) throw new Error(`${c.id}: state 缺 expected.transcript`);
+      if (c.expected.transcript.length !== c.steps.length) throw new Error(`${c.id}: transcript 长度≠steps`);
+      for (let i = 0; i < c.steps.length; i++) {
+        const t = c.expected.transcript[i];
+        if (!hasOwn(t, 'returns') && !hasOwn(t, 'throw')) throw new Error(`${c.id}[${i}]: transcript 缺 returns/throw`);
+        if (hasOwn(c.steps[i], 'capture') && !hasOwn(t, 'snapshot')) throw new Error(`${c.id}[${i}]: capture 但缺 snapshot`);
+      }
+      if (!hasOwn(c.expected, 'final')) throw new Error(`${c.id}: state 缺 expected.final`);
+      continue;
+    }
     for (const k of ['id', 'module', 'op', 'sourceTest', 'description', 'input', 'expected']) {
       if (!hasOwn(c, k)) throw new Error(`${c.id}: 缺字段 ${k}`);
     }
-    if (typeof c.id !== 'string' || typeof c.module !== 'string' || typeof c.op !== 'string') {
-      throw new Error(`${c.id}: id/module/op 须为字符串`);
-    }
+    if (typeof c.op !== 'string') throw new Error(`${c.id}: op 须为字符串`);
     // 真值表 case 自检：input.cases 与 expected.results 长度/名称逐项对齐
     if (Array.isArray(c.input && c.input.cases)) {
       if (!c.expected || !Array.isArray(c.expected.results)) {
@@ -2034,6 +2845,7 @@ function main() {
   const results = [];
   results.push(writeFixture(buildSharedConstantsCases()));
   results.push(writeFixture(buildPureMonitorCases()));
+  results.push(writeFixture(buildT3ExtraCases()));
   console.log(`core shared/monitor fixtures recorded → ${path.relative(ROOT, OUT_DIR)}/`);
   let total = 0;
   for (const r of results) {
@@ -2046,4 +2858,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { buildSharedConstantsCases, buildPureMonitorCases, encode, decode, validateEncoded };
+module.exports = { buildSharedConstantsCases, buildPureMonitorCases, buildT3ExtraCases, encode, decode, validateEncoded };

@@ -12,8 +12,9 @@
 //   - 缓存指纹/行解析：按规格实现后与真实 FourMemeFactorAggregator._fitFlapP0/_loadFlapP0Cache
 //     临时文件往返核对（os.tmpdir，结束即删）。
 //
-// 编码协议（沿用 T1/T3）：$jsNumber（NaN/±Infinity/-0）、$jsUndefined、$jsThrow:{name,message}；
-// 本文件另按 launch-price spec §6.1 使用 $jsBigInt（仅输入侧，解码为 JS BigInt）。
+// 编码协议（统一走 core-fixture-codec.cjs，与 T1/T3 同一实现）：$jsNumber（NaN/±Infinity/-0）、
+// $jsUndefined、$jsThrow:{name,message}、$jsBigInt（{"$jsBigInt":"<十进制整数>"}，encode/decode/validate
+// 均已支持；用于 to_number_value/p0_bnb_from_max_raising 的 BigInt 入参）。header jsModule 允许 string 或 string[]。
 //
 // 用法：node scripts/rust-parity/record-core-leaf-fixtures.cjs [--out-dir <dir>]
 'use strict';
@@ -34,72 +35,11 @@ const FA_PATH = path.join(ROOT, 'src', 'services', 'FourMemeFactorAggregator.js'
 const LP = require(LP_PATH);
 const FA = require(FA_PATH);
 const LP_SRC = fs.readFileSync(LP_PATH, 'utf8');
+const { encode, validateEncoded, validateJsModuleHeader } = require('./core-fixture-codec.cjs');
 
 // ---------------------------------------------------------------------------
 // 编码协议 / 位级工具
 // ---------------------------------------------------------------------------
-
-function encode(value) {
-    if (value === undefined) return { $jsUndefined: true };
-    if (value === null) return null;
-    const t = typeof value;
-    if (t === 'number') {
-        if (Number.isNaN(value)) return { $jsNumber: 'NaN' };
-        if (value === Infinity) return { $jsNumber: 'Infinity' };
-        if (value === -Infinity) return { $jsNumber: '-Infinity' };
-        if (Object.is(value, -0)) return { $jsNumber: '-0' };
-        return value;
-    }
-    if (t === 'string' || t === 'boolean') return value;
-    if (t === 'bigint') return { $jsBigInt: value.toString() };
-    if (Array.isArray(value)) return value.map(encode);
-    if (value instanceof Error) return { $jsThrow: { name: value.name, message: value.message } };
-    if (t === 'object') {
-        const out = {};
-        for (const k of Object.keys(value)) out[k] = encode(value[k]);
-        return out;
-    }
-    throw new Error(`encode: 不可编码类型 ${t}`);
-}
-
-function validateEncoded(value, p = '$') {
-    if (value === null) return;
-    const t = typeof value;
-    if (t === 'string' || t === 'boolean') return;
-    if (t === 'number') {
-        if (!Number.isFinite(value)) throw new Error(`validateEncoded: 裸非有限数 ${p}`);
-        return;
-    }
-    if (t !== 'object') throw new Error(`validateEncoded: 非法类型 ${t} ${p}`);
-    if (Array.isArray(value)) { value.forEach((v, i) => validateEncoded(v, `${p}[${i}]`)); return; }
-    const keys = Object.keys(value);
-    if (keys.length === 0) return;
-    if (keys.some((k) => k.startsWith('$js'))) {
-        if (keys.length !== 1) throw new Error(`validateEncoded: $js 编码必须单键 ${p}`);
-        const k = keys[0];
-        const v = value[k];
-        if (k === '$jsNumber') {
-            if (!['NaN', 'Infinity', '-Infinity', '-0'].includes(v)) throw new Error(`validateEncoded: 非法 $jsNumber ${v} ${p}`);
-            return;
-        }
-        if (k === '$jsUndefined') {
-            if (v !== true) throw new Error(`validateEncoded: $jsUndefined 须为 true ${p}`);
-            return;
-        }
-        if (k === '$jsBigInt') {
-            if (typeof v !== 'string' || !/^-?\d+$/.test(v)) throw new Error(`validateEncoded: 非法 $jsBigInt ${p}`);
-            return;
-        }
-        if (k === '$jsThrow') {
-            if (!v || typeof v !== 'object' || typeof v.name !== 'string' || typeof v.message !== 'string') {
-                throw new Error(`validateEncoded: 非法 $jsThrow ${p}`);
-            }
-            return;
-        }
-        throw new Error(`validateEncoded: 未知 $js 编码键 ${k} ${p}`);
-    }
-    for (const k of keys) validateEncoded(value[k], `${p}.${k}`);
-}
 
 function capture(fn) {
     try { return { ok: true, value: fn() }; } catch (e) { return { ok: false, error: e }; }
@@ -224,7 +164,7 @@ function oracleInfo() {
 const JS_NUMERIC_ENCODING_NOTE = {
     $jsNumber: '{"$jsNumber":"NaN"|"Infinity"|"-Infinity"|"-0"}',
     $jsUndefined: '{"$jsUndefined":true}',
-    $jsBigInt: '{"$jsBigInt":"<十进制整数>"}（仅输入侧，解码为 JS BigInt；用于 to_number_value 的 Number(BigInt) 舍入测试）',
+    $jsBigInt: '{"$jsBigInt":"<十进制整数>"}（^-?\\d+$；core-fixture-codec 统一 encode/decode；输入解码为 JS BigInt，用于 to_number_value/to_string_value/比较的 BigInt 用例）',
     $jsThrow: '{"$jsThrow":{"name":"RangeError"|"TypeError"|"SyntaxError"|"Error","message":"<Node v23.4.0 实测逐字文案>"}}（仅期望输出）',
 };
 const JS_NUMERIC_INPUT_NOTE = {
@@ -232,6 +172,7 @@ const JS_NUMERIC_INPUT_NOTE = {
     'x_bits_be/expected_bits_be': '16 位大端 hex（DataView.setFloat64→getUint32(0)/getUint32(4)）。expected_bits_be 仅当结果为 number 且非 NaN（NaN payload 依 V8 内部运算而异，如 Math.log(-1) 得 0x7ff4000000000000；NaN 以 $jsNumber 结构比较）；±0/±Infinity 附 bits。',
     'ops': 'op 名与 spec §6.1 一致，另含扩展 op：to_number_value / to_string_value / to_fixed_to_f64 / global_is_finite / global_is_nan / number_constants / strict_equal / loose_equal / object_is / same_value_zero / array_includes / array_index_of / logical_or / logical_and / nullish_coalesce / json_parse_number。',
     'compare': '字符串/布尔/结构/数组序/编码串逐位一致；标准 JSON 数值浮点 abs/rel ≤ 1e-9；bits 字段供逐位硬断言。',
+    'qa_b1_b4': 'QA 补录：tie 反例 jsnum-str-tie-0001..0003（bits 4311a9745977b851/42b9639a44af5290/42d6eaac64f9c128）+ ±1/±2 邻域 + token_amount≈1e14 位型 fuzz 250（seed 0x5A17ED，group number_to_string-tie-range）；JS 空白集全码点 + U+0085/U+180E/U+200B/U+001C-1F 反例（group string_to_number-ws / parse_float-ws / parse_int-ws）；大进制反例 0x3e1766e34ad651b9d890ca7（bits 458f0bb371a56b29）+ hex/bin/oct 定向大整数 fuzz 各 100（group string_to_number-bigradix-fuzz）；parseInt("-0")；toFixed/toPrecision/toExponential undefined vs null 与大整数/tie 边界；pow 特殊值表补全；$jsBigInt 输入由 core-fixture-codec 统一编解码。',
 };
 
 function buildJsNumericFixtures() {
@@ -260,6 +201,9 @@ function buildJsNumericFixtures() {
     }
 
     const SRC_JS = 'docs/rust-migration/specs/richer-core/js-numeric.md';
+    const TIE1 = f64FromU32Pair(0x4311a974, 0x5977b851);
+    const TIE2 = f64FromU32Pair(0x42b9639a, 0x44af5290);
+    const TIE3 = f64FromU32Pair(0x42d6eaac, 0x64f9c128);
 
     // ── 3.1 Number → String ────────────────────────────────────────────────
     {
@@ -304,11 +248,50 @@ function buildJsNumericFixtures() {
             const x = randomFiniteBits(rnd, { allowZero: true });
             add('jsnum-str', 'number_to_string-fuzz', 'number_to_string', { x }, () => String(x), { sourceTest: SRC_JS + '#3.1' });
         }
+        // QA B1 tie 反例（V8 最短串 tie-even；Rust {:e}/Display 会给出不同数字）
+        const ties = [
+            ['jsnum-str-tie-0001', 0x4311a974, 0x5977b851, '1242847946599956.2', 'Rust {:e} 错为 1.2428479465999563e15'],
+            ['jsnum-str-tie-0002', 0x42b9639a, 0x44af5290, '27915580649298.562', 'tie 反例'],
+            ['jsnum-str-tie-0003', 0x42d6eaac, 0x64f9c128, '100788681828100.62', 'token_amount≈1e14 量级 tie；Rust {:e} 错为 1.0078868182810063e14'],
+        ];
+        for (const [id, hi, lo, expectStr, note] of ties) {
+            const x = f64FromU32Pair(hi, lo);
+            const bits = `${hi.toString(16).padStart(8, '0')}${lo.toString(16).padStart(8, '0')}`;
+            if (f64ToBitsBe(x) !== bits) throw new Error(`${id} bits 锚不匹配`);
+            if (String(x) !== expectStr) throw new Error(`${id} V8 String 锚不匹配: ${String(x)} !== ${expectStr}`);
+            add('jsnum-str', 'number_to_string-tie', 'number_to_string', { x }, () => String(x), {
+                id, sourceTest: SRC_JS + '#3.1/§4/§6.3', note: `${note}；bits_be=${bits}；V8 String=${JSON.stringify(expectStr)}`,
+            });
+        }
+        for (let ti = 0; ti < ties.length; ti++) {
+            const [, hi, lo] = ties[ti];
+            const base = (BigInt(hi) << 32n) | BigInt(lo);
+            for (const d of [-2n, -1n, 1n, 2n]) {
+                const v = fromBitsBigInt(base + d);
+                if (!Number.isFinite(v)) continue;
+                const label = d < 0n ? `nm${-d}` : `p${d}`;
+                add('jsnum-str', 'number_to_string-tie', 'number_to_string', { x: v }, () => String(v), {
+                    id: `jsnum-str-tie-000${ti + 1}-${label}`, sourceTest: SRC_JS + '#3.1',
+                });
+            }
+        }
+        // token_amount 量级 ~1e14 随机位型 fuzz（固定 seed 0x5A17ED；spec §6.3 jsnum-str-tie-range）
+        const rndTie = realMulberry32(0x5A17ED);
+        for (let i = 0; i < 250; i++) {
+            const hi = ((0x42A + Math.floor(rndTie() * 7)) << 20) | Math.floor(rndTie() * 0x100000);
+            const lo = Math.floor(rndTie() * 4294967296);
+            const x = f64FromU32Pair(hi, lo);
+            if (!Number.isFinite(x)) continue;
+            add('jsnum-str', 'number_to_string-tie-range', 'number_to_string', { x }, () => String(x), {
+                id: `jsnum-str-tie-range-${String(i + 1).padStart(4, '0')}`, sourceTest: SRC_JS + '#3.1/§6.3',
+            });
+        }
     }
 
     // ── to_string_value / to_number_value（Value Like）──────────────────────
     {
-        const stringVals = [undefined, null, true, false, 0, -0, NaN, Infinity, -Infinity, 1.5, 'abc', '', [], [1, 2], [null, undefined], [5], {}, { a: 1 }];
+        const stringVals = [undefined, null, true, false, 0, -0, NaN, Infinity, -Infinity, 1.5, 'abc', '', [], [1, 2], [null, undefined], [5], {}, { a: 1 },
+            0n, 1n, -1n, 14100000000000000000n, 10n ** 400n, -(10n ** 400n), 2n ** 64n, -(2n ** 64n)];
         for (const v of stringVals) {
             add('jsnum-tostr', 'to_string_value', 'to_string_value', { v }, () => String(v), { sourceTest: SRC_JS + '#3.1' });
         }
@@ -316,7 +299,7 @@ function buildJsNumericFixtures() {
             undefined, null, true, false, '', '  ', '0x10', 'Infinity', 'abc', ' \u00a0 5 ', '-0', 0, -0, NaN, Infinity, -Infinity,
             [], [5], [1, 2], [null], [[3]], {}, { a: 1 },
             14100000000000000000n, 14100000000000000001n, 9007199254740993n, 9007199254740992n,
-            10n ** 400n, -(10n ** 400n), -1n, 0n, 2n ** 53n + 1n,
+            10n ** 400n, -(10n ** 400n), -1n, 0n, 2n ** 53n + 1n, 2n ** 64n, -(2n ** 64n), 2n ** 64n - 1n, 10n ** 20n,
         ];
         for (const v of numVals) {
             const label = typeof v === 'bigint' ? `Number(${v.toString()}n)` : `Number(${typeof v})`;
@@ -372,6 +355,92 @@ function buildJsNumericFixtures() {
         }
     }
 
+    // ── 3.2.1 JS 空白集精确码点表 + U+0085/U+180E/U+200B/U+001C-1F 反例（QA B4）──
+    {
+        const wsCodePoints = [0x0009, 0x000A, 0x000B, 0x000C, 0x000D, 0x0020, 0x00A0, 0x1680,
+            0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200A,
+            0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF];
+        const nonWsCodePoints = [0x0085, 0x180E, 0x200B, 0x001C, 0x001D, 0x001E, 0x001F, 0x2060];
+        const tag = (cp) => `u${cp.toString(16).padStart(4, '0')}`;
+        for (const cp of wsCodePoints) {
+            const c = String.fromCodePoint(cp);
+            const t = tag(cp);
+            add('jsnum-strnum-ws', 'string_to_number-ws', 'string_to_number', { s: c + '1' }, () => Number(c + '1'), { id: `jsnum-strnum-ws-${t}-lead`, sourceTest: SRC_JS + '#3.2.1' });
+            add('jsnum-strnum-ws', 'string_to_number-ws', 'string_to_number', { s: '1' + c }, () => Number('1' + c), { id: `jsnum-strnum-ws-${t}-trail`, sourceTest: SRC_JS + '#3.2.1' });
+            add('jsnum-pf-ws', 'parse_float-ws', 'parse_float', { s: c + '1' }, () => parseFloat(c + '1'), { id: `jsnum-pf-ws-${t}-lead`, sourceTest: SRC_JS + '#3.3/§3.2.1' });
+            add('jsnum-pi-ws', 'parse_int-ws', 'parse_int', { s: c + '1' }, () => parseInt(c + '1'), { id: `jsnum-pi-ws-${t}-lead`, sourceTest: SRC_JS + '#3.4/§3.2.1' });
+        }
+        for (const cp of nonWsCodePoints) {
+            const c = String.fromCodePoint(cp);
+            const t = tag(cp);
+            const special = cp === 0x0085;
+            add('jsnum-strnum-ws', 'string_to_number-ws', 'string_to_number', { s: c + '1' }, () => Number(c + '1'), { id: special ? 'jsnum-strnum-ws-u0085' : `jsnum-strnum-ws-${t}-lead`, sourceTest: SRC_JS + '#3.2.1', note: special ? 'U+0085 不是 JS 空白（Rust char::is_whitespace 会错收）' : undefined });
+            add('jsnum-strnum-ws', 'string_to_number-ws', 'string_to_number', { s: '1' + c }, () => Number('1' + c), { id: `jsnum-strnum-ws-${t}-trail`, sourceTest: SRC_JS + '#3.2.1' });
+            add('jsnum-pf-ws', 'parse_float-ws', 'parse_float', { s: c + '1' }, () => parseFloat(c + '1'), { id: special ? 'jsnum-pf-ws-u0085' : `jsnum-pf-ws-${t}-lead`, sourceTest: SRC_JS + '#3.3/§3.2.1' });
+            add('jsnum-pi-ws', 'parse_int-ws', 'parse_int', { s: c + '1' }, () => parseInt(c + '1'), { id: special ? 'jsnum-pi-ws-u0085' : `jsnum-pi-ws-${t}-lead`, sourceTest: SRC_JS + '#3.4/§3.2.1' });
+        }
+        add('jsnum-strnum-ws', 'string_to_number-ws', 'string_to_number', { s: '\u0085' }, () => Number('\u0085'), { id: 'jsnum-strnum-ws-u0085-alone', sourceTest: SRC_JS + '#3.2.1' });
+        add('jsnum-strnum-ws', 'string_to_number-ws', 'string_to_number', { s: '\u00851' }, () => Number('\u00851'), { id: 'jsnum-strnum-ws-u0085-repeat', sourceTest: SRC_JS + '#3.2.1' });
+        add('jsnum-strnum-ws', 'string_to_number-ws', 'string_to_number', { s: '\u180e1' }, () => Number('\u180e1'), { id: 'jsnum-strnum-ws-u180e', sourceTest: SRC_JS + '#3.2.1' });
+        add('jsnum-strnum-ws', 'string_to_number-ws', 'string_to_number', { s: '\u200b1' }, () => Number('\u200b1'), { id: 'jsnum-strnum-ws-u200b', sourceTest: SRC_JS + '#3.2.1' });
+        add('jsnum-strnum-ws', 'string_to_number-ws', 'string_to_number', { s: '\ufeff2' }, () => Number('\ufeff2'), { id: 'jsnum-strnum-ws-ufeff-2', sourceTest: SRC_JS + '#3.2.1' });
+        add('jsnum-strnum-ws', 'string_to_number-ws', 'string_to_number', { s: '\ufeff2' }, () => Number('\uFEFF2'), { id: 'jsnum-strnum-ws-ufeff-upper', sourceTest: SRC_JS + '#3.2.1' });
+    }
+
+    // ── 3.2 大进制/大整数正确舍入（QA B4；禁止 f64 逐位累加）──────────────────
+    {
+        const bigHex = '0x3e1766e34ad651b9d890ca7';
+        const bigVal = Number(bigHex);
+        if (bigVal !== 1.2010226110599547e27 || f64ToBitsBe(bigVal) !== '458f0bb371a56b29') {
+            throw new Error(`bigradix 锚不匹配: ${bigVal} ${f64ToBitsBe(bigVal)}`);
+        }
+        add('jsnum-strnum-big', 'string_to_number-bigradix', 'string_to_number', { s: bigHex }, () => Number(bigHex), {
+            id: 'jsnum-strnum-bigradix-0001', sourceTest: SRC_JS + '#3.2/§4/§6.3',
+            note: 'QA B4 反例：0x3e1766e34ad651b9d890ca7 = 1.2010226110599547e27 bits 458f0bb371a56b29（f64 逐位累加 ...546e27 / ...b28）',
+        });
+        const fixedBig = [
+            ['0b' + '1'.repeat(53), 'binary 53 ones'],
+            ['0b1' + '0'.repeat(64) + '1', 'binary 2^64+1'],
+            ['0b' + '1'.repeat(80), 'binary 80 ones'],
+            ['0o' + '7'.repeat(20), 'oct 20 sevens'],
+            ['0o1' + '0'.repeat(30) + '7', 'oct 2^90+7'],
+            ['0x1ffffffffffffffffffffffff', 'hex 0x1f..f (25 hex digits)'],
+            ['0x' + 'f'.repeat(41), 'hex 41 f'],
+            ['0x' + '123456789abcdef'.repeat(2) + '1', 'hex pattern 31 digits'],
+        ];
+        fixedBig.forEach(([s, note], i) => {
+            add('jsnum-strnum-big', 'string_to_number-bigradix', 'string_to_number', { s }, () => Number(s), {
+                id: `jsnum-strnum-bigradix-${String(i + 2).padStart(4, '0')}`, sourceTest: SRC_JS + '#3.2/§4', note,
+            });
+        });
+        const rndBig = realMulberry32(0x51A7B16);
+        const hexDigits = '0123456789abcdef';
+        for (let i = 0; i < 100; i++) {
+            const len = 17 + Math.floor(rndBig() * 25);
+            let s = '0x';
+            for (let k = 0; k < len; k++) s += hexDigits[Math.floor(rndBig() * 16)];
+            add('jsnum-strnum-bigfuzz', 'string_to_number-bigradix-fuzz', 'string_to_number', { s }, () => Number(s), {
+                id: `jsnum-strnum-bigradix-hex-${String(i + 1).padStart(3, '0')}`, sourceTest: SRC_JS + '#3.2/§6.3',
+            });
+        }
+        for (let i = 0; i < 100; i++) {
+            const len = 54 + Math.floor(rndBig() * 67);
+            let s = '0b';
+            for (let k = 0; k < len; k++) s += rndBig() < 0.5 ? '0' : '1';
+            add('jsnum-strnum-bigfuzz', 'string_to_number-bigradix-fuzz', 'string_to_number', { s }, () => Number(s), {
+                id: `jsnum-strnum-bigradix-bin-${String(i + 1).padStart(3, '0')}`, sourceTest: SRC_JS + '#3.2/§6.3',
+            });
+        }
+        for (let i = 0; i < 100; i++) {
+            const len = 20 + Math.floor(rndBig() * 22);
+            let s = '0o';
+            for (let k = 0; k < len; k++) s += String(Math.floor(rndBig() * 8));
+            add('jsnum-strnum-bigfuzz', 'string_to_number-bigradix-fuzz', 'string_to_number', { s }, () => Number(s), {
+                id: `jsnum-strnum-bigradix-oct-${String(i + 1).padStart(3, '0')}`, sourceTest: SRC_JS + '#3.2/§6.3',
+            });
+        }
+    }
+
     // ── 3.3 parseFloat ─────────────────────────────────────────────────────
     {
         const strs = [
@@ -413,6 +482,19 @@ function buildJsNumericFixtures() {
         for (const [s, radix] of withRadix) {
             add('jsnum-pi', 'parse_int-radix', 'parse_int', { s, radix }, () => parseInt(s, radix), { sourceTest: SRC_JS + '#3.4' });
         }
+        // QA: parseInt("-0") 保留 -0（无 radix / radix 10 / radix 16 / "-0x0"）
+        const negZeroCases = [
+            ['jsnum-pi-negzero-0001', '-0', null],
+            ['jsnum-pi-negzero-0002', '-0', 10],
+            ['jsnum-pi-negzero-0003', '-0', 16],
+            ['jsnum-pi-negzero-0004', '-0x0', 16],
+        ];
+        for (const [id, s, radix] of negZeroCases) {
+            const actual = radix === null ? parseInt(s) : parseInt(s, radix);
+            if (!Object.is(actual, -0)) throw new Error(`${id} 期望 -0 实得 ${actual}`);
+            const inputRaw = radix === null ? { s } : { s, radix };
+            add('jsnum-pi', 'parse_int-negzero', 'parse_int', inputRaw, () => (radix === null ? parseInt(s) : parseInt(s, radix)), { id, sourceTest: SRC_JS + '#3.4' });
+        }
     }
 
     // ── 3.6 toFixed / to_fixed_to_f64 ──────────────────────────────────────
@@ -433,6 +515,23 @@ function buildJsNumericFixtures() {
         for (const [x, digits] of cases) {
             const jsOnly = digits !== null && typeof digits === 'object';
             add('jsnum-tofixed', 'to_fixed', 'to_fixed', { x, digits }, () => x.toFixed(digits), { sourceTest: SRC_JS + '#3.6', jsOnly });
+        }
+        {
+            const qaTf = [
+                [TIE1, 0], [TIE1, 1], [TIE1, 2], [TIE1, 10], [TIE2, 2], [TIE2, 10], [TIE3, 0], [TIE3, 2], [TIE3, 20],
+                [9007199254740992, 0], [9007199254740992, 100], [9007199254740994, 0],
+                [2 ** 64, 0], [2 ** 64, 2], [1e20, 2], [1e20, 20], [1e21, 20],
+                [999999999999999900000, 2], [1000000000000000100, 0], [1000000000000000128, 1],
+                [Number.MAX_VALUE, 100], [Number.MIN_VALUE, 100],
+                [1.005, undefined], [1.005, null], [0.5, undefined], [0.5, null],
+                [-0.4, undefined], [-0.4, null], [0.4, undefined], [0.4, null],
+                [1.2, '0'], [1.2, ' 2 '], [1.2, -0.5], [1.2, 2.9],
+            ];
+            qaTf.forEach(([x, digits], i) => {
+                add('jsnum-tofixed-qa', 'to_fixed-qa', 'to_fixed', { x, digits }, () => x.toFixed(digits), {
+                    id: `jsnum-tofixed-qa-${String(i + 1).padStart(3, '0')}`, sourceTest: SRC_JS + '#3.6/§6.3',
+                });
+            });
         }
         // 无参 toFixed()（键缺席）
         add('jsnum-tofixed', 'to_fixed', 'to_fixed', { x: 1.2 }, () => (1.2).toFixed(), { sourceTest: SRC_JS + '#3.6', note: '无参 toFixed()' });
@@ -477,6 +576,21 @@ function buildJsNumericFixtures() {
             const jsOnly = precision !== null && typeof precision === 'object';
             add('jsnum-toprec', 'to_precision', 'to_precision', { x, precision }, () => x.toPrecision(precision), { sourceTest: SRC_JS + '#3.7', jsOnly });
         }
+        {
+            const qaTp = [
+                [TIE1, 17], [TIE1, 21], [TIE1, 100], [TIE2, 17], [TIE2, 21], [TIE3, 17], [TIE3, 21], [TIE3, 100],
+                [9007199254740992, 16], [9007199254740992, 17], [9007199254740992, 21], [9007199254740992, 22],
+                [2 ** 64, 20], [2 ** 64, 21], [1e20, 21], [1e20, 22], [1e21, 21], [1e21, 22],
+                [1000000000000000128, 17], [Number.MAX_VALUE, 100], [Number.MIN_VALUE, 1], [Number.MIN_VALUE, 100],
+                [1.005, undefined], [1.005, null], [2.675, undefined], [2.675, null],
+                [1234.5, undefined], [1234.5, null], [1.2, ' 3 '], [1.2, -0.5], [1.2, 0.5],
+            ];
+            qaTp.forEach(([x, precision], i) => {
+                add('jsnum-toprec-qa', 'to_precision-qa', 'to_precision', { x, precision }, () => x.toPrecision(precision), {
+                    id: `jsnum-toprec-qa-${String(i + 1).padStart(3, '0')}`, sourceTest: SRC_JS + '#3.7/§6.3',
+                });
+            });
+        }
         add('jsnum-toprec', 'to_precision', 'to_precision', { x: 1.2 }, () => (1.2).toPrecision(), { sourceTest: SRC_JS + '#3.7', note: '无参 toPrecision()' });
         add('jsnum-toprec', 'to_precision', 'to_precision', { x: 0.000001234 }, () => (0.000001234).toPrecision(), { sourceTest: SRC_JS + '#3.7', note: '无参 toPrecision()' });
         const rnd = realMulberry32(0x51A7F2EC);
@@ -504,6 +618,20 @@ function buildJsNumericFixtures() {
         for (const [x, fractionDigits] of cases) {
             const jsOnly = fractionDigits !== null && typeof fractionDigits === 'object';
             add('jsnum-toexp', 'to_exponential', 'to_exponential', { x, fractionDigits }, () => x.toExponential(fractionDigits), { sourceTest: SRC_JS + '#3.8', jsOnly });
+        }
+        {
+            const qaTe = [
+                [TIE1, 0], [TIE1, 1], [TIE1, 16], [TIE1, 17], [TIE1, 100], [TIE2, 17], [TIE3, 17], [TIE3, 100],
+                [9007199254740992, 16], [9007199254740992, 21], [2 ** 64, 20], [1e20, 20], [1e21, 20],
+                [Number.MAX_VALUE, 100], [Number.MIN_VALUE, 100],
+                [1.005, undefined], [1.005, null], [2.675, undefined], [2.675, null],
+                [-0.5, undefined], [-0.5, null], [1.2, -0.5],
+            ];
+            qaTe.forEach(([x, fractionDigits], i) => {
+                add('jsnum-toexp-qa', 'to_exponential-qa', 'to_exponential', { x, fractionDigits }, () => x.toExponential(fractionDigits), {
+                    id: `jsnum-toexp-qa-${String(i + 1).padStart(3, '0')}`, sourceTest: SRC_JS + '#3.8/§6.3',
+                });
+            });
         }
         add('jsnum-toexp', 'to_exponential', 'to_exponential', { x: 1234 }, () => (1234).toExponential(), { sourceTest: SRC_JS + '#3.8', note: '无参 toExponential()' });
         add('jsnum-toexp', 'to_exponential', 'to_exponential', { x: 1.2 }, () => (1.2).toExponential(), { sourceTest: SRC_JS + '#3.8', note: '无参 toExponential()' });
@@ -591,6 +719,19 @@ function buildJsNumericFixtures() {
         for (const [x, y] of powPairs) {
             add('jsnum-pow', 'pow', 'pow', { x, y }, () => Math.pow(x, y), { sourceTest: SRC_JS + '#3.12' });
         }
+        {
+            const powSpecial = [
+                [0, 0.5], [0, 3], [-0, 0.5], [0, 1.5], [-0, 1.5], [0, -0.5], [-0, -0.5], [-0, -3],
+                [-Infinity, -3], [-Infinity, -2], [-Infinity, -0.5], [-Infinity, 0], [-Infinity, Infinity],
+                [Infinity, Infinity], [Infinity, -Infinity], [NaN, -0], [0, NaN], [1, 0], [2, -0], [-2, -0],
+                [0.5, Infinity], [0.5, -Infinity], [-0.5, Infinity], [-0.5, -Infinity], [2, Infinity], [2, -Infinity], [-2, Infinity],
+            ];
+            powSpecial.forEach(([x, y], i) => {
+                add('jsnum-pow-special', 'pow-special', 'pow', { x, y }, () => Math.pow(x, y), {
+                    id: `jsnum-pow-special-${String(i + 1).padStart(3, '0')}`, sourceTest: SRC_JS + '#3.12.3',
+                });
+            });
+        }
         const sqrtVals = [4, 9, 2, 0.5, 1e-9, 5.5e-9, 0, -0, -1, NaN, Infinity, -Infinity, Number.MAX_VALUE, 5e-324, 2.2250738585072014e-308, 16, 10000, 2.25, 1e21, 1e-300, -5e-324, 0.25, 10, 1e308];
         for (const x of sqrtVals) {
             add('jsnum-sqrt', 'sqrt', 'sqrt', { x }, () => Math.sqrt(x), { sourceTest: SRC_JS + '#3.12' });
@@ -621,6 +762,16 @@ function buildJsNumericFixtures() {
         for (let i = 0; i < 200; i++) {
             const x = i < 150 ? randomFiniteBits(rnd, { positiveOnly: true }) : randomFiniteBits(rnd, {});
             add('jsnum-sqrt', 'sqrt-fuzz', 'sqrt', { x }, () => Math.sqrt(x), { sourceTest: SRC_JS + '#3.12' });
+        }
+        // QA B3 loss 相关域定向 fuzz（ln(0.5..2) / ln(1±0.1) 子集；100k 闸门另见验收报告）
+        const rndLoss = realMulberry32(0x51A71055);
+        for (let i = 0; i < 120; i++) {
+            const x = 0.5 + rndLoss() * 1.5;
+            add('jsnum-log', 'log-fuzz-loss', 'log', { x }, () => Math.log(x), { sourceTest: SRC_JS + '#3.12.1' });
+        }
+        for (let i = 0; i < 120; i++) {
+            const x = 0.9 + rndLoss() * 0.2;
+            add('jsnum-log', 'log-fuzz-loss', 'log', { x }, () => Math.log(x), { sourceTest: SRC_JS + '#3.12.1' });
         }
         // Math.PI / Math.E 常量（以 op number_constants 汇总在下方）
     }
@@ -1186,6 +1337,32 @@ function buildLaunchPriceFixtures() {
             const r = addFit(id, '种子敏感性：首 tick price 文本变化 → seed 变化 → p0 变化', ticks, { sourceTest: SRC_LP + '#L161' });
             if (!r || !Object.is(r.p0, anchor)) throw new Error(`${id} p0 锚不匹配: ${r && r.p0} != ${anchor}`);
         }
+        // QA §6.3 补录：字符串字段 coercion / tie token_amount / null 字段
+        // lp-fit-004/012/017a/017b tick 向量已完整内嵌于各自 input.ticks（上述 fitSeq/seedSens 均由完整 tick 数组构造）。
+        {
+            const strTicks = [mkTick('buy', 0.1, '1e7', 5.5e-9), tB];
+            const rStr = addFit('lp-fit-str-001', '宽松输入：token_amount 字符串 "1e7" 保留 seed 原文本（seed_str "5.5e-9|1e7"、seed=121003、p0=5.468738086383598e-9 bits 3e377cf0ecedaa96；对比数值 1e7 → 5.481268760417286e-9）', strTicks, { sourceTest: SRC_LP + '#L161/§6.3' });
+            if (!rStr) throw new Error('lp-fit-str-001 期望非 null');
+            if (rStr.seed !== 121003) throw new Error(`lp-fit-str-001 seed 锚不匹配: ${rStr.seed}`);
+            if (rStr.seed_str !== '5.5e-9|1e7') throw new Error(`lp-fit-str-001 seed_str 锚不匹配: ${rStr.seed_str}`);
+            if (rStr.p0_bits_be !== '3e377cf0ecedaa96') throw new Error(`lp-fit-str-001 bits 锚不匹配: ${rStr.p0_bits_be}`);
+            if (!Object.is(rStr.p0, 5.468738086383598e-9)) throw new Error(`lp-fit-str-001 p0 锚不匹配: ${rStr.p0}`);
+
+            const tieTok = f64FromU32Pair(0x42d6eaac, 0x64f9c128);
+            if (f64ToBitsBe(tieTok) !== '42d6eaac64f9c128') throw new Error('tie token_amount bits 锚不匹配');
+            const tieTicks = [mkTick('buy', 0.1, tieTok, 5.5e-9), tB];
+            const rTie = addFit('lp-fit-tie-001', 'tie token_amount（double bits 42d6eaac64f9c128 → String "100788681828100.62"）：seed_str "5.5e-9|100788681828100.62"、seed=644647、p0=1.2992759233875921e-12 bits 3d76db6b2709ae62；用 {:e} 会得错 seed → 全盘漂移', tieTicks, { sourceTest: SRC_LP + '#L161/§6.3' });
+            if (!rTie) throw new Error('lp-fit-tie-001 期望非 null');
+            if (rTie.seed !== 644647) throw new Error(`lp-fit-tie-001 seed 锚不匹配: ${rTie.seed}`);
+            if (rTie.seed_str !== '5.5e-9|100788681828100.62') throw new Error(`lp-fit-tie-001 seed_str 锚不匹配: ${rTie.seed_str}`);
+            if (rTie.p0_bits_be !== '3d76db6b2709ae62') throw new Error(`lp-fit-tie-001 bits 锚不匹配: ${rTie.p0_bits_be}`);
+            if (!Object.is(rTie.p0, 1.2992759233875921e-12)) throw new Error(`lp-fit-tie-001 p0 锚不匹配: ${rTie.p0}`);
+
+            const nullTicks = [{ trade_type: 'buy', bnb_amount: null, token_amount: null, price_bnb: null }, tB];
+            const rNull = addFit('lp-fit-null-001', 'null 字段：seed 文本使用 String(null)="null"（seed_str "null|null"），loss 算术 ToNumber(null)=0', nullTicks, { sourceTest: SRC_LP + '#L161/§6.3' });
+            if (!rNull) throw new Error('lp-fit-null-001 期望非 null');
+            if (rNull.seed_str !== 'null|null') throw new Error(`lp-fit-null-001 seed_str 锚不匹配: ${rNull.seed_str}`);
+        }
         // 非数组 / 长度 < 2 → null
         const nulls = [
             ['lp-fit-013a', [], '[]'],
@@ -1304,6 +1481,34 @@ function buildLaunchPriceFixtures() {
                 { id: `lp-cache-line-${mc.seedP === 1 ? '001' : '002'}`, sourceTest: 'src/services/FourMemeFactorAggregator.js#_fitFlapP0' });
             // 与真实 FA 临时文件往返核对（零 DB/零网络，tmpdir 结束即删）
             verifyFaCacheRoundtrip(all36, fit35, r.p0, sha, `${mc.id}`);
+        }
+        // QA §6.3：35-tick tie 输入锁 String(token_amount) → 缓存指纹/行联动
+        {
+            const all36 = mkTicks36(1);
+            const tieTok = f64FromU32Pair(0x42d6eaac, 0x64f9c128);
+            all36[10].token_amount = tieTok;
+            const fit35 = toFit4(all36.slice(0, 35));
+            const r = addFit('lp-fit-tie-cache-001', '35-tick mkTicks(1) 第 10 tick token_amount 替换为 tie double bits 42d6eaac64f9c128：String(token_amount) 必须为 "100788681828100.62"', fit35, { sourceTest: SRC_SPEED + '#C1 + launch-price §6.3' });
+            if (!r) throw new Error('lp-fit-tie-cache-001 期望非 null');
+            const fpTie = fingerprintText(fit35);
+            if (!fpTie.includes('100788681828100.62')) throw new Error('tie cache fingerprint 未含 V8 tie 文本 100788681828100.62');
+            const shaTie = sha1Hex(fpTie);
+            add('lp-cache', 'cache_fingerprint', 'cache_fingerprint', { ticks: fit35 },
+                () => {
+                    const f = fingerprintText(fit35);
+                    return { fp: f, fp_length: f.length, sha1: sha1Hex(f) };
+                }, { id: 'lp-cache-fp-010', composite: true, sourceTest: SRC_SPEED + '#C1 + launch-price §6.3' });
+            add('lp-cache', 'cache_line', 'cache_line', { hash: shaTie, p0: r.p0 },
+                () => `${shaTie} ${r.p0}\n`,
+                { id: 'lp-cache-line-003', sourceTest: 'src/services/FourMemeFactorAggregator.js#_fitFlapP0' });
+            verifyFaCacheRoundtrip(all36, fit35, r.p0, shaTie, 'lp-fit-tie-cache-001');
+        }
+        // QA Q6 边缘：p0=Infinity 写缓存行 "Infinity"（重载 Number.isFinite 拒）
+        {
+            const infHash = '0'.repeat(40);
+            add('lp-cache', 'cache_line', 'cache_line', { hash: infHash, p0: Infinity },
+                () => `${infHash} ${Infinity}\n`,
+                { id: 'lp-cache-line-004', sourceTest: 'src/services/FourMemeFactorAggregator.js#_fitFlapP0', note: 'Infinity 写行文本 "Infinity"；读取侧 Number.isFinite 拒' });
         }
     }
 
@@ -1478,6 +1683,7 @@ function topMeta(fileName, moduleName, jsModule, sourceFiles, extra) {
 
 function writeAndVerify(outDir, fileName, doc) {
     fs.mkdirSync(outDir, { recursive: true });
+    validateJsModuleHeader(doc.jsModule, `${fileName}.jsModule`);
     const seenIds = new Set();
     for (const c of doc.fixtures) {
         if (!c.id || !c.op) throw new Error(`${fileName}: case 缺 id/op`);
@@ -1529,16 +1735,24 @@ function main() {
             encoding: {
                 $jsNumber: '{"$jsNumber":"NaN"|"Infinity"|"-Infinity"|"-0"}',
                 $jsUndefined: '{"$jsUndefined":true}',
-                $jsBigInt: '{"$jsBigInt":"<十进制整数>"}（仅输入侧：p0_bnb_from_max_raising 的 maxRaisingWei BigInt 入参）',
+                $jsBigInt: '{"$jsBigInt":"<十进制整数>"}（core-fixture-codec 统一编解码；用于 p0_bnb_from_max_raising 的 maxRaisingWei BigInt 入参）',
                 $jsThrow: '{"$jsThrow":{"name":"TypeError"|"Error","message":"<Node v23.4.0 实测逐字文案>"}}（仅期望输出）',
             },
             inputSemantics: {
                 ops: 'constants / resolve_launch_price_bnb / floor_launch_price_bnb / p0_bnb_from_max_raising / mulberry32 / fit_flap_p0_bnb / cache_fingerprint / cache_line / cache_line_parse / cache_load_missing。',
                 arguments: '键缺席=参数省略；$jsUndefined=显式 undefined；floor 非 number 入参标 jsOnly（JS 关系比较强转、返回值原样透传）。',
                 fit: LP_FIT_INSTRUMENTATION_NOTE,
-                mulberry32: '输入 seed 按 JS a|=0 ToInt32；expected.u32 为 f64*2^32 精确整数，f64/f64_bits_be 为前 count 个输出。',
+                mulberry32: '输入 seed 按 JS a|=0 ToInt32；expected.u32 为 f64*2^32 精确整数，f64/f64_bits_be 为前 count 个输出。22 种子映射表 lp-mulberry32-001..022：0,1,-1,4294967295,4294967296,NaN,696778,775375,18010,379222,2147483647,-2147483648,1.5,-1.5,"17",undefined,null,Infinity,-Infinity,0.5,4294967297,-4294967297（含 ±Inf/fraction/2^32 wrap）。',
                 cache: 'cache_fingerprint 的 fp = "flap-fit-v1|"+len+"|"+每 tick "trade_type,bnb_amount,token_amount,price_bnb|"；sha1 为 UTF-8 小写 hex；cache_line 为 `${hash} ${p0}\\n`；cache_line_parse 经真实 FA._loadFlapP0Cache 读临时文件，expected 为 Map 插入序 entries [{hash,value,bits_be,value_text}]。',
                 cacheRoundtrip: '录制器已用真实 FA(flapP0CachePath=tmpdir) 喂 36 tick 验证：首跑落盘行 == sha1+空格+p0+"\\n"，第二实例命中不追加重写；tmp 文件结束即删。',
+            },
+            qaAdditions: {
+                tie: 'lp-fit-tie-001（bits 42d6eaac64f9c128 → seed_str "5.5e-9|100788681828100.62"、seed 644647、p0 bits 3d76db6b2709ae62）；lp-fit-tie-cache-001 + lp-cache-fp-010 + lp-cache-line-003 锁 35-tick tie 指纹/行联动',
+                looseInput: 'lp-fit-str-001（token_amount:"1e7" → seed_str "5.5e-9|1e7"、seed 121003、p0 bits 3e377cf0ecedaa96）',
+                nullFields: 'lp-fit-null-001（null 字段 seed 文本 null|null；loss ToNumber(null)=0）',
+                fitVectors: 'lp-fit-004（buy 0.1/1e7/5.5e-9 + sell 0.05/8e6/6.1e-9）、lp-fit-012（BUY 0.1/1e7/5.5e-9 + sell 0.05/8e6/6.1e-9）、lp-fit-017a/017b（首 tick price 5.5000001e-9 / 5.5001e-9 + buy 0.2/1.8e7/5.8e-9）均完整内嵌 input.ticks',
+                cacheFields: 'cache_fingerprint expected={fp,fp_length,sha1}；cache_line expected=`${hash} ${String(p0)}\\n`；cache_line_parse expected=[{hash,value,bits_be,value_text}]（真实 FA._loadFlapP0Cache 临时文件往返）；cache_load_missing expected=[]',
+                infinityCacheLine: 'lp-cache-line-004 锁 p0=Infinity 写行文本 "Infinity"',
             },
             counts: lp.counts,
         }),

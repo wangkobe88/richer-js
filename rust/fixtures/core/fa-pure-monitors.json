@@ -27,6 +27,10 @@
       "method": "Node Module._compile 内存中编译源码原文 + 附加 module.exports 导出行；源文件未改动"
     }
   },
+  "qaAdditions": {
+    "swingsExtIndex": "QA F2 补齐：swings_bp_adapter_ext_duplicate_index（重复 (dt,priceBnb) 不同附加字段 → ext 必为最后更新下标元素；保留原对象附加字段）+ swings_bp_adapter_ext_index_rules（同价不同 dt / 同 dt 不同价 / dir=0 相等低点 / runMax 重复）。核心 SwingCoreResult 须返回 ext_index（spec §4.4/§9 裁定 5）。",
+    "t3IntegrationExtras": "T3 集成层 7 类补录（onDebounceTimer/onMaxTimer 带 handle、ctor opts null/undefined、非规范键序错误文案、undefined vs null tick、legOpts 非 number、fireTrace 非字符串 typeKey、BlockClock annotate noBlock 非数值 timestamp）录于 rust/fixtures/core/t3-extra.json（同脚本产出），不并入本文件以免既有 35 例及 T3 既有 fixtures 变动。"
+  },
   "fixtures": [
     {
       "id": "burst_locate_crew_empty_and_bounds",
@@ -3996,6 +4000,456 @@
                 "priceBnb": 97,
                 "tag": "d",
                 "blk": 4
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "swings_bp_adapter_ext_duplicate_index",
+      "module": "buy-point-snapshot",
+      "op": "detectSwings",
+      "sourceTest": "spec §4.2-6/§4.4/§9 裁定 5（QA F2 ext_index 必补项）",
+      "description": "BP ext_index 规则：重复 (dt,priceBnb) 不同附加字段时 ext 必为最后更新下标元素（原对象含附加字段）；ext 为原输入对象引用/值回填",
+      "input": {
+        "cases": [
+          {
+            "name": "duplicate_ext_dirneg1_last_equal_wins",
+            "rel": [
+              {
+                "dt": 1,
+                "priceBnb": 100,
+                "tag": "a"
+              },
+              {
+                "dt": 2,
+                "priceBnb": 120,
+                "tag": "b"
+              },
+              {
+                "dt": 3,
+                "priceBnb": 114,
+                "tag": "c1",
+                "blk": 31
+              },
+              {
+                "dt": 3,
+                "priceBnb": 114,
+                "tag": "c2",
+                "blk": 32
+              }
+            ],
+            "thrPct": 5
+          },
+          {
+            "name": "duplicate_ext_dir0_equal_points_last_wins",
+            "rel": [
+              {
+                "dt": 1,
+                "priceBnb": 100,
+                "tag": "a"
+              },
+              {
+                "dt": 1,
+                "priceBnb": 100,
+                "tag": "b",
+                "blk": 7
+              }
+            ],
+            "thrPct": 5
+          },
+          {
+            "name": "duplicate_ext_dirpos1_last_equal_wins",
+            "rel": [
+              {
+                "dt": 1,
+                "priceBnb": 100,
+                "tag": "a"
+              },
+              {
+                "dt": 2,
+                "priceBnb": 90,
+                "tag": "b"
+              },
+              {
+                "dt": 3,
+                "priceBnb": 96,
+                "tag": "c1"
+              },
+              {
+                "dt": 3,
+                "priceBnb": 96,
+                "tag": "c2",
+                "blk": 9
+              }
+            ],
+            "thrPct": 5
+          },
+          {
+            "name": "duplicate_ext_earlier_equal_not_ext_after_later_higher",
+            "rel": [
+              {
+                "dt": 1,
+                "priceBnb": 100,
+                "tag": "a"
+              },
+              {
+                "dt": 2,
+                "priceBnb": 120,
+                "tag": "b"
+              },
+              {
+                "dt": 3,
+                "priceBnb": 114,
+                "tag": "c1"
+              },
+              {
+                "dt": 3,
+                "priceBnb": 114,
+                "tag": "c2"
+              },
+              {
+                "dt": 4,
+                "priceBnb": 115,
+                "tag": "d"
+              }
+            ],
+            "thrPct": 5
+          },
+          {
+            "name": "duplicate_triple_same_key_last_wins",
+            "rel": [
+              {
+                "dt": 1,
+                "priceBnb": 100,
+                "tag": "a"
+              },
+              {
+                "dt": 2,
+                "priceBnb": 120,
+                "tag": "b"
+              },
+              {
+                "dt": 5,
+                "priceBnb": 114,
+                "tag": "x"
+              },
+              {
+                "dt": 5,
+                "priceBnb": 114,
+                "tag": "y"
+              },
+              {
+                "dt": 5,
+                "priceBnb": 114,
+                "tag": "z"
+              }
+            ],
+            "thrPct": 5
+          }
+        ]
+      },
+      "expected": {
+        "results": [
+          {
+            "name": "duplicate_ext_dirneg1_last_equal_wins",
+            "result": {
+              "points": [
+                {
+                  "dt": 2,
+                  "price": 120,
+                  "kind": "high"
+                }
+              ],
+              "legs": [
+                {
+                  "fromDt": 2,
+                  "toDt": 3,
+                  "amplPct": -5
+                }
+              ],
+              "lastDir": -1,
+              "ext": {
+                "dt": 3,
+                "priceBnb": 114,
+                "tag": "c2",
+                "blk": 32
+              }
+            }
+          },
+          {
+            "name": "duplicate_ext_dir0_equal_points_last_wins",
+            "result": {
+              "points": [],
+              "legs": [],
+              "lastDir": 0,
+              "ext": {
+                "dt": 1,
+                "priceBnb": 100,
+                "tag": "b",
+                "blk": 7
+              }
+            }
+          },
+          {
+            "name": "duplicate_ext_dirpos1_last_equal_wins",
+            "result": {
+              "points": [
+                {
+                  "dt": 2,
+                  "price": 90,
+                  "kind": "low"
+                }
+              ],
+              "legs": [
+                {
+                  "fromDt": 2,
+                  "toDt": 3,
+                  "amplPct": 6.67
+                }
+              ],
+              "lastDir": 1,
+              "ext": {
+                "dt": 3,
+                "priceBnb": 96,
+                "tag": "c2",
+                "blk": 9
+              }
+            }
+          },
+          {
+            "name": "duplicate_ext_earlier_equal_not_ext_after_later_higher",
+            "result": {
+              "points": [
+                {
+                  "dt": 2,
+                  "price": 120,
+                  "kind": "high"
+                }
+              ],
+              "legs": [
+                {
+                  "fromDt": 2,
+                  "toDt": 3,
+                  "amplPct": -5
+                }
+              ],
+              "lastDir": -1,
+              "ext": {
+                "dt": 3,
+                "priceBnb": 114,
+                "tag": "c2"
+              }
+            }
+          },
+          {
+            "name": "duplicate_triple_same_key_last_wins",
+            "result": {
+              "points": [
+                {
+                  "dt": 2,
+                  "price": 120,
+                  "kind": "high"
+                }
+              ],
+              "legs": [
+                {
+                  "fromDt": 2,
+                  "toDt": 5,
+                  "amplPct": -5
+                }
+              ],
+              "lastDir": -1,
+              "ext": {
+                "dt": 5,
+                "priceBnb": 114,
+                "tag": "z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "swings_bp_adapter_ext_index_rules",
+      "module": "buy-point-snapshot",
+      "op": "detectSwings",
+      "sourceTest": "spec §4.2/§4.3/§4.4（ext_index 规则用例）",
+      "description": "ext_index 规则补充：同价不同 dt 后者相等更新胜、同 dt 不同价按方向更新（dir -1 更低/ dir 1 更高）、dir=0 相等流更新到较后元素、runMax 相等更新",
+      "input": {
+        "cases": [
+          {
+            "name": "same_price_different_dt_dirpos1_later_equal_wins",
+            "rel": [
+              {
+                "dt": 1,
+                "priceBnb": 100,
+                "tag": "a"
+              },
+              {
+                "dt": 2,
+                "priceBnb": 90,
+                "tag": "b"
+              },
+              {
+                "dt": 3,
+                "priceBnb": 96,
+                "tag": "c"
+              },
+              {
+                "dt": 4,
+                "priceBnb": 96,
+                "tag": "d"
+              }
+            ],
+            "thrPct": 5
+          },
+          {
+            "name": "same_dt_different_price_dirneg1_lower_updates",
+            "rel": [
+              {
+                "dt": 1,
+                "priceBnb": 100,
+                "tag": "a"
+              },
+              {
+                "dt": 2,
+                "priceBnb": 120,
+                "tag": "b"
+              },
+              {
+                "dt": 3,
+                "priceBnb": 114,
+                "tag": "c"
+              },
+              {
+                "dt": 3,
+                "priceBnb": 113,
+                "tag": "d"
+              }
+            ],
+            "thrPct": 5
+          },
+          {
+            "name": "dir0_equal_low_points_last_wins",
+            "rel": [
+              {
+                "dt": 1,
+                "priceBnb": 100,
+                "tag": "a"
+              },
+              {
+                "dt": 2,
+                "priceBnb": 90,
+                "tag": "b"
+              },
+              {
+                "dt": 2,
+                "priceBnb": 90,
+                "tag": "c"
+              }
+            ],
+            "thrPct": 5
+          },
+          {
+            "name": "duplicate_runmax_before_peak_confirm",
+            "rel": [
+              {
+                "dt": 2,
+                "priceBnb": 120,
+                "tag": "x"
+              },
+              {
+                "dt": 2,
+                "priceBnb": 120,
+                "tag": "y"
+              },
+              {
+                "dt": 3,
+                "priceBnb": 114,
+                "tag": "z"
+              }
+            ],
+            "thrPct": 5
+          }
+        ]
+      },
+      "expected": {
+        "results": [
+          {
+            "name": "same_price_different_dt_dirpos1_later_equal_wins",
+            "result": {
+              "points": [
+                {
+                  "dt": 2,
+                  "price": 90,
+                  "kind": "low"
+                }
+              ],
+              "legs": [
+                {
+                  "fromDt": 2,
+                  "toDt": 4,
+                  "amplPct": 6.67
+                }
+              ],
+              "lastDir": 1,
+              "ext": {
+                "dt": 4,
+                "priceBnb": 96,
+                "tag": "d"
+              }
+            }
+          },
+          {
+            "name": "same_dt_different_price_dirneg1_lower_updates",
+            "result": {
+              "points": [
+                {
+                  "dt": 2,
+                  "price": 120,
+                  "kind": "high"
+                }
+              ],
+              "legs": [
+                {
+                  "fromDt": 2,
+                  "toDt": 3,
+                  "amplPct": -5.83
+                }
+              ],
+              "lastDir": -1,
+              "ext": {
+                "dt": 3,
+                "priceBnb": 113,
+                "tag": "d"
+              }
+            }
+          },
+          {
+            "name": "dir0_equal_low_points_last_wins",
+            "result": {
+              "points": [],
+              "legs": [],
+              "lastDir": 0,
+              "ext": {
+                "dt": 2,
+                "priceBnb": 90,
+                "tag": "c"
+              }
+            }
+          },
+          {
+            "name": "duplicate_runmax_before_peak_confirm",
+            "result": {
+              "points": [],
+              "legs": [],
+              "lastDir": 0,
+              "ext": {
+                "dt": 3,
+                "priceBnb": 114,
+                "tag": "z"
               }
             }
           }

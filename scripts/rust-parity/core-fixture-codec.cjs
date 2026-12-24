@@ -8,13 +8,17 @@
  *   {"$jsSet":[...]}
  *   {"$jsMap":[[k,v],...]}
  *   {"$jsThrow":{"name":"Error","message":"<逐字>"}}
+ *   {"$jsBigInt":"<十进制整数>"}   （^-?\d+$；encode(BigInt)→十进制串，decode→BigInt；仅作输入/输出值协议）
  *
  * 缺失键 ≠ null：encode 保留对象自有键（值为 undefined 的键编码为 $jsUndefined）；
  * 键缺失在对象里不出现。
+ *
+ * fixture header 的 jsModule 允许 string 或 string[]（validateJsModuleHeader/normalizeJsModuleHeader）。
  */
 const crypto = require('crypto');
 
 const JS_NUMBER_VALUES = new Set(['NaN', 'Infinity', '-Infinity', '-0']);
+const JS_BIGINT_RE = /^-?\d+$/;
 
 function isPlainObject(v) {
   return v !== null && typeof v === 'object' && !Array.isArray(v) && !(v instanceof Set) && !(v instanceof Map) && !(v instanceof Error);
@@ -32,8 +36,9 @@ function encode(value, path = '$') {
     return value;
   }
   if (t === 'string' || t === 'boolean') return value;
+  if (t === 'bigint') return { $jsBigInt: value.toString() };
   if (t === 'function') throw new Error(`encode: 函数不可编码 (${path})`);
-  if (t === 'bigint' || t === 'symbol') throw new Error(`encode: ${t} 不可编码 (${path})`);
+  if (t === 'symbol') throw new Error(`encode: ${t} 不可编码 (${path})`);
   if (Array.isArray(value)) return value.map((v, i) => encode(v, `${path}[${i}]`));
   if (value instanceof Set) return { $jsSet: [...value].map((v, i) => encode(v, `${path}.$jsSet[${i}]`)) };
   if (value instanceof Map) {
@@ -76,6 +81,10 @@ function decode(value, path = '$') {
         if (!Array.isArray(pair) || pair.length !== 2) throw new Error(`decode: $jsMap 条目须为 [k,v] (${path}[${i}])`);
         return [decode(pair[0], `${path}.$jsMap[${i}][0]`), decode(pair[1], `${path}.$jsMap[${i}][1]`)];
       }));
+    }
+    if (k === '$jsBigInt') {
+      if (typeof v !== 'string' || !JS_BIGINT_RE.test(v)) throw new Error(`decode: 非法 $jsBigInt ${JSON.stringify(v)} (${path})`);
+      return BigInt(v);
     }
     if (k === '$jsThrow') {
       if (!v || typeof v !== 'object' || typeof v.message !== 'string') throw new Error(`decode: 非法 $jsThrow (${path})`);
@@ -128,6 +137,10 @@ function validateEncoded(value, path = '$') {
       });
       return;
     }
+    if (k === '$jsBigInt') {
+      if (typeof v !== 'string' || !JS_BIGINT_RE.test(v)) throw new Error(`validateEncoded: 非法 $jsBigInt ${JSON.stringify(v)} (${path})`);
+      return;
+    }
     if (k === '$jsThrow') {
       if (!v || typeof v !== 'object') throw new Error(`validateEncoded: 非法 $jsThrow (${path})`);
       const kk = Object.keys(v).sort().join(',');
@@ -140,8 +153,34 @@ function validateEncoded(value, path = '$') {
   for (const k of keys) validateEncoded(value[k], `${path}.${k}`);
 }
 
+/** fixture header jsModule：允许非空 string 或非空 string[]（元素均非空字符串） */
+function validateJsModuleHeader(value, path = '$.jsModule') {
+  if (typeof value === 'string') {
+    if (value.length === 0) throw new Error(`validateJsModuleHeader: 空字符串 (${path})`);
+    return;
+  }
+  if (Array.isArray(value)) {
+    if (value.length === 0) throw new Error(`validateJsModuleHeader: 空数组 (${path})`);
+    value.forEach((v, i) => {
+      if (typeof v !== 'string' || v.length === 0) {
+        throw new Error(`validateJsModuleHeader: 元素须为非空字符串 (${path}[${i}])`);
+      }
+    });
+    return;
+  }
+  throw new Error(`validateJsModuleHeader: 须为 string 或 string[] (${path})`);
+}
+
+function normalizeJsModuleHeader(value, path = '$.jsModule') {
+  validateJsModuleHeader(value, path);
+  return Array.isArray(value) ? value.slice() : [value];
+}
+
 function sha256(text) {
   return crypto.createHash('sha256').update(text, 'utf8').digest('hex');
 }
 
-module.exports = { encode, decode, validateEncoded, sha256, isPlainObject, JS_NUMBER_VALUES };
+module.exports = {
+  encode, decode, validateEncoded, validateJsModuleHeader, normalizeJsModuleHeader,
+  sha256, isPlainObject, JS_NUMBER_VALUES, JS_BIGINT_RE,
+};
