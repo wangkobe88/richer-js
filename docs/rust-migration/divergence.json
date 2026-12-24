@@ -38,6 +38,20 @@
    "commit": "baseline 093732b3",
    "summary": "JS 对象原型链 `in`/查表在 Rust 用显式 map 实现；仅在合成原型键输入可观测差异，标记 jsOnly fixture 并由 Lead 接受",
    "status": "accepted-lead (spec §6.3)"
+  },
+  {
+   "id": "DIV-M3-TOOLS-001",
+   "module": "tools/buy-point-build-set",
+   "commit": "baseline 093732b3",
+   "summary": "`loadLadderLegs` 在 v2 DDL 已无 `strategy_library.legs` 列（JS 现行查询必报错 exit1）；Rust 改查 `id,name,version,definition` 并映射 `definition.buyLegs`（缺条目/非法定义 fail-fast）",
+   "status": "accepted-lead (2026-12-24, commit ce54a2c8)"
+  },
+  {
+   "id": "DIV-M3-TOOLS-002",
+   "module": "tools/query-pagination",
+   "commit": "baseline 093732b3",
+   "summary": "Rust 工具默认按 ≤100 地址分页/扫描分页拉全（golden-dog `.in()` 200、scan-unknown 全表无分页 max-rows 1000 为 JS 已知缺口）；严格对拍允许此确定分页差异",
+   "status": "accepted-lead (2026-12-24, commit ce54a2c8)"
   }
  ]
 }
