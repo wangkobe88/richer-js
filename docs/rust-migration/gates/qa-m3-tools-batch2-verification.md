@@ -2,10 +2,10 @@
 
 - 验收人：rm-qa（独立验证）
 - 日期：2026-12-25
-- 验收对象：commit `924ee4cb`（`feat(rust-analysis,rust-cli,rust-strategy): M3 tools batch2 (buy-point state/run/build-set, strategy deploy/derive/migrate/clone, noconv)`）
+- 验收对象：首轮 commit `924ee4cb`（`feat(rust-analysis,rust-cli,rust-strategy): M3 tools batch2 (buy-point state/run/build-set, strategy deploy/derive/migrate/clone, noconv)`）；**复验 2 对象**：commit `2bf797e9`（`fix(rust-analysis,rust-cli): tools batch2 QA B1-B3 + index registration (13 files/313 ops)`）
 - 规格：`docs/rust-migration/specs/tools/analysis-tools.md`（v3；实测 sha256 `128a8a040c166e21883f5b7675b444b47d7ad88f010b229ddc3c02abcde5a741`，与各新 fixture `specSha256` 一致）；语义基线 `093732b3`（tag `rust-migration-base-20261224`）
-- 验证快照：`git archive 924ee4cb | tar -x -C /tmp/qa-m3-b2`（全程在 `/tmp` 隔离快照编译/测试/探针；工作树并行 WIP 未触碰；未改代码/spec/fixtures；未 commit；仅新增本报告）
-- **当前结论：FAIL（commit `924ee4cb`，本批交付子集）** —— 新增实现、14 个测试函数、6 个新 fixtures、5 个新 recorder、OQ-4 外置策略包快照与 193 条 fixture 对拍整体扎实，recorder `--check` 与全部既有/新增回归全绿；但独立 JS↔Rust 探针发现 **3 项逐字对拍阻断（B1–B3，见 §2）** 及若干非阻塞遗留（§3）。B1–B3 闭合并补测试后可转 PASS；整体 M3 / Gate 3 仍未完成（§4）。
+- 验证快照：首轮 `git archive 924ee4cb | tar -x -C /tmp/qa-m3-b2`；**复验 2 `git archive 2bf797e9 | tar -x -C /tmp/qa-m3-b2-r2`**（全程在 `/tmp` 隔离快照编译/测试/探针；工作树 batch3 未提交 WIP 未触碰；未改代码/spec/fixtures；未 commit；仅修改本报告）
+- **当前结论：PASS（复验 2，commit `2bf797e9`；本批交付子集）** —— 首轮阻断 B1–B3 已全部关闭并经独立探针反例复跑确认：state 560 例非抛错差异 0、noconv 12/12 首行一致、build-set 11/11 一致；同时闭合 N2（run 缺 ticks ENOENT 文案）、N6（phaseSplit 空计数）、N8（clone `--mode ''`）、N9 部分（build_set null token/exclude 日志/注释）；fixtures 重录并经 7 个 recorder `--check` 字节一致，`index.json` 已登记 13 文件 / 313 ops / 59 cases；目标三 crate 377 passed / 0 failed / 0 ignored / 0 warning，workspace 回归通过（§6）。首轮记录保留于 §1–§5；残留非阻塞（N1 stack、N3/N4/N5/N7/N8 残余、N10 部分盲区、N11 PM 台账同步、N13 真实 DB 网关）与整体 M3 剩余工具边界不变（§4/§6）。
 
 ## 0. 结论摘要
 
@@ -127,7 +127,7 @@
 - **类型/缺失域**：Rust 对 snapshot 非数值字段、非对象 `ws` 段等采取宽松归一，JS 多数抛 TypeError 或静默不生效（N4/N7）；正常 builder/DB 产物不出现，但严格 Value 域对拍不一致。
 - **测试质量**：oracle 类测试为字节级强断言（`tools_cli5/6/7/8`、`buy_point_state_units` fixture、`strategy_tools_pure_parity`）；但存在盲区/弱断言：`tools_cli6.rs:499-524` DIV-001 测试的 `schema_val()` 仍含 `legs` 列、row 缺 legs、只断言 exit0（若误查 legs 返回 null→0 腿也会过；fixture `bs_signals_ladder_dedupe` 同时给 `legs` 与 `definition` 同值亦不能证明列选择）；`tools_cli8.rs:166` 以 `starts_with("TOKENS_FATAL 买信号未匹配…")` 锁定了 Rust 缺失 `Error: ` 前缀的形态且仅单笔未匹配掩盖 B2；`compare_json` 键序无关+浮点容差，独立原始 JSON 探针承担更严核对（详见 N10）。
 
-## 2. Blocking（最小反例 / 期望 / 实测 / spec·JS 依据）
+## 2. Blocking（首轮 `924ee4cb`；复验 2 `2bf797e9` 已全部闭合，见 §6）
 
 ### B1. `buy-point state` 的 `priceArc` 回撤在 `ath <= 0` 时漏 `%`（真实 snapshot 可达）
 
@@ -173,7 +173,7 @@
 - **spec/JS 依据**：spec §4/§6「CLI 协议测试：stdout 关键行逐字比对」与 JS 行 321/323；`parseArgs` 用法错误（缺 name/非法 source/horizon/未知参数）在两边均先于首行退出，fixture 8 例只覆盖 usage 未覆盖早失败，故漏检。
 - **修复**：在 `run_flow` 最前（`parse_args` 通过后、`load_experiments` 前）输出首行并记录 `built_at` 可保持原时序（`builtAt` 仅落文件，可在加载后取）；补单测/fixture 断言两例早失败 stdout 首行。
 
-## 3. 非阻塞遗留（建议随 B1–B3 一并处理或在台账登记）
+## 3. 非阻塞遗留（首轮 `924ee4cb` 清单；复验 2 闭合/残留状态见 §6.5）
 
 | 编号 | 遗留 | 最小反例 / 证据 | 建议 |
 |---|---|---|---|
@@ -199,7 +199,7 @@
 - **红线复核**：全程 `/tmp` 快照；未连真实 DB/网络（无 `.env`/无凭据；sandbox 全 fake）；未删/改实验、未跑重实验；未改 JS/Rust 源码/spec/fixtures；未 commit；工作树仅新增本报告。`DIV-M3-TOOLS-001/002` 已在 `divergence.json`；`add`/non-dry 等 Jev 入口按 OQ-1 exit3。
 - **workspace 回归**：`cargo check --workspace --offline` PASS；`cargo test --workspace --offline` **1299 passed / 0 failed / 3 ignored** exit0（仅既有 `richer-config` manifest 警告）。
 
-## 5. 结论与后续
+## 5. 首轮结论与后续（历史；已由 §6 复验 2 更新为 PASS）
 
 - **本批已交付子集（commit `924ee4cb`）：FAIL** —— B1–B3 为独立探针确认的逐字对拍阻断（B1 影响真实零价窗 snapshot 的 Jev state 文本；B2 错误消息定位到错误买点；B3 早失败缺 stdout 协议首行）。主流程实现质量高：fixture/recorder 字节一致、120 随机真实 state、179 pure 边界、noconv 成功路径、run/build-set 主流路径与 32 strategy CLI case 均通过；修复面很小且明确。
 - **最小闭合清单（建议一次提交）**：
@@ -208,3 +208,84 @@
   3. B3：`buy_point_build_set.rs` 首行日志移到 `load_experiments()` 之前，补早失败 stdout 断言。
   4. 建议顺手：N6（phaseSplit 三计数 `js_to_string`）、N10 弱断言/盲区补测、N11 PM 同步 index/ledger/fixture-index/test-matrix/README、N9 注释/文案。
   5. 若上述闭合且全量回归/fixture `--check` 复跑通过，本批可转 **PASS（交付子集）**；整体 M3 仍按 §4 剩余清单推进。
+
+## 6. 复验 2（commit `2bf797e9`；B1–B3 修复 + index 登记）
+
+- **复验对象**：commit `2bf797e943b31b84990db09c2a78724dd13c736e`（`fix(rust-analysis,rust-cli): tools batch2 QA B1-B3 + index registration (13 files/313 ops)`；22 files / +6813 −70；父 `7f4b7280`）。
+- **验证快照**：`git archive 2bf797e9 | tar -x -C /tmp/qa-m3-b2-r2`（工作树 batch3 未提交 WIP（exp_cleanup/backtest_token_case/roster/lib.rs 等）未触碰；只在 `/tmp/qa-m3-b2-r2` 编译/测试/探针；仅修改本报告；未 commit）。
+- **结论：PASS（复验 2，commit `2bf797e9`；本批交付子集）** —— B1–B3 全部闭合；N2/N6/N8（clone）与 N9 部分同步闭合；fixtures 重录 + `index.json` 登记 + 7 个 recorder `--check` 字节一致；目标三 crate 377 passed / 0 failed / 0 ignored / 0 warning，workspace 回归通过。残留均为非阻塞（§6.5）与整体 M3 未交付边界（§4/§6.6）。
+
+### 6.1 首轮阻断项 B1–B3 闭合核验
+
+| 项 | 修复（源码） | 新增证据 | 独立探针复跑 | 判定 |
+|---|---|---|---|---|
+| B1 state priceArc `?%` + phaseSplit nullish | `state_builder.rs` 价格拱模板改 `（较 ATH {}%）`（drawdown 不再自含 `%`，行 900-913）；phaseSplit 三计数改 `js_to_string()`（行 569/573/575） | `buy_point_state.json` 14→**19 ops**：`state_zero_price_arc`（真实零价窗）、`state_arc_ath0_synthetic`、`state_arc_ath_negative`、`state_arc_ath_null`、`state_phase_counts_nullish`；`buy_point_state_units` 断言 19 ops | 独立 state 探针 **560 例**：非抛错差异 **0**（含真实零价 `zero_price_real`、`snap_cheat_derived`、`mut_258`、`snap_phase_dust_sell_only`、`mut_264`、`mut_349` 全与 JS 原始 JSON 逐字一致）；仅剩 32 例 invalid-type 变异 JS TypeError（N7，非 builder 产物） | **闭合** |
+| B2 noconv 多笔未匹配报首笔 + `Error:` 前缀 | `noconv_tokens.rs:154` `TOKENS_FATAL Error: {}`；行 244-260 仅 `slot.is_none()` 时写入 `err_slot`（保留首笔） | `noconv_tokens.json` 3→**4 cases**：`noconv_two_unmatched_first`（`matchMs:1000`、无信号、期望首行 `TOKENS_FATAL Error: 买信号未匹配：… 2026-01-01T00:00:00.000Z（…无）`，`stderrTruncated:true`）；`tools_cli8` 新增 `noconv_two_unmatched_reports_first_buy_and_error_prefix` 精确整行断言；原用例断言前缀更新为 `TOKENS_FATAL Error:` | 独立 noconv 探针 **12/12** 一致（原 `two_unmatched_buys` 现报 10s 首笔；4 个错误例首行均与 JS 首行逐字；8 成功用例 exact；stack 行仍省略见 N1） | **闭合** |
+| B3 build-set 早失败首行日志前移 | `buy_point_build_set.rs`：首行 `构建买入点位测试集: …` 移到 `load_experiments()`（行 927）之前（行 910-925）；补 `exclude_dedup` 日志去重 | `buy_point_build_set.json` 8→**10 cases**：新增 `bs_no_live_exps`、`bs_missing_exps`（期望 exit2 + stdout 首行 + stderr）；`tools_cli6` `build_set_shape_and_error_paths` 增补 experiments 查询错误/缺实验两例首行断言 | 独立 build-set 探针 **11/11** 一致（`bs_no_live_exps`/`bs_missing_exps_order` stdout 首行一致；其余 8 对照 + DIV-001 无 `legs` schema 成功） | **闭合** |
+
+### 6.2 其他同步修复（N2/N6/N8/N9/N10）
+
+- **N2（run 缺 ticks 文案）**：`buy_point_run.rs:201-213` 新增 `node_fs_error`（`NotFound` → `ENOENT: no such file or directory, open '<path>'`；`PermissionDenied` → `EACCES: …`），接入 ticks 读取（行 302）；`buy_point_run.json` 5→**6 cases**（`run_dry_missing_ticks`，recorder 对 stdout/stderr/archive 文件内容统一归一 `<ROOT>`；`tools_cli5` 同步对 stdout/stderr/archive 做 root 归一）→ 独立 run 探针差异由 4→2（均来自同一 `run_unknown_arg_nondry` 故意 OQ-1 守卫，`missing_ticks` 已一致；实际 **8/9 cases** 一致）。
+- **N6（phaseSplit 空计数）**：见 B1；独立 probe 的 `snap_phase_dust_sell_only`/`mut_264`/`mut_349` 已零差异。
+- **N8（clone `--mode ''`）**：`clone_experiment.rs:229` `arg_of("--mode").filter(|s| !s.is_empty())`；`strategy_tools_cli.json` 32→**33 cases**（`clone_dry_mode_empty`：继承回测基底 + `⚠ 未指定 --mode…` + dry 输出，exit0）→ Rust fixture 测试逐字节通过。
+- **N9（部分）**：`buy_point_build_set.rs` cheat 行 `token_address` 空值按 JS `||''` 跳过空串（行 608-615）；`--exclude-legs` 日志按 Set 顺序去重（行 954-960）；`buy_point.rs:1-6` 过期注释更新。残留见 §6.5 N9。
+- **N10（测试强化）**：`tools_cli6.rs` DIV-001 测试 schema 已移除 `legs` 列且断言 `counts.ladderByLeg.t1==1` / `pointsBySource.ladder==1`（真正证明读 `definition.buyLegs`）；`tools_cli8` 新增两笔未匹配精确断言；B1/B3/N2/N6/N8 均有 fixture 或单测；`tools_parity.rs` 断言改 `fixtures.len() >= 7` 且仅遍历 4 个旧 pure-lib ops fixture（与改前实际遍历集一致，原有 `total_ops >= 190`/`js_only == 0` 保留，4 文件 212 ops 覆盖未降；index 完整性由 recorder `--check` + QA 元数据校验兜底）。残留盲区见 §6.5 N10。
+
+### 6.3 Fixtures / Recorder / 元数据 / index（复验 2 实测）
+
+7 个 recorder `--check` 全 rc=0（`TZ=UTC`；快照 `node_modules` symlink 完整依赖）：
+
+| 命令 | 结果 |
+|---|---|
+| `m3-tools-batch2-fixtures.cjs --check` | rc=0 `buy_point_state.json（19 ops）+ buy_point_run.json（6 cases）+ buy_point_build_set.json（10 cases）字节一致` |
+| `m3-tools-strategy-fixtures.cjs --check` | rc=0 `strategy_tools_pure.json 字节一致（60 ops）` |
+| `m3-tools-strategy-cli-fixtures.cjs --check` | rc=0 `strategy_tools_cli.json 字节一致（33 cases）` |
+| `m3-tools-noconv-fixtures.cjs --check` | rc=0 `noconv_tokens.json 字节一致（4 cases）` |
+| `m3-tools-pack-snapshot.cjs --check` | rc=0 `config/strategy-packs/trading-standard-v1.json 字节一致`（未变，181,848 bytes / `d7e58d8d…`） |
+| `record-m3-tools-fixtures.cjs --check`（含 index 装配） | rc=0 `index 字节一致（313 ops / 313 expectIds / 13 files）` |
+| `record-m3-tools-cli-fixtures.cjs --check` | rc=0 `golden_dog_cli.json 字节一致（6 cases）` |
+
+复验 2 新 fixtures（均无宿主路径；`specSha256=128a8a04…` 全匹配；`sourceSha256` 与源文件逐项匹配）：
+
+| fixture | 形态 | 数量 | bytes | sha256（前 16） |
+|---|---|---:|---:|---|
+| `buy_point_state.json` | ops | 19 | 1,109,582 | `95526d94c0376134` |
+| `buy_point_run.json` | cases | 6 | 105,734 | `42da94f82e152742` |
+| `buy_point_build_set.json` | cases | 10 | 274,248 | `4c86bbfa1208cb6b` |
+| `strategy_tools_pure.json` | ops | 60 | 61,206 | `930505561d91d439`（未变） |
+| `strategy_tools_cli.json` | cases | 33 | 311,063 | `74294a4f8e0430cd` |
+| `noconv_tokens.json` | cases | 4 | 39,962 | `a150bd61079339a9` |
+
+- 6 文件合计 **1,901,795 bytes / 79 ops / 53 cases**；`rust/fixtures/analysis/tools/index.json` 现登记 **13 files / 313 ops / 313 expectIds / 59 cases**（旧 7 文件 234 ops + 6 cases + 新 6 文件；`baselineCommit=093732b3`、`specSha256` 匹配、`sourceSha256` 合并 17 源键）。
+- 独立元数据校验：index 13/13 条目 `bytes`+`sha256` 与磁盘逐文件一致；67 项 `sourceSha256` 与当前源文件全部一致；新 6 fixture 宿主路径命中 0（全 index 仅既有 `daily_parse.json` 含 `/home/` 协议样本）。
+
+### 6.4 回归 / 静态纪律 / 红线（复验 2）
+
+- `CARGO_BUILD_JOBS=2 cargo test -p richer-cli -p richer-analysis -p richer-strategy --offline` → exit 0，**377 passed / 0 failed / 0 ignored / 0 warning**（较首轮 +1：`tools_cli8` 新单测；新增/更新后：`tools_cli5` 2、`tools_cli6` 5、`tools_cli7` 2、`tools_cli8` 3、`buy_point_state_units` 2、`strategy_tools_pure_parity` 1）。
+- `cargo check --workspace --offline` → exit 0（仅既有 `richer-config` manifest 未用依赖警告）；`cargo test --workspace --offline` → exit 0，**1370 passed / 0 failed / 3 ignored**（167 result 块；3 ignored 为既有 T4G/T4H/T4I 环境门控）；本批 crate 0 warning。
+- 二进制冒烟（`cargo build -p richer-cli --offline`）：`--help` 列出 `buy-point build-set` / `strategy` / `clone-experiment` / `noconv-tokens`；`buy-point run --set nope`（非 dry）→ exit3 + `UNSUPPORTED_LIVE_LLM`；`strategy bogus` → exit2。
+- 静态：变更生产文件（`state_builder.rs`、`noconv_tokens.rs`、`buy_point_build_set.rs`、`buy_point_run.rs`、`clone_experiment.rs`、`buy_point.rs`）禁用项 0 命中（无 unwrap/expect/panic/unreachable/todo/unimplemented/SystemTime/Date.now/.round()/unsafe）；`git diff 2bf797e9^ 2bf797e9 --name-only | grep -E 'Cargo\.(toml|lock)'` 为空（无新依赖，O-15 维持）；目标 JS/脚本相对 `093732b3..2bf797e9` diff=0（commit 改动仅 rust 源码/测试/fixtures/recorder）。
+- 零 DB/网络：sandbox 未改（仍 stub dbManager/StrategyLibraryService），快照无 `config/.env`、环境无 SUPABASE/JEV 凭据；全部 recorder 与独立探针离线完成。红线：未连 DB/网络、未改代码/spec/fixtures（仅本报告编辑）、未 commit、未触碰工作树 batch3 WIP。
+
+### 6.5 残留非阻塞（复验 2 状态）
+
+| 编号 | 状态 | 说明 |
+|---|---|---|
+| N1 | 部分闭合 | noconv `Error: ` 前缀已对齐；JS stack 行仍不输出（noconv fixture 用 `stderrTruncated` 只锁首行+前缀，`tools_cli8` 精确锁首行）；`clone`/`strategy` 的 `FATAL` 仍缺 JS 的 `Error: ` 前缀与 stack，`run` 顶层非逐点异常 `❌ msg` 缺 `Error: `（沿用此前 N5/N7 非阻塞惯例） |
+| N2 | 闭合（缺 ticks）/ 残余 | 缺 ticks 文件 ENOENT/EACCES 文案已对齐；其他 IO 错误仍回落 os error 文案；`run` JSON 解析错误/顶层 V8 vs serde 文案未对齐 |
+| N3 | 未变 | `clone.applySellPointTypePolicy` 非法 JSON 后缀文案 V8 vs serde_json（前缀相同，throw 行为一致） |
+| N4 | 未变 | 畸形非对象 `ws` 段（数组/字符串）JS 保持原值+照打 changes，Rust 归一 object（3 probe 例） |
+| N5 | 未变 | `deriveFactorPack targetKey:'toString'`（及原型键）JS `in` 接受、Rust 按 spec §2.10.2 拒（Rust 安全且合 spec；建议登记 divergence） |
+| N6 | **闭合** | phaseSplit 三计数 null/undefined 渲染已对齐（fixture `state_phase_counts_nullish` + 独立探针零差异） |
+| N7 | 未变 | state 畸形类型变异 32 例 JS TypeError vs Rust 宽松转数（非 builder 产物；探针 560 例中仅此 32 差异） |
+| N8 | 部分闭合 | clone `--mode ''` 闭合（fixture `clone_dry_mode_empty`）；`run --limit --dry` 外层 raw `--dry` 守卫仍与 JS parse 结果不同（畸形参数）；非 dry 未知参数 exit3 为 spec OQ-1 有意 |
+| N9 | 部分闭合 | build_set null token_address 跳过/`--exclude-legs` 日志 dedupe/`buy_point.rs` 注释已修；残余：deploy 快照未校验 `schemaVersion`、`strategy` 未知子命令文案 `Some("bogus")`、state 截断/短钱包命中代理对 UTF-16 孤立代理→U+FFFD、**新增观察**：`build_set` `builtAt` 采样点 Rust 在收集完成后（`buy_point_build_set.rs:1540`）而 JS 在 main 开始（`build-set.mjs:320`），SystemClock 下含耗时差（fixture FixedClock 无差） |
+| N10 | 部分闭合 | 已补：DIV-001 强断言（schema 无 `legs` + `ladderByLeg.t1=1`/`pointsBySource.ladder=1`）、noconv 两笔未匹配整行单测、B1/B3/N2/N6/N8 fixtures、`tools_parity` 4 文件 212 ops 保留；残余盲区：409 冲突、`--pack-file` 有效更新、`--gmgn-prebuy` CLI、N3/N4/N7 边界；**新观察**：`record-m3-tools-fixtures.cjs` EXTRA_FIXTURES 的 `fixtureId` 校验 `fdoc.fixtureId !== ... && meta.kind === 'ops' && meta.id !== 'noconv_tokens'` 对 `cli-oracle`（含 noconv）永不触发（当前实际 ID 均正确）；index `buy_point_state` description 有 `Jeev` 拼写错 |
+| N11 | 部分闭合 | **`rust/fixtures/analysis/tools/index.json` 已闭合**（13 files/313 ops/313 expectIds/59 cases；sha/bytes 全匹配）；`docs/rust-migration/fixture-index.json` 仍列旧 tools 7 文件/234 ops + `pendingWipFixtures` 6 条（旧 caseCount/bytes，需移入 smallFixtures/stats）；`ledger.json`/`README.md` 仍写 batch2 `924ee4cb` NOT QA；`test-matrix.json` 未登记新 fixture id；`status.migrationStage` 仍 `M2-batch2` → 待 PM 在本 PASS 后同步 |
+| N12 | 未变 | recorder 子进程 symlink `ROOT/node_modules`；`noconv`/`strategy-cli` 需完整依赖（`dotenv`/`@supabase/supabase-js`），仅 `qa-rec-deps`（ethers）不足；本次仍用完整 node_modules 离线通过 |
+| N13 | 未变 | DB 网关全 `Unavailable*` 占位（无 PostgREST transport）；整体 M3 剩余工具（T7 GMGN、T9 case-sync、T11 backtest-token-case、T12 exp-cleanup、T13 daily/名单等）未交付，Gate 3 未完成 |
+
+### 6.6 复验 2 结论
+
+- **B1、B2、B3 全部闭合**，独立探针原反例复跑通过（state 560 例非抛错差异 0；noconv 12/12 首行；build-set 11/11；run 8/9 余 1 为有意守卫）；N2/N6/N8（clone）/N9 部分/N10 部分同步改善；fixtures 19/6/10/33/4 重录字节一致，index 13 文件/313 ops/59 cases 登记正确；目标三 crate 377 passed / 0 warning、workspace check/test 通过、无新依赖/无禁用项/零 DB 网络/未触碰 WIP。
+- **本批交付子集（commit `2bf797e9`）：PASS**。残留非阻塞项（§6.5）建议 PM 同步台账/fixture-index/README/test-matrix，并在后续切片处理 N1/N3/N4/N5/N7/N8 残余与 N13 真实 DB 网关；整体 M3 / Gate 3 仍按 §4 剩余清单推进。
