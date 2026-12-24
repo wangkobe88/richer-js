@@ -150,6 +150,13 @@
    "commit": "baseline 093732b3",
    "summary": "JS `_liveRecordTrade` 中 `_reconcileLiveCash()` 抛错逃逸，可能把已上链成功的买入判失败/计连败或卖出丢失冷却且 PM 无持仓；Rust 将链上成功后的记账/对账异常与交易成败隔离：已成功交易必须落 Trade/PM 并告警，不以失败重买/重复卖；对账错误记录/告警不覆写链上事实",
    "status": "accepted-lead safety (2026-12-24 O-21)"
+  },
+  {
+   "id": "DIV-M5-CORPUS",
+   "module": "richer-engine/corpus enrich",
+   "commit": "baseline 093732b3",
+   "summary": "JS M5 默认 corpusEnrich.enabled=true 会异步调用 TokenCorpusEnricher 补采语料并 updateTokenCorpus/raw_api_data；Rust 不迁 TokenCorpusEnricher/IpfsCacheWriter（Gate 0 排除），不补采/不写语料字段，但保留 saveToken 的 narrative_material_id 提取落列；对应 M6/叙事离线语料完整性差异",
+   "status": "accepted-lead (Gate0 narrative exclusion; M5 S11)"
   }
  ]
 }

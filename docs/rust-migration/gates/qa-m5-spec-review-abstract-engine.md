@@ -314,3 +314,105 @@ M5 T3-T7/T9 的验收条款（如 §13.1 的 29/7/119/490 条）当前无法由�
 - 单测重放：`for f in ...; do node "$f"; echo "$? $f"; done > /tmp/m5_test_results.txt`（46 表内文件 + §1.1 表外文件）。
 - Node 探针（零 DB）：require `BuySignalThrottle`/`entry-premise`/`external-trailing-exit`/`sell-debounce`/`stall-sell-leg`/`config/default.json`/`FourMemeFactorAggregator`/`TxSeenSignal`/`ExperimentDataService`，断言输出见 §1.2。
 - 未启动任何实验、未连 DB、未修改 spec/代码、未 commit。
+
+---
+
+## 7. r2 复验（2026-12-24）
+
+- **复验对象**：`docs/rust-migration/specs/richer-engine/abstract-engine-mechanisms.md`（commit `56d66d0d`，2049 行，sha256 `565a1df2cf64cc98b94faeba6735055fe4cfcfbac293f8d3a08963573fca5536`）
+- **复验基线**：工作树 HEAD `195b815a`（M2 第一批 QA PASS）；M2 当前内容经 `git show HEAD:docs/rust-migration/specs/richer-backtest/backtest-engine.md` 核对
+- **方法**：r1→r2 diff 全读、M5 全文分段复核、M3 `gate0.rs` 实文件签名核对、default.json/JS 源码对照、§14.1 表计数量化、M2 当前文本交叉核对、divergence.json 查询
+
+### 7.1 最终结论
+
+**FAIL**
+
+M5 r2 对 QA r1 的绝大多数问题做了实质闭合：M3 `gate0.rs` 复用、unified-v2 表、Lead 裁定落文、B4-B8/B10-B11、N1-N7/N9-N11 均基本到位；但仍有 **2 项 blocking 残留**（其中 1 项为跨 M2 的契约未闭合），不能给出 PASS：
+
+1. **M2 同步项 S1–S12 未实际闭合**：M5 §3.7 只是列出了同步动作，M2 文件当前仍与 M5 正面冲突；`divergence.json` 也没有 `DIV-M5-CORPUS` 或 M2 同步条目；且 OQ-M5-2 已被标成 CLOSED，属于过早关闭。
+2. **B1 残留内部矛盾**：§3.6.2 新增 U3 允许「无门纯 condition 包」（无三模块/无 factorCheck/无 signalGate），但 §3.3 L405 与 §5.2 L723 仍写「Rust 合法包恒为三模块皆 v2 / `_gateLayerUnified` 恒真」，会误导实现/验收断言；§3.6 时机说明与固定扫描序也互相冲突。
+
+### 7.2 B1–B11 / N1–N11 复验矩阵
+
+| 项 | 状态 | 复验说明 |
+|---|---|---|
+| B1 | **FAIL（残留）** | U1/U2/U3 表（L505-507）已闭合旧链不迁原则；但 L405「合法包恒为三模块皆 v2」、L723「Rust 合法包恒真」与 U3（L507）直接矛盾。应为「U1 合法包」或「含 signalGate 的合法包」限定。另 L473「读策略包后」与 L510 固定顺序「① config 检查 → ② 读策略包」矛盾，L535 聚合顺序未列 E1 位置。 |
+| B2 | **FAIL（跨 spec）** | Lead 裁定已落 M5（E1-E11、E4 含 Prefetch、E5 base preBuyCheck 不触发、E7/E8 实验自有键、E10 corpusEnrich 不拦、gmgnWalletStats 入 E8）；但 M2 S1-S12 未同步（见 §7.3 F1），OQ-M5-2 过早 CLOSED。 |
+| B3 | PASS | M5 复用 `richer_strategy::strategy::gate0`；实读 `rust/crates/richer-strategy/src/strategy/gate0.rs` 的常量/函数/文案与 §3.6.1 一致；谓词 `!== "v2"` 固定。 |
+| B4 | PASS | §2.4 已改为 `_runMainLoop` 注册 collectors+intervals 后立即 resolve；start() 返回语义与 main/run-engine 一致。 |
+| B5 | PASS | §9.6 已改为 `waitFor(txHash, timeoutMs)`；全文仅解释性残留 `非 waitForTransaction`。 |
+| B6 | PASS | `SLAM_NO_COVER_TYPES` 10 项、`MARKET_MAKER_BUY_TYPES` 13 项已写入 §6.5/§13.1/§16；Node 实测两项数组一致。 |
+| B7 | PASS | §8.5 已改为 parity 选 (a)：保留 `extractNarrativeMaterialId` 与 `narrative_material_id` 落列、23505→true/其它 catch→false/`_handleNewToken` 不因 false 提前返回；核对 `ExperimentDataService.saveToken` 源码一致。Lead B7 裁定按 r2 声称计入。 |
+| B8 | PASS | §14.1 量化计数 46 行 = 43 `rc=0` + 3 `rc=1`；三红描述已按实测修正；§14.2 表外 3 红 + trader 红已列处理决定；§14.3 列 17 项绿测试。 |
+| B9 | **FAIL（残留跨 spec）** | M5 内路径/归属已闭合：`factor_adapter` 唯一实现、`richer-engine::abstract::{...}` 对齐 M2、`richer-backtest → richer-engine` 单向、M2 先落共享模块/M5-T1 只补缺口。但 M2 文件未同步：entry-premise owner 仍写 `richer-analysis`、§9.1 未列 `factor_adapter`、C2 reason 仍 `'passed'`、M2-T5 仍要求模块缺席旧四挂点（与 M5 E2b/不迁旧链冲突）。 |
+| B10 | PASS | §11.1 已补 ChainRpc/PriceOracle/WalletDecryptor/FA 事件源/DB repos/ExternalMarket/Logger/AlertSink/EventSink/Lock/FileSystem/ProcessProbe 等，Trader 面已删不存在的 `getTokenAddressBalance` 调用；§13.3 schema/ops/harness/recorder/虚拟时间/异步序/observation_exclude/coverage 可执行。小瑕疵：示例 `factors_key:"fire-1"` 与 `input.fa.build_factor_results` 按地址键的示例不一致（示意性）。 |
+| B11 | PASS | §3.1/§3.6 E1 已统一未知平台回落 `['fourmeme']`，仅 gang 拒启。 |
+| N1 | PASS | §7.3.1 已写 `_mergedWsConfig` 浅合并精确判定与三 shape fixture；核对 JS `_mergedWsConfig`/`_initializeLiveTrader` 与源码一致（base 含 reserveNative 时 executor 被忽略）。 |
+| N2 | PASS | §6.6 已补 `SPARSE_HOLD_TIER_MARKER`/`stallSparseShapeHolds`/idle≥120；核对 `stall-sell-leg.js` L189-206 一致。 |
+| N3 | PASS | §6.6 已补完整 8 分支；核对 `classifyExitKind` L121-136 一致。 |
+| N4 | PASS | §6.5 毕业行已改为「三挂点见 §6.7」。 |
+| N5 | PASS | §9.1 明确 `config.stagnationCheck`。 |
+| N6 | PASS | §9.2 补 `getTokenBlockchain` 恒 `'bnb'`；§9.3 补 `Trade.toDatabaseFormat` truthy 0→null。 |
+| N7 | PASS | §4.1 补 unanchor 重新 admit 后 `prevFireAt=-Infinity` 可返 true 及 fixture 编码。 |
+| N8 | **FAIL（残留）** | OQ-M5-1/3/4/5/6/7/8/13 状态合理；但 OQ-M5-2 在 M2 S1-S12 未同步、divergence 未登记时被标 CLOSED；另 L138/L975/L1379 仍引用已闭合 OQ-M5-7/OQ-M5-8，应清理。 |
+| N9 | PASS | §13.1 第24条改为确定验收；`_test_card_position_mechanisms` 去重。 |
+| N10 | PASS | §5.7 失败语义精确表覆盖 insert 重试/失败、metadata/status、缓存、live trade 行等。 |
+| N11 | PASS | §12 已重写为 JS 接线+默认值 / Rust 边界 / 对拍三列，含 `gmgnWalletStats`、`corpusEnrich` base true、`preBuyCheck` base 根。 |
+
+### 7.3 Blocking 残留（须修后复验）
+
+#### F1（Blocking）M2 同步项 S1–S12 未实际闭合，且 divergence 未登记
+
+**M5 r2 位置**：§3.7（S1–S12）、§3.6.4 末句「M2 未修前登记 `divergence.json` 待同步」、§17.1 OQ-M5-2 `CLOSED`。
+
+**当前 M2 实测（HEAD `195b815a`，`git show HEAD:...backtest-engine.md`）**：
+
+| 项 | M2 当前文本 | M5 r2 要求 | 冲突 |
+|---|---|---|---|
+| S1 | §2.7 A#3/C3 明确「modules 缺席允许」并给出旧四挂点语义矩阵；§9.1 L1446 共享 abstract 含 `_factorGateEvaluate/_actFrontGateEvaluate/_cheatGateEvaluateBinary/_bpGateEvaluate`；M2-T5 L1489 仍写「旧四挂点仅因子代 v2/模块缺席」 | M5 §3.6.2 U1/U2/U3 仅迁 unified v2；旧四挂点不实现；模块缺席/缺 factorCheck → E2b fail-fast（U3 纯无门包除外） | M2 T5 要落旧四挂点，M5 要拒旧链/不实现；共享 `gate_orchestrator` 边界并不同 |
+| S2/S9 | §2.7 A#1 L340 六字段，并明确 `narrativePrefetchCondition`「允许且忽略」；§12.2 #1（L1580）仍未关闭 | M5 E4 七字段（buy+sell 买/卖腿）含 Prefetch 非空 fail-fast | 同一配置回测忽略、实时/虚拟拒启；M2 仍写允许 |
+| S3/S12 | §6.2/§12.2 #8 默认关服务存在即忽略不拒启 | M5 E7/E8 实验自有键显式 enabled:true → fail-fast（含 gmgnWalletStats） | 回测忽略 vs 实时/虚拟拒启；M2 未标差异 |
+| S4 | §2.7 C2 及 L358 纯路径 pass metadata 仍写 `preBuyCheckResult:{canBuy:true, reason:'passed'}` | M5 §5.2 step20 写 `reason: preBuyCheckResult.checkReason || 'passed'` → `'跳过购买前检查'` | 同一 signal metadata 对拍必然不一致 |
+| S6 | §9.1 L1440 仍写 `entry-premise.js` owner = `richer-analysis`（M3） | M1 core Q2/M3/M5 均为 `richer-strategy` | 归属冲突 |
+| S7 | §9.1 全表无 `factor_adapter` | M5 §10.1/§15 唯一实现 `richer-engine::factor_adapter`，M2 复用 | M2 未登记适配器/可能另写 |
+| S8 | M2 §9.1/§9.2 已写 M2 先落 abstract/ledger/token_pool/entities；M5 已对齐 | 一致（M5 侧闭合） | 无 |
+| S11 | M2 无语料；M5 DIV-M5-CORPUS「待 Lead/用户签」 | M5 不补语料、保留 material id | `divergence.json` **无** `DIV-M5-CORPUS` 条目，也未签收 |
+
+**补充**：`docs/rust-migration/divergence.json` 查询无 `DIV-M5-CORPUS`、无 M2-S1..S12 任何条目；M5 §3.6.4「M2 未修前登记 divergence.json 待同步」未执行。OQ-M5-2 却已标 CLOSED。
+
+**正确期望**：二选一（或并行）：
+- 修改 M2 对应文本（S1/S2/S3/S4/S6/S7/S9/S12）使两 spec 一致；或
+- 在 `divergence.json` 逐项登记 Lead 签字的 M5/M2 差异（至少 S1/S2/S3/S4/S6/S7/S9/S12 + DIV-M5-CORPUS），并在 M2 §2.7/§6.2/§9.1/§12.2 标注引用 divergence。
+之后才可把 OQ-M5-2 标 CLOSED 并复验。
+
+#### F2（Blocking）B1 残留：U3 与「合法包恒 unified」矛盾；§3.6 时机/顺序矛盾
+
+- **位置**：§3.3 L405、§5.2 L723 vs §3.6.2 U3 L507。
+- **矛盾文本**：
+  - L405：「Rust 在 Gate 0 下合法包恒为『三模块皆 v2 + 两服务 enabled + FP factorEnabled』→ 统一门层恒启用」；
+  - L723：「统一门层（`_gateLayerUnified === true`；Rust 合法包恒真）」；
+  - L507 U3：「`!hasAnyGateKey && !hasFactorCheck && !hasSignalGateLeg` → 允许无门纯 condition 包路径：不构造门服务、不调 `_gateLayerEvaluate`」。
+  纯 condition 包合法但并无三模块/factorCheck，`_gateLayerUnified` 不成立（JS 中为 false，虽无 signalGate 腿不进门链段）。验收若按 L405/L723 断言所有合法包 unified 会与 U3 fixture 冲突。
+- **正确期望**：改为「含 signalGate 的合法包（U1）恒 unified；U3 纯 condition 包无门服务/不进门层」；删除「Rust 合法包恒真」无限定表述。
+- **同时修**：L473「时机：`_resolveStrategyPack` 读策略包后」与 L510 固定顺序「① 实验 config 检查 E5/E6/E7/E8 → ② 读策略包 → ③ M3 helper → ④ E2b → …」矛盾；L535 聚合顺序只列 `config(E5→E6→E7→E8)` 未列 E1 的固定位置。需统一一处权威顺序（config E1/E5/E6/E7/E8 → 读包 → M3 helper → E2b → resolveModules → 标准校验 → E3/E4），并同步 §3.6.4 的 `violations` 顺序与 fixtures。
+
+### 7.4 非阻断残留（建议 r3 顺手清理）
+
+- **已闭合 OQ 的陈旧引用**：L138「见 §16 OQ-M5-7；Rust 默认 parity 或由 Lead 裁定」、L1379「需 OQ-M5-7」、L975「quirk §16 OQ-M5-8」——两人已在 §17.1 标 CLOSED，应改为引用已闭合裁定，避免实现者以为仍待裁。
+- **§13.3.2 示例小瑕疵**：`emit_factors_updated.factors_key:"fire-1"` 与 `input.fa.build_factor_results` 以 `<addr>` 为键的示例不对应；正式 fixture schema 需明确 `factors_key` 是键还是 address（当前示例只是示意）。
+- **B7 选 (a) 的 Lead 依据**：r2 引「Lead B7 裁定选 (a)」；本次协调消息未包含 B7 原文，需确认 Lead 已签（若未签则 `narrative_material_id` 应回到待裁）。
+- **§13.1 item 21/§14.1 计数**：`_test_gmgn_prebuy` 62/1、`_test_token_pool_buytime` 11/2 等与实测一致；建议 T9 真正修红后把 §14.1 的 3 红改为绿（当前仍是基线声明，可接受）。
+
+### 7.5 r2 已验证的正面闭合点
+
+- **M3 helper 实文件核对**：`rust/crates/richer-strategy/src/strategy/gate0.rs` 的 `BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY`、`JEV_V1_MODULE_EXCLUDED_BY_GATE0`、`GATE0_JEV_MODULES`、`collect_*`/`has_*`/`gate0_jev_module_error_message`/`assert_*` 与 §3.6.1 签名和文案逐字一致。
+- **Lead 裁定**：OQ-M5-1/3/5 与 quirk parity 已落成确定性条款；E4 三字段（含 Prefetch）、E5 base 不触发、E7/E8 实验自有键+gmgnWalletStats、E10 corpusEnrich base true 不拦、E11 backtest 开关忽略均已写入 §3.6/§12。
+- **B4/B5/B6/B7/B8/B10/B11** 与 **N1–N7/N9–N11** 均按 §7.2 核验通过。
+- **表内基线**：解析 §14.1 得 46 行 = 43 `rc=0` + 3 `rc=1`，与实测 46 文件一致；表外 3 红（manual_trade_queue / graduated_pcs_routing / live_buy_amount_denomination）与处理决定已列。
+- **默认配置实测**：`fourmemeWs/flapWs` 默认关服务均 false；`corpusEnrich.enabled:true`；根级 `preBuyCheck` 对象存在——E5/E7/E8/E10 的 base 区分与实际一致。
+- **类型常量实测**：`SLAM_NO_COVER_TYPES` 10 项、`MARKET_MAKER_BUY_TYPES` 13 项；`TxSeenSignal` 方法 `waitFor`；`_mergedWsConfig` 顶层浅合并 → N1 精确判定正确。
+- **表外相关绿测试**：§14.3 所列 17 项与 r1 重放一致（`_test_sell_block_cooldown` 61/0 等）。
+
+### 7.6 复验结论
+
+M5 r2 的规格质量已显著提升，M5 自身剩余问题主要是 B1 表述矛盾（F2）与 OQ 清理；但 **M2 S1–S12 未实际同步、divergence 未登记、OQ-M5-2 提前关闭** 构成 cross-spec 契约缺口（F1），因此本次复验为 **FAIL**。待 F1/F2 关闭后（M2 同步或 divergence 登记 + Gate0 顺序/统一门层表述统一），可进入最终 PASS 复验。
