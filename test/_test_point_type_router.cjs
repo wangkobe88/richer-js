@@ -592,7 +592,7 @@ console.log('I. T272 低活跃度类型 activity_low（2026-12-01 用户指令�
       assert.ok(!((t.policy && t.policy.factorCheckArmActivate) || []).includes('mm_reg_launch_bundle_cluster_dom'), t.id);
     }
     assert.strictEqual(R.POINT_TYPE_VERSION, 'PT329');
-    assert.strictEqual(require(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js')).FACTOR_PREBUY_VERSION, 'FP180');
+    assert.strictEqual(require(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js')).FACTOR_PREBUY_VERSION, 'FP181');
   });
   check('I2 policy = factorCheckArmExempt:[\'act_low\']（T280 起：类型内关闭 FP act_low 臂——分类已声明「尚未过火」，门层不再重复拦；改造前靠 T205 让位实现同一效果；其余 FP 臂与 AF/cheat/BP 照走，与 normal 全门语义不再相同）', () => {
     assert.deepStrictEqual(byId('unfired_low_activity').policy, { factorCheckArmExempt: ['act_low'], factorCheckArmActivate: ['crowd_buy_in', 'rise_leg_absent', 'spike_end_entry'] }); // T282 涌入臂 + T285 下跌腿臂 + T289 买点最后一跳臂（三者的唯一激活方都是 unfired）

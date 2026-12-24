@@ -9,11 +9,11 @@ const row = (res, id) => res.gates.find((g) => g.id === id);
 const clean = () => ({ pvp: { status: 'pass' }, activity: { level: 'mid' }, famous: { status: 'none' }, tail: { status: 'none' }, domFall: { status: 'none' }, cd: {}, bd: {} });
 
 check('版本 FP150 / 常量与显式激活集/门码/类别', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP181');
   assert.strictEqual(FP.HIGH_HOLD_SELL_TICK_HEAVY_MAX_BUY_RATIO_PCT, 56.71);
   assert.strictEqual(FP.HIGH_HOLD_ACT90_HEAVY_MIN_BNB, 6.7491026058394485);
-  assert.strictEqual(FP.MM_REG_BLK_NET_BUY_WEAK_MAX_PCT, 50.59);
-  assert.strictEqual(FP.MM_REG_ACT15S_OVERHEATED_MIN_BNB, 3.9668898916079063);
+  assert.strictEqual(FP.MM_REG_BLK_NET_BUY_WEAK_MAX_PCT, 45);
+  assert.strictEqual(FP.MM_REG_ACT15S_OVERHEATED_MIN_BNB, 8.0);
   assert.strictEqual(FP.MM_REG_POST_GAP_BUY_THIN_MAX_BNB, 0.594);
   const exp = {
     high_hold_sell_tick_heavy: 'participation', high_hold_act90_heavy: 'entry',
@@ -38,13 +38,13 @@ check('真值表/恰线/fail-open：high_hold_act90_heavy', () => {
   for (const v of [null, undefined, NaN, '7', Infinity]) assert.strictEqual(FP.armHighHoldAct90Heavy({ actTotalBnb90s: v }).hit, false);
 });
 check('真值表/恰线/fail-open：mm_reg_blk_net_buy_weak', () => {
-  assert.strictEqual(FP.armMmRegBlkNetBuyWeak({ blkNetBuyRatioPct: 50.59 }).hit, true);
-  assert.strictEqual(FP.armMmRegBlkNetBuyWeak({ blkNetBuyRatioPct: 50.6 }).hit, false);
+  assert.strictEqual(FP.armMmRegBlkNetBuyWeak({ blkNetBuyRatioPct: 45 }).hit, true);
+  assert.strictEqual(FP.armMmRegBlkNetBuyWeak({ blkNetBuyRatioPct: 45.01 }).hit, false);
   for (const v of [null, undefined, NaN, '50', Infinity]) assert.strictEqual(FP.armMmRegBlkNetBuyWeak({ blkNetBuyRatioPct: v }).hit, false);
 });
 check('真值表/恰线/fail-open：mm_reg_act15s_overheated', () => {
-  assert.strictEqual(FP.armMmRegAct15sOverheated({ actTotalBnb15s: 3.9668898916079063 }).hit, true);
-  assert.strictEqual(FP.armMmRegAct15sOverheated({ actTotalBnb15s: 3.9668 }).hit, false);
+  assert.strictEqual(FP.armMmRegAct15sOverheated({ actTotalBnb15s: 8.0 }).hit, true);
+  assert.strictEqual(FP.armMmRegAct15sOverheated({ actTotalBnb15s: 7.9999 }).hit, false);
   for (const v of [null, undefined, NaN, '4', Infinity]) assert.strictEqual(FP.armMmRegAct15sOverheated({ actTotalBnb15s: v }).hit, false);
 });
 check('真值表/证据门：mm_reg_post_gap_buy_thin（maxGap=0 无空档 fail-open）', () => {

@@ -449,7 +449,7 @@ check('B5 policy 经决策核：显式激活两臂（原数往返 / 连续小额
     assert.ok(!act.fpActiveArms.includes('mm_heavy_sell_pressure'), '卖压偏重臂不在后段做市激活清单');
     const hEx = evalDec({ blkNetBuyRatioPct: -20, currentVsLaunchPct: 100 });
     assert.deepStrictEqual([hEx.fp.pass, hEx.dec.pass], [true, true]);
-    const ex = evalDec({ exactRoundTripSellSharePct: 60, crossWalletExactSellCount: 2 });
+    const ex = evalDec({ exactRoundTripSellSharePct: 90, crossWalletExactSellCount: 2 });
     assert.deepStrictEqual([ex.fp.pass, ex.fp.reason, ex.dec.pass, ex.dec.primary], [false, 'mm_exact_roundtrip', false, { gate: 'fp', code: 'factor_gate_mm_exact_roundtrip' }]);
     const fam = evalDec({ famousBuySharePct: 12 });
     assert.deepStrictEqual([fam.fp.pass, fam.dec.pass, fam.dec.primary], [true, true, null], 'T384 停用 famous 臂后命中只展示不拦');

@@ -138,7 +138,7 @@ check('A3 探针含既有键 maxBlockBuyBnb（零新增 FA 键）', () => {
 
 console.log('B. 版本/注册/激活面（A/B 处理臂=organic 末位）');
 check('B1 版本 FP178 / PT322；常量 2.42；显式激活臂第 90 位、门码倒数第四、类别=entry；门码 96 / 显式 94', () => {
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP181');
     assert.strictEqual(R.POINT_TYPE_VERSION, 'PT329');
     assert.strictEqual(FP.MM_EARLY_HUGE_BLOCK_BUY_MIN_BNB, 2.42);
     assert.deepStrictEqual(FP.MM_EARLY_HUGE_BLOCK_BUY_EXEMPT, { minBlockLiquidityMedBnb: 0.83, maxBlockLiquidityCv: 0.72 });
@@ -203,7 +203,7 @@ check('C2 信号页类别镜像 + 模板 ?v=516 + 源码接线锁 + 触发层/�
     const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
     assert.ok(html.includes('experiment_signals.js?v=529'), '模板版本 511');
     const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP180';"));
+    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP181';"));
     assert.ok(fp.includes('function armMmEarlyHugeBlockBuy(tf)'));
     assert.ok(fp.includes('const MM_EARLY_HUGE_BLOCK_BUY_MIN_BNB = 2.42;'));
     assert.ok(fp.includes("const mmEarlyHugeBlockBuy = evalArm('mm_early_huge_block_buy', () => armMmEarlyHugeBlockBuy(opts.trendFactors || null));"));

@@ -38,12 +38,12 @@ function legacyBadEntryQuality(tf) {
   const f = tf || {};
   const w = n(f.launchFirstWaveWallets), r = n(f.firstBlockRiseFromLaunchPct), er = n(f.earlyReturn),
     mv = n(f.launchMinVsFloorPct), nb = n(f.blkNetBuyRatioPct), hd = n(f.holdersExDust);
-  return (w !== null && w >= 14) || (r !== null && r >= 71.84) || (er !== null && er <= 32.45)
+  return (w !== null && w >= 20) || (r !== null && r >= 71.84) || (er !== null && er <= 32.45)
     || (mv !== null && mv >= 59.83) || (nb !== null && nb <= 15.56) || (hd !== null && hd >= 24);
 }
 
 check('A1 版本 FP150 / PT287；6+2 臂登记（显式激活/门码/类别/导出）', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP181');
   assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT329');
   for (const a of ARMS) {
     assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(a), a + ' 显式激活');
@@ -52,7 +52,7 @@ check('A1 版本 FP150 / PT287；6+2 臂登记（显式激活/门码/类别/导�
   for (const a of P7_ARMS) assert.ok(FP.factorGateCategory(a), a + ' 有类别');
   assert.strictEqual(FP.factorGateCategory('high_hold_anchor_whale_buy'), 'participation');
   assert.strictEqual(FP.factorGateCategory('mm_late_weak_rebound_pit'), 'entry');
-  assert.strictEqual(FP.MM_EARLY_WAVE_CROWD_MIN_WALLETS, 14);
+  assert.strictEqual(FP.MM_EARLY_WAVE_CROWD_MIN_WALLETS, 20);
   assert.strictEqual(FP.MM_EARLY_FIRST_BLOCK_PUMP_MIN_PCT, 71.84);
   assert.strictEqual(FP.MM_EARLY_WEAK_MOMENTUM_MAX_PCT, 32.45);
   assert.strictEqual(FP.MM_EARLY_NEVER_DIPPED_FLOOR_MIN_PCT, 59.83);
@@ -75,9 +75,9 @@ check('A2 激活表：P-7 六原子臂仅 early_confirm 激活；另两臂各仅
 });
 
 check('B1 P-7 六原子臂恰线 + 逐键 fail-open + 与原 6-OR 行为逐位等价', () => {
-  const good = { launchFirstWaveWallets: 13, firstBlockRiseFromLaunchPct: 71.83, earlyReturn: 32.46, launchMinVsFloorPct: 59.82, blkNetBuyRatioPct: 15.57, holdersExDust: 23 };
+  const good = { launchFirstWaveWallets: 19, firstBlockRiseFromLaunchPct: 71.83, earlyReturn: 32.46, launchMinVsFloorPct: 59.82, blkNetBuyRatioPct: 15.57, holdersExDust: 23 };
   const expect = {
-    mm_early_wave_crowd: ['launchFirstWaveWallets', 14],
+    mm_early_wave_crowd: ['launchFirstWaveWallets', 20],
     mm_early_first_block_pump: ['firstBlockRiseFromLaunchPct', 71.84],
     mm_early_weak_momentum: ['earlyReturn', 32.45],
     mm_early_never_dipped_floor: ['launchMinVsFloorPct', 59.83],
@@ -100,7 +100,7 @@ check('B1 P-7 六原子臂恰线 + 逐键 fail-open + 与原 6-OR 行为逐位�
     }
   }
   // 行为等价：随机穷举 0/恰线-0.01/恰线/恰线+0.01/缺失 组合，6 臂任一命中 ≡ 原 6-OR
-  const vals = { launchFirstWaveWallets: [13, 13.99, 14, 20, null], firstBlockRiseFromLaunchPct: [71.83, 71.84, 80, null], earlyReturn: [32.44, 32.45, 32.46, 0, null], launchMinVsFloorPct: [59.82, 59.83, 70, null], blkNetBuyRatioPct: [15.55, 15.56, 15.57, 0, null], holdersExDust: [23, 24, 30, null] };
+  const vals = { launchFirstWaveWallets: [19, 19.99, 20, 25, null], firstBlockRiseFromLaunchPct: [71.83, 71.84, 80, null], earlyReturn: [32.44, 32.45, 32.46, 0, null], launchMinVsFloorPct: [59.82, 59.83, 70, null], blkNetBuyRatioPct: [15.55, 15.56, 15.57, 0, null], holdersExDust: [23, 24, 30, null] };
   const keys = Object.keys(vals);
   let checked = 0;
   for (const w of vals[keys[0]]) for (const r of vals[keys[1]]) for (const er of vals[keys[2]]) for (const mv of vals[keys[3]]) for (const nb of vals[keys[4]]) for (const hd of vals[keys[5]]) {
@@ -137,7 +137,7 @@ check('B3 mm_late_weak_rebound_pit 恰线 / fail-open', () => {
 });
 
 check('C1 未激活只展示；armAllow 激活才拦；可单独拆任一条 P-7 臂', () => {
-  const tf = { launchFirstWaveWallets: 16, firstBlockRiseFromLaunchPct: 80, earlyReturn: 10, launchMinVsFloorPct: 70, blkNetBuyRatioPct: 10, holdersExDust: 30, anchor15sMaxBuyBnb: 0.5, reboundFromLow5sPct: 5 };
+  const tf = { launchFirstWaveWallets: 22, firstBlockRiseFromLaunchPct: 80, earlyReturn: 10, launchMinVsFloorPct: 70, blkNetBuyRatioPct: 10, holdersExDust: 30, anchor15sMaxBuyBnb: 0.5, reboundFromLow5sPct: 5 };
   for (const id of ARMS) {
     const a = FP.evaluateFactorPreBuy(clean(), { trendFactors: tf });
     assert.deepStrictEqual([a.pass, a.reason], [true, null], id + ' 未激活放行');
@@ -151,21 +151,21 @@ check('C1 未激活只展示；armAllow 激活才拦；可单独拆任一条 P-7
     assert.deepStrictEqual(triple(miss, id), [false, true, false]);
   }
   // 6 臂同时激活 + 多重命中：只拆掉 wave_crowd 后该条件不再拦（其它命中仍拦）
-  const multi = { launchFirstWaveWallets: 16, earlyReturn: 10 };
+  const multi = { launchFirstWaveWallets: 22, earlyReturn: 10 };
   const all6 = FP.evaluateFactorPreBuy(clean(), { armAllow: P7_ARMS, trendFactors: multi });
   assert.strictEqual(all6.pass, false);
   const armsHit = row(all6, 'mm_early_wave_crowd').hit && row(all6, 'mm_early_weak_momentum').hit;
   assert.strictEqual(armsHit, true);
   const withoutWave = P7_ARMS.filter((a) => a !== 'mm_early_wave_crowd');
-  const r2 = FP.evaluateFactorPreBuy(clean(), { armAllow: withoutWave, trendFactors: { launchFirstWaveWallets: 16 } });
+  const r2 = FP.evaluateFactorPreBuy(clean(), { armAllow: withoutWave, trendFactors: { launchFirstWaveWallets: 22 } });
   assert.deepStrictEqual([r2.pass, r2.reason], [true, null], '拆掉 wave_crowd 后单条件不再拦');
 });
 
 check('C2 门行 label / value / line / 类别 + 只读 fire 因子表', () => {
-  const r = FP.evaluateFactorPreBuy(clean(), { armAllow: ARMS, trendFactors: { launchFirstWaveWallets: 16, earlyReturn: 10, holdersExDust: 30, anchor15sMaxBuyBnb: 0.5, reboundFromLow5sPct: 5 } });
+  const r = FP.evaluateFactorPreBuy(clean(), { armAllow: ARMS, trendFactors: { launchFirstWaveWallets: 22, earlyReturn: 10, holdersExDust: 30, anchor15sMaxBuyBnb: 0.5, reboundFromLow5sPct: 5 } });
   assert.strictEqual(row(r, 'mm_early_wave_crowd').category, 'participation');
-  assert.ok(row(r, 'mm_early_wave_crowd').value.includes('16'));
-  assert.ok(row(r, 'mm_early_wave_crowd').line.includes('launchFirstWaveWallets >= 14'));
+  assert.ok(row(r, 'mm_early_wave_crowd').value.includes('22'));
+  assert.ok(row(r, 'mm_early_wave_crowd').line.includes('launchFirstWaveWallets >= 20'));
   assert.ok(row(r, 'mm_early_first_block_pump').value.includes('—'));
   assert.ok(row(r, 'mm_early_weak_momentum').value.includes('10%'));
   assert.ok(row(r, 'mm_early_holders_crowded').value.includes('30'));
@@ -190,7 +190,7 @@ check('D1 信号页镜像 / 模板版本 / 源码接线', () => {
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
   assert.ok(html.includes('/static/js/experiment_signals.js?v=505'));
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP180';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP181';"));
   for (const fnName of ['armMmEarlyWaveCrowd', 'armMmEarlyFirstBlockPump', 'armMmEarlyWeakMomentum', 'armMmEarlyNeverDippedFloor', 'armMmEarlyLowBlockNetBuy', 'armMmEarlyHoldersCrowded']) assert.ok(fp.includes(`function ${fnName}(tf)`), '存在函数 ' + fnName);
   assert.ok(fp.includes('...mmEarlyWaveCrowdCode, ...mmEarlyFirstBlockPumpCode, ...mmEarlyWeakMomentumCode, ...mmEarlyNeverDippedFloorCode, ...mmEarlyLowBlockNetBuyCode, ...mmEarlyHoldersCrowdedCode, ...highHoldAnchorWhaleBuyCode, ...mmLateWeakReboundPitCode, ...highHoldNetBuyNegativeCode, ...mmEarlyPostPeakLiqHighCode, ...mmEarlyMicroBundleSingleCode, ...mmRegEffectiveBuyersThinCode, ...mmEarlyBlockLiqUniformCode, ...mmEarlyFirstBlockShareHighCode, ...highHoldSybilClusterOverhangCode, ...highHoldBlockLiquidityHeavyCode, ...highHoldBurstWaveSellHeavyCode, ...mmEarlyAgeSinceFirstBigBuyRecentCode, ...mmEarlySameWalletRoundtripCode, ...mmEarlyHugeBlockBuyCode, ...mmSmallBundleShareHighCode, ...mmPostPeakSmallBuyDominantCode, ...eprGmgnCrowdHighCode, ...eprLaunchBelow140Code, ...eprLaunchAbove240Code, ...eprLifetimeVolumeHighCode, ...eprFirstBlockPumpCode, ...mmRegLaunchBundleClusterDomCode, ...highHoldLaunchBigBuyThinCode, ...highHoldRiseConcentrationLowCode, ...hmctSybilClusterThinCode, ...hmctChg30OverextendedCode];'));
   assert.ok(fp.includes('mmEarlyWaveCrowd, mmEarlyFirstBlockPump, mmEarlyWeakMomentum, mmEarlyNeverDippedFloor, mmEarlyLowBlockNetBuy, mmEarlyHoldersCrowded, highHoldAnchorWhaleBuy, mmLateWeakReboundPit, highHoldNetBuyNegative, mmEarlyPostPeakLiqHigh, mmEarlyMicroBundleSingle, mmRegEffectiveBuyersThin, mmEarlyBlockLiqUniform, mmEarlyFirstBlockShareHigh, highHoldSybilClusterOverhang, highHoldBlockLiquidityHeavy, highHoldBurstWaveSellHeavy, mmEarlyAgeSinceFirstBigBuyRecent, mmEarlySameWalletRoundtrip, mmEarlyHugeBlockBuy, mmSmallBundleShareHigh, mmPostPeakSmallBuyDominant, eprGmgnCrowdHigh, eprLaunchBelow140, eprLaunchAbove240, eprLifetimeVolumeHigh, eprFirstBlockPump, mmRegLaunchBundleClusterDom, highHoldLaunchBigBuyThin, highHoldRiseConcentrationLow, hmctSybilClusterThin, hmctChg30Overextended, holderTrendLoss,'));

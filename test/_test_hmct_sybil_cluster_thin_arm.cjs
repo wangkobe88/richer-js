@@ -51,7 +51,7 @@ const HMCT_ARMS = [
 
 console.log('A. 常量 / 版本 / 注册');
 check('A1 版本 FP178 / PT322 / SPT8；阈值常量单一来源 0；臂函数导出', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP181');
   assert.strictEqual(R.POINT_TYPE_VERSION, 'PT329');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.HMCT_SYBIL_CLUSTER_THIN_MAX_PCT, 0);
@@ -213,7 +213,7 @@ check('D1 信号页类别镜像与后端一致；模板版本 ?v=516', () => {
 });
 check('D2 因子门源码锁：版本 / 常量 / 臂函数 / eval / onlyHits / buildFactorGates / 门行 / 导出 / 类别', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP180';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP181';"));
   assert.ok(fp.includes('P-20261222-0400-hmct-sybil-thin'));
   assert.ok(fp.includes('const HMCT_SYBIL_CLUSTER_THIN_MAX_PCT = 0;'));
   assert.ok(fp.includes('function armHmctSybilClusterThin(tf)'));

@@ -384,8 +384,8 @@ check('C3f ★短时突拉后流动性消减命中 → 门层拒 factor_gate_mm_
     const hit = decideReal(NEW_ID, { ...base, maxBlockBuyBnb: 2.4084, postPeakLiqPct: 3.45 });
     assert.deepStrictEqual([hit.dec.pass, hit.dec.primary, hit.dec.reason], [false, { gate: 'fp', code: 'factor_gate_mm_burst_then_dry' }, '因子门拒买（mm_burst_then_dry）']);
     assert.deepStrictEqual(triple(hit.dec.sections.factorCheck, EIGHTH), [true, true, true]);
-    const ok = decideReal(NEW_ID, { ...base, maxBlockBuyBnb: 2.4084, postPeakLiqPct: 20 });
-    assert.deepStrictEqual([ok.dec.pass, ok.dec.primary.code], [false, 'factor_gate_mm_big_block_buy'], '本臂不命中（峰后流动性比没塌）；单块 2.4 由 T329 臂拦');
+    const ok = decideReal(NEW_ID, { ...base, maxBlockBuyBnb: 2.7, postPeakLiqPct: 20 });
+    assert.deepStrictEqual([ok.dec.pass, ok.dec.primary.code], [false, 'factor_gate_mm_big_block_buy'], '本臂不命中（峰后流动性比没塌）；单块 2.7 由 T329 臂拦');
     assert.deepStrictEqual(triple(ok.dec.sections.factorCheck, EIGHTH), [false, true, false]);
 });
 check('C4 十一条臂都不命中 → 过；十一条臂的门行都是「激活 · 未命中」', () => {
