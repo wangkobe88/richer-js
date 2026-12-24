@@ -9,10 +9,11 @@
   - 复验时工作区 HEAD：`289bdcf5`（仅 docs 提交，spec 再改为 `2f4c1f54…`，只把 Gate 0 helper 名 cleanup 为 `resolve_strategy_pack_strict`/`assert_gate0_jev_modules_allowed`，无语义变化）
 - 工作区并行污染隔离方式：`git archive 269b3b42 rust src config` → `/tmp/qa-m3-ptr`；`git archive 269b3b42`（全树）→ `/tmp/qa-m3-full`（`node_modules` 软链）。工作区 T4e 未提交改动未进入任何构建/测试。
 - 方法：隔离快照跑 Rust 测试 + 独立运行 recorder `--check` + 独立 Node 重放（不引用 `m3-point-type-harness.cjs` / recorder 执行逻辑）+ 源码逐项审查 + 基线 JS diff / divergence 核对；仅创建本报告，不改代码 / spec / fixtures，不 commit。
+- **最终结论（增量复验 2026-12-24，修复提交 `6c6d6700` + spec r4 + `DIV-M3-002` 后）：PASS**（初验唯一阻塞 B-1 已闭合；R-1/R-2/R-4 非阻塞修已复核；见 §7。下文 §1–§6 保留初验 `269b3b42` 记录。）
 
-## 结论摘要
+## 结论摘要（初验 `269b3b42`；最终结论见 §7）
 
-**FAIL（NEEDS-FIX；核心功能与数据面对拍全部通过，仅 1 项阻塞：孤立 surrogate 的 U+FFFD 行为差异未登记 divergence 且被测试改写 oracle）**
+**初验 FAIL（NEEDS-FIX；核心功能与数据面对拍全部通过，仅 1 项阻塞：孤立 surrogate 的 U+FFFD 行为差异未登记 divergence 且被测试改写 oracle）**
 
 | 维度 | 结论 | 关键证据 |
 |---|---|---|
@@ -216,3 +217,52 @@ node /tmp/qa-replay.cjs                                                         
 ```
 
 （本报告仅新增于 `docs/rust-migration/gates/qa-m3-point-type-routing-verification.md`。）
+
+---
+
+## 7. 增量复验（2026-12-24，修复提交 `6c6d6700` + spec r4 + `DIV-M3-002`）：最终 **PASS**
+
+- 复验对象：commit `6c6d6700dfa1b9a1f9a94a7922b7f08fe863dd23`（`fix(richer-strategy): point-type QA B-1（DIV-M3-002 显式处理）+ 非阻塞修复`，仅改 `richer-strategy` 8 个文件）；隔离快照 `git archive 6c6d6700 rust src config` → `/tmp/qa-m3-fix`、全树 → `/tmp/qa-m3-fix-full`。
+- Spec r4：`output sha256 = daa2b6f4b44cef92a3833cd18f762b312bdf72a71505e681f97dfad5ea540a36`，commit `314eb02a`（+ `c1d9bf0f` 修正 DIV-M3-002 commit 引用）；`divergence.json` 含 `DIV-M3-002`（`accepted-lead (2026-12-24 QA B-1)`，commit `62659b32` 登记）。注：协调者提及的 `b2dd6a20` 在本地 refs/对象库中不存在；`6c6d6700` 树已含上述 r4 spec 与 divergence 条目。
+- 相对初验 `269b3b42`：`git diff 269b3b42..6c6d6700 --stat` 仅 `richer-strategy` 8 文件（+433/−104）；`src/` diff 仍为 0；`rust/fixtures/analysis/point-type` 与 `scripts/rust-parity/m3-point-type-*.cjs` diff 仍为 0。
+
+### 7.1 增量测试证据
+
+| 项 | 实测 | 结论 |
+|---|---|---|
+| `cargo test -p richer-strategy --offline`（`/tmp/qa-m3-fix`） | **103 passed / 0 failed / 0 ignored / 0 warning**（14 + 25 + 3 + 2 + 19 + 2 + 35 + 3；`point_type_routing_spec` 16→19，新增 3 测试） | PASS |
+| 新增 3 测试 | `embedded_registry_fail_loud_and_active_raw_checked`、`fp_arm_blocks_code_unknown_codes_are_noops`、`resolve_strategy_pack_strict_gate0_wrapper` 全绿 | PASS |
+| `cargo test --workspace --offline`（同快照） | **413 passed / 1 ignored / 0 failed**；warning 仍仅 5 个既有 crate manifest `unused dependency richer-core`（richer-strategy 无 warning） | PASS |
+| parity 输出（`--nocapture`） | `TOTAL ops=1116 compared=843 passed=843 skipped_jsOnly=19 acceptedDIV-M3-002=1 skipped_other={analysis.factor-gates: 3+43+1+1+205=253}`；`classify_sell_override.json: ops=98 compared=83 skipped=15`（14 jsOnly + 1 acceptedDIV）；测试断言 `compared+skipped_jsOnly+accepted_divergence+skipped_other.sum()==total` 且 `accepted_divergence==1` | PASS（1116 全有账） |
+| 新增行禁用模式 | `git show 6c6d6700 -- src/` 新增行 0 处 bare unwrap/expect/panic/unreachable/SystemTime/Date::now/.round() | PASS |
+| 基线 JS / fixtures 稳定性 | `git diff 093732b3..6c6d6700 -- src/` = 0；`git diff 3f381382..6c6d6700 -- rust/fixtures/analysis/point-type scripts/rust-parity/m3-point-type-*` = 0（fixtures 原样保留，含原始 surrogate oracle） | PASS |
+
+### 7.2 B-1（孤立 surrogate）闭合核对
+
+| 核对点 | 实测 | 结论 |
+|---|---|---|
+| 不再整文件静默 sanitize | `point_type_routing_fixtures_parity.rs` 删除旧 `sanitize_lone_surrogates` 全文件改写；新 `load_fixture` 仅对 `classify_sell_override.json::expect.epo_emoji_utf16` 切片提取原始 `\ud83d`/`\ude00` 为 sentinel，并断言其余内容未动（`assert_eq!(def["expect"]["epo_emoji_utf16"], sentinel shape)`） | 闭合 |
+| 原始 oracle 显式断言 | `raw_emoji_oracle` 要求原始文件该 expect 恰含一次 `\ud83d` 与一次 `\ude00`，否则 panic；fixture 原文件未改（`classify_sell_override.json:1806-1809` 仍为 `"\ud83d"/"\ude00"`） | 闭合 |
+| Rust 输出显式断言 + 独立分类计数 | `epo_emoji_utf16` 不进 compared/`jsOnly` 计数：单独断言 Rust `run_op` 输出 `{"0":"\uFFFD","1":"\uFFFD"}`，`accepted_divergence += 1`，并计入总账（843+19+1+253=1116）；非静默 pass 冒充 | 闭合 |
+| Spec / divergence 接受 | spec r4 §2.4 B7 / §6.1 Q8 / §6.3 明确非 BMP 字符按 `DIV-M3-002` 接受 U+FFFD 有损替换；`divergence.json` `DIV-M3-002` = `accepted-lead (2026-12-24 QA B-1)`；不再与 §2.4 “精确实现 / 不标 jsOnly” 冲突 | 闭合 |
+| 其余 843 ops | 与初验相同 oracle/fixtures/JS；初验独立重放 1116/1116 的结论对未变部分继续成立（fixtures/JS diff=0） | PASS |
+
+### 7.3 非阻塞修复核
+
+| 项 | 实测证据 | 结论 |
+|---|---|---|
+| R-1 embedded active 真实校验 | `parse_point_types_registry(text) -> Result<Vec<PointTypeEntry>, String>`：校验顶层数组/条目对象/id 字符串/label 字符串/policy 对象；每条 `active_raw: Some(active_val)`（原值保留）、非字符串 condition 保留 `condition_raw`；`parse_registry()` 对 Err 写 `[fatal] {msg}` 到 stderr 并 `std::process::abort()`（无 panic/expect，无静默空注册表）；生产 29 条 `active_raw` 均 `Some(JsVal::Bool(_))`（新测试断言）；sell_point_types 7 条 `active_raw: Some(JsVal::Bool(true))`；测试：坏 JSON/非数组/缺字段均 Err，`active:"yes"` 经 `assert_point_types_valid_for` 命中 `[pointType] 类型 downtrend_recovery_reentry 缺 active 布尔字段（2026-11-25 起必填）`，基线 roundtrip 29 条 assert Ok | 闭合 |
+| R-2 未知臂码无害 | 新增 `KNOWN_GATE_ARM_SUBCODES: [&str; 120]` + `is_known_gate_arm_code`；独立脚本核对 Rust 120 项与 fixture `gate_arm_codes.uniqueSubcodes` **集合与顺序完全一致（0 missing/0 extra）**，3 个 INERT 名均不在已知集合；`fp_arm_blocks_code` 改为 `!is_known_gate_arm_code(code) => false`；新测试锁 armed/additive 下 `"zzz_unknown"` 恒 false、3 INERT false、120 已知/3 regular true | 闭合 |
+| R-4 `resolve_strategy_pack_strict` | `pack.rs` 新增并从 `strategy::mod`/`lib.rs` 导出；仅当 `cfg_in.strategyId` truthy ∧ `deps.pack_row` 存在 ∧ `deps.pack_error.is_none()` 时先对 `row.definition.prop("modules")` 调 `assert_gate0_jev_modules_allowed`，Err 直接返回，再委托原 `resolve_strategy_pack`（纯函数本身不调 Gate 0、不改签名/行为，T2 测试仍全绿）；新测试覆盖合法 v1 包 pure==strict、v1 模块 + 后段卖腿 debounce 错误时 gate 先返回（不含 `sellDebounce`）、有效包 v1 模块 pure Ok / strict Gate 0 Err、无 strategyId / pack 缺失 / pack 读取错误委托 pure 且报错一致 | 闭合（engine/backtest 入口接线仍归 M2/M5） |
+
+### 7.4 剩余非阻塞项（不阻塞 PASS）
+
+1. **specSha / recorder `--check` 仍漂移**：在 `6c6d6700` 全树快照运行 `record-m3-point-type-fixtures.cjs --check` 仍 exit 1（16 files+index MISMATCH）；因 fixtures/JS 相对 `3f381382` diff=0，唯一变化是 spec r4 sha `daa2b6f4…` ≠ fixture/index 记录的 `ba4dd47b…`（每文件 header 与 index 内嵌 specSha）。若门禁要求 `--check` 可复现，需重录（会改 specSha 字段）或把 specSha 与 oracle 解耦；当前不影响行为对拍，记录为 R-6 遗留。
+2. **spec/divergence 措辞 vs fixture 元数据**：spec r4/divergence 写“fixture `epo_emoji_utf16` 标 `jsOnly:true`/接受差异”，实际 fixture 文件未改：`classify_sell_override.json` 与 `index.json` 的 `jsOnlyExpectIds` 仍为 14 项、不含 `epo_emoji_utf16`；实现改为 parity 测试显式 `acceptedDIV-M3-002=1` 独立计数（与协调者给定总账一致）。建议把 spec/divergence 措辞改为“显式 accepted 项（独立计数 acceptedDIV=1，不改 fixture jsOnlyExpectIds）”，避免读者误以为 fixture 元数据已改。
+3. **KNOWN_GATE_ARM_SUBCODES 防漂移**：当前集合/顺序与 fixture `uniqueSubcodes` 完全一致（QA 脚本验证），但 Rust 测试只断言 len=120/已知/regular/非 inert，未直接与 fixture `gate_arm_codes.uniqueSubcodes` 比较；若保留该冻结表到 analysis 切片落地，建议补一行 fixture 等价断言（或 analysis 切片以单一源替换）。
+4. **R-3 analysis 片 253 ops**：仍为 `analysis.factor-gates` 切片归属（`armed_regular_arm_block.json` 83/83 与 `gate_activation_matrix.json` 170/206 等）；strategy 侧仍以纯模型测试覆盖 B5，真实 `evaluateFactorPreBuy` armed/additive 探针待 factor-checks 片验收并核对完整性三条。
+5. **R-5/R-7/R-8 遗留不变**：ledger / active-surface / `richer-analysis → richer-strategy` Cargo 边同步仍待 Lead/PM；`assert_leg_point_type_bindings` 对 truthy 非数组、`classify_sell_point_type` 对非字符串 `note_raw` 的注入边界、`sell_point_type_condition_text` 不抛版本对 Error 折 None 均为非生产/注入边角；既有 crate 旧文件 17 处 bare unwrap/expect 非本次引入（本次新增 0）。
+
+### 7.5 最终结论
+
+**PASS** —— 初验唯一阻塞 B-1 经 spec r4 + `DIV-M3-002`（accepted-lead）+ parity 测试显式 raw-oracle/U+FFFD 断言闭合，不再静默改写 oracle，计数 `843 compared + 19 jsOnly + 1 acceptedDIV + 253 analysis = 1116` 全有账；`richer-strategy` 103/103、workspace 413 passed/1 ignored、0 failed、0 warning（strategy），R-1/R-2/R-4 非阻塞修复核通过。剩余均为非阻塞文档/流程/切片边界遗留（§7.4）。
