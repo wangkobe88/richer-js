@@ -456,4 +456,36 @@ fn external_production_sources_have_no_forbidden_constructs() {
         }
     }
     let _ = &mut dir;
+
+}
+
+#[test]
+fn external_nonblocking_edge_contracts() {
+    use richer_collector::external_market::external_market_watcher::mask_url;
+    use richer_collector::external_market::swap_decoder::{
+        parse_block_number_value, parse_log_index_value,
+    };
+    // N6: JS regex /\/ws\/[^/?]+/ requires >=1 char after /ws/.
+    assert_eq!(mask_url("wss://rpc.ankr.com/bsc/ws/"), "wss://rpc.ankr.com/bsc/ws/");
+    assert_eq!(mask_url("wss://rpc.ankr.com/bsc/ws/?x=1"), "wss://rpc.ankr.com/bsc/ws/?x=1");
+    assert_eq!(mask_url("wss://rpc.ankr.com/bsc/ws/key"), "wss://rpc.ankr.com/bsc/ws/***");
+    assert_eq!(mask_url("wss://rpc.ankr.com/bsc/ws/key?x=1"), "wss://rpc.ankr.com/bsc/ws/***?x=1");
+    assert_eq!(mask_url("wss://rpc.ankr.com/ws//ws/abc"), "wss://rpc.ankr.com/ws//ws/***");
+    // N5: missing key vs explicit null error text.
+    assert_eq!(
+        parse_block_number_value(&json!({})).unwrap_err(),
+        "blockNumber 非法: undefined"
+    );
+    assert_eq!(
+        parse_block_number_value(&json!({"blockNumber": null})).unwrap_err(),
+        "blockNumber 非法: null"
+    );
+    assert_eq!(
+        parse_log_index_value(&json!({})).unwrap_err(),
+        "logIndex 非法: undefined"
+    );
+    assert_eq!(
+        parse_log_index_value(&json!({"logIndex": null})).unwrap_err(),
+        "logIndex 非法: null"
+    );
 }

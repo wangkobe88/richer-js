@@ -37,7 +37,7 @@ const BASELINE_COMMIT = H.BASELINE_COMMIT;
 const BASELINE_COMMIT_SHORT = H.BASELINE_COMMIT_SHORT;
 const GENERATED_BY = 'scripts/rust-parity/record-m4-external-fixtures.cjs';
 const SPEC_SHA256 = sha256(fs.readFileSync(SPEC_ABS, 'utf8'));
-const SPEC_SHA_ASSERT = '104efc8e2d3b66288fcd8b1c0fcfc2f5bc9a1e91202296e044276aebf4b591cf';
+const SPEC_SHA_ASSERT = 'c8e653cd2e4c95f5abb99dafa3a21577f9a525c0973811c547fbe29a3e225ecc';
 const QA_PASS_SPEC_SHA256 = '04214cd5a3ec4723825b8655a1b77e675b8d056d05c984fb1eaca042cbd3b94b';
 if (SPEC_SHA256 !== SPEC_SHA_ASSERT) {
     throw new Error(`spec sha256 不是已核对版本：${SPEC_SHA256}（期望 ${SPEC_SHA_ASSERT}）`);
@@ -679,6 +679,7 @@ async function buildTrailingExitCases() {
     cases.push(await E('ete.peak_null', { peakPriceBnb: null }, '1', { drawdownPct: 25, nowMs: 3 }, 'peak=null 视为无峰 → 分支 A'));
     cases.push(await E('ete.peak_number_input', { peakPriceBnb: 100 }, '99', { drawdownPct: 25, nowMs: 3 }, 'state.peakPriceBnb 为 number 100 → new D20(100) 正常'));
     cases.push(await E('ete.peak_decimal60_input', { peakPriceBnb: new D60('0.33333333333333333333') }, '0.25', { drawdownPct: 25, nowMs: 3 }, 'peak 为 D60 跨精度构造 D20 保留全部位数；tie → shouldSell=false'));
+    cases.push(await E('ete.peak_decimal60_full_digits_reconstruct_d20', { peakPriceBnb: new D60('0.6378773463318433359352635126916864') }, '0.4784080097488825019514476345187648', { drawdownPct: 25, nowMs: 7 }, 'B3: D60 峰值经 new Decimal(D60) 重建为 D20（保留全位数字、算术按 20 位）→ raw 24.999999999999999999，shouldSell=false、不写 triggeredAt'));
     cases.push(await E('ete.peak_price_tie_20', { peakPriceBnb: '0.33333333333333333333' }, '0.25', { drawdownPct: 25, nowMs: 3 }, 'tie 例（spec 必含）：raw Decimal 24.999999999999999999 → shouldSell=false，但 toNumber 的 drawdownPct=25'));
     cases.push(await E('ete.drawdown_toNumber_3_to_2', { peakPriceBnb: '3' }, '2', { drawdownPct: 25, nowMs: 3 }, 'toNumber 正确舍入：33.333333333333336'));
     cases.push(await E('ete.drawdown_120_to_110', { peakPriceBnb: '120' }, '110', { drawdownPct: 25, nowMs: 3 }, 'drawdownPct=8.333333333333334（实测；测试标题旧值 8.333333333333332 已按实测修正）'));
@@ -1241,6 +1242,31 @@ async function buildPoolDiscoveryCases() {
         tokenAddress: TOKEN,
         options: { bnbUsdStr: '400', decimalsCacheSeed: { [TOKEN]: 18, [WBNB]: 18 } }, nowMs,
     }, 'decimalsCache 种子命中：TOKEN/WBNB decimals 均不调 RPC'));
+    const emptyCacheResp = [
+        rGetPair(TOKEN, WBNB, PAIR),
+        ...rPair(PAIR, { token0: TOKEN, token1: WBNB, reserve0: 1000n * E18, reserve1: 100n * E18 }),
+        rDec(TOKEN, 18), rDec(WBNB, 18), rSym(TOKEN, 'TOK'),
+    ];
+    cases.push(await poolCase('pool.discoverMainPool_decimalsCache_empty_shared', 'discoverMainPool', 'pool.discoverMainPool', {
+        providerScript: mkScript(emptyCacheResp),
+        tokenAddress: TOKEN,
+        options: { bnbUsdStr: '400', decimalsCacheSeed: {} }, nowMs,
+    }, 'B4: 空 caller decimalsCache 共享写入（token 初始读 TOKEN→18 后候选 token0 命中）→ decimals@TOKEN 1 次、总 decimals 2 次'));
+    const emptyQuoteResp = [
+        rGetPair(TOKEN, WBNB, PAIR),
+        ...rPair(PAIR, { token0: TOKEN, token1: WBNB, reserve0: 1000n * E18, reserve1: 100n * E18 }),
+        rDec(TOKEN, 18), rDec(WBNB, 18), rSym(TOKEN, 'TOK'),
+        rGetPair(TOKEN, QUOTE, PAIR2),
+        ...rPair(PAIR2, { token0: TOKEN, token1: QUOTE, reserve0: 2000n * E18, reserve1: 1000n * E18 }),
+        rDec(QUOTE, 18),
+        rGetPair(QUOTE, WBNB, PAIRQ),
+        ...rPair(PAIRQ, { token0: QUOTE, token1: WBNB, reserve0: 1000n * E18, reserve1: 500n * E18 }),
+    ];
+    cases.push(await poolCase('pool.discoverMainPool_quoteRates_empty_shared', 'discoverMainPool', 'pool.discoverMainPool', {
+        providerScript: mkScript(emptyQuoteResp),
+        tokenAddress: TOKEN,
+        options: { bnbUsdStr: '400', extraQuotes: [QUOTE], decimalsCacheSeed: {}, quoteRatesSeed: {} }, nowMs,
+    }, 'B4: 空 caller quoteRates 共享写入（解析 QUOTE/WBNB 后回写 caller Map，跨候选/跨币复用）'));
     cases.push(await poolCase('pool.discoverMainPool_read_error_reserves_revert', 'discoverMainPool', 'pool.discoverMainPool',
         discBaseInput(mkScript(baseV2Resp({ reservesError: { name: 'Error', message: 'reserves reverted' } }))),
         '候选读状态异常 → cand.error + read_error（poolMeta 未写）'));
@@ -2973,7 +2999,7 @@ function buildFileObject(meta, cases, extra = {}) {
         spec: SPEC_REL,
         specSha256: SPEC_SHA256,
         specQaPassSha256: QA_PASS_SPEC_SHA256,
-        specNote: 'r3 QA PASS sha=04214cd5…；O-15 依赖裁定 commit 82e51811 仅更新 §8.4 item3（Decimal 方案A/自研 U256/adapter-only 依赖），$jsDecimal 协议与 fixture 内容不变 → 当前 HEAD sha=104efc8e…',
+        specNote: 'r4 当前 spec sha=c8e653cd…（r3 QA PASS sha=04214cd5…）；r4 修订仅依赖口径/路径/§14 文档，$jsDecimal 协议与 fixture 语义不变；已补 QA B3/B4 反例（Decimal60 峰值重建 D20、discoverMainPool 空 caller 缓存共享）',
         sourceSha256: SOURCE_SHA256,
         sources: Object.keys(SOURCE_SHA256).map((p) => ({ path: p, sha256: SOURCE_SHA256[p] })),
         harness: meta.harness,
@@ -3447,7 +3473,7 @@ function buildIndex(results, sampleBuilt, largeManifest, largeBuilt) {
         spec: SPEC_REL,
         specSha256: SPEC_SHA256,
         specQaPassSha256: QA_PASS_SPEC_SHA256,
-        specNote: 'r3 QA PASS sha=04214cd5…；O-15 依赖裁定 commit 82e51811 仅更新 §8.4 item3（方案A 自研 Decimal{20|60}/自研 U256/adapter-only 依赖），$jsDecimal 协议与所有 fixture 内容不变 → 录制时 spec sha=104efc8e…。',
+        specNote: 'r4 当前 spec sha=c8e653cd…（r3 QA PASS sha=04214cd5…）；r4 修订仅依赖口径/路径/§14 文档，$jsDecimal 协议与 fixture 语义不变；已补 QA B3/B4 反例。',
         clockPolicy: 'fake',
         clock: { frozenNowMs: H.DEFAULT_START_MS, frozenNowIso: new Date(H.DEFAULT_START_MS).toISOString(), tz: 'UTC' },
         sourceSha256: SOURCE_SHA256,

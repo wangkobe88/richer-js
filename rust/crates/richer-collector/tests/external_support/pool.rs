@@ -929,9 +929,9 @@ pub fn run_pool_op(op: &str, input: &Value) -> Result<Value, String> {
             let mut quote_decimals = QuoteDecimalsCache::new();
             let result = if op == "pool.discoverMainPool" {
                 let token = input.get("tokenAddress").and_then(|v| v.as_str()).unwrap_or("");
-                discover_main_pool(&provider, chain, token, &opts, &mut quote_decimals, now_sec)?
+                discover_main_pool(&provider, chain, token, &mut opts, &mut quote_decimals, now_sec)?
             } else {
-                discover_native_rate(&provider, chain, &opts, &mut quote_decimals, now_sec)?
+                discover_native_rate(&provider, chain, &mut opts, &mut quote_decimals, now_sec)?
             };
             let calls = provider.calls();
             let full = input.get("fullCalls").and_then(|v| v.as_bool()).unwrap_or(false);

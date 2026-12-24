@@ -80,6 +80,7 @@ impl WatcherWsClient for FakeWatcherClient {
 #[derive(Clone)]
 struct FakeLogger {
     state: Rc<RefCell<Vec<Value>>>,
+    throw_levels: Vec<String>,
 }
 impl WatcherLogger for FakeLogger {
     fn log(&mut self, level: &str, experiment_id: &str, module: &str, message: &str) {
@@ -87,6 +88,9 @@ impl WatcherLogger for FakeLogger {
             "level": level,
             "args": [experiment_id, module, message],
         }));
+        if self.throw_levels.iter().any(|l| l == level) {
+            panic!("logger({level}) boom");
+        }
     }
 }
 
@@ -383,8 +387,15 @@ pub fn run_watcher_scenario(input: &Value) -> Result<Value, String> {
         state: client_state.clone(),
     };
     let logs = Rc::new(RefCell::new(Vec::<Value>::new()));
+    let throw_levels: Vec<String> = input
+        .get("logger")
+        .and_then(|l| l.get("throwLevels"))
+        .and_then(|v| v.as_array())
+        .map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect())
+        .unwrap_or_default();
     let fake_logger = FakeLogger {
         state: logs.clone(),
+        throw_levels,
     };
     let prices = Rc::new(RefCell::new(Vec::<PriceEvent>::new()));
     let prices_clone = prices.clone();

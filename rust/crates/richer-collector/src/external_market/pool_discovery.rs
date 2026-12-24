@@ -838,20 +838,36 @@ pub fn discover_main_pool<P: EvmRpc + ?Sized>(
     provider: &P,
     chain: &ChainConfig,
     token_address: &str,
-    o: &DiscoverOptions,
+    o: &mut DiscoverOptions,
     quote_decimals: &mut QuoteDecimalsCache,
     now_sec: i64,
 ) -> Result<DiscoveryResult, String> {
     let token_address_lc = lc(token_address);
-    // JS initial token.decimals passes o.decimalsCache (may be undefined -> no
-    // cache write), while ctx.decimalsCache is o.decimalsCache || new Map().
-    let mut initial_cache_opt = o.decimals_cache.clone();
-    let decimals = read_decimals_opt(
+    // JS semantics (§2.3.4): o.decimalsCache / o.quoteRates are the caller's
+    // Maps when supplied and must be mutated in place (token decimals write,
+    // candidate cache hits, cross-token quote-rate reuse). When absent a fresh
+    // internal Map is used and not exposed back.
+    let had_decimals_cache = o.decimals_cache.is_some();
+    let mut ctx_decimals = o.decimals_cache.take().unwrap_or_default();
+    let initial_cache = if had_decimals_cache {
+        Some(&mut ctx_decimals)
+    } else {
+        None
+    };
+    let decimals = match read_decimals_opt(
         provider,
         &token_address_lc,
-        initial_cache_opt.as_mut(),
+        initial_cache,
         BlockTag::Latest,
-    )?;
+    ) {
+        Ok(v) => v,
+        Err(e) => {
+            if had_decimals_cache {
+                o.decimals_cache = Some(ctx_decimals);
+            }
+            return Err(e.message);
+        }
+    };
     let symbol = read_token_symbol(provider, &token_address_lc);
     let token = TokenInfoOut {
         address: token_address_lc.clone(),
@@ -859,8 +875,8 @@ pub fn discover_main_pool<P: EvmRpc + ?Sized>(
         symbol,
     };
 
-    let mut ctx_decimals = o.decimals_cache.clone().unwrap_or_default();
-    let mut ctx_quote_rates = o.quote_rates.clone().unwrap_or_default();
+    let had_quote_rates = o.quote_rates.is_some();
+    let mut ctx_quote_rates = o.quote_rates.take().unwrap_or_default();
     let mut ctx = EvalCtx {
         decimals_cache: &mut ctx_decimals,
         quote_rates: &mut ctx_quote_rates,
@@ -873,15 +889,36 @@ pub fn discover_main_pool<P: EvmRpc + ?Sized>(
         covered_address: o.covered_pool_address.as_deref().map(lc),
         now_sec,
     };
-    let mut candidates = enumerate_candidates(
+    let mut candidates = match enumerate_candidates(
         provider,
         chain,
         &token.address,
         o.is_native,
         o.extra_quotes.as_deref(),
-    )?;
+    ) {
+        Ok(v) => v,
+        Err(e) => {
+            // Borrow of ctx ends here; restore caller Maps before returning.
+            drop(ctx);
+            if had_decimals_cache {
+                o.decimals_cache = Some(ctx_decimals);
+            }
+            if had_quote_rates {
+                o.quote_rates = Some(ctx_quote_rates);
+            }
+            return Err(e);
+        }
+    };
     for cand in candidates.iter_mut() {
         evaluate_candidate(provider, chain, cand, &token.address, &mut ctx);
+    }
+    // Release ctx borrows before moving caches back to caller options.
+    drop(ctx);
+    if had_decimals_cache {
+        o.decimals_cache = Some(ctx_decimals);
+    }
+    if had_quote_rates {
+        o.quote_rates = Some(ctx_quote_rates);
     }
     candidates.sort_by(|a, b| {
         let av = a.tvl_bnb.as_ref().map(|d| d.to_number()).unwrap_or(-1.0);
@@ -915,14 +952,21 @@ pub fn discover_main_pool<P: EvmRpc + ?Sized>(
 pub fn discover_native_rate<P: EvmRpc + ?Sized>(
     provider: &P,
     chain: &ChainConfig,
-    o: &DiscoverOptions,
+    o: &mut DiscoverOptions,
     quote_decimals: &mut QuoteDecimalsCache,
     now_sec: i64,
 ) -> Result<DiscoveryResult, String> {
-    let mut opts = o.clone();
-    opts.is_native = true;
-    opts.bnb_usd = None;
-    let r = discover_main_pool(provider, chain, chain.wbnb, &opts, quote_decimals, now_sec)?;
+    // JS: discoverMainPool(provider, chain, chain.wbnb, { ...o, isNative: true, bnbUsd: null })
+    // Spread creates a new options object but keeps the same caller Maps, so
+    // cache writes must propagate back to `o`.
+    let saved_is_native = o.is_native;
+    let saved_bnb_usd = o.bnb_usd.clone();
+    o.is_native = true;
+    o.bnb_usd = None;
+    let r = discover_main_pool(provider, chain, chain.wbnb, o, quote_decimals, now_sec);
+    o.is_native = saved_is_native;
+    o.bnb_usd = saved_bnb_usd;
+    let r = r?;
     if r.chosen.is_none() {
         let reason = r.uncovered_reason.clone().unwrap_or_default();
         return Err(format!(
@@ -937,8 +981,8 @@ pub fn discover_native_rate<P: EvmRpc + ?Sized>(
 pub struct TimedJsonRpcProviderConfig {
     pub http_url: String,
     pub chain_id: u64,
-    pub timeout_ms: u64,
-    pub conn_timeout_ms: u64,
+    pub timeout_ms: f64,
+    pub conn_timeout_ms: f64,
     pub batch_max_count: u32,
     pub static_network: bool,
     pub ctor_name: &'static str,
@@ -950,11 +994,8 @@ pub fn create_provider(
     chain: &ChainConfig,
     opts_fetch_timeout_ms: Option<f64>,
 ) -> TimedJsonRpcProviderConfig {
-    let timeout_val = match opts_fetch_timeout_ms {
-        Some(v) if v.is_finite() && v > 0.0 => v as u64,
-        Some(_) => 0,
-        None => 8000,
-    };
+    // JS opts.fetchTimeoutMs ?? 8000 (preserve 0 / negative / fractional values).
+    let timeout_val = opts_fetch_timeout_ms.unwrap_or(8000.0);
     TimedJsonRpcProviderConfig {
         http_url: http_url.to_string(),
         chain_id: chain.chain_id,

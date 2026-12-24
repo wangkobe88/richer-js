@@ -202,6 +202,31 @@ fn js_truthy(v: &Value) -> bool {
     }
 }
 
+/// JS `url.replace(/\/ws\/[^/?]+/, '/ws/***')`: requires at least one
+/// character after `/ws/` that is neither `/` nor `?`; otherwise unchanged.
+pub(crate) fn mask_ws_url(url: &str) -> String {
+    let bytes = url.as_bytes();
+    let mut search_from = 0usize;
+    while let Some(rel) = url[search_from..].find("/ws/") {
+        let pos = search_from + rel;
+        let start = pos + 4;
+        if start < bytes.len() && bytes[start] != b'/' && bytes[start] != b'?' {
+            let rest = &url[start..];
+            let end = rest.find(|c| c == '/' || c == '?').unwrap_or(rest.len());
+            let mut out = String::new();
+            out.push_str(&url[..pos]);
+            out.push_str("/ws/***");
+            out.push_str(&rest[end..]);
+            return out;
+        }
+        search_from = start;
+        if search_from >= url.len() {
+            break;
+        }
+    }
+    url.to_string()
+}
+
 fn sub_id_key(v: &Value) -> String {
     match v {
         Value::String(s) => format!("s:{s}"),
@@ -262,19 +287,7 @@ impl AnkrWsClient {
     }
 
     pub fn masked_url(&self) -> String {
-        let url = &self.config.url;
-        if let Some(pos) = url.find("/ws/") {
-            let start = pos + 4;
-            let rest = &url[start..];
-            let end = rest.find(|c| c == '/' || c == '?').unwrap_or(rest.len());
-            let mut out = String::new();
-            out.push_str(&url[..pos]);
-            out.push_str("/ws/***");
-            out.push_str(&rest[end..]);
-            out
-        } else {
-            url.clone()
-        }
+        mask_ws_url(&self.config.url)
     }
 
     fn emit(&mut self, ev: ClientEvent) {

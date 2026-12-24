@@ -111,13 +111,12 @@ fn state_peak_decimal(peak: &Value) -> Result<Option<Decimal>, String> {
         Value::Object(m) => {
             if let Some(spec) = m.get("$jsDecimal") {
                 if let Some(str_val) = spec.get("str").and_then(|x| x.as_str()) {
-                    let prec = spec.get("precision").and_then(|x| x.as_u64()).unwrap_or(20);
-                    let sp = if prec == 60 {
-                        richer_core::decimal::DECIMAL60
-                    } else {
-                        DECIMAL20
-                    };
-                    return Decimal::from_str_with(sp, str_val)
+                    // JS `new Decimal(prevPeak)` constructs a default precision-20
+                    // Decimal from the input value: it preserves every input digit
+                    // but subsequent arithmetic uses precision 20 even if the
+                    // fixture marker was recorded from a Decimal60 instance.
+                    let _ = spec.get("precision");
+                    return Decimal::from_str_with(DECIMAL20, str_val)
                         .map(Some)
                         .map_err(|e| e.to_string());
                 }

@@ -128,14 +128,7 @@ pub struct WatcherInitInfo {
 }
 
 pub fn mask_url(url: &str) -> String {
-    if let Some(pos) = url.find("/ws/") {
-        let start = pos + 4;
-        let rest = &url[start..];
-        let end = rest.find(|c| c == '/' || c == '?').unwrap_or(rest.len());
-        format!("{}/ws/***{}", &url[..pos], &rest[end..])
-    } else {
-        url.to_string()
-    }
+    super::ankr_ws_client::mask_ws_url(url)
 }
 
 impl WatcherInitInfo {
@@ -400,7 +393,13 @@ impl ExternalMarketWatcher {
 
     fn log(&mut self, level: &str, msg: &str) {
         let exp = self.experiment_id.clone();
-        self.logger.log(level, &exp, "ExternalMarket", msg);
+        // JS `_log` wraps logger invocation in try/catch: logger failure must
+        // never break quote processing. In Rust a panicking logger is the
+        // closest analogue, so contain it here.
+        let logger = &mut self.logger;
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            logger.log(level, &exp, "ExternalMarket", msg);
+        }));
     }
 
     pub fn started(&self) -> bool {
@@ -945,17 +944,16 @@ impl ExternalMarketWatcher {
     /// Process one notification. Returns `Some(deferred_index)` when the quote
     /// rate await is suspended on a deferred promise (EOQ-5), else `None`.
     pub fn on_client_notification(&mut self, name: &str, log: &Value) -> Option<usize> {
-        let address_val = log.get("address");
-        let address = match address_val {
-            Some(v) if !matches!(v, Value::Null) => {
-                let s = js_string_value(v);
-                if s.is_empty() {
-                    return None;
-                }
-                s
-            }
+        // JS: `if (!log || !log.address) return;` — JS truthiness (0/false/
+        // empty string/null/undefined/NaN early-return without touching stats).
+        if !crate::types::truthy(Some(log)) {
+            return None;
+        }
+        let address_val = match log.get("address") {
+            Some(v) if crate::types::truthy(Some(v)) => v,
             _ => return None,
         };
+        let address = js_string_value(address_val);
         let pair_from_name = name.strip_prefix("pool:").map(|s| s.to_string());
         let addr_lc = lc(&address);
         let token = self.pair_to_token.get(&addr_lc).cloned();

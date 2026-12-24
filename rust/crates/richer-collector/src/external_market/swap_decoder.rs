@@ -211,13 +211,17 @@ fn parse_number_field(value: &Value, name: &str) -> Result<i64, String> {
 }
 
 pub fn parse_block_number_value(log: &Value) -> Result<i64, String> {
-    let v = log.get("blockNumber").cloned().unwrap_or(Value::Null);
-    parse_number_field(&v, "blockNumber")
+    match log.get("blockNumber") {
+        Some(v) => parse_number_field(v, "blockNumber"),
+        None => Err("blockNumber 非法: undefined".to_string()),
+    }
 }
 
 pub fn parse_log_index_value(log: &Value) -> Result<i64, String> {
-    let v = log.get("logIndex").cloned().unwrap_or(Value::Null);
-    parse_number_field(&v, "logIndex")
+    match log.get("logIndex") {
+        Some(v) => parse_number_field(v, "logIndex"),
+        None => Err("logIndex 非法: undefined".to_string()),
+    }
 }
 
 /// Low-level variant used by tests / direct callers with raw field values.

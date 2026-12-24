@@ -77,7 +77,7 @@ fn swap_decoder_fixture_parity() {
 fn trailing_exit_fixture_parity() {
     let fixture = load_fixture("external-trailing-exit.json");
     let cases = fixture.get("cases").and_then(|v| v.as_array()).cloned().unwrap_or_default();
-    assert_eq!(cases.len(), 90);
+    assert_eq!(cases.len(), 91);
     for case in cases {
         let id = case.get("id").and_then(|v| v.as_str()).unwrap_or("");
         let op = case.get("op").and_then(|v| v.as_str()).unwrap_or("");
@@ -139,4 +139,35 @@ fn t322_replay_fixture_parity() {
         "priceBnbStr": price_bnb.to_string(),
     }));
     assert_fixture_case(case, actual, "t322");
+}
+
+#[test]
+fn trailing_exit_decimal60_peak_reconstructed_as_d20() {
+    use richer_collector::external_trailing_exit::{
+        evaluate_external_trailing_exit, DrawdownInput, PriceInput,
+    };
+    // QA B3 counterexample: a Decimal60 peak with >20 significant digits is
+    // passed as `new Decimal(prev.peakPriceBnb)` in JS, yielding a precision-20
+    // instance that keeps all input digits; arithmetic then rounds at 20 digits.
+    let mut state = serde_json::Map::new();
+    state.insert(
+        "peakPriceBnb".to_string(),
+        json!({"$jsDecimal": {
+            "str": "0.6378773463318433359352635126916864",
+            "precision": 60
+        }}),
+    );
+    let r = evaluate_external_trailing_exit(
+        Some(&state),
+        PriceInput::Str("0.4784080097488825019514476345187648"),
+        DrawdownInput::Num(25.0),
+        Some(json!(7)),
+    )
+    .unwrap();
+    assert!(!r.should_sell, "D60 peak must reconstruct as D20 -> raw 24.999999999999999999 < 25");
+    assert!(!r.state.contains_key("triggeredAt"));
+    assert_eq!(r.drawdown_pct, 25.0);
+    assert_eq!(r.state.get("drawdownPct").and_then(|v| v.as_f64()), Some(25.0));
+    assert_eq!(r.state.get("peakPriceBnb").and_then(|v| v.as_str()), Some("0.6378773463318433359352635126916864"));
+    assert_eq!(r.state.get("lastPriceBnb").and_then(|v| v.as_str()), Some("0.4784080097488825019514476345187648"));
 }
