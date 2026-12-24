@@ -73,8 +73,8 @@ const triple = (r, id) => { const g = rowOf(r, id); return [g.hit, g.activated, 
 // ─────────── A. 注册表 ───────────
 console.log('A. 注册表');
 check('A1 PT322 / FP178 / SPT8；类型数 27；HHR(22)→epr_absorption(23)→EPR(24)→void(25)→normal(26)', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT327');
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP179');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT328');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
     assert.strictEqual(R.POINT_TYPES.length, 28);
     const ids = R.POINT_TYPES.map((t) => t.id);
@@ -266,7 +266,7 @@ check('C4 注册全链：GATE_ARM_CODES 首键=wallets / 次键=peak / 三位=fa
     assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[6], ARM_FALL);
     assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(0, 7), ['organic_max_block_buy_wallets_low', 'hhr_price_vs_mean180_low', 'hmct_holders_ex_dust_low', 'organic_dev_selfbuy_high', ARM_WALLETS, ARM_PEAK, ARM_FALL]);
     assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 111);
-    assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 109);
+    assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 113);
     assert.strictEqual(FP.factorGateCategory(ARM_WALLETS), 'participation');
     assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM_WALLETS], 'participation');
     assert.strictEqual(FP.factorGateCategory(ARM_PEAK), 'entry');
@@ -276,7 +276,7 @@ check('C4 注册全链：GATE_ARM_CODES 首键=wallets / 次键=peak / 三位=fa
 });
 check('C5 门行形状：107 行；id/label/value(string)/line/hit；未传 trendFactors hit=false value 占位', () => {
     const r = FP.evaluateFactorPreBuy(cleanSnap());
-    assert.strictEqual(r.gates.length, 111);
+    assert.strictEqual(r.gates.length, 115);
     const gw = rowOf(r, ARM_WALLETS);
     assert.strictEqual(typeof gw.value, 'string');
     assert.strictEqual(typeof gw.line, 'string');
@@ -321,7 +321,7 @@ check('C6 信号页类别镜像与后端逐键一致（含三臂）', () => {
 });
 check('C7 源码接线锁：版本行 / 常量 / 臂函数 / evalArm / onlyHits push / buildFactorGates 门行 / 导出 / router policy 追加', () => {
     const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP179';"));
+    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP180';"));
     assert.ok(fp.includes('const EPR_ABS_MAX_BLOCK_BUY_WALLETS_MAX = 6;'));
     assert.ok(fp.includes('function armEprAbsMaxBlockBuyWalletsLow(tf)'));
     assert.ok(fp.includes('const EPR_ABS_MCAP_FROM_PEAK_HIGH_MIN_PCT = 40;'));
@@ -335,7 +335,7 @@ check('C7 源码接线锁：版本行 / 常量 / 臂函数 / evalArm / onlyHits 
     assert.ok(fp.includes('EPR_ABS_MAX_BLOCK_BUY_WALLETS_MAX, armEprAbsMaxBlockBuyWalletsLow,'));
     assert.ok(fp.includes('EPR_ABS_MCAP_FROM_PEAK_HIGH_MIN_PCT, armEprAbsMcapFromPeakHigh,'));
     const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-    assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT327';"));
+    assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT328';"));
     assert.ok(rsrc.includes(`factorCheckArmActivate: ['${ARM_FALL}', '${ARM_WALLETS}', '${ARM_PEAK}'],`));
 });
 
@@ -528,7 +528,7 @@ check('G2 模板版本：experiment_token_returns.html ?v=6.25（短名未变）
     const h2 = fs.readFileSync(path.join(ROOT, 'src', 'web', 'templates', 'experiment_signals.html'), 'utf8');
     assert.ok(h1.includes('experiment_token_returns.js?v=6.26'));
     assert.ok(!h1.includes('experiment_token_returns.js?v=6.24'));
-    assert.ok(h2.includes('experiment_signals.js?v=528'));
+    assert.ok(h2.includes('experiment_signals.js?v=529'));
     assert.ok(!h2.includes('experiment_signals.js?v=523'));
 });
 

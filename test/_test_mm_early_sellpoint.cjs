@@ -61,8 +61,8 @@ const BLOCK = typeOf(BLOCK_ID);
 // ─────────── A. 注册表 ───────────
 console.log('A. 注册表');
 check('A1 PT322 / FP178 / SPT8；类型数 26；MM early research 后 / confirm 前（index17；confirm18；normal25）', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT327');
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP179');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT328');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
     assert.strictEqual(R.POINT_TYPES.length, 28);
     const ids = R.POINT_TYPES.map((t) => t.id);
@@ -188,7 +188,7 @@ check('C2 注册全链：ACTIVATION_ONLY 首位 max_block/次位 mcap/三位 fal
     assert.ok(new RegExp(`${ARM}:\\s*'dumping'`).test(m[1]), '前端 mirror id→dumping 在场');
     assert.ok(new RegExp(`${NEW_ARM}:\\s*'${NEW_CAT}'`).test(m[1]), '前端 mirror 新臂在场');
     const r0 = FP.evaluateFactorPreBuy({});
-    assert.strictEqual(r0.gates.length, 111, '门行数 107');
+    assert.strictEqual(r0.gates.length, 115, '门行数 107');
     assert.strictEqual(r0.gates.filter((g) => g.id === ARM && g.category === 'dumping').length, 1);
 });
 
@@ -309,7 +309,7 @@ check('F3 分类阶梯：GOOD 帧 active 表含新类型 → mm_early_sellpoint�
     for (const t of R.POINT_TYPES) table[t.id] = t.id === ID || t.id === 'normal';
     const r = R.classifyPointType(GOOD, table);
     assert.strictEqual(r.type, ID);
-    assert.strictEqual(r.version, 'PT327');
+    assert.strictEqual(r.version, 'PT328');
     assert.deepStrictEqual(r.policy, ARMED_POLICY);
     const js = fs.readFileSync(path.join(ROOT, 'src', 'web', 'static', 'js', 'experiment_token_returns.js'), 'utf8');
     const m = js.match(new RegExp(`${ID}:\\s*'([^']+)'`));

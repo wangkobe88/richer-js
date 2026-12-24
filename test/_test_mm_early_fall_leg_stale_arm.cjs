@@ -48,8 +48,8 @@ const viaPolicy = (tf, extra = {}) => FP.evaluateFactorPreBuy(cleanSnap(), { ...
 
 console.log('A. 版本 / 注册表 / policy');
 check('A1 版本 FP178 / PT322 / SPT8；类型数 26；模板 6.24；active:false；trigger 18 子句不变', () => {
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP179');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT327');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT328');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
     assert.strictEqual(R.POINT_TYPES.length, 28);
     assert.strictEqual(T.active, true);
@@ -125,7 +125,7 @@ check('C1 ACTIVATION_ONLY 首位 max_block / 次位 mcap / 三位 fall；GATE_AR
     assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(6)[0], 'epr_abs_fall_stale');
     assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(7)[0], ARM);
     assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(8)[0], FAMOUS);
-    assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 109);
+    assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 113);
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
     assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(0)[0], 'organic_max_block_buy_wallets_low');
     assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(1)[0], 'hhr_price_vs_mean180_low');
@@ -140,7 +140,7 @@ check('C1 ACTIVATION_ONLY 首位 max_block / 次位 mcap / 三位 fall；GATE_AR
     assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], CAT);
     assert.strictEqual(FP.factorGateCategory(ARM), CAT);
     const r = FP.evaluateFactorPreBuy(cleanSnap());
-    assert.strictEqual(r.gates.length, 111, '门行数 107');
+    assert.strictEqual(r.gates.length, 115, '门行数 107');
     const row = rowOf(r, ARM);
     assert.ok(row && row.category === CAT && row.id === ARM);
     const rowF = rowOf(r, FAMOUS);
@@ -158,7 +158,7 @@ check('C2 信号页类别镜像与后端逐键一致（标记块解析对象 equ
 });
 check('C3 源码接线锁：版本行 / 常量 / 臂函数 / evalArm / onlyHits / buildFactorGates 门行 / 导出 / router 政策末位', () => {
     const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP179';"));
+    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP180';"));
     assert.ok(fp.includes(`const MM_EARLY_FALL_LEG_STALE_MIN_SEC = ${THRESHOLD};`) || fp.includes(`const MM_EARLY_FALL_LEG_STALE_MIN_SEC = 0.55;`));
     assert.ok(fp.includes('function armMmEarlyFallLegStale(tf)'));
     assert.ok(fp.includes(`evalArm('${ARM}', () => armMmEarlyFallLegStale(opts.trendFactors || null))`));
@@ -166,7 +166,7 @@ check('C3 源码接线锁：版本行 / 常量 / 臂函数 / evalArm / onlyHits 
     assert.ok(fp.includes(`id: '${ARM}'`));
     assert.ok(fp.includes(`MM_EARLY_FALL_LEG_STALE_MIN_SEC, armMmEarlyFallLegStale,`));
     const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-    assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT327';"));
+    assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT328';"));
     assert.ok(rsrc.includes(`factorCheckArmActivate: ['${FAMOUS}', '${ARM}'],`));
     const codeOnly = rsrc.replace(/\/\/.*$/gm, '');
     assert.strictEqual((codeOnly.match(new RegExp(`'${ARM}'`, 'g')) || []).length, 1, '注册表代码仅 policy 1 处');

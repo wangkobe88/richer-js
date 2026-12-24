@@ -64,8 +64,8 @@ const triple = (r, id) => { const g = rowOf(r, id); return [g.hit, g.activated, 
 
 console.log('A. 版本 / 注册表 / policy');
 check('A1 PT322 / FP178 / SPT8；类型数 27；epr_absorption index 23（HHR 后 EPR 前）；active:false；label 逐字', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT327');
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP179');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT328');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
     assert.strictEqual(R.POINT_TYPES.length, 28);
     const ids = R.POINT_TYPES.map((t) => t.id);
@@ -245,7 +245,7 @@ check('D4 allow-only：无 armAllow 原始 hit 只展示不拦；blocked-but-exe
 console.log('E. 门行 / 计数 / mirror');
 check('E1 GATE_ARM_CODES 键数 107；ACTIVATION_ONLY size 105；三臂单码且顶部顺序 wallets→peak→fall；类别 participation/entry/entry', () => {
     assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 111);
-    assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 109);
+    assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 113);
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_FALL], [ARM_FALL]);
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_WALLETS], [ARM_WALLETS]);
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_PEAK], [ARM_PEAK]);
@@ -263,7 +263,7 @@ check('E1 GATE_ARM_CODES 键数 107；ACTIVATION_ONLY size 105；三臂单码且
 });
 check('E2 门行 107 行；三臂行 label/value/line/category 形状正确；未传 trendFactors hit=false', () => {
     const r = FP.evaluateFactorPreBuy(cleanSnap());
-    assert.strictEqual(r.gates.length, 111);
+    assert.strictEqual(r.gates.length, 115);
     const gw = rowOf(r, ARM_WALLETS);
     const gp = rowOf(r, ARM_PEAK);
     const gf = rowOf(r, ARM_FALL);

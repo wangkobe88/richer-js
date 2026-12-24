@@ -51,8 +51,8 @@ const HMCT_ARMS = [
 
 console.log('A. 常量 / 版本 / 注册');
 check('A1 版本 FP178 / PT322 / SPT8；阈值常量单一来源 0；臂函数导出', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP179');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT327');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT328');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.HMCT_SYBIL_CLUSTER_THIN_MAX_PCT, 0);
   assert.strictEqual(typeof FP.armHmctSybilClusterThin, 'function');
@@ -61,7 +61,7 @@ check('A2 注册末位：ACTIVATION_ONLY_ARM_CODES / GATE_ARM_CODES / 键值单�
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-2)[0], ARM);
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-1)[0], 'hmct_chg30_overextended');
-  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 109);
+  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 113);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 111);
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-2)[0], ARM);
@@ -208,12 +208,12 @@ check('D1 信号页类别镜像与后端一致；模板版本 ?v=516', () => {
   assert.ok(/hmct_sybil_cluster_thin:\s*'participation'/.test(js));
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'participation');
   const html = fs.readFileSync(path.join(ROOT, 'src', 'web', 'templates', 'experiment_signals.html'), 'utf8');
-  assert.ok(html.includes('experiment_signals.js?v=528'));
+  assert.ok(html.includes('experiment_signals.js?v=529'));
   assert.ok(!html.includes('experiment_signals.js?v=520'));
 });
 check('D2 因子门源码锁：版本 / 常量 / 臂函数 / eval / onlyHits / buildFactorGates / 门行 / 导出 / 类别', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP179';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP180';"));
   assert.ok(fp.includes('P-20261222-0400-hmct-sybil-thin'));
   assert.ok(fp.includes('const HMCT_SYBIL_CLUSTER_THIN_MAX_PCT = 0;'));
   assert.ok(fp.includes('function armHmctSybilClusterThin(tf)'));
@@ -226,7 +226,7 @@ check('D2 因子门源码锁：版本 / 常量 / 臂函数 / eval / onlyHits / b
   assert.ok(fp.includes("'high_hold_rise_concentration_low', 'hmct_sybil_cluster_thin', 'hmct_chg30_overextended']);"));
   assert.ok(fp.includes('HMCT_SYBIL_CLUSTER_THIN_MAX_PCT, armHmctSybilClusterThin,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(/const POINT_TYPE_VERSION = 'PT327';/.test(rsrc));
+  assert.ok(/const POINT_TYPE_VERSION = 'PT328';/.test(rsrc));
   assert.ok(rsrc.includes("factorCheckArmActivate: ['mm_heavy_sell_pressure', 'mm_giant_buy_block', 'mm_big_buyer_dumping', 'mm_dev_partial_sell', 'mm_exact_roundtrip', 'mm_thin_main_blocks', 'mm_holder_stall', 'mm_holder_recent4_no_growth', 'mm_early_low_exact_sell', 'dev_unwound', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant', 'hmct_sybil_cluster_thin', 'hmct_chg30_overextended', 'hmct_holders_ex_dust_low'],"));
   const codeOnly = rsrc.replace(/\/\/.*$/gm, '');
   assert.strictEqual((codeOnly.match(/'hmct_sybil_cluster_thin'/g) || []).length, 1, '注册表代码仅 HMCT policy 1 处');

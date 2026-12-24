@@ -58,7 +58,7 @@ console.log('\nA. 老门清理回归（28 门不在 GATE_ARM_CODES / 新信号�
   check('A2 新信号 gates 输出不含已删 28 门，总数 97 且与 GATE_ARM_CODES 键集一致', () => {
     const r = M.evaluateFactorPreBuy(baseSnap());
     const ids = r.gates.map((g) => g.id);
-    assert.strictEqual(ids.length, 111);
+    assert.strictEqual(ids.length, 115);
     for (const id of RETIRED_GATES) assert.ok(!ids.includes(id), `gate 仍输出 ${id}`);
     assert.deepStrictEqual([...ids].sort(), Object.keys(M.GATE_ARM_CODES).sort());
     assert.ok(r.gates.every((g) => g.category && typeof g.source === 'string' && g.group));
@@ -211,7 +211,7 @@ console.log('\nD. 趋势值门 / 版本 / filterArmsByClass');
     assert.deepStrictEqual(r2.gates.map((g) => g.id), ['rise_leg_too_short']);
   });
   check('D2 版本常量 = 当前 FP 版本', () => {
-    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP179');
+    assert.strictEqual(M.FACTOR_PREBUY_VERSION, 'FP180');
   });
   check('D3 filterArmsByClass：allow 替换式只留 allow；exempt 可撤；cheatOnly 只留作弊类（现为空集）', () => {
     assert.deepStrictEqual(M.filterArmsByClass({ arms: ['a', 'b'] }, null, null, ['b']), { arms: ['b'], reason: 'b' });

@@ -3086,6 +3086,10 @@ function factorGateCategory(gateId) {
  */
 const GATE_ARM_CODES = Object.freeze({
   // P-20261224-0009Z mm_early_organic_momentum 显式激活臂（FP179：仅 policy factorCheckArmActivate 激活才拦；激活方=mm_early_organic_momentum）
+  confirm_age_stale: ['confirm_age_stale'],
+  epr_rebound_chase_5s_high: ['epr_rebound_chase_5s_high'],
+  mm_late_shape_broken: ['mm_late_shape_broken'],
+  mm_late_no_pit_drop: ['mm_late_no_pit_drop'],
   organic_max_block_buy_wallets_low: ['organic_max_block_buy_wallets_low'],
   // P-20261223-1340 high_hold_retail 显式激活臂（FP178：仅 policy factorCheckArmActivate 激活才拦；激活方=high_hold_retail）
   hhr_price_vs_mean180_low: ['hhr_price_vs_mean180_low'],
