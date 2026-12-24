@@ -21,7 +21,7 @@ use richer_fa::util::{
 };
 use richer_fa::{
     FaConfig, FaError, FaLogger, FaTick, FactorAggregator, FactorMap, FactorValue, FlapFitTick,
-    ProcessOptions, SharedFaState, TokenInfo, T4A_KEYS, T4B_KEYS, T4C_KEYS, T4D_KEYS,
+    ProcessOptions, SharedFaState, TokenInfo, T4A_KEYS, T4B_KEYS, T4C_KEYS, T4D_KEYS, T4E_KEYS,
 };
 use richer_fa::rosters::{self, RosterStub};
 use richer_fa::types::{DumpBest, JsKey, SmartPosEv, SmartPosPeak, SmartPosState, TimeMs};
@@ -1456,9 +1456,15 @@ impl Harness {
                             JS_NEEDED_OVERHEAD
                         };
                         let mut m = Map::new();
+                        // T4e adds its keys to the probe map; subtract them from the
+                        // T4d-slice count before applying the JS out-of-slice overhead.
+                        let t4e_present = map
+                            .keys()
+                            .filter(|k| T4E_KEYS.contains(&k.as_str()))
+                            .count();
                         m.insert(
                             "count".to_string(),
-                            Value::Number((map.len() + overhead).into()),
+                            Value::Number((map.len() - t4e_present + overhead).into()),
                         );
                         Ok(Value::Object(m))
                     }
@@ -1500,12 +1506,35 @@ impl Harness {
             }
             "getFactorKeys" => {
                 let keys = rec.fa.get_factor_keys(now);
-                let mut sorted: Vec<String> = keys.into_iter().collect();
-                sorted.sort();
+                let set: IndexSet<&str> = keys.iter().map(|s| s.as_str()).collect();
+                for k in T4A_KEYS
+                    .iter()
+                    .chain(T4B_KEYS.iter())
+                    .chain(T4C_KEYS.iter())
+                    .chain(T4D_KEYS.iter())
+                {
+                    if !set.contains(k) {
+                        return Err(HarnessError::error(format!(
+                            "[harness] getFactorKeys 缺 T4d 投影键 {}",
+                            k
+                        )));
+                    }
+                }
+                // T4e adds 81 keys to the full probe; project back onto the T4d
+                // slice union (matching the JS T4d harness).
+                let mut union: Vec<String> = T4A_KEYS
+                    .iter()
+                    .chain(T4B_KEYS.iter())
+                    .chain(T4C_KEYS.iter())
+                    .chain(T4D_KEYS.iter())
+                    .map(|s| (*s).to_string())
+                    .collect();
+                union.sort();
+                union.dedup();
                 let mut m = Map::new();
                 m.insert(
                     "$jsSet".to_string(),
-                    Value::Array(sorted.into_iter().map(Value::String).collect()),
+                    Value::Array(union.into_iter().map(Value::String).collect()),
                 );
                 Ok(Value::Object(m))
             }

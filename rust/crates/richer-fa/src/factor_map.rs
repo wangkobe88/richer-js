@@ -12,7 +12,7 @@ use crate::state::TokenState;
 use crate::trend_detector::TrendDetector;
 use crate::types::{
     FactorMap, FactorValue, LifetimeVolume, TimeMs, GRADUAL_KEYS, SYBIL_FACTOR_KEYS, T4A_KEYS,
-    T4B_KEYS, T4C_KEYS, T4D_KEYS,
+    T4B_KEYS, T4C_KEYS, T4D_KEYS, T4E_KEYS,
 };
 use crate::util::{js_or, js_or_zero, js_truthy_f64};
 
@@ -323,12 +323,28 @@ pub fn build_factor_map_inner(
         factors.fields.insert(k, v);
     }
 
-    let base_len =
-        T4A_KEYS.len() + T4B_KEYS.len() + T4C_KEYS.len() - GRADUAL_KEYS.len() + T4D_KEYS.len();
-    // neededKeys full path omits 9 conditional T4c keys (holderHistory 7 +
-    // holderTrendDataPoints/ExSniper) => 243 projected keys in the T4d slice.
+    // T4e 81 keys (spec §7).
+    let t4e = crate::t4e_factors::build_t4e_factors(
+        state,
+        now_ms,
+        fp,
+        ignore_launch_price_bnb,
+        needed_keys,
+    );
+    for (k, v) in t4e {
+        factors.fields.insert(k, v);
+    }
+
+    let base_len = T4A_KEYS.len()
+        + T4B_KEYS.len()
+        + T4C_KEYS.len()
+        - GRADUAL_KEYS.len()
+        + T4D_KEYS.len()
+        + T4E_KEYS.len();
+    // neededKeys slow path omits 9 conditional T4c keys (holderHistory 7 +
+    // holderTrendDataPoints/ExSniper) and up to 12 T4e firstBigBuy keys.
     let min_len = if needed_keys.is_some() {
-        base_len - 9
+        base_len - 9 - 12
     } else {
         base_len
     };

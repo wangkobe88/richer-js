@@ -137,6 +137,17 @@ impl FactorAggregator {
         let token_amount = tick.token_amount;
         let block_number = tick.block_number;
 
+        // Step 10 (T4e, JS L2500): same-block equal-BNB pair (before gap ring / chainLate).
+        if bnb_amount > 0.0 {
+            crate::roundtrip::note_same_block_eq_bnb_pair(
+                state,
+                tick,
+                is_buy,
+                bnb_amount,
+                block_number,
+            );
+        }
+
         // Step 11: block gap ring / last block gap (T4b, JS L2505–2515).
         crate::gaps::block_gap_ring_update(state, block_number);
 
@@ -293,6 +304,17 @@ impl FactorAggregator {
             }
         }
 
+        // Step 23 (T4e, JS L2639): bundle pump block table (price segment).
+        if is_buy {
+            if let Some(bn) = block_number {
+                crate::block_tables::bundle_track_block(state, bn, ts, fp);
+            }
+        }
+        // Step 24 (T4e, JS L2641–2658): block liquidity / cur block / firstTs+count.
+        crate::block_tables::block_liq_add(state, block_number, bnb_amount);
+        crate::cur_block::update_cur_block_tick(state, block_number, is_buy, bnb_amount, ts);
+        crate::block_tables::block_first_ts_and_count(state, block_number, ts);
+
         // Step 25: chain-late composite watermark.
         let log_idx = tick.log_index;
         let mut chain_late = false;
@@ -355,9 +377,19 @@ impl FactorAggregator {
             && !price_outlier
             && bnb_amount >= fp.min_price_update_bnb;
 
+        // Step 29 (T4e, JS L2698–2699): current block reliable close.
+        if price_reliable {
+            crate::cur_block::update_cur_block_reliable(
+                state,
+                block_number,
+                price_bnb,
+                log_idx,
+            );
+        }
+
         // Step 31: wallet aggregation (direct path only; defer handled later).
         if !defer_wallet {
-            apply_wallet_aggregation(
+            let res = apply_wallet_aggregation(
                 state,
                 tick,
                 WalletVars {
@@ -372,6 +404,9 @@ impl FactorAggregator {
                 &shared_guard,
                 *ignore_launch_price_bnb,
             );
+            if res.is_err() {
+                return None;
+            }
         }
 
         // Step 32: price tracking (any accepted price).

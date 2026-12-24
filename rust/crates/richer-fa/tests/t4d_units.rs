@@ -151,7 +151,7 @@ fn t4d_keys_hash_empty_defaults_and_probe() {
 
     let mut fa = make_fa(FaConfig::default());
     let probe = fa.get_factor_keys(1_700_000_000_000.0);
-    assert_eq!(probe.len(), 275);
+    assert_eq!(probe.len(), 356);
     for k in T4A_KEYS
         .iter()
         .chain(T4B_KEYS.iter())
@@ -168,7 +168,7 @@ fn t4d_keys_hash_empty_defaults_and_probe() {
     let f = fa
         .build_factor_map("0xempty", 1_700_000_060_000.0)
         .expect("empty state factors");
-    assert_eq!(f.len(), 252);
+    assert_eq!(f.len(), 333);
     let zero_keys = [
         "top1HolderCircPct", "top1HolderSupplyPct", "top2HolderCircPct",
         "top2HolderSupplyPct", "top3HolderShare", "top5HolderShare",
@@ -307,7 +307,7 @@ fn t4d_needed_keys_shared_gates_and_gmgn_entry_undefined() {
         .expect("needed age");
     assert_eq!(num(&only_age, "top1HolderCircPct"), 0.0);
     assert_eq!(num(&only_age, "top1HolderSupplyPct"), 0.0);
-    assert_eq!(only_age.len(), 243);
+    assert_eq!(only_age.len(), 312);
 
     let supply: IndexSet<String> = ["top1HolderSupplyPct".to_string()].into_iter().collect();
     let only_supply = fa

@@ -149,6 +149,7 @@ fn base_tick(token: &str, trade: &str, ts: f64, price: f64, bnb: f64) -> FaTick 
         quote_token: None,
         price_outlier: None,
         price_accepted: None,
+        vt: None,
     }
 }
 
@@ -190,9 +191,9 @@ fn key_lists_sha_projection_and_empty_defaults() {
     let keys = fa.get_factor_keys(1_700_000_000_000.0);
     assert_eq!(
         keys.len(),
-        T4A_KEYS.len() + T4B_KEYS.len() + 57 + GRADUAL_KEYS.len() + 75
+        T4A_KEYS.len() + T4B_KEYS.len() + 57 + GRADUAL_KEYS.len() + 75 + 81
     );
-    assert_eq!(keys.len(), 275);
+    assert_eq!(keys.len(), 356);
     for k in T4A_KEYS.iter().chain(T4B_KEYS.iter()).chain(GRADUAL_KEYS.iter()) {
         assert!(keys.contains(*k), "missing probe key {}", k);
     }
@@ -201,7 +202,7 @@ fn key_lists_sha_projection_and_empty_defaults() {
     let f = fa
         .build_factor_map("0xempty", 1_700_000_060_000.0)
         .expect("factors");
-    assert_eq!(f.len(), 38 + 82 + 57 + 75);
+    assert_eq!(f.len(), 38 + 82 + 57 + 75 + 81);
     for k in T4A_KEYS.iter().chain(T4B_KEYS.iter()) {
         assert!(f.get(k).is_some(), "missing T4b key {}", k);
     }
@@ -869,6 +870,7 @@ fn gaps_idle_after20_long_gap_and_substantial_watermark() {
             quote_token: None,
             price_outlier: None,
             price_accepted: None,
+            vt: None,
         };
         fa.process_tick(&tick, ProcessOptions { emit_factors: false, defer_wallet: false });
     };

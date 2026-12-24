@@ -107,6 +107,7 @@ fn tick(token: &str, trade: &str, ts: f64, price: f64) -> FaTick {
         quote_token: None,
         price_outlier: None,
         price_accepted: None,
+        vt: None,
     }
 }
 
@@ -273,7 +274,7 @@ fn t4a_key_lists_hashes_and_probe() {
     let shared = Arc::new(Mutex::new(SharedFaState::default()));
     let mut fa = FactorAggregator::new_simple(richer_fa::FaConfig::default(), shared);
     let keys = fa.get_factor_keys(1_700_000_000_000.0);
-    assert_eq!(keys.len(), 38 + 82 + 57 + 23 + 75);
+    assert_eq!(keys.len(), 38 + 82 + 57 + 23 + 75 + 81);
     for k in T4A_KEYS.iter().chain(GRADUAL_KEYS.iter()) {
         assert!(keys.contains(*k), "probe key missing {}", k);
     }
@@ -295,7 +296,7 @@ fn t4a_key_lists_hashes_and_probe() {
         max_age_minutes: 10.0,
     }]));
     let keys_in = fa2.get_factor_keys(1_700_000_000_000.0);
-    assert_eq!(keys_in.len(), 38 + 82 + 57 + 23 + 75);
+    assert_eq!(keys_in.len(), 38 + 82 + 57 + 23 + 75 + 81);
     assert_eq!(fa2.get_pre_filter_skipped(), 0);
 }
 
@@ -965,20 +966,39 @@ fn prune_helpers_exact_boundaries() {
     // _pruneBundleEvents: events and blockBuyAgg independent.
     let mut be = Vec::new();
     for i in 0..70 {
-        let ts = if i < 10 { 970_000 } else { 990_000 };
-        be.push(json!({"ts": ts, "w": "w1", "bnb": 0.01, "bn": i}));
+        let ts = if i < 10 { 970_000.0 } else { 990_000.0 };
+        be.push(richer_fa::types::BundleEvent {
+            ts,
+            blk: None,
+            li: None,
+            w: "w1".to_string(),
+            bnb: 0.01,
+            trader: None,
+            raw: None,
+        });
     }
     st._bundle_events = be;
-    let mut agg = Vec::new();
+    let mut agg: indexmap::IndexMap<i64, richer_fa::types::BlockBuyAgg> =
+        indexmap::IndexMap::new();
     for i in 0..70 {
-        let t = if i < 10 { 970_000 } else { 990_000 };
-        agg.push((json!(100 + i), json!({"t": t, "b": 1000, "bnbB": 0.01, "wallets": {"$jsSet": ["w"]}})));
+        let t = if i < 10 { 970_000.0 } else { 990_000.0 };
+        let mut wallets = IndexSet::new();
+        wallets.insert("w".to_string());
+        agg.insert(
+            100 + i,
+            richer_fa::types::BlockBuyAgg {
+                t,
+                b: 1000.0,
+                bnb_b: 0.01,
+                wallets: Rc::new(RefCell::new(wallets)),
+            },
+        );
     }
     st._block_buy_agg = agg;
     st.prune_bundle_events_at(1_000_000.0, &fp);
     assert_eq!(st._bundle_events.len(), 60);
     assert_eq!(st._block_buy_agg.len(), 60);
-    assert_eq!(st._block_buy_agg[0].0, json!(110));
+    assert_eq!(st._block_buy_agg.keys().next().copied(), Some(110));
 }
 
 #[test]
@@ -1205,7 +1225,7 @@ fn event_shape_and_first_price_fallback() {
     assert_eq!(ev.timestamp, 3_000.0);
     assert_eq!(ev.tx_hash.as_deref(), Some("0xabc"));
     assert_eq!(ev.log_index, Some(7));
-    assert_eq!(events[0].factors.len(), 38 + 82 + 57 + 75);
+    assert_eq!(events[0].factors.len(), 38 + 82 + 57 + 75 + 81);
 }
 
 #[test]

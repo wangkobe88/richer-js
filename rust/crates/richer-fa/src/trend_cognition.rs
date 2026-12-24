@@ -604,9 +604,6 @@ fn rise_concentration_end(
     }
 }
 
-fn strict_number_value(v: &Value) -> Option<f64> {
-    crate::util::value_strict_number_opt(Some(v))
-}
 
 /// `_trendCognitionFactors(state, now, neededKeys = null)` (JS L7608–8025).
 pub fn trend_cognition_factors(
@@ -905,18 +902,9 @@ pub fn trend_cognition_factors(
         if let Some((ls_ts, _ls_price)) = leg_start {
             let mut blk_arr: Vec<(f64, f64)> = Vec::new();
             for (_, bb) in state._block_buy_agg.iter() {
-                let t_opt = match bb.get("t") {
-                    Some(v) => strict_number_value(v),
-                    None => None,
-                };
-                if let Some(t) = t_opt {
-                    if t >= ls_ts - 1.0 && t <= now {
-                        let buy_bnb = match bb.get("bnbB") {
-                            Some(v) => js_or_zero(crate::util::value_to_number(v)),
-                            None => 0.0,
-                        };
-                        blk_arr.push((t, buy_bnb));
-                    }
+                let t = bb.t;
+                if t >= ls_ts - 1.0 && t <= now {
+                    blk_arr.push((t, js_or_zero(bb.bnb_b)));
                 }
             }
             blk_arr.sort_by(|a, b| match a.0.partial_cmp(&b.0) {

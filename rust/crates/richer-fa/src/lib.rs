@@ -7,10 +7,13 @@
 //! + indexmap. Zero DB, zero network, no system clock reads.
 
 pub mod activity;
+pub mod block_tables;
 pub mod block_window;
 pub mod concentration;
 pub mod config;
+pub mod cur_block;
 pub mod dump;
+pub mod entry_small_sell;
 pub mod encode;
 pub mod factor_map;
 pub mod famous;
@@ -21,6 +24,7 @@ pub mod holder_history;
 pub mod holder_trend;
 pub mod holder_trend_detector;
 pub mod inflow;
+pub mod launch;
 pub mod lifecycle;
 pub mod momentum;
 pub mod price_back;
@@ -28,6 +32,7 @@ pub mod quiet_burst;
 pub mod prefilter;
 pub mod process_tick;
 pub mod rosters;
+pub mod roundtrip;
 pub mod rsi;
 pub mod shared;
 pub mod smart;
@@ -36,6 +41,7 @@ pub mod swings;
 pub mod t4b_factors;
 pub mod t4c_factors;
 pub mod t4d_factors;
+pub mod t4e_factors;
 pub mod trend_cognition;
 pub mod trend_detector;
 pub mod types;
@@ -56,7 +62,7 @@ pub use trend_detector::TrendDetector;
 pub use types::{
     EventTick, FactorsUpdatedEvent, FactorMap, FactorValue, FaError, FaTick, FlapFitTick,
     LifetimeVolume, ProcessOptions, ProcessResult, Stats, TimeMs, TokenInfo, TradedBlockPrice,
-    WashDir, GRADUAL_KEYS, T4A_KEYS, T4B_KEYS, T4C_KEYS, T4D_KEYS,
+    WashDir, GRADUAL_KEYS, T4A_KEYS, T4B_KEYS, T4C_KEYS, T4D_KEYS, T4E_KEYS,
 };
 
 /// Logger sink for P0-cache warnings (JS `logger.warn`).

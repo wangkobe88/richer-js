@@ -422,6 +422,177 @@ pub const SUBSET_FAST_T4D_KEYS: [&str; 23] = [
     "bigBuyersHeldDust",
 ];
 
+/// M1-T4e 81 factor keys (spec §1.1, slice order).
+pub const T4E_KEYS: [&str; 81] = [
+    "launchBigBuyBnb",
+    "launchBundleClusterSharePct",
+    "launchBundleClusterSize",
+    "launchBundleWaveMaxBnb",
+    "launchBundleWaveMaxWalletBnb",
+    "launchBundleWaveMinWallets",
+    "launchBuyBundleDominancePct",
+    "launchBuyBundleWaves",
+    "launchEqualClusterBnb",
+    "launchEqualClusterWallets",
+    "launchFirstBlockWallets",
+    "launchFirstSecondBuyBnb",
+    "launchFirstWaveWallets",
+    "launchPostFirstSecondMaxWalletBuyBnb",
+    "launchSellBundleClusterSize",
+    "bundle2WalletBnbSharePct",
+    "bundle2WalletBnbShareWin32Pct",
+    "bundle2WalletBnbShareWinPct",
+    "bundle4WalletBuyerSharePct",
+    "bundle4WalletPerWalletMedianBnb",
+    "bundleBlockDensityPct",
+    "bundleClusterAmountRatio",
+    "bundleClusterEvenGap",
+    "bundleClusterHoldCircPct",
+    "bundleClusterSameTrader",
+    "bundleClusterSharePct",
+    "bundleClusterSize",
+    "maxBlockBuyBnb",
+    "top2BlockBuyBnb",
+    "evenClusterGroups",
+    "evenClusterHoldCircPct",
+    "evenClusterWallets",
+    "top2BundleClusterHoldCircPct",
+    "top3BundleClusterHoldCircPct",
+    "firstBlockBuyAmountSharePct",
+    "firstBlockBuyMaxWalletBnb",
+    "firstBlockBuyShare",
+    "firstBlockBuySupplyPct",
+    "firstBlockBuyTotalBnb",
+    "firstBlockRiseFromLaunchPct",
+    "microBundleBlockCount",
+    "microBundleBlockStreak",
+    "smallBundle5WalletBuyerSharePct",
+    "maxSingleBuyTickBnb",
+    "singleSellerBlockSellBnb",
+    "sbEqBnbPairCount",
+    "sbEqBnbPairSellSharePct",
+    "exactRoundTripSellSharePct",
+    "exactRoundTripWalletSharePct",
+    "crossWalletExactSellCount",
+    "entryBundleBuyClusters",
+    "entryBundlePairGapSec",
+    "buyAmountCoreCount",
+    "buyAmountCoreRatio",
+    "bundledAvgTradeBnb300",
+    "bundledEffBuyers300",
+    "buyVolumeBnbSinceFirstBigBuy05",
+    "buyVolumeBnbSinceFirstBigBuy08",
+    "tokenAgeSecSinceFirstBigBuy05",
+    "tokenAgeSecSinceFirstBigBuy08",
+    "tradedBlkCountSinceFirstBigBuy05",
+    "tradedBlkCountSinceFirstBigBuy08",
+    "tradesPerSecSinceFirstBigBuy05",
+    "tradesPerSecSinceFirstBigBuy08",
+    "minMaxBlockSpanSinceFirstBigBuy05",
+    "minMaxBlockSpanSinceFirstBigBuy08",
+    "launchToFirstBigBuy05Sec",
+    "launchToFirstBigBuy08Sec",
+    "curBlockBuyBnb",
+    "curBlockChgPct",
+    "curBlockSellBundleDump",
+    "curBlockSellSharePct",
+    "curBlockTotalBnb",
+    "peakMcapBnb",
+    "prevBlockChgPct",
+    "prevBlockSellSharePct",
+    "sellStreakBlocks",
+    "blockGapLe1Pct16",
+    "blockGapLe1Pct64",
+    "blockLiquidityCv",
+    "blockLiquidityMedBnb",
+];
+
+pub const LAUNCH_BUNDLE_FACTOR_KEYS: [&str; 15] = [
+    "launchBundleClusterSize",
+    "launchBundleClusterSharePct",
+    "launchEqualClusterWallets",
+    "launchEqualClusterBnb",
+    "launchFirstBlockWallets",
+    "launchFirstWaveWallets",
+    "launchBigBuyBnb",
+    "launchSellBundleClusterSize",
+    "launchBuyBundleWaves",
+    "launchBuyBundleDominancePct",
+    "launchBundleWaveMinWallets",
+    "launchBundleWaveMaxBnb",
+    "launchBundleWaveMaxWalletBnb",
+    "launchFirstSecondBuyBnb",
+    "launchPostFirstSecondMaxWalletBuyBnb",
+];
+
+pub const BUNDLED_AVG_FACTOR_KEYS: [&str; 2] = ["bundledAvgTradeBnb300", "bundledEffBuyers300"];
+
+pub const CUR_BLOCK_FACTOR_KEYS: [&str; 5] = [
+    "curBlockChgPct",
+    "curBlockTotalBnb",
+    "curBlockSellSharePct",
+    "curBlockSellBundleDump",
+    "curBlockBuyBnb",
+];
+
+pub const SELLPOINT_BLOCK_EXTRA_KEYS: [&str; 4] = [
+    "peakMcapBnb",
+    "prevBlockSellSharePct",
+    "prevBlockChgPct",
+    "sellStreakBlocks",
+];
+
+pub const FIRST_BIG_BUY_FACTOR_KEYS: [&str; 12] = [
+    "tokenAgeSecSinceFirstBigBuy05",
+    "tradedBlkCountSinceFirstBigBuy05",
+    "tradesPerSecSinceFirstBigBuy05",
+    "minMaxBlockSpanSinceFirstBigBuy05",
+    "launchToFirstBigBuy05Sec",
+    "buyVolumeBnbSinceFirstBigBuy05",
+    "tokenAgeSecSinceFirstBigBuy08",
+    "tradedBlkCountSinceFirstBigBuy08",
+    "tradesPerSecSinceFirstBigBuy08",
+    "minMaxBlockSpanSinceFirstBigBuy08",
+    "launchToFirstBigBuy08Sec",
+    "buyVolumeBnbSinceFirstBigBuy08",
+];
+
+/// T4e keys in JS `_SUBSET_FAST_KEY_LIST` (32 keys; T4i subset face).
+pub const SUBSET_FAST_T4E_KEYS: [&str; 32] = [
+    "blockGapLe1Pct16",
+    "blockGapLe1Pct64",
+    "blockLiquidityCv",
+    "blockLiquidityMedBnb",
+    "bundle2WalletBnbSharePct",
+    "bundle2WalletBnbShareWin32Pct",
+    "bundle2WalletBnbShareWinPct",
+    "bundleBlockDensityPct",
+    "curBlockBuyBnb",
+    "curBlockChgPct",
+    "curBlockSellBundleDump",
+    "curBlockSellSharePct",
+    "curBlockTotalBnb",
+    "entryBundleBuyClusters",
+    "entryBundlePairGapSec",
+    "firstBlockBuyAmountSharePct",
+    "firstBlockBuyShare",
+    "firstBlockBuySupplyPct",
+    "firstBlockRiseFromLaunchPct",
+    "launchBundleClusterSharePct",
+    "launchBundleClusterSize",
+    "launchBuyBundleDominancePct",
+    "launchBuyBundleWaves",
+    "launchFirstBlockWallets",
+    "launchFirstWaveWallets",
+    "launchSellBundleClusterSize",
+    "maxBlockBuyBnb",
+    "peakMcapBnb",
+    "prevBlockChgPct",
+    "prevBlockSellSharePct",
+    "sellStreakBlocks",
+    "top2BlockBuyBnb",
+];
+
 /// JS `_TREND_FACTOR_KEYS` (12 keys; T4c trend group).
 pub const T4C_TREND_FACTOR_KEYS: [&str; 12] = [
     "trendDataPoints",
@@ -634,6 +805,7 @@ pub const GRADUAL_KEYS: [&str; 23] = [
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FaError {
     WalletTickWithoutState { token: String },
+    BundleBlockMissing { token: String, block: i64 },
     UnsupportedNeededKeys,
     UnknownStateField(String),
 }
@@ -648,6 +820,10 @@ impl FaError {
             FaError::WalletTickWithoutState { token } => format!(
                 "[FA] applyWalletTick: token {} 无 state——价格段必须先行（processTick deferWallet）",
                 token
+            ),
+            FaError::BundleBlockMissing { token, block } => format!(
+                "[FA] 捆绑拉盘簇：钱包段先于价格段登记（token {} 块 {} 不在块表）——两阶段喂食契约被破坏",
+                token, block
             ),
             FaError::UnsupportedNeededKeys => {
                 "buildTriggerFactorMap(neededKeys != null) is implemented in M1-T4i".to_string()
@@ -688,6 +864,8 @@ pub struct FaTick {
     pub quote_token: Option<String>,
     pub price_outlier: Option<bool>,
     pub price_accepted: Option<bool>,
+    /// T4e: `_roundTripNoteTick` post-fill rt wave event timestamp (finite number only).
+    pub vt: Option<TimeMs>,
 }
 
 impl FaTick {
@@ -725,6 +903,7 @@ impl FaTick {
                 Some(Value::Bool(b)) => Some(*b),
                 _ => None,
             },
+            vt: value_strict_number_opt(get("vt")).filter(|x| x.is_finite()),
         }
     }
 
@@ -1557,6 +1736,197 @@ pub struct MachineFlowEv {
 }
 
 /// T4d `_slowDevBuyRing` entry (JS `{ts, blk, li, w, bnb}`).
+/// T4e `_bundleEvents` row.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct BundleEvent {
+    pub ts: TimeMs,
+    pub blk: Option<i64>,
+    pub li: Option<i64>,
+    pub w: String,
+    pub bnb: f64,
+    pub trader: Option<String>,
+    /// Original patched JSON row (JS plain object passthrough); `None` for rows
+    /// written by the aggregator itself (canonical JS shape).
+    pub raw: Option<serde_json::Value>,
+}
+
+/// T4e `_blockBuyAgg` entry (`t` = first arrival buy tick ts, not min).
+#[derive(Debug, Clone)]
+pub struct BlockBuyAgg {
+    pub t: TimeMs,
+    pub b: f64,
+    pub bnb_b: f64,
+    pub wallets: std::rc::Rc<std::cell::RefCell<indexmap::IndexSet<String>>>,
+}
+
+/// T4e `_buyBlocks` entry.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct BuyBlockEntry {
+    pub bnb: f64,
+    pub wallets: indexmap::IndexSet<String>,
+    pub large: bool,
+    pub judged: bool,
+    pub bundle: bool,
+    pub two: bool,
+}
+
+/// T4e `_sellBlockMap` entry.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SellBlockEntry {
+    pub bnb: f64,
+    pub wallets: indexmap::IndexSet<String>,
+}
+
+/// T4e `_blkCur` (current block state).
+#[derive(Debug, Clone, PartialEq)]
+pub struct BlkCur {
+    pub bn: i64,
+    pub buy_bnb: f64,
+    pub sell_bnb: f64,
+    pub buy_trades: i64,
+    pub sell_trades: i64,
+    pub rel_close: Option<f64>,
+    pub rel_log_idx: Option<i64>,
+    pub last_ts: Option<TimeMs>,
+}
+
+impl BlkCur {
+    pub fn new(bn: i64) -> Self {
+        Self {
+            bn,
+            buy_bnb: 0.0,
+            sell_bnb: 0.0,
+            buy_trades: 0,
+            sell_trades: 0,
+            rel_close: None,
+            rel_log_idx: None,
+            last_ts: None,
+        }
+    }
+}
+
+/// T4e `_prevBlockStat`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PrevBlockStat {
+    pub bn: i64,
+    pub sell_share_pct: Option<f64>,
+    pub chg_pct: Option<f64>,
+    pub sell_streak_blocks: i64,
+}
+
+/// T4e `_entrySmallSellBlocks` entry.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EntrySmallSellBlock {
+    pub bn: i64,
+    pub ts: TimeMs,
+    pub per_w: indexmap::IndexMap<String, f64>,
+    pub qual_count: i64,
+}
+
+/// T4e `_pendingBundleBlock` (equal-bundle block).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PendingBundleBlock {
+    pub block: i64,
+    pub buckets: indexmap::IndexMap<String, indexmap::IndexSet<String>>,
+}
+
+/// T4e `_bundleBlocks` entry (two-stage bundle pump block table).
+#[derive(Debug, Clone, PartialEq)]
+pub struct BundleBlockEntry {
+    pub first_ts: TimeMs,
+    pub wallets: indexmap::IndexSet<String>,
+    pub total: f64,
+    pub counted: bool,
+}
+
+/// T4e `_launchFirstBuys` entry.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LaunchFirstBuy {
+    pub ts: TimeMs,
+    pub blk: Option<i64>,
+    pub li: Option<i64>,
+    pub w: String,
+    pub bnb: f64,
+    pub trader: Option<String>,
+}
+
+/// T4e `_rtAmtBook` bucket (`rtAmountKey` -> state).
+#[derive(Debug, Clone, PartialEq)]
+pub struct RtContrib {
+    pub same: i64,
+    pub cross: i64,
+    pub exact: i64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct RtSell {
+    pub w: String,
+    pub ord: f64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct RtAmountBucket {
+    pub buy_min: indexmap::IndexMap<String, f64>,
+    pub sells: Vec<RtSell>,
+    pub c: RtContrib,
+    pub min1: f64,
+    pub min2: f64,
+    pub w1: Option<String>,
+    pub max_sell_ord: f64,
+}
+
+impl RtAmountBucket {
+    pub fn new() -> Self {
+        Self {
+            buy_min: indexmap::IndexMap::new(),
+            sells: Vec::new(),
+            c: RtContrib {
+                same: 0,
+                cross: 0,
+                exact: 0,
+            },
+            min1: f64::INFINITY,
+            min2: f64::INFINITY,
+            w1: None,
+            max_sell_ord: f64::NEG_INFINITY,
+        }
+    }
+}
+
+impl Default for RtAmountBucket {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// T4e `_sbEqBnbBlockSells` row.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SbEqSell {
+    pub li: f64,
+    pub bnb: f64,
+    pub used: bool,
+}
+
+/// T4e `_launchFrozen` 15-field snapshot.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct LaunchFrozen {
+    pub launch_bundle_cluster_size: i64,
+    pub launch_bundle_cluster_share_pct: f64,
+    pub launch_equal_cluster_wallets: i64,
+    pub launch_equal_cluster_bnb: f64,
+    pub launch_first_block_wallets: i64,
+    pub launch_first_wave_wallets: i64,
+    pub launch_big_buy_bnb: f64,
+    pub launch_sell_bundle_cluster_size: i64,
+    pub launch_buy_bundle_waves: i64,
+    pub launch_buy_bundle_dominance_pct: f64,
+    pub launch_bundle_wave_min_wallets: i64,
+    pub launch_bundle_wave_max_bnb: f64,
+    pub launch_bundle_wave_max_wallet_bnb: f64,
+    pub launch_first_second_buy_bnb: f64,
+    pub launch_post_first_second_max_wallet_buy_bnb: f64,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct SlowDevBuyEv {
     pub ts: TimeMs,

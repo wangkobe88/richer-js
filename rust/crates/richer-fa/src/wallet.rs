@@ -3,7 +3,6 @@
 
 use indexmap::IndexSet;
 use richer_core::jsnum::{self, JsValue};
-use serde_json::Value;
 
 use crate::config::FactorParams;
 use crate::shared::SharedFaState;
@@ -12,7 +11,7 @@ use crate::types::{
     FaTick, FactorMap, FirstBigBuyer, MachineFlowEv, ProcessOptions, SlowDevBuyEv, WalletEvent,
     WashDir,
 };
-use crate::util::{js_max_zero, js_or_zero, js_truthy_f64, js_truthy_str, value_to_number};
+use crate::util::{js_max_zero, js_or_zero, js_truthy_f64, js_truthy_str};
 use crate::FactorAggregator;
 
 pub(crate) const WASH_TICK_MIN_BNB: f64 = 0.02;
@@ -35,16 +34,6 @@ pub(crate) struct WalletVars {
     pub block_number: Option<i64>,
     pub deferred: bool,
     pub smart_bot_eligible: bool,
-}
-
-/// T4e `_buyBlockTrack` hook placeholder (owned by T4e; T4d invokes it inside
-/// the `_evenBuyBuckets` block when `blockNumber != null`).
-pub(crate) fn buy_block_track_hook(
-    _state: &mut TokenState,
-    _block_number: i64,
-    _wallet_addr: &str,
-    _bnb_amount: f64,
-) {
 }
 
 pub(crate) fn even_bucket_key(bnb_amount: f64) -> String {
@@ -82,9 +71,54 @@ pub(crate) fn apply_wallet_aggregation(
     fp: &FactorParams,
     shared: &SharedFaState,
     ignore_launch_price_bnb: bool,
-) {
+) -> Result<(), crate::types::FaError> {
     let wallet_addr = tick_wallet_addr(tick);
     let ts = tick.timestamp.unwrap_or(0.0);
+
+    // Step 2 (T4e, JS L3687): max single buy tick BNB (before walletAddr gate).
+    if vars.is_buy && vars.bnb_amount > state._max_single_buy_tick_bnb {
+        state._max_single_buy_tick_bnb = vars.bnb_amount;
+    }
+
+    // Step 3 (T4e, JS L3691–3693): entry-small-sell bundle state.
+    if let Some(w) = wallet_addr.as_deref() {
+        if vars.bnb_amount > 0.0 {
+            crate::entry_small_sell::track_entry_small_sell_bundle(
+                state,
+                w,
+                vars.is_buy,
+                vars.bnb_amount,
+                vars.block_number,
+                tick.timestamp,
+            );
+        }
+    }
+
+    // Step 5 (T4e, JS L3705–3712): `_sellBlockMap` (no walletAddr gate on map/amount).
+    if !vars.is_buy && vars.bnb_amount > 0.0 {
+        if let Some(bn) = vars.block_number {
+            let se = state
+                ._sell_block_map
+                .get_or_insert_with(indexmap::IndexMap::new)
+                .entry(bn)
+                .or_insert_with(crate::types::SellBlockEntry::default);
+            se.bnb += vars.bnb_amount;
+            if let Some(w) = wallet_addr.as_deref() {
+                se.wallets.insert(w.to_lowercase());
+            }
+        }
+    }
+
+    // Step 6 (T4e, JS L3718–3724): bundle block wallet write + contract throw.
+    crate::block_tables::bundle_wallet_write(
+        state,
+        &tick.token_address,
+        vars.block_number,
+        vars.is_buy,
+        wallet_addr.as_deref(),
+        vars.bnb_amount,
+        fp,
+    )?;
 
     // Step 7: dev self-buy in creation tx (JS L3734–3737).
     if vars.is_buy {
@@ -145,6 +179,15 @@ pub(crate) fn apply_wallet_aggregation(
         }
     }
 
+    // Step 12 (T4e, JS L3786): equal-bundle window.
+    crate::block_tables::track_equal_bundle_buy(
+        state,
+        vars.is_buy,
+        vars.bnb_amount,
+        vars.block_number,
+        wallet_addr.as_deref(),
+    );
+
     // Step 13: net token block (walletAddr && tokenAmount > 0).
     if let Some(w) = wallet_addr.as_deref() {
         if vars.token_amount > 0.0 {
@@ -156,6 +199,16 @@ pub(crate) fn apply_wallet_aggregation(
             let prev = state._wallet_net_tokens.get(w).copied().unwrap_or(0.0);
             let cur = prev + delta;
             state._wallet_net_tokens.insert(w.to_string(), cur);
+
+            // 13c (T4e, JS L3795): round-trip / same-block equal-BNB pair tracking.
+            crate::roundtrip::round_trip_note_tick(
+                state,
+                w,
+                vars.is_buy,
+                vars.token_amount,
+                vars.block_number,
+                tick,
+            );
 
             // 13d: allHold / freshHold increments.
             let held_delta = js_max_zero(cur) - js_max_zero(prev);
@@ -568,21 +621,26 @@ pub(crate) fn apply_wallet_aggregation(
         shared,
     );
 
-    // Step 18: circulating token scalar (T4a) + block-buy tracking + T4d
-    // `_evenBuyBuckets` write point (JS L4141 / L4142–4288 / L4258–4265).
+    // Step 18a (T4e, JS L4133): launch window advance BEFORE circTokens / launch writes.
+    crate::launch::launch_window_advance(state, ts, fp);
+
+    // Step 18b–c: circulating token scalar (T4a) + buy block tables + T4d
+    // `_evenBuyBuckets` write point + T4e `_buyBlockTrack` + launch wallet writes.
     state._circ_tokens += if vars.is_buy {
         vars.token_amount
     } else {
         -vars.token_amount
     };
     if vars.is_buy {
-        // T4d fixture integration: block-buy write points (`_blockBuyAgg`,
-        // `_maxBlockBuyTokens/_maxBlockBuyBlk`, `_maxBuyBlockWallets`,
-        // `_blockBuyWalletsAll`, `_blockBuyBnbAll`) are shared state read by
-        // T4d factors (`maxBlockBuyCircPct`, sweep); kept in JS wallet-segment
-        // order/conditions.
+        // JS L4144: `_buyAmountsAll` (no block/wallet/dust gate).
+        if vars.bnb_amount > 0.0 {
+            state._buy_amounts_all.push(vars.bnb_amount);
+        }
+        // JS L4145–4247: block buy tables (`_blockBuyAgg`, `_blockBuyBnbAll`,
+        // `_maxBlockBuy*`, `_blockBuyWalletsAll`, `_multiWalletBlockBuyers`,
+        // `_blockBuyWalletBnbAll`, `_trackSmallBundle5Block`).
         if let Some(bn) = vars.block_number {
-            apply_block_buy_write_points(
+            crate::block_tables::apply_block_buy_tables(
                 state,
                 bn,
                 wallet_addr.as_deref(),
@@ -592,6 +650,7 @@ pub(crate) fn apply_wallet_aggregation(
             );
         }
         if let Some(w) = wallet_addr.as_deref() {
+            // JS L4258–4275: `_evenBuyBuckets` (T4d write point) + `_buyBlockTrack`.
             if vars.bnb_amount >= fp.early_uniform_dust_bnb {
                 let ek = even_bucket_key(vars.bnb_amount);
                 state
@@ -600,129 +659,38 @@ pub(crate) fn apply_wallet_aggregation(
                     .or_insert_with(IndexSet::new)
                     .insert(w.to_string());
                 if let Some(bn) = vars.block_number {
-                    buy_block_track_hook(state, bn, w, vars.bnb_amount);
+                    crate::block_tables::buy_block_track(state, bn, w, vars.bnb_amount);
                 }
             }
+            // JS L4278–4325: launch wallet segment.
+            let trader = tick
+                .trader_address
+                .as_ref()
+                .filter(|s| !s.is_empty())
+                .cloned();
+            crate::launch::launch_buy_wallet_segment(
+                state,
+                w,
+                vars.block_number,
+                ts,
+                tick.log_index,
+                trader,
+                vars.bnb_amount,
+            );
         }
     }
-    state.prune_bundle_events_at(ts, fp);
-}
-
-fn agg_wallets(v: &Value) -> IndexSet<String> {
-    match v.get("wallets") {
-        Some(Value::Array(arr)) => arr
-            .iter()
-            .filter_map(|x| x.as_str().map(|s| s.to_string()))
-            .collect(),
-        Some(Value::Object(m)) => match m.get("$jsSet") {
-            Some(Value::Array(arr)) => arr
-                .iter()
-                .filter_map(|x| x.as_str().map(|s| s.to_string()))
-                .collect(),
-            _ => IndexSet::new(),
-        },
-        _ => IndexSet::new(),
-    }
-}
-
-fn encode_agg_wallets(set: &IndexSet<String>) -> Value {
-    let mut m = serde_json::Map::new();
-    m.insert(
-        "$jsSet".to_string(),
-        Value::Array(set.iter().map(|s| Value::String(s.clone())).collect()),
+    // JS L4331–4359: launch tail denominators / sell cluster / blk first ts.
+    crate::launch::launch_tail_writes(
+        state,
+        vars.is_buy,
+        wallet_addr.as_deref(),
+        vars.block_number,
+        ts,
+        vars.bnb_amount,
     );
-    Value::Object(m)
-}
-
-fn apply_block_buy_write_points(
-    state: &mut TokenState,
-    bn: i64,
-    wallet_addr: Option<&str>,
-    token_amount: f64,
-    bnb_amount: f64,
-    ts: f64,
-) {
-    let key_val = Value::Number(serde_json::Number::from(bn));
-    let mut idx_opt: Option<usize> = None;
-    for (i, (k, _)) in state._block_buy_agg.iter().enumerate() {
-        match k {
-            Value::Number(n) => {
-                if n.as_i64() == Some(bn) || n.as_f64() == Some(bn as f64) {
-                    idx_opt = Some(i);
-                    break;
-                }
-            }
-            Value::String(s) => {
-                if s == &bn.to_string() {
-                    idx_opt = Some(i);
-                    break;
-                }
-            }
-            _ => {}
-        }
-    }
-    let idx = match idx_opt {
-        Some(i) => i,
-        None => {
-            state._block_buy_agg.push((key_val, Value::Object(serde_json::Map::new())));
-            state._block_buy_agg.len() - 1
-        }
-    };
-    let t_val: Value;
-    let mut b_val: f64;
-    let mut bnb_b: f64;
-    let mut wallets: IndexSet<String>;
-    {
-        let (_, agg) = &state._block_buy_agg[idx];
-        let is_new = agg.as_object().map(|m| m.is_empty()).unwrap_or(false);
-        if is_new {
-            t_val = jsnum::encode_number(ts);
-            b_val = 0.0;
-            bnb_b = 0.0;
-            wallets = IndexSet::new();
-        } else {
-            t_val = agg
-                .get("t")
-                .cloned()
-                .unwrap_or_else(|| jsnum::encode_number(ts));
-            b_val = agg.get("b").map(value_to_number).unwrap_or(0.0);
-            bnb_b = agg.get("bnbB").map(value_to_number).unwrap_or(0.0);
-            wallets = agg_wallets(agg);
-        }
-    }
-    b_val += token_amount;
-    bnb_b += bnb_amount;
-    if let Some(w) = wallet_addr {
-        wallets.insert(w.to_string());
-    }
-    {
-        let mut m = serde_json::Map::new();
-        m.insert("t".to_string(), t_val);
-        m.insert("b".to_string(), jsnum::encode_number(b_val));
-        m.insert("bnbB".to_string(), jsnum::encode_number(bnb_b));
-        m.insert("wallets".to_string(), encode_agg_wallets(&wallets));
-        state._block_buy_agg[idx].1 = Value::Object(m);
-    }
-    if b_val > state._max_block_buy_tokens {
-        state._max_block_buy_tokens = b_val;
-        state._max_block_buy_blk = Some(bn);
-        state._max_buy_block_wallets = Some(std::rc::Rc::new(std::cell::RefCell::new(wallets)));
-    } else if state._max_block_buy_blk == Some(bn) {
-        if let Some(handle) = &state._max_buy_block_wallets {
-            handle.borrow_mut().extend(wallets.iter().cloned());
-        }
-    }
-    // `_blockBuyBnbAll` always records (even null-wallet buys); `_blockBuyWalletsAll`
-    // only when a wallet is present (JS L4212–4221).
-    let bnb_entry = state._block_buy_bnb_all.entry(bn).or_insert(0.0);
-    *bnb_entry += bnb_amount;
-    if let Some(w) = wallet_addr {
-        state
-            ._block_buy_wallets_all
-            .entry(bn)
-            .or_insert_with(IndexSet::new)
-            .insert(w.to_string());
-    }
+    // JS L4360: `_pruneBundleEvents`.
+    state.prune_bundle_events_at(ts, fp);
+    Ok(())
 }
 
 impl crate::FactorAggregator {
@@ -796,7 +764,13 @@ impl crate::FactorAggregator {
             fp,
             &shared_guard,
             *ignore_launch_price_bnb,
-        );
+        )
+        .map_err(|e| match e {
+            crate::types::FaError::BundleBlockMissing { token, block } => {
+                crate::types::FaError::BundleBlockMissing { token, block }
+            }
+            other => other,
+        })?;
 
         let mut factors = None;
         if opts.emit_factors {

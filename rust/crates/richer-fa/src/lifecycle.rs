@@ -410,9 +410,10 @@ impl FactorAggregator {
                 // to full by spec). Any key outside the list falls back to the
                 // slow `opts.neededKeys` full build (T4i completes the rest of
                 // the JS fast list).
-                let is_fast = key_set
-                    .iter()
-                    .all(|k| crate::types::SUBSET_FAST_T4D_KEYS.contains(&k.as_str()));
+                let is_fast = key_set.iter().all(|k| {
+                    crate::types::SUBSET_FAST_T4D_KEYS.contains(&k.as_str())
+                        || crate::types::SUBSET_FAST_T4E_KEYS.contains(&k.as_str())
+                });
                 let no_positions = self
                     .states
                     .get(token)

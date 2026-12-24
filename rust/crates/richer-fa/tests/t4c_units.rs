@@ -33,6 +33,15 @@ use richer_fa::{
 use serde_json::{json, Value};
 
 const T0: f64 = 1_700_000_000_000.0;
+fn agg_entry(t: f64, bnb_b: f64) -> richer_fa::types::BlockBuyAgg {
+    richer_fa::types::BlockBuyAgg {
+        t,
+        b: 0.0,
+        bnb_b,
+        wallets: std::rc::Rc::new(std::cell::RefCell::new(IndexSet::new())),
+    }
+}
+
 
 fn make_fa() -> FactorAggregator {
     FactorAggregator::new_simple(
@@ -71,6 +80,7 @@ fn tick(token: &str, ts: f64, block: i64, price: f64, buy: bool, wallet: &str) -
         quote_token: None,
         price_outlier: None,
         price_accepted: None,
+        vt: None,
     }
 }
 
@@ -141,8 +151,8 @@ fn t4c_key_list_sha_and_probe() {
     );
     let mut fa = make_fa();
     let keys = fa.get_factor_keys(T0);
-    assert_eq!(keys.len(), 38 + 82 + 57 + 23 + 75);
-    assert_eq!(keys.len(), 275);
+    assert_eq!(keys.len(), 38 + 82 + 57 + 23 + 75 + 81);
+    assert_eq!(keys.len(), 356);
     for k in T4A_KEYS.iter().chain(T4B_KEYS.iter()).chain(T4C_KEYS.iter()) {
         assert!(keys.contains(*k), "probe missing {}", k);
     }
@@ -373,7 +383,7 @@ fn t4c_mature_state_has_all_80_keys() {
         assert!(f.get(k).is_some(), "mature map missing {}", k);
     }
     // all 80 T4c keys present; total keys = 38+82+80 = 200
-    assert_eq!(f.len(), 275);
+    assert_eq!(f.len(), 356);
 }
 
 // ───────────────────────── anchors ─────────────────────────
@@ -1348,15 +1358,13 @@ fn leg_gap_split_shape() {
         rel_point(T0 + 1000.0, 1.2, Some(2)),
     ];
     // ab53: legStart at T0, blocks at t and t+97000 (96s max gap)
-    let mut bba = Vec::new();
+    let mut bba: indexmap::IndexMap<i64, richer_fa::types::BlockBuyAgg> =
+        indexmap::IndexMap::new();
     // ab53-like times: t=[0,1s,2s,98s,101s] gives 96s max gap and legDur 101s
     let times = [T0, T0 + 1000.0, T0 + 2000.0, T0 + 98000.0, T0 + 101000.0];
     let buys = [0.6, 0.6, 0.0, 0.1, 0.1];
     for (i, (t, b)) in times.iter().zip(buys.iter()).enumerate() {
-        bba.push((
-            json!(i as i64),
-            json!({"t": t, "b": 0, "bnbB": b, "wallets": {"$jsSet": []}}),
-        ));
+        bba.insert(i as i64, agg_entry(*t, *b));
     }
     st._block_buy_agg = bba;
     let m = trend_cognition_factors(&st, T0 + 101000.0, None).to_index_map();
@@ -1372,11 +1380,12 @@ fn leg_gap_split_shape() {
         rel_point(T0, 1.0, Some(1)),
         rel_point(T0 + 500.0, 1.2, Some(2)),
     ];
-    st2._block_buy_agg = vec![
-        (json!(1), json!({"t": T0, "b": 0, "bnbB": 0.3})),
-        (json!(2), json!({"t": T0 + 1000.0, "b": 0, "bnbB": 0.0})),
-        (json!(3), json!({"t": T0 + 2000.0, "b": 0, "bnbB": 0.6})),
-    ];
+    let mut bba2: indexmap::IndexMap<i64, richer_fa::types::BlockBuyAgg> =
+        indexmap::IndexMap::new();
+    bba2.insert(1, agg_entry(T0, 0.3));
+    bba2.insert(2, agg_entry(T0 + 1000.0, 0.0));
+    bba2.insert(3, agg_entry(T0 + 2000.0, 0.6));
+    st2._block_buy_agg = bba2;
     let m2 = trend_cognition_factors(&st2, T0 + 2000.0, None).to_index_map();
     assert_eq!(num_i(&m2, "legMaxGapSec"), 1.0);
     assert_eq!(num_i(&m2, "legGapRatioPct"), 50.0);
@@ -1390,10 +1399,11 @@ fn leg_gap_split_shape() {
         rel_point(T0, 1.0, Some(1)),
         rel_point(T0 + 500.0, 1.2, Some(2)),
     ];
-    st3._block_buy_agg = vec![
-        (json!(1), json!({"t": T0, "b": 0, "bnbB": 0.1})),
-        (json!(2), json!({"t": T0, "b": 0, "bnbB": 0.2})),
-    ];
+    let mut bba3: indexmap::IndexMap<i64, richer_fa::types::BlockBuyAgg> =
+        indexmap::IndexMap::new();
+    bba3.insert(1, agg_entry(T0, 0.1));
+    bba3.insert(2, agg_entry(T0, 0.2));
+    st3._block_buy_agg = bba3;
     let m3 = trend_cognition_factors(&st3, T0 + 2000.0, None).to_index_map();
     assert_eq!(num_i(&m3, "legMaxGapSec"), 0.0);
     assert_eq!(num_i(&m3, "legGapRatioPct"), 0.0);

@@ -12,9 +12,11 @@ use serde_json::Value;
 
 use crate::config::FactorParams;
 use crate::types::{
-    Bar5mCurrent, BlockFlow, DumpBest, FirstBigBuyer, FlapFitTick, FollowAnchor, HolderEvent,
-    HolderHistoryBlockRec, HolderHistorySnap, HolderSeriesPoint, InflowEntity, MachineFlowEv,
-    PositionSeed, PriceSeriesPoint, QuietExitSnap, SecCurrent, SellEvent, SlowDevBuyEv,
+    Bar5mCurrent, BlkCur, BlockBuyAgg, BlockFlow, BundleBlockEntry, BundleEvent, BuyBlockEntry,
+    DumpBest, EntrySmallSellBlock, FirstBigBuyer, FlapFitTick, FollowAnchor, HolderEvent,
+    HolderHistoryBlockRec, HolderHistorySnap, HolderSeriesPoint, InflowEntity, LaunchFirstBuy,
+    LaunchFrozen, MachineFlowEv, PendingBundleBlock, PositionSeed, PrevBlockStat, PriceSeriesPoint,
+    QuietExitSnap, RtAmountBucket, SbEqSell, SecCurrent, SellBlockEntry, SellEvent, SlowDevBuyEv,
     SmartPosPeak, TimeMs, TradedBlockPrice, WalletDumpRec, WalletEvent, WashDir,
 };
 use crate::util::{value_to_number, value_to_opt_f64};
@@ -86,10 +88,10 @@ define_token_state! {
     _last_tick_gap_blocks: Option<i64> = None,
     _entry_bundle_buy_clusters: i64 = 0,
     _bundle_counting_since: Option<TimeMs> = None,
-    _bundle_blocks: Option<Value> = None,
+    _bundle_blocks: Option<IndexMap<i64, BundleBlockEntry>> = None,
     _bundle_max_buy_block: Option<i64> = None,
     _entry_bundle_pair_min_gap_sec: Option<f64> = None,
-    _bundle_cluster_ts: Option<Value> = None,
+    _bundle_cluster_ts: Option<Vec<TimeMs>> = None,
     last_substantial_tick_at: Option<TimeMs> = None,
     tick_count: i64 = 0,
 
@@ -155,20 +157,20 @@ define_token_state! {
     _block_gap_last: Option<i64> = None,
     _buy_block_count: i64 = 0,
     _bundle_block_count: i64 = 0,
-    _buy_blocks: Option<Value> = None,
+    _buy_blocks: Option<IndexMap<i64, BuyBlockEntry>> = None,
     _buy_max_block: Option<i64> = None,
-    _buy_block_win_ring: Option<Value> = None,
+    _buy_block_win_ring: Option<Vec<i64>> = None,
     _bundle2_wallet_bnb: f64 = 0.0,
     _total_buy_block_bnb: f64 = 0.0,
-    _block_liq_map: Option<Value> = None,
-    _sell_block_map: Option<Value> = None,
-    _entry_small_sell_blocks: Option<Value> = None,
-    _entry_small_sell_bundle_candidate_blocks: Option<Value> = None,
-    _entry_small_sell_bundle_prune_at: f64 = 0.0,
-    _wallet_first_buy_block: Option<Value> = None,
-    _blk_cur: Option<Value> = None,
+    _block_liq_map: Option<IndexMap<i64, f64>> = None,
+    _sell_block_map: Option<IndexMap<i64, SellBlockEntry>> = None,
+    _entry_small_sell_blocks: Option<IndexMap<i64, EntrySmallSellBlock>> = None,
+    _entry_small_sell_bundle_candidate_blocks: Option<IndexSet<i64>> = None,
+    _entry_small_sell_bundle_prune_at: TimeMs = 0.0,
+    _wallet_first_buy_block: Option<IndexMap<String, i64>> = None,
+    _blk_cur: Option<BlkCur> = None,
     _prev_closed_blk_close: Option<f64> = None,
-    _prev_block_stat: Option<Value> = None,
+    _prev_block_stat: Option<PrevBlockStat> = None,
     _sell_streak_blocks: i64 = 0,
 
     _epr_has_peak: bool = false,
@@ -198,11 +200,9 @@ define_token_state! {
     _blk_flow_max: i64 = -1,
     _act_block_ts: Option<IndexMap<i64, TimeMs>> = None,
     _wallet_first_seen_ts: IndexMap<String, TimeMs> = IndexMap::new(),
-    _bundle_events: Vec<Value> = Vec::new(),
+    _bundle_events: Vec<BundleEvent> = Vec::new(),
     _wallet_first_buy_ts: IndexMap<String, TimeMs> = IndexMap::new(),
-    // `_blockBuyAgg`: ordered list of raw encoded (key, value) entries so the
-    // fixture patch/snapshot round-trips number keys and nested Set encoding.
-    _block_buy_agg: Vec<(Value, Value)> = Vec::new(),
+    _block_buy_agg: IndexMap<i64, BlockBuyAgg> = IndexMap::new(),
     _max_block_buy_tokens: f64 = 0.0,
     _max_block_buy_bnb: f64 = 0.0,
     _max_block_buy_blk: Option<i64> = None,
@@ -216,28 +216,28 @@ define_token_state! {
     _block_tick_count_all: IndexMap<i64, i64> = IndexMap::new(),
     _multi_wallet_block_buyers: IndexSet<String> = IndexSet::new(),
     _block_buy_wallet_bnb_all: IndexMap<i64, IndexMap<String, f64>> = IndexMap::new(),
-    _small_bundle5_block_qualified: Option<Value> = None,
-    _small_bundle5_wallet_block_count: Option<Value> = None,
+    _small_bundle5_block_qualified: Option<IndexSet<i64>> = None,
+    _small_bundle5_wallet_block_count: Option<IndexMap<String, i64>> = None,
     _max_single_buy_tick_bnb: f64 = 0.0,
     _buy_amounts_all: Vec<f64> = Vec::new(),
     _rt_wallet_buy_tok: IndexMap<String, f64> = IndexMap::new(),
     _rt_wallet_sell_tok: IndexMap<String, f64> = IndexMap::new(),
     _rt_wallet_exact_count: i64 = 0,
-    _rt_amt_book: IndexMap<String, Value> = IndexMap::new(),
+    _rt_amt_book: IndexMap<String, RtAmountBucket> = IndexMap::new(),
     _rt_total_sells: i64 = 0,
     _rt_exact_sell_count: i64 = 0,
     _rt_cross_exact_sell_count: i64 = 0,
     _sb_eq_bnb_pair_count: i64 = 0,
     _sb_eq_bnb_sell_count: i64 = 0,
-    _sb_eq_bnb_block_sells: IndexMap<i64, Value> = IndexMap::new(),
+    _sb_eq_bnb_block_sells: IndexMap<i64, Vec<SbEqSell>> = IndexMap::new(),
     _sb_eq_bnb_arrival_seq: i64 = 0,
     _even_buy_buckets: IndexMap<String, IndexSet<String>> = IndexMap::new(),
     _circ_tokens: f64 = 0.0,
 
     _launch_window_closed: bool = false,
-    _launch_frozen: Option<Value> = None,
+    _launch_frozen: Option<LaunchFrozen> = None,
     _launch_wallet_buys: IndexMap<String, f64> = IndexMap::new(),
-    _launch_first_buys: IndexMap<String, Value> = IndexMap::new(),
+    _launch_first_buys: IndexMap<String, LaunchFirstBuy> = IndexMap::new(),
     _launch_buy_bnb: f64 = 0.0,
     _launch_blk_first_ts: IndexMap<i64, TimeMs> = IndexMap::new(),
     _launch_wallet_sells: IndexMap<String, f64> = IndexMap::new(),
@@ -292,7 +292,7 @@ define_token_state! {
     _famous_launch_zone_buy_bnb: f64 = 0.0,
     _famous_launch_zone_sell_bnb: f64 = 0.0,
     _max_equal_bundle_wallets: i64 = 0,
-    _pending_bundle_block: Option<i64> = None,
+    _pending_bundle_block: Option<PendingBundleBlock> = None,
     _famous_big_buy_last_at: Option<TimeMs> = None,
     _famous_any_buy_last_at: Option<TimeMs> = None,
     _famous_sell_events: Vec<SellEvent> = Vec::new(),
@@ -415,7 +415,7 @@ impl TokenState {
         if self._bundle_events.len() > 64 {
             let evts = &mut self._bundle_events;
             let mut i = 0usize;
-            while i < evts.len() && value_num_prop(&evts[i], "ts") < cutoff {
+            while i < evts.len() && evts[i].ts < cutoff {
                 i += 1;
             }
             if i > 0 {
@@ -423,10 +423,7 @@ impl TokenState {
             }
         }
         if self._block_buy_agg.len() > 64 {
-            self._block_buy_agg.retain(|(_, agg)| {
-                let t = value_num_prop(agg, "t");
-                !(t < cutoff)
-            });
+            self._block_buy_agg.retain(|_, agg| !(agg.t < cutoff));
         }
     }
 
