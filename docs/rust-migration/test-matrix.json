@@ -2,7 +2,7 @@
  "schemaVersion": 1,
  "generatedAt": "2026-12-24T06:23:31.343Z",
  "baselineCommit": "093732b360a3301b47c136114567afcf3b8284df",
- "note": "M0 初分类（status=excluded-candidate 仅按停用服务名启发式标出，须 Gate 0 审定；其余 pending-triage）。M1+ 每条须落到：rust-unit / parity-fixture / web-static-only / excluded-approved ｜ M1+ 逐条 rust-unit/parity-fixture 映射未批量改写（tests[] 保持 M0 初分类）；当前进度、已验证切片、阻塞与下一步见同文件 migrationProgress / blockers / nextSteps（与 ledger.json 同步，2026-12-25）。",
+ "note": "M0 初分类（status=excluded-candidate 仅按停用服务名启发式标出，须 Gate 0 审定；其余 pending-triage）。M1+ 每条须落到：rust-unit / parity-fixture / web-static-only / excluded-approved ｜ M1+ 逐条 rust-unit/parity-fixture 映射未批量改写（tests[] 保持 M0 初分类）；当前进度、已验证切片、阻塞与下一步见同文件 migrationProgress / blockers / nextSteps（与 ledger.json 同步，2026-12-25 HEAD 23906a68b）。",
  "counts": {
   "total": 491,
   "excludedCandidate": 78,
@@ -4430,7 +4430,7 @@
    "owner": null
   }
  ],
- "updatedAt": "2026-12-24T18:54:53+00:00",
+ "updatedAt": "2026-12-24T22:20:00+00:00",
  "migrationProgress": {
   "M0": {
    "status": "approved",
@@ -4445,7 +4445,8 @@
     "T2 StrategyEngine PASS (QA d05bf52a; 564 cases)",
     "T3 core pure 8 modules PASS (QA 04c6d535; 331 cases 6 jsOnly 0 diff)",
     "core leaves (jsnum 6008 / launch-price 228 / shared 19 / monitors 37) PASS (QA 33221b3f)",
-    "T4a–T4i FA ALL QA PASS (490 keys; 182 fixtures/34082 ops; T4i reverify 2 PASS 3356c2b4 / report 1f315a97; Q5 full 2.24×/fast 3.68×/cheap 2.88×)"
+    "T4a–T4i FA ALL QA PASS (490 keys; 182 fixtures/34082 ops; T4i reverify 2 PASS 3356c2b4 / report 1f315a97; Q5 full 2.24×/fast 3.68×/cheap 2.88×)",
+    "T4d fixtures re-recorded 831 after 2026-12-25 daily sybil roster update (825→831, 422e87a2d); full workspace tests green 175 blocks"
    ],
    "pending": [
     "core/t3-extra.json 87 fixtures recorded but not wired to Rust parity",
@@ -4460,36 +4461,45 @@
     "batch1 PASS: TickCache/WriteBuffer/Stats/Hourly/Planner (b9c53255; report 195b815a; 34 fixtures/60 tests)",
     "batch2 PASS reverify 3: config/Gate0/coverage/runner/CLI (570672b8; report b851982a; 131 targeted tests; B7 real PackRow/experiment_id)"
    ],
+   "inProgress": [
+    "T2–T7/T9 on unmerged branch feat/m2-t2-t4 (/private/tmp/rm-m2-loop WIP: data_sources/init/replay) — NOT merged / NOT QA"
+   ],
    "pending": [
     "M2-T2–T7/T9",
     "DB/TickQueryClient 生产 adapter",
     "runner 生产入口/ENGINE 分发接线",
     "factorSellFilter T6 接线",
     "E1 token meta/case 平台并集",
-    "T1 bt-t1-*/bt-t1-gate0-* fixtures、T3 eng-gate0-*、T9 recorder",
+    "T1 bt-t1-*/bt-t1-gate0-* fixtures、T3 eng-gate0-*（M5-T9 仅 2 个 skeleton）、T9 recorder",
     "index specSha 663febc2…(v2.1) vs current spec 65195d61…(r5) 待同步"
    ]
   },
   "M3": {
-   "status": "in-progress-tools-partial",
+   "status": "in-progress-tools-pass-t13-pending",
    "userApproved": false,
    "done": [
     "7 specs QA PASS: point-type-routing 431b5064 / tpa-sell ce54a2c8 / buy-point ce7ca95f / cheat 3e9ff271 / factor-checks 91727f08 / wallet-profile-scoring 4565dcfa / analysis-tools 7e5dfa14",
     "point-type-routing impl PASS (269b3b42→6c6d6700; report 019681a7; 16 fixtures/1116 ops)",
     "TPA/sell-gate PASS reverify 2 (d2ac71ec; report b53b1594; 34 fixtures/811 ops/6 jsOnly)",
     "buy-point PASS reverify 3 (544d99eb; report f51047fa; 24 files/170 fixtures/666 ops/12 jsOnly)",
-    "cheat-analysis PASS reverify 4 (544d99eb→b02e7bd0→6d2a5129; report 1f89ae8a; B1–B5 closed; 9 files/29 fixtures/595 ops/16 jsOnly; richer-analysis 143 passed)",
+    "cheat-analysis PASS reverify 4 (544d99eb→b02e7bd0→6d2a5129; report 1f89ae8a; B1–B5 closed; 9 files/29 fixtures/595 ops/16 jsOnly)",
     "factor-checks PASS reverify 2 (27ceeeec→0ae868f2; report 2c0c1f4e; B1–B3 closed; 11 files/47 fixtures/1947 ops/1 jsOnly)",
-    "wallet-profile-scoring PASS reverify 2 (f06d7c9b→e644b953; report 1014fdf2; B1–B3 closed; 14 fixtures/21 cli/20 tickCache; 462 ops/454 runnable+8 jsOnly; DIV-M3-WALLET-004..011 24585387; workspace 1067 passed)",
-    "analysis-tools delivered subset PASS reverify 4 (20189ac7→0f214162→56678e1a→f01cb335; report 8d11096b; B1–B4 closed; 7 files/234 ops/6 CLI cases golden_dog_cli __ROOT__; workspace 1268 passed)"
+    "wallet-profile-scoring PASS reverify 2 (f06d7c9b→e644b953; report 1014fdf2; B1–B3 closed; 14 fixtures/21 cli/20 tickCache; 462 ops/454 runnable+8 jsOnly; DIV-M3-WALLET-004..011 24585387)",
+    "analysis-tools delivered subset PASS reverify 4 (20189ac7→0f214162→56678e1a→f01cb335; report 8d11096b; B1–B4 closed; 7 files/234 ops/6 CLI cases)",
+    "analysis-tools batch2 PASS reverify 2 (2bf797e9; 6 files/79 ops/53 cases; buy_point_state/run/build_set, noconv, strategy_tools_pure/cli, clone-mode-empty)",
+    "analysis-tools batch3 PASS reverify 3 (8b4cbf746 / fix 90f263c07; B1 Unicode 16.0 canonicalize table closed / N2 closed; exp_cleanup_pure 130 ops, backtest_token_case 15 cases, roster_pure 35 ops, participant_profile 17 ops)",
+    "T9 case-sync PASS (7d91508d0; impl bef0f9180 / merge 0eeb609dd; report fe80f43d4; 18 cases; case_collection shared core + richer-cli case-sync; DIV-M3-CASE-001; W4 web shared-core cross-regression 150 cases)",
+    "T7 GMGN PASS (82987ec7e; impl 2f731f6af / merge 15a708527; report 23906a68b; 31+25 cases; gmgn_client; non-blocking N1–N4)",
+    "tools index 20 files/495 ops/148 CLI cases (delivered subset + batch2 + batch3 + T9 + T7) 全部入 index/fixture-index"
    ],
    "failNeedsFix": [],
    "inProgress": [
-    "analysis-tools batch2 committed 924ee4cb (buy-point state/run/build-set, strategy deploy/derive/migrate/clone, noconv, clone_experiment) — NOT QA; 6 batch2 fixtures not in tools/index (fixture-index pendingWipFixtures)"
+    "T13 daily/scan-copy on unmerged branch feat/m3-t13-daily (/private/tmp/rm-m3-t13 WIP) — NOT merged / NOT QA"
    ],
    "pending": [
-    "analysis-tools remaining tools: GMGN 两工具+gmgn_client, case-sync+case_collection, strategy_library 仓库, backtest-token-case, exp-cleanup, daily sybil/机器名单/run-daily; all DB tool gateways placeholder (Unavailable*)",
-    "M3 Gate 3 审批"
+    "T13 daily/名单维护（scan-copy-trade-clusters / build-sybil-clusters / build-machine-wallets-roster / run-daily 编排）",
+    "真实 PostgREST/DB 工具网关仍占位（Unavailable*）；W4 web 共享核心尚未切到 richer-analysis::case_collection",
+    "整体 M3 Gate 3 审批"
    ]
   },
   "M4": {
@@ -4509,39 +4519,47 @@
    ]
   },
   "M5": {
-   "status": "in-progress-live-WIP",
+   "status": "in-progress-awaiting-Gate-5-production-wiring",
    "userApproved": false,
    "done": [
     "specs QA PASS: abstract-engine-mechanisms r5 (fd138dc2…), traders-live r3 (c3caf31b…), external r4 (c8e653cd…) — a3342139; K1–K8/R1 closed; O-15 CLOSED",
     "engine core slice PASS reverify 2 (63d6098d→86701f3b; report eb2577d6; B1–B7 closed; 131 tests)",
     "traders-live slice PASS reverify 3 (b4187795→e263a6a8→73e8b984; report 7d9b194d; B1–B7 closed; engine 309 tests/workspace 1241; 4 traders/adapters/crypto/executors/telegram/event)",
-    "orchestration slice PASS reverify 2 (03703df2→7fd76a85; report a6073115; B1–B5 closed; engine 324 tests/workspace 1268; 编排127+traders66+既有131; lifecycle/buy/sell/fp_retry/scans/intervals/virtual/recover/external + FourMeme/Flap)"
+    "orchestration slice PASS reverify 2 (03703df2→7fd76a85; report a6073115; B1–B5 closed; engine 324 tests/workspace 1268; 编排127+traders66+既有131)",
+    "live/manual/recovery slice PASS reverify 2 (a0e2144d; report qa-m5-live-slice-verification §7; B1–B4 closed; engine 409 passed/0 failed/0 ignored; M5-T9 harness skeleton 2 eng-gate0 fixtures + coverage.json empty)"
    ],
-   "inProgress": [
-    "live/manual/recovery slice (working tree uncommitted: abstract/{buy_path,intervals,lifecycle,live,mod,recover,signals,virtual}.rs, engine/fourmeme.rs, lib.rs, support/crypto.rs, untracked abstract/manual.rs) — NOT QA"
-   ],
+   "inProgress": [],
    "pending": [
-    "live 完整执行（execute_buy_live/execute_sell_live stub）、live 初始化/恢复/对账/PCS、手工队列、真实 adapter（DB/Collector/SenderResolver/EventWriter stats/GateServices/TraderFactory/Telegram）、M5-T9 fixtures（rust/fixtures/engine/** 0 files）、OQ-M5-16 OPEN",
-    "traders QA 非阻塞 R8/R10/R12 与 orchestration N1–N3；M5 Gate 5 审批"
+    "production bridge/adapters/CLI 未接（DB/Collector/SenderResolver/EventWriter stats/GateServices/TraderFactory/Telegram）",
+    "M5-T9 全量 JS oracle 录制与 coverage（29/7/119/490 差集门；eng-live-*/eng-manual-*/eng-recover-*）",
+    "OQ-M5-16 OPEN（build_factor_values_for_time_series / build_pre_buy_check_factor_values_skipped 仍 engine 本地）",
+    "M5 QA 非阻塞遗留：traders R8/R10/R12/R13、orchestration N1–N3、live slice 剩余非阻塞（timer 时序/failed_inserts/latencyTrace 可选）",
+    "M5 Gate 5 审批"
    ]
   },
   "M6": {
-   "status": "in-progress-W1-W2-PASS-W3-QA",
+   "status": "waiting-Gate-6-W1-W8-ALL-PASS",
    "userApproved": false,
    "done": [
-    "web-server-core spec QA PASS reverify 3 (sha 50aab9aa…; report 8361b4b5; B9–B11/N6/N11 closed)",
-    "ave-api-client rv1 QA covered (sha de8942c1…); DIV-M6-001..009 registered (007 extended W1+W2, 008 curl adapter, 009 OQ-16); route-matrix 204 (W 163/U 7/D 1/X 33)",
-    "W1 core server PASS reverify 4 (64ebb057→d1be4c06→52a1b1f5→4407ac70; report f5e85280; R3 closed; 8 files/324 cases: auth 23/body_errors 110/cors 11/health_api 11/injection 1/not_found 12/pages 61/static_headers 95)",
-    "W2 experiments/data/delete/position PASS reverify 3 (4f136c3b→0694c331→fea21ad5; report c4f7574e; B5-R closed; 6 files/263 cases: create_experiment_validation 103/data_read 55/delete_guard 14/experiment_crud 50/kline_refresh 16/position_analysis 25)"
+    "web-server-core spec QA PASS reverify 3 (sha 50aab9aa…; current spec sha 825636e7…; report 8361b4b5; B9–B11/N6/N11 closed)",
+    "ave-api-client rv1 QA covered (sha de8942c1…); DIV-M6-001..012 registered (007 extended W1+W2, 008 curl adapter, 009 OQ-16, 010/011/012 UTF-16 ordering/slice); route-matrix 204 (W 163/U 7/D 1/X 33)",
+    "W1 core server PASS reverify 4 (64ebb057→d1be4c06→52a1b1f5→4407ac70; report f5e85280; R3 closed; 8 files/324 cases)",
+    "W2 experiments/data/delete/position PASS reverify 4 (4f136c3b→0694c331→fea21ad5→4e65d1732; report 1d3fa9d45; checked ToPrimitive residual closed; 6 files/282 cases)",
+    "W3 strategy library PASS reverify 3 (a090de8f→790ce5b22→73d30e5bf; report a78cfda93; B5/B6 closed; 3 files/505 cases: registries 28 + strategy_library_endpoints 171 + validate_pack 306)",
+    "W4 case collections PASS reverify 2 (35a5c2296→bbbcb234d→1b9450227; report 416f2ca93; B1/B4/B5 closed; 3 files/264 cases; DIV-M6-010/011)",
+    "W5 wallets/holders/executors/manual/live-wallets/trader PASS reverify (3876a5062→73d30e5bf→7e07418c7; report 8b4cbf746; B1/B2/page-param decode closed; 7 files/223 cases)",
+    "W6 charts/token global read PASS reverify (d1e2e1276→3dac398a2→b917bdcb7; report b0115ebed incl §9; W6-B1 closed; 9 files/78 cases; DIV-M6-012)",
+    "W7 monitor/ops PASS (2ace187c2→1390610fd; report f6a38b66d; 6 files/171 cases; 12 routes)",
+    "W8 AVE tools/wallet-analysis PASS (23c097628→36c35f7ba; report 68098b4f4; 9 files/433 cases; 30 routes; W8-N1/N2 non-blocking follow-ups)"
    ],
    "failNeedsFix": [],
    "inProgress": [
-    "W3 strategy library routes/registries/validate implementation a090de8f (3 files/333 cases: HTTP 118 [registries 28 + endpoints 90] + validate 215) — QA in progress, NOT PASS"
+    "W8-N1/N2 follow-up fix WIP on unmerged branch feat/m6-w8 (/private/tmp/rm-w8) — NOT merged / NOT QA"
    ],
    "pending": [
-    "W4–W8 implementation",
-    "W1/W2 non-blocking leftovers (corrupt Huffman text, br DIV-M6-007, spec text sync, N28–N32)",
-    "M6 Gate 6 审批"
+    "W8-N1（generate-labels falsy 覆盖）/W8-N2（CurlAveHttp 临时配置安全硬化）非阻断待 Lead 裁定；合并 feat/m6-w8 后复验",
+    "W1/W2/W4/W5/W6/W7/W8 非阻塞遗留与 spec/README 文本同步（corrupt Huffman 文案、br DIV-M6-007、W6-N1..N10、W7-N1..N12、W8-N3..N7、W4-B1 注记等）",
+    "M6 Gate 6 用户审批"
    ]
   },
   "M7": {
@@ -4557,7 +4575,6 @@
   "M1": [
    "docs/rust-migration/gates/qa-m1-T1-T2-verification.md",
    "docs/rust-migration/gates/qa-m1-T3-verification.md",
-   "docs/rust-migration/gates/qa-m1-core-leaves-verification.md",
    "docs/rust-migration/gates/qa-m1-T4a-verification.md",
    "docs/rust-migration/gates/qa-m1-T4b-verification.md",
    "docs/rust-migration/gates/qa-m1-T4c-verification.md",
@@ -4566,10 +4583,24 @@
    "docs/rust-migration/gates/qa-m1-T4f-verification.md",
    "docs/rust-migration/gates/qa-m1-T4g-verification.md",
    "docs/rust-migration/gates/qa-m1-T4h-verification.md",
-   "docs/rust-migration/gates/qa-m1-T4i-verification.md"
+   "docs/rust-migration/gates/qa-m1-T4i-verification.md",
+   "docs/rust-migration/gates/qa-m1-core-leaves-verification.md",
+   "docs/rust-migration/gates/qa-m1-spec-review-T1-T3.md",
+   "docs/rust-migration/gates/qa-m1-spec-review-T2.md",
+   "docs/rust-migration/gates/qa-m1-spec-review-T4a.md",
+   "docs/rust-migration/gates/qa-m1-spec-review-T4b.md",
+   "docs/rust-migration/gates/qa-m1-spec-review-T4c.md",
+   "docs/rust-migration/gates/qa-m1-spec-review-T4d.md",
+   "docs/rust-migration/gates/qa-m1-spec-review-T4e.md",
+   "docs/rust-migration/gates/qa-m1-spec-review-T4f.md",
+   "docs/rust-migration/gates/qa-m1-spec-review-T4g.md",
+   "docs/rust-migration/gates/qa-m1-spec-review-T4h.md",
+   "docs/rust-migration/gates/qa-m1-spec-review-T4i.md",
+   "docs/rust-migration/gates/qa-m1-spec-review-core-leaves.md"
   ],
   "M2": [
    "docs/rust-migration/gates/qa-m2-first-batch-verification.md",
+   "docs/rust-migration/gates/qa-m2-m5-spec-reverify.md",
    "docs/rust-migration/gates/qa-m2-second-batch-verification.md",
    "docs/rust-migration/gates/qa-m2-spec-review-backtest-engine.md",
    "docs/rust-migration/gates/qa-m2-spec-review-cache-stats.md"
@@ -4587,6 +4618,13 @@
    "docs/rust-migration/gates/qa-m3-spec-review-point-type-routing.md",
    "docs/rust-migration/gates/qa-m3-spec-review-tpa-sell-gate.md",
    "docs/rust-migration/gates/qa-m3-spec-review-wallet-profile-scoring.md",
+   "docs/rust-migration/gates/qa-m3-t7-gmgn-verification.md",
+   "docs/rust-migration/gates/qa-m3-t9-case-sync-verification.md",
+   "docs/rust-migration/gates/qa-m3-tools-batch2-verification.md",
+   "docs/rust-migration/gates/qa-m3-tools-batch3-reverify.md",
+   "docs/rust-migration/gates/qa-m3-tools-batch3-reverify2.md",
+   "docs/rust-migration/gates/qa-m3-tools-batch3-reverify3.md",
+   "docs/rust-migration/gates/qa-m3-tools-batch3-verification.md",
    "docs/rust-migration/gates/qa-m3-tpa-sell-gate-reverify.md",
    "docs/rust-migration/gates/qa-m3-tpa-sell-gate-verification.md",
    "docs/rust-migration/gates/qa-m3-wallet-profile-scoring-verification.md"
@@ -4599,6 +4637,7 @@
   ],
   "M5": [
    "docs/rust-migration/gates/qa-m5-engine-core-slice-verification.md",
+   "docs/rust-migration/gates/qa-m5-live-slice-verification.md",
    "docs/rust-migration/gates/qa-m5-orchestration-verification.md",
    "docs/rust-migration/gates/qa-m5-spec-review-abstract-engine.md",
    "docs/rust-migration/gates/qa-m5-spec-review-traders-live.md",
@@ -4607,7 +4646,18 @@
   ],
   "M6": [
    "docs/rust-migration/gates/qa-m6-w1-verification.md",
+   "docs/rust-migration/gates/qa-m6-w2-reverify4.md",
    "docs/rust-migration/gates/qa-m6-w2-verification.md",
+   "docs/rust-migration/gates/qa-m6-w3-reverify3.md",
+   "docs/rust-migration/gates/qa-m6-w3-verification.md",
+   "docs/rust-migration/gates/qa-m6-w4-reverify.md",
+   "docs/rust-migration/gates/qa-m6-w4-reverify2.md",
+   "docs/rust-migration/gates/qa-m6-w4-verification.md",
+   "docs/rust-migration/gates/qa-m6-w5-reverify.md",
+   "docs/rust-migration/gates/qa-m6-w5-verification.md",
+   "docs/rust-migration/gates/qa-m6-w6-verification.md",
+   "docs/rust-migration/gates/qa-m6-w7-verification.md",
+   "docs/rust-migration/gates/qa-m6-w8-verification.md",
    "docs/rust-migration/gates/qa-m6-web-server-core-spec-review.md"
   ]
  },
@@ -4627,17 +4677,19 @@
   "cargo run --manifest-path rust/Cargo.toml -p richer-cli -- status"
  ],
  "blockers": [
-  "M6 W3 QA in progress (implementation a090de8f; 3 files/333 cases) — NOT PASS; W4–W8 pending",
-  "M3 analysis-tools batch2 924ee4cb committed NOT QA (6 fixtures not in tools/index); remaining tools (GMGN/case-sync/backtest-token-case/exp-cleanup/daily sybil) + all DB tool gateways placeholder — overall M3 tools/Gate 3 NOT complete",
-  "M5 live execution/manual queue/live recovery/real adapters/M5-T9 fixtures pending (live/manual/recovery working-tree WIP); OQ-M5-16 OPEN; traders R8/R10/R12 & orchestration N1–N3 non-blocking",
-  "M2 T2–T7/T9/DB adapter/runner wiring pending; M4 real network adapter + $jsDecimal core codec (N2) + large replay synthetic boundary (N14) pending; M6 W4–W8 pending",
-  "M1–M6 all lack user Gate approval (only M0 approved)"
+  "M1–M6 all lack user Gate approval (only M0 approved 2026-12-24); Gate 6 awaiting user approval",
+  "M6: W8-N1/N2 non-blocking follow-ups pending Lead ruling (fix WIP branch feat/m6-w8 unmerged/not QA); W1/W2/W4/W5/W6/W7/W8 non-blocking items & spec text sync before Gate 6",
+  "M3: T13 daily/scan-copy on unmerged branch feat/m3-t13-daily (WIP not QA); real PostgREST/DB tool gateways placeholder; W4 web not yet switched to shared richer-analysis::case_collection; overall Gate 3 pending",
+  "M5: production bridge/adapters/CLI, full M5-T9 oracle/coverage (29/7/119/490 diff gate), OQ-M5-16 OPEN; non-blocking residuals pending",
+  "M2 T2–T7/T9 on unmerged branch feat/m2-t2-t4 (WIP not QA); DB/TickQueryClient adapter/runner wiring/factorSellFilter T6/E1 pending; M4 real network adapter/$jsDecimal core codec N2/N14 pending",
+  "M1 awaiting Gate 1; core/t3-extra 87 fixtures not wired; point-type/backtest fixture-index specSha drift pending"
  ],
  "nextSteps": [
-  "M6: finish W3 QA/fixes; implement W4–W8; clean W1/W2 non-blocking & spec text sync",
-  "M3: QA tools batch2 924ee4cb (register 6 fixtures into tools/index), implement remaining tools + real PostgREST gateway; prepare Gate 3",
-  "M5: finish live/manual/recovery/real adapter + M5-T9 fixtures + QA; close R10/R12/OQ-M5-16",
-  "M4: real ANKR WSS/HTTP/ethers adapter, $jsDecimal into core codec, confirm N14 boundary",
-  "M2: finish T2–T7/T9/DB adapter/runner wiring; M1 awaiting user Gate 1; clean spec/index sha drift and N items before Gates"
+  "M6: await user Gate 6 approval; rule on W8-N1/N2 (merge feat/m6-w8 fix then reverify); clean non-blocking items & spec/README sync",
+  "M3: merge/accept T13 daily/scan-copy (feat/m3-t13-daily); implement real PostgREST gateway; switch W4 web to shared case_collection core; prepare Gate 3",
+  "M5: finish production bridge/adapters/CLI + full M5-T9 oracle/coverage (29/7/119/490 diff gate); close OQ-M5-16; clean residuals; prepare Gate 5",
+  "M2: advance feat/m2-t2-t4 (T2–T7/T9) & QA; wire DB/TickQueryClient adapter/runner/factorSellFilter T6/E1",
+  "M4: real ANKR WSS/HTTP/ethers adapter, $jsDecimal into core codec, confirm N14 boundary; prepare Gate 4",
+  "M1: await user Gate 1; wire t3-extra & clean spec/index sha drift; sync ledgers before each Gate"
  ]
 }
