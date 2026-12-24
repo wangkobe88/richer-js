@@ -13,7 +13,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use richer_analysis::jsutil::prop;
+use richer_analysis::jsutil::{js_add, prop};
 use richer_analysis::jstime::to_iso_string;
 use richer_analysis::roster::{
     build_clusters_from_pairs, build_sybil_out_clusters, with_stable_generated_at, SybilOpts,
@@ -345,9 +345,6 @@ fn sybil_inner(argv: &[String], env: &mut SybilEnv) -> Result<i32, String> {
         ),
     ]);
     let stable_out = with_stable_generated_at(prev_roster.as_ref(), &out, &now_iso);
-    if let Some(parent) = out_file.parent() {
-        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
     fs::write(&out_file, format!("{}\n", pretty_stringify_indent(&stable_out, 1)))
         .map_err(|e| e.to_string())?;
     env.logs.push(String::new());
@@ -432,6 +429,14 @@ fn machine_arg(argv: &[String], name: &str, def: JsVal) -> JsVal {
     }
 }
 
+fn lower_js(v: &JsVal) -> String {
+    if v.js_truthy() {
+        v.js_to_string().to_lowercase()
+    } else {
+        String::new()
+    }
+}
+
 fn is_addr(a: &str) -> bool {
     let b = a.as_bytes();
     b.len() == 42 && b[0] == b'0' && b[1] == b'x' && b[2..].iter().all(|c| c.is_ascii_hexdigit() && matches!(c, b'0'..=b'9' | b'a'..=b'f'))
@@ -495,14 +500,7 @@ fn machine_inner(argv: &[String], env: &mut MachineRosterEnv) -> Result<i32, Str
         if !hit {
             continue;
         }
-        let addr = {
-            let a = prop(r, "address");
-            if a.js_truthy() {
-                a.js_to_string().to_lowercase()
-            } else {
-                String::new()
-            }
-        };
+        let addr = lower_js(&prop(r, "address"));
         if !addr.is_empty() && !wallets.contains(&addr) {
             wallets.push(addr);
         }
@@ -528,7 +526,7 @@ fn machine_inner(argv: &[String], env: &mut MachineRosterEnv) -> Result<i32, Str
     };
     let prev_wallets: Vec<String> = match prev.as_ref() {
         Some(p) => match prop(p, "wallets") {
-            JsVal::Array(a) => a.iter().map(|w| w.js_to_string().to_lowercase()).collect(),
+            JsVal::Array(a) => a.iter().map(lower_js).collect(),
             _ => Vec::new(),
         },
         None => Vec::new(),
@@ -548,7 +546,7 @@ fn machine_inner(argv: &[String], env: &mut MachineRosterEnv) -> Result<i32, Str
         Some(p) => {
             let pv = prop(p, "version");
             if pv.js_truthy() {
-                pv.js_to_number() + 1.0
+                js_add(&pv, &JsVal::Number(1.0)).js_to_number()
             } else {
                 1.0
             }
@@ -598,9 +596,6 @@ fn machine_inner(argv: &[String], env: &mut MachineRosterEnv) -> Result<i32, Str
     if !write {
         env.logs.push("[dry] 未写文件（加 --write 写入）".to_string());
         return Ok(0);
-    }
-    if let Some(parent) = roster_path.parent() {
-        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
     fs::write(&roster_path, format!("{}\n", pretty_stringify_indent(&payload, 2)))
         .map_err(|e| e.to_string())?;

@@ -71,7 +71,7 @@ fn roster_pure_fixture_parity() {
     let text = fs::read_to_string(tools_dir().join("roster_pure.json")).unwrap();
     let doc = parse_ordered(&text).unwrap();
     let ops = as_array(&prop(&doc, "ops"));
-    assert_eq!(ops.len(), 35);
+    assert_eq!(ops.len(), 40);
     let cmp = CompareOptions { max_diffs: 10, ..CompareOptions::default() };
     for op in &ops {
         let op_name = prop(op, "op").js_to_string();
@@ -146,12 +146,18 @@ fn roster_pure_fixture_parity() {
                 } else {
                     Some(build_v)
                 };
+                let limits_v = prop(&input, "limits");
+                let limits_opt = if matches!(limits_v, JsVal::Null | JsVal::Undefined) {
+                    None
+                } else {
+                    Some(limits_v)
+                };
                 check_sanity_gate(&SanityInputs {
                     prev: prev_opt.as_ref(),
                     next: &next,
                     scan: scan_opt.as_ref(),
                     build: build_opt.as_ref(),
-                    limits: None,
+                    limits: limits_opt.as_ref(),
                 })
             }
             "roster.buildRoster" => {
@@ -308,6 +314,7 @@ fn fixed_clock_at(ms: f64) -> Rc<dyn Clock> {
 #[test]
 fn sybil_cli_dry_commit_and_stable_generated_at() {
     let root = tmp_dir("sybil");
+    fs::create_dir_all(root.join("config/rosters")).unwrap();
     write_pairs_gz(&root, &pairs_payload(Some(14.0), true));
     // dry-run
     let mut env = SybilEnv::new(root.clone(), fixed_clock_at(1767225600000.0));
@@ -440,6 +447,7 @@ fn prof(addr: &str, tags: Vec<&str>) -> JsVal {
 #[test]
 fn machine_roster_cli_dry_write_version_and_pagination() {
     let root = tmp_dir("machine");
+    fs::create_dir_all(root.join("config/rosters")).unwrap();
     let w1 = "0x1111111111111111111111111111111111111111";
     let w2 = "0x2222222222222222222222222222222222222222";
     let w3 = "0x3333333333333333333333333333333333333333";

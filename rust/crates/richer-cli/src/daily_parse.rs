@@ -1,512 +1,771 @@
 //! Port of `scripts/daily-model-update/lib/parse.js` (baseline 093732b3):
 //! stdout protocol parsers shared by daily step3/step4/step5. Pure, zero deps.
-//! Regex semantics are hand-matched (no external regex dependency per O-15).
+//!
+//! Hand-matched JS regex semantics (no external regex dependency per O-15):
+//! `\s` = JS whitespace set (incl. newlines/BOM/NBSP), `.` = non-line-terminator,
+//! `^`/`$` multiline line terminators, lazy `.*?` same-line scan, `\S+` greedy
+//! with literal backtrack, `parseInt`/`parseFloat` number coercion.
 
-use serde_json::{json, Map, Value};
+use serde_json::{json, Map, Number, Value};
 
-fn is_ws_char(c: char) -> bool {
-    c.is_whitespace()
+fn is_js_ws(c: char) -> bool {
+    matches!(
+        c,
+        '\t' | '\n'
+            | '\u{0b}'
+            | '\u{0c}'
+            | '\r'
+            | ' '
+            | '\u{00a0}'
+            | '\u{1680}'
+            | '\u{2000}'..='\u{200a}'
+            | '\u{2028}'
+            | '\u{2029}'
+            | '\u{202f}'
+            | '\u{205f}'
+            | '\u{3000}'
+            | '\u{feff}'
+    )
 }
 
-fn is_word_char(c: char) -> bool {
-    c.is_ascii_alphanumeric() || c == '_'
+fn is_line_term(c: char) -> bool {
+    matches!(c, '\n' | '\r' | '\u{2028}' | '\u{2029}')
 }
 
-fn parse_u64_prefix(s: &str) -> Option<(u64, usize)> {
-    let bytes = s.as_bytes();
+fn next_char(s: &str, pos: usize) -> Option<(char, usize)> {
+    s[pos..].chars().next().map(|c| (c, pos + c.len_utf8()))
+}
+
+fn skip_ws(s: &str, mut pos: usize) -> usize {
+    while let Some((c, n)) = next_char(s, pos) {
+        if is_js_ws(c) {
+            pos = n;
+        } else {
+            break;
+        }
+    }
+    pos
+}
+
+fn skip_ws_min(s: &str, pos: usize) -> Option<usize> {
+    let n = skip_ws(s, pos);
+    if n > pos {
+        Some(n)
+    } else {
+        None
+    }
+}
+
+fn skip_spaces(s: &str, mut pos: usize) -> usize {
+    while let Some((c, n)) = next_char(s, pos) {
+        if c == ' ' {
+            pos = n;
+        } else {
+            break;
+        }
+    }
+    pos
+}
+
+fn strip_at(s: &str, pos: usize, lit: &str) -> Option<usize> {
+    if s[pos..].starts_with(lit) {
+        Some(pos + lit.len())
+    } else {
+        None
+    }
+}
+
+fn parse_digits(s: &str, pos: usize) -> Option<(String, usize)> {
+    let b = s.as_bytes();
+    let mut end = pos;
+    while end < b.len() && b[end].is_ascii_digit() {
+        end += 1;
+    }
+    if end == pos {
+        None
+    } else {
+        Some((s[pos..end].to_string(), end))
+    }
+}
+
+fn num_from_digits(digits: &str) -> Value {
+    let t = digits.trim_start_matches('0');
+    let t = if t.is_empty() { "0" } else { t };
+    if t.len() <= 15 {
+        if let Ok(u) = t.parse::<u64>() {
+            return Value::Number(Number::from(u));
+        }
+    }
+    match digits.parse::<f64>() {
+        Ok(f) => match Number::from_f64(f) {
+            Some(n) => Value::Number(n),
+            None => Value::Null,
+        },
+        Err(_) => Value::Null,
+    }
+}
+
+fn parse_float_prefix(cap: &str) -> Option<f64> {
+    // JS parseFloat on a `[\d.]+` capture: longest valid decimal prefix.
+    let chars: Vec<char> = cap.chars().collect();
     let mut i = 0usize;
-    while i < bytes.len() && bytes[i].is_ascii_digit() {
+    let mut seen_dot = false;
+    let mut seen_digit = false;
+    let mut out = String::new();
+    while i < chars.len() {
+        let c = chars[i];
+        if c.is_ascii_digit() {
+            seen_digit = true;
+            out.push(c);
+        } else if c == '.' && !seen_dot {
+            seen_dot = true;
+            out.push(c);
+        } else {
+            break;
+        }
         i += 1;
     }
-    if i == 0 {
+    if !seen_digit {
         return None;
     }
-    let n: u64 = s[..i].parse().ok()?;
-    Some((n, i))
+    out.parse::<f64>().ok()
 }
 
-fn parse_u64_all(s: &str) -> Option<u64> {
-    if s.is_empty() || !s.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-    s.parse().ok()
-}
-
-fn parse_comma_int(s: &str) -> Option<i64> {
-    let cleaned: String = s.chars().filter(|&c| c != ',').collect();
+fn parse_comma_opt(cap: &str) -> Option<Value> {
+    let cleaned: String = cap.chars().filter(|&c| c != ',').collect();
     if cleaned.is_empty() || !cleaned.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
-    cleaned.parse::<i64>().ok()
+    Some(num_from_digits(&cleaned))
 }
 
-fn skip_ws(s: &str) -> (&str, usize) {
-    let mut i = 0usize;
-    for (idx, c) in s.char_indices() {
-        if !is_ws_char(c) {
-            return (&s[idx..], i);
+fn is_line_end(s: &str, pos: usize) -> bool {
+    match next_char(s, pos) {
+        None => true,
+        Some((c, _)) => is_line_term(c),
+    }
+}
+
+fn find_occurrences(s: &str, lit: &str) -> Vec<usize> {
+    let mut out = Vec::new();
+    let mut pos = 0usize;
+    while pos < s.len() {
+        if s[pos..].starts_with(lit) {
+            out.push(pos);
         }
-        i = idx + c.len_utf8();
+        pos += s[pos..].chars().next().map(|c| c.len_utf8()).unwrap_or(1);
     }
-    ("", i)
+    out
 }
 
-fn skip_spaces(s: &str) -> (&str, usize) {
-    let mut i = 0usize;
-    for (idx, c) in s.char_indices() {
-        if c != ' ' {
-            return (&s[idx..], i);
+fn line_start_positions(s: &str) -> Vec<usize> {
+    let mut out = vec![0usize];
+    let mut pos = 0usize;
+    while pos < s.len() {
+        let ch = s[pos..].chars().next().unwrap_or('\0');
+        pos += ch.len_utf8();
+        if is_line_term(ch) {
+            out.push(pos);
         }
-        i = idx + c.len_utf8();
     }
-    ("", i)
+    out
 }
 
-fn skip_ws0(s: &str) -> &str {
-    skip_ws(s).0
+// ───────────────────────────── parseTokenProfileRun ─────────────────────────────
+
+/// `^token 全集\s+(\d+)$` (m)
+fn match_token_line_at(s: &str, pos: usize) -> Option<Value> {
+    let mut p = strip_at(s, pos, "token 全集")?;
+    p = skip_ws_min(s, p)?;
+    let (d, p) = parse_digits(s, p)?;
+    if !is_line_end(s, p) {
+        return None;
+    }
+    Some(num_from_digits(&d))
 }
 
-/// `^token 全集\s+(\d+)$`
-fn match_token_line(line: &str) -> Option<u64> {
-    let rest = line.strip_prefix("token 全集")?;
-    let (rest, skipped) = skip_ws(rest);
-    if skipped == 0 {
-        return None;
-    }
-    parse_u64_all(rest)
+/// `^ticks\s+(\d+)\s*\/\s*(\d+)\s*token（(\d+)ms）` (m)
+fn match_ticks_line_at(s: &str, pos: usize) -> Option<(Value, Value, Value)> {
+    let mut p = strip_at(s, pos, "ticks")?;
+    p = skip_ws_min(s, p)?;
+    let (a, p1) = parse_digits(s, p)?;
+    p = skip_ws(s, p1);
+    p = strip_at(s, p, "/")?;
+    p = skip_ws(s, p);
+    let (b, p2) = parse_digits(s, p)?;
+    p = skip_ws(s, p2);
+    p = strip_at(s, p, "token（")?;
+    let (c, p3) = parse_digits(s, p)?;
+    let _ = strip_at(s, p3, "ms）")?;
+    Some((
+        num_from_digits(&a),
+        num_from_digits(&b),
+        num_from_digits(&c),
+    ))
 }
 
-/// `^ticks\s+(\d+)\s*\/\s*(\d+)\s*token（(\d+)ms）`
-fn match_ticks_line(line: &str) -> Option<(u64, u64, u64)> {
-    let rest = line.strip_prefix("ticks")?;
-    let (rest0, sk) = skip_ws(rest);
-    if sk == 0 {
-        return None;
-    }
-    let (a, la) = parse_u64_prefix(rest0)?;
-    let rest = skip_ws0(&rest0[la..]);
-    let rest = rest.strip_prefix('/')?;
-    let rest = skip_ws0(rest);
-    let (b, lb) = parse_u64_prefix(rest)?;
-    let rest = skip_ws0(&rest[lb..]);
-    let rest = rest.strip_prefix("token（")?;
-    let (c, lc) = parse_u64_prefix(rest)?;
-    let rest = &rest[lc..];
-    let _ = rest.strip_prefix("ms）")?;
-    Some((a, b, c))
+fn trim_js(raw: &str) -> String {
+    let s = raw.trim_start_matches(is_js_ws);
+    s.trim_end_matches(is_js_ws).to_string()
 }
 
-/// `^写入 token_profiles\s+(\d+)\s*行（source=offline,\s*([^）]+)）`
-fn match_write_line(line: &str) -> Option<(u64, String)> {
-    let rest = line.strip_prefix("写入 token_profiles")?;
-    let (rest0, sk) = skip_ws(rest);
-    if sk == 0 {
+/// `^写入 token_profiles\s+(\d+)\s*行（source=offline,\s*([^）]+)）` (m)
+fn match_write_line_at(s: &str, pos: usize) -> Option<(Value, String)> {
+    let mut p = strip_at(s, pos, "写入 token_profiles")?;
+    p = skip_ws_min(s, p)?;
+    let (a, p1) = parse_digits(s, p)?;
+    p = skip_ws(s, p1);
+    p = strip_at(s, p, "行（source=offline,")?;
+    p = skip_ws(s, p);
+    let rest = &s[p..];
+    let end_off = rest.find('）')?;
+    if end_off == 0 {
         return None;
     }
-    let (a, la) = parse_u64_prefix(rest0)?;
-    let rest = skip_ws0(&rest0[la..]);
-    let rest = rest.strip_prefix("行（source=offline,")?;
-    let rest = skip_ws0(rest);
-    let end = rest.find('）')?;
-    let ver = rest[..end].trim().to_string();
-    Some((a, ver))
+    let ver = trim_js(&rest[..end_off]);
+    Some((num_from_digits(&a), ver))
 }
 
-/// `^ {2}([a-z_]+) +(\d+) *$`
-fn match_category_line(line: &str) -> Option<(String, i64)> {
-    let rest = line.strip_prefix("  ")?;
-    if rest.starts_with(' ') {
+/// `^ {2}([a-z_]+) +(\d+) *$` (gm)
+fn match_category_line_at(s: &str, pos: usize) -> Option<(String, Value)> {
+    if !s[pos..].starts_with("  ") {
         return None;
     }
-    let bytes = rest.as_bytes();
-    let mut i = 0usize;
-    while i < bytes.len() && (bytes[i].is_ascii_lowercase() || bytes[i] == b'_') {
-        i += 1;
+    let mut p = pos + 2;
+    let b = s.as_bytes();
+    let start = p;
+    while p < b.len() && (b[p].is_ascii_lowercase() || b[p] == b'_') {
+        p += 1;
     }
-    if i == 0 {
+    if p == start {
         return None;
     }
-    let name = rest[..i].to_string();
-    let after = &rest[i..];
-    let (after0, sp) = skip_spaces(after);
-    if sp == 0 {
+    let name = s[start..p].to_string();
+    let p2 = skip_spaces(s, p);
+    if p2 == p {
         return None;
     }
-    let (n, ln) = parse_u64_prefix(after0)?;
-    let tail = &after0[ln..];
-    if !tail.bytes().all(|b| b == b' ') {
+    let (n, p3) = parse_digits(s, p2)?;
+    let p4 = skip_spaces(s, p3);
+    if !is_line_end(s, p4) {
         return None;
     }
-    Some((name, n as i64))
-}
-
-fn split_lines(out: &str) -> Vec<&str> {
-    // JS `/m` `$` matches before `\r` in CRLF input; strip CR so line-local
-    // matchers see the same logical line.
-    out.split('\n')
-        .map(|l| l.strip_suffix('\r').unwrap_or(l))
-        .collect()
+    Some((name, num_from_digits(&n)))
 }
 
 /// `parseTokenProfileRun(out)`.
 pub fn parse_token_profile_run(out: &str) -> Value {
-    let mut tokens: Option<u64> = None;
-    let mut ticks: Option<(u64, u64, u64)> = None;
-    let mut written: Option<(u64, String)> = None;
-    let mut cat = Map::new();
-    for line in split_lines(out) {
+    let mut tokens: Option<Value> = None;
+    let mut ticks: Option<(Value, Value, Value)> = None;
+    let mut written: Option<(Value, String)> = None;
+    let mut cat: Map<String, Value> = Map::new();
+    for pos in line_start_positions(out) {
         if tokens.is_none() {
-            tokens = match_token_line(line);
+            if let Some(v) = match_token_line_at(out, pos) {
+                tokens = Some(v);
+            }
         }
         if ticks.is_none() {
-            ticks = match_ticks_line(line);
+            if let Some(v) = match_ticks_line_at(out, pos) {
+                ticks = Some(v);
+            }
         }
         if written.is_none() {
-            written = match_write_line(line);
+            if let Some(v) = match_write_line_at(out, pos) {
+                written = Some(v);
+            }
         }
-        if let Some((name, n)) = match_category_line(line) {
-            cat.insert(name, Value::Number(n.into()));
+        if let Some((name, n)) = match_category_line_at(out, pos) {
+            cat.insert(name, n);
         }
     }
     json!({
-        "tokens": tokens.map(|v| json!(v)).unwrap_or(Value::Null),
-        "ticks": ticks.map(|(t, _, _)| json!(t)).unwrap_or(Value::Null),
-        "tokens_with_ticks": ticks.map(|(_, w, _)| json!(w)).unwrap_or(Value::Null),
-        "fetch_ms": ticks.map(|(_, _, m)| json!(m)).unwrap_or(Value::Null),
-        "written": written.as_ref().map(|(w, _)| json!(w)).unwrap_or(Value::Null),
+        "tokens": tokens.unwrap_or(Value::Null),
+        "ticks": ticks.as_ref().map(|(t, _, _)| t.clone()).unwrap_or(Value::Null),
+        "tokens_with_ticks": ticks.as_ref().map(|(_, w, _)| w.clone()).unwrap_or(Value::Null),
+        "fetch_ms": ticks.as_ref().map(|(_, _, m)| m.clone()).unwrap_or(Value::Null),
+        "written": written.as_ref().map(|(w, _)| w.clone()).unwrap_or(Value::Null),
         "classifier_version": written.as_ref().map(|(_, v)| Value::String(v.clone())).unwrap_or(Value::Null),
         "category_counts": Value::Object(cat),
     })
 }
 
-/// Find a line-local match of an unanchored pattern given as a sequence of
-/// literal chunks and capture matchers.
-fn find_literal(s: &str, pat: &str) -> Option<usize> {
-    s.find(pat)
+// ───────────────────────────── parseWalletProfilesRun ─────────────────────────────
+
+/// `\[阶段1\]\s*(\w+)\s+(\d+)\s+行.*?HF\(count≥(\d+)\)=(\d+)`
+fn try_wallet_stage1_at(s: &str, after_lit: usize) -> Option<(String, Value, Value, Value)> {
+    let mut c = skip_ws(s, after_lit); // \s*
+    let start = c;
+    let b = s.as_bytes();
+    while c < b.len() && (b[c].is_ascii_alphanumeric() || b[c] == b'_') {
+        c += 1;
+    }
+    if c == start {
+        return None;
+    }
+    let src = s[start..c].to_string();
+    c = skip_ws_min(s, c)?;
+    let (rows, c1) = parse_digits(s, c)?;
+    c = skip_ws_min(s, c1)?;
+    c = strip_at(s, c, "行")?;
+    // .*? (non-line-terminator, lazy) then HF(count≥(\d+))=(\d+)
+    loop {
+        let (ch, n) = next_char(s, c)?;
+        if is_line_term(ch) {
+            return None;
+        }
+        if s[c..].starts_with("HF(count≥") {
+            let q = c + "HF(count≥".len();
+            if let Some((thr, q1)) = parse_digits(s, q) {
+                if let Some(q2) = strip_at(s, q1, ")=") {
+                    if let Some((hff, _q3)) = parse_digits(s, q2) {
+                        return Some((
+                            src,
+                            num_from_digits(&rows),
+                            num_from_digits(&thr),
+                            num_from_digits(&hff),
+                        ));
+                    }
+                }
+            }
+        }
+        c = n;
+    }
 }
 
-/// Stage1 is matched against the whole output (JS regex `\s` spans newlines:
-/// `[阶段1]\s*(\w+)\s+(\d+)\s+行.*?HF(count≥(\d+))=(\d+)`; `.` does not cross lines).
-fn try_wallet_stage1(rest: &str) -> Option<(String, u64, u64, u64)> {
-    let (r, _) = skip_ws(rest); // \s* (zero allowed)
-    let bytes = r.as_bytes();
-    let mut i = 0usize;
-    while i < bytes.len() && is_word_char(bytes[i] as char) {
-        i += 1;
+/// `\[阶段3\]\s+(\d+)\s+token → 有分类行\s+(\d+)`
+fn try_wallet_stage3_at(s: &str, after_lit: usize) -> Option<(Value, Value)> {
+    let mut c = skip_ws_min(s, after_lit)?;
+    let (toks, c1) = parse_digits(s, c)?;
+    c = skip_ws_min(s, c1)?;
+    c = strip_at(s, c, "token → 有分类行")?;
+    c = skip_ws_min(s, c)?;
+    let (hit, _c2) = parse_digits(s, c)?;
+    Some((num_from_digits(&toks), num_from_digits(&hit)))
+}
+
+/// `\[阶段4\]\s+(\d+)\s+个 HF 钱包 profile`
+fn try_wallet_stage4_at(s: &str, after_lit: usize) -> Option<Value> {
+    let mut c = skip_ws_min(s, after_lit)?;
+    let (n, c1) = parse_digits(s, c)?;
+    c = skip_ws_min(s, c1)?;
+    let _ = strip_at(s, c, "个 HF 钱包 profile")?;
+    Some(num_from_digits(&n))
+}
+
+/// `===\s*完成\s*===\s*upsert\s+(\d+)\s+行`
+fn try_wallet_done_at(s: &str, after_lit: usize) -> Option<Value> {
+    let mut c = skip_ws(s, after_lit);
+    c = strip_at(s, c, "完成")?;
+    c = skip_ws(s, c);
+    c = strip_at(s, c, "===")?;
+    c = skip_ws(s, c);
+    c = strip_at(s, c, "upsert")?;
+    c = skip_ws_min(s, c)?;
+    let (n, c1) = parse_digits(s, c)?;
+    c = skip_ws_min(s, c1)?;
+    let _ = strip_at(s, c, "行")?;
+    Some(num_from_digits(&n))
+}
+
+fn find_first_lit<T, F>(s: &str, lit: &str, mut f: F) -> Option<T>
+where
+    F: FnMut(&str, usize) -> Option<T>,
+{
+    for pos in find_occurrences(s, lit) {
+        if let Some(v) = f(s, pos + lit.len()) {
+            return Some(v);
+        }
     }
-    if i == 0 {
-        return None;
-    }
-    let src = r[..i].to_string();
-    let (r2, ws1) = skip_ws(&r[i..]);
-    if ws1 == 0 {
-        return None;
-    }
-    let (rows, ln) = parse_u64_prefix(r2)?;
-    let (r3, ws2) = skip_ws(&r2[ln..]);
-    if ws2 == 0 {
-        return None;
-    }
-    let r3 = r3.strip_prefix("行")?;
-    let seg = match r3.find('\n') {
-        Some(e) => &r3[..e],
-        None => r3,
-    };
-    let hf_key = "HF(count≥";
-    let hp = seg.find(hf_key)?;
-    let after = &seg[hp + hf_key.len()..];
-    let (thr, lt) = parse_u64_prefix(after)?;
-    let after2 = after[lt..].strip_prefix(")=")?;
-    let (hff, _) = parse_u64_prefix(after2)?;
-    Some((src, rows, thr, hff))
+    None
 }
 
 /// `parseWalletProfilesRun(out)`.
 pub fn parse_wallet_profiles_run(out: &str) -> Value {
-    let mut cache_source: Option<String> = None;
-    let mut rows_scanned: Option<u64> = None;
-    let mut threshold: Option<u64> = None;
-    let mut high_freq_found: Option<u64> = None;
-    let mut tp_tokens: Option<u64> = None;
-    let mut tp_hit: Option<u64> = None;
-    let mut hf_profiles: Option<u64> = None;
-    let mut upserted: Option<u64> = None;
-    {
-        let needle = "[阶段1]";
-        let mut pos = 0usize;
-        while let Some(rel) = out[pos..].find(needle) {
-            let start = pos + rel + needle.len();
-            if let Some((src, rows, thr, hff)) = try_wallet_stage1(&out[start..]) {
-                cache_source = Some(src);
-                rows_scanned = Some(rows);
-                threshold = Some(thr);
-                high_freq_found = Some(hff);
-                break;
-            }
-            pos = start;
-        }
-    }
-    for line in split_lines(out) {
-        if tp_tokens.is_none() {
-            if let Some(p) = find_literal(line, "[阶段3]") {
-                let (rest, ws0) = skip_ws(&line[p + "[阶段3]".len()..]);
-                if ws0 > 0 {
-                    if let Some((toks, ln)) = parse_u64_prefix(rest) {
-                        let (rest2, ws1) = skip_ws(&rest[ln..]);
-                        if ws1 > 0 {
-                            if let Some(r2) = rest2.strip_prefix("token → 有分类行") {
-                                let (r3, ws2) = skip_ws(r2);
-                                if ws2 > 0 {
-                                    if let Some((hit, _)) = parse_u64_prefix(r3) {
-                                        tp_tokens = Some(toks);
-                                        tp_hit = Some(hit);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if hf_profiles.is_none() {
-            if let Some(p) = find_literal(line, "[阶段4]") {
-                let (rest, ws0) = skip_ws(&line[p + "[阶段4]".len()..]);
-                if ws0 > 0 {
-                    if let Some((n, ln)) = parse_u64_prefix(rest) {
-                        let (rest2, ws1) = skip_ws(&rest[ln..]);
-                        if ws1 > 0 && rest2.starts_with("个 HF 钱包 profile") {
-                            hf_profiles = Some(n);
-                        }
-                    }
-                }
-            }
-        }
-        if upserted.is_none() {
-            if let Some(p) = line.find("===") {
-                let rest = skip_ws0(&line[p + 3..]);
-                if let Some(r1) = rest.strip_prefix("完成") {
-                    let r2 = skip_ws0(r1);
-                    if let Some(r3) = r2.strip_prefix("===") {
-                        let r4 = skip_ws0(r3);
-                        if let Some(r5) = r4.strip_prefix("upsert") {
-                            let (r6, sp) = skip_ws(r5);
-                            if sp > 0 {
-                                if let Some((n, ln)) = parse_u64_prefix(r6) {
-                                    let (after, ws) = skip_ws(&r6[ln..]);
-                                    if ws > 0 && after.starts_with('行') {
-                                        upserted = Some(n);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
+    let hf = find_first_lit(out, "[阶段1]", try_wallet_stage1_at);
+    let tp = find_first_lit(out, "[阶段3]", try_wallet_stage3_at);
+    let p4 = find_first_lit(out, "[阶段4]", try_wallet_stage4_at);
+    let done = find_first_lit(out, "===", try_wallet_done_at);
     json!({
-        "cache_source": cache_source.map(Value::String).unwrap_or(Value::Null),
-        "rows_scanned": rows_scanned.map(|v| json!(v)).unwrap_or(Value::Null),
-        "threshold": threshold.map(|v| json!(v)).unwrap_or(json!(3)),
-        "high_freq_found": high_freq_found.map(|v| json!(v)).unwrap_or(Value::Null),
-        "tp_tokens": tp_tokens.map(|v| json!(v)).unwrap_or(Value::Null),
-        "tp_hit": tp_hit.map(|v| json!(v)).unwrap_or(Value::Null),
-        "hf_profiles": hf_profiles.map(|v| json!(v)).unwrap_or(Value::Null),
-        "upserted": upserted.map(|v| json!(v)).unwrap_or(Value::Null),
+        "cache_source": hf.as_ref().map(|(src, _, _, _)| Value::String(src.clone())).unwrap_or(Value::Null),
+        "rows_scanned": hf.as_ref().map(|(_, rows, _, _)| rows.clone()).unwrap_or(Value::Null),
+        "threshold": hf.as_ref().map(|(_, _, thr, _)| thr.clone()).unwrap_or(json!(3)),
+        "high_freq_found": hf.as_ref().map(|(_, _, _, hff)| hff.clone()).unwrap_or(Value::Null),
+        "tp_tokens": tp.as_ref().map(|(t, _)| t.clone()).unwrap_or(Value::Null),
+        "tp_hit": tp.as_ref().map(|(_, h)| h.clone()).unwrap_or(Value::Null),
+        "hf_profiles": p4.unwrap_or(Value::Null),
+        "upserted": done.unwrap_or(Value::Null),
     })
+}
+
+// ───────────────────────────── parseSybilScanRun ─────────────────────────────
+
+/// `\[拉取\]\s*完成：DB\s+(\d+)\s+行\s*→\s*内存\s+(\d+)\s+行`
+fn try_sybil_rows_at(s: &str, after_lit: usize) -> Option<(Value, Value)> {
+    let mut c = skip_ws(s, after_lit);
+    c = strip_at(s, c, "完成：DB")?;
+    c = skip_ws_min(s, c)?;
+    let (a, c1) = parse_digits(s, c)?;
+    c = skip_ws_min(s, c1)?;
+    c = strip_at(s, c, "行")?;
+    c = skip_ws(s, c);
+    c = strip_at(s, c, "→")?;
+    c = skip_ws(s, c);
+    c = strip_at(s, c, "内存")?;
+    c = skip_ws_min(s, c)?;
+    let (b, c2) = parse_digits(s, c)?;
+    c = skip_ws_min(s, c2)?;
+    let _ = strip_at(s, c, "行")?;
+    Some((num_from_digits(&a), num_from_digits(&b)))
+}
+
+/// `\[Pass1\]\s+钱包\s+(\d+)\s+→\s*活跃（>=\s*(\d+)\s*token）(\d+)`
+fn try_sybil_pass1_at(s: &str, after_lit: usize) -> Option<(Value, Value, Value)> {
+    let mut c = skip_ws_min(s, after_lit)?;
+    c = strip_at(s, c, "钱包")?;
+    c = skip_ws_min(s, c)?;
+    let (w, c1) = parse_digits(s, c)?;
+    c = skip_ws_min(s, c1)?;
+    c = strip_at(s, c, "→")?;
+    c = skip_ws(s, c);
+    c = strip_at(s, c, "活跃（>=")?;
+    c = skip_ws(s, c);
+    let (min_t, c2) = parse_digits(s, c)?;
+    c = skip_ws(s, c2);
+    c = strip_at(s, c, "token）")?;
+    let (a, _c3) = parse_digits(s, c)?;
+    Some((
+        num_from_digits(&w),
+        num_from_digits(&min_t),
+        num_from_digits(&a),
+    ))
+}
+
+/// `\[Pass2\]\s+token 首买索引\s+(\d+)，配对评估\s+([\d,]+)\s+次，pair 总数\s+([\d,]+)`
+fn try_sybil_pass2_at(s: &str, after_lit: usize) -> Option<(Value, Option<Value>, Option<Value>)> {
+    let mut c = skip_ws_min(s, after_lit)?;
+    c = strip_at(s, c, "token 首买索引")?;
+    c = skip_ws_min(s, c)?;
+    let (t, c1) = parse_digits(s, c)?;
+    c = strip_at(s, c1, "，配对评估")?;
+    c = skip_ws_min(s, c)?;
+    let cap_start = c;
+    let b = s.as_bytes();
+    while c < b.len() && (b[c].is_ascii_digit() || b[c] == b',') {
+        c += 1;
+    }
+    if c == cap_start {
+        return None;
+    }
+    let pe_cap = &s[cap_start..c];
+    c = skip_ws_min(s, c)?;
+    c = strip_at(s, c, "次，pair 总数")?;
+    c = skip_ws_min(s, c)?;
+    let p_start = c;
+    while c < b.len() && (b[c].is_ascii_digit() || b[c] == b',') {
+        c += 1;
+    }
+    if c == p_start {
+        return None;
+    }
+    let p_cap = &s[p_start..c];
+    Some((
+        num_from_digits(&t),
+        parse_comma_opt(pe_cap),
+        parse_comma_opt(p_cap),
+    ))
+}
+
+/// `\[缓存\]\s+pair 统计 dump →\s+\S+（([\d,]+)\s+对，([\d.]+)\s+MB）`
+fn try_sybil_dump_at(
+    s: &str,
+    after_lit: usize,
+) -> Option<(Option<Value>, Option<f64>)> {
+    let mut c = skip_ws_min(s, after_lit)?; // \s+ after [缓存]
+    c = strip_at(s, c, "pair 统计 dump →")?;
+    c = skip_ws_min(s, c)?; // \s+ after arrow
+    let run_start = c;
+    let mut run_end = c;
+    while let Some((ch, n)) = next_char(s, run_end) {
+        if is_js_ws(ch) {
+            break;
+        }
+        run_end = n;
+    }
+    if run_end == run_start {
+        return None;
+    }
+    // `\S+` greedy backtracks to the rightmost `（` (with non-empty prefix)
+    // such that the rest `（digits 对，float MB）` matches.
+    let mut positions: Vec<usize> = Vec::new();
+    let mut q = run_start;
+    while q < run_end {
+        let ch = s[q..].chars().next()?;
+        if ch == '（' && q > run_start {
+            positions.push(q);
+        }
+        q += ch.len_utf8();
+    }
+    for pos in positions.into_iter().rev() {
+        let mut r = pos + '（'.len_utf8();
+        let cap_start = r;
+        let b = s.as_bytes();
+        while r < b.len() && (b[r].is_ascii_digit() || b[r] == b',') {
+            r += 1;
+        }
+        if r == cap_start {
+            continue;
+        }
+        let pairs_cap = &s[cap_start..r];
+        let mut r2 = match skip_ws_min(s, r) {
+            Some(x) => x,
+            None => continue,
+        };
+        r2 = match strip_at(s, r2, "对") {
+            Some(x) => x,
+            None => continue,
+        };
+        r2 = match strip_at(s, r2, "，") {
+            Some(x) => x,
+            None => continue,
+        };
+        let f_start = r2;
+        while r2 < b.len() && (b[r2].is_ascii_digit() || b[r2] == b'.') {
+            r2 += 1;
+        }
+        if r2 == f_start {
+            continue;
+        }
+        let f_cap = &s[f_start..r2];
+        let mut r3 = match skip_ws_min(s, r2) {
+            Some(x) => x,
+            None => continue,
+        };
+        if strip_at(s, r3, "MB）").is_none() {
+            continue;
+        }
+        r3 += "MB）".len();
+        let _ = r3;
+        return Some((parse_comma_opt(pairs_cap), parse_float_prefix(f_cap)));
+    }
+    None
 }
 
 /// `parseSybilScanRun(out)`.
 pub fn parse_sybil_scan_run(out: &str) -> Value {
-    let mut rows_db: Option<u64> = None;
-    let mut rows_memory: Option<u64> = None;
-    let mut wallets_seen: Option<u64> = None;
-    let mut min_tokens: Option<u64> = None;
-    let mut active_wallets: Option<u64> = None;
-    let mut tokens_indexed: Option<u64> = None;
-    let mut pair_evals: Option<i64> = None;
-    let mut pairs: Option<i64> = None;
-    let mut cache_mb: Option<f64> = None;
-    for line in split_lines(out) {
-        if rows_db.is_none() {
-            if let Some(p) = line.find("[拉取]") {
-                let rest = skip_ws0(&line[p + "[拉取]".len()..]);
-                if let Some(r1) = rest.strip_prefix("完成：DB") {
-                    let (r2, ws1) = skip_ws(r1);
-                    if ws1 > 0 {
-                        if let Some((a, la)) = parse_u64_prefix(r2) {
-                            let (r3, ws2) = skip_ws(&r2[la..]);
-                            if ws2 > 0 {
-                                if let Some(r4) = r3.strip_prefix("行") {
-                                    let r5 = skip_ws0(r4);
-                                    if let Some(r6) = r5.strip_prefix("→") {
-                                        let r7 = skip_ws0(r6);
-                                        if let Some(r8) = r7.strip_prefix("内存") {
-                                            let (r9, ws3) = skip_ws(r8);
-                                            if ws3 > 0 {
-                                                if let Some((b, lb)) = parse_u64_prefix(r9) {
-                                                    let (after, ws4) = skip_ws(&r9[lb..]);
-                                                    if ws4 > 0 && after.starts_with('行') {
-                                                        rows_db = Some(a);
-                                                        rows_memory = Some(b);
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if wallets_seen.is_none() {
-            if let Some(p) = line.find("[Pass1]") {
-                let (rest, ws0) = skip_ws(&line[p + "[Pass1]".len()..]);
-                if ws0 > 0 {
-                    if let Some(r1) = rest.strip_prefix("钱包") {
-                        let (r2, ws1) = skip_ws(r1);
-                        if ws1 > 0 {
-                            if let Some((w, lw)) = parse_u64_prefix(r2) {
-                                let (r3, ws2) = skip_ws(&r2[lw..]);
-                                if ws2 > 0 {
-                                    if let Some(r4) = r3.strip_prefix("→") {
-                                        let r5 = skip_ws0(r4);
-                                        if let Some(r6) = r5.strip_prefix("活跃（>=") {
-                                            let r7 = skip_ws0(r6);
-                                            if let Some((m, lm)) = parse_u64_prefix(r7) {
-                                                let r8 = skip_ws0(&r7[lm..]);
-                                                if let Some(r9) = r8.strip_prefix("token）") {
-                                                    if let Some((a, _)) = parse_u64_prefix(r9) {
-                                                        wallets_seen = Some(w);
-                                                        min_tokens = Some(m);
-                                                        active_wallets = Some(a);
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if tokens_indexed.is_none() {
-            if let Some(p) = line.find("[Pass2]") {
-                let (rest, ws0) = skip_ws(&line[p + "[Pass2]".len()..]);
-                if ws0 > 0 {
-                    if let Some(r1) = rest.strip_prefix("token 首买索引") {
-                        let (r2, ws1) = skip_ws(r1);
-                        if ws1 > 0 {
-                            if let Some((t, lt)) = parse_u64_prefix(r2) {
-                                let r3 = &r2[lt..];
-                                if let Some(r4) = r3.strip_prefix("，配对评估") {
-                                    let (r5, ws2) = skip_ws(r4);
-                                    if ws2 > 0 {
-                                        let end = r5
-                                            .find(|c: char| !(c.is_ascii_digit() || c == ','));
-                                        if let Some(e) = end {
-                                            if let Some(pe) = parse_comma_int(&r5[..e]) {
-                                                let (r6, ws3) = skip_ws(&r5[e..]);
-                                                if ws3 > 0 {
-                                                    if let Some(r7) = r6.strip_prefix("次，pair 总数")
-                                                    {
-                                                        let (r8, ws4) = skip_ws(r7);
-                                                        if ws4 > 0 {
-                                                            let e2 = r8
-                                                                .find(|c: char| {
-                                                                    !(c.is_ascii_digit() || c == ',')
-                                                                })
-                                                                .unwrap_or(r8.len());
-                                                            if e2 > 0 {
-                                                                if let Some(pc) =
-                                                                    parse_comma_int(&r8[..e2])
-                                                                {
-                                                                    tokens_indexed = Some(t);
-                                                                    pair_evals = Some(pe);
-                                                                    pairs = Some(pc);
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if cache_mb.is_none() {
-            if let Some(p) = line.find("[缓存]") {
-                let (rest, ws0) = skip_ws(&line[p + "[缓存]".len()..]);
-                if ws0 > 0 {
-                    if let Some(r1) = rest.strip_prefix("pair 统计 dump →") {
-                        let (r2, ws1) = skip_ws(r1);
-                        if ws1 > 0 {
-                            let path_len = r2
-                                .chars()
-                                .take_while(|c| !c.is_whitespace() && *c != '（')
-                                .map(|c| c.len_utf8())
-                                .sum::<usize>();
-                            if path_len > 0 {
-                                if let Some(open) = r2[path_len..].find('（') {
-                                    let inside = &r2[path_len + open + '（'.len_utf8()..];
-                                    let e = inside
-                                        .find(|c: char| !(c.is_ascii_digit() || c == ','))
-                                        .unwrap_or(inside.len());
-                                    if e > 0 {
-                                        if let Some(n) = parse_comma_int(&inside[..e]) {
-                                            let (r3, ws2) = skip_ws(&inside[e..]);
-                                            if ws2 > 0 {
-                                                if let Some(r4) = r3.strip_prefix("对，") {
-                                                    let r5 = skip_ws0(r4);
-                                                    let e2 = r5
-                                                        .find(|c: char| {
-                                                            !(c.is_ascii_digit() || c == '.')
-                                                        })
-                                                        .unwrap_or(r5.len());
-                                                    if e2 > 0 {
-                                                        if let Ok(mb) = r5[..e2].parse::<f64>() {
-                                                            let (r6, ws3) = skip_ws(&r5[e2..]);
-                                                            if ws3 > 0
-                                                                && r6.starts_with("MB")
-                                                            {
-                                                                cache_mb = Some(mb);
-                                                                if pairs.is_none() {
-                                                                    pairs = Some(n);
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
+    let rows = find_first_lit(out, "[拉取]", try_sybil_rows_at);
+    let p1 = find_first_lit(out, "[Pass1]", try_sybil_pass1_at);
+    let p2 = find_first_lit(out, "[Pass2]", try_sybil_pass2_at);
+    let dump = find_first_lit(out, "[缓存]", try_sybil_dump_at);
+    let (pairs, cache_mb) = match &p2 {
+        Some((_, _, pe_pairs)) => (pe_pairs.clone().unwrap_or(Value::Null), dump.as_ref().and_then(|(_, m)| *m)),
+        None => match &dump {
+            Some((dp, m)) => (dp.clone().unwrap_or(Value::Null), *m),
+            None => (Value::Null, None),
+        },
+    };
+    let cache_mb_v = match cache_mb {
+        Some(f) => Number::from_f64(f).map(Value::Number).unwrap_or(Value::Null),
+        None => Value::Null,
+    };
     json!({
-        "rows_db": rows_db.map(|v| json!(v)).unwrap_or(Value::Null),
-        "rows_memory": rows_memory.map(|v| json!(v)).unwrap_or(Value::Null),
-        "wallets_seen": wallets_seen.map(|v| json!(v)).unwrap_or(Value::Null),
-        "min_tokens": min_tokens.map(|v| json!(v)).unwrap_or(Value::Null),
-        "active_wallets": active_wallets.map(|v| json!(v)).unwrap_or(Value::Null),
-        "tokens_indexed": tokens_indexed.map(|v| json!(v)).unwrap_or(Value::Null),
-        "pair_evals": pair_evals.map(|v| json!(v)).unwrap_or(Value::Null),
-        "pairs": pairs.map(|v| json!(v)).unwrap_or(Value::Null),
-        "cache_mb": cache_mb.map(|v| json!(v)).unwrap_or(Value::Null),
+        "rows_db": rows.as_ref().map(|(a, _)| a.clone()).unwrap_or(Value::Null),
+        "rows_memory": rows.as_ref().map(|(_, b)| b.clone()).unwrap_or(Value::Null),
+        "wallets_seen": p1.as_ref().map(|(w, _, _)| w.clone()).unwrap_or(Value::Null),
+        "min_tokens": p1.as_ref().map(|(_, m, _)| m.clone()).unwrap_or(Value::Null),
+        "active_wallets": p1.as_ref().map(|(_, _, a)| a.clone()).unwrap_or(Value::Null),
+        "tokens_indexed": p2.as_ref().map(|(t, _, _)| t.clone()).unwrap_or(Value::Null),
+        "pair_evals": p2.as_ref().map(|(_, pe, _)| pe.clone().unwrap_or(Value::Null)).unwrap_or(Value::Null),
+        "pairs": pairs,
+        "cache_mb": cache_mb_v,
+    })
+}
+
+// ───────────────────────────── parseSybilBuildRun ─────────────────────────────
+
+/// `pair 缓存:\s*(\d+)\s*条（days=(\d+|\?)，wallets 统计\s*(?:(\d+)\s*个|无（老缓存）)`
+fn try_sybil_build_cache_at(
+    s: &str,
+    after_lit: usize,
+) -> Option<(Value, Option<Value>, Option<Value>)> {
+    let mut c = skip_ws(s, after_lit);
+    let (cp, c1) = parse_digits(s, c)?;
+    c = skip_ws(s, c1);
+    c = strip_at(s, c, "条（days=")?;
+    let days_val: Option<Value>;
+    if s[c..].starts_with('?') {
+        days_val = None;
+        c += 1;
+    } else {
+        let (d, c2) = parse_digits(s, c)?;
+        days_val = Some(num_from_digits(&d));
+        c = c2;
+    }
+    c = strip_at(s, c, "，wallets 统计")?;
+    c = skip_ws(s, c);
+    if let Some((w, c1)) = parse_digits(s, c) {
+        let c2 = skip_ws(s, c1);
+        let _ = strip_at(s, c2, "个")?;
+        return Some((num_from_digits(&cp), days_val, Some(num_from_digits(&w))));
+    }
+    let _ = strip_at(s, c, "无（老缓存）")?;
+    Some((num_from_digits(&cp), days_val, None))
+}
+
+/// `判据模式:\s*edgeMode=(and|or)`
+fn try_sybil_mode_at(s: &str, after_lit: usize) -> Option<String> {
+    let c = skip_ws(s, after_lit);
+    let c = strip_at(s, c, "edgeMode=")?;
+    if s[c..].starts_with("and") {
+        Some("and".to_string())
+    } else if s[c..].starts_with("or") {
+        Some("or".to_string())
+    } else {
+        None
+    }
+}
+
+/// `一档强边\([^)]*\):\s*(\d+)\s*条`
+fn try_sybil_tier_at(s: &str, after_prefix: usize) -> Option<Value> {
+    let rest = &s[after_prefix..];
+    let close_off = rest.find(')')?;
+    let mut c = after_prefix + close_off + 1;
+    c = strip_at(s, c, ":")?;
+    c = skip_ws(s, c);
+    let (n, c1) = parse_digits(s, c)?;
+    c = skip_ws(s, c1);
+    let _ = strip_at(s, c, "条")?;
+    Some(num_from_digits(&n))
+}
+
+/// `分发号\(零买入纯卖 tokens>=(\d+)\):\s*(\d+)\s*个`
+fn try_sybil_dist_at(s: &str, after_prefix: usize) -> Option<(Value, Value)> {
+    let (dt, mut c) = parse_digits(s, after_prefix)?;
+    c = strip_at(s, c, "):")?;
+    c = skip_ws(s, c);
+    let (d, c1) = parse_digits(s, c)?;
+    c = skip_ws(s, c1);
+    let _ = strip_at(s, c, "个")?;
+    Some((num_from_digits(&dt), num_from_digits(&d)))
+}
+
+/// `大簇\(size>=(\d+)\):\s*(\d+)\s*个，钱包并集（含分发号）(\d+)\s*个`
+fn try_sybil_cluster_at(s: &str, after_prefix: usize) -> Option<(Value, Value, Value)> {
+    let (ms, mut c) = parse_digits(s, after_prefix)?;
+    c = strip_at(s, c, "):")?;
+    c = skip_ws(s, c);
+    let (cl, c1) = parse_digits(s, c)?;
+    c = skip_ws(s, c1);
+    c = strip_at(s, c, "个，钱包并集（含分发号）")?;
+    let (w, c2) = parse_digits(s, c)?;
+    c = skip_ws(s, c2);
+    let _ = strip_at(s, c, "个")?;
+    Some((
+        num_from_digits(&ms),
+        num_from_digits(&cl),
+        num_from_digits(&w),
+    ))
+}
+
+/// `已写入\s+\S+（(\d+)\s*簇\s*\+\s*(\d+)\s*分发号\s*\/\s*(\d+)\s*钱包）`
+fn try_sybil_write_at(s: &str, after_lit: usize) -> Option<(Value, Value, Value)> {
+    let c = skip_ws_min(s, after_lit)?; // \s+ after 已写入
+    let run_start = c;
+    let mut run_end = c;
+    while let Some((ch, n)) = next_char(s, run_end) {
+        if is_js_ws(ch) {
+            break;
+        }
+        run_end = n;
+    }
+    if run_end == run_start {
+        return None;
+    }
+    let mut positions: Vec<usize> = Vec::new();
+    let mut q = run_start;
+    while q < run_end {
+        let ch = s[q..].chars().next()?;
+        if ch == '（' && q > run_start {
+            positions.push(q);
+        }
+        q += ch.len_utf8();
+    }
+    for pos in positions.into_iter().rev() {
+        let mut r = pos + '（'.len_utf8();
+        let (cl, r1) = match parse_digits(s, r) {
+            Some(x) => x,
+            None => continue,
+        };
+        r = r1;
+        r = skip_ws(s, r);
+        let mut r = match strip_at(s, r, "簇") {
+            Some(x) => x,
+            None => continue,
+        };
+        r = skip_ws(s, r);
+        let mut r = match strip_at(s, r, "+") {
+            Some(x) => x,
+            None => continue,
+        };
+        r = skip_ws(s, r);
+        let (dist, r1) = match parse_digits(s, r) {
+            Some(x) => x,
+            None => continue,
+        };
+        r = r1;
+        r = skip_ws(s, r);
+        let mut r = match strip_at(s, r, "分发号") {
+            Some(x) => x,
+            None => continue,
+        };
+        r = skip_ws(s, r);
+        let mut r = match strip_at(s, r, "/") {
+            Some(x) => x,
+            None => continue,
+        };
+        r = skip_ws(s, r);
+        let (w, r1) = match parse_digits(s, r) {
+            Some(x) => x,
+            None => continue,
+        };
+        r = r1;
+        r = skip_ws(s, r);
+        if strip_at(s, r, "钱包）").is_none() {
+            continue;
+        }
+        return Some((
+            num_from_digits(&cl),
+            num_from_digits(&dist),
+            num_from_digits(&w),
+        ));
+    }
+    None
+}
+
+/// `parseSybilBuildRun(out)`.
+pub fn parse_sybil_build_run(out: &str) -> Value {
+    let cache = find_first_lit(out, "pair 缓存:", try_sybil_build_cache_at);
+    let mode = find_first_lit(out, "判据模式:", try_sybil_mode_at);
+    let t1 = find_first_lit(out, "一档强边(", try_sybil_tier_at);
+    let t2 = find_first_lit(out, "二档强边(", try_sybil_tier_at);
+    let dist = find_first_lit(out, "分发号(零买入纯卖 tokens>=", try_sybil_dist_at);
+    let cl = find_first_lit(out, "大簇(size>=", try_sybil_cluster_at);
+    let write = find_first_lit(out, "已写入", try_sybil_write_at);
+    json!({
+        "cache_pairs": cache.as_ref().map(|(c, _, _)| c.clone()).unwrap_or(Value::Null),
+        "source_days": cache.as_ref().map(|(_, d, _)| d.clone().unwrap_or(Value::Null)).unwrap_or(Value::Null),
+        "wallets_stat_count": cache.as_ref().map(|(_, _, w)| w.clone().unwrap_or(Value::Null)).unwrap_or(Value::Null),
+        "edge_mode": mode.map(Value::String).unwrap_or(Value::Null),
+        "tier1_edges": t1.unwrap_or(Value::Null),
+        "tier2_edges": t2.unwrap_or(Value::Null),
+        "dist_tokens": dist.as_ref().map(|(dt, _)| dt.clone()).unwrap_or(Value::Null),
+        "distributors": dist.as_ref().map(|(_, d)| d.clone()).unwrap_or(Value::Null),
+        "min_size": cl.as_ref().map(|(ms, _, _)| ms.clone()).unwrap_or(Value::Null),
+        "clusters": cl.as_ref().map(|(_, c, _)| c.clone()).unwrap_or(Value::Null),
+        "wallets": cl.as_ref().map(|(_, _, w)| w.clone()).unwrap_or(Value::Null),
+        "written_clusters": write.as_ref().map(|(c, _, _)| c.clone()).unwrap_or(Value::Null),
+        "written_distributors": write.as_ref().map(|(_, d, _)| d.clone()).unwrap_or(Value::Null),
+        "written_wallets": write.as_ref().map(|(_, _, w)| w.clone()).unwrap_or(Value::Null),
     })
 }
 
@@ -534,207 +793,4 @@ pub fn run_cli_subcommand(args: &[String]) -> i32 {
     };
     println!("{}", parsed);
     0
-}
-
-/// `parseSybilBuildRun(out)`.
-pub fn parse_sybil_build_run(out: &str) -> Value {
-    let mut cache_pairs: Option<u64> = None;
-    let mut source_days: Option<u64> = None;
-    let mut wallets_stat_count: Option<u64> = None;
-    let mut edge_mode: Option<String> = None;
-    let mut tier1_edges: Option<u64> = None;
-    let mut tier2_edges: Option<u64> = None;
-    let mut dist_tokens: Option<u64> = None;
-    let mut distributors: Option<u64> = None;
-    let mut min_size: Option<u64> = None;
-    let mut clusters: Option<u64> = None;
-    let mut wallets: Option<u64> = None;
-    let mut written_clusters: Option<u64> = None;
-    let mut written_distributors: Option<u64> = None;
-    let mut written_wallets: Option<u64> = None;
-    for line in split_lines(out) {
-        if cache_pairs.is_none() {
-            if let Some(p) = line.find("pair 缓存:") {
-                let rest = skip_ws0(&line[p + "pair 缓存:".len()..]);
-                if let Some((cp, lcp)) = parse_u64_prefix(rest) {
-                    let r1 = skip_ws0(&rest[lcp..]);
-                    if let Some(r2) = r1.strip_prefix("条（days=") {
-                        if let Some(q) = r2.find('，') {
-                            let days_part = &r2[..q];
-                            let after = &r2[q + '，'.len_utf8()..];
-                            let days_ok = days_part == "?"
-                                || (!days_part.is_empty()
-                                    && days_part.bytes().all(|b| b.is_ascii_digit()));
-                            if days_ok {
-                                if let Some(w) = after.strip_prefix("wallets 统计") {
-                                    let w2 = skip_ws0(w);
-                                    let wallets_ok = if let Some((n, ln)) = parse_u64_prefix(w2) {
-                                        let (r, _) = skip_ws(&w2[ln..]);
-                                        if r.starts_with("个") {
-                                            Some(Some(n))
-                                        } else {
-                                            None
-                                        }
-                                    } else if w2.starts_with("无（老缓存）") {
-                                        Some(None)
-                                    } else {
-                                        None
-                                    };
-                                    if let Some(ws_count) = wallets_ok {
-                                        cache_pairs = Some(cp);
-                                        if days_part != "?" {
-                                            source_days = parse_u64_all(days_part);
-                                        }
-                                        wallets_stat_count = ws_count;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if edge_mode.is_none() {
-            if let Some(p) = line.find("判据模式:") {
-                let rest = skip_ws0(&line[p + "判据模式:".len()..]);
-                if let Some(r1) = rest.strip_prefix("edgeMode=") {
-                    if r1.starts_with("and") {
-                        edge_mode = Some("and".to_string());
-                    } else if r1.starts_with("or") {
-                        edge_mode = Some("or".to_string());
-                    }
-                }
-            }
-        }
-        if tier1_edges.is_none() {
-            if let Some(p) = line.find("一档强边(") {
-                if let Some(close) = line[p + "一档强边(".len()..].find(')') {
-                    let after_paren = p + "一档强边(".len() + close + 1;
-                    if let Some(r) = line[after_paren..].strip_prefix(":") {
-                        let r2 = skip_ws0(r);
-                        if let Some((n, ln)) = parse_u64_prefix(r2) {
-                            let (tail, _) = skip_ws(&r2[ln..]);
-                            if tail.starts_with("条") {
-                                tier1_edges = Some(n);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if tier2_edges.is_none() {
-            if let Some(p) = line.find("二档强边(") {
-                if let Some(close) = line[p + "二档强边(".len()..].find(')') {
-                    let after_paren = p + "二档强边(".len() + close + 1;
-                    if let Some(r) = line[after_paren..].strip_prefix(":") {
-                        let r2 = skip_ws0(r);
-                        if let Some((n, ln)) = parse_u64_prefix(r2) {
-                            let (tail, _) = skip_ws(&r2[ln..]);
-                            if tail.starts_with("条") {
-                                tier2_edges = Some(n);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if dist_tokens.is_none() {
-            if let Some(p) = line.find("分发号(零买入纯卖 tokens>=") {
-                let rest = &line[p + "分发号(零买入纯卖 tokens>=".len()..];
-                if let Some((dt, ldt)) = parse_u64_prefix(rest) {
-                    let after = &rest[ldt..];
-                    if let Some(r1) = after.strip_prefix("):") {
-                        let r2 = skip_ws0(r1);
-                        if let Some((d, ld)) = parse_u64_prefix(r2) {
-                            let (tail, _) = skip_ws(&r2[ld..]);
-                            if tail.starts_with("个") {
-                                dist_tokens = Some(dt);
-                                distributors = Some(d);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if min_size.is_none() {
-            if let Some(p) = line.find("大簇(size>=") {
-                let rest = &line[p + "大簇(size>=".len()..];
-                if let Some((ms, lms)) = parse_u64_prefix(rest) {
-                    let after = &rest[lms..];
-                    if let Some(r1) = after.strip_prefix("):") {
-                        let r2 = skip_ws0(r1);
-                        if let Some((c, lc)) = parse_u64_prefix(r2) {
-                            let (r3, _) = skip_ws(&r2[lc..]);
-                            if let Some(r4) = r3.strip_prefix("个，钱包并集（含分发号）") {
-                                let r5 = skip_ws0(r4);
-                                if let Some((w, lw)) = parse_u64_prefix(r5) {
-                                    let (tail, _) = skip_ws(&r5[lw..]);
-                                    if tail.starts_with("个") {
-                                        min_size = Some(ms);
-                                        clusters = Some(c);
-                                        wallets = Some(w);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if written_clusters.is_none() {
-            if let Some(p) = line.find("已写入") {
-                let (rest, ws0) = skip_ws(&line[p + "已写入".len()..]);
-                if ws0 > 0 {
-                    if let Some(open) = rest.find('（') {
-                        let path_part = &rest[..open];
-                        if !path_part.is_empty() && !path_part.chars().any(is_ws_char) {
-                            let inside = &rest[open + '（'.len_utf8()..];
-                            if let Some((c, lc)) = parse_u64_prefix(inside) {
-                                let r1 = skip_ws0(&inside[lc..]);
-                                if let Some(r2) = r1.strip_prefix("簇") {
-                                    let r3 = skip_ws0(r2);
-                                    if let Some(r4) = r3.strip_prefix("+") {
-                                        let r5 = skip_ws0(r4);
-                                        if let Some((d, ld)) = parse_u64_prefix(r5) {
-                                            let r6 = skip_ws0(&r5[ld..]);
-                                            if let Some(r7) = r6.strip_prefix("分发号") {
-                                                let r8 = skip_ws0(r7);
-                                                if let Some(r9) = r8.strip_prefix("/") {
-                                                    let r10 = skip_ws0(r9);
-                                                    if let Some((w, lw)) = parse_u64_prefix(r10) {
-                                                        let (tail, _) = skip_ws(&r10[lw..]);
-                                                        if tail.starts_with("钱包）") {
-                                                            written_clusters = Some(c);
-                                                            written_distributors = Some(d);
-                                                            written_wallets = Some(w);
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-    json!({
-        "cache_pairs": cache_pairs.map(|v| json!(v)).unwrap_or(Value::Null),
-        "source_days": source_days.map(|v| json!(v)).unwrap_or(Value::Null),
-        "wallets_stat_count": wallets_stat_count.map(|v| json!(v)).unwrap_or(Value::Null),
-        "edge_mode": edge_mode.map(Value::String).unwrap_or(Value::Null),
-        "tier1_edges": tier1_edges.map(|v| json!(v)).unwrap_or(Value::Null),
-        "tier2_edges": tier2_edges.map(|v| json!(v)).unwrap_or(Value::Null),
-        "dist_tokens": dist_tokens.map(|v| json!(v)).unwrap_or(Value::Null),
-        "distributors": distributors.map(|v| json!(v)).unwrap_or(Value::Null),
-        "min_size": min_size.map(|v| json!(v)).unwrap_or(Value::Null),
-        "clusters": clusters.map(|v| json!(v)).unwrap_or(Value::Null),
-        "wallets": wallets.map(|v| json!(v)).unwrap_or(Value::Null),
-        "written_clusters": written_clusters.map(|v| json!(v)).unwrap_or(Value::Null),
-        "written_distributors": written_distributors.map(|v| json!(v)).unwrap_or(Value::Null),
-        "written_wallets": written_wallets.map(|v| json!(v)).unwrap_or(Value::Null),
-    })
 }

@@ -848,7 +848,23 @@ function buildDailyParseFixture() {
   o(ops, 'dp.sybilBuild', 'dp_build_no_unit', {
     out: '一档强边(x): 12 只\n二档强边(x): 3 只\n分发号(零买入纯卖 tokens>=4): 5 只\n大簇(size>=3): 2 个，钱包并集（含分发号）6 只\n已写入 p（1 簇 + 2 分发号 / 3 只）',
   });
-  return [fx('daily_parse', 'daily-model-update/lib/parse.js protocol parsers (incl CRLF/malformed)', 'test/_test_daily_parse_summary.cjs + QA N3', ops)];
+  // Edge parity (T13): JS \s spans newlines, ^/$/m line terminators, lazy .*?,
+  // \S+ backtracking, parseInt/parseFloat coercion & NaN fallback rules.
+  o(ops, 'dp.token', 'dp_token_newline_ws', { out: 'token 全集\n\n123\nticks\n1\n/\n2\ntoken（\n3\nms）\n写入 token_profiles\n7\n行（source=offline,\n bsc-v3 \n）' });
+  o(ops, 'dp.token', 'dp_token_write_empty_version', { out: '写入 token_profiles 7 行（source=offline,）' });
+  o(ops, 'dp.token', 'dp_token_line_terms', { out: 'token 全集 123\rfoo\n  wash 1\u2028  high_mcap_wash 2\u2029  normal 3\n  wash 4\n  wash    9999999999999999999999999' });
+  o(ops, 'dp.wallet', 'dp_wallet_stage_newlines', { out: '[阶段1]\nstale\n10\n行\nx HF(count≥\n3)=5\n[阶段3]\n8901\ntoken → 有分类行\n7654\n[阶段4]\n12345\n个 HF 钱包 profile\n===\n完成\n===\nupsert\n12345\n行' });
+  o(ops, 'dp.wallet', 'dp_wallet_done_mid_line', { out: '=== foo === 完成 === upsert 12345 行' });
+  o(ops, 'dp.sybilScan', 'dp_scan_newlines', { out: '[拉取]\n完成：DB\n10\n行\n→\n内存\n5\n行\n[Pass1]\n钱包\n10\n→\n活跃（>=\n5\ntoken）3\n[Pass2]\ntoken 首买索引\n3，配对评估\n1,234\n次，pair 总数\n5,678\n[缓存]\npair 统计 dump →\n/a/b\n（\n9\n对，\n1.5\nMB）' });
+  o(ops, 'dp.sybilScan', 'dp_scan_comma_nan_no_dump_fallback', { out: '[Pass2] token 首买索引 3，配对评估 , 次，pair 总数 5,678\n[缓存] pair 统计 dump → x（9 对，1.5 MB）' });
+  o(ops, 'dp.sybilScan', 'dp_scan_dump_path_paren_backtrack', { out: '[缓存] pair 统计 dump → a（b（9 对，1.2.3 MB）' });
+  o(ops, 'dp.sybilScan', 'dp_scan_dump_path_space_reject', { out: '[缓存] pair 统计 dump → a b（9 对，1.5 MB）' });
+  o(ops, 'dp.sybilScan', 'dp_scan_dump_comma_only', { out: '[缓存] pair 统计 dump → x（, 对，. MB）' });
+  o(ops, 'dp.sybilBuild', 'dp_build_newlines', { out: 'pair 缓存:\n10\n条（days=\n14，wallets 统计\n5\n个）\n判据模式:\nedgeMode=\nor\n大簇(size>=3): 2\n个，钱包并集（含分发号）\n6\n个\n已写入\np\n（\n1\n簇\n+\n2\n分发号\n/\n3\n钱包）' });
+  o(ops, 'dp.sybilBuild', 'dp_build_write_path_paren_backtrack', { out: '已写入 p（q（1 簇 + 2 分发号 / 3 钱包）' });
+  o(ops, 'dp.sybilBuild', 'dp_build_write_path_space_reject', { out: '已写入 p q（1 簇 + 2 分发号 / 3 钱包）' });
+  o(ops, 'dp.sybilBuild', 'dp_build_cache_zero_wallets', { out: 'pair 缓存: 10 条（days=14，wallets 统计 0 个）\n判据模式: edgeMode=android' });
+  return [fx('daily_parse', 'daily-model-update/lib/parse.js protocol parsers (incl CRLF/malformed)', 'test/_test_daily_parse_summary.cjs + QA N3 + T13 edges', ops)];
 }
 
 // ─────────────────────── dispatcher (shared by recording + check) ───────────────────────
@@ -909,10 +925,12 @@ function runOp(op, input) {
     case 'gd.toCsv': return GD.toCsv(input.rows, input.columns);
     case 'gd.fmtGateRow': return GD.fmtGateRow(input.g);
     case 'ml.mineLadderPoints': return ML.mineLadderPoints(input);
-    case 'dp.token': return DAILY.parseTokenProfileRun(input.out);
-    case 'dp.wallet': return DAILY.parseWalletProfilesRun(input.out);
-    case 'dp.sybilScan': return DAILY.parseSybilScanRun(input.out);
-    case 'dp.sybilBuild': return DAILY.parseSybilBuildRun(input.out);
+    // Protocol parsers are JSON-serialized by the CLI (`JSON.stringify`);
+    // JS NaN fields (parseInt/parseFloat failure) become null in JSON.
+    case 'dp.token': return JSON.parse(JSON.stringify(DAILY.parseTokenProfileRun(input.out)));
+    case 'dp.wallet': return JSON.parse(JSON.stringify(DAILY.parseWalletProfilesRun(input.out)));
+    case 'dp.sybilScan': return JSON.parse(JSON.stringify(DAILY.parseSybilScanRun(input.out)));
+    case 'dp.sybilBuild': return JSON.parse(JSON.stringify(DAILY.parseSybilBuildRun(input.out)));
     default:
       throw new Error(`unknown op ${op}`);
   }
@@ -1038,6 +1056,10 @@ async function main() {
     { id: 'case_collection_sync_cli', file: 'case_collection_sync_cli.json', kind: 'cli-oracle', description: 'case-sync CLI JS oracle (real sync-case-collection.cjs under sandbox: exitCode/stdout/stderr/final state)' },
     { id: 'gmgn_wallet_profiles', file: 'gmgn_wallet_profiles.json', kind: 'cli-oracle', description: 'build-gmgn-wallet-profiles CLI JS oracle (fake PostgREST + scripted GMGN API sandbox: row/rank/rate-limit exits/queries/upserts)' },
     { id: 'gmgn_token_forensics', file: 'gmgn_token_forensics.json', kind: 'cli-oracle', description: 'gmgn-token-forensics CLI JS oracle (fake PostgREST + scripted GMGN API sandbox: shape/distribution/top15/topN/fetch-miss)' },
+    { id: 'copy_scan_pure', file: 'copy_scan_pure.json', kind: 'ops', description: 'scan-copy-trade-clusters pass1/pass2/report pure JS oracle (vm-extracted functions)' },
+    { id: 'scan_copy_trade_clusters_cli', file: 'scan_copy_trade_clusters_cli.json', kind: 'cli-oracle', description: 'scan-copy-trade-clusters CLI JS oracle (virtual fs + fake PostgREST sandbox: fresh/from-cache/commit/errors)' },
+    { id: 'build_sybil_clusters_cli', file: 'build_sybil_clusters_cli.json', kind: 'cli-oracle', description: 'build-sybil-clusters CLI JS oracle (temp-root copy: dry/commit/stable/or/old-cache/errors)' },
+    { id: 'build_machine_wallets_roster_cli', file: 'build_machine_wallets_roster_cli.json', kind: 'cli-oracle', description: 'build-machine-wallets-roster CLI JS oracle (fake gmgn_wallet_profiles: dry/write/version/pagination)' },
   ];
   const mergedSourceSha256 = { ...sourceSha256 };
   let totalCases = cliCases.length;

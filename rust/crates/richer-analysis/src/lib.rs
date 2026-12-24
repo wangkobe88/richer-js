@@ -18,6 +18,7 @@ pub mod cheat_service;
 pub mod cheat_shadow_judge;
 pub mod cheat_snapshot;
 pub mod cheat_state_builder;
+pub mod copy_scan;
 pub mod engine_contract;
 pub mod factor_checks;
 pub mod factor_sell_filter;
