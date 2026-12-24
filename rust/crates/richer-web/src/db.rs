@@ -489,23 +489,49 @@ fn js_to_number_for_compare(v: &Value) -> Option<f64> {
     }
 }
 
-fn order_cmp(a: Option<&Value>, b: Option<&Value>, desc: bool) -> std::cmp::Ordering {
+/// Parse a stored order direction (`"asc" | "desc"` with optional
+/// `.nullsfirst` / `.nullslast` suffix) into `(desc, nulls_first)`.
+fn parse_order_dir(val: &Value) -> (bool, bool) {
+    let text = match val {
+        Value::String(s) => s.as_str(),
+        _ => "asc",
+    };
+    let desc = text == "desc" || text.starts_with("desc.");
+    // PostgreSQL default: ASC nulls last, DESC nulls first.
+    let default_nulls_first = desc;
+    let nulls_first = if text.ends_with(".nullsfirst") {
+        true
+    } else if text.ends_with(".nullslast") {
+        false
+    } else {
+        default_nulls_first
+    };
+    (desc, nulls_first)
+}
+
+fn order_cmp(
+    a: Option<&Value>,
+    b: Option<&Value>,
+    desc: bool,
+    nulls_first: bool,
+) -> std::cmp::Ordering {
     use std::cmp::Ordering;
-    // PostgreSQL default: NULL sorts as greater than any non-null (ASC last,
-    // DESC first); missing JSON keys behave as NULL.
+    // NULL ordering: default PostgreSQL ASC nulls last / DESC nulls first,
+    // unless explicit `.nullsfirst` / `.nullslast` was requested. Missing JSON
+    // keys behave as NULL.
     let a = a.filter(|v| !v.is_null());
     let b = b.filter(|v| !v.is_null());
     match (a, b) {
         (None, None) => Ordering::Equal,
         (None, Some(_)) => {
-            if desc {
+            if nulls_first {
                 Ordering::Less
             } else {
                 Ordering::Greater
             }
         }
         (Some(_), None) => {
-            if desc {
+            if nulls_first {
                 Ordering::Greater
             } else {
                 Ordering::Less
@@ -734,7 +760,7 @@ fn resolve_filters(call: &DbCall) -> Result<(Vec<std::cmp::Ordering>, bool), DbE
             "eq" | "neq" | "in" | "gt" | "gte" | "lt" | "lte" | "ilike" | "is" | "not_is"
             | "or" => {}
             "order" => {
-                let desc = matches!(val, Value::String(s) if s == "desc");
+                let desc = matches!(val, Value::String(s) if s == "desc" || s.starts_with("desc."));
                 orders.push((col.clone(), desc));
             }
             _ => {
@@ -841,13 +867,13 @@ fn passes_filters(row: &JsonMap<String, Value>, call: &DbCall) -> bool {
 }
 
 fn apply_order(rows: &mut [Value], call: &DbCall) {
-    let orders: Vec<(String, bool)> = call
+    let orders: Vec<(String, bool, bool)> = call
         .filters
         .iter()
         .filter(|(op, _, _)| op == "order")
         .map(|(_, col, val)| {
-            let desc = matches!(val, Value::String(s) if s == "desc");
-            (col.clone(), desc)
+            let (desc, nulls_first) = parse_order_dir(val);
+            (col.clone(), desc, nulls_first)
         })
         .collect();
     if orders.is_empty() {
@@ -856,10 +882,10 @@ fn apply_order(rows: &mut [Value], call: &DbCall) {
     rows.sort_by(|a, b| {
         let ma = a.as_object();
         let mb = b.as_object();
-        for (col, desc) in &orders {
+        for (col, desc, nulls_first) in &orders {
             let va = ma.and_then(|m| resolve_column(m, col));
             let vb = mb.and_then(|m| resolve_column(m, col));
-            let ord = order_cmp(va.as_ref(), vb.as_ref(), *desc);
+            let ord = order_cmp(va.as_ref(), vb.as_ref(), *desc, *nulls_first);
             if ord != std::cmp::Ordering::Equal {
                 return ord;
             }

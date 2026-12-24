@@ -3,7 +3,7 @@
   "generatedBy": "scripts/rust-parity/record-m3-tools-fixtures.cjs",
   "baselineCommit": "093732b3",
   "spec": "docs/rust-migration/specs/tools/analysis-tools.md",
-  "specSha256": "078b1272b66e428761617e039065e4edf615b6bc1ee1cf6a4d76462ed0dd80d8",
+  "specSha256": "93805e45eb3699a3c5ff66d1cd4978a232162601601a3bcc0971b5d752358217",
   "nodeVersion": "v23.4.0",
   "encoding": {
     "codec": "scripts/rust-parity/core-fixture-codec.cjs",
@@ -31,12 +31,14 @@
     "scripts/shared/copy-roster-build.js": "69f821e7f2ee9fc94fd9aab919252fbbb02c78231627bee2b19f03ddd9e5412f",
     "scripts/shared/sybil-roster-utils.cjs": "2365cd117100ed481d03f3d9976b7892a03be975137bb1c19ffca17cd9f4f9c4",
     "scripts/shared/token-classifier.js": "e5e46f5f0f81e647f29a3d79ec1e26fb7615cbc023859c0a32729d4f1091f53a",
+    "scripts/sync-case-collection.cjs": "6924d35c536da7a51f7a6b6887e67262b6c8736b58fd7b315848a447c2c8c095",
     "scripts/tmp-noconv-tokens.cjs": "5a2219f711ceda153bdde0013be46e9f35e967713aa11d74b7fdb51988ce5f21",
     "scripts/tmp-round-pnl.cjs": "0a10cf34e9a589ee34ff8e10a355d4f4ddf9a5c80c1b1f568f44ddb485d893da",
     "src/core/gmgn-api/base-api.js": "758a313d25e50f1dfd39b54584fba8ef93bc288c4101ae817839886e9402c376",
     "src/core/gmgn-api/portfolio-api.js": "f2555b9e514df5b0be3b6dd84b2eb88c0b9a35c1154b086e96bf13f09fcc05cf",
     "src/market-analysis/buy-point-state-builder.js": "63c06f22a9c503aa1cae20f84b613576d1b720f626aaca749358a180ddc30ab9",
-    "src/market-analysis/participant-profile.js": "774e790817fbcf33d323f9aa25b05f95185e42e98bad7978de80188dbf188777"
+    "src/market-analysis/participant-profile.js": "774e790817fbcf33d323f9aa25b05f95185e42e98bad7978de80188dbf188777",
+    "src/web/services/CaseCollectionService.js": "214f126967afa5a57efacf959c78951c5351890202319342a7dacc333f52282c"
   },
   "fixtures": [
     {
@@ -144,7 +146,7 @@
         "vis_ts_null_skipped"
       ],
       "bytes": 122557,
-      "sha256": "e6b033463a0e554f50eeb333fc94bcc1b60de02594a02cfacdbb041b97084028"
+      "sha256": "4a5da0fe838428047661f882ecfc9395cbc534c23a2b430e4324b5cf4ba7eb6d"
     },
     {
       "id": "cheat_regression_lib",
@@ -190,7 +192,7 @@
         "obs_nulls"
       ],
       "bytes": 40227,
-      "sha256": "163d7ceb5a1494290100bc3156fb196928f71ad988e3918fe0e319ba4ff715e7"
+      "sha256": "278e15db61b1157dd4eab0e6e7ffba39ed12de49eba15b876dd20f39651b4371"
     },
     {
       "id": "buy_point_lib",
@@ -230,7 +232,7 @@
         "filter_empty_token_grade"
       ],
       "bytes": 33295,
-      "sha256": "a846a2b346677930e451b2d1fc23a208ac3b16ce1d2a17ea43cffa280caeac59"
+      "sha256": "809f4a7d0872df51e66cd943f75ee9489fecfc3bb8fce7c3bb1f7025b4ae6c93"
     },
     {
       "id": "golden_dog_lib",
@@ -293,7 +295,7 @@
         "gate_none"
       ],
       "bytes": 40573,
-      "sha256": "c6a6be89bc9d6b76ec74fffc5abf299ba666e5909a6ec2f2b30af259e6fec3c7"
+      "sha256": "06e27fa6a96457d1783b8b22c8e856b89078b5651dabea0c5e6021e46c6c6907"
     },
     {
       "id": "mine_ladder",
@@ -310,7 +312,7 @@
         "ml_sorted_by_priority"
       ],
       "bytes": 22250,
-      "sha256": "bc416804e37164be34fe6710ce8445c55515753224760608873dfa34da5dac51"
+      "sha256": "aabe9e1e3acbc08256080ed33854d8cfe2a97752644377bb38ac3a5be635a58f"
     },
     {
       "id": "daily_parse",
@@ -337,7 +339,7 @@
         "dp_build_no_unit"
       ],
       "bytes": 11956,
-      "sha256": "f73366edfeb7abc1295903265af15b48b279b17fe73d711fa4d6d456ecca275a"
+      "sha256": "d985145bf90d02ae3e15ec2da5874889b92cca766058e40f167bbdae0175afa7"
     },
     {
       "id": "golden_dog_cli",
@@ -356,7 +358,7 @@
         "gd_empty_exp_usage"
       ],
       "bytes": 100186,
-      "sha256": "ff023f108c70faf0deaa86b7d6b1e78655fef9de3659209f4338847da5559b3a",
+      "sha256": "0f21475798d9b4d14d93c0706bb3969811fb74cedd707e2cb4afa69b2a41dbea",
       "generatedBy": "scripts/rust-parity/record-m3-tools-cli-fixtures.cjs"
     },
     {
@@ -387,7 +389,7 @@
         "state_phase_counts_nullish"
       ],
       "bytes": 1109582,
-      "sha256": "329a45567e76682156168412f95f428b90648ebbae424cf3e8f708c4e1c42a42"
+      "sha256": "c85e25d24086b1bad4c56f412d1f6ca194e8daeaa7e34b6ce0c2ea3b2856eb75"
     },
     {
       "id": "buy_point_run",
@@ -406,7 +408,7 @@
         "run_dry_missing_ticks"
       ],
       "bytes": 105734,
-      "sha256": "b3c6c59bff0d0a0b2f513e169b5f4bbf627bd69c8dad287741e91d429fdba849",
+      "sha256": "9da9905a0fa57caa7472f88a4d555745f217fbf9e4654b39fc4188d97be23f16",
       "generatedBy": "scripts/rust-parity/m3-tools-batch2-fixtures.cjs"
     },
     {
@@ -430,7 +432,7 @@
         "bs_missing_exps"
       ],
       "bytes": 274248,
-      "sha256": "0e0bc5dbcc8d3bc0ae28c40efc2c120de1c749e6438e55b926a11da2759244ea",
+      "sha256": "72cd565c8d7b9f40140899ee7372265b964f0bfd0e1544fbb59e2c3098331baa",
       "generatedBy": "scripts/rust-parity/m3-tools-batch2-fixtures.cjs"
     },
     {
@@ -502,7 +504,7 @@
         "derive_bad_module_key"
       ],
       "bytes": 61206,
-      "sha256": "25262163295caeb7fba0e18ab3d92f11cbe529c11fe5595d8f1abe7a3f01f478"
+      "sha256": "27e813910fc38c615c0eabec42dd8ace8fcb67c650a1dea374b8d553461ae2c1"
     },
     {
       "id": "strategy_tools_cli",
@@ -548,7 +550,7 @@
         "clone_no_gates"
       ],
       "bytes": 311063,
-      "sha256": "58b5d53a45d6bc39072cd2befac8c2247e6bee07cd28e22bbfebc2104a615ab7",
+      "sha256": "9bf519c20d631bf09b10298f2a788aacb44333b349640ae2ece75a30fc4dad91",
       "generatedBy": "scripts/rust-parity/m3-tools-strategy-cli-fixtures.cjs"
     },
     {
@@ -566,7 +568,7 @@
         "noconv_two_unmatched_first"
       ],
       "bytes": 39962,
-      "sha256": "32bde244551e203329b341e88ed1363ee966d55cd13bde076ff89789f517bc2f",
+      "sha256": "3a6954628203d0d34b562916c2b46b0a5dc27c3aadc50c7563b385c922fe0018",
       "generatedBy": "scripts/rust-parity/m3-tools-noconv-fixtures.cjs"
     },
     {
@@ -708,7 +710,7 @@
         "md5_64"
       ],
       "bytes": 101201,
-      "sha256": "d4697ca1deabd6c7a95c4707e947f81bdb547278cc7b93931cd605d9f929dd03"
+      "sha256": "1e77be5e5abbc617e3aff4b400d98714cabfc6e72fd6f2d7860013e23bf8e528"
     },
     {
       "id": "backtest_token_case",
@@ -736,7 +738,7 @@
         "btc_report_empty"
       ],
       "bytes": 65810,
-      "sha256": "1720edc3434015d9fb9d87c77882fb8e3700e7b3b4f584fe31a88c34885d5a36",
+      "sha256": "33568cb2ee0fbf5c501cfcdb713142192c3422bd63170e1e9f86ca7a1e03c67d",
       "generatedBy": "scripts/rust-parity/m3-tools-btc-fixtures.cjs"
     },
     {
@@ -783,7 +785,7 @@
         "cr_boundary_co200_hops0"
       ],
       "bytes": 93595,
-      "sha256": "8c48cb4a63e653f14ae8bc6f0c9e875188b8b28a98342c74c9dc4ca98c51f157"
+      "sha256": "2aba545fa153e3467ba96e01988433e181167efbd89c840e7dd7f52178d96733"
     },
     {
       "id": "participant_profile",
@@ -811,7 +813,39 @@
         "agg_all_miss"
       ],
       "bytes": 35465,
-      "sha256": "17e043c73d5d726099f5264a6acae102d140f29d925d27bc0f3c61c83f1d0f47"
+      "sha256": "b6bef27e7bc4712dce02e902bbec0f3567460d63f7fbaa4daa7c068a213c2bc1"
+    },
+    {
+      "id": "case_collection_sync_cli",
+      "file": "case_collection_sync_cli.json",
+      "description": "case-sync CLI JS oracle (real sync-case-collection.cjs under sandbox: exitCode/stdout/stderr/final state)",
+      "kind": "cli-oracle",
+      "opCount": 0,
+      "expectIds": [],
+      "cases": 18,
+      "caseIds": [
+        "cs_no_args",
+        "cs_list_empty",
+        "cs_list_rows",
+        "cs_list_keyset_1200",
+        "cs_collection_missing",
+        "cs_collection_by_name_sync_ok",
+        "cs_collection_by_uuid",
+        "cs_no_pending",
+        "cs_token_no_pending",
+        "cs_token_missing",
+        "cs_token_sync_uppercase",
+        "cs_partial_failure_exit2",
+        "cs_lease_yield_ok",
+        "cs_member_removed_silent_ok",
+        "cs_event_duplicate_quirk",
+        "cs_sync_status_exception",
+        "cs_unknown_args_ignored",
+        "cs_multiple_targets_serial"
+      ],
+      "bytes": 392647,
+      "sha256": "0e4afc2e706500cda035e0352bf5f04ae3f5db3e6c83e35a733d869311902965",
+      "generatedBy": "scripts/rust-parity/record-m3-tools-case-sync-fixtures.cjs"
     },
     {
       "id": "gmgn_wallet_profiles",
@@ -855,7 +889,7 @@
         "gp_err_rank_by_flag_true"
       ],
       "bytes": 523810,
-      "sha256": "383e6e1c6b167c9962ccd7f3f23d753ebb9ab1b50f2db6aa76ac53eaf0d66ad7",
+      "sha256": "2283b940933906038b8f2cfbdb115cdd402cde6e5452ac0529d23632ca623d73",
       "generatedBy": "scripts/rust-parity/m3-tools-gmgn-fixtures.cjs"
     },
     {
@@ -894,12 +928,12 @@
         "gf_px_two_with_string_zero"
       ],
       "bytes": 505052,
-      "sha256": "a54821afd389e06a8fb26385b42e298d3754608bc9b5ea4350b08201aada8bf3",
+      "sha256": "a46ed4aeb375906c8378ab6154a07ad2c63f254eb62b367bcac4c3f55aa8b5e0",
       "generatedBy": "scripts/rust-parity/m3-tools-gmgn-fixtures.cjs"
     }
   ],
   "totalOps": 495,
   "totalExpectIds": 495,
-  "totalCases": 130,
-  "totalFixtureFiles": 19
+  "totalCases": 148,
+  "totalFixtureFiles": 20
 }

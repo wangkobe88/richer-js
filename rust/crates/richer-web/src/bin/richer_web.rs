@@ -18,7 +18,10 @@ use richer_web::ids::RandomIds;
 use richer_web::fs::{RealFs, WebRoots};
 use richer_web::logger::{Log, StdLogger};
 use richer_web::server::Server;
+use richer_web::services::ave_client::CurlAveHttp;
+use richer_web::services::wallet_analysis::{SystemSleeper, ThreadSpawner};
 use richer_web::time_fmt::WebClock;
+use richer_web::w7::CurlHttpFetch;
 
 fn main() -> ExitCode {
     match run() {
@@ -74,7 +77,11 @@ fn startup(parsed: &CliArgs, repo_root: std::path::PathBuf, env: WebEnv) -> Resu
     )
     .with_default_config(default_config)
     .with_crypto(crypto)
-    .with_ids(ids);
+    .with_ids(ids)
+    .with_http_client(Arc::new(CurlHttpFetch))
+    .with_ave_http(Arc::new(CurlAveHttp::new()))
+    .with_sleeper(Arc::new(SystemSleeper))
+    .with_task_spawner(Arc::new(ThreadSpawner));
     let app = Arc::new(WebApp::new(state));
     let server = Server::bind(&parsed.host, port, app)
         .map_err(|err| format!("监听 {}:{} 失败: {}", parsed.host, port, err))?;

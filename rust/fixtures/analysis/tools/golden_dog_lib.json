@@ -3,7 +3,7 @@
   "generatedBy": "scripts/rust-parity/record-m3-tools-fixtures.cjs",
   "baselineCommit": "093732b3",
   "spec": "docs/rust-migration/specs/tools/analysis-tools.md",
-  "specSha256": "078b1272b66e428761617e039065e4edf615b6bc1ee1cf6a4d76462ed0dd80d8",
+  "specSha256": "93805e45eb3699a3c5ff66d1cd4978a232162601601a3bcc0971b5d752358217",
   "nodeVersion": "v23.4.0",
   "encoding": {
     "codec": "scripts/rust-parity/core-fixture-codec.cjs",

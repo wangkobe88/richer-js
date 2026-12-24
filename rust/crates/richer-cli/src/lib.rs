@@ -6,6 +6,7 @@ pub mod build_token_profiles;
 pub mod buy_point;
 pub mod buy_point_build_set;
 pub mod buy_point_run;
+pub mod case_sync;
 pub mod cheat_regression;
 pub mod clone_experiment;
 pub mod condition;
@@ -68,6 +69,8 @@ pub fn usage() -> String {
         "  strategy <sub>           deploy / derive-pack / migrate-debounce（策略包工具；DB 网关由宿主注入）",
         "  clone-experiment ...     实验克隆（纯配置变换 + 网关注入）",
         "  noconv-tokens <expId>…   逐票回合归因（加宽买信号匹配；DB 网关由宿主注入）",
+        "  case-sync (--collection <名|uuid> [--token 0x…] | --list)",
+        "                           Case 集合同步（复用 richer-analysis::case_collection；DB 网关由宿主注入）",
         "  exp-cleanup [args]       回测实验归档/派生导出/级联删除/回读（缺省 dry-run；--commit 才写库）",
         "  backtest-token-case [args] 单 token 门链回测（create 缺省 dry-run / --run / --report）",
         "  build-sybil-clusters [args]  sybil 大簇名单构建（读 pair 缓存 gz；--commit 写 roster）",
@@ -93,7 +96,7 @@ pub fn status_json() -> serde_json::Value {
             "build-gmgn-wallet-profiles", "gmgn-wallet-profiles", "gmgn-token-forensics", "exp-types",
             "exp-window", "buy-point", "strategy", "clone-experiment", "noconv-tokens",
             "exp-cleanup", "backtest-token-case", "build-sybil-clusters",
-            "build-machine-wallets-roster", "daily-parse", "engine", "collector", "web",
+            "build-machine-wallets-roster", "daily-parse", "case-sync", "engine", "collector", "web",
             "parity condition", "parity condition-bench",
             "condition", "condition-bench", "parity", "status"
         ],
@@ -139,6 +142,7 @@ pub fn run_cli(args: &[String]) -> i32 {
         Some("strategy") => strategy_tools::run_cli_subcommand(&args[1..]),
         Some("clone-experiment") => clone_experiment::run_cli_subcommand(&args[1..]),
         Some("noconv-tokens") => noconv_tokens::run_cli_subcommand(&args[1..]),
+        Some("case-sync") => case_sync::run_cli_subcommand(&args[1..]),
         Some("exp-cleanup") => exp_cleanup::run_cli_subcommand(&args[1..]),
         Some("backtest-token-case") => backtest_token_case::run_cli_subcommand(&args[1..]),
         Some("build-sybil-clusters") => daily_tools::run_build_sybil_clusters_cli(&args[1..]),

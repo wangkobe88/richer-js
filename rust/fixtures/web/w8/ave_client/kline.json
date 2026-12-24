@@ -1,0 +1,869 @@
+{
+  "schema": "ave-client-cases/v1",
+  "id": "w8-ave-client-kline",
+  "slice": "w8",
+  "description": "AveKlineAPI contract: interval/limit validation, query, latest-price mapping",
+  "cases": [
+    {
+      "id": "w8c-kline-data-ok",
+      "class": "kline",
+      "method": "getKlineDataByToken",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "0xaa-bsc",
+        5,
+        1000
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{\"points\":[[1,2,3,4,5,6]],\"total_count\":3,\"interval\":5,\"target_token_id\":\"other\"}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/klines/token/0xaa-bsc",
+        "url": "https://prod.ave-api.com/v2/klines/token/0xaa-bsc?interval=5&limit=1000",
+        "query_string": "interval=5&limit=1000",
+        "query_pairs": [
+          [
+            "interval",
+            "5"
+          ],
+          [
+            "limit",
+            "1000"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "points": [
+          [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        ],
+        "total_count": 3,
+        "interval": 5,
+        "target_token_id": "other"
+      }
+    },
+    {
+      "id": "w8c-kline-data-defaults",
+      "class": "kline",
+      "method": "getKlineDataByToken",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "0xaa-bsc"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/klines/token/0xaa-bsc",
+        "url": "https://prod.ave-api.com/v2/klines/token/0xaa-bsc?interval=1&limit=100",
+        "query_string": "interval=1&limit=100",
+        "query_pairs": [
+          [
+            "interval",
+            "1"
+          ],
+          [
+            "limit",
+            "100"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "points": [],
+        "total_count": 0,
+        "interval": 1,
+        "target_token_id": "0xaa-bsc"
+      }
+    },
+    {
+      "id": "w8c-kline-data-interval-1",
+      "class": "kline",
+      "method": "getKlineDataByToken",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "0xaa-bsc",
+        1
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{\"total_count\":0,\"interval\":0,\"target_token_id\":\"\"}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/klines/token/0xaa-bsc",
+        "url": "https://prod.ave-api.com/v2/klines/token/0xaa-bsc?interval=1&limit=100",
+        "query_string": "interval=1&limit=100",
+        "query_pairs": [
+          [
+            "interval",
+            "1"
+          ],
+          [
+            "limit",
+            "100"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "points": [],
+        "total_count": 0,
+        "interval": 1,
+        "target_token_id": "0xaa-bsc"
+      }
+    },
+    {
+      "id": "w8c-kline-data-interval-15",
+      "class": "kline",
+      "method": "getKlineDataByToken",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "0xaa-bsc",
+        15,
+        100
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/klines/token/0xaa-bsc",
+        "url": "https://prod.ave-api.com/v2/klines/token/0xaa-bsc?interval=15&limit=100",
+        "query_string": "interval=15&limit=100",
+        "query_pairs": [
+          [
+            "interval",
+            "15"
+          ],
+          [
+            "limit",
+            "100"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "points": [],
+        "total_count": 0,
+        "interval": 15,
+        "target_token_id": "0xaa-bsc"
+      }
+    },
+    {
+      "id": "w8c-kline-data-interval-30",
+      "class": "kline",
+      "method": "getKlineDataByToken",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "0xaa-bsc",
+        30,
+        100
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/klines/token/0xaa-bsc",
+        "url": "https://prod.ave-api.com/v2/klines/token/0xaa-bsc?interval=30&limit=100",
+        "query_string": "interval=30&limit=100",
+        "query_pairs": [
+          [
+            "interval",
+            "30"
+          ],
+          [
+            "limit",
+            "100"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "points": [],
+        "total_count": 0,
+        "interval": 30,
+        "target_token_id": "0xaa-bsc"
+      }
+    },
+    {
+      "id": "w8c-kline-data-interval-60",
+      "class": "kline",
+      "method": "getKlineDataByToken",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "0xaa-bsc",
+        60,
+        100
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/klines/token/0xaa-bsc",
+        "url": "https://prod.ave-api.com/v2/klines/token/0xaa-bsc?interval=60&limit=100",
+        "query_string": "interval=60&limit=100",
+        "query_pairs": [
+          [
+            "interval",
+            "60"
+          ],
+          [
+            "limit",
+            "100"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "points": [],
+        "total_count": 0,
+        "interval": 60,
+        "target_token_id": "0xaa-bsc"
+      }
+    },
+    {
+      "id": "w8c-kline-data-interval-0",
+      "class": "kline",
+      "method": "getKlineDataByToken",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "0xaa-bsc",
+        0
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "interval必须是以下值之一: 1, 5, 15, 30, 60"
+      }
+    },
+    {
+      "id": "w8c-kline-data-interval-61",
+      "class": "kline",
+      "method": "getKlineDataByToken",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "0xaa-bsc",
+        61
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "interval必须是以下值之一: 1, 5, 15, 30, 60"
+      }
+    },
+    {
+      "id": "w8c-kline-data-interval-string-5",
+      "class": "kline",
+      "method": "getKlineDataByToken",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "0xaa-bsc",
+        "5"
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "interval必须是以下值之一: 1, 5, 15, 30, 60"
+      }
+    },
+    {
+      "id": "w8c-kline-data-interval-2",
+      "class": "kline",
+      "method": "getKlineDataByToken",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "0xaa-bsc",
+        2
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "interval必须是以下值之一: 1, 5, 15, 30, 60"
+      }
+    },
+    {
+      "id": "w8c-kline-data-interval-null",
+      "class": "kline",
+      "method": "getKlineDataByToken",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "0xaa-bsc",
+        null
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "interval必须是以下值之一: 1, 5, 15, 30, 60"
+      }
+    },
+    {
+      "id": "w8c-kline-data-limit-1001",
+      "class": "kline",
+      "method": "getKlineDataByToken",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "0xaa-bsc",
+        1,
+        1001
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "limit不能超过1000"
+      }
+    },
+    {
+      "id": "w8c-kline-data-limit-string-1001",
+      "class": "kline",
+      "method": "getKlineDataByToken",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "0xaa-bsc",
+        1,
+        "1001"
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "limit不能超过1000"
+      }
+    },
+    {
+      "id": "w8c-kline-data-tokenid-empty",
+      "class": "kline",
+      "method": "getKlineDataByToken",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        ""
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "tokenId必须是非空字符串"
+      }
+    },
+    {
+      "id": "w8c-kline-data-tokenid-whitespace",
+      "class": "kline",
+      "method": "getKlineDataByToken",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "   "
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "tokenId必须是非空字符串"
+      }
+    },
+    {
+      "id": "w8c-kline-data-tokenid-number",
+      "class": "kline",
+      "method": "getKlineDataByToken",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        123
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "tokenId必须是非空字符串"
+      }
+    },
+    {
+      "id": "w8c-kline-data-result-null",
+      "class": "kline",
+      "method": "getKlineDataByToken",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "0xaa-bsc"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "null"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/klines/token/0xaa-bsc",
+        "url": "https://prod.ave-api.com/v2/klines/token/0xaa-bsc?interval=1&limit=100",
+        "query_string": "interval=1&limit=100",
+        "query_pairs": [
+          [
+            "interval",
+            "1"
+          ],
+          [
+            "limit",
+            "100"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_throw": {
+        "name": "TypeError",
+        "message": "Cannot read properties of null (reading 'data')",
+        "js_only": true
+      }
+    },
+    {
+      "id": "w8c-kline-latest-ok",
+      "class": "kline",
+      "method": "getLatestPriceByToken",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "0xaa-bsc"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{\"points\":[[1700000000,1,2,0.5,1.5,100]]}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/klines/token/0xaa-bsc",
+        "url": "https://prod.ave-api.com/v2/klines/token/0xaa-bsc?interval=1&limit=1",
+        "query_string": "interval=1&limit=1",
+        "query_pairs": [
+          [
+            "interval",
+            "1"
+          ],
+          [
+            "limit",
+            "1"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "token_id": "0xaa-bsc",
+        "price": 1.5,
+        "timestamp": 1700000000,
+        "open": 1,
+        "high": 2,
+        "low": 0.5,
+        "close": 1.5,
+        "volume": 100
+      }
+    },
+    {
+      "id": "w8c-kline-latest-short-array",
+      "class": "kline",
+      "method": "getLatestPriceByToken",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "0xaa-bsc"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{\"points\":[[100,1]]}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/klines/token/0xaa-bsc",
+        "url": "https://prod.ave-api.com/v2/klines/token/0xaa-bsc?interval=1&limit=1",
+        "query_string": "interval=1&limit=1",
+        "query_pairs": [
+          [
+            "interval",
+            "1"
+          ],
+          [
+            "limit",
+            "1"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "token_id": "0xaa-bsc",
+        "timestamp": 100,
+        "open": 1
+      }
+    },
+    {
+      "id": "w8c-kline-latest-empty",
+      "class": "kline",
+      "method": "getLatestPriceByToken",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "0xaa-bsc"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{\"points\":[]}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/klines/token/0xaa-bsc",
+        "url": "https://prod.ave-api.com/v2/klines/token/0xaa-bsc?interval=1&limit=1",
+        "query_string": "interval=1&limit=1",
+        "query_pairs": [
+          [
+            "interval",
+            "1"
+          ],
+          [
+            "limit",
+            "1"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_throw": {
+        "name": "Error",
+        "message": "无法获取代币 0xaa-bsc 的价格数据"
+      }
+    },
+    {
+      "id": "w8c-kline-latest-missing",
+      "class": "kline",
+      "method": "getLatestPriceByToken",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "0xaa-bsc"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/klines/token/0xaa-bsc",
+        "url": "https://prod.ave-api.com/v2/klines/token/0xaa-bsc?interval=1&limit=1",
+        "query_string": "interval=1&limit=1",
+        "query_pairs": [
+          [
+            "interval",
+            "1"
+          ],
+          [
+            "limit",
+            "1"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_throw": {
+        "name": "Error",
+        "message": "无法获取代币 0xaa-bsc 的价格数据"
+      }
+    },
+    {
+      "id": "w8c-kline-latest-null-point",
+      "class": "kline",
+      "method": "getLatestPriceByToken",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "0xaa-bsc"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{\"points\":[null]}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/klines/token/0xaa-bsc",
+        "url": "https://prod.ave-api.com/v2/klines/token/0xaa-bsc?interval=1&limit=1",
+        "query_string": "interval=1&limit=1",
+        "query_pairs": [
+          [
+            "interval",
+            "1"
+          ],
+          [
+            "limit",
+            "1"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_throw": {
+        "name": "TypeError",
+        "message": "Cannot read properties of null (reading '4')",
+        "js_only": true
+      }
+    },
+    {
+      "id": "w8c-kline-latest-string-points",
+      "class": "kline",
+      "method": "getLatestPriceByToken",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "0xaa-bsc"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{\"points\":\"ab\"}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/klines/token/0xaa-bsc",
+        "url": "https://prod.ave-api.com/v2/klines/token/0xaa-bsc?interval=1&limit=1",
+        "query_string": "interval=1&limit=1",
+        "query_pairs": [
+          [
+            "interval",
+            "1"
+          ],
+          [
+            "limit",
+            "1"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "token_id": "0xaa-bsc",
+        "timestamp": "a"
+      }
+    },
+    {
+      "id": "w8c-kline-latest-tokenid-empty",
+      "class": "kline",
+      "method": "getLatestPriceByToken",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        ""
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "tokenId必须是非空字符串"
+      }
+    },
+    {
+      "id": "w8c-kline-latest-tokenid-number",
+      "class": "kline",
+      "method": "getLatestPriceByToken",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        123
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "tokenId必须是非空字符串"
+      }
+    }
+  ]
+}

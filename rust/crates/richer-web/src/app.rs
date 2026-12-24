@@ -2,8 +2,9 @@
 //! CORS → json/urlencoded → cookie parse → optional token auth → `/static` →
 //! request log → routes → 404 → error middleware (spec §3.1).
 
+use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use serde_json::Value;
 
@@ -25,9 +26,13 @@ use crate::send_range::{
 };
 use crate::static_files::{self, StaticOutcome};
 use crate::time_fmt::{http_date_from_ms, iso_now, TimeError, WebClock};
+use crate::services::ave_client::{AveHttp, UnavailableAveHttp};
+use crate::services::wallet_analysis::{ManualSpawner, NoopSleeper, Sleeper, TaskSpawner};
 use crate::w1::{self, CoreRoute};
 use crate::w4::sync::CaseCollectionRuntime;
 use crate::w6::rosters::SharedRosterCache;
+use crate::w7::api_status::{ApiStatusCache, HttpFetch, NoNetworkHttp};
+use crate::w7::hourly_stats::HourlyStatsCache;
 
 /// Injected dependencies for the W1 server core (`WebAppState` in spec §2.2).
 #[derive(Clone)]
@@ -48,6 +53,23 @@ pub struct WebAppState {
     /// Process-wide W6 roster caches (famous mtime / smartmoney mtime /
     /// arb-bot 10min TTL).
     pub roster_cache: SharedRosterCache,
+    /// Injectible HTTP fetch used by `/api/api-status` probes (default
+    /// zero-network stub; the binary wires [`CurlHttpFetch`]).
+    pub http_client: Arc<dyn HttpFetch>,
+    /// Per-experiment 60s hourly-stats cache (JS module-level service cache).
+    pub hourly_stats_cache: HourlyStatsCache,
+    /// Process-wide 60s `/api/api-status` cache.
+    pub api_status_cache: ApiStatusCache,
+    /// W8: injectable AVE HTTP surface (fake in fixtures/tests; production
+    /// binary wires the curl adapter).
+    pub ave_http: Arc<dyn AveHttp>,
+    /// W8: injectable rate-limit delay primitive (no-op default for tests).
+    pub sleeper: Arc<dyn Sleeper>,
+    /// W8: background task executor for wallet-profile generation (manual
+    /// queue default so fixtures stay deterministic; binary wires threads).
+    pub task_spawner: Arc<dyn TaskSpawner>,
+    /// W8: in-memory `activeTasks` map shared by `WalletAnalysisDataService`.
+    pub wallet_tasks: Arc<Mutex<HashMap<String, Value>>>,
 }
 
 impl WebAppState {
@@ -77,7 +99,29 @@ impl WebAppState {
             ids: Arc::new(CounterIds::new()),
             case_collections,
             roster_cache: Arc::new(crate::w6::rosters::RosterCache::new()),
+            http_client: Arc::new(NoNetworkHttp),
+            hourly_stats_cache: HourlyStatsCache::new(),
+            api_status_cache: ApiStatusCache::new(),
+            ave_http: Arc::new(UnavailableAveHttp),
+            sleeper: Arc::new(NoopSleeper),
+            task_spawner: Arc::new(ManualSpawner::new()),
+            wallet_tasks: Arc::new(Mutex::new(HashMap::new())),
         }
+    }
+
+    pub fn with_ave_http(mut self, ave_http: Arc<dyn AveHttp>) -> Self {
+        self.ave_http = ave_http;
+        self
+    }
+
+    pub fn with_sleeper(mut self, sleeper: Arc<dyn Sleeper>) -> Self {
+        self.sleeper = sleeper;
+        self
+    }
+
+    pub fn with_task_spawner(mut self, spawner: Arc<dyn TaskSpawner>) -> Self {
+        self.task_spawner = spawner;
+        self
     }
 
     pub fn with_body_limit(mut self, limit_bytes: usize) -> Self {
@@ -97,6 +141,11 @@ impl WebAppState {
 
     pub fn with_ids(mut self, ids: Arc<dyn IdGenerator>) -> Self {
         self.ids = ids;
+        self
+    }
+
+    pub fn with_http_client(mut self, http_client: Arc<dyn HttpFetch>) -> Self {
+        self.http_client = http_client;
         self
     }
 
@@ -246,6 +295,12 @@ impl WebApp {
             return resp;
         }
         if let Some(resp) = crate::w6::dispatch(&self.state, req) {
+            return resp;
+        }
+        if let Some(resp) = crate::w7::dispatch(&self.state, req) {
+            return resp;
+        }
+        if let Some(resp) = crate::w8::dispatch(&self.state, req) {
             return resp;
         }
         match pages::match_page(req) {

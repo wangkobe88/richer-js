@@ -4,7 +4,7 @@
  * M6 W1+W2+W3+W4 richer-web JS oracle fixture recorder (zero DB / zero external network).
  *
  * Usage:
- *   node scripts/rust-parity/record-web-fixtures.cjs [--slice w1|w2|w3|w4|w5|w6|all]
+ *   node scripts/rust-parity/record-web-fixtures.cjs [--slice w1|w2|w3|w4|w5|w6|w7|w8|all]
  *   node scripts/rust-parity/record-web-fixtures.cjs --check [--slice all]
  *   node scripts/rust-parity/record-web-fixtures.cjs --w2-oracle
  *   node scripts/rust-parity/record-web-fixtures.cjs --w3-oracle
@@ -72,6 +72,7 @@ function assertBaselineClean() {
     'src/market-analysis/market-maker-types.js',
     'src/trading-engine/core/factor-sell-filter.js',
     'src/trading-engine/core/stall-sell-leg.js',
+    'src/core/ave-api',
   ];
   const diff = git(['diff', '--name-only', BASELINE, '--', ...paths]).trim();
   if (diff) throw new Error(`baseline drift vs ${BASELINE}: ${diff}`);
@@ -1168,12 +1169,12 @@ function w2Passes(row, call) {
   return true;
 }
 
-function w2OrderCmp(a, b, desc) {
+function w2OrderCmp(a, b, desc, nullsFirst) {
   const an = a === null || a === undefined;
   const bn = b === null || b === undefined;
   if (an && bn) return 0;
-  if (an) return desc ? -1 : 1;
-  if (bn) return desc ? 1 : -1;
+  if (an) return nullsFirst ? -1 : 1;
+  if (bn) return nullsFirst ? 1 : -1;
   let base;
   const na = w2NumCoerce(a);
   const nb = w2NumCoerce(b);
@@ -1187,13 +1188,20 @@ function w2OrderCmp(a, b, desc) {
 }
 
 function w2ApplyOrder(rows, call) {
-  const orders = call.filters.filter((f) => f[0] === 'order').map((f) => [f[1], f[2] === 'desc']);
+  const orders = call.filters.filter((f) => f[0] === 'order').map((f) => {
+    const dir = String(f[2]);
+    const desc = dir === 'desc' || dir.startsWith('desc.');
+    let nullsFirst = desc;
+    if (dir.endsWith('.nullsfirst')) nullsFirst = true;
+    else if (dir.endsWith('.nullslast')) nullsFirst = false;
+    return [f[1], desc, nullsFirst];
+  });
   if (!orders.length) return;
   rows.sort((a, b) => {
-    for (const [col, desc] of orders) {
+    for (const [col, desc, nullsFirst] of orders) {
       const va = w2ResolveColumn(a, col);
       const vb = w2ResolveColumn(b, col);
-      const o = w2OrderCmp(va.missing ? null : va.value, vb.missing ? null : vb.value, desc);
+      const o = w2OrderCmp(va.missing ? null : va.value, vb.missing ? null : vb.value, desc, nullsFirst);
       if (o !== 0) return o;
     }
     return 0;
@@ -1340,7 +1348,10 @@ function w2MakeBuilder(table) {
     or(expr) { b._filters.push(['or', '', expr]); return b; },
     order(col, opts) {
       const ascending = !opts || opts.ascending !== false;
-      b._filters.push(['order', col, ascending ? 'asc' : 'desc']);
+      let dir = ascending ? 'asc' : 'desc';
+      if (opts && opts.nullsFirst === true) dir += '.nullsfirst';
+      else if (opts && opts.nullsFirst === false) dir += '.nullslast';
+      b._filters.push(['order', col, dir]);
       return b;
     },
     range(from, to) { b._range = [from, to]; return b; },
@@ -1517,8 +1528,10 @@ async function runChildW2() {
 
   const clearKeys = [
     'API_TOKEN', 'ALLOWED_ORIGINS', 'SUPABASE_URL', 'SUPABASE_ANON_KEY',
-    'SUPABASE_SERVICE_KEY', 'WEB_PORT', 'AVE_API_KEY', 'ENCRYPTION_KEY',
-    'WEB_BASE_URL', 'LOG_LEVEL',
+    'SUPABASE_SERVICE_KEY', 'WEB_PORT', 'AVE_API_KEY', 'GMGN_API_KEY',
+    'ANKR_WS_URL', 'SILICONFLOW_FALLBACK_KEY', 'TYPESAFE_API_KEY',
+    'NEWS_LLM_BASE_URL', 'NEWS_LLM_API_KEY', 'NEWS_API_BASE', 'NEWS_WSS_TOKEN',
+    'JUSTONEAPI_KEY', 'ENCRYPTION_KEY', 'WEB_BASE_URL', 'LOG_LEVEL',
   ];
   for (const k of clearKeys) delete process.env[k];
   for (const [k, v] of Object.entries(job.bootEnv || {})) {
@@ -1538,6 +1551,35 @@ async function runChildW2() {
   FakeDate.UTC = RealDate.UTC;
   global.Date = FakeDate;
 
+  // W7 fake fetch (w7 http fixtures; always installed so zero real network).
+  let w2Http = { responses: {}, calls: [] };
+  function w7NormalizeReqHeaders(h) {
+    if (!h) return [];
+    let entries = [];
+    if (typeof h.forEach === 'function' && !Array.isArray(h)) {
+      h.forEach((v, k) => entries.push([String(k).toLowerCase(), String(v)]));
+    } else {
+      entries = Object.entries(h).map(([k, v]) => [String(k).toLowerCase(), String(v)]);
+    }
+    entries.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0)));
+    return entries;
+  }
+  global.fetch = async (url, options = {}) => {
+    const urlStr = String(url);
+    w2Http.calls.push({ url: urlStr, headers: w7NormalizeReqHeaders(options.headers) });
+    const spec = w2Http.responses[urlStr];
+    if (!spec) throw new Error(`w7 fake fetch unconfigured: ${urlStr}`);
+    if (spec.timeout) {
+      const err = new Error('The operation was aborted');
+      err.name = 'AbortError';
+      throw err;
+    }
+    if (spec.error) throw new Error(String(spec.error));
+    const status = typeof spec.status === 'number' ? spec.status : 200;
+    const text = spec.text !== undefined && spec.text !== null ? String(spec.text) : '';
+    return { ok: status >= 200 && status < 300, status, text: async () => text };
+  };
+
   // W6 fake filesystem overlay: redirects config/rosters + scripts/buy-point/sets
   // reads onto a synthetic root (zero host paths, deterministic mtime/entries).
   let w2FakeFs = null;
@@ -1554,6 +1596,11 @@ async function runChildW2() {
   function w2SetFakeFs(spec) {
     if (!spec) { w2FakeFs = null; return; }
     const root = spec.root || '/fixture-w6';
+    const roots = w2FsRoots.concat(spec.root === '/fixture-w7' ? [
+      { real: path.resolve(job.root, 'src', 'utils', 'twitter-validation'), fake: 'src/utils/twitter-validation' },
+      { real: path.resolve(job.root, 'src', 'narrative', 'utils'), fake: 'src/narrative/utils' },
+      { real: path.resolve(job.root, 'config', 'narrative-engine.json'), fake: 'config/narrative-engine.json' },
+    ] : []);
     const nodes = new Map();
     const files = new Map();
     nodes.set('', 'dir');
@@ -1576,7 +1623,7 @@ async function runChildW2() {
       });
       addParents(rel);
     }
-    w2FakeFs = { root, nodes, files };
+    w2FakeFs = { root, nodes, files, roots };
   }
   function w2FakeFsMap(p) {
     if (!w2FakeFs) return null;
@@ -1587,7 +1634,7 @@ async function runChildW2() {
     if (norm === fakeRoot) rel = '';
     else if (norm.startsWith(fakeRoot + path.sep)) rel = norm.slice(fakeRoot.length + 1).split(path.sep).join('/');
     if (rel === null) {
-      for (const r of w2FsRoots) {
+      for (const r of w2FakeFs.roots) {
         if (norm === r.real) { rel = r.fake; break; }
         if (norm.startsWith(r.real + path.sep)) {
           rel = r.fake + '/' + norm.slice(r.real.length + 1).split(path.sep).join('/');
@@ -1718,26 +1765,49 @@ async function runChildW2() {
       srv._famousRosterCache = undefined;
       srv._smartMoneyCache = undefined;
       srv._arbBotRosterCache = undefined;
-      const pairStr = (c.queryPairs || [])
-        .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
-        .join('&');
-      const target = pairStr ? `${c.path}?${pairStr}` : c.path;
-      const bodyBuf = c.bodyBase64
-        ? Buffer.from(c.bodyBase64, 'base64')
-        : (c.body === null || c.body === undefined ? null : Buffer.from(c.body, 'utf8'));
-      const headers = Object.assign({ Host: '127.0.0.1' }, c.headers || {});
-      if (bodyBuf && !Object.keys(headers).some((h) => h.toLowerCase() === 'content-length')) {
-        headers['Content-Length'] = String(bodyBuf.length);
+      const runOne = async (step) => {
+        const stepMs = step.clockMs !== undefined && step.clockMs !== null ? step.clockMs : fixedMs;
+        fixedMs = stepMs;
+        for (const [k, v] of Object.entries(c.env || {})) {
+          if (v === null || v === undefined) delete process.env[k];
+          else process.env[k] = String(v);
+        }
+        w2Fixture.calls = [];
+        w2Http.responses = w2JsonClone((step.fake_http && step.fake_http.responses)
+          || (c.fake_http && c.fake_http.responses) || {});
+        w2Http.calls = [];
+        const pairStr = (step.queryPairs || [])
+          .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+          .join('&');
+        const target = pairStr ? `${step.path}?${pairStr}` : step.path;
+        const bodyBuf = step.bodyBase64
+          ? Buffer.from(step.bodyBase64, 'base64')
+          : (step.body === null || step.body === undefined ? null : Buffer.from(step.body, 'utf8'));
+        const headers = Object.assign({ Host: '127.0.0.1' }, step.headers || {});
+        if (bodyBuf && !Object.keys(headers).some((h) => h.toLowerCase() === 'content-length')) {
+          headers['Content-Length'] = String(bodyBuf.length);
+        }
+        const resp = await httpRequest(port, step.method, target, headers, bodyBuf);
+        const bodyText = resp.body.toString('utf8');
+        return {
+          status: resp.status,
+          headers: resp.headers,
+          body_text: bodyText,
+          db_calls: w2Fixture.calls.slice(),
+          http_calls: w2Http.calls.slice(),
+        };
+      };
+      if (Array.isArray(c.steps) && c.steps.length > 0) {
+        const stepResults = [];
+        for (const step of c.steps) {
+          const sr = await runOne(step);
+          stepResults.push(sr);
+        }
+        results.push({ id: c.id, steps: stepResults });
+      } else {
+        const sr = await runOne(c);
+        results.push(Object.assign({ id: c.id }, sr));
       }
-      const resp = await httpRequest(port, c.method, target, headers, bodyBuf);
-      const bodyText = resp.body.toString('utf8');
-      results.push({
-        id: c.id,
-        status: resp.status,
-        headers: resp.headers,
-        body_text: bodyText,
-        db_calls: w2Fixture.calls.slice(),
-      });
     }
   } finally {
     await new Promise((resolve) => server.close(resolve));
@@ -1787,6 +1857,14 @@ function w2QueryPairsFrom(query) {
   return pairs;
 }
 
+function w2QueryStrings(query) {
+  const out = {};
+  for (const [k, v] of Object.entries(query || {})) {
+    out[k] = Array.isArray(v) ? v.map((x) => String(x)) : String(v);
+  }
+  return out;
+}
+
 function w2BuildCase(def) {
   const env = Object.assign({
     API_TOKEN: null,
@@ -1811,7 +1889,7 @@ function w2BuildCase(def) {
       method: def.method || 'GET',
       path: def.path,
       headers,
-      query: def.query || {},
+      query: w2QueryStrings(def.query || {}),
       body: hasBody && !def.bodyBase64 ? (typeof def.body === 'string' ? def.body : def.body) : null,
     },
     env,
@@ -1825,6 +1903,7 @@ function w2BuildCase(def) {
   if (def.bodyBase64) caseObj.request.body_base64 = def.bodyBase64;
   if (def.responses) caseObj.fake_db.responses = def.responses;
   if (def.fake_fs) caseObj.fake_fs = def.fake_fs;
+  if (def.fake_http) caseObj.fake_http = def.fake_http;
   if (def.boot_at_ms !== undefined && def.boot_at_ms !== null) caseObj.boot_at_ms = def.boot_at_ms;
   const child = {
     id: def.id,
@@ -1838,8 +1917,60 @@ function w2BuildCase(def) {
     bodyBase64: def.bodyBase64 || null,
     fake_db: caseObj.fake_db,
     fake_fs: def.fake_fs || null,
+    fake_http: def.fake_http || null,
     bootAtMs: def.boot_at_ms !== undefined && def.boot_at_ms !== null ? def.boot_at_ms : undefined,
   };
+  if (Array.isArray(def.steps) && def.steps.length > 0) {
+    // Top-level request/expect mirror the first step (kept for schema shape).
+    const first = def.steps[0];
+    const firstStep = Object.assign({}, def, first);
+    const firstBuilt = w2BuildCase(Object.assign({}, firstStep, {
+      steps: undefined,
+      body: first.body !== undefined ? first.body : def.body,
+      method: first.method || def.method || 'GET',
+      path: first.path || def.path,
+      query: first.query !== undefined ? first.query : def.query,
+      headers: Object.assign({}, def.headers || {}, first.headers || {}),
+      nowMs: first.nowMs || def.nowMs,
+      fake_http: first.fake_http || def.fake_http || null,
+    }));
+    caseObj.request = firstBuilt.caseObj.request;
+    caseObj.clock = firstBuilt.caseObj.clock;
+    caseObj.steps = def.steps.map((st) => {
+      const merged = Object.assign({}, def, st, {
+        steps: undefined,
+        query: st.query !== undefined ? st.query : def.query,
+        headers: Object.assign({}, def.headers || {}, st.headers || {}),
+        method: st.method || def.method || 'GET',
+        path: st.path || def.path,
+        nowMs: st.nowMs || def.nowMs,
+      });
+      const sb = w2BuildCase(merged);
+      return {
+        request: sb.caseObj.request,
+        clock: sb.caseObj.clock,
+        expect: sb.caseObj.expect,
+      };
+    });
+    child.steps = def.steps.map((st) => {
+      const hasBody = st.body !== undefined && st.body !== null;
+      const stBodyStr = typeof st.body === 'string' ? st.body : (hasBody ? JSON.stringify(st.body) : null);
+      const stHeaders = Object.assign({}, def.headers || {}, st.headers || {});
+      if (hasBody && !Object.keys(stHeaders).some((h) => h.toLowerCase() === 'content-type')) {
+        stHeaders['Content-Type'] = 'application/json';
+      }
+      return {
+        clockMs: st.nowMs || def.nowMs || FIXED_CLOCK,
+        method: st.method || def.method || 'GET',
+        path: st.path || def.path,
+        queryPairs: w2QueryPairsFrom(st.query !== undefined ? st.query : (def.query || {})),
+        headers: stHeaders,
+        body: stBodyStr,
+        bodyBase64: st.bodyBase64 || null,
+        fake_http: st.fake_http || null,
+      };
+    });
+  }
   return { caseObj, child, def };
 }
 
@@ -8168,6 +8299,3502 @@ function recordW6() {
   }
 }
 
+// ---------------------------------------------------------------------------
+// W7: monitor & ops (events/purge, model-metrics, hourly-stats, api-status)
+// ---------------------------------------------------------------------------
+
+const W7_OUT_DIR = path.join(ROOT, 'rust/fixtures/web/w7');
+const W7_KEY_FILE = 'src/utils/twitter-validation/new-apis.js';
+const W7_NEW_APIS = "module.exports = { apiKey: 'w7testkey' };\n";
+const W7_API_STATUS_URL = 'https://api.apidance.pro/key/w7testkey';
+const W7_AVE_URL = 'https://prod.ave-api.com/health';
+
+function w7Iso(ms) { return new Date(ms).toISOString(); }
+
+function w7FakeFs(files, dirs) {
+  const out = {};
+  for (const [rel, spec] of Object.entries(files || {})) {
+    out[rel] = typeof spec === 'string' ? { content: spec } : spec;
+  }
+  return { root: '/fixture-w7', dirs: dirs || [], files: out };
+}
+
+function w7ApiFs(withKey) {
+  if (withKey) return w7FakeFs({ [W7_KEY_FILE]: W7_NEW_APIS }, []);
+  return w7FakeFs({}, []);
+}
+
+function w7FilterHeadersNoLength(headers) {
+  const h = filterHeaders(headers);
+  delete h['content-length'];
+  return h;
+}
+
+function w7ExpectFromResult(result, def) {
+  const headers = filterHeaders(result.headers);
+  let json;
+  let hasJson = false;
+  try { json = JSON.parse(result.body_text); hasJson = true; } catch (e) { hasJson = false; }
+  const expect = { status: result.status, headers_subset: headers };
+  if (!def || !def.omitJson) {
+    if (hasJson) expect.json = json;
+    else expect.raw_body = result.body_text;
+  }
+  expect.body_sha256 = sha256(Buffer.from(result.body_text, 'utf8'));
+  expect.body_length = Buffer.byteLength(result.body_text, 'utf8');
+  const calls = result.db_calls || [];
+  if (def && typeof def.dbCallsLimit === 'number' && calls.length > def.dbCallsLimit) {
+    expect.db_calls_prefix = calls.slice(0, def.dbCallsLimit);
+  } else {
+    expect.db_calls = calls;
+  }
+  if (def && def.includeHttpCalls) expect.http_calls = result.http_calls || [];
+  return expect;
+}
+
+function w7TransformApiStatusResult(result, def) {
+  if (def.errorPresentFull) {
+    const expect = {
+      status: result.status,
+      headers_subset: w7FilterHeadersNoLength(result.headers),
+      json: { success: false, error: '$errorPresent' },
+      body_sha256: '$errorPresent',
+      db_calls: result.db_calls || [],
+      http_calls: result.http_calls || [],
+    };
+    return { expect, jsBaseline: null };
+  }
+  const parsed = JSON.parse(result.body_text);
+  const rawProviders = parsed.providers || [];
+  const byId = {};
+  for (const p of rawProviders) byId[p.id] = p;
+  const keep = ['apidance', 'ave', 'gmgn', 'ankr'];
+  const providers = keep.map((id) => {
+    const p = byId[id];
+    if (!p) throw new Error(`api-status baseline missing provider ${id}`);
+    const copy = JSON.parse(JSON.stringify(p));
+    if (def.errorPresentProviders && def.errorPresentProviders.includes(id) && copy.error) {
+      copy.error = '$errorPresent';
+    }
+    return copy;
+  });
+  const json = { success: parsed.success, cachedAt: parsed.cachedAt, fresh: parsed.fresh, providers };
+  const hasMarker = providers.some((p) => p.error === '$errorPresent');
+  const bodyStr = JSON.stringify(json);
+  const headers = {
+    'content-type': 'application/json; charset=utf-8',
+    vary: 'Origin',
+    'access-control-allow-credentials': 'true',
+  };
+  if (!hasMarker) headers['content-length'] = String(Buffer.byteLength(bodyStr, 'utf8'));
+  const expect = { status: result.status, headers_subset: headers, json, db_calls: result.db_calls || [] };
+  if (hasMarker) {
+    expect.body_sha256 = '$errorPresent';
+  } else {
+    expect.body_sha256 = sha256(Buffer.from(bodyStr, 'utf8'));
+    expect.body_length = Buffer.byteLength(bodyStr, 'utf8');
+  }
+  expect.http_calls = result.http_calls || [];
+  const jsBaseline = def.jsBaseline ? {
+    status: result.status,
+    providerIds: rawProviders.map((p) => p.id),
+    fresh: parsed.fresh,
+    cachedAt: parsed.cachedAt,
+  } : undefined;
+  return { expect, jsBaseline };
+}
+
+function w7BuildCaseFromResult(b, result) {
+  const def = b.def;
+  const useTransform = def.transform === 'api-status' && result.status !== 401;
+  const transform = useTransform ? w7TransformApiStatusResult : null;
+  if (Array.isArray(result.steps)) {
+    for (let i = 0; i < result.steps.length; i++) {
+      const sr = result.steps[i];
+      const built = transform ? transform(sr, def) : { expect: w7ExpectFromResult(sr, def) };
+      b.caseObj.steps[i].expect = built.expect;
+    }
+    b.caseObj.request = b.caseObj.steps[0].request;
+    b.caseObj.clock = b.caseObj.steps[0].clock;
+    b.caseObj.expect = b.caseObj.steps[0].expect;
+    if (transform) {
+      const firstBuilt = transform(result.steps[0], Object.assign({}, def, { jsBaseline: true }));
+      if (firstBuilt.jsBaseline) b.caseObj.js_baseline = firstBuilt.jsBaseline;
+    }
+  } else {
+    const built = transform ? transform(result, def) : { expect: w7ExpectFromResult(result, def) };
+    b.caseObj.expect = built.expect;
+    if (built.jsBaseline) b.caseObj.js_baseline = built.jsBaseline;
+  }
+  if (def.fake_http) b.caseObj.fake_http = def.fake_http;
+}
+
+function w7RecordHttp(file, id, description, defs, opts) {
+  const built = defs.map((d) => w2BuildCase(d));
+  const bootEnv = Object.assign({}, FAKE_DB_BOOT, (opts && opts.bootEnv) || {});
+  const results = built.length ? w2RunGroup(bootEnv, built.map((b) => b.child)) : {};
+  const cases = [];
+  for (const b of built) {
+    const result = results[b.child.id];
+    if (!result) throw new Error(`missing w7 child result for ${b.child.id}`);
+    w7BuildCaseFromResult(b, result);
+    cases.push(b.caseObj);
+  }
+  const content = JSON.stringify({
+    schema: 'web-case/v1',
+    id,
+    slice: 'w7',
+    description,
+    cases,
+  }, null, 2) + '\n';
+  return { file, content, count: cases.length };
+}
+
+function w7EventRow(over = {}) {
+  return Object.assign({
+    id: 'ev-1',
+    experiment_id: 'exp-1',
+    action: 'buy',
+    chain: 'legacy-chain',
+    created_at: w7Iso(FIXED_CLOCK),
+    summary: 'stored summary',
+    details: { note: 'stored details' },
+  }, over);
+}
+
+function buildW7EventCases() {
+  const cases = [];
+  const add = (def) => cases.push(def);
+  const baseState = {
+    experiment_events: [
+      w7EventRow({ id: 'ev1', experiment_id: 'exp-1', chain: 'legacy1', action: 'buy', created_at: w7Iso(FIXED_CLOCK + 1000), summary: 's1', details: { k: 1 } }),
+      w7EventRow({ id: 'ev2', experiment_id: 'exp-2', chain: 'keep', action: 'sell', created_at: w7Iso(FIXED_CLOCK + 3000), summary: 's2', details: { k: 2 } }),
+      w7EventRow({ id: 'ev3', experiment_id: 'exp-3', chain: 'nullchain', action: 'buy', created_at: w7Iso(FIXED_CLOCK + 2000), summary: 's3', details: null }),
+      w7EventRow({ id: 'ev4', experiment_id: null, chain: 'noexp', action: 'buy', created_at: w7Iso(FIXED_CLOCK + 4000), summary: null, details: { k: 4 } }),
+      w7EventRow({ id: 'ev5', experiment_id: 'exp-4', chain: 'old', action: 'deploy', created_at: w7Iso(FIXED_CLOCK + 5000), summary: 's5', details: { k: 5 } }),
+      w7EventRow({ id: 'ev6', experiment_id: 'exp-1', chain: 'legacy6', action: 'buy', created_at: w7Iso(FIXED_CLOCK), summary: 's6', details: { k: 6 } }),
+    ],
+    experiments: [
+      { id: 'exp-1', blockchain: 'bsc' },
+      { id: 'exp-2', blockchain: 'all' },
+      { id: 'exp-3', blockchain: null },
+      { id: 'exp-4', blockchain: 'flap' },
+      { id: 'exp-5', blockchain: 'other' },
+    ],
+  };
+  add({ id: 'w7-events-default-order-chain-fix', method: 'GET', path: '/api/events', state: baseState });
+  add({ id: 'w7-events-filter-pagination', method: 'GET', path: '/api/events',
+    query: { experiment_id: 'exp-1', action: 'buy', limit: 1, offset: 1 }, state: baseState });
+  add({ id: 'w7-events-no-experiment-ids', method: 'GET', path: '/api/events',
+    state: { experiment_events: [w7EventRow({ id: 'n1', experiment_id: null, chain: 'x' }), w7EventRow({ id: 'n2', experiment_id: '', chain: 'y' })], experiments: [{ id: 'exp-1', blockchain: 'bsc' }] } });
+  add({ id: 'w7-events-experiments-error-ignored', method: 'GET', path: '/api/events',
+    state: baseState, errors: { 'experiments.select': { message: 'exp lookup boom' } } });
+  add({ id: 'w7-events-db-error', method: 'GET', path: '/api/events',
+    state: baseState, errors: { 'experiment_events.select': { message: 'events boom' } } });
+  add({ id: 'w7-events-negative-offset', method: 'GET', path: '/api/events',
+    query: { offset: -1 }, state: baseState });
+  add({ id: 'w7-events-negative-limit', method: 'GET', path: '/api/events',
+    query: { limit: -5 }, state: baseState });
+  add({ id: 'w7-events-zero-limit', method: 'GET', path: '/api/events',
+    query: { limit: 0 }, state: baseState });
+  add({ id: 'w7-events-large-limit-unclamped', method: 'GET', path: '/api/events',
+    query: { limit: 2000 }, state: baseState });
+  add({ id: 'w7-events-repeated-limit-array', method: 'GET', path: '/api/events',
+    query: { limit: ['2', '5'], offset: ['0', '5'] }, state: baseState });
+  add({ id: 'w7-events-empty-filters', method: 'GET', path: '/api/events',
+    query: { experiment_id: '', action: '' }, state: baseState });
+  add({ id: 'w7-events-exponent-limit-quirk', method: 'GET', path: '/api/events',
+    query: { limit: '1e2' }, state: baseState });
+  add({ id: 'w7-events-empty-table', method: 'GET', path: '/api/events', state: {} });
+  add({ id: 'w7-events-no-match-action', method: 'GET', path: '/api/events',
+    query: { action: 'no-such-action' }, state: baseState });
+
+  const purgeState = {
+    experiment_events: [
+      w7EventRow({ id: 'p1', created_at: w7Iso(FIXED_CLOCK - 48 * 3600000) }),
+      w7EventRow({ id: 'p2', created_at: w7Iso(FIXED_CLOCK - 2 * 3600000) }),
+    ],
+  };
+  add({ id: 'w7-events-purge-all', method: 'DELETE', path: '/api/events/purge',
+    body: { purgeAll: true }, state: purgeState });
+  add({ id: 'w7-events-purge-all-truthy-string', method: 'DELETE', path: '/api/events/purge',
+    body: { purgeAll: 'yes', keepHours: 5 }, state: purgeState });
+  add({ id: 'w7-events-purge-keep-24h', method: 'DELETE', path: '/api/events/purge',
+    body: { keepHours: 24, purgeAll: false }, state: purgeState });
+  add({ id: 'w7-events-purge-keep-string', method: 'DELETE', path: '/api/events/purge',
+    body: { keepHours: '12' }, state: purgeState });
+  add({ id: 'w7-events-purge-keep-fraction', method: 'DELETE', path: '/api/events/purge',
+    body: { keepHours: 0.5 }, state: purgeState });
+  add({ id: 'w7-events-purge-keep-zero', method: 'DELETE', path: '/api/events/purge',
+    body: { keepHours: 0 }, state: purgeState });
+  add({ id: 'w7-events-purge-keep-negative', method: 'DELETE', path: '/api/events/purge',
+    body: { keepHours: -5 }, state: purgeState });
+  add({ id: 'w7-events-purge-keep-null', method: 'DELETE', path: '/api/events/purge',
+    body: { keepHours: null }, state: purgeState });
+  add({ id: 'w7-events-purge-keep-missing', method: 'DELETE', path: '/api/events/purge',
+    body: {}, state: purgeState });
+  add({ id: 'w7-events-purge-keep-string-zero', method: 'DELETE', path: '/api/events/purge',
+    body: { keepHours: '0' }, state: purgeState });
+  add({ id: 'w7-events-purge-keep-bad-number', method: 'DELETE', path: '/api/events/purge',
+    body: { keepHours: 'abc' }, state: purgeState });
+  add({ id: 'w7-events-purge-keep-huge', method: 'DELETE', path: '/api/events/purge',
+    body: { keepHours: 1e15 }, state: purgeState });
+  add({ id: 'w7-events-purge-no-body', method: 'DELETE', path: '/api/events/purge',
+    state: purgeState });
+  add({ id: 'w7-events-purge-db-error', method: 'DELETE', path: '/api/events/purge',
+    body: { purgeAll: true }, state: purgeState,
+    errors: { 'experiment_events.delete': { message: 'purge boom' } } });
+  add({ id: 'w7-events-purge-keep-db-error', method: 'DELETE', path: '/api/events/purge',
+    body: { keepHours: 24 }, state: purgeState,
+    errors: { 'experiment_events.delete': { message: 'purge keep boom' } } });
+  return cases;
+}
+
+function buildW7ModelMetricsCases() {
+  const cases = [];
+  const add = (def) => cases.push(def);
+  const row = (over = {}) => Object.assign({
+    id: 'm1', iteration_no: 1, status: 'ok', metric_value: 0.5,
+    created_at: w7Iso(FIXED_CLOCK),
+  }, over);
+  const table = [
+    row({ id: 'm3', iteration_no: 3, status: 'failed' }),
+    row({ id: 'mnull', iteration_no: null, status: 'ok' }),
+    row({ id: 'm1', iteration_no: 1, status: 'ok' }),
+    row({ id: 'm8', iteration_no: 8, status: 'ok' }),
+    row({ id: 'm5', iteration_no: 5, status: 'failed' }),
+  ];
+  const state = { model_iteration_metrics: table };
+  add({ id: 'w7-metrics-default-nulls-last', method: 'GET', path: '/api/model-metrics', state });
+  add({ id: 'w7-metrics-status-filter', method: 'GET', path: '/api/model-metrics',
+    query: { status: 'ok' }, state });
+  add({ id: 'w7-metrics-status-empty', method: 'GET', path: '/api/model-metrics',
+    query: { status: '' }, state });
+  add({ id: 'w7-metrics-limit-offset', method: 'GET', path: '/api/model-metrics',
+    query: { limit: 2, offset: 1 }, state });
+  add({ id: 'w7-metrics-limit-cap-500', method: 'GET', path: '/api/model-metrics',
+    query: { limit: 1000 }, state });
+  add({ id: 'w7-metrics-limit-zero-default', method: 'GET', path: '/api/model-metrics',
+    query: { limit: 0 }, state });
+  add({ id: 'w7-metrics-limit-negative', method: 'GET', path: '/api/model-metrics',
+    query: { limit: -3 }, state });
+  add({ id: 'w7-metrics-limit-invalid', method: 'GET', path: '/api/model-metrics',
+    query: { limit: 'abc' }, state });
+  add({ id: 'w7-metrics-offset-negative', method: 'GET', path: '/api/model-metrics',
+    query: { offset: -1 }, state });
+  add({ id: 'w7-metrics-offset-invalid', method: 'GET', path: '/api/model-metrics',
+    query: { offset: 'abc' }, state });
+  add({ id: 'w7-metrics-repeated-limit', method: 'GET', path: '/api/model-metrics',
+    query: { limit: ['2', '9'] }, state });
+  add({ id: 'w7-metrics-empty', method: 'GET', path: '/api/model-metrics', state: { model_iteration_metrics: [] } });
+  add({ id: 'w7-metrics-db-error', method: 'GET', path: '/api/model-metrics',
+    state, errors: { 'model_iteration_metrics.select': { message: 'metrics boom' } } });
+  add({ id: 'w7-metrics-get-ok', method: 'GET', path: '/api/model-metrics/m8', state });
+  add({ id: 'w7-metrics-get-not-found', method: 'GET', path: '/api/model-metrics/nope', state });
+  add({ id: 'w7-metrics-get-multiple', method: 'GET', path: '/api/model-metrics/dup',
+    state: { model_iteration_metrics: [row({ id: 'dup' }), row({ id: 'dup', iteration_no: 2 })] } });
+  add({ id: 'w7-metrics-get-db-error', method: 'GET', path: '/api/model-metrics/m8',
+    state, errors: { 'model_iteration_metrics.select': { message: 'detail boom' } } });
+  add({ id: 'w7-metrics-get-encoded-id', method: 'GET', path: '/api/model-metrics/a%2Fb',
+    state: { model_iteration_metrics: [row({ id: 'a/b' })] } });
+  add({ id: 'w7-metrics-get-bad-percent', method: 'GET', path: '/api/model-metrics/%E0%A4%A', state });
+  return cases;
+}
+
+function w7DurRow(over = {}) {
+  return Object.assign({
+    id: 'e1',
+    experiment_name: 'W7 Hourly',
+    trading_mode: 'virtual',
+    status: 'completed',
+    started_at: '2026-11-18T00:30:00Z',
+    stopped_at: '2026-11-18T12:00:00Z',
+    created_at: '2026-11-18T00:20:00Z',
+    config: { platform: 'both' },
+  }, over);
+}
+
+function w7GradRow(platform, token, iso) {
+  return { platform, token_address: token, block_time: iso, kind: 'graduation' };
+}
+
+function buildW7HourlyHttpCases() {
+  const cases = [];
+  const add = (def) => cases.push(def);
+  const iso = (s) => new Date(s).toISOString();
+  const baseTokens = [
+    { experiment_id: 'exp-w7-1', token_address: '0xt1', platform: 'fourmeme', discovered_at: iso('2026-11-18T01:10:00Z') },
+    { experiment_id: 'exp-w7-1', token_address: '0xt2', platform: 'fourmeme', discovered_at: iso('2026-11-18T02:20:00Z') },
+    { experiment_id: 'exp-w7-1', token_address: '0xt3', platform: 'flap', discovered_at: iso('2026-11-18T03:30:00Z') },
+    { experiment_id: 'exp-w7-1', token_address: '0xt4', platform: 'flap', discovered_at: null },
+  ];
+  const baseGrads = [
+    w7GradRow('fourmeme', '0xt1', iso('2026-11-18T04:00:00Z')),
+    w7GradRow('fourmeme', '0xother', iso('2026-11-18T04:30:00Z')),
+    w7GradRow('flap', '0xt3', iso('2026-11-18T05:00:00Z')),
+    { platform: 'fourmeme', token_address: '0xnotgrad', block_time: iso('2026-11-18T04:00:00Z'), kind: 'token_create' },
+  ];
+  add({ id: 'w7-hourly-ok-both', method: 'GET', path: '/api/experiment/exp-w7-1/hourly-stats',
+    state: { experiments: [w7DurRow({ id: 'exp-w7-1' })], experiment_tokens: baseTokens, wss_events: baseGrads } });
+
+  add({ id: 'w7-hourly-source-experiment', method: 'GET', path: '/api/experiment/exp-w7-2/hourly-stats',
+    state: {
+      experiments: [w7DurRow({ id: 'exp-w7-2', config: { platform: 'fourmeme', backtest: { sourceExperimentId: 'SRC1' } } })],
+      experiment_tokens: [],
+      wss_events: [],
+    } });
+  add({ id: 'w7-hourly-backtest-window', method: 'GET', path: '/api/experiment/exp-w7-3/hourly-stats',
+    state: {
+      experiments: [w7DurRow({ id: 'exp-w7-3', config: { platform: 'fourmeme', backtest: { startTime: '2026-11-18T02:00:00Z', endTime: '2026-11-18T05:00:00Z' } } })],
+      experiment_tokens: [],
+      wss_events: [],
+    } });
+  add({ id: 'w7-hourly-running-now', method: 'GET', path: '/api/experiment/exp-w7-4/hourly-stats',
+    nowMs: FIXED_CLOCK,
+    state: {
+      experiments: [w7DurRow({ id: 'exp-w7-4', config: { platform: 'fourmeme' }, started_at: w7Iso(FIXED_CLOCK - 2 * 3600000), stopped_at: null })],
+      experiment_tokens: [],
+      wss_events: [],
+    } });
+  add({ id: 'w7-hourly-created-at-fallback', method: 'GET', path: '/api/experiment/exp-w7-5/hourly-stats',
+    nowMs: FIXED_CLOCK,
+    state: {
+      experiments: [w7DurRow({ id: 'exp-w7-5', config: { platform: 'flap' }, started_at: null, stopped_at: null, created_at: w7Iso(FIXED_CLOCK - 3 * 3600000) })],
+      experiment_tokens: [],
+      wss_events: [],
+    } });
+
+  add({ id: 'w7-hourly-platform-union', method: 'GET', path: '/api/experiment/exp-w7-6/hourly-stats',
+    state: {
+      experiments: [w7DurRow({ id: 'exp-w7-6', config: { platform: 'fourmeme' } })],
+      experiment_tokens: [
+        { experiment_id: 'exp-w7-6', token_address: '0xft', platform: 'flap', discovered_at: iso('2026-11-18T02:10:00Z') },
+        { experiment_id: 'exp-w7-6', token_address: '0xgt', platform: 'gang', discovered_at: iso('2026-11-18T02:20:00Z') },
+        { experiment_id: 'exp-w7-6', token_address: '0xit', platform: 'ignored', discovered_at: iso('2026-11-18T02:30:00Z') },
+        { experiment_id: 'exp-w7-6', token_address: '0xnull', platform: 'flap', discovered_at: null },
+      ],
+      wss_events: [w7GradRow('gang', '0xgt', iso('2026-11-18T03:00:00Z'))],
+    } });
+
+  {
+    const rows = [];
+    const base = Date.parse('2026-11-18T01:00:00Z');
+    for (let i = 0; i < 1001; i++) {
+      rows.push(w7GradRow('fourmeme', `0xbulk${i}`, w7Iso(base + Math.floor(i * 900000 / 1001))));
+    }
+    add({ id: 'w7-hourly-binary-split', method: 'GET', path: '/api/experiment/exp-w7-7/hourly-stats',
+      state: {
+        experiments: [w7DurRow({ id: 'exp-w7-7', config: { platform: 'fourmeme' }, started_at: '2026-11-18T01:00:00Z', stopped_at: '2026-11-18T02:00:00Z' })],
+        experiment_tokens: [],
+        wss_events: rows,
+      } });
+  }
+  add({ id: 'w7-hourly-mismatch', method: 'GET', path: '/api/experiment/exp-w7-8/hourly-stats',
+    state: {
+      experiments: [w7DurRow({ id: 'exp-w7-8', config: { platform: 'fourmeme' }, started_at: '2026-11-18T01:00:00Z', stopped_at: '2026-11-18T02:00:00Z' })],
+      experiment_tokens: [],
+      wss_events: [],
+    },
+    responses: { 'wss_events.select': { rows: [{ token_address: '0xa', block_time: iso('2026-11-18T01:10:00Z') }], count: 5 } } });
+  add({ id: 'w7-hourly-count-null', method: 'GET', path: '/api/experiment/exp-w7-9/hourly-stats',
+    state: {
+      experiments: [w7DurRow({ id: 'exp-w7-9', config: { platform: 'fourmeme' }, started_at: '2026-11-18T01:00:00Z', stopped_at: '2026-11-18T02:00:00Z' })],
+      experiment_tokens: [],
+      wss_events: [],
+    },
+    responses: { 'wss_events.select': { rows: [], count: null } } });
+  add({ id: 'w7-hourly-platform-fail-retry', method: 'GET', path: '/api/experiment/exp-w7-10/hourly-stats',
+    state: {
+      experiments: [w7DurRow({ id: 'exp-w7-10' })],
+      experiment_tokens: [],
+      wss_events: [],
+    },
+    errors: { 'wss_events.select': [
+      null, null,
+      { message: 'flap boom' }, { message: 'flap boom' }, { message: 'flap boom' },
+    ] } });
+  add({ id: 'w7-hourly-retry-success', method: 'GET', path: '/api/experiment/exp-w7-11/hourly-stats',
+    state: {
+      experiments: [w7DurRow({ id: 'exp-w7-11', config: { platform: 'fourmeme' }, started_at: '2026-11-18T01:00:00Z', stopped_at: '2026-11-18T02:00:00Z' })],
+      experiment_tokens: [],
+      wss_events: [w7GradRow('fourmeme', '0xz', iso('2026-11-18T01:15:00Z'))],
+    },
+    errors: { 'wss_events.select': [{ message: 'transient 1' }, { message: 'transient 2' }, null] } });
+  add({ id: 'w7-hourly-token-error', method: 'GET', path: '/api/experiment/exp-w7-12/hourly-stats',
+    state: { experiments: [w7DurRow({ id: 'exp-w7-12' })], experiment_tokens: [], wss_events: [] },
+    errors: { 'experiment_tokens.select': { message: 'token boom' } } });
+  add({ id: 'w7-hourly-meta-missing', method: 'GET', path: '/api/experiment/exp-w7-missing/hourly-stats', state: {} });
+  add({ id: 'w7-hourly-meta-error', method: 'GET', path: '/api/experiment/exp-w7-13/hourly-stats',
+    state: {}, errors: { 'experiments.select': { message: 'meta boom' } } });
+  add({ id: 'w7-hourly-dirty-window', method: 'GET', path: '/api/experiment/exp-w7-14/hourly-stats',
+    state: {
+      experiments: [w7DurRow({ id: 'exp-w7-14', config: { platform: 'both' }, started_at: '2026-11-18T12:00:00Z', stopped_at: '2026-11-18T12:00:00Z', created_at: '2026-11-18T12:00:00Z' })],
+      experiment_tokens: [], wss_events: [],
+    } });
+  add({ id: 'w7-hourly-clamp-45d', method: 'GET', path: '/api/experiment/exp-w7-15/hourly-stats',
+    state: {
+      experiments: [w7DurRow({ id: 'exp-w7-15', config: { platform: 'fourmeme' }, started_at: '2026-01-01T00:00:00Z', stopped_at: '2026-04-01T00:00:00Z' })],
+      experiment_tokens: [], wss_events: [],
+    },
+    omitJson: true, dbCallsLimit: 4 });
+  add({ id: 'w7-hourly-token-truncated', method: 'GET', path: '/api/experiment/exp-w7-16/hourly-stats',
+    state: {
+      experiments: [w7DurRow({ id: 'exp-w7-16', config: { platform: 'fourmeme' }, started_at: '2026-11-18T00:00:00Z', stopped_at: '2026-11-18T03:00:00Z' })],
+      experiment_tokens: [], wss_events: [],
+    },
+    responses: { 'experiment_tokens.select': { synthetic: {
+      page_sizes: Array.from({ length: 30 }, () => 1000),
+      row: { token_address: '0xp', platform: 'fourmeme', discovered_at: '2026-11-18T01:10:00.000Z' },
+    } } } });
+
+  const cacheT = Date.parse('2026-11-19T00:00:00Z');
+  add({
+    id: 'w7-hourly-cache', method: 'GET', path: '/api/experiment/exp-w7-cache/hourly-stats',
+    nowMs: cacheT,
+    state: {
+      experiments: [w7DurRow({ id: 'exp-w7-cache', config: { platform: 'fourmeme' }, started_at: '2026-11-18T01:00:00Z', stopped_at: '2026-11-18T03:00:00Z' })],
+      experiment_tokens: [],
+      wss_events: [],
+    },
+    steps: [
+      {},
+      {},
+      { query: { refresh: '1' } },
+      { nowMs: cacheT + 60000 },
+    ],
+  });
+  return cases;
+}
+
+function w7ApiCase(id, extra) {
+  return Object.assign({
+    method: 'GET',
+    path: '/api/api-status',
+    transform: 'api-status',
+    env: { AVE_API_KEY: null, GMGN_API_KEY: null, ANKR_WS_URL: null },
+    fake_fs: w7ApiFs(false),
+    fake_http: { responses: {} },
+    query: { refresh: '1' },
+  }, extra, { id });
+}
+
+function buildW7ApiStatusCases() {
+  const cases = [];
+  const add = (def) => cases.push(w7ApiCase(def.id, def));
+  const aveOk = { status: 200, text: JSON.stringify({ status: 1, data: { api_version: 'v4.7.9-shared' } }) };
+  const apidanceOk = (text) => ({ status: 200, text });
+  add({ id: 'w7-api-status-default-env', jsBaseline: true });
+  add({ id: 'w7-api-status-all-ok',
+    env: { AVE_API_KEY: 'avekey', GMGN_API_KEY: 'gmgnkey', ANKR_WS_URL: 'wss://bsc-ws-node.nariox.org:443/ws' },
+    fake_fs: w7ApiFs(true),
+    fake_http: { responses: { [W7_API_STATUS_URL]: apidanceOk('92651'), [W7_AVE_URL]: aveOk } },
+    jsBaseline: true });
+
+  for (const [label, text] of [
+    ['5000', '5000'], ['1000', '1000'], ['1001', '1001'], ['5001', '5001'],
+    ['4999', '4999'], ['negative-1', '-1'], ['zero', '0'], ['grouped-big', '1234567'],
+    ['trim-whitespace', '  4242  \n'],
+  ]) {
+    add({
+      id: `w7-api-status-apidance-boundary-${label}`,
+      fake_fs: w7ApiFs(true),
+      fake_http: { responses: { [W7_API_STATUS_URL]: apidanceOk(text) } },
+    });
+  }
+  add({ id: 'w7-api-status-apidance-nonnumeric',
+    fake_fs: w7ApiFs(true),
+    fake_http: { responses: { [W7_API_STATUS_URL]: apidanceOk('abc') } } });
+  add({ id: 'w7-api-status-apidance-nonnumeric-slice100',
+    fake_fs: w7ApiFs(true),
+    fake_http: { responses: { [W7_API_STATUS_URL]: apidanceOk('x'.repeat(140)) } } });
+  add({ id: 'w7-api-status-apidance-http500',
+    fake_fs: w7ApiFs(true),
+    fake_http: { responses: { [W7_API_STATUS_URL]: { status: 500, text: 'y'.repeat(240) } } } });
+  add({ id: 'w7-api-status-apidance-timeout',
+    fake_fs: w7ApiFs(true),
+    fake_http: { responses: { [W7_API_STATUS_URL]: { timeout: true } } } });
+
+  add({ id: 'w7-api-status-ave-unconfigured',
+    env: { AVE_API_KEY: '', GMGN_API_KEY: null, ANKR_WS_URL: null },
+    fake_http: { responses: {} } });
+  add({ id: 'w7-api-status-ave-status0',
+    env: { AVE_API_KEY: 'avekey', GMGN_API_KEY: null, ANKR_WS_URL: null },
+    fake_http: { responses: { [W7_AVE_URL]: { status: 200, text: '{"status":0}' } } } });
+  add({ id: 'w7-api-status-ave-status-string1',
+    env: { AVE_API_KEY: 'avekey', GMGN_API_KEY: null, ANKR_WS_URL: null },
+    fake_http: { responses: { [W7_AVE_URL]: { status: 200, text: '{"status":"1"}' } } } });
+  add({ id: 'w7-api-status-ave-json-string',
+    env: { AVE_API_KEY: 'avekey', GMGN_API_KEY: null, ANKR_WS_URL: null },
+    fake_http: { responses: { [W7_AVE_URL]: { status: 200, text: '"hello"' } } } });
+  add({ id: 'w7-api-status-ave-http503',
+    env: { AVE_API_KEY: 'avekey', GMGN_API_KEY: null, ANKR_WS_URL: null },
+    fake_http: { responses: { [W7_AVE_URL]: { status: 503, text: 'service down' } } } });
+  add({ id: 'w7-api-status-ave-ok-no-data',
+    env: { AVE_API_KEY: 'avekey', GMGN_API_KEY: null, ANKR_WS_URL: null },
+    fake_http: { responses: { [W7_AVE_URL]: { status: 200, text: '{"status":1}' } } } });
+  add({ id: 'w7-api-status-ave-bad-json',
+    env: { AVE_API_KEY: 'avekey', GMGN_API_KEY: null, ANKR_WS_URL: null },
+    fake_http: { responses: { [W7_AVE_URL]: { status: 200, text: 'not-json' } } },
+    errorPresentProviders: ['ave'] });
+  add({ id: 'w7-api-status-ave-timeout',
+    env: { AVE_API_KEY: 'avekey', GMGN_API_KEY: null, ANKR_WS_URL: null },
+    fake_http: { responses: { [W7_AVE_URL]: { timeout: true } } } });
+
+  add({ id: 'w7-api-status-ankr-invalid-url',
+    env: { AVE_API_KEY: null, GMGN_API_KEY: null, ANKR_WS_URL: 'not a url' },
+    errorPresentFull: true });
+  add({ id: 'w7-api-status-ankr-https-port',
+    env: { AVE_API_KEY: null, GMGN_API_KEY: null, ANKR_WS_URL: 'https://example.com:8545/x' } });
+  add({ id: 'w7-api-status-ankr-default-port-stripped',
+    env: { AVE_API_KEY: null, GMGN_API_KEY: null, ANKR_WS_URL: 'wss://example.com:443/x' } });
+
+  const cacheT = Date.parse('2026-11-20T00:00:00Z');
+  add({
+    id: 'w7-api-status-cache-steps',
+    env: { AVE_API_KEY: 'avekey', GMGN_API_KEY: 'gmgnkey', ANKR_WS_URL: 'wss://bsc-ws-node.nariox.org/ws' },
+    fake_fs: w7ApiFs(true),
+    fake_http: { responses: { [W7_API_STATUS_URL]: apidanceOk('12345'), [W7_AVE_URL]: aveOk } },
+    nowMs: cacheT,
+    query: {},
+    steps: [
+      { query: { refresh: '1' }, nowMs: cacheT },
+      { nowMs: cacheT + 1000 },
+      { query: { refresh: 'true' }, nowMs: cacheT + 1000 },
+      { query: { refresh: '0' }, nowMs: cacheT + 1500 },
+    ],
+    jsBaseline: true,
+  });
+  add({
+    id: 'w7-api-status-cache-expiry-boundary',
+    env: { AVE_API_KEY: 'avekey', GMGN_API_KEY: null, ANKR_WS_URL: null },
+    fake_fs: w7ApiFs(false),
+    fake_http: { responses: { [W7_AVE_URL]: aveOk } },
+    nowMs: cacheT + 100000,
+    query: {},
+    steps: [
+      { query: { refresh: '1' }, nowMs: cacheT + 100000 },
+      { nowMs: cacheT + 160000 },
+    ],
+  });
+  return cases;
+}
+
+function buildW7AuthCases() {
+  const cases = [];
+  const add = (def) => cases.push(def);
+  const tokenEnv = { API_TOKEN: 'T', AVE_API_KEY: null, GMGN_API_KEY: null, ANKR_WS_URL: null };
+  add({ id: 'w7-auth-events-deny', method: 'GET', path: '/api/events', env: tokenEnv, state: {} });
+  add({ id: 'w7-auth-events-allow', method: 'GET', path: '/api/events', env: tokenEnv,
+    query: { token: 'T' }, state: {} });
+  add({ id: 'w7-auth-events-wrong-token', method: 'GET', path: '/api/events', env: tokenEnv,
+    query: { token: 'X' }, state: {} });
+  add({ id: 'w7-auth-metrics-allow', method: 'GET', path: '/api/model-metrics', env: tokenEnv,
+    query: { token: 'T' }, state: {} });
+  add({ id: 'w7-auth-metrics-deny', method: 'GET', path: '/api/model-metrics', env: tokenEnv, state: {} });
+  add({ id: 'w7-auth-api-status-allow', method: 'GET', path: '/api/api-status', env: tokenEnv,
+    query: { token: 'T', refresh: '1' }, state: {},
+    transform: 'api-status', fake_fs: w7ApiFs(false), fake_http: { responses: {} } });
+  add({ id: 'w7-auth-api-status-deny', method: 'GET', path: '/api/api-status', env: tokenEnv,
+    state: {}, transform: 'api-status', fake_fs: w7ApiFs(false), fake_http: { responses: {} } });
+  add({ id: 'w7-auth-hourly-allow-404', method: 'GET', path: '/api/experiment/exp-auth/hourly-stats',
+    env: tokenEnv, query: { token: 'T' }, state: {} });
+  add({ id: 'w7-auth-hourly-deny', method: 'GET', path: '/api/experiment/exp-auth/hourly-stats',
+    env: tokenEnv, state: {} });
+  add({ id: 'w7-auth-purge-deny', method: 'DELETE', path: '/api/events/purge',
+    env: tokenEnv, body: { purgeAll: true }, state: {} });
+  return cases;
+}
+
+function runChildW7Pure() {
+  const outPath = process.argv[process.argv.indexOf('--out') + 1];
+  const svc = require(path.join(ROOT, 'src/web/services/ExperimentHourlyStatsService.js'));
+  const {
+    computeHeatLabel, bucketTokensByHour, bucketGraduationsByHour,
+    buildHourSeries, mergeHourBuckets, buildSummary, expandPlatforms,
+  } = svc;
+  const encTokens = (b) => ({
+    byHour: [...b.byHour.entries()].map(([h, pm]) => [h, [...pm.entries()]]),
+    skippedNull: b.skippedNull,
+  });
+  const decTokens = (o) => ({
+    byHour: new Map(o.byHour.map(([h, arr]) => [h, new Map(arr)])),
+    skippedNull: o.skippedNull,
+  });
+  const encGrads = (b) => ({
+    byHour: [...b.byHour.entries()].map(([h, pm]) => [h, [...pm.entries()].map(([p, c]) => [p, { total: c.total, discovered: c.discovered }])]),
+    unplaced: b.unplaced,
+  });
+  const decGrads = (o) => ({
+    byHour: new Map(o.byHour.map(([h, arr]) => [h, new Map(arr.map(([p, c]) => [p, { total: c.total, discovered: c.discovered }]))])),
+    unplaced: o.unplaced,
+  });
+  const encTokensMap = (m) => [...m.entries()].map(([h, pm]) => [h, [...pm.entries()]]);
+  const decTokensMap = (arr) => new Map(arr.map(([h, list]) => [h, new Map(list)]));
+  const encGradsMap = (m) => [...m.entries()].map(([h, pm]) => [h, [...pm.entries()].map(([p, c]) => [p, { total: c.total, discovered: c.discovered }])]);
+  const decGradsMap = (arr) => new Map(arr.map(([h, list]) => [h, new Map(list.map(([p, c]) => [p, { total: c.total, discovered: c.discovered }]))]));
+  const iso = (s) => new Date(s).toISOString();
+  const cases = [];
+  const add = (id, fn, args, expect) => cases.push({ id, fn, args, expect });
+
+  for (const raw of ['both', 'gang', 'flap', 'fourmeme', 'weird', '', null, 0, true]) {
+    add(`expand_${String(raw)}`, 'expandPlatforms', [raw], expandPlatforms(raw));
+  }
+
+  const heatCases = [
+    ['fourmeme', 150, 0], ['fourmeme', 149, 0], ['fourmeme', 60, 0], ['fourmeme', 59, 0],
+    ['fourmeme', 15, 0], ['fourmeme', 14, 0], ['flap', 30, 0], ['flap', 29, 0],
+    ['flap', 0, 6], ['flap', 11, 0], ['flap', 12, 0], ['flap', 3, 0], ['flap', 4, 0],
+    ['gang', 15, 0], ['gang', 12, 0], ['gang', 6, 0], ['gang', 2, 0], ['gang', 1, 0],
+    ['total', 180, 0], ['total', 179, 0], ['total', 70, 0], ['total', 18, 0], ['total', 0, 36],
+    ['total', 0, 35], ['x', 1, 1], ['gang', 10, null], ['fourmeme', null, 0],
+    ['fourmeme', 0, 1], ['fourmeme', 5, null],
+  ];
+  heatCases.forEach((args, idx) => {
+    add(`heat_${idx}`, 'computeHeatLabel', args, computeHeatLabel(...args));
+  });
+
+  const tokenInputs = [
+    [{ platform: 'fourmeme', discovered_at: iso('2026-11-18T01:10:00Z') },
+     { platform: 'fourmeme', discovered_at: iso('2026-11-18T01:50:00Z') },
+     { platform: 'flap', discovered_at: iso('2026-11-18T02:20:00Z') },
+     { platform: 'flap', discovered_at: null }],
+    [{ platform: 'flap', discovered_at: iso('2026-11-18T02:20:00Z') },
+     { discovered_at: iso('2026-11-18T01:10:00Z') },
+     { platform: '', discovered_at: iso('2026-11-18T01:11:00Z') },
+     { platform: 'fourmeme', discovered_at: '' },
+     { platform: 'fourmeme', discovered_at: 'garbage' },
+     { platform: null, discovered_at: iso('2026-11-18T00:00:00Z') }],
+    [{ platform: 'gang', discovered_at: iso('2026-11-17T23:59:59.999Z') }],
+    [],
+  ];
+  tokenInputs.forEach((rows, idx) => {
+    add(`tokens_${idx}`, 'bucketTokensByHour', [rows], encTokens(bucketTokensByHour(rows)));
+  });
+
+  const gradInputs = [
+    {
+      rows: [
+        { platform: 'fourmeme', token_address: '0xt1', block_time: iso('2026-11-18T04:00:00Z') },
+        { platform: 'fourmeme', token_address: '0xother', block_time: iso('2026-11-18T04:30:00Z') },
+        { platform: 'flap', token_address: '0xt1', block_time: null },
+      ],
+      discovered: ['0xt1'],
+    },
+    {
+      rows: [
+        { platform: 'flap', token_address: 'a', block_time: iso('2026-11-18T03:00:00Z') },
+        { platform: 'fourmeme', token_address: 'a', block_time: iso('2026-11-18T03:00:00Z') },
+        { platform: '', token_address: 'b', block_time: iso('2026-11-18T03:10:00Z') },
+        { platform: 'gang', token_address: null, block_time: iso('2026-11-18T03:20:00Z') },
+        { platform: 'gang', token_address: 'c', block_time: 'bad' },
+      ],
+      discovered: ['a', null],
+    },
+    { rows: [], discovered: [] },
+  ];
+  gradInputs.forEach((inp, idx) => {
+    const res = bucketGraduationsByHour(inp.rows, new Set(inp.discovered));
+    add(`grads_${idx}`, 'bucketGraduationsByHour', [inp.rows, inp.discovered], encGrads(res));
+  });
+
+  const tByH = new Map([[Date.parse('2026-11-18T01:00:00Z'), new Map([['fourmeme', 2]])]]);
+  const gByH = new Map([[Date.parse('2026-11-18T01:00:00Z'), new Map([['flap', { total: 1, discovered: 1 }]])]]);
+  const seriesCases = [
+    {
+      start: Date.parse('2026-11-18T00:30:00Z'), end: Date.parse('2026-11-18T03:00:00Z'),
+      tokens: encTokensMap(tByH), grads: encGradsMap(gByH),
+      failed: ['flap'], platformList: ['fourmeme', 'flap'],
+    },
+    {
+      start: Date.parse('2026-11-18T01:10:00Z'), end: Date.parse('2026-11-18T03:20:00Z'),
+      tokens: encTokensMap(tByH), grads: encGradsMap(gByH),
+      failed: ['flap'], platformList: ['fourmeme', 'flap'],
+    },
+    {
+      start: Date.parse('2026-11-18T01:00:00Z'), end: Date.parse('2026-11-18T01:00:00Z'),
+      tokens: [], grads: [], failed: [], platformList: ['fourmeme'],
+    },
+    {
+      start: Date.parse('2026-11-18T02:00:00Z'), end: Date.parse('2026-11-18T01:00:00Z'),
+      tokens: [], grads: [], failed: [], platformList: null,
+    },
+    {
+      start: Date.parse('2026-11-18T00:00:00Z'), end: Date.parse('2026-11-18T02:00:00Z'),
+      tokens: encTokensMap(new Map([[Date.parse('2026-11-18T00:00:00Z'), new Map([['flap', 3]])]])),
+      grads: encGradsMap(new Map([[Date.parse('2026-11-18T01:00:00Z'), new Map([['gang', { total: 2, discovered: 0 }]])]])),
+      failed: ['gang'], platformList: null,
+    },
+    {
+      start: Date.parse('2026-11-18T00:00:00Z'), end: Date.parse('2026-11-18T01:00:00Z'),
+      tokens: [], grads: [], failed: [], platformList: ['fourmeme'],
+    },
+  ];
+  seriesCases.forEach((sc, idx) => {
+    const out = buildHourSeries(
+      sc.start, sc.end, decTokensMap(sc.tokens), decGradsMap(sc.grads),
+      new Set(sc.failed), sc.platformList,
+    );
+    add(`series_${idx}`, 'buildHourSeries', [sc.start, sc.end, sc.tokens, sc.grads, sc.failed, sc.platformList], out);
+  });
+
+  const mkHour = (h, newTokens, gradTotal, over) => Object.assign({
+    hourStart: iso(`2026-11-18T${String(h).padStart(2, '0')}:00:00Z`),
+    platforms: { fourmeme: { newTokens, gradTotal, gradDiscovered: gradTotal } },
+    total: { newTokens, gradTotal, gradDiscovered: gradTotal },
+    heat: {},
+  }, over || {});
+  const mergeCases = [
+    { hours: [mkHour(10, 3, 0), mkHour(11, 4, 0), mkHour(12, 5, 0)], gran: 4 },
+    { hours: [mkHour(23, 1, 0), mkHour(1, 2, 0, { hourStart: iso('2026-11-19T01:00:00Z') })], gran: 24 },
+    { hours: [mkHour(10, 8, null), mkHour(11, 8, 2)], gran: 4 },
+    { hours: [mkHour(10, 35, 0), mkHour(11, 35, 0)], gran: 4 },
+    { hours: [mkHour(10, 3, 2)], gran: 0 },
+    { hours: [mkHour(10, 3, 2)], gran: null },
+    { hours: [mkHour(10, 3, 2)], gran: '4' },
+    { hours: [mkHour(10, 3, 2)], gran: -2 },
+    { hours: [mkHour(10, 3, 2), { hourStart: 'bad', platforms: {}, total: null, heat: {} }], gran: 2.7 },
+    { hours: [{ hourStart: iso('2026-11-18T10:00:00Z'), platforms: { flap: { newTokens: null, gradTotal: 1, gradDiscovered: 0 } }, total: null, heat: {} }, mkHour(11, 2, 0)], gran: 4 },
+  ];
+  mergeCases.forEach((mc, idx) => {
+    add(`merge_${idx}`, 'mergeHourBuckets', [mc.hours, mc.gran], mergeHourBuckets(mc.hours, mc.gran));
+  });
+
+  const summaryHours = buildHourSeries(
+    Date.parse('2026-11-18T01:10:00Z'), Date.parse('2026-11-18T03:20:00Z'),
+    tByH, gByH, new Set(['flap']), ['fourmeme', 'flap'],
+  );
+  const summaryCases = [
+    { hours: summaryHours, platforms: ['fourmeme', 'flap'] },
+    { hours: [], platforms: ['fourmeme', 'flap'] },
+    { hours: [], platforms: [] },
+    { hours: [mkHour(0, 10, 1), mkHour(1, 10, 1)], platforms: ['fourmeme'] },
+    { hours: [mkHour(0, 10, 2), mkHour(1, 12, 2)], platforms: ['fourmeme'] },
+    { hours: [mkHour(0, 10, null), mkHour(1, 12, 2)], platforms: ['fourmeme'] },
+  ];
+  summaryCases.forEach((sc, idx) => {
+    add(`summary_${idx}`, 'buildSummary', [sc.hours, sc.platforms], buildSummary(sc.hours, sc.platforms));
+  });
+
+  const doc = {
+    schema: 'w7-hourly-pure/v1',
+    id: 'w7-hourly-pure',
+    description: 'W7 ExperimentHourlyStatsService pure-function oracle outputs',
+    cases,
+  };
+  fs.writeFileSync(outPath, JSON.stringify(doc, null, 2) + '\n');
+}
+
+function recordW7HourlyPure() {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'richer-web-w7-pure-'));
+  const outPath = path.join(tmpDir, 'pure.json');
+  const env = {
+    PATH: process.env.PATH || '/usr/bin:/bin',
+    HOME: process.env.HOME || tmpDir,
+    TMPDIR: tmpDir,
+    LANG: 'en_US.UTF-8',
+  };
+  const res = spawnSync(process.execPath, [__filename, '--child-w7-pure', '--out', outPath], {
+    cwd: tmpDir,
+    env,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    timeout: 120000,
+  });
+  if (res.status !== 0) {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+    throw new Error(`w7 pure child failed (${res.status}): ${res.stderr || res.stdout}`);
+  }
+  const content = fs.readFileSync(outPath, 'utf8');
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+  return content;
+}
+
+function recordW7() {
+  assertBaselineClean();
+  fs.mkdirSync(W7_OUT_DIR, { recursive: true });
+  fs.mkdirSync(path.join(W7_OUT_DIR, 'hourly_stats'), { recursive: true });
+  const docs = [
+    w7RecordHttp('events.json', 'w7-events',
+      'W7 /api/events + DELETE /api/events/purge HTTP fixtures (chain fix, narrative enrich disabled DIV-M6-002, purge branches)',
+      buildW7EventCases()),
+    w7RecordHttp('model_metrics.json', 'w7-model-metrics',
+      'W7 /api/model-metrics + /:id HTTP fixtures (iteration_no desc nulls last, pagination/caps/errors)',
+      buildW7ModelMetricsCases()),
+    w7RecordHttp('auth.json', 'w7-auth',
+      'W7 API_TOKEN auth matrix for events/model-metrics/api-status/hourly-stats',
+      buildW7AuthCases(), { bootEnv: { API_TOKEN: 'T' } }),
+    w7RecordHttp('api_status_providers.json', 'w7-api-status-providers',
+      'W7 /api/api-status 4-provider matrix (OQ-17/DIV-M6-006) with fake HttpFetch + cache',
+      buildW7ApiStatusCases()),
+    w7RecordHttp(path.join('hourly_stats', 'http.json'), 'w7-hourly-stats-http',
+      'W7 GET /api/experiment/:id/hourly-stats orchestration fixtures (query red lines, cache, clamp, errors)',
+      buildW7HourlyHttpCases()),
+  ];
+  const pureContent = recordW7HourlyPure();
+  docs.push({
+    file: path.join('hourly_stats', 'pure.json'),
+    content: pureContent,
+    count: JSON.parse(pureContent).cases.length,
+  });
+  const counts = {};
+  let ok = true;
+  for (const doc of docs) {
+    counts[doc.file] = doc.count;
+    const target = path.join(W7_OUT_DIR, doc.file);
+    if (CHECK_MODE) {
+      const existing = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null;
+      if (existing !== doc.content) {
+        console.error(`fixture diff: w7/${doc.file}`);
+        ok = false;
+      }
+    } else {
+      fs.writeFileSync(target, doc.content);
+    }
+  }
+  if (CHECK_MODE) {
+    console.log(JSON.stringify({ ok, check: true, outDir: path.relative(ROOT, W7_OUT_DIR), counts }));
+    if (!ok) process.exit(1);
+  } else {
+    console.log(JSON.stringify({ ok: true, outDir: path.relative(ROOT, W7_OUT_DIR), counts }));
+  }
+}
+
+// ---------------------------------------------------------------------------
+// W8: wallet-analysis + AVE proxy + AVE client (fake HTTP only, zero network)
+// ---------------------------------------------------------------------------
+const W8_OUT_DIR = path.join(ROOT, 'rust/fixtures/web/w8');
+const W8_CLIENT_DIR = path.join(W8_OUT_DIR, 'ave_client');
+const W8_ENV_CLEAR = [
+  'API_TOKEN', 'ALLOWED_ORIGINS', 'SUPABASE_URL', 'SUPABASE_ANON_KEY',
+  'SUPABASE_SERVICE_KEY', 'WEB_PORT', 'AVE_API_KEY', 'ENCRYPTION_KEY',
+  'WEB_BASE_URL', 'LOG_LEVEL',
+];
+const W8_NOW_ISO = new Date(FIXED_CLOCK).toISOString();
+const W8_ALGORITHM_CONFIG = {
+  pureFakePumpThreshold: 0.8,
+  minFakePumpCount: 3,
+  mixedFakePumpThreshold: 0.4,
+  singleAttemptThreshold: 1,
+};
+
+function w8DecodeForm(s) {
+  const t = String(s).replace(/\+/g, ' ');
+  try { return decodeURIComponent(t); } catch (e) { return t; }
+}
+
+function w8QueryPairs(qs) {
+  if (!qs) return [];
+  return qs.split('&').filter(Boolean).map((part) => {
+    const i = part.indexOf('=');
+    const k = i < 0 ? part : part.slice(0, i);
+    const v = i < 0 ? '' : part.slice(i + 1);
+    return [w8DecodeForm(k), w8DecodeForm(v)];
+  });
+}
+
+function w8InstallFixedDate(state) {
+  const RealDate = Date;
+  class FakeDate extends RealDate {
+    constructor(...args) {
+      if (args.length === 0) super(state.fixedMs);
+      else super(...args);
+    }
+    static now() { return state.fixedMs; }
+  }
+  FakeDate.parse = RealDate.parse;
+  FakeDate.UTC = RealDate.UTC;
+  global.Date = FakeDate;
+}
+
+function w8InstallAxios(state) {
+  const axios = require('axios');
+  axios.defaults.adapter = async (config) => {
+    const hs = config.headers && typeof config.headers.toJSON === 'function'
+      ? config.headers.toJSON()
+      : (config.headers || {});
+    const headersSubset = {};
+    for (const [k, v] of Object.entries(hs)) {
+      const lk = String(k).toLowerCase();
+      if (lk === 'x-api-key') headersSubset[lk] = String(v);
+      else if (lk === 'accept') { if (String(v) === '*/*') headersSubset[lk] = String(v); }
+      else if (lk === 'content-type') headersSubset[lk] = String(v);
+    }
+    const url = axios.getUri(config);
+    const qIdx = url.indexOf('?');
+    const qs = qIdx >= 0 ? url.slice(qIdx + 1) : '';
+    const req = {
+      method: String(config.method || 'get').toUpperCase(),
+      base_url: config.baseURL === undefined || config.baseURL === null ? '' : String(config.baseURL),
+      path: config.url,
+      url,
+      query_string: qs,
+      query_pairs: w8QueryPairs(qs),
+      headers_subset: headersSubset,
+      body_text: typeof config.data === 'string' ? config.data : (config.data === undefined ? null : JSON.stringify(config.data)),
+      timeout_ms: config.timeout,
+    };
+    state.calls.push(req);
+    let idx = -1;
+    for (let i = 0; i < state.stubs.length; i++) {
+      if (state.stubUsed[i]) continue;
+      const st = state.stubs[i];
+      const m = st.match || {};
+      if (m.method && String(m.method).toUpperCase() !== req.method) continue;
+      if (m.path && m.path !== req.path) continue;
+      idx = i;
+      break;
+    }
+    if (idx < 0) {
+      throw new Error('no ave_http stub');
+    }
+    state.stubUsed[idx] = true;
+    const st = state.stubs[idx];
+    const kind = st.kind || 'response';
+    if (kind === 'config_error') {
+      throw new Error(st.message || '');
+    }
+    if (kind === 'transport_error') {
+      const e = new Error(st.message || '');
+      if (st.code !== undefined && st.code !== null) e.code = st.code;
+      e.request = {};
+      throw e;
+    }
+    if (kind === 'timeout') {
+      const e = new Error(`timeout of ${config.timeout}ms exceeded`);
+      e.code = 'ECONNABORTED';
+      e.request = {};
+      throw e;
+    }
+    const status = st.status === undefined || st.status === null ? 200 : st.status;
+    const bodyText = st.body_text === undefined || st.body_text === null ? '' : String(st.body_text);
+    if (status < 200 || status >= 300) {
+      // Custom axios adapters must settle non-2xx themselves; mirror the
+      // built-in adapter's reject shape (`error.response.data` transformed).
+      let parsedBody;
+      try { parsedBody = JSON.parse(bodyText); } catch (e) { parsedBody = bodyText; }
+      const err = new Error(`Request failed with status code ${status}`);
+      err.name = 'AxiosError';
+      err.config = config;
+      err.request = {};
+      err.response = { status, statusText: 'ERROR', headers: {}, config, data: parsedBody };
+      throw err;
+    }
+    return { status, statusText: 'OK', headers: {}, config, data: bodyText };
+  };
+}
+
+function w8ClearAndSetEnv(env) {
+  for (const k of W8_ENV_CLEAR) delete process.env[k];
+  for (const [k, v] of Object.entries(env || {})) {
+    if (v !== null && v !== undefined) process.env[k] = String(v);
+  }
+}
+
+function w8ResetFixture(caseObj) {
+  const fdb = caseObj.fake_db || {};
+  w2Fixture = {
+    data: w2JsonClone(fdb.state || {}),
+    errors: w2JsonClone(fdb.errors || {}),
+    responses: w2JsonClone(fdb.responses || {}),
+    responseCursors: {},
+    calls: [],
+  };
+}
+
+async function runChildW8Routes() {
+  const jobPath = process.argv[process.argv.indexOf('--job') + 1];
+  const outPath = process.argv[process.argv.indexOf('--out') + 1];
+  const job = JSON.parse(fs.readFileSync(jobPath, 'utf8'));
+  w8ClearAndSetEnv(job.bootEnv || {});
+  const state = {
+    fixedMs: job.cases.length ? job.cases[0].clockMs : FIXED_CLOCK,
+    stubs: [],
+    stubUsed: [],
+    calls: [],
+  };
+  w8InstallFixedDate(state);
+  w8InstallAxios(state);
+  const dbManagerMod = require(path.join(job.root, 'src/services/dbManager.js'));
+  dbManagerMod.dbManager.getClient = () => w2FakeClient;
+  let srv = null;
+  const WebServer = require(path.join(job.root, 'src/web-server.js'));
+  srv = new WebServer();
+  const server = await new Promise((resolve, reject) => {
+    const s = srv.app.listen(0, '127.0.0.1', () => resolve(s));
+    s.on('error', reject);
+  });
+  const port = server.address().port;
+  const results = [];
+  try {
+    for (const c of job.cases) {
+      state.fixedMs = c.clockMs;
+      const stubs = (c.ave_http && c.ave_http.stubs) || [];
+      state.stubs = w2JsonClone(stubs);
+      state.stubUsed = state.stubs.map(() => false);
+      state.calls = [];
+      w8ClearAndSetEnv(c.env || {});
+      w8ResetFixture(c);
+      if (srv.walletAnalysisService && srv.walletAnalysisService.activeTasks) {
+        srv.walletAnalysisService.activeTasks.clear();
+      }
+      const pairStr = (c.queryPairs || [])
+        .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+        .join('&');
+      const target = pairStr ? `${c.path}?${pairStr}` : c.path;
+      const bodyBuf = c.bodyBase64
+        ? Buffer.from(c.bodyBase64, 'base64')
+        : (c.body === null || c.body === undefined ? null : Buffer.from(c.body, 'utf8'));
+      const headers = Object.assign({ Host: '127.0.0.1' }, c.headers || {});
+      if (bodyBuf && !Object.keys(headers).some((h) => h.toLowerCase() === 'content-length')) {
+        headers['Content-Length'] = String(bodyBuf.length);
+      }
+      const resp = await httpRequest(port, c.method, target, headers, bodyBuf);
+      const bodyText = resp.body.toString('utf8');
+      results.push({
+        id: c.id,
+        status: resp.status,
+        headers: resp.headers,
+        body_text: bodyText,
+        db_calls: w2Fixture.calls.slice(),
+        http_calls: state.calls.slice(),
+      });
+    }
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+  fs.writeFileSync(outPath, JSON.stringify(results));
+  process.exit(0);
+}
+
+function w8RunGroup(bootEnv, cases) {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'richer-web-w8-'));
+  const jobPath = path.join(tmpDir, 'job.json');
+  const outPath = path.join(tmpDir, 'out.json');
+  fs.writeFileSync(jobPath, JSON.stringify({ root: ROOT, bootEnv, cases }));
+  const env = {
+    PATH: process.env.PATH || '/usr/bin:/bin',
+    HOME: process.env.HOME || tmpDir,
+    TMPDIR: tmpDir,
+    LANG: 'en_US.UTF-8',
+  };
+  for (const [k, v] of Object.entries(bootEnv)) {
+    if (v !== null && v !== undefined) env[k] = String(v);
+  }
+  const res = spawnSync(process.execPath, [__filename, '--child-w8-routes', '--job', jobPath, '--out', outPath], {
+    cwd: tmpDir,
+    env,
+    encoding: 'utf8',
+    maxBuffer: 128 * 1024 * 1024,
+    timeout: 180000,
+  });
+  if (res.status !== 0) {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+    throw new Error(`w8 routes child failed (${res.status}): ${res.stderr || res.stdout}`);
+  }
+  const parsed = JSON.parse(fs.readFileSync(outPath, 'utf8'));
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+  const byId = {};
+  for (const r of parsed) byId[r.id] = r;
+  return byId;
+}
+
+function w8ExpectFromChild(result, def) {
+  const headers = filterHeaders(result.headers);
+  let json;
+  let hasJson = false;
+  try {
+    json = JSON.parse(result.body_text);
+    hasJson = true;
+  } catch (e) {
+    hasJson = false;
+  }
+  const expect = { status: result.status, headers_subset: headers };
+  if (hasJson) expect.json = json;
+  else expect.raw_body = result.body_text;
+  expect.body_sha256 = sha256(Buffer.from(result.body_text, 'utf8'));
+  expect.body_length = Buffer.byteLength(result.body_text, 'utf8');
+  const calls = result.db_calls || [];
+  const limit = def && def.dbCallsLimit;
+  if (typeof limit === 'number' && calls.length > limit) {
+    expect.db_calls_prefix = calls.slice(0, limit);
+  } else {
+    expect.db_calls = calls;
+  }
+  expect.http_calls = result.http_calls || [];
+  return expect;
+}
+
+function w8BuildRouteCase(def) {
+  const env = Object.assign({ AVE_API_KEY: null }, def.env || {});
+  const built = w2BuildCase(Object.assign({}, def, { env }));
+  if (def.ave_http) {
+    built.caseObj.ave_http = def.ave_http;
+    built.child.ave_http = def.ave_http;
+  }
+  return built;
+}
+
+function w8RecordHttpBoot(file, id, description, bootEnv, defs) {
+  const built = defs.map((d) => w8BuildRouteCase(d));
+  const results = w8RunGroup(bootEnv, built.map((b) => b.child));
+  const cases = [];
+  for (const b of built) {
+    const result = results[b.child.id];
+    if (!result) throw new Error(`missing w8 child result for ${b.child.id}`);
+    b.caseObj.expect = w8ExpectFromChild(result, b.def);
+    cases.push(b.caseObj);
+  }
+  const content = JSON.stringify({
+    schema: 'web-case/v1',
+    id,
+    slice: 'w8',
+    description,
+    cases,
+  }, null, 2) + '\n';
+  return { file, content, count: cases.length };
+}
+
+function w8RecordHttp(file, id, description, defs) {
+  return w8RecordHttpBoot(file, id, description, Object.assign({}, FAKE_DB_BOOT), defs);
+}
+
+// ── AVE client child (direct class calls with stub axios adapter) ───────────
+async function runChildW8Client() {
+  const jobPath = process.argv[process.argv.indexOf('--job') + 1];
+  const outPath = process.argv[process.argv.indexOf('--out') + 1];
+  const job = JSON.parse(fs.readFileSync(jobPath, 'utf8'));
+  const state = { fixedMs: FIXED_CLOCK, stubs: [], stubUsed: [], calls: [] };
+  w8InstallFixedDate(state);
+  w8InstallAxios(state);
+  const tokenMod = require(path.join(job.root, 'src/core/ave-api/token-api.js'));
+  const { BaseAveAPI, AveTokenAPI } = tokenMod;
+  const { AveTxAPI } = require(path.join(job.root, 'src/core/ave-api/tx-api.js'));
+  const { AveKlineAPI } = require(path.join(job.root, 'src/core/ave-api/kline-api.js'));
+  const { AveWalletAPI } = require(path.join(job.root, 'src/core/ave-api/wallet-api.js'));
+  const results = [];
+  for (const c of job.cases) {
+    state.stubs = w2JsonClone(c.stub ? [c.stub] : []);
+    state.stubUsed = state.stubs.map(() => false);
+    state.calls = [];
+    const cfg = c.config || {};
+    const base = cfg.base_url;
+    const timeout = cfg.timeout_ms;
+    const key = cfg.api_key === undefined ? null : cfg.api_key;
+    let inst;
+    if (c.class === 'token') inst = new AveTokenAPI(base, timeout, key);
+    else if (c.class === 'tx') inst = new AveTxAPI(base, timeout, key);
+    else if (c.class === 'kline') inst = new AveKlineAPI(base, timeout, key);
+    else if (c.class === 'wallet') inst = new AveWalletAPI(base, timeout, key);
+    else inst = new BaseAveAPI(base, timeout, key);
+    const out = { id: c.id };
+    try {
+      const args = w2JsonClone(c.args || []);
+      const res = await inst[c.method](...args);
+      out.ok = true;
+      out.has_result = res !== undefined;
+      out.result = res === undefined ? null : res;
+    } catch (e) {
+      out.ok = false;
+      out.error = {
+        name: e && e.name ? String(e.name) : 'Error',
+        message: e && e.message !== undefined ? String(e.message) : String(e),
+      };
+      if (e && Object.prototype.hasOwnProperty.call(e, 'code') && e.code !== undefined) {
+        out.error.code = e.code;
+      }
+    }
+    out.http_calls = state.calls.slice();
+    results.push(out);
+  }
+  fs.writeFileSync(outPath, JSON.stringify(results));
+  process.exit(0);
+}
+
+function w8RunClientCases(cases) {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'richer-web-w8c-'));
+  const jobPath = path.join(tmpDir, 'job.json');
+  const outPath = path.join(tmpDir, 'out.json');
+  fs.writeFileSync(jobPath, JSON.stringify({ root: ROOT, cases }));
+  const env = {
+    PATH: process.env.PATH || '/usr/bin:/bin',
+    HOME: process.env.HOME || tmpDir,
+    TMPDIR: tmpDir,
+    LANG: 'en_US.UTF-8',
+  };
+  const res = spawnSync(process.execPath, [__filename, '--child-w8-client', '--job', jobPath, '--out', outPath], {
+    cwd: tmpDir,
+    env,
+    encoding: 'utf8',
+    maxBuffer: 128 * 1024 * 1024,
+    timeout: 180000,
+  });
+  if (res.status !== 0) {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+    throw new Error(`w8 client child failed (${res.status}): ${res.stderr || res.stdout}`);
+  }
+  const parsed = JSON.parse(fs.readFileSync(outPath, 'utf8'));
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+  const byId = {};
+  for (const r of parsed) byId[r.id] = r;
+  return byId;
+}
+
+function w8RecordClientFile(file, id, description, defs) {
+  const results = w8RunClientCases(defs.map((d) => Object.assign({}, d, { stub: d.stub || null })));
+  const cases = [];
+  for (const def of defs) {
+    const r = results[def.id];
+    if (!r) throw new Error(`missing w8 client result ${def.id}`);
+    if ((r.http_calls || []).length > 1) {
+      throw new Error(`w8 client case ${def.id} made ${r.http_calls.length} requests (expected <=1)`);
+    }
+    const caseObj = {
+      id: def.id,
+      class: def.class,
+      method: def.method,
+      config: def.config,
+      args: def.args || [],
+      stub: def.stub || null,
+      expect_request: r.http_calls.length ? r.http_calls[0] : null,
+    };
+    if (r.ok) {
+      caseObj.expect_result = r.result;
+      if (r.has_result === false) caseObj.expect_result_undefined = true;
+    } else {
+      caseObj.expect_throw = r.error;
+      if (def.jsOnly) caseObj.expect_throw.js_only = true;
+    }
+    cases.push(caseObj);
+  }
+  const content = JSON.stringify({
+    schema: 'ave-client-cases/v1',
+    id,
+    slice: 'w8',
+    description,
+    cases,
+  }, null, 2) + '\n';
+  return { file, content, count: cases.length };
+}
+
+// ── W8 service child (WalletAnalysisDataService direct scenarios) ───────────
+async function runChildW8Service() {
+  const jobPath = process.argv[process.argv.indexOf('--job') + 1];
+  const outPath = process.argv[process.argv.indexOf('--out') + 1];
+  const job = JSON.parse(fs.readFileSync(jobPath, 'utf8'));
+  w8ClearAndSetEnv(job.bootEnv || {});
+  const state = { fixedMs: FIXED_CLOCK, stubs: [], stubUsed: [], calls: [] };
+  w8InstallFixedDate(state);
+  w8InstallAxios(state);
+  const dbManagerMod = require(path.join(job.root, 'src/services/dbManager.js'));
+  dbManagerMod.dbManager.getClient = () => w2FakeClient;
+  const { WalletAnalysisDataService } = require(path.join(job.root, 'src/web/services/WalletAnalysisDataService.js'));
+  const snap = (v) => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+  const results = [];
+  for (const c of job.cases) {
+    state.fixedMs = c.clock_ms !== undefined && c.clock_ms !== null ? c.clock_ms : FIXED_CLOCK;
+    state.stubs = w2JsonClone(c.stubs || []);
+    state.stubUsed = state.stubs.map(() => false);
+    state.calls = [];
+    w8ClearAndSetEnv(c.env || {});
+    w8ResetFixture(c);
+    const svc = new WalletAnalysisDataService();
+    svc.activeTasks.clear && svc.activeTasks.clear();
+    const delays = [];
+    svc._delay = (ms) => {
+      delays.push(ms);
+      state.fixedMs += ms;
+      return Promise.resolve();
+    };
+    const out = { id: c.id };
+    const input = c.input || {};
+    let gpProgress = null;
+    try {
+      if (c.kind === 'label') {
+        const merged = Object.assign({}, W8_ALGORITHM_CONFIG, input.config === undefined ? {} : input.config);
+        out.ok = true;
+        out.result = snap(svc._calculateLabel(input.categories, merged));
+      } else if (c.kind === 'sync') {
+        const args = Object.prototype.hasOwnProperty.call(input, 'mode') ? [input.mode] : [];
+        const res = await svc.syncToWallets(...args);
+        out.ok = true;
+        out.result = snap(res);
+      } else if (c.kind === 'annotated') {
+        const expId = Object.prototype.hasOwnProperty.call(input, 'experimentId') ? input.experimentId : null;
+        const res = await svc.getAnnotatedTokens(expId);
+        out.ok = true;
+        out.result = snap(res);
+      } else if (c.kind === 'experiments') {
+        const res = await svc.getAvailableExperiments();
+        out.ok = true;
+        out.result = snap(res);
+      } else if (c.kind === 'profiles') {
+        const res = await svc.getProfiles(input.filters || {});
+        out.ok = true;
+        out.result = snap(res);
+      } else if (c.kind === 'get_profile') {
+        const res = Object.prototype.hasOwnProperty.call(input, 'blockchain')
+          ? await svc.getProfile(input.wallet, input.blockchain)
+          : await svc.getProfile(input.wallet);
+        out.ok = true;
+        out.result = snap(res);
+      } else if (c.kind === 'stats') {
+        const res = await svc.getStats();
+        out.ok = true;
+        out.result = snap(res);
+      } else if (c.kind === 'early_traders') {
+        const chain = Object.prototype.hasOwnProperty.call(input, 'chain') ? input.chain : undefined;
+        const set = chain === undefined
+          ? await svc.getEarlyTraders(input.token_address)
+          : await svc.getEarlyTraders(input.token_address, chain);
+        out.ok = true;
+        out.result = Array.from(set);
+      } else if (c.kind === 'generate_profiles') {
+        gpProgress = [];
+        const res = await svc.generateProfiles(input.taskId, (p) => {
+          gpProgress.push(snap(p));
+        });
+        out.ok = true;
+        out.result = snap(res);
+        out.progress = gpProgress;
+        out.final_task = snap(svc.getTaskStatus(input.taskId));
+      } else {
+        throw new Error(`unknown w8 service kind ${c.kind}`);
+      }
+    } catch (e) {
+      out.ok = false;
+      out.error = e && e.message !== undefined ? String(e.message) : String(e);
+      if (c.kind === 'generate_profiles') {
+        out.progress = gpProgress || [];
+        out.final_task = snap(svc.getTaskStatus(input.taskId));
+      }
+    }
+    if (c.kind === 'generate_profiles' && !out.progress) out.progress = [];
+    out.db_calls = w2Fixture.calls.slice();
+    out.http_calls = state.calls.slice();
+    if (c.kind === 'annotated' || c.kind === 'generate_profiles' || c.kind === 'experiments') {
+      out.delays = delays.slice();
+    }
+    if (c.kind === 'sync') out.final_state = w2JsonClone(w2Fixture.data);
+    results.push(out);
+  }
+  fs.writeFileSync(outPath, JSON.stringify(results));
+  process.exit(0);
+}
+
+function w8RunServiceCases(cases) {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'richer-web-w8s-'));
+  const jobPath = path.join(tmpDir, 'job.json');
+  const outPath = path.join(tmpDir, 'out.json');
+  fs.writeFileSync(jobPath, JSON.stringify({ root: ROOT, bootEnv: FAKE_DB_BOOT, cases }));
+  const env = {
+    PATH: process.env.PATH || '/usr/bin:/bin',
+    HOME: process.env.HOME || tmpDir,
+    TMPDIR: tmpDir,
+    LANG: 'en_US.UTF-8',
+  };
+  for (const [k, v] of Object.entries(FAKE_DB_BOOT)) env[k] = String(v);
+  const res = spawnSync(process.execPath, [__filename, '--child-w8-service', '--job', jobPath, '--out', outPath], {
+    cwd: tmpDir,
+    env,
+    encoding: 'utf8',
+    maxBuffer: 128 * 1024 * 1024,
+    timeout: 180000,
+  });
+  if (res.status !== 0) {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+    throw new Error(`w8 service child failed (${res.status}): ${res.stderr || res.stdout}`);
+  }
+  const parsed = JSON.parse(fs.readFileSync(outPath, 'utf8'));
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+  const byId = {};
+  for (const r of parsed) byId[r.id] = r;
+  return byId;
+}
+
+function w8RecordServiceFile(defs) {
+  const results = w8RunServiceCases(defs.map((d) => ({
+    id: d.id,
+    kind: d.kind,
+    input: d.input || {},
+    clock_ms: d.clock_ms !== undefined ? d.clock_ms : FIXED_CLOCK,
+    env: d.env || { AVE_API_KEY: null },
+    fake_db: { state: d.state || {}, errors: d.errors || {}, responses: d.responses || {} },
+    stubs: d.stubs || [],
+  })));
+  const cases = [];
+  for (const d of defs) {
+    const r = results[d.id];
+    if (!r) throw new Error(`missing w8 service result ${d.id}`);
+    const caseObj = {
+      id: d.id,
+      kind: d.kind,
+      input: d.input || {},
+      clock_ms: d.clock_ms !== undefined ? d.clock_ms : FIXED_CLOCK,
+      env: d.env || { AVE_API_KEY: null },
+      fake_db: { state: d.state || {}, errors: d.errors || {}, responses: d.responses || {} },
+      stubs: d.stubs || [],
+    };
+    const expect = { ok: r.ok };
+    if (r.ok) expect.result = r.result;
+    else expect.error = r.error;
+    if (r.db_calls !== undefined) expect.db_calls = r.db_calls;
+    if (r.http_calls !== undefined) expect.http_calls = r.http_calls;
+    if (r.delays !== undefined) expect.delays = r.delays;
+    if (r.final_state !== undefined) expect.final_state = r.final_state;
+    if (r.progress !== undefined) expect.progress = r.progress;
+    if (r.final_task !== undefined) expect.final_task = r.final_task;
+    caseObj.expect = expect;
+    cases.push(caseObj);
+  }
+  const content = JSON.stringify({
+    schema: 'w8-service/v1',
+    id: 'w8-wallet-analysis-service',
+    slice: 'w8',
+    description: 'WalletAnalysisDataService direct scenarios (labels/sync/annotated/early_traders/generate_profiles; fake DB + fake AVE + recorded delays)',
+    cases,
+  }, null, 2) + '\n';
+  return { file: 'wallet_analysis_service.json', content, count: cases.length };
+}
+
+// ── Shared W8 fixture data ─────────────────────────────────────────────────
+const W8_EXP1 = 'exp-w8-11111111';
+const W8_EXP2 = 'exp-w8-22222222';
+const W8_TOKA = '0x' + 'a'.repeat(40);
+const W8_TOKB = '0x' + 'b'.repeat(40);
+const W8_TOKC = '0x' + 'c'.repeat(40);
+const W8_WA = '0x' + '11'.repeat(20);
+const W8_WB = '0x' + '22'.repeat(20);
+const W8_WC = '0x' + '33'.repeat(20);
+const W8_AVE_KEY = 'w8-ave-key';
+
+function w8Exp(over = {}) {
+  return Object.assign({
+    id: W8_EXP1,
+    experiment_name: 'Exp W8 One',
+    created_at: '2026-12-20T00:00:00.000Z',
+    blockchain: 'bsc',
+    status: 'completed',
+  }, over);
+}
+function w8ExpTok(over = {}) {
+  return Object.assign({
+    experiment_id: W8_EXP1,
+    token_address: W8_TOKA,
+    token_symbol: 'AAA',
+    blockchain: 'bsc',
+    human_judges: { category: 'fake_pump', note: 'judged' },
+  }, over);
+}
+function w8Profile(over = {}) {
+  return Object.assign({
+    id: 'p1',
+    wallet_address: W8_WA,
+    blockchain: 'bsc',
+    total_participations: 4,
+    early_trade_count: 4,
+    categories: { fake_pump: 3, no_user: 1 },
+    dominant_category: 'fake_pump',
+    label: 'pump_group',
+    label_confidence: 0.75,
+    label_reason: '混合型重度流水盘 (3次, 75.0%)',
+    synced: false,
+    updated_at: '2026-12-20T01:00:00.000Z',
+  }, over);
+}
+function w8Wallet(over = {}) {
+  return Object.assign({
+    id: 'w1',
+    address: W8_WA,
+    chain: 'bsc',
+    name: 'pump_group钱包',
+    category: 'pump_group',
+  }, over);
+}
+function w8Resp(body, status = 200) {
+  return {
+    kind: 'response',
+    status,
+    body_text: typeof body === 'string' ? body : JSON.stringify(body),
+  };
+}
+function w8TimeoutStub() { return { kind: 'timeout' }; }
+function w8Transport(code, message) { return { kind: 'transport_error', code: code === undefined ? null : code, message }; }
+function w8ConfigErr(message) { return { kind: 'config_error', message }; }
+
+const W8_EMPTY_STUBS = { stubs: [] };
+
+// ── wallet_analysis.json (HTTP routes) ─────────────────────────────────────
+function buildW8WalletAnalysisCases() {
+  const cases = [];
+  const add = (def) => cases.push(def);
+
+  // token-count
+  add({ id: 'w8-wa-token-count-empty', method: 'GET', path: '/api/wallet-analysis/token-count', state: {} });
+  add({
+    id: 'w8-wa-token-count-dedup',
+    method: 'GET',
+    path: '/api/wallet-analysis/token-count',
+    state: {
+      experiments: [
+        w8Exp({ created_at: '2026-12-21T00:00:00.000Z' }),
+        w8Exp({ id: W8_EXP2, experiment_name: 'Exp W8 Two', created_at: '2026-12-20T00:00:00.000Z' }),
+      ],
+      experiment_tokens: [
+        w8ExpTok({ token_address: W8_TOKA }),
+        w8ExpTok({ token_address: W8_TOKA, human_judges: { category: 'low_quality' } }),
+        w8ExpTok({ token_address: W8_TOKA, blockchain: null }),
+        w8ExpTok({ token_address: W8_TOKB, human_judges: { category: '' } }),
+        w8ExpTok({ token_address: W8_TOKB, human_judges: null }),
+        w8ExpTok({ token_address: W8_TOKC, token_symbol: null, human_judges: { category: 'no_user' } }),
+        w8ExpTok({ token_address: W8_TOKB, blockchain: 'polygon', human_judges: { category: 'high_quality' } }),
+        w8ExpTok({ experiment_id: W8_EXP2, token_address: W8_TOKA, human_judges: { category: 'mid_quality' } }),
+        w8ExpTok({ experiment_id: W8_EXP2, token_address: W8_TOKC, human_judges: { category: 'low_quality' } }),
+        w8ExpTok({ experiment_id: W8_EXP2, token_address: W8_TOKB, blockchain: 'polygon', human_judges: { category: 'mid_quality' } }),
+      ],
+    },
+  });
+  add({
+    id: 'w8-wa-token-count-experiments-error',
+    method: 'GET',
+    path: '/api/wallet-analysis/token-count',
+    state: { experiments: [w8Exp()] },
+    errors: { 'experiments.select': { message: 'experiments boom' } },
+  });
+  add({
+    id: 'w8-wa-token-count-tokens-error-swallowed',
+    method: 'GET',
+    path: '/api/wallet-analysis/token-count',
+    state: { experiments: [w8Exp()], experiment_tokens: [w8ExpTok()] },
+    errors: { 'experiment_tokens.select': { message: 'tokens boom' } },
+  });
+  add({
+    id: 'w8-wa-token-count-tokens-57014-partial',
+    method: 'GET',
+    path: '/api/wallet-analysis/token-count',
+    state: { experiments: [w8Exp()] },
+    responses: {
+      'experiment_tokens.select': {
+        synthetic: {
+          page_sizes: [100],
+          row: w8ExpTok(),
+          count: 100,
+        },
+      },
+    },
+    errors: { 'experiment_tokens.select': [null, { code: '57014', message: 'statement timeout' }] },
+  });
+
+  // experiments
+  add({
+    id: 'w8-wa-experiments-ok',
+    method: 'GET',
+    path: '/api/wallet-analysis/experiments',
+    state: {
+      experiments: [
+        w8Exp({ created_at: '2026-12-21T00:00:00.000Z' }),
+        w8Exp({ id: W8_EXP2, experiment_name: 'Exp W8 Two', created_at: '2026-12-20T00:00:00.000Z' }),
+      ],
+      experiment_tokens: [
+        w8ExpTok(),
+        w8ExpTok({ token_address: W8_TOKB }),
+        w8ExpTok({ experiment_id: W8_EXP2, token_address: W8_TOKC }),
+      ],
+    },
+    errors: { 'experiment_tokens.count_head': [null, { message: 'count boom' }] },
+  });
+  add({
+    id: 'w8-wa-experiments-empty',
+    method: 'GET',
+    path: '/api/wallet-analysis/experiments',
+    state: {},
+  });
+  add({
+    id: 'w8-wa-experiments-db-error',
+    method: 'GET',
+    path: '/api/wallet-analysis/experiments',
+    state: {},
+    errors: { 'experiments.select': { message: 'exp list boom' } },
+  });
+
+  // generate-profiles (async response only; service fixture covers lifecycle)
+  add({
+    id: 'w8-wa-generate-profiles-empty',
+    method: 'POST',
+    path: '/api/wallet-analysis/generate-profiles',
+    state: { experiments: [] },
+    dbCallsLimit: 0,
+  });
+  add({
+    id: 'w8-wa-generate-profiles-no-body',
+    method: 'POST',
+    path: '/api/wallet-analysis/generate-profiles',
+    state: {},
+    headers: { 'Content-Type': 'application/json' },
+    body: 'null',
+  });
+
+  // status
+  const statusProfiles = [
+    w8Profile({ wallet_address: W8_WA, label: 'pump_group', dominant_category: 'fake_pump', updated_at: '2026-12-20T01:00:00.000Z' }),
+    w8Profile({ id: 'p2', wallet_address: W8_WB, label: 'good_holder', dominant_category: 'no_user', updated_at: '2026-12-20T03:00:00.000Z' }),
+  ];
+  add({
+    id: 'w8-wa-status-unknown',
+    method: 'GET',
+    path: '/api/wallet-analysis/generate-profiles/unknown-task/status',
+    state: { wallet_profiles: statusProfiles },
+  });
+  add({
+    id: 'w8-wa-status-unknown-empty',
+    method: 'GET',
+    path: '/api/wallet-analysis/generate-profiles/no-such-task/status',
+    state: {},
+  });
+  add({
+    id: 'w8-wa-status-unknown-stats-error',
+    method: 'GET',
+    path: '/api/wallet-analysis/generate-profiles/unknown-task/status',
+    state: { wallet_profiles: statusProfiles },
+    errors: { 'wallet_profiles.select': { message: 'stats boom' } },
+  });
+
+  // generate-labels
+  const labelRows = [
+    w8Profile({ id: 'l1', wallet_address: W8_WA, categories: {} }),
+    w8Profile({ id: 'l2', wallet_address: W8_WB, categories: { fake_pump: 1, no_user: 3 } }),
+    w8Profile({ id: 'l3', wallet_address: W8_WC, categories: { fake_pump: 5, no_user: 1 } }),
+    w8Profile({ id: 'l4', wallet_address: '0x' + '44'.repeat(20), categories: { fake_pump: 3, no_user: 1, low_quality: 1 } }),
+    w8Profile({ id: 'l5', wallet_address: '0x' + '55'.repeat(20), categories: { fake_pump: 2, no_user: 2, mid_quality: 1 } }),
+  ];
+  add({
+    id: 'w8-wa-labels-default',
+    method: 'POST',
+    path: '/api/wallet-analysis/generate-labels',
+    body: {},
+    state: { wallet_profiles: labelRows },
+  });
+  add({
+    id: 'w8-wa-labels-override',
+    method: 'POST',
+    path: '/api/wallet-analysis/generate-labels',
+    body: { algorithmConfig: { minFakePumpCount: 2 } },
+    state: { wallet_profiles: [w8Profile({ id: 'l1', wallet_address: W8_WA, categories: { fake_pump: 2, no_user: 3 } })] },
+  });
+  add({
+    id: 'w8-wa-labels-empty',
+    method: 'POST',
+    path: '/api/wallet-analysis/generate-labels',
+    body: { algorithmConfig: { pureFakePumpThreshold: 0.9 } },
+    state: {},
+  });
+  add({
+    id: 'w8-wa-labels-update-error-ignored',
+    method: 'POST',
+    path: '/api/wallet-analysis/generate-labels',
+    body: { algorithmConfig: null },
+    state: { wallet_profiles: [labelRows[0]] },
+    errors: { 'wallet_profiles.update': { message: 'upd boom' } },
+  });
+  add({
+    id: 'w8-wa-labels-null-categories',
+    method: 'POST',
+    path: '/api/wallet-analysis/generate-labels',
+    body: {},
+    state: { wallet_profiles: [w8Profile({ categories: null })] },
+  });
+  add({
+    id: 'w8-wa-labels-no-body',
+    method: 'POST',
+    path: '/api/wallet-analysis/generate-labels',
+    state: {},
+  });
+  add({
+    id: 'w8-wa-labels-select-error',
+    method: 'POST',
+    path: '/api/wallet-analysis/generate-labels',
+    body: {},
+    state: {},
+    errors: { 'wallet_profiles.select': { message: 'select boom' } },
+  });
+  add({
+    id: 'w8-wa-labels-array-body',
+    method: 'POST',
+    path: '/api/wallet-analysis/generate-labels',
+    body: [],
+    state: { wallet_profiles: [labelRows[1]] },
+  });
+
+  // sync-to-wallets
+  const syncProfiles = [
+    w8Profile({ wallet_address: W8_WA, label: 'pump_group' }),
+    w8Profile({ id: 'p2', wallet_address: W8_WB, label: 'good_holder' }),
+  ];
+  add({
+    id: 'w8-wa-sync-upsert-default',
+    method: 'POST',
+    path: '/api/wallet-analysis/sync-to-wallets',
+    body: {},
+    state: { wallet_profiles: syncProfiles, wallets: [w8Wallet({ id: 'w1', address: W8_WA })] },
+  });
+  add({
+    id: 'w8-wa-sync-insert',
+    method: 'POST',
+    path: '/api/wallet-analysis/sync-to-wallets',
+    body: { mode: 'insert' },
+    state: { wallet_profiles: syncProfiles, wallets: [w8Wallet({ id: 'w1', address: W8_WA })] },
+  });
+  add({
+    id: 'w8-wa-sync-insert-error',
+    method: 'POST',
+    path: '/api/wallet-analysis/sync-to-wallets',
+    body: { mode: 'insert' },
+    state: { wallet_profiles: [syncProfiles[1]], wallets: [] },
+    errors: { 'wallets.insert': { message: 'ins boom' } },
+  });
+  add({
+    id: 'w8-wa-sync-update-error-sequence',
+    method: 'POST',
+    path: '/api/wallet-analysis/sync-to-wallets',
+    body: { mode: 'update' },
+    state: { wallet_profiles: syncProfiles, wallets: [] },
+    errors: { 'wallets.update': [null, { message: 'upd boom' }] },
+  });
+  add({
+    id: 'w8-wa-sync-unknown-mode-upsert',
+    method: 'POST',
+    path: '/api/wallet-analysis/sync-to-wallets',
+    body: { mode: 'weird' },
+    state: { wallet_profiles: [syncProfiles[1]], wallets: [] },
+  });
+  add({
+    id: 'w8-wa-sync-upsert-insert-error-counts',
+    method: 'POST',
+    path: '/api/wallet-analysis/sync-to-wallets',
+    body: { mode: 'upsert' },
+    state: { wallet_profiles: [syncProfiles[1]], wallets: [] },
+    errors: { 'wallets.insert': { message: 'ins boom' } },
+  });
+  add({
+    id: 'w8-wa-sync-upsert-update-error-counts',
+    method: 'POST',
+    path: '/api/wallet-analysis/sync-to-wallets',
+    body: { mode: 'upsert' },
+    state: { wallet_profiles: [syncProfiles[0]], wallets: [w8Wallet()] },
+    errors: { 'wallets.update': { message: 'upd boom' } },
+  });
+  add({
+    id: 'w8-wa-sync-no-body',
+    method: 'POST',
+    path: '/api/wallet-analysis/sync-to-wallets',
+    state: {},
+  });
+  add({
+    id: 'w8-wa-sync-select-error',
+    method: 'POST',
+    path: '/api/wallet-analysis/sync-to-wallets',
+    body: { mode: 'upsert' },
+    state: {},
+    errors: { 'wallet_profiles.select': { message: 'sync sel boom' } },
+  });
+
+  // profiles list
+  const listRows = [
+    w8Profile({ id: 'p1', wallet_address: W8_WA, total_participations: 5, label: 'pump_group', dominant_category: 'fake_pump' }),
+    w8Profile({ id: 'p2', wallet_address: W8_WB, total_participations: 10, label: 'good_holder', dominant_category: 'no_user' }),
+    w8Profile({ id: 'p3', wallet_address: W8_WC, total_participations: 2, label: 'pump_group', dominant_category: 'low_quality' }),
+  ];
+  add({
+    id: 'w8-wa-profiles-default',
+    method: 'GET',
+    path: '/api/wallet-analysis/profiles',
+    state: { wallet_profiles: listRows },
+  });
+  add({
+    id: 'w8-wa-profiles-filter-pagination',
+    method: 'GET',
+    path: '/api/wallet-analysis/profiles',
+    query: { label: 'pump_group', dominant_category: 'fake_pump', search: '0xAB', page: '2', limit: '3' },
+    state: {
+      wallet_profiles: [
+        w8Profile({ id: 'p1', wallet_address: '0xAB' + '01'.repeat(19), total_participations: 9, label: 'pump_group', dominant_category: 'fake_pump' }),
+        w8Profile({ id: 'p2', wallet_address: '0xab' + '02'.repeat(19), total_participations: 7, label: 'pump_group', dominant_category: 'fake_pump' }),
+        w8Profile({ id: 'p3', wallet_address: '0xab' + '03'.repeat(19), total_participations: 6, label: 'pump_group', dominant_category: 'fake_pump' }),
+        w8Profile({ id: 'p4', wallet_address: '0xab' + '04'.repeat(19), total_participations: 5, label: 'pump_group', dominant_category: 'fake_pump' }),
+        w8Profile({ id: 'p5', wallet_address: '0xab' + '05'.repeat(19), total_participations: 4, label: 'pump_group', dominant_category: 'fake_pump' }),
+        w8Profile({ id: 'p6', wallet_address: '0xcd' + '06'.repeat(19), total_participations: 8, label: 'pump_group', dominant_category: 'fake_pump' }),
+      ],
+    },
+  });
+  add({
+    id: 'w8-wa-profiles-invalid-page-limit-defaults',
+    method: 'GET',
+    path: '/api/wallet-analysis/profiles',
+    query: { page: 'abc', limit: '0', label: '', search: '' },
+    state: { wallet_profiles: listRows },
+  });
+  add({
+    id: 'w8-wa-profiles-negative-limit',
+    method: 'GET',
+    path: '/api/wallet-analysis/profiles',
+    query: { page: '1', limit: '-1' },
+    state: { wallet_profiles: listRows },
+  });
+  add({
+    id: 'w8-wa-profiles-count-error-continues',
+    method: 'GET',
+    path: '/api/wallet-analysis/profiles',
+    state: { wallet_profiles: listRows },
+    errors: { 'wallet_profiles.count_head': { message: 'count boom' } },
+  });
+  add({
+    id: 'w8-wa-profiles-data-error',
+    method: 'GET',
+    path: '/api/wallet-analysis/profiles',
+    state: { wallet_profiles: listRows },
+    errors: { 'wallet_profiles.select': { message: 'data boom' } },
+  });
+  add({
+    id: 'w8-wa-profiles-repeated-query',
+    method: 'GET',
+    path: '/api/wallet-analysis/profiles',
+    query: { label: ['pump_group', 'good_holder'], page: ['2', '9'], limit: ['7', '8'] },
+    state: { wallet_profiles: listRows },
+  });
+
+  // profile detail
+  add({
+    id: 'w8-wa-profile-found-default-chain',
+    method: 'GET',
+    path: `/api/wallet-analysis/profiles/${W8_WA}`,
+    state: { wallet_profiles: [w8Profile({ wallet_address: W8_WA })] },
+  });
+  add({
+    id: 'w8-wa-profile-found-query-chain',
+    method: 'GET',
+    path: `/api/wallet-analysis/profiles/${W8_WA}`,
+    query: { blockchain: 'eth' },
+    state: {
+      wallet_profiles: [
+        w8Profile({ wallet_address: W8_WA, blockchain: 'bsc' }),
+        w8Profile({ id: 'p2', wallet_address: W8_WA, blockchain: 'eth' }),
+      ],
+    },
+  });
+  add({
+    id: 'w8-wa-profile-empty-chain-defaults-bsc',
+    method: 'GET',
+    path: `/api/wallet-analysis/profiles/${W8_WA}`,
+    query: { blockchain: '' },
+    state: { wallet_profiles: [w8Profile({ wallet_address: W8_WA })] },
+  });
+  add({
+    id: 'w8-wa-profile-not-found',
+    method: 'GET',
+    path: `/api/wallet-analysis/profiles/${W8_WC}`,
+    state: { wallet_profiles: [w8Profile({ wallet_address: W8_WA })] },
+  });
+  add({
+    id: 'w8-wa-profile-db-error-404',
+    method: 'GET',
+    path: `/api/wallet-analysis/profiles/${W8_WA}`,
+    state: {},
+    errors: { 'wallet_profiles.select': { message: 'profile boom' } },
+  });
+  add({
+    id: 'w8-wa-profile-encoded-address',
+    method: 'GET',
+    path: '/api/wallet-analysis/profiles/0xAB%2FCD',
+    state: { wallet_profiles: [w8Profile({ wallet_address: '0xAB/CD' })] },
+  });
+  add({
+    id: 'w8-wa-profile-malformed-percent',
+    method: 'GET',
+    path: '/api/wallet-analysis/profiles/0x%ZZ',
+    state: {},
+  });
+
+  // stats
+  add({
+    id: 'w8-wa-stats-ok',
+    method: 'GET',
+    path: '/api/wallet-analysis/stats',
+    state: {
+      wallet_profiles: [
+        w8Profile({ wallet_address: W8_WA, label: 'pump_group', dominant_category: 'fake_pump', updated_at: '2026-12-20T01:00:00.000Z' }),
+        w8Profile({ id: 'p2', wallet_address: W8_WB, label: 'pump_group', dominant_category: 'fake_pump', updated_at: '2026-12-20T03:00:00.000Z' }),
+        w8Profile({ id: 'p3', wallet_address: W8_WC, label: null, dominant_category: null, updated_at: null }),
+        w8Profile({ id: 'p4', wallet_address: '0x' + '44'.repeat(20), label: 'good_holder', dominant_category: '', updated_at: '2026-12-20T02:00:00.000Z' }),
+      ],
+    },
+  });
+  add({
+    id: 'w8-wa-stats-empty',
+    method: 'GET',
+    path: '/api/wallet-analysis/stats',
+    state: {},
+  });
+  add({
+    id: 'w8-wa-stats-count-error-ignored',
+    method: 'GET',
+    path: '/api/wallet-analysis/stats',
+    state: { wallet_profiles: [listRows[0]] },
+    errors: { 'wallet_profiles.count_head': { message: 'count boom' } },
+  });
+  add({
+    id: 'w8-wa-stats-select-error',
+    method: 'GET',
+    path: '/api/wallet-analysis/stats',
+    state: { wallet_profiles: [listRows[0]] },
+    errors: { 'wallet_profiles.select': { message: 'stats sel boom' } },
+  });
+  add({
+    id: 'w8-wa-stats-last-update-error-ignored',
+    method: 'GET',
+    path: '/api/wallet-analysis/stats',
+    state: {},
+    errors: { 'wallet_profiles.select': [null, { message: 'last boom' }] },
+  });
+  add({
+    id: 'w8-wa-stats-pagination-synthetic',
+    method: 'GET',
+    path: '/api/wallet-analysis/stats',
+    state: {},
+    responses: {
+      'wallet_profiles.count_head': { rows: [], count: 1001 },
+      'wallet_profiles.select': {
+        synthetic: {
+          page_sizes: [1000, 1],
+          row: { label: 'pump_group', dominant_category: 'fake_pump', updated_at: '2026-12-20T05:00:00.000Z' },
+        },
+      },
+    },
+  });
+
+  return cases;
+}
+
+function buildW8AuthCases() {
+  const cases = [];
+  const add = (def) => cases.push(def);
+  // W8 auth matrix under API_TOKEN=T (boot-time middleware)
+  add({
+    id: 'w8-wa-auth-unauth-route',
+    method: 'GET',
+    path: '/api/wallet-analysis/token-count',
+    env: { API_TOKEN: 'T' },
+    state: {},
+  });
+  add({
+    id: 'w8-wa-auth-unauth-page',
+    method: 'GET',
+    path: '/wallet-analysis',
+    env: { API_TOKEN: 'T' },
+    state: {},
+  });
+  add({
+    id: 'w8-wa-auth-query-token-ok',
+    method: 'GET',
+    path: '/api/wallet-analysis/stats',
+    query: { token: 'T' },
+    env: { API_TOKEN: 'T' },
+    state: {},
+  });
+  add({
+    id: 'w8-ave-auth-unauth-route',
+    method: 'GET',
+    path: '/api/platform/tokens',
+    query: { tag: 'fourmeme_in_new' },
+    env: { API_TOKEN: 'T', AVE_API_KEY: 'w8-env-key' },
+    state: {},
+  });
+  add({
+    id: 'w8-ave-auth-query-token-ok',
+    method: 'GET',
+    path: '/api/platform/tokens',
+    query: { token: 'T', tag: 'fourmeme_in_new' },
+    env: { API_TOKEN: 'T', AVE_API_KEY: 'w8-env-key' },
+    state: {},
+    ave_http: { stubs: [w8Resp({ data: [] })] },
+  });
+  add({
+    id: 'w8-ave-auth-cookie-ok',
+    method: 'GET',
+    path: '/api/ave-token/contract-risk',
+    headers: { Cookie: 'api_token=T' },
+    body: { tokenId: 'x' },
+    env: { API_TOKEN: 'T' },
+    state: {},
+    ave_http: { stubs: [w8Resp({ data: {} })] },
+  });
+  return cases;
+}
+
+// ── ave_routes.json (AVE proxy HTTP routes) ────────────────────────────────
+function buildW8AveRouteCases() {
+  const cases = [];
+  const add = (def) => cases.push(def);
+  const ENV = { AVE_API_KEY: 'w8-env-key' };
+  const CREDS = { apiKey: 'body-key', baseURL: 'https://custom.ave.test' };
+  const swapTx = {
+    tx_hash: '0xh1', tx_time: 1700000010, chain: 'bsc', pair_address: '0xpair',
+    sender_address: '0xSender', to_address: '0xRouter', from_token_address: '0xT',
+    to_token_address: '0xWBNB', from_token_symbol: 'T', to_token_symbol: 'WBNB',
+    from_token_amount: '100.5', to_token_amount: '0.2', amount_usd: '12.5',
+    block_number: '123', amm: 'pcs', wallet_address: '0xS', pair_liquidity_usd: '999.9',
+    from_token_price_usd: '0.1', to_token_price_usd: '600', from_token_reserve: '1000',
+    to_token_reserve: '2',
+  };
+  const swapTxWeird = {
+    tx_hash: null, tx_time: '', chain: 0, pair_address: '', sender_address: null,
+    amount_usd: 'abc', block_number: '--', from_token_amount: null, to_token_amount: '0',
+    from_token_price_usd: true, to_token_price_usd: undefined,
+  };
+  const liqTx = {
+    transaction: '0xh', tx_time: 0, time: 1700000005, chain: 'bsc', pair_id: '',
+    pair: '0xpair', type: '', wallet_address: '', from_address: '0xFrom',
+    amount0: 0, token0_amount: '12.5', amount1: '3', amount_usd: 0, usd_value: '7.5',
+    block_number: '55', amm: 'pcs', sender: '0xS',
+  };
+  const addrTx = {
+    tx_id: '0xat', time: '1700000000', chain: 'bsc', from_address: '0xF',
+    to_address: '0xT', token_address: '0xTok', token_symbol: 'T', amount: '12.5',
+    usd_value: '3.2', block_number: '99', type: '', gas_used: '21000', gas_price: '3',
+  };
+  const platformToken = {
+    token: '0xaa', chain: 'bsc', name: 'Alpha', symbol: 'AAA', decimal: '18',
+    holders: '5', total: '1000', launch_price: '0.001', current_price_usd: '0.002',
+    market_cap: '20000', created_at: '1700000000', launch_at: '1700000001',
+    main_pair: '0xaa_fo', issue_platform: 'fourmeme', twitter: '@alpha', website: 'https://a.test',
+  };
+  const detailToken = {
+    total: '1000', launch_price: '0.001', current_price_eth: '0.0000001',
+    current_price_usd: '0.002', price_change_1d: '1.5', price_change_24h: '-2',
+    lock_amount: '10', burn_amount: '5', other_amount: '1', tx_amount_24h: '30',
+    tx_volume_u_24h: '500', locked_percent: '50', market_cap: '20000', fdv: '30000',
+    tvl: '4000', main_pair_tvl: '3500', token: '0xaa-bsc', chain: 'bsc',
+    decimal: '18', name: 'Alpha', symbol: 'AAA', holders: '123', appendix: '',
+    risk_level: '2', logo_url: 'https://logo', risk_info: '', risk_score: '1.2',
+    launch_at: '1700000000', created_at: '1699999999', tx_count_24h: '7',
+    lock_platform: 'x', is_mintable: 'false', updated_at: '1700001000', main_pair: '0xpair_fo',
+  };
+  const detailPair = {
+    reserve0: '100', reserve1: '2', token0_price_eth: '0.1', token0_price_usd: '1',
+    token1_price_eth: '0.2', token1_price_usd: '2', price_change: '1', price_change_24h: '2',
+    price_change_1h: '3', volume_u: '50', low_u: '0.5', high_u: '2', fee: '0.3',
+    total_supply: '1000000', tx_amount: '20', pair: '0xpair_fo', chain: 'bsc', amm: 'pcs',
+    token0_address: '0xaa', token0_symbol: 'AAA', token0_decimal: '18',
+    token1_address: '0xwbnb', token1_symbol: 'WBNB', token1_decimal: '18',
+    target_token: '0xaa', price_change_1d: '1.5', created_at: '1700000000',
+    tx_count: '9', updated_at: '1700001000', market_cap: '20000', fdv: '30000', is_fake: false,
+  };
+  const holderFull = {
+    holder: '0xH', remark: 'whale', balance_ratio: '5%', balance_usd: '1000',
+    main_coin_balance: '0.5', avg_purchase_price: '0.001', avg_sale_price: '0.002',
+    realized_profit: '10', unrealized_profit: '20', total_profit: '30',
+    realized_profit_ratio: '1', unrealized_profit_ratio: '2', total_profit_ratio: '3',
+    transfer_in: '5', transfer_out: '2', max_single_purchase_usd: '300',
+    max_single_sold_usd: '200', max_txn_usd: '500', total_transfer_in: '6',
+    total_transfer_out: '3', total_transfer_in_usd: '600', last_txn_time: '1700000100',
+    age: '30d', first_purchase_time: '1700000000', token_first_transfer_in_from: '0xY',
+    token_first_transfer_in_time: '1700000001', sol_first_transfer_in_from: '',
+    sol_first_transfer_in_time: null, address: '0xH', addr_alias: 'h',
+    amount_cur: '1000', cost_cur: '1', sell_amount_cur: '10', sell_volume_cur: '20',
+    buy_amount_cur: '100', buy_volume_cur: '200', buy_tx_count_cur: '3',
+    sell_tx_count_cur: '1', trade_first_at: 1700000000, trade_last_at: 1700000100,
+  };
+  const riskFull = {
+    ai_report: { score: 1, tags: ['a'] }, analysis_big_wallet: 2,
+    analysis_creator_gt_5percent: 1, analysis_risk_score: 3, analysis_scam_wallet: 0,
+    anti_whale_modifiable: 1, approve_gas: '50000', burn_amount: '100', buy_gas: '60000',
+    buy_tax: '5', can_take_back_ownership: 1, cannot_buy: 0, cannot_sell_all: 0,
+    chain: 'bsc', creator_address: '0xC', creator_balance: '10', creator_percent: '5',
+    decimal: '18', dex: [{ pair: '0xpair', tvl: '1000' }], err_code: 0, err_msg: '',
+    external_call: 1, has_black_method: 0, has_code: 1, has_mint_method: 1,
+    has_white_method: 0, hidden_owner: 0, holder_analysis: { top10: '50%' },
+    holders: '500', honeypot_with_same_creator: 0, is_anti_whale: 1, is_honeypot: 0,
+    is_in_dex: 1, is_proxy: 0, lock_amount: '1000', owner: '0xO',
+    owner_balance: '10000', owner_change_balance: '5', owner_percent: '10',
+    pair_holders: '20', pair_holders_rank: [{ a: 1 }], pair_lock_percent: '80',
+    pair_total: '1000', personal_slippage_modifiable: 0, previous_owner: '',
+    query_count: '7', risk_score: '12', selfdestruct: 0, sell_gas: '70000',
+    sell_tax: '6', slippage_modifiable: 1, token: '0xaa-bsc', token_holders_rank: [],
+    token_lock_percent: '70', token_name: 'Alpha', token_symbol: 'AAA', total: '1000',
+    trading_cooldown: 1, transfer_pausable: 0, transfer_tax: '2', version: 'v1', vote_support: 4,
+  };
+  const pnlData = {
+    account_address: '0xAcc', token_address: '0xTokAcc',
+    total_purchased_usd: '100.5', total_purchase_amount: '50', total_purchase: '3',
+    average_purchase_price_usd: '2.01', max_single_purchase_usd: '60',
+    total_sold_usd: '80.25', total_sold_amount: '40', total_sold: '2',
+    average_sold_price_usd: '2.0', max_single_sold_usd: '50',
+    first_purchase_time: '2026-12-01T00:00:00Z', first_sold_time: '',
+    last_purchase_time: '2026-12-02T00:00:00Z', last_sold_time: null, profit_realized: '12.5',
+  };
+  const walletInfoData = {
+    total_balance: '123.45', total_win_ratio: '0.6', total_profit: '50', total_profit_ratio: '0.4',
+    main_token_price: '600', main_token_symbol: 'BNB', total_purchase: '10', total_sold: '4',
+    wallet_age: '30', wallet_chain_info: [{ chain: 'bsc', balance: '1' }],
+  };
+  const walletTokenFull = {
+    token: '0xaa', chain: 'bsc', logo_url: 'https://logo', symbol: 'AAA', risk_level: '2',
+    risk_score: '5', last_txn_time: '1700000100', total_profit: '12.5', total_profit_ratio: '0.5',
+    unrealized_profit: '3', realized_profit: '9.5', balance_amount: '100', balance_usd: '20',
+    total_purchase_usd: '10', average_purchase_price_usd: '0.1', total_sold_usd: '5',
+    average_sold_price_usd: '0.2', total_transfer_in_amount: '1', total_transfer_out_amount: '2',
+    total_purchase: '3', total_sold: '1', main_token_price: '600', main_token_symbol: 'BNB',
+    current_price_usd: '0.2',
+  };
+  const smartWalletFull = {
+    wallet_address: '0xSW', tag: 'smart', extra_info: { a: 1 }, tag_items: ['x'],
+    chain: 'bsc', total_trades: '20', buy_trades: 10, sell_trades: 10,
+    token_profit_rate: '0.5', total_profit: '100.5', total_profit_rate: '0.7',
+    total_volume: '1000', total_purchase: '600', total_sold: '400',
+    profit_above_900_percent_num: '2', profit_300_500_percent_num: 1,
+    profit_500_900_percent_num: 0, profit_300_900_percent_num: 0,
+    profit_100_300_percent_num: 3, profit_10_100_percent_num: 4,
+    profit_neg10_10_percent_num: 0, profit_neg50_neg10_percent_num: 0,
+    profit_neg100_neg50_percent_num: 0, last_trade_time: '1700000200', remark: 'r',
+  };
+
+  // ── GET /api/platform/tokens ──
+  add({ id: 'w8-ave-platform-tokens-ok-default', method: 'GET', path: '/api/platform/tokens',
+    query: { tag: 'fourmeme_in_new' }, env: ENV,
+    ave_http: { stubs: [w8Resp({ data: [platformToken] })] } });
+  add({ id: 'w8-ave-platform-tokens-limit-string', method: 'GET', path: '/api/platform/tokens',
+    query: { tag: 'fourmeme_in_new', limit: '50' }, env: ENV,
+    ave_http: { stubs: [w8Resp({ data: [] })] } });
+  add({ id: 'w8-ave-platform-tokens-limit-100-string', method: 'GET', path: '/api/platform/tokens',
+    query: { tag: 'fourmeme_in_new', limit: '100', chain: 'eth', orderby: 'tvl' }, env: ENV,
+    ave_http: { stubs: [w8Resp({ data: [] })] } });
+  add({ id: 'w8-ave-platform-tokens-limit-nan', method: 'GET', path: '/api/platform/tokens',
+    query: { tag: 'fourmeme_in_new', limit: 'abc' }, env: ENV,
+    ave_http: { stubs: [w8Resp({ data: [] })] } });
+  add({ id: 'w8-ave-platform-tokens-empty-chain-orderby', method: 'GET', path: '/api/platform/tokens',
+    query: { tag: 'fourmeme_in_new', chain: '', orderby: '', limit: '5' }, env: ENV,
+    ave_http: { stubs: [w8Resp({ data: [] })] } });
+  add({ id: 'w8-ave-platform-tokens-tag-array', method: 'GET', path: '/api/platform/tokens',
+    query: { tag: ['a', 'b'] }, env: ENV,
+    ave_http: { stubs: [w8Resp({ data: [] })] } });
+  add({ id: 'w8-ave-platform-tokens-missing-tag', method: 'GET', path: '/api/platform/tokens',
+    query: {}, env: ENV, state: {} });
+  add({ id: 'w8-ave-platform-tokens-empty-tag', method: 'GET', path: '/api/platform/tokens',
+    query: { tag: '' }, env: ENV, state: {} });
+  add({ id: 'w8-ave-platform-tokens-no-key', method: 'GET', path: '/api/platform/tokens',
+    query: { tag: 'fourmeme_in_new' }, env: { AVE_API_KEY: null }, state: {} });
+  add({ id: 'w8-ave-platform-tokens-http-error', method: 'GET', path: '/api/platform/tokens',
+    query: { tag: 'fourmeme_in_new' }, env: ENV,
+    ave_http: { stubs: [w8Resp({ message: 'bad' }, 400)] } });
+  add({ id: 'w8-ave-platform-tokens-malformed-data', method: 'GET', path: '/api/platform/tokens',
+    query: { tag: 'fourmeme_in_new' }, env: ENV,
+    ave_http: { stubs: [w8Resp({ data: {} })] } });
+  add({ id: 'w8-ave-platform-tokens-null-element', method: 'GET', path: '/api/platform/tokens',
+    query: { tag: 'fourmeme_in_new' }, env: ENV,
+    ave_http: { stubs: [w8Resp({ data: [null] })] } });
+
+  // ── POST /api/ave-tx/swap ──
+  add({ id: 'w8-ave-tx-swap-ok-default', method: 'POST', path: '/api/ave-tx/swap',
+    body: Object.assign({ pairId: '0xpair_fo-bsc' }, CREDS),
+    ave_http: { stubs: [w8Resp({ data: { txs: [swapTx, swapTxWeird, null] } })] } });
+  add({ id: 'w8-ave-tx-swap-ok-env-key-data-array', method: 'POST', path: '/api/ave-tx/swap',
+    body: { pairId: 'p2' }, env: ENV,
+    ave_http: { stubs: [w8Resp({ data: [swapTxWeird] })] } });
+  add({ id: 'w8-ave-tx-swap-no-key-no-env', method: 'POST', path: '/api/ave-tx/swap',
+    body: { pairId: 'p2', baseURL: 'https://custom.ave.test' }, env: { AVE_API_KEY: null },
+    ave_http: { stubs: [w8Resp({ data: { txs: [] } })] } });
+  add({ id: 'w8-ave-tx-swap-fromtime-zero-to-time-null', method: 'POST', path: '/api/ave-tx/swap',
+    body: Object.assign({ pairId: 'p2', fromTime: 0, toTime: null, limit: 100, sort: '' }, CREDS),
+    ave_http: { stubs: [w8Resp({ data: { txs: [] } })] } });
+  add({ id: 'w8-ave-tx-swap-fromtime-string-zero', method: 'POST', path: '/api/ave-tx/swap',
+    body: Object.assign({ pairId: 'p2', fromTime: '0', toTime: '99', sort: 'desc', limit: 5 }, CREDS),
+    ave_http: { stubs: [w8Resp({ data: { txs: [] } })] } });
+  add({ id: 'w8-ave-tx-swap-validation-pairid-missing', method: 'POST', path: '/api/ave-tx/swap',
+    body: {} , state: {} });
+  add({ id: 'w8-ave-tx-swap-validation-pairid-whitespace', method: 'POST', path: '/api/ave-tx/swap',
+    body: { pairId: '   ' }, state: {} });
+  add({ id: 'w8-ave-tx-swap-limit-301', method: 'POST', path: '/api/ave-tx/swap',
+    body: { pairId: 'p', limit: 301 }, state: {} });
+  add({ id: 'w8-ave-tx-swap-sort-bad', method: 'POST', path: '/api/ave-tx/swap',
+    body: { pairId: 'p', sort: 'sideways' }, state: {} });
+  add({ id: 'w8-ave-tx-swap-http-error-string', method: 'POST', path: '/api/ave-tx/swap',
+    body: { pairId: 'p' }, ave_http: { stubs: [w8Resp('oops', 500)] } });
+  add({ id: 'w8-ave-tx-swap-transport-code', method: 'POST', path: '/api/ave-tx/swap',
+    body: { pairId: 'p' }, ave_http: { stubs: [w8Transport('ECONNREFUSED', 'connect ECONNREFUSED 127.0.0.1:443')] } });
+  add({ id: 'w8-ave-tx-swap-transport-no-code', method: 'POST', path: '/api/ave-tx/swap',
+    body: { pairId: 'p' }, ave_http: { stubs: [w8Transport(null, 'socket hang up')] } });
+  add({ id: 'w8-ave-tx-swap-timeout', method: 'POST', path: '/api/ave-tx/swap',
+    body: { pairId: 'p' }, ave_http: { stubs: [w8TimeoutStub()] } });
+  add({ id: 'w8-ave-tx-swap-config-error', method: 'POST', path: '/api/ave-tx/swap',
+    body: { pairId: 'p' }, ave_http: { stubs: [w8ConfigErr('bad config')] } });
+  add({ id: 'w8-ave-tx-swap-body-error-object', method: 'POST', path: '/api/ave-tx/swap',
+    body: { pairId: 'p' }, ave_http: { stubs: [w8Resp({ error: 'quota' })] } });
+  add({ id: 'w8-ave-tx-swap-body-error-array', method: 'POST', path: '/api/ave-tx/swap',
+    body: { pairId: 'p' }, ave_http: { stubs: [w8Resp({ error: ['a', 'b'] })] } });
+  add({ id: 'w8-ave-tx-swap-no-body', method: 'POST', path: '/api/ave-tx/swap', state: {} });
+  add({ id: 'w8-ave-tx-swap-result-null', method: 'POST', path: '/api/ave-tx/swap',
+    body: { pairId: 'p' }, ave_http: { stubs: [w8Resp('null')] } });
+
+  // ── POST /api/ave-tx/liquidity ──
+  add({ id: 'w8-ave-tx-liquidity-ok-default', method: 'POST', path: '/api/ave-tx/liquidity',
+    body: Object.assign({ pairId: 'p' }, CREDS),
+    ave_http: { stubs: [w8Resp({ data: { txs: [liqTx, null] } })] } });
+  add({ id: 'w8-ave-tx-liquidity-type-remove', method: 'POST', path: '/api/ave-tx/liquidity',
+    body: { pairId: 'p', type: 'removeLiquidity', limit: 100 },
+    ave_http: { stubs: [w8Resp({ data: { txs: [] } })] } });
+  add({ id: 'w8-ave-tx-liquidity-type-empty', method: 'POST', path: '/api/ave-tx/liquidity',
+    body: { pairId: 'p', type: '' },
+    ave_http: { stubs: [w8Resp({ data: { txs: [] } })] } });
+  add({ id: 'w8-ave-tx-liquidity-type-bad', method: 'POST', path: '/api/ave-tx/liquidity',
+    body: { pairId: 'p', type: 'foo' }, state: {} });
+  add({ id: 'w8-ave-tx-liquidity-pairid-missing', method: 'POST', path: '/api/ave-tx/liquidity',
+    body: {}, state: {} });
+  add({ id: 'w8-ave-tx-liquidity-limit-301', method: 'POST', path: '/api/ave-tx/liquidity',
+    body: { pairId: 'p', limit: 301 }, state: {} });
+  add({ id: 'w8-ave-tx-liquidity-data-array', method: 'POST', path: '/api/ave-tx/liquidity',
+    body: { pairId: 'p' }, ave_http: { stubs: [w8Resp({ data: [liqTx] })] } });
+
+  // ── POST /api/ave-tx/address ──
+  add({ id: 'w8-ave-tx-address-ok-default', method: 'POST', path: '/api/ave-tx/address',
+    body: Object.assign({ walletAddress: ' 0xW ', chain: ' bsc ', tokenAddress: ' 0xT ' }, CREDS),
+    ave_http: { stubs: [w8Resp({ data: [addrTx, null], has_more: true, next_cursor: 'cur' })] } });
+  add({ id: 'w8-ave-tx-address-defaults-no-pagination', method: 'POST', path: '/api/ave-tx/address',
+    body: { walletAddress: 'w', chain: 'bsc', tokenAddress: 't', pageSize: 100 },
+    ave_http: { stubs: [w8Resp({ data: [] })] } });
+  add({ id: 'w8-ave-tx-address-validation-wallet', method: 'POST', path: '/api/ave-tx/address',
+    body: { chain: 'bsc', tokenAddress: 't' }, state: {} });
+  add({ id: 'w8-ave-tx-address-validation-chain', method: 'POST', path: '/api/ave-tx/address',
+    body: { walletAddress: 'w', tokenAddress: 't' }, state: {} });
+  add({ id: 'w8-ave-tx-address-validation-token', method: 'POST', path: '/api/ave-tx/address',
+    body: { walletAddress: 'w', chain: 'bsc' }, state: {} });
+  add({ id: 'w8-ave-tx-address-pagesize-101', method: 'POST', path: '/api/ave-tx/address',
+    body: { walletAddress: 'w', chain: 'bsc', tokenAddress: 't', pageSize: 101 }, state: {} });
+  add({ id: 'w8-ave-tx-address-data-object-error', method: 'POST', path: '/api/ave-tx/address',
+    body: { walletAddress: 'w', chain: 'bsc', tokenAddress: 't' },
+    ave_http: { stubs: [w8Resp({ data: {} })] } });
+  add({ id: 'w8-ave-tx-address-falsy-pagination', method: 'POST', path: '/api/ave-tx/address',
+    body: { walletAddress: 'w', chain: 'bsc', tokenAddress: 't' },
+    ave_http: { stubs: [w8Resp({ data: [], has_more: 0, next_cursor: '' })] } });
+
+  // ── POST /api/ave-token/search ──
+  add({ id: 'w8-ave-token-search-missing-keyword', method: 'POST', path: '/api/ave-token/search',
+    body: {}, state: {} });
+  add({ id: 'w8-ave-token-search-empty-keyword', method: 'POST', path: '/api/ave-token/search',
+    body: { keyword: '' }, state: {} });
+  add({ id: 'w8-ave-token-search-whitespace-keyword', method: 'POST', path: '/api/ave-token/search',
+    body: { keyword: '   ' }, state: {} });
+  add({ id: 'w8-ave-token-search-nonstring-keyword', method: 'POST', path: '/api/ave-token/search',
+    body: { keyword: 123 }, state: {} });
+  add({ id: 'w8-ave-token-search-ok-default', method: 'POST', path: '/api/ave-token/search',
+    body: Object.assign({ keyword: '  abc  ' }, CREDS),
+    ave_http: { stubs: [w8Resp({ data: [platformToken] })] } });
+  add({ id: 'w8-ave-token-search-ok-chain-limit-orderby', method: 'POST', path: '/api/ave-token/search',
+    body: { keyword: 'abc', chain: 'bsc', limit: 300, orderby: 'fdv' },
+    ave_http: { stubs: [w8Resp({ data: [] })] } });
+  add({ id: 'w8-ave-token-search-limit-301', method: 'POST', path: '/api/ave-token/search',
+    body: { keyword: 'abc', limit: 301 }, state: {} });
+  add({ id: 'w8-ave-token-search-limit-string-301', method: 'POST', path: '/api/ave-token/search',
+    body: { keyword: 'abc', limit: '301' }, state: {} });
+  add({ id: 'w8-ave-token-search-limit-100', method: 'POST', path: '/api/ave-token/search',
+    body: { keyword: 'abc', limit: 100 },
+    ave_http: { stubs: [w8Resp({ data: [] })] } });
+  add({ id: 'w8-ave-token-search-http-error', method: 'POST', path: '/api/ave-token/search',
+    body: { keyword: 'abc' }, ave_http: { stubs: [w8Resp('oops', 500)] } });
+
+  // ── POST /api/ave-token/platform ──
+  add({ id: 'w8-ave-token-platform-ok-default', method: 'POST', path: '/api/ave-token/platform',
+    body: { tag: 'fourmeme_in_new' }, env: ENV,
+    ave_http: { stubs: [w8Resp({ data: [platformToken] })] } });
+  add({ id: 'w8-ave-token-platform-tag-absent', method: 'POST', path: '/api/ave-token/platform',
+    body: {}, env: ENV, ave_http: { stubs: [w8Resp({ data: [] })] } });
+  add({ id: 'w8-ave-token-platform-limit-string-50', method: 'POST', path: '/api/ave-token/platform',
+    body: { tag: 't', limit: '50' }, env: ENV, ave_http: { stubs: [w8Resp({ data: [] })] } });
+  add({ id: 'w8-ave-token-platform-limit-100-string', method: 'POST', path: '/api/ave-token/platform',
+    body: { tag: 't', limit: '100' }, env: ENV, ave_http: { stubs: [w8Resp({ data: [] })] } });
+  add({ id: 'w8-ave-token-platform-limit-100-number', method: 'POST', path: '/api/ave-token/platform',
+    body: { tag: 't', limit: 100 }, env: ENV, ave_http: { stubs: [w8Resp({ data: [] })] } });
+  add({ id: 'w8-ave-token-platform-chain-empty', method: 'POST', path: '/api/ave-token/platform',
+    body: { tag: 't', chain: '', orderby: '' }, env: ENV, ave_http: { stubs: [w8Resp({ data: [] })] } });
+  add({ id: 'w8-ave-token-platform-http-error', method: 'POST', path: '/api/ave-token/platform',
+    body: { tag: 't' }, env: ENV, ave_http: { stubs: [w8Resp({ message: 'bad' }, 400)] } });
+
+  // ── POST /api/ave-token/detail ──
+  add({ id: 'w8-ave-token-detail-missing-tokenid', method: 'POST', path: '/api/ave-token/detail',
+    body: {}, state: {} });
+  add({ id: 'w8-ave-token-detail-empty-tokenid', method: 'POST', path: '/api/ave-token/detail',
+    body: { tokenId: '' }, state: {} });
+  add({ id: 'w8-ave-token-detail-ok-full', method: 'POST', path: '/api/ave-token/detail',
+    body: Object.assign({ tokenId: '0xaa-bsc' }, CREDS),
+    ave_http: { stubs: [w8Resp({ data: { token: detailToken, pairs: [detailPair], is_audited: '1' } })] } });
+  add({ id: 'w8-ave-token-detail-defaults', method: 'POST', path: '/api/ave-token/detail',
+    body: { tokenId: '0xaa-bsc' },
+    ave_http: { stubs: [w8Resp({ data: {} })] } });
+  add({ id: 'w8-ave-token-detail-parseint-and-bool', method: 'POST', path: '/api/ave-token/detail',
+    body: { tokenId: '0xaa-bsc' },
+    ave_http: { stubs: [w8Resp({ data: {
+      token: { decimal: '12abc', holders: '5x', launch_at: '1700000000', created_at: '12.9', tx_count_24h: '0x10', updated_at: null },
+      pairs: [{ is_fake: 1, reserve0: 0, token0_decimal: '3x', token1_decimal: '-2' }],
+      is_audited: '7abc',
+    } })] } });
+  add({ id: 'w8-ave-token-detail-string-coercions', method: 'POST', path: '/api/ave-token/detail',
+    body: { tokenId: '0xaa-bsc' },
+    ave_http: { stubs: [w8Resp({ data: {
+      token: {
+        total: 0, launch_price: null, current_price_eth: -1.5, current_price_usd: true,
+        price_change_1d: [1, 2], price_change_24h: { a: 1 }, lock_amount: '',
+        burn_amount: 0, other_amount: '0', decimal: null, name: 'Alpha', symbol: '',
+        holders: 0, risk_level: false, risk_score: 0, lock_platform: 'lp',
+        is_mintable: true, main_pair: '  x  ',
+      },
+      pairs: [],
+    } })] } });
+  add({ id: 'w8-ave-token-detail-pairs-nonarray', method: 'POST', path: '/api/ave-token/detail',
+    body: { tokenId: '0xaa-bsc' }, ave_http: { stubs: [w8Resp({ data: { pairs: {} } })] } });
+  add({ id: 'w8-ave-token-detail-null-pair', method: 'POST', path: '/api/ave-token/detail',
+    body: { tokenId: '0xaa-bsc' }, ave_http: { stubs: [w8Resp({ data: { pairs: [null] } })] } });
+
+  // ── POST /api/ave-token/prices ──
+  add({ id: 'w8-ave-token-prices-missing', method: 'POST', path: '/api/ave-token/prices',
+    body: {}, state: {} });
+  add({ id: 'w8-ave-token-prices-empty-array', method: 'POST', path: '/api/ave-token/prices',
+    body: { tokenIds: [] }, state: {} });
+  add({ id: 'w8-ave-token-prices-nonarray', method: 'POST', path: '/api/ave-token/prices',
+    body: { tokenIds: 'abc' }, state: {} });
+  add({ id: 'w8-ave-token-prices-object', method: 'POST', path: '/api/ave-token/prices',
+    body: { tokenIds: {} }, state: {} });
+  add({ id: 'w8-ave-token-prices-201', method: 'POST', path: '/api/ave-token/prices',
+    body: { tokenIds: Array.from({ length: 201 }, (_, i) => 't' + i) }, state: {} });
+  add({ id: 'w8-ave-token-prices-ok', method: 'POST', path: '/api/ave-token/prices',
+    body: Object.assign({ tokenIds: ['a-b', 'c-b'], tvlMin: 500 }, CREDS),
+    ave_http: { stubs: [w8Resp({ data: {
+      'a-b': { current_price_usd: '1.2', holders: 5, updated_at: 0, tvl: null, market_cap: '100' },
+      'c-b': { token_id: 'custom', market_cap: 100 },
+    } })] } });
+  add({ id: 'w8-ave-token-prices-data-missing', method: 'POST', path: '/api/ave-token/prices',
+    body: { tokenIds: ['a'] }, ave_http: { stubs: [w8Resp({ data: null })] } });
+  add({ id: 'w8-ave-token-prices-data-string', method: 'POST', path: '/api/ave-token/prices',
+    body: { tokenIds: ['a'] }, ave_http: { stubs: [w8Resp({ data: 'ab' })] } });
+  add({ id: 'w8-ave-token-prices-null-value', method: 'POST', path: '/api/ave-token/prices',
+    body: { tokenIds: ['a'] }, ave_http: { stubs: [w8Resp({ data: { a: null } })] } });
+  add({ id: 'w8-ave-token-prices-result-null', method: 'POST', path: '/api/ave-token/prices',
+    body: { tokenIds: ['a'] }, ave_http: { stubs: [w8Resp('null')] } });
+
+  // ── POST /api/ave-token/top-holders ──
+  add({ id: 'w8-ave-token-holders-missing-tokenid', method: 'POST', path: '/api/ave-token/top-holders',
+    body: {}, state: {} });
+  add({ id: 'w8-ave-token-holders-ok-default', method: 'POST', path: '/api/ave-token/top-holders',
+    body: Object.assign({ tokenId: '0xaa-bsc' }, CREDS),
+    ave_http: { stubs: [w8Resp({ data: [holderFull, {}] })] } });
+  add({ id: 'w8-ave-token-holders-limit-50', method: 'POST', path: '/api/ave-token/top-holders',
+    body: { tokenId: '0xaa-bsc', limit: 50 },
+    ave_http: { stubs: [w8Resp({ data: { holders: [holderFull] } })] } });
+  add({ id: 'w8-ave-token-holders-limit-101', method: 'POST', path: '/api/ave-token/top-holders',
+    body: { tokenId: '0xaa-bsc', limit: 101 }, state: {} });
+  add({ id: 'w8-ave-token-holders-empty-object', method: 'POST', path: '/api/ave-token/top-holders',
+    body: { tokenId: '0xaa-bsc' }, ave_http: { stubs: [w8Resp({ data: {} })] } });
+  add({ id: 'w8-ave-token-holders-data-string', method: 'POST', path: '/api/ave-token/top-holders',
+    body: { tokenId: '0xaa-bsc' }, ave_http: { stubs: [w8Resp({ data: 'ab' })] } });
+
+  // ── POST /api/ave-token/contract-risk ──
+  add({ id: 'w8-ave-token-risk-missing-tokenid', method: 'POST', path: '/api/ave-token/contract-risk',
+    body: {}, state: {} });
+  add({ id: 'w8-ave-token-risk-ok-mixed', method: 'POST', path: '/api/ave-token/contract-risk',
+    body: Object.assign({ tokenId: '0xaa-bsc' }, CREDS),
+    ave_http: { stubs: [w8Resp({ data: riskFull })] } });
+  add({ id: 'w8-ave-token-risk-empty-data', method: 'POST', path: '/api/ave-token/contract-risk',
+    body: { tokenId: '0xaa-bsc' }, ave_http: { stubs: [w8Resp({ data: {} })] } });
+  add({ id: 'w8-ave-token-risk-html-200', method: 'POST', path: '/api/ave-token/contract-risk',
+    body: { tokenId: '0xaa-bsc' }, ave_http: { stubs: [w8Resp('<html>')] } });
+  add({ id: 'w8-ave-token-risk-result-null', method: 'POST', path: '/api/ave-token/contract-risk',
+    body: { tokenId: '0xaa-bsc' }, ave_http: { stubs: [w8Resp('null')] } });
+
+  // ── POST /api/ave-kline/data ──
+  add({ id: 'w8-ave-kline-data-missing-tokenid', method: 'POST', path: '/api/ave-kline/data',
+    body: {}, state: {} });
+  add({ id: 'w8-ave-kline-data-ok-default', method: 'POST', path: '/api/ave-kline/data',
+    body: Object.assign({ tokenId: '0xaa-bsc' }, CREDS),
+    ave_http: { stubs: [w8Resp({ data: { points: [[1, 2, 3, 4, 5, 6]], total_count: 3, interval: 5, target_token_id: 'other' } })] } });
+  add({ id: 'w8-ave-kline-data-interval-5-limit-1000', method: 'POST', path: '/api/ave-kline/data',
+    body: { tokenId: '0xaa-bsc', interval: 5, limit: 1000 },
+    ave_http: { stubs: [w8Resp({ data: { points: [], total_count: 0, interval: 0, target_token_id: '' } })] } });
+  add({ id: 'w8-ave-kline-data-interval-string-5', method: 'POST', path: '/api/ave-kline/data',
+    body: { tokenId: '0xaa-bsc', interval: '5' }, state: {} });
+  add({ id: 'w8-ave-kline-data-interval-2', method: 'POST', path: '/api/ave-kline/data',
+    body: { tokenId: '0xaa-bsc', interval: 2 }, state: {} });
+  add({ id: 'w8-ave-kline-data-limit-1001', method: 'POST', path: '/api/ave-kline/data',
+    body: { tokenId: '0xaa-bsc', limit: 1001 }, state: {} });
+  add({ id: 'w8-ave-kline-data-whitespace-token', method: 'POST', path: '/api/ave-kline/data',
+    body: { tokenId: '   ' }, state: {} });
+
+  // ── POST /api/ave-kline/latest-price ──
+  add({ id: 'w8-ave-kline-latest-missing-tokenid', method: 'POST', path: '/api/ave-kline/latest-price',
+    body: {}, state: {} });
+  add({ id: 'w8-ave-kline-latest-ok', method: 'POST', path: '/api/ave-kline/latest-price',
+    body: Object.assign({ tokenId: '0xaa-bsc' }, CREDS),
+    ave_http: { stubs: [w8Resp({ data: { points: [[1700000000, 1, 2, 0.5, 1.5, 100]] } })] } });
+  add({ id: 'w8-ave-kline-latest-short-array', method: 'POST', path: '/api/ave-kline/latest-price',
+    body: { tokenId: '0xaa-bsc' }, ave_http: { stubs: [w8Resp({ data: { points: [[100, 1]] } })] } });
+  add({ id: 'w8-ave-kline-latest-empty-points', method: 'POST', path: '/api/ave-kline/latest-price',
+    body: { tokenId: '0xaa-bsc' }, ave_http: { stubs: [w8Resp({ data: { points: [] } })] } });
+  add({ id: 'w8-ave-kline-latest-missing-points', method: 'POST', path: '/api/ave-kline/latest-price',
+    body: { tokenId: '0xaa-bsc' }, ave_http: { stubs: [w8Resp({ data: {} })] } });
+  add({ id: 'w8-ave-kline-latest-null-point', method: 'POST', path: '/api/ave-kline/latest-price',
+    body: { tokenId: '0xaa-bsc' }, ave_http: { stubs: [w8Resp({ data: { points: [null] } })] } });
+
+  // ── POST /api/ave-wallet/pnl ──
+  add({ id: 'w8-ave-wallet-pnl-missing-wallet', method: 'POST', path: '/api/ave-wallet/pnl',
+    body: {}, state: {} });
+  add({ id: 'w8-ave-wallet-pnl-missing-chain', method: 'POST', path: '/api/ave-wallet/pnl',
+    body: { walletAddress: 'w' }, state: {} });
+  add({ id: 'w8-ave-wallet-pnl-missing-token', method: 'POST', path: '/api/ave-wallet/pnl',
+    body: { walletAddress: 'w', chain: 'bsc' }, state: {} });
+  add({ id: 'w8-ave-wallet-pnl-ok-defaults', method: 'POST', path: '/api/ave-wallet/pnl',
+    body: Object.assign({ walletAddress: ' 0xW ', chain: ' bsc ', tokenAddress: ' 0xT ' }, CREDS),
+    ave_http: { stubs: [w8Resp({ data: {} })] } });
+  add({ id: 'w8-ave-wallet-pnl-fromtime-zero-to-time-null', method: 'POST', path: '/api/ave-wallet/pnl',
+    body: { walletAddress: 'w', chain: 'bsc', tokenAddress: 't', fromTime: 0, toTime: null, pageSize: 50, lastId: 'lid' },
+    ave_http: { stubs: [w8Resp({ data: {} })] } });
+  add({ id: 'w8-ave-wallet-pnl-fromtime-null-to-time-string-zero', method: 'POST', path: '/api/ave-wallet/pnl',
+    body: { walletAddress: 'w', chain: 'bsc', tokenAddress: 't', fromTime: null, toTime: '0' },
+    ave_http: { stubs: [w8Resp({ data: {} })] } });
+  add({ id: 'w8-ave-wallet-pnl-fromtime-string-minus-one', method: 'POST', path: '/api/ave-wallet/pnl',
+    body: { walletAddress: 'w', chain: 'bsc', tokenAddress: 't', fromTime: '-1', toTime: -1 },
+    ave_http: { stubs: [w8Resp({ data: {} })] } });
+  add({ id: 'w8-ave-wallet-pnl-ok-full', method: 'POST', path: '/api/ave-wallet/pnl',
+    body: { walletAddress: 'w', chain: 'bsc', tokenAddress: 't' },
+    ave_http: { stubs: [w8Resp({ data: pnlData })] } });
+  add({ id: 'w8-ave-wallet-pnl-data-wallet-fallback', method: 'POST', path: '/api/ave-wallet/pnl',
+    body: { walletAddress: 'w', chain: 'bsc', tokenAddress: 't' },
+    ave_http: { stubs: [w8Resp({ data: { wallet_address: '0xFallback', total_purchase: 'abc', total_sold: '--' } })] } });
+  add({ id: 'w8-ave-wallet-pnl-number-wallet', method: 'POST', path: '/api/ave-wallet/pnl',
+    body: { walletAddress: 123, chain: 'bsc', tokenAddress: 't' }, state: {} });
+
+  // ── POST /api/ave-wallet/info ──
+  add({ id: 'w8-ave-wallet-info-missing-wallet', method: 'POST', path: '/api/ave-wallet/info',
+    body: {}, state: {} });
+  add({ id: 'w8-ave-wallet-info-missing-chain', method: 'POST', path: '/api/ave-wallet/info',
+    body: { walletAddress: 'w' }, state: {} });
+  add({ id: 'w8-ave-wallet-info-ok-trim-original', method: 'POST', path: '/api/ave-wallet/info',
+    body: Object.assign({ walletAddress: ' 0xW ', chain: ' bsc ' }, CREDS),
+    ave_http: { stubs: [w8Resp({ data: walletInfoData })] } });
+  add({ id: 'w8-ave-wallet-info-empty-data', method: 'POST', path: '/api/ave-wallet/info',
+    body: { walletAddress: 'w', chain: 'bsc' }, ave_http: { stubs: [w8Resp({ data: {} })] } });
+  add({ id: 'w8-ave-wallet-info-number-wallet', method: 'POST', path: '/api/ave-wallet/info',
+    body: { walletAddress: 123, chain: 'bsc' }, state: {} });
+
+  // ── POST /api/ave-wallet/tokens ──
+  add({ id: 'w8-ave-wallet-tokens-missing-wallet', method: 'POST', path: '/api/ave-wallet/tokens',
+    body: {}, state: {} });
+  add({ id: 'w8-ave-wallet-tokens-missing-chain', method: 'POST', path: '/api/ave-wallet/tokens',
+    body: { walletAddress: 'w' }, state: {} });
+  add({ id: 'w8-ave-wallet-tokens-ok-default', method: 'POST', path: '/api/ave-wallet/tokens',
+    body: Object.assign({ walletAddress: 'w', chain: 'bsc' }, CREDS),
+    ave_http: { stubs: [w8Resp({ data: [walletTokenFull, null, {}] })] } });
+  add({ id: 'w8-ave-wallet-tokens-custom', method: 'POST', path: '/api/ave-wallet/tokens',
+    body: { walletAddress: 'w', chain: 'bsc', sort: 'balance_usd', sortDir: 'asc', hideSold: true, hideSmall: true, pageSize: 50, pageNo: 2 },
+    ave_http: { stubs: [w8Resp({ data: [] })] } });
+  add({ id: 'w8-ave-wallet-tokens-data-object-error', method: 'POST', path: '/api/ave-wallet/tokens',
+    body: { walletAddress: 'w', chain: 'bsc' }, ave_http: { stubs: [w8Resp({ data: {} })] } });
+  add({ id: 'w8-ave-wallet-tokens-number-wallet', method: 'POST', path: '/api/ave-wallet/tokens',
+    body: { walletAddress: 123, chain: 'bsc' }, state: {} });
+
+  // ── POST /api/ave-wallet/smart-wallets ──
+  add({ id: 'w8-ave-wallet-smart-missing-chain', method: 'POST', path: '/api/ave-wallet/smart-wallets',
+    body: {}, state: {} });
+  add({ id: 'w8-ave-wallet-smart-ok-default', method: 'POST', path: '/api/ave-wallet/smart-wallets',
+    body: { chain: ' bsc ' }, env: ENV,
+    ave_http: { stubs: [w8Resp({ data: [smartWalletFull, null, {}] })] } });
+  add({ id: 'w8-ave-wallet-smart-custom-sort', method: 'POST', path: '/api/ave-wallet/smart-wallets',
+    body: { chain: 'bsc', sort: 'win_rate', sortDir: 'asc' },
+    ave_http: { stubs: [w8Resp({ data: [] })] } });
+  add({ id: 'w8-ave-wallet-smart-data-object-error', method: 'POST', path: '/api/ave-wallet/smart-wallets',
+    body: { chain: 'bsc' }, ave_http: { stubs: [w8Resp({ data: {} })] } });
+  add({ id: 'w8-ave-wallet-smart-number-chain', method: 'POST', path: '/api/ave-wallet/smart-wallets',
+    body: { chain: 123 }, state: {} });
+
+  // ── POST /api/wallet/query ──
+  add({ id: 'w8-ave-wallet-query-missing-wallet', method: 'POST', path: '/api/wallet/query',
+    body: {}, state: {} });
+  add({ id: 'w8-ave-wallet-query-missing-chain', method: 'POST', path: '/api/wallet/query',
+    body: { walletAddress: 'w' }, state: {} });
+  add({ id: 'w8-ave-wallet-query-ok-parallel', method: 'POST', path: '/api/wallet/query',
+    body: { walletAddress: '0xW', chain: 'bsc' }, env: ENV,
+    ave_http: { stubs: [
+      Object.assign({ match: { path: '/v2/address/walletinfo' } }, w8Resp({ data: walletInfoData })),
+      Object.assign({ match: { path: '/v2/address/walletinfo/tokens' } }, w8Resp({ data: [walletTokenFull] })),
+    ] } });
+  add({ id: 'w8-ave-wallet-query-no-env-key', method: 'POST', path: '/api/wallet/query',
+    body: { walletAddress: '0xW', chain: 'bsc' }, env: { AVE_API_KEY: null },
+    ave_http: { stubs: [
+      Object.assign({ match: { path: '/v2/address/walletinfo' } }, w8Resp({ message: 'Unauthorized' }, 401)),
+      Object.assign({ match: { path: '/v2/address/walletinfo/tokens' } }, w8Resp({ data: [] })),
+    ] } });
+  add({ id: 'w8-ave-wallet-query-info-error-both-sent', method: 'POST', path: '/api/wallet/query',
+    body: { walletAddress: '0xW', chain: 'bsc' }, env: ENV,
+    ave_http: { stubs: [
+      Object.assign({ match: { path: '/v2/address/walletinfo' } }, w8Resp({ message: 'info boom' }, 500)),
+      Object.assign({ match: { path: '/v2/address/walletinfo/tokens' } }, w8Resp({ data: [] })),
+    ] } });
+  add({ id: 'w8-ave-wallet-query-tokens-error', method: 'POST', path: '/api/wallet/query',
+    body: { walletAddress: '0xW', chain: 'bsc' }, env: ENV,
+    ave_http: { stubs: [
+      Object.assign({ match: { path: '/v2/address/walletinfo' } }, w8Resp({ data: walletInfoData })),
+      Object.assign({ match: { path: '/v2/address/walletinfo/tokens' } }, w8Resp({ message: 'tokens boom' }, 500)),
+    ] } });
+  add({ id: 'w8-ave-wallet-query-timeout', method: 'POST', path: '/api/wallet/query',
+    body: { walletAddress: '0xW', chain: 'bsc' }, env: ENV,
+    ave_http: { stubs: [
+      Object.assign({ match: { path: '/v2/address/walletinfo' } }, w8TimeoutStub()),
+      Object.assign({ match: { path: '/v2/address/walletinfo/tokens' } }, w8Resp({ data: [] })),
+    ] } });
+  add({ id: 'w8-ave-wallet-query-no-body', method: 'POST', path: '/api/wallet/query',
+    state: {} });
+  return cases;
+}
+
+// ── ave_client/*.json (client contract fixtures, stub HTTP) ────────────────
+function w8c(id, cls, method, args, stub, opts = {}) {
+  return {
+    id,
+    class: cls,
+    method,
+    config: Object.assign({ base_url: 'https://prod.ave-api.com', timeout_ms: 30000, api_key: 'k' }, opts.config || {}),
+    args: args || [],
+    stub: stub || null,
+    jsOnly: !!opts.jsOnly,
+  };
+}
+
+function buildW8ClientBaseCases() {
+  return [
+    w8c('w8c-base-headers-with-key', 'base', '_makeRequest',
+      ['get', '/v2/test', { params: { a: '1', b: 2, c: true, d: null } }],
+      w8Resp({ data: { ok: 1 } })),
+    w8c('w8c-base-headers-no-key', 'base', '_makeRequest',
+      ['get', '/v2/test', { params: { a: 1 } }],
+      w8Resp({ data: { ok: 1 } }), { config: { api_key: null } }),
+    w8c('w8c-base-headers-empty-key', 'base', '_makeRequest',
+      ['get', '/v2/test', { params: { a: 1 } }],
+      w8Resp({ data: { ok: 1 } }), { config: { api_key: '' } }),
+    w8c('w8c-base-post-json-body', 'base', '_makeRequest',
+      ['post', '/v2/test', { data: { z: 1, a: [1, 2], m: 'x' } }],
+      w8Resp({ ok: true })),
+    w8c('w8c-base-post-no-key', 'base', '_makeRequest',
+      ['post', '/v2/test', { data: { a: 1 } }],
+      w8Resp({ ok: true }), { config: { api_key: null } }),
+    w8c('w8c-base-trailing-slash-url', 'base', '_makeRequest',
+      ['get', '/v2/x', { params: { b: 2, a: 1 } }],
+      w8Resp({ data: [] }), { config: { base_url: 'https://prod.ave-api.com/', api_key: null } }),
+    w8c('w8c-base-double-slash-url', 'base', '_makeRequest',
+      ['get', '//v2//x', { params: {} }],
+      w8Resp({ data: [] }), { config: { base_url: 'https://prod.ave-api.com//', api_key: null } }),
+    w8c('w8c-base-query-special-chars', 'base', '_makeRequest',
+      ['get', '/v2/test', { params: { q: "a b:c,d[e]f$g&h=i~j*k!l(m)n'o", n: null, u2: null, arr: [1, 2], obj: { x: 1 }, f: false, zero: 0, empty: '' } }],
+      w8Resp({ data: [] }), { config: { api_key: null } }),
+    w8c('w8c-base-raw-get-method-uppercase', 'base', '_makeRequest',
+      ['GET', '/v2/upper', { params: { q: 'v' } }],
+      w8Resp({ data: [] }), { config: { api_key: null } }),
+    w8c('w8c-base-http-error-with-data-message', 'base', '_makeRequest',
+      ['get', '/v2/test', {}], w8Resp({ message: 'bad' }, 400)),
+    w8c('w8c-base-http-error-string-body', 'base', '_makeRequest',
+      ['get', '/v2/test', {}], w8Resp('oops', 500)),
+    w8c('w8c-base-http-error-number-message', 'base', '_makeRequest',
+      ['get', '/v2/test', {}], w8Resp({ message: 400 }, 422)),
+    w8c('w8c-base-http-error-empty-message', 'base', '_makeRequest',
+      ['get', '/v2/test', {}], w8Resp({ message: '' }, 403)),
+    w8c('w8c-base-http-error-array-body', 'base', '_makeRequest',
+      ['get', '/v2/test', {}], w8Resp([1, 2], 400)),
+    w8c('w8c-base-http-error-304', 'base', '_makeRequest',
+      ['get', '/v2/test', {}], w8Resp('', 304)),
+    w8c('w8c-base-transport-error-code', 'base', '_makeRequest',
+      ['get', '/v2/test', {}], w8Transport('ECONNREFUSED', 'connect ECONNREFUSED 127.0.0.1:443')),
+    w8c('w8c-base-transport-error-no-code', 'base', '_makeRequest',
+      ['get', '/v2/test', {}], w8Transport(null, 'socket hang up')),
+    w8c('w8c-base-transport-error-empty-code', 'base', '_makeRequest',
+      ['get', '/v2/test', {}], w8Transport('', 'empty code')),
+    w8c('w8c-base-timeout-30000', 'base', '_makeRequest',
+      ['get', '/v2/test', {}], w8TimeoutStub()),
+    w8c('w8c-base-timeout-custom', 'base', '_makeRequest',
+      ['get', '/v2/test', {}], w8TimeoutStub(), { config: { timeout_ms: 54321 } }),
+    w8c('w8c-base-config-error', 'base', '_makeRequest',
+      ['get', '/v2/test', {}], w8ConfigErr('bad config')),
+    w8c('w8c-base-body-error-object', 'base', '_makeRequest',
+      ['get', '/v2/test', {}], w8Resp({ error: 'quota' })),
+    w8c('w8c-base-body-error-array', 'base', '_makeRequest',
+      ['get', '/v2/test', {}], w8Resp({ error: ['a', 'b'] })),
+    w8c('w8c-base-body-error-nested-object', 'base', '_makeRequest',
+      ['get', '/v2/test', {}], w8Resp({ error: { code: 1 } })),
+    w8c('w8c-base-body-error-zero-falsy', 'base', '_makeRequest',
+      ['get', '/v2/test', {}], w8Resp({ error: 0 })),
+    w8c('w8c-base-body-error-empty-string', 'base', '_makeRequest',
+      ['get', '/v2/test', {}], w8Resp({ error: '' })),
+    w8c('w8c-base-invalid-json-string-response', 'base', '_makeRequest',
+      ['get', '/v2/test', {}], w8Resp('<html>')),
+    w8c('w8c-base-empty-response-body', 'base', '_makeRequest',
+      ['get', '/v2/test', {}], w8Resp('')),
+    w8c('w8c-base-result-empty-object', 'base', '_makeRequest',
+      ['get', '/v2/test', {}], w8Resp({})),
+    w8c('w8c-base-result-null', 'base', '_makeRequest',
+      ['get', '/v2/test', {}], w8Resp('null')),
+    w8c('w8c-base-result-number', 'base', '_makeRequest',
+      ['get', '/v2/test', {}], w8Resp('123')),
+    w8c('w8c-base-result-array', 'base', '_makeRequest',
+      ['get', '/v2/test', {}], w8Resp('[1,2]')),
+    w8c('w8c-base-no-stub', 'base', '_makeRequest',
+      ['get', '/v2/test', {}], null),
+  ];
+}
+
+function buildW8ClientTokenCases() {
+  const token = {
+    token: '0xaa', chain: 'bsc', name: 'Alpha', symbol: 'AAA', decimal: '18',
+    holders: '5', total: '1000', launch_price: '0.001', current_price_usd: '0.002',
+    market_cap: '20000', created_at: '1700000000', launch_at: '1700000001',
+    main_pair: '0xaa_fo', issue_platform: 'fourmeme', twitter: '@alpha', website: 'https://a.test',
+  };
+  const detailToken = {
+    total: '1000', launch_price: '0.001', current_price_eth: '0.0000001',
+    current_price_usd: '0.002', price_change_1d: '1.5', price_change_24h: '-2',
+    lock_amount: '10', burn_amount: '5', other_amount: '1', tx_amount_24h: '30',
+    tx_volume_u_24h: '500', locked_percent: '50', market_cap: '20000', fdv: '30000',
+    tvl: '4000', main_pair_tvl: '3500', token: '0xaa-bsc', chain: 'bsc',
+    decimal: '18', name: 'Alpha', symbol: 'AAA', holders: '123', appendix: '',
+    risk_level: '2', logo_url: 'https://logo', risk_info: '', risk_score: '1.2',
+    launch_at: '1700000000', created_at: '1699999999', tx_count_24h: '7',
+    lock_platform: 'x', is_mintable: 'false', updated_at: '1700001000', main_pair: '0xpair_fo',
+  };
+  const detailPair = {
+    reserve0: '100', reserve1: '2', token0_price_eth: '0.1', token0_price_usd: '1',
+    token1_price_eth: '0.2', token1_price_usd: '2', price_change: '1', price_change_24h: '2',
+    price_change_1h: '3', volume_u: '50', low_u: '0.5', high_u: '2', fee: '0.3',
+    total_supply: '1000000', tx_amount: '20', pair: '0xpair_fo', chain: 'bsc', amm: 'pcs',
+    token0_address: '0xaa', token0_symbol: 'AAA', token0_decimal: '18',
+    token1_address: '0xwbnb', token1_symbol: 'WBNB', token1_decimal: '18',
+    target_token: '0xaa', price_change_1d: '1.5', created_at: '1700000000',
+    tx_count: '9', updated_at: '1700001000', market_cap: '20000', fdv: '30000', is_fake: false,
+  };
+  const holderFull = {
+    holder: '0xH', remark: 'whale', balance_ratio: '5%', balance_usd: '1000',
+    main_coin_balance: '0.5', avg_purchase_price: '0.001', avg_sale_price: '0.002',
+    realized_profit: '10', unrealized_profit: '20', total_profit: '30',
+    realized_profit_ratio: '1', unrealized_profit_ratio: '2', total_profit_ratio: '3',
+    transfer_in: '5', transfer_out: '2', max_single_purchase_usd: '300',
+    max_single_sold_usd: '200', max_txn_usd: '500', total_transfer_in: '6',
+    total_transfer_out: '3', total_transfer_in_usd: '600', last_txn_time: '1700000100',
+    age: '30d', first_purchase_time: '1700000000', token_first_transfer_in_from: '0xY',
+    token_first_transfer_in_time: '1700000001', sol_first_transfer_in_from: '',
+    sol_first_transfer_in_time: null, address: '0xH', addr_alias: 'h',
+    amount_cur: '1000', cost_cur: '1', sell_amount_cur: '10', sell_volume_cur: '20',
+    buy_amount_cur: '100', buy_volume_cur: '200', buy_tx_count_cur: '3',
+    sell_tx_count_cur: '1', trade_first_at: 1700000000, trade_last_at: 1700000100,
+  };
+  const cases = [];
+  const add = (c) => cases.push(c);
+  // getPlatformTokens
+  add(w8c('w8c-token-platform-full', 'token', 'getPlatformTokens',
+    ['fourmeme_in_new', 'bsc', 50, 'tvl'], w8Resp({ data: [token, {}] })));
+  add(w8c('w8c-token-platform-defaults', 'token', 'getPlatformTokens',
+    ['tag'], w8Resp({ data: [] })));
+  add(w8c('w8c-token-platform-limit-100-number', 'token', 'getPlatformTokens',
+    ['tag', 'bsc', 100, 'created_at'], w8Resp({ data: [] })));
+  add(w8c('w8c-token-platform-limit-100-string', 'token', 'getPlatformTokens',
+    ['tag', 'bsc', '100', 'created_at'], w8Resp({ data: [] })));
+  add(w8c('w8c-token-platform-limit-null', 'token', 'getPlatformTokens',
+    ['tag', 'bsc', null, 'created_at'], w8Resp({ data: [] })));
+  add(w8c('w8c-token-platform-chain-empty', 'token', 'getPlatformTokens',
+    ['tag', '', 50, ''], w8Resp({ data: [] })));
+  add(w8c('w8c-token-platform-tag-null', 'token', 'getPlatformTokens',
+    [null, 'bsc', 100, 'created_at'], w8Resp({ data: [] })));
+  add(w8c('w8c-token-platform-extra-keys', 'token', 'getPlatformTokens',
+    ['tag'], w8Resp({ data: [{ zeta: 1, token: '0x1', twitter: '@t', alpha: 2 }] })));
+  add(w8c('w8c-token-platform-null-element', 'token', 'getPlatformTokens',
+    ['tag'], w8Resp({ data: [null] }), { jsOnly: true }));
+  add(w8c('w8c-token-platform-nonarray-data', 'token', 'getPlatformTokens',
+    ['tag'], w8Resp({ data: {} }), { jsOnly: true }));
+  add(w8c('w8c-token-platform-data-null', 'token', 'getPlatformTokens',
+    ['tag'], w8Resp({ data: null })));
+  // getTokenDetail
+  add(w8c('w8c-token-detail-full', 'token', 'getTokenDetail',
+    ['0xaa-bsc'], w8Resp({ data: { token: detailToken, pairs: [detailPair], is_audited: '12' } })));
+  add(w8c('w8c-token-detail-missing-data', 'token', 'getTokenDetail',
+    ['0xaa-bsc'], w8Resp({})));
+  add(w8c('w8c-token-detail-token-missing', 'token', 'getTokenDetail',
+    ['0xaa-bsc'], w8Resp({ data: { pairs: [] } })));
+  add(w8c('w8c-token-detail-parseint', 'token', 'getTokenDetail',
+    ['0xaa-bsc'], w8Resp({ data: {
+      token: { decimal: '12abc', holders: '5x', launch_at: '1700000000', created_at: '12.9', updated_at: null, risk_level: '-2' },
+      pairs: [{ is_fake: 1, token0_decimal: '3x', token1_decimal: '-2', created_at: '0x10', tx_count: '12abc' }],
+      is_audited: '7abc',
+    } })));
+  add(w8c('w8c-token-detail-string-coercions', 'token', 'getTokenDetail',
+    ['0xaa-bsc'], w8Resp({ data: {
+      token: {
+        total: 0, launch_price: null, current_price_eth: -1.5, current_price_usd: true,
+        price_change_1d: [1, 2], price_change_24h: { a: 1 }, lock_amount: '',
+        burn_amount: 0, other_amount: '0', decimal: null, name: 'Alpha', symbol: '',
+        holders: 0, risk_level: false, risk_score: 0, lock_platform: 'lp',
+        is_mintable: true, main_pair: '  x  ',
+      },
+      pairs: [{ reserve0: 0, is_fake: 0 }, { is_fake: 'false' }],
+    } })));
+  add(w8c('w8c-token-detail-pairs-nonarray', 'token', 'getTokenDetail',
+    ['0xaa-bsc'], w8Resp({ data: { pairs: {} } }), { jsOnly: true }));
+  add(w8c('w8c-token-detail-null-pair', 'token', 'getTokenDetail',
+    ['0xaa-bsc'], w8Resp({ data: { pairs: [null] } }), { jsOnly: true }));
+  add(w8c('w8c-token-detail-empty-tokenid', 'token', 'getTokenDetail',
+    [''], null));
+  add(w8c('w8c-token-detail-missing-tokenid', 'token', 'getTokenDetail',
+    [], null));
+  add(w8c('w8c-token-detail-number-tokenid', 'token', 'getTokenDetail',
+    [123], w8Resp({ data: {} })));
+  // getTokenPrices
+  add(w8c('w8c-token-prices-ok', 'token', 'getTokenPrices',
+    [['a-b', 'c-b'], 500, 10], w8Resp({ data: {
+      'a-b': { current_price_usd: '1.2', holders: 5, updated_at: 0, tvl: null, market_cap: '100' },
+      'c-b': { token_id: 'custom', market_cap: 100 },
+    } })));
+  add(w8c('w8c-token-prices-defaults', 'token', 'getTokenPrices',
+    [['a-b']], w8Resp({ data: { 'a-b': { holders: '3', updated_at: '1700000000' } } })));
+  add(w8c('w8c-token-prices-empty-array', 'token', 'getTokenPrices',
+    [[]], null));
+  add(w8c('w8c-token-prices-null', 'token', 'getTokenPrices',
+    [null], null));
+  add(w8c('w8c-token-prices-string', 'token', 'getTokenPrices',
+    ['abc'], w8Resp({ data: {} })));
+  add(w8c('w8c-token-prices-201', 'token', 'getTokenPrices',
+    [Array.from({ length: 201 }, (_, i) => 't' + i)], null));
+  add(w8c('w8c-token-prices-data-missing', 'token', 'getTokenPrices',
+    [['a']], w8Resp({})));
+  add(w8c('w8c-token-prices-data-string', 'token', 'getTokenPrices',
+    [['a']], w8Resp({ data: 'ab' })));
+  add(w8c('w8c-token-prices-null-value', 'token', 'getTokenPrices',
+    [['a']], w8Resp({ data: { a: null } }), { jsOnly: true }));
+  add(w8c('w8c-token-prices-result-null', 'token', 'getTokenPrices',
+    [['a']], w8Resp('null'), { jsOnly: true }));
+  // getTokenTop100Holders
+  add(w8c('w8c-token-holders-array', 'token', 'getTokenTop100Holders',
+    ['0xaa-bsc', 50], w8Resp({ data: [holderFull, {}] })));
+  add(w8c('w8c-token-holders-object-shape', 'token', 'getTokenTop100Holders',
+    ['0xaa-bsc'], w8Resp({ data: { holders: [holderFull] } })));
+  add(w8c('w8c-token-holders-data-other', 'token', 'getTokenTop100Holders',
+    ['0xaa-bsc'], w8Resp({ data: 'ab' })));
+  add(w8c('w8c-token-holders-limit-101', 'token', 'getTokenTop100Holders',
+    ['0xaa-bsc', 101], null));
+  add(w8c('w8c-token-holders-missing-tokenid', 'token', 'getTokenTop100Holders',
+    [], null));
+  add(w8c('w8c-token-holders-limit-null', 'token', 'getTokenTop100Holders',
+    ['0xaa-bsc', null], w8Resp({ data: [] })));
+  // getContractRisk
+  add(w8c('w8c-token-risk-defaults', 'token', 'getContractRisk',
+    ['x-bsc'], w8Resp({ data: {} })));
+  add(w8c('w8c-token-risk-mixed', 'token', 'getContractRisk',
+    ['x-bsc'], w8Resp({ data: {
+      ai_report: { score: 1 }, dex: [{ pair: 'p' }], chain: 'bsc', holders: '5',
+      is_honeypot: 1, total: '100', pair_holders_rank: [1], analysis_big_wallet: '2',
+      creator_percent: 0, version: 'v1', vote_support: false,
+    } })));
+  add(w8c('w8c-token-risk-html', 'token', 'getContractRisk',
+    ['x-bsc'], w8Resp('<html>')));
+  add(w8c('w8c-token-risk-missing-tokenid', 'token', 'getContractRisk',
+    [], null));
+  // searchTokens
+  add(w8c('w8c-token-search-trim', 'token', 'searchTokens',
+    ['  abc  ', 'bsc', 300, 'fdv'], w8Resp({ data: [token] })));
+  add(w8c('w8c-token-search-defaults', 'token', 'searchTokens',
+    ['abc'], w8Resp({ data: [] })));
+  add(w8c('w8c-token-search-limit-string-301', 'token', 'searchTokens',
+    ['abc', null, '301', null], null));
+  add(w8c('w8c-token-search-limit-301', 'token', 'searchTokens',
+    ['abc', null, 301, null], null));
+  add(w8c('w8c-token-search-keyword-blank', 'token', 'searchTokens',
+    ['   '], null));
+  add(w8c('w8c-token-search-keyword-nonstring', 'token', 'searchTokens',
+    [123], null));
+  add(w8c('w8c-token-search-keyword-null', 'token', 'searchTokens',
+    [null], null));
+  add(w8c('w8c-token-search-chain-falsy', 'token', 'searchTokens',
+    ['abc', '', 50, 0], w8Resp({ data: [] })));
+  add(w8c('w8c-token-search-nonarray-data', 'token', 'searchTokens',
+    ['abc'], w8Resp({ data: {} }), { jsOnly: true }));
+  add(w8c('w8c-token-search-null-element', 'token', 'searchTokens',
+    ['abc'], w8Resp({ data: [null] }), { jsOnly: true }));
+  return cases;
+}
+
+function buildW8ClientTxCases() {
+  const swapTx = {
+    tx_hash: '0xh1', tx_time: 1700000010, chain: 'bsc', pair_address: '0xpair',
+    sender_address: '0xSender', to_address: '0xRouter', from_token_address: '0xT',
+    to_token_address: '0xWBNB', from_token_symbol: 'T', to_token_symbol: 'WBNB',
+    from_token_amount: '100.5', to_token_amount: '0.2', amount_usd: '12.5',
+    block_number: '123', amm: 'pcs', wallet_address: '0xS', pair_liquidity_usd: '999.9',
+    from_token_price_usd: '0.1', to_token_price_usd: '600', from_token_reserve: '1000',
+    to_token_reserve: '2',
+  };
+  const swapTxWeird = {
+    tx_hash: null, tx_time: '', chain: 0, pair_address: '', sender_address: null,
+    amount_usd: 'abc', block_number: '--', from_token_amount: null, to_token_amount: '0',
+    from_token_price_usd: true, to_token_price_usd: null,
+  };
+  const liqTx = {
+    transaction: '0xh', tx_time: 0, time: 1700000005, chain: 'bsc', pair_id: '',
+    pair: '0xpair', type: '', wallet_address: '', from_address: '0xFrom',
+    amount0: 0, token0_amount: '12.5', amount1: '3', amount_usd: 0, usd_value: '7.5',
+    block_number: '55', amm: 'pcs', sender: '0xS',
+  };
+  const addrTx = {
+    tx_id: '0xat', time: '1700000000', chain: 'bsc', from_address: '0xF',
+    to_address: '0xT', token_address: '0xTok', token_symbol: 'T', amount: '12.5',
+    usd_value: '3.2', block_number: '99', type: '', gas_used: '21000', gas_price: '3',
+  };
+  const cases = [];
+  const add = (c) => cases.push(c);
+  // getSwapTransactions
+  add(w8c('w8c-tx-swap-full', 'tx', 'getSwapTransactions',
+    ['0xpair_fo-bsc', 300, 1700000000, 1700000180, 'desc'],
+    w8Resp({ data: { txs: [swapTx, swapTxWeird, null] } })));
+  add(w8c('w8c-tx-swap-defaults', 'tx', 'getSwapTransactions',
+    ['p'], w8Resp({ data: { txs: [] } })));
+  add(w8c('w8c-tx-swap-limit-100-empty-from-zero-to', 'tx', 'getSwapTransactions',
+    ['p', 100, '', '0', null], w8Resp({ data: { txs: [] } })));
+  add(w8c('w8c-tx-swap-limit-null-empty-sort', 'tx', 'getSwapTransactions',
+    ['p', null, null, null, ''], w8Resp({ data: { txs: [] } })));
+  add(w8c('w8c-tx-swap-limit-string-100', 'tx', 'getSwapTransactions',
+    ['p', '100', 1, null, 'asc'], w8Resp({ data: { txs: [] } })));
+  add(w8c('w8c-tx-swap-validation-empty-pair', 'tx', 'getSwapTransactions',
+    [''], null));
+  add(w8c('w8c-tx-swap-validation-whitespace-pair', 'tx', 'getSwapTransactions',
+    ['   '], null));
+  add(w8c('w8c-tx-swap-validation-nonstring-pair', 'tx', 'getSwapTransactions',
+    [123], null));
+  add(w8c('w8c-tx-swap-limit-301', 'tx', 'getSwapTransactions',
+    ['p', 301], null));
+  add(w8c('w8c-tx-swap-sort-bad', 'tx', 'getSwapTransactions',
+    ['p', 10, null, null, 'up'], null));
+  add(w8c('w8c-tx-swap-result-null', 'tx', 'getSwapTransactions',
+    ['p'], w8Resp('null')));
+  add(w8c('w8c-tx-swap-data-null', 'tx', 'getSwapTransactions',
+    ['p'], w8Resp({ data: null })));
+  add(w8c('w8c-tx-swap-data-txs-nonarray', 'tx', 'getSwapTransactions',
+    ['p'], w8Resp({ data: { txs: {} } })));
+  add(w8c('w8c-tx-swap-data-object', 'tx', 'getSwapTransactions',
+    ['p'], w8Resp({ data: { foo: 1 } })));
+  add(w8c('w8c-tx-swap-data-array', 'tx', 'getSwapTransactions',
+    ['p'], w8Resp({ data: [swapTx] })));
+  // getLiquidityTransactions
+  add(w8c('w8c-tx-liquidity-full', 'tx', 'getLiquidityTransactions',
+    ['pair_fo-bsc', 200, 0, null, 'desc', 'removeLiquidity'],
+    w8Resp({ data: { txs: [liqTx, null] } })));
+  add(w8c('w8c-tx-liquidity-defaults', 'tx', 'getLiquidityTransactions',
+    ['p'], w8Resp({ data: { txs: [] } })));
+  add(w8c('w8c-tx-liquidity-type-empty', 'tx', 'getLiquidityTransactions',
+    ['p', 10, null, null, 'asc', ''], w8Resp({ data: { txs: [] } })));
+  add(w8c('w8c-tx-liquidity-type-null', 'tx', 'getLiquidityTransactions',
+    ['p', 10, null, null, 'asc', null], w8Resp({ data: { txs: [] } })));
+  add(w8c('w8c-tx-liquidity-type-invalid', 'tx', 'getLiquidityTransactions',
+    ['p', 10, null, null, 'asc', 'bad'], null));
+  add(w8c('w8c-tx-liquidity-limit-301', 'tx', 'getLiquidityTransactions',
+    ['p', 301], null));
+  add(w8c('w8c-tx-liquidity-sort-bad', 'tx', 'getLiquidityTransactions',
+    ['p', 10, null, null, 'up'], null));
+  add(w8c('w8c-tx-liquidity-pairid-bad', 'tx', 'getLiquidityTransactions',
+    [''], null));
+  add(w8c('w8c-tx-liquidity-data-array', 'tx', 'getLiquidityTransactions',
+    ['p'], w8Resp({ data: [liqTx] })));
+  // getAddressTransactions
+  add(w8c('w8c-tx-address-full', 'tx', 'getAddressTransactions',
+    [' 0xW ', ' bsc ', ' 0xT ', 0, 0, 50, 'lid'],
+    w8Resp({ data: [addrTx, null], has_more: true, next_cursor: 'c' })));
+  add(w8c('w8c-tx-address-defaults', 'tx', 'getAddressTransactions',
+    ['w', 'bsc', 't'], w8Resp({ data: [] })));
+  add(w8c('w8c-tx-address-truthy-filters', 'tx', 'getAddressTransactions',
+    ['w', 'bsc', 't', '1', '2', 100, 'lid'], w8Resp({ data: [] })));
+  add(w8c('w8c-tx-address-has-more-falsy', 'tx', 'getAddressTransactions',
+    ['w', 'bsc', 't'], w8Resp({ data: [], has_more: 0, next_cursor: '' })));
+  add(w8c('w8c-tx-address-validation-wallet', 'tx', 'getAddressTransactions',
+    ['', 'bsc', 't'], null));
+  add(w8c('w8c-tx-address-validation-chain', 'tx', 'getAddressTransactions',
+    ['w', '  ', 't'], null));
+  add(w8c('w8c-tx-address-validation-token', 'tx', 'getAddressTransactions',
+    ['w', 'bsc', 123], null));
+  add(w8c('w8c-tx-address-pagesize-101', 'tx', 'getAddressTransactions',
+    ['w', 'bsc', 't', null, null, 101], null));
+  add(w8c('w8c-tx-address-data-object', 'tx', 'getAddressTransactions',
+    ['w', 'bsc', 't'], w8Resp({ data: {} }), { jsOnly: true }));
+  add(w8c('w8c-tx-address-data-string', 'tx', 'getAddressTransactions',
+    ['w', 'bsc', 't'], w8Resp({ data: 'ab' })));
+  add(w8c('w8c-tx-address-missing-args', 'tx', 'getAddressTransactions',
+    [], null));
+  return cases;
+}
+
+function buildW8ClientKlineCases() {
+  const cases = [];
+  const add = (c) => cases.push(c);
+  add(w8c('w8c-kline-data-ok', 'kline', 'getKlineDataByToken',
+    ['0xaa-bsc', 5, 1000], w8Resp({ data: { points: [[1, 2, 3, 4, 5, 6]], total_count: 3, interval: 5, target_token_id: 'other' } })));
+  add(w8c('w8c-kline-data-defaults', 'kline', 'getKlineDataByToken',
+    ['0xaa-bsc'], w8Resp({ data: {} })));
+  add(w8c('w8c-kline-data-interval-1', 'kline', 'getKlineDataByToken',
+    ['0xaa-bsc', 1], w8Resp({ data: { total_count: 0, interval: 0, target_token_id: '' } })));
+  add(w8c('w8c-kline-data-interval-15', 'kline', 'getKlineDataByToken',
+    ['0xaa-bsc', 15, 100], w8Resp({ data: {} })));
+  add(w8c('w8c-kline-data-interval-30', 'kline', 'getKlineDataByToken',
+    ['0xaa-bsc', 30, 100], w8Resp({ data: {} })));
+  add(w8c('w8c-kline-data-interval-60', 'kline', 'getKlineDataByToken',
+    ['0xaa-bsc', 60, 100], w8Resp({ data: {} })));
+  add(w8c('w8c-kline-data-interval-0', 'kline', 'getKlineDataByToken',
+    ['0xaa-bsc', 0], null));
+  add(w8c('w8c-kline-data-interval-61', 'kline', 'getKlineDataByToken',
+    ['0xaa-bsc', 61], null));
+  add(w8c('w8c-kline-data-interval-string-5', 'kline', 'getKlineDataByToken',
+    ['0xaa-bsc', '5'], null));
+  add(w8c('w8c-kline-data-interval-2', 'kline', 'getKlineDataByToken',
+    ['0xaa-bsc', 2], null));
+  add(w8c('w8c-kline-data-interval-null', 'kline', 'getKlineDataByToken',
+    ['0xaa-bsc', null], null));
+  add(w8c('w8c-kline-data-limit-1001', 'kline', 'getKlineDataByToken',
+    ['0xaa-bsc', 1, 1001], null));
+  add(w8c('w8c-kline-data-limit-string-1001', 'kline', 'getKlineDataByToken',
+    ['0xaa-bsc', 1, '1001'], null));
+  add(w8c('w8c-kline-data-tokenid-empty', 'kline', 'getKlineDataByToken',
+    [''], null));
+  add(w8c('w8c-kline-data-tokenid-whitespace', 'kline', 'getKlineDataByToken',
+    ['   '], null));
+  add(w8c('w8c-kline-data-tokenid-number', 'kline', 'getKlineDataByToken',
+    [123], null));
+  add(w8c('w8c-kline-data-result-null', 'kline', 'getKlineDataByToken',
+    ['0xaa-bsc'], w8Resp('null'), { jsOnly: true }));
+  add(w8c('w8c-kline-latest-ok', 'kline', 'getLatestPriceByToken',
+    ['0xaa-bsc'], w8Resp({ data: { points: [[1700000000, 1, 2, 0.5, 1.5, 100]] } })));
+  add(w8c('w8c-kline-latest-short-array', 'kline', 'getLatestPriceByToken',
+    ['0xaa-bsc'], w8Resp({ data: { points: [[100, 1]] } })));
+  add(w8c('w8c-kline-latest-empty', 'kline', 'getLatestPriceByToken',
+    ['0xaa-bsc'], w8Resp({ data: { points: [] } })));
+  add(w8c('w8c-kline-latest-missing', 'kline', 'getLatestPriceByToken',
+    ['0xaa-bsc'], w8Resp({ data: {} })));
+  add(w8c('w8c-kline-latest-null-point', 'kline', 'getLatestPriceByToken',
+    ['0xaa-bsc'], w8Resp({ data: { points: [null] } }), { jsOnly: true }));
+  add(w8c('w8c-kline-latest-string-points', 'kline', 'getLatestPriceByToken',
+    ['0xaa-bsc'], w8Resp({ data: { points: 'ab' } })));
+  add(w8c('w8c-kline-latest-tokenid-empty', 'kline', 'getLatestPriceByToken',
+    [''], null));
+  add(w8c('w8c-kline-latest-tokenid-number', 'kline', 'getLatestPriceByToken',
+    [123], null));
+  return cases;
+}
+
+function buildW8ClientWalletCases() {
+  const pnlData = {
+    account_address: '0xAcc', token_address: '0xTokAcc',
+    total_purchased_usd: '100.5', total_purchase_amount: '50', total_purchase: '3',
+    average_purchase_price_usd: '2.01', max_single_purchase_usd: '60',
+    total_sold_usd: '80.25', total_sold_amount: '40', total_sold: '2',
+    average_sold_price_usd: '2.0', max_single_sold_usd: '50',
+    first_purchase_time: '2026-12-01T00:00:00Z', first_sold_time: '',
+    last_purchase_time: '2026-12-02T00:00:00Z', last_sold_time: null, profit_realized: '12.5',
+  };
+  const walletInfoData = {
+    total_balance: '123.45', total_win_ratio: '0.6', total_profit: '50', total_profit_ratio: '0.4',
+    main_token_price: '600', main_token_symbol: 'BNB', total_purchase: '10', total_sold: '4',
+    wallet_age: '30', wallet_chain_info: [{ chain: 'bsc', balance: '1' }],
+  };
+  const walletTokenFull = {
+    token: '0xaa', chain: 'bsc', logo_url: 'https://logo', symbol: 'AAA', risk_level: '2',
+    risk_score: '5', last_txn_time: '1700000100', total_profit: '12.5', total_profit_ratio: '0.5',
+    unrealized_profit: '3', realized_profit: '9.5', balance_amount: '100', balance_usd: '20',
+    total_purchase_usd: '10', average_purchase_price_usd: '0.1', total_sold_usd: '5',
+    average_sold_price_usd: '0.2', total_transfer_in_amount: '1', total_transfer_out_amount: '2',
+    total_purchase: '3', total_sold: '1', main_token_price: '600', main_token_symbol: 'BNB',
+    current_price_usd: '0.2',
+  };
+  const smartWalletFull = {
+    wallet_address: '0xSW', tag: 'smart', extra_info: { a: 1 }, tag_items: ['x'],
+    chain: 'bsc', total_trades: '20', buy_trades: 10, sell_trades: 10,
+    token_profit_rate: '0.5', total_profit: '100.5', total_profit_rate: '0.7',
+    total_volume: '1000', total_purchase: '600', total_sold: '400',
+    profit_above_900_percent_num: '2', profit_300_500_percent_num: 1,
+    profit_500_900_percent_num: 0, profit_300_900_percent_num: 0,
+    profit_100_300_percent_num: 3, profit_10_100_percent_num: 4,
+    profit_neg10_10_percent_num: 0, profit_neg50_neg10_percent_num: 0,
+    profit_neg100_neg50_percent_num: 0, last_trade_time: '1700000200', remark: 'r',
+  };
+  const cases = [];
+  const add = (c) => cases.push(c);
+  // getWalletPnL
+  add(w8c('w8c-wallet-pnl-full', 'wallet', 'getWalletPnL',
+    [' 0xW ', ' bsc ', ' 0xT ', 0, null, 50, 'lid'], w8Resp({ data: pnlData })));
+  add(w8c('w8c-wallet-pnl-defaults', 'wallet', 'getWalletPnL',
+    ['w', 'bsc', 't'], w8Resp({ data: {} })));
+  add(w8c('w8c-wallet-pnl-minus-one-null-lastid', 'wallet', 'getWalletPnL',
+    ['w', 'bsc', 't', -1, null, 100, null], w8Resp({ data: {} })));
+  add(w8c('w8c-wallet-pnl-string-minus-one', 'wallet', 'getWalletPnL',
+    ['w', 'bsc', 't', '-1', '0'], w8Resp({ data: {} })));
+  add(w8c('w8c-wallet-pnl-empty-lastid', 'wallet', 'getWalletPnL',
+    ['w', 'bsc', 't', -1, -1, 100, ''], w8Resp({ data: {} })));
+  add(w8c('w8c-wallet-pnl-weird-data', 'wallet', 'getWalletPnL',
+    ['w', 'bsc', 't'], w8Resp({ data: {
+      wallet_address: '0xFallback', total_purchase: 'abc', total_sold: '--',
+      total_purchased_usd: 'abc', profit_realized: '12', max_single_sold_usd: 0,
+    } })));
+  add(w8c('w8c-wallet-pnl-validation-wallet-empty', 'wallet', 'getWalletPnL',
+    ['', 'bsc', 't'], null));
+  add(w8c('w8c-wallet-pnl-validation-wallet-whitespace', 'wallet', 'getWalletPnL',
+    ['  ', 'bsc', 't'], null));
+  add(w8c('w8c-wallet-pnl-validation-wallet-nonstring', 'wallet', 'getWalletPnL',
+    [123, 'bsc', 't'], null));
+  add(w8c('w8c-wallet-pnl-validation-chain', 'wallet', 'getWalletPnL',
+    ['w', '', 't'], null));
+  add(w8c('w8c-wallet-pnl-validation-token', 'wallet', 'getWalletPnL',
+    ['w', 'bsc', null], null));
+  add(w8c('w8c-wallet-pnl-result-null', 'wallet', 'getWalletPnL',
+    ['w', 'bsc', 't'], w8Resp('null'), { jsOnly: true }));
+  // getWalletInfo
+  add(w8c('w8c-wallet-info-full', 'wallet', 'getWalletInfo',
+    [' 0xW ', ' bsc '], w8Resp({ data: walletInfoData })));
+  add(w8c('w8c-wallet-info-defaults', 'wallet', 'getWalletInfo',
+    ['w', 'bsc'], w8Resp({ data: {} })));
+  add(w8c('w8c-wallet-info-validation-wallet', 'wallet', 'getWalletInfo',
+    ['', 'bsc'], null));
+  add(w8c('w8c-wallet-info-validation-wallet-nonstring', 'wallet', 'getWalletInfo',
+    [123, 'bsc'], null));
+  add(w8c('w8c-wallet-info-validation-chain', 'wallet', 'getWalletInfo',
+    ['w', '  '], null));
+  add(w8c('w8c-wallet-info-validation-chain-nonstring', 'wallet', 'getWalletInfo',
+    ['w', 123], null));
+  add(w8c('w8c-wallet-info-result-null', 'wallet', 'getWalletInfo',
+    ['w', 'bsc'], w8Resp('null'), { jsOnly: true }));
+  // getWalletTokens
+  add(w8c('w8c-wallet-tokens-full', 'wallet', 'getWalletTokens',
+    ['w', 'bsc'], w8Resp({ data: [walletTokenFull, null, {}] })));
+  add(w8c('w8c-wallet-tokens-custom', 'wallet', 'getWalletTokens',
+    ['w', 'bsc', 'balance_usd', 'asc', true, true, 50, 2], w8Resp({ data: [] })));
+  add(w8c('w8c-wallet-tokens-null-defaults', 'wallet', 'getWalletTokens',
+    ['w', 'bsc', null, null, null, null, null, null], w8Resp({ data: [] })));
+  add(w8c('w8c-wallet-tokens-validation-wallet', 'wallet', 'getWalletTokens',
+    ['', 'bsc'], null));
+  add(w8c('w8c-wallet-tokens-validation-wallet-nonstring', 'wallet', 'getWalletTokens',
+    [false, 'bsc'], null));
+  add(w8c('w8c-wallet-tokens-validation-chain', 'wallet', 'getWalletTokens',
+    ['w', ''], null));
+  add(w8c('w8c-wallet-tokens-validation-chain-nonstring', 'wallet', 'getWalletTokens',
+    ['w', 1], null));
+  add(w8c('w8c-wallet-tokens-data-object', 'wallet', 'getWalletTokens',
+    ['w', 'bsc'], w8Resp({ data: {} }), { jsOnly: true }));
+  add(w8c('w8c-wallet-tokens-data-string', 'wallet', 'getWalletTokens',
+    ['w', 'bsc'], w8Resp({ data: 'ab' })));
+  add(w8c('w8c-wallet-tokens-result-null', 'wallet', 'getWalletTokens',
+    ['w', 'bsc'], w8Resp('null'), { jsOnly: true }));
+  // getSmartWallets
+  add(w8c('w8c-wallet-smart-full', 'wallet', 'getSmartWallets',
+    [' bsc ', 'total_profit', 'desc'], w8Resp({ data: [smartWalletFull, null, {}] })));
+  add(w8c('w8c-wallet-smart-defaults', 'wallet', 'getSmartWallets',
+    ['bsc'], w8Resp({ data: [] })));
+  add(w8c('w8c-wallet-smart-custom', 'wallet', 'getSmartWallets',
+    ['bsc', 'win_rate', 'asc'], w8Resp({ data: [] })));
+  add(w8c('w8c-wallet-smart-validation-chain-empty', 'wallet', 'getSmartWallets',
+    [''], null));
+  add(w8c('w8c-wallet-smart-validation-chain-whitespace', 'wallet', 'getSmartWallets',
+    ['  '], null));
+  add(w8c('w8c-wallet-smart-validation-chain-nonstring', 'wallet', 'getSmartWallets',
+    [123], null));
+  add(w8c('w8c-wallet-smart-data-object', 'wallet', 'getSmartWallets',
+    ['bsc'], w8Resp({ data: {} }), { jsOnly: true }));
+  add(w8c('w8c-wallet-smart-result-null', 'wallet', 'getSmartWallets',
+    ['bsc'], w8Resp('null'), { jsOnly: true }));
+  return cases;
+}
+
+// ── wallet_analysis_service.json (service scenarios) ───────────────────────
+const W8_TOKD = '0x' + 'd'.repeat(40);
+const W8_KEY_ENV = { AVE_API_KEY: 'w8-ave-key' };
+const W8_KEY_NULL = { AVE_API_KEY: null };
+
+function w8sDetail(launchAt, mainPair, pairs) {
+  return w8Resp({ data: { token: { launch_at: launchAt === undefined ? 0 : launchAt, main_pair: mainPair || '' }, pairs: pairs || [] } });
+}
+function w8sSwap(txs) {
+  return w8Resp({ data: { txs } });
+}
+function w8sMatched(path, stub) {
+  return Object.assign({ match: { path } }, stub);
+}
+
+function buildW8ServiceCases() {
+  const cases = [];
+  const add = (c) => cases.push(c);
+  const base = (id, kind, input, extra = {}) => Object.assign({ id, kind, input, env: W8_KEY_NULL }, extra);
+
+  // labels (5 rules + config overrides + edge/error cases)
+  add(base('w8s-label-empty-categories', 'label', { categories: {} }));
+  add(base('w8s-label-zero-counts', 'label', { categories: { fake_pump: 0, no_user: 0, low_quality: 0, mid_quality: 0, high_quality: 0 } }));
+  add(base('w8s-label-no-fake', 'label', { categories: { no_user: 5, low_quality: 2, high_quality: 1 } }));
+  add(base('w8s-label-pure-ratio-08', 'label', { categories: { fake_pump: 4, no_user: 1 } }));
+  add(base('w8s-label-heavy-mixed', 'label', { categories: { fake_pump: 3, no_user: 1 } }));
+  add(base('w8s-label-heavy-mixed-high-quality', 'label', { categories: { fake_pump: 3, low_quality: 1, mid_quality: 1 } }));
+  add(base('w8s-label-light-mixed', 'label', { categories: { fake_pump: 2, no_user: 3 } }));
+  add(base('w8s-label-single-attempt', 'label', { categories: { fake_pump: 1, no_user: 9 } }));
+  add(base('w8s-label-override-pure-threshold', 'label', { categories: { fake_pump: 1, no_user: 1 }, config: { pureFakePumpThreshold: 0.5 } }));
+  add(base('w8s-label-override-min-count', 'label', { categories: { fake_pump: 2, no_user: 3 }, config: { minFakePumpCount: 2, mixedFakePumpThreshold: 0.3 } }));
+  add(base('w8s-label-override-single-threshold', 'label', { categories: { fake_pump: 2, no_user: 3 }, config: { minFakePumpCount: 4, singleAttemptThreshold: 2 } }));
+  add(base('w8s-label-config-null', 'label', { categories: { fake_pump: 1, no_user: 9 }, config: null }));
+  add(base('w8s-label-config-string-threshold', 'label', { categories: { fake_pump: 1, no_user: 1 }, config: { pureFakePumpThreshold: '0.5' } }));
+  add(base('w8s-label-null-categories', 'label', { categories: null }));
+  add(base('w8s-label-missing-categories', 'label', {}));
+  add(base('w8s-label-string-counts-add', 'label', { categories: { fake_pump: '2', no_user: '3' } }));
+  add(base('w8s-label-nan-ratio', 'label', { categories: { fake_pump: '0', no_user: 0 } }));
+
+  // syncToWallets modes + final state + errors
+  const syncProfiles = [
+    w8Profile({ wallet_address: W8_WA, label: 'pump_group', label_reason: 'r1' }),
+    w8Profile({ id: 'p2', wallet_address: W8_WB, label: 'good_holder', label_reason: 'r2' }),
+  ];
+  add(base('w8s-sync-default-upsert', 'sync', {},
+    { state: { wallet_profiles: syncProfiles, wallets: [w8Wallet({ id: 'w1', address: W8_WA })] } }));
+  add(base('w8s-sync-insert-skip-existing', 'sync', { mode: 'insert' },
+    { state: { wallet_profiles: syncProfiles, wallets: [w8Wallet({ id: 'w1', address: W8_WA })] } }));
+  add(base('w8s-sync-insert-error-no-count', 'sync', { mode: 'insert' },
+    { state: { wallet_profiles: [syncProfiles[1]], wallets: [] }, errors: { 'wallets.insert': { message: 'ins boom' } } }));
+  add(base('w8s-sync-update-no-rows-updated', 'sync', { mode: 'update' },
+    { state: { wallet_profiles: syncProfiles, wallets: [] } }));
+  add(base('w8s-sync-update-error-sequence', 'sync', { mode: 'update' },
+    { state: { wallet_profiles: syncProfiles, wallets: [w8Wallet({ id: 'w1', address: W8_WA }), w8Wallet({ id: 'w2', address: W8_WB })] },
+      errors: { 'wallets.update': [null, { message: 'upd boom' }] } }));
+  add(base('w8s-sync-unknown-mode-upsert', 'sync', { mode: 'weird' },
+    { state: { wallet_profiles: [syncProfiles[1]], wallets: [] } }));
+  add(base('w8s-sync-null-mode-upsert', 'sync', { mode: null },
+    { state: { wallet_profiles: [syncProfiles[1]], wallets: [] } }));
+  add(base('w8s-sync-upsert-update-error-still-counts', 'sync', { mode: 'upsert' },
+    { state: { wallet_profiles: [syncProfiles[0]], wallets: [w8Wallet({ id: 'w1', address: W8_WA })] },
+      errors: { 'wallets.update': { message: 'upd boom' } } }));
+  add(base('w8s-sync-upsert-insert-error-still-counts', 'sync', { mode: 'upsert' },
+    { state: { wallet_profiles: [syncProfiles[1]], wallets: [] }, errors: { 'wallets.insert': { message: 'ins boom' } } }));
+  add(base('w8s-sync-select-error', 'sync', { mode: 'upsert' },
+    { state: {}, errors: { 'wallet_profiles.select': { message: 'sync sel boom' } } }));
+
+  // getAnnotatedTokens pagination/delays/errors
+  const exps11 = [];
+  for (let i = 1; i <= 11; i++) {
+    exps11.push(w8Exp({
+      id: 'exp-w8-batch-' + i,
+      experiment_name: 'Batch ' + i,
+      created_at: `2026-12-${String(32 - i).padStart(2, '0')}T00:00:00.000Z`,
+    }));
+  }
+  add(base('w8s-annotated-all-batch-delays', 'annotated', { experimentId: null }, {
+    state: {
+      experiments: exps11,
+      experiment_tokens: [
+        w8ExpTok({ experiment_id: 'exp-w8-batch-1', token_address: W8_TOKA }),
+        w8ExpTok({ experiment_id: 'exp-w8-batch-11', token_address: W8_TOKB, token_symbol: 'BBB' }),
+      ],
+    },
+  }));
+  add(base('w8s-annotated-single-experiment-no-delay', 'annotated', { experimentId: W8_EXP1 }, {
+    state: {
+      experiments: [w8Exp()],
+      experiment_tokens: [
+        w8ExpTok({ token_address: W8_TOKA }),
+        w8ExpTok({ token_address: W8_TOKA, human_judges: { category: 'low_quality' } }),
+        w8ExpTok({ token_address: W8_TOKC, token_symbol: null, blockchain: null, human_judges: { category: 'no_user', note: 'n' } }),
+        w8ExpTok({ token_address: W8_TOKB, human_judges: { category: '' } }),
+      ],
+    },
+  }));
+  add(base('w8s-annotated-experiments-error', 'annotated', { experimentId: null }, {
+    state: {}, errors: { 'experiments.select': { message: 'batch exp boom' } },
+  }));
+  add(base('w8s-annotated-57014-partial', 'annotated', { experimentId: null }, {
+    state: { experiments: [w8Exp()] },
+    responses: { 'experiment_tokens.select': { synthetic: { page_sizes: [100], row: w8ExpTok(), count: 100 } } },
+    errors: { 'experiment_tokens.select': [null, { code: '57014', message: 'timeout' }] },
+  }));
+  add(base('w8s-annotated-token-error-swallowed', 'annotated', { experimentId: null }, {
+    state: { experiments: [w8Exp()], experiment_tokens: [w8ExpTok()] },
+    errors: { 'experiment_tokens.select': { message: 'tok err' } },
+  }));
+  add(base('w8s-annotated-token-pagination-synthetic', 'annotated', { experimentId: null }, {
+    state: { experiments: [w8Exp()] },
+    responses: { 'experiment_tokens.select': { synthetic: { page_sizes: [100, 1], row: w8ExpTok() } } },
+  }));
+  add(base('w8s-annotated-empty-experiments', 'annotated', { experimentId: null }, { state: {} }));
+
+  // getAvailableExperiments
+  add(base('w8s-experiments-ok', 'experiments', {}, {
+    state: {
+      experiments: [
+        w8Exp({ created_at: '2026-12-21T00:00:00.000Z' }),
+        w8Exp({ id: W8_EXP2, experiment_name: 'Exp Two', created_at: '2026-12-20T00:00:00.000Z' }),
+      ],
+      experiment_tokens: [w8ExpTok(), w8ExpTok({ experiment_id: W8_EXP2, token_address: W8_TOKB })],
+    },
+    errors: { 'experiment_tokens.count_head': [null, { message: 'cnt boom' }] },
+  }));
+
+  // getEarlyTraders
+  const tok = '0xtok';
+  add(base('w8s-early-no-key', 'early_traders', { token_address: tok }, { state: {}, env: W8_KEY_NULL, stubs: [] }));
+  add(base('w8s-early-missing-launch-at', 'early_traders', { token_address: tok }, {
+    state: {}, env: W8_KEY_ENV,
+    stubs: [w8sMatched('/v2/tokens/0xtok-bsc', w8sDetail(0))],
+  }));
+  add(base('w8s-early-platform-db-fourmeme', 'early_traders', { token_address: tok }, {
+    state: { experiment_tokens: [{ token_address: tok, chain: 'bsc', platform: 'fourmeme' }] },
+    env: W8_KEY_ENV,
+    stubs: [
+      w8sMatched('/v2/tokens/0xtok-bsc', w8sDetail(1700000000, 'ignored_pair')),
+      w8sMatched('/v2/txs/swap/0xtok_fo-bsc', w8sSwap([
+        { sender_address: '0xABC' }, { wallet_address: '0xDEF' },
+        { sender_address: '0xAbC' }, { sender_address: '', wallet_address: '0xDDD' },
+      ])),
+    ],
+  }));
+  add(base('w8s-early-platform-db-error-mainpair-flap', 'early_traders', { token_address: tok }, {
+    state: { experiment_tokens: [{ token_address: tok, chain: 'bsc', platform: 'fourmeme' }] },
+    errors: { 'experiment_tokens.select': { message: 'platform db boom' } },
+    env: W8_KEY_ENV,
+    stubs: [
+      w8sMatched('/v2/tokens/0xtok-bsc', w8sDetail(1700000000, '0xpair_iportal')),
+      w8sMatched('/v2/txs/swap/0xtok_iportal-bsc', w8sSwap([{ sender_address: '0xF1' }])),
+    ],
+  }));
+  add(base('w8s-early-mainpair-fo-no-db', 'early_traders', { token_address: tok }, {
+    state: {}, env: W8_KEY_ENV,
+    stubs: [
+      w8sMatched('/v2/tokens/0xtok-bsc', w8sDetail(1700000000, '0xpair_fo')),
+      w8sMatched('/v2/txs/swap/0xtok_fo-bsc', w8sSwap([{ sender_address: '0xF2' }])),
+    ],
+  }));
+  add(base('w8s-early-pairs-fallback-iportal', 'early_traders', { token_address: tok }, {
+    state: {}, env: W8_KEY_ENV,
+    stubs: [
+      w8sMatched('/v2/tokens/0xtok-bsc', w8sDetail(1700000000, '', [{ pair: '0xpair_iportal' }])),
+      w8sMatched('/v2/txs/swap/0xtok_iportal-bsc', w8sSwap([{ sender_address: '0xF3' }])),
+    ],
+  }));
+  add(base('w8s-early-default-fourmeme-weird-mainpair', 'early_traders', { token_address: tok }, {
+    state: {}, env: W8_KEY_ENV,
+    stubs: [
+      w8sMatched('/v2/tokens/0xtok-bsc', w8sDetail(1700000000, 'custompair')),
+      w8sMatched('/v2/txs/swap/0xtok_fo-bsc', w8sSwap([{ sender_address: '0xF4' }])),
+    ],
+  }));
+  add(base('w8s-early-nonfourmeme-mainpair', 'early_traders', { token_address: tok }, {
+    state: { experiment_tokens: [{ token_address: tok, chain: 'bsc', platform: 'gang' }] },
+    env: W8_KEY_ENV,
+    stubs: [
+      w8sMatched('/v2/tokens/0xtok-bsc', w8sDetail(1700000000, '0xcustom')),
+      w8sMatched('/v2/txs/swap/0xcustom-bsc', w8sSwap([{ sender_address: '0xF5' }])),
+    ],
+  }));
+  add(base('w8s-early-nonfourmeme-no-mainpair', 'early_traders', { token_address: tok }, {
+    state: { experiment_tokens: [{ token_address: tok, chain: 'bsc', platform: 'gang' }] },
+    env: W8_KEY_ENV,
+    stubs: [w8sMatched('/v2/tokens/0xtok-bsc', w8sDetail(1700000000, '', []))],
+  }));
+  const page300LastTime = Array.from({ length: 300 }, (_, i) => (
+    i === 299 ? { sender_address: '0xP2', tx_time: 1700000100 } : {}
+  ));
+  add(base('w8s-early-swap-pagination-2pages', 'early_traders', { token_address: tok }, {
+    state: {}, env: W8_KEY_ENV,
+    stubs: [
+      w8sMatched('/v2/tokens/0xtok-bsc', w8sDetail(1700000000, '0xpair_fo')),
+      w8sMatched('/v2/txs/swap/0xtok_fo-bsc', w8sSwap(page300LastTime)),
+      w8sMatched('/v2/txs/swap/0xtok_fo-bsc', w8sSwap([{ sender_address: '0xP3' }])),
+    ],
+  }));
+  add(base('w8s-early-swap-empty-first-page', 'early_traders', { token_address: tok }, {
+    state: {}, env: W8_KEY_ENV,
+    stubs: [
+      w8sMatched('/v2/tokens/0xtok-bsc', w8sDetail(1700000000, '0xpair_fo')),
+      w8sMatched('/v2/txs/swap/0xtok_fo-bsc', w8sSwap([])),
+    ],
+  }));
+  const page300P1 = Array.from({ length: 300 }, (_, i) => (
+    i === 299 ? { sender_address: '0xP1', tx_time: 1700000050 } : {}
+  ));
+  add(base('w8s-early-swap-error-second-page-discards', 'early_traders', { token_address: tok }, {
+    state: {}, env: W8_KEY_ENV,
+    stubs: [
+      w8sMatched('/v2/tokens/0xtok-bsc', w8sDetail(1700000000, '0xpair_fo')),
+      w8sMatched('/v2/txs/swap/0xtok_fo-bsc', w8sSwap(page300P1)),
+      w8sMatched('/v2/txs/swap/0xtok_fo-bsc', w8Resp({ message: 'swap boom' }, 500)),
+    ],
+  }));
+  const maxPageStubs = [w8sMatched('/v2/tokens/0xtok-bsc', w8sDetail(1700000000, '0xpair_fo'))];
+  for (let i = 0; i < 10; i++) {
+    maxPageStubs.push(w8sMatched('/v2/txs/swap/0xtok_fo-bsc', w8sSwap(Array.from({ length: 300 }, () => ({})))));
+  }
+  add(base('w8s-early-swap-max-10-pages', 'early_traders', { token_address: tok }, {
+    state: {}, env: W8_KEY_ENV, stubs: maxPageStubs,
+  }));
+  add(base('w8s-early-chain-param', 'early_traders', { token_address: tok, chain: 'eth' }, {
+    state: {}, env: W8_KEY_ENV,
+    stubs: [
+      w8sMatched('/v2/tokens/0xtok-eth', w8sDetail(1700000000, '0xpair_fo')),
+      w8sMatched('/v2/txs/swap/0xtok_fo-eth', w8sSwap([{ sender_address: '0xE1' }])),
+    ],
+  }));
+
+  // generateProfiles lifecycle
+  add(base('w8s-gen-empty-tokens', 'generate_profiles', { taskId: 'task-1' }, {
+    state: { experiments: [] },
+  }));
+  add(base('w8s-gen-delete-error-ignored', 'generate_profiles', { taskId: 'task-2' }, {
+    state: { experiments: [] },
+    errors: { 'wallet_profiles.delete': { message: 'del boom' } },
+  }));
+  add(base('w8s-gen-experiments-error', 'generate_profiles', { taskId: 'task-3' }, {
+    state: {},
+    errors: { 'experiments.select': { message: 'experiments boom' } },
+  }));
+  add(base('w8s-gen-success-4-tokens', 'generate_profiles', { taskId: 'task-4' }, {
+    state: {
+      experiments: [w8Exp()],
+      experiment_tokens: [
+        w8ExpTok({ token_address: W8_TOKA, token_symbol: 'AAA', blockchain: 'bsc', platform: 'fourmeme', human_judges: { category: 'fake_pump' } }),
+        w8ExpTok({ token_address: W8_TOKB, token_symbol: 'BBB', blockchain: 'bsc', platform: 'fourmeme', human_judges: { category: 'no_user' } }),
+        w8ExpTok({ token_address: W8_TOKC, token_symbol: 'CCC', blockchain: 'bsc', platform: 'fourmeme', human_judges: { category: 'fake_pump' } }),
+        w8ExpTok({ token_address: W8_TOKD, token_symbol: 'DDD', blockchain: 'bsc', platform: 'fourmeme', human_judges: { category: 'low_quality' } }),
+      ],
+    },
+    env: W8_KEY_ENV,
+    stubs: [
+      w8sMatched(`/v2/tokens/${W8_TOKA}-bsc`, w8sDetail(1700000000, '')),
+      w8sMatched(`/v2/txs/swap/${W8_TOKA}_fo-bsc`, w8sSwap([{ sender_address: '0xW1' }, { sender_address: '0xW2' }])),
+      w8sMatched(`/v2/tokens/${W8_TOKB}-bsc`, w8sDetail(1700000000, '')),
+      w8sMatched(`/v2/txs/swap/${W8_TOKB}_fo-bsc`, w8sSwap([{ sender_address: '0xW2' }, { sender_address: '0xW3' }])),
+      w8sMatched(`/v2/tokens/${W8_TOKC}-bsc`, w8sDetail(1700000000, '')),
+      w8sMatched(`/v2/txs/swap/${W8_TOKC}_fo-bsc`, w8sSwap([{ sender_address: '0xW1' }])),
+      w8sMatched(`/v2/tokens/${W8_TOKD}-bsc`, w8sDetail(1700000000, '')),
+      w8sMatched(`/v2/txs/swap/${W8_TOKD}_fo-bsc`, w8sSwap([])),
+    ],
+  }));
+  add(base('w8s-gen-single-token-ave-error-empty', 'generate_profiles', { taskId: 'task-5' }, {
+    state: {
+      experiments: [w8Exp()],
+      experiment_tokens: [w8ExpTok({ token_address: W8_TOKA, human_judges: { category: 'fake_pump' } })],
+    },
+    env: W8_KEY_ENV,
+    stubs: [w8sMatched(`/v2/tokens/${W8_TOKA}-bsc`, w8Resp({ message: 'detail boom' }, 500))],
+  }));
+  add(base('w8s-gen-save-error-ignored', 'generate_profiles', { taskId: 'task-6' }, {
+    state: {
+      experiments: [w8Exp()],
+      experiment_tokens: [w8ExpTok({ token_address: W8_TOKA, platform: 'fourmeme', human_judges: { category: 'fake_pump' } })],
+    },
+    env: W8_KEY_ENV,
+    stubs: [
+      w8sMatched(`/v2/tokens/${W8_TOKA}-bsc`, w8sDetail(1700000000, '')),
+      w8sMatched(`/v2/txs/swap/${W8_TOKA}_fo-bsc`, w8sSwap([{ sender_address: '0xW1' }])),
+    ],
+    errors: { 'wallet_profiles.upsert': { message: 'upsert boom' } },
+  }));
+  const sixTokens = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6'].map((t) => '0x' + t.toLowerCase().repeat(20));
+  add(base('w8s-gen-batch-delay-and-progress-85', 'generate_profiles', { taskId: 'task-7' }, {
+    state: {
+      experiments: [w8Exp()],
+      experiment_tokens: sixTokens.map((addr, i) => w8ExpTok({
+        token_address: addr, token_symbol: 'S' + i, blockchain: 'bsc',
+        human_judges: { category: 'fake_pump' },
+      })),
+    },
+    env: W8_KEY_ENV,
+    stubs: sixTokens.map((addr) => w8sMatched(`/v2/tokens/${addr}-bsc`, w8sDetail(0))),
+  }));
+  add(base('w8s-gen-blockchain-first-token-chain', 'generate_profiles', { taskId: 'task-8' }, {
+    state: {
+      experiments: [w8Exp()],
+      experiment_tokens: [
+        w8ExpTok({ token_address: W8_TOKA, blockchain: 'polygon', platform: 'fourmeme', human_judges: { category: 'fake_pump' } }),
+        w8ExpTok({ token_address: W8_TOKB, blockchain: 'bsc', platform: 'fourmeme', human_judges: { category: 'no_user' } }),
+      ],
+    },
+    env: W8_KEY_ENV,
+    stubs: [
+      w8sMatched(`/v2/tokens/${W8_TOKA}-polygon`, w8sDetail(1700000000, '')),
+      w8sMatched(`/v2/txs/swap/${W8_TOKA}_fo-polygon`, w8sSwap([{ sender_address: '0xW1' }])),
+      w8sMatched(`/v2/tokens/${W8_TOKB}-bsc`, w8sDetail(1700000000, '')),
+      w8sMatched(`/v2/txs/swap/${W8_TOKB}_fo-bsc`, w8sSwap([{ sender_address: '0xW2' }])),
+    ],
+  }));
+  const manyTxs = Array.from({ length: 101 }, (_, i) => ({
+    sender_address: '0x' + String(i).padStart(40, '0'),
+  }));
+  add(base('w8s-gen-save-batch-100-delay', 'generate_profiles', { taskId: 'task-9' }, {
+    state: {
+      experiments: [w8Exp()],
+      experiment_tokens: [w8ExpTok({ token_address: W8_TOKA, platform: 'fourmeme', human_judges: { category: 'fake_pump' } })],
+    },
+    env: W8_KEY_ENV,
+    stubs: [
+      w8sMatched(`/v2/tokens/${W8_TOKA}-bsc`, w8sDetail(1700000000, '')),
+      w8sMatched(`/v2/txs/swap/${W8_TOKA}_fo-bsc`, w8sSwap(manyTxs)),
+    ],
+  }));
+  return cases;
+}
+
+function recordW8() {
+  assertBaselineClean();
+  fs.mkdirSync(W8_OUT_DIR, { recursive: true });
+  fs.mkdirSync(W8_CLIENT_DIR, { recursive: true });
+  const counts = {};
+  let ok = true;
+  const docs = [
+    w8RecordHttp('wallet_analysis.json', 'w8-wallet-analysis',
+      'W8 wallet-analysis HTTP routes (token-count/experiments/profiles/labels/sync/stats; fake DB)', buildW8WalletAnalysisCases()),
+    w8RecordHttp('ave_routes.json', 'w8-ave-routes',
+      'W8 AVE proxy 17 endpoints: validation/error/timeout/no-key/malformed/query serialization (fake HTTP)', buildW8AveRouteCases()),
+    w8RecordHttpBoot('w8_auth.json', 'w8-auth',
+      'W8 API_TOKEN auth matrix (boot-time middleware; wallet-analysis + AVE routes/pages)', Object.assign({}, FAKE_DB_BOOT, { API_TOKEN: 'T' }), buildW8AuthCases()),
+    w8RecordServiceFile(buildW8ServiceCases()),
+  ];
+  const clientDocs = [
+    w8RecordClientFile('base_errors.json', 'w8-ave-client-base-errors',
+      'Ave BaseAveAPI contract: headers/timeout/query/body/error matrix (stub HTTP)', buildW8ClientBaseCases()),
+    w8RecordClientFile('token.json', 'w8-ave-client-token',
+      'AveTokenAPI contract: platform/detail/prices/holders/contract-risk/search', buildW8ClientTokenCases()),
+    w8RecordClientFile('tx.json', 'w8-ave-client-tx',
+      'AveTxAPI contract: swap/liquidity/address query validation, fallbacks, safe coercions', buildW8ClientTxCases()),
+    w8RecordClientFile('kline.json', 'w8-ave-client-kline',
+      'AveKlineAPI contract: interval/limit validation, query, latest-price mapping', buildW8ClientKlineCases()),
+    w8RecordClientFile('wallet.json', 'w8-ave-client-wallet',
+      'AveWalletAPI contract: pnl/info/tokens/smart-wallets validation, query order, mapping', buildW8ClientWalletCases()),
+  ];
+  for (const doc of clientDocs) {
+    counts['ave_client/' + doc.file] = doc.count;
+    const target = path.join(W8_CLIENT_DIR, doc.file);
+    if (CHECK_MODE) {
+      const existing = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null;
+      if (existing !== doc.content) {
+        console.error(`fixture diff: w8/ave_client/${doc.file}`);
+        ok = false;
+      }
+    } else {
+      fs.writeFileSync(target, doc.content);
+    }
+  }
+  for (const doc of docs) {
+    counts[doc.file] = doc.count;
+    const target = path.join(W8_OUT_DIR, doc.file);
+    if (CHECK_MODE) {
+      const existing = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null;
+      if (existing !== doc.content) {
+        console.error(`fixture diff: w8/${doc.file}`);
+        ok = false;
+      }
+    } else {
+      fs.writeFileSync(target, doc.content);
+    }
+  }
+  if (CHECK_MODE) {
+    console.log(JSON.stringify({ ok, check: true, outDir: path.relative(ROOT, W8_OUT_DIR), counts }));
+    if (!ok) process.exit(1);
+  } else {
+    console.log(JSON.stringify({ ok: true, outDir: path.relative(ROOT, W8_OUT_DIR), counts }));
+  }
+}
+
+
 function parseSliceArg() {
   const i = process.argv.indexOf('--slice');
   if (i < 0 || i + 1 >= process.argv.length) return 'all';
@@ -8198,6 +11825,28 @@ if (process.argv.includes('--child')) {
     console.error(err && err.stack ? err.stack : String(err));
     process.exit(1);
   });
+} else if (process.argv.includes('--child-w7-pure')) {
+  try {
+    runChildW7Pure();
+  } catch (err) {
+    console.error(err && err.stack ? err.stack : String(err));
+    process.exit(1);
+  }
+} else if (process.argv.includes('--child-w8-routes')) {
+  runChildW8Routes().catch((err) => {
+    console.error(err && err.stack ? err.stack : String(err));
+    process.exit(1);
+  });
+} else if (process.argv.includes('--child-w8-client')) {
+  runChildW8Client().catch((err) => {
+    console.error(err && err.stack ? err.stack : String(err));
+    process.exit(1);
+  });
+} else if (process.argv.includes('--child-w8-service')) {
+  runChildW8Service().catch((err) => {
+    console.error(err && err.stack ? err.stack : String(err));
+    process.exit(1);
+  });
 } else if (process.argv.includes('--child-w4-service')) {
   runChildW4Service().catch((err) => {
     console.error(err && err.stack ? err.stack : String(err));
@@ -8220,6 +11869,8 @@ if (process.argv.includes('--child')) {
     if (slice === 'w4' || slice === 'all') recordW4();
     if (slice === 'w5' || slice === 'all') recordW5();
     if (slice === 'w6' || slice === 'all') recordW6();
+    if (slice === 'w7' || slice === 'all') recordW7();
+    if (slice === 'w8' || slice === 'all') recordW8();
   } catch (err) {
     console.error(err && err.stack ? err.stack : String(err));
     process.exit(1);

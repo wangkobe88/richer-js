@@ -1,0 +1,1352 @@
+{
+  "schema": "ave-client-cases/v1",
+  "id": "w8-ave-client-base-errors",
+  "slice": "w8",
+  "description": "Ave BaseAveAPI contract: headers/timeout/query/body/error matrix (stub HTTP)",
+  "cases": [
+    {
+      "id": "w8c-base-headers-with-key",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "get",
+        "/v2/test",
+        {
+          "params": {
+            "a": "1",
+            "b": 2,
+            "c": true,
+            "d": null
+          }
+        }
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{\"ok\":1}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/test",
+        "url": "https://prod.ave-api.com/v2/test?a=1&b=2&c=true",
+        "query_string": "a=1&b=2&c=true",
+        "query_pairs": [
+          [
+            "a",
+            "1"
+          ],
+          [
+            "b",
+            "2"
+          ],
+          [
+            "c",
+            "true"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "data": {
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "w8c-base-headers-no-key",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": null
+      },
+      "args": [
+        "get",
+        "/v2/test",
+        {
+          "params": {
+            "a": 1
+          }
+        }
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{\"ok\":1}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/test",
+        "url": "https://prod.ave-api.com/v2/test?a=1",
+        "query_string": "a=1",
+        "query_pairs": [
+          [
+            "a",
+            "1"
+          ]
+        ],
+        "headers_subset": {},
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "data": {
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "w8c-base-headers-empty-key",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": ""
+      },
+      "args": [
+        "get",
+        "/v2/test",
+        {
+          "params": {
+            "a": 1
+          }
+        }
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{\"ok\":1}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/test",
+        "url": "https://prod.ave-api.com/v2/test?a=1",
+        "query_string": "a=1",
+        "query_pairs": [
+          [
+            "a",
+            "1"
+          ]
+        ],
+        "headers_subset": {},
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "data": {
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "w8c-base-post-json-body",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "post",
+        "/v2/test",
+        {
+          "data": {
+            "z": 1,
+            "a": [
+              1,
+              2
+            ],
+            "m": "x"
+          }
+        }
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"ok\":true}"
+      },
+      "expect_request": {
+        "method": "POST",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/test",
+        "url": "https://prod.ave-api.com/v2/test",
+        "query_string": "",
+        "query_pairs": [],
+        "headers_subset": {
+          "accept": "*/*",
+          "content-type": "application/json",
+          "x-api-key": "k"
+        },
+        "body_text": "{\"z\":1,\"a\":[1,2],\"m\":\"x\"}",
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "ok": true
+      }
+    },
+    {
+      "id": "w8c-base-post-no-key",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": null
+      },
+      "args": [
+        "post",
+        "/v2/test",
+        {
+          "data": {
+            "a": 1
+          }
+        }
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"ok\":true}"
+      },
+      "expect_request": {
+        "method": "POST",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/test",
+        "url": "https://prod.ave-api.com/v2/test",
+        "query_string": "",
+        "query_pairs": [],
+        "headers_subset": {
+          "content-type": "application/json"
+        },
+        "body_text": "{\"a\":1}",
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "ok": true
+      }
+    },
+    {
+      "id": "w8c-base-trailing-slash-url",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com/",
+        "timeout_ms": 30000,
+        "api_key": null
+      },
+      "args": [
+        "get",
+        "/v2/x",
+        {
+          "params": {
+            "b": 2,
+            "a": 1
+          }
+        }
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":[]}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com/",
+        "path": "/v2/x",
+        "url": "https://prod.ave-api.com/v2/x?b=2&a=1",
+        "query_string": "b=2&a=1",
+        "query_pairs": [
+          [
+            "b",
+            "2"
+          ],
+          [
+            "a",
+            "1"
+          ]
+        ],
+        "headers_subset": {},
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "data": []
+      }
+    },
+    {
+      "id": "w8c-base-double-slash-url",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com//",
+        "timeout_ms": 30000,
+        "api_key": null
+      },
+      "args": [
+        "get",
+        "//v2//x",
+        {
+          "params": {}
+        }
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":[]}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com//",
+        "path": "//v2//x",
+        "url": "//v2//x",
+        "query_string": "",
+        "query_pairs": [],
+        "headers_subset": {},
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "data": []
+      }
+    },
+    {
+      "id": "w8c-base-query-special-chars",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": null
+      },
+      "args": [
+        "get",
+        "/v2/test",
+        {
+          "params": {
+            "q": "a b:c,d[e]f$g&h=i~j*k!l(m)n'o",
+            "n": null,
+            "u2": null,
+            "arr": [
+              1,
+              2
+            ],
+            "obj": {
+              "x": 1
+            },
+            "f": false,
+            "zero": 0,
+            "empty": ""
+          }
+        }
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":[]}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/test",
+        "url": "https://prod.ave-api.com/v2/test?q=a+b:c,d%5Be%5Df$g%26h%3Di~j*k!l(m)n'o&arr%5B%5D=1&arr%5B%5D=2&obj%5Bx%5D=1&f=false&zero=0&empty=",
+        "query_string": "q=a+b:c,d%5Be%5Df$g%26h%3Di~j*k!l(m)n'o&arr%5B%5D=1&arr%5B%5D=2&obj%5Bx%5D=1&f=false&zero=0&empty=",
+        "query_pairs": [
+          [
+            "q",
+            "a b:c,d[e]f$g&h=i~j*k!l(m)n'o"
+          ],
+          [
+            "arr[]",
+            "1"
+          ],
+          [
+            "arr[]",
+            "2"
+          ],
+          [
+            "obj[x]",
+            "1"
+          ],
+          [
+            "f",
+            "false"
+          ],
+          [
+            "zero",
+            "0"
+          ],
+          [
+            "empty",
+            ""
+          ]
+        ],
+        "headers_subset": {},
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "data": []
+      }
+    },
+    {
+      "id": "w8c-base-raw-get-method-uppercase",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": null
+      },
+      "args": [
+        "GET",
+        "/v2/upper",
+        {
+          "params": {
+            "q": "v"
+          }
+        }
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":[]}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/upper",
+        "url": "https://prod.ave-api.com/v2/upper?q=v",
+        "query_string": "q=v",
+        "query_pairs": [
+          [
+            "q",
+            "v"
+          ]
+        ],
+        "headers_subset": {},
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "data": []
+      }
+    },
+    {
+      "id": "w8c-base-http-error-with-data-message",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "get",
+        "/v2/test",
+        {}
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 400,
+        "body_text": "{\"message\":\"bad\"}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/test",
+        "url": "https://prod.ave-api.com/v2/test",
+        "query_string": "",
+        "query_pairs": [],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_throw": {
+        "name": "AveAPIError",
+        "message": "API请求失败: 400 - bad",
+        "code": 400
+      }
+    },
+    {
+      "id": "w8c-base-http-error-string-body",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "get",
+        "/v2/test",
+        {}
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 500,
+        "body_text": "oops"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/test",
+        "url": "https://prod.ave-api.com/v2/test",
+        "query_string": "",
+        "query_pairs": [],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_throw": {
+        "name": "AveAPIError",
+        "message": "API请求失败: 500 - Request failed with status code 500",
+        "code": 500
+      }
+    },
+    {
+      "id": "w8c-base-http-error-number-message",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "get",
+        "/v2/test",
+        {}
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 422,
+        "body_text": "{\"message\":400}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/test",
+        "url": "https://prod.ave-api.com/v2/test",
+        "query_string": "",
+        "query_pairs": [],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_throw": {
+        "name": "AveAPIError",
+        "message": "API请求失败: 422 - 400",
+        "code": 422
+      }
+    },
+    {
+      "id": "w8c-base-http-error-empty-message",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "get",
+        "/v2/test",
+        {}
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 403,
+        "body_text": "{\"message\":\"\"}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/test",
+        "url": "https://prod.ave-api.com/v2/test",
+        "query_string": "",
+        "query_pairs": [],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_throw": {
+        "name": "AveAPIError",
+        "message": "API请求失败: 403 - Request failed with status code 403",
+        "code": 403
+      }
+    },
+    {
+      "id": "w8c-base-http-error-array-body",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "get",
+        "/v2/test",
+        {}
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 400,
+        "body_text": "[1,2]"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/test",
+        "url": "https://prod.ave-api.com/v2/test",
+        "query_string": "",
+        "query_pairs": [],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_throw": {
+        "name": "AveAPIError",
+        "message": "API请求失败: 400 - Request failed with status code 400",
+        "code": 400
+      }
+    },
+    {
+      "id": "w8c-base-http-error-304",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "get",
+        "/v2/test",
+        {}
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 304,
+        "body_text": ""
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/test",
+        "url": "https://prod.ave-api.com/v2/test",
+        "query_string": "",
+        "query_pairs": [],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_throw": {
+        "name": "AveAPIError",
+        "message": "API请求失败: 304 - Request failed with status code 304",
+        "code": 304
+      }
+    },
+    {
+      "id": "w8c-base-transport-error-code",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "get",
+        "/v2/test",
+        {}
+      ],
+      "stub": {
+        "kind": "transport_error",
+        "code": "ECONNREFUSED",
+        "message": "connect ECONNREFUSED 127.0.0.1:443"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/test",
+        "url": "https://prod.ave-api.com/v2/test",
+        "query_string": "",
+        "query_pairs": [],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_throw": {
+        "name": "AveAPIError",
+        "message": "网络请求失败: ECONNREFUSED - connect ECONNREFUSED 127.0.0.1:443",
+        "code": null
+      }
+    },
+    {
+      "id": "w8c-base-transport-error-no-code",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "get",
+        "/v2/test",
+        {}
+      ],
+      "stub": {
+        "kind": "transport_error",
+        "code": null,
+        "message": "socket hang up"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/test",
+        "url": "https://prod.ave-api.com/v2/test",
+        "query_string": "",
+        "query_pairs": [],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_throw": {
+        "name": "AveAPIError",
+        "message": "网络请求失败，请检查网络连接: socket hang up",
+        "code": null
+      }
+    },
+    {
+      "id": "w8c-base-transport-error-empty-code",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "get",
+        "/v2/test",
+        {}
+      ],
+      "stub": {
+        "kind": "transport_error",
+        "code": "",
+        "message": "empty code"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/test",
+        "url": "https://prod.ave-api.com/v2/test",
+        "query_string": "",
+        "query_pairs": [],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_throw": {
+        "name": "AveAPIError",
+        "message": "网络请求失败，请检查网络连接: empty code",
+        "code": null
+      }
+    },
+    {
+      "id": "w8c-base-timeout-30000",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "get",
+        "/v2/test",
+        {}
+      ],
+      "stub": {
+        "kind": "timeout"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/test",
+        "url": "https://prod.ave-api.com/v2/test",
+        "query_string": "",
+        "query_pairs": [],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_throw": {
+        "name": "AveAPIError",
+        "message": "网络请求失败: ECONNABORTED - timeout of 30000ms exceeded",
+        "code": null
+      }
+    },
+    {
+      "id": "w8c-base-timeout-custom",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 54321,
+        "api_key": "k"
+      },
+      "args": [
+        "get",
+        "/v2/test",
+        {}
+      ],
+      "stub": {
+        "kind": "timeout"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/test",
+        "url": "https://prod.ave-api.com/v2/test",
+        "query_string": "",
+        "query_pairs": [],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 54321
+      },
+      "expect_throw": {
+        "name": "AveAPIError",
+        "message": "网络请求失败: ECONNABORTED - timeout of 54321ms exceeded",
+        "code": null
+      }
+    },
+    {
+      "id": "w8c-base-config-error",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "get",
+        "/v2/test",
+        {}
+      ],
+      "stub": {
+        "kind": "config_error",
+        "message": "bad config"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/test",
+        "url": "https://prod.ave-api.com/v2/test",
+        "query_string": "",
+        "query_pairs": [],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_throw": {
+        "name": "AveAPIError",
+        "message": "请求配置错误: bad config",
+        "code": null
+      }
+    },
+    {
+      "id": "w8c-base-body-error-object",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "get",
+        "/v2/test",
+        {}
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"error\":\"quota\"}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/test",
+        "url": "https://prod.ave-api.com/v2/test",
+        "query_string": "",
+        "query_pairs": [],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_throw": {
+        "name": "AveAPIError",
+        "message": "AVE API 错误: quota",
+        "code": 400
+      }
+    },
+    {
+      "id": "w8c-base-body-error-array",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "get",
+        "/v2/test",
+        {}
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"error\":[\"a\",\"b\"]}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/test",
+        "url": "https://prod.ave-api.com/v2/test",
+        "query_string": "",
+        "query_pairs": [],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_throw": {
+        "name": "AveAPIError",
+        "message": "AVE API 错误: a,b",
+        "code": 400
+      }
+    },
+    {
+      "id": "w8c-base-body-error-nested-object",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "get",
+        "/v2/test",
+        {}
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"error\":{\"code\":1}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/test",
+        "url": "https://prod.ave-api.com/v2/test",
+        "query_string": "",
+        "query_pairs": [],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_throw": {
+        "name": "AveAPIError",
+        "message": "AVE API 错误: [object Object]",
+        "code": 400
+      }
+    },
+    {
+      "id": "w8c-base-body-error-zero-falsy",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "get",
+        "/v2/test",
+        {}
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"error\":0}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/test",
+        "url": "https://prod.ave-api.com/v2/test",
+        "query_string": "",
+        "query_pairs": [],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "error": 0
+      }
+    },
+    {
+      "id": "w8c-base-body-error-empty-string",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "get",
+        "/v2/test",
+        {}
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"error\":\"\"}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/test",
+        "url": "https://prod.ave-api.com/v2/test",
+        "query_string": "",
+        "query_pairs": [],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "error": ""
+      }
+    },
+    {
+      "id": "w8c-base-invalid-json-string-response",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "get",
+        "/v2/test",
+        {}
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "<html>"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/test",
+        "url": "https://prod.ave-api.com/v2/test",
+        "query_string": "",
+        "query_pairs": [],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": "<html>"
+    },
+    {
+      "id": "w8c-base-empty-response-body",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "get",
+        "/v2/test",
+        {}
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": ""
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/test",
+        "url": "https://prod.ave-api.com/v2/test",
+        "query_string": "",
+        "query_pairs": [],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": ""
+    },
+    {
+      "id": "w8c-base-result-empty-object",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "get",
+        "/v2/test",
+        {}
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/test",
+        "url": "https://prod.ave-api.com/v2/test",
+        "query_string": "",
+        "query_pairs": [],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": {}
+    },
+    {
+      "id": "w8c-base-result-null",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "get",
+        "/v2/test",
+        {}
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "null"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/test",
+        "url": "https://prod.ave-api.com/v2/test",
+        "query_string": "",
+        "query_pairs": [],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": null
+    },
+    {
+      "id": "w8c-base-result-number",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "get",
+        "/v2/test",
+        {}
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "123"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/test",
+        "url": "https://prod.ave-api.com/v2/test",
+        "query_string": "",
+        "query_pairs": [],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": 123
+    },
+    {
+      "id": "w8c-base-result-array",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "get",
+        "/v2/test",
+        {}
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "[1,2]"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/test",
+        "url": "https://prod.ave-api.com/v2/test",
+        "query_string": "",
+        "query_pairs": [],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "w8c-base-no-stub",
+      "class": "base",
+      "method": "_makeRequest",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "get",
+        "/v2/test",
+        {}
+      ],
+      "stub": null,
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/test",
+        "url": "https://prod.ave-api.com/v2/test",
+        "query_string": "",
+        "query_pairs": [],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_throw": {
+        "name": "AveAPIError",
+        "message": "请求配置错误: no ave_http stub",
+        "code": null
+      }
+    }
+  ]
+}

@@ -537,6 +537,13 @@
   - **`syncStatus(collectionId)`（B11）**：单次 `.eq(collection_id).order('added_at',{ascending:true}).limit(LIST_TOKENS_LIMIT=10000)`——**超过 10000 成员时静默截断**（不抛错），summary/tokens 只覆盖前 10000；按 `sync_state` 累加 `{total,synced,failed,pending,syncing}`（未知 state 也 keyed 累加）。
 - 测试锚：`test/_test_case_collections_service.cjs`（A 校验纯函数 / B fake builder / C addToken / D 事件步 / E ticks keyset+双水位/幂等 / F 异常 failed+水位保留 / G 串行链 / H 重启 sweep / I 派生实验反查 / J list 分页事故反证）。Rust 需补 fixture `tools.case_collection_sync`（fake PostgREST）：事件步对账失配、insert 后水位前崩溃重复插入、`LIST_TOKENS_LIMIT=10000` list throw / syncStatus 截断、租约让位 CLI 输出 OK。
 - 迁移归属（**Lead 裁定已闭合 OQ-3**）：CLI → `richer-cli case-sync`；**Case 同步核心抽 `richer-analysis::case_collection`**（含 `CaseCollectionRepo` trait + 同步/水位/租约/sweep/list/syncStatus 语义，PostgREST 传输由 `richer-supabase`/调用层注入），供 CLI 与 M6 web 共用；`richer-analysis` 依赖 `richer-core` + `richer-strategy`；**禁止 CLI→web 反向依赖**；无环。
+- **Rust 交付（M3-T9，2026-12-25）**：
+  - 核心 `richer-analysis::case_collection`（`repo.rs` 的 `CaseCollectionRepo` trait + `SelectSpec/InsertSpec/UpsertSpec/UpdateSpec/QueryFilters` 查询契约、`service.rs` 的 `CaseCollectionService`（校验/CRUD/tags/list/syncStatus/串行队列/租约/sweep/事件步/ticks 步/护栏/对账）、`mod.rs` 常量与纯函数、`fake.rs` 内存 FakeCaseRepo）；时钟经 `richer_core::Clock` 注入、日志经 `CaseCollectionLogger` 注入；零 DB/网络/系统时钟。
+  - CLI `richer-cli case-sync`（`src/case_sync.rs`，`CaseSyncEnv` 注入 repo/clock）输出与 `scripts/sync-case-collection.cjs` 逐字节一致（含用法文案保留 JS 脚本名、`--list` 行格式、`[i/n] addr（state）… ` + 中部 `[CaseCollectionService] 同步完成` 行 + `OK`、`汇总:` 行、失败清单 stderr、exit 0/1/2）。生产二进制按 M3 工具惯例注入占位 `UnavailableCaseCollectionRepo`（fail-loud）；真实 PostgREST/`richer-supabase` 传输待后续批次接线。
+  - 严格复刻 B11 quirk：`case_events` 普通 insert（崩溃窗口重复插入）、`syncStatus` 10000 静默截断、`list()` 10000/截断对账 fail-loud、租约让位/成员缺失静默 OK、`_ensureSweep` 调用时点（`_syncToken` 不 sweep；CLI 单票租约让位后 `syncStatus` 首次 sweep 会把 `sync_started_at < bootAt` 的 syncing 行置 failed——fixture `cs_lease_yield_ok` 锁定）。
+  - 测试锚：`rust/crates/richer-analysis/tests/case_collection_units.rs`（A–J + B11 反证，11 测试）；`case_collection_w4_parity.rs`（复用 `rust/fixtures/web/w4/{case_service_fake_db,case_sync_serial}.json` 57 pure + 93 service 全量对拍 results/final_state/db_calls）；`rust/crates/richer-cli/tests/tools_cli13_case_sync.rs` + fixture `rust/fixtures/analysis/tools/case_collection_sync_cli.json`（recorder `scripts/rust-parity/record-m3-tools-case-sync-fixtures.cjs` + sandbox `m3-tools-case-sync-sandbox.cjs`，18 cases：exit/stdout/stderr/final state 逐字）。
+  - 共享复用边界：M6 W4 web 当前仍用 `richer-web/src/w4/{service,sync}.rs` 自有实现（未切共享核心；后续可由 W4/FakeDb 适配 `CaseCollectionRepo` 收口，无环：`richer-analysis` 不依赖 `richer-web`）。
+  - divergence 候选（待 Lead 登记，未写 `divergence.json`）：`DIV-M3-CASE-001`（`listTags`/`getCollectionTags` 计数并列时 `tag.localeCompare` → 确定性 UTF-16 code-unit 序，沿用 W4 已批 `DIV-M6-010`）；其余无数值/文案/退出码/状态行为差异（W4 150-case + CLI 18-case oracle 逐字节一致）。
 
 ---
 
@@ -872,6 +879,8 @@
 | `tools.round_pnl` | `attributeRounds`（M2） | 复用 `_test_round_pnl` A–F；dust 分歧记录；signals keyset 缺 id 实测行为 |
 | `tools.case_collection_sync` | Case 同步/水位/串行/failed/上限/租约 | 复用 `_test_case_collections_service` C–J；fake PostgREST；**事件步对账失配 throw、insert 后水位前崩溃重复插入、ticks upsert 幂等、LIST_TOKENS_LIMIT=10000 list throw/syncStatus 截断、租约让位 CLI OK exit0** |
 | `tools.backtest_token_case_create` | cfg 组装（纯函数抽取）与 report | 防呆三条件；tokenAddresses；buySignalMaxPerToken≥腿数；schema 对拍；`--run` 实验不存在 spawn quirk；report pnl 只看 success 列差异 |
+
+- **M3-T9 `tools.case_collection_sync` 交付锚（2026-12-25）**：核心 `richer-analysis::case_collection` + CLI `richer-cli case-sync`。fixture `case_collection_sync_cli.json`（18 个 JS oracle cases，含 `--list` 空/多集合/1200 行跨 max-rows keyset、名称/uuid 解析、`--token` 归一/缺失、部分失败 exit2、租约让位 OK（含 syncStatus sweep 语义）、成员查询异常静默 OK、B11 事件重复插入、list 异常 exit1、未知参数忽略、多票串行）；另有 `case_collection_units.rs` 11 项 + W4 fixtures 150 cases 跨实现对拍。AI 复跑的完整命令：`cargo test -p richer-analysis -p richer-cli --offline`；recorder `--check`：`node scripts/rust-parity/record-m3-tools-case-sync-fixtures.cjs --check` + `node scripts/rust-parity/record-m3-tools-fixtures.cjs --check`。
 
 ### 6.2 退出码速查（须逐工具测试；JS 现状与 Rust 约定分列）
 

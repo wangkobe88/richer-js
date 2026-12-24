@@ -164,6 +164,21 @@ impl Query {
         self
     }
 
+    /// `.order(col, { ascending, nullsFirst })` — encodes the explicit
+    /// Postgres null ordering as `"desc.nullslast"` / `"asc.nullsfirst"`
+    /// (supabase-js joins the suffix into the `order=` query param).
+    pub fn order_nulls(mut self, col: &str, ascending: bool, nulls_first: Option<bool>) -> Self {
+        let dir = match nulls_first {
+            Some(true) => format!("{}.nullsfirst", if ascending { "asc" } else { "desc" }),
+            Some(false) => format!("{}.nullslast", if ascending { "asc" } else { "desc" }),
+            None => (if ascending { "asc" } else { "desc" }).to_string(),
+        };
+        self.call
+            .filters
+            .push(("order".to_string(), col.to_string(), str_val(&dir)));
+        self
+    }
+
     pub fn range(mut self, start: i64, end: i64) -> Self {
         self.call.range = Some((start, end));
         self

@@ -9,6 +9,7 @@
 pub const CRATE_NAME: &str = "richer-analysis";
 
 pub mod buy_point;
+pub mod case_collection;
 pub mod buy_point_lib;
 pub mod cheat_grade;
 pub mod cheat_regression_lib;

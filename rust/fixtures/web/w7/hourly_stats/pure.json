@@ -1,0 +1,2099 @@
+{
+  "schema": "w7-hourly-pure/v1",
+  "id": "w7-hourly-pure",
+  "description": "W7 ExperimentHourlyStatsService pure-function oracle outputs",
+  "cases": [
+    {
+      "id": "expand_both",
+      "fn": "expandPlatforms",
+      "args": [
+        "both"
+      ],
+      "expect": [
+        "fourmeme",
+        "flap"
+      ]
+    },
+    {
+      "id": "expand_gang",
+      "fn": "expandPlatforms",
+      "args": [
+        "gang"
+      ],
+      "expect": [
+        "gang"
+      ]
+    },
+    {
+      "id": "expand_flap",
+      "fn": "expandPlatforms",
+      "args": [
+        "flap"
+      ],
+      "expect": [
+        "flap"
+      ]
+    },
+    {
+      "id": "expand_fourmeme",
+      "fn": "expandPlatforms",
+      "args": [
+        "fourmeme"
+      ],
+      "expect": [
+        "fourmeme"
+      ]
+    },
+    {
+      "id": "expand_weird",
+      "fn": "expandPlatforms",
+      "args": [
+        "weird"
+      ],
+      "expect": [
+        "fourmeme"
+      ]
+    },
+    {
+      "id": "expand_",
+      "fn": "expandPlatforms",
+      "args": [
+        ""
+      ],
+      "expect": [
+        "fourmeme"
+      ]
+    },
+    {
+      "id": "expand_null",
+      "fn": "expandPlatforms",
+      "args": [
+        null
+      ],
+      "expect": [
+        "fourmeme"
+      ]
+    },
+    {
+      "id": "expand_0",
+      "fn": "expandPlatforms",
+      "args": [
+        0
+      ],
+      "expect": [
+        "fourmeme"
+      ]
+    },
+    {
+      "id": "expand_true",
+      "fn": "expandPlatforms",
+      "args": [
+        true
+      ],
+      "expect": [
+        "fourmeme"
+      ]
+    },
+    {
+      "id": "heat_0",
+      "fn": "computeHeatLabel",
+      "args": [
+        "fourmeme",
+        150,
+        0
+      ],
+      "expect": "hot"
+    },
+    {
+      "id": "heat_1",
+      "fn": "computeHeatLabel",
+      "args": [
+        "fourmeme",
+        149,
+        0
+      ],
+      "expect": "active"
+    },
+    {
+      "id": "heat_2",
+      "fn": "computeHeatLabel",
+      "args": [
+        "fourmeme",
+        60,
+        0
+      ],
+      "expect": "active"
+    },
+    {
+      "id": "heat_3",
+      "fn": "computeHeatLabel",
+      "args": [
+        "fourmeme",
+        59,
+        0
+      ],
+      "expect": "calm"
+    },
+    {
+      "id": "heat_4",
+      "fn": "computeHeatLabel",
+      "args": [
+        "fourmeme",
+        15,
+        0
+      ],
+      "expect": "calm"
+    },
+    {
+      "id": "heat_5",
+      "fn": "computeHeatLabel",
+      "args": [
+        "fourmeme",
+        14,
+        0
+      ],
+      "expect": "cold"
+    },
+    {
+      "id": "heat_6",
+      "fn": "computeHeatLabel",
+      "args": [
+        "flap",
+        30,
+        0
+      ],
+      "expect": "hot"
+    },
+    {
+      "id": "heat_7",
+      "fn": "computeHeatLabel",
+      "args": [
+        "flap",
+        29,
+        0
+      ],
+      "expect": "active"
+    },
+    {
+      "id": "heat_8",
+      "fn": "computeHeatLabel",
+      "args": [
+        "flap",
+        0,
+        6
+      ],
+      "expect": "hot"
+    },
+    {
+      "id": "heat_9",
+      "fn": "computeHeatLabel",
+      "args": [
+        "flap",
+        11,
+        0
+      ],
+      "expect": "calm"
+    },
+    {
+      "id": "heat_10",
+      "fn": "computeHeatLabel",
+      "args": [
+        "flap",
+        12,
+        0
+      ],
+      "expect": "active"
+    },
+    {
+      "id": "heat_11",
+      "fn": "computeHeatLabel",
+      "args": [
+        "flap",
+        3,
+        0
+      ],
+      "expect": "cold"
+    },
+    {
+      "id": "heat_12",
+      "fn": "computeHeatLabel",
+      "args": [
+        "flap",
+        4,
+        0
+      ],
+      "expect": "calm"
+    },
+    {
+      "id": "heat_13",
+      "fn": "computeHeatLabel",
+      "args": [
+        "gang",
+        15,
+        0
+      ],
+      "expect": "hot"
+    },
+    {
+      "id": "heat_14",
+      "fn": "computeHeatLabel",
+      "args": [
+        "gang",
+        12,
+        0
+      ],
+      "expect": "active"
+    },
+    {
+      "id": "heat_15",
+      "fn": "computeHeatLabel",
+      "args": [
+        "gang",
+        6,
+        0
+      ],
+      "expect": "active"
+    },
+    {
+      "id": "heat_16",
+      "fn": "computeHeatLabel",
+      "args": [
+        "gang",
+        2,
+        0
+      ],
+      "expect": "calm"
+    },
+    {
+      "id": "heat_17",
+      "fn": "computeHeatLabel",
+      "args": [
+        "gang",
+        1,
+        0
+      ],
+      "expect": "cold"
+    },
+    {
+      "id": "heat_18",
+      "fn": "computeHeatLabel",
+      "args": [
+        "total",
+        180,
+        0
+      ],
+      "expect": "hot"
+    },
+    {
+      "id": "heat_19",
+      "fn": "computeHeatLabel",
+      "args": [
+        "total",
+        179,
+        0
+      ],
+      "expect": "active"
+    },
+    {
+      "id": "heat_20",
+      "fn": "computeHeatLabel",
+      "args": [
+        "total",
+        70,
+        0
+      ],
+      "expect": "active"
+    },
+    {
+      "id": "heat_21",
+      "fn": "computeHeatLabel",
+      "args": [
+        "total",
+        18,
+        0
+      ],
+      "expect": "calm"
+    },
+    {
+      "id": "heat_22",
+      "fn": "computeHeatLabel",
+      "args": [
+        "total",
+        0,
+        36
+      ],
+      "expect": "hot"
+    },
+    {
+      "id": "heat_23",
+      "fn": "computeHeatLabel",
+      "args": [
+        "total",
+        0,
+        35
+      ],
+      "expect": "active"
+    },
+    {
+      "id": "heat_24",
+      "fn": "computeHeatLabel",
+      "args": [
+        "x",
+        1,
+        1
+      ],
+      "expect": "cold"
+    },
+    {
+      "id": "heat_25",
+      "fn": "computeHeatLabel",
+      "args": [
+        "gang",
+        10,
+        null
+      ],
+      "expect": null
+    },
+    {
+      "id": "heat_26",
+      "fn": "computeHeatLabel",
+      "args": [
+        "fourmeme",
+        null,
+        0
+      ],
+      "expect": "cold"
+    },
+    {
+      "id": "heat_27",
+      "fn": "computeHeatLabel",
+      "args": [
+        "fourmeme",
+        0,
+        1
+      ],
+      "expect": "cold"
+    },
+    {
+      "id": "heat_28",
+      "fn": "computeHeatLabel",
+      "args": [
+        "fourmeme",
+        5,
+        null
+      ],
+      "expect": null
+    },
+    {
+      "id": "tokens_0",
+      "fn": "bucketTokensByHour",
+      "args": [
+        [
+          {
+            "platform": "fourmeme",
+            "discovered_at": "2026-11-18T01:10:00.000Z"
+          },
+          {
+            "platform": "fourmeme",
+            "discovered_at": "2026-11-18T01:50:00.000Z"
+          },
+          {
+            "platform": "flap",
+            "discovered_at": "2026-11-18T02:20:00.000Z"
+          },
+          {
+            "platform": "flap",
+            "discovered_at": null
+          }
+        ]
+      ],
+      "expect": {
+        "byHour": [
+          [
+            1794963600000,
+            [
+              [
+                "fourmeme",
+                2
+              ]
+            ]
+          ],
+          [
+            1794967200000,
+            [
+              [
+                "flap",
+                1
+              ]
+            ]
+          ]
+        ],
+        "skippedNull": 1
+      }
+    },
+    {
+      "id": "tokens_1",
+      "fn": "bucketTokensByHour",
+      "args": [
+        [
+          {
+            "platform": "flap",
+            "discovered_at": "2026-11-18T02:20:00.000Z"
+          },
+          {
+            "discovered_at": "2026-11-18T01:10:00.000Z"
+          },
+          {
+            "platform": "",
+            "discovered_at": "2026-11-18T01:11:00.000Z"
+          },
+          {
+            "platform": "fourmeme",
+            "discovered_at": ""
+          },
+          {
+            "platform": "fourmeme",
+            "discovered_at": "garbage"
+          },
+          {
+            "platform": null,
+            "discovered_at": "2026-11-18T00:00:00.000Z"
+          }
+        ]
+      ],
+      "expect": {
+        "byHour": [
+          [
+            1794967200000,
+            [
+              [
+                "flap",
+                1
+              ]
+            ]
+          ],
+          [
+            1794963600000,
+            [
+              [
+                "fourmeme",
+                2
+              ]
+            ]
+          ],
+          [
+            1794960000000,
+            [
+              [
+                "fourmeme",
+                1
+              ]
+            ]
+          ]
+        ],
+        "skippedNull": 2
+      }
+    },
+    {
+      "id": "tokens_2",
+      "fn": "bucketTokensByHour",
+      "args": [
+        [
+          {
+            "platform": "gang",
+            "discovered_at": "2026-11-17T23:59:59.999Z"
+          }
+        ]
+      ],
+      "expect": {
+        "byHour": [
+          [
+            1794956400000,
+            [
+              [
+                "gang",
+                1
+              ]
+            ]
+          ]
+        ],
+        "skippedNull": 0
+      }
+    },
+    {
+      "id": "tokens_3",
+      "fn": "bucketTokensByHour",
+      "args": [
+        []
+      ],
+      "expect": {
+        "byHour": [],
+        "skippedNull": 0
+      }
+    },
+    {
+      "id": "grads_0",
+      "fn": "bucketGraduationsByHour",
+      "args": [
+        [
+          {
+            "platform": "fourmeme",
+            "token_address": "0xt1",
+            "block_time": "2026-11-18T04:00:00.000Z"
+          },
+          {
+            "platform": "fourmeme",
+            "token_address": "0xother",
+            "block_time": "2026-11-18T04:30:00.000Z"
+          },
+          {
+            "platform": "flap",
+            "token_address": "0xt1",
+            "block_time": null
+          }
+        ],
+        [
+          "0xt1"
+        ]
+      ],
+      "expect": {
+        "byHour": [
+          [
+            1794974400000,
+            [
+              [
+                "fourmeme",
+                {
+                  "total": 2,
+                  "discovered": 1
+                }
+              ]
+            ]
+          ]
+        ],
+        "unplaced": 1
+      }
+    },
+    {
+      "id": "grads_1",
+      "fn": "bucketGraduationsByHour",
+      "args": [
+        [
+          {
+            "platform": "flap",
+            "token_address": "a",
+            "block_time": "2026-11-18T03:00:00.000Z"
+          },
+          {
+            "platform": "fourmeme",
+            "token_address": "a",
+            "block_time": "2026-11-18T03:00:00.000Z"
+          },
+          {
+            "platform": "",
+            "token_address": "b",
+            "block_time": "2026-11-18T03:10:00.000Z"
+          },
+          {
+            "platform": "gang",
+            "token_address": null,
+            "block_time": "2026-11-18T03:20:00.000Z"
+          },
+          {
+            "platform": "gang",
+            "token_address": "c",
+            "block_time": "bad"
+          }
+        ],
+        [
+          "a",
+          null
+        ]
+      ],
+      "expect": {
+        "byHour": [
+          [
+            1794970800000,
+            [
+              [
+                "flap",
+                {
+                  "total": 1,
+                  "discovered": 1
+                }
+              ],
+              [
+                "fourmeme",
+                {
+                  "total": 2,
+                  "discovered": 1
+                }
+              ],
+              [
+                "gang",
+                {
+                  "total": 1,
+                  "discovered": 1
+                }
+              ]
+            ]
+          ]
+        ],
+        "unplaced": 1
+      }
+    },
+    {
+      "id": "grads_2",
+      "fn": "bucketGraduationsByHour",
+      "args": [
+        [],
+        []
+      ],
+      "expect": {
+        "byHour": [],
+        "unplaced": 0
+      }
+    },
+    {
+      "id": "series_0",
+      "fn": "buildHourSeries",
+      "args": [
+        1794961800000,
+        1794970800000,
+        [
+          [
+            1794963600000,
+            [
+              [
+                "fourmeme",
+                2
+              ]
+            ]
+          ]
+        ],
+        [
+          [
+            1794963600000,
+            [
+              [
+                "flap",
+                {
+                  "total": 1,
+                  "discovered": 1
+                }
+              ]
+            ]
+          ]
+        ],
+        [
+          "flap"
+        ],
+        [
+          "fourmeme",
+          "flap"
+        ]
+      ],
+      "expect": [
+        {
+          "hourStart": "2026-11-18T00:00:00.000Z",
+          "platforms": {
+            "fourmeme": {
+              "newTokens": 0,
+              "gradTotal": 0,
+              "gradDiscovered": 0
+            },
+            "flap": {
+              "newTokens": 0,
+              "gradTotal": null,
+              "gradDiscovered": null
+            }
+          },
+          "total": {
+            "newTokens": 0,
+            "gradTotal": null,
+            "gradDiscovered": null
+          },
+          "heat": {
+            "fourmeme": "cold",
+            "flap": null,
+            "total": null
+          }
+        },
+        {
+          "hourStart": "2026-11-18T01:00:00.000Z",
+          "platforms": {
+            "fourmeme": {
+              "newTokens": 2,
+              "gradTotal": 0,
+              "gradDiscovered": 0
+            },
+            "flap": {
+              "newTokens": 0,
+              "gradTotal": null,
+              "gradDiscovered": null
+            }
+          },
+          "total": {
+            "newTokens": 2,
+            "gradTotal": null,
+            "gradDiscovered": null
+          },
+          "heat": {
+            "fourmeme": "cold",
+            "flap": null,
+            "total": null
+          }
+        },
+        {
+          "hourStart": "2026-11-18T02:00:00.000Z",
+          "platforms": {
+            "fourmeme": {
+              "newTokens": 0,
+              "gradTotal": 0,
+              "gradDiscovered": 0
+            },
+            "flap": {
+              "newTokens": 0,
+              "gradTotal": null,
+              "gradDiscovered": null
+            }
+          },
+          "total": {
+            "newTokens": 0,
+            "gradTotal": null,
+            "gradDiscovered": null
+          },
+          "heat": {
+            "fourmeme": "cold",
+            "flap": null,
+            "total": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "series_1",
+      "fn": "buildHourSeries",
+      "args": [
+        1794964200000,
+        1794972000000,
+        [
+          [
+            1794963600000,
+            [
+              [
+                "fourmeme",
+                2
+              ]
+            ]
+          ]
+        ],
+        [
+          [
+            1794963600000,
+            [
+              [
+                "flap",
+                {
+                  "total": 1,
+                  "discovered": 1
+                }
+              ]
+            ]
+          ]
+        ],
+        [
+          "flap"
+        ],
+        [
+          "fourmeme",
+          "flap"
+        ]
+      ],
+      "expect": [
+        {
+          "hourStart": "2026-11-18T01:00:00.000Z",
+          "platforms": {
+            "fourmeme": {
+              "newTokens": 2,
+              "gradTotal": 0,
+              "gradDiscovered": 0
+            },
+            "flap": {
+              "newTokens": 0,
+              "gradTotal": null,
+              "gradDiscovered": null
+            }
+          },
+          "total": {
+            "newTokens": 2,
+            "gradTotal": null,
+            "gradDiscovered": null
+          },
+          "heat": {
+            "fourmeme": "cold",
+            "flap": null,
+            "total": null
+          }
+        },
+        {
+          "hourStart": "2026-11-18T02:00:00.000Z",
+          "platforms": {
+            "fourmeme": {
+              "newTokens": 0,
+              "gradTotal": 0,
+              "gradDiscovered": 0
+            },
+            "flap": {
+              "newTokens": 0,
+              "gradTotal": null,
+              "gradDiscovered": null
+            }
+          },
+          "total": {
+            "newTokens": 0,
+            "gradTotal": null,
+            "gradDiscovered": null
+          },
+          "heat": {
+            "fourmeme": "cold",
+            "flap": null,
+            "total": null
+          }
+        },
+        {
+          "hourStart": "2026-11-18T03:00:00.000Z",
+          "platforms": {
+            "fourmeme": {
+              "newTokens": 0,
+              "gradTotal": 0,
+              "gradDiscovered": 0
+            },
+            "flap": {
+              "newTokens": 0,
+              "gradTotal": null,
+              "gradDiscovered": null
+            }
+          },
+          "total": {
+            "newTokens": 0,
+            "gradTotal": null,
+            "gradDiscovered": null
+          },
+          "heat": {
+            "fourmeme": "cold",
+            "flap": null,
+            "total": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "series_2",
+      "fn": "buildHourSeries",
+      "args": [
+        1794963600000,
+        1794963600000,
+        [],
+        [],
+        [],
+        [
+          "fourmeme"
+        ]
+      ],
+      "expect": []
+    },
+    {
+      "id": "series_3",
+      "fn": "buildHourSeries",
+      "args": [
+        1794967200000,
+        1794963600000,
+        [],
+        [],
+        [],
+        null
+      ],
+      "expect": []
+    },
+    {
+      "id": "series_4",
+      "fn": "buildHourSeries",
+      "args": [
+        1794960000000,
+        1794967200000,
+        [
+          [
+            1794960000000,
+            [
+              [
+                "flap",
+                3
+              ]
+            ]
+          ]
+        ],
+        [
+          [
+            1794963600000,
+            [
+              [
+                "gang",
+                {
+                  "total": 2,
+                  "discovered": 0
+                }
+              ]
+            ]
+          ]
+        ],
+        [
+          "gang"
+        ],
+        null
+      ],
+      "expect": [
+        {
+          "hourStart": "2026-11-18T00:00:00.000Z",
+          "platforms": {
+            "flap": {
+              "newTokens": 3,
+              "gradTotal": 0,
+              "gradDiscovered": 0
+            },
+            "gang": {
+              "newTokens": 0,
+              "gradTotal": null,
+              "gradDiscovered": null
+            }
+          },
+          "total": {
+            "newTokens": 3,
+            "gradTotal": null,
+            "gradDiscovered": null
+          },
+          "heat": {
+            "flap": "cold",
+            "gang": null,
+            "total": null
+          }
+        },
+        {
+          "hourStart": "2026-11-18T01:00:00.000Z",
+          "platforms": {
+            "gang": {
+              "newTokens": 0,
+              "gradTotal": null,
+              "gradDiscovered": null
+            }
+          },
+          "total": {
+            "newTokens": 0,
+            "gradTotal": null,
+            "gradDiscovered": null
+          },
+          "heat": {
+            "gang": null,
+            "total": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "series_5",
+      "fn": "buildHourSeries",
+      "args": [
+        1794960000000,
+        1794963600000,
+        [],
+        [],
+        [],
+        [
+          "fourmeme"
+        ]
+      ],
+      "expect": [
+        {
+          "hourStart": "2026-11-18T00:00:00.000Z",
+          "platforms": {
+            "fourmeme": {
+              "newTokens": 0,
+              "gradTotal": 0,
+              "gradDiscovered": 0
+            }
+          },
+          "total": {
+            "newTokens": 0,
+            "gradTotal": 0,
+            "gradDiscovered": 0
+          },
+          "heat": {
+            "fourmeme": "cold",
+            "total": "cold"
+          }
+        }
+      ]
+    },
+    {
+      "id": "merge_0",
+      "fn": "mergeHourBuckets",
+      "args": [
+        [
+          {
+            "hourStart": "2026-11-18T10:00:00.000Z",
+            "platforms": {
+              "fourmeme": {
+                "newTokens": 3,
+                "gradTotal": 0,
+                "gradDiscovered": 0
+              }
+            },
+            "total": {
+              "newTokens": 3,
+              "gradTotal": 0,
+              "gradDiscovered": 0
+            },
+            "heat": {}
+          },
+          {
+            "hourStart": "2026-11-18T11:00:00.000Z",
+            "platforms": {
+              "fourmeme": {
+                "newTokens": 4,
+                "gradTotal": 0,
+                "gradDiscovered": 0
+              }
+            },
+            "total": {
+              "newTokens": 4,
+              "gradTotal": 0,
+              "gradDiscovered": 0
+            },
+            "heat": {}
+          },
+          {
+            "hourStart": "2026-11-18T12:00:00.000Z",
+            "platforms": {
+              "fourmeme": {
+                "newTokens": 5,
+                "gradTotal": 0,
+                "gradDiscovered": 0
+              }
+            },
+            "total": {
+              "newTokens": 5,
+              "gradTotal": 0,
+              "gradDiscovered": 0
+            },
+            "heat": {}
+          }
+        ],
+        4
+      ],
+      "expect": [
+        {
+          "hourStart": "2026-11-18T08:00:00.000Z",
+          "platforms": {
+            "fourmeme": {
+              "newTokens": 7,
+              "gradTotal": 0,
+              "gradDiscovered": 0
+            }
+          },
+          "total": {
+            "newTokens": 7,
+            "gradTotal": 0,
+            "gradDiscovered": 0
+          },
+          "heat": {
+            "fourmeme": "cold",
+            "total": "cold"
+          }
+        },
+        {
+          "hourStart": "2026-11-18T12:00:00.000Z",
+          "platforms": {
+            "fourmeme": {
+              "newTokens": 5,
+              "gradTotal": 0,
+              "gradDiscovered": 0
+            }
+          },
+          "total": {
+            "newTokens": 5,
+            "gradTotal": 0,
+            "gradDiscovered": 0
+          },
+          "heat": {
+            "fourmeme": "cold",
+            "total": "cold"
+          }
+        }
+      ]
+    },
+    {
+      "id": "merge_1",
+      "fn": "mergeHourBuckets",
+      "args": [
+        [
+          {
+            "hourStart": "2026-11-18T23:00:00.000Z",
+            "platforms": {
+              "fourmeme": {
+                "newTokens": 1,
+                "gradTotal": 0,
+                "gradDiscovered": 0
+              }
+            },
+            "total": {
+              "newTokens": 1,
+              "gradTotal": 0,
+              "gradDiscovered": 0
+            },
+            "heat": {}
+          },
+          {
+            "hourStart": "2026-11-19T01:00:00.000Z",
+            "platforms": {
+              "fourmeme": {
+                "newTokens": 2,
+                "gradTotal": 0,
+                "gradDiscovered": 0
+              }
+            },
+            "total": {
+              "newTokens": 2,
+              "gradTotal": 0,
+              "gradDiscovered": 0
+            },
+            "heat": {}
+          }
+        ],
+        24
+      ],
+      "expect": [
+        {
+          "hourStart": "2026-11-18T00:00:00.000Z",
+          "platforms": {
+            "fourmeme": {
+              "newTokens": 1,
+              "gradTotal": 0,
+              "gradDiscovered": 0
+            }
+          },
+          "total": {
+            "newTokens": 1,
+            "gradTotal": 0,
+            "gradDiscovered": 0
+          },
+          "heat": {
+            "fourmeme": "cold",
+            "total": "cold"
+          }
+        },
+        {
+          "hourStart": "2026-11-19T00:00:00.000Z",
+          "platforms": {
+            "fourmeme": {
+              "newTokens": 2,
+              "gradTotal": 0,
+              "gradDiscovered": 0
+            }
+          },
+          "total": {
+            "newTokens": 2,
+            "gradTotal": 0,
+            "gradDiscovered": 0
+          },
+          "heat": {
+            "fourmeme": "cold",
+            "total": "cold"
+          }
+        }
+      ]
+    },
+    {
+      "id": "merge_2",
+      "fn": "mergeHourBuckets",
+      "args": [
+        [
+          {
+            "hourStart": "2026-11-18T10:00:00.000Z",
+            "platforms": {
+              "fourmeme": {
+                "newTokens": 8,
+                "gradTotal": null,
+                "gradDiscovered": null
+              }
+            },
+            "total": {
+              "newTokens": 8,
+              "gradTotal": null,
+              "gradDiscovered": null
+            },
+            "heat": {}
+          },
+          {
+            "hourStart": "2026-11-18T11:00:00.000Z",
+            "platforms": {
+              "fourmeme": {
+                "newTokens": 8,
+                "gradTotal": 2,
+                "gradDiscovered": 2
+              }
+            },
+            "total": {
+              "newTokens": 8,
+              "gradTotal": 2,
+              "gradDiscovered": 2
+            },
+            "heat": {}
+          }
+        ],
+        4
+      ],
+      "expect": [
+        {
+          "hourStart": "2026-11-18T08:00:00.000Z",
+          "platforms": {
+            "fourmeme": {
+              "newTokens": 16,
+              "gradTotal": null,
+              "gradDiscovered": null
+            }
+          },
+          "total": {
+            "newTokens": 16,
+            "gradTotal": null,
+            "gradDiscovered": null
+          },
+          "heat": {
+            "fourmeme": null,
+            "total": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "merge_3",
+      "fn": "mergeHourBuckets",
+      "args": [
+        [
+          {
+            "hourStart": "2026-11-18T10:00:00.000Z",
+            "platforms": {
+              "fourmeme": {
+                "newTokens": 35,
+                "gradTotal": 0,
+                "gradDiscovered": 0
+              }
+            },
+            "total": {
+              "newTokens": 35,
+              "gradTotal": 0,
+              "gradDiscovered": 0
+            },
+            "heat": {}
+          },
+          {
+            "hourStart": "2026-11-18T11:00:00.000Z",
+            "platforms": {
+              "fourmeme": {
+                "newTokens": 35,
+                "gradTotal": 0,
+                "gradDiscovered": 0
+              }
+            },
+            "total": {
+              "newTokens": 35,
+              "gradTotal": 0,
+              "gradDiscovered": 0
+            },
+            "heat": {}
+          }
+        ],
+        4
+      ],
+      "expect": [
+        {
+          "hourStart": "2026-11-18T08:00:00.000Z",
+          "platforms": {
+            "fourmeme": {
+              "newTokens": 70,
+              "gradTotal": 0,
+              "gradDiscovered": 0
+            }
+          },
+          "total": {
+            "newTokens": 70,
+            "gradTotal": 0,
+            "gradDiscovered": 0
+          },
+          "heat": {
+            "fourmeme": "active",
+            "total": "active"
+          }
+        }
+      ]
+    },
+    {
+      "id": "merge_4",
+      "fn": "mergeHourBuckets",
+      "args": [
+        [
+          {
+            "hourStart": "2026-11-18T10:00:00.000Z",
+            "platforms": {
+              "fourmeme": {
+                "newTokens": 3,
+                "gradTotal": 2,
+                "gradDiscovered": 2
+              }
+            },
+            "total": {
+              "newTokens": 3,
+              "gradTotal": 2,
+              "gradDiscovered": 2
+            },
+            "heat": {}
+          }
+        ],
+        0
+      ],
+      "expect": [
+        {
+          "hourStart": "2026-11-18T10:00:00.000Z",
+          "platforms": {
+            "fourmeme": {
+              "newTokens": 3,
+              "gradTotal": 2,
+              "gradDiscovered": 2
+            }
+          },
+          "total": {
+            "newTokens": 3,
+            "gradTotal": 2,
+            "gradDiscovered": 2
+          },
+          "heat": {
+            "fourmeme": "cold",
+            "total": "cold"
+          }
+        }
+      ]
+    },
+    {
+      "id": "merge_5",
+      "fn": "mergeHourBuckets",
+      "args": [
+        [
+          {
+            "hourStart": "2026-11-18T10:00:00.000Z",
+            "platforms": {
+              "fourmeme": {
+                "newTokens": 3,
+                "gradTotal": 2,
+                "gradDiscovered": 2
+              }
+            },
+            "total": {
+              "newTokens": 3,
+              "gradTotal": 2,
+              "gradDiscovered": 2
+            },
+            "heat": {}
+          }
+        ],
+        null
+      ],
+      "expect": [
+        {
+          "hourStart": "2026-11-18T10:00:00.000Z",
+          "platforms": {
+            "fourmeme": {
+              "newTokens": 3,
+              "gradTotal": 2,
+              "gradDiscovered": 2
+            }
+          },
+          "total": {
+            "newTokens": 3,
+            "gradTotal": 2,
+            "gradDiscovered": 2
+          },
+          "heat": {
+            "fourmeme": "cold",
+            "total": "cold"
+          }
+        }
+      ]
+    },
+    {
+      "id": "merge_6",
+      "fn": "mergeHourBuckets",
+      "args": [
+        [
+          {
+            "hourStart": "2026-11-18T10:00:00.000Z",
+            "platforms": {
+              "fourmeme": {
+                "newTokens": 3,
+                "gradTotal": 2,
+                "gradDiscovered": 2
+              }
+            },
+            "total": {
+              "newTokens": 3,
+              "gradTotal": 2,
+              "gradDiscovered": 2
+            },
+            "heat": {}
+          }
+        ],
+        "4"
+      ],
+      "expect": [
+        {
+          "hourStart": "2026-11-18T08:00:00.000Z",
+          "platforms": {
+            "fourmeme": {
+              "newTokens": 3,
+              "gradTotal": 2,
+              "gradDiscovered": 2
+            }
+          },
+          "total": {
+            "newTokens": 3,
+            "gradTotal": 2,
+            "gradDiscovered": 2
+          },
+          "heat": {
+            "fourmeme": "cold",
+            "total": "cold"
+          }
+        }
+      ]
+    },
+    {
+      "id": "merge_7",
+      "fn": "mergeHourBuckets",
+      "args": [
+        [
+          {
+            "hourStart": "2026-11-18T10:00:00.000Z",
+            "platforms": {
+              "fourmeme": {
+                "newTokens": 3,
+                "gradTotal": 2,
+                "gradDiscovered": 2
+              }
+            },
+            "total": {
+              "newTokens": 3,
+              "gradTotal": 2,
+              "gradDiscovered": 2
+            },
+            "heat": {}
+          }
+        ],
+        -2
+      ],
+      "expect": [
+        {
+          "hourStart": "2026-11-18T10:00:00.000Z",
+          "platforms": {
+            "fourmeme": {
+              "newTokens": 3,
+              "gradTotal": 2,
+              "gradDiscovered": 2
+            }
+          },
+          "total": {
+            "newTokens": 3,
+            "gradTotal": 2,
+            "gradDiscovered": 2
+          },
+          "heat": {
+            "fourmeme": "cold",
+            "total": "cold"
+          }
+        }
+      ]
+    },
+    {
+      "id": "merge_8",
+      "fn": "mergeHourBuckets",
+      "args": [
+        [
+          {
+            "hourStart": "2026-11-18T10:00:00.000Z",
+            "platforms": {
+              "fourmeme": {
+                "newTokens": 3,
+                "gradTotal": 2,
+                "gradDiscovered": 2
+              }
+            },
+            "total": {
+              "newTokens": 3,
+              "gradTotal": 2,
+              "gradDiscovered": 2
+            },
+            "heat": {}
+          },
+          {
+            "hourStart": "bad",
+            "platforms": {},
+            "total": null,
+            "heat": {}
+          }
+        ],
+        2.7
+      ],
+      "expect": [
+        {
+          "hourStart": "2026-11-18T10:00:00.000Z",
+          "platforms": {
+            "fourmeme": {
+              "newTokens": 3,
+              "gradTotal": 2,
+              "gradDiscovered": 2
+            }
+          },
+          "total": {
+            "newTokens": 3,
+            "gradTotal": 2,
+            "gradDiscovered": 2
+          },
+          "heat": {
+            "fourmeme": "cold",
+            "total": "cold"
+          }
+        }
+      ]
+    },
+    {
+      "id": "merge_9",
+      "fn": "mergeHourBuckets",
+      "args": [
+        [
+          {
+            "hourStart": "2026-11-18T10:00:00.000Z",
+            "platforms": {
+              "flap": {
+                "newTokens": null,
+                "gradTotal": 1,
+                "gradDiscovered": 0
+              }
+            },
+            "total": null,
+            "heat": {}
+          },
+          {
+            "hourStart": "2026-11-18T11:00:00.000Z",
+            "platforms": {
+              "fourmeme": {
+                "newTokens": 2,
+                "gradTotal": 0,
+                "gradDiscovered": 0
+              }
+            },
+            "total": {
+              "newTokens": 2,
+              "gradTotal": 0,
+              "gradDiscovered": 0
+            },
+            "heat": {}
+          }
+        ],
+        4
+      ],
+      "expect": [
+        {
+          "hourStart": "2026-11-18T08:00:00.000Z",
+          "platforms": {
+            "flap": {
+              "newTokens": 0,
+              "gradTotal": 1,
+              "gradDiscovered": 0
+            },
+            "fourmeme": {
+              "newTokens": 2,
+              "gradTotal": 0,
+              "gradDiscovered": 0
+            }
+          },
+          "total": {
+            "newTokens": 2,
+            "gradTotal": null,
+            "gradDiscovered": null
+          },
+          "heat": {
+            "flap": "calm",
+            "fourmeme": "cold",
+            "total": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "summary_0",
+      "fn": "buildSummary",
+      "args": [
+        [
+          {
+            "hourStart": "2026-11-18T01:00:00.000Z",
+            "platforms": {
+              "fourmeme": {
+                "newTokens": 2,
+                "gradTotal": 0,
+                "gradDiscovered": 0
+              },
+              "flap": {
+                "newTokens": 0,
+                "gradTotal": null,
+                "gradDiscovered": null
+              }
+            },
+            "total": {
+              "newTokens": 2,
+              "gradTotal": null,
+              "gradDiscovered": null
+            },
+            "heat": {
+              "fourmeme": "cold",
+              "flap": null,
+              "total": null
+            }
+          },
+          {
+            "hourStart": "2026-11-18T02:00:00.000Z",
+            "platforms": {
+              "fourmeme": {
+                "newTokens": 0,
+                "gradTotal": 0,
+                "gradDiscovered": 0
+              },
+              "flap": {
+                "newTokens": 0,
+                "gradTotal": null,
+                "gradDiscovered": null
+              }
+            },
+            "total": {
+              "newTokens": 0,
+              "gradTotal": null,
+              "gradDiscovered": null
+            },
+            "heat": {
+              "fourmeme": "cold",
+              "flap": null,
+              "total": null
+            }
+          },
+          {
+            "hourStart": "2026-11-18T03:00:00.000Z",
+            "platforms": {
+              "fourmeme": {
+                "newTokens": 0,
+                "gradTotal": 0,
+                "gradDiscovered": 0
+              },
+              "flap": {
+                "newTokens": 0,
+                "gradTotal": null,
+                "gradDiscovered": null
+              }
+            },
+            "total": {
+              "newTokens": 0,
+              "gradTotal": null,
+              "gradDiscovered": null
+            },
+            "heat": {
+              "fourmeme": "cold",
+              "flap": null,
+              "total": null
+            }
+          }
+        ],
+        [
+          "fourmeme",
+          "flap"
+        ]
+      ],
+      "expect": {
+        "platforms": {
+          "total": {
+            "newTokens": 2,
+            "gradTotal": null,
+            "gradDiscovered": null
+          },
+          "fourmeme": {
+            "newTokens": 2,
+            "gradTotal": 0,
+            "gradDiscovered": 0
+          },
+          "flap": {
+            "newTokens": 0,
+            "gradTotal": null,
+            "gradDiscovered": null
+          }
+        },
+        "total": {
+          "newTokens": 2,
+          "gradTotal": null,
+          "gradDiscovered": null
+        },
+        "heatCounts": {
+          "total": {
+            "hot": 0,
+            "active": 0,
+            "calm": 0,
+            "cold": 0
+          },
+          "fourmeme": {
+            "hot": 0,
+            "active": 0,
+            "calm": 0,
+            "cold": 3
+          },
+          "flap": {
+            "hot": 0,
+            "active": 0,
+            "calm": 0,
+            "cold": 0
+          }
+        },
+        "peakHour": null
+      }
+    },
+    {
+      "id": "summary_1",
+      "fn": "buildSummary",
+      "args": [
+        [],
+        [
+          "fourmeme",
+          "flap"
+        ]
+      ],
+      "expect": {
+        "platforms": {
+          "total": {
+            "newTokens": 0,
+            "gradTotal": 0,
+            "gradDiscovered": 0
+          },
+          "fourmeme": {
+            "newTokens": 0,
+            "gradTotal": 0,
+            "gradDiscovered": 0
+          },
+          "flap": {
+            "newTokens": 0,
+            "gradTotal": 0,
+            "gradDiscovered": 0
+          }
+        },
+        "total": {
+          "newTokens": 0,
+          "gradTotal": 0,
+          "gradDiscovered": 0
+        },
+        "heatCounts": {
+          "total": {
+            "hot": 0,
+            "active": 0,
+            "calm": 0,
+            "cold": 0
+          },
+          "fourmeme": {
+            "hot": 0,
+            "active": 0,
+            "calm": 0,
+            "cold": 0
+          },
+          "flap": {
+            "hot": 0,
+            "active": 0,
+            "calm": 0,
+            "cold": 0
+          }
+        },
+        "peakHour": null
+      }
+    },
+    {
+      "id": "summary_2",
+      "fn": "buildSummary",
+      "args": [
+        [],
+        []
+      ],
+      "expect": {
+        "platforms": {
+          "total": {
+            "newTokens": 0,
+            "gradTotal": 0,
+            "gradDiscovered": 0
+          }
+        },
+        "total": {
+          "newTokens": 0,
+          "gradTotal": 0,
+          "gradDiscovered": 0
+        },
+        "heatCounts": {
+          "total": {
+            "hot": 0,
+            "active": 0,
+            "calm": 0,
+            "cold": 0
+          }
+        },
+        "peakHour": null
+      }
+    },
+    {
+      "id": "summary_3",
+      "fn": "buildSummary",
+      "args": [
+        [
+          {
+            "hourStart": "2026-11-18T00:00:00.000Z",
+            "platforms": {
+              "fourmeme": {
+                "newTokens": 10,
+                "gradTotal": 1,
+                "gradDiscovered": 1
+              }
+            },
+            "total": {
+              "newTokens": 10,
+              "gradTotal": 1,
+              "gradDiscovered": 1
+            },
+            "heat": {}
+          },
+          {
+            "hourStart": "2026-11-18T01:00:00.000Z",
+            "platforms": {
+              "fourmeme": {
+                "newTokens": 10,
+                "gradTotal": 1,
+                "gradDiscovered": 1
+              }
+            },
+            "total": {
+              "newTokens": 10,
+              "gradTotal": 1,
+              "gradDiscovered": 1
+            },
+            "heat": {}
+          }
+        ],
+        [
+          "fourmeme"
+        ]
+      ],
+      "expect": {
+        "platforms": {
+          "total": {
+            "newTokens": 20,
+            "gradTotal": 2,
+            "gradDiscovered": 2
+          },
+          "fourmeme": {
+            "newTokens": 20,
+            "gradTotal": 2,
+            "gradDiscovered": 2
+          }
+        },
+        "total": {
+          "newTokens": 20,
+          "gradTotal": 2,
+          "gradDiscovered": 2
+        },
+        "heatCounts": {
+          "total": {
+            "hot": 0,
+            "active": 0,
+            "calm": 0,
+            "cold": 0
+          },
+          "fourmeme": {
+            "hot": 0,
+            "active": 0,
+            "calm": 0,
+            "cold": 0
+          }
+        },
+        "peakHour": {
+          "hourStart": "2026-11-18T00:00:00.000Z",
+          "score": 15
+        }
+      }
+    },
+    {
+      "id": "summary_4",
+      "fn": "buildSummary",
+      "args": [
+        [
+          {
+            "hourStart": "2026-11-18T00:00:00.000Z",
+            "platforms": {
+              "fourmeme": {
+                "newTokens": 10,
+                "gradTotal": 2,
+                "gradDiscovered": 2
+              }
+            },
+            "total": {
+              "newTokens": 10,
+              "gradTotal": 2,
+              "gradDiscovered": 2
+            },
+            "heat": {}
+          },
+          {
+            "hourStart": "2026-11-18T01:00:00.000Z",
+            "platforms": {
+              "fourmeme": {
+                "newTokens": 12,
+                "gradTotal": 2,
+                "gradDiscovered": 2
+              }
+            },
+            "total": {
+              "newTokens": 12,
+              "gradTotal": 2,
+              "gradDiscovered": 2
+            },
+            "heat": {}
+          }
+        ],
+        [
+          "fourmeme"
+        ]
+      ],
+      "expect": {
+        "platforms": {
+          "total": {
+            "newTokens": 22,
+            "gradTotal": 4,
+            "gradDiscovered": 4
+          },
+          "fourmeme": {
+            "newTokens": 22,
+            "gradTotal": 4,
+            "gradDiscovered": 4
+          }
+        },
+        "total": {
+          "newTokens": 22,
+          "gradTotal": 4,
+          "gradDiscovered": 4
+        },
+        "heatCounts": {
+          "total": {
+            "hot": 0,
+            "active": 0,
+            "calm": 0,
+            "cold": 0
+          },
+          "fourmeme": {
+            "hot": 0,
+            "active": 0,
+            "calm": 0,
+            "cold": 0
+          }
+        },
+        "peakHour": {
+          "hourStart": "2026-11-18T01:00:00.000Z",
+          "score": 22
+        }
+      }
+    },
+    {
+      "id": "summary_5",
+      "fn": "buildSummary",
+      "args": [
+        [
+          {
+            "hourStart": "2026-11-18T00:00:00.000Z",
+            "platforms": {
+              "fourmeme": {
+                "newTokens": 10,
+                "gradTotal": null,
+                "gradDiscovered": null
+              }
+            },
+            "total": {
+              "newTokens": 10,
+              "gradTotal": null,
+              "gradDiscovered": null
+            },
+            "heat": {}
+          },
+          {
+            "hourStart": "2026-11-18T01:00:00.000Z",
+            "platforms": {
+              "fourmeme": {
+                "newTokens": 12,
+                "gradTotal": 2,
+                "gradDiscovered": 2
+              }
+            },
+            "total": {
+              "newTokens": 12,
+              "gradTotal": 2,
+              "gradDiscovered": 2
+            },
+            "heat": {}
+          }
+        ],
+        [
+          "fourmeme"
+        ]
+      ],
+      "expect": {
+        "platforms": {
+          "total": {
+            "newTokens": 22,
+            "gradTotal": null,
+            "gradDiscovered": null
+          },
+          "fourmeme": {
+            "newTokens": 22,
+            "gradTotal": null,
+            "gradDiscovered": null
+          }
+        },
+        "total": {
+          "newTokens": 22,
+          "gradTotal": null,
+          "gradDiscovered": null
+        },
+        "heatCounts": {
+          "total": {
+            "hot": 0,
+            "active": 0,
+            "calm": 0,
+            "cold": 0
+          },
+          "fourmeme": {
+            "hot": 0,
+            "active": 0,
+            "calm": 0,
+            "cold": 0
+          }
+        },
+        "peakHour": {
+          "hourStart": "2026-11-18T01:00:00.000Z",
+          "score": 22
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,3680 @@
+{
+  "schema": "web-case/v1",
+  "id": "w7-events",
+  "slice": "w7",
+  "description": "W7 /api/events + DELETE /api/events/purge HTTP fixtures (chain fix, narrative enrich disabled DIV-M6-002, purge branches)",
+  "cases": [
+    {
+      "id": "w7-events-default-order-chain-fix",
+      "request": {
+        "method": "GET",
+        "path": "/api/events",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_events": [
+            {
+              "id": "ev1",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy1",
+              "created_at": "2026-12-25T00:00:01.000Z",
+              "summary": "s1",
+              "details": {
+                "k": 1
+              }
+            },
+            {
+              "id": "ev2",
+              "experiment_id": "exp-2",
+              "action": "sell",
+              "chain": "keep",
+              "created_at": "2026-12-25T00:00:03.000Z",
+              "summary": "s2",
+              "details": {
+                "k": 2
+              }
+            },
+            {
+              "id": "ev3",
+              "experiment_id": "exp-3",
+              "action": "buy",
+              "chain": "nullchain",
+              "created_at": "2026-12-25T00:00:02.000Z",
+              "summary": "s3",
+              "details": null
+            },
+            {
+              "id": "ev4",
+              "experiment_id": null,
+              "action": "buy",
+              "chain": "noexp",
+              "created_at": "2026-12-25T00:00:04.000Z",
+              "summary": null,
+              "details": {
+                "k": 4
+              }
+            },
+            {
+              "id": "ev5",
+              "experiment_id": "exp-4",
+              "action": "deploy",
+              "chain": "old",
+              "created_at": "2026-12-25T00:00:05.000Z",
+              "summary": "s5",
+              "details": {
+                "k": 5
+              }
+            },
+            {
+              "id": "ev6",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy6",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "summary": "s6",
+              "details": {
+                "k": 6
+              }
+            }
+          ],
+          "experiments": [
+            {
+              "id": "exp-1",
+              "blockchain": "bsc"
+            },
+            {
+              "id": "exp-2",
+              "blockchain": "all"
+            },
+            {
+              "id": "exp-3",
+              "blockchain": null
+            },
+            {
+              "id": "exp-4",
+              "blockchain": "flap"
+            },
+            {
+              "id": "exp-5",
+              "blockchain": "other"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "914"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "id": "ev5",
+              "experiment_id": "exp-4",
+              "action": "deploy",
+              "chain": "flap",
+              "created_at": "2026-12-25T00:00:05.000Z",
+              "summary": "s5",
+              "details": {
+                "k": 5
+              }
+            },
+            {
+              "id": "ev4",
+              "experiment_id": null,
+              "action": "buy",
+              "chain": "noexp",
+              "created_at": "2026-12-25T00:00:04.000Z",
+              "summary": null,
+              "details": {
+                "k": 4
+              }
+            },
+            {
+              "id": "ev2",
+              "experiment_id": "exp-2",
+              "action": "sell",
+              "chain": "keep",
+              "created_at": "2026-12-25T00:00:03.000Z",
+              "summary": "s2",
+              "details": {
+                "k": 2
+              }
+            },
+            {
+              "id": "ev3",
+              "experiment_id": "exp-3",
+              "action": "buy",
+              "chain": "nullchain",
+              "created_at": "2026-12-25T00:00:02.000Z",
+              "summary": "s3",
+              "details": null
+            },
+            {
+              "id": "ev1",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "bsc",
+              "created_at": "2026-12-25T00:00:01.000Z",
+              "summary": "s1",
+              "details": {
+                "k": 1
+              }
+            },
+            {
+              "id": "ev6",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "bsc",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "summary": "s6",
+              "details": {
+                "k": 6
+              }
+            }
+          ],
+          "pagination": {
+            "total": 6,
+            "limit": 50,
+            "offset": 0
+          }
+        },
+        "body_sha256": "34a337a8d7bffd755b84a8eb66251531b67d1640c697c3c390e355d1149ce188",
+        "body_length": 914,
+        "db_calls": [
+          {
+            "table": "experiment_events",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              49
+            ],
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, blockchain",
+            "filters": [
+              [
+                "in",
+                "id",
+                [
+                  "exp-4",
+                  "exp-2",
+                  "exp-3",
+                  "exp-1"
+                ]
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-events-filter-pagination",
+      "request": {
+        "method": "GET",
+        "path": "/api/events",
+        "headers": {},
+        "query": {
+          "experiment_id": "exp-1",
+          "action": "buy",
+          "limit": "1",
+          "offset": "1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_events": [
+            {
+              "id": "ev1",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy1",
+              "created_at": "2026-12-25T00:00:01.000Z",
+              "summary": "s1",
+              "details": {
+                "k": 1
+              }
+            },
+            {
+              "id": "ev2",
+              "experiment_id": "exp-2",
+              "action": "sell",
+              "chain": "keep",
+              "created_at": "2026-12-25T00:00:03.000Z",
+              "summary": "s2",
+              "details": {
+                "k": 2
+              }
+            },
+            {
+              "id": "ev3",
+              "experiment_id": "exp-3",
+              "action": "buy",
+              "chain": "nullchain",
+              "created_at": "2026-12-25T00:00:02.000Z",
+              "summary": "s3",
+              "details": null
+            },
+            {
+              "id": "ev4",
+              "experiment_id": null,
+              "action": "buy",
+              "chain": "noexp",
+              "created_at": "2026-12-25T00:00:04.000Z",
+              "summary": null,
+              "details": {
+                "k": 4
+              }
+            },
+            {
+              "id": "ev5",
+              "experiment_id": "exp-4",
+              "action": "deploy",
+              "chain": "old",
+              "created_at": "2026-12-25T00:00:05.000Z",
+              "summary": "s5",
+              "details": {
+                "k": 5
+              }
+            },
+            {
+              "id": "ev6",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy6",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "summary": "s6",
+              "details": {
+                "k": 6
+              }
+            }
+          ],
+          "experiments": [
+            {
+              "id": "exp-1",
+              "blockchain": "bsc"
+            },
+            {
+              "id": "exp-2",
+              "blockchain": "all"
+            },
+            {
+              "id": "exp-3",
+              "blockchain": null
+            },
+            {
+              "id": "exp-4",
+              "blockchain": "flap"
+            },
+            {
+              "id": "exp-5",
+              "blockchain": "other"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "210"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "id": "ev6",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "bsc",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "summary": "s6",
+              "details": {
+                "k": 6
+              }
+            }
+          ],
+          "pagination": {
+            "total": 2,
+            "limit": 1,
+            "offset": 1
+          }
+        },
+        "body_sha256": "59a89d916a77a72b375b6f6f98714c051bb0b18e4487b4e9846e6b0e3718727f",
+        "body_length": 210,
+        "db_calls": [
+          {
+            "table": "experiment_events",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ],
+              [
+                "eq",
+                "experiment_id",
+                "exp-1"
+              ],
+              [
+                "eq",
+                "action",
+                "buy"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              1,
+              1
+            ],
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, blockchain",
+            "filters": [
+              [
+                "in",
+                "id",
+                [
+                  "exp-1"
+                ]
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-events-no-experiment-ids",
+      "request": {
+        "method": "GET",
+        "path": "/api/events",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_events": [
+            {
+              "id": "n1",
+              "experiment_id": null,
+              "action": "buy",
+              "chain": "x",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            },
+            {
+              "id": "n2",
+              "experiment_id": "",
+              "action": "buy",
+              "chain": "y",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            }
+          ],
+          "experiments": [
+            {
+              "id": "exp-1",
+              "blockchain": "bsc"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "396"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "id": "n1",
+              "experiment_id": null,
+              "action": "buy",
+              "chain": "x",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            },
+            {
+              "id": "n2",
+              "experiment_id": "",
+              "action": "buy",
+              "chain": "y",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            }
+          ],
+          "pagination": {
+            "total": 2,
+            "limit": 50,
+            "offset": 0
+          }
+        },
+        "body_sha256": "72c8e0ebc8da23f3160c5dec65d2c95ac84ad9480a6d31e9834cbfd4f2a7aa48",
+        "body_length": 396,
+        "db_calls": [
+          {
+            "table": "experiment_events",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              49
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-events-experiments-error-ignored",
+      "request": {
+        "method": "GET",
+        "path": "/api/events",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_events": [
+            {
+              "id": "ev1",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy1",
+              "created_at": "2026-12-25T00:00:01.000Z",
+              "summary": "s1",
+              "details": {
+                "k": 1
+              }
+            },
+            {
+              "id": "ev2",
+              "experiment_id": "exp-2",
+              "action": "sell",
+              "chain": "keep",
+              "created_at": "2026-12-25T00:00:03.000Z",
+              "summary": "s2",
+              "details": {
+                "k": 2
+              }
+            },
+            {
+              "id": "ev3",
+              "experiment_id": "exp-3",
+              "action": "buy",
+              "chain": "nullchain",
+              "created_at": "2026-12-25T00:00:02.000Z",
+              "summary": "s3",
+              "details": null
+            },
+            {
+              "id": "ev4",
+              "experiment_id": null,
+              "action": "buy",
+              "chain": "noexp",
+              "created_at": "2026-12-25T00:00:04.000Z",
+              "summary": null,
+              "details": {
+                "k": 4
+              }
+            },
+            {
+              "id": "ev5",
+              "experiment_id": "exp-4",
+              "action": "deploy",
+              "chain": "old",
+              "created_at": "2026-12-25T00:00:05.000Z",
+              "summary": "s5",
+              "details": {
+                "k": 5
+              }
+            },
+            {
+              "id": "ev6",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy6",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "summary": "s6",
+              "details": {
+                "k": 6
+              }
+            }
+          ],
+          "experiments": [
+            {
+              "id": "exp-1",
+              "blockchain": "bsc"
+            },
+            {
+              "id": "exp-2",
+              "blockchain": "all"
+            },
+            {
+              "id": "exp-3",
+              "blockchain": null
+            },
+            {
+              "id": "exp-4",
+              "blockchain": "flap"
+            },
+            {
+              "id": "exp-5",
+              "blockchain": "other"
+            }
+          ]
+        },
+        "errors": {
+          "experiments.select": {
+            "message": "exp lookup boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "921"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "id": "ev5",
+              "experiment_id": "exp-4",
+              "action": "deploy",
+              "chain": "old",
+              "created_at": "2026-12-25T00:00:05.000Z",
+              "summary": "s5",
+              "details": {
+                "k": 5
+              }
+            },
+            {
+              "id": "ev4",
+              "experiment_id": null,
+              "action": "buy",
+              "chain": "noexp",
+              "created_at": "2026-12-25T00:00:04.000Z",
+              "summary": null,
+              "details": {
+                "k": 4
+              }
+            },
+            {
+              "id": "ev2",
+              "experiment_id": "exp-2",
+              "action": "sell",
+              "chain": "keep",
+              "created_at": "2026-12-25T00:00:03.000Z",
+              "summary": "s2",
+              "details": {
+                "k": 2
+              }
+            },
+            {
+              "id": "ev3",
+              "experiment_id": "exp-3",
+              "action": "buy",
+              "chain": "nullchain",
+              "created_at": "2026-12-25T00:00:02.000Z",
+              "summary": "s3",
+              "details": null
+            },
+            {
+              "id": "ev1",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy1",
+              "created_at": "2026-12-25T00:00:01.000Z",
+              "summary": "s1",
+              "details": {
+                "k": 1
+              }
+            },
+            {
+              "id": "ev6",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy6",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "summary": "s6",
+              "details": {
+                "k": 6
+              }
+            }
+          ],
+          "pagination": {
+            "total": 6,
+            "limit": 50,
+            "offset": 0
+          }
+        },
+        "body_sha256": "94ef60e9d70c973ee9370a298af8595d066db32cd6ed2a287af60c3839efe529",
+        "body_length": 921,
+        "db_calls": [
+          {
+            "table": "experiment_events",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              49
+            ],
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, blockchain",
+            "filters": [
+              [
+                "in",
+                "id",
+                [
+                  "exp-4",
+                  "exp-2",
+                  "exp-3",
+                  "exp-1"
+                ]
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-events-db-error",
+      "request": {
+        "method": "GET",
+        "path": "/api/events",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_events": [
+            {
+              "id": "ev1",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy1",
+              "created_at": "2026-12-25T00:00:01.000Z",
+              "summary": "s1",
+              "details": {
+                "k": 1
+              }
+            },
+            {
+              "id": "ev2",
+              "experiment_id": "exp-2",
+              "action": "sell",
+              "chain": "keep",
+              "created_at": "2026-12-25T00:00:03.000Z",
+              "summary": "s2",
+              "details": {
+                "k": 2
+              }
+            },
+            {
+              "id": "ev3",
+              "experiment_id": "exp-3",
+              "action": "buy",
+              "chain": "nullchain",
+              "created_at": "2026-12-25T00:00:02.000Z",
+              "summary": "s3",
+              "details": null
+            },
+            {
+              "id": "ev4",
+              "experiment_id": null,
+              "action": "buy",
+              "chain": "noexp",
+              "created_at": "2026-12-25T00:00:04.000Z",
+              "summary": null,
+              "details": {
+                "k": 4
+              }
+            },
+            {
+              "id": "ev5",
+              "experiment_id": "exp-4",
+              "action": "deploy",
+              "chain": "old",
+              "created_at": "2026-12-25T00:00:05.000Z",
+              "summary": "s5",
+              "details": {
+                "k": 5
+              }
+            },
+            {
+              "id": "ev6",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy6",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "summary": "s6",
+              "details": {
+                "k": 6
+              }
+            }
+          ],
+          "experiments": [
+            {
+              "id": "exp-1",
+              "blockchain": "bsc"
+            },
+            {
+              "id": "exp-2",
+              "blockchain": "all"
+            },
+            {
+              "id": "exp-3",
+              "blockchain": null
+            },
+            {
+              "id": "exp-4",
+              "blockchain": "flap"
+            },
+            {
+              "id": "exp-5",
+              "blockchain": "other"
+            }
+          ]
+        },
+        "errors": {
+          "experiment_events.select": {
+            "message": "events boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "39"
+        },
+        "json": {
+          "success": false,
+          "error": "events boom"
+        },
+        "body_sha256": "13da413eec99692232c4566c308a0c9c90164963d2acdc5e5929bc3f40ee0e14",
+        "body_length": 39,
+        "db_calls": [
+          {
+            "table": "experiment_events",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              49
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-events-negative-offset",
+      "request": {
+        "method": "GET",
+        "path": "/api/events",
+        "headers": {},
+        "query": {
+          "offset": "-1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_events": [
+            {
+              "id": "ev1",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy1",
+              "created_at": "2026-12-25T00:00:01.000Z",
+              "summary": "s1",
+              "details": {
+                "k": 1
+              }
+            },
+            {
+              "id": "ev2",
+              "experiment_id": "exp-2",
+              "action": "sell",
+              "chain": "keep",
+              "created_at": "2026-12-25T00:00:03.000Z",
+              "summary": "s2",
+              "details": {
+                "k": 2
+              }
+            },
+            {
+              "id": "ev3",
+              "experiment_id": "exp-3",
+              "action": "buy",
+              "chain": "nullchain",
+              "created_at": "2026-12-25T00:00:02.000Z",
+              "summary": "s3",
+              "details": null
+            },
+            {
+              "id": "ev4",
+              "experiment_id": null,
+              "action": "buy",
+              "chain": "noexp",
+              "created_at": "2026-12-25T00:00:04.000Z",
+              "summary": null,
+              "details": {
+                "k": 4
+              }
+            },
+            {
+              "id": "ev5",
+              "experiment_id": "exp-4",
+              "action": "deploy",
+              "chain": "old",
+              "created_at": "2026-12-25T00:00:05.000Z",
+              "summary": "s5",
+              "details": {
+                "k": 5
+              }
+            },
+            {
+              "id": "ev6",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy6",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "summary": "s6",
+              "details": {
+                "k": 6
+              }
+            }
+          ],
+          "experiments": [
+            {
+              "id": "exp-1",
+              "blockchain": "bsc"
+            },
+            {
+              "id": "exp-2",
+              "blockchain": "all"
+            },
+            {
+              "id": "exp-3",
+              "blockchain": null
+            },
+            {
+              "id": "exp-4",
+              "blockchain": "flap"
+            },
+            {
+              "id": "exp-5",
+              "blockchain": "other"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "59"
+        },
+        "json": {
+          "success": false,
+          "error": "Requested range not satisfiable"
+        },
+        "body_sha256": "8366a9fe83373103ce7a07d76ae7a3b18e7f133eb64c64a515c1497295727225",
+        "body_length": 59,
+        "db_calls": [
+          {
+            "table": "experiment_events",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              -1,
+              48
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-events-negative-limit",
+      "request": {
+        "method": "GET",
+        "path": "/api/events",
+        "headers": {},
+        "query": {
+          "limit": "-5"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_events": [
+            {
+              "id": "ev1",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy1",
+              "created_at": "2026-12-25T00:00:01.000Z",
+              "summary": "s1",
+              "details": {
+                "k": 1
+              }
+            },
+            {
+              "id": "ev2",
+              "experiment_id": "exp-2",
+              "action": "sell",
+              "chain": "keep",
+              "created_at": "2026-12-25T00:00:03.000Z",
+              "summary": "s2",
+              "details": {
+                "k": 2
+              }
+            },
+            {
+              "id": "ev3",
+              "experiment_id": "exp-3",
+              "action": "buy",
+              "chain": "nullchain",
+              "created_at": "2026-12-25T00:00:02.000Z",
+              "summary": "s3",
+              "details": null
+            },
+            {
+              "id": "ev4",
+              "experiment_id": null,
+              "action": "buy",
+              "chain": "noexp",
+              "created_at": "2026-12-25T00:00:04.000Z",
+              "summary": null,
+              "details": {
+                "k": 4
+              }
+            },
+            {
+              "id": "ev5",
+              "experiment_id": "exp-4",
+              "action": "deploy",
+              "chain": "old",
+              "created_at": "2026-12-25T00:00:05.000Z",
+              "summary": "s5",
+              "details": {
+                "k": 5
+              }
+            },
+            {
+              "id": "ev6",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy6",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "summary": "s6",
+              "details": {
+                "k": 6
+              }
+            }
+          ],
+          "experiments": [
+            {
+              "id": "exp-1",
+              "blockchain": "bsc"
+            },
+            {
+              "id": "exp-2",
+              "blockchain": "all"
+            },
+            {
+              "id": "exp-3",
+              "blockchain": null
+            },
+            {
+              "id": "exp-4",
+              "blockchain": "flap"
+            },
+            {
+              "id": "exp-5",
+              "blockchain": "other"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "59"
+        },
+        "json": {
+          "success": false,
+          "error": "Requested range not satisfiable"
+        },
+        "body_sha256": "8366a9fe83373103ce7a07d76ae7a3b18e7f133eb64c64a515c1497295727225",
+        "body_length": 59,
+        "db_calls": [
+          {
+            "table": "experiment_events",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              -6
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-events-zero-limit",
+      "request": {
+        "method": "GET",
+        "path": "/api/events",
+        "headers": {},
+        "query": {
+          "limit": "0"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_events": [
+            {
+              "id": "ev1",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy1",
+              "created_at": "2026-12-25T00:00:01.000Z",
+              "summary": "s1",
+              "details": {
+                "k": 1
+              }
+            },
+            {
+              "id": "ev2",
+              "experiment_id": "exp-2",
+              "action": "sell",
+              "chain": "keep",
+              "created_at": "2026-12-25T00:00:03.000Z",
+              "summary": "s2",
+              "details": {
+                "k": 2
+              }
+            },
+            {
+              "id": "ev3",
+              "experiment_id": "exp-3",
+              "action": "buy",
+              "chain": "nullchain",
+              "created_at": "2026-12-25T00:00:02.000Z",
+              "summary": "s3",
+              "details": null
+            },
+            {
+              "id": "ev4",
+              "experiment_id": null,
+              "action": "buy",
+              "chain": "noexp",
+              "created_at": "2026-12-25T00:00:04.000Z",
+              "summary": null,
+              "details": {
+                "k": 4
+              }
+            },
+            {
+              "id": "ev5",
+              "experiment_id": "exp-4",
+              "action": "deploy",
+              "chain": "old",
+              "created_at": "2026-12-25T00:00:05.000Z",
+              "summary": "s5",
+              "details": {
+                "k": 5
+              }
+            },
+            {
+              "id": "ev6",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy6",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "summary": "s6",
+              "details": {
+                "k": 6
+              }
+            }
+          ],
+          "experiments": [
+            {
+              "id": "exp-1",
+              "blockchain": "bsc"
+            },
+            {
+              "id": "exp-2",
+              "blockchain": "all"
+            },
+            {
+              "id": "exp-3",
+              "blockchain": null
+            },
+            {
+              "id": "exp-4",
+              "blockchain": "flap"
+            },
+            {
+              "id": "exp-5",
+              "blockchain": "other"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "59"
+        },
+        "json": {
+          "success": false,
+          "error": "Requested range not satisfiable"
+        },
+        "body_sha256": "8366a9fe83373103ce7a07d76ae7a3b18e7f133eb64c64a515c1497295727225",
+        "body_length": 59,
+        "db_calls": [
+          {
+            "table": "experiment_events",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              -1
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-events-large-limit-unclamped",
+      "request": {
+        "method": "GET",
+        "path": "/api/events",
+        "headers": {},
+        "query": {
+          "limit": "2000"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_events": [
+            {
+              "id": "ev1",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy1",
+              "created_at": "2026-12-25T00:00:01.000Z",
+              "summary": "s1",
+              "details": {
+                "k": 1
+              }
+            },
+            {
+              "id": "ev2",
+              "experiment_id": "exp-2",
+              "action": "sell",
+              "chain": "keep",
+              "created_at": "2026-12-25T00:00:03.000Z",
+              "summary": "s2",
+              "details": {
+                "k": 2
+              }
+            },
+            {
+              "id": "ev3",
+              "experiment_id": "exp-3",
+              "action": "buy",
+              "chain": "nullchain",
+              "created_at": "2026-12-25T00:00:02.000Z",
+              "summary": "s3",
+              "details": null
+            },
+            {
+              "id": "ev4",
+              "experiment_id": null,
+              "action": "buy",
+              "chain": "noexp",
+              "created_at": "2026-12-25T00:00:04.000Z",
+              "summary": null,
+              "details": {
+                "k": 4
+              }
+            },
+            {
+              "id": "ev5",
+              "experiment_id": "exp-4",
+              "action": "deploy",
+              "chain": "old",
+              "created_at": "2026-12-25T00:00:05.000Z",
+              "summary": "s5",
+              "details": {
+                "k": 5
+              }
+            },
+            {
+              "id": "ev6",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy6",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "summary": "s6",
+              "details": {
+                "k": 6
+              }
+            }
+          ],
+          "experiments": [
+            {
+              "id": "exp-1",
+              "blockchain": "bsc"
+            },
+            {
+              "id": "exp-2",
+              "blockchain": "all"
+            },
+            {
+              "id": "exp-3",
+              "blockchain": null
+            },
+            {
+              "id": "exp-4",
+              "blockchain": "flap"
+            },
+            {
+              "id": "exp-5",
+              "blockchain": "other"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "916"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "id": "ev5",
+              "experiment_id": "exp-4",
+              "action": "deploy",
+              "chain": "flap",
+              "created_at": "2026-12-25T00:00:05.000Z",
+              "summary": "s5",
+              "details": {
+                "k": 5
+              }
+            },
+            {
+              "id": "ev4",
+              "experiment_id": null,
+              "action": "buy",
+              "chain": "noexp",
+              "created_at": "2026-12-25T00:00:04.000Z",
+              "summary": null,
+              "details": {
+                "k": 4
+              }
+            },
+            {
+              "id": "ev2",
+              "experiment_id": "exp-2",
+              "action": "sell",
+              "chain": "keep",
+              "created_at": "2026-12-25T00:00:03.000Z",
+              "summary": "s2",
+              "details": {
+                "k": 2
+              }
+            },
+            {
+              "id": "ev3",
+              "experiment_id": "exp-3",
+              "action": "buy",
+              "chain": "nullchain",
+              "created_at": "2026-12-25T00:00:02.000Z",
+              "summary": "s3",
+              "details": null
+            },
+            {
+              "id": "ev1",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "bsc",
+              "created_at": "2026-12-25T00:00:01.000Z",
+              "summary": "s1",
+              "details": {
+                "k": 1
+              }
+            },
+            {
+              "id": "ev6",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "bsc",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "summary": "s6",
+              "details": {
+                "k": 6
+              }
+            }
+          ],
+          "pagination": {
+            "total": 6,
+            "limit": 2000,
+            "offset": 0
+          }
+        },
+        "body_sha256": "8a41bb2e0894233c6b3d7372d41c97d5aff6aedbe4373c165d6f6d5470d32bdd",
+        "body_length": 916,
+        "db_calls": [
+          {
+            "table": "experiment_events",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              1999
+            ],
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, blockchain",
+            "filters": [
+              [
+                "in",
+                "id",
+                [
+                  "exp-4",
+                  "exp-2",
+                  "exp-3",
+                  "exp-1"
+                ]
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-events-repeated-limit-array",
+      "request": {
+        "method": "GET",
+        "path": "/api/events",
+        "headers": {},
+        "query": {
+          "limit": [
+            "2",
+            "5"
+          ],
+          "offset": [
+            "0",
+            "5"
+          ]
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_events": [
+            {
+              "id": "ev1",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy1",
+              "created_at": "2026-12-25T00:00:01.000Z",
+              "summary": "s1",
+              "details": {
+                "k": 1
+              }
+            },
+            {
+              "id": "ev2",
+              "experiment_id": "exp-2",
+              "action": "sell",
+              "chain": "keep",
+              "created_at": "2026-12-25T00:00:03.000Z",
+              "summary": "s2",
+              "details": {
+                "k": 2
+              }
+            },
+            {
+              "id": "ev3",
+              "experiment_id": "exp-3",
+              "action": "buy",
+              "chain": "nullchain",
+              "created_at": "2026-12-25T00:00:02.000Z",
+              "summary": "s3",
+              "details": null
+            },
+            {
+              "id": "ev4",
+              "experiment_id": null,
+              "action": "buy",
+              "chain": "noexp",
+              "created_at": "2026-12-25T00:00:04.000Z",
+              "summary": null,
+              "details": {
+                "k": 4
+              }
+            },
+            {
+              "id": "ev5",
+              "experiment_id": "exp-4",
+              "action": "deploy",
+              "chain": "old",
+              "created_at": "2026-12-25T00:00:05.000Z",
+              "summary": "s5",
+              "details": {
+                "k": 5
+              }
+            },
+            {
+              "id": "ev6",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy6",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "summary": "s6",
+              "details": {
+                "k": 6
+              }
+            }
+          ],
+          "experiments": [
+            {
+              "id": "exp-1",
+              "blockchain": "bsc"
+            },
+            {
+              "id": "exp-2",
+              "blockchain": "all"
+            },
+            {
+              "id": "exp-3",
+              "blockchain": null
+            },
+            {
+              "id": "exp-4",
+              "blockchain": "flap"
+            },
+            {
+              "id": "exp-5",
+              "blockchain": "other"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "352"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "id": "ev5",
+              "experiment_id": "exp-4",
+              "action": "deploy",
+              "chain": "flap",
+              "created_at": "2026-12-25T00:00:05.000Z",
+              "summary": "s5",
+              "details": {
+                "k": 5
+              }
+            },
+            {
+              "id": "ev4",
+              "experiment_id": null,
+              "action": "buy",
+              "chain": "noexp",
+              "created_at": "2026-12-25T00:00:04.000Z",
+              "summary": null,
+              "details": {
+                "k": 4
+              }
+            }
+          ],
+          "pagination": {
+            "total": 6,
+            "limit": 2,
+            "offset": 0
+          }
+        },
+        "body_sha256": "41e2e730629b265da255be3f1659edc671f003f9e31ff3fff6e0aaad92dc51ed",
+        "body_length": 352,
+        "db_calls": [
+          {
+            "table": "experiment_events",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              1
+            ],
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, blockchain",
+            "filters": [
+              [
+                "in",
+                "id",
+                [
+                  "exp-4"
+                ]
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-events-empty-filters",
+      "request": {
+        "method": "GET",
+        "path": "/api/events",
+        "headers": {},
+        "query": {
+          "experiment_id": "",
+          "action": ""
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_events": [
+            {
+              "id": "ev1",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy1",
+              "created_at": "2026-12-25T00:00:01.000Z",
+              "summary": "s1",
+              "details": {
+                "k": 1
+              }
+            },
+            {
+              "id": "ev2",
+              "experiment_id": "exp-2",
+              "action": "sell",
+              "chain": "keep",
+              "created_at": "2026-12-25T00:00:03.000Z",
+              "summary": "s2",
+              "details": {
+                "k": 2
+              }
+            },
+            {
+              "id": "ev3",
+              "experiment_id": "exp-3",
+              "action": "buy",
+              "chain": "nullchain",
+              "created_at": "2026-12-25T00:00:02.000Z",
+              "summary": "s3",
+              "details": null
+            },
+            {
+              "id": "ev4",
+              "experiment_id": null,
+              "action": "buy",
+              "chain": "noexp",
+              "created_at": "2026-12-25T00:00:04.000Z",
+              "summary": null,
+              "details": {
+                "k": 4
+              }
+            },
+            {
+              "id": "ev5",
+              "experiment_id": "exp-4",
+              "action": "deploy",
+              "chain": "old",
+              "created_at": "2026-12-25T00:00:05.000Z",
+              "summary": "s5",
+              "details": {
+                "k": 5
+              }
+            },
+            {
+              "id": "ev6",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy6",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "summary": "s6",
+              "details": {
+                "k": 6
+              }
+            }
+          ],
+          "experiments": [
+            {
+              "id": "exp-1",
+              "blockchain": "bsc"
+            },
+            {
+              "id": "exp-2",
+              "blockchain": "all"
+            },
+            {
+              "id": "exp-3",
+              "blockchain": null
+            },
+            {
+              "id": "exp-4",
+              "blockchain": "flap"
+            },
+            {
+              "id": "exp-5",
+              "blockchain": "other"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "914"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "id": "ev5",
+              "experiment_id": "exp-4",
+              "action": "deploy",
+              "chain": "flap",
+              "created_at": "2026-12-25T00:00:05.000Z",
+              "summary": "s5",
+              "details": {
+                "k": 5
+              }
+            },
+            {
+              "id": "ev4",
+              "experiment_id": null,
+              "action": "buy",
+              "chain": "noexp",
+              "created_at": "2026-12-25T00:00:04.000Z",
+              "summary": null,
+              "details": {
+                "k": 4
+              }
+            },
+            {
+              "id": "ev2",
+              "experiment_id": "exp-2",
+              "action": "sell",
+              "chain": "keep",
+              "created_at": "2026-12-25T00:00:03.000Z",
+              "summary": "s2",
+              "details": {
+                "k": 2
+              }
+            },
+            {
+              "id": "ev3",
+              "experiment_id": "exp-3",
+              "action": "buy",
+              "chain": "nullchain",
+              "created_at": "2026-12-25T00:00:02.000Z",
+              "summary": "s3",
+              "details": null
+            },
+            {
+              "id": "ev1",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "bsc",
+              "created_at": "2026-12-25T00:00:01.000Z",
+              "summary": "s1",
+              "details": {
+                "k": 1
+              }
+            },
+            {
+              "id": "ev6",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "bsc",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "summary": "s6",
+              "details": {
+                "k": 6
+              }
+            }
+          ],
+          "pagination": {
+            "total": 6,
+            "limit": 50,
+            "offset": 0
+          }
+        },
+        "body_sha256": "34a337a8d7bffd755b84a8eb66251531b67d1640c697c3c390e355d1149ce188",
+        "body_length": 914,
+        "db_calls": [
+          {
+            "table": "experiment_events",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              49
+            ],
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, blockchain",
+            "filters": [
+              [
+                "in",
+                "id",
+                [
+                  "exp-4",
+                  "exp-2",
+                  "exp-3",
+                  "exp-1"
+                ]
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-events-exponent-limit-quirk",
+      "request": {
+        "method": "GET",
+        "path": "/api/events",
+        "headers": {},
+        "query": {
+          "limit": "1e2"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_events": [
+            {
+              "id": "ev1",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy1",
+              "created_at": "2026-12-25T00:00:01.000Z",
+              "summary": "s1",
+              "details": {
+                "k": 1
+              }
+            },
+            {
+              "id": "ev2",
+              "experiment_id": "exp-2",
+              "action": "sell",
+              "chain": "keep",
+              "created_at": "2026-12-25T00:00:03.000Z",
+              "summary": "s2",
+              "details": {
+                "k": 2
+              }
+            },
+            {
+              "id": "ev3",
+              "experiment_id": "exp-3",
+              "action": "buy",
+              "chain": "nullchain",
+              "created_at": "2026-12-25T00:00:02.000Z",
+              "summary": "s3",
+              "details": null
+            },
+            {
+              "id": "ev4",
+              "experiment_id": null,
+              "action": "buy",
+              "chain": "noexp",
+              "created_at": "2026-12-25T00:00:04.000Z",
+              "summary": null,
+              "details": {
+                "k": 4
+              }
+            },
+            {
+              "id": "ev5",
+              "experiment_id": "exp-4",
+              "action": "deploy",
+              "chain": "old",
+              "created_at": "2026-12-25T00:00:05.000Z",
+              "summary": "s5",
+              "details": {
+                "k": 5
+              }
+            },
+            {
+              "id": "ev6",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy6",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "summary": "s6",
+              "details": {
+                "k": 6
+              }
+            }
+          ],
+          "experiments": [
+            {
+              "id": "exp-1",
+              "blockchain": "bsc"
+            },
+            {
+              "id": "exp-2",
+              "blockchain": "all"
+            },
+            {
+              "id": "exp-3",
+              "blockchain": null
+            },
+            {
+              "id": "exp-4",
+              "blockchain": "flap"
+            },
+            {
+              "id": "exp-5",
+              "blockchain": "other"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "214"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "id": "ev5",
+              "experiment_id": "exp-4",
+              "action": "deploy",
+              "chain": "flap",
+              "created_at": "2026-12-25T00:00:05.000Z",
+              "summary": "s5",
+              "details": {
+                "k": 5
+              }
+            }
+          ],
+          "pagination": {
+            "total": 6,
+            "limit": 1,
+            "offset": 0
+          }
+        },
+        "body_sha256": "3b7a8c4bb45984a23df2d82806b912e9c6bb23d4466f979410bd7c08f3b2c3ef",
+        "body_length": 214,
+        "db_calls": [
+          {
+            "table": "experiment_events",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              0
+            ],
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, blockchain",
+            "filters": [
+              [
+                "in",
+                "id",
+                [
+                  "exp-4"
+                ]
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-events-empty-table",
+      "request": {
+        "method": "GET",
+        "path": "/api/events",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "73"
+        },
+        "json": {
+          "success": true,
+          "data": [],
+          "pagination": {
+            "total": 0,
+            "limit": 50,
+            "offset": 0
+          }
+        },
+        "body_sha256": "a149df6c68f759142c5a2286ca7cf1541f526c220f1037e9e2d92fccae2b5fa5",
+        "body_length": 73,
+        "db_calls": [
+          {
+            "table": "experiment_events",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              49
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-events-no-match-action",
+      "request": {
+        "method": "GET",
+        "path": "/api/events",
+        "headers": {},
+        "query": {
+          "action": "no-such-action"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_events": [
+            {
+              "id": "ev1",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy1",
+              "created_at": "2026-12-25T00:00:01.000Z",
+              "summary": "s1",
+              "details": {
+                "k": 1
+              }
+            },
+            {
+              "id": "ev2",
+              "experiment_id": "exp-2",
+              "action": "sell",
+              "chain": "keep",
+              "created_at": "2026-12-25T00:00:03.000Z",
+              "summary": "s2",
+              "details": {
+                "k": 2
+              }
+            },
+            {
+              "id": "ev3",
+              "experiment_id": "exp-3",
+              "action": "buy",
+              "chain": "nullchain",
+              "created_at": "2026-12-25T00:00:02.000Z",
+              "summary": "s3",
+              "details": null
+            },
+            {
+              "id": "ev4",
+              "experiment_id": null,
+              "action": "buy",
+              "chain": "noexp",
+              "created_at": "2026-12-25T00:00:04.000Z",
+              "summary": null,
+              "details": {
+                "k": 4
+              }
+            },
+            {
+              "id": "ev5",
+              "experiment_id": "exp-4",
+              "action": "deploy",
+              "chain": "old",
+              "created_at": "2026-12-25T00:00:05.000Z",
+              "summary": "s5",
+              "details": {
+                "k": 5
+              }
+            },
+            {
+              "id": "ev6",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy6",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "summary": "s6",
+              "details": {
+                "k": 6
+              }
+            }
+          ],
+          "experiments": [
+            {
+              "id": "exp-1",
+              "blockchain": "bsc"
+            },
+            {
+              "id": "exp-2",
+              "blockchain": "all"
+            },
+            {
+              "id": "exp-3",
+              "blockchain": null
+            },
+            {
+              "id": "exp-4",
+              "blockchain": "flap"
+            },
+            {
+              "id": "exp-5",
+              "blockchain": "other"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "73"
+        },
+        "json": {
+          "success": true,
+          "data": [],
+          "pagination": {
+            "total": 0,
+            "limit": 50,
+            "offset": 0
+          }
+        },
+        "body_sha256": "a149df6c68f759142c5a2286ca7cf1541f526c220f1037e9e2d92fccae2b5fa5",
+        "body_length": 73,
+        "db_calls": [
+          {
+            "table": "experiment_events",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ],
+              [
+                "eq",
+                "action",
+                "no-such-action"
+              ]
+            ],
+            "count": "exact",
+            "range": [
+              0,
+              49
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-events-purge-all",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/events/purge",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "purgeAll": true
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_events": [
+            {
+              "id": "p1",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy-chain",
+              "created_at": "2026-12-23T00:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            },
+            {
+              "id": "p2",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy-chain",
+              "created_at": "2026-12-24T22:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "28"
+        },
+        "json": {
+          "success": true,
+          "deleted": 0
+        },
+        "body_sha256": "598f72b39183a25584ba8bb876d5307489a5547124d624a1197d44e17ece280e",
+        "body_length": 28,
+        "db_calls": [
+          {
+            "table": "experiment_events",
+            "op": "delete",
+            "columns": "id",
+            "filters": [
+              [
+                "neq",
+                "id",
+                "00000000-0000-0000-0000-000000000000"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-events-purge-all-truthy-string",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/events/purge",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "purgeAll": "yes",
+          "keepHours": 5
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_events": [
+            {
+              "id": "p1",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy-chain",
+              "created_at": "2026-12-23T00:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            },
+            {
+              "id": "p2",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy-chain",
+              "created_at": "2026-12-24T22:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "28"
+        },
+        "json": {
+          "success": true,
+          "deleted": 0
+        },
+        "body_sha256": "598f72b39183a25584ba8bb876d5307489a5547124d624a1197d44e17ece280e",
+        "body_length": 28,
+        "db_calls": [
+          {
+            "table": "experiment_events",
+            "op": "delete",
+            "columns": "id",
+            "filters": [
+              [
+                "neq",
+                "id",
+                "00000000-0000-0000-0000-000000000000"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-events-purge-keep-24h",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/events/purge",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "keepHours": 24,
+          "purgeAll": false
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_events": [
+            {
+              "id": "p1",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy-chain",
+              "created_at": "2026-12-23T00:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            },
+            {
+              "id": "p2",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy-chain",
+              "created_at": "2026-12-24T22:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "64"
+        },
+        "json": {
+          "success": true,
+          "deleted": 0,
+          "cutoff": "2026-12-24T00:00:00.000Z"
+        },
+        "body_sha256": "9a749022c6f3c620448161938bff26fdc2cad8272f7430972bf63f2c38ecbd3a",
+        "body_length": 64,
+        "db_calls": [
+          {
+            "table": "experiment_events",
+            "op": "delete",
+            "columns": "id",
+            "filters": [
+              [
+                "lt",
+                "created_at",
+                "2026-12-24T00:00:00.000Z"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-events-purge-keep-string",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/events/purge",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "keepHours": "12"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_events": [
+            {
+              "id": "p1",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy-chain",
+              "created_at": "2026-12-23T00:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            },
+            {
+              "id": "p2",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy-chain",
+              "created_at": "2026-12-24T22:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "64"
+        },
+        "json": {
+          "success": true,
+          "deleted": 0,
+          "cutoff": "2026-12-24T12:00:00.000Z"
+        },
+        "body_sha256": "aca1b65bd4fb4b32f971c7ed692139b218dc4cd2a1c5b9c7250c97c3dea1a45a",
+        "body_length": 64,
+        "db_calls": [
+          {
+            "table": "experiment_events",
+            "op": "delete",
+            "columns": "id",
+            "filters": [
+              [
+                "lt",
+                "created_at",
+                "2026-12-24T12:00:00.000Z"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-events-purge-keep-fraction",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/events/purge",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "keepHours": 0.5
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_events": [
+            {
+              "id": "p1",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy-chain",
+              "created_at": "2026-12-23T00:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            },
+            {
+              "id": "p2",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy-chain",
+              "created_at": "2026-12-24T22:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "64"
+        },
+        "json": {
+          "success": true,
+          "deleted": 0,
+          "cutoff": "2026-12-24T23:30:00.000Z"
+        },
+        "body_sha256": "7303c2f9361efaec407ead30315b7c3cdfc73b1fd4b70ec92d0f8ab867b01855",
+        "body_length": 64,
+        "db_calls": [
+          {
+            "table": "experiment_events",
+            "op": "delete",
+            "columns": "id",
+            "filters": [
+              [
+                "lt",
+                "created_at",
+                "2026-12-24T23:30:00.000Z"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-events-purge-keep-zero",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/events/purge",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "keepHours": 0
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_events": [
+            {
+              "id": "p1",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy-chain",
+              "created_at": "2026-12-23T00:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            },
+            {
+              "id": "p2",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy-chain",
+              "created_at": "2026-12-24T22:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "61"
+        },
+        "json": {
+          "success": false,
+          "error": "请提供有效的保留小时数"
+        },
+        "body_sha256": "1128acc03421fa7b28211a0176c066bc450017b73333bc5bf375247da97e93f0",
+        "body_length": 61,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w7-events-purge-keep-negative",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/events/purge",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "keepHours": -5
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_events": [
+            {
+              "id": "p1",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy-chain",
+              "created_at": "2026-12-23T00:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            },
+            {
+              "id": "p2",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy-chain",
+              "created_at": "2026-12-24T22:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "61"
+        },
+        "json": {
+          "success": false,
+          "error": "请提供有效的保留小时数"
+        },
+        "body_sha256": "1128acc03421fa7b28211a0176c066bc450017b73333bc5bf375247da97e93f0",
+        "body_length": 61,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w7-events-purge-keep-null",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/events/purge",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "keepHours": null
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_events": [
+            {
+              "id": "p1",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy-chain",
+              "created_at": "2026-12-23T00:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            },
+            {
+              "id": "p2",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy-chain",
+              "created_at": "2026-12-24T22:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "61"
+        },
+        "json": {
+          "success": false,
+          "error": "请提供有效的保留小时数"
+        },
+        "body_sha256": "1128acc03421fa7b28211a0176c066bc450017b73333bc5bf375247da97e93f0",
+        "body_length": 61,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w7-events-purge-keep-missing",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/events/purge",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {}
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_events": [
+            {
+              "id": "p1",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy-chain",
+              "created_at": "2026-12-23T00:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            },
+            {
+              "id": "p2",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy-chain",
+              "created_at": "2026-12-24T22:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "61"
+        },
+        "json": {
+          "success": false,
+          "error": "请提供有效的保留小时数"
+        },
+        "body_sha256": "1128acc03421fa7b28211a0176c066bc450017b73333bc5bf375247da97e93f0",
+        "body_length": 61,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w7-events-purge-keep-string-zero",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/events/purge",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "keepHours": "0"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_events": [
+            {
+              "id": "p1",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy-chain",
+              "created_at": "2026-12-23T00:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            },
+            {
+              "id": "p2",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy-chain",
+              "created_at": "2026-12-24T22:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "61"
+        },
+        "json": {
+          "success": false,
+          "error": "请提供有效的保留小时数"
+        },
+        "body_sha256": "1128acc03421fa7b28211a0176c066bc450017b73333bc5bf375247da97e93f0",
+        "body_length": 61,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w7-events-purge-keep-bad-number",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/events/purge",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "keepHours": "abc"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_events": [
+            {
+              "id": "p1",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy-chain",
+              "created_at": "2026-12-23T00:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            },
+            {
+              "id": "p2",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy-chain",
+              "created_at": "2026-12-24T22:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "46"
+        },
+        "json": {
+          "success": false,
+          "error": "Invalid time value"
+        },
+        "body_sha256": "5fcf98ac429821e7785705652b79338494a4f28dc35bbef59afdcf53b00043e2",
+        "body_length": 46,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w7-events-purge-keep-huge",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/events/purge",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "keepHours": 1000000000000000
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_events": [
+            {
+              "id": "p1",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy-chain",
+              "created_at": "2026-12-23T00:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            },
+            {
+              "id": "p2",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy-chain",
+              "created_at": "2026-12-24T22:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "46"
+        },
+        "json": {
+          "success": false,
+          "error": "Invalid time value"
+        },
+        "body_sha256": "5fcf98ac429821e7785705652b79338494a4f28dc35bbef59afdcf53b00043e2",
+        "body_length": 46,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w7-events-purge-no-body",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/events/purge",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_events": [
+            {
+              "id": "p1",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy-chain",
+              "created_at": "2026-12-23T00:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            },
+            {
+              "id": "p2",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy-chain",
+              "created_at": "2026-12-24T22:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "101"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot destructure property 'keepHours' of 'req.body' as it is undefined."
+        },
+        "body_sha256": "949bcdb2d898850b0f293081f99712a5c630ee24b23ec6830c60202d1be5839d",
+        "body_length": 101,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w7-events-purge-db-error",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/events/purge",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "purgeAll": true
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_events": [
+            {
+              "id": "p1",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy-chain",
+              "created_at": "2026-12-23T00:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            },
+            {
+              "id": "p2",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy-chain",
+              "created_at": "2026-12-24T22:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            }
+          ]
+        },
+        "errors": {
+          "experiment_events.delete": {
+            "message": "purge boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "38"
+        },
+        "json": {
+          "success": false,
+          "error": "purge boom"
+        },
+        "body_sha256": "fde77a1e3d58459494723546dc50a02369006891a106cc9cad46d4b41b75246c",
+        "body_length": 38,
+        "db_calls": [
+          {
+            "table": "experiment_events",
+            "op": "delete",
+            "columns": "id",
+            "filters": [
+              [
+                "neq",
+                "id",
+                "00000000-0000-0000-0000-000000000000"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w7-events-purge-keep-db-error",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/events/purge",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "keepHours": 24
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_events": [
+            {
+              "id": "p1",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy-chain",
+              "created_at": "2026-12-23T00:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            },
+            {
+              "id": "p2",
+              "experiment_id": "exp-1",
+              "action": "buy",
+              "chain": "legacy-chain",
+              "created_at": "2026-12-24T22:00:00.000Z",
+              "summary": "stored summary",
+              "details": {
+                "note": "stored details"
+              }
+            }
+          ]
+        },
+        "errors": {
+          "experiment_events.delete": {
+            "message": "purge keep boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "43"
+        },
+        "json": {
+          "success": false,
+          "error": "purge keep boom"
+        },
+        "body_sha256": "0c5e2eae236a40d23132a753b1381b88480741d66f0688c7286469ddd19ec240",
+        "body_length": 43,
+        "db_calls": [
+          {
+            "table": "experiment_events",
+            "op": "delete",
+            "columns": "id",
+            "filters": [
+              [
+                "lt",
+                "created_at",
+                "2026-12-24T00:00:00.000Z"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    }
+  ]
+}
