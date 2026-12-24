@@ -366,9 +366,11 @@ impl BacktestEngineRun for SkeletonEngine {
             check_gate0_modules(&gate_input)
                 .map_err(|e| EngineStartError::new(&e.code, e.message))?;
             // ⑤⑥: standard validation (`resolveModules`/`assertModuleKey` +
-            // pointType/sell-leg/leg-binding checks) BEFORE E3/E4. Uses a
-            // placeholder resolved_at so an invalid pack consumes no clock.
-            validate_pack_standard(&cfg_js, &row.definition)
+            // pointType/sell-leg/leg-binding checks) BEFORE E3/E4, using the
+            // real strategy_library row + real experiment id (B7) so error
+            // messages carry authentic name/version/id. Uses a placeholder
+            // resolved_at so an invalid pack consumes no clock.
+            validate_pack_standard(&cfg_js, Some(&ctx.record.id), Some(&row), &row.definition)
                 .map_err(|e| EngineStartError::new(e.code(), e.message()))?;
             // ⑦: E3/E4 leg fields (after standard validation).
             check_gate0_legs(&gate_input)

@@ -171,14 +171,17 @@ impl FakeRepo {
             load_err: None,
         }
     }
-    fn with_pack(mut self, id: &str, def_json: &str) -> Self {
+    fn with_pack(self, id: &str, def_json: &str) -> Self {
+        self.with_pack_meta(id, &format!("pack-{id}"), 3.0, def_json)
+    }
+    fn with_pack_meta(mut self, id: &str, name: &str, version: f64, def_json: &str) -> Self {
         let def = richer_backtest::gate0::parse_js_val(def_json).unwrap();
         self.packs.insert(
             id.to_string(),
             PackRow {
                 id: JsVal::String(id.to_string()),
-                name: JsVal::String(format!("pack-{id}")),
-                version: JsVal::Number(3.0),
+                name: JsVal::String(name.to_string()),
+                version: JsVal::Number(version),
                 definition: def,
             },
         );
@@ -881,6 +884,7 @@ fn skeleton_engine_gate0_and_strategy_pack_errors() {
     let err = engine3.initialize(&ctx3).unwrap_err();
     assert_eq!(err.code, "BACKTEST_STRATEGY_PACK_INVALID");
     assert!(err.message.contains("[T202]"));
+    assert!(err.message.contains("实验 exp1 携带旧内嵌策略腿"), "{}", err.message);
 
     // missing pack row -> 未找到
     let repo4 = FakeRepo::new(Some(record(
@@ -973,6 +977,71 @@ fn skeleton_engine_mixed_invalid_pack_standard_error_precedes_e3_e4() {
     assert_eq!(err2.code, GATE0_ERROR_CODE);
     assert!(err2.message.contains("modules.cheatCheck"));
     assert!(!err2.message.contains("preBuyCheckCondition"));
+}
+
+#[test]
+fn skeleton_engine_standard_errors_use_real_pack_identity_and_experiment_id() {
+    // B7: T263/T233/T29X messages must carry the real strategy_library
+    // name/version (realname v7), never fabricated strategyId/v1.
+    let config = r#"{"strategyId":"p","backtest":{"startTime":"2026-12-05T00:00:00Z","endTime":"2026-12-06T00:00:00Z"}}"#;
+    let cases: Vec<(&str, &str, &str)> = vec![
+        (
+            "missing_sell_debounce",
+            r#"{"modules":{},"buyLegs":[{"id":"b1","priority":1,"condition":"tokenAgeSec >= 5"}],"sellLegs":[{"id":"s1","priority":1,"condition":"profitPercent > 100"}]}"#,
+            "[T263] 策略包 realname v7 有 1/1 条卖腿未按新口径配置去抖",
+        ),
+        (
+            "retired_stall_close",
+            r#"{"modules":{},"stallClose":{"enabled":true},"buyLegs":[{"id":"b1","priority":1,"condition":"tokenAgeSec >= 5"}],"sellLegs":[{"id":"s1","priority":1,"condition":"profitPercent > 100","bypassDebounce":true}]}"#,
+            "[T233] 策略包 realname v7 携带已退役段 stallClose",
+        ),
+        (
+            "invalid_sell_kind",
+            r#"{"modules":{},"buyLegs":[{"id":"b1","priority":1,"condition":"tokenAgeSec >= 5"}],"sellLegs":[{"id":"s1","priority":1,"condition":"profitPercent > 100","bypassDebounce":true,"sellKind":"bogus"}]}"#,
+            "[T29X] 策略包 realname v7 有 1 条卖腿卖出信号二分类配置非法",
+        ),
+    ];
+    for (label, def, expected) in cases {
+        let repo = FakeRepo::new(Some(record("exp-real-42", "initializing", "backtest", config)))
+            .with_pack_meta("p", "realname", 7.0, def);
+        let clock = Arc::new(app_clock_seq(&[]));
+        let engine = skeleton_engine(&repo, clock.clone(), None);
+        let rec = repo.load_experiment("exp-real-42").unwrap().unwrap();
+        let ctx = EngineInitContext {
+            record: &rec, repo: &repo, base_config: None, env_frozen: false,
+            clock: &*clock, ids: &NoopIds,
+        };
+        let err = engine.initialize(&ctx).unwrap_err();
+        assert_eq!(err.code, "BACKTEST_STRATEGY_PACK_INVALID", "{label}: {}", err.message);
+        assert!(err.message.contains(expected), "{label}: {}", err.message);
+        assert!(!err.message.contains("策略包 p v1"), "{label}: {}", err.message);
+    }
+
+    // pointType all-disabled error carries real experiment id.
+    let repo_pt = FakeRepo::new(Some(record(
+        "exp-pt-99", "initializing", "backtest",
+        r#"{"strategyId":"p","pointTypes":{"active":{"steady_trend_climb":false}},"backtest":{"startTime":"2026-12-05T00:00:00Z","endTime":"2026-12-06T00:00:00Z"}}"#,
+    )))
+    .with_pack_meta(
+        "p", "realname", 7.0,
+        r#"{"modules":{"pointType":"v1"},"buyLegs":[{"id":"b1","priority":1,"pointType":"steady_trend_climb","condition":"tokenAgeSec >= 5"}],"sellLegs":[{"id":"s1","priority":1,"condition":"profitPercent > 100","bypassDebounce":true}]}"#,
+    );
+    let clock_pt = Arc::new(app_clock_seq(&[]));
+    let engine_pt = skeleton_engine(&repo_pt, clock_pt.clone(), None);
+    let rec_pt = repo_pt.load_experiment("exp-pt-99").unwrap().unwrap();
+    let ctx_pt = EngineInitContext {
+        record: &rec_pt, repo: &repo_pt, base_config: None, env_frozen: false,
+        clock: &*clock_pt, ids: &NoopIds,
+    };
+    let err_pt = engine_pt.initialize(&ctx_pt).unwrap_err();
+    assert_eq!(err_pt.code, "BACKTEST_STRATEGY_PACK_INVALID");
+    assert!(
+        err_pt.message.contains("[pointType] 实验 exp-pt-99 的点位类型激活覆盖使买腿清空"),
+        "{}",
+        err_pt.message
+    );
+    assert!(!err_pt.message.contains("validate_startup"), "{}", err_pt.message);
+    assert!(clock_pt.calls().is_empty());
 }
 
 #[test]

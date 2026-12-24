@@ -119,6 +119,16 @@
         "bt.runner.scope_planner",
         "bt.runner.task_result_parse"
       ]
+    },
+    {
+      "domain": "pure",
+      "file": "mem-pull/mem_pull_capped_block_time.json",
+      "bytes": 1386,
+      "sha256": "d47a35ac7f92b561106562ba74bc8053b8404a73a498e77ef615d2c80f40214e",
+      "fixtureCount": 1,
+      "fixtureIds": [
+        "bt.mem_pull.capped_block_time"
+      ]
     }
   ],
   "largeFixtures": [

@@ -117,6 +117,14 @@ impl BacktestEngine {
     /// order): config(E1→E5→E6→E7→E8) → read pack → modules(E2→E2b) →
     /// `resolveModules`/standard pack validation → E3/E4 legs → config parse.
     /// E3/E4 must NOT run before standard validation.
+    ///
+    /// This legacy seam has no real `PackRow`/experiment id, so pack standard
+    /// validation is limited to identifier-free `resolveModules` (unknown
+    /// module/version) + pointType baseline check. Callers that have the real
+    /// `strategy_library` row / experiment id must use
+    /// [`BacktestEngine::validate_startup_with_pack`] so standard error
+    /// messages (`[T263] 策略包 <name> v<version>`, `[T202] 实验 <id> ...`,
+    /// pointType errors) carry the real identifiers.
     pub fn validate_startup(
         &self,
         experiment_config: &JsonValue,
@@ -124,8 +132,50 @@ impl BacktestEngine {
         platforms: Option<&[String]>,
         has_gang_token_meta: bool,
     ) -> Result<BacktestConfig, EngineError> {
+        self.validate_startup_inner(
+            experiment_config,
+            None,
+            None,
+            pack_definition,
+            platforms,
+            has_gang_token_meta,
+        )
+    }
+
+    /// Same phased startup validation with the real `strategy_library` row and
+    /// experiment id (B7): standard resolver errors use the real pack
+    /// `name`/`version`/`id` and real experiment id — never fabricated values.
+    pub fn validate_startup_with_pack(
+        &self,
+        experiment_config: &JsonValue,
+        experiment_id: &str,
+        pack_row: Option<&richer_strategy::PackRow>,
+        pack_definition: Option<&JsVal>,
+        platforms: Option<&[String]>,
+        has_gang_token_meta: bool,
+    ) -> Result<BacktestConfig, EngineError> {
+        self.validate_startup_inner(
+            experiment_config,
+            Some(experiment_id),
+            pack_row,
+            pack_definition,
+            platforms,
+            has_gang_token_meta,
+        )
+    }
+
+    fn validate_startup_inner(
+        &self,
+        experiment_config: &JsonValue,
+        experiment_id: Option<&str>,
+        pack_row: Option<&richer_strategy::PackRow>,
+        pack_definition: Option<&JsVal>,
+        platforms: Option<&[String]>,
+        has_gang_token_meta: bool,
+    ) -> Result<BacktestConfig, EngineError> {
         let cfg_js = crate::gate0::json_value_to_js_val(experiment_config);
-        let pack = pack_definition.map(|d| Gate0PackInput::from_definition(Some(d)));
+        let effective_def = pack_row.map(|r| &r.definition).or(pack_definition);
+        let pack = effective_def.map(|d| Gate0PackInput::from_definition(Some(d)));
         let input = Gate0Input {
             experiment_config: &cfg_js,
             pack: pack.as_ref(),
@@ -134,11 +184,11 @@ impl BacktestEngine {
         };
         // ① config-phase Gate 0 (E1→E5→E6→E7→E8)
         check_gate0_config(&input).map_err(EngineError::Gate0)?;
-        if let Some(def) = pack_definition {
+        if let Some(def) = effective_def {
             // ③④ E2 non-v2 modules + E2b unified-v2 completeness (before resolveModules)
             check_gate0_modules(&input).map_err(EngineError::Gate0)?;
             // ⑤⑥ resolveModules / standard pack validation
-            validate_pack_standard(&cfg_js, def)?;
+            validate_pack_standard(&cfg_js, experiment_id, pack_row, def)?;
             // ⑦ E3/E4 leg fields (after standard validation)
             check_gate0_legs(&input).map_err(EngineError::Gate0)?;
         }
@@ -208,8 +258,17 @@ impl BacktestEngine {
 /// Standard strategy-pack resolution/validation used between Gate 0 modules
 /// checks and E3/E4 leg checks (`resolveModules`/`assertModuleKey` + pointType/
 /// sell-leg debounce/leg-binding validation).
+///
+/// `pack_row` MUST be the real `strategy_library` row when available (its
+/// `name`/`version`/`id` feed T263/T233/T29X/T202/pointType messages) and
+/// `experiment_id` MUST be the caller's real experiment id (T202/pointType
+/// messages). When no real row exists this function only performs
+/// identifier-free `resolveModules`/pointType baseline checks — it never
+/// fabricates pack name/version/experiment id (B7).
 pub fn validate_pack_standard(
     cfg_js: &JsVal,
+    experiment_id: Option<&str>,
+    pack_row: Option<&richer_strategy::PackRow>,
     definition: &JsVal,
 ) -> Result<(), EngineError> {
     let provider = richer_strategy::strategy::ModuleVersionProvider::baseline();
@@ -217,28 +276,41 @@ pub fn validate_pack_standard(
     // `resolveModules`/`assertModuleKey` (unknown module/version standard error).
     richer_strategy::strategy::resolve_modules(&modules, &provider)
         .map_err(EngineError::StrategyPack)?;
-    let strategy_id = cfg_js.prop("strategyId");
-    if strategy_id.js_truthy() {
-        let row = richer_strategy::PackRow {
-            id: strategy_id.clone(),
-            name: strategy_id,
-            version: JsVal::Number(1.0),
-            definition: definition.clone(),
-        };
-        let deps = richer_strategy::PackResolveDeps {
-            pack_row: Some(row),
-            pack_error: None,
-            module_versions: provider,
-            fa_keys: richer_strategy::FactorKeySets::baseline().fa,
-            resolved_at: String::new(),
-        };
-        richer_strategy::resolve_strategy_pack_strict(
-            cfg_js,
-            &JsVal::String("validate_startup".to_string()),
-            &deps,
-        )
-        .map_err(|e| EngineError::StrategyPack(format!("{}", e)))?;
+    let point_type_module_on = modules.js_truthy() && modules.prop("pointType").js_truthy();
+    if point_type_module_on {
+        let fa_keys = richer_strategy::FactorKeySets::baseline().fa;
+        richer_strategy::strategy::point_type::assert_point_types_valid(&fa_keys)
+            .map_err(EngineError::StrategyPack)?;
     }
+    let Some(row) = pack_row else {
+        // No real PackRow metadata: do not run resolver with fabricated
+        // name/version/experiment id (would contaminate error messages).
+        return Ok(());
+    };
+    let Some(experiment_id) = experiment_id else {
+        return Err(EngineError::StrategyPack(
+            "validate_pack_standard: 传入真实 PackRow 时必须提供真实 experiment_id（禁止伪造标识）"
+                .to_string(),
+        ));
+    };
+    let deps = richer_strategy::PackResolveDeps {
+        pack_row: Some(richer_strategy::PackRow {
+            id: row.id.clone(),
+            name: row.name.clone(),
+            version: row.version.clone(),
+            definition: row.definition.clone(),
+        }),
+        pack_error: None,
+        module_versions: provider,
+        fa_keys: richer_strategy::FactorKeySets::baseline().fa,
+        resolved_at: String::new(),
+    };
+    richer_strategy::resolve_strategy_pack_strict(
+        cfg_js,
+        &JsVal::String(experiment_id.to_string()),
+        &deps,
+    )
+    .map_err(|e| EngineError::StrategyPack(format!("{}", e)))?;
     Ok(())
 }
 
