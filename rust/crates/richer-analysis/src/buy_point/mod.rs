@@ -13,5 +13,6 @@ pub mod primitives;
 pub mod responder;
 pub mod service;
 pub mod snapshot;
+pub mod state_builder;
 
 pub use crate::engine_contract::JsThrowError as BpError;

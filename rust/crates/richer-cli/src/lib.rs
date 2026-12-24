@@ -3,7 +3,10 @@
 pub mod backtest;
 pub mod build_token_profiles;
 pub mod buy_point;
+pub mod buy_point_build_set;
+pub mod buy_point_run;
 pub mod cheat_regression;
+pub mod clone_experiment;
 pub mod condition;
 pub mod daily_parse;
 pub mod exp_tools;
@@ -11,8 +14,10 @@ pub mod golden_dog_miss;
 pub mod instance_lock;
 pub mod logger;
 pub mod mine_ladder;
+pub mod noconv_tokens;
 pub mod runner;
 pub mod scan_unknown_factors;
+pub mod strategy_tools;
 pub mod tools_json;
 pub mod wallet_profiles;
 
@@ -44,7 +49,11 @@ pub fn usage() -> String {
         "                           改写刚克隆时间窗回测实验窗口（写库；断言失败 exit 9）",
         "  buy-point build-set-signals --set <name>",
         "                           买点集合信号标记（sets/<set>-signals.json；DB 网关由宿主注入）",
-        "  buy-point run ...        非 --dry → UNSUPPORTED_LIVE_LLM exit 3（--dry 依赖 state-builder 待迁）",
+        "  buy-point build-set ...  买点测试集构建（DB 网关由宿主注入；DIV-M3-TOOLS-001 definition.buyLegs）",
+        "  buy-point run ...        --dry 确定性组装（非 dry → UNSUPPORTED_LIVE_LLM exit 3）",
+        "  strategy <sub>           deploy / derive-pack / migrate-debounce（策略包工具；DB 网关由宿主注入）",
+        "  clone-experiment ...     实验克隆（纯配置变换 + 网关注入）",
+        "  noconv-tokens <expId>…   逐票回合归因（加宽买信号匹配；DB 网关由宿主注入）",
         "  daily-parse <kind>       读取 stdin 输出 daily 协议解析 JSON（token|wallet|sybil-scan|sybil-build）",
         "  engine                   虚拟/实盘交易引擎（M5 接入）",
         "  collector                实时采集器（M4 接入）",
@@ -63,7 +72,8 @@ pub fn status_json() -> serde_json::Value {
         "subcommands": [
             "backtest", "build-wallet-profiles", "scan-unknown-factors",
             "cheat-regression", "golden-dog-miss", "build-token-profiles", "exp-types",
-            "exp-window", "buy-point", "daily-parse", "engine", "collector", "web",
+            "exp-window", "buy-point", "strategy", "clone-experiment", "noconv-tokens",
+            "daily-parse", "engine", "collector", "web",
             "parity condition", "parity condition-bench",
             "condition", "condition-bench", "parity", "status"
         ],
@@ -102,6 +112,9 @@ pub fn run_cli(args: &[String]) -> i32 {
         Some("exp-window") => exp_tools::run_exp_window_cli(&args[1..]),
         Some("buy-point") => buy_point::run_cli_subcommand(&args[1..]),
         Some("daily-parse") => daily_parse::run_cli_subcommand(&args[1..]),
+        Some("strategy") => strategy_tools::run_cli_subcommand(&args[1..]),
+        Some("clone-experiment") => clone_experiment::run_cli_subcommand(&args[1..]),
+        Some("noconv-tokens") => noconv_tokens::run_cli_subcommand(&args[1..]),
         Some("start-experiment") => {
             // Alias kept for symmetry with `main.js start-experiment`; supports
             // -e/--experiment-id and --force.

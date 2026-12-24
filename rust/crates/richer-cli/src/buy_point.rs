@@ -457,18 +457,25 @@ pub fn run_cli_subcommand(args: &[String]) -> i32 {
             code
         }
         "run" => {
-            let rest = &args[1..];
-            let dry = rest.iter().any(|a| a == "--dry");
-            if !dry {
-                eprintln!("UNSUPPORTED_LIVE_LLM: buy-point run 需要实时 Jev/LLM；Rust CLI 仅支持 v2 确定性路径 + --dry + answersRaw 重放（Gate 0 不迁 Jev）");
-                return 3;
+            let mut env = crate::buy_point_run::BuyPointRunEnv {
+                root,
+                clock,
+                logs: Vec::new(),
+                stderr: Vec::new(),
+            };
+            let code = crate::buy_point_run::run_buy_point(&args[1..], &mut env);
+            for l in env.logs.iter() {
+                println!("{}", l);
             }
-            eprintln!("buy-point run --dry: 未完成（依赖 buy-point-state-builder 纯模块，见 M3 tools 实现报告）");
-            1
+            for e in env.stderr.iter() {
+                eprintln!("{}", e);
+            }
+            code
         }
+        "build-set" => crate::buy_point_build_set::run_cli_subcommand(&args[1..]),
         other => {
             eprintln!(
-                "buy-point: 未知子命令 {other:?}（build-set-signals 已实现；build-set / run --dry 待后续切片）"
+                "buy-point: 未知子命令 {other:?}（支持 build-set / build-set-signals / run --dry）"
             );
             2
         }

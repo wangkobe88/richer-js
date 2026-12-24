@@ -1,0 +1,2290 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "tools.strategy_tools_pure",
+  "generatedBy": "scripts/rust-parity/m3-tools-strategy-fixtures.cjs",
+  "baselineCommit": "093732b3",
+  "spec": "docs/rust-migration/specs/tools/analysis-tools.md",
+  "specSha256": "128a8a040c166e21883f5b7675b444b47d7ad88f010b229ddc3c02abcde5a741",
+  "nodeVersion": "v23.4.0",
+  "encoding": "core-fixture-codec.cjs",
+  "sourceSha256": {
+    "scripts/clone-experiment.cjs": "e45dbd296cdc15cad97c64d6090182dcf969054900f2a039c9639b0311b14ead",
+    "scripts/migrate-sell-debounce-legs.cjs": "c9745395e3bde22ad9c142cc8cb06d600347f8094c0fc43a9b2d8f02dc6aac49",
+    "scripts/deploy-factor-generation-pack.cjs": "8f3948711adb084a779861420e219145a3fa40a3fac195a5df68ddb84111e05f"
+  },
+  "ops": [
+    {
+      "op": "migrate.defaultFill",
+      "expectId": "mig_default_fill",
+      "input": {},
+      "expect": {
+        "debounceMs": 3500,
+        "minTicks": 5,
+        "maxWaitMs": 120000
+      }
+    },
+    {
+      "op": "migrate.migrateSellLeg",
+      "expectId": "mig_ok_bypass",
+      "input": {
+        "leg": {
+          "id": "a",
+          "priority": 1,
+          "bypassDebounce": true
+        },
+        "fill": {
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000
+        }
+      },
+      "expect": {
+        "leg": {
+          "id": "a",
+          "priority": 1,
+          "bypassDebounce": true
+        },
+        "action": "ok",
+        "from": "",
+        "to": ""
+      }
+    },
+    {
+      "op": "migrate.migrateSellLeg",
+      "expectId": "mig_ok_full",
+      "input": {
+        "leg": {
+          "id": "b",
+          "sellDebounce": {
+            "debounceMs": 1500,
+            "minTicks": 3,
+            "maxWaitMs": 60000
+          }
+        },
+        "fill": {
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000
+        }
+      },
+      "expect": {
+        "leg": {
+          "id": "b",
+          "sellDebounce": {
+            "debounceMs": 1500,
+            "minTicks": 3,
+            "maxWaitMs": 60000
+          }
+        },
+        "action": "ok",
+        "from": "",
+        "to": ""
+      }
+    },
+    {
+      "op": "migrate.migrateSellLeg",
+      "expectId": "mig_fill_partial",
+      "input": {
+        "leg": {
+          "id": "c",
+          "priority": 2,
+          "sellDebounce": {
+            "minTicks": 8
+          }
+        },
+        "fill": {
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000
+        }
+      },
+      "expect": {
+        "leg": {
+          "id": "c",
+          "priority": 2,
+          "sellDebounce": {
+            "debounceMs": 3500,
+            "minTicks": 8,
+            "maxWaitMs": 120000
+          }
+        },
+        "action": "fill",
+        "from": "非旁路 sellDebounce={\"minTicks\":8}",
+        "to": "{\"debounceMs\":3500,\"minTicks\":8,\"maxWaitMs\":120000}"
+      }
+    },
+    {
+      "op": "migrate.migrateSellLeg",
+      "expectId": "mig_fill_none",
+      "input": {
+        "leg": {
+          "id": "d",
+          "priority": 0,
+          "condition": "x > 1"
+        },
+        "fill": {
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000
+        }
+      },
+      "expect": {
+        "leg": {
+          "id": "d",
+          "priority": 0,
+          "condition": "x > 1",
+          "sellDebounce": {
+            "debounceMs": 3500,
+            "minTicks": 5,
+            "maxWaitMs": 120000
+          }
+        },
+        "action": "fill",
+        "from": "非旁路 sellDebounce=∅",
+        "to": "{\"debounceMs\":3500,\"minTicks\":5,\"maxWaitMs\":120000}"
+      }
+    },
+    {
+      "op": "migrate.migrateSellLeg",
+      "expectId": "mig_ok_bypass_empty_sd",
+      "input": {
+        "leg": {
+          "id": "e",
+          "bypassDebounce": true,
+          "sellDebounce": {}
+        },
+        "fill": {
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000
+        }
+      },
+      "expect": {
+        "leg": {
+          "id": "e",
+          "bypassDebounce": true,
+          "sellDebounce": {}
+        },
+        "action": "ok",
+        "from": "",
+        "to": ""
+      }
+    },
+    {
+      "op": "migrate.migrateSellLeg",
+      "expectId": "mig_bypass0",
+      "input": {
+        "leg": {
+          "id": "f",
+          "priority": 2,
+          "sellDebounce": {
+            "debounceMs": 0,
+            "minTicks": 1,
+            "maxWaitMs": 10
+          }
+        },
+        "fill": {
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000
+        }
+      },
+      "expect": {
+        "leg": {
+          "id": "f",
+          "priority": 2,
+          "sellDebounce": {
+            "debounceMs": 0,
+            "minTicks": 1,
+            "maxWaitMs": 10
+          }
+        },
+        "action": "invalid",
+        "from": "非旁路 sellDebounce={\"debounceMs\":0,\"minTicks\":1,\"maxWaitMs\":10}",
+        "to": "（sellDebounce.debounceMs=0（确认窗冻结时间须 >0；不冻结=立即卖请改用 bypassDebounce:true），不自动改）"
+      }
+    },
+    {
+      "op": "migrate.migrateSellLeg",
+      "expectId": "mig_conflict",
+      "input": {
+        "leg": {
+          "id": "g",
+          "bypassDebounce": true,
+          "sellDebounce": {
+            "debounceMs": 1000,
+            "minTicks": 1,
+            "maxWaitMs": 1000
+          }
+        },
+        "fill": {
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000
+        }
+      },
+      "expect": {
+        "leg": {
+          "id": "g",
+          "bypassDebounce": true,
+          "sellDebounce": {
+            "debounceMs": 1000,
+            "minTicks": 1,
+            "maxWaitMs": 1000
+          }
+        },
+        "action": "conflict",
+        "from": "旁路 sellDebounce={\"debounceMs\":1000,\"minTicks\":1,\"maxWaitMs\":1000}",
+        "to": "（旁路与确认窗并存，不自动改）"
+      }
+    },
+    {
+      "op": "migrate.migrateSellLeg",
+      "expectId": "mig_invalid_nonobject_sd",
+      "input": {
+        "leg": {
+          "id": "h",
+          "sellDebounce": 123
+        },
+        "fill": {
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000
+        }
+      },
+      "expect": {
+        "leg": {
+          "id": "h",
+          "sellDebounce": 123
+        },
+        "action": "invalid",
+        "from": "非旁路 sellDebounce=∅",
+        "to": "（sellDebounce 非对象，不自动改）"
+      }
+    },
+    {
+      "op": "migrate.migrateSellLeg",
+      "expectId": "mig_invalid_unknown_key",
+      "input": {
+        "leg": {
+          "id": "i",
+          "sellDebounce": {
+            "debounceMs": 1000,
+            "foo": 1
+          }
+        },
+        "fill": {
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000
+        }
+      },
+      "expect": {
+        "leg": {
+          "id": "i",
+          "sellDebounce": {
+            "debounceMs": 1000,
+            "foo": 1
+          }
+        },
+        "action": "invalid",
+        "from": "非旁路 sellDebounce={\"debounceMs\":1000,\"foo\":1}",
+        "to": "（sellDebounce 含未知键，不自动改）"
+      }
+    },
+    {
+      "op": "migrate.migrateSellLeg",
+      "expectId": "mig_invalid_value",
+      "input": {
+        "leg": {
+          "id": "j",
+          "sellDebounce": {
+            "debounceMs": -5,
+            "minTicks": 1,
+            "maxWaitMs": 10
+          }
+        },
+        "fill": {
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000
+        }
+      },
+      "expect": {
+        "leg": {
+          "id": "j",
+          "sellDebounce": {
+            "debounceMs": -5,
+            "minTicks": 1,
+            "maxWaitMs": 10
+          }
+        },
+        "action": "invalid",
+        "from": "非旁路 sellDebounce={\"debounceMs\":-5,\"minTicks\":1,\"maxWaitMs\":10}",
+        "to": "（sellDebounce.debounceMs 非法值 -5（须数值 ∈ [0, 600000]），不自动改）"
+      }
+    },
+    {
+      "op": "migrate.migrateSellLeg",
+      "expectId": "mig_nonobject_leg",
+      "input": {
+        "leg": null,
+        "fill": {
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000
+        }
+      },
+      "expect": {
+        "leg": {
+          "sellDebounce": {
+            "debounceMs": 3500,
+            "minTicks": 5,
+            "maxWaitMs": 120000
+          }
+        },
+        "action": "fill",
+        "from": "非旁路 sellDebounce=∅",
+        "to": "{\"debounceMs\":3500,\"minTicks\":5,\"maxWaitMs\":120000}"
+      }
+    },
+    {
+      "op": "migrate.migratePackSellLegs",
+      "expectId": "mig_pack_mixed",
+      "input": {
+        "sellLegs": [
+          {
+            "id": "ok1",
+            "priority": 1,
+            "bypassDebounce": true
+          },
+          {
+            "id": "fill1",
+            "priority": 2,
+            "sellDebounce": {
+              "minTicks": 8
+            }
+          },
+          {
+            "id": "b0",
+            "priority": 3,
+            "sellDebounce": {
+              "debounceMs": 0,
+              "minTicks": 1,
+              "maxWaitMs": 10
+            }
+          },
+          {
+            "priority": 4
+          },
+          {
+            "id": "bad1",
+            "priority": 5,
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "debounceMs": 1000,
+              "minTicks": 1,
+              "maxWaitMs": 1000
+            }
+          },
+          {
+            "id": "bad2",
+            "priority": 6,
+            "sellDebounce": {
+              "debounceMs": 1000,
+              "foo": 1
+            }
+          }
+        ],
+        "fill": {
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000
+        }
+      },
+      "expect": {
+        "sellLegs": [
+          {
+            "id": "ok1",
+            "priority": 1,
+            "bypassDebounce": true
+          },
+          {
+            "id": "fill1",
+            "priority": 2,
+            "sellDebounce": {
+              "debounceMs": 3500,
+              "minTicks": 8,
+              "maxWaitMs": 120000
+            }
+          },
+          {
+            "id": "b0",
+            "priority": 3,
+            "sellDebounce": {
+              "debounceMs": 0,
+              "minTicks": 1,
+              "maxWaitMs": 10
+            }
+          },
+          {
+            "priority": 4,
+            "sellDebounce": {
+              "debounceMs": 3500,
+              "minTicks": 5,
+              "maxWaitMs": 120000
+            }
+          },
+          {
+            "id": "bad1",
+            "priority": 5,
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "debounceMs": 1000,
+              "minTicks": 1,
+              "maxWaitMs": 1000
+            }
+          },
+          {
+            "id": "bad2",
+            "priority": 6,
+            "sellDebounce": {
+              "debounceMs": 1000,
+              "foo": 1
+            }
+          }
+        ],
+        "changed": true,
+        "counts": {
+          "ok": 1,
+          "fill": 2,
+          "bypass0": 0,
+          "conflict": 1,
+          "invalid": 2
+        },
+        "rows": [
+          {
+            "index": 0,
+            "id": "ok1",
+            "priority": 1,
+            "leg": {
+              "$jsUndefined": true
+            },
+            "action": "ok",
+            "from": "",
+            "to": ""
+          },
+          {
+            "index": 1,
+            "id": "fill1",
+            "priority": 2,
+            "leg": {
+              "$jsUndefined": true
+            },
+            "action": "fill",
+            "from": "非旁路 sellDebounce={\"minTicks\":8}",
+            "to": "{\"debounceMs\":3500,\"minTicks\":8,\"maxWaitMs\":120000}"
+          },
+          {
+            "index": 2,
+            "id": "b0",
+            "priority": 3,
+            "leg": {
+              "$jsUndefined": true
+            },
+            "action": "invalid",
+            "from": "非旁路 sellDebounce={\"debounceMs\":0,\"minTicks\":1,\"maxWaitMs\":10}",
+            "to": "（sellDebounce.debounceMs=0（确认窗冻结时间须 >0；不冻结=立即卖请改用 bypassDebounce:true），不自动改）"
+          },
+          {
+            "index": 3,
+            "id": null,
+            "priority": 4,
+            "leg": {
+              "$jsUndefined": true
+            },
+            "action": "fill",
+            "from": "非旁路 sellDebounce=∅",
+            "to": "{\"debounceMs\":3500,\"minTicks\":5,\"maxWaitMs\":120000}"
+          },
+          {
+            "index": 4,
+            "id": "bad1",
+            "priority": 5,
+            "leg": {
+              "$jsUndefined": true
+            },
+            "action": "conflict",
+            "from": "旁路 sellDebounce={\"debounceMs\":1000,\"minTicks\":1,\"maxWaitMs\":1000}",
+            "to": "（旁路与确认窗并存，不自动改）"
+          },
+          {
+            "index": 5,
+            "id": "bad2",
+            "priority": 6,
+            "leg": {
+              "$jsUndefined": true
+            },
+            "action": "invalid",
+            "from": "非旁路 sellDebounce={\"debounceMs\":1000,\"foo\":1}",
+            "to": "（sellDebounce 含未知键，不自动改）"
+          }
+        ],
+        "remainingBad": 3
+      }
+    },
+    {
+      "op": "migrate.migratePackSellLegs",
+      "expectId": "mig_pack_conflict_only",
+      "input": {
+        "sellLegs": [
+          {
+            "id": "x",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "debounceMs": 1000,
+              "minTicks": 1,
+              "maxWaitMs": 1000
+            }
+          }
+        ],
+        "fill": {
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000
+        }
+      },
+      "expect": {
+        "sellLegs": [
+          {
+            "id": "x",
+            "bypassDebounce": true,
+            "sellDebounce": {
+              "debounceMs": 1000,
+              "minTicks": 1,
+              "maxWaitMs": 1000
+            }
+          }
+        ],
+        "changed": false,
+        "counts": {
+          "ok": 0,
+          "fill": 0,
+          "bypass0": 0,
+          "conflict": 1,
+          "invalid": 0
+        },
+        "rows": [
+          {
+            "index": 0,
+            "id": "x",
+            "priority": {
+              "$jsUndefined": true
+            },
+            "leg": {
+              "$jsUndefined": true
+            },
+            "action": "conflict",
+            "from": "旁路 sellDebounce={\"debounceMs\":1000,\"minTicks\":1,\"maxWaitMs\":1000}",
+            "to": "（旁路与确认窗并存，不自动改）"
+          }
+        ],
+        "remainingBad": 1
+      }
+    },
+    {
+      "op": "migrate.migratePackSellLegs",
+      "expectId": "mig_pack_nonarray",
+      "input": {
+        "sellLegs": null,
+        "fill": {
+          "debounceMs": 3500,
+          "minTicks": 5,
+          "maxWaitMs": 120000
+        }
+      },
+      "expect": {
+        "sellLegs": [],
+        "changed": false,
+        "counts": {
+          "ok": 0,
+          "fill": 0,
+          "bypass0": 0,
+          "conflict": 0,
+          "invalid": 0
+        },
+        "rows": [],
+        "remainingBad": 0
+      }
+    },
+    {
+      "op": "clone.liveStdWs",
+      "expectId": "clone_live_std_ws",
+      "input": {},
+      "expect": {
+        "buySignalMaxPerToken": 15,
+        "cheatCheck": {
+          "gate": {
+            "awaitMs": 60000,
+            "alwaysRecheck": true,
+            "activityExemptLevels": [
+              "high"
+            ]
+          },
+          "memSource": {
+            "enabled": false
+          }
+        },
+        "buyPointCheck": {
+          "gate": {
+            "awaitMs": 60000
+          },
+          "memSource": {
+            "enabled": false
+          }
+        },
+        "factorSellFilter": {
+          "enabled": true
+        },
+        "factorParams": {
+          "netBuyWinTrades": 12
+        },
+        "accountHealthCheck": {
+          "enabled": true,
+          "firstWindowMin": 10,
+          "fastIntervalSec": 30,
+          "slowIntervalSec": 120
+        },
+        "observationSignals": {
+          "enabled": true,
+          "intervalMs": 60000,
+          "maxPerToken": 3,
+          "marketCapThreshold": 27
+        },
+        "signalGatePerTickEval": false
+      }
+    },
+    {
+      "op": "clone.liveStdTop",
+      "expectId": "clone_live_std_top",
+      "input": {},
+      "expect": {
+        "positionManagement": {
+          "perCardBNB": 0.05
+        }
+      }
+    },
+    {
+      "op": "clone.stripPackOwnedKeys",
+      "expectId": "clone_strip_keys",
+      "input": {
+        "cfg": {
+          "fourmemeWs": {
+            "cheatCheck": {
+              "enabled": true,
+              "actFrontGate": "v2",
+              "gate": {
+                "awaitMs": 1000
+              }
+            },
+            "buyPointCheck": {
+              "enabled": false,
+              "factorCheck": {
+                "enabled": true,
+                "x": 1
+              }
+            }
+          },
+          "flapWs": {
+            "buyPointCheck": {
+              "enabled": true
+            }
+          },
+          "stallClose": {
+            "stallMs": 1
+          },
+          "burstCooldown": {},
+          "other": 1
+        }
+      },
+      "expect": {
+        "cfg": {
+          "fourmemeWs": {
+            "cheatCheck": {
+              "gate": {
+                "awaitMs": 1000
+              }
+            },
+            "buyPointCheck": {
+              "factorCheck": {
+                "x": 1
+              }
+            }
+          },
+          "flapWs": {
+            "buyPointCheck": {}
+          },
+          "other": 1
+        },
+        "changes": [
+          "剥 fourmemeWs.cheatCheck.enabled（T202 归策略包）",
+          "剥 fourmemeWs.cheatCheck.actFrontGate（T202 归策略包）",
+          "剥 fourmemeWs.buyPointCheck.enabled（T202 归策略包）",
+          "剥 fourmemeWs.buyPointCheck.factorCheck.enabled（T202 归策略包）",
+          "剥 flapWs.buyPointCheck.enabled（T202 归策略包）",
+          "剥顶层 stallClose（T202 归策略包 definition）",
+          "剥顶层 burstCooldown（T202 归策略包 definition）"
+        ]
+      }
+    },
+    {
+      "op": "clone.applyPackReference",
+      "expectId": "clone_pack_legacy",
+      "input": {
+        "cfg": {
+          "strategiesConfig": {
+            "buyStrategies": [
+              {
+                "a": 1
+              },
+              {
+                "a": 2
+              }
+            ],
+            "sellStrategies": [
+              {
+                "s": 1
+              }
+            ],
+            "libraryRefs": [
+              "x"
+            ],
+            "stats": true
+          },
+          "strategyResolved": {
+            "old": 1
+          },
+          "strategyId": "old-id"
+        },
+        "packId": "new-pack"
+      },
+      "expect": {
+        "cfg": {
+          "strategiesConfig": {
+            "stats": true
+          },
+          "strategyId": "new-pack"
+        },
+        "changes": [
+          "config.strategyId=new-pack（旧腿形状转换）",
+          "剥旧内嵌腿 3 条+libraryRefs（T202：腿唯一来源=策略包）"
+        ],
+        "result": {
+          "strategyId": "new-pack",
+          "isLegacy": true
+        }
+      }
+    },
+    {
+      "op": "clone.applyPackReference",
+      "expectId": "clone_pack_keep",
+      "input": {
+        "cfg": {
+          "strategyId": "keep-id",
+          "strategyResolved": {
+            "a": 1
+          },
+          "strategiesConfig": {
+            "stats": true
+          }
+        },
+        "packId": null
+      },
+      "expect": {
+        "cfg": {
+          "strategyId": "keep-id",
+          "strategiesConfig": {
+            "stats": true
+          }
+        },
+        "changes": [],
+        "result": {
+          "strategyId": "keep-id",
+          "isLegacy": false
+        }
+      }
+    },
+    {
+      "op": "clone.applyPackReference",
+      "expectId": "clone_pack_swap",
+      "input": {
+        "cfg": {
+          "strategyId": "old",
+          "strategiesConfig": {
+            "stats": true
+          }
+        },
+        "packId": "new"
+      },
+      "expect": {
+        "cfg": {
+          "strategyId": "new",
+          "strategiesConfig": {
+            "stats": true
+          }
+        },
+        "changes": [
+          "config.strategyId=new（换包）"
+        ],
+        "result": {
+          "strategyId": "new",
+          "isLegacy": false
+        }
+      }
+    },
+    {
+      "op": "clone.applyPackReference",
+      "expectId": "clone_pack_legacy_missing",
+      "input": {
+        "cfg": {
+          "strategiesConfig": {
+            "buyStrategies": []
+          }
+        },
+        "packId": null
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "基底为旧内嵌腿形状（strategiesConfig.buy/sellStrategies）——T202 后克隆必须 --pack <策略包名|uuid> 转换（旧腿不迁移不复制）"
+        }
+      }
+    },
+    {
+      "op": "clone.ensureLiveStandardSections",
+      "expectId": "clone_live_std_empty",
+      "input": {
+        "cfg": {},
+        "sec": "fourmemeWs"
+      },
+      "expect": {
+        "cfg": {
+          "fourmemeWs": {
+            "buySignalMaxPerToken": 15,
+            "cheatCheck": {
+              "gate": {
+                "awaitMs": 60000,
+                "alwaysRecheck": true,
+                "activityExemptLevels": [
+                  "high"
+                ]
+              },
+              "memSource": {
+                "enabled": false
+              }
+            },
+            "buyPointCheck": {
+              "gate": {
+                "awaitMs": 60000
+              },
+              "memSource": {
+                "enabled": false
+              }
+            },
+            "factorSellFilter": {
+              "enabled": true
+            },
+            "factorParams": {
+              "netBuyWinTrades": 12
+            },
+            "accountHealthCheck": {
+              "enabled": true,
+              "firstWindowMin": 10,
+              "fastIntervalSec": 30,
+              "slowIntervalSec": 120
+            },
+            "observationSignals": {
+              "enabled": true,
+              "intervalMs": 60000,
+              "maxPerToken": 3,
+              "marketCapThreshold": 27
+            },
+            "signalGatePerTickEval": false
+          },
+          "positionManagement": {
+            "perCardBNB": 0.05
+          }
+        },
+        "changes": [
+          "fourmemeWs.buySignalMaxPerToken=15",
+          "fourmemeWs.cheatCheck→{\"gate\":{\"awaitMs\":60000,\"alwaysRecheck\":true,\"activityExemptLevels\":[\"high\"]},\"memSource\":{\"enabled\":false}}",
+          "fourmemeWs.buyPointCheck→{\"gate\":{\"awaitMs\":60000},\"memSource\":{\"enabled\":false}}",
+          "fourmemeWs.factorSellFilter→{\"enabled\":true}",
+          "fourmemeWs.factorParams→{\"netBuyWinTrades\":12}",
+          "fourmemeWs.accountHealthCheck→{\"enabled\":true,\"firstWindowMin\":10,\"fastIntervalSec\":30,\"slowIntervalSec\":120}",
+          "fourmemeWs.observationSignals→{\"enabled\":true,\"intervalMs\":60000,\"maxPerToken\":3,\"marketCapThreshold\":27}",
+          "fourmemeWs.signalGatePerTickEval=false",
+          "positionManagement→{\"perCardBNB\":0.05}"
+        ]
+      }
+    },
+    {
+      "op": "clone.ensureLiveStandardSections",
+      "expectId": "clone_live_std_preserve",
+      "input": {
+        "cfg": {
+          "fourmemeWs": {
+            "accountHealthCheck": {
+              "enabled": false,
+              "x": 1
+            },
+            "observationSignals": {
+              "enabled": false
+            },
+            "cheatCheck": {
+              "gate": {
+                "awaitMs": 5,
+                "extra": true
+              },
+              "memSource": {
+                "enabled": true,
+                "z": 2
+              },
+              "other": 3
+            },
+            "buySignalMaxPerToken": 15
+          }
+        },
+        "sec": "fourmemeWs"
+      },
+      "expect": {
+        "cfg": {
+          "fourmemeWs": {
+            "accountHealthCheck": {
+              "enabled": false,
+              "x": 1
+            },
+            "observationSignals": {
+              "enabled": false
+            },
+            "cheatCheck": {
+              "gate": {
+                "awaitMs": 60000,
+                "extra": true,
+                "alwaysRecheck": true,
+                "activityExemptLevels": [
+                  "high"
+                ]
+              },
+              "memSource": {
+                "enabled": false,
+                "z": 2
+              },
+              "other": 3
+            },
+            "buySignalMaxPerToken": 15,
+            "buyPointCheck": {
+              "gate": {
+                "awaitMs": 60000
+              },
+              "memSource": {
+                "enabled": false
+              }
+            },
+            "factorSellFilter": {
+              "enabled": true
+            },
+            "factorParams": {
+              "netBuyWinTrades": 12
+            },
+            "signalGatePerTickEval": false
+          },
+          "positionManagement": {
+            "perCardBNB": 0.05
+          }
+        },
+        "changes": [
+          "fourmemeWs.cheatCheck→{\"gate\":{\"awaitMs\":60000,\"alwaysRecheck\":true,\"activityExemptLevels\":[\"high\"]},\"memSource\":{\"enabled\":false}}",
+          "fourmemeWs.buyPointCheck→{\"gate\":{\"awaitMs\":60000},\"memSource\":{\"enabled\":false}}",
+          "fourmemeWs.factorSellFilter→{\"enabled\":true}",
+          "fourmemeWs.factorParams→{\"netBuyWinTrades\":12}",
+          "fourmemeWs.signalGatePerTickEval=false",
+          "positionManagement→{\"perCardBNB\":0.05}"
+        ]
+      }
+    },
+    {
+      "op": "clone.convertMode",
+      "expectId": "clone_mode_bt_to_live",
+      "input": {
+        "cfg": {
+          "backtest": {
+            "signalGateReal": true
+          },
+          "strategyId": "p"
+        },
+        "baseMode": "backtest",
+        "targetMode": "live",
+        "opts": {
+          "wallet": {
+            "address": "0x1234567890abcdef",
+            "executorId": "ex1"
+          },
+          "liveParams": {
+            "reserveNative": 0.01,
+            "slippage": 20
+          }
+        }
+      },
+      "expect": {
+        "cfg": {
+          "strategyId": "p",
+          "fourmemeWs": {
+            "live": {
+              "reserveNative": 0.01,
+              "slippage": 20
+            },
+            "buySignalMaxPerToken": 15,
+            "cheatCheck": {
+              "gate": {
+                "awaitMs": 60000,
+                "alwaysRecheck": true,
+                "activityExemptLevels": [
+                  "high"
+                ]
+              },
+              "memSource": {
+                "enabled": false
+              }
+            },
+            "buyPointCheck": {
+              "gate": {
+                "awaitMs": 60000
+              },
+              "memSource": {
+                "enabled": false
+              }
+            },
+            "factorSellFilter": {
+              "enabled": true
+            },
+            "factorParams": {
+              "netBuyWinTrades": 12
+            },
+            "accountHealthCheck": {
+              "enabled": true,
+              "firstWindowMin": 10,
+              "fastIntervalSec": 30,
+              "slowIntervalSec": 120
+            },
+            "observationSignals": {
+              "enabled": true,
+              "intervalMs": 60000,
+              "maxPerToken": 3,
+              "marketCapThreshold": 27
+            },
+            "signalGatePerTickEval": false
+          },
+          "wallet": {
+            "address": "0x1234567890abcdef",
+            "executorId": "ex1"
+          },
+          "positionManagement": {
+            "perCardBNB": 0.05
+          }
+        },
+        "mode": "live",
+        "changes": [
+          "剥 backtest 段（含 signalGateReal/窗口）",
+          "wallet 注入: address=0x12345678… (executorId 引用)",
+          "fourmemeWs.live={\"reserveNative\":0.01,\"slippage\":20}",
+          "fourmemeWs.buySignalMaxPerToken=15",
+          "fourmemeWs.cheatCheck→{\"gate\":{\"awaitMs\":60000,\"alwaysRecheck\":true,\"activityExemptLevels\":[\"high\"]},\"memSource\":{\"enabled\":false}}",
+          "fourmemeWs.buyPointCheck→{\"gate\":{\"awaitMs\":60000},\"memSource\":{\"enabled\":false}}",
+          "fourmemeWs.factorSellFilter→{\"enabled\":true}",
+          "fourmemeWs.factorParams→{\"netBuyWinTrades\":12}",
+          "fourmemeWs.accountHealthCheck→{\"enabled\":true,\"firstWindowMin\":10,\"fastIntervalSec\":30,\"slowIntervalSec\":120}",
+          "fourmemeWs.observationSignals→{\"enabled\":true,\"intervalMs\":60000,\"maxPerToken\":3,\"marketCapThreshold\":27}",
+          "fourmemeWs.signalGatePerTickEval=false",
+          "positionManagement→{\"perCardBNB\":0.05}"
+        ]
+      }
+    },
+    {
+      "op": "clone.convertMode",
+      "expectId": "clone_mode_bt_to_virtual",
+      "input": {
+        "cfg": {
+          "backtest": {
+            "a": 1
+          }
+        },
+        "baseMode": "backtest",
+        "targetMode": "virtual",
+        "opts": {}
+      },
+      "expect": {
+        "cfg": {
+          "virtual": {
+            "initialBalance": 100,
+            "tradeAmount": 0.1
+          }
+        },
+        "mode": "virtual",
+        "changes": [
+          "剥 backtest 段（含 signalGateReal/窗口）",
+          "virtual={initialBalance:100,tradeAmount:0.1}"
+        ]
+      }
+    },
+    {
+      "op": "clone.convertMode",
+      "expectId": "clone_mode_live_live",
+      "input": {
+        "cfg": {
+          "platform": "flap",
+          "flapWs": {
+            "cheatCheck": {
+              "settleDelayMs": 0,
+              "enabled": true
+            }
+          },
+          "strategyId": "p"
+        },
+        "baseMode": "live",
+        "targetMode": "live",
+        "opts": {}
+      },
+      "expect": {
+        "cfg": {
+          "platform": "flap",
+          "flapWs": {
+            "cheatCheck": {
+              "enabled": true,
+              "gate": {
+                "awaitMs": 60000,
+                "alwaysRecheck": true,
+                "activityExemptLevels": [
+                  "high"
+                ]
+              },
+              "memSource": {
+                "enabled": false
+              }
+            },
+            "buySignalMaxPerToken": 15,
+            "buyPointCheck": {
+              "gate": {
+                "awaitMs": 60000
+              },
+              "memSource": {
+                "enabled": false
+              }
+            },
+            "factorSellFilter": {
+              "enabled": true
+            },
+            "factorParams": {
+              "netBuyWinTrades": 12
+            },
+            "accountHealthCheck": {
+              "enabled": true,
+              "firstWindowMin": 10,
+              "fastIntervalSec": 30,
+              "slowIntervalSec": 120
+            },
+            "observationSignals": {
+              "enabled": true,
+              "intervalMs": 60000,
+              "maxPerToken": 3,
+              "marketCapThreshold": 27
+            },
+            "signalGatePerTickEval": false
+          },
+          "strategyId": "p",
+          "positionManagement": {
+            "perCardBNB": 0.05
+          }
+        },
+        "mode": "live",
+        "changes": [
+          "剥 flapWs.cheatCheck.settleDelayMs（回测直通值，live 回落 4000 waitIdle 帽）",
+          "flapWs.buySignalMaxPerToken=15",
+          "flapWs.cheatCheck→{\"gate\":{\"awaitMs\":60000,\"alwaysRecheck\":true,\"activityExemptLevels\":[\"high\"]},\"memSource\":{\"enabled\":false}}",
+          "flapWs.buyPointCheck→{\"gate\":{\"awaitMs\":60000},\"memSource\":{\"enabled\":false}}",
+          "flapWs.factorSellFilter→{\"enabled\":true}",
+          "flapWs.factorParams→{\"netBuyWinTrades\":12}",
+          "flapWs.accountHealthCheck→{\"enabled\":true,\"firstWindowMin\":10,\"fastIntervalSec\":30,\"slowIntervalSec\":120}",
+          "flapWs.observationSignals→{\"enabled\":true,\"intervalMs\":60000,\"maxPerToken\":3,\"marketCapThreshold\":27}",
+          "flapWs.signalGatePerTickEval=false",
+          "positionManagement→{\"perCardBNB\":0.05}"
+        ]
+      }
+    },
+    {
+      "op": "clone.convertMode",
+      "expectId": "clone_mode_live_missing_wallet",
+      "input": {
+        "cfg": {
+          "backtest": {}
+        },
+        "baseMode": "backtest",
+        "targetMode": "live",
+        "opts": {}
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "mode=live 转换缺钱包（--executor / --reuse-wallet 必择一）"
+        }
+      }
+    },
+    {
+      "op": "clone.applyPointTypes",
+      "expectId": "clone_pt_valid",
+      "input": {
+        "cfg": {
+          "pointTypes": {
+            "active": {
+              "old": true
+            },
+            "cardQuota": {
+              "high_hold_retail": 0.5
+            }
+          }
+        },
+        "spec": "normal,market_maker_regular_pit"
+      },
+      "expect": {
+        "cfg": {
+          "pointTypes": {
+            "active": {
+              "downtrend_recovery_reentry": false,
+              "stall_recovery_reentry": false,
+              "famous_holder_cold_pit": false,
+              "strongbacker_solo_dance": false,
+              "suspected_weak_zhuang": false,
+              "smart_money_trend_climb": false,
+              "steady_trend_climb": false,
+              "market_maker_rhythm_pit": false,
+              "market_maker_low_pit": false,
+              "mm_early_organic_momentum": false,
+              "high_momentum_cool_turnover": false,
+              "mm_early_organic_absorption": false,
+              "market_maker_regular_pit": true,
+              "mm_early_sellpoint_block": false,
+              "mm_early_sellpoint_famous": false,
+              "mm_early_sellpoint_peakcap": false,
+              "mm_early_sellpoint_effective_buy": false,
+              "mm_early_absorption_rebound": false,
+              "mm_early_sellpoint": false,
+              "mm_early_confirm": false,
+              "late_pit_shakeout_reclaim": false,
+              "market_maker_late_pit": false,
+              "unfired_low_activity": false,
+              "quiet_hold_low_turnover": false,
+              "high_hold_retail": false,
+              "epr_absorption": false,
+              "early_pullback_hold_refined": false,
+              "early_sell_absorption_rebound": false,
+              "normal": true
+            },
+            "cardQuota": {
+              "high_hold_retail": 0.5
+            }
+          }
+        },
+        "changes": [
+          "config.pointTypes.active={\"downtrend_recovery_reentry\":false,\"stall_recovery_reentry\":false,\"famous_holder_cold_pit\":false,\"strongbacker_solo_dance\":false,\"suspected_weak_zhuang\":false,\"smart_money_trend_climb\":false,\"steady_trend_climb\":false,\"market_maker_rhythm_pit\":false,\"market_maker_low_pit\":false,\"mm_early_organic_momentum\":false,\"high_momentum_cool_turnover\":false,\"mm_early_organic_absorption\":false,\"market_maker_regular_pit\":true,\"mm_early_sellpoint_block\":false,\"mm_early_sellpoint_famous\":false,\"mm_early_sellpoint_peakcap\":false,\"mm_early_sellpoint_effective_buy\":false,\"mm_early_absorption_rebound\":false,\"mm_early_sellpoint\":false,\"mm_early_confirm\":false,\"late_pit_shakeout_reclaim\":false,\"market_maker_late_pit\":false,\"unfired_low_activity\":false,\"quiet_hold_low_turnover\":false,\"high_hold_retail\":false,\"epr_absorption\":false,\"early_pullback_hold_refined\":false,\"early_sell_absorption_rebound\":false,\"normal\":true}"
+        ],
+        "result": {
+          "downtrend_recovery_reentry": false,
+          "stall_recovery_reentry": false,
+          "famous_holder_cold_pit": false,
+          "strongbacker_solo_dance": false,
+          "suspected_weak_zhuang": false,
+          "smart_money_trend_climb": false,
+          "steady_trend_climb": false,
+          "market_maker_rhythm_pit": false,
+          "market_maker_low_pit": false,
+          "mm_early_organic_momentum": false,
+          "high_momentum_cool_turnover": false,
+          "mm_early_organic_absorption": false,
+          "market_maker_regular_pit": true,
+          "mm_early_sellpoint_block": false,
+          "mm_early_sellpoint_famous": false,
+          "mm_early_sellpoint_peakcap": false,
+          "mm_early_sellpoint_effective_buy": false,
+          "mm_early_absorption_rebound": false,
+          "mm_early_sellpoint": false,
+          "mm_early_confirm": false,
+          "late_pit_shakeout_reclaim": false,
+          "market_maker_late_pit": false,
+          "unfired_low_activity": false,
+          "quiet_hold_low_turnover": false,
+          "high_hold_retail": false,
+          "epr_absorption": false,
+          "early_pullback_hold_refined": false,
+          "early_sell_absorption_rebound": false,
+          "normal": true
+        }
+      }
+    },
+    {
+      "op": "clone.applyPointTypes",
+      "expectId": "clone_pt_default",
+      "input": {
+        "cfg": {
+          "pointTypes": {
+            "active": {
+              "a": true
+            }
+          },
+          "x": 1
+        },
+        "spec": "default"
+      },
+      "expect": {
+        "cfg": {
+          "x": 1
+        },
+        "changes": [
+          "剥 config.pointTypes（点位类型激活回落注册表缺省）"
+        ],
+        "result": null
+      }
+    },
+    {
+      "op": "clone.applyPointTypes",
+      "expectId": "clone_pt_unknown",
+      "input": {
+        "cfg": {},
+        "spec": "normal,nope"
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "--point-types 未知类型 nope（可用：downtrend_recovery_reentry/stall_recovery_reentry/famous_holder_cold_pit/strongbacker_solo_dance/suspected_weak_zhuang/smart_money_trend_climb/steady_trend_climb/market_maker_rhythm_pit/market_maker_low_pit/mm_early_organic_momentum/high_momentum_cool_turnover/mm_early_organic_absorption/market_maker_regular_pit/mm_early_sellpoint_block/mm_early_sellpoint_famous/mm_early_sellpoint_peakcap/mm_early_sellpoint_effective_buy/mm_early_absorption_rebound/mm_early_sellpoint/mm_early_confirm/late_pit_shakeout_reclaim/market_maker_late_pit/unfired_low_activity/quiet_hold_low_turnover/high_hold_retail/epr_absorption/early_pullback_hold_refined/early_sell_absorption_rebound/normal）"
+        }
+      }
+    },
+    {
+      "op": "clone.applyPointTypes",
+      "expectId": "clone_pt_missing_normal",
+      "input": {
+        "cfg": {},
+        "spec": "market_maker_regular_pit"
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "--point-types 必须包含 normal 兜底类型——未命中任何类型的信号恒走 normal，不列只丢分类留痕"
+        }
+      }
+    },
+    {
+      "op": "clone.applyPointTypeQuota",
+      "expectId": "clone_quota_valid",
+      "input": {
+        "cfg": {
+          "pointTypes": {
+            "active": {
+              "normal": true,
+              "high_hold_retail": true
+            }
+          }
+        },
+        "spec": "{\"high_hold_retail\":0.5}"
+      },
+      "expect": {
+        "cfg": {
+          "pointTypes": {
+            "active": {
+              "normal": true,
+              "high_hold_retail": true
+            },
+            "cardQuota": {
+              "high_hold_retail": 0.5
+            }
+          }
+        },
+        "changes": [
+          "config.pointTypes.cardQuota={\"high_hold_retail\":0.5}"
+        ],
+        "result": {
+          "high_hold_retail": 0.5
+        }
+      }
+    },
+    {
+      "op": "clone.applyPointTypeQuota",
+      "expectId": "clone_quota_default",
+      "input": {
+        "cfg": {
+          "pointTypes": {
+            "active": {
+              "normal": true
+            },
+            "cardQuota": {
+              "high_hold_retail": 0.5
+            }
+          }
+        },
+        "spec": "default"
+      },
+      "expect": {
+        "cfg": {
+          "pointTypes": {
+            "active": {
+              "normal": true
+            }
+          }
+        },
+        "changes": [
+          "剥 config.pointTypes.cardQuota（点位类型卡牌额度回落全额）"
+        ],
+        "result": null
+      }
+    },
+    {
+      "op": "clone.applyPointTypeQuota",
+      "expectId": "clone_quota_no_active",
+      "input": {
+        "cfg": {},
+        "spec": "{\"high_hold_retail\":0.5}"
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "--point-type-quota 需要实验已有 config.pointTypes.active（基底携带或同时传 --point-types）"
+        }
+      }
+    },
+    {
+      "op": "clone.applyPointTypeQuota",
+      "expectId": "clone_quota_bad_json",
+      "input": {
+        "cfg": {
+          "pointTypes": {
+            "active": {
+              "normal": true
+            }
+          }
+        },
+        "spec": "{bad"
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "--point-type-quota 须为 JSON 对象，如 '{\"high_hold_retail\":0.5}'，或 default"
+        }
+      }
+    },
+    {
+      "op": "clone.applyPointTypeQuota",
+      "expectId": "clone_quota_unknown",
+      "input": {
+        "cfg": {
+          "pointTypes": {
+            "active": {
+              "normal": true
+            }
+          }
+        },
+        "spec": "{\"nope\":0.5}"
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "[pointType] 实验 config.pointTypes.cardQuota 未知类型 \"nope\"（可用：downtrend_recovery_reentry/stall_recovery_reentry/famous_holder_cold_pit/strongbacker_solo_dance/suspected_weak_zhuang/smart_money_trend_climb/steady_trend_climb/market_maker_rhythm_pit/market_maker_low_pit/mm_early_organic_momentum/high_momentum_cool_turnover/mm_early_organic_absorption/market_maker_regular_pit/mm_early_sellpoint_block/mm_early_sellpoint_famous/mm_early_sellpoint_peakcap/mm_early_sellpoint_effective_buy/mm_early_absorption_rebound/mm_early_sellpoint/mm_early_confirm/late_pit_shakeout_reclaim/market_maker_late_pit/unfired_low_activity/quiet_hold_low_turnover/high_hold_retail/epr_absorption/early_pullback_hold_refined/early_sell_absorption_rebound/normal）"
+        }
+      }
+    },
+    {
+      "op": "clone.applySellPointTypes",
+      "expectId": "clone_spt_valid",
+      "input": {
+        "cfg": {
+          "sellPointTypes": {
+            "policy": {
+              "*": {
+                "famousHold": "skip"
+              }
+            }
+          }
+        },
+        "spec": "normal,low_cap"
+      },
+      "expect": {
+        "cfg": {
+          "sellPointTypes": {
+            "policy": {
+              "*": {
+                "famousHold": "skip"
+              }
+            },
+            "active": {
+              "market_maker_loss": false,
+              "mega_cap": false,
+              "ultra_cap": false,
+              "high_cap": false,
+              "mid_cap": false,
+              "low_cap": true,
+              "normal": true
+            }
+          }
+        },
+        "changes": [
+          "config.sellPointTypes.active={\"market_maker_loss\":false,\"mega_cap\":false,\"ultra_cap\":false,\"high_cap\":false,\"mid_cap\":false,\"low_cap\":true,\"normal\":true}"
+        ],
+        "result": {
+          "market_maker_loss": false,
+          "mega_cap": false,
+          "ultra_cap": false,
+          "high_cap": false,
+          "mid_cap": false,
+          "low_cap": true,
+          "normal": true
+        }
+      }
+    },
+    {
+      "op": "clone.applySellPointTypes",
+      "expectId": "clone_spt_default",
+      "input": {
+        "cfg": {
+          "sellPointTypes": {
+            "active": {
+              "normal": true
+            },
+            "policy": {
+              "*": {
+                "famousHold": "skip"
+              }
+            }
+          }
+        },
+        "spec": "default"
+      },
+      "expect": {
+        "cfg": {
+          "sellPointTypes": {
+            "policy": {
+              "*": {
+                "famousHold": "skip"
+              }
+            }
+          }
+        },
+        "changes": [
+          "剥 config.sellPointTypes.active（卖出点位类型激活回落注册表缺省）"
+        ],
+        "result": null
+      }
+    },
+    {
+      "op": "clone.applySellPointTypes",
+      "expectId": "clone_spt_unknown",
+      "input": {
+        "cfg": {},
+        "spec": "normal,nope"
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "--sell-point-types 未知卖出类型 nope（可用：market_maker_loss/mega_cap/ultra_cap/high_cap/mid_cap/low_cap/normal）"
+        }
+      }
+    },
+    {
+      "op": "clone.applySellPointTypePolicy",
+      "expectId": "clone_sell_policy_valid",
+      "input": {
+        "cfg": {
+          "sellPointTypes": {
+            "active": {
+              "normal": true
+            }
+          }
+        },
+        "spec": "{\"*\":{\"famousHold\":\"skip\"},\"normal\":{\"smartHold\":\"skip\"}}"
+      },
+      "expect": {
+        "cfg": {
+          "sellPointTypes": {
+            "active": {
+              "normal": true
+            },
+            "policy": {
+              "*": {
+                "famousHold": "skip"
+              },
+              "normal": {
+                "smartHold": "skip"
+              }
+            }
+          }
+        },
+        "changes": [
+          "config.sellPointTypes.policy={\"*\":{\"famousHold\":\"skip\"},\"normal\":{\"smartHold\":\"skip\"}}"
+        ],
+        "result": {
+          "*": {
+            "famousHold": "skip"
+          },
+          "normal": {
+            "smartHold": "skip"
+          }
+        }
+      }
+    },
+    {
+      "op": "clone.applySellPointTypePolicy",
+      "expectId": "clone_sell_policy_unknown",
+      "input": {
+        "cfg": {},
+        "spec": "{\"nope\":{\"famousHold\":\"skip\"}}"
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "[sellPointType] 实验 config.sellPointTypes.policy 未知类型或通配 \"nope\"（可用：*/market_maker_loss/mega_cap/ultra_cap/high_cap/mid_cap/low_cap/normal）"
+        }
+      }
+    },
+    {
+      "op": "clone.applyPerCardBnb",
+      "expectId": "clone_percard_valid",
+      "input": {
+        "cfg": {
+          "positionManagement": {
+            "perCardBNB": 0.05,
+            "x": 1
+          }
+        },
+        "raw": "0.1"
+      },
+      "expect": {
+        "cfg": {
+          "positionManagement": {
+            "perCardBNB": 0.1,
+            "x": 1
+          }
+        },
+        "changes": [
+          "positionManagement.perCardBNB=0.1"
+        ],
+        "result": 0.1
+      }
+    },
+    {
+      "op": "clone.applyPerCardBnb",
+      "expectId": "clone_percard_same",
+      "input": {
+        "cfg": {
+          "positionManagement": {
+            "perCardBNB": 0.1
+          }
+        },
+        "raw": 0.1
+      },
+      "expect": {
+        "cfg": {
+          "positionManagement": {
+            "perCardBNB": 0.1
+          }
+        },
+        "changes": [],
+        "result": 0.1
+      }
+    },
+    {
+      "op": "clone.applyPerCardBnb",
+      "expectId": "clone_percard_invalid",
+      "input": {
+        "cfg": {},
+        "raw": "abc"
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "--per-card-bnb 须为正有限数，实际 \"abc\""
+        }
+      }
+    },
+    {
+      "op": "clone.applyGmgnPreBuy",
+      "expectId": "clone_gmgn_on",
+      "input": {
+        "cfg": {
+          "platform": "flap",
+          "flapWs": {
+            "gmgnPreBuy": {
+              "timeoutMs": 1000,
+              "extra": 1
+            }
+          }
+        },
+        "mode": "virtual",
+        "spec": "on"
+      },
+      "expect": {
+        "cfg": {
+          "platform": "flap",
+          "flapWs": {
+            "gmgnPreBuy": {
+              "timeoutMs": 1000,
+              "perTokenTtlMs": 5000,
+              "failCooldownMs": 10000,
+              "saveRaw": true,
+              "extra": 1,
+              "enabled": true
+            }
+          }
+        },
+        "changes": [
+          "flapWs.gmgnPreBuy={\"timeoutMs\":1000,\"perTokenTtlMs\":5000,\"failCooldownMs\":10000,\"saveRaw\":true,\"extra\":1,\"enabled\":true}"
+        ],
+        "result": {
+          "timeoutMs": 1000,
+          "perTokenTtlMs": 5000,
+          "failCooldownMs": 10000,
+          "saveRaw": true,
+          "extra": 1,
+          "enabled": true
+        }
+      }
+    },
+    {
+      "op": "clone.applyGmgnPreBuy",
+      "expectId": "clone_gmgn_off",
+      "input": {
+        "cfg": {
+          "fourmemeWs": {
+            "gmgnPreBuy": {
+              "enabled": true,
+              "timeoutMs": 1000
+            }
+          }
+        },
+        "mode": "live",
+        "spec": "off"
+      },
+      "expect": {
+        "cfg": {
+          "fourmemeWs": {
+            "gmgnPreBuy": {
+              "enabled": false,
+              "timeoutMs": 1000
+            }
+          }
+        },
+        "changes": [
+          "fourmemeWs.gmgnPreBuy={\"enabled\":false,\"timeoutMs\":1000}"
+        ],
+        "result": {
+          "enabled": false,
+          "timeoutMs": 1000
+        }
+      }
+    },
+    {
+      "op": "clone.applyGmgnPreBuy",
+      "expectId": "clone_gmgn_backtest_on",
+      "input": {
+        "cfg": {},
+        "mode": "backtest",
+        "spec": "on"
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "--gmgn-prebuy on 仅支持 virtual / live 实验，不得用于回测（回测零接线）"
+        }
+      }
+    },
+    {
+      "op": "clone.applyGmgnPreBuy",
+      "expectId": "clone_gmgn_bad_spec",
+      "input": {
+        "cfg": {},
+        "mode": "live",
+        "spec": "yes"
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "--gmgn-prebuy 仅支持 on|off，实际 \"yes\""
+        }
+      }
+    },
+    {
+      "op": "derive.deriveFactorPack",
+      "expectId": "derive_full",
+      "input": {
+        "srcDef": {
+          "modules": {
+            "factorCheck": "v1",
+            "cheatCheck": "v1",
+            "actFrontGate": "v1",
+            "buyPointCheck": "v1",
+            "pointType": "v1"
+          },
+          "buyLegs": [
+            {
+              "id": "P1",
+              "priority": 1,
+              "condition": "tradeCount >= 1"
+            }
+          ],
+          "sellLegs": [
+            {
+              "id": "S1",
+              "priority": 1,
+              "bypassDebounce": true,
+              "condition": "profitPercent > 1"
+            }
+          ]
+        },
+        "onlyKeys": null,
+        "targetKey": "v2"
+      },
+      "expect": {
+        "definition": {
+          "modules": {
+            "factorCheck": "v1",
+            "cheatCheck": "v2",
+            "actFrontGate": "v2",
+            "buyPointCheck": "v2",
+            "pointType": "v1"
+          },
+          "buyLegs": [
+            {
+              "id": "P1",
+              "priority": 1,
+              "condition": "tradeCount >= 1"
+            }
+          ],
+          "sellLegs": [
+            {
+              "id": "S1",
+              "priority": 1,
+              "bypassDebounce": true,
+              "condition": "profitPercent > 1"
+            }
+          ]
+        },
+        "swapped": [
+          "cheatCheck",
+          "actFrontGate",
+          "buyPointCheck"
+        ],
+        "kept": [],
+        "already": []
+      }
+    },
+    {
+      "op": "derive.deriveFactorPack",
+      "expectId": "derive_already",
+      "input": {
+        "srcDef": {
+          "modules": {
+            "cheatCheck": "v2",
+            "actFrontGate": "v2",
+            "buyPointCheck": "v2"
+          },
+          "buyLegs": [
+            {
+              "id": "P1",
+              "priority": 1,
+              "condition": "tradeCount >= 1"
+            }
+          ],
+          "sellLegs": [
+            {
+              "id": "S1",
+              "priority": 1,
+              "bypassDebounce": true,
+              "condition": "profitPercent > 1"
+            }
+          ]
+        },
+        "onlyKeys": null,
+        "targetKey": "v2"
+      },
+      "expect": {
+        "definition": {
+          "modules": {
+            "cheatCheck": "v2",
+            "actFrontGate": "v2",
+            "buyPointCheck": "v2"
+          },
+          "buyLegs": [
+            {
+              "id": "P1",
+              "priority": 1,
+              "condition": "tradeCount >= 1"
+            }
+          ],
+          "sellLegs": [
+            {
+              "id": "S1",
+              "priority": 1,
+              "bypassDebounce": true,
+              "condition": "profitPercent > 1"
+            }
+          ]
+        },
+        "swapped": [],
+        "kept": [],
+        "already": [
+          "cheatCheck",
+          "actFrontGate",
+          "buyPointCheck"
+        ]
+      }
+    },
+    {
+      "op": "derive.deriveFactorPack",
+      "expectId": "derive_only_bp",
+      "input": {
+        "srcDef": {
+          "modules": {
+            "factorCheck": "v1",
+            "cheatCheck": "v1",
+            "actFrontGate": "v1",
+            "buyPointCheck": "v1",
+            "pointType": "v1"
+          },
+          "buyLegs": [
+            {
+              "id": "P1",
+              "priority": 1,
+              "condition": "tradeCount >= 1"
+            }
+          ],
+          "sellLegs": [
+            {
+              "id": "S1",
+              "priority": 1,
+              "bypassDebounce": true,
+              "condition": "profitPercent > 1"
+            }
+          ]
+        },
+        "onlyKeys": [
+          "buyPointCheck"
+        ],
+        "targetKey": "v2"
+      },
+      "expect": {
+        "definition": {
+          "modules": {
+            "factorCheck": "v1",
+            "cheatCheck": "v1",
+            "actFrontGate": "v1",
+            "buyPointCheck": "v2",
+            "pointType": "v1"
+          },
+          "buyLegs": [
+            {
+              "id": "P1",
+              "priority": 1,
+              "condition": "tradeCount >= 1"
+            }
+          ],
+          "sellLegs": [
+            {
+              "id": "S1",
+              "priority": 1,
+              "bypassDebounce": true,
+              "condition": "profitPercent > 1"
+            }
+          ]
+        },
+        "swapped": [
+          "buyPointCheck"
+        ],
+        "kept": [
+          "cheatCheck",
+          "actFrontGate"
+        ],
+        "already": []
+      }
+    },
+    {
+      "op": "derive.deriveFactorPack",
+      "expectId": "derive_to_v1",
+      "input": {
+        "srcDef": {
+          "modules": {
+            "factorCheck": "v1",
+            "cheatCheck": "v1",
+            "actFrontGate": "v1",
+            "buyPointCheck": "v1",
+            "pointType": "v1"
+          },
+          "buyLegs": [
+            {
+              "id": "P1",
+              "priority": 1,
+              "condition": "tradeCount >= 1"
+            }
+          ],
+          "sellLegs": [
+            {
+              "id": "S1",
+              "priority": 1,
+              "bypassDebounce": true,
+              "condition": "profitPercent > 1"
+            }
+          ]
+        },
+        "onlyKeys": null,
+        "targetKey": "v1"
+      },
+      "expect": {
+        "definition": {
+          "modules": {
+            "factorCheck": "v1",
+            "cheatCheck": "v1",
+            "actFrontGate": "v1",
+            "buyPointCheck": "v1",
+            "pointType": "v1"
+          },
+          "buyLegs": [
+            {
+              "id": "P1",
+              "priority": 1,
+              "condition": "tradeCount >= 1"
+            }
+          ],
+          "sellLegs": [
+            {
+              "id": "S1",
+              "priority": 1,
+              "bypassDebounce": true,
+              "condition": "profitPercent > 1"
+            }
+          ]
+        },
+        "swapped": [],
+        "kept": [],
+        "already": [
+          "cheatCheck",
+          "actFrontGate",
+          "buyPointCheck"
+        ]
+      }
+    },
+    {
+      "op": "derive.deriveFactorPack",
+      "expectId": "derive_no_modules",
+      "input": {
+        "srcDef": {
+          "buyLegs": [
+            {
+              "id": "P1",
+              "priority": 1,
+              "condition": "tradeCount >= 1"
+            }
+          ],
+          "sellLegs": []
+        },
+        "onlyKeys": null,
+        "targetKey": "v2"
+      },
+      "expect": {
+        "definition": {
+          "buyLegs": [
+            {
+              "id": "P1",
+              "priority": 1,
+              "condition": "tradeCount >= 1"
+            }
+          ],
+          "sellLegs": []
+        },
+        "swapped": [],
+        "kept": [],
+        "already": []
+      }
+    },
+    {
+      "op": "derive.deriveFactorPack",
+      "expectId": "derive_other_modules_only",
+      "input": {
+        "srcDef": {
+          "modules": {
+            "pointType": "v1"
+          },
+          "buyLegs": [
+            {
+              "id": "P1",
+              "priority": 1,
+              "condition": "tradeCount >= 1"
+            }
+          ],
+          "sellLegs": []
+        },
+        "onlyKeys": null,
+        "targetKey": "v2"
+      },
+      "expect": {
+        "definition": {
+          "modules": {
+            "pointType": "v1"
+          },
+          "buyLegs": [
+            {
+              "id": "P1",
+              "priority": 1,
+              "condition": "tradeCount >= 1"
+            }
+          ],
+          "sellLegs": []
+        },
+        "swapped": [],
+        "kept": [],
+        "already": []
+      }
+    },
+    {
+      "op": "derive.deriveFactorPack",
+      "expectId": "derive_bad_only",
+      "input": {
+        "srcDef": {
+          "modules": {
+            "factorCheck": "v1",
+            "cheatCheck": "v1",
+            "actFrontGate": "v1",
+            "buyPointCheck": "v1",
+            "pointType": "v1"
+          },
+          "buyLegs": [
+            {
+              "id": "P1",
+              "priority": 1,
+              "condition": "tradeCount >= 1"
+            }
+          ],
+          "sellLegs": [
+            {
+              "id": "S1",
+              "priority": 1,
+              "bypassDebounce": true,
+              "condition": "profitPercent > 1"
+            }
+          ]
+        },
+        "onlyKeys": [
+          "nope"
+        ],
+        "targetKey": "v2"
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "--only 含无因子代的模块 \"nope\"（可换：cheatCheck/actFrontGate/buyPointCheck）"
+        }
+      }
+    },
+    {
+      "op": "derive.deriveFactorPack",
+      "expectId": "derive_bad_target",
+      "input": {
+        "srcDef": {
+          "modules": {
+            "factorCheck": "v1",
+            "cheatCheck": "v1",
+            "actFrontGate": "v1",
+            "buyPointCheck": "v1",
+            "pointType": "v1"
+          },
+          "buyLegs": [
+            {
+              "id": "P1",
+              "priority": 1,
+              "condition": "tradeCount >= 1"
+            }
+          ],
+          "sellLegs": [
+            {
+              "id": "S1",
+              "priority": 1,
+              "bypassDebounce": true,
+              "condition": "profitPercent > 1"
+            }
+          ]
+        },
+        "onlyKeys": null,
+        "targetKey": "v3"
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "--to 仅支持 v1（Jev 代）/ v2（因子代）"
+        }
+      }
+    },
+    {
+      "op": "derive.deriveFactorPack",
+      "expectId": "derive_nonobject_src",
+      "input": {
+        "srcDef": [],
+        "onlyKeys": null,
+        "targetKey": "v2"
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "源包 definition 非对象"
+        }
+      }
+    },
+    {
+      "op": "derive.deriveFactorPack",
+      "expectId": "derive_bad_modules_shape",
+      "input": {
+        "srcDef": {
+          "modules": "x"
+        },
+        "onlyKeys": null,
+        "targetKey": "v2"
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "源包 modules 段形状非法（须为对象）"
+        }
+      }
+    },
+    {
+      "op": "derive.deriveFactorPack",
+      "expectId": "derive_bad_module_key",
+      "input": {
+        "srcDef": {
+          "modules": {
+            "cheatCheck": "v9"
+          },
+          "buyLegs": [
+            {
+              "id": "P1",
+              "priority": 1,
+              "condition": "tradeCount >= 1"
+            }
+          ],
+          "sellLegs": []
+        },
+        "onlyKeys": null,
+        "targetKey": "v2"
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "策略包 modules.cheatCheck 携带未知版本键 \"v9\"（可用：v1/v2）"
+        }
+      }
+    }
+  ]
+}

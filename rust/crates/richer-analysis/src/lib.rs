@@ -26,6 +26,7 @@ pub mod jsutil;
 pub mod sell_gate_layer;
 pub mod sell_point_classifier;
 pub mod sell_side;
+pub mod strategy_library;
 pub mod tpa_conviction;
 pub mod tpa_gate;
 pub mod tpa_gate_layer;

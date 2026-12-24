@@ -34,18 +34,23 @@ pub fn parse_ordered(text: &str) -> Result<JsVal, String> {
 /// `JSON.stringify(v, null, 2)` (JS indent semantics: empty containers stay
 /// inline; `undefined` object values are omitted, arrays become `null`).
 pub fn pretty_stringify(v: &JsVal) -> String {
+    pretty_stringify_indent(v, 2)
+}
+
+/// `JSON.stringify(v, null, indent)` with configurable indent width.
+pub fn pretty_stringify_indent(v: &JsVal, indent: usize) -> String {
     let mut out = String::new();
-    write_pretty(v, 0, &mut out);
+    write_pretty_indent(v, 0, indent, &mut out);
     out
 }
 
-fn push_indent(out: &mut String, level: usize) {
-    for _ in 0..level {
-        out.push_str("  ");
+fn push_indent_n(out: &mut String, level: usize, width: usize) {
+    for _ in 0..(level * width) {
+        out.push(' ');
     }
 }
 
-fn write_pretty(v: &JsVal, level: usize, out: &mut String) {
+fn write_pretty_indent(v: &JsVal, level: usize, width: usize, out: &mut String) {
     match v {
         JsVal::Null => out.push_str("null"),
         JsVal::Undefined => out.push_str("null"),
@@ -63,11 +68,11 @@ fn write_pretty(v: &JsVal, level: usize, out: &mut String) {
                 if i > 0 {
                     out.push_str(",\n");
                 }
-                push_indent(out, level + 1);
-                write_pretty(it, level + 1, out);
+                push_indent_n(out, level + 1, width);
+                write_pretty_indent(it, level + 1, width, out);
             }
             out.push('\n');
-            push_indent(out, level);
+            push_indent_n(out, level, width);
             out.push(']');
         }
         JsVal::Object(entries) => {
@@ -84,13 +89,13 @@ fn write_pretty(v: &JsVal, level: usize, out: &mut String) {
                 if i > 0 {
                     out.push_str(",\n");
                 }
-                push_indent(out, level + 1);
+                push_indent_n(out, level + 1, width);
                 out.push_str(&stringify_string(k));
                 out.push_str(": ");
-                write_pretty(val, level + 1, out);
+                write_pretty_indent(val, level + 1, width, out);
             }
             out.push('\n');
-            push_indent(out, level);
+            push_indent_n(out, level, width);
             out.push('}');
         }
     }
