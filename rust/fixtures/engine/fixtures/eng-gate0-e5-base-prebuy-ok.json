@@ -1,0 +1,88 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-gate0-e5-base-prebuy-ok",
+  "description": "E5 positive: base_config root preBuyCheck object does NOT trigger (experiment own key only)",
+  "areas": [
+    "gate0"
+  ],
+  "oracle": "rust-spec",
+  "input": {
+    "engine": {
+      "class": "fourmeme",
+      "trading_mode": "virtual",
+      "engine_config": {
+        "initialBalance": 100
+      },
+      "experiment": {
+        "id": "exp-1",
+        "experiment_name": "eng-gate0-e5-base-prebuy-ok",
+        "status": "initializing",
+        "trading_mode": "virtual",
+        "blockchain": "bsc",
+        "config": {
+          "platform": "fourmeme",
+          "strategyId": "pack-e5-ok",
+          "tradeAmount": 0.1
+        }
+      },
+      "base_config": {
+        "preBuyCheck": {
+          "knownFactorShortCircuit": true
+        }
+      }
+    },
+    "db": {
+      "strategy_library": [
+        {
+          "id": "pack-e5-ok",
+          "name": "pack-e5-ok",
+          "version": 1,
+          "definition": {
+            "modules": {
+              "cheatCheck": "v2",
+              "actFrontGate": "v2",
+              "buyPointCheck": "v2",
+              "factorCheck": "v1"
+            },
+            "buyLegs": [
+              {
+                "id": "b1",
+                "priority": 1,
+                "condition": "tokenAgeSec >= 5"
+              }
+            ],
+            "sellLegs": [
+              {
+                "id": "s1",
+                "priority": 1,
+                "condition": "profitPercent > 100",
+                "bypassDebounce": true
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "script": [
+    {
+      "op": "initialize"
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "error_code": null,
+    "error_contains": [],
+    "calls": []
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "gate0",
+    "rust-spec"
+  ]
+}

@@ -1,0 +1,964 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-live-sell-execution-001",
+  "description": "_executeSell/_executeSellLive branch matrix (real JS engine + fake trader/PM): no holding, partial sell card ledger, full sell, failure cooldown, 5-failure breaker, trader exception, externalDisposal, on-chain cap, success clears streak/cooldown, received fallback",
+  "sourceTest": "traders-live §8.4 sell_execution; m5_live_sell",
+  "kind": "module_contract",
+  "areas": [
+    "live",
+    "sell_execution"
+  ],
+  "oracle": "js",
+  "input": {
+    "live_sell_execution": {
+      "cases": [
+        {
+          "id": "s01_no_holding",
+          "seedHolding": false,
+          "price": 0.03,
+          "sellPct": 1
+        },
+        {
+          "id": "s02_partial_sell_50_with_card",
+          "qty": 100,
+          "buyPrice": 0.1,
+          "price": 0.03,
+          "sellPct": 0.5,
+          "initialCards": 2,
+          "initialLedger": {
+            "buyUsd": 30,
+            "sellUsdGross": 0,
+            "buyTime": 1700000000000,
+            "legCount": 0
+          },
+          "cardTrade": {
+            "cards": 1,
+            "before": 2,
+            "after": 1
+          },
+          "sellResults": [
+            {
+              "success": true,
+              "actualReceived": "0.00145",
+              "transactionHash": "0xsell1"
+            }
+          ]
+        },
+        {
+          "id": "s03_full_sell_all_cards",
+          "qty": 100,
+          "buyPrice": 0.1,
+          "price": 0.03,
+          "sellPct": 1,
+          "initialCards": 2,
+          "initialLedger": {
+            "buyUsd": 30,
+            "sellUsdGross": 0,
+            "buyTime": 1700000000000,
+            "legCount": 0
+          },
+          "cardTrade": {
+            "cards": 2,
+            "before": 2,
+            "after": 0
+          },
+          "sellResults": [
+            {
+              "success": true,
+              "actualReceived": "0.0029",
+              "transactionHash": "0xsell2"
+            }
+          ]
+        },
+        {
+          "id": "s04_trader_failure_short_cooldown",
+          "qty": 100,
+          "price": 0.03,
+          "sellPct": 1,
+          "sellResults": [
+            {
+              "success": false,
+              "error": "Pancake: K"
+            }
+          ]
+        },
+        {
+          "id": "s05_five_failures_breaker",
+          "qty": 100,
+          "price": 0.03,
+          "sellPct": 1,
+          "runs": 5,
+          "sellResults": [
+            {
+              "success": false,
+              "error": "fail 1"
+            },
+            {
+              "success": false,
+              "error": "fail 2"
+            },
+            {
+              "success": false,
+              "error": "fail 3"
+            },
+            {
+              "success": false,
+              "error": "fail 4"
+            },
+            {
+              "success": false,
+              "error": "fail 5"
+            }
+          ]
+        },
+        {
+          "id": "s06_trader_throws",
+          "qty": 100,
+          "price": 0.03,
+          "sellPct": 1,
+          "sellResults": [
+            {
+              "throw": "rpc exploded"
+            }
+          ]
+        },
+        {
+          "id": "s07_external_disposal",
+          "qty": 100,
+          "price": 0.03,
+          "sellPct": 1,
+          "onChainQty": 0,
+          "sellResults": []
+        },
+        {
+          "id": "s08_onchain_cap_sells_chain_qty",
+          "qty": 100,
+          "price": 0.03,
+          "sellPct": 1,
+          "onChainQty": 40,
+          "sellResults": [
+            {
+              "success": true,
+              "actualReceived": "0.00116",
+              "transactionHash": "0xsell3"
+            }
+          ]
+        },
+        {
+          "id": "s09_failure_then_success_clears_state",
+          "qty": 100,
+          "price": 0.03,
+          "sellPct": 1,
+          "runs": 2,
+          "sellResults": [
+            {
+              "success": false,
+              "error": "temp"
+            },
+            {
+              "success": true,
+              "actualReceived": "0.0029",
+              "transactionHash": "0xok"
+            }
+          ]
+        },
+        {
+          "id": "s10_actual_received_fallback_estimate",
+          "qty": 100,
+          "price": 0.03,
+          "sellPct": 1,
+          "sellResults": [
+            {
+              "success": true,
+              "actualReceived": "0",
+              "transactionHash": "0xsell4"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "script": [
+    {
+      "op": "module_call",
+      "id": "sell",
+      "target": "support.live_sell_execution.scenario",
+      "args": {
+        "cases": [
+          {
+            "id": "s01_no_holding",
+            "seedHolding": false,
+            "price": 0.03,
+            "sellPct": 1
+          },
+          {
+            "id": "s02_partial_sell_50_with_card",
+            "qty": 100,
+            "buyPrice": 0.1,
+            "price": 0.03,
+            "sellPct": 0.5,
+            "initialCards": 2,
+            "initialLedger": {
+              "buyUsd": 30,
+              "sellUsdGross": 0,
+              "buyTime": 1700000000000,
+              "legCount": 0
+            },
+            "cardTrade": {
+              "cards": 1,
+              "before": 2,
+              "after": 1
+            },
+            "sellResults": [
+              {
+                "success": true,
+                "actualReceived": "0.00145",
+                "transactionHash": "0xsell1"
+              }
+            ]
+          },
+          {
+            "id": "s03_full_sell_all_cards",
+            "qty": 100,
+            "buyPrice": 0.1,
+            "price": 0.03,
+            "sellPct": 1,
+            "initialCards": 2,
+            "initialLedger": {
+              "buyUsd": 30,
+              "sellUsdGross": 0,
+              "buyTime": 1700000000000,
+              "legCount": 0
+            },
+            "cardTrade": {
+              "cards": 2,
+              "before": 2,
+              "after": 0
+            },
+            "sellResults": [
+              {
+                "success": true,
+                "actualReceived": "0.0029",
+                "transactionHash": "0xsell2"
+              }
+            ]
+          },
+          {
+            "id": "s04_trader_failure_short_cooldown",
+            "qty": 100,
+            "price": 0.03,
+            "sellPct": 1,
+            "sellResults": [
+              {
+                "success": false,
+                "error": "Pancake: K"
+              }
+            ]
+          },
+          {
+            "id": "s05_five_failures_breaker",
+            "qty": 100,
+            "price": 0.03,
+            "sellPct": 1,
+            "runs": 5,
+            "sellResults": [
+              {
+                "success": false,
+                "error": "fail 1"
+              },
+              {
+                "success": false,
+                "error": "fail 2"
+              },
+              {
+                "success": false,
+                "error": "fail 3"
+              },
+              {
+                "success": false,
+                "error": "fail 4"
+              },
+              {
+                "success": false,
+                "error": "fail 5"
+              }
+            ]
+          },
+          {
+            "id": "s06_trader_throws",
+            "qty": 100,
+            "price": 0.03,
+            "sellPct": 1,
+            "sellResults": [
+              {
+                "throw": "rpc exploded"
+              }
+            ]
+          },
+          {
+            "id": "s07_external_disposal",
+            "qty": 100,
+            "price": 0.03,
+            "sellPct": 1,
+            "onChainQty": 0,
+            "sellResults": []
+          },
+          {
+            "id": "s08_onchain_cap_sells_chain_qty",
+            "qty": 100,
+            "price": 0.03,
+            "sellPct": 1,
+            "onChainQty": 40,
+            "sellResults": [
+              {
+                "success": true,
+                "actualReceived": "0.00116",
+                "transactionHash": "0xsell3"
+              }
+            ]
+          },
+          {
+            "id": "s09_failure_then_success_clears_state",
+            "qty": 100,
+            "price": 0.03,
+            "sellPct": 1,
+            "runs": 2,
+            "sellResults": [
+              {
+                "success": false,
+                "error": "temp"
+              },
+              {
+                "success": true,
+                "actualReceived": "0.0029",
+                "transactionHash": "0xok"
+              }
+            ]
+          },
+          {
+            "id": "s10_actual_received_fallback_estimate",
+            "qty": 100,
+            "price": 0.03,
+            "sellPct": 1,
+            "sellResults": [
+              {
+                "success": true,
+                "actualReceived": "0",
+                "transactionHash": "0xsell4"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "sell": [
+        {
+          "id": "s01_no_holding",
+          "runs": [
+            {
+              "success": false,
+              "reason": "无持仓",
+              "error": null,
+              "externalDisposal": false,
+              "graduatedManual": false,
+              "dustClose": false,
+              "qtySold": null,
+              "bnbReceived": null,
+              "priceUsd": null,
+              "txHash": null
+            }
+          ],
+          "sellCalls": [],
+          "alerts": [],
+          "tradeRows": [],
+          "final": {
+            "positionAmount": null,
+            "tokenCards": {},
+            "roundLedger": {},
+            "sellFailStreak": {},
+            "sellCooldownUntilMs": {},
+            "tokenPoolStatus": null,
+            "completedPairCount": 0
+          }
+        },
+        {
+          "id": "s02_partial_sell_50_with_card",
+          "runs": [
+            {
+              "success": true,
+              "reason": null,
+              "error": null,
+              "externalDisposal": false,
+              "graduatedManual": false,
+              "dustClose": false,
+              "qtySold": 50,
+              "bnbReceived": 0.00145,
+              "priceUsd": 0.0087,
+              "txHash": "0xsell1"
+            }
+          ],
+          "sellCalls": [
+            {
+              "token": "0xaaa0000000000000000000000000000000000001",
+              "amountWei": "50000000000000000000",
+              "slippageTolerance": 5,
+              "maxGasPrice": 10,
+              "minOutRatio": 0.5,
+              "expectedNativeOut": 0.005
+            }
+          ],
+          "alerts": [],
+          "tradeRows": [
+            {
+              "direction": "sell",
+              "inputAmount": "50",
+              "outputAmount": "0.00145",
+              "unitPrice": "0.0087",
+              "success": true,
+              "isVirtualTrade": false,
+              "txHash": "0xsell1",
+              "metadata": {
+                "cardTrade": {
+                  "cards": 1,
+                  "before": 2,
+                  "after": 1
+                },
+                "bnbReceived": "0.00145",
+                "sellPercentage": 0.5,
+                "dustClose": false,
+                "expectedNativeOut": null,
+                "protocol": "FourMeme TokenManager2",
+                "method": "sellToken"
+              }
+            }
+          ],
+          "final": {
+            "positionAmount": "50",
+            "tokenCards": {
+              "0xaaa0000000000000000000000000000000000001": 1
+            },
+            "roundLedger": {
+              "0xaaa0000000000000000000000000000000000001": {
+                "buyUsd": 30,
+                "sellUsdGross": 0.435,
+                "legCount": 1
+              }
+            },
+            "sellFailStreak": {},
+            "sellCooldownUntilMs": {},
+            "tokenPoolStatus": "bought",
+            "completedPairCount": 0
+          }
+        },
+        {
+          "id": "s03_full_sell_all_cards",
+          "runs": [
+            {
+              "success": true,
+              "reason": null,
+              "error": null,
+              "externalDisposal": false,
+              "graduatedManual": false,
+              "dustClose": false,
+              "qtySold": 100,
+              "bnbReceived": 0.0029,
+              "priceUsd": 0.0087,
+              "txHash": "0xsell2"
+            }
+          ],
+          "sellCalls": [
+            {
+              "token": "0xaaa0000000000000000000000000000000000001",
+              "amountWei": "100000000000000000000",
+              "slippageTolerance": 5,
+              "maxGasPrice": 10,
+              "minOutRatio": 0.5,
+              "expectedNativeOut": 0.01
+            }
+          ],
+          "alerts": [],
+          "tradeRows": [
+            {
+              "direction": "sell",
+              "inputAmount": "100",
+              "outputAmount": "0.0029",
+              "unitPrice": "0.0087",
+              "success": true,
+              "isVirtualTrade": false,
+              "txHash": "0xsell2",
+              "metadata": {
+                "cardTrade": {
+                  "cards": 2,
+                  "before": 2,
+                  "after": 0
+                },
+                "bnbReceived": "0.0029",
+                "sellPercentage": 1,
+                "dustClose": false,
+                "expectedNativeOut": null,
+                "protocol": "FourMeme TokenManager2",
+                "method": "sellToken"
+              }
+            }
+          ],
+          "final": {
+            "positionAmount": null,
+            "tokenCards": {},
+            "roundLedger": {},
+            "sellFailStreak": {},
+            "sellCooldownUntilMs": {},
+            "tokenPoolStatus": "sold",
+            "completedPairCount": 1
+          }
+        },
+        {
+          "id": "s04_trader_failure_short_cooldown",
+          "runs": [
+            {
+              "success": false,
+              "reason": "Pancake: K",
+              "error": null,
+              "externalDisposal": false,
+              "graduatedManual": false,
+              "dustClose": false,
+              "qtySold": null,
+              "bnbReceived": null,
+              "priceUsd": null,
+              "txHash": null
+            }
+          ],
+          "sellCalls": [
+            {
+              "token": "0xaaa0000000000000000000000000000000000001",
+              "amountWei": "100000000000000000000",
+              "slippageTolerance": 5,
+              "maxGasPrice": 10,
+              "minOutRatio": 0.5,
+              "expectedNativeOut": 0.01
+            }
+          ],
+          "alerts": [],
+          "tradeRows": [],
+          "final": {
+            "positionAmount": "100",
+            "tokenCards": {},
+            "roundLedger": {},
+            "sellFailStreak": {
+              "0xaaa0000000000000000000000000000000000001": 1
+            },
+            "sellCooldownUntilMs": {
+              "0xaaa0000000000000000000000000000000000001": 1700000060000
+            },
+            "tokenPoolStatus": "bought",
+            "completedPairCount": 0
+          }
+        },
+        {
+          "id": "s05_five_failures_breaker",
+          "runs": [
+            {
+              "success": false,
+              "reason": "fail 1",
+              "error": null,
+              "externalDisposal": false,
+              "graduatedManual": false,
+              "dustClose": false,
+              "qtySold": null,
+              "bnbReceived": null,
+              "priceUsd": null,
+              "txHash": null
+            },
+            {
+              "success": false,
+              "reason": "fail 2",
+              "error": null,
+              "externalDisposal": false,
+              "graduatedManual": false,
+              "dustClose": false,
+              "qtySold": null,
+              "bnbReceived": null,
+              "priceUsd": null,
+              "txHash": null
+            },
+            {
+              "success": false,
+              "reason": "fail 3",
+              "error": null,
+              "externalDisposal": false,
+              "graduatedManual": false,
+              "dustClose": false,
+              "qtySold": null,
+              "bnbReceived": null,
+              "priceUsd": null,
+              "txHash": null
+            },
+            {
+              "success": false,
+              "reason": "fail 4",
+              "error": null,
+              "externalDisposal": false,
+              "graduatedManual": false,
+              "dustClose": false,
+              "qtySold": null,
+              "bnbReceived": null,
+              "priceUsd": null,
+              "txHash": null
+            },
+            {
+              "success": false,
+              "reason": "fail 5",
+              "error": null,
+              "externalDisposal": false,
+              "graduatedManual": false,
+              "dustClose": false,
+              "qtySold": null,
+              "bnbReceived": null,
+              "priceUsd": null,
+              "txHash": null
+            }
+          ],
+          "sellCalls": [
+            {
+              "token": "0xaaa0000000000000000000000000000000000001",
+              "amountWei": "100000000000000000000",
+              "slippageTolerance": 5,
+              "maxGasPrice": 10,
+              "minOutRatio": 0.5,
+              "expectedNativeOut": 0.01
+            },
+            {
+              "token": "0xaaa0000000000000000000000000000000000001",
+              "amountWei": "100000000000000000000",
+              "slippageTolerance": 5,
+              "maxGasPrice": 10,
+              "minOutRatio": 0.5,
+              "expectedNativeOut": 0.01
+            },
+            {
+              "token": "0xaaa0000000000000000000000000000000000001",
+              "amountWei": "100000000000000000000",
+              "slippageTolerance": 5,
+              "maxGasPrice": 10,
+              "minOutRatio": 0.5,
+              "expectedNativeOut": 0.01
+            },
+            {
+              "token": "0xaaa0000000000000000000000000000000000001",
+              "amountWei": "100000000000000000000",
+              "slippageTolerance": 5,
+              "maxGasPrice": 10,
+              "minOutRatio": 0.5,
+              "expectedNativeOut": 0.01
+            },
+            {
+              "token": "0xaaa0000000000000000000000000000000000001",
+              "amountWei": "100000000000000000000",
+              "slippageTolerance": 5,
+              "maxGasPrice": 10,
+              "minOutRatio": 0.5,
+              "expectedNativeOut": 0.01
+            }
+          ],
+          "alerts": [
+            "🛑 卖出熔断"
+          ],
+          "tradeRows": [],
+          "final": {
+            "positionAmount": "100",
+            "tokenCards": {},
+            "roundLedger": {},
+            "sellFailStreak": {
+              "0xaaa0000000000000000000000000000000000001": 5
+            },
+            "sellCooldownUntilMs": {
+              "0xaaa0000000000000000000000000000000000001": 1700001800000
+            },
+            "tokenPoolStatus": "bought",
+            "completedPairCount": 0
+          }
+        },
+        {
+          "id": "s06_trader_throws",
+          "runs": [
+            {
+              "success": false,
+              "reason": "rpc exploded",
+              "error": null,
+              "externalDisposal": false,
+              "graduatedManual": false,
+              "dustClose": false,
+              "qtySold": null,
+              "bnbReceived": null,
+              "priceUsd": null,
+              "txHash": null
+            }
+          ],
+          "sellCalls": [
+            {
+              "token": "0xaaa0000000000000000000000000000000000001",
+              "amountWei": "100000000000000000000",
+              "slippageTolerance": 5,
+              "maxGasPrice": 10,
+              "minOutRatio": 0.5,
+              "expectedNativeOut": 0.01
+            }
+          ],
+          "alerts": [],
+          "tradeRows": [],
+          "final": {
+            "positionAmount": "100",
+            "tokenCards": {},
+            "roundLedger": {},
+            "sellFailStreak": {
+              "0xaaa0000000000000000000000000000000000001": 1
+            },
+            "sellCooldownUntilMs": {
+              "0xaaa0000000000000000000000000000000000001": 1700000060000
+            },
+            "tokenPoolStatus": "bought",
+            "completedPairCount": 0
+          }
+        },
+        {
+          "id": "s07_external_disposal",
+          "runs": [
+            {
+              "success": false,
+              "reason": "链上余额为 0（可能已外部处置），账面 100",
+              "error": null,
+              "externalDisposal": true,
+              "graduatedManual": false,
+              "dustClose": false,
+              "qtySold": null,
+              "bnbReceived": null,
+              "priceUsd": null,
+              "txHash": null
+            }
+          ],
+          "sellCalls": [],
+          "alerts": [
+            "⛓️ 外部处置仓位"
+          ],
+          "tradeRows": [],
+          "final": {
+            "positionAmount": "100",
+            "tokenCards": {},
+            "roundLedger": {},
+            "sellFailStreak": {},
+            "sellCooldownUntilMs": {
+              "0xaaa0000000000000000000000000000000000001": 1700001800000
+            },
+            "tokenPoolStatus": "bought",
+            "completedPairCount": 0
+          }
+        },
+        {
+          "id": "s08_onchain_cap_sells_chain_qty",
+          "runs": [
+            {
+              "success": true,
+              "reason": null,
+              "error": null,
+              "externalDisposal": false,
+              "graduatedManual": false,
+              "dustClose": false,
+              "qtySold": 40,
+              "bnbReceived": 0.00116,
+              "priceUsd": 0.0087,
+              "txHash": "0xsell3"
+            }
+          ],
+          "sellCalls": [
+            {
+              "token": "0xaaa0000000000000000000000000000000000001",
+              "amountWei": "40000000000000000000",
+              "slippageTolerance": 5,
+              "maxGasPrice": 10,
+              "minOutRatio": 0.5,
+              "expectedNativeOut": 0.004
+            }
+          ],
+          "alerts": [],
+          "tradeRows": [
+            {
+              "direction": "sell",
+              "inputAmount": "40",
+              "outputAmount": "0.00116",
+              "unitPrice": "0.0087",
+              "success": true,
+              "isVirtualTrade": false,
+              "txHash": "0xsell3",
+              "metadata": {
+                "cardTrade": null,
+                "bnbReceived": "0.00116",
+                "sellPercentage": 1,
+                "dustClose": false,
+                "expectedNativeOut": null,
+                "protocol": "FourMeme TokenManager2",
+                "method": "sellToken"
+              }
+            }
+          ],
+          "final": {
+            "positionAmount": null,
+            "tokenCards": {},
+            "roundLedger": {},
+            "sellFailStreak": {},
+            "sellCooldownUntilMs": {},
+            "tokenPoolStatus": "sold",
+            "completedPairCount": 1
+          }
+        },
+        {
+          "id": "s09_failure_then_success_clears_state",
+          "runs": [
+            {
+              "success": false,
+              "reason": "temp",
+              "error": null,
+              "externalDisposal": false,
+              "graduatedManual": false,
+              "dustClose": false,
+              "qtySold": null,
+              "bnbReceived": null,
+              "priceUsd": null,
+              "txHash": null
+            },
+            {
+              "success": true,
+              "reason": null,
+              "error": null,
+              "externalDisposal": false,
+              "graduatedManual": false,
+              "dustClose": false,
+              "qtySold": 100,
+              "bnbReceived": 0.0029,
+              "priceUsd": 0.0087,
+              "txHash": "0xok"
+            }
+          ],
+          "sellCalls": [
+            {
+              "token": "0xaaa0000000000000000000000000000000000001",
+              "amountWei": "100000000000000000000",
+              "slippageTolerance": 5,
+              "maxGasPrice": 10,
+              "minOutRatio": 0.5,
+              "expectedNativeOut": 0.01
+            },
+            {
+              "token": "0xaaa0000000000000000000000000000000000001",
+              "amountWei": "100000000000000000000",
+              "slippageTolerance": 5,
+              "maxGasPrice": 10,
+              "minOutRatio": 0.5,
+              "expectedNativeOut": 0.01
+            }
+          ],
+          "alerts": [],
+          "tradeRows": [
+            {
+              "direction": "sell",
+              "inputAmount": "100",
+              "outputAmount": "0.0029",
+              "unitPrice": "0.0087",
+              "success": true,
+              "isVirtualTrade": false,
+              "txHash": "0xok",
+              "metadata": {
+                "cardTrade": null,
+                "bnbReceived": "0.0029",
+                "sellPercentage": 1,
+                "dustClose": false,
+                "expectedNativeOut": null,
+                "protocol": "FourMeme TokenManager2",
+                "method": "sellToken"
+              }
+            }
+          ],
+          "final": {
+            "positionAmount": null,
+            "tokenCards": {},
+            "roundLedger": {},
+            "sellFailStreak": {},
+            "sellCooldownUntilMs": {},
+            "tokenPoolStatus": "sold",
+            "completedPairCount": 1
+          }
+        },
+        {
+          "id": "s10_actual_received_fallback_estimate",
+          "runs": [
+            {
+              "success": true,
+              "reason": null,
+              "error": null,
+              "externalDisposal": false,
+              "graduatedManual": false,
+              "dustClose": false,
+              "qtySold": 100,
+              "bnbReceived": 0.01,
+              "priceUsd": 0.03,
+              "txHash": "0xsell4"
+            }
+          ],
+          "sellCalls": [
+            {
+              "token": "0xaaa0000000000000000000000000000000000001",
+              "amountWei": "100000000000000000000",
+              "slippageTolerance": 5,
+              "maxGasPrice": 10,
+              "minOutRatio": 0.5,
+              "expectedNativeOut": 0.01
+            }
+          ],
+          "alerts": [],
+          "tradeRows": [
+            {
+              "direction": "sell",
+              "inputAmount": "100",
+              "outputAmount": "0.01",
+              "unitPrice": "0.03",
+              "success": true,
+              "isVirtualTrade": false,
+              "txHash": "0xsell4",
+              "metadata": {
+                "cardTrade": null,
+                "bnbReceived": "0.01",
+                "sellPercentage": 1,
+                "dustClose": false,
+                "expectedNativeOut": null,
+                "protocol": "FourMeme TokenManager2",
+                "method": "sellToken"
+              }
+            }
+          ],
+          "final": {
+            "positionAmount": null,
+            "tokenCards": {},
+            "roundLedger": {},
+            "sellFailStreak": {},
+            "sellCooldownUntilMs": {},
+            "tokenPoolStatus": "sold",
+            "completedPairCount": 1
+          }
+        }
+      ]
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "module-contract",
+    "live",
+    "sell-execution"
+  ]
+}

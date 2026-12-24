@@ -1,0 +1,96 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-gate0-e2-module-non-v2",
+  "description": "E2: strategy pack factor-gate modules non-v2 (M3 helper messages in module key order)",
+  "areas": [
+    "gate0"
+  ],
+  "oracle": "rust-spec",
+  "input": {
+    "engine": {
+      "class": "fourmeme",
+      "trading_mode": "virtual",
+      "engine_config": {
+        "initialBalance": 100
+      },
+      "experiment": {
+        "id": "exp-1",
+        "experiment_name": "eng-gate0-e2-module-non-v2",
+        "status": "initializing",
+        "trading_mode": "virtual",
+        "blockchain": "bsc",
+        "config": {
+          "platform": "fourmeme",
+          "strategyId": "pack-e2",
+          "tradeAmount": 0.1
+        }
+      },
+      "base_config": {}
+    },
+    "db": {
+      "strategy_library": [
+        {
+          "id": "pack-e2",
+          "name": "pack-e2",
+          "version": 1,
+          "definition": {
+            "modules": {
+              "buyPointCheck": "v1",
+              "cheatCheck": "v1",
+              "actFrontGate": "v1",
+              "factorCheck": "v1"
+            },
+            "buyLegs": [
+              {
+                "id": "b1",
+                "priority": 1,
+                "condition": "tokenAgeSec >= 5"
+              }
+            ],
+            "sellLegs": [
+              {
+                "id": "s1",
+                "priority": 1,
+                "condition": "profitPercent > 100",
+                "bypassDebounce": true
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "script": [
+    {
+      "op": "initialize"
+    }
+  ],
+  "expect": {
+    "exit": "startup_fail_fast",
+    "error_code": "BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY",
+    "error_contains": [
+      "[T-Gate0/B1] BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY（Jev v1 module excluded by Gate 0 / 存在未迁移的 Gate 0 停用服务依赖）：",
+      "策略包 modules.buyPointCheck=\"v1\" 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移",
+      "策略包 modules.cheatCheck=\"v1\" 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移",
+      "策略包 modules.actFrontGate=\"v1\" 为 Jev 代（非因子代 \"v2\"）—— Jev v1 不迁移"
+    ],
+    "calls": [],
+    "call_counts": {
+      "preBuyCheck": 0,
+      "gmgn": 0,
+      "narrative": 0,
+      "opb": 0,
+      "corpus": 0
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "gate0",
+    "rust-spec"
+  ]
+}

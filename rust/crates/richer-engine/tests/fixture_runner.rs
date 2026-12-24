@@ -26,14 +26,29 @@ mod m5_orchestration_support;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
 
 use m5_orchestration_support::*;
 use richer_core::compare::{compare_json, CompareOptions};
 use richer_core::decimal::{Decimal, DECIMAL20};
 use richer_engine::r#abstract::lifecycle::{build_factor_values_for_time_series, EngineMode};
-use richer_engine::r#abstract::signals::EngineSignal;
-use richer_engine::r#abstract::live::adapters::{ChainRpc, FeeData, RpcError, TxReceipt, TxRequest, TxResponse};
+use richer_engine::r#abstract::signals::{CardTrade, EngineSignal};
+use richer_engine::r#abstract::live::adapters::{
+    ChainRpc, EventStore, FeeData, ManualLiveClock, RecordingConsole, RpcError, StoreError,
+    TelegramHttp, TelegramHttpResponse, TxReceipt, TxRequest, TxResponse,
+};
 use richer_engine::support::crypto::CryptoUtils;
+use richer_engine::config::apply_ws_config;
+use richer_engine::support::executors::{
+    crypto_secret_encryptor, live_wallets_response, ExecutorRoutes, ExecutorService,
+    ManualTradeRoutes,
+};
+use richer_engine::r#abstract::live::adapters::{ExecutorStore, LiveClock, ManualTradeStore};
+use richer_engine::traits::iso_from_ms;
+use richer_fa::{FaConfig, FactorAggregator, SharedFaState, TokenInfo};
+use richer_engine::support::event::{ExperimentEventService, RecordingEventLogger};
+use richer_engine::support::telegram::TelegramNotifier;
+use richer_engine::traders::base::BaseTrader;
 use richer_engine::support::observation::{evaluate_core, ObservationConfig, ObservationState, ObservationVerdict};
 use richer_engine::traders::abi;
 use richer_engine::traders::flap::{evaluate_buy_tax, keep_bps, TaxTokenState};
@@ -43,7 +58,7 @@ use richer_engine::traders::pre_trade_check::{assert_min_out, AssertArg, QuoteOu
 use richer_engine::traders::uint::U256;
 use richer_engine::traders::util::{hex_decode, hex_encode_0x, hex_encode_lower};
 use richer_engine::traders::TradeOptions;
-use richer_engine::traits::LogLevel;
+use richer_engine::traits::{LogLevel, SellTokenOptions};
 use richer_strategy::strategy::value::OrderedMap;
 use richer_strategy::strategy::{classify_point_type, classify_sell_point_type};
 use richer_strategy::FactorResults;
@@ -501,6 +516,1288 @@ fn ordered_map_from_json(v: Option<&Value>) -> Result<Option<OrderedMap>, String
     }
 }
 
+
+struct FixtureEnv {
+    vars: std::collections::HashMap<String, String>,
+}
+impl FixtureEnv {
+    fn from_json(v: Option<&Value>) -> Self {
+        let mut vars = std::collections::HashMap::new();
+        if let Some(m) = v.and_then(Value::as_object) {
+            for (k, val) in m {
+                if let Some(s) = val.as_str() {
+                    vars.insert(k.clone(), s.to_string());
+                }
+            }
+        }
+        Self { vars }
+    }
+}
+impl richer_engine::traits::EnvConfig for FixtureEnv {
+    fn get_env(&self, key: &str) -> Option<String> {
+        self.vars.get(key).cloned()
+    }
+}
+
+struct FixtureTelegramHttp {
+    responses: Mutex<std::collections::VecDeque<Result<TelegramHttpResponse, String>>>,
+    requests: Mutex<Vec<(String, Value)>>,
+}
+impl FixtureTelegramHttp {
+    fn new(responses: Vec<Result<TelegramHttpResponse, String>>) -> Self {
+        Self {
+            responses: Mutex::new(responses.into()),
+            requests: Mutex::new(Vec::new()),
+        }
+    }
+}
+impl TelegramHttp for FixtureTelegramHttp {
+    fn post_json(&self, url: &str, payload: &Value) -> Result<TelegramHttpResponse, String> {
+        self.requests
+            .lock()
+            .map_err(|e| e.to_string())?
+            .push((url.to_string(), payload.clone()));
+        let mut q = self.responses.lock().map_err(|e| e.to_string())?;
+        if q.is_empty() {
+            Ok(TelegramHttpResponse {
+                status: 200,
+                status_text: "OK".into(),
+                body: r#"{"ok":true,"result":{"message_id":1}}"#.into(),
+            })
+        } else {
+            q.pop_front().unwrap()
+        }
+    }
+}
+
+struct FixtureEventStore {
+    rows: Mutex<Vec<Value>>,
+    buy_count: Option<i64>,
+    fail: Option<String>,
+}
+impl EventStore for FixtureEventStore {
+    fn insert_experiment_event(&self, row: &Value) -> Result<(), StoreError> {
+        if let Some(e) = &self.fail {
+            return Err(StoreError::new(e.clone()));
+        }
+        self.rows.lock().map_err(|e| StoreError::new(e.to_string()))?.push(row.clone());
+        Ok(())
+    }
+    fn count_buy_signals(
+        &self,
+        _token_address: &str,
+        _experiment_id: &str,
+        _created_at: &str,
+    ) -> Result<Option<i64>, StoreError> {
+        Ok(self.buy_count)
+    }
+}
+
+fn telegram_scenario(args: &Value) -> Value {
+    let config = args.get("config").cloned().unwrap_or_else(|| json!({}));
+    let env = FixtureEnv::from_json(args.get("env"));
+    let responses: Vec<Result<TelegramHttpResponse, String>> = args
+        .get("responses")
+        .and_then(Value::as_array)
+        .map(|arr| {
+            arr.iter()
+                .map(|r| {
+                    if let Some(msg) = r.get("throw").and_then(Value::as_str) {
+                        Err(msg.to_string())
+                    } else {
+                        Ok(TelegramHttpResponse {
+                            status: r.get("status").and_then(Value::as_u64).unwrap_or(200) as u16,
+                            status_text: r
+                                .get("status_text")
+                                .and_then(Value::as_str)
+                                .unwrap_or("OK")
+                                .to_string(),
+                            body: r.get("body").and_then(Value::as_str).unwrap_or("{}").to_string(),
+                        })
+                    }
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let http = Arc::new(FixtureTelegramHttp::new(responses));
+    let clock = Arc::new(ManualLiveClock::new(1_700_000_000_000.0));
+    let console = Arc::new(RecordingConsole::new());
+    let n = TelegramNotifier::new(
+        &config,
+        &env,
+        http.clone(),
+        clock.clone(),
+        console.clone(),
+    )
+    .with_timezone_offset_minutes(0);
+    let mut op_results = Vec::new();
+    for op in args.get("operations").and_then(Value::as_array).cloned().unwrap_or_default() {
+        let kind = op.get("op").and_then(Value::as_str).unwrap_or("");
+        let sleeps_before = clock.sleeps().len();
+        let msg = op.get("message").and_then(Value::as_str).unwrap_or("");
+        let res = match kind {
+            "send" => n.send_message(msg),
+            "sendWithRetry" => {
+                let mr = op.get("maxRetries").and_then(Value::as_u64).map(|x| x as usize);
+                n.send_with_retry(msg, mr)
+            }
+            "testConnection" => n.test_connection().map(|b| json!(b)),
+            other => {
+                op_results.push(json!({"ok": false, "error": format!("unsupported telegram op {other}")}));
+                continue;
+            }
+        };
+        let sleeps: Vec<f64> = clock.sleeps().into_iter().skip(sleeps_before).collect();
+        match res {
+            Ok(v) => op_results.push(json!({"ok": true, "value": v, "sleeps": sleeps})),
+            Err(e) => op_results.push(json!({"ok": false, "error": e, "sleeps": sleeps})),
+        }
+    }
+    let mut warns = Vec::new();
+    for (kind, msg) in console.entries() {
+        if kind == "warn" {
+            warns.push(msg);
+        }
+    }
+    let requests: Vec<Value> = http
+        .requests
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|(url, payload)| json!({"url": url, "payload": payload}))
+        .collect();
+    json!({
+        "enabled": n.enabled,
+        "apiUrl": n.api_url,
+        "warnedNoCreds": n.warned_no_creds,
+        "warns": warns,
+        "ops": op_results,
+        "requests": requests,
+    })
+}
+
+fn telegram_utils(args: &Value) -> Value {
+    let env = FixtureEnv::from_json(None);
+    let http = Arc::new(FixtureTelegramHttp::new(vec![]));
+    let clock = Arc::new(ManualLiveClock::new(1_700_000_000_000.0));
+    let console = Arc::new(RecordingConsole::new());
+    let n = TelegramNotifier::new(&json!({}), &env, http, clock, console)
+        .with_timezone_offset_minutes(0);
+    let mut gmgn = Vec::new();
+    for c in args.get("gmgn").and_then(Value::as_array).cloned().unwrap_or_default() {
+        let token = c.get("token").and_then(Value::as_str).unwrap_or("");
+        let chain = c.get("chain").and_then(Value::as_str);
+        gmgn.push(json!({"value": n.build_gmgn_url(token, chain)}));
+    }
+    let mut short = Vec::new();
+    for a in args.get("shorten").and_then(Value::as_array).cloned().unwrap_or_default() {
+        let addr = a.as_str().unwrap_or("");
+        short.push(json!({"value": n.shorten_address(addr)}));
+    }
+    let mut numbers = Vec::new();
+    for c in args.get("formatNumber").and_then(Value::as_array).cloned().unwrap_or_default() {
+        let num = c.get("num").and_then(Value::as_f64).unwrap_or(f64::NAN);
+        let md = c.get("maxDecimals").and_then(Value::as_u64).unwrap_or(2) as usize;
+        numbers.push(json!({"value": n.format_number(num, md)}));
+    }
+    let mut percents = Vec::new();
+    for c in args.get("formatPercent").and_then(Value::as_array).cloned().unwrap_or_default() {
+        let v = c.get("value").and_then(Value::as_f64).unwrap_or(f64::NAN);
+        percents.push(json!({"value": n.format_percent(v)}));
+    }
+    let mut dates = Vec::new();
+    for c in args.get("formatDate").and_then(Value::as_array).cloned().unwrap_or_default() {
+        let ms = c.get("ms").and_then(Value::as_f64).unwrap_or(f64::NAN);
+        dates.push(json!({"value": n.format_date(ms)}));
+    }
+    json!({
+        "gmgn": gmgn,
+        "shorten": short,
+        "formatNumber": numbers,
+        "formatPercent": percents,
+        "formatDate": dates,
+    })
+}
+
+fn event_scenario(args: &Value) -> Value {
+    let env = FixtureEnv::from_json(args.get("env"));
+    let store = Arc::new(FixtureEventStore {
+        rows: Mutex::new(Vec::new()),
+        buy_count: args.get("buyCount").and_then(Value::as_i64),
+        fail: args.get("failInsert").and_then(Value::as_str).map(|s| s.to_string()),
+    });
+    let logger = Arc::new(RecordingEventLogger::new());
+    let svc = ExperimentEventService::new(Some(store.clone()), &env, logger.clone());
+    for ev in args.get("events").and_then(Value::as_array).cloned().unwrap_or_default() {
+        let signal = ev.get("signal").cloned().unwrap_or(Value::Null);
+        let exp_info = ev.get("experimentInfo").cloned().unwrap_or(Value::Null);
+        svc.create_event(&signal, &exp_info);
+    }
+    let logs: Vec<Value> = logger
+        .entries()
+        .into_iter()
+        .map(|(m, msg, err)| json!({"module": m, "message": msg, "error": err}))
+        .collect();
+    json!({
+        "rows": store.rows.lock().map(|g| g.clone()).unwrap_or_default(),
+        "logs": logs,
+    })
+}
+
+fn nonce_error_classify(args: &Value) -> Value {
+    let msg = args.get("message").and_then(Value::as_str).unwrap_or("");
+    json!({
+        "nonce": BaseTrader::is_nonce_error(msg),
+        "alreadyKnown": BaseTrader::is_already_known_error(msg),
+    })
+}
+
+fn nonce_error_raw_tx(args: &Value) -> Value {
+    let err = args.get("error").cloned().unwrap_or_else(|| json!({}));
+    let mut rpc = RpcError::new("");
+    if let Some(p) = err
+        .get("info")
+        .and_then(|x| x.get("payload"))
+        .and_then(|x| x.get("params"))
+        .and_then(|x| x.get(0))
+        .and_then(Value::as_str)
+    {
+        rpc.info_payload_params0 = Some(p.to_string());
+    }
+    if let Some(t) = err.get("transaction") {
+        if let Some(s) = t.as_str() {
+            rpc.transaction = Some(s.to_string());
+        } else if let Some(s) = t.get("serialized").and_then(Value::as_str) {
+            rpc.transaction_serialized = Some(s.to_string());
+        }
+    }
+    json!({"raw": BaseTrader::error_raw_tx(&rpc)})
+}
+
+
+
+
+fn default_projection_scenario(args: &Value) -> Result<Value, String> {
+    let token = args
+        .get("token")
+        .and_then(Value::as_str)
+        .ok_or("default_projection_scenario: token required")?;
+    let created_at = args.get("createdAtMs").and_then(Value::as_f64).unwrap_or(0.0);
+    let now_ms = args.get("nowMs").and_then(Value::as_f64).unwrap_or(0.0);
+    let mut fa = FactorAggregator::new(
+        FaConfig::default(),
+        Arc::new(Mutex::new(SharedFaState::default())),
+    );
+    let info = TokenInfo::from_json(Some(&json!({
+        "createdAtMs": created_at,
+        "totalSupply": args.get("totalSupply").cloned().unwrap_or(Value::Null),
+        "name": args.get("name").cloned().unwrap_or(Value::Null),
+        "symbol": args.get("symbol").cloned().unwrap_or(Value::Null),
+    })));
+    fa.register_token(token, &info, created_at);
+    let factors = fa
+        .build_factor_map(token, now_ms)
+        .ok_or("default_projection_scenario: build_factor_map returned None")?;
+    let map = factors.to_json();
+    let keys = [
+        "issuerAccountState",
+        "gmgnEntryChecked",
+        "gmgnEntryPresent",
+        "gmgnEntrySmartWallets",
+        "gmgnEntryWhaleWallets",
+        "gmgnEntryRenownedWallets",
+    ];
+    let mut six = Map::new();
+    for k in keys {
+        six.insert(k.to_string(), map.get(k).cloned().unwrap_or(Value::Null));
+    }
+    let mut has = Map::new();
+    for k in ["gmgnPreBuy", "gmgnEntryObs", "pointType"] {
+        has.insert(k.to_string(), Value::Bool(factors.contains_key(k)));
+    }
+    Ok(json!({"factors": Value::Object(six), "hasMetadataKeys": Value::Object(has)}))
+}
+
+
+fn js_number_to_value(v: Option<f64>) -> Value {
+    match v {
+        Some(x) => json!(x),
+        None => Value::Null,
+    }
+}
+
+fn norm_rust_trade_row(row: &Value) -> Value {
+    let m = row.get("metadata").cloned().unwrap_or_else(|| json!({}));
+    let opt = |k: &str| m.get(k).cloned().unwrap_or(Value::Null);
+    json!({
+        "direction": row.get("trade_direction").cloned().unwrap_or(Value::Null),
+        "inputAmount": row.get("input_amount").cloned().unwrap_or(Value::Null),
+        "outputAmount": row.get("output_amount").cloned().unwrap_or(Value::Null),
+        "unitPrice": row.get("unit_price").cloned().unwrap_or(Value::Null),
+        "success": row.get("success").cloned().unwrap_or(Value::Null),
+        "isVirtualTrade": row.get("is_virtual_trade").cloned().unwrap_or(Value::Null),
+        "txHash": row.get("tx_hash").cloned().or_else(|| m.get("txHash").cloned()).unwrap_or(Value::Null),
+        "metadata": {
+            "pointType": opt("pointType"),
+            "pointTypeCardQuota": opt("pointTypeCardQuota"),
+            "cardTrade": opt("cardTrade"),
+            "amountInBnb": opt("amountInBnb"),
+            "bnbUsd": opt("bnbUsd"),
+            "protocol": opt("protocol"),
+            "method": opt("method"),
+        },
+    })
+}
+
+/// live buy execution matrix target (`eng-live-buy-execution-*`).
+fn live_buy_execution_scenario(args: &Value) -> Result<Value, String> {
+    let cases = args
+        .get("cases")
+        .and_then(Value::as_array)
+        .cloned()
+        .ok_or("live_buy_execution_scenario: cases required")?;
+    let mut out = Vec::new();
+    for c in cases {
+        let id = c.get("id").and_then(Value::as_str).unwrap_or("");
+        let mut w = World::new(WorldOpts {
+            mode: EngineMode::Live,
+            ..WorldOpts::default()
+        });
+        let pack = pure_pack(
+            json!([{"condition": "tokenAgeSec >= 3"}]),
+            json!([default_sell_leg()]),
+        );
+        let mut cfg = Map::new();
+        cfg.insert(
+            "tradeAmount".into(),
+            json!(c.get("tradeAmount").and_then(Value::as_f64).unwrap_or(0.1)),
+        );
+        if let Some(r) = c.get("reserveNative").and_then(Value::as_f64) {
+            cfg.insert("fourmemeWs".into(), json!({"live": {"reserveNative": r}}));
+        }
+        if let Some(mp) = c.get("maxPositionTokens").and_then(Value::as_i64) {
+            let live = cfg
+                .entry("fourmemeWs".to_string())
+                .or_insert_with(|| json!({"live": {}}));
+            if let Some(o) = live
+                .get_mut("live")
+                .and_then(Value::as_object_mut)
+            {
+                o.insert("maxPositionTokens".into(), json!(mp));
+            }
+        }
+        if c.get("cardsEnabled").and_then(Value::as_bool).unwrap_or(false) {
+            if let Some(pc) = c.get("perCard").and_then(Value::as_f64) {
+                cfg.insert("positionManagement".into(), json!({"perCardBNB": pc}));
+            }
+        }
+        w.init(pack, Value::Object(cfg))?;
+        w.alerts.borrow_mut().clear();
+        if let Some(sh) = c.get("seedHolding").and_then(Value::as_str) {
+            w.seed_holding(sh, "SEED", 1.0, 1.0);
+        }
+        if let Some(q) = c.get("cardQuota").and_then(Value::as_object) {
+            for (k, v) in q {
+                w.engine
+                    .buy_amount_cfg
+                    .point_type_card_quota
+                    .insert(k.clone(), v.clone());
+            }
+        }
+        if let Some(bal) = c.get("nativeBalances").and_then(Value::as_array) {
+            for v in bal {
+                if let Some(s) = v.as_str() {
+                    w.live_push_native_balance("fourmeme", Ok(s));
+                }
+            }
+        }
+        if let Some(results) = c.get("buyResults").and_then(Value::as_array) {
+            for r in results {
+                if let Some(err) = r.get("throw").and_then(Value::as_str) {
+                    w.live_push_buy_err("fourmeme", err);
+                } else if r.get("success").and_then(Value::as_bool) == Some(false) {
+                    let err = r.get("error").and_then(Value::as_str).unwrap_or("fail");
+                    let pre = r.get("preflightReject").and_then(Value::as_bool).unwrap_or(false);
+                    w.live_push_buy_failure("fourmeme", err, pre);
+                } else {
+                    let out_s = r.get("actualAmountOut").and_then(Value::as_str).unwrap_or("100");
+                    let tx = r.get("transactionHash").and_then(Value::as_str).unwrap_or("0xtx-buy");
+                    let mut br = LiveTraderHub::buy_success(out_s, tx);
+                    if let Some(g) = r.get("gasUsed").and_then(Value::as_str) {
+                        br.gas_used = Some(g.to_string());
+                    }
+                    if let Some(g) = r.get("gasPrice").and_then(Value::as_str) {
+                        br.gas_price = Some(g.to_string());
+                    }
+                    w.live.lock().unwrap().push_buy("fourmeme", Ok(br));
+                }
+            }
+        }
+        if let Some(b) = c.get("bnbUsd").and_then(Value::as_f64) {
+            let mut o = w.oracle.borrow_mut();
+            o.bnb_usd = Some(b);
+            o.refresh = Some(b);
+            drop(o);
+            w.engine.last_known_bnb_usd = b;
+        }
+        let token = c
+            .get("signalToken")
+            .and_then(Value::as_str)
+            .unwrap_or("0xaaa0000000000000000000000000000000000001");
+        let price = c.get("price").and_then(Value::as_f64).unwrap_or(1.5);
+        let cards = c.get("cards").cloned().filter(|v| !v.is_null());
+        let manual = c.get("manualAmountBnb").and_then(Value::as_f64);
+        let runs_n = c.get("runs").and_then(Value::as_u64).unwrap_or(1) as usize;
+        let sig_id = c.get("signalId").and_then(Value::as_str);
+        let meta_arg = c.get("metadata").cloned().unwrap_or_else(|| json!({}));
+        let mut runs = Vec::new();
+        for _ in 0..runs_n {
+            let mut sig = EngineSignal::new_buy(
+                "AAA",
+                token,
+                "bsc",
+                price,
+                "leg",
+                Some("buy_0_1"),
+                Some("leg"),
+                cards.clone(),
+                json!({}),
+                w.clock.now(),
+            );
+            sig.manual_amount_bnb = manual;
+            if let Some(pt) = c.get("pointType").and_then(Value::as_str) {
+                sig.metadata
+                    .insert("pointType".into(), json!({"type": pt}));
+            }
+            let res = w
+                .engine
+                .execute_buy_live(&sig, sig_id, &meta_arg)
+                .map_err(|e| format!("execute_buy_live: {e}"))?;
+            runs.push(json!({
+                "success": res.success,
+                "reason": match &res.reason { Some(s) => json!(s), None => Value::Null },
+                "error": match &res.error { Some(s) => json!(s), None => Value::Null },
+                "txHash": match &res.tx_hash { Some(s) => json!(s), None => Value::Null },
+                "priceUsd": js_number_to_value(res.price_usd),
+                "priceBnb": js_number_to_value(res.price_bnb),
+            }));
+        }
+        let hub = w.live.lock().unwrap();
+        let buy_calls: Vec<Value> = hub
+            .buy_calls("fourmeme")
+            .into_iter()
+            .map(|(tok, amount, o)| {
+                json!({
+                    "token": tok,
+                    "amountWei": amount,
+                    "slippageTolerance": o.slippage_tolerance,
+                    "maxGasPrice": o.max_gas_price,
+                    "minOutRatio": o.min_out_ratio,
+                    "expectedTokenOut": js_number_to_value(o.expected_token_out),
+                })
+            })
+            .collect();
+        drop(hub);
+        let alerts: Vec<Value> = w
+            .alerts
+            .borrow()
+            .iter()
+            .map(|(t, _)| Value::String(t.clone()))
+            .collect();
+        let mut streak = Map::new();
+        let mut svec: Vec<(&String, &u64)> = w.engine.buy_fail_streak.iter().collect();
+        svec.sort_by(|a, b| a.0.cmp(b.0));
+        for (k, v) in svec {
+            streak.insert(k.clone(), json!(v));
+        }
+        let mut cards_map = Map::new();
+        for (k, v) in &w.engine.token_cards {
+            cards_map.insert(k.clone(), json!(v));
+        }
+        let mut ledger = Map::new();
+        for (k, v) in &w.engine.round_ledger {
+            ledger.insert(
+                k.clone(),
+                json!({"buyUsd": v.buy_usd, "sellUsdGross": v.sell_usd_gross, "legCount": v.leg_count}),
+            );
+        }
+        let blocked: Vec<Value> = {
+            let mut b: Vec<String> = w.engine.buy_blocked_tokens.iter().cloned().collect();
+            b.sort();
+            b.into_iter().map(Value::String).collect()
+        };
+        let trade_rows: Vec<Value> = w
+            .trades
+            .0
+            .borrow()
+            .inserted
+            .iter()
+            .map(norm_rust_trade_row)
+            .collect();
+        out.push(json!({
+            "id": id,
+            "runs": runs,
+            "buyCalls": buy_calls,
+            "alerts": alerts,
+            "buyFailStreak": Value::Object(streak),
+            "buyBlocked": blocked,
+            "tokenCards": Value::Object(cards_map),
+            "roundLedger": Value::Object(ledger),
+            "tradeRows": trade_rows,
+        }));
+    }
+    Ok(Value::Array(out))
+}
+
+
+fn norm_rust_sell_trade_row(row: &Value) -> Value {
+    let m = row.get("metadata").cloned().unwrap_or_else(|| json!({}));
+    let opt = |k: &str| m.get(k).cloned().unwrap_or(Value::Null);
+    let num_to_string = |v: &Value| -> Value {
+        match v {
+            Value::String(s) => json!(s),
+            Value::Number(n) => json!(richer_core::js::js_number_to_string(n.as_f64().unwrap_or(0.0))),
+            _ => Value::Null,
+        }
+    };
+    let bnb_v = opt("bnbReceived");
+    let bnb_s = if bnb_v.is_null() { Value::Null } else { num_to_string(&bnb_v) };
+    let eno_v = opt("expectedNativeOut");
+    let eno_s = if eno_v.is_null() { Value::Null } else { num_to_string(&eno_v) };
+    json!({
+        "direction": row.get("trade_direction").cloned().unwrap_or(Value::Null),
+        "inputAmount": row.get("input_amount").cloned().unwrap_or(Value::Null),
+        "outputAmount": row.get("output_amount").cloned().unwrap_or(Value::Null),
+        "unitPrice": row.get("unit_price").cloned().unwrap_or(Value::Null),
+        "success": row.get("success").cloned().unwrap_or(Value::Null),
+        "isVirtualTrade": row.get("is_virtual_trade").cloned().unwrap_or(Value::Null),
+        "txHash": row.get("tx_hash").cloned().or_else(|| m.get("txHash").cloned()).unwrap_or(Value::Null),
+        "metadata": {
+            "cardTrade": opt("cardTrade"),
+            "bnbReceived": bnb_s,
+            "sellPercentage": opt("sellPercentage"),
+            "dustClose": m.get("dustClose").and_then(Value::as_bool).unwrap_or(false),
+            "expectedNativeOut": eno_s,
+            "protocol": opt("protocol"),
+            "method": opt("method"),
+        },
+    })
+}
+
+/// live sell execution matrix target (`eng-live-sell-execution-*`).
+fn live_sell_execution_scenario(args: &Value) -> Result<Value, String> {
+    let cases = args
+        .get("cases")
+        .and_then(Value::as_array)
+        .cloned()
+        .ok_or("live_sell_execution_scenario: cases required")?;
+    let token = "0xaaa0000000000000000000000000000000000001";
+    let mut out = Vec::new();
+    for c in cases {
+        let id = c.get("id").and_then(Value::as_str).unwrap_or("");
+        let mut w = World::new(WorldOpts {
+            mode: EngineMode::Live,
+            ..WorldOpts::default()
+        });
+        let pack = pure_pack(
+            json!([{"condition": "tokenAgeSec >= 3"}]),
+            json!([default_sell_leg()]),
+        );
+        let mut cfg = Map::new();
+        cfg.insert("tradeAmount".into(), json!(0.1));
+        if let Some(dl) = c.get("dustLine").and_then(Value::as_f64) {
+            cfg.insert("fourmemeWs".into(), json!({"live": {"dustCloseValueBnb": dl}}));
+        }
+        w.init(pack, Value::Object(cfg))?;
+        w.alerts.borrow_mut().clear();
+        if c.get("seedHolding").and_then(Value::as_bool) != Some(false) {
+            let qty = c.get("qty").and_then(Value::as_f64).unwrap_or(100.0);
+            let bp = c.get("buyPrice").and_then(Value::as_f64).unwrap_or(0.1);
+            w.seed_holding(token, "AAA", qty, bp);
+        }
+        if let Some(n) = c.get("initialCards").and_then(Value::as_i64) {
+            w.engine.token_cards.insert(token.to_string(), n);
+        }
+        if let Some(l) = c.get("initialLedger").and_then(Value::as_object) {
+            w.engine.round_ledger.insert(
+                token.to_string(),
+                richer_engine::r#abstract::lifecycle::RoundLedgerEntry {
+                    buy_usd: l.get("buyUsd").and_then(Value::as_f64).unwrap_or(0.0),
+                    sell_usd_gross: l.get("sellUsdGross").and_then(Value::as_f64).unwrap_or(0.0),
+                    buy_time: l.get("buyTime").and_then(Value::as_f64).unwrap_or(0.0),
+                    leg_count: l.get("legCount").and_then(Value::as_u64).unwrap_or(0),
+                },
+            );
+        }
+        if let Some(q) = c.get("onChainQty").and_then(Value::as_f64) {
+            w.chain_rpc.set_erc20(token, Ok(Some(q)));
+        }
+        if let Some(results) = c.get("sellResults").and_then(Value::as_array) {
+            for r in results {
+                if let Some(err) = r.get("throw").and_then(Value::as_str) {
+                    w.live_push_sell_err("fourmeme", err);
+                } else if r.get("success").and_then(Value::as_bool) == Some(false) {
+                    let err = r.get("error").and_then(Value::as_str).unwrap_or("fail");
+                    w.live_push_sell_failure("fourmeme", err);
+                } else {
+                    let recv = r.get("actualReceived").and_then(Value::as_str).unwrap_or("0.0029");
+                    let tx = r.get("transactionHash").and_then(Value::as_str).unwrap_or("0xsell");
+                    let mut sr = LiveTraderHub::sell_success(recv, tx);
+                    if let Some(g) = r.get("gasUsed").and_then(Value::as_str) {
+                        sr.gas_used = Some(g.to_string());
+                    }
+                    if let Some(g) = r.get("gasPrice").and_then(Value::as_str) {
+                        sr.gas_price = Some(g.to_string());
+                    }
+                    w.live.lock().unwrap().push_sell("fourmeme", Ok(sr));
+                }
+            }
+        }
+        let price = c.get("price").and_then(Value::as_f64).unwrap_or(0.03);
+        let sell_pct = c.get("sellPct").and_then(Value::as_f64).unwrap_or(1.0);
+        let card_trade = c.get("cardTrade").and_then(Value::as_object).map(|m| CardTrade {
+            cards: m.get("cards").and_then(Value::as_i64).unwrap_or(0),
+            before: m.get("before").and_then(Value::as_i64).unwrap_or(0),
+            after: m.get("after").and_then(Value::as_i64).unwrap_or(0),
+        });
+        let runs_n = c.get("runs").and_then(Value::as_u64).unwrap_or(1) as usize;
+        let mut runs = Vec::new();
+        for i in 0..runs_n {
+            let sig = EngineSignal::new_sell(
+                "AAA",
+                token,
+                "bsc",
+                price,
+                "sell",
+                Some("sell_0_0"),
+                Some("sell"),
+                Some(1.0),
+                Some(0.0),
+                Some(1.0),
+                sell_pct,
+                card_trade,
+                Map::new(),
+                json!({}),
+                w.clock.now(),
+            );
+            let sig_id = format!("sig-{}", i + 1);
+            let res = w
+                .engine
+                .execute_sell(&sig, Some(&sig_id), &json!({}), None)
+                .map_err(|e| format!("execute_sell: {e}"))?;
+            runs.push(json!({
+                "success": res.success,
+                "reason": match &res.reason { Some(s) => json!(s), None => Value::Null },
+                "error": match &res.error { Some(s) => json!(s), None => Value::Null },
+                "externalDisposal": res.external_disposal,
+                "graduatedManual": res.graduated_manual,
+                "dustClose": res.dust_close,
+                "qtySold": js_number_to_value(res.qty_sold),
+                "bnbReceived": js_number_to_value(res.bnb_received),
+                "priceUsd": js_number_to_value(res.price_usd),
+                "txHash": match &res.tx_hash { Some(s) => json!(s), None => Value::Null },
+            }));
+        }
+        let hub = w.live.lock().unwrap();
+        let sell_calls: Vec<Value> = hub
+            .sell_calls("fourmeme")
+            .into_iter()
+            .map(|(tok, amount, o)| {
+                let mut m = Map::new();
+                m.insert("token".into(), json!(tok));
+                m.insert("amountWei".into(), json!(amount));
+                match o {
+                    SellTokenOptions::Platform {
+                        slippage_tolerance,
+                        max_gas_price,
+                        min_out_ratio,
+                        expected_native_out,
+                    } => {
+                        m.insert("slippageTolerance".into(), json!(slippage_tolerance));
+                        m.insert("maxGasPrice".into(), json!(max_gas_price));
+                        m.insert("minOutRatio".into(), json!(min_out_ratio));
+                        m.insert("expectedNativeOut".into(), js_number_to_value(expected_native_out));
+                    }
+                    SellTokenOptions::Pcs { .. } => {
+                        m.insert("slippageTolerance".into(), Value::Null);
+                        m.insert("maxGasPrice".into(), Value::Null);
+                        m.insert("minOutRatio".into(), Value::Null);
+                        m.insert("expectedNativeOut".into(), Value::Null);
+                    }
+                }
+                Value::Object(m)
+            })
+            .collect();
+        drop(hub);
+        let alerts: Vec<Value> = w
+            .alerts
+            .borrow()
+            .iter()
+            .map(|(t, _)| Value::String(t.clone()))
+            .collect();
+        let pos = w.engine.get_holding(token).map(|h| h.amount.to_string());
+        let mut cards = Map::new();
+        for (k, v) in &w.engine.token_cards {
+            cards.insert(k.clone(), json!(v));
+        }
+        let mut ledger = Map::new();
+        for (k, v) in &w.engine.round_ledger {
+            ledger.insert(
+                k.clone(),
+                json!({"buyUsd": v.buy_usd, "sellUsdGross": v.sell_usd_gross, "legCount": v.leg_count}),
+            );
+        }
+        let mut streak = Map::new();
+        for (k, v) in &w.engine.sell_fail_streak {
+            streak.insert(k.clone(), json!(v));
+        }
+        let mut cd = Map::new();
+        for (k, v) in &w.engine.sell_cooldown_until {
+            cd.insert(k.clone(), json!(v));
+        }
+        let (pool_status, pair_count) = w
+            .engine
+            .token_pool
+            .get_token(token, Some("bsc"))
+            .map(|t| (json!(t.status), t.completed_pairs.len()))
+            .unwrap_or((Value::Null, 0));
+        let trade_rows: Vec<Value> = w
+            .trades
+            .0
+            .borrow()
+            .inserted
+            .iter()
+            .map(norm_rust_sell_trade_row)
+            .collect();
+        out.push(json!({
+            "id": id,
+            "runs": runs,
+            "sellCalls": sell_calls,
+            "alerts": alerts,
+            "tradeRows": trade_rows,
+            "final": {
+                "positionAmount": match pos { Some(s) => json!(s), None => Value::Null },
+                "tokenCards": Value::Object(cards),
+                "roundLedger": Value::Object(ledger),
+                "sellFailStreak": Value::Object(streak),
+                "sellCooldownUntilMs": Value::Object(cd),
+                "tokenPoolStatus": pool_status,
+                "completedPairCount": pair_count,
+            },
+        }));
+    }
+    Ok(Value::Array(out))
+}
+
+/// live wallet/trader initialization matrix target (`eng-live-wallet-matrix-*`).
+fn live_wallet_matrix_scenario(args: &Value) -> Result<Value, String> {
+    let cases = args
+        .get("cases")
+        .and_then(Value::as_array)
+        .cloned()
+        .ok_or("live_wallet_matrix_scenario: cases required")?;
+    let mut out = Vec::new();
+    for c in cases {
+        let id = c.get("id").and_then(Value::as_str).unwrap_or("");
+        let mut w = World::new(WorldOpts {
+            mode: EngineMode::Live,
+            ..WorldOpts::default()
+        });
+        w.inject_live_wallet = false;
+        w.engine.experiment_config = c.get("config").cloned().unwrap_or_else(|| json!({}));
+        if let Some(platforms) = c.get("platforms").and_then(Value::as_array) {
+            w.engine.platforms = platforms
+                .iter()
+                .filter_map(|x| x.as_str().map(|s| s.to_string()))
+                .collect();
+        }
+        let ws_live = c.get("wsLive").cloned().unwrap_or_else(|| json!({}));
+        let ws_merged = json!({"live": ws_live});
+        w.engine.ws = apply_ws_config(&ws_merged);
+        w.engine.ws_merged = ws_merged;
+        if let Some(rows) = c.get("executorRows").and_then(Value::as_array) {
+            let mut st = w.executors.0.borrow_mut();
+            for r in rows {
+                if let Some(rid) = r.get("id").and_then(Value::as_str) {
+                    st.rows.insert(rid.to_string(), r.clone());
+                }
+            }
+        }
+        if let Some(errs) = c.get("executorErrors").and_then(Value::as_object) {
+            let mut st = w.executors.0.borrow_mut();
+            for (k, v) in errs {
+                if let Some(s) = v.as_str() {
+                    st.fail.insert(k.clone(), s.to_string());
+                }
+            }
+        }
+        if let Some(env) = c.get("env").and_then(Value::as_object) {
+            let mut m = w.env_map.borrow_mut();
+            for (k, v) in env {
+                if let Some(s) = v.as_str() {
+                    m.insert(k.clone(), s.to_string());
+                }
+            }
+        }
+        {
+            let mut hub = w.live.lock().unwrap();
+            if let Some(addr) = c.get("primaryAddress").and_then(Value::as_str) {
+                hub.primary_address = addr.to_string();
+            }
+            if let Some(m) = c.get("decryptMap").and_then(Value::as_object) {
+                for (k, v) in m {
+                    if let Some(s) = v.as_str() {
+                        hub.decrypt.insert(k.clone(), Ok(s.to_string()));
+                    }
+                }
+            }
+            if let Some(fs) = c.get("failSetWalletByPlatform").and_then(Value::as_object) {
+                for (p, msg) in fs {
+                    if let Some(s) = msg.as_str() {
+                        hub.domains.entry(p.clone()).or_default().fail_set_wallet = Some(s.to_string());
+                    }
+                }
+            }
+            if let Some(fs) = c.get("failShareByPlatform").and_then(Value::as_object) {
+                for (p, msg) in fs {
+                    if let Some(s) = msg.as_str() {
+                        hub.domains.entry(p.clone()).or_default().fail_share = Some(s.to_string());
+                    }
+                }
+            }
+            if let Some(s) = c.get("failCreate").and_then(Value::as_str) {
+                hub.fail_create = Some(s.to_string());
+            }
+        }
+        let result = w.engine.initialize_live_trader();
+        match result {
+            Err(e) => out.push(json!({
+                "id": id,
+                "ok": false,
+                "error": e.message(),
+            })),
+            Ok(()) => {
+                let platforms: Vec<Value> = w
+                    .engine
+                    .platforms
+                    .iter()
+                    .map(|p| Value::String(p.clone()))
+                    .collect();
+                let hub = w.live.lock().unwrap();
+                let traders: Vec<Value> = hub
+                    .created
+                    .iter()
+                    .map(|(p, rpc)| {
+                        let d = hub.domains.get(p);
+                        let none = LiveTraderDomain::default();
+                        let dom = d.unwrap_or(&none);
+                        json!({
+                            "platform": p,
+                            "rpcUrl": match rpc {
+                                Some(s) => Value::String(s.clone()),
+                                None => Value::Null,
+                            },
+                            "setWalletCalls": dom.set_wallet_calls,
+                            "shareCalls": dom.share_calls,
+                            "shareFrom": dom.share_from,
+                            "walletPk": match &dom.wallet_pk {
+                                Some(s) => Value::String(s.clone()),
+                                None => Value::Null,
+                            },
+                            "nativeBalanceCalls": dom.get_native_balance_calls,
+                            "txWaitTimeoutMs": match dom.tx_wait_timeout_ms {
+                                Some(v) => json!(v),
+                                None => Value::Null,
+                            },
+                        })
+                    })
+                    .collect();
+                out.push(json!({
+                    "id": id,
+                    "ok": true,
+                    "error": Value::Null,
+                    "walletAddress": match &w.engine.wallet_address {
+                        Some(s) => Value::String(s.clone()),
+                        None => Value::Null,
+                    },
+                    "walletSource": match &w.engine.wallet_source {
+                        Some(s) => Value::String(s.clone()),
+                        None => Value::Null,
+                    },
+                    "reserveNative": w.engine.reserve_native.value_of(),
+                    "platforms": platforms,
+                    "traders": traders,
+                }));
+            }
+        }
+    }
+    Ok(Value::Array(out))
+}
+
+// ───────────────────────────── route-scenario fake stores ─────────────────────────────
+
+const FIXTURE_T0_MS: f64 = 1700000000000.0;
+
+/// `manual-trades.routes.js` / `ManualTradeRoutes` fake store. Emulates the
+/// supabase select projections (insert returns only id/status/requested_at/cards;
+/// list returns the 12 selected columns) while retaining full rows for the list.
+struct FixtureRouteManualStore {
+    base: FakeManualStore,
+    clock: Arc<ManualLiveClock>,
+}
+
+impl FixtureRouteManualStore {
+    fn from_seed(seed: &Value) -> Self {
+        let base = FakeManualStore::new();
+        {
+            let mut st = base.0.lock().unwrap();
+            for e in seed
+                .get("experiments")
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default()
+            {
+                if let Some(id) = e.get("id").and_then(Value::as_str) {
+                    st.experiments.insert(id.to_string(), e.clone());
+                }
+            }
+            for t in seed
+                .get("experiment_tokens")
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default()
+            {
+                let exp = t.get("experiment_id").and_then(Value::as_str).unwrap_or("");
+                let addr = t.get("token_address").and_then(Value::as_str).unwrap_or("");
+                st.tokens
+                    .entry(exp.to_string())
+                    .or_default()
+                    .push(addr.to_string());
+            }
+        }
+        Self {
+            base,
+            clock: Arc::new(ManualLiveClock::new(FIXTURE_T0_MS)),
+        }
+    }
+}
+
+impl ManualTradeStore for FixtureRouteManualStore {
+    fn list_open_manual_requests(
+        &self,
+        experiment_id: &str,
+        statuses: &[&str],
+        limit: usize,
+    ) -> Result<Vec<Value>, StoreError> {
+        self.base.list_open_manual_requests(experiment_id, statuses, limit)
+    }
+    fn claim_manual_request(&self, request_id: &str) -> Result<bool, StoreError> {
+        self.base.claim_manual_request(request_id)
+    }
+    fn finalize_manual_request(&self, request_id: &str, patch: &Value) -> Result<(), StoreError> {
+        self.base.finalize_manual_request(request_id, patch)
+    }
+    fn expire_or_fail_crashed(
+        &self,
+        request_id: &str,
+        from_status: &str,
+        patch: &Value,
+    ) -> Result<bool, StoreError> {
+        self.base.expire_or_fail_crashed(request_id, from_status, patch)
+    }
+    fn insert_manual_request(&self, row: &Value) -> Result<Value, StoreError> {
+        let mut st = self.base.0.lock().unwrap();
+        st.next_id += 1;
+        let n = st.next_id;
+        let requested_at = iso_from_ms(self.clock.now_ms() + (n as f64) * 1000.0);
+        let full = json!({
+            "id": format!("req-{}", n),
+            "experiment_id": row.get("experiment_id").cloned().unwrap_or(Value::Null),
+            "token_address": row.get("token_address").cloned().unwrap_or(Value::Null),
+            "direction": row.get("direction").cloned().unwrap_or(Value::Null),
+            "amount_bnb": row.get("amount_bnb").cloned().unwrap_or(Value::Null),
+            "sell_pct": row.get("sell_pct").cloned().unwrap_or(Value::Null),
+            "cards": row.get("cards").cloned().unwrap_or(Value::Null),
+            "status": "pending",
+            "requested_by": Value::Null,
+            "requested_at": requested_at,
+            "executed_at": Value::Null,
+            "result": Value::Null,
+            "error": Value::Null,
+        });
+        st.requests.push(full.clone());
+        Ok(json!({
+            "id": full["id"],
+            "status": full["status"],
+            "requested_at": full["requested_at"],
+            "cards": full["cards"],
+        }))
+    }
+    fn list_recent_manual_requests(
+        &self,
+        experiment_id: &str,
+        limit: usize,
+    ) -> Result<Vec<Value>, StoreError> {
+        let st = self.base.0.lock().unwrap();
+        let mut rows: Vec<Value> = st
+            .requests
+            .iter()
+            .filter(|r| r.get("experiment_id").and_then(|v| v.as_str()) == Some(experiment_id))
+            .cloned()
+            .collect();
+        rows.reverse();
+        rows.truncate(limit);
+        let cols = [
+            "id", "token_address", "direction", "amount_bnb", "sell_pct", "cards", "status",
+            "requested_by", "requested_at", "executed_at", "result", "error",
+        ];
+        Ok(rows
+            .into_iter()
+            .map(|r| {
+                let mut m = Map::new();
+                for c in cols {
+                    m.insert(c.to_string(), r.get(c).cloned().unwrap_or(Value::Null));
+                }
+                Value::Object(m)
+            })
+            .collect())
+    }
+    fn get_experiment(&self, id: &str) -> Result<Option<Value>, StoreError> {
+        self.base.get_experiment(id)
+    }
+    fn count_experiment_tokens(
+        &self,
+        experiment_id: &str,
+        token_address: &str,
+    ) -> Result<i64, StoreError> {
+        self.base.count_experiment_tokens(experiment_id, token_address)
+    }
+    fn list_manual_locks(&self, experiment_id: &str, column: &str) -> Result<Vec<String>, StoreError> {
+        self.base.list_manual_locks(experiment_id, column)
+    }
+    fn update_manual_lock(
+        &self,
+        experiment_id: &str,
+        token_address: &str,
+        column: &str,
+        locked: bool,
+    ) -> Result<Option<Value>, StoreError> {
+        self.base
+            .update_manual_lock(experiment_id, token_address, column, locked)
+    }
+}
+
+fn manual_route_scenario(args: &Value) -> Result<Value, String> {
+    let seed = args.get("seed").cloned().unwrap_or_else(|| json!({}));
+    let ops = args
+        .get("operations")
+        .and_then(Value::as_array)
+        .cloned()
+        .ok_or("manual_route_scenario: operations required")?;
+    let store = Arc::new(FixtureRouteManualStore::from_seed(&seed));
+    let routes = ManualTradeRoutes::new(store);
+    let mut out = Vec::new();
+    for op in ops {
+        let id = op.get("id").and_then(Value::as_str).unwrap_or("");
+        let kind = op.get("op").and_then(Value::as_str).ok_or("manual route op required")?;
+        let exp = op.get("experimentId").and_then(Value::as_str).unwrap_or("");
+        let body = op.get("body").cloned().unwrap_or_else(|| json!({}));
+        let resp = match kind {
+            "manual_post" => routes.post_manual_trade(exp, &body),
+            "manual_get" => routes.get_manual_trades(exp),
+            "manual_put_sell_lock" => routes.put_manual_sell_lock(exp, &body),
+            "manual_put_buy_lock" => routes.put_manual_buy_lock(exp, &body),
+            other => return Err(format!("manual_route_scenario: unsupported op {other}")),
+        };
+        out.push(json!({"id": id, "status": resp.status, "body": resp.body}));
+    }
+    Ok(Value::Array(out))
+}
+
+/// supabase projection order for executor SAFE columns.
+fn executor_safe_row(row: &Value) -> Value {
+    let mut m = Map::new();
+    for c in [
+        "id",
+        "name",
+        "address",
+        "blockchain",
+        "reserve_native",
+        "created_at",
+        "updated_at",
+    ] {
+        m.insert(c.to_string(), row.get(c).cloned().unwrap_or(Value::Null));
+    }
+    Value::Object(m)
+}
+
+struct FixtureExecutorStore {
+    rows: Mutex<Vec<Value>>,
+    live_exps: Mutex<Vec<Value>>,
+    wallet_exps: Mutex<Vec<Value>>,
+    seq: Mutex<u64>,
+    clock: Arc<ManualLiveClock>,
+}
+
+impl FixtureExecutorStore {
+    fn from_seed(seed: &Value) -> Self {
+        let mut rows = Vec::new();
+        for raw in seed
+            .get("executors")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default()
+        {
+            let mut r = raw;
+            if let Some(o) = r.as_object_mut() {
+                o.entry("blockchain".to_string())
+                    .or_insert_with(|| Value::String("bsc".into()));
+                o.entry("reserve_native".to_string())
+                    .or_insert_with(|| json!(0.01));
+            }
+            rows.push(r);
+        }
+        let mut live_exps = Vec::new();
+        let mut wallet_exps = Vec::new();
+        for e in seed
+            .get("experiments")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default()
+        {
+            let mode = e.get("trading_mode").and_then(Value::as_str).unwrap_or("");
+            if mode == "live" {
+                let mut sel = Map::new();
+                for c in ["id", "experiment_name", "config"] {
+                    sel.insert(c.to_string(), e.get(c).cloned().unwrap_or(Value::Null));
+                }
+                live_exps.push(Value::Object(sel));
+                wallet_exps.push(e);
+            }
+        }
+        Self {
+            rows: Mutex::new(rows),
+            live_exps: Mutex::new(live_exps),
+            wallet_exps: Mutex::new(wallet_exps),
+            seq: Mutex::new(0),
+            clock: Arc::new(ManualLiveClock::new(FIXTURE_T0_MS)),
+        }
+    }
+}
+
+impl ExecutorStore for FixtureExecutorStore {
+    fn list_executors(&self) -> Result<Vec<Value>, StoreError> {
+        let mut rows = self.rows.lock().unwrap().clone();
+        rows.reverse();
+        Ok(rows.into_iter().map(|r| executor_safe_row(&r)).collect())
+    }
+    fn get_executor(&self, id: &str) -> Result<Option<Value>, StoreError> {
+        Ok(self
+            .rows
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|r| r.get("id").and_then(|v| v.as_str()) == Some(id))
+            .map(executor_safe_row))
+    }
+    fn insert_executor(&self, row: &Value) -> Result<Value, StoreError> {
+        let addr = row.get("address").and_then(Value::as_str).unwrap_or("");
+        if self.rows.lock().unwrap().iter().any(|r| {
+            r.get("address")
+                .and_then(Value::as_str)
+                .map(|a| a.eq_ignore_ascii_case(addr))
+                .unwrap_or(false)
+        }) {
+            return Err(StoreError::with_code("23505", "duplicate key value violates unique constraint"));
+        }
+        let mut seq = self.seq.lock().unwrap();
+        *seq += 1;
+        let n = *seq;
+        let t = iso_from_ms(self.clock.now_ms() + (n as f64) * 1000.0);
+        let mut full = row.clone();
+        if let Some(o) = full.as_object_mut() {
+            o.insert("id".into(), Value::String(format!("exe-{}", n)));
+            o.insert("created_at".into(), Value::String(t.clone()));
+            o.insert("updated_at".into(), Value::String(t));
+        }
+        self.rows.lock().unwrap().push(full.clone());
+        Ok(executor_safe_row(&full))
+    }
+    fn update_executor(&self, id: &str, patch: &Value) -> Result<Value, StoreError> {
+        let mut rows = self.rows.lock().unwrap();
+        let pos = rows
+            .iter()
+            .position(|r| r.get("id").and_then(|v| v.as_str()) == Some(id));
+        let Some(p) = pos else {
+            return Err(StoreError::with_code("PGRST116", "no rows"));
+        };
+        if let Some(addr) = patch.get("address").and_then(Value::as_str) {
+            if rows.iter().enumerate().any(|(i, r)| {
+                i != p
+                    && r.get("address")
+                        .and_then(Value::as_str)
+                        .map(|a| a.eq_ignore_ascii_case(addr))
+                        .unwrap_or(false)
+            }) {
+                return Err(StoreError::with_code("23505", "duplicate key value violates unique constraint"));
+            }
+        }
+        if let (Some(dst), Some(src)) = (rows[p].as_object_mut(), patch.as_object()) {
+            for (k, v) in src {
+                dst.insert(k.clone(), v.clone());
+            }
+        }
+        Ok(executor_safe_row(&rows[p]))
+    }
+    fn delete_executor(&self, id: &str) -> Result<(), StoreError> {
+        self.rows
+            .lock()
+            .unwrap()
+            .retain(|r| r.get("id").and_then(|v| v.as_str()) != Some(id));
+        Ok(())
+    }
+    fn list_live_experiments(&self) -> Result<Vec<Value>, StoreError> {
+        Ok(self.live_exps.lock().unwrap().clone())
+    }
+    fn list_live_experiments_for_wallets(&self, limit: usize) -> Result<Vec<Value>, StoreError> {
+        let mut rows = self.wallet_exps.lock().unwrap().clone();
+        rows.truncate(limit);
+        Ok(rows)
+    }
+}
+
+fn executor_route_scenario(args: &Value) -> Result<Value, String> {
+    let seed = args.get("seed").cloned().unwrap_or_else(|| json!({}));
+    let ops = args
+        .get("operations")
+        .and_then(Value::as_array)
+        .cloned()
+        .ok_or("executor_route_scenario: operations required")?;
+    let store: Arc<dyn ExecutorStore> = Arc::new(FixtureExecutorStore::from_seed(&seed));
+    let encryptor = crypto_secret_encryptor(Some("fixture-key".into()), None);
+    let clock: Arc<dyn LiveClock> = Arc::new(ManualLiveClock::new(FIXTURE_T0_MS));
+    let service = ExecutorService::new(store.clone(), encryptor, clock);
+    let routes = ExecutorRoutes { service };
+    let mut out = Vec::new();
+    for op in ops {
+        let id = op.get("id").and_then(Value::as_str).unwrap_or("");
+        let kind = op.get("op").and_then(Value::as_str).ok_or("executor route op required")?;
+        let arg_id = op.get("idArg").and_then(Value::as_str).unwrap_or("");
+        let body = op.get("body").cloned().unwrap_or_else(|| json!({}));
+        let resp = match kind {
+            "exec_list" => routes.get_list(),
+            "exec_get" => routes.get_by_id(arg_id),
+            "exec_post" => routes.post(&body),
+            "exec_put" => routes.put(arg_id, &body),
+            "exec_delete" => routes.delete(arg_id),
+            "live_wallets" => live_wallets_response(store.as_ref()),
+            other => return Err(format!("executor_route_scenario: unsupported op {other}")),
+        };
+        out.push(json!({"id": id, "status": resp.status, "body": resp.body}));
+    }
+    Ok(Value::Array(out))
+}
+
 fn dispatch_module_call(target: &str, args: &Value) -> Result<Value, String> {
     match target {
         "traders.assert_min_out" => {
@@ -835,6 +2132,62 @@ fn dispatch_module_call(target: &str, args: &Value) -> Result<Value, String> {
             let v = args.get("value").and_then(Value::as_str);
             Ok(json!({"result": richer_engine::support::crypto::is_evm_plain_private_key(v)}))
         }
+        "support.telegram.scenario" => Ok(telegram_scenario(args)),
+        "support.telegram.utils" => Ok(telegram_utils(args)),
+        "support.event.scenario" => Ok(event_scenario(args)),
+        "traders.nonce_error_classify" => Ok(nonce_error_classify(args)),
+        "traders.nonce_error_raw_tx" => Ok(nonce_error_raw_tx(args)),
+        "traders.flap_native_quote_error" => {
+            let err = args.get("error").cloned().unwrap_or(Value::Null);
+            let mut rpc = RpcError::new("");
+            match &err {
+                Value::String(s) => rpc.data = Some(s.clone()),
+                Value::Object(_) => {
+                    if let Some(s) = err.get("data").and_then(Value::as_str) {
+                        rpc.data = Some(s.to_string());
+                    }
+                    if let Some(s) = err
+                        .get("error")
+                        .and_then(|e| e.get("data"))
+                        .and_then(Value::as_str)
+                    {
+                        rpc.inner_error_data = Some(s.to_string());
+                    }
+                    if let Some(s) = err
+                        .get("info")
+                        .and_then(|e| e.get("error"))
+                        .and_then(|e| e.get("data"))
+                        .and_then(Value::as_str)
+                    {
+                        rpc.info_error_data = Some(s.to_string());
+                    }
+                    match err.get("revert") {
+                        Some(Value::String(s)) => rpc.revert_data = Some(s.clone()),
+                        Some(Value::Object(_)) => {
+                            if let Some(s) = err
+                                .get("revert")
+                                .and_then(|e| e.get("data"))
+                                .and_then(Value::as_str)
+                            {
+                                rpc.revert_data = Some(s.to_string());
+                            }
+                        }
+                        _ => {}
+                    }
+                    if let Some(s) = err.get("message").and_then(Value::as_str) {
+                        rpc.message = s.to_string();
+                    }
+                }
+                _ => {}
+            }
+            Ok(json!({"hit": rpc.is_native_to_quote_swap_not_supported()}))
+        }
+        "support.live_sell_execution.scenario" => live_sell_execution_scenario(args),
+        "support.live_buy_execution.scenario" => live_buy_execution_scenario(args),
+        "support.default_projection.scenario" => default_projection_scenario(args),
+        "support.live_wallet_matrix.scenario" => live_wallet_matrix_scenario(args),
+        "support.manual_routes.scenario" => manual_route_scenario(args),
+        "support.executors.routes.scenario" => executor_route_scenario(args),
         other => Err(format!("unsupported module target: {other}")),
     }
 }
@@ -1222,6 +2575,17 @@ fn run_fixture(case: &Value) -> Result<RunResult, String> {
                 let w = world.as_mut().ok_or("advance_timers_ms before initialize")?;
                 let ms = op_val.get("ms").and_then(|v| v.as_f64()).unwrap_or(0.0);
                 w.advance_and_fire(ms);
+            }
+            "inspect_default_projection" => {
+                let w = world.as_ref().ok_or("inspect_default_projection before initialize")?;
+                let id = op_val.get("id").and_then(Value::as_str).unwrap_or("proj");
+                outputs.insert(
+                    id.to_string(),
+                    json!({
+                        "observationService": w.engine.observation_service.is_some(),
+                        "liveTraders": w.engine.live_traders.len(),
+                    }),
+                );
             }
             "seed_holding" => {
                 let w = world.as_mut().ok_or("seed_holding before initialize")?;

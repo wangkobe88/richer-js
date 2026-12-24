@@ -1,0 +1,91 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-e9-retired-stall-close",
+  "description": "E9: strategy pack carries retired definition.stallClose -> regular fail-fast [T233] (non-Gate0 error path)",
+  "areas": [
+    "failfast"
+  ],
+  "oracle": "rust-spec",
+  "input": {
+    "engine": {
+      "class": "fourmeme",
+      "trading_mode": "virtual",
+      "engine_config": {
+        "initialBalance": 100
+      },
+      "experiment": {
+        "id": "exp-1",
+        "experiment_name": "e9 legacy embedded legs",
+        "status": "initializing",
+        "trading_mode": "virtual",
+        "blockchain": "bsc",
+        "config": {
+          "platform": "fourmeme",
+          "strategyId": "pack-e9",
+          "tradeAmount": 0.1
+        }
+      },
+      "base_config": {}
+    },
+    "db": {
+      "strategy_library": [
+        {
+          "id": "pack-e9",
+          "name": "pack-e9",
+          "version": 1,
+          "definition": {
+            "modules": {},
+            "stallClose": {
+              "idleSec": 55
+            },
+            "buyLegs": [
+              {
+                "id": "b1",
+                "priority": 1,
+                "condition": "tokenAgeSec >= 5"
+              }
+            ],
+            "sellLegs": [
+              {
+                "id": "s1",
+                "priority": 1,
+                "condition": "profitPercent > 100",
+                "bypassDebounce": true
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "script": [
+    {
+      "op": "initialize"
+    }
+  ],
+  "expect": {
+    "exit": "startup_fail_fast",
+    "error_contains": [
+      "[T233]",
+      "已退役段 stallClose"
+    ],
+    "calls": [],
+    "call_counts": {
+      "preBuyCheck": 0,
+      "gmgn": 0,
+      "narrative": 0,
+      "opb": 0,
+      "corpus": 0
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "failfast",
+    "rust-spec"
+  ]
+}

@@ -2618,6 +2618,120 @@
     "oracle": "js"
   },
   {
+    "id": "eng-e9-retired-stall-close",
+    "file": "fixtures/eng-e9-retired-stall-close.json",
+    "sha256": "72fbe7de104d7b24b5f0f669a6439174bdbeb282bea7245f227b6acc71a540bb",
+    "areas": [
+      "failfast"
+    ],
+    "coverage": {
+      "pointTypes": [],
+      "sellPointTypes": [],
+      "gateArms": [],
+      "factorKeys": []
+    },
+    "tags": [
+      "failfast",
+      "rust-spec"
+    ],
+    "oracle": "rust-spec"
+  },
+  {
+    "id": "eng-gate0-e10-corpus-enrich-ok",
+    "file": "fixtures/eng-gate0-e10-corpus-enrich-ok.json",
+    "sha256": "35f12cfa4d1b378c72d1869b5105bab4cad277dfbfca867501c6c7c449a34a64",
+    "areas": [
+      "gate0"
+    ],
+    "coverage": {
+      "pointTypes": [],
+      "sellPointTypes": [],
+      "gateArms": [],
+      "factorKeys": []
+    },
+    "tags": [
+      "gate0",
+      "rust-spec"
+    ],
+    "oracle": "rust-spec"
+  },
+  {
+    "id": "eng-gate0-e11-backtest-key-ignored-ok",
+    "file": "fixtures/eng-gate0-e11-backtest-key-ignored-ok.json",
+    "sha256": "849382f30840142d787eb03ca8dcce8d4cd8bd58c50ef2083b618205b8542cec",
+    "areas": [
+      "gate0"
+    ],
+    "coverage": {
+      "pointTypes": [],
+      "sellPointTypes": [],
+      "gateArms": [],
+      "factorKeys": []
+    },
+    "tags": [
+      "gate0",
+      "rust-spec"
+    ],
+    "oracle": "rust-spec"
+  },
+  {
+    "id": "eng-gate0-e2-module-non-v2",
+    "file": "fixtures/eng-gate0-e2-module-non-v2.json",
+    "sha256": "8d53d30bbbc258842a7e3d6440a3b495b61b73ecc38efbe177123568249568eb",
+    "areas": [
+      "gate0"
+    ],
+    "coverage": {
+      "pointTypes": [],
+      "sellPointTypes": [],
+      "gateArms": [],
+      "factorKeys": []
+    },
+    "tags": [
+      "gate0",
+      "rust-spec"
+    ],
+    "oracle": "rust-spec"
+  },
+  {
+    "id": "eng-gate0-e2b-missing-factorcheck",
+    "file": "fixtures/eng-gate0-e2b-missing-factorcheck.json",
+    "sha256": "f39b15b548dcf8c42e71b5259812f00b4b7b805e4db7f6db326a1d7f89be7067",
+    "areas": [
+      "gate0"
+    ],
+    "coverage": {
+      "pointTypes": [],
+      "sellPointTypes": [],
+      "gateArms": [],
+      "factorKeys": []
+    },
+    "tags": [
+      "gate0",
+      "rust-spec"
+    ],
+    "oracle": "rust-spec"
+  },
+  {
+    "id": "eng-gate0-e2b-signalgate-no-gates",
+    "file": "fixtures/eng-gate0-e2b-signalgate-no-gates.json",
+    "sha256": "f91fdff9b1b27cb06b0e82b195a514fea174a2e572dd10109e8d724cd43280a5",
+    "areas": [
+      "gate0"
+    ],
+    "coverage": {
+      "pointTypes": [],
+      "sellPointTypes": [],
+      "gateArms": [],
+      "factorKeys": []
+    },
+    "tags": [
+      "gate0",
+      "rust-spec"
+    ],
+    "oracle": "rust-spec"
+  },
+  {
     "id": "eng-gate0-e4-prefetch-sell-leg",
     "file": "fixtures/eng-gate0-e4-prefetch-sell-leg.json",
     "sha256": "c53608e925d1234431d28cfd7dd76ff85051609f48477e2bf93b914667943336",
@@ -2634,6 +2748,63 @@
     "oracle": "rust-spec"
   },
   {
+    "id": "eng-gate0-e5-base-prebuy-ok",
+    "file": "fixtures/eng-gate0-e5-base-prebuy-ok.json",
+    "sha256": "6ee3082168befa332257999abea988c201c0bbb75555f48e4b21568f7b2fa6c5",
+    "areas": [
+      "gate0"
+    ],
+    "coverage": {
+      "pointTypes": [],
+      "sellPointTypes": [],
+      "gateArms": [],
+      "factorKeys": []
+    },
+    "tags": [
+      "gate0",
+      "rust-spec"
+    ],
+    "oracle": "rust-spec"
+  },
+  {
+    "id": "eng-gate0-e5-experiment-prebuy",
+    "file": "fixtures/eng-gate0-e5-experiment-prebuy.json",
+    "sha256": "8cdf3763d5b131e9193e03ef74130403d3988e76c515c5c99835979639a35484",
+    "areas": [
+      "gate0"
+    ],
+    "coverage": {
+      "pointTypes": [],
+      "sellPointTypes": [],
+      "gateArms": [],
+      "factorKeys": []
+    },
+    "tags": [
+      "gate0",
+      "rust-spec"
+    ],
+    "oracle": "rust-spec"
+  },
+  {
+    "id": "eng-gate0-e6-permanent-block",
+    "file": "fixtures/eng-gate0-e6-permanent-block.json",
+    "sha256": "5415b2730481c43c56ee79bd62b0725b62346c7c380ca399e385cfc47b23967f",
+    "areas": [
+      "gate0"
+    ],
+    "coverage": {
+      "pointTypes": [],
+      "sellPointTypes": [],
+      "gateArms": [],
+      "factorKeys": []
+    },
+    "tags": [
+      "gate0",
+      "rust-spec"
+    ],
+    "oracle": "rust-spec"
+  },
+  {
     "id": "eng-gate0-e7-online-profile",
     "file": "fixtures/eng-gate0-e7-online-profile.json",
     "sha256": "ada8252a17453eb6afc51a3b88df6a4102f0e6d8c2d067dc5ce16a806fb9265f",
@@ -2647,6 +2818,44 @@
       "factorKeys": []
     },
     "tags": [],
+    "oracle": "rust-spec"
+  },
+  {
+    "id": "eng-gate0-e8-default-off-services",
+    "file": "fixtures/eng-gate0-e8-default-off-services.json",
+    "sha256": "5b948fa7d05bddba3865044ec229db992600d91e1edb83eecc15f5d79c818dec",
+    "areas": [
+      "gate0"
+    ],
+    "coverage": {
+      "pointTypes": [],
+      "sellPointTypes": [],
+      "gateArms": [],
+      "factorKeys": []
+    },
+    "tags": [
+      "gate0",
+      "rust-spec"
+    ],
+    "oracle": "rust-spec"
+  },
+  {
+    "id": "eng-gate0-e8-observation-exception-ok",
+    "file": "fixtures/eng-gate0-e8-observation-exception-ok.json",
+    "sha256": "f9155ee5f4e74e5cd04cdacf52d336928a05b80351a05ba4db3d78b2f65af2b9",
+    "areas": [
+      "gate0"
+    ],
+    "coverage": {
+      "pointTypes": [],
+      "sellPointTypes": [],
+      "gateArms": [],
+      "factorKeys": []
+    },
+    "tags": [
+      "gate0",
+      "rust-spec"
+    ],
     "oracle": "rust-spec"
   },
   {
@@ -3241,6 +3450,27 @@
     "oracle": "js"
   },
   {
+    "id": "eng-live-buy-execution-001",
+    "file": "fixtures/eng-live-buy-execution-001.json",
+    "sha256": "eda80700cb54bd411205194ba528ac8cec974f08b39a0fc14b2016dd76f379bf",
+    "areas": [
+      "live",
+      "buy_execution"
+    ],
+    "coverage": {
+      "pointTypes": [],
+      "sellPointTypes": [],
+      "gateArms": [],
+      "factorKeys": []
+    },
+    "tags": [
+      "module-contract",
+      "live",
+      "buy-execution"
+    ],
+    "oracle": "js"
+  },
+  {
     "id": "eng-live-crypto-vectors-001",
     "file": "fixtures/eng-live-crypto-vectors-001.json",
     "sha256": "5c7c5d59b4d6b1f93cdc3742aa7370de2e1be3d12c25cbd4d614c78723ba63aa",
@@ -3281,6 +3511,50 @@
     "oracle": "js"
   },
   {
+    "id": "eng-live-default-projection-zero-call-001",
+    "file": "fixtures/eng-live-default-projection-zero-call-001.json",
+    "sha256": "84335fcf787b14602fecf84b185139e74b9c235f0484df763bda09f9bc5182c1",
+    "areas": [
+      "module_contract",
+      "live",
+      "default_projection"
+    ],
+    "coverage": {
+      "pointTypes": [],
+      "sellPointTypes": [],
+      "gateArms": [],
+      "factorKeys": []
+    },
+    "tags": [
+      "module-contract",
+      "live",
+      "default-projection"
+    ],
+    "oracle": "js"
+  },
+  {
+    "id": "eng-live-default-projection-zero-call-002",
+    "file": "fixtures/eng-live-default-projection-zero-call-002.json",
+    "sha256": "fcbbe7eba890f8d1eee60816d877f79e784a7bdeb8f54ddc8316faf701a4a93d",
+    "areas": [
+      "live",
+      "default_projection"
+    ],
+    "coverage": {
+      "pointTypes": [],
+      "sellPointTypes": [],
+      "gateArms": [],
+      "factorKeys": []
+    },
+    "tags": [
+      "engine-scenario",
+      "live",
+      "default-projection",
+      "rust-spec"
+    ],
+    "oracle": "rust-spec"
+  },
+  {
     "id": "eng-live-dust-close-001",
     "file": "fixtures/eng-live-dust-close-001.json",
     "sha256": "356ff0756fdfdfa6569326a93d19384af6722fb84cb2ea5b7c4389a5dcbc8b01",
@@ -3319,6 +3593,28 @@
       "engine-scenario",
       "live",
       "dust-close"
+    ],
+    "oracle": "js"
+  },
+  {
+    "id": "eng-live-flap-conversion-001",
+    "file": "fixtures/eng-live-flap-conversion-001.json",
+    "sha256": "1d3f5255a586970be47ecd8aebdc886efda2dcf4b83bbe3c3593b27cf3368974",
+    "areas": [
+      "module_contract",
+      "live",
+      "flap_conversion"
+    ],
+    "coverage": {
+      "pointTypes": [],
+      "sellPointTypes": [],
+      "gateArms": [],
+      "factorKeys": []
+    },
+    "tags": [
+      "module-contract",
+      "live",
+      "flap-conversion"
     ],
     "oracle": "js"
   },
@@ -3399,6 +3695,26 @@
       "engine-scenario",
       "manual",
       "queue"
+    ],
+    "oracle": "js"
+  },
+  {
+    "id": "eng-live-nonce-recovery-001",
+    "file": "fixtures/eng-live-nonce-recovery-001.json",
+    "sha256": "df661dc4098a06bbf61218bef8399dd534afcb7b9249cf137ccf37c91b36c383",
+    "areas": [
+      "live"
+    ],
+    "coverage": {
+      "pointTypes": [],
+      "sellPointTypes": [],
+      "gateArms": [],
+      "factorKeys": []
+    },
+    "tags": [
+      "module-contract",
+      "live",
+      "nonce"
     ],
     "oracle": "js"
   },
@@ -3563,6 +3879,149 @@
       "engine-scenario",
       "live",
       "clamp"
+    ],
+    "oracle": "js"
+  },
+  {
+    "id": "eng-live-sell-execution-001",
+    "file": "fixtures/eng-live-sell-execution-001.json",
+    "sha256": "e01aa1194c2cf48349b687d7c088b22fa307c12f1bb682c82d8dfe779839b4da",
+    "areas": [
+      "live",
+      "sell_execution"
+    ],
+    "coverage": {
+      "pointTypes": [],
+      "sellPointTypes": [],
+      "gateArms": [],
+      "factorKeys": []
+    },
+    "tags": [
+      "module-contract",
+      "live",
+      "sell-execution"
+    ],
+    "oracle": "js"
+  },
+  {
+    "id": "eng-live-telegram-events-001",
+    "file": "fixtures/eng-live-telegram-events-001.json",
+    "sha256": "e09841fae9790dbd78d6b00e1aafcea3d63f766195027ba412e7d698fe44a159",
+    "areas": [
+      "module_contract"
+    ],
+    "coverage": {
+      "pointTypes": [],
+      "sellPointTypes": [],
+      "gateArms": [],
+      "factorKeys": []
+    },
+    "tags": [
+      "module-contract",
+      "live",
+      "telegram"
+    ],
+    "oracle": "js"
+  },
+  {
+    "id": "eng-live-telegram-events-002",
+    "file": "fixtures/eng-live-telegram-events-002.json",
+    "sha256": "d74898c576b4a273a8859a9664c315d78d6031346efd4fb00566d8a2028f8418",
+    "areas": [
+      "module_contract"
+    ],
+    "coverage": {
+      "pointTypes": [],
+      "sellPointTypes": [],
+      "gateArms": [],
+      "factorKeys": []
+    },
+    "tags": [
+      "module-contract",
+      "live",
+      "telegram"
+    ],
+    "oracle": "js"
+  },
+  {
+    "id": "eng-live-telegram-events-003",
+    "file": "fixtures/eng-live-telegram-events-003.json",
+    "sha256": "33cd827be4820efe4cbcb0e1d4baa262381dfaed9f44767907a4175286b90fec",
+    "areas": [
+      "module_contract"
+    ],
+    "coverage": {
+      "pointTypes": [],
+      "sellPointTypes": [],
+      "gateArms": [],
+      "factorKeys": []
+    },
+    "tags": [
+      "module-contract",
+      "live",
+      "telegram",
+      "event"
+    ],
+    "oracle": "js"
+  },
+  {
+    "id": "eng-live-wallet-matrix-001",
+    "file": "fixtures/eng-live-wallet-matrix-001.json",
+    "sha256": "56505ac38c424f8017b5b11452e063a44c74f66099e92e99e2df523c3058148c",
+    "areas": [
+      "live",
+      "wallet_matrix"
+    ],
+    "coverage": {
+      "pointTypes": [],
+      "sellPointTypes": [],
+      "gateArms": [],
+      "factorKeys": []
+    },
+    "tags": [
+      "module-contract",
+      "live",
+      "wallet-matrix"
+    ],
+    "oracle": "js"
+  },
+  {
+    "id": "eng-manual-executors-routes-001",
+    "file": "fixtures/eng-manual-executors-routes-001.json",
+    "sha256": "7cf8f6ecaf58561be47bfc97a6ce6b2c0c82aa261acd106ce0aa793727eb470f",
+    "areas": [
+      "module_contract",
+      "manual_routes"
+    ],
+    "coverage": {
+      "pointTypes": [],
+      "sellPointTypes": [],
+      "gateArms": [],
+      "factorKeys": []
+    },
+    "tags": [
+      "module-contract",
+      "executors-routes"
+    ],
+    "oracle": "js"
+  },
+  {
+    "id": "eng-manual-trades-routes-001",
+    "file": "fixtures/eng-manual-trades-routes-001.json",
+    "sha256": "329197d036be32c0e6389bb9382c0912ac97fc7da501594512f2d8e5fbfd8293",
+    "areas": [
+      "module_contract",
+      "manual_routes"
+    ],
+    "coverage": {
+      "pointTypes": [],
+      "sellPointTypes": [],
+      "gateArms": [],
+      "factorKeys": []
+    },
+    "tags": [
+      "module-contract",
+      "manual-trades-routes"
     ],
     "oracle": "js"
   },

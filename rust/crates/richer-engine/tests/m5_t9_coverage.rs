@@ -147,8 +147,8 @@ fn m5_t9_engine_coverage_diff_zero_and_registry_consistent() {
     assert_eq!(kinds.get("point_type_classify").copied().unwrap_or(0), 29);
     assert_eq!(kinds.get("sell_point_type_classify").copied().unwrap_or(0), 7);
     assert_eq!(kinds.get("arm_evaluate").copied().unwrap_or(0), 119);
-    assert_eq!(kinds.get("gate0").copied().unwrap_or(0), 7, "gate0 fixtures present (2 original + 5 M2)");
-    assert!(kinds.get("module_contract").copied().unwrap_or(0) >= 8);
+    assert_eq!(kinds.get("gate0").copied().unwrap_or(0), 17, "gate0 fixtures present (2 original + 5 M2 + 10 E2/E2b/E5-E11)");
+    assert!(kinds.get("module_contract").copied().unwrap_or(0) >= 20);
     assert!(kinds.get("engine_scenario").copied().unwrap_or(0) >= 10);
 
     // Recorded check report must be PASS with empty diffs.
@@ -205,6 +205,29 @@ fn m5_t9_fixture_families_and_outputs_registered() {
         "eng-recover-virtual-003",
         "eng-live-dust-close-001",
         "eng-live-dust-close-002",
+        "eng-gate0-e2-module-non-v2",
+        "eng-gate0-e2b-missing-factorcheck",
+        "eng-gate0-e2b-signalgate-no-gates",
+        "eng-gate0-e5-experiment-prebuy",
+        "eng-gate0-e5-base-prebuy-ok",
+        "eng-gate0-e6-permanent-block",
+        "eng-gate0-e8-default-off-services",
+        "eng-gate0-e8-observation-exception-ok",
+        "eng-gate0-e10-corpus-enrich-ok",
+        "eng-gate0-e11-backtest-key-ignored-ok",
+        "eng-e9-retired-stall-close",
+        "eng-live-telegram-events-001",
+        "eng-live-telegram-events-002",
+        "eng-live-telegram-events-003",
+        "eng-live-nonce-recovery-001",
+        "eng-manual-trades-routes-001",
+        "eng-manual-executors-routes-001",
+        "eng-live-wallet-matrix-001",
+        "eng-live-default-projection-zero-call-001",
+        "eng-live-default-projection-zero-call-002",
+        "eng-live-flap-conversion-001",
+        "eng-live-buy-execution-001",
+        "eng-live-sell-execution-001",
     ];
     for id in required {
         assert!(ids.contains(id), "required fixture missing: {id}");
@@ -326,7 +349,7 @@ fn m5_t9_recorder_and_coverage_scripts_contract() {
     assert_eq!(report["expectedCounts"]["sellPointTypes"], 7);
     assert_eq!(report["expectedCounts"]["gateArms"], 119);
     assert_eq!(report["expectedCounts"]["factorKeys"], 490);
-    assert_eq!(report["engineFixtures"]["indexCount"], 184);
+    assert_eq!(report["engineFixtures"]["indexCount"], 207);
     assert_eq!(report["registryCrossCheck"]["versions"]["POINT_TYPE_VERSION"]["registry"], "PT333");
     assert_eq!(report["registryCrossCheck"]["versions"]["SELL_POINT_TYPE_VERSION"]["registry"], "SPT8");
     assert_eq!(report["registryCrossCheck"]["versions"]["FACTOR_PREBUY_VERSION"]["registry"], "FP183");

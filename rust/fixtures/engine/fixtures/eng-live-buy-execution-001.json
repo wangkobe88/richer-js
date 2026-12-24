@@ -1,0 +1,903 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-live-buy-execution-001",
+  "description": "_executeBuyLive branch matrix (real JS engine + fake trader/PM): amount zero, card quota, manual amount, max positions, reserve balance gate, preflightReject, streak/breaker, fill estimate fallback, invalid qty, trader exception, bnbUsd zero",
+  "sourceTest": "traders-live §8.4 buy_execution; m5_live_buy / _test_live_buy_amount_denomination",
+  "kind": "module_contract",
+  "areas": [
+    "live",
+    "buy_execution"
+  ],
+  "oracle": "js",
+  "input": {
+    "live_buy_execution": {
+      "cases": [
+        {
+          "id": "b01_amount_zero",
+          "tradeAmount": -1
+        },
+        {
+          "id": "b02_cards_quota_math_success",
+          "tradeAmount": 0.1,
+          "cardsEnabled": true,
+          "perCard": 0.05,
+          "cards": 4,
+          "cardQuota": {
+            "market_maker_regular_pit": 0.5
+          },
+          "pointType": "market_maker_regular_pit",
+          "signalId": "sig-cards",
+          "metadata": {
+            "loopCount": 1
+          }
+        },
+        {
+          "id": "b03_manual_amount_overrides_cards",
+          "tradeAmount": 0.1,
+          "cardsEnabled": true,
+          "perCard": 0.05,
+          "cards": 4,
+          "manualAmountBnb": 0.3
+        },
+        {
+          "id": "b04_new_open_blocked_by_max_positions",
+          "tradeAmount": 0.1,
+          "maxPositionTokens": 1,
+          "seedHolding": "0xbbb0000000000000000000000000000000000002"
+        },
+        {
+          "id": "b05_add_existing_allowed_by_max_positions",
+          "tradeAmount": 0.1,
+          "maxPositionTokens": 1,
+          "seedHolding": "0xaaa0000000000000000000000000000000000001",
+          "signalToken": "0xaaa0000000000000000000000000000000000001"
+        },
+        {
+          "id": "b06_native_balance_insufficient_reserve",
+          "tradeAmount": 0.1,
+          "reserveNative": 0.02,
+          "nativeBalances": [
+            "0.11"
+          ]
+        },
+        {
+          "id": "b07_preflight_reject_no_breaker",
+          "tradeAmount": 0.1,
+          "buyResults": [
+            {
+              "success": false,
+              "error": "tax too high",
+              "preflightReject": true
+            }
+          ]
+        },
+        {
+          "id": "b08_failure_streak_trips_breaker",
+          "tradeAmount": 0.1,
+          "runs": 3,
+          "buyResults": [
+            {
+              "success": false,
+              "error": "first fail"
+            },
+            {
+              "success": false,
+              "error": "second fail"
+            },
+            {
+              "success": false,
+              "error": "third fail"
+            }
+          ]
+        },
+        {
+          "id": "b09_success_resets_streak",
+          "tradeAmount": 0.1,
+          "runs": 3,
+          "buyResults": [
+            {
+              "success": false,
+              "error": "f1"
+            },
+            {
+              "success": false,
+              "error": "f2"
+            },
+            {
+              "success": true,
+              "actualAmountOut": "100",
+              "transactionHash": "0xtx1"
+            }
+          ]
+        },
+        {
+          "id": "b10_actual_fill_estimate_fallback",
+          "tradeAmount": 0.1,
+          "price": 1.5,
+          "buyResults": [
+            {
+              "success": true,
+              "actualAmountOut": "not-a-number",
+              "transactionHash": "0xtx1"
+            }
+          ]
+        },
+        {
+          "id": "b11_invalid_quantity_early_return",
+          "tradeAmount": 0.1,
+          "price": 0,
+          "bnbUsd": 0,
+          "buyResults": [
+            {
+              "success": true,
+              "actualAmountOut": "0",
+              "transactionHash": "0xtx1"
+            }
+          ]
+        },
+        {
+          "id": "b12_trader_exception_counts_failure",
+          "tradeAmount": 0.1,
+          "buyResults": [
+            {
+              "throw": "rpc exploded"
+            }
+          ]
+        },
+        {
+          "id": "b13_bnbusd_zero_expected_null",
+          "tradeAmount": 0.1,
+          "price": 1.5,
+          "bnbUsd": 0
+        }
+      ]
+    }
+  },
+  "script": [
+    {
+      "op": "module_call",
+      "id": "buy",
+      "target": "support.live_buy_execution.scenario",
+      "args": {
+        "cases": [
+          {
+            "id": "b01_amount_zero",
+            "tradeAmount": -1
+          },
+          {
+            "id": "b02_cards_quota_math_success",
+            "tradeAmount": 0.1,
+            "cardsEnabled": true,
+            "perCard": 0.05,
+            "cards": 4,
+            "cardQuota": {
+              "market_maker_regular_pit": 0.5
+            },
+            "pointType": "market_maker_regular_pit",
+            "signalId": "sig-cards",
+            "metadata": {
+              "loopCount": 1
+            }
+          },
+          {
+            "id": "b03_manual_amount_overrides_cards",
+            "tradeAmount": 0.1,
+            "cardsEnabled": true,
+            "perCard": 0.05,
+            "cards": 4,
+            "manualAmountBnb": 0.3
+          },
+          {
+            "id": "b04_new_open_blocked_by_max_positions",
+            "tradeAmount": 0.1,
+            "maxPositionTokens": 1,
+            "seedHolding": "0xbbb0000000000000000000000000000000000002"
+          },
+          {
+            "id": "b05_add_existing_allowed_by_max_positions",
+            "tradeAmount": 0.1,
+            "maxPositionTokens": 1,
+            "seedHolding": "0xaaa0000000000000000000000000000000000001",
+            "signalToken": "0xaaa0000000000000000000000000000000000001"
+          },
+          {
+            "id": "b06_native_balance_insufficient_reserve",
+            "tradeAmount": 0.1,
+            "reserveNative": 0.02,
+            "nativeBalances": [
+              "0.11"
+            ]
+          },
+          {
+            "id": "b07_preflight_reject_no_breaker",
+            "tradeAmount": 0.1,
+            "buyResults": [
+              {
+                "success": false,
+                "error": "tax too high",
+                "preflightReject": true
+              }
+            ]
+          },
+          {
+            "id": "b08_failure_streak_trips_breaker",
+            "tradeAmount": 0.1,
+            "runs": 3,
+            "buyResults": [
+              {
+                "success": false,
+                "error": "first fail"
+              },
+              {
+                "success": false,
+                "error": "second fail"
+              },
+              {
+                "success": false,
+                "error": "third fail"
+              }
+            ]
+          },
+          {
+            "id": "b09_success_resets_streak",
+            "tradeAmount": 0.1,
+            "runs": 3,
+            "buyResults": [
+              {
+                "success": false,
+                "error": "f1"
+              },
+              {
+                "success": false,
+                "error": "f2"
+              },
+              {
+                "success": true,
+                "actualAmountOut": "100",
+                "transactionHash": "0xtx1"
+              }
+            ]
+          },
+          {
+            "id": "b10_actual_fill_estimate_fallback",
+            "tradeAmount": 0.1,
+            "price": 1.5,
+            "buyResults": [
+              {
+                "success": true,
+                "actualAmountOut": "not-a-number",
+                "transactionHash": "0xtx1"
+              }
+            ]
+          },
+          {
+            "id": "b11_invalid_quantity_early_return",
+            "tradeAmount": 0.1,
+            "price": 0,
+            "bnbUsd": 0,
+            "buyResults": [
+              {
+                "success": true,
+                "actualAmountOut": "0",
+                "transactionHash": "0xtx1"
+              }
+            ]
+          },
+          {
+            "id": "b12_trader_exception_counts_failure",
+            "tradeAmount": 0.1,
+            "buyResults": [
+              {
+                "throw": "rpc exploded"
+              }
+            ]
+          },
+          {
+            "id": "b13_bnbusd_zero_expected_null",
+            "tradeAmount": 0.1,
+            "price": 1.5,
+            "bnbUsd": 0
+          }
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "buy": [
+        {
+          "id": "b01_amount_zero",
+          "runs": [
+            {
+              "success": false,
+              "reason": "tradeAmount 未配置或为 0",
+              "error": null,
+              "txHash": null,
+              "priceUsd": null,
+              "priceBnb": null
+            }
+          ],
+          "buyCalls": [],
+          "alerts": [],
+          "buyFailStreak": {},
+          "buyBlocked": [],
+          "tokenCards": {},
+          "roundLedger": {},
+          "tradeRows": []
+        },
+        {
+          "id": "b02_cards_quota_math_success",
+          "runs": [
+            {
+              "success": true,
+              "reason": null,
+              "error": null,
+              "txHash": "0xtx-buy",
+              "priceUsd": 0.3,
+              "priceBnb": 0.001
+            }
+          ],
+          "buyCalls": [
+            {
+              "token": "0xaaa0000000000000000000000000000000000001",
+              "amountWei": "100000000000000000",
+              "slippageTolerance": 5,
+              "maxGasPrice": 10,
+              "minOutRatio": 0.5,
+              "expectedTokenOut": 20
+            }
+          ],
+          "alerts": [],
+          "buyFailStreak": {},
+          "buyBlocked": [],
+          "tokenCards": {
+            "0xaaa0000000000000000000000000000000000001": 4
+          },
+          "roundLedger": {
+            "0xaaa0000000000000000000000000000000000001": {
+              "buyUsd": 30,
+              "sellUsdGross": 0,
+              "legCount": 0
+            }
+          },
+          "tradeRows": [
+            {
+              "direction": "buy",
+              "inputAmount": "0.1",
+              "outputAmount": "100",
+              "unitPrice": "0.3",
+              "success": true,
+              "isVirtualTrade": false,
+              "txHash": "0xtx-buy",
+              "metadata": {
+                "pointType": "market_maker_regular_pit",
+                "pointTypeCardQuota": {
+                  "type": "market_maker_regular_pit",
+                  "ratio": 0.5,
+                  "legCards": 4
+                },
+                "cardTrade": {
+                  "cards": 4,
+                  "before": 0,
+                  "after": 4
+                },
+                "amountInBnb": "0.1",
+                "bnbUsd": 300,
+                "protocol": "FourMeme TokenManager2",
+                "method": "buyTokenAMAP"
+              }
+            }
+          ]
+        },
+        {
+          "id": "b03_manual_amount_overrides_cards",
+          "runs": [
+            {
+              "success": true,
+              "reason": null,
+              "error": null,
+              "txHash": "0xtx-buy",
+              "priceUsd": 0.9,
+              "priceBnb": 0.003
+            }
+          ],
+          "buyCalls": [
+            {
+              "token": "0xaaa0000000000000000000000000000000000001",
+              "amountWei": "300000000000000000",
+              "slippageTolerance": 5,
+              "maxGasPrice": 10,
+              "minOutRatio": 0.5,
+              "expectedTokenOut": 60
+            }
+          ],
+          "alerts": [],
+          "buyFailStreak": {},
+          "buyBlocked": [],
+          "tokenCards": {},
+          "roundLedger": {
+            "0xaaa0000000000000000000000000000000000001": {
+              "buyUsd": 90,
+              "sellUsdGross": 0,
+              "legCount": 0
+            }
+          },
+          "tradeRows": [
+            {
+              "direction": "buy",
+              "inputAmount": "0.3",
+              "outputAmount": "100",
+              "unitPrice": "0.9",
+              "success": true,
+              "isVirtualTrade": false,
+              "txHash": "0xtx-buy",
+              "metadata": {
+                "pointType": null,
+                "pointTypeCardQuota": null,
+                "cardTrade": null,
+                "amountInBnb": "0.3",
+                "bnbUsd": 300,
+                "protocol": "FourMeme TokenManager2",
+                "method": "buyTokenAMAP"
+              }
+            }
+          ]
+        },
+        {
+          "id": "b04_new_open_blocked_by_max_positions",
+          "runs": [
+            {
+              "success": false,
+              "reason": "持仓数已达上限 1（当前 1），拒绝新开仓 | AAA",
+              "error": null,
+              "txHash": null,
+              "priceUsd": null,
+              "priceBnb": null
+            }
+          ],
+          "buyCalls": [],
+          "alerts": [],
+          "buyFailStreak": {},
+          "buyBlocked": [],
+          "tokenCards": {},
+          "roundLedger": {},
+          "tradeRows": []
+        },
+        {
+          "id": "b05_add_existing_allowed_by_max_positions",
+          "runs": [
+            {
+              "success": true,
+              "reason": null,
+              "error": null,
+              "txHash": "0xtx-buy",
+              "priceUsd": 0.3,
+              "priceBnb": 0.001
+            }
+          ],
+          "buyCalls": [
+            {
+              "token": "0xaaa0000000000000000000000000000000000001",
+              "amountWei": "100000000000000000",
+              "slippageTolerance": 5,
+              "maxGasPrice": 10,
+              "minOutRatio": 0.5,
+              "expectedTokenOut": 20
+            }
+          ],
+          "alerts": [],
+          "buyFailStreak": {},
+          "buyBlocked": [],
+          "tokenCards": {},
+          "roundLedger": {
+            "0xaaa0000000000000000000000000000000000001": {
+              "buyUsd": 30,
+              "sellUsdGross": 0,
+              "legCount": 0
+            }
+          },
+          "tradeRows": [
+            {
+              "direction": "buy",
+              "inputAmount": "0.1",
+              "outputAmount": "100",
+              "unitPrice": "0.3",
+              "success": true,
+              "isVirtualTrade": false,
+              "txHash": "0xtx-buy",
+              "metadata": {
+                "pointType": null,
+                "pointTypeCardQuota": null,
+                "cardTrade": null,
+                "amountInBnb": "0.1",
+                "bnbUsd": 300,
+                "protocol": "FourMeme TokenManager2",
+                "method": "buyTokenAMAP"
+              }
+            }
+          ]
+        },
+        {
+          "id": "b06_native_balance_insufficient_reserve",
+          "runs": [
+            {
+              "success": false,
+              "reason": "链上余额不足: 实际 0.11, 需要 0.1+reserve 0.02",
+              "error": null,
+              "txHash": null,
+              "priceUsd": null,
+              "priceBnb": null
+            }
+          ],
+          "buyCalls": [],
+          "alerts": [],
+          "buyFailStreak": {},
+          "buyBlocked": [],
+          "tokenCards": {},
+          "roundLedger": {},
+          "tradeRows": []
+        },
+        {
+          "id": "b07_preflight_reject_no_breaker",
+          "runs": [
+            {
+              "success": false,
+              "reason": "tax too high",
+              "error": null,
+              "txHash": null,
+              "priceUsd": null,
+              "priceBnb": null
+            }
+          ],
+          "buyCalls": [
+            {
+              "token": "0xaaa0000000000000000000000000000000000001",
+              "amountWei": "100000000000000000",
+              "slippageTolerance": 5,
+              "maxGasPrice": 10,
+              "minOutRatio": 0.5,
+              "expectedTokenOut": 20
+            }
+          ],
+          "alerts": [],
+          "buyFailStreak": {},
+          "buyBlocked": [],
+          "tokenCards": {},
+          "roundLedger": {},
+          "tradeRows": []
+        },
+        {
+          "id": "b08_failure_streak_trips_breaker",
+          "runs": [
+            {
+              "success": false,
+              "reason": "first fail",
+              "error": null,
+              "txHash": null,
+              "priceUsd": null,
+              "priceBnb": null
+            },
+            {
+              "success": false,
+              "reason": "second fail",
+              "error": null,
+              "txHash": null,
+              "priceUsd": null,
+              "priceBnb": null
+            },
+            {
+              "success": false,
+              "reason": "third fail",
+              "error": null,
+              "txHash": null,
+              "priceUsd": null,
+              "priceBnb": null
+            }
+          ],
+          "buyCalls": [
+            {
+              "token": "0xaaa0000000000000000000000000000000000001",
+              "amountWei": "100000000000000000",
+              "slippageTolerance": 5,
+              "maxGasPrice": 10,
+              "minOutRatio": 0.5,
+              "expectedTokenOut": 20
+            },
+            {
+              "token": "0xaaa0000000000000000000000000000000000001",
+              "amountWei": "100000000000000000",
+              "slippageTolerance": 5,
+              "maxGasPrice": 10,
+              "minOutRatio": 0.5,
+              "expectedTokenOut": 20
+            },
+            {
+              "token": "0xaaa0000000000000000000000000000000000001",
+              "amountWei": "100000000000000000",
+              "slippageTolerance": 5,
+              "maxGasPrice": 10,
+              "minOutRatio": 0.5,
+              "expectedTokenOut": 20
+            }
+          ],
+          "alerts": [
+            "🛑 买入熔断"
+          ],
+          "buyFailStreak": {},
+          "buyBlocked": [
+            "0xaaa0000000000000000000000000000000000001"
+          ],
+          "tokenCards": {},
+          "roundLedger": {},
+          "tradeRows": []
+        },
+        {
+          "id": "b09_success_resets_streak",
+          "runs": [
+            {
+              "success": false,
+              "reason": "f1",
+              "error": null,
+              "txHash": null,
+              "priceUsd": null,
+              "priceBnb": null
+            },
+            {
+              "success": false,
+              "reason": "f2",
+              "error": null,
+              "txHash": null,
+              "priceUsd": null,
+              "priceBnb": null
+            },
+            {
+              "success": true,
+              "reason": null,
+              "error": null,
+              "txHash": "0xtx1",
+              "priceUsd": 0.3,
+              "priceBnb": 0.001
+            }
+          ],
+          "buyCalls": [
+            {
+              "token": "0xaaa0000000000000000000000000000000000001",
+              "amountWei": "100000000000000000",
+              "slippageTolerance": 5,
+              "maxGasPrice": 10,
+              "minOutRatio": 0.5,
+              "expectedTokenOut": 20
+            },
+            {
+              "token": "0xaaa0000000000000000000000000000000000001",
+              "amountWei": "100000000000000000",
+              "slippageTolerance": 5,
+              "maxGasPrice": 10,
+              "minOutRatio": 0.5,
+              "expectedTokenOut": 20
+            },
+            {
+              "token": "0xaaa0000000000000000000000000000000000001",
+              "amountWei": "100000000000000000",
+              "slippageTolerance": 5,
+              "maxGasPrice": 10,
+              "minOutRatio": 0.5,
+              "expectedTokenOut": 20
+            }
+          ],
+          "alerts": [],
+          "buyFailStreak": {},
+          "buyBlocked": [],
+          "tokenCards": {},
+          "roundLedger": {
+            "0xaaa0000000000000000000000000000000000001": {
+              "buyUsd": 30,
+              "sellUsdGross": 0,
+              "legCount": 0
+            }
+          },
+          "tradeRows": [
+            {
+              "direction": "buy",
+              "inputAmount": "0.1",
+              "outputAmount": "100",
+              "unitPrice": "0.3",
+              "success": true,
+              "isVirtualTrade": false,
+              "txHash": "0xtx1",
+              "metadata": {
+                "pointType": null,
+                "pointTypeCardQuota": null,
+                "cardTrade": null,
+                "amountInBnb": "0.1",
+                "bnbUsd": 300,
+                "protocol": "FourMeme TokenManager2",
+                "method": "buyTokenAMAP"
+              }
+            }
+          ]
+        },
+        {
+          "id": "b10_actual_fill_estimate_fallback",
+          "runs": [
+            {
+              "success": true,
+              "reason": null,
+              "error": null,
+              "txHash": "0xtx1",
+              "priceUsd": 1.5,
+              "priceBnb": 0.005
+            }
+          ],
+          "buyCalls": [
+            {
+              "token": "0xaaa0000000000000000000000000000000000001",
+              "amountWei": "100000000000000000",
+              "slippageTolerance": 5,
+              "maxGasPrice": 10,
+              "minOutRatio": 0.5,
+              "expectedTokenOut": 20
+            }
+          ],
+          "alerts": [],
+          "buyFailStreak": {},
+          "buyBlocked": [],
+          "tokenCards": {},
+          "roundLedger": {
+            "0xaaa0000000000000000000000000000000000001": {
+              "buyUsd": 30,
+              "sellUsdGross": 0,
+              "legCount": 0
+            }
+          },
+          "tradeRows": [
+            {
+              "direction": "buy",
+              "inputAmount": "0.1",
+              "outputAmount": "20",
+              "unitPrice": "1.5",
+              "success": true,
+              "isVirtualTrade": false,
+              "txHash": "0xtx1",
+              "metadata": {
+                "pointType": null,
+                "pointTypeCardQuota": null,
+                "cardTrade": null,
+                "amountInBnb": "0.1",
+                "bnbUsd": 300,
+                "protocol": "FourMeme TokenManager2",
+                "method": "buyTokenAMAP"
+              }
+            }
+          ]
+        },
+        {
+          "id": "b11_invalid_quantity_early_return",
+          "runs": [
+            {
+              "success": false,
+              "reason": "成交数量无效: 0",
+              "error": null,
+              "txHash": null,
+              "priceUsd": null,
+              "priceBnb": null
+            }
+          ],
+          "buyCalls": [
+            {
+              "token": "0xaaa0000000000000000000000000000000000001",
+              "amountWei": "100000000000000000",
+              "slippageTolerance": 5,
+              "maxGasPrice": 10,
+              "minOutRatio": 0.5,
+              "expectedTokenOut": null
+            }
+          ],
+          "alerts": [],
+          "buyFailStreak": {},
+          "buyBlocked": [],
+          "tokenCards": {},
+          "roundLedger": {},
+          "tradeRows": []
+        },
+        {
+          "id": "b12_trader_exception_counts_failure",
+          "runs": [
+            {
+              "success": false,
+              "reason": "rpc exploded",
+              "error": "rpc exploded",
+              "txHash": null,
+              "priceUsd": null,
+              "priceBnb": null
+            }
+          ],
+          "buyCalls": [
+            {
+              "token": "0xaaa0000000000000000000000000000000000001",
+              "amountWei": "100000000000000000",
+              "slippageTolerance": 5,
+              "maxGasPrice": 10,
+              "minOutRatio": 0.5,
+              "expectedTokenOut": 20
+            }
+          ],
+          "alerts": [],
+          "buyFailStreak": {
+            "0xaaa0000000000000000000000000000000000001": 1
+          },
+          "buyBlocked": [],
+          "tokenCards": {},
+          "roundLedger": {},
+          "tradeRows": []
+        },
+        {
+          "id": "b13_bnbusd_zero_expected_null",
+          "runs": [
+            {
+              "success": true,
+              "reason": null,
+              "error": null,
+              "txHash": "0xtx-buy",
+              "priceUsd": 1.5,
+              "priceBnb": 0.001
+            }
+          ],
+          "buyCalls": [
+            {
+              "token": "0xaaa0000000000000000000000000000000000001",
+              "amountWei": "100000000000000000",
+              "slippageTolerance": 5,
+              "maxGasPrice": 10,
+              "minOutRatio": 0.5,
+              "expectedTokenOut": null
+            }
+          ],
+          "alerts": [],
+          "buyFailStreak": {},
+          "buyBlocked": [],
+          "tokenCards": {},
+          "roundLedger": {
+            "0xaaa0000000000000000000000000000000000001": {
+              "buyUsd": 0.1,
+              "sellUsdGross": 0,
+              "legCount": 0
+            }
+          },
+          "tradeRows": [
+            {
+              "direction": "buy",
+              "inputAmount": "0.1",
+              "outputAmount": "100",
+              "unitPrice": "1.5",
+              "success": true,
+              "isVirtualTrade": false,
+              "txHash": "0xtx-buy",
+              "metadata": {
+                "pointType": null,
+                "pointTypeCardQuota": null,
+                "cardTrade": null,
+                "amountInBnb": "0.1",
+                "bnbUsd": 0,
+                "protocol": "FourMeme TokenManager2",
+                "method": "buyTokenAMAP"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "module-contract",
+    "live",
+    "buy-execution"
+  ]
+}

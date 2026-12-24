@@ -1,0 +1,1666 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-live-wallet-matrix-001",
+  "description": "live wallet/trader initialization matrix (real JS _initializeLiveTrader + fake trader factory): dual-source validation, executor load/decrypt/reserve, RPC resolution, dual-platform shareSigner, error passthrough",
+  "sourceTest": "traders-live §8.4 wallet_matrix; _test_live_executor_loading / _test_live_dual_platform / m5_live_wallet",
+  "kind": "module_contract",
+  "areas": [
+    "live",
+    "wallet_matrix"
+  ],
+  "oracle": "js",
+  "input": {
+    "live_wallet_matrix": {
+      "cases": [
+        {
+          "id": "w01_missing_wallet_config",
+          "config": {},
+          "env": {},
+          "wsLive": null,
+          "platforms": null,
+          "executorRows": [],
+          "executorErrors": null,
+          "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+          "decryptMap": {
+            "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222",
+            "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==": "0x3333333333333333333333333333333333333333333333333333333333333333"
+          },
+          "failSetWalletByPlatform": null,
+          "failShareByPlatform": null,
+          "failCreate": null
+        },
+        {
+          "id": "w02_mutual_exclusion",
+          "config": {
+            "wallet": {
+              "executorId": "ex1",
+              "address": "0x1563915e194D8CfBA1943570603F7606A3115508",
+              "privateKey": "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg=="
+            }
+          },
+          "env": {},
+          "wsLive": null,
+          "platforms": null,
+          "executorRows": [],
+          "executorErrors": null,
+          "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+          "decryptMap": {
+            "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222",
+            "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==": "0x3333333333333333333333333333333333333333333333333333333333333333"
+          },
+          "failSetWalletByPlatform": null,
+          "failShareByPlatform": null,
+          "failCreate": null
+        },
+        {
+          "id": "w03_config_pk_success_public_rpc",
+          "config": {
+            "wallet": {
+              "address": "0x1563915e194D8CfBA1943570603F7606A3115508",
+              "privateKey": "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg=="
+            }
+          },
+          "env": {},
+          "wsLive": null,
+          "platforms": null,
+          "executorRows": [],
+          "executorErrors": null,
+          "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+          "decryptMap": {
+            "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222",
+            "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==": "0x3333333333333333333333333333333333333333333333333333333333333333"
+          },
+          "failSetWalletByPlatform": null,
+          "failShareByPlatform": null,
+          "failCreate": null
+        },
+        {
+          "id": "w04_missing_address",
+          "config": {
+            "wallet": {
+              "privateKey": "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg=="
+            }
+          },
+          "env": {},
+          "wsLive": null,
+          "platforms": null,
+          "executorRows": [],
+          "executorErrors": null,
+          "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+          "decryptMap": {
+            "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222",
+            "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==": "0x3333333333333333333333333333333333333333333333333333333333333333"
+          },
+          "failSetWalletByPlatform": null,
+          "failShareByPlatform": null,
+          "failCreate": null
+        },
+        {
+          "id": "w05_missing_private_key",
+          "config": {
+            "wallet": {
+              "address": "0x1563915e194D8CfBA1943570603F7606A3115508"
+            }
+          },
+          "env": {},
+          "wsLive": null,
+          "platforms": null,
+          "executorRows": [],
+          "executorErrors": null,
+          "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+          "decryptMap": {
+            "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222",
+            "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==": "0x3333333333333333333333333333333333333333333333333333333333333333"
+          },
+          "failSetWalletByPlatform": null,
+          "failShareByPlatform": null,
+          "failCreate": null
+        },
+        {
+          "id": "w06_decrypt_failure",
+          "config": {
+            "wallet": {
+              "address": "0x1563915e194D8CfBA1943570603F7606A3115508",
+              "privateKey": "corrupt"
+            }
+          },
+          "env": {},
+          "wsLive": null,
+          "platforms": null,
+          "executorRows": [],
+          "executorErrors": null,
+          "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+          "decryptMap": {
+            "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222",
+            "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==": "0x3333333333333333333333333333333333333333333333333333333333333333"
+          },
+          "failSetWalletByPlatform": null,
+          "failShareByPlatform": null,
+          "failCreate": null
+        },
+        {
+          "id": "w07_executor_success_reserve",
+          "config": {
+            "wallet": {
+              "executorId": "ex1"
+            }
+          },
+          "env": {},
+          "wsLive": null,
+          "platforms": null,
+          "executorRows": [
+            {
+              "id": "ex1",
+              "name": "Executor One",
+              "address": "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+              "auth_token": "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==",
+              "blockchain": "bsc",
+              "reserve_native": 0.25
+            }
+          ],
+          "executorErrors": null,
+          "primaryAddress": "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+          "decryptMap": {
+            "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==": "0x3333333333333333333333333333333333333333333333333333333333333333"
+          },
+          "failSetWalletByPlatform": null,
+          "failShareByPlatform": null,
+          "failCreate": null
+        },
+        {
+          "id": "w08_executor_reserve_shadowed_by_ws_live",
+          "config": {
+            "wallet": {
+              "executorId": "ex1"
+            }
+          },
+          "env": {},
+          "wsLive": {
+            "reserveNative": 0.01
+          },
+          "platforms": null,
+          "executorRows": [
+            {
+              "id": "ex1",
+              "name": "Executor One",
+              "address": "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+              "auth_token": "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==",
+              "blockchain": "bsc",
+              "reserve_native": 0.25
+            }
+          ],
+          "executorErrors": null,
+          "primaryAddress": "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+          "decryptMap": {
+            "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==": "0x3333333333333333333333333333333333333333333333333333333333333333"
+          },
+          "failSetWalletByPlatform": null,
+          "failShareByPlatform": null,
+          "failCreate": null
+        },
+        {
+          "id": "w09_executor_reserve_string",
+          "config": {
+            "wallet": {
+              "executorId": "ex1"
+            }
+          },
+          "env": {},
+          "wsLive": null,
+          "platforms": null,
+          "executorRows": [
+            {
+              "id": "ex1",
+              "name": "E",
+              "address": "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+              "auth_token": "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==",
+              "blockchain": "bsc",
+              "reserve_native": "0.4"
+            }
+          ],
+          "executorErrors": null,
+          "primaryAddress": "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+          "decryptMap": {
+            "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==": "0x3333333333333333333333333333333333333333333333333333333333333333"
+          },
+          "failSetWalletByPlatform": null,
+          "failShareByPlatform": null,
+          "failCreate": null
+        },
+        {
+          "id": "w10_executor_missing",
+          "config": {
+            "wallet": {
+              "executorId": "missing"
+            }
+          },
+          "env": {},
+          "wsLive": null,
+          "platforms": null,
+          "executorRows": [],
+          "executorErrors": null,
+          "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+          "decryptMap": {
+            "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222",
+            "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==": "0x3333333333333333333333333333333333333333333333333333333333333333"
+          },
+          "failSetWalletByPlatform": null,
+          "failShareByPlatform": null,
+          "failCreate": null
+        },
+        {
+          "id": "w11_executor_db_error",
+          "config": {
+            "wallet": {
+              "executorId": "ex1"
+            }
+          },
+          "env": {},
+          "wsLive": null,
+          "platforms": null,
+          "executorRows": [],
+          "executorErrors": {
+            "ex1": "db down"
+          },
+          "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+          "decryptMap": {
+            "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222",
+            "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==": "0x3333333333333333333333333333333333333333333333333333333333333333"
+          },
+          "failSetWalletByPlatform": null,
+          "failShareByPlatform": null,
+          "failCreate": null
+        },
+        {
+          "id": "w12_executor_blockchain_mismatch",
+          "config": {
+            "wallet": {
+              "executorId": "ex1"
+            }
+          },
+          "env": {},
+          "wsLive": null,
+          "platforms": null,
+          "executorRows": [
+            {
+              "id": "ex1",
+              "name": "E",
+              "address": "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+              "auth_token": "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==",
+              "blockchain": "eth",
+              "reserve_native": 0.1
+            }
+          ],
+          "executorErrors": null,
+          "primaryAddress": "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+          "decryptMap": {
+            "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==": "0x3333333333333333333333333333333333333333333333333333333333333333"
+          },
+          "failSetWalletByPlatform": null,
+          "failShareByPlatform": null,
+          "failCreate": null
+        },
+        {
+          "id": "w13_executor_blockchain_null",
+          "config": {
+            "wallet": {
+              "executorId": "ex1"
+            }
+          },
+          "env": {},
+          "wsLive": null,
+          "platforms": null,
+          "executorRows": [
+            {
+              "id": "ex1",
+              "name": "E",
+              "address": "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+              "auth_token": "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==",
+              "blockchain": null,
+              "reserve_native": 0.1
+            }
+          ],
+          "executorErrors": null,
+          "primaryAddress": "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+          "decryptMap": {
+            "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==": "0x3333333333333333333333333333333333333333333333333333333333333333"
+          },
+          "failSetWalletByPlatform": null,
+          "failShareByPlatform": null,
+          "failCreate": null
+        },
+        {
+          "id": "w14_executor_decrypt_failure",
+          "config": {
+            "wallet": {
+              "executorId": "ex1"
+            }
+          },
+          "env": {},
+          "wsLive": null,
+          "platforms": null,
+          "executorRows": [
+            {
+              "id": "ex1",
+              "name": "E",
+              "address": "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+              "auth_token": "bad-token",
+              "blockchain": "bsc",
+              "reserve_native": 0.1
+            }
+          ],
+          "executorErrors": null,
+          "primaryAddress": "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+          "decryptMap": {
+            "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222",
+            "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==": "0x3333333333333333333333333333333333333333333333333333333333333333"
+          },
+          "failSetWalletByPlatform": null,
+          "failShareByPlatform": null,
+          "failCreate": null
+        },
+        {
+          "id": "w15_config_address_mismatch",
+          "config": {
+            "wallet": {
+              "address": "0xdeadbeef00000000000000000000000000000000",
+              "privateKey": "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg=="
+            }
+          },
+          "env": {},
+          "wsLive": null,
+          "platforms": null,
+          "executorRows": [],
+          "executorErrors": null,
+          "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+          "decryptMap": {
+            "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222"
+          },
+          "failSetWalletByPlatform": null,
+          "failShareByPlatform": null,
+          "failCreate": null
+        },
+        {
+          "id": "w16_executor_address_mismatch",
+          "config": {
+            "wallet": {
+              "executorId": "ex1"
+            }
+          },
+          "env": {},
+          "wsLive": null,
+          "platforms": null,
+          "executorRows": [
+            {
+              "id": "ex1",
+              "name": "E",
+              "address": "0xdeadbeef00000000000000000000000000000000",
+              "auth_token": "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==",
+              "blockchain": "bsc",
+              "reserve_native": 0.1
+            }
+          ],
+          "executorErrors": null,
+          "primaryAddress": "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+          "decryptMap": {
+            "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==": "0x3333333333333333333333333333333333333333333333333333333333333333"
+          },
+          "failSetWalletByPlatform": null,
+          "failShareByPlatform": null,
+          "failCreate": null
+        },
+        {
+          "id": "w17_rpc_ankr_http_highest",
+          "config": {
+            "wallet": {
+              "address": "0x1563915e194D8CfBA1943570603F7606A3115508",
+              "privateKey": "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg=="
+            }
+          },
+          "env": {
+            "ANKR_HTTP_RPC_URL": "https://ankr-http",
+            "ANKR_API_KEY": "key",
+            "ANKR_WS_URL": "wss://rpc.ankr.com/bsc/ws/abcdef/"
+          },
+          "wsLive": null,
+          "platforms": null,
+          "executorRows": [],
+          "executorErrors": null,
+          "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+          "decryptMap": {
+            "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222"
+          },
+          "failSetWalletByPlatform": null,
+          "failShareByPlatform": null,
+          "failCreate": null
+        },
+        {
+          "id": "w18_rpc_ankr_api_key",
+          "config": {
+            "wallet": {
+              "address": "0x1563915e194D8CfBA1943570603F7606A3115508",
+              "privateKey": "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg=="
+            }
+          },
+          "env": {
+            "ANKR_API_KEY": "key123"
+          },
+          "wsLive": null,
+          "platforms": null,
+          "executorRows": [],
+          "executorErrors": null,
+          "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+          "decryptMap": {
+            "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222"
+          },
+          "failSetWalletByPlatform": null,
+          "failShareByPlatform": null,
+          "failCreate": null
+        },
+        {
+          "id": "w19_rpc_ankr_ws_key",
+          "config": {
+            "wallet": {
+              "address": "0x1563915e194D8CfBA1943570603F7606A3115508",
+              "privateKey": "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg=="
+            }
+          },
+          "env": {
+            "ANKR_WS_URL": "wss://rpc.ankr.com/bsc/ws/abcdef0123/"
+          },
+          "wsLive": null,
+          "platforms": null,
+          "executorRows": [],
+          "executorErrors": null,
+          "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+          "decryptMap": {
+            "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222"
+          },
+          "failSetWalletByPlatform": null,
+          "failShareByPlatform": null,
+          "failCreate": null
+        },
+        {
+          "id": "w20_rpc_public_fallback",
+          "config": {
+            "wallet": {
+              "address": "0x1563915e194D8CfBA1943570603F7606A3115508",
+              "privateKey": "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg=="
+            }
+          },
+          "env": {},
+          "wsLive": null,
+          "platforms": null,
+          "executorRows": [],
+          "executorErrors": null,
+          "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+          "decryptMap": {
+            "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222"
+          },
+          "failSetWalletByPlatform": null,
+          "failShareByPlatform": null,
+          "failCreate": null
+        },
+        {
+          "id": "w21_rpc_malformed_ws_fallback",
+          "config": {
+            "wallet": {
+              "address": "0x1563915e194D8CfBA1943570603F7606A3115508",
+              "privateKey": "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg=="
+            }
+          },
+          "env": {
+            "ANKR_WS_URL": "wss://rpc.ankr.com/bsc/ws/XYZ/"
+          },
+          "wsLive": null,
+          "platforms": null,
+          "executorRows": [],
+          "executorErrors": null,
+          "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+          "decryptMap": {
+            "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222"
+          },
+          "failSetWalletByPlatform": null,
+          "failShareByPlatform": null,
+          "failCreate": null
+        },
+        {
+          "id": "w22_dual_platform_share_signer",
+          "config": {
+            "wallet": {
+              "address": "0x1563915e194D8CfBA1943570603F7606A3115508",
+              "privateKey": "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg=="
+            }
+          },
+          "env": {},
+          "wsLive": null,
+          "platforms": [
+            "fourmeme",
+            "flap"
+          ],
+          "executorRows": [],
+          "executorErrors": null,
+          "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+          "decryptMap": {
+            "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222"
+          },
+          "failSetWalletByPlatform": null,
+          "failShareByPlatform": null,
+          "failCreate": null
+        },
+        {
+          "id": "w23_single_platform_no_share",
+          "config": {
+            "wallet": {
+              "address": "0x1563915e194D8CfBA1943570603F7606A3115508",
+              "privateKey": "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg=="
+            }
+          },
+          "env": {},
+          "wsLive": null,
+          "platforms": null,
+          "executorRows": [],
+          "executorErrors": null,
+          "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+          "decryptMap": {
+            "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222"
+          },
+          "failSetWalletByPlatform": null,
+          "failShareByPlatform": null,
+          "failCreate": null
+        },
+        {
+          "id": "w24_set_wallet_error_passthrough",
+          "config": {
+            "wallet": {
+              "address": "0x1563915e194D8CfBA1943570603F7606A3115508",
+              "privateKey": "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg=="
+            }
+          },
+          "env": {},
+          "wsLive": null,
+          "platforms": null,
+          "executorRows": [],
+          "executorErrors": null,
+          "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+          "decryptMap": {
+            "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222"
+          },
+          "failSetWalletByPlatform": {
+            "fourmeme": "Failed to set wallet: Invalid private key length"
+          },
+          "failShareByPlatform": null,
+          "failCreate": null
+        },
+        {
+          "id": "w25_share_signer_error_passthrough",
+          "config": {
+            "wallet": {
+              "address": "0x1563915e194D8CfBA1943570603F7606A3115508",
+              "privateKey": "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg=="
+            }
+          },
+          "env": {},
+          "wsLive": null,
+          "platforms": [
+            "fourmeme",
+            "flap"
+          ],
+          "executorRows": [],
+          "executorErrors": null,
+          "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+          "decryptMap": {
+            "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222"
+          },
+          "failSetWalletByPlatform": null,
+          "failShareByPlatform": {
+            "flap": "share boom"
+          },
+          "failCreate": null
+        },
+        {
+          "id": "w26_factory_create_error",
+          "config": {
+            "wallet": {
+              "address": "0x1563915e194D8CfBA1943570603F7606A3115508",
+              "privateKey": "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg=="
+            }
+          },
+          "env": {},
+          "wsLive": null,
+          "platforms": null,
+          "executorRows": [],
+          "executorErrors": null,
+          "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+          "decryptMap": {
+            "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222"
+          },
+          "failSetWalletByPlatform": null,
+          "failShareByPlatform": null,
+          "failCreate": "factory boom"
+        }
+      ]
+    }
+  },
+  "script": [
+    {
+      "op": "module_call",
+      "id": "matrix",
+      "target": "support.live_wallet_matrix.scenario",
+      "args": {
+        "cases": [
+          {
+            "id": "w01_missing_wallet_config",
+            "config": {},
+            "env": {},
+            "wsLive": null,
+            "platforms": null,
+            "executorRows": [],
+            "executorErrors": null,
+            "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+            "decryptMap": {
+              "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222",
+              "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==": "0x3333333333333333333333333333333333333333333333333333333333333333"
+            },
+            "failSetWalletByPlatform": null,
+            "failShareByPlatform": null,
+            "failCreate": null
+          },
+          {
+            "id": "w02_mutual_exclusion",
+            "config": {
+              "wallet": {
+                "executorId": "ex1",
+                "address": "0x1563915e194D8CfBA1943570603F7606A3115508",
+                "privateKey": "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg=="
+              }
+            },
+            "env": {},
+            "wsLive": null,
+            "platforms": null,
+            "executorRows": [],
+            "executorErrors": null,
+            "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+            "decryptMap": {
+              "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222",
+              "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==": "0x3333333333333333333333333333333333333333333333333333333333333333"
+            },
+            "failSetWalletByPlatform": null,
+            "failShareByPlatform": null,
+            "failCreate": null
+          },
+          {
+            "id": "w03_config_pk_success_public_rpc",
+            "config": {
+              "wallet": {
+                "address": "0x1563915e194D8CfBA1943570603F7606A3115508",
+                "privateKey": "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg=="
+              }
+            },
+            "env": {},
+            "wsLive": null,
+            "platforms": null,
+            "executorRows": [],
+            "executorErrors": null,
+            "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+            "decryptMap": {
+              "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222",
+              "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==": "0x3333333333333333333333333333333333333333333333333333333333333333"
+            },
+            "failSetWalletByPlatform": null,
+            "failShareByPlatform": null,
+            "failCreate": null
+          },
+          {
+            "id": "w04_missing_address",
+            "config": {
+              "wallet": {
+                "privateKey": "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg=="
+              }
+            },
+            "env": {},
+            "wsLive": null,
+            "platforms": null,
+            "executorRows": [],
+            "executorErrors": null,
+            "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+            "decryptMap": {
+              "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222",
+              "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==": "0x3333333333333333333333333333333333333333333333333333333333333333"
+            },
+            "failSetWalletByPlatform": null,
+            "failShareByPlatform": null,
+            "failCreate": null
+          },
+          {
+            "id": "w05_missing_private_key",
+            "config": {
+              "wallet": {
+                "address": "0x1563915e194D8CfBA1943570603F7606A3115508"
+              }
+            },
+            "env": {},
+            "wsLive": null,
+            "platforms": null,
+            "executorRows": [],
+            "executorErrors": null,
+            "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+            "decryptMap": {
+              "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222",
+              "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==": "0x3333333333333333333333333333333333333333333333333333333333333333"
+            },
+            "failSetWalletByPlatform": null,
+            "failShareByPlatform": null,
+            "failCreate": null
+          },
+          {
+            "id": "w06_decrypt_failure",
+            "config": {
+              "wallet": {
+                "address": "0x1563915e194D8CfBA1943570603F7606A3115508",
+                "privateKey": "corrupt"
+              }
+            },
+            "env": {},
+            "wsLive": null,
+            "platforms": null,
+            "executorRows": [],
+            "executorErrors": null,
+            "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+            "decryptMap": {
+              "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222",
+              "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==": "0x3333333333333333333333333333333333333333333333333333333333333333"
+            },
+            "failSetWalletByPlatform": null,
+            "failShareByPlatform": null,
+            "failCreate": null
+          },
+          {
+            "id": "w07_executor_success_reserve",
+            "config": {
+              "wallet": {
+                "executorId": "ex1"
+              }
+            },
+            "env": {},
+            "wsLive": null,
+            "platforms": null,
+            "executorRows": [
+              {
+                "id": "ex1",
+                "name": "Executor One",
+                "address": "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+                "auth_token": "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==",
+                "blockchain": "bsc",
+                "reserve_native": 0.25
+              }
+            ],
+            "executorErrors": null,
+            "primaryAddress": "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+            "decryptMap": {
+              "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==": "0x3333333333333333333333333333333333333333333333333333333333333333"
+            },
+            "failSetWalletByPlatform": null,
+            "failShareByPlatform": null,
+            "failCreate": null
+          },
+          {
+            "id": "w08_executor_reserve_shadowed_by_ws_live",
+            "config": {
+              "wallet": {
+                "executorId": "ex1"
+              }
+            },
+            "env": {},
+            "wsLive": {
+              "reserveNative": 0.01
+            },
+            "platforms": null,
+            "executorRows": [
+              {
+                "id": "ex1",
+                "name": "Executor One",
+                "address": "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+                "auth_token": "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==",
+                "blockchain": "bsc",
+                "reserve_native": 0.25
+              }
+            ],
+            "executorErrors": null,
+            "primaryAddress": "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+            "decryptMap": {
+              "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==": "0x3333333333333333333333333333333333333333333333333333333333333333"
+            },
+            "failSetWalletByPlatform": null,
+            "failShareByPlatform": null,
+            "failCreate": null
+          },
+          {
+            "id": "w09_executor_reserve_string",
+            "config": {
+              "wallet": {
+                "executorId": "ex1"
+              }
+            },
+            "env": {},
+            "wsLive": null,
+            "platforms": null,
+            "executorRows": [
+              {
+                "id": "ex1",
+                "name": "E",
+                "address": "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+                "auth_token": "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==",
+                "blockchain": "bsc",
+                "reserve_native": "0.4"
+              }
+            ],
+            "executorErrors": null,
+            "primaryAddress": "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+            "decryptMap": {
+              "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==": "0x3333333333333333333333333333333333333333333333333333333333333333"
+            },
+            "failSetWalletByPlatform": null,
+            "failShareByPlatform": null,
+            "failCreate": null
+          },
+          {
+            "id": "w10_executor_missing",
+            "config": {
+              "wallet": {
+                "executorId": "missing"
+              }
+            },
+            "env": {},
+            "wsLive": null,
+            "platforms": null,
+            "executorRows": [],
+            "executorErrors": null,
+            "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+            "decryptMap": {
+              "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222",
+              "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==": "0x3333333333333333333333333333333333333333333333333333333333333333"
+            },
+            "failSetWalletByPlatform": null,
+            "failShareByPlatform": null,
+            "failCreate": null
+          },
+          {
+            "id": "w11_executor_db_error",
+            "config": {
+              "wallet": {
+                "executorId": "ex1"
+              }
+            },
+            "env": {},
+            "wsLive": null,
+            "platforms": null,
+            "executorRows": [],
+            "executorErrors": {
+              "ex1": "db down"
+            },
+            "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+            "decryptMap": {
+              "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222",
+              "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==": "0x3333333333333333333333333333333333333333333333333333333333333333"
+            },
+            "failSetWalletByPlatform": null,
+            "failShareByPlatform": null,
+            "failCreate": null
+          },
+          {
+            "id": "w12_executor_blockchain_mismatch",
+            "config": {
+              "wallet": {
+                "executorId": "ex1"
+              }
+            },
+            "env": {},
+            "wsLive": null,
+            "platforms": null,
+            "executorRows": [
+              {
+                "id": "ex1",
+                "name": "E",
+                "address": "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+                "auth_token": "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==",
+                "blockchain": "eth",
+                "reserve_native": 0.1
+              }
+            ],
+            "executorErrors": null,
+            "primaryAddress": "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+            "decryptMap": {
+              "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==": "0x3333333333333333333333333333333333333333333333333333333333333333"
+            },
+            "failSetWalletByPlatform": null,
+            "failShareByPlatform": null,
+            "failCreate": null
+          },
+          {
+            "id": "w13_executor_blockchain_null",
+            "config": {
+              "wallet": {
+                "executorId": "ex1"
+              }
+            },
+            "env": {},
+            "wsLive": null,
+            "platforms": null,
+            "executorRows": [
+              {
+                "id": "ex1",
+                "name": "E",
+                "address": "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+                "auth_token": "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==",
+                "blockchain": null,
+                "reserve_native": 0.1
+              }
+            ],
+            "executorErrors": null,
+            "primaryAddress": "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+            "decryptMap": {
+              "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==": "0x3333333333333333333333333333333333333333333333333333333333333333"
+            },
+            "failSetWalletByPlatform": null,
+            "failShareByPlatform": null,
+            "failCreate": null
+          },
+          {
+            "id": "w14_executor_decrypt_failure",
+            "config": {
+              "wallet": {
+                "executorId": "ex1"
+              }
+            },
+            "env": {},
+            "wsLive": null,
+            "platforms": null,
+            "executorRows": [
+              {
+                "id": "ex1",
+                "name": "E",
+                "address": "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+                "auth_token": "bad-token",
+                "blockchain": "bsc",
+                "reserve_native": 0.1
+              }
+            ],
+            "executorErrors": null,
+            "primaryAddress": "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+            "decryptMap": {
+              "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222",
+              "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==": "0x3333333333333333333333333333333333333333333333333333333333333333"
+            },
+            "failSetWalletByPlatform": null,
+            "failShareByPlatform": null,
+            "failCreate": null
+          },
+          {
+            "id": "w15_config_address_mismatch",
+            "config": {
+              "wallet": {
+                "address": "0xdeadbeef00000000000000000000000000000000",
+                "privateKey": "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg=="
+              }
+            },
+            "env": {},
+            "wsLive": null,
+            "platforms": null,
+            "executorRows": [],
+            "executorErrors": null,
+            "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+            "decryptMap": {
+              "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222"
+            },
+            "failSetWalletByPlatform": null,
+            "failShareByPlatform": null,
+            "failCreate": null
+          },
+          {
+            "id": "w16_executor_address_mismatch",
+            "config": {
+              "wallet": {
+                "executorId": "ex1"
+              }
+            },
+            "env": {},
+            "wsLive": null,
+            "platforms": null,
+            "executorRows": [
+              {
+                "id": "ex1",
+                "name": "E",
+                "address": "0xdeadbeef00000000000000000000000000000000",
+                "auth_token": "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==",
+                "blockchain": "bsc",
+                "reserve_native": 0.1
+              }
+            ],
+            "executorErrors": null,
+            "primaryAddress": "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+            "decryptMap": {
+              "MjEyMjIzMjQyNTI2MjcyODI5MmEyYjJjMmQyZTJmMzA6MzEzMjMzMzQzNTM2MzczODM5M2EzYjNjM2QzZTNmNDA6MzY4NzM2NTgwMWE3YzYzNmZkYTM3YzY0MGVhYWY1MzYzZWY4ZTZlMDE4ZTcxZjNmMDVmMTU1MmQxOWFiMmQ3YjJiYTY4NDk2NDI3NDQ5YmQzMTcwNzE0NmIzN2ZhMzc4OGFmZmMzMzkyMWU5NGQ2OGYwODJlNjA1MWU5NDljZmE5ZjVhYmI0MTc0YmU0OGNjYjk4MTE2ODg0M2I0Y2FkNA==": "0x3333333333333333333333333333333333333333333333333333333333333333"
+            },
+            "failSetWalletByPlatform": null,
+            "failShareByPlatform": null,
+            "failCreate": null
+          },
+          {
+            "id": "w17_rpc_ankr_http_highest",
+            "config": {
+              "wallet": {
+                "address": "0x1563915e194D8CfBA1943570603F7606A3115508",
+                "privateKey": "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg=="
+              }
+            },
+            "env": {
+              "ANKR_HTTP_RPC_URL": "https://ankr-http",
+              "ANKR_API_KEY": "key",
+              "ANKR_WS_URL": "wss://rpc.ankr.com/bsc/ws/abcdef/"
+            },
+            "wsLive": null,
+            "platforms": null,
+            "executorRows": [],
+            "executorErrors": null,
+            "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+            "decryptMap": {
+              "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222"
+            },
+            "failSetWalletByPlatform": null,
+            "failShareByPlatform": null,
+            "failCreate": null
+          },
+          {
+            "id": "w18_rpc_ankr_api_key",
+            "config": {
+              "wallet": {
+                "address": "0x1563915e194D8CfBA1943570603F7606A3115508",
+                "privateKey": "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg=="
+              }
+            },
+            "env": {
+              "ANKR_API_KEY": "key123"
+            },
+            "wsLive": null,
+            "platforms": null,
+            "executorRows": [],
+            "executorErrors": null,
+            "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+            "decryptMap": {
+              "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222"
+            },
+            "failSetWalletByPlatform": null,
+            "failShareByPlatform": null,
+            "failCreate": null
+          },
+          {
+            "id": "w19_rpc_ankr_ws_key",
+            "config": {
+              "wallet": {
+                "address": "0x1563915e194D8CfBA1943570603F7606A3115508",
+                "privateKey": "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg=="
+              }
+            },
+            "env": {
+              "ANKR_WS_URL": "wss://rpc.ankr.com/bsc/ws/abcdef0123/"
+            },
+            "wsLive": null,
+            "platforms": null,
+            "executorRows": [],
+            "executorErrors": null,
+            "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+            "decryptMap": {
+              "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222"
+            },
+            "failSetWalletByPlatform": null,
+            "failShareByPlatform": null,
+            "failCreate": null
+          },
+          {
+            "id": "w20_rpc_public_fallback",
+            "config": {
+              "wallet": {
+                "address": "0x1563915e194D8CfBA1943570603F7606A3115508",
+                "privateKey": "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg=="
+              }
+            },
+            "env": {},
+            "wsLive": null,
+            "platforms": null,
+            "executorRows": [],
+            "executorErrors": null,
+            "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+            "decryptMap": {
+              "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222"
+            },
+            "failSetWalletByPlatform": null,
+            "failShareByPlatform": null,
+            "failCreate": null
+          },
+          {
+            "id": "w21_rpc_malformed_ws_fallback",
+            "config": {
+              "wallet": {
+                "address": "0x1563915e194D8CfBA1943570603F7606A3115508",
+                "privateKey": "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg=="
+              }
+            },
+            "env": {
+              "ANKR_WS_URL": "wss://rpc.ankr.com/bsc/ws/XYZ/"
+            },
+            "wsLive": null,
+            "platforms": null,
+            "executorRows": [],
+            "executorErrors": null,
+            "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+            "decryptMap": {
+              "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222"
+            },
+            "failSetWalletByPlatform": null,
+            "failShareByPlatform": null,
+            "failCreate": null
+          },
+          {
+            "id": "w22_dual_platform_share_signer",
+            "config": {
+              "wallet": {
+                "address": "0x1563915e194D8CfBA1943570603F7606A3115508",
+                "privateKey": "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg=="
+              }
+            },
+            "env": {},
+            "wsLive": null,
+            "platforms": [
+              "fourmeme",
+              "flap"
+            ],
+            "executorRows": [],
+            "executorErrors": null,
+            "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+            "decryptMap": {
+              "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222"
+            },
+            "failSetWalletByPlatform": null,
+            "failShareByPlatform": null,
+            "failCreate": null
+          },
+          {
+            "id": "w23_single_platform_no_share",
+            "config": {
+              "wallet": {
+                "address": "0x1563915e194D8CfBA1943570603F7606A3115508",
+                "privateKey": "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg=="
+              }
+            },
+            "env": {},
+            "wsLive": null,
+            "platforms": null,
+            "executorRows": [],
+            "executorErrors": null,
+            "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+            "decryptMap": {
+              "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222"
+            },
+            "failSetWalletByPlatform": null,
+            "failShareByPlatform": null,
+            "failCreate": null
+          },
+          {
+            "id": "w24_set_wallet_error_passthrough",
+            "config": {
+              "wallet": {
+                "address": "0x1563915e194D8CfBA1943570603F7606A3115508",
+                "privateKey": "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg=="
+              }
+            },
+            "env": {},
+            "wsLive": null,
+            "platforms": null,
+            "executorRows": [],
+            "executorErrors": null,
+            "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+            "decryptMap": {
+              "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222"
+            },
+            "failSetWalletByPlatform": {
+              "fourmeme": "Failed to set wallet: Invalid private key length"
+            },
+            "failShareByPlatform": null,
+            "failCreate": null
+          },
+          {
+            "id": "w25_share_signer_error_passthrough",
+            "config": {
+              "wallet": {
+                "address": "0x1563915e194D8CfBA1943570603F7606A3115508",
+                "privateKey": "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg=="
+              }
+            },
+            "env": {},
+            "wsLive": null,
+            "platforms": [
+              "fourmeme",
+              "flap"
+            ],
+            "executorRows": [],
+            "executorErrors": null,
+            "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+            "decryptMap": {
+              "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222"
+            },
+            "failSetWalletByPlatform": null,
+            "failShareByPlatform": {
+              "flap": "share boom"
+            },
+            "failCreate": null
+          },
+          {
+            "id": "w26_factory_create_error",
+            "config": {
+              "wallet": {
+                "address": "0x1563915e194D8CfBA1943570603F7606A3115508",
+                "privateKey": "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg=="
+              }
+            },
+            "env": {},
+            "wsLive": null,
+            "platforms": null,
+            "executorRows": [],
+            "executorErrors": null,
+            "primaryAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+            "decryptMap": {
+              "MDEwMjAzMDQwNTA2MDcwODA5MGEwYjBjMGQwZTBmMTA6MTExMjEzMTQxNTE2MTcxODE5MWExYjFjMWQxZTFmMjA6N2Q4NmUxNzFhN2Y5NWNjNjRjNjYzNDMwM2FlNzFjMjQ5Njc3OWFmOGY3NmRiYWRmNjEwNjY1ODA2MzA4NjAwNmJiNjlmMDc4NWM5NTQyZTgxOTYyMTc0MzViZTQwM2E5OTA5OTgwMzNlYTk0MGM5MDgwOWI3ZmUxNjA2ZTU2MjQ0ODliNTIyODFiYTc1ODUyNGMyMDc3MGVmNWQ4YTY3Mg==": "0x2222222222222222222222222222222222222222222222222222222222222222"
+            },
+            "failSetWalletByPlatform": null,
+            "failShareByPlatform": null,
+            "failCreate": "factory boom"
+          }
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "matrix": [
+        {
+          "id": "w01_missing_wallet_config",
+          "ok": false,
+          "error": "live 实验缺少钱包配置 (config.wallet)"
+        },
+        {
+          "id": "w02_mutual_exclusion",
+          "ok": false,
+          "error": "config.wallet.executorId 与 privateKey 互斥（钱包双源只能选一）"
+        },
+        {
+          "id": "w03_config_pk_success_public_rpc",
+          "ok": true,
+          "error": null,
+          "walletAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+          "walletSource": "config",
+          "reserveNative": "0.01",
+          "platforms": [
+            "fourmeme"
+          ],
+          "traders": [
+            {
+              "platform": "fourmeme",
+              "rpcUrl": null,
+              "setWalletCalls": [
+                "0x2222222222222222222222222222222222222222222222222222222222222222"
+              ],
+              "shareCalls": 0,
+              "shareFrom": [],
+              "walletPk": "0x2222222222222222222222222222222222222222222222222222222222222222",
+              "nativeBalanceCalls": 1,
+              "txWaitTimeoutMs": 120000
+            }
+          ]
+        },
+        {
+          "id": "w04_missing_address",
+          "ok": false,
+          "error": "live 实验缺少钱包配置 (config.wallet.address / config.wallet.privateKey 或 config.wallet.executorId)"
+        },
+        {
+          "id": "w05_missing_private_key",
+          "ok": false,
+          "error": "live 实验缺少钱包配置 (config.wallet.address / config.wallet.privateKey 或 config.wallet.executorId)"
+        },
+        {
+          "id": "w06_decrypt_failure",
+          "ok": false,
+          "error": "钱包私钥解密失败: 数据解密失败"
+        },
+        {
+          "id": "w07_executor_success_reserve",
+          "ok": true,
+          "error": null,
+          "walletAddress": "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+          "walletSource": "executor:Executor One",
+          "reserveNative": "0.25",
+          "platforms": [
+            "fourmeme"
+          ],
+          "traders": [
+            {
+              "platform": "fourmeme",
+              "rpcUrl": null,
+              "setWalletCalls": [
+                "0x3333333333333333333333333333333333333333333333333333333333333333"
+              ],
+              "shareCalls": 0,
+              "shareFrom": [],
+              "walletPk": "0x3333333333333333333333333333333333333333333333333333333333333333",
+              "nativeBalanceCalls": 1,
+              "txWaitTimeoutMs": 120000
+            }
+          ]
+        },
+        {
+          "id": "w08_executor_reserve_shadowed_by_ws_live",
+          "ok": true,
+          "error": null,
+          "walletAddress": "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+          "walletSource": "executor:Executor One",
+          "reserveNative": "0.01",
+          "platforms": [
+            "fourmeme"
+          ],
+          "traders": [
+            {
+              "platform": "fourmeme",
+              "rpcUrl": null,
+              "setWalletCalls": [
+                "0x3333333333333333333333333333333333333333333333333333333333333333"
+              ],
+              "shareCalls": 0,
+              "shareFrom": [],
+              "walletPk": "0x3333333333333333333333333333333333333333333333333333333333333333",
+              "nativeBalanceCalls": 1,
+              "txWaitTimeoutMs": 120000
+            }
+          ]
+        },
+        {
+          "id": "w09_executor_reserve_string",
+          "ok": true,
+          "error": null,
+          "walletAddress": "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
+          "walletSource": "executor:E",
+          "reserveNative": "0.4",
+          "platforms": [
+            "fourmeme"
+          ],
+          "traders": [
+            {
+              "platform": "fourmeme",
+              "rpcUrl": null,
+              "setWalletCalls": [
+                "0x3333333333333333333333333333333333333333333333333333333333333333"
+              ],
+              "shareCalls": 0,
+              "shareFrom": [],
+              "walletPk": "0x3333333333333333333333333333333333333333333333333333333333333333",
+              "nativeBalanceCalls": 1,
+              "txWaitTimeoutMs": 120000
+            }
+          ]
+        },
+        {
+          "id": "w10_executor_missing",
+          "ok": false,
+          "error": "执行器加载失败: missing 不存在"
+        },
+        {
+          "id": "w11_executor_db_error",
+          "ok": false,
+          "error": "执行器加载失败: ex1 db down"
+        },
+        {
+          "id": "w12_executor_blockchain_mismatch",
+          "ok": false,
+          "error": "执行器区块链不符: eth（BSC-only）"
+        },
+        {
+          "id": "w13_executor_blockchain_null",
+          "ok": false,
+          "error": "执行器区块链不符: null（BSC-only）"
+        },
+        {
+          "id": "w14_executor_decrypt_failure",
+          "ok": false,
+          "error": "执行器私钥解密失败（auth_token 可能损坏）: 数据解密失败"
+        },
+        {
+          "id": "w15_config_address_mismatch",
+          "ok": false,
+          "error": "钱包地址不一致: 私钥推导 0x1563915e194D8CfBA1943570603F7606A3115508 ≠ 配置 0xdeadbeef00000000000000000000000000000000（检查 config.wallet）"
+        },
+        {
+          "id": "w16_executor_address_mismatch",
+          "ok": false,
+          "error": "钱包地址不一致: 私钥推导 0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB ≠ 配置 0xdeadbeef00000000000000000000000000000000（执行器表数据损坏，检查 executors 行）"
+        },
+        {
+          "id": "w17_rpc_ankr_http_highest",
+          "ok": true,
+          "error": null,
+          "walletAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+          "walletSource": "config",
+          "reserveNative": "0.01",
+          "platforms": [
+            "fourmeme"
+          ],
+          "traders": [
+            {
+              "platform": "fourmeme",
+              "rpcUrl": "https://ankr-http",
+              "setWalletCalls": [
+                "0x2222222222222222222222222222222222222222222222222222222222222222"
+              ],
+              "shareCalls": 0,
+              "shareFrom": [],
+              "walletPk": "0x2222222222222222222222222222222222222222222222222222222222222222",
+              "nativeBalanceCalls": 1,
+              "txWaitTimeoutMs": 120000
+            }
+          ]
+        },
+        {
+          "id": "w18_rpc_ankr_api_key",
+          "ok": true,
+          "error": null,
+          "walletAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+          "walletSource": "config",
+          "reserveNative": "0.01",
+          "platforms": [
+            "fourmeme"
+          ],
+          "traders": [
+            {
+              "platform": "fourmeme",
+              "rpcUrl": "https://rpc.ankr.com/bsc/key123",
+              "setWalletCalls": [
+                "0x2222222222222222222222222222222222222222222222222222222222222222"
+              ],
+              "shareCalls": 0,
+              "shareFrom": [],
+              "walletPk": "0x2222222222222222222222222222222222222222222222222222222222222222",
+              "nativeBalanceCalls": 1,
+              "txWaitTimeoutMs": 120000
+            }
+          ]
+        },
+        {
+          "id": "w19_rpc_ankr_ws_key",
+          "ok": true,
+          "error": null,
+          "walletAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+          "walletSource": "config",
+          "reserveNative": "0.01",
+          "platforms": [
+            "fourmeme"
+          ],
+          "traders": [
+            {
+              "platform": "fourmeme",
+              "rpcUrl": "https://rpc.ankr.com/bsc/abcdef0123",
+              "setWalletCalls": [
+                "0x2222222222222222222222222222222222222222222222222222222222222222"
+              ],
+              "shareCalls": 0,
+              "shareFrom": [],
+              "walletPk": "0x2222222222222222222222222222222222222222222222222222222222222222",
+              "nativeBalanceCalls": 1,
+              "txWaitTimeoutMs": 120000
+            }
+          ]
+        },
+        {
+          "id": "w20_rpc_public_fallback",
+          "ok": true,
+          "error": null,
+          "walletAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+          "walletSource": "config",
+          "reserveNative": "0.01",
+          "platforms": [
+            "fourmeme"
+          ],
+          "traders": [
+            {
+              "platform": "fourmeme",
+              "rpcUrl": null,
+              "setWalletCalls": [
+                "0x2222222222222222222222222222222222222222222222222222222222222222"
+              ],
+              "shareCalls": 0,
+              "shareFrom": [],
+              "walletPk": "0x2222222222222222222222222222222222222222222222222222222222222222",
+              "nativeBalanceCalls": 1,
+              "txWaitTimeoutMs": 120000
+            }
+          ]
+        },
+        {
+          "id": "w21_rpc_malformed_ws_fallback",
+          "ok": true,
+          "error": null,
+          "walletAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+          "walletSource": "config",
+          "reserveNative": "0.01",
+          "platforms": [
+            "fourmeme"
+          ],
+          "traders": [
+            {
+              "platform": "fourmeme",
+              "rpcUrl": null,
+              "setWalletCalls": [
+                "0x2222222222222222222222222222222222222222222222222222222222222222"
+              ],
+              "shareCalls": 0,
+              "shareFrom": [],
+              "walletPk": "0x2222222222222222222222222222222222222222222222222222222222222222",
+              "nativeBalanceCalls": 1,
+              "txWaitTimeoutMs": 120000
+            }
+          ]
+        },
+        {
+          "id": "w22_dual_platform_share_signer",
+          "ok": true,
+          "error": null,
+          "walletAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+          "walletSource": "config",
+          "reserveNative": "0.01",
+          "platforms": [
+            "fourmeme",
+            "flap"
+          ],
+          "traders": [
+            {
+              "platform": "fourmeme",
+              "rpcUrl": null,
+              "setWalletCalls": [
+                "0x2222222222222222222222222222222222222222222222222222222222222222"
+              ],
+              "shareCalls": 0,
+              "shareFrom": [],
+              "walletPk": "0x2222222222222222222222222222222222222222222222222222222222222222",
+              "nativeBalanceCalls": 1,
+              "txWaitTimeoutMs": 120000
+            },
+            {
+              "platform": "flap",
+              "rpcUrl": null,
+              "setWalletCalls": [
+                "0x2222222222222222222222222222222222222222222222222222222222222222"
+              ],
+              "shareCalls": 1,
+              "shareFrom": [
+                "0x1563915e194D8CfBA1943570603F7606A3115508"
+              ],
+              "walletPk": "0x2222222222222222222222222222222222222222222222222222222222222222",
+              "nativeBalanceCalls": 0,
+              "txWaitTimeoutMs": 120000
+            }
+          ]
+        },
+        {
+          "id": "w23_single_platform_no_share",
+          "ok": true,
+          "error": null,
+          "walletAddress": "0x1563915e194D8CfBA1943570603F7606A3115508",
+          "walletSource": "config",
+          "reserveNative": "0.01",
+          "platforms": [
+            "fourmeme"
+          ],
+          "traders": [
+            {
+              "platform": "fourmeme",
+              "rpcUrl": null,
+              "setWalletCalls": [
+                "0x2222222222222222222222222222222222222222222222222222222222222222"
+              ],
+              "shareCalls": 0,
+              "shareFrom": [],
+              "walletPk": "0x2222222222222222222222222222222222222222222222222222222222222222",
+              "nativeBalanceCalls": 1,
+              "txWaitTimeoutMs": 120000
+            }
+          ]
+        },
+        {
+          "id": "w24_set_wallet_error_passthrough",
+          "ok": false,
+          "error": "Failed to set wallet: Invalid private key length"
+        },
+        {
+          "id": "w25_share_signer_error_passthrough",
+          "ok": false,
+          "error": "share boom"
+        },
+        {
+          "id": "w26_factory_create_error",
+          "ok": false,
+          "error": "factory boom"
+        }
+      ]
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "module-contract",
+    "live",
+    "wallet-matrix"
+  ]
+}

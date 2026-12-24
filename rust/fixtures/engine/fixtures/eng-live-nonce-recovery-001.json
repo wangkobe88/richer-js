@@ -1,0 +1,393 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-live-nonce-recovery-001",
+  "description": "BaseTrader nonce/already-known error classification + raw-tx extraction sources (real JS BaseTrader)",
+  "sourceTest": "traders-live §8.3 item 3; m5_traders_base nonce helpers",
+  "kind": "module_contract",
+  "areas": [
+    "live"
+  ],
+  "oracle": "js",
+  "input": {
+    "module_calls": [
+      {
+        "id": "c1",
+        "target": "traders.nonce_error_classify",
+        "args": {
+          "message": "nonce too low: next nonce 2, tx nonce 1"
+        }
+      },
+      {
+        "id": "c2",
+        "target": "traders.nonce_error_classify",
+        "args": {
+          "message": "nonce has already been used"
+        }
+      },
+      {
+        "id": "c3",
+        "target": "traders.nonce_error_classify",
+        "args": {
+          "message": "replacement transaction underpriced"
+        }
+      },
+      {
+        "id": "c4",
+        "target": "traders.nonce_error_classify",
+        "args": {
+          "message": "incorrect nonce"
+        }
+      },
+      {
+        "id": "c5",
+        "target": "traders.nonce_error_classify",
+        "args": {
+          "message": "gas price too low"
+        }
+      },
+      {
+        "id": "c6",
+        "target": "traders.nonce_error_classify",
+        "args": {
+          "message": "already known"
+        }
+      },
+      {
+        "id": "c7",
+        "target": "traders.nonce_error_classify",
+        "args": {
+          "message": "Already Known"
+        }
+      },
+      {
+        "id": "c8",
+        "target": "traders.nonce_error_classify",
+        "args": {
+          "message": "nonce too low"
+        }
+      },
+      {
+        "id": "c9",
+        "target": "traders.nonce_error_classify",
+        "args": {
+          "message": "tx already known to node"
+        }
+      },
+      {
+        "id": "c10",
+        "target": "traders.nonce_error_classify",
+        "args": {
+          "message": "insufficient funds for gas"
+        }
+      },
+      {
+        "id": "c11",
+        "target": "traders.nonce_error_raw_tx",
+        "args": {
+          "error": {
+            "info": {
+              "payload": {
+                "params": [
+                  "0xdeadbeef"
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "c12",
+        "target": "traders.nonce_error_raw_tx",
+        "args": {
+          "error": {
+            "transaction": "0xabcd"
+          }
+        }
+      },
+      {
+        "id": "c13",
+        "target": "traders.nonce_error_raw_tx",
+        "args": {
+          "error": {
+            "transaction": {
+              "serialized": "0x1234"
+            }
+          }
+        }
+      },
+      {
+        "id": "c14",
+        "target": "traders.nonce_error_raw_tx",
+        "args": {
+          "error": {}
+        }
+      },
+      {
+        "id": "c15",
+        "target": "traders.nonce_error_raw_tx",
+        "args": {
+          "error": {
+            "info": {
+              "payload": {
+                "params": [
+                  "not-hex"
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "c16",
+        "target": "traders.nonce_error_raw_tx",
+        "args": {
+          "error": {
+            "transaction": "nope",
+            "info": {
+              "payload": {
+                "params": [
+                  null
+                ]
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "script": [
+    {
+      "op": "module_call",
+      "id": "c1",
+      "target": "traders.nonce_error_classify",
+      "args": {
+        "message": "nonce too low: next nonce 2, tx nonce 1"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c2",
+      "target": "traders.nonce_error_classify",
+      "args": {
+        "message": "nonce has already been used"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c3",
+      "target": "traders.nonce_error_classify",
+      "args": {
+        "message": "replacement transaction underpriced"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c4",
+      "target": "traders.nonce_error_classify",
+      "args": {
+        "message": "incorrect nonce"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c5",
+      "target": "traders.nonce_error_classify",
+      "args": {
+        "message": "gas price too low"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c6",
+      "target": "traders.nonce_error_classify",
+      "args": {
+        "message": "already known"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c7",
+      "target": "traders.nonce_error_classify",
+      "args": {
+        "message": "Already Known"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c8",
+      "target": "traders.nonce_error_classify",
+      "args": {
+        "message": "nonce too low"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c9",
+      "target": "traders.nonce_error_classify",
+      "args": {
+        "message": "tx already known to node"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c10",
+      "target": "traders.nonce_error_classify",
+      "args": {
+        "message": "insufficient funds for gas"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c11",
+      "target": "traders.nonce_error_raw_tx",
+      "args": {
+        "error": {
+          "info": {
+            "payload": {
+              "params": [
+                "0xdeadbeef"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c12",
+      "target": "traders.nonce_error_raw_tx",
+      "args": {
+        "error": {
+          "transaction": "0xabcd"
+        }
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c13",
+      "target": "traders.nonce_error_raw_tx",
+      "args": {
+        "error": {
+          "transaction": {
+            "serialized": "0x1234"
+          }
+        }
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c14",
+      "target": "traders.nonce_error_raw_tx",
+      "args": {
+        "error": {}
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c15",
+      "target": "traders.nonce_error_raw_tx",
+      "args": {
+        "error": {
+          "info": {
+            "payload": {
+              "params": [
+                "not-hex"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c16",
+      "target": "traders.nonce_error_raw_tx",
+      "args": {
+        "error": {
+          "transaction": "nope",
+          "info": {
+            "payload": {
+              "params": [
+                null
+              ]
+            }
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "c1": {
+        "nonce": true,
+        "alreadyKnown": false
+      },
+      "c2": {
+        "nonce": true,
+        "alreadyKnown": false
+      },
+      "c3": {
+        "nonce": true,
+        "alreadyKnown": false
+      },
+      "c4": {
+        "nonce": true,
+        "alreadyKnown": false
+      },
+      "c5": {
+        "nonce": false,
+        "alreadyKnown": false
+      },
+      "c6": {
+        "nonce": false,
+        "alreadyKnown": true
+      },
+      "c7": {
+        "nonce": false,
+        "alreadyKnown": true
+      },
+      "c8": {
+        "nonce": true,
+        "alreadyKnown": false
+      },
+      "c9": {
+        "nonce": false,
+        "alreadyKnown": true
+      },
+      "c10": {
+        "nonce": false,
+        "alreadyKnown": false
+      },
+      "c11": {
+        "raw": "0xdeadbeef"
+      },
+      "c12": {
+        "raw": "0xabcd"
+      },
+      "c13": {
+        "raw": "0x1234"
+      },
+      "c14": {
+        "raw": null
+      },
+      "c15": {
+        "raw": null
+      },
+      "c16": {
+        "raw": null
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "module-contract",
+    "live",
+    "nonce"
+  ]
+}

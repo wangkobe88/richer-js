@@ -1,0 +1,100 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-gate0-e10-corpus-enrich-ok",
+  "description": "E10: corpusEnrich base/experiment true is active config and does NOT trigger Gate 0",
+  "areas": [
+    "gate0"
+  ],
+  "oracle": "rust-spec",
+  "input": {
+    "engine": {
+      "class": "fourmeme",
+      "trading_mode": "virtual",
+      "engine_config": {
+        "initialBalance": 100
+      },
+      "experiment": {
+        "id": "exp-1",
+        "experiment_name": "eng-gate0-e10-corpus-enrich-ok",
+        "status": "initializing",
+        "trading_mode": "virtual",
+        "blockchain": "bsc",
+        "config": {
+          "platform": "fourmeme",
+          "strategyId": "pack-e10",
+          "tradeAmount": 0.1,
+          "fourmemeWs": {
+            "corpusEnrich": {
+              "enabled": true
+            }
+          },
+          "flapWs": {
+            "corpusEnrich": {
+              "enabled": true
+            }
+          }
+        }
+      },
+      "base_config": {
+        "fourmemeWs": {
+          "corpusEnrich": {
+            "enabled": true
+          }
+        }
+      }
+    },
+    "db": {
+      "strategy_library": [
+        {
+          "id": "pack-e10",
+          "name": "pack-e10",
+          "version": 1,
+          "definition": {
+            "modules": {
+              "cheatCheck": "v2",
+              "actFrontGate": "v2",
+              "buyPointCheck": "v2",
+              "factorCheck": "v1"
+            },
+            "buyLegs": [
+              {
+                "id": "b1",
+                "priority": 1,
+                "condition": "tokenAgeSec >= 5"
+              }
+            ],
+            "sellLegs": [
+              {
+                "id": "s1",
+                "priority": 1,
+                "condition": "profitPercent > 100",
+                "bypassDebounce": true
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "script": [
+    {
+      "op": "initialize"
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "error_code": null,
+    "error_contains": [],
+    "calls": []
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "gate0",
+    "rust-spec"
+  ]
+}
