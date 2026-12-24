@@ -1,16 +1,24 @@
 # M3：钱包画像与评分（`richer-analysis::wallet_*` / 离线画像 CLI）
 
-> 状态：初稿（rm-js-archaeologist，2026-12-24）——补 `tpa-sell-gate.md` §3.2.7 / O-2 依赖缺口；待 QA 预审 / Lead 裁定 OPEN-QUESTION
-> 语义基线：commit `093732b3`（tag `rust-migration-base-20261224`）；本 spec 目标 JS 文件相对基线 `git diff` 为空（2026-12-24 本地核对）
+> 状态：r2 修订（rm-js-archaeologist，2026-12-24）——已落 Lead 裁定（2026-12-24）与 QA 预审 B1–B7 闭合；待 QA 复验 / Lead 签字
+> 语义基线：commit `093732b3`（tag `rust-migration-base-20261224`）；本 spec 目标 JS 文件相对基线 `git diff` 为空（2026-12-24 本地核对；工作区另有并行会话未提交 M3 改动）
 > 注册表快照：PT333 / SPT8 / FP183 / CF1 / AF3 / BPF3
-> 目标 crate：`richer-analysis`（钱包画像/评分纯函数与 TPA 消费壳契约）+ `richer-cli`（`build-wallet-profiles` 离线构建编排）+ 可能的 `richer-core` 常量（`HIGH_FREQ_THRESHOLD`，见 §14 O-2）
+> 目标 crate：`richer-analysis`（钱包画像/评分纯函数与 TPA 消费壳契约）+ `richer-core`（共享常量 `wallet_profile::HIGH_FREQ_THRESHOLD`，§14.2 已裁定）+ `richer-cli`（`build-wallet-profiles` 离线构建编排）
 > 对拍口径：`docs/rust-migration/README.md`、`specs/README.md`（非浮点逐位一致；浮点 abs/rel ≤ 1e-9；缺失 ≠ null；对象键序无关、数组顺序敏感）
 >
 > **权威范围与交叉引用**
 > - **本文件完整展开（权威）**：`src/services/wallet-profile-builder.js`、`src/services/wallet-scorer.js`、`src/services/low-level-bad-action.js`、`src/services/tiny-level-bad-action.js`、`src/services/good-action.js`；`src/market-analysis/tpa-gate.js` 中**画像构建/缓存/打包/缓冲/消费映射**面（`_normalizeTokenProfile`、`_buildProfileFromTicks`、`_packProfile`、`_computeWalletProfile(sBatch)`、`_fetchWalletTicks(Batch)`、`setWalletTicksIndex`/`ingestWalletTick`/`trimWalletTicksBuffer`、`_computeHolderMetrics`、`_computeWalletScores`、`_buildHoldingFactors`）；`scripts/build-wallet-profiles.cjs` 的离线画像口径与三观察特性挂载；`scripts/wallet-profiles/lib/{data-fetcher,tick-data-cache}.js` 的 CLI 数据面接口摘要；`scripts/shared/wallet-category.js` 的 `HIGH_FREQ_THRESHOLD`。
 > - **只引用不重复**：`richer-analysis/tpa-sell-gate.md`（TPA 判定核 `evaluateTpaGate`/`buildTpaGateRow`/`buildTpaFactorsSnapshot`、`TpaGateService.evaluate` 门段编排、`tpa-conviction.js` 的 `computeConviction`/`computeWalletHistoryQuality` 完整算法与 §3.2.7/O-2/O-3）；`richer-core/js-numeric.md`（`toFixed`/`Math.round`/`Math.log10`/字符串/NaN/±Infinity/-0 语义）；`richer-core/fa-shared-constants.md`（`AGGREGATOR_ROUTER_ADDRS` 等，与钱包口径无关）；`richer-core/core-pure-modules.md`（`Date`/时间相关通用约定若涉及）。
-> - **外部依赖（只锁接口）**：`scripts/shared/wallet-category.js`（`HIGH_FREQ_THRESHOLD=200`，当前尚未落 `richer-core`）；`token_profiles` 表（只读分类元数据，OPB 不迁、离线 `build-token-profiles.cjs` 在 M3 CLI 范围）；`wallet_offline_profiles`/`gmgn_wallet_profiles` 表（不迁 DB，不做 DB migration，见 §7.6）。
+> - **外部依赖（只锁接口）**：`scripts/shared/wallet-category.js`（JS 源 `HIGH_FREQ_THRESHOLD=200`；Rust 单一落点已裁定 `richer-core::wallet_profile::HIGH_FREQ_THRESHOLD`，见 §12.1/§14.2）；`token_profiles` 表（只读分类元数据，OPB 不迁、离线 `build-token-profiles.cjs` 在 M3 CLI 范围）；`wallet_offline_profiles`/`gmgn_wallet_profiles` 表（不迁 DB，不做 DB migration，见 §7.4）。
 > - **引擎执行归 M5**：`TpaGateService` 的 DB/tick 拉取适配器与引擎门层编排由 M5 提供 trait 注入；本 spec 只锁纯函数/包装器/缓存契约。
+> - **既有对拍资产归属（见 §11/§12.2）**：TPA `TpaGateService` 消费面（`_packProfile`/`_normalizeTokenProfile`/helpers/索引/trim/align/DB/evaluate/O-3/缓存清表/Clock）的权威 fixture 为既有 `rust/fixtures/analysis/tpa-sell/tpa-gate.json` + `scripts/rust-parity/m3-tpa-sell-harness.cjs`；本 spec §6 为交叉引用/增补说明，不重复该批 expect；新 `wallet-profile-scoring.json` 只覆盖 builder/scorer/observable 纯函数、batch/metrics 直接调用（真实 builder）与 CLI。既有 `tpa-sell` 资产为并行会话未跟踪产物，录制前须按红线 15 固定提交并核对 `sourceSha256`。
+>
+> **Lead 先行裁定（2026-12-24）**
+> 1. **`HIGH_FREQ_THRESHOLD=200` 单一落点**：`richer-core::wallet_profile::HIGH_FREQ_THRESHOLD`（新增 `richer-core/src/wallet_profile.rs`，`pub const HIGH_FREQ_THRESHOLD: usize = 200`；`richer-analysis::wallet` 与 TPA 画像模块单点引用，严禁复制字面量；`tpa-sell-gate.md` 引用面由 Lead/PM 同步）。
+> 2. **ll/tl 三观察特性**：**A) 全量迁移 + 休眠**——纯函数（`low-level-bad-action.js`/`tiny-level-bad-action.js`/`good-action.js`）、`wallet-scorer` 的 ll/tl cap、离线 CLI 输出字段（`lowLevelBadAction`/`tinyLevelBadAction`/`goodAction`）全部保留；实时 `_packProfile` 仍按 JS 丢弃这些字段，故 TPA 实时路径 ll/tl cap 休眠。
+> 3. **`walletScore:null`**：**严格复刻 JS**——`mergeConfig` 置 `walletScore:null` → `evaluate` 调 `scoreTokenFromHolders(..., null, ...)` 抛 `Cannot read properties of null (reading 'strategy')` → 外层 catch 返回 `{status:'fail', reason, lines}` fail-open；不修 JS、不实现「跳过评分」选项。既有对拍锚 `eval_fail_walletScore_null_O3`。
+> 4. **JS quirk 与 divergence**：默认逐位复刻；无法逐位复刻或不拟复刻者逐项登记 `DIV-M3-WALLET-*`（§15）。`mergeOfflineProfile` 纯函数保留：返回值按 JS 语义，Rust 不修改入参（JS 入参变异/冻结抛错标 jsOnly 并登记 divergence）；`bad_action_by_human` 改显式快照注入并证明等价（§5.10.1）。
+> 5. **O-2 台账**：`ledger.json` 新增模块条目与 `test-matrix.json` 归属由 Lead/PM 后补，**不阻塞实现**。
 
 ---
 
@@ -18,7 +26,7 @@
 
 1. **纯函数域零 DB/零网络/无隐式时钟**
    - `wallet-profile-builder.js`、`wallet-scorer.js` 纯函数面（`scoreProfile`/`scoreTokenFromHolders`/`aggregateTokenScore`/`applyLowFloatPenalty`/`classifyHolder*`/`zhuangSubtype`/`computeZhuangRetail`/`computeZhuangRetailRatio`）、`low-level-bad-action.js`、`tiny-level-bad-action.js`、`good-action.js`、`scripts/build-wallet-profiles.cjs` 中的 `bucketOf`/`walletKey`/`normalizeTokenProfileRow` 不读 `Date.now`、不查 DB、不发网络。
-   - 例外（必须显式注入）：`wallet-scorer.js` 的 `setBadActionByHumanSet`（`Date.now()` 写 `_badActionLoadedAt`）与 `maybeRefreshBadActionByHumanSet(supabase, ttlMs)`（`Date.now()` TTL 判定）；`tpa-gate.js` 的 `TpaGateService` 壳（`evaluate` 的 `asOfMs` 缺省 `Date.now()`、`durationMs` 用 `Date.now()`、`preloadRecentWalletTicks`/`trimWalletTicksBuffer` 缺省 `Date.now()`、`loadBadActionByHumanSet`）；`build-wallet-profiles.cjs` 的 `computed_at`/`updated_at` 与 `--days` 窗用墙钟；`build-wallet-profiles.cjs` 的 `Date` 解析不是注入点（见 §0.3）。Rust 实现必须把 `Clock(now_ms)` 显式注入这些壳层。
+   - 例外（必须显式注入 `Clock(now_ms)`）：`wallet-scorer.js` 的模块态 `setBadActionByHumanSet`（`Date.now()` 写 `_badActionLoadedAt`）、`maybeRefreshBadActionByHumanSet(supabase, ttlMs)`（`Date.now()` TTL 判定）与 `loadBadActionByHumanSet(supabase)`（DB 加载；**定义/实现/导出均在 `wallet-scorer.js` L948-980，不在 `tpa-gate.js`**）；`tpa-gate.js` 的 `TpaGateService` 壳（`evaluate` 的 `asOfMs` 缺省 `Date.now()`、`durationMs` 用 `Date.now()`、`preloadRecentWalletTicks`/`trimWalletTicksBuffer` 缺省 `Date.now()`、`prewarmTokenProfiles` 返回 `ms = Date.now() - t0`）；`build-wallet-profiles.cjs` 的 `computed_at`/`updated_at` 与 `--days` 窗用墙钟；`scripts/wallet-profiles/lib/tick-data-cache.js` 的 `meta.savedAt = new Date().toISOString()` 与各段耗时日志 `Date.now()`；`scripts/wallet-profiles/lib/data-fetcher.js` 的 `sleep` 退避墙钟（`queryWithRetry`）。Rust 实现必须把 `Clock(now_ms)` 显式注入这些壳层；纯函数与 fixture 不取钟。
 2. **JS 数值语义**：统一 IEEE-754 `f64`；本模块大量使用：
    - `Number(x) || 0`（NaN/0/-0/null/undefined/'' → 0；非零串转数；负值保留；`Infinity` 保留）；
    - `Number(x.toFixed(d))`（`toFixed` 按二进制精确值半入，**不是** Rust `format!`/`round()`；见 `js-numeric.md` §3.6/§5.3）、`Math.round`（向 +∞ 取半，见 §3.9）、`Math.log10`（§3.12，浮点容差 1e-9，但 `toFixed(3)` 后的输出须逐位一致——若 `log10` 末位差异跨过 `toFixed` 边界会改变输出，必须用 `jsnum` 公开的 Math 适配与对拍）；
@@ -26,9 +34,10 @@
    - `Math.max(a,b)`/`Math.min(a,b)` 的 NaN 传播与 `-0` 语义按 JS；`x || 0` 对 `-0` 归 `+0`（`-0 || 0` 求值为 `0`）。
 3. **时间解析（`new Date(x).getTime()` / `Date.parse`）**：本模块多处直接依赖 JS Date：
    - `buildProfileFromTicks`：`bt = new Date(t.block_time).getTime()`；`Date.parse(prof.firstTickTime)` 不在此函数（调用方 `_normalizeTokenProfile`/离线脚本归一为 ms 数字）。
-     - 数字 ms（含负数/0）→ 原值；ISO 字符串（`2025-09-22T00:00:00.000Z`）→ ms；`null` → **0**（`1970-01-01T00:00:00Z`）；`undefined` / 非法字符串 / 纯数字字符串 `"1758500000001"` → **NaN**（不是 0，也不是 null；后续比较恒 false，且 `firstSeenMs` 可被 NaN 粘滞，见 §3.5）。
-   - `_normalizeTokenProfile` / `normalizeTokenProfileRow`：`first_tick_time` 若为字符串走 `Date.parse`（非法 → NaN，而非 null；NaN 作为 `firstTickTime` 是 falsy，导致 bad_buy 整段跳过）；`classified_at`/`category_visible_at` 同款 `Date.parse`（非法 → NaN；`_alignClassifiedAsOf` 中 `NaN > asOfMs` 恒 false → **不会被过滤**，见 §6.4）。
-   - Runtime 行（PostgREST `block_time` TIMESTAMPTZ）为 ISO 字符串；回测/单测行常用数字 ms —— 两者都必须支持。Rust 侧建议共享 `js_date::parse_to_ms(Value)` helper 并录 fixture 锁数字/ISO/null/undefined/非法串/纯数字串；完整 ECMAScript Date 文法是否需要按 V8 逐字复刻见 O-8。
+     - 数字 ms（含负数/0；按 JS TimeClip 向零截断至整数毫秒，非整数 e.g. `1.9→1`；非有限→NaN）→ 原值；ISO 字符串（`2025-09-22T00:00:00.000Z`）→ ms；`null` → **0**（`1970-01-01T00:00:00Z`）；布尔 → 0/1；`undefined` / 非法字符串 / 纯数字字符串 `"1758500000001"` → **NaN**（不是 0，也不是 null；后续比较恒 false，且 `firstSeenMs` 可被 NaN 粘滞，见 §3.5）。
+   - `_normalizeTokenProfile` / `normalizeTokenProfileRow`：`first_tick_time` 若为字符串走 `Date.parse`（非法 → NaN，而非 null；NaN 作为 `firstTickTime` 是 falsy，导致 bad_buy 整段跳过）；`classified_at`/`category_visible_at` 同款 `Date.parse`（非法 → NaN；`_alignClassifiedAsOf` 中 `NaN > asOfMs` 恒 false → **不会被过滤**，见 §6.4）。注意 `Date.parse(<number>)` 先 ToString（`Date.parse(0)=946656000000`），但 `0` 被 `r.x || p.x` 的 `||` 视为 falsy 跳过，且生产 DB 为 ISO 串；非零数字输入须按 JS 实录（非 ms）。
+   - Runtime 行（PostgREST `block_time` TIMESTAMPTZ）为 ISO 字符串；回测/单测行常用数字 ms —— 两者都必须支持。Rust 侧统一引用 **`richer-analysis::jstime::{date_ms_of, date_parse_value, date_parse_ms, to_iso_string}`**（并行会话未跟踪文件 `rust/crates/richer-analysis/src/jstime.rs`，`lib.rs` 已挂 `pub mod jstime; pub mod jsutil;`；若尚未提交，由 TPA 实现切片先落地；日期/Value 依赖**只准引用上述实际落盘模块与 `richer-core::jsnum::JsValue`，不得臆造 core 侧 Date/Value 别名**）：`date_ms_of(&JsVal)` 实现 Number→TimeClip、Null→0、Bool→0/1、Undefined→NaN、String/其它→`date_parse_value`；`date_parse_value(&JsVal)`/`date_parse_ms(&str)` 实现 ISO-8601 子集、非法串/纯数字串→NaN。核心 fixture/数值包装使用 `richer-core::jsnum::JsValue`；`jstime`/`jsutil` 当前实际入参类型为 `richer_strategy::JsVal`（以落盘源码为准）。
+   - **O-8 已裁定（2026-12-24）**：按 observed JS Date.parse 支持集实现 + 非法串→NaN——生产/测试实际形状（ISO-8601 `...Z`、带 `±hh:mm` 偏移、无时区按 UTC、数字 ms TimeClip、`null→0`、`bool→0/1`、`undefined→NaN`、非法串/纯数字串→NaN）全部逐位复刻；V8 legacy 非 ISO 文法（如 `"Mon, 01 Jan 2026 ..."`、`Date.parse(number)` 的年份解析等本模块不可达形状）不支持，登记 `DIV-M3-WALLET-003`（§15）。fixture 必须覆盖全部生产形状与非法串。
 4. **缺失 ≠ null ≠ undefined**：`profile` 输出字段在 `mergeOfflineProfile` 缺 offline 字段时可能是 `undefined`（JSON 序列化省略该键）；`??` / `||` / `== null` / `!= null` 差异逐处标注。fixture 必须区分：
    - 键缺失、显式 `null`、显式 `undefined`（`$jsUndefined`）；
    - `NaN` / `Infinity` / `-Infinity` / `-0`（`$jsNumber`）；
@@ -58,7 +67,7 @@
 | 7 | `scripts/build-wallet-profiles.cjs`（362） | 全量画像口径（CLI 编排） | args L57-70；常量 L73-82；`bucketOf` L95-99；`walletKey` L106-108；`makeVisitor` L114-128；`fetchTokenProfiles` L136-154；`normalizeTokenProfileRow` L156-165；`upsertProfiles` L168-182；`writeCheckpoint` L185-197；`main` L200-354（阶段1 L220-238 / 阶段2 L240-282 / 阶段3 L284-290 / 阶段4 L292-333 / dry-run L340-345 / 阶段5 L347-353） | 182 日更 `scripts/daily-model-update/steps/step4-build-wallet-profiles.js`；`scripts/daily-model-update/lib/parse.js` L57-72 锚定输出协议行 |
 | 8 | `scripts/wallet-profiles/lib/data-fetcher.js`（100） | 接口摘要 | `SELECT_COLS`(L28)、`queryWithRetry`(L39-52)、`fetchTicksPageAfter`(L60-73)、`fetchMaxTickId`(L80-91) | `build-wallet-profiles.cjs` |
 | 9 | `scripts/wallet-profiles/lib/tick-data-cache.js` | 接口摘要 | `GlobalTickCache.forEachTick({fetchPage,dbMaxId,visit,onPageGap,columnsTag})`(L108+) MISS/FRESH/STALE 状态机 | `build-wallet-profiles.cjs` |
-| 10 | `scripts/shared/wallet-category.js`（17） | 常量 | `HIGH_FREQ_THRESHOLD=200`(L15) | `tpa-gate.js` L43/L933（`_packProfile` 高频置空桶）；`wallet-profile-builder.js` 注释；`sniper-detector.js` 语义相近但阈值不同（100/300） |
+| 10 | `scripts/shared/wallet-category.js`（17） | 常量（JS 源） | `HIGH_FREQ_THRESHOLD=200`(L15)；**Rust 单一落点已裁定 `richer-core::wallet_profile::HIGH_FREQ_THRESHOLD`**（§14.2） | `tpa-gate.js` L43/L933（`_packProfile` 高频置空桶）；`wallet-profile-builder.js` 注释；`sniper-detector.js` 语义相近但阈值不同（100/300） |
 
 ### 1.2 矩阵 / 台账 / 测试映射
 
@@ -67,9 +76,9 @@
   - `test/_test_wallet_profile_builder.cjs`（name `wallet_profile_builder`，status `pending-triage`，suggestedCrate `richer-analysis`，L4306-4314）——基线 **103 passed / 0 failed**；
   - `test/_test_wallet_scorer.cjs`（name `wallet_scorer`，status `pending-triage`，suggestedCrate `richer-analysis`，L4315-4323）——基线 **214 passed / 0 failed**；
   - `test/_test_tpa_gate.cjs`——基线 **29 passed / 0 failed**（TPA 自身归 `tpa-sell-gate.md`；其 C/D 段端到端依赖本模块纯函数）。
-- `ledger.json`：`analysis.snapshots-tpa` 列出 `tpa-gate.js`/`tpa-conviction.js` 等，但 **`wallet-profile-builder.js`/`wallet-scorer.js`/`low-level-bad-action.js`/`tiny-level-bad-action.js`/`good-action.js` 均无独立 ledger 条目**——即 O-2（`tpa-sell-gate.md` L601/L1402），需 Lead 落 `analysis.wallet-profile-scoring`（建议）并同步 `test-matrix` 归属。
+- `ledger.json`：`analysis.snapshots-tpa` 列出 `tpa-gate.js`/`tpa-conviction.js` 等，但 **`wallet-profile-builder.js`/`wallet-scorer.js`/`low-level-bad-action.js`/`tiny-level-bad-action.js`/`good-action.js` 均无独立 ledger 条目**——即 O-2（`tpa-sell-gate.md` L601/L1402）。按 Lead 裁定（2026-12-24）：**该 ledger 条目与 `test-matrix` 归属由 Lead/PM 后补，不阻塞实现**；本 spec 不修改 JSON。
 - 未收录于 `test-matrix` 的相关测试：无独立 `_test_low_level_bad_action.cjs` / `_test_good_action.cjs` / `_test_tiny_level_bad_action.cjs`（仅被 `_test_wallet_scorer.cjs` 第 9 段覆盖）。离线脚本 `build-wallet-profiles.cjs` 无单测（产出协议由 `_test_daily_parse_summary.cjs` 锁）。
-- 本地基线实测（2026-12-24）：`node test/_test_wallet_profile_builder.cjs` → `103 passed, 0 failed`；`node test/_test_wallet_scorer.cjs` → `214 passed, 0 failed`；`node test/_test_tpa_gate.cjs` → `29 通过, 0 失败`。**三者均无基线红**。
+- 本地基线实测（2026-12-24）：`node test/_test_wallet_profile_builder.cjs` → `103 passed, 0 failed`；`node test/_test_wallet_scorer.cjs` → `214 passed, 0 failed`；`node test/_test_tpa_gate.cjs` → `29 通过, 0 失败`；`node test/_test_daily_parse_summary.cjs` → `ALL PASS`（26 检查，`parseWalletProfilesRun` 用真实 `万 wallet` 文案解析全字段）。**四者均无基线红**。
 
 ---
 
@@ -150,7 +159,7 @@
 | 函数 | 输入缺省/异常 | 方向/输出 |
 |---|---|---|
 | `buildProfileFromTicks(ticks, tokenProfiles, opts={})` | `ticks` 不可迭代 → TypeError（`ticks is not iterable`）；行 `null` → TypeError `Cannot read properties of null (reading 'token_address')`; `opts=null` → TypeError 读 `largeTradeBnb`；`tokenProfiles` 非 Map → 空 Map | 无数据 `[]` → 全 0/空对象，`medianHoldSeconds:null, firstSeenMs:null, tier2Ratio:null` |
-| `mergeOfflineProfile(offline, inc)` | 旧 offline `tickCount>0 ∧ aggregatedTradeCount==null` → **throw** `stale offline profile: missing aggregatedTradeCount (rerun build-wallet-profiles)`；offline 冻结对象 → strict 模式 TypeError（写 `tier2CrashBlockSellCount`） | 缺 offline/inc → `{}` 兜底；输出字段可能 undefined |
+| `mergeOfflineProfile(offline, inc)` | 旧 offline `tickCount>0 ∧ aggregatedTradeCount==null` → **throw** `stale offline profile: missing aggregatedTradeCount (rerun build-wallet-profiles)`；offline 冻结对象 → strict 模式 TypeError（写 `tier2CrashBlockSellCount`）；offline 为 truthy 原始值（字符串/数字/布尔）→ strict 模式写属性同样 TypeError | 缺 offline/inc → `{}` 兜底；输出字段可能 undefined |
 | `amountBucket(x)` | 任意值 | `<` 链；`NaN` → `'big'`（所有 `<` 为 false）；`-Infinity` → `'dust'`；`Infinity` → `'big'` |
 | `minIgnoreNull(...vals)` | 全 null/undefined → null | 忽略 `== null`；字符串按 JS `<`（字典序比较）；首非空 NaN → 粘滞 NaN |
 | `computeLowLevelBadAction(ticks,tpMap,cfg)` | `!cfg \|\| cfg.enabled===false` → null；阈值非数组 → `[]` | 空阈值 → `{buy:{},sell:{}}` |
@@ -161,10 +170,12 @@
 | `scoreTokenFromHolders` | `walletScore=null` → TypeError `Cannot read properties of null (reading 'strategy')`（O-3）；`walletProfiles=undefined` → TypeError | 空数组 → `holderCount:0` 等 |
 | `classifyHolder(null)` | TypeError `Cannot read properties of null (reading 'tokenCount')` | — |
 | `computeZhuangRetail(null)` | 空数组（`scoredHolders||[]`） | 全 0、balance 1、scores null |
-| `computeZhuangRetailRatio` | `zr` null/`holderCount<=0` → null；retail=0 且 holderCount>0 → **Infinity**（NaN 也走 Infinity 分支，见 §5.12） | — |
+| `computeZhuangRetailRatio` | `zr` null/`holderCount<=0` → null；retail=0 且 holderCount>0 → **Infinity**（NaN 也走 Infinity 分支，见 §5.13） | — |
 | `applyLowFloatPenalty(prev,ctx)` | `prev=null` → TypeError；`ctx=null` → hit false；`prev.totalScore==null` → 透传 + lowFloat | `hit` 严格 `< 12`（缺省），NaN 不命中，负数/字符串数字命中 |
 | `loadBadActionByHumanSet(supabase)` | `!supabase` → 置 null 返回 null；查询 4 次失败后 throw；成功返回 Set | 无数据 → 空 Set（`loaded=true`） |
-| `TpaGateService._packProfile` / `_buildProfileFromTicks` | 见 §6；`_computeWalletScores` 当 `_walletScore=null` → 抛错被 `evaluate` catch → `status:'fail'` fail-open（O-3） | — |
+| `TpaGateService._packProfile` / `_buildProfileFromTicks` | 见 §6；`_computeWalletScores` 当 `_walletScore=null` → 抛错被 `evaluate` catch → `status:'fail'` fail-open（O-3，Lead 已裁定严格复刻） | — |
+
+补充边缘（QA 非阻断 #16，逐字复刻）：`_packProfile(built, null)` 因读 `runtime.source` 抛 TypeError；`_buildProfileFromTicks` 的 `ticks` 含 `null` 行在 `t.token_address` 抛 TypeError（`buildProfileFromTicks` 直调同款）；`_normalizeTokenProfile(false)` / `(0)` 走 `if (!r) return null`；`mergeOfflineProfile` 的 truthy 原始值 offline 在 strict 模式写属性抛 TypeError（见 §15 `DIV-M3-WALLET-001`）。
 
 ---
 
@@ -365,7 +376,7 @@ for ev of evs:
 
 ## 4. 三观察特性：low-level / tiny-level / good-action（+ 合并）
 
-> 现状口径：三者均为**独立观察特性**，字段命名空间独立（`profile.lowLevelBadAction` / `profile.tinyLevelBadAction` / `profile.goodAction`），由离线 `build-wallet-profiles.cjs` L318-320 挂载；实时 TPA `_packProfile` **不含**这三个字段（§6.5），因此现役实时 TPA 路径上 `wallet-scorer` 的 ll/tl cap 休眠（`profile.lowLevelBadAction===undefined`）。`tpa-gate.js` 顶注 L23-26 称「bad-action 三观察特性——全部不迁（git 历史可找回）」，但 `wallet-scorer.js` L643/L672 仍读 ll/tl 字段且单测 214 含其 cap 断言；裁定见 §14 O-3。
+> 现状口径：三者均为**独立观察特性**，字段命名空间独立（`profile.lowLevelBadAction` / `profile.tinyLevelBadAction` / `profile.goodAction`），由离线 `build-wallet-profiles.cjs` L318-320 挂载；实时 TPA `_packProfile` **不含**这三个字段（§6.5），因此现役实时 TPA 路径上 `wallet-scorer` 的 ll/tl cap 休眠（`profile.lowLevelBadAction===undefined`）。`tpa-gate.js` 顶注 L23-26 称「bad-action 三观察特性——全部不迁（git 历史可找回）」，但 `wallet-scorer.js` L643/L672 仍读 ll/tl 字段且单测 214 含其 cap 断言；**Lead 已裁定 A：全量迁移 + 休眠**（§14.3）。
 
 ### 4.1 `computeLowLevelBadAction(ticks, tpMap, config = DEFAULT_CONFIG)`（L51-113）
 
@@ -587,6 +598,7 @@ if (tl):
       tinyLevelCapDetail = { tlEff: Number(tlEff.toFixed(4)), tlCand, tlBad, tlEarly, tlCrash, ceiling: Number(tlCeil.toFixed(3)) }
 ```
 - 键硬编码 `'0.2'`；`tlEff=1.0→0.4`，`tlEff=13/15=0.86667→1.1`（单测锚）；tlCand<10 不压；tlCeil 为 null（tlEff<0.8 已由门排除）也守卫。
+- **NaN 语义（修正）**：`tlEarly/tlCrash/tlBad` 的每个字段都经 `|| 0`，故字段为 `NaN`/`undefined` 时归一为 **0** → `tlCand = 0`、`tlEff = 0` → `tlCand>=10` false，不压（score 保持底座，实测 4.25；`tlEff` 不会因为输入字段 NaN 而变 NaN）。仅当 `tlCand > 0` 且分子/分母算出非有限值（如 `early:Infinity, bad:Infinity` → `Infinity/Infinity = NaN`）时 `tlEff=NaN`；`NaN >= 0.8` false 亦不压（实测 `tlInfInf` / `tlInfZero` 均 score 4.25，breakdown 默认全 null）。`ll` 同款 `||0`。
 
 **lltlExtended 扩展激活档（L700-716）**：
 ```
@@ -630,7 +642,7 @@ if (tier2CountFactorVal != null) { total *= tier2CountFactorVal; tier2Applied = 
 
 ### 5.10 人工标注 `bad_action_by_human` cap（L749-758 + 全局态 L907-980）
 
-- 全局模块态：`_badActionByHumanSet`（`Set<string>|null`）、`_badActionLoadedAt`、`_badActionRefreshInFlight`、`BAD_ACTION_REFRESH_TTL_MS=60000`。**不是纯函数**（Rust 须改为显式注入状态/参数，见 §14 O-7）。
+- 全局模块态：`_badActionByHumanSet`（`Set<string>|null`）、`_badActionLoadedAt`、`_badActionRefreshInFlight`、`BAD_ACTION_REFRESH_TTL_MS=60000`。**不是纯函数**（Rust 改为显式快照注入，等价性见 §5.10.1；裁定见 §14.7）。
 - `setBadActionByHumanSet(set)`：赋值并 `_badActionLoadedAt = Date.now()`；返回 undefined。
 - 在 `scoreV1` 末尾：
   ```
@@ -644,6 +656,16 @@ if (tier2CountFactorVal != null) { total *= tier2CountFactorVal; tier2Applied = 
 - `loadBadActionByHumanSet(supabase)`（L948-980）：`!supabase` → set null 返回 null；cursor 分页（pageSize=1000，4 次尝试，失败退避 `2000 * attempt` ms 重试；查询 `.from('wallets').select('id, address').eq('chain','bsc').contains('tags',['bad_action_by_human']).gt('id',lastId).order('id',{ascending:true}).limit(1000)`；4 次仍错 → throw；空页或 `<1000` 结束）；`set = new Set(addresses)`；`setBadActionByHumanSet(set)`；log；返回 Set。失败时保留旧集合（不清 null）。
 - `maybeRefreshBadActionByHumanSet(supabase, ttlMs=60000)`（L927-942）：`!supabase` → false；`Date.now() - _badActionLoadedAt < ttlMs` → false；`_badActionRefreshInFlight` → false；置 true；`await loadBadActionByHumanSet` 返回 true；catch 时 `_badActionLoadedAt = Date.now()`（失败退避一个 TTL，旧集合保留）+ warn + 返回 false；finally 置 in-flight false。当前现网无 `wallets.tags` 数据且无生产调用方（注释 L925/L747-748），默认 `Set=null` fail-open。
 - `classifyHolderDetail` 也消费同一全局 Set（L404-406）：命中后非 sniper-like 强制 `'zhuang'`（覆盖 `new_wallet`/`retail`/`neutral`），sniper-like 强制 `'retail'`。
+
+### 5.10.1 `bad_action_by_human` 显式注入等价性（Lead 裁定 2026-12-24）
+
+JS 通过模块级可变单例 `_badActionByHumanSet`（`wallet-scorer.js` L911）在 `scoreV1` 与 `classifyHolderDetail`（进而 `classifyHolder`/`zhuangSubtype`/`computeZhuangRetail`）之间共享。Rust 不设全局可变状态，改为**每次评估显式传入同一不可变快照** `bad_human: Option<&HashSet<String>>`（或封装在 `EvalCtx` 中）：
+
+1. **同一评估调用链同一快照**：`scoreTokenFromHolders`/`aggregateTokenScore`/`computeZhuangRetail`/`classifyHolderDetail`/`scoreProfile` 在一次 TPA/分析评估内传同一个 `Option<&HashSet<String>>`；`scoreV1` 的人 cap 与 `classifyHolderDetail` 的人工覆盖读同一集合。Rust 函数不得在内部重新取全局或按调用重建不同集合。
+2. **空集与缺失的精确对应**：`Some(empty HashSet)` ≡ JS 空 `Set` → `badActionByHumanCap.loaded = true`（`_badActionByHumanSet != null` 为真）、无地址命中（无 cap、无分类覆盖）；`None` ≡ JS `null` → `loaded = false`、fail-open、无命中；`Some({addr})` 精确**大小写敏感**匹配 `profile.address`（无 lower-case，与 JS `Set.has(profile.address)` 同）。
+3. **命中行为不变**：`scoreV1` 末段——sniper-like（`tc = tokenCount ?? rawTotal ?? 0 >= 300` 且非 creator）→ `sniperExempt=true`（不压分）；否则 `total > 0.5` → `total=0.5, applied=true`（`total <= 0.5` 不 applied）；sniper-like 判定与 `classifyHolderDetail` 共用 `_isSniperLike`（creator 豁免）。`classifyHolderDetail` 命中覆盖：非 sniper-like 强制 `'zhuang'`（压过 `new_wallet/retail/neutral`），sniper-like 强制 `'retail'`。
+4. **TTL/DB 加载留在适配层**：`loadBadActionByHumanSet(supabase)`（cursor 分页/4 次重试/BSC 过滤/`tags contains bad_action_by_human`）、`maybeRefreshBadActionByHumanSet(supabase, ttl)`（60s TTL、in-flight 去重、失败保留旧集合并推进时钟退避）、`setBadActionByHumanSet(set)`（含写入 `Date.now()`）由服务/CLI 适配层实现，注入 `Clock` 与 DB trait；纯函数层不读钟、不碰 DB、不默认加载。现网 `wallets.tags` 无 `bad_action_by_human` 数据且无生产调用方（注释 L925/L747-748）→ 生产默认 `None`/`null`，与 JS 默认 `null` 逐位等价（`loaded:false`、fail-open）。`BacktestEngine` 不刷新（启动快照可复现）。
+5. **无 divergence**：上述映射逐位等价；fixture 每条用例显式传 `None`/`Some(∅)`/`Some({0xAA})`，不依赖跨用例全局状态；`scoreProfile` 返回 `badActionByHumanCap.loaded = bad_human.is_some()`。
 
 ### 5.11 `scoreV1` 返回结构（L760-788）
 
@@ -843,7 +865,7 @@ return { ...agg, scorerVersion:'v1', strategy: walletScore.strategy, topNMode: w
 1. `asOf = Number.isFinite(asOfMs) && asOfMs > 0 ? asOfMs : Date.now()`（`asOfMs=0/负/NaN/null` → 墙钟）。
 2. `topHolders = _collectTopHolders(faState)`（L816-825）：遍历 `faState._walletNetTokens` `net > 0`，`_isGmgnUser` 为真者剔除（`_gmgnFilter` 开启且 `_walletRoutedBuyBnb.get(addr)||0 > 0`）；稳定降序 `b.net-a.net`；`slice(0, maxHoldersToAnalyze=20)`。空 → `{status:'insufficient_data', reason:'no_positive_holders'}`。
 3. `_computeHolderMetrics(topHolders, faState, asOf)`（L858-881）：
-   - `walletProfiles = await _computeWalletProfilesBatch(topHolders, asOf)`；
+   - `walletProfiles = await _computeWalletProfilesBatch(topHolders, asOf)`；**注意该函数第一行 L1085 无条件调用 `this._getClient()`（在缓存判断之前）**：即使所有 holder 缓存命中仍会取 client 对象，只是不调用其 `.from()`/不触 DB；若 `_getClient` 本体抛错则批量路径立刻失败（bit-exact 契约，见 §6.6/§15）；
    - `floatTotal = _computeFloatStats(topHolders)` = Σ net；
    - `holdingFactors = _buildHoldingFactors(faState)`：`supply = faState.totalSupply || 0`；`netTokens = (faState.totalBuyTokens||0) - (faState.totalSellTokens||0)`；`TPAPre_walletHoldingPct = supply > 0 ? Number((netTokens/supply*100).toFixed(2)) : null`；
    - 回填每个 profile：`p.floatPct = floatTotal > 0 ? Number(((p.netTokens/floatTotal)*100).toFixed(2)) : 0`；`p.isCreator = !!(creatorAddress && p.address && p.address === creatorAddress)`（**大小写敏感**）；
@@ -870,6 +892,7 @@ return {
 }
 ```
 - 顶层 `category` 优先（空串回落 `profile.category`）；`profile` 非对象（如 null）→ `{}`；`first_tick_time` 字符串走 `Date.parse`（非法 → **NaN**，不是 null；JSON 显序为 null）；`classified_at`/`category_visible_at` 同理（非法 → NaN）。
+- `classified_at`/`category_visible_at` 若传数字：JS `Date.parse(number)` 先 ToString（`Date.parse(1234)` 按年份解析而非 ms；`0` 因 `r.x || p.x` falsy 被跳过 → `null`）；生产 DB 为 ISO 串；fixture 数字输入须按 JS 实录（不自行将其当 ms）。
 - 离线脚本 `normalizeTokenProfileRow`（L156-165）同前三键，但**不产** `classifiedAtMs`/`categoryVisibleAtMs`（离线不需要 as-of 对齐）。
 
 ### 6.3 tick 拉取 `_fetchWalletTicks` / `_fetchWalletTicksBatch`（L983-1074）
@@ -941,11 +964,12 @@ return {
   - `asOfTime` 比 `cached.ts` 早（时钟回拨/回测窗口乱序）→ 差为负，仍 `< ttl` → **命中**；
   - `ttl=0` → `0 < 0` false → 恒 miss；负 ttl → 恒 miss；ttl 非数（undefined/NaN）→ 比较 false → 恒 miss（但 `mergeConfig` 不校验 TTL 类型）。
 - 命中返回：大批量路径 `{ ...cached.profile, address: h.address, netTokens: h.net }`；单 holder 路径 `{ ...cached.profile, address }`（浅拷贝，cache 内对象不被污染；但嵌套 `buckets` 引用共享，只读消费）。
-- 写入：`_walletProfileCache.set(addr, { ts: asOfTime, profile })`；写后 `if (size > 200000) clear()`（**整表清空，包括刚写入项**——返回值本次仍有效）。
-- `_computeWalletProfile`（web 单 holder）先 cache 判断 → `_fetchAndBuildProfile`（DB 拉 ticks + build + pack）→ set → 返回；`opts.collectBreakdown` 时返回 `{profile, breakdown:{offline:null, inc:built}}`。
+- 写入：`_walletProfileCache.set(addr, { ts: asOfTime, profile })`；写后 `if (size > 200000) clear()`（**整表清空，包括刚写入项**——返回值本次仍有效）。两处清表均为硬编码字面量 `> 200000`（无构造参数/无小 cap 注入点）；Rust `ProfileCache::insert` 可提供默认 200000 的参数仅供测试，生产必须传常量；清表时机为 `_computeWalletProfilesBatch` 未命中循环结束后与 `_computeWalletProfile` set 之后。对拍用**预填桩 Map**（预置 199999 / 200001 项后调用，见 `tpa-sell` fixture `helper_cache_eviction_199999_stays`/`helper_cache_eviction_200001_clears`），不做小 cap 注入。
+- **`_getClient()` 无条件调用**：`_computeWalletProfilesBatch(holders, asOfTime)` 第一行（L1085）`const supabase = this._getClient();` 在任何缓存判断之前执行；缓存全命中仍调用 `_getClient()` 但不调用 `.from()`/不触 DB（`_test_tpa_gate.cjs` C1-C3 与 `m3-tpa-sell-harness.cjs` 的零 DB 桩是 `_getClient = () => throwingClient`（对象，其 `.from()` 抛错），不是 `_getClient` 本体抛错）。Rust trait 须保留「批量入口无条件取得 client 句柄（或等价可失败 getter）」语义；不得改为 lazy。
+- `_computeWalletProfile`（web 单 holder）先 cache 判断 → `_fetchAndBuildProfile`（DB 拉 ticks + build + pack）→ set → 返回；`opts.collectBreakdown` 时 `_fetchAndBuildProfile` 返回 `{profile, breakdown:{offline:null, inc:built}}`。**quirk（bit-exact 复刻）**：`_computeWalletProfile` 不拆 wrapper，`_walletProfileCache.set(addr, {ts, profile})` 直接缓存整个 wrapper；后续 cache 命中返回 `{...wrapper, address}` 即 `{profile:{30 键}, breakdown, address}`（实测确认）。该函数当前无生产调用方；Rust 以缓存条目枚举/`CachedEntry::Breakdown` 保留同形行为（`wallet-tpa-batch-metrics-001` fixture 锁）。
 - `destroy()` 清空 `_walletProfileCache`/`_tokenProfileCache` 并置空索引。
-- Rust 纯契约建议：`ProfileCache::lookup(addr, as_of, ttl)` / `insert(addr, as_of, profile)`（超 200000 清空），显式传 `as_of`/`ttl`，不内部取钟；cache 语义逐位保持上述 `diff < ttl` 与负差命中。
-- `_tokenProfileCache`：`Map<token, normalizedProfile|null>`，**永不过期**；miss 写 null 防重查；`preloadTokenProfiles` 并发 8 worker × 100/批，查询失败批次不写（留待运行期）；`_fetchTokenProfiles` 失败批写 null（fail-closed cache）。
+- Rust 纯契约建议：`ProfileCache::lookup(addr, as_of, ttl)` / `insert(addr, as_of, profile)`（显式传 `as_of`/`ttl`，不内部取钟；`diff < ttl` 与负差命中逐位保持；`cap` 默认 200000 仅测试可调、生产常量，清表时机同上）。
+- `_tokenProfileCache`：`Map<token, normalizedProfile|null>`，**永不过期**；miss 写 null 防重查；`preloadTokenProfiles` 并发 8 worker × 100/批，查询失败批次不写（留待运行期）；`_fetchTokenProfiles` 失败批写 null（fail-closed cache）。`prewarmTokenProfiles` 返回 `{tokens, cached, ms: Date.now()-t0}`（钟注入点）。
 
 ### 6.7 tick 索引/缓冲契约（`setWalletTicksIndex` / `ingestWalletTick` / `trimWalletTicksBuffer`）
 
@@ -954,17 +978,17 @@ return {
   - `idx`（wallet→ticks[]）：`w = t.sender_address || t.trader_address; if (!w) continue;` 推入；
   - `if (t.block_time == null) noBlockTime++`（只计 null/undefined；非法字符串不告警）；告警文案 `setWalletTicksIndex: ${noBlockTime}/${ticks.length} 行 tick 缺 block_time——这些行会被钱包画像的 as-of 截窗全部过滤（T266 事故形状；回测引擎须先 ensureTicksBlockTime）`；
   - 返回 `idx.size`（钱包数）；`process.env.DBG_WALLET` 调试输出。
-  - **不改写行字段**；缺 `block_time` 行保留在索引但稍后 `_fetchWalletTicksBatch` 过滤时 NaN 比较恒 false 被滤除（若 `block_time=null` 则 `new Date(null)=0`，且 `0 > sinceMs` 恒 false 也被滤除）。
+  - **不改写行字段**；缺 `block_time` 行保留在索引但稍后 `_fetchWalletTicksBatch` 过滤时 NaN 比较恒 false 被滤除（若 `block_time=null` 则 `new Date(null)=0`，在 `sinceMs >= 0`（实际 asOf 为 2026 时间戳）下 `0 > sinceMs` 恒 false 也被滤除；fixture 若用 0/负 `sinceMs` 须注意 null→0 可能被保留）。
 - `initWalletTicksBuffer()`（L477-481）：`_walletTicksPreloaded = new Map(); _tokenTicksPreloaded = new Map(); _liveTicksBufferStartMs = Date.now()`（时钟注入点）。
 - `ingestWalletTick(tick)`（L491-504）：`if (!this._walletTicksPreloaded) return;`（未初始化 no-op）；先若 `tick && tick.token_address` 推入 `_tokenTicksPreloaded`（惰性建 Map）；再 `w = tick?.sender_address || tick?.trader_address`；无 w return；推入 `_walletTicksPreloaded`。**尘 tick 照收**（源为 collector `_tickBuffer` 落表行，含 `< minTickBnb` 尘 tick；不是 FA 过滤后的 tick）。
-- `trimWalletTicksBuffer(nowMs = Date.now())`（L520-555）：`_liveTicksRetainHours == null` 或 `_walletTicksPreloaded == null` 或 `_liveTicksBufferStartMs == null` → null；`cutoffMs = nowMs - retainHours*3600000`；`cutoffMs <= start` → `{rows:0, wallets:0}`；`tsOf(t) = (t==null ? NaN : typeof t.timestamp==='number' && finite ? t.timestamp : new Date(t.block_time).getTime())`；各钱包数组 `filter(t => tsOf(t) >= cutoffMs)`（保留 `>=` 闭界）；`removed===0` → **保留原数组引用**；否则 set 新数组或 delete 空钱包；`_tokenTicksPreloaded` 同 cutoff 同规则；`_liveTicksBufferStartMs = Math.max(start, cutoffMs)`（单调）；`_liveTicksTrimmedRows += removedRows`；返回 `{rows, wallets}`。
-- `preloadRecentWalletTicks(supabase)`（L569-624，DB 启动预载）：`_liveTicksPreloadMinutes<0` → null（关）；未 init → throw；缺 supabase → throw；`nowMs=Date.now()`；窗口 `minutes>0 → now - minutes*60000`，`0=auto → now - liveTicksPreloadMaxMinutes*60000`（离线退役回退上限），并 cap 到 floor `now - max*60000`；先取 `max(id)`；id 倒序分页 `lt('id',lastId).order('id',{ascending:false}).limit(1000)`，`MAX_PAGES=4000`（触顶 warn 并把 sinceMs 收缩到 `oldestCoveredMs`）；过滤 `bt >= sinceMs`；`rows.sort(bt asc)` 后 `ingestWalletTick`；`_liveTicksBufferStartMs = Math.min(start, sinceMs)`；返回 `{rows,pages,ms,sinceIso}`。这些属 M5/DB 适配器层，Rust trait 注入即可。
+- `trimWalletTicksBuffer(nowMs = Date.now())`（L520-555）：`_liveTicksRetainHours == null` 或 `_walletTicksPreloaded == null` 或 `_liveTicksBufferStartMs == null` → null；`cutoffMs = nowMs - retainHours*3600000`；`cutoffMs <= start` → `{rows:0, wallets:0}`；`tsOf(t) = (t==null ? NaN : typeof t.timestamp==='number' && finite ? t.timestamp : new Date(t.block_time).getTime())`；各钱包数组 `filter(t => tsOf(t) >= cutoffMs)`（保留 `>=` 闭界）；`removed===0` → **保留原数组引用**；否则 set 新数组或 delete 空钱包；`_tokenTicksPreloaded` 同 cutoff 同规则（只裁剪/删条目，**不计数**）；`_liveTicksBufferStartMs = Math.max(start, cutoffMs)`（单调）；`_liveTicksTrimmedRows += removedRows`；返回 `{rows, wallets}`。**计数口径（QA B4/B9 对齐 `tpa-sell-gate.md`）**：`rows`、`wallets`、`_liveTicksTrimmedRows` **只统计钱包索引**；token 索引删行完全不计入（实测钱包 2 行 + token 2 行各裁 → `{rows:2,wallets:1}`；仅 token 有删 → `{rows:0,wallets:0}`）。权威 fixture：`tpa-sell/tpa-gate.json` 的 `index_trim_wallet_and_token_rows_B9`、`index_trim_token_only_rows_B9`（不在本 spec 新 fixture 重录）。
+- `preloadRecentWalletTicks(supabase)`（L569-624，DB 启动预载）：`_liveTicksPreloadMinutes<0` → null（关）；未 init → throw；缺 supabase → throw；`nowMs=Date.now()`；窗口 `minutes>0 → now - minutes*60000`，`0=auto → now - liveTicksPreloadMaxMinutes*60000`（离线退役回退上限），并 cap 到 floor `now - max*60000`；先取 `max(id)`；id 倒序分页 `lt('id',lastId).order('id',{ascending:false}).limit(1000)`，`MAX_PAGES=4000`（触顶 warn 并把 sinceMs 收缩到 `oldestCoveredMs`；`oldestCoveredMs` 初值 `nowMs`、每页按该页最小 bt 更新、`pageOldest < sinceMs` 即 break）；过滤 `bt >= sinceMs`（等于保留）；`rows.sort(bt asc)` 后 `ingestWalletTick`；`_liveTicksBufferStartMs = Math.min(start, sinceMs)`；返回 `{rows,pages,ms,sinceIso}`。这些属 M5/DB 适配器层，Rust trait 注入即可（权威 DB 分支 fixture 为 `tpa-sell/tpa-gate.json` 的 `tpa_gate_db` ops）。
 - `prewarmTokenProfiles(supabase)`：从 `_walletTicksPreloaded` 收集 token → `preloadTokenProfiles`；未初始化/空 → null。
 
 ### 6.8 TPA 对 scorer/profile 字段的消费映射（不重复 TPA 判定）
 
 - legacy 判定（`conviction.enabled=false` 或 observation）消费：`score = walletScoreSummary.totalScore`（`?? null`）、`ratio = ratioInfinite ? null : zhuangRetailRatio`、`ratioInfinite = !Number.isFinite(zhuangRetailRatio)`、`zhuang = computeZhuangRetail(walletProfiles)`（其 `zhuangScore/retailScore/newWalletScore/neutralScore/minZR/gapZR/zhuangPct/newWalletPct/retailPct/neutralPct/holderCount` 经 `evaluateTpaGate` 透传进 `buildTpaFactorsSnapshot` 的 `TPAPre_*` 34 键快照（旧 21 键全兼容，见 `tpa-sell-gate.md` §3.2.1））；`walletHoldingPct = holdingFactors.TPAPre_walletHoldingPct`（同时喂 scorer 的 lowFloat 与快照 `TPAPre_walletHoldingPct`）。
-- conviction-v1 默认判定**不消费** wallet-scorer/profile-builder 输出（只用 `_tokenTicksPreloaded` 当前代币 ticks + `faState._walletNetTokens`；`computeConviction` 归 `tpa-sell-gate.md` §3.1）；但 `evaluate` 仍完整执行画像/评分管线（score/ratio/zhuang 作为观察/回滚字段落结果与快照）——性能与异常面不变（例如 `walletScore:null` 仍会让整个 evaluate 走 `status:'fail'` fail-open，见 O-3）。
+- conviction-v1 默认判定**不消费** wallet-scorer/profile-builder 输出（只用 `_tokenTicksPreloaded` 当前代币 ticks + `faState._walletNetTokens`；`computeConviction` 归 `tpa-sell-gate.md` §3.1）；但 `evaluate` 仍完整执行画像/评分管线（score/ratio/zhuang 作为观察/回滚字段落结果与快照）——性能与异常面不变（例如 `walletScore:null` 仍会让整个 evaluate 走 `status:'fail'` fail-open，见 §14.11 / `eval_fail_walletScore_null_O3`）。
 - `walletHistory` 观察字段消费 `_walletTicksPreloaded`/`_tokenTicksPreloaded`/`_tokenProfileCache`（category），不经过本模块任何函数。
 - `gmgnFilter` 对画像管线的裁剪发生在 `_collectTopHolders`（剔除 GMGN 用户）与 `gmgnExempt`（主导盘豁免强制 pass）；`_gmgnShareStats` 用全部正持仓者加权。
 
@@ -978,8 +1002,8 @@ return {
 |---|---|---|
 | `--threshold` | `parseInt(arg('threshold','3'),10)`；`!Number.isFinite || <1` → throw `--threshold 非法: ...` | HF 门：`count >= THRESHOLD` |
 | `--days` | `parseFloat`；非 null 时需有限且 `>0`，否则 throw | `sinceMs = Date.now() - DAYS*86400000`；窗过滤 `btMs < sinceMs` 跳过（等于保留） |
-| `--dry-run` | 布尔 | 阶段4 后不写表/checkpoint，清 spill |
-| `--resume` | 布尔 | 读 checkpoint gzip jsonl → 直接 upsert → 删 offline cache/checkpoint |
+| `--dry-run` | `arg('dry-run',false)===true \|\| arg=== 'true'` | 阶段4 后不写表/checkpoint，清 spill。**quirk**：`--dry-run false` 被 `arg()` 解析为值 `'false'` → DRY_RUN=false（只有无值 `--dry-run` 或 `--dry-run true` 生效）；同构 `--resume` |
+| `--resume` | 同上 | 读 checkpoint gzip jsonl → 直接 upsert → 删 offline cache/checkpoint |
 | `BUCKETS` | `64` | spill 桶数 |
 | `SPILL_DIR` | `data/offline-cache/_spill` | 每桶 `bucket-XX.jsonl`（两位零填充） |
 | `CKPT` | `data/offline-cache/_build_rows_checkpoint.jsonl.gz` | 行 JSON（含 address/data_through/computed_at/profile/updated_at） |
@@ -999,9 +1023,10 @@ return {
   return Math.abs(h) % 64;
   ```
   - `|0` 32 位有符号回绕；`charCodeAt` 为 UTF-16 码元；`Math.abs(h)`（对 INT32_MIN 得 2147483648 再 `%64=0`）。实测：`0x0000…`→8、`0x1111…`→8、`0xaaaa…`→56、`0xffff…`→56、GMGN 路由 `0x1de460f3…`→9。Rust 用 `i32::wrapping_mul/add` 后 `((h as i64).abs() % 64) as usize`（等价）。
-- `makeVisitor(sinceMs, onTick, label)`（L114-128）：`seen++`；`if (seen > 20000000) throw 护栏触发…`；`w = walletKey(t)`；`if (!w || !t.token_address || t.price_outlier) return;`（`price_outlier` 任意 truthy 即跳）；`btMs = new Date(t.block_time).getTime()`；`if (sinceMs != null && btMs < sinceMs) return;`；`onTick(t, btMs, w)`。**阶段1与阶段2各自独立计数/过滤**（活表在两遍之间新增行会进阶段2；`data_through` 按阶段2实际消费 ticks 的 max bt 算，L307-314——若用阶段1 maxBt 会落后导致 TPA 增量重复计算）。
-- `fetchTokenProfiles(client, tokens)`（L136-154）：每批 100 查 `token_profiles` 列 `token_address,category,profile`；`queryWithRetry` 重试（默认 6 次，退避 1/2/4/8/16s）；`!map.has` 才 set（同 token 取首行）；最后对全部请求 token 补 `null`（miss）；`normalizeTokenProfileRow` L156-165：`category = r.category || p.category || null`；`flashCrashPeriod = p.flash_crash_period || null`；`violentCrashBlocks = p.violent_crash_blocks || []`；`firstTickTime = ftRaw != null ? (typeof ftRaw==='string' ? Date.parse(ftRaw) : ftRaw) : null`（非法串 → NaN → falsy → bad_buy 跳过）。
-- `upsertProfiles`（L168-182）：`wallet_offline_profiles.upsert(batch, {onConflict:'address'})`，批 200，`queryWithRetry` 默认 6 次。
+- `makeVisitor(sinceMs, onTick, label)`（L114-128）：`seen++`；`if (seen > 20000000) throw 护栏触发…`；`w = walletKey(t)`；`if (!w || !t.token_address || t.price_outlier) return;`（`price_outlier` 任意 truthy 即跳）；`btMs = new Date(t.block_time).getTime()`；`if (sinceMs != null && btMs < sinceMs) return;`；`onTick(t, btMs, w)`。**quirk**：`btMs=NaN`（非法 `block_time`）时 `NaN < sinceMs` 为 false → 该行**通过 `--days` 窗**进入阶段1/2（`sinceMs` 为 `Date.now()-DAYS*86400000`，非 null）；`--days` 只挡确定早于 since 的有限时间戳。**阶段1与阶段2各自独立计数/过滤**（活表在两遍之间新增行会进阶段2；`data_through` 按阶段2实际消费 ticks 的 max bt 算，L307-314——若用阶段1 maxBt 会落后导致 TPA 增量重复计算）。
+- `fetchTokenProfiles(client, tokens)`（L136-154）：每批 100 查 `token_profiles` 列 `token_address,category,profile`；`queryWithRetry` 默认 **6 次**（省略第二参，退避 1/2/4/8/16s）；`!map.has` 才 set（同 token 取首行）；最后对全部请求 token 补 `null`（miss）；`normalizeTokenProfileRow` L156-165：`category = r.category || p.category || null`；`flashCrashPeriod = p.flash_crash_period || null`；`violentCrashBlocks = p.violent_crash_blocks || []`；`firstTickTime = ftRaw != null ? (typeof ftRaw==='string' ? Date.parse(ftRaw) : ftRaw) : null`（非法串 → NaN → falsy → bad_buy 跳过）。
+- `upsertProfiles`（L168-182）：`wallet_offline_profiles.upsert(batch, {onConflict:'address'})`，批 200，**`queryWithRetry(..., 3)`（3 次尝试，退避 1s/2s）**；失败 throw 文案 `upsert 失败 batch@${i}: ${r.error.message}`（`queryWithRetry` 重抛最后一次错误）。
+- **阶段2 spill 的 JSON null 化 quirk**：写桶用 `JSON.stringify([t.token_address, t.bnb_amount, t.price_usd, t.trade_type, t.block_time, t.block_number, w])`——数组内 `undefined` 字段序列化为 `null`；阶段4 读回后 `block_time:null` 经 `new Date(null)=0`（而非 `new Date(undefined)=NaN`），`price_usd/block_number:null` 也按 null 进入 builder（`Number(null)||0=0`、`block=null` Tier2 跳过）。
 - `writeCheckpoint`：generator 逐行 `JSON.stringify(r)+'\n'` → gzip 流式写。
 
 ### 7.3 四阶段主流程（L200-354）
@@ -1010,15 +1035,27 @@ return {
 2. **阶段2 spill（L240-282）**：二次遍历（同 visitor 过滤）；`if (!hfSet.has(w)) return;` `allTokens.add(t.token_address)`；写紧凑数组 JSON 行到 `bucket-XX.jsonl`：`[t.token_address, t.bnb_amount, t.price_usd, t.trade_type, t.block_time, t.block_number, w]`（7 列，末位 wallet）；每页尾 `drainBuckets()`（桶 `writableLength > 4MB` 等待 `drain`；`spillErr` fail-loud）；flush 全部桶；输出 `[阶段2] ${source} ${rows} 行 / HF ticks spill ${(bytes/1048576).toFixed(1)}MB / tokens=${allTokens.size} / ${s}s`（`parse.js` 未锚定阶段2，仅人工可观测）。
 3. **阶段3 token_profiles（L284-290）**：`fetchTokenProfiles` 预查 `allTokens`；输出 `[阶段3] ${allTokens.size} token → 有分类行 ${tpHit}（${pct}%）/ ${s}s`（parse 正则锚定前两数）。
 4. **阶段4 逐桶 build（L292-333）**：对 b=0..63 逐桶读 jsonl → `byWallet` 分组（保留行序）；对每个 `[addr, ticks]`：
-   - `maxBt = max(new Date(tk.block_time).getTime())`（初值 0；全部非法 → 0 → `data_through` 1970-01-01）；
+   - `maxBt = max(new Date(tk.block_time).getTime())`（初值 **0**；全部非法 → 0；负时间戳 `ms > 0` false 不更新 → 保持 0；`data_through = new Date(0).toISOString() = "1970-01-01T00:00:00.000Z"`）；
    - `profile = buildProfileFromTicks(ticks, tpMap, { asOfMs: null })`（离线全历史，`badAction` 恒 false；largeTrade 默认 1.0）；
    - 挂载：`profile.lowLevelBadAction = computeLowLevelBadAction(ticks, tpMap)`、`profile.goodAction = computeGoodAction(ticks, tpMap)`、`profile.tinyLevelBadAction = computeTinyLevelBadAction(ticks, tpMap)`（默认 config，enabled true）；
    - `nowIso = new Date().toISOString()`；push 行 `{ address: addr, data_through: new Date(maxBt).toISOString(), computed_at: nowIso, profile, updated_at: nowIso }`；
    - 处理完桶后 `fs.rmSync(bucketPaths[b])`（progressive free）；日志 `桶 X/64 完成（rows=...）`、`[阶段4] ${rows.length} 个 HF 钱包 profile / ${s}s`（parse 正则锚定行数）。
 5. **dry-run（L340-345）**：清 SPILL_DIR，日志 `[dry-run] 完成：HF=${rows.length}，未写表、未写 checkpoint`，退出。
 6. **阶段5（L347-353）**：`writeCheckpoint(rows)` → `upsertProfiles` → 删 `OFFLINE_CACHE`、`CKPT`、`SPILL_DIR` → 输出 `=== 完成 === upsert ${rows.length} 行（threshold=${THRESHOLD} days=${...}）/ offline cache 已失效 / checkpoint + spill 已清理`（parse 正则 `=== 完成 === upsert (\d+) 行` 锚定）。
-- 输出协议（被 `scripts/daily-model-update/lib/parse.js` L57-72 正则锚定，改文案须同步 `_test_daily_parse_summary.cjs`）：阶段1来源/行数/HF 数、阶段3 token 数/命中数、阶段4 profile 数、完成 upsert 数。
-- 数据面：`GlobalTickCache.forEachTick` MISS（无文件/损坏/columnsTag 漂移/DB 空/DB 比 cache 旧）全量拉；FRESH（`dbMaxId === meta.maxId`）流式读；STALE（`dbMaxId > meta.maxId`）旧行透传 + 增量拉 `id > cachedMaxId` → 原子 rename + meta；读路径损坏删 cache 后 throw（本次中止不留半成品）。`fetchTicksPageAfter` 每次 1000、`id > afterId` 升序、sleep 200ms、重试 6 次；`fetchMaxTickId` 反取一条 `id desc limit 1`。CLI 层（文件/DB 适配）建议在 `richer-cli` 用 trait 注入 fs/DB/clock，纯函数（`bucketOf`/`walletKey`/归一/profile 构建）在 `richer-analysis`。
+- 输出协议（被 `scripts/daily-model-update/lib/parse.js` L57-72 正则锚定，改文案须同步 `_test_daily_parse_summary.cjs`；实测该测试 `ALL PASS` 26 检查）：阶段1来源/行数/HF 数、阶段3 token 数/命中数、阶段4 profile 数、完成 upsert 数。
+- **数据面 `GlobalTickCache.forEachTick`（`tick-data-cache.js` L108-353，逐分支）**：
+  - 前置：`typeof fetchPage !== 'function' || typeof visit !== 'function'` → throw `GlobalTickCache.forEachTick: fetchPage/visit 必传`；`gap = typeof onPageGap === 'function' ? onPageGap : null`。
+  - **MISS 触发集**（任一命中 → 视情 `_dropCache()` 后 `_fullFetch`）：① 数据文件缺失；② meta 缺失或非法（`_readMeta` 要求 JSON 且 `Number.isFinite(maxId) && Number.isFinite(rows)` 才有效，否则 null）；③ size 不匹配（`meta.gzipBytes !== fs.statSync(data).size`）；④ `columnsTag != null && meta.columnsTag !== columnsTag`（漂移；旧 meta 无 columnsTag 也算漂移）；⑤ `dbMax === null`（DB 表空）；⑥ `dbMax < meta.maxId`（表回缩/清表）。①②③ 时若 data 或 meta 任一存在先 `_dropCache()` 再全量拉；④ 先 `_dropCache()` 再全量拉；⑤⑥ 先 `_dropCache()` 再全量拉。**读损坏不是 MISS**：`_streamOnly`/`_staleRewrite` 读旧数据时 gunzip CRC/`JSON.parse`/流 error → `_dropCache()` 后 **throw**（FRESH：`new Error('global tick cache 读失败已删除，请重跑: ' + msg)`；STALE 旧行阶段抛原始错误），本次中止、不留半成品，下次运行才 MISS 重拉。
+  - **`dbMaxId()` 调用抛错（网络错误）**：不重拉、不删缓存，打日志 `max(id) 校验失败(...)，保守用缓存`，走 **`_streamOnly`**（FRESH 语义复用旧缓存，返回 `source:'fresh'` 与 `meta.maxId`）。
+  - **FRESH**（`dbMax === meta.maxId`）：`_streamOnly` 只读流式遍历，不写文件/meta；返回 `{source:'fresh', rows(实际读到的非空行数), maxId:meta.maxId}`。
+  - **STALE**（`dbMax > meta.maxId`）：`_staleRewrite` 两阶段——① 旧行流式透传（`visit(row)` + 原样写 tmp，不重新序列化保字节）+ ② 增量分页 `fetchPage(afterId)` 从 `afterId=oldMeta.maxId` 起 → 写完 `_finishWriter` rename + 原子写 meta（`maxId` 从 `oldMeta.maxId` 起按有限 `Number(row.id)>maxId` 推进；`rows` 含旧行+增量行；`columnsTag: columnsTag || null`）；返回 `{source:'stale', rows, maxId}`。**失败语义不对称**：① 旧行阶段失败（损坏或 `visit` throw）→ 清 tmp + `_dropCache()`（`!oldDone`）→ rethrow；② 增量阶段失败 → 只清 tmp（`_abortWriter`），**保留原 cache 文件与 meta** → rethrow（下次再增量）。
+  - **`columnsTag` 漏传 quirk**：`_fullFetch` 有两处调用（`dbMax == null` 分支 L153 与 `dbMax < meta.maxId` 分支 L159）**省略了 `columnsTag` 参数** → 写出的 meta `columnsTag: null`；下一次运行 `columnsTag != null && meta.columnsTag !== columnsTag` 判漂移 → 再删再全量拉一次。初始 MISS（L126）与漂移分支（L134）传了 `columnsTag`。Rust CLI 逐位复刻（bit-exact；§15 `DIV-M3-WALLET-009` 登记为无 divergence quirk）。
+  - `_fullFetch` 元数据：`{maxId, rows, gzipBytes: finishedSize, savedAt: new Date().toISOString(), columnsTag: columnsTag || null}`；`maxId` 初值 0，仅由 `Number(row.id)` 有限值更新；每页尾 `afterId = Number(lastRow.id)` 非有限 → throw `tick 行缺 id（row=...）`；`visit` throw → 清 tmp、rethrow、cache 保持无文件。增量阶段缺 id → throw `增量 tick 行缺 id（afterId=...）`。
+  - `onPageGap` 节律：`_fullFetch` 每页尾 await 一次；`_staleRewrite` 增量每页尾 await 一次；`_staleRewrite` 旧行阶段经 `_streamRead` 的 `onGap` 包装每 2000 行 await（drain writer + gap）；`_streamOnly` 直接把 `gap` 传给 `_streamRead` → 每 2000 行调用一次（只读无 drain）。`_drainIfNeeded`：写 gzip `writableLength > 4MB` 等 `drain`。
+  - `_streamRead`：逐行 `JSON.parse`（空行跳过）；显式监听 source/gunzip `error`（防 readline 静默截断）并在循环内/尾再抛；返回非空行数。
+  - 时钟：`meta.savedAt` 与各段耗时日志用 `Date.now()/new Date()`（§0.1 已列）；CLI 对拍注入固定 Clock。
+  - 数据拉取：`fetchTicksPageAfter` 每次 1000、`id > afterId` 升序、sleep 200ms、默认 6 次重试；`fetchMaxTickId` 反取一条 `id desc limit 1`。
+- **CLI 边缘逐字行为**：`arg()`（L57-61）在值存在且不以 `--` 开头时返回值，否则返回 `true`；故 `--dry-run false`/`--resume false` 关闭开关（见 §7.1）。`--threshold`/`--days` 非有限或越界在启动即 throw。阶段1/阶段2 visitor 对非法时间行放行（`btMs=NaN` 过 `--days`，见 §7.2）；阶段2 JSON 序列化把 `undefined` 变 `null`；`data_through` 初值 0 且负时间戳不更新。CLI 层（文件/DB 适配）建议在 `richer-cli` 用 trait 注入 fs/DB/clock，纯函数（`bucketOf`/`walletKey`/归一/profile 构建）在 `richer-analysis`。
 
 ### 7.4 与「TA 离线画像」及三表的边界（不做 DB migration）
 
@@ -1031,14 +1068,14 @@ return {
 
 ## 8. Q 段：边界、compaction 与 NaN/Infinity/-0 数值例（Node v23.4.0 实测）
 
-> 探针：`/tmp/wallet_probe/probe*.cjs`（临时，不入库）；以下全部为 require 真实 JS 模块实测。所有 `NaN` 在 JSON 中会显示 `null`，下文中显式标 `NaN`/`$NaN`；`Infinity` 显式标注。
+> 探针：`/tmp/wallet_probe/probe*.cjs`（临时，不入库）；以下全部为 require 真实 JS 模块实测。所有 `NaN` 在 JSON 中会显示 `null`，下文中显式标 `NaN`/`$NaN`；`Infinity` 显式标注。**Q 表数字为可读展示**（如 per-token `totalBnb` 显示 `2.0501`，精确值 `2.0500999999999996`）；fixture 期望以 JS 录制器实录为准（浮点 abs/rel ≤ 1e-9；`toFixed` 结果逐位）。简写：`T0=1758500000000`，`tk(tok, bt, side, bnb, price=0, block=1)`（对象含 `token_address/trade_type/bnb_amount/price_usd/block_time/block_number`；未注 price 时按 0）。
 
 ### Q1 Builder 基础 / 桶 / 持仓 / 意图聚合
 
 | 例 | 输入 | 实测输出 |
 |---|---|---|
 | 桶边界 | `amountBucket(0.0003/0.0004/0.019/0.02/0.199/0.2/0.799/0.8)` | dust/tiny/tiny/small/small/medium/medium/big |
-| per-token 桶 | A: buy0.0001、buy0.5、sell1.5；B: buy0.05 | `rawTotal=2, bucket.total=2, big=1(A max1.5), small=1(B max0.05), dust=0; totalBnb=2.0501; largeTradeCount=1; effectiveTradeCount=2; effectiveTokenCount=1; lowRatio=0.5; lowTinyRatio=0` |
+| per-token 桶 | `[tk('TOK_A',T0,'buy',0.0001), tk('TOK_A',T0+1000,'buy',0.5), tk('TOK_A',T0+9000,'sell',1.5), tk('TOK_B',T0+2000,'buy',0.05)]`，`tokenProfiles=new Map()` | `rawTotal=2, bucket.total=2, big=1(A max1.5), small=1(B max0.05), dust=0; totalBnb=2.0500999999999996（展示 2.0501）; largeTradeCount=1; effectiveTradeCount=2; effectiveTokenCount=1; lowRatio=0.5; lowTinyRatio=0` |
 | FIFO 平手 | A: sell0.5@+1000、buy0.5@0；B: buy0.5@0、sell0.5@0 | holdSecs=[0,1]；`avg=1, median=1`（上中位） |
 | 偶数持有 | buy0.5@0→sell@10s；buy0.5@20s→sell@50s | `avg=20, median=30`（holdSecs=[10,30]） |
 | 先卖后买/未平仓 | sell0.5@0、buy0.5@10s | 无配对：`avg=0, median=null` |
@@ -1046,7 +1083,7 @@ return {
 | AVG 聚合 | 单 token 6 笔：buy0,buy4999,buy9999,buy14999,sell14999,buy14999（ms 相对 T0） | `aggregatedTradeCount=4, totalBnb=0.6, avgBnb=0.15`（稳定序 buys 先于 sells） |
 | AVG 恰 5000 | buy@0、buy@5000 | `agg=2`；4999 → `agg=1` |
 | 空 | `[]` | 全 0；`medianHoldSeconds:null, firstSeenMs:null, tier2Ratio:null` |
-| 强制转换 | `'0.5'`/null/undefined/`-0`/NaN；`trade_type:'other'` bnb2 | `tickCount=6, totalBnb=2.5, buyCount=4, sellCount=1, largeTradeCount=1, effectiveTradeCount=2, avgBnb=0.8333333333333334, buckets.big=1` |
+| 强制转换 | `[tk('A',T0,'buy','0.5'), tk('A',T0+1,'buy',null), tk('A',T0+2,'sell',undefined), tk('A',T0+3,'other',2), tk('A',T0+4,'buy',-0), tk('A',T0+5,'buy',NaN)]`，`tokenProfiles=null` | `tickCount=6, totalBnb=2.5, buyCount=4, sellCount=1, largeTradeCount=1, effectiveTradeCount=2, aggregatedTradeCount=3, avgBnb=0.8333333333333334, buckets.big=1, firstSeenMs=T0` |
 
 ### Q2 bad_action / Tier2 / 中性 / 三特性
 
@@ -1062,15 +1099,14 @@ return {
 
 ### Q3 Compaction（离线+增量合并 / 64 桶 spill）
 
-**40 tick 小样例**（A/B 两 token + 1 笔 wash 段卖；tps 含 A wash、B quality；split cut=18，prefix/suffix 均 `asOfMs:null`）：
-- `mergeOfflineProfile(off, inc)` vs `buildProfileFromTicks(full)`：
-  - `totalBnb`: full `7.099999999999995` vs merged `7.099999999999998`（**浮点加法分组差**，abs 3e-15；Rust/J S 逐位比较时须按容差或同序计算）；
-  - `aggregatedTradeCount`: full 29 vs merged 30（跨切点同向 `<5s` 漏合并 1 组，注释已声明）；
-  - `buckets`: 相同（`{total:2,dust:0,tiny:0,small:0,medium:2,big:0}`）；`medianHoldSeconds`: merged 20（取 offline）vs full 40；`tokenCount` 相同 2。
-**401 tick 大样例**（3 token A/B/C；i=0..399，side sell 当 i%5=0 否则 buy，bnb 0.65 当 i%17=0、0.12 当 i%11=0、否则 0.03+i*0.0005 四舍五入 6 位；加一笔 A sell1.25@T0+20000@blk777；tps A=wash(peak T0+19000,floor T0+21000,vBlocks[777])、B=quality、C=high_mcap_wash）：
+**40 tick 小样例**（可完全复现的生成器）：`T0=1758500000000`，`tk(tok,bt,side,bnb,price=0,block=1)`；`ticks=[]`；`for i=0..39: ticks.push(tk(i%2 ? 'A' : 'B', T0+i*2000, i%3===0 ? 'sell' : 'buy', i%5===0 ? 0.6 : 0.05, 1, i))`；追加 `ticks.push(tk('A', T0+100000+500, 'sell', 0.7, 1, 77))`（共 41 tick）；`tps=new Map([['A',{category:'wash',firstTickTime:T0,flashCrashPeriod:{peakTime:T0+100000,floorTime:T0+200000},violentCrashBlocks:[77]}], ['B',{category:'quality',firstTickTime:T0,flashCrashPeriod:null,violentCrashBlocks:[]}]])`；`off = buildProfileFromTicks(ticks.slice(0,18), tps, {asOfMs:null})`，`inc = buildProfileFromTicks(ticks.slice(18), tps, {asOfMs:null})`，`full = buildProfileFromTicks(ticks, tps, {asOfMs:null})`。
+- full：`raw=2, tick=41, totalBnb=7.099999999999995, agg=29, avgBnb=0.24482758620689637, buy=26, sell=15, large=0, eff=9, effTok=2, buckets={total:2,dust:0,tiny:0,small:0,medium:2,big:0}, avgHold=37, medHold=40, badCount=3, badBuy=2, badSell=1, early=4, crash=1, tier2=1, tier2Ratio=0.1111111111111111, badBuyRatio=0.5, badSellRatio=1`。
+- merged：`tick=41, totalBnb=7.099999999999998, agg=30, avgBnb=0.2366666666666666, buy=26, sell=15, large=0, eff=9, buckets={total:2,dust:0,tiny:0,small:0,medium:2,big:0}, avgHold=20, medHold=20, badCount=3, badBuy=2, badSell=1, tier2=1, tier2Ratio=0.1111111111111111`。
+- 差异：`totalBnb` 浮点加法分组差（abs≈3e-15；Rust/JS 逐位比较须按容差或同序计算）；`aggregatedTradeCount` full 29 vs merged 30（跨切点同向 `<5s` 漏合并 1 组，注释已声明）；`avgBnb` 由合并 agg 重算；`buckets` 相同；`medianHoldSeconds`/`avgHoldSeconds` 取 offline（20/20 vs full 40/37）；`tokenCount` 相同 2。
+**401 tick 大样例**（明确生成器，QA 独立复现全部数值）：`T0=1758500000000`；`for i=0..399: tok=['A','B','C'][i%3]; side = i%5===0 ? 'sell' : 'buy'; bnb = i%17===0 ? 0.65 : (i%11===0 ? 0.12 : Math.round((0.03+i*0.0005)*1e6)/1e6); ticks.push(tk(tok, T0+i*700, side, bnb, 1, 1000+Math.floor(i/3)))`；追加 `tk('A', T0+20000, 'sell', 1.25, 1, 777)`；`tps`: A=`wash(firstTickTime=T0, peak=T0+19000, floor=T0+21000, vBlocks=[777])`、B=`quality(firstTickTime=T0)`、C=`high_mcap_wash(firstTickTime=T0)`。
 - full：`rawTotal=3, tickCount=401, totalBnb=65.36149999999994, agg=162, avgBnb=0.40346604938271563, buy=320, sell=81, large=1, eff=25, effTok=3, buckets={total:3,dust:0,tiny:0,small:0,medium:2,big:1}, avgHold=107, medHold=143, badCount=5, badBuy=3, badSell=2, early=5, crash=2, tier2=1, tier2Ratio=0.04, badBuyRatio=0.6, badSellRatio=1`。
-- 二分合并差异：cut=200 → `totalBnb=65.36149999999998`，`agg=165`（full 162），`avgBnb=0.3961303030303029`；cut=137 → totalBnb `65.3615`，agg 165；cut=399 → agg 164；计数类 `badCount14d/badBuy/badSell/early/crash/tier2` 全部与 full 一致（5/3/2/5/2/1）。
-- 4 段链式合并（100+100+100+101）：`tickCount=401, totalBnb=65.3615, agg=169, avgBnb=0.3867544378698225, badCount=5, tier2=1, buckets={total:3,dust:0,tiny:0,small:0,medium:3,big:0}（取第一段）, medHold=36（取第一段）, firstSeen=T0`。
+- 二分合并差异（前缀 `ticks.slice(0,cut)` / 后缀 `ticks.slice(cut)`，各 `asOfMs:null`）：cut=200 → `totalBnb=65.36149999999998`，`agg=165`（full 162），`avgBnb=0.3961303030303029`；cut=137 → totalBnb `65.3615`，agg 165；cut=399 → agg 164；计数类 `badCount14d/badBuy/badSell/early/crash/tier2` 全部与 full 一致（5/3/2/5/2/1）。
+- 4 段链式合并（`ticks[0,100)`、`[100,200)`、`[200,300)`、`[300,401)` 依次 `mergeOfflineProfile`）：`tickCount=401, totalBnb=65.3615, agg=169, avgBnb=0.3867544378698225, badCount=5, tier2=1, buckets={total:3,dust:0,tiny:0,small:0,medium:3,big:0}（取第一段）, medHold=36（取第一段）, firstSeen=T0`。
 - 结论：合并语义 =「标量累积精确可加（浮点顺序可能有末位差；agg 跨切点漏合并可累计）＋ offline 独占字段（buckets/dustRatio/lowRatio/lowTinyRatio/avgHold/medianHold/tokenCount/effectiveTokenCount）完全不更新」。Rust 若追求 JS 逐位一致，需按 JS 合并顺序做 f64 加法（offline 累加值 + inc 值）且 `totalBnb` 允许记录差异；fixture 应同时锁 `bad*`/`tickCount`/`buyCount` 等无歧义字段与既知差异字段。
 - **64 桶 spill 哈希**：`bucketOf` 样本见 §7.2；1000 个合成地址（`0x` + 16 进制补零）分布覆盖全部 64 桶（每桶 4~27 个，`min=4,max=27`）；桶处理顺序 0..63 不影响每钱包 profile 结果（同桶内按行序分组；`byWallet` 插入序按桶内首行，产出 rows 顺序=桶序遍历；upsert 键 address 无序要求）。
 
@@ -1083,11 +1119,12 @@ return {
 - 大户偶发豁免：`tok400+bnb50+eff60+脏度1/60` + `badBuy 7/10`（eff 0.7<0.8）→ `incidentalExempt:true, reason:'incidental_exempt', applied:false`；`incidentalExemptDetail={tokenCount:400,totalBnb:50,effectiveTradeCount:60,overallBadRatio:0.0167,badCount14d:1,badBuyCount:7,badSellCount:0,effBadRatio:0.7,totalCand:10,totalBad:7}`。标准底座（avgBnb=4）vol(50)=1.823+avg2+hold0.25 → `score=4.073`（单测锚；若 avgBnb=0 则 1.823+0+0.25=2.073，probe2 实测）。边界：脏度 30/1000=0.03 豁免 true / 31/1000 false；eff 0.7999 豁免 / 0.8 不；tok 399、bnb 39.99、eff 49 均不豁免；`effBadRatio=0.9` 即使整体脏度 ≤0.03 不豁免（applied true 0.533）。
 - lowVol（默认底座 avgBnb=4）：`totalBnb 2 → lowVolumeCap.ceiling=2.114（raw 2.114285714）→ score 2.114`；`1.2 → 2.0`；`4 → null/applied false`；min 语义：`totalBnb 2 + bad 10/10 → malicious 0.24 < 2.114 → 0.24`；`-5`（avg=0 时）→ vol 0、base 0.25，ceiling 1.6 未压。
 - Tier2：ratio 0.05→4.25×0.92=3.91（factor 0.92）；0.3→`4.25*0.55=2.3375000000000004` → **2.338**；0.5→1.7；0.049 不压；count 10（ratio 0.03）→4.25×0.90=3.825；count 9 不压；ratio 0.01+count 20 不压；ratio 0.05+count 20 → 3.206（双乘）；`ratio 1.0/1.1 → factor 0.30`；`ratio null` 两因子 null；`ratio -1` 不衰减。
-- ll/tl/ext（详见 §5.7）：ll 命中 `{buy:{'0.6':{early:5,bad:5}}}` → score 0.4（applied, ceiling 0.4）；键 `'0.5'` 不读 → 4.25；tl `15/13` → tlEff 0.8667 → ceiling 1.1；tlCand 9 不压；tl NaN → `NaN>=0.8` false → 不压；ll 大户豁免（tok400+bnb50+eff60+脏度0）→ 4.073；基线已 cap 0.24 时 ll 不重复压（0.24）。lltlExt 见 §5.7 实测。
+- ll/tl/ext（详见 §5.7）：ll 命中 `{buy:{'0.6':{early:5,bad:5}}}` → score 0.4（applied, ceiling 0.4）；键 `'0.5'` 不读 → 4.25；tl 输入 `{buy:{'0.2':{early:15,bad:13}},sell:{}}` → tlEff 0.8667 → ceiling 1.1；tlCand 9 不压；tl 字段 NaN 经 `||0` → 0 → tlCand=0 不压（仅 `Infinity/Infinity` 得 tlEff NaN，`NaN>=0.8` false 亦不压）；ll 大户豁免（tok400+bnb50+eff60+脏度0）→ 4.073；基线已 cap 0.24 时 ll 不重复压（0.24）。lltlExt 见 §5.7 实测。
 - lowFloat：`walletHoldingPct=5<12` → 压 2.0、penalized true、reason low_float；`12` 不罚；`null` 不罚；NaN 不罚；字符串 `'5'` 命中；-1 命中；`prev.totalScore=1.5` 不压（≤2.0 不标 penalized）；`prev.totalScore=null` 透传（仍算 hit）；`prev=null` 抛 TypeError。
 - human cap：Set 含 `'0xAA'`：`address:'0xaa'` 不命中；`'0xAA'` 总 4.25 → 0.5 applied；总 0.25 ≤0.5 不 applied；tc 300 → sniperExempt true 不压；tc300+isCreator → 压 0.5（creator 取消 sniper 否决）；空 Set → `loaded:true`；null → `loaded:false`。
 - classifyHolder：见 §5.12 边界表；`buckets:{total:10,big:3}` → neutral（0.3 严格不 >0.3）；`earlyLargeBuyCount:0.3,buyCount:1` → zhuang（0.3>=0.3）。
-- computeZhuangRetail 标准样例：`{retailPct:0, newWalletPct:22.22, zhuangPct:33.33, neutralPct:44.44, zhuangDustPct:33.33, zhuangBigPct:0, ratio:3000, balance:0, holderCount:3, zhuangScore:2, retailScore:null, newWalletScore:1, neutralScore:4, minZR:null, gapZR:null, zhuangScoredCount:1, retailScoredCount:0, newWalletScoredCount:1, neutralScoredCount:1}`（含 `score:null` 跳过；加 retail 50/3 → `ratio=(30+20)/50=1.0, minZR=2, gapZR=-1`，单测锚）。
+- computeZhuangRetail 标准样例：`{retailPct:0, newWalletPct:22.22, zhuangPct:33.33, neutralPct:44.44, zhuangDustPct:33.33, zhuangBigPct:0, ratio:3000, balance:0, holderCount:3, zhuangScore:2, retailScore:null, newWalletScore:1, neutralScore:4, minZR:null, gapZR:null, zhuangScoredCount:1, retailScoredCount:0, newWalletScoredCount:1, neutralScoredCount:1}`（输入 `[{floatPct:40,score:4,tokenCount:50}, {floatPct:30,score:2,rawTotal:10,tokenCount:10,lowTinyRatio:0.6}, {floatPct:20,score:1,rawTotal:2,tokenCount:2}, {floatPct:10,score:null}]`；`score:null` 跳过）。
+- zr2（加 retail 持有人 `{floatPct:50,score:3,tokenCount:300}`——sniper-like → retail；另两项同上 zhuang/new_wallet）：完整输出 `{retailPct:50, newWalletPct:20, zhuangPct:30, neutralPct:0, zhuangDustPct:30, zhuangBigPct:0, ratio:0.6, balance:0.75, holderCount:3, zhuangScore:2, retailScore:3, newWalletScore:1, neutralScore:null, minZR:2, gapZR:-1, zhuangScoredCount:1, retailScoredCount:1, newWalletScoredCount:1, neutralScoredCount:0}`。**两个 ratio 分清**：`computeZhuangRetail(zr2).ratio = acc.zhuang/Math.max(acc.retail,0.01) = 30/50 = 0.6`；`computeZhuangRetailRatio(zr2) = (zhuangPct+newWalletPct)/retailPct = (30+20)/50 = 1.0`（`minZR=2, gapZR=-1`）。
 - computeZhuangRetailRatio：`null→null`；`{}`→null；`{holderCount:2,retailPct:0,zhuangPct:0,newWalletPct:0}` → **Infinity**（`retail>0` false；JSON 序列化显示为 null）；`{holderCount:1,retailPct:NaN,zhuangPct:5,newWalletPct:0}` → Infinity（`retail=NaN`，`NaN>0` false）；字符串 `'10'/'5'/'5'` → `'5'+'5'='55'`，`'55'/10=5.5`。
 - aggregate：标准 `[{A fp60 score4},{B fp40 score1}]` all → `{totalScore:2.8,totalScoreAll:2.8,totalScoreTopN:2.8,penalized:false,lowFloat:{walletHoldingPct:50,hit:false},topN:[{A,4,60},{B,1,40}]}`；topN=1/top 模式（含 tie 稳定）取首项；score NaN → totalScore NaN、totalScoreTopN 0；floatPct NaN 排序按 0 且不进 all；`walletScore={}` → slice 全量、mode all；`topN:-1` → topN 空、totalScoreTopN 0；`walletScore=null` → `Cannot read properties of null (reading 'topN')`（在 totalScoreAll 循环后）。
 - scoreTokenFromHolders：`profiles A(4.25)/B(0.25)/C(creator,realtime,tc1→1.5)/D(realtime tc5→0.25)/E(creator,offline tc1→0.25)`；C breakdown 带 `creatorNewNeutral:true`，无 `newWalletNeutral`；`source:'offline'` 不抬；`walletScore:{strategy:'v1',topN:20,topNMode:'all'}` 输出 `scorerVersion:'v1'` 等；对 `floatPct` 缺失的 profile，`aggregateTokenScore` 的 totalScoreAll=0（topN 行仍带 score；`floatPct` key 存在但 undefined）；THESIS 回归：burner `tokenCount:0,rawTotal:0,source:realtime` 得原始 0.25，agg totalScore <2.2；creator + fallbackScore 1.0 → score 1.5（breakdown 保留 fallback 键 + `creatorNewNeutral`+`scoreBefore:1`，fallbackCount 1）。
@@ -1099,19 +1136,19 @@ return {
 | `buildProfileFromTicks` `block_time:undefined` 首行 + 有效次行 | — | `firstSeenMs` 实际 NaN（JSON null） |
 | 同 token 买卖 `block_time:'bad'` | — | `avgHoldSeconds=NaN`、`medianHoldSeconds=NaN`、`firstSeenMs=NaN`（JSON 全 null） |
 | `amountBucket(NaN)` / `(Infinity)` / `(-Infinity)` / `(-0)` | — | `'big'` / `'big'` / `'dust'` / `'dust'` |
-| `mergeOfflineProfile` offline `totalBnb:'2'` inc `'3'` | — | `totalBnb:"23"`（字符串拼接）、`avgBnb:11.5` |
-| `mergeOfflineProfile` 冻结/缺字段 | — | 冻结抛 TypeError（写 tier2 缺省）；缺字段输出 undefined（JSON 省略） |
+| `mergeOfflineProfile` 字符串拼接 | `offline={tickCount:1,totalBnb:'2',aggregatedTradeCount:1,buyCount:1,badAction:false}`，`inc={tickCount:1,totalBnb:'3',aggregatedTradeCount:1}` | `{tickCount:2,totalBnb:"23",aggregatedTradeCount:2,avgBnb:11.5,buyCount:1,...}`（`totalBnb` 字符串拼接；`avgBnb = "23"/2 = 11.5`；其余缺省 0/false/null） |
+| `mergeOfflineProfile` 冻结/原始值/缺字段 | 冻结 offline；truthy 原始值 offline（如 `'x'`）；缺字段 `{}` | 冻结/原始值 strict 模式写 `tier2CrashBlockSellCount` 抛 TypeError（`DIV-M3-WALLET-001`，jsOnly）；缺字段输出 undefined（JSON 省略） |
 | `minIgnoreNull(NaN, T0)` | — | NaN；`minIgnoreNull('10','9')='10'` |
 | `scoreProfile` `totalBnb:'80'` | — | 抛 `totalBnb.toFixed is not a function`（`_volumeScore` 比较后 `Number(totalBnb.toFixed(4))`） |
 | `scoreProfile` `totalBnb:NaN` | — | `||0` → 0；vol 0、lowVol ceiling 1.6、score 0.25 |
-| `scoreProfile` `totalBnb:Infinity` | — | vol 2、lowVol ceiling null、`volume.raw:Infinity`（JSON null）、score 2.25 |
+| `scoreProfile` `totalBnb:Infinity` | `mkProfile({totalBnb:Infinity, avgBnb:0})` | vol 2、lowVol ceiling null、`volume.raw:Infinity`（JSON null）、score 2.25 |
 | `scoreProfile` `avgBnb:-1` / `NaN` / `Infinity` / `-0` | — | avg 维度分 0 / 0（`||0`）/ 2 / 0 |
 | `scoreProfile` `earlyLargeBuyCount:NaN,badBuyCount:1` | — | early `||0`→0 → hasDenom false、exempt true、totalBad 1、无 cap |
 | `scoreProfile` `badBuyCount:Infinity,earlyLargeBuyCount:Infinity` | — | buyRatio NaN、hasDenom true、`effBadRatio=NaN`、`_maliciousCeiling(NaN)` 兜底 **0.24**、applied true、reason `'ramp'`、side `'sell'` |
 | `scoreProfile` `badBuyCount:1,earlyLargeBuyCount:Infinity` | — | buyRatio 0、eff 0、无 cap |
 | `scoreProfile` Tier2 `ratio:NaN,count:3` | — | ratioFactor 兜底 **0.30**，applied true |
 | `scoreProfile` Tier2 `ratio:0.5,count:NaN` | — | countFactor 兜底 **0.55**，applied true |
-| `scoreProfile` `tinyLevelBadAction` 计数 NaN | — | `tlCand` NaN → `NaN>=10` false → 不压（不 applied；满底座 4.25 保持 4.25） |
+| `scoreProfile` `tinyLevelBadAction` 计数 NaN | `mkProfile({tinyLevelBadAction:{buy:{'0.2':{early:NaN,bad:NaN}},sell:{}}})` | `tlEarly/tlBad` 经 `||0` → 0 → `tlCand=0`、`tlEff=0` → `0>=10` false、不 applied（满底座 4.25 保持 4.25，breakdown 默认全 null）；`{early:Infinity,bad:Infinity}` → `Infinity/Infinity=NaN`、`NaN>=0.8` false 亦不压 4.25 |
 | `scoreProfile` `totalBnb:Infinity` + `volume.raw` | — | JSON 序列化 null；Rust fixture 用 `$jsNumber:"Infinity"` |
 | `scoreV1` `fallbackScore:'3'` | — | 抛 `p.fallbackScore.toFixed is not a function` |
 | `scoreProfile` opts `params.lowFloat:{walletHoldingPctThresh:50}`（缺 penaltyCeiling） | — | hit true 但 `3 > undefined` false → 不压 |
@@ -1120,8 +1157,9 @@ return {
 | `applyLowFloatPenalty` `walletHoldingPct:NaN` / `'5'` / -1 | — | 不命中 / 命中 / 命中 |
 | `aggregateTokenScore` score NaN | — | totalScore NaN；totalScoreTopN 0（`t.score||0`） |
 | `scoreTokenFromHolders` `walletScore:null` | — | 抛 `Cannot read properties of null (reading 'strategy')` |
-| `toFixed` 边界 | `2.3375.toFixed(3)` / `0.12345.toFixed(3)` / `0.49999999999999994.toFixed(3)` / `-0.5.toFixed(3)` | `"2.337"` / `"0.123"` / `"0.500"` / `"-0.500"`（半入按二进制精确值；必须走 `jsnum`） |
+| `toFixed` 边界 | `2.3375.toFixed(3)` / `0.12345.toFixed(3)` / `0.49999999999999994.toFixed(3)` / `-0.5.toFixed(3)` | `"2.337"` / `"0.123"` / `"0.500"` / `"-0.500"`（半入按二进制精确值；必须走 `jsnum`；注意 `4.25*0.55=2.3375000000000004` → `2.338`，与字面量 2.3375 不同） |
 | `-0` 输出 | JSON `String(-0)='0'`；`-0 || 0`→`+0`；`Math.max(0,-0)=+0` | fixture 用 `$jsNumber:"-0"` 时须 `Object.is` |
+| `new Date(x).getTime()` 时间形状 | `new Date(1758500000001)` / `new Date(1.9)` / `new Date('2025-09-22T00:00:00.000Z')` / `new Date(null)` / `new Date(undefined)` / `new Date('1758500000001')` / `new Date('bad')` / `new Date(true)` | `1758500000001` / `1`（TimeClip 向零截断） / `1758499200000`（UTC） / `0` / `NaN` / `NaN` / `NaN` / `1` |
 
 ### Q6 键序与展示数值
 
@@ -1130,7 +1168,7 @@ return {
 - `_packProfile` 30 键顺序见 §6.5；`_normalizeTokenProfile` 6 键（`category, flashCrashPeriod, violentCrashBlocks, firstTickTime, classifiedAtMs, categoryVisibleAtMs`）；离线 `normalizeTokenProfileRow` 4 键（无后两）。
 - `_buildHoldingFactors` 实测：`totalSupply=1e9, buy=50000, sell=10000` → `TPAPre_walletHoldingPct = Number(((40000/1e9)*100).toFixed(2)) = Number("0.00") = 0`；`supply=0` → null。
 - `_gmgnShareStats` 实测：net `{a:10,b:0,c:5}`, routed `{a:1}` → `{nonGmgnCount:1, gmgnUserPct:66.67}`；`posTotal>0` 仅算正持仓；缺 map → null；空 → `{nonGmgnCount:0, gmgnUserPct:0}`。
-- `_collectTopHolders` 实测：net `{a:10,b:30,c:0,d:20}` → `[b30,d20,a10]`；gmgnFilter 开且 routed `{b:0.1}` → `[c20,a10]`（剔除 b）。
+- `_collectTopHolders` 实测：第一例 `TpaGateService({})`、`_walletNetTokens=new Map([['a',10],['b',30],['c',0],['d',20]])`、无 routed → `[b30,d20,a10]`、`holdersAnalyzed=3`；第二例 `TpaGateService({gmgnFilter:{enabled:true,exemptPct:60}})`、`_walletNetTokens=new Map([['a',10],['b',30],['c',20]])`、`_walletRoutedBuyBnb=new Map([['b',0.1]])` → `[c20,a10]`（剔除 b；无 d），且 `_gmgnShareStats` 同输入 → `{nonGmgnCount:2, gmgnUserPct:50}`（b 30 / 总 60 = 50%）。
 
 ---
 
@@ -1146,9 +1184,11 @@ return {
 | OPB `src/services/OnlineProfileBuilder.js` | `token_profiles` 的 `category/flash_crash_period/first_tick_time/violent_crash_blocks` 由离线 `build-token-profiles.cjs` 产生/或 OPB（不迁）产生；本模块只消费注入的 prefetch Map | Gate0：OPB 不迁；保留 `token_profiles` 读取（Web/TPA）；回测/实时 TPA 用缓存预热/按需查；分类缺行 → `null` → bad_action 整 token 不计（不报错） |
 | legacy preBuy / `sniper-detector.js` / `EarlyParticipantCheckService.js` | 本模块不调用；`sniper-detector.js` 消费 `wallet_offline_profiles.profile` 与 `isSniperProfile`（阈值 100/300 秒） | 随 legacy preBuy 不迁（但 `wallet_offline_profiles` 产出格式须保持兼容，若未来启用） |
 | `gang` 平台 | 不读 | 不迁；钱包画像跨平台全局无 platform 过滤（`build-wallet-profiles` / TPA DB 路径均无 platform 条件） |
-| `bad_action_by_human`（`wallets.tags`） | `wallet-scorer` 模块级 Set + `loadBadActionByHumanSet`/`maybeRefresh` | 现网无 tags 数据且无生产调用方 → `Set=null` fail-open；Rust 须显式注入（`Option<&HashSet<String>>` 或状态），不默认加载 DB；`BacktestEngine` 不刷新（启动快照可复现） |
-| `walletScore.enabled` / 多策略 | `STRATEGIES={v1}`；`v2` 未实现（注释预留） | `enabled` 仅 TPA 构造期决定是否传 params；`walletScore:null` 的 O-3 冲突见 §14 |
-| `STRATEGIES`/`DEFAULT_PARAMS` 可变性 | 模块导出对象未冻结，测试可改 | Rust 用不可变常量；若需实验覆盖走 `paramsOverride`（浅合并语义须保留） |
+| `bad_action_by_human`（`wallets.tags`） | `wallet-scorer` 模块级 Set + `loadBadActionByHumanSet`/`maybeRefresh`（定义均在 wallet-scorer） | 现网无 tags 数据且无生产调用方 → `Set=null` fail-open；Rust 改为显式快照注入 `Option<&HashSet<String>>`（等价性见 §5.10.1），不默认加载 DB；`load/maybeRefresh` 留在适配层（Clock 注入）；`BacktestEngine` 不刷新（启动快照可复现） |
+| `walletScore.enabled` / 多策略 | `STRATEGIES={v1}`；`v2` 未实现（注释预留） | `enabled` 仅 TPA 构造期决定是否传 params；`walletScore:null` 严格复刻 JS 抛错 → `evaluate` `{status:'fail'}` fail-open（§14.11，既有锚 `eval_fail_walletScore_null_O3`） |
+| `STRATEGIES`/`DEFAULT_PARAMS` 可变性 | 模块导出对象未冻结，测试可改 | Rust 用不可变常量（`jsOnly`，§15 `DIV-M3-WALLET-004`）；实验覆盖走 `paramsOverride`（浅合并语义须保留） |
+| `HIGH_FREQ_THRESHOLD=200` | JS `scripts/shared/wallet-category.js`；被 `tpa-gate._packProfile` 消费 | **已裁定单一落点 `richer-core::wallet_profile::HIGH_FREQ_THRESHOLD`**；`richer-analysis::wallet`/TPA 画像模块单点引用，不得复制字面量；`tpa-sell-gate.md` 引用面由 Lead/PM 同步 |
+| ll/tl 三观察特性 | 离线 CLI 产出字段 + scorer cap；实时 `_packProfile` 丢弃 | **Lead 裁定 A：全量迁移 + 休眠**（§14.3）；纯函数/cap/CLI 字段全保留；实时 TPA 路径字段缺失 → cap 恒不触发（照 JS） |
 
 ---
 
@@ -1156,10 +1196,10 @@ return {
 
 | 测试文件 | 基线状态 | 锁定内容 | 缺口 |
 |---|---|---|---|
-| `test/_test_wallet_profile_builder.cjs`（390 行） | **103 passed / 0 failed** | 1) `amountBucket` 四边界两侧 + 常量锚；2) 基础统计 + per-token maxBnb 桶；3) bad_buy age [0,60s) / ≥0.1 / 恶意类 / good 只进分母 / 中性类跳过；4) 中性类；5) badAction24h 窗口与 asOfMs=null；6) bad_sell 闭区间/≥0.02；7) Tier2 区间与 flashCrashPeriod 守卫/非 wash 不判；8) FIFO hold（≥0.4/先卖跳过/未平仓/median floor/同刻 0/null）；9) AVG_AGG 同向 <5s、恰 5000 不合并、跨 token 不合并、空 ticks；10) mergeOfflineProfile 哨兵/空 offline 不 throw/标量累加/双算 avg/firstSeen min/tier2 降级；11) tokenProfiles=null 不 crash | 未测：冻结 offline 抛错、字符串拼接、effectiveTokenCount、maxPrice、NaN 时间/首行 NaN、Tier2 段外计数、`firstTickTime=0`、plain object tpMap、`asOfMs=0`、opts 0 覆盖、minIgnoreNull 字符串/NaN |
+| `test/_test_wallet_profile_builder.cjs`（390 行） | **103 passed / 0 failed** | 1) `amountBucket` 四边界两侧 + 常量锚；2) 基础统计 + per-token maxBnb 桶 + `effectiveTokenCount`（L115 `eq(p.effectiveTokenCount, 1)`）；3) bad_buy age [0,60s) / ≥0.1 / 恶意类 / good 只进分母 / 中性类跳过；4) 中性类；5) badAction24h 窗口与 asOfMs=null；6) bad_sell 闭区间/≥0.02；7) Tier2 区间与 flashCrashPeriod 守卫/非 wash 不判；8) FIFO hold（≥0.4/先卖跳过/未平仓/median floor/同刻 0/null）；9) AVG_AGG 同向 <5s、恰 5000 不合并、跨 token 不合并、空 ticks；10) mergeOfflineProfile 哨兵/空 offline 不 throw/标量累加/双算 avg/firstSeen min/tier2 降级 + `effectiveTokenCount` 用 offline（L340 `eq(m.effectiveTokenCount, 40)`）；11) tokenProfiles=null 不 crash | 未测：冻结 offline 抛错、字符串拼接、maxPrice、NaN 时间/首行 NaN、Tier2 段外计数、`firstTickTime=0`、plain object tpMap、`asOfMs=0`、opts 0 覆盖、minIgnoreNull 字符串/NaN |
 | `test/_test_wallet_scorer.cjs`（649 行） | **214 passed / 0 failed** | 1) DEFAULT_PARAMS 全锚点；2) vol/avg 曲线、hold flat、bad 恒 0、badExempt；3) fallback 3.2；4) 恶意 cap 阶梯/两侧独立/预计算比率不进链/候选不足/平手；5) 大户偶发豁免 5 组反例；6) lowVol 锚点/min；7) Tier2 ratio/count/双乘/门；8) human cap（注入后还原）+ sniper/creator/空；9) ll/tl（badExempt 补充）；10) classifyHolder 四桶/边界/sniper/creator；11) computeZhuangRetail/Ratio（含 Infinity）；12) aggregate all/top/score null/lowFloat/creator 1.5/2.2 已删/THESIS；未知策略 throw | 未测：lltlExtended（params 路径）、params 浅合并缺子键抛错、NaN/Infinity/-0 全部、字符串 totalBnb/fallbackScore 抛错、applyLowFloatPenalty prev=null、walletScore=null、topN undefined/-1/负 floatPct/tie、scoreProfile opts=null、human cap 地址大小写、computeZhuangRetailRatio NaN/字符串 |
-| `test/_test_tpa_gate.cjs`（424 行） | **29 通过 / 0 失败** | A 纯函数核（线/恰线/∞/null/gmgnExempt/不变式/五态/快照 21 旧键）；B 缓冲/索引（wallet 口径/trim 幂等/非法 retain fail-fast/setIndex 空回 null）；C 注入后零 DB 反证 + evaluate 端到端（C2/C3）；D evaluate 语义（insufficient/fail/gmgnExempt/conviction 默认/D4b 回退/D5 top5）；E 门层集成形状（category/链序/惰性/首位拒/fail-open/policy 源码锁/行 label） | 未测：缓存 TTL 精确边界（负差命中/200000 清表）、`_packProfile` 高频置空、`_normalizeTokenProfile` 非法时间 NaN、`_buildProfileFromTicks` `alignClassifiedAsOf`、DB 拉取形状（单测只测内存路径/FAKE_CLIENT 反证）、`walletScore:null`（在 `tpa-sell-gate.md` O-3 记录） |
-| `test/_test_daily_parse_summary.cjs` | 既有绿（未在本轮重跑） | 锚定 `build-wallet-profiles.cjs` 阶段行文案协议 `parseWalletProfilesRun` | — |
+| `test/_test_tpa_gate.cjs`（424 行） | **29 通过 / 0 失败** | A 纯函数核（线/恰线/∞/null/gmgnExempt/不变式/五态/快照 21 旧键）；B 缓冲/索引（wallet 口径/trim 幂等/非法 retain fail-fast/setIndex 空回 null）；C 注入后零 DB 反证 + evaluate 端到端（C2/C3；零 DB 桩为 `_getClient=()=>throwingClient`，非 getter 抛错）；D evaluate 语义（insufficient/fail/gmgnExempt/conviction 默认/D4b 回退/D5 top5）；E 门层集成形状（category/链序/惰性/首位拒/fail-open/policy 源码锁/行 label） | 未测（注：下列多数已由既有 `rust/fixtures/analysis/tpa-sell/tpa-gate.json` 覆盖，不重复录制）：缓存 TTL 精确边界（负差命中 `eval_cache_negative_delta_hit`/200000 清表 `helper_cache_eviction_200001_clears`）、`_packProfile` 高频置空（`helper_pack_profile_highfreq_199/200`）、`_normalizeTokenProfile` 非法时间 NaN（`helper_normalize_profile_bad_dates_and_times`）、`_buildProfileFromTicks` `alignClassifiedAsOf`（`tpa_gate_align` 但为 stub builder，不冒充真实 builder）、DB 拉取形状（`tpa_gate_db`）、`walletScore:null`（`eval_fail_walletScore_null_O3`） |
+| `test/_test_daily_parse_summary.cjs` | **ALL PASS（26 检查，2026-12-24 重跑）** | 锚定 `build-wallet-profiles.cjs` 阶段行文案协议 `parseWalletProfilesRun`；用真实 `万 wallet` 文案解析全字段 `{cache_source:'fresh', rows_scanned, threshold, high_freq_found, tp_tokens, tp_hit, hf_profiles, upserted}` | — |
 | `test/_test_sniper_cache_probe.cjs` / `_test_sniper_factor.cjs` | 既有（legacy preBuy 面） | sniper-detector 对 `wallet_offline_profiles` 的消费（不属本 spec 迁移面） | — |
 
 **事故反证（须在 Rust 单测/ fixture 保留）**：
@@ -1175,25 +1215,41 @@ return {
 
 ## 11. Fixture 需求（零 DB / 注入 tick；建议 `rust/fixtures/analysis/wallet-profile-scoring.json`）
 
-编码沿用 core 约定：缺失键≠null；`NaN/±Infinity/-0/undefined` 用 `$jsNumber`/`$jsUndefined` 单键对象；抛错用 `$jsThrow`（精确 message）；数组顺序敏感；对象键序无关；浮点 abs/rel ≤ 1e-9（`toFixed` 结果字符串/数值须逐位）。
+**归属与复用裁定（QA B7）**
+- **既有 `rust/fixtures/analysis/tpa-sell/tpa-gate.json` + `scripts/rust-parity/m3-tpa-sell-harness.cjs` 为 TPA `TpaGateService` 消费面权威**（ops：`tpaGate.service` 的 `call`/`evaluate`/`presetCache`/`fillWalletCache`、`tpaGate.cacheEviction`、`tpaGate.alignStub`、`tpaGate.engineInit` 等；expectIds：`helper_pack_profile_*`、`helper_normalize_profile_*`、`helper_build_holding_factors`、`helper_gmgn_share_stats`、`helper_collect_top_holders_*`、`helper_compute_float_stats`、`helper_cache_eviction_199999_stays`/`helper_cache_eviction_200001_clears`、`index_*`（含 `index_trim_wallet_and_token_rows_B9`/`index_trim_token_only_rows_B9`）、`align_*`、`db_*`、`eval_assess_c2`、`eval_live_buffer_c3`、`eval_fail_walletScore_null_O3`、`eval_cache_negative_delta_hit` 等）。本 spec §6 对其为交叉引用/增补说明，**不重复这些 case/expect**；`tpaGate.alignStub` 使用 stub builder（不冒充真实 builder 真值），真实 builder 的 evaluate 由 `eval_assess_c2`/`eval_live_buffer_c3` 等覆盖。
+- **本 spec 新 fixture 仅覆盖**：真实 builder/scorer/observable 纯函数（#1-#10/#12）、真实 builder 下的 batch/metrics 直接调用（#11：`_computeWalletProfile`/`_fetchAndBuildProfile`/`_computeWalletProfilesBatch`/`_computeHolderMetrics`/`_computeWalletScores`）、CLI 与离线数据面（#13-#19）。
+- 既有 `tpa-sell` 资产当前为并行会话未跟踪产物；录制前须按红线 15 固定提交并核对 `sourceSha256`（已含 `wallet-profile-builder.js`/`wallet-scorer.js`），确保本 spec 不改 JS 基线文件。
 
-| # | fixture id（建议） | 操作 | 覆盖输入 / 期望 |
+编码沿用 core 约定：缺失键≠null；`NaN/±Infinity/-0/undefined` 用 `$jsNumber`/`$jsUndefined` 单键对象；抛错用 `$jsThrow`（精确 message）；数组顺序敏感；对象键序无关；浮点 abs/rel ≤ 1e-9（`toFixed` 结果字符串/数值须逐位）；`Map` 编码 `$jsMap`。Q 表显示舍入数字以 JS 录制器实录为准。
+
+| # | fixture id（建议） | 操作 / oracle | 覆盖输入 / 期望 |
 |---:|---|---|---|
-| 1 | `wallet-profile-builder-basic-001` | `buildProfileFromTicks` | 空 ticks；单测 2 的桶/基础统计；FIFO（含平手/先卖/未平仓/偶数中位/同刻 0）；AVG（4999/5000/方向切换/跨 token/buys 先于 sells 6 笔 q1）；`firstSeenMs`；`opts` 覆盖（large/effective/recent=0/asOfMs=0） |
-| 2 | `wallet-profile-builder-bad-action-001` | `buildProfileFromTicks` | 单测 3/4/5/6/7 + Q2 全表（age 0/59999/60000/-1、bnb 0.099/0.1、peak/floor±1、0.019/0.02、Tier2 0.6/1.999/2.0/0.5/段外/字符串 block/null block/非 wash/无 flashCrashPeriod、中性类、firstTickTime=0/ISO/NaN、asOf 窗口、24h 窗外） |
-| 3 | `wallet-profile-builder-merge-001` | `mergeOfflineProfile` | 单测 10 全量 + 哨兵 throw（`$jsThrow` 精确文案）+ 空 offline 不 throw + 缺字段 undefined 省略/显式编码 + 冻结 offline TypeError + 字符串拼接 + tier2 缺失降级 + 首/末 null + badAction OR + 比率重算 |
-| 4 | `wallet-profile-builder-edges-001` | `buildProfileFromTicks` / `amountBucket` / `minIgnoreNull` | Q5 builder 行：block_time null/undefined/非法串/纯数字串、NaN/Infinity/-0、非 buy/sell、`tokenProfiles` plain object/null、`ticks` 含 null 行 `$jsThrow`、`opts=null` `$jsThrow` |
-| 5 | `wallet-compaction-spill-001` | `mergeOfflineProfile` + `bucketOf` | Q3 40-tick 与 401-tick 两样例（full/二分/4 段合并各字段；已知差异字段单列） + bucketOf 哈希 5 址 + 1000 址 64 桶分布断言 |
-| 6 | `wallet-observable-actions-001` | `computeLowLevelBadAction` / `computeTinyLevelBadAction` / `computeGoodAction` / `merge*` | §4/Q2：默认配置阈值/键、中性跳过、firstTickTime 0/ISO、dup 阈值双计、非数组阈值、空阈值、enabled=false→null、plain object tpMap、merge 单侧/双缺失/双侧键不对称、good goodBnb/allBnb 累加与 merge |
-| 7 | `wallet-scorer-params-001` | `DEFAULT_PARAMS` + `scoreProfile` | DEFAULT_PARAMS 完整 JSON 逐键（未冻结 jsOnly）/曲线锚点（vol/avg 表）/`STRATEGIES` keys/未知策略 `$jsThrow`/opts=null、profile=null `$jsThrow`/浅合并（tier2 partial 抛错、lowFloat partial、holdFlatScore 覆盖） |
-| 8 | `wallet-scorer-caps-001` | `scoreProfile` | fallback 3.2；恶意 cap 锚点全表 0.4499/0.45/0.5/0.6/0.65/0.7/0.765/0.8/0.9/0.95/1.0/1.1；两侧独立反证；incidental 边界 0.03/0.0301/0.8/0.7999/399/39.99/49；lowVol 0/0.6/1.2/2/4/负/Inf；Tier2 全锚点/双乘/NaN；ll/tl（含 NaN、大户豁免、已 cap）；lltlExtended（开/关/partial/守卫）；human cap（Set 注入/恢复、大小写、sniper、creator、total≤0.5、空集）；breakdown 全字段/键序/舍入 |
-| 9 | `wallet-scorer-zhuang-001` | `classifyHolderDetail` / `zhuangSubtype` / `computeZhuangRetail` / `computeZhuangRetailRatio` / `applyLowFloatPenalty` / `isSniperLikeProfile` | §5.12-5.14 全部边界（四桶优先级/恰线/buckets total 0/null/缺；人工标注覆盖；空/字符串/NaN；标准样例与加 retail；ratio Infinity/NaN/字符串；lowFloat 12 恰线/NaN/字符串/-1/prev null 抛错/totalScore null 透传） |
-| 10 | `wallet-scorer-aggregate-001` | `aggregateTokenScore` / `scoreTokenFromHolders` | all/top/tie 稳定/topN undefined/0/-1/负 floatPct/NaN score/floatPct/Infinity；lowFloat 命中/未命中；creator 1.5（realtime/tc≤1/<1.5、fallback 抬升、offline 不抬、tc>1 不抬）；BSC 2.2 已删（THESIS 形状）；scoreTokenFromHolders 空数组/缺 walletScore/undefined 抛错/null 抛错；输出 14 键 |
-| 11 | `wallet-tpa-profile-interface-001` | `TpaGateService` 纯/桩接口（零 DB，`_getClient` 抛错） | `_normalizeTokenProfile`（null/空 category 回落/ISO/非法串 NaN/缺键）；`_packProfile`（空/高频 200 vs 199/字段回落/source/dataThroughMs/30 键）；`_buildProfileFromTicks` 用缓存 Map（cachedOnly）+ alignClassifiedAsOf（可见>asOf/null、NaN 保留、asOf=0 跳过）；`setWalletTicksIndex` 形状/告警计数/空回 null；`ingestWalletTick`/`trimWalletTicksBuffer`（timestamp 优先/闭界/空钱包删除/起点单调/幂等/非法 retain 抛错）；`_buildHoldingFactors`；`_fetchWalletTicksBatch` 内存窗口开区间（4 端点）；`_computeFloatStats`；`_gmgnShareStats`/`_collectTopHolders`；缓存 TTL（diff<ttl、负差命中、ttl=0、200000 清表——可用小 cap 注入或源码锁） |
-| 12 | `wallet-profile-builder-nan-hooks-001` | builder+scorer 联合 Q5 表 | 全部 NaN/Infinity/-0/字符串强制行；`$jsNumber`/`$jsUndefined` 输出编码 |
+| 1 | `wallet-profile-builder-basic-001` | `buildProfileFromTicks`（require `wallet-profile-builder.js`） | 空 ticks；Q1 per-token 桶（含精确 `totalBnb=2.0500999999999996`）；FIFO（平手/先卖/未平仓/偶数中位/同刻 0，各例 tick 清单由录制器显式固定）；AVG（4999/5000/方向切换/跨 token/6 笔 q1 完整 6 tick 列表）；`firstSeenMs`；`opts` 覆盖（large/effective/recent=0/asOfMs=0）；强制转换 6 tick 完整列表 |
+| 2 | `wallet-profile-builder-bad-action-001` | `buildProfileFromTicks` | 单测 3/4/5/6/7 + Q2 全表（age 0/59999/60000/-1、bnb 0.099/0.1、peak/floor±1、0.019/0.02、Tier2 0.6/1.999/2.0/0.5/段外/字符串 block/null block/非 wash/无 flashCrashPeriod、中性类、firstTickTime=0/ISO/NaN、asOf 窗口、24h 窗外）；Q2 完整 W/N/G 输入 |
+| 3 | `wallet-profile-builder-merge-001` | `mergeOfflineProfile` | 单测 10 全量 + 哨兵 `$jsThrow` 精确文案 + 空 offline 不 throw + 缺字段 undefined 省略 + tier2 缺失降级 + `firstSeenMs` null/NaN/字符串字典序 + badAction OR + 比率重算；**异常类型分档**：冻结 offline TypeError / truthy 原始值 offline TypeError / 字符串拼接（`offline={tickCount:1,totalBnb:'2',...}` 完整输入）标 `jsOnly` 或 Value 入口 `$jsThrow`（§15 `DIV-M3-WALLET-001/002`） |
+| 4 | `wallet-profile-builder-edges-001` | `buildProfileFromTicks` / `amountBucket` / `minIgnoreNull` | Q5 builder 行：block_time null/undefined/非法串/纯数字串/非整数（1.9→1）、NaN/Infinity/-0、非 buy/sell、`tokenProfiles` plain object/null、`ticks` 含 null 行 `$jsThrow`、`opts=null` `$jsThrow`、`_buildProfileFromTicks` null 行 `$jsThrow`、`_packProfile(built,null)` `$jsThrow`、`_normalizeTokenProfile(false/0)`→null |
+| 5 | `wallet-compaction-spill-001` | `mergeOfflineProfile`（require builder）+ CLI 纯函数提取 harness | Q3 40-tick 与 401-tick 完整生成器（§8 Q3 参数逐字）full/二分/4 段合并各字段；已知差异字段单列（totalBnb 浮点、agg、offline 独占字段）；bucketOf 5 址 + 1000 址 64 桶分布（oracle 见下方「CLI oracle」） |
+| 6 | `wallet-observable-actions-001` | `computeLowLevelBadAction` / `computeTinyLevelBadAction` / `computeGoodAction` / `merge*` | §4/Q2：默认阈值/键、中性跳过、firstTickTime 0/ISO、dup 阈值双计、非数组阈值、空阈值、enabled=false→null、plain object tpMap、merge 单侧原引用/双缺失 null/双侧键不对称（buy 多 crash、sell 多 early）、good 4 键合并 |
+| 7 | `wallet-scorer-params-001` | `DEFAULT_PARAMS` + `scoreProfile` | DEFAULT_PARAMS 完整 JSON 逐键（未冻结 jsOnly）/曲线锚点（vol/avg 表）/`STRATEGIES` keys/未知策略 `$jsThrow`/opts=null、profile=null `$jsThrow`/浅合并（tier2 partial 抛错、lowFloat partial、holdFlatScore 覆盖）/fallbackScore 非数 `$jsThrow` |
+| 8 | `wallet-scorer-caps-001` | `scoreProfile` | fallback 3.2；恶意 cap 锚点全表 0.4499/0.45/0.5/0.6/0.65/0.7/0.765/0.8/0.9/0.95/1.0/1.1；两侧独立反证；incidental 边界 0.03/0.0301/0.8/0.7999/399/39.99/49；lowVol 0/0.6/1.2/2/4/负/Inf；Tier2 全锚点/双乘/NaN（ratio NaN→0.30、count NaN→0.55）；ll/tl（含 NaN 字段经 `||0`→0 不压、Inf/Inf→NaN 不压、大户豁免、已 cap）；lltlExtended（开/关/partial/守卫）；human cap（显式快照 `None`/`Some(∅)`/`Some({0xAA})`、地址大小写、sniper、creator、total≤0.5）；breakdown 全字段/键序/舍入 |
+| 9 | `wallet-scorer-zhuang-001` | `classifyHolderDetail` / `zhuangSubtype` / `computeZhuangRetail` / `computeZhuangRetailRatio` / `applyLowFloatPenalty` / `isSniperLikeProfile` | §5.12-5.14 全部边界（四桶优先级/恰线/buckets total 0/null/缺；人工标注显式快照；空/字符串/NaN；标准样例、zr2 `ratio=0.6` vs `computeZhuangRetailRatio=1.0` 完整 19 键；ratio Infinity/NaN/字符串；lowFloat 12 恰线/NaN/字符串/-1/prev null 抛错/totalScore null 透传）；每条用例显式传 `bad_human` |
+| 10 | `wallet-scorer-aggregate-001` | `aggregateTokenScore` / `scoreTokenFromHolders` | all/top/tie 稳定/topN undefined/0/-1/负 floatPct/NaN score/floatPct/Infinity；lowFloat 命中/未命中；creator 1.5（realtime/tc≤1/<1.5、fallback 抬升、offline 不抬、tc>1 不抬）；BSC 2.2 已删（THESIS 形状）；scoreTokenFromHolders 空数组/缺 walletScore/undefined 抛错/null 抛错（`Cannot read properties of null (reading 'strategy')`）；输出 14 键；显式 `bad_human` 快照 |
+| 11 | `wallet-tpa-batch-metrics-001` | `TpaGateService` 真实 builder 直接调用（**仅新增 ops**；helper/index/trim/align/DB/evaluate/O-3/清表复用 `tpa-sell/tpa-gate.json`，不重录） | 零 DB 桩 `_getClient = () => throwingClient`（其 `.from()` 抛错，计数为 0）：`_computeWalletProfile`（cache miss→`_fetchAndBuildProfile`→set；cache 命中返回 `{...profile,address}`；`collectBreakdown:true` 的 wrapper 缓存 quirk）；`_fetchAndBuildProfile`（fake client tiers）；`_computeWalletProfilesBatch`（**顶部无条件 `_getClient()`**；全命中零 `.from`；miss 批量拉/预 warm token_profiles/build/pack/回填；`_getClient` 本体抛错时全命中亦失败）；`_buildProfileFromTicks`（真实 builder + cachedOnly + `largeTradeBnb` + `alignClassifiedAsOf`：可见>asOf/null、NaN 保留、asOf=0 跳过）；`_computeHolderMetrics`（floatPct 两位/isCreator 精确匹配/score/`_computeZhuangRetail`/ratio）；`_computeWalletScores`（`TPAPre_walletHoldingPct` 单点映射→scorer） |
+| 12 | `wallet-profile-builder-nan-hooks-001` | builder+scorer 联合 Q5 表（Value 入口/typed） | Q5 全部 NaN/Infinity/-0/字符串强制行；`$jsNumber`/`$jsUndefined`/`$jsThrow` 输出编码；`_normalizeTokenProfile` 非法时间 NaN（`$jsNumber:"NaN"`）与 `Date.parse(number)` 实录 |
+| 13 | `wallet-cli-pure-functions-001` | CLI 纯函数提取 harness（`bucketOf`/`walletKey`/`makeVisitor`） | bucketOf 5 址 + 1000 址分布；`walletKey`（sender/trader/双空/空串 fallback）；`makeVisitor`：过滤 `!w`/`!token_address`/truthy `price_outlier`；`--days` 窗（`btMs < sinceMs` 跳过、等于保留、**NaN 通过**）；护栏 `seen > 20000000` throw 文案；onTick 收到 `(t, btMs, w)` |
+| 14 | `wallet-cli-normalize-token-profile-001` | CLI 纯函数提取 harness（`normalizeTokenProfileRow`） | 顶层 category / profile.category / 空回落 null；flash_crash_period/flash_crash_blocks 缺省；first_tick_time ISO→ms、数字原样、非法串→NaN（`$jsNumber`）、null→null |
+| 15 | `wallet-cli-pipeline-001` | `build-wallet-profiles.cjs` 子进程沙箱（fake fs/DB + 固定 Clock + 临时 cwd） | 阶段1/2/3/4/5 输出协议行与 `parseWalletProfilesRun` 解析；HF 阈值筛（count≥threshold）；三特性字段挂载顺序 low/good/tiny；`profile` 29 键 + 三字段；`data_through`（最大 bt；含全非法/负时间→`"1970-01-01T00:00:00.000Z"`）；`computed_at`/`updated_at` 固定 Clock ISO；upsert 行 `{address,data_through,computed_at,profile,updated_at}`；`--days` 行过滤；NaN block_time 通过窗等 quirk |
+| 16 | `wallet-cli-spill-buckets-001` | CLI 子进程沙箱 | spill 7 列紧凑数组 `[token,bnb,price,type,block_time,block_number,wallet]`（`undefined`→`null`）；64 桶文件分布与 `bucketOf` 对应；桶处理完删除；dry-run 清 spill；`--resume` 从 checkpoint 读回直接 upsert 并清 offline cache/checkpoint |
+| 17 | `wallet-cli-retry-001` | CLI 子进程沙箱（假 client 计数/注入 sleep 桩） | `fetchTokenProfiles` 默认 **6 次**尝试（退避 1/2/4/8/16s）；`upsertProfiles` **3 次**尝试（退避 1s/2s；失败 throw `upsert 失败 batch@<i>: <msg>`）；`fetchTicksPageAfter` 6 次；重试成功不丢数据；失败最终 throw |
+| 18 | `wallet-cli-dryrun-args-001` | CLI 子进程沙箱 | `arg()`：无值→`true`、`--dry-run false` 关闭（不 dry-run）、`--resume false` 关闭；`--threshold`/`--days` 非法 fail-fast 文案；dry-run 阶段4 后清 SPILL_DIR、无 upsert/无 checkpoint、日志逐字 |
+| 19 | `wallet-cli-tick-cache-state-001` | `GlobalTickCache`（可直接 require `scripts/wallet-profiles/lib/tick-data-cache.js`；临时 cwd + fake fetchPage/dbMaxId + 固定 Clock） | MISS 六触发集（缺 data/meta 非法/size 不匹配/columnsTag 漂移/dbMax null/dbMax 回缩）；FRESH；STALE 两段（旧行透传+增量）；读损坏 FRESH 删 cache+throw 文案、STALE 旧行损坏删 cache、STALE 增量失败保留原 cache；`dbMaxId` 抛错保守 `streamOnly`；`columnsTag=null` 漏传导致下次再全量拉 quirk；`onPageGap` 节律（每页尾 + `_streamRead` 每 2000 行）；`meta` 字段与 `savedAt` 固定 Clock；`maxId` 非有限 id throw；`clear()` |
 
-- fixture 输入只放 tick 行/`tokenProfiles`（由测试构造 Map 或编码成 `$jsMap`）/opts；**不连 DB、不读文件、不取 `Date.now`**；`computed_at`/`updated_at` 不进入纯 fixture（CLI 测试注入固定 clock）。
-- 三观察特性 fixture 与 scorer fixture 可共用同一 profile 样本（离线产物形状），但须显式标注 `_packProfile` 后会丢失 ll/tl/good 字段。
+- **CLI oracle 方式（`build-wallet-profiles.cjs` 不可 require）**：该脚本顶层 `require('dotenv')`、延迟 `dbManager`、末尾无条件 `main().then(()=>process.exit(0))`，直接 require 会跑全表流程。录制/对拍采用两档：
+  1. **纯函数提取 harness**（`wallet-cli-pure-functions-001`/`normalize-token-profile-001`）：录制器读取 `scripts/build-wallet-profiles.cjs` 源码，断言文件 `sha256` 与函数文本/行号锚（`bucketOf` L95-99、`walletKey` L106-108、`makeVisitor` L114-128、`normalizeTokenProfileRow` L156-165），用 `vm.runInNewContext`/`new Function` 只求值这些纯函数后喂 fixture 输入（不执行 `main`、不加载 dotenv/DB）。
+  2. **CLI 管线子进程沙箱**（#15-#18）：测试在临时 cwd 启动子进程 `node scripts/build-wallet-profiles.cjs ...`，通过 `NODE_OPTIONS=--require <sandbox-preload.cjs>` 拦截 `Module._load`：stub `dotenv`、`src/services/dbManager`（内存 supabase client，返回 `wss_price_ticks`/`token_profiles` 假页与记录 upsert）、`data-fetcher` 的 `sleep`、固定全局 `Date`（`computed_at`/`updated_at`/`--days`），可选替换 `GlobalTickCache` 为内存假源；捕获 stdout 协议行、临时目录 spill/checkpoint 与 fake client 收到的 upsert 行。全程零网络/零真 DB。若录制期不做子进程，必须由 JS 录制器固定输入后把真值硬编码并记录 `generatedBy`/源码 sha 来源。
+  3. **`GlobalTickCache`** 可直接 require（无顶层副作用），用临时 cwd 与 fake `fetchPage`/`dbMaxId` 运行；时间戳通过固定 Clock/断言形状处理。
+- fixture 输入只放 tick 行/`tokenProfiles`（Map 编码 `$jsMap`）/opts；**不连 DB、不取 `Date.now`**（CLI 测试注入固定 Clock）。`bad_action_by_human` 每条用例显式传 `None`/`Some(∅)`/`Some({0xAA})`，同链用例共享同一快照，不依赖跨用例全局状态。
+- 三观察特性 fixture 与 scorer fixture 可共用同一 profile 样本（离线产物形状），但须显式标注 `_packProfile` 后会丢失 ll/tl/good 字段（实时 TPA cap 休眠）。
 
 ---
 
@@ -1202,50 +1258,55 @@ return {
 ### 12.1 模块布局
 
 ```
+richer-core/src/
+  wallet_profile.rs      // ★唯一落点（Lead 裁定 2026-12-24）：pub const HIGH_FREQ_THRESHOLD: usize = 200;
+                         //   lib.rs 导出 pub mod wallet_profile；richer-analysis/TPA 画像均引用此常量，不复制字面量
 richer-analysis/src/wallet/
-  mod.rs                 // 导出 + 版本/名称常量；HIGH_FREQ_THRESHOLD（暂此，见 O-2）
+  mod.rs                 // 导出 + 版本/名称常量；re-export/use richer_core::wallet_profile::HIGH_FREQ_THRESHOLD
   constants.rs           // DUST/TINY/LARGE/MEDIUM/HOLD_PAIR/AVG_AGG_GAP/BAD_* / TIER2_* / DEFAULT_PARAMS 全量
   profile_builder.rs     // amountBucket/minIgnoreNull/buildProfileFromTicks/mergeOfflineProfile（Profile 29 字段模型）
   observable.rs          // computeLowLevelBadAction/computeTinyLevelBadAction/computeGoodAction + merge*
   scorer.rs              // _avgBnbScore/_volumeScore/_maliciousCeiling/_interpLinear/_lowVolumeCeiling/_tier2* / scoreV1 / applyLowFloatPenalty
   classifier.rs          // _bucketTotal/_zhuangDims/_isSniperLike/classifyHolderDetail/classifyHolder/zhuangSubtype/computeZhuangRetail/computeZhuangRetailRatio
   aggregate.rs           // scoreProfile/aggregateTokenScore/scoreTokenFromHolders/BadActionByHumanConfig
-  tpa_profile.rs         // _normalizeTokenProfile/_packProfile/_buildProfileFromTicks wrapper/ProfileCache/TickIndex buffer(wallet+token)/_buildHoldingFactors/_gmgnShareStats/topHolders
-  types.rs               // TickRow, TokenProfileMeta, Profile, ScoreResult, ScoreBreakdown, ZhuangRetail, AggResult, BadActionByHumanState
+  tpa_profile.rs         // _normalizeTokenProfile/_packProfile/_buildProfileFromTicks wrapper/ProfileCache/TickIndex buffer(wallet+token)/_buildHoldingFactors/_gmgnShareStats/topHolders/tpa 批量指标包装
+  types.rs               // TickRow, TokenProfileMeta, Profile, ScoreResult, ScoreBreakdown, ZhuangRetail, AggResult
 richer-cli/src/
   wallet_profiles.rs     // build-wallet-profiles 编排：args/visitor/bucketOf/GlobalTickCache 适配/阶段1-5/输出协议
-richer-core/src/
-  wallet_category.rs?    // HIGH_FREQ_THRESHOLD=200（可选；由 Lead 裁 O-2）
 ```
 
-- 依赖：`richer-core::{jsnum (to_fixed/to_fixed_to_f64/round/log10/number_to_string/truthiness), js_date (parse_to_ms), js_value}`；`serde`、`indexmap`（Map 插入序）、`tracing`（日志/协议行，CLI 输出文本逐字）。`richer-analysis` 内部 `wallet` 不依赖 `tpa-gate` 主判定（tpa 主模块反向调用 wallet）。
-- JS 数值适配：所有 `Number(x.toFixed(n))` 走 `jsnum::to_fixed_to_f64`；`Math.round` 走 `jsnum::round`；`Math.log10` 走 `jsnum` 的 JS 兼容实现（若 `toFixed(3)` 边界有分歧，须以 Node 录制值逐例对拍）；`+` 字符串拼接/`||0` 等仅当 fixture 含异常类型时用 `JsValue` 适配层，正常 typed 路径用 `f64`（但必须在 Value 入口保留 JS 强制转换语义，不能对字符串静默 parse 成数而跳过 `.toFixed` 抛错——见 O-6）。
+- 依赖（已按 QA B2 修正为实际落盘接口）：
+  - `richer-core::jsnum::{to_fixed, to_fixed_to_f64, round, log10, number_to_string, truthy, JsValue}`；`richer-core::js::{js_is_truthy, js_number_parse, js_math_round, ...}`（Value/数值适配）。
+  - `richer-analysis::jstime::{date_ms_of, date_parse_value, date_parse_ms, to_iso_string}`（`rust/crates/richer-analysis/src/jstime.rs`；并行会话未跟踪产物，若尚未入库由 TPA 实现切片先落地）：`date_ms_of(&JsVal)` = `new Date(x).getTime()`，`date_parse_value(&JsVal)` / `date_parse_ms(&str)` = `Date.parse` ISO-8601 子集；当前实现入参为 `richer_strategy::JsVal`（`jsutil.rs` 共享）。核心新代码 Value 包装使用 `richer-core::jsnum::JsValue`；`+` 字符串拼接/`||0`/真值等值层可用 `richer_strategy::JsVal` + `richer_analysis::jsutil::{to_num, js_add, truthy, to_fixed_num}`。**全模块日期/Value 依赖仅限上述实际模块（不得臆造 core 侧 Date/Value 别名）**。
+  - `serde`、`indexmap`（Map 插入序）、`tracing`（日志/协议行，CLI 输出文本逐字）。`richer-analysis` 内部 `wallet` 不依赖 `tpa-gate` 主判定（tpa 主模块反向调用 wallet）。`richer-analysis/Cargo.toml` 已含 `richer-core`/`richer-strategy`/`serde`/`serde_json`/`indexmap`。
+- JS 数值适配：所有 `Number(x.toFixed(n))` 走 `jsnum::to_fixed_to_f64`；`Math.round` 走 `jsnum::round`；`Math.log10` 走 `jsnum` 的 JS 兼容实现（若 `toFixed(3)` 边界有分歧，须以 Node 录制值逐例对拍）；`+` 字符串拼接/`||0`/真值和异常类型经 Value 入口（`JsValue`/`JsVal` + `jsutil`）按 JS 语义逐位复刻；正常 typed 路径用 `f64`（但 Value 入口不得对字符串静默 parse 成数而跳过 `.toFixed is not a function`——见 §15 `DIV-M3-WALLET-002`）。
 - 字符串/键序：结构体用 serde 固定字段名（camelCase 键），`Profile`/`ScoreResult` 序列化键序按 §2.3/§5.11 固定（`Vec` 或 struct 字段序）；`buckets` 字段序 `total,dust,tiny,small,medium,big`。
 - 稳定排序：`slice::sort_by`（稳定）；`IndexMap` 保存 `byToken`/`ledger` 插入序。
-- 不可变常量：全部 `pub const`/`OnceLock`；`DEFAULT_PARAMS` 嵌套结构不暴露 `&mut`；`STRATEGIES` 仅 v1（未知策略返回 `Err` 文案 `[WalletScorer] unknown strategy: <name>`）。
+- 不可变常量：全部 `pub const`/`OnceLock`；`DEFAULT_PARAMS` 嵌套结构不暴露 `&mut`；`STRATEGIES` 仅 v1（未知策略返回 `Err` 文案 `[WalletScorer] unknown strategy: <name>`）；JS 可写导出对象标 `jsOnly`（§15 `DIV-M3-WALLET-004`）。
 - 纯函数签名建议：
-  - `pub fn build_profile_from_ticks(ticks: &[TickRow], token_profiles: &IndexMap<String, TokenProfileMeta>, opts: ProfileOpts) -> Profile`（Value 入口另供 `$jsNumber` 异常值；`TickRow.block_time` 先经 `js_date::to_epoch_ms`）。
-  - `pub fn merge_offline_profile(offline: &OfflineProfile, inc: &OfflineProfile) -> Result<MergedProfile, MergeError>`（纯返回，不改入参；哨兵错误文案逐字；冻结/字符串类型差异经 Value 层或 fixture 标 jsOnly/开放题 O-4）。
-  - `pub fn score_profile(profile: &ProfileInput, opts: &ScoreOpts) -> Result<ScoreResult, ScoreError>`
-  - `pub fn score_token_from_holders(profiles: &mut [ProfileInput], holding: &HoldingFactors, wallet_score: &WalletScoreCfg, params_override: Option<&ParamsOverride>, bad_human: Option<&HashSet<String>>) -> Result<TokenScoreSummary, ScoreError>`（显式传 bad_human，替代全局 Set；不依赖 Date）
+  - `pub fn build_profile_from_ticks(ticks: &[TickRow], token_profiles: &IndexMap<String, TokenProfileMeta>, opts: ProfileOpts) -> Profile`（Value 入口另供 `$jsNumber` 异常值；`TickRow.block_time` 经 `jstime::date_ms_of(&JsVal::Number(ms))` 或 `jstime::date_parse_value(&JsVal::String(iso))`，统一 `new Date(x).getTime()` 语义）。
+  - `pub fn merge_offline_profile(offline: &OfflineProfile, inc: &OfflineProfile) -> Result<MergedProfile, MergeError>`（**纯返回、不改入参**；哨兵错误文案逐字；返回值按 JS 语义；入参变异/冻结 TypeError 标 jsOnly → `DIV-M3-WALLET-001`；非数值字符串拼接经 Value 入口 `merge_offline_profile_value` 复刻 → `DIV-M3-WALLET-002`）。
+  - `pub fn score_profile(profile: &ProfileInput, opts: &ScoreOpts, bad_human: Option<&HashSet<String>>) -> Result<ScoreResult, ScoreError>`
+  - `pub fn score_token_from_holders(profiles: &mut [ProfileInput], holding: &HoldingFactors, wallet_score: &WalletScoreCfg, params_override: Option<&ParamsOverride>, bad_human: Option<&HashSet<String>>) -> Result<TokenScoreSummary, ScoreError>`（显式传 bad_human 快照，替代全局 Set；不依赖 Date；等价性见 §5.10.1）
   - `pub fn aggregate_token_score(...) -> AggResult`
   - `pub fn classify_holder_detail(p: &ProfileView, bad_human: Option<&HashSet<String>>) -> ClassifyDetail`
   - `pub fn compute_zhuang_retail(holders: &[ScoredHolder], bad_human: Option<&HashSet<String>>) -> ZhuangRetail`
   - `pub fn compute_low_level_bad_action(ticks: &[TickRow], tp: &TokenProfileLookup, cfg: &ObservableConfig) -> Option<ObservableAction>`
-  - `ProfileCache::{lookup, insert}` 纯函数（显式 `as_of`, `ttl_ms`, `cap=200000`）；`WalletTickBuffer::{from_ticks, ingest, trim(now_ms), query_window(since_ms, as_of_ms)}` 纯数据结构。
-  - DB/fs/clock 走 trait（`TickSource`, `TokenProfileSource`, `TokenProfileWriter`, `WalletProfileWriter`, `Clock`），由 `richer-cli`/`richer-engine`/M5 实现；`loadBadActionByHumanSet`/`maybeRefresh` 作为 trait 方法或 CLI 工具，不进入纯 scorer。
+  - `ProfileCache::{lookup, insert}` 纯函数（显式 `as_of`, `ttl_ms`；JS 硬编码 `>200000 clear` 无构造参数——Rust `cap` 默认 200000 仅测试可调、生产传常量，清表时机=批量未命中循环结束后/单 holder set 后）；`WalletTickBuffer::{from_ticks, ingest, trim(now_ms), query_window(since_ms, as_of_ms)}` 纯数据结构（`trim` 返回计数仅钱包索引）。
+  - DB/fs/clock 走 trait（`TickSource`, `TokenProfileSource`, `TokenProfileWriter`, `WalletProfileWriter`, `Clock`），由 `richer-cli`/`richer-engine`/M5 实现；`loadBadActionByHumanSet`/`maybeRefresh` 作为 trait 方法或 CLI 工具，不进入纯 scorer；`_computeWalletProfilesBatch` 的 `_getClient()` 无条件调用映射为 trait 无条件取 client 句柄（§6.6）。
 
 ### 12.2 切片建议（按依赖拓扑）
 
 | 切片 | 内容 | 产出/测试建议名 |
 |---|---|---|
-| **W1** `wallet::constants` + `wallet::profile_builder` | §3 全量（含 merge、amountBucket、minIgnoreNull、29 字段模型） | `wallet_profile_builder_basic`, `wallet_profile_builder_bad_action`, `wallet_profile_builder_merge`, `wallet_profile_builder_edges`, `wallet_profile_builder_fixture_parity` |
-| **W2** `wallet::observable` | §4 low-level/tiny/good + merge | `wallet_observable_actions_cases`, `wallet_observable_fixture_parity` |
-| **W3** `wallet::scorer` | §5.1-5.10（DEFAULT_PARAMS、曲线、scoreV1、fallback、全部 cap、return） | `wallet_scorer_defaults_and_curves`, `wallet_scorer_malicious_cap_table`, `wallet_scorer_incidental_exempt_boundaries`, `wallet_scorer_lowvol_tier2_lltl_ext`, `wallet_scorer_fallback_and_nan`, `wallet_scorer_fixture_parity` |
-| **W4** `wallet::classifier` + `wallet::aggregate` | §5.11-5.14（classify/dims/sniper/zhuang retail/lowFloat/aggregate/scoreTokenFromHolders） | `wallet_classifier_buckets_and_boundaries`, `wallet_zhuang_retail_cases`, `wallet_aggregate_low_float_and_creator_neutral`, `wallet_scorer_fixture_parity` |
-| **W5** `wallet::tpa_profile` | §6（normalize/pack/build wrapper/cache/TTL/索引缓冲/holding factors/gmgn stats；纯 + 小状态） | `wallet_tpa_profile_normalize_pack`, `wallet_tpa_profile_cache_ttl`, `wallet_tpa_tick_index_trim`, `wallet_tpa_profile_fixture_parity` |
-| **W6** `richer-cli::wallet_profiles` | §7 CLI 编排（args、64 桶、stages、输出协议、checkpoint/spill、trait 注入 DB/fs/clock） | `wallet_cli_bucket_hash_and_visitor`, `wallet_cli_pipeline_stage_contract`（用临时目录 + 内存 tick source，不触网）、`wallet_cli_output_protocol_matches_daily_parse` |
-| **W7**（集成，随 TPA spec A3） | `tpa_gate` 调 builder/scorer 全链对拍（真实 builder 产物，不 stub） | `tpa_gate_evaluate_with_real_wallet_profile` |
+| **W0** `richer-core::wallet_profile` | 共享常量 `HIGH_FREQ_THRESHOLD=200`（唯一落点；`richer-analysis`/TPA 单点引用） | `wallet_high_freq_threshold_exact`（=200 且全仓唯一源引用） |
+| **W1** `wallet::constants` + `wallet::profile_builder` | §3 全量（含 merge、amountBucket、minIgnoreNull、29 字段模型；含 Value 入口） | `wallet_profile_builder_basic`, `wallet_profile_builder_bad_action`, `wallet_profile_builder_merge`, `wallet_profile_builder_edges`, `wallet_profile_builder_fixture_parity` |
+| **W2** `wallet::observable` | §4 low-level/tiny/good + merge（Lead 裁定 A 全迁+休眠） | `wallet_observable_actions_cases`, `wallet_observable_fixture_parity` |
+| **W3** `wallet::scorer` | §5.1-5.10（DEFAULT_PARAMS、曲线、scoreV1、fallback、全部 cap、return、§5.10.1 注入等价） | `wallet_scorer_defaults_and_curves`, `wallet_scorer_malicious_cap_table`, `wallet_scorer_incidental_exempt_boundaries`, `wallet_scorer_lowvol_tier2_lltl_ext`, `wallet_scorer_fallback_and_nan`, `wallet_scorer_fixture_parity` |
+| **W4** `wallet::classifier` + `wallet::aggregate` | §5.11-5.14（classify/dims/sniper/zhuang retail/lowFloat/aggregate/scoreTokenFromHolders） | `wallet_classifier_buckets_and_boundaries`, `wallet_zhuang_retail_cases`, `wallet_aggregate_low_float_and_creator_neutral`, `wallet_classifier_aggregate_fixture_parity` |
+| **W5** `wallet::tpa_profile`（**仅增补**；helper/index/trim/align/DB/evaluate/缓存清表/O-3 复用 `tpa-sell/tpa-gate.json`） | §6 新增面：真实 builder 的 `_buildProfileFromTicks`（cachedOnly+align+largeTradeBnb）、`_computeWalletProfile`/`_fetchAndBuildProfile`（含 collectBreakdown wrapper 缓存 quirk）、`_computeWalletProfilesBatch`（无条件 `_getClient`/cache/回填/warm）、`_computeHolderMetrics`、`_computeWalletScores`；helper 等仅单测源码级断言，不重录 expect | `wallet_tpa_real_builder_wrapper_align`, `wallet_tpa_batch_cache_and_unconditional_client`, `wallet_tpa_batch_metrics`, `wallet_tpa_collect_breakdown_cache_quirk`, `wallet_tpa_batch_metrics_fixture_parity` |
+| **W6** `richer-cli::wallet_profiles` | §7 CLI 编排 + 数据面（args、64 桶、stages、输出协议、checkpoint/resume、retry 3 vs 6、dry-run、`GlobalTickCache` 状态机、临时目录+内存 tick source+固定 Clock，不触网/DB） | `wallet_cli_bucket_hash_and_wallet_key`, `wallet_cli_visitor_filters_nan_days_guard`, `wallet_cli_normalize_token_profile_row`, `wallet_cli_pipeline_stage_protocol`, `wallet_cli_spill_buckets_64`, `wallet_cli_checkpoint_resume_roundtrip`, `wallet_cli_retry_3_vs_6`, `wallet_cli_dryrun_arg_quirks`, `wallet_cli_tick_cache_state_machine` |
+| **W7**（集成，复用既有 `tpa-sell` 对拍） | `tpaGate` 真实 builder/scorer 全链：`eval_assess_c2`/`eval_live_buffer_c3`/`eval_fail_walletScore_null_O3`/`eval_cache_negative_delta_hit` 等既有 expectId（`tpaGate.alignStub` 为 stub builder，不冒充真值）；本 spec 新增 #11 `wallet-tpa-batch-metrics-001` 覆盖 batch/metrics 直接调用 | 既有 `tpa-sell/tpa-gate.json` expectIds（不新增重复 `tpa_gate_evaluate_with_real_wallet_profile`） |
 
 ---
 
@@ -1253,13 +1314,14 @@ richer-core/src/
 
 ### 13.1 Rust 单测（建议名，crate `richer-analysis` / `richer-cli`）
 
-- W1：`wallet_amount_bucket_boundaries`、`wallet_min_ignore_null_semantics`、`wallet_profile_builder_basic_hold_agg`、`wallet_profile_builder_bad_action_and_tier2`、`wallet_profile_builder_merge_sentinel_and_fields`、`wallet_profile_builder_compaction_invariant`、`wallet_profile_builder_nan_inf_negzero`、`wallet_profile_builder_fixture_parity`。
+- W0：`wallet_high_freq_threshold_exact`（`richer-core::wallet_profile::HIGH_FREQ_THRESHOLD == 200`；`richer-analysis` 与 TPA 画像引用同一常量，源码锁无重复字面量）。
+- W1：`wallet_amount_bucket_boundaries`、`wallet_min_ignore_null_semantics`、`wallet_profile_builder_basic_hold_agg`、`wallet_profile_builder_bad_action_and_tier2`、`wallet_profile_builder_merge_sentinel_and_fields`、`wallet_profile_builder_compaction_invariant`、`wallet_profile_builder_nan_inf_negzero`、`wallet_profile_builder_merge_pure_no_mutation`（DIV-001）、`wallet_profile_builder_value_coercions`（DIV-002）、`wallet_profile_builder_fixture_parity`。
 - W2：`wallet_low_level_bad_action_thresholds_and_quirks`、`wallet_tiny_level_aliases_low_level`、`wallet_good_action_and_merges`、`wallet_observable_fixture_parity`。
-- W3：`wallet_scorer_default_params_exact`、`wallet_scorer_volume_avg_curves`、`wallet_scorer_malicious_ceiling_full_table`、`wallet_scorer_two_sided_max_and_incidental_exempt`、`wallet_scorer_low_volume_cap`、`wallet_scorer_tier2_multipliers`、`wallet_scorer_lowlevel_tiny_lltl_ext_caps`、`wallet_scorer_human_cap_injected_set`、`wallet_scorer_fallback_branch`、`wallet_scorer_nan_inf_edges`、`wallet_scorer_fixture_parity`。
-- W4：`wallet_classify_holder_priority_and_boundaries`、`wallet_sniper_like_creator_exempt`、`wallet_zhuang_dims_and_bucket_total`、`wallet_compute_zhuang_retail_cases`、`wallet_compute_zhuang_retail_ratio_edges`、`wallet_apply_low_float_penalty`、`wallet_aggregate_token_score_top_all`、`wallet_score_token_from_holders_creator_neutral`。
-- W5：`wallet_normalize_token_profile_shapes`、`wallet_pack_profile_high_freq_zeroing`、`wallet_build_profile_from_ticks_cached_align`、`wallet_profile_cache_ttl_contract`、`wallet_set_wallet_ticks_index_and_trim`、`wallet_build_holding_factors_and_gmgn_share`、`wallet_tpa_profile_fixture_parity`。
-- W6：`wallet_bucket_of_hash_samples`、`wallet_spill_bucket_distribution_64`、`wallet_cli_visitor_filters_and_guard`、`wallet_cli_stage_output_protocol`、`wallet_cli_checkpoint_resume_roundtrip`（fs/clock 注入、零网络/DB）。
-- 每个 `*_fixture_parity` 读 `rust/fixtures/analysis/wallet-profile-scoring.json`（编码后标准 JSON；浮点容差 1e-9；`toFixed` 结果逐位）。
+- W3：`wallet_scorer_default_params_exact`、`wallet_scorer_volume_avg_curves`、`wallet_scorer_malicious_ceiling_full_table`、`wallet_scorer_two_sided_max_and_incidental_exempt`、`wallet_scorer_low_volume_cap`、`wallet_scorer_tier2_multipliers`、`wallet_scorer_lowlevel_tiny_lltl_ext_caps`、`wallet_scorer_human_cap_injected_snapshot`、`wallet_scorer_fallback_branch`、`wallet_scorer_nan_inf_edges`、`wallet_scorer_fixture_parity`。
+- W4：`wallet_classify_holder_priority_and_boundaries`、`wallet_sniper_like_creator_exempt`、`wallet_zhuang_dims_and_bucket_total`、`wallet_compute_zhuang_retail_cases`、`wallet_compute_zhuang_retail_ratio_edges`、`wallet_apply_low_float_penalty`、`wallet_aggregate_token_score_top_all`、`wallet_score_token_from_holders_creator_neutral`、`wallet_classifier_aggregate_fixture_parity`。
+- W5：`wallet_tpa_real_builder_wrapper_align`、`wallet_tpa_batch_cache_and_unconditional_client`、`wallet_tpa_batch_metrics`、`wallet_tpa_collect_breakdown_cache_quirk`、`wallet_tpa_batch_metrics_fixture_parity`；helper/pack/normalize/index/trim/DB/evaluate 断言复用 `tpa-sell/tpa-gate.json` expectIds（不重录）。
+- W6：`wallet_cli_bucket_hash_and_wallet_key`、`wallet_cli_visitor_filters_nan_days_guard`、`wallet_cli_normalize_token_profile_row`、`wallet_cli_pipeline_stage_protocol`、`wallet_cli_spill_buckets_64`、`wallet_cli_checkpoint_resume_roundtrip`、`wallet_cli_retry_3_vs_6`、`wallet_cli_dryrun_arg_quirks`、`wallet_cli_tick_cache_state_machine`（fs/clock 注入、临时目录、零网络/DB）。
+- 每个 `*_fixture_parity` 读 `rust/fixtures/analysis/wallet-profile-scoring.json`（编码后标准 JSON；浮点容差 1e-9；`toFixed` 结果逐位）；TPA 复用项读 `rust/fixtures/analysis/tpa-sell/tpa-gate.json`（权威）。
 
 ### 13.2 JS 侧对拍锚（改动后必须保持）
 
@@ -1267,40 +1329,69 @@ richer-core/src/
 node test/_test_wallet_profile_builder.cjs   # 103 passed / 0 failed（基线 2026-12-24）
 node test/_test_wallet_scorer.cjs            # 214 passed / 0 failed
 node test/_test_tpa_gate.cjs                 # 29 通过 / 0 失败
-node test/_test_daily_parse_summary.cjs      # 离线输出协议解析锚
+node test/_test_daily_parse_summary.cjs      # ALL PASS（26 检查）
 ```
 
 若未来改动 JS（本任务不改）：新增 ll/tl/good/merge quirk 断言前，先跑上述四文件并保留基线。
 
-### 13.3 dormant / 参数化对拍要求
+### 13.3 dormant / 参数化对拍要求与裁定落点
 
 - **`lltlExtended`**：默认 null 不执行；对拍须以 `scoreProfile(..., {params:{lltlExtended:{effThreshold,candThreshold,ceiling}}})` 录制「命中/未命中/被 ll 或 tl cap 守卫/ramp 守卫/partial 对象」多例（§5.7/Q4）。
-- **`DEFAULT_PARAMS` 覆盖**：至少录 `volFloor/volCeil/volMax`、`avgFloor/avgCeil/avgMax`、`badRatioRampStart/maliciousRampCeiling`、`tier2` 子对象（完整）、`tinyLevel` 子对象（完整）；**partial 子对象**须录 JS 抛错/恒 false 行为（或经 O-6 裁定）。
-- **`bad_action_by_human`**：Set 注入 `Some({0xAA})`、空 Set、`None`；地址大小写、sniper/creator、total≤0.5；不得依赖全局状态跨用例污染。
-- **三观察特性**：ll/tl 键 `'0.6'/'1'/'0.2'` 硬编码；须录 profile 含与不含这些字段、键名不匹配、坏 Exempt 补充与大户豁免；离线 `_packProfile` 后字段丢失导致 cap 休眠的对拍。
-- **高低频 `_packProfile`**：tokenCount=199/200 边界、buckets=null 后 classifyHolder 退化。
-- **`HIGH_FREQ_THRESHOLD`**：`200` 与 workflow 中引用一致；若下沉 `richer-core` 须单点引用（不得复制字面量）。
-- **停用/默认关**：无 narrative/gmgn API 依赖；TPA `gmgnFilter` disabled 时 `gmgnUserPct:null`、`gmgnExempt:false`；`badActionByHumanSet=null` 时 `loaded:false` fail-open。
+- **`DEFAULT_PARAMS` 覆盖**：至少录 `volFloor/volCeil/volMax`、`avgFloor/avgCeil/avgMax`、`badRatioRampStart/maliciousRampCeiling`、`tier2` 子对象（完整）、`tinyLevel` 子对象（完整）；**partial 子对象**按 JS 实录（tier2 partial 抛错、lowFloat partial 恒 false；`DIV-M3-WALLET-002`/Value 入口）。
+- **`bad_action_by_human`**：显式快照传 `Some({0xAA})`、`Some(∅)`、`None`；地址大小写、sniper/creator、total≤0.5；等价性按 §5.10.1；不得依赖跨用例全局状态污染。
+- **三观察特性**：**Lead 裁定 A 全量迁移 + 休眠**（§14.3）；ll/tl 键 `'0.6'/'1'/'0.2'` 硬编码；须录 profile 含与不含这些字段、键名不匹配、badExempt 补充与大户豁免；离线字段保留、实时 `_packProfile` 后字段丢弃导致 cap 休眠的对拍。
+- **高低频 `_packProfile`**：tokenCount=199/200 边界、`buckets=null` 后 classifyHolder 退化（复用 `tpa-sell` `helper_pack_profile_highfreq_199/200`）。
+- **`HIGH_FREQ_THRESHOLD`**：**已裁定单一落点 `richer-core::wallet_profile::HIGH_FREQ_THRESHOLD=200`**；`richer-analysis`/TPA 画像模块与 CLI 同源引用，不得复制字面量；`tpa-sell-gate.md` 引用面由 Lead/PM 同步。
+- **`walletScore:null`**：严格复刻 JS 抛错 → `evaluate` `{status:'fail'}` fail-open（§14.11；既有锚 `eval_fail_walletScore_null_O3`）。
+- **停用/默认关**：无 narrative/gmgn API 依赖；TPA `gmgnFilter` disabled 时 `gmgnUserPct:null`、`gmgnExempt:false`；`bad_human=None` 时 `loaded:false` fail-open。
+- **Divergence/jsOnly**：见 §15；所有列出的 divergence 必须有对应 `divergence.json` 条目或标 `jsOnly` 并在 fixture `jsOnly` 字段记录。
 
 ---
 
-## 14. OPEN-QUESTIONS / 风险
+## 14. 已裁定记录 / 残余风险（Lead 裁定 2026-12-24，见 QA 预审报告 §2-B1）
 
-1. **O-2 台账与归属**：`ledger.json` 无钱包画像/评分模块条目；`test-matrix.json` 两条 `wallet_profile_builder`/`wallet_scorer` 为 `pending-triage`。建议 Lead 新增 `richer-analysis` 模块条目（如 `analysis.wallet-profile-scoring`）并把两条测试与 `build-wallet-profiles.cjs` CLI 纳映射。本 spec 不修改 JSON。
-2. **`HIGH_FREQ_THRESHOLD=200` 落点**：现位于 `scripts/shared/wallet-category.js`（仅此一项有效），被 `tpa-gate.js` 消费；`fa`/`sniper-detector` 另有独立阈值（300/100），不得合并。建议 Lead 裁定放 `richer-core`（纯常量）还是 `richer-analysis::wallet`；若放 core 须同步 `tpa-sell-gate.md` 引用面。
-3. **三观察特性（ll/tl/good）迁移范围冲突**：`tpa-gate.js` L23-26 称「bad-action 三观察特性——全部不迁（git 历史可找回）」，但 `wallet-scorer.js` L643/L672 仍完整实现 ll/tl cap 且单测 214 含断言；`scripts/build-wallet-profiles.cjs` L318-320 仍产出三字段并写 `wallet_offline_profiles.profile`。本 spec 按「完整迁移纯函数与 scorer cap」记录契约；须用户/Lead 裁定：A) 全迁（含离线产物三字段，cap 保留）；B) 只迁离线产出、scorer 删 ll/tl cap（会改变 `scoreProfile` 对带 ll/tl 字段 profile 的输出）；C) 随观察特性一并退役（需同时定 `scoreV1` 删读字段、`_test_wallet_scorer` 第 9 段对策与 `build-wallet-profiles` 输出策略）。**不建议默认删，以免改变直接调用 scorer 的离线/分析路径**。
-4. **`mergeOfflineProfile` 入参变异与冻结抛错**：JS 在 L331 写 `o.tier2CrashBlockSellCount = 0`（污染入参；冻结对象抛 TypeError；字符串字段会拼接；缺 offline 字段输出 undefined）。现役 TPA 已不调用 merge，但离线/分析脚本可能仍用。Rust 建议纯返回不改入参；是否录制 JS 变异/冻结 TypeError 为 fixture 事件（`jsOnly`）或作为 divergence 登记，请 Lead 裁定（若严格逐位复刻，可保留「不修改输入」的纯函数并只对返回值对拍，变异行为标 `jsOnly`）。
-5. **`scoreV1` 数值逐位风险**：`Math.log10` + `toFixed(3)` 边界依赖 V8 数学库与精确 `toFixed`（`2.3375→"2.337"` 等）；`Number(x.toFixed(n))` 必须走 `richer-core::jsnum`。若 `jsnum` 的 `Math.log10` 末位差异跨过 `toFixed` 边界，`vol/avg` 分档与总分会出现 0.001 差——须以 fixture 全表与差分 fuzz（含边界邻域）验证；不要用 Rust `f64::log10` 裸算。
-6. **NaN/Infinity/类型强制畸形输入**：JS 存在多处静默/怪异行为（`amountBucket(NaN)='big'`、`_maliciousCeiling(NaN)=0.24`、`_interpLinear(NaN)=末锚`、Tier2 NaN→0.30/0.55、字符串 `totalBnb` 在 `volumeScore` 后 `.toFixed` 抛错、`fallbackScore:'3'` 抛错、`mergeOfflineProfile` 字符串拼接、`minIgnoreNull` 首 NaN 粘滞、`firstSeenMs`/hold 的 NaN）。按纪律本 spec 记录为现状；请 Lead 确认 Rust 是逐位复刻这些畸形行为（fixture 用 `$jsNumber`/`$jsThrow`）还是在 Value 边界 fail-fast 并登记 divergence（若 fail-fast 会改变异常输入下的返回）。
-7. **`_badActionByHumanSet` 全局态与 DB 加载**：现为模块单例 + `Date.now` TTL + `loadBadActionByHumanSet(supabase)`；`classifyHolderDetail` 与 `scoreV1` 都读它。Rust 纯函数应显式传 `Option<&HashSet<String>>`（或状态对象），`load/maybeRefresh` 留作 trait/CLI；`BacktestEngine` 不刷新（启动快照可复现）。请确认是否保留 `loadBadActionByHumanSet`（当前生产无调用方、无 tags 数据）或仅留注入接口。另注意 `classifyHolder` 单测/TPA 默认 `null` 路径。
-8. **时间解析与 `block_time` 契约**：本模块用 `new Date(x).getTime()` / `Date.parse`；数字 ms、ISO 串、`null→0`、`undefined/非法串→NaN` 是核心边界（T266 事故）。Rust 需共享 `js_date` helper；是否需完整 ECMAScript Date 文法（时区/无时区格式/Date.parse 扩展）请确认——fixture 可按生产真实形状（ISO `...Z` 与数字 ms）锁定，异常串标 `NaN`。
-9. **`_packProfile` 丢弃 ll/tl/good/effectiveTokenCount**：实时 TPA 路径 ll/tl cap 恒休眠；`effectiveTokenCount` 在 builder 计算但不进 TPA profile（注释「暂未启用」）。若未来实时路径要启用 ll/tl 或 effectiveTokenCount，须改 `_packProfile` 与测试；本 spec 按现状锁定并提示。
-10. **`_computeWalletProfilesBatch` 缓存 key 无 token/asOf 维度**：缓存 profile 含 `badAction`（as-of 24h 布尔）与 14d 窗口统计，同一地址在 10min 内跨 token/跨 asOf 复用；`asOfTime - cached.ts < ttl` 对负差（时钟回拨）也命中；cache 超 200000 整表清空（含刚写项）。Rust 是否逐位复刻该缓存语义（含负差命中/清空时机）并在与 TPA 对拍时暴露？本 spec 按现状契约记录；请 Lead 确认不“优化”为逐条 LRU 或无 asOf 约束。
-11. **`walletScore:null`（O-3，来自 tpa-sell-gate）**：`mergeConfig` 置 `walletScore:null` 但 `_computeWalletScores` 传入 `scoreTokenFromHolders(..., null, ...)` → 读 `walletScore.strategy` 抛错 → `evaluate` 返回 `status:'fail'` fail-open。Rust 建议二选一并由用户裁定：逐位复刻抛错→fail-open（fixture 锁），或修正为 `walletScore:null` 跳过评分（需登记 `divergence.json` + 双 fixture）。本 spec 的 scorer 契约按 JS（`walletScore=null` 抛 TypeError）。
-12. **`mergeLowLevelBadAction` 双侧键不对称**：`buy` 项多 `crash`、`sell` 项多 `early`（共用 mergeSide）；`goodAction` merge 固定 4 键。是否按 JS 保留（推荐现状）还是修正数据结构？若修正会改变离线合并产物 JSONB 形状。
-13. **low-level/tiny 阈值与 T266 基线**：`DEFAULT_CONFIG` 仍 0.6/1.0 与 0.2/0.2，而 T266 将基线降到 0.1/0.02 + 窗 60s → ll/tl 成为基线的子集、在 `badExempt` 稀少的现行业务下事实休眠（源码注释已确认）。源码注释仍称「age∈[0,3s)」但实际用 `BAD_BUY_EARLY_MS=60000`。不自行改阈值；仅提示文档/注释陈旧。
-14. **离线 CLI 输出协议与 `data_through`**：`build-wallet-profiles.cjs` 的 `[阶段1]/[阶段3]/[阶段4]/=== 完成 ===` 文本被 `scripts/daily-model-update/lib/parse.js` 正则锚定；`data_through = max(new Date(block_time).getTime())` 初值 0（非法时间 → 1970-01-01）；`computed_at/updated_at` 墙钟。Rust CLI 需逐字保留协议行或同步 parse/测试；clock 必须注入。
-15. **`sniper-detector` 与离线表依赖**：Gate0 将 legacy preBuy 列为不迁，但 `wallet_offline_profiles` 表与离线脚本保留；`sniper-detector.js` 的 `isSniperProfile`（阈值 100/300s）与 `wallet-scorer._isSniperLike`（300）语义不同，不可混用。请确认 M3 仅迁 CLI 产出格式 + 纯函数（`wallet-scorer._isSniperLike`），不迁 `sniper-detector`。
-16. **`maxPrice` / `firstBt/lastBt` 死字段**：builder 内部计算 `e.maxPrice`/`e.firstBt`/`e.lastBt` 但不输出；Rust 可省略计算或保留（不影响输出）；对拍只看 29 键。
-17. **`amountBucket` / `mergeOfflineProfile` 畸形输入与 `undefined` 键**：fixture 比较器需明确「输出对象含 `undefined` 值键」在 JSON 编码时是省略还是 `$jsUndefined`；建议按 JS `JSON.stringify` 录制（省略）并在 expected 中对照 Rust `skip_serializing_if = Option::is_none`（但缺失键 vs 显式 null 语义不同——`null` 必须保留）。
-18. **`scoreTokenFromHolders` 就地改写 profile 与 fallback 计数**：`p.scoreFallback = r.fallback` 会把输入 profile 的 `scoreFallback` 规范化为布尔（truthy 非布尔如 `'yes'` 会被覆盖为 `true`；正常 profile 写回 `false`）；creator 抬高可能使 `score < 1.5` 的 fallback 分变 1.5 但仍计 fallbackCount。Rust 需保持写回行为（若返回新对象则 API 形状不同）及计数顺序。
+> 原 OPEN-QUESTION 已全部落裁；下列「已裁定」为最终验收口径。裁定来源：Lead 先行裁定（2026-12-24，`gates/qa-m3-spec-review-wallet-profile-scoring.md` B1 引述）。本 spec 不修改 JS/其它 docs/JSON；台账与 `divergence.json` 由 Lead/PM 后补。
+
+1. **O-2 台账与归属（流程项，不阻塞实现）**：`ledger.json` 无钱包画像/评分模块条目；`test-matrix.json` 两条 `wallet_profile_builder`/`wallet_scorer` 为 `pending-triage`。**Lead/PM 后补**新增 `richer-analysis` 模块条目（建议 `analysis.wallet-profile-scoring`）并映射两条测试 + CLI；不阻塞 rust-dev 开工与 fixture 录制。
+2. **`HIGH_FREQ_THRESHOLD=200` 落点（已裁定）**：单一落点 **`richer-core::wallet_profile::HIGH_FREQ_THRESHOLD`**（`pub const HIGH_FREQ_THRESHOLD: usize = 200`，新增 `richer-core/src/wallet_profile.rs` 并由 `lib.rs` 导出）；`richer-analysis::wallet` 与 TPA 画像模块单点引用（`use richer_core::wallet_profile::HIGH_FREQ_THRESHOLD`），**禁止复制字面量**。JS 现源 `scripts/shared/wallet-category.js`；`tpa-sell-gate.md` 引用面由 Lead/PM 同步。`fa`/`sniper-detector` 的独立阈值（300/100）与此无关，不合并。
+3. **三观察特性（ll/tl/good）迁移（已裁定 A）**：**A) 全量迁移 + 休眠**——`low-level-bad-action.js`/`tiny-level-bad-action.js`/`good-action.js` 纯函数与 merge 全迁；`wallet-scorer` 的 ll/tl cap（含 `lltlExtended`）全迁；离线 CLI 产出 `profile.lowLevelBadAction/tinyLevelBadAction/goodAction` 字段全保留；**实时 `_packProfile` 仍按 JS 丢弃这些字段** → TPA 实时路径 ll/tl cap 恒休眠（不删不启用）。`tpa-gate.js` 顶注「三观察特性不迁」仅指旧 TPA 离线/实时读取路径；与 scorer/CLI 产出不冲突。
+4. **`mergeOfflineProfile` 纯函数保留（已裁定）**：Rust 纯函数**不改入参**；返回值按 JS 语义逐位复刻（哨兵 throw 文案、13 标量累加、offline 独占字段、minIgnoreNull、badAction OR、比率重算、缺字段 undefined 省略）。JS L331 的入参变异（`o.tier2CrashBlockSellCount=0`）、冻结/truthy 原始值 offline 的 TypeError 为 JS-only 可观测副作用 → 标 `jsOnly` 登记 `DIV-M3-WALLET-001`；字符串 `+` 拼接/字典序比较在 Value 入口复刻（typed `f64` 入口不接受非数）→ `DIV-M3-WALLET-002`。对应 fixture #3 分档录制。
+5. **数值逐位（验收要求，非开放项）**：所有 `Number(x.toFixed(n))` 走 `richer-core::jsnum::{to_fixed, to_fixed_to_f64}`；`Math.round` 走 `jsnum::round`；`Math.log10` 走 `jsnum` JS 兼容实现（不得裸用 `f64::log10`）。`2.3375.toFixed(3)="2.337"` 与 `4.25*0.55=2.3375000000000004 → "2.338"` 等边界须以 fixture 全表 + 边界邻域差分锁死；W3/W4 验收含该差分。
+6. **NaN/Infinity/-0/类型强制（已裁定：逐位复刻 + divergence 标出）**：JS 数值畸形行为（`amountBucket(NaN)='big'`、`_maliciousCeiling(NaN)=0.24`、`_interpLinear(NaN)=末锚`、Tier2 NaN→0.30/0.55、`tl` NaN 字段经 `||0`→0、`badBuy/early=Infinity` → effBadRatio NaN → cap 0.24/ramp/sell、`firstSeenMs`/hold 的 NaN 粘滞、`minIgnoreNull` 首 NaN 粘滞、`-0` 归一）在 f64 typed 路径逐位复刻（`DIV-M3-WALLET-008` bit-exact）。异常类型（字符串 `totalBnb` 在 `volumeScore` 后 `.toFixed` 抛错、`fallbackScore:'3'` 抛错、`mergeOfflineProfile` 字符串拼接/`minIgnoreNull` 字符串、`.toFixed is not a function`）**不做 typed fail-fast**：Value 入口（`JsValue`/`JsVal` + `jsutil`）按 JS 动态类型逐位复刻（`$jsThrow` 精确文案）；typed 入口只收数值 → 登记 `DIV-M3-WALLET-002`（Value-layer jsOnly）。
+7. **`bad_action_by_human` 显式注入（已裁定）**：Rust 无模块级全局 Set；每次评估传同一不可变快照 `Option<&HashSet<String>>`，`Some(∅)`≡空 Set（`loaded:true`）、`None`≡null（`loaded:false` fail-open）、地址精确大小写、sniper/creator 规则不变、TTL/DB 加载留适配层（Clock 注入、不默认加载）；生产现网无调用方/无 tags 数据 → 默认 `None` 与 JS `null` 逐位等价（完整论证 §5.10.1）。无 divergence。
+8. **时间解析（已裁定 O-8）**：统一引用实际落盘的 `richer-analysis::jstime::{date_ms_of, date_parse_value, date_parse_ms, to_iso_string}`（并行未跟踪；若未提交由 TPA 实现切片先落地；日期只经 `jstime::*`、Value 核心用 `richer-core::jsnum::JsValue`，`jstime` 现签名用 `richer_strategy::JsVal`；不得臆造 core 侧 Date/Value 别名）。支持集 = observed JS 用法：ISO-8601 `...Z`/`±hh:mm`/无时区 UTC、数字 ms（TimeClip 向零截断）、`null→0`、`bool→0/1`、`undefined→NaN`、非法串/纯数字串→NaN；V8 legacy 非 ISO 文法不支持 → `DIV-M3-WALLET-003`。fixture 覆盖全支持集 + 非法串（`$jsNumber:"NaN"`）。
+9. **`_packProfile` 丢弃 ll/tl/good/`effectiveTokenCount`（已裁定 A，照 JS）**：实时 TPA profile 只含 30 键；ll/tl/good 字段不打包（故 cap 休眠）；`effectiveTokenCount` 由 builder 产出但不进 TPA profile（注释「暂未启用」）。行为 bit-exact；不得为「修好休眠」改 `_packProfile` 或 `_test_wallet_scorer` 第 9 段。
+10. **画像缓存语义（已裁定逐位复刻，不做优化）**：`_walletProfileCache` key 仅 address；`asOfTime - cached.ts < ttl`（负差命中、ttl=0 恒 miss）；`>200000` 硬编码整表清空（含刚写项；对拍用预填桩而非小 cap 注入）；`_computeWalletProfilesBatch` 顶部无条件调 `_getClient()`（缓存全命中仍调、不触 `.from`；零 DB 桩为 `_getClient=()=>throwingClient`）；`_computeWalletProfile(collectBreakdown)` 的 wrapper 缓存 quirk bit-exact 保留（`DIV-M3-WALLET-005`；unconditional client 行 `DIV-M3-WALLET-006`）。不得改为 LRU/按 asOf 分桶/lazy client。
+11. **`walletScore:null`（O-3，已裁定严格复刻 JS）**：`mergeConfig` → `walletScore:null`；`evaluate` 调 `scoreTokenFromHolders(..., null, ...)` → 抛 `Cannot read properties of null (reading 'strategy')` → 外层 catch 返回 `{status:'fail', reason, lines, durationMs}` fail-open。**不修 JS、不实现「跳过评分」**；既有 fixture 锚 `rust/fixtures/analysis/tpa-sell/tpa-gate.json` 的 `eval_fail_walletScore_null_O3`。Rust `scoreTokenFromHolders` 对 `wallet_score` 缺失签名用 `Option` 时会抛同文案错误。
+12. **`mergeLowLevelBadAction` 双侧键不对称 / `mergeGoodAction`（已裁定照 JS）**：`buy` 项含 `crash:0`、`sell` 项含 `early:0`；单侧缺失返回原值（Rust 返回等价内容；引用同一性为 jsOnly）；`mergeGoodAction` 固定 4 键。全部 bit-exact（`DIV-M3-WALLET-007` 无 divergence，仅引用同一性 jsOnly）。
+13. **low-level/tiny 阈值与 T266 基线（不改代码）**：`DEFAULT_CONFIG` 仍 0.6/1.0 与 0.2/0.2，事实为 T266 基线（0.1/0.02、60s）子集并在 `badExempt` 稀少的现行业务下休眠；源码注释「age∈[0,3s)」陈旧但行为用 `BAD_BUY_EARLY_MS=60000`。按现状迁移，仅登记文档提示。
+14. **离线 CLI / `data_through` / `GlobalTickCache`（已裁定逐位复刻 + Clock 注入）**：输出协议行（阶段1/阶段3/阶段4/完成）逐字保留，`parse.js` 与 `_test_daily_parse_summary.cjs`（ALL PASS 26 检查）为锚；`data_through` = 阶段2消费 ticks max bt（初值 0、负时间不更新、非法→`"1970-01-01T00:00:00.000Z"`）；`computed_at`/`updated_at` 用注入 Clock；`upsertProfiles` 重试 **3 次（1s/2s）**、`fetchTokenProfiles` 默认 **6 次**；`GlobalTickCache` 全分支按 §7.3（MISS 六触发集、读损坏删 cache+throw、`dbMaxId` 失败保守 `_streamOnly`、STALE 两段失败不对称、两处 `_fullFetch` 漏传 `columnsTag`→下次重拉、`onPageGap` 节律、`savedAt` 墙钟注入）；CLI 边缘（`makeVisitor` NaN 过窗、spill undefined→null、`--dry-run false` 关闭）照 JS 保留 → `DIV-M3-WALLET-009`/`DIV-M3-WALLET-010`。CLI oracle 方式见 §11。
+15. **`sniper-detector` 与离线表依赖（已裁定）**：Gate0 legacy preBuy 不迁；M3 仅迁 CLI 产出格式（`wallet_offline_profiles.profile` 29 键 + 三观察字段）与纯函数（含 `wallet-scorer._isSniperLike` 300）；`sniper-detector.js` 的 `isSniperProfile`（100/300s）不迁、不改，保留表兼容供未来启用。
+16. **`maxPrice` / `firstBt/lastBt` 死字段**：内部计算但不输出；Rust 可省略计算（输出 29 键不受影响）；对拍只看输出。
+17. **`undefined` 键 vs 显式 null（已裁定按 JS JSON 录制）**：`mergeOfflineProfile` 缺字段输出 `undefined` → JS `JSON.stringify` 省略键；fixture expected 按录制结果省略（Rust `skip_serializing_if = Option::is_none`），但显式 `null` 必须保留（`medianHoldSeconds`/`firstSeenMs`/`tier2Ratio` 等）；`$jsUndefined` 仅用于 JSON 数组/非对象位置编码。缺失≠null。
+18. **`scoreTokenFromHolders` 就地写回与 fallback 计数（已裁定照 JS）**：就地写 `score/scoreBreakdown/scoreApprox/scoreFallback`；`scoreFallback` 规范化为布尔；creator 抬高 `r.score<1.5→1.5`（含 fallback 分，`fallbackCount` 仍计）；`sampleApproxCount`/`fallbackCount` 按 r 值计；`holderCount` 为输入长度。Rust 用 `&mut [ProfileInput]` 或返回新对象并在 API 注释标明等价写回，计数顺序不变。
+19. **残余风险（实施期）**：① `richer-analysis::jstime`/`jsutil` 当前为并行未跟踪文件，W0/W1 开工前须确认纳入提交（`lib.rs` 已挂 `pub mod`）；② `rich-core::jsnum` 的 `log10`/`toFixed` 边界须由 W3/W4 差分锁定；③ `tpa-sell` 对拍资产（`tpa-gate.json`/harness）未冻结提交前录制新 fixture 有 sha 漂移风险（红线 15）；④ CLI 子进程沙箱录制（fake fs/DB/Clock）需开发量，需按 §11 的提取+沙箱双档实现；⑤ §15 divergence 条目需 Lead/PM 写入 `divergence.json`；⑥ `ledger.json`/`test-matrix.json` 后补（§14.1）。
+
+---
+
+## 15. Divergence / jsOnly 登记表（`DIV-M3-WALLET-*`）
+
+> Lead 裁定（2026-12-24）：默认逐位复刻 JS；无法逐位复刻或 JS-only 可观测项在此登记。`divergence.json` 条目由 Lead/PM 落盘；本 spec 不修改 JSON。`jsOnly` 项须在 fixture 的 `jsOnly` 或以注释标记，不作为 Rust 行为断言。
+
+| ID | 位置 | JS 行为（quirk） | Rust 处置 / 是否 divergence | 对拍要求 |
+|---|---|---|---|---|
+| `DIV-M3-WALLET-001` | `mergeOfflineProfile` L331 | 修改入参 `o.tier2CrashBlockSellCount=0`；冻结/truthy 原始值 offline 在 strict 模式抛 TypeError | **登记 divergence**：Rust 纯返回不改入参；冻结/原始值抛错不复刻（`jsOnly`）；返回值语义不变 | fixture #3 分档：返回值 parity（typed）；变异/冻结/原始值 TypeError 标 `jsOnly` |
+| `DIV-M3-WALLET-002` | builder/scorer/observable 的异常类型强制 | 字符串字段 `+` 拼接（`'2'+'3'='23'`）、`minIgnoreNull` 字符串字典序、`totalBnb:'80'`→`totalBnb.toFixed is not a function`、`fallbackScore:'3'` 抛错、`computeZhuangRetailRatio` 字符串 `'5'+'5'='55'` | **登记 divergence**：typed 入口只收数值；Value 入口（`JsValue`/`JsVal` + `jsutil::js_add`/`jsnum`）逐位复刻 JS 动态类型与 `$jsThrow` 文案；typed 层不接受非数 | fixture #3/#7/#12 的 Value 用例录 `$jsThrow`/字符串结果；typed parity 跳过非数 |
+| `DIV-M3-WALLET-003` | `Date.parse`/`new Date(x).getTime()`（`_normalizeTokenProfile`/CLI/TimeClip） | V8 支持 `"Mon, 01 Jan 2026..."` 等 legacy 非 ISO 文法、`Date.parse(number)` 年份解析等（本模块不可达形状） | **登记 divergence**：仅实现 observed 支持集（ISO-8601 `Z`/`±hh:mm`/无 TZ=UTC、数字 ms TimeClip、null→0、bool→0/1、undefined→NaN、非法/纯数字串→NaN）；legacy 文法不支持 | Q5 Date 行 + fixture #4/#12 录全支持集；legacy 样例标 divergence 不要求一致 |
+| `DIV-M3-WALLET-004` | `DEFAULT_PARAMS`/类别数组/`STRATEGIES` | 导出对象未冻结、可被外部改写 | **jsOnly（无行为 divergence）**：Rust 用不可变常量/静态表；生产代码不修改导出对象 | fixture #7 `jsOnly:{frozen:false}`；断言常量值不变 |
+| `DIV-M3-WALLET-005` | `_computeWalletProfile(collectBreakdown)` | `_fetchAndBuildProfile` 返回 `{profile,breakdown}` wrapper 被原样存入 `_walletProfileCache`；后续命中返回 `{...wrapper,address}` | **bit-exact 复刻（无 divergence）**：缓存条目用枚举/`JsValue` 形态保留 wrapper；当前无生产调用方 | fixture #11 `wallet-tpa-batch-metrics-001` 锁两次调用结果 |
+| `DIV-M3-WALLET-006` | `_computeWalletProfilesBatch` L1085 | 第一行无条件 `this._getClient()`（缓存全命中仍调用；不触 `.from`） | **bit-exact（无 divergence）**：trait 提供无条件 `get_client()`；零 DB 桩为返回 throwing client，不是 getter 抛错 | fixture #11 + 既有 `tpa-sell` `tpaGate.service` 零 DB 约定；测 getter 抛错时全命中亦失败 |
+| `DIV-M3-WALLET-007` | `mergeLowLevelBadAction` | 双侧键不对称（buy 带 `crash`、sell 带 `early`）；单侧缺失返回原引用 | **bit-exact 值等价（无 divergence）**；引用同一性标 `jsOnly` | fixture #6 锁完整对象值；单侧用例只比内容 |
+| `DIV-M3-WALLET-008` | builder/scorer/observable 数值 | NaN/Infinity/-0 传播与兜底（`amountBucket(NaN)='big'`、`_maliciousCeiling(NaN)=0.24`、`_interpLinear(NaN)=末锚`、Tier2 NaN→0.30/0.55、`tl` NaN 字段 `||0`→0、`Inf/Inf`→Math NaN、`firstSeenMs`/hold NaN、`-0||0`→+0） | **bit-exact（无 divergence）**：f64 运算与分支逐字复刻；fixture 用 `$jsNumber` 编码非有限/-0 | Q5 全表 + fixture #12；Rust 单测逐值 `Object.is`/1e-9 |
+| `DIV-M3-WALLET-009` | CLI `GlobalTickCache` / `makeVisitor` / spill / `arg()` | 两处 `_fullFetch` 漏传 `columnsTag`（meta null→下次漂移重拉）；`makeVisitor` NaN 时间过 `--days`；spill JSON 把 undefined→null；`maxBt` 初值 0/负时间不更新；`--dry-run false` 关闭 | **bit-exact 复刻（无 divergence）**：CLI 逐分支保留 quirk；Rust CLI 按 §7.3 实现 | fixture #13-#19 全量锁 |
+| `DIV-M3-WALLET-010` | 墙钟面 | `computed_at/updated_at`、`meta.savedAt`、各段耗时日志、`prewarmTokenProfiles.ms`、`queryWithRetry` sleep 退避、`trimWalletTicksBuffer` 缺省 `nowMs`、`evaluate` 缺省 `asOf`/`durationMs`、`setBadActionByHumanSet`/`maybeRefresh` TTL | **Clock 显式注入（无行为 divergence；墙钟值本身不入 parity）**：测试传固定 `Clock(now_ms)`，纯函数不取钟；sleep 用可注入 sleeper/测试桩 | fixture #15/#17/#19 固定 Clock；断言时间戳由注入时钟决定 |
+| `DIV-M3-WALLET-011` | `_badActionByHumanSet` 全局单例 | 模块级可变 Set + `Date.now` TTL + DB `loadBadActionByHumanSet` | **显式快照注入（无 divergence）**：`Option<&HashSet<String>>` 同链共享，等价性 §5.10.1；加载/TTL 留适配层 | fixture #8/#9/#10 显式 `None`/`Some(∅)`/`Some({0xAA})`；对比 `loaded` 与命中 |
+| `DIV-M3-WALLET-012` | `walletScore:null`（O-3） | `scoreTokenFromHolders(..., null, ...)` 抛 `Cannot read properties of null (reading 'strategy')` → TPA `{status:'fail'}` fail-open | **严格复刻（无 divergence）**：不实现跳过评分；Rust 返回同文案错误 | 既有 `tpa-sell/tpa-gate.json` `eval_fail_walletScore_null_O3`；scorer 单测 `walletScore=null` 抛错 |
+| `DIV-M3-WALLET-013` | 实时 `_packProfile` 丢弃 ll/tl/good | 实时 TPA profile 不含三观察字段 → ll/tl cap 休眠；离线 JSONB 含三字段 | **bit-exact 照 JS（无 divergence）**：Lead 裁定 A 全迁 + 休眠 | fixture #11 `_packProfile` 30 键不含三字段；CLI fixture #15 含三字段 |
+
+- 上表 `DIV-M3-WALLET-001/002/003` 三项需写入 `divergence.json`（由 Lead/PM 操作）；其余为 bit-exact 或 jsOnly/Clock 注入项，无需 divergence 条目。任何后续新增 quirk 必须在此表追加编号并在 fixture 标注。
