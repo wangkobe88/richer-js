@@ -64,9 +64,9 @@ fn view_to_json(v: &BurstCooldownView) -> Value {
     serde_json::to_value(v).expect("serialize BurstCooldownView")
 }
 
-fn verdict_to_json(v: Option<BurstCooldownVerdict>) -> Value {
+fn verdict_to_json(v: Option<BurstCooldownVerdictValue>) -> Value {
     match v {
-        Some(v) => serde_json::to_value(v).expect("serialize verdict"),
+        Some(v) => v.to_json_value(),
         None => Value::Null,
     }
 }
@@ -890,4 +890,254 @@ fn mm_regex_diff_fuzz_vs_js() {
             "loss matcher fuzz mismatch at #{i}: text={text:?} js={exp_loss} rust={got_loss}"
         );
     }
+}
+
+
+#[test]
+fn n2_swings_nonfinite_output_encoding() {
+    // QA N2: non-finite amplPct/price must remain `$jsNumber` markers (not
+    // serde_json null). Expected JSON recorded with Node v23.4.0 +
+    // `core-fixture-codec.cjs` encode(actual JS detectSwings output).
+    let cases: Vec<(Value, Value)> = vec![
+        (
+            json!([
+                {"dt": 1, "priceBnb": 100},
+                {"dt": 2, "priceBnb": 120},
+                {"dt": 3, "priceBnb": 114},
+                {"dt": 4, "priceBnb": 0},
+                {"dt": 5, "priceBnb": 50}
+            ]),
+            json!({
+                "points": [
+                    {"dt": 2, "price": 120, "kind": "high"},
+                    {"dt": 4, "price": 0, "kind": "low"}
+                ],
+                "legs": [
+                    {"fromDt": 2, "toDt": 4, "amplPct": -100},
+                    {"fromDt": 4, "toDt": 5, "amplPct": {"$jsNumber": "Infinity"}}
+                ],
+                "lastDir": 1,
+                "ext": {"dt": 5, "priceBnb": 50}
+            }),
+        ),
+        (
+            json!([
+                {"dt": 1, "priceBnb": 0},
+                {"dt": 2, "priceBnb": -1},
+                {"dt": 3, "priceBnb": -0.5}
+            ]),
+            json!({
+                "points": [{"dt": 1, "price": 0, "kind": "high"}],
+                "legs": [
+                    {"fromDt": 1, "toDt": 3, "amplPct": {"$jsNumber": "-Infinity"}}
+                ],
+                "lastDir": -1,
+                "ext": {"dt": 3, "priceBnb": -0.5}
+            }),
+        ),
+        (
+            json!([
+                {"dt": 1, "priceBnb": {"$jsNumber": "Infinity"}},
+                {"dt": 2, "priceBnb": -1},
+                {"dt": 3, "priceBnb": 0},
+                {"dt": 4, "priceBnb": {"$jsNumber": "-Infinity"}, "tag": "extra"}
+            ]),
+            json!({
+                "points": [
+                    {"dt": 1, "price": {"$jsNumber": "Infinity"}, "kind": "high"}
+                ],
+                "legs": [
+                    {"fromDt": 1, "toDt": 4, "amplPct": {"$jsNumber": "NaN"}}
+                ],
+                "lastDir": -1,
+                "ext": {"dt": 4, "priceBnb": {"$jsNumber": "-Infinity"}, "tag": "extra"}
+            }),
+        ),
+    ];
+    for (i, (rel_json, expected)) in cases.iter().enumerate() {
+        let rel = decode_js_value(rel_json);
+        let actual = detect_swings_bp_value(&rel, 5.0).expect("bp adapter ok");
+        let diffs = compare_json(expected, &actual, &CompareOptions::default());
+        assert!(
+            diffs.is_empty(),
+            "swings nonfinite case #{i} diff: {:?} expected={expected} actual={actual}",
+            diffs
+        );
+    }
+
+    // FA adapter: same sequence, normalized ext and markers preserved.
+    let arr = decode_js_value(&json!([
+        {"ts": 1, "price": 100, "tag": "a"},
+        {"ts": 2, "price": 120, "tag": "b"},
+        {"ts": 3, "price": 114, "tag": "c"},
+        {"ts": 4, "price": 0, "tag": "d"},
+        {"ts": 5, "price": 50, "tag": "e"}
+    ]));
+    let fa_actual = detect_swings_fa_value(&arr, 5.0);
+    let fa_expected = json!({
+        "points": [
+            {"dt": 2, "price": 120, "kind": "high"},
+            {"dt": 4, "price": 0, "kind": "low"}
+        ],
+        "legs": [
+            {"fromDt": 2, "toDt": 4, "amplPct": -100},
+            {"fromDt": 4, "toDt": 5, "amplPct": {"$jsNumber": "Infinity"}}
+        ],
+        "lastDir": 1,
+        "ext": {"dt": 5, "priceBnb": 50}
+    });
+    let diffs = compare_json(&fa_expected, &fa_actual, &CompareOptions::default());
+    assert!(diffs.is_empty(), "FA nonfinite diff: {:?} actual={fa_actual}", diffs);
+}
+
+#[test]
+fn n2_burst_partial_view_js_semantics() {
+    // QA N2: partial / NaN views follow JS exactly. Expected JSON recorded
+    // with Node v23.4.0 + `core-fixture-codec.cjs` encode(actual JS
+    // evaluateBurstCooldown output) on BURST_COOLDOWN_DEFAULTS.
+    let defaults = decode_js_value(&serde_json::to_value(BURST_COOLDOWN_DEFAULTS).unwrap());
+    let t0 = 1_700_000_000_000.0_f64;
+    let cases: Vec<(Value, f64, Value)> = vec![
+        (
+            json!({"crewSize": 7, "w1Bnb": 0.05, "w2Bnb": 0, "w2SoFarBnb": 0, "lastAbs1Ms": null, "lastAbs2Ms": null}),
+            t0 + 15_000.0,
+            json!({
+                "action": "sell", "batch": "w1",
+                "reason": "burst 承接冷盘·批1(15s 承接不足)",
+                "info": {"batch": "w1", "w1Bnb": 0.05, "w2Bnb": 0, "crewSize": 7,
+                         "elapsedSec": {"$jsNumber": "NaN"}}
+            }),
+        ),
+        (
+            json!({"w1Bnb": 0.05}),
+            t0 + 15_000.0,
+            json!({
+                "action": "sell", "batch": "w1",
+                "reason": "burst 承接冷盘·批1(15s 承接不足)",
+                "info": {"batch": "w1", "w1Bnb": 0.05,
+                         "w2Bnb": {"$jsUndefined": true},
+                         "crewSize": {"$jsUndefined": true},
+                         "elapsedSec": {"$jsNumber": "NaN"}}
+            }),
+        ),
+        (
+            json!({"w1Bnb": null}),
+            t0 + 15_000.0,
+            json!({
+                "action": "sell", "batch": "w1",
+                "reason": "burst 承接冷盘·批1(15s 承接不足)",
+                "info": {"batch": "w1", "w1Bnb": null,
+                         "w2Bnb": {"$jsUndefined": true},
+                         "crewSize": {"$jsUndefined": true},
+                         "elapsedSec": {"$jsNumber": "NaN"}}
+            }),
+        ),
+        (
+            json!({"w1Bnb": "0.05"}),
+            t0 + 15_000.0,
+            json!({
+                "action": "sell", "batch": "w1",
+                "reason": "burst 承接冷盘·批1(15s 承接不足)",
+                "info": {"batch": "w1", "w1Bnb": "0.05",
+                         "w2Bnb": {"$jsUndefined": true},
+                         "crewSize": {"$jsUndefined": true},
+                         "elapsedSec": {"$jsNumber": "NaN"}}
+            }),
+        ),
+        (
+            json!({"t0Ms": {"$jsNumber": "NaN"}, "w1Bnb": 0.05, "w2Bnb": 0, "crewSize": 7}),
+            t0 + 15_000.0,
+            json!({
+                "action": "sell", "batch": "w1",
+                "reason": "burst 承接冷盘·批1(15s 承接不足)",
+                "info": {"batch": "w1", "w1Bnb": 0.05, "w2Bnb": 0, "crewSize": 7,
+                         "elapsedSec": {"$jsNumber": "NaN"}}
+            }),
+        ),
+        (
+            json!({"t0Ms": t0, "w1Bnb": "0.05", "w2Bnb": 0}),
+            t0 + 15_000.0,
+            json!({
+                "action": "sell", "batch": "w1",
+                "reason": "burst 承接冷盘·批1(15s 承接不足)",
+                "info": {"batch": "w1", "w1Bnb": "0.05", "w2Bnb": 0,
+                         "crewSize": {"$jsUndefined": true}, "elapsedSec": 15}
+            }),
+        ),
+        (
+            json!({"t0Ms": t0, "w2Bnb": 0, "crewSize": 7}),
+            t0 + 30_000.0,
+            json!({
+                "action": "sell", "batch": "w2-final",
+                "reason": "burst 承接冷盘·批2(30s 承接不足)",
+                "info": {"batch": "w2-final",
+                         "w1Bnb": {"$jsUndefined": true},
+                         "w2Bnb": 0, "crewSize": 7, "elapsedSec": 30}
+            }),
+        ),
+        (
+            json!({"t0Ms": t0, "w1Bnb": 0.2, "w2Bnb": 0}),
+            t0 + 30_000.0,
+            json!({
+                "action": "sell", "batch": "w2-final",
+                "reason": "burst 承接冷盘·批2(30s 承接不足)",
+                "info": {"batch": "w2-final", "w1Bnb": 0.2, "w2Bnb": 0,
+                         "crewSize": {"$jsUndefined": true}, "elapsedSec": 30}
+            }),
+        ),
+        (
+            json!({"t0Ms": t0, "w1Bnb": 0.2, "w2SoFarBnb": 0.01, "lastAbs2Ms": null}),
+            t0 + 23_000.0,
+            json!({
+                "action": "sell", "batch": "w2-fast",
+                "reason": "burst 承接冷盘·批2(段内承接枯竭)",
+                "info": {"batch": "w2-fast", "w1Bnb": 0.2, "w2Bnb": 0.01,
+                         "crewSize": {"$jsUndefined": true}, "elapsedSec": 23}
+            }),
+        ),
+        (
+            json!({"t0Ms": t0, "w1Bnb": 0.2, "w2SoFarBnb": null, "lastAbs2Ms": null, "crewSize": 5}),
+            t0 + 23_000.0,
+            json!({
+                "action": "sell", "batch": "w2-fast",
+                "reason": "burst 承接冷盘·批2(段内承接枯竭)",
+                "info": {"batch": "w2-fast", "w1Bnb": 0.2, "w2Bnb": null,
+                         "crewSize": 5, "elapsedSec": 23}
+            }),
+        ),
+        (
+            json!({"t0Ms": t0, "w1Bnb": "2", "w2Bnb": 0, "w2SoFarBnb": 0, "lastAbs2Ms": null}),
+            t0 + 15_000.0,
+            Value::Null,
+        ),
+        (json!({}), t0 + 30_000.0, Value::Null),
+    ];
+    for (i, (view_json, now, expected)) in cases.iter().enumerate() {
+        let view = decode_js_value(view_json);
+        let actual = match evaluate_burst_cooldown_value(&view, *now, &defaults) {
+            Some(v) => {
+                // Serialize impl must also carry the exact fixture encoding.
+                let serialized = serde_json::to_value(&v).expect("serialize verdict value");
+                let direct = v.to_json_value();
+                assert_eq!(serialized, direct, "serialize vs to_json_value at #{i}");
+                direct
+            }
+            None => Value::Null,
+        };
+        let diffs = compare_json(expected, &actual, &CompareOptions::default());
+        assert!(
+            diffs.is_empty(),
+            "burst partial view case #{i} diff: {:?} expected={expected} actual={actual}",
+            diffs
+        );
+    }
+
+    // String-vs-string relational comparison: cfg x1="10", view.w1Bnb="2":
+    // JS "2" < "10" is false lexicographically (numeric would be true) -> None.
+    let view = decode_js_value(&json!({"t0Ms": t0, "w1Bnb": "2", "w2Bnb": 0}));
+    let cfg = decode_js_value(&json!({
+        "check1Sec": 15, "check1MinAbsorbBnb": "10", "check2ConfirmSec": 8,
+        "check2Sec": 30, "check2MinAbsorbBnb": 0.05
+    }));
+    assert!(evaluate_burst_cooldown_value(&view, t0 + 15_000.0, &cfg).is_none());
 }

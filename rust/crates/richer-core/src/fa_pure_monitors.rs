@@ -269,6 +269,69 @@ fn js_f64_or(x: f64, default: f64) -> f64 {
     }
 }
 
+/// JS `ToPrimitive` (default/number hint) for the Value layer's primitives.
+/// Plain arrays join with `,`; plain objects/sets/maps stringify like JS
+/// default `valueOf().toString()` (`[object Object]` etc.).
+fn js_to_primitive(v: &JsValue) -> JsValue {
+    match v {
+        JsValue::Missing => JsValue::Undefined,
+        JsValue::Array(_)
+        | JsValue::Object(_)
+        | JsValue::Set(_)
+        | JsValue::Map(_)
+        | JsValue::Throw { .. } => JsValue::Str(js_to_string(v)),
+        other => other.clone(),
+    }
+}
+
+fn utf16_less(a: &str, b: &str) -> bool {
+    let mut ia = a.encode_utf16();
+    let mut ib = b.encode_utf16();
+    loop {
+        match (ia.next(), ib.next()) {
+            (Some(x), Some(y)) => {
+                if x != y {
+                    return x < y;
+                }
+            }
+            (Some(_), None) => return false,
+            (None, Some(_)) => return true,
+            (None, None) => return false,
+        }
+    }
+}
+
+/// JS Abstract Relational Comparison (`a < b`).
+/// Returns `None` when the comparison is undefined (e.g. either side NaN);
+/// `Some(true/false)` otherwise. Both-string operands compare lexicographically
+/// by UTF-16 code units; otherwise both sides go through ToNumber.
+fn js_abstract_less(a: &JsValue, b: &JsValue) -> Option<bool> {
+    let pa = js_to_primitive(a);
+    let pb = js_to_primitive(b);
+    if let (JsValue::Str(sa), JsValue::Str(sb)) = (&pa, &pb) {
+        return Some(utf16_less(sa, sb));
+    }
+    let na = js_to_number(&pa);
+    let nb = js_to_number(&pb);
+    if na.is_nan() || nb.is_nan() {
+        return None;
+    }
+    Some(na < nb)
+}
+
+/// JS `a < b` (undefined result -> false).
+pub fn js_less_than_value(a: &JsValue, b: &JsValue) -> bool {
+    js_abstract_less(a, b) == Some(true)
+}
+
+/// JS `a >= b` (`IsLessThan(a, b)` negated; undefined -> false).
+pub fn js_greater_equal_value(a: &JsValue, b: &JsValue) -> bool {
+    match js_abstract_less(a, b) {
+        None => false,
+        Some(lt) => !lt,
+    }
+}
+
 // ───────────────────────── burst-cooldown-exit.js ─────────────────────────
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -341,6 +404,89 @@ pub enum BurstCooldownVerdict {
     },
 }
 
+/// Value-layer (`evaluateBurstCooldown` JS semantics) info card. Unlike the
+/// typed [`BurstCdInfo`], each field retains the raw JS value read from the
+/// view: absent properties stay `undefined`, non-finite numbers stay
+/// `NaN/±Infinity/-0`, and strings/null/booleans are not coerced.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BurstCdInfoValue {
+    pub batch: String,
+    pub w1_bnb: JsValue,
+    pub w2_bnb: JsValue,
+    pub crew_size: JsValue,
+    pub elapsed_sec: JsValue,
+}
+
+impl BurstCdInfoValue {
+    /// Fixture-protocol JSON (`$jsNumber`/`$jsUndefined` preserved).
+    pub fn to_json_value(&self) -> Value {
+        let mut m = Map::new();
+        m.insert("batch".to_string(), Value::String(self.batch.clone()));
+        m.insert("w1Bnb".to_string(), encode_js_value(&self.w1_bnb));
+        m.insert("w2Bnb".to_string(), encode_js_value(&self.w2_bnb));
+        m.insert("crewSize".to_string(), encode_js_value(&self.crew_size));
+        m.insert("elapsedSec".to_string(), encode_js_value(&self.elapsed_sec));
+        Value::Object(m)
+    }
+}
+
+impl Serialize for BurstCdInfoValue {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        self.to_json_value().serialize(serializer)
+    }
+}
+
+/// Value-layer verdict preserving exact JS field values (including
+/// `undefined`/NaN/Infinity/-0) for the fixture/quirk entry.
+#[derive(Debug, Clone, PartialEq)]
+pub enum BurstCooldownVerdictValue {
+    Sell {
+        batch: String,
+        reason: String,
+        info: BurstCdInfoValue,
+    },
+    Release {
+        reason: String,
+    },
+}
+
+impl BurstCooldownVerdictValue {
+    /// Fixture-protocol JSON (key order `action,batch,reason,info` /
+    /// `action,reason`; info keys `batch,w1Bnb,w2Bnb,crewSize,elapsedSec`).
+    pub fn to_json_value(&self) -> Value {
+        let mut m = Map::new();
+        match self {
+            BurstCooldownVerdictValue::Sell {
+                batch,
+                reason,
+                info,
+            } => {
+                m.insert("action".to_string(), Value::String("sell".to_string()));
+                m.insert("batch".to_string(), Value::String(batch.clone()));
+                m.insert("reason".to_string(), Value::String(reason.clone()));
+                m.insert("info".to_string(), info.to_json_value());
+            }
+            BurstCooldownVerdictValue::Release { reason } => {
+                m.insert("action".to_string(), Value::String("release".to_string()));
+                m.insert("reason".to_string(), Value::String(reason.clone()));
+            }
+        }
+        Value::Object(m)
+    }
+}
+
+impl Serialize for BurstCooldownVerdictValue {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        self.to_json_value().serialize(serializer)
+    }
+}
+
 fn bnb_or_zero_opt(v: Option<f64>) -> f64 {
     match v {
         None => 0.0,
@@ -388,16 +534,6 @@ fn round_elapsed_sec(elapsed: f64) -> i64 {
         i64::MIN
     } else {
         r as i64
-    }
-}
-
-fn num_to_u64_saturating(x: f64) -> u64 {
-    if x.is_nan() || x <= 0.0 {
-        0
-    } else if x >= u64::MAX as f64 {
-        u64::MAX
-    } else {
-        x as u64
     }
 }
 
@@ -759,12 +895,23 @@ fn cfg_seconds_js(cfg: &JsValue, key: &str, default: f64) -> f64 {
     sec * 1000.0
 }
 
-fn cfg_threshold_js(cfg: &JsValue, key: &str, default: f64) -> f64 {
+/// Raw JS value for `cfg[key] != null ? cfg[key] : default` (only
+/// `null`/`undefined`/missing fall back; 0/false/"" stay raw).
+fn cfg_threshold_js_value(cfg: &JsValue, key: &str, default: f64) -> JsValue {
     let v = cfg_prop_throw(cfg, key);
     if js_is_nullish(&v) {
-        default
+        JsValue::Number(default)
     } else {
-        js_to_number(&v)
+        v
+    }
+}
+
+/// Property read on the evaluate `view` argument, normalizing absent keys to
+/// JS `undefined` (the actual value JS reads).
+fn view_prop_value(view: &JsValue, key: &str) -> JsValue {
+    match js_get_prop(view, key) {
+        JsValue::Missing => JsValue::Undefined,
+        v => v,
     }
 }
 
@@ -859,20 +1006,15 @@ pub fn build_burst_cooldown_view_value(
     }
 }
 
-fn view_prop_num(view: &JsValue, key: &str) -> f64 {
-    js_to_number(&js_get_prop(view, key))
-}
-
-fn view_prop_u64(view: &JsValue, key: &str) -> u64 {
-    num_to_u64_saturating(view_prop_num(view, key))
-}
-
-/// Value-layer `evaluateBurstCooldown`.
+/// Value-layer `evaluateBurstCooldown` (exact JS semantics for complete and
+/// partial/NaN views: branch decisions use JS relational comparisons and the
+/// returned info preserves raw JS values, including `undefined`, NaN/±Infinity
+/// and `-0`).
 pub fn evaluate_burst_cooldown_value(
     view: &JsValue,
     now_ms: f64,
     cfg: &JsValue,
-) -> Option<BurstCooldownVerdict> {
+) -> Option<BurstCooldownVerdictValue> {
     if !js_is_truthy(view) {
         return None;
     }
@@ -883,68 +1025,69 @@ pub fn evaluate_burst_cooldown_value(
         "check2ConfirmSec",
         BURST_COOLDOWN_DEFAULTS.check2_confirm_sec,
     );
-    let x1 = cfg_threshold_js(
+    let x1 = cfg_threshold_js_value(
         cfg,
         "check1MinAbsorbBnb",
         BURST_COOLDOWN_DEFAULTS.check1_min_absorb_bnb,
     );
-    let x2 = cfg_threshold_js(
+    let x2 = cfg_threshold_js_value(
         cfg,
         "check2MinAbsorbBnb",
         BURST_COOLDOWN_DEFAULTS.check2_min_absorb_bnb,
     );
-    let elapsed = now_ms - view_prop_num(view, "t0Ms");
+    let elapsed = now_ms - js_to_number(&view_prop_value(view, "t0Ms"));
     if elapsed < c1 {
         return None;
     }
-    let w1_bnb = view_prop_num(view, "w1Bnb");
-    let w2_bnb = view_prop_num(view, "w2Bnb");
-    let crew_size = view_prop_u64(view, "crewSize");
-    if w1_bnb < x1 {
-        return Some(BurstCooldownVerdict::Sell {
+    let w1_raw = view_prop_value(view, "w1Bnb");
+    let w2_raw = view_prop_value(view, "w2Bnb");
+    let crew_raw = view_prop_value(view, "crewSize");
+    let elapsed_sec = JsValue::Number(jsnum::round(elapsed / 1000.0));
+    if js_less_than_value(&w1_raw, &x1) {
+        return Some(BurstCooldownVerdictValue::Sell {
             batch: "w1".to_string(),
             reason: "burst 承接冷盘·批1(15s 承接不足)".to_string(),
-            info: BurstCdInfo {
+            info: BurstCdInfoValue {
                 batch: "w1".to_string(),
-                w1_bnb,
-                w2_bnb,
-                crew_size,
-                elapsed_sec: round_elapsed_sec(elapsed),
+                w1_bnb: w1_raw,
+                w2_bnb: w2_raw,
+                crew_size: crew_raw,
+                elapsed_sec,
             },
         });
     }
     if elapsed >= c2 {
-        if w2_bnb < x2 {
-            return Some(BurstCooldownVerdict::Sell {
+        if js_less_than_value(&w2_raw, &x2) {
+            return Some(BurstCooldownVerdictValue::Sell {
                 batch: "w2-final".to_string(),
                 reason: "burst 承接冷盘·批2(30s 承接不足)".to_string(),
-                info: BurstCdInfo {
+                info: BurstCdInfoValue {
                     batch: "w2-final".to_string(),
-                    w1_bnb,
-                    w2_bnb,
-                    crew_size,
-                    elapsed_sec: round_elapsed_sec(elapsed),
+                    w1_bnb: w1_raw,
+                    w2_bnb: w2_raw,
+                    crew_size: crew_raw,
+                    elapsed_sec,
                 },
             });
         }
-        return Some(BurstCooldownVerdict::Release {
+        return Some(BurstCooldownVerdictValue::Release {
             reason: "burst 承接在场(30s 存活解除)".to_string(),
         });
     }
-    let w2_sofar = view_prop_num(view, "w2SoFarBnb");
-    let last_abs2 = js_get_prop(view, "lastAbs2Ms");
+    let w2_sofar_raw = view_prop_value(view, "w2SoFarBnb");
+    let last_abs2 = view_prop_value(view, "lastAbs2Ms");
     let last_ok = matches!(last_abs2, JsValue::Null)
         || now_ms - js_to_number(&last_abs2) >= conf_sec;
-    if elapsed >= c1 + conf_sec && w2_sofar < x2 && last_ok {
-        return Some(BurstCooldownVerdict::Sell {
+    if elapsed >= c1 + conf_sec && js_less_than_value(&w2_sofar_raw, &x2) && last_ok {
+        return Some(BurstCooldownVerdictValue::Sell {
             batch: "w2-fast".to_string(),
             reason: "burst 承接冷盘·批2(段内承接枯竭)".to_string(),
-            info: BurstCdInfo {
+            info: BurstCdInfoValue {
                 batch: "w2-fast".to_string(),
-                w1_bnb,
-                w2_bnb: w2_sofar,
-                crew_size,
-                elapsed_sec: round_elapsed_sec(elapsed),
+                w1_bnb: w1_raw,
+                w2_bnb: w2_sofar_raw,
+                crew_size: crew_raw,
+                elapsed_sec,
             },
         });
     }
@@ -1116,21 +1259,47 @@ fn empty_swings_json() -> Value {
     Value::Object(m)
 }
 
+fn swing_kind_name(k: SwingKind) -> &'static str {
+    match k {
+        SwingKind::High => "high",
+        SwingKind::Low => "low",
+    }
+}
+
+fn swing_point_to_json(p: &SwingPoint) -> Value {
+    let mut m = Map::new();
+    m.insert("dt".to_string(), jsnum::encode_number(p.dt));
+    m.insert("price".to_string(), jsnum::encode_number(p.price));
+    m.insert(
+        "kind".to_string(),
+        Value::String(swing_kind_name(p.kind).to_string()),
+    );
+    Value::Object(m)
+}
+
+fn swing_leg_to_json(l: &SwingLeg) -> Value {
+    let mut m = Map::new();
+    m.insert("fromDt".to_string(), jsnum::encode_number(l.from_dt));
+    m.insert("toDt".to_string(), jsnum::encode_number(l.to_dt));
+    m.insert("amplPct".to_string(), jsnum::encode_number(l.ampl_pct));
+    Value::Object(m)
+}
+
 fn swings_core_to_json(core: &SwingCoreResult, ext: Value) -> Value {
     let mut m = Map::new();
     m.insert(
         "points".to_string(),
-        serde_json::to_value(&core.points).expect("serialize SwingPoint"),
+        Value::Array(core.points.iter().map(swing_point_to_json).collect()),
     );
     m.insert(
         "legs".to_string(),
-        serde_json::to_value(&core.legs).expect("serialize SwingLeg"),
+        Value::Array(core.legs.iter().map(swing_leg_to_json).collect()),
     );
     m.insert(
         "lastDir".to_string(),
         match core.last_dir {
             None => Value::Null,
-            Some(d) => Value::Number(serde_json::Number::from(d)),
+            Some(d) => jsnum::encode_number(d as f64),
         },
     );
     m.insert("ext".to_string(), ext);
