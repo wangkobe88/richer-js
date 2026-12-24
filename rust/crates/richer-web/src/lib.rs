@@ -25,6 +25,7 @@ pub mod jsjson;
 pub mod logger;
 pub mod pages;
 pub mod repo;
+pub mod services;
 pub mod send_range;
 pub mod server;
 pub mod static_files;
@@ -34,9 +35,10 @@ pub mod w2;
 pub mod w3;
 pub mod w4;
 pub mod w5;
+pub mod w6;
 
 pub const CRATE_NAME: &str = "richer-web";
-pub const MIGRATION_STATUS: &str = "M6-W1+W2+W3+W4+W5";
+pub const MIGRATION_STATUS: &str = "M6-W1+W2+W3+W4+W5+W6";
 
 pub use app::{WebApp, WebAppState};
 pub use config::WebEnv;

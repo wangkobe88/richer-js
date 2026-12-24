@@ -1,0 +1,1079 @@
+{
+  "schema": "web-case/v1",
+  "id": "w6-buy-point-sets",
+  "slice": "w6",
+  "description": "W6 buy-point sets list/get path guard / companion signals / corrupt JSON fixtures (fake fs)",
+  "cases": [
+    {
+      "id": "w6-bps-list-ok",
+      "request": {
+        "method": "GET",
+        "path": "/api/buy-point-sets",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w6",
+        "dirs": [
+          "scripts/buy-point/sets"
+        ],
+        "files": {
+          "scripts/buy-point/sets/a.json": {
+            "content": "{\"builtAt\":\"2026-12-01T00:00:00.000Z\",\"points\":[{\"tokenAddress\":\"0xAAA\"},{\"tokenAddress\":\"0xBBB\"}],\"counts\":{\"tokens\":3},\"sampleRule\":{\"source\":\"trades\"}}"
+          },
+          "scripts/buy-point/sets/b.json": {
+            "content": "{\"builtAt\":\"2026-12-02T00:00:00.000Z\",\"points\":\"not-array\",\"counts\":{\"tokens\":\"7\"},\"sampleRule\":{\"source\":\"\"}}"
+          },
+          "scripts/buy-point/sets/c.json": {
+            "content": "{\"builtAt\":null,\"points\":[],\"counts\":null}"
+          },
+          "scripts/buy-point/sets/foo.json": {
+            "content": "{\"builtAt\":\"2026-12-03T00:00:00.000Z\",\"counts\":{\"tokens\":1}}"
+          },
+          "scripts/buy-point/sets/foo-signals.json": {
+            "content": "{\"marks\":{\"0xaaa\":[{\"t\":1}]}}"
+          },
+          "scripts/buy-point/sets/bar-signals.json": {
+            "content": "{\"builtAt\":\"2026-12-04T00:00:00.000Z\",\"points\":[{\"tokenAddress\":\"0xAAA\"}],\"counts\":{\"tokens\":2},\"sampleRule\":{\"source\":\"signals\"}}"
+          },
+          "scripts/buy-point/sets/d-ticks.json": {
+            "content": "{\"builtAt\":\"2026-12-05T00:00:00.000Z\"}"
+          },
+          "scripts/buy-point/sets/corrupt.json": {
+            "content": "not-json"
+          },
+          "scripts/buy-point/sets/notjson.txt": {
+            "content": "ignored"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "603"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "name": "bar-signals",
+              "builtAt": "2026-12-04T00:00:00.000Z",
+              "points": 1,
+              "tokens": 2,
+              "source": "signals"
+            },
+            {
+              "name": "foo",
+              "builtAt": "2026-12-03T00:00:00.000Z",
+              "points": 0,
+              "tokens": 1,
+              "source": null
+            },
+            {
+              "name": "b",
+              "builtAt": "2026-12-02T00:00:00.000Z",
+              "points": 0,
+              "tokens": "7",
+              "source": null
+            },
+            {
+              "name": "a",
+              "builtAt": "2026-12-01T00:00:00.000Z",
+              "points": 2,
+              "tokens": 3,
+              "source": "trades"
+            },
+            {
+              "name": "c",
+              "builtAt": null,
+              "points": 0,
+              "tokens": 0,
+              "source": null
+            },
+            {
+              "name": "corrupt",
+              "builtAt": null,
+              "points": 0,
+              "tokens": 0,
+              "source": null,
+              "error": "解析失败: Unexpected token 'o', \"not-json\" is not valid JSON"
+            }
+          ]
+        },
+        "body_sha256": "f5014ed34734641d4efd5b65c25143894744b72d5f59a8fb0583ed738b96b2bf",
+        "body_length": 603,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w6-bps-list-missing-dir",
+      "request": {
+        "method": "GET",
+        "path": "/api/buy-point-sets",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w6",
+        "dirs": [],
+        "files": {}
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "26"
+        },
+        "json": {
+          "success": true,
+          "data": []
+        },
+        "body_sha256": "b35b9264b97e135fed319953849ce5e95241f2e836f10e9a73bb7c9689113dba",
+        "body_length": 26,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w6-bps-list-empty-dir",
+      "request": {
+        "method": "GET",
+        "path": "/api/buy-point-sets",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w6",
+        "dirs": [
+          "scripts/buy-point/sets"
+        ],
+        "files": {}
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "26"
+        },
+        "json": {
+          "success": true,
+          "data": []
+        },
+        "body_sha256": "b35b9264b97e135fed319953849ce5e95241f2e836f10e9a73bb7c9689113dba",
+        "body_length": 26,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w6-bps-get-ok-token-signals",
+      "request": {
+        "method": "GET",
+        "path": "/api/buy-point-set",
+        "headers": {},
+        "query": {
+          "set": "set1",
+          "token": "0xAaA"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w6",
+        "dirs": [
+          "scripts/buy-point/sets"
+        ],
+        "files": {
+          "scripts/buy-point/sets/set1.json": {
+            "content": "{\"meta\":{\"source\":\"trades\"},\"points\":[{\"tokenAddress\":\"0xAAA\",\"id\":1},{\"tokenAddress\":\"0xbbb\",\"id\":2},{\"tokenAddress\":\"0xAAA\",\"id\":3},{\"id\":4}],\"counts\":{\"tokens\":2},\"sampleRule\":{\"source\":\"trades\"},\"builtAt\":\"2026-12-01T00:00:00.000Z\"}",
+            "mtime_ms": 1700000001000
+          },
+          "scripts/buy-point/sets/set1-signals.json": {
+            "content": "{\"marks\":{\"0xaaa\":[{\"anchor\":\"t1\"}],\"0xbbb\":[]}}",
+            "mtime_ms": 1700000002000
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "247"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "meta": {
+              "source": "trades"
+            },
+            "points": [
+              {
+                "tokenAddress": "0xAAA",
+                "id": 1
+              },
+              {
+                "tokenAddress": "0xAAA",
+                "id": 3
+              }
+            ],
+            "counts": {
+              "tokens": 2
+            },
+            "sampleRule": {
+              "source": "trades"
+            },
+            "builtAt": "2026-12-01T00:00:00.000Z",
+            "signals": [
+              {
+                "anchor": "t1"
+              }
+            ]
+          }
+        },
+        "body_sha256": "fb83031e1dc59aaacba75b02b244ff61d2c856565e67519e0e2758b07da11de0",
+        "body_length": 247,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w6-bps-get-no-token",
+      "request": {
+        "method": "GET",
+        "path": "/api/buy-point-set",
+        "headers": {},
+        "query": {
+          "set": "set1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w6",
+        "dirs": [
+          "scripts/buy-point/sets"
+        ],
+        "files": {
+          "scripts/buy-point/sets/set1.json": {
+            "content": "{\"meta\":{\"source\":\"trades\"},\"points\":[{\"tokenAddress\":\"0xAAA\",\"id\":1},{\"tokenAddress\":\"0xbbb\",\"id\":2},{\"tokenAddress\":\"0xAAA\",\"id\":3},{\"id\":4}],\"counts\":{\"tokens\":2},\"sampleRule\":{\"source\":\"trades\"},\"builtAt\":\"2026-12-01T00:00:00.000Z\"}",
+            "mtime_ms": 1700000001000
+          },
+          "scripts/buy-point/sets/set1-signals.json": {
+            "content": "{\"marks\":{\"0xaaa\":[{\"anchor\":\"t1\"}],\"0xbbb\":[]}}",
+            "mtime_ms": 1700000002000
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "260"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "meta": {
+              "source": "trades"
+            },
+            "points": [
+              {
+                "tokenAddress": "0xAAA",
+                "id": 1
+              },
+              {
+                "tokenAddress": "0xbbb",
+                "id": 2
+              },
+              {
+                "tokenAddress": "0xAAA",
+                "id": 3
+              },
+              {
+                "id": 4
+              }
+            ],
+            "counts": {
+              "tokens": 2
+            },
+            "sampleRule": {
+              "source": "trades"
+            },
+            "builtAt": "2026-12-01T00:00:00.000Z"
+          }
+        },
+        "body_sha256": "cc358cea192a36792ca2d915018e6cd5f18eaecf74cc02878d4329629e1ffa54",
+        "body_length": 260,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w6-bps-get-token-no-match",
+      "request": {
+        "method": "GET",
+        "path": "/api/buy-point-set",
+        "headers": {},
+        "query": {
+          "set": "set1",
+          "token": "0xCCC"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w6",
+        "dirs": [
+          "scripts/buy-point/sets"
+        ],
+        "files": {
+          "scripts/buy-point/sets/set1.json": {
+            "content": "{\"meta\":{\"source\":\"trades\"},\"points\":[{\"tokenAddress\":\"0xAAA\",\"id\":1},{\"tokenAddress\":\"0xbbb\",\"id\":2},{\"tokenAddress\":\"0xAAA\",\"id\":3},{\"id\":4}],\"counts\":{\"tokens\":2},\"sampleRule\":{\"source\":\"trades\"},\"builtAt\":\"2026-12-01T00:00:00.000Z\"}",
+            "mtime_ms": 1700000001000
+          },
+          "scripts/buy-point/sets/set1-signals.json": {
+            "content": "{\"marks\":{\"0xaaa\":[{\"anchor\":\"t1\"}],\"0xbbb\":[]}}",
+            "mtime_ms": 1700000002000
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "169"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "meta": {
+              "source": "trades"
+            },
+            "points": [],
+            "counts": {
+              "tokens": 2
+            },
+            "sampleRule": {
+              "source": "trades"
+            },
+            "builtAt": "2026-12-01T00:00:00.000Z",
+            "signals": []
+          }
+        },
+        "body_sha256": "589928648bb1ef89396bbb35bef83dab9ae333bfcf68e0e3992faba406ff38d8",
+        "body_length": 169,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w6-bps-get-no-signals-file",
+      "request": {
+        "method": "GET",
+        "path": "/api/buy-point-set",
+        "headers": {},
+        "query": {
+          "set": "set1",
+          "token": "0xbbb"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w6",
+        "dirs": [
+          "scripts/buy-point/sets"
+        ],
+        "files": {
+          "scripts/buy-point/sets/set1.json": {
+            "content": "{\"meta\":{\"source\":\"trades\"},\"points\":[{\"tokenAddress\":\"0xAAA\",\"id\":1},{\"tokenAddress\":\"0xbbb\",\"id\":2},{\"tokenAddress\":\"0xAAA\",\"id\":3},{\"id\":4}],\"counts\":{\"tokens\":2},\"sampleRule\":{\"source\":\"trades\"},\"builtAt\":\"2026-12-01T00:00:00.000Z\"}",
+            "mtime_ms": 1700000001000
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "187"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "meta": {
+              "source": "trades"
+            },
+            "points": [
+              {
+                "tokenAddress": "0xbbb",
+                "id": 2
+              }
+            ],
+            "counts": {
+              "tokens": 2
+            },
+            "sampleRule": {
+              "source": "trades"
+            },
+            "builtAt": "2026-12-01T00:00:00.000Z"
+          }
+        },
+        "body_sha256": "5f4de69a5783c9272b9f4394ad80a8700958aad677ad9aa96004a2734ad46854",
+        "body_length": 187,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w6-bps-get-missing-set-param",
+      "request": {
+        "method": "GET",
+        "path": "/api/buy-point-set",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w6",
+        "dirs": [
+          "scripts/buy-point/sets"
+        ],
+        "files": {
+          "scripts/buy-point/sets/set1.json": {
+            "content": "{\"meta\":{\"source\":\"trades\"},\"points\":[{\"tokenAddress\":\"0xAAA\",\"id\":1},{\"tokenAddress\":\"0xbbb\",\"id\":2},{\"tokenAddress\":\"0xAAA\",\"id\":3},{\"id\":4}],\"counts\":{\"tokens\":2},\"sampleRule\":{\"source\":\"trades\"},\"builtAt\":\"2026-12-01T00:00:00.000Z\"}",
+            "mtime_ms": 1700000001000
+          },
+          "scripts/buy-point/sets/set1-signals.json": {
+            "content": "{\"marks\":{\"0xaaa\":[{\"anchor\":\"t1\"}],\"0xbbb\":[]}}",
+            "mtime_ms": 1700000002000
+          }
+        }
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "51"
+        },
+        "json": {
+          "success": false,
+          "error": "缺少必需参数: set"
+        },
+        "body_sha256": "5ca08818c4c6b7c4e0846419ad0a765c7903f9ff23d720ed1d30ff6414507e20",
+        "body_length": 51,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w6-bps-get-bad-name-traversal",
+      "request": {
+        "method": "GET",
+        "path": "/api/buy-point-set",
+        "headers": {},
+        "query": {
+          "set": "../evil"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w6",
+        "dirs": [
+          "scripts/buy-point/sets"
+        ],
+        "files": {
+          "scripts/buy-point/sets/set1.json": {
+            "content": "{\"meta\":{\"source\":\"trades\"},\"points\":[{\"tokenAddress\":\"0xAAA\",\"id\":1},{\"tokenAddress\":\"0xbbb\",\"id\":2},{\"tokenAddress\":\"0xAAA\",\"id\":3},{\"id\":4}],\"counts\":{\"tokens\":2},\"sampleRule\":{\"source\":\"trades\"},\"builtAt\":\"2026-12-01T00:00:00.000Z\"}",
+            "mtime_ms": 1700000001000
+          },
+          "scripts/buy-point/sets/set1-signals.json": {
+            "content": "{\"marks\":{\"0xaaa\":[{\"anchor\":\"t1\"}],\"0xbbb\":[]}}",
+            "mtime_ms": 1700000002000
+          }
+        }
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "50"
+        },
+        "json": {
+          "success": false,
+          "error": "set 名非法: ../evil"
+        },
+        "body_sha256": "dff8a9279bb092d5cba6e225df6302f389f207da45cef9711f02ebaf87de35c4",
+        "body_length": 50,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w6-bps-get-bad-name-dotdot",
+      "request": {
+        "method": "GET",
+        "path": "/api/buy-point-set",
+        "headers": {},
+        "query": {
+          "set": "a..b"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w6",
+        "dirs": [
+          "scripts/buy-point/sets"
+        ],
+        "files": {
+          "scripts/buy-point/sets/set1.json": {
+            "content": "{\"meta\":{\"source\":\"trades\"},\"points\":[{\"tokenAddress\":\"0xAAA\",\"id\":1},{\"tokenAddress\":\"0xbbb\",\"id\":2},{\"tokenAddress\":\"0xAAA\",\"id\":3},{\"id\":4}],\"counts\":{\"tokens\":2},\"sampleRule\":{\"source\":\"trades\"},\"builtAt\":\"2026-12-01T00:00:00.000Z\"}",
+            "mtime_ms": 1700000001000
+          },
+          "scripts/buy-point/sets/set1-signals.json": {
+            "content": "{\"marks\":{\"0xaaa\":[{\"anchor\":\"t1\"}],\"0xbbb\":[]}}",
+            "mtime_ms": 1700000002000
+          }
+        }
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "47"
+        },
+        "json": {
+          "success": false,
+          "error": "set 名非法: a..b"
+        },
+        "body_sha256": "baae68c621c01c291a43bc65054f21ffd9c16ce6d3db748eaea31f784828c359",
+        "body_length": 47,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w6-bps-get-bad-name-slash",
+      "request": {
+        "method": "GET",
+        "path": "/api/buy-point-set",
+        "headers": {},
+        "query": {
+          "set": "a/b"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w6",
+        "dirs": [
+          "scripts/buy-point/sets"
+        ],
+        "files": {
+          "scripts/buy-point/sets/set1.json": {
+            "content": "{\"meta\":{\"source\":\"trades\"},\"points\":[{\"tokenAddress\":\"0xAAA\",\"id\":1},{\"tokenAddress\":\"0xbbb\",\"id\":2},{\"tokenAddress\":\"0xAAA\",\"id\":3},{\"id\":4}],\"counts\":{\"tokens\":2},\"sampleRule\":{\"source\":\"trades\"},\"builtAt\":\"2026-12-01T00:00:00.000Z\"}",
+            "mtime_ms": 1700000001000
+          },
+          "scripts/buy-point/sets/set1-signals.json": {
+            "content": "{\"marks\":{\"0xaaa\":[{\"anchor\":\"t1\"}],\"0xbbb\":[]}}",
+            "mtime_ms": 1700000002000
+          }
+        }
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "46"
+        },
+        "json": {
+          "success": false,
+          "error": "set 名非法: a/b"
+        },
+        "body_sha256": "5cfdb933059348da2fb2a673fdb059875973e146fcdd0a761c61c3900320f0e7",
+        "body_length": 46,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w6-bps-get-newline-name",
+      "request": {
+        "method": "GET",
+        "path": "/api/buy-point-set",
+        "headers": {},
+        "query": {
+          "set": "ok\n"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w6",
+        "dirs": [
+          "scripts/buy-point/sets"
+        ],
+        "files": {
+          "scripts/buy-point/sets/set1.json": {
+            "content": "{\"meta\":{\"source\":\"trades\"},\"points\":[{\"tokenAddress\":\"0xAAA\",\"id\":1},{\"tokenAddress\":\"0xbbb\",\"id\":2},{\"tokenAddress\":\"0xAAA\",\"id\":3},{\"id\":4}],\"counts\":{\"tokens\":2},\"sampleRule\":{\"source\":\"trades\"},\"builtAt\":\"2026-12-01T00:00:00.000Z\"}",
+            "mtime_ms": 1700000001000
+          },
+          "scripts/buy-point/sets/set1-signals.json": {
+            "content": "{\"marks\":{\"0xaaa\":[{\"anchor\":\"t1\"}],\"0xbbb\":[]}}",
+            "mtime_ms": 1700000002000
+          }
+        }
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "47"
+        },
+        "json": {
+          "success": false,
+          "error": "set 名非法: ok\n"
+        },
+        "body_sha256": "614762a9c72c00d9f7b725372494151772f5599e89fa60289281cea46204a37e",
+        "body_length": 47,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w6-bps-get-not-found",
+      "request": {
+        "method": "GET",
+        "path": "/api/buy-point-set",
+        "headers": {},
+        "query": {
+          "set": "nope"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w6",
+        "dirs": [
+          "scripts/buy-point/sets"
+        ],
+        "files": {
+          "scripts/buy-point/sets/set1.json": {
+            "content": "{\"meta\":{\"source\":\"trades\"},\"points\":[{\"tokenAddress\":\"0xAAA\",\"id\":1},{\"tokenAddress\":\"0xbbb\",\"id\":2},{\"tokenAddress\":\"0xAAA\",\"id\":3},{\"id\":4}],\"counts\":{\"tokens\":2},\"sampleRule\":{\"source\":\"trades\"},\"builtAt\":\"2026-12-01T00:00:00.000Z\"}",
+            "mtime_ms": 1700000001000
+          },
+          "scripts/buy-point/sets/set1-signals.json": {
+            "content": "{\"marks\":{\"0xaaa\":[{\"anchor\":\"t1\"}],\"0xbbb\":[]}}",
+            "mtime_ms": 1700000002000
+          }
+        }
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "47"
+        },
+        "json": {
+          "success": false,
+          "error": "set 不存在: nope"
+        },
+        "body_sha256": "20c48c8da79d2fc5849b8d80836e64ddba532d79d54b73745c85b393da8d018f",
+        "body_length": 47,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w6-bps-get-corrupt",
+      "request": {
+        "method": "GET",
+        "path": "/api/buy-point-set",
+        "headers": {},
+        "query": {
+          "set": "corrupt"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w6",
+        "dirs": [
+          "scripts/buy-point/sets"
+        ],
+        "files": {
+          "scripts/buy-point/sets/corrupt.json": {
+            "content": "not-json",
+            "mtime_ms": 1700000001000
+          }
+        }
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "80"
+        },
+        "json": {
+          "success": false,
+          "error": "Unexpected token 'o', \"not-json\" is not valid JSON"
+        },
+        "body_sha256": "d23896d1d1a8471091d7c6aac0daf6ee6e3155f3769c2a94427790bd8ed47004",
+        "body_length": 80,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w6-bps-get-corrupt-signals",
+      "request": {
+        "method": "GET",
+        "path": "/api/buy-point-set",
+        "headers": {},
+        "query": {
+          "set": "set1",
+          "token": "0xaaa"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w6",
+        "dirs": [
+          "scripts/buy-point/sets"
+        ],
+        "files": {
+          "scripts/buy-point/sets/set1.json": {
+            "content": "{\"meta\":{\"source\":\"trades\"},\"points\":[{\"tokenAddress\":\"0xAAA\",\"id\":1},{\"tokenAddress\":\"0xbbb\",\"id\":2},{\"tokenAddress\":\"0xAAA\",\"id\":3},{\"id\":4}],\"counts\":{\"tokens\":2},\"sampleRule\":{\"source\":\"trades\"},\"builtAt\":\"2026-12-01T00:00:00.000Z\"}",
+            "mtime_ms": 1700000001000
+          },
+          "scripts/buy-point/sets/set1-signals.json": {
+            "content": "not-json",
+            "mtime_ms": 1700000002000
+          }
+        }
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "80"
+        },
+        "json": {
+          "success": false,
+          "error": "Unexpected token 'o', \"not-json\" is not valid JSON"
+        },
+        "body_sha256": "d23896d1d1a8471091d7c6aac0daf6ee6e3155f3769c2a94427790bd8ed47004",
+        "body_length": 80,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w6-bps-get-doc-null",
+      "request": {
+        "method": "GET",
+        "path": "/api/buy-point-set",
+        "headers": {},
+        "query": {
+          "set": "nullset"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w6",
+        "dirs": [
+          "scripts/buy-point/sets"
+        ],
+        "files": {
+          "scripts/buy-point/sets/nullset.json": {
+            "content": "null",
+            "mtime_ms": 1700000001000
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "28"
+        },
+        "json": {
+          "success": true,
+          "data": null
+        },
+        "body_sha256": "a0105373ab767c8218f320cae796022d67ac31e971b75d2f4cb5360f858395cb",
+        "body_length": 28,
+        "db_calls": []
+      }
+    }
+  ]
+}

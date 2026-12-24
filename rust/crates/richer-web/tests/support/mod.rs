@@ -128,6 +128,25 @@ pub struct CaseSpec {
     pub divergence: Option<String>,
     #[serde(default)]
     pub template: Option<String>,
+    #[serde(default)]
+    pub fake_fs: Option<FakeFsSpec>,
+}
+
+#[derive(Debug, Deserialize, Default)]
+pub struct FakeFsSpec {
+    #[serde(default)]
+    pub root: Option<String>,
+    #[serde(default)]
+    pub dirs: Vec<String>,
+    #[serde(default)]
+    pub files: BTreeMap<String, FakeFsFile>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct FakeFsFile {
+    pub content: String,
+    #[serde(default)]
+    pub mtime_ms: Option<f64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -222,7 +241,8 @@ pub fn load_spec(path: &Path) -> SpecFile {
         .unwrap_or_else(|e| panic!("parse fixture {}: {e}", path.display()));
     assert_eq!(spec.schema, "web-case/v1", "fixture schema {}", path.display());
     assert!(
-        spec.slice == "w1" || spec.slice == "w2" || spec.slice == "w3" || spec.slice == "w4" || spec.slice == "w5",
+        spec.slice == "w1" || spec.slice == "w2" || spec.slice == "w3" || spec.slice == "w4"
+            || spec.slice == "w5" || spec.slice == "w6",
         "fixture slice {}",
         path.display()
     );
@@ -392,7 +412,35 @@ pub fn run_case(case: &CaseSpec) -> CaseOutcome {
         .expect("fake db"),
     );
     let logger = Arc::new(richer_web::MemoryLogger::new());
-    let roots = richer_web::WebRoots::default_repo_root();
+    let (fs, roots): (Arc<dyn richer_web::fs::WebFs>, richer_web::WebRoots) =
+        match &case.fake_fs {
+            Some(spec) => {
+                let root = std::path::PathBuf::from(
+                    spec.root
+                        .clone()
+                        .unwrap_or_else(|| "/fixture-w6".to_string()),
+                );
+                let mut mem = richer_web::fs::MemoryFs::new();
+                for dir in &spec.dirs {
+                    mem.insert_dir(root.join(dir));
+                }
+                for (rel, file) in &spec.files {
+                    let full = root.join(rel);
+                    mem.insert_file(full.clone(), file.content.clone().into_bytes());
+                    if let Some(ms) = file.mtime_ms {
+                        mem.insert_mtime(full, ms);
+                    }
+                }
+                (
+                    Arc::new(mem),
+                    richer_web::WebRoots::from_repo_root(root),
+                )
+            }
+            None => (
+                Arc::new(richer_web::RealFs),
+                richer_web::WebRoots::default_repo_root(),
+            ),
+        };
     let default_config = env
         .load_default_config(&roots.repo_root)
         .unwrap_or(serde_json::Value::Null);
@@ -411,7 +459,7 @@ pub fn run_case(case: &CaseSpec) -> CaseOutcome {
         clock,
         env,
         db.clone(),
-        Arc::new(richer_web::RealFs),
+        fs,
         logger,
         roots,
     )
