@@ -19,6 +19,7 @@ use richer_web::fs::{RealFs, WebRoots};
 use richer_web::logger::{Log, StdLogger};
 use richer_web::server::Server;
 use richer_web::time_fmt::WebClock;
+use richer_web::w7::CurlHttpFetch;
 
 fn main() -> ExitCode {
     match run() {
@@ -74,7 +75,8 @@ fn startup(parsed: &CliArgs, repo_root: std::path::PathBuf, env: WebEnv) -> Resu
     )
     .with_default_config(default_config)
     .with_crypto(crypto)
-    .with_ids(ids);
+    .with_ids(ids)
+    .with_http_client(Arc::new(CurlHttpFetch));
     let app = Arc::new(WebApp::new(state));
     let server = Server::bind(&parsed.host, port, app)
         .map_err(|err| format!("监听 {}:{} 失败: {}", parsed.host, port, err))?;

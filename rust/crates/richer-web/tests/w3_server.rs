@@ -290,8 +290,8 @@ fn loopback_w3_registries_crud_and_page() {
     assert_eq!(r.header("content-type"), Some("text/html; charset=utf-8"));
     assert!(!r.body.is_empty());
 
-    // W7–W8 routes stay 404 (W4 case collections + W5 + W6 mounted).
-    for path in ["/api/api-status", "/api/events"] {
+    // W8 routes stay 404 (W4 case collections + W5 + W6 + W7 mounted).
+    for path in ["/api/wallet-analysis/token-count", "/api/platform/tokens"] {
         let r = http_request(addr, "GET", path, &[], None);
         assert_eq!(r.status, 404, "{path}");
         assert_eq!(r.json(), json!({"success": false, "error": "Not found"}));

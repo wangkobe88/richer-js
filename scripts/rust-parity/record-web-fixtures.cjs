@@ -4,7 +4,7 @@
  * M6 W1+W2+W3+W4 richer-web JS oracle fixture recorder (zero DB / zero external network).
  *
  * Usage:
- *   node scripts/rust-parity/record-web-fixtures.cjs [--slice w1|w2|w3|w4|w5|w6|all]
+ *   node scripts/rust-parity/record-web-fixtures.cjs [--slice w1|w2|w3|w4|w5|w6|w7|all]
  *   node scripts/rust-parity/record-web-fixtures.cjs --check [--slice all]
  *   node scripts/rust-parity/record-web-fixtures.cjs --w2-oracle
  *   node scripts/rust-parity/record-web-fixtures.cjs --w3-oracle
@@ -1168,12 +1168,12 @@ function w2Passes(row, call) {
   return true;
 }
 
-function w2OrderCmp(a, b, desc) {
+function w2OrderCmp(a, b, desc, nullsFirst) {
   const an = a === null || a === undefined;
   const bn = b === null || b === undefined;
   if (an && bn) return 0;
-  if (an) return desc ? -1 : 1;
-  if (bn) return desc ? 1 : -1;
+  if (an) return nullsFirst ? -1 : 1;
+  if (bn) return nullsFirst ? 1 : -1;
   let base;
   const na = w2NumCoerce(a);
   const nb = w2NumCoerce(b);
@@ -1187,13 +1187,20 @@ function w2OrderCmp(a, b, desc) {
 }
 
 function w2ApplyOrder(rows, call) {
-  const orders = call.filters.filter((f) => f[0] === 'order').map((f) => [f[1], f[2] === 'desc']);
+  const orders = call.filters.filter((f) => f[0] === 'order').map((f) => {
+    const dir = String(f[2]);
+    const desc = dir === 'desc' || dir.startsWith('desc.');
+    let nullsFirst = desc;
+    if (dir.endsWith('.nullsfirst')) nullsFirst = true;
+    else if (dir.endsWith('.nullslast')) nullsFirst = false;
+    return [f[1], desc, nullsFirst];
+  });
   if (!orders.length) return;
   rows.sort((a, b) => {
-    for (const [col, desc] of orders) {
+    for (const [col, desc, nullsFirst] of orders) {
       const va = w2ResolveColumn(a, col);
       const vb = w2ResolveColumn(b, col);
-      const o = w2OrderCmp(va.missing ? null : va.value, vb.missing ? null : vb.value, desc);
+      const o = w2OrderCmp(va.missing ? null : va.value, vb.missing ? null : vb.value, desc, nullsFirst);
       if (o !== 0) return o;
     }
     return 0;
@@ -1340,7 +1347,10 @@ function w2MakeBuilder(table) {
     or(expr) { b._filters.push(['or', '', expr]); return b; },
     order(col, opts) {
       const ascending = !opts || opts.ascending !== false;
-      b._filters.push(['order', col, ascending ? 'asc' : 'desc']);
+      let dir = ascending ? 'asc' : 'desc';
+      if (opts && opts.nullsFirst === true) dir += '.nullsfirst';
+      else if (opts && opts.nullsFirst === false) dir += '.nullslast';
+      b._filters.push(['order', col, dir]);
       return b;
     },
     range(from, to) { b._range = [from, to]; return b; },
@@ -1517,8 +1527,10 @@ async function runChildW2() {
 
   const clearKeys = [
     'API_TOKEN', 'ALLOWED_ORIGINS', 'SUPABASE_URL', 'SUPABASE_ANON_KEY',
-    'SUPABASE_SERVICE_KEY', 'WEB_PORT', 'AVE_API_KEY', 'ENCRYPTION_KEY',
-    'WEB_BASE_URL', 'LOG_LEVEL',
+    'SUPABASE_SERVICE_KEY', 'WEB_PORT', 'AVE_API_KEY', 'GMGN_API_KEY',
+    'ANKR_WS_URL', 'SILICONFLOW_FALLBACK_KEY', 'TYPESAFE_API_KEY',
+    'NEWS_LLM_BASE_URL', 'NEWS_LLM_API_KEY', 'NEWS_API_BASE', 'NEWS_WSS_TOKEN',
+    'JUSTONEAPI_KEY', 'ENCRYPTION_KEY', 'WEB_BASE_URL', 'LOG_LEVEL',
   ];
   for (const k of clearKeys) delete process.env[k];
   for (const [k, v] of Object.entries(job.bootEnv || {})) {
@@ -1538,6 +1550,35 @@ async function runChildW2() {
   FakeDate.UTC = RealDate.UTC;
   global.Date = FakeDate;
 
+  // W7 fake fetch (w7 http fixtures; always installed so zero real network).
+  let w2Http = { responses: {}, calls: [] };
+  function w7NormalizeReqHeaders(h) {
+    if (!h) return [];
+    let entries = [];
+    if (typeof h.forEach === 'function' && !Array.isArray(h)) {
+      h.forEach((v, k) => entries.push([String(k).toLowerCase(), String(v)]));
+    } else {
+      entries = Object.entries(h).map(([k, v]) => [String(k).toLowerCase(), String(v)]);
+    }
+    entries.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0)));
+    return entries;
+  }
+  global.fetch = async (url, options = {}) => {
+    const urlStr = String(url);
+    w2Http.calls.push({ url: urlStr, headers: w7NormalizeReqHeaders(options.headers) });
+    const spec = w2Http.responses[urlStr];
+    if (!spec) throw new Error(`w7 fake fetch unconfigured: ${urlStr}`);
+    if (spec.timeout) {
+      const err = new Error('The operation was aborted');
+      err.name = 'AbortError';
+      throw err;
+    }
+    if (spec.error) throw new Error(String(spec.error));
+    const status = typeof spec.status === 'number' ? spec.status : 200;
+    const text = spec.text !== undefined && spec.text !== null ? String(spec.text) : '';
+    return { ok: status >= 200 && status < 300, status, text: async () => text };
+  };
+
   // W6 fake filesystem overlay: redirects config/rosters + scripts/buy-point/sets
   // reads onto a synthetic root (zero host paths, deterministic mtime/entries).
   let w2FakeFs = null;
@@ -1554,6 +1595,11 @@ async function runChildW2() {
   function w2SetFakeFs(spec) {
     if (!spec) { w2FakeFs = null; return; }
     const root = spec.root || '/fixture-w6';
+    const roots = w2FsRoots.concat(spec.root === '/fixture-w7' ? [
+      { real: path.resolve(job.root, 'src', 'utils', 'twitter-validation'), fake: 'src/utils/twitter-validation' },
+      { real: path.resolve(job.root, 'src', 'narrative', 'utils'), fake: 'src/narrative/utils' },
+      { real: path.resolve(job.root, 'config', 'narrative-engine.json'), fake: 'config/narrative-engine.json' },
+    ] : []);
     const nodes = new Map();
     const files = new Map();
     nodes.set('', 'dir');
@@ -1576,7 +1622,7 @@ async function runChildW2() {
       });
       addParents(rel);
     }
-    w2FakeFs = { root, nodes, files };
+    w2FakeFs = { root, nodes, files, roots };
   }
   function w2FakeFsMap(p) {
     if (!w2FakeFs) return null;
@@ -1587,7 +1633,7 @@ async function runChildW2() {
     if (norm === fakeRoot) rel = '';
     else if (norm.startsWith(fakeRoot + path.sep)) rel = norm.slice(fakeRoot.length + 1).split(path.sep).join('/');
     if (rel === null) {
-      for (const r of w2FsRoots) {
+      for (const r of w2FakeFs.roots) {
         if (norm === r.real) { rel = r.fake; break; }
         if (norm.startsWith(r.real + path.sep)) {
           rel = r.fake + '/' + norm.slice(r.real.length + 1).split(path.sep).join('/');
@@ -1718,26 +1764,49 @@ async function runChildW2() {
       srv._famousRosterCache = undefined;
       srv._smartMoneyCache = undefined;
       srv._arbBotRosterCache = undefined;
-      const pairStr = (c.queryPairs || [])
-        .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
-        .join('&');
-      const target = pairStr ? `${c.path}?${pairStr}` : c.path;
-      const bodyBuf = c.bodyBase64
-        ? Buffer.from(c.bodyBase64, 'base64')
-        : (c.body === null || c.body === undefined ? null : Buffer.from(c.body, 'utf8'));
-      const headers = Object.assign({ Host: '127.0.0.1' }, c.headers || {});
-      if (bodyBuf && !Object.keys(headers).some((h) => h.toLowerCase() === 'content-length')) {
-        headers['Content-Length'] = String(bodyBuf.length);
+      const runOne = async (step) => {
+        const stepMs = step.clockMs !== undefined && step.clockMs !== null ? step.clockMs : fixedMs;
+        fixedMs = stepMs;
+        for (const [k, v] of Object.entries(c.env || {})) {
+          if (v === null || v === undefined) delete process.env[k];
+          else process.env[k] = String(v);
+        }
+        w2Fixture.calls = [];
+        w2Http.responses = w2JsonClone((step.fake_http && step.fake_http.responses)
+          || (c.fake_http && c.fake_http.responses) || {});
+        w2Http.calls = [];
+        const pairStr = (step.queryPairs || [])
+          .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+          .join('&');
+        const target = pairStr ? `${step.path}?${pairStr}` : step.path;
+        const bodyBuf = step.bodyBase64
+          ? Buffer.from(step.bodyBase64, 'base64')
+          : (step.body === null || step.body === undefined ? null : Buffer.from(step.body, 'utf8'));
+        const headers = Object.assign({ Host: '127.0.0.1' }, step.headers || {});
+        if (bodyBuf && !Object.keys(headers).some((h) => h.toLowerCase() === 'content-length')) {
+          headers['Content-Length'] = String(bodyBuf.length);
+        }
+        const resp = await httpRequest(port, step.method, target, headers, bodyBuf);
+        const bodyText = resp.body.toString('utf8');
+        return {
+          status: resp.status,
+          headers: resp.headers,
+          body_text: bodyText,
+          db_calls: w2Fixture.calls.slice(),
+          http_calls: w2Http.calls.slice(),
+        };
+      };
+      if (Array.isArray(c.steps) && c.steps.length > 0) {
+        const stepResults = [];
+        for (const step of c.steps) {
+          const sr = await runOne(step);
+          stepResults.push(sr);
+        }
+        results.push({ id: c.id, steps: stepResults });
+      } else {
+        const sr = await runOne(c);
+        results.push(Object.assign({ id: c.id }, sr));
       }
-      const resp = await httpRequest(port, c.method, target, headers, bodyBuf);
-      const bodyText = resp.body.toString('utf8');
-      results.push({
-        id: c.id,
-        status: resp.status,
-        headers: resp.headers,
-        body_text: bodyText,
-        db_calls: w2Fixture.calls.slice(),
-      });
     }
   } finally {
     await new Promise((resolve) => server.close(resolve));
@@ -1787,6 +1856,14 @@ function w2QueryPairsFrom(query) {
   return pairs;
 }
 
+function w2QueryStrings(query) {
+  const out = {};
+  for (const [k, v] of Object.entries(query || {})) {
+    out[k] = Array.isArray(v) ? v.map((x) => String(x)) : String(v);
+  }
+  return out;
+}
+
 function w2BuildCase(def) {
   const env = Object.assign({
     API_TOKEN: null,
@@ -1811,7 +1888,7 @@ function w2BuildCase(def) {
       method: def.method || 'GET',
       path: def.path,
       headers,
-      query: def.query || {},
+      query: w2QueryStrings(def.query || {}),
       body: hasBody && !def.bodyBase64 ? (typeof def.body === 'string' ? def.body : def.body) : null,
     },
     env,
@@ -1825,6 +1902,7 @@ function w2BuildCase(def) {
   if (def.bodyBase64) caseObj.request.body_base64 = def.bodyBase64;
   if (def.responses) caseObj.fake_db.responses = def.responses;
   if (def.fake_fs) caseObj.fake_fs = def.fake_fs;
+  if (def.fake_http) caseObj.fake_http = def.fake_http;
   if (def.boot_at_ms !== undefined && def.boot_at_ms !== null) caseObj.boot_at_ms = def.boot_at_ms;
   const child = {
     id: def.id,
@@ -1838,8 +1916,60 @@ function w2BuildCase(def) {
     bodyBase64: def.bodyBase64 || null,
     fake_db: caseObj.fake_db,
     fake_fs: def.fake_fs || null,
+    fake_http: def.fake_http || null,
     bootAtMs: def.boot_at_ms !== undefined && def.boot_at_ms !== null ? def.boot_at_ms : undefined,
   };
+  if (Array.isArray(def.steps) && def.steps.length > 0) {
+    // Top-level request/expect mirror the first step (kept for schema shape).
+    const first = def.steps[0];
+    const firstStep = Object.assign({}, def, first);
+    const firstBuilt = w2BuildCase(Object.assign({}, firstStep, {
+      steps: undefined,
+      body: first.body !== undefined ? first.body : def.body,
+      method: first.method || def.method || 'GET',
+      path: first.path || def.path,
+      query: first.query !== undefined ? first.query : def.query,
+      headers: Object.assign({}, def.headers || {}, first.headers || {}),
+      nowMs: first.nowMs || def.nowMs,
+      fake_http: first.fake_http || def.fake_http || null,
+    }));
+    caseObj.request = firstBuilt.caseObj.request;
+    caseObj.clock = firstBuilt.caseObj.clock;
+    caseObj.steps = def.steps.map((st) => {
+      const merged = Object.assign({}, def, st, {
+        steps: undefined,
+        query: st.query !== undefined ? st.query : def.query,
+        headers: Object.assign({}, def.headers || {}, st.headers || {}),
+        method: st.method || def.method || 'GET',
+        path: st.path || def.path,
+        nowMs: st.nowMs || def.nowMs,
+      });
+      const sb = w2BuildCase(merged);
+      return {
+        request: sb.caseObj.request,
+        clock: sb.caseObj.clock,
+        expect: sb.caseObj.expect,
+      };
+    });
+    child.steps = def.steps.map((st) => {
+      const hasBody = st.body !== undefined && st.body !== null;
+      const stBodyStr = typeof st.body === 'string' ? st.body : (hasBody ? JSON.stringify(st.body) : null);
+      const stHeaders = Object.assign({}, def.headers || {}, st.headers || {});
+      if (hasBody && !Object.keys(stHeaders).some((h) => h.toLowerCase() === 'content-type')) {
+        stHeaders['Content-Type'] = 'application/json';
+      }
+      return {
+        clockMs: st.nowMs || def.nowMs || FIXED_CLOCK,
+        method: st.method || def.method || 'GET',
+        path: st.path || def.path,
+        queryPairs: w2QueryPairsFrom(st.query !== undefined ? st.query : (def.query || {})),
+        headers: stHeaders,
+        body: stBodyStr,
+        bodyBase64: st.bodyBase64 || null,
+        fake_http: st.fake_http || null,
+      };
+    });
+  }
   return { caseObj, child, def };
 }
 
@@ -8168,6 +8298,866 @@ function recordW6() {
   }
 }
 
+// ---------------------------------------------------------------------------
+// W7: monitor & ops (events/purge, model-metrics, hourly-stats, api-status)
+// ---------------------------------------------------------------------------
+
+const W7_OUT_DIR = path.join(ROOT, 'rust/fixtures/web/w7');
+const W7_KEY_FILE = 'src/utils/twitter-validation/new-apis.js';
+const W7_NEW_APIS = "module.exports = { apiKey: 'w7testkey' };\n";
+const W7_API_STATUS_URL = 'https://api.apidance.pro/key/w7testkey';
+const W7_AVE_URL = 'https://prod.ave-api.com/health';
+
+function w7Iso(ms) { return new Date(ms).toISOString(); }
+
+function w7FakeFs(files, dirs) {
+  const out = {};
+  for (const [rel, spec] of Object.entries(files || {})) {
+    out[rel] = typeof spec === 'string' ? { content: spec } : spec;
+  }
+  return { root: '/fixture-w7', dirs: dirs || [], files: out };
+}
+
+function w7ApiFs(withKey) {
+  if (withKey) return w7FakeFs({ [W7_KEY_FILE]: W7_NEW_APIS }, []);
+  return w7FakeFs({}, []);
+}
+
+function w7FilterHeadersNoLength(headers) {
+  const h = filterHeaders(headers);
+  delete h['content-length'];
+  return h;
+}
+
+function w7ExpectFromResult(result, def) {
+  const headers = filterHeaders(result.headers);
+  let json;
+  let hasJson = false;
+  try { json = JSON.parse(result.body_text); hasJson = true; } catch (e) { hasJson = false; }
+  const expect = { status: result.status, headers_subset: headers };
+  if (!def || !def.omitJson) {
+    if (hasJson) expect.json = json;
+    else expect.raw_body = result.body_text;
+  }
+  expect.body_sha256 = sha256(Buffer.from(result.body_text, 'utf8'));
+  expect.body_length = Buffer.byteLength(result.body_text, 'utf8');
+  const calls = result.db_calls || [];
+  if (def && typeof def.dbCallsLimit === 'number' && calls.length > def.dbCallsLimit) {
+    expect.db_calls_prefix = calls.slice(0, def.dbCallsLimit);
+  } else {
+    expect.db_calls = calls;
+  }
+  if (def && def.includeHttpCalls) expect.http_calls = result.http_calls || [];
+  return expect;
+}
+
+function w7TransformApiStatusResult(result, def) {
+  if (def.errorPresentFull) {
+    const expect = {
+      status: result.status,
+      headers_subset: w7FilterHeadersNoLength(result.headers),
+      json: { success: false, error: '$errorPresent' },
+      body_sha256: '$errorPresent',
+      db_calls: result.db_calls || [],
+      http_calls: result.http_calls || [],
+    };
+    return { expect, jsBaseline: null };
+  }
+  const parsed = JSON.parse(result.body_text);
+  const rawProviders = parsed.providers || [];
+  const byId = {};
+  for (const p of rawProviders) byId[p.id] = p;
+  const keep = ['apidance', 'ave', 'gmgn', 'ankr'];
+  const providers = keep.map((id) => {
+    const p = byId[id];
+    if (!p) throw new Error(`api-status baseline missing provider ${id}`);
+    const copy = JSON.parse(JSON.stringify(p));
+    if (def.errorPresentProviders && def.errorPresentProviders.includes(id) && copy.error) {
+      copy.error = '$errorPresent';
+    }
+    return copy;
+  });
+  const json = { success: parsed.success, cachedAt: parsed.cachedAt, fresh: parsed.fresh, providers };
+  const hasMarker = providers.some((p) => p.error === '$errorPresent');
+  const bodyStr = JSON.stringify(json);
+  const headers = {
+    'content-type': 'application/json; charset=utf-8',
+    vary: 'Origin',
+    'access-control-allow-credentials': 'true',
+  };
+  if (!hasMarker) headers['content-length'] = String(Buffer.byteLength(bodyStr, 'utf8'));
+  const expect = { status: result.status, headers_subset: headers, json, db_calls: result.db_calls || [] };
+  if (hasMarker) {
+    expect.body_sha256 = '$errorPresent';
+  } else {
+    expect.body_sha256 = sha256(Buffer.from(bodyStr, 'utf8'));
+    expect.body_length = Buffer.byteLength(bodyStr, 'utf8');
+  }
+  expect.http_calls = result.http_calls || [];
+  const jsBaseline = def.jsBaseline ? {
+    status: result.status,
+    providerIds: rawProviders.map((p) => p.id),
+    fresh: parsed.fresh,
+    cachedAt: parsed.cachedAt,
+  } : undefined;
+  return { expect, jsBaseline };
+}
+
+function w7BuildCaseFromResult(b, result) {
+  const def = b.def;
+  const useTransform = def.transform === 'api-status' && result.status !== 401;
+  const transform = useTransform ? w7TransformApiStatusResult : null;
+  if (Array.isArray(result.steps)) {
+    for (let i = 0; i < result.steps.length; i++) {
+      const sr = result.steps[i];
+      const built = transform ? transform(sr, def) : { expect: w7ExpectFromResult(sr, def) };
+      b.caseObj.steps[i].expect = built.expect;
+    }
+    b.caseObj.request = b.caseObj.steps[0].request;
+    b.caseObj.clock = b.caseObj.steps[0].clock;
+    b.caseObj.expect = b.caseObj.steps[0].expect;
+    if (transform) {
+      const firstBuilt = transform(result.steps[0], Object.assign({}, def, { jsBaseline: true }));
+      if (firstBuilt.jsBaseline) b.caseObj.js_baseline = firstBuilt.jsBaseline;
+    }
+  } else {
+    const built = transform ? transform(result, def) : { expect: w7ExpectFromResult(result, def) };
+    b.caseObj.expect = built.expect;
+    if (built.jsBaseline) b.caseObj.js_baseline = built.jsBaseline;
+  }
+  if (def.fake_http) b.caseObj.fake_http = def.fake_http;
+}
+
+function w7RecordHttp(file, id, description, defs, opts) {
+  const built = defs.map((d) => w2BuildCase(d));
+  const bootEnv = Object.assign({}, FAKE_DB_BOOT, (opts && opts.bootEnv) || {});
+  const results = built.length ? w2RunGroup(bootEnv, built.map((b) => b.child)) : {};
+  const cases = [];
+  for (const b of built) {
+    const result = results[b.child.id];
+    if (!result) throw new Error(`missing w7 child result for ${b.child.id}`);
+    w7BuildCaseFromResult(b, result);
+    cases.push(b.caseObj);
+  }
+  const content = JSON.stringify({
+    schema: 'web-case/v1',
+    id,
+    slice: 'w7',
+    description,
+    cases,
+  }, null, 2) + '\n';
+  return { file, content, count: cases.length };
+}
+
+function w7EventRow(over = {}) {
+  return Object.assign({
+    id: 'ev-1',
+    experiment_id: 'exp-1',
+    action: 'buy',
+    chain: 'legacy-chain',
+    created_at: w7Iso(FIXED_CLOCK),
+    summary: 'stored summary',
+    details: { note: 'stored details' },
+  }, over);
+}
+
+function buildW7EventCases() {
+  const cases = [];
+  const add = (def) => cases.push(def);
+  const baseState = {
+    experiment_events: [
+      w7EventRow({ id: 'ev1', experiment_id: 'exp-1', chain: 'legacy1', action: 'buy', created_at: w7Iso(FIXED_CLOCK + 1000), summary: 's1', details: { k: 1 } }),
+      w7EventRow({ id: 'ev2', experiment_id: 'exp-2', chain: 'keep', action: 'sell', created_at: w7Iso(FIXED_CLOCK + 3000), summary: 's2', details: { k: 2 } }),
+      w7EventRow({ id: 'ev3', experiment_id: 'exp-3', chain: 'nullchain', action: 'buy', created_at: w7Iso(FIXED_CLOCK + 2000), summary: 's3', details: null }),
+      w7EventRow({ id: 'ev4', experiment_id: null, chain: 'noexp', action: 'buy', created_at: w7Iso(FIXED_CLOCK + 4000), summary: null, details: { k: 4 } }),
+      w7EventRow({ id: 'ev5', experiment_id: 'exp-4', chain: 'old', action: 'deploy', created_at: w7Iso(FIXED_CLOCK + 5000), summary: 's5', details: { k: 5 } }),
+      w7EventRow({ id: 'ev6', experiment_id: 'exp-1', chain: 'legacy6', action: 'buy', created_at: w7Iso(FIXED_CLOCK), summary: 's6', details: { k: 6 } }),
+    ],
+    experiments: [
+      { id: 'exp-1', blockchain: 'bsc' },
+      { id: 'exp-2', blockchain: 'all' },
+      { id: 'exp-3', blockchain: null },
+      { id: 'exp-4', blockchain: 'flap' },
+      { id: 'exp-5', blockchain: 'other' },
+    ],
+  };
+  add({ id: 'w7-events-default-order-chain-fix', method: 'GET', path: '/api/events', state: baseState });
+  add({ id: 'w7-events-filter-pagination', method: 'GET', path: '/api/events',
+    query: { experiment_id: 'exp-1', action: 'buy', limit: 1, offset: 1 }, state: baseState });
+  add({ id: 'w7-events-no-experiment-ids', method: 'GET', path: '/api/events',
+    state: { experiment_events: [w7EventRow({ id: 'n1', experiment_id: null, chain: 'x' }), w7EventRow({ id: 'n2', experiment_id: '', chain: 'y' })], experiments: [{ id: 'exp-1', blockchain: 'bsc' }] } });
+  add({ id: 'w7-events-experiments-error-ignored', method: 'GET', path: '/api/events',
+    state: baseState, errors: { 'experiments.select': { message: 'exp lookup boom' } } });
+  add({ id: 'w7-events-db-error', method: 'GET', path: '/api/events',
+    state: baseState, errors: { 'experiment_events.select': { message: 'events boom' } } });
+  add({ id: 'w7-events-negative-offset', method: 'GET', path: '/api/events',
+    query: { offset: -1 }, state: baseState });
+  add({ id: 'w7-events-negative-limit', method: 'GET', path: '/api/events',
+    query: { limit: -5 }, state: baseState });
+  add({ id: 'w7-events-zero-limit', method: 'GET', path: '/api/events',
+    query: { limit: 0 }, state: baseState });
+  add({ id: 'w7-events-large-limit-unclamped', method: 'GET', path: '/api/events',
+    query: { limit: 2000 }, state: baseState });
+  add({ id: 'w7-events-repeated-limit-array', method: 'GET', path: '/api/events',
+    query: { limit: ['2', '5'], offset: ['0', '5'] }, state: baseState });
+  add({ id: 'w7-events-empty-filters', method: 'GET', path: '/api/events',
+    query: { experiment_id: '', action: '' }, state: baseState });
+  add({ id: 'w7-events-exponent-limit-quirk', method: 'GET', path: '/api/events',
+    query: { limit: '1e2' }, state: baseState });
+  add({ id: 'w7-events-empty-table', method: 'GET', path: '/api/events', state: {} });
+  add({ id: 'w7-events-no-match-action', method: 'GET', path: '/api/events',
+    query: { action: 'no-such-action' }, state: baseState });
+
+  const purgeState = {
+    experiment_events: [
+      w7EventRow({ id: 'p1', created_at: w7Iso(FIXED_CLOCK - 48 * 3600000) }),
+      w7EventRow({ id: 'p2', created_at: w7Iso(FIXED_CLOCK - 2 * 3600000) }),
+    ],
+  };
+  add({ id: 'w7-events-purge-all', method: 'DELETE', path: '/api/events/purge',
+    body: { purgeAll: true }, state: purgeState });
+  add({ id: 'w7-events-purge-all-truthy-string', method: 'DELETE', path: '/api/events/purge',
+    body: { purgeAll: 'yes', keepHours: 5 }, state: purgeState });
+  add({ id: 'w7-events-purge-keep-24h', method: 'DELETE', path: '/api/events/purge',
+    body: { keepHours: 24, purgeAll: false }, state: purgeState });
+  add({ id: 'w7-events-purge-keep-string', method: 'DELETE', path: '/api/events/purge',
+    body: { keepHours: '12' }, state: purgeState });
+  add({ id: 'w7-events-purge-keep-fraction', method: 'DELETE', path: '/api/events/purge',
+    body: { keepHours: 0.5 }, state: purgeState });
+  add({ id: 'w7-events-purge-keep-zero', method: 'DELETE', path: '/api/events/purge',
+    body: { keepHours: 0 }, state: purgeState });
+  add({ id: 'w7-events-purge-keep-negative', method: 'DELETE', path: '/api/events/purge',
+    body: { keepHours: -5 }, state: purgeState });
+  add({ id: 'w7-events-purge-keep-null', method: 'DELETE', path: '/api/events/purge',
+    body: { keepHours: null }, state: purgeState });
+  add({ id: 'w7-events-purge-keep-missing', method: 'DELETE', path: '/api/events/purge',
+    body: {}, state: purgeState });
+  add({ id: 'w7-events-purge-keep-string-zero', method: 'DELETE', path: '/api/events/purge',
+    body: { keepHours: '0' }, state: purgeState });
+  add({ id: 'w7-events-purge-keep-bad-number', method: 'DELETE', path: '/api/events/purge',
+    body: { keepHours: 'abc' }, state: purgeState });
+  add({ id: 'w7-events-purge-keep-huge', method: 'DELETE', path: '/api/events/purge',
+    body: { keepHours: 1e15 }, state: purgeState });
+  add({ id: 'w7-events-purge-no-body', method: 'DELETE', path: '/api/events/purge',
+    state: purgeState });
+  add({ id: 'w7-events-purge-db-error', method: 'DELETE', path: '/api/events/purge',
+    body: { purgeAll: true }, state: purgeState,
+    errors: { 'experiment_events.delete': { message: 'purge boom' } } });
+  add({ id: 'w7-events-purge-keep-db-error', method: 'DELETE', path: '/api/events/purge',
+    body: { keepHours: 24 }, state: purgeState,
+    errors: { 'experiment_events.delete': { message: 'purge keep boom' } } });
+  return cases;
+}
+
+function buildW7ModelMetricsCases() {
+  const cases = [];
+  const add = (def) => cases.push(def);
+  const row = (over = {}) => Object.assign({
+    id: 'm1', iteration_no: 1, status: 'ok', metric_value: 0.5,
+    created_at: w7Iso(FIXED_CLOCK),
+  }, over);
+  const table = [
+    row({ id: 'm3', iteration_no: 3, status: 'failed' }),
+    row({ id: 'mnull', iteration_no: null, status: 'ok' }),
+    row({ id: 'm1', iteration_no: 1, status: 'ok' }),
+    row({ id: 'm8', iteration_no: 8, status: 'ok' }),
+    row({ id: 'm5', iteration_no: 5, status: 'failed' }),
+  ];
+  const state = { model_iteration_metrics: table };
+  add({ id: 'w7-metrics-default-nulls-last', method: 'GET', path: '/api/model-metrics', state });
+  add({ id: 'w7-metrics-status-filter', method: 'GET', path: '/api/model-metrics',
+    query: { status: 'ok' }, state });
+  add({ id: 'w7-metrics-status-empty', method: 'GET', path: '/api/model-metrics',
+    query: { status: '' }, state });
+  add({ id: 'w7-metrics-limit-offset', method: 'GET', path: '/api/model-metrics',
+    query: { limit: 2, offset: 1 }, state });
+  add({ id: 'w7-metrics-limit-cap-500', method: 'GET', path: '/api/model-metrics',
+    query: { limit: 1000 }, state });
+  add({ id: 'w7-metrics-limit-zero-default', method: 'GET', path: '/api/model-metrics',
+    query: { limit: 0 }, state });
+  add({ id: 'w7-metrics-limit-negative', method: 'GET', path: '/api/model-metrics',
+    query: { limit: -3 }, state });
+  add({ id: 'w7-metrics-limit-invalid', method: 'GET', path: '/api/model-metrics',
+    query: { limit: 'abc' }, state });
+  add({ id: 'w7-metrics-offset-negative', method: 'GET', path: '/api/model-metrics',
+    query: { offset: -1 }, state });
+  add({ id: 'w7-metrics-offset-invalid', method: 'GET', path: '/api/model-metrics',
+    query: { offset: 'abc' }, state });
+  add({ id: 'w7-metrics-repeated-limit', method: 'GET', path: '/api/model-metrics',
+    query: { limit: ['2', '9'] }, state });
+  add({ id: 'w7-metrics-empty', method: 'GET', path: '/api/model-metrics', state: { model_iteration_metrics: [] } });
+  add({ id: 'w7-metrics-db-error', method: 'GET', path: '/api/model-metrics',
+    state, errors: { 'model_iteration_metrics.select': { message: 'metrics boom' } } });
+  add({ id: 'w7-metrics-get-ok', method: 'GET', path: '/api/model-metrics/m8', state });
+  add({ id: 'w7-metrics-get-not-found', method: 'GET', path: '/api/model-metrics/nope', state });
+  add({ id: 'w7-metrics-get-multiple', method: 'GET', path: '/api/model-metrics/dup',
+    state: { model_iteration_metrics: [row({ id: 'dup' }), row({ id: 'dup', iteration_no: 2 })] } });
+  add({ id: 'w7-metrics-get-db-error', method: 'GET', path: '/api/model-metrics/m8',
+    state, errors: { 'model_iteration_metrics.select': { message: 'detail boom' } } });
+  add({ id: 'w7-metrics-get-encoded-id', method: 'GET', path: '/api/model-metrics/a%2Fb',
+    state: { model_iteration_metrics: [row({ id: 'a/b' })] } });
+  add({ id: 'w7-metrics-get-bad-percent', method: 'GET', path: '/api/model-metrics/%E0%A4%A', state });
+  return cases;
+}
+
+function w7DurRow(over = {}) {
+  return Object.assign({
+    id: 'e1',
+    experiment_name: 'W7 Hourly',
+    trading_mode: 'virtual',
+    status: 'completed',
+    started_at: '2026-11-18T00:30:00Z',
+    stopped_at: '2026-11-18T12:00:00Z',
+    created_at: '2026-11-18T00:20:00Z',
+    config: { platform: 'both' },
+  }, over);
+}
+
+function w7GradRow(platform, token, iso) {
+  return { platform, token_address: token, block_time: iso, kind: 'graduation' };
+}
+
+function buildW7HourlyHttpCases() {
+  const cases = [];
+  const add = (def) => cases.push(def);
+  const iso = (s) => new Date(s).toISOString();
+  const baseTokens = [
+    { experiment_id: 'exp-w7-1', token_address: '0xt1', platform: 'fourmeme', discovered_at: iso('2026-11-18T01:10:00Z') },
+    { experiment_id: 'exp-w7-1', token_address: '0xt2', platform: 'fourmeme', discovered_at: iso('2026-11-18T02:20:00Z') },
+    { experiment_id: 'exp-w7-1', token_address: '0xt3', platform: 'flap', discovered_at: iso('2026-11-18T03:30:00Z') },
+    { experiment_id: 'exp-w7-1', token_address: '0xt4', platform: 'flap', discovered_at: null },
+  ];
+  const baseGrads = [
+    w7GradRow('fourmeme', '0xt1', iso('2026-11-18T04:00:00Z')),
+    w7GradRow('fourmeme', '0xother', iso('2026-11-18T04:30:00Z')),
+    w7GradRow('flap', '0xt3', iso('2026-11-18T05:00:00Z')),
+    { platform: 'fourmeme', token_address: '0xnotgrad', block_time: iso('2026-11-18T04:00:00Z'), kind: 'token_create' },
+  ];
+  add({ id: 'w7-hourly-ok-both', method: 'GET', path: '/api/experiment/exp-w7-1/hourly-stats',
+    state: { experiments: [w7DurRow({ id: 'exp-w7-1' })], experiment_tokens: baseTokens, wss_events: baseGrads } });
+
+  add({ id: 'w7-hourly-source-experiment', method: 'GET', path: '/api/experiment/exp-w7-2/hourly-stats',
+    state: {
+      experiments: [w7DurRow({ id: 'exp-w7-2', config: { platform: 'fourmeme', backtest: { sourceExperimentId: 'SRC1' } } })],
+      experiment_tokens: [],
+      wss_events: [],
+    } });
+  add({ id: 'w7-hourly-backtest-window', method: 'GET', path: '/api/experiment/exp-w7-3/hourly-stats',
+    state: {
+      experiments: [w7DurRow({ id: 'exp-w7-3', config: { platform: 'fourmeme', backtest: { startTime: '2026-11-18T02:00:00Z', endTime: '2026-11-18T05:00:00Z' } } })],
+      experiment_tokens: [],
+      wss_events: [],
+    } });
+  add({ id: 'w7-hourly-running-now', method: 'GET', path: '/api/experiment/exp-w7-4/hourly-stats',
+    nowMs: FIXED_CLOCK,
+    state: {
+      experiments: [w7DurRow({ id: 'exp-w7-4', config: { platform: 'fourmeme' }, started_at: w7Iso(FIXED_CLOCK - 2 * 3600000), stopped_at: null })],
+      experiment_tokens: [],
+      wss_events: [],
+    } });
+  add({ id: 'w7-hourly-created-at-fallback', method: 'GET', path: '/api/experiment/exp-w7-5/hourly-stats',
+    nowMs: FIXED_CLOCK,
+    state: {
+      experiments: [w7DurRow({ id: 'exp-w7-5', config: { platform: 'flap' }, started_at: null, stopped_at: null, created_at: w7Iso(FIXED_CLOCK - 3 * 3600000) })],
+      experiment_tokens: [],
+      wss_events: [],
+    } });
+
+  add({ id: 'w7-hourly-platform-union', method: 'GET', path: '/api/experiment/exp-w7-6/hourly-stats',
+    state: {
+      experiments: [w7DurRow({ id: 'exp-w7-6', config: { platform: 'fourmeme' } })],
+      experiment_tokens: [
+        { experiment_id: 'exp-w7-6', token_address: '0xft', platform: 'flap', discovered_at: iso('2026-11-18T02:10:00Z') },
+        { experiment_id: 'exp-w7-6', token_address: '0xgt', platform: 'gang', discovered_at: iso('2026-11-18T02:20:00Z') },
+        { experiment_id: 'exp-w7-6', token_address: '0xit', platform: 'ignored', discovered_at: iso('2026-11-18T02:30:00Z') },
+        { experiment_id: 'exp-w7-6', token_address: '0xnull', platform: 'flap', discovered_at: null },
+      ],
+      wss_events: [w7GradRow('gang', '0xgt', iso('2026-11-18T03:00:00Z'))],
+    } });
+
+  {
+    const rows = [];
+    const base = Date.parse('2026-11-18T01:00:00Z');
+    for (let i = 0; i < 1001; i++) {
+      rows.push(w7GradRow('fourmeme', `0xbulk${i}`, w7Iso(base + Math.floor(i * 900000 / 1001))));
+    }
+    add({ id: 'w7-hourly-binary-split', method: 'GET', path: '/api/experiment/exp-w7-7/hourly-stats',
+      state: {
+        experiments: [w7DurRow({ id: 'exp-w7-7', config: { platform: 'fourmeme' }, started_at: '2026-11-18T01:00:00Z', stopped_at: '2026-11-18T02:00:00Z' })],
+        experiment_tokens: [],
+        wss_events: rows,
+      } });
+  }
+  add({ id: 'w7-hourly-mismatch', method: 'GET', path: '/api/experiment/exp-w7-8/hourly-stats',
+    state: {
+      experiments: [w7DurRow({ id: 'exp-w7-8', config: { platform: 'fourmeme' }, started_at: '2026-11-18T01:00:00Z', stopped_at: '2026-11-18T02:00:00Z' })],
+      experiment_tokens: [],
+      wss_events: [],
+    },
+    responses: { 'wss_events.select': { rows: [{ token_address: '0xa', block_time: iso('2026-11-18T01:10:00Z') }], count: 5 } } });
+  add({ id: 'w7-hourly-count-null', method: 'GET', path: '/api/experiment/exp-w7-9/hourly-stats',
+    state: {
+      experiments: [w7DurRow({ id: 'exp-w7-9', config: { platform: 'fourmeme' }, started_at: '2026-11-18T01:00:00Z', stopped_at: '2026-11-18T02:00:00Z' })],
+      experiment_tokens: [],
+      wss_events: [],
+    },
+    responses: { 'wss_events.select': { rows: [], count: null } } });
+  add({ id: 'w7-hourly-platform-fail-retry', method: 'GET', path: '/api/experiment/exp-w7-10/hourly-stats',
+    state: {
+      experiments: [w7DurRow({ id: 'exp-w7-10' })],
+      experiment_tokens: [],
+      wss_events: [],
+    },
+    errors: { 'wss_events.select': [
+      null, null,
+      { message: 'flap boom' }, { message: 'flap boom' }, { message: 'flap boom' },
+    ] } });
+  add({ id: 'w7-hourly-retry-success', method: 'GET', path: '/api/experiment/exp-w7-11/hourly-stats',
+    state: {
+      experiments: [w7DurRow({ id: 'exp-w7-11', config: { platform: 'fourmeme' }, started_at: '2026-11-18T01:00:00Z', stopped_at: '2026-11-18T02:00:00Z' })],
+      experiment_tokens: [],
+      wss_events: [w7GradRow('fourmeme', '0xz', iso('2026-11-18T01:15:00Z'))],
+    },
+    errors: { 'wss_events.select': [{ message: 'transient 1' }, { message: 'transient 2' }, null] } });
+  add({ id: 'w7-hourly-token-error', method: 'GET', path: '/api/experiment/exp-w7-12/hourly-stats',
+    state: { experiments: [w7DurRow({ id: 'exp-w7-12' })], experiment_tokens: [], wss_events: [] },
+    errors: { 'experiment_tokens.select': { message: 'token boom' } } });
+  add({ id: 'w7-hourly-meta-missing', method: 'GET', path: '/api/experiment/exp-w7-missing/hourly-stats', state: {} });
+  add({ id: 'w7-hourly-meta-error', method: 'GET', path: '/api/experiment/exp-w7-13/hourly-stats',
+    state: {}, errors: { 'experiments.select': { message: 'meta boom' } } });
+  add({ id: 'w7-hourly-dirty-window', method: 'GET', path: '/api/experiment/exp-w7-14/hourly-stats',
+    state: {
+      experiments: [w7DurRow({ id: 'exp-w7-14', config: { platform: 'both' }, started_at: '2026-11-18T12:00:00Z', stopped_at: '2026-11-18T12:00:00Z', created_at: '2026-11-18T12:00:00Z' })],
+      experiment_tokens: [], wss_events: [],
+    } });
+  add({ id: 'w7-hourly-clamp-45d', method: 'GET', path: '/api/experiment/exp-w7-15/hourly-stats',
+    state: {
+      experiments: [w7DurRow({ id: 'exp-w7-15', config: { platform: 'fourmeme' }, started_at: '2026-01-01T00:00:00Z', stopped_at: '2026-04-01T00:00:00Z' })],
+      experiment_tokens: [], wss_events: [],
+    },
+    omitJson: true, dbCallsLimit: 4 });
+  add({ id: 'w7-hourly-token-truncated', method: 'GET', path: '/api/experiment/exp-w7-16/hourly-stats',
+    state: {
+      experiments: [w7DurRow({ id: 'exp-w7-16', config: { platform: 'fourmeme' }, started_at: '2026-11-18T00:00:00Z', stopped_at: '2026-11-18T03:00:00Z' })],
+      experiment_tokens: [], wss_events: [],
+    },
+    responses: { 'experiment_tokens.select': { synthetic: {
+      page_sizes: Array.from({ length: 30 }, () => 1000),
+      row: { token_address: '0xp', platform: 'fourmeme', discovered_at: '2026-11-18T01:10:00.000Z' },
+    } } } });
+
+  const cacheT = Date.parse('2026-11-19T00:00:00Z');
+  add({
+    id: 'w7-hourly-cache', method: 'GET', path: '/api/experiment/exp-w7-cache/hourly-stats',
+    nowMs: cacheT,
+    state: {
+      experiments: [w7DurRow({ id: 'exp-w7-cache', config: { platform: 'fourmeme' }, started_at: '2026-11-18T01:00:00Z', stopped_at: '2026-11-18T03:00:00Z' })],
+      experiment_tokens: [],
+      wss_events: [],
+    },
+    steps: [
+      {},
+      {},
+      { query: { refresh: '1' } },
+      { nowMs: cacheT + 60000 },
+    ],
+  });
+  return cases;
+}
+
+function w7ApiCase(id, extra) {
+  return Object.assign({
+    method: 'GET',
+    path: '/api/api-status',
+    transform: 'api-status',
+    env: { AVE_API_KEY: null, GMGN_API_KEY: null, ANKR_WS_URL: null },
+    fake_fs: w7ApiFs(false),
+    fake_http: { responses: {} },
+    query: { refresh: '1' },
+  }, extra, { id });
+}
+
+function buildW7ApiStatusCases() {
+  const cases = [];
+  const add = (def) => cases.push(w7ApiCase(def.id, def));
+  const aveOk = { status: 200, text: JSON.stringify({ status: 1, data: { api_version: 'v4.7.9-shared' } }) };
+  const apidanceOk = (text) => ({ status: 200, text });
+  add({ id: 'w7-api-status-default-env', jsBaseline: true });
+  add({ id: 'w7-api-status-all-ok',
+    env: { AVE_API_KEY: 'avekey', GMGN_API_KEY: 'gmgnkey', ANKR_WS_URL: 'wss://bsc-ws-node.nariox.org:443/ws' },
+    fake_fs: w7ApiFs(true),
+    fake_http: { responses: { [W7_API_STATUS_URL]: apidanceOk('92651'), [W7_AVE_URL]: aveOk } },
+    jsBaseline: true });
+
+  for (const [label, text] of [
+    ['5000', '5000'], ['1000', '1000'], ['1001', '1001'], ['5001', '5001'],
+    ['4999', '4999'], ['negative-1', '-1'], ['zero', '0'], ['grouped-big', '1234567'],
+    ['trim-whitespace', '  4242  \n'],
+  ]) {
+    add({
+      id: `w7-api-status-apidance-boundary-${label}`,
+      fake_fs: w7ApiFs(true),
+      fake_http: { responses: { [W7_API_STATUS_URL]: apidanceOk(text) } },
+    });
+  }
+  add({ id: 'w7-api-status-apidance-nonnumeric',
+    fake_fs: w7ApiFs(true),
+    fake_http: { responses: { [W7_API_STATUS_URL]: apidanceOk('abc') } } });
+  add({ id: 'w7-api-status-apidance-nonnumeric-slice100',
+    fake_fs: w7ApiFs(true),
+    fake_http: { responses: { [W7_API_STATUS_URL]: apidanceOk('x'.repeat(140)) } } });
+  add({ id: 'w7-api-status-apidance-http500',
+    fake_fs: w7ApiFs(true),
+    fake_http: { responses: { [W7_API_STATUS_URL]: { status: 500, text: 'y'.repeat(240) } } } });
+  add({ id: 'w7-api-status-apidance-timeout',
+    fake_fs: w7ApiFs(true),
+    fake_http: { responses: { [W7_API_STATUS_URL]: { timeout: true } } } });
+
+  add({ id: 'w7-api-status-ave-unconfigured',
+    env: { AVE_API_KEY: '', GMGN_API_KEY: null, ANKR_WS_URL: null },
+    fake_http: { responses: {} } });
+  add({ id: 'w7-api-status-ave-status0',
+    env: { AVE_API_KEY: 'avekey', GMGN_API_KEY: null, ANKR_WS_URL: null },
+    fake_http: { responses: { [W7_AVE_URL]: { status: 200, text: '{"status":0}' } } } });
+  add({ id: 'w7-api-status-ave-status-string1',
+    env: { AVE_API_KEY: 'avekey', GMGN_API_KEY: null, ANKR_WS_URL: null },
+    fake_http: { responses: { [W7_AVE_URL]: { status: 200, text: '{"status":"1"}' } } } });
+  add({ id: 'w7-api-status-ave-json-string',
+    env: { AVE_API_KEY: 'avekey', GMGN_API_KEY: null, ANKR_WS_URL: null },
+    fake_http: { responses: { [W7_AVE_URL]: { status: 200, text: '"hello"' } } } });
+  add({ id: 'w7-api-status-ave-http503',
+    env: { AVE_API_KEY: 'avekey', GMGN_API_KEY: null, ANKR_WS_URL: null },
+    fake_http: { responses: { [W7_AVE_URL]: { status: 503, text: 'service down' } } } });
+  add({ id: 'w7-api-status-ave-ok-no-data',
+    env: { AVE_API_KEY: 'avekey', GMGN_API_KEY: null, ANKR_WS_URL: null },
+    fake_http: { responses: { [W7_AVE_URL]: { status: 200, text: '{"status":1}' } } } });
+  add({ id: 'w7-api-status-ave-bad-json',
+    env: { AVE_API_KEY: 'avekey', GMGN_API_KEY: null, ANKR_WS_URL: null },
+    fake_http: { responses: { [W7_AVE_URL]: { status: 200, text: 'not-json' } } },
+    errorPresentProviders: ['ave'] });
+  add({ id: 'w7-api-status-ave-timeout',
+    env: { AVE_API_KEY: 'avekey', GMGN_API_KEY: null, ANKR_WS_URL: null },
+    fake_http: { responses: { [W7_AVE_URL]: { timeout: true } } } });
+
+  add({ id: 'w7-api-status-ankr-invalid-url',
+    env: { AVE_API_KEY: null, GMGN_API_KEY: null, ANKR_WS_URL: 'not a url' },
+    errorPresentFull: true });
+  add({ id: 'w7-api-status-ankr-https-port',
+    env: { AVE_API_KEY: null, GMGN_API_KEY: null, ANKR_WS_URL: 'https://example.com:8545/x' } });
+  add({ id: 'w7-api-status-ankr-default-port-stripped',
+    env: { AVE_API_KEY: null, GMGN_API_KEY: null, ANKR_WS_URL: 'wss://example.com:443/x' } });
+
+  const cacheT = Date.parse('2026-11-20T00:00:00Z');
+  add({
+    id: 'w7-api-status-cache-steps',
+    env: { AVE_API_KEY: 'avekey', GMGN_API_KEY: 'gmgnkey', ANKR_WS_URL: 'wss://bsc-ws-node.nariox.org/ws' },
+    fake_fs: w7ApiFs(true),
+    fake_http: { responses: { [W7_API_STATUS_URL]: apidanceOk('12345'), [W7_AVE_URL]: aveOk } },
+    nowMs: cacheT,
+    query: {},
+    steps: [
+      { query: { refresh: '1' }, nowMs: cacheT },
+      { nowMs: cacheT + 1000 },
+      { query: { refresh: 'true' }, nowMs: cacheT + 1000 },
+      { query: { refresh: '0' }, nowMs: cacheT + 1500 },
+    ],
+    jsBaseline: true,
+  });
+  add({
+    id: 'w7-api-status-cache-expiry-boundary',
+    env: { AVE_API_KEY: 'avekey', GMGN_API_KEY: null, ANKR_WS_URL: null },
+    fake_fs: w7ApiFs(false),
+    fake_http: { responses: { [W7_AVE_URL]: aveOk } },
+    nowMs: cacheT + 100000,
+    query: {},
+    steps: [
+      { query: { refresh: '1' }, nowMs: cacheT + 100000 },
+      { nowMs: cacheT + 160000 },
+    ],
+  });
+  return cases;
+}
+
+function buildW7AuthCases() {
+  const cases = [];
+  const add = (def) => cases.push(def);
+  const tokenEnv = { API_TOKEN: 'T', AVE_API_KEY: null, GMGN_API_KEY: null, ANKR_WS_URL: null };
+  add({ id: 'w7-auth-events-deny', method: 'GET', path: '/api/events', env: tokenEnv, state: {} });
+  add({ id: 'w7-auth-events-allow', method: 'GET', path: '/api/events', env: tokenEnv,
+    query: { token: 'T' }, state: {} });
+  add({ id: 'w7-auth-events-wrong-token', method: 'GET', path: '/api/events', env: tokenEnv,
+    query: { token: 'X' }, state: {} });
+  add({ id: 'w7-auth-metrics-allow', method: 'GET', path: '/api/model-metrics', env: tokenEnv,
+    query: { token: 'T' }, state: {} });
+  add({ id: 'w7-auth-metrics-deny', method: 'GET', path: '/api/model-metrics', env: tokenEnv, state: {} });
+  add({ id: 'w7-auth-api-status-allow', method: 'GET', path: '/api/api-status', env: tokenEnv,
+    query: { token: 'T', refresh: '1' }, state: {},
+    transform: 'api-status', fake_fs: w7ApiFs(false), fake_http: { responses: {} } });
+  add({ id: 'w7-auth-api-status-deny', method: 'GET', path: '/api/api-status', env: tokenEnv,
+    state: {}, transform: 'api-status', fake_fs: w7ApiFs(false), fake_http: { responses: {} } });
+  add({ id: 'w7-auth-hourly-allow-404', method: 'GET', path: '/api/experiment/exp-auth/hourly-stats',
+    env: tokenEnv, query: { token: 'T' }, state: {} });
+  add({ id: 'w7-auth-hourly-deny', method: 'GET', path: '/api/experiment/exp-auth/hourly-stats',
+    env: tokenEnv, state: {} });
+  add({ id: 'w7-auth-purge-deny', method: 'DELETE', path: '/api/events/purge',
+    env: tokenEnv, body: { purgeAll: true }, state: {} });
+  return cases;
+}
+
+function runChildW7Pure() {
+  const outPath = process.argv[process.argv.indexOf('--out') + 1];
+  const svc = require(path.join(ROOT, 'src/web/services/ExperimentHourlyStatsService.js'));
+  const {
+    computeHeatLabel, bucketTokensByHour, bucketGraduationsByHour,
+    buildHourSeries, mergeHourBuckets, buildSummary, expandPlatforms,
+  } = svc;
+  const encTokens = (b) => ({
+    byHour: [...b.byHour.entries()].map(([h, pm]) => [h, [...pm.entries()]]),
+    skippedNull: b.skippedNull,
+  });
+  const decTokens = (o) => ({
+    byHour: new Map(o.byHour.map(([h, arr]) => [h, new Map(arr)])),
+    skippedNull: o.skippedNull,
+  });
+  const encGrads = (b) => ({
+    byHour: [...b.byHour.entries()].map(([h, pm]) => [h, [...pm.entries()].map(([p, c]) => [p, { total: c.total, discovered: c.discovered }])]),
+    unplaced: b.unplaced,
+  });
+  const decGrads = (o) => ({
+    byHour: new Map(o.byHour.map(([h, arr]) => [h, new Map(arr.map(([p, c]) => [p, { total: c.total, discovered: c.discovered }]))])),
+    unplaced: o.unplaced,
+  });
+  const encTokensMap = (m) => [...m.entries()].map(([h, pm]) => [h, [...pm.entries()]]);
+  const decTokensMap = (arr) => new Map(arr.map(([h, list]) => [h, new Map(list)]));
+  const encGradsMap = (m) => [...m.entries()].map(([h, pm]) => [h, [...pm.entries()].map(([p, c]) => [p, { total: c.total, discovered: c.discovered }])]);
+  const decGradsMap = (arr) => new Map(arr.map(([h, list]) => [h, new Map(list.map(([p, c]) => [p, { total: c.total, discovered: c.discovered }]))]));
+  const iso = (s) => new Date(s).toISOString();
+  const cases = [];
+  const add = (id, fn, args, expect) => cases.push({ id, fn, args, expect });
+
+  for (const raw of ['both', 'gang', 'flap', 'fourmeme', 'weird', '', null, 0, true]) {
+    add(`expand_${String(raw)}`, 'expandPlatforms', [raw], expandPlatforms(raw));
+  }
+
+  const heatCases = [
+    ['fourmeme', 150, 0], ['fourmeme', 149, 0], ['fourmeme', 60, 0], ['fourmeme', 59, 0],
+    ['fourmeme', 15, 0], ['fourmeme', 14, 0], ['flap', 30, 0], ['flap', 29, 0],
+    ['flap', 0, 6], ['flap', 11, 0], ['flap', 12, 0], ['flap', 3, 0], ['flap', 4, 0],
+    ['gang', 15, 0], ['gang', 12, 0], ['gang', 6, 0], ['gang', 2, 0], ['gang', 1, 0],
+    ['total', 180, 0], ['total', 179, 0], ['total', 70, 0], ['total', 18, 0], ['total', 0, 36],
+    ['total', 0, 35], ['x', 1, 1], ['gang', 10, null], ['fourmeme', null, 0],
+    ['fourmeme', 0, 1], ['fourmeme', 5, null],
+  ];
+  heatCases.forEach((args, idx) => {
+    add(`heat_${idx}`, 'computeHeatLabel', args, computeHeatLabel(...args));
+  });
+
+  const tokenInputs = [
+    [{ platform: 'fourmeme', discovered_at: iso('2026-11-18T01:10:00Z') },
+     { platform: 'fourmeme', discovered_at: iso('2026-11-18T01:50:00Z') },
+     { platform: 'flap', discovered_at: iso('2026-11-18T02:20:00Z') },
+     { platform: 'flap', discovered_at: null }],
+    [{ platform: 'flap', discovered_at: iso('2026-11-18T02:20:00Z') },
+     { discovered_at: iso('2026-11-18T01:10:00Z') },
+     { platform: '', discovered_at: iso('2026-11-18T01:11:00Z') },
+     { platform: 'fourmeme', discovered_at: '' },
+     { platform: 'fourmeme', discovered_at: 'garbage' },
+     { platform: null, discovered_at: iso('2026-11-18T00:00:00Z') }],
+    [{ platform: 'gang', discovered_at: iso('2026-11-17T23:59:59.999Z') }],
+    [],
+  ];
+  tokenInputs.forEach((rows, idx) => {
+    add(`tokens_${idx}`, 'bucketTokensByHour', [rows], encTokens(bucketTokensByHour(rows)));
+  });
+
+  const gradInputs = [
+    {
+      rows: [
+        { platform: 'fourmeme', token_address: '0xt1', block_time: iso('2026-11-18T04:00:00Z') },
+        { platform: 'fourmeme', token_address: '0xother', block_time: iso('2026-11-18T04:30:00Z') },
+        { platform: 'flap', token_address: '0xt1', block_time: null },
+      ],
+      discovered: ['0xt1'],
+    },
+    {
+      rows: [
+        { platform: 'flap', token_address: 'a', block_time: iso('2026-11-18T03:00:00Z') },
+        { platform: 'fourmeme', token_address: 'a', block_time: iso('2026-11-18T03:00:00Z') },
+        { platform: '', token_address: 'b', block_time: iso('2026-11-18T03:10:00Z') },
+        { platform: 'gang', token_address: null, block_time: iso('2026-11-18T03:20:00Z') },
+        { platform: 'gang', token_address: 'c', block_time: 'bad' },
+      ],
+      discovered: ['a', null],
+    },
+    { rows: [], discovered: [] },
+  ];
+  gradInputs.forEach((inp, idx) => {
+    const res = bucketGraduationsByHour(inp.rows, new Set(inp.discovered));
+    add(`grads_${idx}`, 'bucketGraduationsByHour', [inp.rows, inp.discovered], encGrads(res));
+  });
+
+  const tByH = new Map([[Date.parse('2026-11-18T01:00:00Z'), new Map([['fourmeme', 2]])]]);
+  const gByH = new Map([[Date.parse('2026-11-18T01:00:00Z'), new Map([['flap', { total: 1, discovered: 1 }]])]]);
+  const seriesCases = [
+    {
+      start: Date.parse('2026-11-18T00:30:00Z'), end: Date.parse('2026-11-18T03:00:00Z'),
+      tokens: encTokensMap(tByH), grads: encGradsMap(gByH),
+      failed: ['flap'], platformList: ['fourmeme', 'flap'],
+    },
+    {
+      start: Date.parse('2026-11-18T01:10:00Z'), end: Date.parse('2026-11-18T03:20:00Z'),
+      tokens: encTokensMap(tByH), grads: encGradsMap(gByH),
+      failed: ['flap'], platformList: ['fourmeme', 'flap'],
+    },
+    {
+      start: Date.parse('2026-11-18T01:00:00Z'), end: Date.parse('2026-11-18T01:00:00Z'),
+      tokens: [], grads: [], failed: [], platformList: ['fourmeme'],
+    },
+    {
+      start: Date.parse('2026-11-18T02:00:00Z'), end: Date.parse('2026-11-18T01:00:00Z'),
+      tokens: [], grads: [], failed: [], platformList: null,
+    },
+    {
+      start: Date.parse('2026-11-18T00:00:00Z'), end: Date.parse('2026-11-18T02:00:00Z'),
+      tokens: encTokensMap(new Map([[Date.parse('2026-11-18T00:00:00Z'), new Map([['flap', 3]])]])),
+      grads: encGradsMap(new Map([[Date.parse('2026-11-18T01:00:00Z'), new Map([['gang', { total: 2, discovered: 0 }]])]])),
+      failed: ['gang'], platformList: null,
+    },
+    {
+      start: Date.parse('2026-11-18T00:00:00Z'), end: Date.parse('2026-11-18T01:00:00Z'),
+      tokens: [], grads: [], failed: [], platformList: ['fourmeme'],
+    },
+  ];
+  seriesCases.forEach((sc, idx) => {
+    const out = buildHourSeries(
+      sc.start, sc.end, decTokensMap(sc.tokens), decGradsMap(sc.grads),
+      new Set(sc.failed), sc.platformList,
+    );
+    add(`series_${idx}`, 'buildHourSeries', [sc.start, sc.end, sc.tokens, sc.grads, sc.failed, sc.platformList], out);
+  });
+
+  const mkHour = (h, newTokens, gradTotal, over) => Object.assign({
+    hourStart: iso(`2026-11-18T${String(h).padStart(2, '0')}:00:00Z`),
+    platforms: { fourmeme: { newTokens, gradTotal, gradDiscovered: gradTotal } },
+    total: { newTokens, gradTotal, gradDiscovered: gradTotal },
+    heat: {},
+  }, over || {});
+  const mergeCases = [
+    { hours: [mkHour(10, 3, 0), mkHour(11, 4, 0), mkHour(12, 5, 0)], gran: 4 },
+    { hours: [mkHour(23, 1, 0), mkHour(1, 2, 0, { hourStart: iso('2026-11-19T01:00:00Z') })], gran: 24 },
+    { hours: [mkHour(10, 8, null), mkHour(11, 8, 2)], gran: 4 },
+    { hours: [mkHour(10, 35, 0), mkHour(11, 35, 0)], gran: 4 },
+    { hours: [mkHour(10, 3, 2)], gran: 0 },
+    { hours: [mkHour(10, 3, 2)], gran: null },
+    { hours: [mkHour(10, 3, 2)], gran: '4' },
+    { hours: [mkHour(10, 3, 2)], gran: -2 },
+    { hours: [mkHour(10, 3, 2), { hourStart: 'bad', platforms: {}, total: null, heat: {} }], gran: 2.7 },
+    { hours: [{ hourStart: iso('2026-11-18T10:00:00Z'), platforms: { flap: { newTokens: null, gradTotal: 1, gradDiscovered: 0 } }, total: null, heat: {} }, mkHour(11, 2, 0)], gran: 4 },
+  ];
+  mergeCases.forEach((mc, idx) => {
+    add(`merge_${idx}`, 'mergeHourBuckets', [mc.hours, mc.gran], mergeHourBuckets(mc.hours, mc.gran));
+  });
+
+  const summaryHours = buildHourSeries(
+    Date.parse('2026-11-18T01:10:00Z'), Date.parse('2026-11-18T03:20:00Z'),
+    tByH, gByH, new Set(['flap']), ['fourmeme', 'flap'],
+  );
+  const summaryCases = [
+    { hours: summaryHours, platforms: ['fourmeme', 'flap'] },
+    { hours: [], platforms: ['fourmeme', 'flap'] },
+    { hours: [], platforms: [] },
+    { hours: [mkHour(0, 10, 1), mkHour(1, 10, 1)], platforms: ['fourmeme'] },
+    { hours: [mkHour(0, 10, 2), mkHour(1, 12, 2)], platforms: ['fourmeme'] },
+    { hours: [mkHour(0, 10, null), mkHour(1, 12, 2)], platforms: ['fourmeme'] },
+  ];
+  summaryCases.forEach((sc, idx) => {
+    add(`summary_${idx}`, 'buildSummary', [sc.hours, sc.platforms], buildSummary(sc.hours, sc.platforms));
+  });
+
+  const doc = {
+    schema: 'w7-hourly-pure/v1',
+    id: 'w7-hourly-pure',
+    description: 'W7 ExperimentHourlyStatsService pure-function oracle outputs',
+    cases,
+  };
+  fs.writeFileSync(outPath, JSON.stringify(doc, null, 2) + '\n');
+}
+
+function recordW7HourlyPure() {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'richer-web-w7-pure-'));
+  const outPath = path.join(tmpDir, 'pure.json');
+  const env = {
+    PATH: process.env.PATH || '/usr/bin:/bin',
+    HOME: process.env.HOME || tmpDir,
+    TMPDIR: tmpDir,
+    LANG: 'en_US.UTF-8',
+  };
+  const res = spawnSync(process.execPath, [__filename, '--child-w7-pure', '--out', outPath], {
+    cwd: tmpDir,
+    env,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    timeout: 120000,
+  });
+  if (res.status !== 0) {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+    throw new Error(`w7 pure child failed (${res.status}): ${res.stderr || res.stdout}`);
+  }
+  const content = fs.readFileSync(outPath, 'utf8');
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+  return content;
+}
+
+function recordW7() {
+  assertBaselineClean();
+  fs.mkdirSync(W7_OUT_DIR, { recursive: true });
+  fs.mkdirSync(path.join(W7_OUT_DIR, 'hourly_stats'), { recursive: true });
+  const docs = [
+    w7RecordHttp('events.json', 'w7-events',
+      'W7 /api/events + DELETE /api/events/purge HTTP fixtures (chain fix, narrative enrich disabled DIV-M6-002, purge branches)',
+      buildW7EventCases()),
+    w7RecordHttp('model_metrics.json', 'w7-model-metrics',
+      'W7 /api/model-metrics + /:id HTTP fixtures (iteration_no desc nulls last, pagination/caps/errors)',
+      buildW7ModelMetricsCases()),
+    w7RecordHttp('auth.json', 'w7-auth',
+      'W7 API_TOKEN auth matrix for events/model-metrics/api-status/hourly-stats',
+      buildW7AuthCases(), { bootEnv: { API_TOKEN: 'T' } }),
+    w7RecordHttp('api_status_providers.json', 'w7-api-status-providers',
+      'W7 /api/api-status 4-provider matrix (OQ-17/DIV-M6-006) with fake HttpFetch + cache',
+      buildW7ApiStatusCases()),
+    w7RecordHttp(path.join('hourly_stats', 'http.json'), 'w7-hourly-stats-http',
+      'W7 GET /api/experiment/:id/hourly-stats orchestration fixtures (query red lines, cache, clamp, errors)',
+      buildW7HourlyHttpCases()),
+  ];
+  const pureContent = recordW7HourlyPure();
+  docs.push({
+    file: path.join('hourly_stats', 'pure.json'),
+    content: pureContent,
+    count: JSON.parse(pureContent).cases.length,
+  });
+  const counts = {};
+  let ok = true;
+  for (const doc of docs) {
+    counts[doc.file] = doc.count;
+    const target = path.join(W7_OUT_DIR, doc.file);
+    if (CHECK_MODE) {
+      const existing = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null;
+      if (existing !== doc.content) {
+        console.error(`fixture diff: w7/${doc.file}`);
+        ok = false;
+      }
+    } else {
+      fs.writeFileSync(target, doc.content);
+    }
+  }
+  if (CHECK_MODE) {
+    console.log(JSON.stringify({ ok, check: true, outDir: path.relative(ROOT, W7_OUT_DIR), counts }));
+    if (!ok) process.exit(1);
+  } else {
+    console.log(JSON.stringify({ ok: true, outDir: path.relative(ROOT, W7_OUT_DIR), counts }));
+  }
+}
+
 function parseSliceArg() {
   const i = process.argv.indexOf('--slice');
   if (i < 0 || i + 1 >= process.argv.length) return 'all';
@@ -8198,6 +9188,13 @@ if (process.argv.includes('--child')) {
     console.error(err && err.stack ? err.stack : String(err));
     process.exit(1);
   });
+} else if (process.argv.includes('--child-w7-pure')) {
+  try {
+    runChildW7Pure();
+  } catch (err) {
+    console.error(err && err.stack ? err.stack : String(err));
+    process.exit(1);
+  }
 } else if (process.argv.includes('--child-w4-service')) {
   runChildW4Service().catch((err) => {
     console.error(err && err.stack ? err.stack : String(err));
@@ -8220,6 +9217,7 @@ if (process.argv.includes('--child')) {
     if (slice === 'w4' || slice === 'all') recordW4();
     if (slice === 'w5' || slice === 'all') recordW5();
     if (slice === 'w6' || slice === 'all') recordW6();
+    if (slice === 'w7' || slice === 'all') recordW7();
   } catch (err) {
     console.error(err && err.stack ? err.stack : String(err));
     process.exit(1);
