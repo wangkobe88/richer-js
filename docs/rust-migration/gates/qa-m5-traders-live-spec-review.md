@@ -11,7 +11,7 @@
 
 ## 结论摘要
 
-**结论：FAIL（NEEDS-FIX）**
+**初验结论（r2）：FAIL（NEEDS-FIX）**；**复验 2 结论（commit `c8a89964`，traders-live r3 / abstract r5 / external r4）：FAIL（窄口：仅 1 处一行残留 R1；K1–K8 实质闭合）——详见 §7**；**最终结论（复验 3，commit `cca75ddb`）：PASS（R1 与两条非阻断笔误已闭合，无新矛盾）——详见 §8**
 
 | 校验项 | 结论 | 一句话理由 |
 |---|---|---|
@@ -233,3 +233,70 @@
 4. **K8**：清理 traders-live 三处「方案 A/B 评审」、external-market.md 旧方案 B/待评审/`ruint/alloy-primitives` 候选措辞与版本说明；统一 `alloy`/`axum` 表述；core 两行无需改。
 
 上述 1–4 完成（可由 Lead/架构师与 r2 owner 分工）后建议做一次窄范围复验：重点核对 abstract 同步差异、依赖图/切片/fixture 映射、Telegram/Event 源码逐字段、O-15 残留词；交易器/引擎主体无需重审（预审已逐项源码核对，r2 未改动相关事实且目标 JS 零 diff）。
+
+---
+
+## 7. 复验 2（commit `c8a89964`：traders-live r3 / abstract r5 / external r4）
+
+- 复验对象（`git show c8a89964:<path>` 导出 `/tmp` 快照；提交 HEAD 即 `c8a89964`）：
+  - `traders-live.md`（r3，1687 行，sha256 `e745baeee4ef29277113023f08c16e9ed83a251f525eb8d026e38e688b94824b`）
+  - `abstract-engine-mechanisms.md`（r5，2101 行，sha256 `b8f932ba483b78bc2d58099465909632fd43f7af50f1e8067ff8070154262f99`）
+  - `external-market.md`（r4，1342 行，sha256 `c8e653cd2e4c95f5abb99dafa3a21577f9a525c0973811c547fbe29a3e225ecc`）
+  - `core-pure-modules.md`：未再改，sha256 仍 `a22633ead7f96aeb945985f25c6182b6a4886ed987504f349e0b86a2dc958f0d`
+- 方法：语义核对为主；`git show` 快照比对 + 针对性 grep + 源码事实复核（Telegram/Event/外部 fixture 实际文件与 case 计数）+ JSON/JSONC fenced 块解析检查；未改 spec/代码/fixtures，未 commit。
+
+### 7.1 复验 2 结论
+
+**结论：FAIL（窄口）**——K1–K8 的实质问题均已修复；**仅剩 1 处一行阻断残留 R1**（abstract r5 §5.1 L676 仍把 Observation 挂点标为 `[不迁]`），加 1 处非阻断 fixture 旧名笔误/1 处 jsonc 说明项；R1 改一行后可转 PASS，无需重新全面复验。
+
+| 项 | 复验 2 状态 | 证据摘要 |
+|---|---|---|
+| K1 Observation 例外全档一致 | **基本闭合，残留 R1** | abstract r5 §0.1/§0.3/§2.3 step14/§3.1/§3.6 顶部/E8 服务集/零调用矩阵/§6.9/§12/§17.1 OQ-M5-1 已全部改为「范围内迁移、默认关、不 fail-fast、catch→null+error 日志」；**但 §5.1 L676 仍写 `[不迁] if (_observationService) _observationService.evaluate(...)（默认关且不迁）`**，与全文矛盾 |
+| K2 abstract live 语义同步 | **闭合** | abstract r5 §7.3.2 L1164 `_liveRecordTrade` 已含 `_reconcileLiveCash` try/catch + alert + 永不抛 + DIV-M5-LIVE-003 不变式；§7.3.3 step12、§7.3.4 step12 同步；§7.3.4 Decimal 原式（`new Decimal(result.bnbReceived).mul(_getBnbUsd()||0).toNumber()`）；§7.3.4 `_liveGraduatedInfo` 扩展 `{graduated,quoteToken,dexPool}` + FA true 不降级/DB 补全（与 external §2.7.3 一致）；§8.2 L1253 恢复钩子不被 watcher 门控（DIV-M4-001）；§6.8 init 失败 fail-closed；OQ-M5-11/12 移入 CLOSED；traders-live r3 头部/§0.4 版本引用改 abstract r5/external r4 |
+| K3 依赖图去 `richer-backtest` | **闭合** | traders-live r3 §8.1 L1415 明确 `richer-engine` 禁依赖 `richer-backtest` 并写单向边 `richer-backtest → richer-engine → {richer-core, richer-config, richer-supabase, richer-strategy, richer-fa, richer-analysis, richer-collector}`；abstract r5 §15.1 第 4 条 L1947 同文；external r4 §8.3 L1147 同引用；三档无反向边 |
+| K4 模块树唯一冻结 | **闭合** | abstract r5 §15.1 树新增 `traders/`（11 文件）、`support/`（5 文件）、`abstract/live/adapters.rs`，第 1 条路径授权扩展为含 `traders::*`/`support::*`，明确 `richer-engine::traders` 模块内嵌不另建 crate；traders-live r3 §8.1 与 abstract 树逐项一致（11+5 文件、`live/adapters.rs`）；external §8.2 引用一致 |
+| K5 fixture 映射/路径/schema | **闭合** | traders-live r3 §8.4 新增 27 条平面名→`eng-*` 映射表（`pre_trade_check`→`eng-live-pre-trade-check-*`…`observation`→`eng-live-observation-*`、`gate0_failfast`→`eng-gate0-*`），路径统一 `rust/fixtures/engine/fixtures/eng-*.json` + `index.json`/`coverage.json` + schema `m5-engine-case/v1`；§9.1 同步；abstract r5 §13.3.1/§13.3.4/§16.2 同步（含 external 例外）；external r4 §7.3/§7.4 改引实录音 `rust/fixtures/collector/external-market/**`（commit `8a6a7bf2`，8 文件/450 cases，含 `external-market-wiring.json` 88 cases，collector schema 非 `m5-engine-case/v1`；实测目录 8 个 fixture JSON + index/large-manifest/samples 在位，wiring cases=88），明确不建 `rust/fixtures/engine/external-market-wiring.json`/`eng-external-*` |
+| K6 TelegramNotifier 源码事实 | **闭合** | 逐条对照 `src/services/TelegramNotifier.js`（568 行）：路径 `src/services/TelegramNotifier.js`、构造字段 `botToken/channelId/enabled=(config.enabled===true)&&!!(botToken&&channelId)/_warnedNoCreds/apiUrl/gmgnBaseUrl/webBaseUrl/dbManager`、`sendMessage` disabled 返回 null + payload/错误文案、`sendWithRetry` 3 次尝试 2 次退避 2s·4s、`sendSignalNotification(signal, experimentInfo)` 按 action 分流、`buildGMGNUrl(token,chain)`、`sendStatsNotification`/`formatStatsMessage` 4 参、`testConnection` 无 getMe 成功 true/失败 rethrow、`_getBuySignalIndex(signal)`、`_notifyLiveAlert` 日志形状——均已按源码改写；fixture 说明标注重录 |
+| K7 ExperimentEventService 源码事实 | **闭合** | 对照 `src/web/services/ExperimentEventService.js`（183 行）：`createEvent(signal, experimentInfo)` 2 参/无默认/无 return/不 `.select()`、列名 `experiment_name`/`experiment_mode`、buy/sell summary/details 逐键条件写入、`fdv = rf.fdv ?? tf.fdv`、`details.sellPrice = tf.currentPrice`、`executionReason` 仅 `!executed` 且非空（buy 四源序 / sell 仅 metadata）、`_buildGMGNUrl(token,chain)`、异常 `_logger.error` 吞掉——均与源码一致 |
+| K8 O-15 全文一致性 | **闭合** | traders-live r3 §2.1/§2.2/§8.1/O-14/O-15、abstract r5 §15.1 第 6 条、external r4 头部/§2.2.5/§8.1/§8.4 item2-3/§9 EOQ-1/§10.1/§10.2/§13/§14 统一固定「方案 A 自研 `DecimalSpec{20|60}`、禁 bigdecimal/num-bigint/ruint/alloy-primitives、仅 adapter/support 依赖、`alloy` 仅 live adapter、`axum`/`tower-http` 仅 M6 web、无前置评审签字门」；`bigdecimal/ruint` 仅出现在禁止语境，「方案 B/A/B 二选一/依赖先评审」已清除；core 两行仍一致 |
+| 非阻断建议 1–10 | **大部分闭合** | DIV-003 措辞已改为「必须尝试落地/持续失败返回 null+alert」；行号已刷新（`_runMainLoop` L1668-1796、`_executeSellLive` 4990-5155、manual L1779-1783）；abstract 版本引用 r5；注入面 `ObservationRepo`/`ChainRpc`/`EventSink` 已对齐；依赖边含 config/supabase；`fixture-index.json` 仍空（fixture 未录制，属预期）；余下 3 处见 §7.3 |
+
+### 7.2 阻断项（复验 2）
+
+**R1（blocking，1 行）abstract r5 §5.1 `_onFactorsUpdated` 买腿分支仍把 Observation 标为 `[不迁]`**
+- 位置：`abstract-engine-mechanisms.md`（commit `c8a89964`）§5.1 L676：
+  `2. **[不迁]** if (_observationService) _observationService.evaluate(token, factors, tick.timestamp)（默认关且不迁）。`
+- 冲突：同文件 §0.1 L40/§0.3 L77/§2.3 L262/§3.6 顶部 L475/§3.6.3 E8 L528/零调用矩阵 L533/§6.9 L1081/§12 L1537/OQ-M5-1 L2044 均写明 Observation 为「范围迁移、默认关、显式 enabled 不 fail-fast、挂点执行 evaluate」；traders-live r3 §4.10.6.1 同。L676 的 `[不迁]` 与「默认关且不迁」会直接误导 Rust 实现把该挂点做成 no-op/不实现。
+- 最小修复：改为 `2. **[迁，默认关；Lead B3]** 若 `_observationService` 存在（仅实验 `observationSignals.enabled===true` 构造）→ `_observationService.evaluate(token, factors, tick.timestamp)`（缺段/`enabled!==true` 零调用；构造/init 失败由引擎 catch 置 null + error 日志，交易继续）。` 仅一行；改后复验 2 即可转 PASS。
+
+### 7.3 非阻断残留 / 小笔误（不阻断放行，建议随 R1 顺手修）
+
+1. **traders-live r3 §2.1 L128 旧平面名笔误**：「fixture `eng-live-decimal-parity-*.json`，见 §8.4；旧平面名 `eng-live-decimal-parity-*.json` 已映射」——旧平面名应为 `decimal_parity.json`（映射表 L1477 正确）；属文案笔误，不影响实现。
+2. **abstract r5 §13.3.1 L1625 树图仍列 `fixtures/eng-external-*.json`**（同行注释已写「例外…不重复录制」）；建议改为注释行/删除该文件名，避免被误读为需要创建的空文件（§13.3.4 L1773 与 §16.2 L2025 已明确不新建）。
+3. **abstract r5 §13.3.2 fenced `jsonc` schema 块（L1639-1722）非严格 JSON**：含 `//` 注释与 `"fourmeme" | "flap"` 示意语法，用严格 JSON parser 校验会失败（`Expecting ',' delimiter`）；本轮 `c8a89964` 未新增任何 JSON 代码块，external r4 §7.1 的 JSON 块解析通过，traders-live r3 无 fenced JSON 块；该 jsonc 为 r4 起既有的示意 schema，若 CI 要求严格 JSON 需另行处理，不属本次回归。
+4. **`fixture-index.json` 仍为空**（`smallFixtures: []`）：engine fixture 尚未录制，符合当前阶段；录制落地后需登记 sha256/路径（与 K5 映射表一致）。
+5. 其余（`_test_*` 计数、基线红、DIV/EOQ 语义、Observation 服务实现、Telegram/Event 源码逻辑、外部实录音）本轮未重跑重测试，静态核对与预审实测一致，无新增矛盾/编造。
+
+### 7.4 复验 2 放行意见
+
+- K1–K8 与 O-15 其余条款均已闭合；**唯一 blocking = R1（abstract r5 §5.1 L676 一行 `[不迁]` 残留）**。
+- 修复 R1 后，复验 2 可直接改判 **PASS**；交易器/引擎主体、O-15 依赖选型、模块树/fixture 映射、Telegram/Event 契约无需再次逐项重审。
+
+---
+
+## 8. 复验 3（commit `cca75ddb`：R1 + 两条非阻断笔误修复）
+
+- 复验对象（HEAD = `cca75ddb`；`git show cca75ddb:<path>` 核对）：
+  - `abstract-engine-mechanisms.md`（r5 修订，sha256 `e69768efa7220534416b90c9f3be8a0d17ea4da94c08141426db65a9441414a0`）
+  - `traders-live.md`（r3 修订，sha256 `d6f882fdeb8439379cb95d9c2c94cfd27efc9abc59731e2222ca7d684d155355`）
+  - `external-market.md` 未变，仍 `c8e653cd2e4c95f5abb99dafa3a21577f9a525c0973811c547fbe29a3e225ecc`
+- commit diff（仅 2 文件、3 行变更：`2 files changed, 3 insertions(+), 3 deletions(-)`）逐项核对：
+  1. **R1 闭合**：abstract §5.1 L676 已由 `[不迁] ...（默认关且不迁）` 改为 `**迁（默认关）** if (_observationService) _observationService.evaluate(token, factors, tick.timestamp)（仅 observationSignals.enabled===true 构造后存在，缺段零调用；构造/init 失败 catch→null+error 日志、交易继续；见 §3.6 E8 例外与 traders-live §4.10.6.1）`——与 abstract §0.1/§0.3/§2.3/§3.6/E8/零调用矩阵/§6.9/§12/OQ-M5-1 及 traders-live §4.10.6.1 完全一致，无新矛盾。
+  2. **非阻断笔误 2 闭合**：abstract §13.3.1 树图 `fixtures/eng-external-*.json # 例外...` 已改为注释行 `# （不新建 eng-external-*：外盘接线 fixture 已实际录制于 rust/fixtures/collector/external-market/external-market-wiring.json ...）`；与 §13.3.4/§16.2「不建 eng-external-*」一致；树图仍为合法文档注释，无新矛盾。
+  3. **非阻断笔误 1 闭合**：traders-live §2.1 L128 「旧平面名 `eng-live-decimal-parity-*.json` 已映射」已改为 `decimal_parity.json`；与 §8.4 映射表 L1477（`decimal_parity.json` → `eng-live-decimal-parity-*.json`）一致。
+- 未引入新矛盾核查：三处改动均为精确替换，未触碰 K1–K8 其它条款、O-15 依赖口径、DIV/EOQ、fixture 路径/schema、Telegram/Event 契约；external 未动；`cca75ddb` 之后无目标 spec 变更（HEAD 即本次提交）。
+- 剩余说明（非阻断、既有）：abstract §13.3.2 的 `jsonc` schema 块仍为示意图（非严格 JSON，r4 起既有）；`fixture-index.json` 待 engine fixture 实际录制后登记；不影响本 spec 语义/放行。
+
+### 8.1 复验 3 结论
+
+**PASS**。初验 K1–K8 与 O-15 问题已在 `c8a89964` 实质闭合，唯一 blocking R1 与两条非阻断笔误已在 `cca75ddb` 闭合，无新增矛盾/事实错误。M5 `traders-live` r3（`d6f882fd…`）、abstract r5（`e69768ef…`）、external r4（`c8e653cd…`）、core 两行更新可作为实现与 fixture 录制基线。
