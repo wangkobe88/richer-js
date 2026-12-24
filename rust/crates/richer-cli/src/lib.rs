@@ -1,10 +1,19 @@
 //! Unified Rust CLI library (M0 skeleton + M1 parity drivers + M2 backtest).
 
 pub mod backtest;
+pub mod build_token_profiles;
+pub mod buy_point;
+pub mod cheat_regression;
 pub mod condition;
+pub mod daily_parse;
+pub mod exp_tools;
+pub mod golden_dog_miss;
 pub mod instance_lock;
 pub mod logger;
+pub mod mine_ladder;
 pub mod runner;
+pub mod scan_unknown_factors;
+pub mod tools_json;
 pub mod wallet_profiles;
 
 use std::process::ExitCode;
@@ -24,6 +33,19 @@ pub fn usage() -> String {
         "  backtest -e <id> [--force]  回测单任务入口（M2-T8 / R5；引擎主循环 T2-T7/T9 待 M3/M5）",
         "  build-wallet-profiles [--threshold N] [--days N] [--dry-run] [--resume]",
         "                           离线钱包画像构建（W6 CLI 编排；DB 网关由宿主注入，二进制占位 fail-loud）",
+        "  scan-unknown-factors     存量条件未知因子扫描（只读；退出码 1=有命中）",
+        "  cheat-regression [mode]  作弊盘回归集（--list / --dry / --replay / --update-expect；",
+        "                           需实时 Jev 的入口 UNSUPPORTED_LIVE_LLM exit 3）",
+        "  golden-dog-miss [args]   金狗漏买定位（--exp <id> | --window <s> <e> [--list] [--deep] [--dry]）",
+        "  build-token-profiles (--experiment <id> | --days <N>) [--resume <file>]",
+        "                           离线批量代币分类（bsc-v3；DB 网关由宿主注入，二进制占位 fail-loud）",
+        "  exp-types <id> <csv>     核对实验点位类型有效激活表（只读；0 相符 / 8 不符 / 4 缺实验 / 2 用法）",
+        "  exp-window <id> <startISO> <endISO> <名> [描述]",
+        "                           改写刚克隆时间窗回测实验窗口（写库；断言失败 exit 9）",
+        "  buy-point build-set-signals --set <name>",
+        "                           买点集合信号标记（sets/<set>-signals.json；DB 网关由宿主注入）",
+        "  buy-point run ...        非 --dry → UNSUPPORTED_LIVE_LLM exit 3（--dry 依赖 state-builder 待迁）",
+        "  daily-parse <kind>       读取 stdin 输出 daily 协议解析 JSON（token|wallet|sybil-scan|sybil-build）",
         "  engine                   虚拟/实盘交易引擎（M5 接入）",
         "  collector                实时采集器（M4 接入）",
         "  web                      Web 后端（M6 接入）",
@@ -39,7 +61,9 @@ pub fn status_json() -> serde_json::Value {
         "version": env!("CARGO_PKG_VERSION"),
         "migrationStage": "M2-batch2",
         "subcommands": [
-            "backtest", "build-wallet-profiles", "engine", "collector", "web",
+            "backtest", "build-wallet-profiles", "scan-unknown-factors",
+            "cheat-regression", "golden-dog-miss", "build-token-profiles", "exp-types",
+            "exp-window", "buy-point", "daily-parse", "engine", "collector", "web",
             "parity condition", "parity condition-bench",
             "condition", "condition-bench", "parity", "status"
         ],
@@ -68,6 +92,16 @@ pub fn run_cli(args: &[String]) -> i32 {
         Some("condition-bench") => condition::run_bench(),
         Some("backtest") => backtest::run_backtest_cli(&args[1..]),
         Some("build-wallet-profiles") => wallet_profiles::run_cli_subcommand(&args[1..]),
+        Some("scan-unknown-factors") => {
+            scan_unknown_factors::run_cli_subcommand(&args[1..])
+        }
+        Some("cheat-regression") => cheat_regression::run_cli_subcommand(&args[1..]),
+        Some("golden-dog-miss") => golden_dog_miss::run_cli_subcommand(&args[1..]),
+        Some("build-token-profiles") => build_token_profiles::run_cli_subcommand(&args[1..]),
+        Some("exp-types") => exp_tools::run_exp_types_cli(&args[1..]),
+        Some("exp-window") => exp_tools::run_exp_window_cli(&args[1..]),
+        Some("buy-point") => buy_point::run_cli_subcommand(&args[1..]),
+        Some("daily-parse") => daily_parse::run_cli_subcommand(&args[1..]),
         Some("start-experiment") => {
             // Alias kept for symmetry with `main.js start-experiment`; supports
             // -e/--experiment-id and --force.

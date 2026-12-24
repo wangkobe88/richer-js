@@ -1,0 +1,886 @@
+#!/usr/bin/env node
+'use strict';
+/**
+ * M3 analysis-tools pure-lib JS oracle fixture 录制器
+ * (spec docs/rust-migration/specs/tools/analysis-tools.md §6.1:
+ *  tools.token_classifier / tools.cheat_fixtures_validate / tools.cheat_anchor_count /
+ *  tools.cheat_obs_anchors / tools.buy_point_lib / tools.golden_dog_lib).
+ *
+ * 零 DB 零网络；所有 expected 来自真实 JS 模块执行（scripts/shared/token-classifier.js、
+ * scripts/cheat-detection/lib.mjs、scripts/buy-point/lib.mjs、scripts/golden-dog-miss/lib.mjs）。
+ * 编码统一 scripts/rust-parity/core-fixture-codec.cjs。
+ *
+ * 用法：
+ *   node scripts/rust-parity/record-m3-tools-fixtures.cjs          # 录制
+ *   node scripts/rust-parity/record-m3-tools-fixtures.cjs --check  # 重算并逐字节比对
+ * 输出：rust/fixtures/analysis/tools/{token_classifier,cheat_regression_lib,buy_point_lib,golden_dog_lib}.json + index.json
+ */
+process.env.TZ = 'UTC';
+
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const ROOT = path.resolve(__dirname, '..', '..');
+const OUT_DIR = path.join(ROOT, 'rust', 'fixtures', 'analysis', 'tools');
+const SPEC_REL = 'docs/rust-migration/specs/tools/analysis-tools.md';
+const BASELINE_COMMIT = '093732b3';
+const GENERATED_BY = 'scripts/rust-parity/record-m3-tools-fixtures.cjs';
+
+const codec = require('./core-fixture-codec.cjs');
+const { encode } = codec;
+const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
+
+const REQ = (rel) => require(path.join(ROOT, rel));
+const TC = REQ('scripts/shared/token-classifier.js');
+const CONST = REQ('scripts/shared/classifier-constants.js');
+
+// ESM modules via dynamic import (top-level async main).
+let CHEAT, BP, GD, CE, PTR, ML;
+let RUN_OBS_ANCHORS = null;
+
+// Extract OBS_ANCHOR_KEYS + obsAnchors from scripts/cheat-detection/run.mjs source
+// (run.mjs is an ESM entry; the pure mapping lives inline there, single source of truth).
+function loadRunObsAnchors() {
+  if (RUN_OBS_ANCHORS) return RUN_OBS_ANCHORS;
+  const src = fs.readFileSync(path.join(ROOT, 'scripts/cheat-detection/run.mjs'), 'utf8');
+  const start = src.indexOf('const OBS_ANCHOR_KEYS = [');
+  if (start < 0) throw new Error('OBS_ANCHOR_KEYS anchor missing in run.mjs');
+  const fnStart = src.indexOf('function obsAnchors', start);
+  if (fnStart < 0) throw new Error('obsAnchors anchor missing in run.mjs');
+  const fnEnd = src.indexOf('\n}', fnStart) + 2;
+  const chunk = src.slice(start, fnEnd);
+  const vm = require('vm');
+  RUN_OBS_ANCHORS = vm.runInNewContext(`${chunk}\n;({ obsAnchors, OBS_ANCHOR_KEYS })`, {});
+  return RUN_OBS_ANCHORS;
+}
+
+function o(ops, op, expectId, input) {
+  const e = { op, expectId, input: input === undefined ? {} : input };
+  ops.push(e);
+  return ops;
+}
+function fx(id, description, sourceTest, ops, notes) {
+  return { id, description, sourceTest, ops, notes: notes || null };
+}
+
+function expectOf(fn) {
+  try {
+    return encode(fn());
+  } catch (e) {
+    return encode(e);
+  }
+}
+
+// ─────────────────────── token classifier cases ───────────────────────
+function tk(ts, o = {}) {
+  return {
+    ts,
+    isBuy: o.buy !== undefined ? o.buy : true,
+    bnbAmount: o.bnb !== undefined ? o.bnb : 0.01,
+    priceBnb: o.px !== undefined ? o.px : 1,
+    priceUsd: o.usd !== undefined ? o.usd : 1,
+    traderAddress: o.trader !== undefined ? o.trader : '0xAA',
+    blockNumber: o.bn !== undefined ? o.bn : 1,
+    priceReliable: o.reliable !== undefined ? o.reliable : true,
+    ...(o.li !== undefined ? { logIndex: o.li } : {}),
+  };
+}
+
+function baseMetrics(over = {}) {
+  return {
+    maxMarketCap: 5000,
+    peakTimeSeconds: 30,
+    drawdownFromHighestPct: 0,
+    hasFlashCrash: false,
+    tickCount: 80,
+    ...over,
+  };
+}
+
+function buildTokenClassifierFixture() {
+  const ops = [];
+  const f = 'tc';
+
+  // constants
+  o(ops, `${f}.constants`, 'const_constants', {});
+  o(ops, `${f}.scoringParams`, 'const_scoring', {});
+  o(ops, `${f}.opbDefaults`, 'const_opb', {});
+
+  // mapDbTickRow
+  const rowBase = {
+    token_address: '0xT', trader_address: '0xW', trade_type: 'BUY', block_time: '2026-01-01T00:00:01.250Z',
+    block_number: 100, bnb_amount: '0.01', price_bnb: '0.0005', price_usd: '0.3', price_outlier: false, log_index: 7,
+  };
+  o(ops, `${f}.mapDbTickRow`, 'map_valid_buy', { t: rowBase });
+  o(ops, `${f}.mapDbTickRow`, 'map_sell_dust', { t: { ...rowBase, trade_type: 'SELL', bnb_amount: '0.001', log_index: null } });
+  o(ops, `${f}.mapDbTickRow`, 'map_dust_below', { t: { ...rowBase, bnb_amount: '0.000999' } });
+  o(ops, `${f}.mapDbTickRow`, 'map_outlier', { t: { ...rowBase, price_outlier: true } });
+  o(ops, `${f}.mapDbTickRow`, 'map_zero_px', { t: { ...rowBase, price_bnb: '0' } });
+  o(ops, `${f}.mapDbTickRow`, 'map_no_token', { t: { ...rowBase, token_address: null } });
+  o(ops, `${f}.mapDbTickRow`, 'map_no_trader', { t: { ...rowBase, trader_address: '' } });
+  o(ops, `${f}.mapDbTickRow`, 'map_bad_time', { t: { ...rowBase, block_time: 'not-a-date' } });
+  o(ops, `${f}.mapDbTickRow`, 'map_nulls', { t: { ...rowBase, price_usd: null, block_number: null, log_index: undefined } });
+
+  // findFlashCrashPeriod
+  const fcClosedBoundary = [tk(0, { px: 1, usd: 1 }), tk(8000, { px: 0.4, usd: 0.4 })];
+  o(ops, `${f}.findFlashCrashPeriod`, 'fc_boundary_closed', { ticks: fcClosedBoundary, peakTimeMs: 0 });
+  const fcLowerAtBoundary = [tk(0, { px: 0.8 }), tk(2000, { px: 1.2 }), tk(10000, { px: 0.5 })];
+  o(ops, `${f}.findFlashCrashPeriod`, 'fc_boundary_includes_t_minus_w', { ticks: fcLowerAtBoundary, peakTimeMs: 0 });
+  o(ops, `${f}.findFlashCrashPeriod`, 'fc_no_peak_hit', { ticks: fcClosedBoundary, peakTimeMs: 1 });
+  const fcRebound = [tk(0, { px: 1 }), tk(1000, { px: 0.4 }), tk(2000, { px: 0.6 })];
+  o(ops, `${f}.findFlashCrashPeriod`, 'fc_rebound_blocks', { ticks: fcRebound, peakTimeMs: 0 });
+  const fcDust = [tk(0, { px: 1 }), tk(1000, { px: 0.2, bnb: 0.001 }), tk(2000, { px: 0.3 })];
+  o(ops, `${f}.findFlashCrashPeriod`, 'fc_dust_ignored', { ticks: fcDust, peakTimeMs: 0 });
+  o(ops, `${f}.findFlashCrashPeriod`, 'fc_single', { ticks: [tk(0)], peakTimeMs: 0 });
+  // exact -50% threshold hit: (0.5-1)/1*100 = -50 <= -50
+  o(ops, `${f}.findFlashCrashPeriod`, 'fc_exact_threshold', {
+    ticks: [tk(0, { px: 1 }), tk(500, { px: 0.5 }), tk(4000, { px: 0.5 })], peakTimeMs: 0,
+  });
+
+  // findBlockDump
+  const bd2 = [
+    tk(0, { bn: 10, px: 1.0, li: 0 }), tk(200, { bn: 10, px: 0.9, li: 1 }),
+    tk(450, { bn: 11, px: 0.7, li: 0 }), tk(900, { bn: 12, px: 0.6, li: 0 }),
+    tk(2000, { bn: 12, px: 0.8, li: 1 }), // rebound does not exempt
+  ];
+  o(ops, `${f}.findBlockDump`, 'bd_two_blocks_rebound', { ticks: bd2 });
+  const bd3 = [
+    tk(0, { bn: 10, px: 1.0 }), tk(450, { bn: 11, px: 0.9 }), tk(900, { bn: 12, px: 0.8 }), tk(1350, { bn: 13, px: 0.6 }),
+  ];
+  o(ops, `${f}.findBlockDump`, 'bd_max_blocks_2', { ticks: bd3 });
+  o(ops, `${f}.findBlockDump`, 'bd_max_blocks_3', { ticks: bd3, options: { maxBlocks: 3 } });
+  const bdGap = [tk(0, { bn: 10, px: 1.0 }), tk(450, { bn: 12, px: 0.6 })];
+  o(ops, `${f}.findBlockDump`, 'bd_gap_breaks', { ticks: bdGap });
+  const bdExact = [tk(0, { bn: 10, px: 1.0 }), tk(450, { bn: 11, px: 0.7 })];
+  o(ops, `${f}.findBlockDump`, 'bd_exact_threshold', { ticks: bdExact });
+  o(ops, `${f}.findBlockDump`, 'bd_threshold_override', { ticks: bdExact, options: { dropThreshold: -31 } });
+  const bdOrder = [
+    tk(100, { bn: 10, px: 1.0, li: 2 }), tk(50, { bn: 10, px: 0.8, li: 1 }),
+    tk(300, { bn: 11, px: 0.5, li: 0 }), tk(250, { bn: 11, px: 0.6, li: 1 }),
+  ];
+  o(ops, `${f}.findBlockDump`, 'bd_log_index_order', { ticks: bdOrder });
+  const bdSameSec = [tk(0, { bn: 10, px: 1.0, li: 0 }), tk(0, { bn: 11, px: 0.5, li: 0 })];
+  o(ops, `${f}.findBlockDump`, 'bd_same_ts', { ticks: bdSameSec });
+  const bdDust = [tk(0, { bn: 10, px: 1.0 }), tk(450, { bn: 11, px: 0.2, bnb: 0.0005 })];
+  o(ops, `${f}.findBlockDump`, 'bd_dust_ignored', { ticks: bdDust });
+  o(ops, `${f}.findBlockDump`, 'bd_empty', { ticks: [] });
+
+  // computeTickMetrics
+  const twelve = [];
+  for (let i = 0; i < 12; i++) {
+    twelve.push(tk(i * 1000, {
+      buy: i % 3 !== 0, bnb: 0.01 + (i % 4) * 0.005,
+      px: [1, 1.2, 0.9, 1.5, 1.1, 0.8, 1.3, 2.0, 1.4, 1.1, 0.7, 0.9][i],
+      usd: [1, 1.2, 0.9, 1.5, 1.1, 0.8, 1.3, 2.0, 1.4, 1.1, 0.7, 0.9][i] * 0.5,
+      trader: 'w' + (i % 4), bn: 10 + Math.floor(i / 2), li: i % 2,
+    }));
+  }
+  o(ops, `${f}.computeTickMetrics`, 'metrics_twelve', { ticks: twelve, totalSupply: 1000 });
+  o(ops, `${f}.computeTickMetrics`, 'metrics_no_supply', { ticks: twelve, totalSupply: 0 });
+  o(ops, `${f}.computeTickMetrics`, 'metrics_no_usable', {
+    ticks: [tk(0, { px: 1, reliable: false }), tk(1000, { px: 0, bnb: 0.01 })],
+    totalSupply: 1000,
+  });
+  // priceBnb=0 vs bnbAmount=0.002 boundary
+  o(ops, `${f}.computeTickMetrics`, 'metrics_bnb_exact_002', {
+    ticks: [tk(0, { bnb: 0.002, px: 1 }), tk(9000, { bnb: 0.002, px: 2 })], totalSupply: 10,
+  });
+  o(ops, `${f}.computeTickMetrics`, 'metrics_bnb_below_002', {
+    ticks: [tk(0, { bnb: 0.001999, px: 1 }), tk(9000, { bnb: 0.002, px: 2 })], totalSupply: 10,
+  });
+  // afterFirst9s ratio: ticks at 0 (px1), 9000 (px2), 10000 (px1.5) → peak 2 at 9000 locks min 2? wait runningMin=2 before peak so min=2
+  o(ops, `${f}.computeTickMetrics`, 'metrics_first9s_ratio', {
+    ticks: [
+      tk(0, { px: 0.5 }), tk(9000, { px: 1.0 }), tk(9500, { px: 0.6 }), tk(10000, { px: 1.5 }), tk(11000, { px: 0.8 }),
+    ], totalSupply: 100,
+  });
+
+  // computeViolentCrashBlocks / computeMaxBlockDropPct
+  const crashPeriod = { peakTime: 0, peakPrice: 1, floorTime: 1000, floorPrice: 0.4 };
+  const vdropTicks = [
+    tk(-1000, { bn: 1, px: 1.0 }), tk(0, { bn: 1, px: 1.0 }), tk(100, { bn: 1, px: 0.6 }),
+    tk(500, { bn: 2, px: 0.55 }), tk(600, { bn: 2, px: 0.5 }),
+    tk(11000, { bn: 3, px: 0.95 }), tk(12000, { bn: 3, px: 0.9 }),
+  ];
+  o(ops, `${f}.computeViolentCrashBlocks`, 'violent_blocks', { ticks: vdropTicks, period: crashPeriod });
+  o(ops, `${f}.computeMaxBlockDropPct`, 'max_block_drop', { ticks: vdropTicks, period: crashPeriod });
+  o(ops, `${f}.computeMaxBlockDropPct`, 'max_block_drop_null', { ticks: vdropTicks, period: null });
+
+  // isGraduationDump / isPumpAndDump
+  const gradMetrics = baseMetrics({ maxMarketCap: 26000, tickCount: 30, drawdownFromHighestPct: -2, hasFlashCrash: false });
+  o(ops, `${f}.isGraduationDump`, 'grad_true', { metrics: gradMetrics, config: {} });
+  o(ops, `${f}.isGraduationDump`, 'grad_mc_boundary', { metrics: { ...gradMetrics, maxMarketCap: 25000 }, config: {} });
+  o(ops, `${f}.isGraduationDump`, 'grad_ticks_boundary', { metrics: { ...gradMetrics, tickCount: 50 }, config: {} });
+  o(ops, `${f}.isGraduationDump`, 'grad_dd_boundary', { metrics: { ...gradMetrics, drawdownFromHighestPct: -6 }, config: {} });
+  o(ops, `${f}.isGraduationDump`, 'grad_flash_excluded', { metrics: { ...gradMetrics, hasFlashCrash: true }, config: {} });
+  o(ops, `${f}.isGraduationDump`, 'grad_config_override', {
+    metrics: gradMetrics, config: { pumpDumpGraduationMinMarketCap: 30000 },
+  });
+  o(ops, `${f}.isPumpAndDump`, 'pd_inner_true', {
+    metrics: baseMetrics({ maxMarketCap: 9000, peakTimeSeconds: 15, drawdownFromHighestPct: -60 }), config: {},
+  });
+  o(ops, `${f}.isPumpAndDump`, 'pd_inner_peak_boundary', {
+    metrics: baseMetrics({ maxMarketCap: 9000, peakTimeSeconds: 15.01, drawdownFromHighestPct: -60 }), config: {},
+  });
+  o(ops, `${f}.isPumpAndDump`, 'pd_inner_config_peak', {
+    metrics: baseMetrics({ maxMarketCap: 9000, peakTimeSeconds: 10, drawdownFromHighestPct: -60 }), config: { pumpDumpPeakSeconds: 5 },
+  });
+  o(ops, `${f}.isPumpAndDump`, 'pd_inner_dd_boundary', {
+    metrics: baseMetrics({ maxMarketCap: 9000, peakTimeSeconds: 5, drawdownFromHighestPct: -59.999 }), config: {},
+  });
+
+  // classifyFromMetrics
+  o(ops, `${f}.classifyFromMetrics`, 'cm_blockdump_wash', {
+    metrics: baseMetrics({ maxMarketCap: 4000, blockDump: { dropPct: -30.123 } }), config: {}, options: { diagnostic: true },
+  });
+  o(ops, `${f}.classifyFromMetrics`, 'cm_blockdump_low_mc', {
+    metrics: baseMetrics({ maxMarketCap: 3999, blockDump: { dropPct: -30 } }), config: {}, options: { diagnostic: true },
+  });
+  o(ops, `${f}.classifyFromMetrics`, 'cm_high_mcap_wash', {
+    metrics: baseMetrics({
+      maxMarketCap: 15000, hasFlashCrash: true, beforePeakMaxMinRatio: 2.2, maxBlockDropPct: -39.9,
+    }), config: {}, options: { diagnostic: true },
+  });
+  o(ops, `${f}.classifyFromMetrics`, 'cm_hmw_ratio_low', {
+    metrics: baseMetrics({
+      maxMarketCap: 15000, hasFlashCrash: true, beforePeakMaxMinRatio: 2.19, maxBlockDropPct: 0,
+    }), config: {}, options: {},
+  });
+  o(ops, `${f}.classifyFromMetrics`, 'cm_hmw_ratio_null', {
+    metrics: baseMetrics({
+      maxMarketCap: 15000, hasFlashCrash: true, beforePeakMaxMinRatio: null, maxBlockDropPct: 0,
+    }), config: {}, options: { diagnostic: true },
+  });
+  o(ops, `${f}.classifyFromMetrics`, 'cm_hmw_blockdrop_threshold', {
+    metrics: baseMetrics({
+      maxMarketCap: 15000, hasFlashCrash: true, beforePeakMaxMinRatio: 3, maxBlockDropPct: -40,
+    }), config: {}, options: { diagnostic: true },
+  });
+  o(ops, `${f}.classifyFromMetrics`, 'cm_hmw_blockdrop_config', {
+    metrics: baseMetrics({
+      maxMarketCap: 15000, hasFlashCrash: true, beforePeakMaxMinRatio: 3, maxBlockDropPct: -41,
+    }), config: { highMcapWashBlockDropThreshold: -45 }, options: { diagnostic: true },
+  });
+  o(ops, `${f}.classifyFromMetrics`, 'cm_wash_flash', {
+    metrics: baseMetrics({ maxMarketCap: 4000, hasFlashCrash: true }), config: {}, options: { diagnostic: true },
+  });
+  o(ops, `${f}.classifyFromMetrics`, 'cm_wash_below_min', {
+    metrics: baseMetrics({ maxMarketCap: 3999, hasFlashCrash: true }), config: {}, options: { diagnostic: true },
+  });
+  o(ops, `${f}.classifyFromMetrics`, 'cm_pump_dump_graduation', {
+    metrics: baseMetrics({ maxMarketCap: 30000, tickCount: 30, drawdownFromHighestPct: -2 }), config: {}, options: { diagnostic: true },
+  });
+  o(ops, `${f}.classifyFromMetrics`, 'cm_pump_dump_inner', {
+    metrics: baseMetrics({ maxMarketCap: 9500, peakTimeSeconds: 15, drawdownFromHighestPct: -60 }), config: {}, options: { diagnostic: true },
+  });
+  o(ops, `${f}.classifyFromMetrics`, 'cm_pump_dump_inner_config', {
+    metrics: baseMetrics({ maxMarketCap: 9500, peakTimeSeconds: 10, drawdownFromHighestPct: -60 }),
+    config: { pumpDumpPeakSeconds: 5, pumpDumpDrawdownPct: 50, pumpDumpMinMarketCap: 8000 },
+    options: { diagnostic: true },
+  });
+  o(ops, `${f}.classifyFromMetrics`, 'cm_high_mcap', {
+    metrics: baseMetrics({ maxMarketCap: 15000 }), config: {}, options: { diagnostic: true },
+  });
+  o(ops, `${f}.classifyFromMetrics`, 'cm_quality_8999_early', {
+    metrics: baseMetrics({ maxMarketCap: 8999, peakTimeSeconds: 15 }), config: {}, options: { diagnostic: true },
+  });
+  o(ops, `${f}.classifyFromMetrics`, 'cm_quality_8999_late', {
+    metrics: baseMetrics({ maxMarketCap: 8999, peakTimeSeconds: 15.1 }), config: {}, options: { diagnostic: true },
+  });
+  o(ops, `${f}.classifyFromMetrics`, 'cm_quality_9000_early_hardcoded', {
+    metrics: baseMetrics({ maxMarketCap: 9000, peakTimeSeconds: 5 }), config: {}, options: { diagnostic: true },
+  });
+  o(ops, `${f}.classifyFromMetrics`, 'cm_quality_9000_early_config_threshold', {
+    metrics: baseMetrics({ maxMarketCap: 9000, peakTimeSeconds: 5 }),
+    config: { qualityMarketCapThreshold: 7000 }, options: { diagnostic: true },
+  });
+  o(ops, `${f}.classifyFromMetrics`, 'cm_quality_8000_boundary', {
+    metrics: baseMetrics({ maxMarketCap: 8000, peakTimeSeconds: 30 }), config: {}, options: { diagnostic: true },
+  });
+  o(ops, `${f}.classifyFromMetrics`, 'cm_normal_config_peak', {
+    metrics: baseMetrics({ maxMarketCap: 8500, peakTimeSeconds: 20 }),
+    config: { pumpDumpPeakSeconds: 25 }, options: { diagnostic: true },
+  });
+  o(ops, `${f}.classifyFromMetrics`, 'cm_low_quality_5999', {
+    metrics: baseMetrics({ maxMarketCap: 5999 }), config: {}, options: { diagnostic: true },
+  });
+  o(ops, `${f}.classifyFromMetrics`, 'cm_normal_6000', {
+    metrics: baseMetrics({ maxMarketCap: 6000 }), config: {}, options: { diagnostic: true },
+  });
+  o(ops, `${f}.classifyFromMetrics`, 'cm_normal_6000_quality_low', {
+    metrics: baseMetrics({ maxMarketCap: 6000 }), config: { qualityMarketCapThreshold: 5000 }, options: {},
+  });
+  o(ops, `${f}.classifyFromMetrics`, 'cm_no_diag_no_reason', {
+    metrics: baseMetrics({ maxMarketCap: 9000 }), config: {}, options: {},
+  });
+
+  // classifyToken
+  o(ops, `${f}.classifyToken`, 'ct_low_activity_empty', { ticks: [], config: {}, options: { diagnostic: true } });
+  o(ops, `${f}.classifyToken`, 'ct_low_activity_5', {
+    ticks: twelve.slice(0, 5), config: { totalSupply: 1000 }, options: { diagnostic: true },
+  });
+  o(ops, `${f}.classifyToken`, 'ct_full_twelve', { ticks: twelve, config: { totalSupply: 1000 }, options: { diagnostic: true } });
+  o(ops, `${f}.classifyToken`, 'ct_full_twelve_nodiag', { ticks: twelve, config: { totalSupply: 1000 }, options: {} });
+  o(ops, `${f}.classifyToken`, 'ct_flash_crash_token', {
+    ticks: [
+      tk(0, { px: 1, usd: 1 }), tk(1000, { px: 1.1, usd: 1.1 }), tk(2000, { px: 0.9, usd: 0.9 }),
+      tk(3000, { px: 1.2, usd: 1.2 }), tk(4000, { px: 1.0, usd: 1.0 }), tk(5000, { px: 0.8, usd: 0.8 }),
+      tk(6000, { px: 0.6, usd: 0.6 }), tk(7000, { px: 0.4, usd: 0.4 }), tk(8000, { px: 0.35, usd: 0.35 }),
+      tk(9000, { px: 0.3, usd: 0.3 }), tk(10000, { px: 0.32, usd: 0.32 }),
+    ], config: { totalSupply: 20000 }, options: { diagnostic: true },
+  });
+  o(ops, `${f}.classifyToken`, 'ct_block_dump_token', {
+    ticks: [
+      tk(0, { px: 1, usd: 1, bn: 1 }), tk(100, { px: 0.95, usd: 0.95, bn: 1 }),
+      tk(450, { px: 0.7, usd: 0.7, bn: 2 }), tk(900, { px: 0.6, usd: 0.6, bn: 3 }),
+      tk(5000, { px: 0.95, usd: 0.95, bn: 10 }), tk(6000, { px: 1.0, usd: 1.0, bn: 11 }),
+      tk(7000, { px: 1.05, usd: 1.05, bn: 12 }), tk(8000, { px: 1.1, usd: 1.1, bn: 13 }),
+      tk(9000, { px: 1.15, usd: 1.15, bn: 14 }), tk(10000, { px: 1.2, usd: 1.2, bn: 15 }),
+      tk(11000, { px: 1.25, usd: 1.25, bn: 16 }),
+    ], config: { totalSupply: 5000 }, options: { diagnostic: true },
+  });
+  o(ops, `${f}.classifyToken`, 'ct_key_order', { ticks: twelve, config: { totalSupply: 1000 }, options: {} });
+
+  // computeFirstIdleVisibleAt
+  o(ops, `${f}.computeFirstIdleVisibleAt`, 'vis_empty', { ticks: [], cfg: {} });
+  o(ops, `${f}.computeFirstIdleVisibleAt`, 'vis_below_min', { ticks: [tk(0), tk(100000)], cfg: {} });
+  const visIdle = [];
+  for (let i = 0; i < 10; i++) visIdle.push(tk(i * 1000, { bnb: 0.01 }));
+  visIdle.push(tk(10000 + 60000, { bnb: 0.01 }));
+  visIdle.push(tk(10000 + 60000 + 1000, { bnb: 0.01 }));
+  o(ops, `${f}.computeFirstIdleVisibleAt`, 'vis_idle_60s', { ticks: visIdle, cfg: {} });
+  const visIdleEarly = [];
+  for (let i = 0; i < 9; i++) visIdleEarly.push(tk(i * 1000, { bnb: 0.01 }));
+  visIdleEarly.push(tk(9000 + 60000, { bnb: 0.01 }));
+  visIdleEarly.push(tk(9000 + 60000 + 500, { bnb: 0.01 }));
+  visIdleEarly.push(tk(9000 + 60000 + 1000, { bnb: 0.01 }));
+  o(ops, `${f}.computeFirstIdleVisibleAt`, 'vis_idle_at_min_ticks', { ticks: visIdleEarly, cfg: {} });
+  const visBig = [];
+  for (let i = 0; i < 9; i++) visBig.push(tk(i * 1000, { bnb: 0.01 }));
+  visBig.push(tk(9000, { bnb: 0.06 }));
+  visBig.push(tk(9000 + 600000, { bnb: 0.01 }));
+  o(ops, `${f}.computeFirstIdleVisibleAt`, 'vis_big_idle', { ticks: visBig, cfg: {} });
+  const visBigBreak = visBig.slice(0, 10).concat([tk(9000 + 100000, { bnb: 0.06 }), tk(9000 + 600000, { bnb: 0.01 })]);
+  o(ops, `${f}.computeFirstIdleVisibleAt`, 'vis_big_idle_broken', { ticks: visBigBreak, cfg: {} });
+  o(ops, `${f}.computeFirstIdleVisibleAt`, 'vis_cfg_override', {
+    ticks: visIdle, cfg: { minTicks: 5, idleSeconds: 30, bigIdleSeconds: 120, bigTickBnb: 0.5 },
+  });
+  o(ops, `${f}.computeFirstIdleVisibleAt`, 'vis_both_triggers_min', {
+    ticks: visIdle.slice(0, 12).concat([tk(9000 + 60000 + 1000, { bnb: 0.06 }), tk(9000 + 60000 + 700000, { bnb: 0.01 })]),
+    cfg: {},
+  });
+  o(ops, `${f}.computeFirstIdleVisibleAt`, 'vis_ts_null_skipped', {
+    ticks: [tk(null), tk(0), tk(1000), tk(2000), tk(3000), tk(4000), tk(5000), tk(6000), tk(7000), tk(8000), tk(9000), tk(70000)],
+    cfg: {},
+  });
+
+  return [
+    fx('token_classifier', 'token-classifier bsc-v3 pure functions (constants/map/deriver/classify/visible-at)', 'test/_test_build_token_profiles.cjs + spec B6', ops),
+  ];
+}
+
+// ─────────────────────── cheat lib cases ───────────────────────
+function buildCheatFixture() {
+  const ops = [];
+  const f = 'cheat';
+  const goodCase = {
+    caseId: 'CD1', symbol: 'T', addr: '0x' + 'a'.repeat(40), anchor: { tickCount: 5 },
+    expect: { verdict: 'cheat' }, note: 'n', expectSince: '2026-01-01', expectBecause: 'b',
+  };
+  o(ops, `${f}.loadAndValidateFixtures`, 'val_valid_multi', {
+    doc: { cases: [goodCase, { ...goodCase, caseId: 'CD2', anchor: { tickCount: 6, capped: true } }, {
+      ...goodCase, caseId: 'CD3', addr: '0x' + 'B'.repeat(40), expect: { patternsIncludes: ['wash_pump', 'none_apparent'] },
+    }, {
+      ...goodCase, caseId: 'CD4', expect: { cheatProbGte: 4.5 }, observe: true,
+    }, { ...goodCase, caseId: 'CD5', expect: { verdict: 'strongbacked', cheatProbGte: 0 } }] },
+  });
+  o(ops, `${f}.loadAndValidateFixtures`, 'val_empty_cases', { doc: { cases: [] } });
+  o(ops, `${f}.loadAndValidateFixtures`, 'val_bad_caseid', { doc: { cases: [{ ...goodCase, caseId: 'X1' }] } });
+  o(ops, `${f}.loadAndValidateFixtures`, 'val_dup_caseid', { doc: { cases: [goodCase, { ...goodCase, addr: '0x' + 'b'.repeat(40) }] } });
+  o(ops, `${f}.loadAndValidateFixtures`, 'val_dup_point', { doc: { cases: [goodCase, { ...goodCase, caseId: 'CD2' }] } });
+  o(ops, `${f}.loadAndValidateFixtures`, 'val_bad_addr', { doc: { cases: [{ ...goodCase, addr: '0x12' }] } });
+  o(ops, `${f}.loadAndValidateFixtures`, 'val_bad_anchor', { doc: { cases: [{ ...goodCase, anchor: { tickCount: 0 } }] } });
+  o(ops, `${f}.loadAndValidateFixtures`, 'val_bad_verdict', { doc: { cases: [{ ...goodCase, expect: { verdict: 'maybe' } }] } });
+  o(ops, `${f}.loadAndValidateFixtures`, 'val_bad_patterns', { doc: { cases: [{ ...goodCase, expect: { patternsIncludes: ['nope'] } }] } });
+  o(ops, `${f}.loadAndValidateFixtures`, 'val_empty_patterns', { doc: { cases: [{ ...goodCase, expect: { patternsIncludes: [] } }] } });
+  o(ops, `${f}.loadAndValidateFixtures`, 'val_bad_prob', { doc: { cases: [{ ...goodCase, expect: { cheatProbGte: 11 } }] } });
+  o(ops, `${f}.loadAndValidateFixtures`, 'val_prob_string', { doc: { cases: [{ ...goodCase, expect: { cheatProbGte: '5' } }] } });
+  o(ops, `${f}.loadAndValidateFixtures`, 'val_missing_expect', { doc: { cases: [{ ...goodCase, expect: {} }] } });
+  o(ops, `${f}.loadAndValidateFixtures`, 'val_missing_trace', { doc: { cases: [{ ...goodCase, expectSince: '' }] } });
+  o(ops, `${f}.loadAndValidateFixtures`, 'val_null_doc', { doc: null });
+
+  o(ops, `${f}.interpret`, 'interp_full', { obs: {
+    phenomena: { a: 'none' }, extLevels: { b: 'burst' }, activityLevel: { bucket: 'high', prob: 0.9 },
+    bundledDominance: { bucket: 'low', prob: 0.2 }, abnormalBehavior: { bucket: 'x' }, anchors: { sameBlockHoldPct: 1 },
+  } });
+  o(ops, `${f}.interpret`, 'interp_missing_keys', { obs: { phenomena: null, extLevels: undefined } });
+  o(ops, `${f}.interpret`, 'interp_null', { obs: null });
+  o(ops, `${f}.assertExpectation`, 'assert_expect', {});
+
+  o(ops, `${f}.buildCase`, 'case_basic', { input: {
+    caseId: 'CD9', symbol: 'SYM', addr: '0xABC', platform: 'flap', anchorTickCount: 12, capped: true,
+    interp: null, note: 'why', observe: true, today: '2026-12-24',
+  } });
+  o(ops, `${f}.buildCase`, 'case_defaults', { input: {
+    caseId: 'CD10', symbol: undefined, addr: '0x' + 'c'.repeat(40), anchorTickCount: 3, today: '2026-12-25',
+  } });
+  o(ops, `${f}.buildCase`, 'case_verdict_from_interp', { input: {
+    caseId: 'CD11', addr: '0xDEF', anchorTickCount: 4, interp: { verdict: 'healthy' }, note: '', today: '2026-12-25',
+  } });
+
+  o(ops, `${f}.updateExpect`, 'update_keep_verdict', { oldCase: goodCase, interp: null, because: 'CD1 裁定', today: '2026-12-26' });
+  o(ops, `${f}.updateExpect`, 'update_legacy_verdict', {
+    oldCase: goodCase, interp: { verdict: 'unhealthy' }, because: 'old', today: '2026-12-26',
+  });
+  o(ops, `${f}.updateExpect`, 'update_empty_expect', {
+    oldCase: { caseId: 'CD2', addr: '0x1' }, interp: { verdict: '' }, because: 'b', today: 'd',
+  });
+
+  const rows = [
+    { block_time: '2026-01-01T00:00:00.000Z' },
+    { block_time: '2026-01-01T00:00:01.000Z' },
+    { block_time: '2026-01-01T00:00:02.000Z' },
+    { block_time: 'bad' },
+    { block_time: '2026-01-01T00:00:01.000Z' }, // out of order equal
+    { block_time: null },
+  ];
+  o(ops, `${f}.anchorCountAt`, 'anchor_eq_boundary', { rows, isoTime: '2026-01-01T00:00:01.000Z' });
+  o(ops, `${f}.anchorCountAt`, 'anchor_before_all', { rows, isoTime: '2025-12-31T23:59:59.000Z' });
+  o(ops, `${f}.anchorCountAt`, 'anchor_invalid', { rows, isoTime: 'nope' });
+  o(ops, `${f}.anchorCountAt`, 'anchor_falsy', { rows, isoTime: '' });
+
+  o(ops, `${f}.obsAnchors`, 'obs_full', { d: {
+    sameBlockHoldPct: 42.5, maxGapSec: 65, routerEntryBuyPct: 12, missingX: 1,
+  } });
+  o(ops, `${f}.obsAnchors`, 'obs_nulls', { d: { sameBlockHoldPct: null, maxGapSec: 'str' } });
+
+  return [fx('cheat_regression_lib', 'cheat-detection lib.mjs pure functions', 'test/_test_cheat_detection_lib.cjs', ops)];
+}
+
+// ─────────────────────── buy-point lib cases ───────────────────────
+function buildBuyPointFixture() {
+  const ops = [];
+  const f = 'bp';
+
+  const sig = (id, tok, t, extra = {}) => ({
+    id, token_address: tok, created_at: t, signalInfo: { price: 1, strategyName: null }, ...extra,
+  });
+  o(ops, `${f}.dedupeBuySignals`, 'dedupe_exact_window_dropped', {
+    signals: [
+      sig('1', '0xA', '2026-01-01T00:00:00.000Z'),
+      sig('2', '0xa', '2026-01-01T00:01:00.000Z'), // exactly 60s -> dropped
+      sig('3', '0xA', '2026-01-01T00:01:00.001Z'), // >60s -> kept
+      sig('4', '0xB', '2026-01-01T00:00:30.000Z'),
+      sig('0', '0xB', '2026-01-01T00:00:00.000Z'),
+    ],
+    windowSec: 60,
+  });
+  o(ops, `${f}.dedupeBuySignals`, 'dedupe_unsorted_same_ms_id', {
+    signals: [
+      sig('b', '0xA', '2026-01-01T00:00:00.000Z'),
+      sig('a', '0xA', '2026-01-01T00:00:00.000Z'),
+      sig('c', '0xA', '2026-01-01T00:00:01.000Z'),
+      sig('x', '0xA', 'not-a-date'),
+      sig('y', '', '2026-01-01T00:00:00.000Z'),
+    ],
+    windowSec: 60,
+  });
+  o(ops, `${f}.dedupeBuySignals`, 'dedupe_default_window_zero', {
+    signals: [sig('1', '0xA', '2026-01-01T00:00:00.000Z'), sig('2', '0xA', '2026-01-01T00:00:00.001Z')],
+  });
+
+  const rows = [
+    { block_time: '2026-01-01T00:00:00.000Z', price_bnb: 1, price_outlier: false },
+    { block_time: '2026-01-01T00:00:01.000Z', price_bnb: 2, price_outlier: false },
+    { block_time: '2026-01-01T00:00:10.000Z', price_bnb: 3, price_outlier: false },
+    { block_time: '2026-01-01T00:00:20.000Z', price_bnb: 99, price_outlier: true },
+    { block_time: '2026-01-01T00:00:30.000Z', price_bnb: 2.5, price_outlier: false },
+    { block_time: '2026-01-01T00:01:01.000Z', price_bnb: 4, price_outlier: false },
+    { block_time: '2026-01-01T00:15:01.000Z', price_bnb: 5, price_outlier: false },
+  ];
+  o(ops, `${f}.sliceAsOf`, 'slice_ok', { rows, n: 3 });
+  o(ops, `${f}.sliceAsOf`, 'slice_zero', { rows, n: 0 });
+  o(ops, `${f}.sliceAsOf`, 'slice_throw_short', { rows, n: 99 });
+  o(ops, `${f}.sliceAsOf`, 'slice_throw_neg', { rows, n: -1 });
+  o(ops, `${f}.sliceAsOf`, 'slice_throw_float', { rows, n: 1.5 });
+
+  o(ops, `${f}.computeForwardReturns`, 'fwd_default_horizons', { rows, anchorCount: 2 });
+  o(ops, `${f}.computeForwardReturns`, 'fwd_custom_horizons', { rows, anchorCount: 2, horizonsSec: [5, 20, 100] });
+  o(ops, `${f}.computeForwardReturns`, 'fwd_bad_anchor', { rows, anchorCount: 0 });
+  o(ops, `${f}.computeForwardReturns`, 'fwd_no_entry', { rows: [{ block_time: '2026-01-01T00:00:00.000Z', price_bnb: 0, price_outlier: false }], anchorCount: 1 });
+  o(ops, `${f}.computeForwardReturns`, 'fwd_anchor_past_rows', { rows, anchorCount: 4 });
+  o(ops, `${f}.computeForwardReturns`, 'fwd_half_open_boundary', {
+    rows: [
+      { block_time: '2026-01-01T00:00:00.000Z', price_bnb: 1 },
+      { block_time: '2026-01-01T00:00:01.000Z', price_bnb: 1.1 },
+      { block_time: '2026-01-01T00:01:01.000Z', price_bnb: 2 },
+      { block_time: '2026-01-01T00:01:01.001Z', price_bnb: 3 },
+    ],
+    anchorCount: 1, horizonsSec: [60],
+  });
+
+  const trades = [
+    { trade_direction: 'buy', executed_at: '2026-01-01T00:00:00.000Z', created_at: '2026-01-01T00:00:00.000Z', input_amount: '1', output_amount: '100' },
+    { trade_direction: 'sell', created_at: '2026-01-01T00:00:10.000Z', input_amount: '50', output_amount: '0.6' },
+    { trade_direction: 'buy', executed_at: '2026-01-01T00:00:20.000Z', created_at: '2026-01-01T00:00:20.000Z', input_amount: '2', output_amount: '200' },
+    { trade_direction: 'sell', executed_at: '2026-01-01T00:00:30.000Z', created_at: '2026-01-01T00:00:30.000Z', input_amount: '100', output_amount: '1.5' },
+    { trade_direction: 'buy', executed_at: '2026-01-01T00:00:40.000Z', created_at: '2026-01-01T00:00:40.000Z', input_amount: '0.5', output_amount: '10' },
+  ];
+  const eps = BP.buildEpisodes(trades);
+  o(ops, `${f}.buildEpisodes`, 'episodes_two_closed_one_open', { trades });
+  o(ops, `${f}.buildEpisodes`, 'episodes_sell_first', {
+    trades: [{ trade_direction: 'sell', created_at: '2026-01-01T00:00:00.000Z', input_amount: '10', output_amount: '1' }],
+  });
+  o(ops, `${f}.episodePnlBnb`, 'pnl_closed', { episode: eps[0] });
+  o(ops, `${f}.episodePnlBnb`, 'pnl_open_no_mark', { episode: eps[2] });
+  o(ops, `${f}.episodePnlBnb`, 'pnl_open_with_mark', { episode: eps[2], markPriceBnb: 0.01 });
+  o(ops, `${f}.episodePnlBnb`, 'pnl_sell_first_null', { episode: eps[1] });
+  o(ops, `${f}.episodePnlBnb`, 'pnl_null', { episode: null });
+  o(ops, `${f}.episodePnlBnb`, 'pnl_empty', { episode: { trades: [] } });
+
+  o(ops, `${f}.quoteTokenOf`, 'quote_last_truthy', { rows: [{ quote_token: 'Q1' }, { quote_token: null }, { quote_token: 'Q2' }, { quote_token: '' }] });
+  o(ops, `${f}.quoteTokenOf`, 'quote_none', { rows: [{ quote_token: null }] });
+
+  o(ops, `${f}.buildTradePoints`, 'trade_points_mixed', {
+    rows: [
+      { id: 1, token_address: '0xA', token_symbol: 'AAA', executed_at: '2026-01-01T00:00:01.000Z', created_at: '2026-01-01T00:00:00.000Z', input_currency: 'WBNB', input_amount: '1', output_amount: '3', signal_id: 'sig1' },
+      { id: 2, token_address: '0xB', token_symbol: '', created_at: '2026-01-01T00:00:02.000Z', input_currency: 'USDT', input_amount: '10', output_amount: '0', signal_id: null },
+      { id: 3, token_address: '0xC', created_at: '2026-01-01T00:00:03.000Z', input_currency: 'bnb', input_amount: '0', output_amount: '5' },
+    ],
+    expId: 'exp-1',
+  });
+
+  const points = [
+    { token_address: '0xAA' }, { token_address: '0xBB' }, { token_address: '0xCC' }, { token_address: '0xDD' },
+  ];
+  const gradeMap = new Map([['0xaa', 'cheat'], ['0xbb', 'healthy'], ['0xcc', 'unhealthy'], ['0xdd', null]]);
+  o(ops, `${f}.filterByCheatGrades`, 'filter_grades', { points, gradeMap });
+  o(ops, `${f}.filterByCheatGrades`, 'filter_default_map', { points });
+
+  return [fx('buy_point_lib', 'buy-point lib.mjs pure functions', 'test/_test_buy_point_lib.cjs G/H/I/J/K', ops)];
+}
+
+// ─────────────────────── golden dog lib cases ───────────────────────
+function buildGoldenDogFixture() {
+  const ops = [];
+  const f = 'gd';
+
+  o(ops, `${f}.constants`, 'consts', {});
+  o(ops, `${f}.isFastGraduation`, 'fast_0', { input: { createBlock: 100, graduationBlock: 100 } });
+  o(ops, `${f}.isFastGraduation`, 'fast_3', { input: { createBlock: 100, graduationBlock: 103 } });
+  o(ops, `${f}.isFastGraduation`, 'fast_4', { input: { createBlock: 100, graduationBlock: 104 } });
+  o(ops, `${f}.isFastGraduation`, 'fast_negative', { input: { createBlock: 105, graduationBlock: 104 } });
+  o(ops, `${f}.isFastGraduation`, 'fast_missing', { input: { createBlock: 100, graduationBlock: null } });
+  o(ops, `${f}.isFastGraduation`, 'fast_strings', { input: { createBlock: '100', graduationBlock: '101' } });
+  o(ops, `${f}.isFastGraduation`, 'fast_below_override', { input: { createBlock: 100, graduationBlock: 104, belowBlocks: 5 } });
+  o(ops, `${f}.isFastGraduation`, 'fast_no_args', { input: {} });
+
+  const profiles = [
+    { address: 'a', category: 'quality', max_change_percent: 600, peak_mcap_usd: 1 },
+    { address: 'b', category: 'wash', max_change_percent: 1000, peak_mcap_usd: 2 },
+    { address: 'c', category: 'quality', max_change_percent: 499.9, peak_mcap_usd: 3 },
+    { address: 'd', category: null, max_change_percent: 900, peak_mcap_usd: 4 },
+    { address: 'e', category: '', max_change_percent: 900, peak_mcap_usd: 5 },
+    { address: 'f', category: 'normal', max_change_percent: '500', peak_mcap_usd: 6, categoryLabel: 'old' },
+    { address: 'g', category: 'low_activity', max_change_percent: 'not-num', peak_mcap_usd: 7 },
+    { address: 'h', category: 'pump_dump', max_change_percent: 5000, peak_mcap_usd: 8 },
+  ];
+  o(ops, `${f}.selectGoldenDogs`, 'select_default', { profiles });
+  o(ops, `${f}.selectGoldenDogs`, 'select_opts', {
+    profiles, opts: { minGain: 550, excludeCategories: ['wash'] },
+  });
+  o(ops, `${f}.selectGoldenDogs`, 'select_empty_opts', { profiles, opts: {} });
+
+  const leg = (cond) => ({ condition: cond });
+  o(ops, `${f}.computeLegsAgeUnion`, 'age_union_two', {
+    buyLegs: [leg('tokenAgeSec >= 900 AND tokenAgeSec <= 1800'), leg('tokenAgeSec >= 600 AND tokenAgeSec <= 3000')],
+  });
+  o(ops, `${f}.computeLegsAgeUnion`, 'age_union_open', {
+    buyLegs: [leg('tokenAgeSec >= 900 AND tokenAgeSec <= 1800'), leg('tradeCount >= 3')],
+  });
+  o(ops, `${f}.computeLegsAgeUnion`, 'age_union_or', {
+    buyLegs: [leg('(tokenAgeSec >= 900 AND tokenAgeSec <= 1800) OR (tradeCount >= 3)')],
+  });
+  o(ops, `${f}.computeLegsAgeUnion`, 'age_union_null_cond', { buyLegs: [{ condition: null }] });
+  o(ops, `${f}.computeLegsAgeUnion`, 'age_union_empty', { buyLegs: [] });
+  o(ops, `${f}.computeLegsAgeUnion`, 'age_union_not_array', { buyLegs: null });
+  o(ops, `${f}.computeLegsAgeUnion`, 'age_union_syntax', { buyLegs: [leg('tokenAgeSec >=')] });
+
+  const ns = (pass, blockedCount, executed = false) => ({ executed, pass, blockedCount, primaryCode: pass === false ? 'x' : null, primaryGate: pass === false ? 'g' : null });
+  o(ops, `${f}.classifyMissBySignals`, 'miss_A_bought', { input: { bought: true, signals: [ns(false, 1, true), ns(false, 1)] } });
+  o(ops, `${f}.classifyMissBySignals`, 'miss_D_zero', { input: { bought: false, signals: [] } });
+  o(ops, `${f}.classifyMissBySignals`, 'miss_A_executed', { input: { bought: false, signals: [ns(true, 0, true)] } });
+  o(ops, `${f}.classifyMissBySignals`, 'miss_B_blocked', {
+    input: { bought: false, signals: [
+      { executed: false, pass: false, primaryCode: 'gateA', primaryGate: 'g1', blockedCount: 1 },
+      { executed: false, pass: true, primaryCode: null, primaryGate: null, blockedCount: 2 },
+      { executed: false, pass: false, primaryCode: 'gateA', primaryGate: 'g2', blockedCount: 1 },
+      { executed: false, pass: true, primaryCode: null, primaryGate: null, blockedCount: 0 },
+    ] },
+  });
+  o(ops, `${f}.classifyMissBySignals`, 'miss_B_unknown_tie', {
+    input: { bought: false, signals: [
+      { executed: false, pass: true, primaryCode: null, primaryGate: null, blockedCount: 0 },
+      { executed: false, pass: false, primaryCode: '', primaryGate: null, blockedCount: 1 },
+    ] },
+  });
+  o(ops, `${f}.classifyMissBySignals`, 'miss_C_unblocked', {
+    input: { bought: false, signals: [ns(true, 0), ns(true, 0)] },
+  });
+
+  o(ops, `${f}.classifyZeroSignalSubBucket`, 'zero_D1', { input: { bornTooLate: true, minEvaluableAgeMs: 60000, observedAgeMs: 1000 } });
+  o(ops, `${f}.classifyZeroSignalSubBucket`, 'zero_D2', { input: { bornTooLate: false, minEvaluableAgeMs: 120000, observedAgeMs: 30000 } });
+  o(ops, `${f}.classifyZeroSignalSubBucket`, 'zero_D2_equal', { input: { bornTooLate: false, minEvaluableAgeMs: 120000, observedAgeMs: 120000 } });
+  o(ops, `${f}.classifyZeroSignalSubBucket`, 'zero_D3D4', { input: { bornTooLate: false, minEvaluableAgeMs: 0, observedAgeMs: 0 } });
+  o(ops, `${f}.classifyZeroSignalSubBucket`, 'zero_null', { input: { bornTooLate: false, minEvaluableAgeMs: null, observedAgeMs: null } });
+
+  o(ops, `${f}.normalizeSignal`, 'ns_gl_blocked', { sig: {
+    executed: false,
+    metadata: {
+      gateLayer: { pass: false, primary: { code: 'c1', gate: 'g1' }, pointType: { type: 'normal' } },
+      factorCheck: { gates: [{ blocked: true }, { blocked: false }, { blocked: true }] },
+      signalGate: { triggerNo: 2, legId: 'P26' },
+      execution_status: 'blocked', execution_reason: 'r',
+    },
+  } });
+  o(ops, `${f}.normalizeSignal`, 'ns_gl_pass', { sig: {
+    executed: true,
+    metadata: { gateLayer: { pass: true, primary: null }, pointType: { type: 'mm' }, signalGate: { triggerNo: 0, legId: '' } },
+  } });
+  o(ops, `${f}.normalizeSignal`, 'ns_old_chain', { sig: {
+    executed: false, metadata: { execution_reason: 'legacy' },
+  } });
+  o(ops, `${f}.normalizeSignal`, 'ns_no_meta', { sig: { executed: false } });
+  o(ops, `${f}.normalizeSignal`, 'ns_gateLayer_no_ptype', { sig: {
+    metadata: { gateLayer: { pass: null, pointType: null } },
+  } });
+
+  const buyLegs = [
+    { id: 'P26', priority: 26, condition: 'tradeCount >= 3', pointType: 'market_maker_regular_pit', description: 'mm' },
+    { priority: 30, condition: 'c2', label: 'lbl' },
+    { id: '', priority: 7, condition: 'c3', pointType: '', description: '' },
+    { id: 'dup', priority: 1, condition: 'c4' },
+    { id: 'dup', priority: 2, condition: 'c5' },
+  ];
+  o(ops, `${f}.legsForReplay`, 'replay_legs', { buyLegs });
+  const replay = GD.legsForReplay(buyLegs);
+  o(ops, `${f}.pickEarliestShouldBuy`, 'pick_hit', {
+    hits: [{ legId: 'P26', priority: 26, tsIso: '2026-01-01T00:00:00.000Z', priceBnb: 1.2, anchorTickCount: 5 }],
+    byId: replay.byId,
+  });
+  o(ops, `${f}.pickEarliestShouldBuy`, 'pick_hit_known', {
+    hits: [{ legId: 'dup', tsIso: 't', priceBnb: null, anchorTickCount: 2 }], byId: replay.byId,
+  });
+  o(ops, `${f}.pickEarliestShouldBuy`, 'pick_hit_unknown_leg', {
+    hits: [{ legId: 'Z9', priority: null, tsIso: 't' }], byId: replay.byId,
+  });
+  o(ops, `${f}.pickEarliestShouldBuy`, 'pick_empty', { hits: [], byId: replay.byId });
+
+  const columns = [
+    { key: 'addr', label: '地址' }, { key: 'gain', label: '最高涨幅%' }, { key: 'note', label: '备注' },
+  ];
+  o(ops, `${f}.toCsv`, 'csv_basic', {
+    rows: [
+      { addr: '0xA', gain: 500, note: 'plain' },
+      { addr: '0xB', gain: null, note: 'a,b' },
+      { addr: '0xC', note: 'say "hi"' },
+      { addr: '0xD', note: 'line1\nline2' },
+    ],
+    columns,
+  });
+  o(ops, `${f}.toCsv`, 'csv_empty', { rows: [], columns });
+
+  o(ops, `${f}.fmtGateRow`, 'gate_blocked', { g: { label: '门A', hit: true, activated: true, blocked: true, value: 12 } });
+  o(ops, `${f}.fmtGateRow`, 'gate_id_only', { g: { id: 'gid', hit: false, activated: false, blocked: false } });
+  o(ops, `${f}.fmtGateRow`, 'gate_none', { g: { value: 'v' } });
+
+  return [fx('golden_dog_lib', 'golden-dog-miss lib.mjs pure functions', 'test/_test_golden_dog_miss.cjs', ops)];
+}
+
+// ─────────────────────── mine-ladder cases ───────────────────────
+function buildMineLadderFixture() {
+  const ops = [];
+  const tok = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  const rows = [];
+  for (let i = 0; i < 5; i++) {
+    rows.push({
+      token_address: tok, trade_type: i % 2 ? 'sell' : 'buy', trader_address: '0xW' + (i % 2),
+      sender_address: null, price_bnb: 1 + i * 0.1, bnb_amount: 0.02, token_amount: 100,
+      block_number: 100 + i, block_time: new Date(1767225600000 + i * 1000).toISOString(),
+      tx_hash: '0x' + (i + 1).toString(16).padStart(64, '0'), log_index: 0, price_outlier: false,
+    });
+  }
+  const meta = { address: tok, createdAt: '2026-01-01T00:00:00.000Z', totalSupply: 1000, symbol: 'AAA', creatorAddress: '0xC', platform: 'fourmeme' };
+  const legs = [
+    { id: 'tA', priority: 1, condition: 'tradeCount >= 3' },
+    { id: 'tB', priority: 2, condition: 'tradeCount >= 4' },
+    { id: 'tC', priority: 3, condition: 'tradeCount >= 999' },
+  ];
+  o(ops, 'ml.mineLadderPoints', 'ml_hits', { rowsAsc: rows, meta, legs });
+  o(ops, 'ml.mineLadderPoints', 'ml_empty_rows', { rowsAsc: [], meta, legs });
+  o(ops, 'ml.mineLadderPoints', 'ml_empty_legs', { rowsAsc: rows, meta, legs: [] });
+  o(ops, 'ml.mineLadderPoints', 'ml_missing_token', { rowsAsc: rows.map((r) => ({ ...r, token_address: undefined })), meta, legs });
+  o(ops, 'ml.mineLadderPoints', 'ml_bad_cond', { rowsAsc: rows, meta, legs: [{ id: 'bad', priority: 1, condition: 'tradeCount >=' }] });
+  o(ops, 'ml.mineLadderPoints', 'ml_sorted_by_priority', { rowsAsc: rows, meta, legs: [
+    { id: 'p2', priority: 2, condition: 'tradeCount >= 1' },
+    { id: 'p1', priority: 1, condition: 'tradeCount >= 1' },
+  ] });
+  return [fx('mine_ladder', 'mine-ladder.mjs mineLadderPoints (FA replay ladder trigger mining)', 'test/_test_buy_point_lib.cjs L', ops)];
+}
+
+// ─────────────────────── dispatcher (shared by recording + check) ───────────────────────
+function runOp(op, input) {
+  switch (op) {
+    case 'tc.constants':
+      return { CLASSIFIER_VERSION: TC.CLASSIFIER_VERSION, MAP_DUST_BNB: TC.MAP_DUST_BNB, MIN_TICKS: CONST.MIN_TICKS, MIN_PRICE_UPDATE_BNB: CONST.MIN_PRICE_UPDATE_BNB, FLOOR_MC: CONST.FLOOR_MC, FLASH_CRASH_WINDOW_MS: CONST.FLASH_CRASH_WINDOW_MS, FLASH_CRASH_DROP_THRESHOLD: CONST.FLASH_CRASH_DROP_THRESHOLD, FLASH_CRASH_REBOUND_K: CONST.FLASH_CRASH_REBOUND_K, VIOLENT_BLOCK_PRE_MS: CONST.VIOLENT_BLOCK_PRE_MS, VIOLENT_BLOCK_POST_MS: CONST.VIOLENT_BLOCK_POST_MS, VIOLENT_BLOCK_TOP_K: CONST.VIOLENT_BLOCK_TOP_K, VIOLENT_BLOCK_DROP_THRESHOLD: CONST.VIOLENT_BLOCK_DROP_THRESHOLD, BLOCK_DUMP_MAX_BLOCKS: CONST.BLOCK_DUMP_MAX_BLOCKS, BLOCK_DUMP_DROP_THRESHOLD: CONST.BLOCK_DUMP_DROP_THRESHOLD };
+    case 'tc.scoringParams': return CONST.DEFAULT_SCORING_PARAMS;
+    case 'tc.opbDefaults': return CONST.OPB_DEFAULTS;
+    case 'tc.mapDbTickRow': return TC.mapDbTickRow(input.t);
+    case 'tc.findFlashCrashPeriod':
+      return TC.findFlashCrashPeriod(input.ticks, input.peakTimeMs === undefined ? {} : { peakTimeMs: input.peakTimeMs });
+    case 'tc.findBlockDump': return TC.findBlockDump(input.ticks, input.options === undefined ? {} : input.options);
+    case 'tc.computeTickMetrics': return TC.computeTickMetrics(input.ticks, input.totalSupply === undefined ? 0 : input.totalSupply);
+    case 'tc.computeViolentCrashBlocks': return TC.computeViolentCrashBlocks(input.ticks, input.period);
+    case 'tc.computeMaxBlockDropPct': return TC.computeMaxBlockDropPct(input.ticks, input.period);
+    case 'tc.isGraduationDump': return TC.isGraduationDump(input.metrics, input.config === undefined ? {} : input.config);
+    case 'tc.isPumpAndDump': return TC.isPumpAndDump(input.metrics, input.config === undefined ? {} : input.config);
+    case 'tc.classifyFromMetrics':
+      return TC.classifyFromMetrics(input.metrics, input.config === undefined ? {} : input.config, input.options === undefined ? {} : input.options);
+    case 'tc.classifyToken':
+      return TC.classifyToken(input.ticks, input.config === undefined ? {} : input.config, input.options === undefined ? {} : input.options);
+    case 'tc.computeFirstIdleVisibleAt': return TC.computeFirstIdleVisibleAt(input.ticks, input.cfg === undefined ? {} : input.cfg);
+    case 'cheat.loadAndValidateFixtures': return CHEAT.loadAndValidateFixtures(input.doc);
+    case 'cheat.interpret': return CHEAT.interpret(input.obs);
+    case 'cheat.assertExpectation': return CHEAT.assertExpectation();
+    case 'cheat.buildCase': return CHEAT.buildCase(input.input);
+    case 'cheat.updateExpect': return CHEAT.updateExpect(input.oldCase, input.interp, input.because, input.today);
+    case 'cheat.anchorCountAt': return CHEAT.anchorCountAt(input.rows, input.isoTime);
+    case 'cheat.obsAnchors': return loadRunObsAnchors().obsAnchors(input.d);
+    case 'bp.dedupeBuySignals':
+      return BP.dedupeBuySignals(input.signals, input.windowSec === undefined ? 60 : input.windowSec);
+    case 'bp.sliceAsOf': return BP.sliceAsOf(input.rows, input.n);
+    case 'bp.computeForwardReturns':
+      return BP.computeForwardReturns(input.rows, input.anchorCount, input.horizonsSec === undefined ? {} : { horizonsSec: input.horizonsSec });
+    case 'bp.buildEpisodes': return BP.buildEpisodes(input.trades);
+    case 'bp.episodePnlBnb':
+      return BP.episodePnlBnb(input.episode, input.markPriceBnb === undefined ? {} : { markPriceBnb: input.markPriceBnb });
+    case 'bp.quoteTokenOf': return BP.quoteTokenOf(input.rows);
+    case 'bp.buildTradePoints': return BP.buildTradePoints(input.rows, input.expId);
+    case 'bp.filterByCheatGrades': return input.gradeMap === undefined ? BP.filterByCheatGrades(input.points) : BP.filterByCheatGrades(input.points, input.gradeMap);
+    case 'gd.constants':
+      return {
+        DEFAULT_MIN_GAIN: GD.DEFAULT_MIN_GAIN,
+        DEFAULT_EXCLUDE_CATEGORIES: GD.DEFAULT_EXCLUDE_CATEGORIES,
+        FAST_GRADUATION_BELOW_BLOCKS: GD.FAST_GRADUATION_BELOW_BLOCKS,
+        POINT_TYPE_LABELS: GD.POINT_TYPE_LABELS,
+        CATEGORY_LABELS: GD.CATEGORY_LABELS,
+      };
+    case 'gd.isFastGraduation': return GD.isFastGraduation(input.input);
+    case 'gd.selectGoldenDogs': return GD.selectGoldenDogs(input.profiles, input.opts === undefined ? {} : input.opts);
+    case 'gd.computeLegsAgeUnion': return GD.computeLegsAgeUnion(input.buyLegs);
+    case 'gd.classifyMissBySignals': return GD.classifyMissBySignals(input.input);
+    case 'gd.classifyZeroSignalSubBucket': return GD.classifyZeroSignalSubBucket(input.input);
+    case 'gd.normalizeSignal': return GD.normalizeSignal(input.sig);
+    case 'gd.legsForReplay': return GD.legsForReplay(input.buyLegs);
+    case 'gd.pickEarliestShouldBuy': return GD.pickEarliestShouldBuy(input.hits, input.byId);
+    case 'gd.toCsv': return GD.toCsv(input.rows, input.columns);
+    case 'gd.fmtGateRow': return GD.fmtGateRow(input.g);
+    case 'ml.mineLadderPoints': return ML.mineLadderPoints(input);
+    default:
+      throw new Error(`unknown op ${op}`);
+  }
+}
+
+async function main() {
+  CHEAT = await import(path.join(ROOT, 'scripts/cheat-detection/lib.mjs'));
+  BP = await import(path.join(ROOT, 'scripts/buy-point/lib.mjs'));
+  GD = await import(path.join(ROOT, 'scripts/golden-dog-miss/lib.mjs'));
+  ML = await import(path.join(ROOT, 'scripts/buy-point/mine-ladder.mjs'));
+
+  const checks = process.argv.includes('--check');
+  const allFx = [
+    ...buildTokenClassifierFixture(),
+    ...buildCheatFixture(),
+    ...buildBuyPointFixture(),
+    ...buildGoldenDogFixture(),
+    ...buildMineLadderFixture(),
+  ].map((f) => ({
+    ...f,
+    ops: f.ops.map((e) => ({
+      op: e.op,
+      expectId: e.expectId,
+      input: encode(e.input),
+      expect: expectOf(() => runOp(e.op, e.input)),
+    })),
+  }));
+
+  const SOURCE_FILES = [
+    'scripts/shared/token-classifier.js',
+    'scripts/shared/classifier-constants.js',
+    'scripts/cheat-detection/lib.mjs',
+    'scripts/cheat-detection/run.mjs',
+    'scripts/buy-point/lib.mjs',
+    'scripts/buy-point/mine-ladder.mjs',
+    'scripts/golden-dog-miss/lib.mjs',
+  ];
+  const sourceSha256 = {};
+  for (const rel of SOURCE_FILES.slice().sort()) {
+    sourceSha256[rel] = sha256(fs.readFileSync(path.join(ROOT, rel)));
+  }
+  const specSha256 = sha256(fs.readFileSync(path.join(ROOT, SPEC_REL)));
+
+  const header = {
+    schemaVersion: 1,
+    generatedBy: GENERATED_BY,
+    baselineCommit: BASELINE_COMMIT,
+    spec: SPEC_REL,
+    specSha256,
+    nodeVersion: process.version,
+    encoding: {
+      codec: 'scripts/rust-parity/core-fixture-codec.cjs',
+      conventions: '$jsNumber: NaN/Infinity/-Infinity/-0；$jsUndefined；$jsSet；$jsMap；$jsThrow{name,message}；缺失键≠null',
+    },
+    sourceSha256,
+  };
+
+  let totalOps = 0;
+  let totalIds = 0;
+  const indexEntries = [];
+  const outputs = new Map();
+  for (const f of allFx) {
+    const doc = { ...header, fixtureId: `tools.${f.id}`, description: f.description, sourceTest: f.sourceTest, notes: f.notes, ops: f.ops };
+    const text = `${JSON.stringify(doc, null, 2)}\n`;
+    outputs.set(`${f.id}.json`, text);
+    totalOps += f.ops.length;
+    totalIds += new Set(f.ops.map((e) => e.expectId)).size;
+    indexEntries.push({
+      id: f.id, file: `${f.id}.json`, description: f.description, opCount: f.ops.length,
+      expectIds: [...new Set(f.ops.map((e) => e.expectId))],
+    });
+  }
+  const indexDoc = { ...header, fixtures: indexEntries, totalOps, totalExpectIds: totalIds };
+  const indexText = `${JSON.stringify(indexDoc, null, 2)}\n`;
+  outputs.set('index.json', indexText);
+
+  if (checks) {
+    let bad = 0;
+    for (const [name, text] of outputs) {
+      const p = path.join(OUT_DIR, name);
+      const cur = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null;
+      if (cur !== text) {
+        console.error(`MISMATCH ${name}`);
+        bad++;
+      }
+    }
+    if (bad) process.exit(1);
+    console.log(`OK --check：${allFx.length} fixtures + index 字节一致（${totalOps} ops / ${totalIds} expectIds）`);
+    return;
+  }
+
+  fs.mkdirSync(OUT_DIR, { recursive: true });
+  for (const [name, text] of outputs) fs.writeFileSync(path.join(OUT_DIR, name), text, 'utf8');
+  console.log(`wrote ${allFx.length} fixtures + index → ${OUT_DIR}（${totalOps} ops / ${totalIds} expectIds）`);
+}
+
+main().catch((e) => { console.error(e && e.stack ? e.stack : e); process.exit(1); });

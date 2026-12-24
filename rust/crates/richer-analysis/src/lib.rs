@@ -9,7 +9,9 @@
 pub const CRATE_NAME: &str = "richer-analysis";
 
 pub mod buy_point;
+pub mod buy_point_lib;
 pub mod cheat_grade;
+pub mod cheat_regression_lib;
 pub mod cheat_result_mapper;
 pub mod cheat_service;
 pub mod cheat_shadow_judge;
@@ -18,6 +20,7 @@ pub mod cheat_state_builder;
 pub mod engine_contract;
 pub mod factor_checks;
 pub mod factor_sell_filter;
+pub mod golden_dog_lib;
 pub mod jstime;
 pub mod jsutil;
 pub mod sell_gate_layer;
@@ -28,5 +31,6 @@ pub mod tpa_gate;
 pub mod tpa_gate_layer;
 pub mod tpa_io;
 pub mod tpa_service;
+pub mod token_classifier;
 pub mod v8_sort;
 pub mod wallet;

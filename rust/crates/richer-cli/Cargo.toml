@@ -20,4 +20,5 @@ richer-core = { path = "../richer-core" }
 richer-strategy = { path = "../richer-strategy" }
 richer-backtest = { path = "../richer-backtest" }
 richer-analysis = { path = "../richer-analysis" }
+richer-fa = { path = "../richer-fa" }
 indexmap.workspace = true

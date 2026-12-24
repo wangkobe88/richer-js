@@ -1,0 +1,1360 @@
+{
+  "schemaVersion": 1,
+  "generatedBy": "scripts/rust-parity/record-m3-tools-fixtures.cjs",
+  "baselineCommit": "093732b3",
+  "spec": "docs/rust-migration/specs/tools/analysis-tools.md",
+  "specSha256": "128a8a040c166e21883f5b7675b444b47d7ad88f010b229ddc3c02abcde5a741",
+  "nodeVersion": "v23.4.0",
+  "encoding": {
+    "codec": "scripts/rust-parity/core-fixture-codec.cjs",
+    "conventions": "$jsNumber: NaN/Infinity/-Infinity/-0；$jsUndefined；$jsSet；$jsMap；$jsThrow{name,message}；缺失键≠null"
+  },
+  "sourceSha256": {
+    "scripts/buy-point/lib.mjs": "bf625fc5930b7e05b4cf0b0fc5c8e69aee9b940d725211d74da0b29b126be4b2",
+    "scripts/buy-point/mine-ladder.mjs": "8042699b985b9ec1742ea5f31da7f488aefd47b8303eb214b7ae9c127b334ae3",
+    "scripts/cheat-detection/lib.mjs": "1dda41e27c35e631054397648b22da92d6be09003b1f519be9c9ba9988234d41",
+    "scripts/cheat-detection/run.mjs": "1b1424d0f6004bb9d98cbaf8ca402373dc5dba2f47ae4b7522eeaceb2600d2ec",
+    "scripts/golden-dog-miss/lib.mjs": "8e6f31adb47b3c36102e498622be78ba4bfbaae3344d454aeda32aeb330cf929",
+    "scripts/shared/classifier-constants.js": "886f6be27b1cc27e48058ce8650a09cbfe5b5badd2ff7abbc29bb7c66d138fd8",
+    "scripts/shared/token-classifier.js": "e5e46f5f0f81e647f29a3d79ec1e26fb7615cbc023859c0a32729d4f1091f53a"
+  },
+  "fixtureId": "tools.cheat_regression_lib",
+  "description": "cheat-detection lib.mjs pure functions",
+  "sourceTest": "test/_test_cheat_detection_lib.cjs",
+  "notes": null,
+  "ops": [
+    {
+      "op": "cheat.loadAndValidateFixtures",
+      "expectId": "val_valid_multi",
+      "input": {
+        "doc": {
+          "cases": [
+            {
+              "caseId": "CD1",
+              "symbol": "T",
+              "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "anchor": {
+                "tickCount": 5
+              },
+              "expect": {
+                "verdict": "cheat"
+              },
+              "note": "n",
+              "expectSince": "2026-01-01",
+              "expectBecause": "b"
+            },
+            {
+              "caseId": "CD2",
+              "symbol": "T",
+              "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "anchor": {
+                "tickCount": 6,
+                "capped": true
+              },
+              "expect": {
+                "verdict": "cheat"
+              },
+              "note": "n",
+              "expectSince": "2026-01-01",
+              "expectBecause": "b"
+            },
+            {
+              "caseId": "CD3",
+              "symbol": "T",
+              "addr": "0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+              "anchor": {
+                "tickCount": 5
+              },
+              "expect": {
+                "patternsIncludes": [
+                  "wash_pump",
+                  "none_apparent"
+                ]
+              },
+              "note": "n",
+              "expectSince": "2026-01-01",
+              "expectBecause": "b"
+            },
+            {
+              "caseId": "CD4",
+              "symbol": "T",
+              "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "anchor": {
+                "tickCount": 5
+              },
+              "expect": {
+                "cheatProbGte": 4.5
+              },
+              "note": "n",
+              "expectSince": "2026-01-01",
+              "expectBecause": "b",
+              "observe": true
+            },
+            {
+              "caseId": "CD5",
+              "symbol": "T",
+              "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "anchor": {
+                "tickCount": 5
+              },
+              "expect": {
+                "verdict": "strongbacked",
+                "cheatProbGte": 0
+              },
+              "note": "n",
+              "expectSince": "2026-01-01",
+              "expectBecause": "b"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "cases": [
+          {
+            "caseId": "CD1",
+            "symbol": "T",
+            "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "anchor": {
+              "tickCount": 5
+            },
+            "expect": {
+              "verdict": "cheat"
+            },
+            "note": "n",
+            "expectSince": "2026-01-01",
+            "expectBecause": "b"
+          },
+          {
+            "caseId": "CD2",
+            "symbol": "T",
+            "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "anchor": {
+              "tickCount": 6,
+              "capped": true
+            },
+            "expect": {
+              "verdict": "cheat"
+            },
+            "note": "n",
+            "expectSince": "2026-01-01",
+            "expectBecause": "b"
+          },
+          {
+            "caseId": "CD3",
+            "symbol": "T",
+            "addr": "0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+            "anchor": {
+              "tickCount": 5
+            },
+            "expect": {
+              "patternsIncludes": [
+                "wash_pump",
+                "none_apparent"
+              ]
+            },
+            "note": "n",
+            "expectSince": "2026-01-01",
+            "expectBecause": "b"
+          },
+          {
+            "caseId": "CD4",
+            "symbol": "T",
+            "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "anchor": {
+              "tickCount": 5
+            },
+            "expect": {
+              "cheatProbGte": 4.5
+            },
+            "note": "n",
+            "expectSince": "2026-01-01",
+            "expectBecause": "b",
+            "observe": true
+          },
+          {
+            "caseId": "CD5",
+            "symbol": "T",
+            "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "anchor": {
+              "tickCount": 5
+            },
+            "expect": {
+              "verdict": "strongbacked",
+              "cheatProbGte": 0
+            },
+            "note": "n",
+            "expectSince": "2026-01-01",
+            "expectBecause": "b"
+          }
+        ],
+        "errors": [
+          "CD4: 代币×点位重复（同 addr 同 anchor 才算一案重）",
+          "CD5: 代币×点位重复（同 addr 同 anchor 才算一案重）"
+        ]
+      }
+    },
+    {
+      "op": "cheat.loadAndValidateFixtures",
+      "expectId": "val_empty_cases",
+      "input": {
+        "doc": {
+          "cases": []
+        }
+      },
+      "expect": {
+        "cases": [],
+        "errors": [
+          "cases 为空"
+        ]
+      }
+    },
+    {
+      "op": "cheat.loadAndValidateFixtures",
+      "expectId": "val_bad_caseid",
+      "input": {
+        "doc": {
+          "cases": [
+            {
+              "caseId": "X1",
+              "symbol": "T",
+              "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "anchor": {
+                "tickCount": 5
+              },
+              "expect": {
+                "verdict": "cheat"
+              },
+              "note": "n",
+              "expectSince": "2026-01-01",
+              "expectBecause": "b"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "cases": [
+          {
+            "caseId": "X1",
+            "symbol": "T",
+            "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "anchor": {
+              "tickCount": 5
+            },
+            "expect": {
+              "verdict": "cheat"
+            },
+            "note": "n",
+            "expectSince": "2026-01-01",
+            "expectBecause": "b"
+          }
+        ],
+        "errors": [
+          "X1: caseId 须为 CD<n>"
+        ]
+      }
+    },
+    {
+      "op": "cheat.loadAndValidateFixtures",
+      "expectId": "val_dup_caseid",
+      "input": {
+        "doc": {
+          "cases": [
+            {
+              "caseId": "CD1",
+              "symbol": "T",
+              "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "anchor": {
+                "tickCount": 5
+              },
+              "expect": {
+                "verdict": "cheat"
+              },
+              "note": "n",
+              "expectSince": "2026-01-01",
+              "expectBecause": "b"
+            },
+            {
+              "caseId": "CD1",
+              "symbol": "T",
+              "addr": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "anchor": {
+                "tickCount": 5
+              },
+              "expect": {
+                "verdict": "cheat"
+              },
+              "note": "n",
+              "expectSince": "2026-01-01",
+              "expectBecause": "b"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "cases": [
+          {
+            "caseId": "CD1",
+            "symbol": "T",
+            "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "anchor": {
+              "tickCount": 5
+            },
+            "expect": {
+              "verdict": "cheat"
+            },
+            "note": "n",
+            "expectSince": "2026-01-01",
+            "expectBecause": "b"
+          },
+          {
+            "caseId": "CD1",
+            "symbol": "T",
+            "addr": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "anchor": {
+              "tickCount": 5
+            },
+            "expect": {
+              "verdict": "cheat"
+            },
+            "note": "n",
+            "expectSince": "2026-01-01",
+            "expectBecause": "b"
+          }
+        ],
+        "errors": [
+          "CD1: caseId 重复"
+        ]
+      }
+    },
+    {
+      "op": "cheat.loadAndValidateFixtures",
+      "expectId": "val_dup_point",
+      "input": {
+        "doc": {
+          "cases": [
+            {
+              "caseId": "CD1",
+              "symbol": "T",
+              "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "anchor": {
+                "tickCount": 5
+              },
+              "expect": {
+                "verdict": "cheat"
+              },
+              "note": "n",
+              "expectSince": "2026-01-01",
+              "expectBecause": "b"
+            },
+            {
+              "caseId": "CD2",
+              "symbol": "T",
+              "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "anchor": {
+                "tickCount": 5
+              },
+              "expect": {
+                "verdict": "cheat"
+              },
+              "note": "n",
+              "expectSince": "2026-01-01",
+              "expectBecause": "b"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "cases": [
+          {
+            "caseId": "CD1",
+            "symbol": "T",
+            "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "anchor": {
+              "tickCount": 5
+            },
+            "expect": {
+              "verdict": "cheat"
+            },
+            "note": "n",
+            "expectSince": "2026-01-01",
+            "expectBecause": "b"
+          },
+          {
+            "caseId": "CD2",
+            "symbol": "T",
+            "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "anchor": {
+              "tickCount": 5
+            },
+            "expect": {
+              "verdict": "cheat"
+            },
+            "note": "n",
+            "expectSince": "2026-01-01",
+            "expectBecause": "b"
+          }
+        ],
+        "errors": [
+          "CD2: 代币×点位重复（同 addr 同 anchor 才算一案重）"
+        ]
+      }
+    },
+    {
+      "op": "cheat.loadAndValidateFixtures",
+      "expectId": "val_bad_addr",
+      "input": {
+        "doc": {
+          "cases": [
+            {
+              "caseId": "CD1",
+              "symbol": "T",
+              "addr": "0x12",
+              "anchor": {
+                "tickCount": 5
+              },
+              "expect": {
+                "verdict": "cheat"
+              },
+              "note": "n",
+              "expectSince": "2026-01-01",
+              "expectBecause": "b"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "cases": [
+          {
+            "caseId": "CD1",
+            "symbol": "T",
+            "addr": "0x12",
+            "anchor": {
+              "tickCount": 5
+            },
+            "expect": {
+              "verdict": "cheat"
+            },
+            "note": "n",
+            "expectSince": "2026-01-01",
+            "expectBecause": "b"
+          }
+        ],
+        "errors": [
+          "CD1: addr 须为 0x+40hex"
+        ]
+      }
+    },
+    {
+      "op": "cheat.loadAndValidateFixtures",
+      "expectId": "val_bad_anchor",
+      "input": {
+        "doc": {
+          "cases": [
+            {
+              "caseId": "CD1",
+              "symbol": "T",
+              "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "anchor": {
+                "tickCount": 0
+              },
+              "expect": {
+                "verdict": "cheat"
+              },
+              "note": "n",
+              "expectSince": "2026-01-01",
+              "expectBecause": "b"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "cases": [
+          {
+            "caseId": "CD1",
+            "symbol": "T",
+            "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "anchor": {
+              "tickCount": 0
+            },
+            "expect": {
+              "verdict": "cheat"
+            },
+            "note": "n",
+            "expectSince": "2026-01-01",
+            "expectBecause": "b"
+          }
+        ],
+        "errors": [
+          "CD1: anchor.tickCount 必填且为正整数（防全史马后炮——as-of 锚是一等公民）"
+        ]
+      }
+    },
+    {
+      "op": "cheat.loadAndValidateFixtures",
+      "expectId": "val_bad_verdict",
+      "input": {
+        "doc": {
+          "cases": [
+            {
+              "caseId": "CD1",
+              "symbol": "T",
+              "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "anchor": {
+                "tickCount": 5
+              },
+              "expect": {
+                "verdict": "maybe"
+              },
+              "note": "n",
+              "expectSince": "2026-01-01",
+              "expectBecause": "b"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "cases": [
+          {
+            "caseId": "CD1",
+            "symbol": "T",
+            "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "anchor": {
+              "tickCount": 5
+            },
+            "expect": {
+              "verdict": "maybe"
+            },
+            "note": "n",
+            "expectSince": "2026-01-01",
+            "expectBecause": "b"
+          }
+        ],
+        "errors": [
+          "CD1: expect.verdict 须在 cheat/unhealthy/healthy/strongbacked/unclear"
+        ]
+      }
+    },
+    {
+      "op": "cheat.loadAndValidateFixtures",
+      "expectId": "val_bad_patterns",
+      "input": {
+        "doc": {
+          "cases": [
+            {
+              "caseId": "CD1",
+              "symbol": "T",
+              "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "anchor": {
+                "tickCount": 5
+              },
+              "expect": {
+                "patternsIncludes": [
+                  "nope"
+                ]
+              },
+              "note": "n",
+              "expectSince": "2026-01-01",
+              "expectBecause": "b"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "cases": [
+          {
+            "caseId": "CD1",
+            "symbol": "T",
+            "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "anchor": {
+              "tickCount": 5
+            },
+            "expect": {
+              "patternsIncludes": [
+                "nope"
+              ]
+            },
+            "note": "n",
+            "expectSince": "2026-01-01",
+            "expectBecause": "b"
+          }
+        ],
+        "errors": [
+          "CD1: expect.patternsIncludes 须为非空 PATTERNS 子集（any-of 语义）"
+        ]
+      }
+    },
+    {
+      "op": "cheat.loadAndValidateFixtures",
+      "expectId": "val_empty_patterns",
+      "input": {
+        "doc": {
+          "cases": [
+            {
+              "caseId": "CD1",
+              "symbol": "T",
+              "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "anchor": {
+                "tickCount": 5
+              },
+              "expect": {
+                "patternsIncludes": []
+              },
+              "note": "n",
+              "expectSince": "2026-01-01",
+              "expectBecause": "b"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "cases": [
+          {
+            "caseId": "CD1",
+            "symbol": "T",
+            "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "anchor": {
+              "tickCount": 5
+            },
+            "expect": {
+              "patternsIncludes": []
+            },
+            "note": "n",
+            "expectSince": "2026-01-01",
+            "expectBecause": "b"
+          }
+        ],
+        "errors": [
+          "CD1: expect.patternsIncludes 须为非空 PATTERNS 子集（any-of 语义）"
+        ]
+      }
+    },
+    {
+      "op": "cheat.loadAndValidateFixtures",
+      "expectId": "val_bad_prob",
+      "input": {
+        "doc": {
+          "cases": [
+            {
+              "caseId": "CD1",
+              "symbol": "T",
+              "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "anchor": {
+                "tickCount": 5
+              },
+              "expect": {
+                "cheatProbGte": 11
+              },
+              "note": "n",
+              "expectSince": "2026-01-01",
+              "expectBecause": "b"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "cases": [
+          {
+            "caseId": "CD1",
+            "symbol": "T",
+            "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "anchor": {
+              "tickCount": 5
+            },
+            "expect": {
+              "cheatProbGte": 11
+            },
+            "note": "n",
+            "expectSince": "2026-01-01",
+            "expectBecause": "b"
+          }
+        ],
+        "errors": [
+          "CD1: expect.cheatProbGte 须为 0-10 数值"
+        ]
+      }
+    },
+    {
+      "op": "cheat.loadAndValidateFixtures",
+      "expectId": "val_prob_string",
+      "input": {
+        "doc": {
+          "cases": [
+            {
+              "caseId": "CD1",
+              "symbol": "T",
+              "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "anchor": {
+                "tickCount": 5
+              },
+              "expect": {
+                "cheatProbGte": "5"
+              },
+              "note": "n",
+              "expectSince": "2026-01-01",
+              "expectBecause": "b"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "cases": [
+          {
+            "caseId": "CD1",
+            "symbol": "T",
+            "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "anchor": {
+              "tickCount": 5
+            },
+            "expect": {
+              "cheatProbGte": "5"
+            },
+            "note": "n",
+            "expectSince": "2026-01-01",
+            "expectBecause": "b"
+          }
+        ],
+        "errors": [
+          "CD1: expect.cheatProbGte 须为 0-10 数值"
+        ]
+      }
+    },
+    {
+      "op": "cheat.loadAndValidateFixtures",
+      "expectId": "val_missing_expect",
+      "input": {
+        "doc": {
+          "cases": [
+            {
+              "caseId": "CD1",
+              "symbol": "T",
+              "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "anchor": {
+                "tickCount": 5
+              },
+              "expect": {},
+              "note": "n",
+              "expectSince": "2026-01-01",
+              "expectBecause": "b"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "cases": [
+          {
+            "caseId": "CD1",
+            "symbol": "T",
+            "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "anchor": {
+              "tickCount": 5
+            },
+            "expect": {},
+            "note": "n",
+            "expectSince": "2026-01-01",
+            "expectBecause": "b"
+          }
+        ],
+        "errors": [
+          "CD1: expect 至少一个断言键（纯 observe 票也须写 verdict 现状）"
+        ]
+      }
+    },
+    {
+      "op": "cheat.loadAndValidateFixtures",
+      "expectId": "val_missing_trace",
+      "input": {
+        "doc": {
+          "cases": [
+            {
+              "caseId": "CD1",
+              "symbol": "T",
+              "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "anchor": {
+                "tickCount": 5
+              },
+              "expect": {
+                "verdict": "cheat"
+              },
+              "note": "n",
+              "expectSince": "",
+              "expectBecause": "b"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "cases": [
+          {
+            "caseId": "CD1",
+            "symbol": "T",
+            "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "anchor": {
+              "tickCount": 5
+            },
+            "expect": {
+              "verdict": "cheat"
+            },
+            "note": "n",
+            "expectSince": "",
+            "expectBecause": "b"
+          }
+        ],
+        "errors": [
+          "CD1: expectSince/expectBecause 必填（预期留痕=长期维护的根）"
+        ]
+      }
+    },
+    {
+      "op": "cheat.loadAndValidateFixtures",
+      "expectId": "val_null_doc",
+      "input": {
+        "doc": null
+      },
+      "expect": {
+        "cases": [],
+        "errors": [
+          "cases 为空"
+        ]
+      }
+    },
+    {
+      "op": "cheat.interpret",
+      "expectId": "interp_full",
+      "input": {
+        "obs": {
+          "phenomena": {
+            "a": "none"
+          },
+          "extLevels": {
+            "b": "burst"
+          },
+          "activityLevel": {
+            "bucket": "high",
+            "prob": 0.9
+          },
+          "bundledDominance": {
+            "bucket": "low",
+            "prob": 0.2
+          },
+          "abnormalBehavior": {
+            "bucket": "x"
+          },
+          "anchors": {
+            "sameBlockHoldPct": 1
+          }
+        }
+      },
+      "expect": {
+        "phenomena": {
+          "a": "none"
+        },
+        "extLevels": {
+          "b": "burst"
+        },
+        "activityLevel": {
+          "bucket": "high",
+          "prob": 0.9
+        },
+        "bundledDominance": {
+          "bucket": "low",
+          "prob": 0.2
+        },
+        "abnormalBehavior": {
+          "bucket": "x"
+        },
+        "anchors": {
+          "sameBlockHoldPct": 1
+        }
+      }
+    },
+    {
+      "op": "cheat.interpret",
+      "expectId": "interp_missing_keys",
+      "input": {
+        "obs": {
+          "phenomena": null,
+          "extLevels": {
+            "$jsUndefined": true
+          }
+        }
+      },
+      "expect": {
+        "phenomena": null,
+        "extLevels": null,
+        "activityLevel": null,
+        "bundledDominance": null,
+        "abnormalBehavior": null,
+        "anchors": null
+      }
+    },
+    {
+      "op": "cheat.interpret",
+      "expectId": "interp_null",
+      "input": {
+        "obs": null
+      },
+      "expect": null
+    },
+    {
+      "op": "cheat.assertExpectation",
+      "expectId": "assert_expect",
+      "input": {},
+      "expect": {
+        "failures": []
+      }
+    },
+    {
+      "op": "cheat.buildCase",
+      "expectId": "case_basic",
+      "input": {
+        "input": {
+          "caseId": "CD9",
+          "symbol": "SYM",
+          "addr": "0xABC",
+          "platform": "flap",
+          "anchorTickCount": 12,
+          "capped": true,
+          "interp": null,
+          "note": "why",
+          "observe": true,
+          "today": "2026-12-24"
+        }
+      },
+      "expect": {
+        "caseId": "CD9",
+        "symbol": "SYM",
+        "addr": "0xabc",
+        "platform": "flap",
+        "anchor": {
+          "tickCount": 12,
+          "capped": true
+        },
+        "expect": {
+          "verdict": "unclear"
+        },
+        "note": "why",
+        "addedAt": "2026-12-24",
+        "expectSince": "2026-12-24",
+        "expectBecause": "--add 基线快照（why）",
+        "observe": true
+      }
+    },
+    {
+      "op": "cheat.buildCase",
+      "expectId": "case_defaults",
+      "input": {
+        "input": {
+          "caseId": "CD10",
+          "symbol": {
+            "$jsUndefined": true
+          },
+          "addr": "0xcccccccccccccccccccccccccccccccccccccccc",
+          "anchorTickCount": 3,
+          "today": "2026-12-25"
+        }
+      },
+      "expect": {
+        "caseId": "CD10",
+        "symbol": "",
+        "addr": "0xcccccccccccccccccccccccccccccccccccccccc",
+        "platform": null,
+        "anchor": {
+          "tickCount": 3
+        },
+        "expect": {
+          "verdict": "unclear"
+        },
+        "note": "",
+        "addedAt": "2026-12-25",
+        "expectSince": "2026-12-25",
+        "expectBecause": "--add 基线快照（人工复核改写）"
+      }
+    },
+    {
+      "op": "cheat.buildCase",
+      "expectId": "case_verdict_from_interp",
+      "input": {
+        "input": {
+          "caseId": "CD11",
+          "addr": "0xDEF",
+          "anchorTickCount": 4,
+          "interp": {
+            "verdict": "healthy"
+          },
+          "note": "",
+          "today": "2026-12-25"
+        }
+      },
+      "expect": {
+        "caseId": "CD11",
+        "symbol": "",
+        "addr": "0xdef",
+        "platform": null,
+        "anchor": {
+          "tickCount": 4
+        },
+        "expect": {
+          "verdict": "healthy"
+        },
+        "note": "",
+        "addedAt": "2026-12-25",
+        "expectSince": "2026-12-25",
+        "expectBecause": "--add 基线快照（人工复核改写）"
+      }
+    },
+    {
+      "op": "cheat.updateExpect",
+      "expectId": "update_keep_verdict",
+      "input": {
+        "oldCase": {
+          "caseId": "CD1",
+          "symbol": "T",
+          "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "anchor": {
+            "tickCount": 5
+          },
+          "expect": {
+            "verdict": "cheat"
+          },
+          "note": "n",
+          "expectSince": "2026-01-01",
+          "expectBecause": "b"
+        },
+        "interp": null,
+        "because": "CD1 裁定",
+        "today": "2026-12-26"
+      },
+      "expect": {
+        "caseId": "CD1",
+        "symbol": "T",
+        "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "anchor": {
+          "tickCount": 5
+        },
+        "expect": {
+          "verdict": "cheat"
+        },
+        "note": "n",
+        "expectSince": "2026-12-26",
+        "expectBecause": "CD1 裁定"
+      }
+    },
+    {
+      "op": "cheat.updateExpect",
+      "expectId": "update_legacy_verdict",
+      "input": {
+        "oldCase": {
+          "caseId": "CD1",
+          "symbol": "T",
+          "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "anchor": {
+            "tickCount": 5
+          },
+          "expect": {
+            "verdict": "cheat"
+          },
+          "note": "n",
+          "expectSince": "2026-01-01",
+          "expectBecause": "b"
+        },
+        "interp": {
+          "verdict": "unhealthy"
+        },
+        "because": "old",
+        "today": "2026-12-26"
+      },
+      "expect": {
+        "caseId": "CD1",
+        "symbol": "T",
+        "addr": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "anchor": {
+          "tickCount": 5
+        },
+        "expect": {
+          "verdict": "unhealthy"
+        },
+        "note": "n",
+        "expectSince": "2026-12-26",
+        "expectBecause": "old"
+      }
+    },
+    {
+      "op": "cheat.updateExpect",
+      "expectId": "update_empty_expect",
+      "input": {
+        "oldCase": {
+          "caseId": "CD2",
+          "addr": "0x1"
+        },
+        "interp": {
+          "verdict": ""
+        },
+        "because": "b",
+        "today": "d"
+      },
+      "expect": {
+        "caseId": "CD2",
+        "addr": "0x1",
+        "expect": {},
+        "expectSince": "d",
+        "expectBecause": "b"
+      }
+    },
+    {
+      "op": "cheat.anchorCountAt",
+      "expectId": "anchor_eq_boundary",
+      "input": {
+        "rows": [
+          {
+            "block_time": "2026-01-01T00:00:00.000Z"
+          },
+          {
+            "block_time": "2026-01-01T00:00:01.000Z"
+          },
+          {
+            "block_time": "2026-01-01T00:00:02.000Z"
+          },
+          {
+            "block_time": "bad"
+          },
+          {
+            "block_time": "2026-01-01T00:00:01.000Z"
+          },
+          {
+            "block_time": null
+          }
+        ],
+        "isoTime": "2026-01-01T00:00:01.000Z"
+      },
+      "expect": 3
+    },
+    {
+      "op": "cheat.anchorCountAt",
+      "expectId": "anchor_before_all",
+      "input": {
+        "rows": [
+          {
+            "block_time": "2026-01-01T00:00:00.000Z"
+          },
+          {
+            "block_time": "2026-01-01T00:00:01.000Z"
+          },
+          {
+            "block_time": "2026-01-01T00:00:02.000Z"
+          },
+          {
+            "block_time": "bad"
+          },
+          {
+            "block_time": "2026-01-01T00:00:01.000Z"
+          },
+          {
+            "block_time": null
+          }
+        ],
+        "isoTime": "2025-12-31T23:59:59.000Z"
+      },
+      "expect": 0
+    },
+    {
+      "op": "cheat.anchorCountAt",
+      "expectId": "anchor_invalid",
+      "input": {
+        "rows": [
+          {
+            "block_time": "2026-01-01T00:00:00.000Z"
+          },
+          {
+            "block_time": "2026-01-01T00:00:01.000Z"
+          },
+          {
+            "block_time": "2026-01-01T00:00:02.000Z"
+          },
+          {
+            "block_time": "bad"
+          },
+          {
+            "block_time": "2026-01-01T00:00:01.000Z"
+          },
+          {
+            "block_time": null
+          }
+        ],
+        "isoTime": "nope"
+      },
+      "expect": 0
+    },
+    {
+      "op": "cheat.anchorCountAt",
+      "expectId": "anchor_falsy",
+      "input": {
+        "rows": [
+          {
+            "block_time": "2026-01-01T00:00:00.000Z"
+          },
+          {
+            "block_time": "2026-01-01T00:00:01.000Z"
+          },
+          {
+            "block_time": "2026-01-01T00:00:02.000Z"
+          },
+          {
+            "block_time": "bad"
+          },
+          {
+            "block_time": "2026-01-01T00:00:01.000Z"
+          },
+          {
+            "block_time": null
+          }
+        ],
+        "isoTime": ""
+      },
+      "expect": 0
+    },
+    {
+      "op": "cheat.obsAnchors",
+      "expectId": "obs_full",
+      "input": {
+        "d": {
+          "sameBlockHoldPct": 42.5,
+          "maxGapSec": 65,
+          "routerEntryBuyPct": 12,
+          "missingX": 1
+        }
+      },
+      "expect": {
+        "sameBlockHoldPct": 42.5,
+        "equalBandHoldPct": null,
+        "bundleBuyPct": null,
+        "top1HoldSupplyPct": null,
+        "top1HoldCircPct": null,
+        "washPairCount": null,
+        "washPairSellPct": null,
+        "washPairBuyPct": null,
+        "top2HoldSupplyPct": null,
+        "top1Top2HoldSupplyPct": null,
+        "top1Top2FirstBuyGapSec": null,
+        "clusterHoldSupplyPct": null,
+        "t1PlusClusterSupplyPct": null,
+        "posHolderCount": null,
+        "top1Top2HoldCircPct": null,
+        "top3HoldCircPct": null,
+        "burstMaxGapSec": 65,
+        "burstWaveBuyBnb": null,
+        "burstWaveWallets": null,
+        "noBuySellPct": null,
+        "maxBlockBuyCount": null,
+        "maxBlockBuyPct": null,
+        "maxBlockPreGapSec": null,
+        "sameAmountWalletPct": null,
+        "creatorPeakHoldSupplyPct": null,
+        "sameBlockHoldCircPct": null,
+        "equalBandHoldCircPct": null,
+        "buyerWalletCount": null,
+        "clusterRoundTripPct": null,
+        "clusterRoundTripSellPct": null,
+        "clusterRoundTripBlocks": null,
+        "spikeBuyPctInBurst": null,
+        "spikeHoldPctAll": null,
+        "anchorBuySellRatio": null,
+        "noBuySellVolumePct": null,
+        "insiderSellPct": null,
+        "insiderSellBuyPct": null,
+        "insiderSellWallets": null,
+        "noBuySellWalletsExCreator": null,
+        "noBuySellVolumePctExCreator": null,
+        "exactEqualBlockBuyPct": null,
+        "exactEqualBlockClusterCount": null,
+        "exactEqualBlockMaxWallets": null,
+        "pulseBlockCount": null,
+        "pulseBlockBuyPct": null,
+        "pulseMaxGapBlocks": null,
+        "pumpStablePoints": null,
+        "pumpStableSpanSec": null,
+        "pumpStableR2": null,
+        "pumpStableSlopePctPerMin": null,
+        "pumpRisePerBuyBnb": null,
+        "pumpSellTickCountPct": null,
+        "postStallSpanSec": null,
+        "postStallBuyBnb": null,
+        "postStallBuyerCount": null,
+        "postStallFreshBuyerPct": null,
+        "postStallEqualClusterPct": null,
+        "postStallMaxBlockBuyPct": null,
+        "routerEntryBuyPct": 12
+      }
+    },
+    {
+      "op": "cheat.obsAnchors",
+      "expectId": "obs_nulls",
+      "input": {
+        "d": {
+          "sameBlockHoldPct": null,
+          "maxGapSec": "str"
+        }
+      },
+      "expect": {
+        "sameBlockHoldPct": null,
+        "equalBandHoldPct": null,
+        "bundleBuyPct": null,
+        "top1HoldSupplyPct": null,
+        "top1HoldCircPct": null,
+        "washPairCount": null,
+        "washPairSellPct": null,
+        "washPairBuyPct": null,
+        "top2HoldSupplyPct": null,
+        "top1Top2HoldSupplyPct": null,
+        "top1Top2FirstBuyGapSec": null,
+        "clusterHoldSupplyPct": null,
+        "t1PlusClusterSupplyPct": null,
+        "posHolderCount": null,
+        "top1Top2HoldCircPct": null,
+        "top3HoldCircPct": null,
+        "burstMaxGapSec": "str",
+        "burstWaveBuyBnb": null,
+        "burstWaveWallets": null,
+        "noBuySellPct": null,
+        "maxBlockBuyCount": null,
+        "maxBlockBuyPct": null,
+        "maxBlockPreGapSec": null,
+        "sameAmountWalletPct": null,
+        "creatorPeakHoldSupplyPct": null,
+        "sameBlockHoldCircPct": null,
+        "equalBandHoldCircPct": null,
+        "buyerWalletCount": null,
+        "clusterRoundTripPct": null,
+        "clusterRoundTripSellPct": null,
+        "clusterRoundTripBlocks": null,
+        "spikeBuyPctInBurst": null,
+        "spikeHoldPctAll": null,
+        "anchorBuySellRatio": null,
+        "noBuySellVolumePct": null,
+        "insiderSellPct": null,
+        "insiderSellBuyPct": null,
+        "insiderSellWallets": null,
+        "noBuySellWalletsExCreator": null,
+        "noBuySellVolumePctExCreator": null,
+        "exactEqualBlockBuyPct": null,
+        "exactEqualBlockClusterCount": null,
+        "exactEqualBlockMaxWallets": null,
+        "pulseBlockCount": null,
+        "pulseBlockBuyPct": null,
+        "pulseMaxGapBlocks": null,
+        "pumpStablePoints": null,
+        "pumpStableSpanSec": null,
+        "pumpStableR2": null,
+        "pumpStableSlopePctPerMin": null,
+        "pumpRisePerBuyBnb": null,
+        "pumpSellTickCountPct": null,
+        "postStallSpanSec": null,
+        "postStallBuyBnb": null,
+        "postStallBuyerCount": null,
+        "postStallFreshBuyerPct": null,
+        "postStallEqualClusterPct": null,
+        "postStallMaxBlockBuyPct": null,
+        "routerEntryBuyPct": null
+      }
+    }
+  ]
+}
