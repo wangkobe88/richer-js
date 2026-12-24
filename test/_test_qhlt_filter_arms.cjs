@@ -46,7 +46,7 @@ const activeOn = (arm) => R.POINT_TYPES.filter((t) => ((t.policy || {}).factorCh
 console.log('A. 版本 / 常量 / 注册 / 门行');
 check('A1 版本 FP183 / PT333 / SPT8 不变；常量（新 0.33 + 休眠 15/20/7）；臂函数导出', () => {
   assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP183');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT333');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT334');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.QUIET_HOLD_POST_BIGBUY_CHURN_HIGH_MIN_TPS, 0.33);
   assert.strictEqual(FP.QUIET_HOLD_MCAP_LOW_MAX_BNB, 15);
@@ -295,7 +295,7 @@ check('C2 源码锁：常量/臂函数/evalArm/onlyHits/门行/注册/导出/路
   assert.ok(fp.includes('QUIET_HOLD_TOP2_CONCENTRATED_MIN_PCT, armQuietHoldTop2Concentrated,'));
   assert.ok(fp.includes('HHR_WEAK_REBOUND_LOW_MAX_PCT, armHhrWeakReboundLow,'));
   const rs = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(rs.includes("const POINT_TYPE_VERSION = 'PT333';"));
+  assert.ok(rs.includes("const POINT_TYPE_VERSION = 'PT334';"));
   assert.ok(rs.includes("factorCheckArmActivate: ['quiet_hold_post_bigbuy_churn_high'],"));
   assert.ok(!rs.includes("factorCheckArmActivate: ['quiet_hold_mcap_low', 'quiet_hold_top2_concentrated'],"));
   assert.ok(rs.includes("'high_hold_rise_concentration_low'],"));

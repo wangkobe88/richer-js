@@ -139,7 +139,7 @@ check('A3 探针含既有键 maxBlockBuyBnb（零新增 FA 键）', () => {
 console.log('B. 版本/注册/激活面（A/B 处理臂=organic 末位）');
 check('B1 版本 FP178 / PT322；常量 2.42；显式激活臂第 90 位、门码倒数第四、类别=entry；门码 96 / 显式 94', () => {
     assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP183');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT333');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT334');
     assert.strictEqual(FP.MM_EARLY_HUGE_BLOCK_BUY_MIN_BNB, 2.42);
     assert.deepStrictEqual(FP.MM_EARLY_HUGE_BLOCK_BUY_EXEMPT, { minBlockLiquidityMedBnb: 0.83, maxBlockLiquidityCv: 0.72 });
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
@@ -152,19 +152,51 @@ check('B1 版本 FP178 / PT322；常量 2.42；显式激活臂第 90 位、门�
     assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'entry');
     assert.ok(!FP.CONFIRM_GATE_SKIP_ARM_CODES.has(ARM), '不加入确认帧跳过集（新臂不复用早买确认确认帧）');
 });
-check('B2 激活面：仅 mm_early_organic_momentum 激活（policy 13 条、第 9 条）；regular 27 / early 34 不含本臂；真 policy 命中拒', () => {
+check('B2 激活面：四类型激活（organic 13 条第 9 条 / absorption 逐字继承 / rhythm_pit 7 条末位 / late_pit 11 条末位）；其余类型不含本臂；真 policy 命中拒', () => {
     const on = R.POINT_TYPES.filter((x) => ((x.policy || {}).factorCheckArmActivate || []).includes(ARM)).map((x) => x.id);
-    assert.deepStrictEqual(on, ['mm_early_organic_momentum', 'mm_early_organic_absorption']);
+    assert.deepStrictEqual(on, ['market_maker_rhythm_pit', 'mm_early_organic_momentum', 'mm_early_organic_absorption', 'market_maker_late_pit']);
     const organic = R.POINT_TYPES.find((x) => x.id === 'mm_early_organic_momentum').policy;
     const absorp = R.POINT_TYPES.find((x) => x.id === 'mm_early_organic_absorption').policy;
     assert.strictEqual(organic.factorCheckArmActivate.length, 13);
     assert.strictEqual(organic.factorCheckArmActivate[8], ARM);
     assert.deepStrictEqual(absorp.factorCheckArmActivate, organic.factorCheckArmActivate, '新类型逐字继承 organic 13 臂');
-    assert.strictEqual(R.POINT_TYPES.find((x) => x.id === 'market_maker_regular_pit').policy.factorCheckArmActivate.length, 28);
-    assert.strictEqual(R.POINT_TYPES.find((x) => x.id === 'mm_early_confirm').policy.factorCheckArmActivate.length, 35);
+    // PT334（loop/case-20261224-1510Z-e4c91686 G1 combo）：rhythm_pit 6→7 末位追加、late_pit 10→11 末位追加
+    const rhythm = R.POINT_TYPES.find((x) => x.id === 'market_maker_rhythm_pit').policy;
+    const late = R.POINT_TYPES.find((x) => x.id === 'market_maker_late_pit').policy;
+    assert.deepStrictEqual(rhythm.factorCheckArmActivate, ['mm_micro_bundle_streak', 'mm_first_block_small_bundle', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_thin_main_blocks', 'mm_small_bundle_share_high', ARM]);
+    assert.deepStrictEqual(late.factorCheckArmActivate, ['mm_late_no_pit_drop', 'mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_recent_block_rise', 'mm_top2_bundle_hold_low', 'mm_late_weak_rebound_pit', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant', ARM]);
+    assert.strictEqual(rhythm.factorCheckArmActivate.length, 7);
+    assert.strictEqual(rhythm.factorCheckArmActivate[6], ARM);
+    assert.strictEqual(late.factorCheckArmActivate.length, 11);
+    assert.strictEqual(late.factorCheckArmActivate[10], ARM);
+    // 非目标类型不含本臂（非目标 policy 逐位不变；low_pit 与 rhythm 同组六臂但不在本组合目标面）
+    for (const [id, len] of [
+        ['market_maker_regular_pit', 28], ['mm_early_confirm', 35], ['high_hold_retail', 20],
+        ['high_momentum_cool_turnover', 15], ['quiet_hold_low_turnover', 1],
+        ['market_maker_low_pit', 6], ['unfired_low_activity', 3],
+    ]) {
+        const p = R.POINT_TYPES.find((x) => x.id === id).policy.factorCheckArmActivate;
+        assert.ok(!p.includes(ARM), id + ' 不含本臂');
+        assert.strictEqual(p.length, len, id + ' 臂数不变');
+    }
+    // 目标类型其余 policy 维度逐位不变
+    assert.deepStrictEqual(
+        { factorCheckArms: rhythm.factorCheckArms, actFront: rhythm.actFront, cheatCheck: rhythm.cheatCheck, buyPoint: rhythm.buyPoint },
+        { factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
+    assert.deepStrictEqual(
+        { factorCheckArms: late.factorCheckArms, actFront: late.actFront, cheatCheck: late.cheatCheck, buyPoint: late.buyPoint },
+        { factorCheckArms: 'skip', actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' });
     const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: organic.factorCheckArmActivate, trendFactors: { [KEY]: 2.6247 } });
     assert.deepStrictEqual([r.pass, r.reason], [false, ARM]);
     assert.deepStrictEqual(triple(r), [true, true, true]);
+    // 目标类型真 policy 同样命中拒（2.6247 / 形态豁免帧放行）
+    for (const [tp, allow] of [['market_maker_rhythm_pit', rhythm.factorCheckArmActivate], ['market_maker_late_pit', late.factorCheckArmActivate]]) {
+        const hit = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: allow, trendFactors: { [KEY]: 2.6247 } });
+        assert.deepStrictEqual([hit.pass, hit.reason], [false, ARM], tp);
+        assert.deepStrictEqual(triple(hit), [true, true, true], tp);
+        const ex = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: allow, trendFactors: { [KEY]: 2.9264, blockLiquidityMedBnb: 1.213, blockLiquidityCv: 0.612 } });
+        assert.deepStrictEqual([ex.pass, ex.reason], [true, null], tp + ' 埃隆皇帝形态豁免放行');
+    }
 });
 check('B3 显式激活/单独拆除：armAllow=[本臂] 命中拒；2.4199 / 缺键 fail-open；未激活类型只展示不拦', () => {
     const hit = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: [ARM], trendFactors: { [KEY]: 2.6247 } });
@@ -215,8 +247,14 @@ check('C2 信号页类别镜像 + 模板 ?v=516 + 源码接线锁 + 触发层/�
     assert.ok(fp.includes("mm_early_huge_block_buy: ['mm_early_huge_block_buy'],"));
     assert.ok(fp.includes("id: 'mm_early_huge_block_buy', label: '点位形态·早买巨块买单拉盘',"));
     const rsrc = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-    assert.ok(/const POINT_TYPE_VERSION = 'PT333';/.test(rsrc));
-    assert.ok(rsrc.includes("'mm_holder_stall', 'mm_holder_recent4_no_growth', 'mm_early_huge_block_buy', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant', 'organic_dev_selfbuy_high', 'organic_max_block_buy_wallets_low'],"));    for (const id of ['market_maker_regular_pit', 'mm_early_confirm', 'high_momentum_cool_turnover']) {
+    assert.ok(/const POINT_TYPE_VERSION = 'PT334';/.test(rsrc));
+    assert.ok(rsrc.includes("'mm_holder_stall', 'mm_holder_recent4_no_growth', 'mm_early_huge_block_buy', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant', 'organic_dev_selfbuy_high', 'organic_max_block_buy_wallets_low'],"));
+    // PT334 两处 policy 源码字符串锁（rhythm 6→7 末位 / late 10→11 末位；非目标 low_pit 同组六臂保持不含）
+    assert.ok(rsrc.includes("factorCheckArmActivate: ['mm_micro_bundle_streak', 'mm_first_block_small_bundle', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_thin_main_blocks', 'mm_small_bundle_share_high', 'mm_early_huge_block_buy'],"));
+    assert.ok(rsrc.includes("factorCheckArmActivate: ['mm_late_no_pit_drop', 'mm_exact_roundtrip', 'mm_micro_bundle_streak', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_recent_block_rise', 'mm_top2_bundle_hold_low', 'mm_late_weak_rebound_pit', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant', 'mm_early_huge_block_buy'],"));
+    const lowPitSrc = rsrc.slice(rsrc.indexOf("id: 'market_maker_low_pit'"), rsrc.indexOf("T429"));
+    assert.ok(!lowPitSrc.includes(ARM), '非目标 market_maker_low_pit policy 不含本臂');
+    for (const id of ['market_maker_regular_pit', 'mm_early_confirm', 'high_momentum_cool_turnover']) {
         const tp = R.POINT_TYPES.find((t) => t.id === id);
         assert.ok(!tp.condition.includes('maxBlockBuyBnb'), id + ' 触发条件零改动');
         assert.ok(!(tp.policy || {}).factorCheckArmActivate.includes(ARM), id + ' policy 不含本臂');

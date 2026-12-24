@@ -133,7 +133,7 @@ const EARLY_ONLY_ARM = 'mm_early_high_ath';
 const EARLY_ONLY_ARM2 = 'mm_early_low_exact_sell';
 // PT190（T341 续二）：mm_pulse_leg 仅普通做市币激活，早买确认 policy 不含它
 const EARLY_POLICY = { ...NEW_POLICY, factorCheckArmActivate: ['confirm_age_stale', ...TEN_ARMS.filter((a) => a !== SEVENTH && a !== FIFTH), EARLY_ONLY_ARM, EARLY_ONLY_ARM2, SIXTEENTH, NINETEENTH, TWENTIETH, TWENTY_FIRST, 'mm_no_buyer_after_first_wave', 'mm_post_peak_dry', 'mm_first_big_buy_blocks', 'mm_first_big_buy_stale', 'mm_launch_break_big_age', 'mm_holder_recent4_no_growth', 'mm_holder_fast_drawdown_rebound', 'mm_early_real_holders_thin', 'mm_early_wave_crowd', 'mm_early_first_block_pump', 'mm_early_weak_momentum', 'mm_early_never_dipped_floor', 'mm_early_low_block_net_buy', 'mm_early_holders_crowded', 'mm_early_post_peak_liq_high', 'mm_early_block_liq_uniform', 'mm_early_age_since_first_big_buy_recent', 'mm_early_same_wallet_roundtrip', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant'] };
-const OLD_POLICY = { factorCheckArms: 'skip', factorCheckArmActivate: ['mm_micro_bundle_streak', 'mm_first_block_small_bundle', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_thin_main_blocks', 'mm_small_bundle_share_high'], actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' };
+const OLD_POLICY = { factorCheckArms: 'skip', factorCheckArmActivate: ['mm_micro_bundle_streak', 'mm_first_block_small_bundle', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_thin_main_blocks', 'mm_small_bundle_share_high', 'mm_early_huge_block_buy'], actFront: 'pass', cheatCheck: 'skip', buyPoint: 'stuffingOnly' };
 const OLD_LABEL = '强势做市币-每块有交易-机械阶梯拉盘-中途深砸次低价坑-闪电毕业暴拉币';
 const NEW_LABEL = '普通做市币-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑';
 
@@ -186,12 +186,12 @@ const decideReal = (typeId, tf, snap) => {
 console.log(`A. 注册表条目（版本 ${R.POINT_TYPE_VERSION}）`);
 check('A1 旧类型「强势做市币」：id 不变、active:true（T362 重新激活）、label、判据（T362 首块口径）与 policy', () => {
     assert.ok(OLD, '旧类型缺失');
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT333');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT334');
     assert.strictEqual(OLD.active, true);
     assert.strictEqual(OLD.label, OLD_LABEL);
     assert.strictEqual(OLD.condition, OLD_COND);
     assert.deepStrictEqual(OLD.policy, OLD_POLICY);
-    assert.deepStrictEqual(OLD.policy.factorCheckArmActivate, ['mm_micro_bundle_streak', 'mm_first_block_small_bundle', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_thin_main_blocks', 'mm_small_bundle_share_high'], 'T372 无空块率臂 + T383 连续小额捆绑块臂 + T389 买单额度同区间 + T394 dev 部分减持 + T399 前期主买波次超小额多钱包捆绑');
+    assert.deepStrictEqual(OLD.policy.factorCheckArmActivate, ['mm_micro_bundle_streak', 'mm_first_block_small_bundle', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_thin_main_blocks', 'mm_small_bundle_share_high', 'mm_early_huge_block_buy'], 'T372 无空块率臂 + T383 连续小额捆绑块臂 + T389 买单额度同区间 + T394 dev 部分减持 + T399 前期主买波次超小额多钱包捆绑 + PT334 末位巨块臂');
 });
 check('A2 新类型「普通做市币」：id / active:true / label / 判据 / policy（skip + 显式激活十一条臂）逐字', () => {
     assert.ok(NEW, '新类型缺失');
@@ -287,7 +287,10 @@ check('B2b T409 低位做市腿 P21：追加数组末位、绑定 market_maker_l
     assert.ok(LOW && LOW.active === false, 'T410 起低位做市币 active:false 留档');
     assert.strictEqual(L21.condition, LOW.condition);
     assert.strictEqual(LOW.condition, LOW_COND);
-    assert.deepStrictEqual(LOW.policy, OLD_POLICY);
+    // PT334：快出内盘臂末位追加 mm_early_huge_block_buy；低位臂（非目标）保持六臂不动
+    assert.deepStrictEqual(LOW.policy, { ...OLD_POLICY, factorCheckArmActivate: OLD_POLICY.factorCheckArmActivate.filter((a) => a !== 'mm_early_huge_block_buy') });
+    assert.strictEqual(LOW.policy.factorCheckArmActivate.length, 6);
+    assert.ok(!LOW.policy.factorCheckArmActivate.includes('mm_early_huge_block_buy'));
     assert.strictEqual(L21.buyPhase, 'first');
     assert.strictEqual(L21.maxExecutions, null);
     assert.strictEqual(L21.cards, 4);
@@ -406,10 +409,11 @@ check('C5 ★替换式 armed：常规臂命中也只展示不拦（激活臂不�
     assert.deepStrictEqual([regular.pass, regular.reason], [false, 'fam_holding_thin'], '对照：常规臂链下同一张快照被拦');
     assert.deepStrictEqual(triple(regular, 'fam_holding'), [true, true, true], '常规臂链下同一门行：命中·激活·拦');
 });
-check('C6 强势做市币 policy（T372 撤回后）：armed 激活 mm_micro_bundle_streak / mm_first_block_small_bundle 两条；常规做市门臂全部命中也不拦', () => {
+check('C6 强势做市币 policy（T372 撤回后 + PT334 巨块臂）：armed 激活七条（含 mm_early_huge_block_buy）；常规做市门臂全部命中也不拦', () => {
     const act = GL.resolveGateActivation(OLD.policy);
-    assert.deepStrictEqual([act.fp, act.fpActiveArms], ['skip', ['mm_micro_bundle_streak', 'mm_first_block_small_bundle', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_thin_main_blocks', 'mm_small_bundle_share_high']]);
-    const hit = decideReal(OLD_ID, { blkNetBuyRatioPct: -20, currentVsLaunchPct: 150, notoriousWalletCircPct: 15, notoriousWalletSupplyPct: 10, maxBlockBuyBnb: 3.2, dumpingBuyerMaxBuyBnb: 1.6, dumpingBuyerLastSellSec: 3, bundle2WalletBnbSharePct: 95.45, tradedBlkChg10Pct: 124.46, riseConcentrationPct: 100 });
+    assert.deepStrictEqual([act.fp, act.fpActiveArms], ['skip', ['mm_micro_bundle_streak', 'mm_first_block_small_bundle', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_thin_main_blocks', 'mm_small_bundle_share_high', 'mm_early_huge_block_buy']]);
+    // maxBlockBuyBnb=3.2 帧带整体大额块豁免形态（med>=0.83 ∧ cv<=0.72）→ PT334 新增激活臂放行，仍只验证常规臂不拦
+    const hit = decideReal(OLD_ID, { blkNetBuyRatioPct: -20, currentVsLaunchPct: 150, notoriousWalletCircPct: 15, notoriousWalletSupplyPct: 10, maxBlockBuyBnb: 3.2, dumpingBuyerMaxBuyBnb: 1.6, dumpingBuyerLastSellSec: 3, bundle2WalletBnbSharePct: 95.45, tradedBlkChg10Pct: 124.46, riseConcentrationPct: 100, blockLiquidityMedBnb: 1.2, blockLiquidityCv: 0.5 });
     assert.deepStrictEqual([hit.dec.pass, hit.dec.primary], [true, null]);
     for (const arm of [...SEVEN_ARMS, EIGHTH]) assert.ok(!hit.dec.sections.factorCheck.gates.some((r) => r.id === arm), `T447 未激活臂 ${arm} 不落门行`);
     assert.ok(hit.dec.sections.factorCheck.gates.every((r) => r.activated === true), '裁剪后门行全为激活门');
@@ -535,7 +539,7 @@ check('E1 ★缺省：同时满足两版判据 → 强势做市币先认领（T3
     const r = R.classifyPointType(BOTH);
     assert.strictEqual(r.type, OLD_ID);
     assert.deepStrictEqual(r.policy, OLD_POLICY);
-    assert.strictEqual(r.version, 'PT333');
+    assert.strictEqual(r.version, 'PT334');
     assert.strictEqual(r.label, OLD_LABEL);
     assert.deepStrictEqual(Object.keys(r.snapshot).sort(), ['actTotalBnb', 'blockGapLe1Pct16', 'bundle2WalletBnbSharePct', 'bundleBlockDensityPct',
         'currentVsLaunchPct', 'devHoldSupplyPct', 'devSelfBuySupplyPct', 'famousBuySharePct', 'famousHoldSharePct', 'famousLifetimeBuyN',
@@ -546,7 +550,7 @@ check('E2 实验级停用强势做市币：同时满足两版 → 归普通做�
     const r = R.classifyPointType(BOTH, OFF_OLD);
     assert.strictEqual(r.type, NEW_ID);
     assert.deepStrictEqual(r.policy, NEW_POLICY);
-    assert.strictEqual(r.version, 'PT333');
+    assert.strictEqual(r.version, 'PT334');
     assert.strictEqual(r.label, NEW_LABEL);
     assert.deepStrictEqual(Object.keys(r.snapshot).sort(), ['actTotalBnb', 'blockGapLe1Pct16', 'bundle2WalletBnbSharePct', 'currentVsLaunchPct', 'firstBlockBuySupplyPct',
         'launchBundleClusterSharePct', 'minMaxBlockSpan', 'tokenAgeSec', 'tradedBlkCount', 'tradesPerSecSinceLaunch'].sort());

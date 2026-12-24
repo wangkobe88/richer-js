@@ -61,7 +61,7 @@ const BLOCK = typeOf(BLOCK_ID);
 // ─────────── A. 注册表 ───────────
 console.log('A. 注册表');
 check('A1 PT322 / FP178 / SPT8；类型数 26；MM early research 后 / confirm 前（index17；confirm18；normal25）', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT333');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT334');
     assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP183');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
     assert.strictEqual(R.POINT_TYPES.length, 29);
@@ -318,7 +318,7 @@ check('F3 分类阶梯：GOOD 帧 active 表含新类型 → mm_early_sellpoint�
     for (const t of R.POINT_TYPES) table[t.id] = t.id === ID || t.id === 'normal';
     const r = R.classifyPointType(GOOD, table);
     assert.strictEqual(r.type, ID);
-    assert.strictEqual(r.version, 'PT333');
+    assert.strictEqual(r.version, 'PT334');
     assert.deepStrictEqual(r.policy, ARMED_POLICY);
     const js = fs.readFileSync(path.join(ROOT, 'src', 'web', 'static', 'js', 'experiment_token_returns.js'), 'utf8');
     const m = js.match(new RegExp(`${ID}:\\s*'([^']+)'`));

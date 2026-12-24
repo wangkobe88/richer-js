@@ -43,7 +43,7 @@ const REGULAR = R.POINT_TYPES.find((t) => t.id === 'market_maker_regular_pit');
 const IDS = R.POINT_TYPES.map((t) => t.id);
 
 console.log(`A. 注册表（${R.POINT_TYPE_VERSION}）`);
-ok(R.POINT_TYPE_VERSION === 'PT333', 'A1 版本 PT280');
+ok(R.POINT_TYPE_VERSION === 'PT334', 'A1 版本 PT280');
 ok(!!RHYTHM && !!LOW && LOW.active === false && RHYTHM.active === true, 'A2 rhythm 缺省 active:true；T410 起 low active:false 留档不激活');
 ok(IDS.indexOf(LOW.id) === IDS.indexOf(RHYTHM.id) + 1
     && IDS.indexOf('mm_early_organic_momentum') === IDS.indexOf(LOW.id) + 1
@@ -63,7 +63,12 @@ ok(LOW.condition === RHYTHM.condition.replace('currentVsLaunchPct >= 212 AND cur
 ok(LOW.condition.includes('(actTotalBnb >= 3.75 OR currentVsLaunchPct <= 100)')
     && LOW.condition.includes('(famousLifetimeBuyN >= 1 OR currentVsLaunchPct <= 100)'),
     'A8 低位臂保留原策略两条 curVs<=100 放宽臂（以当前策略为基准）');
-ok(JSON.stringify(LOW.policy) === JSON.stringify(RHYTHM.policy), 'A9 低位臂 policy 与快出内盘臂逐字相同（同组五臂 + actFront/cheat/buyPoint）');
+ok(JSON.stringify(LOW.policy) === JSON.stringify({ ...RHYTHM.policy, factorCheckArmActivate: RHYTHM.policy.factorCheckArmActivate.filter((a) => a !== 'mm_early_huge_block_buy') })
+    && RHYTHM.policy.factorCheckArmActivate.length === 7
+    && RHYTHM.policy.factorCheckArmActivate[6] === 'mm_early_huge_block_buy'
+    && LOW.policy.factorCheckArmActivate.length === 6
+    && !LOW.policy.factorCheckArmActivate.includes('mm_early_huge_block_buy'),
+    'A9 低位臂 policy 保持六臂不动（非目标）；快出内盘臂=低位臂同组 + 末位 mm_early_huge_block_buy（PT334）');
 {
     const faKeys = new FA({}, { info() {}, warn() {}, error() {} }).getFactorKeys();
     R.assertPointTypesValid(faKeys);
