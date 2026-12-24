@@ -1,0 +1,3180 @@
+{
+  "schemaVersion": 1,
+  "file": "runner/scope_planner.json",
+  "module": "richer-cli.parallel_plan",
+  "jsModule": [
+    "scripts/lib/backtest-parallel-plan.cjs",
+    "src/trading-engine/implementations/BacktestEngine.js"
+  ],
+  "baselineCommit": "093732b3",
+  "generatedBy": "scripts/rust-parity/record-m2-cache-stats-fixtures.cjs",
+  "spec": "docs/rust-migration/specs/richer-backtest/tick-cache-writebuffer-stats.md",
+  "specSha256": "663febc26694811986d71ff23180308183c043e73ea72188c98c44534b98b0ad",
+  "specShaNote": "任务消息引用 spec v2 sha256=863f27e8…；录制时仓库 HEAD 为 spec v2.1 sha256=663febc26694811986d71ff23180308183c043e73ea72188c98c44534b98b0ad（commit f6f7ce05：graduation hash 样例校正 + NaN 精确边界/控制字符小写 hex/DB 文本规范化澄清）。fixture 对齐当前 HEAD v2.1 并含其修正。",
+  "jsModuleSha256": {
+    "scripts/lib/backtest-parallel-plan.cjs": "f4059cf1aa5e0386f3a91aaf464d7b29860276a10be5105819f5b81d20f501ca",
+    "src/trading-engine/implementations/BacktestEngine.js": "f64add1ab9ce0f25e5c003d27eee739097280201d8e210270f9fd200bb82f504"
+  },
+  "clock": {
+    "frozenNowMs": 1798101460316,
+    "frozenNowIso": "2026-12-24T08:37:40.316Z",
+    "tz": "UTC",
+    "tzOffset": 0,
+    "timerPolicy": "setTimeout 请求延迟记录到 timerDelays 后立即触发（虚拟定时器）"
+  },
+  "tolerance": {
+    "nonFloat": "exact",
+    "floatAbs": 1e-9,
+    "floatRel": 1e-9,
+    "note": "非浮点/整数/布尔/字符串/数组序严格；浮点 abs/rel ≤1e-9；缺失键 ≠ null"
+  },
+  "fixtures": [
+    {
+      "id": "bt.runner.scope_planner",
+      "op": "runner.scope_planner",
+      "description": "backtest-parallel-plan 纯调度：windowScopeKey ≡ BacktestEngine.buildWindowCacheScopeKey；computeTaskScope 全分支（src:<id> / case:<lower> ≠ case-<lower>、src 原样、window、exp fallback、cacheEnabled=false、优先级 source>case>window、空串跳过）；createPlanner auto/off/all 状态机真值表（warm 串行、warm 成功→frozen 并发、warm 失败→重 warm、frozen 失败→snapshotReady 作废、frozen 运行阻塞非冻结、非 freezable 串行、all 非 freezable 等待）、onStart/onFinish 错误文案、ok===true 严格、非法 FROZEN_MODE throw、空任务 allDone。",
+      "sourceTest": "spec §5.1 / §5.5 / _test_backtest_parallel_runner A–D",
+      "notes": null,
+      "input": {
+        "scopeCases": [
+          {
+            "label": "window",
+            "experimentId": "id1",
+            "config": {
+              "backtest": {
+                "startTime": "2026-12-14T07:50:00.000Z",
+                "endTime": "2026-12-16T07:50:00.000Z"
+              }
+            }
+          },
+          {
+            "label": "source",
+            "experimentId": "id2",
+            "config": {
+              "backtest": {
+                "sourceExperimentId": "src-abc"
+              }
+            }
+          },
+          {
+            "label": "case_upper",
+            "experimentId": "id3",
+            "config": {
+              "backtest": {
+                "caseCollectionId": "ABCD-UUID"
+              }
+            }
+          },
+          {
+            "label": "bad_times_fallback_exp",
+            "experimentId": "id4",
+            "config": {
+              "backtest": {
+                "startTime": "bad",
+                "endTime": "bad2"
+              }
+            }
+          },
+          {
+            "label": "cacheEnabled_false_not_freezable",
+            "experimentId": "id5",
+            "config": {
+              "backtest": {
+                "sourceExperimentId": "s",
+                "cacheEnabled": false
+              }
+            }
+          },
+          {
+            "label": "priority_source_case_window",
+            "experimentId": "id6",
+            "config": {
+              "backtest": {
+                "sourceExperimentId": "S",
+                "caseCollectionId": "C",
+                "startTime": "2026-12-14T07:50:00.000Z",
+                "endTime": "2026-12-16T07:50:00.000Z"
+              }
+            }
+          },
+          {
+            "label": "priority_case_over_window",
+            "experimentId": "id7",
+            "config": {
+              "backtest": {
+                "caseCollectionId": "AbC",
+                "startTime": "2026-12-14T07:50:00.000Z",
+                "endTime": "2026-12-16T07:50:00.000Z"
+              }
+            }
+          },
+          {
+            "label": "empty_source_falls_through",
+            "experimentId": "id8",
+            "config": {
+              "backtest": {
+                "sourceExperimentId": "",
+                "caseCollectionId": "Xy",
+                "startTime": "",
+                "endTime": ""
+              }
+            }
+          },
+          {
+            "label": "no_config",
+            "experimentId": "id9",
+            "config": null
+          },
+          {
+            "label": "start_only_fallback_exp",
+            "experimentId": "id10",
+            "config": {
+              "backtest": {
+                "startTime": "2026-12-14T07:50:00.000Z"
+              }
+            }
+          }
+        ],
+        "keyCases": [
+          {
+            "kind": "window",
+            "label": "spec_window",
+            "startMs": 1797234600000,
+            "endMs": 1797407400000
+          },
+          {
+            "kind": "window",
+            "label": "ms_precision",
+            "startMs": 1797234600123,
+            "endMs": 1797407400456
+          },
+          {
+            "kind": "case",
+            "label": "case_upper",
+            "id": "ABCD-UUID"
+          }
+        ],
+        "plannerScenarios": [
+          {
+            "name": "auto_basic_B1_to_B11",
+            "mode": "auto",
+            "tasks": [
+              {
+                "id": "A1",
+                "scope": "A"
+              },
+              {
+                "id": "A2",
+                "scope": "A"
+              },
+              {
+                "id": "B1",
+                "scope": "B"
+              },
+              {
+                "id": "B2",
+                "scope": "B"
+              }
+            ],
+            "steps": [
+              {
+                "op": "startNext"
+              },
+              {
+                "op": "startNext"
+              },
+              {
+                "op": "next"
+              },
+              {
+                "op": "finish",
+                "taskId": "A1",
+                "ok": true
+              },
+              {
+                "op": "startNext"
+              },
+              {
+                "op": "next"
+              },
+              {
+                "op": "finish",
+                "taskId": "B1",
+                "ok": true
+              },
+              {
+                "op": "startNext"
+              },
+              {
+                "op": "state"
+              },
+              {
+                "op": "finish",
+                "taskId": "A2",
+                "ok": true
+              },
+              {
+                "op": "state"
+              },
+              {
+                "op": "finish",
+                "taskId": "B2",
+                "ok": true
+              },
+              {
+                "op": "state"
+              }
+            ]
+          },
+          {
+            "name": "auto_concurrent_frozen_same_scope",
+            "mode": "auto",
+            "tasks": [
+              {
+                "id": "A1",
+                "scope": "A"
+              },
+              {
+                "id": "A2",
+                "scope": "A"
+              },
+              {
+                "id": "A3",
+                "scope": "A"
+              }
+            ],
+            "steps": [
+              {
+                "op": "startNext"
+              },
+              {
+                "op": "finish",
+                "taskId": "A1",
+                "ok": true
+              },
+              {
+                "op": "startNext"
+              },
+              {
+                "op": "startNext"
+              },
+              {
+                "op": "state"
+              },
+              {
+                "op": "finish",
+                "taskId": "A3",
+                "ok": true
+              },
+              {
+                "op": "finish",
+                "taskId": "A2",
+                "ok": true
+              },
+              {
+                "op": "state"
+              }
+            ]
+          },
+          {
+            "name": "off_mode_serial_same_scope_parallel_diff",
+            "mode": "off",
+            "tasks": [
+              {
+                "id": "A1",
+                "scope": "A"
+              },
+              {
+                "id": "A2",
+                "scope": "A"
+              },
+              {
+                "id": "B1",
+                "scope": "B"
+              }
+            ],
+            "steps": [
+              {
+                "op": "startNext"
+              },
+              {
+                "op": "startNext"
+              },
+              {
+                "op": "next"
+              },
+              {
+                "op": "finish",
+                "taskId": "A1",
+                "ok": true
+              },
+              {
+                "op": "startNext"
+              },
+              {
+                "op": "finish",
+                "taskId": "B1",
+                "ok": true
+              },
+              {
+                "op": "finish",
+                "taskId": "A2",
+                "ok": true
+              },
+              {
+                "op": "state"
+              }
+            ]
+          },
+          {
+            "name": "all_mode_all_frozen_and_nonfreezable_waits",
+            "mode": "all",
+            "tasks": [
+              {
+                "id": "A1",
+                "scope": "A"
+              },
+              {
+                "id": "A2",
+                "scope": "A"
+              },
+              {
+                "id": "B1",
+                "scope": "B",
+                "freezable": false
+              }
+            ],
+            "steps": [
+              {
+                "op": "startNext"
+              },
+              {
+                "op": "startNext"
+              },
+              {
+                "op": "next"
+              },
+              {
+                "op": "state"
+              },
+              {
+                "op": "finish",
+                "taskId": "A1",
+                "ok": true
+              },
+              {
+                "op": "finish",
+                "taskId": "A2",
+                "ok": true
+              },
+              {
+                "op": "startNext"
+              },
+              {
+                "op": "finish",
+                "taskId": "B1",
+                "ok": true
+              },
+              {
+                "op": "state"
+              }
+            ]
+          },
+          {
+            "name": "all_nonfreezable_same_scope_waits",
+            "mode": "all",
+            "tasks": [
+              {
+                "id": "A1",
+                "scope": "A"
+              },
+              {
+                "id": "A2",
+                "scope": "A",
+                "freezable": false
+              }
+            ],
+            "steps": [
+              {
+                "op": "startNext"
+              },
+              {
+                "op": "startNext"
+              },
+              {
+                "op": "next"
+              },
+              {
+                "op": "state"
+              },
+              {
+                "op": "finish",
+                "taskId": "A1",
+                "ok": true
+              },
+              {
+                "op": "startNext"
+              },
+              {
+                "op": "finish",
+                "taskId": "A2",
+                "ok": true
+              },
+              {
+                "op": "state"
+              }
+            ]
+          },
+          {
+            "name": "auto_warm_fail_then_retry_D1_D4",
+            "mode": "auto",
+            "tasks": [
+              {
+                "id": "A1",
+                "scope": "A"
+              },
+              {
+                "id": "A2",
+                "scope": "A"
+              },
+              {
+                "id": "A3",
+                "scope": "A"
+              }
+            ],
+            "steps": [
+              {
+                "op": "startNext"
+              },
+              {
+                "op": "finish",
+                "taskId": "A1",
+                "ok": false
+              },
+              {
+                "op": "state"
+              },
+              {
+                "op": "startNext"
+              },
+              {
+                "op": "next"
+              },
+              {
+                "op": "finish",
+                "taskId": "A2",
+                "ok": true
+              },
+              {
+                "op": "startNext"
+              },
+              {
+                "op": "finish",
+                "taskId": "A3",
+                "ok": true
+              },
+              {
+                "op": "state"
+              }
+            ]
+          },
+          {
+            "name": "auto_frozen_fail_invalidates_snapshot_D7_D8",
+            "mode": "auto",
+            "tasks": [
+              {
+                "id": "A1",
+                "scope": "A"
+              },
+              {
+                "id": "A2",
+                "scope": "A"
+              },
+              {
+                "id": "A3",
+                "scope": "A"
+              }
+            ],
+            "steps": [
+              {
+                "op": "startNext"
+              },
+              {
+                "op": "finish",
+                "taskId": "A1",
+                "ok": true
+              },
+              {
+                "op": "startNext"
+              },
+              {
+                "op": "finish",
+                "taskId": "A2",
+                "ok": false
+              },
+              {
+                "op": "state"
+              },
+              {
+                "op": "startNext"
+              },
+              {
+                "op": "finish",
+                "taskId": "A3",
+                "ok": true
+              },
+              {
+                "op": "state"
+              }
+            ]
+          },
+          {
+            "name": "auto_frozen_running_blocks_nonfreezable_D5_D6",
+            "mode": "auto",
+            "tasks": [
+              {
+                "id": "A1",
+                "scope": "A"
+              },
+              {
+                "id": "A2",
+                "scope": "A"
+              },
+              {
+                "id": "A3",
+                "scope": "A",
+                "freezable": false
+              }
+            ],
+            "steps": [
+              {
+                "op": "startNext"
+              },
+              {
+                "op": "finish",
+                "taskId": "A1",
+                "ok": true
+              },
+              {
+                "op": "startNext"
+              },
+              {
+                "op": "next"
+              },
+              {
+                "op": "finish",
+                "taskId": "A2",
+                "ok": true
+              },
+              {
+                "op": "startNext"
+              },
+              {
+                "op": "finish",
+                "taskId": "A3",
+                "ok": true
+              },
+              {
+                "op": "state"
+              }
+            ]
+          },
+          {
+            "name": "auto_nonfreezable_serial",
+            "mode": "auto",
+            "tasks": [
+              {
+                "id": "A1",
+                "scope": "A",
+                "freezable": false
+              },
+              {
+                "id": "A2",
+                "scope": "A",
+                "freezable": false
+              }
+            ],
+            "steps": [
+              {
+                "op": "startNext"
+              },
+              {
+                "op": "next"
+              },
+              {
+                "op": "finish",
+                "taskId": "A1",
+                "ok": true
+              },
+              {
+                "op": "startNext"
+              },
+              {
+                "op": "finish",
+                "taskId": "A2",
+                "ok": true
+              },
+              {
+                "op": "state"
+              }
+            ]
+          },
+          {
+            "name": "error_onStart_non_pending",
+            "mode": "auto",
+            "tasks": [
+              {
+                "id": "A1",
+                "scope": "A"
+              }
+            ],
+            "steps": [
+              {
+                "op": "startTask",
+                "taskId": "A1",
+                "frozen": false
+              },
+              {
+                "op": "startTask",
+                "taskId": "A1",
+                "frozen": false
+              }
+            ]
+          },
+          {
+            "name": "error_onFinish_non_running",
+            "mode": "auto",
+            "tasks": [
+              {
+                "id": "A1",
+                "scope": "A"
+              }
+            ],
+            "steps": [
+              {
+                "op": "finish",
+                "taskId": "A1",
+                "ok": true
+              }
+            ]
+          },
+          {
+            "name": "ok_nonboolean_false",
+            "mode": "auto",
+            "tasks": [
+              {
+                "id": "A1",
+                "scope": "A"
+              },
+              {
+                "id": "A2",
+                "scope": "A"
+              }
+            ],
+            "steps": [
+              {
+                "op": "startNext"
+              },
+              {
+                "op": "finish",
+                "taskId": "A1",
+                "ok": 1
+              },
+              {
+                "op": "state"
+              },
+              {
+                "op": "startNext"
+              },
+              {
+                "op": "finish",
+                "taskId": "A2",
+                "ok": "true"
+              },
+              {
+                "op": "state"
+              }
+            ]
+          },
+          {
+            "name": "invalid_mode_throws",
+            "mode": "bogus",
+            "tasks": [
+              {
+                "id": "A1",
+                "scope": "A"
+              }
+            ],
+            "steps": []
+          },
+          {
+            "name": "empty_tasks_allDone",
+            "mode": "auto",
+            "tasks": [],
+            "steps": [
+              {
+                "op": "next"
+              },
+              {
+                "op": "state"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "scopeResults": [
+          {
+            "label": "window",
+            "ok": true,
+            "value": {
+              "scope": "win-20261214t075000000z_20261216t075000000z",
+              "freezable": true,
+              "windowScopeKey": "win-20261214t075000000z_20261216t075000000z",
+              "engineWindowCacheScopeKey": "win-20261214t075000000z_20261216t075000000z"
+            }
+          },
+          {
+            "label": "source",
+            "ok": true,
+            "value": {
+              "scope": "src:src-abc",
+              "freezable": true
+            }
+          },
+          {
+            "label": "case_upper",
+            "ok": true,
+            "value": {
+              "scope": "case:abcd-uuid",
+              "freezable": true
+            }
+          },
+          {
+            "label": "bad_times_fallback_exp",
+            "ok": true,
+            "value": {
+              "scope": "exp:id4",
+              "freezable": true
+            }
+          },
+          {
+            "label": "cacheEnabled_false_not_freezable",
+            "ok": true,
+            "value": {
+              "scope": "src:s",
+              "freezable": false
+            }
+          },
+          {
+            "label": "priority_source_case_window",
+            "ok": true,
+            "value": {
+              "scope": "src:S",
+              "freezable": true
+            }
+          },
+          {
+            "label": "priority_case_over_window",
+            "ok": true,
+            "value": {
+              "scope": "case:abc",
+              "freezable": true
+            }
+          },
+          {
+            "label": "empty_source_falls_through",
+            "ok": true,
+            "value": {
+              "scope": "case:xy",
+              "freezable": true
+            }
+          },
+          {
+            "label": "no_config",
+            "ok": true,
+            "value": {
+              "scope": "exp:id9",
+              "freezable": true
+            }
+          },
+          {
+            "label": "start_only_fallback_exp",
+            "ok": true,
+            "value": {
+              "scope": "exp:id10",
+              "freezable": true
+            }
+          }
+        ],
+        "buildKeys": [
+          {
+            "kind": "window",
+            "label": "spec_window",
+            "out": {
+              "planner": "win-20261214t075000000z_20261216t075000000z",
+              "engine": "win-20261214t075000000z_20261216t075000000z"
+            }
+          },
+          {
+            "kind": "window",
+            "label": "ms_precision",
+            "out": {
+              "planner": "win-20261214t075000123z_20261216t075000456z",
+              "engine": "win-20261214t075000123z_20261216t075000456z"
+            }
+          },
+          {
+            "kind": "case",
+            "label": "case_upper",
+            "out": {
+              "engine": "case-abcd-uuid"
+            }
+          }
+        ],
+        "plannerResults": [
+          {
+            "name": "auto_basic_B1_to_B11",
+            "ok": true,
+            "mode": "auto",
+            "steps": [
+              {
+                "op": "startNext",
+                "value": {
+                  "started": "A1",
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "startNext",
+                "value": {
+                  "started": "B1",
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "next",
+                "value": null,
+                "ok": true
+              },
+              {
+                "op": "finish",
+                "value": {
+                  "taskId": "A1",
+                  "status": "done",
+                  "ok": true,
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "startNext",
+                "value": {
+                  "started": "A2",
+                  "frozen": true
+                },
+                "ok": true
+              },
+              {
+                "op": "next",
+                "value": null,
+                "ok": true
+              },
+              {
+                "op": "finish",
+                "value": {
+                  "taskId": "B1",
+                  "status": "done",
+                  "ok": true,
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "startNext",
+                "value": {
+                  "started": "B2",
+                  "frozen": true
+                },
+                "ok": true
+              },
+              {
+                "op": "state",
+                "value": {
+                  "tasks": [
+                    {
+                      "id": "A1",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 0,
+                      "status": "done",
+                      "frozen": false,
+                      "ok": true
+                    },
+                    {
+                      "id": "A2",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 1,
+                      "status": "running",
+                      "frozen": true,
+                      "ok": null
+                    },
+                    {
+                      "id": "B1",
+                      "scope": "B",
+                      "freezable": true,
+                      "index": 2,
+                      "status": "done",
+                      "frozen": false,
+                      "ok": true
+                    },
+                    {
+                      "id": "B2",
+                      "scope": "B",
+                      "freezable": true,
+                      "index": 3,
+                      "status": "running",
+                      "frozen": true,
+                      "ok": null
+                    }
+                  ],
+                  "scopeStates": [
+                    [
+                      "A",
+                      {
+                        "snapshotReady": true,
+                        "normalRunning": false,
+                        "frozenRunning": 1
+                      }
+                    ],
+                    [
+                      "B",
+                      {
+                        "snapshotReady": true,
+                        "normalRunning": false,
+                        "frozenRunning": 1
+                      }
+                    ]
+                  ],
+                  "allDone": false,
+                  "activeCount": 2
+                },
+                "ok": true
+              },
+              {
+                "op": "finish",
+                "value": {
+                  "taskId": "A2",
+                  "status": "done",
+                  "ok": true,
+                  "frozen": true
+                },
+                "ok": true
+              },
+              {
+                "op": "state",
+                "value": {
+                  "tasks": [
+                    {
+                      "id": "A1",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 0,
+                      "status": "done",
+                      "frozen": false,
+                      "ok": true
+                    },
+                    {
+                      "id": "A2",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 1,
+                      "status": "done",
+                      "frozen": true,
+                      "ok": true
+                    },
+                    {
+                      "id": "B1",
+                      "scope": "B",
+                      "freezable": true,
+                      "index": 2,
+                      "status": "done",
+                      "frozen": false,
+                      "ok": true
+                    },
+                    {
+                      "id": "B2",
+                      "scope": "B",
+                      "freezable": true,
+                      "index": 3,
+                      "status": "running",
+                      "frozen": true,
+                      "ok": null
+                    }
+                  ],
+                  "scopeStates": [
+                    [
+                      "A",
+                      {
+                        "snapshotReady": true,
+                        "normalRunning": false,
+                        "frozenRunning": 0
+                      }
+                    ],
+                    [
+                      "B",
+                      {
+                        "snapshotReady": true,
+                        "normalRunning": false,
+                        "frozenRunning": 1
+                      }
+                    ]
+                  ],
+                  "allDone": false,
+                  "activeCount": 1
+                },
+                "ok": true
+              },
+              {
+                "op": "finish",
+                "value": {
+                  "taskId": "B2",
+                  "status": "done",
+                  "ok": true,
+                  "frozen": true
+                },
+                "ok": true
+              },
+              {
+                "op": "state",
+                "value": {
+                  "tasks": [
+                    {
+                      "id": "A1",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 0,
+                      "status": "done",
+                      "frozen": false,
+                      "ok": true
+                    },
+                    {
+                      "id": "A2",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 1,
+                      "status": "done",
+                      "frozen": true,
+                      "ok": true
+                    },
+                    {
+                      "id": "B1",
+                      "scope": "B",
+                      "freezable": true,
+                      "index": 2,
+                      "status": "done",
+                      "frozen": false,
+                      "ok": true
+                    },
+                    {
+                      "id": "B2",
+                      "scope": "B",
+                      "freezable": true,
+                      "index": 3,
+                      "status": "done",
+                      "frozen": true,
+                      "ok": true
+                    }
+                  ],
+                  "scopeStates": [
+                    [
+                      "A",
+                      {
+                        "snapshotReady": true,
+                        "normalRunning": false,
+                        "frozenRunning": 0
+                      }
+                    ],
+                    [
+                      "B",
+                      {
+                        "snapshotReady": true,
+                        "normalRunning": false,
+                        "frozenRunning": 0
+                      }
+                    ]
+                  ],
+                  "allDone": true,
+                  "activeCount": 0
+                },
+                "ok": true
+              }
+            ],
+            "final": {
+              "tasks": [
+                {
+                  "id": "A1",
+                  "scope": "A",
+                  "freezable": true,
+                  "index": 0,
+                  "status": "done",
+                  "frozen": false,
+                  "ok": true
+                },
+                {
+                  "id": "A2",
+                  "scope": "A",
+                  "freezable": true,
+                  "index": 1,
+                  "status": "done",
+                  "frozen": true,
+                  "ok": true
+                },
+                {
+                  "id": "B1",
+                  "scope": "B",
+                  "freezable": true,
+                  "index": 2,
+                  "status": "done",
+                  "frozen": false,
+                  "ok": true
+                },
+                {
+                  "id": "B2",
+                  "scope": "B",
+                  "freezable": true,
+                  "index": 3,
+                  "status": "done",
+                  "frozen": true,
+                  "ok": true
+                }
+              ],
+              "scopeStates": [
+                [
+                  "A",
+                  {
+                    "snapshotReady": true,
+                    "normalRunning": false,
+                    "frozenRunning": 0
+                  }
+                ],
+                [
+                  "B",
+                  {
+                    "snapshotReady": true,
+                    "normalRunning": false,
+                    "frozenRunning": 0
+                  }
+                ]
+              ],
+              "allDone": true,
+              "activeCount": 0
+            }
+          },
+          {
+            "name": "auto_concurrent_frozen_same_scope",
+            "ok": true,
+            "mode": "auto",
+            "steps": [
+              {
+                "op": "startNext",
+                "value": {
+                  "started": "A1",
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "finish",
+                "value": {
+                  "taskId": "A1",
+                  "status": "done",
+                  "ok": true,
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "startNext",
+                "value": {
+                  "started": "A2",
+                  "frozen": true
+                },
+                "ok": true
+              },
+              {
+                "op": "startNext",
+                "value": {
+                  "started": "A3",
+                  "frozen": true
+                },
+                "ok": true
+              },
+              {
+                "op": "state",
+                "value": {
+                  "tasks": [
+                    {
+                      "id": "A1",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 0,
+                      "status": "done",
+                      "frozen": false,
+                      "ok": true
+                    },
+                    {
+                      "id": "A2",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 1,
+                      "status": "running",
+                      "frozen": true,
+                      "ok": null
+                    },
+                    {
+                      "id": "A3",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 2,
+                      "status": "running",
+                      "frozen": true,
+                      "ok": null
+                    }
+                  ],
+                  "scopeStates": [
+                    [
+                      "A",
+                      {
+                        "snapshotReady": true,
+                        "normalRunning": false,
+                        "frozenRunning": 2
+                      }
+                    ]
+                  ],
+                  "allDone": false,
+                  "activeCount": 2
+                },
+                "ok": true
+              },
+              {
+                "op": "finish",
+                "value": {
+                  "taskId": "A3",
+                  "status": "done",
+                  "ok": true,
+                  "frozen": true
+                },
+                "ok": true
+              },
+              {
+                "op": "finish",
+                "value": {
+                  "taskId": "A2",
+                  "status": "done",
+                  "ok": true,
+                  "frozen": true
+                },
+                "ok": true
+              },
+              {
+                "op": "state",
+                "value": {
+                  "tasks": [
+                    {
+                      "id": "A1",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 0,
+                      "status": "done",
+                      "frozen": false,
+                      "ok": true
+                    },
+                    {
+                      "id": "A2",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 1,
+                      "status": "done",
+                      "frozen": true,
+                      "ok": true
+                    },
+                    {
+                      "id": "A3",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 2,
+                      "status": "done",
+                      "frozen": true,
+                      "ok": true
+                    }
+                  ],
+                  "scopeStates": [
+                    [
+                      "A",
+                      {
+                        "snapshotReady": true,
+                        "normalRunning": false,
+                        "frozenRunning": 0
+                      }
+                    ]
+                  ],
+                  "allDone": true,
+                  "activeCount": 0
+                },
+                "ok": true
+              }
+            ],
+            "final": {
+              "tasks": [
+                {
+                  "id": "A1",
+                  "scope": "A",
+                  "freezable": true,
+                  "index": 0,
+                  "status": "done",
+                  "frozen": false,
+                  "ok": true
+                },
+                {
+                  "id": "A2",
+                  "scope": "A",
+                  "freezable": true,
+                  "index": 1,
+                  "status": "done",
+                  "frozen": true,
+                  "ok": true
+                },
+                {
+                  "id": "A3",
+                  "scope": "A",
+                  "freezable": true,
+                  "index": 2,
+                  "status": "done",
+                  "frozen": true,
+                  "ok": true
+                }
+              ],
+              "scopeStates": [
+                [
+                  "A",
+                  {
+                    "snapshotReady": true,
+                    "normalRunning": false,
+                    "frozenRunning": 0
+                  }
+                ]
+              ],
+              "allDone": true,
+              "activeCount": 0
+            }
+          },
+          {
+            "name": "off_mode_serial_same_scope_parallel_diff",
+            "ok": true,
+            "mode": "off",
+            "steps": [
+              {
+                "op": "startNext",
+                "value": {
+                  "started": "A1",
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "startNext",
+                "value": {
+                  "started": "B1",
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "next",
+                "value": null,
+                "ok": true
+              },
+              {
+                "op": "finish",
+                "value": {
+                  "taskId": "A1",
+                  "status": "done",
+                  "ok": true,
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "startNext",
+                "value": {
+                  "started": "A2",
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "finish",
+                "value": {
+                  "taskId": "B1",
+                  "status": "done",
+                  "ok": true,
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "finish",
+                "value": {
+                  "taskId": "A2",
+                  "status": "done",
+                  "ok": true,
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "state",
+                "value": {
+                  "tasks": [
+                    {
+                      "id": "A1",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 0,
+                      "status": "done",
+                      "frozen": false,
+                      "ok": true
+                    },
+                    {
+                      "id": "A2",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 1,
+                      "status": "done",
+                      "frozen": false,
+                      "ok": true
+                    },
+                    {
+                      "id": "B1",
+                      "scope": "B",
+                      "freezable": true,
+                      "index": 2,
+                      "status": "done",
+                      "frozen": false,
+                      "ok": true
+                    }
+                  ],
+                  "scopeStates": [
+                    [
+                      "A",
+                      {
+                        "snapshotReady": true,
+                        "normalRunning": false,
+                        "frozenRunning": 0
+                      }
+                    ],
+                    [
+                      "B",
+                      {
+                        "snapshotReady": true,
+                        "normalRunning": false,
+                        "frozenRunning": 0
+                      }
+                    ]
+                  ],
+                  "allDone": true,
+                  "activeCount": 0
+                },
+                "ok": true
+              }
+            ],
+            "final": {
+              "tasks": [
+                {
+                  "id": "A1",
+                  "scope": "A",
+                  "freezable": true,
+                  "index": 0,
+                  "status": "done",
+                  "frozen": false,
+                  "ok": true
+                },
+                {
+                  "id": "A2",
+                  "scope": "A",
+                  "freezable": true,
+                  "index": 1,
+                  "status": "done",
+                  "frozen": false,
+                  "ok": true
+                },
+                {
+                  "id": "B1",
+                  "scope": "B",
+                  "freezable": true,
+                  "index": 2,
+                  "status": "done",
+                  "frozen": false,
+                  "ok": true
+                }
+              ],
+              "scopeStates": [
+                [
+                  "A",
+                  {
+                    "snapshotReady": true,
+                    "normalRunning": false,
+                    "frozenRunning": 0
+                  }
+                ],
+                [
+                  "B",
+                  {
+                    "snapshotReady": true,
+                    "normalRunning": false,
+                    "frozenRunning": 0
+                  }
+                ]
+              ],
+              "allDone": true,
+              "activeCount": 0
+            }
+          },
+          {
+            "name": "all_mode_all_frozen_and_nonfreezable_waits",
+            "ok": true,
+            "mode": "all",
+            "steps": [
+              {
+                "op": "startNext",
+                "value": {
+                  "started": "A1",
+                  "frozen": true
+                },
+                "ok": true
+              },
+              {
+                "op": "startNext",
+                "value": {
+                  "started": "A2",
+                  "frozen": true
+                },
+                "ok": true
+              },
+              {
+                "op": "next",
+                "value": {
+                  "taskId": "B1",
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "state",
+                "value": {
+                  "tasks": [
+                    {
+                      "id": "A1",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 0,
+                      "status": "running",
+                      "frozen": true,
+                      "ok": null
+                    },
+                    {
+                      "id": "A2",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 1,
+                      "status": "running",
+                      "frozen": true,
+                      "ok": null
+                    },
+                    {
+                      "id": "B1",
+                      "scope": "B",
+                      "freezable": false,
+                      "index": 2,
+                      "status": "pending",
+                      "frozen": null,
+                      "ok": null
+                    }
+                  ],
+                  "scopeStates": [
+                    [
+                      "A",
+                      {
+                        "snapshotReady": false,
+                        "normalRunning": false,
+                        "frozenRunning": 2
+                      }
+                    ],
+                    [
+                      "B",
+                      {
+                        "snapshotReady": false,
+                        "normalRunning": false,
+                        "frozenRunning": 0
+                      }
+                    ]
+                  ],
+                  "allDone": false,
+                  "activeCount": 2
+                },
+                "ok": true
+              },
+              {
+                "op": "finish",
+                "value": {
+                  "taskId": "A1",
+                  "status": "done",
+                  "ok": true,
+                  "frozen": true
+                },
+                "ok": true
+              },
+              {
+                "op": "finish",
+                "value": {
+                  "taskId": "A2",
+                  "status": "done",
+                  "ok": true,
+                  "frozen": true
+                },
+                "ok": true
+              },
+              {
+                "op": "startNext",
+                "value": {
+                  "started": "B1",
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "finish",
+                "value": {
+                  "taskId": "B1",
+                  "status": "done",
+                  "ok": true,
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "state",
+                "value": {
+                  "tasks": [
+                    {
+                      "id": "A1",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 0,
+                      "status": "done",
+                      "frozen": true,
+                      "ok": true
+                    },
+                    {
+                      "id": "A2",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 1,
+                      "status": "done",
+                      "frozen": true,
+                      "ok": true
+                    },
+                    {
+                      "id": "B1",
+                      "scope": "B",
+                      "freezable": false,
+                      "index": 2,
+                      "status": "done",
+                      "frozen": false,
+                      "ok": true
+                    }
+                  ],
+                  "scopeStates": [
+                    [
+                      "A",
+                      {
+                        "snapshotReady": false,
+                        "normalRunning": false,
+                        "frozenRunning": 0
+                      }
+                    ],
+                    [
+                      "B",
+                      {
+                        "snapshotReady": true,
+                        "normalRunning": false,
+                        "frozenRunning": 0
+                      }
+                    ]
+                  ],
+                  "allDone": true,
+                  "activeCount": 0
+                },
+                "ok": true
+              }
+            ],
+            "final": {
+              "tasks": [
+                {
+                  "id": "A1",
+                  "scope": "A",
+                  "freezable": true,
+                  "index": 0,
+                  "status": "done",
+                  "frozen": true,
+                  "ok": true
+                },
+                {
+                  "id": "A2",
+                  "scope": "A",
+                  "freezable": true,
+                  "index": 1,
+                  "status": "done",
+                  "frozen": true,
+                  "ok": true
+                },
+                {
+                  "id": "B1",
+                  "scope": "B",
+                  "freezable": false,
+                  "index": 2,
+                  "status": "done",
+                  "frozen": false,
+                  "ok": true
+                }
+              ],
+              "scopeStates": [
+                [
+                  "A",
+                  {
+                    "snapshotReady": false,
+                    "normalRunning": false,
+                    "frozenRunning": 0
+                  }
+                ],
+                [
+                  "B",
+                  {
+                    "snapshotReady": true,
+                    "normalRunning": false,
+                    "frozenRunning": 0
+                  }
+                ]
+              ],
+              "allDone": true,
+              "activeCount": 0
+            }
+          },
+          {
+            "name": "all_nonfreezable_same_scope_waits",
+            "ok": true,
+            "mode": "all",
+            "steps": [
+              {
+                "op": "startNext",
+                "value": {
+                  "started": "A1",
+                  "frozen": true
+                },
+                "ok": true
+              },
+              {
+                "op": "startNext",
+                "value": null,
+                "ok": true
+              },
+              {
+                "op": "next",
+                "value": null,
+                "ok": true
+              },
+              {
+                "op": "state",
+                "value": {
+                  "tasks": [
+                    {
+                      "id": "A1",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 0,
+                      "status": "running",
+                      "frozen": true,
+                      "ok": null
+                    },
+                    {
+                      "id": "A2",
+                      "scope": "A",
+                      "freezable": false,
+                      "index": 1,
+                      "status": "pending",
+                      "frozen": null,
+                      "ok": null
+                    }
+                  ],
+                  "scopeStates": [
+                    [
+                      "A",
+                      {
+                        "snapshotReady": false,
+                        "normalRunning": false,
+                        "frozenRunning": 1
+                      }
+                    ]
+                  ],
+                  "allDone": false,
+                  "activeCount": 1
+                },
+                "ok": true
+              },
+              {
+                "op": "finish",
+                "value": {
+                  "taskId": "A1",
+                  "status": "done",
+                  "ok": true,
+                  "frozen": true
+                },
+                "ok": true
+              },
+              {
+                "op": "startNext",
+                "value": {
+                  "started": "A2",
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "finish",
+                "value": {
+                  "taskId": "A2",
+                  "status": "done",
+                  "ok": true,
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "state",
+                "value": {
+                  "tasks": [
+                    {
+                      "id": "A1",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 0,
+                      "status": "done",
+                      "frozen": true,
+                      "ok": true
+                    },
+                    {
+                      "id": "A2",
+                      "scope": "A",
+                      "freezable": false,
+                      "index": 1,
+                      "status": "done",
+                      "frozen": false,
+                      "ok": true
+                    }
+                  ],
+                  "scopeStates": [
+                    [
+                      "A",
+                      {
+                        "snapshotReady": true,
+                        "normalRunning": false,
+                        "frozenRunning": 0
+                      }
+                    ]
+                  ],
+                  "allDone": true,
+                  "activeCount": 0
+                },
+                "ok": true
+              }
+            ],
+            "final": {
+              "tasks": [
+                {
+                  "id": "A1",
+                  "scope": "A",
+                  "freezable": true,
+                  "index": 0,
+                  "status": "done",
+                  "frozen": true,
+                  "ok": true
+                },
+                {
+                  "id": "A2",
+                  "scope": "A",
+                  "freezable": false,
+                  "index": 1,
+                  "status": "done",
+                  "frozen": false,
+                  "ok": true
+                }
+              ],
+              "scopeStates": [
+                [
+                  "A",
+                  {
+                    "snapshotReady": true,
+                    "normalRunning": false,
+                    "frozenRunning": 0
+                  }
+                ]
+              ],
+              "allDone": true,
+              "activeCount": 0
+            }
+          },
+          {
+            "name": "auto_warm_fail_then_retry_D1_D4",
+            "ok": true,
+            "mode": "auto",
+            "steps": [
+              {
+                "op": "startNext",
+                "value": {
+                  "started": "A1",
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "finish",
+                "value": {
+                  "taskId": "A1",
+                  "status": "done",
+                  "ok": false,
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "state",
+                "value": {
+                  "tasks": [
+                    {
+                      "id": "A1",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 0,
+                      "status": "done",
+                      "frozen": false,
+                      "ok": false
+                    },
+                    {
+                      "id": "A2",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 1,
+                      "status": "pending",
+                      "frozen": null,
+                      "ok": null
+                    },
+                    {
+                      "id": "A3",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 2,
+                      "status": "pending",
+                      "frozen": null,
+                      "ok": null
+                    }
+                  ],
+                  "scopeStates": [
+                    [
+                      "A",
+                      {
+                        "snapshotReady": false,
+                        "normalRunning": false,
+                        "frozenRunning": 0
+                      }
+                    ]
+                  ],
+                  "allDone": false,
+                  "activeCount": 0
+                },
+                "ok": true
+              },
+              {
+                "op": "startNext",
+                "value": {
+                  "started": "A2",
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "next",
+                "value": null,
+                "ok": true
+              },
+              {
+                "op": "finish",
+                "value": {
+                  "taskId": "A2",
+                  "status": "done",
+                  "ok": true,
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "startNext",
+                "value": {
+                  "started": "A3",
+                  "frozen": true
+                },
+                "ok": true
+              },
+              {
+                "op": "finish",
+                "value": {
+                  "taskId": "A3",
+                  "status": "done",
+                  "ok": true,
+                  "frozen": true
+                },
+                "ok": true
+              },
+              {
+                "op": "state",
+                "value": {
+                  "tasks": [
+                    {
+                      "id": "A1",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 0,
+                      "status": "done",
+                      "frozen": false,
+                      "ok": false
+                    },
+                    {
+                      "id": "A2",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 1,
+                      "status": "done",
+                      "frozen": false,
+                      "ok": true
+                    },
+                    {
+                      "id": "A3",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 2,
+                      "status": "done",
+                      "frozen": true,
+                      "ok": true
+                    }
+                  ],
+                  "scopeStates": [
+                    [
+                      "A",
+                      {
+                        "snapshotReady": true,
+                        "normalRunning": false,
+                        "frozenRunning": 0
+                      }
+                    ]
+                  ],
+                  "allDone": true,
+                  "activeCount": 0
+                },
+                "ok": true
+              }
+            ],
+            "final": {
+              "tasks": [
+                {
+                  "id": "A1",
+                  "scope": "A",
+                  "freezable": true,
+                  "index": 0,
+                  "status": "done",
+                  "frozen": false,
+                  "ok": false
+                },
+                {
+                  "id": "A2",
+                  "scope": "A",
+                  "freezable": true,
+                  "index": 1,
+                  "status": "done",
+                  "frozen": false,
+                  "ok": true
+                },
+                {
+                  "id": "A3",
+                  "scope": "A",
+                  "freezable": true,
+                  "index": 2,
+                  "status": "done",
+                  "frozen": true,
+                  "ok": true
+                }
+              ],
+              "scopeStates": [
+                [
+                  "A",
+                  {
+                    "snapshotReady": true,
+                    "normalRunning": false,
+                    "frozenRunning": 0
+                  }
+                ]
+              ],
+              "allDone": true,
+              "activeCount": 0
+            }
+          },
+          {
+            "name": "auto_frozen_fail_invalidates_snapshot_D7_D8",
+            "ok": true,
+            "mode": "auto",
+            "steps": [
+              {
+                "op": "startNext",
+                "value": {
+                  "started": "A1",
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "finish",
+                "value": {
+                  "taskId": "A1",
+                  "status": "done",
+                  "ok": true,
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "startNext",
+                "value": {
+                  "started": "A2",
+                  "frozen": true
+                },
+                "ok": true
+              },
+              {
+                "op": "finish",
+                "value": {
+                  "taskId": "A2",
+                  "status": "done",
+                  "ok": false,
+                  "frozen": true
+                },
+                "ok": true
+              },
+              {
+                "op": "state",
+                "value": {
+                  "tasks": [
+                    {
+                      "id": "A1",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 0,
+                      "status": "done",
+                      "frozen": false,
+                      "ok": true
+                    },
+                    {
+                      "id": "A2",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 1,
+                      "status": "done",
+                      "frozen": true,
+                      "ok": false
+                    },
+                    {
+                      "id": "A3",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 2,
+                      "status": "pending",
+                      "frozen": null,
+                      "ok": null
+                    }
+                  ],
+                  "scopeStates": [
+                    [
+                      "A",
+                      {
+                        "snapshotReady": false,
+                        "normalRunning": false,
+                        "frozenRunning": 0
+                      }
+                    ]
+                  ],
+                  "allDone": false,
+                  "activeCount": 0
+                },
+                "ok": true
+              },
+              {
+                "op": "startNext",
+                "value": {
+                  "started": "A3",
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "finish",
+                "value": {
+                  "taskId": "A3",
+                  "status": "done",
+                  "ok": true,
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "state",
+                "value": {
+                  "tasks": [
+                    {
+                      "id": "A1",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 0,
+                      "status": "done",
+                      "frozen": false,
+                      "ok": true
+                    },
+                    {
+                      "id": "A2",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 1,
+                      "status": "done",
+                      "frozen": true,
+                      "ok": false
+                    },
+                    {
+                      "id": "A3",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 2,
+                      "status": "done",
+                      "frozen": false,
+                      "ok": true
+                    }
+                  ],
+                  "scopeStates": [
+                    [
+                      "A",
+                      {
+                        "snapshotReady": true,
+                        "normalRunning": false,
+                        "frozenRunning": 0
+                      }
+                    ]
+                  ],
+                  "allDone": true,
+                  "activeCount": 0
+                },
+                "ok": true
+              }
+            ],
+            "final": {
+              "tasks": [
+                {
+                  "id": "A1",
+                  "scope": "A",
+                  "freezable": true,
+                  "index": 0,
+                  "status": "done",
+                  "frozen": false,
+                  "ok": true
+                },
+                {
+                  "id": "A2",
+                  "scope": "A",
+                  "freezable": true,
+                  "index": 1,
+                  "status": "done",
+                  "frozen": true,
+                  "ok": false
+                },
+                {
+                  "id": "A3",
+                  "scope": "A",
+                  "freezable": true,
+                  "index": 2,
+                  "status": "done",
+                  "frozen": false,
+                  "ok": true
+                }
+              ],
+              "scopeStates": [
+                [
+                  "A",
+                  {
+                    "snapshotReady": true,
+                    "normalRunning": false,
+                    "frozenRunning": 0
+                  }
+                ]
+              ],
+              "allDone": true,
+              "activeCount": 0
+            }
+          },
+          {
+            "name": "auto_frozen_running_blocks_nonfreezable_D5_D6",
+            "ok": true,
+            "mode": "auto",
+            "steps": [
+              {
+                "op": "startNext",
+                "value": {
+                  "started": "A1",
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "finish",
+                "value": {
+                  "taskId": "A1",
+                  "status": "done",
+                  "ok": true,
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "startNext",
+                "value": {
+                  "started": "A2",
+                  "frozen": true
+                },
+                "ok": true
+              },
+              {
+                "op": "next",
+                "value": null,
+                "ok": true
+              },
+              {
+                "op": "finish",
+                "value": {
+                  "taskId": "A2",
+                  "status": "done",
+                  "ok": true,
+                  "frozen": true
+                },
+                "ok": true
+              },
+              {
+                "op": "startNext",
+                "value": {
+                  "started": "A3",
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "finish",
+                "value": {
+                  "taskId": "A3",
+                  "status": "done",
+                  "ok": true,
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "state",
+                "value": {
+                  "tasks": [
+                    {
+                      "id": "A1",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 0,
+                      "status": "done",
+                      "frozen": false,
+                      "ok": true
+                    },
+                    {
+                      "id": "A2",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 1,
+                      "status": "done",
+                      "frozen": true,
+                      "ok": true
+                    },
+                    {
+                      "id": "A3",
+                      "scope": "A",
+                      "freezable": false,
+                      "index": 2,
+                      "status": "done",
+                      "frozen": false,
+                      "ok": true
+                    }
+                  ],
+                  "scopeStates": [
+                    [
+                      "A",
+                      {
+                        "snapshotReady": true,
+                        "normalRunning": false,
+                        "frozenRunning": 0
+                      }
+                    ]
+                  ],
+                  "allDone": true,
+                  "activeCount": 0
+                },
+                "ok": true
+              }
+            ],
+            "final": {
+              "tasks": [
+                {
+                  "id": "A1",
+                  "scope": "A",
+                  "freezable": true,
+                  "index": 0,
+                  "status": "done",
+                  "frozen": false,
+                  "ok": true
+                },
+                {
+                  "id": "A2",
+                  "scope": "A",
+                  "freezable": true,
+                  "index": 1,
+                  "status": "done",
+                  "frozen": true,
+                  "ok": true
+                },
+                {
+                  "id": "A3",
+                  "scope": "A",
+                  "freezable": false,
+                  "index": 2,
+                  "status": "done",
+                  "frozen": false,
+                  "ok": true
+                }
+              ],
+              "scopeStates": [
+                [
+                  "A",
+                  {
+                    "snapshotReady": true,
+                    "normalRunning": false,
+                    "frozenRunning": 0
+                  }
+                ]
+              ],
+              "allDone": true,
+              "activeCount": 0
+            }
+          },
+          {
+            "name": "auto_nonfreezable_serial",
+            "ok": true,
+            "mode": "auto",
+            "steps": [
+              {
+                "op": "startNext",
+                "value": {
+                  "started": "A1",
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "next",
+                "value": null,
+                "ok": true
+              },
+              {
+                "op": "finish",
+                "value": {
+                  "taskId": "A1",
+                  "status": "done",
+                  "ok": true,
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "startNext",
+                "value": {
+                  "started": "A2",
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "finish",
+                "value": {
+                  "taskId": "A2",
+                  "status": "done",
+                  "ok": true,
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "state",
+                "value": {
+                  "tasks": [
+                    {
+                      "id": "A1",
+                      "scope": "A",
+                      "freezable": false,
+                      "index": 0,
+                      "status": "done",
+                      "frozen": false,
+                      "ok": true
+                    },
+                    {
+                      "id": "A2",
+                      "scope": "A",
+                      "freezable": false,
+                      "index": 1,
+                      "status": "done",
+                      "frozen": false,
+                      "ok": true
+                    }
+                  ],
+                  "scopeStates": [
+                    [
+                      "A",
+                      {
+                        "snapshotReady": true,
+                        "normalRunning": false,
+                        "frozenRunning": 0
+                      }
+                    ]
+                  ],
+                  "allDone": true,
+                  "activeCount": 0
+                },
+                "ok": true
+              }
+            ],
+            "final": {
+              "tasks": [
+                {
+                  "id": "A1",
+                  "scope": "A",
+                  "freezable": false,
+                  "index": 0,
+                  "status": "done",
+                  "frozen": false,
+                  "ok": true
+                },
+                {
+                  "id": "A2",
+                  "scope": "A",
+                  "freezable": false,
+                  "index": 1,
+                  "status": "done",
+                  "frozen": false,
+                  "ok": true
+                }
+              ],
+              "scopeStates": [
+                [
+                  "A",
+                  {
+                    "snapshotReady": true,
+                    "normalRunning": false,
+                    "frozenRunning": 0
+                  }
+                ]
+              ],
+              "allDone": true,
+              "activeCount": 0
+            }
+          },
+          {
+            "name": "error_onStart_non_pending",
+            "ok": true,
+            "mode": "auto",
+            "steps": [
+              {
+                "op": "startTask",
+                "value": {
+                  "taskId": "A1",
+                  "status": "running",
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "startTask",
+                "ok": false,
+                "error": {
+                  "$jsThrow": {
+                    "name": "Error",
+                    "message": "onStart 非 pending 任务: A1"
+                  }
+                }
+              }
+            ],
+            "final": {
+              "tasks": [
+                {
+                  "id": "A1",
+                  "scope": "A",
+                  "freezable": true,
+                  "index": 0,
+                  "status": "running",
+                  "frozen": false,
+                  "ok": null
+                }
+              ],
+              "scopeStates": [
+                [
+                  "A",
+                  {
+                    "snapshotReady": false,
+                    "normalRunning": true,
+                    "frozenRunning": 0
+                  }
+                ]
+              ],
+              "allDone": false,
+              "activeCount": 1
+            }
+          },
+          {
+            "name": "error_onFinish_non_running",
+            "ok": true,
+            "mode": "auto",
+            "steps": [
+              {
+                "op": "finish",
+                "ok": false,
+                "error": {
+                  "$jsThrow": {
+                    "name": "Error",
+                    "message": "onFinish 非 running 任务: A1"
+                  }
+                }
+              }
+            ],
+            "final": {
+              "tasks": [
+                {
+                  "id": "A1",
+                  "scope": "A",
+                  "freezable": true,
+                  "index": 0,
+                  "status": "pending",
+                  "frozen": null,
+                  "ok": null
+                }
+              ],
+              "scopeStates": [],
+              "allDone": false,
+              "activeCount": 0
+            }
+          },
+          {
+            "name": "ok_nonboolean_false",
+            "ok": true,
+            "mode": "auto",
+            "steps": [
+              {
+                "op": "startNext",
+                "value": {
+                  "started": "A1",
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "finish",
+                "value": {
+                  "taskId": "A1",
+                  "status": "done",
+                  "ok": false,
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "state",
+                "value": {
+                  "tasks": [
+                    {
+                      "id": "A1",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 0,
+                      "status": "done",
+                      "frozen": false,
+                      "ok": false
+                    },
+                    {
+                      "id": "A2",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 1,
+                      "status": "pending",
+                      "frozen": null,
+                      "ok": null
+                    }
+                  ],
+                  "scopeStates": [
+                    [
+                      "A",
+                      {
+                        "snapshotReady": false,
+                        "normalRunning": false,
+                        "frozenRunning": 0
+                      }
+                    ]
+                  ],
+                  "allDone": false,
+                  "activeCount": 0
+                },
+                "ok": true
+              },
+              {
+                "op": "startNext",
+                "value": {
+                  "started": "A2",
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "finish",
+                "value": {
+                  "taskId": "A2",
+                  "status": "done",
+                  "ok": false,
+                  "frozen": false
+                },
+                "ok": true
+              },
+              {
+                "op": "state",
+                "value": {
+                  "tasks": [
+                    {
+                      "id": "A1",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 0,
+                      "status": "done",
+                      "frozen": false,
+                      "ok": false
+                    },
+                    {
+                      "id": "A2",
+                      "scope": "A",
+                      "freezable": true,
+                      "index": 1,
+                      "status": "done",
+                      "frozen": false,
+                      "ok": false
+                    }
+                  ],
+                  "scopeStates": [
+                    [
+                      "A",
+                      {
+                        "snapshotReady": false,
+                        "normalRunning": false,
+                        "frozenRunning": 0
+                      }
+                    ]
+                  ],
+                  "allDone": true,
+                  "activeCount": 0
+                },
+                "ok": true
+              }
+            ],
+            "final": {
+              "tasks": [
+                {
+                  "id": "A1",
+                  "scope": "A",
+                  "freezable": true,
+                  "index": 0,
+                  "status": "done",
+                  "frozen": false,
+                  "ok": false
+                },
+                {
+                  "id": "A2",
+                  "scope": "A",
+                  "freezable": true,
+                  "index": 1,
+                  "status": "done",
+                  "frozen": false,
+                  "ok": false
+                }
+              ],
+              "scopeStates": [
+                [
+                  "A",
+                  {
+                    "snapshotReady": false,
+                    "normalRunning": false,
+                    "frozenRunning": 0
+                  }
+                ]
+              ],
+              "allDone": true,
+              "activeCount": 0
+            }
+          },
+          {
+            "name": "invalid_mode_throws",
+            "ok": false,
+            "error": {
+              "$jsThrow": {
+                "name": "Error",
+                "message": "未知 FROZEN_MODE: bogus"
+              }
+            },
+            "steps": []
+          },
+          {
+            "name": "empty_tasks_allDone",
+            "ok": true,
+            "mode": "auto",
+            "steps": [
+              {
+                "op": "next",
+                "value": null,
+                "ok": true
+              },
+              {
+                "op": "state",
+                "value": {
+                  "tasks": [],
+                  "scopeStates": [],
+                  "allDone": true,
+                  "activeCount": 0
+                },
+                "ok": true
+              }
+            ],
+            "final": {
+              "tasks": [],
+              "scopeStates": [],
+              "allDone": true,
+              "activeCount": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "bt.runner.task_result_parse",
+      "op": "runner.task_result_parse",
+      "description": "run-backtests-parallel.cjs collectTaskResult 日志解析（真实源码函数求值 + fake fs/logs/git）：完整性三条 E/W/G 逐行 includes 计数；lastLineWith/afterLastMarker/afterLastBracket 截取 STATS/REPLAY/PACK(260)/PT(200)/TYPES(前4行 each300 多行)；doneText 字段顺序；失败 note 文案（退出码/三条/无收益统计/无主包/无 PT/超时）；LOG=NONE 短形状；最新 mtime 日志选择（>= 后到覆盖）；中文/emoji .slice UTF-16 截断；elapsed Math.round 与 summaryLine。",
+      "sourceTest": "spec §5.2.4 / §5.5 / QA §5",
+      "notes": {
+        "paths": "doneText 内 LOG= 路径已规范化为 __TMP__/wt/logs/...；执行器在临时目录重建；git rev-parse 由 mock 返回 abc1234。",
+        "serialDiff": "serial 脚本的 grep/sed/cut 解析为 shell 实现（未导出，无单测）；本 fixture 覆盖 parallel 规则（与 serial 等价性依赖 sed 贪婪/cut 字节差异，见 spec §5.3 差异表与 RN-OQ-12）。"
+      },
+      "input": {
+        "cases": [
+          {
+            "name": "ok_full_frozen_elapsed_round",
+            "task": {
+              "id": "exp1",
+              "scope": "win-20261214t075000000z_20261216t075000000z"
+            },
+            "frozen": true,
+            "code": 0,
+            "signal": null,
+            "timedOut": false,
+            "elapsedMs": 1234,
+            "logFiles": [
+              {
+                "name": "experiment-exp1-2026-12-24.log",
+                "content": "[2026-12-24T00:00:00.000Z] [INFO][BacktestEngine][exp1] ✅ 回放完成，耗时 1.0s | 初始 1 → 最终 2 BNB | 收益 +1.0 | 信号 2/3 | 交易 1（成功 1 失败 0）| 预载 0\n[2026-12-24T00:00:01.000Z] [INFO][BacktestEngine][exp1] 📊 收益统计已写入: 3 票 | 胜率 33.3% | 净额 +0.2500 BNB | 收益率 +6.25%\n[2026-12-24T00:00:00.500Z] [INFO][AbstractTradingEngine][exp1] 📦 策略包解析 | trading-standard-v1 v185 | 买3/30 腿 卖8/21 腿\n[2026-12-24T00:00:00.600Z] [INFO][AbstractTradingEngine][exp1] 🧭 pointType 模块启用 | PT333\n[2026-12-24T00:00:00.700Z] [INFO][AbstractTradingEngine][exp1] 🧭 pointType 激活（注册表缺省）| 激活 normal,market_maker_regular_pit | 未激活 x | 专属腿停用 none\n[2026-12-24T00:00:00.800Z] [INFO][AbstractTradingEngine][exp1] 🧭 点位类型 停用提示 | 未激活 some_type\n",
+                "mtimeMs": 1798074000000
+              }
+            ]
+          },
+          {
+            "name": "ok_warm_elapsed_round_1500",
+            "task": {
+              "id": "exp2",
+              "scope": "src:src-abc"
+            },
+            "frozen": false,
+            "code": 0,
+            "signal": null,
+            "timedOut": false,
+            "elapsedMs": 1500,
+            "logFiles": [
+              {
+                "name": "experiment-exp2-2026-12-24.log",
+                "content": "[2026-12-24T00:00:00.000Z] [INFO][BacktestEngine][exp2] ✅ 回放完成，耗时 1.0s | 初始 1 → 最终 2 BNB | 收益 +1.0 | 信号 2/3 | 交易 1（成功 1 失败 0）| 预载 0\n[2026-12-24T00:00:01.000Z] [INFO][BacktestEngine][exp2] 📊 收益统计已写入: 3 票 | 胜率 33.3% | 净额 +0.2500 BNB | 收益率 +6.25%\n[2026-12-24T00:00:00.500Z] [INFO][AbstractTradingEngine][exp2] 📦 策略包解析 | trading-standard-v1 v185 | 买3/30 腿 卖8/21 腿\n[2026-12-24T00:00:00.600Z] [INFO][AbstractTradingEngine][exp2] 🧭 pointType 模块启用 | PT333\n[2026-12-24T00:00:00.700Z] [INFO][AbstractTradingEngine][exp2] 🧭 pointType 激活（注册表缺省）| 激活 normal,market_maker_regular_pit | 未激活 x | 专属腿停用 none\n[2026-12-24T00:00:00.800Z] [INFO][AbstractTradingEngine][exp2] 🧭 点位类型 停用提示 | 未激活 some_type\n",
+                "mtimeMs": 1798074000000
+              }
+            ]
+          },
+          {
+            "name": "markers_nonzero_no_stats",
+            "task": {
+              "id": "exp3",
+              "scope": "exp:exp3"
+            },
+            "frozen": false,
+            "code": 0,
+            "signal": null,
+            "timedOut": false,
+            "elapsedMs": 1000,
+            "logFiles": [
+              {
+                "name": "experiment-exp3-2026-12-24.log",
+                "content": "[t] [ERROR][BacktestEngine][exp3] 回放执行失败: boom\n[t] [WARN][x][exp3] 回放代币落库失败 | tok1\n[t] [WARN][x][exp3] 因子卖出过滤拦截行落库失败（已吞）\n[t] [WARN][x][exp3] 因子门异常（fail-open 放行） | a\n[t] [WARN][x][exp3] 因子门异常（fail-open 放行） | b\n[t] [WARN][x][exp3] 因子门异常（fail-open 放行） | c\n[t] [ERROR][BacktestEngine][exp3] second error line\n[t] [INFO][x][exp3] 📦 策略包解析 | trading-standard-v1 v185 | ok\n[t] [INFO][x][exp3] 🧭 pointType 模块启用 | PT333\n",
+                "mtimeMs": 1798074000000
+              }
+            ]
+          },
+          {
+            "name": "missing_pack_pt_and_no_stats",
+            "task": {
+              "id": "exp4",
+              "scope": "exp:exp4"
+            },
+            "frozen": true,
+            "code": 0,
+            "signal": null,
+            "timedOut": false,
+            "elapsedMs": 0,
+            "logFiles": [
+              {
+                "name": "experiment-exp4-2026-12-24.log",
+                "content": "[t] [INFO][x][exp4] something else\n",
+                "mtimeMs": 1798074000000
+              }
+            ]
+          },
+          {
+            "name": "timedout_signal_kill",
+            "task": {
+              "id": "exp5",
+              "scope": "exp:exp5"
+            },
+            "frozen": false,
+            "code": null,
+            "signal": "SIGTERM",
+            "timedOut": true,
+            "elapsedMs": 3600000,
+            "logFiles": [
+              {
+                "name": "experiment-exp5-2026-12-24.log",
+                "content": "[2026-12-24T00:00:00.000Z] [INFO][BacktestEngine][exp5] ✅ 回放完成，耗时 1.0s | 初始 1 → 最终 2 BNB | 收益 +1.0 | 信号 2/3 | 交易 1（成功 1 失败 0）| 预载 0\n[2026-12-24T00:00:01.000Z] [INFO][BacktestEngine][exp5] 📊 收益统计已写入: 3 票 | 胜率 33.3% | 净额 +0.2500 BNB | 收益率 +6.25%\n[2026-12-24T00:00:00.500Z] [INFO][AbstractTradingEngine][exp5] 📦 策略包解析 | trading-standard-v1 v185 | 买3/30 腿 卖8/21 腿\n[2026-12-24T00:00:00.600Z] [INFO][AbstractTradingEngine][exp5] 🧭 pointType 模块启用 | PT333\n[2026-12-24T00:00:00.700Z] [INFO][AbstractTradingEngine][exp5] 🧭 pointType 激活（注册表缺省）| 激活 normal,market_maker_regular_pit | 未激活 x | 专属腿停用 none\n[2026-12-24T00:00:00.800Z] [INFO][AbstractTradingEngine][exp5] 🧭 点位类型 停用提示 | 未激活 some_type\n",
+                "mtimeMs": 1798074000000
+              }
+            ]
+          },
+          {
+            "name": "missing_log_short_shape",
+            "task": {
+              "id": "exp6",
+              "scope": "exp:exp6"
+            },
+            "frozen": false,
+            "code": 0,
+            "signal": null,
+            "timedOut": false,
+            "elapsedMs": 500,
+            "logFiles": []
+          },
+          {
+            "name": "newest_log_by_mtime",
+            "task": {
+              "id": "exp7",
+              "scope": "exp:exp7"
+            },
+            "frozen": false,
+            "code": 0,
+            "signal": null,
+            "timedOut": false,
+            "elapsedMs": 2000,
+            "logFiles": [
+              {
+                "name": "experiment-exp7-2026-12-23.log",
+                "content": "[old] no markers\n",
+                "mtimeMs": 1797987600000
+              },
+              {
+                "name": "experiment-exp7-2026-12-24.log",
+                "content": "[2026-12-24T00:00:00.000Z] [INFO][BacktestEngine][exp7] ✅ 回放完成，耗时 1.0s | 初始 1 → 最终 2 BNB | 收益 +1.0 | 信号 2/3 | 交易 1（成功 1 失败 0）| 预载 0\n[2026-12-24T00:00:01.000Z] [INFO][BacktestEngine][exp7] 📊 收益统计已写入: 3 票 | 胜率 33.3% | 净额 +0.2500 BNB | 收益率 +6.25%\n[2026-12-24T00:00:00.500Z] [INFO][AbstractTradingEngine][exp7] 📦 策略包解析 | trading-standard-v1 v185 | 买3/30 腿 卖8/21 腿\n[2026-12-24T00:00:00.600Z] [INFO][AbstractTradingEngine][exp7] 🧭 pointType 模块启用 | PT333\n[2026-12-24T00:00:00.700Z] [INFO][AbstractTradingEngine][exp7] 🧭 pointType 激活（注册表缺省）| 激活 normal,market_maker_regular_pit | 未激活 x | 专属腿停用 none\n[2026-12-24T00:00:00.800Z] [INFO][AbstractTradingEngine][exp7] 🧭 点位类型 停用提示 | 未激活 some_type\n",
+                "mtimeMs": 1798077600000
+              }
+            ]
+          },
+          {
+            "name": "chinese_emoji_utf16_truncation",
+            "task": {
+              "id": "exp8",
+              "scope": "win-20261214t075000000z_20261216t075000000z"
+            },
+            "frozen": true,
+            "code": 0,
+            "signal": null,
+            "timedOut": false,
+            "elapsedMs": 1234,
+            "logFiles": [
+              {
+                "name": "experiment-exp8-2026-12-24.log",
+                "content": "[t] [INFO][x][exp8] ✅ 回放完成 | 中文😀\n[t] [INFO][x][exp8] 📊 收益统计已写入: 1 票 | 胜率 100.0% | 净额 +0.1000 BNB | 收益率 +10.00%\n[t] [INFO][x][exp8] 📦 策略包解析 | trading-standard-v1 v185 | 中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc\n[t] [INFO][x][exp8] 🧭 pointType 模块启用 | PT333 | 中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz\n[t] [INFO][x][exp8] 🧭 点位类型 激活 | 甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙\n[t] [INFO][x][exp8] 🧭 pointType 不激活 | 丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁\n[t] [INFO][x][exp8] 🧭 点位类型 停用 | 3\n[t] [INFO][x][exp8] 🧭 pointType 激活 | 4\n[t] [INFO][x][exp8] 🧭 点位类型 激活 | 5-should-be-sliced-off\n",
+                "mtimeMs": 1798074000000
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "results": [
+          {
+            "name": "ok_full_frozen_elapsed_round",
+            "out": {
+              "ok": true,
+              "result": {
+                "ok": true,
+                "doneText": "EXP=exp1\nHEAD=abc1234\nRC=0\nMODE=frozen\nSCOPE=win-20261214t075000000z_20261216t075000000z\nLOG=__TMP__/wt/logs/experiment-exp1-2026-12-24.log\nERROR=0 WRITE_FAIL=0 GATE_EXC=0\nREPLAY=回放完成，耗时 1.0s | 初始 1 → 最终 2 BNB | 收益 +1.0 | 信号 2/3 | 交易 1（成功 1 失败 0）| 预载 0\nSTATS=收益统计已写入: 3 票 | 胜率 33.3% | 净额 +0.2500 BNB | 收益率 +6.25%\nPACK=📦 策略包解析 | trading-standard-v1 v185 | 买3/30 腿 卖8/21 腿\nPT=🧭 pointType 模块启用 | PT333\nTYPES=🧭 pointType 激活（注册表缺省）| 激活 normal,market_maker_regular_pit | 未激活 x | 专属腿停用 none\n🧭 点位类型 停用提示 | 未激活 some_type\n",
+                "logPath": "__TMP__/wt/logs/experiment-exp1-2026-12-24.log",
+                "summaryLine": "用时 1s | MODE=frozen | 收益统计已写入: 3 票 | 胜率 33.3% | 净额 +0.2500 BNB | 收益率 +6.25%"
+              }
+            },
+            "noteLines": []
+          },
+          {
+            "name": "ok_warm_elapsed_round_1500",
+            "out": {
+              "ok": true,
+              "result": {
+                "ok": true,
+                "doneText": "EXP=exp2\nHEAD=abc1234\nRC=0\nMODE=warm\nSCOPE=src:src-abc\nLOG=__TMP__/wt/logs/experiment-exp2-2026-12-24.log\nERROR=0 WRITE_FAIL=0 GATE_EXC=0\nREPLAY=回放完成，耗时 1.0s | 初始 1 → 最终 2 BNB | 收益 +1.0 | 信号 2/3 | 交易 1（成功 1 失败 0）| 预载 0\nSTATS=收益统计已写入: 3 票 | 胜率 33.3% | 净额 +0.2500 BNB | 收益率 +6.25%\nPACK=📦 策略包解析 | trading-standard-v1 v185 | 买3/30 腿 卖8/21 腿\nPT=🧭 pointType 模块启用 | PT333\nTYPES=🧭 pointType 激活（注册表缺省）| 激活 normal,market_maker_regular_pit | 未激活 x | 专属腿停用 none\n🧭 点位类型 停用提示 | 未激活 some_type\n",
+                "logPath": "__TMP__/wt/logs/experiment-exp2-2026-12-24.log",
+                "summaryLine": "用时 2s | MODE=warm | 收益统计已写入: 3 票 | 胜率 33.3% | 净额 +0.2500 BNB | 收益率 +6.25%"
+              }
+            },
+            "noteLines": []
+          },
+          {
+            "name": "markers_nonzero_no_stats",
+            "out": {
+              "ok": true,
+              "result": {
+                "ok": false,
+                "doneText": "EXP=exp3\nHEAD=abc1234\nRC=0\nMODE=warm\nSCOPE=exp:exp3\nLOG=__TMP__/wt/logs/experiment-exp3-2026-12-24.log\nERROR=2 WRITE_FAIL=2 GATE_EXC=3\nREPLAY=\nSTATS=\nPACK=📦 策略包解析 | trading-standard-v1 v185 | ok\nPT=🧭 pointType 模块启用 | PT333\nTYPES=\n",
+                "logPath": "__TMP__/wt/logs/experiment-exp3-2026-12-24.log",
+                "summaryLine": "用时 1s | MODE=warm | "
+              }
+            },
+            "noteLines": [
+              "[2026-12-24T08:37:40Z] FAIL exp3 完整性三条不为 0（ERROR=2 WRITE_FAIL=2 GATE_EXC=3）",
+              "[2026-12-24T08:37:40Z] FAIL exp3 日志无「收益统计已写入」"
+            ]
+          },
+          {
+            "name": "missing_pack_pt_and_no_stats",
+            "out": {
+              "ok": true,
+              "result": {
+                "ok": false,
+                "doneText": "EXP=exp4\nHEAD=abc1234\nRC=0\nMODE=frozen\nSCOPE=exp:exp4\nLOG=__TMP__/wt/logs/experiment-exp4-2026-12-24.log\nERROR=0 WRITE_FAIL=0 GATE_EXC=0\nREPLAY=\nSTATS=\nPACK=\nPT=\nTYPES=\n",
+                "logPath": "__TMP__/wt/logs/experiment-exp4-2026-12-24.log",
+                "summaryLine": "用时 0s | MODE=frozen | "
+              }
+            },
+            "noteLines": [
+              "[2026-12-24T08:37:40Z] FAIL exp4 日志无「收益统计已写入」",
+              "[2026-12-24T08:37:40Z] FAIL exp4 引擎横幅没有主包 v185",
+              "[2026-12-24T08:37:40Z] FAIL exp4 引擎横幅没有 PT333"
+            ]
+          },
+          {
+            "name": "timedout_signal_kill",
+            "out": {
+              "ok": true,
+              "result": {
+                "ok": false,
+                "doneText": "EXP=exp5\nHEAD=abc1234\nRC=signal:SIGTERM\nMODE=warm\nSCOPE=exp:exp5\nLOG=__TMP__/wt/logs/experiment-exp5-2026-12-24.log\nERROR=0 WRITE_FAIL=0 GATE_EXC=0\nREPLAY=回放完成，耗时 1.0s | 初始 1 → 最终 2 BNB | 收益 +1.0 | 信号 2/3 | 交易 1（成功 1 失败 0）| 预载 0\nSTATS=收益统计已写入: 3 票 | 胜率 33.3% | 净额 +0.2500 BNB | 收益率 +6.25%\nPACK=📦 策略包解析 | trading-standard-v1 v185 | 买3/30 腿 卖8/21 腿\nPT=🧭 pointType 模块启用 | PT333\nTYPES=🧭 pointType 激活（注册表缺省）| 激活 normal,market_maker_regular_pit | 未激活 x | 专属腿停用 none\n🧭 点位类型 停用提示 | 未激活 some_type\n",
+                "logPath": "__TMP__/wt/logs/experiment-exp5-2026-12-24.log",
+                "summaryLine": "用时 3600s | MODE=warm | 收益统计已写入: 3 票 | 胜率 33.3% | 净额 +0.2500 BNB | 收益率 +6.25%"
+              }
+            },
+            "noteLines": [
+              "[2026-12-24T08:37:40Z] FAIL exp5 超时 3600s，已 kill",
+              "[2026-12-24T08:37:40Z] FAIL exp5 引擎退出码 signal:SIGTERM（见 logs/exp5.out 尾部）"
+            ]
+          },
+          {
+            "name": "missing_log_short_shape",
+            "out": {
+              "ok": true,
+              "result": {
+                "ok": false,
+                "doneText": "EXP=exp6\nHEAD=abc1234\nRC=0\nMODE=warm\nSCOPE=exp:exp6\nLOG=NONE\n"
+              }
+            },
+            "noteLines": [
+              "[2026-12-24T08:37:40Z] FAIL exp6 找不到日志（out: __TMP__/wt/logs/exp6.out）"
+            ]
+          },
+          {
+            "name": "newest_log_by_mtime",
+            "out": {
+              "ok": true,
+              "result": {
+                "ok": true,
+                "doneText": "EXP=exp7\nHEAD=abc1234\nRC=0\nMODE=warm\nSCOPE=exp:exp7\nLOG=__TMP__/wt/logs/experiment-exp7-2026-12-24.log\nERROR=0 WRITE_FAIL=0 GATE_EXC=0\nREPLAY=回放完成，耗时 1.0s | 初始 1 → 最终 2 BNB | 收益 +1.0 | 信号 2/3 | 交易 1（成功 1 失败 0）| 预载 0\nSTATS=收益统计已写入: 3 票 | 胜率 33.3% | 净额 +0.2500 BNB | 收益率 +6.25%\nPACK=📦 策略包解析 | trading-standard-v1 v185 | 买3/30 腿 卖8/21 腿\nPT=🧭 pointType 模块启用 | PT333\nTYPES=🧭 pointType 激活（注册表缺省）| 激活 normal,market_maker_regular_pit | 未激活 x | 专属腿停用 none\n🧭 点位类型 停用提示 | 未激活 some_type\n",
+                "logPath": "__TMP__/wt/logs/experiment-exp7-2026-12-24.log",
+                "summaryLine": "用时 2s | MODE=warm | 收益统计已写入: 3 票 | 胜率 33.3% | 净额 +0.2500 BNB | 收益率 +6.25%"
+              }
+            },
+            "noteLines": []
+          },
+          {
+            "name": "chinese_emoji_utf16_truncation",
+            "out": {
+              "ok": true,
+              "result": {
+                "ok": true,
+                "doneText": "EXP=exp8\nHEAD=abc1234\nRC=0\nMODE=frozen\nSCOPE=win-20261214t075000000z_20261216t075000000z\nLOG=__TMP__/wt/logs/experiment-exp8-2026-12-24.log\nERROR=0 WRITE_FAIL=0 GATE_EXC=0\nREPLAY=回放完成 | 中文😀\nSTATS=收益统计已写入: 1 票 | 胜率 100.0% | 净额 +0.1000 BNB | 收益率 +10.00%\nPACK=📦 策略包解析 | trading-standard-v1 v185 | 中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀abc中文😀a\nPT=🧭 pointType 模块启用 | PT333 | 中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀xyz中文😀\nTYPES=🧭 点位类型 激活 | 甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀乙甲😀\n🧭 pointType 不激活 | 丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙😀丁丙\n🧭 点位类型 停用 | 3\n🧭 pointType 激活 | 4\n",
+                "logPath": "__TMP__/wt/logs/experiment-exp8-2026-12-24.log",
+                "summaryLine": "用时 1s | MODE=frozen | 收益统计已写入: 1 票 | 胜率 100.0% | 净额 +0.1000 BNB | 收益率 +10.00%"
+              }
+            },
+            "noteLines": []
+          }
+        ]
+      }
+    }
+  ]
+}

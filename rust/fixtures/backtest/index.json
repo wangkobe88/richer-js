@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "generatedBy": "scripts/rust-parity/record-m2-cache-stats-fixtures.cjs",
+  "baselineCommit": "093732b3",
+  "spec": "docs/rust-migration/specs/richer-backtest/tick-cache-writebuffer-stats.md",
+  "specSha256": "663febc26694811986d71ff23180308183c043e73ea72188c98c44534b98b0ad",
+  "specShaNote": "任务消息引用 spec v2 sha256=863f27e8…；录制时仓库 HEAD 为 spec v2.1 sha256=663febc26694811986d71ff23180308183c043e73ea72188c98c44534b98b0ad（commit f6f7ce05：graduation hash 样例校正 + NaN 精确边界/控制字符小写 hex/DB 文本规范化澄清）。fixture 对齐当前 HEAD v2.1 并含其修正。",
+  "clock": {
+    "frozenNowMs": 1798101460316,
+    "frozenNowIso": "2026-12-24T08:37:40.316Z",
+    "tz": "UTC"
+  },
+  "encoding": {
+    "codec": "scripts/rust-parity/core-fixture-codec.cjs",
+    "conventions": "NaN/±Infinity/-0→$jsNumber; undefined→$jsUndefined; Set→$jsSet; Map→$jsMap; Error→$jsThrow"
+  },
+  "rustHarnessGuide": {
+    "general": "每个 fixture 含 {id, op, input(编码), expected(编码)}；expected 为 JS oracle 原始返回值编码，Rust 侧直接解码/解释对比；缺失键≠null；浮点 abs/rel ≤1e-9，其余严格。",
+    "ops": {
+      "tick_cache.sample_js_base": "输出 {gzipBytes,gzipSha256,payloadBytes,payloadSha256,lineCount,newlineCount,headerHex10,trailerHex8,metaRaw,metaSha256,meta,firstLines,lastLines,firstRow,lastRow,idsStrictlyIncreasing,firstId,lastId}；input.path 为仓库相对路径；完整 2.99MB 样本路径见 largeFixtures（<REMOTE_182_WT> 占位）。",
+      "tick_cache.json_serialization": "stringifyCases/parseStringifyCases/sidecarNumeric 为 JSON.stringify 逐字节文本；cacheWrite 为真实 BacktestTickCache MISS 落盘 payload 文本/sha/bytes/meta/artifacts。",
+      "tick_cache.concurrent_dedup": "同 key 两并发 getOrFetch：fetch1Calls/fetch2Calls、sameResultRef、sameRowsRef、r1/r2、pendingBeforeRelease/pendingAfter。",
+      "runner.task_result_parse": "results[].{out{ok,result{ok,doneText,logPath,summaryLine}|error},noteLines}；真实 collectTaskResult 源码函数在 fake fs/process/execSync 下执行；LOG 路径规范化为 __TMP__；noteLines 含 frozen 时钟 ISO。",
+      "tick_cache.flows": "input.cases[].runs[]: 真实 BacktestTickCache.getOrFetch 脚本。run.outcome {ok,result{source,rows}|error}；calls 为脚本回调调用序；logs 三参日志；artifacts {files[{path,bytes,sha256?,text?,json?,payloadBytes,payloadSha256?,payloadText?,headerHex10,trailerHex8,gunzipError?}],dirs}（path 相对缓存根；__TMP__ 占位）；scopeDirExists。Rust 写侧 gzipBytes 按自身实际 size 自洽，比对 payload 字节/sha 与 meta 除 gzipBytes 外字段。",
+      "tick_cache.helpers": "readMeta/validateRowId/metaJson*/hasClear/getOrFetchValidation 直调结果。",
+      "tick_cache.sidecars": "tokenMeta/graduation 两组 phases：驱动真实 _loadTokenMetadataFromEvents/_loadGraduationEvents；artifacts 内 sidecar 文件 text 为逐字节契约（savedAt 已冻结）；queries 含表名/操作序；frozen phase 断言 queries=[] & getClientCalls=0。",
+      "tick_cache.probe_shapes": "results[].{queries[{table,kind,ops,outcome,dataLength,count,error}],outcome{ok,result{rowCount,idsSha256,firstId,lastId,rows?}|error},processedDataPoints,logs,timerDelays}；kind∈probe/anchor/head/count/keyset。timerDelays 为虚拟 setTimeout 请求延迟序列（最多尝试3次=1初试+2重试→[1000,1000]）。",
+      "tick_cache.engine_load": "phases 顺序执行 _loadWssTicks；outcome.ticks 为组装后的回放 tick 对象（无 block_time）；processedDataPoints；logs/queries 已按内容排序（并发完成序不可确定）；artifacts。",
+      "write_buffer.opts_coercion": "results[].{fields,_dbWrite*,_signalUpdateConcurrency, probeRetry?{stats,calls,callsCount,logs,timerDelays}}。",
+      "write_buffer.scenario": "actions 为按序动作与执行结果（flush stats/ok）；finalState/pending/metaAcc；calls 为每次 mock DB 调用（含重试与错误 outcome）；writes 成功写；logs；timerDelays；updatePool.maxUpdateActive；compactRows 时大数组压缩为 {rowCount,firstRow,lastRow}。",
+      "write_buffer.retry_table": "cases[].result{ok,error,attempts}, logs, timerDelays（默认 base500→[500,1000,2000]）。",
+      "write_buffer.disabled_paths": "固定结构：engineSignalUpdatesDisabled/Enabled（_bufferSignalUpdate/_updateSignalStatus/_updateSignalMetadata）、tradeSignalSaveOk/Err、tradeSaveErr、dataService*（saveToken/updateTokenStatus 吞错+logger）、portfolioSnapshotDisabled/Enabled（真实时钟 vs 虚拟时间、ERROR 文案）。",
+      "stats.token_pnl": "cases[].out.value = calculateTokenPnL 返回或 null（$jsNumber 编码 NaN/-0）。",
+      "stats.from_returns": "calculateStatsFromReturns 8 字段。",
+      "stats.experiment": "getTrades 结果摘要（rowCount/idsSha256/firstRow/lastRow/rows?≤20）或 calculateExperimentStats 9 字段；queries 为查询形状；consoleErrors 捕获 console.error 文本。",
+      "stats.log_format": "rendered 为真实 BacktestEngine 模板表达式求值文本；toFixedCases 为 JS Number.toFixed 舍入与 x>=0 判定；templateSource 原文。",
+      "round_pnl": "roundResults[].{value(rounds/tokenPnl/spent/received/remainingCost),official,officialPnl,diff,reconcileThrows}；attributeExperimentResults 含 byType/perToken/st/unmatched/printedLines/queries 或 $jsThrow 对账错误。",
+      "hourly_stats.pure": "7 个导出纯函数输入输出；Map 转有序 [key,[...]] 数组。",
+      "hourly_stats.orchestration": "results[].{out{ok,result|steps|error},calls(或 compactCalls 摘要含 anyOrderOnWssEvents),timerDelays}；assert wss_events never has order（experiment_tokens 允许 order）。",
+      "runner.scope_planner": "scopeResults/buildKeys（含 planner windowScopeKey vs engine buildWindowCacheScopeKey）/plannerResults 逐步 steps + final state。"
+    }
+  },
+  "files": [
+    {
+      "domain": "tick-cache",
+      "file": "tick-cache/tick_cache.json",
+      "bytes": 1291773,
+      "sha256": "02d165d995e5fdb5dd9503c7401b97f901c4622a0bb5bdc3428b8871c62f7023",
+      "fixtureCount": 11,
+      "fixtureIds": [
+        "bt.tick_cache.sample_js_base",
+        "bt.tick_cache.json_serialization",
+        "bt.tick_cache.synthetic_miss_stale_frozen",
+        "bt.tick_cache.empty",
+        "bt.tick_cache.delta_cases",
+        "bt.tick_cache.frozen_errors",
+        "bt.tick_cache.meta_invalid",
+        "bt.tick_cache.concurrent_dedup",
+        "bt.tick_cache.probe_shapes",
+        "bt.tick_cache.engine_load",
+        "bt.tick_cache.sidecars"
+      ]
+    },
+    {
+      "domain": "write-buffer",
+      "file": "write-buffer/write_buffer.json",
+      "bytes": 515251,
+      "sha256": "1d491edafb760a5a715ecbe6626ec324ed4f83fdb1e74a569f7ed1b73157c8d6",
+      "fixtureCount": 12,
+      "fixtureIds": [
+        "bt.write_buffer.opts_coercion",
+        "bt.write_buffer.queue_swap",
+        "bt.write_buffer.meta_merge",
+        "bt.write_buffer.batch_sizes",
+        "bt.write_buffer.retry_table",
+        "bt.write_buffer.fail_downgrade",
+        "bt.write_buffer.transient_exhausted",
+        "bt.write_buffer.update_pool",
+        "bt.write_buffer.token_status_order",
+        "bt.write_buffer.empty_flush",
+        "bt.write_buffer.do_flush_phase_order",
+        "bt.write_buffer.disabled_paths"
+      ]
+    },
+    {
+      "domain": "stats",
+      "file": "stats/stats.json",
+      "bytes": 377370,
+      "sha256": "ebad9b04769d56960de52de65975b9d876fe1ec0a10bb07994114754c000e65f",
+      "fixtureCount": 7,
+      "fixtureIds": [
+        "bt.stats.token_pnl_basic",
+        "bt.stats.token_pnl_order",
+        "bt.stats.from_returns",
+        "bt.stats.experiment_empty",
+        "bt.stats.get_trades_paging",
+        "bt.stats.log_format",
+        "bt.round_pnl"
+      ]
+    },
+    {
+      "domain": "hourly",
+      "file": "hourly/hourly_stats.json",
+      "bytes": 199224,
+      "sha256": "ed46c77b3b9f20ad4c75c305cce94dbcd62b97317964f63af23dba64b9d37f1f",
+      "fixtureCount": 2,
+      "fixtureIds": [
+        "bt.hourly_stats.pure",
+        "bt.hourly_stats.orchestration"
+      ]
+    },
+    {
+      "domain": "runner",
+      "file": "runner/scope_planner.json",
+      "bytes": 104775,
+      "sha256": "b44c739f283f43c0e5f34191bd2cb9c4f9fb4255dec02b4deadf8e21b3e6210e",
+      "fixtureCount": 2,
+      "fixtureIds": [
+        "bt.runner.scope_planner",
+        "bt.runner.task_result_parse"
+      ]
+    }
+  ],
+  "largeFixtures": [
+    {
+      "id": "bt.tick_cache.sample_js_base",
+      "path182Template": "<REMOTE_182_WT>/data/tick-cache/backtest/case-b052ea7e-7659-4600-967a-a69faa899e63/flap.jsonl.gz",
+      "localRelativePath": "data/tick-cache/backtest/case-b052ea7e-7659-4600-967a-a69faa899e63/flap.jsonl.gz",
+      "bytes": 2994727,
+      "sha256": "c5c915e1c999a1595c84c442ba8717fe9d64f96f1236a3e6267b443d37ce1276",
+      "payloadBytes": 16264477,
+      "payloadSha256": "63ce944ff1e034d6c2146336ff0dc8f6e9ebaba42ea8be1991c9ff00a0e7caef",
+      "metaSha256": "eb40b3f949ded9ad9a9b88344335a292a8ffe222d51d645d8540fea049b8d90a",
+      "note": "2.99MB 存量样本不进 git；小样本头尾行与全字段在 tick-cache/tick_cache.json 的 bt.tick_cache.sample_js_base"
+    }
+  ]
+}
