@@ -6,6 +6,7 @@ mod m5_orchestration_support;
 
 use m5_orchestration_support::*;
 use richer_engine::r#abstract::buy_path::ResumeOpts;
+use richer_engine::r#abstract::lifecycle::EngineMode;
 use serde_json::{json, Value};
 
 fn buy_leg(condition: &str, priority: i64, sg: Value) -> Value {
@@ -898,4 +899,62 @@ fn gate_layer_pull_ticks_wiring_selects_platform_collector_and_converts_shape() 
     let (_, _, bp2, cheat2) = recorded.borrow()[1].clone();
     assert!(matches!(bp2, Ok(JsVal::Null)));
     assert!(matches!(cheat2, Ok(JsVal::Null)));
+}
+
+
+#[test]
+fn live_evaluate_buy_path_clears_native_balance_prefetch_on_rejection() {
+    let mut w = World::new(WorldOpts {
+        mode: EngineMode::Live,
+        ..WorldOpts::default()
+    });
+    w.init(
+        gate_pack(json!([buy_leg("tokenAgeSec >= 3", 1, default_sg())])),
+        json!({
+            "tradeAmount": 0.1,
+            "positionManagement": {"perCardBNB": 0.025},
+            "fourmemeWs": {"buySignalCooldownMs": 3000, "buySignalMaxPerToken": 2}
+        }),
+    )
+    .unwrap();
+    w.engine.start().unwrap();
+    w.seed_token("0xaaa", "AAA", "monitoring", None, None);
+    w.gate.set_fp_responses(vec![json!({
+        "status": "assessed", "pass": false, "reason": "retail_pvp", "version": "FP183",
+        "pvp": null, "arms": [], "trace": null, "gates": [], "observe": null
+    })]);
+    let factors = jsv(buy_factors(10.0, 2.0));
+    let out = w.engine.evaluate_buy_path("0xaaa", &factors, None, ResumeOpts::new());
+    assert!(!out.success);
+    assert_eq!(out.reason.as_deref(), Some("因子门拒买（retail_pvp）"));
+    // Prefetch was started for this evaluation (init 1 + start prefetch 1 = 2) …
+    let calls = w
+        .live
+        .lock()
+        .unwrap()
+        .domains
+        .get("fourmeme")
+        .map(|d| d.get_native_balance_calls)
+        .unwrap_or(0);
+    assert!(calls >= 2, "expected native balance prefetch call, got {calls}");
+    // … and `finally` cleared the matching slot after the rejection.
+    assert!(w.engine.native_balance_prefetch.is_none());
+
+    // A mismatch token's slot is not cleared by another token's lifecycle.
+    w.engine.native_balance_prefetch = Some(richer_engine::r#abstract::live::NativeBalancePrefetch {
+        token_address: "0xkeep".into(),
+        epoch: w.engine.native_balance_epoch,
+        started_at: w.clock.now(),
+        ok: true,
+        value: Some("1".into()),
+    });
+    w.gate.set_fp_responses(vec![json!({
+        "status": "assessed", "pass": false, "reason": "retail_pvp", "version": "FP183",
+        "pvp": null, "arms": [], "trace": null, "gates": [], "observe": null
+    })]);
+    let _ = w.engine.evaluate_buy_path("0xbbb", &jsv(buy_factors(10.0, 2.0)), None, ResumeOpts::new());
+    assert_eq!(
+        w.engine.native_balance_prefetch.as_ref().map(|p| p.token_address.as_str()),
+        Some("0xkeep")
+    );
 }

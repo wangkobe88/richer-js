@@ -460,6 +460,9 @@ impl AbstractEngine {
             }
         }
         self.selling_tokens.insert(addr.clone());
+        if self.is_live() {
+            self.prefetch_live_nonce();
+        }
         let outcome = self.emit_sell_signal_inner(token, strategy, factors, sell_gate, debounce, now);
         self.selling_tokens.shift_remove(&addr);
         if outcome.success {

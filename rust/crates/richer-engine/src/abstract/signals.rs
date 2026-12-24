@@ -2,9 +2,11 @@
 //! §5.5–§5.7): async insert retry (150ms), metadata write chain, terminal
 //! status update, signal row cache, notification filter.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use serde_json::{Map, Value};
+
+use richer_core::timer::TimerHandle;
 
 use crate::entities::TradeSignal;
 use crate::r#abstract::lifecycle::{AbstractEngine, EngineMode, EngineTaskKind};
@@ -239,12 +241,16 @@ enum DeferredOp {
 #[derive(Debug, Clone)]
 struct PendingInsert {
     trade_signal: TradeSignal,
+    timer: Option<TimerHandle>,
 }
 
 #[derive(Debug, Default)]
 pub struct SignalPipeline {
     pub cache: SignalRowCache,
     pending_inserts: HashMap<String, PendingInsert>,
+    /// Signal ids whose single 150ms retry also failed (`SignalRowLost`):
+    /// metadata/status updates skip instead of hitting a row that does not exist.
+    failed_inserts: HashSet<String>,
     deferred: HashMap<String, Vec<DeferredOp>>,
     pub buy_notification_states: HashMap<String, BuyNotificationState>,
     /// Insert retry error logged count (observability for tests).
@@ -314,7 +320,7 @@ impl AbstractEngine {
                     &tag,
                     &format!("信号行异步落库失败（150ms 后重试一次）: {err}"),
                 );
-                self.schedule_engine_timeout(
+                let timer = self.schedule_engine_timeout(
                     SIGNAL_INSERT_RETRY_MS,
                     &format!("signal-insert:{signal_id}"),
                     richer_core::timer::TimerKind::Debounce,
@@ -324,26 +330,35 @@ impl AbstractEngine {
                 );
                 self.signals.pending_inserts.insert(
                     signal_id.clone(),
-                    PendingInsert { trade_signal },
+                    PendingInsert {
+                        trade_signal,
+                        timer: Some(timer),
+                    },
                 );
             }
         }
         signal_id
     }
 
-    fn on_signal_insert_retry(&mut self, signal_id: &str) {
+    /// Run the single 150ms retry for a pending insert. Returns `true` when
+    /// the signal row is persisted (or nothing was pending and no earlier
+    /// attempt failed) and `false` when the final attempt failed.
+    fn complete_signal_insert_retry(&mut self, signal_id: &str) -> bool {
         let pending = match self.signals.pending_inserts.remove(signal_id) {
             Some(p) => p,
-            None => return,
+            None => return !self.signals.failed_inserts.contains(signal_id),
         };
         let tag = self.exp_tag();
         match self.save_signal_once(&pending.trade_signal) {
             Ok(row) => {
+                self.signals.failed_inserts.remove(signal_id);
                 self.register_signal_row(signal_id, row.as_ref());
                 self.flush_deferred_ops(signal_id);
+                true
             }
             Err(err) => {
                 self.signals.insert_lost_count += 1;
+                self.signals.failed_inserts.insert(signal_id.to_string());
                 self.log_error(
                     &tag,
                     &format!(
@@ -351,8 +366,49 @@ impl AbstractEngine {
                     ),
                 );
                 self.fail_deferred_ops(signal_id);
+                false
             }
         }
+    }
+
+    /// `_awaitSignalRowReadyForTrade`: synchronous await of the pending 150ms
+    /// retry (LAT-11 trades.signal_id FK). The scheduled timer is cancelled
+    /// first so the retry runs exactly once; the injected sleeper models the
+    /// `setTimeout(150)`. Only a final failure logs `SignalRowLost`.
+    pub fn await_signal_row_ready_for_trade(
+        &mut self,
+        signal: &EngineSignal,
+        signal_id: Option<&str>,
+    ) -> bool {
+        let sid = match signal_id.filter(|s| !s.is_empty()) {
+            Some(s) => s.to_string(),
+            None => return true,
+        };
+        let mut ready = true;
+        if let Some(pending) = self.signals.pending_inserts.get(&sid) {
+            let timer = pending.timer;
+            if let Some(handle) = timer {
+                self.clear_engine_timer(handle);
+            }
+            self.ports.sleeper.sleep_ms(SIGNAL_INSERT_RETRY_MS);
+            ready = self.complete_signal_insert_retry(&sid);
+        } else if self.signals.failed_inserts.contains(&sid) {
+            ready = false;
+        }
+        if !ready {
+            let sym = if signal.symbol.is_empty() {
+                signal.token_address.clone()
+            } else {
+                signal.symbol.clone()
+            };
+            self.log_error(
+                "SignalRowLost",
+                &format!(
+                    "signal 行未落库（trade 行 FK 将失败，交易按成功收口）| {sym} signalId={sid}"
+                ),
+            );
+        }
+        ready
     }
 
     fn flush_deferred_ops(&mut self, signal_id: &str) {
@@ -401,13 +457,9 @@ impl AbstractEngine {
         }
     }
 
-    fn signal_insert_ready(&self, signal_id: &str) -> bool {
-        !self.signals.pending_inserts.contains_key(signal_id)
-    }
-
     /// `_queueSignalMetadataWrite(signalId, metadata)` — chained, swallowed warn.
     pub fn queue_signal_metadata_write(&mut self, signal_id: &str, metadata: Value) {
-        if !self.signal_insert_ready(signal_id) {
+        if self.signals.pending_inserts.contains_key(signal_id) {
             self.signals
                 .deferred
                 .entry(signal_id.to_string())
@@ -434,7 +486,7 @@ impl AbstractEngine {
             self.log_warn(&tag, "无效的元数据对象（非对象）");
             return;
         }
-        if !self.signal_insert_ready(signal_id) {
+        if self.signals.pending_inserts.contains_key(signal_id) {
             self.signals
                 .deferred
                 .entry(signal_id.to_string())
@@ -444,6 +496,10 @@ impl AbstractEngine {
                     additional: additional.clone(),
                     direct_fields: direct_fields.cloned(),
                 });
+            return;
+        }
+        if self.signals.failed_inserts.contains(signal_id) {
+            self.log_warn(&tag, "信号行未落库，跳过元数据更新");
             return;
         }
         let current = match self.signals.cache.get(signal_id).cloned() {
@@ -505,7 +561,7 @@ impl AbstractEngine {
         signal_row: Option<&Value>,
     ) {
         let tag = self.exp_tag();
-        if !self.signal_insert_ready(signal_id) {
+        if self.signals.pending_inserts.contains_key(signal_id) {
             self.signals
                 .deferred
                 .entry(signal_id.to_string())
@@ -516,6 +572,10 @@ impl AbstractEngine {
                     result: result.cloned(),
                     signal_row: signal_row.cloned(),
                 });
+            return;
+        }
+        if self.signals.failed_inserts.contains(signal_id) {
+            self.log_error(&tag, "信号行未落库，终态更新跳过");
             return;
         }
         let cached_row = self.signals.cache.get(signal_id).cloned();
@@ -749,6 +809,6 @@ impl AbstractEngine {
 // Timer dispatch hook used by `intervals.rs::on_engine_timer`.
 impl AbstractEngine {
     pub fn handle_signal_insert_retry_task(&mut self, signal_id: &str) {
-        self.on_signal_insert_retry(signal_id);
+        let _ = self.complete_signal_insert_retry(signal_id);
     }
 }

@@ -384,10 +384,8 @@ impl AbstractEngine {
     /// `_initializeLiveTrader()` (traders-live §4.8.1; O-23 accepted parity).
     pub fn initialize_live_trader(&mut self) -> Result<(), EngineError> {
         let wallet_cfg = match prop(&self.experiment_config, "wallet") {
-            None | Some(Value::Null) | Some(Value::Bool(false)) => {
-                return Err(EngineError::new("live 实验缺少钱包配置 (config.wallet)"))
-            }
-            Some(v) => v.clone(),
+            Some(v) if js_truthy(v) => v.clone(),
+            _ => return Err(EngineError::new("live 实验缺少钱包配置 (config.wallet)")),
         };
         let wallet_obj = match wallet_cfg.as_object() {
             Some(m) => Value::Object(m.clone()),
@@ -423,10 +421,9 @@ impl AbstractEngine {
                     }
                 },
             };
-            let blockchain = if row.get("blockchain").map(js_truthy).unwrap_or(false) {
-                js_value_display(row.get("blockchain").unwrap_or(&Value::Null))
-            } else {
-                "undefined".to_string()
+            let blockchain = match row.get("blockchain") {
+                None => "undefined".to_string(),
+                Some(v) => js_value_display(v),
             };
             if blockchain != "bsc" {
                 return Err(EngineError::new(format!(
@@ -537,9 +534,7 @@ impl AbstractEngine {
                 .create_with_config(kind, ankr_http_rpc.as_deref(), &trader_cfg_val)
                 .map_err(EngineError::new)?;
             trader.set_tx_wait_timeout_ms(self.ws.live_tx_wait_timeout_ms);
-            trader
-                .set_wallet(&private_key)
-                .map_err(|e| EngineError::new(format!("Failed to set wallet: {e}")))?;
+            trader.set_wallet(&private_key).map_err(EngineError::new)?;
             created.push((platform.clone(), trader));
         }
         if created.is_empty() {
@@ -551,7 +546,7 @@ impl AbstractEngine {
             for (_, trader) in rest.iter_mut() {
                 trader
                     .share_signer_from(first_trader)
-                    .map_err(|e| EngineError::new(format!("shareSignerFrom 失败: {e}")))?;
+                    .map_err(EngineError::new)?;
             }
         }
         let primary_platform = created[0].0.clone();
@@ -643,15 +638,14 @@ impl AbstractEngine {
         let mut pcs = factory
             .create("pancakeswap-v2", rpc_url.as_deref())
             .map_err(EngineError::new)?;
-        pcs.set_wallet(&pk)
-            .map_err(|e| EngineError::new(format!("Failed to set wallet: {e}")))?;
+        pcs.set_wallet(&pk).map_err(EngineError::new)?;
         {
             let first = self
                 .live_traders
                 .get(&primary_key)
                 .ok_or_else(|| EngineError::new("PCS V2 trader 初始化失败: 主 trader 未初始化"))?;
             pcs.share_signer_from(&**first)
-                .map_err(|e| EngineError::new(format!("shareSignerFrom 失败: {e}")))?;
+                .map_err(EngineError::new)?;
         }
         let addr = pcs.wallet_address().unwrap_or_else(|| "undefined".to_string());
         self.pcs_trader = Some(pcs);
@@ -738,11 +732,11 @@ impl AbstractEngine {
         }
         let key = match self.primary_live_platform() {
             Some(k) => k,
-            None => return Ok(()),
+            None => return Err("live trader 未初始化".to_string()),
         };
         let native_raw = match self.live_traders.get_mut(&key) {
             Some(t) => t.get_native_balance()?,
-            None => return Ok(()),
+            None => return Err("live trader 未初始化".to_string()),
         };
         let native = dec_from_str(&native_raw)?;
         let minus = native.minus(&self.reserve_native);
@@ -869,32 +863,6 @@ impl AbstractEngine {
     }
 
     // ───────────────────────────── trade rows / alerts ─────────────────────────────
-
-    /// `_awaitSignalRowReadyForTrade` — sync equivalent: pending async insert
-    /// is not ready yet → loud SignalRowLost (trade still closes as success).
-    pub fn await_signal_row_ready_for_trade(
-        &mut self,
-        signal: &EngineSignal,
-        signal_id: Option<&str>,
-    ) {
-        let sid = match signal_id.filter(|s| !s.is_empty()) {
-            Some(s) => s.to_string(),
-            None => return,
-        };
-        if self.signal_insert_pending(&sid) {
-            let sym = if signal.symbol.is_empty() {
-                signal.token_address.clone()
-            } else {
-                signal.symbol.clone()
-            };
-            self.log_error(
-                "SignalRowLost",
-                &format!(
-                    "signal 行未落库（trade 行 FK 将失败，交易按成功收口）| {sym} signalId={sid}"
-                ),
-            );
-        }
-    }
 
     /// `_liveSaveTradeRow` — never throws; returns trade id or None (LOST log).
     pub fn live_save_trade_row(
@@ -1067,9 +1035,12 @@ impl AbstractEngine {
         let raw = match native_raw {
             Some(v) => v,
             None => {
-                let key = self
-                    .live_trader_key_for(&addr)
-                    .map_err(|e| e.message().to_string())?;
+                // JS balance check always reads the primary `this._trader`
+                // (platform-agnostic read; same wallet/provider for dual platform).
+                let key = match self.primary_live_platform() {
+                    Some(k) => k,
+                    None => return Err("live trader 未初始化".to_string()),
+                };
                 match self.live_traders.get_mut(&key) {
                     Some(t) => t.get_native_balance()?,
                     None => return Err("live trader 未初始化".to_string()),
@@ -1442,8 +1413,11 @@ impl AbstractEngine {
             }
         }
 
-        // graduated PCS routing
-        let mut pcs_route = trader_override.is_some();
+        // graduated PCS routing (JS: pcsRoute = trader && trader === this._pcsTrader)
+        let mut pcs_route = trader_override
+            .as_deref()
+            .map(|t| t.is_pcs_trader())
+            .unwrap_or(false);
         let mut auto_pcs = false;
         if trader_override.is_none() && grad_info.graduated {
             self.ensure_pcs_trader()

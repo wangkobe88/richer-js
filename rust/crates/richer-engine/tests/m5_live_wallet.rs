@@ -28,6 +28,12 @@ fn missing_wallet_config_throws_exact_message() {
     let mut w = wallet_engine(json!({"wallet": null}));
     let err = w.engine.initialize_live_trader().unwrap_err();
     assert_eq!(err.message(), "live 实验缺少钱包配置 (config.wallet)");
+    // JS falsy wallet values ("" / 0 / false) also hit the outer guard.
+    for falsy in [json!(""), json!(0), json!(false)] {
+        let mut w = wallet_engine(json!({"wallet": falsy}));
+        let err = w.engine.initialize_live_trader().unwrap_err();
+        assert_eq!(err.message(), "live 实验缺少钱包配置 (config.wallet)");
+    }
 }
 
 #[test]
@@ -173,6 +179,18 @@ fn executor_path_loading_validation_and_reserve_native_shapes() {
     );
     let err = w.engine.initialize_live_trader().unwrap_err();
     assert_eq!(err.message(), "执行器区块链不符: eth（BSC-only）");
+
+    // blockchain null → JS template renders `null` (not `undefined`)
+    let mut w = wallet_engine(json!({"wallet": {"executorId": "ex1"}}));
+    w.executors.0.borrow_mut().rows.insert(
+        "ex1".into(),
+        json!({
+            "name": "E", "address": FAKE_WALLET_ADDRESS, "auth_token": "enc:pk",
+            "blockchain": null, "reserve_native": 0.1
+        }),
+    );
+    let err = w.engine.initialize_live_trader().unwrap_err();
+    assert_eq!(err.message(), "执行器区块链不符: null（BSC-only）");
 
     // decrypt failure
     let mut w = wallet_engine(json!({"wallet": {"executorId": "ex1"}}));
@@ -476,4 +494,67 @@ fn initialize_data_sources_runs_live_init_before_recovery_and_honours_ws_live_re
         .init(pack, json!({"tradeAmount": 0.1}))
         .unwrap_err();
     assert_eq!(err, "live 实验缺少钱包配置 (config.wallet)");
+}
+
+
+#[test]
+fn set_wallet_and_share_signer_errors_pass_through_single_wrapped() {
+    // Production BaseTrader already wraps setWallet as `Failed to set wallet: ...`.
+    // The engine must forward it verbatim (no second prefix).
+    let mut w = wallet_engine(json!({
+        "wallet": {"address": FAKE_WALLET_ADDRESS, "privateKey": "enc:bad"}
+    }));
+    w.live
+        .lock()
+        .unwrap()
+        .domains
+        .entry("fourmeme".into())
+        .or_default()
+        .fail_set_wallet = Some("Failed to set wallet: Invalid private key length".into());
+    let err = w.engine.initialize_live_trader().unwrap_err();
+    assert_eq!(err.message(), "Failed to set wallet: Invalid private key length");
+    assert!(w.engine.live_traders.is_empty());
+
+    // shareSignerFrom error is forwarded verbatim (no `shareSignerFrom 失败:` prefix).
+    let mut w = wallet_engine(json!({
+        "wallet": {"address": FAKE_WALLET_ADDRESS, "privateKey": "enc:pk"}
+    }));
+    w.engine.platforms = vec!["fourmeme".into(), "flap".into()];
+    w.live
+        .lock()
+        .unwrap()
+        .domains
+        .entry("flap".into())
+        .or_default()
+        .fail_share = Some("shareSignerFrom: 源 trader 未初始化钱包（缺 wallet/signer）".into());
+    let err = w.engine.initialize_live_trader().unwrap_err();
+    assert_eq!(
+        err.message(),
+        "shareSignerFrom: 源 trader 未初始化钱包（缺 wallet/signer）"
+    );
+    assert!(w.engine.live_traders.is_empty());
+
+    // ensure_pcs_trader forwards set_wallet / share_signer_from errors verbatim too.
+    let mut w = init_with_env(&[]);
+    {
+        let mut hub = w.live.lock().unwrap();
+        let d = hub.domains.entry("pancakeswap-v2".into()).or_default();
+        d.fail_set_wallet = Some("Failed to set wallet: Invalid private key length".into());
+    }
+    let err = w.engine.ensure_pcs_trader().unwrap_err();
+    assert_eq!(err.message(), "Failed to set wallet: Invalid private key length");
+    assert!(w.engine.pcs_trader.is_none());
+
+    let mut w = init_with_env(&[]);
+    {
+        let mut hub = w.live.lock().unwrap();
+        let d = hub.domains.entry("pancakeswap-v2".into()).or_default();
+        d.fail_share = Some("shareSignerFrom: 源 trader 未初始化钱包（缺 wallet/signer）".into());
+    }
+    let err = w.engine.ensure_pcs_trader().unwrap_err();
+    assert_eq!(
+        err.message(),
+        "shareSignerFrom: 源 trader 未初始化钱包（缺 wallet/signer）"
+    );
+    assert!(w.engine.pcs_trader.is_none());
 }

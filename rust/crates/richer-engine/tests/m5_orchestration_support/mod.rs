@@ -60,6 +60,36 @@ impl Clock for SharedClock {
 }
 
 #[derive(Clone)]
+pub struct FakeSleeper {
+    pub sleeps: Rc<RefCell<Vec<f64>>>,
+    pub clock: Option<SharedClock>,
+}
+
+impl FakeSleeper {
+    pub fn new(clock: Option<SharedClock>) -> Self {
+        Self {
+            sleeps: Rc::new(RefCell::new(Vec::new())),
+            clock,
+        }
+    }
+    pub fn sleeps(&self) -> Vec<f64> {
+        self.sleeps.borrow().clone()
+    }
+    pub fn total_ms(&self) -> f64 {
+        self.sleeps.borrow().iter().sum()
+    }
+}
+
+impl Sleeper for FakeSleeper {
+    fn sleep_ms(&mut self, ms: f64) {
+        self.sleeps.borrow_mut().push(ms);
+        if let Some(c) = &self.clock {
+            c.advance(ms);
+        }
+    }
+}
+
+#[derive(Clone)]
 pub struct SharedScheduler(pub Rc<RefCell<FakeScheduler>>);
 
 impl SharedScheduler {
@@ -610,6 +640,9 @@ pub struct TradeRepoState {
     pub rows: Vec<Value>,
     pub inserted: Vec<Value>,
     pub fail_insert: Option<String>,
+    /// When set, insert_trade enforces `trades.signal_id → strategy_signals`
+    /// FK semantics (non-null signal_id must exist in the shared signal repo).
+    pub fk_signal_rows: Option<Rc<RefCell<SigRepoState>>>,
 }
 
 #[derive(Clone)]
@@ -632,6 +665,14 @@ impl TradeRepo for FakeTradeRepo {
         let mut st = self.0.borrow_mut();
         if let Some(e) = &st.fail_insert {
             return Err(RepoError::Db(e.clone()));
+        }
+        if let Some(sig) = st.fk_signal_rows.clone() {
+            let sid = row.get("signal_id").and_then(|v| v.as_str()).unwrap_or("");
+            if !sid.is_empty() && !sig.borrow().rows.contains_key(sid) {
+                return Err(RepoError::Db(
+                    "insert or update on table \"trades\" violates foreign key constraint \"trades_signal_id_fkey\"".to_string(),
+                ));
+            }
         }
         let id = row
             .get("id")
@@ -1275,6 +1316,15 @@ pub struct FakeLiveTrader {
     hub: Arc<Mutex<LiveTraderHub>>,
 }
 
+impl FakeLiveTrader {
+    pub fn new(kind: &str, hub: Arc<Mutex<LiveTraderHub>>) -> Self {
+        Self {
+            kind: kind.to_string(),
+            hub,
+        }
+    }
+}
+
 impl Trader for FakeLiveTrader {
     fn set_wallet(&mut self, private_key: &str) -> Result<(), String> {
         let kind = self.kind.clone();
@@ -1343,6 +1393,9 @@ impl Trader for FakeLiveTrader {
         let mut hub = self.hub.lock().unwrap();
         let d = hub.domains.entry(self.kind.clone()).or_default();
         d.tx_wait_timeout_ms = Some(ms);
+    }
+    fn is_pcs_trader(&self) -> bool {
+        self.kind == "pancakeswap-v2"
     }
     fn get_native_balance(&self) -> Result<String, String> {
         let kind = self.kind.clone();
@@ -1923,6 +1976,7 @@ pub struct World {
     pub executors: FakeExecutorRepo,
     pub env_map: Rc<RefCell<HashMap<String, String>>>,
     pub inject_live_wallet: bool,
+    pub sleeper: FakeSleeper,
 }
 
 pub struct WorldOpts {
@@ -1953,6 +2007,7 @@ impl World {
     pub fn new(opts: WorldOpts) -> Self {
         let clock = SharedClock::new(opts.start_ms);
         let scheduler = SharedScheduler::new(opts.start_ms);
+        let sleeper = FakeSleeper::new(Some(clock.clone()));
         let logger = SharedLogger::new();
         let fa = SharedFa::new();
         let signals = FakeSignalRepo::new();
@@ -1993,6 +2048,7 @@ impl World {
             Box::new(SeqIds::new()),
             Box::new(logger.clone()),
             Box::new(SharedTimer(scheduler.clone())),
+            Box::new(sleeper.clone()),
             Box::new(FakeFa(fa.clone())),
         );
         ports.signal_repo = Some(Box::new(signals.clone()));
@@ -2087,6 +2143,7 @@ impl World {
             executors,
             env_map,
             inject_live_wallet: true,
+            sleeper,
         }
     }
 

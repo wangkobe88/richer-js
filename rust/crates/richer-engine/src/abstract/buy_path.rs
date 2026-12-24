@@ -848,6 +848,14 @@ impl AbstractEngine {
         let outcome = self.evaluate_buy_path_inner(token_address, factors, tick, &opts);
         self.buying_tokens.shift_remove(token_address);
         self.ports.fa.clear_buy_fire(token_address);
+        if self
+            .native_balance_prefetch
+            .as_ref()
+            .map(|p| p.token_address == token_address)
+            .unwrap_or(false)
+        {
+            self.native_balance_prefetch = None;
+        }
         outcome
     }
 

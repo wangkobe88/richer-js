@@ -284,7 +284,7 @@ fn manual_buy_cards_path_success_chain_signal_trade_and_request_result() {
     assert_eq!(row["result"]["txHash"], Value::Null);
     assert_eq!(row["result"]["qtySold"], Value::Null);
     assert_eq!(row["result"]["bnbReceived"], Value::Null);
-    assert_eq!(row["result"]["priceUsd"], 2.0);
+    assert_eq!(row["result"]["priceUsd"], Value::Null);
 
     // signal row shape
     let signals = w.signals.0.borrow();
@@ -386,8 +386,8 @@ fn manual_sell_virtual_no_price_reject_and_success_shape() {
     w.engine.consume_manual_trades().unwrap();
     let row = w.manual.request("rs1").unwrap();
     assert_eq!(row["status"], "success", "{row}");
-    assert_eq!(row["result"]["priceUsd"], 3.0);
-    assert_eq!(row["result"]["qtySold"], 1.0);
+    assert_eq!(row["result"]["priceUsd"], Value::Null);
+    assert_eq!(row["result"]["qtySold"], Value::Null);
     assert_eq!(row["result"]["bnbReceived"], Value::Null);
     let signals = w.signals.0.borrow();
     let sig_row = signals.rows.values().next().unwrap().clone();
@@ -580,7 +580,7 @@ fn locks_refresh_mirror_failure_keeps_old_and_manual_bypasses_locks() {
 }
 
 #[test]
-fn interval_fires_manual_trade_consumer_and_finalize_error_propagates() {
+fn interval_fires_manual_trade_consumer_and_finalize_error_is_ignored_without_aborting_batch() {
     let mut w = virtual_world(true, json!({}));
     w.seed_token("0xaaa", "SYM", "monitoring", None, None);
     w.fa.factors("0xaaa", &[("currentPrice", FactorValueLike::Num(2.0))]);
@@ -589,24 +589,33 @@ fn interval_fires_manual_trade_consumer_and_finalize_error_propagates() {
     w.advance_and_fire(2000.0);
     assert_eq!(w.manual.request("ri1").unwrap()["status"], "success");
 
-    // finalize error → consume returns Err and interval logs 手工交易消费异常
+    // JS `.update()` error is ignored (no throw): both pending rows are attempted
+    // in the same batch, finalize errors are swallowed, no consumer exception log.
     let mut w = virtual_world(true, json!({}));
     w.seed_token("0xaaa", "SYM", "monitoring", None, None);
     w.fa.factors("0xaaa", &[("currentPrice", FactorValueLike::Num(2.0))]);
     let now = now_iso(&w);
     w.manual.push_request(req("ri2", "0xaaa", "buy", Some(0.1), None, None, "pending", &now));
+    w.manual.push_request(req("ri3", "0xaaa", "buy", Some(0.2), None, None, "pending", &now));
     w.manual.0.lock().unwrap().fail_finalize = Some("finalize boom".into());
-    let err = w.engine.consume_manual_trades().unwrap_err();
-    assert_eq!(err, "finalize boom");
+    w.engine.consume_manual_trades().unwrap();
+    {
+        let st = w.manual.0.lock().unwrap();
+        let ids: Vec<&str> = st.finalize_calls.iter().map(|(id, _)| id.as_str()).collect();
+        assert_eq!(ids, vec!["ri2", "ri3"]);
+    }
+    assert_eq!(w.manual.request("ri2").unwrap()["status"], "executing");
+    assert_eq!(w.manual.request("ri3").unwrap()["status"], "executing");
+    assert!(!w.logger.contains("手工交易消费异常"));
 
     let mut w = virtual_world(true, json!({}));
     w.seed_token("0xaaa", "SYM", "monitoring", None, None);
     w.fa.factors("0xaaa", &[("currentPrice", FactorValueLike::Num(2.0))]);
     let now = now_iso(&w);
-    w.manual.push_request(req("ri3", "0xaaa", "buy", Some(0.1), None, None, "pending", &now));
+    w.manual.push_request(req("ri4", "0xaaa", "buy", Some(0.1), None, None, "pending", &now));
     w.manual.0.lock().unwrap().fail_finalize = Some("finalize boom".into());
     w.advance_and_fire(2000.0);
-    assert!(w.logger.contains("手工交易消费异常: finalize boom"));
+    assert!(!w.logger.contains("手工交易消费异常"));
 }
 
 #[test]
@@ -668,7 +677,7 @@ fn w5_routes_inserted_request_is_consumed_by_engine_on_shared_store_contract() {
 }
 
 #[test]
-fn manual_trade_noop_when_engine_not_started_or_store_absent() {
+fn manual_trade_noop_when_engine_not_started_or_absent_store_is_loud() {
     // not started (_isStopped=true) → no-op guard
     let mut w = World::new(WorldOpts {
         mode: EngineMode::Virtual,
@@ -683,7 +692,14 @@ fn manual_trade_noop_when_engine_not_started_or_store_absent() {
     w.manual.push_request(req("rn1", "0xaaa", "buy", Some(0.1), None, None, "pending", &now));
     w.engine.consume_manual_trades().unwrap();
     assert_eq!(w.manual.request("rn1").unwrap()["status"], "pending");
-    // live mode with no traders → no-op guard
+    // running engine without injected store → loud fail (never silent no-op)
+    w.engine.is_stopped = false;
+    w.engine.ports.manual_store = None;
+    assert_eq!(
+        w.engine.consume_manual_trades().unwrap_err(),
+        "手工交易消费失败: ManualTradeStore 未注入"
+    );
+    // live mode with no traders → no-op guard (before store check)
     let mut w = World::new(WorldOpts {
         mode: EngineMode::Live,
         ..WorldOpts::default()
@@ -691,4 +707,30 @@ fn manual_trade_noop_when_engine_not_started_or_store_absent() {
     w.engine.is_stopped = false;
     assert!(w.engine.ports.manual_store.is_some());
     w.engine.consume_manual_trades().unwrap();
+}
+
+#[test]
+fn requested_at_null_is_epoch_zero_and_expires_like_js_new_date_null() {
+    let mut w = virtual_world(true, json!({}));
+    w.seed_token("0xaaa", "SYM", "monitoring", None, None);
+    w.fa.factors("0xaaa", &[("currentPrice", FactorValueLike::Num(2.0))]);
+    let now = now_iso(&w);
+    w.manual.push_request(req("rq-null", "0xaaa", "buy", Some(0.1), None, None, "pending", &now));
+    {
+        let mut st = w.manual.0.lock().unwrap();
+        for r in st.requests.iter_mut() {
+            if r.get("id").and_then(|v| v.as_str()) == Some("rq-null") {
+                r.as_object_mut()
+                    .unwrap()
+                    .insert("requested_at".into(), Value::Null);
+            }
+        }
+    }
+    w.engine.consume_manual_trades().unwrap();
+    let row = w.manual.request("rq-null").unwrap();
+    assert_eq!(row["status"], "expired");
+    assert_eq!(row["error"], "排队超时未执行（>10min）");
+    assert!(w.manual.0.lock().unwrap().claim_calls.is_empty());
+    assert!(w.signals.0.borrow().rows.is_empty());
+    assert!(w.trades.0.borrow().inserted.is_empty());
 }

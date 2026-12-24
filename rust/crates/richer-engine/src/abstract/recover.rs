@@ -459,7 +459,10 @@ impl AbstractEngine {
                     Vec::new()
                 }
             },
-            None => Vec::new(),
+            None => {
+                self.log_error(&tag, "加载 live 持仓失败: TradeRepo 未注入");
+                return Err(EngineError::new("live 持仓加载失败: TradeRepo 未注入"));
+            }
         };
         let mut trades = rows;
         trades.sort_by(|a, b| compare_created(row_created_ms(a), row_created_ms(b)));

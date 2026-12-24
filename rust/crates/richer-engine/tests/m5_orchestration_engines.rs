@@ -17,6 +17,7 @@ use richer_engine::r#abstract::lifecycle::{
     EngineMode, EnginePorts, EngineStatus, ExperimentInit,
 };
 use richer_engine::r#abstract::signals::EngineSignal;
+use richer_engine::traits::NoopSleeper;
 use serde_json::{json, Value};
 
 #[allow(dead_code)]
@@ -68,6 +69,7 @@ fn make_parts(with_collector: bool, with_writer: bool) -> (Handles, EnginePorts)
         Box::new(SeqIds::new()),
         Box::new(logger.clone()),
         Box::new(SharedTimer(scheduler.clone())),
+        Box::new(NoopSleeper),
         Box::new(FakeFa(fa.clone())),
     );
     ports.signal_repo = Some(Box::new(signals.clone()));

@@ -315,6 +315,7 @@ pub struct EnginePorts {
     pub ids: Box<dyn IdGenerator>,
     pub logger: Box<dyn Logger>,
     pub timer: Box<dyn TimerScheduler>,
+    pub sleeper: Box<dyn Sleeper>,
     pub fa: Box<dyn EngineFa>,
     pub strategy_pack_repo: Option<Box<dyn StrategyPackRepo>>,
     pub signal_repo: Option<Box<dyn SignalRepo>>,
@@ -352,6 +353,7 @@ impl EnginePorts {
         ids: Box<dyn IdGenerator>,
         logger: Box<dyn Logger>,
         timer: Box<dyn TimerScheduler>,
+        sleeper: Box<dyn Sleeper>,
         fa: Box<dyn EngineFa>,
     ) -> Self {
         Self {
@@ -359,6 +361,7 @@ impl EnginePorts {
             ids,
             logger,
             timer,
+            sleeper,
             fa,
             strategy_pack_repo: None,
             signal_repo: None,
@@ -1502,6 +1505,12 @@ impl AbstractEngine {
         self.external_trailing_states.clear();
         self.external_watch_info.clear();
         self.external_alerted.clear();
+        // DIV-M4-001: stop clears degraded/retry state (pending set intentionally kept).
+        self.external_market_degraded = false;
+        self.external_retry_attempts = 0;
+        self.external_retry_failures = 0;
+        self.external_last_error = None;
+        self.external_degraded_alerted = false;
         self.buy_signal_throttle.clear();
         self.is_stopped = true;
         self.status = EngineStatus::Stopped;

@@ -169,6 +169,46 @@ fn external_watcher_start_failure_degrades_and_retry_rebuilds() {
 }
 
 #[test]
+fn stop_clears_external_degraded_retry_state_and_keeps_watch_pending() {
+    let mut w = live_external_world(false, json!({"enabled": true}), false);
+    assert!(w.engine.external_market_degraded);
+    assert!(w.engine.external_degraded_alerted);
+    w.engine.start().unwrap();
+    w.engine.retry_external_market_watcher();
+    w.engine.retry_external_market_watcher();
+    assert!(w.engine.external_market_degraded);
+    assert_eq!(w.engine.external_retry_attempts, 3);
+    assert_eq!(w.engine.external_retry_failures, 3);
+    assert!(w.engine.external_last_error.is_some());
+    w.engine.external_managed_tokens.insert("0xaaa".into());
+    w.engine.external_watch_pending.insert("0xaaa".into());
+    w.engine.external_watch_info.insert(
+        "0xaaa".into(),
+        ExternalWatchInfo {
+            platform: Some("fourmeme".into()),
+            quote_token: None,
+            dex_pool: None,
+        },
+    );
+    w.engine.external_trailing_states.insert("0xaaa".into(), Map::new());
+    w.engine.external_alerted.insert("0xaaa".into(), "WATCH_FAILED".into());
+    w.engine.stop();
+    // DIV-M4-001: stop clears managed/trailing/watchInfo/alerted AND degraded/retry state.
+    assert!(!w.engine.external_market_enabled);
+    assert!(!w.engine.external_market_degraded);
+    assert_eq!(w.engine.external_retry_attempts, 0);
+    assert_eq!(w.engine.external_retry_failures, 0);
+    assert!(w.engine.external_last_error.is_none());
+    assert!(!w.engine.external_degraded_alerted);
+    assert!(w.engine.external_managed_tokens.is_empty());
+    assert!(w.engine.external_trailing_states.is_empty());
+    assert!(w.engine.external_watch_info.is_empty());
+    assert!(w.engine.external_alerted.is_empty());
+    // `_externalWatchPending` is intentionally not cleared by stop.
+    assert!(w.engine.external_watch_pending.contains("0xaaa"));
+}
+
+#[test]
 fn external_watcher_absent_degrades_and_arm_still_suppresses() {
     let mut w = live_external_world(false, json!({"enabled": true}), false);
     assert!(w.engine.external_market_degraded);

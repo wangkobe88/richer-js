@@ -3,10 +3,16 @@
 //!
 //! Scope of this slice: schema validation + index sha256 + coverage consistency
 //! + executable replay for the ops implemented here (`initialize`, `start`,
-//! `stop`, `emit_factors_updated`, `advance_timers_ms`). Unsupported ops or
-//! unmodeled inputs fail loud — this harness never fabricates a pass.
-//! JS-oracle recording (`scripts/rust-parity/record-m5-engine-fixtures.cjs`) is
-//! still pending; currently only Rust-spec `eng-gate0-*` fixtures are indexed.
+//! `stop`, `emit_factors_updated`, `advance_timers_ms`). Unsupported ops,
+//! unmodeled input sections (including non-empty `clock.script` / `input.env`),
+//! unimplemented `expect.calls` / `expect.state` / `db_effects`, and
+//! uninstrumented `call_counts` for a running world fail loud — this harness
+//! never fabricates a pass or a zero count (structural zeros are accepted only
+//! for `startup_fail_fast` cases where no engine was constructed).
+//! JS-oracle recording (`scripts/rust-parity/record-m5-engine-fixtures.cjs`) and
+//! the full 29/7/119/490 coverage-diff gate (`check-m5-coverage.cjs`) are still
+//! pending; currently only two Rust-spec `eng-gate0-*` fixtures are indexed
+//! (coverage.json empty by design, not claimed complete).
 
 mod m5_orchestration_support;
 
@@ -198,59 +204,109 @@ struct RunResult {
     world: Option<World>,
 }
 
+fn is_empty_input(v: &Value) -> bool {
+    match v {
+        Value::Null => true,
+        Value::Array(a) => a.is_empty(),
+        Value::Object(m) => m.is_empty(),
+        _ => false,
+    }
+}
+
 fn check_unmodeled_inputs(input: &Value) -> Result<(), String> {
     // Inputs that the harness does not apply must be absent/empty, never ignored.
+    let obj = input
+        .as_object()
+        .ok_or_else(|| "input must be an object".to_string())?;
+    for (k, v) in obj {
+        match k.as_str() {
+            "engine" | "db" | "clock" | "fa" => {}
+            "env" => {
+                if !matches!(v, Value::Null) {
+                    return Err("unsupported input section: env".to_string());
+                }
+            }
+            _ => {
+                if !is_empty_input(v) {
+                    return Err(format!("unsupported input section: {k}"));
+                }
+            }
+        }
+    }
     if let Some(db) = input.get("db").and_then(|v| v.as_object()) {
         for (k, v) in db {
             if k == "strategy_library" {
                 continue;
             }
-            let empty = match v {
-                Value::Array(a) => a.is_empty(),
-                Value::Object(m) => m.is_empty(),
-                Value::Null => true,
-                _ => false,
-            };
-            if !empty {
+            if !is_empty_input(v) {
                 return Err(format!("unsupported db seed: {k}"));
             }
         }
     }
-    for k in [
-        "gate_responses",
-        "trader_script",
-        "chain_rpc_script",
-        "collector_script",
-        "external_watcher_script",
-        "async_completion_order",
-        "ids",
-        "fa",
-    ] {
-        if let Some(v) = input.get(k) {
-            let empty = match v {
-                Value::Null => true,
-                Value::Array(a) => a.is_empty(),
-                Value::Object(m) => m.is_empty(),
-                _ => false,
-            };
-            if !empty {
-                return Err(format!("unsupported input section: {k}"));
+    if let Some(clock) = input.get("clock") {
+        match clock {
+            Value::Null => {}
+            Value::Object(m) => {
+                for (k, v) in m {
+                    match k.as_str() {
+                        "start_ms" => {
+                            if !v.is_null() && !v.is_number() {
+                                return Err("input.clock.start_ms must be a number".to_string());
+                            }
+                        }
+                        "script" => {
+                            if !is_empty_input(v) {
+                                return Err(
+                                    "unsupported input section: clock.script (scripted clock not implemented; fail-loud)"
+                                        .to_string(),
+                                );
+                            }
+                        }
+                        _ => {
+                            if !is_empty_input(v) {
+                                return Err(format!("unsupported input section: clock.{k}"));
+                            }
+                        }
+                    }
+                }
             }
+            _ => return Err("input.clock must be an object".to_string()),
         }
     }
-    if let Some(env) = input.get("env") {
-        if !matches!(env, Value::Null) {
-            return Err("unsupported input section: env".to_string());
+    if let Some(fa) = input.get("fa") {
+        match fa {
+            Value::Null => {}
+            Value::Object(m) => {
+                for (k, v) in m {
+                    if k == "build_factor_results" {
+                        let entries = v.as_object().ok_or_else(|| {
+                            "input.fa.build_factor_results must be an object".to_string()
+                        })?;
+                        for (key, entry) in entries {
+                            if !entry.is_object() {
+                                return Err(format!(
+                                    "input.fa.build_factor_results.{key} must be an object"
+                                ));
+                            }
+                        }
+                    } else if !is_empty_input(v) {
+                        return Err(format!("unsupported input section: fa.{k}"));
+                    }
+                }
+            }
+            _ => return Err("input.fa must be an object".to_string()),
         }
     }
     Ok(())
 }
 
+/// Counts are derived from actually observed calls only. Service families that
+/// have no engine call surface at all (`preBuyCheck`/`gmgn`/`narrative`/`opb`/
+/// `corpus`, excluded by Gate 0) are *not* fabricated as zero for a running
+/// world: a world-`Some` expectation on them fails loud until they are really
+/// instrumented.
 fn supported_call_counts(world: Option<&World>) -> BTreeMap<String, i64> {
     let mut out = BTreeMap::new();
-    let mut set = |k: &str, v: i64| {
-        out.insert(k.to_string(), v);
-    };
     if let Some(w) = world {
         let hub = w.live.lock().unwrap();
         let buys = hub
@@ -264,39 +320,36 @@ fn supported_call_counts(world: Option<&World>) -> BTreeMap<String, i64> {
             .filter(|c| matches!(c, LiveCall::Sell { .. }))
             .count() as i64;
         drop(hub);
-        set("trader.buyToken", buys);
-        set("trader.sellToken", sells);
+        out.insert("trader.buyToken".to_string(), buys);
+        out.insert("trader.sellToken".to_string(), sells);
         let gate = w.gate.0.borrow();
-        set(
-            "gate.prepare",
+        out.insert(
+            "gate.prepare".to_string(),
             gate.calls.iter().filter(|c| c.as_str() == "prepare").count() as i64,
         );
-        set(
-            "gate.fp",
+        out.insert(
+            "gate.fp".to_string(),
             gate.calls.iter().filter(|c| c.as_str() == "fp").count() as i64,
         );
-        set("preBuyCheck", 0);
-        set("gmgn", 0);
-        set("narrative", 0);
-        set("opb", 0);
-        set("corpus", 0);
-    } else {
-        for k in [
-            "trader.buyToken",
-            "trader.sellToken",
-            "gate.prepare",
-            "gate.fp",
-            "preBuyCheck",
-            "gmgn",
-            "narrative",
-            "opb",
-            "corpus",
-        ] {
-            set(k, 0);
-        }
     }
     out
 }
+
+/// Service families structurally absent from the engine (Gate 0). For
+/// `startup_fail_fast` cases no engine was ever constructed, so asserting zero
+/// calls is a real proof (not a fabricated default). For a running world these
+/// keys are unsupported (see `supported_call_counts`).
+const STRUCTURAL_ZERO_CALL_COUNTS: [&str; 9] = [
+    "trader.buyToken",
+    "trader.sellToken",
+    "gate.prepare",
+    "gate.fp",
+    "preBuyCheck",
+    "gmgn",
+    "narrative",
+    "opb",
+    "corpus",
+];
 
 fn run_fixture(case: &Value) -> Result<RunResult, String> {
     if case.get("schema").and_then(|v| v.as_str()) != Some("m5-engine-case/v1") {
@@ -480,8 +533,27 @@ fn verify_expect(case: &Value, run: &RunResult) -> Result<(), String> {
                         return Err(format!("call_counts.{k}: expected {want}, got {got}"));
                     }
                 }
-                None => return Err(format!("unsupported call_counts key: {k}")),
+                None => {
+                    let structural_zero = run.world.is_none()
+                        && want == 0
+                        && STRUCTURAL_ZERO_CALL_COUNTS.contains(&k.as_str());
+                    if !structural_zero {
+                        return Err(format!(
+                            "unsupported call_counts key (not instrumented): {k}"
+                        ));
+                    }
+                }
             }
+        }
+    }
+    if let Some(calls) = expect.get("calls") {
+        if !is_empty_input(calls) {
+            return Err("expect.calls assertions not implemented in this harness (fail-loud)".to_string());
+        }
+    }
+    if let Some(state) = expect.get("state") {
+        if !is_empty_input(state) {
+            return Err("expect.state assertions not implemented in this harness (fail-loud)".to_string());
         }
     }
     if let Some(de) = expect.get("db_effects") {
@@ -498,8 +570,20 @@ fn verify_expect(case: &Value, run: &RunResult) -> Result<(), String> {
         }
     }
     if let Some(obs) = expect.get("observation_exclude") {
-        if !obs.is_array() {
-            return Err("observation_exclude must be array".to_string());
+        let arr = obs
+            .as_array()
+            .ok_or_else(|| "observation_exclude must be array".to_string())?;
+        let mut seen = BTreeSet::new();
+        for item in arr {
+            let s = item
+                .as_str()
+                .ok_or_else(|| "observation_exclude entries must be strings".to_string())?;
+            if s.is_empty() {
+                return Err("observation_exclude entries must be non-empty".to_string());
+            }
+            if !seen.insert(s.to_string()) {
+                return Err(format!("duplicate observation_exclude entry: {s}"));
+            }
         }
     }
     Ok(())
@@ -666,4 +750,138 @@ fn fixture_runner_refuses_unmodeled_inputs_and_unsupported_ops() {
         Ok(_) => panic!("expected unsupported op error"),
     };
     assert!(err.contains("unsupported op: emit_external_price"), "{err}");
+}
+
+#[test]
+fn fixture_runner_fa_input_is_validated_and_replayable_with_emit_factors_updated() {
+    // `input.fa` is modelled for `emit_factors_updated` (previously contradicted
+    // the unmodeled-input gate and made replay impossible).
+    let ok_input = json!({
+        "fa": {"build_factor_results": {"fire-1": {"factors": {"tokenAgeSec": 10.0}}}}
+    });
+    check_unmodeled_inputs(&ok_input).unwrap();
+
+    let bad_fa = json!({"fa": {"build_factor_results": []}});
+    assert!(check_unmodeled_inputs(&bad_fa).unwrap_err().contains("build_factor_results"));
+    let unknown_fa = json!({"fa": {"token_snapshots": [{"x": 1}]}});
+    assert!(check_unmodeled_inputs(&unknown_fa)
+        .unwrap_err()
+        .contains("unsupported input section: fa.token_snapshots"));
+
+    let case = json!({
+        "schema": "m5-engine-case/v1",
+        "id": "probe-fa",
+        "input": {
+            "engine": {
+                "class": "fourmeme",
+                "trading_mode": "virtual",
+                "experiment": {
+                    "id": "exp-1",
+                    "config": {"strategyId": "pack-pure", "tradeAmount": 0.1}
+                },
+                "base_config": {}
+            },
+            "db": {
+                "strategy_library": [{
+                    "id": "pack-pure",
+                    "name": "pure",
+                    "version": 1,
+                    "definition": {
+                        "buyLegs": [{"condition": "tokenAgeSec >= 3"}],
+                        "sellLegs": [{"condition": "profitPercent >= 20", "cards": 1, "bypassDebounce": true}]
+                    }
+                }]
+            },
+            "clock": {"start_ms": 1_700_000_000_000_i64},
+            "fa": {
+                "build_factor_results": {
+                    "fire-1": {"factors": {
+                        "tokenAgeSec": 10.0,
+                        "currentPrice": 2.0,
+                        "currentPriceBnb": 0.0033333333333333335
+                    }}
+                }
+            }
+        },
+        "script": [
+            {"op": "initialize"},
+            {"op": "start"},
+            {"op": "emit_factors_updated", "token": "0xaaa", "factors_key": "fire-1"},
+            {"op": "stop"}
+        ],
+        "expect": {"exit": "ok"}
+    });
+    let run = run_fixture(&case).unwrap_or_else(|e| panic!("fa replay failed: {e}"));
+    verify_expect(&case, &run).unwrap();
+    assert!(run.world.is_some());
+}
+
+#[test]
+fn fixture_runner_fails_loud_for_silent_unmodeled_sections() {
+    let base = json!({});
+    check_unmodeled_inputs(&base).unwrap();
+
+    // clock.script is not executed → fail loud rather than silently ignore.
+    let clock_script = json!({"clock": {"start_ms": 1, "script": [{"op": "now", "returns": 2}]}});
+    assert!(check_unmodeled_inputs(&clock_script)
+        .unwrap_err()
+        .contains("clock.script"));
+    // unknown top-level input section
+    let typo = json!({"faa": {"x": 1}});
+    assert!(check_unmodeled_inputs(&typo).unwrap_err().contains("unsupported input section: faa"));
+    // explicit empty optional sections remain accepted
+    check_unmodeled_inputs(&json!({
+        "clock": {"start_ms": 1, "script": []},
+        "gate_responses": {},
+        "trader_script": []
+    }))
+    .unwrap();
+
+    let failed_run = RunResult {
+        init_error: Some("boom".into()),
+        ops_error: None,
+        world: None,
+    };
+    let calls_case = json!({"expect": {"exit": "startup_fail_fast", "calls": [{"target": "gate.prepare", "count": 1}]}});
+    assert!(verify_expect(&calls_case, &failed_run)
+        .unwrap_err()
+        .contains("expect.calls"));
+    let state_case = json!({"expect": {"exit": "startup_fail_fast", "state": {"status": "running"}}});
+    assert!(verify_expect(&state_case, &failed_run)
+        .unwrap_err()
+        .contains("expect.state"));
+    // empty calls/state accepted
+    let empty_case = json!({"expect": {"exit": "startup_fail_fast", "calls": [], "state": {}}});
+    verify_expect(&empty_case, &failed_run).unwrap();
+    // structural-zero counts are only accepted for startup_fail_fast (world None)
+    let zero_case = json!({"expect": {"exit": "startup_fail_fast", "call_counts": {"preBuyCheck": 0}}});
+    verify_expect(&zero_case, &failed_run).unwrap();
+    let nonzero_case = json!({"expect": {"exit": "startup_fail_fast", "call_counts": {"preBuyCheck": 1}}});
+    assert!(verify_expect(&nonzero_case, &failed_run)
+        .unwrap_err()
+        .contains("unsupported call_counts key"));
+
+    let ok_run = RunResult {
+        init_error: None,
+        ops_error: None,
+        world: Some(World::virtual_default()),
+    };
+    let running_zero = json!({"expect": {"exit": "ok", "call_counts": {"preBuyCheck": 0}}});
+    assert!(verify_expect(&running_zero, &ok_run)
+        .unwrap_err()
+        .contains("unsupported call_counts key (not instrumented): preBuyCheck"));
+    let running_measured = json!({"expect": {"exit": "ok", "call_counts": {"trader.buyToken": 0, "gate.prepare": 0}}});
+    verify_expect(&running_measured, &ok_run).unwrap();
+
+    // observation_exclude must be an array of unique non-empty strings
+    let bad_obs = json!({"expect": {"exit": "startup_fail_fast", "observation_exclude": [""]}});
+    assert!(verify_expect(&bad_obs, &failed_run)
+        .unwrap_err()
+        .contains("non-empty"));
+    let dup_obs = json!({"expect": {"exit": "startup_fail_fast", "observation_exclude": ["logs", "logs"]}});
+    assert!(verify_expect(&dup_obs, &failed_run)
+        .unwrap_err()
+        .contains("duplicate"));
+    let good_obs = json!({"expect": {"exit": "startup_fail_fast", "observation_exclude": ["logs", "latencyTrace"]}});
+    verify_expect(&good_obs, &failed_run).unwrap();
 }

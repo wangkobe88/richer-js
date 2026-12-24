@@ -549,3 +549,109 @@ fn live_sell_without_bnb_usd_uses_signal_price_and_platform_options() {
         other => panic!("unexpected options: {other:?}"),
     }
 }
+
+#[test]
+fn sell_live_non_pcs_override_uses_platform_options_and_pcs_override_uses_pcs_options() {
+    // non-PCS trader override (e.g. internal platform trader): JS `trader === _pcsTrader`
+    // is false → Platform options carry slippage/maxGas/minOutRatio/expectedNativeOut.
+    let mut w = live_world(json!({}));
+    w.seed_holding("0xaaa", "SYM", 1.0, 1.0);
+    let holding = w.engine.get_holding("0xaaa").unwrap();
+    let sig = sell_signal("0xaaa", 300.0, 1.0, None, w.clock.now());
+    let mut trader = FakeLiveTrader::new("fourmeme", w.live.clone());
+    let out = w
+        .engine
+        .execute_sell_live(&sig, Some("sig-o"), &json!({}), &holding, 1.0, Some(&mut trader))
+        .unwrap();
+    assert!(out.success, "{out:?}");
+    let calls = w.live.lock().unwrap().sell_calls("fourmeme");
+    assert_eq!(calls.len(), 1);
+    match &calls[0].2 {
+        SellTokenOptions::Platform {
+            slippage_tolerance,
+            max_gas_price,
+            min_out_ratio,
+            expected_native_out,
+        } => {
+            assert_eq!(*slippage_tolerance, 5.0);
+            assert_eq!(*max_gas_price, 10.0);
+            assert_eq!(*min_out_ratio, 0.5);
+            assert_eq!(*expected_native_out, Some(1.0));
+        }
+        other => panic!("non-PCS override must use Platform options, got {other:?}"),
+    }
+    assert!(w.logger.contains("📡 live 卖出 | SYM 1（滑点 5%）"));
+    assert!(!w.logger.contains("PCS 外盘"));
+
+    // PCS trader override: identity true → Pcs options with gradInfo quote; no auto route.
+    let mut w = live_world(json!({}));
+    w.seed_holding("0xaaa", "SYM", 1.0, 1.0);
+    let mut snap = w.fa.borrow().snapshots.get("0xaaa").cloned().unwrap();
+    snap.graduated = true;
+    snap.quote_token = Some("0xQuoteB".into());
+    w.fa.snapshot("0xaaa", snap);
+    let holding = w.engine.get_holding("0xaaa").unwrap();
+    let sig = sell_signal("0xaaa", 300.0, 1.0, None, w.clock.now());
+    let mut pcs = FakeLiveTrader::new("pancakeswap-v2", w.live.clone());
+    let out = w
+        .engine
+        .execute_sell_live(&sig, Some("sig-p"), &json!({}), &holding, 1.0, Some(&mut pcs))
+        .unwrap();
+    assert!(out.success, "{out:?}");
+    {
+        let hub = w.live.lock().unwrap();
+        assert!(hub.sell_calls("fourmeme").is_empty());
+        let calls = hub.sell_calls("pancakeswap-v2");
+        assert_eq!(calls.len(), 1);
+        assert_eq!(
+            calls[0].2,
+            SellTokenOptions::Pcs {
+                slippage: 0.05,
+                quote_address: Some("0xquoteb".into()),
+                quote_token: Some("0xquoteb".into()),
+            }
+        );
+    }
+    assert!(!w.logger.contains("毕业票自动卖路由 PCS V2 外盘"));
+    assert!(w.logger.contains("📡 live 卖出 | SYM 1（滑点 5%，PCS 外盘）"));
+}
+
+#[test]
+fn emit_sell_signal_live_prefetches_pending_nonce_before_execution() {
+    let mut w = live_world(json!({}));
+    w.engine.start().unwrap();
+    w.seed_holding("0xaaa", "SYM", 1.0, 2.0);
+    let strat = jsv(json!({
+        "id": "sell_0_1", "name": "leg", "cards": 1, "bypassDebounce": true,
+        "action": "sell", "sellPercentage": 1
+    }));
+    let token = w.engine.get_token("0xaaa").unwrap().clone();
+    let factors = jsv(json!({
+        "profitPercent": 30.0,
+        "currentPrice": 300.0,
+        "currentPriceBnb": 0.5,
+        "holdDuration": 10.0,
+        "drawdownFromHighest": 1.0
+    }));
+    let before = w
+        .live
+        .lock()
+        .unwrap()
+        .domains
+        .get("fourmeme")
+        .map(|d| d.prefetch_calls)
+        .unwrap_or(0);
+    assert_eq!(before, 1);
+    let out = w.engine.emit_sell_signal(&token, &strat, &factors, None, None, None);
+    assert!(out.success, "{out:?}");
+    let after = w
+        .live
+        .lock()
+        .unwrap()
+        .domains
+        .get("fourmeme")
+        .map(|d| d.prefetch_calls)
+        .unwrap_or(0);
+    assert_eq!(after, before + 1);
+    assert_eq!(w.live.lock().unwrap().sell_calls("fourmeme").len(), 1);
+}

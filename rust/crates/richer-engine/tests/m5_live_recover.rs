@@ -385,3 +385,39 @@ fn live_sync_interval_registered_and_fires_on_timer() {
     w.advance_and_fire(5000.0);
     assert!(w.logger.contains("对账 | 链上 1.0000 BNB ≈ 300.00 USD"));
 }
+
+#[test]
+fn live_load_holdings_without_trade_repo_fails_loud() {
+    let mut w = World::new(WorldOpts {
+        mode: EngineMode::Live,
+        ..WorldOpts::default()
+    });
+    let pack = pure_pack(
+        json!([{"condition": "tokenAgeSec >= 3"}]),
+        json!([default_sell_leg()]),
+    );
+    w.init(pack, json!({"tradeAmount": 0.1})).unwrap();
+    w.engine.ports.trade_repo = None;
+    let err = w.engine.load_holdings_live().unwrap_err();
+    assert_eq!(err.message(), "live 持仓加载失败: TradeRepo 未注入");
+    assert!(w.logger.contains("加载 live 持仓失败: TradeRepo 未注入"));
+}
+
+#[test]
+fn reconcile_live_cash_without_trader_fails_loud_instead_of_silent_ok() {
+    let mut w = World::new(WorldOpts {
+        mode: EngineMode::Live,
+        ..WorldOpts::default()
+    });
+    let pack = pure_pack(
+        json!([{"condition": "tokenAgeSec >= 3"}]),
+        json!([default_sell_leg()]),
+    );
+    w.init(pack, json!({"tradeAmount": 0.1})).unwrap();
+    w.engine.live_traders.clear();
+    w.engine.live_primary_platform = None;
+    assert_eq!(
+        w.engine.reconcile_live_cash().unwrap_err(),
+        "live trader 未初始化"
+    );
+}

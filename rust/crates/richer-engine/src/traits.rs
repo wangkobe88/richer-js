@@ -102,6 +102,23 @@ impl Clock for ManualEngineClock {
     }
 }
 
+// ───────────────────────────── Sleeper ─────────────────────────────
+
+/// Blocking wait seam for the synchronous engine model. The live signal row
+/// insert retries once after 150ms (`abstract §5.6`); the pure engine asks the
+/// injected sleeper (deterministic tests record the delay and may advance the
+/// paired `Clock`; production adapters block the calling thread).
+pub trait Sleeper {
+    fn sleep_ms(&mut self, ms: TimeMs);
+}
+
+/// Default no-op sleeper (virtual mode never calls it; adapters override).
+pub struct NoopSleeper;
+
+impl Sleeper for NoopSleeper {
+    fn sleep_ms(&mut self, _ms: TimeMs) {}
+}
+
 // ───────────────────────────── ID / Rng ─────────────────────────────
 
 /// Deterministic ID generator (replaces `uuidv4`, `Math.random` and
@@ -434,6 +451,11 @@ pub trait Trader {
     fn prefetch_pending_nonce(&mut self) {}
     /// `trader.txWaitTimeoutMs = _liveTxWaitTimeoutMs` (L5).
     fn set_tx_wait_timeout_ms(&mut self, _ms: f64) {}
+    /// Identity marker for JS `trader === this._pcsTrader` (`_executeSellLive`
+    /// options routing). Only the graduated PCS V2 trader returns true.
+    fn is_pcs_trader(&self) -> bool {
+        false
+    }
 }
 
 pub trait TraderFactory {

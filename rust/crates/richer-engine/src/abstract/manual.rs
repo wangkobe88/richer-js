@@ -96,7 +96,7 @@ impl AbstractEngine {
             return Ok(());
         }
         if self.ports.manual_store.is_none() {
-            return Ok(());
+            return Err("手工交易消费失败: ManualTradeStore 未注入".to_string());
         }
         let exp_id = self.experiment_id.clone();
 
@@ -154,10 +154,13 @@ impl AbstractEngine {
             let status = row_str(&row, "status");
             let direction = row_str(&row, "direction");
             let token = row_str(&row, "token_address");
-            let requested_ms = row
-                .get("requested_at")
-                .and_then(parse_date_ms)
-                .unwrap_or(f64::NAN);
+            // JS `new Date(row.requested_at).getTime()`: `null` → 0 (always
+            // expired); missing/invalid → NaN (never expired).
+            let requested_ms = match row.get("requested_at") {
+                Some(Value::Null) => 0.0,
+                Some(v) => parse_date_ms(v).unwrap_or(f64::NAN),
+                None => f64::NAN,
+            };
             let expired = now - requested_ms > MANUAL_TTL_MS;
             if expired {
                 let is_crashed = status == "executing";
@@ -283,6 +286,10 @@ impl AbstractEngine {
         );
         patch.insert("executed_at".into(), Value::String(self.now_iso()));
         if result.success {
+            // JS virtual `_executeSell`/`_executeBuy` (executeTrade) results do
+            // not carry qtySold/bnbReceived/priceUsd → request result keys are
+            // null; live carries the chain/accounting values.
+            let live = self.is_live();
             let mut rmap = Map::new();
             rmap.insert(
                 "tradeId".into(),
@@ -302,15 +309,27 @@ impl AbstractEngine {
             );
             rmap.insert(
                 "qtySold".into(),
-                result.qty_sold.map(json_number).unwrap_or(Value::Null),
+                if live {
+                    result.qty_sold.map(json_number).unwrap_or(Value::Null)
+                } else {
+                    Value::Null
+                },
             );
             rmap.insert(
                 "bnbReceived".into(),
-                result.bnb_received.map(json_number).unwrap_or(Value::Null),
+                if live {
+                    result.bnb_received.map(json_number).unwrap_or(Value::Null)
+                } else {
+                    Value::Null
+                },
             );
             rmap.insert(
                 "priceUsd".into(),
-                result.price_usd.map(json_number).unwrap_or(Value::Null),
+                if live {
+                    result.price_usd.map(json_number).unwrap_or(Value::Null)
+                } else {
+                    Value::Null
+                },
             );
             patch.insert("result".into(), Value::Object(rmap));
         } else {
@@ -324,9 +343,10 @@ impl AbstractEngine {
         }
         let patch_val = Value::Object(patch);
         if let Some(store) = self.ports.manual_store.as_ref() {
-            store
-                .finalize_manual_request(&id, &patch_val)
-                .map_err(|e| e.message)?;
+            // JS: `await client.from(...).update(patch).eq('id', id)` never
+            // throws on an update error; the engine ignores it and continues
+            // with the rest of the batch.
+            let _ = store.finalize_manual_request(&id, &patch_val);
         }
         if result.success {
             let side = if direction == "buy" { "买" } else { "卖" };
@@ -711,10 +731,4 @@ impl AbstractEngine {
         self.update_signal_status(signal_id, status, Some(&result_value), signal_row);
     }
 
-    /// `_finalizeManualSignal` log-on-error helper kept for callers/tests.
-    pub fn finalize_manual_signal_error_log(signal_id: &str, err: &str) -> String {
-        format!(
-            "手工 signal 终态更新失败（signalId={signal_id} 交易结果不受影响）: {err}"
-        )
-    }
 }
