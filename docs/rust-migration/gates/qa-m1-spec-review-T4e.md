@@ -284,3 +284,37 @@ Lead 裁定（本轮必须核对并回写）：
 | B7 | Rust 基线状态描述过时（`_positions: Vec<()>` 实际已是 `PositionSeed`）；须按当前工作树重写 §3.4/Q5 并对齐 T4f PositionState 类型 | spec L395–401、L405、L1750；`state.rs:242`/`types.rs:789` |
 
 > 建议修订后做一次轻量复审（重点复核 B1 的 ownership 文本、B2 的时间类型全链、B3 的 §2.5/Q2 分类与 fixture 断言、B4 投影规则、B5/B6/B7 文档改动即可，无需重审公式主体）。B1–B7 闭合后再派 rust-dev 实现与录制 fixture。
+
+---
+
+## 7. r2 复验（2026-12-24，commit `e289fb0a`）
+
+- **复验对象**：`docs/rust-migration/specs/richer-fa/M1-T4e-spec.md`，commit `e289fb0a`（`docs(rust-migration): M1-T4e spec r2（B1-B7 闭合）`），1849 行；实测 sha256 = `d1c9aab045f7473352d7d57fa2ce699920cff80cfeec3591bcf20f245a2219aa`（与协调者提供一致）。
+- **同步对象**：`M1-T4d-spec.md`（r2 `cc785897`）、`M1-T4f-spec.md`（r2 `3c3dd27d`，并行工作区有未提交 QA/修订文件）、`factor-aggregator-plan.md`、当前 Rust 工作树。
+- **方法**：读 r2 全文与 `git diff e289fb0a^ e289fb0a`；逐项核对 B1–B7 与非阻断勘误；独立运行 P24 反例、P16/投影模式、blockLiquidity 探针；核对当前 Rust 行号/类型；未改 spec/代码，仅追加本报告，不 commit。
+- **键集/默认值完整性**：§1.1 仍为 81 键，sha256 实测 `c70a58e144f003a044eb76be4a1358df3ef8e15a3bace6b33a02e00c996aed72` 未变；§2.3 全 0 列表 38 键、全 null 列表 42 键、唯一 `bundledEffBuyers300=1` 与实测一致。
+
+### 7.1 B1–B7 与勘误闭合复核
+
+| 项 | 复验结果 | 核对要点（r2 实测/源码） |
+|---|---|---|
+| **B1 跨切片所有权与 helper 禁双公式** | **闭合** | §1.2 L113 改为外部 T4d helper `max_block_buy_circ_pct`（T4e 不实现/不复制）；§1.3 L137–158 整表明确：T4d 提供 `sweep_block_stats`/`max_block_buy_circ_pct`，T4e 只写 `_blockBuyWalletsAll/_blockBuyBnbAll/_maxBuyBlockWallets`；`_bundleClusterFactors` T4e 只产 11 键（§7.1 L930/步骤 10/14/15 明确不实现第 12 键公式与快路径）；§6.10.8 明确 `_evenBuyBuckets` 写点归 T4d、T4e 只读且 fixture 用 patch；§1.3/§6.7.3 L789 明确 `_entrySmallSellBundleFactors` reader 仅 T4f、T4e 不实现/不提供共享 helper、§6.7.3 仅参考；§1.3/§1.4 #8/§6.2 L647 明确 `_roundTripNoteTick` 属 T4e、pos 写入经 T4f `note_post_fill_rt_wave` 或逐字同式、字段类型与当前 T4f r2 对齐（时间 `TimeMs`、计数 `i64`）；§11.1 `entry_small_sell.rs` 仅 tracker、`block_tables.rs` 不写 `_evenBuyBuckets`；§12.1/§12.2/§12.3 移除 T4e reader 联测 op、改用 T4d helper/补 `_evenBuyBuckets`；§13 Q1/Q4 标已闭合。 |
+| **B2 TimeMs = f64 全链** | **闭合** | §2.4 L243–248 明确 `pub type TimeMs = f64`，覆盖 `now`/`tick.timestamp`/`tick.vt`/`_evTs`/`pos.buyTime`/`pos.buySignalAt`/`_bundleCountingSince`/`_bundleEvents.ts`/`_blockBuyAgg.t`/`_blockFirstTsAll`/`_walletFirstBuyTs`/`_bundleBlocks.firstTs`/`_entrySmallSellBlocks.ts`/`_entrySmallSellBundlePruneAt`/`_blkCur.lastTs`/`_launchBlkFirstTs`/`_launchFirstBuys.ts`/`_bundleClusterTs` 及 T4a/T4b/T4c/T4f/T4i 接口补丁，禁止整数截断/仅整数 fixture 回退；§2.1 L202/213 改 `Option<TimeMs>`；§3.1/§3.2 字段全改 `TimeMs`；§3.4 L405–412 指出当前 `types.rs:485 timestamp Option<i64>`、`factor_map.rs:40 now_ms: i64`、`state.rs:84 _bundle_counting_since Option<i64>` 等并列为接口补丁；§12.3 `fa-t4e-vt-fractional-001` 改 **必含**（整数+小数：now/fireTs/vt/buyTime/buySignalAt/_bundleCountingSince）；§13 原 Q3 已移出并注明关闭。实测/工作树核对：`state.rs:243 _positions: IndexMap<String,PositionSeed>`、`types.rs:971 PositionSeed`、`state.rs:84/291`、`types.rs:485`、`factor_map.rs:40` 与 spec 引用一致。 |
+| **B3 bundleCluster 无序 defer** | **闭合** | §1.4 #27、§2.5 L263、§8.17 P24、§11.3 #7、§12.3 `fa-t4e-bundle-defer-unordered-001`、§13 Q2/Q7(j) 全部一致：5 键（`bundleClusterSize/SharePct/AmountRatio/EvenGap/SameTrader`）列为结构性不收敛、禁止断言 unordered ≡ direct。独立运行 P24 脚本输出逐字匹配：`direct`/`ordered` 均 `{size0,share0,ratio0,evenGap0,sameTrader0}` 且 `_bundleEvents=2`；`reverse` 为 `{size2,share100,ratio1,evenGap1,sameTrader50}` 且 `_bundleEvents=4`（4 tick <64，非裁剪/非浮点）。`fa-t4e-bundle-001` 已限定乱序一致范围；`fa-t4e-defer-order-001`/random 改为逐臂录 JS 期望。 |
+| **B4 三投影模式** | **闭合** | §12.1 L1729–1734 明确 `mode:"full"`（81 全在）/`"neededKeys"`（记录 present/absent/values，不强制 81 全在）/`"subset"`（actualKeys==requestedKeys，仅 32 键）；§12.2 `projectFactors` 三模式接口；§7.9.3 L1257/§8.17 P16 记录实测：`age` → 69 在场/12 缺席/总键 445，`buildTriggerFactorMap(fast32)` 恰 32 键且与 full 同键值 `Object.is`（独立探针复现）；§11.3 #3/#8 与 §12.3 `fa-t4e-neededkeys-001` 同步。 |
+| **B5 测试锚与基线红** | **闭合** | §8.16 L1407 起补 `test/_test_slow_develop_factors.cjs`（17/0 rc0，T236 专门两键单测）；§10 补入 `_test_slow_develop_factors`（17/0）、`_test_peak_mcap_factor`（6/0）、`_test_mm_rhythm_factors`（rc0）、`_test_mm_exact_roundtrip_arm`（12/6，A1/C1/C3/C4/D1/D3 陈旧，A2/A3/B1–B7 真 FA 行为全过）、`_test_first_block_exit`（30/0，明确归 T4f，不作为 T4e 验收）；§13 Q11/Q12 同步基线红与归属（含 `_test_mm_tail_quiet_arm` 8/5）。独立重放状态与表内逐项一致。 |
+| **B6 loose5 / blockLiquidity** | **闭合** | §8.10 L1364 改 `noPriorAll=5（5/5=1）`；§7.9.2 L1249 与 §7.6.1 L1086 明确 `blockLiquidityMedBnb/Cv` 共用一个 `_needAny` 门、请求任一即两键均算并输出（独立探针 2 块 `neededKeys:['blockLiquidityMedBnb']` → `med=1, cv=0.429`）；§8.17 P16 同步。 |
+| **B7 Rust 基线** | **闭合** | §3.1/§3.2/§3.4/§13 Q5 改为当前工作树事实：`_positions: IndexMap<String, PositionSeed>`（`state.rs:243`、`types.rs:971`）非 `Vec<()>`，不得回退 T4b/T4c 能力；列出待替换 `_pending_bundle_block Option<i64>`、`_bundle_counting_since Option<i64>`、`_max_buy_block_wallets Option<Value>`、`_block_buy_agg Vec<(Value,Value)>`；固定 `Rc<RefCell<IndexSet<String>>>` 共享句柄与编码/克隆/相等/prune 独立性单测；与 T4f 对齐 `PositionSeed/PositionState`（`buy_time/buy_signal_at: Option<TimeMs>`、`_pwRtWaveGroups: IndexMap<String,i64>`、`_pwRtWaveMax: i64`）和 `note_post_fill_rt_wave`；行号已实测核对。 |
+| **非阻断勘误** | **基本闭合** | §1.4 #24 补 `blockNumber!==undefined`；§7.3 步 4 补 `number_to_string`；§7.7 精确 `firstBlockBuyShare` 条件（含 bnb=0 首买→0 例）；§13 Q2/Q6/Q7 标已裁/补 None→0 减法+fixture；§9 补全间接耦合字段；§12.2 补 camelCase/`$jsSet` 共享往返；§12.3 5000 帽改 Rust 参数化单测/5001 钱包；module-scope 常量移 Rust 单测；harness 基线改 T4b 参数化；entrySmall prune 乱序单列 fixture；§8.18/§8.19 注明仓库根 cwd。 |
+
+### 7.2 r2 残留非阻断项（不阻塞 PASS）
+
+1. **fixture ID 笔误**：§2.5 L272 写 `fa-t4e-launch-defer-unordered-001`，而 §1.4 #5、§12.3 L1775 与 §13 Q2 使用 `fa-t4e-launch-defer-001`；统一为后者（或改名并同步所有引用）即可。建议 Lead 顺手修订。
+2. **§10 `_test_peak_mcap_factor` 编号**：表内写「A1–A5 真 FA…」但同格列出 A6 内容、实跑为 A1–A6（6/0）；属文字笔误，建议改为 A1–A6。
+3. **§12.3 `fa-t4e-neededkeys-001` 单 fixture 含 neededKeys + subset 两模式**：§12.1 顶层 `projection.mode` 是单值；实施时按 op 级 `projection.mode` 记录（spec §12.1 已写「按该 op 的 projection mode 投影」），建议在 fixture 表中显式注明双 op/双 mode，避免 harness 单值解析歧义。
+4. **跨文档同步仍待 Lead/PM**：`M1-T4d-spec.md`（r2）正文仍有旧 `_evenBuyBuckets` 归 T4e 的残留段（如 L56/L251/L383 的清单/写点表；其 L66/Q13 已确认 Lead 裁定）、`M1-T4a-spec.md` 旧 `_evenBuyBuckets` 行与时间签名、`factor-aggregator-plan.md` 旧归属需同步；`M1-T4f-spec.md` 仍引用已删除的 `T4e §13 Q3` 且写 T4a 边界 `as f64` 提升（T4e 现要求 T4a `timestamp/build now` 统一 `TimeMs` 接口补丁）——均不阻塞 T4e spec 放行，但实施前须由 Lead 统一签收，否则 T4a/T4d/T4f/T4e 接口/归属可能不一致。
+5. **实现前置提醒**：T4e fixture 的 `fa-t4e-firstblock-001` 需要 `_firstBlockBuyerBnb`（当前 T4b harness 未列，spec 已注明需 T4f 或临时补入）；`fa-t4e-bundle-001`/`misc` 的 even 段依赖 T4d 写点或 `patchTokenState` 种 `_evenBuyBuckets`；`fa-t4e-vt-fractional-001` 必含且须与 T4a/T4b/T4c/T4f/T4i 的 `TimeMs` 接口补丁同时落地；这些均已在 r2 spec §3.4/§12 中作为可执行约束列出。
+
+### 7.3 最终结论
+
+**PASS。** B1–B7 与 §3 非阻断勘误均已闭合：Lead 跨切片所有权/helper 禁双公式/`_evenBuyBuckets` 写点/`_entrySmallSellBundleFactors` reader/`_roundTripNoteTick` pos 契约落实；`TimeMs=f64` 全链与必含整数+小数 fixture 落实；`bundleCluster*` 无序 defer 结构性不收敛的最小反例（P24）已独立复现并写入 §1.4/§2.5/§8.17/§12.3/§13；三投影模式（full/neededKeys/subset）与 69/12/445/32 实测对齐；测试锚/基线红/`loose5`/`blockLiquidity`/Rust 基线均修正；81 键清单、sha、空态默认与公式主体未受本次修订影响。剩余仅为上述非阻断文字/跨文档同步项，建议在 rust-dev 开工与 fixture 录制前由 Lead 顺手修正并与 T4a/T4d/T4f/plan 同步签收。
