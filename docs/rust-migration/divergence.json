@@ -1,7 +1,29 @@
 {
-  "schemaVersion": 1,
-  "baselineCommit": "093732b3",
-  "baselineTag": "rust-migration-base-20261224",
-  "rule": "迁移期间 JS 主线的业务语义变更必须登记（commit/文件/摘要/对应 crate/回填状态）；模块切 Rust 后 JS 侧冻结。任一 Gate 必须清零相关 divergence。",
-  "entries": []
+ "schemaVersion": 1,
+ "baselineCommit": "093732b3",
+ "baselineTag": "rust-migration-base-20261224",
+ "rule": "迁移期间 JS 主线的业务语义变更必须登记（commit/文件/摘要/对应 crate/回填状态）；模块切 Rust 后 JS 侧冻结。任一 Gate 必须清零相关 divergence。",
+ "entries": [
+  {
+   "id": "DIV-M1-T3-001",
+   "module": "richer-core/sell_debounce",
+   "commit": "baseline 093732b3",
+   "summary": "localeCompare 排序：Node 23.4 实测与本仓库固定语料/主包 40 腿排序一致（冻结8000ms 在 800ms 前）；Rust 采用确定性 UTF-8 字节序，不依赖 ICU/区域设置，跨 locale 差异声明为非契约",
+   "status": "accepted-lead (spec Q6)"
+  },
+  {
+   "id": "DIV-M1-T3-002",
+   "module": "richer-core/sell_debounce",
+   "commit": "baseline 093732b3",
+   "summary": "非字符串 typeKey（数字 5 等）JS 直接返回原值 number 5；Rust 签名 Option<&str> 按 Q9 裁定，对应 fixture 标 jsOnly（不影响生产消费方）",
+   "status": "accepted-lead (spec Q9)"
+  },
+  {
+   "id": "DIV-M1-T3-003",
+   "module": "richer-core/replay_yield",
+   "commit": "baseline 093732b3",
+   "summary": "Rust 无 Node 事件循环 setImmediate 让出；保留两阶段 tick/complete gap 统计与收尾日志语义，replay-yield 决策中性",
+   "status": "accepted-lead (spec §6)"
+  }
+ ]
 }
