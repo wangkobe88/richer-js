@@ -185,6 +185,21 @@ pub trait ChainRpc: Send + Sync {
         timeout_ms: f64,
     ) -> Result<TxReceipt, RpcError>;
     fn get_block_number(&self) -> Result<u64, RpcError>;
+
+    /// Non-blocking handle for concurrent receipt racing (JS
+    /// `Promise.race([fastPath, wssPath, provider.waitForTransaction(...)])`).
+    /// Return `None` when the adapter only implements the blocking method
+    /// above; the receipt layer then uses the deterministic deadline-capped
+    /// legacy path.
+    fn begin_wait_for_transaction(
+        &self,
+        hash: &str,
+        confirmations: u64,
+        timeout_ms: f64,
+    ) -> Option<Arc<dyn PendingTxWait>> {
+        let _ = (hash, confirmations, timeout_ms);
+        None
+    }
 }
 
 // ───────────────────────────── Wallet / signer / nonce ─────────────────────────────
@@ -432,10 +447,125 @@ impl LatencySink for RecordingLatencySink {
 
 // ───────────────────────────── WSS fast receipt seam ─────────────────────────────
 
+/// Non-blocking poll handle for `waitForTransaction`. `poll_wait` returns
+/// `None` while pending, or the settled result once. `next_wake_ms` lets a
+/// deterministic scheduler sleep to the next known event (absolute epoch ms);
+/// adapters that only settle on external wakes/default return `None`.
+pub trait PendingTxWait: Send + Sync {
+    fn poll_wait(&self) -> Option<Result<TxReceipt, RpcError>>;
+    fn next_wake_ms(&self) -> Option<f64> {
+        None
+    }
+}
+
+/// Non-blocking poll handle for `TxSeenSignal.waitFor(hash, timeoutMs)`.
+/// `poll_seen` returns `None` while pending, `Some(true)` when the tx hash was
+/// seen, `Some(false)` on the timeout branch.
+pub trait PendingSeenWait: Send + Sync {
+    fn poll_seen(&self) -> Option<bool>;
+    fn next_wake_ms(&self) -> Option<f64> {
+        None
+    }
+}
+
+/// Deterministic pollable `waitForTransaction` fake/helper used by tests and
+/// adapters that resolve from a callback/event source.
+pub struct PollTxWait {
+    state: Mutex<Option<Result<TxReceipt, RpcError>>>,
+    due_ms: Mutex<Option<f64>>,
+}
+
+impl PollTxWait {
+    pub fn new() -> Self {
+        Self {
+            state: Mutex::new(None),
+            due_ms: Mutex::new(None),
+        }
+    }
+    pub fn as_pending_tx_wait(self: &Arc<Self>) -> Arc<dyn PendingTxWait> {
+        self.clone()
+    }
+    pub fn resolve(&self, value: Result<TxReceipt, RpcError>) {
+        if let Ok(mut g) = self.state.lock() {
+            *g = Some(value);
+        }
+    }
+    pub fn set_next_wake_ms(&self, due_ms: Option<f64>) {
+        if let Ok(mut g) = self.due_ms.lock() {
+            *g = due_ms;
+        }
+    }
+}
+
+impl Default for PollTxWait {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl PendingTxWait for PollTxWait {
+    fn poll_wait(&self) -> Option<Result<TxReceipt, RpcError>> {
+        self.state.lock().ok().and_then(|g| g.clone())
+    }
+    fn next_wake_ms(&self) -> Option<f64> {
+        self.due_ms.lock().ok().and_then(|g| *g)
+    }
+}
+
+/// Deterministic pollable `waitFor` seen helper.
+pub struct PollSeenWait {
+    state: Mutex<Option<bool>>,
+    due_ms: Mutex<Option<f64>>,
+}
+
+impl PollSeenWait {
+    pub fn new() -> Self {
+        Self {
+            state: Mutex::new(None),
+            due_ms: Mutex::new(None),
+        }
+    }
+    pub fn as_pending_seen_wait(self: &Arc<Self>) -> Arc<dyn PendingSeenWait> {
+        self.clone()
+    }
+    pub fn resolve(&self, seen: bool) {
+        if let Ok(mut g) = self.state.lock() {
+            *g = Some(seen);
+        }
+    }
+    pub fn set_next_wake_ms(&self, due_ms: Option<f64>) {
+        if let Ok(mut g) = self.due_ms.lock() {
+            *g = due_ms;
+        }
+    }
+}
+
+impl Default for PollSeenWait {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl PendingSeenWait for PollSeenWait {
+    fn poll_seen(&self) -> Option<bool> {
+        self.state.lock().ok().and_then(|g| *g)
+    }
+    fn next_wake_ms(&self) -> Option<f64> {
+        self.due_ms.lock().ok().and_then(|g| *g)
+    }
+}
+
 /// Consumption seam for `TxSeenSignal` (`waitFor(hash, timeoutMs)` → bool,
-/// never rejects). Sync adapters are wired from `crate::tx_seen::TxSeenSignal`.
+/// never rejects). Sync adapters are wired from `crate::tx_seen::TxSeenSignal`
+/// (see `TxSeenSignalSource` in `traders::receipt`).
 pub trait TxSeenSource: Send + Sync {
     fn wait_for(&self, tx_hash: &str, timeout_ms: f64) -> bool;
+
+    /// Optional non-blocking wait register used by the receipt race scheduler.
+    fn begin_wait_for(&self, tx_hash: &str, timeout_ms: f64) -> Option<Arc<dyn PendingSeenWait>> {
+        let _ = (tx_hash, timeout_ms);
+        None
+    }
 }
 
 // ───────────────────────────── DB / storage traits ─────────────────────────────

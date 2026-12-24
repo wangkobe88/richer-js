@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use common::*;
 use richer_engine::r#abstract::live::adapters::{
-    ChainRpc, LiveClock, ManualLiveClock, PureAddressCodec, RecordingLatencySink,
+    ChainRpc, ManualLiveClock, PureAddressCodec, RecordingLatencySink,
     RecordingLiveLogger, RpcError, TxReceipt, TxResponse,
 };
 use richer_engine::traders::fourmeme::{
@@ -19,7 +19,6 @@ use richer_engine::traders::pre_trade_check::AssertArg;
 use richer_engine::traders::uint::{format_units, parse_ether, parse_units, U256};
 use richer_engine::traders::util::{hex_encode_0x, selector_hex};
 use richer_engine::traders::{AmountInput, TradeOptions, TraderDeps};
-use richer_engine::traits::LogLevel;
 use serde_json::json;
 
 const TOK: &str = "0x1111111111111111111111111111111111111111";
@@ -158,8 +157,8 @@ fn fourmeme_buy_normal_path_calldata_and_balance_diff() {
     assert_eq!(res.gas_used.as_deref(), Some("21000"));
     assert_eq!(res.gas_price.as_deref(), Some("0.2"));
     assert_eq!(res.amount_in.as_deref(), Some("0.1"));
-    assert_eq!(res.actual_amount_out.as_deref(), Some("970"));
-    assert_eq!(res.expected_amount.as_deref(), Some("1000"));
+    assert_eq!(res.actual_amount_out.as_deref(), Some("970.0"));
+    assert_eq!(res.expected_amount.as_deref(), Some("1000.0"));
     assert_eq!(res.protocol.as_deref(), Some("FourMeme TokenManager2"));
     assert_eq!(res.method.as_deref(), Some("buyTokenAMAP"));
     assert!(!res.preflight_reject);
@@ -192,14 +191,14 @@ fn fourmeme_buy_normal_path_calldata_and_balance_diff() {
     assert!(msgs.iter().any(|m| m.starts_with("[预成交校验通过] ratio=1.000000 报价到手=1000.00000000（minOutRatio=0.5）")));
     assert!(msgs.iter().any(|m| m == &format!("使用 TokenManager2 合约: {}", V2_PLATFORM_ADDRESS)));
     assert!(msgs.contains(&"执行购买:".to_string()));
-    assert!(msgs.contains(&"   预期获得: 1000 tokens".to_string()));
-    assert!(msgs.contains(&"   最小获得: 800 tokens".to_string()));
+    assert!(msgs.contains(&"   预期获得: 1000.0 tokens".to_string()));
+    assert!(msgs.contains(&"   最小获得: 800.0 tokens".to_string()));
     assert!(msgs.contains(&"   实际需发送: 0.1 BNB".to_string()));
     assert!(msgs.contains(&"交易已发送，哈希: 0xbuy0".to_string()));
     assert!(msgs.contains(&"等待交易确认...".to_string()));
     assert!(msgs.contains(&"✅ 购买成功！".to_string()));
     assert!(msgs.contains(&"   区块号: 123".to_string()));
-    assert!(msgs.contains(&"   实得: 970 tokens".to_string()));
+    assert!(msgs.contains(&"   实得: 970.0 tokens".to_string()));
     // settle re-read not triggered (after > before first read); no sleep
     assert!(h.clock.sleeps().is_empty());
     // latency marks
@@ -284,8 +283,6 @@ fn fourmeme_sell_normal_path_approve_minfunds_and_actual_received() {
     let try_sell_sel = selector_hex("trySell(address,uint256)");
     let allowance_calls = Arc::new(AtomicUsize::new(0));
     let ac = allowance_calls.clone();
-    let balance_calls = Arc::new(AtomicUsize::new(0));
-    let bc = balance_calls.clone();
     let token_bal = parse_units("1000000", 18).unwrap();
     h.rpc.set_call(Box::new(move |_, data| match sel_of(data).as_str() {
         "0x313ce567" => Ok(word_u64(18)),
@@ -335,7 +332,7 @@ fn fourmeme_sell_normal_path_approve_minfunds_and_actual_received() {
         .sell_token(TOK, &AmountInput::wei(parse_units("100", 18).unwrap()), &opts);
     assert!(res.success, "{:?}", res.error);
     assert_eq!(res.transaction_hash.as_deref(), Some("0xsell"));
-    assert_eq!(res.amount_out.as_deref(), Some("100"));
+    assert_eq!(res.amount_out.as_deref(), Some("100.0"));
     assert_eq!(res.actual_received.as_deref(), Some("0.24"));
     assert_eq!(res.gas_price, None); // JS sell result has no gasPrice field
     assert_eq!(res.gas_used.as_deref(), Some("150000"));
@@ -590,7 +587,7 @@ fn fourmeme_queries_pool_info_price_decimals_liquidity() {
     assert_eq!(h.trader.get_token_decimals(TOK), U256::from_u64(18));
     let rpc2 = FakeRpc::new();
     rpc2.set_call(Box::new(|_, _| Err(RpcError::new("no code"))));
-    let mut h2 = harness_with(rpc2, Arc::new(ManualLiveClock::new(0.0)), FakeWalletFactory::new(WALLET, 5));
+    let h2 = harness_with(rpc2, Arc::new(ManualLiveClock::new(0.0)), FakeWalletFactory::new(WALLET, 5));
     assert_eq!(h2.trader.get_token_decimals(TOK), U256::from_u64(18));
     assert!(h2.logger.messages().iter().any(|m| m == "获取代币精度失败，使用默认值 18: no code"));
 
@@ -619,7 +616,7 @@ fn fourmeme_queries_pool_info_price_decimals_liquidity() {
     let liq = h3.trader.check_liquidity(TOK, &AmountInput::num(0.1), true);
     assert_eq!(liq["hasLiquidity"], true);
     assert_eq!(liq["message"], "代币可以通过 FourMeme 平台购买");
-    assert_eq!(liq["estimatedAmountOut"], "100");
+    assert_eq!(liq["estimatedAmountOut"], "100.0");
     // getInfo extended fields
     let gi = h3.trader.get_info();
     assert_eq!(gi["v2PlatformAddress"], V2_PLATFORM_ADDRESS);

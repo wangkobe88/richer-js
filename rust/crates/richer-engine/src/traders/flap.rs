@@ -249,7 +249,7 @@ impl FlapPortalTrader {
         let extra = json!({
             "name": "Flap Portal",
             "type": "flap-portal",
-            "description": "Flap.sh Portal swapExactInput - BSC 内盘直连交易器",
+            "description": "Flap.sh Portal swapExactInput - BSC 内盘直连交易",
             "riskLevel": 3
         });
         let cfg = deep_merge(&extra, config);

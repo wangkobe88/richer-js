@@ -221,7 +221,7 @@ impl PancakeSwapV2Trader {
     /// `buildSellPath(tokenAddress, quoteToken=null)` (pure helper kept).
     pub fn build_sell_path(token_address: &str, quote_token: Option<&str>) -> Vec<String> {
         if let Some(q) = quote_token {
-            if q.to_lowercase() != WBNB_LC {
+            if !q.is_empty() && q.to_lowercase() != WBNB_LC {
                 return vec![
                     token_address.to_string(),
                     q.to_string(),

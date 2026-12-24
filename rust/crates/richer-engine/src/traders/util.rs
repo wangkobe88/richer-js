@@ -183,20 +183,26 @@ pub fn to_checksum_address(addr: &str) -> String {
     out
 }
 
-/// `ethers.getAddress` semantics + error messages (ethers v6.16.0).
+/// `ethers.getAddress` semantics + error messages (ethers v6.16.0): accepts
+/// both `0x`-prefixed and bare 40-hex-char addresses; mixed case is validated
+/// against its EIP-55 checksum, all-lower/all-upper is checksummed.
 pub fn get_address(input: &str) -> Result<String, String> {
-    if !is_hex_address(input) {
+    let body = input
+        .strip_prefix("0x")
+        .or_else(|| input.strip_prefix("0X"))
+        .unwrap_or(input);
+    if body.len() != 40 || !body.chars().all(|c| c.is_ascii_hexdigit()) {
         return Err(format!(
             "invalid address (argument=\"address\", value=\"{}\", code=INVALID_ARGUMENT, version=6.16.0)",
             input
         ));
     }
-    let body = input.get(2..).unwrap_or("");
     let has_lower = body.chars().any(|c| c.is_ascii_lowercase());
     let has_upper = body.chars().any(|c| c.is_ascii_uppercase());
-    let checksummed = to_checksum_address(input);
+    let checksummed = to_checksum_address(body);
     if has_lower && has_upper {
-        if checksummed == input {
+        let expected = checksummed.strip_prefix("0x").unwrap_or(&checksummed);
+        if expected == body {
             Ok(checksummed)
         } else {
             Err(format!(
@@ -240,10 +246,7 @@ pub fn validate_private_key_hex(pk: &str) -> Result<(), String> {
     })?;
     let order = U256::from_hex_str(n).map_err(|_| "invalid secp256k1 order".to_string())?;
     if v.is_zero() || v >= order {
-        return Err(
-            "invalid private key (argument=\"privateKey\", value=\"[REDACTED]\", code=INVALID_ARGUMENT, version=6.16.0)"
-                .to_string(),
-        );
+        return Err("Expected valid bigint: 0 < bigint < curve.n".to_string());
     }
     Ok(())
 }

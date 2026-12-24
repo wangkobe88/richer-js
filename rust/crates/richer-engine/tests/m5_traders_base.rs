@@ -3,24 +3,24 @@
 #[path = "m5_traders_common/mod.rs"]
 mod common;
 
-use std::sync::Arc;
+use std::collections::HashSet;
+use std::sync::{Arc, Barrier, Condvar, Mutex};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use common::*;
 use richer_engine::r#abstract::live::adapters::{
-    ChainRpc, FeeData, LiveClock, ManualLiveClock, NoopLatencySink, PendingNonce,
+    ChainRpc, FeeData, LegacyTx, LiveClock, ManualLiveClock, PendingNonce, PendingTxWait,
     PureAddressCodec, RecordingLatencySink, RecordingLiveLogger, RpcError, TxReceipt, TxResponse,
-    WalletFactory,
+    TxSeenSource, Wallet,
 };
-use richer_engine::traders::approve::{await_approve_receipt, PreApproveTracker};
-use richer_engine::traders::base::{BaseTrader, PreApproveOptions, ProbeNonceResult, TraderDeps};
+use richer_engine::traders::approve::PreApproveTracker;
+use richer_engine::traders::base::{BaseTrader, PreApproveOptions, TraderDeps};
 use richer_engine::traders::fast_nonce::{FastLegacyNonceManager, SendTxRequest};
-use richer_engine::traders::pre_trade_check::{assert_min_out, AssertArg, QuoteOutRaw};
 use richer_engine::traders::receipt::{
     await_receipt, receipt_fast_poll, receipt_via_wss_seen, ReceiptRuntime, ReceiptTunables,
     WssReceiptOutcome,
 };
-use richer_engine::traders::uint::{parse_ether, parse_units, U256};
+use richer_engine::traders::uint::U256;
 use richer_engine::traits::LogLevel;
 use serde_json::json;
 
@@ -109,12 +109,11 @@ fn fast_nonce_delta_captured_synchronously_and_pending_failure_clears() {
     wallet.push_pending(deferred.clone());
     let mgr = FastLegacyNonceManager::new(wallet.clone(), rpc.clone(), clock.clone(), 56.0).unwrap();
 
-    // JS concurrency shape: getNonce captures delta synchronously, then increment
-    let (d0, t0) = mgr.get_nonce_pending_start();
-    mgr.increment();
-    let (d1, t1) = mgr.get_nonce_pending_start();
-    mgr.increment();
-    let (d2, t2) = mgr.get_nonce_pending_start();
+    // Atomic capture+increment (JS getNonce('pending') + increment pair):
+    // each allocation gets the next delta inside one mutex critical section.
+    let (d0, t0) = mgr.allocate_pending_start();
+    let (d1, t1) = mgr.allocate_pending_start();
+    let (d2, t2) = mgr.allocate_pending_start();
     assert_eq!((d0, d1, d2), (0, 1, 2));
     assert!(Arc::ptr_eq(&t0, &t1) && Arc::ptr_eq(&t1, &t2));
     assert_eq!(wallet.pending_calls(), 1);
@@ -127,12 +126,14 @@ fn fast_nonce_delta_captured_synchronously_and_pending_failure_clears() {
     mgr.reset();
     let failing = DeferredNonce::new();
     wallet.push_pending(failing.clone());
-    let (d, t) = mgr.get_nonce_pending_start();
+    let (d, t) = mgr.allocate_pending_start();
     failing.resolve(Err("nonce rpc down".into()));
     assert_eq!(mgr.resolve_pending(d, &t).err().unwrap(), "nonce rpc down");
     assert_eq!(wallet.pending_calls(), 2);
     *wallet.default_pending.lock().unwrap() = 9;
-    assert_eq!(mgr.get_nonce_pending().unwrap(), 9);
+    // JS quirk: delta was already incremented before the rejected await, so
+    // cache refetch keeps delta=1 → 9+1=10.
+    assert_eq!(mgr.get_nonce_pending().unwrap(), 10);
     assert_eq!(wallet.pending_calls(), 3); // cache was cleared → re-fetch
 
     // prefetch idempotent, then get_nonce joins same promise
@@ -164,7 +165,7 @@ fn base_wallet_nonce_guard_and_recovery() {
     let logs = base.deps.logger.clone();
     let rec = logs; // Arc<dyn ThreeArgLogger>; we can't downcast; use separate recording logger below
     let _ = rec;
-    assert_eq!(base.get_native_balance().unwrap(), "1");
+    assert_eq!(base.get_native_balance().unwrap(), "1.0");
     // shareSignerFrom uninitialized source
     let mut other = make_base(FakeRpc::new(), clock.clone(), FakeWalletFactory::new("0x2222222222222222222222222222222222222222", 9));
     assert_eq!(
@@ -306,7 +307,7 @@ fn base_nonce_guard_already_known_and_probe_paths() {
 fn keccak256_bytes(b: &[u8]) -> [u8; 32] {
     richer_engine::traders::util::keccak256(b)
 }
-use richer_engine::traders::util::{hex_encode_lower, keccak256};
+use richer_engine::traders::util::hex_encode_lower;
 
 #[test]
 fn base_decimals_guard_cache_and_errors() {
@@ -448,6 +449,7 @@ fn base_preapprove_max_gas_and_receipt_polling() {
     let tok = "0x1111111111111111111111111111111111111111";
     let spender = "0x2222222222222222222222222222222222222222";
     base.start_pre_approve(tok, spender, &PreApproveOptions::default()).unwrap();
+    base.join_pre_approve_if_in_flight(tok, spender);
     assert_eq!(rpc.count_calls_kind(|c| matches!(c, RpcCall::Broadcast(_))), 0);
 
     // allowance 0 → sends approve MaxUint256; poll receipt gets hit 2nd time ~150ms
@@ -484,6 +486,7 @@ fn base_preapprove_max_gas_and_receipt_polling() {
     let mut base2 = BaseTrader::new(&json!({}), deps2, "FourMemeDirectTrader", None);
     base2.set_wallet(&format!("0x{}", "11".repeat(32))).unwrap();
     base2.start_pre_approve(tok, spender, &PreApproveOptions { max_gas_price: Some(10.0), gas_limit: None }).unwrap();
+    base2.join_pre_approve_if_in_flight(tok, spender);
     let msgs = logger2.messages();
     assert!(msgs.iter().any(|m| m == "预授权（MaxUint256 一次授权，买入后后台）: 0x11111111… → 0x22222222…"), "{:?}", msgs);
     assert!(msgs.iter().any(|m| m == "✅ 预授权完成 | 0x11111111… | 耗时 150ms"), "{:?}", msgs);
@@ -520,6 +523,7 @@ fn base_preapprove_max_gas_and_receipt_polling() {
     let mut base3 = BaseTrader::new(&json!({}), deps3, "FourMemeDirectTrader", None);
     base3.set_wallet(&format!("0x{}", "11".repeat(32))).unwrap();
     base3.start_pre_approve(tok, spender, &PreApproveOptions::default()).unwrap();
+    base3.join_pre_approve_if_in_flight(tok, spender);
     let msgs3 = logger3.messages();
     assert!(msgs3.iter().any(|m| m == "⚠️ 预授权失败（不影响持仓，卖出时走同步补授权）| 0x11111111… 预授权链上执行失败(reverted): 0xapp3"), "{:?}", msgs3);
     assert!(!base3.approve_tracker.is_in_flight(tok, spender));
@@ -766,7 +770,15 @@ fn receipt_wss_seen_fast_path_and_div_002_fallback() {
     }));
     rpc3.set_wait(Box::new(|h, _, _| Ok(receipt_ok(h, 77, 21000, 1))));
     rpc3.set_broadcast(Box::new(|_| Ok(TxResponse { hash: "0xw2".into() })));
-    let seen3 = FakeTxSeen::new(true);
+    let seen_handle = Arc::new(richer_engine::r#abstract::live::adapters::PollSeenWait::new());
+    seen_handle.resolve(true);
+    let seen3 = FakeTxSeen::with_handle(true, seen_handle);
+    let due = clock3.now_ms() + 30.0;
+    rpc3.set_wait_handle(Some(GatedTxWait::new(
+        clock3.clone(),
+        due,
+        Ok(receipt_ok("0xw2", 77, 21000, 1)),
+    )));
     let reset_count = Arc::new(AtomicUsize::new(0));
     let rc2 = reset_count.clone();
     let on_reset = move || { rc2.fetch_add(1, Ordering::SeqCst); };
@@ -786,10 +798,15 @@ fn receipt_wss_seen_fast_path_and_div_002_fallback() {
     assert_eq!(r.hash, "0xw2");
     assert_eq!(r.block_number, 77);
     assert_eq!(reset_count.load(Ordering::SeqCst), 0);
-    assert_eq!(receipt_calls.load(Ordering::SeqCst), 1); // WSS path errored → straight fallback wait
-    assert_eq!(rpc3.count_calls_kind(|c| matches!(c, RpcCall::Wait(_, _, _))), 1);
+    // Wait arm won at +30ms; WSS errored once and fastPoll also ran its t=0
+    // probe (DIV-002 keeps fastPath in the race).
+    assert_eq!(receipt_calls.load(Ordering::SeqCst), 2);
     assert_eq!(rpc3.count_calls_kind(|c| matches!(c, RpcCall::Broadcast(_))), 0);
-    assert!(emitted3.iter().any(|(lvl, m)| *lvl == LogLevel::Warn && m == "⚡ WSS 快速回执轮询异常，回落 waitForTransaction: rpc timeout on receipt"), "{:?}", emitted3);
+    let warn_count = emitted3
+        .iter()
+        .filter(|(lvl, m)| *lvl == LogLevel::Warn && m == "⚡ WSS 快速回执轮询异常，回落 waitForTransaction: rpc timeout on receipt")
+        .count();
+    assert_eq!(warn_count, 1);
 
     // WSS seen, receipts null until window expires → let waitForTransaction win
     let rpc4 = FakeRpc::new();
@@ -824,7 +841,7 @@ fn receipt_wss_seen_fast_path_and_div_002_fallback() {
 fn base_misc_parity_methods() {
     let rpc = FakeRpc::new();
     let clock = Arc::new(ManualLiveClock::new(1000.0));
-    let mut base = make_base(rpc.clone(), clock, FakeWalletFactory::new("0x1111111111111111111111111111111111111111", 5));
+    let base = make_base(rpc.clone(), clock, FakeWalletFactory::new("0x1111111111111111111111111111111111111111", 5));
     // no wallet
     assert_eq!(base.get_native_balance().unwrap_err(), "Wallet not set. Please call setWallet() first.");
     // calculateRecommendedAmount (float math + clamp)
@@ -847,4 +864,569 @@ fn base_misc_parity_methods() {
     assert_eq!(info["walletAddress"], serde_json::Value::Null);
     assert_eq!(info["isConnected"], true);
     assert_eq!(base.get_version(), "1.0.0");
+}
+
+
+struct ConcurrentNonceWallet {
+    base: u64,
+    signed_nonces: Mutex<Vec<u64>>,
+    pending_starts: AtomicUsize,
+}
+impl Wallet for ConcurrentNonceWallet {
+    fn address(&self) -> String {
+        "0x1111111111111111111111111111111111111111".to_string()
+    }
+    fn private_key(&self) -> Option<String> {
+        Some(format!("0x{}", "11".repeat(32)))
+    }
+    fn get_nonce(&self, _block_tag: &str) -> Result<u64, String> {
+        Ok(self.base)
+    }
+    fn begin_pending_nonce(&self) -> Arc<dyn PendingNonce> {
+        self.pending_starts.fetch_add(1, Ordering::SeqCst);
+        richer_engine::r#abstract::live::adapters::ready_pending_nonce(Ok(self.base))
+    }
+    fn sign_legacy_tx(&self, tx: &LegacyTx) -> Result<Vec<u8>, String> {
+        self.signed_nonces.lock().unwrap().push(tx.nonce);
+        Ok(format!("0x{:x}", tx.nonce).into_bytes())
+    }
+}
+
+#[test]
+fn fast_nonce_concurrent_send_allocates_unique_monotonic_sequence() {
+    let rpc = FakeRpc::new();
+    let clock = Arc::new(ManualLiveClock::new(1000.0));
+    let wallet = Arc::new(ConcurrentNonceWallet {
+        base: 7,
+        signed_nonces: Mutex::new(Vec::new()),
+        pending_starts: AtomicUsize::new(0),
+    });
+    let mgr = Arc::new(
+        FastLegacyNonceManager::new(wallet.clone(), rpc.clone(), clock, 56.0).unwrap(),
+    );
+    let threads = 8usize;
+    let iters = 500usize;
+    // Align all workers at each iteration to maximize contention on allocation.
+    let barrier = Arc::new(Barrier::new(threads));
+    let mut handles = Vec::new();
+    for _ in 0..threads {
+        let mgr = mgr.clone();
+        let barrier = barrier.clone();
+        handles.push(std::thread::spawn(move || {
+            let tx = SendTxRequest {
+                to: Some("0x2222222222222222222222222222222222222222".into()),
+                value: Some(U256::ZERO),
+                data: None,
+                gas_limit: Some(U256::from_u64(300_000)),
+                gas_price: Some(U256::from_u64(50_000_000)),
+            };
+            for _ in 0..iters {
+                barrier.wait();
+                let r = mgr.send_transaction(&tx);
+                assert!(r.is_ok(), "send failed: {:?}", r.err());
+            }
+        }));
+    }
+    for h in handles {
+        h.join().unwrap();
+    }
+    let mut nonces = wallet.signed_nonces.lock().unwrap().clone();
+    assert_eq!(nonces.len(), threads * iters);
+    let unique: HashSet<u64> = nonces.iter().copied().collect();
+    assert_eq!(unique.len(), threads * iters, "duplicate nonces allocated");
+    nonces.sort_unstable();
+    let expected: Vec<u64> = (7..(7 + (threads * iters) as u64)).collect();
+    assert_eq!(nonces, expected);
+    assert_eq!(wallet.pending_starts.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn fast_nonce_prefetch_failure_retries_fresh_base_on_send() {
+    let rpc = FakeRpc::new();
+    let clock = Arc::new(ManualLiveClock::new(1000.0));
+    let wallet = FakeWallet::new("0x1111111111111111111111111111111111111111", "pk", 9);
+    let failing = DeferredNonce::new();
+    wallet.push_pending(failing.clone());
+    let mgr = FastLegacyNonceManager::new(wallet.clone(), rpc, clock, 56.0).unwrap();
+    mgr.prefetch_pending_nonce();
+    mgr.prefetch_pending_nonce(); // idempotent
+    failing.resolve(Err("prefetch rpc down".into()));
+    // Next send observes the failed prefetched base, clears it and retries
+    // with a fresh pending nonce (JS .catch cleanup semantics) instead of
+    // failing after consuming a delta.
+    let tx = SendTxRequest {
+        to: Some("0x2222222222222222222222222222222222222222".into()),
+        value: Some(U256::ZERO),
+        data: None,
+        gas_limit: Some(U256::from_u64(300_000)),
+        gas_price: Some(U256::from_u64(50_000_000)),
+    };
+    assert!(mgr.send_transaction(&tx).is_ok());
+    let nonces: Vec<u64> = wallet.signed.lock().unwrap().iter().map(|t| t.nonce).collect();
+    assert_eq!(nonces, vec![9]);
+    // Next send continues from base+1.
+    assert!(mgr.send_transaction(&tx).is_ok());
+    let nonces: Vec<u64> = wallet.signed.lock().unwrap().iter().map(|t| t.nonce).collect();
+    assert_eq!(nonces, vec![9, 10]);
+
+    // Direct getNonce('pending') after a failed prefetch also clears + retries.
+    let wallet2 = FakeWallet::new("0x1111111111111111111111111111111111111111", "pk", 11);
+    let failing2 = DeferredNonce::new();
+    wallet2.push_pending(failing2.clone());
+    let mgr2 = FastLegacyNonceManager::new(wallet2.clone(), FakeRpc::new(), Arc::new(ManualLiveClock::new(0.0)), 56.0).unwrap();
+    mgr2.prefetch_pending_nonce();
+    failing2.resolve(Err("down".into()));
+    assert_eq!(mgr2.get_nonce_pending().unwrap(), 11);
+    assert_eq!(wallet2.pending_calls(), 2);
+}
+
+#[test]
+fn receipt_race_short_timeout_is_exact_budget() {
+    let rpc = FakeRpc::new();
+    let clock = Arc::new(ManualLiveClock::new(0.0));
+    rpc.set_receipt(Box::new(|_| Ok(None)));
+    // waitForTransaction scheduled far beyond the overall timeout.
+    rpc.set_wait_handle(Some(GatedTxWait::new(
+        clock.clone(),
+        500.0,
+        Ok(receipt_ok("0xt", 1, 21000, 1)),
+    )));
+    let reset_count = Arc::new(AtomicUsize::new(0));
+    let rc = reset_count.clone();
+    let on_reset = move || {
+        rc.fetch_add(1, Ordering::SeqCst);
+    };
+    let mut emitted = Vec::new();
+    let err = {
+        let mut emit = rt_emit(&mut emitted);
+        let mut rt = ReceiptRuntime {
+            provider: rpc.as_ref(),
+            tx_seen: None,
+            clock: clock.as_ref(),
+            tunables: ReceiptTunables {
+                tx_wait_timeout_ms: 100.0,
+                fast_receipt_poll_ms: 120.0,
+                fast_receipt_poll_max_ms: 10_000.0,
+                ..Default::default()
+            },
+            on_reset: &on_reset,
+            emit: &mut emit,
+        };
+        await_receipt(&mut rt, "0xt", "买入").unwrap_err()
+    };
+    assert_eq!(
+        err,
+        "买入确认超时(0.1s)，txHash=0xt —— 请人工核查链上终态（已停止等待，未重发防双买）"
+    );
+    assert_eq!(clock.now_ms(), 100.0, "race must end exactly at timeout budget");
+    assert_eq!(reset_count.load(Ordering::SeqCst), 1);
+    assert_eq!(clock.sleeps(), vec![100.0]);
+    // fastPoll first probe happened at t0 (before timeout), then waited.
+    assert_eq!(
+        rpc.count_calls_kind(|c| matches!(c, RpcCall::GetReceipt(h) if h == "0xt")),
+        2 // t=0 fast probe + timeout recheck
+    );
+    let _ = emitted;
+}
+
+struct RaceOrderLog {
+    clock: Arc<ManualLiveClock>,
+    events: Mutex<Vec<String>>,
+}
+impl RaceOrderLog {
+    fn push(&self, name: &str) {
+        self.events
+            .lock()
+            .unwrap()
+            .push(format!("{}@{}", name, self.clock.now_ms()));
+    }
+}
+
+struct RecordingTxWait {
+    clock: Arc<ManualLiveClock>,
+    due_ms: f64,
+    result: Result<TxReceipt, RpcError>,
+    log: Arc<RaceOrderLog>,
+}
+impl PendingTxWait for RecordingTxWait {
+    fn poll_wait(&self) -> Option<Result<TxReceipt, RpcError>> {
+        self.log.push("wait_poll");
+        if self.clock.now_ms() >= self.due_ms {
+            Some(self.result.clone())
+        } else {
+            None
+        }
+    }
+    fn next_wake_ms(&self) -> Option<f64> {
+        Some(self.due_ms)
+    }
+}
+
+struct RecordingSeenWait {
+    clock: Arc<ManualLiveClock>,
+    due_ms: f64,
+    log: Arc<RaceOrderLog>,
+    polls: AtomicUsize,
+}
+impl richer_engine::r#abstract::live::adapters::PendingSeenWait for RecordingSeenWait {
+    fn poll_seen(&self) -> Option<bool> {
+        self.log.push("seen_poll");
+        self.polls.fetch_add(1, Ordering::SeqCst);
+        if self.clock.now_ms() >= self.due_ms {
+            Some(true)
+        } else {
+            None
+        }
+    }
+    fn next_wake_ms(&self) -> Option<f64> {
+        Some(self.due_ms)
+    }
+}
+
+#[test]
+fn receipt_race_starts_all_arms_at_t0_and_interleaves_without_blocking() {
+    let clock = Arc::new(ManualLiveClock::new(0.0));
+    let log = Arc::new(RaceOrderLog {
+        clock: clock.clone(),
+        events: Mutex::new(Vec::new()),
+    });
+    // Provider: waitForTransaction due at 60ms; receipt polled via fastPoll.
+    struct OrderRpc {
+        log: Arc<RaceOrderLog>,
+        wait_handle: Mutex<Option<Arc<dyn PendingTxWait>>>,
+        receipt_calls: AtomicUsize,
+    }
+    impl ChainRpc for OrderRpc {
+        fn get_chain_id(&self) -> Result<U256, RpcError> { Ok(U256::from_u64(56)) }
+        fn get_balance(&self, _: &str) -> Result<U256, RpcError> { Ok(U256::ZERO) }
+        fn get_code(&self, _: &str) -> Result<String, RpcError> { Ok("0x".into()) }
+        fn call(&self, _: &str, _: &[u8], _: Option<&str>) -> Result<Vec<u8>, RpcError> { Ok(vec![]) }
+        fn get_fee_data(&self) -> Result<FeeData, RpcError> { Ok(FeeData::default()) }
+        fn estimate_gas(&self, _: &richer_engine::r#abstract::live::adapters::TxRequest) -> Result<U256, RpcError> { Ok(U256::from_u64(1)) }
+        fn get_transaction_count(&self, _: &str, _: &str) -> Result<u64, RpcError> { Ok(0) }
+        fn broadcast_raw_transaction(&self, _: &[u8]) -> Result<TxResponse, RpcError> { Ok(TxResponse { hash: "0x".into() }) }
+        fn get_transaction(&self, _: &str) -> Result<Option<TxResponse>, RpcError> { Ok(None) }
+        fn get_transaction_receipt(&self, _: &str) -> Result<Option<TxReceipt>, RpcError> {
+            let n = self.receipt_calls.fetch_add(1, Ordering::SeqCst);
+            self.log.push("fast_poll");
+            if n >= 5 {
+                Ok(Some(receipt_ok("0xrace", 2, 21000, 1)))
+            } else {
+                Ok(None)
+            }
+        }
+        fn wait_for_transaction(&self, _: &str, _: u64, _: f64) -> Result<TxReceipt, RpcError> {
+            Err(RpcError::timeout("blocking should not be used"))
+        }
+        fn get_block_number(&self) -> Result<u64, RpcError> { Ok(1) }
+        fn begin_wait_for_transaction(&self, _: &str, _: u64, _: f64) -> Option<Arc<dyn PendingTxWait>> {
+            self.log.push("begin_wait_tx");
+            self.wait_handle.lock().unwrap().clone()
+        }
+    }
+    struct OrderSeen {
+        log: Arc<RaceOrderLog>,
+        handle: Arc<RecordingSeenWait>,
+    }
+    impl TxSeenSource for OrderSeen {
+        fn wait_for(&self, _: &str, _: f64) -> bool {
+            panic!("blocking wait_for must not be called in race mode")
+        }
+        fn begin_wait_for(&self, _: &str, _: f64) -> Option<Arc<dyn richer_engine::r#abstract::live::adapters::PendingSeenWait>> {
+            self.log.push("begin_seen");
+            Some(self.handle.clone())
+        }
+    }
+    let seen_handle = Arc::new(RecordingSeenWait {
+        clock: clock.clone(),
+        due_ms: 0.0,
+        log: log.clone(),
+        polls: AtomicUsize::new(0),
+    });
+    let seen_src = OrderSeen {
+        log: log.clone(),
+        handle: seen_handle.clone(),
+    };
+    let wait_handle = Arc::new(RecordingTxWait {
+        clock: clock.clone(),
+        due_ms: 60.0,
+        result: Ok(receipt_ok("0xrace", 55, 21000, 1)),
+        log: log.clone(),
+    });
+    let rpc = OrderRpc {
+        log: log.clone(),
+        wait_handle: Mutex::new(Some(wait_handle)),
+        receipt_calls: AtomicUsize::new(0),
+    };
+    let on_reset = || {};
+    let mut emitted = Vec::new();
+    let r = {
+        let mut emit = rt_emit(&mut emitted);
+        let mut rt = ReceiptRuntime {
+            provider: &rpc,
+            tx_seen: Some(&seen_src),
+            clock: clock.as_ref(),
+            tunables: ReceiptTunables {
+                tx_wait_timeout_ms: 1000.0,
+                fast_receipt_poll_ms: 120.0,
+                fast_receipt_poll_max_ms: 10_000.0,
+                seen_receipt_poll_ms: 50.0,
+                seen_receipt_poll_max_ms: 5000.0,
+                ..Default::default()
+            },
+            on_reset: &on_reset,
+            emit: &mut emit,
+        };
+        await_receipt(&mut rt, "0xrace", "买入").unwrap()
+    };
+    assert_eq!(r.block_number, 55);
+    assert_eq!(clock.now_ms(), 60.0);
+    let events = log.events.lock().unwrap().clone();
+    // All three arms initialized/polled at t0 before virtual time advances.
+    for pair in [
+        ("begin_wait_tx", 0.0),
+        ("begin_seen", 0.0),
+        ("fast_poll", 0.0),
+        ("wait_poll", 0.0),
+        ("seen_poll", 0.0),
+    ] {
+        assert!(
+            events.iter().any(|e| e == &format!("{}@{}", pair.0, pair.1 as u64)),
+            "missing {} at t0 in {:?}",
+            pair.0,
+            events
+        );
+    }
+    // Fast poll slept to 120 only after wait due at 60 finished the race.
+    assert!(clock.now_ms() <= 120.0);
+    assert!(events.iter().filter(|e| *e == "fast_poll@0").count() >= 1);
+}
+
+
+#[test]
+fn preapprove_is_nonblocking_and_sell_join_waits_same_job() {
+    let rpc = FakeRpc::new();
+    rpc.set_call(Box::new(|_, data| {
+        if sel_of(data) == "0xdd62ed3e" {
+            Ok(word_u64(0))
+        } else {
+            Ok(vec![])
+        }
+    }));
+    let entered = Arc::new((Mutex::new(false), Condvar::new()));
+    let release = Arc::new((Mutex::new(false), Condvar::new()));
+    let entered_c = entered.clone();
+    let release_c = release.clone();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let calls_c = calls.clone();
+    rpc.set_broadcast(Box::new(|_| Ok(TxResponse { hash: "0xpre".into() })));
+    rpc.set_receipt(Box::new(move |h| {
+        let n = calls_c.fetch_add(1, Ordering::SeqCst);
+        if n == 0 {
+            let (m, cv) = &*entered_c;
+            {
+                let mut g = m.lock().unwrap();
+                *g = true;
+                cv.notify_all();
+            }
+            let (rm, rcv) = &*release_c;
+            let mut rg = rm.lock().unwrap();
+            while !*rg {
+                rg = rcv.wait(rg).unwrap();
+            }
+        }
+        Ok(Some(receipt_ok(h, 7, 50_000, 1_000_000)))
+    }));
+    let clock = Arc::new(ManualLiveClock::new(100.0));
+    let logger = Arc::new(RecordingLiveLogger::new());
+    let deps = TraderDeps::new(
+        rpc.clone() as Arc<dyn ChainRpc>,
+        clock.clone(),
+        logger.clone(),
+        Arc::new(RecordingLatencySink::new()),
+        Arc::new(PureAddressCodec),
+        FakeWalletFactory::new("0x1111111111111111111111111111111111111111", 5),
+    );
+    let mut base = BaseTrader::new(&json!({}), deps, "FourMemeDirectTrader", None);
+    base.set_wallet(&format!("0x{}", "11".repeat(32))).unwrap();
+    let tok = "0x3333333333333333333333333333333333333333";
+    let spender = "0x4444444444444444444444444444444444444444";
+    // Returns immediately while approve receipt is still pending in background.
+    base.start_pre_approve(tok, spender, &PreApproveOptions::default()).unwrap();
+    {
+        let (m, cv) = &*entered;
+        let mut g = m.lock().unwrap();
+        while !*g {
+            g = cv.wait(g).unwrap();
+        }
+    }
+    assert!(base.approve_tracker.is_in_flight(tok, spender));
+    assert_eq!(rpc.count_calls_kind(|c| matches!(c, RpcCall::Broadcast(_))), 1);
+    // Same key joins the in-flight promise instead of sending a second approve.
+    base.start_pre_approve(tok, spender, &PreApproveOptions::default()).unwrap();
+    assert_eq!(rpc.count_calls_kind(|c| matches!(c, RpcCall::Broadcast(_))), 1);
+    // Release receipt; sell-path join waits for completion and clears the map.
+    {
+        let (m, cv) = &*release;
+        let mut g = m.lock().unwrap();
+        *g = true;
+        cv.notify_all();
+    }
+    assert!(base.join_pre_approve_if_in_flight(tok, spender));
+    assert!(!base.approve_tracker.is_in_flight(tok, spender));
+    let msgs = logger.messages();
+    assert!(
+        msgs.iter().any(|m| m.starts_with("✅ 预授权完成 | 0x33333333… | 耗时 ")),
+        "{:?}",
+        msgs
+    );
+}
+
+
+struct ImmediateTimeoutDriver;
+impl richer_engine::tx_seen::TimeoutDriver for ImmediateTimeoutDriver {
+    fn set_timeout(&self, _delay_ms: f64, callback: Box<dyn FnOnce() + Send>) -> u64 {
+        callback();
+        1
+    }
+    fn clear_timeout(&self, _handle: u64) {}
+}
+
+#[test]
+fn tx_seen_signal_bridge_pollable_and_blocking_timeout() {
+    use richer_engine::r#abstract::live::adapters::TxSeenSource;
+    use richer_engine::traders::receipt::TxSeenSignalSource;
+    use richer_engine::tx_seen::{ManualTimeoutDriver, TxSeenSignal};
+
+    // Pollable bridge: begin → pending → notify (case-insensitive) → seen=true.
+    let signal = TxSeenSignal::new();
+    let driver = Arc::new(ManualTimeoutDriver::new());
+    let source = TxSeenSignalSource::new(signal.clone(), driver.clone());
+    let handle = source.begin_wait_for("0xAbC", 500.0).unwrap();
+    assert_eq!(handle.poll_seen(), None);
+    assert_eq!(signal.pending_count(), 1);
+    assert_eq!(signal.notify("0xabc"), 1);
+    assert_eq!(handle.poll_seen(), Some(true));
+    assert_eq!(signal.pending_count(), 0);
+    assert_eq!(driver.pending_timers(), 0);
+
+    // Pollable bridge timeout branch via injected TimeoutDriver.
+    let signal2 = TxSeenSignal::new();
+    let driver2 = Arc::new(ManualTimeoutDriver::new());
+    let source2 = TxSeenSignalSource::new(signal2.clone(), driver2.clone());
+    let handle2 = source2.begin_wait_for("0xtimeout", 100.0).unwrap();
+    assert_eq!(handle2.poll_seen(), None);
+    assert_eq!(driver2.pending_timers(), 1);
+    driver2.fire_due(100.0);
+    assert_eq!(handle2.poll_seen(), Some(false));
+    assert_eq!(signal2.pending_count(), 0);
+    assert_eq!(driver2.pending_timers(), 0);
+
+    // Blocking bridge with immediate timeout driver resolves false (never rejects).
+    let signal3 = TxSeenSignal::new();
+    let source3 = TxSeenSignalSource::new(signal3, Arc::new(ImmediateTimeoutDriver));
+    assert!(!source3.wait_for("0xnone", 10.0));
+}
+
+
+struct AdvancingSeenTimeout {
+    clock: Arc<ManualLiveClock>,
+    advance_ms: f64,
+}
+impl TxSeenSource for AdvancingSeenTimeout {
+    fn wait_for(&self, _: &str, _: f64) -> bool {
+        self.clock.advance(self.advance_ms);
+        false
+    }
+}
+
+#[test]
+fn receipt_legacy_fallback_timeout_does_not_sum_arm_budgets() {
+    // Regression for QA B4 probe: timeoutMs=100 with blocking legacy adapters;
+    // WSS wait consumed 100ms, fastPoll remains capped by the same deadline
+    // (no extra 120ms), waitForTransaction gets the remaining 0ms budget.
+    let rpc = FakeRpc::new();
+    rpc.set_receipt(Box::new(|_| Ok(None)));
+    rpc.set_wait(Box::new(|_, _, _| Err(RpcError::timeout("timeout"))));
+    let clock = Arc::new(ManualLiveClock::new(0.0));
+    let seen = AdvancingSeenTimeout {
+        clock: clock.clone(),
+        advance_ms: 100.0,
+    };
+    let reset_count = Arc::new(AtomicUsize::new(0));
+    let rc = reset_count.clone();
+    let on_reset = move || {
+        rc.fetch_add(1, Ordering::SeqCst);
+    };
+    let mut emitted = Vec::new();
+    let err = {
+        let mut emit = rt_emit(&mut emitted);
+        let mut rt = ReceiptRuntime {
+            provider: rpc.as_ref(),
+            tx_seen: Some(&seen),
+            clock: clock.as_ref(),
+            tunables: ReceiptTunables {
+                tx_wait_timeout_ms: 100.0,
+                fast_receipt_poll_ms: 120.0,
+                fast_receipt_poll_max_ms: 10_000.0,
+                ..Default::default()
+            },
+            on_reset: &on_reset,
+            emit: &mut emit,
+        };
+        await_receipt(&mut rt, "0xt", "买入").unwrap_err()
+    };
+    assert_eq!(
+        err,
+        "买入确认超时(0.1s)，txHash=0xt —— 请人工核查链上终态（已停止等待，未重发防双买）"
+    );
+    assert_eq!(clock.now_ms(), 100.0);
+    assert_eq!(clock.sleeps(), Vec::<f64>::new());
+    assert_eq!(reset_count.load(Ordering::SeqCst), 1);
+    assert_eq!(
+        rpc.calls()
+            .iter()
+            .filter(|c| matches!(c, RpcCall::Wait(_, _, 0.0)))
+            .count(),
+        1,
+        "waitForTransaction receives remaining budget 0"
+    );
+
+    // WSS blocking wait that consumes more than the budget cannot extend the
+    // total wait with extra fastPoll sleeps either (fake clock advance is the
+    // only elapsed time).
+    let rpc2 = FakeRpc::new();
+    rpc2.set_receipt(Box::new(|_| Ok(None)));
+    rpc2.set_wait(Box::new(|_, _, _| Err(RpcError::timeout("timeout"))));
+    let clock2 = Arc::new(ManualLiveClock::new(0.0));
+    let seen2 = AdvancingSeenTimeout {
+        clock: clock2.clone(),
+        advance_ms: 250.0,
+    };
+    let reset2 = Arc::new(AtomicUsize::new(0));
+    let rc2 = reset2.clone();
+    let on_reset2 = move || {
+        rc2.fetch_add(1, Ordering::SeqCst);
+    };
+    let mut emitted2 = Vec::new();
+    {
+        let mut emit2 = rt_emit(&mut emitted2);
+        let mut rt2 = ReceiptRuntime {
+            provider: rpc2.as_ref(),
+            tx_seen: Some(&seen2),
+            clock: clock2.as_ref(),
+            tunables: ReceiptTunables {
+                tx_wait_timeout_ms: 100.0,
+                fast_receipt_poll_ms: 120.0,
+                fast_receipt_poll_max_ms: 10_000.0,
+                ..Default::default()
+            },
+            on_reset: &on_reset2,
+            emit: &mut emit2,
+        };
+        assert!(await_receipt(&mut rt2, "0xt2", "买入").is_err());
+    }
+    assert_eq!(clock2.now_ms(), 250.0);
+    assert!(clock2.sleeps().is_empty());
+    assert_eq!(reset2.load(Ordering::SeqCst), 1);
 }

@@ -16,6 +16,7 @@ impl<T: TokenDiscoveryStore + EventStore> TelegramDb for T {}
 
 pub type NarrativeProvider = Arc<dyn Fn(&str) -> Option<Value> + Send + Sync>;
 
+#[derive(Clone)]
 pub struct TelegramNotifier {
     pub bot_token: Option<String>,
     pub channel_id: Option<String>,
@@ -29,6 +30,10 @@ pub struct TelegramNotifier {
     pub http: Arc<dyn TelegramHttp>,
     pub clock: Arc<dyn LiveClock>,
     pub console: Arc<dyn ConsoleSink>,
+    /// Local UTC offset in minutes used by `format_date` (JS `Date` local
+    /// fields). Injected by the host (e.g. `+480` for Asia/Shanghai); the
+    /// pure slice never reads the OS timezone or wall clock.
+    pub timezone_offset_minutes: i32,
 }
 
 fn config_str(config: &Value, key: &str) -> Option<String> {
@@ -70,6 +75,12 @@ impl TelegramNotifier {
         let gmgn_base_url = "https://gmgn.ai".to_string();
         let web_base_url = config_str(config, "webBaseUrl")
             .unwrap_or_else(|| "http://localhost:3010".to_string());
+        let timezone_offset_minutes = config
+            .get("timezoneOffsetMinutes")
+            .and_then(|v| v.as_f64())
+            .filter(|v| v.is_finite() && v.fract() == 0.0)
+            .map(|v| v as i32)
+            .unwrap_or(0);
         Self {
             bot_token,
             channel_id,
@@ -83,7 +94,18 @@ impl TelegramNotifier {
             http,
             clock,
             console,
+            timezone_offset_minutes,
         }
+    }
+
+    /// Host-injected local timezone offset (`minutes east of UTC`, CST=+480).
+    pub fn set_timezone_offset_minutes(&mut self, minutes: i32) {
+        self.timezone_offset_minutes = minutes;
+    }
+
+    pub fn with_timezone_offset_minutes(mut self, minutes: i32) -> Self {
+        self.timezone_offset_minutes = minutes;
+        self
     }
 
     pub fn set_db_manager(&mut self, db: Arc<dyn TelegramDb>) {
@@ -224,9 +246,15 @@ impl TelegramNotifier {
         format!("{}{}%", sign, fixed)
     }
 
-    /// `formatDate(date)` — `YYYY-MM-DD HH:mm:ss` (UTC fields from injected ms).
+    /// `formatDate(date)` — `YYYY-MM-DD HH:mm:ss` in the host-injected local
+    /// timezone (JS `Date.getFullYear/getMonth/getDate/getHours/...`), never
+    /// UTC unless the injected offset is 0.
     pub fn format_date(&self, date_ms: f64) -> String {
-        let iso = crate::traits::iso_from_ms(date_ms);
+        if !date_ms.is_finite() {
+            return "Invalid Date".to_string();
+        }
+        let shifted = date_ms + self.timezone_offset_minutes as f64 * 60_000.0;
+        let iso = crate::traits::iso_from_ms(shifted);
         // iso is "YYYY-MM-DDTHH:MM:SS.mmmZ"
         let date_part = iso.get(0..10).unwrap_or("1970-01-01");
         let time_part = iso.get(11..19).unwrap_or("00:00:00");
@@ -244,6 +272,7 @@ impl TelegramNotifier {
                 let launch = data
                     .get("raw_api_data")
                     .and_then(|r| r.get("launch_price"))
+                    .filter(|v| crate::entities::js_truthy(v))
                     .cloned();
                 let first_price = match data.get("firstPrice").filter(|v| crate::entities::js_truthy(v)) {
                     Some(v) => v.clone(),
@@ -330,6 +359,7 @@ impl TelegramNotifier {
         let token_symbol = signal
             .get("token_symbol")
             .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty())
             .unwrap_or("UNKNOWN");
         let token_address = signal
             .get("token_address")
@@ -343,6 +373,7 @@ impl TelegramNotifier {
         let chain = signal
             .get("chain")
             .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty())
             .unwrap_or("bsc")
             .to_uppercase();
         let mut message = format!(
@@ -464,7 +495,13 @@ impl TelegramNotifier {
         let exp_id = signal
             .get("experiment_id")
             .and_then(|v| v.as_str())
-            .or_else(|| metadata.get("experiment_id").and_then(|v| v.as_str()))
+            .filter(|s| !s.is_empty())
+            .or_else(|| {
+                metadata
+                    .get("experiment_id")
+                    .and_then(|v| v.as_str())
+                    .filter(|s| !s.is_empty())
+            })
             .unwrap_or("undefined");
         let signals_url = format!("{}/experiment/{}/signals", self.web_base_url, exp_id);
         message.push_str(&format!("\n🔗 [GMGN]({}) | [信号]({})", gmgn_url, signals_url));
@@ -483,6 +520,7 @@ impl TelegramNotifier {
         let token_symbol = signal
             .get("token_symbol")
             .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty())
             .unwrap_or("UNKNOWN");
         let token_address = signal
             .get("token_address")
@@ -493,6 +531,7 @@ impl TelegramNotifier {
         let chain = signal
             .get("chain")
             .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty())
             .unwrap_or("bsc")
             .to_uppercase();
         let mut message = format!(
@@ -549,7 +588,13 @@ impl TelegramNotifier {
         let exp_id = signal
             .get("experiment_id")
             .and_then(|v| v.as_str())
-            .or_else(|| metadata.get("experiment_id").and_then(|v| v.as_str()))
+            .filter(|s| !s.is_empty())
+            .or_else(|| {
+                metadata
+                    .get("experiment_id")
+                    .and_then(|v| v.as_str())
+                    .filter(|s| !s.is_empty())
+            })
             .unwrap_or("undefined");
         let signals_url = format!("{}/experiment/{}/signals", self.web_base_url, exp_id);
         message.push_str(&format!("\n🔗 [GMGN]({}) | [信号]({})", gmgn_url, signals_url));
@@ -604,18 +649,17 @@ impl TelegramNotifier {
             richer_core::jsnum::to_fixed(x, Some(&richer_core::jsnum::JsValue::Number(d as f64)))
                 .unwrap_or_else(|_| richer_core::js::js_number_to_string(x))
         };
-        let token_count = stats
-            .get("tokenCount")
-            .map(|v| crate::entities::js_to_string(v))
-            .unwrap_or_else(|| "0".to_string());
-        let profit_count = stats
-            .get("profitCount")
-            .map(|v| crate::entities::js_to_string(v))
-            .unwrap_or_else(|| "0".to_string());
-        let loss_count = stats
-            .get("lossCount")
-            .map(|v| crate::entities::js_to_string(v))
-            .unwrap_or_else(|| "0".to_string());
+        // JS `stats.tokenCount || 0`: null / undefined / false / "" / 0 / NaN
+        // all collapse to "0"; truthy values keep JS template stringification.
+        let js_or_zero = |key: &str| -> String {
+            match stats.get(key) {
+                Some(v) if crate::entities::js_truthy(v) => crate::entities::js_to_string(v),
+                _ => "0".to_string(),
+            }
+        };
+        let token_count = js_or_zero("tokenCount");
+        let profit_count = js_or_zero("profitCount");
+        let loss_count = js_or_zero("lossCount");
         format!(
             "{} *实验统计报告*\n\n📊 *{}* ({})\n\n━━━━━━━━━━━━━━━\n\n💰 *收益统计:*\n  • 交易代币: `{}`个\n  • 盈利代币: `{}`个\n  • 亏损代币: `{}`个\n  • 胜率: `{}%`\n  • 总收益率: `{}%`\n\n💵 *资金变化:*\n  • BNB变化: `{}`\n  • 总花费: `{}`\n  • 总收入: `{}`\n\n🔗 *查看详情:*\n  [📋 实验页面]({}/experiment/{})\n\n🕐 计算时间: `{}`\n",
             mode_emoji,

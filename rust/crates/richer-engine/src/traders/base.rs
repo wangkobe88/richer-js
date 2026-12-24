@@ -64,6 +64,7 @@ pub struct PreApproveOptions {
     pub gas_limit: Option<U256>,
 }
 
+#[derive(Clone)]
 pub struct BaseTrader {
     pub config: Value,
     pub settings: BaseSettings,
@@ -78,7 +79,7 @@ pub struct BaseTrader {
     pub wallet_private_key: Option<String>,
     pub signer: Option<Arc<FastLegacyNonceManager>>,
     pub token_decimals_cache: HashMap<String, i64>,
-    pub approve_tracker: PreApproveTracker,
+    pub approve_tracker: Arc<PreApproveTracker>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -113,7 +114,7 @@ impl BaseTrader {
             wallet_private_key: None,
             signer: None,
             token_decimals_cache: HashMap::new(),
-            approve_tracker: PreApproveTracker::new(),
+            approve_tracker: Arc::new(PreApproveTracker::new()),
         }
     }
 
@@ -642,8 +643,10 @@ impl BaseTrader {
         )
     }
 
-    /// `_startPreApprove(tokenAddress, spender, options)` — best-effort,
-    /// never rejects. In-flight key joins instead of sending a second approve.
+    /// `_startPreApprove(tokenAddress, spender, options)` — fire-and-forget
+    /// background job (JS async IIFE): returns immediately, never rejects;
+    /// same `(token, spender)` joins the same in-flight job (one approve).
+    /// Internal failures are caught and logged as warnings.
     pub fn start_pre_approve(
         &mut self,
         token_address: &str,
@@ -652,33 +655,39 @@ impl BaseTrader {
     ) -> Result<(), String> {
         let addr = self.deps.address_codec.get_address(token_address)?;
         let spender_addr = self.deps.address_codec.get_address(spender)?;
-        let key_token = addr.clone();
-        let key_spender = spender_addr.clone();
-        if !self.approve_tracker.begin(&key_token, &key_spender) {
+        let (owner, job) = self.approve_tracker.begin_job(&addr, &spender_addr);
+        if !owner {
             // in-flight join: same promise, one approve
             return Ok(());
         }
-        let t0 = self.deps.clock.now_ms();
-        let result = self.run_pre_approve(&addr, &spender_addr, options);
-        self.approve_tracker.end(&key_token, &key_spender);
-        match result {
-            Ok(true) => {
-                let elapsed = self.deps.clock.now_ms() - t0;
-                self.log_info(&format!(
-                    "✅ 预授权完成 | {}… | 耗时 {}ms",
-                    short_addr(&addr),
-                    richer_core::js::js_number_to_string(elapsed)
-                ));
+        let runner = self.clone();
+        let opts = options.clone();
+        let tracker = self.approve_tracker.clone();
+        let addr_t = addr.clone();
+        let spender_t = spender_addr.clone();
+        std::thread::spawn(move || {
+            let t0 = runner.deps.clock.now_ms();
+            let result = runner.run_pre_approve(&addr_t, &spender_t, &opts);
+            match result {
+                Ok(true) => {
+                    let elapsed = runner.deps.clock.now_ms() - t0;
+                    runner.log_info(&format!(
+                        "✅ 预授权完成 | {}… | 耗时 {}ms",
+                        short_addr(&addr_t),
+                        richer_core::js::js_number_to_string(elapsed)
+                    ));
+                }
+                Ok(false) => {}
+                Err(msg) => {
+                    runner.log_warn(&format!(
+                        "⚠️ 预授权失败（不影响持仓，卖出时走同步补授权）| {}… {}",
+                        short_addr(&addr_t),
+                        msg
+                    ));
+                }
             }
-            Ok(false) => {}
-            Err(msg) => {
-                self.log_warn(&format!(
-                    "⚠️ 预授权失败（不影响持仓，卖出时走同步补授权）| {}… {}",
-                    short_addr(&addr),
-                    msg
-                ));
-            }
-        }
+            tracker.finish_job(&addr_t, &spender_t, &job);
+        });
         Ok(())
     }
 
@@ -725,11 +734,11 @@ impl BaseTrader {
         Ok(true)
     }
 
-    /// In sell paths: join any in-flight pre-approve for this (token, spender).
-    /// Our sync runner executes approvals inline, so the map is only non-empty
-    /// for re-entrant/scripted jobs; this seam mirrors the JS join behavior.
+    /// In sell paths: await/join any in-flight background pre-approve for
+    /// this `(token, spender)` (JS `if (inflightApprove) await inflightApprove`).
+    /// Returns true when an in-flight job was joined and awaited.
     pub fn join_pre_approve_if_in_flight(&self, token_address: &str, spender: &str) -> bool {
-        self.approve_tracker.is_in_flight(token_address, spender)
+        self.approve_tracker.wait_job(token_address, spender)
     }
 
     // ───────────────────────────── misc utilities (parity) ─────────────────────────────
@@ -740,15 +749,17 @@ impl BaseTrader {
         max_amount: &str,
     ) -> String {
         let max_f = richer_core::jsnum::parse_float(max_amount);
+        // JS `this.config.minAmount || 0.001`: falsy values (0, false, "",
+        // null) fall back to 0.001; truthy values are parsed as floats.
         let min_raw = self
             .config
             .get("minAmount")
+            .filter(|v| crate::entities::js_truthy(v))
             .map(|v| match v {
                 Value::String(s) => s.clone(),
                 Value::Number(n) => n.to_string(),
-                _ => String::new(),
+                other => crate::entities::js_to_string(other),
             })
-            .filter(|s| !s.is_empty())
             .unwrap_or_else(|| "0.001".to_string());
         let min_f = richer_core::jsnum::parse_float(&min_raw);
         let mut recommended = max_f * 0.2;

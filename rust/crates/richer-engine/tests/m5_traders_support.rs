@@ -9,24 +9,20 @@ use std::sync::{Arc, Mutex};
 
 use common::*;
 use richer_engine::r#abstract::live::adapters::{
-    ChainRpc, EventStore, ExecutorStore, LiveClock, ManualTradeStore, StoreError,
-    TelegramHttp, TelegramHttpResponse, TokenDiscoveryStore,
+    EventStore, ExecutorStore, ManualTradeStore, StoreError, TelegramHttp, TelegramHttpResponse,
+    TokenDiscoveryStore,
 };
 use richer_engine::support::crypto::{
     base64_decode, base64_encode, is_evm_plain_private_key, scrypt_sync_32, CryptoUtils,
     RandomSource,
 };
 use richer_engine::traders::util::{hex_decode, hex_encode_lower};
-use richer_engine::support::event::{
-    EventLogger, ExperimentEventService, RecordingEventLogger,
-};
+use richer_engine::support::event::{ExperimentEventService, RecordingEventLogger};
 use richer_engine::support::executors::{
     crypto_secret_encryptor, live_wallets, safe_row_keys, ExecutorRoutes, ExecutorService,
     ManualTradeRoutes, SAFE_COLUMNS,
 };
-use richer_engine::support::telegram::{
-    notify_live_alert, TelegramDb, TelegramNotifier,
-};
+use richer_engine::support::telegram::{notify_live_alert, TelegramNotifier};
 use richer_engine::r#abstract::live::adapters::{
     RecordingConsole, RecordingLiveLogger,
 };
@@ -35,7 +31,7 @@ use serde_json::{json, Value};
 
 // ───────────────────────────── crypto ─────────────────────────────
 
-struct FixedRandom(Vec<u8>);
+struct FixedRandom;
 impl RandomSource for FixedRandom {
     fn random_bytes(&self, len: usize) -> Result<Vec<u8>, String> {
         Ok(vec![0xABu8; len])
@@ -86,18 +82,18 @@ fn crypto_decrypt_new_old_and_errors() {
     assert!(cu.take_logs().is_empty());
 
     // missing key: decrypt must fail 数据解密失败 (never temp-key success)
-    let no_key = CryptoUtils::without_key(Some(Arc::new(FixedRandom(vec![]))));
+    let no_key = CryptoUtils::without_key(Some(Arc::new(FixedRandom)));
     assert_eq!(no_key.decrypt(NEW_VEC).unwrap_err(), "数据解密失败");
     assert_eq!(no_key.encrypt("x").unwrap_err(), "数据加密失败");
 
     // env-driven key
     let env = FixedEnv::new(&[("ENCRYPTION_KEY", KEY)]);
-    let cu2 = CryptoUtils::from_env(&env, Some(Arc::new(FixedRandom(vec![]))));
+    let cu2 = CryptoUtils::from_env(&env, Some(Arc::new(FixedRandom)));
     assert_eq!(cu2.decrypt(NEW_VEC).unwrap(), NEW_PLAIN);
     assert_eq!(cu2.encrypt("").unwrap(), "");
 
     // encrypt() random path produces decryptable payload
-    let random_cu = CryptoUtils::with_key(KEY, Some(Arc::new(FixedRandom(vec![]))));
+    let random_cu = CryptoUtils::with_key(KEY, Some(Arc::new(FixedRandom)));
     let ct = random_cu.encrypt("private-key").unwrap();
     assert_eq!(random_cu.decrypt(&ct).unwrap(), "private-key");
     assert_eq!(base64_decode(&base64_encode(b"abc")) , b"abc");
@@ -105,11 +101,12 @@ fn crypto_decrypt_new_old_and_errors() {
     // base64 lenient decode
     assert_eq!(base64_decode("YWJj"), b"abc");
     assert_eq!(base64_decode("YWJj\n"), b"abc");
+    assert_eq!(base64_decode("-_"), vec![0xfb]);
 }
 
 #[test]
 fn crypto_config_and_private_key_sniff() {
-    let cu = CryptoUtils::with_key(KEY, Some(Arc::new(FixedRandom(vec![]))));
+    let cu = CryptoUtils::with_key(KEY, Some(Arc::new(FixedRandom)));
     let original = json!({
         "wallet": {"privateKey": "0x1111111111111111111111111111111111111111111111111111111111111111"},
         "name": "x"
@@ -140,6 +137,8 @@ fn crypto_config_and_private_key_sniff() {
     assert!(!is_evm_plain_private_key(Some(&format!("1{}", "1".repeat(64)))));
     assert!(!is_evm_plain_private_key(Some("0x1234")));
     assert!(!is_evm_plain_private_key(None));
+    let emoji = format!("0x{}😀", "1".repeat(63));
+    assert!(!is_evm_plain_private_key(Some(&emoji)));
 }
 
 // ───────────────────────────── fake stores ─────────────────────────────
@@ -341,7 +340,7 @@ fn executor_service_crud_safe_columns_and_errors() {
     let clock = Arc::new(richer_engine::r#abstract::live::adapters::ManualLiveClock::new(1_700_000_000_000.0));
     let cu_enc = crypto_secret_encryptor(
         Some(KEY.to_string()),
-        Some(Arc::new(FixedRandom(vec![]))),
+        Some(Arc::new(FixedRandom)),
     );
     let svc = ExecutorService::new(store.clone(), cu_enc, clock);
 
@@ -605,7 +604,7 @@ fn telegram_notifier_contract() {
     let console = Arc::new(RecordingConsole::new());
     let env = FixedEnv::new(&[("TELEGRAM_BOT_TOKEN", "TOK"), ("TELEGRAM_CHAT_ID", "CHAT")]);
     // enabled not strictly true → disabled
-    let mut n = TelegramNotifier::new(&json!({"enabled": "true"}), &env, http.clone(), clock.clone(), console.clone());
+    let n = TelegramNotifier::new(&json!({"enabled": "true"}), &env, http.clone(), clock.clone(), console.clone());
     assert!(!n.enabled);
     assert_eq!(n.send_message("hi").unwrap(), Value::Null);
     assert!(http.requests.lock().unwrap().is_empty());
@@ -863,4 +862,69 @@ fn experiment_event_service_contract() {
     assert_eq!(mrow["action"], "unknown");
     assert!(mrow["summary"].as_object().unwrap().is_empty());
     assert!(mrow["details"].get("executionReason").is_none());
+}
+
+#[test]
+fn telegram_timezone_injection_and_stats_falsy_counts() {
+    let env = FixedEnv::new(&[("TELEGRAM_BOT_TOKEN", "TOK"), ("TELEGRAM_CHAT_ID", "CHAT")]);
+    let clock = Arc::new(richer_engine::r#abstract::live::adapters::ManualLiveClock::new(0.0));
+    let http = FakeTelegramHttp::new(vec![]);
+    let console = Arc::new(RecordingConsole::new());
+    let base = TelegramNotifier::new(
+        &json!({"enabled": true}),
+        &env,
+        http.clone(),
+        clock.clone(),
+        console.clone(),
+    );
+    // Default injection = UTC (host must inject local offset; no OS timezone read).
+    assert_eq!(base.format_date(0.0), "1970-01-01 00:00:00");
+
+    // CST +480: epoch and cross-day local date fields (JS Date.getHours local).
+    let cst = base.clone().with_timezone_offset_minutes(480);
+    assert_eq!(cst.format_date(0.0), "1970-01-01 08:00:00");
+    // 2026-12-24T20:00:00Z -> +480 crosses into 2026-12-25 04:00:00.
+    let stats = json!({
+        "tokenCount": null,
+        "profitCount": false,
+        "lossCount": "",
+        "winRate": 0,
+        "totalReturn": null,
+        "bnbChange": 0,
+        "totalSpent": false,
+        "totalReceived": "",
+        "calculatedAt": "2026-12-24T20:00:00.000Z"
+    });
+    let msg = cst.format_stats_message("exp12345678", "", &stats, "live");
+    assert!(msg.contains("• 交易代币: `0`个"), "{msg}");
+    assert!(msg.contains("• 盈利代币: `0`个"), "{msg}");
+    assert!(msg.contains("• 亏损代币: `0`个"), "{msg}");
+    assert!(msg.contains("• 胜率: `0.0%`"), "{msg}");
+    assert!(msg.contains("• 总收益率: `0.00%`"), "{msg}");
+    assert!(msg.contains("• BNB变化: `0.0000`"), "{msg}");
+    assert!(msg.contains("• 总花费: `0.0000`"), "{msg}");
+    assert!(msg.contains("• 总收入: `0.0000`"), "{msg}");
+    assert!(
+        msg.contains("🕐 计算时间: `2026-12-25 04:00:00`"),
+        "cross-day CST local time missing: {msg}"
+    );
+
+    // Config-based injection also supported; negative offset handles UTC-5.
+    let est = TelegramNotifier::new(
+        &json!({"enabled": true, "timezoneOffsetMinutes": -300}),
+        &env,
+        http.clone(),
+        clock.clone(),
+        console.clone(),
+    );
+    assert_eq!(est.format_date(0.0), "1969-12-31 19:00:00");
+    let stats2 = json!({
+        "tokenCount": 5, "profitCount": 2, "lossCount": 3,
+        "winRate": 40, "totalReturn": 12.5,
+        "bnbChange": 0.5, "totalSpent": 1.0, "totalReceived": 1.5,
+        "calculatedAt": "2026-12-24T00:00:00.000Z"
+    });
+    let msg2 = base.format_stats_message("exp1", "demo", &stats2, "virtual");
+    assert!(msg2.contains("🕐 计算时间: `2026-12-24 00:00:00`"));
+    assert!(msg2.contains("• 交易代币: `5`个"));
 }

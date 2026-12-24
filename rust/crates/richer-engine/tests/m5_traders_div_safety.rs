@@ -9,8 +9,8 @@ use std::sync::Arc;
 use common::*;
 use richer_core::decimal::{Decimal, DECIMAL20};
 use richer_engine::r#abstract::live::adapters::{
-    ChainRpc, ManualLiveClock, PureAddressCodec, RecordingLatencySink, RecordingLiveLogger,
-    RpcError, TxReceipt,
+    ChainRpc, LiveClock, ManualLiveClock, PureAddressCodec, RecordingLatencySink,
+    RecordingLiveLogger, RpcError,
 };
 use richer_engine::r#abstract::live::live_record_trade;
 use richer_engine::traders::flap::FlapPortalTrader;
@@ -21,6 +21,24 @@ use serde_json::json;
 
 fn dec(s: &str) -> Decimal {
     Decimal::from_str_with(DECIMAL20, s).unwrap()
+}
+
+fn install_div002_race(
+    rpc: &FakeRpc,
+    clock: &Arc<ManualLiveClock>,
+    hash: &str,
+    block: i64,
+) -> Arc<FakeTxSeen> {
+    let seen_handle = Arc::new(richer_engine::r#abstract::live::adapters::PollSeenWait::new());
+    seen_handle.resolve(true);
+    let seen = FakeTxSeen::with_handle(true, seen_handle);
+    let due = clock.now_ms() + 30.0;
+    rpc.set_wait_handle(Some(GatedTxWait::new(
+        clock.clone(),
+        due,
+        Ok(receipt_ok(hash, block, 21000, 1)),
+    )));
+    seen
 }
 
 fn run_record(
@@ -36,7 +54,7 @@ fn run_record(
     let mut executed = Vec::new();
     let mut first = true;
     let mut reconcile_calls = 0usize;
-    let mut pos = held.map(dec);
+    let pos = held.map(dec);
     let mut outcome = live_record_trade(
         direction,
         "0xtok",
@@ -169,7 +187,7 @@ fn div_003_reconcile_throw_isolated_and_retry() {
     // alert error must not escape
     let mut executed = 0;
     let mut logs = Vec::new();
-    let mut outcome = live_record_trade(
+    let outcome = live_record_trade(
         "buy",
         "0xtok",
         &dec("1"),
@@ -207,7 +225,8 @@ fn div_002_both_traders_wss_receipt_error_falls_back_and_no_reset() {
         );
         let mut t = FourMemeDirectTrader::new(&json!({"network": {"rpcUrl": "http://rpc"}}), deps);
         t.set_wallet(&pk).unwrap();
-        t.base.tx_seen = Some(FakeTxSeen::new(true));
+        let seen = install_div002_race(&rpc, &clock, "0xw2", 31);
+        t.base.tx_seen = Some(seen);
         t.base.tunables.seen_receipt_poll_ms = 1.0;
         t.base.tunables.seen_receipt_poll_max_ms = 1000.0;
         let receipt_calls = Arc::new(AtomicUsize::new(0));
@@ -217,15 +236,20 @@ fn div_002_both_traders_wss_receipt_error_falls_back_and_no_reset() {
             rc.fetch_add(1, Ordering::SeqCst);
             Err(RpcError::new("rpc transient receipt error"))
         }));
-        let rpc2 = rpc.clone();
-        rpc2.set_wait(Box::new(|h, _, _| Ok(receipt_ok(h, 31, 21000, 1))));
         let r = t.base.await_receipt("0xw2", "买入").unwrap();
         assert_eq!(r.hash, "0xw2");
         assert_eq!(r.block_number, 31);
-        assert_eq!(receipt_calls.load(Ordering::SeqCst), 1);
+        // WSS arm errored once (warn) and fastPoll kept racing (t=0 probe).
+        assert_eq!(receipt_calls.load(Ordering::SeqCst), 2);
         assert_eq!(rpc.count_calls_kind(|c| matches!(c, RpcCall::Broadcast(_))), 0);
-        assert_eq!(rpc.count_calls_kind(|c| matches!(c, RpcCall::Wait(_, _, _))), 1);
-        assert!(logger.messages().iter().any(|m| m == "⚡ WSS 快速回执轮询异常，回落 waitForTransaction: rpc transient receipt error"));
+        assert_eq!(
+            logger
+                .messages()
+                .iter()
+                .filter(|m| *m == "⚡ WSS 快速回执轮询异常，回落 waitForTransaction: rpc transient receipt error")
+                .count(),
+            1
+        );
         assert!(!logger.messages().iter().any(|m| m.contains("nonce 冲突拒收")));
     }
     // Flap
@@ -244,7 +268,8 @@ fn div_002_both_traders_wss_receipt_error_falls_back_and_no_reset() {
         );
         let mut t = FlapPortalTrader::new(&json!({"network": {"rpcUrl": "http://rpc"}}), deps).unwrap();
         t.set_wallet(&pk).unwrap();
-        t.base.tx_seen = Some(FakeTxSeen::new(true));
+        let seen = install_div002_race(&rpc, &clock, "0xw3", 32);
+        t.base.tx_seen = Some(seen);
         t.base.tunables.seen_receipt_poll_ms = 1.0;
         t.base.tunables.seen_receipt_poll_max_ms = 1000.0;
         let receipt_calls = Arc::new(AtomicUsize::new(0));
@@ -254,15 +279,19 @@ fn div_002_both_traders_wss_receipt_error_falls_back_and_no_reset() {
             rc.fetch_add(1, Ordering::SeqCst);
             Err(RpcError::new("rpc transient receipt error"))
         }));
-        let rpc2 = rpc.clone();
-        rpc2.set_wait(Box::new(|h, _, _| Ok(receipt_ok(h, 32, 21000, 1))));
         let r = t.base.await_receipt("0xw3", "买入").unwrap();
         assert_eq!(r.hash, "0xw3");
         assert_eq!(r.block_number, 32);
-        assert_eq!(receipt_calls.load(Ordering::SeqCst), 1);
+        assert_eq!(receipt_calls.load(Ordering::SeqCst), 2);
         assert_eq!(rpc.count_calls_kind(|c| matches!(c, RpcCall::Broadcast(_))), 0);
-        assert_eq!(rpc.count_calls_kind(|c| matches!(c, RpcCall::Wait(_, _, _))), 1);
-        assert!(logger.messages().iter().any(|m| m == "⚡ WSS 快速回执轮询异常，回落 waitForTransaction: rpc transient receipt error"));
+        assert_eq!(
+            logger
+                .messages()
+                .iter()
+                .filter(|m| *m == "⚡ WSS 快速回执轮询异常，回落 waitForTransaction: rpc transient receipt error")
+                .count(),
+            1
+        );
         assert!(!logger.messages().iter().any(|m| m.contains("nonce 冲突拒收")));
     }
 }

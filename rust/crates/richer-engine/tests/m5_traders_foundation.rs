@@ -6,7 +6,7 @@ mod common;
 
 use common::*;
 use std::cell::RefCell;
-use richer_engine::r#abstract::live::adapters::{ChainRpc, FeeData, RpcError};
+use richer_engine::r#abstract::live::adapters::{FeeData, RpcError};
 use richer_engine::traits::LogLevel;
 use richer_engine::traders::abi;
 use richer_engine::traders::config::{
@@ -173,12 +173,19 @@ fn assert_min_out_parameter_errors() {
 fn uint_format_parse_and_wide_math() {
     assert_eq!(format_ether(&parse_ether("1.5").unwrap()), "1.5");
     assert_eq!(format_ether(&parse_ether("0.004").unwrap()), "0.004");
-    assert_eq!(format_units(&U256::ZERO, 18), "0");
+    assert_eq!(format_units(&U256::ZERO, 18), "0.0");
     assert_eq!(format_units(&U256::from_u64(1), 18), "0.000000000000000001");
     assert_eq!(format_units(&U256::from_u64(12), 1), "1.2");
-    assert_eq!(format_units(&U256::from_u64(120), 1), "12");
-    assert_eq!(parse_units("1.005", 2).unwrap_err(), "fractional component exceeds decimals");
+    assert_eq!(format_units(&U256::from_u64(120), 1), "12.0");
+    assert!(parse_units("1.005", 2).unwrap_err().starts_with("too many decimals for format"));
     assert_eq!(parse_units("1.000", 2).unwrap(), U256::from_u64(100));
+    assert_eq!(parse_units("1.", 18).unwrap(), parse_ether("1").unwrap());
+    assert_eq!(parse_units(".5", 2).unwrap(), U256::from_u64(50));
+    assert_eq!(parse_units("0001.20", 2).unwrap(), U256::from_u64(120));
+    assert!(parse_units("+1", 18).unwrap_err().contains("invalid FixedNumber string value"));
+    assert!(parse_units(" 1 ", 18).unwrap_err().contains("invalid FixedNumber string value"));
+    assert!(parse_units("-1", 18).is_err());
+    assert!(parse_units("abc", 18).unwrap_err().contains("invalid FixedNumber string value"));
     // ethers rejects scientific notation
     assert!(parse_units("1e-7", 18).unwrap_err().contains("invalid FixedNumber"));
     assert!(parse_units("1e21", 18).is_err());
@@ -244,6 +251,11 @@ fn keccak_selectors_and_address_checksum() {
     assert_eq!(get_address(lower).unwrap(), sum);
     assert_eq!(get_address(upper).unwrap(), sum);
     assert_eq!(get_address(sum).unwrap(), sum);
+    let bare = "5aaeb6053f3e94c9b9a09f33669435e7ef1beaed";
+    assert_eq!(get_address(bare).unwrap(), sum);
+    assert!(get_address("5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAeD")
+        .unwrap_err()
+        .starts_with("bad address checksum"));
     assert_eq!(to_checksum_address(lower), sum);
     assert_eq!(get_address("0x0000000000000000000000000000000000000000").unwrap(), "0x0000000000000000000000000000000000000000");
     assert_eq!(
@@ -255,7 +267,14 @@ fn keccak_selectors_and_address_checksum() {
     assert!(validate_private_key_hex("0x1111111111111111111111111111111111111111111111111111111111111111").is_ok());
     assert!(validate_private_key_hex("0xzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz").is_err());
     assert!(validate_private_key_hex("0x1234").unwrap_err().contains("invalid private key"));
-    assert!(validate_private_key_hex("0x0000000000000000000000000000000000000000000000000000000000000000").is_err());
+    assert_eq!(
+        validate_private_key_hex("0x0000000000000000000000000000000000000000000000000000000000000000").unwrap_err(),
+        "Expected valid bigint: 0 < bigint < curve.n"
+    );
+    assert_eq!(
+        validate_private_key_hex("0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff").unwrap_err(),
+        "Expected valid bigint: 0 < bigint < curve.n"
+    );
 }
 
 #[test]
@@ -657,4 +676,169 @@ fn trader_factory_registry_and_config_contract() {
     assert_eq!(v2["valid"], false);
     assert_eq!(v2["errors"][0], "必须提供 network、chain 或 blockchain 配置");
     assert_eq!(v2["errors"][1], "defaultSlippage 必须在 0-1 之间");
+}
+
+
+#[test]
+fn uint_ethers_v6_format_units_oracle() {
+    // Independent oracle: ethers 6.16.0 formatUnits on node.
+    assert_eq!(format_units(&U256::ZERO, 0), "0");
+    assert_eq!(format_units(&U256::ZERO, 1), "0.0");
+    assert_eq!(format_units(&U256::ZERO, 18), "0.0");
+    assert_eq!(format_units(&U256::ZERO, 20), "0.0");
+    assert_eq!(format_units(&U256::from_u64(120), 1), "12.0");
+    assert_eq!(format_units(&U256::from_u64(100), 2), "1.0");
+    assert_eq!(format_units(&parse_ether("1").unwrap(), 18), "1.0");
+    assert_eq!(
+        format_units(&parse_units("0.00015", 18).unwrap(), 18),
+        "0.00015"
+    );
+    assert_eq!(
+        format_units(&parse_units("1.000000000000000001", 18).unwrap(), 18),
+        "1.000000000000000001"
+    );
+    assert_eq!(
+        format_units(&parse_units("0.00000000000000001", 18).unwrap(), 20),
+        "0.0000000000000000001"
+    );
+    assert_eq!(format_ether(&U256::ZERO), "0.0");
+    assert_eq!(format_ether(&parse_ether("1").unwrap()), "1.0");
+    assert_eq!(format_ether(&parse_ether("1.23").unwrap()), "1.23");
+    assert_eq!(
+        format_ether(&parse_units("0.00015", 18).unwrap()),
+        "0.00015"
+    );
+}
+
+#[test]
+fn uint_wide_mul_overflow_and_512_div_vectors() {
+    // MAX * MAX must return None (no debug panic / release wrap).
+    let max = U256::max_value();
+    assert_eq!(max.checked_mul(&max), None);
+    assert_eq!(max.mul_wide(&max), [1, 0, 0, 0, 0xfffffffffffffffe, u64::MAX, u64::MAX, u64::MAX]);
+    let half = U256::from_hex_str("7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff").unwrap();
+    assert_eq!(half.checked_mul(&half), None);
+    assert_eq!(max.checked_mul(&U256::ONE), Some(max));
+    assert_eq!(max.checked_mul(&U256::from_u64(2)), None);
+
+    // MAX / (2^255 + 1) = (1, 2^255 - 2)
+    let d = U256::from_hex_str("8000000000000000000000000000000000000000000000000000000000000001").unwrap();
+    let (q, r) = max.div_rem(&d).unwrap();
+    assert_eq!(q, U256::ONE);
+    assert_eq!(
+        r.to_dec_string(),
+        "57896044618658097711785492504343953926634992332820282019728792003956564819966"
+    );
+    assert_eq!(max.mul_div_floor(&U256::ONE, &d), Some(U256::ONE));
+
+    // 2^200 * 2^200 / (2^255 + 1) = 0x1ffffffffffffffffffffffffffffffffffff
+    let a = U256::from_hex_str(
+        "100000000000000000000000000000000000000000000000000",
+    )
+    .unwrap();
+    let expected_q = U256::from_hex_str("1ffffffffffffffffffffffffffffffffffff").unwrap();
+    assert_eq!(a.mul_div_floor(&a, &d), Some(expected_q));
+    assert_eq!(
+        a.checked_mul(&a),
+        None,
+        "2^400 overflows 256 bits but mul_div_floor keeps 512-bit intermediate"
+    );
+
+    // BigInt oracle division vectors (n / d -> q, r in hex).
+    let vectors: [(&str, &str, &str, &str); 6] = [
+        ("289e98ffc7919286680f900", "1", "289e98ffc7919286680f900", "0"),
+        (
+            "e038584af63ac8332714b6e6bbaa6fe49a464f",
+            "e03859",
+            "ffffff314d6686b37a465db69829e8f1",
+            "339286",
+        ),
+        (
+            "4d5b260b157ebfad3f33e7a4f3827f8d855afac8ae76200f620e32",
+            "4d5b260b157ebfad3f33e7",
+            "1000000000000000000000221e291bf18",
+            "2b5602e009268055e4d78a",
+        ),
+        (
+            "b36951db34093dfc083ac6ae03d878cc9849aa6b64cde574041a5dd66bc8ce19",
+            "b36951db34093dfc083ac6ae03d878cd",
+            "ffffffffffffffffffffffffffffffff",
+            "4bb2fc4698d723700c5524846fa146e6",
+        ),
+        (
+            "b56e162ac79693d97497805aef4839f5d4ef4dbf1abc19704ba6c11ce87f22b4",
+            "b56e162ac79693d97497805aef4839f5",
+            "100000000000000000000000000000001",
+            "1f81379453258596d70f40c1f936e8bf",
+        ),
+        (
+            "3dc5357a28fd7a2d1a30848b6a920d8bc3a5a2e06ef17b7dfb5c7edb8abbe6f3",
+            "3dc5357a28fd7a2d1a30848b6a920d8b",
+            "100000000000000000000000000000003",
+            "a560271f3f90cf6accaf1394b05be52",
+        ),
+    ];
+    for (n, dv, qh, rh) in vectors {
+        let n = U256::from_hex_str(n).unwrap();
+        let dv = U256::from_hex_str(dv).unwrap();
+        let (q, r) = n.div_rem(&dv).unwrap();
+        assert_eq!(q, U256::from_hex_str(qh).unwrap(), "q for {:?}", n.to_hex_minimal());
+        assert_eq!(r, U256::from_hex_str(rh).unwrap(), "r for {:?}", n.to_hex_minimal());
+    }
+    // 256x256 product matches BigInt mul_div_floor with d=1 only when fitting;
+    // check exact product limbs via 512 division by 1 is not exposed, but
+    // checked_mul round-trip validates mul_wide for large values.
+    let x = U256::from_hex_str("f123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef").unwrap();
+    let y = U256::from_hex_str("00000000000000000000000000000001ffffffffffffffffffffffffffffffff").unwrap();
+    let w = x.mul_wide(&y);
+    // Reconstruct low 256 bits using mod 2^256 and verify through div_rem identity:
+    // (x*y) / d where d = 2^256-1 yields relation with high limbs.
+    let lo = U256([w[0], w[1], w[2], w[3]]);
+    let hi = U256([w[4], w[5], w[6], w[7]]);
+    // low 256 bits must equal (x * y) mod 2^256; check x*y = hi*2^256 + lo via
+    // modular identity: (hi*2^256 + lo) mod (2^256-1) = (hi+lo) mod (2^256-1).
+    let modulus = U256::from_hex_str("ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff").unwrap();
+    let sum = hi.checked_add(&lo).unwrap();
+    let (_, lhs_mod) = sum.div_rem(&modulus).unwrap();
+    // BigInt oracle: floor(x*y / (2^256-1)) and x*y mod (2^256-1).
+    let prod_q = x.mul_div_floor(&y, &modulus).unwrap();
+    assert_eq!(
+        prod_q,
+        U256::from_hex_str("1e2468acf13579bde02468acf13579bdd").unwrap()
+    );
+    assert_eq!(
+        lhs_mod,
+        U256::from_hex_str("1123456789abcdef0123456789abcdf0e123456789abcdef0123456789abcdee")
+            .unwrap()
+    );
+}
+
+#[test]
+fn uint_mul_div_floor_bigint_fuzz_vectors() {
+    // 24/48/64/255-bit operands, high divisors near 2^255, and quotient
+    // overflow cases (None), generated with Node BigInt.
+    let vectors: [(&str, &str, &str, Option<&str>); 12] = [
+        ("9dd7caeb20085968", "4e5109a62499b6ff1e", "80000000000000000000000000000000000000000000277566b0593276e814a6", Some("0")),
+        ("139408dd838e6906633685", "9dd7cae2f4a98b742e3883f", "272884d162b61e03bdc1f023a", Some("4eeafd7da0cf13d6c612")),
+        ("277566b22c134b86a5672efa06b", "139408dcbbf7a453907cfb2bd0a21", "2775f2bac802167d758f59b9d381ab", Some("1393c3629d0dd18e25fbdd253a")),
+        ("4e5109a62499b6b14f47ea524aed7604", "277566b0593276cf61e7c49a1687c85f3e", "8000000000000000000000000000139408dd838e6915f72dcc8b559dc95633de", Some("18")),
+        ("9dd7cae2f4a98be9f96fb6ce50bb4defefb30", "4e5109a2c56c3c492ac4138b8efe1b34c53a281", "277566b22c134ba1d026e9b0a7d78b7896f30237", Some("139487e38fa0fd03e6db1cb374ef2935ecf26")),
+        ("139408dcbbf7a4400467b398fbbdb43e287685a0bbd", "9dd7caeb20085968016a5a0dad7f518ff863dcfd7ad7", "272884d3124cdb7f8f000ebfbabfaf7edc7834b24898a", Some("4eeafd7b2c1e7c59bc3f573038690e6afc9188a25a")),
+        ("277566b0593276e814a601a594a8354831d024b9419f9a10", "139408dd838e690663368500067752c81871ae99258295bb59", "80000000000009dd7cae2f4a98b742e3883f01bc40d9df42b6b17ae13a2c33d2", Some("6090fb888d0ff4cb096e53d546c1ab4f8")),
+        ("4e5109a2c56c3c077b83e04740073e2206526e2fb0c791223c03f", "277566b22c134b86a5672efa06b039e336bff2cb4b28e687bc23e50", "272811b977ef48a720f9f657a144073c38aae4684ad0681116020f1", Some("4eebb55ac8da92dcec339134c7ebe863cf7ac317e3b57fe567113")),
+        ("9dd7caeb200859f5d63d66e74e0631d767ef71e12823a89552d0700351", "4e5109a62499b6b14f47ea524aed385509a21faab5836b19cd24f5059304", "277566b0593276cf61e7c49a1687ef2a58b0419c150c0cfc8ca0f1d8f7f7", Some("139487e6528aa0584cfae7191d4e94b8bfef82ad569f60540d998a65f60")),
+        ("139408dd838e6915f72dcc8b559ddac23b0390c7d15843f78381b671adddf734", "dd7cae2f4a98be9f96fb6ce50bbd0382551696d6eac704ea587b23e01087fe02", "909a2c56c3c492ac4138b8efe5565cc98a32d35d5881d37e86d82681a751437d", Some("1dfced09d3f33b5acc5c3d2ccc351a3eb270f3f02b42edc71ee6de0fca9da95e")),
+        ("6b22c134ba1d026e9b0a7d7ac0df04109512d04fe0e4580bf43e03e126f70583", "cbbf7a4400467b398fbbda7aa20aa2dc3174cac44d0139df13ca6c8be45b7ee1", "802165a005a96836b5ff3160ca21848ba55080daf3ec62f7761d5db5d403f", None),
+        ("99b6ff1e001d7f757f10acb15603ac2e686599757517fdf037a3f7a71e847001", "76e814a601a594a8123d57605afe51c7d784775e1916716913ab083a48922eb9", "cc66d0a000cee82b821587d0688b2ea076a0f7d76cfa5046c9805291d0b6", None),
+    ];
+    for (a, b, d, expect) in vectors {
+        let a = U256::from_hex_str(a).unwrap();
+        let b = U256::from_hex_str(b).unwrap();
+        let d = U256::from_hex_str(d).unwrap();
+        let got = a.mul_div_floor(&b, &d);
+        match expect {
+            Some(q) => assert_eq!(got, Some(U256::from_hex_str(q).unwrap())),
+            None => assert_eq!(got, None),
+        }
+    }
 }

@@ -53,15 +53,6 @@ fn harness(cfg: serde_json::Value) -> H {
     H { trader, rpc, clock, logger, factory }
 }
 
-fn word_addr_lower(a: &str) -> [u8; 20] {
-    let mut out = [0u8; 20];
-    let b = richer_engine::traders::util::hex_decode(a).unwrap();
-    for i in 0..20 {
-        out[i] = b[i];
-    }
-    out
-}
-
 fn addr_from_word(word: &[u8]) -> String {
     let mut s = String::from("0x");
     for b in word.iter().skip(12).take(20) {
@@ -270,7 +261,7 @@ fn pcs_route_resolution_authority_enumeration_errors_cache() {
 
     // c) preferred quote with no pair falls back to enumeration → WBNB
     let mut h4 = harness(json!({}));
-    let mut pairs3 = pairs_with(&[(TOK, WBNB_ADDRESS, pair_w)]);
+    let pairs3 = pairs_with(&[(TOK, WBNB_ADDRESS, pair_w)]);
     let mut amounts3 = std::collections::HashMap::new();
     amounts3.insert(vec![WBNB_ADDRESS.to_string(), TOK.to_string()], U256::from_u64(100));
     h4.rpc.set_call(make_router_handler(pairs3.clone(), amounts3.clone()));
@@ -537,7 +528,7 @@ fn pcs_allowance_approve_gas_retry_and_limits() {
     let _ = allow;
 
     // _safeEstimateGas: 3 attempts with 2s waits; auth error classification; revert classification; conservative default
-    let mut h3 = harness(json!({}));
+    let h3 = harness(json!({}));
     let est_calls = Arc::new(AtomicUsize::new(0));
     let ec = est_calls.clone();
     h3.rpc.set_estimate(Box::new(move |_| {
@@ -549,14 +540,14 @@ fn pcs_allowance_approve_gas_retry_and_limits() {
     assert_eq!(est_calls.load(Ordering::SeqCst), 3);
     assert_eq!(h3.clock.sleeps(), vec![2000.0, 2000.0]);
 
-    let mut h4 = harness(json!({}));
+    let h4 = harness(json!({}));
     h4.rpc.set_estimate(Box::new(|_| Err(RpcError::new("execution reverted: invalid opcode"))));
     assert_eq!(
         h4.trader.safe_estimate_gas(Some(WALLET), TOK, &[], U256::ZERO).unwrap_err(),
         "Gas估算失败 - 交易执行错误: execution reverted: invalid opcode"
     );
 
-    let mut h5 = harness(json!({"gasLimit": 420000}));
+    let h5 = harness(json!({"gasLimit": 420000}));
     h5.rpc.set_estimate(Box::new(|_| Err(RpcError::new("network blip"))));
     assert_eq!(
         h5.trader.safe_estimate_gas(Some(WALLET), TOK, &[], U256::ZERO).unwrap(),
@@ -565,7 +556,7 @@ fn pcs_allowance_approve_gas_retry_and_limits() {
     assert!(h5.logger.messages().iter().any(|m| m.contains("使用保守Gas限制: 420000")));
 
     // getOptimalGasPrice fallback 5 gwei on feeData error
-    let mut h6 = harness(json!({}));
+    let h6 = harness(json!({}));
     h6.rpc.set_fee_data(Err(RpcError::new("fee down")));
     assert_eq!(h6.trader.get_optimal_gas_price(), parse_units("5", 9).unwrap());
     assert!(h6.logger.messages().iter().any(|m| m == "获取 Gas 价格失败，使用默认值: fee down"));
@@ -699,7 +690,7 @@ fn pcs_buy_path_verify_transfer_and_prevalidation() {
         &U256::from_u64(1_700_000_300),
     ).unwrap();
     assert_eq!(hex_encode_0x(&tx.data), hex_encode_0x(&exp_data));
-    assert!(h2.logger.messages().iter().any(|m| m == "✅ 确认收到代币: 500"));
+    assert!(h2.logger.messages().iter().any(|m| m == "✅ 确认收到代币: 500.0"));
 
     // verifyTokenTransfer false paths
     let mut r_ok = receipt.clone();
@@ -765,7 +756,7 @@ fn pcs_buy_path_verify_transfer_and_prevalidation() {
     ).unwrap();
     assert_eq!(price, format_ether(&expect));
     // getTokenBalance formats with decimals
-    assert_eq!(h4.trader.get_token_balance(TOK).unwrap(), "1000");
+    assert_eq!(h4.trader.get_token_balance(TOK).unwrap(), "1000.0");
     // getBNBBalance double-wrap error parity
     h4.rpc.set_balance(Box::new(|_| Err(RpcError::new("rpc boom"))));
     assert_eq!(

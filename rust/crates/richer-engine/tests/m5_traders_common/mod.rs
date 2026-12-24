@@ -5,12 +5,12 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Condvar, Mutex};
 
 use richer_engine::r#abstract::live::adapters::{
-    ready_pending_nonce, ChainRpc, FeeData, LegacyTx, ManualLiveClock, PendingNonce,
-    PureAddressCodec, RecordingLatencySink, RecordingLiveLogger, RpcError, TxReceipt, TxRequest,
-    TxResponse, Wallet, WalletFactory,
+    ready_pending_nonce, ChainRpc, FeeData, LegacyTx, LiveClock, ManualLiveClock, PendingNonce,
+    PendingSeenWait, PendingTxWait, PureAddressCodec, RecordingLatencySink, RecordingLiveLogger,
+    RpcError, TxReceipt, TxRequest, TxResponse, TxSeenSource, Wallet, WalletFactory,
 };
 use richer_engine::traders::TraderDeps;
-use richer_engine::traits::{Clock, EnvConfig};
+use richer_engine::traits::EnvConfig;
 use richer_engine::traders::uint::{parse_ether, U256};
 use richer_engine::traders::util::{hex_decode, hex_encode_lower};
 
@@ -54,6 +54,7 @@ pub struct FakeRpc {
     pub on_wait: Mutex<Option<WaitFn>>,
     pub chain_id: Mutex<U256>,
     pub block_number: Mutex<u64>,
+    pub wait_handle: Mutex<Option<Arc<dyn PendingTxWait>>>,
 }
 
 impl Default for FakeRpc {
@@ -76,6 +77,7 @@ impl Default for FakeRpc {
             on_wait: Mutex::new(None),
             chain_id: Mutex::new(U256::from_u64(56)),
             block_number: Mutex::new(100),
+            wait_handle: Mutex::new(None),
         }
     }
 }
@@ -122,6 +124,11 @@ impl FakeRpc {
     pub fn set_wait(&self, f: WaitFn) {
         if let Ok(mut g) = self.on_wait.lock() {
             *g = Some(f);
+        }
+    }
+    pub fn set_wait_handle(&self, h: Option<Arc<dyn PendingTxWait>>) {
+        if let Ok(mut g) = self.wait_handle.lock() {
+            *g = h;
         }
     }
     pub fn calls(&self) -> Vec<RpcCall> {
@@ -232,6 +239,14 @@ impl ChainRpc for FakeRpc {
     fn get_block_number(&self) -> Result<u64, RpcError> {
         self.record(RpcCall::BlockNumber);
         Ok(self.block_number.lock().map(|g| *g).unwrap_or(0))
+    }
+    fn begin_wait_for_transaction(
+        &self,
+        _hash: &str,
+        _confirmations: u64,
+        _timeout_ms: f64,
+    ) -> Option<Arc<dyn PendingTxWait>> {
+        self.wait_handle.lock().ok().and_then(|g| g.clone())
     }
 }
 
@@ -471,21 +486,109 @@ pub fn set_nonce_rpc(rpc: &FakeRpc, n: u64) {
 pub struct FakeTxSeen {
     pub seen: bool,
     pub calls: Mutex<Vec<(String, f64)>>,
+    pub handle: Mutex<Option<Arc<dyn PendingSeenWait>>>,
 }
 impl FakeTxSeen {
     pub fn new(seen: bool) -> Arc<Self> {
         Arc::new(Self {
             seen,
             calls: Mutex::new(Vec::new()),
+            handle: Mutex::new(None),
         })
     }
+    pub fn with_handle(seen: bool, handle: Arc<dyn PendingSeenWait>) -> Arc<Self> {
+        let s = Self::new(seen);
+        if let Ok(mut g) = s.handle.lock() {
+            *g = Some(handle);
+        }
+        s
+    }
+    pub fn set_handle(&self, handle: Option<Arc<dyn PendingSeenWait>>) {
+        if let Ok(mut g) = self.handle.lock() {
+            *g = handle;
+        }
+    }
 }
-impl richer_engine::r#abstract::live::adapters::TxSeenSource for FakeTxSeen {
+impl TxSeenSource for FakeTxSeen {
     fn wait_for(&self, tx_hash: &str, timeout_ms: f64) -> bool {
         self.calls
             .lock()
             .unwrap()
             .push((tx_hash.to_string(), timeout_ms));
         self.seen
+    }
+    fn begin_wait_for(&self, _tx_hash: &str, _timeout_ms: f64) -> Option<Arc<dyn PendingSeenWait>> {
+        self.handle.lock().ok().and_then(|g| g.clone())
+    }
+}
+
+/// Virtual-clock gated pollable waitForTransaction handle: settles only once
+/// the shared ManualLiveClock reaches `due_ms`.
+pub struct GatedTxWait {
+    pub clock: Arc<ManualLiveClock>,
+    pub due_ms: f64,
+    pub result: Mutex<Option<Result<TxReceipt, RpcError>>>,
+    pub polls: Mutex<usize>,
+}
+impl GatedTxWait {
+    pub fn new(
+        clock: Arc<ManualLiveClock>,
+        due_ms: f64,
+        result: Result<TxReceipt, RpcError>,
+    ) -> Arc<Self> {
+        Arc::new(Self {
+            clock,
+            due_ms,
+            result: Mutex::new(Some(result)),
+            polls: Mutex::new(0),
+        })
+    }
+}
+impl PendingTxWait for GatedTxWait {
+    fn poll_wait(&self) -> Option<Result<TxReceipt, RpcError>> {
+        if let Ok(mut g) = self.polls.lock() {
+            *g += 1;
+        }
+        if self.clock.now_ms() >= self.due_ms {
+            self.result.lock().ok().and_then(|g| g.clone())
+        } else {
+            None
+        }
+    }
+    fn next_wake_ms(&self) -> Option<f64> {
+        Some(self.due_ms)
+    }
+}
+
+/// Virtual-clock gated pollable waitFor seen handle.
+pub struct GatedSeenWait {
+    pub clock: Arc<ManualLiveClock>,
+    pub due_ms: f64,
+    pub seen: bool,
+    pub polls: Mutex<usize>,
+}
+impl GatedSeenWait {
+    pub fn new(clock: Arc<ManualLiveClock>, due_ms: f64, seen: bool) -> Arc<Self> {
+        Arc::new(Self {
+            clock,
+            due_ms,
+            seen,
+            polls: Mutex::new(0),
+        })
+    }
+}
+impl PendingSeenWait for GatedSeenWait {
+    fn poll_seen(&self) -> Option<bool> {
+        if let Ok(mut g) = self.polls.lock() {
+            *g += 1;
+        }
+        if self.clock.now_ms() >= self.due_ms {
+            Some(self.seen)
+        } else {
+            None
+        }
+    }
+    fn next_wake_ms(&self) -> Option<f64> {
+        Some(self.due_ms)
     }
 }

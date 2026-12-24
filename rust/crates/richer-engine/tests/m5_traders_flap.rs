@@ -27,12 +27,10 @@ const TOK: &str = "0x1111111111111111111111111111111111111111";
 const LTC: &str = "0x3333333333333333333333333333333333333333";
 const WALLET: &str = "0x1111111111111111111111111111111111111111";
 const PK: &str = "0x1111111111111111111111111111111111111111111111111111111111111111";
-const ZERO: &str = "0x0000000000000000000000000000000000000000";
 
 struct H {
     trader: FlapPortalTrader,
     rpc: Arc<FakeRpc>,
-    clock: Arc<ManualLiveClock>,
     logger: Arc<RecordingLiveLogger>,
     latency: Arc<RecordingLatencySink>,
     factory: Arc<FakeWalletFactory>,
@@ -51,7 +49,7 @@ fn h_with(rpc: Arc<FakeRpc>, clock: Arc<ManualLiveClock>, factory: Arc<FakeWalle
     );
     let mut trader = FlapPortalTrader::new(&cfg, deps)?;
     trader.set_wallet(PK)?;
-    Ok(H { trader, rpc, clock, logger, latency, factory })
+    Ok(H { trader, rpc, logger, latency, factory })
 }
 
 fn harness() -> H {
@@ -205,13 +203,13 @@ fn flap_keep_bps_and_config_validation() {
     assert_eq!(gi["platform"], "flap");
     assert_eq!(gi["chain"], "bsc");
     assert_eq!(gi["portalAddress"], DEFAULT_PORTAL_ADDRESS);
-    assert_eq!(gi["description"], "Flap.sh Portal swapExactInput - BSC 内盘直连交易器");
+    assert_eq!(gi["description"], "Flap.sh Portal swapExactInput - BSC 内盘直连交易");
     assert!(h8.trader.prepared);
 }
 
 fn set_direct_buy_mocks(h: &H, quote_out: U256, tax: u64, token_before: U256, token_after: U256, eth_gas_price_receipt: Option<u64>) {
-    let quote_sel = selector_hex("quoteExactInput((address,address,uint256))");
-    let state_sel = selector_hex("getTokenV8Safe(address)");
+    let _quote_sel = selector_hex("quoteExactInput((address,address,uint256))");
+    let _state_sel = selector_hex("getTokenV8Safe(address)");
     let bal_calls = Arc::new(AtomicUsize::new(0));
     let bc = bal_calls.clone();
     let qo = quote_out;
@@ -263,8 +261,8 @@ fn flap_direct_buy_minout_anchor_tax_and_balance_diff() {
     assert_eq!(res.gas_used.as_deref(), Some("210000"));
     assert_eq!(res.gas_price.as_deref(), Some("0.2"));
     assert_eq!(res.amount_in.as_deref(), Some("0.1"));
-    assert_eq!(res.actual_amount_out.as_deref(), Some("970"));
-    assert_eq!(res.expected_amount.as_deref(), Some("1000"));
+    assert_eq!(res.actual_amount_out.as_deref(), Some("970.0"));
+    assert_eq!(res.expected_amount.as_deref(), Some("1000.0"));
     assert_eq!(res.protocol.as_deref(), Some("Flap Portal"));
     assert_eq!(res.method.as_deref(), Some("swapExactInput"));
 
@@ -289,8 +287,8 @@ fn flap_direct_buy_minout_anchor_tax_and_balance_diff() {
     let msgs = h.logger.messages();
     assert!(msgs.contains(&format!("准备通过 Flap Portal 购买: {} 金额 0.1 BNB", TOK)));
     assert!(msgs.iter().any(|m| m == "[预成交校验通过] ratio=1.000000 报价到手=1000.00000000（minOutRatio=0.5）"), "{:?}", msgs);
-    assert!(msgs.contains(&"执行 swapExactInput: BNB→token value=0.1 minOut=950".to_string()));
-    assert!(msgs.iter().any(|m| m == "✅ 购买成功 | 区块 333 实得 970"), "{:?}", msgs);
+    assert!(msgs.contains(&"执行 swapExactInput: BNB→token value=0.1 minOut=950.0".to_string()));
+    assert!(msgs.iter().any(|m| m == "✅ 购买成功 | 区块 333 实得 970.0"), "{:?}", msgs);
     for mark in ["traderBuyStartAt", "preludeDoneAt", "estimateDoneAt", "signStartAt", "nonceReadyAt", "signedAt", "broadcastAt", "broadcastResponseAt", "receiptAt"] {
         assert!(h.latency.get(TOK, mark).is_some(), "missing {}", mark);
     }
@@ -317,7 +315,7 @@ fn flap_direct_buy_minout_anchor_tax_and_balance_diff() {
     .unwrap();
     assert_eq!(hex_encode_0x(&tx.data), hex_encode_0x(&expected_data));
     let msgs = h2.logger.messages();
-    assert!(msgs.contains(&"minOut 锚取较低者（quote 滞后块虚高防 revert）: quote=551500.82 expected=498800".to_string()), "{:?}", msgs);
+    assert!(msgs.contains(&"minOut 锚取较低者（quote 滞后块虚高防 revert）: quote=551500.82 expected=498800.0".to_string()), "{:?}", msgs);
 
     // default slippage 1% (9900/10000) when expected == quote
     let mut h3 = harness();
@@ -376,8 +374,8 @@ fn flap_buy_preflight_tax_and_errors() {
 
     // quote error (not 0x6a855977) → failure, no broadcast
     let mut h3 = harness();
-    let quote_sel3 = quote_sel.clone();
-    let state_sel3 = state_sel.clone();
+    let _quote_sel3 = quote_sel.clone();
+    let _state_sel3 = state_sel.clone();
     h3.rpc.set_call(Box::new(move |_, data| match sel_of(data).as_str() {
         "0x313ce567" => Ok(word_u64(18)),
         "0x70a08231" => Ok(word_u64(1)),
@@ -419,7 +417,7 @@ fn flap_sell_direct_anchor_approve_and_gas_quirk() {
     let clock = Arc::new(ManualLiveClock::new(1_700_000_000_000.0));
     let factory = FakeWalletFactory::new(WALLET, 5);
     let mut h = h_with(rpc, clock, factory, json!({"network": {"rpcUrl": "http://rpc"}})).unwrap();
-    let quote_sel = selector_hex("quoteExactInput((address,address,uint256))");
+    let _quote_sel = selector_hex("quoteExactInput((address,address,uint256))");
     let try_allow_calls = Arc::new(AtomicUsize::new(0));
     let tac = try_allow_calls.clone();
     let tok_balance = parse_units("100", 18).unwrap();
@@ -463,9 +461,9 @@ fn flap_sell_direct_anchor_approve_and_gas_quirk() {
     let res = h.trader.sell_token(TOK, &AmountInput::wei(parse_units("100", 18).unwrap()), &opts);
     assert!(res.success, "{:?}", res.error);
     assert_eq!(res.transaction_hash.as_deref(), Some("0xfsell"));
-    assert_eq!(res.amount_out.as_deref(), Some("100"));
+    assert_eq!(res.amount_out.as_deref(), Some("100.0"));
     assert_eq!(res.actual_received.as_deref(), Some("0.24"));
-    assert_eq!(res.gas_price.as_deref(), Some("1"));
+    assert_eq!(res.gas_price.as_deref(), Some("1.0"));
     assert_eq!(res.method.as_deref(), Some("swapExactInput"));
     let signed = h.factory.last_wallet().unwrap().signed();
     assert_eq!(signed.len(), 2);
@@ -482,7 +480,7 @@ fn flap_sell_direct_anchor_approve_and_gas_quirk() {
     assert!(msgs.contains(&"授权 Portal 使用代币（MaxUint256 一次授权）...".to_string()));
     assert!(msgs.contains(&"✅ 授权完成".to_string()));
     assert!(msgs.iter().any(|m| m == "[预成交校验通过] ratio=1.250000 报价净得=0.25000000 BNB（minOutRatio=0.5）"), "{:?}", msgs);
-    assert!(msgs.contains(&"执行 swapExactInput: token→BNB amount=100 minOut=0.2".to_string()));
+    assert!(msgs.contains(&"执行 swapExactInput: token→BNB amount=100.0 minOut=0.2".to_string()));
     assert!(msgs.iter().any(|m| m == "✅ 卖出成功 | 区块 55 实收 0.24 BNB"), "{:?}", msgs);
     for mark in ["traderSellStartAt", "preludeDoneAt", "allowanceDoneAt", "estimateDoneAt", "signStartAt", "nonceReadyAt", "signedAt", "broadcastAt", "broadcastResponseAt", "receiptAt"] {
         assert!(h.latency.get(TOK, mark).is_some(), "missing {}", mark);
@@ -511,7 +509,7 @@ fn flap_sell_direct_anchor_approve_and_gas_quirk() {
     // quote failure without anchor → continues with minOut=1
     let rpc3 = FakeRpc::new();
     let mut h3 = h_with(rpc3, Arc::new(ManualLiveClock::new(1_700_000_000_000.0)), FakeWalletFactory::new(WALLET, 5), json!({"network": {"rpcUrl": "http://rpc"}})).unwrap();
-    let qs3 = qs.clone();
+    let _qs3 = qs.clone();
     let tb3 = parse_units("10", 18).unwrap();
     h3.rpc.set_call(Box::new(move |_, data| match sel_of(data).as_str() {
         "0x313ce567" => Ok(word_u64(18)),
@@ -532,7 +530,7 @@ fn flap_sell_direct_anchor_approve_and_gas_quirk() {
     let rpc4 = FakeRpc::new();
     let mut h4 = h_with(rpc4, Arc::new(ManualLiveClock::new(1_700_000_000_000.0)), FakeWalletFactory::new(WALLET, 5), json!({"network": {"rpcUrl": "http://rpc"}})).unwrap();
     h4.trader.base.balance_settle_retry_ms = Some(0.0);
-    let qs4 = qs.clone();
+    let _qs4 = qs.clone();
     let tb4 = parse_units("10", 18).unwrap();
     h4.rpc.set_call(Box::new(move |_, data| match sel_of(data).as_str() {
         "0x313ce567" => Ok(word_u64(18)),
@@ -554,7 +552,7 @@ fn flap_sell_direct_anchor_approve_and_gas_quirk() {
     // clamp + zero balance
     let rpc5 = FakeRpc::new();
     let mut h5 = h_with(rpc5, Arc::new(ManualLiveClock::new(0.0)), FakeWalletFactory::new(WALLET, 5), json!({"network": {"rpcUrl": "http://rpc"}})).unwrap();
-    let qs5 = qs.clone();
+    let _qs5 = qs.clone();
     h5.rpc.set_call(Box::new(move |_, data| match sel_of(data).as_str() {
         "0x313ce567" => Ok(word_u64(18)),
         "0x70a08231" => Ok(word_u256(&parse_units("0.5", 18).unwrap())),
@@ -568,7 +566,7 @@ fn flap_sell_direct_anchor_approve_and_gas_quirk() {
     let res = h5.trader.sell_token(TOK, &AmountInput::wei(parse_units("1", 18).unwrap()), &TradeOptions::default());
     assert!(res.success);
     assert_eq!(res.amount_out.as_deref(), Some("0.5"));
-    assert!(h5.logger.messages().iter().any(|m| m == "⚠️ 卖出数量超过余额，钳制为余额 | 请求 1 余额 0.5"));
+    assert!(h5.logger.messages().iter().any(|m| m == "⚠️ 卖出数量超过余额，钳制为余额 | 请求 1.0 余额 0.5"));
     let rpc6 = FakeRpc::new();
     let mut h6 = h_with(rpc6, Arc::new(ManualLiveClock::new(0.0)), FakeWalletFactory::new(WALLET, 5), json!({"network": {"rpcUrl": "http://rpc"}})).unwrap();
     h6.rpc.set_call(Box::new(move |_, data| match sel_of(data).as_str() {
@@ -584,9 +582,9 @@ fn flap_sell_direct_anchor_approve_and_gas_quirk() {
 #[test]
 fn flap_convert_buy_two_stage_t425_and_failure() {
     let mut h = harness();
-    let quote_sel = selector_hex("quoteExactInput((address,address,uint256))");
-    let state_sel = selector_hex("getTokenV8Safe(address)");
-    let amounts_sel = selector_hex("getAmountsOut(uint256,address[])");
+    let _quote_sel = selector_hex("quoteExactInput((address,address,uint256))");
+    let _state_sel = selector_hex("getTokenV8Safe(address)");
+    let _amounts_sel = selector_hex("getAmountsOut(uint256,address[])");
     let token_before = U256::ZERO;
     let token_after = parse_units("500", 18).unwrap();
     let predicted_quote_out = parse_units("0.0416", 18).unwrap();
@@ -675,10 +673,10 @@ fn flap_convert_buy_two_stage_t425_and_failure() {
     assert_eq!(res.transaction_hash.as_deref(), Some("0xportalBuy"));
     assert_eq!(res.block_number, Some(777));
     assert_eq!(res.gas_used.as_deref(), Some("320000"));
-    assert_eq!(res.gas_price.as_deref(), Some("1"));
+    assert_eq!(res.gas_price.as_deref(), Some("1.0"));
     assert_eq!(res.amount_in.as_deref(), Some("0.004"));
-    assert_eq!(res.actual_amount_out.as_deref(), Some("500"));
-    assert_eq!(res.expected_amount.as_deref(), Some("480"));
+    assert_eq!(res.actual_amount_out.as_deref(), Some("500.0"));
+    assert_eq!(res.expected_amount.as_deref(), Some("480.0"));
     assert_eq!(res.method.as_deref(), Some("swapExactInput(PCS quote conversion)"));
     assert_eq!(res.quote_token.as_deref(), Some(LTC));
     let th = res.tx_hashes.as_ref().unwrap();
@@ -724,8 +722,8 @@ fn flap_convert_buy_two_stage_t425_and_failure() {
     assert!(msgs.contains(&"授权 quote→Portal（MaxUint256 一次授权）: 0x33333333… → 0xe2cE6ab8…".to_string()));
     assert!(msgs.contains(&"✅ 授权完成（quote→Portal）".to_string()));
     assert!(msgs.contains(&"执行 PCS 换算: BNB→quote value=0.004 minOut=0.03328".to_string()));
-    assert!(msgs.contains(&"执行 swapExactInput: quote→token input=0.0416 minOut=384".to_string()));
-    assert!(msgs.iter().any(|m| m == "✅ 购买成功（quote 换算）| 区块 777 实得 500"), "{:?}", msgs);
+    assert!(msgs.contains(&"执行 swapExactInput: quote→token input=0.0416 minOut=384.0".to_string()));
+    assert!(msgs.iter().any(|m| m == "✅ 购买成功（quote 换算）| 区块 777 实得 500.0"), "{:?}", msgs);
 
     // Rebuild h2 with fresh counters for deterministic quote sequencing
     let mut h2 = harness();
@@ -775,9 +773,9 @@ fn flap_convert_buy_two_stage_t425_and_failure() {
 #[test]
 fn flap_convert_sell_two_stage_t425_and_failure() {
     let mut h = harness();
-    let quote_sel = selector_hex("quoteExactInput((address,address,uint256))");
-    let state_sel = selector_hex("getTokenV8Safe(address)");
-    let amounts_sel = selector_hex("getAmountsOut(uint256,address[])");
+    let _quote_sel = selector_hex("quoteExactInput((address,address,uint256))");
+    let _state_sel = selector_hex("getTokenV8Safe(address)");
+    let _amounts_sel = selector_hex("getAmountsOut(uint256,address[])");
     let tok_balance = parse_units("100", 18).unwrap();
     let quote_out_quote = parse_units("0.0416", 18).unwrap();
     // Portal token→quote: quoteOutQuote = 0.0416; quote received after = 0.0415
@@ -906,7 +904,7 @@ fn flap_convert_sell_two_stage_t425_and_failure() {
     let msgs = h.logger.messages();
     assert!(msgs.contains(&format!("非 BNB 计价盘（{}）nativeToQuoteSwap 未启用 → 走 quote 域卖出 + PCS 换算: token→quote→BNB", LTC)));
     assert!(msgs.contains(&"授权 quote→PCS（MaxUint256 一次授权）: 0x33333333… → 0x10ED43C7…".to_string()));
-    assert!(msgs.contains(&"执行 swapExactInput: token→quote amount=100 minOut=0.03328".to_string()));
+    assert!(msgs.contains(&"执行 swapExactInput: token→quote amount=100.0 minOut=0.03328".to_string()));
     assert!(msgs.contains(&"执行 PCS 换算: quote→BNB amount=0.0415 minOut=0.003104".to_string()));
     assert!(msgs.iter().any(|m| m == "✅ 卖出成功（quote 换算）| 区块 888 实收 0.003 BNB"), "{:?}", msgs);
 
@@ -987,9 +985,38 @@ fn flap_helpers_price_liquidity_and_quote_error_shapes() {
     let liq = h.trader.check_liquidity(TOK, &AmountInput::num(0.1), false);
     assert_eq!(liq["hasLiquidity"], true);
     assert_eq!(liq["message"], "Flap Portal 内盘报价可用");
-    assert_eq!(liq["estimatedAmountOut"], "500");
+    assert_eq!(liq["estimatedAmountOut"], "500.0");
     // getTokenPrice: formatEther(BigInt(1e18) / quoteOut(0.5e18)) = formatEther(2n)
     let price = h.trader.get_token_price(TOK);
     assert_eq!(price, "0.000000000000000002");
     let _ = to_checksum_address;
+}
+
+
+#[test]
+fn flap_get_info_default_and_explicit_empty_description() {
+    let rpc = FakeRpc::new();
+    let clock = Arc::new(ManualLiveClock::new(0.0));
+    let h_default = h_with(
+        rpc.clone(),
+        clock.clone(),
+        FakeWalletFactory::new(WALLET, 5),
+        json!({}),
+    )
+    .unwrap();
+    assert_eq!(
+        h_default.trader.get_info()["description"],
+        "Flap.sh Portal swapExactInput - BSC 内盘直连交易"
+    );
+    let h_empty = h_with(
+        rpc,
+        clock,
+        FakeWalletFactory::new(WALLET, 5),
+        json!({"description": ""}),
+    )
+    .unwrap();
+    assert_eq!(
+        h_empty.trader.get_info()["description"],
+        "Flap.sh Portal 内盘直连交易器（swapExactInput）"
+    );
 }

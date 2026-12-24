@@ -27,7 +27,8 @@ pub fn zeroize(buf: &mut [u8]) {
 
 pub fn is_evm_plain_private_key(token: Option<&str>) -> bool {
     match token {
-        Some(s) => s.starts_with("0x") && s.chars().count() == 66,
+        // JS `token.length === 66` counts UTF-16 code units, not Unicode scalars.
+        Some(s) => s.starts_with("0x") && s.encode_utf16().count() == 66,
         None => false,
     }
 }
@@ -104,8 +105,8 @@ fn b64_val(c: u8) -> Option<u32> {
         b'A'..=b'Z' => Some((c - b'A') as u32),
         b'a'..=b'z' => Some((c - b'a' + 26) as u32),
         b'0'..=b'9' => Some((c - b'0' + 52) as u32),
-        b'+' => Some(62),
-        b'/' => Some(63),
+        b'+' | b'-' => Some(62),
+        b'/' | b'_' => Some(63),
         _ => None,
     }
 }
@@ -844,7 +845,13 @@ impl CryptoUtils {
                 let salt_hex = parts.first().copied().unwrap_or("");
                 iv_hex = parts.get(1).copied().unwrap_or("");
                 encrypted_hex = parts.get(2).copied().unwrap_or("");
-                salt_bytes = hex_decode_lenient(salt_hex);
+                // JS: `salt === 'salt' ? salt : Buffer.from(salt, 'hex')` —
+                // literal "salt" derives from the ASCII string.
+                salt_bytes = if salt_hex == "salt" {
+                    b"salt".to_vec()
+                } else {
+                    hex_decode_lenient(salt_hex)
+                };
             }
             2 => {
                 iv_hex = parts.first().copied().unwrap_or("");

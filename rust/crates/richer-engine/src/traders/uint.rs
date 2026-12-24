@@ -96,23 +96,30 @@ impl U256 {
     }
 
     /// 256x256 -> 512-bit product (little-endian 8 limbs).
+    ///
+    /// Schoolbook u64 limbs with explicit carry; every intermediate fits in
+    /// `u128` (max product 2^128-2^65+1 plus two u64 addends <= 2^128-1),
+    /// so this is overflow-free in debug and release.
     pub fn mul_wide(&self, rhs: &U256) -> [u64; 8] {
-        let mut out = [0u128; 8];
+        let mut out = [0u64; 8];
         for i in 0..4 {
             let a = self.0.get(i).copied().unwrap_or(0) as u128;
+            let mut carry: u128 = 0;
             for j in 0..4 {
                 let b = rhs.0.get(j).copied().unwrap_or(0) as u128;
-                out[i + j] += a * b;
+                let prod = a * b
+                    + out.get(i + j).copied().unwrap_or(0) as u128
+                    + carry;
+                if let Some(slot) = out.get_mut(i + j) {
+                    *slot = prod as u64;
+                }
+                carry = prod >> 64;
+            }
+            if let Some(slot) = out.get_mut(i + 4) {
+                *slot = carry as u64;
             }
         }
-        let mut res = [0u64; 8];
-        let mut carry = 0u128;
-        for i in 0..8 {
-            let v = out[i] + carry;
-            res[i] = v as u64;
-            carry = v >> 64;
-        }
-        res
+        out
     }
 
     pub fn checked_mul(&self, rhs: &U256) -> Option<U256> {
@@ -142,6 +149,10 @@ impl U256 {
     }
 
     /// 256-bit unsigned division (floor) + remainder.
+    ///
+    /// The running remainder is kept with an explicit 257th bit so
+    /// `r = (r << 1) | bit` never drops the top carry (needed when d is close
+    /// to 2^256).
     pub fn div_rem(&self, d: &U256) -> Option<(U256, U256)> {
         if d.is_zero() {
             return None;
@@ -149,17 +160,10 @@ impl U256 {
         let mut r = U256::ZERO;
         let mut q = U256::ZERO;
         for i in (0..256usize).rev() {
-            // r = (r << 1) | bit(self, i)
-            let mut carry = bit_at(self, i) as u64;
-            let mut nr = [0u64; 4];
-            for j in 0..4 {
-                let v = ((r.0.get(j).copied().unwrap_or(0) as u128) << 1) | carry as u128;
-                nr[j] = v as u64;
-                carry = (v >> 64) as u64;
-            }
-            r = U256(nr);
-            if r.cmp_u(d) != Ordering::Less {
-                r = r.checked_sub(d).unwrap_or(U256::ZERO);
+            let (nr, high) = shl1_with_bit(&r, bit_at(self, i) as u64);
+            r = nr;
+            if high || r.cmp_u(d) != Ordering::Less {
+                r = sub_wrapping(&r, d).0;
                 set_bit(&mut q, i);
             }
         }
@@ -317,24 +321,54 @@ fn div_rem_small(v: U256, d: u64) -> (U256, u32) {
     (U256(q), rem as u32)
 }
 
+fn shl1_with_bit(v: &U256, bit: u64) -> (U256, bool) {
+    let mut out = [0u64; 4];
+    let mut carry = bit & 1;
+    for j in 0..4 {
+        let cur = v.0.get(j).copied().unwrap_or(0);
+        out[j] = (cur << 1) | carry;
+        carry = cur >> 63;
+    }
+    (U256(out), carry != 0)
+}
+
+/// Wrapping `a - b` for 256-bit values; returns (result, borrow).
+fn sub_wrapping(a: &U256, b: &U256) -> (U256, bool) {
+    let mut out = [0u64; 4];
+    let mut borrow: u128 = 0;
+    for i in 0..4 {
+        let av = a.0.get(i).copied().unwrap_or(0) as u128;
+        let bv = b.0.get(i).copied().unwrap_or(0) as u128 + borrow;
+        if av >= bv {
+            out[i] = (av - bv) as u64;
+            borrow = 0;
+        } else {
+            out[i] = ((1u128 << 64) + av - bv) as u64;
+            borrow = 1;
+        }
+    }
+    (U256(out), borrow != 0)
+}
+
+/// Full 512-bit / 256-bit floor division. Returns `None` when the quotient
+/// does not fit in 256 bits. The remainder is tracked as a 257-bit value
+/// (`r_high` + 256-bit low limbs), and `r_high || r >= d` subtraction is exact:
+/// since `r < d` before each shift, the shifted value `< 2d`, so the result
+/// after subtraction always fits back in 256 bits.
 fn div_wide(num: [u64; 8], d: &U256) -> Option<U256> {
+    if d.is_zero() {
+        return None;
+    }
     let mut r = U256::ZERO;
     let mut q = U256::ZERO;
     for i in (0..512usize).rev() {
         let w = i / 64;
         let b = ((num.get(w).copied().unwrap_or(0) >> (i % 64)) & 1) as u64;
-        let mut nr = [0u64; 4];
-        let mut carry = b;
-        for j in 0..4 {
-            let v = ((r.0.get(j).copied().unwrap_or(0) as u128) << 1) | carry as u128;
-            nr[j] = v as u64;
-            carry = (v >> 64) as u64;
-        }
-        r = U256(nr);
-        if r.cmp_u(d) != Ordering::Less {
-            r = r.checked_sub(d)?;
+        let (nr, high) = shl1_with_bit(&r, b);
+        r = nr;
+        if high || r.cmp_u(d) != Ordering::Less {
+            r = sub_wrapping(&r, d).0;
             if i >= 256 {
-                // Set bit in quotient beyond 256 bits.
                 return None;
             }
             set_bit(&mut q, i);
@@ -360,41 +394,36 @@ impl fmt::Display for U256 {
     }
 }
 
-/// `ethers.formatUnits(value, decimals)`: decimal string, trailing zeros and
-/// trailing dot trimmed.
+/// `ethers.formatUnits(value, decimals)` (ethers v6):
+/// - `decimals == 0` -> plain integer string (`formatUnits(0, 0) == "0"`).
+/// - `decimals > 0` always keeps a fractional part with at least one digit
+///   (`formatUnits(0, 18) == "0.0"`, `formatUnits(120, 1) == "12.0"`);
+///   trailing zeros beyond the first fractional digit are trimmed.
 pub fn format_units(value: &U256, decimals: u32) -> String {
     if decimals == 0 {
         return value.to_dec_string();
     }
     let s = value.to_dec_string();
     let d = decimals as usize;
-    if s.len() <= d {
-        let mut out = String::from("0.");
+    let (int_part, frac) = if s.len() <= d {
+        let mut frac = String::with_capacity(d);
         for _ in 0..(d - s.len()) {
-            out.push('0');
+            frac.push('0');
         }
-        out.push_str(&s);
-        while out.ends_with('0') {
-            out.pop();
-        }
-        if out.ends_with('.') {
-            out.pop();
-        }
-        if out.is_empty() || out == "0" {
-            "0".to_string()
-        } else {
-            out
-        }
+        frac.push_str(&s);
+        ("0".to_string(), frac)
     } else {
         let split = s.len() - d;
-        let int_part = s.get(..split).unwrap_or("0");
-        let frac = s.get(split..).unwrap_or("");
-        let trimmed = frac.trim_end_matches('0');
-        if trimmed.is_empty() {
-            int_part.to_string()
-        } else {
-            format!("{}.{}", int_part, trimmed)
-        }
+        (
+            s.get(..split).unwrap_or("0").to_string(),
+            s.get(split..).unwrap_or("").to_string(),
+        )
+    };
+    let trimmed = frac.trim_end_matches('0');
+    if trimmed.is_empty() {
+        format!("{}.0", int_part)
+    } else {
+        format!("{}.{}", int_part, trimmed)
     }
 }
 
@@ -403,97 +432,100 @@ pub fn format_ether(value: &U256) -> String {
     format_units(value, 18)
 }
 
-fn parse_decimal_parts(input: &str) -> Result<(bool, String, String, i32), String> {
-    // Returns (neg, int_digits, frac_digits, exponent_adjust)
-    let s = input.trim();
-    if s.is_empty() {
-        return Err("invalid decimal value".to_string());
+fn invalid_fixed_value(input: &str) -> String {
+    format!(
+        "invalid FixedNumber string value (argument=\"value\", value=\"{}\", code=INVALID_ARGUMENT, version=6.16.0)",
+        input
+    )
+}
+
+fn too_many_decimals(input: &str) -> String {
+    format!(
+        "too many decimals for format (operation=\"fromString\", fault=\"underflow\", value=\"{}\", code=NUMERIC_FAULT, version=6.16.0)",
+        input
+    )
+}
+
+/// `ethers.parseUnits(value, decimals)` for non-negative decimal strings
+/// (ethers FixedNumber syntax: optional `-`, no `+`, no surrounding
+/// whitespace, no scientific notation; `"1."` and `".5"` are accepted,
+/// extra fractional digits are rejected unless all zero).
+///
+/// Unsigned return type: negative inputs are rejected explicitly (callers in
+/// live traders only parse non-negative amounts).
+pub fn parse_units(input: &str, decimals: u32) -> Result<U256, String> {
+    if input.is_empty() {
+        return Err(invalid_fixed_value(input));
     }
-    let (neg, rest) = if let Some(r) = s.strip_prefix('-') {
-        (true, r)
-    } else if let Some(r) = s.strip_prefix('+') {
-        (false, r)
-    } else {
-        (false, s)
+    let (neg, body) = match input.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, input),
     };
-    let (mantissa, exp) = match rest.find(['e', 'E']) {
-        Some(pos) => {
-            let m = rest.get(..pos).unwrap_or("");
-            let e = rest.get(pos + 1..).unwrap_or("");
-            let ev = e
-                .parse::<i32>()
-                .map_err(|_| "invalid exponent".to_string())?;
-            (m, ev)
-        }
-        None => (rest, 0i32),
-    };
-    let mut split = mantissa.split('.');
+    if body.is_empty() || body.starts_with('+') || body.contains('+') {
+        return Err(invalid_fixed_value(input));
+    }
+    if body.contains('e') || body.contains('E') {
+        return Err(invalid_fixed_value(input));
+    }
+    let mut split = body.split('.');
     let int_part = split.next().unwrap_or("");
     let frac_part = split.next().unwrap_or("");
     if split.next().is_some() {
-        return Err("invalid decimal value".to_string());
+        return Err(invalid_fixed_value(input));
     }
     if int_part.is_empty() && frac_part.is_empty() {
-        return Err("invalid decimal value".to_string());
+        return Err(invalid_fixed_value(input));
     }
     for ch in int_part.chars().chain(frac_part.chars()) {
         if !ch.is_ascii_digit() {
-            return Err("invalid decimal value".to_string());
+            return Err(invalid_fixed_value(input));
         }
     }
-    Ok((
-        neg,
-        int_part.to_string(),
-        frac_part.to_string(),
-        exp - frac_part.len() as i32,
-    ))
-}
-
-/// `ethers.parseUnits(value, decimals)` for non-negative decimal strings.
-/// ethers v6 rejects scientific notation (`1e-7` / `1e+21`) — parity here.
-pub fn parse_units(input: &str, decimals: u32) -> Result<U256, String> {
-    if input.contains('e') || input.contains('E') {
+    if neg {
         return Err(format!(
-            "invalid FixedNumber string value (argument=\"value\", value=\"{}\", code=INVALID_ARGUMENT, version=6.16.0)",
+            "negative value not supported by U256 parseUnits (value=\"{}\"): use signed parsing at the boundary",
             input
         ));
     }
-    let (neg, int_part, frac_part, exp_adj) = parse_decimal_parts(input)?;
-    if neg {
-        return Err("negative value not supported".to_string());
+    // digits = int + frac; value = digits * 10^(-frac_len); units = digits * 10^(decimals-frac_len)
+    let mut digits: Vec<u8> = Vec::with_capacity(int_part.len() + frac_part.len());
+    for ch in int_part.bytes().chain(frac_part.bytes()) {
+        digits.push(ch - b'0');
     }
-    let mut digits = String::new();
-    digits.push_str(&int_part);
-    digits.push_str(&frac_part);
-    // value = digits * 10^(exp_adj) ; we want units = value * 10^decimals
-    let mut shift = exp_adj + decimals as i32;
-    // strip leading zeros
-    let mut d: Vec<u8> = digits.bytes().map(|b| b - b'0').collect();
-    while d.len() > 1 && d.first().copied().unwrap_or(0) == 0 {
-        d.remove(0);
+    let mut first = 0usize;
+    while first + 1 < digits.len() && digits.get(first).copied().unwrap_or(0) == 0 {
+        first += 1;
     }
-    if d.len() == 1 && d.first().copied().unwrap_or(0) == 0 {
+    let digits = digits.get(first..).unwrap_or(&[]);
+    if digits.len() == 1 && digits.first().copied().unwrap_or(0) == 0 {
         return Ok(U256::ZERO);
     }
-    if shift < 0 {
+    let frac_len = frac_part.len() as i64;
+    let shift = decimals as i64 - frac_len;
+    let normalized: Vec<u8>;
+    let digits_ref: &[u8];
+    let shift = if shift < 0 {
         let drop = (-shift) as usize;
-        if drop > d.len() {
-            return Err("fractional component exceeds decimals".to_string());
+        if drop > digits.len() {
+            return Err(too_many_decimals(input));
         }
-        // Check dropped digits are all zero (ethers rejects non-zero excess).
-        let split = d.len() - drop;
-        if d.iter().skip(split).any(|&x| x != 0) {
-            return Err("fractional component exceeds decimals".to_string());
+        let split_at = digits.len() - drop;
+        if digits.iter().skip(split_at).any(|&x| x != 0) {
+            return Err(too_many_decimals(input));
         }
-        d.truncate(split);
-        if d.is_empty() {
+        normalized = digits.iter().take(split_at).copied().collect();
+        if normalized.is_empty() {
             return Ok(U256::ZERO);
         }
-        shift = 0;
-    }
+        digits_ref = &normalized;
+        0i64
+    } else {
+        digits_ref = digits;
+        shift
+    };
     let mut v = U256::ZERO;
     let ten = U256::from_u64(10);
-    for x in d {
+    for &x in digits_ref {
         let t = v
             .checked_mul(&ten)
             .ok_or_else(|| "value overflow".to_string())?;
