@@ -29,17 +29,19 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...eng
 
 console.log('A. 常量 / 版本 / 注册 / 门行');
 check('A1 版本 FP179 / PT327 / SPT8；常量 4；臂函数导出', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP181');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT330');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP182');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT331');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.ORGANIC_MAX_BLOCK_BUY_WALLETS_MAX, 4);
   assert.strictEqual(typeof FP.armOrganicMaxBlockBuyWalletsLow, 'function');
 });
 check('A2 注册：ACTIVATION_ONLY 首位 / GATE_ARM_CODES 首位 / 单码 / 类别 participation', () => {
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
-  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][0], ARM);
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][0], 'quiet_hold_mcap_low');
+  assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES][3], ARM);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[0], ARM);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[0], 'quiet_hold_mcap_low');
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[3], ARM);
   assert.strictEqual(FP.factorGateCategory(ARM), 'participation');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'participation');
 });
@@ -54,7 +56,7 @@ check('A3 真值表：<=4 命中（恰线 4 / 0 / 3）；>=5 放过；null/缺�
 });
 check('A4 buildFactorGates 门行：首行本臂；label/value/line/hit/category 形状正确', () => {
   const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { trendFactors: { [KEY]: 4 } });
-  assert.strictEqual(r.gates[0].id, ARM);
+  assert.strictEqual(r.gates[3].id, ARM);
   const g = row(r, ARM);
   assert.strictEqual(g.label, '参与结构·单块买方广度不足');
   assert.ok(String(g.value).includes('4'), g.value);
@@ -119,7 +121,7 @@ check('C1 前端镜像类别 participation；模板 ?v=528', () => {
   const js = fs.readFileSync(path.join(ROOT, 'src/web/static/js/experiment_signals.js'), 'utf8');
   assert.ok(/FACTOR_GATE_CATEGORY_BY_ID[\s\S]*?organic_max_block_buy_wallets_low:\s*'participation'/.test(js));
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
-  assert.ok(html.includes('experiment_signals.js?v=529'));
+  assert.ok(html.includes('experiment_signals.js?v=530'));
 });
 check('C2 源码锁：常量/臂函数/evalArm/onlyHits/门行/注册/导出', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
@@ -131,7 +133,7 @@ check('C2 源码锁：常量/臂函数/evalArm/onlyHits/门行/注册/导出', (
   assert.ok(fp.includes("organic_max_block_buy_wallets_low: ['organic_max_block_buy_wallets_low']"));
   assert.ok(fp.includes("ORGANIC_MAX_BLOCK_BUY_WALLETS_MAX, armOrganicMaxBlockBuyWalletsLow,"));
   const rs = fs.readFileSync(path.join(ROOT, 'src/market-analysis/point-type-router.js'), 'utf8');
-  assert.ok(rs.includes("const POINT_TYPE_VERSION = 'PT330';"));
+  assert.ok(rs.includes("const POINT_TYPE_VERSION = 'PT331';"));
   const codeOnly = rs.replace(/\/\/.*$/gm, '');
   assert.strictEqual((codeOnly.match(/'organic_max_block_buy_wallets_low'/g) || []).length, 2, '注册表代码 organic + 逐字一致 absorption 2 处');
 });

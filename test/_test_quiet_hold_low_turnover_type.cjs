@@ -2,7 +2,7 @@
 'use strict';
 /**
  * Golden G1（loop-20261224-wp-g1）新 pointType `quiet_hold_low_turnover` 单测（零 DB 零网络）：
- *   A. 注册表：PT330 / FP181 / SPT8 不变 / 29 类型 / index 23（unfired_low_activity 之后、high_hold_retail 之前）/
+ *   A. 注册表：PT331 / FP182 / SPT8 不变 / 29 类型 / index 23（unfired_low_activity 之后、high_hold_retail 之前）/
  *      active:true / label 逐字 / condition 3 纯 AND / policy 全直通（buyPoint:'skip'）/ 无 premise/exempt/tpa /
  *      不入做市类型清单 / assertPointTypesValid 通过 / 实验级有效激活表缺省 true 且可显式关
  *   B. condition 真值表：三边界恰线/越界、缺键/null fail-closed、快照引用键
@@ -34,7 +34,7 @@ const LABEL = '安静站住·低换手（成熟低位低换手）';
 const COND = 'tokenAgeSec >= 300 AND minMcap180s >= 10 AND actTotalBnb60s <= 1';
 const POLICY = {
     factorCheckArms: 'skip',
-    factorCheckArmActivate: [],
+    factorCheckArmActivate: ['quiet_hold_mcap_low', 'quiet_hold_top2_concentrated'],
     actFront: 'pass',
     cheatCheck: 'skip',
     buyPoint: 'skip',
@@ -52,8 +52,8 @@ const ce = new ConditionEvaluator();
 // ─────────── A. 注册表 ───────────
 console.log('A. 注册表');
 check('A1 版本 PT330 / FP181 原生 / SPT8 不变；类型数 29；index 23：unfired_low_activity → quiet_hold_low_turnover → high_hold_retail；id 唯一', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT330');
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP181');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT331');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP182');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
     assert.strictEqual(R.POINT_TYPES.length, 29);
     const ids = R.POINT_TYPES.map((t) => t.id);
@@ -64,7 +64,7 @@ check('A1 版本 PT330 / FP181 原生 / SPT8 不变；类型数 29；index 23：
     assert.strictEqual(new Set(ids).size, 29);
     assert.strictEqual(ids[ids.length - 1], 'normal');
 });
-check('A2 active:true 缺省激活 / label 逐字 / condition 3 纯 AND / policy 逐字（buyPoint:skip）', () => {
+check('A2 active:true 缺省激活 / label 逐字 / condition 3 纯 AND / policy 逐字（armed 两臂 + buyPoint:skip）', () => {
     assert.ok(T, '注册表缺 quiet_hold_low_turnover');
     assert.strictEqual(T.active, true);
     assert.strictEqual(T.label, LABEL);
@@ -172,28 +172,29 @@ check('C2 早于本类型的活跃类型（强势做市/有机/HMCT/普通做市
 });
 
 // ─────────── D. 门层联锁 ───────────
-console.log('D. 门层联锁（全直通 policy）');
-check('D1 resolveGateActivation：fp skip + 空激活臂 / af pass / cheat skip / bp skip（不是 stuffingOnly）；gateUsage 全 false', () => {
+console.log('D. 门层联锁（armed 两臂 policy）');
+check('D1 resolveGateActivation：fp skip + 两显式激活臂 / af pass / cheat skip / bp skip（不是 stuffingOnly）；仅 usage.fp=true', () => {
     const act = GL.resolveGateActivation(T.policy);
     assert.strictEqual(act.fp, 'skip');
-    assert.deepStrictEqual(act.fpActiveArms, []);
+    assert.deepStrictEqual(act.fpActiveArms, ['quiet_hold_mcap_low', 'quiet_hold_top2_concentrated']);
     assert.strictEqual(act.af, 'pass');
     assert.strictEqual(act.cheat, 'skip');
     assert.strictEqual(act.bp, 'skip');
-    assert.deepStrictEqual(GL.gateUsage(act), { fp: false, tpa: false, af: false, cheat: false, bp: false });
+    assert.deepStrictEqual(GL.gateUsage(act), { fp: true, tpa: false, af: false, cheat: false, bp: false });
 });
-check('D2 decideGateLayer 不报错：全部门 policy_pass、pass=true、零门行、writeBpRow=false', () => {
+check('D2 decideGateLayer：armed 两臂 FP assessed 放行 + AF/cheat/BP 全 policy_pass、pass=true、writeBpRow=false', () => {
     const act = GL.resolveGateActivation(T.policy);
     const r = GL.decideGateLayer({
         activation: act,
         prep: { ok: true, complete: true, anchorTickCount: 10 },
-        fp: null, tpa: null, af: null, cheat: null, bp: null,
+        fp: { status: 'assessed', pass: true, reason: null, version: FP.FACTOR_PREBUY_VERSION, arms: [], gates: [], rawHits: [] },
+        tpa: null, af: null, cheat: null, bp: null,
     });
     assert.strictEqual(r.pass, true);
     assert.strictEqual(r.primary, null);
     assert.strictEqual(r.writeBpRow, false);
-    assert.deepStrictEqual(r.sections.factorCheck.gates, []);
-    assert.strictEqual(r.sections.factorCheck.status, 'policy_pass');
+    assert.strictEqual(r.sections.factorCheck.status, 'assessed');
+    assert.strictEqual(r.sections.factorCheck.pass, true);
     assert.strictEqual(r.sections.actFrontGate.status, 'policy_pass');
     assert.strictEqual(r.sections.cheatCheck.status, 'policy_pass');
     assert.strictEqual(r.sections.buyPoint.status, 'policy_pass');
@@ -241,7 +242,7 @@ check('F1 收益页短名表收录 quiet_hold_low_turnover → 安静站住（�
 });
 check('F2 源码锁：版本行 PT330 + 注册条目条件/策略字面在场 + 顺序位于 unfired_low_activity 与 high_hold_retail 之间', () => {
     const src = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-    assert.ok(/const POINT_TYPE_VERSION = 'PT330';/.test(src));
+    assert.ok(/const POINT_TYPE_VERSION = 'PT331';/.test(src));
     assert.ok(src.includes(`id: '${ID}'`));
     assert.ok(src.includes(`condition: QUIET_HOLD_LOW_TURNOVER_CONDITION,`));
     assert.ok(src.includes("buyPoint: 'skip',"));

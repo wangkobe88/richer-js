@@ -66,7 +66,7 @@ const SF_ADDR = '0x3c0e463c95e721df0bcc8267867dadab09287777';
 
 console.log('A. 纯函数真值表 armMmBigBuyerDumping');
 check('A1 版本=FP75（本臂落地时 FP74；FP75=T313 续十三 前期买家已跑光臂在其后追加）+ 常量（1.5 / 10）+ 注册三件（显式激活臂集次末位、门码、类别=出货）', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP181');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP182');
   assert.strictEqual(FP.MM_BIG_BUYER_DUMP_MIN_BNB, 1.5);
   assert.strictEqual(FP.MM_BIG_BUYER_DUMP_MAX_LAST_SELL_SEC, 10);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));

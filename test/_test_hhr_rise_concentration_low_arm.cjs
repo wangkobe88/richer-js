@@ -49,8 +49,8 @@ const viaReg = (policy, tf, extra = {}) => FP.evaluateFactorPreBuy(cleanSnapshot
 
 console.log('A. 常量 / 版本 / 注册');
 check('A1 版本 FP178 / PT322 / SPT8；阈值常量单一来源 50.1；臂函数导出', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP181');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT330');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP182');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT331');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.HIGH_HOLD_RISE_CONCENTRATION_LOW_MAX_PCT, THRESHOLD);
   assert.strictEqual(typeof FP.armHighHoldRiseConcentrationLow, 'function');
@@ -61,9 +61,9 @@ check('A2 注册位置：ACTIVATION_ONLY 末位 / GATE_ARM_CODES 末位 / 键值
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-4)[0], 'high_hold_launch_big_buy_thin');
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-2)[0], 'hmct_sybil_cluster_thin');
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-1)[0], 'hmct_chg30_overextended');
-  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 113);
+  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 116);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 115);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 118);
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-3)[0], ARM);
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-2)[0], 'hmct_sybil_cluster_thin');
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-1)[0], 'hmct_chg30_overextended');
@@ -143,7 +143,7 @@ check('C1 仅 high_hold_retail 激活；target policy 其它维度原样；其�
   assert.strictEqual(TYPE.policy.actFront, 'pass');
   assert.strictEqual(TYPE.policy.cheatCheck, 'skip');
   assert.strictEqual(TYPE.policy.buyPoint, 'stuffingOnly');
-  assert.strictEqual(TYPE.policy.factorCheckArmActivate.length, 20);
+  assert.strictEqual(TYPE.policy.factorCheckArmActivate.length, 21);
   assert.strictEqual(TYPE.policy.factorCheckArmActivate[17], PREV_ARM);
   assert.strictEqual(TYPE.policy.factorCheckArmActivate[18], 'high_hold_launch_big_buy_thin');
   assert.strictEqual(TYPE.policy.factorCheckArmActivate[19], ARM);
@@ -157,7 +157,7 @@ check('C1 仅 high_hold_retail 激活；target policy 其它维度原样；其�
   const act = GL.resolveGateActivation(TYPE.policy);
   assert.strictEqual(act.fp, 'skip');
   assert.ok(act.fpActiveArms.includes(ARM));
-  assert.strictEqual(act.fpActiveArms.length, 20);
+  assert.strictEqual(act.fpActiveArms.length, 21);
   assert.strictEqual(act.af, 'pass');
   assert.strictEqual(act.cheat, 'skip');
   assert.strictEqual(act.bp, 'stuffingOnly');
@@ -260,7 +260,7 @@ check('E1 信号页类别镜像与后端一致；模板版本 ?v=516', () => {
   assert.ok(new RegExp(`${ARM}:\\s*'entry'`).test(js));
   assert.ok(/high_hold_rise_concentration_low:\s*'entry'/.test(js));
   const html = fs.readFileSync(path.join(ROOT, 'src', 'web', 'templates', 'experiment_signals.html'), 'utf8');
-  assert.ok(html.includes('experiment_signals.js?v=529'));
+  assert.ok(html.includes('experiment_signals.js?v=530'));
 });
 check('E2 源码接线：FP 常量/臂函数/evalArm/onlyHits/buildFactorGates/门行/导出；router 仅 target policy', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
@@ -274,7 +274,7 @@ check('E2 源码接线：FP 常量/臂函数/evalArm/onlyHits/buildFactorGates/�
   assert.ok(fp.includes("high_hold_rise_concentration_low: 'entry'"));
   assert.ok(fp.includes('HIGH_HOLD_RISE_CONCENTRATION_LOW_MAX_PCT, armHighHoldRiseConcentrationLow,'));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(rsrc.includes("'high_hold_burst_wave_sell_heavy', 'high_hold_launch_big_buy_thin', 'high_hold_rise_concentration_low'],"));
+  assert.ok(rsrc.includes("'high_hold_burst_wave_sell_heavy', 'high_hold_launch_big_buy_thin', 'high_hold_rise_concentration_low', 'hhr_weak_rebound_low'],"));
   const codeOnly = rsrc.replace(/\/\/.*$/gm, '');
   assert.strictEqual((codeOnly.match(/'high_hold_rise_concentration_low'/g) || []).length, 1, '注册表代码仅 target 1 处');
 });

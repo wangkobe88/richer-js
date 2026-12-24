@@ -146,6 +146,10 @@ const FACTOR_GATE_CATEGORIES = [
 /* FACTOR_GATE_CATEGORIES:END */
 /* FACTOR_GATE_CATEGORY_BY_ID:BEGIN */
 const FACTOR_GATE_CATEGORY_BY_ID = {
+  // P-20261224-0440Z-sellside A1 Round2 quiet_hold_low_turnover 因子过滤三臂（FP182 / PT331；显式激活，仅目标类型）
+  quiet_hold_mcap_low: 'liquidity', // quiet_hold_low_turnover 显式激活臂·安静低换手买点市值过小（marketCap<=15；活跃度流动性；显式激活，仅 quiet_hold_low_turnover）
+  quiet_hold_top2_concentrated: 'participation', // quiet_hold_low_turnover 显式激活臂·前两大持币集中度过高（top2HolderCircPct>=20；参与结构；显式激活，仅 quiet_hold_low_turnover）
+  hhr_weak_rebound_low: 'entry', // high_hold_retail 显式激活臂·买点前5秒自低点弱反弹（reboundFromLow5sPct<=7；点位形态；显式激活，仅 high_hold_retail）
   pvp: 'participation', big_buy_defer: 'participation', holder_scatter: 'participation',
   launch_squad: 'organized', even_split_crew: 'organized', oversell_residual: 'organized',
   arb_bot_holdings: 'organized', cd405: 'organized', stuffing_gate: 'organized',

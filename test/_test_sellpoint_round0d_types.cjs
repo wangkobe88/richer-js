@@ -56,8 +56,8 @@ const GOOD = {
 // ─────────── A. 注册表 ───────────
 console.log('A. 注册表');
 check('A1 PT322 / FP178 / SPT8；类型数 23（Round0e 追加 2）；block(12) → famous(13) → peakcap(14) → confirm(15)；normal 末位', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT330');
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP181');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT331');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP182');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
     assert.strictEqual(R.POINT_TYPES.length, 29);
     const ids = R.POINT_TYPES.map((t) => t.id);
@@ -237,8 +237,8 @@ check('E2 分类阶梯：GOOD 帧 control→mm_early_sellpoint_block；famous→
     const rFam = R.classifyPointType(GOOD, ACTIVE_FAMOUS);
     assert.strictEqual(rCtl.type, BLOCK_ID);
     assert.strictEqual(rFam.type, ID);
-    assert.strictEqual(rCtl.version, 'PT330');
-    assert.strictEqual(rFam.version, 'PT330');
+    assert.strictEqual(rCtl.version, 'PT331');
+    assert.strictEqual(rFam.version, 'PT331');
     assert.deepStrictEqual(rFam.policy, EMPTY_POLICY);
     const over = { ...GOOD, recentFamousSellBnb: 0.8462 };
     assert.strictEqual(R.classifyPointType(over, ACTIVE_CONTROL).type, BLOCK_ID, 'control 块无 famous 过滤（留给其它路径）');
