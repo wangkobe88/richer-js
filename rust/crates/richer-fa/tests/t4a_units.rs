@@ -1651,10 +1651,10 @@ fn lazy_holder_tokens_undefined_until_wallet_segment() {
     let st = fa.get_token_state("0xht").expect("state");
     assert_eq!(
         encode_state_field(st, "_allHoldTokens"),
-        Some(json!(1000.0))
+        Some(json!(1000))
     );
     assert_eq!(
         encode_state_field(st, "_freshHoldTokens"),
-        Some(json!(0.0))
+        Some(json!(0))
     );
 }
