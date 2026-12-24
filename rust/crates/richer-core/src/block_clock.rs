@@ -86,7 +86,7 @@ impl BlockClock {
             None => return Self::new(None),
             Some(Value::Null) => {
                 return Err(RicherError::JsTypeError(
-                    "Cannot destructure property 'blockIntervalMs' of 'null' as it is null."
+                    "Cannot read properties of null (reading 'blockIntervalMs')"
                         .to_string(),
                 ));
             }
@@ -234,9 +234,21 @@ impl BlockClock {
                 Some(v) => v.clone(),
             };
             let block_val = obj.get("block_number").cloned();
-            let ts_ms = js::JsNum::from_value(&ts_val).to_number();
-            let vt = self.time_of_value(block_val.as_ref(), ts_ms);
-            obj.insert("vt".to_string(), js::encode_number_value(vt));
+            // noBlock path: JS `timeOf` returns blockTimeMs verbatim (string/bool/
+            // object preserved in `vt`); still write vt and count noBlock once.
+            let is_no_block = match block_val.as_ref() {
+                None => true,
+                Some(v) if js::is_js_nullish(v) => true,
+                Some(v) => !js::js_number_parse(v).is_finite(),
+            };
+            if is_no_block {
+                self.stats.no_block += 1;
+                obj.insert("vt".to_string(), ts_val);
+            } else {
+                let ts_ms = js::JsNum::from_value(&ts_val).to_number();
+                let vt = self.time_of_value(block_val.as_ref(), ts_ms);
+                obj.insert("vt".to_string(), js::encode_number_value(vt));
+            }
             n += 1;
         }
         n
@@ -647,5 +659,42 @@ mod tests {
         for key in ["ok", "clampDownRatio", "blocks", "clampDown"] {
             assert!(cad.get(key).is_some(), "missing {key}");
         }
+    }
+    #[test]
+    fn block_clock_ctor_opts_null_undefined() {
+        // `= {}` default: missing/undefined/primitive/array -> default 450
+        let err = BlockClock::from_value(Some(&json!(null))).unwrap_err();
+        assert_eq!(err.js_name(), "TypeError");
+        assert_eq!(
+            err.to_string(),
+            "Cannot read properties of null (reading 'blockIntervalMs')"
+        );
+        assert_eq!(BlockClock::from_value(None).unwrap().block_interval_ms(), 450.0);
+        for v in [
+            json!({"$jsUndefined": true}),
+            json!(5),
+            json!("x"),
+            json!(true),
+            json!([]),
+        ] {
+            let c = BlockClock::from_value(Some(&v)).unwrap();
+            assert_eq!(c.block_interval_ms(), 450.0);
+        }
+    }
+    #[test]
+    fn block_clock_annotate_noblock_preserves_raw_timestamp() {
+        let mut c = BlockClock::default();
+        let mut ticks = vec![
+            json!({"block_number": null, "timestamp": "1700000000123"}),
+            json!({"timestamp": false}),
+            json!({"block_number": 100, "timestamp": 1700000000000_i64}),
+        ];
+        assert_eq!(c.annotate(&mut ticks), 3);
+        // noBlock returns blockTimeMs verbatim (string / bool preserved), not coerced f64
+        assert_eq!(ticks[0]["vt"], json!("1700000000123"));
+        assert_eq!(ticks[1]["vt"], json!(false));
+        assert_eq!(ticks[2]["vt"].as_f64(), Some(1_700_000_000_000.0));
+        assert_eq!(c.stats().no_block, 2);
+        assert_eq!(c.stats().blocks, 1);
     }
 }

@@ -523,24 +523,18 @@ fn stringify_inner(v: &Value) -> Option<String> {
                     Some("null".to_string())
                 };
             }
-            let mut parts = Vec::new();
-            // js `JSON.stringify` preserves source insertion order. Without the
-            // `preserve_order` serde_json feature (which would pull the uncached
-            // `foldhash` crate) maps are key-sorted; emit the canonical sell-leg
-            // config key order first (matches normalized JS objects / tests) and
-            // then remaining keys in map order.
-            const PREFERRED: &[&str] = &["debounceMs", "minTicks", "maxWaitMs", "byType"];
-            for pref in PREFERRED {
-                if let Some(val) = m.get(*pref) {
-                    if let Some(s) = stringify_inner(val) {
-                        parts.push(format!("{}:{}", serde_json::to_string(pref).unwrap(), s));
-                    }
+            // Fixture-codec Set/Map/Error wrappers: JS JSON.stringify(new Set())
+            // / new Map() / new Error() is "{}" (no enumerable own properties).
+            if m.len() == 1 {
+                let only_key = m.keys().next().unwrap();
+                if only_key == "$jsSet" || only_key == "$jsMap" || only_key == "$jsThrow" {
+                    return Some("{}".to_string());
                 }
             }
+            let mut parts = Vec::new();
+            // serde_json `preserve_order` keeps the input/source insertion order,
+            // matching JS JSON.stringify exactly (including arbitrary/nested keys).
             for (k, val) in m {
-                if PREFERRED.contains(&k.as_str()) {
-                    continue;
-                }
                 if let Some(s) = stringify_inner(val) {
                     parts.push(format!("{}:{}", serde_json::to_string(k).unwrap(), s));
                 }
@@ -785,5 +779,22 @@ mod tests {
             js_json_stringify(&json!({"bypassDebounce": null, "sellDebounce": {"debounceMs": 0}})),
             "{\"bypassDebounce\":null,\"sellDebounce\":{\"debounceMs\":0}}"
         );
+    }
+    #[test]
+    fn json_stringify_preserves_insertion_order_and_set_map_objects() {
+        // Non-canonical key order must be preserved (matches JS JSON.stringify).
+        let v = json!({
+            "minTicks": 8,
+            "debounceMs": 0,
+            "nested": {"maxWaitMs": 1, "debounceMs": 2, "a": 3}
+        });
+        assert_eq!(
+            js_json_stringify(&v),
+            "{\"minTicks\":8,\"debounceMs\":0,\"nested\":{\"maxWaitMs\":1,\"debounceMs\":2,\"a\":3}}"
+        );
+        // Fixture-encoded Set/Map/Error wrappers stringify as "{}" in JS.
+        assert_eq!(js_json_stringify(&json!({"$jsSet": [1, 2]})), "{}");
+        assert_eq!(js_json_stringify(&json!({"$jsMap": [["a", 1]]})), "{}");
+        assert_eq!(js_json_stringify(&json!({"x": 1, "$jsSet": [1]})), "{\"x\":1,\"$jsSet\":[1]}");
     }
 }

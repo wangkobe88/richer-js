@@ -63,7 +63,8 @@ pub struct TickDebouncer {
 fn normalize_tick(tick: Option<&Value>) -> Option<Value> {
     match tick {
         None => None,
-        Some(v) if js::is_js_nullish(v) => None,
+        Some(v) if js::is_js_undefined(v) => Some(js::js_undefined_encoded()),
+        Some(Value::Null) => None,
         Some(v) => Some(v.clone()),
     }
 }
@@ -121,7 +122,33 @@ impl TickDebouncer {
     }
 
     /// JS-shaped constructor `new TickDebouncer({...})`.
-    pub fn from_opts_value(opts: Option<&Value>) -> Self {
+    ///
+    /// JS has **no** `= {}` default for the options parameter: no argument /
+    /// explicit `undefined` and `null` both throw a destructuring TypeError
+    /// (Node 23.4 exact messages below). Other primitives/arrays box and yield
+    /// undefined properties -> defaults.
+    pub fn from_opts_value(opts: Option<&Value>) -> RicherResult<Self> {
+        match opts {
+            None => {
+                return Err(RicherError::JsTypeError(
+                    "Cannot destructure property 'debounceMs' of 'undefined' as it is undefined."
+                        .to_string(),
+                ))
+            }
+            Some(v) if js::is_js_undefined(v) => {
+                return Err(RicherError::JsTypeError(
+                    "Cannot destructure property 'debounceMs' of 'undefined' as it is undefined."
+                        .to_string(),
+                ))
+            }
+            Some(Value::Null) => {
+                return Err(RicherError::JsTypeError(
+                    "Cannot destructure property 'debounceMs' of 'object null' as it is null."
+                        .to_string(),
+                ))
+            }
+            _ => {}
+        }
         let get = |k: &str| -> Option<Value> { opts.and_then(|o| js::js_get_prop(o, k)).cloned() };
         let debounce = match get("debounceMs") {
             None => JsNum::Undefined,
@@ -137,7 +164,7 @@ impl TickDebouncer {
             Some(Value::String(s)) if s == "virtual" => DebounceMode::Virtual,
             _ => DebounceMode::Real,
         };
-        Self::from_js_num(debounce, max_wait, mode)
+        Ok(Self::from_js_num(debounce, max_wait, mode))
     }
 
     pub fn mode(&self) -> DebounceMode {
@@ -582,7 +609,7 @@ mod tests {
         dr2.touch_real(&mut s, "T", None, 42.0);
         assert_eq!(dr2.pending_snapshot()[0].1.tick, None);
         // debounceMs undefined: not immediate, advance never expires by silent gate
-        let mut du = TickDebouncer::from_opts_value(Some(&json!({"mode": "virtual"})));
+        let mut du = TickDebouncer::from_opts_value(Some(&json!({"mode": "virtual"}))).unwrap();
         du.touch_virtual("T", Some(&tick(100.0)), None).unwrap();
         assert_eq!(du.size(), 1);
         assert!(du.advance(1e9).is_empty());
@@ -779,5 +806,60 @@ mod tests {
         let mut d2 = TickDebouncer::new(Some(200.0), Some(0.0), DebounceMode::Virtual);
         assert!(d2.touch_virtual("T", None, Some(&JsNum::Null)).unwrap().is_empty());
         assert_eq!(d2.pending_snapshot()[0].1.tick, None);
+    }
+    #[test]
+    fn td_ctor_value_adapter_null_undefined_type_errors() {
+        // JS has no `= {}` default: no arg / explicit undefined -> same TypeError;
+        // null -> 'object null' wording (Node 23.4 verbatim).
+        let u = json!({"$jsUndefined": true});
+        for opts in [None, Some(&u)] {
+            let err = TickDebouncer::from_opts_value(opts).unwrap_err();
+            assert_eq!(err.js_name(), "TypeError");
+            assert_eq!(
+                err.to_string(),
+                "Cannot destructure property 'debounceMs' of 'undefined' as it is undefined."
+            );
+        }
+        let err = TickDebouncer::from_opts_value(Some(&json!(null))).unwrap_err();
+        assert_eq!(err.js_name(), "TypeError");
+        assert_eq!(
+            err.to_string(),
+            "Cannot destructure property 'debounceMs' of 'object null' as it is null."
+        );
+        // Primitive/array opts box with undefined properties -> defaults (no throw)
+        for v in [json!(5), json!("x"), json!(true), json!([])] {
+            let d = TickDebouncer::from_opts_value(Some(&v)).unwrap();
+            assert_eq!(d.mode(), DebounceMode::Real);
+        }
+        // Empty object is valid (defaults: debounce/maxWait undefined -> real mode)
+        let d = TickDebouncer::from_opts_value(Some(&json!({}))).unwrap();
+        assert_eq!(d.mode(), DebounceMode::Real);
+    }
+    #[test]
+    fn td_undefined_tick_distinct_from_null() {
+        let undef = json!({"$jsUndefined": true});
+        // virtual immediate: undefined tick TypeError message says undefined
+        let mut d0 = TickDebouncer::new(Some(0.0), Some(0.0), DebounceMode::Virtual);
+        let e = d0.touch_virtual("T", Some(&undef), None).unwrap_err();
+        assert_eq!(
+            e.to_string(),
+            "Cannot read properties of undefined (reading 'timestamp')"
+        );
+        // real stores/snapshots/emits tick as $jsUndefined (not null)
+        let mut dr = TickDebouncer::new(Some(100.0), Some(0.0), DebounceMode::Real);
+        let mut s = FakeScheduler::at(0.0);
+        dr.touch_real(&mut s, "T", Some(&undef), 0.0);
+        let snap = dr.pending_snapshot();
+        assert_eq!(snap[0].1.tick, Some(json!({"$jsUndefined": true})));
+        s.advance_clock(100.0);
+        let fired = s.fire_next_due().unwrap();
+        let ev = dr.on_timer_fired(&mut s, &fired).unwrap();
+        assert_eq!(ev.tick, Some(json!({"$jsUndefined": true})));
+        // virtual with touchTs=null does not read tick.timestamp; entry keeps undefined
+        let mut dv = TickDebouncer::new(Some(100.0), Some(0.0), DebounceMode::Virtual);
+        dv.touch_virtual("T", Some(&undef), Some(&JsNum::Null)).unwrap();
+        let snap_v = dv.pending_snapshot();
+        assert_eq!(snap_v[0].1.tick, Some(json!({"$jsUndefined": true})));
+        assert_eq!(snap_v[0].1.burst_start, JsNum::Null);
     }
 }

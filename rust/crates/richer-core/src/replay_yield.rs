@@ -99,7 +99,7 @@ impl ReplayYielder {
             },
             Some(Value::Null) => {
                 return Err(RicherError::JsTypeError(
-                    "Cannot destructure property 'sliceMs' of 'null' as it is null.".to_string(),
+                    "Cannot read properties of null (reading 'sliceMs')".to_string(),
                 ));
             }
             Some(_) => return Self::new(None),
@@ -357,5 +357,25 @@ mod tests {
         assert_eq!(y3.stats().max_gap_ms, 10.0);
         assert!(y3.tick(1012.0).is_none());
         assert!(y3.tick(1013.0).is_some());
+    }
+    #[test]
+    fn replay_yield_opts_null_undefined() {
+        let err = ReplayYielder::from_value(Some(&json!(null))).unwrap_err();
+        assert_eq!(err.js_name(), "TypeError");
+        assert_eq!(
+            err.to_string(),
+            "Cannot read properties of null (reading 'sliceMs')"
+        );
+        assert_eq!(ReplayYielder::from_value(None).unwrap().stats().slice_ms, 8.0);
+        for v in [
+            json!({"$jsUndefined": true}),
+            json!(5),
+            json!("x"),
+            json!(true),
+            json!([]),
+        ] {
+            let y = ReplayYielder::from_value(Some(&v)).unwrap();
+            assert_eq!(y.stats().slice_ms, 8.0);
+        }
     }
 }

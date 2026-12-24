@@ -5,6 +5,7 @@
 //! == null` rejects, `reason || null` keeps non-string truthy values, `if (pass)`
 //! is truthy (not strict `=== true`), attempts are returned as shallow array copies.
 
+use crate::error::{RicherError, RicherResult};
 use crate::js::{self, JsNum};
 use crate::ordered::OrderedMap;
 use serde::{Deserialize, Serialize};
@@ -141,7 +142,16 @@ impl FpRetryTracker {
     }
 
     /// JS-shaped constructor `new FpRetryTracker({ spacingMs = 200, horizonMs = 30000 } = {})`.
-    pub fn from_opts_value(opts: Option<&Value>) -> Self {
+    ///
+    /// Missing/`undefined` opts -> default `{}`; `null` opts throws Node 23.4
+    /// TypeError (`Cannot read properties of null (reading 'spacingMs')`);
+    /// other primitives/arrays box and yield undefined properties -> defaults.
+    pub fn from_opts_value(opts: Option<&Value>) -> RicherResult<Self> {
+        if let Some(Value::Null) = opts {
+            return Err(RicherError::JsTypeError(
+                "Cannot read properties of null (reading 'spacingMs')".to_string(),
+            ));
+        }
         let get = |k: &str| -> Option<&Value> {
             opts.filter(|o| matches!(o, Value::Object(_)))
                 .and_then(|o| js::js_get_prop(o, k))
@@ -158,13 +168,13 @@ impl FpRetryTracker {
         };
         let spacing = spacing_raw.to_number();
         let horizon = horizon_raw.to_number();
-        Self {
+        Ok(Self {
             spacing_ms: spacing,
             horizon_ms: horizon,
             spacing_ms_raw: spacing_raw,
             horizon_ms_raw: horizon_raw,
             pendings: OrderedMap::new(),
-        }
+        })
     }
 
     pub fn size(&self) -> usize {
@@ -335,7 +345,7 @@ mod tests {
         let tk = FpRetryTracker::default();
         assert_eq!(tk.spacing_ms, 200.0);
         assert_eq!(tk.horizon_ms, 30000.0);
-        let tk2 = FpRetryTracker::from_opts_value(Some(&json!({"spacingMs": 2000})));
+        let tk2 = FpRetryTracker::from_opts_value(Some(&json!({"spacingMs": 2000}))).unwrap();
         assert_eq!(tk2.spacing_ms, 2000.0);
         assert_eq!(tk2.horizon_ms, 30000.0);
         let tk3 = FpRetryTracker::new(1.0, 2.0);
@@ -598,5 +608,28 @@ mod tests {
         let v = serde_json::to_value(&r).unwrap();
         assert_eq!(v.as_object().unwrap().len(), 4);
         assert_eq!(v["remaining"], json!(2));
+    }
+    #[test]
+    fn fpr_ctor_value_adapter_null_undefined() {
+        // `= {}` default: missing / undefined -> defaults
+        let u = json!({"$jsUndefined": true});
+        for opts in [None, Some(&u)] {
+            let tk = FpRetryTracker::from_opts_value(opts).unwrap();
+            assert_eq!(tk.spacing_ms, 200.0);
+            assert_eq!(tk.horizon_ms, 30000.0);
+        }
+        // null opts -> TypeError reading 'spacingMs' (Node 23.4 verbatim)
+        let err = FpRetryTracker::from_opts_value(Some(&json!(null))).unwrap_err();
+        assert_eq!(err.js_name(), "TypeError");
+        assert_eq!(
+            err.to_string(),
+            "Cannot read properties of null (reading 'spacingMs')"
+        );
+        // primitive/array opts box with undefined properties -> defaults
+        for v in [json!(5), json!("x"), json!(true), json!([])] {
+            let tk = FpRetryTracker::from_opts_value(Some(&v)).unwrap();
+            assert_eq!(tk.spacing_ms, 200.0);
+            assert_eq!(tk.horizon_ms, 30000.0);
+        }
     }
 }

@@ -695,14 +695,13 @@ fn run_platforms_single(case: &Value) -> Value {
         }
         "resolvePlatformsNewArray" => {
             let platform = input.get("platform").cloned().unwrap_or(Value::Null);
-            let a = resolve_platforms_value(Some(&platform));
+            let mut a = resolve_platforms_value(Some(&platform));
             let b = resolve_platforms_value(Some(&platform));
-            let distinct = a != b || true; // independent Vec allocations (pointer distinct in JS)
-            let _ = b;
-            let mut c = resolve_platforms_value(Some(&platform));
-            c.push("MUTATED");
-            let d = resolve_platforms_value(Some(&platform));
-            json!({"distinct": distinct, "afterMutate": d})
+            // Both Vecs live simultaneously; distinct allocations cannot share base ptr.
+            let distinct = a.as_ptr() != b.as_ptr();
+            a.push("MUTATED");
+            let c = resolve_platforms_value(Some(&platform));
+            json!({"distinct": distinct, "afterMutate": c})
         }
         other => panic!("unknown platforms op {other}"),
     }
@@ -806,14 +805,14 @@ fn run_buy_throttle_state(case: &Value) -> Value {
 
 // ───────────────────────── fp-retry-tracker ─────────────────────────
 
-fn fpr_ctor_value(case: &Value) -> FpRetryTracker {
+fn fpr_ctor_value(case: &Value) -> Result<FpRetryTracker, RicherError> {
     if let Some(ctor) = case.get("ctor") {
         if js::is_js_undefined(ctor) {
-            return FpRetryTracker::default();
+            return FpRetryTracker::from_opts_value(None);
         }
         FpRetryTracker::from_opts_value(Some(ctor))
     } else {
-        FpRetryTracker::default()
+        FpRetryTracker::from_opts_value(None)
     }
 }
 
@@ -822,7 +821,10 @@ fn run_fp_retry_single(case: &Value) -> Value {
     if op != "ctor" {
         panic!("unknown fp-retry-tracker op {op}");
     }
-    let tk = fpr_ctor_value(case);
+    let tk = match fpr_ctor_value(case) {
+        Ok(tk) => tk,
+        Err(e) => return throw_from_error(&e),
+    };
     json!({
         "spacingMs": tk.spacing_ms_value().to_json_value(),
         "horizonMs": tk.horizon_ms_value().to_json_value(),
@@ -837,7 +839,10 @@ fn fpr_pending_json(p: Option<richer_core::fp_retry_tracker::FpPending>) -> Valu
 }
 
 fn run_fp_retry_state(case: &Value) -> Value {
-    let mut tk = fpr_ctor_value(case);
+    let mut tk = match fpr_ctor_value(case) {
+        Ok(tk) => tk,
+        Err(e) => return throw_from_error(&e),
+    };
     fn pending_snapshot(tk: &FpRetryTracker) -> Value {
         let mut out = Vec::new();
         for tok in tk.pending_tokens() {
@@ -952,7 +957,8 @@ struct StateDriver {
 }
 
 impl StateDriver {
-    fn new(module: StateModule, case: &Value) -> Self {
+    fn new(module: StateModule, case: &Value) -> Result<Self, RicherError> {
+        // JS harness: `const ctor = hasOwn(caseDef,'ctor') ? decode(caseDef.ctor) : {}`
         let ctor = case.get("ctor").cloned().unwrap_or(json!({}));
         let mode = ctor
             .get("mode")
@@ -961,20 +967,31 @@ impl StateDriver {
             .unwrap_or_else(|| "real".to_string());
         let real = mode != "virtual";
         let (scd, td) = match module {
-            StateModule::SellConfirm => (
-                Some(SellConfirmDebouncer::from_opts_value(Some(&ctor))),
-                None,
-            ),
-            StateModule::Tick => (None, Some(TickDebouncer::from_opts_value(Some(&ctor)))),
+            StateModule::SellConfirm => {
+                let d = if js::is_js_undefined(&ctor) {
+                    SellConfirmDebouncer::from_opts_value(None)?
+                } else {
+                    SellConfirmDebouncer::from_opts_value(Some(&ctor))?
+                };
+                (Some(d), None)
+            }
+            StateModule::Tick => {
+                let d = if js::is_js_undefined(&ctor) {
+                    TickDebouncer::from_opts_value(None)?
+                } else {
+                    TickDebouncer::from_opts_value(Some(&ctor))?
+                };
+                (None, Some(d))
+            }
         };
-        Self {
+        Ok(Self {
             module,
             real,
             scheduler: FakeScheduler::at(0.0),
             trace_prev: (0, 0, 0),
             scd,
             td,
-        }
+        })
     }
 
     fn drain_trace(&mut self) -> Value {
@@ -1061,8 +1078,11 @@ impl StateDriver {
             match op {
                 "touch" => {
                     let token = step["token"].as_str().unwrap();
-                    let tick_owned = step.get("tick").cloned();
-                    let tick = tick_owned.as_ref().filter(|v| !js::is_js_nullish(v));
+                    let tick_owned = step
+                        .get("tick")
+                        .cloned()
+                        .unwrap_or_else(js::js_undefined_encoded);
+                    let tick = Some(&tick_owned);
                     let leg_opts_val = step.get("legOpts");
                     let leg_opts = leg_opts_val.map(|v| SellLegOpts::from_value(Some(v)));
                     match self.module {
@@ -1408,8 +1428,10 @@ fn sell_confirm_debouncer_fixture_parity() {
             r.skipped += 1;
             continue;
         }
-        let mut d = StateDriver::new(StateModule::SellConfirm, case);
-        let actual = d.run_state_case(case);
+        let actual = match StateDriver::new(StateModule::SellConfirm, case) {
+            Ok(mut d) => d.run_state_case(case),
+            Err(e) => throw_from_error(&e),
+        };
         r.check(id, &case["expected"], &actual);
     }
     r.finish();
@@ -1426,8 +1448,10 @@ fn tick_debouncer_fixture_parity() {
             r.skipped += 1;
             continue;
         }
-        let mut d = StateDriver::new(StateModule::Tick, case);
-        let actual = d.run_state_case(case);
+        let actual = match StateDriver::new(StateModule::Tick, case) {
+            Ok(mut d) => d.run_state_case(case),
+            Err(e) => throw_from_error(&e),
+        };
         r.check(id, &case["expected"], &actual);
     }
     r.finish();

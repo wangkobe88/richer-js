@@ -64,7 +64,7 @@ pub struct FireInfo {
     #[serde(default)]
     pub forced: bool,
     #[serde(default)]
-    pub type_key: Option<String>,
+    pub type_key: Option<JsNum>,
 }
 
 impl FireInfo {
@@ -73,7 +73,7 @@ impl FireInfo {
         let prop = |k: &str| js::js_get_prop(v, k).cloned();
         let forced = matches!(prop("forced"), Some(Value::Bool(true)));
         let type_key = match prop("typeKey") {
-            Some(x) if js::js_is_truthy(&x) => Some(js::js_to_string_value(&x)),
+            Some(x) if !js::is_js_nullish(&x) => Some(JsNum::from_value(&x)),
             _ => None,
         };
         Self {
@@ -103,7 +103,7 @@ impl FireInfo {
             min_ticks: JsNum::Number(min_ticks),
             max_wait_ms: JsNum::Number(max_wait_ms),
             forced,
-            type_key,
+            type_key: type_key.map(|s| JsNum::Other(Value::String(s))),
         }
     }
 }
@@ -118,7 +118,7 @@ pub struct FireTrace {
     pub wait_ms: JsNum,
     pub ticks: JsNum,
     #[serde(rename = "type", skip_serializing_if = "Option::is_none", default)]
-    pub r#type: Option<String>,
+    pub r#type: Option<JsNum>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub forced: Option<bool>,
 }
@@ -337,7 +337,7 @@ pub fn sell_debounce_fire_trace(info: &FireInfo, fire_ts: f64) -> FireTrace {
     let type_field = info
         .type_key
         .as_ref()
-        .filter(|s| !s.is_empty())
+        .filter(|v| v.is_truthy())
         .cloned();
     FireTrace {
         mode: "window".to_string(),
@@ -805,5 +805,70 @@ mod tests {
         assert_eq!(max_sell_debounce_ms(Some(&[bt_raw])).unwrap(), 8000.0);
         let bad = vec![json!({"id": "x", "action": "sell"})];
         assert!(max_sell_debounce_ms(Some(&bad)).is_err());
+    }
+    #[test]
+    fn resolve_invalid_preserves_noncanonical_key_order() {
+        const PREFIX: &str = "卖腿[";
+        // Minimal counterexample from QA B-1: minTicks before debounceMs.
+        let leg = json!({
+            "id": "x", "action": "sell",
+            "sellDebounce": {"minTicks": 8, "debounceMs": 0}
+        });
+        let err = resolve_sell_leg_debounce(Some(&leg), None).unwrap_err();
+        assert!(err.to_string().starts_with(PREFIX));
+        assert!(
+            err.to_string()
+                .ends_with(": {\"sellDebounce\":{\"minTicks\":8,\"debounceMs\":0}}"),
+            "got={}",
+            err
+        );
+        // Nested byType key order + top-level bypassDebounce ordering.
+        let leg2 = json!({
+            "id": "y", "action": "sell", "bypassDebounce": false,
+            "sellDebounce": {
+                "minTicks": 8, "debounceMs": 0,
+                "byType": {
+                    "mid_cap": {"maxWaitMs": 5, "debounceMs": 0, "minTicks": 1},
+                    "low_cap": {"minTicks": 2, "maxWaitMs": 3, "debounceMs": 4}
+                }
+            }
+        });
+        let err2 = resolve_sell_leg_debounce(Some(&leg2), None).unwrap_err();
+        assert!(
+            err2.to_string().ends_with(
+                ": {\"bypassDebounce\":false,\"sellDebounce\":{\"minTicks\":8,\"debounceMs\":0,\"byType\":{\"mid_cap\":{\"maxWaitMs\":5,\"debounceMs\":0,\"minTicks\":1},\"low_cap\":{\"minTicks\":2,\"maxWaitMs\":3,\"debounceMs\":4}}}}"
+            ),
+            "got={}",
+            err2
+        );
+        // Encoded Set/Map wrappers serialize as "{}" like JS JSON.stringify(new Set/Map).
+        let leg3 = json!({
+            "id": "z", "action": "sell",
+            "sellDebounce": {
+                "minTicks": 8, "debounceMs": 0,
+                "set": {"$jsSet": [1, 2]}, "map": {"$jsMap": [["a", 1]]}
+            }
+        });
+        let err3 = resolve_sell_leg_debounce(Some(&leg3), None).unwrap_err();
+        assert!(
+            err3.to_string().ends_with(
+                ": {\"sellDebounce\":{\"minTicks\":8,\"debounceMs\":0,\"set\":{},\"map\":{}}}"
+            ),
+            "got={}",
+            err3
+        );
+    }
+    #[test]
+    fn fire_trace_non_string_truthy_type_key_preserved() {
+        let info_v = json!({
+            "startTs": 1000, "ticksSeen": 1, "debounceMs": 100,
+            "minTicks": 0, "maxWaitMs": 1000, "forced": false, "typeKey": 5
+        });
+        let info = FireInfo::from_value(&info_v);
+        let v = serde_json::to_value(sell_debounce_fire_trace(&info, 1100.0)).unwrap();
+        assert_eq!(v["type"], json!(5)); // raw truthy value preserved (not stringified)
+        let info_zero = FireInfo::from_value(&json!({"startTs": 0, "typeKey": 0}));
+        let v0 = serde_json::to_value(sell_debounce_fire_trace(&info_zero, 0.0)).unwrap();
+        assert!(v0.get("type").is_none());
     }
 }

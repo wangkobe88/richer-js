@@ -55,9 +55,11 @@ pub struct SellConfirmStats {
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SellLegOpts {
-    pub debounce_ms: Option<f64>,
-    pub min_ticks: Option<f64>,
-    pub max_wait_ms: Option<f64>,
+    /// `None` = absent/null/undefined (fallback to ctor); otherwise raw JS value
+    /// (numeric strings etc. preserved for snapshots/fire info, coerced on use).
+    pub debounce_ms: Option<JsNum>,
+    pub min_ticks: Option<JsNum>,
+    pub max_wait_ms: Option<JsNum>,
     pub type_key: Option<String>,
 }
 
@@ -69,11 +71,11 @@ impl SellLegOpts {
         if !js::js_is_truthy(v) {
             return Self::default();
         }
-        let read_num = |k: &str| -> Option<f64> {
+        let read_num = |k: &str| -> Option<JsNum> {
             match js::js_get_prop(v, k) {
                 None => None,
                 Some(x) if js::is_js_nullish(x) => None,
-                Some(x) => Some(js::js_number_parse(x)),
+                Some(x) => Some(JsNum::from_value(x)),
             }
         };
         let type_key = match js::js_get_prop(v, "typeKey") {
@@ -95,9 +97,9 @@ impl SellLegOpts {
         type_key: Option<&str>,
     ) -> Self {
         Self {
-            debounce_ms,
-            min_ticks,
-            max_wait_ms,
+            debounce_ms: debounce_ms.map(JsNum::Number),
+            min_ticks: min_ticks.map(JsNum::Number),
+            max_wait_ms: max_wait_ms.map(JsNum::Number),
             type_key: type_key.map(|s| s.to_string()),
         }
     }
@@ -179,10 +181,8 @@ struct ScEntry {
 
 #[derive(Debug, Clone)]
 struct TimerMeta {
-    #[allow(dead_code)]
     token: String,
     epoch: u64,
-    #[allow(dead_code)]
     kind: TimerKind,
 }
 
@@ -210,7 +210,8 @@ fn tick_is_nullish(tick: Option<&Value>) -> bool {
 fn normalize_tick(tick: Option<&Value>) -> Option<Value> {
     match tick {
         None => None,
-        Some(v) if js::is_js_nullish(v) => None,
+        Some(v) if js::is_js_undefined(v) => Some(js::js_undefined_encoded()),
+        Some(Value::Null) => None,
         Some(v) => Some(v.clone()),
     }
 }
@@ -310,7 +311,33 @@ impl SellConfirmDebouncer {
     }
 
     /// JS-shaped constructor `new SellConfirmDebouncer({...})`.
-    pub fn from_opts_value(opts: Option<&Value>) -> Self {
+    ///
+    /// JS has **no** `= {}` default for the options parameter: no argument /
+    /// explicit `undefined` and `null` both throw a destructuring TypeError
+    /// (Node 23.4 exact messages below). Other primitives/arrays box and yield
+    /// undefined properties -> defaults.
+    pub fn from_opts_value(opts: Option<&Value>) -> RicherResult<Self> {
+        match opts {
+            None => {
+                return Err(RicherError::JsTypeError(
+                    "Cannot destructure property 'debounceMs' of 'undefined' as it is undefined."
+                        .to_string(),
+                ))
+            }
+            Some(v) if js::is_js_undefined(v) => {
+                return Err(RicherError::JsTypeError(
+                    "Cannot destructure property 'debounceMs' of 'undefined' as it is undefined."
+                        .to_string(),
+                ))
+            }
+            Some(Value::Null) => {
+                return Err(RicherError::JsTypeError(
+                    "Cannot destructure property 'debounceMs' of 'object null' as it is null."
+                        .to_string(),
+                ))
+            }
+            _ => {}
+        }
         let get = |k: &str| -> Option<Value> {
             opts.and_then(|o| js::js_get_prop(o, k)).cloned()
         };
@@ -333,7 +360,7 @@ impl SellConfirmDebouncer {
             Some(Value::String(s)) if s == "virtual" => DebounceMode::Virtual,
             _ => DebounceMode::Real,
         };
-        Self::from_js_num(debounce, min_ticks, max_wait, mode)
+        Ok(Self::from_js_num(debounce, min_ticks, max_wait, mode))
     }
 
     pub fn mode(&self) -> DebounceMode {
@@ -371,16 +398,13 @@ impl SellConfirmDebouncer {
     fn resolve_opts(&self, leg_opts: Option<&SellLegOpts>) -> (JsNum, JsNum, JsNum, Option<String>) {
         let opt = leg_opts;
         let debounce_ms = opt
-            .and_then(|o| o.debounce_ms)
-            .map(JsNum::Number)
+            .and_then(|o| o.debounce_ms.clone())
             .unwrap_or_else(|| self.debounce_ms.clone());
         let min_ticks = opt
-            .and_then(|o| o.min_ticks)
-            .map(JsNum::Number)
+            .and_then(|o| o.min_ticks.clone())
             .unwrap_or_else(|| self.min_ticks.clone());
         let max_wait_ms = opt
-            .and_then(|o| o.max_wait_ms)
-            .map(JsNum::Number)
+            .and_then(|o| o.max_wait_ms.clone())
             .unwrap_or_else(|| self.max_wait_ms.clone());
         let type_key = opt.and_then(|o| o.type_key.clone());
         (debounce_ms, min_ticks, max_wait_ms, type_key)
@@ -606,7 +630,10 @@ impl SellConfirmDebouncer {
             min_ticks: entry.min_ticks.clone(),
             max_wait_ms: entry.max_wait_ms.clone(),
             forced: force,
-            type_key: entry.type_key.clone(),
+            type_key: entry
+                .type_key
+                .clone()
+                .map(|s| JsNum::Other(Value::String(s))),
         };
         SellConfirmFireEvent {
             token: token.to_string(),
@@ -636,48 +663,52 @@ impl SellConfirmDebouncer {
         out
     }
 
-    /// Explicit debounce-timer callback (real). Looks up the current pending entry
-    /// for `token`; if none -> no-op. (Captured-entry semantics via `on_timer_fired`.)
+    /// Explicit debounce-timer callback (real, spec §3.5 point-name entry).
+    ///
+    /// Delegates to the captured-entry timer path using the registered timer
+    /// `handle`: the entry captured when this timer was registered (by epoch) is
+    /// used, never merely the token's current pending entry. A stale handle after
+    /// `clear`/already-fired -> no-op (does not fire the old entry nor a newer
+    /// same-token pending entry).
     pub fn on_debounce_timer(
         &mut self,
         scheduler: &mut dyn TimerScheduler,
         token: &str,
+        handle: TimerHandle,
         now_ms: TimeMs,
     ) -> Option<SellConfirmFireEvent> {
-        if self.mode != DebounceMode::Real {
-            return None;
-        }
-        let entry = self.pending.get(token)?.clone();
-        if let Some(h) = entry.debounce_timer {
-            self.timer_meta.remove(&h);
-        }
-        if should_fire(&entry, now_ms, false) {
-            Some(self.fire_entry(Some(scheduler), token, entry, now_ms, false))
-        } else {
-            None
-        }
+        let fired = FiredTimer {
+            handle,
+            token: token.to_string(),
+            kind: TimerKind::Debounce,
+            fired_at: now_ms,
+        };
+        self.on_timer_fired(scheduler, &fired)
     }
 
-    /// Explicit maxWait-timer callback (real): always force fires.
+    /// Explicit maxWait-timer callback (real): delegates to captured-entry
+    /// timer path (force fire) by handle.
     pub fn on_max_timer(
         &mut self,
         scheduler: &mut dyn TimerScheduler,
         token: &str,
+        handle: TimerHandle,
         now_ms: TimeMs,
     ) -> Option<SellConfirmFireEvent> {
-        if self.mode != DebounceMode::Real {
-            return None;
-        }
-        let entry = self.pending.get(token)?.clone();
-        if let Some(h) = entry.max_timer {
-            self.timer_meta.remove(&h);
-        }
-        Some(self.fire_entry(Some(scheduler), token, entry, now_ms, true))
+        let fired = FiredTimer {
+            handle,
+            token: token.to_string(),
+            kind: TimerKind::MaxWait,
+            fired_at: now_ms,
+        };
+        self.on_timer_fired(scheduler, &fired)
     }
 
     /// Captured-entry timer callback (JS closure captures the entry reference):
     /// uses the entry captured when the timer was registered (same epoch in
     /// pending, else archived snapshot), never merely the token's current pending.
+    /// Validates captured token/kind against the timer registration metadata;
+    /// stale/unknown/cleared handles are no-ops.
     pub fn on_timer_fired(
         &mut self,
         scheduler: &mut dyn TimerScheduler,
@@ -687,16 +718,20 @@ impl SellConfirmDebouncer {
             return None;
         }
         let meta = self.timer_meta.remove(&fired.handle)?;
-        let entry = match self.pending.get(&fired.token) {
+        if meta.token != fired.token || meta.kind != fired.kind {
+            return None;
+        }
+        let token = meta.token;
+        let entry = match self.pending.get(&token) {
             Some(e) if e.epoch == meta.epoch => e.clone(),
             _ => self.archived.get(&meta.epoch)?.clone(),
         };
-        match fired.kind {
+        match meta.kind {
             TimerKind::Debounce => {
                 if should_fire(&entry, fired.fired_at, false) {
                     Some(self.fire_entry(
                         Some(scheduler),
-                        &fired.token,
+                        &token,
                         entry,
                         fired.fired_at,
                         false,
@@ -707,7 +742,7 @@ impl SellConfirmDebouncer {
             }
             TimerKind::MaxWait => Some(self.fire_entry(
                 Some(scheduler),
-                &fired.token,
+                &token,
                 entry,
                 fired.fired_at,
                 true,
@@ -1181,7 +1216,7 @@ mod tests {
         let ft = dt.advance(9000.0);
         assert_eq!(ft.len(), 1);
         let inf = ft[0].info.as_ref().unwrap();
-        assert_eq!(inf.type_key.as_deref(), Some("mid_cap"));
+        assert_eq!(inf.type_key, Some(JsNum::Other(json!("mid_cap"))));
         assert_eq!(inf.debounce_ms, JsNum::Number(8000.0));
         assert_eq!(inf.ticks_seen, JsNum::Number(2.0));
         assert!(!inf.forced);
@@ -1201,12 +1236,18 @@ mod tests {
         assert_eq!(leg_undef.type_key, None);
         d.touch_virtual("A", Some(&tick(0.0)), Some(&leg_num)).unwrap();
         let f = d.advance(100.0);
-        assert_eq!(f[0].info.as_ref().unwrap().type_key.as_deref(), Some("5"));
+        assert_eq!(
+            f[0].info.as_ref().unwrap().type_key,
+            Some(JsNum::Other(json!("5")))
+        );
         // fire trace omits type when typeKey == ''
         let mut d2 = SellConfirmDebouncer::new(Some(0.0), 0.0, 120000.0, DebounceMode::Virtual);
         d2.touch_virtual("B", Some(&tick(0.0)), Some(&leg_empty)).unwrap();
         let f2 = d2.advance(100.0);
-        assert_eq!(f2[0].info.as_ref().unwrap().type_key.as_deref(), Some(""));
+        assert_eq!(
+            f2[0].info.as_ref().unwrap().type_key,
+            Some(JsNum::Other(json!("")))
+        );
         let info = f2[0].info.as_ref().unwrap();
         let info_v = crate::sell_debounce::FireInfo {
             start_ts: info.start_ts.clone(),
@@ -1238,7 +1279,7 @@ mod tests {
     #[test]
     fn scd_undefined_debounce_behavior() {
         // virtual debounceMs undefined + minTicks 0 (armed false): never fires by time
-        let mut d = SellConfirmDebouncer::from_opts_value(Some(&json!({"mode": "virtual"})));
+        let mut d = SellConfirmDebouncer::from_opts_value(Some(&json!({"mode": "virtual"}))).unwrap();
         d.touch_virtual("T", Some(&tick(1000.0)), None).unwrap();
         assert_eq!(d.size(), 1);
         let snap = &d.pending_snapshot()[0].1;
@@ -1249,7 +1290,7 @@ mod tests {
         // armed + maxWait forces at cap
         let mut d2 = SellConfirmDebouncer::from_opts_value(Some(&json!({
             "mode": "virtual", "minTicks": 2, "maxWaitMs": 30000
-        })));
+        }))).unwrap();
         d2.touch_virtual("T", Some(&tick(1000.0)), None).unwrap();
         let f = d2.advance(31000.0);
         assert_eq!(f.len(), 1);
@@ -1258,7 +1299,7 @@ mod tests {
 
         // real debounce undefined: debounce timer set 0ms -> _tryFire timeOk false;
         // maxTimer forces when armed; minTicks=0 never fires.
-        let mut dr = SellConfirmDebouncer::from_opts_value(Some(&json!({"mode": "real"})));
+        let mut dr = SellConfirmDebouncer::from_opts_value(Some(&json!({"mode": "real"}))).unwrap();
         let mut s = FakeScheduler::at(1000.0);
         dr.touch_real(&mut s, "T", Some(&tick(1.0)), None, 1000.0);
         assert_eq!(s.pending().len(), 1);
@@ -1269,7 +1310,7 @@ mod tests {
 
         let mut dr2 = SellConfirmDebouncer::from_opts_value(Some(&json!({
             "mode": "real", "minTicks": 2, "maxWaitMs": 30000
-        })));
+        }))).unwrap();
         let mut s2 = FakeScheduler::at(1000.0);
         dr2.touch_real(&mut s2, "T", Some(&tick(1.0)), None, 1000.0);
         s2.advance_clock(31000.0);
@@ -1460,24 +1501,36 @@ mod tests {
     }
     #[test]
     fn scd_explicit_timer_callbacks() {
-        // Pure real state machine with explicit on_debounce_timer/on_max_timer entries.
+        // Pure real state machine with explicit on_debounce_timer/on_max_timer entries
+        // (captured-entry handle path, delegating to on_timer_fired).
         let mut d = SellConfirmDebouncer::new(Some(50.0), 2.0, 200.0, DebounceMode::Real);
         let mut s = FakeScheduler::at(0.0);
         d.touch_real(&mut s, "T", Some(&tick(1.0)), None, 0.0);
+        let h_deb = s.scheduled()[0].handle;
+        let h_max = s.scheduled()[1].handle;
         s.advance_clock(50.0);
+        let fired_deb = s.fire_next_due().unwrap();
+        assert_eq!(fired_deb.handle, h_deb);
         // on_debounce_timer at due: time ok, ticks 0 < 2 -> no fire, pending retained
-        assert!(d.on_debounce_timer(&mut s, "T", 50.0).is_none());
+        assert!(d
+            .on_debounce_timer(&mut s, "T", h_deb, fired_deb.fired_at)
+            .is_none());
         assert_eq!(d.size(), 1);
         assert_eq!(d.stats().fired, 0);
+        s.advance_clock(200.0);
+        let fired_max = s.fire_next_due().unwrap();
+        assert_eq!(fired_max.handle, h_max);
         // on_max_timer force fires regardless of evidence gate
-        let ev = d.on_max_timer(&mut s, "T", 200.0).unwrap();
+        let ev = d
+            .on_max_timer(&mut s, "T", h_max, fired_max.fired_at)
+            .unwrap();
         assert!(ev.info.as_ref().unwrap().forced);
         assert_eq!(d.size(), 0);
         assert_eq!(d.stats().fired, 1);
         assert_eq!(d.stats().force_fired, 1);
-        // unknown token no-op
-        assert!(d.on_debounce_timer(&mut s, "missing", 0.0).is_none());
-        assert!(d.on_max_timer(&mut s, "missing", 0.0).is_none());
+        // unknown token/handle no-op
+        assert!(d.on_debounce_timer(&mut s, "missing", 999, 0.0).is_none());
+        assert!(d.on_max_timer(&mut s, "missing", 999, 0.0).is_none());
         // legacy clear() returns handles in debounce,max order; clear_all all entries
         let mut d2 = SellConfirmDebouncer::new(Some(50.0), 2.0, 200.0, DebounceMode::Real);
         let mut s2 = FakeScheduler::at(0.0);
@@ -1493,5 +1546,134 @@ mod tests {
         d3.clear_with_scheduler(&mut s3, "A");
         assert_eq!(s3.clear_calls().len(), 2);
         assert_eq!(s3.pending().len(), 0);
+    }
+
+    #[test]
+    fn scd_stale_timer_after_clear_does_not_fire_new_entry() {
+        // Blocking B-4: clear old entry, build new same-token entry, then stale old
+        // timer callbacks arrive -> old entry must NOT fire and new entry untouched.
+        let mut d = SellConfirmDebouncer::new(Some(50.0), 1.0, 500.0, DebounceMode::Real);
+        let mut s = FakeScheduler::at(0.0);
+        d.touch_real(&mut s, "T", Some(&tick(1.0)), None, 0.0);
+        let old_deb = s.scheduled()[0].handle;
+        let old_max = s.scheduled()[1].handle;
+        d.clear_with_scheduler(&mut s, "T");
+        assert_eq!(d.size(), 0);
+        assert!(s.pending().is_empty());
+        // New entry for the same token at +50 (buffered timers h3/h4, debounce due 150)
+        s.advance_clock(50.0);
+        d.touch_real(&mut s, "T", Some(&tick(2.0)), None, 50.0);
+        // second touch supplies the 1 required evidence tick (does not reset window tick)
+        d.touch_real(&mut s, "T", Some(&tick(3.0)), None, 50.0);
+        assert_eq!(d.size(), 1);
+        let new_entry = d.pending_snapshot();
+        assert_eq!(new_entry[0].1.tick, Some(tick(2.0)));
+        // Stale old timer handles arrive late (e.g. driver race after clearTimeout):
+        // both point-name entry points and on_timer_fired are no-ops.
+        assert!(d
+            .on_debounce_timer(&mut s, "T", old_deb, 100.0)
+            .is_none());
+        assert!(d.on_max_timer(&mut s, "T", old_max, 500.0).is_none());
+        assert!(d
+            .on_timer_fired(
+                &mut s,
+                &FiredTimer {
+                    handle: old_deb,
+                    token: "T".into(),
+                    kind: TimerKind::Debounce,
+                    fired_at: 100.0,
+                }
+            )
+            .is_none());
+        assert_eq!(d.size(), 1);
+        assert_eq!(d.stats().fired, 0);
+        assert_eq!(d.pending_snapshot()[0].1.tick, Some(tick(2.0)));
+        // Active new debounce timer fires normally using its own handle
+        s.advance_clock(150.0);
+        let fresh = s.fire_next_due().unwrap();
+        assert_eq!(fresh.handle, s.scheduled()[2].handle);
+        let ev = d
+            .on_debounce_timer(&mut s, "T", fresh.handle, fresh.fired_at)
+            .unwrap();
+        assert_eq!(ev.tick, Some(tick(2.0)));
+        assert_eq!(d.stats().fired, 1);
+        assert_eq!(d.size(), 0);
+        // Wrong token or wrong kind for a live handle is rejected (no fire)
+        let mut d2 = SellConfirmDebouncer::new(Some(50.0), 0.0, 500.0, DebounceMode::Real);
+        let mut s2 = FakeScheduler::at(0.0);
+        d2.touch_real(&mut s2, "T", Some(&tick(1.0)), None, 0.0);
+        let h_deb = s2.scheduled()[0].handle;
+        assert!(d2.on_debounce_timer(&mut s2, "OTHER", h_deb, 50.0).is_none());
+        // mismatched kind consumes meta safely without firing
+        assert!(d2.on_max_timer(&mut s2, "T", h_deb, 50.0).is_none());
+        assert_eq!(d2.stats().fired, 0);
+    }
+    #[test]
+    fn scd_ctor_value_adapter_null_undefined_type_errors() {
+        let u = json!({"$jsUndefined": true});
+        for opts in [None, Some(&u)] {
+            let err = SellConfirmDebouncer::from_opts_value(opts).unwrap_err();
+            assert_eq!(err.js_name(), "TypeError");
+            assert_eq!(
+                err.to_string(),
+                "Cannot destructure property 'debounceMs' of 'undefined' as it is undefined."
+            );
+        }
+        let err = SellConfirmDebouncer::from_opts_value(Some(&json!(null))).unwrap_err();
+        assert_eq!(err.js_name(), "TypeError");
+        assert_eq!(
+            err.to_string(),
+            "Cannot destructure property 'debounceMs' of 'object null' as it is null."
+        );
+        for v in [json!(5), json!("x"), json!(true), json!([])] {
+            let d = SellConfirmDebouncer::from_opts_value(Some(&v)).unwrap();
+            assert_eq!(d.mode(), DebounceMode::Real);
+        }
+        let d = SellConfirmDebouncer::from_opts_value(Some(&json!({}))).unwrap();
+        assert_eq!(d.mode(), DebounceMode::Real);
+    }
+    #[test]
+    fn scd_undefined_tick_distinct_from_null() {
+        let undef = json!({"$jsUndefined": true});
+        // virtual immediate with undefined tick -> TypeError says undefined
+        let mut d0 = SellConfirmDebouncer::new(Some(0.0), 0.0, 120000.0, DebounceMode::Virtual);
+        let e = d0.touch_virtual("T", Some(&undef), None).unwrap_err();
+        assert_eq!(
+            e.to_string(),
+            "Cannot read properties of undefined (reading 'timestamp')"
+        );
+        // real snapshot/fire keep tick undefined (encoded $jsUndefined)
+        let mut dr = SellConfirmDebouncer::new(Some(100.0), 0.0, 120000.0, DebounceMode::Real);
+        let mut s = FakeScheduler::at(0.0);
+        dr.touch_real(&mut s, "T", Some(&undef), None, 0.0);
+        let snap = dr.pending_snapshot();
+        assert_eq!(snap[0].1.tick, Some(json!({"$jsUndefined": true})));
+        s.advance_clock(100.0);
+        let fired = s.fire_next_due().unwrap();
+        let ev = dr.on_timer_fired(&mut s, &fired).unwrap();
+        assert_eq!(ev.tick, Some(json!({"$jsUndefined": true})));
+        // virtual normal first-touch with undefined tick == null -> no-op (not evidence window)
+        let mut dv = SellConfirmDebouncer::new(Some(100.0), 0.0, 120000.0, DebounceMode::Virtual);
+        assert!(dv.touch_virtual("T", Some(&undef), None).unwrap().is_empty());
+        assert_eq!(dv.size(), 0);
+    }
+    #[test]
+    fn scd_legopts_non_number_types_preserved() {
+        let leg = SellLegOpts::from_value(Some(&json!({
+            "debounceMs": "100", "minTicks": "1", "maxWaitMs": "5000", "typeKey": 7
+        })));
+        let mut d = SellConfirmDebouncer::new(Some(0.0), 0.0, 120000.0, DebounceMode::Virtual);
+        d.touch_virtual("T", Some(&tick(1000.0)), Some(&leg)).unwrap();
+        d.touch_virtual("T", Some(&tick(1050.0)), Some(&leg)).unwrap(); // 1 evidence tick
+        let f = d.advance(1100.0);
+        assert_eq!(f.len(), 1);
+        let info_v = serde_json::to_value(f[0].info.as_ref().unwrap()).unwrap();
+        // JS keeps legOpts raw values in the fire info snapshot
+        assert_eq!(info_v["debounceMs"], json!("100"));
+        assert_eq!(info_v["minTicks"], json!("1"));
+        assert_eq!(info_v["maxWaitMs"], json!("5000"));
+        assert_eq!(info_v["typeKey"], json!("7"));
+        // Arithmetic/comparison coerce ("100" -> 100ms)
+        assert_eq!(f[0].fire_ts, JsNum::Number(1100.0));
     }
 }
