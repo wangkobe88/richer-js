@@ -967,7 +967,14 @@ pub fn run_with_env(argv: &[String], env: &mut GoldenDogEnv) -> i32 {
             ("graduationBlock", graduation_block.clone()),
             ("belowBlocks", JsVal::Number(FAST_GRADUATION_BELOW_BLOCKS)),
         ]);
-        if is_fast_graduation(&fast_in) {
+        let fast_in_graduation = match is_fast_graduation(&fast_in) {
+            Ok(v) => v,
+            Err(e) => {
+                env.stderr.push(format!("FATAL {}", e.message));
+                return 1;
+            }
+        };
+        if fast_in_graduation {
             let mut item = g.clone();
             obj_set(&mut item, "graduationBlock", graduation_block);
             obj_set(&mut item, "createBlock", create_block);

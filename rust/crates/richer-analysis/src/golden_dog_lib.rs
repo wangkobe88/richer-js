@@ -140,7 +140,16 @@ fn prop_or_nullish_default(v: JsVal, default: JsVal) -> JsVal {
 }
 
 /// `isFastGraduation({createBlock, graduationBlock, belowBlocks})`.
-pub fn is_fast_graduation(input: &JsVal) -> bool {
+/// JS destructuring default `= {}` applies only to `undefined`; `null` throws
+/// V8 TypeError (destructure null). Primitive boxes read undefined props → false.
+pub fn is_fast_graduation(
+    input: &JsVal,
+) -> Result<bool, crate::engine_contract::JsThrowError> {
+    if matches!(input, JsVal::Null) {
+        return Err(crate::engine_contract::JsThrowError::type_error(
+            "Cannot destructure property 'createBlock' of '(intermediate value)(intermediate value)(intermediate value)' as it is null.",
+        ));
+    }
     let create_block = prop(input, "createBlock");
     let graduation_block = prop(input, "graduationBlock");
     let below_v = prop(input, "belowBlocks");
@@ -152,14 +161,14 @@ pub fn is_fast_graduation(input: &JsVal) -> bool {
     };
     let c = match to_num_opt(&create_block) {
         Some(v) => v,
-        None => return false,
+        None => return Ok(false),
     };
     let g = match to_num_opt(&graduation_block) {
         Some(v) => v,
-        None => return false,
+        None => return Ok(false),
     };
     let span = g - c;
-    span >= 0.0 && span < below_blocks
+    Ok(span >= 0.0 && span < below_blocks)
 }
 
 /// `selectGoldenDogs(profiles, opts)`.

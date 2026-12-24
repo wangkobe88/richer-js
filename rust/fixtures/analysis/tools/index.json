@@ -24,6 +24,7 @@
       "id": "token_classifier",
       "file": "token_classifier.json",
       "description": "token-classifier bsc-v3 pure functions (constants/map/deriver/classify/visible-at)",
+      "kind": "ops",
       "opCount": 96,
       "expectIds": [
         "const_constants",
@@ -122,12 +123,15 @@
         "vis_cfg_override",
         "vis_both_triggers_min",
         "vis_ts_null_skipped"
-      ]
+      ],
+      "bytes": 122557,
+      "sha256": "3239dc776e12e190bebe64adb6c8bc9572783f8118d38c036fb334aa7ddef90f"
     },
     {
       "id": "cheat_regression_lib",
       "file": "cheat_regression_lib.json",
       "description": "cheat-detection lib.mjs pure functions",
+      "kind": "ops",
       "opCount": 35,
       "expectIds": [
         "val_valid_multi",
@@ -165,12 +169,15 @@
         "anchor_falsy",
         "obs_full",
         "obs_nulls"
-      ]
+      ],
+      "bytes": 40227,
+      "sha256": "c20df914c054f930a6f90119998318d63b79073335770444b7f720a4f391c907"
     },
     {
       "id": "buy_point_lib",
       "file": "buy_point_lib.json",
       "description": "buy-point lib.mjs pure functions",
+      "kind": "ops",
       "opCount": 29,
       "expectIds": [
         "dedupe_exact_window_dropped",
@@ -202,13 +209,16 @@
         "filter_grades",
         "filter_default_map",
         "filter_empty_token_grade"
-      ]
+      ],
+      "bytes": 33295,
+      "sha256": "f59f5da744486a990b13df6e71329554a1ddcaa52a9e2564dc2ffdc6d663021f"
     },
     {
       "id": "golden_dog_lib",
       "file": "golden_dog_lib.json",
       "description": "golden-dog-miss lib.mjs pure functions",
-      "opCount": 49,
+      "kind": "ops",
+      "opCount": 52,
       "expectIds": [
         "consts",
         "fast_0",
@@ -220,6 +230,9 @@
         "fast_below_override",
         "fast_no_args",
         "fast_below_null",
+        "fast_null_input",
+        "fast_undefined_input",
+        "fast_primitive_input",
         "select_default",
         "select_opts",
         "select_empty_opts",
@@ -259,12 +272,15 @@
         "gate_blocked",
         "gate_id_only",
         "gate_none"
-      ]
+      ],
+      "bytes": 40573,
+      "sha256": "1e52477f554895c523fc8204aa004406d4d9b9cb3d9cdd05b9d4774c69a84646"
     },
     {
       "id": "mine_ladder",
       "file": "mine_ladder.json",
       "description": "mine-ladder.mjs mineLadderPoints (FA replay ladder trigger mining)",
+      "kind": "ops",
       "opCount": 6,
       "expectIds": [
         "ml_hits",
@@ -273,12 +289,15 @@
         "ml_missing_token",
         "ml_bad_cond",
         "ml_sorted_by_priority"
-      ]
+      ],
+      "bytes": 22250,
+      "sha256": "e0a20b66e3e98b24497a343992f9c6d9feebddbdc86a4aa3a8f8858c47d9e54e"
     },
     {
       "id": "daily_parse",
       "file": "daily_parse.json",
       "description": "daily-model-update/lib/parse.js protocol parsers (incl CRLF/malformed)",
+      "kind": "ops",
       "opCount": 16,
       "expectIds": [
         "dp_token_protocol",
@@ -297,9 +316,33 @@
         "dp_build_bad_wallets",
         "dp_build_old_cache",
         "dp_build_no_unit"
-      ]
+      ],
+      "bytes": 11956,
+      "sha256": "047b278a09abf3c9b8d8e5d355a886e280e4f58ba79699f3f199f0368b63d370"
+    },
+    {
+      "id": "golden_dog_cli",
+      "file": "golden_dog_cli.json",
+      "description": "golden-dog-miss CLI JS oracle (real run.mjs under sandbox: exitCode/stdout/stderr/files)",
+      "kind": "cli-oracle",
+      "opCount": 0,
+      "expectIds": [],
+      "cases": 6,
+      "caseIds": [
+        "gd_exp_deep_dry",
+        "gd_exp_deep_write_files",
+        "gd_window_list",
+        "gd_window_deep_partial_fail",
+        "gd_exp_signals_bucket_b_dry",
+        "gd_empty_exp_usage"
+      ],
+      "bytes": 100186,
+      "sha256": "6b289c44cd3b8c4f7da92ed2a775a326d9601bc838f688d6e818846db82f3d73",
+      "generatedBy": "scripts/rust-parity/record-m3-tools-cli-fixtures.cjs"
     }
   ],
-  "totalOps": 231,
-  "totalExpectIds": 231
+  "totalOps": 234,
+  "totalExpectIds": 234,
+  "totalCases": 6,
+  "totalFixtureFiles": 7
 }

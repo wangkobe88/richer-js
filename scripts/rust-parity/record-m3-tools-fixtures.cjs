@@ -632,6 +632,9 @@ function buildGoldenDogFixture() {
   o(ops, `${f}.isFastGraduation`, 'fast_below_override', { input: { createBlock: 100, graduationBlock: 104, belowBlocks: 5 } });
   o(ops, `${f}.isFastGraduation`, 'fast_no_args', { input: {} });
   o(ops, `${f}.isFastGraduation`, 'fast_below_null', { input: { createBlock: 100, graduationBlock: 101, belowBlocks: null } });
+  o(ops, `${f}.isFastGraduation`, 'fast_null_input', { input: null });
+  o(ops, `${f}.isFastGraduation`, 'fast_undefined_input', { input: undefined });
+  o(ops, `${f}.isFastGraduation`, 'fast_primitive_input', { input: 5 });
 
   const profiles = [
     { address: 'a', category: 'quality', max_change_percent: 600, peak_mcap_usd: 1 },
@@ -976,16 +979,57 @@ async function main() {
   for (const f of allFx) {
     const doc = { ...header, fixtureId: `tools.${f.id}`, description: f.description, sourceTest: f.sourceTest, notes: f.notes, ops: f.ops };
     const text = `${JSON.stringify(doc, null, 2)}\n`;
+    // Author-host path leak guard (daily_parse protocol samples intentionally
+    // show literal `/home/ubuntu/...` CLI text, which is not a host path leak).
+    if (/(?:\/Users\/|\/private\/|\/var\/folders\/|[A-Za-z]:\\)/.test(text)) {
+      throw new Error(`${f.id}.json 含本机绝对路径`);
+    }
     outputs.set(`${f.id}.json`, text);
     totalOps += f.ops.length;
     totalIds += new Set(f.ops.map((e) => e.expectId)).size;
     indexEntries.push({
-      id: f.id, file: `${f.id}.json`, description: f.description, opCount: f.ops.length,
+      id: f.id, file: `${f.id}.json`, description: f.description, kind: 'ops', opCount: f.ops.length,
       expectIds: [...new Set(f.ops.map((e) => e.expectId))],
+      bytes: Buffer.byteLength(text, 'utf8'), sha256: sha256(Buffer.from(text, 'utf8')),
     });
   }
-  const indexDoc = { ...header, fixtures: indexEntries, totalOps, totalExpectIds: totalIds };
+  // CLI JS-oracle fixture is produced by record-m3-tools-cli-fixtures.cjs; register it
+  // here (same index, deterministic bytes/sha) so index covers all 7 fixture files.
+  const cliFile = 'golden_dog_cli.json';
+  const cliPath = path.join(OUT_DIR, cliFile);
+  if (!fs.existsSync(cliPath)) {
+    throw new Error(`缺少 ${cliFile}：请先运行 node scripts/rust-parity/record-m3-tools-cli-fixtures.cjs`);
+  }
+  const cliText = fs.readFileSync(cliPath, 'utf8');
+  const absRe = /(?:\/(?:Users|private|home|tmp|var|root)\/|[A-Za-z]:\\)/;
+  if (absRe.test(cliText)) throw new Error(`${cliFile} 含绝对路径（先重录 CLI recorder）`);
+  const cliDoc = JSON.parse(cliText);
+  const cliCases = Array.isArray(cliDoc.cases) ? cliDoc.cases : [];
+  const cliCaseIds = cliCases.map((c) => c.id);
+  if (cliCases.length === 0 || new Set(cliCaseIds).size !== cliCaseIds.length) {
+    throw new Error(`${cliFile} cases 缺失或 id 重复`);
+  }
+  indexEntries.push({
+    id: 'golden_dog_cli',
+    file: cliFile,
+    description: 'golden-dog-miss CLI JS oracle (real run.mjs under sandbox: exitCode/stdout/stderr/files)',
+    kind: 'cli-oracle',
+    opCount: 0,
+    expectIds: [],
+    cases: cliCases.length,
+    caseIds: cliCaseIds,
+    bytes: Buffer.byteLength(cliText, 'utf8'),
+    sha256: sha256(Buffer.from(cliText, 'utf8')),
+    generatedBy: 'scripts/rust-parity/record-m3-tools-cli-fixtures.cjs',
+  });
+  const totalFixtureFiles = indexEntries.length;
+  const totalCases = cliCases.length;
+  const indexDoc = {
+    ...header, fixtures: indexEntries, totalOps, totalExpectIds: totalIds,
+    totalCases, totalFixtureFiles,
+  };
   const indexText = `${JSON.stringify(indexDoc, null, 2)}\n`;
+  if (absRe.test(indexText)) throw new Error('index.json 含绝对路径');
   outputs.set('index.json', indexText);
 
   if (checks) {
@@ -999,13 +1043,13 @@ async function main() {
       }
     }
     if (bad) process.exit(1);
-    console.log(`OK --check：${allFx.length} fixtures + index 字节一致（${totalOps} ops / ${totalIds} expectIds）`);
+    console.log(`OK --check：${allFx.length} op fixtures + ${cliCases.length} CLI cases + index 字节一致（${totalOps} ops / ${totalIds} expectIds / ${totalFixtureFiles} files）`);
     return;
   }
 
   fs.mkdirSync(OUT_DIR, { recursive: true });
   for (const [name, text] of outputs) fs.writeFileSync(path.join(OUT_DIR, name), text, 'utf8');
-  console.log(`wrote ${allFx.length} fixtures + index → ${OUT_DIR}（${totalOps} ops / ${totalIds} expectIds）`);
+  console.log(`wrote ${allFx.length} op fixtures + CLI index → ${OUT_DIR}（${totalOps} ops / ${totalIds} expectIds / ${totalFixtureFiles} files / ${totalCases} CLI cases）`);
 }
 
 main().catch((e) => { console.error(e && e.stack ? e.stack : e); process.exit(1); });

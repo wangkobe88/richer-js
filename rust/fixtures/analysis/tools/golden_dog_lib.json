@@ -178,6 +178,37 @@
       "expect": false
     },
     {
+      "op": "gd.isFastGraduation",
+      "expectId": "fast_null_input",
+      "input": {
+        "input": null
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "TypeError",
+          "message": "Cannot destructure property 'createBlock' of '(intermediate value)(intermediate value)(intermediate value)' as it is null."
+        }
+      }
+    },
+    {
+      "op": "gd.isFastGraduation",
+      "expectId": "fast_undefined_input",
+      "input": {
+        "input": {
+          "$jsUndefined": true
+        }
+      },
+      "expect": false
+    },
+    {
+      "op": "gd.isFastGraduation",
+      "expectId": "fast_primitive_input",
+      "input": {
+        "input": 5
+      },
+      "expect": false
+    },
+    {
       "op": "gd.selectGoldenDogs",
       "expectId": "select_default",
       "input": {

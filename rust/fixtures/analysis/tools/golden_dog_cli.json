@@ -14,6 +14,7 @@
   },
   "sandbox": "scripts/rust-parity/m3-tools-golden-dog-sandbox.cjs",
   "encoding": "core-fixture-codec.cjs",
+  "rootPlaceholder": "__ROOT__",
   "cases": [
     {
       "id": "gd_exp_deep_dry",
@@ -429,7 +430,7 @@
           "   0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee             600%  quality [discovered]",
           "   [剔除·快出内盘 2块] 0xdddddddddddddddddddddddddddddddddddddddd  DDD        700%  quality",
           "== 策略包 == trading-standard-v1 v7（买 2/2 腿，已按实验有效激活类型过滤）| age 并集=无界 | 激活类型=market_maker_rhythm_pit,mm_early_organic_momentum,high_momentum_cool_turnover,market_maker_regular_pit,mm_early_sellpoint,mm_early_confirm,market_maker_late_pit,quiet_hold_low_turnover,epr_absorption,early_pullback_hold_refined,normal",
-          "\n[dry-run] 未写文件；输出目录 = /Users/nobody1/Desktop/Codes/richer-js/scripts/golden-dog-miss/data/2026-01-01T00-00-00-000Z",
+          "\n[dry-run] 未写文件；输出目录 = __ROOT__/scripts/golden-dog-miss/data/2026-01-01T00-00-00-000Z",
           "\n== 分桶汇总 ==",
           "   A: 1",
           "   D·D4: 2",
@@ -854,7 +855,7 @@
           "   0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee             600%  quality [discovered]",
           "   [剔除·快出内盘 2块] 0xdddddddddddddddddddddddddddddddddddddddd  DDD        700%  quality",
           "== 策略包 == trading-standard-v1 v7（买 2/2 腿，已按实验有效激活类型过滤）| age 并集=无界 | 激活类型=market_maker_rhythm_pit,mm_early_organic_momentum,high_momentum_cool_turnover,market_maker_regular_pit,mm_early_sellpoint,mm_early_confirm,market_maker_late_pit,quiet_hold_low_turnover,epr_absorption,early_pullback_hold_refined,normal",
-          "\n== 输出 == /Users/nobody1/Desktop/Codes/richer-js/scripts/golden-dog-miss/data/2026-01-01T00-00-00-000Z/",
+          "\n== 输出 == __ROOT__/scripts/golden-dog-miss/data/2026-01-01T00-00-00-000Z/",
           "   golden-dogs.json / golden-dogs.csv / report.md",
           "\n== 分桶汇总 ==",
           "   A: 1",
@@ -1272,7 +1273,7 @@
           "== 金狗 == 涨幅 ≥ 500% 且 分类在场 ∉ {wash,high_mcap_wash,pump_dump} 且 非快出内盘(<4块)：1 只（快出内盘剔除 1 只）",
           "   0xcccccccccccccccccccccccccccccccccccccccc             900%  quality",
           "   [剔除·快出内盘 2块] 0xdddddddddddddddddddddddddddddddddddddddd             700%  quality",
-          "\n== 快出内盘排除清单 == /Users/nobody1/Desktop/Codes/richer-js/scripts/golden-dog-miss/data/2026-01-01T00-00-00-000Z/excluded-fast-graduation.json",
+          "\n== 快出内盘排除清单 == __ROOT__/scripts/golden-dog-miss/data/2026-01-01T00-00-00-000Z/excluded-fast-graduation.json",
           "\n[--list] 仅圈金狗，不做归因"
         ],
         "stderr": [],
@@ -1657,7 +1658,7 @@
           "== 金狗 == 涨幅 ≥ 500% 且 分类在场 ∉ {wash,high_mcap_wash,pump_dump} 且 非快出内盘(<4块)：1 只（快出内盘剔除 0 只）",
           "   0xcccccccccccccccccccccccccccccccccccccccc             900%  quality",
           "== 策略包 == trading-standard-v1 v7（买 1/1 腿）| age 并集=无界",
-          "\n[dry-run] 未写文件；输出目录 = /Users/nobody1/Desktop/Codes/richer-js/scripts/golden-dog-miss/data/2026-01-01T00-00-00-000Z",
+          "\n[dry-run] 未写文件；输出目录 = __ROOT__/scripts/golden-dog-miss/data/2026-01-01T00-00-00-000Z",
           "\n== 分桶汇总 ==",
           "   D: 1"
         ],
@@ -2119,7 +2120,7 @@
           "   0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee             600%  quality [discovered]",
           "   [剔除·快出内盘 2块] 0xdddddddddddddddddddddddddddddddddddddddd  DDD        700%  quality",
           "== 策略包 == trading-standard-v1 v7（买 2/2 腿，已按实验有效激活类型过滤）| age 并集=无界 | 激活类型=market_maker_rhythm_pit,mm_early_organic_momentum,high_momentum_cool_turnover,market_maker_regular_pit,mm_early_sellpoint,mm_early_confirm,market_maker_late_pit,quiet_hold_low_turnover,epr_absorption,early_pullback_hold_refined,normal",
-          "\n[dry-run] 未写文件；输出目录 = /Users/nobody1/Desktop/Codes/richer-js/scripts/golden-dog-miss/data/2026-01-01T00-00-00-000Z",
+          "\n[dry-run] 未写文件；输出目录 = __ROOT__/scripts/golden-dog-miss/data/2026-01-01T00-00-00-000Z",
           "\n== 分桶汇总 ==",
           "   A: 1",
           "   B: 1",

@@ -188,7 +188,7 @@ fn run_op(op: &str, input: &JsVal) -> OpResult {
             ("POINT_TYPE_LABELS", gd::point_type_labels_jsval()),
             ("CATEGORY_LABELS", gd::category_labels_jsval()),
         ])),
-        "gd.isFastGraduation" => Ok(JsVal::Bool(gd::is_fast_graduation(&get(input, "input")))),
+        "gd.isFastGraduation" => gd::is_fast_graduation(&get(input, "input")).map(JsVal::Bool),
         "gd.selectGoldenDogs" => {
             let opts = get_or(input, "opts", JsVal::object());
             Ok(gd::select_golden_dogs(&get(input, "profiles"), &opts))
@@ -225,7 +225,7 @@ fn tools_fixtures_parity() {
         .get("fixtures")
         .and_then(|v| v.as_array())
         .expect("fixtures array");
-    assert_eq!(fixtures.len(), 6, "6 tools fixtures expected");
+    assert_eq!(fixtures.len(), 7, "7 tools fixture files expected (6 ops + 1 CLI oracle)");
     let mut total_ops = 0usize;
     let mut js_only = 0usize;
     let opts = CompareOptions {
@@ -235,7 +235,10 @@ fn tools_fixtures_parity() {
     for f in fixtures {
         let file = f.get("file").and_then(|v| v.as_str()).unwrap();
         // mine_ladder is exercised by richer-cli tests (needs richer-fa).
-        if file == "mine_ladder.json" || file == "daily_parse.json" {
+        if file == "mine_ladder.json"
+            || file == "daily_parse.json"
+            || file == "golden_dog_cli.json"
+        {
             continue;
         }
         let text = fs::read_to_string(dir.join(file)).unwrap_or_else(|e| panic!("read {file}: {e}"));

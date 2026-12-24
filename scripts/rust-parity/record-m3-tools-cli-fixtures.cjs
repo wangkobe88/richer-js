@@ -30,6 +30,28 @@ const FROZEN_NOW = 1767225600000; // 2026-01-01T00:00:00.000Z
 
 const codec = require('./core-fixture-codec.cjs');
 const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
+const ROOT_PLACEHOLDER = '__ROOT__';
+
+function rootVariants() {
+  const out = new Set([ROOT]);
+  try { out.add(fs.realpathSync(ROOT)); } catch (_) { /* ignore */ }
+  return [...out].sort((a, b) => b.length - a.length);
+}
+
+/** Normalize the checkout root path to a stable placeholder so the fixture is portable. */
+function demaskText(text) {
+  let out = String(text);
+  for (const r of rootVariants()) out = out.split(r).join(ROOT_PLACEHOLDER);
+  return out;
+}
+
+function assertNoAbsolutePaths(text, where) {
+  const re = /(?:\/(?:Users|private|home|tmp|var|root)\/|[A-Za-z]:\\)/;
+  const m = text.match(re);
+  if (m) {
+    throw new Error(`absolute path leak in ${where}: ${JSON.stringify(m[0])}`);
+  }
+}
 
 const TOK_A = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const TOK_B = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
@@ -201,16 +223,72 @@ function runCase(c) {
     capture.stderr.push('NO_CAPTURE:' + String(res.stderr || '') + String(res.stdout || ''));
   }
   fs.rmSync(tmp, { recursive: true, force: true });
+  const stdout = (capture.stdout || []).map((l) => demaskText(l));
+  const stderr = (capture.stderr || []).map((l) => demaskText(l));
+  const files = {};
+  for (const [k, v] of Object.entries(capture.files || {})) files[k] = demaskText(v);
+  // Self-check: the captured streams must not leak this machine's checkout root.
+  assertNoAbsolutePaths(JSON.stringify({ stdout, stderr, files }), c.id);
   return {
     exitCode: res.status == null ? -1 : res.status,
-    stdout: capture.stdout,
-    stderr: capture.stderr,
-    files: capture.files,
+    stdout,
+    stderr,
+    files,
   };
+}
+
+function runIsolatedCheck() {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gd-rec-isolated-'));
+  try {
+    const cp = (rel) => {
+      const src = path.join(ROOT, rel);
+      const dst = path.join(tmp, rel);
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.cpSync(src, dst, { recursive: true });
+    };
+    for (const rel of [
+      'src',
+      'config',
+      'package.json',
+      'scripts/golden-dog-miss',
+      'scripts/buy-point/mine-ladder.mjs',
+      'scripts/rust-parity/core-fixture-codec.cjs',
+      'scripts/rust-parity/m3-tools-golden-dog-sandbox.cjs',
+      'scripts/rust-parity/record-m3-tools-cli-fixtures.cjs',
+      'rust/fixtures/analysis/tools/golden_dog_cli.json',
+      'docs/rust-migration/specs/tools/analysis-tools.md',
+    ]) {
+      cp(rel);
+    }
+    const nm = path.join(ROOT, 'node_modules');
+    if (fs.existsSync(nm)) {
+      fs.symlinkSync(nm, path.join(tmp, 'node_modules'), 'dir');
+    }
+    const env = { ...process.env, TZ: 'UTC' };
+    delete env.NODE_OPTIONS;
+    delete env.NODE_PATH;
+    const childScript = path.join(tmp, 'scripts/rust-parity/record-m3-tools-cli-fixtures.cjs');
+    const res = spawnSync(process.execPath, [childScript, '--check', '--isolated-child'], {
+      cwd: tmp,
+      encoding: 'utf8',
+      timeout: 180000,
+      env,
+    });
+    if (res.status !== 0) {
+      throw new Error(`cross-path --check failed (rc=${res.status}):\n${res.stdout || ''}${res.stderr || ''}`);
+    }
+    const out = String(res.stdout || '').trim();
+    if (!out.includes('OK --check')) {
+      throw new Error(`cross-path --check missing OK line: ${out}`);
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 }
 
 function main() {
   const check = process.argv.includes('--check');
+  const isolatedChild = process.argv.includes('--isolated-child');
   const cases = buildCases();
   const recorded = cases.map((c) => ({
     id: c.id,
@@ -239,15 +317,25 @@ function main() {
     sourceSha256,
     sandbox: 'scripts/rust-parity/m3-tools-golden-dog-sandbox.cjs',
     encoding: 'core-fixture-codec.cjs',
+    rootPlaceholder: ROOT_PLACEHOLDER,
     cases: recorded,
   };
   const text = `${JSON.stringify(codec.encode(doc), null, 2)}\n`;
+  assertNoAbsolutePaths(text, 'golden_dog_cli.json');
+  // Determinism/uniqueness structural assertions for index consumers.
+  const ids = recorded.map((c) => c.id);
+  if (new Set(ids).size !== ids.length) throw new Error('duplicate case ids');
+  if (!text.includes(ROOT_PLACEHOLDER)) throw new Error('expected __ROOT__ placeholder in fixture');
   const outPath = path.join(OUT_DIR, 'golden_dog_cli.json');
   if (check) {
     const cur = fs.existsSync(outPath) ? fs.readFileSync(outPath, 'utf8') : null;
     if (cur !== text) {
       console.error('MISMATCH golden_dog_cli.json');
       process.exit(1);
+    }
+    if (!isolatedChild) {
+      runIsolatedCheck();
+      console.log(`OK cross-path --check（isolated copy）：golden_dog_cli.json 字节一致（${cases.length} cases）`);
     }
     console.log(`OK --check：golden_dog_cli.json 字节一致（${cases.length} cases）`);
     return;

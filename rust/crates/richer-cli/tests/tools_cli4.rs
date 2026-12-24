@@ -201,38 +201,17 @@ impl GoldenDogGateway for OracleGateway {
     }
 }
 
-fn normalize_stdout_lines(text: &str) -> String {
-    // Replace any absolute path ending in scripts/golden-dog-miss/data/... with DATA/...
-    let marker = "scripts/golden-dog-miss/data/";
-    text.split('\n')
-        .map(|line| {
-            if let Some(p) = line.find(marker) {
-                // find start of the path token (preceded by space or '=' or start)
-                let before = &line[..p];
-                let path_start = before
-                    .rfind(" /")
-                    .map(|i| i + 1)
-                    .or_else(|| if before.starts_with('/') { Some(0) } else { None });
-                match path_start {
-                    Some(st) => {
-                        let mut s = before[..st].to_string();
-                        s.push_str("DATA/");
-                        s.push_str(&line[p + marker.len()..]);
-                        s
-                    }
-                    None => line.to_string(),
-                }
-            } else {
-                line.to_string()
-            }
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
 #[test]
 fn golden_dog_cli_js_oracle_parity() {
     let text = fs::read_to_string(tools_dir().join("golden_dog_cli.json")).unwrap();
+    for marker in ["/Users/", "/private/", "/home/", "/tmp/", "/var/"] {
+        assert!(
+            !text.contains(marker),
+            "golden_dog_cli.json must not embed absolute path marker {}",
+            marker
+        );
+    }
+    assert!(text.contains("__ROOT__/scripts/golden-dog-miss/data/"));
     let raw: Value = serde_json::from_str(&text).unwrap();
     let doc = decode_fixture(&raw).unwrap();
     let clock_ms = to_num(&prop(&doc, "clock"));
@@ -275,19 +254,16 @@ fn golden_dog_cli_js_oracle_parity() {
             .map(jstr)
             .collect::<Vec<_>>()
             .join("\n");
-        let rs_out = env.logs.join("\n");
-        assert_eq!(
-            normalize_stdout_lines(&js_out),
-            normalize_stdout_lines(&rs_out),
-            "{} stdout mismatch",
-            id
-        );
+        // Fixture stores checkout root as `__ROOT__`; demask this run's temp root the same way.
+        let root_str = root.to_string_lossy().to_string();
+        let rs_out = env.logs.join("\n").replace(&root_str, "__ROOT__");
+        assert_eq!(js_out, rs_out, "{} stdout mismatch", id);
         let js_err = arr(&prop(&expect, "stderr"))
             .iter()
             .map(jstr)
             .collect::<Vec<_>>()
             .join("\n");
-        let rs_err = env.stderr.join("\n");
+        let rs_err = env.stderr.join("\n").replace(&root_str, "__ROOT__");
         assert_eq!(js_err, rs_err, "{} stderr mismatch", id);
         // Files byte comparison (JS keys relative to repo root).
         let exp_files = prop(&expect, "files");
