@@ -3,8 +3,9 @@
 - 任务：M5 交易引擎核心规格（`rm-js-archaeologist`）
 - 语义基线：当前工作树 `4565dcfa`（全部「行号」为本机读取时源码行号；`git diff 093732b3..HEAD` 对本文目标 JS 文件核对见 §0.2）
 - 注册表快照：PT333 / SPT8 / FP183 / CF1 / AF3 / BPF3
-- 目标 crate：**`richer-engine`**（M5）；与 **`richer-backtest`**（M2）共享 `abstract` / `ledger` / `token_pool` / `entities` 纯逻辑与接口契约；执行/门层/策略纯函数引用 M1/M3 已落定 spec
+- 目标 crate：**`richer-engine`**（M5）；与 **`richer-backtest`**（M2）共享 `factor_adapter` / `abstract` / `ledger` / `token_pool` / `entities`（单一实现在 `richer-engine`，`richer-backtest → richer-engine` 单向依赖，§15）；执行/门层/策略纯函数引用 M1/M3 已落定 spec
 - 对应台账：`docs/rust-migration/ledger.json` → `engine.core`（`richer-engine`，M5：AbstractTradingEngine / FourMemeWssTradingEngine / FlapWssTradingEngine）、`engine.portfolio`（PortfolioManager / PortfolioTracker / PortfolioCalculator / IPortfolio）、`engine.traders`（trader 实现，另一 spec 边界；本文只锁引擎侧调用契约）
+- 修订：**r2（2026-12-24）按 QA 预审 `docs/rust-migration/gates/qa-m5-spec-review-abstract-engine.md`（NEEDS-FIX B1–B11 + N1–N11）与 Lead 裁定修订**；r1 sha256 `448ac947e792e568deb3438a5953b85b8c65c39f2db758b838e76897bd4e695b`；r2 闭合项见 §17.1
 - 对应 `pointtype-arm-matrix.json`：本文件**不重定义** pointType / sellPointType / 门臂 / FA 因子键（owner 为 `richer-analysis` / `richer-fa` / `richer-strategy`）；但 M5 是 29/7/119/490 的**实时/虚拟执行容器**，必须能逐类型/逐臂参数化激活并驱动（见 §13.4）
 - 约束：本 spec 只读取源码、运行零 DB 零网络探针与既有零 DB 单测；不改任何 JS/Rust/其它 docs；所有未定事项集中 §16 OPEN-QUESTIONS，不擅自改业务语义
 - 验证环境（2026-12-24 本地）：Node v23.4.0 / macOS Darwin / TZ=UTC+8；零 DB 单测结果见 §14
@@ -35,7 +36,9 @@
 | `src/trading-engine/core/{sell-debounce,stall-sell-leg,burst-cooldown-exit,factor-sell-filter,sell-gate-layer,gate-layer}.js` | 196/230/202/621/737/514 | 见名 | 纯函数/决策核 | **M1/M3（已 spec，引用不重复）** |
 | `src/trading-engine/core/entry-premise.js` | 234 | 见名 | 前提确认纯函数 | **M3 `richer-strategy`（已 spec，引用）** |
 | `src/trading-engine/core/external-trailing-exit.js` | 68 | `{ DEFAULT_DRAWDOWN_PCT, evaluateExternalTrailingExit }` | 外盘 25% 回撤退出纯函数（Decimal 恰线） | **M4 `richer-collector`**（引擎接线 M5） |
-| `src/trading-engine/core/{ObservationSignalService,AccountHealthMonitor,GmgnEntryCheckService,GmgnPreBuyService,TokenCorpusEnricher,IpfsCacheWriter}.js` | — | — | 默认关服务/叙事旁路 | **不迁（Gate 0）**，默认缺段零行为；显式启用处置见 §12/§16 OQ-M5-1 |
+| `src/trading-engine/core/{ObservationSignalService,AccountHealthMonitor,GmgnEntryCheckService,GmgnPreBuyService,TokenCorpusEnricher,IpfsCacheWriter}.js` | — | — | 默认关服务/叙事旁路 | **不迁（Gate 0）**，默认缺段/false 零行为；显式 `enabled:true` → fail-fast（§3.6 E7/E8；Lead 裁定） |
+| `src/web/services/ExperimentDataService.js`（M5 消费面：`saveToken`/`updateTokenStatus`/`updateTokenCorpus`/`getTrades`/`getTokensMetaForRestore`） | — | 数据服务 | token 行保存（含 `narrative_material_id` 提取）、trades/meta 读取 | **M5 数据层/`richer-supabase` 适配**（§8.5/§12；`saveToken` 语义按 B7 修正） |
+| `src/trading-engine/core/TxSeenSignal.js` 实际方法 | 76 | `notify`/`waitFor`/`pendingCount` | 见 §9.6（B5：方法名 `waitFor`，非 `waitForTransaction`） | M5 `richer-engine` |
 | `src/trading-engine/core/FactorBuilder.js` | — | `buildFactorValuesForTimeSeries` / `buildPreBuyCheckFactorValues` / `getAvailableFactorIds` | 因子快照白名单/透传与预检查因子映射 | **M1 `richer-fa`（core spec Q3 已裁定）**；M5 调用其产物 |
 | `src/strategies/StrategyEngine.js` / `ConditionEvaluator.js` | — | 见 M1 spec | 买/卖腿装载、校验、排序、evaluate | **M1 `richer-strategy`（已 spec）** |
 | `src/trading-engine/pre-check/aggregator-routers.js` | — | `AGGREGATOR_ROUTER_ADDRS` 等 | 常量 | **M3/M1 随 FA/cheat**；legacy preBuy 服务本体不迁 |
@@ -57,19 +60,22 @@
 
 本文件新增/展开的权威面：
 1. `AbstractTradingEngine` + `FourMemeWssTradingEngine` + `FlapWssTradingEngine` 的实时/虚拟侧完整行为（构造、初始化顺序、主循环 interval、买/卖路径编排、执行层 virtual/live、恢复、手工交易、外盘接管、断流/burst/premise/止损驱动、信号写队列/缓存、状态更新）。
-2. `TokenPool` / `PortfolioManager`（+Calculator/Tracker） / `Trade` / `TradeSignal` / `Experiment` / `RoundSummary` / `experiment-instance-lock` / `TxSeenSignal` / `latency-trace` 的完整契约。
-3. M5 的 Gate 0 fail-fast / 停用服务边界（对齐 M2 §2.7 原则）与 OQ 列表。
+2. `TokenPool` / `PortfolioManager`（+Calculator/Tracker） / `Trade` / `TradeSignal` / `Experiment` / `RoundSummary` / `experiment-instance-lock` / `TxSeenSignal` / `latency-trace` 的完整契约（**单一实现均归 `richer-engine`**；`richer-backtest` 依赖复用，§15）。
+3. M5 的 Gate 0 fail-fast / 停用服务边界（**Lead 裁定已闭合**；M3 `gate0.rs` 复用、Rust 仅 unified v2 门层、§3.6/§3.7）与 OQ 状态表（§17）。
+4. **`richer-engine::factor_adapter` 唯一适配契约**（FA `FactorMap` → 策略 `FactorResults`，每帧一次；引用 M3 `point-type-routing.md` §7.4，§10.1/§15）。
 
 ### 0.3 范围外 / 不迁（Gate 0 裁定）
 
 | 模块/行为 | 处置 | 依据 |
 |---|---|---|
-| 叙事引擎 `src/narrative/**`、`NarrativeDirectCaller`、`SameNarrativeLeaderService`、`narrativePrefetch`/`narrativeTriggerCondition`/`narrativeCallCondition` | **不迁**；实时/虚拟引擎零叙事调用/零轮次行/零拉黑/零投影；FA 叙事键默认值由 M1 锁定 | active-surface Gate 0；core spec §2 |
-| Jev v1 检测链 / `modules.cheatCheck|actFrontGate|buyPointCheck != 'v2'`、旧四挂点门链 `_factorGateEvaluate`/`_actFrontGateEvaluate`/`_cheatGateEvaluateBinary`/`_bpGateEvaluate`/`_cheatGateEvaluate`（CD158） | **不迁**；启动 fail-fast（对齐 Backtest §2.7；见 §3.6/§12） | active-surface Gate 0；point-type-routing §4；cheat-analysis §9 |
-| legacy preBuy / GMGN 条件链（`PreBuyCheckService`、`EarlyParticipantCheckService`、`SameNameTokenService`、`StrongTraderPositionService`、`WalletClusterService`、`WalletLabelService`、`sniper-detector`、`GmgnRiskCheckService`、`GmgnWalletStatsService`、`NarrativeDirectCaller`、`SameNarrativeLeaderService`、`router-gate-state`、`_evaluatePermanentBlock`、`preBuyCheckCondition`/`repeatBuyCheckCondition`/`gmgnCheckCondition`/`cheatCheckCondition`/`narrativeCallCondition`/`narrativeTriggerCondition`/`permanentBlockCondition`） | **不迁**；非空/在场即 fail-fast（对齐 Backtest §2.7；`aggregator-routers.js` 常量迁移例外） | active-surface Gate 0 |
-| gang 平台（`GangWssTradingEngine`、`GangBawTrader`、gang collector、`_buildGangTokenRecord`、gang 配置/平台） | **不迁**；`config.platform==='gang'` 或 `_wsPlatforms` 含 gang → fail-fast | CLAUDE.md；active-surface |
-| 默认关服务：`gmgnPreBuy`、`gmgnWalletStats`、`accountHealthCheck`、`gmgnEntryCheck`、`observationSignals`（叙事观察信号）、`onlineProfile`（OPB） | **不迁**；默认缺段/false=零行为零调用；显式 `enabled:true` 处置见 §12/OQ-M5-1（推荐 fail-fast） | active-surface Gate 0；core spec §2（ObservationSignalService 列「不迁」） |
-| 叙事语料补采 `TokenCorpusEnricher` / `IpfsCacheWriter` | **不迁**；`_handleNewToken` 不补采语料，仅落 `experiment_tokens` 行与既有 raw_api_data | core spec §2；Gate 0 |
+| 叙事引擎 `src/narrative/**`（分析器/直调/预载/轮次状态机）、`NarrativeDirectCaller`、`SameNarrativeLeaderService`、`narrativeTriggerCondition`/`narrativeCallCondition`/`narrativePrefetchCondition` | **不迁**；实时/虚拟引擎零叙事调用/零轮次行/零拉黑/零投影；**三字段非空（买/卖腿）→ 启动 fail-fast**（Lead 裁定 E4）；FA 叙事键默认值由 M1 锁定 | active-surface Gate 0；core spec §2；§3.6 |
+| Jev v1 检测链 `modules.cheatCheck|actFrontGate|buyPointCheck` 非 `'v2'`（含 v1/v3/null/非字符串）、旧四挂点门链 `_factorGateEvaluate`/`_actFrontGateEvaluate`/`_cheatGateEvaluateBinary`/`_bpGateEvaluate`/`_cheatGateEvaluate`（CD158） | **不迁**；启动 fail-fast（复用 M3 `richer_strategy::strategy::gate0` helper/错误码/文案；§3.6 B1/B3）；**Rust 仅迁 unified v2 门层**（三模块严格 `'v2'` + `factorCheck` 在场；gate 启用/signalGate 包缺一即 fail-fast，不走旧链/不静默跳过） | active-surface Gate 0；Lead B1/B3 裁定；point-type-routing §4；cheat-analysis §9 |
+| legacy preBuy / GMGN 条件链（`PreBuyCheckService`、`EarlyParticipantCheckService`、`SameNameTokenService`、`StrongTraderPositionService`、`WalletClusterService`、`WalletLabelService`、`sniper-detector`、`GmgnRiskCheckService`、`GmgnWalletStatsService`、`NarrativeDirectCaller`、`SameNarrativeLeaderService`、`router-gate-state`、`_evaluatePermanentBlock`、腿字段 `preBuyCheckCondition`/`repeatBuyCheckCondition`/`narrativeCallCondition`/`narrativeTriggerCondition`/`narrativePrefetchCondition`/`gmgnCheckCondition`/`cheatCheckCondition`（买+卖腿）、实验 config `preBuyCheck` 等） | **不迁**；腿字段非空（买+卖腿）/实验 config 在场/匹配即 fail-fast（§3.6 E3–E6；`aggregator-routers.js` 常量迁移例外） | active-surface Gate 0；Lead B2 裁定 |
+| gang 平台（`GangWssTradingEngine`、`GangBawTrader`、gang collector、`_buildGangTokenRecord`、gang 配置/平台/成员 meta） | **不迁**；`config.platform==='gang'` 或 `_wsPlatforms` 含 gang 或装载 token meta `platform==='gang'` → fail-fast（§3.6 E1） | CLAUDE.md；active-surface |
+| 默认关服务：`gmgnPreBuy`、`gmgnWalletStats`、`accountHealthCheck`、`gmgnEntryCheck`、`observationSignals`（叙事观察信号）、`onlineProfile`（OPB） | **不迁**；默认缺段/false=零行为零调用；**显式实验级 `enabled:true` → 启动 fail-fast**（Lead 裁定 §3.6 E7/E8；路径读实验自有键不读 `_mergedWsConfig()` base 合并） | active-surface Gate 0；Lead B2 裁定；core spec §2 |
+| 叙事语料补采 `TokenCorpusEnricher` / `IpfsCacheWriter`（`fourmemeWs/flapWs.corpusEnrich`） | **不迁**；`_handleNewToken` 不补采语料/不调 `updateTokenCorpus`；`corpusEnrich` base 默认 `enabled:true` 属活跃项，**不触发 Gate0 fail-fast**；差异登记 DIV-M5-CORPUS（§3.7） | core spec §2；Gate 0；Lead B2 裁定 |
+| `ExperimentDataService.saveToken` 的 `narrative_material_id` 自动提取 | **保留轻量纯函数提取/落列（parity，B7 选 (a)）**；不迁叙事分析引擎/LLM；见 §8.5 | Lead B7 |
+| 叙事素材 `material-id` 之外的 `ExperimentDataService.buildLLMAnalysis/deriveSuperIpLabels`（`updateTokenCorpus` 内） | **不迁**（叙事分析）；`updateTokenCorpus` 不调用；语料补采不迁 | Gate 0 |
 | `src/news-monitor/**` | 不迁（用户确认） | active-surface Gate 0 |
 | trader 实现内部（FourMemeDirectTrader/FlapPortalTrader/PancakeSwapV2Trader） | 由 `engine.traders` 另一 spec 负责；本文只锁引擎调用面与返回契约（§7.3） | ledger `engine.traders` |
 
@@ -284,7 +290,7 @@ this._eventRecordingConfig = {
 
 ### 2.4 `start()` / `stop()` / 锁 / 入口
 
-- `start()`（Abstract L302-322）：无 `_experiment` → throw「引擎未初始化，请先调用 initialize()」；已 RUNNING → warn 返回；置 `_status=RUNNING`、`_isStopped=false`；`await _updateExperimentStatus('running')`；info；`await _runMainLoop()`（实时/虚拟恒不返回，直至 stop；回测跑完返回）。
+- `start()`（Abstract L302-322）：无 `_experiment` → throw「引擎未初始化，请先调用 initialize()」；已 RUNNING → warn 返回；置 `_status=RUNNING`、`_isStopped=false`；`await _updateExperimentStatus('running')`；info；`await _runMainLoop()`（**B4 修正**：实时/虚拟 `_runMainLoop` 在完成 collectors.start + intervals 注册后**立即 resolve 返回**，`start()` 随之返回；`main.js`/`run-engine.js` 依赖此语义打印「引擎运行中」；进程保活由 interval + collector 事件循环负责，`stop()` 为独立信号。**回测** `_runMainLoop` 跑完整回放才返回（M2）。Rust 必须保持「注册后立即返回」；若改为常驻挂起式必须登记 `divergence.json` 并同步 CLI 启动流程）。
 - `FourMemeWssTradingEngine.stop()`（L1914-2056）精确顺序：
   1. `if (_isStopped) return`。
   2. 清所有 `_intervals`（`Object.keys` 遍历 clearInterval）并置 `{}`。
@@ -325,15 +331,17 @@ this._eventRecordingConfig = {
 
 | 路径 | 读取点 | 语义/默认 | 失败方向 |
 |---|---|---|---|
-| `experiment.config.platform` | `_wsPlatforms()`→`resolvePlatforms` | `'both'→['fourmeme','flap']`、`'flap'→['flap']`、`'gang'→['gang']`、其余→`['fourmeme']`（`both` 刻意不含 gang） | `'gang'`/未知 → Rust fail-fast（§3.6） |
+| `experiment.config.platform` | `_wsPlatforms()`→`resolvePlatforms` | `'both'→['fourmeme','flap']`、`'flap'→['flap']`、`'gang'→['gang']`、**其余/未知/缺省→`['fourmeme']`**（`both` 刻意不含 gang；**B11：未知平台按 JS parity 回落 fourmeme，不 fail-fast**；如要拒未知须显式 divergence 并同步 E1/M1/M2） | **仅 `'gang'`（含 `_wsPlatforms()` 含 gang 或装载 token meta `platform==='gang'`）→ Rust fail-fast（§3.6 E1）**；未知不拒 |
 | `experiment.config[wsSection]` | `_mergedWsConfig`、`_createCollectors` 各平台段 | base 段浅合并实验段（`fourmemeWs` / `flapWs`） | 非法值服务构造 throw（§1.3/§3.3） |
 | `experiment.config.strategyId` | `_resolveStrategyPack` | 顶层唯一策略来源；无且旧 `strategiesConfig.buyStrategies/sellStrategies` 数组 → throw；两者皆无 → `_buildStrategyConfig` throw「没有配置交易策略」 | fail-fast |
 | `experiment.config.pointTypes` | `_resolveStrategyPack` | `={active?:Record<id,bool>, cardQuota?:Record<id,ratio>}`；包未启用 `modules.pointType` 但在场 → throw；脏覆盖 throw（resolvePointTypeOverride）；`cardQuota` 比例 (0,1] 校验在 M3 | fail-fast |
 | `experiment.config.sellPointTypes` | `_resolveStrategyPack`（**在 strategyId 分支之前**） | `={active?, policy?}`；`resolveSellPointTypeOverride`/`resolveSellPointTypePolicyOverride` 脏覆盖 throw；无=注册表缺省 | fail-fast |
 | `experiment.config.strategiesConfig.stats` | `_initializeStatsConfig` | `interval` 默认 1800000；`enabled !== false` | 无 |
-| `experiment.config.strategiesConfig.eventRecording` | ⚠ Abstract 构造读 `this._config`（引擎入参，缺省无） | `{enabled!==false, buySignalIndices:'/'解析默认1/3, sellSignals:'none'|'all', onlyExecuted:===true}` | 无（quirk 见 OQ-M5-7） |
-| `experiment.config.strategiesConfig.permanentBlockCondition` | `_initializeDataSources` | legacy 永久阻断表达式 | **[不迁] Rust fail-fast（对齐 Backtest §2.7）** |
-| `experiment.config.preBuyCheck` | JS legacy PreBuy 服务配置 | — | **[不迁] fail-fast（若在场）** |
+| `experiment.config.strategiesConfig.eventRecording` | ⚠ Abstract 构造读 `this._config`（引擎入参，缺省无） | `{enabled!==false, buySignalIndices:'/'解析默认1/3, sellSignals:'none'|'all', onlyExecuted:===true}` | 无（quirk；Lead quirk parity 已闭合，默认复刻） |
+| `experiment.config.strategiesConfig.permanentBlockCondition` | `_initializeDataSources` | legacy 永久阻断表达式（仅实验覆盖；base 无此键） | **[不迁] trim 非空 → fail-fast（§3.6 E6）** |
+| `experiment.config.preBuyCheck` | JS legacy PreBuy 服务配置（**仅实验 config own key**；`config/default.json` 根级 `preBuyCheck` 恒在，**base 不触发**） | `{knownFactorShortCircuit?:...}` | **[不迁] 实验 own key 非 null 或 `preBuyCheck.knownFactorShortCircuit` 非 null → fail-fast（§3.6 E5）** |
+| `experiment.config.onlineProfile` / 实验 ws 段服务覆盖（`gmgnPreBuy`/`gmgnWalletStats`/`accountHealthCheck`/`gmgnEntryCheck`/`observationSignals`/`onlineProfile`） | Gate0 检测面（**读实验自有键，不读 `_mergedWsConfig()`**；§3.6 E7/E8） | 缺段/false=允许；显式 `enabled:true`=fail-fast | 见 §3.6 E7/E8 |
+| `experiment.config.fourmemeWs/flapWs.corpusEnrich` | base `enabled:true`（活跃语料补采；不迁） | **不触发 Gate0 fail-fast**（Lead B2）；差异见 DIV-M5-CORPUS §3.7 | 无（不迁差异登记） |
 | `experiment.config.positionManagement.perCardBNB` | `_initializeDataSources` | `Number()` finite && >0 → 卡牌机制启用；否则 null（卡牌字段全忽略） | 非法→关（不 throw） |
 | `experiment.config.tradeAmount` | `_initializeDataSources` | `|| 0.1` | 无 |
 | `experiment.config.stopLoss` | `_initializeDataSources` | `{timeStopMinutes, priceStopPercent, scanIntervalSec}` 语义见 §6.6；缺段=机制关 | 非正/非数=该臂关 |
@@ -357,8 +365,10 @@ this._eventRecordingConfig = {
 2. **旧内嵌腿检查 / 无 strategyId 早退**：`legacyLegs = cfg.strategiesConfig && (Array.isArray(buyStrategies)||Array.isArray(sellStrategies))`；若 `!cfg.strategyId`：`legacyLegs` → throw `[T202] 实验 … 携带旧内嵌策略腿（strategiesConfig.buy/sellStrategies）——已不前向兼容。请在策略库建/选交易策略包，并把实验 config 换为顶层 strategyId（克隆脚本 clone-experiment.cjs --pack <包名> 可转换；存量实验行不迁移不删除）`；否则 `return`（留给 `_buildStrategyConfig` 报无策略）。
 3. **读策略库**：`dbManager.getClient().from('strategy_library').select('id, name, version, definition').eq('id', cfg.strategyId).single()`；error/无 → throw `[T202] 策略包解析失败（strategyId=…）: ${error?.message || '未找到'}`。
 4. **definition 形状**：`!def || typeof!=='object' || !Array.isArray(def.buyLegs) || !def.buyLegs.length || !Array.isArray(def.sellLegs) || !def.sellLegs.length` → throw `[T202] 策略包 ${data.name} definition 非法（buyLegs/sellLegs 须为非空数组）`。
-5. **modules 解析**：`resolveModules(def.modules)`（M1 module-registry；未知模块/版本 throw）。
-   - **M5 Gate 0 fail-fast（对齐 Backtest §2.7，Rust 实现须先于 resolveModules 或在其内 before 实例化）**：`def.modules` 中 `cheatCheck`/`actFrontGate`/`buyPointCheck` 任一在场且值 `!== 'v2'` → 启动拒启（错误码建议 `ENGINE_GATE0_UNSUPPORTED_DEPENDENCY`，对齐 M2 的 `BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY`；文案含 `Jev v1 module excluded by Gate 0` 与键名/值；**先于 resolveModules**，不加载 Jev 常量/客户端）。`factorCheck:'v1'`、`pointType:'v1'` 合法。模块全缺席允许（服务 disabled 矩阵见 M3/M2 spec）。
+5. **modules 解析前 Gate 0 检查（B1/B3 Lead 裁定）**：
+   - **先调用 M3 已落盘 helper**：`richer_strategy::strategy::gate0::assert_gate0_jev_modules_allowed(def.prop("modules"))`（或 `collect_gate0_jev_module_violations` + `gate0_jev_module_error_message`）；谓词=**在场且值 `!== "v2"`（严格字符串；含 `"v1"`/`"v3"`/`null`/`1`/数组/对象）**；错误码=`BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY`，文案=唯一聚合模板 `[T-Gate0/B1] BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY（Jev v1 module excluded by Gate 0 / 存在未迁移的 Gate 0 停用服务依赖）：\n  - …`（**不新建第二套 code/helper/文案**；M3 `factor-checks.md` §5.3 权威，`rust/crates/richer-strategy/src/strategy/gate0.rs` 已落盘）。**必须在 `resolveModules`/纯 `resolve_strategy_pack` 之前**执行，不解析 Jev 版本常量、不实例化 v1 链。
+   - **Rust 仅迁 unified v2 门层（Lead B1）**：在三模块非 v2 检查通过后、`resolveModules` 之前，再做 **unified-v2 完整性检查**（§3.6 B1 判定表）：若包「启用门」则要求 `cheatCheck`/`actFrontGate`/`buyPointCheck` 三键**全部在场且严格 `=== "v2"`**，且 `factorCheck` 键在场（`factorCheck` 值允许 `"v1"`——REGISTRY 唯一合法键，纯代码 FP；`pointType` 允许 `"v1"`）；任何缺席/不完整 → 显式 fail-fast（复用同一错误码常量与聚合模板，不静默走旧链/跳过）。
+   - **允许**：三模块全 `"v2"` + `factorCheck:"v1"`（+ 可选 `pointType:"v1"`）；无门模块且无 signalGate 腿的纯 `condition` 包（§3.6 B1 表）。`resolveModules(def.modules)` 仍按 M1 module-registry 解析并保留 v1 键的解析/审计能力（纯解析层不改；`resolve_strategy_pack` 内部不调 gate——由本引擎启动入口先 gate）。
 6. **pointType 启动防线**：若 `def.modules && def.modules.pointType`：`assertPointTypesValid(new FourMemeFactorAggregator({}).getFactorKeys())`（M3 逐位顺序/文案）；info `🧭 pointType 模块启用 | ${POINT_TYPE_VERSION}`。
 7. **实验级 pointType 覆盖**：
    - `pointTypeModuleOn = !!(def.modules && def.modules.pointType)`；
@@ -386,13 +396,7 @@ this._eventRecordingConfig = {
     ```
     info `📦 策略包解析 | name vVer | 买${def.buyLegs.length - disabledLegs.length}/${def.sellLegs.length} 腿…burstCooldown=…modules=…卖出点位类型…`。
 13. **审计写回 best-effort**：`merged = {...cfg, strategyResolved: _strategyResolved}`；`ExperimentFactory.getInstance().updateConfig(expId, merged)`；返回 `success===false` → warn「strategyResolved 审计写回失败（不影响启动）」；否则 `this._experiment.config = merged`；抛异常 catch warn「strategyResolved 审计写回异常（不影响启动）」。
-- **Step 5 的 M5 Gate 0 额外字段判定（Rust；对齐 Backtest §2.7）**：以下任一命中 fail-fast（错误码/文案建议统一）：
-  - `modules.{cheatCheck,actFrontGate,buyPointCheck}` 在场且 `!== 'v2'`；
-  - 任一 `def.buyLegs[i]` 的 `preBuyCheckCondition`/`repeatBuyCheckCondition`/`gmgnCheckCondition`/`cheatCheckCondition` 非空（trim 后非空）；任一买腿 `narrativeCallCondition`/`narrativeTriggerCondition` 非空（`narrativePrefetchCondition` 见 OQ-M5-4）；
-  - `experiment.config.preBuyCheck` own key 在场；`experiment.config.strategiesConfig.permanentBlockCondition` 非空；`experiment.config.backtest.knownFactorShortCircuit`（仅回测）；
-  - `experiment.config.platform === 'gang'` 或 `_platforms` 含 gang（Flap 子类恒 ['flap']，基类 both/fourmeme/flap 合法）。
-  - **允许**：纯 `condition` 腿（六字段全空）；三模块全 v2 或缺席；`factorCheck` v1/v2、`pointType` v1；`modules` 缺省。
-  - 说明：JS 现役 `_resolveStrategyPack`/四挂点对上述字段仍会运行；Rust 不走此路径（Gate 0 不迁服务），因此必须在启动态显式拒启，避免静默丢行为（§12/§16 OQ）。
+- **M5 Gate 0 判定表（Lead 裁定已闭合，r2 权威）**：见 §3.6（E1–E11 + B1 unified-v2 判定表 + 错误文案 + 允许零调用矩阵）；Rust 启动在**任何 DB 写/门服务实例化/collector 启动之前**执行，失败 → 启动流程置 `experiments.status='failed'`（不写 stopped_at）并退出码 1（main.js/run-engine 既有传播）；不得构造 FA/门服务/StrategyEngine/PreBuy/Narrative/GMGN/OPB/语料服务。
 
 ### 3.3 服务配置解析（M5 构造）
 
@@ -464,21 +468,92 @@ this._eventRecordingConfig = {
 - 位置 id 规则：`buy_<组装序号>_<priority|0>` / `sell_<组装序号>_<priority|0>`——**与 `entry-premise.resolvePremiseLegIds` 对锁**（Rust 必须使用同一过滤后序号）。
 - `signalGate` 归一化（`normalizeSignalGate` 等）在 M1 strategy spec；默认 `{maxTriggers:1, cheatRecheck:false, recheckCondition:null, bpPassLevels:['good','neutral'], fpRetry:0, triggerCooldownSec?}`。
 
-### 3.6 Gate 0 启动 fail-fast 汇总（M5；建议与 M2 §2.7 同口径）
+### 3.6 Gate 0 启动 fail-fast 判定表（r2 权威：Lead 裁定 + M3 `gate0.rs` 复用 + M5 仅 unified v2 门层）
 
-| # | 判定键/条件 | 期望行为 |
-|---|---|---|
-| E1 | `experiment.config.platform === 'gang'` 或 `_wsPlatforms()` 含 `'gang'` | 启动拒启（gang 已停止，不迁） |
-| E2 | `def.modules.cheatCheck` / `actFrontGate` / `buyPointCheck` 在场且 `!== 'v2'` | 拒启（Jev v1 不迁；先于 resolveModules） |
-| E3 | 任一买腿 `preBuyCheckCondition`/`repeatBuyCheckCondition`/`gmgnCheckCondition`/`cheatCheckCondition` 非空 | 拒启（legacy preBuy/GMGN/旧作弊门条件不迁） |
-| E4 | 任一买腿 `narrativeCallCondition`/`narrativeTriggerCondition` 非空 | 拒启（叙事不迁；`narrativePrefetchCondition` 见 OQ-M5-4） |
-| E5 | `experiment.config.preBuyCheck` own key 在场 | 拒启（legacy preBuy 配置） |
-| E6 | `strategiesConfig.permanentBlockCondition` 非空 | 拒启（`_evaluatePermanentBlock` 不迁） |
-| E7 | `experiment.config.onlineProfile` 显式 `enabled:true`（OPB 不迁） | 建议拒启（OQ-M5-1） |
-| E8 | `gmgnPreBuy`/`accountHealthCheck`/`gmgnEntryCheck`/`observationSignals` 显式 `enabled:true` | 建议拒启（OQ-M5-1）；缺段/false 允许且零调用 |
-| E9 | 策略包 definition 非法 / stallClose / 卖腿去抖 / 卖腿 sellKind / pointType 绑定 / 脏覆盖 / 未知因子等 | 按 §3.2 精确 throw（M1/M3 spec） |
+> 时机：`initialize` 内、`_resolveStrategyPack` 读策略包后——**先于任何模块解析/门服务实例化/FA 构造/DB 写/collector 启动**。失败返回 `Err`/抛 `StrategyError`（`message` 含 `BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY`），CLI 启动流程置 `experiments.status='failed'`（不写 `stopped_at`）、释放锁、exit 1；不得构造 `PreBuyCheckService`/`GmgnRiskCheckService`/`NarrativeDirectCaller`/`SameNarrativeLeaderService`/`GmgnPreBuyService`/`AccountHealthMonitor`/`GmgnEntryCheckService`/`ObservationSignalService`/`OnlineProfileBuilder`/`TokenCorpusEnricher`/JevClient、不得写 signals/trades/stats/portfolio_snapshots。
 
-**允许的零调用矩阵**（Rust）：无 `PreBuyCheckService`、无 `GmgnRiskCheckService`、无 `NarrativeDirectCaller`、无 `SameNarrativeLeaderService`、无 `GmgnPreBuyService`、无 `AccountHealthMonitor`、无 `GmgnEntryCheckService`、无 `ObservationSignalService`、无 `OnlineProfileBuilder`、无 `TokenCorpusEnricher`、无 JevClient/LLM 常量；`_prebuyCheckService`/`_gmgnRiskCheckService`/`_narrativeCaller` 不构造。
+#### 3.6.1 M3 helper 单一复用（B3，禁止另写 helper / 错误码 / 文案）
+
+- 唯一实现：`richer_strategy::strategy::gate0`（`rust/crates/richer-strategy/src/strategy/gate0.rs`，M3 `factor-checks.md` §5.3 已落盘并 re-export）：
+  ```rust
+  pub const BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY: &str = "BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY";
+  pub const JEV_V1_MODULE_EXCLUDED_BY_GATE0: &str = "Jev v1 module excluded by Gate 0";
+  pub const GATE0_JEV_MODULES: [&str; 3] = ["cheatCheck", "actFrontGate", "buyPointCheck"];
+  pub struct Gate0JevModuleViolation { pub module: String, pub value: JsVal, pub key: Option<String>, pub message: String }
+  pub fn collect_gate0_jev_module_violations(modules: &JsVal) -> Vec<Gate0JevModuleViolation>;
+  pub fn has_gate0_jev_module_violation(modules: &JsVal) -> bool;
+  pub fn gate0_jev_module_error_message(violations: &[Gate0JevModuleViolation]) -> String;
+  pub fn assert_gate0_jev_modules_allowed(modules: &JsVal) -> Result<(), StrategyError>;
+  ```
+- **谓词（唯一口径）**：`modules` 自有键原序；`name ∈ GATE0_JEV_MODULES` 且值**不是严格字符串 `"v2"`** → 违规（`"v1"`/`"v3"`/`null`/`1`/`["v1"]`/对象全违规；`"v2"` 合法；三模块**缺席**按 helper 本身合法——但 M5 另由 §3.6.2 unified-v2 完整性检查处置）；`factorCheck:"v1"`/`pointType:"v1"` 合法；非对象/数组/nullish `modules` → helper 返回 `Ok(())`（形状错由 `resolve_modules`/`assert_module_key` 标准报错）。不短路，聚合全违规。
+- **错误文案（helper 实际输出，逐字）**：每条 `策略包 modules.<module>=<value.js_json_stringify()> 为 Jev 代（非因子代 "v2"）—— Jev v1 不迁移`；聚合头 `[T-Gate0/B1] BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY（Jev v1 module excluded by Gate 0 / 存在未迁移的 Gate 0 停用服务依赖）：\n  - ` + items.join(`"\n  - "`)。样例（M3 `point_type_routing_spec.rs` 逐字）：
+  ```
+  [T-Gate0/B1] BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY（Jev v1 module excluded by Gate 0 / 存在未迁移的 Gate 0 停用服务依赖）：
+    - 策略包 modules.buyPointCheck="v1" 为 Jev 代（非因子代 "v2"）—— Jev v1 不迁移
+    - 策略包 modules.cheatCheck="v1" 为 Jev 代（非因子代 "v2"）—— Jev v1 不迁移
+    - 策略包 modules.actFrontGate="v1" 为 Jev 代（非因子代 "v2"）—— Jev v1 不迁移
+  ```
+- **调用**：M5 启动在 `resolveModules`/纯 `resolve_strategy_pack` 之前调用 `assert_gate0_jev_modules_allowed(def.modules)`；可选走 M3 的 `resolve_strategy_pack_strict`（先 gate 后纯解析）。不解析 Jev 版本常量、不实例化 v1 链。`resolve_strategy_pack` 纯解析函数内部不调 gate、保留 v1 键解析/审计（M3 §5.3 A）。
+- **M5 新增的 unified-v2 完整性检查**不是第二套 gate0 helper：它在 M3 helper 之后由 M5 启动校验执行（落 `richer-engine::abstract::gate_orchestrator::assert_unified_gate_modules` 或 `strategy_pack` 内联），**复用同一 `BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY` 常量与同一聚合头格式**，仅追加「缺席/不完整」条目（§3.6.2）。
+
+#### 3.6.2 B1 unified-v2 判定表（Rust 仅迁 unified v2 门层；不得静默走旧链/跳过）
+
+判定输入：`M = def.modules`（可缺席）；`hasKey(k) = M 为对象且 own property`；`hasAnyGateKey = hasKey(cheatCheck)||hasKey(actFrontGate)||hasKey(buyPointCheck)`；`gateComplete = 三键均 own 且值严格字符串 "v2"`；`hasFactorCheck = hasKey(factorCheck)`（值 `"v1"` 合法；若为其它非法键由 module-registry 标准报错）；`hasSignalGateLeg = def.buyLegs.some(l => l && l.signalGate != null)`。
+
+| 情形 | 判定结果 |
+|---|---|
+| **U1** `hasAnyGateKey === true` | 必须 `gateComplete && hasFactorCheck`；否则 fail-fast（E2b：缺失键逐项报，见 §3.6.3 文案）。通过 → 唯一合法路径 **unified v2 门层**（`_gateLayerUnified=true`）：所有 `signalGate` 买腿必须走 `_gateLayerEvaluate`（GL2）+ 五段/gateLayer 落痕；无旧四挂点、无「旧链回退」 |
+| **U2** `!hasAnyGateKey && (hasFactorCheck || hasSignalGateLeg)` | fail-fast（E2b）：signalGate 腿 / 因子门启用但未启用 unified v2 门层；列缺失三键（按 `GATE0_JEV_MODULES` 序）+ `factorCheck`（若缺）+ signalGate 原因。**不得**把 signalGate 腿静默跳过/当无门纯买 |
+| **U3** `!hasAnyGateKey && !hasFactorCheck && !hasSignalGateLeg` | 允许 **无门纯 `condition` 包路径**：不构造门服务、不调 `_gateLayerEvaluate`；买腿仍须满足 E3/E4（legacy 字段全空）与 E5/E6；执行= `StrategyEngine.evaluate` + T110 + `_evaluateBuyPath` 非门链段（纯默认投影；无叙事/preBuy/GMGN/cheat 旧门调用）。若任一买腿有 `signalGate` 则落入 U2，不在此行 |
+| 任意情形下 `modules` 三键非 `"v2"`（如 `"v1"`/`"v3"`/null/非字符串） | 先由 M3 helper（§3.6.1）拒启；谓词是「非 v2」不是「v1」；`factorCheck:"v1"`、`pointType:"v1"` 始终合法 |
+
+- **判定顺序（固定）**：① 实验 config 检查 E5/E6/E7/E8（固定键序）→ ② 读策略包 → ③ M3 `assert_gate0_jev_modules_allowed(def.modules)`（非 v2，按 `Object.keys(modules)` 原序）→ ④ M5 unified-v2 完整性检查（U1/U2：按 `GATE0_JEV_MODULES` 序报缺失键 + factorCheck + signalGate 原因）→ ⑤ `resolveModules`/`assertModuleKey` 纯解析（未知模块/版本键标准错）→ ⑥ pointType/卖腿/腿绑定等标准校验 → ⑦ E3/E4（buyLegs 逐腿、sellLegs 逐腿，字段固定序）→ ⑧ 组装/加载策略。全部违规聚合一次抛出（不短路），文案按同一聚合头 + `\n  - ` 连接。
+- **旧链声明**：`_factorGateEvaluate`/`_actFrontGateEvaluate`/`_cheatGateEvaluateBinary`/`_bpGateEvaluate`/`_cheatGateEvaluate`（CD158）在 Rust **不实现**；Gate0 确保不可达。`_cheatGateFactorEvaluate`（v2 独立挂点）仅作为 JS 参考，Rust 不单独调用（统一门层调用 `CheatCheckService.gateBuyPoint` 于 `_gateLayerEvaluate`）。
+- 说明：JS 现役 `_gateLayerUnified`（L501-506）在模块缺席/混代时为 false 走旧链；Rust 以 U1/U2 fail-fast 关闭该面（Lead B1）。M2 §2.7/§6.2 的「模块缺席矩阵」待 M2 同步修订（§3.7）。
+
+#### 3.6.3 Gate0 判定表 E1–E11（字段 / 配置路径 / base 区分 / 错误文案）
+
+| # | 来源/判定键 | 路径与 base/override 区分 | 判定 | 错误条目文案（聚合头同上；`<JSON>` 用 JS `JSON.stringify`） |
+|---|---|---|---|---|
+| **E1** | 平台 gang | `experiment.config.platform==='gang'`；或解析后 `_wsPlatforms()` 含 `'gang'`；或装载 token meta/source meta `platform==='gang'`（`experiment_tokens` 恢复/回放 meta） | 命中 → 拒启 | `平台 gang 不迁移（来源=<config.platform|resolved platforms|token meta>）`。**未知/缺省平台按 JS 回落 `['fourmeme']` 不拒（B11）** |
+| **E2** | `def.modules` 三因子门非 v2 | 策略包 `definition.modules`（先于 `resolveModules`；不解析 Jev 版本常量） | 在场且值 `!== "v2"`（严格字符串）→ 拒启 | **M3 helper 逐字**：`策略包 modules.<module>=<JSON> 为 Jev 代（非因子代 "v2"）—— Jev v1 不迁移`（聚合头见 §3.6.1） |
+| **E2b** | unified-v2 完整性（B1） | 同上；M3 helper 通过后追加；判定见 §3.6.2 U1/U2 | 三键非全 `"v2"` / 缺 `factorCheck` / 有 `signalGate` 腿而无 unified 模块 → 拒启 | `策略包 modules.<module> 缺席（M5 仅迁 unified v2 门层：cheatCheck/actFrontGate/buyPointCheck 须全为 "v2"）`；`策略包 modules.factorCheck 缺席（unified v2 门层需 factorCheck 启用）`；`策略包含 signalGate 买腿但 modules 未启用 unified v2 门层（cheatCheck/actFrontGate/buyPointCheck 须全为 "v2" 且 factorCheck 在场）` |
+| **E3** | legacy 条件字段（非叙事） | **`def.buyLegs` 与 `def.sellLegs` 均扫**；字段固定序：`preBuyCheckCondition`、`repeatBuyCheckCondition`、`gmgnCheckCondition`、`cheatCheckCondition` | 值非 `null/undefined` 且 `String(value).trim() !== ''` → 违规 | `策略腿字段 <field>（<buy|sell>[<idx>] id=<legId>）=<JSON> —— legacy preBuy/GMGN 旧条件/cheat 旧条件不迁移` |
+| **E4** | 叙事条件字段（Lead 裁定） | **`def.buyLegs` 与 `def.sellLegs` 均扫**；字段固定序：`narrativeCallCondition`、`narrativeTriggerCondition`、`narrativePrefetchCondition` | 非 `null/undefined` 且 `String(value).trim() !== ''` → 违规（**`narrativePrefetchCondition` 不再忽略**） | `策略腿字段 <field>（<buy|sell>[<idx>] id=<legId>）=<JSON> —— legacy 叙事直调/触发/预触发不迁移` |
+| **E5** | legacy preBuy 实验覆盖 | **仅 `experiment.config` own key**：`Object.prototype.hasOwnProperty.call(experiment.config,'preBuyCheck') && experiment.config.preBuyCheck != null`；或 `experiment.config.preBuyCheck?.knownFactorShortCircuit != null`。**`config/default.json` 根级 `preBuyCheck` 对象恒在，base 不触发（B2）** | 命中 → 拒启 | `实验配置 config.preBuyCheck 在场（=<JSON>）—— legacy preBuy 链不迁移`（或 `config.preBuyCheck.knownFactorShortCircuit`） |
+| **E6** | 永久阻断 | `experiment.config.strategiesConfig?.permanentBlockCondition`（仅实验覆盖；base 无）非空 trim | 命中 → 拒启 | `实验配置 config.strategiesConfig.permanentBlockCondition 在场（=<JSON>）—— legacy 永久阻断链不迁移` |
+| **E7** | OPB（onlineProfile）默认关服务 | **读实验自有键（不读 `_mergedWsConfig()` 的 base 合并）**：`experiment.config.onlineProfile?.enabled === true`（Lead 指定路径）；并查实验 ws 段覆盖 `experiment.config.fourmemeWs?.onlineProfile?.enabled === true` / `experiment.config.flapWs?.onlineProfile?.enabled === true`（JS 运行时读 `_mergedWsConfig().onlineProfile`；base 默认 `false` 不触发） | 命中 → 拒启 | `实验配置 <path>.enabled=true（onlineProfile 默认关服务不迁移；仅实验级覆盖触发，base 默认不触发）—— Gate 0 停用服务不迁移` |
+| **E8** | 默认关服务显式启用 | **读实验自有键（不读 `_mergedWsConfig()` base 合并）**：服务集 `S = {gmgnPreBuy, gmgnWalletStats, accountHealthCheck, gmgnEntryCheck, observationSignals}`；对 `section ∈ {'fourmemeWs','flapWs'}`（`both` 两段都查；单平台查对应段）检查 `experiment.config[section]?.[svc]?.enabled === true`；并检查根级实验 own key `experiment.config[svc]?.enabled === true`（若实验如此写）。base 默认全 false 不触发 | 命中 → 拒启（**`gmgnWalletStats` 已补入**；JS 无引擎接线，但按 Lead 裁定统一 fail-fast） | `实验配置 <path>.enabled=true（<svc> 默认关服务不迁移；仅实验级覆盖触发，base 默认不触发）—— Gate 0 停用服务不迁移` |
+| **E9** | 策略包/腿常规 fail-fast | 策略包 definition 非法 / 内嵌旧腿 / `stallClose` / 卖腿去抖 / 卖腿 `sellKind` / `pointType` 覆盖与绑定 / 未知因子 / module-registry 未知模块或版本键 / `groups`/`cycle`/`sellPercentage` 等 | 按 §3.2 / M1 spec 精确 throw（非 Gate0 码） | 见 §3.2 各精确文案 |
+| **E10** | `corpusEnrich`（非 fail-fast） | `experiment.config.fourmemeWs/flapWs.corpusEnrich`；**base 默认 `enabled:true` 属活跃语料补采** | **不触发 Gate0 拒启**（不得按「显式 enabled:true」字面误拦）；`TokenCorpusEnricher` 不迁 → 登记差异 **DIV-M5-CORPUS**（§3.7）：`_handleNewToken` 不补采语料/不调 `updateTokenCorpus`；`narrative_material_id` 仍轻量提取（§8.5） | 无拒启；fixture 验证「base corpusEnrich true 不误拒」 |
+| **E11** | `backtest.knownFactorShortCircuit` | 仅 Backtest 路径（M2 §2.7 A#2） | M5 实时/虚拟不读 `experiment.config.backtest.*`、不拒启（该键只对回测拒启）；若 M5 实验携带则忽略（非行为性） | 无 |
+
+- **允许的零调用矩阵（Rust）**：无 `PreBuyCheckService`、`EarlyParticipantCheckService`、`SameNameTokenService`、`StrongTraderPositionService`、`WalletClusterService`、`WalletLabelService`、`sniper-detector`、`GmgnRiskCheckService`、`GmgnWalletStatsService`、`NarrativeDirectCaller`、`SameNarrativeLeaderService`、`GmgnPreBuyService`、`AccountHealthMonitor`、`GmgnEntryCheckService`、`ObservationSignalService`、`OnlineProfileBuilder`、`TokenCorpusEnricher`、`IpfsCacheWriter`、`_evaluatePermanentBlock`、JevClient/LLM 常量；`_prebuyCheckService`/`_gmgnRiskCheckService`/`_narrativeCaller`/`_onlineProfileBuilder`/`_observationService`/`_gmgnPreBuyService`/`_accountHealthMonitor`/`_gmgnEntryService` 不构造；不写 `token_profiles`（OPB）、不写 `narrative_analysis_rounds`、不写 `story` 语料；允许 `token_profiles` 读取（TPA/M6）。
+
+#### 3.6.4 Gate0 错误传播与退出
+
+- 错误类型：`StrategyError`/`EngineError`，`code='BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY'`（**复用 M3 常量**），`violations` 结构化 `{kind:'jev_module'|'unified_module'|'leg_field'|'config'|'service_enabled'|'gang', module?, key?, value, field?, path?, legKind?, legIndex?, legId?, message}`；扫描顺序固定：config（E5→E6→E7→E8）→ modules（M3 helper 原序→E2b 缺失项）→ buyLegs（E3→E4 字段序）→ sellLegs（E3→E4 字段序）。多条以 `\n  - ` 连接；聚合头唯一 `[T-Gate0/B1] BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY（Jev v1 module excluded by Gate 0 / 存在未迁移的 Gate 0 停用服务依赖）：`。
+- 传播：`main.js start-experiment` catch → release lock → `updateStatus(id,'failed')` → **exit 1**；`run-engine.js` catch → exit 1；库调用返回 `Err` 零部分副作用；不打印运行中、不写 `收益统计已写入`。
+- 与 M2 §2.7/§6.2 的差异与同步：见 §3.7（Lead 已通知 M2 修订；M5 先按本节实现，M2 未修前登记 `divergence.json` 待同步）。
+
+### 3.7 M2 同步项与差异登记（Lead 裁定 vs Backtest spec 现状）
+
+> 现状：QA 预审已证 Backtest §2.7/§6.2 与 Lead 新裁存在张力；Lead 会通知/修订 M2。**M5 以本节/M2 修订后的口径为准；下表全部列为 M2 同步项**（M5 不修改 M2 文件）。
+
+| # | 事项 | M2 当前文本 | M5 / Lead 裁定（本文落地） | 同步动作 |
+|---|---|---|---|---|
+| S1 | 模块缺席/混代矩阵（B1） | M2 §2.7 A#3/C3 + §6.2：三模块缺席合法，允许旧链 disabled 语义（AF skip / cheat skipped / BP fail-closed / factorGate disabled / pointType null） | **M5 仅 unified v2**：U1 三键严格 `"v2"` + `factorCheck` 在场；U2 缺门但有 signalGate 腿/factorCheck → fail-fast；U3 无门无 signalGate 纯 condition 允许；旧四挂点不实现 | M2 §2.7 A#3/C3、§6.2 需修订（或 M2 保留自身主循环矩阵但登记与 M5 级 Gate 差异） |
+| S2 | `narrativePrefetchCondition`（B2） | M2 §2.7 A#1 允许且忽略；§12.2 #1 OQ 未闭合 | **M5 E4：buy+sell 腿 `narrativePrefetchCondition` 非空 fail-fast**（连同 Call/Trigger） | M2 §2.7 A#1 增列为第 7 字段、关 §12.2 #1 |
+| S3 | 默认关服务显式启用（B2） | M2 §6.2/§12.2 #8：存在即忽略不拒启（因回测零接线） | **M5 E7/E8：实验自有键显式 `enabled:true` → fail-fast**（含 `gmgnWalletStats`；`onlineProfile` 按 `experiment.config.onlineProfile` + 实验 ws 段覆盖；不读 base 合并）；`corpusEnrich` base true 不拦（DIV-M5-CORPUS） | M2 §6.2/§12.2 #8 修订或登记 M2/M5 行为差异 |
+| S4 | `preBuyCheckResult.reason`（B9） | M2 §2.7 C2：pass metadata `reason:'passed'` | **JS/M5 为 `preBuyCheckResult.checkReason || 'passed'`；纯跳过路径 = `'跳过购买前检查'`**（`preBuyCheckResult:{canBuy:true,checkReason:'跳过购买前检查'}` → 写 `reason:'跳过购买前检查'`） | 修 M2 §2.7 C2（及 M2 fixtures） |
+| S5 | `normal` 丢弃落行（B2） | M2：`writeNormalSignals=false` 缺省不写 normal signal 行（`_skipNormalSignalWrite`） | **M5 live/virtual 照 JS：落 signal 行（`execution_status:'blocked'`、`execution_reason:'未归入任何点位类型（丢弃不交易）'`、消耗触发），不调 `_updateSignalStatus`**；Backtest 保持缺省不写行 | 差异保留并登记；M2 doc 注明为 M2 专属开关 |
+| S6 | `entry-premise` owner | M2 §9.1 写 `richer-analysis` | **M1 core Q2 / M3 / M5 均为 `richer-strategy`**（`richer-engine` 调用） | 修 M2 §9.1（Lead/PM 冻结） |
+| S7 | `factor_adapter` 归属 | M2 §9.1 未列 | **`richer-engine::factor_adapter` 唯一实现**（M3 `point-type-routing.md` §7.4 / Lead Q2），M2 复用 | M2 引用该模块；M2 禁止自建适配 |
+| S8 | 共享模块路径/ownership/切片 | M2 §9.1/§9.2 约定 `richer-engine::abstract::{...}`、`ledger`/`token_pool`/`entities` 由 M2 先行落盘 | M5 §15 完全对齐：单一实现归 `richer-engine`；`richer-backtest → richer-engine` 单向；M5-T1 只填未覆盖缺口 | M2/M5 接口冻结表（§15.2）；无反向依赖 |
+| S9 | E3/E4 监测范围 | M2 A#1 六字段扫 buyLegs+sellLegs | M5 同扫 buy+sell 腿，7 字段（加 `narrativePrefetchCondition`） | 随 S2 同步；文案模板沿用 M2 风格（§3.6.3） |
+| S10 | `knownFactorShortCircuit` | M2 A#2 含 `experiment.config.backtest.knownFactorShortCircuit` | M5 实时/虚拟不查 `backtest.*`（仅 E5 查实验 `preBuyCheck.knownFactorShortCircuit`）；M2 保留回测路径检查 | 保持各自口径，文档注明 |
+| S11 | `corpusEnrich`（M5 专属差异） | M2 回测无语料补采 | M5 JS 默认 `corpusEnrich.enabled:true` 活跃（新建 token 异步补采语料+提取 material id）；Rust 不迁 `TokenCorpusEnricher` → 不补采/不写 `updateTokenCorpus`，但保留 `saveToken` 的 `narrative_material_id` 提取/落列（B7 选 (a)） | 登记 **DIV-M5-CORPUS**（待 Lead/用户签；影响 M6/叙事离线读语料完整性） |
+| S12 | `gmgnWalletStats`（B2） | M2 默认关服务忽略 | M5 E8：实验显式 `enabled:true` fail-fast（JS 引擎无 wiring，仍按 Lead 策略统一拒） | 与 S3 同步；fixture 覆盖 |
 
 ---
 
@@ -488,7 +563,7 @@ this._eventRecordingConfig = {
 
 - 构造：`new BuySignalThrottle(wsMerged.buySignalCooldownMs, wsMerged.buySignalMaxPerToken, wsMerged.buySignalCooldownTicks)`；base 值 3000 / 5 / 0；字段 `_cooldownMs = finite ? max(0,floor) : 3000`、`_maxPerToken = finite ? max(0,floor) : 5`、`_cooldownTicks = finite ? max(0,floor) : 0`；`_states = Map<token, {lastFireAt,lastFireTicks,fireCount,prevFireAt?,prevFireTicks?}>`；计数器 `cooldownDropped/tickDropped/capDropped`。
 - `admit(token, now, tickCount)`：**单 token 跨腿共享**；检查顺序 1) cap：`_maxPerToken>0 && fireCount >= max` → `{ok:false, reason:'买信号次数上限（已发 ${fireCount}/${max}）'}`；2) 时间门：`_cooldownMs>0 && now - lastFireAt < cooldownMs` → `{ok:false, reason:'买信号冷却中（距上次发射 ${Math.max(0, Math.round(now-lastFireAt))}ms < ${cooldownMs}ms）'}`；3) tick 门：`_cooldownTicks>0 && finite(tickCount) && tickCount - lastFireTicks < cooldownTicks` → `{ok:false, reason:'买信号冷却中（距上次发射仅 …ms < …）'}`；通过：`prevFireAt=lastFireAt; prevFireTicks=lastFireTicks; lastFireAt=now; if finite(tickCount) lastFireTicks=tickCount; fireCount++; set; return {ok:true, fireCount}`。**边界：恰等于 cooldownMs / tick 增量恰等于 cooldownTicks → 放行（半开窗）；`tickCount` 非有限 → 跳过 tick 门只看时间门；被拒不记账（不刷新锚/不增计数）**。Node 探针实测：`admit(t,1000)` ok; `admit(t,3999)` 拒「…2999ms < 3000ms」；`admit(t,4000)` ok; 帽 2/2 后拒。
-- `unanchor(token, emissionMs)`（T319 续二）：无 state / `fireCount<=0` / `prevFireAt===undefined` → false；`emissionMs` 非有限或 `lastFireAt > emissionMs` 或 `emissionMs - lastFireAt > 2000` → false；否则 `lastFireAt=prevFireAt; lastFireTicks=prevFireTicks; delete prev*; return true`（**fireCount 不回退**；只认最近一次发射，即时窗 2000ms；再次调用因 prev 已删返回 false；探针实测）。
+- `unanchor(token, emissionMs)`（T319 续二）：无 state / `fireCount<=0` / `prevFireAt===undefined` → false；`emissionMs` 非有限或 `lastFireAt > emissionMs` 或 `emissionMs - lastFireAt > 2000` → false；否则 `lastFireAt=prevFireAt; lastFireTicks=prevFireTicks; delete prev*; return true`（**fireCount 不回退**；只认最近一次发射，即时窗 2000ms；**N7 精确**：**不重新 admit** 时第二次调用因 `prevFireAt` 已删返回 false；但**重新 admit 后** `prevFireAt = lastFireAt`（首次 admit 时 lastFireAt=-Infinity → 重新 admit 后 prevFireAt=-Infinity 仍为合法值非 undefined），再次 unanchor 可返回 true 并把 lastFireAt 恢复为 -Infinity；fixture 需用 `$jsNumber`/特殊值编码 -Infinity；探针实测：unanchor 立即 true→再次 false；re-admit 后 unanchor true）。
 - `clear()`：stop 时清空（同进程接续实验不继承计数）。
 - **引擎消费点**：仅在 `_evaluateBuyPath` 中 `if (!opts.resume)`（L2676-2687）：`admit(tokenAddress, Date.now(), factorResults.tradeCount)` → `!ok`：`metrics.buySignalThrottled++`、debug 日志「买信号未发射（节流）」、返回 `{success:false, reason:'买信号节流拦截: '+reason}`（**不落 signal、不烧门链/配额、不触发 premise 让位逻辑**）；ok 后若 `_premiseEnabled` → `_premiseThrottleUnanchor(strategy, tokenAddress, Date.now())`（仅前提腿 `_premiseLegIds.has(strategy.id)` → `_buySignalThrottle.unanchor(token, nowMs)===true`，撤回本次冷却锚；次数帽不回退）。
 - **不走 T110 的路径**：`opts.resume`（FP retry 续跑）、OBSERVE 观察信号（不迁）、手工买/卖（`_executeManualBuy` 不调 `_evaluateBuyPath`）、`_executeBuy` 直接调用者。
@@ -643,7 +718,7 @@ this._eventRecordingConfig = {
     - `_ptInfo = _classifyPointType(factorResults)`（模块未启用→null；模块启用→`classifyPointType(factors, _pointTypeActiveById)`，M3 spec）。
     - 内存 `signal.metadata = {...(signal.metadata||{}), pointType:_ptInfo}`（若 `_ptInfo && signal`；**必须同步盖章**，成交挂钩 `markBoughtByPointType` 读内存 signal）。
     - 写 DB metadata：`_ptInfo && signalId` → live `_queueSignalMetadataWrite(signalId,{pointType:_ptInfo})`；virtual `await _updateSignalMetadata(signalId,{pointType:_ptInfo})`（异常 warn）。
-    - **normal 丢弃（T274/PT96）**：`if (_ptInfo && _ptInfo.type === 'normal')`：`if (!opts.resume) _sgRecordTrigger(tokenAddress, strategy.id, Date.now())`（触发预算照常消耗）；内存 signal 置 `execution_status:'blocked', execution_reason:'未归入任何点位类型（丢弃不交易）'`；有 signalId → live 排队写 / virtual await 写同两字段（异常 warn）；info「🚫 点位类型未捕捉，丢弃不交易」；return `{success:false, reason:'未归入任何点位类型（丢弃不交易）'}`（**不进门层、不执行、不落 trade**；信号行已存在且终态 metadata execution_status=blocked；是否终态 `_updateSignalStatus`? JS 此处**不调** `_updateSignalStatus`，只写 metadata；`executed` 保持 false）。**Rust 必须保持「normal 信号行落库为 blocked metadata 且不调终态」还是对齐？M2 `writeNormalSignals=false` 缺省不落行；M5 live/virtual 无 writeNormalSignals 开关——始终落 signal 行（如上）。见 §16 OQ-M5-5（M2/M5 差异确认）。**
+    - **normal 丢弃（T274/PT96）**：`if (_ptInfo && _ptInfo.type === 'normal')`：`if (!opts.resume) _sgRecordTrigger(tokenAddress, strategy.id, Date.now())`（触发预算照常消耗）；内存 signal 置 `execution_status:'blocked', execution_reason:'未归入任何点位类型（丢弃不交易）'`；有 signalId → live 排队写 / virtual await 写同两字段（异常 warn）；info「🚫 点位类型未捕捉，丢弃不交易」；return `{success:false, reason:'未归入任何点位类型（丢弃不交易）'}`（**不进门层、不执行、不落 trade**；信号行已存在且 metadata execution_status=blocked；**不调 `_updateSignalStatus`**，`executed` 保持 false）。**Lead 裁定（OQ-M5-5 已闭合）：M5 live/virtual 照 JS 落 blocked metadata 行且不调终态；Backtest 保持 `writeNormalSignals=false` 缺省不写行（M2 侧已登记差异，§3.7 S5）。**
     - `pointTypePolicy = _ptInfo ? _ptInfo.policy : null`。
     - **统一门层（`_gateLayerUnified === true`；Rust 合法包恒真）**：
       - `if (!opts.resume) _sgRecordTrigger(tokenAddress, strategy.id, Date.now())`。
@@ -784,6 +859,29 @@ this._eventRecordingConfig = {
 - **`_getNativeCurrency()`**：`BlockchainConfig.getNativeToken(blockchain)?.symbol || 'BNB'`。
 - **`getStatus()`**：`_status`。
 
+### 5.7 信号写入/队列失败语义精确表（N10；哪些吞、哪些影响终态）
+
+| 场景 | 行为/重试 | 后续影响 |
+|---|---|---|
+| `_enqueueSignalInsert` 首次 `tradeSignal.save()` 失败 | error log「信号行异步落库失败（150ms 后重试一次）」→ `TimerScheduler.setTimeout(150ms)` 后重试一次 | 首次失败不抛 |
+| `_enqueueSignalInsert` 第二次仍失败 | error log `SignalRowLost`（不 throw）；promise resolve `{ok:false,error}` | `_signalInsertWaits` 保留结果（cleanup 删表）；signal 行不存在 |
+| `_updateSignalMetadata` 等 insert 结果 `!ok` | warn「信号行未落库，跳过元数据更新」；不发 UPDATE | 元数据丢失；不抛 |
+| `_updateSignalStatus` 等 insert 结果 `!ok` | error log「信号行未落库，终态更新跳过」；return（不发 UPDATE） | 无终态行（行本就不存在）；不抛 |
+| `_updateSignalMetadata` SELECT metadata 失败 | error log「获取信号数据失败」；return | 本次元数据丢失；不抛 |
+| `_updateSignalMetadata` UPDATE 失败 | error log「更新信号元数据失败」；`_signalRowCache.delete(signalId)`；return | 元数据丢失；缓存失效（下次 SELECT 兜底）；不抛 |
+| `_queueSignalMetadataWrite` 链内失败 | 吞异常 + warn「更新信号元数据失败」；链继续（`prev.then(run,run)`） | 不阻断下单/终态；`_updateSignalStatus` 入口仍 `await` 链尾（已吞） |
+| `_updateSignalStatus` SELECT metadata 失败 | error log「获取信号数据失败」；return | 终态写丢失；不抛 |
+| `_updateSignalStatus` UPDATE 失败 | error log「更新信号状态失败」；`_signalRowCache.delete(signalId)`；return（**不发送通知**） | 终态丢；trade 已执行；不抛 |
+| `_errorService`/通知失败（`_sendSignalNotificationWithFilter` catch） | warn「发送信号通知失败」 | 不影响信号/交易 |
+| `_compileUpdate`? 无；`_waitSignalRowReadyForTrade` 收到 `!ok` | error log `SignalRowLost`（trade 行 FK 将失败，交易按成功收口） | live `trade.save()` 可能 FK 失败 → `_liveSaveTradeRow` |
+| live `_liveSaveTradeRow` 失败 | error log `[LIVE_TRADE_ROW_LOST]`（含后果提示），返回 null，不抛 | **链上已成交按成功收口**（成功分支照常卡账本/轮账本/清连败）；DB trade 行缺失需人工按 txHash 补（quirk，§1 已列） |
+| `_queueTokenStatusWrite` 失败 | catch error log「更新代币状态失败」；不抛；链继续（`prev.then(run,run)`） | `experiment_tokens.status` 可能滞后；不影响内存状态 |
+| `_updateExperimentStatus` 失败 | error log「更新实验状态失败」；不抛 | DB status 可能滞后 |
+| `_createPortfolioSnapshot` 失败 | error log「创建投资组合快照失败」；不抛 | 丢一行快照 |
+| `_updateSignalMetadata` 缓存提交 | 仅 UPDATE 成功才提交；失败 delete（绝不以缓存遮蔽落库失败） | 下次读回退 SELECT |
+| `_signalRowCache` 容量 | FIFO ≥1024 删最早 | 淘汰后回退 SELECT，语义不变 |
+| `_registerSignalRow` 非对象 row | no-op | — |
+
 ---
 
 ## 6. 卖腿评估、过滤门、确认窗、硬出口与驱动
@@ -873,7 +971,7 @@ M3 权威见 `tpa-sell-gate.md` §3.3-§3.7；本节锁 M5 接线与副作用：
 | 出口/腿 | 触发与构造 | strategy id/name（关键字段） | 留痕 / 门与去抖 |
 |---|---|---|---|
 | **cheat 清仓联动** `_cheatExitPosition(addr, why, nowMs=Date.now())`（Abstract L3049-3068） | selling/buying 中跳过；token 必须 bought；`factors=FA.buildFactorMap(addr, nowMs)`；null 跳过；warning 日志；`await _emitSellSignal(token, strategy, factors, null)` | `{id:'cheatExit', name:'作弊盘门全清('+why+')', action:'sell', sellPercentage:1, cards:'all', bypassDebounce:true, priority:0, lockTokenAfterSell:false, maxExecutions:null, cumulativeLossLockPct:null}` | 无 sellGate/debounce（硬出口） |
-| **毕业事件全清** `_emitGraduationSell(token, info)`（L6290-6306；三挂点见 §6.8） | `_graduationSoldTokens.has` return（幂等）；`factors=buildFactorMap(addr, Date.now())`；null return；info 日志；`await _emitSellSignal(token, strategy, factors, null)`；成功 add 幂等集 | `{id:'graduationSell', name:'毕业事件全清', action:'sell', sellPercentage:1, cards:'all', bypassDebounce:true, priority:0, lockTokenAfterSell:false, maxExecutions:null, cumulativeLossLockPct:null}` | 无 gate/debounce；信号 metadata 无 stallClose（除非 strategy 签名） |
+| **毕业事件全清** `_emitGraduationSell(token, info)`（L6290-6306；三挂点见 §6.7） | `_graduationSoldTokens.has` return（幂等）；`factors=buildFactorMap(addr, Date.now())`；null return；info 日志；`await _emitSellSignal(token, strategy, factors, null)`；成功 add 幂等集 | `{id:'graduationSell', name:'毕业事件全清', action:'sell', sellPercentage:1, cards:'all', bypassDebounce:true, priority:0, lockTokenAfterSell:false, maxExecutions:null, cumulativeLossLockPct:null}` | 无 gate/debounce；信号 metadata 无 stallClose（除非 strategy 签名） |
 | **burst 承接冷盘** `_scanBurstCooldown`（L3722-3743）/ `_emitBurstCooldownSell`（L3746-3761） | 1s interval；遍历持仓跳过 selling/buying/非 bought/externalManaged；`view=FA.getBurstCooldownView(addr,cfg)`（null skip）；`verdict=evaluateBurstCooldown(view, Date.now(), cfg)`（M3 spec：w1 / w2-final / w2-fast / release）；release → `FA.clearBurstCooldown(addr)`；否则 `factors=buildFactorMap(addr, Date.now())`（null continue）；`await _emitBurstCooldownSell(token,factors,verdict)` | `{id:'burstCooldown', name:'burst承接冷盘('+批描述+')', action:'sell', sellPercentage:1, cards:'all', bypassDebounce:true, priority:0, lockTokenAfterSell:false, maxExecutions:null, cumulativeLossLockPct:null, burstCooldownInfo:{...verdict.info, reason:verdict.reason}}` | 无 gate/debounce；`burstCooldownInfo` 仅挂 strategy 对象（`_emitSellSignal` 不透传该字段，仅日志打印；quirk §16 OQ-M5-8） |
 | **首块清仓** `_firstBlockExitStrategy`（Abstract L3318-3324）/ `_emitFirstBlockExitSell`（L3775-3781） | `_firstBlockExitHit`（§5.1）；tick 持仓路径第 1；命中即 emit | `{id:'firstBlockExit', name:'首块买入钱包清仓离场', ...common}` | 无 gate/debounce；日志 `FirstBlockExit` |
 | **无新买盘** `_noBuyExitStrategy`（L3351-3361）/ `_emitNoBuyExitSell`（L3787-3792） | `_noBuyExitHit`；第 2 | `{id:'noBuyExit', name:'做市币无新买盘离场('+desc+')', ...common}` | 无；`classifyExitKind` 特例 `noBuyExit`→`mm_exit` |
@@ -907,11 +1005,11 @@ M3 权威见 `tpa-sell-gate.md` §3.3-§3.7；本节锁 M5 接线与副作用：
 - `!(st.cumBuyBnb < maxBuyBnb)` → null；return `{elapsedMs, cumBuyBnb, anchorMs}`。
 - 常量：`MM_NO_BUY_EXIT = {minWaitMs:5000, windowMs:8000, maxBuyBnb:0.02}`（T408 改 5s；以 M1 FA 常量为准）。
 
-**`_slamNoCoverExitHit`**（L3371-3380）：开关；`!factors` → null；`types = FA.SLAM_NO_COVER_TYPES`（须数组且 includes `factors.boughtByPointType`——早期做市三类型）；`age=factors.tokenAgeSec` 须 finite 且 `age <= FA.SLAM_NO_COVER.maxTokenAgeSec`（30）；return `FA.getSlamNoCoverExit(token, nowMs)`（FA 纯函数/ring 读点）。
+**`_slamNoCoverExitHit`**（L3371-3380）：开关；`!factors` → null；`types = FA.SLAM_NO_COVER_TYPES`（**B6：实测 10 项**——`mm_early_confirm, market_maker_regular_pit, market_maker_rhythm_pit, market_maker_low_pit, mm_early_sellpoint_block, mm_early_sellpoint_famous, mm_early_sellpoint_peakcap, mm_early_sellpoint_effective_buy, mm_early_absorption_rebound, mm_early_sellpoint`；须数组且 includes `factors.boughtByPointType`；**单一真相源=FA 常量，不得硬编码 3 项**）；`age=factors.tokenAgeSec` 须 finite 且 `age <= FA.SLAM_NO_COVER.maxTokenAgeSec`（30）；return `FA.getSlamNoCoverExit(token, nowMs)`（FA 纯函数/ring 读点；`SLAM_NO_COVER = {maxTokenAgeSec:30, maxPreVolBnb:20, minBlockSellBnb:0.8, minTopSellerBnb:0.3, minDropPct:15, observeMs:2000, maxCoverRatio:0.5, minDustBnb:0.001, ringMaxMs:65000, ringMaxLen:5000}`）。
 
-**`_postFillWashExitHit`**（L3405-3420）：开关；`!factors || !isMarketMakerBuyType(boughtByPointType)` → null；`premise && !premise.confirmed` → null；`st = FA.getPostFillWashStats(addr)`；`!st || !(st.pairCountDelta >= POST_FILL_WASH_EXIT.minPairs)` → null（minPairs=3）；`buyPx = factors.buyPriceBnb`、`curPx=factors.currentPriceBnb` 须 finite >0；`profitPercent` 须 finite；`!(profit < maxProfitPct)`（maxProfitPct=5）→ null；return `{pairCountDelta: st.pairCountDelta, anchorMs: st.anchorMs}`。
+**`_postFillWashExitHit`**（L3405-3420）：开关；`!factors || !isMarketMakerBuyType(boughtByPointType)`（**B6：做市买入类型全集 13 项**：`market_maker_rhythm_pit, mm_early_organic_momentum, high_momentum_cool_turnover, market_maker_regular_pit, mm_early_confirm, mm_early_sellpoint_block, market_maker_late_pit, mm_early_sellpoint_famous, mm_early_sellpoint_peakcap, mm_early_sellpoint_effective_buy, mm_early_absorption_rebound, mm_early_sellpoint, mm_early_organic_absorption`；单一真相源 `market-maker-types.js`/M3 spec；文件头注释“6 类”陈旧，勿硬编码）→ null；`premise && !premise.confirmed` → null；`st = FA.getPostFillWashStats(addr)`；`!st || !(st.pairCountDelta >= POST_FILL_WASH_EXIT.minPairs)` → null（minPairs=3）；`buyPx = factors.buyPriceBnb`、`curPx=factors.currentPriceBnb` 须 finite >0；`profitPercent` 须 finite；`!(profit < maxProfitPct)`（maxProfitPct=5）→ null；return `{pairCountDelta: st.pairCountDelta, anchorMs: st.anchorMs}`。
 
-**`_postFillRtWaveExitHit`**（L3449-3466）：开关；`!factors || !isMarketMakerBuyType` → null；`premise && !premise.confirmed` → null；`!Number.isFinite(nowMs)` → null；`st = FA.getPostFillRtWaveStats(addr, 'default', nowMs)`；`!st || !Number.isFinite(st.anchorMs)` → null；`!(st.rtWaveMax >= POST_FILL_RT_WAVE_EXIT.minCount)`（minCount=4）→ null；`buyPx/curPx` finite >0；`profitPercent` finite；`!(profit < maxProfitPct)`（5）→ null；return `{rtWaveMax: st.rtWaveMax, anchorMs: st.anchorMs}`。
+**`_postFillRtWaveExitHit`**（L3449-3466）：开关；`!factors || !isMarketMakerBuyType(factors.boughtByPointType)`（同上 13 项集合）→ null；`premise && !premise.confirmed` → null；`!Number.isFinite(nowMs)` → null；`st = FA.getPostFillRtWaveStats(addr, 'default', nowMs)`；`!st || !Number.isFinite(st.anchorMs)` → null；`!(st.rtWaveMax >= POST_FILL_RT_WAVE_EXIT.minCount)`（minCount=4）→ null；`buyPx/curPx` finite >0；`profitPercent` finite；`!(profit < maxProfitPct)`（5）→ null；return `{rtWaveMax: st.rtWaveMax, anchorMs: st.anchorMs}`。
 
 ### 6.6 止损双腿 / 持仓兜底扫描 / 断流驱动 / burst 驱动（引擎扫描）
 
@@ -932,7 +1030,8 @@ M3 权威见 `tpa-sell-gate.md` §3.3-§3.7；本节锁 M5 接线与副作用：
   - `st = FA.getTokenState(addr)`；`waterAt = st ? (st.lastSubstantialTickAt ?? st.lastTickAt) : null`（足额水位优先—尘埃 tick 不算流动性证据）；`waterAt == null` continue；`Date.now() - waterAt <= preScanMs` continue（**严格大于才扫**）；
   - `factors = FA.buildFactorMap(addr, Date.now())`；null continue；`await _evaluateSellPath(addr, factors, null)`（tick=null）；
   - 语义：不做断流判据/不直接卖；触发判定全部交给 stall 签名卖腿条件 + 卖过滤门 + bypass/确认窗全链；驱动评估**全部卖腿**（非仅 stall 腿）；`_stalledScanAfterSec` 来自首个 stall 腿 `stalledScanAfterSec` 或 45（T271/主包）。
-  - stall 腿签名与条件（M3 stall-sell-leg spec）：条件含 `idleSecSinceLastSubstantialTick`；现行主包用稀疏盘两段式 builder：`(idle >= 55 AND NOT稀疏形状) OR (idle >= 120 AND 稀疏形状)`；稀疏四键 `tradesPerSecSinceLaunch<=0.05 ∧ sinceLaunchTrades<=30 ∧ tradesNetBuyRatioLongWin>=75 ∧ holdersExSybil<=5`，NOT 形状逐键补集带 IS NULL 臂；`idleSecSinceLastSubstantialTick` null fail-closed；`stallTriggerContext` 返回 `{stalledSec: Math.round(idle), tier: almost?'almost':null, effectiveSec: almost?90:(sparse?120:55)}`；Node 探针实测稀疏 idle=125/curVs=50 → `{stalledSec:125, tier:null, effectiveSec:120}`；卖信号 metadata `stallClose`（`isStallSellLeg`）；保命形状 priority 0 / cards:'all' / bypassDebounce:true / 冷却 10s（主包腿配置）。
+  - stall 腿签名与条件（M3 stall-sell-leg spec 权威）：条件含 `idleSecSinceLastSubstantialTick`；现行主包用稀疏盘两段式 builder：`(idle >= 55 AND NOT稀疏形状) OR (idle >= 120 AND 稀疏形状)`；稀疏四键 `tradesPerSecSinceLaunch<=0.05 ∧ sinceLaunchTrades<=30 ∧ tradesNetBuyRatioLongWin>=75 ∧ holdersExSybil<=5`，NOT 形状逐键补集带 IS NULL 臂；`idleSecSinceLastSubstantialTick` null/non-finite → `stallTriggerContext` 返回 null（条件比较恒 false fail-closed）；**N2 `stallTriggerContext(factors, leg)` 精确分支**（`stall-sell-leg.js` L189-206）：`hasAlmostTier = !leg || !condText || condText.includes("idleSecSinceLastSubstantialTick >= 90")`；`almost = hasAlmostTier && finite(curVs) && curVs <= 10`；`sparse = !almost && !!condText && condText.includes("idleSecSinceLastSubstantialTick >= 120")（SPARSE_HOLD_TIER_MARKER） && stallSparseShapeHolds(factors) && idleSec >= 120`；返回 `{stalledSec: Math.round(idleSec), tier: almost?'almost':null, effectiveSec: almost?90:(sparse?120:55)}`；Node 探针实测稀疏 idle=125/curVs=50 → `{stalledSec:125, tier:null, effectiveSec:120}`；卖信号 metadata `stallClose`（`isStallSellLeg`）；保命形状 priority 0 / cards:'all' / bypassDebounce:true / 冷却 10s（主包腿配置）。
+  - **N3 `classifyExitKind(leg)` 完整分支序**（M3 stall-sell-leg 权威；conditionText 或 condition 字符串）：① 含 `idleSecSinceLastSubstantialTick` → `'stall'`；② 含 `fallLegSecAfterEntry || fallLegSec` 且**不含** `fallLegDepthPct` 且含 `boughtByPointType == '<13 项做市类型之一>'` → `'mm_exit'`（做市形态破位等；优先于 downtrend）；③ 含 `fallLegSecAfterEntry || fallLegSec` → `'downtrend'`；④ 含 `entryWeakZhuangShape` 或（`sellKind==='detection' && passGate==='weak_zhuang'`）→ `'weak_zhuang'`；⑤ `isProfitLockExitCondition(text)` → `'mm_exit'`；⑥ 含任一 `boughtByPointType == '<13 项做市类型>'` 正向前缀 → `'mm_exit'`；⑦ `leg.id === 'noBuyExit'` → `'mm_exit'`；⑧ 其余（含无 condition 的引擎级止损/毕业/cheatExit/externalTrailingExit 等价 strategy）→ `'other'`。探针：noBuyExit→mm_exit；stall→stall；mmShapeBreak（含 fallLegSec）→mm_exit；downtrend→downtrend；stopLossPrice→other。
 - **burst 驱动** `_scanBurstCooldown()`（L3722-3743；`_burstCooldown` 非空时 1s interval）：跳过 selling/buying/非 bought/externalManaged；`view = FA.getBurstCooldownView(addr, _burstCooldown)`；null continue；`verdict = evaluateBurstCooldown(view, Date.now(), _burstCooldown)`；null continue；`release` → `FA.clearBurstCooldown(addr)` continue；否则 build factors（null continue）→ `await _emitBurstCooldownSell(token, factors, verdict)`。`evaluateBurstCooldown` 逻辑（M3 burst-cooldown-exit spec §2.3）：`elapsed=now-view.t0Ms`；`<c1` null；`w1Bnb < x1` → sell w1；`elapsed >= c2`：`w2Bnb < x2` → sell w2-final else release；`elapsed >= c1+confSec && w2SoFarBnb < x2 && (lastAbs2Ms===null || now-lastAbs2Ms >= confSec)` → sell w2-fast；否则 null。`locateBurstCrew` 最密 5s 窗平手破除（n → buyBnb → endMs），成员买额、own wallets 排除（live `_ownWalletAddresses`）。
 
 ### 6.7 毕业进度与毕业卖
@@ -971,11 +1070,11 @@ M3 权威见 `tpa-sell-gate.md` §3.3-§3.7；本节锁 M5 接线与副作用：
 
 ### 6.9 不迁的卖出/持仓检查（默认关服务）边界
 
-- `accountHealthCheck`：默认 false；`_accountHealthEnabled===false` 时 `_accountHealthMonitor=null`，不挂 interval，`_scanPremiseExit` 不涉及；买入成功点 `_resetAccountRecheckFor` 仅在 `_accountHealthEnabled` 时清 FA；但 `_resetAccountRecheckFor` 还清 `_accountRecheckStates`（空 Map）。Rust：不构造 monitor/状态/interval/FA 因子注入，`_reset...` no-op；若配置 `enabled:true` → OQ-M5-1。
-- `gmgnEntryCheck`：默认 false；不构造 service/状态/interval/买点观察 `_recordGmgnEntryBuyObs`/`_resetGmgnEntryFor` no-op；`gmgnEntryObs` 不写；FA 五键不注入（M1 默认投影）。`enabled:true` → OQ-M5-1。
-- `gmgnPreBuy`：默认 false；不构造 service/不调 `fetchPreBuy`/不写 `metadata.gmgnPreBuy`；`_test_gmgn_prebuy` 为 JS 参考（且基线红 1 见 §14）；`enabled:true` → OQ-M5-1。
-- `observationSignals`：core spec §2 列「不迁（叙事观察信号）」；默认 absent/false；不构造 `ObservationSignalService`、不写 OBSERVE 行；`enabled:true` → OQ-M5-1。
-- `onlineProfile`：Gate 0 用户确认不迁；`onlineProfile.enabled` 缺省 false；Rust 不构造 OPB、不写 `token_profiles`（保留读）；`maintainClassifierTracks` 传 false；`enabled:true` → OQ-M5-1。
+- `accountHealthCheck`：默认 false；`_accountHealthEnabled===false` 时 `_accountHealthMonitor=null`，不挂 interval，`_scanPremiseExit` 不涉及；买入成功点 `_resetAccountRecheckFor` 仅在 `_accountHealthEnabled` 时清 FA；但 `_resetAccountRecheckFor` 还清 `_accountRecheckStates`（空 Map）。Rust：不构造 monitor/状态/interval/FA 因子注入，`_reset...` no-op；实验自有键显式 `enabled:true` → fail-fast（E8）。
+- `gmgnEntryCheck`：默认 false；不构造 service/状态/interval/买点观察 `_recordGmgnEntryBuyObs`/`_resetGmgnEntryFor` no-op；`gmgnEntryObs` 不写；FA 五键不注入（M1 默认投影）。实验自有键显式 `enabled:true` → fail-fast（E8）。
+- `gmgnPreBuy`：默认 false；不构造 service/不调 `fetchPreBuy`/不写 `metadata.gmgnPreBuy`；`_test_gmgn_prebuy` 为 JS 参考（且基线红 1 见 §14）；实验自有键显式 `enabled:true` → fail-fast（E8）。
+- `observationSignals`：core spec §2 列「不迁（叙事观察信号）」；默认 absent/false；不构造 `ObservationSignalService`、不写 OBSERVE 行；实验自有键显式 `enabled:true` → fail-fast（E8）。
+- `onlineProfile`：Gate 0 用户确认不迁；`onlineProfile.enabled` 缺省 false；Rust 不构造 OPB、不写 `token_profiles`（保留读）；`maintainClassifierTracks` 传 false；实验自有 `experiment.config.onlineProfile.enabled===true`（或实验 ws 段 onlineProfile）→ fail-fast（E7）。
 - `TokenCorpusEnricher`：不迁；`_handleNewToken` 只落行，不更新语料。
 - `src/trading-engine/core/AccountHealthMonitor/GmgnEntryCheckService/GmgnPreBuyService/ObservationSignalService/TokenCorpusEnricher/IpfsCacheWriter` 全部不迁。
 
@@ -1036,7 +1135,12 @@ M3 权威见 `tpa-sell-gate.md` §3.3-§3.7；本节锁 M5 接线与副作用：
 #### 7.3.1 初始化 `_initializeLiveTrader`
 1. `walletConfig = experiment.config.wallet`；无 → throw「live 实验缺少钱包配置 (config.wallet)」；`executorId && privateKey` 同时 → throw「config.wallet.executorId 与 privateKey 互斥（钱包双源只能选一）」。
 2. 分支：
-   - `executorId`：`dbManager.getClient().from('executors').select('name, address, auth_token, blockchain, reserve_native').eq('id', executorId).single()`；error/无 → throw「执行器加载失败: …」；`blockchain !== 'bsc'` → throw「执行器区块链不符: …（BSC-only）」；`_walletAddress=executor.address`；`_walletSource='executor:'+name`；`privateKey = new CryptoUtils().decrypt(executor.auth_token)`（失败 throw「执行器私钥解密失败（auth_token 可能损坏）: …」）；reserve 覆盖：仅当 `!hasOwnProperty(_wsConfig.live,'reserveNative') && executor.reserve_native != null && Number>=0` → `_reserveNative = new Decimal(reserve_native)`（三级：实验 live 段 > executor 行 > base 默认）。
+   - `executorId`：`dbManager.getClient().from('executors').select('name, address, auth_token, blockchain, reserve_native').eq('id', executorId).single()`；error/无 → throw「执行器加载失败: …」；`blockchain !== 'bsc'` → throw「执行器区块链不符: …（BSC-only）」；`_walletAddress=executor.address`；`_walletSource='executor:'+name`；`privateKey = new CryptoUtils().decrypt(executor.auth_token)`（失败 throw「执行器私钥解密失败（auth_token 可能损坏）: …」）。
+     - **N1 reserveNative 精确判定式（勿按「实验 live 段 > executor 行 > base 默认」字面实现）**：`_wsConfig.live` 来自 `_mergedWsConfig()`（**顶层浅合并**：`{...baseConfig[section], ...experiment.config[section]}`；`live` 键若实验段在场则**整体替换** base `live`）。因此：
+       - 实验段**无** `live` 键 → 合并后 `_wsConfig.live` 仍为 base `live`，恒含 `reserveNative:0.01` → `hasOwnProperty(_wsConfig.live,'reserveNative') === true` → **executor.reserve_native 被忽略**（用 `_applyWsConfig` 的 base 0.01）；
+       - 实验段有 `live` 对象且**含** `reserveNative` → 实验值生效（最高优先）；
+       - 实验段有 `live` 对象但**缺** `reserveNative`（整体替换后无该键）→ `hasOwnProperty === false` → 若 `executor.reserve_native != null && Number(...) >= 0` 则 `_reserveNative = new Decimal(executor.reserve_native)`，否则 `_applyWsConfig` 的 `?? 0.01` 默认；
+       - 代码判定：`if (!Object.prototype.hasOwnProperty.call(this._wsConfig.live || {}, 'reserveNative') && executor.reserve_native != null && Number(executor.reserve_native) >= 0) this._reserveNative = new Decimal(executor.reserve_native)`。fixture 必须覆盖三种 shape（实验无 live / 实验 live 含 / 实验 live 缺）。
    - `address && !privateKey && _wsPlatforms().includes('gang')` **[不迁]** BAW address-only：地址正则校验 + `_walletSource='baw'`；Rust 不迁。
    - 否则：缺 address 或 privateKey → throw「live 实验缺少钱包配置 (config.wallet.address / config.wallet.privateKey 或 config.wallet.executorId)」；`_walletAddress=address`；`_walletSource='config'`；`privateKey = new CryptoUtils().decrypt(walletConfig.privateKey)`（失败 throw「钱包私钥解密失败: …」）。
 3. `traderConfig = {blockchain:'bsc', chain:'bsc'}`；baw 分支不迁；发单 RPC：`ANKR_HTTP_RPC_URL || (ANKR_API_KEY && https://rpc.ankr.com/bsc/<key>) || 从 ANKR_WS_URL 正则 ^wss://rpc.ankr.com/bsc/ws/([0-9a-f]+)/?$ 提取 key 构造 https://rpc.ankr.com/bsc/<key>`；存在 → `traderConfig.network={rpcUrl}` + info「发单 RPC: ANKR HTTP…」；否则 warn「发单 RPC: 公共节点…」；`liveGasStrategy = _wsConfig.live?.gasStrategy` 存在 → `traderConfig.gasStrategy`；透传 `gasBidMultiplier`、`gasBidMinGwei`、`maxTaxBps`；info `⛽ live 执行层 | gas 竞价=…×/最低 … gwei/上限 … gwei | 高税拒买阈值=… bps`。
@@ -1189,11 +1293,13 @@ M3 权威见 `tpa-sell-gate.md` §3.3-§3.7；本节锁 M5 接线与副作用：
 
 ### 8.5 新代币回调、语料（不迁）、守护、市场截面、统计与快照
 
-- **`_handleNewToken(info, platform='fourmeme')`**（L6095-6117）：`tokenKey = info.token + '-bsc'`；`_seenTokens.has` return；add；`record = platform==='flap' ? _buildFlapTokenRecord(info) : platform==='gang' ? _buildGangTokenRecord(info) [不迁] : _buildFourMemeTokenRecord(info)`；`try await dataService.saveToken(expId, record)`（失败 error log 返回，不抛，**其他流程继续**）；`_enrichCorpus(info, platform)`（不迁→no-op）。
+- **`_handleNewToken(info, platform='fourmeme')`**（L6095-6117，**B7 修正**）：`tokenKey = info.token + '-bsc'`；`_seenTokens.has` return；add；`record = platform==='flap' ? _buildFlapTokenRecord(info) : platform==='gang' ? _buildGangTokenRecord(info) [不迁] : _buildFourMemeTokenRecord(info)`；`try { await dataService.saveToken(expId, record) } catch(error) { error log「新代币落库失败」; return }`；**`saveToken` 永不 throw，内部 catch 返回 bool（见下）；`_handleNewToken` 不检查返回值、不因 false 提前返回，随后无条件继续 `_enrichCorpus(info, platform)`（fire-and-forget）**。
+  - `ExperimentDataService.saveToken(experimentId, token)`（L638-696，B7）：构造 insertData：`experiment_id, token_address: token.token, token_symbol: token.symbol || '', blockchain: token.chain || 'bsc', platform: token.platform || 'fourmeme', data_source: token.data_source || null, discovered_at: new Date(token.created_at * 1000).toISOString(), status: token.status || 'monitoring'`；条件加 `raw_api_data`、`contract_security_raw_data`、`creator_address`（truthy）；**自动提取**：`if (token.raw_api_data) { try { materialId = extractNarrativeMaterialId(token.raw_api_data); if (materialId) insertData.narrative_material_id = materialId; } catch(err){ warn } }`；`insert` 返回 `error.code==='23505'` → **返回 true**（已存在容忍）；其它 error → throw 进 catch → `this.logger.error('DataService', '保存代币失败:', …)` → **返回 false（不抛出）**；成功 → 返回 true。
+  - **Rust 决策（B7 选 (a)，parity）**：保留轻量纯函数 `extract_narrative_material_id(raw_api_data)` 及 `narrative_material_id` 落列（不依赖叙事分析引擎/LLM/网络）；函数精确优先级（JS `src/narrative/utils/material-id-extractor.mjs`，纯 URL 提取+分类）：① Twitter 推文/社区 ID（`/(?:x\.com|twitter\.com)/[^/]+/status/(\d+)/i` → 纯数字；`/i/communities/(\d+)`）；② Twitter 账号 `tw:<lower username>`（排除 `i/search/explore/home/settings`）；③ Binance Square `bs:<id>`（`/square/post/(\d+)`）；④ 独立网站 `web:<hostname>`（去 `www.`、去 locale 前缀与尾斜杠；非独立域名黑名单 `t.me,telegram.org,discord.gg,discord.com,pancakeswap.finance,pancakeswap.com,uniswap.org,dexscreener.com,dextools.io,geckoterminal.com,ave.ai,birdeye.so,jupiter.ag,raydium.io,google.com,bing.com,baidu.com,facebook.com,linkedin.com,tinyurl.com,bit.ly,t.co,lnkd.in,four.meme,pump.fun,moonshot.money`；有路径 `web:host+path`）；⑤ 视频 `video:{yt|dy|tt|bili}:<id>`（YouTube > 抖音 > TikTok > Bilibili，含频道/用户主页前缀 `yt:ch:`/`dy:user:`/`tt:user:`）；⑥ 其它 `wb:/xhs:/ig:/wx:`（微博、小红书、Instagram、微信）；无 URL/无命中 → null。fixture：fourmeme 无 URL → null；flap `meta:'https://ipfs.io/ipfs/QmTest'` → `web:ipfs.io/ipfs/QmTest`；tweet/account/bs/yt/dy/tt/bili/wb/xhs/ig/wx 各至少 1 正例（QA 探针已测前两）。**若 Lead 后续改为不写该列（选项 b），须登记 divergence + M6 读取影响；当前按 (a)。**
   - FourMeme record（L6120）：`{token, symbol: info.symbol||'', chain:'bsc', platform:'fourmeme', data_source:'wss', created_at: Math.floor(info.blockTimeMs/1000), raw_api_data:{source:'wss_token_create', name, symbol, totalSupply, creator, requestId, blockNumber, txHash}, creator_address: info.creator, status:'monitoring'}`。
   - Flap record（L6144）：`{token, symbol, chain:'bsc', platform:'flap', data_source:'wss', created_at: Math.floor(blockTimeMs/1000), raw_api_data:{source:'wss_token_create', name, symbol, totalSupply: 1e9, creator, nonce, eventTs: info.eventTsSec, meta: info.meta, taxToken: info.taxToken, blockNumber, txHash}, creator_address, status:'monitoring'}`。
   - gang record（L6175）不迁。
-  - `_enrichCorpus`（L6208-6230）不迁（TokenCorpusEnricher）；JS 原本 fire-and-forget 调 `enricher.enrich(token, platform, info.meta)` → `dataService.updateTokenCorpus`（合并 raw_api_data + 提取 narrative_material_id）；Rust 不写语料/不提取叙事 material id（M6 读旧 raw_api_data 兼容）。
+  - `_enrichCorpus`（L6208-6230）**不迁**（`TokenCorpusEnricher`/`IpfsCacheWriter` Gate 0）：JS 原本 fire-and-forget 调 `enricher.enrich(token, platform, info.meta)` → `dataService.updateTokenCorpus(expId, token, corpusFields)`（合并 raw_api_data + 提取 material id；`updateTokenCorpus` 内 `extractNarrativeMaterialId(merged)` 也写列）；Rust 不调 enricher/`updateTokenCorpus`、不写语料字段/不更新 raw_api_data；`corpusEnrich` base 默认 true 不触发 Gate0（E10）；差异登记 **DIV-M5-CORPUS**（§3.7 S11）；M6 读旧 `raw_api_data` 兼容。
 - **`_checkWssDownGuard()`**（L6318-6358；60s interval）：`if (_status !== RUNNING || _isStopped) return`；无 collectors return；遍历 collectors：`last = c.getLastMessageAt()`；`since = last || c.stats?.startTime || null`；若 last anyLast=true；无 since continue；anyAnchor=true；`silentMs = Date.now()-since`；取 worst；若 `silentMs >= _wssSelfHealMs` → `c.forceReconnect()`（try/catch error log「强制重连失败」）；`if (!anyAnchor) return`；若 `worstSilentMs >= _wssDownThresholdMs`：`if (!_wssDownFlagged)` → 置 true、error log「WSS 断流（无消息心跳）超过阈值，实验状态置为 wss_down」、`await _updateExperimentStatus('wss_down')`；`else if (_wssDownFlagged && anyLast)` → 置 false、info「WSS 已恢复收数，实验状态回写 running」、`await _updateExperimentStatus('running')`。
 - **`_captureMarketRegimeSnapshot()`**（L1855-1879；60s）：`snap = FA.computeMarketSnapshot(Date.now())`；`!snap` return；行 `{ts: new Date(snap.minuteKey*60000).toISOString(), newborn_count_1h: snap.newborn1h, rocket_rate_30m: snap.rocketRate, young_mean_ret_30m: snap.youngMeanRetPct, death_rate_30m: snap.deathRate, flow_bs_ratio_10m: snap.flowBsRatio, cohort_n: snap.cohortN, flow_buy_bnb: snap.flowBuyBnb, flow_sell_bnb: snap.flowSellBnb, fed_age_ms: snap.fedAgeMs, source: expId}`；`dbManager.getClient().from('market_regime_snapshots').upsert(row)`；catch `_marketRegimeWriteFails++` + error log「快照落表失败（累计 N）」。
 - **`getStats()`**（L6669-6700）：返回 `{engine:{id, mode, status, loopCount, isLive, walletAddress: isLive ? _walletAddress : null, bnbUsd: isLive ? _getBnbUsd() : null, sellCooldown: isLive ? _sellCooldownUntil.size : 0}, metrics:{...metrics}, collectors: _collectors.map(c=>({platform:c._platformLabel, lastMessageAt:c.getLastMessageAt(), stats:c.getStats()})), senderResolver: _senderResolver?.getStats?.() ?? null, eventWriter: _eventWriter?.getStats?.() ?? null, factorAggregator: _factorAggregator?.getStats?.() ?? null, tokenPool: _tokenPool?.getStats?.() ?? null, debouncePending: _buyDebouncer?.size ?? 0, sellDebounce: _sellConfirmDebouncer ? {pending:_sellConfirmDebouncer.size, ..._sellConfirmDebouncer.stats} : null, buying: _buyingTokens.size, selling: _sellingTokens.size, tokenLocks: _tokenLocks.size, wssDownFlagged: _wssDownFlagged, balance: currentBalance}`。
@@ -1210,7 +1316,7 @@ M3 权威见 `tpa-sell-gate.md` §3.3-§3.7；本节锁 M5 接线与副作用：
 
 ### 9.1 `TokenPool`（`src/core/token-pool.js`）
 
-- 构造：`constructor(logger, priceHistoryCache=null, holderHistoryCache=null, config={})`；字段 `pool=new Map()`（key=`${token}-${chain||'bsc'}`）；`observationWindowMinutes = config.observationWindowMinutes || 20`；`maxAge=obsWindowMs=20*60*1000`；`stagnationConfig={enabled: stagnation.enabled!==false, minDurationMs:(minDurationMinutes||5)*60*1000, minDataPoints: stagnation.minDataPoints||15, priceChangeThreshold: stagnation.priceChangeThreshold!==undefined? : 1.0}`；`logger`、缓存引用。
+- 构造：`constructor(logger, priceHistoryCache=null, holderHistoryCache=null, config={})`；字段 `pool=new Map()`（key=`${token}-${chain||'bsc'}`）；`observationWindowMinutes = config.observationWindowMinutes || 20`；`maxAge=obsWindowMs=20*60*1000`；**N5：读取 `config.stagnationCheck`（不是 `config.stagnation`）** → `stagnationConfig={enabled: stagnationCheck.enabled!==false, minDurationMs:(stagnationCheck.minDurationMinutes||5)*60*1000, minDataPoints: stagnationCheck.minDataPoints||15, priceChangeThreshold: stagnationCheck.priceChangeThreshold!==undefined ? stagnationCheck.priceChangeThreshold : 1.0}`；`logger`、缓存引用。
   - FourMeme：`new TokenPool(this.logger)`（config 缺省→20min/stagnation 默认）；Abstract 初建 `new TokenPool({blockchain})` 随后被覆盖；Rust 合并为一次构造（logger + 默认 config；注意 Abstract 传 `{blockchain}` 时 JS logger 是对象无 info/debug，若走 Abstract 路径 logger.debug 会 TypeError？实际日志调用 `this.logger.debug`——Abstract 传对象 `{blockchain}` 无 debug，`addToken` 调 `this.logger.debug` 会抛！但 FourMeme/Backtest 都覆盖 TokenPool 或在构造后才用；Backtest 也覆盖。Rust 按实际生效构造）。
 - `addToken(tokenData)`（L35-117）：存在同 key → false；解析 `current_price_usd`（>0 才设 currentPrice 否则 null）；`collectionTime=Date.now()`；`rawApiData={...tokenData}`；poolData 键：`token, tokenAddress, chain, name, symbol, platform: tokenData.platform || 'fourmeme', dataSource: tokenData.data_source || null, pairAddress: tokenData.pairAddress || null, createdAt: tokenData.created_at || Date.now()/1000, addedAt: collectionTime, klineData: [], status: tokenData.status || 'monitoring', buyDecision: null, buyPrice: null, buyTime: null, currentPrice, firstPrice: currentPrice, collectionTime, priceHistory: [], highestPrice: currentPrice, highestPriceTimestamp: collectionTime, highestPriceSinceLastBuy: null, highestPriceSinceLastBuyTimestamp: null, highestHolderCountSinceLastBuy: null, highestHolderCountSinceLastBuyTimestamp: null, entryMetrics: null, rawApiData, txVolumeU24h: parseFloat(tx_volume_u_24h)||0, holders: parseInt(holders)||0, tvl: parseFloat(tvl)||0, fdv: parseFloat(fdv)||0, marketCap: parseFloat(market_cap)||0, contractSecurity: contract_security_raw_data||null, creatorAddress: creator_address||null, strategyExecutions:{}, completedPairs: []`；可选 cache addPrice；debug log。
   - **引擎实际调用 `pool.addToken` 由 collector 完成（token_create）**：collector 传 tokenData 含 token/chain/platform/name/symbol/created_at/current_price_usd(可能 null)/creator_address/raw_api_data 等（M4 spec）；`_restoreHeldTokenPoolState` 直接调 addToken（§8.3）。
@@ -1246,13 +1352,14 @@ M3 权威见 `tpa-sell-gate.md` §3.3-§3.7；本节锁 M5 接线与副作用：
   6. catch：构造 `failedTrade={...trade, status:'failed', error:error.message}`；`await recordTrade(failedTrade)`；`emit('tradeFailed', {portfolioId, trade: failedTrade, error: error.message})`；**throw error**（引擎 `executeTrade` catch 转失败返回）。
 - `getPortfolio(id)`：`portfolios.get(id) || null`；`getCurrentPortfolio`；`setCurrentPortfolio`；`getPortfolios`；`createSnapshot(id)` → tracker；`getSnapshot`；`updatePosition`（不用于引擎；0.1% 费与 executeTrade 不同，注意不调）；`deletePortfolio` 等管理方法不涉引擎。
 - **数值语义**：全 Decimal；`tradeAmount` 可为 Decimal 原值（引擎传 Decimal 时 `new Decimal(amount)` 恒等）；`add/sub/mul/div/eq/lt/gte` 精确（M1 decimal spec）；`feeAmount`/`totalCost` 精度保留（Decimal 默认 20 位有效数字，`Decimal.set`? 全局配置未改→默认 precision 20/rounding 4? 需对拍；见 §10/§16 OQ-M5-9）。
+- **N6 quirk（PM）**：`getTokenBlockchain(tokenAddress)`（L1486-1492）无论地址前缀恒返回 `'bnb'`（`if (startsWith('0x')) return 'bnb'; return 'bnb';`）→ position.blockchain 恒 `'bnb'`（非 `'bsc'`；`setInitialPositions`/新 position 均如此）；M2 C6 已锁，Rust 必须复刻（或登记 divergence）。`portfolio` 对象不维护 `availableBalance/totalInvested/totalPnL/totalPnLPercentage` 字段（undefined）；`position` 无 `symbol/averagePurchasePrice/pnl/pnlPercentage`。
 - **事件**：`on/once/off/emit`（L1577-1630）自定义 `_events` Map；引擎不订阅但外部/测试可能；`portfolio_created`、`tradeExecuted`、`tradeFailed`、`snapshot_created`、`value_changed`。
 - **IPortfolio 接口/基类**：方法签名与事件；`PortfolioCalculator`/`PortfolioTracker` 为 PM 内部（tracker createSnapshot 内存计算，`persistenceEnabled:false` 不写 DB；引擎自己的 `_createPortfolioSnapshot` 写 `portfolio_snapshots`）。
 
 ### 9.3 `Trade`（`entities/Trade.js`，381 行）
 
 - 构造字段：`id = data.id || uuidv4()`；`experimentId`；`signalId = data.signalId || null`；`tokenAddress`；`tokenSymbol`；`tokenId = data.tokenId || null`；`chain = data.chain || 'bsc'`；`tradeDirection = data.tradeDirection || data.direction`；`tradeStatus = data.tradeStatus || data.status || 'pending'`；`success = data.success ?? false`；`isVirtualTrade = data.isVirtualTrade !== undefined ? data.isVirtualTrade : true`；`inputCurrency`；`outputCurrency`；`inputAmount`；`outputAmount`；`unitPrice`；`errorMessage`；`txHash`；`gasUsed`；`gasPrice`；`metadata = data.metadata || {}`；`createdAt = (data.createdAt || data.metadata?.timestamp) ? new Date(...) : new Date()`；`executedAt = data.executedAt || null`。
-- `toDatabaseFormat()`：`{id, experiment_id, signal_id, token_address, token_symbol, token_id, chain, trade_direction, trade_status, input_currency, output_currency, input_amount: String(...) || null, output_amount: String(...) || null, unit_price: String(...) || null, success, is_virtual_trade, created_at: createdAt.toISOString(), executed_at: executedAt ? executedAt.toISOString() : null, metadata}`。
+- `toDatabaseFormat()`（**N6 精确分支**）：`{id, experiment_id, signal_id, token_address, token_symbol, token_id, chain, trade_direction, trade_status, input_currency, output_currency, input_amount: this.inputAmount ? this.inputAmount.toString() : null, output_amount: this.outputAmount ? this.outputAmount.toString() : null, unit_price: this.unitPrice ? this.unitPrice.toString() : null, success, is_virtual_trade, created_at: createdAt.toISOString(), executed_at: executedAt ? executedAt.toISOString() : null, metadata}`——**truthy 判断：数值 0 / 空串 → null**（不是 `String(x)||null` 的字面等价；如 `0` 落 null）；`trade_direction` 等其余字段原样。
 - `save()`：`dbManager.getClient().from('trades').insert([dbData]).select()`；error → throw `保存交易失败: ${error.message}`；返回 `data[0].id`。
 - `markAsSuccess()`：`tradeStatus='success'`；`success=true`；`if (!executedAt) executedAt=new Date()`；`markAsFailed(msg)`：`tradeStatus='failed'`；`success=false`；`errorMessage=msg`。
 - `fromDatabaseFormat` / `fromVirtualTrade` / `fromLiveTrade`（legacy 工厂，引擎当前 `executeTrade` 直接 `new Trade`，不调 fromVirtual）；`toJSON`（含别名 status/direction）；`validate`。
@@ -1274,20 +1381,39 @@ M3 权威见 `tpa-sell-gate.md` §3.3-§3.7；本节锁 M5 接线与副作用：
 ### 9.6 `experiment-instance-lock.js` / `TxSeenSignal` / `latency-trace`
 
 - 锁：见 §2.4；锁路径 `os.tmpdir()/richer-js-exp-<experimentId>.lock`；payload JSON `{pid, cmd: process.argv.join(' '), acquiredAt: ISO}`；`isPidAlive`（signal 0，EPERM 算活）；`readPidCmdline`（linux /proc/<pid>/cmdline 替换 NUL 空格 trim；否则 `ps -p pid -o command=`）；`acquired` 3 轮；`lockDeniedMessage` 文案（held/unknown-alive 两模板）。Rust 需等价（`rich`/`cli`）实现，包括 pid 复用识别与 stale 自愈；跨机锁不在范围。
-- `TxSeenSignal`（`core/TxSeenSignal.js`）：live WSS 快速回执信号；方法 `notify(txHash)`、`waitForTransaction(txHash, timeoutMs)`（races trader receipt 轮询；超时/已见语义由 trader/单测锁）；collector `_onTickEmitted` 调 notify；`_createCollectors` live&&txReceiptViaWss 才建；`trader.txSeenSignal` 注入。
+- `TxSeenSignal`（`core/TxSeenSignal.js`，76 行；**B5 修正**）：live WSS 快速回执信号。精确接口：
+  - `notify(txHash)`：空 hash no-op；`notifyCount++`；key=`String(txHash).toLowerCase()`；取下该 key waiter 列表并删除条目；`wakeCount += waiters.length`；逐个 `wake(true)`（无 waiter 时零成本）。
+  - **`waitFor(txHash, timeoutMs)`**（**方法名 `waitFor`，非 `waitForTransaction`**）：返回 `Promise<boolean>`，**绝不 reject**；key 小写；注册 waiter；`setTimeout(onTimeout, timeoutMs)`；超时从 entry 移除自身（空列表删 key）并 `resolve(false)`；`notify` 唤醒时清 timer 并 `resolve(true)`；live trader 的 `_awaitReceipt` 用 `waitFor(txHash, timeout)` 与回执轮询 `Promise.race`（**不能用「WSS 见过」冒充回执**：revert tx 无事件 log 永不 seen，走原路径）。
+  - `pendingCount` getter：当前挂起 waiter 总数；`notifyCount`/`wakeCount` 观测计数。
+  - 构造/注入：`_createCollectors` 中仅 `live && _liveTxReceiptViaWss` 才 `new TxSeenSignal()`；collector `_onTickEmitted = txHash => _txSeenSignal.notify(txHash)`（collector `_emitTick` 开头先于 sender 回查同步发）；每个 trader `trader.txSeenSignal = _txSeenSignal`；virtual/backtest 恒 null；`_test_tx_seen_receipt` 50 断言。
 - `latency-trace`（`core/latency-trace.js`）：模块级 Map + perf_hooks 直方图；引擎调用点：`latencyTrace.begin/mark/markActive/finish/attachSignalId/noteFire/noteFactorUpdated/summarize/eventLoopLagP99Ms/startEventLoopMonitor`；输出日志 `LatencyTrace` + 排队写 metadata.latencyTrace；**只观测，不进决策**（M2 §7.1 外类）；Rust 可实现等价观测或按 M2 观察字段不进 exact；单测 `_test_latency_trace` 27 通过。
 
 ---
 
 ## 10. 与 BacktestEngine 的共享 / 差异（virtual / live / backtest 三态同源）
 
-### 10.1 共享模块与接口（M2/M5 共用，权威由两 spec 共同锁定）
+### 10.1 共享模块与接口（**单一实现归 `richer-engine`**；`richer-backtest` 依赖复用，不得双实现 — B9）
 
-- **`richer-engine::abstract` 纯/可复用逻辑**（M2 先落，M5 复用）：`_resolveStrategyPack`（含策略包解析/审计/pointType/sellPointTypes/premise/去抖防线；DB 经 Repository trait）、`_buildStrategyConfig`、`_classifyPointType`、`_pointTypeCardQuotaFor`、`_gateLayerEvaluate`（统一门层编排 + `_gateLayerPullTicks` 接缝）、`_fpRetry*`、`_premise*`、`_firstBlockExitHit`/`_noBuyExitHit`/`_slamNoCoverExitHit`/`_postFillWashExitHit`/`_postFillRtWaveExitHit` 与 strategy 定义、`_stopLossHit`、`_factorSellFilterEvaluate`/`_sellDebounceTypeKey`/`_persistFactorSellFilterSignal`、`_getAllHoldings`/`_getHolding`、`_updateSignalStatus`/`_updateSignalMetadata` 语义（写后端由引擎/缓冲注入）、`_updateExperimentStatus`、`_createPortfolioSnapshot`、`_calculateBuyAmount`/`_buyAmountFor`（差异见 §10.2）、`buildPreBuyCheckFactorValues` 默认投影。
-- **`richer-engine::ledger`**：`TokenPool`、`PortfolioManager` + Calculator/Tracker、`Trade`/`TradeSignal`/`Experiment` 实体、`_tokenCards`/`_roundLedger`/`_cumLossTotals`/`_tokenLocks` 记账语义。
-- **M1 纯状态机**：`TickDebouncer`、`SellConfirmDebouncer`、`BuySignalThrottle`、`FpRetryTracker`、`sell-debounce`、`platforms`（richer-core）；`entry-premise`（richer-strategy）。
-- **M3 纯函数/决策核**：`gate-layer`、`sell-gate-layer`、`factor-sell-filter`、`stall-sell-leg`、`burst-cooldown-exit`、`point-type-router`、`sell-point-type-router`、`FactorBuilder`（richer-fa）、TPA/FP/cheat/BP services 契约。
-- **接口冻结点**（Backtest §12.2 OQ #4 同）：Repository traits（experiments/strategy_library/trades/strategy_signals/experiment_tokens/executors/manual_trade_requests/wss_events/portfolio_snapshots/market_regime_snapshots/exchanges）、Clock/IdGenerator、FATrait、GateServices trait、StrategyEngine trait、Collector/Trader trait、Logger/EventSink/TelegramSink、TimerScheduler。
+> 归属与落盘顺序（与 M2 §9.1/§9.2 就绪门 3 对齐）：**唯一 crate = `richer-engine`**；`richer-backtest → richer-engine` 单向依赖（**禁止反向**）。按 M2 §9.2 门 3，`richer-engine::abstract::{strategy_pack, gate_orchestrator, premise, hard_exit, sell_gate_wrapper, status}`、`richer-engine::ledger`、`richer-engine::token_pool`、`richer-engine::entities` 由 **M2-T1/T3/T5/T6/T7 先行落地并冻结接口**，M5 直接复用；**M5-T1 只补 M2 未覆盖缺口**（`factor_adapter`、M5 专属 `abstract::{config, lifecycle, buy_path, sell_path, fp_retry, signal_queue, scans, recovery, external, live, virtual, manual}`、`lock`、`tx_seen`、`latency`），**不得在 `richer-backtest` 或 M5 另建第二份 TokenPool/PM/entities/strategy_pack**。
+
+- **`richer-engine::factor_adapter`（唯一适配器，M3 `point-type-routing.md` §7.4 / Lead Q2 已裁定；B9 新增）**：
+  - 职责：FA `FactorMap` → 策略 `FactorResults`（`FactorObject`/`JsValue`）；每评估帧**恰转换一次**（`EvalFrame::from_fa_fire_map`），帧内 29 类型分类/snapshot/统一门层/FP/AF/cheat/BP/trendFactors 全部共享同一 `FactorResults`；`fpRetry` 重评帧、`premise` 确认帧各自建新帧一次；`richer-analysis` 只接 `&FactorResults` 不调适配器；`richer-strategy` 不依赖 `richer-fa`；`richer-fa` 只依赖 `richer-core`。
+  - 映射：`Number(f64)→JsValue::Number`（保留 NaN/±Inf）、`Str→String`、`StrOwned→String`、`Null→Null`、`Undefined→Undefined`、**缺失键不插入**（`IS NULL` 与键缺失在比较/IS NULL 同为 true，snapshot 收录差异按 M3）；键序=FactorMap 插入序。
+  - 验收：`ConversionCounter` 断言一次 fire 链路调用=1、`classify_point_type_with` 内零 `FactorMap`/JSON 重建、29 类型扫描不重建 490 键 map；fixture `fa_factor_adapter.json`（缺失/null/undefined/NaN/±Inf/string/键序；复用 M1 `$jsNumber`/`$jsUndefined`；M3 §10.8 同源）。M2 复用同一模块（M2 §9.1 S7 同步项）。
+  - 消费点：M5 买 fire 因子表（`buildFactorMap`→frame）、`fpRetry` 重评帧、`premise` confirm-gate/premise 扫描帧、`recheckCondition`（Jev 不迁；纯条件复评同帧）；M2 复用。
+- **`richer-engine::abstract::strategy_pack`**：`_resolveStrategyPack`（解析/审计/pointType/sellPointTypes/premise/去抖/sellKind/Gate0 入口；DB 经 `StrategyPackRepo`）、`_buildStrategyConfig`、策略腿组装/白名单、Gate0 判定入口（调用 M3 `gate0.rs` + unified 完整性，§3.6）。
+- **`richer-engine::abstract::gate_orchestrator`**：`_gateLayerEvaluate`（GL2 编排 + `_gateLayerPullTicks` 接缝）、`_classifyPointType`、`_pointTypeCardQuotaFor`、`_fpRetry*`（重评编排，依赖 core `FpRetryTracker`）、`fpRetry` 登记/tick/续跑、`t189SbwBurst`/TPA 惰性/FA 投影/BP 行接缝。
+- **`richer-engine::abstract::premise`**：`_premise*` 引擎胶水（arm/observe/confirmGate/scan/due/unbalance/yields/revert；依赖 `richer-strategy::entry_premise` + FA premise state）。
+- **`richer-engine::abstract::hard_exit`**：`_firstBlockExitHit/Strategy`、`_noBuyExitHit/Strategy`、`_slamNoCoverExitHit/Strategy`、`_postFillWashExitHit/Strategy`、`_postFillRtWaveExitHit/Strategy`、`_stopLossHit`、burst/graduation/external strategy 构造（与 M2 共用判定）。
+- **`richer-engine::abstract::sell_gate_wrapper`**：`_initFactorSellFilter`/`_factorSellFilterEvaluate`/`_sellDebounceTypeKey`/`_persistFactorSellFilterSignal`（依赖 M3 `sell-gate-layer`/`factor-sell-filter`）。
+- **`richer-engine::abstract::status`**：`_updateSignalStatus`/`_updateSignalMetadata` 语义（写后端由引擎/缓冲注入）、`_updateExperimentStatus`、`_createPortfolioSnapshot`、`stats` 写回、`signal_queue`/缓存语义（M5 真实实现；M2 覆写进 WriteBuffer）。
+- **`richer-engine::abstract::signal_queue` / `buy_path` / `sell_path` / `scans` / `recovery` / `external` / `live` / `virtual` / `manual` / `config` / `lifecycle`**：M5 实时/虚拟专属编排（`buy_path`/`sell_path` 的共享决策段被 M2 复用；M2 主循环/装载仍自持）。
+- **`richer-engine::ledger`**：`PortfolioManager` + Calculator/Tracker + `IPortfolio`；`_tokenCards`/`_roundLedger`/`_cumLossTotals`/`_tokenLocks` 记账语义；`_calculateBuyAmount`/`_buyAmountFor`（差异见 §10.2）。
+- **`richer-engine::token_pool`**：`TokenPool` 全量（含状态机/策略执行计数冷却/completedPairs/evict/cleanup）。
+- **`richer-engine::entities`**：`Trade`/`TradeSignal`/`Experiment`/`RoundSummary`（行形状与注入 Id）。
+- **M1 纯状态机**（`richer-core`）：`TickDebouncer`、`SellConfirmDebouncer`、`BuySignalThrottle`、`FpRetryTracker`、`sell-debounce`、`platforms`；`richer-strategy`：`entry-premise`（owner 统一为 richer-strategy；M2 §9.1 写 richer-analysis 为 M2 同步项 §3.7 S6）。
+- **M3 纯函数/决策核**：`gate-layer`、`sell-gate-layer`、`factor-sell-filter`、`stall-sell-leg`、`burst-cooldown-exit`、`point-type-router`、`sell-point-type-router`、`FactorBuilder`（`richer-fa`；M1 需补权威 §17 OQ-M5-16）、TPA/FP/cheat/BP services 契约、`richer-strategy::strategy::gate0`（E2）。
+- **接口冻结点**：Repository traits（experiments/strategy_library/trades/strategy_signals/experiment_tokens/executors/manual_trade_requests/wss_events/portfolio_snapshots/market_regime_snapshots/`token_narrative`（不迁）/`token_profiles` 只读）、Clock/IdGenerator/Rng、FATrait + FactorEventSource、GateServices trait、StrategyEngine trait、Collector/Trader/ExternalMarket 接口、CryptoUtils/ChainRpc/PriceOracle、Logger/AlertSink/EventSink、TimerScheduler、LockManager、EnvConfig（§11.1）。
 
 ### 10.2 三态差异矩阵（补充 M2 §6.1；本文实时/虚拟列为权威）
 
@@ -1295,7 +1421,7 @@ M3 权威见 `tpa-sell-gate.md` §3.3-§3.7；本节锁 M5 接线与副作用：
 |---|---|---|---|
 | 数据源 | DB ticks/`case_ticks` → `_ticks` 回放；无 collector | 进程内嵌 WSS collectors 回调（FA 内存直喂）；DB 仅持久化 | 同 virtual + 真实链上交易/外盘 watcher |
 | 时钟 | 全虚拟 tick timestamp + BlockClock vt；`fireTs`/`nowTs` 虚拟 | tick block_time 到达时刻 + 墙钟 `Date.now()`（去抖 real timer/扫描/止损/收盘均墙钟） | 同 virtual（`executedAt` 真实墙钟；WSS 快速回执） |
-| 主循环 | `_runMainLoop` tick 循环 + `_replayYield` + 虚拟 1s 节流扫描 + 收尾强平 | `start()` → `_runMainLoop()` 起 collectors + 多个 intervals（§2.4）；无 tick 循环 | 同 virtual + liveSync/intervals |
+| 主循环 | `_runMainLoop` tick 循环 + `_replayYield` + 虚拟 1s 节流扫描 + 收尾强平（`start()` 等整段回放返回） | `start()` → `_runMainLoop()` **注册 collectors + intervals 后立即返回**（§2.4 B4）；无 tick 循环；保活靠定时器/collector 事件循环 | 同 virtual + liveSync/intervals |
 | 买评估 | TickDebouncer virtual（`advance(tickNow)`+`touch(tick,touchTs)`；blockClock 缺省开→按块）；`_runBuyEvaluation(addr,tick,fireTs)` | TickDebouncer real（setTimeout debounce/maxWait）；`_signalGatePerTickEval` 缺省 false（可显式 true 研究）；`_runBuyEvaluation(addr,tick)` 用 Date.now | 同 virtual |
 | 买路径差异 | 幂等 `opts.resume`; 无 `_narrative*`/preBuy/GMGN；`_writeNormalSignals` 开关缺省不写 normal；`_signalGateReal` 缺省排除 signalGate 腿（零买）；写缓冲 | 总有 signalGate 真链路（统一门层 v2）；normal 丢弃**仍落 signal 行**并写 blocked metadata；live 异步信号 INSERT/写队列；无 `_writeNormalSignals` 开关 | 同 virtual + live 执行/预取/异步队列 |
 | 卖确认窗 | virtual `advance(tickTs)` + 收尾 `lastTickTs+maxSellDebounceMs+1`；死票不强制 fire | real 定时器：debounce timer/maxTimer 到点强制 fire（死票逃生）；`_onSellDebounceFire` 重读因子 `Date.now()` | 同 virtual |
@@ -1320,33 +1446,40 @@ M3 权威见 `tpa-sell-gate.md` §3.3-§3.7；本节锁 M5 接线与副作用：
 - **`token.buyTime` 时钟域**：virtual/live 传 `Date.now()`；回测传虚拟 `nowTs`；`markAsBought` 尊重传入；`holdDuration` 在卖信号中= `(now - token.buyTime)/1000`（real 引擎 `now=Date.now()`）。
 - **`roundLedger` 与 PM cash 费用口径**：virtual 买入 `amountInBNB` USD 名义；PM 扣 `tradeValue*1.005`；轮账本按名义（不含费）；M2 已锁。
 - **`_updateSignalStatus` 的 `executed_at` 用墙钟**（回测 M2 用注入 Clock 的契约覆盖；M5 real 用真实墙钟→Rust 注入 Clock 便于确定性测试，但生产墙钟语义）。`execution_reason` reason 覆盖 message。
-- **`normal` 丢弃路径**：M2 缺省不写 signal 行（`writeNormalSignals=false`）；M5 写行且 `execution_status:'blocked'`、**不调 `_updateSignalStatus`**。M5 必须按本文；是否统一需 OQ-M5-5。
+- **`normal` 丢弃路径**：M2 缺省不写 signal 行（`writeNormalSignals=false`）；M5 写行且 `execution_status:'blocked'`、**不调 `_updateSignalStatus`**（**Lead 裁定 OQ-M5-5 已闭合**；M2 自身保留缺省不写行，差异登记 §3.7 S5）。
 - **`failed` 实验状态不写 `stopped_at`**（`_updateExperimentStatus`）；M2 C6 同。
 - **`_roundSummary` 名存实亡**：M2 C6/§9.5 同；`getMetrics().summary` undefined。
-- **`RoundSummary` / `metrics` 计数 quirk**：M5 保留或修正见 OQ-M5-6/7。
+- **`RoundSummary` / `metrics` 计数 quirk**：**Lead quirk parity 已闭合（OQ-M5-6/7 关闭）：默认逐位复刻**（metrics 恒 0；RoundSummary 无统计字段；`_eventRecordingConfig` 仅构造读取）。
+- **`preBuyCheckResult.reason`**：JS/M5 纯跳过路径写 `preBuyCheckResult={canBuy:true, checkReason:'跳过购买前检查'}`，metadata `preBuyCheckResult.reason = checkReason || 'passed'` = **`'跳过购买前检查'`**（M2 §2.7 C2 的 `'passed'` 需同步修正；§3.7 S4）。
 - **`_createCollectors` 不调 `setExperimentId`** 红线（wss_price_ticks experiment_id=NULL，active-surface/CLAUDE.md 红线 2）；M5 collector 接线必须保持。
 
 ---
 
 ## 11. 外部注入、时钟/ID、并发与确定性契约
 
-### 11.1 外部依赖/副作用清单（Rust 必须 trait 化注入）
+### 11.1 外部依赖/副作用清单（Rust 必须 trait 化注入；B10 补全）
 
-| 类别 | JS 现状（调用点） | Rust 建议 trait / 注入 |
-|---|---|---|
-| Clock | `Date.now()` / `new Date()` 遍布（去抖/节流/冷却/扫描/买火时间/卖信号时间/created_at/snapshot/DB时间/`executed_at`/`markAsBought`/roundLedger 等）；M1 纯状态机已要求 now 入参 | `Clock { now_ms() -> i64; now_iso() -> String }`；M5 实时用 SystemClock；测试用 ScriptedClock；**每个 `Date.now()` 调用点逐一映射**（见 §11.2 清单） |
-| ID | `uuidv4()`（TradeSignal/Trade/Experiment）、`trade_${Date.now()}_${rand}`（PM 内存）、`portfolio_${n}_${Date.now()}`（PM）、`engine_${Date.now()}_${rand}`（Abstract id）、`fourmemeWs_${Date.now()}`/`flapWs_${Date.now()}`（引擎 id） | `IdGen { uuid_v4() -> String; portfolio_id(n, now_ms) -> String; rand_suffix() -> String }`；测试注入确定性序列；引擎 id/日志标签可保留非确定性或注入 |
-| 随机 | PM 内存 trade id `Math.random()`；Abstract 引擎 id；无决策随机 | `Rng` trait（仅内存记录 id 需要时）；**任何决策路径不得用随机** |
-| DB | `dbManager.getClient()`（service key）：experiments、strategy_library、trades、strategy_signals、experiment_tokens、executors、manual_trade_requests、wss_events、portfolio_snapshots、market_regime_snapshots、token_narrative?（不迁）、narrative_analysis_rounds?（不迁）；`ExperimentFactory.load/updateConfig/updateStatus`；`ExperimentDataService`（saveToken/updateTokenStatus/updateTokenCorpus/getTrades/getTokensMetaForRestore） | Repository traits（`ExperimentRepo`, `StrategyPackRepo`, `SignalRepo`, `TradeRepo`, `TokenRepo`, `ExecutorRepo`, `ManualTradeRepo`, `WssEventRepo`（毕业回查）, `SnapshotRepo`, `MarketRegimeRepo`）；全部用 service key 语义（M6/运维），测试用内存仓储；**Rust 禁止 anon key** |
-| FA | `FourMemeFactorAggregator`（注册名册、setPreFilter、processTick、buildFactorMap、getTokenState、setBuyState、markBoughtByPointType、markEntryActivity、markEntryWeakZhuang、armBurstCooldown、getBurstCooldownView、clearBurstCooldown、markBuyFire、clearBuyFire、setEntryPremise/getEntryPremise/confirmEntryPremise/markEntryPremiseChecking/markEntryPremiseFailed/releaseEntryPremiseChecking/revertEntryAnchors、markLastExitKind/markLastExitWeakZhuang、markRebought、setCheatFactors/clearCheatFactors/...、setFactorPreBuyFactors/clearFactorPreBuyFactors、noteGraduation、computeMarketSnapshot、setMarketFeedEnabled、pruneStaleTokens、getFactorKeys、getNarrativeFactorDefaults/setNarrativeFactorConfig[不迁]、getFirstBlockBuyerExit/clearFirstBlockBuyerExit、getPostFillBuyStats/getPostFillWashStats/getPostFillRtWaveStats、getSlamNoCoverExit、FIRST_BLOCK_BUYER_EXIT_DOWNTREND/MM_NO_BUY_EXIT/POST_FILL_WASH_EXIT/POST_FILL_RT_WAVE_EXIT/SLAM_NO_COVER/SLAM_NO_COVER_TYPES 常量） | `FactorAggregator` trait（richer-fa 接口） |
-| 策略引擎 | `StrategyEngine.loadStrategies/evaluate/evaluateCondition/getAllStrategies/getStrategyCount`；`ConditionEvaluator` | `StrategyEngine` trait（richer-strategy） |
-| 门层服务 | `CheatCheckService`（gateBuyPoint/evaluateActFront/drain/enabled/factorMode/alwaysRecheck/isGateBlocked（legacy））、`BuyPointCheckService`（prepareGateLayer/evaluateFactorPreBuy/evaluateFactorBp/enabled/factorEnabled/factorMode）、`TpaGateService`（init/preload/prewarm/ingest/trim/evaluate/destroy）、`latencyTrace` | GateServices trait（richer-analysis）；纯核 `gate-layer` 直接调用 |
-| Collector | `collectorsByPlatform`：start/stop/pullTokenTicks/getBnbUsd/getLastMessageAt/forceReconnect/stats；`_onTickBuffered/_onTickEmitted/_onTickBufferHighWatermark`；`SenderResolver`、`WssEventWriter`、`TxSeenSignal` | `Collector` trait（richer-collector，M4）；`SenderResolver`/`EventWriter` 接口；测试 fake |
-| Trader | `traderFactory.createTrader`、`setWallet/shareSignerFrom/setLogger/buyToken/sellToken/getNativeBalance/getTokenAddressBalance`、`wallet/provider/network/txWaitTimeoutMs/txSeenSignal` | `Trader` trait（M5 traders spec）；回测/virtual 用模拟；live 测试用脚本贸易 |
-| 外盘 | `ExternalMarketWatcher`（start/stop/watch/unwatch/isWatching/getWatch/chain.wbnb；onPrice 回调） | `ExternalMarketWatcher` trait（M4） |
-| Logger/Telegram/Event | `Logger`（info/warn/error/debug；实验日志文件）；`TelegramNotifier`（sendMessage/sendStatsNotification/setDbManager）；`ExperimentEventService.createEvent` | `Logger`/`AlertSink`/`EventSink` trait；测试收集器；日志格式观察字段不进 exact（除非 fixture 明确） |
-| 定时器 | `setInterval`（主循环/扫描）、`setTimeout`（去抖/异步 insert retry）；M1 状态机 real 模式需 driver | `TimerScheduler` trait（M1 §3.5）：interval/timeout/clear；tokio driver（M5）；测试虚拟 scheduler |
-| 文件系统 | `experiment-instance-lock`（tmp 锁文件）；可选 `flapP0Cache`（FA）、`data/kol-study/*` 名单（FA 侧） | `LockManager` trait/实现（真实 fs） |
+> 标记：**必须注入**=决策/输出正确性依赖（单测必须 fake/script）；**可选**=观测或可由真实实现注入。所有 trait 在 `richer-engine::traits`（或各 owner crate 接口模块）定义；`richer-engine` 不直接调用 `SystemTime::now`/`Uuid::new_v4`/`Math.random`/DB/网络（测试静态扫描门）。
+
+| 类别 | JS 现状（调用点） | Rust trait / 注入面 | 级别 |
+|---|---|---|---|
+| Clock | `Date.now()`/`new Date()`（§11.2 清单）；业务时间、created_at/executed_at/snapshot/stats/DB 时间、冷却/节流/扫描/去抖 | `Clock { now_ms() -> i64; now_iso() -> String }`（M2 §7.2 `ClockSite`/`ScriptedClock` 对齐；M5 可扩展 site 枚举 engine.*）；所有业务现在点走注入 | 必须 |
+| ID / Rng | `uuidv4()`（TradeSignal/Trade/Experiment）、PM 内存 `trade_${Date.now()}_${rand}`、`portfolio_${n}_${Date.now()}`、引擎 id、`Math.random` | `IdGenerator { uuid_v4(); portfolio_id(n, now_ms); trade_id(now_ms); engine_id(class, now_ms) }`；`Rng { next_suffix() }`（仅内存 id；决策零随机） | 必须（确定性单测）；引擎 id 可选 |
+| 定时器 | `setInterval`（主循环/扫描/守护）、`setTimeout`（去抖/M1 状态机 real driver/`_enqueueSignalInsert` 150ms retry） | `TimerScheduler` trait（M1 core §3.5）：`set_timeout/clear_timeout/set_interval/clear_interval/fire_due(now_ms)`；M5 tokio driver；测试 `ManualScheduler`（可推进虚拟时间、按注册序触发、记录 clear） | 必须 |
+| DB（service key） | `dbManager.getClient()`：experiments、strategy_library、trades、strategy_signals、experiment_tokens、executors、manual_trade_requests、wss_events（毕业回查）、portfolio_snapshots、market_regime_snapshots；`ExperimentFactory.load/updateConfig/updateStatus`；`ExperimentDataService`（saveToken/updateTokenStatus/updateTokenCorpus/getTrades/getTokensMetaForRestore） | Repository traits（异步或同步内存 fake）：`ExperimentRepo`（load/update_config_strategy_resolved/update_status/update_stats）、`StrategyPackRepo`（find_by_id）、`SignalRepo`（insert_signal/update_status/update_metadata/select_metadata）、`TradeRepo`（get_trades paginate/insert）、`TokenRepo`（save_token/update_token_status/get_meta_for_restore）、`ExecutorRepo`、`ManualTradeRepo`（list/claim/update）、`WssEventRepo`（graduation/quote 回查）、`SnapshotRepo`、`MarketRegimeRepo`；全部 service key 语义；**禁止 anon key** | 必须 |
+| DB 辅助装载 | `loadFreshWalletWinrates(dbClient)`（FA fresh wallet 画像注入；失败 throw）、TPA `preloadRecentWalletTicks`、`prewarmTokenProfiles`、`initWalletTicksBuffer`（启动期 DB）；`token_profiles` 读取（TPA） | `FreshWalletProfilesLoader` / `TpaPreloadRepo`（或统一 `ReadOnlyRepo`：fresh_wallet_profiles、token_profiles 只读、wallet ticks 窗口）；测试可返回固定快照；错误方向按各契约（fresh 失败 throw；TPA preload fail-open warn） | 必须 |
+| FA | `FourMemeFactorAggregator` 全 API（§11.1 原列：注册名册加载、setPreFilter、processTick、buildFactorMap、getTokenState、setBuyState、markBoughtByPointType、markEntryActivity、markEntryWeakZhuang、armBurstCooldown/getBurstCooldownView/clearBurstCooldown、markBuyFire/clearBuyFire、entryPremise*、revertEntryAnchors、markLastExitKind/markLastExitWeakZhuang、markRebought、setCheatFactors/clear…、setFactorPreBuyFactors/clear…、noteGraduation、computeMarketSnapshot、setMarketFeedEnabled、pruneStaleTokens、getFactorKeys、getNarrativeFactorDefaults/setNarrativeFactorConfig[不迁]、getFirstBlockBuyerExit/clear…、getPostFill*Stats、getSlamNoCoverExit、FIRST_BLOCK_BUYER_EXIT_DOWNTREND/MM_NO_BUY_EXIT/POST_FILL_WASH_EXIT/POST_FILL_RT_WAVE_EXIT/SLAM_NO_COVER/SLAM_NO_COVER_TYPES 常量）；**FA 事件订阅** `on('factorsUpdated', data)`（L675）与 as-of `now` 注入 | `FactorAggregator` trait（richer-fa 接口）+ **`FactorEventSource` trait**（`subscribe_factors_updated(cb)` / `drain_events()`；测试手动 emit `FactorUpdated{token_address, factors, tick, token_state}`）；FA 的 `build_factor_map(addr, now)` 显式传 now；`factor_adapter` 独立适配（§10.1） | 必须 |
+| 策略引擎 | `StrategyEngine.loadStrategies/evaluate/evaluateCondition/getAllStrategies/getStrategyCount`；`ConditionEvaluator` | `StrategyEngine` trait（richer-strategy；`evaluate(factors, token, ts, token_data, action_filter, exclude_ids)`）；测试用真实或录制策略集 | 必须 |
+| 门层服务 | `CheatCheckService`（gateBuyPoint/evaluateActFront/drain/enabled/factorMode/alwaysRecheck/isGateBlocked（legacy 不调））、`BuyPointCheckService`（prepareGateLayer/evaluateFactorPreBuy/evaluateFactorBp/enabled/factorEnabled/factorMode）、`TpaGateService`（initWalletTicksBuffer/preloadRecentWalletTicks/prewarmTokenProfiles/ingestWalletTick/trimWalletTicksBuffer/evaluate/destroy）、`latencyTrace` | `GateServices` trait（richer-analysis）：`prepare_gate_layer`/`evaluate_factor_pre_buy`/`evaluate_factor_bp`/`evaluate_act_front`/`gate_buy_point`/`tpa_*`；纯核 `gate-layer` 直接调用；测试 `SpyGateServices` 记录调用序/入参/次数 | 必须 |
+| Collector / 事件 | `_createCollectors`：`collectorsByPlatform` start/stop/pullTokenTicks/getBnbUsd/getLastMessageAt/forceReconnect/stats；collector 回调 `onTokenCreate/onBackfillTokenCreate/onGraduation/onQuoteSet/_onTickBuffered/_onTickEmitted/_onTickBufferHighWatermark`；共享 `SenderResolver`、`WssEventWriter`（start/stop/enqueue/getStats） | `Collector` trait（M4 实现；start/stop/pull_token_ticks/get_bnb_usd/get_last_message_at/force_reconnect/stats）+ `CollectorHooks` 回调注入；`SenderResolverHandle`/`EventWriterHandle` trait；测试 `FakeCollector`（脚本事件/拉数返回/miss） | 必须 |
+| Collector 配置/env | `process.env.ANKR_HTTP_RPC_URL`/`ANKR_API_KEY`/`ANKR_WS_URL`（发单 RPC 推导）；`baseConfig.senderResolve`/`telegram.liveAlerts`；`loadFreshWalletWinrates` client；`config/default.json` base 段；`data/kol-study/*`、`config/rosters/*` 名单文件 | `EnvConfig` trait（get_env；rpc 推导函数）；`BaseConfig` 注入（读取 default.json 快照的接口/结构，测试可覆写）；`RosterLoader`（FA/名单加载，文件读取 trait `FileSystem`） | 必须（测试注入 base config/env）；生产真实 |
+| Trader / 链上执行 | `traderFactory.createTrader(type, cfg)`；`setWallet(privateKey)`、`shareSignerFrom(first)`、`setLogger`、`buyToken(addr, wei, options)`、`sellToken(addr, wei, options)`、`getNativeBalance()`；属性 `wallet.address/privateKey`、`provider`、`network?.rpcUrl`、`txWaitTimeoutMs`、`txSeenSignal`。**引擎不存在 `getTokenAddressBalance` 调用**（B10 勘误：ERC20 余额由引擎 `_getOnChainTokenBalance` 直调 ethers 合约） | `Trader` trait 严格按调用面：`set_wallet`/`share_signer_from`/`set_logger`/`buy_token`/`sell_token`/`get_native_balance`/`wallet()`/`network()`/`provider()`/`set_tx_wait_timeout`/`set_tx_seen_signal`；`TraderFactory::create(type, cfg)`；测试 `ScriptedTrader`（方法调用序+返回+延迟/抛错模拟；外部调用不由 trader 执行） | 必须（live 路径） |
+| 链上读/价源（B10 新增） | `_getOnChainTokenBalance` 直接 `new ethers.Contract(token, balanceOf)`（L1599）；`_fetchBnbUsdOnce` 硬编码 PCS Router `0x10ED43…` WBNB `0xbb4C…` USDT `0x55d3…`（L1563）；`getNativeBalance` 经 `_trader.provider` / `_trader.getNativeBalance()`；`_getBnbUsd` 读 collectors `getBnbUsd()`（60s 自刷） | **`ChainRpc` trait**：`erc20_balance_of(token, owner) -> Option<f64>`、`native_balance(owner) -> Decimal/String`；**`PriceOracle` trait**：`bnb_usd()`（优先 collector 注入值；回退 PCS Router getAmountsOut(WBNB→USDT)；失败沿用缓存）、`refresh_bnb_usd_once() -> Option<f64>`；测试 scripted 返回值/错误；PCS router 地址常量收敛 | 必须 |
+| 钱包解密 | `CryptoUtils.decrypt(executor.auth_token)`（L1446）/ `decrypt(wallet.privateKey)`（L1473） | **`WalletDecryptor` trait**（`decrypt(ciphertext) -> Result<String, Error>`）；测试 fake 固定私钥；生产 CryptoUtils 实现（M6/共享） | 必须（live 初始化） |
+| 外盘 | `ExternalMarketWatcher`（start/stop/watch/unwatch/isWatching/getWatch/chain.wbnb；`onPrice(evt)` 回调） | `ExternalMarketWatcher` trait（M4 实现）+ `ExternalMarketFactory` 注入；测试 fake（可驱动 onPrice/watch 失败/unwatch 记录） | 必须（live external） |
+| 日志/告警/事件 | `Logger`（info/warn/error/debug）；`TelegramNotifier`（sendMessage/sendStatsNotification/setDbManager）；`ExperimentEventService.createEvent(signal, experimentInfo)`；`latencyTrace` | `Logger` trait（结构化 `log(level, tag, msg, fields)` 或兼容既有 info/warn/error/debug；测试 `RecordingLogger` 可按子串断言）；`AlertSink` trait（TG 实现/测试记录）；**`EventSink` trait**（可选注入；默认 no-op/生产 M6 实现）；`LatencyTracer` trait（可选，观测可 no-op；单测断言调用可选） | Logger/Alert 必须；Event/Latency 可选 |
+| 锁/文件系统 | `experiment-instance-lock`（`os.tmpdir()` 文件、`process.kill(pid,0)`、`/proc`/`ps`）；`flapP0Cache`（FA）；名单文件 | `LockManager`（真实 fs + 进程探测；测试用临时目录/fake pid probe）；`FileSystem`（名单/缓存读取）；`ProcessProbe` trait（is_pid_alive/read_cmdline；测试脚本） | 锁必须（CLI/集成）；FS/Probe 生产真实、测试 fake |
+| 采集器/外部配置 | `ANCHOR`/WSS URL、collector 配置（senderResolve/contracts/endpoint 等）；`baseConfig[section]` | `EnvConfig` + `BaseConfig`（上表）；collector 构造配置由 M4 负责，M5 只传 `{section: mergedSection}` 与 hooks | 必须（配置注入） |
 
 ### 11.2 时钟/确定性与 parity 说明
 
@@ -1378,25 +1511,29 @@ M3 权威见 `tpa-sell-gate.md` §3.3-§3.7；本节锁 M5 接线与副作用：
 
 ---
 
-## 12. 停用模块耦合与默认投影（Gate 0 边界）
+## 12. 停用模块耦合与默认投影（Gate 0 边界；N11 三列清单）
 
-| 模块/字段 | JS 默认/触发 | Rust 边界 | 对拍要求 |
+> 列口径：**JS 接线位置/默认值**（JS 真实行为，含 base config 值）→ **Rust 边界（含显式 `enabled:true` 处置，Lead 裁定）** → **对拍要求**。凡「默认关服务」缺段/false 一律零构造/零调用；**显式实验级 `enabled:true` → 启动 fail-fast（§3.6 E7/E8；读实验自有键，不读 `_mergedWsConfig()` base 合并）**。
+
+| 模块/字段 | JS 接线位置 + 默认值（base/default） | Rust 边界（默认 / 显式 enabled:true） | 对拍要求 |
 |---|---|---|---|
-| `narrativeRating/narrativeRounds/narrativeRetryDue/narrativeCategory/narrativeSuperIp*` | FA 因子表键；M5 叙事状态机写 | 不迁叙事；FA 默认投影（M1 契约：`narrativeRating=null` 等）；M5 不写/不清 | 因子表/信号 `trendFactors` 中键存在性与值按 M1 默认；pointType 条件零引用叙事（M3 spec §4） |
-| `narrativeCallCondition`/`narrativeTriggerCondition`/`narrativePrefetchCondition`（腿字段） | JS 分段处理 | 前两者非空→fail-fast；prefetch 见 OQ-M5-4 | fixture 正/反例 |
-| `narrative_analysis_rounds` 表写入（C84 状态机 `_insertNarrativeRoundRow`/`_completeNarrativeRoundRow`） | JS `_narrativeTriggerLaunch` 异步写轮次行 | 不迁（叙事不迁）；Rust 不写该表、不建状态机 | 行零写入；表历史保留 M6 只读 |
-| `module-registry` v1 三模块 | `cheatCheck/actFrontGate/buyPointCheck` = 'v1' 等 | fail-fast（对齐 M2 §2.7） | `gate0_jev_v1_runtime_failfast` 类 fixture |
-| legacy preBuy 字段/配置/`PreBuyCheckService`/`EarlyParticipantCheckService` 等 | JS 有真调 | fail-fast 条件见 §3.6；Rust 零构造/零调用 | 正例：纯 condition 腿默认投影；反例：字段/config 在场拒启 |
-| GMGN 条件/`GmgnRiskCheckService`/`GmgnPreBuy`/`GmgnEntryCheck`/`gmgnWalletStats` | gmgnCheck 每 fire 真调；gmgnPreBuy/entry 默认 false | 字段非空 fail-fast；默认关服务不构造/不调；因子键默认值由 M1 FA（如 `gmgn*` 键）投影 | 条件/配置反例；默认关零调用断言 |
-| `accountHealthCheck`/`observationSignals`/`onlineProfile` | 默认 false / enable 才构造 | 不迁；缺段/false 零行为零调用；显式 true 建议 fail-fast（OQ-M5-1） | zero-call 单测 |
-| `TokenCorpusEnricher`/`IpfsCacheWriter` | `_handleNewToken` fire-and-forget | 不迁；仅落 token 行；不写语料/不提取 material id | 行形状不含语料更新 |
-| `src/news-monitor/**` | 独立 | 不迁 | — |
-| gang | 引擎子类/collector/记录/BAW | 不迁；配置/平台/成员 → fail-fast | `config.platform='gang'` 反例 |
-| `permanentBlockCondition`/`_evaluatePermanentBlock` | legacy 表达式 | 不迁；非空 fail-fast | 参考 `_test_permanent_block_cache` 不作用 oracle |
-| `router-gate-state`/`_routerGateState` | legacy preBuy router 门 | 不迁 | 不建 Map/不读写 |
-| OPB `token_profiles` | 写在线分类 | 不迁 OPB；保留读（TPA/Web）；`maintainClassifierTracks=false` | TPA 预载以录制数据为准 |
+| 叙事分析引擎 `src/narrative/**`（analyzer/direct caller/preload/retry rounds/`narrativeCallCondition`/`narrativeTriggerCondition`/`narrativePrefetchCondition`） | `_initializeDataSources` 构造 `NarrativeDirectCaller`/`SameNarrativeLeaderService`；`_narrativeTriggerCheck`；`_onFactorsUpdated` 买分支预触发/触发；默认（`narrativePrefetch.enabled !== false`=开）；C84 状态机仅腿带字段时激活 | **不迁**；零构造/零调用/零轮次行/零拉黑/零投影；**腿字段三键（买+卖腿）非空 → fail-fast（§3.6 E4）**；FA 叙事键默认投影（M1：`narrativeRating=null` 等） | 正例：字段全空 → 零调用、FA 键默认值；反例：每字段逐腿拒启；`narrative_analysis_rounds` 零写 |
+| `ExperimentDataService` `narrative_material_id` 提取 | `saveToken` 每次自动 `extractNarrativeMaterialId(raw_api_data)` → 非空写列；`updateTokenCorpus` 同样（L669/L779/L844）；材料 ID 纯 URL 分类（无叙事引擎） | **保留（B7 选 (a) parity）**：`extract_narrative_material_id` 纯函数 + `saveToken` 落列；`updateTokenCorpus` 不迁 | fixture：tweet/account/bs/web/video(wb/xhs/ig/wx)/null 正反例；fourmeme 无 URL→null；flap meta→`web:ipfs.io/ipfs/QmTest` |
+| 叙事语料补采 `TokenCorpusEnricher`/`IpfsCacheWriter` + `corpusEnrich` | `_enrichCorpus` fire-and-forget（L6208）；base `fourmemeWs.corpusEnrich.enabled:true`、`flapWs.corpusEnrich.enabled:true`（**活跃默认**）；`updateTokenCorpus` 还会 `buildLLMAnalysis`/`deriveSuperIpLabels` | **不迁**；`_handleNewToken` 仅 `saveToken`（含 material id）；不调 enricher/`updateTokenCorpus`、不合并 raw_api_data 语料；**`corpusEnrich` base true 不触发 Gate0 fail-fast（E10）** | **DIV-M5-CORPUS**（待 Lead/用户签）：新 token 语料字段不补采，M6/离线叙事读旧 raw_api_data；fixture 验证 base true 不误拒、`saveToken` 正常落行 |
+| Jev v1 三模块（`modules.cheatCheck/actFrontGate/buyPointCheck` 非 `'v2'`） | `resolveModules` 解析 v1（D3.81/AF1/BP69）、`CheatCheckService`/`BuyPointCheckService` Jev 路径、旧四挂点门链；默认由策略包包键触发 | **不迁**；**复用 M3 `gate0.rs`** 先于 `resolveModules` 拒非 `'v2'`（E2）；**unified v2 完整性 E2b**（U1/U2）；旧链不实现 | `gate0_jev_v1_runtime_failfast` + E2/E2b/A2 反例（含缺失/混代/v3/null/非字符串）；纯解析 v1 正例仍绿（M1） |
+| leg 字段 legacy preBuy/GMGN/cheat 条件（`preBuyCheckCondition`/`repeatBuyCheckCondition`/`gmgnCheckCondition`/`cheatCheckCondition`） | 买腿路径 preBuy/叙事/GMGN/旧 cheat 门；默认策略包 v185 全为 null（0 条） | **不迁**；**买+卖腿任一非空 → fail-fast（E3）**；Rust 零构造 `PreBuyCheckService`/`GmgnRiskCheckService`；纯默认投影（§5.2 step 15/20） | 正例：字段全 null 零调用、`preBuyCheckResult` 默认投影 `reason='跳过购买前检查'`；反例每字段（买/卖腿）拒启 |
+| legacy preBuy 配置/永久阻断 | `experiment.config.preBuyCheck`（**baseConfig 根级 `preBuyCheck` 恒在，不触发**）；`experiment.config.strategiesConfig.permanentBlockCondition`；`config/default.json` 根级 `preBuyCheck` 对象；`_evaluatePermanentBlock` | **不迁**；E5：仅实验 config own `preBuyCheck`（非 null）或 `preBuyCheck.knownFactorShortCircuit` 非 null → fail-fast；E6：`strategiesConfig.permanentBlockCondition` trim 非空 → fail-fast；base 根 `preBuyCheck` 不触发；`_evaluatePermanentBlock` 不实现 | 正例：无实验覆盖（仅 base 根 preBuyCheck）不误拒；反例：实验 own key/条件非空拒启；`_test_permanent_block_cache` 仅参考 |
+| `gmgnWalletStats` | JS 引擎**无 wiring**（`GmgnWalletStatsService` 仅类/离线脚本保留）；base `gmgnWalletStats.enabled` 缺省 `false`（若段存在） | **不迁**；缺段/false 零调用；**实验显式 `enabled:true` → fail-fast（E8；Lead B2 补）** | zero-call 断言；反例拒启 |
+| 默认关服务：`gmgnPreBuy` / `accountHealthCheck` / `gmgnEntryCheck` / `observationSignals` | `_initializeDataSources`：`_gmgnPreBuyEnabled`、`_accountHealthEnabled`、`_gmgnEntryEnabled`、`_observationService`（均 `enabled===true` 才构造）；各 interval/买入成功钩子；base `gmgnPreBuy.enabled:false`、`accountHealthCheck.enabled:false`、`gmgnEntryCheck.enabled:false`、`observationSignals` 缺段=关 | **不迁**；缺段/false 零构造/零调用（`_resetAccountRecheckFor`/`_resetGmgnEntryFor`/`_recordGmgnEntryBuyObs`/`_accountHealthScan`/`_gmgnEntryScan` 不挂不调；`metadata.gmgnPreBuy`/`gmgnEntryObs` 不写）；**实验显式 `enabled:true` → fail-fast（E8；读实验自有键）** | zero-call 断言（含 `gmgnPreBuy` `fetchPreBuy` 0 次）；反例拒启；`_test_gmgn_prebuy` 仅 JS 参考 |
+| `onlineProfile`（OPB） | `_initializeDataSources` `new OnlineProfileBuilder(_mergedWsConfig().onlineProfile)` + start；`maintainClassifierTracks` 跟其 enabled；`_onFactorsUpdated` checkAndEnqueue；base `fourmemeWs.onlineProfile.enabled:false`；不参与交易决策 | **不迁**（Gate 0 用户确认）；缺段/false 零构造/零 `token_profiles` 写；`maintainClassifierTracks=false`；**实验 `experiment.config.onlineProfile.enabled===true` 或实验 ws 段覆盖 `onlineProfile.enabled===true` → fail-fast（E7）** | zero-call/零写 `token_profiles`（TPA 读除外）；反例拒启 |
+| `router-gate-state` / `_routerGateState` | legacy preBuy router 门观察（L3062-3137） | 不迁；不建 Map/不读写 | — |
+| `permanentBlockCondition` / `_evaluatePermanentBlock` | legacy 表达式（`new Function` + FIFO cache） | 不迁；E6 fail-fast | 参考 `_test_permanent_block_cache` 不作用 oracle |
+| `src/news-monitor/**` | 独立服务 | 不迁 | — |
+| gang 平台（`GangWssTradingEngine`/`GangBawTrader`/gang collector/record/BAW） | 引擎子类/collector/记录 | 不迁；E1 fail-fast（config/platform/token meta）；`_buildGangTokenRecord` 不迁 | 反例：`platform='gang'`、token meta gang 拒启；未知平台回落 fourmeme（不拒） |
+| `preBuyCheckCondition` 中的 `earlyTrades*`/数据预取等旧字段 | legacy preBuy 评估上下文 | 不迁；随 E3 拒启 | — |
+| `token_profiles` 读 | TPA `prewarmTokenProfiles`/`token_profiles` 查表；Web | 保留读取（TPA/M6）；OPB 写不迁 | 以录制快照注入 TPA 预载；表零写 |
 
-**Gate 0 对拍配置原则**：任何 fixture 必须验证「允许子路径零停用服务调用」（依赖注入 spy 计数=0）；反例验证 fail-fast 文案/错误码（M2 §2.7 风格）。M5 建议统一错误码/文案并在 `divergence.json` 若与 JS 不兼容（JS 会运行；Rust 拒启属 Gate 0 已裁定的行为收窄）。
+**Gate 0 对拍配置原则**：每个 fixture 必须验证「允许路径零停用服务调用」（Spy/Fake 计数=0）；反例验证错误码/聚合顺序/精确文案（§3.6.3）；`corpusEnrich` base true 归入「不得误拒」正例；`preBuyCheck` base 根对象归入「不得误拒」正例。
 
 ---
 
@@ -1408,11 +1545,11 @@ M3 权威见 `tpa-sell-gate.md` §3.3-§3.7；本节锁 M5 接线与副作用：
 2. **TickDebouncer real/virtual**：burst 内每 touch 重置；`maxWait` 自 burst 起点强制；virtual `advance` 到期即结算 fireTs=min(lastTouch+debounce, burstStart+maxWait)（M1 core spec；`_test_tick_debouncer`）。
 3. **卖确认窗**：首真不重置；`minTicks` 证据 Set 去重（同 `txHash:logIndex` 双投递去重；乱序回推 Set 兜底；tick=null 不计证据、无 pending 可起窗）；maxWait 强制 fire 后 onFire 重评仍假不卖；virtual `touch(tick=null)` no-op；`seenKeys` 上限 `minTicks+1`（`_test_sell_debounce_mechanisms`, `_test_sell_debounce_leg_config`）。
 4. **卖腿去抖 byType**：覆盖生效/无条目回落基础三键/非法 throw/`type` 仅覆盖出现（`resolveSellLegDebounce` 探针；`_test_sell_debounce_leg_config`/`_test_sell_gate_layer`）。
-5. **卡牌**：sizing `soldN=min(cards,tokenCards)`、全清恒精确 1、机制关/无卡全清；cardTrade 绝对值重放（0 删）；部分卖不动卡数；全清无 cardTrade 也删卡；`_test_card_position_mechanisms`（28 通过）、`_test_holdings_replay_precision`（26 通过）、`_test_card_position_mechanisms`/`_test_t412_sell_switch`。
+5. **卡牌**：sizing `soldN=min(cards,tokenCards)`、全清恒精确 1、机制关/无卡全清；cardTrade 绝对值重放（0 删）；部分卖不动卡数；全清无 cardTrade 也删卡；`_test_card_position_mechanisms`（28 通过，§14 仅列一次）、`_test_holdings_replay_precision`（26 通过）、`_test_t412_sell_switch`（12 通过）。
 6. **首块清仓 T333/T361**：类型门（仅 `market_maker_regular_pit`）；无下跌趋势→清锁存不卖；下跌趋势达成 → 卖；Hater 形状放行（`_test_first_block_exit` 30 通过）。
 7. **无新买盘 T347/T408**：`isMarketMakerBuyType`；premise 未确认跳过；elapsed ∈ [5000,8000] 闭区间；cumBuy < 0.02；`_test_mm_no_buy_exit` 27 通过。
 8. **早期砸盘 T379**：类型/票龄 ≤30；FA getSlamNoCoverExit；挂点顺序在 noBuy 后 stopLoss 前（`_test_early_slam_exit` 20 通过）。
-9. **post-fill wash/rt wave**：做市 6 类型；premise 未确认跳过；pairCountDelta≥3 / rtWaveMax≥4；profit<5%；buy/curPx finite >0；`_test_post_fill_wash_exit` 32 通过 / `_test_post_fill_rt_wave_exit` 33 通过。
+9. **post-fill wash/rt wave**：`isMarketMakerBuyType` **13 项做市买入类型全集**（B6；非 6 项）；premise 未确认跳过；pairCountDelta≥3 / rtWaveMax≥4；profit<5%；buy/curPx finite >0；`_test_post_fill_wash_exit` 32 通过 / `_test_post_fill_rt_wave_exit` 33 通过。
 10. **止损双腿**：price 先判 `profit <= priceStopPct`；time `hold > timeStopSec && profit <= 0`（严格大于、≤0 含 0）；双命中 price 优先；NaN/缺键不触发（`_test_stop_loss_rules` 69 通过）。
 11. **止损/硬出口挂点序**：premise → firstBlock → noBuy → slam → postFillWash → postFillRtWave → stopLoss → 策略卖腿（`_test_early_slam_exit` D3 等源码锁）。
 12. **T412 开关**：`sellHardExitsEnabled:false` 停 firstBlock/noBuy/slam/postFillWash/postFillRtWave（实际 5 个）；`_premiseFailExitActive` 按 `isPremiseFailLeg`（`_test_t412_sell_switch` 12 通过）。
@@ -1425,7 +1562,7 @@ M3 权威见 `tpa-sell-gate.md` §3.3-§3.7；本节锁 M5 接线与副作用：
 19. **毕业**：`_emitGraduationSell` 幂等后置成功；三挂点；`_graduationSoldTokens`；`_test_stall_sell_leg` H 段源码锁相关。
 20. **外盘回撤**：Decimal 恰线 25%；继续新高不卖；重试冷却；`_test_external_trailing_exit` 8 通过。
 21. **live 执行**：余额预取(5s/epoch/token)/快照/回执快速轮询/卖出并行 RPC/读零重试/gas 竞价/高税拒买/粉尘/记账钳制/熔断/外部处置：`_test_fast_nonce_manager`（33）、`_test_gas_dynamic`（29）、`_test_exec_parallel_rpc`（18）、`_test_tx_seen_receipt`（50）、`_test_sell_settle_predicate`（14）、`_test_gmgn_prebuy`（默认关参考，1 陈旧红）、`_test_holdings_replay_precision`（26）。
-22. **TokenPool/模拟**：`markAsBought` 尊重 buyTime；evict 保护集/仅 monitoring/minAge；`_test_token_pool_buytime`（行为 T1-T3 通过；2 条源码锁陈旧红）、`_test_token_pool_eviction` 22 通过。
+22. **TokenPool/模拟**：`markAsBought` 尊重 buyTime；evict 保护集/仅 monitoring/minAge；`_test_token_pool_buytime`（行为用例通过；T3/T5 为源码锁陈旧红，见 §14）、`_test_token_pool_eviction` 22 通过。
 23. **单实例锁**：`_test_experiment_instance_lock` 19 通过。
 24. **语义坑（必须 fixture 锁）**：
     - `holding?.averagePurchasePrice` 恒 undefined → `buyPrice` 回落 `token.buyPrice`；
@@ -1438,7 +1575,7 @@ M3 权威见 `tpa-sell-gate.md` §3.3-§3.7；本节锁 M5 接线与副作用：
     - `_executeBuyLive` 失败分支「preflightReject 不计熔断」；余额不足/持仓上限/amount<=0 不计；
     - `_cheatExitPosition` 无 sellGate/debounce；
     - `_emitSellSignal` tick=null 日志带「（去抖确认后）」；
-    - `burstCooldownInfo` 仅 strategy 字段不入 metadata（若确认为 quirk）。
+    - `burstCooldownInfo` 仅 strategy 字段不入 signal metadata（`_emitSellSignal` 不透传；**确定验收**：fixture `eng-quirk-burst-cooldown-info` 断言 strategy 对象/日志含 `burstCooldownInfo`，signal metadata 不含该键；M1/M3 纯函数 `evaluateBurstCooldown` 仍照算）。
     - `externalTrailingExit` 接管闸对 `_emitSellSignal` 仅例外 strategy.id==='externalTrailingExit'；扫描函数跳过 externalManaged；
     - `_handleGraduation` 非 live 卖出失败的幂等重试由扫描兜底；live 只告警+外盘接管；
     - `_restoreHeldTokenPoolState` 双平台缺 platform → null 不冒充；
@@ -1456,26 +1593,185 @@ M3 权威见 `tpa-sell-gate.md` §3.3-§3.7；本节锁 M5 接线与副作用：
 - `SellConfirmDebouncer` real/virtual + `TickDebouncer` 驱动由 M1 fixtures 覆盖；M5 只测 driver 接线参数/timer 行为（注入 TimerScheduler）。
 - `stallTriggerContext` / `evaluateExternalTrailingExit` / `classifyExitKind` / `resolveSellLegDebounce` 纯函数已有 M3/M1 fixtures；M5 fixture 引用它们。
 
-### 13.3 Fixture schema 与目录建议（`rust/fixtures/engine/`）
+### 13.3 Fixture 可执行方案（schema / ops / harness / 录制器；B10）
 
-建议采用 M2 §7.3 兼容的 case 协议（输入 state/events/scripted responses，输出归一化状态/写入行/调用轨迹，观察字段排除清单显式登记）：
-- `engine_config_ws.json`：base+实验覆盖→`_applyWsConfig` 全字段/`_mergedWsConfig` 深浅合并/各平台 collector section 路由。
-- `strategy_pack_resolve.json`：正常解析/审计对象/停用腿过滤/全停用 throw/各 fail-fast 文案（含 Gate 0 E1-E9）/审计写回失败 warn 不阻断/legacy 内嵌腿 throw/stallClose/去抖/二分类/未知模块。
-- `gate0_failfast.json`：E1-E9 正反例 + 允许纯路径零调用。
-- `buy_path.json`：完整买路径脚本（事件→决策→写入行/元数据/副作用）；覆盖 normal/premise/让位/T110/fpRetry/门层五段/执行虚/实。
-- `sell_path.json`：卖过滤 7 门/去抖/window/byType/冷却/硬出口/卡/轮账本。
-- `hard_exits.json`：firstBlock/noBuy/slam/postFillWash/postFillRtWave/stopLoss/burst/graduation/premiseFail/cheatExit/externalTrailing（含 T412 开关）。
-- `signal_write_queue.json`：async insert 成功/失败重试/丢弃；metadata 串行；status 等链尾；缓存命中/失效/终态删除；通知过滤（buy 1/3、50 上限；sell none）。
-- `token_pool.json`：addToken 字段/策略执行/冷却/完成对/removeLastCompletedPair/evict/cleanup。
-- `portfolio_manager.json`：createPortfolio/setInitialPositions/executeTrade buy/sell 部分/全清/费/误差/异常/recordTrade/事件。
-- `entities_rows.json`：Trade/TradeSignal/Experiment `toDatabaseFormat` 精确键序与 JSON 投影。
-- `recovery_virtual.json` / `recovery_live.json`：trades 重放（含 cardTrade、精度钳制、book 摊减、链上对账、external 重挂）、`_restoreHeldTokenPoolState`。
-- `live_exec_script.json`：fake Trader 方法调用序列/返回（含 preflightReject、receipt 解析失败估算、externalDisposal、graduatedManual、dust、PCS 路由、熔断/冷却）。
-- `manual_trades.json`：队列消费 CAS/滞留清理/pending→executing/买卡与显式金额/卖卡 sizing/毕业 PCS override/锁镜像。
-- `external_market.json`：watch/unwatch/arm/retry/onPrice 峰值/回撤触发/失败保留/finally；drawdown 校验 throw。
-- `wss_guard.json`：自愈/降级 wss_down/恢复 running/本地标志。
-- `market_regime_stats_snapshot.json`：行字段/写失败计数/快照 metadata 全 "0" 形状。
-- `latency_trace.json`（若保留观测）：可仅 schema/不参与 exact。
+> 兼容基线：**M1 `richer-core/core-pure-modules.md` §3.5 时钟/定时器抽象 + §13 fixture 编码（`$jsNumber`/`$jsUndefined`/`$jsMap`/`$jsThrow`）+ M2 `richer-backtest/backtest-engine.md` §7.2/§7.3 确定性硬契约（Clock/Id/录制/比较）**；M5 在其上扩展 engine case 与 ops（不改 M1/M2 既有协议）。**所有 M5 fixture 必须可由 M5 harness 独立重放，禁止事后忽略未声明字段**。
+
+#### 13.3.1 目录与文件
+
+```
+rust/fixtures/engine/
+  index.json                  # [{id,file,sha256,areas:[...],coverage:{pointTypes,sellPointTypes,gateArms,factorKeys},tags:[...]}]
+  coverage.json               # 机检覆盖差集（§13.4 schema）
+  cases/<area>/<case-id>.json # 单 case（schema 见下）
+  fixtures/eng-gate0-*.json
+  fixtures/eng-buy-*.json
+  fixtures/eng-sell-*.json
+  fixtures/eng-hardexit-*.json
+  fixtures/eng-signal-*.json
+  fixtures/eng-recover-*.json
+  fixtures/eng-live-*.json
+  fixtures/eng-manual-*.json
+  fixtures/eng-external-*.json
+  fixtures/eng-pool-pm-*.json
+  fixtures/eng-quirk-*.json
+  fixtures/eng-pt-<type>-*.json
+  fixtures/eng-spt-<type>-*.json
+  fixtures/eng-arm-<arm>-*.json
+  fixtures/eng-key-<key>-*.json
+  fixtures/fa_factor_adapter.json
+  scripts/record-m5-engine-fixtures.cjs   # JS 录制器（提议落盘：scripts/rust-parity/；见 13.3.5）
+```
+> 路径约定：建议录制器/比较器落 `scripts/rust-parity/`（与既有 compare.cjs 同目录）；fixture 归 `rust/fixtures/engine/`；Rust harness 归 `rust/crates/richer-engine/tests/fixture_runner.rs`（下面是目标契约，实际文件由 M5-T1/T9 实现）。
+
+#### 13.3.2 Case JSON schema v1（M5 扩展）
+
+```jsonc
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-buy-001",
+  "description": "……",
+  "areas": ["buy_path"],
+  "input": {
+    "engine": {
+      "class": "fourmeme" | "flap",           // Rust 仅这两类；gang 为反例 case（期望启动失败）
+      "trading_mode": "virtual" | "live",
+      "engine_config": { "initialBalance": 100 },
+      "experiment": {                           // experiments 行（含 config）
+        "id": "exp-1", "experiment_name": "…", "status": "initializing",
+        "trading_mode": "virtual", "blockchain": "bsc",
+        "config": { "strategyId": "pack-1", "tradeAmount": 0.1, "platform": "fourmeme", "...": "…" }
+      },
+      "base_config": { /* 缺省用 config/default.json 快照；可显式覆盖部分段（测试 base preBuyCheck/corpusEnrich 等） */ }
+    },
+    "db": {                                     // 可脚本化 seed 行（按 repo 表名）
+      "strategy_library": [ /* {id,name,version,definition} */ ],
+      "trades": [], "strategy_signals": [], "experiment_tokens": [],
+      "executors": [], "manual_trade_requests": [],
+      "wss_events": [], "token_profiles": [], "gmgn_wallet_profiles": []
+    },
+    "fa": {
+      "roster_snapshots": { "smartBot": [], "freshWalletProfiles": {} },
+      "token_states": { "<addr>": { "totalSupply": 1e9, "creatorAddress": "0x…", "currentPriceBnb": 1e-8, "tradeCount": 12, "…": "…" } },
+      "build_factor_results": { "<addr>": {                          // buildFactorMap 返回（未列→null）
+        "at": [0], "factors": { "tokenAgeSec": 20, "currentPrice": 1e-8, "currentPriceBnb": 1e-8, "marketCap": 10, "...": "…" }
+      } },
+      "note": "trigger submap 用同一 map；FactorBuilder 输入由 factors 对象经唯一 Rust 实现生成"
+    },
+    "gate_responses": {                        // SpyGateServices 脚本；按调用序或 key 匹配
+      "prepare": { "ok": true, "status": "ok", "snapshot": {}, "pull": { "rows": [], "anchorTickCount": 12, "capped": false, "partial": false, "fromMem": true } },
+      "fp": { "status": "assessed", "pass": true, "reason": null, "version": "FP183", "pvp": null, "arms": [], "trace": null, "gates": [], "observe": null },
+      "af": { "status": "assessed", "act": "mid", "sbw": "none", "wash": null, "path": "mid_full", "version": "AF3", "model": "factor@AF3" },
+      "cheat": { "status": "analyzed", "grade": "healthy", "reasons": [], "levels": {}, "buckets": {}, "anchors": {}, "model": "factor@CF1" },
+      "bp": { "status": "assessed", "assessment": { "bucket": "neutral", "prob": null, "rule": "gates_passed" }, "dimensions": {}, "anchors": {}, "model": "BPF3" },
+      "tpa": { "status": "assessed", "pass": true, "hit": false, "code": null, "score": 5, "ratio": 0.5, "holdersAnalyzed": 5 },
+      "call_log": ["prepare", "fp", "af", "cheat", "bp"]
+    },
+    "trader_script": [                         // live 执行脚本（按方法名匹配调用序）
+      { "method": "getNativeBalance", "returns": "0.5" },
+      { "method": "buyToken", "returns": { "success": true, "transactionHash": "0xtx1", "actualAmountOut": "1234", "gasUsed": "1", "gasPrice": "1", "protocol": "FourMeme TokenManager2", "method": "buyTokenAMAP" } },
+      { "method": "sellToken", "returns": { "success": true, "transactionHash": "0xtx2", "actualReceived": "0.1", "gasUsed": "1", "gasPrice": "1" } }
+    ],
+    "chain_rpc_script": [                      // ChainRpc/PriceOracle 脚本
+      { "method": "erc20_balance_of", "args": ["0xtoken","0xwallet"], "returns": 1000 },
+      { "method": "refresh_bnb_usd_once", "returns": 300 }
+    ],
+    "collector_script": { "platforms": ["fourmeme"], "bnb_usd": 300, "pull_ticks": { "<addr>": { "rows": [], "anchorTickCount": 12, "capped": false, "partial": false } }, "last_message_at": 1000 },
+    "external_watcher_script": { "watch": { "<addr>": { "pair": "0xpair", "quote": "0xwbnb", "platform": "fourmeme" } }, "watch_errors": {} },
+    "clock": { "start_ms": 1700000000000, "script": [ { "op": "now", "returns": 1700000001000 } ] },
+    "ids": [ "00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002" ],
+    "async_completion_order": [ "signal_insert:f1", "metadata_write:f2" ],  // K 并发任务完成序（录制/脚本）
+    "env": { "ANKR_WS_URL": "wss://…", "ANKR_API_KEY": "…" }
+  },
+  "script": [                                  // 顺序 ops（见 13.3.3）
+    { "op": "initialize" },
+    { "op": "start" },
+    { "op": "emit_factors_updated", "token": "0xtoken", "tick": { "timestamp": 1700000001000, "txHash": "0xa", "logIndex": 0, "tradeType": "buy", "bnbAmount": 0.1 }, "factors_key": "fire-1" },
+    { "op": "advance_timers_ms", "ms": 200 },
+    { "op": "flush_async", "order": ["signal_insert", "metadata_write"] },
+    { "op": "stop" }
+  ],
+  "expect": {
+    "exit": "ok" | "startup_fail_fast",
+    "error_code": "BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY" ,     // 启动失败 case 必填
+    "error_contains": ["[T-Gate0/B1]", "Jev v1 module excluded by Gate 0", "…"],
+    "calls": [ { "target": "gate.prepare", "args_contains": { "anchorMs": null } }, { "target": "gate.fp", "count": 1 } ],
+    "call_counts": { "preBuyCheck": 0, "gmgn": 0, "narrative": 0, "opb": 0, "corpus": 0, "trader.buyToken": 1 },
+    "state": { "status": "…", "metrics": { "…": 0 }, "tokenPool": { "…": "…" }, "tokenCards": { "…": 1 }, "roundLedger": {}, "buyingTokens": [], "sellingTokens": [] },
+    "db_effects": {
+      "strategy_signals": [ { "op": "insert", "row": { "id": "…", "executed": true, "metadata": { "…": "…" } } }, { "op": "update", "id": "…", "patch": { "metadata": { "…": "…" } } } ],
+      "trades": [ { "op": "insert", "row": { "…": "…" } } ],
+      "experiment_tokens": [ { "op": "insert", "row": { "…": "…" } } ],
+      "manual_trade_requests": [ { "op": "update", "id": "req-1", "patch": { "status": "success", "result": { "…": "…" } } } ],
+      "portfolio_snapshots": [], "market_regime_snapshots": [], "experiments": [ { "op": "update", "patch": { "status": "stopped" } } ]
+    },
+    "coverage": { "pointTypes": [], "sellPointTypes": [], "gateArms": [], "factorKeys": [] },
+    "observation_exclude": ["logs", "latencyTrace", "real_time", "…"]
+  }
+}
+```
+
+- **值编码**：复用 M1 T1 编码 `$jsNumber`（NaN/±Infinity/`-0`）、`$jsUndefined`、`$jsMap`、`$jsThrow`；Decimal 字段统一 canonical **字符串**（`Decimal.toString()`，禁止 JSON number 往返；`PortfolioManager` trade/position Decimal 以字符串比对）；键序：metadata/行对象用**录制时 JS 插入序**对拍（record 保留 key order；Rust OrderedMap/结构体字段序一致）；数组保序。
+- **`input.db` 与 `expect.db_effects`**：Fake repositories 记录**有序操作日志**（insert/update/upsert + params + 返回）；每个 op 与 JS 录制的 PostgREST 语义对应（例如 insert `.select()` 回读行；update `.eq('id',id)`；upsert onConflict）。`saveToken` 捕获 23505 返回 true 的场景用 `db_script: { "insert_errors": [{ "table": "experiment_tokens", "code": "23505" }] }` 表达。
+- **`expect.call_counts`**：零调用断言矩阵（Gate 0 停用服务/旧链/legacy preBuy 全部 0）；SpyGateServices 调用序与入参（anchorMs、policy、prebuilt 等）通过 `calls` 断言。
+- **观测排除**：`observation_exclude` 必须显式列出（日志文案子串除外；`latencyTrace`；真实墙钟若使用 SystemClock 但 fixture 强制 ScriptedClock 则应为明确值不排除）；**禁止**在 expect 中用正则/忽略规则掩盖未注入的墙钟/随机（M2 B2 硬契约）。
+- **比较器规则**（复用/扩展 `scripts/rust-parity/compare.cjs` 或 M5 `compare-m5-engine.cjs`）：JSON 深比较，顺序敏感数组（db_effects/calls/gates rows）；对象键序按录制序比较（可配置 strict_key_order=true）；`$jsNumber`/`$jsUndefined` 规范化；Decimal 字符串精确；数值 float 按 `Object.is`（NaN/±Inf 特判；-0 vs 0 按 JS `Object.is`）；字符串精确；例外仅 `observation_exclude` 声明的字段/日志。差异输出 JSON patch 路径（首个差异即非零退出）。
+
+#### 13.3.3 可执行 ops 集（script 顺序执行，harness 统一驱动）
+
+| op | 输入字段 | 行为 |
+|---|---|---|
+| `initialize` | — | 构造引擎（按 input.engine）+ `initialize(experimentId)`（走真实解析/启动 Gate0/数据源初始化）。记录所有依赖调用；若启动 fail-fast → 记录 `{op:'initialize', error}` 并短路后续 op（expect.exit='startup_fail_fast'） |
+| `start` | — | `await engine.start()`（B4：注册后立即返回；harness 断言返回不悬挂） |
+| `stop` | — | `await engine.stop()` |
+| `emit_factors_updated` | `token, tick, factors_key?` / `fa script` | 调 `FactorEventSource.emit_updated(...)` → 引擎 `_onFactorsUpdated`；若因子来自 `build_factor_results` 取脚本 |
+| `emit_token_create` | `info, platform` | collector `onTokenCreate` 回调（写 eventWriter + `_handleNewToken`；记录 DB ops） |
+| `emit_graduation` | `info` | collector `onGraduation` 回调（eventWriter + `_handleGraduation`） |
+| `emit_collector_tick_buffered` | `tickRow` | 调 `_onTickBuffered`（TPA ingest 计数）或 `_onTickEmitted`（TxSeenSignal notify） |
+| `emit_external_price` | `evt` | 外盘 watcher `onPrice` 回调 |
+| `advance_timers_ms` | `ms` | ManualScheduler 推进 `ms`，依次触发到期 timeout/interval（按到期时刻+注册序）；记录 timer fire 日志 |
+| `fire_interval` | `name`（e.g. stalledSellLegs/burstCooldown/premiseExit/liveSync/manualTrade/prune/wssDownGuard/marketRegime/stats/portfolioSnapshot/externalMarketRetry） | 触发指定 interval 一次（若执行有 async catch 由 harness 收集错误） |
+| `emit_wss_down_tick` | — | 推进 clock 后触发 wssDownGuard 检查（同 fire_interval） |
+| `manual_request` | `row`（插 manual_trade_requests 表） | seed row；随后 `consume_manual_trades` 或由 manualTrade interval 触发 |
+| `consume_manual_trades` | — | 直接 `await engine._consumeManualTrades()` |
+| `flush_async` | `order?: string[]` | 排空所有 pending async（signal insert retry/metadata chain/status chain/fire-and-forget）；按脚本完成序（`async_completion_order`）解析，验证无遗漏 |
+| `complete_async` | `token` | 用 `async_completion_order` 依次完成 K 个挂起任务（模拟 K 并发 task 的完成序） |
+| `set_clock` | `ms` / `script` | 切换 ScriptedClock 返回值 |
+| `assert_state` | `path, equals` | 中途状态断言（便于定位） |
+| `call_private`（仅测试，可选） | `method, args` | 直接调引擎内部方法（如 `_evaluateBuyPath`/`_fpRetryTick`/`_scanStalledSellLegs`/`_executeSellLive`），用于黑盒难触发分支；录制器对应直接调用 |
+
+- 异步/并发语义：harness 内所有异步任务在**单线程确定性 executor** 上运行；`flush_async` 默认按注册序完成；双并发场景用 `async_completion_order` 显式录制（如 `Promise.race` settle 顺序、先 insert 后 metadata、K=2 两个信号 insert 完成序）；**禁止真实 sleep/setTimeout**（TimerScheduler 虚拟时间）。
+- 虚拟时间三轴：`clock.now_ms`（业务 now）、`TimerScheduler` 队列（去抖/interval）、`FA buildFactorMap(addr, now)` 的 `now` 均由 harness 从脚本注入；`_onFactorsUpdated` 内 `Date.now()` 在 Rust 全部走 Clock（§11.2）。
+- Fake 依赖行为协议：`FakeSignalRepo` 等按 `input.db` seed 返回行，并记录每个写操作到 `db_effects`（带 op 序号）；`SpyGateServices` 按 `gate_responses` 的调用序（`call_log` 可重放响应；多余调用记 unexpected）；`ScriptedTrader` 按方法名队列消费 `trader_script`（遍历完则报错）；`FakeCollector` 按 `collector_script` 返回 `pull_ticks`/`bnb_usd`/`last_message_at` 并记录 start/stop/forceReconnect；`FakeExternalMarketWatcher` 记录 watch/unwatch/start/stop 并可按脚本抛错。
+- Recorder（JS 侧）：`scripts/rust-parity/record-m5-engine-fixtures.cjs --out rust/fixtures/engine --only <case-id|area> --base-config config/default.json`：
+  - 用 Node `Module`/依赖注入（或 `mock-require` 式注入，避免改生产代码）替换 `Date.now`/`new Date`/`Math.random`/`uuid`/`setTimeout`/`setInterval`、dbManager、FA、collectors、trader、watcher、Logger；以 `input` 构造同款假件，执行同一 `script` ops；记录每次调用/返回/DB 写入/状态快照；写 case JSON（含 `expect`）+ `index.json`（sha256）。
+  - `--check` 模式重放录制验证基线；JS fixture 只作 oracle，最终 Gate 仍需 Rust 真实 M1/M3/M5 实现（非 stub，M2 C18 同）。
+- Rust harness：`cargo test -p richer-engine --test fixture_runner`（`-- --case eng-buy-001`）；加载 `rust/fixtures/engine/index.json`，逐 case 构造 fake traits → 执行 ops → 生成 expect 结构 → 调比较器；失败打印首个差异；`--features update` 禁止（Gate fixture 只读）。
+- 覆盖机检：`rust/fixtures/engine/coverage.json`（schema 同 M2 §7.3：`pointTypes/sellPointTypes/gateArms/factorKeys` → fixtureId 数组）+ 脚本 `node scripts/rust-parity/check-m5-coverage.cjs`（或并入 Rust 测试）对照 `docs/rust-migration/pointtype-arm-matrix.json` + 注册表导出（PT333/SPT8/FP183/CF1/AF3/BPF3）计算差集=0；并要求每个 fixture 的 `coverage` 与 `index.json` 汇总一致。
+
+#### 13.3.4 必含 fixture 类别与 id 建议
+
+- `eng-gate0-*`：E1–E11 正反例逐个（含模块缺席/混代/U1/U2/U3、各非 v2 值、三条腿叙事字段、买/卖腿七字段、实验/preBuyCheck base 不触发、base corpusEnrich true 不误拒、experiment ws 段服务 enabled:true、gmgnWalletStats、onlineProfile 两路径、backtest.knownFactorShortCircuit 忽略、gang 平台/token meta、错误聚合顺序/文案）；每个含 zero-call `call_counts`。
+- `eng-buy-001..`：完整买路径（正常门层放行/FP拒+fpRetry 登记/重评通过续跑/重评仍拒耗尽/腿条件翻假 skip/过期/正常丢弃/T110 冷却与帽/价格无效/premise 让位/arm-observe-confirmGate-due/手动买/信号保存失败/执行失败/门层各拒/TPA 活跃/skip/预备取数失败/正常-五段落痕）；覆盖 unified v2 global path + U3 纯无门包。
+- `eng-sell-001..`：7 门逐门 blocked/放行；weak_zhuang 检测腿通过门；无配置非检测早退 3 键 vs 检测腿；去抖 bypass/window/byType；冷却（成交/被拦起算）；blocked 行去重/不同 rule；`_emitSellSignal` 各 guard；卡 sizing/精度；`_reconcile` 失败重评；`_emitSellSignal` 成功后 exitKind/cumLoss/lock/premise revert。
+- `eng-hardexit-*`：firstBlock/noBuy/slam/postFillWash/postFillRtWave/stopLoss（price/time/双命中/NaN）/burst（w1/w2-fast/w2-final/release）/graduation（三挂点/幂等/失败重试）/cheatExit/premiseFail（因子腿）/externalTrailing（arm/watch/retry/onPrice/触发/disarm/校验 throw）/T412 开关。
+- `eng-signal-*`：async insert 成功/首败重试成功/双败丢弃；metadata 串行链；终态等链尾；缓存命中/失败失效/终态删/FIFO 1024；通知过滤 buy 1/3 cap50/sell none/onlyExecuted；错误语义表每行（§5.7）。
+- `eng-recover-*`：virtual/live 重放（cardTrade、精度钳制 1e-9、book 摊减、链上对账、平台恢复 null、锚点落位、external 重挂、token status）。
+- `eng-live-*`：wallet（executor/privateKey/冲突/地址不符/解密失败）、reserveNative 三 shape（N1）、buy live（余额预取 5s/epoch、余额不足、preflightReject、receipt 解析失败估算、熔断/清零、点数卡、roundLedger）、sell live（链上余量<、余额 0 externalDisposal、PCS 路由/quote、粉尘、精度钳制、冷却/连败/熔断、trader 抛异常）、sync/BNB USD/refresh。
+- `eng-manual-*`：队列 CAS、滞留清理 expired/failed、买双门、卡/显式金额、卖卡/毕业 PCS override、锁镜像、终态。
+- `eng-external-*`：watcher 初始化失败/arm/watch 失败保留/retry/价格峰值/drawdown 25% 恰线/触发成功 disarm/失败保留/stop 清理。
+- `eng-pool-pm-*` / `eng-entities-*`：TokenPool 全方法/插入序/cleanup/evict；PM create/setInitial/executeTrade buy/sell 部分全清/费/精度/异常/事件/snapshot；Trade/TradeSignal/Experiment 行；N5/N6 quirks。
+- `eng-quirk-*`：averagePurchasePrice、getAllHoldings 序、RoundSummary、metrics 恒 0、normal 丢弃不调状态、重放费 0.001、averagePrice 等全部 §13.1-24 quirk；每个 quirk 单独 id。
+- `fa_factor_adapter.json`：缺失/null/undefined/NaN/±Inf/string/键序/每帧一次计数。
+- `eng-pt-<id>-*`（29）、`eng-spt-<id>-*`（7）、`eng-arm-<arm>-*`（119）、`eng-key-<key>-*`（490）：§13.4 差集门。
+
+#### 13.3.5 工具位置/命令建议（供 M5-T9 落地）
+
+- 录制器：`scripts/rust-parity/record-m5-engine-fixtures.cjs`（命令见上；Node 零 DB；输出写入 `rust/fixtures/engine`；生成/更新 `index.json` sha256）。
+- 比较器：复用 `scripts/rust-parity/compare.cjs`（若需 engine 扩展，新增 `scripts/rust-parity/compare-m5-engine.cjs` 并保持 `$jsNumber` 等编码一致）。
+- Rust harness：`rust/crates/richer-engine/tests/fixture_runner.rs`；命令 `cargo test -p richer-engine --test fixture_runner`（可选 `-- --case <id> --strict-key-order`）；CI/验收脚本可加 `cargo run -p richer-engine --bin fixture-check`（若需 JSON 报告）。
+- 覆盖检查：`node scripts/rust-parity/check-m5-coverage.cjs`（或 Rust 测试内实现），读 `coverage.json` + 注册表导出，差集=0 才 PASS；结果写 `docs/rust-migration/gates/m5-coverage-report.json`（提议位置）。
+- 与 M2 共享：同款 fixture 编码/比较器契约；M2 的 `rust/fixtures/backtest/` case 若涉及 `richer-engine::abstract` 共享逻辑，可直接复用 M5 的抽象层 case 数据（同一 schema 字段）。
 
 ### 13.4 全量 pointType / sellPointType / 门臂 / 因子键覆盖（M5 执行容器）
 
@@ -1487,9 +1783,11 @@ M3 权威见 `tpa-sell-gate.md` §3.3-§3.7；本节锁 M5 接线与副作用：
 
 ---
 
-## 14. 测试锚与基线红（2026-12-24 本地实测）
+## 14. 测试锚与基线红（2026-12-24 本地实测；r2 按 QA B8 校正）
 
-执行方式：`perl -e 'alarm 90; exec @ARGV' node test/<file>`；零 DB 零网络（部分文件打桩）。
+执行方式：逐个 `node test/_test_*.cjs`（零 DB/零网络，部分打桩）。**表内 46 个文件：43 绿 / 3 红**；另列「表外已知红」与「表外相关绿」（按 QA §1.1 重放结果）。
+
+### 14.1 表内测试（46 文件；43 rc=0 / 3 rc=1）
 
 | 测试 | 结果（rc/摘要） | 对应章节 / 用途 |
 |---|---|---|
@@ -1498,38 +1796,38 @@ M3 权威见 `tpa-sell-gate.md` §3.3-§3.7；本节锁 M5 接线与副作用：
 | `_test_tick_debouncer` | rc=0，17/17 | §1.5/§5.1（M1 core） |
 | `_test_sell_debounce_mechanisms` | rc=0，109 通过 | §6.3（确认窗引擎消费/M1 core） |
 | `_test_sell_debounce_leg_config` | rc=0，282 通过 | §3.2/§6.3（腿级去抖配置/全包防线） |
-| `_test_card_position_mechanisms` | rc=0，28 通过 | §6.4/§7.2（卡牌 sizing/账本） |
+| `_test_card_position_mechanisms` | rc=0，28 通过 | §6.4/§7.2（卡牌 sizing/账本；仅列一次，去重） |
 | `_test_first_block_exit` | rc=0，30 通过 | §6.5（T333/T361） |
 | `_test_burst_cooldown_exit` | rc=0，28 通过 | §6.5/§6.6（T189） |
-| `_test_entry_premise` | **rc=1（基线红 I1）**：`policy.factorCheckArmActivate` 臂清单 deepEqual 主包/注册表快照陈旧（多 3 臂/少 2 臂）；J1/J2/J2b（unanchor）/F 段（FA）/其余通过 | §4.4/§3.2 premise；M1 core spec 已登记 |
+| `_test_entry_premise` | **rc=1（基线红 I1）**：exact `DEF.POLICY.factorCheckArmActivate`（34 项）vs 注册表 `earlyPolicy`（35 项）；DEF 多 `mm_reg_launch_bundle_cluster_dom`，少 `confirm_age_stale`、`mm_early_same_wallet_roundtrip`，另 `mm_small_bundle_share_high`、`mm_post_peak_small_buy_dominant` 顺序移位；J1/J2/J2b（unanchor）/F 段（FA）/其余通过 | §4.4/§3.2 premise；注册表快照陈旧，非 M5 新回归；M1 core spec 已登记 |
 | `_test_fp_retry_gate` | rc=0，全绿 | §4.3（FpRetryTracker + normalizeSignalGate） |
 | `_test_sell_gate_layer` | rc=0，164 通过 | §6.1（卖过滤门层/引擎包装层 A/B/C/…） |
-| `_test_factor_sell_filter` | rc=0 | §6.1（旧模块/配置归一化） |
+| `_test_factor_sell_filter` | rc=0，全绿 | §6.1（旧模块/配置归一化） |
 | `_test_gate_layer` | rc=0，120 通过（含 80,660 组穷举） | §5.3（gate-layer 决策核） |
 | `_test_tpa_gate` | rc=0，29 通过 | §5.3 TPA 服务/门 |
 | `_test_sell_point_type_router` | rc=0，107 通过 | §6.1（SPT8 注册表） |
-| `_test_point_type_router` | rc=0 | §5.2（PT333 分类） |
+| `_test_point_type_router` | rc=0，全绿 | §5.2（PT333 分类） |
 | `_test_weak_zhuang_system` | rc=0，37 通过 | §6.1（weak_zhuang 通过门/检测腿） |
 | `_test_stop_loss_rules` | rc=0，69 通过 | §6.6 止损双腿/挂点 |
-| `_test_permanent_block_cache` | rc=0，25 通过 | legacy JS 参考（Rust 不迁） |
+| `_test_permanent_block_cache` | rc=0，25 通过 | legacy JS 参考（Rust 不迁；E6 fail-fast） |
 | `_test_stall_sell_leg` | rc=0，134 通过 | §6.6/§6.5（stall 签名/稀疏/上下文） |
 | `_test_stall_restart` | rc=0，73 通过 | M3 stall-restart（AF 豁免） |
-| `_test_signal_meta_queue` | rc=0，13 断言 | §5.6（metadata 写队列/终态等待） |
+| `_test_signal_meta_queue` | rc=0，13 断言 | §5.6/§5.7（metadata 写队列/终态等待） |
 | `_test_signal_metadata_cache` | rc=0，56 通过 | §5.6（缓存命中/失效/终态删） |
 | `_test_holdings_replay_precision` | rc=0，26 通过 | §8.1/§7.2（虚拟重放精度钳制） |
 | `_test_buy_phase_routing` | rc=0，31 通过 | §3.5/§3.2（first/repeat 腿/策略包） |
 | `_test_t412_sell_switch` | rc=0，12 通过 | §6.5（硬出口开关/premiseFailExit 检测） |
-| `_test_signal_gate_trigger_cooldown` | rc=0 | §4.2（triggerCooldownSec） |
+| `_test_signal_gate_trigger_cooldown` | rc=0，全绿 | §4.2（triggerCooldownSec） |
 | `_test_mm_no_buy_exit` | rc=0，27 通过 | §6.5（T347） |
 | `_test_early_slam_exit` | rc=0，20 通过 | §6.5（T379/挂点序） |
 | `_test_post_fill_wash_exit` | rc=0，32 通过 | §6.5 |
 | `_test_post_fill_rt_wave_exit` | rc=0，33 通过 | §6.5 |
 | `_test_t280g_bundle_pump_exit` | rc=0，44 通过 | M3 卖腿（捆绑拉盘） |
 | `_test_signal_source_factors` | rc=0，73 断言 | FA 触发键（M1） |
-| `_test_narrative_signal_gate` | rc=0，13 通过 | legacy 参考（不迁） |
-| `_test_backtest_skip_normal_signal` | rc=0，15 通过 | M2 normal 开关（M5 差异 §16 OQ-M5-5） |
-| `_test_gmgn_prebuy` | **rc=1（基线红 1）**：62 通过 / 1 失败（E9 页面模板 `?v=505` vs 期望 `?v=460` 陈旧断言；gmgnPreBuy 默认关不迁） | 默认关服务参考；非 M5 实现范围 |
-| `_test_tx_seen_receipt` | rc=0，50 断言 | §7.4（WSS 快速回执） |
+| `_test_narrative_signal_gate` | rc=0，13 通过 | legacy 参考（不迁；E4 fail-fast） |
+| `_test_backtest_skip_normal_signal` | rc=0，15 通过 | M2 normal 开关（M5 差异 §3.7 S5；Lead 裁定已闭合） |
+| `_test_gmgn_prebuy` | **rc=1（基线红 1）**：62 通过 / 1 失败（E9：测试断言期望模板 `?v=505`〔label 文案写 460〕，`src/web/templates/experiment_signals.html:467` 当前 `?v=531` → 模板版本锁陈旧；gmgnPreBuy 默认关且不迁） | 默认关服务参考；非 M5 实现范围 |
+| `_test_tx_seen_receipt` | rc=0，50 断言 | §7.4/§9.6（WSS 快速回执 + `waitFor`） |
 | `_test_fast_nonce_manager` | rc=0，33 断言 | §7.4（nonce 源） |
 | `_test_gas_dynamic` | rc=0，29 通过 | §7.4（gas 竞价） |
 | `_test_exec_parallel_rpc` | rc=0，18 断言 | §7.3（执行并行 RPC） |
@@ -1538,85 +1836,122 @@ M3 权威见 `tpa-sell-gate.md` §3.3-§3.7；本节锁 M5 接线与副作用：
 | `_test_latency_trace` | rc=0，27 通过 | §9.6（观测） |
 | `_test_external_trailing_exit` | rc=0，8 通过 | §6.8（外盘纯函数） |
 | `_test_token_pool_eviction` | rc=0，22 通过 | §8.5/§9.1（监控票淘汰） |
-| `_test_token_pool_buytime` | **rc=1（基线红 2）**：11 通过 / 2 失败（均**源码锁陈旧**：FourMeme 恢复路径 `markAsBought` 调用形式已改为 `_restoreHeldTokenPoolState` 传 `_buyTime`；signals 页 `_buildSignalAnnotations` 的 yAdjust 断言；行为 T1/T2/T3 通过） | §9.1/§8.1；不阻塞语义验收，由 QA 更新源码锁 |
+| `_test_token_pool_buytime` | **rc=1（基线红 2）**：11 通过 / 2 失败（均源码锁陈旧：T3 正则期望 `buyPrice: buyPriceUsd`，实际 `FourMemeWssTradingEngine._restoreHeldTokenPoolState` L6662 为 `{ buyPrice: bpu, buyTime }`；T5 期望 `yAdjust: idx * 18`，实际 `experiment_signals.js` 为 `idx * 15`；行为用例其余通过） | §9.1/§8.1；不阻塞语义验收，由 QA 更新源码锁 |
 
-> 基线红汇总（非本 spec 新回归）：`_test_entry_premise`（I1 注册表快照陈旧）、`_test_gmgn_prebuy`（E9 模板版本号陈旧）、`_test_token_pool_buytime`（2 条源码锁陈旧）。M2 spec 已登记同类陈旧红（keyset_paging / token_filter / entry_premise I1）。
+> 表内基线红汇总：`_test_entry_premise`（I1 注册表快照陈旧）、`_test_gmgn_prebuy`（E9 模板版本锁陈旧）、`_test_token_pool_buytime`（T3/T5 源码锁陈旧）。均非 M5 实现回归；M2 spec 已登记同类陈旧红（keyset_paging / token_filter / entry_premise I1）。
+
+### 14.2 表外已知红（与 M5 直接相关；处理决定）
+
+| 测试 | 结果 | 失败摘要 | 处理决定 |
+|---|---|---|---|
+| `_test_manual_trade_queue` | **rc=1** | 第 6 段 signal 终态 `executed/success` 失败 + `TypeError: row.result.tradeId`；stub `_factorAggregator` 缺 `markBoughtByPointType`（引擎 L5407 调用） | **测试债务（stub 陈旧）**：M5-T9 修测试桩补 `markBoughtByPointType` 等当前调用面；引擎行为按 §8.4 实现，不降级 |
+| `_test_graduated_pcs_routing` | **rc=1** | 崩在引擎 L5513 `(this._tokenPool.getToken(...) || {}).platform`，stub 缺 `_tokenPool` | **测试债务（stub 陈旧）**：M5-T9 补 `_tokenPool` stub；引擎行为按 §7.3 PCS 路由实现 |
+| `_test_live_buy_amount_denomination` | **rc=1** | 15 通过 / 1 失败：T4b 重读 warn 断言（文案期望与实际 `150ms 间隔重读` 差异） | **测试债务（warn 文案断言）**：M5-T9 更新断言；引擎读零重试行为按 §7.3 实现 |
+| `_test_trader_trades` | **rc=1** | 22 通过 / 21 失败（web 交易记录相邻面，非 M5 引擎范围） | 不纳入 M5 验收；登记为 web 面既有红，由后续 web/数据层切片处理 |
+
+> 处理原则：**引擎行为以 spec 为准**；测试桩/源码锁陈旧由 M5-T9 修 stub/断言，不允许据此弱化实现或绕过验收。`_test_manual_trade_queue`/`_test_graduated_pcs_routing` 修绿后加入 §16 回归门。
+
+### 14.3 表外相关绿测试（应列入 M5 锚点）
+
+`_test_sell_block_cooldown`（61/0）、`_test_live_hardening`（31/0）、`_test_live_dust_close`（27/0）、`_test_graduation_sell_and_anchor`（47/0）、`_test_async_signal_insert`（17）、`_test_buy_circuit_breaker`（24/0）、`_test_live_restore_point_type`（5/0）、`_test_live_record_trade_clamp`（17/0）、`_test_live_trade_row_lost`（6/0）、`_test_observation_signals`（44/0）、`_test_account_recheck_engine`（18/0）、`_test_gmgn_entry_check`（43/0）、`_test_live_dual_platform`（40/0）、`_test_live_executor_loading`（26/0）、`_test_pancake_v2_sell_quote_units`（8/0）、`_test_flap_tax_guard`（20/0）、`_test_external_market_watcher`（8/0）。
 
 ---
 
-## 15. Rust 结构与切片建议（`richer-engine`）
+## 15. Rust 结构与切片（`richer-engine`；B9 对齐 M2 §9.1）
 
-### 15.1 建议 crate / 模块拆分
+### 15.1 模块树（路径冻结对齐 M2；单一归属）
 
 ```
 rust/crates/richer-engine/src/
   lib.rs
-  config.rs            // WsEngineConfig / ApplyWsConfig（§1.3 全默认表）；ExperimentConfig 解析；Gate 0 校验器
-  strategy_pack.rs     // resolve_strategy_pack（§3.2 顺序/审计/停用腿/premise/去抖防线）+ StrategyPackRepo trait（与 richer-backtest 共用）
+  traits.rs                    // §11.1 全部外部注入 trait（Clock/ID/Rng/TimerScheduler/DB repos/FA+事件源/GateServices/Collector/SenderResolver/EventWriter/EnvConfig/BaseConfig/RosterLoader/Trader/ChainRpc/PriceOracle/WalletDecryptor/ExternalMarket/Logger/AlertSink/EventSink/LatencyTracer/LockManager/FileSystem/ProcessProbe）
+  factor_adapter.rs            // **唯一** FA FactorMap→策略 FactorResults 适配（§10.1；每帧一次；含 null/undefined/NaN/键序/ConversionCounter）
+  config.rs                    // WsEngineConfig/ApplyWsConfig（§1.3 全默认表）；实验 config 解析；Gate 0 校验（调用 M3 gate0 helper，§3.6）
+  abstract/
+    mod.rs
+    strategy_pack.rs           // resolve_strategy_pack（§3.2 顺序/审计/停用腿/premise/去抖防线）+ StrategyPackRepo trait（与 M2 共用，冻结签名）
+    gate_orchestrator.rs       // GL2 _gate_layer_evaluate 编排（统一 v2；旧 Jev 代路径不迁）、FP retry 重评调度、premise confirm-gate 调用
+    premise.rs                 // 买入前提确认引擎编排（依赖 richer-strategy::entry_premise；arm/observe/confirmGate/scan/due/undo/yields/unanchor）
+    hard_exit.rs               // 硬出口策略/判定（firstBlock/noBuy/slam/postFillWash/postFillRtWave/stopLoss/burstCooldown/cheatExit/graduation/externalTrailing/premiseFail）
+    sell_gate_wrapper.rs       // _factor_sell_filter_evaluate 包装层（依赖 richer-analysis::sell_gate_layer/factor_sell_filter）+ _sell_debounce_type_key
+    status.rs                  // 信号状态/metadata/实验状态写接口（engine 侧实现，回测可覆写）
+    lifecycle.rs               // [M5 扩展] 构造/initialize/start/stop/intervals/getMetrics/snapshot/stats（M2 不落；M5-T1/T2）
+    signals.rs                 // [M5 扩展] §5 process_signal 公共语义/异步 insert/元数据串行链/终态链/缓存/通知过滤
+    buy_path.rs                // [M5 扩展] _onFactorsUpdated 买分支/去抖 driver/_run_buy_evaluation/_evaluate_buy_path 全序 + T110/触发消耗
+    fp_retry.rs                // [M5 扩展] FpRetryTracker 引擎胶水（依赖 M1 core）
+    sell_path.rs               // [M5 扩展] _evaluate_sell_path/_reconfirm_and_sell/_emit_sell_signal/exitKind/cumLoss/lock/round/卡 sizing
+    scans.rs                   // [M5 扩展] interval 驱动：stalled/burst/premise/stopLoss/holdings/liveSync/prune/marketRegime/wssDown/evict
+    recover.rs                 // [M5 扩展] _load_holdings/_load_holdings_live/_restore_held_token_pool_state
+    manual.rs                  // [M5 扩展] §8.4 manual_trade_requests
+    external.rs                // [M5 扩展] §6.8 externalMarket watcher 接线/arm/retry/onPrice/trigger
+    live.rs                    // [M5 扩展] §7.3 initialize_live_trader/execute_buy_live/execute_sell_live/close_dust/pcs/graduated_info
+    virtual.rs                 // [M5 扩展] §7.2 execute_buy/execute_sell/execute_trade/PM 接线
+    intervals.rs               // [M5 扩展] 主循环 interval 注册/清理（TimerScheduler）
+    latency.rs                 // [M5 扩展] 观测（§9.6；可迁移最小 LatencyTrace）
   engine/
     mod.rs
-    abstract_engine.rs // 状态字段/初始化/生命周期/getMetrics/snapshot/stats/status
-    signals.rs         // process_signal 公共语义、异步 insert 队列、元数据串行链、status 终态、缓存、通知过滤
-    buy.rs             // _onFactorsUpdated 买分支、debounce driver、_runBuyEvaluation、_evaluate_buy_path 全序
-    gate_orchestrator.rs // _gate_layer_evaluate（GL2 编排）、FP retry 重评编排、premise confirm-gate 调用
-    fp_retry.rs        // FpRetryTracker 引擎胶水（依赖 richer-core::fp_retry_tracker）
-    premise.rs         // premise 引擎胶水（依赖 richer-strategy::entry_premise + FA premise state）
-    sell.rs            // _evaluate_sell_path/_reconfirm/_emit_sell_signal/classifyExitKind 消费(cumLoss/lock/round)
-    sell_filter.rs     // _init_factor_sell_filter/_factor_sell_filter_evaluate/_persist_blocked/_sell_debounce_type_key（依赖 richer-analysis）
-    hard_exits.rs      // firstBlock/noBuy/slam/postFillWash/postFillRtWave/stopLoss/burstCooldown/cheatExit/graduation/externalTrailing strategy & hit 判定
-    scans.rs           // interval 驱动：stalled/burst/premise/stopLoss/holdings/liveSync/prune/marketRegime/wssDown/evict
-    recover.rs         // _load_holdings/_load_holdings_live/_restore_held_token_pool_state
-    manual.rs          // manual_trade_requests 消费/锁刷新/手工买/卖
-    external.rs        // externalMarket watcher 接线/arm/disarm/retry/onPrice/trigger
-    live.rs            // initialize_live_trader/execute_buy_live/execute_sell_live/close_dust/pcs/graduated_info
-    virtual.rs         // execute_buy/execute_sell/execute_trade/PM 调用与记账
-    intervals.rs       // 主循环 interval 注册/清理（TimerScheduler 驱动）
-    latency.rs         // 观测（可选精确迁移或仅保留日志）
-  pool.rs              // TokenPool
-  portfolio/
-    mod.rs
-    manager.rs         // PortfolioManager
-    calculator.rs      // PortfolioCalculator
-    tracker.rs         // PortfolioTracker
-    interface.rs       // IPortfolio 契约
+    fourmeme.rs                // FourMemeWssTradingEngine 专属接线/覆盖（collector/live trader/恢复/回调）
+    flap.rs                    // FlapWssTradingEngine 专属（flapWs 段/FlapPortalTrader/quote 恢复）
+    // GangWssTradingEngine 不迁（§0.3）；仅保留边界错误类型/校验
+  ledger/
+    mod.rs                     // PortfolioManager（单交易/批量、fee 0.005、averagePrice、getTokenBlockchain 恒 'bnb'）
+    calculator.rs              // PortfolioCalculator
+    tracker.rs                 // PortfolioTracker
+    interface.rs               // IPortfolio 契约
+  token_pool.rs                // TokenPool（§9.1；key ${token}-${chain||'bsc'} 原样，config.stagnationCheck）
   entities/
     mod.rs
-    experiment.rs      // Experiment
-    trade.rs           // Trade
-    trade_signal.rs    // TradeSignal
-    round_summary.rs   // RoundSummary（默认 parity 或实现见 OQ-M5-7）
-  lock.rs              // experiment-instance-lock
-  tx_seen.rs           // TxSeenSignal
-  traits.rs            // Clock/IdGen/Rng/TimerScheduler/Repository/FactorAggregator/StrategyEngine/GateServices/Collector/Trader/ExternalMarket/Logger/AlertSink/EventSink
+    experiment.rs              // Experiment
+    trade.rs                   // Trade（truthy 0→null）
+    trade_signal.rs            // TradeSignal
+    round_summary.rs           // RoundSummary（parity 无统计字段；OQ-M5-7 已闭合）
+  lock.rs                      // experiment-instance-lock
+  tx_seen.rs                   // TxSeenSignal（notify/waitFor/pendingCount）
 ```
 
-- **与 `richer-backtest` 共享**：建议把 `strategy_pack`、`buy/sell path` 纯决策辅助（gate orchestrator、fpRetry、premise、hard_exits 判定、sell_filter 包装、ledger 记账类型）放在 `richer-engine` 的可选 feature 或独立共享子 crate；M2 先实现共享模块（M2 §1.2/§12.1 C16）；M5 直接复用同一 API，禁止双份漂移。Backtest 特有：`BacktestTickCache`/`BacktestWriteBuffer`/`ExperimentStatsService`/block-clock/replay-yield/dustTickGate/tickBuildSkip/stripSenderAddress/writeNormalSignals/signalGateReal。
-- **依赖方向**：`richer-engine` → `richer-core`（时钟/Decimal/jsnum/platforms/状态机）、`richer-strategy`（策略引擎/entry-premise）、`richer-fa`（FA 因子）、`richer-analysis`（gate-layer/point-type/sell-gate/TPA/FP/cheat/BP 服务契约）、`richer-collector`（collector/external watcher 接口）、`richer-engine::trader`（trader 实现，若独立 crate）。不得反向依赖；`richer-backtest` 可依赖 `richer-engine` 共享模块（或反向由共享 crate 提供）。
-- **类型约束**：
-  - 金额/数量/价格全部 Decimal（`richer-core::decimal`），禁用 f64 做金额/持仓/候选比较（除已明确的比值/阈值浮点公式由 M1/M3 定）；`tokenAmount` 转换处（如虚拟 `Decimal(amountInBNB).div(price).toNumber()` 传给 `executeTrade` → Rust 可直接 Decimal 传递，但需按 JS 的 Number 往返对拍：JS `_executeBuy` 中 `tokenAmount` 经 `toNumber()`，`Abstract.executeTrade` 又 `parseFloat(tradeRequest.amount)` 再字符串化 → **存在 double 舍入**；M2 §5.1 已记录 E5d 修 virtual sell 不经 Number；Rust 必须按 fixture 决定是否保留该舍入（默认 parity，见 OQ-M5-9））。
-  - 地址/键序：PM positions 用保序 IndexMap（lowercase key）；TokenPool 用保序 Map（`${token}-${chain||'bsc'}` 原样 key）；`_getAllHoldings` 保持插入序；`_tokenCards`/`_roundLedger`/`_cumLossTotals` 等 key 用原始入参地址（与 JS 一致）。
-  - 状态机字段按 §1.2/§2.3 全量显式（允许 Rust 用 `Option`/`HashMap`/`IndexMap`），但删除/清零时机按 §2.4 stop。
-  - 错误类型：启动 fail-fast 为显式 `EngineError`/`ConfigError`；运行时服务异常按各 fail-open/closed 方向；**不得用 `hasattr` 式可选兼容**。
-  - 事件/定时器：`TimerScheduler` 抽象保证 real driver 可替换（测试用 ManualScheduler）；interval 的 `_loopCount++` 语义（每 snapshot tick 增一）保留。
-  - 异步队列：`signal_meta_chain: HashMap<SignalId, JoinHandle/Pin<Box<Future>>>`（或 actor）保证 per-signal 串行；`signal_insert_waits` 同；`token_status_chains` per-token 串行；`inflight_eval` 防重入（fpRetry）。
-  - 与 JS 输出精确对齐：metadata 对象键序在 JS `JSON.stringify` 中可见（尤其 `gateLayer` 五段键序、`factorCheck.gates` 行序、`tradeResult` 键序、signal INSERT metadata 键序）；Rust 使用 OrderedMap/结构体序列化顺序对拍（M2/M3 已要求）。
-  - 日志：中文文案与分类 tag（`BuyEval`/`SellEval`/`SignalGate`/`CheatGate`/`StopLoss`/`FirstBlockExit`/`NoBuyExit`/`SlamNoCoverExit`/`PostFillWashExit`/`PostFillRtWaveExit`/`BurstCooldown`/`Graduation`/`EntryPremise`/`FpRetry`/`ManualTrade`/`ExternalMarket`/`LiveAlert`/`WssDownGuard`/`Stats`/`Prune`/`Portfolio`/`MarketRegime`/`LatencyTrace`/`NewToken`…）建议保留（QA 靠日志判据）；格式中的数字/emoji 属于观察面，可在 fixture 声明可忽略。
+- **不可协商的路径/归属**：
+  1. `richer-engine::abstract::{strategy_pack, gate_orchestrator, premise, hard_exit, sell_gate_wrapper, status}` = M2 §9.1 冻结路径；M5 扩展模块一律置于 `richer-engine::abstract::*` 或 `engine::*`，不得改既有六路径。
+  2. `richer-engine::factor_adapter` = **唯一实现**；M2/M5 均只调用，不得在 `richer-backtest` 或其它 crate 另建 ad 适配器。
+  3. `richer-engine::ledger` / `richer-engine::token_pool` / `richer-engine::entities` = 单一归属 `richer-engine`；`richer-backtest` 只依赖复用，不得复制。
+  4. **依赖方向单向**：`richer-backtest → richer-engine → {richer-core, richer-strategy, richer-fa, richer-analysis, richer-collector}`；`richer-engine` 禁止依赖 `richer-backtest`（删除旧稿「或反向」）。trader 若独立 crate：`richer-engine → richer-trader`（or `engine.traders` crate），不得反向依赖引擎内部类型。
+  5. `entry-premise` owner = `richer-strategy`（M1 core Q2/M5；M2 §9.1 如仍写 `richer-analysis` 为 M2 既有待同步项，见 §3.7 S6）。
+- **共享落地顺序与职责（冻结防双实现）**：
+  - **M2 先行落共享纯模块**（M2-T1/T3/T5/T6/T7 已规划）：`abstract::strategy_pack`、`abstract::gate_orchestrator`（无 Jev 子集）、`abstract::premise`、`abstract::hard_exit`、`abstract::sell_gate_wrapper`、`abstract::status`、`ledger`、`token_pool`、`entities`。这些模块须在 M2-T3/T7 结束时**接口冻结**（函数签名 + 类型 + 错误语义 + fixture 路径）。
+  - **M5-T1 只填缺口**：不重申 TokenPool/PM/entities 所有权、不复制上述共享模块；仅补 `factor_adapter`（唯一实现）、`traits`、`lock`、`tx_seen`、`latency`、`abstract::lifecycle` 等 M5 专属缺口，并验证 M2 共享模块与 M5 需求集合的差集（缺口补在 `richer-engine` 内并立即通知 M2 对拍）。
+  - **`richer-backtest` 依赖的 `gate_orchestrator`/`premise`/`hard_exit` 最小 trait 边界**：`GateServices`（fp/af/cheat/bp/tpa/plan/prepare 调用面，§11.1）、`FatMapProvider`/`FactorEventSource`、`PremiseState`（FA arm/observe/clear 接口）、`HardExitView`（firstBlock/noBuy/slam/postFill/burst/graduation/premise 读取接口）、`SignalStatusSink`（insert/metadata/status 可覆写）；M2 只实现/注入这些 trait 的对应 fake，不修改共享逻辑。接口冻结时点：M2-T3/M5-T3 开工前签收。
+  - **接口冻结表**：
 
-### 15.2 切片建议（M5-T1..T9）
+| module path | owner crate::module | 首批落地切片 | 消费方 | 冻结接口/类型 | 必配 fixture |
+|---|---|---|---|---|---|
+| `richer-engine::factor_adapter` | `richer-engine::factor_adapter` | **M5-T1**（唯一；M2 若先行则同文件落并冻结，M5 不复制） | M2-T3/T5, M5-T3/T4/T5 | `FaFactorMap→FactorResults`（`adapter_for_frame`/`ConversionCounter`） | `fa_factor_adapter.json` |
+| `richer-engine::abstract::strategy_pack` | `richer-engine::abstract::strategy_pack` | M2-T3（M5-T1 验收） | M2/M5 | `resolve_strategy_pack(repo, cfg, modules, point_types)` 等 | `eng-gate0-*`、`eng-buy-*` |
+| `richer-engine::abstract::gate_orchestrator` | `richer-engine::abstract::gate_orchestrator` | M2-T3/T5（M5-T1 验收） | M2/M5 | 统一 v2 门层编排 + FP retry 调度签名 | `eng-buy-*`、`eng-pt-*`、`eng-arm-*` |
+| `richer-engine::abstract::premise` | `richer-engine::abstract::premise` | M2-T3/T5（M5-T1 验收） | M2/M5 | arm/observe/confirm_gate/overdue/undo/yields | `eng-buy-*`（premise）、`eng-hardexit-*` |
+| `richer-engine::abstract::hard_exit` | `richer-engine::abstract::hard_exit` | M2-T6（M5-T1 验收） | M2/M5 | hard exit 判定/策略构造（无 Jev 子集+扩展） | `eng-hardexit-*` |
+| `richer-engine::abstract::sell_gate_wrapper` | `richer-engine::abstract::sell_gate_wrapper` | M2-T6（M5-T1 验收） | M2/M5 | 包装层函数/门层调用返回形状 | `eng-sell-*` |
+| `richer-engine::abstract::status` | `richer-engine::abstract::status` | M2-T3/T7（M5-T1 验收） | M2/M5 | SignalStatusSink/update status/metadata | `eng-signal-*` |
+| `richer-engine::ledger` | `richer-engine::ledger` | M2-T7（M5-T6 补缺口） | M2/M5 | PortfolioManager/Calculator/Tracker/IPortfolio | `eng-pool-pm-*` |
+| `richer-engine::token_pool` | `richer-engine::token_pool` | M2-T7（M5-T1 补缺口） | M2/M5 | TokenPool API/字段/清理 | `eng-pool-pm-*` |
+| `richer-engine::entities` | `richer-engine::entities` | M2-T7（M5-T1 补缺口） | M2/M5 | Trade/TradeSignal/Experiment/RoundSummary | `eng-pool-pm-*`、`eng-quirk-*` |
+| `richer-engine::abstract::lifecycle` 等 M5 扩展 | `richer-engine::abstract::*` / `engine::*` | M5-T1/T2..T8 | M5 | M5 定义并冻结（不反向影响 M2 共享签名） | 按 §13.3.4 |
 
-| 切片 | 内容 | 依赖 | 验收/测试焦点 |
+- **类型约束**：金额/数量/价格全 Decimal（`richer-core::decimal`），禁 f64 做金额/持仓/候选比较（除 M1/M3 已定比值/阈值公式）；虚拟 `_executeBuy` 的 Number 往返（`Decimal(...).toNumber()`→`parseFloat`）按 fixture 决定（默认 parity，OQ-M5-9）；地址/key 规则按 §7.1/§9.1（PM positions lowercase IndexMap；TokenPool 原样 key；`_tokenCards`/`_roundLedger`/`_cumLossTotals` 用原入参）；状态机字段按 §1.2/§2.3 全量显式，Rust 可用 Option/IndexMap/HashMap，但 stop 删清零时机按 §2.4；错误启动 fail-fast 显式 `EngineError/ConfigError`（复用 M3 `BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY` 常量/helper 的语义），运行期按各 fail-open/closed；禁用 `hasattr` 式兼容；TimerScheduler 保证 ManualScheduler 替换；interval `_loopCount++` 保留；异步：per-signal `signal_meta_chain`、`signal_insert_waits`、`token_status_chains`、`inflight_eval`；metadata 键序用 OrderedMap/结构体字段序对拍（M2/M3 同）；日志文案/tag 建议保留（fixture 声明 observation_exclude）。
+
+### 15.2 切片（M5-T1..T9 与 M2-T1..T9 对齐）
+
+| 切片 | 内容（与 M2 共享边界） | 依赖 | 验收/测试焦点 |
 |---|---|---|---|
-| **M5-T1** 配置/策略包/实体/账本纯核 | `config.rs`、`strategy_pack.rs`（+ fail-fast 判定器）、`TokenPool`、`PortfolioManager`(+Calc/Tracker)、`entities`、`lock.rs`（可 CLI 共用） | richer-core/strategy/analysis 常量；与 M2 共享 | 全部纯单测（§13.1 21-23）；配置表/策略包/Gate0 fixtures；`token_pool`/`portfolio`/`entities_rows`/lock |
-| **M5-T2** 信号写层与生命周期 | `engine/signals.rs`、abstract 生命周期/`getMetrics`/snapshot/stats/status；`ExperimentRepo` 等仓储接口 | T1 | signal_write_queue/metadata_cache 语义；stop 顺序/状态文案；scope |
-| **M5-T3** 买路径编排 | `buy.rs` + `gate_orchestrator.rs` + `fp_retry.rs` + `premise.rs`；TickDebouncer real driver；统一门层接线；normal 丢弃/T110/分类/五段落痕 | T2 + M1/M3 接口（stub→真） | 买路径 fixture（统一门层 29 policy 编排 + FP retry + premise + T110）；`buy_path.json`；零旧链/零停用服务调用 |
-| **M5-T4** 卖路径编排 | `sell.rs` + `sell_filter.rs`；SellConfirmDebouncer real driver；`_emit_sell_signal`；卡账本/轮账本/`cumLoss`/lock/exitKind/blocked 行 | T2 + M1/M3 | `sell_path.json`；`_test_sell_gate_layer`/`_test_sell_debounce_mechanisms` 语义；blocked 行；卡 sizing |
-| **M5-T5** 硬出口/扫描/毕业/外盘 | `hard_exits.rs`、`scans.rs`、`external.rs`；premise scan/burst/stall/holdings/liveSync/prune/marketRegime/wssDown；graduation 三挂点 | T3/T4 + M1 FA/M4 watcher | `hard_exits.json`、`external_market.json`、`wss_guard.json`；`_test_first_block_exit`/`_test_mm_no_buy_exit`/`_test_early_slam_exit`/`_test_post_fill_*`/`_test_burst*` |
-| **M5-T6** 虚拟执行 + 恢复 | `virtual.rs`（`execute_buy`/`execute_sell`/`execute_trade`/PM 接线/`executeTrade` 行） + `recover.rs`（`_loadHoldings`/`_restoreHeldTokenPoolState`）+ `_createPortfolioSnapshot` | T1/T2/T4 | `portfolio_manager.json`、`recovery_virtual.json`；`_test_holdings_replay_precision`、`_test_token_pool_buytime` 行为 |
-| **M5-T7** live 执行/手工/锁 | `live.rs`（init trader/wallet/PCS/execute buy/sell/dust/`_liveRecordTrade`/sync/graduatedInfo/熔断/冷却/预取/nonce/WSS receipt hook）；`manual.rs`；`TxSeenSignal` | T1/T2/T4/T6 + traders crate 接口 | `live_exec_script.json`、`manual_trades.json`、`recovery_live.json`；`_test_fast_nonce_manager`/`_test_gas_dynamic`/`_test_exec_parallel_rpc`/`_test_tx_seen_receipt`/`_test_sell_settle_predicate`（若 traders 在独立 crate，引擎侧只测调用契约/接线） |
-| **M5-T8** 采集接线/Gate 0/停用边界 | `_createCollectors` 接线、collector 回调、TPA hooks、external watcher 钩子、stop 顺序、Gate 0 启动判定/零调用断言、latency（可选） | T1-T7 + M4 collector 接口 | 零调用 spy 矩阵；stop 顺序单测（eventWriter→senderResolver→collectors）；collector hooks；Gate 0 fixtures |
-| **M5-T9** 端到端对拍与全量覆盖 | fake 外部输入（tick/collector event/DB rows/trader script）驱动的 virtual/live 集成 fixture；与 M2 共享逻辑对照（同一假输入下 buy/sell 路径决策等价）；全量 pt/spt/arm/key coverage 差集门 | 全部 + M1/M2/M3 真实现（非 stub 最终 Gate） | `buy_path/sell_path/hard_exits` 集成；coverage 29/7/119/490 差集=0；fresh-run 日志完整（若引擎脚手架） |
+| **M5-T1** 共享缺口/适配/不变量 | `factor_adapter`（唯一实现）、`traits.rs`、`lock.rs`、`tx_seen.rs`、`latency.rs`、`abstract::lifecycle` 基础、验证 M2 共享 `ledger/token_pool/entities/strategy_pack` 缺口并补（不复制/不双实现）；M3 gate0 helper 接入 | richer-core/strategy/analysis；**复用 M2-T1/T3/T5/T6/T7 已落模块** | `fa_factor_adapter.json`、`eng-quirk-*`、`eng-pool-pm-*`、lock/tx_seen；ConversionCounter 每帧恰一次 |
+| **M5-T2** 配置/策略包/Gate0/生命周期 | `config.rs`、`abstract::strategy_pack` 消费、Gate 0 U1/U2/U3+E1–E11 判定器、`initialize/start/stop`、intervals、getMetrics/snapshot/stats、collector/watcher 接线（仅接线与生命周期；M4 接口） | T1 + M4 | §3.6 E1–E11 正反例、错误聚合顺序/文案、零调用 spy、stop 顺序、start 立即返回（B4）、config merge |
+| **M5-T3** 信号写层与买路径 | `abstract::signals`、`abstract::buy_path`、`abstract::fp_retry`、T110、触发消耗/冷却、TickDebouncer driver、统一门层接线、normal 丢弃、五段落痕、写失败语义 | T2 + M1/M3 真/桩 | §13.3.4 `eng-buy-*`、`eng-signal-*`；`_test_signal_gate_engine` 语义；T3 验收含 29 policy 编排 |
+| **M5-T4** 卖路径/过滤门/确认窗 | `abstract::sell_path`、`sell_gate_wrapper` 消费、SellConfirmDebouncer driver、`_emit_sell_signal`、卡 sizing/轮账本/cumLoss/lock/exitKind/blocked 行 | T2 + M1/M3 | `eng-sell-*`、`_test_sell_gate_layer`/`_test_sell_debounce_mechanisms` 语义 |
+| **M5-T5** 硬出口/扫描/毕业/外盘 | `abstract::hard_exit` 运行时扩展、`scans.rs`、`external.rs`、premise scan/burst/stall/holdings/liveSync/prune/marketRegime/wssDown、graduation 三挂点 | T3/T4 + M1 FA/M4 watcher | `eng-hardexit-*`、`eng-external-*`、`_test_first_block_exit`/`_test_burst*`/`_test_mm_no_buy_exit`/`_test_early_slam_exit`/`_test_post_fill_*` |
+| **M5-T6** 虚拟执行 + 恢复 | `abstract::virtual`（execute_buy/sell/trade/PM 接线/executeTrade 行）、`recover.rs`（`_loadHoldings`/`_restoreHeldTokenPoolState`）、snapshot | T1/T2/T4；复用 M2-T7 ledger/entities | `eng-pool-pm-*`、`eng-recover-*`；`_test_holdings_replay_precision`、`_test_token_pool_buytime` 行为 |
+| **M5-T7** live 执行/手工/锁 | `abstract::live`（init trader/wallet/PCS/execute buy/sell/dust/`_liveRecordTrade`/sync/graduatedInfo/熔断/冷却/预取/nonce/WSS receipt hook）、`manual.rs`、PCS 路由 | T1/T2/T4/T6 + traders crate 接口 | `eng-live-*`、`eng-manual-*`；`_test_fast_nonce_manager`/`_test_gas_dynamic`/`_test_exec_parallel_rpc`/`_test_tx_seen_receipt`/`_test_sell_settle_predicate`/`_test_manual_trade_queue`（修 stub 后） |
+| **M5-T8** Gate0 边界/停用服务/采集钩子 | 停用服务零调用矩阵、实验 own 键 fail-fast、corpusEnrich/material-id 规则、collector hooks/TPA ingest 计数、OPB 不迁边界、`Gang` 边界拒绝、`latency` 可选 | T1-T7 + M4 | 零调用 spy、E1–E11、B7 material-id fixture、stop 顺序、gate0 正反例 |
+| **M5-T9** 端到端对拍/覆盖/修测试债 | fixture schema/harness/比较器落地（§13.3）、virtual/live 集成、与 M2 共享逻辑同输入对拍、全量 pt/spt/arm/key coverage 差集门、修 §14.2 的 3 个测试债 | 全部 + M1/M2/M3 真实现（非 stub 最终 Gate） | `buy_path/sell_path/hard_exits` 集成；coverage 29/7/119/490 差集=0；表内 46 绿（修测试锁后）；表外 3 红转绿 |
 
-> 建议 Lead 确认共享模块接口冻结顺序（M2 与 M5 并行）：先冻结 `traits.rs`/`strategy_pack`/`ledger`/`gate orchestration` 签名，再 T3/T4 并行；T7 trader 依赖 `engine.traders` spec 冻结。
+> 接口冻结时点：M2-T3/T7 共享 `abstract/ledger/token_pool/entities` 签名冻结 → M5-T1 验收差集 → T3/T4 并行；T7 依赖 `engine.traders` spec 冻结（OQ-M5-11）。跨 spec 同步项见 §3.7 S1–S12。
 
 ---
 
@@ -1624,68 +1959,91 @@ rust/crates/richer-engine/src/
 
 ### 16.1 Rust 单测名建议
 
-- `engine_config_defaults_and_merge`（`_applyWsConfig` 全表/base+实验浅合并/collector 分段）
-- `engine_strategy_pack_resolve`（顺序/审计/停用腿/全停用 throw/旧腿 throw/stallClose/去抖/sellKind/模块 fail-fast）
-- `engine_gate0_failfast_and_zero_call`（E1-E9 正反例 + 停用服务零调用）
-- `engine_lifecycle_start_stop`（status/started_at/stopped_at/快照/停止顺序）
-- `engine_buy_path_decision_tree`（§5.2 全序、normal、T110、FP retry、premise、门层、元数据、写队列）
-- `engine_gate_layer_orchestrator`（29 policy × 响应矩阵、usage 裁剪、调用顺序/次数、五段+gateLayer、TPA 惰性、t189SbwBurst、faProjection）
-- `engine_fp_retry_glue`（登记/到期/skip/耗尽的 metadata 与续跑、inflight 防重入）
-- `engine_entry_premise_glue`（arm/observe/confirmGate/scan/due/undo/yields/unanchor）
-- `engine_sell_path_decision_tree`（过滤门/确认窗/byType/冷却/blocked 行/卡 sizing/exitKind/cumLoss/lock）
-- `engine_hard_exits_and_t412`（5 个开关项 + 毕业/burst/stopLoss/external/cheatExit 判定与发射形状）
-- `engine_scans_drivers`（stalled 预扫/水位、holdings 断流门、burst 评估、premise scan、prune/evict、wssDownGuard、marketRegime）
-- `engine_virtual_execution_and_pm`（buy/sell/executeTrade/PM fee/Decimal/roundLedger/cards/complete pair/误差钳制）
-- `engine_live_execution_contract`（trader 调用序列/options/余额/估算/失败熔断/冷却/externalDisposal/graduatedManual/dust/PCS 路由）——依赖 traders crate 可 mock
-- `engine_manual_trade_queue`（CAS/滞留清理/买卡与显式金额/卖卡/毕业 PCS/锁/互斥）
-- `engine_external_market_wiring`（arm/disarm/retry/onPrice/trigger/校验/失败保留）
-- `engine_recovery_virtual_and_live`（trades 重放/卡账本/精度钳制/链上对账/`_restoreHeldTokenPoolState`）
-- `engine_signal_write_queue_and_cache`（异步 insert/重试/丢弃/串行 metadata/终态/缓存/通知过滤）
-- `token_pool_contract`（add/buyTime/strategy executions/cooldown/completedPairs/removeLast/evict/cleanup/stats）
-- `portfolio_manager_contract`（create/setInitial/executeTrade/费/精度/事件/summary）
-- `entities_rows_and_round_summary`（toDatabaseFormat 键序/字段）
+- `engine_config_defaults_and_merge`（`_applyWsConfig` 全表/base+实验浅合并/collector 分段；B11 未知平台回落 fourmeme）
+- `engine_strategy_pack_resolve`（顺序/审计/停用腿/全停用 throw/旧腿 throw/stallClose/去抖/sellKind/模块 fail-fast；复用 M3 gate0 helper）
+- `engine_gate0_failfast_and_zero_call`（**U1/U2/U3 + E1–E11 正反例**；unified v2 字符串严格 `'v2'`；模块缺席/factorCheck 缺席；叙事三字段含 Prefetch；默认关服务实验 own 键；base preBuyCheck 不触发；corpusEnrich base true 不拦；错误聚合顺序/文案；停用服务零调用）
+- `engine_factor_adapter_single_and_frames`（`factor_adapter` 唯一实现；每帧恰一次 ConversionCounter；缺键/null/NaN/键序；M2 复用同函数）
+- `engine_material_id_and_save_token`（B7：`saveToken` 自动提取 `narrative_material_id`、URL 分类优先级/黑名单、23505 容忍返回 true、`_handleNewToken` 不因 false 提前返回）
+- `engine_lifecycle_start_stop`（status/started_at/stopped_at/快照/停止顺序；`_runMainLoop` 注册后立即 resolve 不挂起，B4）
+- `engine_buy_path_decision_tree`（§5.2 全序、normal 丢弃 blocked metadata 不调终态、T110、FP retry、premise、门层、元数据、写队列）
+- `engine_gate_layer_orchestrator`（29 policy × 响应矩阵、usage 裁剪、调用顺序/次数、五段+gateLayer、TPA 惰性、t189SbwBurst、faProjection、续跑重评不覆写 pointType）
+- `engine_fp_retry_glue`（登记/到期/skip/翻真/耗尽的 metadata 与续跑、inflight 防重入、腿条件复评翻假不烧预算）
+- `engine_entry_premise_glue`（arm/observe/confirmGate/scan/due/undo/yields/unanchor；strict >；T354 confirmGate）
+- `engine_sell_path_decision_tree`（过滤门 7 门/blocked 行去重/确认窗 bypass+window+byType/冷却成交或被拦起算/卡 sizing/exitKind/cumLoss/lock）
+- `engine_hard_exits_and_t412`（firstBlock/noBuy/slam 10 项/postFillWash 13 类型/postFillRtWave/stopLoss price+time/毕业/burst/cheatExit/externalTrailing/premiseFail；T412 开关项）
+- `engine_scans_drivers`（stalled 预扫/水位、holdings 断流门、burst 评估、premise scan、prune/evict、wssDownGuard、marketRegime、manual interval）
+- `engine_virtual_execution_and_pm`（buy/sell/executeTrade/PM fee 0.005/Decimal/roundLedger/cards/complete pair/误差钳制 1e-9/PM `getTokenBlockchain` 'bnb'）
+- `engine_live_execution_contract`（trader 调用序列/options/余额预取/估算/失败熔断/冷却/externalDisposal/graduatedManual/dust/PCS 路由/`reserveNative` 三级判定 N1/高税拒买/快 `TxSeenSignal.waitFor`）
+- `engine_manual_trade_queue`（CAS/滞留清理/买卡与显式金额/卖卡/毕业 PCS override/锁/互斥）
+- `engine_external_market_wiring`（arm/disarm/retry/onPrice/trigger/校验/失败保留/Decimal 25% 恰线）
+- `engine_recovery_virtual_and_live`（trades 重放 fee 0.001/卡账本/精度钳制/链上对账/`_restoreHeldTokenPoolState` platform null 不冒充/live 持仓）
+- `engine_signal_write_queue_and_cache`（异步 insert 150ms 重试/丢弃/串行 metadata/终态链/缓存 FIFO 1024/通知过滤/§5.7 失败语义表）
+- `token_pool_contract`（add/buyTime/strategy executions/cooldown/completedPairs/removeLast/evict/cleanup/stats；`config.stagnationCheck` key）
+- `portfolio_manager_contract`（create/setInitial/executeTrade/费/精度/事件/summary；无 `averagePurchasePrice`；`getTokenBlockchain` 'bnb'）
+- `entities_rows_and_round_summary`（toDatabaseFormat 键序/字段；Trade truthy 0→null；RoundSummary 无统计属性）
 - `experiment_instance_lock_contract`
 - `engine_full_pointtype_selltype_arm_coverage`（§13.4 差集=0）
-- `engine_virtual_backtest_shared_path_parity`（若 M2 已落：同假输入下共享纯逻辑等价）
+- `engine_virtual_backtest_shared_path_parity`（M2 已落后：同假输入下共享纯逻辑等价；factor_adapter 同输出）
 
-### 16.2 Fixture id 前缀与覆盖
+### 16.2 Fixture id 前缀与覆盖（B10 可执行方案见 §13.3）
 
-- id 前缀建议：`eng-<area>-<case>`；覆盖清单 `coverage`（对齐 M2 §7.3）：`pointTypes[29]`、`sellPointTypes[7]`、`gateArms[119]`、`factorKeys[490]`；每个 inactive 类型/臂/卖点类型至少 1 fixture；差集必须=0（CI 机检 `pointtype-arm-matrix.json` + M1/M3 注册表导出）。
-- 必须含负例：非法配置 throw 文案（§3.2/§13.3）、Gate 0 反例、精度钳制边界（1e-9/大于）、冷却/确认窗边界（恰线/严格大于）、T110 恰线、normal 丢弃、PM insufficient、客户端/服务 fail-open/closed 方向。
-- 必须声明**观察字段**（不进 exact）：日志文本、latencyTrace、真实墙钟字段（若测试用固定 Clock 则进 exact）、内部循环计数（除非 fixture 记录）。
+- 前缀 `eng-<area>-<case>` 与 `fa_factor_adapter.json`；`rust/fixtures/engine/index.json` + `coverage.json`（schema 对齐 M2 §7.3）；覆盖 `pointTypes[29]`（含 inactive 原判据临时激活）、`sellPointTypes[7]`、`gateArms[119]`、`factorKeys[490]`；差集=0 由 `check-m5-coverage.cjs` / Rust 测试机检（`pointtype-arm-matrix.json` + M1/M3 注册表导出）。
+- 必须含 Gate 0 反例：模块缺席、factorCheck 缺席、非 `'v2'`、叙事三字段含 Prefetch、默认关服务实验 own 键 enabled:true、base preBuyCheck（不触发）、experiment ws 服务、corpusEnrich base true（不拦）、backtest.knownFactorShortCircuit（M5 忽略）、normal 差异、quirk 逐项、factor_adapter；每个反例 `expect.exit='startup_fail_fast'` + 错误常量/顺序/零调用。
+- 必须含负例：非法配置 throw 文案（§3.2）、精度钳制边界（1e-9 恰线/大于）、冷却/确认窗边界、T110 恰线、normal 丢弃、PM insufficient、fail-open/closed 方向、异步 K 并发完成序（`async_completion_order`）、Decimal 字符串 canonicalization、observation_exclude 声明（仅允许日志文案/latencyTrace/声明字段）。
+- 参数化验收：T3 买路径、T4 卖路径、T5 硬出口、T6 虚拟/恢复、T7 live/手工、T9 coverage 均须通过 harness 独立重放，不接受仅文件名或人工对拍（§13.3.5 命令）。
 
 ### 16.3 临时开启 inactive 类型/臂/服务对拍方式
 
-- 29 pointType：在实验 config `pointTypes.active` 写完整 29 键表，将目标 inactive 类型置 true（保持注册表原判据不变）；Rust 单测直接注入 `ActiveById`。
-- 7 sellPointType：`sellPointTypes.active` 全 true；`sellPointTypes.policy` 注入覆盖（含 `*` star）；停用某类型验证回落。
-- 119 门臂：通过对应类型 policy 的 `factorCheckArmActivate`（armed/additive `/` `factorCheckArms`/`factorCheckArmExempt` 等，M3 spec 矩阵）逐臂开启；或手构 fake policy 注入 `gate_layer` 单测（M3 fixtures 已提供全 119 臂参数化）。
-- 默认关服务：**不通过开启服务对拍**（不迁）；只验证默认/false 零行为零调用；显式 `enabled:true` 的 fail-fast 行为按 Lead 裁定（OQ-M5-1）。
+- 29 pointType：实验 config `pointTypes.active` 写完整 29 键表，将目标 inactive 类型置 true（保持注册表原判据不变）；Rust 单测直接注入 `ActiveById`（fixture `eng-pt-*`）。Gate 0 不因 `active:false` 跳过实现（红线）。
+- 7 sellPointType：`sellPointTypes.active` 全 true；`sellPointTypes.policy` 注入覆盖（含 `*` star）；停用类型验证回落；脏覆盖 throw（fixture `eng-spt-*`）。
+- 119 门臂：通过对应类型 policy 的 `factorCheckArmActivate`（armed/additive/factorCheckArms/factorCheckArmExempt 等，M3 矩阵）逐臂开启；或 fake policy 注入 `gate_layer` 单测（M3 fixtures 已提供全 119 臂参数化；M5 fixture 锁五段落痕/门行三元组/`pass===!blocked`）。统一门层要求三模块 `'v2'`；旧 Jev 代/混代包不迁（Gate0 拒启）。
+- 默认关服务：**不通过开启服务对拍**（不迁）；验证默认/false 零行为零调用；实验自有键显式 `enabled:true` → **启动 fail-fast**（E8/E7；零调用仍断言）。`corpusEnrich` base 默认 true 属活跃配置不拦（E10）；`preBuyCheck` base 根配置不触发（E5）。
 
 ---
 
-## 17. OPEN-QUESTIONS（交 Lead / 用户裁定；不得擅自改语义）
+## 17. OPEN-QUESTIONS（r2 状态表；Lead 裁定已闭合项标 CLOSED）
+
+### 17.1 CLOSED（Lead 已裁定，已落 r2 条款）
+
+| ID | 事项 | 裁定/落点 | 状态 |
+|---|---|---|---|
+| **OQ-M5-1** | 默认关服务（`gmgnPreBuy`/`gmgnEntryCheck`/`accountHealthCheck`/`observationSignals`/`onlineProfile`）显式 `enabled:true` 处置 | **缺段/false → 零行为零调用；实验自有键显式 `enabled:true` → 启动 fail-fast（E8；onlineProfile 走 E7 读 `experiment.config.onlineProfile`/实验 ws 段；`gmgnWalletStats` 同入 E8）**。不静默忽略、不静默旧链/跳过；见 §3.6/§3.7 S3/S12、§12 三列表 | **CLOSED（Lead B2）** |
+| **OQ-M5-2** | M5 legacy 字段/preBuy/GMGN/永久阻断 fail-fast 口径与 Backtest 对齐 | 已按 Lead B1/B2 落：E3（买/卖腿 legacy 非叙事字段 `preBuyCheckCondition`/`repeatBuyCheckCondition`/`gmgnCheckCondition`/`cheatCheckCondition`）、E4 叙事三字段（Call/Trigger/Prefetch）、E5 实验 own preBuyCheck、E6 permanentBlock、E7 OPB、E8 默认关服务、E9 常规、E10 corpusEnrich base、E11 backtest 开关忽略；M2 对齐项列 §3.7 S1–S12 | **CLOSED（Lead B2）** |
+| **OQ-M5-3** | `narrativePrefetchCondition` 是否纳入 fail-fast | **纳入 E4 三字段 fail-fast（buy/sell 腿：`narrativeCallCondition`/`narrativeTriggerCondition`/`narrativePrefetchCondition` 非空即拒）**；不再静默忽略 | **CLOSED（Lead B2）** |
+| **OQ-M5-4** | module-registry 模块键非 v2/缺席的精确错误码/文案/顺序 | **复用 M3 `richer_strategy::strategy::gate0` helper/常量/错误文案（`assert_gate0_jev_modules_allowed` / `collect_gate0_jev_module_violations` / `gate0_jev_module_error_message` / `BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY` / `GATE0_JEV_MODULES` / `JEV_V1_MODULE_EXCLUDED_BY_GATE0`）；谓词严格 `!== "v2"`；先于 `resolveModules`**；M5 追加 unified-v2 完整性 U1/U2/U3（§3.6.2）；不再新造错误码/helper | **CLOSED（Lead B1/B3）** |
+| **OQ-M5-5** | M5 `normal` 丢弃落行 vs M2 `writeNormalSignals=false` | **Lead 裁定闭合**：M5 照 JS 落 blocked metadata 行且不调 `_updateSignalStatus`；M2 保持默认不写行（差异登记 §3.7 S5）；两处 spec/fixture 分别锁定 | **CLOSED（Lead）** |
+| **OQ-M5-6** | FourMeme `metrics.*` 恒 0 quirk | **Lead quirk parity 闭合**：默认逐位复刻恒 0；不顺手修 | **CLOSED（Lead quirk parity）** |
+| **OQ-M5-7** | `RoundSummary` 无统计属性 / `eventRecording` 仅构造读取 | **Lead quirk parity 闭合**：默认 parity；若换实现须 divergence+fixture | **CLOSED（Lead quirk parity）** |
+| **OQ-M5-8** | `burstCooldownInfo` 不入 metadata / 日志文案 / 重放费 0.001 | **Lead quirk parity 闭合**：默认逐位复刻（§13.1 第24条确定验收）；不顺手修 | **CLOSED（Lead quirk parity）** |
+| **OQ-M5-13** | `saveToken` 幂等/23505 容忍/是否提取 `narrative_material_id` | **Lead B7 裁定选 (a)**：`saveToken` 自动调用 `extractNarrativeMaterialId` 并写 `narrative_material_id` 列；错误语义内部 catch 返回 bool；23505 容忍返回 true；`_handleNewToken` 不因 false 提前返回；完整规则/黑名单/优先级见 §8.5；`_enrichCorpus` 不迁（DIV-M5-CORPUS） | **CLOSED（Lead B7）** |
+
+### 17.2 OPEN（留待 Lead/实现冻结；不得擅自改语义）
 
 | ID | 事项 | 现状/建议 | 影响 |
 |---|---|---|---|
-| **OQ-M5-1** | M5 对默认关服务（`gmgnPreBuy`/`gmgnEntryCheck`/`accountHealthCheck`/`observationSignals`/`onlineProfile`）显式 `enabled:true` 的处置 | Gate 0 裁定不迁；JS 会真启用这些服务（行为差异）。Backtest §12.2 #8 对回测取「存在即忽略不拒启」（因回测源码零接线）；M5 实时/虚拟源码有接线，静默忽略=静默丢行为。**建议：缺段/false → 零行为；显式 `enabled:true` → 启动 fail-fast（错误码 `ENGINE_GATE0_UNSUPPORTED_DEPENDENCY`）**。需 Lead 确认；若要求「忽略」则需在 spec 登记差异。 | 配置校验/启动行为 |
-| **OQ-M5-2** | M5 legacy 字段/preBuy/GMGN/永久阻断的 fail-fast 口径是否与 Backtest §2.7 完全一致 | 建议全量对齐（E3-E6/E1/E2），因实时/虚拟 JS 仍真调这些服务，不拒启会静默丢行为。 | 启动行为/旧实验兼容 |
-| **OQ-M5-3** | `narrativePrefetchCondition` 是否纳入 fail-fast（同 Backtest OQ #1） | 建议作为第 7 个字段拒启（虽 Rust 不需要预触发，但静默忽略会改变叙事实验行为；叙事已裁不迁）。 | 启动行为 |
-| **OQ-M5-4** | `module-registry` 模块键「在场且 v1」在 M5 的精确错误码/文案与判定顺序 | 建议对齐 M2：先于 resolveModules、`ENGINE_GATE0_UNSUPPORTED_DEPENDENCY`/等价；但 M5 Gate 0 文档需确认统一码（跨 M2/M5 通用或分别前缀）。 | 错误契约/fixture |
-| **OQ-M5-5** | M5 `normal` 丢弃仍落 signal 行（blocked metadata，不调终态） vs M2 缺省 `writeNormalSignals=false` 不落行 | JS 现状如实；建议 M5 保留 JS 行为，M2 保留 M2 行为（引擎侧差异已登记）；若需统一（M5 也缺省不落或少写 metadata）须用户裁定并改对照。 | 信号行/统计口径 |
-| **OQ-M5-6** | `metrics.totalTrades/successfulTrades/failedTrades/totalSignals/executedSignals` 在 FourMeme 恒 0（从未自增） | JS quirk；M2 已锁对应 metrics 在回测自增。**建议默认 parity 复刻（恒 0）**，除非用户要求修复；修复将改变 `getStats().metrics`。 | 观测/监控 |
-| **OQ-M5-7** | `RoundSummary` 无 `totalSignals/buySignals/sellSignals/executedTrades` 属性（`getMetrics().summary` / stop 日志 undefined）；`eventRecording` 仅从构造入参读取（实验 config 的 `strategiesConfig.eventRecording` 实际不生效） | JS quirk；建议默认 parity；若 Rust 想实现真实指标/读取实验 config，需 divergence+fixture+用户确认。 | 观测/通知 |
-| **OQ-M5-8** | `burstCooldownInfo` 挂在 strategy 上但 `_emitSellSignal` 未写入 signal metadata（只入日志）；`_emitSellSignal` tick=null 日志固定带「（去抖确认后）」；`_loadHoldings` 重放 fee=0.001（live 0 / virtual 0.005） | 均为 JS 现状 quirk；建议默认 parity，不“顺手修”。是否修复请裁。 | 行 metadata/账本/日志 |
-| **OQ-M5-9** | 时钟/Decimal 注入与 Number 往返语义：virtual `_executeBuy` 的 `tokenAmount = Decimal(amountInBNB).div(price).toNumber()` → `executeTrade` 再 `parseFloat`；PM/引擎 `Date.now()` 全部替换为 Clock 后，哪些输出要求逐位（`created_at/executed_at/metadata.timestamp`）？Pm trade id 使用 `Math.random` 的确定性替代策略（IdGen） | 建议：所有业务时间用注入 Clock；`Date.now()` 逐点映射；`Math.random` 用 IdGen；Number 往返按 fixture 实测决定是否保留 double 舍入（E5d 已修 sell 方向不经 Number）。需 M2/M5 统一 Clock/Id 契约并在 divergence 登记（JS wall clock vs Rust Clock 测试态）。 | 对拍/确定性 |
-| **OQ-M5-10** | 地址大小写/键规范化：`TokenPool` 用原样 key（`${token}-${chain}`），PM positions 用 lowercase key，`_tokenCards`/`_roundLedger`/`_cumLossTotals`/`_tokenLocks` 用原始入参地址；Web/collector 地址大小写是否恒小写？ | 建议按 JS 原样（对拍 fixture 覆盖混大小写输入），或由 Lead 裁定统一小写（需 divergence）。 | 键查找/恢复/记账 |
-| **OQ-M5-11** | traders 实现 spec 归属与接口冻结（`engine.traders`）：`buyToken/sellToken` 返回字段、`preflightReject`/`externalDisposal`/`graduatedManual` 边界、`shareSignerFrom` 异步语义、`txSeenSignal` race 契约 | 本文按 JS 调用面列出；需与 `engine.traders` spec owner 冻结；若 trader 独立 crate，M5-T7 仅测调用契约。 | 切片依赖/接口 |
-| **OQ-M5-12** | `externalMarket` 的 `enabled` 默认值：`config/default.json` 中 `externalMarket.enabled:true`，但当前 all live 实验是否均已开？M4 watcher spec 归属、`externalMarket.enabled=false` 时引擎不初始化；确认 Rust 默认保持 true（仅 live、非 gang）。 | 建议按 base 默认 true（与 JS 一致）；`_externalMarketWatcher` 初始化失败仅告警不降级。 | 实盘行为/配置 |
-| **OQ-M5-13** | `_handleNewToken` 落库 `data_service.saveToken` 的幂等/23505 容忍与 `experiment_tokens` 现有行；重启后 `_seenTokens` 空导致重复 token_create 事件是否重存（JS dataService 内部 23505 容忍吞? 需对照 ExperimentDataService/M4 行为） | 建议按 DB 唯一约束/现有 `saveToken` 行为对拍；M5 不引入新去重语义。 | 落库/幂等 |
-| **OQ-M5-14** | `main.js` 在 `engine.start()` 之前已 `updateStatus('running')`，`start()` 内又写一次 `_updateExperimentStatus('running')`（两次 started_at 覆盖、stopped_at=null）；`run-engine.js` 不写 running 直到 `start()` | 默认 parity；需注意 DB `started_at` 取第二次（start 时）时间；Rust CLI 若合并需 divergence。 | 启动时间/状态 |
-| **OQ-M5-15** | `_checkAndCalculateStats` 的 stats 写入在实时轮询（每 interval）与 `stop()` 不主动计算最终 stats（仅快照） | JS 现状；建议 parity；是否在 stop 补充 stats 请裁。 | 统计终态 |
-| **OQ-M5-16** | `FactorBuilder.buildFactorValuesForTimeSeries`（白名单显式键 + 白名单外全量键透传，signal `trendFactors` 形状）与 `buildPreBuyCheckFactorValues`（默认投影键集）的权威 spec 归属 | core spec Q3 裁定归 richer-fa（M1/M2）；核查 M1-T4 spec 未展开这两函数，需 M1 FA owner 补权威/夹具（否则 M5 fixture 无逐键 oracle）。建议由 M1 补充进 FA spec，M5 只消费输出。 | 信号 metadata 逐键对拍 |
+| **OQ-M5-9** | 时钟/Decimal 注入与 Number 往返语义：virtual `_executeBuy` 的 `tokenAmount = Decimal(amountInBNB).div(price).toNumber()` → `executeTrade` 再 `parseFloat`；业务时间逐点映射 Clock 后哪些输出逐位；PM trade id `Math.random` 的 IdGen 替代 | 建议：所有业务时间/去抖/超时走 M1 Clock/TimerScheduler；`Date.now()` 逐点映射；`Math.random` 用 IdGen；Number 往返按 fixture 实测决定是否保留 double 舍入（E5d 已修 sell 方向）；Clock/Id 契约与 M2 统一并登记 divergence | 对拍/确定性 |
+| **OQ-M5-10** | 地址大小写/键规范化：TokenPool 原样 key；PM positions lowercase；`_tokenCards`/`_roundLedger`/`_cumLossTotals`/`_tokenLocks` 原始入参地址 | 建议按 JS 原样（fixture 覆盖混大小写输入），或 Lead 裁定统一小写（需 divergence） | 键查找/恢复/记账 |
+| **OQ-M5-11** | traders 实现 spec 归属与接口冻结（`engine.traders`）：`buyToken/sellToken` 返回字段、`preflightReject`/`externalDisposal`/`graduatedManual` 边界、`shareSignerFrom` 异步语义、`txSeenSignal` race 契约 | 本文按 JS 调用面列出（§7.3/§7.4）；需与 `engine.traders` spec owner 冻结；若 trader 独立 crate，M5-T7 仅测调用契约（traits §11.1 为注入面） | 切片依赖/接口 |
+| **OQ-M5-12** | `externalMarket.enabled` 默认值：base `config/default.json` 为 true，但是否所有 live 实验都开；M4 watcher spec 归属；enabled=false 时不初始化 | 建议按 base 默认 true（与 JS 一致；仅 live 非 gang）；初始化失败仅告警不降级；待 Lead/M4 spec 确认归属 | 实盘行为/配置 |
+| **OQ-M5-14** | `main.js` 在 `engine.start()` 前已 `updateStatus('running')`，`start()` 内又写一次 `_updateExperimentStatus('running')`（started_at 覆盖两次、stopped_at=null）；`run-engine.js` 不写 running 直到 `start()` | 默认 parity；记录 DB started_at 取第二次（start 时）；Rust CLI 若合并需 divergence | 启动时间/状态 |
+| **OQ-M5-15** | `_checkAndCalculateStats` 写入在实时轮询 interval，`stop()` 不主动计算最终 stats（仅快照） | 建议 parity；是否在 stop 补最终 stats 请裁 | 统计终态 |
+| **OQ-M5-16** | `FactorBuilder.buildFactorValuesForTimeSeries`（白名单显式键+白名单外全量透传，signal `trendFactors` 形状）与 `buildPreBuyCheckFactorValues`（默认投影键集）的权威 spec 归属 | core spec Q3 裁定归 richer-fa（M1/M2）；当前 M1-T4 spec 未展开两函数，**须 M1 FA owner 补权威/夹具后再冻结 M5 信号 metadata 逐键 fixture**；M5 只消费输出 | 信号 metadata 逐键对拍 |
 
 ---
 
 ## 18. 修订记录
 
-- v1（2026-12-24，rm-js-archaeologist）：初稿。覆盖 AbstractTradingEngine / FourMemeWssTradingEngine / FlapWssTradingEngine / TokenPool / PortfolioManager(+Calculator/Tracker) / entities / Lock / TxSeenSignal / latency-trace 的 M5 规格；与 M2 Backtest spec、M1 core/strategy、M3 analysis 规格对齐引用；实测记录 47 个零 DB 单测文件（44 绿 / 3 文件基线红：`_test_entry_premise` I1、`_test_gmgn_prebuy` E9、`_test_token_pool_buytime` 2 源码锁）与 10+ Node 探针；列 16 条 OQ 交 Lead。
+- v1（2026-12-24，rm-js-archaeologist）：初稿。覆盖 AbstractTradingEngine / FourMemeWssTradingEngine / FlapWssTradingEngine / TokenPool / PortfolioManager(+Calculator/Tracker) / entities / Lock / TxSeenSignal / latency-trace；与 M2 Backtest、M1 core/strategy、M3 analysis 对齐引用；初版实测记录与 OQ 清单。
+- **r2（2026-12-24，按 QA `qa-m5-spec-review-abstract-engine.md` B1–B11 + N1–N11 修订）**：
+  - **B1/B3**：§3.6 重写为 M3 `strategy::gate0` helper/常量/文案复用 + unified v2 判定表 U1/U2/U3（严格 `'v2'` 字符串；缺席/未启用=失败；`factorCheck` 允许 v1；纯无门无 signalGate 无统一门包允许）；旧 Jev/混代链 M5 不迁/拒启；§3.7 登记与 M2 §2.7/§6.2 张力及同步项。
+  - **B2**：§0.3/§3.1/§3.6/§12 落 Lead 裁定：叙事三字段（Call/Trigger/Prefetch）非空 fail-fast（E4）；legacy 7 字段（买/卖腿 E3）；默认关服务实验自有键显式 enabled:true fail-fast（E8，含 `gmgnWalletStats`）；OPB 读 `experiment.config.onlineProfile`/实验 ws 段（E7）；base `preBuyCheck` 不触发（E5）；`corpusEnrich` base 默认 true 不拦（E10/DIV-M5-CORPUS）；与 Backtest §2.7/§6.2 差异列同步。
+  - **B4**：§2.4 `start()`/`_runMainLoop` 注册后立即 resolve（不悬挂；挂起需 divergence）。
+  - **B5**：§9.6/§16 `TxSeenSignal.waitFor` 方法名与接口冻结（非 `waitForTransaction`）。
+  - **B6**：§6.5/§13.1 SLAM_NO_COVER_TYPES 10 项；做市类型集合 13 项（§13.1/§12/§16 同步）。
+  - **B7**：§8.5 `ExperimentDataService.saveToken` 自动提取并写 `narrative_material_id`（规则/优先级/黑名单/选项(a)）；错误语义内部 catch 返回 bool、23505 容忍 true、`_handleNewToken` 不因 false 提前返回；`_enrichCorpus` 不迁 DIV-M5-CORPUS。
+  - **B8**：§14 重写为表内 46 文件（43 绿/3 红）实测与准确红因；新增表外 3 红+`_test_trader_trades` 及处理决定（M5-T9 修 stub/断言）；列 17 项表外相关绿；§18 计数与表一致。
+  - **B9**：§10.1/§15 落共享归属：`richer-engine::factor_adapter` 唯一实现；TokenPool/PortfolioManager/entities 单一归 `richer-engine`（M2 依赖复用不双实现）；路径对齐 M2 `richer-engine::abstract::{strategy_pack, gate_orchestrator, premise, hard_exit, sell_gate_wrapper, status}`；依赖单向 `richer-backtest → richer-engine`；M2-T1..T9 先落共享接口冻结、M5-T1 只填缺口；§3.7 S4 记录 `preBuyCheckResult.reason` 应为 `'跳过购买前检查'` 并列 M2 同步；entry-premise owner 同步项 S6。
+  - **B10**：§11.1 全量 trait 表（新增 ChainRpc/PriceOracle/WalletDecryptor/ExternalMarket/Logger/AlertSink/EventSink/LatencyTracer/LockManager/FileSystem/ProcessProbe 等；必须/可选列；删不一致的 `getTokenAddressBalance` 调用面改 `ChainRpc` 注入）；§13.3 重写为可执行 fixture schema v1/ops/harness/录制器/虚拟时间/异步完成序/observation 排除/Decimal canonicalization/diff 规则/Gate0 反例与 T3–T7/T9 验收映射。
+  - **B11**：§3.1/§3.6 E1 固定未知平台照 JS `['fourmeme']` 回落（仅 `gang` 拒启；如需拒须 divergence）。
+  - **N1–N11**：N1 reserveNative 三级判定式及三 fixture；N2 stallTriggerContext 分支；N3 classifyExitKind 8 分支；N4 §6.7 交叉引用；N5 TokenPool `config.stagnationCheck`；N6 PM `getTokenBlockchain` 'bnb' 与 Trade truthy 0→null；N7 T110 unanchor 重新 admit 后 `prevFireAt=-Infinity` 返 true；N8 OQ 状态表；N9 §13.1 第24条确定验收与 `_test_card_position_mechanisms` 去重；N10 §5.7 写失败语义表；N11 §12 三列停用清单（含 `gmgnWalletStats`/`corpusEnrich`）。
+  - 闭合 OQ：OQ-M5-1/2/3/4/5/6/7/8/13（§17.1）；保留 OPEN：OQ-M5-9/10/11/12/14/15/16（§17.2）。
