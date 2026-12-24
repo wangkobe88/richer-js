@@ -568,6 +568,7 @@ pub struct BacktestWriteBuffer<'a, S: WriteSink> {
     sink: SinkRef<'a, S>,
     logger: LoggerRef<'a>,
     clock: ClockRef<'a>,
+    obs_clock: Option<Arc<dyn Clock + Send + Sync>>,
     sleeper: SleeperRef<'a>,
     opts: WriteBufferOptions,
     inner: Mutex<Inner>,
@@ -591,6 +592,7 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
                 None => LoggerRef::None,
             },
             clock: ClockRef::Borrowed(clock),
+            obs_clock: None,
             sleeper: SleeperRef::Borrowed(sleeper),
             opts,
             inner: Mutex::new(Inner::default()),
@@ -615,11 +617,35 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
                 None => LoggerRef::None,
             },
             clock: ClockRef::Owned(clock),
+            obs_clock: None,
             sleeper: SleeperRef::Owned(sleeper),
             opts,
             inner: Mutex::new(Inner::default()),
             flush_gate: Mutex::new(false),
             flush_cv: Condvar::new(),
+        }
+    }
+
+    /// Owned-dependency constructor with a separate observation clock for
+    /// flush duration (`t0`/`durationMs` -> ObservationOnly; TokenStatusUpdatedAt
+    /// reserved exclusively for token status updated_at).
+    pub fn new_owned_with_obs_clock(
+        sink: Arc<S>,
+        logger: Option<Arc<dyn Logger + Send + Sync>>,
+        clock: Arc<dyn Clock + Send + Sync>,
+        obs_clock: Arc<dyn Clock + Send + Sync>,
+        sleeper: Arc<dyn Sleeper + Send + Sync>,
+        opts: WriteBufferOptions,
+    ) -> BacktestWriteBuffer<'static, S> {
+        let mut b = BacktestWriteBuffer::new_owned(sink, logger, clock, sleeper, opts);
+        b.obs_clock = Some(obs_clock);
+        b
+    }
+
+    fn observation_now_ms(&self) -> f64 {
+        match &self.obs_clock {
+            Some(c) => c.now_ms(),
+            None => self.clock().now_ms(),
         }
     }
 
@@ -861,7 +887,7 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
     }
 
     fn do_flush(&self, batch: &PendingBatch, experiment_id: &str) -> WriteBufferStats {
-        let t0 = self.clock().now_ms();
+        let t0 = self.observation_now_ms();
         let mut stats = WriteBufferStats {
             signals_inserted: 0,
             trades_inserted: 0,
@@ -928,7 +954,7 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
             stats.token_status_updated =
                 self.batch_token_status_updates(&batch.token_status_updates, experiment_id);
         }
-        stats.duration_ms = self.clock().now_ms() - t0;
+        stats.duration_ms = self.observation_now_ms() - t0;
         if let Some(l) = self.logger() {
             let any = stats.signals_inserted > 0
                 || stats.trades_inserted > 0

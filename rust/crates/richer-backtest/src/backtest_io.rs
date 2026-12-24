@@ -15,7 +15,7 @@ use crate::logging::{LogLevel, Logger};
 use crate::replay::{ReplaySink, StatsWriteSummary};
 use crate::runtime::Sleeper;
 use crate::stats::pnl_fifo::{
-    calculate_experiment_stats_with_source, format_stats_written_line, TradesPage,
+    calculate_experiment_stats_with_source, TradesPage,
     TradesRepository, TradesSource, TRADES_PAGE_SIZE,
 };
 use crate::stats::StatsError;
@@ -84,6 +84,25 @@ pub struct BufferClock {
 impl BufferClock {
     pub fn new(clock: Arc<dyn Clock>) -> Self {
         Self { clock }
+    }
+}
+
+/// Observation-only clock for write-buffer flush duration (never consumes
+/// TokenStatusUpdatedAt scripted values).
+pub struct ObservationClock {
+    clock: Arc<dyn Clock>,
+}
+impl ObservationClock {
+    pub fn new(clock: Arc<dyn Clock>) -> Self {
+        Self { clock }
+    }
+}
+impl CoreClock for ObservationClock {
+    fn now_ms(&self) -> f64 {
+        self.clock
+            .now_ms(ClockSite::ObservationOnly)
+            .map(|v| v as f64)
+            .unwrap_or(0.0)
     }
 }
 
@@ -382,10 +401,11 @@ impl BufferedReplaySink {
     ) -> Self {
         let memory_sink = Arc::new(MemoryWriteSink::new());
         let store = memory_sink.store();
-        let buffer = BacktestWriteBuffer::new_owned(
+        let buffer = BacktestWriteBuffer::new_owned_with_obs_clock(
             memory_sink,
             None,
             Arc::new(BufferClock::new(clock.clone())),
+            Arc::new(ObservationClock::new(clock.clone())),
             sleeper,
             opts,
         );
@@ -567,14 +587,14 @@ impl ReplaySink for BufferedReplaySink {
         let clk = StatsClockAdapter { clock: &*self.clock };
         let stats = calculate_experiment_stats_with_source(&mut source, experiment_id, &clk)
             .map_err(|e| e.0)?;
-        let line = format_stats_written_line(&stats);
-        self.logger
-            .log(LogLevel::Info, Some(experiment_id), "BacktestEngine", &line);
+        let stats_json =
+            serde_json::from_str(&stats.to_json().stringify()).unwrap_or(Value::Null);
         Ok(StatsWriteSummary {
             token_count: stats.token_count as u64,
             win_rate: stats.win_rate,
             bnb_change: stats.bnb_change,
             total_return: stats.total_return,
+            stats_json,
         })
     }
 

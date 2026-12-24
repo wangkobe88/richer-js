@@ -203,6 +203,25 @@ pub trait LoopFa {
     fn fa_state_jsval(&self, _token: &str) -> Option<richer_strategy::strategy::value::JsVal> {
         None
     }
+    fn get_entry_premise(&self, _token: &str) -> Option<richer_fa::types::EntryPremise> {
+        None
+    }
+    fn set_entry_premise(&mut self, _token: &str, _arg: richer_fa::types::PremiseArg) -> bool {
+        false
+    }
+    fn mark_entry_premise_checking(&mut self, _token: &str) -> bool {
+        false
+    }
+    fn release_entry_premise_checking(&mut self, _token: &str) {}
+    fn confirm_entry_premise(&mut self, _token: &str, _at_ms: Option<f64>) -> bool {
+        false
+    }
+    fn mark_entry_premise_failed(&mut self, _token: &str) -> bool {
+        false
+    }
+    fn revert_entry_anchors(&mut self, _token: &str) -> bool {
+        false
+    }
 }
 
 /// Real FA adapter over `richer_fa::FactorAggregator`.
@@ -512,6 +531,27 @@ impl LoopFa for RichFa {
         ];
         Some(JsVal::object_pairs(pairs))
     }
+    fn get_entry_premise(&self, token: &str) -> Option<richer_fa::types::EntryPremise> {
+        self.inner.get_entry_premise(token)
+    }
+    fn set_entry_premise(&mut self, token: &str, arg: richer_fa::types::PremiseArg) -> bool {
+        self.inner.set_entry_premise(token, arg)
+    }
+    fn mark_entry_premise_checking(&mut self, token: &str) -> bool {
+        self.inner.mark_entry_premise_checking(token)
+    }
+    fn release_entry_premise_checking(&mut self, token: &str) {
+        self.inner.release_entry_premise_checking(token)
+    }
+    fn confirm_entry_premise(&mut self, token: &str, at_ms: Option<f64>) -> bool {
+        self.inner.confirm_entry_premise(token, at_ms)
+    }
+    fn mark_entry_premise_failed(&mut self, token: &str) -> bool {
+        self.inner.mark_entry_premise_failed(token)
+    }
+    fn revert_entry_anchors(&mut self, token: &str) -> bool {
+        self.inner.revert_entry_anchors(token)
+    }
 }
 
 // ───────────────────────────── state / portfolio view ─────────────────────────────
@@ -555,6 +595,10 @@ pub struct ReplayState {
     pub dust_ticks_skipped: u64,
     pub fa_pruned: u64,
     pub cash: f64,
+    /// Exact Decimal strings from the live PortfolioManager (snapshot parity;
+    /// String(Decimal) is not f64 arithmetic).
+    pub cash_decimal: Option<String>,
+    pub total_value_decimal: Option<String>,
     /// PortfolioManager positions Map insertion order (= `_getAllHoldings` order).
     pub holdings: IndexMap<String, Holding>,
     pub seen_tokens: IndexSet<String>,
@@ -580,6 +624,8 @@ impl ReplayState {
             dust_ticks_skipped: 0,
             fa_pruned: 0,
             cash: initial_balance,
+            cash_decimal: None,
+            total_value_decimal: None,
             holdings: IndexMap::new(),
             seen_tokens: IndexSet::new(),
             buying_tokens: IndexSet::new(),
@@ -702,6 +748,7 @@ pub enum PremiseVerdict {
     None,
     Holds,
     Confirmed,
+    Due,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1003,6 +1050,9 @@ pub struct StatsWriteSummary {
     pub win_rate: f64,
     pub bnb_change: f64,
     pub total_return: f64,
+    /// Full `ExperimentStats::to_json()` (9 keys incl. calculatedAt) when
+    /// provided by the sink; Null => legacy 4-key fallback (scripted T4 sinks).
+    pub stats_json: Value,
 }
 
 /// DB/write-buffer sink seam for T4 output writes (status/snapshot/token row/
@@ -1833,14 +1883,24 @@ impl ReplayEngine {
         let mut row = Map::new();
         row.insert("experiment_id".into(), Value::String(self.config.experiment_id.clone()));
         row.insert("snapshot_time".into(), Value::String(snapshot_time));
-        row.insert("total_value".into(), Value::String(js_str(total_value)));
+        let total_value_str = self
+            .state
+            .total_value_decimal
+            .clone()
+            .unwrap_or_else(|| js_str(total_value));
+        let cash_str = self
+            .state
+            .cash_decimal
+            .clone()
+            .unwrap_or_else(|| js_str(cash));
+        row.insert("total_value".into(), Value::String(total_value_str.clone()));
         row.insert("total_value_change".into(), Value::String("0".into()));
         row.insert("total_value_change_percent".into(), Value::String("0".into()));
-        row.insert("cash_balance".into(), Value::String(js_str(cash)));
-        row.insert("cash_native_balance".into(), Value::String(js_str(cash)));
+        row.insert("cash_balance".into(), Value::String(cash_str.clone()));
+        row.insert("cash_native_balance".into(), Value::String(cash_str));
         row.insert(
             "total_portfolio_value_native".into(),
-            Value::String(js_str(total_value)),
+            Value::String(total_value_str),
         );
         row.insert("token_positions".into(), Value::String("[]".into()));
         row.insert(
@@ -2273,26 +2333,34 @@ impl ReplayEngine {
         if final_status == "completed" && self.final_status_set {
             match self.sink.calculate_stats(&self.config.experiment_id) {
                 Ok(summary) => {
-                    let stats_val = json!({
-                        "tokenCount": summary.token_count,
-                        "winRate": summary.win_rate,
-                        "bnbChange": summary.bnb_change,
-                        "totalReturn": summary.total_return,
-                    });
+                    let stats_val = if summary.stats_json.is_null() {
+                        json!({
+                            "tokenCount": summary.token_count,
+                            "winRate": summary.win_rate,
+                            "bnbChange": summary.bnb_change,
+                            "totalReturn": summary.total_return,
+                        })
+                    } else {
+                        summary.stats_json.clone()
+                    };
                     match self.sink.write_stats(&self.config.experiment_id, stats_val) {
                         Ok(()) => {
+                            let fixed = |x: f64, d: usize| -> String {
+                                jsnum::to_fixed(x, Some(&jsnum::JsValue::Number(d as f64)))
+                                    .unwrap_or_else(|_| "NaN".to_string())
+                            };
                             let sign = |x: f64| if x >= 0.0 { "+" } else { "" };
                             self.log(
                                 LogLevel::Info,
                                 "BacktestEngine",
                                 &format!(
-                                    "📊 收益统计已写入: {} 票 | 胜率 {:.1}% | 净额 {}{:.4} BNB | 收益率 {}{:.2}%",
+                                    "📊 收益统计已写入: {} 票 | 胜率 {}% | 净额 {}{} BNB | 收益率 {}{}%",
                                     summary.token_count,
-                                    summary.win_rate,
+                                    fixed(summary.win_rate, 1),
                                     sign(summary.bnb_change),
-                                    summary.bnb_change,
+                                    fixed(summary.bnb_change, 4),
                                     sign(summary.total_return),
-                                    summary.total_return
+                                    fixed(summary.total_return, 2)
                                 ),
                             );
                         }
@@ -2513,6 +2581,9 @@ impl ReplayEngine {
                                     {
                                         factors = Some(nf);
                                     }
+                                }
+                                PremiseVerdict::Due => {
+                                    premise_skip_sell = true;
                                 }
                                 PremiseVerdict::None => {}
                             }
