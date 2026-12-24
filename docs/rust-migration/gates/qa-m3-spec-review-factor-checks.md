@@ -461,3 +461,42 @@ FP183 的判据与决策核主体质量高：119 门判据/阈值/优先级/豁�
 | 非阻断 | 已闭合，另留 §3.5.3 cap null 守卫文本建议与跨 spec 同步事项 |
 
 建议下一步：先以书面裁定统一 R1 的 Gate 0 谓词/调用时机/错误码，并同步 `point-type-routing.md`、`backtest-engine.md`、`gate0.rs` 与测试（或明确新 API 替换关系）；同时提交已修好的 `cheat-analysis.md`。修正后只需定向核对 §5.3/§10.7/§12.1/§13 Q4 与兄弟 spec 指针，无需重审已闭合的 119 门判据、AF3 规则与 R3 fixture。
+
+---
+
+## 9. r3 定向复验（commit `85a6a19d`，sha256 `7c487073fff4709470bb0efc96bd5550307ad6885f281270eb4498ad9711b269`，1548 行）
+
+复验范围：r3 对 R1 的重订（Gate 0 对齐已落盘 `gate0.rs` 的 API/谓词/时机/文案、删除旧自造 helper 名、可选 `resolve_strategy_pack_strict` 包装），并核对 R2/R3 与 r2 非阻断遗留。源代码与兄弟 spec：`rust/crates/richer-strategy/src/strategy/gate0.rs`、`strategy/mod.rs`、`src/lib.rs`、`tests/point_type_routing_spec.rs`、`scripts/...` 不涉及；`cheat-analysis.md` r3 `4dc690ed`；`point-type-routing.md`（HEAD `b8a4fe43`）；`backtest-engine.md`。
+
+### 9.1 R1 复验：已闭合
+
+1. **旧自造 helper 名已从 factor-checks 删除**：全文检索无 `gate0_check_modules`/`resolveStrategyPackStrict`/`GATE0_JEV_V1_MODULE_EXCLUDED`/`GATE0_EXCLUDED_JEV_V1_MODULES`/`Gate0V1Excluded`；仅保留与已落盘 `gate0.rs` 一致的 `GATE0_JEV_MODULES`、`BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY`、`JEV_V1_MODULE_EXCLUDED_BY_GATE0`、`Gate0JevModuleViolation` 及 `collect_gate0_jev_module_violations`/`has_gate0_jev_module_violation`/`gate0_jev_module_error_message`/`assert_gate0_jev_modules_allowed`，可选 `resolve_strategy_pack_strict` 为纯包装名（见 L1087–L1092）。
+2. **API/谓词与落盘实现逐项一致**（spec L1051–L1082 vs `gate0.rs` L18–L105）：
+   - 导出常量/结构/4 函数签名（含 `pub key: Option<String>`、`PartialEq`、`pub value: JsVal`）与 `mod.rs` L50–L53、`lib.rs` L26–L33 的 re-export 一致；
+   - 谓词=`JsVal::Object(entries)` 原序扫描，`name ∈ GATE0_JEV_MODULES` 且值 `!== 'v2'`（严格字符串 `"v2"` 放行）；`v3`/`null`/`1`/`["v1"]`/对象等全部收集违规；非对象/数组/nullish 返回空/`Ok(())`，与 `point_type_routing_spec.rs` L2280–L2345 全部断言一致（含 `[]`/`"x"`→Ok、多违规按自有键原序、`key` 字符串 Some/否则 None）；
+   - 聚合文案精确匹配 `gate0_jev_module_error_message` 实际模板 `[T-Gate0/B1] BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY（Jev v1 module excluded by Gate 0 / 存在未迁移的 Gate 0 停用服务依赖）：\n  - ...` 及测试 L2342–L2344 样例；无另一错误码/第二套 helper。
+3. **调用时机已统一**：spec §5.3 L1086/L1093 写死 `richer-engine` 启动与 `richer-backtest §2.7` 在 `resolve_modules`/纯 `resolve_strategy_pack` 之前调用 `assert_gate0_jev_modules_allowed`（回测映射 `BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY`），与 `point-type-routing.md` L411/L809/L1058 及 `backtest-engine.md` L186/L342 的「先于 `resolveModules`、不解析 Jev 版本常量、不实例化 v1 链」一致。
+4. **可选 strict 包装顺序已纠正**：spec L1087–L1092 规定 `resolve_strategy_pack_strict` 在 `strategyId` truthy 且 `deps.pack_row` 存在（读取无错）时**先**对 `pack_row.definition.prop("modules")` 调 gate，`Err` 优先于纯解析内的 `resolve_modules`/卖腿 debounce 等后段校验返回；通过后才委托原 `resolve_strategy_pack`；无 strategyId/pack 缺失/读取失败委托原函数；纯 `resolve_strategy_pack` 签名/行为不变（与 `pack.rs` 现有 `PackResolveDeps.pack_row`/`ResolvedStrategyPack` 字段匹配）。§13 Q4、§12.1/§12.2、§14 清单已同步为复用 `gate0.rs` 四函数、不新建第二份；§10.7 `runtime_v1_gate_table` 与 `gate0.rs`/既有单测对齐，并保留非 JS oracle 例外。
+5. **T2 纯解析保真仍闭合**：E1 用例、`strategy_fixtures_parity` 不改；`resolve_strategy_pack` 内部不调 gate、不在内部拒绝 v1；依赖方向不变。
+
+### 9.2 R2/R3 与 r2 非阻断复验
+
+- **R2**：`cheat-analysis.md` r3 已提交 `4dc690ed`（工作区干净），§8.2 改为引用 `factor-checks.md §3.5` 并删除旧全文重复；§1 表、§8.4、§11/§12/§14 指针同步。R2 闭合。
+- **R3**：仍闭合（§10.4 prune/rawHits、§4.4/§10.6 compact 两分支）；r2 提出的 §3.5.3 cap null 守卫已在 r3 补齐（L798–L801：`idlePct !== null`、`tpm3 !== null`、`thr3 !== null`、`buyMedian !== null`、`buyN/sellN/buyBnb/sellBnb/dd !== null`），与 `act-judge.js` L250–L320 一致。
+- **非阻断遗留（不影响 PASS）**：
+  1. 兄弟文档 `point-type-routing.md`（HEAD `b8a4fe43`，早于 r3）多处仍写旧 helper 名 `resolveStrategyPackStrict`/`gate0_check_modules`（L108/L121/L411/L778/L809/L842/L921/L1058/L1122/L1131）及旧「建议 Lead 同步 factor-checks Q4」措辞；其语义要求（∉v2/先于 `resolveModules`/`Jev v1 module excluded by Gate 0`）已与 r3 一致，且 `point_type_routing_spec.rs`/`gate0.rs` 已是权威实现。建议由 Lead 做一次文档名词清理（指向 `assert_gate0_jev_modules_allowed` / 可选 `resolve_strategy_pack_strict`），避免实现者按旧名找不存在符号；这不属于 factor-checks spec 内部阻断。
+  2. `rust/crates/richer-strategy/src/strategy/gate0.rs` 与 `tests/point_type_routing_spec.rs` 当前在工作区为 untracked（尚未 commit）；spec 的「已落盘」引用在提交后才完整成立，派工/验收前需随实现提交入库。
+  3. 行号小注：spec §3.5.4 `_actFrontFactorFromPrebuilt` 标 L696–L727，实际方法至 L729；不影响语义。
+
+### 9.3 r3 最终结论
+
+**PASS**。
+
+| 项目 | 结论 |
+|---|---|
+| R1（T2 纯解析保真 + 运行时 Gate 0） | **已闭合**：单一 API 复用 `gate0.rs`，谓词 `!== 'v2'`、原序全量收集、精确文案、先于 `resolveModules` 调用、可选 strict 先 gate 后纯解析；旧自造 helper 名/错误码已删；与 `point_type_routing_spec.rs`/兄弟 spec 语义一致 |
+| R2（AF3/`actFrontRoute` 权威与归属） | **已闭合**（`cheat-analysis.md` r3 `4dc690ed` 已提交引用） |
+| R3（prune/compact） | **已闭合** |
+| 非阻断 | 仅剩 `point-type-routing.md` 旧 helper 名词清理与 `gate0.rs`/测试文件提交状态两项文档/流程事项 |
+
+后续派工前建议顺手完成上述两项非阻断清理；无需再对 factor-checks 的 119 门判据、AF3 规则与 fixture 设计重审。
