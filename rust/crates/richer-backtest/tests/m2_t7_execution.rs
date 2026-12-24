@@ -381,14 +381,23 @@ fn write_buffer_flush_order_and_stats_write() {
     assert_eq!(tables.iter().filter(|t| **t == "trades").count(), 2);
     assert_eq!(sk.signal_updates().len(), 1);
     assert_eq!(sk.token_status_updates().len(), 1);
-    assert_eq!(sk.token_status_updates()[0].3, "1970-01-01T00:00:20.000Z");
+    assert_eq!(sk.token_status_updates()[0].3, "1970-01-01T00:00:10.000Z");
 
     let summary = sk.calculate_stats("exp-1").unwrap();
     assert_eq!(summary.token_count, 1);
     assert!((summary.bnb_change - 0.05).abs() < 1e-9, "{:?}", summary);
+    // B6: full 9-key ExperimentStats JSON incl. calculatedAt; success log is
+    // emitted once by the engine after write_stats succeeds, not here.
+    for k in [
+        "tokenCount", "profitCount", "lossCount", "winRate", "totalReturn",
+        "bnbChange", "totalSpent", "totalReceived", "calculatedAt",
+    ] {
+        assert!(summary.stats_json.get(k).is_some(), "missing {k}: {}", summary.stats_json);
+    }
+    assert_eq!(summary.stats_json["calculatedAt"], "1970-01-01T00:01:39.000Z");
     let msgs: Vec<String> = logger.messages().into_iter().map(|(_, m)| m).collect();
-    assert!(msgs.iter().any(|m| m.contains("收益统计已写入")), "{:?}", msgs);
-    sk.write_stats("exp-1", json!({"tokenCount": summary.token_count})).unwrap();
+    assert!(!msgs.iter().any(|m| m.contains("收益统计已写入")), "{:?}", msgs);
+    sk.write_stats("exp-1", summary.stats_json.clone()).unwrap();
     assert_eq!(sk.stats_writes.len(), 1);
 
     // MemoryWriteSink direct insert/update sanity.
