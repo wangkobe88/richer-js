@@ -17,6 +17,14 @@
 | **本切片验收** | **FAIL** | 存在阻断项：`formatUnits` 语义与 ethers 系统性不符；`FastLegacyNonceManager` 并发 `sendTransaction` 可分配重复 nonce；自研 `U256` 乘法溢出 panic 与 `mul_div_floor` 高除数算错；回执等待非 race 且超时预算可超 2–3 倍；Flap `getInfo` 默认 description 错字且测试锁错；Telegram `formatDate` 用 UTC 而非 JS 本地时区。另有测试弱覆盖/结构性偏差（见 §3/§4） |
 | 完整 M5 live 编排 | **未完成（预期边界外，不构成本轮阻断）** | `lib.rs` 明确未落 lifecycle/buy_path/sell_path/signals/scans/recover/manual/live/external 接线；`abstract/live.rs` 仅 `live_record_trade`；`abstract/{recover,manual,external,...}.rs`、`engine/{fourmeme,flap}.rs`、DB/HTTP/RPC/signing 生产 adapter、`rust/fixtures/engine/**` 均未落盘 |
 
+### 0.1 复验 2 结论（commit `e263a6a8`，详见 §8；以上 §1–§7 为初验 `b4187795` 历史记录）
+
+| 范围（复验 2 · `e263a6a8`） | 结论 | 一句话说明 |
+|---|---|---|
+| 可编译/单测/静态纪律 | **PASS** | `cargo test -p richer-engine --offline` **193 passed / 0 failed / 0 ignored、0 warning**；`cargo check --workspace --all-targets --offline` 仅既有 `richer-config` manifest warning；`cargo test --workspace --offline` **1125 passed / 0 failed / 3 ignored**；生产 `src` 禁用项 0 命中；无新外部依赖 |
+| **本切片验收（最新）** | **FAIL（窄口，仅 B4 残留）** | **B1/B2/B3/B5/B6/B7 已 CLOSED**；B4 的 race 主路径与 PreApprove 非阻塞已闭合，但仍残留两处 B4 缺陷：**R1** legacy fallback 回执超时仍可越界（`timeout=100ms` 实测 `160ms`）；**R2** `TxSeenSignalSource` 的 WSS arm 在 fastPoll 10s 窗后被失效（11s 已 seen + receipt 就绪，直到 20s deadline 才靠超时回查拿到，JS 在 11s 即拿到）。二者见 §8.3 |
+| 完整 M5 live 编排 | **未完成（同初验）** | 本提交仍只含 traders/support/adapters；live 编排/生产 adapter/fixtures 均未落盘（工作树另有并行 WIP，未纳入本快照/结论） |
+
 **两处 spec 与 JS 冲突的裁定建议**（详见 §4）：
 1. **§6.2 大数截断样例**：spec 写的 `987654321098765432109876000000000n` 是 33 位，大于 30 位输入，不可能是向下截断结果；JS 实测 `987654321098765432109876543210n → 987654321098765432000000000000n`（30 位）。**以 JS 为准合理**，Rust 实现与测试 `uint_format_parse_and_wide_math` 已符合 JS，只需更正 spec 文本。
 2. **Flap description 默认**：JS 默认构造实际输出 `'Flap.sh Portal swapExactInput - BSC 内盘直连交易'`（constructor super 注入），spec 抄的 `'Flap.sh Portal 内盘直连交易器（swapExactInput）'` 只有显式 `config.description: ''` 时才走 getInfo fallback。**以 JS 默认真相为准合理**；而 Rust 直接构造硬编码成 `'...交易器'`（第 252 行），既非 JS 默认也非 spec fallback，测试 `m5_traders_flap.rs:208` 还锁了这个错值——需改 Rust + test，不能只改 spec。
@@ -230,3 +238,73 @@
   - Flap getInfo / Telegram：`NODE_PATH=…/node_modules node -e 'const F=require("/private/tmp/rec-work/src/trading-engine/traders/implementations/FlapPortalTrader.js"); console.log(new F({}).getInfo().description)'` → `…交易`；`TZ=Asia/Shanghai` 下 `TelegramNotifier.formatDate(0)` → `1970-01-01 08:00:00`。
   - 截断：`node -e 'const n=987654321098765432109876543210n; console.log(n-n%10n**12n)'` → `987654321098765432000000000000`。
   - Rust 探针结果（已删文件，输出见报告 §3）：U256 `MAX*MAX` panic / `2^200*2^200/(2^255+1)=0`；nonce 并发 4000 sends / 3974 unique / 26 duplicates；receipt `tx_wait_timeout_ms=100` 实耗 220/370ms；Flap info `…交易器`；`format_units(0,18)="0"`, `parse_units("+1")`/`" 1 "` Ok、`parse_units("-1")` Err。
+
+---
+
+## 8. 复验 2（commit `e263a6a8`，2026-12-25）
+
+- 验证对象：`e263a6a852455f2f9ef232c44f0fcd1b077a8c96` `fix(rust-engine): traders QA B1-B7 (formatUnits, nonce atomic, U256, receipt race, Flap desc, Telegram tz, warnings)`（19 files, +2283/-417；`git log b4187795..e263a6a8` 含 7 个提交，仅 `e263a6a8` 改 rich-engine `src/traders`/`support`/tests；无 docs 变更）。
+- 隔离快照：`git archive e263a6a8 rust docs/rust-migration config src scripts` → `/tmp/m5tl-reverify2`（未碰工作树；工作树中并行 M5 编排 WIP 不在快照内）。临时 Rust 探针只写在该 `/tmp` 快照 `crates/richer-engine/tests/zz_qa_r2_probe*.rs` 并已删除（输出 `/tmp/m5tl-r2-probe.log`；Node 向量生成器 `/tmp/m5tl-r2-gen.cjs` → `/tmp/m5tl-r2-vectors.json`）。
+- 规格基线：e263a6a8 未改 spec；`traders-live.md` sha256 仍 `c3caf31b46be2fe19f08dd806876c0fc34804f1cbe88850dad8ad4b5928705d1`，`abstract-engine-mechanisms.md` 仍 `fd138dc2d9093c143e0627b852b091903ef925a6d5884c94bec81d5599181dff`。
+- 独立 oracle：`ethers@6.16.0`（`/private/tmp/qa-rec-deps/node_modules/ethers`，与 JS 依赖同版本）+ Node `crypto`（scrypt/AES/base64url）+ JS `BigInt` 随机/边界向量 + `/tmp/m5tl-reverify2/src` JS 源码。
+
+### 8.1 命令与结果（均在 `/tmp/m5tl-reverify2/rust`）
+
+| 命令/检查 | 结果 |
+|---|---|
+| `CARGO_BUILD_JOBS=2 cargo test -p richer-engine --offline` | rc=0；**193 passed / 0 failed / 0 ignored**（初验 181 + 12 新测试）；日志 **0 行 `warning:`**（`/tmp/m5tl-r2-engine-test.log`） |
+| `CARGO_BUILD_JOBS=2 cargo check --workspace --all-targets --offline` | rc=0；仅 2 行 warning，均为既有 `richer-config` manifest `unused dependency richer-core`；**无任何代码/测试目标 warning**（`/tmp/m5tl-r2-check-ws.log`） |
+| `CARGO_BUILD_JOBS=2 cargo test --workspace --offline` | rc=0；**1125 passed / 0 failed / 3 ignored**；日志仅既有 manifest warning（`/tmp/m5tl-r2-test-ws.log`） |
+| 生产 `src` 禁用项扫描 | `.unwrap()`/`.expect(`/`panic!`/`unreachable!`/`unsafe`/`SystemTime`/`Date::now`/`.round()`/`todo!`/`unimplemented!`/`std::fs`/`std::process`/`std::env`/`std::time`/`reqwest`/`tokio`/`rand::`/`chrono`/`thread::sleep`/`println!` 全 0 命中；新增 `#[allow]` 0 处；**新增 `std::thread::spawn` 1 处**（`traders/base.rs:668` 后台预授权，替代 JS async IIFE；不经墙钟，测试以 Condvar 同步） |
+| 依赖 / O-15 | `richer-engine/Cargo.toml` 相对 `b4187795` **未改**；`rust/Cargo.lock` 相对 `b4187795` 仅 3 行（`richer-analysis` 加 `richer-fa`、`richer-web` 加 `richer-analysis/richer-strategy`，属区间内其它既有提交，非 traders 依赖）；无新外部 crate、无 alloy/tokio/reqwest/crypto 新依赖；O-15 维持（Decimal=`richer-core::decimal`，U256/ABI/Keccak/scrypt/AES 自研纯 Rust） |
+
+### 8.2 B1–B7 闭合核对
+
+| 项 | 状态 | 复验证据 |
+|---|---|---|
+| **B1** `format_units` / `parse_units` | **CLOSED** | 独立 ethers 6.16 oracle：`format_units` 55 向量（含 `0,0→"0"`、`0,18→"0.0"`、`120,1→"12.0"`、整数/小数/decimals 0/30/MAX/随机）逐字一致；`parse_units` 25 向量（`"0.0000",2→0`、`"1.000",2→100`、`"1."`、`".5"`、`"0001.20"`、`"+1"`/空白/科学计数/`"0.0001",2` 错误文案）非负输入全一致。测试期望已同步更新（`formatUnits` 相关多处改为 `.0`）。残留：负数（含 `"-0"`）由 U256 显式拒绝，见 R5 |
+| **B2** `FastLegacyNonceManager` | **CLOSED**（并发主线） | `allocate_pending_start` 单临界区 capture+increment；独立探针：`DeferredNonce` 未决 base=100 先阻塞全部 worker，8 线程×500 `send_transaction` → **4000 sends / 4000 unique / 连续 100..4099，`pending_calls=1`**；仓库新测试 `fast_nonce_concurrent_send_allocates_unique_monotonic_sequence` 8×500 亦通过。残留：失败重试语义偏差 R3 与模块头注释过时 |
+| **B3** 自研 U256 | **CLOSED** | 独立 Node BigInt oracle：**127 组 `mul_wide`**（含 `MAX*MAX`、`MAX*1`、`half*half`、随机）512-bit 结果全一致；**109 组 `mul_div_floor`**（含 `MAX*MAX/3` 溢出 None、`MAX*1/(2^255+1)`、`2^255*2^255/(2^255+1)`、`MAX*half/MAX`、近 2^255 除数、随机、溢出 None）全一致；并对每组做 `div_rem(a,b)` 回乘 `q*b+r==a` 性质校验；无 panic/wrap |
+| **B4** 回执 race / 超时 / PreApprove | **PARTIAL（主路径闭合，残留 R1/R2）** | 已闭合部分：`await_receipt` pollable 路径用 `PendingTxWait`/`PendingSeenWait`+虚拟时钟事件驱动，有 short-timeout 精确预算/交错/t0 全 arms 启动测试；`PreApproveJob` 后台线程非阻塞 + `join_pre_approve_if_in_flight` 真等待（测试 `preapprove_is_nonblocking_and_sell_join_waits_same_job` 通过）；DIV-M5-LIVE-002 两 trader 测试通过。**未闭合**：R1 legacy fallback 部分预算仍越界；R2 `TxSeenSignalSource` 使 WSS arm 在 fastPoll 窗后失效（详见 §8.3） |
+| **B5** Flap description | **CLOSED** | `traders/flap.rs:252` 改为 `"Flap.sh Portal swapExactInput - BSC 内盘直连交易"`；`get_info` fallback 仍 `"…内盘直连交易器（swapExactInput）"`；新增 `flap_get_info_default_and_explicit_empty_description` 覆盖默认/显式空；与 JS oracle 一致。spec §4.5.8 仍只写 fallback 说明，见 R8 |
+| **B6** Telegram 时区 / stats 假值 | **CLOSED**（需 host 注入） | `timezone_offset_minutes` 可由 config `timezoneOffsetMinutes` 或 setter 注入；Node `Date` CST/+480 oracle 4 向量（0、1700000000123、-1→`1970-01-01 07:59:59`、1710000000000）全一致；`tokenCount/profitCount/lossCount` 用 `js_truthy`（null/false/""/0/NaN→`"0"`）；空 token_symbol/chain/experiment_id、launch_price 0 亦修。集成注记见 R6 |
+| **B7** 测试 0 warning | **CLOSED** | engine 测试目标 0 warning（193 passed）；workspace all-targets 0 代码 warning（仅既有 manifest warning）；workspace 测试 1125 passed / 0 failed / 3 ignored |
+
+### 8.3 复验 2 blocking 残留（本切片仍 FAIL 窄口依据）
+
+#### R1（blocking，B4 残留）legacy fallback 回执超时仍会越过 `timeoutMs`（部分预算场景）
+
+**位置**：`rust/crates/richer-engine/src/traders/receipt.rs` `await_receipt_legacy`（约 220-310 行）→ `receipt_fast_poll`（约 85-135 行，`clock.sleep_ms(interval)` 未按 deadline 截断）；同类 `poll_wss_receipt_after_seen` 也会睡满 interval。
+
+**最小反例（独立探针 `zz_q5_receipt_legacy_partial_overrun`，输出 `/tmp/m5tl-r2-probe.log`）**：
+- 配置：`tx_wait_timeout_ms=100`、`fast_receipt_poll_ms=120`；`FakeRpc` 无 wait handle（走 legacy）；`TxSeenSource::wait_for` 阻塞消耗 40ms 返回 `false`；`getTransactionReceipt` 持续 `None`；`wait_for_transaction` 记录收到的 timeout 预算。
+- 实测：**`elapsed=160ms`**（>100ms），`LEGACY_WAIT_MS=0`，错误 `buy确认超时(0.1s)...`。路径：40ms WSS 后 `rem=60` → `fast_max=60` → `receipt_fast_poll` 首查 t=40 后 sleep 120 到 t=160 → 循环退出返回 None → `wait_for_transaction(0)` → 超时回查。
+- 期望/JS/spec：JS `Promise.race([fastPoll, wssPath, waitForTransaction(hash,1,100)])` 在 100ms 由 wait timeout 触发 catch→recheck→超时；Rust 注释自称「Deadlines never sum across arms … no overrun past timeoutMs」，实测仍超 60ms（最坏一个 poll interval，120ms/150ms）。原 B4 的 100→220ms 修成了 100→160ms，但「不越过 timeoutMs」不成立。
+- 次生：legacy 中 WSS 阻塞 wait 若未 seen，会先占满预算再测 fast/wait（无并发）；仅靠 timeout 回查兜底；race 主路径无此问题。修复建议：`receipt_fast_poll`/`poll_wss_receipt_after_seen` 接收 deadline，`sleep_ms(min(interval, remaining))`；补 `remaining=60` 边界测试。
+
+#### R2（blocking，B4 残留）`TxSeenSignalSource` 的 WSS arm 在 fastPoll 窗（默认 10s）后失效；late seen 不被轮询
+
+**位置**：`traders/receipt.rs` `TxSeenSignalSource::begin_wait_for`（约 650-670 行：`due` 恒 `None`，`SignalSeenWait::next_wake_ms()` 恒 `None`）+ `await_receipt_race` 的 next-wake 计算（`WaitingSeen` 仅在 `next_wake_ms` 有值时提前唤醒；fastPoll 到 `fast_receipt_poll_max_ms=10000` 后 `fast_active=false`，下一次醒来即 overall deadline）。
+
+**最小反例（独立探针 `zz_late_wss_seen_not_observed_until_deadline`）**：
+- 配置：`tx_wait_timeout_ms=20000`、默认 fastPoll(120ms/10000ms)、`PollTxWait`（永不 resolve、next_wake None）、`tx_seen=TxSeenSignalSource(TxSeenSignal, ManualTimeoutDriver)`；自定义 `LiveClock::sleep_ms` 在虚拟时间跨过 **11000ms** 时调用 `signal.notify("0xabc")`（确保 seen 真的在 11s 到达）；`getTransactionReceipt` 在 `now>=11000` 返回 `Ok(Some(receipt))`。
+- 实测输出：`LATE_WSS res_ok=true clock=20000 notify_fired=1 pending=0 receipt_calls=85 logs=["buy waitForTransaction 超时但回查已上链: 0xabc status=1"]`。
+- 期望/JS/spec：JS `wssPath = _receiptViaWssSeen(hash, timeoutMs=20000)` 的 `seen=await waitFor` 在 11s 得 true → 150ms 轮询 receipt（已就绪）→ 约 11s 返回并 log `⚡ WSS 快速回执 | seen→receipt …`；Rust 直到 20s deadline 才 `timeout_recheck` 回查成功（若回查瞬间 RPC 错/None，则误判超时并 reset）。当 `fast_receipt_poll_max_ms=0`（禁用 fastPoll）时更极端：WSS arm 从启动起只在 t0 轮询一次，1s 到达的 seen 也要等 deadline。
+- 附带：`await_receipt` 在 `tx_seen` 提供 handle 但 provider `begin_wait_for_transaction` 返回 None 时，已创建的 `SignalSeenWait` 被丢弃后走 legacy；`TxSeenSignal` 仍保留 waiter 到自己的 timer（探针首版 `pending=1`；JS `waitFor` 亦保留到 timer，但 Rust 随后 legacy 又调用一次 `wait_for` → 重复注册）。修复建议：`await_receipt` 在 provider 无 pollable wait handle 时不要先创建 seen waiter（先探测 wait handle 再建 seen），或对 drop 的 waiter 取消；race `WaitingSeen` 对 `next_wake=None` 的 handle 设兜底轮询间隔（如 seen_receipt_poll_ms 或 120ms）直到 deadline，并补 late-seen(>fastMax) 单测。
+
+### 8.4 复验 2 非阻塞遗留 / 新发现
+
+- **R3（B2 语义偏差）**：`FastLegacyNonceManager::send_transaction` 在 pending base **进行中拒绝**时会 `refresh_failed_base` 重试一次并成功（探针输出 `NONCE_INFLIGHT_REJECT_RUST=Ok("0xdef") pending_calls=2 signed=1`）。JS `getNonce('pending')` 拒绝后清缓存并 rethrow，`sendTransaction` 的 `await noncePromise` 直接 reject（无同调用内重试；失败由上层 `_nonceGuard`/引擎连败处理）。Rust 不会多发 tx（失败发生在签名/广播前，delta 复用），但会吞掉一次 RPC 失败并改变失败计数/日志语义；建议与 JS 对齐（或登记 DIV）；模块头注释仍写「callers increment before resolving」、`increment()` 与新的原子 `get_nonce_pending_start()` 并存，未来误用会双 increment/跳 nonce，建议更新注释/收窄 API。
+- **R4（address 边界）**：独立 ethers oracle 显示 `getAddress("0X5AAEB…")` 应报 `invalid address`，Rust `get_address` 剥 `0X` 后接受；裸地址坏 checksum 时 ethers 错误 `value` 带 `0x` 前缀，Rust 用原输入（无前缀）。`validate_private_key_hex` 零/超阶文案已与 ethers 对齐。
+- **R5（parse_units 负数）**：ethers 对 `"-0"`/`"-0.0"` 返回 `0`，Rust 一律 Err「negative value not supported by U256」；文档已注明 U256 限制，但如调用方可能收到 `-0` 需上游归一。另 `U256::to_hex_minimal` 对 0x1 返回 `"0x01"`（逐字节 padded，不是真正 minimal；非 B1–B7，建议核对调用方/fixture 期望）。
+- **R6（Telegram 集成）**：`timezone_offset_minutes` 默认 0（UTC）；本切片无 host 接线，未来 live 引擎必须注入本地时区偏移（config `timezoneOffsetMinutes` 或 setter），否则在非 UTC 主机复现初验 UTC 偏差；`format_date(NaN)` Rust 返回 `"Invalid Date"`，JS 返回 `"NaN-NaN-NaN NaN:NaN:NaN"`；`calculatedAt` 为不可解析字符串时 Rust 回落 `clock.now_ms` 而 JS 走 NaN 日期字段；stats 数值字段字符串输入行为未变（`.as_f64()` None→0 vs JS TypeError）。
+- **R7（测试覆盖缺口）**：新测试覆盖了 race short-timeout/interleave/t0/TxSeenSignalSource 基础桥，但**没有** late-seen(>fastPollMax) / `fastReceiptPollMaxMs=0`+WSS / legacy 部分预算（40ms+60ms） / nonce 在途拒绝语义测试；建议随 R1/R2/R3 修复补齐。另 `m5_traders_foundation::uint_wide_mul_overflow_and_512_div_vectors` 的 `mul_wide` 验证含独立 BigInt 常量、`uint_mul_div_floor_bigint_fuzz_vectors` 12 组独立向量，质量合格；`m5_traders_support::crypto_scrypt_node_vectors` 新增独立 scrypt 向量，合格。
+- **R8（文档，非代码）**：`e263a6a8` 无 docs 变更，初验 §4.1/§4.2 指出的 `traders-live.md` §6.2 大数截断样例（33 位错误输出）与 §4.5.8 Flap 默认 description 说明仍未更正；代码与测试已按 JS 正确值实现（`…交易`），建议 Lead 裁定后更新 spec 文本（可并入本报告作为裁定依据）。
+- **R9（M5 边界不变）**：完整 M5 live 编排、生产 `ChainRpc`/`Wallet`/`TxSeenSignalSource` 接线、DB/HTTP adapter、`rust/fixtures/engine/**` 仍未落盘（工作树并行 WIP 不属 `e263a6a8`）；fixtures 补齐并与 JS 对拍前不能签完整 M5。
+
+### 8.5 复验 2 放行建议
+
+1. **修 R1**：legacy 两条同步 poll 函数接受绝对 deadline / 剩余预算，sleep 钳到剩余；`remaining=60` 反例单测（elapsed ≤ 100）。
+2. **修 R2**：`await_receipt_race` 在 `WaitingSeen` 且 `next_wake_ms()==None` 时按固定短间隔（如 120ms/`seen_receipt_poll_ms`）轮询 `poll_seen` 直至 deadline；`await_receipt` 先探测 provider wait handle 再创建 seen waiter（避免 legacy 泄漏/重复）；补 late-seen(11s/20s) 与 `fastMax=0` 单测；生产 adapter 必须实现 `begin_wait_for_transaction` 与 `TxSeenSource::begin_wait_for`（最好含真实 wake 通知）。
+3. **R3**：对齐 JS 在途拒绝语义（或 Lead 登记 DIV 并更新模块注释/API）；R4/R5/R6 小修或文档化；R8 更新 spec；R7 补测试。
+4. 完成上述 R1/R2（阻断）后本切片可转 **PASS**；完整 M5 仍需 M5-T9 fixtures + live 编排验收（另轮）。
