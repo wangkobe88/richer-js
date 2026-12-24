@@ -213,6 +213,57 @@ fn roster_pure_fixture_parity() {
 
 // ───────────────────────────── sybil CLI ─────────────────────────────
 
+/// Exact `config/rosters/sybil-clusters.json` bytes (JS JSON.stringify(out,
+/// null, 1) + "\n") for the known `pairs_payload(14, true)` fixture at the
+/// fixed clock; note text is byte-identical to
+/// `scripts/build-sybil-clusters.cjs:243-249` (QA B2).
+const EXPECTED_SYBIL_NOTE: &str = "sybil 大簇（用户裁定 2026-10-20 乌龟案 + 2026-10-26 0x2fe5 团伙案；2026-12-22 边判据收紧为双边 AND）：edgeMode=and；一档强边(co>=50 且 同步卖与等额镜像均达线) + 二档强边(co>=20 且 两比均达线，新批次补盲) + 分发号通道(零买入纯卖 tokens>=50，pair 域结构性隐身) 连通分量 size>=3——FA 因子 sybilClusterHolderCircPct 原料（簇内钱包合计净持仓÷流通×100）。独立于 copy-wallet-roster.json（主名单 memberNeedsLeader 剪掉的闭环小簇在此补齐）；size=2 镜像对（铁指纹）走 sybil-clusters-manual.json 人工锚定（FA loader 合并，本脚本不覆盖）；维护=scripts/daily-model-update 例行流程 step5（14 天重扫 → 本脚本 --commit → 自动 commit/push）。";
+
+const EXPECTED_SYBIL_ROSTER: &str = r#"{
+ "version": 1,
+ "generatedAt": "2026-01-01T00:00:00.000Z",
+ "note": "sybil 大簇（用户裁定 2026-10-20 乌龟案 + 2026-10-26 0x2fe5 团伙案；2026-12-22 边判据收紧为双边 AND）：edgeMode=and；一档强边(co>=50 且 同步卖与等额镜像均达线) + 二档强边(co>=20 且 两比均达线，新批次补盲) + 分发号通道(零买入纯卖 tokens>=50，pair 域结构性隐身) 连通分量 size>=3——FA 因子 sybilClusterHolderCircPct 原料（簇内钱包合计净持仓÷流通×100）。独立于 copy-wallet-roster.json（主名单 memberNeedsLeader 剪掉的闭环小簇在此补齐）；size=2 镜像对（铁指纹）走 sybil-clusters-manual.json 人工锚定（FA loader 合并，本脚本不覆盖）；维护=scripts/daily-model-update 例行流程 step5（14 天重扫 → 本脚本 --commit → 自动 commit/push）。",
+ "params": {
+  "edgeMode": "and",
+  "coThr": 50,
+  "ratio": 0.5,
+  "andRatio": 0.7,
+  "minSize": 3,
+  "tier2Co": 20,
+  "tier2Ratio": 0.85,
+  "tier2AndRatio": 0.85,
+  "distTokens": 50,
+  "source": "copy-trade-pairs.json.gz",
+  "sourceDays": 14
+ },
+ "clusters": [
+  {
+   "id": 0,
+   "size": 4,
+   "maxCo": 116,
+   "pairs": 6,
+   "wallets": [
+    "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "0xcccccccccccccccccccccccccccccccccccccccc",
+    "0xdddddddddddddddddddddddddddddddddddddddd"
+   ]
+  }
+ ],
+ "distributors": [
+  "0xaaaa"
+ ],
+ "wallets": [
+  "0xaaaa",
+  "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "0xcccccccccccccccccccccccccccccccccccccccc",
+  "0xdddddddddddddddddddddddddddddddddddddddd"
+ ]
+}
+"#;
+
+
 const A: &str = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const B: &str = "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 const C: &str = "0xcccccccccccccccccccccccccccccccccccccccc";
@@ -292,6 +343,8 @@ fn sybil_cli_dry_commit_and_stable_generated_at() {
     let text = fs::read_to_string(&cache).unwrap();
     assert!(text.ends_with('\n'));
     let doc: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(doc["note"], EXPECTED_SYBIL_NOTE);
+    assert_eq!(text, EXPECTED_SYBIL_ROSTER);
     assert_eq!(doc["version"], 1);
     assert_eq!(doc["generatedAt"], "2026-01-01T00:00:00.000Z");
     assert_eq!(doc["params"]["edgeMode"], "and");

@@ -3,6 +3,7 @@
 //! gateway (dry-run / safety red lines / archive md5 / derived export / retry /
 //! readback exit codes), and the legacy four-step tools. Zero DB / network.
 
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -10,9 +11,10 @@ use std::rc::Rc;
 
 use richer_analysis::jsutil::{decode_fixture, jval, prop};
 use richer_cli::exp_cleanup::{
-    chunk_array, is_transient_error, md5_hex, opts_to_jsval, parse_args, run_exp_cleanup,
-    select_candidates, DerivedRunRequest, DerivedRunResult, DerivedRunner, DbErr, ExpCleanupEnv,
-    ExpCleanupGateway, FakeProcProbe, SelectOpts, TarRunner,
+    chunk_array, compile_regex, filter_engine_process_lines, is_transient_error, md5_hex,
+    opts_to_jsval, parse_args, run_exp_cleanup, select_candidates, validate_ps_output,
+    DerivedRunRequest, DerivedRunResult, DerivedRunner, DbErr, ExpCleanupEnv,
+    ExpCleanupGateway, FakeProcProbe, ProcProbe, RealProcProbe, SelectOpts, TarRunner,
 };
 use richer_cli::exp_cleanup_legacy::{
     run_exp_cleanup_archive, run_exp_cleanup_delete, run_exp_cleanup_list,
@@ -93,7 +95,7 @@ fn exp_cleanup_pure_fixture_parity() {
     let text = fs::read_to_string(tools_dir().join("exp_cleanup_pure.json")).unwrap();
     let doc: Value = serde_json::from_str(&text).unwrap();
     let ops = doc["ops"].as_array().unwrap();
-    assert_eq!(ops.len(), 61);
+    assert_eq!(ops.len(), 74);
     let opts_cmp = CompareOptions { max_diffs: 10, ..CompareOptions::default() };
     let mut checked = 0usize;
     for op in ops {
@@ -193,7 +195,7 @@ fn exp_cleanup_pure_fixture_parity() {
         }
         checked += 1;
     }
-    assert_eq!(checked, 61);
+    assert_eq!(checked, 74);
 }
 
 // ───────────────────────────── fake gateway ─────────────────────────────
@@ -203,6 +205,7 @@ struct FakeGw {
     experiments: Vec<JsVal>,
     tables: HashMap<String, Vec<JsVal>>,
     calls: Vec<String>,
+    shared_calls: Rc<RefCell<Vec<String>>>,
     fail_method: HashMap<String, usize>,
     fail_msg: String,
     remain_override: Option<u64>,
@@ -223,6 +226,7 @@ impl FakeGw {
     }
     fn maybe_fail(&mut self, method: &str) -> Result<(), DbErr> {
         self.calls.push(method.to_string());
+        self.shared_calls.borrow_mut().push(method.to_string());
         if let Some(cnt) = self.fail_method.get_mut(method) {
             if *cnt > 0 {
                 *cnt -= 1;
@@ -859,6 +863,7 @@ fn safety_before_missing_and_process_running() {
     let mut env = base_env(&root, gw);
     env.proc_probe = Box::new(FakeProcProbe {
         out: "123 node src/run-engine.js e1\n456 node src/run-engine.js e9\n".to_string(),
+        err: None,
     });
     let code = run_exp_cleanup(&commit_args(&arch), &mut env);
     assert_eq!(code, 1);
@@ -1100,3 +1105,366 @@ fn legacy_abort_codes_and_readback_bad() {
     assert_eq!(code, 3, "stderr={:?}\n{}", env5.stderr, env5.logs.join("\n"));
 }
 
+
+// ───────────────────────────── QA B1–B3 regressions ─────────────────────────────
+
+fn bt_row(id: &str, name: &str) -> JsVal {
+    obj(vec![
+        ("id", s(id)),
+        ("experiment_name", s(name)),
+        ("trading_mode", s("backtest")),
+    ])
+}
+
+fn bt_rows(items: &[(&str, &str)]) -> Vec<JsVal> {
+    items.iter().map(|(id, name)| bt_row(id, name)).collect()
+}
+
+fn cand_ids(rows: &[JsVal]) -> Vec<String> {
+    rows.iter().map(|r| prop(r, "id").js_to_string()).collect()
+}
+
+fn select_with(rows: &[JsVal], pattern: &str) -> Result<Vec<JsVal>, String> {
+    select_candidates(
+        rows,
+        &SelectOpts {
+            before_created_at: None,
+            pattern: Some(pattern.to_string()),
+            keep: Vec::new(),
+        },
+    )
+    .map(|r| r.candidates)
+}
+
+#[test]
+fn regex_safe_subset_qa_counterexamples_and_fail_fast() {
+    // B1 minimal counterexample: `^t31\b` on `t31b-backup` / `t31`.
+    let rows = bt_rows(&[("a", "t31b-backup"), ("b", "t31")]);
+    assert_eq!(cand_ids(&select_with(&rows, "^t31\\b").unwrap()), vec!["b"]);
+
+    // \b / \B / \xHH / \uHHHH
+    let leading = bt_rows(&[("a", "t1-w0"), ("b", "xt1"), ("c", "t1")]);
+    assert_eq!(cand_ids(&select_with(&leading, "\\bt1").unwrap()), vec!["a", "c"]);
+    let nonboundary = bt_rows(&[("a", "t11"), ("b", "t1-1")]);
+    assert_eq!(cand_ids(&select_with(&nonboundary, "^t1\\B").unwrap()), vec!["a"]);
+    let esc = bt_rows(&[("a", "t31-a"), ("b", "x74-b")]);
+    assert_eq!(cand_ids(&select_with(&esc, "^\\x74").unwrap()), vec!["a"]);
+    let esc_u = bt_rows(&[("a", "t31-a"), ("b", "u0074-b")]);
+    assert_eq!(cand_ids(&select_with(&esc_u, "^\\u0074").unwrap()), vec!["a"]);
+
+    // Invalid JS regex syntax → explicit fail-fast (no candidate selection)
+    let e = select_with(&rows, "a{2,1}").unwrap_err();
+    assert_eq!(
+        e,
+        "Invalid regular expression: /a{2,1}/i: numbers out of order in {} quantifier"
+    );
+    let e = select_with(&rows, "[z-a]").unwrap_err();
+    assert_eq!(
+        e,
+        "Invalid regular expression: /[z-a]/i: Range out of order in character class"
+    );
+    let e = select_with(&rows, "a)").unwrap_err();
+    assert_eq!(e, "Invalid regular expression: /a)/i: Unmatched ')'");
+    assert_eq!(compile_regex("(", true).unwrap_err(), "Unterminated group");
+    assert_eq!(
+        compile_regex("{2}", true).unwrap_err(),
+        "Nothing to repeat"
+    );
+    assert_eq!(
+        compile_regex("{2,1}", true).unwrap_err(),
+        "Nothing to repeat"
+    );
+    assert_eq!(
+        select_with(&rows, "a{2,1}?").unwrap_err(),
+        "Invalid regular expression: /a{2,1}?/i: numbers out of order in {} quantifier"
+    );
+    assert_eq!(compile_regex("\\", true).unwrap_err(), "\\ at end of pattern");
+
+    // Unsupported JS constructs → explicit fail-fast (never silently literal)
+    let e = select_with(&rows, "(?=t31)t31").unwrap_err();
+    assert!(e.starts_with("Invalid regular expression: /(?=t31)t31/i: "), "{e}");
+    assert!(e.contains("Unsupported regex construct") && e.contains("lookahead"), "{e}");
+    let e = select_with(&rows, "(?!t31)t31").unwrap_err();
+    assert!(e.contains("lookahead"), "{e}");
+    let e = select_with(&rows, "(?<=t31)t31").unwrap_err();
+    assert!(e.contains("lookbehind"), "{e}");
+    let e = select_with(&rows, "(?<n>t31)").unwrap_err();
+    assert!(e.contains("named group"), "{e}");
+    let e = select_with(&rows, "t(3)\\1").unwrap_err();
+    assert!(e.contains("Unsupported regex construct") && e.contains("backreference"), "{e}");
+    let e = select_with(&rows, "\\1").unwrap_err();
+    assert!(e.contains("backreference"), "{e}");
+    let e = select_with(&rows, "\\k<n>").unwrap_err();
+    assert!(e.contains("named backreference"), "{e}");
+    let e = select_with(&rows, "\\p{L}").unwrap_err();
+    assert!(e.contains("Unicode property"), "{e}");
+    let e = select_with(&rows, "\\01").unwrap_err();
+    assert!(e.contains("legacy octal"), "{e}");
+
+    // `.` excludes JS line terminators (\n \r U+2028 U+2029)
+    let dot = compile_regex(".", false).unwrap();
+    for s in ["\n", "\r", "\u{2028}", "\u{2029}"] {
+        assert!(!dot.test(s), ". must not match {s:?}");
+    }
+    assert!(dot.test("a"));
+    assert!(dot.test(" "));
+    let anchored = compile_regex("^a.b$", false).unwrap();
+    assert!(!anchored.test("a\u{2028}b"));
+    assert!(!anchored.test("a\u{2029}b"));
+    assert!(!anchored.test("a\nb"));
+    assert!(anchored.test("axb"));
+
+    // Valid common patterns & JS ignore-case/class semantics
+    let alt = compile_regex("^(?:t1|t2)-w[01]$", true).unwrap();
+    assert!(alt.test("T2-W1"));
+    assert!(!alt.test("t2-w2"));
+    let digits = compile_regex("^\\d+$", false).unwrap();
+    assert!(digits.test("0123"));
+    assert!(!digits.test("12a"));
+    let ws = compile_regex("^\\s+$", false).unwrap();
+    assert!(ws.test("\t \u{feff}\u{2028}"));
+    assert!(!ws.test("x"));
+    let braced = compile_regex("^a{2,3}$", false).unwrap();
+    assert!(braced.test("aa"));
+    assert!(braced.test("aaa"));
+    assert!(!braced.test("a"));
+    assert!(!braced.test("aaaa"));
+    let lazy = compile_regex("^a+?$", false).unwrap();
+    assert!(lazy.test("aaa"));
+    assert!(compile_regex("^\\.$", false).unwrap().test("."));
+    assert!(!compile_regex("^\\.$", false).unwrap().test("x"));
+    assert!(compile_regex("^\\x41$", true).unwrap().test("a"));
+    assert!(compile_regex("^\\u0041$", false).unwrap().test("A"));
+    assert!(compile_regex("^\\u{74}$", false).unwrap().test("u".repeat(74).as_str()));
+    assert!(compile_regex("^[^x]$", false).unwrap().test("\n"));
+    let empty_class = compile_regex("[]", false).unwrap();
+    assert!(!empty_class.test("a"));
+    let neg_empty = compile_regex("[^]", false).unwrap();
+    assert!(neg_empty.test("\n"));
+    assert!(compile_regex("\\B", false).unwrap().test(""));
+    assert!(!compile_regex("\\b", false).unwrap().test(""));
+    assert!(compile_regex("^[\\b]$", false).unwrap().test("\u{8}"));
+    assert!(compile_regex("^\\cA$", false).unwrap().test("\u{1}"));
+    assert!(compile_regex("^\\0$", false).unwrap().test("\0"));
+
+    // JS ignore-case quirks
+    assert!(compile_regex("^é$", true).unwrap().test("É"));
+    assert!(compile_regex("^Å$", true).unwrap().test("å"));
+    assert!(!compile_regex("^Å$", true).unwrap().test("\u{212b}"));
+    let lower_range = compile_regex("^[a-z]$", true).unwrap();
+    assert!(lower_range.test("K"));
+    assert!(lower_range.test("k"));
+    assert!(!lower_range.test("\u{212a}")); // Kelvin sign must not fold into ASCII
+    assert!(!lower_range.test("É"));
+    let odd_range = compile_regex("^[Z-a]$", true).unwrap();
+    assert!(odd_range.test("z"));
+    assert!(odd_range.test("A"));
+    assert!(!odd_range.test("m"));
+    // `[a-\d]` = 'a', '-', \d (range endpoint cannot be a class escape)
+    let mixed = compile_regex("^[a-\\d]$", true).unwrap();
+    assert!(mixed.test("-"));
+    assert!(mixed.test("5"));
+    assert!(mixed.test("a"));
+    assert!(!mixed.test("b"));
+}
+
+#[test]
+fn legacy_list_and_readback_reuse_safe_regex_fail_fast() {
+    // legacy list uses the same engine: ^t31\b excludes t31b-backup
+    let root = tmp_dir("legacyregex");
+    let out_json = root.join("list.json");
+    let mut gw = FakeGw::new();
+    gw.push_exp(&exp_row("e1", "t31b-backup", "backtest", "stopped", "2026-12-20T01:00:00+00:00"));
+    gw.push_exp(&exp_row("e2", "t31", "backtest", "stopped", "2026-12-20T02:00:00+00:00"));
+    let mut env = base_env(&root, gw);
+    let code = run_exp_cleanup_list(
+        &[
+            "--match".into(),
+            "^t31\\b".into(),
+            "--out".into(),
+            out_json.to_string_lossy().to_string(),
+        ],
+        &mut env,
+    );
+    assert_eq!(code, 0, "{:?}", env.stderr);
+    let doc: Value = serde_json::from_str(&fs::read_to_string(&out_json).unwrap()).unwrap();
+    let cands: Vec<&str> = doc["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(cands, vec!["e2"]);
+
+    // unsupported construct → FATAL exit 1 before any DB read
+    let calls = Rc::new(RefCell::new(Vec::new()));
+    let mut gw2 = FakeGw::new();
+    gw2.push_exp(&exp_row("e1", "t31", "backtest", "stopped", "2026-12-20T01:00:00+00:00"));
+    gw2.shared_calls = calls.clone();
+    let mut env2 = base_env(&root, gw2);
+    let code = run_exp_cleanup_list(
+        &["--match".into(), "(?=t31)t31".into()],
+        &mut env2,
+    );
+    assert_eq!(code, 1);
+    assert!(env2.stderr[0].starts_with(
+        "FATAL Invalid regular expression: /(?=t31)t31/i: Unsupported regex construct"
+    ), "{:?}", env2.stderr);
+    assert!(calls.borrow().is_empty(), "{:?}", *calls.borrow());
+
+    // legacy readback: invalid regex in listed.match → fail-fast before DB read
+    let list_path = root.join("rb-list.json");
+    let listed = obj(vec![
+        ("candidates", JsVal::array(vec![bt_row("e1", "t31")])),
+        ("keep", JsVal::array(Vec::new())),
+        ("match", s("a{2,1}")),
+        ("total", n(1.0)),
+    ]);
+    fs::write(&list_path, richer_cli::tools_json::pretty_stringify_indent(&listed, 1)).unwrap();
+    let calls_rb = Rc::new(RefCell::new(Vec::new()));
+    let mut gw_rb = FakeGw::new();
+    gw_rb.shared_calls = calls_rb.clone();
+    let mut env_rb = base_env(&root, gw_rb);
+    let code = run_exp_cleanup_readback(
+        &[list_path.to_string_lossy().to_string()],
+        &mut env_rb,
+    );
+    assert_eq!(code, 1);
+    assert_eq!(
+        env_rb.stderr,
+        vec!["FATAL Invalid regular expression: /a{2,1}/i: numbers out of order in {} quantifier".to_string()]
+    );
+    assert!(calls_rb.borrow().is_empty(), "{:?}", *calls_rb.borrow());
+
+    // legacy readback: unsupported lookahead also fail-fast
+    let listed2 = obj(vec![
+        ("candidates", JsVal::array(vec![bt_row("e1", "t31")])),
+        ("keep", JsVal::array(Vec::new())),
+        ("match", s("(?=t31)t31")),
+        ("total", n(1.0)),
+    ]);
+    fs::write(&list_path, richer_cli::tools_json::pretty_stringify_indent(&listed2, 1)).unwrap();
+    let mut env_rb2 = base_env(&root, FakeGw::new());
+    let code = run_exp_cleanup_readback(
+        &[list_path.to_string_lossy().to_string()],
+        &mut env_rb2,
+    );
+    assert_eq!(code, 1);
+    assert!(env_rb2.stderr[0].contains("Unsupported regex construct"), "{:?}", env_rb2.stderr);
+}
+
+#[test]
+fn proc_probe_failure_aborts_before_leftrows_or_delete() {
+    // unified --commit: probe failure after archive must abort before leftRows recheck / delete
+    let root = tmp_dir("probeerr");
+    let arch = root.join("arch");
+    let calls = Rc::new(RefCell::new(Vec::new()));
+    let mut gw = single_candidate_gw();
+    gw.shared_calls = calls.clone();
+    let mut env = base_env(&root, gw);
+    env.proc_probe = Box::new(FakeProcProbe {
+        out: "should-not-be-used".to_string(),
+        err: Some("进程探针失败：模拟 ps 不可用".to_string()),
+    });
+    let code = run_exp_cleanup(&commit_args(&arch), &mut env);
+    assert_eq!(code, 1);
+    assert_eq!(env.stderr, vec!["FATAL 进程探针失败：模拟 ps 不可用".to_string()]);
+    let seen = calls.borrow();
+    assert!(
+        !seen.iter().any(|m| matches!(
+            m.as_str(),
+            "child_select_ids" | "child_delete_ids" | "experiment_delete" | "readback_experiments_page"
+        )),
+        "{:?}",
+        *seen
+    );
+    // archive fetch is the only experiments_by_ids call; leftRows recheck never ran
+    assert_eq!(
+        seen.iter().filter(|m| m.as_str() == "experiments_by_ids").count(),
+        1,
+        "{:?}",
+        *seen
+    );
+    assert!(!env.logs.join("\n").contains("ASSERT_OK"));
+    assert!(arch.join("experiments-archive.json").exists());
+    assert!(!arch.join("readback.json").exists());
+    drop(seen);
+
+    // legacy delete: probe failure → FATAL exit 1, zero DB calls, archive intact
+    let root2 = tmp_dir("probeerrlegacy");
+    let arch2 = root2.join("arch");
+    let list = write_list(
+        &root2,
+        "step1.json",
+        vec![exp_row("e1", "t31-a", "backtest", "stopped", "2026-12-20T01:00:00+00:00")],
+        vec![],
+    );
+    let mut gw_arch = FakeGw::new();
+    gw_arch.push_exp(&exp_row("e1", "t31-a", "backtest", "stopped", "2026-12-20T01:00:00+00:00"));
+    let mut env_arch = base_env(&root2, gw_arch);
+    let a_code = run_exp_cleanup_archive(
+        &[
+            list.to_string_lossy().to_string(),
+            arch2.to_string_lossy().to_string(),
+        ],
+        &mut env_arch,
+    );
+    assert_eq!(a_code, 0, "{:?}", env_arch.stderr);
+
+    let calls2 = Rc::new(RefCell::new(Vec::new()));
+    let mut gw2 = FakeGw::new();
+    gw2.push_exp(&exp_row("e1", "t31-a", "backtest", "stopped", "2026-12-20T01:00:00+00:00"));
+    gw2.shared_calls = calls2.clone();
+    let mut env2 = base_env(&root2, gw2);
+    env2.proc_probe = Box::new(FakeProcProbe {
+        out: String::new(),
+        err: Some("进程探针失败：模拟 ps 不可用".to_string()),
+    });
+    let d_code = run_exp_cleanup_delete(
+        &[
+            list.to_string_lossy().to_string(),
+            arch2.to_string_lossy().to_string(),
+        ],
+        &mut env2,
+    );
+    assert_eq!(d_code, 1);
+    assert_eq!(env2.stderr, vec!["FATAL 进程探针失败：模拟 ps 不可用".to_string()]);
+    assert!(calls2.borrow().is_empty(), "{:?}", *calls2.borrow());
+    assert!(arch2.join("experiments-archive.json").exists());
+}
+
+#[test]
+fn real_proc_probe_filter_and_validation_fail_closed() {
+    let filtered = filter_engine_process_lines(
+        "  PID ARGS\n  1 node src/run-engine.js exp-1\n  2 node main.js\n  3 grep node main.js\n  4 python main.js\n  5 node /x/run-engine\n",
+    );
+    assert_eq!(
+        filtered,
+        "  1 node src/run-engine.js exp-1\n  2 node main.js\n  5 node /x/run-engine\n"
+    );
+
+    let e1 = validate_ps_output("ps", Some(2), Vec::new(), b"ps: bad option".to_vec()).unwrap_err();
+    assert!(
+        e1.contains("进程探针失败") && e1.contains("退出码 2") && e1.contains("ps: bad option"),
+        "{e1}"
+    );
+    let e2 = validate_ps_output("ps", None, Vec::new(), Vec::new()).unwrap_err();
+    assert!(e2.contains("signal"), "{e2}");
+    let e3 = validate_ps_output("ps", Some(0), Vec::new(), b"warn".to_vec()).unwrap_err();
+    assert!(e3.contains("stderr 非空"), "{e3}");
+    let e4 = validate_ps_output("ps", Some(0), vec![0xff], Vec::new()).unwrap_err();
+    assert!(e4.contains("非 UTF-8"), "{e4}");
+    let ok = validate_ps_output(
+        "ps",
+        Some(0),
+        b"1 node src/run-engine.js e1\n".to_vec(),
+        Vec::new(),
+    )
+    .unwrap();
+    assert_eq!(ok, "1 node src/run-engine.js e1\n");
+
+    // injected real command failure: spawn error must be Err, never empty Ok
+    let mut p = RealProcProbe::with_program("richer-ps-binary-definitely-missing-xyz");
+    let e5 = p.list_engine_processes().unwrap_err();
+    assert!(e5.contains("进程探针失败") && e5.contains("无法执行"), "{e5}");
+}
