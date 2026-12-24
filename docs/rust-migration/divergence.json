@@ -129,6 +129,27 @@
    "commit": "baseline 093732b3",
    "summary": "JS `discoverMainPool` 等内部使用 Date.now 不可注入；Rust 增加 Clock 注入参数/API 形状（行为与 JS 相同），仅测试/确定性用途，不改变生产语义",
    "status": "accepted-lead (2026-12-24 EOQ-10)"
+  },
+  {
+   "id": "DIV-M5-LIVE-001",
+   "module": "richer-engine/traders FourMemeDirectTrader fallback",
+   "commit": "baseline 093732b3",
+   "summary": "JS buyTokenAMAP→buyToken / 4参→7参 sell 在发送错误时可二次发单（实测可发第二笔 tx，含 nonceGuard fail-closed 仍回退）；Rust 按安全铁律禁止自动二次发单：已尝试发送失败即按失败处理（明确错误/日志），不自动重发；需用户/运维知悉，parity 以 JS 正常路径 + Rust 单测锁定",
+   "status": "accepted-lead safety (2026-12-24 O-24)"
+  },
+  {
+   "id": "DIV-M5-LIVE-002",
+   "module": "richer-engine/traders _receiptViaWssSeen",
+   "commit": "baseline 093732b3",
+   "summary": "JS `_receiptViaWssSeen` 无 try/catch，WSS 路径瞬时 RPC 错可能早于 waitForTransaction reject 致已上链交易被误判失败；Rust 捕获 WSS 快路径异常并回落 waitForTransaction 原路径（不重发、不丢行）",
+   "status": "accepted-lead safety (2026-12-24 O-6)"
+  },
+  {
+   "id": "DIV-M5-LIVE-003",
+   "module": "richer-engine/traders _liveRecordTrade reconciliation",
+   "commit": "baseline 093732b3",
+   "summary": "JS `_liveRecordTrade` 中 `_reconcileLiveCash()` 抛错逃逸，可能把已上链成功的买入判失败/计连败或卖出丢失冷却且 PM 无持仓；Rust 将链上成功后的记账/对账异常与交易成败隔离：已成功交易必须落 Trade/PM 并告警，不以失败重买/重复卖；对账错误记录/告警不覆写链上事实",
+   "status": "accepted-lead safety (2026-12-24 O-21)"
   }
  ]
 }
