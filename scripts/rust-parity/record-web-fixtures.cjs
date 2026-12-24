@@ -1,18 +1,19 @@
 #!/usr/bin/env node
 'use strict';
 /**
- * M6 W1 richer-web JS oracle fixture recorder (zero DB / zero external network).
+ * M6 W1+W2 richer-web JS oracle fixture recorder (zero DB / zero external network).
  *
  * Usage:
- *   node scripts/rust-parity/record-web-fixtures.cjs
- *   node scripts/rust-parity/record-web-fixtures.cjs --check   # re-record in memory and verify bytes
+ *   node scripts/rust-parity/record-web-fixtures.cjs [--slice w1|w2|all]
+ *   node scripts/rust-parity/record-web-fixtures.cjs --check [--slice all]
+ *   node scripts/rust-parity/record-web-fixtures.cjs --w2-oracle
  *
- * Records `rust/fixtures/web/w1/*.json` (schema `web-case/v1`) from the real JS
- * baseline (`src/web-server.js` at commit 093732b3) served on ephemeral
- * 127.0.0.1:0 inside isolated child processes (cwd = temp dir so dotenv/logs
- * never touch the repo). Date is frozen per case through a global Date shim;
- * Supabase env is fake and no DB route is exercised in W1.
- *
+ * Records `rust/fixtures/web/w1/*.json` and `rust/fixtures/web/w2/*.json`
+ * (schema `web-case/v1`; W2 `fake_db.errors` values may also be arrays for
+ * per-call error sequences, and `fake_db.responses` overrides upsert results)
+ * from the real JS baseline (`src/web-server.js` at commit 093732b3) served on
+ * ephemeral 127.0.0.1:0 inside isolated child processes. Date/uuid/randomBytes
+ * are frozen per case; Supabase is replaced by an in-memory PostgREST fake.
  * W1 cases that hit DB / external services in the baseline (U routes,
  * `/api/narrative/list`) are marked `not_recorded` with the DIV-M6-002/004
  * contract expected from Rust; no response is fabricated.
@@ -55,7 +56,7 @@ function git(args) {
 }
 
 function assertBaselineClean() {
-  const paths = ['src/web-server.js', 'src/web/templates', 'src/web/static'];
+  const paths = ['src/web-server.js', 'src/web/templates', 'src/web/static', 'src/web/services', 'src/trading-engine/entities', 'src/trading-engine/factories/ExperimentFactory.js'];
   const diff = git(['diff', '--name-only', BASELINE, '--', ...paths]).trim();
   if (diff) throw new Error(`baseline drift vs ${BASELINE}: ${diff}`);
   const status = git(['status', '--porcelain', '--', ...paths]).trim();
@@ -1299,12 +1300,16 @@ function w2ExecBuilder(b) {
   w2Fixture.calls.push(call);
   const key = `${call.table}.${call.op}`;
   if (Object.prototype.hasOwnProperty.call(w2Fixture.errors, key)) {
-    const e = w2Fixture.errors[key];
-    return {
-      data: null,
-      error: { message: e.message || '', code: e.code, details: e.details },
-      count: null,
-    };
+    const spec = w2Fixture.errors[key];
+    // Array = per-call sequence (null entry = no error for that call).
+    const e = Array.isArray(spec) ? spec.shift() : spec;
+    if (e) {
+      return {
+        data: null,
+        error: { message: e.message || '', code: e.code, details: e.details },
+        count: null,
+      };
+    }
   }
   if (Object.prototype.hasOwnProperty.call(w2Fixture.responses, key)) {
     const ov = w2Fixture.responses[key];
@@ -1500,7 +1505,9 @@ async function runChildW2() {
         .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
         .join('&');
       const target = pairStr ? `${c.path}?${pairStr}` : c.path;
-      const bodyBuf = c.body === null || c.body === undefined ? null : Buffer.from(c.body, 'utf8');
+      const bodyBuf = c.bodyBase64
+        ? Buffer.from(c.bodyBase64, 'base64')
+        : (c.body === null || c.body === undefined ? null : Buffer.from(c.body, 'utf8'));
       const headers = Object.assign({ Host: '127.0.0.1' }, c.headers || {});
       if (bodyBuf && !Object.keys(headers).some((h) => h.toLowerCase() === 'content-length')) {
         headers['Content-Length'] = String(bodyBuf.length);
@@ -1572,8 +1579,11 @@ function w2BuildCase(def) {
     SUPABASE_SERVICE_KEY: FAKE_DB_BOOT.SUPABASE_SERVICE_KEY,
     ENCRYPTION_KEY: null,
   }, def.env || {});
-  const hasBody = def.body !== undefined && def.body !== null;
-  const bodyStr = hasBody ? (typeof def.body === 'string' ? def.body : JSON.stringify(def.body)) : null;
+  const hasBody = (def.body !== undefined && def.body !== null) || !!def.bodyBase64;
+  const bodyStr = def.bodyBase64
+    ? null
+    : (def.body !== undefined && def.body !== null
+      ? (typeof def.body === 'string' ? def.body : JSON.stringify(def.body)) : null);
   const headers = Object.assign({}, def.headers || {});
   if (hasBody && !Object.keys(headers).some((h) => h.toLowerCase() === 'content-type')) {
     headers['Content-Type'] = 'application/json';
@@ -1585,7 +1595,7 @@ function w2BuildCase(def) {
       path: def.path,
       headers,
       query: def.query || {},
-      body: hasBody ? (typeof def.body === 'string' ? def.body : def.body) : null,
+      body: hasBody && !def.bodyBase64 ? (typeof def.body === 'string' ? def.body : def.body) : null,
     },
     env,
     clock: { now_ms: def.nowMs || FIXED_CLOCK },
@@ -1595,6 +1605,7 @@ function w2BuildCase(def) {
       calls: [],
     },
   };
+  if (def.bodyBase64) caseObj.request.body_base64 = def.bodyBase64;
   if (def.responses) caseObj.fake_db.responses = def.responses;
   const child = {
     id: def.id,
@@ -1605,6 +1616,7 @@ function w2BuildCase(def) {
     queryPairs: w2QueryPairsFrom(def.query || {}),
     headers,
     body: bodyStr,
+    bodyBase64: def.bodyBase64 || null,
     fake_db: caseObj.fake_db,
   };
   return { caseObj, child, def };
@@ -1926,22 +1938,22 @@ function buildW2Cases() {
     { state: Object.assign(repo(), {
       case_collections: [{ id: 'col-1', name: 'c1', description: '', created_at: '2026-12-25T00:00:00.000Z', updated_at: '2026-12-25T00:00:00.000Z' }],
       case_collection_tokens: [
-        { id: '1', token_address: '0xa', sync_state: 'pending', added_at: '2026-01-01T00:00:00Z' },
-        { id: '2', token_address: '0xb', sync_state: 'synced', added_at: '2026-01-02T00:00:00Z' },
-        { id: '3', token_address: '0xc', sync_state: 'failed', added_at: '2026-01-03T00:00:00Z' },
+        { id: '1', collection_id: 'col-1', token_address: '0xa', sync_state: 'pending', added_at: '2026-01-01T00:00:00Z' },
+        { id: '2', collection_id: 'col-1', token_address: '0xb', sync_state: 'synced', added_at: '2026-01-02T00:00:00Z' },
+        { id: '3', collection_id: 'col-1', token_address: '0xc', sync_state: 'failed', added_at: '2026-01-03T00:00:00Z' },
       ] }) }));
   add(post('w2-create-backtest-case-partial-ok', { experiment_name: 'bt-c', trading_mode: 'backtest', backtest: { caseCollectionId: 'col-1', allowPartialCaseSync: true, ignoreLaunchPriceBnb: true, startTime: '2026-12-01T00:00:00Z', endTime: '2026-12-02T00:00:00Z', initialBalance: 55 }, strategy: { strategyId: okPack.id } },
     { state: Object.assign(repo(), {
       case_collections: [{ id: 'col-1', name: 'c1', description: '', created_at: '2026-12-25T00:00:00.000Z', updated_at: '2026-12-25T00:00:00.000Z' }],
-      case_collection_tokens: [{ id: '1', token_address: '0xa', sync_state: 'pending', added_at: '2026-01-01T00:00:00Z' }] }) }));
+      case_collection_tokens: [{ id: '1', collection_id: 'col-1', token_address: '0xa', sync_state: 'pending', added_at: '2026-01-01T00:00:00Z' }] }) }));
   add(post('w2-create-backtest-case-bad-time-ignored', { experiment_name: 'bt-c', trading_mode: 'backtest', backtest: { caseCollectionId: 'col-1', startTime: 'not-a-date', ignoreLaunchPriceBnb: 1 }, strategy: { strategyId: okPack.id } },
     { state: Object.assign(repo(), {
       case_collections: [{ id: 'col-1', name: 'c1', description: '', created_at: '2026-12-25T00:00:00.000Z', updated_at: '2026-12-25T00:00:00.000Z' }],
-      case_collection_tokens: [{ id: '1', token_address: '0xa', sync_state: 'synced', added_at: '2026-01-01T00:00:00Z' }] }) }));
+      case_collection_tokens: [{ id: '1', collection_id: 'col-1', token_address: '0xa', sync_state: 'synced', added_at: '2026-01-01T00:00:00Z' }] }) }));
   add(post('w2-create-backtest-case-time-order', { experiment_name: 'bt-c', trading_mode: 'backtest', backtest: { caseCollectionId: 'col-1', startTime: '2026-12-02T00:00:00Z', endTime: '2026-12-01T00:00:00Z' }, strategy: { strategyId: okPack.id } },
     { state: Object.assign(repo(), {
       case_collections: [{ id: 'col-1', name: 'c1', description: '', created_at: '2026-12-25T00:00:00.000Z', updated_at: '2026-12-25T00:00:00.000Z' }],
-      case_collection_tokens: [{ id: '1', token_address: '0xa', sync_state: 'synced', added_at: '2026-01-01T00:00:00Z' }] }) }));
+      case_collection_tokens: [{ id: '1', collection_id: 'col-1', token_address: '0xa', sync_state: 'synced', added_at: '2026-01-01T00:00:00Z' }] }) }));
   // live branches
   add(post('w2-create-live-no-wallet', { experiment_name: 'lv', trading_mode: 'live', strategy: { strategyId: okPack.id } }));
   add(post('w2-create-live-address-only', { experiment_name: 'lv', trading_mode: 'live', wallet: { address: '0xabc' }, strategy: { strategyId: okPack.id } }));
@@ -2045,6 +2057,12 @@ function buildW2Cases() {
   add({ id: 'w2-holder-blacklist-stats-redirect', method: 'GET', path: `/api/experiment/${EXP}/holder-blacklist-stats`,
     state: { experiments: [baseExp({ config: { backtest: { sourceExperimentId: EXP2 } } })],
       wallets, token_holders: [{ token_address: '0xx', holder_data: { holders: [{ address: '0xeee' }] } }, { token_address: '0xs', experiment_id: EXP2, holder_data: { holders: [{ address: '0xbbb' }] } }] } });
+  add({ id: 'w2-holder-blacklist-stats-whitelist-address-null', method: 'GET', path: `/api/experiment/${EXP}/holder-blacklist-stats`,
+    state: { experiments: [baseExp()], wallets: [{ id: 'w1', address: null, category: 'good_holder', chain: 'bsc' }], token_holders: [] } });
+  add({ id: 'w2-holder-blacklist-stats-blacklist-address-null', method: 'GET', path: `/api/experiment/${EXP}/holder-blacklist-stats`,
+    state: { experiments: [baseExp()], wallets: [{ id: 'w1', address: null, category: 'dev', chain: 'bsc' }], token_holders: [] } });
+  add({ id: 'w2-holder-blacklist-stats-blacklist-address-missing', method: 'GET', path: `/api/experiment/${EXP}/holder-blacklist-stats`,
+    state: { experiments: [baseExp()], wallets: [{ id: 'w1', category: 'dev', chain: 'bsc' }], token_holders: [] } });
   add({ id: 'w2-holder-blacklist-stats-experiment-error', method: 'GET', path: `/api/experiment/${EXP}/holder-blacklist-stats`,
     state: { wallets, token_holders: holders }, errors: { 'experiments.select': { message: 'exp-boom', code: 'XX000' } } });
 
@@ -2066,12 +2084,27 @@ function buildW2Cases() {
   // ===================== data read endpoints =====================
   add({ id: 'w2-signals-basic', method: 'GET', path: `/api/experiment/${EXP}/signals`, fixture: 'data_read',
     state: { strategy_signals: [SIG_BASE, Object.assign({}, SIG_BASE, { id: 's2', signal_type: 'SELL', action: 'sell', created_at: '2026-12-25T00:00:06.000Z' })] } });
+  const sigMissing = Object.assign({}, SIG_BASE, { id: 's-missing' });
+  delete sigMissing.created_at;
+  add({ id: 'w2-signals-created-at-falsy', method: 'GET', path: `/api/experiment/${EXP}/signals`, fixture: 'data_read',
+    state: { strategy_signals: [
+      Object.assign({}, SIG_BASE, { id: 's-null', created_at: null }),
+      sigMissing,
+      Object.assign({}, SIG_BASE, { id: 's-zero', created_at: 0 }),
+    ] } });
   add({ id: 'w2-signals-filters', method: 'GET', path: `/api/experiment/${EXP}/signals`, query: { action: 'buy', signalType: 'BUY', excludeSignalType: 'OBSERVE', tokenAddress: '0xtokenA', limit: '1', offset: '0' }, fixture: 'data_read',
     state: { strategy_signals: [SIG_BASE] } });
   add({ id: 'w2-signals-db-error-200', method: 'GET', path: `/api/experiment/${EXP}/signals`, fixture: 'data_read',
     state: {}, errors: { 'strategy_signals.select': { message: 'sig-boom', code: 'XX000' } } });
   add({ id: 'w2-trades-b3-four-keys-omitted', method: 'GET', path: `/api/experiment/${EXP}/trades`, fixture: 'data_read',
     state: { trades: [TRADE_BASE, Object.assign({}, TRADE_BASE, { id: 't2', executed_at: null, metadata: null, success: false, trade_direction: 'sell', trade_status: 'failed' })] } });
+  const tradeMissingStatus = Object.assign({}, TRADE_BASE, { id: 't-missing-status', status: 'success' });
+  delete tradeMissingStatus.trade_status;
+  add({ id: 'w2-trades-status-only-trade_status', method: 'GET', path: `/api/experiment/${EXP}/trades`, fixture: 'data_read',
+    state: { trades: [
+      Object.assign({}, TRADE_BASE, { id: 't-null-status', trade_status: null, status: 'failed' }),
+      tradeMissingStatus,
+    ] } });
   add({ id: 'w2-trades-filters', method: 'GET', path: `/api/experiment/${EXP}/trades`, query: { success: 'true', direction: 'buy', tokenAddress: '0xtokenA', limit: '2', offset: '0' }, fixture: 'data_read',
     state: { trades: [TRADE_BASE, Object.assign({}, TRADE_BASE, { id: 't2', success: false, token_address: '0xother' })] } });
   add({ id: 'w2-trades-success-TRUE-false-filter', method: 'GET', path: `/api/experiment/${EXP}/trades`, query: { success: 'TRUE' }, fixture: 'data_read',
@@ -2160,6 +2193,15 @@ function buildW2Cases() {
     ], token_profiles: [{ token_address: '0xa', category: 'wash', peak_mcap_usd: null, max_change_percent: null, final_change_percent: 5 }] } });
   add({ id: 'w2-tokens-db-error-tokens-empty', method: 'GET', path: `/api/experiment/${EXP}/tokens`, fixture: 'data_read',
     state: { experiments: [] }, errors: { 'experiment_tokens.select': { message: 'tk-boom', code: 'XX000' } } });
+  const manyTokens = Array.from({ length: 1001 }, (_, i) => ({
+    experiment_id: EXP, token_address: `0xt${String(i).padStart(4, '0')}`, status: 'bought', discovered_at: '2026-01-01T00:00:00Z',
+  }));
+  add({ id: 'w2-tokens-page2-error-retains-page1', method: 'GET', path: `/api/experiment/${EXP}/tokens`, query: { limit: '1500' }, fixture: 'data_read',
+    state: { experiments: [baseExp()], experiment_tokens: manyTokens },
+    errors: { 'experiment_tokens.select': [null, { message: 'page2-boom', code: 'XX000' }] } });
+  add({ id: 'w2-tokens-page1-error-retains-page2', method: 'GET', path: `/api/experiment/${EXP}/tokens`, query: { limit: '1500' }, fixture: 'data_read',
+    state: { experiments: [baseExp()], experiment_tokens: manyTokens },
+    errors: { 'experiment_tokens.select': [{ message: 'page1-boom', code: 'XX000' }, null] } });
   add({ id: 'w2-tokens-metadata-ok', method: 'POST', path: `/api/experiment/${EXP}/tokens/metadata`, fixture: 'data_read',
     body: { addresses: ['0xa', '0xb'] },
     state: { experiments: [baseExp()], experiment_tokens: [
@@ -2225,13 +2267,13 @@ function buildW2Cases() {
   add({ id: 'w2-refresh-prices-update-failed-count', method: 'POST', path: `/api/experiment/${EXP}/tokens/refresh-prices`, fixture: 'kline_refresh',
     state: { experiment_tokens: [{ experiment_id: EXP, token_address: '0xa' }, { experiment_id: EXP, token_address: '0xb' }],
       wss_price_ticks: [
-        { token_address: '0xa', price_usd: '0.001', block_time: '2026-12-25T00:00:02Z' },
-        { token_address: '0xb', price_usd: '0.1', block_time: '2026-12-25T00:00:03Z' },
+        { token_address: '0xa', price_usd: '0.001', block_time: '2026-12-25T00:00:02Z', price_outlier: false },
+        { token_address: '0xb', price_usd: '0.1', block_time: '2026-12-25T00:00:03Z', price_outlier: false },
       ] },
     errors: { 'experiment_tokens.update': { message: 'u-boom', code: 'XX000' } } });
   add({ id: 'w2-refresh-prices-nan-price-skips', method: 'POST', path: `/api/experiment/${EXP}/tokens/refresh-prices`, fixture: 'kline_refresh',
     state: { experiment_tokens: [{ experiment_id: EXP, token_address: '0xa' }],
-      wss_price_ticks: [{ token_address: '0xa', price_usd: 'abc', block_time: '2026-12-25T00:00:02Z' }] } });
+      wss_price_ticks: [{ token_address: '0xa', price_usd: 'abc', block_time: '2026-12-25T00:00:02Z', price_outlier: false }] } });
 
   // ===================== DELETE guard (DIV-M6-001) =====================
   add({ id: 'w2-delete-has-data-409-zero-delete', method: 'DELETE', path: `/api/experiment/${EXP}`, fixture: 'delete_guard',
@@ -2474,14 +2516,31 @@ function buildW2Cases() {
     state: { experiments: [{ id: EXP, created_at: null, started_at: '2026-12-25T00:00:00.000Z' }] } });
   add(post('w2-create-trading-mode-null-no-name', { trading_mode: null, strategy: { strategyId: okPack.id } }));
   add(post('w2-create-body-null-json', 'null'));
+  // B7 / DIV-M6-007: W2 now consumes request bodies; valid brotli JSON body.
+  // JS express.json inflates br and reaches the handler; Rust body middleware
+  // still rejects br explicitly (see divergence DIV-M6-007 pending Lead/spec
+  // decision on brotli support vs extending the divergence to W2 routes).
+  add(post('w2-create-body-br-valid', null, {
+    headers: { 'content-type': 'application/json', 'content-encoding': 'br' },
+    bodyBase64: zlib.brotliCompressSync(Buffer.from(JSON.stringify({
+      experiment_name: 'br-ok', trading_mode: 'virtual', strategy: { strategyId: okPack.id },
+    }))).toString('base64'),
+    state: repo(),
+    rustExpect: {
+      status: 500,
+      json: { success: false, error: 'unsupported content encoding "br"' },
+      db_calls: [],
+    },
+    divergence: 'DIV-M6-007',
+  }));
   add(post('w2-create-case-unsynced-many', { experiment_name: 'bt-c', trading_mode: 'backtest', backtest: { caseCollectionId: 'col-1' }, strategy: { strategyId: okPack.id } },
     { state: Object.assign(repo(), {
       case_collections: [{ id: 'col-1', name: 'c1', description: '', created_at: '2026-12-25T00:00:00.000Z', updated_at: '2026-12-25T00:00:00.000Z' }],
-      case_collection_tokens: [1, 2, 3, 4, 5, 6].map((i) => ({ id: String(i), token_address: `0x${i}`, sync_state: 'pending', added_at: `2026-01-0${i}T00:00:00Z` })) }) }));
+      case_collection_tokens: [1, 2, 3, 4, 5, 6].map((i) => ({ id: String(i), collection_id: 'col-1', token_address: `0x${i}`, sync_state: 'pending', added_at: `2026-01-0${i}T00:00:00Z` })) }) }));
   add(post('w2-create-case-start-invalid-end-valid', { experiment_name: 'bt-c', trading_mode: 'backtest', backtest: { caseCollectionId: 'col-1', startTime: 'bad', endTime: '2026-12-02T00:00:00Z' }, strategy: { strategyId: okPack.id } },
     { state: Object.assign(repo(), {
       case_collections: [{ id: 'col-1', name: 'c1', description: '', created_at: '2026-12-25T00:00:00.000Z', updated_at: '2026-12-25T00:00:00.000Z' }],
-      case_collection_tokens: [{ id: '1', token_address: '0xa', sync_state: 'synced', added_at: '2026-01-01T00:00:00Z' }] }) }));
+      case_collection_tokens: [{ id: '1', collection_id: 'col-1', token_address: '0xa', sync_state: 'synced', added_at: '2026-01-01T00:00:00Z' }] }) }));
   add({ id: 'w2-delete-empty-not-exists-ok', method: 'DELETE', path: `/api/experiment/${EXP}`, fixture: 'delete_guard',
     state: {},
     rustExpect: {
@@ -2590,6 +2649,24 @@ function runW2Oracle() {
       errors: { 'experiments.update': { message: 'violates not-null constraint', code: '23502' } } },
     { id: 'o-portfolio-other-error-200', method: 'GET', path: `/api/experiment/${EXP}/portfolio`,
       state: {}, errors: { 'portfolio_snapshots.select': { message: 'boom' } } },
+    // B1: corrected fixtures must exercise real case / refresh branches.
+    { id: 'o-b1-case-partial-ok', method: 'POST', path: '/api/experiments',
+      body: { experiment_name: 'bt-c', trading_mode: 'backtest', strategy: { strategyId: pack.id },
+        backtest: { caseCollectionId: 'col-1', allowPartialCaseSync: true, ignoreLaunchPriceBnb: true,
+          startTime: '2026-12-01T00:00:00Z', endTime: '2026-12-02T00:00:00Z', initialBalance: 55 } },
+      state: { strategy_library: [pack],
+        case_collections: [{ id: 'col-1', name: 'c1', description: '', created_at: '2026-12-25T00:00:00.000Z', updated_at: '2026-12-25T00:00:00.000Z' }],
+        case_collection_tokens: [{ id: '1', collection_id: 'col-1', token_address: '0xa', sync_state: 'pending', added_at: '2026-01-01T00:00:00Z' }] } },
+    { id: 'o-b1-refresh-update-fail', method: 'POST', path: `/api/experiment/${EXP}/tokens/refresh-prices`,
+      state: { experiment_tokens: [{ experiment_id: EXP, token_address: '0xa' }, { experiment_id: EXP, token_address: '0xb' }],
+        wss_price_ticks: [
+          { token_address: '0xa', price_usd: '0.001', block_time: '2026-12-25T00:00:02Z', price_outlier: false },
+          { token_address: '0xb', price_usd: '0.1', block_time: '2026-12-25T00:00:03Z', price_outlier: false },
+        ] },
+      errors: { 'experiment_tokens.update': { message: 'u-boom', code: 'XX000' } } },
+    { id: 'o-b1-refresh-nan', method: 'POST', path: `/api/experiment/${EXP}/tokens/refresh-prices`,
+      state: { experiment_tokens: [{ experiment_id: EXP, token_address: '0xa' }],
+        wss_price_ticks: [{ token_address: '0xa', price_usd: 'abc', block_time: '2026-12-25T00:00:02Z', price_outlier: false }] } },
   ];
   const built = defs.map((d) => w2BuildCase(d));
   const results = w2RunGroup(Object.assign({}, FAKE_DB_BOOT), built.map((b) => b.child));
@@ -2663,6 +2740,31 @@ function runW2Oracle() {
   {
     const { r, json } = get('o-portfolio-other-error-200');
     check('portfolio non-42P01 error → HTTP 200 success:false', r.status === 200 && json && json.success === false && json.snapshots.length === 0, { status: r.status, json });
+  }
+  {
+    const { r, json } = get('o-b1-case-partial-ok');
+    const bt = json && json.data && json.data.config && json.data.config.backtest;
+    check('B1 case partial-ok → 200 platform both + backtest fields',
+      r.status === 200 && json && json.success === true && json.data.config.platform === 'both'
+        && bt && bt.caseCollectionId === 'col-1' && bt.initialBalance === 55 && bt.ignoreLaunchPriceBnb === true
+        && bt.startTime === '2026-12-01T00:00:00.000Z' && bt.endTime === '2026-12-02T00:00:00.000Z',
+      { status: r.status, json });
+  }
+  {
+    const { r, json } = get('o-b1-refresh-update-fail');
+    const upd = r.db_calls.filter((c) => c.table === 'experiment_tokens' && c.op === 'update');
+    check('B1 refresh update-failed-count → 200 updated:0 failed:2 with 2 updates',
+      r.status === 200 && json && json.updated === 0 && json.failed === 2
+        && json.message === '成功更新 0 个代币价格' && upd.length === 2,
+      { status: r.status, json, upd: upd.length });
+  }
+  {
+    const { r, json } = get('o-b1-refresh-nan');
+    const upd = r.db_calls.filter((c) => c.op === 'update');
+    check('B1 refresh NaN price skips → 200 updated:0 failed:0 zero update',
+      r.status === 200 && json && json.updated === 0 && json.failed === 0
+        && json.message === '成功更新 0 个代币价格' && upd.length === 0,
+      { status: r.status, json, upd: upd.length });
   }
   const ok = checks.every((c) => c.ok);
   console.log(JSON.stringify({ ok, mode: 'w2-oracle', total: checks.length, passed: checks.filter((c) => c.ok).length, failed: checks.filter((c) => !c.ok) }, null, 2));

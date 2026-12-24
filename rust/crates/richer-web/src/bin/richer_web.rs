@@ -1,8 +1,8 @@
-//! `richer-web` local server binary (M6 W1). Local-only deployment contract:
+//! `richer-web` local server binary (M6 W1+W2). Local-only deployment contract:
 //! binds loopback by default; remote hosts must not start the web server
-//! (`no-web-server-on-remote`). DB access is not implemented in W1; startup
-//! validates DB env exactly like JS `dbManager.getClient()` (fail-fast, no
-//! network connection).
+//! (`no-web-server-on-remote`). Startup validates DB env exactly like JS
+//! `dbManager.getClient()` (fail-fast) and checks the system `curl` dependency
+//! used by the production PostgREST adapter (no network connection at boot).
 
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -13,7 +13,7 @@ use richer_web::config::{
     default_repo_root, parse_cli_args, resolve_env_file, CliArgs, WebEnv,
 };
 use richer_web::crypto::{OsRandom, WebCrypto};
-use richer_web::db_http::PostgrestCurlDb;
+use richer_web::db_http::{check_curl_available, PostgrestCurlDb};
 use richer_web::ids::RandomIds;
 use richer_web::fs::{RealFs, WebRoots};
 use richer_web::logger::{Log, StdLogger};
@@ -53,6 +53,7 @@ fn startup(parsed: &CliArgs, repo_root: std::path::PathBuf, env: WebEnv) -> Resu
 
     // Same eager validation as JS constructor (dbManager.getClient()).
     let db_config = env.db_config()?;
+    check_curl_available().map_err(|e| format!("DB adapter 启动检查失败: {e}"))?;
     let default_config = env.load_default_config(&repo_root)?;
     let port = env.web_port()?;
     let roots = WebRoots::from_repo_root(&repo_root);
@@ -110,6 +111,6 @@ fn startup(parsed: &CliArgs, repo_root: std::path::PathBuf, env: WebEnv) -> Resu
 
 fn print_help() {
     println!(
-        "richer-web — richer-js Web server core (M6 W1)\n\n用法: richer-web [--env-file <path>] [--repo-root <path>] [--host <addr>]\n\n默认 env 文件: <repo-root>/config/.env（已存在的环境变量不被覆盖）；默认端口 WEB_PORT，缺省 3000；默认只监听 127.0.0.1（本地部署红线）。"
+        "richer-web — richer-js Web server core (M6 W1+W2)\n\n用法: richer-web [--env-file <path>] [--repo-root <path>] [--host <addr>]\n\n默认 env 文件: <repo-root>/config/.env（已存在的环境变量不被覆盖）；默认端口 WEB_PORT，缺省 3000；默认只监听 127.0.0.1（本地部署红线）。"
     );
 }

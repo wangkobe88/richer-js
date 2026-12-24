@@ -363,6 +363,7 @@ name = "richer-web"
 version = "0.1.0"
 dependencies = [
  "richer-analysis",
+ "richer-backtest",
  "richer-core",
  "richer-strategy",
  "serde",

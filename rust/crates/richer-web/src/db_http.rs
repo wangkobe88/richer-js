@@ -1,13 +1,20 @@
 //! Production PostgREST adapter for the `richer-web` binary (service-key
 //! semantics, 72s timeout, count/head/range/order/JSON-path filters).
 //!
-//! Offline workspace: HTTPS is delegated to the system `curl` binary through
-//! `std::process::Command` (same pattern as `richer-collector` adapters), so
-//! no new HTTP/TLS cargo dependency is required. Pure request construction is
-//! exposed for unit tests; only the binary wires this adapter.
+//! Wire shape mirrors `@supabase/postgrest-js` (URLSearchParams encoding,
+//! single comma-joined `order=`, schema profile headers, mutation Prefer
+//! merging, DELETE without body). HTTPS is delegated to the system `curl`
+//! binary because the workspace has no approved HTTP client crate yet; the
+//! service key and request URL are passed through a `0600` `curl -K` config
+//! file instead of argv, and curl availability is checked at startup. Pure
+//! request construction and response mapping are exposed for unit tests; only
+//! the binary wires this adapter.
 
+use std::fs::OpenOptions;
 use std::io::Write;
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde_json::Value;
 
@@ -15,7 +22,12 @@ use crate::config::{DbConfig, KeySource};
 use crate::db::{DbCall, DbError, DbResponse, WebDb};
 use crate::js;
 
+#[cfg(unix)]
+use std::os::unix::fs::OpenOptionsExt;
+
 pub const DEFAULT_TIMEOUT_MS: u64 = 72_000;
+
+static CONFIG_SEQ: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, Clone)]
 pub struct PreparedRequest {
@@ -25,18 +37,18 @@ pub struct PreparedRequest {
     pub body: Option<String>,
 }
 
-fn encode_q(s: &str) -> String {
+/// `URLSearchParams` encoding: unreserved `A-Z a-z 0-9 * - . _`, space -> `+`,
+/// everything else `%XX` (uppercase). Note `~`, `!`, `'`, `(`, `)`, `,`, `:` are
+/// percent-encoded by WHATWG form-urlencoded serialization.
+pub fn encode_q(s: &str) -> String {
     let mut out = String::new();
     for &b in s.as_bytes() {
-        let unreserved = b.is_ascii_alphanumeric()
-            || matches!(
-                b,
-                b'-' | b'_' | b'.' | b'~' | b',' | b'(' | b')' | b'*' | b'!' | b'\'' | b':'
-            );
-        if unreserved {
-            out.push(b as char);
-        } else {
-            out.push_str(&format!("%{:02X}", b));
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'*' | b'-' | b'.' | b'_' => {
+                out.push(b as char)
+            }
+            b' ' => out.push('+'),
+            _ => out.push_str(&format!("%{:02X}", b)),
         }
     }
     out
@@ -50,140 +62,164 @@ fn filter_value_string(v: &Value) -> String {
     }
 }
 
+fn push_filter(params: &mut Vec<String>, col: &str, raw: &str) {
+    params.push(format!("{}={}", encode_q(col), encode_q(raw)));
+}
+
 /// Build the PostgREST HTTP request for a `DbCall` (pure; unit-tested).
 pub fn build_request(cfg: &DbConfig, call: &DbCall) -> PreparedRequest {
     let mut params: Vec<String> = Vec::new();
     let is_head = call.op == "count_head";
     let is_count = call.count.as_deref() == Some("exact") || is_head;
-    let mut orders: Vec<String> = Vec::new();
-    let mut has_body = false;
     let method = match call.op.as_str() {
         "select" | "count_head" => {
-            let cols = call.columns.as_deref().unwrap_or("*");
-            params.push(format!("select={}", encode_q(cols)));
             if is_head {
                 "HEAD"
             } else {
                 "GET"
             }
         }
-        "insert" => {
-            has_body = true;
-            "POST"
-        }
-        "upsert" => {
-            has_body = true;
-            "POST"
-        }
-        "update" => {
-            has_body = true;
-            "PATCH"
-        }
-        "delete" => {
-            has_body = true;
-            "DELETE"
-        }
+        "insert" | "upsert" => "POST",
+        "update" => "PATCH",
+        "delete" => "DELETE",
         _ => "GET",
     };
+    let is_mutation = matches!(call.op.as_str(), "insert" | "upsert" | "update" | "delete");
+
+    // supabase-js: upsert() sets on_conflict first; .select() then sets select.
+    if call.op == "upsert" {
+        params.push(format!("on_conflict={}", encode_q("id")));
+    }
+    if matches!(call.op.as_str(), "select" | "count_head") {
+        let cols = call.columns.as_deref().unwrap_or("*");
+        params.push(format!("select={}", encode_q(cols)));
+    }
+
+    let mut orders: Vec<String> = Vec::new();
+    let mut order_pos: Option<usize> = None;
     for (op, col, val) in &call.filters {
         match op.as_str() {
             "eq" => {
-                if matches!(val, Value::Null) {
-                    params.push(format!("{}=is.null", encode_q(col)));
-                } else {
-                    params.push(format!(
-                        "{}={}.{}",
-                        encode_q(col),
-                        "eq",
-                        encode_q(&filter_value_string(val))
-                    ));
-                }
+                // supabase-js emits `eq.${value}` even for null (`eq.null`);
+                // null-safe checks use `.is(col, null)` (`is.null`).
+                push_filter(&mut params, col, &format!("eq.{}", filter_value_string(val)));
             }
             "neq" | "gt" | "gte" | "lt" | "lte" | "ilike" => {
-                params.push(format!(
-                    "{}={}.{}",
-                    encode_q(col),
-                    op,
-                    encode_q(&filter_value_string(val))
-                ));
+                push_filter(
+                    &mut params,
+                    col,
+                    &format!("{}.{}", op, filter_value_string(val)),
+                );
             }
             "in" => {
                 let items: Vec<String> = match val.as_array() {
-                    Some(arr) => arr
-                        .iter()
-                        .map(|v| encode_q(&filter_value_string(v)))
-                        .collect(),
+                    Some(arr) => arr.iter().map(filter_value_string).collect(),
                     None => Vec::new(),
                 };
-                params.push(format!("{}=in.({})", encode_q(col), items.join(",")));
+                push_filter(&mut params, col, &format!("in.({})", items.join(",")));
             }
-            "is" => params.push(format!("{}=is.null", encode_q(col))),
-            "not_is" => params.push(format!("{}=not.is.null", encode_q(col))),
+            "is" => {
+                let raw = match val {
+                    Value::Bool(true) => "is.true",
+                    Value::Bool(false) => "is.false",
+                    Value::Null => "is.null",
+                    _ => "is.null",
+                };
+                push_filter(&mut params, col, raw);
+            }
+            "not_is" => push_filter(&mut params, col, "not.is.null"),
             "or" => {
                 let expr = filter_value_string(val);
-                params.push(format!("or=({})", encode_q(&expr)));
+                params.push(format!("or={}", encode_q(&format!("({expr})"))));
             }
             "order" => {
+                if order_pos.is_none() {
+                    order_pos = Some(params.len());
+                }
                 let dir = if matches!(val, Value::String(s) if s == "desc") {
                     "desc"
                 } else {
                     "asc"
                 };
-                orders.push(format!("order={}.{}", encode_q(col), dir));
+                // supabase-js joins multiple .order() calls into one comma list.
+                orders.push(format!("{}.{}", col, dir));
             }
             _ => {}
         }
     }
-    params.extend(orders);
+    if let Some(pos) = order_pos {
+        params.insert(pos, format!("order={}", encode_q(&orders.join(","))));
+    }
     if let Some((start, end)) = call.range {
-        params.push(format!("offset={}", start));
-        params.push(format!("limit={}", end - start + 1));
+        params.push(format!("offset={}", encode_q(&start.to_string())));
+        params.push(format!("limit={}", encode_q(&(end - start + 1).to_string())));
     } else if let Some(limit) = call.limit {
-        params.push(format!("limit={}", limit));
+        params.push(format!("limit={}", encode_q(&limit.to_string())));
     }
-    if call.op == "upsert" {
-        params.push("on_conflict=id".to_string());
+    if is_mutation {
+        if let Some(cols) = &call.columns {
+            params.push(format!("select={}", encode_q(cols)));
+        }
     }
-    let mut url = format!("{}/rest/v1/{}", cfg.url.trim_end_matches('/'), call.table);
+
+    let mut url = format!(
+        "{}/rest/v1/{}",
+        cfg.url.trim_end_matches('/'),
+        call.table
+    );
     if !params.is_empty() {
         url.push('?');
         url.push_str(&params.join("&"));
     }
-    let accept = if call.single.as_deref() == Some("single") {
-        "application/vnd.pgrst.object+json"
+
+    let mut headers: Vec<(String, String)> = Vec::new();
+    match call.single.as_deref() {
+        Some("single") => headers.push((
+            "Accept".to_string(),
+            "application/vnd.pgrst.object+json".to_string(),
+        )),
+        Some("maybeSingle") => headers.push((
+            "Accept".to_string(),
+            if method == "GET" {
+                "application/json".to_string()
+            } else {
+                "application/vnd.pgrst.object+json".to_string()
+            },
+        )),
+        _ => {}
+    }
+    headers.push(("apikey".to_string(), cfg.key.clone()));
+    headers.push(("Authorization".to_string(), format!("Bearer {}", cfg.key)));
+    if method == "GET" || method == "HEAD" {
+        headers.push(("Accept-Profile".to_string(), "public".to_string()));
     } else {
-        "application/json"
-    };
-    let mut headers = vec![
-        ("apikey".to_string(), cfg.key.clone()),
-        ("Authorization".to_string(), format!("Bearer {}", cfg.key)),
-        ("Accept".to_string(), accept.to_string()),
-    ];
+        headers.push(("Content-Profile".to_string(), "public".to_string()));
+    }
+    if method != "GET" && method != "HEAD" {
+        headers.push(("Content-Type".to_string(), "application/json".to_string()));
+    }
     let mut prefer: Vec<String> = Vec::new();
+    if call.op == "upsert" {
+        prefer.push("resolution=merge-duplicates".to_string());
+    }
     if is_count {
         prefer.push("count=exact".to_string());
     }
-    if matches!(call.op.as_str(), "insert" | "upsert" | "update" | "delete") {
-        if call.op == "upsert" {
-            prefer.push("resolution=merge-duplicates".to_string());
-        }
-        if call.columns.is_some() {
-            prefer.push("return=representation".to_string());
-        } else {
-            prefer.push("return=minimal".to_string());
-        }
+    if is_mutation && call.columns.is_some() {
+        prefer.push("return=representation".to_string());
     }
     if !prefer.is_empty() {
-        headers.push(("Prefer".to_string(), prefer.join(",")));
+        headers.push(("Prefer".to_string(), prefer.join(", ")));
     }
-    if has_body {
-        headers.push(("Content-Type".to_string(), "application/json".to_string()));
-    }
-    let body = if has_body {
-        Some(match &call.body {
-            Some(v) => serde_json::to_string(v).unwrap_or_else(|_| "null".to_string()),
-            None => "null".to_string(),
-        })
+
+    let body = if is_mutation && call.op != "delete" {
+        match &call.body {
+            Some(v) => match serde_json::to_string(v) {
+                Ok(s) => Some(s),
+                Err(_) => None,
+            },
+            None => None,
+        }
     } else {
         None
     };
@@ -195,62 +231,159 @@ pub fn build_request(cfg: &DbConfig, call: &DbCall) -> PreparedRequest {
     }
 }
 
-pub struct PostgrestCurlDb {
-    cfg: DbConfig,
-    timeout_ms: u64,
+fn curl_config_quote(s: &str) -> Result<String, DbError> {
+    if s.chars().any(|c| c == '\n' || c == '\r' || c == '\0') {
+        return Err(DbError::new("curl config header/value contains control character"));
+    }
+    let mut out = String::from("\"");
+    for ch in s.chars() {
+        if ch == '\\' || ch == '"' {
+            out.push('\\');
+        }
+        out.push(ch);
+    }
+    out.push('"');
+    Ok(out)
 }
 
-impl PostgrestCurlDb {
-    pub fn new(cfg: DbConfig) -> Self {
-        Self {
-            cfg,
-            timeout_ms: DEFAULT_TIMEOUT_MS,
-        }
-    }
-
-    pub fn with_timeout(mut self, ms: u64) -> Self {
-        self.timeout_ms = ms;
-        self
-    }
-}
-
-fn run_curl(req: &PreparedRequest, timeout_ms: u64) -> Result<(u16, Vec<(String, String)>, Vec<u8>), DbError> {
-    let secs = ((timeout_ms as f64) / 1000.0).ceil().max(1.0) as u64;
-    let mut cmd = Command::new("curl");
-    cmd.args(["-sS", "-m", &secs.to_string(), "-i"]);
-    if req.method == "HEAD" {
-        cmd.arg("--head");
-    } else {
-        cmd.args(["-X", &req.method]);
-        if req.body.is_some() {
-            cmd.args(["--data-binary", "@-"]);
-        }
-    }
+/// Render the `curl -K` config file (URL + headers, including the service
+/// key). Written to a `0600` temp file and never passed through argv.
+pub fn build_curl_config(req: &PreparedRequest) -> Result<String, DbError> {
+    let mut out = String::new();
+    out.push_str("url = ");
+    out.push_str(&curl_config_quote(&req.url)?);
+    out.push('\n');
     for (k, v) in &req.headers {
-        cmd.args(["-H", &format!("{}: {}", k, v)]);
+        out.push_str("header = ");
+        out.push_str(&curl_config_quote(&format!("{k}: {v}"))?);
+        out.push('\n');
     }
-    cmd.arg(&req.url);
-    cmd.stdin(if !req.method.eq("HEAD") && req.body.is_some() {
-        Stdio::piped()
+    Ok(out)
+}
+
+/// Build curl argv without secrets (URL/headers live in the `-K` config file;
+/// request body is piped on stdin).
+pub fn build_curl_args(req: &PreparedRequest, timeout_ms: u64, config_path: &str) -> Vec<String> {
+    let secs = (timeout_ms as f64 / 1000.0).ceil().max(1.0) as u64;
+    let mut args = vec![
+        "-sS".to_string(),
+        "-L".to_string(),
+        "--noproxy".to_string(),
+        "*".to_string(),
+        "-m".to_string(),
+        secs.to_string(),
+        "-K".to_string(),
+        config_path.to_string(),
+        "-i".to_string(),
+    ];
+    if req.method == "HEAD" {
+        args.push("--head".to_string());
     } else {
-        Stdio::null()
-    });
+        args.push("-X".to_string());
+        args.push(req.method.clone());
+        if req.body.is_some() {
+            args.push("--data-binary".to_string());
+            args.push("@-".to_string());
+        }
+    }
+    args
+}
+
+/// JS `dbManager` timeout wrapper text (`请求超时（超过 72 秒）`).
+pub fn timeout_message(timeout_ms: u64) -> String {
+    let secs = timeout_ms as f64 / 1000.0;
+    format!(
+        "请求超时（超过 {} 秒）",
+        richer_core::jsnum::number_to_string(secs)
+    )
+}
+
+/// Startup fail-fast check for the system curl dependency.
+pub fn check_curl_available() -> Result<(), String> {
+    let output = Command::new("curl")
+        .arg("--version")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .map_err(|e| format!("无法执行 curl（DB adapter 依赖系统 curl）: {e}"))?;
+    if !output.status.success() {
+        return Err("curl --version 返回非零退出码（DB adapter 依赖系统 curl）".to_string());
+    }
+    Ok(())
+}
+
+struct TempConfigFile {
+    path: PathBuf,
+}
+
+impl Drop for TempConfigFile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.path);
+    }
+}
+
+fn write_curl_config(req: &PreparedRequest) -> Result<TempConfigFile, DbError> {
+    let content = build_curl_config(req)?;
+    let dir = std::env::temp_dir();
+    let pid = std::process::id();
+    for attempt in 0..100u32 {
+        let seq = CONFIG_SEQ.fetch_add(1, Ordering::Relaxed);
+        let path = dir.join(format!("richer-web-curl-{pid}-{seq}-{attempt}.conf"));
+        let mut opts = OpenOptions::new();
+        opts.write(true).create_new(true);
+        #[cfg(unix)]
+        opts.mode(0o600);
+        match opts.open(&path) {
+            Ok(mut file) => {
+                if let Err(err) = file.write_all(content.as_bytes()) {
+                    let _ = std::fs::remove_file(&path);
+                    return Err(DbError::new(format!("curl config write failed: {err}")));
+                }
+                let _ = file.flush();
+                return Ok(TempConfigFile { path });
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(err) => return Err(DbError::new(format!("curl config create failed: {err}"))),
+        }
+    }
+    Err(DbError::new("curl config create failed: exhausted temp file names"))
+}
+
+fn run_curl(
+    req: &PreparedRequest,
+    timeout_ms: u64,
+) -> Result<(u16, Vec<(String, String)>, Vec<u8>), DbError> {
+    let config = write_curl_config(req)?;
+    let config_path = config.path.to_string_lossy().to_string();
+    let args = build_curl_args(req, timeout_ms, &config_path);
+    let mut cmd = Command::new("curl");
+    cmd.args(&args);
+    let has_body = req.body.is_some() && req.method != "HEAD";
+    cmd.stdin(if has_body { Stdio::piped() } else { Stdio::null() });
     cmd.stdout(Stdio::piped());
     cmd.stderr(Stdio::piped());
     let mut child = cmd
         .spawn()
         .map_err(|e| DbError::new(format!("curl spawn failed: {e}")))?;
-    if req.method != "HEAD" {
+    if has_body {
         if let Some(body) = &req.body {
             if let Some(mut stdin) = child.stdin.take() {
-                let _ = stdin.write_all(body.as_bytes());
+                if let Err(err) = stdin.write_all(body.as_bytes()) {
+                    let _ = child.wait();
+                    return Err(DbError::new(format!("curl stdin write failed: {err}")));
+                }
             }
         }
     }
     let out = child
         .wait_with_output()
         .map_err(|e| DbError::new(format!("curl wait failed: {e}")))?;
+    drop(config);
     if !out.status.success() {
+        if out.status.code() == Some(28) {
+            return Err(DbError::new(timeout_message(timeout_ms)));
+        }
         let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
         return Err(DbError::new(if stderr.is_empty() {
             "请求超时或失败".to_string()
@@ -262,6 +395,11 @@ fn run_curl(req: &PreparedRequest, timeout_ms: u64) -> Result<(u16, Vec<(String,
     let mut all_headers: Vec<(String, String)> = Vec::new();
     let mut status: u16 = 500;
     loop {
+        // `-L` may emit multiple header blocks (redirects); parse every block
+        // whose first line is an HTTP status line and stop at the body.
+        if !data.starts_with(b"HTTP/") && !data.starts_with(b"http/") {
+            break;
+        }
         let pos = data
             .windows(4)
             .position(|w| w == b"\r\n\r\n")
@@ -289,6 +427,7 @@ fn run_curl(req: &PreparedRequest, timeout_ms: u64) -> Result<(u16, Vec<(String,
             continue;
         }
         status = code;
+        all_headers.clear();
         for line in lines.iter().skip(1) {
             if let Some(idx) = line.find(':') {
                 let k = line[..idx].trim().to_ascii_lowercase();
@@ -296,7 +435,6 @@ fn run_curl(req: &PreparedRequest, timeout_ms: u64) -> Result<(u16, Vec<(String,
                 all_headers.push((k, v));
             }
         }
-        break;
     }
     Ok((status, all_headers, data))
 }
@@ -346,54 +484,93 @@ fn parse_count(headers: &[(String, String)]) -> Option<i64> {
     None
 }
 
+/// Decode a PostgREST HTTP response into `DbResponse` (pure; unit-tested).
+pub fn decode_response(
+    call: &DbCall,
+    status: u16,
+    headers: &[(String, String)],
+    body: &[u8],
+) -> Result<DbResponse, DbError> {
+    if !(200..300).contains(&status) {
+        return Err(parse_error(status, body));
+    }
+    let count = parse_count(headers);
+    if call.op == "count_head" {
+        // DIV-M6-001 red line: a count probe without a valid Content-Range must
+        // never look like "0 rows" (fail-open would allow deleting data).
+        let total = match count {
+            Some(n) if n >= 0 => n,
+            _ => {
+                return Err(DbError::new(
+                    "PostgREST count_head 响应缺少有效的 Content-Range 计数",
+                ))
+            }
+        };
+        return Ok(DbResponse {
+            rows: Vec::new(),
+            count: Some(total),
+        });
+    }
+    let rows: Vec<Value> = if body.is_empty() {
+        Vec::new()
+    } else {
+        match serde_json::from_slice::<Value>(body) {
+            Ok(Value::Array(items)) => items,
+            Ok(Value::Object(obj)) => vec![Value::Object(obj)],
+            Ok(Value::Null) => Vec::new(),
+            Ok(other) => vec![other],
+            Err(_) => {
+                return Err(DbError::new("invalid JSON response from PostgREST"));
+            }
+        }
+    };
+    let rows = match call.single.as_deref() {
+        Some("single") => {
+            if rows.len() != 1 {
+                return Err(DbError::pgrst116());
+            }
+            rows
+        }
+        Some("maybeSingle") => {
+            if rows.len() > 1 {
+                return Err(DbError::pgrst116());
+            }
+            rows
+        }
+        _ => rows,
+    };
+    let count = if call.count.as_deref() == Some("exact") {
+        count
+    } else {
+        None
+    };
+    Ok(DbResponse { rows, count })
+}
+
+pub struct PostgrestCurlDb {
+    cfg: DbConfig,
+    timeout_ms: u64,
+}
+
+impl PostgrestCurlDb {
+    pub fn new(cfg: DbConfig) -> Self {
+        Self {
+            cfg,
+            timeout_ms: DEFAULT_TIMEOUT_MS,
+        }
+    }
+
+    pub fn with_timeout(mut self, ms: u64) -> Self {
+        self.timeout_ms = ms;
+        self
+    }
+}
+
 impl WebDb for PostgrestCurlDb {
     fn execute(&self, call: &DbCall) -> Result<DbResponse, DbError> {
         let req = build_request(&self.cfg, call);
         let (status, headers, body) = run_curl(&req, self.timeout_ms)?;
-        if !(200..300).contains(&status) {
-            return Err(parse_error(status, &body));
-        }
-        let count = parse_count(&headers);
-        if call.op == "count_head" {
-            return Ok(DbResponse {
-                rows: Vec::new(),
-                count: Some(count.unwrap_or(0)),
-            });
-        }
-        let rows: Vec<Value> = if body.is_empty() {
-            Vec::new()
-        } else {
-            match serde_json::from_slice::<Value>(&body) {
-                Ok(Value::Array(items)) => items,
-                Ok(Value::Object(obj)) => vec![Value::Object(obj)],
-                Ok(Value::Null) => Vec::new(),
-                Ok(other) => vec![other],
-                Err(_) => {
-                    return Err(DbError::new("invalid JSON response from PostgREST"));
-                }
-            }
-        };
-        let rows = match call.single.as_deref() {
-            Some("single") => {
-                if rows.len() != 1 {
-                    return Err(DbError::pgrst116());
-                }
-                rows
-            }
-            Some("maybeSingle") => {
-                if rows.len() > 1 {
-                    return Err(DbError::pgrst116());
-                }
-                rows
-            }
-            _ => rows,
-        };
-        let count = if call.count.as_deref() == Some("exact") {
-            count
-        } else {
-            None
-        };
-        Ok(DbResponse { rows, count })
+        decode_response(call, status, &headers, &body)
     }
 
     fn key_source(&self) -> Option<KeySource> {

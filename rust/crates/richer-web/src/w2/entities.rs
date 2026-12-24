@@ -384,12 +384,11 @@ pub fn trade_to_json(row: &Value, ids: &dyn IdGenerator) -> Value {
         Some(x) if js::truthy(x) => Some(x.clone()),
         _ => None,
     };
+    // JS `Trade.fromDatabaseFormat` reads only `trade_status` (constructor's
+    // `tradeData.status` is always undefined); row `status` is never consulted.
     let trade_status = match get("trade_status") {
         Some(x) if js::truthy(x) => x.clone(),
-        _ => match get("status") {
-            Some(x) if js::truthy(x) => x.clone(),
-            _ => Value::String("pending".to_string()),
-        },
+        _ => Value::String("pending".to_string()),
     };
     let success = match get("success") {
         Some(Value::Null) | None => Value::Bool(false),
@@ -440,7 +439,7 @@ pub fn trade_to_json(row: &Value, ids: &dyn IdGenerator) -> Value {
 }
 
 /// `TradeSignal.fromDatabaseFormat(row).toJSON()`.
-pub fn signal_to_json(row: &Value, ids: &dyn IdGenerator, now_ms: f64) -> Value {
+pub fn signal_to_json(row: &Value, ids: &dyn IdGenerator) -> Value {
     let get = |k: &str| row.get(k);
     let id = match get("id") {
         Some(x) if js::truthy(x) => x.clone(),
@@ -463,10 +462,8 @@ pub fn signal_to_json(row: &Value, ids: &dyn IdGenerator, now_ms: f64) -> Value 
         Some(x) if js::truthy(x) => x.clone(),
         _ => Value::Bool(false),
     };
-    let created_ms = match get("created_at") {
-        Some(x) if js::truthy(x) => date_get_time(Some(x)),
-        _ => now_ms,
-    };
+    // JS `new Date(dbRow.created_at)`: null -> epoch 0, missing -> Invalid Date -> null.
+    let created_ms = date_get_time(get("created_at"));
     let metadata_get = |k: &str| -> Option<&Value> { js::prop(Some(&metadata), k) };
     let exec_reason = match metadata_get("execution_reason") {
         Some(x) if js::truthy(x) => x.clone(),

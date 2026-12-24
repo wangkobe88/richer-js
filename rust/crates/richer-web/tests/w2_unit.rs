@@ -13,7 +13,10 @@ use richer_web::crypto::{
     CryptoService, DeterministicRandom, OsRandom, RandomSource, WebCrypto, MISSING_KEY_ERROR,
 };
 use richer_web::db::{DbCall, FakeDb};
-use richer_web::db_http::build_request;
+use richer_web::db_http::{
+    build_curl_args, build_curl_config, build_request, check_curl_available, decode_response,
+    timeout_message,
+};
 use richer_web::fs::{RealFs, WebRoots};
 use richer_web::ids::CounterIds;
 use richer_web::js;
@@ -229,8 +232,9 @@ fn trade_signal_b3_and_aliases() {
     assert_eq!(out["chain"], json!("bsc"));
     assert_eq!(out["trade_direction"], json!("buy"));
     assert_eq!(out["direction"], json!("buy"));
-    assert_eq!(out["trade_status"], json!("failed"));
-    assert_eq!(out["status"], json!("failed"));
+    // JS reads only row `trade_status`; null/falsy -> "pending", row.status ignored.
+    assert_eq!(out["trade_status"], json!("pending"));
+    assert_eq!(out["status"], json!("pending"));
     assert_eq!(out["success"], json!(false));
     assert_eq!(out["is_virtual_trade"], json!(null));
     assert_eq!(out["metadata"], json!({}));
@@ -243,7 +247,7 @@ fn trade_signal_b3_and_aliases() {
         "metadata": {"execution_reason": "", "execution_status": "failed", "executed_at": "t"},
         "executed": null, "created_at": "2026-12-25T00:00:02Z"
     });
-    let sig = signal_to_json(&sig_row, &ids, FIXED_MS as f64);
+    let sig = signal_to_json(&sig_row, &ids);
     assert_eq!(sig["action"], json!("buy"));
     assert_eq!(sig["chain"], json!("bsc"));
     assert_eq!(sig["executed"], json!(false));
@@ -252,6 +256,14 @@ fn trade_signal_b3_and_aliases() {
     assert_eq!(sig["executed_at"], json!("t"));
     assert!(sig.get("token_symbol").is_none());
     assert!(sig.get("reason").is_none());
+
+    // created_at: null -> epoch 0; missing -> Invalid Date -> JSON null (never Clock now).
+    let sig_null = signal_to_json(&json!({"id": "s2", "created_at": null}), &ids);
+    assert_eq!(sig_null["created_at"], json!("1970-01-01T00:00:00.000Z"));
+    assert_eq!(sig_null["timestamp"], json!("1970-01-01T00:00:00.000Z"));
+    let sig_missing = signal_to_json(&json!({"id": "s3"}), &ids);
+    assert_eq!(sig_missing["created_at"], json!(null));
+    assert_eq!(sig_missing["timestamp"], json!(null));
 }
 
 #[test]
@@ -713,10 +725,17 @@ fn db_http_request_builder_maps_postgrest_shapes() {
     assert!(req.url.contains("status=eq.stopped"));
     assert!(req.url.contains("id=gt.0"));
     assert!(req.url.contains("id=in.%28a%2Cb%29") || req.url.contains("id=in.(a,b)"));
-    assert!(req.url.contains("order=created_at.desc"));
-    assert!(req.url.contains("order=id.asc"));
+    // B5: supabase-js merges multiple orders into one comma-separated param,
+    // URLSearchParams-encoded (`%2C`), never repeated `order=` params.
+    assert!(req.url.contains("order=created_at.desc%2Cid.asc"));
+    assert!(!req.url.contains("&order=id.asc"));
     assert!(req.url.contains("offset=0"));
     assert!(req.url.contains("limit=50"));
+    assert!(req
+        .headers
+        .iter()
+        .any(|(k, v)| k == "Accept-Profile" && v == "public"));
+    assert!(!req.headers.iter().any(|(k, _)| k == "Accept"));
     let prefer = req
         .headers
         .iter()
@@ -758,13 +777,127 @@ fn db_http_request_builder_maps_postgrest_shapes() {
         .iter()
         .any(|(k, v)| k == "Accept" && v == "application/vnd.pgrst.object+json"));
 
+    // upsert wire: on_conflict before select; Prefer joined with ", ".
+    assert!(req.url.contains("on_conflict=id&select=*"));
+    assert!(prefer.contains("resolution=merge-duplicates, return=representation"));
+    assert!(req
+        .headers
+        .iter()
+        .any(|(k, v)| k == "Content-Profile" && v == "public"));
+    assert!(req
+        .headers
+        .iter()
+        .any(|(k, v)| k == "Content-Type" && v == "application/json"));
+
     let upd = Query::update("experiments", json!({"config": null})).eq_str("id", "e");
     let req = build_request(&cfg, &upd.call);
     assert_eq!(req.method, "PATCH");
     assert!(req.body.unwrap_or_default().contains("\"config\":null"));
+    // Mutation without `.select()` sends no Prefer at all (JS default minimal).
+    assert!(!req.headers.iter().any(|(k, _)| k == "Prefer"));
+
+    // B6: DELETE carries no body; JS still sends Content-Type application/json.
     let del = Query::delete("experiments").eq_str("id", "e");
     let req = build_request(&cfg, &del.call);
     assert_eq!(req.method, "DELETE");
+    assert!(req.body.is_none());
+    assert!(!req.headers.iter().any(|(k, _)| k == "Prefer"));
+    assert!(req
+        .headers
+        .iter()
+        .any(|(k, v)| k == "Content-Profile" && v == "public"));
+    assert!(req
+        .headers
+        .iter()
+        .any(|(k, v)| k == "Content-Type" && v == "application/json"));
+
+    // URLSearchParams encoding: `~!()',>` etc are percent-encoded, space is `+`.
+    let ors = Query::select("t", "*").or_expr("a.eq.!b,c").in_strs("x", &["a b", "c~d"]);
+    let req = build_request(&cfg, &ors.call);
+    assert!(req.url.contains("or=%28a.eq.%21b%2Cc%29"));
+    assert!(req.url.contains("x=in.%28a+b%2Cc%7Ed%29"));
+
+    // B6: service key/URL live in the 0600 `-K` config, never in curl argv.
+    let sec_req = build_request(&cfg, &call);
+    let conf = build_curl_config(&sec_req).expect("config");
+    assert!(conf.contains("header = \"apikey: svc\""));
+    assert!(conf.contains("url = \"https://example.supabase.co/rest/v1/experiments?"));
+    let args = build_curl_args(&sec_req, 72_000, "/tmp/x.conf");
+    assert!(!args.iter().any(|a| a.contains("svc")));
+    assert!(!args.iter().any(|a| a.contains("example.supabase.co")));
+    assert!(args.iter().any(|a| a == "-K"));
+    assert!(args.iter().any(|a| a == "-L"));
+    assert!(args.windows(2).any(|w| w[0] == "--noproxy" && w[1] == "*"));
+    assert!(!args.iter().any(|a| a.contains("apikey")));
+    assert!(check_curl_available().is_ok());
+    assert_eq!(timeout_message(72_000), "请求超时（超过 72 秒）");
+}
+
+#[test]
+fn db_http_response_decode_fail_closed_count_and_body() {
+    let cfg = DbConfig {
+        url: "https://example.supabase.co".to_string(),
+        key: "svc".to_string(),
+        key_source: KeySource::ServiceKey,
+    };
+    let head = Query::count_head("trades").eq_str("experiment_id", "e");
+    // Missing / malformed / wildcard Content-Range must fail loud (500), never 0.
+    for headers in [
+        vec![],
+        vec![("content-type".to_string(), "application/json".to_string())],
+        vec![("content-range".to_string(), "*/*".to_string())],
+        vec![("content-range".to_string(), "garbage".to_string())],
+    ] {
+        let err = decode_response(&head.call, 200, &headers, b"").expect_err("must fail");
+        assert!(err.message.contains("Content-Range"), "err={}", err.message);
+    }
+    let ok = decode_response(
+        &head.call,
+        200,
+        &[("content-range".to_string(), "*/3".to_string())],
+        b"",
+    )
+    .expect("count");
+    assert_eq!(ok.count, Some(3));
+    let empty = decode_response(
+        &head.call,
+        200,
+        &[("content-range".to_string(), "*/0".to_string())],
+        b"",
+    )
+    .expect("empty count");
+    assert_eq!(empty.count, Some(0));
+    // HTTP error body mapped with PostgREST code/message.
+    let err = decode_response(
+        &head.call,
+        500,
+        &[],
+        br#"{"message":"boom","code":"XX000","details":"d"}"#,
+    )
+    .expect_err("500");
+    assert_eq!(err.message, "boom");
+    assert_eq!(err.code.as_deref(), Some("XX000"));
+    // Normal select body + count header.
+    let q = Query::select("experiments", "*");
+    let res = decode_response(
+        &q.call,
+        200,
+        &[("content-range".to_string(), "0-1/2".to_string())],
+        br#"[{"id":"a"},{"id":"b"}]"#,
+    )
+    .expect("rows");
+    assert_eq!(res.rows.len(), 2);
+    assert_eq!(res.count, None);
+    let select_count = Query::select_count("experiments", "*");
+    let res = decode_response(
+        &select_count.call,
+        200,
+        &[("content-range".to_string(), "0-1/2".to_string())],
+        b"[]",
+    )
+    .expect("count");
+    assert_eq!(res.count, Some(2));
+    let _ = build_request(&cfg, &q.call);
 }
 
 #[test]
@@ -809,4 +942,179 @@ fn build_env_state() -> WebAppState {
         Arc::new(MemoryLogger::new()),
         WebRoots::default_repo_root(),
     )
+}
+
+#[test]
+fn db_http_curl_adapter_loopback_wire_and_count_fail_closed() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::sync::Mutex;
+    use std::thread;
+    use std::time::Duration;
+
+    use richer_web::db::WebDb;
+    use richer_web::db_http::PostgrestCurlDb;
+
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+    let addr = listener.local_addr().expect("addr");
+    let captured: Arc<Mutex<Vec<Vec<u8>>>> = Arc::new(Mutex::new(Vec::new()));
+    let cap = captured.clone();
+    let server = thread::spawn(move || {
+        for _ in 0..4 {
+            let (mut stream, _) = listener.accept().expect("accept");
+            stream
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .expect("timeout");
+            let mut buf: Vec<u8> = Vec::new();
+            let mut tmp = [0u8; 4096];
+            let mut header_end: Option<usize> = None;
+            loop {
+                let n = match stream.read(&mut tmp) {
+                    Ok(n) => n,
+                    Err(_) => break,
+                };
+                if n == 0 {
+                    break;
+                }
+                buf.extend_from_slice(&tmp[..n]);
+                if header_end.is_none() {
+                    if let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                        header_end = Some(pos + 4);
+                    }
+                }
+                if let Some(he) = header_end {
+                    let head = String::from_utf8_lossy(&buf[..he]).to_ascii_lowercase();
+                    let cl = head
+                        .lines()
+                        .find_map(|l| {
+                            l.strip_prefix("content-length:")
+                                .and_then(|v| v.trim().parse::<usize>().ok())
+                        })
+                        .unwrap_or(0);
+                    if buf.len() >= he + cl {
+                        break;
+                    }
+                }
+            }
+            cap.lock().expect("lock").push(buf.clone());
+            let text = String::from_utf8_lossy(&buf);
+            let first = text.lines().next().unwrap_or("");
+            let resp: &[u8] = if first.starts_with("HEAD ") {
+                b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            } else if first.starts_with("GET ") {
+                b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Range: 0-0/1\r\nConnection: close\r\n\r\n[{\"id\":\"e\"}]"
+            } else if first.starts_with("PATCH ") {
+                b"HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            } else if first.starts_with("DELETE ") {
+                b"HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            } else {
+                b"HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            };
+            let _ = stream.write_all(resp);
+            let _ = stream.flush();
+        }
+    });
+
+    let db = PostgrestCurlDb::new(DbConfig {
+        url: format!("http://{addr}"),
+        key: "secret-svc".to_string(),
+        key_source: KeySource::ServiceKey,
+    });
+
+    let select = Query::select_count("experiments", "*")
+        .eq_str("status", "stopped")
+        .order("created_at", false)
+        .order("id", true)
+        .range(0, 49);
+    let res = db.execute(&select.call).expect("select via curl");
+    assert_eq!(res.rows.len(), 1);
+    assert_eq!(res.rows[0]["id"], json!("e"));
+    assert_eq!(res.count, Some(1));
+
+    let upd = Query::update("experiments", json!({"config": null})).eq_str("id", "e");
+    db.execute(&upd.call).expect("patch via curl");
+
+    let del = Query::delete("experiments").eq_str("id", "e");
+    db.execute(&del.call).expect("delete via curl");
+
+    let head = Query::count_head("trades").eq_str("experiment_id", "e");
+    let err = db.execute(&head.call).expect_err("missing Content-Range must fail");
+    assert!(err.message.contains("Content-Range"), "err={}", err.message);
+
+    server.join().expect("server join");
+    let captures = captured.lock().expect("lock");
+    assert_eq!(captures.len(), 4);
+    let get_raw = String::from_utf8_lossy(&captures[0]);
+    let get_lower = get_raw.to_ascii_lowercase();
+    assert!(get_raw.starts_with("GET /rest/v1/experiments?"));
+    // B5 actual wire through curl: single merged, URLSearchParams-encoded order.
+    assert!(get_raw.contains("order=created_at.desc%2Cid.asc"), "raw={get_raw}");
+    assert!(!get_raw.contains("&order=id.asc"));
+    assert!(get_raw.contains("offset=0"));
+    assert!(get_raw.contains("limit=50"));
+    assert!(get_lower.contains("accept-profile: public"));
+    assert!(get_lower.contains("apikey: secret-svc"));
+    assert!(get_lower.contains("prefer: count=exact"));
+    // B6: PATCH body arrived as JSON (stdin, not argv); no null delete body.
+    let patch_raw = String::from_utf8_lossy(&captures[1]);
+    assert!(patch_raw.starts_with("PATCH /rest/v1/experiments?id=eq.e"));
+    assert!(patch_raw.contains("{\"config\":null}"));
+    let patch_lower = patch_raw.to_ascii_lowercase();
+    assert!(patch_lower.contains("content-profile: public"));
+    assert!(patch_lower.contains("content-type: application/json"));
+    let del_raw = String::from_utf8_lossy(&captures[2]);
+    assert!(del_raw.starts_with("DELETE /rest/v1/experiments?id=eq.e"));
+    assert!(!del_raw.contains("\nnull"));
+    assert!(!del_raw.to_ascii_lowercase().contains("prefer:"));
+    assert!(del_raw.to_ascii_lowercase().contains("content-type: application/json"));
+    let head_raw = String::from_utf8_lossy(&captures[3]);
+    assert!(head_raw.starts_with("HEAD /rest/v1/trades?"));
+    assert!(head_raw.contains("select=*"));
+    assert!(head_raw.contains("experiment_id=eq.e"));
+}
+
+#[test]
+fn b2_tokens_partial_page_errors_for_signals_and_stats() {
+    let rows: Vec<Value> = (0..1001)
+        .map(|i| {
+            json!({
+                "experiment_id": "e",
+                "token_address": format!("0xt{:04}", i),
+                "status": "bought",
+                "discovered_at": "2026-01-01T00:00:00Z"
+            })
+        })
+        .collect();
+    let exp = json!([{"id": "e", "status": "stopped", "config": {}, "created_at": "2026-12-25T00:00:00Z"}]);
+
+    // getTokensWithSignals (limit 10000): page 2 error → page 1's 1000 rows survive.
+    let built = build(
+        json!({"experiments": exp, "experiment_tokens": rows, "strategy_signals": []}),
+        json!({"experiment_tokens.select": [null, {"message": "page2-boom", "code": "XX000"}]}),
+        None,
+        &[],
+    );
+    let resp = built
+        .app
+        .handle(req("GET", "/api/experiment/e/tokens-with-signals", None));
+    assert_eq!(resp.status, 200);
+    let body = body_json(&resp);
+    assert_eq!(body["count"], json!(1000));
+    assert_eq!(body["data"].as_array().map(Vec::len), Some(1000));
+
+    // getTokenStats (limit 10000): page 1 error → page 2's single row survives.
+    let built = build(
+        json!({"experiments": exp, "experiment_tokens": rows}),
+        json!({"experiment_tokens.select": [{"message": "page1-boom", "code": "XX000"}, null]}),
+        None,
+        &[],
+    );
+    let resp = built
+        .app
+        .handle(req("GET", "/api/experiment/e/tokens/stats", None));
+    assert_eq!(resp.status, 200);
+    let body = body_json(&resp);
+    assert_eq!(body["data"]["total"], json!(1));
+    assert_eq!(body["data"]["tokens"].as_array().map(Vec::len), Some(1));
+    assert_eq!(body["data"]["tokens"][0]["token_address"], json!("0xt1000"));
 }

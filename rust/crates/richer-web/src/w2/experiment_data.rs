@@ -92,10 +92,6 @@ impl<'a> DataService<'a> {
         self.state.db.as_ref()
     }
 
-    fn now_ms(&self) -> f64 {
-        self.state.clock.now_ms()
-    }
-
     fn now_iso(&self) -> String {
         js::now_iso(self.state.clock.as_ref())
     }
@@ -304,10 +300,9 @@ impl<'a> DataService<'a> {
 
     pub fn get_formatted_signals(&self, experiment_id: &str, options: &SignalsOptions) -> Value {
         let rows = self.fetch_signal_rows(experiment_id, options);
-        let now_ms = self.now_ms();
         let arr: Vec<Value> = rows
             .iter()
-            .map(|r| signal_to_json(r, self.ids(), now_ms))
+            .map(|r| signal_to_json(r, self.ids()))
             .collect();
         let filters = super::obj(vec![
             ("action", options.action.clone()),
@@ -790,22 +785,16 @@ impl<'a> DataService<'a> {
                     offsets.push(current_offset + (i as i64) * page_size);
                 }
             }
-            // JS `_mapLimit` emits all first-wave batch queries in array order
-            // before Promise.all rejects; any page error makes getTokens return [].
+            // JS `_getTokensSingleQuery` catches every DB error and returns [];
+            // `_mapLimit`/outer concat keeps surviving pages (a failed page is an
+            // empty page, and its short length ends the loop).
             let mut pages: Vec<Vec<Value>> = Vec::new();
-            let mut any_err = false;
             for off in &offsets {
                 let page_limit = page_size.min((limit - (*off - offset) as f64) as i64);
                 match self.tokens_single_query(&target_id, options, *off, page_limit) {
                     Ok(rows) => pages.push(rows),
-                    Err(_) => {
-                        any_err = true;
-                        pages.push(Vec::new());
-                    }
+                    Err(_) => pages.push(Vec::new()),
                 }
-            }
-            if any_err {
-                return Vec::new();
             }
             for page_tokens in pages {
                 if (page_tokens.len() as i64) < page_size {

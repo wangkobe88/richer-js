@@ -262,9 +262,8 @@ pub fn get_kline(state: &WebAppState, req: &Request, id: &str) -> Response {
                 ..Default::default()
             },
         );
-        let now_ms = state.clock.now_ms();
         rows.iter()
-            .map(|r| super::entities::signal_to_json(r, state.ids.as_ref(), now_ms))
+            .map(|r| super::entities::signal_to_json(r, state.ids.as_ref()))
             .collect()
     } else {
         Vec::new()

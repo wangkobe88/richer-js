@@ -9594,18 +9594,21 @@
           "case_collection_tokens": [
             {
               "id": "1",
+              "collection_id": "col-1",
               "token_address": "0xa",
               "sync_state": "pending",
               "added_at": "2026-01-01T00:00:00Z"
             },
             {
               "id": "2",
+              "collection_id": "col-1",
               "token_address": "0xb",
               "sync_state": "synced",
               "added_at": "2026-01-02T00:00:00Z"
             },
             {
               "id": "3",
+              "collection_id": "col-1",
               "token_address": "0xc",
               "sync_state": "failed",
               "added_at": "2026-01-03T00:00:00Z"
@@ -9621,11 +9624,11 @@
           "vary": "Origin",
           "access-control-allow-credentials": "true",
           "content-type": "application/json; charset=utf-8",
-          "content-length": "78"
+          "content-length": "172"
         },
         "json": {
           "success": false,
-          "error": "Case 集合为空（先在集合页添加代币）"
+          "error": "Case 集合含 2 个未同步成员（0xa, 0xc）——回测将缺该部分数据；确认接受请显式配 backtest.allowPartialCaseSync=true"
         },
         "db_calls": [
           {
@@ -9803,6 +9806,7 @@
           "case_collection_tokens": [
             {
               "id": "1",
+              "collection_id": "col-1",
               "token_address": "0xa",
               "sync_state": "pending",
               "added_at": "2026-01-01T00:00:00Z"
@@ -9813,16 +9817,45 @@
         "calls": []
       },
       "expect": {
-        "status": 400,
+        "status": 200,
         "headers_subset": {
           "vary": "Origin",
           "access-control-allow-credentials": "true",
           "content-type": "application/json; charset=utf-8",
-          "content-length": "78"
+          "content-length": "717"
         },
         "json": {
-          "success": false,
-          "error": "Case 集合为空（先在集合页添加代币）"
+          "success": true,
+          "data": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "experimentName": "bt-c",
+            "experimentDescription": "Fourmeme backtest trading experiment",
+            "status": "initializing",
+            "config": {
+              "name": "bt-c",
+              "blockchain": "bsc",
+              "platform": "both",
+              "kline_type": "1m",
+              "backtest": {
+                "initialBalance": 55,
+                "caseCollectionId": "col-1",
+                "ignoreLaunchPriceBnb": true,
+                "startTime": "2026-12-01T00:00:00.000Z",
+                "endTime": "2026-12-02T00:00:00.000Z"
+              },
+              "strategyId": "11111111-1111-4111-8111-111111111111"
+            },
+            "stats": null,
+            "tradingMode": "backtest",
+            "strategyType": "fourmeme_earlyreturn",
+            "blockchain": "bsc",
+            "klineType": "1m",
+            "startedAt": "2026-12-25T00:00:00.000Z",
+            "createdAt": "2026-12-25T00:00:00.000Z",
+            "duration": 0,
+            "isRunning": false,
+            "isCompleted": false
+          }
         },
         "db_calls": [
           {
@@ -9877,6 +9910,56 @@
             ],
             "limit": 10000,
             "body": null
+          },
+          {
+            "table": "strategy_library",
+            "op": "select",
+            "columns": "id, name, description, definition, version, created_at, updated_at",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "11111111-1111-4111-8111-111111111111"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "upsert",
+            "columns": "*",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "experiment_name": "bt-c",
+              "experiment_description": "Fourmeme backtest trading experiment",
+              "status": "initializing",
+              "config": {
+                "name": "bt-c",
+                "blockchain": "bsc",
+                "platform": "both",
+                "kline_type": "1m",
+                "backtest": {
+                  "initialBalance": 55,
+                  "caseCollectionId": "col-1",
+                  "ignoreLaunchPriceBnb": true,
+                  "startTime": "2026-12-01T00:00:00.000Z",
+                  "endTime": "2026-12-02T00:00:00.000Z"
+                },
+                "strategyId": "11111111-1111-4111-8111-111111111111"
+              },
+              "stats": null,
+              "trading_mode": "backtest",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": null,
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
           }
         ]
       }
@@ -9997,6 +10080,7 @@
           "case_collection_tokens": [
             {
               "id": "1",
+              "collection_id": "col-1",
               "token_address": "0xa",
               "sync_state": "synced",
               "added_at": "2026-01-01T00:00:00Z"
@@ -10007,16 +10091,42 @@
         "calls": []
       },
       "expect": {
-        "status": 400,
+        "status": 200,
         "headers_subset": {
           "vary": "Origin",
           "access-control-allow-credentials": "true",
           "content-type": "application/json; charset=utf-8",
-          "content-length": "78"
+          "content-length": "614"
         },
         "json": {
-          "success": false,
-          "error": "Case 集合为空（先在集合页添加代币）"
+          "success": true,
+          "data": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "experimentName": "bt-c",
+            "experimentDescription": "Fourmeme backtest trading experiment",
+            "status": "initializing",
+            "config": {
+              "name": "bt-c",
+              "blockchain": "bsc",
+              "platform": "both",
+              "kline_type": "1m",
+              "backtest": {
+                "initialBalance": 100,
+                "caseCollectionId": "col-1"
+              },
+              "strategyId": "11111111-1111-4111-8111-111111111111"
+            },
+            "stats": null,
+            "tradingMode": "backtest",
+            "strategyType": "fourmeme_earlyreturn",
+            "blockchain": "bsc",
+            "klineType": "1m",
+            "startedAt": "2026-12-25T00:00:00.000Z",
+            "createdAt": "2026-12-25T00:00:00.000Z",
+            "duration": 0,
+            "isRunning": false,
+            "isCompleted": false
+          }
         },
         "db_calls": [
           {
@@ -10071,6 +10181,53 @@
             ],
             "limit": 10000,
             "body": null
+          },
+          {
+            "table": "strategy_library",
+            "op": "select",
+            "columns": "id, name, description, definition, version, created_at, updated_at",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "11111111-1111-4111-8111-111111111111"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "upsert",
+            "columns": "*",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "experiment_name": "bt-c",
+              "experiment_description": "Fourmeme backtest trading experiment",
+              "status": "initializing",
+              "config": {
+                "name": "bt-c",
+                "blockchain": "bsc",
+                "platform": "both",
+                "kline_type": "1m",
+                "backtest": {
+                  "initialBalance": 100,
+                  "caseCollectionId": "col-1"
+                },
+                "strategyId": "11111111-1111-4111-8111-111111111111"
+              },
+              "stats": null,
+              "trading_mode": "backtest",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": null,
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
           }
         ]
       }
@@ -10191,6 +10348,7 @@
           "case_collection_tokens": [
             {
               "id": "1",
+              "collection_id": "col-1",
               "token_address": "0xa",
               "sync_state": "synced",
               "added_at": "2026-01-01T00:00:00Z"
@@ -10206,11 +10364,11 @@
           "vary": "Origin",
           "access-control-allow-credentials": "true",
           "content-type": "application/json; charset=utf-8",
-          "content-length": "78"
+          "content-length": "67"
         },
         "json": {
           "success": false,
-          "error": "Case 集合为空（先在集合页添加代币）"
+          "error": "backtest.startTime 必须早于 endTime"
         },
         "db_calls": [
           {
@@ -13050,6 +13208,203 @@
       }
     },
     {
+      "id": "w2-create-body-br-valid",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiments",
+        "headers": {
+          "content-type": "application/json",
+          "content-encoding": "br"
+        },
+        "query": {},
+        "body": null,
+        "body_base64": "G3QAIKwK7GbHr4mgpiaT5Zm4VwWtRPY6hgZHTPa9kRWLTou0JH2tNTmdnB9Ub8djWyUUeJhKbmMguATH0aJOMbiAT284A71n6kkURtTWWMLKTqINAg=="
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "strategy_library": [
+            {
+              "id": "11111111-1111-4111-8111-111111111111",
+              "name": "pack-ok",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0",
+                    "signalGate": {
+                      "maxTriggers": 1
+                    }
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ],
+                "modules": {
+                  "cheatCheck": "v2",
+                  "actFrontGate": "v2",
+                  "buyPointCheck": "v2"
+                }
+              }
+            },
+            {
+              "id": "22222222-2222-4222-8222-222222222222",
+              "name": "pack-pt",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [
+                  {
+                    "condition": "tokenAgeSec >= 0",
+                    "signalGate": {
+                      "maxTriggers": 1
+                    }
+                  }
+                ],
+                "sellLegs": [
+                  {
+                    "condition": "profitPercent >= 100",
+                    "cards": "all",
+                    "bypassDebounce": true
+                  }
+                ],
+                "modules": {
+                  "cheatCheck": "v2",
+                  "actFrontGate": "v2",
+                  "buyPointCheck": "v2",
+                  "pointType": "v1"
+                }
+              }
+            },
+            {
+              "id": "33333333-3333-4333-8333-333333333333",
+              "name": "pack-bad",
+              "description": "test pack",
+              "version": 1,
+              "definition": {
+                "buyLegs": [],
+                "sellLegs": []
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "63",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true"
+        },
+        "json": {
+          "success": false,
+          "error": "unsupported content encoding \"br\""
+        },
+        "db_calls": []
+      },
+      "js_baseline": {
+        "status": 200,
+        "json": {
+          "success": true,
+          "data": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "experimentName": "br-ok",
+            "experimentDescription": "Fourmeme virtual trading experiment",
+            "status": "initializing",
+            "config": {
+              "name": "br-ok",
+              "blockchain": "bsc",
+              "platform": "fourmeme",
+              "kline_type": "1m",
+              "virtual": {
+                "initialBalance": 100,
+                "tradeAmount": 0.1
+              },
+              "strategyId": "11111111-1111-4111-8111-111111111111"
+            },
+            "stats": null,
+            "tradingMode": "virtual",
+            "strategyType": "fourmeme_earlyreturn",
+            "blockchain": "bsc",
+            "klineType": "1m",
+            "startedAt": "2026-12-25T00:00:00.000Z",
+            "createdAt": "2026-12-25T00:00:00.000Z",
+            "duration": 0,
+            "isRunning": false,
+            "isCompleted": false
+          }
+        },
+        "db_calls": [
+          {
+            "table": "strategy_library",
+            "op": "select",
+            "columns": "id, name, description, definition, version, created_at, updated_at",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "11111111-1111-4111-8111-111111111111"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "upsert",
+            "columns": "*",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "experiment_name": "br-ok",
+              "experiment_description": "Fourmeme virtual trading experiment",
+              "status": "initializing",
+              "config": {
+                "name": "br-ok",
+                "blockchain": "bsc",
+                "platform": "fourmeme",
+                "kline_type": "1m",
+                "virtual": {
+                  "initialBalance": 100,
+                  "tradeAmount": 0.1
+                },
+                "strategyId": "11111111-1111-4111-8111-111111111111"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": null,
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          }
+        ]
+      },
+      "divergence": "DIV-M6-007"
+    },
+    {
       "id": "w2-create-case-unsynced-many",
       "request": {
         "method": "POST",
@@ -13163,36 +13518,42 @@
           "case_collection_tokens": [
             {
               "id": "1",
+              "collection_id": "col-1",
               "token_address": "0x1",
               "sync_state": "pending",
               "added_at": "2026-01-01T00:00:00Z"
             },
             {
               "id": "2",
+              "collection_id": "col-1",
               "token_address": "0x2",
               "sync_state": "pending",
               "added_at": "2026-01-02T00:00:00Z"
             },
             {
               "id": "3",
+              "collection_id": "col-1",
               "token_address": "0x3",
               "sync_state": "pending",
               "added_at": "2026-01-03T00:00:00Z"
             },
             {
               "id": "4",
+              "collection_id": "col-1",
               "token_address": "0x4",
               "sync_state": "pending",
               "added_at": "2026-01-04T00:00:00Z"
             },
             {
               "id": "5",
+              "collection_id": "col-1",
               "token_address": "0x5",
               "sync_state": "pending",
               "added_at": "2026-01-05T00:00:00Z"
             },
             {
               "id": "6",
+              "collection_id": "col-1",
               "token_address": "0x6",
               "sync_state": "pending",
               "added_at": "2026-01-06T00:00:00Z"
@@ -13208,11 +13569,11 @@
           "vary": "Origin",
           "access-control-allow-credentials": "true",
           "content-type": "application/json; charset=utf-8",
-          "content-length": "78"
+          "content-length": "191"
         },
         "json": {
           "success": false,
-          "error": "Case 集合为空（先在集合页添加代币）"
+          "error": "Case 集合含 6 个未同步成员（0x1, 0x2, 0x3, 0x4, 0x5 …）——回测将缺该部分数据；确认接受请显式配 backtest.allowPartialCaseSync=true"
         },
         "db_calls": [
           {
@@ -13387,6 +13748,7 @@
           "case_collection_tokens": [
             {
               "id": "1",
+              "collection_id": "col-1",
               "token_address": "0xa",
               "sync_state": "synced",
               "added_at": "2026-01-01T00:00:00Z"
@@ -13397,16 +13759,43 @@
         "calls": []
       },
       "expect": {
-        "status": 400,
+        "status": 200,
         "headers_subset": {
           "vary": "Origin",
           "access-control-allow-credentials": "true",
           "content-type": "application/json; charset=utf-8",
-          "content-length": "78"
+          "content-length": "651"
         },
         "json": {
-          "success": false,
-          "error": "Case 集合为空（先在集合页添加代币）"
+          "success": true,
+          "data": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "experimentName": "bt-c",
+            "experimentDescription": "Fourmeme backtest trading experiment",
+            "status": "initializing",
+            "config": {
+              "name": "bt-c",
+              "blockchain": "bsc",
+              "platform": "both",
+              "kline_type": "1m",
+              "backtest": {
+                "initialBalance": 100,
+                "caseCollectionId": "col-1",
+                "endTime": "2026-12-02T00:00:00.000Z"
+              },
+              "strategyId": "11111111-1111-4111-8111-111111111111"
+            },
+            "stats": null,
+            "tradingMode": "backtest",
+            "strategyType": "fourmeme_earlyreturn",
+            "blockchain": "bsc",
+            "klineType": "1m",
+            "startedAt": "2026-12-25T00:00:00.000Z",
+            "createdAt": "2026-12-25T00:00:00.000Z",
+            "duration": 0,
+            "isRunning": false,
+            "isCompleted": false
+          }
         },
         "db_calls": [
           {
@@ -13461,6 +13850,54 @@
             ],
             "limit": 10000,
             "body": null
+          },
+          {
+            "table": "strategy_library",
+            "op": "select",
+            "columns": "id, name, description, definition, version, created_at, updated_at",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "11111111-1111-4111-8111-111111111111"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "upsert",
+            "columns": "*",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "experiment_name": "bt-c",
+              "experiment_description": "Fourmeme backtest trading experiment",
+              "status": "initializing",
+              "config": {
+                "name": "bt-c",
+                "blockchain": "bsc",
+                "platform": "both",
+                "kline_type": "1m",
+                "backtest": {
+                  "initialBalance": 100,
+                  "caseCollectionId": "col-1",
+                  "endTime": "2026-12-02T00:00:00.000Z"
+                },
+                "strategyId": "11111111-1111-4111-8111-111111111111"
+              },
+              "stats": null,
+              "trading_mode": "backtest",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": null,
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
           }
         ]
       }

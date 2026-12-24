@@ -6,6 +6,7 @@
 pub mod block_clock;
 pub mod buy_signal_throttle;
 pub mod compare;
+pub mod crypto;
 pub mod decimal;
 pub mod error;
 pub mod fa_pure_monitors;

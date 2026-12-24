@@ -133,9 +133,15 @@ pub trait WebDb: Send + Sync {
 
 /// In-memory PostgREST-like fake driven by fixture `fake_db.state` /
 /// `fake_db.errors` (+ optional `fake_db.responses` row override).
+enum FakeErrorSpec {
+    Always(DbError),
+    Sequence(Vec<Option<DbError>>),
+}
+
 pub struct FakeDb {
     state: Mutex<BTreeMap<String, Vec<Value>>>,
-    errors: BTreeMap<String, DbError>,
+    errors: BTreeMap<String, FakeErrorSpec>,
+    error_cursors: Mutex<BTreeMap<String, usize>>,
     responses: BTreeMap<String, Vec<Value>>,
     calls: Mutex<Vec<DbCall>>,
     key_source: Option<KeySource>,
@@ -146,6 +152,7 @@ impl FakeDb {
         Self {
             state: Mutex::new(BTreeMap::new()),
             errors: BTreeMap::new(),
+            error_cursors: Mutex::new(BTreeMap::new()),
             responses: BTreeMap::new(),
             calls: Mutex::new(Vec::new()),
             key_source: None,
@@ -188,26 +195,49 @@ impl FakeDb {
             }
             db.state = Mutex::new(map);
         }
+        fn parse_db_error(key: &str, val: &Value) -> Result<Option<DbError>, String> {
+            if val.is_null() {
+                return Ok(None);
+            }
+            let obj = match val {
+                Value::Object(m) => m,
+                _ => return Err(format!("fake_db.errors[{key}] 须为对象或 null")),
+            };
+            let message = match obj.get("message").and_then(Value::as_str) {
+                Some(s) => s.to_string(),
+                None => String::new(),
+            };
+            let code = obj
+                .get("code")
+                .and_then(Value::as_str)
+                .map(str::to_string);
+            let details = obj
+                .get("details")
+                .and_then(Value::as_str)
+                .map(str::to_string);
+            Ok(Some(DbError {
+                message,
+                code,
+                details,
+            }))
+        }
         if let Some(Value::Object(err_map)) = errors {
             for (key, val) in err_map {
-                let obj = match val {
-                    Value::Object(m) => m,
-                    _ => return Err(format!("fake_db.errors[{key}] 须为对象")),
-                };
-                let message = match obj.get("message").and_then(Value::as_str) {
-                    Some(s) => s.to_string(),
-                    None => String::new(),
-                };
-                let code = obj
-                    .get("code")
-                    .and_then(Value::as_str)
-                    .map(str::to_string);
-                let details = obj
-                    .get("details")
-                    .and_then(Value::as_str)
-                    .map(str::to_string);
-                db.errors
-                    .insert(key.clone(), DbError { message, code, details });
+                match val {
+                    // Array = per-call sequence (`null` entry = no error for that call).
+                    Value::Array(seq) => {
+                        let mut specs = Vec::new();
+                        for item in seq {
+                            specs.push(parse_db_error(key, item)?);
+                        }
+                        db.errors.insert(key.clone(), FakeErrorSpec::Sequence(specs));
+                    }
+                    _ => {
+                        let err = parse_db_error(key, val)?
+                            .ok_or_else(|| format!("fake_db.errors[{key}] 须为对象"))?;
+                        db.errors.insert(key.clone(), FakeErrorSpec::Always(err));
+                    }
+                }
             }
         }
         if let Some(Value::Object(resp_map)) = responses {
@@ -774,8 +804,29 @@ impl WebDb for FakeDb {
             Err(poisoned) => poisoned.into_inner().push(call.clone()),
         }
         let err_key = format!("{}.{}", call.table, call.op);
-        if let Some(err) = self.errors.get(&err_key) {
-            return Err(err.clone());
+        match self.errors.get(&err_key) {
+            Some(FakeErrorSpec::Always(err)) => return Err(err.clone()),
+            Some(FakeErrorSpec::Sequence(seq)) => {
+                let idx = match self.error_cursors.lock() {
+                    Ok(mut guard) => {
+                        let entry = guard.entry(err_key.clone()).or_insert(0);
+                        let i = *entry;
+                        *entry += 1;
+                        i
+                    }
+                    Err(poisoned) => {
+                        let mut guard = poisoned.into_inner();
+                        let entry = guard.entry(err_key.clone()).or_insert(0);
+                        let i = *entry;
+                        *entry += 1;
+                        i
+                    }
+                };
+                if let Some(Some(err)) = seq.get(idx) {
+                    return Err(err.clone());
+                }
+            }
+            None => {}
         }
         if let Some(rows) = self.responses.get(&err_key) {
             let projected: Vec<Value> = rows

@@ -3,8 +3,6 @@
 //! delete guards live here.
 
 use std::collections::HashSet;
-use std::sync::atomic::Ordering;
-
 use serde_json::{Map, Value};
 
 use crate::app::WebAppState;
@@ -457,7 +455,7 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
             );
         } else if case_id.as_ref().map(js::truthy).unwrap_or(false) {
             let cid = case_id.unwrap_or(Value::Null);
-            let detail = match case_collection_get_detail(state, &cid) {
+            let detail = match super::case_collection_subset::get_detail(state, &cid) {
                 Ok(d) => d,
                 Err(msg) => {
                     return super::error_json(400, &format!("Case 集合不可用: {msg}"));
@@ -1271,62 +1269,6 @@ fn is_uuid(s: &str) -> bool {
     true
 }
 
-fn case_collection_get_detail(state: &WebAppState, id: &Value) -> Result<Value, String> {
-    // `_ensureSweep()` one-shot restart sweep.
-    let swept = state.case_collections_swept.swap(true, Ordering::SeqCst);
-    if !swept {
-        let sweep_q = Query::update(
-            "case_collection_tokens",
-            super::obj_req(vec![
-                ("sync_state", Value::String("failed".to_string())),
-                (
-                    "sync_error",
-                    Value::String("web-server 重启中断（可重试）".to_string()),
-                ),
-            ]),
-        )
-        .eq_str("sync_state", "syncing")
-        .lt(
-            "sync_started_at",
-            Value::String(state.case_collections_boot_at.clone()),
-        );
-        if repo::exec(state.db.as_ref(), sweep_q).is_err() {
-            state
-                .case_collections_swept
-                .store(false, Ordering::SeqCst);
-        }
-    }
-    let id_str = js::to_string_js(id);
-    let col_q = Query::select(
-        "case_collections",
-        "id, name, description, created_at, updated_at",
-    )
-    .eq("id", id.clone())
-    .single();
-    let mut col = match repo::exec(state.db.as_ref(), col_q) {
-        Ok(mut r) => match r.rows.pop() {
-            Some(row) if js::truthy(&row) => row,
-            _ => return Err(format!("集合不存在: {id_str}")),
-        },
-        Err(_) => return Err(format!("集合不存在: {id_str}")),
-    };
-    let tok_q = Query::select(
-        "case_collection_tokens",
-        "id, token_address, platform, note, token_meta, sync_state, sync_error, sync_started_at, tick_count, event_count, tick_watermark_id, event_watermark_id, last_synced_at, added_at",
-    )
-    .eq("collection_id", id.clone())
-    .order("added_at", true)
-    .limit(10000);
-    let tokens = match repo::rows(state.db.as_ref(), tok_q) {
-        Ok(rows) => rows,
-        Err(err) => return Err(format!("读取集合成员失败: {}", err.message)),
-    };
-    if let Some(map) = col.as_object_mut() {
-        map.insert("tokens".to_string(), Value::Array(tokens));
-    }
-    Ok(col)
-}
-
 pub fn update_experiment(state: &WebAppState, req: &Request, id: &str) -> Response {
     if let Some(resp) = super::destructure_guard(req, "experiment_name") {
         return resp;
@@ -1706,6 +1648,21 @@ fn experiment_chain_and_redirect(
     (chain, experiment_id)
 }
 
+/// JS `w.address.toLowerCase()` inside the holder-blacklist handler:
+/// non-string addresses throw a V8 TypeError that express turns into 500.
+fn lowercase_wallet_address(w: &Value) -> Result<String, String> {
+    match w.get("address") {
+        Some(Value::String(s)) => Ok(s.to_lowercase()),
+        Some(Value::Null) => Err(
+            "Cannot read properties of null (reading 'toLowerCase')".to_string(),
+        ),
+        None => Err(
+            "Cannot read properties of undefined (reading 'toLowerCase')".to_string(),
+        ),
+        Some(_) => Err("w.address.toLowerCase is not a function".to_string()),
+    }
+}
+
 pub fn holder_blacklist_stats(state: &WebAppState, id: &str) -> Response {
     let (chain, experiment_id) = experiment_chain_and_redirect(state, id);
     let chain_is_all = matches!(&chain, Value::String(s) if s == "all");
@@ -1726,22 +1683,11 @@ pub fn holder_blacklist_stats(state: &WebAppState, id: &str) -> Response {
             break;
         }
         for w in &rows {
-            match w.get("address") {
-                Some(Value::String(s)) => {
-                    blacklist_set.insert(s.to_lowercase());
+            match lowercase_wallet_address(w) {
+                Ok(s) => {
+                    blacklist_set.insert(s);
                 }
-                Some(Value::Null) | None => {
-                    return super::error_json(
-                        500,
-                        "Cannot read properties of undefined (reading 'toLowerCase')",
-                    );
-                }
-                Some(_) => {
-                    return super::error_json(
-                        500,
-                        "w.address.toLowerCase is not a function",
-                    );
-                }
+                Err(msg) => return super::error_json(500, &msg),
             }
         }
         offset += 1000;
@@ -1765,11 +1711,11 @@ pub fn holder_blacklist_stats(state: &WebAppState, id: &str) -> Response {
             break;
         }
         for w in &rows {
-            match w.get("address") {
-                Some(Value::String(s)) => {
-                    whitelist_set.insert(s.to_lowercase());
+            match lowercase_wallet_address(w) {
+                Ok(s) => {
+                    whitelist_set.insert(s);
                 }
-                _ => {}
+                Err(msg) => return super::error_json(500, &msg),
             }
         }
         offset += 1000;

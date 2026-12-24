@@ -435,12 +435,14 @@
             {
               "token_address": "0xa",
               "price_usd": "0.001",
-              "block_time": "2026-12-25T00:00:02Z"
+              "block_time": "2026-12-25T00:00:02Z",
+              "price_outlier": false
             },
             {
               "token_address": "0xb",
               "price_usd": "0.1",
-              "block_time": "2026-12-25T00:00:03Z"
+              "block_time": "2026-12-25T00:00:03Z",
+              "price_outlier": false
             }
           ]
         },
@@ -458,14 +460,14 @@
           "vary": "Origin",
           "access-control-allow-credentials": "true",
           "content-type": "application/json; charset=utf-8",
-          "content-length": "110"
+          "content-length": "95"
         },
         "json": {
           "success": true,
           "updated": 0,
-          "failed": 0,
+          "failed": 2,
           "duration": 0,
-          "message": "无 tick 数据（代币尚无成交记录）"
+          "message": "成功更新 0 个代币价格"
         },
         "db_calls": [
           {
@@ -538,6 +540,46 @@
             ],
             "limit": 1,
             "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0xa"
+              ]
+            ],
+            "body": {
+              "current_price_usd": 0.001,
+              "price_updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0xb"
+              ]
+            ],
+            "body": {
+              "current_price_usd": 0.1,
+              "price_updated_at": "2026-12-25T00:00:00.000Z"
+            }
           }
         ]
       }
@@ -574,7 +616,8 @@
             {
               "token_address": "0xa",
               "price_usd": "abc",
-              "block_time": "2026-12-25T00:00:02Z"
+              "block_time": "2026-12-25T00:00:02Z",
+              "price_outlier": false
             }
           ]
         },
@@ -587,14 +630,14 @@
           "vary": "Origin",
           "access-control-allow-credentials": "true",
           "content-type": "application/json; charset=utf-8",
-          "content-length": "110"
+          "content-length": "95"
         },
         "json": {
           "success": true,
           "updated": 0,
           "failed": 0,
           "duration": 0,
-          "message": "无 tick 数据（代币尚无成交记录）"
+          "message": "成功更新 0 个代币价格"
         },
         "db_calls": [
           {
