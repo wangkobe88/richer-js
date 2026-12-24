@@ -13781,3 +13781,20 @@ AND tradedBlkCount >= 3 AND minMaxBlockSpan >= 3
 - **决策**：C3 单独与 combo3 均满足所有硬指标（6/6 窗、recent 2/2、ΔROI、完整性、缩量、误伤护栏），grad proxy 1 按预注册 C1 护栏与 Boss 2026-12-23 授权 override 落定；C1/C2/C3 三者组合最终验证通过。
 - **实现/合入**：main `2fd9a3ce`（105 files changed；新增 `_test_hhr_price_vs_mean180_low_arm.cjs`；FP178 / PT326 / SPT8；主包 v184 不动未部署；新测 12/0，107 项相关测试子集失败与 main 基线相同 28 项既有失败无新增）。前次 T469 的 combo C1+C2 main 提交 `d5d79a0c`/文档 `c837c1b9` 保留在历史。
 - **二次实盘切换（2026-12-23 15:15~15:16Z）**：核对 live r2 进程 PID 412193 启动以来 0 笔买卖（空仓）；SIGINT 优雅停止置 stopped；182 主树 `git pull --ff-only` 到 `2fd9a3ce`（树内 FP178/PT326/SPT8，含 `f78c8a0f` sybil 名单更新）；同实验行同配置重启 `b80e0302-67ac-492b-81cd-7e19dfd15587` → 新 PID `433084`（15:16:05Z 日志 `logs/live-start-b80e0302-r3.out`）：`PT326` / `策略包解析 trading-standard-v1 v184 买11/40 腿` / `门链 FP=on(FP178)` / `live 交易器就绪 钱包 0xc3c9a4f7…cf20` / `live 持仓恢复完成: 0 个代币` / 双平台订阅确认；ERROR=0 / 落库失败=0 / 因子门异常=0 / LIVE_TRADE_ROW_LOST=0。旧进程停止留档，所有实验行（含 partial stopped 行）保留未删。
+
+## T471 落定并上线实盘：wp 近窗组合优化 Combo K（4 新显式激活买门臂 + HHR 净买比收紧 ≤15 / EPR maxBlockBuyWallets 6→5 / rhythm·low_pit 移除 `mm_post_peak_small_buy_dominant`）；FP180 / PT328 / SPT8；主包 v184 不动
+
+- **来源/流程**：loop-20261224-0009Z-buyarm-factorgate（Boss 2026-12-24 指令：切换到 Agent Team，针对近窗 wp 效果极差持续激进优化，wp ROI 至少 ≥10%、金狗至少有一定买入率；允许为近窗适当折损远窗；授权自主决策上线并重开新实盘）。Agent Team A1（wp 失血解剖 `findings/team-a1-wp-proposals.md`）与 Golden（wp 35 金狗归因 `findings/team-golden-wp-proposals.md`）；wp token_profiles 补跑 12,902 行（bsc-v3）后 wp 金狗 0→35（A=3/B=23/D=9）。基线 223f44cc（PT326/FP178/SPT8/主包 v184），本轮 5 窗 w0 2026-12-20T14:40Z~12-22T14:40Z / w1 12-18~12-20 / w2 12-16~12-18 / w3 12-14~12-16 / wp 2026-12-23T00:00Z~12-24T00:09Z，recent=w0+wp。
+- **改法（全部为既有 FA 键原子显式激活门臂/阈值收紧；null/缺键/非有限 fail-open；触发帧当场拒、不推迟；零新 FA 键、触发腿/卖腿/主包零改动）**：
+  - `organic_max_block_buy_wallets_low`（仅 `mm_early_organic_momentum` policy 末位；`maxBlockBuyWallets <= 4` 拒）= c1；全史单块买入钱包峰值 ≤4=有机早买动量未扩散、承接仅少数钱包。
+  - `high_hold_retail.policy` 既有臂 `high_hold_net_buy_negative` 阈值 `<=0 → <=15`：主趋势最近 100 笔净买比 ≤15%=高位已实质派发。
+  - `confirm_age_stale`（仅 `mm_early_confirm` policy 首部；`tokenAgeSec >= 8` 拒）：早买待确认应启动早窗；≥8s 仍未成像普通做市币，3s 前提确认大概率失败/慢爬追高。
+  - `epr_rebound_chase_5s_high`（仅 `early_pullback_hold_refined` policy 首部；`chg5Pct >= 20` 拒）：回踩站住再启买在 5s 垂直脉冲尖顶而非回踩站稳。
+  - `mm_late_shape_broken`（仅 `market_maker_late_pit` policy 首部；`mmShapeBrokenStrictSec >= 5` 拒；复用 T399 卖腿同键同线）严格做市形态连续破位 ≥5s=后段做市前提已破坏。
+  - `mm_late_no_pit_drop`（仅 `market_maker_late_pit` policy 首部；`maxBlockDropPct <= 5` 拒）：全程无 ≥5% 单块回调=所谓回踩坑不存在、买在无回调顶部。
+  - `epr_abs_max_block_buy_wallets_low` 阈值 `<=6 → <=5`（GD-2）：更精准拦单块广度极薄承接，同时释放 `雪人` 金狗。
+  - `market_maker_rhythm_pit`（及同组 dormant `market_maker_low_pit`）policy 移除 `mm_post_peak_small_buy_dominant`（GD-1）：该臂在 rhythm 五窗仅拦金狗 `Bringer`（+1154%）；移除后召回 Bringer。
+- **五窗 A/B（`c_wpcombo_k4` commit eb187138 与最终代码 `c_wpcombo_k5` commit 751f300d 逐位一致；基线 expIds: w0 `1a804e92` / w1 `d73d5f3c` / w2 `4067258f` / w3 `dcb11f2c` / wp `5c4d63ad`；K5 trt: w0 `a3495f79` / w1 `4755ad65` / w2 `242759e3` / w3 `be9ed648` / wp `312a29c9`）**：完整性 ERROR/WRITE_FAIL/GATE_EXC=0，top5Miss=0 / bigWinnerMiss=0 / graduationMiss=0；overall 176→156 回合、胜率 56.25→62.18%、ROI 41.89→48.59%（+6.70pt）、pnl +14.745783→+15.161387B（+0.415604B）、缩量 11.36%；recent(w0+wp) 28.14→45.93%（+17.79pt）、胜率 50→63.89%、2/2 窗改善；逐窗 ROI：w0 46.86→56.23（+9.37pt/27r）、w1 33.00→32.07（-0.93pt，按 Boss 近窗优先授权接受）、w2 58.26→69.67（+11.41pt/30r）、w3 48.23→48.46（+0.23pt/58r）、**wp -9.28→+15.03%（+24.31pt，16→9 回合，55.56%，pnl -0.297069→+0.2705B）→ 达 wp≥10% 目标**。
+- **金狗召回**：wp 35 只金狗基线买入 A=3/35（8.6%）→ K4/K5 新买入 `雪人`、`Bringer`（另买 `币圈女王/TRUMPCOIN/蝴蝶银行`）→ **5/35 = 14.3%**；GD-1 同时移除 rhythm 唯一误拦臂。
+- **测试**：`test-runner --changed --known-failures test/_test_known_failures.json` → selected 145 / passed 113 / failed 31（全为 known baseline）/ **newFailures 0**；新增 `test/_test_wp_combo_k_arms.cjs` 11/0（4 臂真值/阈值/顺序/仅目标类型/fail-open/前端镜像模板 v529/门行文案）。
+- **落定/部署**：main fast-forward 至 `e0307e96`（含 `1e9d8d19` c1 + `cf1e925b`/`eb187138`/`5a770271`/`751f300d`/`e0307e96`；110 files changed）；FP180/PT328/SPT8，主包 v184 不动（未部署 DB；策略库无需变更）。
