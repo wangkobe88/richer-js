@@ -1,0 +1,1957 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "fa-t4c-trenddet-001",
+  "slice": "M1-T4c",
+  "file": "fa-t4c-trenddet-001.json",
+  "module": "richer-fa::t4c",
+  "baselineCommit": "093732b3",
+  "nodeVersion": "v23.4.0",
+  "generatedBy": "scripts/rust-parity/record-fa-t4c-fixtures.cjs",
+  "sourceSha256": {
+    "src/services/FourMemeFactorAggregator.js": "46a010caab88d5d05682db64fa2cd33a16c92048e11a78b1d5b6c053cfbfb82f",
+    "src/trading-engine/TrendDetector.js": "4a7ec91e42703f67a0d8c61c236a6ebb8455cb84c04fcbf65d725f416445839e",
+    "src/trading-engine/HolderTrendDetector.js": "73b6a6c53b4505149cbcb6106a04a37ee0ddf08975272e80e04406065177b945",
+    "src/market-analysis/buy-point-snapshot.js": "744eda87349a8a5aaa53afadccbb5a651ab114f30e2f7edfac12eaca126b9df3"
+  },
+  "description": "TrendDetector/HolderTrendDetector 全方法：构造默认与 ||/?? 归一化（0/NaN/null/undefined）、updateConfig（!==undefined、null 写入、minSlopeThreshold 不更新）、_calculateCV/_calculateLinearRegressionSlope/_median/_confirmDirection/_calculateTrendStrength/_fourStepMethod（四步含端 + direction.passed undefined 永不拦截 quirk）/detect（滑动前缀/insufficient/not_passed/direction:undefined）/calculateDecreaseStats",
+  "projection": {
+    "slice": "M1-T4c",
+    "sliceKeys": [
+      "athVsFloorPct",
+      "athVsLaunchPct",
+      "currentVsFloorPct",
+      "currentVsLaunchPct",
+      "launchConstVsPct",
+      "launchMinVsFloorPct",
+      "minVsFirstPricePct",
+      "mcapFromPeakPct",
+      "launchMaxPullbackPct",
+      "launchPullbackN",
+      "minMcap180s",
+      "minMcap300s",
+      "minCurVs180sPct",
+      "minCurVs300sPct",
+      "relTrades180s",
+      "relTrades60s",
+      "priceVsMean180Pct",
+      "trendCV",
+      "trendConsecutiveDowns",
+      "trendDataPoints",
+      "trendDrawdownFromWindowHigh",
+      "trendMedianUp",
+      "trendPriceUp",
+      "trendRecentDownCount",
+      "trendRecentDownRatio",
+      "trendRiseRatio",
+      "trendSlope",
+      "trendStrengthScore",
+      "trendTotalReturn",
+      "holderTrendCV",
+      "holderTrendConsecutiveDecreases",
+      "holderTrendDataPoints",
+      "holderTrendDataPointsExSniper",
+      "holderTrendGrowthRatio",
+      "holderTrendHolderCountUp",
+      "holderTrendMedianUp",
+      "holderTrendRecent4RiseCount",
+      "holderTrendRecentDecreaseCount",
+      "holderTrendRecentDecreaseRatio",
+      "holderTrendRiseRatio",
+      "holderTrendSlope",
+      "holderTrendSlopeExSniper",
+      "holderTrendStrengthScore",
+      "holderFastDrawdownAbs",
+      "holderFastDrawdownDropBlocks",
+      "holderFastDrawdownHit",
+      "holderFastDrawdownReboundJump",
+      "holderFastDrawdownRecoveryBlocks",
+      "holderFastDrawdownRecoveryMs",
+      "holderRecent4BlockNetChange",
+      "rsi14Sec",
+      "rsi9Bar5mRt",
+      "riseConcentrationEndPct",
+      "riseConcentrationPct",
+      "riseLegAmplPct",
+      "riseLegSec",
+      "riseLegStartVsFirstPct",
+      "riseLegTailJumpSharePct",
+      "surgeStartSec",
+      "swingDirSwitchN",
+      "tradedBlkConcPct",
+      "fallLegDepthPct",
+      "fallLegDepthPctAfterEntry",
+      "fallLegDepthPctFlex",
+      "fallLegDepthPctFlexAfterEntry",
+      "fallLegMaxDrop3sPct",
+      "fallLegSec",
+      "fallLegSecAfterEntry",
+      "fallLegSecFlex",
+      "fallLegSecFlexAfterEntry",
+      "legGapRatioPct",
+      "legMaxGapSec",
+      "legPostGapBuyBnb",
+      "legPreGapBuyBnb",
+      "legPrePostBuyRatioPct",
+      "tradedBlkChg10Pct",
+      "tradedBlkChg20Pct",
+      "tradedBlkChg5Pct",
+      "tradedBlkCount",
+      "minMaxBlockSpan"
+    ],
+    "sliceKeyCount": 80,
+    "sliceKeySha256": "62cec88441a81b71ebb77f8a1c331fa24687430a6f568c4907d21b866231fa86",
+    "projectionKeys": [
+      "platform",
+      "age",
+      "tokenAgeSec",
+      "sinceFirstTradeSec",
+      "currentPrice",
+      "currentPriceBnb",
+      "firstPrice",
+      "firstPriceBnb",
+      "highestPrice",
+      "highestPriceTimestamp",
+      "drawdownFromHighest",
+      "earlyReturn",
+      "riseSpeed",
+      "collectionPrice",
+      "launchPrice",
+      "marketCap",
+      "fdv",
+      "txVolumeU24h",
+      "tvl",
+      "tradeCount",
+      "buyCount",
+      "sellCount",
+      "uniqueTraderCount",
+      "buyVolumeBnb",
+      "buyWallets",
+      "lifetimeBuyVolumeBnb",
+      "lifetimeTradeVolumeBnb",
+      "freshWalletHoldPct",
+      "holders",
+      "holdersExDust",
+      "holdersExSybil",
+      "graduationProgress",
+      "tweetAuthorType",
+      "dataCollectionRound",
+      "buyCountRatioPct",
+      "washWalletCount",
+      "sinceLaunchTrades",
+      "tradesPerSecSinceLaunch",
+      "actAvgTradeBnb",
+      "actBuyBnb",
+      "actBuyers",
+      "actNetBnb",
+      "actNewTraders",
+      "actNewTradersRatio",
+      "actSellBnb",
+      "actSellers",
+      "actTotalBnb",
+      "actTotalBnb15s",
+      "actTotalBnb300s",
+      "actTotalBnb30s",
+      "actTotalBnb60Ex15",
+      "actTotalBnb60Ex15Buy",
+      "actTotalBnb60s",
+      "actTotalBnb90Ex60",
+      "actTotalBnb90Ex60Buy",
+      "actTotalBnb90s",
+      "actTraders",
+      "actTradersPerBnb",
+      "actTrades",
+      "actTradesPerSec",
+      "actTradesPerSec30s",
+      "anchor15sMaxBuyBnb",
+      "anchorTickIsBuy",
+      "buyTickBnb",
+      "tailBuyBnb4s",
+      "tailBuyBnb6s",
+      "splitBuyBnb90",
+      "splitBuySharePct90",
+      "splitBuyWallets90",
+      "quietExitBigBuyers",
+      "quietExitEndWithSell",
+      "quietExitLatchHoldPct",
+      "quietExitOthersBuyBnb",
+      "quietExitTailBuyBnbEx",
+      "quietExitVsLaunchPct",
+      "quietSpanMs",
+      "quietSurgeBuyBnb",
+      "quietSurgeSec",
+      "quietSurgeSellBnb",
+      "burstStallMs",
+      "burstWaveBuyBnb",
+      "burstWaveBuyN",
+      "burstWaveSec",
+      "burstWaveSellBnb",
+      "idleSecSinceLastSubstantialTick",
+      "idleSecSinceLastTick",
+      "maxTickGapAfter20TradesSec",
+      "maxTickGapSec",
+      "prevTickGapBlocks",
+      "prevTickGapSec",
+      "secSinceLastLongTickGap",
+      "tradedBlkWin30s",
+      "tradedBlkWin60s",
+      "buyCount60s",
+      "tinyBuySharePct60s",
+      "crowdWallets30s",
+      "tradesNetBuyRatioLongWin",
+      "tradesNetBuyRatioShortWin",
+      "tradesNetBuyShortWinBnb",
+      "blkNetBuyRatioPct",
+      "tradesRouterPct",
+      "gmgnRouterBuySharePct",
+      "maxBlockDropPct",
+      "maxBlockRisePct",
+      "recentMaxBlockRisePct",
+      "recentBlockDropPct",
+      "max5sRisePct",
+      "max10sDropPct",
+      "chg3Pct",
+      "chg5Pct",
+      "chg10Pct",
+      "chg30Pct",
+      "chg60Pct",
+      "chg300Pct",
+      "priceMa60SlopePct",
+      "reboundFromLow5sPct",
+      "crashSpeedPctPerSec",
+      "risePct5m",
+      "riseVel5m",
+      "priceBackToAlmostLaunch",
+      "athVsFloorPct",
+      "athVsLaunchPct",
+      "currentVsFloorPct",
+      "currentVsLaunchPct",
+      "launchConstVsPct",
+      "launchMinVsFloorPct",
+      "minVsFirstPricePct",
+      "mcapFromPeakPct",
+      "launchMaxPullbackPct",
+      "launchPullbackN",
+      "minMcap180s",
+      "minMcap300s",
+      "minCurVs180sPct",
+      "minCurVs300sPct",
+      "relTrades180s",
+      "relTrades60s",
+      "priceVsMean180Pct",
+      "trendCV",
+      "trendConsecutiveDowns",
+      "trendDataPoints",
+      "trendDrawdownFromWindowHigh",
+      "trendMedianUp",
+      "trendPriceUp",
+      "trendRecentDownCount",
+      "trendRecentDownRatio",
+      "trendRiseRatio",
+      "trendSlope",
+      "trendStrengthScore",
+      "trendTotalReturn",
+      "holderTrendCV",
+      "holderTrendConsecutiveDecreases",
+      "holderTrendDataPoints",
+      "holderTrendDataPointsExSniper",
+      "holderTrendGrowthRatio",
+      "holderTrendHolderCountUp",
+      "holderTrendMedianUp",
+      "holderTrendRecent4RiseCount",
+      "holderTrendRecentDecreaseCount",
+      "holderTrendRecentDecreaseRatio",
+      "holderTrendRiseRatio",
+      "holderTrendSlope",
+      "holderTrendSlopeExSniper",
+      "holderTrendStrengthScore",
+      "holderFastDrawdownAbs",
+      "holderFastDrawdownDropBlocks",
+      "holderFastDrawdownHit",
+      "holderFastDrawdownReboundJump",
+      "holderFastDrawdownRecoveryBlocks",
+      "holderFastDrawdownRecoveryMs",
+      "holderRecent4BlockNetChange",
+      "rsi14Sec",
+      "rsi9Bar5mRt",
+      "riseConcentrationEndPct",
+      "riseConcentrationPct",
+      "riseLegAmplPct",
+      "riseLegSec",
+      "riseLegStartVsFirstPct",
+      "riseLegTailJumpSharePct",
+      "surgeStartSec",
+      "swingDirSwitchN",
+      "tradedBlkConcPct",
+      "fallLegDepthPct",
+      "fallLegDepthPctAfterEntry",
+      "fallLegDepthPctFlex",
+      "fallLegDepthPctFlexAfterEntry",
+      "fallLegMaxDrop3sPct",
+      "fallLegSec",
+      "fallLegSecAfterEntry",
+      "fallLegSecFlex",
+      "fallLegSecFlexAfterEntry",
+      "legGapRatioPct",
+      "legMaxGapSec",
+      "legPostGapBuyBnb",
+      "legPreGapBuyBnb",
+      "legPrePostBuyRatioPct",
+      "tradedBlkChg10Pct",
+      "tradedBlkChg20Pct",
+      "tradedBlkChg5Pct",
+      "tradedBlkCount",
+      "minMaxBlockSpan"
+    ],
+    "projectionKeyCount": 200,
+    "factorKeysProjection": "T4a∪T4b∪T4c(200)",
+    "getFactorKeysSliceCount": 200,
+    "expectIds": [
+      "detDefaults",
+      "detDefaults2",
+      "tdCv6",
+      "tdSlope6",
+      "tdMedianEven",
+      "tdMedianOdd",
+      "tdConfirm6",
+      "tdStrength6",
+      "tdFourStepPass",
+      "tdFourStepFlat",
+      "tdDetect8",
+      "tdDetect6",
+      "tdDetectFlat",
+      "tdDetectShort",
+      "tdDetectNull",
+      "tdDetect10",
+      "tdConfirm10",
+      "tdStrength10",
+      "tdCvZero",
+      "tdCvOne",
+      "tdSlopeOne",
+      "hdCv6",
+      "hdConfirm6",
+      "hdStrength6",
+      "hdDetect8",
+      "hdDetectShort",
+      "hdDetectNull",
+      "hdDecreaseStats",
+      "hdDecreaseStatsOne",
+      "hdDecreaseStatsNull",
+      "hdDecreaseStatsTwo",
+      "detDefaultsAfterUse",
+      "tdCfgFalsy",
+      "detTrendFalsy",
+      "tdCfgKeepZero",
+      "detTrendKeepZero",
+      "tdCfgNaN",
+      "detTrendNaN",
+      "hdCfgFalsy",
+      "detHolderFalsy",
+      "hdCfgKeepZero",
+      "detHolderKeepZero",
+      "tdCfgNegZero",
+      "detTrendNegZero",
+      "tdCvEqBlocks",
+      "tdCvJustBelow",
+      "tdScoreEqPass",
+      "tdScoreJustAbove",
+      "tdReturnEqBlocks",
+      "tdReturnJustBelow",
+      "tdRiseEqBlocks",
+      "tdRiseJustBelow",
+      "tdMaxLessMin",
+      "hdGrowthEqBlocks",
+      "hdGrowthJustBelow",
+      "hdRiseEqBlocks",
+      "tdCfgBeforeUpdate",
+      "detTrendAfterUpdate",
+      "detTrendAfterUpdate2",
+      "hdCfgBeforeUpdate",
+      "detHolderAfterUpdate"
+    ],
+    "gradualKeys": [
+      "trendCV",
+      "trendConsecutiveDowns",
+      "trendDrawdownFromWindowHigh",
+      "trendMedianUp",
+      "trendPriceUp",
+      "trendRecentDownCount",
+      "trendRecentDownRatio",
+      "trendRiseRatio",
+      "trendSlope",
+      "trendStrengthScore",
+      "trendTotalReturn",
+      "holderTrendCV",
+      "holderTrendConsecutiveDecreases",
+      "holderTrendGrowthRatio",
+      "holderTrendHolderCountUp",
+      "holderTrendMedianUp",
+      "holderTrendRecent4RiseCount",
+      "holderTrendRecentDecreaseCount",
+      "holderTrendRecentDecreaseRatio",
+      "holderTrendRiseRatio",
+      "holderTrendSlope",
+      "holderTrendSlopeExSniper",
+      "holderTrendStrengthScore"
+    ]
+  },
+  "expectIds": [
+    "detDefaults",
+    "detDefaults2",
+    "tdCv6",
+    "tdSlope6",
+    "tdMedianEven",
+    "tdMedianOdd",
+    "tdConfirm6",
+    "tdStrength6",
+    "tdFourStepPass",
+    "tdFourStepFlat",
+    "tdDetect8",
+    "tdDetect6",
+    "tdDetectFlat",
+    "tdDetectShort",
+    "tdDetectNull",
+    "tdDetect10",
+    "tdConfirm10",
+    "tdStrength10",
+    "tdCvZero",
+    "tdCvOne",
+    "tdSlopeOne",
+    "hdCv6",
+    "hdConfirm6",
+    "hdStrength6",
+    "hdDetect8",
+    "hdDetectShort",
+    "hdDetectNull",
+    "hdDecreaseStats",
+    "hdDecreaseStatsOne",
+    "hdDecreaseStatsNull",
+    "hdDecreaseStatsTwo",
+    "detDefaultsAfterUse",
+    "tdCfgFalsy",
+    "detTrendFalsy",
+    "tdCfgKeepZero",
+    "detTrendKeepZero",
+    "tdCfgNaN",
+    "detTrendNaN",
+    "hdCfgFalsy",
+    "detHolderFalsy",
+    "hdCfgKeepZero",
+    "detHolderKeepZero",
+    "tdCfgNegZero",
+    "detTrendNegZero",
+    "tdCvEqBlocks",
+    "tdCvJustBelow",
+    "tdScoreEqPass",
+    "tdScoreJustAbove",
+    "tdReturnEqBlocks",
+    "tdReturnJustBelow",
+    "tdRiseEqBlocks",
+    "tdRiseJustBelow",
+    "tdMaxLessMin",
+    "hdGrowthEqBlocks",
+    "hdGrowthJustBelow",
+    "hdRiseEqBlocks",
+    "tdCfgBeforeUpdate",
+    "detTrendAfterUpdate",
+    "detTrendAfterUpdate2",
+    "hdCfgBeforeUpdate",
+    "detHolderAfterUpdate"
+  ],
+  "eventsExpectCount": 0,
+  "config": {
+    "fourmemeWs": {
+      "maxTrackedTokens": 300,
+      "factorParams": {}
+    },
+    "maintainClassifierTracks": true,
+    "ignoreLaunchPriceBnb": false,
+    "flapP0CachePath": null
+  },
+  "clock": {
+    "nowMs": 1700000000000
+  },
+  "shared": {
+    "freshWalletProfiles": null,
+    "sybilClusters": null,
+    "rosters": {
+      "smartBot": null,
+      "sniper": null,
+      "copy": null,
+      "gmgnProfiled": null,
+      "famousCopy": null,
+      "notorious": null,
+      "smartMoney": null,
+      "famousBehavior": null,
+      "machine": null,
+      "cheatCrew": null
+    }
+  },
+  "notes": "全部经 callDetector/getDetectors 真实调用 JS 类；direction:undefined 以 $jsUndefined 编码；Infinity 以 $jsNumber 编码；FA 仅用 _calculateCV/_confirmDirection/_calculateTrendStrength，测试覆盖完整类。",
+  "ops": [
+    {
+      "op": "getDetectors",
+      "expectId": "detDefaults"
+    },
+    {
+      "op": "getDetectors",
+      "expectId": "detDefaults2"
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "calculateCV",
+      "input": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "expectId": "tdCv6"
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "linearRegressionSlope",
+      "input": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "expectId": "tdSlope6"
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "median",
+      "input": [
+        3,
+        1,
+        2,
+        4
+      ],
+      "expectId": "tdMedianEven"
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "median",
+      "input": [
+        3,
+        1,
+        2
+      ],
+      "expectId": "tdMedianOdd"
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "confirmDirection",
+      "input": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "expectId": "tdConfirm6"
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "calculateTrendStrength",
+      "input": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "expectId": "tdStrength6"
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "fourStepMethod",
+      "input": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "expectId": "tdFourStepPass"
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "fourStepMethod",
+      "input": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "expectId": "tdFourStepFlat"
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "detect",
+      "input": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "expectId": "tdDetect8"
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "detect",
+      "input": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "expectId": "tdDetect6"
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "detect",
+      "input": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "expectId": "tdDetectFlat"
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "detect",
+      "input": [
+        1,
+        2,
+        3
+      ],
+      "expectId": "tdDetectShort"
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "detect",
+      "input": null,
+      "expectId": "tdDetectNull"
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "detect",
+      "input": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "expectId": "tdDetect10"
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "confirmDirection",
+      "input": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "expectId": "tdConfirm10"
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "calculateTrendStrength",
+      "input": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "expectId": "tdStrength10"
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "calculateCV",
+      "input": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expectId": "tdCvZero"
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "calculateCV",
+      "input": [
+        1
+      ],
+      "expectId": "tdCvOne"
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "linearRegressionSlope",
+      "input": [
+        1
+      ],
+      "expectId": "tdSlopeOne"
+    },
+    {
+      "op": "callDetector",
+      "which": "holderTrend",
+      "method": "calculateCV",
+      "input": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "expectId": "hdCv6"
+    },
+    {
+      "op": "callDetector",
+      "which": "holderTrend",
+      "method": "confirmDirection",
+      "input": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "expectId": "hdConfirm6"
+    },
+    {
+      "op": "callDetector",
+      "which": "holderTrend",
+      "method": "calculateTrendStrength",
+      "input": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "expectId": "hdStrength6"
+    },
+    {
+      "op": "callDetector",
+      "which": "holderTrend",
+      "method": "detect",
+      "input": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "expectId": "hdDetect8"
+    },
+    {
+      "op": "callDetector",
+      "which": "holderTrend",
+      "method": "detect",
+      "input": [
+        1,
+        2,
+        3
+      ],
+      "expectId": "hdDetectShort"
+    },
+    {
+      "op": "callDetector",
+      "which": "holderTrend",
+      "method": "detect",
+      "input": null,
+      "expectId": "hdDetectNull"
+    },
+    {
+      "op": "callDetector",
+      "which": "holderTrend",
+      "method": "calculateDecreaseStats",
+      "input": [
+        1,
+        2,
+        3,
+        2,
+        1,
+        0
+      ],
+      "expectId": "hdDecreaseStats"
+    },
+    {
+      "op": "callDetector",
+      "which": "holderTrend",
+      "method": "calculateDecreaseStats",
+      "input": [
+        3
+      ],
+      "expectId": "hdDecreaseStatsOne"
+    },
+    {
+      "op": "callDetector",
+      "which": "holderTrend",
+      "method": "calculateDecreaseStats",
+      "input": null,
+      "expectId": "hdDecreaseStatsNull"
+    },
+    {
+      "op": "callDetector",
+      "which": "holderTrend",
+      "method": "calculateDecreaseStats",
+      "input": [
+        1,
+        2
+      ],
+      "expectId": "hdDecreaseStatsTwo"
+    },
+    {
+      "op": "getDetectors",
+      "expectId": "detDefaultsAfterUse"
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "calculateCV",
+      "input": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "expectId": "tdCfgFalsy",
+      "config": {
+        "minDataPoints": 0,
+        "maxDataPoints": 0,
+        "cvThreshold": null,
+        "scoreThreshold": 0,
+        "totalReturnThreshold": 0,
+        "riseRatioThreshold": 0,
+        "minSlopeThreshold": 0
+      }
+    },
+    {
+      "op": "getDetectors",
+      "expectId": "detTrendFalsy"
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "calculateCV",
+      "input": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "expectId": "tdCfgKeepZero",
+      "config": {
+        "minDataPoints": 2,
+        "maxDataPoints": -3,
+        "cvThreshold": 0,
+        "scoreThreshold": 1,
+        "totalReturnThreshold": 1,
+        "riseRatioThreshold": 0.25,
+        "minSlopeThreshold": 5
+      }
+    },
+    {
+      "op": "getDetectors",
+      "expectId": "detTrendKeepZero"
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "calculateCV",
+      "input": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "expectId": "tdCfgNaN",
+      "config": {
+        "minDataPoints": {
+          "$jsNumber": "NaN"
+        },
+        "maxDataPoints": {
+          "$jsNumber": "NaN"
+        },
+        "cvThreshold": {
+          "$jsNumber": "NaN"
+        },
+        "scoreThreshold": {
+          "$jsNumber": "NaN"
+        },
+        "totalReturnThreshold": {
+          "$jsNumber": "NaN"
+        },
+        "riseRatioThreshold": {
+          "$jsNumber": "NaN"
+        },
+        "minSlopeThreshold": {
+          "$jsNumber": "NaN"
+        }
+      }
+    },
+    {
+      "op": "getDetectors",
+      "expectId": "detTrendNaN"
+    },
+    {
+      "op": "callDetector",
+      "which": "holderTrend",
+      "method": "calculateCV",
+      "input": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "expectId": "hdCfgFalsy",
+      "config": {
+        "minDataPoints": 0,
+        "maxDataPoints": 0,
+        "cvThreshold": null,
+        "scoreThreshold": 0,
+        "growthRatioThreshold": 0,
+        "riseRatioThreshold": 0,
+        "minSlopeThreshold": 0
+      }
+    },
+    {
+      "op": "getDetectors",
+      "expectId": "detHolderFalsy"
+    },
+    {
+      "op": "callDetector",
+      "which": "holderTrend",
+      "method": "calculateCV",
+      "input": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "expectId": "hdCfgKeepZero",
+      "config": {
+        "minDataPoints": 2,
+        "maxDataPoints": -3,
+        "cvThreshold": 0,
+        "scoreThreshold": 1,
+        "growthRatioThreshold": 1,
+        "riseRatioThreshold": 0.25,
+        "minSlopeThreshold": 5
+      }
+    },
+    {
+      "op": "getDetectors",
+      "expectId": "detHolderKeepZero"
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "calculateCV",
+      "input": [
+        1
+      ],
+      "expectId": "tdCfgNegZero",
+      "config": {
+        "minSlopeThreshold": {
+          "$jsNumber": "-0"
+        },
+        "scoreThreshold": {
+          "$jsNumber": "-0"
+        }
+      }
+    },
+    {
+      "op": "getDetectors",
+      "expectId": "detTrendNegZero"
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "fourStepMethod",
+      "input": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "expectId": "tdCvEqBlocks",
+      "config": {
+        "cvThreshold": 0.48795003647426655
+      }
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "fourStepMethod",
+      "input": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "expectId": "tdCvJustBelow",
+      "config": {
+        "cvThreshold": 0.4879500364742664
+      }
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "detect",
+      "input": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "expectId": "tdScoreEqPass",
+      "config": {
+        "scoreThreshold": 80
+      }
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "detect",
+      "input": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "expectId": "tdScoreJustAbove",
+      "config": {
+        "scoreThreshold": 80.0000001
+      }
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "detect",
+      "input": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "expectId": "tdReturnEqBlocks",
+      "config": {
+        "totalReturnThreshold": 500
+      }
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "detect",
+      "input": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "expectId": "tdReturnJustBelow",
+      "config": {
+        "totalReturnThreshold": 499.999999
+      }
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "detect",
+      "input": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "expectId": "tdRiseEqBlocks",
+      "config": {
+        "riseRatioThreshold": 1
+      }
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "detect",
+      "input": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "expectId": "tdRiseJustBelow",
+      "config": {
+        "riseRatioThreshold": 0.999999
+      }
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "detect",
+      "input": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "expectId": "tdMaxLessMin",
+      "config": {
+        "minDataPoints": 6,
+        "maxDataPoints": 3
+      }
+    },
+    {
+      "op": "callDetector",
+      "which": "holderTrend",
+      "method": "detect",
+      "input": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "expectId": "hdGrowthEqBlocks",
+      "config": {
+        "growthRatioThreshold": 500
+      }
+    },
+    {
+      "op": "callDetector",
+      "which": "holderTrend",
+      "method": "detect",
+      "input": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "expectId": "hdGrowthJustBelow",
+      "config": {
+        "growthRatioThreshold": 499.999999
+      }
+    },
+    {
+      "op": "callDetector",
+      "which": "holderTrend",
+      "method": "detect",
+      "input": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "expectId": "hdRiseEqBlocks",
+      "config": {
+        "riseRatioThreshold": 1
+      }
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "calculateCV",
+      "input": [
+        1
+      ],
+      "expectId": "tdCfgBeforeUpdate",
+      "config": {
+        "minDataPoints": 6,
+        "scoreThreshold": 30,
+        "minSlopeThreshold": 0.02
+      }
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "updateConfig",
+      "input": {
+        "minDataPoints": null,
+        "maxDataPoints": 8,
+        "cvThreshold": 0,
+        "scoreThreshold": {
+          "$jsUndefined": true
+        },
+        "riseRatioThreshold": 0.25,
+        "minSlopeThreshold": 99
+      }
+    },
+    {
+      "op": "getDetectors",
+      "expectId": "detTrendAfterUpdate"
+    },
+    {
+      "op": "callDetector",
+      "which": "trend",
+      "method": "updateConfig",
+      "input": {
+        "minDataPoints": 6,
+        "maxDataPoints": {
+          "$jsNumber": "Infinity"
+        }
+      }
+    },
+    {
+      "op": "getDetectors",
+      "expectId": "detTrendAfterUpdate2"
+    },
+    {
+      "op": "callDetector",
+      "which": "holderTrend",
+      "method": "calculateCV",
+      "input": [
+        1
+      ],
+      "expectId": "hdCfgBeforeUpdate",
+      "config": {
+        "minDataPoints": 6,
+        "scoreThreshold": 30,
+        "minSlopeThreshold": 0.01
+      }
+    },
+    {
+      "op": "callDetector",
+      "which": "holderTrend",
+      "method": "updateConfig",
+      "input": {
+        "minDataPoints": null,
+        "maxDataPoints": 8,
+        "cvThreshold": 0,
+        "scoreThreshold": {
+          "$jsUndefined": true
+        },
+        "growthRatioThreshold": 7,
+        "riseRatioThreshold": 0.25,
+        "minSlopeThreshold": 99
+      }
+    },
+    {
+      "op": "getDetectors",
+      "expectId": "detHolderAfterUpdate"
+    }
+  ],
+  "expect": {
+    "detDefaults": {
+      "_trendDetector": {
+        "minDataPoints": 6,
+        "maxDataPoints": {
+          "$jsNumber": "Infinity"
+        },
+        "cvThreshold": 0.005,
+        "scoreThreshold": 30,
+        "totalReturnThreshold": 5,
+        "riseRatioThreshold": 0.5,
+        "minSlopeThreshold": 0.02
+      },
+      "_holderTrendDetector": {
+        "minDataPoints": 6,
+        "maxDataPoints": {
+          "$jsNumber": "Infinity"
+        },
+        "cvThreshold": 0.02,
+        "scoreThreshold": 30,
+        "growthRatioThreshold": 3,
+        "riseRatioThreshold": 0.5,
+        "minSlopeThreshold": 0.01
+      }
+    },
+    "detDefaults2": {
+      "_trendDetector": {
+        "minDataPoints": 6,
+        "maxDataPoints": {
+          "$jsNumber": "Infinity"
+        },
+        "cvThreshold": 0.005,
+        "scoreThreshold": 30,
+        "totalReturnThreshold": 5,
+        "riseRatioThreshold": 0.5,
+        "minSlopeThreshold": 0.02
+      },
+      "_holderTrendDetector": {
+        "minDataPoints": 6,
+        "maxDataPoints": {
+          "$jsNumber": "Infinity"
+        },
+        "cvThreshold": 0.02,
+        "scoreThreshold": 30,
+        "growthRatioThreshold": 3,
+        "riseRatioThreshold": 0.5,
+        "minSlopeThreshold": 0.01
+      }
+    },
+    "tdCv6": 0.48795003647426655,
+    "tdSlope6": 1,
+    "tdMedianEven": 2.5,
+    "tdMedianOdd": 2,
+    "tdConfirm6": {
+      "trendPriceUp": 1,
+      "trendMedianUp": 1,
+      "relativeSlope": 0.2857142857142857
+    },
+    "tdStrength6": {
+      "score": 80,
+      "details": {
+        "normalizedSlope": 28.57142857142857,
+        "totalReturn": 500,
+        "riseRatio": 1,
+        "cv": 0.48795003647426655
+      }
+    },
+    "tdFourStepPass": {
+      "passed": true,
+      "details": {
+        "cv": 0.48795003647426655,
+        "direction": {
+          "$jsUndefined": true
+        },
+        "score": 80,
+        "totalReturn": 500,
+        "riseRatio": 1
+      }
+    },
+    "tdFourStepFlat": {
+      "passed": false,
+      "step": 1,
+      "details": {
+        "cv": 0
+      }
+    },
+    "tdDetect8": {
+      "passed": true,
+      "firstPassPoint": 6,
+      "score": 80,
+      "totalReturn": 500,
+      "riseRatio": 1,
+      "cv": 0.48795003647426655,
+      "direction": {
+        "$jsUndefined": true
+      }
+    },
+    "tdDetect6": {
+      "passed": true,
+      "firstPassPoint": 6,
+      "score": 80,
+      "totalReturn": 500,
+      "riseRatio": 1,
+      "cv": 0.48795003647426655,
+      "direction": {
+        "$jsUndefined": true
+      }
+    },
+    "tdDetectFlat": {
+      "passed": false,
+      "reason": "not_passed",
+      "dataPoints": 6,
+      "lastStep": 1,
+      "score": 0,
+      "totalReturn": 0,
+      "riseRatio": 0,
+      "cv": 0,
+      "direction": 0
+    },
+    "tdDetectShort": {
+      "passed": false,
+      "reason": "insufficient_data",
+      "dataPoints": 3
+    },
+    "tdDetectNull": {
+      "passed": false,
+      "reason": "insufficient_data",
+      "dataPoints": 0
+    },
+    "tdDetect10": {
+      "passed": true,
+      "firstPassPoint": 6,
+      "score": 80,
+      "totalReturn": 500,
+      "riseRatio": 1,
+      "cv": 0.48795003647426655,
+      "direction": {
+        "$jsUndefined": true
+      }
+    },
+    "tdConfirm10": {
+      "trendPriceUp": 1,
+      "trendMedianUp": 1,
+      "relativeSlope": 0.15384615384615385
+    },
+    "tdStrength10": {
+      "score": 80,
+      "details": {
+        "normalizedSlope": 15.384615384615385,
+        "totalReturn": 233.33333333333334,
+        "riseRatio": 1,
+        "cv": 0.35250582268891073
+      }
+    },
+    "tdCvZero": 0,
+    "tdCvOne": 0,
+    "tdSlopeOne": 0,
+    "hdCv6": 0.48795003647426655,
+    "hdConfirm6": {
+      "holderCountUp": 1,
+      "holderMedianUp": 1,
+      "relativeSlope": 0.2857142857142857
+    },
+    "hdStrength6": {
+      "score": 80,
+      "details": {
+        "normalizedSlope": 28.57142857142857,
+        "growthRatio": 500,
+        "riseRatio": 1,
+        "cv": 0.48795003647426655
+      }
+    },
+    "hdDetect8": {
+      "passed": true,
+      "firstPassPoint": 6,
+      "score": 80,
+      "growthRatio": 500,
+      "riseRatio": 1,
+      "cv": 0.48795003647426655,
+      "direction": {
+        "$jsUndefined": true
+      }
+    },
+    "hdDetectShort": {
+      "passed": false,
+      "reason": "insufficient_data",
+      "dataPoints": 3
+    },
+    "hdDetectNull": {
+      "passed": false,
+      "reason": "insufficient_data",
+      "dataPoints": 0
+    },
+    "hdDecreaseStats": {
+      "decreaseCount": 3,
+      "decreaseRatio": 0.6,
+      "consecutiveDecreases": 3,
+      "recentDecreaseCount": 3,
+      "recentDecreaseRatio": 0.75
+    },
+    "hdDecreaseStatsOne": {
+      "decreaseCount": 0,
+      "decreaseRatio": 0,
+      "consecutiveDecreases": 0,
+      "recentDecreaseCount": 0,
+      "recentDecreaseRatio": 0
+    },
+    "hdDecreaseStatsNull": {
+      "decreaseCount": 0,
+      "decreaseRatio": 0,
+      "consecutiveDecreases": 0,
+      "recentDecreaseCount": 0,
+      "recentDecreaseRatio": 0
+    },
+    "hdDecreaseStatsTwo": {
+      "decreaseCount": 0,
+      "decreaseRatio": 0,
+      "consecutiveDecreases": 0,
+      "recentDecreaseCount": 0,
+      "recentDecreaseRatio": 0
+    },
+    "detDefaultsAfterUse": {
+      "_trendDetector": {
+        "minDataPoints": 6,
+        "maxDataPoints": {
+          "$jsNumber": "Infinity"
+        },
+        "cvThreshold": 0.005,
+        "scoreThreshold": 30,
+        "totalReturnThreshold": 5,
+        "riseRatioThreshold": 0.5,
+        "minSlopeThreshold": 0.02
+      },
+      "_holderTrendDetector": {
+        "minDataPoints": 6,
+        "maxDataPoints": {
+          "$jsNumber": "Infinity"
+        },
+        "cvThreshold": 0.02,
+        "scoreThreshold": 30,
+        "growthRatioThreshold": 3,
+        "riseRatioThreshold": 0.5,
+        "minSlopeThreshold": 0.01
+      }
+    },
+    "tdCfgFalsy": 0.48795003647426655,
+    "detTrendFalsy": {
+      "_trendDetector": {
+        "minDataPoints": 6,
+        "maxDataPoints": {
+          "$jsNumber": "Infinity"
+        },
+        "cvThreshold": 0.005,
+        "scoreThreshold": 0,
+        "totalReturnThreshold": 0,
+        "riseRatioThreshold": 0,
+        "minSlopeThreshold": 0
+      },
+      "_holderTrendDetector": {
+        "minDataPoints": 6,
+        "maxDataPoints": {
+          "$jsNumber": "Infinity"
+        },
+        "cvThreshold": 0.02,
+        "scoreThreshold": 30,
+        "growthRatioThreshold": 3,
+        "riseRatioThreshold": 0.5,
+        "minSlopeThreshold": 0.01
+      }
+    },
+    "tdCfgKeepZero": 0.48795003647426655,
+    "detTrendKeepZero": {
+      "_trendDetector": {
+        "minDataPoints": 2,
+        "maxDataPoints": -3,
+        "cvThreshold": 0,
+        "scoreThreshold": 1,
+        "totalReturnThreshold": 1,
+        "riseRatioThreshold": 0.25,
+        "minSlopeThreshold": 5
+      },
+      "_holderTrendDetector": {
+        "minDataPoints": 6,
+        "maxDataPoints": {
+          "$jsNumber": "Infinity"
+        },
+        "cvThreshold": 0.02,
+        "scoreThreshold": 30,
+        "growthRatioThreshold": 3,
+        "riseRatioThreshold": 0.5,
+        "minSlopeThreshold": 0.01
+      }
+    },
+    "tdCfgNaN": 0.48795003647426655,
+    "detTrendNaN": {
+      "_trendDetector": {
+        "minDataPoints": 6,
+        "maxDataPoints": {
+          "$jsNumber": "Infinity"
+        },
+        "cvThreshold": {
+          "$jsNumber": "NaN"
+        },
+        "scoreThreshold": {
+          "$jsNumber": "NaN"
+        },
+        "totalReturnThreshold": {
+          "$jsNumber": "NaN"
+        },
+        "riseRatioThreshold": {
+          "$jsNumber": "NaN"
+        },
+        "minSlopeThreshold": {
+          "$jsNumber": "NaN"
+        }
+      },
+      "_holderTrendDetector": {
+        "minDataPoints": 6,
+        "maxDataPoints": {
+          "$jsNumber": "Infinity"
+        },
+        "cvThreshold": 0.02,
+        "scoreThreshold": 30,
+        "growthRatioThreshold": 3,
+        "riseRatioThreshold": 0.5,
+        "minSlopeThreshold": 0.01
+      }
+    },
+    "hdCfgFalsy": 0.48795003647426655,
+    "detHolderFalsy": {
+      "_trendDetector": {
+        "minDataPoints": 6,
+        "maxDataPoints": {
+          "$jsNumber": "Infinity"
+        },
+        "cvThreshold": {
+          "$jsNumber": "NaN"
+        },
+        "scoreThreshold": {
+          "$jsNumber": "NaN"
+        },
+        "totalReturnThreshold": {
+          "$jsNumber": "NaN"
+        },
+        "riseRatioThreshold": {
+          "$jsNumber": "NaN"
+        },
+        "minSlopeThreshold": {
+          "$jsNumber": "NaN"
+        }
+      },
+      "_holderTrendDetector": {
+        "minDataPoints": 6,
+        "maxDataPoints": {
+          "$jsNumber": "Infinity"
+        },
+        "cvThreshold": 0.02,
+        "scoreThreshold": 0,
+        "growthRatioThreshold": 0,
+        "riseRatioThreshold": 0,
+        "minSlopeThreshold": 0
+      }
+    },
+    "hdCfgKeepZero": 0.48795003647426655,
+    "detHolderKeepZero": {
+      "_trendDetector": {
+        "minDataPoints": 6,
+        "maxDataPoints": {
+          "$jsNumber": "Infinity"
+        },
+        "cvThreshold": {
+          "$jsNumber": "NaN"
+        },
+        "scoreThreshold": {
+          "$jsNumber": "NaN"
+        },
+        "totalReturnThreshold": {
+          "$jsNumber": "NaN"
+        },
+        "riseRatioThreshold": {
+          "$jsNumber": "NaN"
+        },
+        "minSlopeThreshold": {
+          "$jsNumber": "NaN"
+        }
+      },
+      "_holderTrendDetector": {
+        "minDataPoints": 2,
+        "maxDataPoints": -3,
+        "cvThreshold": 0,
+        "scoreThreshold": 1,
+        "growthRatioThreshold": 1,
+        "riseRatioThreshold": 0.25,
+        "minSlopeThreshold": 5
+      }
+    },
+    "tdCfgNegZero": 0,
+    "detTrendNegZero": {
+      "_trendDetector": {
+        "minDataPoints": 6,
+        "maxDataPoints": {
+          "$jsNumber": "Infinity"
+        },
+        "cvThreshold": 0.005,
+        "scoreThreshold": {
+          "$jsNumber": "-0"
+        },
+        "totalReturnThreshold": 5,
+        "riseRatioThreshold": 0.5,
+        "minSlopeThreshold": {
+          "$jsNumber": "-0"
+        }
+      },
+      "_holderTrendDetector": {
+        "minDataPoints": 2,
+        "maxDataPoints": -3,
+        "cvThreshold": 0,
+        "scoreThreshold": 1,
+        "growthRatioThreshold": 1,
+        "riseRatioThreshold": 0.25,
+        "minSlopeThreshold": 5
+      }
+    },
+    "tdCvEqBlocks": {
+      "passed": false,
+      "step": 1,
+      "details": {
+        "cv": 0.48795003647426655
+      }
+    },
+    "tdCvJustBelow": {
+      "passed": true,
+      "details": {
+        "cv": 0.48795003647426655,
+        "direction": {
+          "$jsUndefined": true
+        },
+        "score": 80,
+        "totalReturn": 500,
+        "riseRatio": 1
+      }
+    },
+    "tdScoreEqPass": {
+      "passed": true,
+      "firstPassPoint": 6,
+      "score": 80,
+      "totalReturn": 500,
+      "riseRatio": 1,
+      "cv": 0.48795003647426655,
+      "direction": {
+        "$jsUndefined": true
+      }
+    },
+    "tdScoreJustAbove": {
+      "passed": false,
+      "reason": "not_passed",
+      "dataPoints": 6,
+      "lastStep": 3,
+      "score": 80,
+      "totalReturn": 0,
+      "riseRatio": 0,
+      "cv": 0.48795003647426655,
+      "direction": 0
+    },
+    "tdReturnEqBlocks": {
+      "passed": false,
+      "reason": "not_passed",
+      "dataPoints": 6,
+      "lastStep": 4,
+      "score": 80,
+      "totalReturn": 500,
+      "riseRatio": 1,
+      "cv": 0.48795003647426655,
+      "direction": 0
+    },
+    "tdReturnJustBelow": {
+      "passed": true,
+      "firstPassPoint": 6,
+      "score": 80,
+      "totalReturn": 500,
+      "riseRatio": 1,
+      "cv": 0.48795003647426655,
+      "direction": {
+        "$jsUndefined": true
+      }
+    },
+    "tdRiseEqBlocks": {
+      "passed": false,
+      "reason": "not_passed",
+      "dataPoints": 6,
+      "lastStep": 4,
+      "score": 80,
+      "totalReturn": 500,
+      "riseRatio": 1,
+      "cv": 0.48795003647426655,
+      "direction": 0
+    },
+    "tdRiseJustBelow": {
+      "passed": true,
+      "firstPassPoint": 6,
+      "score": 80,
+      "totalReturn": 500,
+      "riseRatio": 1,
+      "cv": 0.48795003647426655,
+      "direction": {
+        "$jsUndefined": true
+      }
+    },
+    "tdMaxLessMin": {
+      "passed": false,
+      "reason": "not_passed",
+      "dataPoints": 3,
+      "lastStep": 3,
+      "score": 0,
+      "totalReturn": 0,
+      "riseRatio": 0,
+      "cv": 0.408248290463863,
+      "direction": 0
+    },
+    "hdGrowthEqBlocks": {
+      "passed": false,
+      "reason": "not_passed",
+      "dataPoints": 6,
+      "lastStep": 4,
+      "score": 80,
+      "growthRatio": 500,
+      "riseRatio": 1,
+      "cv": 0.48795003647426655,
+      "direction": 0
+    },
+    "hdGrowthJustBelow": {
+      "passed": true,
+      "firstPassPoint": 6,
+      "score": 80,
+      "growthRatio": 500,
+      "riseRatio": 1,
+      "cv": 0.48795003647426655,
+      "direction": {
+        "$jsUndefined": true
+      }
+    },
+    "hdRiseEqBlocks": {
+      "passed": false,
+      "reason": "not_passed",
+      "dataPoints": 8,
+      "lastStep": 4,
+      "score": 80,
+      "growthRatio": 700,
+      "riseRatio": 1,
+      "cv": 0.5091750772173156,
+      "direction": 0
+    },
+    "tdCfgBeforeUpdate": 0,
+    "detTrendAfterUpdate": {
+      "_trendDetector": {
+        "minDataPoints": null,
+        "maxDataPoints": 8,
+        "cvThreshold": 0,
+        "scoreThreshold": 30,
+        "totalReturnThreshold": 5,
+        "riseRatioThreshold": 0.25,
+        "minSlopeThreshold": 0.02
+      },
+      "_holderTrendDetector": {
+        "minDataPoints": 6,
+        "maxDataPoints": {
+          "$jsNumber": "Infinity"
+        },
+        "cvThreshold": 0.02,
+        "scoreThreshold": 30,
+        "growthRatioThreshold": 3,
+        "riseRatioThreshold": 1,
+        "minSlopeThreshold": 0.01
+      }
+    },
+    "detTrendAfterUpdate2": {
+      "_trendDetector": {
+        "minDataPoints": 6,
+        "maxDataPoints": {
+          "$jsNumber": "Infinity"
+        },
+        "cvThreshold": 0,
+        "scoreThreshold": 30,
+        "totalReturnThreshold": 5,
+        "riseRatioThreshold": 0.25,
+        "minSlopeThreshold": 0.02
+      },
+      "_holderTrendDetector": {
+        "minDataPoints": 6,
+        "maxDataPoints": {
+          "$jsNumber": "Infinity"
+        },
+        "cvThreshold": 0.02,
+        "scoreThreshold": 30,
+        "growthRatioThreshold": 3,
+        "riseRatioThreshold": 1,
+        "minSlopeThreshold": 0.01
+      }
+    },
+    "hdCfgBeforeUpdate": 0,
+    "detHolderAfterUpdate": {
+      "_trendDetector": {
+        "minDataPoints": 6,
+        "maxDataPoints": {
+          "$jsNumber": "Infinity"
+        },
+        "cvThreshold": 0,
+        "scoreThreshold": 30,
+        "totalReturnThreshold": 5,
+        "riseRatioThreshold": 0.25,
+        "minSlopeThreshold": 0.02
+      },
+      "_holderTrendDetector": {
+        "minDataPoints": null,
+        "maxDataPoints": 8,
+        "cvThreshold": 0,
+        "scoreThreshold": 30,
+        "growthRatioThreshold": 7,
+        "riseRatioThreshold": 0.25,
+        "minSlopeThreshold": 0.01
+      }
+    }
+  },
+  "events": [],
+  "fixtureSha256": "ce846199240451aa11d1fac2f9bd814e1261399de611e45bc1a1de327b3af04f"
+}
