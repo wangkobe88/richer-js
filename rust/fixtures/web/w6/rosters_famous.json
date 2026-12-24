@@ -1,0 +1,435 @@
+{
+  "schema": "web-case/v1",
+  "id": "w6-rosters-famous",
+  "slice": "w6",
+  "description": "W6 /api/rosters/famous-wallets file mtime cache / missing / parse fixtures (fake fs)",
+  "cases": [
+    {
+      "id": "w6-famous-ok",
+      "request": {
+        "method": "GET",
+        "path": "/api/rosters/famous-wallets",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w6",
+        "dirs": [
+          "config/rosters"
+        ],
+        "files": {
+          "config/rosters/famous-copy-wallets.json": {
+            "content": "{\n  \"version\": \"v18\",\n  \"wallets\": [\n    \"0xAbC\",\n    123,\n    null,\n    \"0xDEF\"\n  ],\n  \"behavior\": {\n    \"0xabc\": \"swing\"\n  },\n  \"behaviorTaxonomy\": {\n    \"swing\": {\n      \"label\": \"中短波段\"\n    }\n  },\n  \"extra\": \"ignored\"\n}",
+            "mtime_ms": 1700000001000
+          },
+          "config/rosters/famous-wallet-profiles.json": {
+            "content": "{\"profiles\":{\"0xabc\":{\"twitter_username\":\"kol\",\"twitter_name\":\"K\"}}}",
+            "mtime_ms": 1700000002000
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "232"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "version": "v18",
+            "wallets": [
+              "0xabc",
+              "123",
+              "null",
+              "0xdef"
+            ],
+            "behavior": {
+              "0xabc": "swing"
+            },
+            "behaviorTaxonomy": {
+              "swing": {
+                "label": "中短波段"
+              }
+            },
+            "profiles": {
+              "0xabc": {
+                "twitter_username": "kol",
+                "twitter_name": "K"
+              }
+            }
+          }
+        },
+        "body_sha256": "ab1cea7737ac3f83a88f546d4cf834793bbf83eb6ae5e8f648a9b7a59c05f31e",
+        "body_length": 232,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w6-famous-no-profiles",
+      "request": {
+        "method": "GET",
+        "path": "/api/rosters/famous-wallets",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w6",
+        "dirs": [
+          "config/rosters"
+        ],
+        "files": {
+          "config/rosters/famous-copy-wallets.json": {
+            "content": "{\"version\":2,\"wallets\":[],\"behavior\":{},\"behaviorTaxonomy\":{}}",
+            "mtime_ms": 1700000001000
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "100"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "version": 2,
+            "wallets": [],
+            "behavior": {},
+            "behaviorTaxonomy": {},
+            "profiles": {}
+          }
+        },
+        "body_sha256": "9465b2771e074fc9e32adf9221371782aefd80de615f11f7790a3605535dda09",
+        "body_length": 100,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w6-famous-non-plain-behavior",
+      "request": {
+        "method": "GET",
+        "path": "/api/rosters/famous-wallets",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w6",
+        "dirs": [
+          "config/rosters"
+        ],
+        "files": {
+          "config/rosters/famous-copy-wallets.json": {
+            "content": "{\"version\":0,\"wallets\":[\"A\"],\"behavior\":[1],\"behaviorTaxonomy\":\"x\"}",
+            "mtime_ms": 1700000001000
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "106"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "version": null,
+            "wallets": [
+              "a"
+            ],
+            "behavior": {},
+            "behaviorTaxonomy": {},
+            "profiles": {}
+          }
+        },
+        "body_sha256": "61561b9f2b35b1860e1d91fd7a3d725a87e1aa08cb0eb0ed9cd366c0b7c8c447",
+        "body_length": 106,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w6-famous-profiles-array",
+      "request": {
+        "method": "GET",
+        "path": "/api/rosters/famous-wallets",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w6",
+        "dirs": [
+          "config/rosters"
+        ],
+        "files": {
+          "config/rosters/famous-copy-wallets.json": {
+            "content": "{\"wallets\":[\"0x1\"]}",
+            "mtime_ms": 1700000001000
+          },
+          "config/rosters/famous-wallet-profiles.json": {
+            "content": "{\"profiles\":[{\"a\":1}]}",
+            "mtime_ms": 1700000002000
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "115"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "version": null,
+            "wallets": [
+              "0x1"
+            ],
+            "behavior": {},
+            "behaviorTaxonomy": {},
+            "profiles": [
+              {
+                "a": 1
+              }
+            ]
+          }
+        },
+        "body_sha256": "1517e572780b3b418e888b15229e9f9e7de64244afc11c9bf5b29dac029568c3",
+        "body_length": 115,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w6-famous-missing-roster",
+      "request": {
+        "method": "GET",
+        "path": "/api/rosters/famous-wallets",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w6",
+        "dirs": [],
+        "files": {}
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "121"
+        },
+        "json": {
+          "success": false,
+          "error": "ENOENT: no such file or directory, stat '/fixture-w6/config/rosters/famous-copy-wallets.json'"
+        },
+        "body_sha256": "a7ad700b55d9d290fdff6dad5982273f14318086a2082e804d2a959c513f7ec1",
+        "body_length": 121,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w6-famous-roster-null",
+      "request": {
+        "method": "GET",
+        "path": "/api/rosters/famous-wallets",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w6",
+        "dirs": [
+          "config/rosters"
+        ],
+        "files": {
+          "config/rosters/famous-copy-wallets.json": {
+            "content": "null",
+            "mtime_ms": 1700000001000
+          }
+        }
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "78"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot read properties of null (reading 'wallets')"
+        },
+        "body_sha256": "50e40663b02efe3e545c4975ac460ddcc8a8bf9d37a2931dfcf5b6df6a36b2a0",
+        "body_length": 78,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w6-famous-corrupt",
+      "request": {
+        "method": "GET",
+        "path": "/api/rosters/famous-wallets",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_fs": {
+        "root": "/fixture-w6",
+        "dirs": [
+          "config/rosters"
+        ],
+        "files": {
+          "config/rosters/famous-copy-wallets.json": {
+            "content": "not-json",
+            "mtime_ms": 1700000001000
+          }
+        }
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "80"
+        },
+        "json": {
+          "success": false,
+          "error": "Unexpected token 'o', \"not-json\" is not valid JSON"
+        },
+        "body_sha256": "d23896d1d1a8471091d7c6aac0daf6ee6e3155f3769c2a94427790bd8ed47004",
+        "body_length": 80,
+        "db_calls": []
+      }
+    }
+  ]
+}

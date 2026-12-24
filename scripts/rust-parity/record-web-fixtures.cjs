@@ -4,7 +4,7 @@
  * M6 W1+W2+W3+W4 richer-web JS oracle fixture recorder (zero DB / zero external network).
  *
  * Usage:
- *   node scripts/rust-parity/record-web-fixtures.cjs [--slice w1|w2|w3|w4|w5|all]
+ *   node scripts/rust-parity/record-web-fixtures.cjs [--slice w1|w2|w3|w4|w5|w6|all]
  *   node scripts/rust-parity/record-web-fixtures.cjs --check [--slice all]
  *   node scripts/rust-parity/record-web-fixtures.cjs --w2-oracle
  *   node scripts/rust-parity/record-web-fixtures.cjs --w3-oracle
@@ -1251,7 +1251,7 @@ function w2BuildCall(b) {
   return call;
 }
 
-let w2Fixture = { data: {}, errors: {}, responses: {}, calls: [] };
+let w2Fixture = { data: {}, errors: {}, responses: {}, responseCursors: {}, calls: [] };
 
 function r_hasOwn(obj, key) {
   return obj !== null && typeof obj === 'object' && Object.prototype.hasOwnProperty.call(obj, key);
@@ -1372,6 +1372,22 @@ function w2ExecBuilder(b) {
   }
   if (Object.prototype.hasOwnProperty.call(w2Fixture.responses, key)) {
     const ov = w2Fixture.responses[key];
+    if (ov && typeof ov === 'object' && !Array.isArray(ov) && ov.synthetic && typeof ov.synthetic === 'object') {
+      const syn = ov.synthetic;
+      const sizes = Array.isArray(syn.page_sizes) ? syn.page_sizes : [];
+      const cur = w2Fixture.responseCursors[key] || 0;
+      w2Fixture.responseCursors[key] = cur + 1;
+      const size = sizes.length ? Number(sizes[Math.min(cur, sizes.length - 1)]) || 0 : 0;
+      const row = (syn.row && typeof syn.row === 'object') ? syn.row : {};
+      const rawRows = Array.from({ length: size }, () => w2JsonClone(row));
+      const projected = rawRows.map((r) => (call.columns !== undefined ? w2Project(r, call.columns) : w2JsonClone(r)));
+      const sr = w2SingleResponse(call, projected);
+      if (sr.error) return sr;
+      const hasSynCount = Object.prototype.hasOwnProperty.call(syn, 'count');
+      const eff = hasSynCount ? syn.count : projected.length;
+      sr.count = call.count !== undefined && call.count !== null ? eff : null;
+      return sr;
+    }
     const hasCount = !Array.isArray(ov) && ov && typeof ov === 'object'
       && Object.prototype.hasOwnProperty.call(ov, 'count');
     const rawRows = Array.isArray(ov) ? ov : (ov && Array.isArray(ov.rows) ? ov.rows : []);
@@ -1522,6 +1538,121 @@ async function runChildW2() {
   FakeDate.UTC = RealDate.UTC;
   global.Date = FakeDate;
 
+  // W6 fake filesystem overlay: redirects config/rosters + scripts/buy-point/sets
+  // reads onto a synthetic root (zero host paths, deterministic mtime/entries).
+  let w2FakeFs = null;
+  const w2RealFs = {
+    existsSync: fs.existsSync,
+    statSync: fs.statSync,
+    readFileSync: fs.readFileSync,
+    readdirSync: fs.readdirSync,
+  };
+  const w2FsRoots = [
+    { real: path.resolve(job.root, 'config', 'rosters'), fake: 'config/rosters' },
+    { real: path.resolve(job.root, 'scripts', 'buy-point', 'sets'), fake: 'scripts/buy-point/sets' },
+  ];
+  function w2SetFakeFs(spec) {
+    if (!spec) { w2FakeFs = null; return; }
+    const root = spec.root || '/fixture-w6';
+    const nodes = new Map();
+    const files = new Map();
+    nodes.set('', 'dir');
+    const addParents = (rel) => {
+      const parts = rel.split('/');
+      for (let i = 1; i < parts.length; i++) nodes.set(parts.slice(0, i).join('/'), 'dir');
+    };
+    for (const d of (spec.dirs || [])) {
+      const rel = String(d).replace(/^\/+|\/+$/g, '');
+      if (!rel) continue;
+      nodes.set(rel, 'dir');
+      addParents(rel);
+    }
+    for (const [rel0, f] of Object.entries(spec.files || {})) {
+      const rel = String(rel0).replace(/^\/+|\/+$/g, '');
+      nodes.set(rel, 'file');
+      files.set(rel, {
+        content: String(f && f.content !== undefined ? f.content : ''),
+        mtime_ms: f && f.mtime_ms !== undefined && f.mtime_ms !== null ? f.mtime_ms : null,
+      });
+      addParents(rel);
+    }
+    w2FakeFs = { root, nodes, files };
+  }
+  function w2FakeFsMap(p) {
+    if (!w2FakeFs) return null;
+    const raw = typeof p === 'string' ? p : String(p);
+    const norm = path.resolve(raw);
+    const fakeRoot = path.resolve(w2FakeFs.root);
+    let rel = null;
+    if (norm === fakeRoot) rel = '';
+    else if (norm.startsWith(fakeRoot + path.sep)) rel = norm.slice(fakeRoot.length + 1).split(path.sep).join('/');
+    if (rel === null) {
+      for (const r of w2FsRoots) {
+        if (norm === r.real) { rel = r.fake; break; }
+        if (norm.startsWith(r.real + path.sep)) {
+          rel = r.fake + '/' + norm.slice(r.real.length + 1).split(path.sep).join('/');
+          break;
+        }
+      }
+    }
+    if (rel === null) return null;
+    const fakePath = fakeRoot + (rel ? '/' + rel : '');
+    return {
+      rel,
+      node: w2FakeFs.nodes.get(rel),
+      file: w2FakeFs.files.get(rel),
+      fakePath,
+    };
+  }
+  const w2FsErr = (message, code) => {
+    const err = new Error(message);
+    err.code = code;
+    return err;
+  };
+  fs.existsSync = function (p) {
+    const m = w2FakeFsMap(p);
+    if (m) return m.node !== undefined;
+    return w2RealFs.existsSync.apply(fs, arguments);
+  };
+  fs.statSync = function (p) {
+    const m = w2FakeFsMap(p);
+    if (m) {
+      if (m.node === undefined) throw w2FsErr(`ENOENT: no such file or directory, stat '${m.fakePath}'`, 'ENOENT');
+      const mtimeMs = m.file && m.file.mtime_ms !== null ? m.file.mtime_ms : 0;
+      return { mtimeMs, mtime: new RealDate(mtimeMs), isFile: () => m.node === 'file', isDirectory: () => m.node === 'dir' };
+    }
+    return w2RealFs.statSync.apply(fs, arguments);
+  };
+  fs.readFileSync = function (p, enc) {
+    const m = w2FakeFsMap(p);
+    if (m) {
+      if (m.node === undefined) throw w2FsErr(`ENOENT: no such file or directory, open '${m.fakePath}'`, 'ENOENT');
+      if (m.node === 'dir') throw w2FsErr('EISDIR: illegal operation on a directory, read', 'EISDIR');
+      const text = m.file.content;
+      const wantBuf = enc && typeof enc === 'object' ? !enc.encoding : (enc !== 'utf8' && enc !== 'utf-8');
+      return wantBuf ? Buffer.from(text, 'utf8') : text;
+    }
+    return w2RealFs.readFileSync.apply(fs, arguments);
+  };
+  fs.readdirSync = function (p) {
+    const m = w2FakeFsMap(p);
+    if (m) {
+      if (m.node === undefined) throw w2FsErr(`ENOENT: no such file or directory, scandir '${m.fakePath}'`, 'ENOENT');
+      if (m.node === 'file') throw w2FsErr(`ENOTDIR: not a directory, scandir '${m.fakePath}'`, 'ENOTDIR');
+      const prefix = m.rel ? m.rel + '/' : '';
+      const names = new Set();
+      for (const k of w2FakeFs.nodes.keys()) {
+        if (!k || k === m.rel) continue;
+        if (prefix && !k.startsWith(prefix)) continue;
+        const rest = prefix ? k.slice(prefix.length) : k;
+        if (!rest) continue;
+        const first = rest.split('/')[0];
+        if (first) names.add(first);
+      }
+      return Array.from(names).sort();
+    }
+    return w2RealFs.readdirSync.apply(fs, arguments);
+  };
   let rndCounter = 0;
   const nodeCrypto = require('crypto');
   nodeCrypto.randomBytes = (n) => {
@@ -1580,8 +1711,13 @@ async function runChildW2() {
         data: w2JsonClone(c.fake_db.state || {}),
         errors: w2JsonClone(c.fake_db.errors || {}),
         responses: w2JsonClone(c.fake_db.responses || {}),
+        responseCursors: {},
         calls: [],
       };
+      w2SetFakeFs(c.fake_fs || null);
+      srv._famousRosterCache = undefined;
+      srv._smartMoneyCache = undefined;
+      srv._arbBotRosterCache = undefined;
       const pairStr = (c.queryPairs || [])
         .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
         .join('&');
@@ -1688,6 +1824,7 @@ function w2BuildCase(def) {
   };
   if (def.bodyBase64) caseObj.request.body_base64 = def.bodyBase64;
   if (def.responses) caseObj.fake_db.responses = def.responses;
+  if (def.fake_fs) caseObj.fake_fs = def.fake_fs;
   if (def.boot_at_ms !== undefined && def.boot_at_ms !== null) caseObj.boot_at_ms = def.boot_at_ms;
   const child = {
     id: def.id,
@@ -1700,6 +1837,7 @@ function w2BuildCase(def) {
     body: bodyStr,
     bodyBase64: def.bodyBase64 || null,
     fake_db: caseObj.fake_db,
+    fake_fs: def.fake_fs || null,
     bootAtMs: def.boot_at_ms !== undefined && def.boot_at_ms !== null ? def.boot_at_ms : undefined,
   };
   return { caseObj, child, def };
@@ -7209,6 +7347,609 @@ function recordW5() {
   }
 }
 
+
+// ---------------------------------------------------------------------------
+// W6: charts / token global reads (ticks, series, rosters, buy-point sets,
+// token profiles, trader trades, gmgn wallet profiles)
+// ---------------------------------------------------------------------------
+
+const W6_OUT_DIR = path.join(ROOT, 'rust/fixtures/web/w6');
+const W6_TOKEN_A = '0x00000000000000000000000000000000000000aa';
+const W6_TOKEN_B = '0x00000000000000000000000000000000000000bb';
+const W6_TRADER = '0x0000000000000000000000000000000000000001';
+const W6_OTHER_TRADER = '0x0000000000000000000000000000000000000002';
+const W6_EXP1 = 'exp-w6-1';
+const W6_EXP2 = 'exp-w6-2';
+const W6_BASE = FIXED_CLOCK - 3600 * 1000;
+const w6Iso = (ms) => new Date(W6_BASE + ms).toISOString();
+
+function w6ExpectFromChild(result, def) {
+  const headers = filterHeaders(result.headers);
+  let json;
+  let hasJson = false;
+  try {
+    json = JSON.parse(result.body_text);
+    hasJson = true;
+  } catch (e) {
+    hasJson = false;
+  }
+  const expect = { status: result.status, headers_subset: headers };
+  if (hasJson) expect.json = json;
+  else expect.raw_body = result.body_text;
+  expect.body_sha256 = sha256(Buffer.from(result.body_text, 'utf8'));
+  expect.body_length = Buffer.byteLength(result.body_text, 'utf8');
+  const calls = result.db_calls || [];
+  const limit = def && def.dbCallsLimit;
+  if (typeof limit === 'number' && calls.length > limit) {
+    expect.db_calls_prefix = calls.slice(0, limit);
+  } else {
+    expect.db_calls = calls;
+  }
+  return expect;
+}
+
+function w6RecordHttp(file, id, description, defs) {
+  const built = defs.map((d) => w2BuildCase(d));
+  const results = w2RunGroup(Object.assign({}, FAKE_DB_BOOT), built.map((b) => b.child));
+  const cases = [];
+  for (const b of built) {
+    const result = results[b.child.id];
+    if (!result) throw new Error(`missing w6 child result for ${b.child.id}`);
+    b.caseObj.expect = w6ExpectFromChild(result, b.def);
+    cases.push(b.caseObj);
+  }
+  const content = JSON.stringify({
+    schema: 'web-case/v1',
+    id,
+    slice: 'w6',
+    description,
+    cases,
+  }, null, 2) + '\n';
+  return { file, content, count: cases.length };
+}
+
+function w6FakeFs(files, dirs) {
+  const out = {};
+  for (const [rel, spec] of Object.entries(files || {})) {
+    out[rel] = typeof spec === 'string' ? { content: spec } : spec;
+  }
+  return { root: '/fixture-w6', dirs: dirs || [], files: out };
+}
+
+function w6Tick(over = {}) {
+  return Object.assign({
+    block_time: w6Iso(0),
+    block_number: 100,
+    log_index: 1,
+    token_address: W6_TOKEN_A,
+    price_usd: '0.001',
+    price_bnb: '0.0000001',
+    bnb_amount: '1',
+    token_amount: '1000',
+    trade_type: 'buy',
+    trader_address: W6_TRADER,
+    sender_address: W6_TRADER,
+    tx_hash: '0xtx1',
+    platform: 'fourmeme',
+    price_outlier: false,
+    experiment_id: W6_EXP1,
+  }, over);
+}
+
+// ── ticks_holder_price.json ──
+function buildW6TicksHolderPriceCases() {
+  const cases = [];
+  const add = (def) => cases.push(def);
+  const baseState = {
+    wss_price_ticks: [
+      w6Tick({ block_time: w6Iso(0), log_index: 1, price_usd: '0.001', trade_type: 'buy', tx_hash: '0x1' }),
+      w6Tick({ block_time: w6Iso(1000), log_index: 2, price_usd: '0.002', trade_type: 'sell', tx_hash: '0x2' }),
+      w6Tick({ block_time: w6Iso(2000), log_index: 3, price_usd: null, tx_hash: '0x3' }),
+      w6Tick({ block_time: w6Iso(3000), log_index: 4, price_usd: '0.003', price_outlier: true, tx_hash: '0x4' }),
+      w6Tick({ block_time: w6Iso(4000), log_index: 5, token_address: W6_TOKEN_B, price_usd: '9', tx_hash: '0x5' }),
+      w6Tick({ block_time: w6Iso(5000), log_index: 6, price_usd: '0.004', trade_type: 'buy', tx_hash: '0x6' }),
+    ],
+  };
+  add({ id: 'w6-ticks-ok', method: 'GET', path: '/api/ticks',
+    query: { tokenAddress: W6_TOKEN_A, limit: '2', offset: '1' }, state: baseState });
+  add({ id: 'w6-ticks-filters', method: 'GET', path: '/api/ticks',
+    query: { tokenAddress: W6_TOKEN_A, from: w6Iso(1000), to: w6Iso(5000), tradeType: 'buy' }, state: baseState });
+  const withinRows = {
+    wss_price_ticks: [
+      w6Tick({ block_time: w6Iso(0), log_index: 1, tx_hash: '0x1' }),
+      w6Tick({ block_time: w6Iso(1000), log_index: 2, tx_hash: '0x2' }),
+      w6Tick({ block_time: w6Iso(2000), log_index: 3, tx_hash: '0x3' }),
+      w6Tick({ block_time: w6Iso(2500), log_index: 4, tx_hash: '0x4' }),
+    ],
+  };
+  add({ id: 'w6-ticks-within-seconds', method: 'GET', path: '/api/ticks',
+    query: { tokenAddress: W6_TOKEN_A, withinSeconds: '2' }, state: withinRows });
+  add({ id: 'w6-ticks-within-seconds-invalid-date', method: 'GET', path: '/api/ticks',
+    query: { tokenAddress: W6_TOKEN_A, withinSeconds: '2' },
+    state: { wss_price_ticks: [w6Tick({ block_time: 'garbage', log_index: 1 })] } });
+  add({ id: 'w6-ticks-within-seconds-first-error', method: 'GET', path: '/api/ticks',
+    query: { tokenAddress: W6_TOKEN_A, withinSeconds: '2' },
+    state: { wss_price_ticks: [w6Tick({ block_time: w6Iso(0), log_index: 9 })] },
+    errors: { 'wss_price_ticks.select': [{ message: 'first boom' }, null] } });
+  add({ id: 'w6-ticks-missing-token', method: 'GET', path: '/api/ticks', state: {} });
+  add({ id: 'w6-ticks-empty-token', method: 'GET', path: '/api/ticks',
+    query: { tokenAddress: '' }, state: {} });
+  add({ id: 'w6-ticks-db-error', method: 'GET', path: '/api/ticks',
+    query: { tokenAddress: W6_TOKEN_A }, state: baseState,
+    errors: { 'wss_price_ticks.select': { message: 'ticks boom' } } });
+  add({ id: 'w6-ticks-limit-zero-and-offset', method: 'GET', path: '/api/ticks',
+    query: { tokenAddress: W6_TOKEN_A, limit: '0', offset: '2' }, state: baseState });
+  add({ id: 'w6-ticks-negative-range', method: 'GET', path: '/api/ticks',
+    query: { tokenAddress: W6_TOKEN_A, limit: '-1', offset: '0' }, state: baseState });
+  add({ id: 'w6-ticks-limit-cap', method: 'GET', path: '/api/ticks',
+    query: { tokenAddress: W6_TOKEN_A, limit: '999999' }, state: baseState });
+
+  // Holder series: dust/COALESCE/ties/order/edge rows.
+  const holderRows = [
+    w6Tick({ block_time: w6Iso(300), block_number: 11, log_index: 1, sender_address: '0xW1', trader_address: null, trade_type: 'sell', token_amount: '100', tx_hash: 'h1' }),
+    w6Tick({ block_time: w6Iso(301), block_number: 11, log_index: 1, sender_address: '0xW2', trader_address: null, trade_type: 'sell', token_amount: '100', tx_hash: 'h2' }),
+    w6Tick({ block_time: w6Iso(0), block_number: 10, log_index: 1, sender_address: '0xW1', trader_address: null, token_amount: '100', tx_hash: 'h3' }),
+    w6Tick({ block_time: w6Iso(100), block_number: 10, log_index: 2, sender_address: null, trader_address: '0xW2', token_amount: '50', tx_hash: 'h4' }),
+    w6Tick({ block_time: w6Iso(200), block_number: 9, log_index: 5, sender_address: '0xW3', trader_address: null, token_amount: '200', tx_hash: 'h5' }),
+    w6Tick({ block_time: w6Iso(400), block_number: 12, log_index: 1, sender_address: '0xW1', trader_address: null, bnb_amount: '0.0005', token_amount: '50', tx_hash: 'h6' }),
+    w6Tick({ block_time: w6Iso(410), block_number: 12, log_index: 2, sender_address: '0xW2', trader_address: null, bnb_amount: '0.001', token_amount: '50', tx_hash: 'h7' }),
+    w6Tick({ block_time: w6Iso(420), block_number: 12, log_index: 3, sender_address: '0xW1', trader_address: null, token_amount: '0', tx_hash: 'h8' }),
+    w6Tick({ block_time: w6Iso(430), block_number: 12, log_index: 4, sender_address: '0xW1', trader_address: null, token_amount: '-5', tx_hash: 'h9' }),
+    w6Tick({ block_time: w6Iso(440), block_number: 12, log_index: 5, sender_address: null, trader_address: null, token_amount: '10', tx_hash: 'h10' }),
+    w6Tick({ block_time: w6Iso(450), block_number: 12, log_index: 6, sender_address: '', trader_address: '0xW4', token_amount: '10', tx_hash: 'h11' }),
+    w6Tick({ block_time: 'garbage', block_number: 13, log_index: 1, sender_address: '0xW1', token_amount: '10', tx_hash: 'h12' }),
+    w6Tick({ block_time: w6Iso(50), block_number: null, log_index: null, sender_address: '0xW5', trader_address: null, token_amount: '10', tx_hash: 'h13' }),
+    w6Tick({ block_time: w6Iso(500), block_number: 13, log_index: 1, sender_address: '0xW6', trader_address: null, trade_type: 'sell', token_amount: '10', tx_hash: 'h14' }),
+    w6Tick({ block_time: w6Iso(510), block_number: 13, log_index: 2, sender_address: '0xW6', trader_address: null, trade_type: 'buy', token_amount: '15', tx_hash: 'h15' }),
+    w6Tick({ block_time: w6Iso(700), block_number: 14, log_index: 1, sender_address: '0xW7', trader_address: null, price_outlier: true, price_usd: null, token_amount: '10', tx_hash: 'h16' }),
+    w6Tick({ block_time: w6Iso(800), block_number: 14, log_index: 2, token_address: W6_TOKEN_B, sender_address: '0xW9', trader_address: null, token_amount: '10', tx_hash: 'h17' }),
+  ];
+  add({ id: 'w6-holder-series-ok', method: 'GET', path: '/api/tokens/holder-series',
+    query: { tokenAddress: W6_TOKEN_A }, state: { wss_price_ticks: holderRows } });
+  add({ id: 'w6-holder-series-empty', method: 'GET', path: '/api/tokens/holder-series',
+    query: { tokenAddress: W6_TOKEN_A }, state: { wss_price_ticks: [] } });
+  add({ id: 'w6-holder-series-db-error', method: 'GET', path: '/api/tokens/holder-series',
+    query: { tokenAddress: W6_TOKEN_A }, state: {},
+    errors: { 'wss_price_ticks.select': { message: 'holder boom' } } });
+  add({ id: 'w6-holder-series-missing', method: 'GET', path: '/api/tokens/holder-series', state: {} });
+
+  const priceRows = [
+    w6Tick({ block_time: w6Iso(0), price_usd: '0.001', tx_hash: 'p1' }),
+    w6Tick({ block_time: w6Iso(100), price_usd: 0.002, tx_hash: 'p2' }),
+    w6Tick({ block_time: w6Iso(200), price_usd: null, tx_hash: 'p3' }),
+    w6Tick({ block_time: w6Iso(300), price_usd: '', tx_hash: 'p4' }),
+    w6Tick({ block_time: w6Iso(400), price_usd: 'abc', tx_hash: 'p5' }),
+    w6Tick({ block_time: w6Iso(500), price_usd: 0, tx_hash: 'p6' }),
+    w6Tick({ block_time: w6Iso(600), price_usd: '  ', tx_hash: 'p7' }),
+    w6Tick({ block_time: 'garbage', price_usd: 1, tx_hash: 'p8' }),
+    w6Tick({ block_time: w6Iso(800), price_usd: 1, price_outlier: true, tx_hash: 'p9' }),
+    w6Tick({ block_time: w6Iso(900), token_address: W6_TOKEN_B, price_usd: 1, tx_hash: 'p10' }),
+  ];
+  add({ id: 'w6-price-series-ok', method: 'GET', path: '/api/tokens/price-series',
+    query: { tokenAddress: W6_TOKEN_A }, state: { wss_price_ticks: priceRows } });
+  add({ id: 'w6-price-series-empty', method: 'GET', path: '/api/tokens/price-series',
+    query: { tokenAddress: W6_TOKEN_A }, state: { wss_price_ticks: [] } });
+  add({ id: 'w6-price-series-db-error', method: 'GET', path: '/api/tokens/price-series',
+    query: { tokenAddress: W6_TOKEN_A }, state: {},
+    errors: { 'wss_price_ticks.select': { message: 'price boom' } } });
+  add({ id: 'w6-price-series-missing', method: 'GET', path: '/api/tokens/price-series', state: {} });
+  return cases;
+}
+
+// ── series_guard_order.json (N4 guard ordering; synthetic paged responses) ──
+function buildW6GuardOrderCases() {
+  const cases = [];
+  const add = (def) => cases.push(def);
+  const holderRow = {
+    block_time: w6Iso(0), block_number: 1, log_index: 1, trade_type: 'buy',
+    token_amount: '0', bnb_amount: '0', sender_address: null, trader_address: null,
+  };
+  const priceRow = { block_time: w6Iso(0), price_usd: null };
+  const pages = (n, size) => Array.from({ length: n }, () => size);
+  add({ id: 'w6-guard-over-500k', method: 'GET', path: '/api/tokens/holder-series',
+    query: { tokenAddress: W6_TOKEN_A }, state: {},
+    responses: { 'wss_price_ticks.select': { synthetic: {
+      page_sizes: pages(101, 5000), row: holderRow, count: 900000,
+    } } }, dbCallsLimit: 2 });
+  add({ id: 'w6-guard-reach-total-exact', method: 'GET', path: '/api/tokens/holder-series',
+    query: { tokenAddress: W6_TOKEN_A }, state: {},
+    responses: { 'wss_price_ticks.select': { synthetic: {
+      page_sizes: pages(100, 5000).concat([1]), row: holderRow, count: 500001,
+    } } }, dbCallsLimit: 2 });
+  add({ id: 'w6-guard-count-null', method: 'GET', path: '/api/tokens/price-series',
+    query: { tokenAddress: W6_TOKEN_A }, state: {},
+    responses: { 'wss_price_ticks.select': { synthetic: {
+      page_sizes: pages(101, 5000), row: priceRow, count: null,
+    } } }, dbCallsLimit: 2 });
+  add({ id: 'w6-guard-empty-page', method: 'GET', path: '/api/tokens/holder-series',
+    query: { tokenAddress: W6_TOKEN_A }, state: {},
+    responses: { 'wss_price_ticks.select': { synthetic: {
+      page_sizes: [0], row: holderRow, count: 0,
+    } } } });
+  add({ id: 'w6-guard-price-multipage', method: 'GET', path: '/api/tokens/price-series',
+    query: { tokenAddress: W6_TOKEN_A }, state: {},
+    responses: { 'wss_price_ticks.select': { synthetic: {
+      page_sizes: [2, 1], row: { block_time: w6Iso(0), price_usd: 1 }, count: 3,
+    } } } });
+  return cases;
+}
+
+// ── token_profiles.json (+ /api/token-ticks/info) ──
+function buildW6TokenProfilesCases() {
+  const cases = [];
+  const add = (def) => cases.push(def);
+  const tokenRow = (over = {}) => Object.assign({
+    token_address: W6_TOKEN_A,
+    token_symbol: 'AAA',
+    creator_address: '0xcreator',
+    platform: 'fourmeme',
+    blockchain: 'bsc',
+    discovered_at: w6Iso(0),
+    experiment_id: W6_EXP1,
+  }, over);
+  add({ id: 'w6-token-info-ok', method: 'GET', path: '/api/token-ticks/info',
+    query: { token: W6_TOKEN_A },
+    state: { experiment_tokens: [
+      tokenRow({ discovered_at: w6Iso(0), experiment_id: W6_EXP1, token_symbol: 'OLD' }),
+      tokenRow({ discovered_at: w6Iso(1000), experiment_id: W6_EXP2, token_symbol: 'NEW', platform: 'flap' }),
+    ] } });
+  add({ id: 'w6-token-info-none', method: 'GET', path: '/api/token-ticks/info',
+    query: { token: W6_TOKEN_A }, state: { experiment_tokens: [] } });
+  add({ id: 'w6-token-info-db-error', method: 'GET', path: '/api/token-ticks/info',
+    query: { token: W6_TOKEN_A }, state: {},
+    errors: { 'experiment_tokens.select': { message: 'info boom' } } });
+  add({ id: 'w6-token-info-missing', method: 'GET', path: '/api/token-ticks/info', state: {} });
+
+  const profileRow = (over = {}) => Object.assign({
+    token_address: W6_TOKEN_A,
+    category: 'good',
+    peak_mcap_usd: 5000,
+    max_change_percent: '120.5',
+    final_change_percent: '80',
+    classifier_version: 'v3',
+  }, over);
+  add({ id: 'w6-profiles-ok', method: 'POST', path: '/api/tokens/profiles',
+    body: { addresses: [' ', '', 123, null, W6_TOKEN_A, ' ' + W6_TOKEN_A + ' ', W6_TOKEN_B, W6_TOKEN_A] },
+    state: { token_profiles: [
+      profileRow(),
+      profileRow({ token_address: W6_TOKEN_B, category: null, peak_mcap_usd: null, max_change_percent: null, final_change_percent: null }),
+    ] } });
+  add({ id: 'w6-profiles-empty', method: 'POST', path: '/api/tokens/profiles',
+    body: { addresses: [] }, state: {} });
+  add({ id: 'w6-profiles-no-addresses', method: 'POST', path: '/api/tokens/profiles',
+    body: {}, state: {} });
+  add({ id: 'w6-profiles-non-array', method: 'POST', path: '/api/tokens/profiles',
+    body: { addresses: 'abc' }, state: {} });
+  add({ id: 'w6-profiles-db-error', method: 'POST', path: '/api/tokens/profiles',
+    body: { addresses: [W6_TOKEN_A] }, state: {},
+    errors: { 'token_profiles.select': { message: 'prof boom' } } });
+  const many = Array.from({ length: 201 }, (_, i) => 'a' + String(i).padStart(3, '0'));
+  add({ id: 'w6-profiles-batch-200', method: 'POST', path: '/api/tokens/profiles',
+    body: { addresses: many }, state: { token_profiles: [] } });
+  return cases;
+}
+
+// ── rosters_famous.json ──
+function buildW6RostersFamousCases() {
+  const cases = [];
+  const add = (def) => cases.push(def);
+  const rosterPath = 'config/rosters/famous-copy-wallets.json';
+  const profilesPath = 'config/rosters/famous-wallet-profiles.json';
+  const rosterDoc = {
+    version: 'v18',
+    wallets: ['0xAbC', 123, null, '0xDEF'],
+    behavior: { '0xabc': 'swing' },
+    behaviorTaxonomy: { swing: { label: '中短波段' } },
+    extra: 'ignored',
+  };
+  const profilesDoc = { profiles: { '0xabc': { twitter_username: 'kol', twitter_name: 'K' } } };
+  add({ id: 'w6-famous-ok', method: 'GET', path: '/api/rosters/famous-wallets',
+    state: {},
+    fake_fs: w6FakeFs({
+      [rosterPath]: { content: JSON.stringify(rosterDoc, null, 2), mtime_ms: 1700000001000 },
+      [profilesPath]: { content: JSON.stringify(profilesDoc), mtime_ms: 1700000002000 },
+    }, ['config/rosters']) });
+  add({ id: 'w6-famous-no-profiles', method: 'GET', path: '/api/rosters/famous-wallets',
+    state: {},
+    fake_fs: w6FakeFs({
+      [rosterPath]: { content: JSON.stringify({ version: 2, wallets: [], behavior: {}, behaviorTaxonomy: {} }), mtime_ms: 1700000001000 },
+    }, ['config/rosters']) });
+  add({ id: 'w6-famous-non-plain-behavior', method: 'GET', path: '/api/rosters/famous-wallets',
+    state: {},
+    fake_fs: w6FakeFs({
+      [rosterPath]: { content: JSON.stringify({ version: 0, wallets: ['A'], behavior: [1], behaviorTaxonomy: 'x' }), mtime_ms: 1700000001000 },
+    }, ['config/rosters']) });
+  add({ id: 'w6-famous-profiles-array', method: 'GET', path: '/api/rosters/famous-wallets',
+    state: {},
+    fake_fs: w6FakeFs({
+      [rosterPath]: { content: JSON.stringify({ wallets: ['0x1'] }), mtime_ms: 1700000001000 },
+      [profilesPath]: { content: JSON.stringify({ profiles: [{ a: 1 }] }), mtime_ms: 1700000002000 },
+    }, ['config/rosters']) });
+  add({ id: 'w6-famous-missing-roster', method: 'GET', path: '/api/rosters/famous-wallets',
+    state: {}, fake_fs: w6FakeFs({}, []) });
+  add({ id: 'w6-famous-roster-null', method: 'GET', path: '/api/rosters/famous-wallets',
+    state: {},
+    fake_fs: w6FakeFs({ [rosterPath]: { content: 'null', mtime_ms: 1700000001000 } }, ['config/rosters']) });
+  add({ id: 'w6-famous-corrupt', method: 'GET', path: '/api/rosters/famous-wallets',
+    state: {},
+    fake_fs: w6FakeFs({ [rosterPath]: { content: 'not-json', mtime_ms: 1700000001000 } }, ['config/rosters']) });
+  return cases;
+}
+
+// ── rosters_smart_money.json ──
+function buildW6RostersSmartMoneyCases() {
+  const cases = [];
+  const add = (def) => cases.push(def);
+  const p = 'config/rosters/smartmoney-accum.json';
+  const doc = {
+    snapshots: '12',
+    startedAt: '2026-12-01T00:00:00.000Z',
+    sources: {
+      smartmoney: {
+        '0xBB': null,
+        '0xAA': { twitter: 'tw', name: 'N', tags: ['a', 'b'], hits: '5', usd: 12.5, lastSeen: '2026-12-02' },
+        '0xCC': { twitter: '', tags: 'bad', hits: 0, usd: 'abc' },
+      },
+      kol: { '0xK1': {}, '0xK2': {} },
+      other: 1,
+    },
+    extra: true,
+  };
+  add({ id: 'w6-smart-missing', method: 'GET', path: '/api/rosters/smart-money-wallets',
+    state: {}, fake_fs: w6FakeFs({}, []) });
+  add({ id: 'w6-smart-ok', method: 'GET', path: '/api/rosters/smart-money-wallets',
+    state: {},
+    fake_fs: w6FakeFs({ [p]: { content: JSON.stringify(doc, null, 2), mtime_ms: 1700000001000 } }, ['config/rosters']) });
+  add({ id: 'w6-smart-minimal', method: 'GET', path: '/api/rosters/smart-money-wallets',
+    state: {},
+    fake_fs: w6FakeFs({ [p]: { content: '{}', mtime_ms: 1700000001000 } }, ['config/rosters']) });
+  add({ id: 'w6-smart-null', method: 'GET', path: '/api/rosters/smart-money-wallets',
+    state: {},
+    fake_fs: w6FakeFs({ [p]: { content: 'null', mtime_ms: 1700000001000 } }, ['config/rosters']) });
+  add({ id: 'w6-smart-corrupt', method: 'GET', path: '/api/rosters/smart-money-wallets',
+    state: {},
+    fake_fs: w6FakeFs({ [p]: { content: 'not-json', mtime_ms: 1700000001000 } }, ['config/rosters']) });
+  return cases;
+}
+
+// ── rosters_arb_bot.json ──
+function buildW6RostersArbCases() {
+  const cases = [];
+  const add = (def) => cases.push(def);
+  const arbRow = (over = {}) => Object.assign({
+    address: '0xbbb', tags: ['arbitrager'],
+    buy_count: 1, sell_count: 2, token_num: 3, winrate: 0.5, realized_profit: 4.5,
+  }, over);
+  add({ id: 'w6-arb-ok', method: 'GET', path: '/api/rosters/arb-bot-wallets',
+    state: { gmgn_wallet_profiles: [
+      arbRow({ address: '0xBBB', tags: ['arbitrager', 'other', 'sandwich_bot'], buy_count: '10', sell_count: 5, token_num: '3', winrate: '0.55', realized_profit: '12.5' }),
+      arbRow({ address: '0xAAA', tags: ['wash_trader'], buy_count: null, sell_count: '', token_num: 'abc', winrate: null, realized_profit: null }),
+      arbRow({ address: '0xCCC', tags: ['other'] }),
+      arbRow({ address: '0xDDD', tags: 'arbitrager' }),
+      arbRow({ address: '0xAAA', tags: ['wash_trader', 'arbitrager'], buy_count: '5', winrate: '', realized_profit: '12.5' }),
+      arbRow({ address: null, tags: ['arbitrager'] }),
+    ] } });
+  add({ id: 'w6-arb-empty', method: 'GET', path: '/api/rosters/arb-bot-wallets',
+    state: { gmgn_wallet_profiles: [] } });
+  add({ id: 'w6-arb-db-error', method: 'GET', path: '/api/rosters/arb-bot-wallets',
+    state: {}, errors: { 'gmgn_wallet_profiles.select': { message: 'arb boom' } } });
+  add({ id: 'w6-arb-pagination', method: 'GET', path: '/api/rosters/arb-bot-wallets',
+    state: {},
+    responses: { 'gmgn_wallet_profiles.select': { synthetic: {
+      page_sizes: [1000, 2],
+      row: { address: 'a', tags: ['arbitrager'], buy_count: 1, sell_count: 2, token_num: 3, winrate: 0.5, realized_profit: 4.5 },
+    } } } });
+  return cases;
+}
+
+// ── buy_point_sets.json ──
+function buildW6BuyPointSetsCases() {
+  const cases = [];
+  const add = (def) => cases.push(def);
+  const base = 'scripts/buy-point/sets/';
+  const files = {
+    [base + 'a.json']: JSON.stringify({ builtAt: '2026-12-01T00:00:00.000Z', points: [{ tokenAddress: '0xAAA' }, { tokenAddress: '0xBBB' }], counts: { tokens: 3 }, sampleRule: { source: 'trades' } }),
+    [base + 'b.json']: JSON.stringify({ builtAt: '2026-12-02T00:00:00.000Z', points: 'not-array', counts: { tokens: '7' }, sampleRule: { source: '' } }),
+    [base + 'c.json']: JSON.stringify({ builtAt: null, points: [], counts: null }),
+    [base + 'foo.json']: JSON.stringify({ builtAt: '2026-12-03T00:00:00.000Z', counts: { tokens: 1 } }),
+    [base + 'foo-signals.json']: JSON.stringify({ marks: { '0xaaa': [{ t: 1 }] } }),
+    [base + 'bar-signals.json']: JSON.stringify({ builtAt: '2026-12-04T00:00:00.000Z', points: [{ tokenAddress: '0xAAA' }], counts: { tokens: 2 }, sampleRule: { source: 'signals' } }),
+    [base + 'd-ticks.json']: JSON.stringify({ builtAt: '2026-12-05T00:00:00.000Z' }),
+    [base + 'corrupt.json']: 'not-json',
+    [base + 'notjson.txt']: 'ignored',
+  };
+  add({ id: 'w6-bps-list-ok', method: 'GET', path: '/api/buy-point-sets',
+    state: {}, fake_fs: w6FakeFs(files, ['scripts/buy-point/sets']) });
+  add({ id: 'w6-bps-list-missing-dir', method: 'GET', path: '/api/buy-point-sets',
+    state: {}, fake_fs: w6FakeFs({}, []) });
+  add({ id: 'w6-bps-list-empty-dir', method: 'GET', path: '/api/buy-point-sets',
+    state: {}, fake_fs: w6FakeFs({}, ['scripts/buy-point/sets']) });
+
+  const setDoc = {
+    meta: { source: 'trades' },
+    points: [
+      { tokenAddress: '0xAAA', id: 1 },
+      { tokenAddress: '0xbbb', id: 2 },
+      { tokenAddress: '0xAAA', id: 3 },
+      { id: 4 },
+    ],
+    counts: { tokens: 2 },
+    sampleRule: { source: 'trades' },
+    builtAt: '2026-12-01T00:00:00.000Z',
+  };
+  const sigDoc = { marks: { '0xaaa': [{ anchor: 't1' }], '0xbbb': [] } };
+  const setFiles = w6FakeFs({
+    [base + 'set1.json']: { content: JSON.stringify(setDoc), mtime_ms: 1700000001000 },
+    [base + 'set1-signals.json']: { content: JSON.stringify(sigDoc), mtime_ms: 1700000002000 },
+  }, ['scripts/buy-point/sets']);
+  add({ id: 'w6-bps-get-ok-token-signals', method: 'GET', path: '/api/buy-point-set',
+    query: { set: 'set1', token: '0xAaA' }, state: {}, fake_fs: setFiles });
+  add({ id: 'w6-bps-get-no-token', method: 'GET', path: '/api/buy-point-set',
+    query: { set: 'set1' }, state: {}, fake_fs: setFiles });
+  add({ id: 'w6-bps-get-token-no-match', method: 'GET', path: '/api/buy-point-set',
+    query: { set: 'set1', token: '0xCCC' }, state: {}, fake_fs: setFiles });
+  add({ id: 'w6-bps-get-no-signals-file', method: 'GET', path: '/api/buy-point-set',
+    query: { set: 'set1', token: '0xbbb' }, state: {},
+    fake_fs: w6FakeFs({
+      [base + 'set1.json']: { content: JSON.stringify(setDoc), mtime_ms: 1700000001000 },
+    }, ['scripts/buy-point/sets']) });
+  add({ id: 'w6-bps-get-missing-set-param', method: 'GET', path: '/api/buy-point-set',
+    state: {}, fake_fs: setFiles });
+  add({ id: 'w6-bps-get-bad-name-traversal', method: 'GET', path: '/api/buy-point-set',
+    query: { set: '../evil' }, state: {}, fake_fs: setFiles });
+  add({ id: 'w6-bps-get-bad-name-dotdot', method: 'GET', path: '/api/buy-point-set',
+    query: { set: 'a..b' }, state: {}, fake_fs: setFiles });
+  add({ id: 'w6-bps-get-bad-name-slash', method: 'GET', path: '/api/buy-point-set',
+    query: { set: 'a/b' }, state: {}, fake_fs: setFiles });
+  add({ id: 'w6-bps-get-newline-name', method: 'GET', path: '/api/buy-point-set',
+    query: { set: 'ok\n' }, state: {}, fake_fs: setFiles });
+  add({ id: 'w6-bps-get-not-found', method: 'GET', path: '/api/buy-point-set',
+    query: { set: 'nope' }, state: {}, fake_fs: setFiles });
+  add({ id: 'w6-bps-get-corrupt', method: 'GET', path: '/api/buy-point-set',
+    query: { set: 'corrupt' }, state: {},
+    fake_fs: w6FakeFs({ [base + 'corrupt.json']: { content: 'not-json', mtime_ms: 1700000001000 } }, ['scripts/buy-point/sets']) });
+  add({ id: 'w6-bps-get-corrupt-signals', method: 'GET', path: '/api/buy-point-set',
+    query: { set: 'set1', token: '0xaaa' }, state: {},
+    fake_fs: w6FakeFs({
+      [base + 'set1.json']: { content: JSON.stringify(setDoc), mtime_ms: 1700000001000 },
+      [base + 'set1-signals.json']: { content: 'not-json', mtime_ms: 1700000002000 },
+    }, ['scripts/buy-point/sets']) });
+  add({ id: 'w6-bps-get-doc-null', method: 'GET', path: '/api/buy-point-set',
+    query: { set: 'nullset' }, state: {},
+    fake_fs: w6FakeFs({ [base + 'nullset.json']: { content: 'null', mtime_ms: 1700000001000 } }, ['scripts/buy-point/sets']) });
+  return cases;
+}
+
+// ── trader_trades.json ──
+function buildW6TraderTradesCases() {
+  const cases = [];
+  const add = (def) => cases.push(def);
+  const tTick = (over = {}) => w6Tick(Object.assign({
+    block_time: w6Iso(0), log_index: 1, token_address: W6_TOKEN_A,
+    trader_address: W6_TRADER, sender_address: W6_TRADER,
+    experiment_id: W6_EXP1, tx_hash: '0xt', platform: 'fourmeme',
+  }, over));
+  const okState = {
+    wss_price_ticks: [
+      tTick({ block_time: w6Iso(0), log_index: 1, tx_hash: '0x1', bnb_amount: '1', price_usd: '0.001' }),
+      tTick({ block_time: w6Iso(1000), log_index: 2, token_address: W6_TOKEN_B, trade_type: 'sell', tx_hash: '0x2' }),
+      tTick({ block_time: w6Iso(2000), log_index: 3, tx_hash: '0x3', bnb_amount: '2' }),
+      tTick({ block_time: w6Iso(3000), log_index: 4, trader_address: W6_OTHER_TRADER, sender_address: W6_OTHER_TRADER, tx_hash: '0x4' }),
+      tTick({ block_time: w6Iso(4000), log_index: 5, price_outlier: true, tx_hash: '0x5' }),
+      tTick({ block_time: w6Iso(5000), log_index: 6, experiment_id: W6_EXP2, platform: 'flap', tx_hash: '0x6' }),
+    ],
+    experiment_tokens: [
+      { token_address: W6_TOKEN_A, token_symbol: 'AAA', platform: 'fourmeme', discovered_at: w6Iso(100) },
+      { token_address: W6_TOKEN_A, token_symbol: null, platform: 'flap', discovered_at: w6Iso(200) },
+      { token_address: W6_TOKEN_A, token_symbol: 'A2', platform: 'ignored', discovered_at: w6Iso(50) },
+      { token_address: W6_TOKEN_B, token_symbol: 'BBB', platform: 'flap', discovered_at: w6Iso(10) },
+    ],
+    token_profiles: [
+      { token_address: W6_TOKEN_A, category: 'good', source: null, profile: { max_market_cap_usd: '555' }, classified_at: null, peak_mcap_usd: null },
+      { token_address: W6_TOKEN_A, category: null, source: 'x', profile: null, classified_at: null, peak_mcap_usd: 1 },
+      { token_address: W6_TOKEN_B, category: 'wash', source: 'offline', profile: null, classified_at: w6Iso(0), peak_mcap_usd: '123' },
+    ],
+    experiments: [
+      { id: W6_EXP1, experiment_name: 'Exp One', trading_mode: 'virtual' },
+      { id: W6_EXP2, experiment_name: null, trading_mode: 'live' },
+    ],
+  };
+  add({ id: 'w6-trader-ok', method: 'GET', path: `/api/trader/${W6_TRADER}/trades`,
+    state: okState });
+  add({ id: 'w6-trader-empty', method: 'GET', path: `/api/trader/${W6_TRADER}/trades`,
+    state: { wss_price_ticks: [
+      tTick({ trader_address: W6_OTHER_TRADER, sender_address: W6_OTHER_TRADER }),
+      tTick({ price_outlier: true }),
+    ] } });
+  add({ id: 'w6-trader-main-error', method: 'GET', path: `/api/trader/${W6_TRADER}/trades`,
+    state: { wss_price_ticks: [tTick()] },
+    errors: { 'wss_price_ticks.select': { message: 'trader boom' } } });
+  add({ id: 'w6-trader-symbol-error', method: 'GET', path: `/api/trader/${W6_TRADER}/trades`,
+    state: { wss_price_ticks: [tTick({ tx_hash: '0x1' }), tTick({ token_address: W6_TOKEN_B, log_index: 2, tx_hash: '0x2' })],
+      token_profiles: [], experiments: [] },
+    errors: { 'experiment_tokens.select': { message: 'sym boom' } } });
+  add({ id: 'w6-trader-profiles-error', method: 'GET', path: `/api/trader/${W6_TRADER}/trades`,
+    state: { wss_price_ticks: [tTick({ tx_hash: '0x1' })], experiment_tokens: [], experiments: [] },
+    errors: { 'token_profiles.select': { message: 'tp boom' } } });
+  add({ id: 'w6-trader-experiments-error', method: 'GET', path: `/api/trader/${W6_TRADER}/trades`,
+    state: { wss_price_ticks: [tTick({ tx_hash: '0x1' })], experiment_tokens: [], token_profiles: [] },
+    errors: { 'experiments.select': { message: 'exp boom' } } });
+  add({ id: 'w6-trader-no-evm-validation', method: 'GET', path: '/api/trader/not-an-address/trades',
+    state: {} });
+  add({ id: 'w6-trader-encoded-address', method: 'GET', path: '/api/trader/0xAB%2FCD/trades',
+    state: {} });
+  return cases;
+}
+
+// ── gmgn_profiles.json ──
+function buildW6GmgnCases() {
+  const cases = [];
+  const add = (def) => cases.push(def);
+  const A = '0x' + 'a'.repeat(40);
+  const B = '0x' + 'b'.repeat(40);
+  const row = (addr, over = {}) => Object.assign({
+    address: addr, tags: ['arbitrager'], created_at_sec: 1700000000, stats_period: '30d',
+    buy_count: 10, sell_count: 2, token_num: 3, realized_profit: '12.5', winrate: '0.55',
+  }, over);
+  add({ id: 'w6-gmgn-ok', method: 'GET', path: '/api/gmgn-wallet-profiles',
+    query: { wallets: ` 0x${'A'.repeat(40)} ,bad,${B}` },
+    state: { gmgn_wallet_profiles: [row(B), row(A)] } });
+  add({ id: 'w6-gmgn-empty', method: 'GET', path: '/api/gmgn-wallet-profiles',
+    state: {} });
+  add({ id: 'w6-gmgn-invalid', method: 'GET', path: '/api/gmgn-wallet-profiles',
+    query: { wallets: 'bad,0x123' }, state: {} });
+  add({ id: 'w6-gmgn-db-error', method: 'GET', path: '/api/gmgn-wallet-profiles',
+    query: { wallets: A }, state: {},
+    errors: { 'gmgn_wallet_profiles.select': { message: 'gmgn boom' } } });
+  return cases;
+}
+
+function recordW6() {
+  assertBaselineClean();
+  fs.mkdirSync(W6_OUT_DIR, { recursive: true });
+  const docs = [
+    w6RecordHttp('ticks_holder_price.json', 'w6-ticks-holder-price',
+      'W6 /api/ticks + holder-series/price-series HTTP route fixtures (fake ticks incl. dust/ties/COALESCE)', buildW6TicksHolderPriceCases()),
+    w6RecordHttp('series_guard_order.json', 'w6-series-guard-order',
+      'W6 N4 series pagination guard order (500000 boundary, total-exact break, count=null, empty page, multipage)', buildW6GuardOrderCases()),
+    w6RecordHttp('token_profiles.json', 'w6-token-profiles',
+      'W6 token-ticks info + POST /api/tokens/profiles batch fixtures', buildW6TokenProfilesCases()),
+    w6RecordHttp('rosters_famous.json', 'w6-rosters-famous',
+      'W6 /api/rosters/famous-wallets file mtime cache / missing / parse fixtures (fake fs)', buildW6RostersFamousCases()),
+    w6RecordHttp('rosters_smart_money.json', 'w6-rosters-smart-money',
+      'W6 /api/rosters/smart-money-wallets file order / missing / parse fixtures (fake fs)', buildW6RostersSmartMoneyCases()),
+    w6RecordHttp('rosters_arb_bot.json', 'w6-rosters-arb-bot',
+      'W6 /api/rosters/arb-bot-wallets DB pagination / tag filter / fail-open fixtures', buildW6RostersArbCases()),
+    w6RecordHttp('buy_point_sets.json', 'w6-buy-point-sets',
+      'W6 buy-point sets list/get path guard / companion signals / corrupt JSON fixtures (fake fs)', buildW6BuyPointSetsCases()),
+    w6RecordHttp('trader_trades.json', 'w6-trader-trades',
+      'W6 /api/trader/:address/trades inline legacy baseline fixtures (OQ-5)', buildW6TraderTradesCases()),
+    w6RecordHttp('gmgn_profiles.json', 'w6-gmgn-profiles',
+      'W6 U read-only /api/gmgn-wallet-profiles fixtures', buildW6GmgnCases()),
+  ];
+  const counts = {};
+  let ok = true;
+  for (const doc of docs) {
+    counts[doc.file] = doc.count;
+    const target = path.join(W6_OUT_DIR, doc.file);
+    if (CHECK_MODE) {
+      const existing = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null;
+      if (existing !== doc.content) {
+        console.error(`fixture diff: w6/${doc.file}`);
+        ok = false;
+      }
+    } else {
+      fs.writeFileSync(target, doc.content);
+    }
+  }
+  if (CHECK_MODE) {
+    console.log(JSON.stringify({ ok, check: true, outDir: path.relative(ROOT, W6_OUT_DIR), counts }));
+    if (!ok) process.exit(1);
+  } else {
+    console.log(JSON.stringify({ ok: true, outDir: path.relative(ROOT, W6_OUT_DIR), counts }));
+  }
+}
+
 function parseSliceArg() {
   const i = process.argv.indexOf('--slice');
   if (i < 0 || i + 1 >= process.argv.length) return 'all';
@@ -7260,6 +8001,7 @@ if (process.argv.includes('--child')) {
     if (slice === 'w3' || slice === 'all') recordW3();
     if (slice === 'w4' || slice === 'all') recordW4();
     if (slice === 'w5' || slice === 'all') recordW5();
+    if (slice === 'w6' || slice === 'all') recordW6();
   } catch (err) {
     console.error(err && err.stack ? err.stack : String(err));
     process.exit(1);

@@ -1,0 +1,275 @@
+{
+  "schema": "web-case/v1",
+  "id": "w6-gmgn-profiles",
+  "slice": "w6",
+  "description": "W6 U read-only /api/gmgn-wallet-profiles fixtures",
+  "cases": [
+    {
+      "id": "w6-gmgn-ok",
+      "request": {
+        "method": "GET",
+        "path": "/api/gmgn-wallet-profiles",
+        "headers": {},
+        "query": {
+          "wallets": " 0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA ,bad,0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "gmgn_wallet_profiles": [
+            {
+              "address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "tags": [
+                "arbitrager"
+              ],
+              "created_at_sec": 1700000000,
+              "stats_period": "30d",
+              "buy_count": 10,
+              "sell_count": 2,
+              "token_num": 3,
+              "realized_profit": "12.5",
+              "winrate": "0.55"
+            },
+            {
+              "address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "tags": [
+                "arbitrager"
+              ],
+              "created_at_sec": 1700000000,
+              "stats_period": "30d",
+              "buy_count": 10,
+              "sell_count": 2,
+              "token_num": 3,
+              "realized_profit": "12.5",
+              "winrate": "0.55"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "543"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": {
+              "address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "tags": [
+                "arbitrager"
+              ],
+              "created_at_sec": 1700000000,
+              "stats_period": "30d",
+              "buy_count": 10,
+              "sell_count": 2,
+              "token_num": 3,
+              "realized_profit": "12.5",
+              "winrate": "0.55"
+            },
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+              "address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "tags": [
+                "arbitrager"
+              ],
+              "created_at_sec": 1700000000,
+              "stats_period": "30d",
+              "buy_count": 10,
+              "sell_count": 2,
+              "token_num": 3,
+              "realized_profit": "12.5",
+              "winrate": "0.55"
+            }
+          }
+        },
+        "body_sha256": "3a172388420c6141209449ecc515ade16ae92a7757565359f9e400d5e97689f2",
+        "body_length": 543,
+        "db_calls": [
+          {
+            "table": "gmgn_wallet_profiles",
+            "op": "select",
+            "columns": "address, tags, created_at_sec, stats_period, buy_count, sell_count, token_num, realized_profit, winrate",
+            "filters": [
+              [
+                "in",
+                "address",
+                [
+                  "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                ]
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w6-gmgn-empty",
+      "request": {
+        "method": "GET",
+        "path": "/api/gmgn-wallet-profiles",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "57"
+        },
+        "json": {
+          "success": false,
+          "error": "wallets 参数缺失或非法"
+        },
+        "body_sha256": "9a81a0c6986ece939d768d987d39b1a7b8274c3095d73b5be0792f4c92f4b8b3",
+        "body_length": 57,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w6-gmgn-invalid",
+      "request": {
+        "method": "GET",
+        "path": "/api/gmgn-wallet-profiles",
+        "headers": {},
+        "query": {
+          "wallets": "bad,0x123"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "57"
+        },
+        "json": {
+          "success": false,
+          "error": "wallets 参数缺失或非法"
+        },
+        "body_sha256": "9a81a0c6986ece939d768d987d39b1a7b8274c3095d73b5be0792f4c92f4b8b3",
+        "body_length": 57,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w6-gmgn-db-error",
+      "request": {
+        "method": "GET",
+        "path": "/api/gmgn-wallet-profiles",
+        "headers": {},
+        "query": {
+          "wallets": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {
+          "gmgn_wallet_profiles.select": {
+            "message": "gmgn boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "57"
+        },
+        "json": {
+          "success": false,
+          "error": "画像查询失败: gmgn boom"
+        },
+        "body_sha256": "cc6eef60d7b07e308ae3a992e137d9b6b94fe7074891614a3b3b05264cfe639e",
+        "body_length": 57,
+        "db_calls": [
+          {
+            "table": "gmgn_wallet_profiles",
+            "op": "select",
+            "columns": "address, tags, created_at_sec, stats_period, buy_count, sell_count, token_num, realized_profit, winrate",
+            "filters": [
+              [
+                "in",
+                "address",
+                [
+                  "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                ]
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    }
+  ]
+}
