@@ -13,8 +13,24 @@
 | 回测 | `src/trading-engine/implementations/BacktestEngine.js`、`core/BacktestTickCache.js`、`backtest/BacktestWriteBuffer.js`、`block-clock.js`、`replay-yield.js`、`ExperimentStatsService.js` | `richer-backtest` | 骨架 |
 | 交易引擎/执行 | `AbstractTradingEngine.js`、`FourMemeWssTradingEngine.js`、`FlapWssTradingEngine.js`、`src/trading-engine/traders/implementations/{FourMemeDirectTrader,FlapPortalTrader,PancakeSwapV2Trader}.js`、`pre-check/*`、**`src/portfolio/**`**（`AbstractTradingEngine.getLazyModules` 硬依赖 `PortfolioManager`：交易执行/现金持仓账本，Web 读 `portfolio_snapshots`） | `richer-engine`（portfolio 子模块）/`richer-web` | 骨架 |
 | 采集/实时数据 | `src/collectors/{fourmeme-ankr-ws-collector,flap-ankr-ws-collector,sender-resolver,wss-event-writer,token-create-backfill,router-events,external-market-watcher}.js`、`external-market/*` | `richer-collector` | 骨架 |
-| Web 后端 | `src/web-server.js`（4190 行，204 路由）+ `src/web/routes/*`（8 个 route 文件）+ `src/web/services/*`；静态/模板原样服务 | `richer-web` | 骨架 |
+| Web 后端 | `src/web-server.js`（4190 行，204 路由）+ `src/web/routes/*`（8 个 route 文件）+ `src/web/services/*`；静态/模板原样服务；**M6 细粒度切片 W1–W8 见下表**（规格 `docs/rust-migration/specs/richer-web/web-server-core.md` rv1） | `richer-web` | 骨架 |
 | 现行策略迭代 CLI | `scripts/run-backtests-parallel.cjs`、`scripts/tmp-run-backtests-serial.sh`、`scripts/cheat-detection/run.mjs`、`scripts/buy-point/*.mjs`、`scripts/golden-dog-miss/run.mjs`、`scripts/exp-cleanup.cjs`、`scripts/deploy-trading-strategy.cjs`、`scripts/build-token-profiles.cjs` 等 | `richer-cli` + 各 crate | 后续分批 |
+
+### Web 后端 M6 细粒度切片清单（route-matrix 204 条：现役 163 / U 7 / D 1 / X 33；详见 `specs/richer-web/web-server-core.md` §1.3/§13）
+
+| 切片 | 路由数 | 覆盖（文件/功能族） | 依赖 crate | spec 章节 |
+|---|---:|---|---|---|
+| **W1** 核心服务器 | 5(+中间件) | `web-server.js` 启动/配置/中间件顺序（cors/json+urlencoded 50mb/cookie/auth/static/logger/404/error）、静态与模板原样服务、`/` `/health` `/api` `/api/supabase-config` | `richer-core`、`richer-config`、`richer-supabase` | §2–§3 |
+| **W2** 实验管理与数据读 | 43 | `ExperimentFactory`/`entities` + `ExperimentDataService` + `PositionAnalysisService`(读) + `ExperimentStatsService`(调用) + `tick-kline-service`/`price-refresh-service`：10 页面 + 实验 CRUD/创建校验链/signals/trades/tokens/portfolio/stats/rejection-stats/cheat-detections/blacklists/judge/kline/refresh-prices/position-analysis | `richer-core`、`richer-config`、`richer-supabase`、`richer-strategy`、`richer-analysis`、`richer-backtest` | §4 |
+| **W3** 策略库 | 11 | `strategy-library.routes.js`(9) + `StrategyLibraryService` validatePack/validateLegs/validateBurstCooldown/validateExperimentPointTypes + 1 页面/挂载（建议纯校验落 `richer-strategy`；legacy PreBuy/GMGN 键集 OQ-15） | `richer-strategy`、`richer-core`、`richer-fa`、`richer-analysis`(注册表)、`richer-supabase` | §5 |
+| **W4** Case 集合 | 20 | `case-collections.routes.js`(18) + `CaseCollectionService`（校验/标签/全局串行同步链/租约/水位/对账）+ 1 页面/挂载；同步执行器可被 `richer-cli` 复用（OQ-7） | `richer-core`、`richer-supabase`、`richer-config` | §6 |
+| **W5** 钱包/执行器/手工/持有者/交易者 | 29 | `WalletDataService`、`TokenHolderDataService`、`ExecutorService`+`executors.routes.js`(M5 §4.10.3)、`manual-trades.routes.js`(M5 §4.8.9)、`/api/live-wallets`(M5 §4.10.3)、`/api/trader/:address/analyze-position`(依赖 TPA)；4 页面 + 2 挂载 + 23 路由 | `richer-engine`、`richer-analysis`、`richer-supabase`、`richer-core`、`richer-config` | §7 |
+| **W6** 图表与代币全局读 | 13 | `/api/ticks`、`/api/tokens/{holder-series,price-series,profiles}`、`token-ticks/info`、3 个 `/api/rosters/*`、`BuyPointSetService`(2)、`/api/trader/:address/trades`(OQ-5)、`gmgn-wallet-profiles`(U)；2 页面 | `richer-core`、`richer-config`、`richer-supabase`、`richer-analysis`(token_profiles) | §8 |
+| **W7** 监控与运维 | 12 | `events`(GET/purge；去叙事 enrich)、`model-metrics`(2)、`api-status`(provider 裁剪 OQ-17)、`experiment-hourly-stats.routes.js`+`ExperimentHourlyStatsService`（backtest spec HR1/HR2）；4 页面 + 2 挂载 + 6 路由 | `richer-core`、`richer-config`、`richer-supabase`、`richer-backtest`/`richer-web` | §9 |
+| **W8** AVE 依赖工具族 | 30 | `WalletAnalysisDataService`(9 路由+1 页面)、`/api/platform/tokens`、`/api/ave-*`(15)、`/api/wallet/query`、另 3 页面（外部 AVE HTTP 依赖；AVE 客户端待补 spec OQ-18） | `richer-core`、`richer-config`、`richer-supabase` + AVE HTTP adapter | §10 |
+
+- **U 7 条待裁定**（见 spec §11.1/§14）：`/token-detail`、`/api/experiment/:id/{backfill-material-id,narrative-rounds,narrative(GET/POST)}`、`/api/experiment/:id/tokens/:address/twitter`、`/api/gmgn-wallet-profiles`；**D 1 条** `/api/experiment/:id/metrics`（基线恒 500，`getRuntimeMetrics` 未定义）；**X 33 条**（叙事 13+新闻 7+页面 5+Twitter 6+挂载 2）Gate 0 不迁，Rust 不注册 → 404 兜底。
+- **部署边界**：Web 仅本地运行（182 禁 web，记忆 `no-web-server-on-remote`）；本切片不承担引擎进程控制（`PUT /status` 仅写 DB 行；手工交易队列/锁由 M5 引擎消费；见 spec §14 OQ-12）。
 
 ### pointType / 判据 / 臂全量迁移（用户裁定，最高优先级）
 - 全部 **29** 个 pointType（active 11 / inactive 18）、**7** 个 sellPointType、`SELL_POLICY_VALUE_DOMAIN` 全部维度、**119** 个 `GATE_ARM_CODES` 门臂（含未激活/显式激活/dormant）、**13** 个做市买入类型及专属卖腿逻辑、**490** 个 FA 因子键——全部迁移，不因当前 `active:false` 裁剪代码。
