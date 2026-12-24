@@ -2583,7 +2583,11 @@ impl ReplayEngine {
                                     }
                                 }
                                 PremiseVerdict::Due => {
-                                    premise_skip_sell = true;
+                                    if let Some(nf) =
+                                        self.fa.build_factor_map(&tick.token_address, tick_ts)
+                                    {
+                                        factors = Some(nf);
+                                    }
                                 }
                                 PremiseVerdict::None => {}
                             }
