@@ -136,6 +136,8 @@ pub struct RequestSpec {
     pub body: Option<Value>,
     #[serde(default)]
     pub body_repeat: Option<RepeatSpec>,
+    #[serde(default)]
+    pub body_base64: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -246,6 +248,10 @@ pub fn build_request(spec: &RequestSpec) -> richer_web::Request {
         let data = vec![byte; repeat.length];
         let len = data.len();
         (data, Some(len))
+    } else if let Some(b64) = &spec.body_base64 {
+        let data = decode_base64(b64).unwrap_or_default();
+        let len = data.len();
+        (data, Some(len))
     } else if let Some(value) = &spec.body {
         let bytes = match value {
             Value::String(s) => s.clone().into_bytes(),
@@ -259,6 +265,50 @@ pub fn build_request(spec: &RequestSpec) -> richer_web::Request {
     req.body = body;
     req.declared_len = declared_len;
     req
+}
+
+
+/// Standard base64 decoder for fixture binary bodies (`body_base64`).
+pub fn decode_base64(input: &str) -> Result<Vec<u8>, String> {
+    let mut values: Vec<u8> = Vec::new();
+    for ch in input.bytes() {
+        if ch == b'=' || ch.is_ascii_whitespace() {
+            continue;
+        }
+        let val = match ch {
+            b'A'..=b'Z' => ch - b'A',
+            b'a'..=b'z' => ch - b'a' + 26,
+            b'0'..=b'9' => ch - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return Err(format!("invalid base64 byte: {ch}")),
+        };
+        values.push(val);
+    }
+    let mut out = Vec::with_capacity(values.len() * 3 / 4);
+    let mut i = 0;
+    while i + 3 < values.len() {
+        let n = ((values[i] as u32) << 18)
+            | ((values[i + 1] as u32) << 12)
+            | ((values[i + 2] as u32) << 6)
+            | values[i + 3] as u32;
+        out.push((n >> 16) as u8);
+        out.push((n >> 8) as u8);
+        out.push(n as u8);
+        i += 4;
+    }
+    let rem = values.len() - i;
+    if rem == 2 {
+        let n = ((values[i] as u32) << 18) | ((values[i + 1] as u32) << 12);
+        out.push((n >> 16) as u8);
+    } else if rem == 3 {
+        let n = ((values[i] as u32) << 18)
+            | ((values[i + 1] as u32) << 12)
+            | ((values[i + 2] as u32) << 6);
+        out.push((n >> 16) as u8);
+        out.push((n >> 8) as u8);
+    }
+    Ok(out)
 }
 
 pub fn json_equal_ignore_object_order(a: &Value, b: &Value) -> bool {

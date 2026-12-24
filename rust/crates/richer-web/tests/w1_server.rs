@@ -1,6 +1,8 @@
 //! Local loopback TCP adapter tests for `richer_web::server::Server` (no
 //! external network; ephemeral 127.0.0.1 port).
 
+mod support;
+
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -153,6 +155,40 @@ fn fixture_env(with_token: bool) -> WebEnv {
         env.insert("API_TOKEN", "T");
     }
     env
+}
+
+
+fn send_http(
+    addr: std::net::SocketAddr,
+    method: &str,
+    path: &str,
+    headers: &[(&str, &str)],
+    body: &[u8],
+) -> RawResponse {
+    let mut head = format!(
+        "{} {} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n",
+        method, path
+    );
+    let mut has_len = false;
+    for (k, v) in headers {
+        if k.eq_ignore_ascii_case("content-length") {
+            has_len = true;
+        }
+        head.push_str(&format!("{}: {}\r\n", k, v));
+    }
+    if !has_len && !body.is_empty() {
+        head.push_str(&format!("Content-Length: {}\r\n", body.len()));
+    }
+    head.push_str("\r\n");
+    let mut bytes = head.into_bytes();
+    bytes.extend_from_slice(body);
+    let mut stream = TcpStream::connect(addr).expect("connect");
+    stream.set_read_timeout(Some(Duration::from_secs(10))).expect("timeout");
+    stream.set_write_timeout(Some(Duration::from_secs(10))).expect("timeout");
+    stream.write_all(&bytes).expect("write");
+    stream.flush().expect("flush");
+    let mut reader = BufReader::new(stream);
+    read_response(&mut reader, method.eq_ignore_ascii_case("HEAD"))
 }
 
 #[test]
@@ -331,4 +367,115 @@ fn server_body_limit_invalid_json_and_chunked() {
     let mut status_line = String::new();
     rd5.read_line(&mut status_line).expect("status");
     assert!(status_line.starts_with("HTTP/1.1 400 "), "got {status_line}");
+}
+
+
+#[test]
+fn server_qa_regressions_b1_b4() {
+    let server = TestServer::start(fixture_env(false), None);
+    let addr = server.addr;
+
+    // B1: unsatisfiable range preserves send headers + 500 error middleware body
+    let r1 = send_http(addr, "GET", "/static/css/style.css", &[("range", "bytes=999999-")], b"");
+    assert_eq!(r1.status, 500);
+    assert_eq!(r1.header("Content-Type"), Some("text/css; charset=utf-8"));
+    assert_eq!(r1.header("Content-Range"), Some("bytes */15502"));
+    assert_eq!(r1.header("Content-Length"), Some("49"));
+    assert_eq!(
+        String::from_utf8_lossy(&r1.body),
+        "{\"success\":false,\"error\":\"Range Not Satisfiable\"}"
+    );
+
+    // B1: invalid range syntax -> 500 Range Not Satisfiable (not 200)
+    let r1b = send_http(addr, "GET", "/static/css/style.css", &[("range", "bytes=abc")], b"");
+    assert_eq!(r1b.status, 500);
+    assert_eq!(r1b.header("Content-Range"), Some("bytes */15502"));
+    assert_eq!(
+        String::from_utf8_lossy(&r1b.body),
+        "{\"success\":false,\"error\":\"Range Not Satisfiable\"}"
+    );
+
+    // B2: V8 token context message via HTTP
+    let r2 = send_http(
+        addr,
+        "POST",
+        "/api/nope",
+        &[("content-type", "application/json")],
+        b"{\"a\":1,\"b\":x}",
+    );
+    assert_eq!(r2.status, 500);
+    assert_eq!(
+        String::from_utf8_lossy(&r2.body),
+        "{\"success\":false,\"error\":\"Unexpected token 'x', \\\"{\\\"a\\\":1,\\\"b\\\":x}\\\" is not valid JSON\"}"
+    );
+
+    // B3: +json is skipped (404); UTF-8 BOM JSON parses
+    let r3 = send_http(
+        addr,
+        "POST",
+        "/api/nope",
+        &[("content-type", "application/vnd.api+json")],
+        b"{bad",
+    );
+    assert_eq!(r3.status, 404);
+    let mut bom = vec![0xEF, 0xBB, 0xBF];
+    bom.extend_from_slice(b"{\"a\":1}");
+    let r3b = send_http(
+        addr,
+        "POST",
+        "/api/nope",
+        &[("content-type", "application/json")],
+        &bom,
+    );
+    assert_eq!(r3b.status, 404);
+
+    // B3: urlencoded 1001 params
+    let form: String = (0..1001).map(|i| format!("k{i}=1")).collect::<Vec<_>>().join("&");
+    let r3c = send_http(
+        addr,
+        "POST",
+        "/api/nope",
+        &[("content-type", "application/x-www-form-urlencoded")],
+        form.as_bytes(),
+    );
+    assert_eq!(r3c.status, 500);
+    assert_eq!(
+        String::from_utf8_lossy(&r3c.body),
+        "{\"success\":false,\"error\":\"too many parameters\"}"
+    );
+
+    // B4: gzip body decompressed
+    let gz = support::decode_base64("H4sIAAAAAAAAE6tWSlSyMqwFAK+sG1YHAAAA").expect("gz");
+    let r4 = send_http(
+        addr,
+        "POST",
+        "/api/nope",
+        &[("content-type", "application/json"), ("content-encoding", "gzip")],
+        &gz,
+    );
+    assert_eq!(r4.status, 404);
+
+    // B4: UTF-16LE JSON
+    let mut utf16le = vec![0xFF, 0xFE];
+    for unit in "{\"a\":1}".encode_utf16() {
+        utf16le.extend_from_slice(&unit.to_le_bytes());
+    }
+    let r4b = send_http(
+        addr,
+        "POST",
+        "/api/nope",
+        &[("content-type", "application/json; charset=utf-16le")],
+        &utf16le,
+    );
+    assert_eq!(r4b.status, 404);
+
+    // B4: extreme JSON number accepted as JS Infinity
+    let r4c = send_http(
+        addr,
+        "POST",
+        "/api/nope",
+        &[("content-type", "application/json")],
+        b"{\"a\":1e400}",
+    );
+    assert_eq!(r4c.status, 404);
 }

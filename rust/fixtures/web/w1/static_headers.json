@@ -2365,6 +2365,690 @@
       }
     },
     {
+      "id": "w1-static-range-unsatisfiable",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "bytes=999999-"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-range": "bytes */15502",
+          "content-length": "49"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Range Not Satisfiable\"}",
+        "body_sha256": "37ca7c34be23eb1ced76badfbd068270e5f4162ef75a2d71d48ca1fd67b0578b",
+        "body_length": 49,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-reverse",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "bytes=10-5"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-range": "bytes */15502",
+          "content-length": "49"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Range Not Satisfiable\"}",
+        "body_sha256": "37ca7c34be23eb1ced76badfbd068270e5f4162ef75a2d71d48ca1fd67b0578b",
+        "body_length": 49,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-invalid",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "bytes=abc"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-range": "bytes */15502",
+          "content-length": "49"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Range Not Satisfiable\"}",
+        "body_sha256": "37ca7c34be23eb1ced76badfbd068270e5f4162ef75a2d71d48ca1fd67b0578b",
+        "body_length": 49,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-empty",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "bytes="
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-range": "bytes */15502",
+          "content-length": "49"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Range Not Satisfiable\"}",
+        "body_sha256": "37ca7c34be23eb1ced76badfbd068270e5f4162ef75a2d71d48ca1fd67b0578b",
+        "body_length": 49,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-suffix-too-large",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "bytes=-999999"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-range": "bytes */15502",
+          "content-length": "49"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Range Not Satisfiable\"}",
+        "body_sha256": "37ca7c34be23eb1ced76badfbd068270e5f4162ef75a2d71d48ca1fd67b0578b",
+        "body_length": 49,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-start-at-eof",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "bytes=15502-"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-range": "bytes */15502",
+          "content-length": "49"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Range Not Satisfiable\"}",
+        "body_sha256": "37ca7c34be23eb1ced76badfbd068270e5f4162ef75a2d71d48ca1fd67b0578b",
+        "body_length": 49,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-suffix-zero",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "bytes=-0"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-range": "bytes */15502",
+          "content-length": "49"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Range Not Satisfiable\"}",
+        "body_sha256": "37ca7c34be23eb1ced76badfbd068270e5f4162ef75a2d71d48ca1fd67b0578b",
+        "body_length": 49,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-multi-adjacent",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "bytes=0-1,2-3,4-5"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 206,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-range": "bytes 0-5/15502",
+          "content-length": "6"
+        },
+        "raw_body": "/**\n *",
+        "body_sha256": "ac8f86c7b803ca4b355ce8863e3fc204edf76b0f9329526472d0a89eeb7f9903",
+        "body_length": 6,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-multi-nonadjacent",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "bytes=0-1,3-4"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-length": "15502"
+        },
+        "body_sha256": "5c7209bbb9fcf0a9d1240d8a46c7c9b782ca1c309846efd5c3bbefedfb68fd34",
+        "body_length": 15502,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-multi-one-valid",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "bytes=0-1,999999-"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 206,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-range": "bytes 0-1/15502",
+          "content-length": "2"
+        },
+        "raw_body": "/*",
+        "body_sha256": "766e0153d3f7ec95c97e755b1ea7b1681566923b9299365fdc8399443ca20c1d",
+        "body_length": 2,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-js-error",
+      "request": {
+        "method": "GET",
+        "path": "/static/js/simple-init.js",
+        "headers": {
+          "range": "bytes=999999-"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-range": "bytes */116",
+          "content-length": "49"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Range Not Satisfiable\"}",
+        "body_sha256": "37ca7c34be23eb1ced76badfbd068270e5f4162ef75a2d71d48ca1fd67b0578b",
+        "body_length": 49,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-ignore-unit",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "items=0-1"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-length": "15502"
+        },
+        "body_sha256": "5c7209bbb9fcf0a9d1240d8a46c7c9b782ca1c309846efd5c3bbefedfb68fd34",
+        "body_length": 15502,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-spaces",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "bytes= 0-1"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 206,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-range": "bytes 0-1/15502",
+          "content-length": "2"
+        },
+        "raw_body": "/*",
+        "body_sha256": "766e0153d3f7ec95c97e755b1ea7b1681566923b9299365fdc8399443ca20c1d",
+        "body_length": 2,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-if-range-stale",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "bytes=0-1",
+          "if-range": "Wed, 21 Oct 2015 07:28:00 GMT"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-length": "15502"
+        },
+        "body_sha256": "5c7209bbb9fcf0a9d1240d8a46c7c9b782ca1c309846efd5c3bbefedfb68fd34",
+        "body_length": 15502,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-suffix",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "bytes=-5"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 206,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-range": "bytes 15497-15501/15502",
+          "content-length": "5"
+        },
+        "raw_body": "  }\n}",
+        "body_sha256": "6bc5c90f6a43430d3bfee8a62a859c43431236a343dc28bd91c1a507da033dbd",
+        "body_length": 5,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-open-end",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "bytes=0-"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 206,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-range": "bytes 0-15501/15502",
+          "content-length": "15502"
+        },
+        "body_sha256": "5c7209bbb9fcf0a9d1240d8a46c7c9b782ca1c309846efd5c3bbefedfb68fd34",
+        "body_length": 15502,
+        "db_calls": []
+      }
+    },
+    {
       "id": "w1-static-dir-slash-404",
       "request": {
         "method": "GET",

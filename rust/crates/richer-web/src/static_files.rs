@@ -16,6 +16,13 @@ use crate::http::{percent_decode, Request, Response};
 pub enum StaticOutcome {
     Handled(Response),
     Error(String),
+    /// Static-range failure that preserves send's pre-set headers
+    /// (Content-Type / cache headers / Accept-Ranges / Content-Range) and is
+    /// later serialized by the Express error middleware as 500 JSON.
+    HttpError {
+        message: String,
+        headers: Vec<(String, String)>,
+    },
     NotHandled,
 }
 
@@ -91,7 +98,7 @@ pub fn handle(req: &Request, roots: &WebRoots, fs: &dyn WebFs) -> StaticOutcome 
 
 fn serve_file(req: &Request, full_path: &Path, fs: &dyn WebFs) -> StaticOutcome {
     match fs.read(full_path) {
-        Ok(data) => StaticOutcome::Handled(file_response(req, full_path, data)),
+        Ok(data) => file_response(req, full_path, data),
         Err(FsError::NotFound) => StaticOutcome::NotHandled,
         Err(FsError::Io(msg)) => StaticOutcome::Error(msg),
     }
@@ -164,96 +171,216 @@ fn apply_cache_headers(resp: &mut Response, full_path: &Path) {
     }
 }
 
-fn file_response(req: &Request, full_path: &Path, data: Vec<u8>) -> Response {
+fn base_headers(full_path: &Path) -> Vec<(String, String)> {
+    let mut resp = Response::new(200, Vec::new());
+    apply_cache_headers(&mut resp, full_path);
+    resp.set_header("Content-Type", mime_type(full_path));
+    resp.set_header("Accept-Ranges", "bytes");
+    resp.headers
+}
+
+fn file_response(req: &Request, full_path: &Path, data: Vec<u8>) -> StaticOutcome {
     // If-None-Match: * with etag disabled still yields 304 (send/fresh behavior).
     if let Some(inm) = req.header("if-none-match") {
         if inm.trim() == "*" {
             let mut resp = Response::new(304, Vec::new());
             apply_cache_headers(&mut resp, full_path);
             resp.set_header("Accept-Ranges", "bytes");
-            return resp;
+            return StaticOutcome::Handled(resp);
         }
     }
     let length = data.len();
-    let mut resp = if let Some(range_header) = req.header("range") {
-        match parse_single_range(range_header, length) {
-            RangeParse::Satisfiable(start, end) => {
-                let slice = match data.get(start..=end) {
-                    Some(s) => s.to_vec(),
-                    None => Vec::new(),
-                };
-                let mut r = Response::new(206, slice);
-                r.set_header(
-                    "Content-Range",
-                    &format!("bytes {start}-{end}/{length}"),
-                );
-                r
+    let headers = base_headers(full_path);
+    let range_action = match req.header("range") {
+        Some(header) if is_bytes_range(header) => {
+            // send isRangeFresh: with ETag/Last-Modified disabled any If-Range
+            // is stale, so the Range request is ignored (full 200).
+            if req.header("if-range").is_some() {
+                RangeParse::Full
+            } else {
+                parse_ranges(header, length)
             }
-            RangeParse::Unsatisfiable => {
-                let mut r = Response::new(416, Vec::new());
-                r.set_header("Content-Range", &format!("bytes */{length}"));
-                r
-            }
-            RangeParse::Ignore => Response::new(200, data.clone()),
         }
-    } else {
-        Response::new(200, data.clone())
+        _ => RangeParse::Full,
     };
-    resp.set_header("Content-Type", mime_type(full_path));
-    apply_cache_headers(&mut resp, full_path);
-    resp.set_header("Accept-Ranges", "bytes");
-    resp
+    match range_action {
+        RangeParse::Full => {
+            let mut resp = Response::new(200, data);
+            for (k, v) in headers {
+                resp.set_header(&k, &v);
+            }
+            StaticOutcome::Handled(resp)
+        }
+        RangeParse::Partial(start, end) => {
+            let slice = match data.get(start..=end) {
+                Some(s) => s.to_vec(),
+                None => Vec::new(),
+            };
+            let mut resp = Response::new(206, slice);
+            for (k, v) in &headers {
+                resp.set_header(k, v);
+            }
+            resp.set_header("Content-Range", &format!("bytes {start}-{end}/{length}"));
+            StaticOutcome::Handled(resp)
+        }
+        RangeParse::Unsatisfiable => {
+            let mut err_headers = headers;
+            err_headers.push((
+                "Content-Range".to_string(),
+                format!("bytes */{length}"),
+            ));
+            StaticOutcome::HttpError {
+                message: "Range Not Satisfiable".to_string(),
+                headers: err_headers,
+            }
+        }
+    }
 }
 
 enum RangeParse {
-    Satisfiable(usize, usize),
+    Full,
+    Partial(usize, usize),
     Unsatisfiable,
-    Ignore,
 }
 
-fn parse_single_range(header: &str, length: usize) -> RangeParse {
-    let trimmed = header.trim();
-    let spec = match trimmed.strip_prefix("bytes=") {
-        Some(s) => s.trim(),
-        None => return RangeParse::Ignore,
-    };
-    if spec.contains(',') {
-        return RangeParse::Ignore;
+fn is_bytes_range(header: &str) -> bool {
+    // send BYTES_RANGE_REGEXP = /^ *bytes=/
+    let trimmed = header.trim_start_matches(' ');
+    trimmed.starts_with("bytes=")
+}
+
+fn parse_js_int(raw: &str) -> Option<f64> {
+    let mut s = raw.trim_start();
+    let mut negative = false;
+    if let Some(rest) = s.strip_prefix('+') {
+        s = rest;
+    } else if let Some(rest) = s.strip_prefix('-') {
+        negative = true;
+        s = rest;
     }
-    let (start_s, end_s) = match spec.split_once('-') {
-        Some(pair) => pair,
-        None => return RangeParse::Ignore,
-    };
-    if start_s.is_empty() {
-        let suffix = match end_s.parse::<usize>() {
-            Ok(v) if v > 0 => v,
-            _ => return RangeParse::Ignore,
-        };
-        if length == 0 {
-            return RangeParse::Unsatisfiable;
+    let mut digits = String::new();
+    for ch in s.chars() {
+        if ch.is_ascii_digit() {
+            digits.push(ch);
+        } else {
+            break;
         }
-        let start = length.saturating_sub(suffix);
-        return RangeParse::Satisfiable(start, length - 1);
     }
-    let start = match start_s.parse::<usize>() {
+    if digits.is_empty() {
+        return None;
+    }
+    let mut value = match digits.parse::<f64>() {
         Ok(v) => v,
-        Err(_) => return RangeParse::Ignore,
+        Err(_) => f64::INFINITY,
     };
-    if start >= length {
-        return RangeParse::Unsatisfiable;
+    if negative {
+        value = -value;
     }
-    let end = if end_s.is_empty() {
-        length - 1
-    } else {
-        match end_s.parse::<usize>() {
-            Ok(v) => std::cmp::min(v, length - 1),
-            Err(_) => return RangeParse::Ignore,
+    Some(value)
+}
+
+#[derive(Clone)]
+struct ParsedRange {
+    start: usize,
+    end: usize,
+    index: usize,
+}
+
+fn parse_ranges(header: &str, size: usize) -> RangeParse {
+    let eq = match header.find('=') {
+        Some(idx) => idx,
+        None => return RangeParse::Full,
+    };
+    let spec = match header.get(eq + 1..) {
+        Some(s) => s,
+        None => return RangeParse::Full,
+    };
+    let size_f = size as f64;
+    let max_end = size_f - 1.0;
+    let mut ranges: Vec<ParsedRange> = Vec::new();
+    for (index, part) in spec.split(',').enumerate() {
+        let mut split = part.split('-');
+        let first = match split.next() {
+            Some(v) => v,
+            None => "",
+        };
+        let second = split.next();
+        let mut start = parse_js_int(first);
+        let mut end = match second {
+            Some(v) => parse_js_int(v),
+            None => None,
+        };
+        if start.is_none() {
+            // -nnn suffix (or invalid): start = size - end
+            match end {
+                Some(e) => {
+                    start = Some(size_f - e);
+                    end = Some(max_end);
+                }
+                None => {
+                    // NaN start / NaN end -> skipped below
+                }
+            }
+        } else if end.is_none() {
+            end = Some(max_end);
         }
-    };
-    if end < start {
+        let start_v = match start {
+            Some(v) if v.is_finite() => v,
+            _ => continue,
+        };
+        let mut end_v = match end {
+            Some(v) if v.is_finite() => v,
+            _ => continue,
+        };
+        if end_v > max_end {
+            end_v = max_end;
+        }
+        if start_v.is_nan() || end_v.is_nan() || start_v > end_v || start_v < 0.0 || end_v < 0.0 {
+            continue;
+        }
+        if start_v > usize::MAX as f64 || end_v > usize::MAX as f64 {
+            continue;
+        }
+        ranges.push(ParsedRange {
+            start: start_v as usize,
+            end: end_v as usize,
+            index,
+        });
+    }
+    if ranges.is_empty() {
         return RangeParse::Unsatisfiable;
     }
-    RangeParse::Satisfiable(start, end)
+    // range-parser combine: true
+    ranges.sort_by_key(|r| r.start);
+    let mut combined: Vec<ParsedRange> = Vec::new();
+    for range in ranges {
+        let merge = match combined.last() {
+            Some(current) => range.start <= current.end.saturating_add(1),
+            None => false,
+        };
+        if merge {
+            if let Some(current) = combined.last_mut() {
+                if range.end > current.end {
+                    current.end = range.end;
+                }
+                if range.index < current.index {
+                    current.index = range.index;
+                }
+            }
+        } else {
+            combined.push(range);
+        }
+    }
+    combined.sort_by_key(|r| r.index);
+    if combined.len() == 1 {
+        match combined.first() {
+            Some(r) => RangeParse::Partial(r.start, r.end),
+            None => RangeParse::Full,
+        }
+    } else {
+        // multiple ranges are treated as a regular full response (send)
+        RangeParse::Full
+    }
 }
 
 fn escape_html(input: &str) -> String {

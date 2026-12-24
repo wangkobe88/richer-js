@@ -145,6 +145,11 @@ impl WebApp {
                 self.attach_cookie(&mut resp, &set_cookie);
                 return self.finish(&req, resp);
             }
+            StaticOutcome::HttpError { message, headers } => {
+                let mut resp = self.error_response_with_headers(&message, &headers);
+                self.attach_cookie(&mut resp, &set_cookie);
+                return self.finish(&req, resp);
+            }
             StaticOutcome::NotHandled => {}
         }
 
@@ -208,11 +213,24 @@ impl WebApp {
     }
 
     fn error_response(&self, message: &str) -> Response {
+        self.error_response_with_headers(message, &[])
+    }
+
+    fn error_response_with_headers(
+        &self,
+        message: &str,
+        headers: &[(String, String)],
+    ) -> Response {
         self.state
             .logger
             .error("WebServer", &format!("服务器错误: {message}"));
         let mut resp = Response::new(500, error_json_bytes(message));
-        resp.set_header("Content-Type", "application/json; charset=utf-8");
+        for (name, value) in headers {
+            resp.set_header(name, value);
+        }
+        if resp.header("Content-Type").is_none() {
+            resp.set_header("Content-Type", "application/json; charset=utf-8");
+        }
         resp
     }
 

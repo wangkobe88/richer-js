@@ -16,6 +16,7 @@ pub mod db;
 pub mod error;
 pub mod fs;
 pub mod http;
+pub mod inflate;
 pub mod logger;
 pub mod pages;
 pub mod server;

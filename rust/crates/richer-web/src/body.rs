@@ -60,7 +60,9 @@ fn content_type_parts(header: Option<&str>) -> (String, Option<String>) {
 
 fn body_kind(content_type: Option<&str>) -> BodyKind {
     let (media, _) = content_type_parts(content_type);
-    if media == "application/json" || media.ends_with("+json") {
+    // type-is with the default `application/json` matcher only matches the
+    // exact media type (NOT `application/*+json` suffixes).
+    if media == "application/json" {
         BodyKind::Json
     } else if media == "application/x-www-form-urlencoded" {
         BodyKind::UrlEncoded
@@ -69,19 +71,76 @@ fn body_kind(content_type: Option<&str>) -> BodyKind {
     }
 }
 
-fn validate_charset(content_type: Option<&str>) -> Result<(), BodyError> {
+fn charset_of(content_type: Option<&str>) -> String {
     let (_, charset) = content_type_parts(content_type);
-    let encoding = match charset {
+    match charset {
         Some(c) if !c.is_empty() => c,
         _ => "utf-8".to_string(),
+    }
+}
+
+fn validate_charset(kind: &BodyKind, content_type: Option<&str>) -> Result<String, BodyError> {
+    let encoding = charset_of(content_type);
+    // body-parser/json.js: charset.slice(0, 4) === 'utf-'
+    // body-parser/urlencoded.js: charset === 'utf-8' || charset === 'iso-8859-1'
+    let valid = match kind {
+        BodyKind::Json => encoding.starts_with("utf-"),
+        BodyKind::UrlEncoded => encoding == "utf-8" || encoding == "iso-8859-1",
+        BodyKind::Other => true,
     };
-    if !encoding.starts_with("utf-") {
+    if !valid {
         return Err(BodyError::new(format!(
             "unsupported charset \"{}\"",
             encoding.to_ascii_uppercase()
         )));
     }
-    Ok(())
+    Ok(encoding)
+}
+
+fn decode_utf16(bytes: &[u8], big_endian: bool) -> String {
+    let mut units: Vec<u16> = Vec::with_capacity(bytes.len() / 2);
+    let mut i = 0;
+    while i + 1 < bytes.len() {
+        let unit = if big_endian {
+            u16::from_be_bytes([bytes[i], bytes[i + 1]])
+        } else {
+            u16::from_le_bytes([bytes[i], bytes[i + 1]])
+        };
+        units.push(unit);
+        i += 2;
+    }
+    if units.first() == Some(&0xFEFF) {
+        units.remove(0);
+    }
+    char::decode_utf16(units.into_iter())
+        .map(|res| match res {
+            Ok(ch) => ch,
+            Err(_) => char::REPLACEMENT_CHARACTER,
+        })
+        .collect()
+}
+
+fn decode_body_bytes(bytes: &[u8], charset: &str) -> String {
+    match charset {
+        "utf-16le" => decode_utf16(bytes, false),
+        "utf-16be" => decode_utf16(bytes, true),
+        "utf-16" => {
+            if bytes.len() >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF {
+                decode_utf16(bytes, true)
+            } else {
+                decode_utf16(bytes, false)
+            }
+        }
+        "iso-8859-1" => bytes.iter().map(|&b| b as char).collect(),
+        _ => {
+            let decoded = String::from_utf8_lossy(bytes);
+            // iconv-lite strips a leading UTF-8 BOM by default (stripBOM: true).
+            match decoded.strip_prefix('\u{FEFF}') {
+                Some(rest) => rest.to_string(),
+                None => decoded.into_owned(),
+            }
+        }
+    }
 }
 
 /// Apply `express.json` + `express.urlencoded` middleware to a request.
@@ -106,27 +165,75 @@ pub fn parse_request_body(req: &mut Request, limit_bytes: usize) -> Result<(), B
     if !has_body {
         return Ok(());
     }
-    // body-parser validates charset before reading the stream.
-    validate_charset(content_type.as_deref())?;
+    // body-parser validates charset before reading the stream / inflating.
+    let charset = validate_charset(&kind, content_type.as_deref())?;
 
-    let declared = match req.declared_len {
-        Some(n) => n.max(req.body.len()),
-        None => match header_len {
-            Some(n) => n.max(req.body.len()),
-            None => req.body.len(),
-        },
+    let content_encoding = match req.header("content-encoding") {
+        Some(raw) => raw.to_ascii_lowercase(),
+        None => "identity".to_string(),
     };
-    if req.body_overflow || declared > limit_bytes {
-        return Err(BodyError::new("request entity too large"));
-    }
-    if req.body_size_mismatch {
-        return Err(BodyError::new("request size did not match content length"));
+    let mut decoded_owned: Option<Vec<u8>> = None;
+    match content_encoding.as_str() {
+        "identity" => {
+            let declared = match req.declared_len {
+                Some(n) => n.max(req.body.len()),
+                None => match header_len {
+                    Some(n) => n.max(req.body.len()),
+                    None => req.body.len(),
+                },
+            };
+            if req.body_overflow || declared > limit_bytes {
+                return Err(BodyError::new("request entity too large"));
+            }
+            if req.body_size_mismatch {
+                return Err(BodyError::new("request size did not match content length"));
+            }
+        }
+        "gzip" | "deflate" => {
+            if req.body_overflow {
+                return Err(BodyError::new("request entity too large"));
+            }
+            let inflated = if content_encoding == "gzip" {
+                crate::inflate::gunzip(&req.body, Some(limit_bytes))
+            } else {
+                crate::inflate::inflate_zlib(&req.body, Some(limit_bytes))
+            };
+            let bytes = match inflated {
+                Ok(v) => v,
+                Err(crate::inflate::InflateError::TooLarge) => {
+                    return Err(BodyError::new("request entity too large"))
+                }
+                Err(crate::inflate::InflateError::Data(message)) => {
+                    return Err(BodyError::new(message))
+                }
+            };
+            if bytes.len() > limit_bytes {
+                return Err(BodyError::new("request entity too large"));
+            }
+            decoded_owned = Some(bytes);
+        }
+        other => {
+            return Err(BodyError::new(format!(
+                "unsupported content encoding \"{other}\""
+            )));
+        }
     }
 
-    let text = String::from_utf8_lossy(&req.body).into_owned();
+    let raw_bytes: &[u8] = match &decoded_owned {
+        Some(v) => v.as_slice(),
+        None => req.body.as_slice(),
+    };
+    let text = decode_body_bytes(raw_bytes, &charset);
     let parsed = match kind {
         BodyKind::Json => parse_json_strict(&text).map_err(BodyError::new)?,
-        BodyKind::UrlEncoded => parse_urlencoded(&text),
+        BodyKind::UrlEncoded => {
+            // body-parser parameterLimit default = 1000 (count = '&' count + 1).
+            let amp_count = text.bytes().filter(|&b| b == b'&').count();
+            if amp_count >= 1000 {
+                return Err(BodyError::new("too many parameters"));
+            }
+            parse_urlencoded(&text)
+        }
         BodyKind::Other => return Ok(()),
     };
     req.parsed_body = Some(parsed);
@@ -148,7 +255,7 @@ pub fn parse_json_strict(body: &str) -> Result<Value, String> {
     let allowed_start = matches!(first_char, Some('{') | Some('['));
     if !allowed_start {
         let first_char_idx = match first {
-            Some((byte_idx, _)) => Some(body[..byte_idx].chars().count()),
+            Some((byte_idx, _)) => Some(body[..byte_idx].encode_utf16().count()),
             None => None,
         };
         return Err(strict_syntax_error(body, first_char_idx));
@@ -183,18 +290,15 @@ fn is_json_ws(ch: char) -> bool {
 /// non-whitespace character with `#`, let the V8-style parser produce a
 /// message, then substitute the original text back into `#` runs.
 fn strict_syntax_error(body: &str, first_char_idx: Option<usize>) -> String {
-    let chars: Vec<char> = body.chars().collect();
-    let index_char = match first_char_idx {
-        Some(idx) if idx < chars.len() => Some(idx),
+    let units: Vec<u16> = body.encode_utf16().collect();
+    let start_unit = match first_char_idx {
+        Some(idx) if idx < units.len() => Some(idx),
         _ => None,
     };
-    let (partial, index_char) = match index_char {
+    let (partial, start_unit) = match start_unit {
         Some(idx) => {
-            let mut partial = String::new();
-            for ch in chars.iter().take(idx) {
-                partial.push(*ch);
-            }
-            for _ in idx..chars.len() {
+            let mut partial = String::from_utf16_lossy(&units[..idx]);
+            for _ in idx..units.len() {
                 partial.push('#');
             }
             (partial, Some(idx))
@@ -205,7 +309,7 @@ fn strict_syntax_error(body: &str, first_char_idx: Option<usize>) -> String {
         Ok(msg) => msg,
         Err(msg) => msg,
     };
-    match index_char {
+    match start_unit {
         Some(start) => {
             let mut out = String::new();
             let msg_chars: Vec<char> = base_msg.chars().collect();
@@ -217,9 +321,12 @@ fn strict_syntax_error(body: &str, first_char_idx: Option<usize>) -> String {
                         j += 1;
                     }
                     let run_len = j - i;
-                    for ch in chars.iter().skip(start).take(run_len) {
-                        out.push(*ch);
-                    }
+                    let end_unit = std::cmp::min(start + run_len, units.len());
+                    let slice: &[u16] = match units.get(start..end_unit) {
+                        Some(v) => v,
+                        None => &[],
+                    };
+                    out.push_str(&String::from_utf16_lossy(slice));
                     i = j;
                 } else {
                     out.push(msg_chars[i]);
@@ -336,16 +443,30 @@ impl<'a> JsonParser<'a> {
             Some(c) => c,
             None => return "Unexpected end of JSON input".to_string(),
         };
-        let chars: Vec<char> = self.src.chars().collect();
-        let char_pos = match self.src.get(..pos) {
-            Some(s) => s.chars().count(),
+        let units: Vec<u16> = self.src.encode_utf16().collect();
+        let unit_pos = match self.src.get(..pos) {
+            Some(prefix) => prefix.encode_utf16().count(),
             None => 0,
         };
-        let start = char_pos.saturating_sub(10);
-        let end = std::cmp::min(char_pos + 10, chars.len());
-        let snippet: String = chars[start..end].iter().collect();
-        let prefix = if start > 0 { "..." } else { "" };
-        let suffix = if end < chars.len() { "..." } else { "" };
+        let total = units.len();
+        // V8 json-parser context rule:
+        // - source length (UTF-16 units) <= 20 → whole source, no ellipses;
+        // - otherwise window [pos-10, pos+10) clamped to source; prefix "..."
+        //   whenever pos >= 10 (including the pos==10 boundary where the window
+        //   still starts at 0), suffix "..." when the window ends before EOF.
+        let (start, end, has_prefix, has_suffix) = if total <= 20 {
+            (0usize, total, false, false)
+        } else {
+            let s = unit_pos.saturating_sub(10);
+            let e = std::cmp::min(total, unit_pos + 10);
+            (s, e, unit_pos >= 10, e < total)
+        };
+        let snippet = match units.get(start..end) {
+            Some(slice) => String::from_utf16_lossy(slice),
+            None => String::new(),
+        };
+        let prefix = if has_prefix { "..." } else { "" };
+        let suffix = if has_suffix { "..." } else { "" };
         format!(
             "Unexpected token '{ch}', {prefix}\"{snippet}\"{suffix} is not valid JSON"
         )
@@ -374,6 +495,12 @@ impl<'a> JsonParser<'a> {
             match self.peek() {
                 None => return Err("Unexpected end of JSON input".to_string()),
                 Some(b) if b == expected => self.pos += 1,
+                Some(b) if b == b'-' || b.is_ascii_digit() => {
+                    return Err(self.position_error("Unexpected number", self.pos));
+                }
+                Some(b'"') => {
+                    return Err(self.position_error("Unexpected string", self.pos));
+                }
                 Some(_) => return Err(self.token_error(self.pos)),
             }
         }
@@ -433,9 +560,19 @@ impl<'a> JsonParser<'a> {
             Some(s) => s,
             None => "",
         };
-        match serde_json::from_str::<Value>(slice) {
-            Ok(Value::Number(n)) => Ok(Value::Number(normalize_js_number(n))),
-            _ => Err(self.position_error("Unexpected number", start)),
+        if let Ok(Value::Number(n)) = serde_json::from_str::<Value>(slice) {
+            return Ok(Value::Number(normalize_js_number(n)));
+        }
+        // Valid JSON number grammar but outside serde_json's finite f64 range:
+        // JS JSON.parse yields ±Infinity (1e400 / -1e400 / 400-digit integers)
+        // and 0 for underflow. serde_json::Value cannot hold Infinity, so store
+        // null (matching JSON.stringify(Infinity) === "null") after accepting.
+        match slice.parse::<f64>() {
+            Ok(f) if f.is_finite() => match Number::from_f64(f) {
+                Some(n) => Ok(Value::Number(normalize_js_number(n))),
+                None => Ok(Value::Null),
+            },
+            _ => Ok(Value::Null),
         }
     }
 

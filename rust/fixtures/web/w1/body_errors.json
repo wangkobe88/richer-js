@@ -577,6 +577,2508 @@
         "body_length": 52,
         "db_calls": []
       }
+    },
+    {
+      "id": "w1-body-json-token-short",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": "{\"a\":1,\"b\":x}"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "89"
+        },
+        "json": {
+          "success": false,
+          "error": "Unexpected token 'x', \"{\"a\":1,\"b\":x}\" is not valid JSON"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Unexpected token 'x', \\\"{\\\"a\\\":1,\\\"b\\\":x}\\\" is not valid JSON\"}",
+        "body_sha256": "97333e375ea10a9239c583667205ce00a6a184b5050106febbe95693cc200006",
+        "body_length": 89,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-strict-long",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": "1234567890x"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "83"
+        },
+        "json": {
+          "success": false,
+          "error": "Unexpected token '1', \"1234567890x\" is not valid JSON"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Unexpected token '1', \\\"1234567890x\\\" is not valid JSON\"}",
+        "body_sha256": "0012fc465c055c4617b3979c71f362b1206629b91e5e716c5ff38c9daeabcc14",
+        "body_length": 83,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-token-bracket",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": "{\"a\":1,\"b\":]}"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "89"
+        },
+        "json": {
+          "success": false,
+          "error": "Unexpected token ']', \"{\"a\":1,\"b\":]}\" is not valid JSON"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Unexpected token ']', \\\"{\\\"a\\\":1,\\\"b\\\":]}\\\" is not valid JSON\"}",
+        "body_sha256": "483c9d2636886a3a5f80fb72048d8cedb05381a820783d5625397a6e89dc8d6b",
+        "body_length": 89,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-token-prop",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": "{\"abcdef\":1,\"g\":}"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "93"
+        },
+        "json": {
+          "success": false,
+          "error": "Unexpected token '}', \"{\"abcdef\":1,\"g\":}\" is not valid JSON"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Unexpected token '}', \\\"{\\\"abcdef\\\":1,\\\"g\\\":}\\\" is not valid JSON\"}",
+        "body_sha256": "35732003856adb160b6fde3f67ad56dcab41950b00447b717740eef5b6bf4e3a",
+        "body_length": 93,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-token-context-start",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": "[x, \"123456789012345678901234567890\"]"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "87"
+        },
+        "json": {
+          "success": false,
+          "error": "Unexpected token 'x', \"[x, \"123456\"... is not valid JSON"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Unexpected token 'x', \\\"[x, \\\"123456\\\"... is not valid JSON\"}",
+        "body_sha256": "d20999b357c3dafbca546992ee48eb41a4391375518c8117bd852ede0668b451",
+        "body_length": 87,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-token-context-trunc",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": "{\"a\":1,\"b\":x}xxxxxxxxx"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "102"
+        },
+        "json": {
+          "success": false,
+          "error": "Unexpected token 'x', ...\"\"a\":1,\"b\":x}xxxxxxxx\"... is not valid JSON"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Unexpected token 'x', ...\\\"\\\"a\\\":1,\\\"b\\\":x}xxxxxxxx\\\"... is not valid JSON\"}",
+        "body_sha256": "01b2d2d7641c62c98c24537db78b110a8362263496591f7949e134ffd7c01da5",
+        "body_length": 102,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-token-context-mid",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": "{\"a\":1,\"b\":2,\"c\":x,\"d\":3}"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "99"
+        },
+        "json": {
+          "success": false,
+          "error": "Unexpected token 'x', ...\"\"b\":2,\"c\":x,\"d\":3}\" is not valid JSON"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Unexpected token 'x', ...\\\"\\\"b\\\":2,\\\"c\\\":x,\\\"d\\\":3}\\\" is not valid JSON\"}",
+        "body_sha256": "6d8087b73a762390674883d327d7d785faba0419829765630da8d71e94393930",
+        "body_length": 99,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-token-context-mid2",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": "{\"a\":1,\"b\":x,\"c\":1,\"d\":2,\"e\":3,\"f\":4}"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "105"
+        },
+        "json": {
+          "success": false,
+          "error": "Unexpected token 'x', ...\"\"a\":1,\"b\":x,\"c\":1,\"d\"... is not valid JSON"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Unexpected token 'x', ...\\\"\\\"a\\\":1,\\\"b\\\":x,\\\"c\\\":1,\\\"d\\\"... is not valid JSON\"}",
+        "body_sha256": "d9e7722399382d84d41bdcdf43635935303d775190809c8b2a04bea1902adbb4",
+        "body_length": 105,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-token-context-longstr",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": "{\"a\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"b\":x}"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "90"
+        },
+        "json": {
+          "success": false,
+          "error": "Unexpected token 'x', ...\"xxxx\",\"b\":x}\" is not valid JSON"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Unexpected token 'x', ...\\\"xxxx\\\",\\\"b\\\":x}\\\" is not valid JSON\"}",
+        "body_sha256": "82aa7c483fa220494538281424c7abd6a34b624abbd59abc1c8c4606aa880aa2",
+        "body_length": 90,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-token-context-p10",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": "[         x000000000]"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "98"
+        },
+        "json": {
+          "success": false,
+          "error": "Unexpected token 'x', ...\"[         x000000000\"... is not valid JSON"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Unexpected token 'x', ...\\\"[         x000000000\\\"... is not valid JSON\"}",
+        "body_sha256": "0e96a500a26dda5b7e82ec94da0b1b67c5a59f859c13005f350713178032ee7c",
+        "body_length": 98,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-trailing",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": "{\"a\":1}x"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "106"
+        },
+        "json": {
+          "success": false,
+          "error": "Unexpected non-whitespace character after JSON at position 7 (line 1 column 8)"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Unexpected non-whitespace character after JSON at position 7 (line 1 column 8)\"}",
+        "body_sha256": "a2310f1b49c3937faaca988ab038c10f4b9c0038b235f5c1153f1d729b4405e3",
+        "body_length": 106,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-eof-object",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": "{\"a\":"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "56"
+        },
+        "json": {
+          "success": false,
+          "error": "Unexpected end of JSON input"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Unexpected end of JSON input\"}",
+        "body_sha256": "ef3fd0fd1ec8c194d79a0776984f1ff9f6d9d579385d9b3b74c3b27df1ddb5bf",
+        "body_length": 56,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-number-exponent",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": "{\"a\":1e}"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "101"
+        },
+        "json": {
+          "success": false,
+          "error": "Exponent part is missing a number in JSON at position 7 (line 1 column 8)"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Exponent part is missing a number in JSON at position 7 (line 1 column 8)\"}",
+        "body_sha256": "ba824b17d50f44c0827d9c178085136b7695079da8c1cbc849b1253d67210fcb",
+        "body_length": 101,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-string-control",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": "{\"a\":\"x\ty\"}"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "107"
+        },
+        "json": {
+          "success": false,
+          "error": "Bad control character in string literal in JSON at position 7 (line 1 column 8)"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Bad control character in string literal in JSON at position 7 (line 1 column 8)\"}",
+        "body_sha256": "8de9dea3b978f6296116fc7a66f0b3f652914e07ec2a60a8b94e53e4435eb268",
+        "body_length": 107,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-bad-escape",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": "{\"a\":\"\\q\"}"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "89"
+        },
+        "json": {
+          "success": false,
+          "error": "Bad escaped character in JSON at position 7 (line 1 column 8)"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Bad escaped character in JSON at position 7 (line 1 column 8)\"}",
+        "body_sha256": "1d76d923f5712dc622dfb75b9600b3e9df23e16aa71388acf2c6653bea3412d2",
+        "body_length": 89,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-bad-unicode",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": "{\"a\":\"\\u12\"}"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "88"
+        },
+        "json": {
+          "success": false,
+          "error": "Bad Unicode escape in JSON at position 10 (line 1 column 11)"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Bad Unicode escape in JSON at position 10 (line 1 column 11)\"}",
+        "body_sha256": "8669c8dc16c5562b7d84936328fe077a4ca4a01a8d7581a1f929e0d2d889ad5d",
+        "body_length": 88,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-unterminated-string",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": "{\"a\":\"abc"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "88"
+        },
+        "json": {
+          "success": false,
+          "error": "Unterminated string in JSON at position 9 (line 1 column 10)"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Unterminated string in JSON at position 9 (line 1 column 10)\"}",
+        "body_sha256": "2c5e1b923344cb510df8e03c26342032a3db3e3a2e8ca1c32b90a283b259ee34",
+        "body_length": 88,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-vendor-plus-json",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/vnd.api+json"
+        },
+        "query": {},
+        "body": "{bad"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-patch-plus-json",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json-patch+json"
+        },
+        "query": {},
+        "body": "{bad"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-merge-patch-plus-json",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/merge-patch+json"
+        },
+        "query": {},
+        "body": "{bad"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-utf8-bom",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": null,
+        "body_base64": "77u/e30="
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-utf8-bom-bad",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": null,
+        "body_base64": "77u/e2JhZA=="
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "97"
+        },
+        "json": {
+          "success": false,
+          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Expected property name or '}' in JSON at position 1 (line 1 column 2)\"}",
+        "body_sha256": "7d96ea5af9a45b2061394eecd27a8108faa29b51cf9ee3056ea95612704ef96a",
+        "body_length": 97,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-utf8-bom-charset",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json; charset=utf-8"
+        },
+        "query": {},
+        "body": null,
+        "body_base64": "77u/e30="
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-urlencoded-params-1000",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/x-www-form-urlencoded"
+        },
+        "query": {},
+        "body": "k0=1&k1=1&k2=1&k3=1&k4=1&k5=1&k6=1&k7=1&k8=1&k9=1&k10=1&k11=1&k12=1&k13=1&k14=1&k15=1&k16=1&k17=1&k18=1&k19=1&k20=1&k21=1&k22=1&k23=1&k24=1&k25=1&k26=1&k27=1&k28=1&k29=1&k30=1&k31=1&k32=1&k33=1&k34=1&k35=1&k36=1&k37=1&k38=1&k39=1&k40=1&k41=1&k42=1&k43=1&k44=1&k45=1&k46=1&k47=1&k48=1&k49=1&k50=1&k51=1&k52=1&k53=1&k54=1&k55=1&k56=1&k57=1&k58=1&k59=1&k60=1&k61=1&k62=1&k63=1&k64=1&k65=1&k66=1&k67=1&k68=1&k69=1&k70=1&k71=1&k72=1&k73=1&k74=1&k75=1&k76=1&k77=1&k78=1&k79=1&k80=1&k81=1&k82=1&k83=1&k84=1&k85=1&k86=1&k87=1&k88=1&k89=1&k90=1&k91=1&k92=1&k93=1&k94=1&k95=1&k96=1&k97=1&k98=1&k99=1&k100=1&k101=1&k102=1&k103=1&k104=1&k105=1&k106=1&k107=1&k108=1&k109=1&k110=1&k111=1&k112=1&k113=1&k114=1&k115=1&k116=1&k117=1&k118=1&k119=1&k120=1&k121=1&k122=1&k123=1&k124=1&k125=1&k126=1&k127=1&k128=1&k129=1&k130=1&k131=1&k132=1&k133=1&k134=1&k135=1&k136=1&k137=1&k138=1&k139=1&k140=1&k141=1&k142=1&k143=1&k144=1&k145=1&k146=1&k147=1&k148=1&k149=1&k150=1&k151=1&k152=1&k153=1&k154=1&k155=1&k156=1&k157=1&k158=1&k159=1&k160=1&k161=1&k162=1&k163=1&k164=1&k165=1&k166=1&k167=1&k168=1&k169=1&k170=1&k171=1&k172=1&k173=1&k174=1&k175=1&k176=1&k177=1&k178=1&k179=1&k180=1&k181=1&k182=1&k183=1&k184=1&k185=1&k186=1&k187=1&k188=1&k189=1&k190=1&k191=1&k192=1&k193=1&k194=1&k195=1&k196=1&k197=1&k198=1&k199=1&k200=1&k201=1&k202=1&k203=1&k204=1&k205=1&k206=1&k207=1&k208=1&k209=1&k210=1&k211=1&k212=1&k213=1&k214=1&k215=1&k216=1&k217=1&k218=1&k219=1&k220=1&k221=1&k222=1&k223=1&k224=1&k225=1&k226=1&k227=1&k228=1&k229=1&k230=1&k231=1&k232=1&k233=1&k234=1&k235=1&k236=1&k237=1&k238=1&k239=1&k240=1&k241=1&k242=1&k243=1&k244=1&k245=1&k246=1&k247=1&k248=1&k249=1&k250=1&k251=1&k252=1&k253=1&k254=1&k255=1&k256=1&k257=1&k258=1&k259=1&k260=1&k261=1&k262=1&k263=1&k264=1&k265=1&k266=1&k267=1&k268=1&k269=1&k270=1&k271=1&k272=1&k273=1&k274=1&k275=1&k276=1&k277=1&k278=1&k279=1&k280=1&k281=1&k282=1&k283=1&k284=1&k285=1&k286=1&k287=1&k288=1&k289=1&k290=1&k291=1&k292=1&k293=1&k294=1&k295=1&k296=1&k297=1&k298=1&k299=1&k300=1&k301=1&k302=1&k303=1&k304=1&k305=1&k306=1&k307=1&k308=1&k309=1&k310=1&k311=1&k312=1&k313=1&k314=1&k315=1&k316=1&k317=1&k318=1&k319=1&k320=1&k321=1&k322=1&k323=1&k324=1&k325=1&k326=1&k327=1&k328=1&k329=1&k330=1&k331=1&k332=1&k333=1&k334=1&k335=1&k336=1&k337=1&k338=1&k339=1&k340=1&k341=1&k342=1&k343=1&k344=1&k345=1&k346=1&k347=1&k348=1&k349=1&k350=1&k351=1&k352=1&k353=1&k354=1&k355=1&k356=1&k357=1&k358=1&k359=1&k360=1&k361=1&k362=1&k363=1&k364=1&k365=1&k366=1&k367=1&k368=1&k369=1&k370=1&k371=1&k372=1&k373=1&k374=1&k375=1&k376=1&k377=1&k378=1&k379=1&k380=1&k381=1&k382=1&k383=1&k384=1&k385=1&k386=1&k387=1&k388=1&k389=1&k390=1&k391=1&k392=1&k393=1&k394=1&k395=1&k396=1&k397=1&k398=1&k399=1&k400=1&k401=1&k402=1&k403=1&k404=1&k405=1&k406=1&k407=1&k408=1&k409=1&k410=1&k411=1&k412=1&k413=1&k414=1&k415=1&k416=1&k417=1&k418=1&k419=1&k420=1&k421=1&k422=1&k423=1&k424=1&k425=1&k426=1&k427=1&k428=1&k429=1&k430=1&k431=1&k432=1&k433=1&k434=1&k435=1&k436=1&k437=1&k438=1&k439=1&k440=1&k441=1&k442=1&k443=1&k444=1&k445=1&k446=1&k447=1&k448=1&k449=1&k450=1&k451=1&k452=1&k453=1&k454=1&k455=1&k456=1&k457=1&k458=1&k459=1&k460=1&k461=1&k462=1&k463=1&k464=1&k465=1&k466=1&k467=1&k468=1&k469=1&k470=1&k471=1&k472=1&k473=1&k474=1&k475=1&k476=1&k477=1&k478=1&k479=1&k480=1&k481=1&k482=1&k483=1&k484=1&k485=1&k486=1&k487=1&k488=1&k489=1&k490=1&k491=1&k492=1&k493=1&k494=1&k495=1&k496=1&k497=1&k498=1&k499=1&k500=1&k501=1&k502=1&k503=1&k504=1&k505=1&k506=1&k507=1&k508=1&k509=1&k510=1&k511=1&k512=1&k513=1&k514=1&k515=1&k516=1&k517=1&k518=1&k519=1&k520=1&k521=1&k522=1&k523=1&k524=1&k525=1&k526=1&k527=1&k528=1&k529=1&k530=1&k531=1&k532=1&k533=1&k534=1&k535=1&k536=1&k537=1&k538=1&k539=1&k540=1&k541=1&k542=1&k543=1&k544=1&k545=1&k546=1&k547=1&k548=1&k549=1&k550=1&k551=1&k552=1&k553=1&k554=1&k555=1&k556=1&k557=1&k558=1&k559=1&k560=1&k561=1&k562=1&k563=1&k564=1&k565=1&k566=1&k567=1&k568=1&k569=1&k570=1&k571=1&k572=1&k573=1&k574=1&k575=1&k576=1&k577=1&k578=1&k579=1&k580=1&k581=1&k582=1&k583=1&k584=1&k585=1&k586=1&k587=1&k588=1&k589=1&k590=1&k591=1&k592=1&k593=1&k594=1&k595=1&k596=1&k597=1&k598=1&k599=1&k600=1&k601=1&k602=1&k603=1&k604=1&k605=1&k606=1&k607=1&k608=1&k609=1&k610=1&k611=1&k612=1&k613=1&k614=1&k615=1&k616=1&k617=1&k618=1&k619=1&k620=1&k621=1&k622=1&k623=1&k624=1&k625=1&k626=1&k627=1&k628=1&k629=1&k630=1&k631=1&k632=1&k633=1&k634=1&k635=1&k636=1&k637=1&k638=1&k639=1&k640=1&k641=1&k642=1&k643=1&k644=1&k645=1&k646=1&k647=1&k648=1&k649=1&k650=1&k651=1&k652=1&k653=1&k654=1&k655=1&k656=1&k657=1&k658=1&k659=1&k660=1&k661=1&k662=1&k663=1&k664=1&k665=1&k666=1&k667=1&k668=1&k669=1&k670=1&k671=1&k672=1&k673=1&k674=1&k675=1&k676=1&k677=1&k678=1&k679=1&k680=1&k681=1&k682=1&k683=1&k684=1&k685=1&k686=1&k687=1&k688=1&k689=1&k690=1&k691=1&k692=1&k693=1&k694=1&k695=1&k696=1&k697=1&k698=1&k699=1&k700=1&k701=1&k702=1&k703=1&k704=1&k705=1&k706=1&k707=1&k708=1&k709=1&k710=1&k711=1&k712=1&k713=1&k714=1&k715=1&k716=1&k717=1&k718=1&k719=1&k720=1&k721=1&k722=1&k723=1&k724=1&k725=1&k726=1&k727=1&k728=1&k729=1&k730=1&k731=1&k732=1&k733=1&k734=1&k735=1&k736=1&k737=1&k738=1&k739=1&k740=1&k741=1&k742=1&k743=1&k744=1&k745=1&k746=1&k747=1&k748=1&k749=1&k750=1&k751=1&k752=1&k753=1&k754=1&k755=1&k756=1&k757=1&k758=1&k759=1&k760=1&k761=1&k762=1&k763=1&k764=1&k765=1&k766=1&k767=1&k768=1&k769=1&k770=1&k771=1&k772=1&k773=1&k774=1&k775=1&k776=1&k777=1&k778=1&k779=1&k780=1&k781=1&k782=1&k783=1&k784=1&k785=1&k786=1&k787=1&k788=1&k789=1&k790=1&k791=1&k792=1&k793=1&k794=1&k795=1&k796=1&k797=1&k798=1&k799=1&k800=1&k801=1&k802=1&k803=1&k804=1&k805=1&k806=1&k807=1&k808=1&k809=1&k810=1&k811=1&k812=1&k813=1&k814=1&k815=1&k816=1&k817=1&k818=1&k819=1&k820=1&k821=1&k822=1&k823=1&k824=1&k825=1&k826=1&k827=1&k828=1&k829=1&k830=1&k831=1&k832=1&k833=1&k834=1&k835=1&k836=1&k837=1&k838=1&k839=1&k840=1&k841=1&k842=1&k843=1&k844=1&k845=1&k846=1&k847=1&k848=1&k849=1&k850=1&k851=1&k852=1&k853=1&k854=1&k855=1&k856=1&k857=1&k858=1&k859=1&k860=1&k861=1&k862=1&k863=1&k864=1&k865=1&k866=1&k867=1&k868=1&k869=1&k870=1&k871=1&k872=1&k873=1&k874=1&k875=1&k876=1&k877=1&k878=1&k879=1&k880=1&k881=1&k882=1&k883=1&k884=1&k885=1&k886=1&k887=1&k888=1&k889=1&k890=1&k891=1&k892=1&k893=1&k894=1&k895=1&k896=1&k897=1&k898=1&k899=1&k900=1&k901=1&k902=1&k903=1&k904=1&k905=1&k906=1&k907=1&k908=1&k909=1&k910=1&k911=1&k912=1&k913=1&k914=1&k915=1&k916=1&k917=1&k918=1&k919=1&k920=1&k921=1&k922=1&k923=1&k924=1&k925=1&k926=1&k927=1&k928=1&k929=1&k930=1&k931=1&k932=1&k933=1&k934=1&k935=1&k936=1&k937=1&k938=1&k939=1&k940=1&k941=1&k942=1&k943=1&k944=1&k945=1&k946=1&k947=1&k948=1&k949=1&k950=1&k951=1&k952=1&k953=1&k954=1&k955=1&k956=1&k957=1&k958=1&k959=1&k960=1&k961=1&k962=1&k963=1&k964=1&k965=1&k966=1&k967=1&k968=1&k969=1&k970=1&k971=1&k972=1&k973=1&k974=1&k975=1&k976=1&k977=1&k978=1&k979=1&k980=1&k981=1&k982=1&k983=1&k984=1&k985=1&k986=1&k987=1&k988=1&k989=1&k990=1&k991=1&k992=1&k993=1&k994=1&k995=1&k996=1&k997=1&k998=1&k999=1"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-urlencoded-params-1001",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/x-www-form-urlencoded"
+        },
+        "query": {},
+        "body": "k0=1&k1=1&k2=1&k3=1&k4=1&k5=1&k6=1&k7=1&k8=1&k9=1&k10=1&k11=1&k12=1&k13=1&k14=1&k15=1&k16=1&k17=1&k18=1&k19=1&k20=1&k21=1&k22=1&k23=1&k24=1&k25=1&k26=1&k27=1&k28=1&k29=1&k30=1&k31=1&k32=1&k33=1&k34=1&k35=1&k36=1&k37=1&k38=1&k39=1&k40=1&k41=1&k42=1&k43=1&k44=1&k45=1&k46=1&k47=1&k48=1&k49=1&k50=1&k51=1&k52=1&k53=1&k54=1&k55=1&k56=1&k57=1&k58=1&k59=1&k60=1&k61=1&k62=1&k63=1&k64=1&k65=1&k66=1&k67=1&k68=1&k69=1&k70=1&k71=1&k72=1&k73=1&k74=1&k75=1&k76=1&k77=1&k78=1&k79=1&k80=1&k81=1&k82=1&k83=1&k84=1&k85=1&k86=1&k87=1&k88=1&k89=1&k90=1&k91=1&k92=1&k93=1&k94=1&k95=1&k96=1&k97=1&k98=1&k99=1&k100=1&k101=1&k102=1&k103=1&k104=1&k105=1&k106=1&k107=1&k108=1&k109=1&k110=1&k111=1&k112=1&k113=1&k114=1&k115=1&k116=1&k117=1&k118=1&k119=1&k120=1&k121=1&k122=1&k123=1&k124=1&k125=1&k126=1&k127=1&k128=1&k129=1&k130=1&k131=1&k132=1&k133=1&k134=1&k135=1&k136=1&k137=1&k138=1&k139=1&k140=1&k141=1&k142=1&k143=1&k144=1&k145=1&k146=1&k147=1&k148=1&k149=1&k150=1&k151=1&k152=1&k153=1&k154=1&k155=1&k156=1&k157=1&k158=1&k159=1&k160=1&k161=1&k162=1&k163=1&k164=1&k165=1&k166=1&k167=1&k168=1&k169=1&k170=1&k171=1&k172=1&k173=1&k174=1&k175=1&k176=1&k177=1&k178=1&k179=1&k180=1&k181=1&k182=1&k183=1&k184=1&k185=1&k186=1&k187=1&k188=1&k189=1&k190=1&k191=1&k192=1&k193=1&k194=1&k195=1&k196=1&k197=1&k198=1&k199=1&k200=1&k201=1&k202=1&k203=1&k204=1&k205=1&k206=1&k207=1&k208=1&k209=1&k210=1&k211=1&k212=1&k213=1&k214=1&k215=1&k216=1&k217=1&k218=1&k219=1&k220=1&k221=1&k222=1&k223=1&k224=1&k225=1&k226=1&k227=1&k228=1&k229=1&k230=1&k231=1&k232=1&k233=1&k234=1&k235=1&k236=1&k237=1&k238=1&k239=1&k240=1&k241=1&k242=1&k243=1&k244=1&k245=1&k246=1&k247=1&k248=1&k249=1&k250=1&k251=1&k252=1&k253=1&k254=1&k255=1&k256=1&k257=1&k258=1&k259=1&k260=1&k261=1&k262=1&k263=1&k264=1&k265=1&k266=1&k267=1&k268=1&k269=1&k270=1&k271=1&k272=1&k273=1&k274=1&k275=1&k276=1&k277=1&k278=1&k279=1&k280=1&k281=1&k282=1&k283=1&k284=1&k285=1&k286=1&k287=1&k288=1&k289=1&k290=1&k291=1&k292=1&k293=1&k294=1&k295=1&k296=1&k297=1&k298=1&k299=1&k300=1&k301=1&k302=1&k303=1&k304=1&k305=1&k306=1&k307=1&k308=1&k309=1&k310=1&k311=1&k312=1&k313=1&k314=1&k315=1&k316=1&k317=1&k318=1&k319=1&k320=1&k321=1&k322=1&k323=1&k324=1&k325=1&k326=1&k327=1&k328=1&k329=1&k330=1&k331=1&k332=1&k333=1&k334=1&k335=1&k336=1&k337=1&k338=1&k339=1&k340=1&k341=1&k342=1&k343=1&k344=1&k345=1&k346=1&k347=1&k348=1&k349=1&k350=1&k351=1&k352=1&k353=1&k354=1&k355=1&k356=1&k357=1&k358=1&k359=1&k360=1&k361=1&k362=1&k363=1&k364=1&k365=1&k366=1&k367=1&k368=1&k369=1&k370=1&k371=1&k372=1&k373=1&k374=1&k375=1&k376=1&k377=1&k378=1&k379=1&k380=1&k381=1&k382=1&k383=1&k384=1&k385=1&k386=1&k387=1&k388=1&k389=1&k390=1&k391=1&k392=1&k393=1&k394=1&k395=1&k396=1&k397=1&k398=1&k399=1&k400=1&k401=1&k402=1&k403=1&k404=1&k405=1&k406=1&k407=1&k408=1&k409=1&k410=1&k411=1&k412=1&k413=1&k414=1&k415=1&k416=1&k417=1&k418=1&k419=1&k420=1&k421=1&k422=1&k423=1&k424=1&k425=1&k426=1&k427=1&k428=1&k429=1&k430=1&k431=1&k432=1&k433=1&k434=1&k435=1&k436=1&k437=1&k438=1&k439=1&k440=1&k441=1&k442=1&k443=1&k444=1&k445=1&k446=1&k447=1&k448=1&k449=1&k450=1&k451=1&k452=1&k453=1&k454=1&k455=1&k456=1&k457=1&k458=1&k459=1&k460=1&k461=1&k462=1&k463=1&k464=1&k465=1&k466=1&k467=1&k468=1&k469=1&k470=1&k471=1&k472=1&k473=1&k474=1&k475=1&k476=1&k477=1&k478=1&k479=1&k480=1&k481=1&k482=1&k483=1&k484=1&k485=1&k486=1&k487=1&k488=1&k489=1&k490=1&k491=1&k492=1&k493=1&k494=1&k495=1&k496=1&k497=1&k498=1&k499=1&k500=1&k501=1&k502=1&k503=1&k504=1&k505=1&k506=1&k507=1&k508=1&k509=1&k510=1&k511=1&k512=1&k513=1&k514=1&k515=1&k516=1&k517=1&k518=1&k519=1&k520=1&k521=1&k522=1&k523=1&k524=1&k525=1&k526=1&k527=1&k528=1&k529=1&k530=1&k531=1&k532=1&k533=1&k534=1&k535=1&k536=1&k537=1&k538=1&k539=1&k540=1&k541=1&k542=1&k543=1&k544=1&k545=1&k546=1&k547=1&k548=1&k549=1&k550=1&k551=1&k552=1&k553=1&k554=1&k555=1&k556=1&k557=1&k558=1&k559=1&k560=1&k561=1&k562=1&k563=1&k564=1&k565=1&k566=1&k567=1&k568=1&k569=1&k570=1&k571=1&k572=1&k573=1&k574=1&k575=1&k576=1&k577=1&k578=1&k579=1&k580=1&k581=1&k582=1&k583=1&k584=1&k585=1&k586=1&k587=1&k588=1&k589=1&k590=1&k591=1&k592=1&k593=1&k594=1&k595=1&k596=1&k597=1&k598=1&k599=1&k600=1&k601=1&k602=1&k603=1&k604=1&k605=1&k606=1&k607=1&k608=1&k609=1&k610=1&k611=1&k612=1&k613=1&k614=1&k615=1&k616=1&k617=1&k618=1&k619=1&k620=1&k621=1&k622=1&k623=1&k624=1&k625=1&k626=1&k627=1&k628=1&k629=1&k630=1&k631=1&k632=1&k633=1&k634=1&k635=1&k636=1&k637=1&k638=1&k639=1&k640=1&k641=1&k642=1&k643=1&k644=1&k645=1&k646=1&k647=1&k648=1&k649=1&k650=1&k651=1&k652=1&k653=1&k654=1&k655=1&k656=1&k657=1&k658=1&k659=1&k660=1&k661=1&k662=1&k663=1&k664=1&k665=1&k666=1&k667=1&k668=1&k669=1&k670=1&k671=1&k672=1&k673=1&k674=1&k675=1&k676=1&k677=1&k678=1&k679=1&k680=1&k681=1&k682=1&k683=1&k684=1&k685=1&k686=1&k687=1&k688=1&k689=1&k690=1&k691=1&k692=1&k693=1&k694=1&k695=1&k696=1&k697=1&k698=1&k699=1&k700=1&k701=1&k702=1&k703=1&k704=1&k705=1&k706=1&k707=1&k708=1&k709=1&k710=1&k711=1&k712=1&k713=1&k714=1&k715=1&k716=1&k717=1&k718=1&k719=1&k720=1&k721=1&k722=1&k723=1&k724=1&k725=1&k726=1&k727=1&k728=1&k729=1&k730=1&k731=1&k732=1&k733=1&k734=1&k735=1&k736=1&k737=1&k738=1&k739=1&k740=1&k741=1&k742=1&k743=1&k744=1&k745=1&k746=1&k747=1&k748=1&k749=1&k750=1&k751=1&k752=1&k753=1&k754=1&k755=1&k756=1&k757=1&k758=1&k759=1&k760=1&k761=1&k762=1&k763=1&k764=1&k765=1&k766=1&k767=1&k768=1&k769=1&k770=1&k771=1&k772=1&k773=1&k774=1&k775=1&k776=1&k777=1&k778=1&k779=1&k780=1&k781=1&k782=1&k783=1&k784=1&k785=1&k786=1&k787=1&k788=1&k789=1&k790=1&k791=1&k792=1&k793=1&k794=1&k795=1&k796=1&k797=1&k798=1&k799=1&k800=1&k801=1&k802=1&k803=1&k804=1&k805=1&k806=1&k807=1&k808=1&k809=1&k810=1&k811=1&k812=1&k813=1&k814=1&k815=1&k816=1&k817=1&k818=1&k819=1&k820=1&k821=1&k822=1&k823=1&k824=1&k825=1&k826=1&k827=1&k828=1&k829=1&k830=1&k831=1&k832=1&k833=1&k834=1&k835=1&k836=1&k837=1&k838=1&k839=1&k840=1&k841=1&k842=1&k843=1&k844=1&k845=1&k846=1&k847=1&k848=1&k849=1&k850=1&k851=1&k852=1&k853=1&k854=1&k855=1&k856=1&k857=1&k858=1&k859=1&k860=1&k861=1&k862=1&k863=1&k864=1&k865=1&k866=1&k867=1&k868=1&k869=1&k870=1&k871=1&k872=1&k873=1&k874=1&k875=1&k876=1&k877=1&k878=1&k879=1&k880=1&k881=1&k882=1&k883=1&k884=1&k885=1&k886=1&k887=1&k888=1&k889=1&k890=1&k891=1&k892=1&k893=1&k894=1&k895=1&k896=1&k897=1&k898=1&k899=1&k900=1&k901=1&k902=1&k903=1&k904=1&k905=1&k906=1&k907=1&k908=1&k909=1&k910=1&k911=1&k912=1&k913=1&k914=1&k915=1&k916=1&k917=1&k918=1&k919=1&k920=1&k921=1&k922=1&k923=1&k924=1&k925=1&k926=1&k927=1&k928=1&k929=1&k930=1&k931=1&k932=1&k933=1&k934=1&k935=1&k936=1&k937=1&k938=1&k939=1&k940=1&k941=1&k942=1&k943=1&k944=1&k945=1&k946=1&k947=1&k948=1&k949=1&k950=1&k951=1&k952=1&k953=1&k954=1&k955=1&k956=1&k957=1&k958=1&k959=1&k960=1&k961=1&k962=1&k963=1&k964=1&k965=1&k966=1&k967=1&k968=1&k969=1&k970=1&k971=1&k972=1&k973=1&k974=1&k975=1&k976=1&k977=1&k978=1&k979=1&k980=1&k981=1&k982=1&k983=1&k984=1&k985=1&k986=1&k987=1&k988=1&k989=1&k990=1&k991=1&k992=1&k993=1&k994=1&k995=1&k996=1&k997=1&k998=1&k999=1&k1000=1"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "47"
+        },
+        "json": {
+          "success": false,
+          "error": "too many parameters"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"too many parameters\"}",
+        "body_sha256": "600f74814e8c0220ff405665fe99a2ec7d44f101760d2edb1f8c785728ae507b",
+        "body_length": 47,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-urlencoded-params-1000-trailing-amp",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/x-www-form-urlencoded"
+        },
+        "query": {},
+        "body": "k0=1&k1=1&k2=1&k3=1&k4=1&k5=1&k6=1&k7=1&k8=1&k9=1&k10=1&k11=1&k12=1&k13=1&k14=1&k15=1&k16=1&k17=1&k18=1&k19=1&k20=1&k21=1&k22=1&k23=1&k24=1&k25=1&k26=1&k27=1&k28=1&k29=1&k30=1&k31=1&k32=1&k33=1&k34=1&k35=1&k36=1&k37=1&k38=1&k39=1&k40=1&k41=1&k42=1&k43=1&k44=1&k45=1&k46=1&k47=1&k48=1&k49=1&k50=1&k51=1&k52=1&k53=1&k54=1&k55=1&k56=1&k57=1&k58=1&k59=1&k60=1&k61=1&k62=1&k63=1&k64=1&k65=1&k66=1&k67=1&k68=1&k69=1&k70=1&k71=1&k72=1&k73=1&k74=1&k75=1&k76=1&k77=1&k78=1&k79=1&k80=1&k81=1&k82=1&k83=1&k84=1&k85=1&k86=1&k87=1&k88=1&k89=1&k90=1&k91=1&k92=1&k93=1&k94=1&k95=1&k96=1&k97=1&k98=1&k99=1&k100=1&k101=1&k102=1&k103=1&k104=1&k105=1&k106=1&k107=1&k108=1&k109=1&k110=1&k111=1&k112=1&k113=1&k114=1&k115=1&k116=1&k117=1&k118=1&k119=1&k120=1&k121=1&k122=1&k123=1&k124=1&k125=1&k126=1&k127=1&k128=1&k129=1&k130=1&k131=1&k132=1&k133=1&k134=1&k135=1&k136=1&k137=1&k138=1&k139=1&k140=1&k141=1&k142=1&k143=1&k144=1&k145=1&k146=1&k147=1&k148=1&k149=1&k150=1&k151=1&k152=1&k153=1&k154=1&k155=1&k156=1&k157=1&k158=1&k159=1&k160=1&k161=1&k162=1&k163=1&k164=1&k165=1&k166=1&k167=1&k168=1&k169=1&k170=1&k171=1&k172=1&k173=1&k174=1&k175=1&k176=1&k177=1&k178=1&k179=1&k180=1&k181=1&k182=1&k183=1&k184=1&k185=1&k186=1&k187=1&k188=1&k189=1&k190=1&k191=1&k192=1&k193=1&k194=1&k195=1&k196=1&k197=1&k198=1&k199=1&k200=1&k201=1&k202=1&k203=1&k204=1&k205=1&k206=1&k207=1&k208=1&k209=1&k210=1&k211=1&k212=1&k213=1&k214=1&k215=1&k216=1&k217=1&k218=1&k219=1&k220=1&k221=1&k222=1&k223=1&k224=1&k225=1&k226=1&k227=1&k228=1&k229=1&k230=1&k231=1&k232=1&k233=1&k234=1&k235=1&k236=1&k237=1&k238=1&k239=1&k240=1&k241=1&k242=1&k243=1&k244=1&k245=1&k246=1&k247=1&k248=1&k249=1&k250=1&k251=1&k252=1&k253=1&k254=1&k255=1&k256=1&k257=1&k258=1&k259=1&k260=1&k261=1&k262=1&k263=1&k264=1&k265=1&k266=1&k267=1&k268=1&k269=1&k270=1&k271=1&k272=1&k273=1&k274=1&k275=1&k276=1&k277=1&k278=1&k279=1&k280=1&k281=1&k282=1&k283=1&k284=1&k285=1&k286=1&k287=1&k288=1&k289=1&k290=1&k291=1&k292=1&k293=1&k294=1&k295=1&k296=1&k297=1&k298=1&k299=1&k300=1&k301=1&k302=1&k303=1&k304=1&k305=1&k306=1&k307=1&k308=1&k309=1&k310=1&k311=1&k312=1&k313=1&k314=1&k315=1&k316=1&k317=1&k318=1&k319=1&k320=1&k321=1&k322=1&k323=1&k324=1&k325=1&k326=1&k327=1&k328=1&k329=1&k330=1&k331=1&k332=1&k333=1&k334=1&k335=1&k336=1&k337=1&k338=1&k339=1&k340=1&k341=1&k342=1&k343=1&k344=1&k345=1&k346=1&k347=1&k348=1&k349=1&k350=1&k351=1&k352=1&k353=1&k354=1&k355=1&k356=1&k357=1&k358=1&k359=1&k360=1&k361=1&k362=1&k363=1&k364=1&k365=1&k366=1&k367=1&k368=1&k369=1&k370=1&k371=1&k372=1&k373=1&k374=1&k375=1&k376=1&k377=1&k378=1&k379=1&k380=1&k381=1&k382=1&k383=1&k384=1&k385=1&k386=1&k387=1&k388=1&k389=1&k390=1&k391=1&k392=1&k393=1&k394=1&k395=1&k396=1&k397=1&k398=1&k399=1&k400=1&k401=1&k402=1&k403=1&k404=1&k405=1&k406=1&k407=1&k408=1&k409=1&k410=1&k411=1&k412=1&k413=1&k414=1&k415=1&k416=1&k417=1&k418=1&k419=1&k420=1&k421=1&k422=1&k423=1&k424=1&k425=1&k426=1&k427=1&k428=1&k429=1&k430=1&k431=1&k432=1&k433=1&k434=1&k435=1&k436=1&k437=1&k438=1&k439=1&k440=1&k441=1&k442=1&k443=1&k444=1&k445=1&k446=1&k447=1&k448=1&k449=1&k450=1&k451=1&k452=1&k453=1&k454=1&k455=1&k456=1&k457=1&k458=1&k459=1&k460=1&k461=1&k462=1&k463=1&k464=1&k465=1&k466=1&k467=1&k468=1&k469=1&k470=1&k471=1&k472=1&k473=1&k474=1&k475=1&k476=1&k477=1&k478=1&k479=1&k480=1&k481=1&k482=1&k483=1&k484=1&k485=1&k486=1&k487=1&k488=1&k489=1&k490=1&k491=1&k492=1&k493=1&k494=1&k495=1&k496=1&k497=1&k498=1&k499=1&k500=1&k501=1&k502=1&k503=1&k504=1&k505=1&k506=1&k507=1&k508=1&k509=1&k510=1&k511=1&k512=1&k513=1&k514=1&k515=1&k516=1&k517=1&k518=1&k519=1&k520=1&k521=1&k522=1&k523=1&k524=1&k525=1&k526=1&k527=1&k528=1&k529=1&k530=1&k531=1&k532=1&k533=1&k534=1&k535=1&k536=1&k537=1&k538=1&k539=1&k540=1&k541=1&k542=1&k543=1&k544=1&k545=1&k546=1&k547=1&k548=1&k549=1&k550=1&k551=1&k552=1&k553=1&k554=1&k555=1&k556=1&k557=1&k558=1&k559=1&k560=1&k561=1&k562=1&k563=1&k564=1&k565=1&k566=1&k567=1&k568=1&k569=1&k570=1&k571=1&k572=1&k573=1&k574=1&k575=1&k576=1&k577=1&k578=1&k579=1&k580=1&k581=1&k582=1&k583=1&k584=1&k585=1&k586=1&k587=1&k588=1&k589=1&k590=1&k591=1&k592=1&k593=1&k594=1&k595=1&k596=1&k597=1&k598=1&k599=1&k600=1&k601=1&k602=1&k603=1&k604=1&k605=1&k606=1&k607=1&k608=1&k609=1&k610=1&k611=1&k612=1&k613=1&k614=1&k615=1&k616=1&k617=1&k618=1&k619=1&k620=1&k621=1&k622=1&k623=1&k624=1&k625=1&k626=1&k627=1&k628=1&k629=1&k630=1&k631=1&k632=1&k633=1&k634=1&k635=1&k636=1&k637=1&k638=1&k639=1&k640=1&k641=1&k642=1&k643=1&k644=1&k645=1&k646=1&k647=1&k648=1&k649=1&k650=1&k651=1&k652=1&k653=1&k654=1&k655=1&k656=1&k657=1&k658=1&k659=1&k660=1&k661=1&k662=1&k663=1&k664=1&k665=1&k666=1&k667=1&k668=1&k669=1&k670=1&k671=1&k672=1&k673=1&k674=1&k675=1&k676=1&k677=1&k678=1&k679=1&k680=1&k681=1&k682=1&k683=1&k684=1&k685=1&k686=1&k687=1&k688=1&k689=1&k690=1&k691=1&k692=1&k693=1&k694=1&k695=1&k696=1&k697=1&k698=1&k699=1&k700=1&k701=1&k702=1&k703=1&k704=1&k705=1&k706=1&k707=1&k708=1&k709=1&k710=1&k711=1&k712=1&k713=1&k714=1&k715=1&k716=1&k717=1&k718=1&k719=1&k720=1&k721=1&k722=1&k723=1&k724=1&k725=1&k726=1&k727=1&k728=1&k729=1&k730=1&k731=1&k732=1&k733=1&k734=1&k735=1&k736=1&k737=1&k738=1&k739=1&k740=1&k741=1&k742=1&k743=1&k744=1&k745=1&k746=1&k747=1&k748=1&k749=1&k750=1&k751=1&k752=1&k753=1&k754=1&k755=1&k756=1&k757=1&k758=1&k759=1&k760=1&k761=1&k762=1&k763=1&k764=1&k765=1&k766=1&k767=1&k768=1&k769=1&k770=1&k771=1&k772=1&k773=1&k774=1&k775=1&k776=1&k777=1&k778=1&k779=1&k780=1&k781=1&k782=1&k783=1&k784=1&k785=1&k786=1&k787=1&k788=1&k789=1&k790=1&k791=1&k792=1&k793=1&k794=1&k795=1&k796=1&k797=1&k798=1&k799=1&k800=1&k801=1&k802=1&k803=1&k804=1&k805=1&k806=1&k807=1&k808=1&k809=1&k810=1&k811=1&k812=1&k813=1&k814=1&k815=1&k816=1&k817=1&k818=1&k819=1&k820=1&k821=1&k822=1&k823=1&k824=1&k825=1&k826=1&k827=1&k828=1&k829=1&k830=1&k831=1&k832=1&k833=1&k834=1&k835=1&k836=1&k837=1&k838=1&k839=1&k840=1&k841=1&k842=1&k843=1&k844=1&k845=1&k846=1&k847=1&k848=1&k849=1&k850=1&k851=1&k852=1&k853=1&k854=1&k855=1&k856=1&k857=1&k858=1&k859=1&k860=1&k861=1&k862=1&k863=1&k864=1&k865=1&k866=1&k867=1&k868=1&k869=1&k870=1&k871=1&k872=1&k873=1&k874=1&k875=1&k876=1&k877=1&k878=1&k879=1&k880=1&k881=1&k882=1&k883=1&k884=1&k885=1&k886=1&k887=1&k888=1&k889=1&k890=1&k891=1&k892=1&k893=1&k894=1&k895=1&k896=1&k897=1&k898=1&k899=1&k900=1&k901=1&k902=1&k903=1&k904=1&k905=1&k906=1&k907=1&k908=1&k909=1&k910=1&k911=1&k912=1&k913=1&k914=1&k915=1&k916=1&k917=1&k918=1&k919=1&k920=1&k921=1&k922=1&k923=1&k924=1&k925=1&k926=1&k927=1&k928=1&k929=1&k930=1&k931=1&k932=1&k933=1&k934=1&k935=1&k936=1&k937=1&k938=1&k939=1&k940=1&k941=1&k942=1&k943=1&k944=1&k945=1&k946=1&k947=1&k948=1&k949=1&k950=1&k951=1&k952=1&k953=1&k954=1&k955=1&k956=1&k957=1&k958=1&k959=1&k960=1&k961=1&k962=1&k963=1&k964=1&k965=1&k966=1&k967=1&k968=1&k969=1&k970=1&k971=1&k972=1&k973=1&k974=1&k975=1&k976=1&k977=1&k978=1&k979=1&k980=1&k981=1&k982=1&k983=1&k984=1&k985=1&k986=1&k987=1&k988=1&k989=1&k990=1&k991=1&k992=1&k993=1&k994=1&k995=1&k996=1&k997=1&k998=1&k999=1&"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "47"
+        },
+        "json": {
+          "success": false,
+          "error": "too many parameters"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"too many parameters\"}",
+        "body_sha256": "600f74814e8c0220ff405665fe99a2ec7d44f101760d2edb1f8c785728ae507b",
+        "body_length": 47,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-urlencoded-latin1",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/x-www-form-urlencoded; charset=iso-8859-1"
+        },
+        "query": {},
+        "body": null,
+        "body_base64": "YT3p"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-urlencoded-utf16-charset",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/x-www-form-urlencoded; charset=utf-16le"
+        },
+        "query": {},
+        "body": null,
+        "body_base64": "YQA9ADEA"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "60"
+        },
+        "json": {
+          "success": false,
+          "error": "unsupported charset \"UTF-16LE\""
+        },
+        "raw_body": "{\"success\":false,\"error\":\"unsupported charset \\\"UTF-16LE\\\"\"}",
+        "body_sha256": "17a25564c8726d1d500de2ce6f6217a982ee92be4ce70b741c239da36407d09f",
+        "body_length": 60,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-gzip",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-encoding": "gzip",
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": null,
+        "body_base64": "H4sIAAAAAAAAE6tWSlSyMqwFAK+sG1YHAAAA"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-deflate",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-encoding": "deflate",
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": null,
+        "body_base64": "eJyrVkpUsjKsBQAIKgIJ"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-deflate-raw",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-encoding": "deflate",
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": null,
+        "body_base64": "q1ZKVLIyrAUA"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "50"
+        },
+        "json": {
+          "success": false,
+          "error": "incorrect header check"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"incorrect header check\"}",
+        "body_sha256": "0cac2155185537ebc21806eefde1f017b12317ce716478d9f9582677412aa46d",
+        "body_length": 50,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-gzip-bad",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-encoding": "gzip",
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": "notgzip"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "50"
+        },
+        "json": {
+          "success": false,
+          "error": "incorrect header check"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"incorrect header check\"}",
+        "body_sha256": "0cac2155185537ebc21806eefde1f017b12317ce716478d9f9582677412aa46d",
+        "body_length": 50,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-encoding-unknown",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-encoding": "compress",
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": "{\"a\":1}"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "69"
+        },
+        "json": {
+          "success": false,
+          "error": "unsupported content encoding \"compress\""
+        },
+        "raw_body": "{\"success\":false,\"error\":\"unsupported content encoding \\\"compress\\\"\"}",
+        "body_sha256": "c2aadf2cfc847888b70a11d26da1bfa70a39534b056d41fad5b3bb035f9f85bc",
+        "body_length": 69,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-encoding-identity",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-encoding": "identity",
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": "{\"a\":1}"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-encoding-upper",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-encoding": "GZIP",
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": null,
+        "body_base64": "H4sIAAAAAAAAE6tWSlSyMqwFAK+sG1YHAAAA"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-gzip-dynamic",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-encoding": "gzip",
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": null,
+        "body_base64": "H4sIAAAAAAAAE63ZPW7UYBhG0b24TuHrn892toIoAgQYJKrQRdk7EitAOu5cvdXVjP2c9+nx5/X32/T86X16TM/z0/Q2PU8vX75+e/3+4+fj1/8+TR9P/w6kBxY9sOqBTQ/semDogUMPnHrg4pA8RW4xjjGuMc4x7jEOMi4yTjJucuEmF/995CYXbnLhJhducuEmF25y4SYXbnLlJlducvU/bW5y5SZXbnLlJlducuUmV25y4yY3bnLjJjd/k+QmN25y4yY3bnLjJjducucmd25y5yZ3bnL3zxtucucmd25y5yZ3bnJwk4ObHNzk4CYHNzn8m5ubHNzk4CYHN3lwkwc3eXCTBzd5cJMHN3n4EMRNHtzkwU2e3OTJTZ7c5MlNntzkyU2e3OTp6yQ3eXKTFzd5cZMXN3lxkxc3eXGTFzd5cZOXT+Y3bOY+ms++ms8+m8++m88+nM++nM8+nc++nc8+ns9e5x2k43XegDo3qM4NrHOD69wAOzfIzg2047aT406uOznv5L6TA08uPDnx5MaTI0+uPDnz5M6TQ08uPTn15NaTY0+uPTn35N6Tg08uPjn55OaTo0+uPjn75O6Tw08uPzn95PaT40+uPzn/5P6TA1AuQDkB5QaUI1CuQDkD5Q6UQ1AuQTkF5RaUY1CuQTkH5R6Ug1AuQjkJ5SaUo1CuQjkL5S6Uw1AuQzkN5TaU41CuQzkP5T6UA1EuRDkR5UaUI1GuRDkT5U6UQ1EuRTkVJVb0+eMvfOyGUvUzAAA="
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-gzip-stored",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-encoding": "gzip",
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": null,
+        "body_base64": "H4sIAAAAAAAEEwEHAPj/eyJhIjoxfa+sG1YHAAAA"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-deflate-stored",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-encoding": "deflate",
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": null,
+        "body_base64": "eAEBBwD4/3siYSI6MX0IKgIJ"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-gzip-multi-member",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-encoding": "gzip",
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": null,
+        "body_base64": "H4sIAAAAAAAAE6tWSlSyAgDzf7BqBQAAAB+LCAAAAAAAABMzrAUAzBgwqQIAAAA="
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-gzip-truncated",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-encoding": "gzip",
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": null,
+        "body_base64": "H4sIAAAAAAAAE6tWSlSyMqwFAK+sG1YHAAA="
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "50"
+        },
+        "json": {
+          "success": false,
+          "error": "unexpected end of file"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"unexpected end of file\"}",
+        "body_sha256": "888890724c5dc7d73620fbf8834f30f0062bc4617047a5054847fae16eaf2356",
+        "body_length": 50,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-gzip-crc-bad",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-encoding": "gzip",
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": null,
+        "body_base64": "H4sIAAAAAAAAE6tWSlSyMqwFAK+sG1cHAAAA"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "48"
+        },
+        "json": {
+          "success": false,
+          "error": "incorrect data check"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"incorrect data check\"}",
+        "body_sha256": "b225794bb3b7590b09dc3d12919c1be89bc89be23a6bd0e7cee73fc4009135ff",
+        "body_length": 48,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-gzip-isize-bad",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-encoding": "gzip",
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": null,
+        "body_base64": "H4sIAAAAAAAAE6tWSlSyMqwFAK+sG1YHAAAB"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "50"
+        },
+        "json": {
+          "success": false,
+          "error": "incorrect length check"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"incorrect length check\"}",
+        "body_sha256": "905686bab3cfc4165471dfd0d8d58f682054293810535074b575f3370276d395",
+        "body_length": 50,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-gzip-trailing-garbage",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-encoding": "gzip",
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": null,
+        "body_base64": "H4sIAAAAAAAAE6tWSlSyMqwFAK+sG1YHAAAAeHh4eA=="
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "50"
+        },
+        "json": {
+          "success": false,
+          "error": "incorrect header check"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"incorrect header check\"}",
+        "body_sha256": "0cac2155185537ebc21806eefde1f017b12317ce716478d9f9582677412aa46d",
+        "body_length": 50,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-deflate-adler-bad",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-encoding": "deflate",
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": null,
+        "body_base64": "eJyrVkpUsjKsBQAIKgII"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "48"
+        },
+        "json": {
+          "success": false,
+          "error": "incorrect data check"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"incorrect data check\"}",
+        "body_sha256": "b225794bb3b7590b09dc3d12919c1be89bc89be23a6bd0e7cee73fc4009135ff",
+        "body_length": 48,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-utf16le-bom",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json; charset=utf-16le"
+        },
+        "query": {},
+        "body": null,
+        "body_base64": "//57ACIAYQAiADoAMQB9AA=="
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-utf16le-nobom",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json; charset=utf-16le"
+        },
+        "query": {},
+        "body": null,
+        "body_base64": "ewAiAGEAIgA6ADEAfQA="
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-utf16be-bom",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json; charset=utf-16be"
+        },
+        "query": {},
+        "body": null,
+        "body_base64": "/v8AewAiAGEAIgA6ADEAfQ=="
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-utf16-bom",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json; charset=utf-16"
+        },
+        "query": {},
+        "body": null,
+        "body_base64": "//57ACIAYQAiADoAMQB9AA=="
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-1e400",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": "{\"a\":1e400}"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-neg-1e400",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": "{\"a\":-1e400}"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-1e309",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": "{\"a\":1e309}"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-1e308",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": "{\"a\":1e308}"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-1e-neg400",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": "{\"a\":1e-400}"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-neg-1e-neg400",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": "{\"a\":-1e-400}"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-bigint400",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": "{\"a\":10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000}"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-body-json-array-1e400",
+      "request": {
+        "method": "POST",
+        "path": "/api/nope",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "query": {},
+        "body": "[1e400]"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
     }
   ]
 }

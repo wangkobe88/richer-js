@@ -1,6 +1,8 @@
 //! W1 zero-DB / zero-network unit tests (pipeline, config, auth, static,
 //! pages, body parsing, clock injection, logging, service-key red line).
 
+mod support;
+
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
@@ -833,4 +835,388 @@ fn app_state_exposes_injected_fields() {
     assert_eq!(built.app.state().repo_root(), &WebRoots::default_repo_root().repo_root);
     assert_eq!(built.app.state().default_config, Value::Null);
     let _log: &dyn Log = built.logger.as_ref();
+}
+
+
+fn req_with_headers(method: &str, target: &str, headers: &[(&str, &str)]) -> Request {
+    let mut r = req(method, target);
+    for (k, v) in headers {
+        r.set_header(k, *v);
+    }
+    r
+}
+
+#[test]
+fn static_range_semantics_send_compat() {
+    let built = default_app();
+    let err = built.app.handle(req_with_headers(
+        "GET",
+        "/static/css/style.css",
+        &[("range", "bytes=999999-")],
+    ));
+    assert_eq!(err.status, 500);
+    assert_eq!(err.header("Content-Type"), Some("text/css; charset=utf-8"));
+    assert_eq!(err.header("Content-Range"), Some("bytes */15502"));
+    assert_eq!(err.header("Content-Length"), Some("49"));
+    assert_eq!(err.header("Cache-Control"), Some("public, max-age=0"));
+    assert_eq!(err.header("Accept-Ranges"), Some("bytes"));
+    assert_eq!(
+        body_text(&err),
+        "{\"success\":false,\"error\":\"Range Not Satisfiable\"}"
+    );
+    let logs = built.logger.records();
+    assert_eq!(logs.len(), 1);
+    assert_eq!(logs[0].level, "ERROR");
+    assert!(logs[0].message.contains("Range Not Satisfiable"));
+
+    let js_err = built.app.handle(req_with_headers(
+        "GET",
+        "/static/js/simple-init.js",
+        &[("range", "bytes=abc")],
+    ));
+    assert_eq!(js_err.status, 500);
+    assert_eq!(js_err.header("Content-Type"), Some("text/javascript; charset=utf-8"));
+    assert_eq!(js_err.header("Content-Range"), Some("bytes */116"));
+    assert_eq!(js_err.header("Content-Length"), Some("49"));
+    assert_eq!(
+        js_err.header("Cache-Control"),
+        Some("no-store, no-cache, must-revalidate, proxy-revalidate")
+    );
+    assert_eq!(js_err.header("Pragma"), Some("no-cache"));
+    assert_eq!(js_err.header("Expires"), Some("0"));
+
+    for bad in [
+        "bytes=10-5",
+        "bytes=abc",
+        "bytes=",
+        "bytes=-0",
+        "bytes=-999999",
+        "bytes=15502-",
+        "bytes=5-3",
+        "bytes=--1",
+    ] {
+        let resp = build_app(
+            fixture_env(),
+            FIXED_MS as f64,
+            Arc::new(richer_web::RealFs),
+            WebRoots::default_repo_root(),
+            None,
+        )
+        .app
+        .handle(req_with_headers("GET", "/static/css/style.css", &[("range", bad)]));
+        assert_eq!(resp.status, 500, "range {bad}");
+        assert_eq!(resp.header("Content-Range"), Some("bytes */15502"), "range {bad}");
+        assert_eq!(
+            body_text(&resp),
+            "{\"success\":false,\"error\":\"Range Not Satisfiable\"}",
+            "range {bad}"
+        );
+    }
+
+    let partial = built.app.handle(req_with_headers(
+        "GET",
+        "/static/css/style.css",
+        &[("range", "bytes=0-9")],
+    ));
+    assert_eq!(partial.status, 206);
+    assert_eq!(partial.header("Content-Range"), Some("bytes 0-9/15502"));
+    assert_eq!(partial.header("Content-Length"), Some("10"));
+    assert_eq!(partial.body.len(), 10);
+
+    let suffix = built.app.handle(req_with_headers(
+        "GET",
+        "/static/css/style.css",
+        &[("range", "bytes=-5")],
+    ));
+    assert_eq!(suffix.status, 206);
+    assert_eq!(suffix.header("Content-Range"), Some("bytes 15497-15501/15502"));
+    assert_eq!(suffix.header("Content-Length"), Some("5"));
+
+    let clamped = built.app.handle(req_with_headers(
+        "GET",
+        "/static/css/style.css",
+        &[("range", "bytes=0-999999")],
+    ));
+    assert_eq!(clamped.status, 206);
+    assert_eq!(clamped.header("Content-Range"), Some("bytes 0-15501/15502"));
+    assert_eq!(clamped.header("Content-Length"), Some("15502"));
+
+    let multi_non = built.app.handle(req_with_headers(
+        "GET",
+        "/static/css/style.css",
+        &[("range", "bytes=0-1,3-4")],
+    ));
+    assert_eq!(multi_non.status, 200);
+    assert_eq!(multi_non.header("Content-Range"), None);
+    assert_eq!(multi_non.header("Content-Length"), Some("15502"));
+
+    let multi_adj = built.app.handle(req_with_headers(
+        "GET",
+        "/static/css/style.css",
+        &[("range", "bytes=0-1,2-3,4-5")],
+    ));
+    assert_eq!(multi_adj.status, 206);
+    assert_eq!(multi_adj.header("Content-Range"), Some("bytes 0-5/15502"));
+    assert_eq!(multi_adj.header("Content-Length"), Some("6"));
+
+    let multi_one = built.app.handle(req_with_headers(
+        "GET",
+        "/static/css/style.css",
+        &[("range", "bytes=0-1,999999-")],
+    ));
+    assert_eq!(multi_one.status, 206);
+    assert_eq!(multi_one.header("Content-Range"), Some("bytes 0-1/15502"));
+
+    let ignored_unit = built.app.handle(req_with_headers(
+        "GET",
+        "/static/css/style.css",
+        &[("range", "items=0-1")],
+    ));
+    assert_eq!(ignored_unit.status, 200);
+    assert_eq!(ignored_unit.header("Content-Length"), Some("15502"));
+
+    let spaces = built.app.handle(req_with_headers(
+        "GET",
+        "/static/css/style.css",
+        &[("range", "bytes= 0-1")],
+    ));
+    assert_eq!(spaces.status, 206);
+    assert_eq!(spaces.header("Content-Range"), Some("bytes 0-1/15502"));
+
+    let stale = built.app.handle(req_with_headers(
+        "GET",
+        "/static/css/style.css",
+        &[
+            ("range", "bytes=0-1"),
+            ("if-range", "Wed, 21 Oct 2015 07:28:00 GMT"),
+        ],
+    ));
+    assert_eq!(stale.status, 200);
+    assert_eq!(stale.header("Content-Length"), Some("15502"));
+}
+
+fn parse_body_raw(
+    content_type: Option<&str>,
+    encoding: Option<&str>,
+    bytes: Vec<u8>,
+    limit: usize,
+) -> Result<Option<Value>, String> {
+    let mut r = req("POST", "/api/nope");
+    if let Some(ct) = content_type {
+        r.set_header("content-type", ct);
+    }
+    if let Some(enc) = encoding {
+        r.set_header("content-encoding", enc);
+    }
+    r.declared_len = Some(bytes.len());
+    r.body = bytes;
+    richer_web::body::parse_request_body(&mut r, limit)
+        .map(|_| r.parsed_body)
+        .map_err(|e| e.message)
+}
+
+#[test]
+fn body_semantics_b3_b4_unit() {
+    // B3a: +json media types are not matched by express.json.
+    for ct in [
+        "application/vnd.api+json",
+        "application/json-patch+json",
+        "application/merge-patch+json",
+    ] {
+        assert_eq!(
+            parse_body_raw(Some(ct), None, b"{bad".to_vec(), 1024),
+            Ok(None),
+            "ct={ct}"
+        );
+    }
+
+    // B3b: UTF-8 BOM stripped before strict/JSON parse.
+    let bom_empty = vec![0xEF, 0xBB, 0xBF, b'{', b'}'];
+    assert_eq!(
+        parse_body_raw(Some("application/json"), None, bom_empty, 1024),
+        Ok(Some(json!({})))
+    );
+    let bom_bad = vec![0xEF, 0xBB, 0xBF, b'{', b'b', b'a', b'd'];
+    assert_eq!(
+        parse_body_raw(Some("application/json"), None, bom_bad, 1024),
+        Err("Expected property name or '}' in JSON at position 1 (line 1 column 2)".to_string())
+    );
+
+    // B3c: urlencoded parameterLimit = 1000.
+    let form1000: String = (0..1000).map(|i| format!("k{i}=1")).collect::<Vec<_>>().join("&");
+    let form1001: String = (0..1001).map(|i| format!("k{i}=1")).collect::<Vec<_>>().join("&");
+    assert!(parse_body_raw(
+        Some("application/x-www-form-urlencoded"),
+        None,
+        form1000.clone().into_bytes(),
+        1_000_000
+    )
+    .is_ok());
+    assert_eq!(
+        parse_body_raw(
+            Some("application/x-www-form-urlencoded"),
+            None,
+            form1001.clone().into_bytes(),
+            1_000_000
+        ),
+        Err("too many parameters".to_string())
+    );
+    assert_eq!(
+        parse_body_raw(
+            Some("application/x-www-form-urlencoded"),
+            None,
+            format!("{form1000}&").into_bytes(),
+            1_000_000
+        ),
+        Err("too many parameters".to_string())
+    );
+
+    // urlencoded charset is restricted to utf-8 / iso-8859-1; latin1 decodes.
+    assert_eq!(
+        parse_body_raw(
+            Some("application/x-www-form-urlencoded; charset=utf-16le"),
+            None,
+            vec![0x61, 0x00, 0x3D, 0x00],
+            1024
+        ),
+        Err("unsupported charset \"UTF-16LE\"".to_string())
+    );
+    assert_eq!(
+        parse_body_raw(
+            Some("application/x-www-form-urlencoded; charset=iso-8859-1"),
+            None,
+            vec![0x61, 0x3D, 0xE9],
+            1024
+        ),
+        Ok(Some(json!({"a": "\u{e9}"})))
+    );
+
+    // UTF-16 JSON (LE/BE/utf-16) decode + BOM strip.
+    let mut utf16le = vec![0xFF, 0xFE];
+    for unit in "{\"a\":1}".encode_utf16() {
+        utf16le.extend_from_slice(&unit.to_le_bytes());
+    }
+    assert_eq!(
+        parse_body_raw(
+            Some("application/json; charset=utf-16le"),
+            None,
+            utf16le.clone(),
+            1024
+        ),
+        Ok(Some(json!({"a": 1})))
+    );
+    let mut no_bom = Vec::new();
+    for unit in "{\"a\":1}".encode_utf16() {
+        no_bom.extend_from_slice(&unit.to_le_bytes());
+    }
+    assert_eq!(
+        parse_body_raw(
+            Some("application/json; charset=utf-16le"),
+            None,
+            no_bom,
+            1024
+        ),
+        Ok(Some(json!({"a": 1})))
+    );
+    let mut utf16be = vec![0xFE, 0xFF];
+    for unit in "{\"a\":1}".encode_utf16() {
+        utf16be.extend_from_slice(&unit.to_be_bytes());
+    }
+    assert_eq!(
+        parse_body_raw(
+            Some("application/json; charset=utf-16be"),
+            None,
+            utf16be,
+            1024
+        ),
+        Ok(Some(json!({"a": 1})))
+    );
+
+    // B4 gzip/deflate (valid binaries from recorded Node zlib fixtures).
+    let gz = support::decode_base64("H4sIAAAAAAAAE6tWSlSyMqwFAK+sG1YHAAAA").expect("gz");
+    let df = support::decode_base64("eJyrVkpUsjKsBQAIKgIJ").expect("df");
+    for enc in ["gzip", "deflate"] {
+        let bytes = if enc == "gzip" { gz.clone() } else { df.clone() };
+        assert_eq!(
+            parse_body_raw(Some("application/json"), Some(enc), bytes.clone(), 1024),
+            Ok(Some(json!({"a": 1}))),
+            "enc={enc}"
+        );
+        // limit applies to decompressed bytes ("{\"a\":1}" = 7 bytes)
+        assert_eq!(
+            parse_body_raw(Some("application/json"), Some(enc), bytes.clone(), 5),
+            Err("request entity too large".to_string())
+        );
+        assert_eq!(
+            parse_body_raw(Some("application/json"), Some(enc), bytes, 7),
+            Ok(Some(json!({"a": 1})))
+        );
+    }
+    assert_eq!(
+        parse_body_raw(
+            Some("application/json"),
+            Some("gzip"),
+            b"notgzip".to_vec(),
+            1024
+        ),
+        Err("incorrect header check".to_string())
+    );
+    assert_eq!(
+        parse_body_raw(
+            Some("application/json"),
+            Some("compress"),
+            b"{\"a\":1}".to_vec(),
+            1024
+        ),
+        Err("unsupported content encoding \"compress\"".to_string())
+    );
+    assert_eq!(
+        parse_body_raw(Some("application/json"), Some("identity"), b"{\"a\":1}".to_vec(), 1024),
+        Ok(Some(json!({"a": 1})))
+    );
+
+    // Extreme JSON numbers: JS JSON.parse accepts as ±Infinity / 0.
+    for text in [
+        "{\"a\":1e400}",
+        "{\"a\":-1e400}",
+        "{\"a\":1e309}",
+        "{\"a\":1e308}",
+        "{\"a\":1e-400}",
+        "{\"a\":-1e-400}",
+        "[1e400]",
+    ] {
+        assert!(parse_json_strict(text).is_ok(), "text={text}");
+    }
+    let big = format!("{{\"a\":1{}}}", "0".repeat(400));
+    assert!(parse_json_strict(&big).is_ok());
+    assert_eq!(parse_json_strict("{\"a\":1e400}"), Ok(json!({"a": null})));
+}
+
+#[test]
+fn b2_v8_context_and_literal_mismatch() {
+    let cases = [
+        (
+            "{\"a\":1,\"b\":x}",
+            "Unexpected token 'x', \"{\"a\":1,\"b\":x}\" is not valid JSON",
+        ),
+        (
+            "1234567890x",
+            "Unexpected token '1', \"1234567890x\" is not valid JSON",
+        ),
+        (
+            "{\"a\":n1}",
+            "Unexpected number in JSON at position 6 (line 1 column 7)",
+        ),
+        (
+            "{\"a\":n\"x\"}",
+            "Unexpected string in JSON at position 6 (line 1 column 7)",
+        ),
+        (
+            "[n1]",
+            "Unexpected number in JSON at position 2 (line 1 column 3)",
+        ),
+    ];
+    for (input, expected) in cases {
+        assert_eq!(parse_json_strict(input), Err(expected.to_string()), "input={input:?}");
+    }
 }

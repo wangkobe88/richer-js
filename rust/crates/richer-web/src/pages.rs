@@ -1,6 +1,7 @@
-//! Page route table (30 baseline page routes; 5 X pages are deliberately not
-//! registered → 404 per DIV-M6-002; `/ave-tx-test` is registered near the end of
-//! the baseline router and included here).
+//! Page route table: 27 active/U page routes out of 32 baseline templates; the
+//! 5 X pages are deliberately not registered → 404 per DIV-M6-002;
+//! `/ave-tx-test` is registered near the end of the baseline router and included
+//! here.
 
 use crate::http::Request;
 
@@ -23,7 +24,7 @@ pub struct PageRoute {
     pub slice: &'static str,
 }
 
-/// Baseline registration order (28 of the 32 templates are active/U pages; the
+/// Baseline registration order (27 of the 32 templates are active/U pages; the
 /// 5 X templates are intentionally absent). `/ave-tx-test` is registered after
 /// the APIs in JS and has no route conflict.
 pub const PAGE_ROUTES: &[PageRoute] = &[
