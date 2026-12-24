@@ -236,17 +236,30 @@ impl<'a, C: TickQueryClient + ?Sized> TickSource for DbTickSource<'a, C> {
         }
         let case = self.case_collection_id.clone();
         let mut observed: Option<f64> = None;
-        for q in queries {
-            let case_ref = case.as_deref();
-            let ids = self.with_retry(PROBE_ATTEMPTS, "wss_price_ticks 增量探针失败", |client| {
-                client.probe_chunk(case_ref, &q.platform, &q)
-            })?;
-            for id in ids {
-                if id.is_finite() {
-                    observed = Some(match observed {
-                        Some(prev) if prev >= id => prev,
-                        _ => id,
-                    });
+        // JS `_mapPool(chunks, 5, ...)`: all slots in a concurrency round start
+        // before failure short-circuits new chunk dispatch.
+        for chunk in queries.chunks(LOAD_POOL_CONCURRENCY) {
+            let mut results: Vec<Result<Vec<f64>, TickCacheError>> = Vec::with_capacity(chunk.len());
+            for q in chunk {
+                let case_ref = case.as_deref();
+                let ids = self.with_retry(PROBE_ATTEMPTS, "wss_price_ticks 增量探针失败", |client| {
+                    client.probe_chunk(case_ref, &q.platform, q)
+                });
+                results.push(ids);
+            }
+            for r in results {
+                match r {
+                    Ok(ids) => {
+                        for id in ids {
+                            if id.is_finite() {
+                                observed = Some(match observed {
+                                    Some(prev) if prev >= id => prev,
+                                    _ => id,
+                                });
+                            }
+                        }
+                    }
+                    Err(e) => return Err(e),
                 }
             }
         }
@@ -289,8 +302,29 @@ impl<'a, C: TickQueryClient + ?Sized> DbTickSource<'a, C> {
         }
         let queries = build_count_fetch_queries(&self.tokens, &self.platform, after_id, head);
         let mut rows: Vec<TickRow> = Vec::new();
-        for q in queries {
-            self.load_chunk(&q, &mut rows)?;
+        // JS `_mapPool(chunks, 5, loadChunk)`: chunks in a round all start; on
+        // error stop dispatching new rounds; results merge in input order.
+        for chunk in queries.chunks(LOAD_POOL_CONCURRENCY) {
+            let mut results: Vec<(Vec<TickRow>, Result<(), TickCacheError>)> = Vec::with_capacity(chunk.len());
+            for q in chunk {
+                let mut local: Vec<TickRow> = Vec::new();
+                let r = self.load_chunk(q, &mut local);
+                results.push((local, r));
+            }
+            let mut first_err: Option<TickCacheError> = None;
+            for (local, r) in results {
+                match r {
+                    Ok(()) => rows.extend(local),
+                    Err(e) => {
+                        if first_err.is_none() {
+                            first_err = Some(e);
+                        }
+                    }
+                }
+            }
+            if let Some(e) = first_err {
+                return Err(e);
+            }
         }
         Ok(rows)
     }

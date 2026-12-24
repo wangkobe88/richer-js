@@ -47,10 +47,18 @@ pub struct ReplayTick {
     pub bnb_amount: f64,
     pub token_amount: f64,
     pub block_number: f64,
+    /// Raw JS `block_number` value preserved for tick-object shape (null stays
+    /// null; numeric/string passthrough); `block_number` holds numeric sort key
+    /// (NaN when null/absent, matching JS unary coercion for ordering).
+    pub block_number_raw: Value,
     pub timestamp: f64,
     pub tx_hash: String,
     pub log_index: f64,
-    pub price_outlier: bool,
+    /// Raw JS `log_index` value preserved (see `block_number_raw`).
+    pub log_index_raw: Value,
+    /// Raw JS `row.price_outlier || false` value (truthy raw retained, e.g.
+    /// `"yes"`; null/absent -> false). Internal boolean via `price_outlier_truthy`.
+    pub price_outlier: Value,
     pub platform: String,
     pub quote_token: Option<String>,
     /// Block-clock annotation (`tick.vt`); absent until annotated.
@@ -58,6 +66,28 @@ pub struct ReplayTick {
     /// Added in place by `ensureTicksBlockTime` / TPA preload (never part of
     /// the initial 15-key tick object).
     pub block_time: Option<String>,
+}
+
+fn serde_truthy(v: &Value) -> bool {
+    match v {
+        Value::Null => false,
+        Value::Bool(b) => *b,
+        Value::Number(n) => n.as_f64().map(|x| x != 0.0 && !x.is_nan()).unwrap_or(false),
+        Value::String(s) => !s.is_empty(),
+        Value::Array(_) | Value::Object(_) => true,
+    }
+}
+
+pub fn tick_price_outlier_truthy(v: &Value) -> bool {
+    serde_truthy(v)
+}
+
+fn serde_value_to_json(v: &JsonValue) -> Value {
+    serde_json::from_str(&v.stringify()).unwrap_or(Value::Null)
+}
+
+fn serde_to_js_json(v: &Value) -> JsonValue {
+    crate::js_json::parse_json(&v.to_string()).unwrap_or(JsonValue::Null)
 }
 
 fn num_json(x: f64) -> Value {
@@ -91,11 +121,11 @@ impl ReplayTick {
             ),
             ("bnb_amount".into(), JsonValue::Number(self.bnb_amount)),
             ("token_amount".into(), JsonValue::Number(self.token_amount)),
-            ("block_number".into(), JsonValue::Number(self.block_number)),
+            ("block_number".into(), serde_to_js_json(&self.block_number_raw)),
             ("timestamp".into(), JsonValue::Number(self.timestamp)),
             ("tx_hash".into(), JsonValue::String(self.tx_hash.clone())),
-            ("log_index".into(), JsonValue::Number(self.log_index)),
-            ("price_outlier".into(), JsonValue::Bool(self.price_outlier)),
+            ("log_index".into(), serde_to_js_json(&self.log_index_raw)),
+            ("price_outlier".into(), serde_to_js_json(&self.price_outlier)),
             ("platform".into(), JsonValue::String(self.platform.clone())),
             (
                 "quote_token".into(),
@@ -134,11 +164,11 @@ impl ReplayTick {
         );
         m.insert("bnb_amount".into(), num_json(self.bnb_amount));
         m.insert("token_amount".into(), num_json(self.token_amount));
-        m.insert("block_number".into(), num_json(self.block_number));
+        m.insert("block_number".into(), self.block_number_raw.clone());
         m.insert("timestamp".into(), num_json(self.timestamp));
         m.insert("tx_hash".into(), Value::String(self.tx_hash.clone()));
-        m.insert("log_index".into(), num_json(self.log_index));
-        m.insert("price_outlier".into(), Value::Bool(self.price_outlier));
+        m.insert("log_index".into(), self.log_index_raw.clone());
+        m.insert("price_outlier".into(), self.price_outlier.clone());
         m.insert("platform".into(), Value::String(self.platform.clone()));
         m.insert(
             "quote_token".into(),
@@ -232,19 +262,30 @@ fn build_tick(j: &JsonValue, strip_sender: bool) -> ReplayTick {
     let get = |k: &str| j.get(k).unwrap_or(&sentinel);
     let ts_val = get("block_time");
     let ts_ms = crate::time_iso::js_date_value_ms(Some(ts_val));
-    let price_usd = match get("price_usd") {
-        JsonValue::Null => None,
-        v => {
-            let n = v.js_to_number();
-            if n.is_finite() {
-                Some(n)
-            } else {
-                None
-            }
+    // JS: `row.price_usd === null ? null : Number(row.price_usd)` — missing key
+    // (`undefined !== null`) => NaN; explicit null => null.
+    let price_usd = if j.get("price_usd").is_none() {
+        Some(f64::NAN)
+    } else {
+        match get("price_usd") {
+            JsonValue::Null => None,
+            v => Some(v.js_to_number()),
         }
     };
-    let block_number = js_num_field(Some(get("block_number")));
-    let log_index = js_num_field(Some(get("log_index")));
+    let bn_raw = j.get("block_number").cloned();
+    let li_raw = j.get("log_index").cloned();
+    let raw_to_num = |v: Option<&JsonValue>| -> f64 {
+        match v {
+            None | Some(JsonValue::Null) => f64::NAN,
+            Some(x) => x.js_to_number(),
+        }
+    };
+    let block_number = raw_to_num(bn_raw.as_ref());
+    let log_index = raw_to_num(li_raw.as_ref());
+    let price_outlier_raw = match j.get("price_outlier") {
+        Some(v) if v.truthy() => serde_value_to_json(v),
+        _ => Value::Bool(false),
+    };
     ReplayTick {
         token_address: js_str_field(Some(get("token_address"))),
         trade_type: js_str_field(Some(get("trade_type"))),
@@ -259,10 +300,12 @@ fn build_tick(j: &JsonValue, strip_sender: bool) -> ReplayTick {
         bnb_amount: js_num_or_zero(Some(get("bnb_amount"))),
         token_amount: js_num_or_zero(Some(get("token_amount"))),
         block_number,
+        block_number_raw: bn_raw.map(|v| serde_value_to_json(&v)).unwrap_or(Value::Null),
         timestamp: ts_ms,
         tx_hash: js_str_field(Some(get("tx_hash"))),
         log_index,
-        price_outlier: get("price_outlier").truthy(),
+        log_index_raw: li_raw.map(|v| serde_value_to_json(&v)).unwrap_or(Value::Null),
+        price_outlier: price_outlier_raw,
         platform: js_str_field(Some(get("platform"))),
         quote_token: js_opt_str(Some(get("quote_token"))),
         vt: None,

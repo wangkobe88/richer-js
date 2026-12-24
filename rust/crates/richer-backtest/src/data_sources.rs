@@ -493,14 +493,7 @@ pub fn load_token_metadata_from_window(
             .collect();
         return Ok(map);
     }
-    let saved_at = if cfg.can_use_sidecar {
-        cfg.clock
-            .now_iso(ClockSite::SidecarTokenMetaSavedAt)
-            .map_err(|e| TickCacheError(e.0))?
-    } else {
-        String::new()
-    };
-    let side = sidecar::build_token_meta_sidecar_traced(
+    let mut side = sidecar::build_token_meta_sidecar_traced(
         cfg.platforms,
         cfg.scope_key,
         Some(cfg.start_ms),
@@ -509,11 +502,26 @@ pub fn load_token_metadata_from_window(
         cfg.sleeper,
         cfg.logger,
         cfg.experiment_id,
-        &saved_at,
+        "",
         cfg.completion_order,
         false,
         trace,
     )?;
+    // N2: consume savedAt clock only after all queries succeeded (JS writes
+    // sidecar after loading; failed fetch consumes zero clock sites).
+    if cfg.can_use_sidecar {
+        let saved_at = cfg
+            .clock
+            .now_iso(ClockSite::SidecarTokenMetaSavedAt)
+            .map_err(|e| TickCacheError(e.0))?;
+        if let JsonValue::Object(entries) = &mut side.json {
+            for (k, v) in entries.iter_mut() {
+                if k == "savedAt" {
+                    *v = JsonValue::String(saved_at.clone());
+                }
+            }
+        }
+    }
     map.set_from_entries(&side.entries);
     if cfg.can_use_sidecar {
         if let Err(e) = store::write_meta_json(cfg.cache_dir, cfg.scope_key, &file, &side.json) {
@@ -645,13 +653,17 @@ pub fn load_graduation_events(
         return Ok(events);
     }
     let mut events: Vec<GradEvent> = Vec::new();
-    for (i, batch) in cfg.addresses.chunks(GRAD_BATCH).enumerate() {
-        let rows = sidecar::fetch_grad_retry(
-            source,
-            cfg.sleeper,
-            cfg.case_collection_id,
-            batch,
-        )?;
+    // JS `_mapPool(batches, 5, fetchGradBatch)`: concurrency 5; on error stop
+    // dispatching new batches but in-flight (already-started) batches settle.
+    let batches: Vec<Vec<String>> = cfg
+        .addresses
+        .chunks(GRAD_BATCH)
+        .map(|b| b.to_vec())
+        .collect();
+    let results = map_pool(&batches, crate::tick_source::LOAD_POOL_CONCURRENCY, |_i, batch| {
+        sidecar::fetch_grad_retry(source, cfg.sleeper, cfg.case_collection_id, batch)
+    })?;
+    for (i, rows) in results.into_iter().enumerate() {
         let mut batch_rows = Vec::new();
         for row in rows {
             let row_json = JsonValue::Object(vec![
@@ -672,7 +684,7 @@ pub fn load_graduation_events(
         }
         trace.batches.push(GraduationBatchTrace {
             batch_index: i,
-            addresses: batch.to_vec(),
+            addresses: batches[i].clone(),
             rows: batch_rows,
         });
     }
@@ -717,10 +729,12 @@ pub fn load_graduation_events(
     Ok(events)
 }
 
-/// `_mapPool(items, limit, fn)`: input-order results; first error stops
-/// dispatch and is returned; empty input returns empty with zero calls
-/// (Q-MAPPOOL-EMPTY). Synchronous deterministic equivalent (single-threaded
-/// executor still produces JS Promise.all input order).
+/// `_mapPool(items, limit, fn)`: input-order results; JS-style pool dispatch:
+/// `min(limit, n)` workers start their first items concurrently (all those
+/// tasks are started before observing failure), then new items dispatch as
+/// slots free; on first error no NEW items are dispatched and the error is
+/// returned after in-flight work settles; empty input returns empty with zero
+/// calls (Q-MAPPOOL-EMPTY).
 pub fn map_pool<T, R, F>(
     items: &[T],
     limit: usize,
@@ -732,12 +746,32 @@ where
     if items.is_empty() {
         return Ok(Vec::new());
     }
-    let _n = limit.max(1).min(items.len());
-    let mut out = Vec::with_capacity(items.len());
-    for (i, item) in items.iter().enumerate() {
-        out.push(f(i, item)?);
+    let n = items.len();
+    let limit = limit.max(1).min(n);
+    let mut slots: Vec<Option<R>> = (0..n).map(|_| None).collect();
+    let mut next = 0usize;
+    let mut err: Option<TickCacheError> = None;
+    // Each round starts all available worker slots (deterministic logical
+    // concurrency: synchronous closures are invoked for every in-flight slot
+    // before any failure short-circuits further dispatch).
+    while next < n && err.is_none() {
+        let end = (next + limit).min(n);
+        for i in next..end {
+            match f(i, &items[i]) {
+                Ok(v) => slots[i] = Some(v),
+                Err(e) => {
+                    if err.is_none() {
+                        err = Some(e);
+                    }
+                }
+            }
+        }
+        next = end;
     }
-    Ok(out)
+    if let Some(e) = err {
+        return Err(e);
+    }
+    Ok(slots.into_iter().flatten().collect())
 }
 
 /// Deterministic `Promise.all` failure-winner protocol (§7.2 B).
@@ -776,10 +810,10 @@ pub struct PromiseAllFailureWinner {
     pub settle_order: Vec<String>,
 }
 
-/// Execute `Promise.all(tasks)` with deterministic settle order. Tasks are
-/// invoked in `settle_order` (script order, then input order for unlisted
-/// tasks); the first error wins and remaining tasks are NOT executed.
-/// Results are returned in input order (JS Promise array order).
+/// Execute `Promise.all(tasks)` with deterministic settle order. JS invokes
+/// ALL mapped tasks before awaiting, so every task closure is started; only
+/// the returned rejection is the first error in `settle_order` (script order,
+/// then input order for unlisted tasks). Results are returned in input order.
 pub fn run_promise_all<T, F>(
     group_id: &str,
     mut tasks: Vec<(String, F)>,
@@ -805,23 +839,34 @@ where
         }
     }
     let next_settle_order: Vec<String> = order.iter().map(|i| tasks[*i].0.clone()).collect();
-    let mut slots: Vec<Option<T>> = (0..n).map(|_| None).collect();
-    for idx in order {
-        let (task_id, func) = &mut tasks[idx];
-        match func() {
-            Ok(v) => slots[idx] = Some(v),
-            Err(e) => {
-                let winner = PromiseAllFailureWinner {
-                    group_id: group_id.to_string(),
-                    winner_task_id: task_id.clone(),
-                    error: e.0.clone(),
-                    settle_order: next_settle_order,
-                };
-                return (Err(e), Some(winner));
-            }
+    // Start every task (Promise.all map contract).
+    let mut results: Vec<Result<T, TickCacheError>> = Vec::with_capacity(n);
+    for (_, func) in tasks.iter_mut() {
+        results.push(func());
+    }
+    // Pick the first rejected task in settle order as the Promise.all winner.
+    for &idx in &order {
+        if let Err(e) = &results[idx] {
+            let winner = PromiseAllFailureWinner {
+                group_id: group_id.to_string(),
+                winner_task_id: tasks[idx].0.clone(),
+                error: e.0.clone(),
+                settle_order: next_settle_order,
+            };
+            return (
+                Err(TickCacheError(e.0.clone())),
+                Some(winner),
+            );
         }
     }
-    (Ok(slots.into_iter().flatten().collect()), None)
+    let mut out = Vec::with_capacity(n);
+    for r in results {
+        match r {
+            Ok(v) => out.push(v),
+            Err(e) => return (Err(e), None),
+        }
+    }
+    (Ok(out), None)
 }
 
 /// `ensureTicksBlockTime(ticks)` for `ReplayTick` (T148d): fills missing

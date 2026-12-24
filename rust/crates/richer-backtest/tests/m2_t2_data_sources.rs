@@ -952,7 +952,8 @@ fn settle_script_promise_failure_winner_and_mappool_empty() {
     let winner = winner.unwrap();
     assert_eq!(winner.winner_task_id, "second");
     assert_eq!(winner.error, "win");
-    assert_eq!(ran.borrow().as_slice(), &["second"]); // later tasks not executed
+    // JS Promise.all starts all mapped tasks; only the first-settling rejection wins.
+    assert_eq!(ran.borrow().as_slice(), &["first", "second", "third"]);
 
     // success results in input order despite settle order
     let script2 = SettleScript {
@@ -996,10 +997,12 @@ fn ensure_ticks_block_time_for_replay_tick() {
             bnb_amount: 0.1,
             token_amount: 1.0,
             block_number: 1.0,
+            block_number_raw: serde_json::json!(1),
             timestamp: 1_700_000_000_123.0,
             tx_hash: "0x1".into(),
             log_index: 0.0,
-            price_outlier: false,
+            log_index_raw: serde_json::json!(0),
+            price_outlier: serde_json::json!(false),
             platform: "fourmeme".into(),
             quote_token: None,
             vt: None,
@@ -1031,10 +1034,12 @@ fn ticks_placeholder() -> richer_backtest::engine_load::ReplayTick {
         bnb_amount: 0.1,
         token_amount: 1.0,
         block_number: 1.0,
+        block_number_raw: serde_json::json!(1),
         timestamp: 0.0,
         tx_hash: "0x1".into(),
         log_index: 0.0,
-        price_outlier: false,
+        log_index_raw: serde_json::json!(0),
+        price_outlier: serde_json::json!(false),
         platform: "fourmeme".into(),
         quote_token: None,
         vt: None,

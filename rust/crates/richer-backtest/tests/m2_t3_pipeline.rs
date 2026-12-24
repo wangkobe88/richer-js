@@ -572,7 +572,8 @@ fn load_pipeline_order_block_clock_index_tpa_and_failure_winner() {
     assert!(msgs.iter().any(|m| m.starts_with("⏱ 亚秒块时钟标注完成: 3 tick / 2 块")));
     assert!(msgs.iter().any(|m| m == "TPA 门钱包索引注入: 3 笔（补 block_time 3 笔）"));
 
-    // failure winner: script puts graduation first (errors), ticks later must not run
+    // failure winner: script puts graduation first (errors), but JS Promise.all starts
+    // ticks too (head + count attempts run before winner returned)
     let log2 = Rc::new(RefCell::new(Vec::new()));
     let mut tick_client2 = FakeTickClient { rows: vec![], log: log2.clone(), fail: true };
     let mut grad2 = FakeGradSource { log: log2.clone(), rows: vec![], fail: true };
@@ -603,7 +604,13 @@ fn load_pipeline_order_block_clock_index_tpa_and_failure_winner() {
     };
     let err = run_load_pipeline(&mut input2).unwrap_err();
     assert!(err.0.starts_with("读取 wss_events graduation 失败（连续 3 次）: grad fail"));
-    assert_eq!(log2.borrow().as_slice(), &["grad.fetch", "grad.fetch", "grad.fetch"]);
+    assert_eq!(
+        log2.borrow().as_slice(),
+        &[
+            "grad.fetch", "grad.fetch", "grad.fetch",
+            "ticks.head", "ticks.count", "ticks.count", "ticks.count"
+        ]
+    );
 
     // BlockClock cadence error: interval 450 with many same-second blocks (>1% clampDown)
     let log3 = Rc::new(RefCell::new(Vec::new()));
