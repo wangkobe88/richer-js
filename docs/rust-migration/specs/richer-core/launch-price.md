@@ -1,10 +1,10 @@
 # M1-CORE 叶子规格：`richer-core::launch_price`（`launch-price.js` 全量）
 
-- 任务：rm-js-archaeologist（M1-CORE-LEAVES / 依赖拓扑第 2 项）；**本版已按 QA 预审 `docs/rust-migration/gates/qa-m1-spec-review-core-leaves.md` §2 逐条修正**
+- 任务：rm-js-archaeologist（M1-CORE-LEAVES / 依赖拓扑第 2 项）；**本版已按 QA 预审 `docs/rust-migration/gates/qa-m1-spec-review-core-leaves.md` §2 与 QA 实现验证 `docs/rust-migration/gates/qa-m1-core-leaves-verification.md`（B2 floor BigInt / N3 隐式 ToNumber BigInt 等）逐条修正**
 - 语义基线：commit `093732b3`（tag `rust-migration-base-20261224`）；Node `v23.4.0` / V8 `12.9.202.28-node.11`；rustc `1.100.1`
 - 目标 crate：**`richer-core`**（仅依赖同 crate `jsnum`；不依赖任何其它 crate/JS 模块）
 - 对应台账：`docs/rust-migration/ledger.json` → `core.launch-price`（M1）
-- 已录制 fixture：**`rust/fixtures/core/launch-price.json`**（221 例，§6 对齐）
+- 已录制 fixture：**`rust/fixtures/core/launch-price.json`**（**228 例**，§6 对齐；QA 补录后现状）
 - 关联测试：`test/_test_launch_price_p0.cjs`（`test-matrix.json` 当前 `suggestedCrate: richer-analysis`，按依赖裁定 §4.1 应改为 `richer-core`；本 spec 不改台账）
 
 > **前置硬条件（QA B1）**：本模块**只有在 `jsnum::number_to_string` 通过 tie 反例 + ≥100k 随机位型 fuzz（`js-numeric.md` §3.1.1/§7.3）之后才能宣布对拍通过**；且 `fitFlapP0Bnb` 的 `loss` 依赖 `jsnum::log` 通过 ≥100k V8 位级闸门（`js-numeric.md` §3.12/§7.4）。`String(token_amount)` 一旦在 tie 上错 1 个数字，seed 文本改变 → PRNG 流全变 → P₀ 位级完全不同（非容差问题）。
@@ -22,7 +22,7 @@
 | 3 | `FOURMEME_P0_MAXRAISING_COEF` | number 常量 | `3.1888e-10`（L97） |
 | 4 | `resolveLaunchPriceBnb(platform, quoteToken)` | `(any, any) -> number\|null` | L56 |
 | 5 | `floorLaunchPriceBnb(launchConstBnb, minRelPriceBnb)` | `(any, any) -> any\|null` | L69 |
-| 6 | `p0BnbFromMaxRaising(maxRaisingWei, quoteBnbRate)` | `(any, any) -> number\|null` | L107 |
+| 6 | `p0BnbFromMaxRaising(maxRaisingWei, quoteBnbRate)` | `(any, any) -> number\|null`（正 BigInt `quoteBnbRate` 抛混合 TypeError） | L107 |
 | 7 | `fitFlapP0Bnb(ticks)` | `(any) -> number\|null` | L131–206 |
 
 ### 1.2 JS 内部 helper（未导出，必须实现并单测/受审计录制）
@@ -98,17 +98,45 @@ if (minRelPriceBnb != null && minRelPriceBnb > 0 && minRelPriceBnb < launchConst
 return launchConstBnb;
 ```
 
-精确分支：
-1. `launchConstBnb === null`（只捕获 null；undefined 由 `!(undefined>0)` 捕获）或 `!(launchConstBnb > 0)` → `null`（`0/-0/负数/NaN/undefined/''/false`；`Infinity` 通过 `>0`）。
-2. `minRelPriceBnb != null`（排除 null/undefined）且 `minRelPriceBnb > 0` 且 **严格 `<`** `launchConstBnb` → 返回 `minRelPriceBnb` 原值。
-3. 否则返回 `launchConstBnb` 原值。
+精确分支（**QA 验证 B2/N3 修正：必须支持 BigInt 与 JS 比较规则，不能只按 f64 语义**）：
+1. `launchConstBnb === null`（只捕获 null；undefined 由 `!(undefined>0)` 捕获）或 `!(launchConstBnb > 0)` → `null`：
+   - Number：`0/-0/负数/NaN` → null；`Infinity` 通过。
+   - **BigInt**：`-1n/0n` → null（`-1n > 0` false）；`1n`（任意正 BigInt）→ 通过（BigInt↔Number 0 关系比较，不抛，见 `js-numeric.md` §3.5.5）。
+   - String/Boolean/Null/Undefined/Object：按 JS 关系比较（转 Number/ToPrimitive）；`''`/`'0'`/`false`/`'abc'`/`undefined`/`NaN` → null；`'4.5e-9'`/`true` 通过。
+2. `minRelPriceBnb != null` 且 `minRelPriceBnb > 0` 且 **严格 `<`** `launchConstBnb` → 返回 `minRelPriceBnb` **原值**：
+   - `minRel > 0`：BigInt 与 Number 0 比较（`1n>0` true、`0n>0` false、`-1n>0` false，不抛）；String→Number；Boolean→Number。
+   - **`minRel < launchConstBnb` 是 JS `<`，当两侧涉及 BigInt 时按 `js-numeric.md` §3.5.5**：
+     * BigInt ↔ BigInt：精确有符号比较。
+     * BigInt ↔ String 或 String ↔ BigInt：**StringToBigInt**（§3.5.5：十进制可选 `+/-`、无符号 `0x/0b/0o`、空白、空串→0n；非法串→不可比/false）；**不成功则 `<` 为 false**。
+     * BigInt ↔ Number：精确数学值比较（含非整数、±Infinity、NaN→false；不抛）。
+     * BigInt ↔ Boolean：Boolean→Number（0/1）后比较；BigInt ↔ Null：null→0；BigInt ↔ Undefined：→NaN→false；Object→ToPrimitive 后重试。
+     * 其余（非 BigInt）两侧按 ToNumeric/ToPrimitive 常规比较。
+   - **返回值永远是原 `minRel` 对象**（可能是 BigInt、字符串、布尔、数字），不是转换后的值。
+3. 否则返回 `launchConstBnb` **原值**（可能是 BigInt/字符串/布尔/数字/null 不可能在此）。
 
-**JS 强转保留（QA Q3：默认严格逐位）**：比较使用 JS 关系运算 ToPrimitive/ToNumber，返回值是**原值**（可能是字符串/布尔）：
-- `('4.5e-9', 0) → '4.5e-9'`（字符串）；`('4.5e-9','1e-9') → '1e-9'`（字符串）；`(4.5e-9,'1e-9') → '1e-9'`；`(true,1e-9) → 1e-9`；`(true,0) → true`；`(true,2e-9) → 2e-9`；`(true,'x') → true`；`('1','2') → '1'`；`(false,1e-9) → null`；`('',1e-9) → null`；`('0',1e-9) → null`；`('abc',1e-9) → null`；`(1,0.5) → 0.5`。
-- Rust 提供两个入口：
-  - `pub fn floor_launch_price_bnb(launch_const_bnb: Option<f64>, min_rel_price_bnb: Option<f64>) -> Option<f64>`（业务 typed 路径）；
-  - `pub fn floor_launch_price_bnb_value(launch_const_bnb: &JsValue, min_rel_price_bnb: &JsValue) -> f64` 或 `-> JsValue`（如实保留原值类型/符号；**必须实现并通过 fixture 的 12 个 `jsOnly` quirk 用例**，例如 `lp-floor-025..035,037`，结果值按原值类型返回：数字/字符串/布尔/null）。不得丢弃 quirk 或改语义。
-- 实测全表（43 例 `lp-floor-001..043`）：`lp-floor-001 (null,1e-9)→null`；`002 (0)→null`；`003 (-0)→null`；`004 (-1)→null`；`005 (NaN)→null`；`006 (undefined)→null`；`007 (Infinity,1e-9)→1e-9`；`008 (Infinity,0)→Infinity`；`009 (Infinity,null)→Infinity`；`010 (Infinity,undefined)→Infinity`；`011 (Infinity,NaN)→Infinity`；`012 (Infinity,-1)→Infinity`；`013 (Infinity,Infinity)→Infinity`；`014 (4.5e-9,0)→4.5e-9`；`015 (4.5e-9,null)→4.5e-9`；`016 (undefined minRel)→4.5e-9`；`017 (NaN minRel)→4.5e-9`；`018 (-1)→4.5e-9`；`019 (-0)→4.5e-9`；`020 (1e-9)→1e-9`；`021 (4.5e-9)→4.5e-9`（相等返 launchConst）；`022 (5e-9)→4.5e-9`；`023 (Infinity minRel)→4.5e-9`；`024 (5e-9,4e-9)→4e-9`；`036 (1,0.5)→0.5`；`038 (FM,4e-9)→4e-9`；`039 (FL,5e-9)→5e-9`；`040 (undefined,undefined)→null`；`041 (null,null)→null`；`042 (NaN,NaN)→null`；`043 (-Infinity,1e-9)→null`。
+**BigInt 强转实测（QA 验证 B2，全部 Node v23.4.0 实测；必须加入 fixture §6.3）**：
+
+| 输入 `(launchConst, minRel)` | 返回（原值类型） | 说明 |
+|---|---|---|
+| `(1n, "2e-9")` | **`1n`（BigInt）** | `"2e-9">0`→Number 2e-9>0 true；`"2e-9"<1n`→StringToBigInt 失败→false；返回 launchConst `1n`（**QA 验证反例：不得返回 `"2e-9"`**） |
+| `(2n, "1")` | `"1"`（String） | StringToBigInt("1")=1n <2n true |
+| `(2n, "3")` | `2n` | `"3"`→3n <2n false |
+| `(1n, "0")` / `(1n, "-1")` / `(1n, "1e0")` / `(1n, "1.0")` / `(1n, "+2")` / `(1n, "-2")` / `(1n, " 2 ")` / `(1n, "10n")` / `(1n, "")` / `(1n, "   ")` | `1n` | `minRel >0` 可能真/假，但 `< 1n` 均 false（非法或 ≥1n 或空串=0n） |
+| `(1n, "0x2")` / `(1n, " 2 ")` | `1n` | `"0x2">0` 转 Number 2>0 true；`"0x2"<1n` 2n<1n false |
+| `(3n, "0x2")` / `(20n, "0x10")` | `"0x2"` / `"0x10"`（String） | StringToBigInt 成功且小于 launchConst |
+| `(30n, "0b10")` / `(30n, "0o10")` | `"0b10"` / `"0o10"` | 2n/8n <30n |
+| `(1n, 1n)` / `(1n, 0n)` / `(2n, 1n)` / `(10n, 20n)` / `(10n, 10n)` / `(10n, 9n)` | `1n` / `1n` / `1n` / `10n` / `10n` / `9n` | BigInt↔BigInt 精确；`1n<1n` false 返回 launchConst |
+| `(1n, true)` / `(2n, true)` / `(1n, false)` | `1n` / `true`（Boolean）/ `1n` | true→ToNumber 1；`1<2n` true 返回原 `true`；false→0 |
+| `(1n, null)` / `(1n, undefined)` / `(1n, NaN)` / `(1n, Infinity)` / `(1n, -Infinity)` | 均 `1n` | null→0；undefined/NaN→不可比；Infinity 不小于 1n |
+| `(1n, 0.5)` / `(1n, 0.0001)` / `(1n, 1.5)` | `0.5` / `0.0001` / `1n` | BigInt↔Number 精确：0.5<1n true；1.5<1n false |
+| `(2n, 1)` / `(2n, 1.999)` / `(2n, 2.0001)` | `1` / `1.999` / `2n` | Number 原值返回 |
+| `(-1n, "2e-9")` / `(0n, "2e-9")` / `(1n, "2e-9")` | `null` / `null` / `1n` | `launchConst >0` 对 BigInt 用关系比较 |
+
+**原有非 BigInt quirk（保留，12 例 `jsOnly`）**：`('4.5e-9', 0) → '4.5e-9'`；`('4.5e-9','1e-9') → '1e-9'`；`(4.5e-9,'1e-9') → '1e-9'`；`(true,1e-9) → 1e-9`；`(true,0) → true`；`(true,2e-9) → 2e-9`；`(true,'x') → true`；`('1','2') → '1'`；`(false,1e-9) → null`；`('',1e-9) → null`；`('0',1e-9) → null`；`('abc',1e-9) → null`；`(1,0.5) → 0.5`。
+- **Rust 接口（修正）**：
+  - `pub fn floor_launch_price_bnb(launch_const_bnb: Option<f64>, min_rel_price_bnb: Option<f64>) -> Option<f64>`：业务 typed 路径（不含 BigInt/字符串/布尔），不得用于 quirk 对拍。
+  - `pub fn floor_launch_price_bnb_value(launch_const_bnb: &JsValue, min_rel_price_bnb: &JsValue) -> JsValue`：**必须返回原值（含 BigInt/String/Bool/Number/Null）**；内部用 `jsnum` 的 JS `<` / `>` 与 `string_to_bigint` 规则（BigInt↔String 必经 StringToBigInt，不得转 f64），不得 panic/抛（除非未来支持 Symbol）；必须通过 fixture 12 个 jsOnly quirk 例 + §6.3 新增 BigInt 例；`BigInt` 输出用 `{"$jsBigInt":"..."}` 编码。
+- **现有 43 例全表（`lp-floor-001..043`）**：`001..024`、`036`、`038..043` 同前版实测（`001 (null,1e-9)→null` … `043 (-Infinity,1e-9)→null`）；`025..035,037` 12 个 `jsOnly` quirk 见上。**BigInt 例未在现有 43 例中，按 §6.3 补录。**
 
 ### 3.3 `p0BnbFromMaxRaising(maxRaisingWei, quoteBnbRate)`（L107）
 
@@ -122,10 +150,12 @@ return Number(maxRaisingWei) * FOURMEME_P0_MAXRAISING_COEF / 1e18 * quoteBnbRate
    - BigInt → 按 `jsnum` §3.2.4 最近偶数舍入；`10n**400n` → `Infinity > 0` true → 通过并最终返回 `Infinity`。
    - 字符串 → `jsnum::string_to_number`（含空白/hex/十进制；`''`→0→null；`'abc'`→NaN→null；`'  0x10 '`→16）。
    - `true`→1 通过；`false`→0 null；`NaN`→null。
-2. `quoteBnbRate == null` 或 `!(quoteBnbRate > 0)` → null；`quoteBnbRate` 未显式 `Number()`，但 `> 0` 与乘法按 JS 强制转换（`'0.5'`→0.5、`true`→1、`Infinity` 通过）。
-3. 运算顺序严格左结合：`((Number(maxRaisingWei) * FOURMEME_P0_MAXRAISING_COEF) / 1e18) * quoteBnbRate`。
+2. `quoteBnbRate == null` 或 `!(quoteBnbRate > 0)` → null；`quoteBnbRate` 未显式 `Number()`：
+   - Number/字符串数字/Boolean：`> 0` 按 ToNumber（`'0.5'`→0.5、`true`→1、`Infinity` 通过、`NaN`/`'abc'`/负数/0 → null）。
+   - **BigInt**：`quoteBnbRate > 0` 是 BigInt↔Number 关系比较（**不抛**）：`0n`/负 BigInt → `!(>0)` true → 返回 `null`（乘法不执行）；**正 BigInt 通过 guard 后进入第 3 步乘法 → 抛 `TypeError("Cannot mix BigInt and other types, use explicit conversions")`**（实测 `p0BnbFromMaxRaising(14100000000000000000n, 10n)`、`(14100000000000000000n, 1n)`、`(1n, 1n)` 均抛；`(…, 0n)`/`(…, -1n)` → null；`maxRaisingWei` 先失败（`0n`/`null`/`NaN`）时直接 null 不抛）。
+3. 运算顺序严格左结合：`((Number(maxRaisingWei) * FOURMEME_P0_MAXRAISING_COEF) / 1e18) * quoteBnbRate`；`quoteBnbRate` 为正 BigInt 时最后一步 number×BigInt 触发上述混合 TypeError（不是转换为 Number）。
 
-实测（fixture `lp-p0-001..072`，含 `$jsBigInt`）：
+实测（fixture `lp-p0-001..072`，含 `$jsBigInt`；现有 72 例无 quoteBnbRate BigInt，按 §6.3 补录）：
 
 | maxRaisingWei | quoteBnbRate | 结果（bits） |
 |---|---|---|
@@ -143,8 +173,13 @@ return Number(maxRaisingWei) * FOURMEME_P0_MAXRAISING_COEF / 1e18 * quoteBnbRate
 | `1` | `'0.5'` | `1.5944e-28` |
 | `0n`/`''`/`'abc'`/`-1n`/`NaN`/`null`/`undefined` | `1` | `null` |
 | `14100000000000000000n` | `0`/`null`/`undefined` | `null` |
+| `14100000000000000000n` | `10n` / `1n`（补录） | **抛 `TypeError("Cannot mix BigInt and other types, use explicit conversions")`** |
+| `1n` | `1n`（补录） | 抛同上 mix TypeError |
+| `14100000000000000000n` | `0n` / `-1n`（补录） | `null`（guard 先拒，不抛） |
+| `0n` / `null` | `10n`（补录） | `null`（maxRaising 先拒，不抛） |
+| `14100000000000000000n` | `true` / `'10'` | `4.496208e-9` / `4.496208e-8`（非 BigInt 强制转换） |
 
-Rust 输入类型：`pub enum JsBigNumber { BigInt(String), Number(f64), Str(String), Bool(bool), Null, Undefined }` 或直接使用 `jsnum::JsValue`；`$jsBigInt` 按 §6.1 编码；转换必须走 `jsnum`（BigInt/大进制正确舍入），返回 `Option<f64>`（`Infinity` 合法返回 `Some(inf)`）。
+Rust 输入类型：`JsValue`（或 `JsBigNumber { BigInt(String), Number(f64), Str(String), Bool(bool), Null, Undefined }`）；`$jsBigInt` 按 §6.1 编码；`maxRaisingWei` 必须走显式 `Number(maxRaisingWei)`（`jsnum::to_number_value`，BigInt 合法舍入）；`quoteBnbRate` 的 `>0` 走 JS 关系比较，乘法一步须按 JS 语义对「正 BigInt」抛 `TypeError("Cannot mix BigInt and other types, use explicit conversions")`；返回类型改为 **`Result<Option<f64>, JsTypeError>`**（或 `Option<f64>` + 单独 Value 入口返回 Result；typed 业务路径可保留 `Option<f64>` 但不得吞掉 Value 路径的 throw）。`Infinity` 合法返回 `Some(inf)`。
 
 ### 3.4 `mulberry32(a)`（L114–120）
 
@@ -166,17 +201,18 @@ function mulberry32(a) {
 4. `t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t`（加法在 double 精确 ≤ 2^32 量级，随后 `^` ToInt32）。
 5. 返回 `((t ^ (t >>> 14)) >>> 0) / 4294967296`（u32 / 2^32 精确，范围 `[0,1)`）。
 
-**对外 API（QA B4）**：JS 未导出但 fixture op `mulberry32` 必须可测；Rust 导出：
+**对外 API（QA B4 + QA 验证 BigInt 语义修正）**：JS 未导出但 fixture op `mulberry32` 必须可测；Rust 导出：
 ```rust
 pub struct Mulberry32 { a: i32 }
 impl Mulberry32 {
     pub fn new_i32(seed_i32: i32) -> Self;          // 已 ToInt32 的种子
-    pub fn from_js_value(seed: &JsValue) -> Self;   // 内部 jsnum::to_number_value → to_int32（对齐 `a |= 0`）
+    pub fn from_js_value(seed: &JsValue) -> Result<Self, JsTypeError>; // 对齐 `a |= 0`：ToNumeric；BigInt→mix TypeError
     pub fn next_f64(&mut self) -> f64;
     pub fn next_u32(&mut self) -> u32;              // Math.floor(next_f64()*2^32) 精确等价
 }
 ```
-fixture harness 必须走 `from_js_value`（种子 `"17"`/`null`/`undefined`/`NaN`/`±Infinity`/`0.5`/`1.5`/`-1.5` 等全部按 JS ToInt32）。
+- `a |= 0` 是位运算，操作数做 **ToNumeric** 而非 ToNumber：Number/String/Bool/Null/Undefined 走 ToNumber→ToInt32；**BigInt 种子与 Number 0 混合 → 抛 `TypeError("Cannot mix BigInt and other types, use explicit conversions")`**（实测 `mulberry32(1n)()`、`mulberry32(0n)()` 均抛该文案）。故 `from_js_value` 返回 `Result`，不得用显式 `Number(BigInt)` 吞掉。
+- fixture harness 走 `from_js_value`：`"17"`→17、`null`→0、`undefined`→0、`NaN`/`±Infinity`→0、`0.5`→0、`1.5`→1、`-1.5`→-1、`4294967297`→1、`-4294967297`→-1；BigInt 种子补录 `$jsThrow`（§6.3）。
 
 实测（fixture `lp-mulberry32-001..022`，全部 `count:4`；下表给 `seed_i32` 与前 3 个 u32，第 4 个及 `f64_bits_be[4]` 见 fixture）：
 
@@ -235,10 +271,10 @@ impl Mulberry32 {
 `fitFlapP0Bnb` 只接受数组类型（`Array.isArray`）且 `length ≥ 2`，否则返回 `null`（`[]`、单元素、`null`、`undefined`、`{length:2}`、字符串、数字、对象、布尔均 `null`；fixture `lp-fit-013a..i`）。
 
 元素形状（4 字段）：`trade_type / bnb_amount / token_amount / price_bnb`。**字段不做校验/预转换**，按 JS 强转语义使用：
-- `trade_type`：严格 `=== 'buy'`；`'BUY'`/缺失/`null`/其它 → 卖分支（`lp-fit-012`）。
-- `bnb_amount / token_amount / price_bnb`：任意 `JsValue`（含 number、字符串、缺失/`undefined`、`null`、`NaN`/`±Infinity`、数组/对象）。
-  - **seed** 用 `String(字段)`（`jsnum::to_string_value`）：`"1e7"`（字符串）的 `String` 是 `"1e7"`，而数字 `1e7` 是 `"10000000"`；`undefined`→`"undefined"`，`null`→`"null"`，`NaN`→`"NaN"`，`Infinity`→`"Infinity"`，`-0`→`"0"`。**因此字符串 `"1e7"` 与数字 `1e7` 产生不同 seed → 不同 P₀**（实测：seed `121003` vs `614913`；P₀ `5.468738086383598e-9` vs `5.481268760417286e-9`，见 §6.3 补录）。
-  - **loss 算术**用 `ToNumber(字段)`（`jsnum::to_number_value`）：字符串 `"1e7"` 转 10000000；`null`→0；`undefined`/缺失/对象→NaN；数组→ToString 后 Number。可在预抽后把 `g/tok/px` 各转一次 f64（对 JS 原始值无副作用，等价于每次算术中的 ToNumber），但 seed 必须用**转换前的原始值** `to_string_value`。
+- `trade_type`：严格 `=== 'buy'`；`'BUY'`/缺失/`null`/其它（**含 BigInt**，如 `trade_type:1n` 不等于 `'buy'` 且不抛）→ 卖分支（`lp-fit-012`；`trade_type=1n` 实测输出与 sell 分支相同 `5.658242017999786e-9`）。
+- `bnb_amount / token_amount / price_bnb`：任意 `JsValue`（含 number、字符串、缺失/`undefined`、`null`、`NaN`/`±Infinity`、数组/对象、**BigInt**）。
+  - **seed** 用 `String(字段)`（`jsnum::to_string_value`）：`"1e7"`（字符串）的 `String` 是 `"1e7"`，而数字 `1e7` 是 `"10000000"`；`undefined`→`"undefined"`，`null`→`"null"`，`NaN`→`"NaN"`，`Infinity`→`"Infinity"`，`-0`→`"0"`，BigInt→十进制串（`String(1n)="1"`，合法不抛）。**因此字符串 `"1e7"` 与数字 `1e7` 产生不同 seed → 不同 P₀**（实测：seed `121003` vs `614913`；P₀ `5.468738086383598e-9` vs `5.481268760417286e-9`，fixture `lp-fit-str-001`）。
+  - **loss 算术**：JS 源码对字段做**算术运算符**（`lb * g`、`ls * g`、`eth + ...`、`ds / tok`、`post / px`）。对普通值等价于 `ToNumber`（字符串 `"1e7"` 转 10000000；`null`→0；`undefined`/缺失/对象→NaN；数组→ToString 后 Number；可在预抽后转一次 f64，但 seed 必须用原始值 `to_string_value`）。**对 BigInt 字段：`number * BigInt`/`number / BigInt` 抛 `TypeError("Cannot mix BigInt and other types, use explicit conversions")`**（实测 `bnb_amount/token_amount/price_bnb` 任一为 BigInt 均抛，含第二 tick 才出现 BigInt 的情形；`loss` 计算在 seed 之后，抛错前 seed 已算但无副作用）→ Value 路径返回 `Err(JsTypeError(MIX))`；**不得**用 `to_number_value(BigInt)` 转数或静默返回初值。trade_type BigInt 不抛（不走算术）。
 - 元素为 `null`/`undefined` 时，JS 预抽循环读取 `t.trade_type` 抛 `TypeError`（Node 23.4.0 实测逐字文案）：
   - `[null, …]` → `"Cannot read properties of null (reading 'trade_type')"`（`lp-fit-014a`）
   - `[undefined, …]` → `"Cannot read properties of undefined (reading 'trade_type')"`（`lp-fit-014b`）
@@ -356,17 +392,19 @@ return b0 / (1e9 + b1)
 - 接受即更新基（同 `j` 的 `di=1` 使用 `di=0` 更新后的 `b`）；PRNG 调用序严格 `(it,j,di)`；`0.3+r` 单步加法；`step *=0.5` 6 次后终值 `0.015625 / 312500 / 0.0003125 / 0.0003125`；返回 `b0/(1e9+b1)` 无校验。
 - 禁止 FMA/`-ffast-math`/重排；任何优化须证明 PRNG 序、接受基、浮点运算序不变。
 
-#### 3.5.6 实测关键行为（fixture 全量 39 例）
+#### 3.5.6 实测关键行为（fixture 全量 43 例）
 
 | 场景 | 结果（bits） |
 |---|---|
 | 非数组/长度<2（`[]`、单元素、`null`、`undefined`、`{length:2}`、`"ab"`、`123`、`{}`、`true`） | `null` |
 | `[null, tick]` / `[undefined, tick]` | 抛 `TypeError`（逐字文案见 §3.5.1） |
 | B1 synth 30（R=6.14,h=107036752,lb=0.99） | `p0=5.546337995470633e-9` (`3e37d2435bacbcee`，`Object.is(FLAP_LAUNCH_PRICE_BNB)`)；`seed=696778`；`best_l0=0`；`accepts=0`（初值 loss=0，严格 `<` 零更新；snapshots 0/299/1799 仅 step 减半） |
-| B2 synth 30（R=8.53,h=70911234） | `p0=7.937777509615086e-9` (`3e410bd6deacf562`)；`seed=775375`；`seed_str="8.151141501161056e-9\|12286500.42484653"`；`best_l0=9.921259696927162` (`4023d7af59dad99e`)；`accepts=115`；snap 0/299/1799 见 §6.3 |
+| B2 synth 30（R=8.53,h=70911234） | `p0=7.937777509615086e-9` (`3e410bd6deacf562`)；`seed=775375`；`seed_str="8.151141501161056e-9\|12286500.42484653"`；`best_l0=9.921259696927162` (`4023d7af59dad99e`)；`accepts=115`；snap 0/299/1799 见 §6.2 |
 | 2-tick 全零 / NaN bnb / price=0 / token=0 / `{}` | `p0=5.546337995470633e-9`（初值）；`best_l0` 分别 NaN/NaN/Infinity/Infinity/NaN；`accepts=0`；seed 分别 50020/614913/883824/235294/468039 |
-| `'BUY'` + `'sell'` | `p0=5.949796676056158e-9` (`3e398ddee17dd0d3`)（对应 fixture 向量，§6.3） |
-| 字符串 `token_amount:"1e7"`（补录） | `seed_str="5.5e-9\|1e7"`、`seed=121003`、`p0=5.468738086383598e-9` (`3e377cf0ecedaa96`)；与数值 `1e7` 的 `5.481268760417286e-9` 不同 |
+| `'BUY'` + `'sell'` | `p0=5.949796676056158e-9` (`3e398ddee17dd0d3`)（对应 fixture `lp-fit-012`，§6.2） |
+| 字符串 `token_amount:"1e7"`（已录 `lp-fit-str-001`） | `seed_str="5.5e-9\|1e7"`、`seed=121003`、`p0=5.468738086383598e-9` (`3e377cf0ecedaa96`)；与数值 `1e7` 的 `5.481268760417286e-9` 不同 |
+| 字段含 `$jsBigInt`（bnb/token/price 任一） | 抛 `TypeError("Cannot mix BigInt and other types, use explicit conversions")`（seed 先算但无副作用）；`trade_type:1n` 不抛、走卖分支（sell+buy 输出 `5.658242017999786e-9`）；见 §6.3 补录 |
+| `mulberry32(1n)`/`(0n)` 种子（补录） | `a |= 0` 位运算混型抛 `TypeError("Cannot mix BigInt and other types, use explicit conversions")`（不是 "Cannot convert…"） |
 
 ---
 
@@ -386,7 +424,7 @@ return b0 / (1e9 + b1)
   - 所有字段经 JS `+` 串联（`jsnum::to_string_value`）：`undefined→"undefined"`、`null→"null"`、`NaN→"NaN"`、`Infinity→"Infinity"`、`-0→"0"`、数字最短往返串（§3.1；**依赖 jsnum tie 修正**）、字符串原样（`"1e7"` 保持 `"1e7"`）。无空格。
   - 版本串固定 `'flap-fit-v1'`；改 `fitFlapP0Bnb` 输出时须同步改版本串并重录缓存（JS 注释约束）。
 - 命中：`hit !== undefined` 直接返回（不调 fit）；未命中调 fit；`p0 != null && p0 > 0` 才写入内存 Map 并追加文件（`Infinity > 0` 为真，会写入 `"Infinity"`；`NaN` 不写）。写文件：`appendFileSync(path, `${hash} ${p0}\n`)`，`p0` 用 `String(p0)`；写失败只 `warn("flap P0 拟合缓存写入失败（不影响本次结果）: <msg>")`、不改返回值。
-- 实测指纹（fixture `cache_fingerprint` 9 例）：
+- 实测指纹（fixture `cache_fingerprint` 10 例）：
 
 | id | 输入 | `fp_length` | `sha1` |
 |---|---|---:|---|
@@ -462,15 +500,15 @@ function synthTicks(n, R, h, lb = 0.99) {
 
 ---
 
-## 6. Fixture 对齐：`rust/fixtures/core/launch-price.json`（221 例）
+## 6. Fixture 对齐：`rust/fixtures/core/launch-price.json`（**228 例**，现状文件）
 
 ### 6.1 文件头、编码、inputSemantics（与已录文件一致）
 
-- `schemaVersion:1`；`file:"launch-price.json"`；`module:"core.launch-price"`；`jsModule:"src/market-analysis/launch-price.js"`；`baselineCommit:"093732b3"`；`oracle:{node:"v23.4.0",v8:"12.9.202.28-node.11"}`；`generator:"scripts/rust-parity/record-core-leaf-fixtures.cjs"`；`sourceDigests` 含 JS 源、两份 spec（**spec 修订后为录制时旧哈希，复录时刷新**）与 recorder。
+- `schemaVersion:1`；`file:"launch-price.json"`；`module:"core.launch-price"`；`jsModule:"src/market-analysis/launch-price.js"`；`baselineCommit:"093732b3"`；`oracle:{node:"v23.4.0",v8:"12.9.202.28-node.11"}`；`generator:"scripts/rust-parity/record-core-leaf-fixtures.cjs"`；`sourceDigests` 含 JS 源、两份 spec（**spec 修订后为录制时旧哈希，复录时刷新**）与 recorder；现状文件新增 `qaAdditions` 段记录 QA 补录。
 - 编码：
   - `$jsNumber`：`{"$jsNumber":"NaN"|"Infinity"|"-Infinity"|"-0"}`；
   - `$jsUndefined`：`{"$jsUndefined":true}`；
-  - **`$jsBigInt`**：`{"$jsBigInt":"<十进制整数>"}`（仅输入侧，用于 `p0_bnb_from_max_raising.maxRaisingWei`；正则 `^-?\d+$`；集成层需按 `js-numeric.md` §6.1 扩展 `core-fixture-codec.cjs` 的 encode/decode/validateEncoded）；
+  - **`$jsBigInt`**：`{"$jsBigInt":"<十进制整数>"}`（正则 `^-?\d+$`；`core-fixture-codec.cjs` 已统一 encode/decode/validateEncoded；现有 228 例输入侧用于 `p0_bnb_from_max_raising.maxRaisingWei`；**本版新增 floor 返回 BigInt 的补录用例允许输出侧同编码**）；
   - `$jsThrow`：`{"$jsThrow":{"name":"TypeError"|"Error","message":"<Node v23.4.0 实测逐字>"}}`（仅期望输出）。
 - `inputSemantics` 要点（与 fixture 原文对齐）：
   - ops：`constants / resolve_launch_price_bnb / floor_launch_price_bnb / p0_bnb_from_max_raising / mulberry32 / fit_flap_p0_bnb / cache_fingerprint / cache_line / cache_line_parse / cache_load_missing`（后四者为 FA 消费端用例，归属 `richer-fa` §4）。
@@ -488,19 +526,19 @@ function synthTicks(n, R, h, lb = 0.99) {
     - `cache_load_missing`: input `{}`；expected `[]`。
   - `bits`：16 位大端 hex（`DataView.setFloat64`）；NaN 的 `bits_be` 为 `null`（V8 NaN payload 依运算而异，以 `$jsNumber` 结构比较）；±0/±Infinity 附 bits。
 
-### 6.2 已录制覆盖（221 例；op/计数对齐）
+### 6.2 已录制覆盖（**228 例**；op/计数对齐）
 
-- counts：`total: 221`；byGroup：`constants 1, resolve_launch_price_bnb 24, floor_launch_price_bnb 43, p0_bnb_from_max_raising 72, mulberry32 22, fit_flap_p0_bnb 39, cache_fingerprint 9, cache_line 2, cache_line_parse 9`（其中 op `cache_line_parse` 8 + op `cache_load_missing` 1）。
+- counts：`total: 228`；byGroup：`constants 1, resolve_launch_price_bnb 24, floor_launch_price_bnb 43, p0_bnb_from_max_raising 72, mulberry32 22, fit_flap_p0_bnb 43, cache_fingerprint 10, cache_line 4, cache_line_parse 9`（其中 op `cache_line_parse` 8 + op `cache_load_missing` 1）。QA 补录（`qaAdditions`）包括：`lp-fit-tie-001`、`lp-fit-str-001`、`lp-fit-null-001`、`lp-fit-tie-cache-001`、`lp-cache-fp-010`、`lp-cache-line-003/004`（`lp-cache-line-004` 锁 `p0=Infinity` 写行 `"Infinity"`），且 `lp-fit-004/012/017a/017b` 等向量完整内嵌 `input.ticks`。
 - 字段：`id, group, op, input, expected, sourceTest, expected_bits_be?, note?, jsOnly?`；`constants` 每常量给 `{value, bits_be, string}`（`string` 为 JS `String(v)`）。
 
-**关键向量与期望（完整 221 例以 fixture 为准）**：
+**关键向量与期望（完整 228 例以 fixture 为准）**：
 
 1. **constants**：`lp-const-001`（§2 表三常量）。
 2. **resolve**（24 例）：`lp-resolve-001..004` fourmeme（quoteToken `"0xquote"/null/undefined/""`）→ FM；`005..008` flap 同 pattern → FL；`009` gang→null；`010` FOURMEME→null；`011` Flap→null；`012` `"flap "`→null；`013` `" fourmeme"`→null；`014` `""`→null；`015` null→null；`016` undefined→null；`017` 123→null；`018` 123+quote→null；`019` true→null；`020` `{}`→null；`021` `[]`→null；`022` `"0xabc"`→null；`023` `"FLAP"`→null；`001b` 缺 quoteToken + flap→FL。
 3. **floor**（43 例）：§3.2 全表；其中 `lp-floor-025..035,037` 共 12 例标 `jsOnly`（字符串/布尔 quirk，语义见 §3.2；Value adapter 必须通过）。
 4. **p0**（72 例，`lp-p0-001..072`）：含 `$jsBigInt`、number、字符串（十进制/hex/空白/非法）、`true/false/null/undefined`、`Infinity`（rate 与 maxRaising）、10^400、MAX_VALUE、非法组合；A1/A2 锚见 §3.3。全部走 `jsnum` BigInt/字符串转换。
 5. **mulberry32**（22 例）：§3.4 表全量（seed 输入含 `null`/`undefined`/`"17"`/`0.5`/`1.5`/`-1.5`/`±Infinity`/`4294967296`/`4294967297`/`-4294967297`/`NaN`/`±2^31`；`count:4`）；每例期望 `{seed_i32,u32[4],f64[4],f64_bits_be[4]}`。API 必须支持任意 JS 值输入（§3.4 `from_js_value`）。
-6. **fit**（39 例）：
+6. **fit**（43 例，含 12 fuzz + `lp-fit-tie-001`/`lp-fit-str-001`/`lp-fit-null-001` 等 QA 补录）：
    - `lp-fit-001`（B1）：`synthTicks(30,6.14,107036752)` 逐值固化在 fixture（首 tick `{buy,0.1,17566378.978682518,5.726635762198851e-9}`，末 tick `{buy,0.08672732231574065,7059848.251176238,1.227713310489003e-8}`）；`p0=5.546337995470633e-9` (`3e37d2435bacbcee`)，`seed=696778`，`seed_str="5.726635762198851e-9|17566378.978682518"`，`best_l0=0` (`0000…`)，`accepts=0`；snapshots 0/299/1799：`b=(6.14,107036752,0.99,1.01)` 不变、`bestL=0`，step 0 轮 `(1,2e7,0.02,0.02)`、299 轮 `(0.5,1e7,0.01,0.01)`、1799 轮 `(0.015625,312500,0.0003125,0.0003125)`。
    - `lp-fit-002`（B2）：`synthTicks(30,8.53,70911234)`（首 tick `{buy,0.1,12286500.42484653,8.151141501161056e-9}`，末 tick `{buy,0.08672732231574065,5949098.489080429,1.454077330648072e-8}`）；`p0=7.937777509615086e-9` (`3e410bd6deacf562`)，`seed=775375`，`seed_str="8.151141501161056e-9|12286500.42484653"`，`best_l0=9.921259696927162` (`4023d7af59dad99e`)，`accepts=115`；snapshots：
      - 0 轮：`b0=6.598738808473572 [401a651bc944f5c2]`、`b1=90878047.37828267 [4195aac17d835c88]`、`b2=1.00665975592006 [3ff01b47429e0419]`、`b3=1.01 [3ff028f5c28f5c29]`、`bestL=5.640484817142851 [40168fdb407cda33]`、steps 初始；
@@ -529,21 +567,31 @@ function synthTicks(n, R, h, lb = 0.99) {
      - 299 轮：`b0=1.4920491288974889 [3ff7df6ee84a3d74]`、`b1=4644967485.46838 [41f14dc943d77e7c]`、`b2=1.497494203088805 [3ff7f5bc7b4374bc]`、`b3=1.4999216598505154 [3ff7ffaddab9eb85]`、`bestL=5052.751420268581 [40b3bcc05d14271b]`、steps `(0.5,1e7,0.01,0.01)`；
      - 1799 轮：`b0=3.0071587131088022 [40080ea93a357853]`、`b1=9367846417.459652 [420172eff08bad5e]`、`b2=1.4999734942824579 [3ff7ffe434ecf5c2]`、`b3=1.4999216598505154 [3ff7ffaddab9eb85]`、`bestL=5031.375031281532 [40b3a760020cd128]`、steps `(0.015625,312500,0.0003125,0.0003125)`。
    - `lp-fit-fuzz-001..012`（PRNG `mulberry32(0x51A7F17)`，n=2/3/5）：fixture 记每个输入 ticks 与期望；`p0`/`seed`/`accepts` 依次为：`001 4.880798248009187e-9/468926/86`、`002 7.465895160252475e-9/590892/98`、`003 5.912912084885069e-9/910004/72`、`004 6.063803472151337e-9/284942/735`、`005 5.773111023177871e-9/750741/625`、`006 5.290745494791661e-9/217471/77`、`007 5.88418947634785e-9/37375/322`、`008 6.710093451778419e-9/936852/76`、`009 7.022703472685649e-9/764877/93`、`010 7.520644531649233e-9/47798/77`、`011 7.055878704115053e-9/215461/328`、`012 7.533338530482424e-9/237769/92`。
-7. **cache_fingerprint**（9 例）：§4.1 表；`lp-cache-fp-003..006` 标 `jsOnly`（undefined/null/NaN/字符串字段，Value 路径必须通过）。
-8. **cache_line**（2 例）与 **cache_line_parse / cache_load_missing**（9 例）：§4.1/§4.2 表；`cache_line_parse` 输入为 `{txt}`，期望 `[{hash,value,bits_be,value_text}]`；`cache_load_missing` 输入 `{}`、期望 `[]`。
+7. **cache_fingerprint**（10 例，含 QA 补录 `lp-cache-fp-010` 35-tick tie 输入）：§4.1 表；`lp-cache-fp-003..006` 标 `jsOnly`（undefined/null/NaN/字符串字段，Value 路径必须通过）。
+8. **cache_line**（4 例）与 **cache_line_parse / cache_load_missing**（9 例）：§4.1/§4.2 表；`cache_line_parse` 输入为 `{txt}`，期望 `[{hash,value,bits_be,value_text}]`；`cache_load_missing` 输入 `{}`、期望 `[]`；新增 `lp-cache-line-003`（35-tick tie 指纹行）、`lp-cache-line-004`（p0=Infinity 行文本 `"<hash> Infinity\n"`）。
 
-### 6.3 现有 221 例未覆盖、**必须补录**的用例（QA B1/B2）
+### 6.3 现有 228 例未覆盖、**必须补录**的用例（QA 验证 B2/N3/隐式 ToNumber）
 
-| 补录 id | 输入 ticks | 期望（Node v23.4.0 实测） |
+> 原 QA 预审补录项（tie、字符串 `"1e7"`、null 字段、35-tick tie 缓存等）现已在 228 例中；以下为 **QA 验证报告新发现**（BigInt floor、p0 BigInt rate、fit BigInt 字段、mulberry32 BigInt 种子）尚缺的用例，须按同一受审计 recorder 补录（本任务不改 fixture）：
+
+| 补录 id 组 | 输入 | 期望（Node v23.4.0 实测） |
 |---|---|---|
-| `lp-fit-tie-001`（jsnum tie 闸门耦合） | `[{trade_type:'buy',bnb_amount:0.1,token_amount:<double bits 42d6eaac64f9c128 = 100788681828100.62>,price_bnb:5.5e-9},{trade_type:'buy',bnb_amount:0.2,token_amount:18000000,price_bnb:5.8e-9}]` | `seed_str="5.5e-9\|100788681828100.62"`（若实现用 `{:e}` 则得错误 `|1.0078868182810063e14` 或近似）；`seed=644647`；`p0=1.2992759233875921e-12` bits **`3d76db6b2709ae62`**；必须同时核对 `jsnum::number_to_string` 对 `42d6eaac64f9c128` 输出 `"100788681828100.62"` |
-| `lp-fit-str-001`（字符串字段 coercion） | `[{trade_type:'buy',bnb_amount:0.1,token_amount:"1e7",price_bnb:5.5e-9},{trade_type:'buy',bnb_amount:0.2,token_amount:18000000,price_bnb:5.8e-9}]` | `seed_str="5.5e-9\|1e7"`；`seed=121003`；`p0=5.468738086383598e-9` bits **`3e377cf0ecedaa96`**（对比数值 `1e7`：`5.481268760417286e-9`） |
-| `lp-fit-null-001`（可选，补 null 字段） | `[{trade_type:'buy',bnb_amount:null,token_amount:null,price_bnb:null}, …]` | seed 文本用 `"null"`，loss 算术 ToNumber(null)=0；期望由 recorder 录 Node |
-| 缓存 35-tick tie 输入（建议） | 把 `lp-fit-015` 某 tick token_amount 替换为 `42d6eaac64f9c128` | 指纹/缓存的 `String(token_amount)` 必须为 `"100788681828100.62"`（锁死 jsnum tie → 指纹联动） |
+| `lp-floor-bigint-*`（核心 B2 传播） | `floorLaunchPriceBnb(1n, "2e-9")` | **`{"$jsBigInt":"1"}`**（返回原 BigInt；**不得返回 `"2e-9"`**） |
+| 同上 | `(2n,"1")` / `(2n,"3")` / `(1n,"0")` / `(1n,"-1")` / `(1n,"0x2")` / `(1n," 2 ")` | `"1"` / `{"$jsBigInt":"2"}` / `1n` / `1n` / `1n` / `1n` |
+| 同上 | `(3n,"0x2")` / `(20n,"0x10")` / `(30n,"0b10")` / `(30n,"0o10")` | `"0x2"` / `"0x10"` / `"0b10"` / `"0o10"`（String） |
+| 同上 | `(1n,1n)` / `(2n,1n)` / `(1n,0n)` / `(10n,20n)` / `(10n,10n)` / `(10n,9n)` | `1n` / `1n` / `1n` / `10n` / `10n` / `9n` |
+| 同上 | `(1n,true)` / `(2n,true)` / `(1n,false)` / `(1n,null)` / `(1n,undefined)` / `(1n,NaN)` / `(1n,Infinity)` / `(1n,-Infinity)` | `1n` / `true` / `1n` / `1n` / `1n` / `1n` / `1n` / `1n` |
+| 同上 | `(1n,0.5)` / `(1n,0.0001)` / `(1n,1.5)` / `(2n,1)` / `(2n,1.999)` / `(2n,2.0001)` | `0.5` / `0.0001` / `1n` / `1` / `1.999` / `2n` |
+| 同上 | `(-1n,"2e-9")` / `(0n,"2e-9")` | `null` / `null`（`launchConst >0` 拒） |
+| `lp-p0-bigint-rate-*` | `p0BnbFromMaxRaising(14100000000000000000n, 10n)`；`(…,1n)`；`(1n,1n)` | `$jsThrow {"name":"TypeError","message":"Cannot mix BigInt and other types, use explicit conversions"}` |
+| 同上 | `(14100000000000000000n, 0n)` / `(…, -1n)` / `(0n,10n)` / `(null,10n)` | `null`（guard 先拒，不抛） |
+| 同上 | `(14100000000000000000n, true)` / `(…, "10")` | `4.496208e-9` / `4.496208e-8`（非 BigInt 强转） |
+| `lp-fit-bigint-*` | 任一 tick 的 `bnb_amount`/`token_amount`/`price_bnb` 为 `$jsBigInt`（含第二 tick 才出现） | `$jsThrow {"name":"TypeError","message":"Cannot mix BigInt and other types, use explicit conversions"}` |
+| 同上 | `trade_type: {"$jsBigInt":"1"}`（其余数值正常，二 tick sell/buy 组合） | 不抛，按非 `'buy'` 卖分支（sell+buy 实测 p0 `5.658242017999786e-9` bits `3e384d4d8a4d26e5`） |
+| `lp-mulberry32-bigint-*` | `seed: {"$jsBigInt":"1"}` / `{"$jsBigInt":"0"}` | `$jsThrow {"name":"TypeError","message":"Cannot mix BigInt and other types, use explicit conversions"}`（`a |= 0` 位运算混型） |
+| `lp-cache-fp-bigint-*`（可选） | tick 字段 BigInt | `String(BigInt)` 参与指纹（如 `1`），不抛（`+` 拼接 ToString 合法） |
 
-> 现有 fixture 221 例中 `lp-fit-012` 是 `BUY 0.1/1e7/5.5e-9 + sell 0.05/8e6/6.1e-9`（p0=`5.949796676056158e-9`）；QA 复核若使用其它 tick 组合（如 `sell 0.2/8e6/5.8e-9`）得到的值不属于本 fixture 项，不得替换本项输入。
-
-补录须由集成层/QA 按同一受审计 recorder 流程执行（本任务不改 fixture）；补录前验收项 2/（tie）不得勾选。
+> 现有 228 例中 `lp-fit-012` 是 `BUY 0.1/1e7/5.5e-9 + sell 0.05/8e6/6.1e-9`（p0=`5.949796676056158e-9`），不得替换输入；补录前对应验收项不得勾选通过。
 
 ---
 
@@ -569,13 +617,15 @@ pub const FOURMEME_P0_MAXRAISING_COEF: f64 = f64::from_bits(0x3df5e9cbd963978f);
 
 pub fn resolve_launch_price_bnb(platform: Option<&str>, quote_token: Option<&str>) -> Option<f64>;
 pub fn floor_launch_price_bnb(launch_const_bnb: Option<f64>, min_rel_price_bnb: Option<f64>) -> Option<f64>;
-pub fn floor_launch_price_bnb_value(launch_const_bnb: &JsValue, min_rel_price_bnb: &JsValue) -> JsValue; // 或 Result/原值枚举
-pub fn p0_bnb_from_max_raising(max_raising_wei: &JsValue, quote_bnb_rate: &JsValue) -> Option<f64>;
+pub fn floor_launch_price_bnb_value(launch_const_bnb: &JsValue, min_rel_price_bnb: &JsValue) -> JsValue; // 原值（含 BigInt/String/Bool）
+pub fn p0_bnb_from_max_raising_values(max_raising_wei: &JsValue, quote_bnb_rate: &JsValue) -> Result<Option<f64>, JsTypeError>; // 正 BigInt rate→Err(MIX)
+pub fn p0_bnb_from_max_raising_typed(max_raising_num: f64, quote_bnb_rate: f64) -> Option<f64>; // 可选数值快路径（不得用于 Value 对拍）
 
 pub struct FitTickValue { pub trade_type: JsValue, pub bnb_amount: JsValue, pub token_amount: JsValue, pub price_bnb: JsValue }
-pub fn fit_flap_p0_bnb_values(ticks: &[JsValue]) -> Result<Option<f64>, JsTypeError>;
+pub fn fit_flap_p0_bnb_values(ticks: &[JsValue]) -> Result<Option<f64>, JsTypeError>; // BigInt 字段→Err(MIX)
 pub fn fit_flap_p0_bnb_typed(ticks: &[FitTickF64]) -> Option<f64>; // 可选快路径，仅数值输入
 pub struct Mulberry32 { a: i32 }
+impl Mulberry32 { pub fn from_js_value(seed: &JsValue) -> Result<Self, JsTypeError>; /* BigInt seed→Err(MIX) */ }
 ```
 
 ### 7.3 数值顺序与确定性
@@ -602,16 +652,16 @@ pub struct Mulberry32 { a: i32 }
 
 ---
 
-## 8. 验收清单（修订）
+## 8. 验收清单（修订，QA 验证 B2/N3）
 
 1. `cargo test -p richer-core` 全绿；`launch_price`/`jsnum` 零 DB/零网络/零时钟。
-2. **前置闸门**：`jsnum::number_to_string` 通过 tie 反例 + ≥100k fuzz；`jsnum::log` 通过 ≥100k V8 位级闸门（`js-numeric.md` §7.3/§7.4）。未通过前本模块不得判 PASS。
-3. 三常量 bits 精确（`3e334f98528da557`/`3e37d2435bacbcee`/`3df5e9cbd963978f`）；`resolve`、`floor`（含 12 个 jsOnly quirk 经 Value adapter）、`p0`（含 72 例 BigInt/字符串/hex/超大）全部通过。
-4. `Mulberry32::from_js_value` 对 fixture 22 种子（含 `"17"`/`null`/`undefined`/`NaN`/`±Inf`/小数/±2^32 回绕）前 4 个 u32/f64 bits 全等。
-5. **`rust/fixtures/core/launch-price.json` 221 例全部通过**：`fit_flap_p0_bnb` 39 例（含 B1/B2 快照、2-tick、`{}`/NaN/0/缺字段、大写 `BUY`、null 元素 TypeError 文案、35-tick、12 fuzz）逐位/逐字段相等；`cache_*` 9+2+9 例由 `richer-fa` 承接并通过（SHA-1 依赖在 FA）。
-6. **补录用例**（§6.3）：`lp-fit-tie-001`（seed_str `5.5e-9|100788681828100.62`、seed 644647、p0 bits `3d76db6b2709ae62`）、`lp-fit-str-001`（`5.5e-9|1e7`、seed 121003、p0 bits `3e377cf0ecedaa96`）在 Value 路径通过；否则验收 2 不勾选。
-7. `FitTickValue` Value 路径覆盖所有字符串/缺失/null/NaN 字段用例与缓存指纹 `jsOnly` 例；不得用 typed `f64` 冒充 `undefined` 或丢字符串 coercion。
-8. 源码审查：无 FMA/`mul_add`；无 `f64::round`/`format!` 替代 jsnum；无 `SystemTime::now`/I/O/rand；`rich-core` 无 `sha1` 依赖；`rich-fa` Cargo 更新（如用 `sha1`）已登记。
+2. **前置闸门**：`jsnum::number_to_string` tie+≥100k fuzz；`jsnum::log` ≥100k V8 位级；**`jsnum` BigInt 比较（§3.5.5）与 `parse_int` V8 算法（§3.4）通过**（`js-numeric.md` §7.7–§7.9）。未通过前本模块不得判 PASS。
+3. 三常量 bits 精确（`3e334f98528da557`/`3e37d2435bacbcee`/`3df5e9cbd963978f`）；`resolve`、`floor`（现有 43 例含 12 个 jsOnly quirk 经 Values adapter）+ **新增 BigInt floor 用例**（`(1n,"2e-9")→1n` 等，§6.3）、`p0`（现有 72 例 + **quoteBnbRate 正 BigInt 抛 mix TypeError**、0n/负 BigInt/前置 null 不抛）全部通过。
+4. `Mulberry32::from_js_value` 对 fixture 22 种子（含 `"17"`/`null`/`undefined`/`NaN`/`±Inf`/小数/±2^32 回绕）前 4 个 u32/f64 bits 全等；**BigInt seed 抛 mix TypeError**（`from_js_value` 返回 Err，§6.3）。
+5. **`rust/fixtures/core/launch-price.json` 228 例全部通过**：`fit_flap_p0_bnb` 43 例（含 B1/B2、2-tick、`{}`/NaN/0、大写 `BUY`、null 元素 TypeError、35-tick、12 fuzz、tie/str/null 补充）、`cache_*` 10+4+9 例由 `richer-fa` 承接（SHA-1 依赖在 FA）。
+6. **补录用例**（§6.3）：上述 228 例已含 tie/str/null；**新增缺口中必须补录**——floor BigInt 组（`lp-floor-bigint-*`，含 `(1n,"2e-9")→{"$jsBigInt":"1"}`）、p0 BigInt rate（`$jsThrow` mix）、fit BigInt 字段（`$jsThrow` mix，trade_type BigInt 不抛）、mulberry32 BigInt seed（`$jsThrow` mix）；补录前对应验收项不得勾选。
+7. `FitTickValue` Value 路径覆盖字符串/缺失/null/NaN/BigInt 字段与缓存指纹 `jsOnly` 例；不得用 typed `f64` 冒充 `undefined`、不得用 `to_number_value(BigInt)` 吞掉 mix TypeError。
+8. 源码审查：`launch_price` fit/loss 无 FMA/`mul_add` 与重排；无 `f64::round`/`format!` 替代 jsnum；无 `SystemTime::now`/I/O/rand；`richer-core` 无 `sha1` 依赖；`richer-fa` Cargo 更新（如用 `sha1`）已登记。（注意：`jsnum::parse_int` 分支 C **按设计使用 `f64::mul_add`**，不属 fit/loss 禁 FMA 范围。）
 9. 现有 JS 单测重放：`_test_launch_price_p0.cjs` A/B（C/D 归 T4a）、`_test_fa_backtest_speedups.cjs` C1 锚、`_test_current_vs_launch_factor.cjs` G/H 行为/常量断言。
 
 ---
@@ -621,15 +671,16 @@ pub struct Mulberry32 { a: i32 }
 | # | 事项 | 裁定/落地 |
 |---|---|---|
 | Q1 | `Math.log` 位模式 | 与 `js-numeric.md` §8 Q1 同一裁定：内嵌 V8 `ieee754` 或经 100k bits 全等验证的实现；`fit` 验收以 `jsnum::log` 闸门通过为前提；禁止 std/libm 默认；若不可达为 blocking 并升级用户，不得容差。 |
-| Q2 | `mulberry32` 导出/种子 API | 导出 `Mulberry32`；`from_js_value(&JsValue)` 内部 ToNumber+ToInt32（对齐 `a |= 0`），另提供 `new_i32`；fixture 22 例走 `from_js_value`。 |
-| Q3 | `floor` 非 number 入参 | 严格保留 quirk：提供 typed `Option<f64>` + `floor_launch_price_bnb_value(&JsValue)` 适配器，fixture 12 个 `jsOnly` quirk 例经适配器通过；不得简化为 typed-only 丢 quirk。 |
-| Q4 | BigInt `$jsBigInt` 输入 | 统一按 `js-numeric.md` §6.1（`$jsBigInt` 十进制整数串；编码器扩展由集成层执行）；Rust 用 `JsValue::BigInt` / `JsBigNumber`，经 `jsnum` 正确舍入；fixture 72 例含 BigInt。 |
-| Q5 | `FitTick` 非 number 字段 | 必须保留 JS 强转：`FitTickValue`（`JsValue` 字段）+ Value 主路径；typed 快路径仅数值特化；字符串/缺失/null/NaN 语义与 seed ToString / loss ToNumber 分离（§3.5.1）；补录 `lp-fit-str-001`、`lp-fit-tie-001`。 |
-| Q6 | `Infinity` 写缓存 | 逐字复刻：`p0 != null && p0 > 0` 对 `Infinity` 为真 → 内存/文件写 `"Infinity"`；重载 `Number.isFinite` 拒（丢弃）。低优先级边缘，不改变语义。 |
+| Q2 | `mulberry32` 导出/种子 API | 导出 `Mulberry32`；`from_js_value(&JsValue) -> Result<Self, JsTypeError>` 对齐 `a |= 0`（ToNumeric：Number/String/Bool/Null/Undefined→ToInt32；**BigInt→mix TypeError**）；另提供 `new_i32`；fixture 22 例 + BigInt seed 补录走 `from_js_value`。 |
+| Q3 | `floor` 非 number 入参（含 BigInt） | **Lead 裁定严格 JS 语义**：提供 typed `Option<f64>` + `floor_launch_price_bnb_value(&JsValue) -> JsValue`（原值返回，含 BigInt/String/Bool）；BigInt↔String 比较按 jsnum StringToBigInt（`(1n,"2e-9")` 返回 `1n`，不是 `"2e-9"`）；现有 12 个 jsOnly + 新增 `lp-floor-bigint-*` 用例全通过；不得丢 quirk。 |
+| Q4 | BigInt `$jsBigInt` 输入/输出与 p0 rate | `$jsBigInt` 由 codec 统一编解码（当前 72 例输入侧；新 floor BigInt 输出侧同编码）；`p0BnbFromMaxRaising` 的 `maxRaisingWei` 显式 Number(BigInt) 合法，**`quoteBnbRate` 正 BigInt 抛 `"Cannot mix BigInt and other types, use explicit conversions"`**，0n/负 BigInt 或 maxRaising 先拒返回 null；Value 入口返回 `Result<Option<f64>, JsTypeError>`。 |
+| Q5 | `FitTick` 非 number/BigInt 字段 | `FitTickValue`（`JsValue` 字段）+ Value 主路径；字符串/缺失/null/NaN 保留 seed ToString vs loss ToNumber 分离；**任一 bnb/token/price 为 BigInt → 抛 mix TypeError**（`trade_type:BigInt` 仅不匹配 `'buy'`，不抛）；补录 `lp-fit-bigint-*`。 |
+| Q6 | `Infinity` 写缓存 | 逐字复刻：`p0 != null && p0 > 0` 对 `Infinity` 为真 → 内存/文件写 `"Infinity"`；重载 `Number.isFinite` 拒（丢弃）；fixture `lp-cache-line-004` 已锁。 |
 | Q7 | 缓存/SHA-1 归属 | 全部留 `richer-fa`（T4a）；`launch-price.json` 的 cache 组为消费端集成用例，由 `richer-fa` 实现/harness 承接；`richer-core` 零 sha1 依赖；若 `richer-fa` 用 `sha1` crate 则在其 Cargo.toml 更新并锁版本。 |
 | Q8 | `test-matrix.json` 归属 | `test/_test_launch_price_p0.cjs` 应由 Lead/PM 同步为 `richer-core`；本 spec 不改 JSON。 |
 | Q9 | 优化自由度 | 迁移先逐字 1800×4×2；任何加速须证明 PRNG 调用序/接受基/运算顺序不变，并以 B2 轨迹快照反证。 |
 | Q10 | fixture 录制入口/内部态 | 采用已录制的**受审计源码插桩**方案（§6.1 `trace_source`/`mulberry32` 源码提取/真实 FA 临时文件 roundtrip + `sourceDigests`），不用手抄期望；补录用例由同一 recorder 流程生成并断言 `Object.is(p0, real)`。 |
+| Q11 | 与新 QA 验证偏差联动 | BigInt 比较/相等与 `parse_int` 的 V8 分块 FMA 裁定见 `js-numeric.md` §8 Q9/Q10；本模块 floor/p0/fit/Mulberry32 已按同一严格 Node/V8 语义写入 §3.2/§3.3/§3.4/§3.5.1，无剩余裁量。 |
 
 ---
 
@@ -638,9 +689,11 @@ pub struct Mulberry32 { a: i32 }
 - JS 源：`/Users/nobody1/Desktop/Codes/richer-js/src/market-analysis/launch-price.js`
 - 依赖 spec：`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/specs/richer-core/js-numeric.md`（Number→String/log/tie 闸门）
 - QA 预审：`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/gates/qa-m1-spec-review-core-leaves.md`
+- **QA 实现验证报告（B2/N3 修正依据）**：`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/gates/qa-m1-core-leaves-verification.md`
 - 依赖裁定：`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/design/crate-dependency-adjudication.md`（§2 #7/#23、§3.3、§4 拓扑序 2、§4.1）
 - 调用端 spec：`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/specs/richer-fa/M1-T4a-spec.md`（§7.3、§9.2 `fa-t4a-p0-001`、§12 Q14）
-- 已录制 fixture：`/Users/nobody1/Desktop/Codes/richer-js/rust/fixtures/core/launch-price.json`（221 例）；编码器 `/Users/nobody1/Desktop/Codes/richer-js/scripts/rust-parity/core-fixture-codec.cjs`；录制器 `/Users/nobody1/Desktop/Codes/richer-js/scripts/rust-parity/record-core-leaf-fixtures.cjs`
+- 已录制 fixture：`/Users/nobody1/Desktop/Codes/richer-js/rust/fixtures/core/launch-price.json`（**228 例**）；编码器 `/Users/nobody1/Desktop/Codes/richer-js/scripts/rust-parity/core-fixture-codec.cjs`；录制器 `/Users/nobody1/Desktop/Codes/richer-js/scripts/rust-parity/record-core-leaf-fixtures.cjs`
+- 被测实现（QA 验证对象）：`/Users/nobody1/Desktop/Codes/richer-js/rust/crates/richer-core/src/launch_price.rs`（§3.2 floor Value 适配器、§3.3 p0、§3.4 Mulberry32、§3.5 fit 均须按本修订复核）
 - 测试锚：`/Users/nobody1/Desktop/Codes/richer-js/test/_test_launch_price_p0.cjs`、`/Users/nobody1/Desktop/Codes/richer-js/test/_test_fa_backtest_speedups.cjs`（C 段）、`/Users/nobody1/Desktop/Codes/richer-js/test/_test_current_vs_launch_factor.cjs`、`/Users/nobody1/Desktop/Codes/richer-js/test/_test_backtest_quote_token_passthrough.cjs`、`/Users/nobody1/Desktop/Codes/richer-js/test/_test_cheat_gate_engine.cjs`、`/Users/nobody1/Desktop/Codes/richer-js/test/_test_launch_bundle_factors.cjs`、`/Users/nobody1/Desktop/Codes/richer-js/test/_test_since_entry_factors.cjs`
 - 调用端 JS：`/Users/nobody1/Desktop/Codes/richer-js/src/services/FourMemeFactorAggregator.js`（`_perTokenLaunch` L1685、`_fitFlapP0` L1697、`_loadFlapP0Cache` L1722、`setLaunchPriceBnb` L1754、惰性触发 L2841、floor 调点见 §1.3）、`/Users/nobody1/Desktop/Codes/richer-js/src/collectors/fourmeme-ankr-ws-collector.js`（L26、L953–955）、`/Users/nobody1/Desktop/Codes/richer-js/src/market-analysis/cheat-snapshot.js`、`/Users/nobody1/Desktop/Codes/richer-js/src/market-analysis/buy-point-snapshot.js`
 - Rust 侧待建：`/Users/nobody1/Desktop/Codes/richer-js/rust/crates/richer-core/src/launch_price/`、`/Users/nobody1/Desktop/Codes/richer-js/rust/crates/richer-fa/src/flap_p0_cache.rs`（若采用）

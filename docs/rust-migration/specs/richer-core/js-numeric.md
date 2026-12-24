@@ -4,7 +4,7 @@
 - 语义基线：commit `093732b3`（tag `rust-migration-base-20261224`）；Node `v23.4.0` / V8 `12.9.202.28-node.11`；rustc `1.100.1`
 - 目标 crate：**`richer-core`**（全 workspace 唯一 JS 数值语义权威实现）
 - 对应台账：`docs/rust-migration/ledger.json` → `core.jsnum`（M1，`js: []`）
-- 对应 fixture（已录制）：**`rust/fixtures/core/js-numeric.json`**（4926 例，§6 对齐）
+- 对应 fixture（已录制）：**`rust/fixtures/core/js-numeric.json`**（**6008 例**，§6 对齐；QA 补录后现状）
 - fixture 编码器：`scripts/rust-parity/core-fixture-codec.cjs`（当前不支持 `$jsBigInt`，需集成层扩展，§6.1 给出精确协议）
 
 > **核心纪律**
@@ -30,7 +30,7 @@
 ### 1.2 权威实现与 `richer-core::js` 的关系
 
 - **`richer-core::jsnum` 为唯一权威实现**；现有 WIP `rust/crates/richer-core/src/js.rs`（由 T3 产出、已被 `block_clock` 等模块使用）**必须改为对 `jsnum` 的薄 re-export / 别名**，禁止双轨漂移。
-- QA 实测 WIP `js.rs` 存在三处缺陷，迁移时必须一并改掉（**实现改动不在本次 spec 修订范围，但列为验收阻断项**；下列行号为当前工作区实测，QA 报告按更早版本记作 L267/L61）：
+- 历史 WIP `js.rs` 曾有三处缺陷（QA 预审定位、QA 验证报告 §3 已确认消除；保留作防回归验收项；下列行号为修订前实测，当前实现行号已变动）：
   1. `js_number_to_string` 内 `let sci = format!("{:e}", ax);`（当前 `js.rs` L313）→ tie 数字与 V8 不同（§3.1.1），改用 §5.2 方案；
   2. `fn is_js_ws(c: char)`（当前 `js.rs` L62）用 `c.is_whitespace() || c == '\u{FEFF}'` → 额外接受 U+0085（JS 拒绝），改用 §3.2.1 显式表；
   3. `parse_radix`（当前 `js.rs` L157）用 `acc = acc * base + d` f64 逐位累加 → 大进制串与 JS 正确舍入不同（§3.2.3），改用精确大整数 + 一次正确舍入。
@@ -53,7 +53,7 @@ pub enum JsValue {
     Bool(bool),
     Number(f64),
     Str(String),
-    BigInt(String),                 // 有符号十进制整数串（$jsBigInt）；ToNumber 按 §3.2.4 正确舍入
+    BigInt(String),                 // 有符号十进制整数串（$jsBigInt）；显式 Number(BigInt) 按 §3.2.4，隐式 ToNumber 抛 TypeError（§2.2/§3.5.5）
     Array(Vec<JsValue>),
     Object(Vec<(String, JsValue)>), // 普通对象（键值保序；用于 ToString → "[object Object]"，ToNumber → NaN）
 }
@@ -62,42 +62,52 @@ pub enum JsValue {
 > 本 spec 不再使用自造名 `JsValueLike`；T1/T3/Rust harness 共用上述 `JsValue`。`Map`/`Set` 不参与 jsnum 运算（fixture 未涉及）。
 
 `JsValue` 转换规则（与 fixture 对齐）：
-- **ToBoolean（`truthy`）**：`Undefined/Null/Number(±0/NaN)/Str("")/BigInt("0"/"-0"?)` 为 false；`BigInt("0")` false、其它 BigInt true；`Array`/`Object` 恒 true。
-- **ToString（`to_string_value`）**：Undefined→`"undefined"`；Null→`"null"`；Bool→`"true"`/`"false"`；Number→`number_to_string`；Str 原样；BigInt→十进制串；Array→按 `,` join（元素 null/undefined 输出空串，嵌套数组递归，普通对象元素 `"[object Object]"`，示例 `[]→""`、`[1,2]→"1,2"`、`[null,undefined]→","`、`[5]→"5"`）；普通 Object→`"[object Object]"`。
-- **ToNumber（`to_number_value`）**：Undefined→NaN；Null→+0；Bool→1/0；Number 原值；Str→`string_to_number`；BigInt→§3.2.4；Array→先 ToString 再 `string_to_number`（`[]→0`、`[5]→5`、`[1,2]→NaN`、`[null]→0`；fixture 将这些标 `jsOnly`，仍提供 Value 路径测试）；普通 Object→NaN。
+- **ToBoolean（`truthy`）**：`Undefined/Null/Number(±0/NaN)/Str("")/BigInt("0")` 为 false；其它 BigInt（含 `-0` 不存在，负数/非零）true；`Array`/`Object` 恒 true。
+- **ToString（`to_string_value`）**：Undefined→`"undefined"`；Null→`"null"`；Bool→`"true"`/`"false"`；Number→`number_to_string`；Str 原样；BigInt→十进制串（`String(1n)="1"`、`String(-10n)="-10"`）；Array→按 `,` join（元素 null/undefined 输出空串，嵌套数组递归，普通对象元素 `"[object Object]"`，示例 `[]→""`、`[1,2]→"1,2"`、`[null,undefined]→","`、`[5]→"5"`）；普通 Object→`"[object Object]"`。
+- **显式 `Number(v)` / `to_number_value(v)`**：Undefined→NaN；Null→+0；Bool→1/0；Number 原值；Str→`string_to_number`；**BigInt→§3.2.4（`Number(BigInt)` 最近偶数舍入，合法不抛）**；Array→先 ToString 再 `string_to_number`（`[]→0`、`[5]→5`、`[1,2]→NaN`、`[null]→0`；fixture 将这些标 `jsOnly`，仍提供 Value 路径测试）；普通 Object→NaN。
+- **抽象 ToNumber（隐式数值上下文，`implicit_to_number(v) -> Result<f64, JsTypeError>`）**：与显式 `Number(v)` 唯一关键差异——**BigInt 原语抛 `TypeError("Cannot convert a BigInt value to a number")`**（不转 Number）；其余同显式路径（String/Array/Object/Null/Bool/Undefined）。用于全局 `isFinite/isNaN`、`Math.*`（`max/min/round/floor/ceil/trunc/abs/log/log2/log10/exp/pow/sqrt`）、`toFixed/toPrecision/toExponential` 的 digits 参数、`parseInt` 的 radix、`to_integer_or_infinity`、一元 `+` 等（详见 §3.5.5）。
+- **算术混合 BigInt 与其它类型**：`+ - * / % **` 在一边 BigInt、另一边 Number/Boolean/Null/Undefined/String（非字符串 `+` 拼接）时抛 `TypeError("Cannot mix BigInt and other types, use explicit conversions")`；`+` 与 String 时若任一侧 String 则字符串拼接（`1n + "1" === "11"`、`"a" + 1n === "a1"`）；`1n - "1"` / `1n * "1"` 抛混合错误；`1n + 1n === 2n`；`-1n === -(1n)`（BigInt 取负合法）；一元 `+1n` 走 ToNumber 抛 `"Cannot convert a BigInt value to a number"`（§3.5.5）。
 - **属性读取**（用于 `fitFlapP0Bnb` 等）：`v.key`；`Null`/`Undefined` 读取抛 TypeError（§launch-price）；`Str` 数字键取字符；其余原始值读取得 `Undefined`（普通 JS boxed 但无自有键）；`Object` 查键缺失→`Undefined`。
 
 ### 2.2 导出 API（`richer_core::jsnum`）
 
 ```rust
+// 错误类型（Node 23.4.0 逐字文案）
+pub struct JsTypeError { pub message: &'static str }
+pub const BIGINT_TO_NUMBER_MSG: &str = "Cannot convert a BigInt value to a number";
+pub const BIGINT_MIX_MSG: &str = "Cannot mix BigInt and other types, use explicit conversions";
+pub enum JsArgError { TypeError { message: &'static str }, RangeError { message: &'static str } }
+// Rust harness 编码：Err → {"$jsThrow":{"name":"TypeError"|"RangeError","message":...}}（fixture 期望逐字比较）
+
 // 字符串化 / 解析
 pub fn number_to_string(x: f64) -> String;                       // §3.1
 pub fn string_to_number(s: &str) -> f64;                         // §3.2（Number(str)）
-pub fn to_number_value(v: &JsValue) -> f64;                      // Number(v)（§2.1/§3.2）
+pub fn to_number_value(v: &JsValue) -> f64;                      // 显式 Number(v)（§2.1/§3.2；BigInt 合法）
+pub fn implicit_to_number(v: &JsValue) -> Result<f64, JsTypeError>; // 抽象 ToNumber；BigInt→Err(BIGINT_TO_NUMBER_MSG)（§3.5.5）
 pub fn to_string_value(v: &JsValue) -> String;                   // String(v) / + 拼接（§2.1/§3.1）
-pub fn parse_float_value(v: &JsValue) -> f64;                    // parseFloat(v)（先 ToString）
+pub fn parse_float_value(v: &JsValue) -> f64;                    // parseFloat(v)（先 ToString；BigInt→十进制串合法）
 pub fn parse_float(s: &str) -> f64;                              // parseFloat(str)（§3.3）
-pub fn parse_int_value(v: &JsValue, radix: Option<JsValue>) -> f64; // parseInt(s, radix?)（§3.4）
-pub fn parse_int(s: &str, radix: Option<f64>) -> f64;            // 已按 ToString/ToInt32 归一后的字符串版
-pub fn to_integer_or_infinity(v: &JsValue) -> f64;               // ToIntegerOrInfinity（见下）
+pub fn parse_int_value(v: &JsValue, radix: Option<&JsValue>) -> Result<f64, JsTypeError>; // parseInt(s, radix?)（§3.4；radix BigInt 抛 TypeError）
+pub fn parse_int(s: &str, radix: Option<f64>) -> f64;            // 已按 ToString/ToInt32 归一后的字符串版（radix 已是 JS number）
+pub fn to_integer_or_infinity(v: &JsValue) -> Result<f64, JsTypeError>; // ToIntegerOrInfinity；BigInt→Err(BIGINT_TO_NUMBER_MSG)
+pub fn string_to_bigint(s: &str) -> Option<JsBigInt>;            // ES StringToBigInt（§3.5.5；非法→None）
 
 // 定点 / 有效数字 / 科学计数（参数是 JS 参数值，不是 Option<f64>！）
-pub struct JsRangeError { pub message: &'static str }            // 逐字 Node 23.4.0 文案（§3.6–3.8）
-pub fn to_fixed(x: f64, digits: Option<&JsValue>) -> Result<String, JsRangeError>;       // None≡undefined/缺省
-pub fn to_fixed_to_f64(x: f64, digits: Option<&JsValue>) -> Result<f64, JsRangeError>;   // parseFloat(toFixed)
-pub fn to_precision(x: f64, precision: Option<&JsValue>) -> Result<String, JsRangeError>;
-pub fn to_exponential(x: f64, fraction_digits: Option<&JsValue>) -> Result<String, JsRangeError>;
+pub fn to_fixed(x: f64, digits: Option<&JsValue>) -> Result<String, JsArgError>;       // None≡undefined/缺省
+pub fn to_fixed_to_f64(x: f64, digits: Option<&JsValue>) -> Result<f64, JsArgError>;   // parseFloat(toFixed)
+pub fn to_precision(x: f64, precision: Option<&JsValue>) -> Result<String, JsArgError>;
+pub fn to_exponential(x: f64, fraction_digits: Option<&JsValue>) -> Result<String, JsArgError>;
 
-// 取整 / 极值
+// 取整 / 极值（typed f64 入口；Value 入口或适配层必须先 implicit_to_number，BigInt→TypeError）
 pub fn round(x: f64) -> f64;      // Math.round
 pub fn floor(x: f64) -> f64;      // Math.floor
 pub fn ceil(x: f64) -> f64;       // Math.ceil
 pub fn trunc(x: f64) -> f64;      // Math.trunc
 pub fn abs(x: f64) -> f64;        // Math.abs
-pub fn max(args: &[JsValue]) -> f64;  // Math.max(...args)（参数先 ToNumber；空→-Inf；NaN 传播）
-pub fn min(args: &[JsValue]) -> f64;  // Math.min(...args)
+pub fn max(args: &[JsValue]) -> Result<f64, JsTypeError>;  // Math.max(...args)（implicit_to_number；空→-Inf；NaN 传播；BigInt→Err）
+pub fn min(args: &[JsValue]) -> Result<f64, JsTypeError>;  // Math.min(...args)
 
-// 超越函数（V8 位模式；§3.12 硬闸门；禁止 std/libm 直接默认）
+// 超越函数（V8 位模式；§3.12 硬闸门；禁止 std/libm 直接默认；typed f64 入口）
 pub fn log(x: f64) -> f64;
 pub fn log2(x: f64) -> f64;
 pub fn log10(x: f64) -> f64;
@@ -106,14 +116,14 @@ pub fn pow(x: f64, y: f64) -> f64;
 pub fn sqrt(x: f64) -> f64;
 
 // 谓词 / 真值 / 比较 / 逻辑（全部对齐 fixture op）
-pub fn number_is_finite_value(v: &JsValue) -> bool;   // Number.isFinite（不强制转换：仅 Number 且有限）
-pub fn global_is_finite_value(v: &JsValue) -> bool;   // 全局 isFinite（ToNumber 后判有限；`"1"`→true）
-pub fn number_is_nan_value(v: &JsValue) -> bool;      // Number.isNaN（不强制转换）
-pub fn global_is_nan_value(v: &JsValue) -> bool;      // 全局 isNaN（ToNumber 后判 NaN）
-pub fn number_is_integer_value(v: &JsValue) -> bool;  // Number.isInteger（仅 Number）
+pub fn number_is_finite_value(v: &JsValue) -> bool;   // Number.isFinite（不强制转换；BigInt→false）
+pub fn global_is_finite_value(v: &JsValue) -> Result<bool, JsTypeError>; // 全局 isFinite（implicit_to_number；BigInt→Err）
+pub fn number_is_nan_value(v: &JsValue) -> bool;      // Number.isNaN（不强制转换；BigInt→false）
+pub fn global_is_nan_value(v: &JsValue) -> Result<bool, JsTypeError>;    // 全局 isNaN（implicit_to_number；BigInt→Err）
+pub fn number_is_integer_value(v: &JsValue) -> bool;  // Number.isInteger（仅 Number；BigInt→false）
 pub fn truthy(v: &JsValue) -> bool;
 pub fn strict_equal(a: &JsValue, b: &JsValue) -> bool; // ===
-pub fn loose_equal(a: &JsValue, b: &JsValue) -> bool;  // ==
+pub fn loose_equal(a: &JsValue, b: &JsValue) -> bool;  // ==（BigInt 规则 §3.5.5）
 pub fn object_is(a: &JsValue, b: &JsValue) -> bool;    // Object.is
 pub fn same_value_zero(a: &JsValue, b: &JsValue) -> bool; // Map/Set/includes 键语义
 pub fn array_includes(arr: &[JsValue], v: &JsValue) -> bool; // SameValueZero
@@ -121,7 +131,7 @@ pub fn array_index_of(arr: &[JsValue], v: &JsValue) -> i64;  // ===；未找到 
 pub fn logical_or(a: &JsValue, b: &JsValue) -> JsValue;     // 返回原操作数
 pub fn logical_and(a: &JsValue, b: &JsValue) -> JsValue;
 pub fn nullish_coalesce(a: &JsValue, b: &JsValue) -> JsValue;
-pub fn lt/le/gt/ge(a: &JsValue, b: &JsValue) -> bool;        // §3.5
+pub fn lt/le/gt/ge(a: &JsValue, b: &JsValue) -> bool;        // §3.5 / §3.5.5（BigInt 规则；不抛）
 
 // 32 位位运算
 pub fn to_int32(x: f64) -> i32;
@@ -138,7 +148,7 @@ pub const NUMBER_CONSTANTS: ...; // MAX_SAFE_INTEGER/MIN_SAFE_INTEGER/EPSILON/MA
 
 **参数契约（QA B4 修正）**：
 - `digits` / `precision` / `fractionDigits` 用 `Option<&JsValue>`：`None` 表示参数**缺省或显式 `undefined`**（JS 对两者语义相同）；`Some(Null)` 表示显式 `null`；`Some(Number/Str/Bool/Array/Object/BigInt)` 表示对应 JS 值。**禁止**用 `Option<f64>`（无法区分 `toPrecision()`/`toPrecision(undefined)` 的默认分支与 `toPrecision(null)`→0→RangeError，也无法表达 `"2.9"`、`[2]`、`true`、`false`、`"abc"`）。
-- `to_integer_or_infinity(v)` 语义：先 ToNumber（Null→+0；Undefined→NaN；Bool→1/0；Str→string_to_number；BigInt→§3.2.4；Array→ToString 后 ;Object→NaN）；`NaN`/`±0` → `+0.0`；`±Infinity` → `±Infinity`；其余向零截断（`2.9→2`、`-0.5→-0.0` 视为 0 整数值）。`toFixed/fractionDigits` 的越界判定用结果 `f.is_finite()` + `0.0 <= f <= 100.0`（`Infinity` → RangeError）；`toPrecision` 用 `p < 1 || p > 100` 且非有限→RangeError，但顺序见 §3.7。
+- `to_integer_or_infinity(v)` 语义：先 **抽象 ToNumber**（`implicit_to_number`：Null→+0；Undefined→NaN；Bool→1/0；Str→string_to_number；**BigInt→`TypeError("Cannot convert a BigInt value to a number")`**；Array→ToString 后 ;Object→NaN）；`NaN`/`±0` → `+0.0`；`±Infinity` → `±Infinity`；其余向零截断（`2.9→2`、`-0.5→-0.0` 视为 0 整数值）。`toFixed/fractionDigits` 的越界判定用结果 `f.is_finite()` + `0.0 <= f <= 100.0`（`Infinity` → RangeError）；`toPrecision` 用 `p < 1 || p > 100` 且非有限→RangeError，但顺序见 §3.7。BigInt 参数在 ToIntegerOrInfinity 处即抛 `JsArgError::TypeError`（先于 RangeError/NaN 分支，§3.6–3.8）。
 - Bitwise 的 `shift`：JS `>>>` 右侧取 `ToUint32(shift) & 31`（负数/大数按模 32）；`imul` 返回有符号 int32（Rust `i32`）。
 - `number_constants` 值（fixture `jsnum-const-0001`）：`MAX_SAFE_INTEGER=9007199254740991`、`MIN_SAFE_INTEGER=-9007199254740991`、`EPSILON=2.220446049250313e-16`（bits `3cb0000000000000`）、`MAX_VALUE=1.7976931348623157e308`（`7fefffffffffffff`）、`MIN_VALUE=5e-324`（`0000000000000001`）、`±Infinity`、`NaN`、`PI`（`400921fb54442d18`）、`E`（`4005bf0a8b145769`）。
 
@@ -213,7 +223,7 @@ pub const NUMBER_CONSTANTS: ...; // MAX_SAFE_INTEGER/MIN_SAFE_INTEGER/EPSILON/MA
 | 行分隔/段分隔 | `U+2028 U+2029` |
 
 **明确排除**（不得视为空白）：`U+0085`（NEL——Rust `char::is_whitespace()` 为 true 但 JS 拒绝）、`U+180E`、`U+200B`、`U+001C–U+001F`、`U+00AD` 等。
-- 反例（frozen）：`Number("\u00851")`、`parseFloat("\u00851")`、`parseInt("\u00851")` 均为 `NaN`（实测）；`Number("\uFEFF2")=2`、`Number("\u00A01\u00A0")=1`、`Number("\u20283\u2029")=3`、`Number("\u30001\u3000")=1`、`Number("\u200B1")=NaN`、`Number("\u180E1")=NaN`、`Number("\u000B1\u000C")=1`（fixture 均已录 `U+00A0/U+FEFF/U+2028/U+2029/U+000B/U+000C/U+3000/U+2002/U+200B/U+180E`，但**未含 U+0085**，须补录，§6.3）。
+- 反例（frozen）：`Number("\u00851")`、`parseFloat("\u00851")`、`parseInt("\u00851")` 均为 `NaN`（实测）；`Number("\uFEFF2")=2`、`Number("\u00A01\u00A0")=1`、`Number("\u20283\u2029")=3`、`Number("\u30001\u3000")=1`、`Number("\u200B1")=NaN`、`Number("\u180E1")=NaN`、`Number("\u000B1\u000C")=1`（fixture 均已录且 6008 例已含 U+0085/U+180E/U+200B/U+001C–1F 全码点组 `string_to_number-ws`/`parse_float-ws`/`parse_int-ws`，QA 补录）。
 - 实现必须是**显式码点表**（`matches!(c, '\u{0009}' | ...)`），不得用 `char::is_whitespace()` / `str::trim()`（均含 U+0085 且 Rust trim 不含 U+FEFF 等差异）。WIP `js.rs::is_js_ws` 必须按此修。
 
 #### 3.2.2 `Number(str)` 文法
@@ -226,7 +236,7 @@ pub const NUMBER_CONSTANTS: ...; // MAX_SAFE_INTEGER/MIN_SAFE_INTEGER/EPSILON/MA
 
 #### 3.2.3 大进制串与十进制大整数：禁止 f64 逐位累加（QA B4）
 
-- 实测反例（QA §0.3-4，本机复算）：`Number("0x3e1766e34ad651b9d890ca7")` = `1.2010226110599547e+27`（bits **`458f0bb371a56b29`**）；f64 逐位累加 `acc=acc*16+d` 得 `1.2010226110599546e+27`（bits `...b28`，1 ulp 错）。200,000 条 17–41 位随机 hex 串中 **20,477 条不同（10.2%）**；随机二进制串 **47,463/200,000 不同（23.7%）**。fixture 现有 `0x1ffffffffffffffffffffffff`、`0b111...`（53 个 1）、`0o777...`、`0x10000000000000000`、`0xffffffffffffffff`、`0xdeadbeef` 等例，后续还须补入上面的反例（§6.3）。
+- 实测反例（QA §0.3-4，本机复算）：`Number("0x3e1766e34ad651b9d890ca7")` = `1.2010226110599547e+27`（bits **`458f0bb371a56b29`**）；f64 逐位累加 `acc=acc*16+d` 得 `1.2010226110599546e+27`（bits `...b28`，1 ulp 错）。200,000 条 17–41 位随机 hex 串中 **20,477 条不同（10.2%）**；随机二进制串 **47,463/200,000 不同（23.7%）**。fixture 现有 `0x1ffffffffffffffffffffffff`、`0b111...`（53 个 1）、`0o777...`、`0x10000000000000000`、`0xffffffffffffffff`、`0xdeadbeef` 等例；QA 补录后 6008 例已含 `string_to_number-bigradix` 9 例（含 `0x3e1766e34ad651b9d890ca7`）与 `string_to_number-bigradix-fuzz` 300 例（hex/bin/oct 各 100）。
 - 算法（不是 f64 累加）：
   1. 按进制验证数字字符并解析为**精确无符号大整数**（极限长度：先估算 bit 长度；十进制/十六进制串可能数百位；可用多 limb u64 或 `num-bigint`，或对明显超大串短路判定 `Infinity`——但边界值必须精确）；
   2. 零 → `+0`；
@@ -239,14 +249,15 @@ pub const NUMBER_CONSTANTS: ...; // MAX_SAFE_INTEGER/MIN_SAFE_INTEGER/EPSILON/MA
 
 #### 3.2.4 BigInt 输入（`$jsBigInt`）→ Number
 
-- 输入编码：`{"$jsBigInt":"<十进制整数>"}`（正则 `^-?\d+$`；可含 `-`，无 `+`/空白/下划线；输入侧编码；解码为 JS BigInt 或 Rust 有符号十进制串）。fixture `to_number_value` 32 例中含 10 个 BigInt 例（`jsnum-tonum-0024..0032`）与 `truthy`/`strict_equal`。
-- `Number(bigint)` = 精确整数→f64 **最近偶数**舍入（与 §3.2.3 第 3–7 步同）：实测
+- 输入编码：`{"$jsBigInt":"<十进制整数>"}`（正则 `^-?\d+$`；可含 `-`，无 `+`/空白/下划线；`core-fixture-codec` 统一 encode/decode/validateEncoded，输入解码为 JS BigInt / Rust `JsValue::BigInt`）。当前 fixture `to_number_value` 36 例中含 10 个 BigInt 例（`jsnum-tonum-0024..0032`）与 `truthy`/`strict_equal` 等。
+- **显式 `Number(bigint)` / `to_number_value`** = 精确整数→f64 **最近偶数**舍入（与 §3.2.3 第 3–7 步同）：实测
   - `Number(14100000000000000000n) = 14100000000000000000`（bits `43e875a86970a040`）
   - `Number(14100000000000000001n)` 同 `14100000000000000000`（bits `43e875a86970a040`）
   - `Number(9007199254740993n) = 9007199254740992`（`4340000000000000`）
   - `Number(10n ** 400n) = Infinity`（`7ff0000000000000`）；`-(10n**400n)` → `-Infinity`
   - `Number(-1n)=-1`、`Number(0n)=0`
-- `$jsBigInt` 也参与 `truthy`（`"0"` false、`"1"` true）与 `strict_equal`（`BigInt(0) === 0` false；BigInt 与 Number 严格不等）。
+- **隐式抽象 ToNumber**（`implicit_to_number`）遇 BigInt **抛 `TypeError("Cannot convert a BigInt value to a number")`**，不是转 Number（§3.5.5、§6.3 待补录）。`String(BigInt)`/`parseFloat(BigInt)`/`parseInt(BigInt)` 走 ToString 合法。
+- `$jsBigInt` 也参与 `truthy`（`0n` false、`1n` true）、`strict_equal`（`0n === 0` false）、`loose_equal`/`lt/le/gt/ge`（§3.5.5）。
 
 #### 3.2.5 实测表（`to_number_value`/`string_to_number`；注意数值记法 vs String 文本）
 
@@ -275,36 +286,188 @@ pub const NUMBER_CONSTANTS: ...; // MAX_SAFE_INTEGER/MIN_SAFE_INTEGER/EPSILON/MA
 
 ### 3.3 `parseFloat`
 
-- 参数 `v` 先 `to_string_value(v)`（数组/对象等按 §2.1；fixture `parse_float-nonstring` 14 例：`12.5→12.5`、`1e21→1e21`、`-0`→0? 注意 `parseFloat(-0)`：`String(-0)="0"` → 0（+0）；fixture expected `0` bits `0000000000000000` 或显示 0；`NaN→NaN`、`±Infinity→±Infinity`、`null→NaN`、`undefined→NaN`、`true/false→NaN`、`[12.5]→12.5`、`[1,2]→1`、`{}→NaN`、`"0x10"→0`）。
+- 参数 `v` 先 `to_string_value(v)`（数组/对象等按 §2.1；fixture `parse_float-nonstring` 14 例：`12.5→12.5`、`1e21→1e21`、`-0`→0? 注意 `parseFloat(-0)`：`String(-0)="0"` → 0（+0）；fixture expected `0` bits `0000000000000000` 或显示 0；`NaN→NaN`、`±Infinity→±Infinity`、`null→NaN`、`undefined→NaN`、`true/false→NaN`、`[12.5]→12.5`、`[1,2]→1`、`{}→NaN`、`"0x10"→0`）。**BigInt 走 ToString 合法（`parseFloat(1n)=1`，不抛）**；`String(BigInt)` 十进制串。
 - 字符串：剥 §3.2.1 同一 JS 空白集（开头），按最长前缀匹配 `[+-]?(Infinity | digits[.digits?] | .digits)([eE][+-]?digits)?`；不识别 `0x/0b/0o`；尾部非法字符停；无合法前缀→NaN；`-0`→-0；溢出→±Infinity。
 - 实测：`parseFloat("12px")=12`、`"  12  "=12`、`"-12.5e2abc"=-1250`、`".5xyz"=0.5`、`"0x10"=0`、`"0b10"=0`、`"0o17"=0`、`"Infinityx"=Infinity`、`"1e"=1`、`"1e+"=1`、`"1e-"=1`、`"1_000"=1`、`"1,000"=1`、`"1e309"=Infinity`、`"-1e-400"=-0`、`"12.5.6"=12.5`、`"- 1"=NaN`、`"\u00A01.5"=1.5`、`"\uFEFF2.5"=2.5`、`"\u200B3"=NaN`、`"\u00851"=NaN`（补录）。
 - `to_fixed_to_f64(x, digits)` = `parse_float(&to_fixed(x, digits)?)`；必须走同一 helper，不可用近似。
 
-### 3.4 `parseInt`
+### 3.4 `parseInt`（**严格 Node/V8 oracle；不是统一「正确舍入」**，QA 验证 §N1 / Lead 裁定）
 
-- 参数 `v` 先 `to_string_value(v)`；radix（缺省/`undefined` → 自动）先 `ToInt32`：`null/NaN/±Infinity/缺省 → 0`；`2.9→2`；`16.9→16`；`true→1`（→NaN 结果）；`false→0`；`"16"→16`；`"2.9"→2`；`"abc"→0`；`4294967306→10`（32 位回绕）、`4294967312→16`、`-2147483648→-2147483648`、`100→100`。
-- 解析：`radix==0` 时自动：剥空白与可选符号后若 `0x/0X` → 16（吞前缀），否则 10；`radix<2` 或 `>36`（经 ToInt32 后）→ NaN（不抛异常）；`2..=36` 时允许 `0x` 前缀仅当 radix=16（符号在 `0x` 前可：`"+0x10"=16`、`"-0x10"=-16`、`"  -0x10  "=-16`；radix≠16 时 `"0x10"→0`、`"0b10",2→0`）；取最长合法数字前缀；无数字→NaN。
-- 返回值是 f64；大整数须正确舍入（§3.2.3）；`parseInt("-0")` = **`-0`**（bits `8000000000000000`；旧版 spec 误写 +0，已修正）；`parseInt("-0",16)` 同理 `-0`。空/纯空白→NaN。
-- 实测：`parseInt("08")=8`、`"0x10"=16`、`"10",2=2`、`"12px"=12`、`"1e3"=1`、`"0.0000001"=0`、`"1e21"=1`、`"Infinity"=NaN`、`"077"=77`、`"10n"=10`、`"0x-10"=NaN`、`"10",1=NaN`、`"10",37=NaN`、`"10",-1=NaN`、`"zz",36=1295`、`"10",36=36`、`"10",10=10`（`"10",0` 同 10）、`"10",2.9=2`、`"0x10",0=16`、`"0x10",16=16`、`"0x10",10=0`。
+> **Lead 裁定（严格按 Node/V8 oracle，`docs/rust-migration/gates/qa-m1-core-leaves-verification.md` §N1）**：`parse_int` 必须复刻 V8 12.9.202.28（Node v23.4.0 arm64 基线）的实际算法，而非对全部 radix 做精确整数→正确舍入。V8 对 radix 10 与 2 的幂（2/4/8/16/32）精确；对其它 radix 超过 2^53 后用**分块整数 + 双精度 FMA** 累加，可与正确舍入差 1 ulp。**不得**用「BigUint 精确 + ties-even」统一替代（会与 oracle 差）。
+
+1. **参数预处理**：
+   - `s = to_string_value(v)`（数组/对象 join；BigInt→十进制串；`parseInt(1n)=1` 合法）。
+   - `radixArg` 缺省/`undefined` → 0；先 **`ToInt32(implicit_to_number(radixArg))`**：
+     - **BigInt radix → 抛 `TypeError("Cannot convert a BigInt value to a number")`**（`parseInt("10",2n/0n/10n)` 均抛，§3.5.5）。
+     - `null/NaN/±Infinity/缺省 → 0`；`2.9→2`；`16.9→16`；`true→1`（radix 1 → NaN 结果）；`false→0`；`"16"→16`；`"2.9"→2`；`"abc"→NaN→0`；`"0x10"→16`；`4294967306→10`、`4294967312→16`（32 位回绕）、`-2147483648→-2147483648`、`100→100`。
+2. **空白 / 符号 / 前缀 / 扫描**：
+   - 剥离开头 JS 空白集（§3.2.1 同一集合；U+FEFF/U+00A0 接受、U+0085/U+200B 不接受）；可选单个 `+`/`-`；**符号与 `0x` 可并存**：`"-0x10"`（radix 缺省或 16）= `-16`、`"+0x10"=16`、`"  -0x10  "=-16`。
+   - 自动 radix（ToInt32 后为 0）：剥空白与符号后若前缀 `0x`/`0X` → radix=16 且吞前缀，否则 radix=10。
+   - 给定 radix：`< 2` 或 `> 36` → 返回 `NaN`（不抛）；radix=16 时允许并吞掉 `0x`/`0X` 前缀；其它 radix（含 10）不吞 `0x`（`"0x10",10→0`、`"0b10",2→0`）。
+   - 从左到右取**最长合法数字前缀**（数字字符 `0-9a-zA-Z` 大小写不敏感，值 `< radix`）；遇到非法字符停止（忽略其后全部）；无任何数字 → `NaN`。
+   - 符号在最后施加到幅值：`parseInt("-0") = -0`（bits `8000000000000000`）、`parseInt("-0",16)=-0`；负溢出 → `-Infinity`。
+3. **幅值（`magnitude`）解析——按 radix 分三支（V8 `NumberParseIntHelper` 实测反汇编）**：
+   - **分支 A：`radix == 10`** —— 精确十进制→double：对接受的最长十进制数字前缀做 round-to-nearest-ties-even 精确舍入（V8 走 `StringToDouble` 路径；等价于 `Number(BigInt(digits))` 的正确舍入）。支持任意多前导零（前导零无影响）；有效数字≥310 位必然 > DBL_MAX → `Infinity`；309 位按精确值舍入（如 `"1"+"0".repeat(308)` → `1e308` bits `7fe1ccf385ebc8a0`）。**注**：本分支不是 chunk-FMA；`parseInt("123456789012345678901234567890",10)=1.2345678901234568e29` bits `45f8ee90ff6c373e`（朴素 f64 逐位累加会错成 `...373d`）。
+   - **分支 B：`radix ∈ {2, 4, 8, 16, 32}`（2 的幂）** —— 精确位累积 + ties-even 舍入：等价于把数字串解析为精确大整数后一次正确舍入到 f64（V8 `HandlePowerOfTwoCase → InternalStringToIntDouble<N>`：先累入 u64，超过 53 位后按移位/guard/sticky 精确舍入）。前导零跳过；任意长度；溢出阈值 `≥ 2^1024 - 2^970` → `±Infinity`。实测：`parseInt("f".repeat(16),16)=18446744073709552000` bits `43f0000000000000`；`parseInt("1".repeat(1023),2)=8.98846567431158e307` bits `7fe0000000000000`；`parseInt("1".repeat(1024),2)=Infinity`；`"0x1ffffffffffffffffffffffff",16 = 1.5845632502852868e29` bits `4600000000000000`。
+   - **分支 C：其它 radix（3..36 去掉 2/4/8/10/16/32，如 3,5,6,7,9,11..15,17..31,33..36）** —— **V8 分块整数累加 + 双精度融合乘加（FMA）**：
+     ```
+     THRESHOLD = 0x071c71c7 = 119304647          // floor((2^32 - 1) / 36)
+     result: f64 = 0.0
+     chunk: u32 = 0
+     power: u32 = 1                              // radix^k（当前块位数）
+     for each digit d (包括前导零，按输入顺序逐个处理):
+       next_power = power * radix                // u32；由下条件保证不溢出
+       if next_power > THRESHOLD:
+         result = fma(result, power as f64, chunk as f64)   // 融合乘加，单次舍入（arm64 fmadd）
+         chunk = 0
+         power = 1
+       chunk = chunk * radix + d                 // u32 精确（chunk < power ≤ THRESHOLD，product < 2^32）
+       power = power * radix
+     result = fma(result, power as f64, chunk as f64)
+     return sign * result
+     ```
+     - 关键点：**块刷新发生在当前数字之前**（当 `power * radix > THRESHOLD`）；`power` 是已累计块的 `radix^k`；`chunk` 是该块 k 位整数值；最后再对残余块做一次 FMA。
+     - **块长度 k** = 满足 `radix^k ≤ 119304647` 的最大 k：radix 3 → k=16（3^16=43,046,721；3^17>阈值）；radix 5 → k=11；radix 7 → k=9；radix 36 → k=5（36^5=60,466,176 ≤ 阈值，36^6>阈值）；radix 6 → k=10（6^10=60,466,176）；阈值固定与 radix 无关以保 `power*radix` 在 u32 内。
+     - **前导零不得先剥离**：分支 C 按原始数字序列（含前导零）分块；前导零会占据块位置/改变块边界，从而可能影响 FMA 舍入顺序（V8 实测 `"0"*1000+"1"*20` 必须按含零分块对拍；`"0"*1000+"z",36 = 35`）。
+     - **FMA**：基线 V8 arm64 构建的 `result * power + chunk` 编译为硬件 `fmadd`（融合单次舍入）；Rust 必须用 `f64::mul_add` 复刻，不得普通乘后加。若在无 FMA 收缩的 V8 构建/平台运行，非 2 次幂 radix >2^53 结果可能差 1 ulp——**本 spec 的 oracle 锁定基线 Node v23.4.0 arm64（macOS，V8 12.9.202.28-node.11）**，fixture 由此录制；182 等平台需按 oracle 复核（见 §8 Q9）。
+     - **长度/溢出**：无显式长度上限；逐字符扫描直到非法字符；f64 溢出（`result` 变 `±Infinity`）后继续 FMA 仍为 `±Infinity`，最终返回 `±Infinity`；不提前截断。
+     - 实测锚（V8 23.4.0）：
+       - `parse_int("718419035430997600", Some(36))` = `2.0153346291817114e+27` bits **`459a0c2ed4a618ce`**；同一串精确正确舍入为 bits `459a0c2ed4a618cd`（**差 1 ulp，必须以 V8 `...ce` 为准**）。
+       - `parseInt("z".repeat(17),36)` = `2.8651179995807045e26` bits `456d9fe779881945`（精确/朴素逐位均 `...944`；chunk-FMA 得 `...945`）；`"z".repeat(18)` bits `45c0a9f2345c8e37`（精确 `...e36`）。
+       - `parseInt("2".repeat(49),3)` = `2.3929932923061756e23` bits `44c95638a82487f9`（精确 `...87f8`）。
+       - `parseInt("1".repeat(30),7)` = `3.756556715115376e24` bits `4508dbdac7d7d799`（精确 `...79a`）。
+       - `parseInt("z".repeat(100),36)` = `4.268252238120275e155` bits `603fd5863c3eb049`；`"z".repeat(200),36 = Infinity`。
+       - QA 实测首次差异长度（V8 vs 正确舍入）：radix 36 len 17（`z`×17）、radix 7 len 30、radix 5 len 36、radix 3 len 49。
+     - 参考 Rust 实现（已用 Node 907 例随机非 2 次幂 radix + 长串全对拍 0 diff）：
+       ```rust
+       const THRESHOLD: u32 = 0x071c71c7;
+       fn parse_generic(digits: &[u32], radix: u32) -> f64 {
+           let mut result = 0.0f64; let mut chunk = 0u32; let mut power = 1u32;
+           for &d in digits {
+               if power.wrapping_mul(radix) > THRESHOLD {
+                   result = result.mul_add(power as f64, chunk as f64);
+                   chunk = 0; power = 1;
+               }
+               chunk = chunk.wrapping_mul(radix).wrapping_add(d);
+               power = power.wrapping_mul(radix);
+           }
+           result.mul_add(power as f64, chunk as f64)
+       }
+       ```
+4. 其它实测：`parseInt("08")=8`、`"0x10"=16`、`"10",2=2`、`"12px"=12`、`"1e3"=1`、`"0.0000001"=0`、`"1e21"=1`、`"Infinity"=NaN`、`"077"=77`、`"10n"=10`、`"0x-10"=NaN`、`"10",1=NaN`、`"10",37=NaN`、`"10",-1=NaN`、`"zz",36=1295`、`"10",36=36`、`"10",10=10`（`"10",0` 同 10）、`"10",2.9=2`、`"0x10",0=16`、`"0x10",16=16`、`"0x10",10=0`、`"10",4294967306=10`、`"10",4294967312=16`、`"0"*1000+"1",10=1`、`"0"*1000+"z",36=35`、`"-0"`→`-0`。
+5. fixture 补充（§6.3）：现有 `parse_int-radix` 无长 radix36/非 2 次幂用例，须补 `parse_int("718419035430997600",36)`、`"z".repeat(17,36)`、radix3/5/7 长串、`"0"*1000+"1"*20,36`、`parse_int` radix BigInt TypeError 等（不可改期望为正确舍入值）。
 
 ### 3.5 谓词 / 真值 / 比较 / 逻辑
 
-- **`Number.isFinite`**：仅 `Number` 且有限；`"1"`→false、`null`→false、`{}`/`[]`→false、`1e21`→true、`-0`→true、`±Infinity`/NaN→false。**全局 `isFinite`**：先 ToNumber：`"1"`→true、`""`→true（0）、`null`→true、`true`→true、`undefined`→false、NaN/±Inf→false。`Number.isNaN` vs 全局 `isNaN` 同构（`Number.isNaN("NaN")=false`；`isNaN("abc")=true`）。
-- **`Number.isInteger`**：仅 Number、有限、`fract()==0`（`1e21` true；`1.5` false；`1e308` true；字符串 false）。
+- **`Number.isFinite`**：仅 `Number` 且有限；`"1"`→false、`null`→false、`{}`/`[]`→false、`1e21`→true、`-0`→true、`±Infinity`/NaN→false；**BigInt `1n` → false**（不强制转换）。**全局 `isFinite`**：先 **implicit_to_number**：`"1"`→true、`""`→true（0）、`null`→true、`true`→true、`undefined`→false、NaN/±Inf→false；**BigInt → 抛 `TypeError("Cannot convert a BigInt value to a number")`**（`isFinite(1n)` 实测）。`Number.isNaN` vs 全局 `isNaN` 同构（`Number.isNaN("NaN")=false`、`Number.isNaN(1n)=false`；`isNaN("abc")=true`；`isNaN(1n)` 抛同文案 TypeError）。
+- **`Number.isInteger`**：仅 Number、有限、`fract()==0`（`1e21` true；`1.5` false；`1e308` true；字符串 false；**BigInt `1n` → false**）。
 - **ToBoolean（`truthy`）**：falsy = `false, +0, -0, 0n, NaN, "", null, undefined`；其余 true（`"0"`、`"false"`、`[]`、`{}`、`Infinity`、负数均 true）。fixture 22 例含 BigInt `"0"` false / `"1"` true、数组 `[]`/`[0]` true、`{a:1}` true。
-- **`strict_equal`（`===`）**：NaN≠NaN；`-0===0` true；类型不同（含 `0n === 0` false、`null === undefined` false）false。
-- **`loose_equal`（`==`）**：`null == undefined` true、`null == 0` false；`"" == 0` true、`false == 0` true、`"1" == 1` true；`NaN == x` false；`[] == ""` true、`[5] == 5` true；BigInt vs Number 按数值（`0n == 0` true）；Object→ToPrimitive（普通对象 NaN）。实现按 ES `IsLooselyEqual` 表；M1 覆盖 fixture 25 例（数字/字符串/布尔/null/undefined/BigInt/数组/对象）。
-- **`object_is`**：`Object.is(NaN,NaN)=true`、`Object.is(-0,0)=false`、`Object.is(-0,-0)=true`、其余同 `===`（BigInt 相等；不同类型 false）。
-- **`same_value_zero`**：`NaN` 与 `NaN` true；`-0` 与 `0` true（`[a].includes(b)` 实测）；BigInt 与 Number 不同类型 false；数组/对象按引用/结构（fixture 仅标量）；`array_includes` 用 SameValueZero；`array_index_of` 用 `===` 返回索引或 `-1`（`[NaN].indexOf(NaN)=-1`、`[-0].indexOf(0)=0`）。
-- **`logical_or` / `logical_and` / `nullish_coalesce`**：返回**原操作数**（`0 || 5 → 5`、`NaN || 0 → 0`、`"" || "x" → "x"`、`[] || 0 → []`；`1 && 2 → 2`、`0 && 2 → 0`；`0 ?? 1 → 0`、`"" ?? 1 → ""`、`NaN ?? 1 → NaN`、`null ?? 1 → 1`、`undefined ?? 1 → 1`）。Rust 返回 `JsValue` 原值（编码时保 `-0`/NaN）。
-- **关系比较 `lt/le/gt/ge`**：NaN 及转 NaN 的值恒 false；`undefined`→NaN；`null` 关系比较转 `+0`（`null >= 0` true、`null > 0` false、`null < 1` true），但 `null == 0` false、`null == undefined` true；两字符串按 UTF-16 码元字典序；字符串/数字混合→ToNumber；BigInt 与字符串/数字按数值（`10n > 9` true）；`"" <= 0` true；`"10" > 9` true；`"abc" > 0` false；数组/对象→ToPrimitive。
+- **`strict_equal`（`===`）**：NaN≠NaN；`-0===0` true；类型不同一律 false（`0n === 0` false、`1n === "1"` false、`1n === true` false、`null === undefined` false）；BigInt vs BigInt 精确值相等（`1n===1n` true）。
+- **`object_is`**：`Object.is(NaN,NaN)=true`、`Object.is(-0,0)=false`、`Object.is(-0,-0)=true`；BigInt 与 BigInt 精确值相等 true；BigInt 与不同类型（Number/String/Bool/Object）false。
+- **`same_value_zero`**：`NaN` 与 `NaN` true；`-0` 与 `0` true（`[a].includes(b)` 实测）；BigInt 与同值 BigInt true、与 Number（如 `0n` vs `0`）**false**（不同类型）；`array_includes` 用 SameValueZero；`array_index_of` 用 `===` 返回索引或 `-1`（`[NaN].indexOf(NaN)=-1`、`[-0].indexOf(0)=0`）。
+- **`logical_or` / `logical_and` / `nullish_coalesce`**：返回**原操作数**（`0 || 5 → 5`、`NaN || 0 → 0`、`"" || "x" → "x"`、`[] || 0 → []`、`0n || 5 → 5`；`1 && 2 → 2`、`0 && 2 → 0`、`1n && 2 → 2`；`0 ?? 1 → 0`、`"" ?? 1 → ""`、`NaN ?? 1 → NaN`、`null ?? 1 → 1`、`undefined ?? 1 → 1`、`0n ?? 1 → 0n`、`null ?? 1n → 1n`）。不抛异常（BigInt 只做真值判断）。Rust 返回 `JsValue` 原值（编码时保 `-0`/NaN/BigInt）。
+- **关系比较 `lt/le/gt/ge`（非 BigInt 部分）**：NaN 及转 NaN 的值恒 false；`undefined`→NaN；`null` 关系比较转 `+0`（`null >= 0` true、`null > 0` false、`null < 1` true），但 `null == 0` false、`null == undefined` true；两字符串按 UTF-16 码元字典序；字符串/数字混合→ToNumber；`"" <= 0` true；`"10" > 9` true；`"abc" > 0` false；数组/对象→ToPrimitive。
+- **BigInt 比较/宽松相等 → §3.5.5（QA 验证 B1/B2 修正，严格 Node/V8 规则，不抛异常）**。
+
+#### 3.5.5 BigInt 与 Number/String/Boolean 等比较与宽松相等（**QA 验证 B1/B2 修正；完整规则**）
+
+> 修正旧版笼统句「BigInt 与字符串/数字按数值」——**不正确**：BigInt↔Number 才是精确数值比较；BigInt↔String 走 ES `StringToBigInt`（非法串→不可比/不等）；BigInt↔Boolean/Null 等按 ToNumeric/宽松规则；BigInt 与 Number 不同不会隐式 ToNumber 抛错（关系/相等不抛）。
+
+**(1) `StringToBigInt` 文法（`string_to_bigint`；用于 BigInt↔String 的 `==` 与关系比较，与 `BigInt(str)` 构造器同语法）**
+1. 剥离首尾 JS 空白（§3.2.1 同一集合：含 `\t\n\v\f\r space U+00A0 U+FEFF U+2028 U+2029 U+3000…`；**拒绝** U+0085/U+200B/U+180E 等）。实测 `" \u00a0-10\u00a0 " == -10n` true；`"\ufeff+10" == 10n` true；`"\u0085-10"`/`"\u200b10"` 均不可比（全 false）。
+2. 空串/纯空白 → `0n`（实测 `0n == ""`/`" "`/`"\t\n"` true；`1n == ""` false）。
+3. 十进制分支：可选单个 `+`/`-` 符号（**符号合法**；`"+1" == 1n` true、`"-1" < 0n` true、`" -1 " == -1n` true、`"-0" == 0n` true）；后接 ASCII 十进制数字（允许前导零：`"016" == 16n`、`"00" == 0n`）；无小数点/指数/下划线/`n` 后缀（`"1.0"`、`"1.5"`、`"1e3"`、`"1E3"`、`"1_0"`、`"1n"`、`"+"`、`"-"`、`"12_3"` 均不可比）。
+   - 注：QA 验证报告 §4 B2 括号写「不允许带符号前缀」仅对 `0x/0b/0o` 进制前缀成立；十进制带符号在 Node v23.4.0 实测合法（`"+1"==1n`、`"-1"<0n` 为 true），按真实 JS 实现。
+4. 进制前缀分支：`0x/0X`（16）、`0b/0B`（2）、`0o/0O`（8），**前缀前不得有符号**（`"-0x10"`、`"+0x10"`、`"-0b10"`、`"+0o10"`、`"0x+10"`、`"0x-10"`、`"0x"` 均不可比）；大小写不敏感；前缀前后允许空白（`" 0x10 "` 合法）；`"0x1f"`、`"0X1F"`、`"0B11"`、`"0O17"` 合法；`"0b2"` 等非法数字不可比。
+5. 非法 → 抽象 `undefined`（`string_to_bigint` 返回 `None`）：**`==` 返回 false；`< <= > >=` 四个全部返回 false**（不是反向 true，也不是抛错）。
+6. 非 ASCII 数字（`"１２"`、`"١٢"`）、小数/指数/Infinity/NaN/逗号/空白中置（`"- 10"`、`"+ 10"`）均不可比。`BigInt()` 构造器对非法输入抛 SyntaxError（`"Cannot convert 1.5 to a BigInt"`），但对比较操作不抛。
+
+**(2) 关系比较 BigInt ↔ String（StringToBigInt 成功→精确 BigInt 有符号比较；失败→四运算全 false）**
+
+| 表达式 | Node 23.4.0 实测 |
+|---|---|
+| `"12.5" > 0n` / `">="` / `"<"` / `"<="` | 全 `false`（`StringToBigInt("12.5")` 失败） |
+| `"-1.5" < 0n` / `"1e3" > 0n` / `"Infinity" > -1n` | 全 `false` |
+| `"0x10" > 0n` / `"0x10" == 16n` / `" 0x10 " == 16n` | `true` / `true` / `true` |
+| `"10" > 9n` / `"10" == 10n` / `" 10 " == 10n` / `"016" == 16n` | `true` / `true` / `true` / `true` |
+| `"+1" == 1n` / `"-1" == -1n` / `"-1" < 0n` / `"  -1 " == -1n` | `true` / `true` / `true` / `true` |
+| `"" == 0n` / `" " == 0n` / `"-0" == 0n` / `"0x" == 0n` / `"-0x10"` any | `true` / `true` / `true` / `false` / 全 `false` |
+| `"1.0" == 1n` / `"1.5"` / `"1e3"` / `"Infinity"` / `"1n"` | 全 `false`（关系四运算亦 false） |
+| `9007199254740993n > "9007199254740993"` | **`false`**（相等；`==` true） |
+| `9007199254740993n == "9007199254740993"` | `true`（精确 BigInt，不经 f64） |
+| `9007199254740993n > "9007199254740992"` | `true`；`"9007199254740992" < 9007199254740993n` true |
+| `9007199254740993n > 9007199254740992`（Number） | `true`（BigInt vs Number 精确）；`==` false |
+| `10n > 9`（Number） | `true` |
+| `"9007199254740993" == 9007199254740993n` | `true`（反向同） |
+
+**(3) 关系比较 BigInt ↔ Number（精确数学值；不转 f64、不丢 >2^53 精度；NaN → 四运算全 false；±Infinity 按序）**
+- 规则：`x < y`：若任一为 NaN → undefined→false；BigInt 对 `+Infinity` → true、对 `-Infinity` → false；有限 Number 拆成精确值（mantissa×2^exp）与 BigInt 有符号比较：整数部分按精确 BigInt 比；Number 有非零小数时 `0n` 等整数与极小正小数仍严格有序（**不得因 |x|<2^-11 把非整数 double 判成整数**——QA B1 反例）；负数反向。
+- 实测（四运算 `< <= > >=` 与 `==`）：
+
+| 表达式 | `<` | `<=` | `>` | `>=` | `==` |
+|---|---|---|---|---|---|
+| `0n` vs `0`（含 `-0`） | false | true | false | true | **true** |
+| `0n` vs `0.0001` | **true** | true | false | false | **false** |
+| `0n` vs `1e-300` | **true** | true | false | false | **false** |
+| `0n` vs `2^-11`（`0.00048828125`） | **true** | true | false | false | **false** |
+| `0n` vs `2^-12`（`0.000244140625`） | **true** | true | false | false | **false** |
+| `0n` vs `0.5` / `1` / `1.5` | true | true | false | false | false |
+| `0n` vs `-0.5` / `-1` / `-1.5` | false | false | true | true | false |
+| `0n` vs `9007199254740992` / `1e21` | true | true | false | false | false |
+| `0n` vs `+Infinity` / `-Infinity` | true / false | true / false | false / true | false / true | false |
+| `0n` vs `NaN` | false | false | false | false | false |
+| `1n` vs `1.5` | true | true | false | false | false |
+| `1n` vs `1` | false | true | false | true | true |
+| `1n` vs `0.0001` | false | false | true | true | false |
+| `9007199254740992n` vs `9007199254740992` | false | true | false | true | true |
+| `9007199254740993n` vs `9007199254740992` | false | false | **true** | true | **false** |
+| `1000000000000000000000n` vs `1e21` | false | true | false | true | **true** |
+| `1000000000000000000001n` vs `1e21` | false | false | true | true | false |
+| `2n` vs `1.9999999999999998` | false | false | true | true | false |
+| `1n` vs `1.0000000000000002` | true | true | false | false | false |
+
+**(4) 关系比较 BigInt ↔ Boolean/Null/Undefined/Object**
+- Boolean → ToNumber（`true→1,false→0`）后按 BigInt↔Number：`1n < true` false、`1n <= true` true、`1n == true` **true**、`0n == false` **true**、`2n == true` false、`0n < false` false、`0n < true` true；**关系与宽松相等都不抛**。
+- Null → `+0` 数值比较：`0n >= null` true、`0n > null` false、`0n == null` **false**、`1n > null` true、`1n == null` false。
+- Undefined → NaN：关系四运算全 false、`==` false（`1n < undefined` false、`1n == undefined` false）。
+- 对象/数组 → ToPrimitive（`[1]`→`"1"`、`{}`→`"[object Object]"`）后按 String↔BigInt：`1n == [1]` **true**、`1n == ["1"]` true、`1n == ["1.0"]` false、`1n == []` false、`1n == {}` false、`1n == {valueOf(){return 1}}` true、`[2] > 1n` true。
+- String 与 BigInt 关系/相等绝不经过 `to_number_value(Str)`（旧实现把 `"12.5"`/`"1e3"`/`"Infinity"` 转 f64 导致反向 true，**禁止**）。
+
+**(5) 宽松相等 `==` 全规则（`IsLooselyEqual`）**
+1. 同类型：BigInt↔BigInt 精确相等；其余同类型照旧（NaN≠NaN、`-0==0`）。
+2. **BigInt ↔ String**：`n = string_to_bigint(s)`；`None` → false；成功 → 精确 BigInt 相等（与 (2) 同源，不得走 f64）。
+3. **BigInt ↔ Number**：仅当 Number 有限且其**精确数学值**为整数并与 BigInt 相等 → true；`NaN/±Infinity`/小数 → false。`0n == -0` true；`0n == 0.0001` false；`1n == 1.0` true；`1n == 1.5` false；`10n**21n == 1e21` true；`1000000000000000000001n == 1e21` false；`9007199254740993n == 9007199254740992` false；`9007199254740992n == 9007199254740992` true。
+4. **BigInt ↔ Boolean**：ToNumber(Boolean) → 0/1 后按 3：`1n == true` true、`0n == false` true、`2n == true` false。
+5. **BigInt ↔ Null/Undefined**：恒 false（不转 Number）。
+6. **BigInt ↔ Object/Array**：ToPrimitive 后按 String↔BigInt 或 Number 规则（见 (4)）；`1n == {valueOf(){return 1}}` true。
+7. BigInt ↔ Symbol 不存在于 JsValue；普通对象/数组已覆盖。
+8. 其它非 BigInt 对子照旧：`null == undefined` true、`null == 0` false；`"" == 0` true、`false == 0` true、`"1" == 1` true；`NaN == x` false；`[] == ""` true、`[5] == 5` true。
+
+**(6) 隐式 ToNumber / 算术混用遇 BigInt → 抛 TypeError（QA N3 修正；旧版误写「BigInt→§3.2.4」）**
+
+| 场景 | Node 23.4.0 实测 | 规则/文案 |
+|---|---|---|
+| `Number(1n)`、`to_number_value(BigInt)` | `1`（不抛） | 显式 `Number(BigInt)` → §3.2.4 |
+| `String(1n)`、`Boolean(1n)`、`parseFloat(1n)`、`parseInt(1n)` | `"1"` / `true` / `1` / `1` | ToString/ToBoolean 合法 |
+| `Number.isFinite(1n)` / `Number.isNaN(1n)` / `Number.isInteger(1n)` | `false` / `false` / `false` | 不强制转换，不抛 |
+| `isFinite(1n)` / `isNaN(1n)`、`global_is_finite_value` / `global_is_nan_value` | **抛** | `TypeError("Cannot convert a BigInt value to a number")` |
+| `Math.max(1,1n)` / `Math.min(1n)` / `Math.round(1n)` / `Math.floor(1n)` / `Math.abs(1n)` / `Math.sqrt(4n)` / `Math.log(1n)` / `Math.pow(2n,2)` / `Math.pow(2,2n)` | **抛** | 同上（`Math.*` 参数先 implicit_to_number） |
+| `(1.2).toFixed(2n)` / `(NaN).toFixed(2n)` / `(1.2).toPrecision(2n)` / `(NaN).toPrecision(2n)` / `(1.2).toExponential(2n)` | **抛** | 同上；**先于** RangeError/NaN 分支（digits=BigInt 在 ToIntegerOrInfinity 即抛） |
+| `parseInt("10", 2n)` / `parseInt("10", 0n)` / `parseInt("10", 10n)` | **抛** | 同上（radix 的 ToInt32→ToNumber） |
+| `+1n` | **抛** | 同上（一元 `+` 是 ToNumber） |
+| `1 * 1n` / `1 + 1n` / `1n + 1` / `1 - 1n` / `1 / 1n` / `1n ** 2` / `1n - "1"` / `1n * "1"` / `1n + true` / `1n + null` / `1n + undefined` | **抛** | `TypeError("Cannot mix BigInt and other types, use explicit conversions")` |
+| `1n + "1"` / `"a" + 1n` / `1n + "a"` | `"11"` / `"a1"` / `"1a"` | `+` 有 String → 字符串拼接 |
+| `1n + 1n` / `1n * 2n` / `1n ** 2n` / `-1n` | `2n` / `2n` / `1n` / `-1n` | 同 BigInt 运算合法 |
+| `JSON.stringify(1n)` | **抛** | `TypeError("Do not know how to serialize a BigInt")`（若 Value 路径提供） |
+
+> 实现影响：`global_is_finite_value`/`global_is_nan_value`/`max`/`min`/`to_fixed`/`to_fixed_to_f64`/`to_precision`/`to_exponential`/`parse_int_value`/`to_integer_or_infinity` 的返回类型必须能表达 `TypeError`（§2.2 `Result<_, JsTypeError> / Result<_, JsArgError>`）；typed `f64` 数学入口（`round/floor/ceil/trunc/abs/log/pow/sqrt`）只接收 f64，若上层提供 Value adapter 必须先 `implicit_to_number` 并把 BigInt 抛为同文案 TypeError。**不得**静默用 `Number(BigInt)` 代替（QA N3 明确）。
 
 ### 3.6 `Number.prototype.toFixed`
 
 参数 `digits: Option<&JsValue>`（§2.2）。规范顺序（已实测锁定）：
 
-1. `f = ToIntegerOrInfinity(digits)`（`None/undefined→0`；`null→0`；`NaN→0`；`true→1`；`false→0`；`2.9→2`；`"2.9"→2`；`"abc"→NaN→0`；`[2]`→ToNumber([2])=2（fixture 标 `jsOnly`）；`Infinity→+∞`）。
-2. **先校验**：`f` 非有限或 `f < 0` 或 `f > 100` → `RangeError("toFixed() digits argument must be between 0 and 100")`（即使 `x` 是 NaN/±Infinity 也先抛，实测 `NaN.toFixed(-1)`/`Infinity.toFixed(101)` 抛）。
+1. `f = ToIntegerOrInfinity(digits)`（`None/undefined→0`；`null→0`；`NaN→0`；`true→1`；`false→0`；`2.9→2`；`"2.9"→2`；`"abc"→NaN→0`；`[2]`→ToNumber([2])=2（fixture 标 `jsOnly`）；`Infinity→+∞`；**BigInt → 抛 `TypeError("Cannot convert a BigInt value to a number")`（先于后续所有校验；实测 `(1.2).toFixed(2n)` 与 `(NaN).toFixed(2n)` 均抛）** → `JsArgError::TypeError`）。
+2. **先校验**：`f` 非有限或 `f < 0` 或 `f > 100` → `RangeError("toFixed() digits argument must be between 0 and 100")`（即使 `x` 是 NaN/±Infinity 也先抛，实测 `NaN.toFixed(-1)`/`Infinity.toFixed(101)` 抛）→ `JsArgError::RangeError`。
 3. `x` 非有限 → `"NaN"`/`"Infinity"`/`"-Infinity"`。
 4. `|x| ≥ 1e21` → `number_to_string(x)`（`-1e21` → `"-1e+21"`；`1.7976931348623157e308` → `"1.7976931348623157e+308"`）。
 5. 符号：`x < 0` 才加 `"-"`（`-0 < 0` false → `"0.00"`；`-0.4` 加 `-` 舍入到 0 → `"-0"`）。
@@ -342,6 +505,7 @@ pub const NUMBER_CONSTANTS: ...; // MAX_SAFE_INTEGER/MIN_SAFE_INTEGER/EPSILON/MA
 | `(1.2345,2.9)` / `("2.9")` / `("2")` | `"1.23"` |
 | `(1.2,[2])`（`jsOnly`） | `"1.20"` |
 | `(1.2, 1000000000)` | 抛 `RangeError` |
+| `(1.2, 2n)` / `(NaN, 2n)`（补录） | 抛 `TypeError("Cannot convert a BigInt value to a number")` |
 
 ### 3.7 `Number.prototype.toPrecision`
 
@@ -349,7 +513,7 @@ pub const NUMBER_CONSTANTS: ...; // MAX_SAFE_INTEGER/MIN_SAFE_INTEGER/EPSILON/MA
 
 1. `x = thisNumberValue`。
 2. `precision` 缺省或 `undefined`（`None`）→ 返回 `number_to_string(x)`（**先于一切校验**；`(1.2).toPrecision(undefined)="1.2"`、`(1e-7).toPrecision()="1e-7"`）。
-3. `p = ToIntegerOrInfinity(precision)`（`null→0`；`NaN→0`；`2.9→2`；`[3]→3`（`jsOnly`））。
+3. `p = ToIntegerOrInfinity(precision)`（`null→0`；`NaN→0`；`2.9→2`；`[3]→3`（`jsOnly`）；**BigInt → 抛 `TypeError("Cannot convert a BigInt value to a number")`，先于 NaN/Infinity/范围校验**（实测 `(1.2).toPrecision(2n)`、`(NaN).toPrecision(2n)` 均抛）→ `JsArgError::TypeError`）。
 4. `x` 非有限 → `"NaN"`/`"Infinity"`/`"-Infinity"`（**先于范围检查**；`NaN.toPrecision(0)="NaN"`、`Infinity.toPrecision(0)="Infinity"`、`Infinity.toPrecision(101)="Infinity"`）。
 5. 有限数且 `p < 1 || p > 100` → `RangeError("toPrecision() argument must be between 1 and 100")`（`NaN` 因第 4 步不抛）。
 6. 符号 `x<0` 加 `"-"`（`-0` 不加）；取 `p` 位有效数字半入（幅值），`n==10^p` 进位 `n/=10, e+=1`；`e < -6 || e >= p` → 科学计数（`d0[.d1..dp-1]e±e`）；否则定点补零至 `p` 位有效数字。`x=0`：`p=1`→`"0"`，`p>1`→`"0."+0×(p-1)`。
@@ -371,12 +535,13 @@ pub const NUMBER_CONSTANTS: ...; // MAX_SAFE_INTEGER/MIN_SAFE_INTEGER/EPSILON/MA
 | `(NaN,0)`/`(NaN,101)`/`(Infinity,0)`/`(Infinity,101)` | `"NaN"`/`"NaN"`/`"Infinity"`/`"Infinity"`（不抛） |
 | `(1.2,0)`/`(101)`/`(-1)`/`(null)` | 抛 `RangeError`（同上文案） |
 | `(1.2,[3])`（`jsOnly`） | `"1.20"` |
+| `(1.2,2n)` / `(NaN,2n)`（补录） | 抛 `TypeError("Cannot convert a BigInt value to a number")` |
 
 ### 3.8 `Number.prototype.toExponential`
 
 参数 `fractionDigits: Option<&JsValue>`：
 
-1. `f = ToIntegerOrInfinity(fractionDigits)`（`None/undefined` → 缺省分支；`null→0`；`NaN→0`；`2.9→2`；`true→1`；`false→0`）。
+1. `f = ToIntegerOrInfinity(fractionDigits)`（`None/undefined` → 缺省分支；`null→0`；`NaN→0`；`2.9→2`；`true→1`；`false→0`；**BigInt → 抛 `TypeError("Cannot convert a BigInt value to a number")`（先于非有限/范围校验；实测 `(1.2).toExponential(2n)` 抛）** → `JsArgError::TypeError`）。
 2. `x` 非有限 → `"NaN"`/`"Infinity"`/`"-Infinity"`（**先于范围校验**；`NaN.toExponential(-1)="NaN"`、`Infinity.toExponential(101)="Infinity"`）。
 3. `f` 给出且非有限或 `f<0 || f>100` → `RangeError("toExponential() argument must be between 0 and 100")`。
 4. 符号 `x<0` 加 `"-"`（`-0` 不加）；`f` 给出时取 `p=f+1` 位有效数字半入；缺省用最短有效数字（同 §3.1 的最短数字串，改用科学计数）；格式 `d0[.d1..df]e±e`（指数恒带符号，`e+0` 也写 `+`）。
@@ -397,6 +562,7 @@ pub const NUMBER_CONSTANTS: ...; // MAX_SAFE_INTEGER/MIN_SAFE_INTEGER/EPSILON/MA
 | `(NaN/±Infinity,2)` | `"NaN"`/`"Infinity"`/`"-Infinity"` |
 | `(NaN,-1)/(101)`、`(Infinity,-1)/(101)` | 不抛（"NaN"/"Infinity"） |
 | `(1.2,-1)/(101)/(Infinity)` | 抛 `RangeError`（同上文案） |
+| `(1.2,2n)` / `(NaN,2n)`（补录） | 抛 `TypeError("Cannot convert a BigInt value to a number")` |
 
 ### 3.9 `Math.round`
 
@@ -409,14 +575,16 @@ ECMAScript：最接近整数，恰为半整数向 `+∞` 取；保留 `-0`：
 ### 3.10 `Math.floor` / `ceil` / `trunc` / `abs`
 
 - Rust `f64::floor/ceil/trunc/abs` 与 JS 位模式一致（已验 `-0` 位模式）：`floor(-0.5)=-1`、`ceil(-0.5)=-0`、`trunc(-0.5)=-0`、`floor(1e-300)=0`、`ceil(-1e-300)=-0`；`NaN/±Inf` 原值；`abs(-0)=+0`、`abs(NaN)=NaN`。
+- Value 入口/适配层先 `implicit_to_number`：**BigInt 抛 `TypeError("Cannot convert a BigInt value to a number")`**（`Math.round(1n)`/`Math.floor(1n)`/`Math.abs(1n)` 实测）；typed f64 入口不接收 BigInt。
+- 同理 §3.9 `Math.round` 与 §3.12 所有 Math 超越函数（`Math.sqrt(4n)`、`Math.log(1n)`、`Math.pow(2n,2)`、`Math.pow(2,2n)` 等）在 Value 入口遇 BigInt 抛同文案 TypeError（`Math.pow` 任一参数 BigInt 均抛）。
 
 ### 3.11 `Math.max` / `min`
 
-- 参数 `JsValue` 逐个 ToNumber：`null→0`、`true→1`、`"2"→2`、`undefined→NaN`、BigInt→§3.2.4。
+- 参数 `JsValue` 逐个 **implicit_to_number**：`null→0`、`true→1`、`"2"→2`、`undefined→NaN`、Array→ToString 后 Number；**BigInt → 抛 `TypeError("Cannot convert a BigInt value to a number")`**（`Math.max(1,1n)`、`Math.min(1n)` 实测；不是混合错误，也不是转 Number）→ `Result<f64, JsTypeError>`。参数从左到右求值，遇到 BigInt 即抛（前面参数不影响抛错）。
 - 任一 NaN → NaN（**Rust `f64::max` 忽略 NaN，禁止直接用**）。
 - 空参数：max→`-Infinity`（bits `fff0000000000000`）、min→`+Infinity`（`7ff0000000000000`）。
 - `±0`：`max(0,-0)=+0`、`max(-0,0)=+0`、`max(-0,-0)=-0`、`min(0,-0)=-0`、`min(-0,-0)=-0`。
-- 实测 fixture：`max([1]) =1`、`max([1,2,3])=3`、`max([-5,-2,-9])=-2`、`max([1,NaN])=NaN`、`min()` 等。
+- 实测 fixture：`max([1]) =1`、`max([1,2,3])=3`、`max([-5,-2,-9])=-2`、`max([1,NaN])=NaN`、`min()` 等；补录 `max([1,1n])`/`min([1n])` 为 `$jsThrow TypeError` 同文案。
 
 ### 3.12 `Math.log` / `log2` / `log10` / `exp` / `pow` / `sqrt`（QA B3 修正）
 
@@ -468,6 +636,7 @@ ECMAScript：最接近整数，恰为半整数向 `+∞` 取；保留 `-0`：
 
 - `JSON.stringify(x)`：有限数用 `number_to_string(x)`；`-0`→`"0"`；`NaN`/`±Infinity`→`"null"`；实测 `JSON.stringify(1000000000000000100)`=`"1000000000000000100"`（输入 double bits `43abc16d674ec801`；而 `(1000000000000000100).toFixed(0)="1000000000000000128"`——`String` 与 `toFixed` 输出不同，勿混）。
 - `JSON.parse(s)` 数字：`-0` 保 `-0`（`jsnum-json-0018`）；`1.0`→1；`1e21`→1e21；`9007199254740993`→`9007199254740992`；`1e999`→Infinity、`-1e999`→-Infinity；`1e-7`、`-1.5e-3`、`0.1` 正确舍入；`[]`/`{}` 返回原结构（fixture op 用 JSON.parse 通用）；非法 `"NaN"` 抛 `SyntaxError`，V8 文案实测 `"NaN" is not valid JSON`（`$jsThrow` 录入）。
+- `JSON.stringify(BigInt)`：JS 抛 `TypeError("Do not know how to serialize a BigInt")`；本模块 `json_stringify_number(x: f64)` 仅接收数值；若 Value 适配器遇 BigInt 须同文案抛错（§3.5.5）。
 - `JSON` 序列化规则与 compare 契约：`$jsNumber` 编码对象按结构比较；`expected_bits_be` 仅当结果为 number 且非 NaN（含 ±0/±Infinity）；NaN 的 payload 依 V8 内部运算而异（例如 `Math.log(-1)` 得 `0x7ff4000000000000`），**fixture 对 NaN 不写 bits（`null` 或省略）**，以 `{"$jsNumber":"NaN"}` 结构相等比较；这是 §6 的统一规则。
 
 ### 3.15 Locale / API 无关性
@@ -488,7 +657,10 @@ ECMAScript：最接近整数，恰为半整数向 `+∞` 取；保留 `-0`：
 | `Math.round` | `-0.5→-0`、`-1.5→-1`、`-2.5→-2` | `f64::round`: `-0.5→-1`、`-1.5→-2`、`-2.5→-3` | ❌ 自实现 |
 | `Math.max/min` | NaN 传播 | `f64::max` 忽略 NaN | ❌ 自实现 |
 | 空白集 | 拒绝 U+0085/U+180E/U+200B/U+001C–1F；接受 U+FEFF/U+00A0/U+2028/U+2029 | `char::is_whitespace()` **含 U+0085**；Rust trim 不含 U+FEFF；WIP `js.rs::is_js_ws` 踩坑 | ❌ 显式码点表 |
-| 大进制/大整数解析 | `Number("0x3e1766e34ad651b9d890ca7")=1.2010226110599547e27`；hex 差异 10.2%、bin 23.7% | WIP `parse_radix` f64 逐位累加给 `...546e27` | ❌ 精确大整数 + 一次正确舍入 |
+| 大进制/大整数解析（`Number`/`to_number_value`） | `Number("0x3e1766e34ad651b9d890ca7")=1.2010226110599547e27`；hex 差异 10.2%、bin 23.7% | WIP `parse_radix` f64 逐位累加给 `...546e27` | ❌ 精确大整数 + 一次正确舍入（**仅 Number()/BigInt，不适用于 parseInt 分支 C**） |
+| `parseInt` 非 2 次幂 radix | V8 radix36/3/5/7 超 2^53 用分块整数+FMA；`("718419035430997600",36)` bits `459a0c2ed4a618ce`（正确舍入是 `...cd`） | 统一 BigUint+ties-even 给 `...cd` | ❌ 按 §3.4 分三支：radix10 精确、2/4/8/16/32 精确、其它分块 u32 + `f64::mul_add`（阈值 0x071c71c7）；基线 arm64 FMA |
+| BigInt 比较/相等 | `0n<0.0001` true、`0n==0.0001` false、`"12.5">0n` false、`9007199254740993n=="9007199254740993"` true（StringToBigInt） | 若把 String 转 f64 或把极小正小数当整数 → 反向 true/错 | ❌ §3.5.5 精确 BigInt vs Number（含小数）/StringToBigInt/Boolean/Null 全表 |
+| BigInt 隐式 ToNumber | `isFinite(1n)`/`Math.max(1n)`/`(1.2).toFixed(2n)`/`parseInt("10",2n)` 抛 TypeError；`Number(1n)=1` 合法 | 若统一按 `Number(BigInt)` 返回数值 | ❌ 区分显式 `to_number_value` 与 `implicit_to_number`（BigInt→TypeError）；算术混用→mix TypeError |
 | 超越函数 | V8 位模式 | std libm 60k 点差异 ln 3.9%/exp 8.3%/pow 9.2%；loss 域 `ln(0.5..2)` 7.2% | ❌ 纯 Rust V8/fdlibm + 100k 位级闸门；禁止默认 std |
 | `Number(str)` / `parseFloat` / `parseInt` | 文法见 §3.2–3.4 | `from_str` 报错/不 trim/接受 `"inf"`/不接受前缀 | ❌ 自实现 |
 | `JSON.stringify(1.0)` | `"1"` | serde_json `1.0` | ⚠ compare 按数值；字符串对拍走 `json_stringify_number` helper |
@@ -509,7 +681,7 @@ rust/crates/richer-core/src/
     number_to_string.rs  # §3.1（zmij 最短数字串 + ES 记号重排）
     string_to_number.rs  # §3.2（空白表 / 文法 / BigInt / 大进制正确舍入）
     parse.rs             # §3.3/§3.4 parseFloat/parseInt
-    bigint.rs            # 精确整数 ↔ f64 最近偶数 + 正确舍入（供大进制/parseInt/BigInt）
+    bigint.rs            # 精确整数 ↔ f64 最近偶数 + 正确舍入（供 Number 大进制/BigInt/parseInt 的 radix10 与 2^k 分支；parseInt 其它 radix 见 §3.4 分支 C）
     to_fixed.rs          # §3.6 精确十进制展开（bignum）
     to_precision.rs      # §3.7/§3.8
     math.rs              # §3.9–3.11 round/floor/ceil/trunc/abs/max/min
@@ -552,10 +724,12 @@ rust/crates/richer-core/src/
 
 ### 5.5 `String → Number` / 大进制 / BigInt
 
-- `string_to_number`：显式空白码点表（§3.2.1）；解析文法后：十进制交给 Rust 核心正确舍入解析（仅规范化后的合法串）；`0b/0o/0x` 走精确大整数（`bigint.rs`）→一次正确舍入；BigInt 同路径。**禁止 f64 逐位累加**。
-- `parse_int`：相同精确整数路径（含符号），radix ToInt32 规则；`"-0"` 保留 `-0`。
+- `string_to_number`：显式空白码点表（§3.2.1）；解析文法后：十进制交给 Rust 核心正确舍入解析（仅规范化后的合法串）；`0b/0o/0x` 走精确大整数（`bigint.rs`）→一次正确舍入；BigInt 同路径。**禁止 f64 逐位累加**。（此条仅针对 `Number()`/`to_number_value`，**不适用于 `parseInt` 分支 C**。）
+- **`parse_int`（Lead 裁定严格 V8 oracle，§3.4）**：按 radix 三支实现——radix 10 精确十进制→f64（同 `Number` 十进制路径）；radix 2/4/8/16/32 精确大整数→ties-even（可复用 `bigint.rs` 精确整数舍入）；其它 radix 用 **分块 u32 累计 + `f64::mul_add`（FMA）**，`THRESHOLD=0x071c71c7`，包含前导零按原始序列分块，符号最后施加。**不得**用统一正确舍入替代非 2 次幂 radix。需单测/对拍锚：radix36 `"718419035430997600"` bits `459a0c2ed4a618ce`、`"z"*17` `456d9fe779881945`、radix3 `"2"*49` `44c95638a82487f9`、radix7 `"1"*30` `4508dbdac7d7d799`；用 Node 907+ 随机非 2 次幂 radix 全对拍。
 - `bigint.rs` 规则：零→`+0`（符号位由调用方处理 `-0`）；符号位独立；`bit_len`；溢出阈值 `2^1024 - 2^970`；`bit_len≤53` 精确；否则右移+guard/sticky tie-even；`2^s` 精确缩放；溢出→±Infinity。
 - 十进制超长串（>1000 位：`10^400` → Infinity、`-1e-400`→-0）：交给正确舍入解析器并限制输入长度防 DoS（契约上字符串来自 fixture/配置，须支持超长到溢出判定正确）。
+- **BigInt 比较/相等（§3.5.5）**：`string_to_bigint` 显式文法（空白集、十进制可选符号、无符号 0x/0b/0o、非法→None）；关系与 `loose_equal` 对 `(Str, BigInt)`/`(BigInt, Str)` **必须走 StringToBigInt**（`string_to_bigint` 成功→任意精度有符号 BigInt 比较；失败→false/不可比），禁止先 `string_to_number` 转 f64。BigInt↔Number 比较拆 double 为精确 `m×2^e` 与 BigInt 精确比较（含 0n 对小正小数、>2^53 整数、±Infinity/NaN/±0 规则；禁止 `sh>=64 ⇒ is_int` 类近似）。BigInt↔Boolean 转 Number；BigInt↔Null 关系转 0、宽松相等 false；BigInt↔Undefined 全 false；Object 先 ToPrimitive。
+- **显式 vs 隐式 ToNumber**：实现两个入口——`to_number_value`（显式 `Number(v)`，BigInt→§3.2.4）与 `implicit_to_number`（抽象 ToNumber，BigInt→`Err(TypeError("Cannot convert a BigInt value to a number"))`）。所有隐式点（`global_is_finite/is_nan`、`max/min`、`round/floor/ceil/trunc/abs/log/...` Value 入口、`toFixed/toPrecision/toExponential` digits、`parseInt` radix、`to_integer_or_infinity`、一元 `+`）走 `implicit_to_number`；算术 BigInt 混合抛 `"Cannot mix BigInt and other types, use explicit conversions"`（§3.5.5）。(6)「BigInt 出现在隐式 ToNumber 场景」的精确 TypeError 文案与影响用例是本版新增硬契约。
 
 ### 5.6 依赖表（明确口径）
 
@@ -572,7 +746,7 @@ rust/crates/richer-core/src/
 
 ## 6. Fixture 对齐：`rust/fixtures/core/js-numeric.json`
 
-> 已录制文件：**4926 例**，生成器 `scripts/rust-parity/record-core-leaf-fixtures.cjs`，基线 `093732b3`，Oracle Node `v23.4.0` / V8 `12.9.202.28-node.11`。本 spec §6 以**已录制文件为现状契约**，并列出 QA 要求、现有文件尚未覆盖而**必须补录**的用例（集成层/QA 执行；本任务不改 fixture 文件）。
+> 已录制文件现状：**6008 例**（QA 预审后已补录 tie/tie-range/ws/bigradix/qa/pow-special/loss 等组），生成器 `scripts/rust-parity/record-core-leaf-fixtures.cjs`，基线 `093732b3`，Oracle Node `v23.4.0` / V8 `12.9.202.28-node.11`。当前 fixture 头部 `inputSemantics.qa_b1_b4` 记录补录说明。本 spec §6 以现状文件为契约，并列出 QA 验证报告 §4/§5 发现、**现有文件仍未覆盖而必须补录**的用例（BigInt 比较/相等、parseInt 分支 C 长串、隐式 ToNumber BigInt TypeError）。
 
 ### 6.1 文件头、编码与 schema（与已录文件一致）
 
@@ -591,87 +765,120 @@ rust/crates/richer-core/src/
   "encoding": {
     "$jsNumber": "{\"$jsNumber\":\"NaN\"|\"Infinity\"|\"-Infinity\"|\"-0\"}",
     "$jsUndefined": "{\"$jsUndefined\":true}",
-    "$jsBigInt": "{\"$jsBigInt\":\"<十进制整数>\"}（仅输入侧，解码为 JS BigInt；用于 to_number_value 的 Number(BigInt) 舍入测试）",
+    "$jsBigInt": "{\"$jsBigInt\":\"<十进制整数>\"}（^-?\\d+$；core-fixture-codec 统一 encode/decode；输入解码为 JS BigInt，用于 to_number_value/to_string_value/比较的 BigInt 用例）",
     "$jsThrow": "{\"$jsThrow\":{\"name\":\"RangeError\"|\"TypeError\"|\"SyntaxError\"|\"Error\",\"message\":\"<Node v23.4.0 实测逐字文案>\"}}（仅期望输出）"
   },
   "inputSemantics": {
     "inputs": "输入值按上述编码解码为真实 JS 值后调用真实 JS 原语；键缺席=参数省略，$jsUndefined=显式 undefined。",
-    "x_bits_be/expected_bits_be": "16 位大端 hex（DataView.setFloat64→getUint32(0)/getUint32(4)）。expected_bits_be 仅当结果为 number 且非 NaN（NaN payload 依 V8 内部运算而异，如 Math.log(-1) 得 0x7ff4000000000000；NaN 以 $jsNumber 结构比较）；±0/±Infinity 附 bits。",
+    "x_bits_be/expected_bits_be": "16 位大端 hex。expected_bits_be 仅当结果为 number 且非 NaN（NaN payload 依 V8 内部运算而异，如 Math.log(-1) 得 0x7ff4000000000000；NaN 以 $jsNumber 结构比较）；±0/±Infinity 附 bits。",
     "ops": "op 名与 spec §6.1 一致，另含扩展 op：to_number_value / to_string_value / to_fixed_to_f64 / global_is_finite / global_is_nan / number_constants / strict_equal / loose_equal / object_is / same_value_zero / array_includes / array_index_of / logical_or / logical_and / nullish_coalesce / json_parse_number。",
-    "compare": "字符串/布尔/结构/数组序/编码串逐位一致；标准 JSON 数值浮点 abs/rel ≤ 1e-9；bits 字段供逐位硬断言。"
+    "compare": "字符串/布尔/结构/数组序/编码串逐位一致；标准 JSON 数值浮点 abs/rel ≤ 1e-9；bits 字段供逐位硬断言。",
+    "qa_b1_b4": "QA 补录：tie 反例 3 + 邻域 15 + tie-range 250；JS 空白集全码点（string_to_number-ws/parse_float-ws/parse_int-ws）；大进制 9 + hex/bin/oct fuzz 300；parseInt(-0)；toFixed/toPrecision/toExponential undefined vs null/大整数/tie；pow 特殊值表；$jsBigInt 由 core-fixture-codec 统一编解码。"
   }
 }
 ```
 
-- 每例字段：`id`、`group`、`op`、`input`、`expected`、`x_bits_be`（仅当输入含 number x 时）、`expected_bits_be`（仅结果 number 且非 NaN；`NaN` 为 `null` 或省略）、`sourceTest`（指向本 spec §号）、可选 `note`、可选 `jsOnly`。
-- **NaN payload 规则**：NaN 永不要求 bits（`expected_bits_be:null` 或省略），一律 `{"$jsNumber":"NaN"}` 结构比较；±0/±Infinity 的 bits 必须记录（`0000000000000000`/`8000000000000000`/`7ff0000000000000`/`fff0000000000000`）。
-- **`$jsBigInt` 协议（QA B2，统一扩展现有编码器）**：
-  - 编码：`{"$jsBigInt":"<十进制整数>"}`，值为字符串且匹配 `^-?\d+$`（可负；不允许 `+`/空白/下划线/`n` 后缀）；仅输入侧在本 fixture 使用（输出 BigInt 若需要同编码）。
-  - 当前 `scripts/rust-parity/core-fixture-codec.cjs` 的 `encode` 对 `typeof bigint` **throw**、`decode`/`validateEncoded` 无 `$jsBigInt` 分支，与 T1/T3 §13.0.1 校验器未知 `$js` 键冲突。**集成层须同步扩展**：`encode` 增加 bigint → `{$jsBigInt: v.toString()}`；`decode` 解析为 JS BigInt（或 Rust 侧有符号十进制串适配）；`validateEncoded` 校验单键 + 字符串 + 正则；`core-pure-modules.md` §13.0.1 与 T1 编码表登记同一条目。本 spec 不改 codec；实现/QA 须在跑 fixture 前完成该扩展。
-  - Rust fixture loader 将 `$jsBigInt` 解码为 `JsValue::BigInt(String)`（不经过 JSON number 丢精度）；`to_number_value` 走 §3.2.4；`truthy`/`strict_equal` 按 BigInt 语义。
+- `scripts/rust-parity/core-fixture-codec.cjs` **现已支持 `$jsBigInt`**（encode bigint→`{$jsBigInt: v.toString()}`、decode→BigInt、validateEncoded 校验单键+`^-?\d+$`；QA 验证报告 §1.3 确认）；`$jsBigInt` 当前用于输入侧；若新补录用例期望输出 BigInt（如比较函数一般返回 boolean 不需要）可同编码输出。Rust fixture loader 将 `$jsBigInt` 解码为 `JsValue::BigInt(String)`，不经 JSON number 丢精度。
+- 每例字段：`id`、`group`、`op`、`input`、`expected`、`x_bits_be`（仅当输入含 number x 时）、`expected_bits_be`（仅结果 number 且非 NaN；NaN 为 `null` 或省略）、`sourceTest`、可选 `note`、可选 `jsOnly`。
+- **NaN payload 规则**：NaN 永不要求 bits（`null` 或省略），用 `{"$jsNumber":"NaN"}` 结构比较；±0/±Infinity 的 bits 必须记录（`0000000000000000`/`8000000000000000`/`7ff0000000000000`/`fff0000000000000`）。
 
-### 6.2 已录制覆盖（4926 例；op 名单/计数对齐）
+### 6.2 已录制覆盖（**6008 例**；op 名单/计数对齐）
 
-**op 名单（49 个，fixture 实际分派名）**：
-`number_to_string, to_string_value, to_number_value, string_to_number, parse_float, parse_int, to_fixed, to_fixed_to_f64, to_precision, to_exponential, round, floor, ceil, trunc, abs, max, min, log, log2, log10, exp, pow, sqrt, to_int32, to_uint32, imul, shr_u, number_is_finite, global_is_finite, number_is_nan, global_is_nan, number_is_integer, truthy, lt, le, gt, ge, strict_equal, loose_equal, object_is, same_value_zero, array_includes, array_index_of, logical_or, logical_and, nullish_coalesce, json_stringify_number, json_parse_number, number_constants`。
+**op 名单（49 个）**：同 §6.1 `ops` + 主列表（`number_to_string, to_string_value, to_number_value, string_to_number, parse_float, parse_int, to_fixed, to_fixed_to_f64, to_precision, to_exponential, round, floor, ceil, trunc, abs, max, min, log, log2, log10, exp, pow, sqrt, to_int32, to_uint32, imul, shr_u, number_is_finite, global_is_finite, number_is_nan, global_is_nan, number_is_integer, truthy, lt, le, gt, ge, strict_equal, loose_equal, object_is, same_value_zero, array_includes, array_index_of, logical_or, logical_and, nullish_coalesce, json_stringify_number, json_parse_number, number_constants`）；QA 新增用例复用这些 op/group，无新 op。
 
-**byGroup 计数（total 4926）**：
+**byGroup 计数（total 6008，现状文件实测）**：
 
 | group | n | group | n | group | n |
 |---|---:|---|---:|---|---:|
-| number_to_string | 90 | number_to_string-fuzz | 500 | to_string_value | 18 |
-| to_number_value | 32 | string_to_number | 102 | string_to_number-fuzz | 120 |
-| parse_float | 49 | parse_float-nonstring | 14 | parse_int | 33 |
-| parse_int-radix | 54 | to_fixed | 75 | to_fixed-fuzz | 400 |
-| to_fixed_to_f64 | 34 | to_precision | 65 | to_precision-fuzz | 300 |
-| to_exponential | 59 | to_exponential-fuzz | 200 | round/floor/ceil/trunc/abs | 45 each |
-| max | 35 | min | 35 | log | 35 |
-| log2 | 23 | log10 | 20 | exp | 26 |
-| pow | 61 | sqrt | 24 | log-fuzz | 360 |
+| number_to_string | 90 | number_to_string-fuzz | 500 | number_to_string-tie | 15 |
+| number_to_string-tie-range | 250 | to_string_value | 26 | to_number_value | 36 |
+| string_to_number | 102 | string_to_number-fuzz | 120 | string_to_number-ws | 72 |
+| parse_float-ws | 33 | parse_int-ws | 33 | string_to_number-bigradix | 9 |
+| string_to_number-bigradix-fuzz | 300 | parse_float | 49 | parse_float-nonstring | 14 |
+| parse_int | 33 | parse_int-radix | 54 | parse_int-negzero | 4 |
+| to_fixed | 75 | to_fixed-qa | 34 | to_fixed-fuzz | 400 |
+| to_fixed_to_f64 | 34 | to_precision | 65 | to_precision-qa | 31 |
+| to_precision-fuzz | 300 | to_exponential | 59 | to_exponential-qa | 22 |
+| to_exponential-fuzz | 200 | round/floor/ceil/trunc/abs | 45 each | max | 35 |
+| min | 35 | log | 35 | log2 | 23 |
+| log10 | 20 | exp | 26 | pow | 61 |
+| pow-special | 27 | sqrt | 24 | log-fuzz | 360 |
 | log2-fuzz | 360 | log10-fuzz | 360 | exp-fuzz | 220 |
-| pow-fuzz | 250 | sqrt-fuzz | 200 | to_int32/to_uint32 | 37 each |
-| imul | 23 | shr_u | 28 | number_is_finite/global_is_finite/number_is_nan/global_is_nan/number_is_integer | 16 each |
-| truthy | 22 | lt/le/gt/ge | 33 each | strict_equal/loose_equal/object_is/same_value_zero | 25 each |
-| array_includes/array_index_of | 10 each | logical_or/logical_and/nullish_coalesce | 12 each | json_stringify_number | 17 |
-| json_parse_number | 14 | number_constants | 1 | | |
+| pow-fuzz | 250 | sqrt-fuzz | 200 | log-fuzz-loss | 240 |
+| to_int32/to_uint32 | 37 each | imul | 23 | shr_u | 28 |
+| number_is_finite/global_is_finite/number_is_nan/global_is_nan/number_is_integer | 16 each | truthy | 22 | lt/le/gt/ge | 33 each |
+| strict_equal/loose_equal/object_is/same_value_zero | 25 each | array_includes/array_index_of | 10 each | logical_or/logical_and/nullish_coalesce | 12 each |
+| json_stringify_number | 17 | json_parse_number | 14 | number_constants | 1 |
 
-- `jsOnly`（Rust 强类型 API 不可直接表达、由 Value adapter 或仅 JS 行为记录；共 9 例）：`to_number_value` 7 例（`[]`/`[5]`/`[1,2]`/`[null]`/`[[3]]`/`{}`/`{a:1}`）、`to_fixed` 1 例（`digits:[2]`）、`to_precision` 1 例（`precision:[3]`）；其余数组/对象的 `to_string_value`、`parse_float-nonstring` 的 `[12.5]`/`[1,2]` 不是 `jsOnly`，核心/适配层须实现 §2.1 的 ToString（数组 join）。`jsOnly` 用例须在 Value adapter 测试中通过（标 `jsOnly` 仅表示 typed 主签名不可直传，不表示可忽略）。
-- 非字符串入参覆盖：`parse_float` 组 49 例中 `parse_float-nonstring` 14 例（number/`$jsNumber`/`null`/`undefined`/bool/array/object）；`parse_int` 的 `s` 均以 string 输入，`radix` 可为任意 JS 值（number/`$jsNumber`/`null`/`undefined`/string/bool/大数回绕）；`to_fixed/to_precision/to_exponential` 的 digits/precision 参数覆盖 `undefined`/缺省（键缺席）、`null`、`NaN`、bool、数字字符串、数组（jsOnly）、`"abc"`、`±Infinity`/大数。
-- `$jsThrow` 计数：to_fixed 7、to_fixed_to_f64 2、to_precision 8、to_exponential 5、json_parse_number 1（文案见 §3.6–3.8/§3.14）。
-- fixture 头部 `sourceDigests` 含录制时的两份 spec sha256；**本 spec 修订后该摘要为旧值**，下次重录/QA 流程刷新（不在本次修改范围）。
+- `jsOnly` 仍为 9 例（to_number_value 7 + to_fixed 1 + to_precision 1）；新增组未增 jsOnly（`string_to_number-ws` 等全部真实执行）。`$jsThrow` 覆盖 to_fixed/to_precision/to_exponential/json_parse_number（含新增 qa 组）。
+- **现有覆盖缺口（QA 验证报告实测）**：`lt/le/gt/ge` 33×4 例中 **0 个 BigInt**；`loose_equal` 25 例仅 3 个 BigInt（均为与 0/1 整数简单例，无小数/字符串）；`strict_equal`/`object_is`/`same_value_zero` 仅 3 个 BigInt；`global_is_finite/global_is_nan/max/min` 0 个 BigInt；`to_fixed/to_precision/to_exponential` digits/precision 0 个 BigInt；`parse_int` 0 个 radix BigInt 且无长非 2 次幂 radix 串。这就是 QA 验证 B1/B2/N1/N3 未被 fixture 捕获的原因，必须按 §6.3 补录。
+- fixture 头部 `sourceDigests` 为录制时快照；本 spec 修订后由重录刷新（不在本次修改范围）。
 
-### 6.3 现有 fixture 未覆盖、**必须补录**的用例（QA B1/B3/B4）
+### 6.3 现有 6008 例未覆盖、**必须补录**的用例（QA 验证 §4 B1/B2、§5 N1/N3）
 
-| 补录组 / 建议 id | 输入 | 期望（Node v23.4.0 实测，本机复算） |
+**（A）BigInt 比较/宽松相等（对应 QA 验证 B1/B2；Node 23.4.0 实测，全部必须 `$jsThrow` 无、返回 boolean）**
+
+| 补录 id 组 | 输入（left, right） | 期望 |
 |---|---|---|
-| `jsnum-str-tie-0001` | `x_bits_be:4311a9745977b851` | `"1242847946599956.2"`（Rust `{:e}` 错为 `1.2428479465999563e15`） |
-| `jsnum-str-tie-0002` | `x_bits_be:42b9639a44af5290` | `"27915580649298.562"` |
-| `jsnum-str-tie-0003` | `x_bits_be:42d6eaac64f9c128` | `"100788681828100.62"` |
-| `jsnum-str-tie-range` | token_amount 量级 ~1e14 位型随机 ≥10,000（固定 PRNG seed，建议 mulberry32 `0x5A17ED`） | 与 V8 `String(x)` 逐字节相等；另做 ≥100,000 全量 fuzz 报告 |
-| `jsnum-strnum-ws-u0085` | `"\u00851"` / `"\u0085"` | `{"$jsNumber":"NaN"}` / `{"$jsNumber":"NaN"}`（U+0085 不是 JS 空白，且非数字面量；实测 `Number("\u0085")=NaN`、`Number("\u00851")=NaN`） |
-| `jsnum-pf-ws-u0085` / `jsnum-pi-ws-u0085` | `"\u00851"` | `$jsNumber:"NaN"` |
-| `jsnum-strnum-bigradix-0001` | `"0x3e1766e34ad651b9d890ca7"` | `1.2010226110599547e+27`，`expected_bits_be:"458f0bb371a56b29"` |
-| `jsnum-strnum-bigradix-fuzz` | 确定性 PRNG 生成 17–41 位 hex/bin/oct 串（≥20,000） | 与 V8 `Number(s)` bits 全等；f64 累加对照报告差异率（hex ~10.2%、bin ~23.7%） |
-| `jsnum-tofixed-boundary` | `x=-0.4,digits=0` 等 §3.6 表新增锚 | 已在 fixture（`jsnum-tofixed-*`），补 `(1.2345,"abc")="1"` 已有、`(1.2,true)="1.2"` 已有；确认 `jsnum-tofixed-0066` jsOnly 的 Value 路径结果 `"1.20"` |
-| `jsnum-math-gate`（非入库，验收报告） | log/log2/log10/exp/pow 各 ≥100,000 定向样本（loss 域、near-1、subnormal、幂邻域、特殊值） | Rust `to_bits()` 与 V8 **全等**；差异数 0；报告含样本生成 seed、总数、位数差异 |
+| `jsnum-lt/le/gt/ge-bigint-num-*` | `(0n, 0.0001)` / `(0.0001, 0n)` | `< true, <= true, > false, >= false`（反向对称）；`0n == 0.0001` false |
+| 同上 | `(0n, 1e-300)`、`(0n, 2^-11=0.00048828125)`、`(0n, 2^-12=0.000244140625)` | `< true, <= true, > false, >= false`；`== false`（B1 极小正小数反例） |
+| 同上 | `(0n, 0.5/1/1.5)`、`(0n, -0.5/-1/-1.5)`、`0n vs 0/-0` | `0n<正 true`；`0n>负 true`；`0n==0/-0 true` |
+| 同上 | `(1n, 1.5)`、`(1n, 1.0)`、`(2n, 1.9999999999999998)`、`(1n, 1.0000000000000002)` | `1n<1.5 true`；`1n==1 true`；`2n>1.999.. true`；`1n<1.0000000000000002 true` |
+| 同上 | `(9007199254740993n, 9007199254740992)`、`(9007199254740992n, 9007199254740992)` | `>` true/`==` false；`==` true（>2^53 精确） |
+| 同上 | `(1000000000000000000000n, 1e21)`、`(1000000000000000000001n, 1e21)` | `==` true；`>` true/`==` false |
+| 同上 | `(0n, ±Infinity)`、`(1n, ±Infinity)`、`(0n, NaN)` | 标准序；NaN 全 false |
+| `jsnum-lt/le/gt/ge-bigint-str-*` | `("12.5", 0n)`、`("-1.5", 0n)`、`("1e3", 0n)`、`("Infinity", -1n)`、`("abc", 0n)`、`("0x", 0n)`、`("-0x10", 0n)` | 四个关系全 **false**；`==` false（StringToBigInt 失败） |
+| 同上 | `("0x10", 0n)`、`("0x10", 16n)`、`(" 0x10 ", 16n)`、`("0B11", 3n)`、`("0O17", 15n)` | `>` true；其余相等 true |
+| 同上 | `("10", 9n)`、`(" 10 ", 10n)`、`("016", 16n)`、`("+1", 1n)`、`("-1", -1n)`、`("-1", 0n)`、`(" -1 ", -1n)` | `"10">9n` true；`"−1"<0n` true；相等 true |
+| 同上 | `("", 0n)`、`(" ", 0n)`、`("\t\n", 0n)`、`("-0", 0n)`、`("1.0", 1n)`、`("1.5", 1n)`、`("1n", 1n)`、`("1_0", 10n)` | 前三+`-0` 相等 true；其余全 false |
+| 同上 | `(9007199254740993n, "9007199254740993")` 及反向 | `>` `>=` **false**；`<=` `<` false?（相等：`< false, <= true, > false, >= true`）；`==` **true**；`===` false |
+| 同上 | `(9007199254740993n, "9007199254740992")`、`("9007199254740992", 9007199254740993n)` | `<`/`>` 分别 true；`==` false |
+| `jsnum-leq-bigint-*` | `(1n, true)`、`(0n, false)`、`(2n, true)`、`(1n, null)`、`(1n, undefined)`、`(1n, [1])`、`(1n, ["1"])`、`(1n, ["1.0"])`、`(1n, [])`、`(1n, {})`、`(1n, {valueOf(){return 1}})` | true/false/true/false/false/true/true/false/false/false/true（对象用例可标 jsOnly 或 Value adapter） |
+| `jsnum-rel-bigint-*` | `(1n, true)`、`(1n, null)`、`(0n, null)`、`(1n, undefined)`、`([2], 1n)` | `1n<=true` true/`==` true；`1n>null` true；`0n>=null` true；与 undefined 全 false；`[2]>1n` true |
+| `jsnum-svz/strict-bigint-*` | `(0n, 0)`、`(0n, "0")`、`(1n, 1n)` | `strict_equal`/`object_is`/`same_value_zero` 跨类型全 false；BigInt 同值 true |
 
-> 若以上补录由集成层执行（不在本次任务），须先在 fixture 中落地后本 spec 的 §7 验收项 2/4 才可勾选；不得以「现有 4926 例未触发」宣称通过。
+**（B）parseInt 分支 C / 大非 2 次幂 radix（对应 QA 验证 N1；期待 V8 分块 FMA 值，**不是**正确舍入值）**
+
+| 补录 id 组 | 输入 | 期望（Node 23.4.0 实测） |
+|---|---|---|
+| `jsnum-pi-v8radix-*` | `"718419035430997600", radix 36` | `2.0153346291817114e+27` bits **`459a0c2ed4a618ce`**（勿录 `...cd`） |
+| 同上 | `"z".repeat(17), 36` / `"z".repeat(18), 36` | bits `456d9fe779881945` / `45c0a9f2345c8e37` |
+| 同上 | `"2".repeat(49), 3` / `"1".repeat(30), 7` | bits `44c95638a82487f9` / `4508dbdac7d7d799` |
+| 同上 | `"z".repeat(100), 36` / `"z".repeat(200), 36` | `4.268252238120275e155` bits `603fd5863c3eb049` / `Infinity` |
+| 同上 | `"0".repeat(1000)+"z", 36`；`"0".repeat(1000)+"1".repeat(20), 36` | `35`；按含前导零分块与 V8 一致（recorder 录精确值/位数） |
+| 同上 | `"123456789012345678901234567890", 10`；`"1".repeat(1024), 2`；`"1".repeat(1023), 2` | bits `45f8ee90ff6c373e`；`Infinity`；`7fe0000000000000`（radix10/2幂精确分支回归） |
+| `jsnum-pi-bigint-radix-*` | `("10", 2n)`、`("10", 0n)`、`("10", 10n)` | `$jsThrow TypeError` 文案 `"Cannot convert a BigInt value to a number"` |
+
+**（C）隐式 ToNumber 遇 BigInt 抛 TypeError（对应 QA 验证 N3；全部 `$jsThrow` 精确文案）**
+
+| 补录 id 组 | 输入 | 期望 |
+|---|---|---|
+| `jsnum-gisf-bigint-*` / `jsnum-gisn-bigint-*` | `global_is_finite`/`global_is_nan`，`x={"$jsBigInt":"1"}` | `$jsThrow {"name":"TypeError","message":"Cannot convert a BigInt value to a number"}` |
+| `jsnum-max/min-bigint-*` | args `[1,{$jsBigInt:"1"}]`、`[{$jsBigInt:"1"}]` | 同文案 `$jsThrow`（不是 NaN/mix） |
+| `jsnum-tofixed/toprec/toexp-bigint-digits-*` | `digits/precision/fractionDigits={"$jsBigInt":"2"}`，x 含 `1.2` 与 `NaN` | 同文案 `$jsThrow`（先于 RangeError/NaN 分支） |
+| `jsnum-mathvalue-bigint-*`（若 Value 入口覆盖） | `round/floor/ceil/trunc/abs/log/exp/sqrt/pow` 参数 BigInt（`pow(2n,2)`、`pow(2,2n)`） | 同文案 `$jsThrow`；typed f64 入口不适用则标 `jsOnly` 并单测 Value 适配层 |
+| `jsnum-json-bigint-*`（若 Value 路径） | `json_stringify_number` 输入 BigInt | `$jsThrow TypeError` 文案 `"Do not know how to serialize a BigInt"` |
+| 非抛回归（已/应存在） | `Number(1n)`、`String(1n)`、`Boolean(1n)`、`parseFloat(1n)`、`parseInt(1n)`、`Number.isFinite(1n)`/`isNaN(1n)`/`isInteger(1n)` | 数值/字符串/布尔/false 不抛（`to_number_value` 已有 BigInt 例；补 parseFloat/parseInt/Bool 等） |
+
+**（D）大闸门验收报告（非 fixture 入库，见 §7）**：Number→String ≥111k（已通过 + 本修订后仍须复跑）；log/log2/log10/exp/pow ≥100k bits 全等（已通过；保留报告）；**新增** `parse_int` 分支 C 对拍 ≥907 随机串 + 定向长串（或 Node 侧随机差分 ≥2000 例）bits 全等；BigInt 比较专项 ≥2600 例（QA 验证规模）全对拍。
+
+> 上述（A）–（C）补录由集成层/QA 按 recorder 流程录入；在录入并全绿前，验收项 2/3/4/8 中新对应项不得勾选通过；**不得修改期望来掩盖 Rust 偏差**（例如不得把 `parseInt(...,36)` 期望写成正确舍入值，或把 BigInt 比较期望写成 Rust 当前错误值）。
 
 ---
 
 ## 7. 验收清单（修订）
 
-1. `cargo test -p richer-core` 全绿；零 DB/零网络/零 locale；`js` 模块为 `jsnum` 薄 re-export；WIP `js.rs` 三处缺陷已修（§1.2）。
-2. **`rust/fixtures/core/js-numeric.json` 4926 例全部通过**（含 `$jsBigInt` 扩展后的 codec/harness；`jsOnly` 用例由 Value adapter 路径通过）；`expected_bits_be` 位级硬断言；NaN 以 `$jsNumber` 结构比较。
-3. **Number→String 硬闸门**：tie 三反例（`4311a9745977b851`、`42b9639a44af5290`、`42d6eaac64f9c128`）+ ≥100,000 随机/定向 double（含 `token_amount≈1e14` 采样）Rust 输出与 V8 `String(x)` 逐字节全等（diff=0）；**禁止** `{:e}`/`Display` 作为最短数字串实现（代码审查）；若采用 `zmij` 1.0.23，需完成 `render`/解析/ES 重排，并有上述 fuzz 报告。
-4. **超越函数硬闸门**：`log/log2/log10/exp/pow` 各 ≥100,000 定向样本与 V8 `to_bits()` 全等（diff=0，含 §3.12.1 各域与 §3.12.3 全特殊值表）；禁止默认 std/libm（代码审查无 `f64::ln/exp/powf` 生产调用）；若无实现通过，按 blocking OPEN-QUESTION 阻断，不得容差放行。
-5. 空白集：显式码点表单测（§3.2.1 全码点 true/false + U+0085/U+180E/U+200B/U+001C–1F 反例）；`Number/parseFloat/parseInt("\u00851")=NaN`；`Number("\uFEFF2")=2`。
-6. 大进制/BigInt：精确大整数+一次正确舍入；`0x3e1766e34ad651b9d890ca7` bits `458f0bb371a56b29`；BigInt 10 例 fixture；≥20,000 大进制 fuzz bits 全等；`parseInt("-0")` 为 `-0`。
-7. 原型方法：§3.6–3.8 全表/边界（含检查顺序、RangeError 逐字文案、`undefined` vs `null`、`"abc"`/`[]`/`true`/`false` 参数强制转换、`(-0.4,0)="-0"`、`(1e21,2)="1e+21"`、`(1.2345,100)` 全串）通过。
-8. 谓词/比较/逻辑/BigInt/数组 ToString：fixture 全部 op 组通过（`to_string_value` 18 例含 `[]`/`[1,2]`/`[null,undefined]`/`{a:1}`；`to_number_value` 32 例含 10 个 `$jsBigInt`；`loose_equal` 25 例；`logical_or/and/nullish` 36 例；`same_value_zero`/`array_includes`/`array_index_of`）。
-9. `pow` 特殊值完整表（§3.12.3）+ `sqrt(-Infinity)=NaN` / `sqrt(-0)=-0` 位级断言。
-10. JSON 数值：`json_stringify_number` 17 例、`json_parse_number` 14 例（含 `-0`、`1e999`→Infinity、`"NaN"` SyntaxError 文案 `"NaN" is not valid JSON`）通过。
-11. 补录用例（§6.3）或在验收报告明确标注「fixture 待补录，未勾选」；任何未闭合项不得 PASS。
+1. `cargo test -p richer-core` 全绿；零 DB/零网络/零 locale；`js` 模块数值入口全部委托 `jsnum`（QA 验证已确认三处 WIP 缺陷消除；保留防回归断言）。
+2. **`rust/fixtures/core/js-numeric.json` 6008 例全部通过**（`$jsBigInt` 由 codec 统一编解码；jsOnly 经 Value adapter；`expected_bits_be` 位级硬断言；NaN 结构比较）。
+3. **Number→String 硬闸门**：tie 三反例 + ≥100,000 随机/定向 double（含 1e14）逐字节全等（diff=0）；禁止 `{:e}`/`Display`。
+4. **超越函数硬闸门**：`log/log2/log10/exp/pow` 各 ≥100,000 定向样本 V8 bits 全等（diff=0，含 loss 域与特殊值表）；禁止默认 std/libm。
+5. 空白集：显式码点表；U+0085/U+180E/U+200B/U+001C–1F 反例；`Number/parseFloat/parseInt("\u00851")=NaN`。
+6. **`Number()` 大进制**：精确大整数+一次正确舍入；`0x3e1766e34ad651b9d890ca7` bits `458f0bb371a56b29`；≥20,000 大进制 fuzz；BigInt 10 例。
+7. **`parseInt`（§3.4，V8 oracle）**：radix 10 精确、radix 2/4/8/16/32 精确、其它 radix 分块 u32+`f64::mul_add` 阈值 `0x071c71c7`；锚：`"718419035430997600",36` bits `459a0c2ed4a618ce`、`"z"*17,36` `456d9fe779881945`、`"2"*49,3` `44c95638a82487f9`、`"1"*30,7` `4508dbdac7d7d799`、`"1"*1023,2` `7fe0000000000000`、`"1"*1024,2` Infinity、`"0x1ffffffffffffffffffffffff",16` `4600000000000000`、`"0"*1000+"z",36`=35；`parseInt("-0")`=-0；radix BigInt→TypeError；随机非 2 次幂 radix 对拍 ≥2000 例 0 diff；**不得**用 BigUint ties-even 统一实现。
+8. **BigInt 比较/相等（§3.5.5）**：`0n` 对 `0.0001/1e-300/2^-11/2^-12` `< true == false`；`"12.5">0n`/`"-1.5"<0n`/`"1e3">0n`/`"Infinity">-1n` 四关系全 false；`9007199254740993n=="9007199254740993"` true 且 `>` false；`"0x10"==16n`、`""==0n`、`"+1"==1n`、`"-0x10"` invalid；`1n==true`、`0n==false`、`1n==null` false；`1n==[1]` true；BigInt↔Number 精确（`1e21==10n**21n` true、`9007199254740993n==9007199254740992` false）；≥2600 例专项差分 0 diff。
+9. **隐式 ToNumber BigInt TypeError（§3.5.5(6)）**：`isFinite/isNaN`→global、`max/min`、`toFixed/toPrecision/toExponential` digits/BigInt（含 NaN x）、`parseInt` radix BigInt、`to_integer_or_infinity`、Value 版 Math 全抛 `"Cannot convert a BigInt value to a number"`；算术混用抛 `"Cannot mix BigInt and other types, use explicit conversions"`；`Number(1n)/String(1n)/Boolean(1n)/parseFloat(1n)/parseInt(1n)` 不抛；`to_number_value` 仍走 §3.2.4。
+10. 原型方法 §3.6–3.8（含 BigInt 参数 TypeError 顺序、RangeError 文案、undefined vs null、全表锚）、`pow` 特殊值、JSON 数值、谓词/逻辑/数组 ToString 全过。
+11. 补录用例（§6.3 A/B/C）落地并通过；若未录，验收报告明确标注未闭合不得 PASS。
 
 ---
 
@@ -679,25 +886,27 @@ rust/crates/richer-core/src/
 
 | # | 事项 | 裁定/落地 |
 |---|---|---|
-| Q1 | 超越函数实现路径 | **严格逐位复刻 V8**：内嵌 V8 12.9.202.28 `ieee754` 移植首选；`libm` 仅在 100k 定向 fuzz 全等后采用；std/libm 默认禁止。若短期无法达成，作为 **blocking OPEN-QUESTION** 阻断 `launch_price`/相关模块验收并升级 Lead/用户，不得放宽容差或改业务语义。 |
-| Q2 | 精确十进制展开 bignum | 自写小 bignum 或锁版本 `num-bigint`；禁止 128-bit Decimal；必须覆盖 digits=100/指数 308 极端（fixture 已含 `(1.2345,100)`、`(1e-100,100)`、`(1.23,100)`、`(123.45,100)`、`(MAX_VALUE,2)`）。 |
-| Q3 | 最短数字串路径 | **否决 `{:e}`/`Display`**；默认 `zmij 1.0.23`（已在 lockfile，MIT，新增直接依赖）+ ES 记号重排 + tie/100k fuzz 闸门；自研 tie-even 或其它算法须通过同闸门。 |
-| Q4 | `JsValue` 范围 | 统一 T1/T3 `JsValue`（Undefined/Null/Bool/Number/Str/BigInt/Array/Object）；完整实现 §2.1 ToString/ToNumber/truthy；`jsOnly` 仅表示 typed 主签名不直传，Value adapter 必须通过全部 jsOnly 用例；不实现对象原型链/自定义 valueOf。 |
-| Q5 | RangeError/SyntaxError 文案 | 逐字录 Node 23.4.0：`toFixed() digits argument must be between 0 and 100`、`toPrecision() argument must be between 1 and 100`、`toExponential() argument must be between 0 and 100`、`"NaN" is not valid JSON`；`JsRangeError`/`JsSyntaxError` 携带该 message；禁止 messageContains。 |
-| Q6 | `$jsBigInt` 协议 | 单键 `{"$jsBigInt":"<十进制整数>"}`，`^-?\d+$`；仅输入（输出同编码备用）；集成层扩展 `core-fixture-codec.cjs`（含 encode/decode/validateEncoded）并同步 T1/T3 编码表；本 spec 给出 schema。 |
-| Q7 | `toString(radix)` | 不实现（基线零引用）；若未来引入另立任务。 |
-| Q8 | fixture 补录 | §6.3（tie、U+0085、大进制反例、100k 闸门）由集成层/QA 按 recorder 流程补录；补录前验收项 2/3/4 不得勾选通过。 |
+| Q1 | 超越函数实现路径 | **严格逐位复刻 V8**：内嵌 V8 12.9.202.28 `ieee754` 移植首选；`libm` 仅在 100k 定向 fuzz 全等后采用；std/libm 默认禁止。短期不可达则 blocking 升级 Lead/用户，不得放宽容差。 |
+| Q2 | 精确十进制展开 bignum | 自写小 bignum 或锁版本 `num-bigint`；禁止 128-bit Decimal；覆盖 digits=100/指数 308 极端。 |
+| Q3 | 最短数字串路径 | 否决 `{:e}`/`Display`；默认 `zmij 1.0.23`（lockfile 已有，MIT，新增直接依赖）+ ES 重排 + tie/100k 闸门。 |
+| Q4 | `JsValue` / jsOnly | 统一 T1/T3 `JsValue`；Value adapter 必须通过全部 jsOnly；不实现原型链/自定义 valueOf。 |
+| Q5 | RangeError/SyntaxError/TypeError 文案 | 逐字录 Node 23.4.0：三种 digits RangeError、`"NaN" is not valid JSON`、`Cannot convert a BigInt value to a number`、`Cannot mix BigInt and other types, use explicit conversions`、`Do not know how to serialize a BigInt`、`Cannot read properties of null/undefined (reading 'trade_type')`（后者归 launch-price）；错误对象携带 message，禁止 messageContains。 |
+| Q6 | `$jsBigInt` 协议 | 已落地（`core-fixture-codec.cjs` encode/decode/validate 支持 `{-?}` 十进制串；fixture 输入侧使用）；输出同编码备用。无需再裁定。 |
+| Q7 | `toString(radix)` | 不实现（基线零引用）。 |
+| Q8 | fixture 补录 | 原 QA B1–B4 补录已入 6008 例；QA 验证新增 A/B/C 组（BigInt 比较/parseInt 分支 C/隐式 ToNumber TypeError）由集成层/QA 按 recorder 补录；未录前对应验收项不得勾选。 |
+| Q9 | `parse_int` 大非 2 次幂 radix & FMA 平台 | **Lead 裁定严格 Node/V8 oracle（不做 divergence 放宽）**：按 §3.4 分块+FMA（阈值 0x071c71c7），基线与 fixture 锁定 Node v23.4.0 arm64（V8 fdlibm/fmadd）；x86_64/其它平台 Node 若因编译不收缩 FMA 出现 1 ulp 差异，需在 182 按同一 oracle 复核并在验收报告记录平台；不得把期望改成正确舍入值。 |
+| Q10 | BigInt 比较/相等与隐式 ToNumber | **Lead 裁定严格 JS 语义**：BigInt↔String 走 `StringToBigInt`（非法→false/不可比）；BigInt↔Number 精确数学比较（含 0n 对极小正小数非整数）；BigInt 隐式 ToNumber 抛 TypeError（不转 Number），显式 `Number(BigInt)` 合法；算术混用抛 mix TypeError。无剩余裁量。 |
 
 ---
 
 ## 9. 关联文件（绝对路径）
 
-- 依赖裁定：`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/design/crate-dependency-adjudication.md`（§3.3、§4 拓扑序 1、§4.1）
+- 依赖裁定：`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/design/crate-dependency-adjudication.md`
 - QA 预审：`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/gates/qa-m1-spec-review-core-leaves.md`
-- 下游 spec：`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/specs/richer-core/launch-price.md`、`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/specs/richer-fa/M1-T4a-spec.md`（§7.3、§12 Q14）
-- 编码/比较协议：`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/specs/richer-core/core-pure-modules.md`（§13.0.1）、`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/specs/richer-strategy/condition-evaluator.md`（§3.2）、`/Users/nobody1/Desktop/Codes/richer-js/scripts/rust-parity/core-fixture-codec.cjs`、`/Users/nobody1/Desktop/Codes/richer-js/scripts/rust-parity/compare.cjs`
-- 目标 fixture：`/Users/nobody1/Desktop/Codes/richer-js/rust/fixtures/core/js-numeric.json`（4926 例）
-- 录制器：`/Users/nobody1/Desktop/Codes/richer-js/scripts/rust-parity/record-core-leaf-fixtures.cjs`
-- WIP 需修实现：`/Users/nobody1/Desktop/Codes/richer-js/rust/crates/richer-core/src/js.rs`（`js_number_to_string` `{:e}`、`is_js_ws`、`parse_radix`）
+- **QA 实现验证报告**：`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/gates/qa-m1-core-leaves-verification.md`（B1/B2/N1/N3 修正依据）
+- 下游 spec：`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/specs/richer-core/launch-price.md`、`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/specs/richer-fa/M1-T4a-spec.md`
+- 编码/比较协议：`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/specs/richer-core/core-pure-modules.md`（§13.0.1）、`/Users/nobody1/Desktop/Codes/richer-js/scripts/rust-parity/core-fixture-codec.cjs`、`/Users/nobody1/Desktop/Codes/richer-js/scripts/rust-parity/compare.cjs`
+- 目标 fixture：`/Users/nobody1/Desktop/Codes/richer-js/rust/fixtures/core/js-numeric.json`（**6008 例**）；录制器 `/Users/nobody1/Desktop/Codes/richer-js/scripts/rust-parity/record-core-leaf-fixtures.cjs`
+- 被测实现（QA 验证对象）：`/Users/nobody1/Desktop/Codes/richer-js/rust/crates/richer-core/src/jsnum.rs`、`jsnum/{value,bigint,parse,string_to_number,number_to_string,to_fixed,math,transcendentals}.rs`
 - 目标 JS 语义参照：`/Users/nobody1/Desktop/Codes/richer-js/src/market-analysis/launch-price.js`、`/Users/nobody1/Desktop/Codes/richer-js/src/services/FourMemeFactorAggregator.js`、`/Users/nobody1/Desktop/Codes/richer-js/src/market-analysis/cheat-state-builder.js`、`/Users/nobody1/Desktop/Codes/richer-js/src/market-analysis/buy-point-state-builder.js`
-- 测试锚：`/Users/nobody1/Desktop/Codes/richer-js/test/_test_launch_price_p0.cjs`、`/Users/nobody1/Desktop/Codes/richer-js/test/_test_fa_backtest_speedups.cjs`（C 段）、`/Users/nobody1/Desktop/Codes/richer-js/test/_test_current_vs_launch_factor.cjs`、`/Users/nobody1/Desktop/Codes/richer-js/test/_test_fourmeme_fa_factors.cjs`
+- 测试锚：`/Users/nobody1/Desktop/Codes/richer-js/test/_test_launch_price_p0.cjs`、`/Users/nobody1/Desktop/Codes/richer-js/test/_test_fa_backtest_speedups.cjs`、`/Users/nobody1/Desktop/Codes/richer-js/test/_test_current_vs_launch_factor.cjs`、`/Users/nobody1/Desktop/Codes/richer-js/test/_test_fourmeme_fa_factors.cjs`
