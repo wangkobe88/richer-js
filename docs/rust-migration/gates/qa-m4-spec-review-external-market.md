@@ -1,0 +1,270 @@
+# QA 预审报告：M4 `richer-collector` · 外盘行情（External Market）spec
+
+- 审阅人：rm-qa（独立预审）
+- 日期：2026-12-24
+- 审阅对象：`docs/rust-migration/specs/richer-collector/external-market.md`（1042 行）
+- 语义基线：commit `093732b3`（tag `rust-migration-base-20261224`）
+- 核对时工作区 HEAD：`6adcc285`（spec 写 `6c6d6700`；已实测 `git diff 093732b3..HEAD --` 6 个目标文件、引擎 3 文件、`config/default.json`、两份 `_test_external_*` 为空，0 字节差异）
+- 方法：逐节对照 6 个目标 JS 文件、引擎接线源码、pipeline/告警/metadata 链路、`config/default.json`、`scripts/rust-parity/core-fixture-codec.cjs`、`rust/crates/richer-core/src/decimal.rs`、`rust/Cargo.lock`、`docs/rust-migration/specs/richer-core/core-pure-modules.md`；独立运行基线单测与零 DB/零网络 Node 探针（含 stub provider/wsClient、deferred quote rate、fake 错误码）。只写本报告，未改 spec/代码，未 commit。
+
+## 结论摘要
+
+**结论：NEEDS-FIX。**
+
+spec 的 6 个目标模块主链（常量/topic0/解码/精度双轨/池发现/WS 状态机/watcher 通知管线/trailing 真值表）与引擎接线主体经独立核对基本准确，基线测试与多数数值例可复现；但存在以下 **7 项 blocking** 必须在 rust-dev 开工与 fixture 录制前修正并由 Lead 签字：
+
+| 编号 | 主题 | 关键位置 |
+|---|---|---|
+| B1 | EOQ-1 Decimal 精度契约仍是「建议」且保留 `rust_decimal + DIV` 妥协；未按 Lead 裁定写成阻断设计约束；缺 decimal.js 精确语义细目与离线依赖评审闸门 | §0.3 L52、§2.2 L163、§2.6 L512–533、§4.13 L841、§8.4 L949–954、§9 EOQ-1 L962 |
+| B2 | EOQ-2 初始化失败：两态已写但无明确建议/默认，且未登记 divergence | §2.7.1 L571–572、§4.21 L849、§9 EOQ-2 L963 |
+| B3 | EOQ-3 重启恢复不传 dexPool：风险只覆盖 flap、事实未核实（wss_events payload 实际形状），无修复建议/divergence；漏 four.meme `quote` 不对称 | §2.7.3 L602–603、§4.22 L850、§9 EOQ-3 L964 |
+| B4 | §2.7.8 quoteAddress 来源写反：实际取自 `gradInfo.quoteToken`，不是 trailing `state.quoteToken`/watcher `w.quote` | §2.7.8 L686/L690 |
+| B5 | EOQ-5/6 等 15 条无统一处置状态；EOQ-5 未按 Lead 裁定默认逐位复刻；§6/§8.1 仍留「串行队列」开放分支 | §6 L892、§8.1 L937、§9 L962–976 |
+| B6 | Fixture 7 类可实施性缺口：schema 缺失；codec 遇 Decimal 直接抛错；`$jsBigInt` 说明过期；`evaluateCandidate/readTokenSymbol` 未导出；clock/WS/timer 无注入方案；`readDecimals` 非法分支经 ABI 不可达；RPC trait 缺 blockTag | §6 L884–893、§7 L897–912、§10.2 L994–1007 |
+| B7 | 边界/错误码事实错误：§4.6 `'0'` 峰不会 `div(0)`；anchor/RPC 失败会保留 `err.code`（如 `NETWORK_ERROR`）而非通常回落 `SUBSCRIBE_FAILED` | §4.6 L834、§2.5.3 L466 |
+
+---
+
+## 0. 本次独立核验证据（可复现）
+
+### 0.1 基线与单测
+
+- 目标文件行数与 spec §1.1 一致：`chain-configs.js` 166、`swap-decoder.js` 203、`pool-discovery.js` 450、`ankr-ws-client.js` 376、`external-market-watcher.js` 476、`external-trailing-exit.js` 68。
+- 基线测试实跑：
+
+| 测试 | 实测 | 与 spec §1.2 对照 |
+|---|---|---|
+| `test/_test_external_market_watcher.cjs` | 8/8，rc=0 | 一致 |
+| `test/_test_external_trailing_exit.cjs` | 8/8，rc=0 | 一致 |
+| `test/_test_pancake_v2_route.cjs` | 11/11，rc=0 | 一致 |
+| `test/_test_pancake_v2_sell_quote_units.cjs` | 8/8，rc=0 | 一致 |
+| `test/_test_gang_live_wiring.cjs` | 25/25，rc=0 | 一致 |
+| `test/_test_graduated_pcs_routing.cjs` | 24 条通过后 `TypeError ... getToken` at `FourMemeWssTradingEngine.js:5513`，rc=1 | 一致（M5 测试债） |
+| `test/_test_manual_trade_queue.cjs` | 第 [6] 段 executed/success 失败，后 `TypeError ... tradeId` at 测试 `:357`，rc=1 | 一致（M5 测试债） |
+
+### 0.2 Node 探针复测结果
+
+| 探针 | 实测 | 对照 spec |
+|---|---|---|
+| `TOPIC0` 四值 | `d78ad95f…d822` / `1c411e9a…bad1` / `c42079f9…ca67` / `19b47279…dc83` | 与 §2.1.2 逐字一致 |
+| `CHAINS.bsc.v2Quotes/v3Quotes` | 10 / 2 | 一致 |
+| `resolveAnkrUrls`（尾斜杠 32 位 key） | `wsUrl` 保留尾斜杠，`httpUrl=https://rpc.ankr.com/bsc/<key>`；`'short'`/`'  '`/未设 throw 文案一致 | 一致 |
+| `topicsForVersion(4)` | `未知的池版本: 4` | 一致 |
+| `classifyTopic0(TOPIC0.V2_SYNC.toUpperCase())` | `null` | 一致 |
+| `spotFromReserves` 1000e18/2e18、反向 dec6/18 1000e6/2000e18 | `'0.002'`、`'0.5'` | 一致 |
+| `spotFromReserves(1000000000000000001n, 3000000000000000001n)` | `2.999999999999999998000000000000000001999999999999999998`（总长 56） | 一致（§4.13 56 位） |
+| `spotFromSqrtPriceX96` 2^96 18/18；dec 6/18；dec 0/36 | `'1'`；`'1e-12'`；`'1e-36'` | 一致 |
+| `swapFromV2` 单向 buy/sell、矛盾/零 quote throw | 均一致（反向 18/18 才得 `amountQuote:'5'`，见 N2） | 一致 |
+| `parseBlockNumber` 边界 | `0xffffffffffffffff`/`-0x1`/`zz`/`0x` → `blockNumber 非法: ...`；`0x65`→101 | 一致 |
+| trailing 真值表 | `100→120→110→130→97.5`：`8.333333333333334`、`97.5` 卖、`130`；`1→0.75` 卖；`100→74` 26 卖；`100→99` 1 不卖；`0.00012→0.00009` 25 卖；`100→90→99` 峰 100、dd1；`3→2` dd `33.333333333333336`；`100→100` 新高；残留 `triggeredAt:5/foo:1` 保留；`1e-400` 合法 | 逐行一致 |
+| tie 例 `{peak:'0.33333333333333333333'}` + `'0.25'` | 原始 Decimal drawdown=`24.999999999999999999`，`gte(25)=false`，**`shouldSell=false`，但 `toNumber()` 后的 `drawdownPct=25`** | 一致（spec 只写了 shouldSell=false；实现不得用 Number 反推 shouldSell） |
+| 参数错误 | `''/null/undefined/true/{}/'abc'` → `非法`；`'NaN'/'Infinity'/'-1'/'0'` → `必须为正有限数`；`drawdownPct` 0/100/-1/NaN/Infinity → `非法`；`'25'` 合法 | 一致 |
+| quote rate（82.21 quote / 26.481 WBNB） | `0.322114098041600778494100474394842476584357134168592628633986` | 与 §2.3.3 完全一致 |
+| V2 dust(<0.01)→V3 取 liquidity>0（stub provider.call） | rate=1、version=3、feeTier=100；全无→null 且不缓存；WBNB 返回 1 不写 cache；`readDecimals` 写独立 cache | 一致 |
+| watcher 同 tx 冷 quote 竞态（deferred `_getQuoteRate`） | Sync 与同 tx Swap 均越过 dedupe 并各调一次 quote rate（2 次）；两个 resolver 解析后 `onPrice` **两次**：`v2-sync` 后 `v2-swap`，同 txHash | 支持 EOQ-5 描述；但默认策略须按 Lead 裁定逐位复刻 |
+| anchor 同块日志 | anchor block=100 后收 `block 100/logIndex 0` → 发价 1 次，`staleLogs=0` | 支持 EOQ-6 |
+| anchor 失败回滚 | `Error('boom')` → code `SUBSCRIBE_FAILED`；带 `code:'NETWORK_ERROR'` → watch 抛 code **`NETWORK_ERROR`**；两者均回滚 maps、`subscribeFailures=1`、调用 `removeSubscription` | 见 B7（spec L466「通常无 code」不成立） |
+| decimal.js 语义 | defaults `precision=20, rounding=4(ROUND_HALF_UP), toExpNeg=-7, toExpPos=21`；clone60 保留 rounding/exp 阈值；构造器保留全部输入数字（含 >precision，不截断）；`D20(D60)`/`new Decimal(peak)` 保留全部位数；`1e-7` 科学、`1e-6` 定点、`1e21` 科学、`1e20` 定点；`toNumber` 正确舍入；number 构造经 JS `Number::toString`（`new D(0.1)`='0.1'、`D('25.1').eq(25.1)` true） | 见 B1（spec 需把这些写成实现契约） |
+
+### 0.3 引擎接线逐点核对
+
+已逐项对照 `FourMemeWssTradingEngine.js`，除 B4 外与 spec §2.7 一致（行号均与当前工作树一致）：
+
+- 构造状态 L158–163；`_initializeDataSources` 在 `_createCollectors();` 后 L846 同步调 `_initExternalMarketWatcher()`；`_initializeLiveTrader()` L1167、`_loadHoldingsLive()` L1174 在后。
+- `_initExternalMarketWatcher` L5658–5693：`_isLive` 门槛、gang 排除（`platforms.some(fourmeme|flap)`）、`cfg.enabled === false` 早退、`drawdownSellPct` 校验在 try 外 throw、watcher 构造/start、成功横幅、catch 置 null/false + ERROR + Telegram 文案，逐字一致。`config/default.json` L160/L314 值一致。
+- `_runMainLoop` L1674–1680 仅 watcher 非空注册 15s interval；`stop()` L1914 起清 interval→debouncer→eventWriter→senderResolver→collectors→watcher.stop→置 null/清 4 容器，未清 `_externalWatchPending`。
+- 毕业挂载：`onGraduation` L1339–1342 先 enqueue 再 `_handleGraduation`；`_handleGraduation` L6242–6280 仅 `token.status==='bought'`、live 先平台文案告警、`watcher && qty>0` 才 arm，`quoteToken: info.quoteToken || info.quote || null`、`dexPool: info.dexPool || null`、`platform` 兜底；non-live 走 `_emitGraduationSell`。flap/fourmeme collector 毕业 info 形状与 §2.7.3 L599 一致。
+- 恢复：`_loadHoldingsLive` 尾部 L6606 调 `_registerGraduatedHoldingsForExternalMarket`（L5759–5782），跳过空/非正持仓、`_liveGraduatedInfo` 异常 continue、只 arm 已毕业、不传 dexPool、n>0 日志；`_liveGraduatedInfo` L5622–5650 FA `st.graduated` 短路返回 `st.quoteToken ?? null`，否则查 `wss_events kind in (graduation,token_quote_set) limit 10` 只取 `payload.quoteToken`；异常 fail-closed。
+- `_arm` L5697–5742 / `_disarm` L5744–5757 / `_retry` L5784–5823 / `_onExternalMarketPrice` L5825–5871 / `_triggerExternalTrailingExitSell` L5873–5949：状态容器、pending 去重、失败保持 managed + 去重告警、15s 重试、isNewPeak 不卖、shouldSell 触发、strategy 字段、metadata 13 字段、成功 disarm/Failure 保留、冷却/在途守卫，逐项一致。
+- `_ensurePcsTrader` L5954–5965（createTrader('pancakeswap-v2')/setLogger/setWallet(privateKey)/shareSignerFrom/日志）一致；`_executeSellLive` L5048–5074 路由/options 中 PCS `{slippage 0.001..0.5, quoteAddress: gradInfo.quoteToken||null, quoteToken: gradInfo.quoteToken||null}`、trader throw 转 `{success:false}` 一致；`_executeManualSell` L5452–5544 live 路由 L5497–5510、`_executeSell` 直调（L5526）一致。
+- 7 处抑制点行号/条件全部核实：L3730、L3846、L3923、L4215–4217、L4289–4291、L4337–4340（唯一放行 `externalTrailingExit`）、L4646–4648（全清 disarm）；均带 `_isLive && _externalManagedTokens.has(lc)`。
+- `_emitSellSignal` L4337 接管闸、L4416 `strategy.emitMetadata` 合并、`processSignal` L6060–6061 透传 `externalMarket` 到 trade metadata；`buyPrice` 取序确认：`_emitSellSignal` L4367 `holding?.averagePurchasePrice || token.buyPrice` vs 外盘触发 L5898 `token.buyPrice || holding.averagePurchasePrice`；`classifyExitKind(strategy)` 无 condition 归 `'other'`。
+- 边界：`GangWssTradingEngine` `_wsPlatforms=['gang']` 被 `_initExternalMarketWatcher` 排除、`_graduatedManualIntercept` 覆盖返回 true；`BacktestEngine.js` 零 `ExternalMarketWatcher|externalTrailingExit` 引用；non-live 不创建 watcher、毕业走 `_emitGraduationSell`。
+- 少量行号漂移：spec 写 `_executeSellLive` 路由/options `L5036-5070`，实际可执行段 `L5045–5074`（非阻断）。
+
+### 0.4 停用依赖隔离
+
+- `grep require` 6 个 M4 文件只需 `events`、`ws`、`ethers`、`decimal.js` 与本地模块；无 narrative/Jev/GMGN/cheat/buyPoint/pointType/sellPointType/策略库/DB 依赖。`BacktestEngine` 零接线。`richer-collector/Cargo.toml` 当前仅 `richer-core/serde/serde_json`，无停用服务 crate。
+- 但 spec §5 L873 称「不读写任何 FA 因子键」与 M5 触发路径矛盾：`_triggerExternalTrailingExitSell` 读取 `_factorAggregator.buildFactorMap(t, now)`（只读、不写、不新增键）用于构造 signal factors/metadata；应改为「M4 模块零耦合；M5 触发点只读 FA 因子表、不写任何因子键/不新增键」。
+
+---
+
+## 1. Blocking 项（须修正后放行）
+
+### B1. EOQ-1 Decimal 设计约束未按 Lead 裁定落地；缺 decimal.js 精确语义与离线依赖闸门
+
+**位置**：§0.3 L52、§2.2 L163、§2.6 L512–533、§4.13 L841、§8.4 L949–954、§9 EOQ-1 L962。
+
+**现状问题**：
+1. §8.4 L953 仍写「若坚持只用 `rust_decimal`，需先修订 core-pure-modules 与 JS 语义（接受差异登记 DIV），否则对拍不可能逐位一致」；§9 EOQ-1 建议栏仍给「或裁定……登记 DIV（不推荐）」。这与 Lead 裁定冲突：**不得截断 60 位 decimal.js 结果；必须提供足够精度（动态/大十进制或等价精确实现），分别复刻 60 与 20 ROUND_HALF_UP；不能妥协为 f64/rust_decimal 截断**。spec 目前把 EOQ-1 写成「建议（供 Lead/PM 裁定）」，不是 blocking 设计约束。
+2. 未落实 Lead 要求的离线依赖闸门：workspace `rust/Cargo.lock` 仅 64 包（含 `rust_decimal`，无 `bigdecimal`/`num-bigint`/`ruint`/`alloy`/`tokio`/`tungstenite`）；`rust/crates/richer-core/src/decimal.rs` 仍是 `rust_decimal::Decimal` 包装（`from_str` 无法解析 56–60 位串）。spec 未写「实现计划须明确自研/引入依赖并先评审」的流程门，也未说明 `richer-collector` 的 WS/HTTP/异步运行时/U256 方案（§8.1 仅建议 `tokio-tungstenite`/`ruint`/`alloy-primitives`，workspace 均无）。
+3. 实现所需 decimal.js 语义细目不足，仅说「输出字符串格式必须复刻 decimal.js（去尾零/科学计数法规则需 fixture 对拍）」，未写明以下已实测且影响逐位对拍的行为：
+   - 构造器保留全部输入数字、**不按 precision 截断**（含 `new D20(D60实例)` 也保留全位数）；number 输入经 JS `Number::toString` 最短表示转十进制（`new D(0.1)='0.1'`、`D('25.1').eq(25.1)===true`），不是二进制展开。
+   - 算术（`minus/div/times/plus/pow`）**每步**按有效数字 precision 20/60 做 ROUND_HALF_UP；运算顺序不可合并/重排。20 位 tie 实测：`0.33333333333333333333` 与 `0.25` 的 `drawdown` 原始值 `24.999999999999999999`、`gte(25)=false`，但 `toNumber()` 得 `25`；f64 或先转 Number 会误卖。
+   - 比较（`gte/gt/lte/lt/eq`）用已存全位数，不先四舍五入到 precision；与 JS number 阈值比较按 number 的最短十进制字符串（25→25，25.1→25.1）。
+   - `toString`：去尾零；指数阈值 `toExpNeg=-7` / `toExpPos=21`（实测 `1e-7`→`1e-7`、`1e-6`→`0.000001`、`1e21`→`1e+21`、`1e20`→`100000000000000000000`）；构造器超长数字在 `toString` 也可转科学计数法并保留全部位数（`1`+50零+`1` → 57 字符科学串）。
+   - `toNumber` 正确舍入到 IEEE-754 double（`33.333333333333333333→33.333333333333336`、`1e-400→0`）；`toFixed` 用 ROUND_HALF_UP（`1.005.toFixed(2)='1.01'`）且 `formatNumeric` 的 `new Decimal(s).isZero()` 判定；`pow(10,n)` 对正/负整数指数精确（`1e-12`/`1e-36`），`pow(2)` 对最多 48 位 `sqrtPriceX96` 按 60 位舍入。
+   - 非法构造抛 `Error`，message 为 `[DecimalError] Invalid argument: <input>`（如 `abc`、`null`、`{}`→`[object Object]`）；`'NaN'`/`'Infinity'` 构造成功、`isFinite=false`。
+   - `richer-core::decimal` 的统一要求（`core-pure-modules.md` L80/L1069「统一用 richer-core::decimal，不得另起两套 Decimal 语义」）应由 **同一个 precision-parameterized 实现**（`DecimalSpec{precision:20|60, rounding:HalfUp}`）承载，而不是两个库；spec 需显式写明并同步修订 core-pure-modules 措辞。
+
+**正确期望**：把 §8.4/EOQ-1 改写为阻断设计约束 + 实现前评审门（依赖/自研方案、精度算法契约、fixture 对拍范围包含 56–60 位字符串、20 位 tie、科学计数法边界、toNumber/toFixed/比较阈值、NaN/Infinity/非法构造）；删除 `rust_decimal + DIV` 选项；明确 `richer-collector` 与 `richer-engine` 依赖的十进制实例来自统一 `richer-core::decimal` 的 20/60 两个配置。
+
+### B2. EOQ-2 初始化失败语义未给出明确建议与 divergence
+
+**位置**：§2.7.1 L571–572、§4.21 L849、§9 EOQ-2 L963。
+
+**JS 现状实测/源码**：
+- `_initExternalMarketWatcher`（引擎 L5658–5693）：构造/启动异常（如 `ANKR_WS_URL` 缺失/非法）→ `watcher=null`、`enabled=false`、ERROR 日志与 Telegram（L5686–5692）；**不往 `_externalManagedTokens` 加任何 token**，7 处抑制点均因 `managed` 为空而不生效；已毕业持仓仍可由断流/扫描等旧卖腿触发 → `_executeSellLive → _liveGraduatedInfo → _ensurePcsTrader` 走 PCS V2 卖出。
+- 对照：`_arm` 订阅/池发现失败路径（L5700 先 `add(t)`，catch 返回 false）**保留 managed**、抑制旧卖腿、告警去重、15s 重试。
+- 注意第三态：`drawdownSellPct` 非法在 try **外** throw，直接令引擎初始化失败（不是降级），spec 应明确区分。
+
+**问题**：spec 虽在 §2.7.1 L572、§4.21 L849、EOQ-2 写了两态事实，但建议栏仅「由用户确认……或保持现状；M5 实现前需锁」，**没有明确建议**，也未登记 divergence；Lead 明确要求「spec 必须明确写出两态区别与建议，不能含糊；若 JS 现态与 CLAUDE.md/台账安全契约矛盾记录 divergence 交 Lead 裁定」。
+
+**正确期望**：spec 增加两态对照表（init 失败 vs per-token arm 失败）+ 明确建议：按 CLAUDE.md/台账安全契约（「订阅/池发现失败保留接管态+告警+周期重试、不回落旧内盘卖腿」），初始化失败应 fail-closed 抑制旧卖腿（或将所有已毕业持仓纳入接管/仅人工处置）；同时登记 `DIV-M4-00x` 记录 JS 现态与该契约的差异并交 Lead 裁定；若 Lead 裁定 M5 保持 JS 逐位复刻，也须写明该默认并保留告警可见性与风险说明。此外指出 init 失败时 ERROR 文案「不自动降级卖腿」与实际行为不一致。
+
+### B3. EOQ-3 重启恢复不传 dexPool：风险不完整、事实未核实、无修复建议/divergence
+
+**位置**：§2.7.3 L602–603、§4.22 L850、§9 EOQ-3 L964。
+
+**JS 源码事实（已实测核对）**：
+- `_registerGraduatedHoldingsForExternalMarket` L5775：`await this._armExternalMarketWatch(t, { quoteToken: gi.quoteToken, platform: token?.platform || null })` —— **不传 dexPool**。
+- `_liveGraduatedInfo` L5622–5650：`if (st && st.graduated) return { graduated: true, quoteToken: st.quoteToken ?? null };`（内存短路，不查 DB）；否则 DB 取 `kind in (graduation, token_quote_set) limit 10`，只读 `gradRow?.payload?.quoteToken || quoteRow?.payload?.quoteToken || null`，**不读 `payload.dexPool`，也不读 `payload.quote`**。
+- `FA.state.quoteToken` 只在 tick 路径由 `tick.quote_token` 首写（`FourMemeFactorAggregator.js` L2532–2533，write-once）；`noteGraduation`（L5172–5181）**不写 quoteToken**。
+- `WssEventWriter.enqueue` 落库 `payload: info`（`wss-event-writer.js` L18/L81）：
+  - flap `LaunchedToDEX` info 含 `dexPool: d[1]`（lower）、`quoteToken`（`_nonBnbQuoteTokens.get`，BNB 盘 null）、`blockTimeMs/txHash` 等；
+  - flap `TokenQuoteSet` info 含 `quoteToken`，**无 dexPool**；
+  - four.meme `LiquidityAdded` info 含 `quote: lowerAddr(d[2])`（零地址=BNB），**无 `quoteToken`/`dexPool`**。
+
+**风险**：spec EOQ-3 只提 flap 非 BNB 盘且把「wss_events 是否含 dexPool」留作疑问；实际风险还包括：(a) 重启后 FA state 若有 `graduated=true` 且 `quoteToken` 为 null（无 tick 捕获 quote_token 或状态重建场景），内存短路会跳过 DB，即使 DB 有 `graduate.dexPool/quoteToken` 也拿不到；(b) four.meme 非 BNB quote 盘的 DB 回查只认 `payload.quoteToken`、忽略 `payload.quote`，会导致 `gi.quoteToken=null`，watcher 回落到 WBNB/候选枚举，可能 `V3_UNSUPPORTED` / `NO_V2_POOL` / 选错池（与 EOQ-11 谨慎不盲卖原则冲突）；(c) 不传 dexPool 时一次额外 getPair 枚举可能命中非毕业事件主池之外的池。
+
+**正确期望**：spec 应写清上述已核实事实、两平台差异与失败后果，并**明确给出修复建议/处置**：M4/M5 对拍基线默认逐位复刻 JS（不传 dexPool、不读 payload.quote/dexPool），同时登记 `DIV-M4-00x` 风险交 Lead；若 Lead 批准修复，M5 应：`_liveGraduatedInfo` 增补返回 `dexPool: gradRow?.payload?.dexPool || null`（flap）与 `quoteToken: gradRow?.payload?.quoteToken || (payload.quote 非零时) || quoteRow…`（four.meme），且 FA 短路仅在 `quoteToken` 非空（或失败需要 DB 补 dexPool）时短路；恢复路径 `_arm` 透传 `dexPool: gi.dexPool`。二选一必须写明并对应 fixture 期望。
+
+### B4. §2.7.8 L690 quoteAddress 来源写反（与同节 L686 及 JS 源码矛盾）
+
+**位置**：§2.7.8 L686（正确）与 L690（错误）。
+
+**JS 实测/源码**：
+- `_executeSellLive` L5002：`gradInfo = (await Promise.all([... , this._liveGraduatedInfo(signal.tokenAddress)]))[1]`；路由段 L5048–5059 使用 `gradInfo.graduated`、`gradInfo.quoteToken`。
+- PCS options L5063–5066：`quoteAddress: gradInfo.quoteToken || null, quoteToken: gradInfo.quoteToken || null`。
+- `gradInfo.quoteToken` 来自 `_liveGraduatedInfo`（FA `st.quoteToken` 由 tick `quote_token` 写入，或 DB `wss_events` 的 `graduation/token_quote_set` payload.quoteToken）。
+- 外盘 trailing state 的 `state.quoteToken`（`_arm` L5715 = watcher `w.quote`；`_onPrice` L5852 = `evt.quoteToken || prev.quoteToken`）只写入 `_externalTrailingStates`、retry evt 与 `metadata.externalMarket.quoteToken`（L5921），**从未作为 PCS 路由 quote**。
+- 反例（可复现）：若 token 的 FA state `st.quoteToken=null`（或 four.meme DB payload 只有 `quote`）而 trailing state 已通过 watcher 发现 `w.quote=QUOTE_X`：`metadata.externalMarket.quoteToken` 会是 QUOTE_X，但 `_executeSellLive` 的 `options.quoteAddress/quoteToken` 仍是 `null`（单跳 token→WBNB），二者不同源。
+
+**正确期望**：修正 L690 为「PCS `quoteAddress/quoteToken` 取自 `_liveGraduatedInfo` 的 `gradInfo.quoteToken`（FA `st.quoteToken` 或 DB `wss_events` payload.quoteToken）；trailing state 的 `quoteToken`/`metadata.externalMarket.quoteToken` 仅观测留痕，不参与路由」，并在 §2.7.8/§7 测试契约中明确两字段不得混用（否则 M5 会按错误 contract 实现二跳路由与 fixture）。同时与 B3 联动补 `st.quoteToken=null` 时 PCS 路由单跳的风险说明。
+
+### B5. EOQ-5/6 与 15 条 OPEN-QUESTION 的处置状态未定；EOQ-5 偏离 Lead「默认逐位复刻」
+
+**位置**：§6 L892、§8.1 L937、§9 L962–976。
+
+**问题**：
+1. Lead 裁定「JS quirk 默认逐位复刻（EOQ-5/6 等），需明确哪些属已接受/需裁定；不得私修」。spec EOQ-5 L966 仍把「严格复刻并发竞态」与「改为 per-pair 串行队列（需登记差异与 fixture 标 `jsOnly` 或接受差异）」并列，**无默认结论**；§6 L892、§8.1 L937 也重复「若决定序列化……列为已知差异」，留下私改空间。
+2. 实测冷 quote 竞态（探针 §0.2）：非 WBNB quote 首次 `_getQuoteRate` pending 期间，同 tx 的 Sync 与 Swap 都通过 dedupe 并各自 `await`，解析后发出两次 `onPrice`（`v2-sync`、`v2-swap` 同一 txHash）；`quoteRate` 被调用 2 次。改为 per-pair 串行队列或同步复刻单次 `lastEmitTx` 预写都会显著改变事件序列与重试/首次峰行为，属可观察行为变化，必须登记 divergence + Lead 批准 + 对应 fixture 与 JS 相异说明。
+3. 15 条 EOQ 只有「建议」栏，没有统一状态（`accepted-replicate` / `needs-ruling` / `accepted-with-DIV`）；其中 EOQ-6 L967 说「当前保持 JS 行为」但未标已接受；EOQ-4/7/11/14/15 建议保持但未标 accepted；EOQ-8/9/12 仍开放是否修 quirk；EOQ-10 提出 Rust API 变化（显式 `PoolDiscoveryConfig`/缓存上下文/`now_sec` 参数）却未登记 DIV；EOQ-13 要求锁 trader 源码漂移，但无具体测试/fixture 条目。
+
+**正确期望**：spec 增加 15 条 EOQ 的状态表：EOQ-5/6 默认 `accepted-replicate`（逐位复刻、fixture 记录竞态/同块接受行为）；EOQ-4/7/11/14/15 `accepted-replicate`；EOQ-8/9/12 默认 `accepted-replicate`（若要修复需 Lead 批准并 DIV）；EOQ-10 的 Rust API 差异登记 `DIV-M4-00x` 并说明 fixture 如何按调用参数录制；EOQ-13 明确补链地址漂移单测/fixture 行项；EOQ-1/2/3 按 B1–B3。§6/§8.1 删除无默认的「或串行化」表述，写「默认复刻 JS 异步/非 await/乱序可能；序列化须 DIV + Lead 签字」。
+
+### B6. Fixture 7 类需求可实施性缺口（schema / 编码 / 注入 / 导出）
+
+**位置**：§6 L884–893、§7 L897–912、§10.2 L994–1007。
+
+**逐项实测缺口**：
+1. **codec 遇 Decimal 直接抛错**：实测 `codec.encode(new Decimal('0.5'))` → `Error: encode: 函数不可编码 ($.constructor)`（Decimal 实例含 own enumerable `constructor` 函数）；`JSON.stringify(new Decimal('0.5'))` 走 `toJSON` 得 `"0.5"`。spec §7 L899 只笼统写「Decimal 值同时记录精确字符串与（必要时）toNumber 值」，未定义 schema（哪些键输出 string、是否加 `$jsDecimal`、Rust loader 如何映射）。watcher 价格事件 `priceQuote/priceBnb`、`swapFromV2` 的 `amountToken/amountQuote/priceQuote`、`pool-discovery` `spot/rate/tvlBnb/bnbPerQuote` 全是 Decimal 对象，直接喂 codec 必炸；须定归一化规则或扩展 codec 并评审。
+2. **`$jsBigInt` 说明过期**：§7 L899 写「`js-numeric` codec 当前不支持 `$jsBigInt`，见 `js-numeric.md` §6.1」；实测 `core-fixture-codec.cjs` 已支持 `$jsBigInt` encode/decode/validate（L6/L39/L85），`js-numeric.md` L781 亦写「现已支持」。应改；并统一大整数/大数编码：`$jsBigInt`（BigInt）与字符串/十六进制（hex data、Decimal 串）。
+3. **缺 fixture JSON schema 与录制器契约**：§7 只有「统一约定 + 需求表」，没有顶层字段（schemaVersion/file/cases/id/input/expect/expectThrow 等）、`$jsNumber`(NaN/Inf)/`$jsThrow`/`$jsUndefined`/`$jsMap` 的期望编码、时钟步进/事件轨迹格式、以及各 fixture 的 JS 录制脚本（现有 `record-*-fixtures.cjs` 模式）。M4-T5 无法从 spec 直接落出与 Rust 对齐的 fixture。
+4. **`pool-discovery` 非导出函数**：`pool-discovery.js` module.exports（L431–450）只导出 `CHAINS/REASONS/DEFAULTS/ZERO/lc/human/sortTokens/readDecimals/readV2State/readV3State/anchorPool/readPoolSpot/resolveQuoteRatePool/resolveQuoteRateBnb/enumerateCandidates/discoverMainPool/discoverNativeRate/createProvider`；**`evaluateCandidate`、`readTokenSymbol`、`assertPoolMatches` 未导出**。§7 L906 要求直接录 `evaluateCandidate` 四闸/优先级 fixture，在不改 JS 的约束下不可直接调用（只能经 `discoverMainPool` 驱动，或 harness 内复刻/注入；后者违反「JS oracle」）。须改 fixture 设计为经 `discoverMainPool` + provider.call stub 覆盖四闸，或明确 Rust 单测承接不可达分支。
+5. **`readDecimals` 非法值 ABI 不可达**：§7 L906 要求 `readDecimals` 测 `-1/小数/非数`；`readDecimals` 内部 `new ethers.Contract(...).decimals()` 经 ABI `uint8` 解码，合法返回只可能是 `0..255` 的 bigint（如 37/255），负数/小数/非数无法经 provider.call 的合法 ABI 返回；须改用例为 0/36/37/255，或定义 Contract 级 mock 层（不属普通 provider stub）。
+6. **时钟不可注入（JS 侧）**：§7 L899 要求「时间/时钟通过显式字段注入」，但 JS 多处无时钟参数：watcher `_getQuoteRate` 的 `Date.now()`/TTL/`atMs`、`_onNotification` 的 `lastEventAt`/`eventTsMs`/`_lastLogAt`；`pool-discovery.discoverMainPool` 的 `nowSec = Math.floor(Date.now()/1000)`（EOQ-10 已承认）；`AnkrWsClient` 的 `_connectingSince`/各 setTimeout/setInterval/`stats.lastMessageAt`。录制器须定义 Date.now/timer/WS 注入方式（如 monkey-patch 并在用例级步进时钟；或 fixture 仅用相对时间/归一化字段）；Rust 侧须显式给 watcher/pool_discovery/ankr 注入 Clock/now 参数。
+7. **`ankr-ws-client` 录制 harness 未定义**：`AnkrWsClient` 构造内部 `new WebSocket(this.url)`、`setInterval/setTimeout/Date.now` 直读，仓库无其直测（§1.2 自认）。要产出「原始 WS 帧序列 + 时钟步进」fixture，需要 fake `WebSocket`（或 `ws` 模块替身）+ fake timers + 时钟步进协议；spec 未指定。另 §7 L907 要求「真实录一帧 ANKR BSC eth_subscribe + 一条 logs 通知作为形状锚」，与 §10.2 L996「零 DB/零网络：M4 所有单测与 fixture 回放严禁触网/触库；真实 ANKR/BSC 探针只在 Merge 前手工验证」存在口径冲突，应改为「人工抓取脱敏后的静态形状锚样本（注明来源/日期/无 key），fixture 回放零网络」。
+8. **watcher 并发竞态录制**：EOQ-5/同 tx 竞态需要确定性控制 `_getQuoteRate` 的挂起与解析顺序（deferred），不能依赖真实异步时序；spec §7 L908 只写「含冷 quote rate 慢 RPC 竞态路径」，须写明用可注入 deferred（覆盖 `_getQuoteRate` 或生产注入）与微任务/事件顺序稳定录制，否则录制结果可能 flaky（另需注意 eventTsMs/lastLogAt 的 Date.now 归一化）。
+9. **RPC 注入缺 blockTag**：§6 L890 建议 `trait EvmRpc { async fn call(&self, to, data); async fn block_number(...) }` **无 blockTag 参数**，但 `readV2State/readV3State/readPoolSpot/anchorPool` 都接受 `blockTag` 并传入 ethers（`{}` vs `{blockTag:0}` vs `{blockTag:n}`）；`_anchorWatch` 调 `_readV2State(pair, blockNumber)`、`readV3State` 的 `observations(slot0[2], o)` 均依赖它。trait 必须带 block tag 并保留 `null/undefined` vs `0` 区别；同时 §7 L906「fixture 以 eth_call 请求→响应表录制」与 §6「或直接方法级 trait」二选一需明确：若走 raw calldata，Rust 必须实现与 ethers 一致的 ABI 选择器/编解码与 eth_call params；若走方法级，fixture 应录方法+参数+返回值，而非原始 calldata。
+10. `rust/fixtures/collector/` 目录当前不存在（M4-T5 新建，可接受）；`external-trailing-exit.json` 路径与 core-pure-modules L1256 固定路径一致（√）。
+
+**正确期望**：§6/§7 补可执行清单：fixture JSON schema 与编码协议（Decimal/BigInt/undefined/NaN/Throw/Map/Set、时钟步进与事件轨迹）、各 fixture 录制脚本与注入 harness（fake WebSocket/timer/Date.now、deferred quote rate、env 恢复、模块缓存隔离）、不可导出/不可达分支的处理（经 discoverMainPool 或降级 Rust 单测并记录原因）、RPC trait 带 block tag 与 raw/method 级二选一、真实形状锚与零网络边界；并同步修正 §7 的过时 `$jsBigInt` 说明。
+
+### B7. §4.6 `'0'` 峰边界反例错误；§2.5.3 anchor/RPC 错误码传递说明不实
+
+**位置**：§4.6 L834、§2.5.3 L466（及 §4.20 L848）。
+
+**JS 实测反例**：
+1. §4.6 L834 写「`peakPriceBnb='0'` 不是空 → 有峰但 `new Decimal('0')` 作为 prevPeak 会在后续 `div(0)` 出 Infinity（非法状态，未防御；fuzz 覆盖）」。实测：
+   - `evaluateExternalTrailingExit({peakPriceBnb:'0'}, '1')` → 分支 A：`{peak:'1', isNewPeak:true, shouldSell:false, drawdownPct:0}`；`price='0.5'` 同。
+   - 原因：合法 `price>0` 恒满足 `price.gte(0)` → 永远走分支 A，**不会进入分支 B 的 `div(prevPeak)`**；`div(0)` 对合法正价格不可达。
+   - 真正会出异常值的是 `peakPriceBnb='NaN'` / `'Infinity'`：`price.gte(prevPeak)` 为 false → 分支 B，`drawdownPct=NaN`、`shouldSell=false`、`isNewPeak=false`（不 throw）；`peakPriceBnb='abc'` 则在 `new Decimal(...)` 抛 `Error: [DecimalError] Invalid argument: abc`（在 try 之外，向上传播）。
+   - **正确期望**：把 §4.6 改成上述实测，并把 fuzz/fixture 用例改为 `'NaN'`/`'Infinity'`/`'abc'`（以及非字符串 Decimal/number 峰），删除 div(0) 描述。
+2. §2.5.3 L466 写「保留 err.code，如 `V3_UNSUPPORTED` 不会走到这里；通常无 code→SUBSCRIBE_FAILED」。实测：try 块包含 `await _anchorWatch(watchObj)`；anchor 的 `provider.getBlockNumber()`/`readV2State` 抛出的 ethers/RPC 错误通常自带 `.code`（探针用 `Object.assign(new Error('rpc'),{code:'NETWORK_ERROR'})` → watch 抛 `code='NETWORK_ERROR'`、message `订阅 <pair> 失败: rpc`，同时完成回滚：`_watches/_pairToToken` 清空、`subscribeFailures=1`、`removeSubscription` 被调）。仅无 code 的普通 Error（含 ack timeout 的 `subscribe_ack_timeout: ...` 无 code）才落 `SUBSCRIBE_FAILED`。
+   - **正确期望**：明确「`watch` 的 try 覆盖订阅 ack 与首锚；err.code 原样保留（包括 ethers RPC 错误码）；无 code 才 `SUBSCRIBE_FAILED`」，并据此定义 §4.20/§7 fixture 的期望 code（fixture 需 mock 无 code 错误或断言真实 code）。`_arm` 告警去重 kind 随之取该 code。
+
+---
+
+## 2. 非阻断勘误与细节建议
+
+1. **EOQ 引用错号**：§2.4.5 L353「见 EOQ-10」应为 EOQ-9（EOQ-10 是 pool-discovery）。§2.1 L105「（ECO-14）」应为「EOQ-13」。
+2. **§2.2 L204 反向池数值例小数位歧义**：`token0=QUOTE` 的 `{a0in:5e18, a0out:0, a1in:0, a1out:10e18}` 只有在 **dec0=18/dec1=18** 时得 `amountToken:'10', amountQuote:'5', priceQuote:'0.5'`；若沿用上一条 dec0=6/dec1=18 的池，实测得 `amountQuote:'5000000000000', priceQuote:'500000000000'`。应写明该例池 decimals=18/18（或另列 dec6/18 期望）。
+3. **§2.2 L163「（测试直接断言）」失实**：仓库现存唯一触及 swap-decoder 的测试是 `_test_external_market_watcher.cjs` 的少量纯函数段；`swap-decoder.js` 头注释提到的 `test/test-swap-decoder.js` 同样不存在（spec 只在 §2.1 标了 `test-swap-feed-chain-config.js` 缺失，ECO-14；swap-decoder 注释漂移未提）。建议补一句并考虑在 M4 fixture 中锁模块级无 IO/无 Date.now（当前无断言）。
+4. **§2.3.1 L218 DEFAULTS 并未冻结**：源码 `DEFAULTS` 是普通对象（仅 `REASONS` 用 `Object.freeze`）；无代码修改它，但「冻结语义由代码常量承担」措辞易误读为已 freeze。建议改为「普通只读约定对象；Rust 用常量/只读配置」。
+5. **§2.3.4 L268 顺序措辞**：`Promise.all` 保持的是**输入序**，不是「jobs 完成序」；建议去掉「完成序」字样（返回顺序确为 V2 Set 序→V3 factory→quote→fee）。
+6. **§2.6 L516 `nowMs`「空/undefined→null」**：源码是 `opts.nowMs != null ? opts.nowMs : null`，只有 `null`/`undefined` 转 null；`''` 会被原样保留（`peakAt:''`）。「空」措辞建议精确为 null/undefined。
+7. **§2.5.3 L466 附近漏写 `NO_PAIR` 守卫**：`watch()` L212 有 `if (!pair || !quote) throw makeError('NO_PAIR', '未找到 <token> 的可路由 V2 主池')`；内置 `_discoverV2Pair` 不会返回空，但 `_discoverV2Pair` 是测试注入 seam（现有 watcher 测试即覆写），§10.2 清单列了 NO_PAIR 而正文 §2.5.3 未述。建议补入 body 并加 fixture（覆写 discovery 返回空）。
+8. **§5 L873「零耦合；不读写任何 FA 因子键」**：如前 §0.4，M5 `_trigger` 只读 `FA.buildFactorMap`；应改为 M4 模块零耦合、M5 只读不写且不新增键。
+9. **§8.1 L932 dataWords/U256 论述**：每个词恰切 64 hex（≤2^256−1），不存在「JS 未校验超 256 位/任意大整」；`U256` + `I256`（`toInt256` 补码）足够，不需 BigUint（除非想复刻 `Number(w[2])` 对畸形大字的精度）。同时 U256 crate/自研实现应纳入 B1/依赖评审清单。
+10. **§8.1 L934/§8.1 L935 依赖未在 workspace**：`tokio-tungstenite`、`ruint/alloy-primitives`、`bigdecimal`、HTTP JSON-RPC 客户端、异步运行时均不在 `rust/Cargo.lock`（64 包）；spec 应把依赖选型（引入 vs 自研、离线可用性、许可证/体积）列入 M4 实现计划先评审（Lead 裁定要求 EOQ-1 必须如此，WS/RPC 同理）。
+11. **§2.5.1 L407 边缘 quirk 未列**：单独注入 `opts.wsClient` 而未注入 `opts.provider`，或同时给 `config.wsUrl`+`config.httpUrl` 但未注入 provider 时，构造器仍走 `resolveAnkrUrls`（要求 `ANKR_WS_URL` env，否则抛错）；`config.wsUrl && opts.provider` 才跳过 env。建议在 §2.5.1 标注（测试/部署 fixture 约定）。
+12. **`ankr-ws-client` 未记 quirk**：`stop()`/`_scheduleReconnect()` 的 `_rejectAllPending` 只遍历 `_pending`；在**断线状态**下通过 `addSubscription` 登记的 waiter（无 pending 条目）不会被 `wss_stopped`/`wss_connection_closed` 拒绝，而是等到 `subAckMs` 定时器以 `subscribe_ack_timeout` 拒绝；spec §2.4.3/§2.4.6 未写。若追求逐位对拍，应在 quirk 列表/EOQ 中登记（默认复刻）。
+13. **§0.1 L24/§0.1 L7 台账口径**：`ledger.json` 的 `collector.external-market` `js` 只列 watcher + `external-market/*`，未含 `src/trading-engine/core/external-trailing-exit.js`；后者在 `core-pure-modules.md` L80/L1069 登记为 M4（crate 建议 richer-collector）。spec L24「core-pure-modules 已登记为 M4 资产，当前 rust/crates/richer-core 尚未实现」建议改为「core-pure-modules 表已列 external-trailing-exit（M4/richer-collector，复用 richer-core::decimal）；workspace 尚未实现」，并提醒 PM 同步 ledger/test-matrix 归属。
+14. **§2.7.8 L681/L1038 行号**：`_executeSellLive` 可执行路由/options 段 L5045–5074（L5036 是注释段起点）；可顺手校正。
+15. **`test/_test_external_trailing_exit.cjs` 标题数值 8.333333333333332**：测试 L40 用容差断言（`abs(r.drawdownPct - 8.333333333333332) < 1e-9`），实测值 `8.333333333333334`；fixture 录制以实测为准，勿照抄测试常数。
+16. **§2.6 line 523 科学计数法**：`price.toString()` 对极小/极大值会输出科学计数法（如 `8.007158e-9`、超 1e21 的整数峰）；spec §2.6 表格与 §4.13 未点出，建议在 §2.6 明确「peak/last 字符串是 decimal.js 规范化表示，可能为指数形式；fixture 锁边界」，并纳入 B1 语义清单。
+17. **§7 fixture `T322` 可选**：`_resolveRoute` 属 M5，且单个换算点建议直接由纯函数/stub provider 录；真实 token 数值锚仅作展示，不应依赖网络或未校验地址。
+
+---
+
+## 3. OPEN-QUESTION 15 条逐条核对（含 Lead 裁定核对）
+
+| 编号 | spec 现状 | QA 判断与要求 |
+|---|---|---|
+| EOQ-1 | 建议扩展 decimal；仍留 rust_decimal+DIV 选项 | **不闭合（B1 blocking）**：按 Lead 裁定写为强制设计约束；补 decimal.js 精确语义与依赖评审门 |
+| EOQ-2 | 两态事实已写；建议「由用户确认…或保持现状」 | **不闭合（B2 blocking）**：补明确建议 + 默认 + divergence 登记 |
+| EOQ-3 | 提 flap 风险；payload 事实带问号；无建议 | **不闭合（B3 blocking）**：补两平台 payload 事实、four.meme 不对称、修复建议 + DIV/默认 |
+| EOQ-4 | 建议保持 JS（错误分类分开、行为一致） | 可接受（标注 `accepted-replicate`；cursor 已推进/不重试/lastEmitTx 未写） |
+| EOQ-5 | 复刻竞态 vs per-pair 串行二选一，无默认 | **不闭合（B5 blocking）**：Lead 裁定默认逐位复刻；探针已证重复发价；串行化须 DIV + Lead |
+| EOQ-6 | 「当前保持 JS 行为」 | 可接受但应标 `accepted-replicate`（anchor 同块接受已实测） |
+| EOQ-7 | 确认是否保留残留语义 | 应标 `accepted-replicate`（仅观测、不参与判定） |
+| EOQ-8 | 确认 stop 不清 pending 是否修 | 默认 `accepted-replicate`；若加代际守卫须 DIV + Lead（并补 fixture） |
+| EOQ-9 | 确认多 waiter 超时/subscribed 微任务是否复刻 | 默认 `accepted-replicate`；如需修复须 DIV + Lead（并补 waiters 边界 fixture） |
+| EOQ-10 | 建议 Rust 显式 config/cache/now_sec 并「登记 API 差异」 | 应登记 DIV-M4 并说明 fixture 隔离（QUOTE_DECIMALS 模块级缓存）与时钟注入（B6） |
+| EOQ-11 | 确认保持（V3 首个流动性即抛等） | 可接受（标注 `accepted-replicate`） |
+| EOQ-12 | 是否原样实现配置边界/或加校验 | 默认 `accepted-replicate`（Lead：JS quirk 默认复刻）；若要校验需用户确认 + DIV |
+| EOQ-13 | 建议补 fixture/单测锁常量与 trader 源码 | 部分：fixture 表只锁常量值，缺「对 `PancakeSwapV2Trader` 源码漂移比对」条目；建议补最小 drift 单测/fixture 行项或登记接受 |
+| EOQ-14 | 建议保持（priceBnbStr→Number、buyPrice 取序、FA 异常吞） | 可接受（标注 `accepted-replicate`） |
+| EOQ-15 | 确认保持内存态（不持久化） | 可接受（标注 `accepted-replicate`） |
+
+**总要求**：§9 增加「处置状态」列（`accepted-replicate` / `needs-Lead-ruling` / `accepted-with-DIV-<id>`），所有需偏离 JS 的项先写 DIV 到 `divergence.json` 再进实现。
+
+---
+
+## 4. Fixture 7 类需求可实施性评估
+
+| Fixture（§7） | 可实施性 | 必须补充的契约/阻碍 |
+|---|---|---|
+| `external-trailing-exit.json` | 高（纯函数） | 定义 Decimal 输入/输出编码（string；NaN/Infinity 用 `$jsNumber`）；lock tie（raw 24.999999999999999999 vs toNumber 25）、科学计数法峰、非法构造 `$jsThrow`；修正 B7 的 `'0'`/`'NaN'`/`'Infinity'` 用例 |
+| `external-market-chain-config.json` | 高（纯数据+env） | recorder 需保存/恢复 `process.env.ANKR_WS_URL`（含未定义、空、短 key、尾斜杠）；锁 `SOURCES`/ABI 字符串；如需 trader 漂移锁补 EOQ-13 |
+| `external-market-swap-decode.json` | 高（纯函数） | BigInt 用 `$jsBigInt`（codec 已支持，修正 §7 旧说明）；Decimal 输出归一化为字符串（codec 直接 encode 会抛错）；每个输出的期望形状固定；补 decode 错误 `$jsThrow` 与 V3 9 参 |
+| `external-market-pool-discovery.json` | 中 | `evaluateCandidate`/`readTokenSymbol` 未导出 → 经 `discoverMainPool` 驱动或调整口径；`readDecimals` 非法 -1/小数/非数 ABI 不可达 → 改 37/255 或 Contract 级 mock；`discoverMainPool` 的 `nowSec=Date.now()` 不可注入 → Date.now 桩或旧时间戳；`QUOTE_DECIMALS` 模块级缓存须隔离（模块重载/每用例新进程式）；provider.call 录制需固定 blockTag 行为 |
+| `external-market-ws-client.json` | **低/中（B6 阻断）** | 需 fake WebSocket/fake timers/Date.now 步进 harness（仓库无其测试）；定义帧序列与事件/stats 轨迹 schema；真实 ANKR 帧改静态脱敏样本以符合零网络；覆盖 stop/rejectAllPending 边界（含非 pending waiters） |
+| `external-market-watcher.json` | 中 | 需 Date.now 桩（eventTsMs/lastLogAt/TTL）或归一化；deferred `_getQuoteRate` 控竞态（EOQ-5）；provider stub 需含 V2 factory/V3 factory/pool/ERC20 calldata；`NO_PAIR` 守卫（覆写 discovery）；错误 code 期望按 B7 |
+| `external-market-t322-replay.json`（可选） | 中 | `_resolveRoute` 归 M5；本 fixture 只锁单点换算/纯函数数值；勿依赖网络/真实地址漂移 |
+| 引擎接线 fixture（M5 建议） | 中 | 可用现有 `_test_external_trailing_exit` 原型桩模式；需定义 `_notifyLiveAlert`/telegram/db/Date.now 桩、7 抑制点逐点、`gradInfo.quoteToken` 路由（B4）、stop pending/init 失败（B2） |
+
+---
+
+## 5. 外部依赖注入与停用面隔离结论
+
+- 注入 seam 设计方向正确：watcher `opts.provider/wsClient/chain/onPrice/logger/experimentId`；AnkrWsClient 参数化 URL/时延/RPC 方法名；pool-discovery 显式 provider+cache；纯函数模块零 IO；引擎可注入 watcher 桩/alert。M4 文件 require 面无叙事/Jev/GMGN/作弊/BP/pointType/策略包/DB；`BacktestEngine` 零接线；gang 被 `_wsPlatforms` 排除（隔离项整体 PASS）。
+- 需补：RPC trait 的 blockTag（B6.9）；watcher/pool_discovery 的 Clock/now 注入（B6.6）；离线 crate 选型/评审门（B1/B6; WS/HTTP/async/U256/decimal）；`createProvider` 的 timeout/options 在无网络单测中的可断言性；JS 录制侧 fake WS/timer/Date.now harness。
+- `richer-collector` 当前依赖仅 `richer-core/serde/serde_json`，无停用服务 crate（隔离 OK）。
+
+---
+
+## 6. 放行条件
+
+修正 B1–B7 并由 Lead 签字/登记相关 DIV 后，可重新提交轻量复审（重点复核：§8.4/EOQ-1 契约与实现计划门、EOQ-2/3 建议与 divergence、§2.7.8 L690、§9 15 条状态表、§6/§7 fixture schema 与注入/harness 清单、§4.6/L466 修正）；主体公式与引擎接线无需重审全部，但 B1/B6 的任何改动需同步核对 fixture 期望与 Rust 接口定义。

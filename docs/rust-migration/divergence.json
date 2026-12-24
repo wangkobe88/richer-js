@@ -108,6 +108,20 @@
    "commit": "baseline 093732b3",
    "summary": "trendFactors `dumpingBuyerMaxBuyBnb` 有限正数且 `dumpingBuyerLastSellSec` 为非 number 非 null（字符串/布尔）时，`armMmBigBuyerDumping` 回填原值，`buildFactorGates` 行模板 `.toFixed(1)` 抛 TypeError: bd.lastSellSec.toFixed is not a function；该畸形输入标 jsOnly/接受差异，Rust typed f64 路径不做该 TypeError；正常 number/null/非有限输入逐位复刻",
    "status": "accepted-lead (2026-12-24 fixtures 实测)"
+  },
+  {
+   "id": "DIV-M4-001",
+   "module": "richer-engine/external-market watcher init failure",
+   "commit": "baseline 093732b3",
+   "summary": "JS watcher 构造失败(如 ANKR_WS_URL 缺失)时 watcher=null、无 token 进 _externalManagedTokens，旧内盘卖腿仍可走毕业 PCS 路由自动卖；Rust 采用安全契约 fail-closed：保留接管/告警/周期重试，不回落旧内盘卖腿盲卖（CLAUDE 台账安全契约）",
+   "status": "accepted-lead (2026-12-24 EOQ-2)"
+  },
+  {
+   "id": "DIV-M4-002",
+   "module": "richer-engine/external-market restart recovery",
+   "commit": "baseline 093732b3",
+   "summary": "JS 重启 _registerGraduatedHoldingsForExternalMarket 只传 quoteToken/platform 不传 dexPool，且 FA st.graduated 短路不查 DB quoteToken；Rust 恢复时优先从 DB payload(graduation dexPool/quoteToken/quote、token_quote_set.quoteToken)补全 grad info/quote/pool；数据不可用时保持 JS 原路径",
+   "status": "accepted-lead (2026-12-24 EOQ-3 safety fix)"
   }
  ]
 }
