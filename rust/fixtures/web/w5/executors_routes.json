@@ -1,0 +1,3322 @@
+{
+  "schema": "web-case/v1",
+  "id": "w5-executors-routes",
+  "slice": "w5",
+  "description": "W5 executors CRUD + validation + encryption fixture cases",
+  "cases": [
+    {
+      "id": "w5-exec-list-ok",
+      "request": {
+        "method": "GET",
+        "path": "/api/executors",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "executors": [
+            {
+              "id": "ex1",
+              "name": "Main",
+              "address": "0x0000000000000000000000000000000000000001",
+              "auth_token": "cipher-stored",
+              "blockchain": "bsc",
+              "reserve_native": 0.01,
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            },
+            {
+              "id": "ex2",
+              "name": "Main",
+              "address": "0x0000000000000000000000000000000000000002",
+              "auth_token": "secret",
+              "blockchain": "bsc",
+              "reserve_native": 0.01,
+              "created_at": "2026-12-02T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "431"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "id": "ex2",
+              "name": "Main",
+              "address": "0x0000000000000000000000000000000000000002",
+              "blockchain": "bsc",
+              "reserve_native": 0.01,
+              "created_at": "2026-12-02T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            },
+            {
+              "id": "ex1",
+              "name": "Main",
+              "address": "0x0000000000000000000000000000000000000001",
+              "blockchain": "bsc",
+              "reserve_native": 0.01,
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "body_sha256": "0516df456894a3219eef7159a131bf66aa73df9ca638510ba07544d3f3bde9e8",
+        "body_length": 431,
+        "db_calls": [
+          {
+            "table": "executors",
+            "op": "select",
+            "columns": "id, name, address, blockchain, reserve_native, created_at, updated_at",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-exec-list-error",
+      "request": {
+        "method": "GET",
+        "path": "/api/executors",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "executors": []
+        },
+        "errors": {
+          "executors.select": {
+            "message": "list boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "list boom"
+        },
+        "body_sha256": "e232f32378e361785f4d9093f756770a27195d9a92758918a81718a982d0bc2e",
+        "body_length": 37,
+        "db_calls": [
+          {
+            "table": "executors",
+            "op": "select",
+            "columns": "id, name, address, blockchain, reserve_native, created_at, updated_at",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-exec-get-ok",
+      "request": {
+        "method": "GET",
+        "path": "/api/executors/ex1",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "executors": [
+            {
+              "id": "ex1",
+              "name": "Main",
+              "address": "0x0000000000000000000000000000000000000001",
+              "auth_token": "cipher-stored",
+              "blockchain": "bsc",
+              "reserve_native": 0.01,
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "226"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "ex1",
+            "name": "Main",
+            "address": "0x0000000000000000000000000000000000000001",
+            "blockchain": "bsc",
+            "reserve_native": 0.01,
+            "created_at": "2026-12-01T00:00:00.000Z",
+            "updated_at": "2026-12-01T00:00:00.000Z"
+          }
+        },
+        "body_sha256": "3dac29aaadf6a0605391b10e20b03ef22c7eaaec3d7ded347173e19ff1286d72",
+        "body_length": 226,
+        "db_calls": [
+          {
+            "table": "executors",
+            "op": "select",
+            "columns": "id, name, address, blockchain, reserve_native, created_at, updated_at",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "ex1"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-exec-get-missing",
+      "request": {
+        "method": "GET",
+        "path": "/api/executors/nope",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "executors": [
+            {
+              "id": "ex1",
+              "name": "Main",
+              "address": "0x0000000000000000000000000000000000000001",
+              "auth_token": "cipher-stored",
+              "blockchain": "bsc",
+              "reserve_native": 0.01,
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "46"
+        },
+        "json": {
+          "success": false,
+          "error": "执行器不存在"
+        },
+        "body_sha256": "5eb25a8c0022d96629107b2bda5229f546b452e1fa7f1525219f32edb258fb9d",
+        "body_length": 46,
+        "db_calls": [
+          {
+            "table": "executors",
+            "op": "select",
+            "columns": "id, name, address, blockchain, reserve_native, created_at, updated_at",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "nope"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-exec-get-error",
+      "request": {
+        "method": "GET",
+        "path": "/api/executors/ex1",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "executors": [
+            {
+              "id": "ex1",
+              "name": "Main",
+              "address": "0x0000000000000000000000000000000000000001",
+              "auth_token": "cipher-stored",
+              "blockchain": "bsc",
+              "reserve_native": 0.01,
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "executors.select": {
+            "message": "get boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "36"
+        },
+        "json": {
+          "success": false,
+          "error": "get boom"
+        },
+        "body_sha256": "49b6ad27fb1158e256e2c72ead0f2bf2bcbbbb819c11f442e7a242c4589c7c87",
+        "body_length": 36,
+        "db_calls": [
+          {
+            "table": "executors",
+            "op": "select",
+            "columns": "id, name, address, blockchain, reserve_native, created_at, updated_at",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "ex1"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-exec-create-missing-name",
+      "request": {
+        "method": "POST",
+        "path": "/api/executors",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "address": "0x0000000000000000000000000000000000000001",
+          "auth_token": "cipher"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "39"
+        },
+        "json": {
+          "success": false,
+          "error": "name 必填"
+        },
+        "body_sha256": "32d57cab94d0a03e89779321ce598af25864e197f1e029a562977d630784fbe9",
+        "body_length": 39,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-exec-create-blank-name",
+      "request": {
+        "method": "POST",
+        "path": "/api/executors",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "   ",
+          "address": "0x0000000000000000000000000000000000000001",
+          "auth_token": "cipher"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "39"
+        },
+        "json": {
+          "success": false,
+          "error": "name 必填"
+        },
+        "body_sha256": "32d57cab94d0a03e89779321ce598af25864e197f1e029a562977d630784fbe9",
+        "body_length": 39,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-exec-create-name-empty-array",
+      "request": {
+        "method": "POST",
+        "path": "/api/executors",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": [],
+          "address": "0x0000000000000000000000000000000000000001",
+          "auth_token": "cipher"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "39"
+        },
+        "json": {
+          "success": false,
+          "error": "name 必填"
+        },
+        "body_sha256": "32d57cab94d0a03e89779321ce598af25864e197f1e029a562977d630784fbe9",
+        "body_length": 39,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-exec-create-name-number-truthy",
+      "request": {
+        "method": "POST",
+        "path": "/api/executors",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": 5,
+          "address": "0x0000000000000000000000000000000000000001",
+          "auth_token": "cipher"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 201,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "178"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": null,
+            "name": "5",
+            "address": "0x0000000000000000000000000000000000000001",
+            "blockchain": "bsc",
+            "reserve_native": 0.01,
+            "created_at": null,
+            "updated_at": null
+          }
+        },
+        "body_sha256": "3996cab15eac726adf10f8cfc3070a482529a4c5d4832ade4adcd00927d8f048",
+        "body_length": 178,
+        "db_calls": [
+          {
+            "table": "executors",
+            "op": "insert",
+            "columns": "id, name, address, blockchain, reserve_native, created_at, updated_at",
+            "filters": [],
+            "single": "single",
+            "body": [
+              {
+                "name": "5",
+                "address": "0x0000000000000000000000000000000000000001",
+                "auth_token": "cipher",
+                "blockchain": "bsc",
+                "reserve_native": 0.01
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-exec-create-bad-address-missing",
+      "request": {
+        "method": "POST",
+        "path": "/api/executors",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "N",
+          "auth_token": "cipher"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "73"
+        },
+        "json": {
+          "success": false,
+          "error": "address 必须是 EVM 地址（0x + 40 hex）"
+        },
+        "body_sha256": "70c2868a20dbaff038f253621114dc9ff07605f5e84a71e00f8dda6532cca628",
+        "body_length": 73,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-exec-create-bad-address-short",
+      "request": {
+        "method": "POST",
+        "path": "/api/executors",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "N",
+          "address": "0x1234",
+          "auth_token": "cipher"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "73"
+        },
+        "json": {
+          "success": false,
+          "error": "address 必须是 EVM 地址（0x + 40 hex）"
+        },
+        "body_sha256": "70c2868a20dbaff038f253621114dc9ff07605f5e84a71e00f8dda6532cca628",
+        "body_length": 73,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-exec-create-bad-address-nonhex",
+      "request": {
+        "method": "POST",
+        "path": "/api/executors",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "N",
+          "address": "0xgggggggggggggggggggggggggggggggggggggggg",
+          "auth_token": "cipher"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "73"
+        },
+        "json": {
+          "success": false,
+          "error": "address 必须是 EVM 地址（0x + 40 hex）"
+        },
+        "body_sha256": "70c2868a20dbaff038f253621114dc9ff07605f5e84a71e00f8dda6532cca628",
+        "body_length": 73,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-exec-create-bad-address-upper-X",
+      "request": {
+        "method": "POST",
+        "path": "/api/executors",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "N",
+          "address": "0Xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "auth_token": "cipher"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "73"
+        },
+        "json": {
+          "success": false,
+          "error": "address 必须是 EVM 地址（0x + 40 hex）"
+        },
+        "body_sha256": "70c2868a20dbaff038f253621114dc9ff07605f5e84a71e00f8dda6532cca628",
+        "body_length": 73,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-exec-create-missing-auth",
+      "request": {
+        "method": "POST",
+        "path": "/api/executors",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "N",
+          "address": "0x0000000000000000000000000000000000000001"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "72"
+        },
+        "json": {
+          "success": false,
+          "error": "auth_token 必填（明文私钥或密文）"
+        },
+        "body_sha256": "04586207d12c3f4c16186835cb7ba6da3e8c790f5cf589e1603e6cd160a45f22",
+        "body_length": 72,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-exec-create-empty-auth",
+      "request": {
+        "method": "POST",
+        "path": "/api/executors",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "N",
+          "address": "0x0000000000000000000000000000000000000001",
+          "auth_token": ""
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "72"
+        },
+        "json": {
+          "success": false,
+          "error": "auth_token 必填（明文私钥或密文）"
+        },
+        "body_sha256": "04586207d12c3f4c16186835cb7ba6da3e8c790f5cf589e1603e6cd160a45f22",
+        "body_length": 72,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-exec-create-nonstring-auth",
+      "request": {
+        "method": "POST",
+        "path": "/api/executors",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "N",
+          "address": "0x0000000000000000000000000000000000000001",
+          "auth_token": 123
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "72"
+        },
+        "json": {
+          "success": false,
+          "error": "auth_token 必填（明文私钥或密文）"
+        },
+        "body_sha256": "04586207d12c3f4c16186835cb7ba6da3e8c790f5cf589e1603e6cd160a45f22",
+        "body_length": 72,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-exec-create-array-auth",
+      "request": {
+        "method": "POST",
+        "path": "/api/executors",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "N",
+          "address": "0x0000000000000000000000000000000000000001",
+          "auth_token": [
+            "x"
+          ]
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "72"
+        },
+        "json": {
+          "success": false,
+          "error": "auth_token 必填（明文私钥或密文）"
+        },
+        "body_sha256": "04586207d12c3f4c16186835cb7ba6da3e8c790f5cf589e1603e6cd160a45f22",
+        "body_length": 72,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-exec-create-negative-reserve",
+      "request": {
+        "method": "POST",
+        "path": "/api/executors",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "N",
+          "address": "0x0000000000000000000000000000000000000001",
+          "auth_token": "cipher",
+          "reserve_native": -1
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "70"
+        },
+        "json": {
+          "success": false,
+          "error": "reserve_native 必须为非负数（BNB）"
+        },
+        "body_sha256": "b1bfb784d0ac50e0cf187aaefd212877d847c1adf54089155cd929c1cff4184b",
+        "body_length": 70,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-exec-create-nan-reserve",
+      "request": {
+        "method": "POST",
+        "path": "/api/executors",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "N",
+          "address": "0x0000000000000000000000000000000000000001",
+          "auth_token": "cipher",
+          "reserve_native": "abc"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "70"
+        },
+        "json": {
+          "success": false,
+          "error": "reserve_native 必须为非负数（BNB）"
+        },
+        "body_sha256": "b1bfb784d0ac50e0cf187aaefd212877d847c1adf54089155cd929c1cff4184b",
+        "body_length": 70,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-exec-create-ok-cipher",
+      "request": {
+        "method": "POST",
+        "path": "/api/executors",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "  New Exec  ",
+          "address": "0x0000000000000000000000000000000000000001",
+          "auth_token": "cipher-v1"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 201,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "185"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": null,
+            "name": "New Exec",
+            "address": "0x0000000000000000000000000000000000000001",
+            "blockchain": "bsc",
+            "reserve_native": 0.01,
+            "created_at": null,
+            "updated_at": null
+          }
+        },
+        "body_sha256": "dea178f874c35965c0e6b2aaa725bbe646497dbd4f1b9cda7b9f54bc029d4bd9",
+        "body_length": 185,
+        "db_calls": [
+          {
+            "table": "executors",
+            "op": "insert",
+            "columns": "id, name, address, blockchain, reserve_native, created_at, updated_at",
+            "filters": [],
+            "single": "single",
+            "body": [
+              {
+                "name": "New Exec",
+                "address": "0x0000000000000000000000000000000000000001",
+                "auth_token": "cipher-v1",
+                "blockchain": "bsc",
+                "reserve_native": 0.01
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-exec-create-ok-reserve-zero-string",
+      "request": {
+        "method": "POST",
+        "path": "/api/executors",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "N",
+          "address": "0x0000000000000000000000000000000000000001",
+          "auth_token": "cipher",
+          "reserve_native": "0"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 201,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "175"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": null,
+            "name": "N",
+            "address": "0x0000000000000000000000000000000000000001",
+            "blockchain": "bsc",
+            "reserve_native": 0,
+            "created_at": null,
+            "updated_at": null
+          }
+        },
+        "body_sha256": "8199889d0c6c3cd73ddadc9d528f37cebebf02516439215d3b55fe1742c39882",
+        "body_length": 175,
+        "db_calls": [
+          {
+            "table": "executors",
+            "op": "insert",
+            "columns": "id, name, address, blockchain, reserve_native, created_at, updated_at",
+            "filters": [],
+            "single": "single",
+            "body": [
+              {
+                "name": "N",
+                "address": "0x0000000000000000000000000000000000000001",
+                "auth_token": "cipher",
+                "blockchain": "bsc",
+                "reserve_native": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-exec-create-ok-reserve-number-string",
+      "request": {
+        "method": "POST",
+        "path": "/api/executors",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "N",
+          "address": "0x0000000000000000000000000000000000000001",
+          "auth_token": "cipher",
+          "reserve_native": "2.5"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 201,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "177"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": null,
+            "name": "N",
+            "address": "0x0000000000000000000000000000000000000001",
+            "blockchain": "bsc",
+            "reserve_native": 2.5,
+            "created_at": null,
+            "updated_at": null
+          }
+        },
+        "body_sha256": "41ee4ab1de75acd3159ec2469a5f063ff572b7bf4ac391ff4e78aea76d6ceb6e",
+        "body_length": 177,
+        "db_calls": [
+          {
+            "table": "executors",
+            "op": "insert",
+            "columns": "id, name, address, blockchain, reserve_native, created_at, updated_at",
+            "filters": [],
+            "single": "single",
+            "body": [
+              {
+                "name": "N",
+                "address": "0x0000000000000000000000000000000000000001",
+                "auth_token": "cipher",
+                "blockchain": "bsc",
+                "reserve_native": 2.5
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-exec-create-ok-reserve-false",
+      "request": {
+        "method": "POST",
+        "path": "/api/executors",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "N",
+          "address": "0x0000000000000000000000000000000000000001",
+          "auth_token": "cipher",
+          "reserve_native": false
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 201,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "175"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": null,
+            "name": "N",
+            "address": "0x0000000000000000000000000000000000000001",
+            "blockchain": "bsc",
+            "reserve_native": 0,
+            "created_at": null,
+            "updated_at": null
+          }
+        },
+        "body_sha256": "8199889d0c6c3cd73ddadc9d528f37cebebf02516439215d3b55fe1742c39882",
+        "body_length": 175,
+        "db_calls": [
+          {
+            "table": "executors",
+            "op": "insert",
+            "columns": "id, name, address, blockchain, reserve_native, created_at, updated_at",
+            "filters": [],
+            "single": "single",
+            "body": [
+              {
+                "name": "N",
+                "address": "0x0000000000000000000000000000000000000001",
+                "auth_token": "cipher",
+                "blockchain": "bsc",
+                "reserve_native": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-exec-create-ok-reserve-null",
+      "request": {
+        "method": "POST",
+        "path": "/api/executors",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "N",
+          "address": "0x0000000000000000000000000000000000000001",
+          "auth_token": "cipher",
+          "reserve_native": null
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 201,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "178"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": null,
+            "name": "N",
+            "address": "0x0000000000000000000000000000000000000001",
+            "blockchain": "bsc",
+            "reserve_native": 0.01,
+            "created_at": null,
+            "updated_at": null
+          }
+        },
+        "body_sha256": "34adb2471588ad95d1bb91d740be5c8fea9645fdc58791beff96928ac41d72ff",
+        "body_length": 178,
+        "db_calls": [
+          {
+            "table": "executors",
+            "op": "insert",
+            "columns": "id, name, address, blockchain, reserve_native, created_at, updated_at",
+            "filters": [],
+            "single": "single",
+            "body": [
+              {
+                "name": "N",
+                "address": "0x0000000000000000000000000000000000000001",
+                "auth_token": "cipher",
+                "blockchain": "bsc",
+                "reserve_native": 0.01
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-exec-create-ok-plain-key",
+      "request": {
+        "method": "POST",
+        "path": "/api/executors",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "  Key Exec  ",
+          "address": "0x0000000000000000000000000000000000000001",
+          "auth_token": "0xabababababababababababababababababababababababababababababababab"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": "w5-test-encryption-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 201,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "185"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": null,
+            "name": "Key Exec",
+            "address": "0x0000000000000000000000000000000000000001",
+            "blockchain": "bsc",
+            "reserve_native": 0.01,
+            "created_at": null,
+            "updated_at": null
+          }
+        },
+        "body_sha256": "4943e1d96f4f7a8b3ab6138f3625d9b2a90a19fbca8f72ccdf6c832880dd039b",
+        "body_length": 185,
+        "db_calls": [
+          {
+            "table": "executors",
+            "op": "insert",
+            "columns": "id, name, address, blockchain, reserve_native, created_at, updated_at",
+            "filters": [],
+            "single": "single",
+            "body": [
+              {
+                "name": "Key Exec",
+                "address": "0x0000000000000000000000000000000000000001",
+                "auth_token": "MDAwMTAyMDMwNDA1MDYwNzA4MDkwYTBiMGMwZDBlMGY6MTAxMTEyMTMxNDE1MTYxNzE4MTkxYTFiMWMxZDFlMWY6YzhmZGExNTlmYmQxYmE2NTE1M2ZlMjBlODFkZDMwYWZlYzkzZjUzODU4YjcxMzRjYzU4NDQ2YTYyOTIyZjNhNmY3NGYzNDEyNWJhZTJhYTAwYWEyNjNmMWE5NWJlMDJkOWM5ZDEwOWJhMGNkZDg2YzFlNzEzOGE1ZTgyZGFmNzUwY2ZhMjJhY2I4NmZlNWIwYmQwMTEyZjAxMmIxOGNkMg==",
+                "blockchain": "bsc",
+                "reserve_native": 0.01
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-exec-create-plain-key-nonhex-sniffed",
+      "request": {
+        "method": "POST",
+        "path": "/api/executors",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "N",
+          "address": "0x0000000000000000000000000000000000000001",
+          "auth_token": "0xzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": "w5-test-encryption-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 201,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "178"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": null,
+            "name": "N",
+            "address": "0x0000000000000000000000000000000000000001",
+            "blockchain": "bsc",
+            "reserve_native": 0.01,
+            "created_at": null,
+            "updated_at": null
+          }
+        },
+        "body_sha256": "34adb2471588ad95d1bb91d740be5c8fea9645fdc58791beff96928ac41d72ff",
+        "body_length": 178,
+        "db_calls": [
+          {
+            "table": "executors",
+            "op": "insert",
+            "columns": "id, name, address, blockchain, reserve_native, created_at, updated_at",
+            "filters": [],
+            "single": "single",
+            "body": [
+              {
+                "name": "N",
+                "address": "0x0000000000000000000000000000000000000001",
+                "auth_token": "MDAwMTAyMDMwNDA1MDYwNzA4MDkwYTBiMGMwZDBlMGY6MTAxMTEyMTMxNDE1MTYxNzE4MTkxYTFiMWMxZDFlMWY6OGJhMzI1ZjQ5ZTMyNDQxZWNjMmY1MjllNjk3ZmE5OGMwMzZjYTRiODk1MTE1ZTRhM2VhM2M3NTQ3N2ViYjhkYzBjMGJmZDA2MjI4MGU5ZTRiNTdjMTM4YjY1NWQ3ZjE4M2Y1N2RiNzA0MGYzZmY2OGIzZWFhNzIxYTFmZjI3ODgzOGJhYTZkYWI1YzFhZTkyOTBhOTE3NzQyZDg5MTM4OQ==",
+                "blockchain": "bsc",
+                "reserve_native": 0.01
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-exec-create-duplicate",
+      "request": {
+        "method": "POST",
+        "path": "/api/executors",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "N",
+          "address": "0x0000000000000000000000000000000000000001",
+          "auth_token": "cipher"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {
+          "executors.insert": {
+            "message": "duplicate key value violates unique constraint",
+            "code": "23505"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "99"
+        },
+        "json": {
+          "success": false,
+          "error": "该地址已存在执行器: 0x0000000000000000000000000000000000000001"
+        },
+        "body_sha256": "f91882235bb987b10711464210e3cd87c84861fdc769f56bac0d42f07d911c85",
+        "body_length": 99,
+        "db_calls": [
+          {
+            "table": "executors",
+            "op": "insert",
+            "columns": "id, name, address, blockchain, reserve_native, created_at, updated_at",
+            "filters": [],
+            "single": "single",
+            "body": [
+              {
+                "name": "N",
+                "address": "0x0000000000000000000000000000000000000001",
+                "auth_token": "cipher",
+                "blockchain": "bsc",
+                "reserve_native": 0.01
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-exec-create-insert-error",
+      "request": {
+        "method": "POST",
+        "path": "/api/executors",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "N",
+          "address": "0x0000000000000000000000000000000000000001",
+          "auth_token": "cipher"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {
+          "executors.insert": {
+            "message": "insert boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "39"
+        },
+        "json": {
+          "success": false,
+          "error": "insert boom"
+        },
+        "body_sha256": "e1dee48df4ec6a96d0e938e450f7615c248fa85a49ed1b1150fb46d082cbbf63",
+        "body_length": 39,
+        "db_calls": [
+          {
+            "table": "executors",
+            "op": "insert",
+            "columns": "id, name, address, blockchain, reserve_native, created_at, updated_at",
+            "filters": [],
+            "single": "single",
+            "body": [
+              {
+                "name": "N",
+                "address": "0x0000000000000000000000000000000000000001",
+                "auth_token": "cipher",
+                "blockchain": "bsc",
+                "reserve_native": 0.01
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-exec-create-array-body",
+      "request": {
+        "method": "POST",
+        "path": "/api/executors",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": []
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "39"
+        },
+        "json": {
+          "success": false,
+          "error": "name 必填"
+        },
+        "body_sha256": "32d57cab94d0a03e89779321ce598af25864e197f1e029a562977d630784fbe9",
+        "body_length": 39,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-exec-update-ok-name",
+      "request": {
+        "method": "PUT",
+        "path": "/api/executors/ex1",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "  Renamed  "
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "executors": [
+            {
+              "id": "ex1",
+              "name": "Main",
+              "address": "0x0000000000000000000000000000000000000001",
+              "auth_token": "cipher-stored",
+              "blockchain": "bsc",
+              "reserve_native": 0.01,
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "229"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "ex1",
+            "name": "Renamed",
+            "address": "0x0000000000000000000000000000000000000001",
+            "blockchain": "bsc",
+            "reserve_native": 0.01,
+            "created_at": "2026-12-01T00:00:00.000Z",
+            "updated_at": "2026-12-25T00:00:00.000Z"
+          }
+        },
+        "body_sha256": "88989dc3b3d95025a2c1f1c271027de3e457bb8ed4eb64a16e0928c9f7b9168d",
+        "body_length": 229,
+        "db_calls": [
+          {
+            "table": "executors",
+            "op": "update",
+            "columns": "id, name, address, blockchain, reserve_native, created_at, updated_at",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "ex1"
+              ]
+            ],
+            "single": "single",
+            "body": {
+              "name": "Renamed",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-exec-update-name-empty-string",
+      "request": {
+        "method": "PUT",
+        "path": "/api/executors/ex1",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "   "
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "executors": [
+            {
+              "id": "ex1",
+              "name": "Main",
+              "address": "0x0000000000000000000000000000000000000001",
+              "auth_token": "cipher-stored",
+              "blockchain": "bsc",
+              "reserve_native": 0.01,
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "222"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "ex1",
+            "name": "",
+            "address": "0x0000000000000000000000000000000000000001",
+            "blockchain": "bsc",
+            "reserve_native": 0.01,
+            "created_at": "2026-12-01T00:00:00.000Z",
+            "updated_at": "2026-12-25T00:00:00.000Z"
+          }
+        },
+        "body_sha256": "0acb44069a1c6190ce5daf88a28d73b19b31349a176071c7f6618d317470f912",
+        "body_length": 222,
+        "db_calls": [
+          {
+            "table": "executors",
+            "op": "update",
+            "columns": "id, name, address, blockchain, reserve_native, created_at, updated_at",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "ex1"
+              ]
+            ],
+            "single": "single",
+            "body": {
+              "name": "",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-exec-update-ok-address-reserve",
+      "request": {
+        "method": "PUT",
+        "path": "/api/executors/ex1",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "address": "0x0000000000000000000000000000000000000002",
+          "reserve_native": "3"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "executors": [
+            {
+              "id": "ex1",
+              "name": "Main",
+              "address": "0x0000000000000000000000000000000000000001",
+              "auth_token": "cipher-stored",
+              "blockchain": "bsc",
+              "reserve_native": 0.01,
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "223"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "ex1",
+            "name": "Main",
+            "address": "0x0000000000000000000000000000000000000002",
+            "blockchain": "bsc",
+            "reserve_native": 3,
+            "created_at": "2026-12-01T00:00:00.000Z",
+            "updated_at": "2026-12-25T00:00:00.000Z"
+          }
+        },
+        "body_sha256": "dd0f99549e5c799471b29c0afb05274538961a86ec6ef2561bc948891086d307",
+        "body_length": 223,
+        "db_calls": [
+          {
+            "table": "executors",
+            "op": "update",
+            "columns": "id, name, address, blockchain, reserve_native, created_at, updated_at",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "ex1"
+              ]
+            ],
+            "single": "single",
+            "body": {
+              "address": "0x0000000000000000000000000000000000000002",
+              "reserve_native": 3,
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-exec-update-bad-address",
+      "request": {
+        "method": "PUT",
+        "path": "/api/executors/ex1",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "address": "bad"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "executors": [
+            {
+              "id": "ex1",
+              "name": "Main",
+              "address": "0x0000000000000000000000000000000000000001",
+              "auth_token": "cipher-stored",
+              "blockchain": "bsc",
+              "reserve_native": 0.01,
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "73"
+        },
+        "json": {
+          "success": false,
+          "error": "address 必须是 EVM 地址（0x + 40 hex）"
+        },
+        "body_sha256": "70c2868a20dbaff038f253621114dc9ff07605f5e84a71e00f8dda6532cca628",
+        "body_length": 73,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-exec-update-bad-reserve",
+      "request": {
+        "method": "PUT",
+        "path": "/api/executors/ex1",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "reserve_native": -0.5
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "executors": [
+            {
+              "id": "ex1",
+              "name": "Main",
+              "address": "0x0000000000000000000000000000000000000001",
+              "auth_token": "cipher-stored",
+              "blockchain": "bsc",
+              "reserve_native": 0.01,
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "70"
+        },
+        "json": {
+          "success": false,
+          "error": "reserve_native 必须为非负数（BNB）"
+        },
+        "body_sha256": "b1bfb784d0ac50e0cf187aaefd212877d847c1adf54089155cd929c1cff4184b",
+        "body_length": 70,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-exec-update-both-bad-checks-address-first",
+      "request": {
+        "method": "PUT",
+        "path": "/api/executors/ex1",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "address": "bad",
+          "reserve_native": -1
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "executors": [
+            {
+              "id": "ex1",
+              "name": "Main",
+              "address": "0x0000000000000000000000000000000000000001",
+              "auth_token": "cipher-stored",
+              "blockchain": "bsc",
+              "reserve_native": 0.01,
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "73"
+        },
+        "json": {
+          "success": false,
+          "error": "address 必须是 EVM 地址（0x + 40 hex）"
+        },
+        "body_sha256": "70c2868a20dbaff038f253621114dc9ff07605f5e84a71e00f8dda6532cca628",
+        "body_length": 73,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-exec-update-no-fields",
+      "request": {
+        "method": "PUT",
+        "path": "/api/executors/ex1",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {}
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "executors": [
+            {
+              "id": "ex1",
+              "name": "Main",
+              "address": "0x0000000000000000000000000000000000000001",
+              "auth_token": "cipher-stored",
+              "blockchain": "bsc",
+              "reserve_native": 0.01,
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "46"
+        },
+        "json": {
+          "success": false,
+          "error": "无可更新字段"
+        },
+        "body_sha256": "bbdbcb506b06e89c2fc44446472c3748092b6ffd6daabf865ad0cc3d4e344e52",
+        "body_length": 46,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-exec-update-null-fields-noop",
+      "request": {
+        "method": "PUT",
+        "path": "/api/executors/ex1",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": null,
+          "address": null,
+          "reserve_native": null,
+          "auth_token": ""
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "executors": [
+            {
+              "id": "ex1",
+              "name": "Main",
+              "address": "0x0000000000000000000000000000000000000001",
+              "auth_token": "cipher-stored",
+              "blockchain": "bsc",
+              "reserve_native": 0.01,
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "46"
+        },
+        "json": {
+          "success": false,
+          "error": "无可更新字段"
+        },
+        "body_sha256": "bbdbcb506b06e89c2fc44446472c3748092b6ffd6daabf865ad0cc3d4e344e52",
+        "body_length": 46,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-exec-update-auth-empty-with-name",
+      "request": {
+        "method": "PUT",
+        "path": "/api/executors/ex1",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "N",
+          "auth_token": ""
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "executors": [
+            {
+              "id": "ex1",
+              "name": "Main",
+              "address": "0x0000000000000000000000000000000000000001",
+              "auth_token": "cipher-stored",
+              "blockchain": "bsc",
+              "reserve_native": 0.01,
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "223"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "ex1",
+            "name": "N",
+            "address": "0x0000000000000000000000000000000000000001",
+            "blockchain": "bsc",
+            "reserve_native": 0.01,
+            "created_at": "2026-12-01T00:00:00.000Z",
+            "updated_at": "2026-12-25T00:00:00.000Z"
+          }
+        },
+        "body_sha256": "ad5e73f6f9f00928081b962f5a29a190ebcc0325a58db9c3949fce4861f50d04",
+        "body_length": 223,
+        "db_calls": [
+          {
+            "table": "executors",
+            "op": "update",
+            "columns": "id, name, address, blockchain, reserve_native, created_at, updated_at",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "ex1"
+              ]
+            ],
+            "single": "single",
+            "body": {
+              "name": "N",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-exec-update-auth-plain",
+      "request": {
+        "method": "PUT",
+        "path": "/api/executors/ex1",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "auth_token": "0xabababababababababababababababababababababababababababababababab"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": "w5-test-encryption-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "executors": [
+            {
+              "id": "ex1",
+              "name": "Main",
+              "address": "0x0000000000000000000000000000000000000001",
+              "auth_token": "cipher-stored",
+              "blockchain": "bsc",
+              "reserve_native": 0.01,
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "226"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "ex1",
+            "name": "Main",
+            "address": "0x0000000000000000000000000000000000000001",
+            "blockchain": "bsc",
+            "reserve_native": 0.01,
+            "created_at": "2026-12-01T00:00:00.000Z",
+            "updated_at": "2026-12-25T00:00:00.000Z"
+          }
+        },
+        "body_sha256": "53f28effe268e4d0d6c8a6a1e91cb3b9027a1b6a8446bd97e55a0f089ecc16dd",
+        "body_length": 226,
+        "db_calls": [
+          {
+            "table": "executors",
+            "op": "update",
+            "columns": "id, name, address, blockchain, reserve_native, created_at, updated_at",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "ex1"
+              ]
+            ],
+            "single": "single",
+            "body": {
+              "auth_token": "MDAwMTAyMDMwNDA1MDYwNzA4MDkwYTBiMGMwZDBlMGY6MTAxMTEyMTMxNDE1MTYxNzE4MTkxYTFiMWMxZDFlMWY6YzhmZGExNTlmYmQxYmE2NTE1M2ZlMjBlODFkZDMwYWZlYzkzZjUzODU4YjcxMzRjYzU4NDQ2YTYyOTIyZjNhNmY3NGYzNDEyNWJhZTJhYTAwYWEyNjNmMWE5NWJlMDJkOWM5ZDEwOWJhMGNkZDg2YzFlNzEzOGE1ZTgyZGFmNzUwY2ZhMjJhY2I4NmZlNWIwYmQwMTEyZjAxMmIxOGNkMg==",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-exec-update-auth-truthy-number",
+      "request": {
+        "method": "PUT",
+        "path": "/api/executors/ex1",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "auth_token": 123
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "executors": [
+            {
+              "id": "ex1",
+              "name": "Main",
+              "address": "0x0000000000000000000000000000000000000001",
+              "auth_token": "cipher-stored",
+              "blockchain": "bsc",
+              "reserve_native": 0.01,
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "226"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "ex1",
+            "name": "Main",
+            "address": "0x0000000000000000000000000000000000000001",
+            "blockchain": "bsc",
+            "reserve_native": 0.01,
+            "created_at": "2026-12-01T00:00:00.000Z",
+            "updated_at": "2026-12-25T00:00:00.000Z"
+          }
+        },
+        "body_sha256": "53f28effe268e4d0d6c8a6a1e91cb3b9027a1b6a8446bd97e55a0f089ecc16dd",
+        "body_length": 226,
+        "db_calls": [
+          {
+            "table": "executors",
+            "op": "update",
+            "columns": "id, name, address, blockchain, reserve_native, created_at, updated_at",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "ex1"
+              ]
+            ],
+            "single": "single",
+            "body": {
+              "auth_token": 123,
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-exec-update-duplicate",
+      "request": {
+        "method": "PUT",
+        "path": "/api/executors/ex1",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "address": "0x0000000000000000000000000000000000000002"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "executors": [
+            {
+              "id": "ex1",
+              "name": "Main",
+              "address": "0x0000000000000000000000000000000000000001",
+              "auth_token": "cipher-stored",
+              "blockchain": "bsc",
+              "reserve_native": 0.01,
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "executors.update": {
+            "message": "dup",
+            "code": "23505"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "99"
+        },
+        "json": {
+          "success": false,
+          "error": "该地址已存在执行器: 0x0000000000000000000000000000000000000002"
+        },
+        "body_sha256": "c5b4f363c125a72d75f5b6619371d321b64cd4632f770c61a5f94e85882cbb43",
+        "body_length": 99,
+        "db_calls": [
+          {
+            "table": "executors",
+            "op": "update",
+            "columns": "id, name, address, blockchain, reserve_native, created_at, updated_at",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "ex1"
+              ]
+            ],
+            "single": "single",
+            "body": {
+              "address": "0x0000000000000000000000000000000000000002",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-exec-update-duplicate-no-address",
+      "request": {
+        "method": "PUT",
+        "path": "/api/executors/ex1",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "x"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "executors": [
+            {
+              "id": "ex1",
+              "name": "Main",
+              "address": "0x0000000000000000000000000000000000000001",
+              "auth_token": "cipher-stored",
+              "blockchain": "bsc",
+              "reserve_native": 0.01,
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "executors.update": {
+            "message": "dup",
+            "code": "23505"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "66"
+        },
+        "json": {
+          "success": false,
+          "error": "该地址已存在执行器: undefined"
+        },
+        "body_sha256": "d5658c3eef68be1561997a923a644e74c909cce126b5f46cdaf1edc24a7956c8",
+        "body_length": 66,
+        "db_calls": [
+          {
+            "table": "executors",
+            "op": "update",
+            "columns": "id, name, address, blockchain, reserve_native, created_at, updated_at",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "ex1"
+              ]
+            ],
+            "single": "single",
+            "body": {
+              "name": "x",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-exec-update-not-found",
+      "request": {
+        "method": "PUT",
+        "path": "/api/executors/nope",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "x"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "executors": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "52"
+        },
+        "json": {
+          "success": false,
+          "error": "执行器不存在: nope"
+        },
+        "body_sha256": "339e8a4a2f91c464a1c5dc085c3d888fc7dec68d32778f94428aeb3c63ad2faf",
+        "body_length": 52,
+        "db_calls": [
+          {
+            "table": "executors",
+            "op": "update",
+            "columns": "id, name, address, blockchain, reserve_native, created_at, updated_at",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "nope"
+              ]
+            ],
+            "single": "single",
+            "body": {
+              "name": "x",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-exec-update-other-error",
+      "request": {
+        "method": "PUT",
+        "path": "/api/executors/ex1",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "x"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "executors": [
+            {
+              "id": "ex1",
+              "name": "Main",
+              "address": "0x0000000000000000000000000000000000000001",
+              "auth_token": "cipher-stored",
+              "blockchain": "bsc",
+              "reserve_native": 0.01,
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "executors.update": {
+            "message": "update boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "39"
+        },
+        "json": {
+          "success": false,
+          "error": "update boom"
+        },
+        "body_sha256": "00481d6c770e4a8769921d853021446c497b7da7cd5b12325362af13b6d7d784",
+        "body_length": 39,
+        "db_calls": [
+          {
+            "table": "executors",
+            "op": "update",
+            "columns": "id, name, address, blockchain, reserve_native, created_at, updated_at",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "ex1"
+              ]
+            ],
+            "single": "single",
+            "body": {
+              "name": "x",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-exec-delete-ok",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/executors/ex1",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "executors": [
+            {
+              "id": "ex1",
+              "name": "Main",
+              "address": "0x0000000000000000000000000000000000000001",
+              "auth_token": "cipher-stored",
+              "blockchain": "bsc",
+              "reserve_native": 0.01,
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "experiments": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "16"
+        },
+        "json": {
+          "success": true
+        },
+        "body_sha256": "c955e57777ec0d73639dca6748560d00aa5eb8e12f13ebb2ed9656add3908f97",
+        "body_length": 16,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name, config",
+            "filters": [
+              [
+                "eq",
+                "trading_mode",
+                "live"
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "executors",
+            "op": "delete",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "ex1"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-exec-delete-linked",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/executors/ex1",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "executors": [
+            {
+              "id": "ex1",
+              "name": "Main",
+              "address": "0x0000000000000000000000000000000000000001",
+              "auth_token": "cipher-stored",
+              "blockchain": "bsc",
+              "reserve_native": 0.01,
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "experiments": [
+            {
+              "id": "e1",
+              "experiment_name": "Live One",
+              "trading_mode": "live",
+              "config": {
+                "wallet": {
+                  "executorId": "ex1"
+                }
+              }
+            },
+            {
+              "id": "e2",
+              "experiment_name": null,
+              "trading_mode": "live",
+              "config": {
+                "wallet": {
+                  "executorId": "ex1"
+                }
+              }
+            },
+            {
+              "id": "e3",
+              "experiment_name": "Virt",
+              "trading_mode": "virtual",
+              "config": {
+                "wallet": {
+                  "executorId": "ex1"
+                }
+              }
+            },
+            {
+              "id": "e4",
+              "experiment_name": "Strict Number",
+              "trading_mode": "live",
+              "config": {
+                "wallet": {
+                  "executorId": 1
+                }
+              }
+            },
+            {
+              "id": "e5",
+              "experiment_name": "No Wallet",
+              "trading_mode": "live",
+              "config": null
+            },
+            {
+              "id": "e6",
+              "experiment_name": "Config Str",
+              "trading_mode": "live",
+              "config": "not-object"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "179"
+        },
+        "json": {
+          "success": false,
+          "error": "该执行器关联了 2 个 live 实验，请先解除关联（实验: Live One, e2）",
+          "linked": [
+            {
+              "id": "e1",
+              "name": "Live One"
+            },
+            {
+              "id": "e2",
+              "name": null
+            }
+          ]
+        },
+        "body_sha256": "623289824082da1ada9c15323673afd4c806aafb15b1e85771e0e1f9c7147b40",
+        "body_length": 179,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name, config",
+            "filters": [
+              [
+                "eq",
+                "trading_mode",
+                "live"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-exec-delete-exp-query-error",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/executors/ex1",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "executors": [
+            {
+              "id": "ex1",
+              "name": "Main",
+              "address": "0x0000000000000000000000000000000000000001",
+              "auth_token": "cipher-stored",
+              "blockchain": "bsc",
+              "reserve_native": 0.01,
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "experiments.select": {
+            "message": "exp boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "36"
+        },
+        "json": {
+          "success": false,
+          "error": "exp boom"
+        },
+        "body_sha256": "3ede9fc00ed9499748dc781d50a6edb6d65e175482c4d523d68e0b86082b47e9",
+        "body_length": 36,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name, config",
+            "filters": [
+              [
+                "eq",
+                "trading_mode",
+                "live"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-exec-extra-segment-404",
+      "request": {
+        "method": "GET",
+        "path": "/api/executors/ex1/extra",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-exec-delete-db-error",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/executors/ex1",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "executors": [
+            {
+              "id": "ex1",
+              "name": "Main",
+              "address": "0x0000000000000000000000000000000000000001",
+              "auth_token": "cipher-stored",
+              "blockchain": "bsc",
+              "reserve_native": 0.01,
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ],
+          "experiments": []
+        },
+        "errors": {
+          "executors.delete": {
+            "message": "delete boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "39"
+        },
+        "json": {
+          "success": false,
+          "error": "delete boom"
+        },
+        "body_sha256": "25bb67008f7ff560e6bfa6185368a6b997e76a9ff66e33953168a2e697234b72",
+        "body_length": 39,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name, config",
+            "filters": [
+              [
+                "eq",
+                "trading_mode",
+                "live"
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "executors",
+            "op": "delete",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "ex1"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    }
+  ]
+}

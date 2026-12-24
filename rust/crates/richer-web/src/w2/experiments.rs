@@ -130,7 +130,7 @@ pub fn create_from_config(
     Ok(exp)
 }
 
-fn factory_list(
+pub(crate) fn factory_list(
     state: &WebAppState,
     filters: Option<&Value>,
     limit: Option<f64>,

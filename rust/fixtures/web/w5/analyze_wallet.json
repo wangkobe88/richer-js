@@ -1,0 +1,1790 @@
+{
+  "schema": "web-case/v1",
+  "id": "w5-analyze-wallet",
+  "slice": "w5",
+  "description": "W5 POST /api/trader/:address/analyze-position fixtures (fake ticks/token_profiles/wallets)",
+  "cases": [
+    {
+      "id": "w5-analyze-ok-profile-score-nature",
+      "request": {
+        "method": "POST",
+        "path": "/api/trader/0xabcdef0123456789abcdef0123456789abcdef01/analyze-position",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wss_price_ticks": [
+            {
+              "id": 1,
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "bnb_amount": "1.5",
+              "price_usd": "0.001",
+              "trade_type": "buy",
+              "block_time": "2026-12-24T23:00:00.000Z",
+              "block_number": 1000,
+              "sender_address": "0xabcdef0123456789abcdef0123456789abcdef01",
+              "trader_address": "0xROUTER"
+            },
+            {
+              "id": 2,
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "bnb_amount": "0.4",
+              "price_usd": "0.002",
+              "trade_type": "sell",
+              "block_time": "2026-12-24T22:00:00.000Z",
+              "block_number": 1000,
+              "sender_address": null,
+              "trader_address": "0xabcdef0123456789abcdef0123456789abcdef01"
+            },
+            {
+              "id": 3,
+              "token_address": "0x00000000000000000000000000000000000000bb",
+              "bnb_amount": "0.2",
+              "price_usd": "0.003",
+              "trade_type": "buy",
+              "block_time": "2026-12-24T21:00:00.000Z",
+              "block_number": 1000,
+              "sender_address": "0xabcdef0123456789abcdef0123456789abcdef01",
+              "trader_address": "0xROUTER"
+            }
+          ],
+          "token_profiles": [
+            {
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "category": "good",
+              "profile": {
+                "first_tick_time": "2026-12-24T22:00:00.000Z",
+                "flash_crash_period": null
+              },
+              "classified_at": "2026-12-24T21:00:00.000Z",
+              "category_visible_at": null
+            }
+          ],
+          "wallets": [
+            {
+              "address": "0xabcdef0123456789abcdef0123456789abcdef01",
+              "category": "dev",
+              "tags": [
+                "bad_action_by_human"
+              ]
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "2951"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "address": "0xabcdef0123456789abcdef0123456789abcdef01",
+            "analyzedAt": "2026-12-25T00:00:00.000Z",
+            "offline": null,
+            "incremental": {
+              "rawTotal": 2,
+              "tokenCount": 2,
+              "buckets": {
+                "total": 2,
+                "dust": 0,
+                "tiny": 0,
+                "small": 0,
+                "medium": 1,
+                "big": 1
+              },
+              "dustRatio": 0,
+              "lowRatio": 0,
+              "lowTinyRatio": 0,
+              "badAction": false,
+              "totalBnb": 2.1,
+              "tickCount": 3,
+              "aggregatedTradeCount": 3,
+              "avgBnb": 0.7000000000000001,
+              "buyCount": 2,
+              "sellCount": 1,
+              "largeTradeCount": 1,
+              "effectiveTradeCount": 2,
+              "tier2CrashBlockSellCount": 0,
+              "tier2Ratio": 0,
+              "badCount14d": 0,
+              "badRatio": 0,
+              "earlyLargeBuyCount": 0,
+              "crashLargeSellCount": 0,
+              "badBuyCount": 0,
+              "badSellCount": 0,
+              "badBuyRatio": 0,
+              "badSellRatio": 0,
+              "avgHoldSeconds": 0,
+              "medianHoldSeconds": null,
+              "firstSeenMs": 1798146000000,
+              "source": "realtime",
+              "dataThroughMs": null
+            },
+            "profile": {
+              "rawTotal": 2,
+              "tokenCount": 2,
+              "buckets": {
+                "total": 2,
+                "dust": 0,
+                "tiny": 0,
+                "small": 0,
+                "medium": 1,
+                "big": 1
+              },
+              "dustRatio": 0,
+              "lowRatio": 0,
+              "lowTinyRatio": 0,
+              "badAction": false,
+              "totalBnb": 2.1,
+              "tickCount": 3,
+              "aggregatedTradeCount": 3,
+              "avgBnb": 0.7000000000000001,
+              "buyCount": 2,
+              "sellCount": 1,
+              "largeTradeCount": 1,
+              "effectiveTradeCount": 2,
+              "tier2CrashBlockSellCount": 0,
+              "tier2Ratio": 0,
+              "badCount14d": 0,
+              "badRatio": 0,
+              "earlyLargeBuyCount": 0,
+              "crashLargeSellCount": 0,
+              "badBuyCount": 0,
+              "badSellCount": 0,
+              "badBuyRatio": 0,
+              "badSellRatio": 0,
+              "avgHoldSeconds": 0,
+              "medianHoldSeconds": null,
+              "firstSeenMs": 1798146000000,
+              "source": "realtime",
+              "dataThroughMs": null,
+              "tags": [
+                "bad_action_by_human"
+              ],
+              "category": "dev"
+            },
+            "score": {
+              "score": 2.119,
+              "breakdown": {
+                "volume": {
+                  "raw": 2.1,
+                  "score": 0.626,
+                  "sampleApprox": false
+                },
+                "avg": {
+                  "raw": 0.7,
+                  "score": 1.243
+                },
+                "bad": {
+                  "raw": 0,
+                  "score": 0,
+                  "buyRatio": 0,
+                  "earlyLargeBuyCount": 0,
+                  "badBuyCount": 0,
+                  "sellRatio": 0,
+                  "crashLargeSellCount": 0,
+                  "badSellCount": 0,
+                  "totalCand": 0,
+                  "totalBad": 0,
+                  "largeTradeCount": 1,
+                  "effectiveTradeCount": 2,
+                  "badCount14d": 0,
+                  "exempt": true
+                },
+                "totalBeforeCap": 2.119,
+                "hold": {
+                  "raw": null,
+                  "score": 0.25,
+                  "flat": true
+                },
+                "lowVolumeCap": {
+                  "applied": false,
+                  "ceiling": 2.129,
+                  "threshold": 4,
+                  "totalBnb": 2.1
+                },
+                "tier2Penalty": {
+                  "applied": false,
+                  "ratio": 0,
+                  "count": 0,
+                  "ratioFactor": null,
+                  "countFactor": null
+                },
+                "badActionByHumanCap": {
+                  "applied": false,
+                  "ceiling": 0.5,
+                  "address": null,
+                  "loaded": false,
+                  "sniperExempt": false
+                },
+                "maliciousCap": {
+                  "applied": false,
+                  "capValue": null,
+                  "reason": null,
+                  "side": null,
+                  "effBadRatio": 0,
+                  "totalCand": 0,
+                  "totalBad": 0,
+                  "buyRatio": 0,
+                  "sellRatio": 0,
+                  "earlyLargeBuyCount": 0,
+                  "crashLargeSellCount": 0,
+                  "incidentalExempt": false,
+                  "incidentalExemptDetail": null
+                },
+                "lowLevelCap": {
+                  "applied": false,
+                  "llEff": null,
+                  "llCand": null,
+                  "llBad": null,
+                  "llEarly": null,
+                  "llCrash": null,
+                  "ceiling": 0.4
+                },
+                "tinyLevelCap": {
+                  "applied": false,
+                  "tlEff": null,
+                  "tlCand": null,
+                  "tlBad": null,
+                  "tlEarly": null,
+                  "tlCrash": null,
+                  "ceiling": null
+                },
+                "lltlExtCap": {
+                  "applied": false,
+                  "eff": null,
+                  "cand": null,
+                  "llEff": null,
+                  "llCand": null,
+                  "tlEff": null,
+                  "tlCand": null,
+                  "ceiling": null
+                }
+              },
+              "approx": false,
+              "fallback": false,
+              "version": "v1",
+              "strategy": "v1"
+            },
+            "nature": {
+              "bucket": "new_wallet",
+              "dims": {
+                "lowTiny": false,
+                "bigDom": true,
+                "rush": false
+              },
+              "subtype": {
+                "dust": false,
+                "big": true
+              },
+              "rawTotal": 2,
+              "tokenCount": 2
+            }
+          }
+        },
+        "body_sha256": "73180ab34a45f6c023aaf7dea66dc6cb2b8feff50ad5ec14830931b05f534f10",
+        "body_length": 2951,
+        "db_calls": [
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "id,token_address,bnb_amount,price_usd,trade_type,block_time,block_number",
+            "filters": [
+              [
+                "or",
+                "",
+                "and(sender_address.is.null,trader_address.eq.0xabcdef0123456789abcdef0123456789abcdef01),sender_address.eq.0xabcdef0123456789abcdef0123456789abcdef01"
+              ],
+              [
+                "gt",
+                "block_time",
+                "2026-12-11T00:00:00.000Z"
+              ],
+              [
+                "lt",
+                "block_time",
+                "2026-12-25T00:00:00.000Z"
+              ],
+              [
+                "gt",
+                "id",
+                0
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "limit": 1000,
+            "body": null
+          },
+          {
+            "table": "token_profiles",
+            "op": "select",
+            "columns": "token_address,category,profile,classified_at,category_visible_at",
+            "filters": [
+              [
+                "in",
+                "token_address",
+                [
+                  "0x00000000000000000000000000000000000000aa",
+                  "0x00000000000000000000000000000000000000bb"
+                ]
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "category,tags",
+            "filters": [
+              [
+                "eq",
+                "address",
+                "0xabcdef0123456789abcdef0123456789abcdef01"
+              ]
+            ],
+            "limit": 1,
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-analyze-no-ticks",
+      "request": {
+        "method": "POST",
+        "path": "/api/trader/0xabcdef0123456789abcdef0123456789abcdef01/analyze-position",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wss_price_ticks": [],
+          "token_profiles": [],
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "2840"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "address": "0xabcdef0123456789abcdef0123456789abcdef01",
+            "analyzedAt": "2026-12-25T00:00:00.000Z",
+            "offline": null,
+            "incremental": {
+              "rawTotal": 0,
+              "tokenCount": 0,
+              "buckets": {
+                "total": 0,
+                "dust": 0,
+                "tiny": 0,
+                "small": 0,
+                "medium": 0,
+                "big": 0
+              },
+              "dustRatio": 0,
+              "lowRatio": 0,
+              "lowTinyRatio": 0,
+              "badAction": false,
+              "totalBnb": 0,
+              "tickCount": 0,
+              "aggregatedTradeCount": 0,
+              "avgBnb": 0,
+              "buyCount": 0,
+              "sellCount": 0,
+              "largeTradeCount": 0,
+              "effectiveTradeCount": 0,
+              "tier2CrashBlockSellCount": 0,
+              "tier2Ratio": null,
+              "badCount14d": 0,
+              "badRatio": 0,
+              "earlyLargeBuyCount": 0,
+              "crashLargeSellCount": 0,
+              "badBuyCount": 0,
+              "badSellCount": 0,
+              "badBuyRatio": 0,
+              "badSellRatio": 0,
+              "avgHoldSeconds": 0,
+              "medianHoldSeconds": null,
+              "firstSeenMs": null,
+              "source": "realtime",
+              "dataThroughMs": null
+            },
+            "profile": {
+              "rawTotal": 0,
+              "tokenCount": 0,
+              "buckets": {
+                "total": 0,
+                "dust": 0,
+                "tiny": 0,
+                "small": 0,
+                "medium": 0,
+                "big": 0
+              },
+              "dustRatio": 0,
+              "lowRatio": 0,
+              "lowTinyRatio": 0,
+              "badAction": false,
+              "totalBnb": 0,
+              "tickCount": 0,
+              "aggregatedTradeCount": 0,
+              "avgBnb": 0,
+              "buyCount": 0,
+              "sellCount": 0,
+              "largeTradeCount": 0,
+              "effectiveTradeCount": 0,
+              "tier2CrashBlockSellCount": 0,
+              "tier2Ratio": null,
+              "badCount14d": 0,
+              "badRatio": 0,
+              "earlyLargeBuyCount": 0,
+              "crashLargeSellCount": 0,
+              "badBuyCount": 0,
+              "badSellCount": 0,
+              "badBuyRatio": 0,
+              "badSellRatio": 0,
+              "avgHoldSeconds": 0,
+              "medianHoldSeconds": null,
+              "firstSeenMs": null,
+              "source": "realtime",
+              "dataThroughMs": null
+            },
+            "score": {
+              "score": 0.25,
+              "breakdown": {
+                "volume": {
+                  "raw": 0,
+                  "score": 0,
+                  "sampleApprox": false
+                },
+                "avg": {
+                  "raw": 0,
+                  "score": 0
+                },
+                "bad": {
+                  "raw": 0,
+                  "score": 0,
+                  "buyRatio": 0,
+                  "earlyLargeBuyCount": 0,
+                  "badBuyCount": 0,
+                  "sellRatio": 0,
+                  "crashLargeSellCount": 0,
+                  "badSellCount": 0,
+                  "totalCand": 0,
+                  "totalBad": 0,
+                  "largeTradeCount": 0,
+                  "effectiveTradeCount": 0,
+                  "badCount14d": 0,
+                  "exempt": true
+                },
+                "totalBeforeCap": 0.25,
+                "hold": {
+                  "raw": null,
+                  "score": 0.25,
+                  "flat": true
+                },
+                "lowVolumeCap": {
+                  "applied": false,
+                  "ceiling": 1.6,
+                  "threshold": 4,
+                  "totalBnb": 0
+                },
+                "tier2Penalty": {
+                  "applied": false,
+                  "ratio": null,
+                  "count": 0,
+                  "ratioFactor": null,
+                  "countFactor": null
+                },
+                "badActionByHumanCap": {
+                  "applied": false,
+                  "ceiling": 0.5,
+                  "address": null,
+                  "loaded": false,
+                  "sniperExempt": false
+                },
+                "maliciousCap": {
+                  "applied": false,
+                  "capValue": null,
+                  "reason": null,
+                  "side": null,
+                  "effBadRatio": 0,
+                  "totalCand": 0,
+                  "totalBad": 0,
+                  "buyRatio": 0,
+                  "sellRatio": 0,
+                  "earlyLargeBuyCount": 0,
+                  "crashLargeSellCount": 0,
+                  "incidentalExempt": false,
+                  "incidentalExemptDetail": null
+                },
+                "lowLevelCap": {
+                  "applied": false,
+                  "llEff": null,
+                  "llCand": null,
+                  "llBad": null,
+                  "llEarly": null,
+                  "llCrash": null,
+                  "ceiling": 0.4
+                },
+                "tinyLevelCap": {
+                  "applied": false,
+                  "tlEff": null,
+                  "tlCand": null,
+                  "tlBad": null,
+                  "tlEarly": null,
+                  "tlCrash": null,
+                  "ceiling": null
+                },
+                "lltlExtCap": {
+                  "applied": false,
+                  "eff": null,
+                  "cand": null,
+                  "llEff": null,
+                  "llCand": null,
+                  "tlEff": null,
+                  "tlCand": null,
+                  "ceiling": null
+                }
+              },
+              "approx": false,
+              "fallback": false,
+              "version": "v1",
+              "strategy": "v1"
+            },
+            "nature": {
+              "bucket": "new_wallet",
+              "dims": {
+                "lowTiny": false,
+                "bigDom": false,
+                "rush": false
+              },
+              "subtype": {
+                "dust": false,
+                "big": false
+              },
+              "rawTotal": 0,
+              "tokenCount": 0
+            }
+          }
+        },
+        "body_sha256": "eb7e3b35ff038bf8f95ffd69fb715615e0691adc5b2388a786ce1cc1156fe293",
+        "body_length": 2840,
+        "db_calls": [
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "id,token_address,bnb_amount,price_usd,trade_type,block_time,block_number",
+            "filters": [
+              [
+                "or",
+                "",
+                "and(sender_address.is.null,trader_address.eq.0xabcdef0123456789abcdef0123456789abcdef01),sender_address.eq.0xabcdef0123456789abcdef0123456789abcdef01"
+              ],
+              [
+                "gt",
+                "block_time",
+                "2026-12-11T00:00:00.000Z"
+              ],
+              [
+                "lt",
+                "block_time",
+                "2026-12-25T00:00:00.000Z"
+              ],
+              [
+                "gt",
+                "id",
+                0
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "limit": 1000,
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "category,tags",
+            "filters": [
+              [
+                "eq",
+                "address",
+                "0xabcdef0123456789abcdef0123456789abcdef01"
+              ]
+            ],
+            "limit": 1,
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-analyze-wallets-query-error",
+      "request": {
+        "method": "POST",
+        "path": "/api/trader/0xabcdef0123456789abcdef0123456789abcdef01/analyze-position",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wss_price_ticks": [
+            {
+              "id": 1,
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "bnb_amount": "0.5",
+              "price_usd": "0.001",
+              "trade_type": "buy",
+              "block_time": "2026-12-24T23:00:00.000Z",
+              "block_number": 1000,
+              "sender_address": "0xabcdef0123456789abcdef0123456789abcdef01",
+              "trader_address": "0xROUTER"
+            }
+          ],
+          "token_profiles": [
+            {
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "category": "good",
+              "profile": {
+                "first_tick_time": "2026-12-24T22:00:00.000Z",
+                "flash_crash_period": null
+              },
+              "classified_at": "2026-12-24T21:00:00.000Z",
+              "category_visible_at": null
+            }
+          ],
+          "wallets": [
+            {
+              "address": "0xabcdef0123456789abcdef0123456789abcdef01",
+              "category": "dev",
+              "tags": [
+                "t1"
+              ]
+            }
+          ]
+        },
+        "errors": {
+          "wallets.select": {
+            "message": "wallet boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "2875"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "address": "0xabcdef0123456789abcdef0123456789abcdef01",
+            "analyzedAt": "2026-12-25T00:00:00.000Z",
+            "offline": null,
+            "incremental": {
+              "rawTotal": 1,
+              "tokenCount": 1,
+              "buckets": {
+                "total": 1,
+                "dust": 0,
+                "tiny": 0,
+                "small": 0,
+                "medium": 1,
+                "big": 0
+              },
+              "dustRatio": 0,
+              "lowRatio": 0,
+              "lowTinyRatio": 0,
+              "badAction": false,
+              "totalBnb": 0.5,
+              "tickCount": 1,
+              "aggregatedTradeCount": 1,
+              "avgBnb": 0.5,
+              "buyCount": 1,
+              "sellCount": 0,
+              "largeTradeCount": 0,
+              "effectiveTradeCount": 1,
+              "tier2CrashBlockSellCount": 0,
+              "tier2Ratio": 0,
+              "badCount14d": 0,
+              "badRatio": 0,
+              "earlyLargeBuyCount": 0,
+              "crashLargeSellCount": 0,
+              "badBuyCount": 0,
+              "badSellCount": 0,
+              "badBuyRatio": 0,
+              "badSellRatio": 0,
+              "avgHoldSeconds": 0,
+              "medianHoldSeconds": null,
+              "firstSeenMs": 1798153200000,
+              "source": "realtime",
+              "dataThroughMs": null
+            },
+            "profile": {
+              "rawTotal": 1,
+              "tokenCount": 1,
+              "buckets": {
+                "total": 1,
+                "dust": 0,
+                "tiny": 0,
+                "small": 0,
+                "medium": 1,
+                "big": 0
+              },
+              "dustRatio": 0,
+              "lowRatio": 0,
+              "lowTinyRatio": 0,
+              "badAction": false,
+              "totalBnb": 0.5,
+              "tickCount": 1,
+              "aggregatedTradeCount": 1,
+              "avgBnb": 0.5,
+              "buyCount": 1,
+              "sellCount": 0,
+              "largeTradeCount": 0,
+              "effectiveTradeCount": 1,
+              "tier2CrashBlockSellCount": 0,
+              "tier2Ratio": 0,
+              "badCount14d": 0,
+              "badRatio": 0,
+              "earlyLargeBuyCount": 0,
+              "crashLargeSellCount": 0,
+              "badBuyCount": 0,
+              "badSellCount": 0,
+              "badBuyRatio": 0,
+              "badSellRatio": 0,
+              "avgHoldSeconds": 0,
+              "medianHoldSeconds": null,
+              "firstSeenMs": 1798153200000,
+              "source": "realtime",
+              "dataThroughMs": null
+            },
+            "score": {
+              "score": 1.431,
+              "breakdown": {
+                "volume": {
+                  "raw": 0.5,
+                  "score": 0.084,
+                  "sampleApprox": false
+                },
+                "avg": {
+                  "raw": 0.5,
+                  "score": 1.097
+                },
+                "bad": {
+                  "raw": 0,
+                  "score": 0,
+                  "buyRatio": 0,
+                  "earlyLargeBuyCount": 0,
+                  "badBuyCount": 0,
+                  "sellRatio": 0,
+                  "crashLargeSellCount": 0,
+                  "badSellCount": 0,
+                  "totalCand": 0,
+                  "totalBad": 0,
+                  "largeTradeCount": 0,
+                  "effectiveTradeCount": 1,
+                  "badCount14d": 0,
+                  "exempt": true
+                },
+                "totalBeforeCap": 1.431,
+                "hold": {
+                  "raw": null,
+                  "score": 0.25,
+                  "flat": true
+                },
+                "lowVolumeCap": {
+                  "applied": false,
+                  "ceiling": 1.767,
+                  "threshold": 4,
+                  "totalBnb": 0.5
+                },
+                "tier2Penalty": {
+                  "applied": false,
+                  "ratio": 0,
+                  "count": 0,
+                  "ratioFactor": null,
+                  "countFactor": null
+                },
+                "badActionByHumanCap": {
+                  "applied": false,
+                  "ceiling": 0.5,
+                  "address": null,
+                  "loaded": false,
+                  "sniperExempt": false
+                },
+                "maliciousCap": {
+                  "applied": false,
+                  "capValue": null,
+                  "reason": null,
+                  "side": null,
+                  "effBadRatio": 0,
+                  "totalCand": 0,
+                  "totalBad": 0,
+                  "buyRatio": 0,
+                  "sellRatio": 0,
+                  "earlyLargeBuyCount": 0,
+                  "crashLargeSellCount": 0,
+                  "incidentalExempt": false,
+                  "incidentalExemptDetail": null
+                },
+                "lowLevelCap": {
+                  "applied": false,
+                  "llEff": null,
+                  "llCand": null,
+                  "llBad": null,
+                  "llEarly": null,
+                  "llCrash": null,
+                  "ceiling": 0.4
+                },
+                "tinyLevelCap": {
+                  "applied": false,
+                  "tlEff": null,
+                  "tlCand": null,
+                  "tlBad": null,
+                  "tlEarly": null,
+                  "tlCrash": null,
+                  "ceiling": null
+                },
+                "lltlExtCap": {
+                  "applied": false,
+                  "eff": null,
+                  "cand": null,
+                  "llEff": null,
+                  "llCand": null,
+                  "tlEff": null,
+                  "tlCand": null,
+                  "ceiling": null
+                }
+              },
+              "approx": false,
+              "fallback": false,
+              "version": "v1",
+              "strategy": "v1"
+            },
+            "nature": {
+              "bucket": "new_wallet",
+              "dims": {
+                "lowTiny": false,
+                "bigDom": false,
+                "rush": false
+              },
+              "subtype": {
+                "dust": false,
+                "big": false
+              },
+              "rawTotal": 1,
+              "tokenCount": 1
+            }
+          }
+        },
+        "body_sha256": "ce865c665f3fb3b76a6c0ec505d264e6e950e514a493cc779c19576e303b1b96",
+        "body_length": 2875,
+        "db_calls": [
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "id,token_address,bnb_amount,price_usd,trade_type,block_time,block_number",
+            "filters": [
+              [
+                "or",
+                "",
+                "and(sender_address.is.null,trader_address.eq.0xabcdef0123456789abcdef0123456789abcdef01),sender_address.eq.0xabcdef0123456789abcdef0123456789abcdef01"
+              ],
+              [
+                "gt",
+                "block_time",
+                "2026-12-11T00:00:00.000Z"
+              ],
+              [
+                "lt",
+                "block_time",
+                "2026-12-25T00:00:00.000Z"
+              ],
+              [
+                "gt",
+                "id",
+                0
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "limit": 1000,
+            "body": null
+          },
+          {
+            "table": "token_profiles",
+            "op": "select",
+            "columns": "token_address,category,profile,classified_at,category_visible_at",
+            "filters": [
+              [
+                "in",
+                "token_address",
+                [
+                  "0x00000000000000000000000000000000000000aa"
+                ]
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "category,tags",
+            "filters": [
+              [
+                "eq",
+                "address",
+                "0xabcdef0123456789abcdef0123456789abcdef01"
+              ]
+            ],
+            "limit": 1,
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-analyze-token-profiles-error",
+      "request": {
+        "method": "POST",
+        "path": "/api/trader/0xabcdef0123456789abcdef0123456789abcdef01/analyze-position",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wss_price_ticks": [
+            {
+              "id": 1,
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "bnb_amount": "0.5",
+              "price_usd": "0.001",
+              "trade_type": "buy",
+              "block_time": "2026-12-24T23:00:00.000Z",
+              "block_number": 1000,
+              "sender_address": "0xabcdef0123456789abcdef0123456789abcdef01",
+              "trader_address": "0xROUTER"
+            }
+          ],
+          "token_profiles": [
+            {
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "category": "good",
+              "profile": {
+                "first_tick_time": "2026-12-24T22:00:00.000Z",
+                "flash_crash_period": null
+              },
+              "classified_at": "2026-12-24T21:00:00.000Z",
+              "category_visible_at": null
+            }
+          ],
+          "wallets": []
+        },
+        "errors": {
+          "token_profiles.select": {
+            "message": "profiles boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "2875"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "address": "0xabcdef0123456789abcdef0123456789abcdef01",
+            "analyzedAt": "2026-12-25T00:00:00.000Z",
+            "offline": null,
+            "incremental": {
+              "rawTotal": 1,
+              "tokenCount": 1,
+              "buckets": {
+                "total": 1,
+                "dust": 0,
+                "tiny": 0,
+                "small": 0,
+                "medium": 1,
+                "big": 0
+              },
+              "dustRatio": 0,
+              "lowRatio": 0,
+              "lowTinyRatio": 0,
+              "badAction": false,
+              "totalBnb": 0.5,
+              "tickCount": 1,
+              "aggregatedTradeCount": 1,
+              "avgBnb": 0.5,
+              "buyCount": 1,
+              "sellCount": 0,
+              "largeTradeCount": 0,
+              "effectiveTradeCount": 1,
+              "tier2CrashBlockSellCount": 0,
+              "tier2Ratio": 0,
+              "badCount14d": 0,
+              "badRatio": 0,
+              "earlyLargeBuyCount": 0,
+              "crashLargeSellCount": 0,
+              "badBuyCount": 0,
+              "badSellCount": 0,
+              "badBuyRatio": 0,
+              "badSellRatio": 0,
+              "avgHoldSeconds": 0,
+              "medianHoldSeconds": null,
+              "firstSeenMs": 1798153200000,
+              "source": "realtime",
+              "dataThroughMs": null
+            },
+            "profile": {
+              "rawTotal": 1,
+              "tokenCount": 1,
+              "buckets": {
+                "total": 1,
+                "dust": 0,
+                "tiny": 0,
+                "small": 0,
+                "medium": 1,
+                "big": 0
+              },
+              "dustRatio": 0,
+              "lowRatio": 0,
+              "lowTinyRatio": 0,
+              "badAction": false,
+              "totalBnb": 0.5,
+              "tickCount": 1,
+              "aggregatedTradeCount": 1,
+              "avgBnb": 0.5,
+              "buyCount": 1,
+              "sellCount": 0,
+              "largeTradeCount": 0,
+              "effectiveTradeCount": 1,
+              "tier2CrashBlockSellCount": 0,
+              "tier2Ratio": 0,
+              "badCount14d": 0,
+              "badRatio": 0,
+              "earlyLargeBuyCount": 0,
+              "crashLargeSellCount": 0,
+              "badBuyCount": 0,
+              "badSellCount": 0,
+              "badBuyRatio": 0,
+              "badSellRatio": 0,
+              "avgHoldSeconds": 0,
+              "medianHoldSeconds": null,
+              "firstSeenMs": 1798153200000,
+              "source": "realtime",
+              "dataThroughMs": null
+            },
+            "score": {
+              "score": 1.431,
+              "breakdown": {
+                "volume": {
+                  "raw": 0.5,
+                  "score": 0.084,
+                  "sampleApprox": false
+                },
+                "avg": {
+                  "raw": 0.5,
+                  "score": 1.097
+                },
+                "bad": {
+                  "raw": 0,
+                  "score": 0,
+                  "buyRatio": 0,
+                  "earlyLargeBuyCount": 0,
+                  "badBuyCount": 0,
+                  "sellRatio": 0,
+                  "crashLargeSellCount": 0,
+                  "badSellCount": 0,
+                  "totalCand": 0,
+                  "totalBad": 0,
+                  "largeTradeCount": 0,
+                  "effectiveTradeCount": 1,
+                  "badCount14d": 0,
+                  "exempt": true
+                },
+                "totalBeforeCap": 1.431,
+                "hold": {
+                  "raw": null,
+                  "score": 0.25,
+                  "flat": true
+                },
+                "lowVolumeCap": {
+                  "applied": false,
+                  "ceiling": 1.767,
+                  "threshold": 4,
+                  "totalBnb": 0.5
+                },
+                "tier2Penalty": {
+                  "applied": false,
+                  "ratio": 0,
+                  "count": 0,
+                  "ratioFactor": null,
+                  "countFactor": null
+                },
+                "badActionByHumanCap": {
+                  "applied": false,
+                  "ceiling": 0.5,
+                  "address": null,
+                  "loaded": false,
+                  "sniperExempt": false
+                },
+                "maliciousCap": {
+                  "applied": false,
+                  "capValue": null,
+                  "reason": null,
+                  "side": null,
+                  "effBadRatio": 0,
+                  "totalCand": 0,
+                  "totalBad": 0,
+                  "buyRatio": 0,
+                  "sellRatio": 0,
+                  "earlyLargeBuyCount": 0,
+                  "crashLargeSellCount": 0,
+                  "incidentalExempt": false,
+                  "incidentalExemptDetail": null
+                },
+                "lowLevelCap": {
+                  "applied": false,
+                  "llEff": null,
+                  "llCand": null,
+                  "llBad": null,
+                  "llEarly": null,
+                  "llCrash": null,
+                  "ceiling": 0.4
+                },
+                "tinyLevelCap": {
+                  "applied": false,
+                  "tlEff": null,
+                  "tlCand": null,
+                  "tlBad": null,
+                  "tlEarly": null,
+                  "tlCrash": null,
+                  "ceiling": null
+                },
+                "lltlExtCap": {
+                  "applied": false,
+                  "eff": null,
+                  "cand": null,
+                  "llEff": null,
+                  "llCand": null,
+                  "tlEff": null,
+                  "tlCand": null,
+                  "ceiling": null
+                }
+              },
+              "approx": false,
+              "fallback": false,
+              "version": "v1",
+              "strategy": "v1"
+            },
+            "nature": {
+              "bucket": "new_wallet",
+              "dims": {
+                "lowTiny": false,
+                "bigDom": false,
+                "rush": false
+              },
+              "subtype": {
+                "dust": false,
+                "big": false
+              },
+              "rawTotal": 1,
+              "tokenCount": 1
+            }
+          }
+        },
+        "body_sha256": "ce865c665f3fb3b76a6c0ec505d264e6e950e514a493cc779c19576e303b1b96",
+        "body_length": 2875,
+        "db_calls": [
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "id,token_address,bnb_amount,price_usd,trade_type,block_time,block_number",
+            "filters": [
+              [
+                "or",
+                "",
+                "and(sender_address.is.null,trader_address.eq.0xabcdef0123456789abcdef0123456789abcdef01),sender_address.eq.0xabcdef0123456789abcdef0123456789abcdef01"
+              ],
+              [
+                "gt",
+                "block_time",
+                "2026-12-11T00:00:00.000Z"
+              ],
+              [
+                "lt",
+                "block_time",
+                "2026-12-25T00:00:00.000Z"
+              ],
+              [
+                "gt",
+                "id",
+                0
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "limit": 1000,
+            "body": null
+          },
+          {
+            "table": "token_profiles",
+            "op": "select",
+            "columns": "token_address,category,profile,classified_at,category_visible_at",
+            "filters": [
+              [
+                "in",
+                "token_address",
+                [
+                  "0x00000000000000000000000000000000000000aa"
+                ]
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "category,tags",
+            "filters": [
+              [
+                "eq",
+                "address",
+                "0xabcdef0123456789abcdef0123456789abcdef01"
+              ]
+            ],
+            "limit": 1,
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-analyze-ticks-query-error",
+      "request": {
+        "method": "POST",
+        "path": "/api/trader/0xabcdef0123456789abcdef0123456789abcdef01/analyze-position",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wss_price_ticks": [
+            {
+              "id": 1,
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "bnb_amount": "0.5",
+              "price_usd": "0.001",
+              "trade_type": "buy",
+              "block_time": "2026-12-24T23:00:00.000Z",
+              "block_number": 1000,
+              "sender_address": "0xabcdef0123456789abcdef0123456789abcdef01",
+              "trader_address": "0xROUTER"
+            }
+          ]
+        },
+        "errors": {
+          "wss_price_ticks.select": {
+            "message": "ticks boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "74"
+        },
+        "json": {
+          "success": false,
+          "error": "fetchWalletTicks 失败 0xabcdef01: ticks boom"
+        },
+        "body_sha256": "b044551a49d4805b57a13c17ed8bbcf92240516dba5dbf5cf7db466b100e48e3",
+        "body_length": 74,
+        "db_calls": [
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "id,token_address,bnb_amount,price_usd,trade_type,block_time,block_number",
+            "filters": [
+              [
+                "or",
+                "",
+                "and(sender_address.is.null,trader_address.eq.0xabcdef0123456789abcdef0123456789abcdef01),sender_address.eq.0xabcdef0123456789abcdef0123456789abcdef01"
+              ],
+              [
+                "gt",
+                "block_time",
+                "2026-12-11T00:00:00.000Z"
+              ],
+              [
+                "lt",
+                "block_time",
+                "2026-12-25T00:00:00.000Z"
+              ],
+              [
+                "gt",
+                "id",
+                0
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "limit": 1000,
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-analyze-existing-wallet-merge",
+      "request": {
+        "method": "POST",
+        "path": "/api/trader/0xabcdef0123456789abcdef0123456789abcdef01/analyze-position",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wss_price_ticks": [
+            {
+              "id": 1,
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "bnb_amount": "0.5",
+              "price_usd": "0.001",
+              "trade_type": "buy",
+              "block_time": "2026-12-24T23:00:00.000Z",
+              "block_number": 1000,
+              "sender_address": "0xabcdef0123456789abcdef0123456789abcdef01",
+              "trader_address": "0xROUTER"
+            }
+          ],
+          "token_profiles": [
+            {
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "category": "good",
+              "profile": {
+                "first_tick_time": "2026-12-24T22:00:00.000Z",
+                "flash_crash_period": null
+              },
+              "classified_at": "2026-12-24T21:00:00.000Z",
+              "category_visible_at": null
+            }
+          ],
+          "wallets": [
+            {
+              "address": "0xabcdef0123456789abcdef0123456789abcdef01",
+              "category": "pump_group",
+              "tags": [
+                "x",
+                "y"
+              ]
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "2916"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "address": "0xabcdef0123456789abcdef0123456789abcdef01",
+            "analyzedAt": "2026-12-25T00:00:00.000Z",
+            "offline": null,
+            "incremental": {
+              "rawTotal": 1,
+              "tokenCount": 1,
+              "buckets": {
+                "total": 1,
+                "dust": 0,
+                "tiny": 0,
+                "small": 0,
+                "medium": 1,
+                "big": 0
+              },
+              "dustRatio": 0,
+              "lowRatio": 0,
+              "lowTinyRatio": 0,
+              "badAction": false,
+              "totalBnb": 0.5,
+              "tickCount": 1,
+              "aggregatedTradeCount": 1,
+              "avgBnb": 0.5,
+              "buyCount": 1,
+              "sellCount": 0,
+              "largeTradeCount": 0,
+              "effectiveTradeCount": 1,
+              "tier2CrashBlockSellCount": 0,
+              "tier2Ratio": 0,
+              "badCount14d": 0,
+              "badRatio": 0,
+              "earlyLargeBuyCount": 0,
+              "crashLargeSellCount": 0,
+              "badBuyCount": 0,
+              "badSellCount": 0,
+              "badBuyRatio": 0,
+              "badSellRatio": 0,
+              "avgHoldSeconds": 0,
+              "medianHoldSeconds": null,
+              "firstSeenMs": 1798153200000,
+              "source": "realtime",
+              "dataThroughMs": null
+            },
+            "profile": {
+              "rawTotal": 1,
+              "tokenCount": 1,
+              "buckets": {
+                "total": 1,
+                "dust": 0,
+                "tiny": 0,
+                "small": 0,
+                "medium": 1,
+                "big": 0
+              },
+              "dustRatio": 0,
+              "lowRatio": 0,
+              "lowTinyRatio": 0,
+              "badAction": false,
+              "totalBnb": 0.5,
+              "tickCount": 1,
+              "aggregatedTradeCount": 1,
+              "avgBnb": 0.5,
+              "buyCount": 1,
+              "sellCount": 0,
+              "largeTradeCount": 0,
+              "effectiveTradeCount": 1,
+              "tier2CrashBlockSellCount": 0,
+              "tier2Ratio": 0,
+              "badCount14d": 0,
+              "badRatio": 0,
+              "earlyLargeBuyCount": 0,
+              "crashLargeSellCount": 0,
+              "badBuyCount": 0,
+              "badSellCount": 0,
+              "badBuyRatio": 0,
+              "badSellRatio": 0,
+              "avgHoldSeconds": 0,
+              "medianHoldSeconds": null,
+              "firstSeenMs": 1798153200000,
+              "source": "realtime",
+              "dataThroughMs": null,
+              "tags": [
+                "x",
+                "y"
+              ],
+              "category": "pump_group"
+            },
+            "score": {
+              "score": 1.431,
+              "breakdown": {
+                "volume": {
+                  "raw": 0.5,
+                  "score": 0.084,
+                  "sampleApprox": false
+                },
+                "avg": {
+                  "raw": 0.5,
+                  "score": 1.097
+                },
+                "bad": {
+                  "raw": 0,
+                  "score": 0,
+                  "buyRatio": 0,
+                  "earlyLargeBuyCount": 0,
+                  "badBuyCount": 0,
+                  "sellRatio": 0,
+                  "crashLargeSellCount": 0,
+                  "badSellCount": 0,
+                  "totalCand": 0,
+                  "totalBad": 0,
+                  "largeTradeCount": 0,
+                  "effectiveTradeCount": 1,
+                  "badCount14d": 0,
+                  "exempt": true
+                },
+                "totalBeforeCap": 1.431,
+                "hold": {
+                  "raw": null,
+                  "score": 0.25,
+                  "flat": true
+                },
+                "lowVolumeCap": {
+                  "applied": false,
+                  "ceiling": 1.767,
+                  "threshold": 4,
+                  "totalBnb": 0.5
+                },
+                "tier2Penalty": {
+                  "applied": false,
+                  "ratio": 0,
+                  "count": 0,
+                  "ratioFactor": null,
+                  "countFactor": null
+                },
+                "badActionByHumanCap": {
+                  "applied": false,
+                  "ceiling": 0.5,
+                  "address": null,
+                  "loaded": false,
+                  "sniperExempt": false
+                },
+                "maliciousCap": {
+                  "applied": false,
+                  "capValue": null,
+                  "reason": null,
+                  "side": null,
+                  "effBadRatio": 0,
+                  "totalCand": 0,
+                  "totalBad": 0,
+                  "buyRatio": 0,
+                  "sellRatio": 0,
+                  "earlyLargeBuyCount": 0,
+                  "crashLargeSellCount": 0,
+                  "incidentalExempt": false,
+                  "incidentalExemptDetail": null
+                },
+                "lowLevelCap": {
+                  "applied": false,
+                  "llEff": null,
+                  "llCand": null,
+                  "llBad": null,
+                  "llEarly": null,
+                  "llCrash": null,
+                  "ceiling": 0.4
+                },
+                "tinyLevelCap": {
+                  "applied": false,
+                  "tlEff": null,
+                  "tlCand": null,
+                  "tlBad": null,
+                  "tlEarly": null,
+                  "tlCrash": null,
+                  "ceiling": null
+                },
+                "lltlExtCap": {
+                  "applied": false,
+                  "eff": null,
+                  "cand": null,
+                  "llEff": null,
+                  "llCand": null,
+                  "tlEff": null,
+                  "tlCand": null,
+                  "ceiling": null
+                }
+              },
+              "approx": false,
+              "fallback": false,
+              "version": "v1",
+              "strategy": "v1"
+            },
+            "nature": {
+              "bucket": "new_wallet",
+              "dims": {
+                "lowTiny": false,
+                "bigDom": false,
+                "rush": false
+              },
+              "subtype": {
+                "dust": false,
+                "big": false
+              },
+              "rawTotal": 1,
+              "tokenCount": 1
+            }
+          }
+        },
+        "body_sha256": "b8070487383a845e53f8386dcf7cac1d4f7d871ec79d5e1ff979af212adde3c1",
+        "body_length": 2916,
+        "db_calls": [
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "id,token_address,bnb_amount,price_usd,trade_type,block_time,block_number",
+            "filters": [
+              [
+                "or",
+                "",
+                "and(sender_address.is.null,trader_address.eq.0xabcdef0123456789abcdef0123456789abcdef01),sender_address.eq.0xabcdef0123456789abcdef0123456789abcdef01"
+              ],
+              [
+                "gt",
+                "block_time",
+                "2026-12-11T00:00:00.000Z"
+              ],
+              [
+                "lt",
+                "block_time",
+                "2026-12-25T00:00:00.000Z"
+              ],
+              [
+                "gt",
+                "id",
+                0
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "limit": 1000,
+            "body": null
+          },
+          {
+            "table": "token_profiles",
+            "op": "select",
+            "columns": "token_address,category,profile,classified_at,category_visible_at",
+            "filters": [
+              [
+                "in",
+                "token_address",
+                [
+                  "0x00000000000000000000000000000000000000aa"
+                ]
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "category,tags",
+            "filters": [
+              [
+                "eq",
+                "address",
+                "0xabcdef0123456789abcdef0123456789abcdef01"
+              ]
+            ],
+            "limit": 1,
+            "body": null
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,4959 @@
+{
+  "schema": "web-case/v1",
+  "id": "w5-manual-routes",
+  "slice": "w5",
+  "description": "W5 manual trade queue + locks HTTP route fixtures",
+  "cases": [
+    {
+      "id": "w5-manual-post-buy-amount-ok",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "buy",
+          "amountBnb": 0.5
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ],
+          "manual_trade_requests": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 201,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "102"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": null,
+            "status": "pending",
+            "requested_at": null,
+            "cards": null
+          },
+          "warning": null
+        },
+        "body_sha256": "e525dfe2625ca5d7e42a59c51cba5d075801838c23628917c56200ed57375ea6",
+        "body_length": 102,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name, trading_mode, status",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "exp-w5-1"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "manual_trade_requests",
+            "op": "insert",
+            "columns": "id, status, requested_at, cards",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "direction": "buy",
+              "amount_bnb": 0.5,
+              "sell_pct": null,
+              "cards": null,
+              "status": "pending"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-manual-post-buy-amount-string",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "buy",
+          "amountBnb": "0.75"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ],
+          "manual_trade_requests": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 201,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "102"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": null,
+            "status": "pending",
+            "requested_at": null,
+            "cards": null
+          },
+          "warning": null
+        },
+        "body_sha256": "e525dfe2625ca5d7e42a59c51cba5d075801838c23628917c56200ed57375ea6",
+        "body_length": 102,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name, trading_mode, status",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "exp-w5-1"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "manual_trade_requests",
+            "op": "insert",
+            "columns": "id, status, requested_at, cards",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "direction": "buy",
+              "amount_bnb": 0.75,
+              "sell_pct": null,
+              "cards": null,
+              "status": "pending"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-manual-post-buy-running-null-warning",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "buy",
+          "amountBnb": 0.5
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ],
+          "manual_trade_requests": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 201,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "102"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": null,
+            "status": "pending",
+            "requested_at": null,
+            "cards": null
+          },
+          "warning": null
+        },
+        "body_sha256": "e525dfe2625ca5d7e42a59c51cba5d075801838c23628917c56200ed57375ea6",
+        "body_length": 102,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name, trading_mode, status",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "exp-w5-1"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "manual_trade_requests",
+            "op": "insert",
+            "columns": "id, status, requested_at, cards",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "direction": "buy",
+              "amount_bnb": 0.5,
+              "sell_pct": null,
+              "cards": null,
+              "status": "pending"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-manual-post-buy-stopped-warning",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "buy",
+          "amountBnb": 0.5
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "stopped"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ],
+          "manual_trade_requests": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 201,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "212"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": null,
+            "status": "pending",
+            "requested_at": null,
+            "cards": null
+          },
+          "warning": "实验当前状态 stopped（非 running）：命令将滞留 pending，实验启动后 10min 内消费或过期"
+        },
+        "body_sha256": "6fcedc6dd9e33d64887b2a3e880545a1eb1c0367e6a9d2de32b8bcba840124c4",
+        "body_length": 212,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name, trading_mode, status",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "exp-w5-1"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "manual_trade_requests",
+            "op": "insert",
+            "columns": "id, status, requested_at, cards",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "direction": "buy",
+              "amount_bnb": 0.5,
+              "sell_pct": null,
+              "cards": null,
+              "status": "pending"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-manual-post-buy-status-null-warning",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "buy",
+          "amountBnb": 0.5
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": null
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ],
+          "manual_trade_requests": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 201,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "209"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": null,
+            "status": "pending",
+            "requested_at": null,
+            "cards": null
+          },
+          "warning": "实验当前状态 null（非 running）：命令将滞留 pending，实验启动后 10min 内消费或过期"
+        },
+        "body_sha256": "dab02d250a6781b5139744274f6de4c031b624d51281a76d90559b0979d9df14",
+        "body_length": 209,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name, trading_mode, status",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "exp-w5-1"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "manual_trade_requests",
+            "op": "insert",
+            "columns": "id, status, requested_at, cards",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "direction": "buy",
+              "amount_bnb": 0.5,
+              "sell_pct": null,
+              "cards": null,
+              "status": "pending"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-manual-post-buy-cards-ok",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "buy",
+          "cards": 3
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ],
+          "manual_trade_requests": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 201,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "99"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": null,
+            "status": "pending",
+            "requested_at": null,
+            "cards": 3
+          },
+          "warning": null
+        },
+        "body_sha256": "0ffa62b29a204c8f4adfd08f4b2100aefea25a2da6bfd31f118f11662ca13b09",
+        "body_length": 99,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name, trading_mode, status",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "exp-w5-1"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "manual_trade_requests",
+            "op": "insert",
+            "columns": "id, status, requested_at, cards",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "direction": "buy",
+              "amount_bnb": null,
+              "sell_pct": null,
+              "cards": 3,
+              "status": "pending"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-manual-post-buy-cards-zero",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "buy",
+          "cards": 0
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "78"
+        },
+        "json": {
+          "success": false,
+          "error": "cards 必须是 [1, 1000] 整数（按卡张数）"
+        },
+        "body_sha256": "aa3ccd9cbe5b62a36b8abb013327f2b2b0303b78af6254316d2275c519a43d5f",
+        "body_length": 78,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-manual-post-buy-cards-too-big",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "buy",
+          "cards": 1001
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "78"
+        },
+        "json": {
+          "success": false,
+          "error": "cards 必须是 [1, 1000] 整数（按卡张数）"
+        },
+        "body_sha256": "aa3ccd9cbe5b62a36b8abb013327f2b2b0303b78af6254316d2275c519a43d5f",
+        "body_length": 78,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-manual-post-buy-cards-float",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "buy",
+          "cards": 1.5
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "78"
+        },
+        "json": {
+          "success": false,
+          "error": "cards 必须是 [1, 1000] 整数（按卡张数）"
+        },
+        "body_sha256": "aa3ccd9cbe5b62a36b8abb013327f2b2b0303b78af6254316d2275c519a43d5f",
+        "body_length": 78,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-manual-post-buy-cards-string",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "buy",
+          "cards": "1"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "78"
+        },
+        "json": {
+          "success": false,
+          "error": "cards 必须是 [1, 1000] 整数（按卡张数）"
+        },
+        "body_sha256": "aa3ccd9cbe5b62a36b8abb013327f2b2b0303b78af6254316d2275c519a43d5f",
+        "body_length": 78,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-manual-post-buy-cards-and-amount",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "buy",
+          "cards": 1,
+          "amountBnb": 0.1
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "113"
+        },
+        "json": {
+          "success": false,
+          "error": "买入 amountBnb 与 cards 二选一（cards=按卡计价，amountBnb=显式金额）"
+        },
+        "body_sha256": "d099c60447b185d677d4f2e3b5543c47834cc195c8a56f9cd5060f004ab125e3",
+        "body_length": 113,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-manual-post-buy-missing-amount",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "buy"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "95"
+        },
+        "json": {
+          "success": false,
+          "error": "买入必填 amountBnb 或 cards（BNB 金额 >0 或按卡张数）"
+        },
+        "body_sha256": "4328ea965265b47d23301e26374010d35dbd2d288615925196dd8bb8ed8397ac",
+        "body_length": 95,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-manual-post-buy-amount-zero",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "buy",
+          "amountBnb": 0
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "95"
+        },
+        "json": {
+          "success": false,
+          "error": "买入必填 amountBnb 或 cards（BNB 金额 >0 或按卡张数）"
+        },
+        "body_sha256": "4328ea965265b47d23301e26374010d35dbd2d288615925196dd8bb8ed8397ac",
+        "body_length": 95,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-manual-post-buy-amount-negative",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "buy",
+          "amountBnb": -1
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "95"
+        },
+        "json": {
+          "success": false,
+          "error": "买入必填 amountBnb 或 cards（BNB 金额 >0 或按卡张数）"
+        },
+        "body_sha256": "4328ea965265b47d23301e26374010d35dbd2d288615925196dd8bb8ed8397ac",
+        "body_length": 95,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-manual-post-buy-amount-over-cap",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "buy",
+          "amountBnb": 100.0001
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "79"
+        },
+        "json": {
+          "success": false,
+          "error": "amountBnb 超过硬上限 100 BNB（手滑防线）"
+        },
+        "body_sha256": "fb028a40409d847f46209695aa0edfc4b10ffbc3248e68b7b50f8ede16442d63",
+        "body_length": 79,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-manual-post-buy-amount-cap-equal",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "buy",
+          "amountBnb": 100
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ],
+          "manual_trade_requests": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 201,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "102"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": null,
+            "status": "pending",
+            "requested_at": null,
+            "cards": null
+          },
+          "warning": null
+        },
+        "body_sha256": "e525dfe2625ca5d7e42a59c51cba5d075801838c23628917c56200ed57375ea6",
+        "body_length": 102,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name, trading_mode, status",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "exp-w5-1"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "manual_trade_requests",
+            "op": "insert",
+            "columns": "id, status, requested_at, cards",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "direction": "buy",
+              "amount_bnb": 100,
+              "sell_pct": null,
+              "cards": null,
+              "status": "pending"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-manual-post-buy-amount-nan",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "buy",
+          "amountBnb": "abc"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "95"
+        },
+        "json": {
+          "success": false,
+          "error": "买入必填 amountBnb 或 cards（BNB 金额 >0 或按卡张数）"
+        },
+        "body_sha256": "4328ea965265b47d23301e26374010d35dbd2d288615925196dd8bb8ed8397ac",
+        "body_length": 95,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-manual-post-buy-cards-null-falls-to-amount",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "buy",
+          "cards": null,
+          "amountBnb": 0.2
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ],
+          "manual_trade_requests": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 201,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "102"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": null,
+            "status": "pending",
+            "requested_at": null,
+            "cards": null
+          },
+          "warning": null
+        },
+        "body_sha256": "e525dfe2625ca5d7e42a59c51cba5d075801838c23628917c56200ed57375ea6",
+        "body_length": 102,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name, trading_mode, status",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "exp-w5-1"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "manual_trade_requests",
+            "op": "insert",
+            "columns": "id, status, requested_at, cards",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "direction": "buy",
+              "amount_bnb": 0.2,
+              "sell_pct": null,
+              "cards": null,
+              "status": "pending"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-manual-post-sell-default-full",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "sell"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ],
+          "manual_trade_requests": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 201,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "102"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": null,
+            "status": "pending",
+            "requested_at": null,
+            "cards": null
+          },
+          "warning": null
+        },
+        "body_sha256": "e525dfe2625ca5d7e42a59c51cba5d075801838c23628917c56200ed57375ea6",
+        "body_length": 102,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name, trading_mode, status",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "exp-w5-1"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "manual_trade_requests",
+            "op": "insert",
+            "columns": "id, status, requested_at, cards",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "direction": "sell",
+              "amount_bnb": null,
+              "sell_pct": 1,
+              "cards": null,
+              "status": "pending"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-manual-post-sell-pct-half",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "sell",
+          "sellPct": 0.5
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ],
+          "manual_trade_requests": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 201,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "102"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": null,
+            "status": "pending",
+            "requested_at": null,
+            "cards": null
+          },
+          "warning": null
+        },
+        "body_sha256": "e525dfe2625ca5d7e42a59c51cba5d075801838c23628917c56200ed57375ea6",
+        "body_length": 102,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name, trading_mode, status",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "exp-w5-1"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "manual_trade_requests",
+            "op": "insert",
+            "columns": "id, status, requested_at, cards",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "direction": "sell",
+              "amount_bnb": null,
+              "sell_pct": 0.5,
+              "cards": null,
+              "status": "pending"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-manual-post-sell-pct-string",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "sell",
+          "sellPct": "1"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ],
+          "manual_trade_requests": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 201,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "102"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": null,
+            "status": "pending",
+            "requested_at": null,
+            "cards": null
+          },
+          "warning": null
+        },
+        "body_sha256": "e525dfe2625ca5d7e42a59c51cba5d075801838c23628917c56200ed57375ea6",
+        "body_length": 102,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name, trading_mode, status",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "exp-w5-1"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "manual_trade_requests",
+            "op": "insert",
+            "columns": "id, status, requested_at, cards",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "direction": "sell",
+              "amount_bnb": null,
+              "sell_pct": 1,
+              "cards": null,
+              "status": "pending"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-manual-post-sell-pct-zero",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "sell",
+          "sellPct": 0
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "70"
+        },
+        "json": {
+          "success": false,
+          "error": "sellPct 必须在 (0, 1]（余仓比例）"
+        },
+        "body_sha256": "237efa187c96b829ceb26a6d866bfcce3bb15e6d41630d13332bfef629a9fa17",
+        "body_length": 70,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-manual-post-sell-pct-over-one",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "sell",
+          "sellPct": 1.01
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "70"
+        },
+        "json": {
+          "success": false,
+          "error": "sellPct 必须在 (0, 1]（余仓比例）"
+        },
+        "body_sha256": "237efa187c96b829ceb26a6d866bfcce3bb15e6d41630d13332bfef629a9fa17",
+        "body_length": 70,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-manual-post-sell-pct-nan",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "sell",
+          "sellPct": "x"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "70"
+        },
+        "json": {
+          "success": false,
+          "error": "sellPct 必须在 (0, 1]（余仓比例）"
+        },
+        "body_sha256": "237efa187c96b829ceb26a6d866bfcce3bb15e6d41630d13332bfef629a9fa17",
+        "body_length": 70,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-manual-post-sell-cards-ok",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "sell",
+          "cards": 2
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ],
+          "manual_trade_requests": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 201,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "99"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": null,
+            "status": "pending",
+            "requested_at": null,
+            "cards": 2
+          },
+          "warning": null
+        },
+        "body_sha256": "cf20c4f4eb8520aa4aa3be7d9c97db38f157b61a5008d14b63a84c9c3c9cd682",
+        "body_length": 99,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name, trading_mode, status",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "exp-w5-1"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "manual_trade_requests",
+            "op": "insert",
+            "columns": "id, status, requested_at, cards",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "direction": "sell",
+              "amount_bnb": null,
+              "sell_pct": null,
+              "cards": 2,
+              "status": "pending"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-manual-post-sell-cards-and-pct",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "sell",
+          "cards": 2,
+          "sellPct": 0.5
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "109"
+        },
+        "json": {
+          "success": false,
+          "error": "卖出 sellPct 与 cards 二选一（cards=按卡张数，sellPct=余仓比例）"
+        },
+        "body_sha256": "d8f9eff29fa23f1ea51b7fa8893f42145eb25e59af0821e7cfb57fb52f8ed3ba",
+        "body_length": 109,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-manual-post-sell-cards-null-pct-ok",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "sell",
+          "cards": 2,
+          "sellPct": null
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ],
+          "manual_trade_requests": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 201,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "99"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": null,
+            "status": "pending",
+            "requested_at": null,
+            "cards": 2
+          },
+          "warning": null
+        },
+        "body_sha256": "cf20c4f4eb8520aa4aa3be7d9c97db38f157b61a5008d14b63a84c9c3c9cd682",
+        "body_length": 99,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name, trading_mode, status",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "exp-w5-1"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "manual_trade_requests",
+            "op": "insert",
+            "columns": "id, status, requested_at, cards",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "direction": "sell",
+              "amount_bnb": null,
+              "sell_pct": null,
+              "cards": 2,
+              "status": "pending"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-manual-post-bad-token-address",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x1234",
+          "direction": "buy",
+          "amountBnb": 1
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "78"
+        },
+        "json": {
+          "success": false,
+          "error": "tokenAddress 必须是 EVM 地址（0x + 40 hex）"
+        },
+        "body_sha256": "12352711208e8373b7db3116ce8d2c1e7e830239e6f02bc6e518269fc0ca36e8",
+        "body_length": 78,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-manual-post-missing-token-address",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "direction": "buy",
+          "amountBnb": 1
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "78"
+        },
+        "json": {
+          "success": false,
+          "error": "tokenAddress 必须是 EVM 地址（0x + 40 hex）"
+        },
+        "body_sha256": "12352711208e8373b7db3116ce8d2c1e7e830239e6f02bc6e518269fc0ca36e8",
+        "body_length": 78,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-manual-post-bad-direction",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "hold",
+          "amountBnb": 1
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "64"
+        },
+        "json": {
+          "success": false,
+          "error": "direction 必须是 'buy' 或 'sell'"
+        },
+        "body_sha256": "c335ac4a2717451d093bb898dee77b0c6984e8b93af468a72cc5ffca9ad98d90",
+        "body_length": 64,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-manual-post-missing-direction",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "amountBnb": 1
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "64"
+        },
+        "json": {
+          "success": false,
+          "error": "direction 必须是 'buy' 或 'sell'"
+        },
+        "body_sha256": "c335ac4a2717451d093bb898dee77b0c6984e8b93af468a72cc5ffca9ad98d90",
+        "body_length": 64,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-manual-post-exp-not-found",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "buy",
+          "amountBnb": 0.5
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [],
+          "experiment_tokens": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "43"
+        },
+        "json": {
+          "success": false,
+          "error": "实验不存在"
+        },
+        "body_sha256": "b3c9faa526d28ee3f8afa36871520aeb2c890603b2999bcbdd8138d432b6570b",
+        "body_length": 43,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name, trading_mode, status",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "exp-w5-1"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-manual-post-exp-query-error",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "buy",
+          "amountBnb": 0.5
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [],
+          "experiment_tokens": []
+        },
+        "errors": {
+          "experiments.select": {
+            "message": "exp boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "43"
+        },
+        "json": {
+          "success": false,
+          "error": "实验不存在"
+        },
+        "body_sha256": "b3c9faa526d28ee3f8afa36871520aeb2c890603b2999bcbdd8138d432b6570b",
+        "body_length": 43,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name, trading_mode, status",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "exp-w5-1"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-manual-post-backtest-reject",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "buy",
+          "amountBnb": 0.5
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "backtest",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "140"
+        },
+        "json": {
+          "success": false,
+          "error": "手工交易不支持 backtest 实验（当前 backtest）——无实验进程消费者，命令将永久滞留"
+        },
+        "body_sha256": "a53b6faa61cf10250225a5939e7f7da57eb5cacf13f9b585144087915286dba9",
+        "body_length": 140,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name, trading_mode, status",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "exp-w5-1"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-manual-post-token-not-in-pool",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "buy",
+          "amountBnb": 0.5
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "106"
+        },
+        "json": {
+          "success": false,
+          "error": "token 不在本实验代币池（引擎未发现过该票），拒绝落命令"
+        },
+        "body_sha256": "59f730e6bfdc14f54681320aad433e3bde5c4aa8b7a7312823a10428905118df",
+        "body_length": 106,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name, trading_mode, status",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "exp-w5-1"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-manual-post-token-count-error",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "buy",
+          "amountBnb": 0.5
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {
+          "experiment_tokens.count_head": {
+            "message": "count boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "38"
+        },
+        "json": {
+          "success": false,
+          "error": "count boom"
+        },
+        "body_sha256": "5a81708c1ab92191e869bd93dff0eda5fd90a433e83674f70b9de73f4d732bdc",
+        "body_length": 38,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name, trading_mode, status",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "exp-w5-1"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-manual-post-insert-error",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "buy",
+          "amountBnb": 0.5
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "virtual",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ],
+          "manual_trade_requests": []
+        },
+        "errors": {
+          "manual_trade_requests.insert": {
+            "message": "insert boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "39"
+        },
+        "json": {
+          "success": false,
+          "error": "insert boom"
+        },
+        "body_sha256": "e1dee48df4ec6a96d0e938e450f7615c248fa85a49ed1b1150fb46d082cbbf63",
+        "body_length": 39,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name, trading_mode, status",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "exp-w5-1"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "manual_trade_requests",
+            "op": "insert",
+            "columns": "id, status, requested_at, cards",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "direction": "buy",
+              "amount_bnb": 0.5,
+              "sell_pct": null,
+              "cards": null,
+              "status": "pending"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-manual-post-live-exp",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "buy",
+          "amountBnb": 0.5
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w5-1",
+              "experiment_name": "Manual Exp",
+              "trading_mode": "live",
+              "status": "running"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ],
+          "manual_trade_requests": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 201,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "102"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": null,
+            "status": "pending",
+            "requested_at": null,
+            "cards": null
+          },
+          "warning": null
+        },
+        "body_sha256": "e525dfe2625ca5d7e42a59c51cba5d075801838c23628917c56200ed57375ea6",
+        "body_length": 102,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name, trading_mode, status",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "exp-w5-1"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "manual_trade_requests",
+            "op": "insert",
+            "columns": "id, status, requested_at, cards",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "direction": "buy",
+              "amount_bnb": 0.5,
+              "sell_pct": null,
+              "cards": null,
+              "status": "pending"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-manual-extra-segment-404",
+      "request": {
+        "method": "POST",
+        "path": "/api/experiment/exp-w5-1/manual-trade/extra",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "direction": "buy",
+          "amountBnb": 0.5
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-manual-list-ok",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/exp-w5-1/manual-trades",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "manual_trade_requests": [
+            {
+              "id": "m1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "direction": "buy",
+              "amount_bnb": 0.5,
+              "sell_pct": null,
+              "cards": null,
+              "status": "pending",
+              "requested_by": "web",
+              "requested_at": "2026-12-24T01:00:00.000Z",
+              "executed_at": null,
+              "result": null,
+              "error": null
+            },
+            {
+              "id": "m2",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "direction": "sell",
+              "amount_bnb": null,
+              "sell_pct": 1,
+              "cards": null,
+              "status": "success",
+              "requested_by": "web",
+              "requested_at": "2026-12-24T02:00:00.000Z",
+              "executed_at": "2026-12-24T02:00:01.000Z",
+              "result": {
+                "tradeId": 7
+              },
+              "error": null
+            },
+            {
+              "id": "m3",
+              "experiment_id": "other",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "direction": "sell",
+              "amount_bnb": null,
+              "sell_pct": 1,
+              "cards": null,
+              "status": "pending",
+              "requested_by": "web",
+              "requested_at": "2026-12-24T03:00:00.000Z",
+              "executed_at": null,
+              "result": null,
+              "error": null
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "585"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "id": "m2",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "direction": "sell",
+              "amount_bnb": null,
+              "sell_pct": 1,
+              "cards": null,
+              "status": "success",
+              "requested_by": "web",
+              "requested_at": "2026-12-24T02:00:00.000Z",
+              "executed_at": "2026-12-24T02:00:01.000Z",
+              "result": {
+                "tradeId": 7
+              },
+              "error": null
+            },
+            {
+              "id": "m1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "direction": "buy",
+              "amount_bnb": 0.5,
+              "sell_pct": null,
+              "cards": null,
+              "status": "pending",
+              "requested_by": "web",
+              "requested_at": "2026-12-24T01:00:00.000Z",
+              "executed_at": null,
+              "result": null,
+              "error": null
+            }
+          ]
+        },
+        "body_sha256": "afddbc92761cbe9a5cca0e880506ac0fc3b7e0d995fccc46e882a7babdc9b0c4",
+        "body_length": 585,
+        "db_calls": [
+          {
+            "table": "manual_trade_requests",
+            "op": "select",
+            "columns": "id, token_address, direction, amount_bnb, sell_pct, cards, status, requested_by, requested_at, executed_at, result, error",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "order",
+                "requested_at",
+                "desc"
+              ]
+            ],
+            "limit": 50,
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-manual-list-error",
+      "request": {
+        "method": "GET",
+        "path": "/api/experiment/exp-w5-1/manual-trades",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "manual_trade_requests": []
+        },
+        "errors": {
+          "manual_trade_requests.select": {
+            "message": "list boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "list boom"
+        },
+        "body_sha256": "e232f32378e361785f4d9093f756770a27195d9a92758918a81718a982d0bc2e",
+        "body_length": 37,
+        "db_calls": [
+          {
+            "table": "manual_trade_requests",
+            "op": "select",
+            "columns": "id, token_address, direction, amount_bnb, sell_pct, cards, status, requested_by, requested_at, executed_at, result, error",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "order",
+                "requested_at",
+                "desc"
+              ]
+            ],
+            "limit": 50,
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-manual-sell-lock-ok",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/exp-w5-1/manual-sell-lock",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "locked": true
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "112"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "token_address": "0x00000000000000000000000000000000000000aa",
+            "manual_sell_locked": true
+          }
+        },
+        "body_sha256": "aae0c33235c4891798d531e5a2a06b17c795468c2e977c3d535d4cc50c12ff5d",
+        "body_length": 112,
+        "db_calls": [
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "update",
+            "columns": "token_address, manual_sell_locked",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "single": "single",
+            "body": {
+              "manual_sell_locked": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-manual-sell-lock-false",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/exp-w5-1/manual-sell-lock",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "locked": false
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": true,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "113"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "token_address": "0x00000000000000000000000000000000000000aa",
+            "manual_sell_locked": false
+          }
+        },
+        "body_sha256": "139dd7f7d14870c31e47437ba9bd54b261e13fd34f8b931afe7eb854539b9933",
+        "body_length": 113,
+        "db_calls": [
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "update",
+            "columns": "token_address, manual_sell_locked",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "single": "single",
+            "body": {
+              "manual_sell_locked": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-manual-sell-lock-bad-token",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/exp-w5-1/manual-sell-lock",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "bad",
+          "locked": true
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "78"
+        },
+        "json": {
+          "success": false,
+          "error": "tokenAddress 必须是 EVM 地址（0x + 40 hex）"
+        },
+        "body_sha256": "12352711208e8373b7db3116ce8d2c1e7e830239e6f02bc6e518269fc0ca36e8",
+        "body_length": 78,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-manual-sell-lock-locked-string",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/exp-w5-1/manual-sell-lock",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "locked": "true"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "96"
+        },
+        "json": {
+          "success": false,
+          "error": "locked 必须是 boolean（true=停止卖出 / false=恢复卖出）"
+        },
+        "body_sha256": "9c4511249b826559cc0a297da72928cb5588d711e0872dd3ba005223e01a86cb",
+        "body_length": 96,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-manual-sell-lock-locked-missing",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/exp-w5-1/manual-sell-lock",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "96"
+        },
+        "json": {
+          "success": false,
+          "error": "locked 必须是 boolean（true=停止卖出 / false=恢复卖出）"
+        },
+        "body_sha256": "9c4511249b826559cc0a297da72928cb5588d711e0872dd3ba005223e01a86cb",
+        "body_length": 96,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-manual-sell-lock-not-in-pool",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/exp-w5-1/manual-sell-lock",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "locked": true
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_tokens": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "73"
+        },
+        "json": {
+          "success": false,
+          "error": "token 不在本实验代币池，拒绝写锁"
+        },
+        "body_sha256": "2a75b6f72ceab1055e72841f74cf0da4686942e44b660ffd46aa1b26b9083048",
+        "body_length": 73,
+        "db_calls": [
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-manual-sell-lock-count-error",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/exp-w5-1/manual-sell-lock",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "locked": true
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {
+          "experiment_tokens.count_head": {
+            "message": "count boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "38"
+        },
+        "json": {
+          "success": false,
+          "error": "count boom"
+        },
+        "body_sha256": "5a81708c1ab92191e869bd93dff0eda5fd90a433e83674f70b9de73f4d732bdc",
+        "body_length": 38,
+        "db_calls": [
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-manual-sell-lock-update-error",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/exp-w5-1/manual-sell-lock",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "locked": true
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {
+          "experiment_tokens.update": {
+            "message": "update boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "39"
+        },
+        "json": {
+          "success": false,
+          "error": "update boom"
+        },
+        "body_sha256": "00481d6c770e4a8769921d853021446c497b7da7cd5b12325362af13b6d7d784",
+        "body_length": 39,
+        "db_calls": [
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "update",
+            "columns": "token_address, manual_sell_locked",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "single": "single",
+            "body": {
+              "manual_sell_locked": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-manual-buy-lock-ok",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/exp-w5-1/manual-buy-lock",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "locked": true
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "111"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "token_address": "0x00000000000000000000000000000000000000aa",
+            "manual_buy_locked": true
+          }
+        },
+        "body_sha256": "472b237d659ec659133d804421ff6b271976686df625a20db1d430ad944c4eab",
+        "body_length": 111,
+        "db_calls": [
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "update",
+            "columns": "token_address, manual_buy_locked",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "single": "single",
+            "body": {
+              "manual_buy_locked": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-manual-buy-lock-false",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/exp-w5-1/manual-buy-lock",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "locked": false
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": true
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "112"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "token_address": "0x00000000000000000000000000000000000000aa",
+            "manual_buy_locked": false
+          }
+        },
+        "body_sha256": "cdf7b84eab3cb6610fb59766e6f1681fe04fd0d5e92b7049c8036eaf5fc40bdb",
+        "body_length": 112,
+        "db_calls": [
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "update",
+            "columns": "token_address, manual_buy_locked",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "single": "single",
+            "body": {
+              "manual_buy_locked": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-manual-buy-lock-bad-token",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/exp-w5-1/manual-buy-lock",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "bad",
+          "locked": true
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "78"
+        },
+        "json": {
+          "success": false,
+          "error": "tokenAddress 必须是 EVM 地址（0x + 40 hex）"
+        },
+        "body_sha256": "12352711208e8373b7db3116ce8d2c1e7e830239e6f02bc6e518269fc0ca36e8",
+        "body_length": 78,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-manual-buy-lock-locked-string",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/exp-w5-1/manual-buy-lock",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "locked": "true"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "96"
+        },
+        "json": {
+          "success": false,
+          "error": "locked 必须是 boolean（true=禁止买入 / false=恢复买入）"
+        },
+        "body_sha256": "5aceafcb2edf00c8b6c3554f08a8a930cc39c3a77c95d00f1c65d60a25e82404",
+        "body_length": 96,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-manual-buy-lock-locked-missing",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/exp-w5-1/manual-buy-lock",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "96"
+        },
+        "json": {
+          "success": false,
+          "error": "locked 必须是 boolean（true=禁止买入 / false=恢复买入）"
+        },
+        "body_sha256": "5aceafcb2edf00c8b6c3554f08a8a930cc39c3a77c95d00f1c65d60a25e82404",
+        "body_length": 96,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-manual-buy-lock-not-in-pool",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/exp-w5-1/manual-buy-lock",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "locked": true
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_tokens": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "73"
+        },
+        "json": {
+          "success": false,
+          "error": "token 不在本实验代币池，拒绝写锁"
+        },
+        "body_sha256": "2a75b6f72ceab1055e72841f74cf0da4686942e44b660ffd46aa1b26b9083048",
+        "body_length": 73,
+        "db_calls": [
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-manual-buy-lock-count-error",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/exp-w5-1/manual-buy-lock",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "locked": true
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {
+          "experiment_tokens.count_head": {
+            "message": "count boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "38"
+        },
+        "json": {
+          "success": false,
+          "error": "count boom"
+        },
+        "body_sha256": "5a81708c1ab92191e869bd93dff0eda5fd90a433e83674f70b9de73f4d732bdc",
+        "body_length": 38,
+        "db_calls": [
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-manual-buy-lock-update-error",
+      "request": {
+        "method": "PUT",
+        "path": "/api/experiment/exp-w5-1/manual-buy-lock",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenAddress": "0x00000000000000000000000000000000000000aa",
+          "locked": true
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiment_tokens": [
+            {
+              "id": "et1",
+              "experiment_id": "exp-w5-1",
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "manual_sell_locked": false,
+              "manual_buy_locked": false
+            }
+          ]
+        },
+        "errors": {
+          "experiment_tokens.update": {
+            "message": "update boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "39"
+        },
+        "json": {
+          "success": false,
+          "error": "update boom"
+        },
+        "body_sha256": "00481d6c770e4a8769921d853021446c497b7da7cd5b12325362af13b6d7d784",
+        "body_length": 39,
+        "db_calls": [
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "update",
+            "columns": "token_address, manual_buy_locked",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w5-1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "single": "single",
+            "body": {
+              "manual_buy_locked": true
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
