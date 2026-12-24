@@ -383,3 +383,64 @@ collector 路径：`_onMessage` 的 subscription 分支在 `ws.on('message')` tr
 | B11 | router-events `topics:[null]`/非字符串在已知地址下 JS throw TypeError，非“缺字段→null”；collector 路径表现为 `decodeFailed++` | spec L777–788 |
 
 修正后建议做一次针对性复审：复核 B1–B11 的修订文本 + §13.3/§13.4/§13.5 的可执行清单 + Lead 对 Q4/Q5/Q9–Q14/Q18/Q23 与 B9 归属的签字即可，无需重审已核对一致的主链。
+
+---
+
+## 8. r2 复验（2026-12-24，commit `717d31a0`）
+
+- 复验对象：`docs/rust-migration/specs/richer-collector/collector-core.md`，commit `717d31a0`（`docs(rust-migration): M4 collector-core spec r2（B1-B11 闭合）`）；实测 sha256 = `3a16e2b37444834d54c107ac964ec94ea0792c5126d73703f07559b753b4f6d`（与协调者提供一致）；`wc -l` = 1269（协调者报 1270，差 1 行不影响内容；以 sha 为准）。
+- 方法：读 r2 全文 diff（+318/-154）并对照基线 JS 源码、M1-T4b §2.5、`divergence.json`/`fixture-index.json`、`richer-core::platforms/launch_price`、`richer-supabase` skeleton、外部 `external-market`/`engine abstract` spec，复跑关键 Node 探针（WBNB 大小写、零 quote 缓存、SR 大小写、FM `_feedWallet` 键集、行环乱序）；只追加本报告，不改 spec/代码，不 commit。
+
+### 8.1 B1–B11 逐项闭合
+
+| 编号 | r2 修订 | 独立核对结论 |
+|---|---|---|
+| B1 | §6.3 探针与 §11.1 表、§13.3 `collector-ring`、§13.4 A9 全部改为 push `(5,2,'z'),(5,1,'a'),(4,9,'b')` → `['b','a','z']` | **闭合**；与 Node 探针一致，全文已无 `['z','a','b']` 残留 |
+| B2 | §2.3/§6.1/§13.5/§5.8 改“FM `_feedWallet` 带 `quote_token`（14 键）/FL 不带（13 键）”，并给 FM 完整键序；`_feedFa` 两平台均带 | **闭合**；与 FM:1104、FL:1532-1548 源码及探针键集一致 |
+| B3 | §4.1 新增“计数 vs decode/parse 先后”表；§4.5/§5.3/§5.5 改 FM LiquidityAdded decode→计数、TradeStop 计数→decode、FL QuoteSet/LaunchedToDEX decode→计数；§13.3 必录畸形 data stats | **闭合**；逐行核对 FM:750-751/788-790、FL:816-817/842-843 一致；TokenCreate/Purchase/Sale、FL TokenCreated/Bought/Sold 原有正确项保留 |
+| B4 | §6.1 删除“wallet 段乱序收敛”，引用 M1-T4b §2.5 互斥单类表（47+22+13），列出 (c) 13 键及实测值；§6.2 补 deferred emit 旧 `tick.timestamp`；§13.3 `fa-two-phase-reorder.json` 三 arm 分路录、禁止全键等价；§13.5 同步 | **闭合**；与 M1-T4b §2.5/QA T4b B1 逐项一致 |
+| B5 | §6.2 `_eprTickKey` 三支精确格式（collector 行 `t\|tx\|li`）；`noteGraduation` 改为只置 graduated + flap/fundsBnb>0 学 `_gradFundsThresholds`、不动 `poolInflowBnb`；§13.5 验收同步 | **闭合**；与 FA:7097-7106、FA:5172-5182 源码一致 |
+| B6 | §0.2 重算 14=本域7+他域7、另列错分 3 与跨域锚 3；§11.2 增 `_test_fa_deferred_wallet_feeding` 49/0、`_test_tx_seen_receipt` 50、第三基线红 `_test_cheat_mem_pull_ticks` 133/0 warn；§13.4 映射 A1–A14、gang jsOnly、跨域锚；§13.5 登记三红 | **闭合**；实测数字与 §0.2 计数均与本机重放一致；`_test_gang_collector_decode.cjs` 存在，jsOnly 标记合理 |
+| B7 | §14 全 23 条改为状态表：Q1/Q2/Q3/Q6/Q7/Q8/Q15/Q21 落入 Lead 裁定；其余给“默认逐字复刻/默认处置/已确认”+ divergence 门槛；§4.3/§9/§10/§12.1/§13.3/§13.5 同步落文 | **闭合**；Q1/Q2 红=环境/夹具且不放宽语义；Q6 500/2000 两层；Q7 JS 观测语义+未定义边界；Q8 no-retry 含 `_send` 非 OPEN；Q15 写死 fail-fast 不 fallback；Q21 明确建议逐字+安全警告+fixture；Q3 accepted-replicate+说明（见 8.3 注） |
+| B8 | §13.3 重写为可执行契约：schema v1、投影/错误/undefined/NaN 规范、完整 ops 集、录制/回放脚本名、JS 侧 `ws`/`ethers`/`dbManager`/时钟 stub 方案、compare 命令与 `pathDependent`/`jsOnly` 规则、15 个必录 fixture 表与边界用例清单；§13.4 单测映射同步；§13.5 验收同步 | **闭合**（可派工录制）；残留为编码约定与既有 codec 的小不一致，见 8.3（非阻断） |
+| B9 | 文件头/§1.4/§3.7/§13.1/§13.6 落定归属：M4=6 JS 源语义+trait+CLI+harness；M5 引擎接线；补 S1–S6/M4-T1–T6 切片、Cargo 依赖、模块布局、§13.2 `M4-T2S` 六项原语与四错误分支验收；§12.4 补 `launch_price`（`richer-core` 已有 `p0_bnb_from_max_raising` 实测存在）、`BlockchainConfig/默认 RPC`、`Scheduler`、`DbError`；补 §13.6 跨 crate 验收 | **闭合**；与 `richer-core::launch_price`/`platforms`、`richer-supabase` skeleton、`external-market`/M5 spec 归属一致；§0.2 的 §13.6 引用已落地 |
+| B10 | §12.3/§13.5 区分停用 GMGN 服务（禁止）与现役 `router-events.js` GMGN 聚合路由地址/6 源订阅/`routerMap*` stats（白名单必须保留） | **闭合**；与 6 文件源码实际引用一致 |
+| B11 | §3.2/§8.2 增 `topics[0]` 类型前置与四种输入行为；Rust 默认 `Err(RouterDecodeError::InvalidTopic0Type)`（不 panic/null）；collector 路径 `routerEvents++`→throw→外层 catch `decodeFailed++` + error 日志、不破坏订阅/映射；§11.4/§13.3/§13.4 增用例与测试名 | **闭合**；与 Node 探针（`[null]`/`[123]` throw、`[valid,null]`/未知地址 null）及 FM/FL 源码一致；小措辞见 8.3 |
+
+### 8.2 r1 非阻断项闭合核对
+
+- §3.5 pending 回填参数已改为 `this._blockTimes.get(item.blockNumber)`（并注明勿用新 head ts）——闭合。
+- §1.4 FL stop 顺序已分列 `flush → 丢弃未 settled pending → ring.clear`（FM `flush → ring.clear`）——闭合。
+- §5.3 FL 实时 TokenQuoteSet 日志/预热已拆两层——闭合（顺序细节见 8.3）。
+- §0.2 的 `§13.6` 悬空引用已补 §13.6 小节——闭合。
+- §13.1 的 `§14 Q19` 已改 Q18；§4.3 仅指 Q21；`3501a2` 已移除——闭合。
+- §13.5 直连 7 红线已逐条列 ①–⑦ 对应 §1.5——闭合。
+- §13.4 测试映射已改 `_test_cheat_mem_pull_ticks` A1–A14/`_test_fa_deferred_wallet_feeding`/`_test_tx_seen_receipt` 及 gang `jsOnly`——闭合。
+- §4.1 stats 顺序表、§2.2 `tokenMetaFromCreatePayload` 九键/`createdAtSec`、§6.2 wallet COALESCE、§11.4 fuzz 增补、§12.1 gang 边界——均闭合。
+
+### 8.3 r2 残留非阻断（不阻塞放行；建议实现/录制前顺手改）
+
+1. **fixture 编码约定与既有 codec 不一致（§13.3 L1103/L1136/L1152/L1154）**：spec 规定 `NaN/±Infinity` 用 `{"$nonFinite":"..."}`、BigInt 用 `{"$bigint":"..."}`、并称“`js-numeric` 不支持 `$jsBigInt`”；但仓库现行 `scripts/rust-parity/core-fixture-codec.cjs` 与 `rust/crates/richer-core/src/jsnum/fixture.rs` 已支持 `$jsNumber`/`$jsBigInt`（codec 顶层注释与 encode/decode 实测），`compare.cjs` 也不识别 `$nonFinite`/`$bigint`（按普通对象结构比较）。若 JS recorder 用 codec、Rust harness 用 `$nonFinite` 会直接失配；若双方都照 spec 自定编码则 `compare.cjs` 的“识别”说法不成立。建议二选一：统一复用 `$jsNumber`/`$jsBigInt`（推荐，少一套协议），或在 §13.3/§13.4 明确 compare 双侧需新增 `$nonFinite`/`$bigint` 识别并作为 M4-T5 子任务；同时更正“js-numeric 不支持 $jsBigInt”表述。
+2. **schema 示例 `new_collector` 缺 ws 端点**（§13.3 L1115-1117）：示例 config 仅 `{fourmemeWs:{contracts:{}}}` 后直接 `start`；按 FM/FL `start()` 的 JS 语义，`endpointFrom` 未设且无 `endpoint`/env 时 `_wsUrl=null` 会 throw「缺少 ankr WSS 端点」。示例应补 `endpoint`（或注明 harness 注入 `ANKR_WS_URL`/`endpointFrom`），否则按示例录 `collector-router-events` 会在 start 失败。
+3. **`clock_advance_ms` / `timer_advance_ms` 约定略歧义**（§13.3 L1121-1122/L1143）：ops 说明先写两者分工“分别测 TTL 与 timer”，随后写“简化约定统一 clock_advance_ms 同步推进时钟并运行到期定时器”；建议明确最终只保留一种推荐语义（并说明 timer_advance_ms 是否仍实现）。
+4. **§5.3 TokenQuoteSet 两层顺序**（L528-531）：JS 实际先 `if (!has && !inflight) _refreshQuoteRate(...).catch()` 再 `logger.info`；spec 编号 1 日志、2 预热次序反了；均为 fire-and-forget/日志，非行为差异，建议对齐源码顺序。
+5. **§8.2 `[validTopic0, null]` 原因措辞**（L817）：GMGN 地址 + `ROUTER_SWAP_TOPIC0` 查表是命中（spec 存在），返回 null 是因为 topics-kind 的 `slots [1,2]` 均无 truthy 槽位；应写“查表命中但槽位缺失/或未知组合查表未命中均返回 null”，避免实现者误以为查表行为不同。
+6. **Q5/Q14 fixture 实体未点名**：§14/§13.5 都说“fixture 锁定”，但 §13.3 文件表未明确列出 Q5 mixed-case dedupe 双计（`collector-e2e-fourmeme` 只写“dedupe 裁剪”）与 Q14 trade 先到 lazy partial 后迟到 create 不升级（`collector-ring` 只写重复 create 不重置/未播种/复活）；建议在对应 fixture 行补这两条，防录制遗漏。
+7. **Q3 说明登记形式**：Lead 要求“逐字复刻并登记 divergence/说明”；r2 在 §4.3/§14 Q3 写了完整说明并声明“与 JS 一致无需新增 divergence 条目”（合理，因为 Rust≡JS 无行为差异）。若 Lead 仍要求在 `divergence.json` 留一条说明性条目，由 Lead 决定即可，不影响实现语义。
+8. **§13.5 命令写法**：`cargo test --manifest-path rust/Cargo.toml -p richer-collector --workspace` 中 `-p` 与 `--workspace` 语义叠加；建议统一为 `cargo test -p richer-collector`（或 `--workspace` 跑全仓）并明确 M4 验收跑哪条。
+
+### 8.4 23 OQ 复验
+
+r2 §14 表 23 条编号连续、状态齐全；Lead 先行裁定逐项核对：
+- Q3/Q6/Q7/Q8/Q15/Q21 与 Lead 裁定一致；Q21 明确建议逐字复刻并给安全警告/divergence 门槛，fixture 指明 `collector-quote-math`。
+- Q1/Q2 基线红=测试环境/夹具问题、不得放宽产品语义、LAT-3/LAT-4 必迁，与 Lead 一致；第三红亦按同口径登记。
+- 其余 OQ（Q4/Q5/Q9/Q10/Q11/Q12/Q13/Q14/Q16/Q17/Q18/Q19/Q20/Q22/Q23）均有明确“默认逐字复刻/默认处置/已确认”与 divergence 门槛；Q10 保留“182 只读小确认”数据依赖项，不改语义。
+- 未发现与 Lead 裁定或产品语义冲突的 OQ 条目。
+
+### 8.5 最终结论
+
+**`collector-core.md` r2（commit `717d31a0`，sha256 `3a16e2b37444834d54c107ac964ec94ea0792c5126d73703f07559b753b4f6d`）：PASS。**
+
+- B1–B11 全部实质闭合，r1 非阻断项全部闭合；无剩余阻断项。
+- 放行后的流程项（非阻断）：① Lead 若需在 `divergence.json` 为 Q3 留说明性条目则补一行；② PM 按 §0.2/Q20 同步 `test-matrix.json` 本域归属（3 项错分 + 跨域锚备注）；③ fixture 录制前按 8.3 第 1/2/3 条统一编码与示例端点/时钟 op 约定，并在 §13.3 补 Q5/Q14 两条显式用例（不改语义）。
+- 复核证据：B1 行环、B2 键集、WBNB 大小写、Q21 零 quote 缓存、B11 畸形 topics、三基线红（256/34/133）、`_test_fa_deferred_wallet_feeding` 49/0、`_test_tx_seen_receipt` 50 项等均与本机 Node v23.4.0 实测一致；`richer-core::launch_price` 导出与 `richer-supabase` skeleton、`fixture-index.json largeFixtures` 结构核对一致。
