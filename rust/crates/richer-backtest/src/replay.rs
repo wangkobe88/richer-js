@@ -1238,6 +1238,11 @@ impl ReplayEngine {
         &self.state.metrics
     }
 
+    /// Attach the production T5/T6/T7 runtime (real buy/sell/execution paths).
+    pub fn set_runtime(&mut self, runtime: Box<dyn LoopRuntime>) {
+        self.runtime = Some(runtime);
+    }
+
     /// `_getAllHoldings()`: PortfolioManager positions Map insertion order.
     pub fn get_all_holdings(&self) -> Vec<Holding> {
         self.state.get_all_holdings()

@@ -14,6 +14,7 @@ use richer_engine::ledger::{
 use serde_json::{json, Map, Value};
 
 use crate::backtest_io::{decimal_from_f64, EngineIdsAdapter, SiteEngineClock};
+pub use crate::backtest_io::decimal_from_f64 as dec_from_f64_pub;
 use crate::determinism::{Clock, ClockSite, IdGenerator, IdKind};
 use crate::replay::ReplaySink;
 
