@@ -45,12 +45,67 @@ function demaskText(text) {
   return out;
 }
 
-function assertNoAbsolutePaths(text, where) {
-  const re = /(?:\/(?:Users|private|home|tmp|var|root)\/|[A-Za-z]:\\)/;
-  const m = text.match(re);
-  if (m) {
-    throw new Error(`absolute path leak in ${where}: ${JSON.stringify(m[0])}`);
+const ABS_PATH_RE = /(?:\/(?:Users|private|home|tmp|var|root)\/|[A-Za-z]:[\\/])/;
+
+function collectStrings(value, out, seen) {
+  if (typeof value === 'string') {
+    out.push(value);
+    return;
   }
+  if (value === null || typeof value !== 'object') return;
+  if (seen.has(value)) return;
+  seen.add(value);
+  if (Array.isArray(value)) {
+    for (const v of value) collectStrings(v, out, seen);
+    return;
+  }
+  for (const [k, v] of Object.entries(value)) {
+    out.push(k);
+    collectStrings(v, out, seen);
+  }
+}
+
+/**
+ * Scan decoded strings (never JSON.stringify'd text: stringify turns a real newline into
+ * `\\n`, which would make `Require stack:\n` look like a Windows drive path `k:\`).
+ * Accepts a single string or any nested structure.
+ */
+function assertNoAbsolutePaths(value, where) {
+  const strings = [];
+  collectStrings(value, strings, new Set());
+  for (const s of strings) {
+    const m = s.match(ABS_PATH_RE);
+    if (m) {
+      throw new Error(`absolute path leak in ${where}: ${JSON.stringify(m[0])}`);
+    }
+  }
+}
+
+/** Negative/positive self-test for the absolute-path guard (runs on every invocation). */
+function selfTestAbsolutePathGuard() {
+  const leaks = [
+    '/Users/alice/project/src/x.js',
+    'stdout /private/tmp/qa-rec-deps/node_modules/ws',
+    'prefix /home/ubuntu/richer-js/out',
+    '/var/folders/ab/cd/T/x.json',
+    '/tmp/gd-oracle-123/cap.json',
+    '/root/.ssh/id_ed25519',
+    'C:\\Users\\alice\\project\\x.json',
+    'D:/work/richer-js/x.json',
+    { files: { 'report.md': 'saved to /Users/alice/report.md' } },
+  ];
+  for (const s of leaks) {
+    let threw = false;
+    try { assertNoAbsolutePaths(s, 'self-test'); } catch (_) { threw = true; }
+    if (!threw) throw new Error(`absolute-path guard self-test missed leak: ${JSON.stringify(s)}`);
+  }
+  const clean = [
+    'Require stack:\n- node:internal/modules/cjs/loader:1234\n- node:internal/main/run_main_module:36',
+    'Require stack:\n',
+    '__ROOT__/scripts/golden-dog-miss/data/golden-dogs.json',
+    'tradeCount >= 1',
+  ];
+  for (const s of clean) assertNoAbsolutePaths(s, 'self-test-clean');
 }
 
 const TOK_A = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -228,7 +283,7 @@ function runCase(c) {
   const files = {};
   for (const [k, v] of Object.entries(capture.files || {})) files[k] = demaskText(v);
   // Self-check: the captured streams must not leak this machine's checkout root.
-  assertNoAbsolutePaths(JSON.stringify({ stdout, stderr, files }), c.id);
+  assertNoAbsolutePaths({ stdout, stderr, files }, c.id);
   return {
     exitCode: res.status == null ? -1 : res.status,
     stdout,
@@ -266,7 +321,14 @@ function runIsolatedCheck() {
     }
     const env = { ...process.env, TZ: 'UTC' };
     delete env.NODE_OPTIONS;
-    delete env.NODE_PATH;
+    // Keep NODE_PATH so clean git-archive snapshots (no repo node_modules) can resolve deps.
+    // Relative entries are made absolute against the source checkout before cwd changes to tmp.
+    if (env.NODE_PATH) {
+      env.NODE_PATH = env.NODE_PATH
+        .split(path.delimiter)
+        .map((p) => (p ? path.resolve(ROOT, p) : ''))
+        .join(path.delimiter);
+    }
     const childScript = path.join(tmp, 'scripts/rust-parity/record-m3-tools-cli-fixtures.cjs');
     const res = spawnSync(process.execPath, [childScript, '--check', '--isolated-child'], {
       cwd: tmp,
@@ -287,6 +349,7 @@ function runIsolatedCheck() {
 }
 
 function main() {
+  selfTestAbsolutePathGuard();
   const check = process.argv.includes('--check');
   const isolatedChild = process.argv.includes('--isolated-child');
   const cases = buildCases();
@@ -320,8 +383,10 @@ function main() {
     rootPlaceholder: ROOT_PLACEHOLDER,
     cases: recorded,
   };
-  const text = `${JSON.stringify(codec.encode(doc), null, 2)}\n`;
-  assertNoAbsolutePaths(text, 'golden_dog_cli.json');
+  const encoded = codec.encode(doc);
+  const text = `${JSON.stringify(encoded, null, 2)}\n`;
+  assertNoAbsolutePaths(doc, 'golden_dog_cli.json');
+  assertNoAbsolutePaths(encoded, 'golden_dog_cli.json(encoded)');
   // Determinism/uniqueness structural assertions for index consumers.
   const ids = recorded.map((c) => c.id);
   if (new Set(ids).size !== ids.length) throw new Error('duplicate case ids');
