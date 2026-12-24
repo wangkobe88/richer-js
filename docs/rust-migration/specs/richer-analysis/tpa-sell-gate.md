@@ -37,20 +37,20 @@
 | # | 文件（行数） | 本 spec 覆盖 | 导出 / 入口（行号） | 主要下游 |
 |---|---|---|---|---|
 | 1 | `src/market-analysis/tpa-conviction.js`（470） | 全量 | `TPA_CONVICTION_VERSION='TC1'`(L51)、`TPA_CONVICTION_MODEL='conviction-v1'`(L52)、`DEFAULT_CONVICTION_LINES`(L54-59)、`DEFAULT_WALLET_HISTORY_CONFIG`(L61-65)、`DEFAULT_CONVICTION_CONFIG`(L67-77)、`resolveConvictionConfig`(L110-125)、`computeConviction`(L175-327)、`computeWalletHistoryQuality`(L344-402)、`aggregateWalletHistoryQuality`(L409-427)、`evaluateConvictionGate`(L436-457) | `tpa-gate.js`、测试 |
-| 2 | `src/market-analysis/tpa-gate.js`（1299） | 全量（含 service 内存接口；DB adapter 契约） | `DEFAULT_LINES`(L66)、`resolveTpaLines`(L72-83)、`evaluateTpaGate`(L93-170)、`buildTpaGateRow`(L178-226)、`buildTpaFactorsSnapshot`(L235-282)、`DEFAULT_CONFIG`(L289-320)、`mergeConfig`(L323-350)、`TpaGateService`(L366-1279)、`resolveConvictionConfig`/`computeConviction`/`computeWalletHistoryQuality`/`aggregateWalletHistoryQuality`/`evaluateConvictionGate`/`DEFAULT_CONVICTION_CONFIG`/`DEFAULT_CONVICTION_LINES`/`TPA_CONVICTION_MODEL`（re-export，L1290-1298） | `gate-layer.js`(L395 lazy `buildTpaGateRow`)、`AbstractTradingEngine.js`(L2186-2202 评估；L2220-2223 快照)、`FourMemeWssTradingEngine.js`(L801-821、L1353、L1745、L1983)、`BacktestEngine.js`(L1085-1089、L1187、L2503)、`PositionAnalysisService.js`(web legacy 路径)、测试 |
+| 2 | `src/market-analysis/tpa-gate.js`（1299） | 全量（含 service 内存接口；DB adapter 契约） | `DEFAULT_LINES`(L66)、`resolveTpaLines`(L72-83)、`evaluateTpaGate`(L93-170)、`buildTpaGateRow`(L178-226)、`buildTpaFactorsSnapshot`(L235-282)、`DEFAULT_CONFIG`(L289-320)、`mergeConfig`(L323-350)、`TpaGateService`(L366-1279)、`resolveConvictionConfig`/`computeConviction`/`computeWalletHistoryQuality`/`aggregateWalletHistoryQuality`/`evaluateConvictionGate`/`DEFAULT_CONVICTION_CONFIG`/`DEFAULT_CONVICTION_LINES`/`TPA_CONVICTION_MODEL`（re-export，L1290-1298） | `src/trading-engine/core/gate-layer.js`(L395 lazy `buildTpaGateRow`)、`src/trading-engine/core/AbstractTradingEngine.js`(L2184-2197 评估；L2212-2224 留痕落库/快照)、`src/trading-engine/implementations/FourMemeWssTradingEngine.js`(L801-821、L1353、L1745、L1983)、`src/trading-engine/implementations/BacktestEngine.js`(L1085-1089、L1187、L2503)、`src/web/services/PositionAnalysisService.js`(web legacy 路径)、测试 |
 | 3 | `src/trading-engine/core/factor-sell-filter.js`（621） | 全量 | `FACTOR_SELL_FILTER_DEFAULTS`(L136-159)、`SMART_HOLD_DEFAULTS`(L164-174)、`MACHINE_HOLD_DEFAULTS`(L179-182)、`RECOVERY_HOLD_DEFAULTS`(L188-198)、`DOWNTREND_CONFIRM_SEC=15`/`DOWNTREND_CONFIRM_DEPTH_PCT=15`(L130-131)、`normalizeFactorSellFilterConfig`(L230-289)、`judgeFactorSellFilter`(L415-610) | `sell-gate-layer.js`(L107 Legacy；L166-167 常量)、`AbstractTradingEngine.js`（`_initFactorSellFilter`）、测试/对拍基线/`legacy.info` 来源 |
-| 4 | `src/trading-engine/core/sell-gate-layer.js`（737） | 全量 | `SELL_GATE_LAYER_VERSION='SG8'`(L124)、`SELL_GATE_CHAIN`(L128)、`SELL_GATES`(L133-141)、`DOWNTREND_LEG_SIGNATURE_FACTOR='fallLegSec'`(L145)、`SELL_PASS_GATE_IDS`(L147)、`SPIKE_LEG_SIGNATURE_RE`(L150)、`PROFIT_LOCK_FAMOUS_SMART_ENFORCED_BUY_TYPES`(L160)、`WEAK_ZHUANG_HEAT_MIN_ACT30_BNB=0.19`(L162)、`DOWNTREND_CONFIRM_*`(L166-167)、`MM_LOSS_BROKEN_GAP64_PCT=75`/`MM_LOSS_BROKEN_IDLE_SEC=55`(L171-172)、`SELL_GATE_EXEMPT_LABELS`(L175-185)、`SELL_GATE_OFFBY_LABELS`(L188-193)、`legConditionText`(L199-204，内部)、`resolveSellGateActivation`(L214-227)、`evaluateSellGateArms`(L250-462)、`decideSellGateLayer`(L474-567)、`triggerRuleOf`(L570-581，内部)、`rowValue`(L584-617，内部)、`rowLine`(L620-652，内部)、`summarizeSellGateLayer`(L656-665)、`buildSellGateLayerSection`(L672-684)、`judgeSellGateLayer`(L704-723)；re-export `STALL_QUIET_HOLD_DEFAULTS`/`ACTIVITY_HOLD_DEFAULTS`(L733-734) | `AbstractTradingEngine.js` L2944（`judgeSellGateLayer` 5 参）、`StrategyEngine.js`（`SELL_PASS_GATE_IDS` 经 core）、测试 |
+| 4 | `src/trading-engine/core/sell-gate-layer.js`（737） | 全量 | `SELL_GATE_LAYER_VERSION='SG8'`(L124)、`SELL_GATE_CHAIN`(L128)、`SELL_GATES`(L133-141)、`DOWNTREND_LEG_SIGNATURE_FACTOR='fallLegSec'`(L145)、`SELL_PASS_GATE_IDS`(L147)、`SPIKE_LEG_SIGNATURE_RE`(L150)、`PROFIT_LOCK_FAMOUS_SMART_ENFORCED_BUY_TYPES`(L160)、`WEAK_ZHUANG_HEAT_MIN_ACT30_BNB=0.19`(L162)、`DOWNTREND_CONFIRM_*`(L166-167)、`MM_LOSS_BROKEN_GAP64_PCT=75`/`MM_LOSS_BROKEN_IDLE_SEC=55`(L171-172)、`SELL_GATE_EXEMPT_LABELS`(L175-185)、`SELL_GATE_OFFBY_LABELS`(L188-193)、`legConditionText`(L199-204，内部)、`resolveSellGateActivation`(L214-227)、`evaluateSellGateArms`(L250-462)、`decideSellGateLayer`(L474-567)、`triggerRuleOf`(L570-581，内部)、`rowValue`(L584-617，内部)、`rowLine`(L620-652，内部)、`summarizeSellGateLayer`(L656-665)、`buildSellGateLayerSection`(L672-684)、`judgeSellGateLayer`(L704-723)；re-export `STALL_QUIET_HOLD_DEFAULTS`/`ACTIVITY_HOLD_DEFAULTS`(L733-734) | `src/trading-engine/core/AbstractTradingEngine.js` L2932-2984/2944（`_factorSellFilterEvaluate` 调 `judgeSellGateLayer` 5 参）、`StrategyEngine.js`（`SELL_PASS_GATE_IDS` 经 core）、测试 |
 | 5 | `src/market-analysis/profit-lock-exit.js`（114） | 全量 | `PROFIT_LOCK_HIGH_TIER_MIN_MCAP=15`(L38)、`PROFIT_LOCK_HIGH_TIER_EXEMPT_MAX_AGE_SEC=90`(L39)、`PROFIT_LOCK_TIER_MCAP_KEY='mcapPeakBnb'`(L41)、`PROFIT_LOCK_LEGACY_TIER_MCAP_KEY='marketCap'`(L43)、`PROFIT_LOCK_DRAWDOWN_KEY='drawdownFromHighestSinceLastBuy'`(L44)、`PROFIT_LOCK_MCAP_TIERS`(L45-51)、`buildProfitLockCondition`(L63-65)、`isProfitLockExitCondition`(L69-73)、`profitLockTierBasis`(L76-79)、`PROFIT_LOCK_SELL_LEGS`(L82-100)、`tierClause`(L54-60) | `sell-gate-layer.js`(L111、L310-325)、`stall-sell-leg.js`(L22)、部署脚本/主包、测试 |
 | 6 | `src/market-analysis/dip-bounce-exit.js`（50） | 全量 | `DIP_BOUNCE_EXIT_BUY_TYPE='late_pit_shakeout_reclaim'`(L19)、`DIP_BOUNCE_EXIT_TRAIL_DRAWDOWN_PCT=-10`(L20)、`DIP_BOUNCE_EXIT_MAX_HOLD_SEC=1800`(L21)、`DIP_BOUNCE_EXIT_CONDITION`(L23-25)、`DIP_BOUNCE_EXIT_SELL_LEG`(L27-42) | `sell-gate-layer.js`(L112、L330-332)、部署脚本/主包、测试 |
 | 7 | `src/market-analysis/premise-fail-exit.js`（50） | 全量 | `PREMISE_FAIL_EXIT_CONDITION`(L24)、`PREMISE_FAIL_EXIT_SELL_LEG`(L27-45)（依赖 `entry-premise.PREMISE_FAIL_FACTOR='entryPremiseFailed'`） | 主包卖腿末位、部署脚本、测试 |
 | 8 | `src/market-analysis/high-profit-no-backing-exit.js`（85） | 全量 | `HIGH_PROFIT_NO_BACKING_EXIT`(L34-39)、`HIGH_PROFIT_NO_BACKING_EXIT_CONDITION`(L41-44)、`HIGH_PROFIT_NO_BACKING_EXIT_SELL_LEG`(L46-67)、`isHighProfitNoBackingExitCondition`(L73-78) | 主包卖腿末位、部署脚本、测试（**故意不接入 `sell-gate-layer`**，测试 B1 源码锁） |
-| 9 | `src/market-analysis/stall-restart.js`（106） | 全量 | `SR_STALL_MIN_SEC=60`(L44)、`SR_EXIT_MIN_BNB=0.03`(L46)、`SR_EXIT_MAX_SEC=2`(L48)、`SR_EARLY_WALLETS_MIN=12`(L50)、`SR_HOLDER_DUST_BNB=0.015`(L52)、`SR_HOLDERS_MIN=6`(L54)、`SR_RETENTION_MIN=0.55`(L56)、`SR_ATH_MAX_PCT=ACT_STAGE_HOT_MIN_ATH_VS_PCT`(L58=80)、`SR_VOL_MAX_BNB=5`(L60)、`evaluateStallRestart`(L69-100) | `cheat-snapshot.js`（`stallRestart*` 九键 + `SR_HOLDER_DUST_BNB`）、`CheatCheckService.actFrontRoute`（`restart_exempt`）、`cheat-state-builder`（不消费）、测试 |
+| 9 | `src/market-analysis/stall-restart.js`（106） | 全量 | `SR_STALL_MIN_SEC=60`(L44)、`SR_EXIT_MIN_BNB=0.03`(L46)、`SR_EXIT_MAX_SEC=2`(L48)、`SR_EARLY_WALLETS_MIN=12`(L50)、`SR_HOLDER_DUST_BNB=0.015`(L52)、`SR_HOLDERS_MIN=6`(L54)、`SR_RETENTION_MIN=0.55`(L56)、`SR_ATH_MAX_PCT=ACT_STAGE_HOT_MIN_ATH_VS_PCT`(L58=80)、`SR_VOL_MAX_BNB=5`(L60)、`evaluateStallRestart`(L69-100) | `cheat-snapshot.js`（产出 **9 个 `stallRestart*` 键** + `burstLastGapSec` + `athVsLaunchPct`（共 11 个输入键）+ 用 `SR_HOLDER_DUST_BNB` 折换算样持仓者）、`CheatCheckService.actFrontRoute`（`restart_exempt`）、`cheat-state-builder`（不消费）、测试 |
 | 10 | `src/market-analysis/participant-profile.js`（134） | 全量（纯聚合）+ 服务挂点契约 | `PARTICIPANT_PROFILE_VERSION='PP1'`(L28)、`BOT_TAGS`(L30)、`SMALL_LOSER_MIN_USD=-2000`(L31)、`YOUNG_MAX_AGE_DAYS=30`(L32)、`DEFAULTS={topN:10,minBuyBnb:0.01}`(L34-37)、`selectTopBuyers`(L40-56)、`median`(L59-63，内部)、`aggregateParticipantProfile`(L72-126) | `BuyPointCheckService._participantProfile`(L709-732，灰度 `fourmemeWs.buyPointCheck.participantProfile.enabled` 缺省 false，回测 `_persist=false` 跳过)、测试 |
 | 11 | `src/market-analysis/sell-point-type-router.js`（557） | **仅运行时策略消费**（分类本体归 `point-type-routing` spec；常量已归 `fa-shared-constants.md` §7） | `resolveSellPointTypePolicyOverride`(L435-457)、`effectiveSellPointTypePolicy`(L460-466)、`effectiveSellPointTypeActive`(L483-491)、`classifySellPointType`(L503-536)、`SELL_POINT_TYPES`(L176-250) 的 policy 字段 | `sell-gate-layer.js`(L109、L714)、`AbstractTradingEngine.js`(L2924-2934)、测试 |
 | 12 | `src/market-analysis/mm-shape-monitor.js`（169） | **仅门层消费契约**（全量已在 `fa-pure-monitors.md` §5） | `MM_SHAPE_BROKEN_MIN_SEC=3`、`isMmShapeExemptBuyType`、`isMmDownsideExitLeg` | `sell-gate-layer.js`(L115、L348-350、L589) |
 | 13 | `src/market-analysis/entry-small-sell-bundle-exit.js`（76） | **仅门层消费契约**（全量已在 `fa-shared-constants.md` §8） | `isEntrySmallSellBundleExitCondition`、`ENTRY_SMALL_SELL_BUNDLE_EXIT_CONDITION` | `sell-gate-layer.js`(L113、L337) |
-| 14 | `src/trading-engine/core/stall-sell-leg.js`（仅常量） | 仅引用 `STALL_SIGNATURE_FACTOR='idleSecSinceLastSubstantialTick'`(L27) | — | `factor-sell-filter.js`(L100)、`sell-gate-layer.js`(L108) |
-| 15 | `src/trading-engine/core/entry-premise.js`（仅常量） | 仅引用 `PREMISE_FAIL_FACTOR='entryPremiseFailed'`(L29) | — | `premise-fail-exit.js`(L21) |
+| 14 | `src/trading-engine/core/stall-sell-leg.js`（仅常量） | 仅引用 `STALL_SIGNATURE_FACTOR='idleSecSinceLastSubstantialTick'`(L27)；**该常量尚未在 `richer-core` 导出面**——`stall-sell-leg` 归属待 Lead 落定（建议 `richer-core` 或 `richer-strategy` 单点提供，由 `richer-analysis` 引用，不得复制字面量） | — | `factor-sell-filter.js`(L100)、`sell-gate-layer.js`(L108) |
+| 15 | `src/trading-engine/core/entry-premise.js`（仅常量） | 仅引用 `PREMISE_FAIL_FACTOR='entryPremiseFailed'`(L29)；**尚未在 `richer-core` 导出面**；`entry-premise` 按 Lead 裁定归 `richer-strategy`（M3），由 `richer-analysis` 引用其常量 | — | `premise-fail-exit.js`(L21) |
 
 ### 1.2 矩阵 / 台账 / 测试映射
 
@@ -80,7 +80,7 @@
 | 函数 | 返回形状（成功） | 失败/异常方向 | 缺失/空值语义 |
 |---|---|---|---|
 | `resolveTpaLines(cfg)` | `{scoreThr:number, ratioThr:number}` | 非有限数 throw `[TpaGate] tpaGate.lines.<k> 非法（=<raw>，须有限数值）` | `cfg`/`lines` 假值→defaults；单键 null/undefined→默认 |
-| `evaluateTpaGate(input)` | 门段对象（§3.2.1） | 无 throw（纯计算；`input.lines` 原样传出） | `status:'assessed'` 恒；`pass === !hit` 不变式 |
+| `evaluateTpaGate(input)` | 门段对象（§3.2.1） | **可 throw**：`convictionEnabled` 时透传 `evaluateConvictionGate` 的 `convictionLines` 校验异常（`[TpaConviction] ...`，见 §3.2.1）；`input.lines` 本身不校验 | `status:'assessed'` 恒；`pass === !hit` 不变式 |
 | `buildTpaGateRow(activation, tpa)` | 门行对象（§3.2.1） | 无 | `tpa=null`/未算→`value:null,code:null,hit:false,blocked:false` |
 | `buildTpaFactorsSnapshot(tpa)` | 34 键段或 `null` | 无 | `tpa==null || status!=='assessed'` → `null` |
 | `resolveConvictionConfig(cfg)` | 规范化对象（§3.1.1） | 非法 throw `[TpaConviction] ...` | `enabled` 仅字面 `false` 关闭 |
@@ -89,14 +89,14 @@
 | `aggregateWalletHistoryQuality(items)` | `{score,top3Score,holderCount,holdersWithHistory}` | 无（非数组→空数组） | `score` 0 / `top3Score` null |
 | `evaluateConvictionGate(conviction, lines)` | `{hit,code,metric,value,thr}` | `lines` 非法 throw | `conviction` 非 available → hit false |
 | `normalizeFactorSellFilterConfig(raw)` | `{normalized}` 或 `{error}` | 形状非法返回 `{error}`（不 throw） | 缺段/enabled:false → `{normalized:null}` |
-| `judgeFactorSellFilter(cfg, factors, leg)` | `{blocked,rule,info}` | 无 | `cfg`/`famousHold` 缺失 → `{blocked:false,rule:null,info:null}` |
+| `judgeFactorSellFilter(cfg, factors, leg)` | `{blocked,rule,info}`（info 37/43 键两形状，§3.3.3） | 无 | `cfg`/`famousHold` 缺失 → `{blocked:false,rule:null,info:null}` |
 | `resolveSellGateActivation(policy)` | 6 键激活表 | 无 | 空 policy→前四门 active、两对象维度 skip |
 | `evaluateSellGateArms(cfg,factors,leg,policy)` | 判据+证据对象（§3.4.2） | 无（条件段缺席有守卫） | `cfg` 缺段→证据 false |
 | `decideSellGateLayer({cfg,factors,leg,policy})` | `{pass,rule,primary,activation,rows,summary}` | 无 | `!cfg.famousHold`→过滤门全 config_off |
-| `judgeSellGateLayer(cfg,factors,leg,activeById,policyById)` | `{blocked,rule,info,pointType,gateLayer}` | 条件求值异常→分类不命中（fail-safe） | 无 famousHold 段且非检测腿→恒放行无留痕 |
-| `evaluateStallRestart(d)` | `{hit,legs,fail}` | 无 | `d` null → legs 全 null；`d` undefined/{} → legs 键缺失（§3.6.5） |
-| `selectTopBuyers(rows, opts)` | `Array<{wallet,bnb}>` | 无 | 非数组→`[]` |
-| `aggregateParticipantProfile(top,profiles,opts)` | 观察键段（§3.6.6） | 无 | 空输入返回 selected/profiled=0 等 |
+| `judgeSellGateLayer(cfg,factors,leg,activeById,policyById)` | **恒 5 键** `{blocked,rule,info,pointType,gateLayer}` | 条件求值异常→分类不命中（fail-safe） | 无 famousHold 段且非检测腿→早退仍返回 5 键（`pointType:null, gateLayer:null` 均在；对照：引擎包装层早退才是 3 键 `{blocked,rule,info}`） |
+| `evaluateStallRestart(d)` | `{hit,legs,fail}` | 无 | `d`=null → legs 11 键全 null；`d`=0/false/''/NaN（falsy 非 null）→ legs 11 键=该 falsy 原值；`d`=undefined/{} / truthy 原语（5/'abc'）→ legs 11 键值均为 `undefined`（JSON 序列化为 `{}`，§3.6.5） |
+| `selectTopBuyers(rows, opts)` | `Array<{wallet,bnb}>` | `opts===null` → TypeError 读 `topN`；`rows` 为 truthy 不可迭代（`{}`/数字）→ TypeError `(tickRows || []) is not iterable` | `rows` falsy（null/undefined/false/0/`''`）→ `[]`；truthy 字符串按字符迭代（每字符 `trade_type` undefined → `[]`）；§3.6.6 |
+| `aggregateParticipantProfile(top,profiles,opts)` | 观察键段（§3.6.6） | `opts===null` → TypeError 读 `nowSec` | `top` falsy→空；空输入返回 selected/profiled=0 等 |
 
 ---
 
@@ -327,6 +327,8 @@ asOfMs: input.asOfMs != null ? … : null,
 lines,
 ```
 - 关键实测：`D2`（conviction 通过而 legacyHit=true）→ `hit:false, code:null, model:'conviction-v1', legacyHit:true, legacyCode:'low_score', pass:true`；`D3` gmgnExempt 即使 conviction 检出 → `hit:false, code:'gmgn_exempt'`；`enabled=false` 且传 conviction 时模型 legacy、`convictionLines:null`，但 `conviction` 原对象与 `zhuangStrength/retailWillingness/convictionScore` 仍从 `c` 透传（probe4 实测）；无 conviction 时 `model:'legacy', conviction:null, convictionLines:null`。
+- **throw 语义（QA B4）**：`convictionEnabled` 时调用 `evaluateConvictionGate(convictionInput, convictionLines)`，后者先 `_resolveLines(lines)` 做 fail-fast 校验——非法 `convictionLines` 会从 `evaluateTpaGate` **向外 throw** `[TpaConviction] conviction.lines.<k> 非法（=...，须有限数值 ...）`。实测 `evaluateTpaGate({lines:DEFAULT_LINES, conviction:{available:true}, convictionLines:{zhuangStrengthThr:'x'}, score:5, ratio:5})` → throw `[TpaConviction] conviction.lines.zhuangStrengthThr 非法（=NaN，须有限数值 ≥0 ≤100）`。仅当 `conviction` 缺失或 `convictionEnabled === false` 时不进入校验；`TpaGateService.evaluate` 外层 try/catch 会把它转成 `{status:'fail', reason, lines}`（不能反推纯函数不抛）。Value 入口 fixture 须用 `$jsThrow` 覆盖。
+- **`convictionLines` 传 `{}` 的行为（QA N12）**：`{}` 为 truthy → `evaluateTpaGate` 输出 `convictionLines:{}`（**不补默认**），但 `evaluateConvictionGate` 内部 `_resolveLines({})` 按 defaults 判定；`buildTpaGateRow` 的 `line` 用 `convLines = tpa.convictionLines || DEFAULT_CONVICTION_LINES` 得 `{}` → 阈值显示 `undefined`（实测 line：`庄强度 ≤ undefined ∨ 散户意愿 ≤ undefined ∨ 综合意愿 ≤ undefined ∨ 最大持仓留存 < undefined（庄已出货）`），value 正常。fixture 锁该行为。
 
 **`buildTpaGateRow(activation, tpa)`（L178-226）**
 - `activated = activation === 'active'`；`assessed = !!(tpa && tpa.status === 'assessed')`；`hit = !!(assessed && tpa.hit)`；`isConviction = !!(tpa && tpa.model === 'conviction-v1')`；
@@ -439,7 +441,7 @@ TPAAnalyzed: 1
 - `cutoffMs = nowMs - retainHours*3600000`；`cutoffMs <= _liveTicksBufferStartMs` → `{rows:0, wallets:0}`（不推进起点、不裁 token 索引）。
 - `tsOf(t)`：`t == null → NaN`；`typeof t.timestamp === 'number' && Number.isFinite(t.timestamp) → t.timestamp`；否则 `new Date(t.block_time).getTime()`。
 - 钱包 Map 遍历：`kept = arr.filter(t => tsOf(t) >= cutoffMs)`；`removed = arr.length - kept.length`；`removed === 0` continue（保留原数组引用）；`removedRows += removed`；kept 非空 → `set(w,kept)`，否则 `delete(w)` 且 `removedWallets++`。
-- token Map 遍历（若存在）：同款 filter；`kept.length === arr.length` continue；非空 set / 空 delete（**不计入返回的 wallets**）。
+- token Map 遍历（若存在）：同款 filter；`kept.length === arr.length` continue；非空 set / 空 delete。**token 索引的删行数与清空条目不累加 `removedRows`/`removedWallets`，即返回的 `rows`/`wallets` 只统计钱包索引**（QA B9 实测：钱包与 token 各 2 行、各裁 1 行 → `{rows:1,wallets:0}`；仅 token 有删行 → `{rows:0,wallets:0}`）。
 - `_liveTicksBufferStartMs = Math.max(_liveTicksBufferStartMs, cutoffMs)`（**单调推进**）。
 - `_liveTicksTrimmedRows += removedRows`；若 removedRows>0 或 removedWallets>0 记 info log；返回 `{rows: removedRows, wallets: removedWallets}`。
 - 测试锚：`_test_tpa_gate.cjs` B2（25h 后裁首行、起点推进、二次调用幂等 0、时钟回拨 <起点 0、缺省 null）；`_test_tpa_conviction.cjs` E1（token+钱包索引同裁）。
@@ -482,7 +484,8 @@ TPAAnalyzed: 1
    - `walletHistory = {available:true, score: agg.score, top3Score: agg.top3Score, holderCount: agg.holderCount, holdersWithHistory: agg.holdersWithHistory}`；
    - 任何 throw → `{available:false, reason:'wallet_history_error:' + String(e && e.message || e), score:null}`。
 7. `ratioInfinite = !Number.isFinite(zhuangRetailRatio)`；返回 `evaluateTpaGate({lines: this._lines, score: walletScoreSummary?.totalScore ?? null, ratio: ratioInfinite ? null : zhuangRetailRatio, ratioInfinite, zhuang: zhuangRetail, walletHoldingPct, gmgnUserPct, gmgnExempt, holdersAnalyzed: walletProfiles.length, topHoldersSummary, durationMs: Date.now()-t0, asOfMs: asOf, conviction, convictionLines: this._convictionConfig.lines, convictionEnabled: this._convictionConfig.enabled, walletHistory})`。
-- 实测（probe3 默认服务单 holder A 买 2000 asOf+60s）：`{status:'assessed', hit:true, code:'weak_zhuang', score:1.431, ratio:null, ratioInfinite:true, zhuangScore:null, retailScore:null, holdersAnalyzed:1}`（庄强度 62.5 ≤ 65）。
+   - **N13**：`computeZhuangRetailRatio` 返回 `null`（`holderCount<=0`）时 `Number.isFinite(null) === false` → `ratioInfinite = true`（不是 false），`ratio` 置 null；Infinity 同理。
+- 实测（probe3 默认服务单 holder A 买 2000 asOf+60s）：`{status:'assessed', hit:true, code:'weak_zhuang', score:1.431, ratio:null, ratioInfinite:true, zhuangScore:null, retailScore:null, holdersAnalyzed:1}`（`zhuangStrength:62.5, retailWillingness:20, convictionScore:41.3`，hit weak_zhuang）。
 - 实测（`_test_tpa_gate.cjs` D3）：`gmgnFilter:{enabled:true,exemptPct:60}`，A1 直连 400 + A2 路由 3600 → `gmgnExempt:1, code:'gmgn_exempt', gmgnUserPct:90, holdersAnalyzed:1`（top20 取集剔掉 A2）。D5：6 持仓 → `holdersAnalyzed=6`、`topHoldersSummary.length=5`。
 
 #### 3.2.4 `_computeWalletProfilesBatch(holders, asOfTime)`（L1084-1127）
@@ -510,7 +513,7 @@ TPAAnalyzed: 1
 - `largeTradeBnb = (_walletScoreParams && _walletScoreParams.largeTradeBnb != null) ? _walletScoreParams.largeTradeBnb : 1.0`。
 - 返回 `buildProfileFromTicks(ticks, tokenProfiles, {largeTradeBnb, asOfMs})`（外部依赖 B-2，§3.2.7）。
 
-**`_packProfile(built, runtime={})`（L931-969）** — 输出 34 键（`_packProfile` 自建对象，不含 `address`/`netTokens`，由调用方补）：
+**`_packProfile(built, runtime={})`（L931-969）** — 输出 **30 键**（实测 `Object.keys(_packProfile(...)).length === 30`；`_packProfile` 自建对象，不含 `address`/`netTokens`，由调用方补；`className` 不在其中 → `topHoldersSummary.className` 恒 null）：
 - `tokenCount = built.tokenCount ?? built.rawTotal ?? 0`；`isHighFreq = tokenCount >= 200`（`HIGH_FREQ_THRESHOLD=200`，来自 `scripts/shared/wallet-category.js`）。
 - 键值：
   - `rawTotal: built.rawTotal ?? tokenCount`；`tokenCount`；
@@ -554,10 +557,11 @@ TPAAnalyzed: 1
 #### 3.2.5 门层 / 引擎接线契约（TPA 段）
 
 - **激活**：`gate-layer.resolveGateActivation(policy)`（gate-layer.js L43-51）：`tpa: p.tpaCheck === 'active' ? 'active' : 'skip'`（缺键/脏值保守 skip；无实验级覆盖，单一入口=registry policy）。`GATE_CHAIN = ['fp','tpa','af','cheat','bp']`（L29）；`tpa` 是 FP 之后、AF 之前的惰性门段。
-- **引擎惰性评估**（`AbstractTradingEngine.js` L2185-2202）：仅当 `activation.tpa === 'active' && GL.fpEffectivePass({activation, prep, fp})`：
+- **引擎惰性评估**（`src/trading-engine/core/AbstractTradingEngine.js` L2184-2197）：仅当 `activation.tpa === 'active' && GL.fpEffectivePass({activation, prep, fp})`：
   - `tpaSvc` 无 → `tpa = {status:'fail', reason:'tpa_service_absent', lines:null}`；
   - 否则 `try { tpa = await tpaSvc.evaluate({tokenAddress, faState, asOfMs: anchorMs}) } catch (e) { tpa = {status:'fail', reason:String(e?.message||e), lines:null} }`。
   - `anchorMs` = 回测虚拟锚（`null` 实时 → service 内取 clock）。**FP 拒则 TPA 不计算**（`tpa=null`）。
+  - **负极约束**：TPA 使用 `TpaGateService` 自有 wallet/token tick 索引（`setWalletTicksIndex`/`initWalletTicksBuffer`/`ingestWalletTick`），**不消费** `prepareGateLayer` 取数与 collector 行环快照（源码注释与调用顺序确认）；M5 接线不得把 TPA 改读门层 pull/行环。
 - **决策**（`gate-layer.js` L225-258）：
   - `!fpPass` → `sections.tpaGate = {status:'not_reached'}`；
   - `activation.tpa === 'skip'` → `{status:'policy_pass', policy:'tpaCheck:skip'}`；
@@ -567,7 +571,7 @@ TPAAnalyzed: 1
   - 测试锚：`_test_tpa_gate.cjs` E2-E5（`primary.code='tpa_gate_low_score'`、`sections.tpaGate.hit=true`、`actFrontGate.status='not_reached'`、warn/fail-open）。
 - **门行**：`buildGateLayerRows`（gate-layer.js L394-405）：仅当 `activation.tpa === 'active'` push `buildTpaGateRow(activation.tpa, tpa)`（`tpa=null` 时也出行，未算态）。
 - **留痕落库**（`AbstractTradingEngine.js` L2212-2224）：`metaUpdate = {...dec.sections, gateLayer}`；`tpaSnap = buildTpaFactorsSnapshot(tpa)`；若非 null → `metaUpdate.tpaFactors = tpaSnap`（仅 assessed 写）；`_queueSignalMetadataWrite(signalId, metaUpdate)` 异步写。
-- **回测接线**（`BacktestEngine.js` L1081-1089 / L1187 / L1280-1335 附近）：构造 `new TpaGateService(experimentConfig.tpaGate || {}, {logger, alignClassifiedAsOf:true})`；`_isTpaGateActiveForLoad()` 扫描有效激活点位类型是否有 `policy.tpaCheck === 'active'`（无 → 跳过 `_preloadTpaTokenProfiles` 与钱包索引注入）；`_runLoadPipeline` 在 `ensureTicksBlockTime` 后调 `setWalletTicksIndex`（见 `richer-backtest/backtest-engine.md`）；preload token_profiles 用 `_preloadTpaTokenProfiles`。**保证注入前每个 tick 有 `block_time`**（T266 事故）。
+- **回测接线**（`BacktestEngine.js` L1081-1089 / L1187 / L1280-1335 附近）：构造 `new TpaGateService(experimentConfig.tpaGate || {}, {logger, alignClassifiedAsOf:true})`；`_isTpaGateActiveForLoad(pointTypes=null)`（L1172-1182）**前置要求 `this._strategyResolved && this._strategyResolved.modules && this._strategyResolved.modules.pointType` 为真**（否则返回 false），随后在 `types = pointTypes || POINT_TYPES` 上用实验级 `this._pointTypeActiveById` 判有效激活（缺省回退 `t.active !== false`），任一激活类型 `policy.tpaCheck === 'active'` 才返回 true；无 → 跳过 `_preloadTpaTokenProfiles` 与钱包索引注入；`_runLoadPipeline` 在 `ensureTicksBlockTime` 后调 `setWalletTicksIndex`（见 `richer-backtest/backtest-engine.md`）；preload token_profiles 用 `_preloadTpaTokenProfiles`。**保证注入前每个 tick 有 `block_time`**（T266 事故）。
 - **live 接线**（`FourMemeWssTradingEngine.js` L801-821、L1353、L1745、L1983）：构造 `new TpaGateService(config.tpaGate||{}, {logger})`；`initWalletTicksBuffer()`；`await preloadRecentWalletTicks(supabase)`（失败 warn 不阻断）；`prewarmTokenProfiles(supabase)`（fire-and-forget）；`collector._onTickBuffered = tickRow => this._tpaGateService.ingestWalletTick(tickRow)`；每 5min `trimWalletTicksBuffer()`；stop 时 `destroy()`。
 - **`destroy()`（L1272-1278）**：清空两缓存 + 两索引置 null + `_liveTicksBufferStartMs=null`。
 
@@ -580,13 +584,14 @@ TPAAnalyzed: 1
 
 - **`wallet-profile-builder.js` `buildProfileFromTicks(ticks, tokenProfiles: Map<token, normalizedProfile|null>, {largeTradeBnb, asOfMs})`**：
   - 输入：`ticks` 为该钱包在 `[asOf - profileLookbackDays, asOf)` 的落表 ticks（内存索引过滤后；`block_time` 必须是可解析 ISO/number，否则该行被 `new Date(t.block_time).getTime()`=NaN 污染）；`tokenProfiles` 键为 `token_address`，值为 `{category, flashCrashPeriod:{peakTime,floorTime,peakPrice,floorPrice}|null, violentCrashBlocks:number[], firstTickTime:number|null, classifiedAtMs, categoryVisibleAtMs}|null`；`largeTradeBnb` 阈值（默认 1.0）；`asOfMs` 数字，用于 `badAction24h` 的 `recentSince = asOfMs - BAD_ACTION_RECENT_MS`。
-  - 输出（`_packProfile` 实际消费的字段全集 = 该函数返回的 29 键）：`rawTotal, tokenCount, tickCount, totalBnb, aggregatedTradeCount, avgBnb, buyCount, sellCount, largeTradeCount, effectiveTradeCount, effectiveTokenCount, buckets:{total,dust,tiny,small,medium,big}, dustRatio, lowRatio, lowTinyRatio, avgHoldSeconds, medianHoldSeconds, firstSeenMs, badAction, badCount14d, badBuyCount, badSellCount, earlyLargeBuyCount, crashLargeSellCount, badBuyRatio, badSellRatio, badRatio, tier2CrashBlockSellCount, tier2Ratio`（`_test_wallet_profile_builder.cjs` 应作为权威测试锚；本 spec 不重写其内部逐分支）。
+  - 输出（`buildProfileFromTicks` 实测 **29 键**；`_packProfile` 读取其中 **28 键**——未读 `effectiveTokenCount`——并产出 **30 键**）：`rawTotal, tokenCount, tickCount, totalBnb, aggregatedTradeCount, avgBnb, buyCount, sellCount, largeTradeCount, effectiveTradeCount, effectiveTokenCount, buckets:{total,dust,tiny,small,medium,big}, dustRatio, lowRatio, lowTinyRatio, avgHoldSeconds, medianHoldSeconds, firstSeenMs, badAction, badCount14d, badBuyCount, badSellCount, earlyLargeBuyCount, crashLargeSellCount, badBuyRatio, badSellRatio, badRatio, tier2CrashBlockSellCount, tier2Ratio`（`_test_wallet_profile_builder.cjs` 基线 **103 通过 / 0 失败**，作为权威测试锚；本 spec 不重写其内部逐分支）。
   - 完整语义（金额桶阈值、坏行为分类集合、Tier2 窗口、FIFO 持仓时间、意图聚合 `AVG_AGG_GAP_MS` 等）须由 `wallet-profile-builder.js`（395 行）的权威 spec 落盘——O-2。
 - **`wallet-scorer.js`**：
   - `scoreTokenFromHolders(walletProfiles, holdingFactors:{walletHoldingPct}, walletScore:{strategy:'v1',topN,topNMode}, paramsOverride:object|null)`：
     - 对每个 `p` 调 `scoreProfile(p, {strategy: walletScore.strategy, params: {...DEFAULT_PARAMS, ...(paramsOverride||{})}})`；**写回** `p.score, p.scoreBreakdown, p.scoreApprox, p.scoreFallback`；`isCreator && source==='realtime' && tokenCount<=1 && r.score<1.5` → `p.score=1.5`、`p.scoreBreakdown = {...r.breakdown, creatorNewNeutral:true, scoreBefore:r.score}`；
     - `aggregateTokenScore`：`totalScoreAll = Σ(score*floatPct/100)`（`score==null` 跳过）；`topN` rows 按 `floatPct` 降序取前 `walletScore.topN` 后 `totalScoreTopN`；`useTop = walletScore.topNMode==='top'`；`rawScore = useTop ? topN : all`；`lowFloatGate = applyLowFloatPenalty({totalScore: Number(rawScore.toFixed(3)), ...}, {walletHoldingPct}, mergedParams)`（`walletHoldingPct != null && < params.lowFloat.walletHoldingPctThresh` → 若 `totalScore > penaltyCeiling` 则压到 `penaltyCeiling`，`penalized:true, penaltyReason:'low_float'`）；
     - 返回 `{totalScore, totalScoreAll, totalScoreTopN, penalized, penaltyReason, lowFloat:{walletHoldingPct, hit}, topN:[...], scorerVersion:'v1', strategy, topNMode, holderCount, scoredHolderCount, sampleApproxCount, fallbackCount}`；`totalScore` 是 `walletScoreSummary.totalScore` → `evaluateTpaGate.score`。
+    - `_test_wallet_scorer.cjs` 基线 **214 通过 / 0 失败**（权威测试锚，O-2 另立 spec 时纳入）。
     - 注意：`walletScore` 为 `null` 时 `walletScore.strategy` 抛 TypeError（O-3）；`paramsOverride`（= `this._walletScoreParams`）为 null 时 `...(null||{})` 安全。
   - `computeZhuangRetail(scoredHolders)`：遍历 `scoredHolders`：`h==null` skip；`fp = +(h.floatPct||0)`；`fp<=0` skip；`h.score==null` skip（`holderCount` 不计）；`bucket = classifyHolder(h)`；累加 `acc[bucket] += fp`、`scoreAcc` 的 `wSum += h.score*fp; w += fp; cnt++`；`zhuang` 桶另按 `zhuangSubtype(h)` 累加 `dust`/`big` 权重。
     - `pct(v) = sum>0 ? Number((v/sum*100).toFixed(2)) : 0`；`wavg(b) = b.w>0 ? Number((b.wSum/b.w).toFixed(3)) : null`；
@@ -634,73 +639,78 @@ MM_LOSS_BROKEN_IDLE_SEC = 55      // 同上
 6. `raw.enabled === false` → `{normalized:null}`。
 7. `fhRaw = raw.famousHold`：
    - `fhRaw == null`（省略或 null）→ 先归一 smart/recovery/machine（顺序 smart→recovery→machine；任一 error 立即返回），成功则 `{normalized:{enabled:true, famousHold:{...FACTOR_SELL_FILTER_DEFAULTS}, smartHold:sh0.normalized, recoveryHold:rh0.normalized, machineHold:mh0.normalized}}`。
-   - `typeof fhRaw !== 'object' || Array.isArray(fhRaw)` → error `` `factorSellFilter.famousHold 必须是对象（${Object.keys(FACTOR_SELL_FILTER_DEFAULTS).join('/')}），实际 ${JSON.stringify(fhRaw)}` ``。
+   - `typeof fhRaw !== 'object' || Array.isArray(fhRaw)` → error `` `factorSellFilter.famousHold 必须是对象（minProfitPct/almostLaunchPct/cheapExitBuyBnb/maxSinceBuySec/sellReleaseBnb/releaseNoBuySec），实际 ${JSON.stringify(fhRaw)}` ``。
    - `'arms' in fhRaw`（**键存在即算，即使 undefined**）→ error `'factorSellFilter.famousHold.arms 已退役（T157c 管辖门简化：所有卖出臂统一过门，管辖判定=profitPercent ≥ minProfitPct 本身，不再按腿条件文本圈定）——请删除 arms 键'`。
-   - `out = {...FACTOR_SELL_FILTER_DEFAULTS}`；遍历 `Object.entries(fhRaw)`：未知键 → `` `factorSellFilter.famousHold 未知键 "${k}"（仅支持 ${...join('/')}）` ``；值 `typeof v !== 'number' || !Number.isFinite(v) || v < 0` → `` `factorSellFilter.famousHold.${k} 非法值 ${JSON.stringify(v)}（须有限数 ≥0）` ``；合法 `out[k]=v`。
+   - `out = {...FACTOR_SELL_FILTER_DEFAULTS}`；遍历 `Object.entries(fhRaw)`：未知键 → `` `factorSellFilter.famousHold 未知键 "${k}"（仅支持 minProfitPct/almostLaunchPct/cheapExitBuyBnb/maxSinceBuySec/sellReleaseBnb/releaseNoBuySec）` ``；值 `typeof v !== 'number' || !Number.isFinite(v) || v < 0` → `` `factorSellFilter.famousHold.${k} 非法值 ${JSON.stringify(v)}（须有限数 ≥0）` ``；合法 `out[k]=v`。
 8. 归一 smart/recovery/machine 同第 7 步早退分支，返回 `{normalized:{enabled:true, famousHold:out, smartHold, recoveryHold, machineHold}}`。
 
-**`_normalizeSmartHold(raw)`（L293-322）**：`raw == null` → `{normalized:{enabled:true, ...SMART_HOLD_DEFAULTS}}`；非对象/数组 → error `` `factorSellFilter.smartHold 必须是对象（enabled/${keys}），实际 ${JSON.stringify(raw)}` ``；`out={enabled:true,...defaults}`；遍历：`enabled` 非 bool error `` `factorSellFilter.smartHold.enabled 非法值 ${JSON.stringify(v)}（须 bool）` ``；未知键 error；数值非法（`typeof!=='number'||!finite||v<0`）error `` `factorSellFilter.smartHold.${k} 非法值 ${JSON.stringify(v)}（须有限数 ≥0）` ``；`k==='unwoundReleasePct' && v > 100` → error `` `factorSellFilter.smartHold.unwoundReleasePct 非法值 ${JSON.stringify(v)}（须 0~100；0=关）` ``。
-**`_normalizeMachineHold(raw)`（L329-356）**：`raw == null` → `{normalized:{enabled:false,...MACHINE_HOLD_DEFAULTS}}`（**缺省关**）；非对象/数组 → error 同款文案含 `enabled/${keys}`；`out={enabled:true,...defaults}`（**段在场即开**，显式对象含阈值键但无 enabled → enabled=true）；遍历：`enabled` 非 bool error；未知键 error；数值仅 `typeof!=='number'||!finite` → error `` `factorSellFilter.machineHold.${k} 非法值 ${JSON.stringify(v)}（须有限数）` ``（**源码未检查 `<0`**：实测 `{minNetBuyBnb:-1}` 被接受；注释称 ≥0 但代码不拒——见 O-4，须逐字复刻不得私自修正）。
-**`_normalizeRecoveryHold(raw)`（L361-389）**：`raw == null` → 默认开 `{enabled:true,...RECOVERY_HOLD_DEFAULTS}`；非对象/数组 error；`out={enabled:true,...}`；遍历：`enabled` 非 bool error；未知键 error；数值 `typeof!=='number'||!finite` error `` `factorSellFilter.recoveryHold.${k} 非法值 ${JSON.stringify(v)}（须有限数）` ``；`k !== 'minChg5Pct' && v < 0` → error `` `factorSellFilter.recoveryHold.${k} 非法值 ${JSON.stringify(v)}（须 ≥0）` ``（`minChg5Pct` 可为负，其余必须 ≥0）。
+**`_normalizeSmartHold(raw)`（L293-322）**：`raw == null` → `{normalized:{enabled:true, ...SMART_HOLD_DEFAULTS}}`；非对象/数组 → error `` `factorSellFilter.smartHold 必须是对象（enabled/maxSinceBuySec/sellReleaseBnb/releaseNoBuySec/unwoundReleasePct），实际 ${JSON.stringify(raw)}` ``；`out={enabled:true,...defaults}`；遍历：`enabled` 非 bool error `` `factorSellFilter.smartHold.enabled 非法值 ${JSON.stringify(v)}（须 bool）` ``；未知键 error `` `factorSellFilter.smartHold 未知键 "${k}"（仅支持 enabled/maxSinceBuySec/sellReleaseBnb/releaseNoBuySec/unwoundReleasePct）` ``；数值非法（`typeof!=='number'||!finite||v<0`）error `` `factorSellFilter.smartHold.${k} 非法值 ${JSON.stringify(v)}（须有限数 ≥0）` ``；`k==='unwoundReleasePct' && v > 100` → error `` `factorSellFilter.smartHold.unwoundReleasePct 非法值 ${JSON.stringify(v)}（须 0~100；0=关）` ``。
+**`_normalizeMachineHold(raw)`（L329-356）**：`raw == null` → `{normalized:{enabled:false,...MACHINE_HOLD_DEFAULTS}}`（**缺省关**）；非对象/数组 → error `` `factorSellFilter.machineHold 必须是对象（enabled/minNetBuyBnb/maxChg30Pct），实际 ${JSON.stringify(raw)}` ``；`out={enabled:true,...defaults}`（**段在场即开**，显式对象含阈值键但无 enabled → enabled=true）；遍历：`enabled` 非 bool error；未知键 error `` `factorSellFilter.machineHold 未知键 "${k}"（仅支持 enabled/minNetBuyBnb/maxChg30Pct）` ``；数值仅 `typeof!=='number'||!finite` → error `` `factorSellFilter.machineHold.${k} 非法值 ${JSON.stringify(v)}（须有限数）` ``（**源码未检查 `<0`**：实测 `{minNetBuyBnb:-1}` 被接受；注释称 ≥0 但代码不拒——见 O-4，须逐字复刻不得私自修正）。
+**`_normalizeRecoveryHold(raw)`（L361-389）**：`raw == null` → 默认开 `{enabled:true,...RECOVERY_HOLD_DEFAULTS}`；非对象/数组 error `` `factorSellFilter.recoveryHold 必须是对象（enabled/minPeakProfitPct/maxLaunchPct/minChg5Pct），实际 ${JSON.stringify(raw)}` ``；`out={enabled:true,...}`；遍历：`enabled` 非 bool error；未知键 error `` `factorSellFilter.recoveryHold 未知键 "${k}"（仅支持 enabled/minPeakProfitPct/maxLaunchPct/minChg5Pct）` ``；数值 `typeof!=='number'||!finite` error `` `factorSellFilter.recoveryHold.${k} 非法值 ${JSON.stringify(v)}（须有限数）` ``；`k !== 'minChg5Pct' && v < 0` → error `` `factorSellFilter.recoveryHold.${k} 非法值 ${JSON.stringify(v)}（须 ≥0）` ``（`minChg5Pct` 可为负，其余必须 ≥0）。
 
 #### 3.3.3 `judgeFactorSellFilter(config, factors, leg)`（L415-610）
 
 辅助：`_freshWithin(value,maxSec) = value != null && typeof value === 'number' && Number.isFinite(value) && value <= maxSec`；`_released(recentSell, releaseBnb) = typeof recentSell === 'number' && Number.isFinite(recentSell) && recentSell >= releaseBnb`；`legConditionText(leg)` 同 §2.1。
 
 1. `fh = config && config.famousHold`；`sh = config && config.smartHold`；`rh = config && config.recoveryHold`；`mh = config && config.machineHold`。**`if (!fh) return {blocked:false, rule:null, info:null}`**（注意只缺 famousHold 就早退：即使传入 smartHold 段也忽略）。
-2. 因子取值（`factors ? factors.K : undefined`）与 `info` 构造。`info` 键序固定（实测 44 键）：
+2. 因子取值（`factors ? factors.K : undefined`）与 `info` 构造。**`info` 是 37 键 / 43 键两形状（不是固定 44 键）**：
+   - **基础 37 键**（L432-467 初始 27 键 + L484-486 三键 + L487 `mmLossBrokenExempt` + L510-513 四键 + L524-525 两键 = 37，始终在场）：
 ```text
-profitPercent: pp ?? null
-sinceLastFamousBigBuySec: sinceLast ?? null
-recentFamousSellBnb: recentSell ?? null
-minProfitPct: fh.minProfitPct
-almostLaunchPct: fh.almostLaunchPct
-cheapExitBuyBnb: fh.cheapExitBuyBnb
-sinceEntryFamousNearLaunchBuyBnb: nearBuy ?? null
-maxSinceBuySec: fh.maxSinceBuySec
-sellReleaseBnb: fh.sellReleaseBnb
-sinceLastSmartBigBuySec: smartSinceLast ?? null
-recentSmartSellBnb: smartRecentSell ?? null
-smartHoldEnabled: !!(sh && sh.enabled)
-smartMaxSinceBuySec: sh ? sh.maxSinceBuySec : null
-smartSellReleaseBnb: sh ? sh.sellReleaseBnb : null
-stallArmJurisdiction: !!(condText && condText.includes('idleSecSinceLastSubstantialTick'))
-recoveryHoldEnabled: !!(rh && rh.enabled)
-peakProfitPct: peakPct ?? null
-currentVsLaunchPct: curVsLaunch ?? null
-chg5Pct: chg5 ?? null
-recoveryMinPeakProfitPct: rh ? rh.minPeakProfitPct : null
-recoveryMaxLaunchPct: rh ? rh.maxLaunchPct : null
-recoveryMinChg5Pct: rh ? rh.minChg5Pct : null
-machineHoldEnabled: !!(mh && mh.enabled)
-machineNetBuy180: machNet ?? null
-chg30Pct: chg30 ?? null
-machineMinNetBuyBnb: mh ? mh.minNetBuyBnb : null
-machineMaxChg30Pct: mh ? mh.maxChg30Pct : null
-boughtByPointType: boughtPType ?? null
-blockGapLe1Pct64: gap64 ?? null
-idleSecSinceLastSubstantialTick: idleSub ?? null
-mmLossBrokenExempt: false（随后按判据置 true/false）
-fallLegSec: factors ? (factors.fallLegSec ?? null) : null
-fallLegDepthPct: factors ? (factors.fallLegDepthPct ?? null) : null
-fallLegSecAfterEntry: fallSec ?? null
-fallLegDepthPctAfterEntry: fallDepth ?? null
-downtrendJurisdiction: bool（随后写入）
-downtrendConfirmedExempt: bool（随后写入）
-famousCopyWalletCircPct: famousCirc ?? null
-sinceLastFamousAnyBuySec: sinceAnyBuy ?? null
-releaseNoBuySec: fh.releaseNoBuySec
-smartCopyWalletCircPct: smartCirc ?? null
-sinceLastSmartAnyBuySec: smartAnyBuy ?? null
-smartReleaseNoBuySec: sh ? sh.releaseNoBuySec : null
+01 profitPercent: pp ?? null
+02 sinceLastFamousBigBuySec: sinceLast ?? null
+03 recentFamousSellBnb: recentSell ?? null
+04 minProfitPct: fh.minProfitPct
+05 almostLaunchPct: fh.almostLaunchPct
+06 cheapExitBuyBnb: fh.cheapExitBuyBnb
+07 sinceEntryFamousNearLaunchBuyBnb: nearBuy ?? null
+08 maxSinceBuySec: fh.maxSinceBuySec
+09 sellReleaseBnb: fh.sellReleaseBnb
+10 sinceLastSmartBigBuySec: smartSinceLast ?? null
+11 recentSmartSellBnb: smartRecentSell ?? null
+12 smartHoldEnabled: !!(sh && sh.enabled)
+13 smartMaxSinceBuySec: sh ? sh.maxSinceBuySec : null
+14 smartSellReleaseBnb: sh ? sh.sellReleaseBnb : null
+15 stallArmJurisdiction: !!(condText && condText.includes('idleSecSinceLastSubstantialTick'))
+16 recoveryHoldEnabled: !!(rh && rh.enabled)
+17 peakProfitPct: peakPct ?? null
+18 currentVsLaunchPct: curVsLaunch ?? null
+19 chg5Pct: chg5 ?? null
+20 recoveryMinPeakProfitPct: rh ? rh.minPeakProfitPct : null
+21 recoveryMaxLaunchPct: rh ? rh.maxLaunchPct : null
+22 recoveryMinChg5Pct: rh ? rh.minChg5Pct : null
+23 machineHoldEnabled: !!(mh && mh.enabled)
+24 machineNetBuy180: machNet ?? null
+25 chg30Pct: chg30 ?? null
+26 machineMinNetBuyBnb: mh ? mh.minNetBuyBnb : null
+27 machineMaxChg30Pct: mh ? mh.maxChg30Pct : null
+28 boughtByPointType: boughtPType ?? null
+29 blockGapLe1Pct64: gap64 ?? null
+30 idleSecSinceLastSubstantialTick: idleSub ?? null
+31 mmLossBrokenExempt: false（随后按判据置 true/false）
+32 fallLegSec: factors ? (factors.fallLegSec ?? null) : null
+33 fallLegDepthPct: factors ? (factors.fallLegDepthPct ?? null) : null
+34 fallLegSecAfterEntry: fallSec ?? null
+35 fallLegDepthPctAfterEntry: fallDepth ?? null
+36 downtrendJurisdiction: bool（随后写入，L524）
+37 downtrendConfirmedExempt: bool（随后写入，L525）
 ```
+   - **仅在管辖内追加 6 键**（L564-566 写 famous 两键+releaseNoBuySec；L582-584 写 smart 两键+smartReleaseNoBuySec；顺序见下）→ **共 43 键**（下文步骤 6 的 `ppGoverned || curVsGoverned` 为真、未在 L540-548 提前 return 时才追加）：
+```text
+38 famousCopyWalletCircPct: famousCirc ?? null        (L564)
+39 sinceLastFamousAnyBuySec: sinceAnyBuy ?? null     (L565)
+40 releaseNoBuySec: fh.releaseNoBuySec               (L566)
+41 smartCopyWalletCircPct: smartCirc ?? null        (L582)
+42 sinceLastSmartAnyBuySec: smartAnyBuy ?? null     (L583)
+43 smartReleaseNoBuySec: sh ? sh.releaseNoBuySec : null (L584)
+```
+   - **非管辖（`!ppGoverned && !curVsGoverned`）→ 37 键**（缺以上 6 键；包括非管辖但 `recovery_hold` 命中时，仍只 37 键）；**Rust 输出必须保留「6 键缺失」而非补 null**。实测：`judgeFactorSellFilter(normalize({enabled:true}).normalized, {profitPercent:20, currentVsLaunchPct:9}, null)` → `Object.keys(info).length === 37`；`{...currentVsLaunchPct:10}` → `43`；`{profitPercent:20,currentVsLaunchPct:9,peakProfitPct:97,chg5Pct:6.2}` → `blocked:true, rule:'recovery_hold', info 37 键`；`judgeSellGateLayer(CFG, {marketCap:10, profitPercent:20, currentVsLaunchPct:5, sinceLastFamousBigBuySec:5, recentFamousSellBnb:0}, null)` → `blocked:true, rule:'famous_hold', pointType:'mid_cap', info 37 键`。
 3. `mmLossBrokenExempt`：`isMarketMakerBuyType(boughtPType) && typeof pp === 'number' && Number.isFinite(pp) && pp < 0 && ((typeof gap64 === 'number' && Number.isFinite(gap64) && gap64 < 75) || (typeof idleSub === 'number' && Number.isFinite(idleSub) && idleSub >= 55))`；`info.mmLossBrokenExempt = mmLossBrokenExempt`（true 时写 true，否则保持 false）。
 4. `downtrendLegSignature = !!(condText && condText.includes('fallLegSec'))`；`downtrendConfirmedExempt = finite(pp) && pp <= 0 && finite(fallSec) && fallSec >= 15 && finite(fallDepth) && fallDepth >= 15`（**只用 `fallLegSecAfterEntry`/`fallLegDepthPctAfterEntry`，不支持 flex 键**）；`info.downtrendJurisdiction = downtrendLegSignature || downtrendConfirmedExempt`；`info.downtrendConfirmedExempt = ...`。
 5. `recoveryHit = false`；`if (rh && rh.enabled && !info.stallArmJurisdiction)`：`finite(peakPct) && peakPct >= rh.minPeakProfitPct && finite(curVsLaunch) && curVsLaunch <= rh.maxLaunchPct && finite(chg5) && chg5 > rh.minChg5Pct`。
 6. 管辖：
    - `ppGoverned = typeof pp === 'number' && Number.isFinite(pp) && pp >= fh.minProfitPct`；
    - `curVsGoverned = typeof curVsLaunch === 'number' && Number.isFinite(curVsLaunch) && curVsLaunch >= fh.almostLaunchPct`；
-   - `if (!ppGoverned && !curVsGoverned)` → `recoveryHit ? {blocked:true, rule:'recovery_hold', info} : {blocked:false, rule:null, info}`（**独立管辖**；不管辖也带完整 info 留痕，T257o 锁）。
+   - `if (!ppGoverned && !curVsGoverned)` → `recoveryHit ? {blocked:true, rule:'recovery_hold', info} : {blocked:false, rule:null, info}`（**独立管辖**；不管辖也带 37 键 info 留痕——不含后 6 键，T257o 锁）。
 7. `famousCheapExit = fh.cheapExitBuyBnb > 0 && finite(nearBuy) && nearBuy >= fh.cheapExitBuyBnb && finite(recentSell) && recentSell > 0`。
 8. `famousStateHit = fh.releaseNoBuySec > 0 && finite(famousCirc) && famousCirc > 0 && _freshWithin(sinceAnyBuy, fh.releaseNoBuySec)`。
 9. `famousHit = !mmLossBrokenExempt && !downtrendJurisdiction && !famousCheapExit && (!_released(recentSell, fh.sellReleaseBnb) || famousStateHit) && (_freshWithin(sinceLast, fh.maxSinceBuySec) || famousStateHit)`。
@@ -735,8 +745,8 @@ SELL_GATES = Object.freeze({
   activity_hold:    Object.freeze({ label:'活跃度尚在不小亏离场', policyKey:'activityHold' }),
 })
 DOWNTREND_LEG_SIGNATURE_FACTOR = 'fallLegSec'
-SELL_PASS_GATE_IDS = Object.freeze(['weak_zhuang'])  // 已下沉 core sell_gate_ids.rs；M3 必须引用 core 不复制
-SPIKE_LEG_SIGNATURE_RE = /\bchg5Pct\s*>=/             // 冲高落袋腿签名（不含 chg5Pct <）
+SELL_PASS_GATE_IDS = Object.freeze(['weak_zhuang'])  // 已下沉 richer-core：rust/crates/richer-core/src/fa_shared_constants.rs L273（validate_sell_pass_gate L277）；M3 必须引用 core 不复制
+SPIKE_LEG_SIGNATURE_RE = /\bchg5Pct\s*>=/             // 冲高落袋腿签名（不含 chg5Pct <）；JS 正则语义见下 B7
 PROFIT_LOCK_FAMOUS_SMART_ENFORCED_BUY_TYPES = Object.freeze(['market_maker_late_pit'])
 WEAK_ZHUANG_HEAT_MIN_ACT30_BNB = 0.19
 DOWNTREND_CONFIRM_SEC = Legacy.DOWNTREND_CONFIRM_SEC           // 15
@@ -744,6 +754,7 @@ DOWNTREND_CONFIRM_DEPTH_PCT = Legacy.DOWNTREND_CONFIRM_DEPTH_PCT // 15
 MM_LOSS_BROKEN_GAP64_PCT = 75
 MM_LOSS_BROKEN_IDLE_SEC = 55
 ```
+- **`SPIKE_LEG_SIGNATURE_RE` 的 JS 正则语义（QA B7；强制约束同 `fa-pure-monitors.md` §5.4）**：JS 无 `u` 标志时 `\b` 是 **ASCII word boundary**（word 字符仅 `[A-Za-z0-9_]`），`\s` 是 **JS 空白集**（`\t\n\v\f\r`、U+0020、U+00A0、U+1680、U+2000–U+200A、U+2028、U+2029、U+202F、U+205F、U+3000、U+FEFF；**不含 U+0085**）。**禁止**直接用 Rust `regex` 默认 Unicode `\b`/`\s`；必须二选一：(1) 手写 JS 等价 matcher：在文本任意位置找 `chg5Pct`，其前须 ASCII 串边界（`pos==0 || !is_ascii_word(prev_char)`），其后跳过 `js_ws*` 再匹配字面 `>=`；(2) `regex` crate 显式构造上述精确 class（禁默认 Unicode）。实测反例：`'chg5Pct >= 30'`→true；`'xchg5Pct >= 30'`→false；`'é chg5Pct >= 1'`→true（`é` 非 ASCII word，边界成立）；`'chg5Pct\u00a0>= 1'`→true（NBSP 属 JS `\s`）；`'chg5Pct\t>= 1'`→true；`'chg5Pct\u0085>= 1'`→false（U+0085 非 JS `\s`）；`'chg5Pct < 30'`→false。fixture `spike_leg_signature` 覆盖上述表 + 与 JS `RegExp.prototype.test` 随机文本差分 fuzz。
 - `SELL_GATE_EXEMPT_LABELS`（L175-185）：`mm_loss_broken:'做市亏损形态失去（T246）'`、`downtrend_confirmed:'下跌趋势确认且亏损（T257b）'`、`famous_cheap_exit:'famous 低价建仓止盈（T219）'`、`spike_trim:'冲高落袋 1 卡腿（T269）'`、`smart_unwound:'聪明钱大持仓已基本卖出（T318）'`、`profit_lock:'高点回撤锁利腿（T360）'`、`dip_bounce_exit:'波段坑位反弹回撤止盈离场腿（T387）'`、`mm_shape_broken:'做市币形态连续破位（T390）'`、`small_sell_bundle_exit:'买入后小额捆绑砸盘确认离场腿（T443）'`。
 - `SELL_GATE_OFFBY_LABELS`（L188-193）：`policy_skip:'本类型未激活该门'`、`config_off:'实验级配置关闭'`、`not_detection_signal:'本信号非检测信号（通过门不参与）'`、`bound_to_other_pass_gate:'本信号绑定了其它通过门'`。
 - `legConditionText`（L199-204）与 `factor-sell-filter.legConditionText` 逐字同构（双形状：字符串 `condition` 优先于 `conditionText`）。
@@ -753,6 +764,7 @@ MM_LOSS_BROKEN_IDLE_SEC = 55
 - `p = policy || {}`；`state(k) = p[k] === 'skip' ? 'skip' : 'active'`；
 - 返回恰好 6 键（插入序）：`{famousHold: state('famousHold'), smartHold: state('smartHold'), machineHold: state('machineHold'), recoveryHold: state('recoveryHold'), stallQuietHold: (p.stallQuietHold && p.stallQuietHold !== 'skip' ? 'active' : 'skip'), activityHold: (p.activityHold && p.activityHold !== 'skip' ? 'active' : 'skip')}`。
 - 语义：前四门**未列=激活**（'skip' 才关；null/undefined/其他值均 active）；两对象维度**truthy 且非 'skip' 才激活**（缺席/null/undefined/''/false 均 skip；注意字符串 `'active'` 虽被 `validatePolicyDims` 拒绝，但直接调用 `resolveSellGateActivation({stallQuietHold:'active'})` 会得到 `'active'`——实测 probe2 `actNull`）。
+- **N11 Value 层脏值**：`evaluateSellGateArms` 对对象维度若直接传入非法字符串（如 `policy.stallQuietHold='active'`），走对象展开 `{...STALL_QUIET_HOLD_DEFAULTS, ...'active'}` → 得到 defaults 全部键 + 字符索引键 `{0:'a',1:'c',2:'t',3:'i',4:'v',5:'e'}`（实测 `sqParams` 同形），`mode` 仍为默认 `'filter'`、`params` 返回该对象；`activityHold:'active'` 同理 `{0..5, minActBnb30s:0.49,maxLossPct:10}`。生产路径经 `validatePolicyDims` 后只可能是 `'skip'|对象`；Value 入口若测试脏值须逐字复刻上述展开（或明确限定 fixture 仅覆盖校验后 policy）。
 - 实测（A4-A7b）：空 policy → 前四 active、stall/activity skip；`{famousHold:'skip', recoveryHold:'skip'}` → 仅这两 skip；`{stallQuietHold:'skip'}` → stall skip 其余（除 activity 缺省）active；`{activityHold:{...}}` → activity active、stall 仍 skip。
 
 #### 3.4.3 门判据恒算 `evaluateSellGateArms(cfg, factors, leg, policy = null)`（L250-462）
@@ -767,7 +779,7 @@ MM_LOSS_BROKEN_IDLE_SEC = 55
 - `downtrendLeg = !!(condText && condText.includes('fallLegSec'))`（命中 `fallLegSec`、`fallLegSecAfterEntry`、`fallLegSecFlex...`）。
 - `useFlexFall = !!(condText && condText.includes('fallLegSecFlex'))`；`fallSec = useFlexFall ? f.fallLegSecFlexAfterEntry : f.fallLegSecAfterEntry`；`fallDepth = useFlexFall ? f.fallLegDepthPctFlexAfterEntry : f.fallLegDepthPctAfterEntry`。
 - `detectionLeg = !!(leg && leg.sellKind === 'detection')`；`passGate = (leg && leg.passGate) || null`。
-- `spikeLeg = !!(condText && SPIKE_LEG_SIGNATURE_RE.test(condText))`；`spikeTrimExempt = spikeLeg && !!policy && policy.spikeExempt === 'active'`。
+- `spikeLeg = !!(condText && SPIKE_LEG_SIGNATURE_RE.test(condText))`（JS 等价 ASCII `\b` / JS `\s` matcher，见 §3.4.1 B7）；`spikeTrimExempt = spikeLeg && !!policy && policy.spikeExempt === 'active'`。
 - `profitLockLeg = !!(condText && isProfitLockExitCondition(condText))`；`profitLockTierMcap = profitLockLeg ? (profitLockTierBasis(condText)==='mcapPeakBnb' ? f.mcapPeakBnb : f.marketCap) : null`（`profitLockTierBasis` 见 §3.6.1）；`profitLockLowTierExempt = profitLockLeg && isNum(profitLockTierMcap) && profitLockTierMcap < 15`；`profitLockAgeWithin = isNum(f.tokenAgeSec) && f.tokenAgeSec <= 90`；`profitLockHighTierExempt = profitLockLeg && isNum(profitLockTierMcap) && profitLockTierMcap >= 15 && profitLockAgeWithin`；`profitLockExempt = low || high`；`profitLockFsExempt = low || (high && !PROFIT_LOCK_FAMOUS_SMART_ENFORCED_BUY_TYPES.includes(boughtPType))`。
 - `dipBounceExitLeg = !!(condText && condText.includes("boughtByPointType == 'late_pit_shakeout_reclaim' AND") && condText.includes('drawdownFromHighestSinceLastBuy'))`（**精确子串含 `AND` 前空格**）。
 - `entrySmallSellBundleExitLeg = !!(condText && isEntrySmallSellBundleExitCondition(condText))`（含 `secSinceEntrySmallSellBundle`）。
@@ -909,7 +921,7 @@ ev:{ pp, curVs, peakPct, chg5, chg30, sinceLast, recentSell, famousCirc, sinceAn
 **`judgeSellGateLayer(cfg, factors, leg, activeById = null, policyById = null)`（L704-723）**
 1. `legacy = Legacy.judgeFactorSellFilter(cfg, factors, leg)`（**总是先算**，用于 `info`）。
 2. `fh = cfg && cfg.famousHold`；`hasDetectionLeg = !!(leg && leg.sellKind === 'detection')`。
-3. 若 `!fh && !hasDetectionLeg` → `{blocked:false, rule:null, info: legacy.info, pointType:null, gateLayer:null}`（`legacy.info` 此分支恒 null；返回形状与旧包装层逐键相同，**无 `gateLayer`/`pointType` 键**）。
+3. 若 `!fh && !hasDetectionLeg` → `{blocked:false, rule:null, info: legacy.info, pointType:null, gateLayer:null}` —— **`judgeSellGateLayer` 恒返回 5 键，早退时 `pointType:null` 与 `gateLayer:null` 均显式在场**（`legacy.info` 此分支恒 null；实测 `Object.keys(judgeSellGateLayer(null,{},null)) === ['blocked','rule','info','pointType','gateLayer']`）。**区分**：引擎包装层 `_factorSellFilterEvaluate` 的无配置非检测腿早退才返回 3 键 `{blocked:false, rule:null, info:null}`（无 `pointType`/`gateLayer` 键，见 §3.4.5；`_test_weak_zhuang_system` E3 锁 3 键）。
 4. `pointType = fh ? classifySellPointType(factors || {}, {activeById, policyById}) : null`（仅检测腿且无 cfg 时不分类；`classifySellPointType` 可能返回 null——手构停用 normal 激活表 → `dec` 用 policy null）。
 5. `dec = decideSellGateLayer({cfg, factors, leg, policy: pointType ? pointType.policy : null})`。
 6. 返回 `{blocked: !dec.pass, rule: dec.rule, info: legacy.info, pointType, gateLayer: buildSellGateLayerSection(dec, pointType)}`。
@@ -932,18 +944,46 @@ ev:{ pp, curVs, peakPct, chg5, chg30, sinceLast, recentSell, famousCirc, sinceAn
 
 #### 3.4.5 包装层与引擎执行契约（M5，但纯函数边界在此锁定）
 
-- `AbstractTradingEngine._factorSellFilterEvaluate(token, strategy, factors, nowTs)`（L2932-2989）：
-  - `_detectionLeg = !!(strategy && strategy.sellKind === 'detection')`；`if (!this._factorSellFilterCfg && !_detectionLeg) return {blocked:false, rule:null, info:null}`（**只有非检测腿才早退**；检测腿即使无配置也过通过门）。
+- `src/trading-engine/core/AbstractTradingEngine.js` `_factorSellFilterEvaluate(token, strategy, factors, nowTs)`（L2932-2984）：
+  - `_detectionLeg = !!(strategy && strategy.sellKind === 'detection')`；`if (!this._factorSellFilterCfg && !_detectionLeg) return {blocked:false, rule:null, info:null}`（**只有非检测腿才早退，且这是唯一 3 键形状**；检测腿即使无配置也过通过门 → `judgeSellGateLayer` 5 键形状）。
   - `res = judgeSellGateLayer(this._factorSellFilterCfg, factors, strategy, this._sellPointTypeActiveById, this._sellPointTypePolicyById)`。
   - `!res.blocked` → 若 `_factorSellFilterLogSeen` 有键则 delete `${token?.token}|${strategy?.id}`；返回 res（**放行路径零日志零落行**）。
   - `blocked`：key = `${token?.token}|${strategy?.id}`；若 `_factorSellFilterLogSeen.get(key) === res.rule` → 直接返回 res（日志+落行同 key 去重）；否则 set 并打 info 日志（weak_zhuang 通过门专用日志文案，其它过滤门文案含 `res.info` 判据）；fire-and-forget 调 `_persistFactorSellFilterSignal(token, strategy, factors, res, nowTs)`（构造失败/落库失败 warn 不阻塞评估）。
   - 返回值带 `pointType`/`gateLayer`（若 `res` 有）；放行时亦带（H2/H5b）；配置关/硬出口未传时无这两键（H4/H6b/H7b 零污染）。
-- `_persistFactorSellFilterSignal`（L2993-3034）：构造 `TradeSignal`：`signalType:'SELL', action:'sell', confidence:0, reason:'🛡 因子卖出过滤拦截（<rule>）', executed:false, createdAt: new Date(Number.isFinite(nowTs) ? nowTs : Date.now())`；metadata：`execution_status:'blocked', execution_reason: reason, factorSellFilter: res.info, strategyId: strategy?.id||null, strategyName: strategy?.name||null, price: factors?.currentPrice ?? null, currentPrice: factors?.currentPrice ?? null, profitPercent: factors?.profitPercent ?? null`，`stallCtx = isStallSellLeg(strategy) ? stallTriggerContext(factors, strategy) : null` 若在则加 `stallClose: stallCtx`，`res.pointType` 在则加 `sellPointType`，`res.gateLayer` 在则加 `sellGateLayer`（手构 res 无这两键不落新键）。
+- `_persistFactorSellFilterSignal(token, strategy, factors, res, nowTs)`（L2993-3026）：局部 `const reason = '因子卖出过滤拦截（' + res.rule + '）'`（**无 `🛡 `**）；构造 `TradeSignal`（全部构造字段与顺序）：
+```js
+{
+  experimentId: this._experimentId,
+  tokenAddress: token?.token,
+  tokenSymbol: token?.symbol || null,
+  chain: 'bsc',
+  signalType: 'SELL',
+  action: 'sell',
+  confidence: 0,
+  reason: `🛡 ${reason}`,          // signal.reason 带 🛡 前缀
+  metadata: {
+    execution_status: 'blocked',
+    execution_reason: reason,      // metadata.execution_reason 不带 🛡（QA B6）
+    factorSellFilter: res.info,
+    strategyId: strategy?.id || null,
+    strategyName: strategy?.name || null,
+    price: factors?.currentPrice ?? null,
+    currentPrice: factors?.currentPrice ?? null,
+    profitPercent: factors?.profitPercent ?? null,
+    ...(stallCtx ? { stallClose: stallCtx } : {}),
+    ...(res.pointType ? { sellPointType: res.pointType } : {}),
+    ...(res.gateLayer ? { sellGateLayer: res.gateLayer } : {}),
+  },
+  executed: false,
+  createdAt: new Date(Number.isFinite(nowTs) ? nowTs : Date.now()),
+}
+```
+  - `stallCtx = isStallSellLeg(strategy) ? stallTriggerContext(factors, strategy) : null`；`res.pointType`/`res.gateLayer` 在则落（手构 res 无这两键不落新键）；metadata 无 `reason` 键。
 - **被拦视同腿未触发/冷却语义**（两引擎 `_evaluateSellPath` / `_evaluateSellPathAt` / `_reconfirmAndSell`，H/J/K/L 行为段锁定）：
   - `res.blocked` → 返回 `{success:false, reason:'因子卖出过滤拦截（<rule>）'}`；清 `_sellConfirmDebouncer` pending（`clear`）；不进 `_emitSellSignal`；**起腿冷却** `_startSellLegCooldown` → `_tokenPool.touchStrategyCooldown(token, chain, strategy.id, nowTs)`（只写钟不计数；回测用虚拟 `nowTs`）；落 blocked 行一次（连续拦截同 key 去重）；下次 tick 冷却期满重试该腿；高优先级被拦腿冷却中不再阻挡低优先级腿（`StrategyEngine.evaluate` 跳过冷却腿）。
   - `res.blocked === false` → 正常走确认窗去抖 / bypass 立即 `_emitSellSignal`；放行不写日志、不落拦截行、不叠冷却。
   - `_sellDebounceTypeKey(factors, fsf, strategy)`（L2924-2934）：`!strategy || !strategy.sellDebounceByType` → null；否则优先 `fsf.pointType.type`（门层分类产物，同一份因子表）；无产物则现调 `classifySellPointType(factors||{}, {activeById: this._sellPointTypeActiveById})` 取 `pt.type` 或 null。
-  - `_initFactorSellFilter(cfg)`（L2849-2860 附近）：`r = normalizeFactorSellFilterConfig(cfg)`；`r.error` → throw；`this._factorSellFilterCfg = r.normalized`；启用时跑 `assertSellPointTypesValid(new FourMemeFactorAggregator({}).getFactorKeys())` 与启动日志类型 policy 行。
+  - `_initFactorSellFilter(rawCfg)`（L2848-2889；QA N4 + 本地探针复核）：`this._factorSellFilterCfg = null; if (rawCfg == null) return;`（**只有 null/undefined 早退**）；`r = normalizeFactorSellFilterConfig(rawCfg)`；`r.error` → throw `` `factorSellFilter 配置非法：${r.error}，拒绝启动` ``；`this._factorSellFilterCfg = r.normalized`；**随后无论 `r.normalized` 是否 null 都执行** `assertSellPointTypesValid(new FourMemeFactorAggregator({}).getFactorKeys())`；再 `const sh = r.normalized.smartHold;` —— **`{enabled:false}`（normalized=null）实测抛 `TypeError: Cannot read properties of null (reading 'smartHold')`**（在 logger.info 之前；`_test_factor_sell_filter` H 段未覆盖该输入；见 O-13，初版 Rust 逐位复刻，勿自行改成「静默关闭」）。仅 `rawCfg==null` 时返回且 cfg=null。
   - 实验级覆盖：`_resolveStrategyPack` 调 `resolveSellPointTypeOverride(cfg.sellPointTypes)` / `resolveSellPointTypePolicyOverride(cfg.sellPointTypes && cfg.sellPointTypes.policy)`；存 `_sellPointTypeActiveById` / `_sellPointTypePolicyById`；审计 `strategyResolved.sellPointTypes = {version, source: override?'experiment':'registry', active, inactive, policyOverride}`；`clone --sell-point-types/--sell-policy` 契约见 `strategy-engine-legs.md` §4.4.4/§4.4.5。
 
 ---
@@ -983,7 +1023,7 @@ ev:{ pp, curVs, peakPct, chg5, chg30, sinceLast, recentSell, famousCirc, sinceAn
 - `stall_quiet_hold`：policy 维度为 truthy 对象（非 'skip'）；缺省全类型 skip。
 - `activity_hold`：policy 维度为 truthy 对象（非 'skip'）；缺省全类型 skip。
 - `weak_zhuang`：不看 policy、不看 config；`activation = leg.sellKind==='detection' && leg.passGate==='weak_zhuang'`（否则 offBy `not_detection_signal` / `bound_to_other_pass_gate`）；`blocked = activation && !hit`。
-- 无 cfg 段（`!cfg || !cfg.famousHold`）且非检测腿：`judgeSellGateLayer` 早退（无留痕）；若是检测腿：进核，过滤门全部 `config_off`，通过门照常。
+- 无 cfg 段（`!cfg || !cfg.famousHold`）且非检测腿：`judgeSellGateLayer` 早退，**仍返回 5 键** `{blocked:false, rule:null, info:null, pointType:null, gateLayer:null}`（无门层数据，但两键在场）；若是检测腿：进核，过滤门全部 `config_off`，通过门照常。
 
 #### 3.5.3 豁免/特例矩阵（哪个腿豁免哪些门）
 
@@ -1008,15 +1048,32 @@ ev:{ pp, curVs, peakPct, chg5, chg30, sinceLast, recentSell, famousCirc, sinceAn
 
 ### 3.6 卖侧分析辅助模块
 
+> **通用约定（QA N8）**：本节各卖腿常量对象（`DIP_BOUNCE_EXIT_SELL_LEG`、`PREMISE_FAIL_EXIT_SELL_LEG`、`HIGH_PROFIT_NO_BACKING_EXIT_SELL_LEG`、`PROFIT_LOCK_SELL_LEGS`）中的 `description` 为长中文字符串，正文未在此逐字复制——实现与 fixture 必须以 JS 源（`dip-bounce-exit.js` L37-41、`premise-fail-exit.js` L37-44、`high-profit-no-backing-exit.js` L56-66、`profit-lock-exit.js` L93-99 模板）**逐字录制整腿对象**，Rust 常量逐字嵌入；不得用省略号或改写文案。其余字段在本节逐项给出。
+
 #### 3.6.1 `profit-lock-exit.js`（高点回撤锁利；T360/T440）
 
 - 常量：`PROFIT_LOCK_HIGH_TIER_MIN_MCAP=15`、`PROFIT_LOCK_HIGH_TIER_EXEMPT_MAX_AGE_SEC=90`、`PROFIT_LOCK_TIER_MCAP_KEY='mcapPeakBnb'`、`PROFIT_LOCK_LEGACY_TIER_MCAP_KEY='marketCap'`、`PROFIT_LOCK_DRAWDOWN_KEY='drawdownFromHighestSinceLastBuy'`。
-- `PROFIT_LOCK_MCAP_TIERS`（顺序固定）：`[{id:'profitLockExitMega',key:'Mega',minMcap:40,maxMcap:null,drawdownPct:-20,label:'极高市值≥40',nameLabel:'极高市值≥40'}, {id:'profitLockExitUltra',...,minMcap:27,maxMcap:40,drawdownPct:-25,label:'超高市值27~40'}, {id:'profitLockExitHigh',minMcap:15,maxMcap:27,drawdownPct:-30,label:'高市值15~27'}, {id:'profitLockExitMid',minMcap:10,maxMcap:15,drawdownPct:-40,label:'中高市值10~15'}, {id:'profitLockExitLow',minMcap:null,maxMcap:10,drawdownPct:-45,label:'低市值<10'}]`（每项 frozen）。
+- `PROFIT_LOCK_MCAP_TIERS`（顺序固定；**5 档每项完整字段含 `key`/`nameLabel`，实测**）：
+```js
+[
+  { id:'profitLockExitMega',  key:'Mega',  minMcap:40,   maxMcap:null, drawdownPct:-20, label:'极高市值≥40',   nameLabel:'极高市值≥40' },
+  { id:'profitLockExitUltra', key:'Ultra', minMcap:27,   maxMcap:40,   drawdownPct:-25, label:'超高市值27~40', nameLabel:'超高市值27~40' },
+  { id:'profitLockExitHigh',  key:'High',  minMcap:15,   maxMcap:27,   drawdownPct:-30, label:'高市值15~27',   nameLabel:'高市值15~27' },
+  { id:'profitLockExitMid',   key:'Mid',   minMcap:10,   maxMcap:15,   drawdownPct:-40, label:'中高市值10~15', nameLabel:'中高市值10~15' },
+  { id:'profitLockExitLow',   key:'Low',   minMcap:null, maxMcap:10,   drawdownPct:-45, label:'低市值<10',      nameLabel:'低市值10以下' }, // ★ label ≠ nameLabel
+]
+```
+（每项 frozen；字段顺序 `id,key,minMcap,maxMcap,drawdownPct,label,nameLabel`。）
 - `tierClause(t)`：`parts = []`；`t.minMcap != null` → `` `mcapPeakBnb >= ${t.minMcap}` ``；`t.maxMcap != null` → `` `mcapPeakBnb < ${t.maxMcap}` ``；`parts.push` `` `drawdownFromHighestSinceLastBuy <= ${t.drawdownPct}` ``；`parts.join(' AND ')`。
 - `buildProfitLockCondition(tiers = PROFIT_LOCK_MCAP_TIERS)`：`` `(${tiers.map(t => `(${tierClause(t)})`).join(' OR ')})` ``。实测全文见 probe `plCond`（五档 OR）。
 - `isProfitLockExitCondition(condText)`（L69-73）：`if (!condText || !condText.includes('drawdownFromHighestSinceLastBuy')) return false`；`if (condText.includes('mcapPeakBnb')) return true`；`return condText.includes('marketCap') && !condText.includes('boughtByPointType')`。（旧包 `marketCap+drawdown` 且不带 `boughtByPointType` 前缀才认；做市卖腿带前缀 → false。）
 - `profitLockTierBasis(condText)`（L76-79）：`condText && condText.includes('mcapPeakBnb') ? 'mcapPeakBnb' : 'marketCap'`。
-- `PROFIT_LOCK_SELL_LEGS`（5 条，§实测 F1/F2）：每条 `{id, name:`高点回撤锁利-${nameLabel}-即刻全清`, action:'sell', cards:'all', priority:0, condition:tierClause(t), bypassDebounce:false, sellDebounce:{debounceMs:1500,minTicks:3,maxWaitMs:60000}, cooldownSec:null, maxExecutions:null, description:...}`；`Object.freeze(Array)`，每项 frozen。五条条件：
+- `PROFIT_LOCK_SELL_LEGS`（5 条，§实测 F1/F2）：每条 `{id, name:`高点回撤锁利-${t.nameLabel}-即刻全清`, action:'sell', cards:'all', priority:0, condition:tierClause(t), bypassDebounce:false, sellDebounce:{debounceMs:1500,minTicks:3,maxWaitMs:60000}, cooldownSec:null, maxExecutions:null, description: <模板见下>}`；`Object.freeze(Array)`，每项 frozen；键序 `id,name,action,cards,priority,condition,bypassDebounce,sellDebounce,cooldownSec,maxExecutions,description`。
+  - 实测 5 条腿名（**Low 用 `nameLabel` 而非 `label`**）：
+    `高点回撤锁利-极高市值≥40-即刻全清` / `高点回撤锁利-超高市值27~40-即刻全清` / `高点回撤锁利-高市值15~27-即刻全清` / `高点回撤锁利-中高市值10~15-即刻全清` / **`高点回撤锁利-低市值10以下-即刻全清`**。
+  - `description` 精确模板（L93-99；逐档代入 `i+1`、`t.label`、`t.drawdownPct`；**fixture 必须从 JS 录制 5 条全文**，不得以省略号/手写代替）：
+    `` `【T440 高点回撤锁利拆分腿 ${i + 1}/5：${t.label} 档】2026-12-21 用户裁定「『从最高点下跌止损臂』中的市值，依然改成买入后最高市值，而不是当前市值，也把这一个卖出臂，拆分成多个」——分档基准=买入后最高市值 mcapPeakBnb（FA 持仓期峰市值，T107 键），${t.label} 档自峰回撤 drawdownFromHighestSinceLastBuy <= ${t.drawdownPct}% → 确认窗 1500ms·3tick·上限 60s 后全清（全策略可用：不限定买入点类型；priority 0 / cards:'all'）。原 T360 五档 OR 单腿 profitLockExit 拆成五条互斥卖腿之一（逐帧等价）。门层分档豁免按 mcapPeakBnb：<15 低两档任何过滤门不拦（exempt=profit_lock）；≥15 高三档仅币龄 tokenAgeSec ≤90s 时豁免 famous/smart/machine 三在场门（late_pit 的 famous/smart 拦截保留）。条件引用 mcapPeakBnb + drawdownFromHighestSinceLastBuy → sell-gate-layer / classifyExitKind 按签名识别（归 mm_exit）。` ``
+  - 五条条件：
   - `profitLockExitMega`: `mcapPeakBnb >= 40 AND drawdownFromHighestSinceLastBuy <= -20`
   - `profitLockExitUltra`: `mcapPeakBnb >= 27 AND mcapPeakBnb < 40 AND drawdownFromHighestSinceLastBuy <= -25`
   - `profitLockExitHigh`: `mcapPeakBnb >= 15 AND mcapPeakBnb < 27 AND drawdownFromHighestSinceLastBuy <= -30`
@@ -1032,14 +1089,14 @@ ev:{ pp, curVs, peakPct, chg5, chg30, sinceLast, recentSell, famousCirc, sinceAn
   `"boughtByPointType == 'late_pit_shakeout_reclaim' AND (drawdownFromHighestSinceLastBuy <= -10 OR realHoldDuration >= 1800)"`（注意 `AND (` 间空格与运算符文本；无空格差异由模板常量拼出，Rust 固定字符串）。
 - `DIP_BOUNCE_EXIT_SELL_LEG`：`id:'dipBounceExit', name:'波段坑位反弹-回撤止盈即刻全清', action:'sell', cards:'all', priority:0, condition:DIP_BOUNCE_EXIT_CONDITION, bypassDebounce:true, cooldownSec:null, maxExecutions:null, description:...`（freeze）。
 - 门层：按 `condText.includes("boughtByPointType == 'late_pit_shakeout_reclaim' AND") && condText.includes('drawdownFromHighestSinceLastBuy')` 识别 → famous/smart/machine/recovery 四在场门豁免 `dip_bounce_exit`；其余门不适用（§3.5.3）。
-- 实测：`_test_sell_gate_layer` E? / probe `sgDipBounce`（high_cap，三门有证据 → exempt 3，放行）。测试锚：`_test_sell_gate_layer.cjs`（dipBounce 相关 E/L 段）与 `_test_profit_lock_exit.cjs` A6（dipBounce 不被误识为 profitLock）。
+- 实测：作者探针 `sgDipBounce`（high_cap，famous/smart/machine 三门证据齐 → `exempt:'dip_bounce_exit'`、summary exempt 3、放行）；**现有 JS 单测对 dipBounce 签名门层豁免无覆盖**——`grep -n 'dipBounce\|dip_bounce\|late_pit_shakeout_reclaim' test/_test_sell_gate_layer.cjs` 零命中（无 E/L 段）；现有仅 `_test_profit_lock_exit.cjs` A6 的负例（dipBounce 条件不被误识为 profitLock）。须在新增 `sell-gate-layer.json` 中补 dipBounce 门层豁免 fixture（并标注为 QA B10 新增覆盖）。
 
 #### 3.6.3 `premise-fail-exit.js`（T367 早买前提失效因子卖腿）
 
 - `PREMISE_FAIL_EXIT_CONDITION = `${PREMISE_FAIL_FACTOR} == 1``，其中 `PREMISE_FAIL_FACTOR='entryPremiseFailed'`（`entry-premise.js` L29）→ 实测 `"entryPremiseFailed == 1"`。
 - `PREMISE_FAIL_EXIT_SELL_LEG`：`id:'premiseFailExit', name:'早买前提失效-超时全清', action:'sell', cards:'all', priority:0, condition:PREMISE_FAIL_EXIT_CONDITION, bypassDebounce:true, cooldownSec:null, maxExecutions:null, description:...`（freeze）。
 - 机制：FA 因子 `entryPremiseFailed` 由 FA buildFactorMap 随 now 现算（待确认 ∧ 未确认 ∧（now 严格超过 sinceMs+timeoutMs ∨ 确认腿门拒置 failed）→ 1；无前提/已确认/未超时 → 0）；本腿为普通卖腿，**无任何门层签名豁免**，正常走 SPT 分类 + 门层；卖出成功分支按签名撤回本轮完成交易对并复位入场锚（M5 引擎）。
-- 边界：FA 因子公式在 `richer-fa`（T4b/entry-premise spec）实现；本模块只导出条件/腿常量。测试锚：`_test_entry_premise.cjs`（部分，含退役硬出口）、`_test_high_profit_no_backing_exit.cjs` D1（主包末位顺序含 premiseFailExit）。
+- 边界：FA 因子公式在 `richer-fa`（T4b/entry-premise spec）实现；本模块只导出条件/腿常量。测试锚：`_test_entry_premise.cjs`（**基线红：48 通过 / 1 失败（exit 1）**——仅 I1 `POLICY` deepEqual 因注册表 policy 臂集合漂移：多 `mm_small_bundle_share_high`/`mm_post_peak_small_buy_dominant`/`mm_reg_launch_bundle_cluster_dom`、少 `mm_early_same_wallet_roundtrip`；与 premise-fail-exit 纯常量无关，重放时不得整文件当绿；本 spec 只引用其 premise 因子常量/条件锚）、`_test_high_profit_no_backing_exit.cjs` D1（主包末位顺序含 premiseFailExit）。
 
 #### 3.6.4 `high-profit-no-backing-exit.js`（高点无背书止盈）
 
@@ -1055,8 +1112,13 @@ ev:{ pp, curVs, peakPct, chg5, chg30, sinceLast, recentSell, famousCirc, sinceAn
 常量（L44-60）：`SR_STALL_MIN_SEC=60`、`SR_EXIT_MIN_BNB=0.03`、`SR_EXIT_MAX_SEC=2`、`SR_EARLY_WALLETS_MIN=12`、`SR_HOLDER_DUST_BNB=0.015`、`SR_HOLDERS_MIN=6`、`SR_RETENTION_MIN=0.55`、`SR_ATH_MAX_PCT=ACT_STAGE_HOT_MIN_ATH_VS_PCT`（实测 80）、`SR_VOL_MAX_BNB=5`。
 
 `evaluateStallRestart(d)`（L69-100）：
-- `legs` 字段映射（**用 `d && d.key`**，因此 `d=null` 得 `null`；`d=undefined` 或 `{}` 得 `undefined`——JSON 序列化时键被省略，probe2 实测 `srUndef.legs={}` / `srNull.legs` 11 键全 null）：
+- `legs` 字段映射（**每个键表达式都是 `d && d.<key>`，JS `&&` 返回第一个 falsy 值本身**）：
   `stallSec: d.burstLastGapSec`、`exitSide: d.stallRestartExitSide`、`exitBnb: d.stallRestartExitBnb`、`exitToAnchorSec: d.stallRestartExitToAnchorSec`、`waveRows: d.stallRestartWaveRows`、`earlyWallets: d.stallRestartEarlyWallets`、`volPreBnb: d.stallRestartVolPreBnb`、`holders: d.stallRestartHolders`、`buyers: d.stallRestartBuyers`（**只留痕不判**）、`retention: d.stallRestartRetention`、`athVsLaunchPct: d.athVsLaunchPct`。
+- **`d` 边界逐值（QA B8/N6，实测）**：`legs` 对象**始终创建上述 11 个键**：
+  - `d === null` → 11 键值全 `null`；
+  - `d === 0` → 11 键值全 `0`；`d === false` → 全 `false`；`d === ''` → 全 `''`；`d === NaN` → 全 `NaN`（JSON 序列化显示 null，fixture 用 `$jsNumber` 编码）；
+  - `d === undefined` 或 `{}` 或 truthy 原语（`5` / `'abc'` / `true`）→ 各键读取不存在的属性得 `undefined`：**对象上 11 个键存在且值为 `undefined`**（`Object.keys(legs).length === 11`），仅 `JSON.stringify` 省略这些键看起来是 `{}`；若 fixture 链路直接比对对象键存在性而非 JSON，须区分「键存在值为 undefined」与「键缺失」。
+  - `fail`：`d=false`/`''`/`NaN`/`undefined`/`{}`/`5`/`'abc'` → 9 项全失败（`num()` 非有限/非数字均 false；`exitSide !== 'BUY'` true）；**`d=0` → fail 恰 6 项 `['stall','exitBuy','loneExit','earlyWallets','holders','retention']`**（`0` 是有限 number：`exitToAnchorSec<0||>2` 为 false、`athVsLaunchPct>=80` false、`volPreBnb>=5` false → 这三腿通过）；`d=null` → 9 项全失败。
 - `num(v)` 同 isNum；`fail` 数组按固定顺序 push：
   1. `!num(stallSec) || stallSec < 60` → `'stall'`；
   2. `exitSide !== 'BUY' || !num(exitBnb) || exitBnb < 0.03` → `'exitBuy'`；
@@ -1069,24 +1131,26 @@ ev:{ pp, curVs, peakPct, chg5, chg30, sinceLast, recentSell, famousCirc, sinceAn
   9. `!num(volPreBnb) || volPreBnb >= 5` → `'volume'`（**恰 5 不命中**）。
 - 返回 `{hit: fail.length === 0, legs, fail}`。
 - 实测（probe/测试）：`full` 命中 `{hit:true, fail:[]}`；`srNull` fail 全 9 项按序；`srMiss`（ath=80, vol=5）fail `['coldStage','volume']`；边界表（`_test_stall_restart` A 段）：59/60、0.0299/0.03、2/3、11/12、5/6、0.549/0.55、79.9/80、4.999/5；任一腿 null → 不命中；无静默段（`burstLastGapSec:null`）→ 不命中；`SR_ATH_MAX_PCT === ACT_STAGE_HOT_MIN_ATH_VS_PCT`。
-- 下游：`cheat-snapshot.js` 产出 `stallRestart*` 九键（`burstLastGapSec` 及 8 个 `stallRestart*`）与用 `SR_HOLDER_DUST_BNB` 折换算样持仓者；`CheatCheckService.actFrontRoute` 中 `act==='low' && stallRestart` → `restart_exempt`（与 burst 同级跳过 cheat 直进 BP）；`cheat-state-builder` 不渲染该原料（Jev 输入零变化）；本 spec 只负责纯函数判定（snapshot/actFront 归对应 M3 spec）。
+- 下游：`cheat-snapshot.js` 实际产出 **9 个 `stallRestart*` 键**（`stallRestartExitSide`、`stallRestartExitBnb`、`stallRestartExitToAnchorSec`、`stallRestartWaveRows`、`stallRestartEarlyWallets`、`stallRestartVolPreBnb`、`stallRestartHolders`、`stallRestartBuyers`、`stallRestartRetention`）+ `burstLastGapSec` + `athVsLaunchPct`（**共 11 个输入键**）与用 `SR_HOLDER_DUST_BNB` 折换算样持仓者；`CheatCheckService.actFrontRoute` 中 `act==='low' && stallRestart` → `restart_exempt`（与 burst 同级跳过 cheat 直进 BP）；`cheat-state-builder` 不渲染该原料（Jev 输入零变化）；本 spec 只负责纯函数判定（snapshot/actFront 归对应 M3 spec）。
 
 #### 3.6.6 `participant-profile.js`（T193 参与者 GMGN 画像观察键）
 
 常量：`PARTICIPANT_PROFILE_VERSION='PP1'`、`BOT_TAGS=['gmgn','gmgn_go','arbitrager']`、`SMALL_LOSER_MIN_USD=-2000`、`YOUNG_MAX_AGE_DAYS=30`、`DEFAULTS={topN:10, minBuyBnb:0.01}`。
 
 `selectTopBuyers(tickRows, opts={})`（L40-56）：
-- `topN = Number.isFinite(opts.topN) && opts.topN > 0 ? Math.floor(opts.topN) : 10`（注意 `topN:null`→`Number.isFinite(null)` false→默认；`opts` 为 undefined 默认 `{}`）。
+- `opts` 默认值只在 **undefined** 时生效：显式 `opts=null` → 读 `opts.topN` 抛 `TypeError: Cannot read properties of null (reading 'topN')`（CJS 实测）。
+- `topN = Number.isFinite(opts.topN) && opts.topN > 0 ? Math.floor(opts.topN) : 10`（注意 `topN:null`→`Number.isFinite(null)` false→默认）。
 - `minBnb = Number.isFinite(opts.minBuyBnb) && opts.minBuyBnb >= 0 ? opts.minBuyBnb : 0.01`（0 合法=不过滤）。
-- 遍历 `tickRows || []`：`!r || r.trade_type !== 'buy'` skip；`w = String(r.sender_address || r.trader_address || '').toLowerCase()`；`!w` skip；`bnb = Number(r.bnb_amount) || 0`；`agg.set(w, (agg.get(w)||0)+bnb)`。
+- 遍历 `for (const r of (tickRows || []))`（QA B5）：**`tickRows` falsy（null/undefined/false/0/''）→ 回退 `[]` → 返回 `[]`；truthy 但不可迭代（`{}`、数字 `5`）→ 抛 `TypeError: (tickRows || []) is not iterable`；字符串 `'abc'` → 按字符迭代（每字符 `r.trade_type` undefined → 全部 skip）→ 返回 `[]`**。循环体：`!r || r.trade_type !== 'buy'` skip；`w = String(r.sender_address || r.trader_address || '').toLowerCase()`；`!w` skip；`bnb = Number(r.bnb_amount) || 0`；`agg.set(w, (agg.get(w)||0)+bnb)`。
 - `[...agg.entries()].filter(([,bnb]) => bnb >= minBnb).sort((a,b)=>b[1]-a[1]).slice(0, topN).map(([wallet,bnb]) => ({wallet, bnb: Number(bnb.toFixed(4))}))`（聚合后过尘门；排序稳定，平手保留 Map 插入序；`toFixed(4)` 后 Number）。
 - 实测（A1-A5）：sender null→trader 回落；sender 非空取 sender；只计 buy；同钱包聚合 0.09；单笔 0.005×3=0.015 过 0.01 线 / 0.009 不过；默认 top10。
 
 `median(values)`（L59-63）：空 → null；`[...values].sort((a,b)=>a-b)`；返回 `s[Math.floor((s.length-1)/2)]`（**下中位**：偶数取 n/2−1 位；[10,20,30,40] → 20）。
 
 `aggregateParticipantProfile(topBuyers, profiles, opts={})`（L72-126）：
+- `opts` 同上仅 undefined 走 `{}`；显式 `opts=null` → 抛 `TypeError: Cannot read properties of null (reading 'nowSec')`（实测）。
 - `nowSec = Number.isFinite(opts.nowSec) ? opts.nowSec : null`。
-- 遍历 `topBuyers || []`：`row = profiles.get(b.wallet)`（`profiles` 为 Map；调用方保证 key 小写）。
+- 遍历 `for (const b of (topBuyers || []))`（与 `selectTopBuyers` 同：falsy→空；truthy 不可迭代抛 TypeError）：`row = profiles.get(b.wallet)`（`profiles` 为 Map；调用方保证 key 小写）。
   - `!row` → `wallets.push({wallet:b.wallet, buyBnb:b.bnb, miss:true})`；continue（**miss 不进任何分子分母**）。
   - `tags = Array.isArray(row.tags) ? row.tags.map(String) : []`；
   - `num(v) = v == null ? null : (Number.isFinite(Number(v)) ? Number(v) : null)`（**null/undefined 不得经 Number 变 0**；`''` → Number('')=0 且 finite → **0**！`Number(null)` 被前置排除；`'x'`→null）；
@@ -1114,7 +1178,7 @@ ev:{ pp, curVs, peakPct, chg5, chg30, sinceLast, recentSell, famousCirc, sinceAn
 1. **纯函数层**：`judgeSellGateLayer` 只返回 `{blocked, rule, info, pointType, gateLayer}`；`blocked = !dec.pass`（`dec.pass === !rows.some(r => r.blocked)`）。`rule` = 链序首个 blocked 门 id；`primary` 同。
 2. **策略层（引擎）**（见 §3.4.5）：`blocked=true` → 不调用 `_emitSellSignal`、清卖确认去抖 pending、`touchStrategyCooldown(token,chain,legId,nowTs)` 起该腿冷却（被拦也起冷却，仅写钟不计数；`maxExecutions` 只数成交）、记录 blocked 信号行（连续拦截同 `(token,leg)` 同 rule 去重——日志与落行同 key；放行后清键重记）。冷却中该腿被 `StrategyEngine.evaluate` 跳过，高优先级被拦腿不再遮挡低优先级腿（硬止损等兜底）。
 3. **确认窗关系**：被拦视同腿未触发 → 确认窗 pending 清除、重新起算；放行后去抖/确认窗正常走；硬出口（引擎级止损/毕业卖/cheat 清仓/burstCooldown/手工卖/回测强平）不过卖出门层（`_emitSellSignal` 收到 `sellGate=null` → 不落 `sellPointType`/`sellGateLayer` 段）。
-4. **留痕**：成交与被拦卖信号都带 `metadata.sellPointType` + `metadata.sellGateLayer`（被拦行另带旧 `metadata.factorSellFilter` info）；被拦行 `execution_status='blocked'`、`executed=false`、`reason='🛡 因子卖出过滤拦截（<rule>）'`；`sellGateLayer` section 形状见 §3.4.4。
+4. **留痕**：成交与被拦卖信号都带 `metadata.sellPointType` + `metadata.sellGateLayer`（被拦行另带旧 `metadata.factorSellFilter` info）；被拦行 `metadata.execution_status='blocked'`、`executed=false`、`signal.reason='🛡 因子卖出过滤拦截（<rule>）'`、`metadata.execution_reason='因子卖出过滤拦截（<rule>）'`（**无 `🛡 `**，QA B6）；`sellGateLayer` section 形状见 §3.4.4。
 5. **`_sellDebounceTypeKey`**（M5 边界）：腿带 `sellDebounceByType` 时才解析类型（优先门层 `fsf.pointType.type`，否则现分类）；冻结约束见 `richer-core/core-pure-modules.md`（`sell-debounce.js`）与 `_test_sell_debounce_leg_config`。
 
 ---
@@ -1138,6 +1202,11 @@ ev:{ pp, curVs, peakPct, chg5, chg30, sinceLast, recentSell, famousCirc, sinceAn
 | `test/_test_entry_small_sell_bundle_exit.cjs` | 20 通过 / 0 失败 | 核心常量/门层/主包（已在 `fa-shared-constants.md` §8；本 spec 只引消费契约 §3.6.7） |
 | `test/_test_mm_shape_monitor.cjs` | 97 通过 / 0 失败 | 核心三态/门层豁免（已在 `fa-pure-monitors.md` §5；本 spec 只引消费契约 §3.6.7） |
 | `test/_test_backtest_tpa_tick_time.cjs` | 12 通过 / 0 失败 | A 事故现场；B `ensureTicksBlockTime`；C 修复后画像；D 源码锁（回测侧见 `richer-backtest/backtest-engine.md`；§3.2.6） |
+| `test/_test_wallet_scorer.cjs`（O-2 依赖） | **214 通过 / 0 失败** | TPA legacy 字段 `score/ratio/zhuangScore...` 来源；权威归属 O-2 另立 spec；本 spec 仅锁接口 §3.2.7 |
+| `test/_test_wallet_profile_builder.cjs`（O-2 依赖） | **103 通过 / 0 失败** | `buildProfileFromTicks` 29 键输出；权威归属 O-2 另立 spec；本 spec 仅锁接口 §3.2.7 |
+| `test/_test_entry_premise.cjs`（仅引用锚） | **48 通过 / 1 失败（exit 1，基线红）** | 仅 I1 `POLICY` deepEqual 因注册表 policy 臂集合漂移（与 premise-fail-exit 纯常量无关）；重放不得整文件当绿（QA B10）；§3.6.3 |
+
+> 说明（QA B10）：`_test_sell_gate_layer.cjs` 的 H/I/J/K/L 段含两引擎行为/源码锁（`FourMemeWssTradingEngine`/`BacktestEngine`/`AbstractTradingEngine`），属 M5 执行面；Rust M3 纯函数验收不包含这些段，行为面由 M5 对拍闭环。现有 JS 单测**未覆盖** dipBounce 门层豁免、`preloadRecentWalletTicks`/`preloadTokenProfiles`/`prewarmTokenProfiles` DB 形状、`_alignClassifiedAsOf`、`_normalizeTokenProfile` 全分支、`_packProfile` 高频率边界、`evaluateTpaGate` 非法 `convictionLines` throw、`evaluateStallRestart` falsy `d`、`SPIKE_LEG_SIGNATURE_RE` Unicode 边界 —— 须由本 spec §6.3 新增 fixture 覆盖。
 
 ### 4.2 事故现场反证（必须保留为 fixture 用例）
 
@@ -1166,15 +1235,17 @@ ev:{ pp, curVs, peakPct, chg5, chg30, sinceLast, recentSell, famousCirc, sinceAn
 2. **`computeWalletHistoryQuality`**：`first` 同 ts 平手先后、更早 ts 更新保持 Map 顺序、`ts===f.ts`/`ts===asOf` 闭区间、outlier 严格 true vs 1、price_usd/price_bnb 回退与 <=0、category/missing ticks 回调抛错、`excludeCategories` 空/自定义、`currentTokenAddress` 匹配、`config` 非法 throw、`getTokenTicks` 非函数、`bestMultiple` 初值 1、`mult===2` 恰线 hit2x、`mult===1` 不加分。
 3. **`aggregateWalletHistoryQuality`**：`items` 非数组/null、元素 null/字符串/缺键、net<=0 占位（top3 索引 quirk）、counted 0/负/字符串、score 非数、空数组、全非正。
 4. **`evaluateConvictionGate`**：`lines` 非法优先 throw；`available` 非真（missing false/null/0/'true'）；`top1HoldFrac` NaN/Infinity/-Infinity/null/恰线；strength/willingness/convictionScore NaN/±Infinity/恰线/非 number 字符串；优先级交叉；缺 `zhuang`/`retail`。
-5. **`evaluateTpaGate` / `buildTpaGateRow` / `buildTpaFactorsSnapshot`**：`lines` 缺省/部分/空对象；score/ratio 恰线、ratioInfinite、null/undefined；gmgnExempt truthy 变体；conviction 有/无 × enabled true/false/undefined/missing；conviction `available` false 且带/不带 reason；`buildTpaGateRow` 各状态与 `isConviction` 判断、fmt 的 null/NaN/toFixed 边界、legacy ratioInfinite='∞'；snapshot 34 键与 nullable 转换（retention*100 toFixed(1) 半值、walletHistory available false/score 0）。
+5. **`evaluateTpaGate` / `buildTpaGateRow` / `buildTpaFactorsSnapshot`**：`lines` 缺省/部分/空对象；score/ratio 恰线、ratioInfinite、null/undefined；gmgnExempt truthy 变体；conviction 有/无 × enabled true/false/undefined/missing；**conviction 启用且 `convictionLines` 非法时 throw（`$jsThrow`，如 `{zhuangStrengthThr:'x'}` → `[TpaConviction] ...`）；`convictionLines:{}` 时输出 `{}` 且 row.line 阈值 `undefined`**；conviction `available` false 且带/不带 reason；`buildTpaGateRow` 各状态与 `isConviction` 判断、fmt 的 null/NaN/toFixed 边界、legacy ratioInfinite='∞'；snapshot 34 键与 nullable 转换（retention*100 toFixed(1) 半值、walletHistory available false/score 0）。
 6. **`mergeConfig` / `resolveTpaLines`**：null/非对象/数组 exp；`walletScore` null/缺键/部分/params null；`gmgnFilter` null/部分/enabled 非 true；`conviction` null/部分/lines 部分/非对象；exp.lines 部分；字符串数字/Infinity/NaN；错误文案逐字。
-7. **`TpaGateService` 内存路径**：`setWalletTicksIndex` 空/非数组/重复注入/双 null 钱包/缺 block_time 计数；`init/ingest/trim`（timestamp 优先、block_time fallback、null 行、cutoff 恰线、起点单调、重复 trim、token 索引同步、时钟回拨）；`_gmgnShareStats` map 缺一/全清仓/exemptPct 0/100/边界取整 toFixed(2)；`_collectTopHolders` 排序平手/字符串 net；`_computeFloatStats`；`_buildHoldingFactors` totalSupply 0/缺失/负；`_packProfile` highFreq 200 恰线/各 `??` 缺失；`_normalizeTokenProfile` 字符串/数字 first_tick_time、顶层 vs profile 优先级、Date.parse 失败 → NaN？(Date.parse 返回 NaN，JS 保留 NaN)；`_alignClassifiedAsOf` visMs > asOf 严格；钱包画像缓存命中条件 `(asOfTime - cached.ts) < cacheTtlMs`（asOf 回退时负差也命中；须逐字复刻；`_walletProfileCache.size>200000` 清空）。
+7. **`TpaGateService` 内存路径**：`setWalletTicksIndex` 空/非数组/重复注入/双 null 钱包/缺 block_time 计数；`init/ingest/trim`（timestamp 优先、block_time fallback、null 行、cutoff 恰线、起点单调、重复 trim、token 索引同步、**钱包/token 行数不等时返回 `rows` 仅计钱包删行**、时钟回拨）；`_gmgnShareStats` map 缺一/全清仓/exemptPct 0/100/边界取整 toFixed(2)；`_collectTopHolders` 排序平手/字符串 net；`_computeFloatStats`；`_buildHoldingFactors` totalSupply 0/缺失/负；`_packProfile` **30 键**/highFreq 200 恰线/各 `??` 缺失；`_normalizeTokenProfile`（`!r→null`、category/flashCrashPeriod/violentCrashBlocks 默认、first_tick_time 字符串解析 vs 数字透传、classifiedAt/categoryVisibleAt 顶层优先于 profile、`Date.parse` 失败返回 NaN 保留、空字符串 falsy → null）；`_alignClassifiedAsOf` visMs > asOf 严格；钱包画像缓存命中条件 `(asOfTime - cached.ts) < cacheTtlMs`（asOf 回退时负差也命中；须逐字复刻；`_walletProfileCache.size>200000` 清空）。
 8. **`normalizeFactorSellFilterConfig`**：全形状/未知键/数组/null/非 bool/`arms` 存在/负数/NaN/Infinity/字符串数字（注意 `${JSON.stringify}` 文案）；`machineHold.minNetBuyBnb<0` quirk；`smartHold.unwoundReleasePct` 0/100/100.1；`recoveryHold.minChg5Pct` 负值；错误消息逐字。
 9. **`judgeFactorSellFilter` / `sell-gate-layer`**：以 `_test_sell_gate_layer` B 段方式——注入旧管辖 policy，对旧链 `judgeFactorSellFilter` 做 201,600 核心交叉 + 400,000 随机帧（配置变体 17 × 腿变体 11 × 因子池）逐位 `blocked+rule`；D 段随机 policy 300,000 帧不变式；再以注册表 policy 全 7 类型 × 因子池做决策核差分（Rust 必须独立产出同一 rows）。覆盖：缺省/显式配置段、enabled 开关、`fallLegSecFlex`、检测腿、spike 腿、profitLock 新旧条件、dipBounce/entrySmall/mmShape 签名、NaN/Infinity/负值/字符串强制转换。
-10. **`evaluateStallRestart`**：`d` 为 null/undefined/{}/非对象（数字/字符串）；每个键 null/undefined/NaN/±Infinity/字符串数字/恰线；`fail` 顺序；`buyers` 不判。
-11. **`selectTopBuyers`/`aggregateParticipantProfile`**：opts 缺省/null/NaN/0/负/小数 topN；bnb 字符串/null；wallet 大小写与空串；tags 非数组/数值元素；row 字段 null/''/'abc'；空 top/空 profiles；全 miss；`nowSec` 0/负/NaN；中位偶数/奇数/单值；`smallLoserPct` 边界 0/-2000/-2000.0001；`youngPct` createdAtSec 0/负（分母细节）。
-12. **`profit-lock-exit` 签名与条件**：旧包/新包/做市破位/dipBounce 条件串的 `isProfitLockExitCondition`/`profitLockTierBasis` 真值表；`buildProfitLockCondition` 自定义 tiers；ConditionEvaluator 对五档网格。
-13. **`factor-sell-filter` 与 `sell-gate-layer` 的 info 差异**：`judgeSellGateLayer` 的 `info` 始终来自旧 `judgeFactorSellFilter`（即使决策按 SPT 分档）——测试 F2 断言 `info.recentFamousSellBnb=0.287`；F8 `metadata.factorSellFilter === res.info`。
+10. **`evaluateStallRestart`**：`d` 为 null/**undefined/{}/0/false/''/NaN/5/'abc'/true**；每个键 null/undefined/NaN/±Infinity/字符串数字/恰线；`fail` 顺序（**d=0 恰 6 项；其余非命中形态 9 项**）；`legs` 11 键值保留 d 本身（falsy）或 undefined（truthy 原语），区分键存在 vs 缺失；`buyers` 不判。
+11. **`selectTopBuyers`/`aggregateParticipantProfile`**：`rows` 为 null/undefined/false/0 → `[]`；`{}`/`5` → TypeError（不可迭代）；`'abc'` → 字符迭代返回 `[]`；`opts` 缺省 undefined 走 `{}`、**显式 null 抛 TypeError**；topN 缺省/NaN/0/负/小数；bnb 字符串/null；wallet 大小写与空串；tags 非数组/数值元素；row 字段 null/''/'abc'；空 top/空 profiles；全 miss；`nowSec` 0/负/NaN；中位偶数/奇数/单值；`smallLoserPct` 边界 0/-2000/-2000.0001；`youngPct` createdAtSec 0/负（分母细节）。
+12. **`profit-lock-exit` 签名与条件**：旧包/新包/做市破位/dipBounce 条件串的 `isProfitLockExitCondition`/`profitLockTierBasis` 真值表；`buildProfitLockCondition` 自定义 tiers；ConditionEvaluator 对五档网格；**5 档完整对象（含 `key`/`nameLabel`，Low label≠nameLabel）与 5 条腿名/description 全文**。
+13. **`SPIKE_LEG_SIGNATURE_RE`**：JS ASCII `\b` / JS `\s` 等价 matcher 的 Unicode 边界表（`xchg5Pct`/`é chg5Pct`/NBSP/tab/U+0085/U+3000/U+FEFF/'chg5Pct <' 等）+ 与 JS `RegExp.prototype.test` 随机文本差分 fuzz（`spike_leg_signature` fixture）。
+14. **`judgeFactorSellFilter` info 两形状**：非管辖 37 键（含非管辖 recovery 命中）、管辖 43 键（末尾 6 键顺序）；断言键集合存在/缺失（非补 null）；`judgeSellGateLayer` 早退 5 键（`pointType:null, gateLayer:null`）vs 引擎包装层早退 3 键。
+15. **`factor-sell-filter` 与 `sell-gate-layer` 的 info 差异**：`judgeSellGateLayer` 的 `info` 始终来自旧 `judgeFactorSellFilter`（即使决策按 SPT 分档；非管辖时 37 键、管辖 43 键）——测试 F2 断言 `info.recentFamousSellBnb=0.287`；F8 `metadata.factorSellFilter === res.info`。
 
 ---
 
@@ -1197,7 +1268,9 @@ ev:{ pp, curVs, peakPct, chg5, chg30, sinceLast, recentSell, famousCirc, sinceAn
 ### 6.1 JS 基线（2026-12-24 本地实测；`perl -e 'alarm 180; exec @ARGV' node test/<file>`）
 
 - 全部目标测试 **exit 0**：`_test_tpa_gate`（29/0）、`_test_tpa_conviction`（32/0）、`_test_factor_sell_filter`（242 断言）、`_test_sell_gate_layer`（164/0）、`_test_sell_point_type_router`（107/0）、`_test_profit_lock_exit`（45/0）、`_test_high_profit_no_backing_exit`（14/0）、`_test_weak_zhuang_system`（37/0）、`_test_stall_restart`（73/0）、`_test_participant_profile`（19/0）、`_test_entry_small_sell_bundle_exit`（20/0）、`_test_mm_shape_monitor`（97/0）、`_test_backtest_tpa_tick_time`（12/0）。
-- 依赖测试未跑但须登记：`_test_wallet_scorer.cjs`、`_test_wallet_profile_builder.cjs`（O-2 权威归属）；`_test_sell_gate_layer` 的 H/I/J/K/L 行为段含引擎（`FourMemeWssTradingEngine`/`BacktestEngine`/`AbstractTradingEngine` 源码锁），Rust 只能对纯函数面验收，行为面由 M5 对拍闭环。
+- 依赖测试（2026-12-24 本地实测）：`_test_wallet_scorer.cjs` **214 通过 / 0 失败**、`_test_wallet_profile_builder.cjs` **103 通过 / 0 失败**（O-2 权威归属另立 spec，但基线全绿可运行）。
+- 仅引用锚（基线红）：`_test_entry_premise.cjs` **48 通过 / 1 失败（exit 1）**——仅 I1 `POLICY` deepEqual 因注册表 policy 臂集合漂移；与 premise-fail-exit 纯常量无关，重放时不得整文件当绿。
+- `_test_sell_gate_layer.cjs` 的 H/I/J/K/L 行为段含引擎（`FourMemeWssTradingEngine`/`BacktestEngine`/`AbstractTradingEngine` 源码锁）与 `_emitSellSignal` 调用，属 M5 执行面；Rust M3 纯函数验收不含这些段，行为面由 M5 对拍闭环。
 
 ### 6.2 Rust 单元测试建议（`richer-analysis`；纯函数零 DB 零网络、时钟注入）
 
@@ -1209,32 +1282,50 @@ ev:{ pp, curVs, peakPct, chg5, chg30, sinceLast, recentSell, famousCirc, sinceAn
 | `tpa_conviction_wallet_history` | 3x5/5x2/5x1/流水盘剔除/asOf/outlier/price fallback/异常回调/disabled | `tpa_wallet_history` |
 | `tpa_wallet_history_aggregate` | 加权/top3 索引 quirk/空/非正/字符串 | `tpa_wallet_history_agg` |
 | `tpa_conviction_gate_order` | 四码优先级/恰线/NaN/±Infinity/lines 非法先 throw | `tpa_conviction_gate` |
-| `tpa_gate_pure_core` | `resolveTpaLines`/`evaluateTpaGate` legacy×conviction×gmgnExempt×enabled×缺失/`buildTpaGateRow` 五态/`buildTpaFactorsSnapshot` 34 键 | `tpa_gate_pure` |
+| `tpa_gate_pure_core` | `resolveTpaLines`/`evaluateTpaGate` legacy×conviction×gmgnExempt×enabled×缺失/非法 `convictionLines` throw/`convictionLines:{}` 行为/`buildTpaGateRow` 五态/`buildTpaFactorsSnapshot` 34 键 | `tpa_gate_pure` |
 | `tpa_gate_merge_config` | `mergeConfig` 全分支（含 walletScore null/params、conviction null/partial、gmgnFilter null） | `tpa_gate_merge` |
-| `tpa_gate_service_memory` | set/init/ingest/trim（timestamp/block_time/cutoff/幂等/回拨/token 同裁） | `tpa_gate_index` |
+| `tpa_gate_service_memory` | set/init/ingest/trim（timestamp/block_time/cutoff/幂等/回拨/token 同裁；钱包/token 行数不等时 `rows` 只计钱包删行） | `tpa_gate_index` |
 | `tpa_gate_evaluate_memory` | 内存索引 + 预填 tokenProfileCache 的 assess/insufficient/fail/gmgnExempt/top5/summary/conviction 命中与 unavailable/walletHistory 端到端 | `tpa_gate_evaluate` |
 | `tpa_gate_pack_profile` | `_packProfile` 全字段/`isHighFreq=200` 恰线/`_normalizeTokenProfile`/`_buildHoldingFactors`/`_gmgnShareStats`/`_collectTopHolders`/`_computeFloatStats` | `tpa_gate_helpers` |
 | `tpa_gate_limit_align` | `_alignClassifiedAsOf`（visMs > asOf 置 null；老数据回退 classifiedAtMs） | `tpa_gate_align` |
 | `factor_sell_filter_normalize` | 全合法/非法形状与逐字 error；默认值（machineHold 缺省关）；arms 退役；quirk（minNetBuyBnb 负） | `fsf_normalize` |
-| `factor_sell_filter_judge` | 全因子池×配置变体×腿变体（差分对拍旧 JS）info 44 键与 rule 优先级 | `fsf_judge` |
+| `factor_sell_filter_judge` | 全因子池×配置变体×腿变体（差分对拍旧 JS）**info 37/43 键两形状**与 rule 优先级 | `fsf_judge`、`fsf_info_nongov_37`、`fsf_info_gov_43` |
 | `sell_gate_activation` | `resolveSellGateActivation` 6 键×skip/对象/truthy 变体 | `sgl_activation` |
 | `sell_gate_arms` | `evaluateSellGateArms` 每个门/豁免/证据字段（含 recovery.exempt=false quirk、flex fall、spike/dip/entrySmall/profitLock/mmShape/weak） | `sgl_arms` |
 | `sell_gate_decide_matrix` | 7 类型×门矩阵 + 9 类型 policy override + 配置 enabled + `!hasCfg` + 行/汇总/primary/triggerRule/value/line 逐字 | `sgl_decide`、`sgl_rows` |
-| `sell_gate_judge_entry` | `judgeSellGateLayer` 早退/检测腿无配置/info 来源/pointType/section/手构 res 零污染 | `sgl_judge` |
+| `sell_gate_judge_entry` | `judgeSellGateLayer` 恒 5 键（早退 `pointType:null, gateLayer:null` 在场）/检测腿无配置/info 来源（含非管辖 37 键传播）/pointType/section；引擎包装层早退 3 键对照（M5 契约） | `sgl_judge`、`sgl_judge_early`、`sf_evaluate_early` |
+| `spike_leg_signature` | `SPIKE_LEG_SIGNATURE_RE` JS ASCII `\b` / JS `\s` 等价 matcher Unicode 边界表 + 随机差分 fuzz | `spike_leg_signature` |
+| `tpa_gate_db_contracts` | `preloadRecentWalletTicks`/`preloadTokenProfiles`/`prewarmTokenProfiles`/`_fetchTokenProfiles`/`_fetchWalletTicks`/`_fetchWalletTicksBatch` DB 分支 stub supabase 形状、分页、MAX_PAGES 收缩、失败语义（throw/不写 cache/写 null） | `tpa_gate_db` |
+| `tpa_gate_clock` | 固定 Clock：`evaluate` 的 `asOfMs` 回落与 `durationMs`、`initWalletTicksBuffer`/`trim` 缺省 now、`preloadRecentWalletTicks` 两处 `Date.now` | `tpa_gate_clock` |
 | `sell_gate_legacy_parity` | （可选 post-impl 大样本）注入旧管辖 policy 与 `factor_sell_filter_judge` 差分（至少 fixture 记录的交叉子集 + Rust 侧 fuzz harness 可重放随机种子） | `sgl_legacy_parity` |
-| `sell_side_profit_lock` | 条件模板/tiers/tierClause/签名新旧/dipBounce 与 mmShapeBreak 不误识 | `profit_lock` |
+| `sell_side_profit_lock` | 条件模板/tiers 全字段（key/label/nameLabel）/tierClause/签名新旧/dipBounce 与 mmShapeBreak 不误识/5 条腿对象含 description 全文 | `profit_lock` |
 | `sell_side_dip_premise_hp` | dipBounce/premiseFail/highProfit 常量、腿对象、签名 helper、恰线/缺键 | `sell_side_exits` |
-| `stall_restart_eval` | 六腿边界/null 语义/fail 顺序/`d` undefined vs null vs {} 形状 | `stall_restart` |
-| `participant_profile_top` | selectTopBuyers 聚合/尘门/排序/topN/大小写 | `pp_top_buyers` |
-| `participant_profile_aggregate` | miss/下中位/小亏带/young 分母/标签/空输入 | `pp_aggregate` |
-| `sell_gate_ids_and_shared_consts` | 引用 core `SELL_PASS_GATE_IDS` / `SELL_CAP_LINES` / `STALL_QUIET_HOLD_DEFAULTS` / `ACTIVITY_HOLD_DEFAULTS`（同一来源、不复制） | 复用 core fixtures |
+| `stall_restart_eval` | 六腿边界/null 语义/fail 顺序/`d`=null/undefined/{}/0/false/''/NaN/5/'abc'（legs 11 键值 + fail 项数） | `stall_restart` |
+| `participant_profile_top` | selectTopBuyers 聚合/尘门/排序/topN/大小写/falsy 非迭代/TypeError/字符串/opts null | `pp_top_buyers` |
+| `participant_profile_aggregate` | miss/下中位/小亏带/young 分母/标签/空输入/opts null | `pp_aggregate` |
+| `sell_gate_ids_and_shared_consts` | 引用 core 实际路径 `fa_shared_constants.rs`（`SELL_PASS_GATE_IDS` L273、`SELL_CAP_LINES`、`STALL_QUIET_HOLD_DEFAULTS`、`ACTIVITY_HOLD_DEFAULTS`）与 `fa_pure_monitors.rs`（`mm_shape`）；同一来源、不复制；未迁 `STALL_SIGNATURE_FACTOR`/`PREMISE_FAIL_FACTOR` 单点引用 | 复用 core fixtures |
 
-### 6.3 Fixture 需求（建议路径 `rust/fixtures/analysis/`）
+### 6.3 Fixture 需求（建议路径 `rust/fixtures/analysis/`；QA §4.2 必补项已纳入）
 
 - `tpa-conviction.json`（`tpa_conviction_config`、`tpa_conviction_scenario`、`tpa_conviction_unavailable`、`tpa_conviction_edges`、`tpa_wallet_history`、`tpa_wallet_history_agg`、`tpa_conviction_gate`）：输入与期望全部由 Node 探针从 JS 真实模块录制；须含 `$jsUndefined`/`$jsNumber`（NaN/±Infinity）编码、Map 编码；测试端不得自行补全输入。
-- `tpa-gate.json`（`tpa_gate_pure`、`tpa_gate_merge`、`tpa_gate_index`、`tpa_gate_evaluate`、`tpa_gate_helpers`、`tpa_gate_align`）：`evaluate` 端到端用例须注入固定 clock（`durationMs`/`asOfMs` 回落）与 stub `tokenProfileCache`/tick index；`durationMs` 记录为 clock 差值（O-5）。`_packProfile`/`_buildProfileFromTicks` 边界用例可用 stub `buildProfileFromTicks` 输入/期望（依赖 O-2 落地后补全真实 profile 对拍）。
-- `sell-gate-layer.json`（`fsf_normalize`、`fsf_judge`、`sgl_activation`、`sgl_arms`、`sgl_decide`、`sgl_rows`、`sgl_judge`、`sgl_legacy_parity`）：每门真/假两侧 × 每条豁免链序 × 各类型 policy × 默认/显式配置（machineHold 开/关）× 检测腿/主动腿 × 手构/腿对象双形状；`rowValue`/`rowLine` 逐字字符串（含 fmt 舍入边界、-0、缺证据 '—'）。
-- `sell-side-analysis.json`（`profit_lock`、`sell_side_exits`、`stall_restart`、`pp_top_buyers`、`pp_aggregate`）：纯函数/常量/腿对象/恰线/缺键/空输入。
+- `tpa-gate.json`（`tpa_gate_pure`、`tpa_gate_merge`、`tpa_gate_index`、`tpa_gate_evaluate`、`tpa_gate_helpers`、`tpa_gate_align`、`tpa_gate_clock`、`tpa_gate_db`）：
+  - `tpa_gate_pure` 须含 **`evaluateTpaGate` 非法 `convictionLines` 的 `$jsThrow`** 与 `convictionLines:{}` 的 row.line `undefined` 阈值例；
+  - `tpa_gate_index` 须含「钱包与 token 各 2 行各裁 1 行 → `{rows:1,wallets:0}`」与「仅 token 删行 → `{rows:0,wallets:0}`」；
+  - `tpa_gate_helpers` 须含 `_packProfile` 30 键全字段/`tokenCount=200` 恰线、`_normalizeTokenProfile` 全分支（`!r→null`、first_tick_time 字符串 vs 数字、顶层 vs profile 优先级、`Date.parse` 失败 NaN、空串→null）、`_buildHoldingFactors`/`_gmgnShareStats`/`_collectTopHolders`/`_computeFloatStats`；
+  - `tpa_gate_align` 须含 `_alignClassifiedAsOf`（`categoryVisibleAtMs ?? classifiedAtMs` 严格 `>`，老数据回退 `classifiedAtMs`）；
+  - `tpa_gate_clock` 固定 fake clock：`evaluate` 的 `asOfMs` 缺失/非法回落与 `durationMs`、`initWalletTicksBuffer`/`trimWalletTicksBuffer` 缺省 now、`preloadRecentWalletTicks` 两处 `Date.now`（**禁止依赖真墙钟**，O-5）；
+  - `tpa_gate_db`（stub supabase 录制/断言，现有 JS 测试未覆盖）：`preloadRecentWalletTicks`（最新 id 首查、`lt('id',lastId)` 倒序分页、`MAX_PAGES=4000` 收缩、`new Date(block_time)` 过滤、升序 sort、`_liveTicksBufferStartMs = min`、失败 throw）、`preloadTokenProfiles`（100/批、并发 ≤8、`_queryTokenProfileChunk` 返回 null 不写 cache）、`_fetchTokenProfiles`（查询失败写 null）、`_fetchWalletTicks`/`_fetchWalletTicksBatch` DB 分支 query 形状与 error throw；
+  - `_packProfile`/`_buildProfileFromTicks` 的 O-2 依赖：可先用 stub `buildProfileFromTicks` 锁 wrapper 字段；`evaluate` 端到端真实 profile 对拍须待 O-2 的 builder/scorer spec 落地后录制，**不得手写 profile 冒充 builder 真值**。
+- `sell-gate-layer.json`（`fsf_normalize`、`fsf_judge`、`fsf_info_nongov_37`、`fsf_info_gov_43`、`sgl_activation`、`sgl_arms`、`sgl_decide`、`sgl_rows`、`sgl_judge`、`sgl_judge_early`、`sf_evaluate_early`、`sgl_legacy_parity`、`spike_leg_signature`）：
+  - **B1**：`fsf_info_nongov_37`（含非管辖 `recovery_hold` 命中仍 37 键）、`fsf_info_gov_43`；断言键集合存在/缺失（不仅值；6 键缺失不补 null）；
+  - **B2**：`sgl_judge_early`（`judgeSellGateLayer` 5 键，`pointType:null, gateLayer:null` 均在）、`sf_evaluate_early`（引擎包装层 3 键对照，M5 契约）；另加 `judgeSellGateLayer` 非管辖 37 键 info 传播；
+  - **B7**：`spike_leg_signature` 含 Unicode `\b`/`\s` 表（`xchg5Pct`/`é chg5Pct`/NBSP/tab/U+0085/U+3000/U+FEFF/`chg5Pct <`）与随机文本差分 fuzz；
+  - 每门真/假两侧 × 每条豁免链序 × 各类型 policy × 默认/显式配置（machineHold 开/关）× 检测腿/主动腿 × 手构/腿对象双形状；`rowValue`/`rowLine` 逐字字符串（含 fmt 舍入边界、-0、缺证据 '—'）；**dipBounce 签名门层豁免补 fixture（现有 JS 测试零覆盖，B10）**。
+- `sell-side-analysis.json`（`profit_lock`、`sell_side_exits`、`stall_restart`、`pp_top_buyers`、`pp_aggregate`）：
+  - **B3**：`PROFIT_LOCK_MCAP_TIERS` 5 完整对象（含 `key`/`label`/`nameLabel`，Low `nameLabel='低市值10以下'`）与 `PROFIT_LOCK_SELL_LEGS` 5 条**全字段（description 逐字全文）**；
+  - **B5**：`pp_top_buyers`/`pp_aggregate` 含 `rows=null/undefined/false/0`、`{}`/`5`、`'abc'`、`opts=null` 的 `$jsThrow`/输出；
+  - **B8**：`stall_restart` 含 `d=0/false/''/NaN/5/'abc'` 的 legs 快照（undef/NaN 用 `$jsUndefined`/`$jsNumber`）与 fail 项；
+  - **N8**：dipBounce/premiseFail/highProfit 腿对象 `description` 从 JS 录制逐字全文。
 - 交叉引用 fixture（不重复录制）：`core/fa-shared-constants.json`（`SELL_CAP_LINES`/`SELL_POLICY_VALUE_DOMAIN`/`STALL_QUIET_HOLD_DEFAULTS`/`ACTIVITY_HOLD_DEFAULTS`/`SELL_PASS_GATE_IDS`/`ENTRY_SMALL_SELL_BUNDLE*`/`MARKET_MAKER_BUY_TYPES`）；`core/fa-pure-monitors.json`（mm_shape）；`richer-strategy` 的 sell-point-type router fixtures（`SELL_POINT_TYPES` 注册表、分类真值表、policy resolve/validate、`effectiveSellPointTypePolicy`）。本 spec 的 §3.5 矩阵可在 Rust 集成测试中直接对 `SELL_POINT_TYPES` 注册表数据做断言。
 
 ### 6.4 inactive / dormant 临时开启对拍方式
@@ -1266,8 +1357,15 @@ rust/crates/richer-analysis/src/
     high_profit_no_backing_exit.rs
     stall_restart.rs
     participant_profile.rs
-  // 引用而非复制（richer-core）：sell_cap_lines / sell_policy_domain / market_maker_types /
-  //   mm_shape_monitor / act_stage / entry_small_sell_bundle / jsnum
+  // 引用而非复制（richer-core 实际路径，QA N2）：
+  //   fa_shared_constants.rs（SELL_CAP_LINES / SELL_POLICY_VALUE_DOMAIN / STALL_QUIET_HOLD_* /
+  //     ACTIVITY_HOLD_DEFAULTS / SELL_PASS_GATE_IDS L273 + validate_sell_pass_gate L277 /
+  //     MARKET_MAKER_BUY_TYPES / ACT_STAGE / ENTRY_SMALL_SELL_BUNDLE*）
+  //   fa_pure_monitors.rs（MM_SHAPE_BROKEN_MIN_SEC L1402 / is_mm_shape_exempt_buy_type L1541 /
+  //     is_mm_downside_exit_leg L1632）
+  //   jsnum（jsnum.rs / jsnum/）
+  // 未迁常量（QA N3）：STALL_SIGNATURE_FACTOR（stall-sell-leg 归属待定）/ PREMISE_FAIL_FACTOR
+  //   （entry-premise 归 richer-strategy M3）需单点提供后引用，不得在 richer-analysis 复制字面量。
   // 引用而非复制（richer-strategy）：classify_sell_point_type / policy resolve/validate（或由调用方注入 ClassifiedSellPointType 以避免循环）
 ```
 
@@ -1301,7 +1399,7 @@ rust/crates/richer-analysis/src/
 ## 8. OPEN-QUESTIONS（交 Lead / 用户裁定；不得擅自改语义）
 
 - **O-1 ledger/归属缺口**：`factor-sell-filter.js`、`sell-gate-layer.js`、`profit-lock-exit.js`、`dip-bounce-exit.js`、`premise-fail-exit.js`、`high-profit-no-backing-exit.js`、`participant-profile.js` 在 `ledger.json` 无条目（`test-matrix.json` 多标 `richer-strategy`）；`sell-point-type-router.js` 同时挂在 `analysis.point-type-router` 与 `strategy.sell-point-type-router`。请 Lead 确认本 spec 是否作为这些文件的权威 spec，并同步 ledger/test-matrix/crate 归属（本 spec 未改台账文件）。
-- **O-2 `wallet-profile-builder.js`（395）与 `wallet-scorer.js`（982）权威 spec 缺失**：TPA `evaluate` 完整链路与 `TPAPre_*` 旧键（`score`/`ratio`/`zhuangScore`/... 及 `conviction.enabled=false` 回滚）依赖这两模块；本 spec 只锁了 TPA 消费接口（§3.2.7）。请指定权威 spec/归属与 `_test_wallet_profile_builder`/`_test_wallet_scorer` 的测试映射；在此之前 A3 切片无法完整对拍。
+- **O-2 `wallet-profile-builder.js`（395）与 `wallet-scorer.js`（982）权威 spec 缺失**：TPA `evaluate` 完整链路与 `TPAPre_*` 旧键（`score`/`ratio`/`zhuangScore`/... 及 `conviction.enabled=false` 回滚）依赖这两模块；本 spec 只锁了 TPA 消费接口（§3.2.7）。QA 已确认两测试基线全绿：`_test_wallet_profile_builder.cjs` **103/0**、`_test_wallet_scorer.cjs` **214/0**；按 Lead 裁定另立独立 `richer-analysis/wallet-profile-scoring.md`（或 Lead 指定）并纳入测试映射，A3 完整 `evaluate` 对拍待其落地；`scripts/shared/wallet-category.js` 的 `HIGH_FREQ_THRESHOLD=200` 尚未落 `richer-core`，需单点落定并由该 spec 引用。在此之前 `tpa_gate` 仅验收 `tpa_io` trait + stub 夹具的 TPA 自身部分（§6.3）。
 - **O-3 `walletScore:null` 语义与实现冲突**：`mergeConfig` 注释「显式关闭评分」`merged.walletScore=null`，但 `evaluate` 调 `scoreTokenFromHolders(..., this._walletScore=null, ...)` 会抛 `Cannot read properties of null (reading 'strategy')` → 外层 catch 返回 `{status:'fail', reason, lines}`（fail-open 放行，实测 probe3）。按「不自行改语义」建议初版 Rust 逐位复刻该行为（fixture 记录），或请用户裁定是否修正为「跳过评分、legacy 字段置空」的等价语义并登记 `divergence.json` + 双行为 fixture。
 - **O-4 `machineHold.minNetBuyBnb` 负值**：`_normalizeMachineHold` 注释写「minNetBuyBnb ≥0」，代码只做 `typeof number && finite`（实测 `{minNetBuyBnb:-1}` 被接受）；`maxChg30Pct` 允许负值属设计。建议初版按代码逐位复刻（不得私自加拒绝），请确认是否作为已知 quirk 登记。
 - **O-5 非确定性字段 `durationMs` / `asOfMs` 回落时钟**：`TpaGateService.evaluate` 的 `durationMs = Date.now()-t0`（写入 `evaluateTpaGate` 结果、`buildTpaGateRow` 不显示但 gate-layer `tpaGate` section 与 `metadata.tpaFactors.TPAPre_analyzeDurationMs` 落库）；`asOfMs` 缺失时 service 取墙钟。请确认 fixture 协议：注入固定 `Clock`（优先）还是对 `durationMs` 做忽略/容差（`compare.cjs` 当前无忽略字段机制）。
@@ -1312,6 +1410,8 @@ rust/crates/richer-analysis/src/
 - **O-10 `stall-restart` `fail` 含 `buyers` 缺失不判**：`legs.buyers` 只留痕不参与判定；`SR_HOLDER_DUST_BNB` 被 `cheat-snapshot` 用作持仓者折算线——本 spec 保留该常量，snapshot 侧映射归 cheat-snapshot spec；请确认常量单一来源落点（core 或 analysis）。
 - **O-11 `participant-profile` `youngPct` 分母细节**：分子要求 `createdAtSec > 0`，分母只过滤 `!= null`（0/负值进分母不进分子）；实测按源码；确认逐位复刻而非「修正」。
 - **O-12 `tpa-gate` modular logger 共享**：JS 的 `_logger` 是模块级变量（最后构造的 service 覆盖全局 logger），Rust 建议改为每实例注入（行为在正常单实验进程下等价，多实例并行测试时 JS 会串 logger）。请确认该差异可接受（不影响判定输出）。
+- **O-13 `_initFactorSellFilter({enabled:false})` 抛 TypeError（QA N4 复核补正）**：`normalizeFactorSellFilterConfig({enabled:false})` 返回 `{normalized:null}`，但 `_initFactorSellFilter` 仅 `rawCfg==null` 早退；随后 `this._factorSellFilterCfg=null` → 仍执行 `assertSellPointTypesValid` → 再读 `r.normalized.smartHold` **抛 `TypeError: Cannot read properties of null (reading 'smartHold')`**（实测，发生于 logger.info 之前）。即 `factorSellFilter:{enabled:false}` 在 JS 引擎启动路径并非「关闭机制」，而是启动抛错（`_test_factor_sell_filter` H 段只测 null/undefined 与 enabled:true）。按「不自行改语义」初版 Rust 应逐位复刻该抛错行为，或请用户裁定是否改为真正关闭并登记 `divergence.json` + 双行为 fixture；不得静默改成关闭。
+- **O-14（QA N2 路径确认，非问题）**：`SELL_PASS_GATE_IDS` 已落 `richer-core/src/fa_shared_constants.rs`；`mm-shape` 实现在 `richer-core/src/fa_pure_monitors.rs`；本 spec 已按实际路径引用（§3.4.1 / §7.1）。
 
 ---
 
