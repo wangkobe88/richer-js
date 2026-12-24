@@ -60,13 +60,14 @@ fn raw_string(v: Option<&Value>) -> String {
     js::to_string_opt(v)
 }
 
-/// `String(v || '').trim()`
-fn or_default_trimmed(v: Option<&Value>) -> String {
+/// `String(v || '').trim()` with JS ToPrimitive TypeError propagation
+/// (W3-B4 checked semantics; `ServiceError::plain` → route fallback 500).
+fn or_default_trimmed(v: Option<&Value>) -> Result<String, ServiceError> {
     let raw = match v {
-        Some(x) if js::truthy(x) => js::to_string_js(x),
+        Some(x) if js::truthy(x) => js::to_string_js_checked(x).map_err(ServiceError::plain)?,
         _ => String::new(),
     };
-    js_trim(&raw).to_string()
+    Ok(js_trim(&raw).to_string())
 }
 
 /// JS `String.prototype.slice(start, end)` over UTF-16 code units (lossy for
@@ -124,7 +125,7 @@ fn value_key(v: Option<&Value>) -> String {
 /// `normalizeTokenAddress(addr)` — pure validator (spec §6.1).
 pub fn normalize_token_address(addr: Option<&Value>) -> Result<String, ServiceError> {
     let raw_for_string = match addr {
-        Some(v) if js::truthy(v) => js::to_string_js(v),
+        Some(v) if js::truthy(v) => js::to_string_js_checked(v).map_err(ServiceError::plain)?,
         _ => String::new(),
     };
     let v = js_trim(&raw_for_string).to_lowercase();
@@ -167,7 +168,7 @@ pub fn validate_collection_input(
     if js::js_length(trimmed) > 120 {
         return Err(ServiceError::with_status(400, "name 过长（≤120 字符）"));
     }
-    let desc = or_default_trimmed(description);
+    let desc = or_default_trimmed(description)?;
     Ok((trimmed.to_string(), desc))
 }
 
@@ -212,7 +213,7 @@ pub fn normalize_tags(tags: Option<&Value>) -> Result<Vec<String>, ServiceError>
         Some(Value::Array(items)) => items.clone(),
         other => {
             let s = match other {
-                Some(v) if js::truthy(v) => js::to_string_js(v),
+                Some(v) if js::truthy(v) => js::to_string_js_checked(v).map_err(ServiceError::plain)?,
                 _ => String::new(),
             };
             if js_trim(&s).is_empty() {
@@ -669,6 +670,7 @@ pub fn add_token(
             format!("该代币已在本集合中: {}", addr),
         ));
     }
+    let note_trimmed = or_default_trimmed(note)?;
     let insert_body = super::obj_req(vec![
         ("collection_id", collection_id.clone()),
         ("token_address", Value::String(addr.clone())),
@@ -678,7 +680,7 @@ pub fn add_token(
                 .cloned()
                 .unwrap_or(Value::Null),
         ),
-        ("note", Value::String(or_default_trimmed(note))),
+        ("note", Value::String(note_trimmed)),
         ("token_meta", build_token_meta_snapshot(&chosen)),
     ]);
     let ins_q = Query::insert("case_collection_tokens", insert_body)
@@ -705,7 +707,8 @@ pub fn update_token_note(
     note: Option<&Value>,
 ) -> Result<Value, ServiceError> {
     let addr = normalize_token_address(token_address)?;
-    let body = super::obj_req(vec![("note", Value::String(or_default_trimmed(note)))]);
+    let note_trimmed = or_default_trimmed(note)?;
+    let body = super::obj_req(vec![("note", Value::String(note_trimmed))]);
     let q = Query::update("case_collection_tokens", body)
         .eq("collection_id", collection_id.clone())
         .eq_str("token_address", &addr)

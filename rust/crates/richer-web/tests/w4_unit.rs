@@ -1539,3 +1539,174 @@ fn w4_tag_sort_mixed_utf16_code_units_div_m6_010() {
         Some(labels.len())
     );
 }
+
+#[test]
+fn w4_b4_to_primitive_errors_500_zero_writes() {
+    // W3-B4 shared ToPrimitive TypeError on W4 input coercion paths: JS
+    // `String(obj)` with an own non-callable `toString` throws TypeError →
+    // route fallback 500 same message, following JS call order (pre-DB or
+    // after prior reads) with no collection/member/tag write.
+    const MSG: &str = "Cannot convert object to primitive value";
+
+    // Pure helpers propagate checked TypeError (status None → route 500).
+    let e = validate_collection_input(Some(&json!("N")), Some(&json!({"toString": 1}))).unwrap_err();
+    assert_eq!(e.status, None);
+    assert_eq!(e.message, MSG);
+    // JS validates name before coercing description.
+    let e = validate_collection_input(Some(&json!(12)), Some(&json!({"toString": 1}))).unwrap_err();
+    assert_eq!(e.status, Some(400));
+    assert_eq!(e.message, "name 必填（非空字符串）");
+    let e = normalize_token_address(Some(&json!({"toString": 1}))).unwrap_err();
+    assert_eq!(e.status, None);
+    assert_eq!(e.message, MSG);
+    let e = normalize_tags(Some(&json!({"toString": 1}))).unwrap_err();
+    assert_eq!(e.status, None);
+    assert_eq!(e.message, MSG);
+    // Array items are typeof-checked before trim → 400, no ToPrimitive.
+    let e = normalize_tags(Some(&json!(["ok", {"toString": 1}]))).unwrap_err();
+    assert_eq!(e.status, Some(400));
+    assert_eq!(e.message, "tag 必填（字符串）");
+
+    // create description {"toString":1}: validate throws before _client() → zero DB.
+    let b = build(json!({}), json!({}), None, NOW_MS);
+    let r = b.app.handle(req(
+        "POST",
+        "/api/case-collections",
+        Some(json!({"name": "N", "description": {"toString": 1}})),
+    ));
+    assert_eq!(r.status, 500);
+    assert_eq!(
+        body_text(&r),
+        format!("{{\"success\":false,\"error\":\"{MSG}\"}}")
+    );
+    assert!(b.db.calls().is_empty());
+
+    // update description {"toString":1}: validate before clock/DB → zero DB.
+    let b = build(json!({"case_collections": [col("c1")]}), json!({}), None, NOW_MS);
+    let r = b.app.handle(req(
+        "PUT",
+        "/api/case-collections/c1",
+        Some(json!({"name": "N", "description": {"toString": 1}})),
+    ));
+    assert_eq!(r.status, 500);
+    assert_eq!(body_json(&r)["error"], MSG);
+    assert!(b.db.calls().is_empty());
+
+    // Control: {"valueOf":1} falls back to inherited Object.prototype.toString.
+    let b = build(json!({}), json!({}), None, NOW_MS);
+    let r = b.app.handle(req(
+        "POST",
+        "/api/case-collections",
+        Some(json!({"name": "N", "description": {"valueOf": 1}})),
+    ));
+    assert_eq!(r.status, 201);
+    assert_eq!(body_json(&r)["data"]["description"], "[object Object]");
+    assert_eq!(
+        b.db.calls()[0].body.as_ref().expect("insert body")["description"],
+        "[object Object]"
+    );
+
+    // addToken note {"toString":1}: sweep already consumed by prior request in
+    // JS; then collection select → wss_events select → dup select → insert body
+    // `String(note || '').trim()` throws before the member insert.
+    let token_state = json!({
+        "case_collections": [col("c1")],
+        "wss_events": [create_event(12, A1)],
+    });
+    let b = build(token_state.clone(), json!({}), None, NOW_MS);
+    let _ = b.app.handle(req("GET", "/api/case-collections", None));
+    let warm = b.db.calls().len();
+    let r = b.app.handle(req(
+        "POST",
+        "/api/case-collections/c1/tokens",
+        Some(json!({"tokenAddress": A1, "note": {"toString": 1}})),
+    ));
+    assert_eq!(r.status, 500);
+    assert_eq!(body_json(&r)["error"], MSG);
+    let calls = b.db.calls()[warm..].to_vec();
+    assert_eq!(
+        calls
+            .iter()
+            .map(|c| (c.table.as_str(), c.op.as_str()))
+            .collect::<Vec<_>>(),
+        vec![
+            ("case_collections", "select"),
+            ("wss_events", "select"),
+            ("case_collection_tokens", "select"),
+        ],
+        "no insert/tag upsert after note coercion failure"
+    );
+    assert_eq!(
+        b.db.state_snapshot()
+            .get("case_collection_tokens")
+            .cloned()
+            .unwrap_or_default(),
+        Vec::<Value>::new()
+    );
+
+    // addToken tokenAddress {"toString":1}: String(addr || '') throws before
+    // any collection/event read (after one-shot sweep).
+    let b = build(json!({"case_collections": [col("c1")]}), json!({}), None, NOW_MS);
+    let _ = b.app.handle(req("GET", "/api/case-collections", None));
+    let warm = b.db.calls().len();
+    let r = b.app.handle(req(
+        "POST",
+        "/api/case-collections/c1/tokens",
+        Some(json!({"tokenAddress": {"toString": 1}})),
+    ));
+    assert_eq!(r.status, 500);
+    assert_eq!(body_json(&r)["error"], MSG);
+    assert_eq!(b.db.calls().len(), warm, "no DB call after address coercion failure");
+
+    // addToken tags {"toString":1}: non-array String(tags || '') throws after
+    // address validation, before collection/event reads; zero writes.
+    let b = build(json!({"case_collections": [col("c1")]}), json!({}), None, NOW_MS);
+    let _ = b.app.handle(req("GET", "/api/case-collections", None));
+    let warm = b.db.calls().len();
+    let r = b.app.handle(req(
+        "POST",
+        "/api/case-collections/c1/tokens",
+        Some(json!({"tokenAddress": A1, "tags": {"toString": 1}})),
+    ));
+    assert_eq!(r.status, 500);
+    assert_eq!(body_json(&r)["error"], MSG);
+    assert_eq!(b.db.calls().len(), warm, "no DB call after tags coercion failure");
+
+    // addToken tags ["ok", {"toString":1}]: normalizeTag rejects non-string
+    // item as 400 (not TypeError), before any DB query.
+    let b = build(json!({"case_collections": [col("c1")]}), json!({}), None, NOW_MS);
+    let _ = b.app.handle(req("GET", "/api/case-collections", None));
+    let warm = b.db.calls().len();
+    let r = b.app.handle(req(
+        "POST",
+        "/api/case-collections/c1/tokens",
+        Some(json!({"tokenAddress": A1, "tags": ["ok", {"toString": 1}]})),
+    ));
+    assert_eq!(r.status, 400);
+    assert_eq!(body_json(&r)["error"], "tag 必填（字符串）");
+    assert_eq!(b.db.calls().len(), warm);
+
+    // updateTokenNote note {"toString":1}: String(note || '') is evaluated
+    // while building the update body before any DB query → zero DB, no update.
+    let b = build(
+        json!({"case_collection_tokens": [member(A1, json!({}))]}),
+        json!({}),
+        None,
+        NOW_MS,
+    );
+    let r = b.app.handle(req(
+        "PUT",
+        &format!("/api/case-collections/c1/tokens/{A1}"),
+        Some(json!({"note": {"toString": 1}})),
+    ));
+    assert_eq!(r.status, 500);
+    assert_eq!(body_json(&r)["error"], MSG);
+    assert!(b.db.calls().is_empty());
+    let rows = b
+        .db
+        .state_snapshot()
+        .get("case_collection_tokens")
+        .cloned()
+        .unwrap_or_default();
+    assert_eq!(rows[0]["note"], "");
+}

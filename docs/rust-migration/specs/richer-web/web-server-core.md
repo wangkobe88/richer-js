@@ -1004,6 +1004,7 @@ WebAppState {
 - `normalizeTags(tags)`（115-128）：数组或逗号分隔字符串（trim 空串→[]）；逐个 normalizeTag，保序去重；任一非法整体 400。
 - `buildTokenMetaSnapshot(createRow)`（135-142）：`{payload: createRow.payload||{}, blockTimeIso: createRow.block_time||null, sourceEventId: Number(createRow.id)（若 !=null）否则 null, platform: createRow.platform||'fourmeme'}`。
 - 导出（844-857）：`CaseCollectionService` + 上述 helper/常量。
+- **入参字符串化（W3-B4 checked ToPrimitive，2026-12-25 补记）**：`validateCollectionInput` 的 description、`normalizeTokenAddress` 的 addr、`normalizeTags` 的非数组 tags、`addToken`/`updateTokenNote` 的 note 均按 JS `String(v || '').trim()` 的 checked ToPrimitive 语义求值：对象含自有不可调用 `toString` → TypeError `Cannot convert object to primitive value` → 路由 fallback 500（`status` 缺省），失败点之前无新增写（create/update/updateTokenNote/坏 addr 或 tags 零 DB 写；addToken 坏 note 不写成员行，若同带合法 tags 则按 JS 顺序已先 upsert 标签）；`{valueOf:1}` 等无自有 `toString` 对象仍回退 `[object Object]`。抛错点按 JS 调用序：create/update 校验先于任何 DB；addToken 先 sweep 再 addr→tags，note 在 insert body 构造处（前置读/标签写之后、成员 insert 之前）；updateTokenNote note 先于 update 查询。`normalizeTags` 数组元素仍先 `typeof !== 'string'` → 400 `tag 必填（字符串）`（不触发 ToPrimitive）。B5 字面量 `$jsNonFiniteNumber` 标记冲突由共享层修复，W4 不自建解码。
 
 ### 6.2 `CaseCollectionService` 类（委托注入 `deps.client` 供零 DB 单测）
 
