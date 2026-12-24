@@ -588,6 +588,9 @@ impl ReplaySink for BufferedReplaySink {
     fn add_signal_insert(&mut self, row: Value) {
         BufferedReplaySink::add_signal_insert(self, row);
     }
+    fn direct_signal_insert(&mut self, row: Value) {
+        BufferedReplaySink::direct_insert(self, "strategy_signals", row);
+    }
     fn add_signal_update(&mut self, signal_id: Value, update_data: Value) {
         BufferedReplaySink::add_signal_update(self, signal_id, update_data);
     }

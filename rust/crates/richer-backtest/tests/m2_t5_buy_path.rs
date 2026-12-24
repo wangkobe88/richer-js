@@ -217,11 +217,7 @@ fn config() -> ReplayConfig {
     }
 }
 
-fn engine_with_buy_leg(buy_leg: serde_json::Value) -> StrategyEngine {
-    let sell = json!({
-        "id": "sell_1", "name": "Sell", "action": "sell", "priority": 1,
-        "condition": "profitPercent > 100", "bypassDebounce": true
-    });
+fn engine_with_legs(buy_leg: serde_json::Value, sell: serde_json::Value) -> StrategyEngine {
     let legs = vec![JsVal::from_json_value(&buy_leg), JsVal::from_json_value(&sell)];
     let mut eng = StrategyEngine::new();
     eng.load_strategies(&legs, None, None, None).unwrap();
@@ -229,6 +225,13 @@ fn engine_with_buy_leg(buy_leg: serde_json::Value) -> StrategyEngine {
 }
 
 fn base_init(buy_leg: serde_json::Value) -> RuntimeInit {
+    base_init_legs(buy_leg, json!({
+        "id": "sell_1", "name": "Sell", "action": "sell", "priority": 1,
+        "condition": "profitPercent > 100", "bypassDebounce": true
+    }))
+}
+
+fn base_init_legs(buy_leg: serde_json::Value, sell_leg: serde_json::Value) -> RuntimeInit {
     RuntimeInit {
         experiment_id: "exp-t5".into(),
         initial_balance: 100.0,
@@ -249,9 +252,13 @@ fn base_init(buy_leg: serde_json::Value) -> RuntimeInit {
         stop_loss: ParsedStopLoss { price_pct: None, time_sec: None, scan_interval_ms: None },
         sell_hard_exits_enabled: true,
         burst_cooldown: false,
+        burst_cooldown_config: None,
+        stalled_sell_leg_scan_enabled: false,
+        stalled_scan_after_sec: 45.0,
+        max_sell_debounce_ms: 3500.0,
         premise_enabled: false,
         cum_loss_lock_pct: None,
-        strategy_engine: engine_with_buy_leg(buy_leg),
+        strategy_engine: engine_with_legs(buy_leg, sell_leg),
         buy_trigger_keys: None,
         trigger_cheap_keys: None,
         sg_excluded_ids: None,
@@ -264,6 +271,10 @@ fn base_init(buy_leg: serde_json::Value) -> RuntimeInit {
 }
 
 fn run_engine(init: RuntimeInit, ticks: Vec<ReplayTick>) -> (Arc<Mutex<richer_backtest::backtest_io::MemoryWriteStore>>, richer_backtest::replay::ReplayRunOutcome) {
+    run_engine_fa(init, ticks, SimpleFa::new())
+}
+
+fn run_engine_fa(init: RuntimeInit, ticks: Vec<ReplayTick>, fa: SimpleFa) -> (Arc<Mutex<richer_backtest::backtest_io::MemoryWriteStore>>, richer_backtest::replay::ReplayRunOutcome) {
     let clock = Arc::new(AllClock(1_700_000_000_000));
     let ids = Arc::new(SeqIds::new());
     let logger = Arc::new(RecordingLogger::new());
@@ -283,7 +294,7 @@ fn run_engine(init: RuntimeInit, ticks: Vec<ReplayTick>) -> (Arc<Mutex<richer_ba
         ticks,
         meta_map(),
         Vec::new(),
-        Box::new(SimpleFa::new()),
+        Box::new(fa),
         Box::new(NoopHooks),
         Box::new(sink),
     )
@@ -421,4 +432,122 @@ fn u1_unified_gate_services_constructed_and_invoked() {
         "signal metadata={}",
         sig["metadata"]
     );
+}
+
+
+fn buy_pure() -> serde_json::Value {
+    json!({"id": "buy_1", "name": "BuyA", "action": "buy", "priority": 1, "condition": "currentPrice > 0"})
+}
+
+#[test]
+fn t6_immediate_sell_bypass_metadata_and_execution() {
+    let sell = json!({
+        "id": "sell_1", "name": "SellA", "action": "sell", "priority": 1,
+        "condition": "currentPrice > 0", "bypassDebounce": true
+    });
+    let init = base_init_legs(buy_pure(), sell);
+    let base = 1_700_000_000_000.0;
+    let (store, outcome) = run_engine(init, vec![tick("0xt", base), tick("0xt", base + 500.0)]);
+    assert!(outcome.completed, "{:?}", outcome.error);
+    assert_eq!(outcome.metrics.total_signals, 2);
+    assert_eq!(outcome.metrics.executed_signals, 2);
+    let g = store.lock().unwrap();
+    let signals: Vec<_> = g.rows_for("strategy_signals");
+    let trades: Vec<_> = g.rows_for("trades");
+    assert_eq!(signals.len(), 2, "inserts={:?}", g.inserts);
+    assert_eq!(trades.len(), 2);
+    let sell_sig = signals.iter().find(|r| r["action"] == "sell").unwrap();
+    assert_eq!(sell_sig["reason"], "SellA");
+    assert_eq!(sell_sig["confidence"].as_f64(), Some(80.0));
+    assert_eq!(sell_sig["metadata"]["buyPrice"].as_f64(), Some(0.5));
+    assert_eq!(sell_sig["metadata"]["profitPercent"].as_f64(), Some(0.0));
+    assert_eq!(sell_sig["metadata"]["sellDebounce"]["mode"], "bypass");
+    assert_eq!(sell_sig["metadata"]["execution_status"], "executed");
+    assert!(sell_sig["metadata"]["holdDuration"].is_number());
+    assert!(sell_sig["metadata"]["trendFactors"].is_object());
+    let sell_trade = trades.iter().find(|r| r["trade_direction"] == "sell").unwrap();
+    assert_eq!(sell_trade["input_amount"], "0.2");
+    assert_eq!(sell_trade["output_amount"], "0.1");
+    assert_eq!(sell_trade["metadata"]["sellPercentage"].as_f64(), Some(1.0));
+    assert_eq!(sell_trade["metadata"]["buyPrice"].as_f64(), Some(0.5));
+}
+
+#[test]
+fn t6_sell_confirm_window_fires_after_debounce_and_traces() {
+    let sell = json!({
+        "id": "sell_w", "name": "SellW", "action": "sell", "priority": 1,
+        "condition": "currentPrice > 0",
+        "sellDebounce": {"debounceMs": 1000, "minTicks": 0, "maxWaitMs": 5000}
+    });
+    let init = base_init_legs(buy_pure(), sell);
+    let base = 1_700_000_000_000.0;
+    let (store, outcome) = run_engine(
+        init,
+        vec![
+            tick("0xt", base),
+            tick("0xt", base + 500.0),
+            tick("0xt", base + 1600.0),
+        ],
+    );
+    assert!(outcome.completed, "{:?}", outcome.error);
+    let g = store.lock().unwrap();
+    let signals: Vec<_> = g.rows_for("strategy_signals");
+    assert_eq!(signals.len(), 2, "signals={:?}", signals);
+    let sell_sig = signals.iter().find(|r| r["action"] == "sell").unwrap();
+    assert_eq!(sell_sig["reason"], "SellW");
+    let sd = &sell_sig["metadata"]["sellDebounce"];
+    assert_eq!(sd["mode"], "window");
+    assert_eq!(sd["debounceMs"].as_f64(), Some(1000.0));
+    assert_eq!(sd["minTicks"].as_f64(), Some(0.0));
+    assert_eq!(sd["maxWaitMs"].as_f64(), Some(5000.0));
+    assert!(sd["waitMs"].as_f64().unwrap() >= 0.0);
+    assert_eq!(g.rows_for("trades").len(), 2);
+}
+
+#[test]
+fn t5_unwired_premise_and_fp_retry_fail_loud() {
+    let mut init = base_init(buy_pure());
+    init.premise_enabled = true;
+    let clock = Arc::new(AllClock(1_700_000_000_000));
+    let ids = Arc::new(SeqIds::new());
+    let err = BacktestRuntime::new(init, clock.clone(), ids.clone()).err().unwrap();
+    assert!(err.contains("premise"), "{}", err);
+
+    let buy = json!({
+        "id": "buy_fp", "name": "GateBuy", "action": "buy", "priority": 1,
+        "condition": "currentPrice > 0", "signalGate": {"maxTriggers": 1, "fpRetry": 2}
+    });
+    let mut init2 = base_init(buy);
+    init2.signal_gate_real = true;
+    let err2 = BacktestRuntime::new(init2, clock, ids).err().unwrap();
+    assert!(err2.contains("FP retry"), "{}", err2);
+}
+
+#[test]
+fn t6_stop_loss_hard_exit_blocks_strategy_sell() {
+    let sell = json!({
+        "id": "sell_1", "name": "SellA", "action": "sell", "priority": 1,
+        "condition": "currentPrice > 100", "bypassDebounce": true
+    });
+    let mut init = base_init_legs(buy_pure(), sell);
+    init.stop_loss = ParsedStopLoss { price_pct: Some(-30.0), time_sec: None, scan_interval_ms: None };
+    let mut fa = SimpleFa::new();
+    fa.factors.insert_number("profitPercent", -50.0);
+    let base = 1_700_000_000_000.0;
+    let (store, outcome) = run_engine_fa(
+        init,
+        vec![tick("0xt", base), tick("0xt", base + 500.0)],
+        fa,
+    );
+    assert!(outcome.completed, "{:?}", outcome.error);
+    let g = store.lock().unwrap();
+    let signals: Vec<_> = g.rows_for("strategy_signals");
+    let sell_sig = signals.iter().find(|r| r["action"] == "sell").unwrap();
+    assert!(
+        sell_sig["reason"].as_str().unwrap().starts_with("止损-价格跌破成本线"),
+        "reason={}",
+        sell_sig["reason"]
+    );
+    assert_eq!(sell_sig["metadata"]["strategyId"], "stopLossPrice");
+    assert_eq!(g.rows_for("trades").len(), 2);
 }

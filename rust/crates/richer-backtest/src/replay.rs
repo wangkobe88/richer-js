@@ -172,6 +172,7 @@ pub trait LoopFa {
     fn get_first_block_buyer_exit(&self, _token: &str) -> Option<richer_fa::types::FirstBlockExit> {
         None
     }
+    fn clear_first_block_buyer_exit(&mut self, _token: &str) {}
     fn get_slam_no_cover_exit(&self, _token: &str, _now_ms: f64) -> Option<richer_fa::types::SlamHit> {
         None
     }
@@ -438,6 +439,9 @@ impl LoopFa for RichFa {
     }
     fn get_first_block_buyer_exit(&self, token: &str) -> Option<richer_fa::types::FirstBlockExit> {
         self.inner.get_first_block_buyer_exit(token, None)
+    }
+    fn clear_first_block_buyer_exit(&mut self, token: &str) {
+        self.inner.clear_first_block_buyer_exit(token, None);
     }
     fn get_slam_no_cover_exit(&self, token: &str, now_ms: f64) -> Option<richer_fa::types::SlamHit> {
         self.inner.get_slam_no_cover_exit(token, now_ms).ok().flatten()
@@ -1032,6 +1036,9 @@ pub trait ReplaySink {
     // ── T5/T6/T7 row write seams (defaults no-op for T4 scripted sinks) ──
     fn add_signal_insert(&mut self, _row: Value) {}
     fn add_signal_update(&mut self, _signal_id: Value, _update_data: Value) {}
+    fn direct_signal_insert(&mut self, row: Value) {
+        self.add_signal_insert(row);
+    }
     fn add_trade_insert(&mut self, _row: Value) {}
     fn add_token_status_update_direct(&mut self, token_address: &str, status: &str) {
         self.add_token_status_update(token_address, status, "");
