@@ -1,0 +1,290 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "manual_anchors",
+  "file": "manual_anchors_ref.json",
+  "module": "richer-analysis::buy_point::manual_anchors_ref",
+  "jsModule": [],
+  "baselineCommit": "093732b360a3301b47c136114567afcf3b8284df",
+  "spec": "docs/rust-migration/specs/richer-analysis/buy-point-analysis.md",
+  "specSha256": "6d7bccb6c424753e0ec168d94c9ceba3c1a12999abd23fc9817793304ba04d97",
+  "nodeVersion": "v23.4.0",
+  "generatedBy": "scripts/rust-parity/record-m3-buy-point-fixtures.cjs",
+  "sourceSha256": {
+    "config/rosters/famous-copy-wallets.json": "7efe094251f9ccd0220ffd8dd8339f17a808dfb9acc051a0daee83675b52ce2a",
+    "scripts/buy-point/data/manual-anchors.json": "d9310ba2ffbcb0c5642dd042941a62da02dfd9801bacd974a6999089a1cd15b2",
+    "src/market-analysis/BuyPointCheckService.js": "a00bd0faa7fb0f7d3f76586c5fc1a300ec587c9c00a233857a840012b7fbc869",
+    "src/market-analysis/buy-point-result-mapper.js": "c8a908e5142232627f50139cac77b09848899044fb4ea8722cf189fd47c66853",
+    "src/market-analysis/buy-point-snapshot.js": "744eda87349a8a5aaa53afadccbb5a651ab114f30e2f7edfac12eaca126b9df3",
+    "src/market-analysis/cheat-snapshot.js": "0a1d3bffc769770f3479192c9ca9e5d43eceb7791940c1148414511b19f28c2b",
+    "src/market-analysis/factor-pre-buy-check.js": "8616363d8a5483310c81b70e084ef0f8d0bfeb2ee078efb525782b48f1d42a39",
+    "src/market-analysis/factor-responders.js": "9038af5d690cd301ca99baf0d6cdb9266dd28fa56f00a4e042359221189e7549",
+    "src/market-analysis/launch-price.js": "c15c8272247b9db34743aac35e2cb6df119b63c2b5cd37d7c6542b7b7e264e5b",
+    "src/market-analysis/module-registry.js": "8d9a929a9b85006b0282de7d8ab5faeec57fe6a1294ac0d39bb1d019f3156060",
+    "src/market-analysis/participant-profile.js": "774e790817fbcf33d323f9aa25b05f95185e42e98bad7978de80188dbf188777",
+    "src/market-analysis/point-type-router.js": "93d3e96d88a9755c494498f9d9e91fcacbf4633fea43d586b9a94a0726b3f537",
+    "src/trading-engine/core/gate-layer.js": "016740f13978073e530ac90ffde64b38652eb87afe3b0d2027ffffc45d3ff2ae",
+    "src/trading-engine/pre-check/aggregator-routers.js": "b062327742c84bf65e435240b7754eabbc5f0120e92380ff1856f29c25b4104f"
+  },
+  "encoding": {
+    "codec": "scripts/rust-parity/core-fixture-codec.cjs",
+    "conventions": "NaN/±Infinity/-0→$jsNumber; undefined→$jsUndefined; Set→$jsSet; Map→$jsMap; Error→$jsThrow; 缺失键≠null（域内对象缺键即不出现）"
+  },
+  "description": "manual-anchors.json 只读参考（不重建 rows；大 fixture 依 spec §6.2 在 182 导出）：bytes/sha256/87 锚/kind 分布 tick10 ladder16 set38 signal22 trade1/expect.bucket neutral28 poor55 good3 null1/model 79 锚/questionVersion 分布（跨 BP12–BP69，不得按 BP69 过滤）/3 条 entryShape 锚 BPA-085/086/087/边界锚 BPA-007(seqNo:null)/045(#mark)/073(locator 26 vs set 13)/079(locator 102 vs set 28)",
+  "reconstructionRules": {
+    "signal": "优先 locator.anchorTickCount ?? setPoint.anchorTickCount；覆盖：BPA-073 locator 26（set BP-S064=13）、BPA-079 locator 102（set BP-S054=28）以 locator 为准；BPA-045 为 mark 锚 → marks 首条 tickNo=3（at 2026-11-05T08:16:17.01+00:00, legId buy_5_6）",
+    "set": "38/38 set 均有 anchorTickCount；locator 均无 → fallback 取 set point.anchorTickCount",
+    "tick": "优先 locator.seqNo；BPA-007 seqNo:null → 按 blockNumber 131763639 + logIndex 15 匹配，anchorTickCount=含匹配行的 1-based 序号",
+    "ladder": "locator.set + pointId（或 ladder.rowIndexOfToken）取 set point；按 triggeredAt/rowBlockTime 截断",
+    "trade": "1 锚 BPA-xxx；按 trades/set 指针取成交时刻与 token ticks 截窗（见 scripts/buy-point/run.mjs）",
+    "expect": "expect.bucket 为人工裁定（含 good 历史桶），不作 mapper 输出 oracle；BPF3 不产 good；固定表 output agreement 为一致性报告非 pass/fail"
+  },
+  "largeFixtureNote": "sets/*-ticks 与 manual-anchors 逐锚重建 rows 需 182 / DB 导出的 per-anchor rows JSON；本文件仅只读元数据参考登记（spec §6.2）",
+  "expectIds": [
+    "manual_anchors_ref_readonly"
+  ],
+  "fixtures": [
+    {
+      "id": "bp_manual_anchors_ref",
+      "description": "manual-anchors 口径参考（只读）",
+      "sourceTest": "spec §6.2 / QA B2",
+      "notes": null,
+      "ops": [
+        {
+          "op": "manualAnchors.ref",
+          "expectId": "manual_anchors_ref_readonly"
+        }
+      ],
+      "expect": {
+        "manual_anchors_ref_readonly": {
+          "file": "scripts/buy-point/data/manual-anchors.json",
+          "bytes": 95357,
+          "sha256": "d9310ba2ffbcb0c5642dd042941a62da02dfd9801bacd974a6999089a1cd15b2",
+          "version": 1,
+          "case": "BP13",
+          "anchorCount": 87,
+          "kindCounts": {
+            "tick": 10,
+            "ladder": 16,
+            "set": 38,
+            "signal": 22,
+            "trade": 1
+          },
+          "expectBucketCounts": {
+            "neutral": 28,
+            "poor": 55,
+            "good": 3,
+            "null": 1
+          },
+          "modelAnchorCount": 79,
+          "questionVersionCounts": {
+            "BP13": 18,
+            "BP15": 29,
+            "BP14": 1,
+            "BP12（生产）": 1,
+            "BP17": 6,
+            "BP22": 3,
+            "BP23": 1,
+            "BP26": 2,
+            "BP27": 1,
+            "BP28": 1,
+            "BP31": 3,
+            "BP32": 1,
+            "BP35": 1,
+            "BP36": 3,
+            "BP37": 1,
+            "BP38": 1,
+            "BP39": 4,
+            "BP69": 2
+          },
+          "entryShapeAnchors": [
+            {
+              "anchorId": "BPA-085",
+              "kind": "tick",
+              "expect": {
+                "bucket": "neutral",
+                "entryShape": "normal_dip"
+              }
+            },
+            {
+              "anchorId": "BPA-086",
+              "kind": "tick",
+              "expect": {
+                "bucket": "poor",
+                "entryShape": "malicious_dump"
+              }
+            },
+            {
+              "anchorId": "BPA-087",
+              "kind": "tick",
+              "expect": {
+                "bucket": null,
+                "entryShape": "normal_dip"
+              }
+            }
+          ],
+          "edgeAnchors": [
+            {
+              "anchorId": "BPA-007",
+              "kind": "tick",
+              "tokenAddress": "0xea7886d590ba1d7d6d4e7761148ba26405c67777",
+              "locator": {
+                "tickId": 11147037,
+                "seqNo": null,
+                "blockNumber": 131763639,
+                "logIndex": 15,
+                "blockTime": "2026-11-05T05:49:33Z",
+                "txPrefix": "0x2d3e3b0fd5",
+                "priceBnb": 9.370517807575567e-9
+              },
+              "expect": {
+                "bucket": "neutral"
+              },
+              "model": null
+            },
+            {
+              "anchorId": "BPA-045",
+              "kind": "signal",
+              "tokenAddress": "0xeefe9f2fcb5453d4d08f62c8b8a07b798b384444",
+              "locator": {
+                "set": "bp-2026-11-05-v73-trades-signals#mark",
+                "pointId": null,
+                "legId": "buy_5_6",
+                "legName": "v1-t6 首触发（tick3/70，vsFirst +10.1%）",
+                "triggeredAt": "2026-11-05T08:16:17Z"
+              },
+              "expect": {
+                "bucket": "good"
+              },
+              "model": {
+                "bucket": null,
+                "prob": null,
+                "rule": "bp_gate_insufficient_ticks（v73 时点门内拒未评；BP9 放行后同形状锚窗 3<8 仍不烧 Jev）",
+                "run": "v73 生产轨迹",
+                "questionVersion": "BP12（生产）"
+              }
+            },
+            {
+              "anchorId": "BPA-073",
+              "kind": "signal",
+              "tokenAddress": "0x490da05a44bd886391d48f6cbfb1d7bbc7584444",
+              "locator": {
+                "set": "bp-2026-11-06-v73-signals",
+                "pointId": "BP-S064",
+                "triggeredAt": "2026-11-05T07:55:39Z",
+                "anchorTickCount": 26
+              },
+              "expect": {
+                "bucket": "poor"
+              },
+              "model": {
+                "bucket": "poor",
+                "prob": 1,
+                "rule": "chip_gate",
+                "run": "bp28-parity",
+                "questionVersion": "BP31"
+              }
+            },
+            {
+              "anchorId": "BPA-079",
+              "kind": "signal",
+              "tokenAddress": "0x0cd4cee39ed16ad3e39e3b261dc592648d137777",
+              "locator": {
+                "set": "bp-2026-11-06-v73-signals",
+                "pointId": "BP-S054",
+                "triggeredAt": "2026-11-05T07:21:58Z",
+                "anchorTickCount": 102
+              },
+              "expect": {
+                "bucket": "poor"
+              },
+              "model": {
+                "bucket": "poor",
+                "prob": 0.58,
+                "rule": "pattern_gate",
+                "run": "bp37-parity",
+                "questionVersion": "BP37"
+              }
+            },
+            {
+              "anchorId": "BPA-085",
+              "kind": "tick",
+              "tokenAddress": "0xdc01e828e3ef05cbbf21c934ace1dab571447777",
+              "locator": {
+                "tickId": 5780560,
+                "seqNo": 11,
+                "blockNumber": 127112985,
+                "logIndex": 1839,
+                "blockTime": "2026-10-12T00:10:10Z",
+                "txPrefix": "0x26ff2f32",
+                "priceBnb": 7.08520037e-9
+              },
+              "expect": {
+                "bucket": "neutral",
+                "entryShape": "normal_dip"
+              },
+              "model": null
+            },
+            {
+              "anchorId": "BPA-086",
+              "kind": "tick",
+              "tokenAddress": "0x6957ace830287a43996bc218fec5c025b17f7777",
+              "locator": {
+                "tickId": 5926815,
+                "seqNo": 67,
+                "blockNumber": 127187600,
+                "logIndex": 150,
+                "blockTime": "2026-10-12T09:33:42Z",
+                "txPrefix": "0x9b97076e",
+                "priceBnb": 5.290188038021405e-9
+              },
+              "expect": {
+                "bucket": "poor",
+                "entryShape": "malicious_dump"
+              },
+              "model": {
+                "bucket": "neutral",
+                "prob": null,
+                "rule": "gates_passed",
+                "run": "bt-v147-af1",
+                "questionVersion": "BP69"
+              }
+            },
+            {
+              "anchorId": "BPA-087",
+              "kind": "tick",
+              "tokenAddress": "0x4229ef42544901fb5f914fe674f929fdfeca7777",
+              "locator": {
+                "tickId": 7947655,
+                "seqNo": 18,
+                "blockNumber": 128515267,
+                "logIndex": 70,
+                "blockTime": "2026-10-19T07:35:58Z",
+                "txPrefix": "0xa009994b",
+                "priceBnb": 6.818636543e-9
+              },
+              "expect": {
+                "bucket": null,
+                "entryShape": "normal_dip"
+              },
+              "model": {
+                "bucket": "poor",
+                "prob": 0.6,
+                "rule": "entry_gate",
+                "run": "bt-v159-fp26fp27-48h-win1019",
+                "questionVersion": "BP69"
+              }
+            }
+          ],
+          "anchorIdOrderSample": [
+            "BPA-001",
+            "BPA-002",
+            "BPA-003",
+            "BPA-004",
+            "BPA-005"
+          ]
+        }
+      }
+    }
+  ],
+  "jsOnlyExpectIds": []
+}

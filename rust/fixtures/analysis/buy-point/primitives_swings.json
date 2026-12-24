@@ -1,0 +1,646 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "primitives",
+  "file": "primitives_swings.json",
+  "module": "richer-analysis::buy_point::primitives",
+  "jsModule": [
+    "src/market-analysis/buy-point-snapshot.js"
+  ],
+  "baselineCommit": "093732b360a3301b47c136114567afcf3b8284df",
+  "spec": "docs/rust-migration/specs/richer-analysis/buy-point-analysis.md",
+  "specSha256": "6d7bccb6c424753e0ec168d94c9ceba3c1a12999abd23fc9817793304ba04d97",
+  "nodeVersion": "v23.4.0",
+  "generatedBy": "scripts/rust-parity/record-m3-buy-point-fixtures.cjs",
+  "sourceSha256": {
+    "config/rosters/famous-copy-wallets.json": "7efe094251f9ccd0220ffd8dd8339f17a808dfb9acc051a0daee83675b52ce2a",
+    "scripts/buy-point/data/manual-anchors.json": "d9310ba2ffbcb0c5642dd042941a62da02dfd9801bacd974a6999089a1cd15b2",
+    "src/market-analysis/BuyPointCheckService.js": "a00bd0faa7fb0f7d3f76586c5fc1a300ec587c9c00a233857a840012b7fbc869",
+    "src/market-analysis/buy-point-result-mapper.js": "c8a908e5142232627f50139cac77b09848899044fb4ea8722cf189fd47c66853",
+    "src/market-analysis/buy-point-snapshot.js": "744eda87349a8a5aaa53afadccbb5a651ab114f30e2f7edfac12eaca126b9df3",
+    "src/market-analysis/cheat-snapshot.js": "0a1d3bffc769770f3479192c9ca9e5d43eceb7791940c1148414511b19f28c2b",
+    "src/market-analysis/factor-pre-buy-check.js": "8616363d8a5483310c81b70e084ef0f8d0bfeb2ee078efb525782b48f1d42a39",
+    "src/market-analysis/factor-responders.js": "9038af5d690cd301ca99baf0d6cdb9266dd28fa56f00a4e042359221189e7549",
+    "src/market-analysis/launch-price.js": "c15c8272247b9db34743aac35e2cb6df119b63c2b5cd37d7c6542b7b7e264e5b",
+    "src/market-analysis/module-registry.js": "8d9a929a9b85006b0282de7d8ab5faeec57fe6a1294ac0d39bb1d019f3156060",
+    "src/market-analysis/participant-profile.js": "774e790817fbcf33d323f9aa25b05f95185e42e98bad7978de80188dbf188777",
+    "src/market-analysis/point-type-router.js": "93d3e96d88a9755c494498f9d9e91fcacbf4633fea43d586b9a94a0726b3f537",
+    "src/trading-engine/core/gate-layer.js": "016740f13978073e530ac90ffde64b38652eb87afe3b0d2027ffffc45d3ff2ae",
+    "src/trading-engine/pre-check/aggregator-routers.js": "b062327742c84bf65e435240b7754eabbc5f0120e92380ff1856f29c25b4104f"
+  },
+  "encoding": {
+    "codec": "scripts/rust-parity/core-fixture-codec.cjs",
+    "conventions": "NaN/±Infinity/-0→$jsNumber; undefined→$jsUndefined; Set→$jsSet; Map→$jsMap; Error→$jsThrow; 缺失键≠null（域内对象缺键即不出现）"
+  },
+  "description": "BP-1 原语：bpTEndOf（null/NaN sticky/有限不被 NaN 覆盖/零/逆序）、bpInWin（半开 (tEnd-W,tEnd]、NaN/null 恒 false）、detectSwings（spec 探针 thr20 -19.999… 不确认峰 / thr15 峰优先、<2、单调、等值、多段、零/NaN 价格）",
+  "expectIds": [
+    "end_empty",
+    "end_all_null_undefined",
+    "end_nan_first_sticky",
+    "end_finite_then_nan_keeps_finite",
+    "end_zero",
+    "end_reverse_order",
+    "win_lower_exclusive",
+    "win_lower_plus1",
+    "win_upper_inclusive",
+    "win_above_end",
+    "win_dt_null",
+    "win_dt_nan_end_finite",
+    "win_end_nan",
+    "win_end_null",
+    "swings_spec_thr20_float_neg",
+    "swings_spec_thr15_peak_priority",
+    "swings_default_thr",
+    "swings_short_0",
+    "swings_short_1",
+    "swings_monotonic_up",
+    "swings_equal_prices",
+    "swings_up_down_up",
+    "swings_zero_prices",
+    "swings_nan_price"
+  ],
+  "fixtures": [
+    {
+      "id": "bp_primitives",
+      "description": "bpTEndOf/bpInWin/detectSwings 边界",
+      "sourceTest": "spec §3.1 / Q-BP-01/02/09",
+      "notes": null,
+      "ops": [
+        {
+          "op": "primitives.bpTEndOf",
+          "expectId": "end_empty",
+          "input": {
+            "ticks": []
+          }
+        },
+        {
+          "op": "primitives.bpTEndOf",
+          "expectId": "end_all_null_undefined",
+          "input": {
+            "ticks": [
+              {
+                "dt": null
+              },
+              {}
+            ]
+          }
+        },
+        {
+          "op": "primitives.bpTEndOf",
+          "expectId": "end_nan_first_sticky",
+          "input": {
+            "ticks": [
+              {
+                "dt": null
+              },
+              {
+                "dt": {
+                  "$jsNumber": "NaN"
+                }
+              },
+              {
+                "dt": 10
+              },
+              {
+                "dt": 20
+              }
+            ]
+          }
+        },
+        {
+          "op": "primitives.bpTEndOf",
+          "expectId": "end_finite_then_nan_keeps_finite",
+          "input": {
+            "ticks": [
+              {
+                "dt": 5
+              },
+              {
+                "dt": {
+                  "$jsNumber": "NaN"
+                }
+              },
+              {
+                "dt": 20
+              }
+            ]
+          }
+        },
+        {
+          "op": "primitives.bpTEndOf",
+          "expectId": "end_zero",
+          "input": {
+            "ticks": [
+              {
+                "dt": 0
+              },
+              {
+                "dt": -5
+              },
+              {
+                "dt": 0
+              }
+            ]
+          }
+        },
+        {
+          "op": "primitives.bpTEndOf",
+          "expectId": "end_reverse_order",
+          "input": {
+            "ticks": [
+              {
+                "dt": 50
+              },
+              {
+                "dt": 10
+              },
+              {
+                "dt": 30
+              }
+            ]
+          }
+        },
+        {
+          "op": "primitives.bpInWin",
+          "expectId": "win_lower_exclusive",
+          "input": {
+            "tick": {
+              "dt": 25
+            },
+            "tEnd": 55,
+            "W": 30
+          }
+        },
+        {
+          "op": "primitives.bpInWin",
+          "expectId": "win_lower_plus1",
+          "input": {
+            "tick": {
+              "dt": 26
+            },
+            "tEnd": 55,
+            "W": 30
+          }
+        },
+        {
+          "op": "primitives.bpInWin",
+          "expectId": "win_upper_inclusive",
+          "input": {
+            "tick": {
+              "dt": 55
+            },
+            "tEnd": 55,
+            "W": 30
+          }
+        },
+        {
+          "op": "primitives.bpInWin",
+          "expectId": "win_above_end",
+          "input": {
+            "tick": {
+              "dt": 56
+            },
+            "tEnd": 55,
+            "W": 30
+          }
+        },
+        {
+          "op": "primitives.bpInWin",
+          "expectId": "win_dt_null",
+          "input": {
+            "tick": {
+              "dt": null
+            },
+            "tEnd": 55,
+            "W": 30
+          }
+        },
+        {
+          "op": "primitives.bpInWin",
+          "expectId": "win_dt_nan_end_finite",
+          "input": {
+            "tick": {
+              "dt": {
+                "$jsNumber": "NaN"
+              }
+            },
+            "tEnd": 55,
+            "W": 30
+          }
+        },
+        {
+          "op": "primitives.bpInWin",
+          "expectId": "win_end_nan",
+          "input": {
+            "tick": {
+              "dt": 10
+            },
+            "tEnd": {
+              "$jsNumber": "NaN"
+            },
+            "W": 30
+          }
+        },
+        {
+          "op": "primitives.bpInWin",
+          "expectId": "win_end_null",
+          "input": {
+            "tick": {
+              "dt": 10
+            },
+            "tEnd": null,
+            "W": 30
+          }
+        },
+        {
+          "op": "primitives.detectSwings",
+          "expectId": "swings_spec_thr20_float_neg",
+          "input": {
+            "rel": [
+              {
+                "dt": 0,
+                "priceBnb": 1,
+                "price": 1
+              },
+              {
+                "dt": 1,
+                "priceBnb": 1.25,
+                "price": 1.25
+              },
+              {
+                "dt": 2,
+                "priceBnb": 0.75,
+                "price": 0.75
+              },
+              {
+                "dt": 3,
+                "priceBnb": 1,
+                "price": 1
+              }
+            ],
+            "thrPct": 20
+          }
+        },
+        {
+          "op": "primitives.detectSwings",
+          "expectId": "swings_spec_thr15_peak_priority",
+          "input": {
+            "rel": [
+              {
+                "dt": 0,
+                "priceBnb": 1,
+                "price": 1
+              },
+              {
+                "dt": 1,
+                "priceBnb": 1.25,
+                "price": 1.25
+              },
+              {
+                "dt": 2,
+                "priceBnb": 0.75,
+                "price": 0.75
+              },
+              {
+                "dt": 3,
+                "priceBnb": 1,
+                "price": 1
+              }
+            ],
+            "thrPct": 15
+          }
+        },
+        {
+          "op": "primitives.detectSwings",
+          "expectId": "swings_default_thr",
+          "input": {
+            "rel": [
+              {
+                "dt": 0,
+                "priceBnb": 1,
+                "price": 1
+              },
+              {
+                "dt": 1,
+                "priceBnb": 1.25,
+                "price": 1.25
+              },
+              {
+                "dt": 2,
+                "priceBnb": 0.75,
+                "price": 0.75
+              },
+              {
+                "dt": 3,
+                "priceBnb": 1,
+                "price": 1
+              }
+            ]
+          }
+        },
+        {
+          "op": "primitives.detectSwings",
+          "expectId": "swings_short_0",
+          "input": {
+            "rel": []
+          }
+        },
+        {
+          "op": "primitives.detectSwings",
+          "expectId": "swings_short_1",
+          "input": {
+            "rel": [
+              {
+                "dt": 0,
+                "priceBnb": 1,
+                "price": 1
+              }
+            ]
+          }
+        },
+        {
+          "op": "primitives.detectSwings",
+          "expectId": "swings_monotonic_up",
+          "input": {
+            "rel": [
+              {
+                "dt": 0,
+                "priceBnb": 1
+              },
+              {
+                "dt": 1,
+                "priceBnb": 1.1
+              },
+              {
+                "dt": 2,
+                "priceBnb": 1.2
+              }
+            ],
+            "thrPct": 20
+          }
+        },
+        {
+          "op": "primitives.detectSwings",
+          "expectId": "swings_equal_prices",
+          "input": {
+            "rel": [
+              {
+                "dt": 0,
+                "priceBnb": 1
+              },
+              {
+                "dt": 1,
+                "priceBnb": 1
+              },
+              {
+                "dt": 2,
+                "priceBnb": 1
+              }
+            ],
+            "thrPct": 20
+          }
+        },
+        {
+          "op": "primitives.detectSwings",
+          "expectId": "swings_up_down_up",
+          "input": {
+            "rel": [
+              {
+                "dt": 0,
+                "priceBnb": 1
+              },
+              {
+                "dt": 1,
+                "priceBnb": 1.2
+              },
+              {
+                "dt": 2,
+                "priceBnb": 1.5
+              },
+              {
+                "dt": 3,
+                "priceBnb": 1.2
+              },
+              {
+                "dt": 4,
+                "priceBnb": 1
+              },
+              {
+                "dt": 5,
+                "priceBnb": 1.3
+              }
+            ],
+            "thrPct": 20
+          }
+        },
+        {
+          "op": "primitives.detectSwings",
+          "expectId": "swings_zero_prices",
+          "input": {
+            "rel": [
+              {
+                "dt": 0,
+                "priceBnb": 0
+              },
+              {
+                "dt": 1,
+                "priceBnb": 1
+              },
+              {
+                "dt": 2,
+                "priceBnb": 0.5
+              }
+            ],
+            "thrPct": 20
+          }
+        },
+        {
+          "op": "primitives.detectSwings",
+          "expectId": "swings_nan_price",
+          "input": {
+            "rel": [
+              {
+                "dt": 0,
+                "priceBnb": 1
+              },
+              {
+                "dt": 1,
+                "priceBnb": {
+                  "$jsNumber": "NaN"
+                }
+              },
+              {
+                "dt": 2,
+                "priceBnb": 0.5
+              }
+            ],
+            "thrPct": 20
+          }
+        }
+      ],
+      "expect": {
+        "end_empty": null,
+        "end_all_null_undefined": null,
+        "end_nan_first_sticky": {
+          "$jsNumber": "NaN"
+        },
+        "end_finite_then_nan_keeps_finite": 20,
+        "end_zero": 0,
+        "end_reverse_order": 50,
+        "win_lower_exclusive": false,
+        "win_lower_plus1": true,
+        "win_upper_inclusive": true,
+        "win_above_end": false,
+        "win_dt_null": false,
+        "win_dt_nan_end_finite": false,
+        "win_end_nan": false,
+        "win_end_null": false,
+        "swings_spec_thr20_float_neg": {
+          "points": [
+            {
+              "dt": 2,
+              "price": 0.75,
+              "kind": "low"
+            }
+          ],
+          "legs": [
+            {
+              "fromDt": 2,
+              "toDt": 3,
+              "amplPct": 33.33
+            }
+          ],
+          "lastDir": 1,
+          "ext": {
+            "dt": 3,
+            "priceBnb": 1,
+            "price": 1
+          }
+        },
+        "swings_spec_thr15_peak_priority": {
+          "points": [
+            {
+              "dt": 1,
+              "price": 1.25,
+              "kind": "high"
+            }
+          ],
+          "legs": [
+            {
+              "fromDt": 1,
+              "toDt": 3,
+              "amplPct": -20
+            }
+          ],
+          "lastDir": -1,
+          "ext": {
+            "dt": 3,
+            "priceBnb": 1,
+            "price": 1
+          }
+        },
+        "swings_default_thr": {
+          "points": [],
+          "legs": [],
+          "lastDir": 0,
+          "ext": {
+            "dt": 2,
+            "priceBnb": 0.75,
+            "price": 0.75
+          }
+        },
+        "swings_short_0": {
+          "points": [],
+          "legs": [],
+          "lastDir": null,
+          "ext": null
+        },
+        "swings_short_1": {
+          "points": [],
+          "legs": [],
+          "lastDir": null,
+          "ext": null
+        },
+        "swings_monotonic_up": {
+          "points": [],
+          "legs": [],
+          "lastDir": 0,
+          "ext": {
+            "dt": 2,
+            "priceBnb": 1.2
+          }
+        },
+        "swings_equal_prices": {
+          "points": [],
+          "legs": [],
+          "lastDir": 0,
+          "ext": {
+            "dt": 2,
+            "priceBnb": 1
+          }
+        },
+        "swings_up_down_up": {
+          "points": [
+            {
+              "dt": 2,
+              "price": 1.5,
+              "kind": "high"
+            },
+            {
+              "dt": 4,
+              "price": 1,
+              "kind": "low"
+            }
+          ],
+          "legs": [
+            {
+              "fromDt": 2,
+              "toDt": 4,
+              "amplPct": -33.33
+            },
+            {
+              "fromDt": 4,
+              "toDt": 5,
+              "amplPct": 30
+            }
+          ],
+          "lastDir": 1,
+          "ext": {
+            "dt": 5,
+            "priceBnb": 1.3
+          }
+        },
+        "swings_zero_prices": {
+          "points": [
+            {
+              "dt": 1,
+              "price": 1,
+              "kind": "high"
+            }
+          ],
+          "legs": [
+            {
+              "fromDt": 1,
+              "toDt": 2,
+              "amplPct": -50
+            }
+          ],
+          "lastDir": -1,
+          "ext": {
+            "dt": 2,
+            "priceBnb": 0.5
+          }
+        },
+        "swings_nan_price": {
+          "points": [],
+          "legs": [],
+          "lastDir": 0,
+          "ext": {
+            "dt": 2,
+            "priceBnb": 0.5
+          }
+        }
+      }
+    }
+  ],
+  "jsOnlyExpectIds": []
+}

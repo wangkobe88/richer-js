@@ -1,0 +1,488 @@
+{
+  "schemaVersion": 1,
+  "generatedBy": "scripts/rust-parity/record-m3-buy-point-fixtures.cjs",
+  "baselineCommit": "093732b360a3301b47c136114567afcf3b8284df",
+  "nodeVersion": "v23.4.0",
+  "spec": "docs/rust-migration/specs/richer-analysis/buy-point-analysis.md",
+  "specSha256": "6d7bccb6c424753e0ec168d94c9ceba3c1a12999abd23fc9817793304ba04d97",
+  "sourceSha256": {
+    "config/rosters/famous-copy-wallets.json": "7efe094251f9ccd0220ffd8dd8339f17a808dfb9acc051a0daee83675b52ce2a",
+    "scripts/buy-point/data/manual-anchors.json": "d9310ba2ffbcb0c5642dd042941a62da02dfd9801bacd974a6999089a1cd15b2",
+    "src/market-analysis/BuyPointCheckService.js": "a00bd0faa7fb0f7d3f76586c5fc1a300ec587c9c00a233857a840012b7fbc869",
+    "src/market-analysis/buy-point-result-mapper.js": "c8a908e5142232627f50139cac77b09848899044fb4ea8722cf189fd47c66853",
+    "src/market-analysis/buy-point-snapshot.js": "744eda87349a8a5aaa53afadccbb5a651ab114f30e2f7edfac12eaca126b9df3",
+    "src/market-analysis/cheat-snapshot.js": "0a1d3bffc769770f3479192c9ca9e5d43eceb7791940c1148414511b19f28c2b",
+    "src/market-analysis/factor-pre-buy-check.js": "8616363d8a5483310c81b70e084ef0f8d0bfeb2ee078efb525782b48f1d42a39",
+    "src/market-analysis/factor-responders.js": "9038af5d690cd301ca99baf0d6cdb9266dd28fa56f00a4e042359221189e7549",
+    "src/market-analysis/launch-price.js": "c15c8272247b9db34743aac35e2cb6df119b63c2b5cd37d7c6542b7b7e264e5b",
+    "src/market-analysis/module-registry.js": "8d9a929a9b85006b0282de7d8ab5faeec57fe6a1294ac0d39bb1d019f3156060",
+    "src/market-analysis/participant-profile.js": "774e790817fbcf33d323f9aa25b05f95185e42e98bad7978de80188dbf188777",
+    "src/market-analysis/point-type-router.js": "93d3e96d88a9755c494498f9d9e91fcacbf4633fea43d586b9a94a0726b3f537",
+    "src/trading-engine/core/gate-layer.js": "016740f13978073e530ac90ffde64b38652eb87afe3b0d2027ffffc45d3ff2ae",
+    "src/trading-engine/pre-check/aggregator-routers.js": "b062327742c84bf65e435240b7754eabbc5f0120e92380ff1856f29c25b4104f"
+  },
+  "encoding": {
+    "codec": "scripts/rust-parity/core-fixture-codec.cjs",
+    "conventions": "NaN/±Infinity/-0→$jsNumber; undefined→$jsUndefined; Set→$jsSet; Map→$jsMap; Error→$jsThrow; 缺失键不出现（缺失≠null≠undefined）"
+  },
+  "rustHarness": {
+    "jsOracle": "scripts/rust-parity/m3-buy-point-harness.cjs",
+    "recorder": "scripts/rust-parity/record-m3-buy-point-fixtures.cjs",
+    "fixtureSchema": "每文件: {schemaVersion,fixtureId,file,module,jsModule[],baselineCommit,spec,specSha256,sourceSha256,encoding,description,expectIds[],jsOnlyExpectIds[],fixtures[{id,description,sourceTest,notes,ops[{op,expectId,input?(encoded),jsOnly?,divergence?,description?}],expect{expectId:encoded}}]}",
+    "replay": "解码 op.input → 执行同名 op（JS oracle 语义见 ops 目录）→ 编码结果与 expect[expectId] 逐位比较（expect 为 {$jsThrow:{name,message}} 表示抛出同名/同 message 异常；jsOnlyExpectIds 对应 op 由 Rust typed harness 跳过）。",
+    "types": {
+      "Row": "wss_price_ticks 行 {block_time,block_number?,log_index?,tx_hash?,trade_type,bnb_amount,token_amount?,price_bnb?,price_outlier?,trader_address?,sender_address?,quote_token?}（可缺失/非有限；codec $jsNumber 编码 NaN/±Infinity/-0）",
+      "TokenMeta": "{address?,symbol?,name?,platform?,createdAt?,totalAmount?→totalSupply?,creatorAddress?,launchPriceBnb?}（service 侧另收 engine meta {symbol,name,platform,createdAtMs,creatorAddress,totalSupply}）",
+      "SnapshotOptions": "{capped?,anchorTickCount?,signalInfo?,cheatBurst?,famousRoster?:\"default\"|null|{injected:[lower wallets]},arbBotWallets?:null|{injected:[lower wallets]}}",
+      "BuyPointSnapshot": "{tokenMeta,anchor:{tickCount},capped,dtBase:\"created\"|\"first_tick\",ticks[],wallets[],cheatDerived,buyDerived,signalInfo,cheatBurst}",
+      "BuyDerived": "76 顶层键（嵌套 win{30,60,120 各 11 键}/activity 28/chip 13/openSeg 7/phaseSplit/famousTraces/famBurstWave/burstWaveQuality/launchSquad/launchDefer/exactEqualBlockClusters）",
+      "Answers": "{[dimensionId]:{probabilities:{[bucket]:number|string|NaN|±Infinity}}}（5 维：price_trend/holder_concentration/price_level/market_pattern/entry_shape）",
+      "Anchors": "buyDerived 原形对象（mapper 输入）；锚输出 146 键",
+      "Observation": "{dimensions 5 键,assessment:{bucket,prob,rule,exempt?},anchors 146 键}",
+      "PullSpec": "{mode:\"ok\"|\"null\"|\"undefined\"|\"empty\"|\"rowsNotArray\"|\"throw\"|\"absent\",rows?,anchorTickCount?,anchorTickCountOmitted?,capped?,partial?,message?}",
+      "DbSpec": "{profiles?:row[],profileError?,insertError?,fromThrow?,ticksAsc?,events?}（假 supabase，零网络）",
+      "PrepareOpts": "{config?,tokenAddress,tokenMeta?,context?,opts{anchorMs?},pullSpec,arbBotSpec?{mode:\"inject\",list}|absent,dbSpec?,waitIdleSpec?{mode:\"immediate\"|\"hang\"|\"false\"},timerMode?:\"virtual\",clockMs?,compareCheatDerived?}",
+      "EvalOpts": "{config?,prebuilt?|prebuiltFromPull?{rows,tokenMeta?,context?,pullSpec},mapperError?{message},chainError?:\"token_getter\",prebuiltNull?,context?,opts{stuffingOnly?,writeRow?,deferWriteRow?},dbSpec?,clockMs?}",
+      "GateLayerInput": "decideGateLayer/gateLayerBpPlan/buildGateLayerRows 入参（activation, prep, fp, tpa?, af, cheat, bp, passLevels?, pointTypeInfo?）",
+      "ProfileRow": "{address,tags?,created_at_sec?,token_num?,realized_profit?,winrate?}",
+      "Clock": "所有 service op 注入固定 clockMs/nowMs（缺省 1760000000000）；legacy op 使用虚拟定时器（不依赖真墙钟）"
+    },
+    "ops": {
+      "meta.exports": "无输入。输出：snapshot/mapper/service/pp/fr 导出键与常量值；buyDerived 76 / activity 28 / win[30] 11 / chip 13 / openSeg 7 / anchors 146 空快照键序；mapper 退役导出绝迹布尔；service proto 26 名、stats 28 键、DEFAULTS、config 探针（num min 规则）；registry buyPoint policy 分布。",
+      "primitives.bpTEndOf": "输入 {ticks:[{dt}]}；输出 bpTEndOf（null/NaN sticky 语义）。",
+      "primitives.bpInWin": "输入 {tick:{dt}, tEnd, W}；输出 bool（半开 (tEnd-W,tEnd]；NaN 恒 false）。",
+      "primitives.detectSwings": "输入 {rel:[{dt,priceBnb,price}], thrPct?}；输出 {points,legs,lastDir,ext}。",
+      "snapshot.build": "输入 {rows, tokenMeta?, options?}；options.famousRoster: \"default\"(omit)|null|{injected:[lower wallets]}; options.arbBotWallets: null|{injected:[lower wallets]}; capped/anchorTickCount/signalInfo/cheatBurst 透传。输出完整 BuyPointSnapshot（tokenMeta/anchor/capped/dtBase/ticks/wallets/cheatDerived/buyDerived/signalInfo/cheatBurst）。",
+      "snapshot.computeDerivedFromSnapshot": "输入 {rows,tokenMeta,options}；输出 buildSnapshotFromRows(...).derived（gate-layer B1c 对拍）。",
+      "mapper.build": "输入 {answers, anchors?, anchorsOmitted?, chipGateEnabled?}；chipGateEnabled=true 时使用内存 Module._compile oracle（CHIP_GATE_ENABLED=true；仓库源不改）。输出 BuyPointObservation（dimensions 5 键/assessment/anchors 146 键）。",
+      "mapper.chipOracleInfo": "无输入。输出 CHIP_GATE_ENABLED oracle 元数据（原/副本标志、替换行 sha256、源文件 sha 前后一致）。",
+      "mapper.projectionDiff": "输入 {buyDerived}；程序化计算 anchors 键集 vs buyDerived 76 顶层键/嵌套字段的未投影清单（146 键精确键序 + 缺失清单）。",
+      "pp.selectTopBuyers": "输入 {rows, opts?}；输出 top 买家数组。",
+      "pp.median": "输入 {values}；median 非导出 → 输出 {exported:false}（中位行为由 pp.aggregate 覆盖）。",
+      "pp.aggregate": "输入 {topBuyers, profiles($jsMap), opts?}；输出聚合观察段。",
+      "pp.service": "输入 {config?, rows, dbSpec:{profiles?,profileError?,insertError?}, nowMs?}；构造 BuyPointCheckService 并直调 _participantProfile(rows)；输出 {result, stats{ppAggregated,ppErrors}, dbCalls, logs}（stub db 零网络）。",
+      "service.prepareGateLayer": "输入 {config?, tokenAddress, tokenMeta?, context?, opts{anchorMs?}, pullSpec:{mode:ok|null|undefined|empty|rowsNotArray|throw|absent, rows?, anchorTickCount?, anchorTickCountOmitted?, capped?, partial?, message?}, arbBotSpec:{mode:inject,list}|absent, dbSpec, waitIdleSpec:{mode:immediate|hang|false}, timerMode:\"virtual\"|false, clockMs?}；输出 {result, stats, pullCalls, dbCalls, logs}。",
+      "service.arbbotPreload": "输入 {config?, dbSpec:{profiles?,profileError?}, arbBotSpec?:{mode:inject,list}, clockMs?}；输出 {wallets(sorted), size, sameRef, stats, dbCalls, logs}。",
+      "service.evaluateFactorBp": "输入 {config?, prebuilt? | prebuiltFromPull?:{rows,tokenMeta?,context?,pullSpec}, mapperError?:{message}, chainError?:\"meta_getter\"|\"token_getter\", prebuiltNull?, context?, opts:{stuffingOnly?,writeRow?,deferWriteRow?}, dbSpec:{insertError?}, clockMs?}；输出 {result, stats, version, insertedRows, dbCalls, logs}（stub dbClient 零网络；deferWriteRow 等异步写完成后返回）。chainError:\"meta_getter\" → 外层 catch chain_error；\"token_getter\" → catch 日志再读 token 二次抛错（JS quirk，编码为 $jsThrow）。",
+      "gateLayer.resolveActivation": "输入 {policy}；输出 resolveGateActivation。",
+      "gateLayer.usage": "输入 {activation}；输出 gateUsage。",
+      "gateLayer.bpPlan": "输入 {activation,prep,fp,tpa?,af,cheat}；输出 gateLayerBpPlan。",
+      "gateLayer.decide": "输入 decideGateLayer 入参（activation, prep, passLevels?, fp, tpa?, af, cheat, bp, trendFactors?, pointTypeInfo?）；输出决策对象。",
+      "gateLayer.rows": "输入 buildGateLayerRows 入参；输出门行数组。",
+      "gateLayer.summarize": "输入 {rows, primary?}；输出汇总。",
+      "gateLayer.section": "输入 buildGateLayerSection 入参；输出 gateLayer 段。",
+      "gateLayer.stuffingEqWallets": "输入 {bp}；输出塞单锚值。",
+      "gateLayer.registryPolicies": "无输入。输出 29 个 pointType 的 policy.buyPoint、resolveGateActivation 与 gateUsage。",
+      "judges.maliciousDump": "输入 {bd}；输出 judgeMaliciousDump(bd)（归 factor-checks.md retained_judges，纯函数 oracle）。",
+      "judges.crashNumeric": "输入 {bd}；输出 judgeCrashNumeric(bd)。",
+      "judges.crashForm": "输入 {bd}；输出 judgeCrashForm(bd)。",
+      "manualAnchors.ref": "无输入。只读 scripts/buy-point/data/manual-anchors.json：输出 bytes/sha256/锚数/kind 分布/expect.bucket 分布/model 计数/questionVersion 分布/entryShape 3 锚/边界锚 locator。",
+      "legacy.gateBuyPoint": "jsOnly（Lead 裁定 Rust 不实现旧链）。输入 {config, tokenAddress, tokenMeta, context?, opts?, rows/pullSpec, llmSpec:{mode:immediate|error|deferred|never|load_error, answers?, message?}, dbSpec, factorMode?, mode:\"call\"|\"call_twice\"|\"timeout_late\"|\"inflight_join\", clockMs?}；虚拟定时器下驱动真实 gateBuyPoint/_chain；输出 result/results/late/stats/askCalls/dbCalls/logs。"
+    },
+    "comparison": {
+      "nonFloat": "exact（bool/整数/字符串/null/数组序/键存在性）",
+      "floatTolerance": {
+        "abs": 1e-9,
+        "rel": 1e-9
+      },
+      "missingVsNull": "严格区分：缺失键不出现 vs null vs $jsUndefined",
+      "order": "数组顺序敏感（detectSwings points/legs、wallets、clusters、topBuyers、wallets 等）；对象键序无关（除显式 keys 字段如 keys/anchorsKeys）",
+      "jsThrow": "expect 为 {$jsThrow:{name,message}} 时 Rust 返回 Err(name,message) 逐字一致（含 TypeError 消息）",
+      "jsNumber": "NaN==NaN 视为等价（$jsNumber 字面一致），±Infinity 符号一致，-0 与 0 区分",
+      "jsOnly": "jsOnlyExpectIds 对应 op 属 Lead 裁定 Rust 不实现的旧链（Q10），typed harness 跳过"
+    }
+  },
+  "files": [
+    {
+      "domain": "exports",
+      "file": "exports_constants.json",
+      "bytes": 24157,
+      "sha256": "dddd53c85ddea57f8cb84606d3fe2f61e6d4bb1bfe6e29ec18c2801cd7151b9a",
+      "fixtureCount": 1,
+      "fixtureIds": [
+        "bp_exports_meta"
+      ],
+      "opCount": 1,
+      "expectCount": 1,
+      "jsOnlyExpectIds": []
+    },
+    {
+      "domain": "primitives",
+      "file": "primitives_swings.json",
+      "bytes": 16334,
+      "sha256": "80686ef1760e2211cce8639571a761ce310ff8791fafba8ab6ab82f096daa151",
+      "fixtureCount": 1,
+      "fixtureIds": [
+        "bp_primitives"
+      ],
+      "opCount": 24,
+      "expectCount": 24,
+      "jsOnlyExpectIds": []
+    },
+    {
+      "domain": "rows_a",
+      "file": "snapshot_rows_a.json",
+      "bytes": 483702,
+      "sha256": "e033bd08423f5b4692861373ff041fa06bc1235a79e0c0317513664fff7fd257",
+      "fixtureCount": 1,
+      "fixtureIds": [
+        "bp_rows_a"
+      ],
+      "opCount": 12,
+      "expectCount": 12,
+      "jsOnlyExpectIds": []
+    },
+    {
+      "domain": "empty",
+      "file": "snapshot_empty.json",
+      "bytes": 104265,
+      "sha256": "d7ec12244488fd087b021428e0048c1c201e9479fbbf997b8251e5a3af7fd80c",
+      "fixtureCount": 1,
+      "fixtureIds": [
+        "bp_empty"
+      ],
+      "opCount": 8,
+      "expectCount": 8,
+      "jsOnlyExpectIds": []
+    },
+    {
+      "domain": "windows",
+      "file": "snapshot_windows_edges.json",
+      "bytes": 519183,
+      "sha256": "cd261197d348859039bbb595e2497b6e72f4ac9ecf1e6b4145ce85f8cbad73cb",
+      "fixtureCount": 1,
+      "fixtureIds": [
+        "bp_windows_edges"
+      ],
+      "opCount": 24,
+      "expectCount": 24,
+      "jsOnlyExpectIds": []
+    },
+    {
+      "domain": "dump_stuffing",
+      "file": "snapshot_dump_stuffing.json",
+      "bytes": 353224,
+      "sha256": "7db195a9f01b40407d1a2d897dc5f6cb6fe0f27e49b3fb1e6c22aedf99e6a535",
+      "fixtureCount": 1,
+      "fixtureIds": [
+        "bp_stuffing_dump"
+      ],
+      "opCount": 13,
+      "expectCount": 13,
+      "jsOnlyExpectIds": []
+    },
+    {
+      "domain": "phase_flow",
+      "file": "snapshot_phase_flow.json",
+      "bytes": 291353,
+      "sha256": "a90c589a27db22cd5ab69ffe179bfefb3dd186365f368bfff8da9c905bb4cb1a",
+      "fixtureCount": 1,
+      "fixtureIds": [
+        "bp_phase_flow"
+      ],
+      "opCount": 13,
+      "expectCount": 13,
+      "jsOnlyExpectIds": []
+    },
+    {
+      "domain": "launch",
+      "file": "snapshot_launch.json",
+      "bytes": 226215,
+      "sha256": "d98f685ce5d25bc02092c5778f4af172773d8073245493afa857a1f11a8ce88a",
+      "fixtureCount": 1,
+      "fixtureIds": [
+        "bp_launch"
+      ],
+      "opCount": 10,
+      "expectCount": 10,
+      "jsOnlyExpectIds": []
+    },
+    {
+      "domain": "famous",
+      "file": "snapshot_famous.json",
+      "bytes": 486496,
+      "sha256": "63c7d60093d8b13c5d3628a33db0f23d78e002f27e98790c2c026b43311c67bd",
+      "fixtureCount": 1,
+      "fixtureIds": [
+        "bp_famous"
+      ],
+      "opCount": 18,
+      "expectCount": 18,
+      "jsOnlyExpectIds": []
+    },
+    {
+      "domain": "burst_squad_defer",
+      "file": "snapshot_burst_squad_defer.json",
+      "bytes": 874726,
+      "sha256": "e10431e975f4d264ee0487195cee9a16254ce667f34e2f4efa5f0ac1c98d5c73",
+      "fixtureCount": 2,
+      "fixtureIds": [
+        "bp_fam_burst",
+        "bp_squad_defer"
+      ],
+      "opCount": 33,
+      "expectCount": 33,
+      "jsOnlyExpectIds": []
+    },
+    {
+      "domain": "dt_nan",
+      "file": "snapshot_dt_nan.json",
+      "bytes": 186435,
+      "sha256": "2d2b25c8d94118127972cd441160729658043fe7ecd79032b6eccf2bb079bb7f",
+      "fixtureCount": 1,
+      "fixtureIds": [
+        "bp_dt_nan"
+      ],
+      "opCount": 10,
+      "expectCount": 10,
+      "jsOnlyExpectIds": []
+    },
+    {
+      "domain": "fuzz",
+      "file": "snapshot_fuzz.json",
+      "bytes": 188187,
+      "sha256": "1a9817d0d1e279781eb73de8d30057953597c275c053db806902e8c68bd022b9",
+      "fixtureCount": 4,
+      "fixtureIds": [
+        "fuzz_bad_time_mix",
+        "fuzz_nonfinite_numeric",
+        "fuzz_seeded_25",
+        "fuzz_mapper"
+      ],
+      "opCount": 17,
+      "expectCount": 17,
+      "jsOnlyExpectIds": []
+    },
+    {
+      "domain": "mapper_gates",
+      "file": "mapper_gates.json",
+      "bytes": 445824,
+      "sha256": "6496a9a9a9ad8b00fd502ff888f8ee3d28f5144ae56770a98220bbd9cb7cf086",
+      "fixtureCount": 1,
+      "fixtureIds": [
+        "bp_mapper_gates"
+      ],
+      "opCount": 67,
+      "expectCount": 67,
+      "jsOnlyExpectIds": []
+    },
+    {
+      "domain": "mapper_anchors",
+      "file": "mapper_anchors_projection.json",
+      "bytes": 103968,
+      "sha256": "d4626a963f8f2e2540afd7d14678bc1db599465e6f1126b4a1149b9663f9baee",
+      "fixtureCount": 1,
+      "fixtureIds": [
+        "bp_mapper_projection"
+      ],
+      "opCount": 6,
+      "expectCount": 6,
+      "jsOnlyExpectIds": []
+    },
+    {
+      "domain": "participant_profile",
+      "file": "participant_profile.json",
+      "bytes": 170759,
+      "sha256": "81e1caa5621d99b4f3ec072b7f0e89d9b3a8a57d8cdde11438ad6395d1e9f91d",
+      "fixtureCount": 1,
+      "fixtureIds": [
+        "bp_pp"
+      ],
+      "opCount": 36,
+      "expectCount": 36,
+      "jsOnlyExpectIds": []
+    },
+    {
+      "domain": "prepare_gate_layer",
+      "file": "service_prepare_gate_layer.json",
+      "bytes": 772141,
+      "sha256": "3932c1ac53d23318b3de5921d1934c8b85c81b185c87bcbab43a6739e61a1ebf",
+      "fixtureCount": 2,
+      "fixtureIds": [
+        "bp_prepare_gate_layer",
+        "bp_prepare_timer_arbbot"
+      ],
+      "opCount": 29,
+      "expectCount": 29,
+      "jsOnlyExpectIds": []
+    },
+    {
+      "domain": "arbbot_preload",
+      "file": "service_arbbot_preload.json",
+      "bytes": 295721,
+      "sha256": "798ae93d5586b7d28f2cc27978cc66f6a67e351a49f0878bf0875466ecd3e446",
+      "fixtureCount": 1,
+      "fixtureIds": [
+        "bp_arbbot_preload"
+      ],
+      "opCount": 5,
+      "expectCount": 5,
+      "jsOnlyExpectIds": []
+    },
+    {
+      "domain": "evaluate_factor_bp",
+      "file": "service_evaluate_factor_bp.json",
+      "bytes": 394841,
+      "sha256": "945481f26444b07dd30de5b3117fac5c96fff943589b2fbb725cb06fd4b2b211",
+      "fixtureCount": 1,
+      "fixtureIds": [
+        "bp_evaluate_factor_bp"
+      ],
+      "opCount": 29,
+      "expectCount": 29,
+      "jsOnlyExpectIds": []
+    },
+    {
+      "domain": "legacy_js_ref",
+      "file": "service_legacy_js_ref.json",
+      "bytes": 274243,
+      "sha256": "225e93a9f5b7db291e536271da16778b73db81752f2c33441840cac8af56521c",
+      "fixtureCount": 1,
+      "fixtureIds": [
+        "bp_legacy_js_ref"
+      ],
+      "opCount": 12,
+      "expectCount": 12,
+      "jsOnlyExpectIds": [
+        "legacy_disabled_missing_segment",
+        "legacy_disabled_explicit_false",
+        "legacy_invalid_token",
+        "legacy_insufficient_ticks",
+        "legacy_assessed_immediate",
+        "legacy_llm_load_error",
+        "legacy_jev_error",
+        "legacy_jev_timeout",
+        "legacy_timeout_late",
+        "legacy_inflight_join",
+        "legacy_factorMode_direct",
+        "legacy_prompt_first_row_once"
+      ]
+    },
+    {
+      "domain": "gate_layer_bp",
+      "file": "gate_layer_bp.json",
+      "bytes": 316556,
+      "sha256": "9e8ae6d66fb50f8d6425eebb5b6da1443bbb996cb22a887bc4ef6f4973f4f5c8",
+      "fixtureCount": 1,
+      "fixtureIds": [
+        "bp_gate_layer"
+      ],
+      "opCount": 78,
+      "expectCount": 78,
+      "jsOnlyExpectIds": []
+    },
+    {
+      "domain": "retained_judges",
+      "file": "retained_judges.json",
+      "bytes": 113769,
+      "sha256": "1d964fe4b5b70b85427de5dadd892ef8ce368669f30d3572f27348254d299822",
+      "fixtureCount": 1,
+      "fixtureIds": [
+        "bp_retained_judges"
+      ],
+      "opCount": 35,
+      "expectCount": 35,
+      "jsOnlyExpectIds": []
+    },
+    {
+      "domain": "manual_anchors",
+      "file": "manual_anchors_ref.json",
+      "bytes": 11751,
+      "sha256": "17887d6098350266bcd89dac524ae13914ab847a8b1c03224beea964546281e0",
+      "fixtureCount": 1,
+      "fixtureIds": [
+        "bp_manual_anchors_ref"
+      ],
+      "opCount": 1,
+      "expectCount": 1,
+      "jsOnlyExpectIds": []
+    }
+  ],
+  "stats": {
+    "totalFiles": 22,
+    "totalFixtures": 27,
+    "totalOps": 481,
+    "totalExpectIds": 481,
+    "totalJsOnly": 12,
+    "totalBytes": 6653850,
+    "jsOnly": [
+      {
+        "file": "service_legacy_js_ref.json",
+        "expectId": "legacy_disabled_missing_segment"
+      },
+      {
+        "file": "service_legacy_js_ref.json",
+        "expectId": "legacy_disabled_explicit_false"
+      },
+      {
+        "file": "service_legacy_js_ref.json",
+        "expectId": "legacy_invalid_token"
+      },
+      {
+        "file": "service_legacy_js_ref.json",
+        "expectId": "legacy_insufficient_ticks"
+      },
+      {
+        "file": "service_legacy_js_ref.json",
+        "expectId": "legacy_assessed_immediate"
+      },
+      {
+        "file": "service_legacy_js_ref.json",
+        "expectId": "legacy_llm_load_error"
+      },
+      {
+        "file": "service_legacy_js_ref.json",
+        "expectId": "legacy_jev_error"
+      },
+      {
+        "file": "service_legacy_js_ref.json",
+        "expectId": "legacy_jev_timeout"
+      },
+      {
+        "file": "service_legacy_js_ref.json",
+        "expectId": "legacy_timeout_late"
+      },
+      {
+        "file": "service_legacy_js_ref.json",
+        "expectId": "legacy_inflight_join"
+      },
+      {
+        "file": "service_legacy_js_ref.json",
+        "expectId": "legacy_factorMode_direct"
+      },
+      {
+        "file": "service_legacy_js_ref.json",
+        "expectId": "legacy_prompt_first_row_once"
+      }
+    ]
+  },
+  "fixture25": {
+    "status": "deleted-replaced",
+    "specRef": "spec §6.2 #25 / §8 Q10",
+    "replacementFile": "service_legacy_js_ref.json",
+    "replacementAllJsOnly": true
+  },
+  "fixtureReminders": {
+    "23_timer": "prepareGateLayer 的 waitIdle 分支使用虚拟定时器（settleDelayMs:1，测试作用域临时替换 global.setTimeout，按虚拟时间排序，setImmediate 泵；不改仓库 JS）",
+    "20_chip_oracle": "CHIP_GATE_ENABLED=true 使用内存源码替换 + Module._compile（filename=原路径），meta 记录替换行 sha256；仓库文件 sha 前后一致",
+    "24_canonical_rows": "BP24_ROWS / STUFFING_ROWS 全 canonical（8 行 + 8 行同块等额 0.05 买入）",
+    "29_canonical_rows": "snapshot_dt_nan.json 全 canonical 输入（a/b/d/e/f + 坏行 px 更高反例 + bad createdAt）"
+  },
+  "gaps": [
+    "participant-profile.js 的 median 未导出（module.exports 5 项 = VERSION/BOT_TAGS/DEFAULTS/selectTopBuyers/aggregateParticipantProfile）；spec §0.1 提及 median 但导出清单无——fixture 以 pp.median 记录 {exported:false}，中位语义经 aggregateParticipantProfile 偶数下中位/奇数中位/空输入覆盖。",
+    "participantProfile 的调用门控（_ppEnabled && _persist）与回测 persist=false 跳过（ppSkippedDisabled++）在 JS 中仅存在于旧 _chain（Lead 裁定 Rust 不实现、jsOnly）；统一门层/evaluateFactorBp 不调用 _participantProfile。Rust 侧 helper 契约与 config 探针已录（_ppEnabled/_persist），如 Rust 需要挂点门控须按 spec §3.5.6 保持同语义并单独单测。",
+    "旧 gateBuyPoint/_chain（含 factorMode gateBuyPoint、inflight join、awaitMs/late、jev_prompt 首行、冷却、Jev timeout/error、persist=false 跳过、participantProfile 调用）按 Lead 裁定 Rust 不实现；fixture #25 已删除并以 service_legacy_js_ref.json 全部 jsOnly 留档参考（expect 真实 JS 执行，不阻塞 BP 验收）。",
+    "snapshot/buyDerived 的内部非导出常量（BP_LAUNCH_COVER_TOL=90/BP_TURNOVER_SELL_DUST_BNB=0.005/BP_OVERSELL_*/BP_DUMP_*/BP_PHASE_*/BP_FAM_BURST_*/BP_LAUNCH_SQUAD_*/BP_LAUNCH_DEFER_*/BP_STUFF_DUST_BNB/BP_NEAR_SPEED_SEC/BP_RECENT_DIP_SEC 等）只在模块内可见，无导出值可录；其行为通过边界 fixtures（90s 截窗、0.005 尘、0.3/1.5 倍率、-8%/0.3B/60s/10s/120s 隔断、0.05/0.01 尘、30/5/0.001、90/0.015/2/5、0.001/0.01/0.19/10/0.1/10%/50% 等）逐线锁定。",
+    "manual-anchors 逐锚 rows 重建（87 锚 / sets/*-ticks 约 7.9M）需 DB/182 大 fixture（spec §6.2：大 fixture 存 182 并登记 docs/rust-migration/fixture-index.json）；本地仅只读录制元数据/哈希/分布/边界锚 locator（manual_anchors_ref.json）。BPA-007 locator 需按 blockNumber+logIndex 定位（seqNo:null），BPA-045 为 #mark 锚（marks tickNo=3），BPA-073/079 以 locator 的 26/102 为准。",
+    "canonical fixture #29 使用默认 famous roster（config/rosters/famous-copy-wallets.json，51 钱包）以匹配 spec (d) launchDefer.famBlockPct=0；sourceSha256 登记该文件 sha256，若 roster 更新需重录/重跑 --check。其余 snapshot fixtures 显式 famousRoster:null 或固定注入 Set。",
+    "fuzz 用例为显式展开的确定性 rows（seed=20261224 写入 fixture id/description），不含录制时随机流；Rust 差分 fuzz 可另按 spec §6.2 扩展，但本 fixture 集已锁非有限/坏时间/非字符串 type/价格 0/块时间逆序/概率非有限与字符串等语义。",
+    "mapper CHIP_GATE_ENABLED=true 为源代码字面行内存替换（const CHIP_GATE_ENABLED = false; → true; Module._compile），非仓库 JS 修改；Rust 侧应以参数/常量测 true 分支并保留默认 false；oracle 元数据（替换行 sha256、文件 sha 前后一致）见 mapper_gates.json 的 gate_chip_oracle_info。",
+    "spec §3.5.4 evaluateFactorPreBuy non-prebuilt 分支/旧 _bpGateEvaluate 等未纳入 BP fixture（归 factor-checks.md / Lead Q10 不迁）；retained judges（judgeMaliciousDump/judgeCrashNumeric/judgeCrashForm）在本 fixture 以纯函数 oracle 提供（权威归 factor-checks.md，BP crate 不重复实现）。",
+    "evaluateFactorBp 的 mapper_error 通过 prebuilt.snapshot 上的 buyDerived getter 抛错构造（JS 语义：参数求值抛错被内层 catch 捕获）；Rust 侧需可注入 mapper 接缝或等价构造。chain_error 通过 prebuilt.token getter 抛错 / prebuilt=null 构造（外层 catch）。",
+    "虚拟定时器语义：setTimeout 按虚拟时间排序（微任务优先于定时器），fire 顺序按 (due, seq)；仅用于测试作用域准备/旧链 op，不改变被测源码。",
+    "_participantProfile 内部调用 selectTopBuyers(tickRows) 未传 opts → 默认 topN=10 截断，故 `.in` 查询恒为单批（≤10 地址）；源码 50/批循环在默认 topN 下不可达。fixture 用 55 买家输入锁 topN=10 截断 + 单批，另以 pp.aggregate 55 买家锁聚合大列表；Rust 若保留 50 批循环仍需与 JS 同形（不可观察路径）。",
+    "evaluateFactorBp 的 chain_error 有两形状：chainError:\"meta_getter\"（destructure 抛错 → 外层 catch 返回 {status:\"fail\",reason:\"chain_error\"}，errors=1）；chainError:\"token_getter\" 为 JS quirk——内层 catch 日志模板再读 `prebuilt.token` 触发 getter 二次抛错逃逸出 evaluateFactorBp（fixture 期望为 $jsThrow Error(\"chain boom\")）。Rust 需决定是否复刻该逃逸（当前 fixture 锁现状；若 Rust 按 catch 返回 chain_error 则需按 divergence 处理）。",
+    "evaluateFactorBp 传入 prepareGateLayer 失败产物（non-ok prebuilt，如 insufficient_ticks）时：destructure 得到 undefined snapshot，answerBuyPointQuestions 不读 snapshot，mapper 访问 snapshot.buyDerived 抛 TypeError 被内层 catch → {status:\"fail\",reason:\"mapper_error\"}（fixture eval_full_pull_insufficient_minTicks 锁定此非预期形态；引擎仅在 prep.ok 时调用 evaluateFactorBp）。",
+    "manual-anchors.json 的模型快照位于 anchor.model（顶层，79 锚含 bucket/prob/rule/run/questionVersion；另 8 锚无 model）；非 expect.model。questionVersion 分布跨 BP12–BP69（BP13 18 / BP15 29 / BP69 2 等）合计 79；entryShape 3 锚为 BPA-085/086/087；spec §6.2 未明示 model 字段层级，recorder 以实际 JS 结构为准并已记录。"
+  ]
+}
