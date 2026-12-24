@@ -19,3 +19,5 @@ serde_json.workspace = true
 richer-core = { path = "../richer-core" }
 richer-strategy = { path = "../richer-strategy" }
 richer-backtest = { path = "../richer-backtest" }
+richer-analysis = { path = "../richer-analysis" }
+indexmap.workspace = true

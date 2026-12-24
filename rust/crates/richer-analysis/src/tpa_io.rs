@@ -1,5 +1,7 @@
 //! TPA gate I/O seams (clock / logger / DB adapter / O-2 wallet builder & scorer).
 
+use std::collections::HashSet;
+
 use richer_core::Clock;
 use richer_strategy::JsVal;
 
@@ -133,6 +135,9 @@ pub trait WalletProfileBuilder {
 
 /// O-2 seam: `wallet-scorer.js` `scoreTokenFromHolders` / `computeZhuangRetail` /
 /// `computeZhuangRetailRatio`. Write-back of per-profile score fields happens in the impl.
+///
+/// `bad_action_by_human` is an explicit immutable snapshot (spec §5.10.1) shared by
+/// `scoreV1` and `classifyHolderDetail` within one evaluation chain — never module state.
 pub trait WalletScorer {
     fn score_token_from_holders(
         &mut self,
@@ -143,6 +148,20 @@ pub trait WalletScorer {
     ) -> Result<JsVal, String>;
     fn compute_zhuang_retail(&mut self, wallet_profiles: &[JsVal]) -> JsVal;
     fn compute_zhuang_retail_ratio(&mut self, zhuang_retail: &JsVal) -> JsVal;
+
+    /// Explicit human-tag snapshot injection (`None` ≡ JS module state `null`,
+    /// `Some(empty)` ≡ JS empty `Set`: `loaded:true`, no hits). Default no-op for
+    /// custom scorers.
+    fn set_bad_human_snapshot(&mut self, _snapshot: Option<HashSet<String>>) {}
+}
+
+/// JS `TpaGateService._getClient()` seam. Called unconditionally at the top of
+/// `_computeWalletProfilesBatch` (even when every holder is cached) and in
+/// `_fetchAndBuildProfile`; an `Err` models a throwing `_getClient` getter.
+/// Returning `Ok(())` models a client handle whose `.from()` is never touched on
+/// cache hits (zero-DB test double = handle that throws only when used).
+pub trait ClientProvider {
+    fn get_client(&mut self) -> Result<(), String>;
 }
 
 pub struct TpaDeps {
@@ -151,6 +170,7 @@ pub struct TpaDeps {
     pub profile_builder: Box<dyn WalletProfileBuilder>,
     pub scorer: Box<dyn WalletScorer>,
     pub align_classified_as_of: bool,
+    pub client_provider: Option<Box<dyn ClientProvider>>,
 }
 
 impl Default for TpaDeps {
@@ -159,8 +179,9 @@ impl Default for TpaDeps {
             clock: Box::new(richer_core::FixedClock::new(0.0)),
             logger: Box::new(NoopLogger),
             profile_builder: Box::new(crate::wallet::tpa_adapter::RealWalletProfileBuilder),
-            scorer: Box::new(crate::wallet::tpa_adapter::RealWalletScorer),
+            scorer: Box::new(crate::wallet::tpa_adapter::RealWalletScorer::default()),
             align_classified_as_of: false,
+            client_provider: None,
         }
     }
 }

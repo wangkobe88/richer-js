@@ -5,6 +5,7 @@ pub mod condition;
 pub mod instance_lock;
 pub mod logger;
 pub mod runner;
+pub mod wallet_profiles;
 
 use std::process::ExitCode;
 
@@ -21,6 +22,8 @@ pub fn usage() -> String {
         "  condition                同 `parity condition` 的顶层别名",
         "  condition-bench          同 `parity condition-bench` 的顶层别名",
         "  backtest -e <id> [--force]  回测单任务入口（M2-T8 / R5；引擎主循环 T2-T7/T9 待 M3/M5）",
+        "  build-wallet-profiles [--threshold N] [--days N] [--dry-run] [--resume]",
+        "                           离线钱包画像构建（W6 CLI 编排；DB 网关由宿主注入，二进制占位 fail-loud）",
         "  engine                   虚拟/实盘交易引擎（M5 接入）",
         "  collector                实时采集器（M4 接入）",
         "  web                      Web 后端（M6 接入）",
@@ -36,7 +39,7 @@ pub fn status_json() -> serde_json::Value {
         "version": env!("CARGO_PKG_VERSION"),
         "migrationStage": "M2-batch2",
         "subcommands": [
-            "backtest", "engine", "collector", "web",
+            "backtest", "build-wallet-profiles", "engine", "collector", "web",
             "parity condition", "parity condition-bench",
             "condition", "condition-bench", "parity", "status"
         ],
@@ -64,6 +67,7 @@ pub fn run_cli(args: &[String]) -> i32 {
         Some("condition") => condition::run_batch(),
         Some("condition-bench") => condition::run_bench(),
         Some("backtest") => backtest::run_backtest_cli(&args[1..]),
+        Some("build-wallet-profiles") => wallet_profiles::run_cli_subcommand(&args[1..]),
         Some("start-experiment") => {
             // Alias kept for symmetry with `main.js start-experiment`; supports
             // -e/--experiment-id and --force.

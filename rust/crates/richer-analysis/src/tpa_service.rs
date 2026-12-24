@@ -110,6 +110,7 @@ impl FaStateView {
 
 struct Metrics {
     wallet_profiles: Vec<JsVal>,
+    float_total: JsVal,
     wallet_score_summary: JsVal,
     zhuang_retail: JsVal,
     zhuang_retail_ratio: JsVal,
@@ -142,6 +143,7 @@ pub struct TpaGateService {
     pub logger: Box<dyn Logger>,
     pub profile_builder: Box<dyn WalletProfileBuilder>,
     pub scorer: Box<dyn WalletScorer>,
+    pub client_provider: Option<Box<dyn ClientProvider>>,
 }
 
 fn conviction_config_to_jsval(c: &ConvictionConfig) -> JsVal {
@@ -273,11 +275,27 @@ impl TpaGateService {
             logger: deps.logger,
             profile_builder: deps.profile_builder,
             scorer: deps.scorer,
+            client_provider: deps.client_provider,
         })
     }
 
     fn log(&mut self, level: &str, msg: &str) {
         self.logger.log(level, &format!("[TpaGate] {}", msg));
+    }
+
+    /// JS `_getClient()` seam — unconditionally invoked by `_computeWalletProfilesBatch`
+    /// (even when all holders are cache hits) and `_fetchAndBuildProfile`.
+    fn get_client(&mut self) -> Result<(), String> {
+        match self.client_provider.as_mut() {
+            Some(p) => p.get_client(),
+            None => Ok(()),
+        }
+    }
+
+    /// Explicit `bad_action_by_human` snapshot injection (`None` ≡ JS `null`,
+    /// `Some(empty)` ≡ JS empty `Set`). Shared by scoreV1 cap and classifyHolder.
+    pub fn set_bad_human_snapshot(&mut self, snapshot: Option<std::collections::HashSet<String>>) {
+        self.scorer.set_bad_human_snapshot(snapshot);
     }
 
     /// `setWalletTicksIndex(ticks)`.
@@ -1334,6 +1352,18 @@ impl TpaGateService {
         self.compute_wallet_profiles_batch(holders, as_of_time, false, None, None)
     }
 
+    /// `_computeWalletProfilesBatch(holders, asOfTime)` with injected DB adapters.
+    pub fn compute_wallet_profiles_batch_with_sources(
+        &mut self,
+        holders: &[(String, JsVal)],
+        as_of_time: f64,
+        tick_store: Option<&mut dyn TickStore>,
+        profile_repo: Option<&mut dyn TokenProfileRepo>,
+    ) -> Result<Vec<JsVal>, String> {
+        let allow_db = tick_store.is_some() || profile_repo.is_some();
+        self.compute_wallet_profiles_batch(holders, as_of_time, allow_db, tick_store, profile_repo)
+    }
+
     fn compute_wallet_profiles_batch(
         &mut self,
         holders: &[(String, JsVal)],
@@ -1342,6 +1372,9 @@ impl TpaGateService {
         tick_store: Option<&mut dyn TickStore>,
         profile_repo: Option<&mut dyn TokenProfileRepo>,
     ) -> Result<Vec<JsVal>, String> {
+        // JS L1085: `const supabase = this._getClient();` — unconditional, before any
+        // cache check (cache all-hit still invokes getter; throwing getter fails fast).
+        self.get_client()?;
         let mut results: Vec<Option<JsVal>> = vec![None; holders.len()];
         let mut uncached_idx: Vec<usize> = Vec::new();
         for (i, (addr, net)) in holders.iter().enumerate() {
@@ -1489,11 +1522,47 @@ impl TpaGateService {
         let ratio = self.scorer.compute_zhuang_retail_ratio(&zhuang_retail);
         Ok(Metrics {
             wallet_profiles,
+            float_total,
             wallet_score_summary: summary,
             zhuang_retail,
             zhuang_retail_ratio: ratio,
             wallet_holding_pct,
         })
+    }
+
+    /// `_computeHolderMetrics(topHolders, faState, asOfTime)` (direct fixture entry).
+    pub fn compute_holder_metrics_with_sources(
+        &mut self,
+        top_holders: &[(String, JsVal)],
+        fa_state: &FaStateView,
+        as_of: f64,
+        tick_store: Option<&mut dyn TickStore>,
+        profile_repo: Option<&mut dyn TokenProfileRepo>,
+    ) -> Result<JsVal, String> {
+        let m = self.compute_holder_metrics(top_holders, fa_state, as_of, tick_store, profile_repo)?;
+        Ok(JsVal::object_pairs([
+            ("walletProfiles", JsVal::array(m.wallet_profiles)),
+            ("floatTotal", m.float_total),
+            ("walletHoldingPct", m.wallet_holding_pct),
+            ("walletScoreSummary", m.wallet_score_summary),
+            ("zhuangRetail", m.zhuang_retail),
+            ("zhuangRetailRatio", m.zhuang_retail_ratio),
+        ]))
+    }
+
+    /// `_computeWalletScores(walletProfiles, holdingFactors)` (direct fixture entry).
+    pub fn compute_wallet_scores(
+        &mut self,
+        wallet_profiles: &mut Vec<JsVal>,
+        holding_factors: &JsVal,
+    ) -> Result<JsVal, String> {
+        let holding_pct = prop(holding_factors, "TPAPre_walletHoldingPct");
+        self.scorer.score_token_from_holders(
+            wallet_profiles,
+            &holding_pct,
+            &self.wallet_score,
+            &self.wallet_score_params,
+        )
     }
 
     /// `evaluate({tokenAddress, faState, asOfMs})` — memory-only (no DB round-trips).
@@ -1888,7 +1957,41 @@ impl TpaGateService {
         self.live_ticks_buffer_start_ms = None;
     }
 
+    /// `_fetchAndBuildProfile(address, asOfTime, opts)` — unconditional `_getClient()`,
+    /// fetch ticks, real builder, pack; `collectBreakdown` returns the wrapper
+    /// `{profile, breakdown:{offline:null, inc:built}}`.
+    pub fn fetch_and_build_profile(
+        &mut self,
+        store: &mut dyn TickStore,
+        repo: &mut dyn TokenProfileRepo,
+        address: &str,
+        as_of_time: f64,
+        collect_breakdown: bool,
+    ) -> Result<JsVal, String> {
+        self.get_client()?;
+        let as_of_iso = to_iso_string(as_of_time)?;
+        let lookback_iso = to_iso_string(as_of_time - self.profile_lookback_days * 86400000.0)?;
+        let ticks = self.fetch_wallet_ticks(store, address, &lookback_iso, &as_of_iso)?;
+        let built = self.build_profile_from_ticks(&ticks, as_of_time, false, Some(repo))?;
+        let profile = Self::pack_profile(&built, Some(&JsVal::str("realtime")));
+        if collect_breakdown {
+            Ok(JsVal::object_pairs([
+                ("profile", profile),
+                (
+                    "breakdown",
+                    JsVal::object_pairs([("offline", JsVal::Null), ("inc", built)]),
+                ),
+            ]))
+        } else {
+            Ok(profile)
+        }
+    }
+
     /// `_computeWalletProfile(address, asOfTime, opts)` (web single holder path).
+    ///
+    /// Bit-exact quirk (spec §6.6 / DIV-M3-WALLET-005): with `collectBreakdown:true`
+    /// `_fetchAndBuildProfile` returns the `{profile, breakdown}` wrapper and JS
+    /// caches that wrapper verbatim; subsequent cache hits return `{...wrapper, address}`.
     pub fn compute_wallet_profile(
         &mut self,
         store: &mut dyn TickStore,
@@ -1904,29 +2007,21 @@ impl TpaGateService {
                 return Ok(p);
             }
         }
-        let as_of_iso = to_iso_string(as_of_time)?;
-        let lookback_iso = to_iso_string(as_of_time - self.profile_lookback_days * 86400000.0)?;
-        let ticks = self.fetch_wallet_ticks(store, address, &lookback_iso, &as_of_iso)?;
-        let built = self.build_profile_from_ticks(&ticks, as_of_time, false, Some(repo))?;
-        let profile = Self::pack_profile(&built, Some(&JsVal::str("realtime")));
+        let entry = self.fetch_and_build_profile(
+            store,
+            repo,
+            address,
+            as_of_time,
+            collect_breakdown,
+        )?;
         self.wallet_profile_cache
-            .insert(address.to_string(), (as_of_time, profile.clone()));
+            .insert(address.to_string(), (as_of_time, entry.clone()));
         if self.wallet_profile_cache.len() > 200000 {
             self.wallet_profile_cache.clear();
         }
-        if collect_breakdown {
-            Ok(JsVal::object_pairs([
-                ("profile", profile),
-                (
-                    "breakdown",
-                    JsVal::object_pairs([("offline", JsVal::Null), ("inc", built)]),
-                ),
-            ]))
-        } else {
-            let mut p = profile;
-            obj_set(&mut p, "address", JsVal::String(address.to_string()));
-            Ok(p)
-        }
+        let mut p = entry;
+        obj_set(&mut p, "address", JsVal::String(address.to_string()));
+        Ok(p)
     }
 }
 
@@ -2047,7 +2142,8 @@ impl TpaGateService {
             clock: Box::new(richer_core::FixedClock::new(0.0)),
             logger: Box::new(NoopLogger),
             profile_builder: Box::new(crate::wallet::tpa_adapter::RealWalletProfileBuilder),
-            scorer: Box::new(crate::wallet::tpa_adapter::RealWalletScorer),
+            scorer: Box::new(crate::wallet::tpa_adapter::RealWalletScorer::default()),
+            client_provider: None,
         }
     }
 }

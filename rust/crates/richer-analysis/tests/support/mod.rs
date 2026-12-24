@@ -5,6 +5,7 @@ pub mod fake_db;
 pub mod fp_export_keys;
 pub mod ops;
 pub mod sha256;
+pub mod wallet_ops;
 
 use std::cell::RefCell;
 use std::rc::Rc;

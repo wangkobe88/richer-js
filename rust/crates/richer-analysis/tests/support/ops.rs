@@ -119,6 +119,9 @@ pub fn run_op(op: &str, input_raw: &Value) -> Result<Value, OpErr> {
     if let Some(r) = super::buy_point_ops::run_bp_op(op, input_raw) {
         return r;
     }
+    if let Some(r) = super::wallet_ops::run_wallet_op(op, input_raw) {
+        return r;
+    }
     let i = js(input_raw.clone());
     match op {
         // ── conviction ──
@@ -1188,8 +1191,9 @@ fn run_tpa_service_op(i: &JsVal) -> Result<Value, OpErr> {
         clock: Box::new(clock.clone()),
         logger: Box::new(logger.clone()),
         profile_builder: Box::new(RealWalletProfileBuilder),
-        scorer: Box::new(RealWalletScorer),
+        scorer: Box::new(RealWalletScorer::default()),
         align_classified_as_of: align,
+        client_provider: None,
     };
     let mut svc = TpaGateService::new(&config, tpa_deps).map_err(OpErr::Error)?;
     let mut steps_out: Vec<Value> = Vec::new();
@@ -1540,8 +1544,9 @@ fn run_align_stub(i: &JsVal) -> Result<Value, OpErr> {
             calls: calls.clone(),
             marker: true,
         }),
-        scorer: Box::new(RealWalletScorer),
+        scorer: Box::new(RealWalletScorer::default()),
         align_classified_as_of: align,
+        client_provider: None,
     };
     let mut svc = TpaGateService::new(&config, tpa_deps).map_err(OpErr::Error)?;
     if let JsVal::Array(pairs) = prop_or(i, "tokenProfileCache", JsVal::array(vec![])) {
@@ -1603,8 +1608,9 @@ fn run_cache_eviction(i: &JsVal) -> Result<Value, OpErr> {
             calls: calls.clone(),
             marker: false,
         }),
-        scorer: Box::new(RealWalletScorer),
+        scorer: Box::new(RealWalletScorer::default()),
         align_classified_as_of: false,
+        client_provider: None,
     };
     let mut svc = TpaGateService::new(&config, tpa_deps).map_err(OpErr::Error)?;
     svc.wallet_ticks_preloaded = Some(indexmap::IndexMap::new());

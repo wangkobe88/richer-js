@@ -26,8 +26,9 @@ fn make_svc(cfg: Value, clock: SharedClock, align: bool) -> (TpaGateService, Sha
         clock: Box::new(clock),
         logger: Box::new(logger.clone()),
         profile_builder: Box::new(StubBuilder { calls: calls.clone(), marker: false }),
-        scorer: Box::new(RealWalletScorer),
+        scorer: Box::new(RealWalletScorer::default()),
         align_classified_as_of: align,
+        client_provider: None,
     };
     let svc = TpaGateService::new(&j(cfg), deps).expect("service new");
     (svc, logger, calls)
@@ -255,8 +256,9 @@ fn tpa_gate_service_memory() {
         clock: Box::new(SharedClock::new(&json!({"mode":"fixed","value":1000}))),
         logger: Box::new(logger.clone()),
         profile_builder: Box::new(StubBuilder { calls: Rc::new(RefCell::new(Vec::new())), marker: false }),
-        scorer: Box::new(RealWalletScorer),
+        scorer: Box::new(RealWalletScorer::default()),
         align_classified_as_of: false,
+        client_provider: None,
     };
     let err = TpaGateService::new(&j(json!({"gmgnFilter": {"enabled": true, "exemptPct": 101}})), deps()).err().unwrap();
     assert!(err.contains("exemptPct"), "{}", err);
@@ -634,8 +636,9 @@ fn tpa_gate_evaluate_real_builder_and_scorer_end_to_end() {
             inner: RealWalletProfileBuilder,
             calls: calls.clone(),
         }),
-        scorer: Box::new(RealWalletScorer),
+        scorer: Box::new(RealWalletScorer::default()),
         align_classified_as_of: false,
+        client_provider: None,
     };
     let cfg = j(json!({
         "profileLookbackDays": 14,
@@ -699,8 +702,9 @@ fn tpa_gate_max_holders_slice_semantics() {
         clock: Box::new(SharedClock::new(&json!({"mode": "fixed", "value": 1000}))),
         logger: Box::new(SharedLogger::new()),
         profile_builder: Box::new(RealWalletProfileBuilder),
-        scorer: Box::new(RealWalletScorer),
+        scorer: Box::new(RealWalletScorer::default()),
         align_classified_as_of: false,
+        client_provider: None,
     }).expect("svc");
     let top = svc.collect_top_holders(&fa);
     assert_eq!(top.len(), 3, "undefined maxHolders → all");
@@ -742,8 +746,9 @@ fn tpa_gate_evaluate_db_fallback_sources() {
         clock: Box::new(SharedClock::new(&json!({"mode": "fixed", "value": 1760000060000i64}))),
         logger: Box::new(SharedLogger::new()),
         profile_builder: Box::new(RealWalletProfileBuilder),
-        scorer: Box::new(RealWalletScorer),
+        scorer: Box::new(RealWalletScorer::default()),
         align_classified_as_of: false,
+        client_provider: None,
     };
     let mut svc = TpaGateService::new(&cfg, deps).expect("svc");
     let fa = j(json!({

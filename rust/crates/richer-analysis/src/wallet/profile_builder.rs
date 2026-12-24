@@ -35,6 +35,21 @@ pub fn amount_bucket(max_bnb: f64) -> &'static str {
     }
 }
 
+/// JS `ToPrimitive` for relational comparison on JSON-like values (Array/Object → String).
+fn relational_primitive(v: &JsVal) -> JsVal {
+    match v {
+        JsVal::Array(_) | JsVal::Object(_) => JsVal::String(v.js_to_string()),
+        other => other.clone(),
+    }
+}
+
+/// JS `<` relational comparison including composite ToPrimitive string branch.
+fn relational_lt(a: &JsVal, b: &JsVal) -> bool {
+    let pa = relational_primitive(a);
+    let pb = relational_primitive(b);
+    js_lt(&pa, &pb)
+}
+
 /// `minIgnoreNull(...vals)` — ignore null/undefined, JS `<` comparison, NaN sticky once first.
 pub fn min_ignore_null(vals: &[JsVal]) -> JsVal {
     let mut m: Option<JsVal> = None;
@@ -45,7 +60,7 @@ pub fn min_ignore_null(vals: &[JsVal]) -> JsVal {
         match &m {
             None => m = Some(v.clone()),
             Some(cur) => {
-                if js_lt(v, cur) {
+                if relational_lt(v, cur) {
                     m = Some(v.clone());
                 }
             }
@@ -92,13 +107,34 @@ struct TokAgg {
     sells: Vec<(f64, f64, JsVal)>,
 }
 
+/// JS SameValueZero for Map keys (primitives only; object/array keys compare by identity,
+/// and distinct decoded instances are never identical).
+fn map_key_eq(a: &JsVal, b: &JsVal) -> bool {
+    match (a, b) {
+        (JsVal::Number(x), JsVal::Number(y)) => (x.is_nan() && y.is_nan()) || x == y,
+        (JsVal::String(x), JsVal::String(y)) => x == y,
+        (JsVal::Bool(x), JsVal::Bool(y)) => x == y,
+        (JsVal::Null, JsVal::Null) => true,
+        (JsVal::Undefined, JsVal::Undefined) => true,
+        _ => false,
+    }
+}
+
+fn internal_map_key(v: &JsVal) -> String {
+    match v {
+        JsVal::String(s) => format!("s:{}", s),
+        JsVal::Number(n) => format!("n:{}", num_str(*n)),
+        JsVal::Bool(b) => format!("b:{}", b),
+        JsVal::Null => "null".to_string(),
+        JsVal::Undefined => "undefined".to_string(),
+        JsVal::Array(_) | JsVal::Object(_) => format!("o:{}", v.js_to_string()),
+    }
+}
+
 fn map_lookup<'a>(pairs: &'a [(JsVal, JsVal)], tok: &JsVal) -> Option<&'a JsVal> {
     pairs
         .iter()
-        .find(|(k, _)| strict_eq(k, tok) || {
-            // Map keys are strings normally; fall back on string equality
-            matches!((k, tok), (JsVal::String(a), JsVal::String(b)) if a == b)
-        })
+        .find(|(k, _)| map_key_eq(k, tok))
         .map(|(_, v)| v)
 }
 
@@ -148,7 +184,7 @@ pub fn build_profile_from_ticks(
     };
     let recent_since: Option<f64> = as_of_ms.map(|a| a - recent_ms);
 
-    let mut by_token: IndexMap<String, TokAgg> = IndexMap::new();
+    let mut by_token: IndexMap<String, (JsVal, TokAgg)> = IndexMap::new();
     let mut total_bnb = 0.0f64;
     let mut tick_count = 0.0f64;
     let mut buy_count = 0.0f64;
@@ -162,10 +198,7 @@ pub fn build_profile_from_ticks(
         if !tok_v.js_truthy() {
             continue;
         }
-        let tok_key = match &tok_v {
-            JsVal::String(s) => s.clone(),
-            other => other.js_to_string(),
-        };
+        let tok_key = internal_map_key(&tok_v);
         let bnb = num_or_zero(&prop(t, "bnb_amount"));
         let _price = num_or_zero(&prop(t, "price_usd"));
         let bt = date_ms_of(&prop(t, "block_time"));
@@ -191,7 +224,10 @@ pub fn build_profile_from_ticks(
         if first_update {
             first_seen = JsVal::Number(bt);
         }
-        let e = by_token.entry(tok_key).or_default();
+        let entry = by_token
+            .entry(tok_key)
+            .or_insert_with(|| (tok_v.clone(), TokAgg::default()));
+        let e = &mut entry.1;
         if bnb > e.max_bnb {
             e.max_bnb = bnb;
         }
@@ -208,7 +244,7 @@ pub fn build_profile_from_ticks(
     let mut small = 0.0f64;
     let mut medium = 0.0f64;
     let mut big = 0.0f64;
-    for e in by_token.values() {
+    for (_, e) in by_token.values() {
         match amount_bucket(e.max_bnb) {
             "dust" => dust += 1.0,
             "tiny" => tiny += 1.0,
@@ -221,7 +257,7 @@ pub fn build_profile_from_ticks(
 
     // hold FIFO
     let mut hold_secs: Vec<f64> = Vec::new();
-    for e in by_token.values() {
+    for (_, e) in by_token.values() {
         let mut evs: Vec<(f64, bool)> = Vec::new();
         for (bt, bnb) in &e.buys {
             if *bnb >= HOLD_PAIR_MIN_BNB {
@@ -264,7 +300,7 @@ pub fn build_profile_from_ticks(
 
     // aggregatedTradeCount
     let mut aggregated_trade_count = 0.0f64;
-    for e in by_token.values() {
+    for (_, e) in by_token.values() {
         let mut evs: Vec<(f64, bool)> = Vec::new();
         for (bt, _) in &e.buys {
             evs.push((*bt, true));
@@ -299,9 +335,8 @@ pub fn build_profile_from_ticks(
     let mut early_large_buy_count = 0.0f64;
     let mut crash_large_sell_count = 0.0f64;
     let mut tier2_count = 0.0f64;
-    for (tok, e) in by_token.iter() {
-        let tok_v = JsVal::String(tok.clone());
-        let prof_owned = map_lookup(&tp_pairs, &tok_v).cloned();
+    for (_, (tok_v, e)) in by_token.iter() {
+        let prof_owned = map_lookup(&tp_pairs, tok_v).cloned();
         let prof = match prof_owned {
             Some(p) if p.js_truthy() => p,
             _ => continue,
@@ -378,7 +413,7 @@ pub fn build_profile_from_ticks(
     }
 
     let mut effective_token_count = 0.0f64;
-    for e in by_token.values() {
+    for (_, e) in by_token.values() {
         if e.max_bnb >= effective_trade_bnb {
             effective_token_count += 1.0;
         }

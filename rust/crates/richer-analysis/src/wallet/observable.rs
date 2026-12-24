@@ -46,31 +46,50 @@ fn threshold_list(v: &JsVal) -> Vec<(String, JsVal)> {
     }
 }
 
+fn map_key_eq(a: &JsVal, b: &JsVal) -> bool {
+    match (a, b) {
+        (JsVal::Number(x), JsVal::Number(y)) => (x.is_nan() && y.is_nan()) || x == y,
+        (JsVal::String(x), JsVal::String(y)) => x == y,
+        (JsVal::Bool(x), JsVal::Bool(y)) => x == y,
+        (JsVal::Null, JsVal::Null) => true,
+        (JsVal::Undefined, JsVal::Undefined) => true,
+        _ => false,
+    }
+}
+
+fn internal_map_key(v: &JsVal) -> String {
+    match v {
+        JsVal::String(s) => format!("s:{}", s),
+        JsVal::Number(n) => format!("n:{}", num_str(*n)),
+        JsVal::Bool(b) => format!("b:{}", b),
+        JsVal::Null => "null".to_string(),
+        JsVal::Undefined => "undefined".to_string(),
+        JsVal::Array(_) | JsVal::Object(_) => format!("o:{}", v.js_to_string()),
+    }
+}
+
 /// `tpMap` for observable functions: Map marker or plain object (JS `new Map(Object.entries(tpMap||{}))`).
-fn to_entries(tp_map: &JsVal) -> Vec<(String, JsVal)> {
+fn to_entries(tp_map: &JsVal) -> Vec<(JsVal, JsVal)> {
     if !tp_map.js_truthy() {
         return Vec::new();
     }
     if let Some(pairs) = as_map_entries(tp_map) {
-        return pairs
-            .into_iter()
-            .map(|(k, v)| (k.js_to_string(), v))
-            .collect();
+        return pairs;
     }
     match tp_map {
         JsVal::Object(entries) => entries
             .iter()
-            .map(|(k, v)| (k.clone(), v.clone()))
+            .map(|(k, v)| (JsVal::String(k.clone()), v.clone()))
             .collect(),
         JsVal::Array(items) => items
             .iter()
             .enumerate()
-            .map(|(i, v)| (i.to_string(), v.clone()))
+            .map(|(i, v)| (JsVal::String(i.to_string()), v.clone()))
             .collect(),
         JsVal::String(s) => s
             .chars()
             .enumerate()
-            .map(|(i, c)| (i.to_string(), JsVal::String(c.to_string())))
+            .map(|(i, c)| (JsVal::String(i.to_string()), JsVal::String(c.to_string())))
             .collect(),
         _ => Vec::new(),
     }
@@ -120,14 +139,17 @@ pub fn compute_low_level_bad_action(
         return Ok(observable_ll_json(&buy, &sell));
     }
     let rows = read_ticks_truthy(ticks)?;
-    let mut by_token: IndexMap<String, ObsAgg> = IndexMap::new();
+    let mut by_token: IndexMap<String, (JsVal, ObsAgg)> = IndexMap::new();
     for t in rows.iter() {
         let tok = prop_throw(t, "token_address")?;
         if !tok.js_truthy() {
             continue;
         }
-        let tok_key = tok.js_to_string();
-        let e = by_token.entry(tok_key).or_default();
+        let tok_key = internal_map_key(&tok);
+        let entry = by_token
+            .entry(tok_key)
+            .or_insert_with(|| (tok.clone(), ObsAgg::default()));
+        let e = &mut entry.1;
         let bt = date_ms_of(&prop(t, "block_time"));
         let bnb = num_or_zero(&prop(t, "bnb_amount"));
         let tt = prop(t, "trade_type");
@@ -138,8 +160,8 @@ pub fn compute_low_level_bad_action(
         }
     }
     let entries = to_entries(tp_map);
-    for (tok, e) in by_token.iter() {
-        let prof = match entries.iter().find(|(k, _)| k == tok).map(|(_, v)| v) {
+    for (_, (tok, e)) in by_token.iter() {
+        let prof = match entries.iter().find(|(k, _)| map_key_eq(k, tok)).map(|(_, v)| v) {
             Some(p) if p.js_truthy() => p,
             _ => continue,
         };
@@ -364,7 +386,7 @@ pub fn compute_good_action(
     }
     let rows = read_ticks_truthy(ticks)?;
     // JS only keeps buy rows (and checks trade_type before token_address!)
-    let mut by_token: IndexMap<String, Vec<(f64, f64)>> = IndexMap::new();
+    let mut by_token: IndexMap<String, (JsVal, Vec<(f64, f64)>)> = IndexMap::new();
     for t in rows.iter() {
         let tt = prop_throw(t, "trade_type")?;
         if !(matches!(&tt, JsVal::String(s) if s == "buy")) {
@@ -374,14 +396,17 @@ pub fn compute_good_action(
         if !tok.js_truthy() {
             continue;
         }
-        let key = tok.js_to_string();
+        let key = internal_map_key(&tok);
         let bt = date_ms_of(&prop(t, "block_time"));
         let bnb = num_or_zero(&prop(t, "bnb_amount"));
-        by_token.entry(key).or_default().push((bt, bnb));
+        let entry = by_token
+            .entry(key)
+            .or_insert_with(|| (tok.clone(), Vec::new()));
+        entry.1.push((bt, bnb));
     }
     let entries = to_entries(tp_map);
-    for (tok, buys) in by_token.iter() {
-        let prof = match entries.iter().find(|(k, _)| k == tok).map(|(_, v)| v) {
+    for (_, (tok, buys)) in by_token.iter() {
+        let prof = match entries.iter().find(|(k, _)| map_key_eq(k, tok)).map(|(_, v)| v) {
             Some(p) if p.js_truthy() => p,
             _ => continue,
         };

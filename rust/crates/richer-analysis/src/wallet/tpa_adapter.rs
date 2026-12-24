@@ -1,5 +1,7 @@
 //! Real O-2 implementations wired into `tpa_io` traits.
 
+use std::collections::HashSet;
+
 use richer_strategy::JsVal;
 
 use crate::tpa_io::{WalletProfileBuilder, WalletScorer};
@@ -34,8 +36,13 @@ impl WalletProfileBuilder for RealWalletProfileBuilder {
 }
 
 /// Real `wallet-scorer.js` implementation (scoreV1 / computeZhuangRetail / ratio).
-#[derive(Debug, Default, Clone, Copy)]
-pub struct RealWalletScorer;
+///
+/// `bad_human` is an explicit snapshot owned by the adapter (JS module singleton
+/// `_badActionByHumanSet` port; spec §5.10.1). Default `None` ≡ JS `null`.
+#[derive(Debug, Default, Clone)]
+pub struct RealWalletScorer {
+    pub bad_human: Option<HashSet<String>>,
+}
 
 impl WalletScorer for RealWalletScorer {
     fn score_token_from_holders(
@@ -51,15 +58,19 @@ impl WalletScorer for RealWalletScorer {
             &holding,
             wallet_score,
             params_override,
-            None,
+            self.bad_human.as_ref(),
         )
     }
 
     fn compute_zhuang_retail(&mut self, wallet_profiles: &[JsVal]) -> JsVal {
-        compute_zhuang_retail(&JsVal::array(wallet_profiles.to_vec()), None)
+        compute_zhuang_retail(&JsVal::array(wallet_profiles.to_vec()), self.bad_human.as_ref())
     }
 
     fn compute_zhuang_retail_ratio(&mut self, zhuang_retail: &JsVal) -> JsVal {
         compute_zhuang_retail_ratio(zhuang_retail)
+    }
+
+    fn set_bad_human_snapshot(&mut self, snapshot: Option<HashSet<String>>) {
+        self.bad_human = snapshot;
     }
 }

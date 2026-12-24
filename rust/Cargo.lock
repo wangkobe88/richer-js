@@ -273,6 +273,8 @@ dependencies = [
 name = "richer-cli"
 version = "0.1.0"
 dependencies = [
+ "indexmap",
+ "richer-analysis",
  "richer-backtest",
  "richer-core",
  "richer-strategy",

@@ -389,8 +389,16 @@ pub fn score_v1(
 
     let median_hold = val_or_null(prop(profile, "medianHoldSeconds"));
     let dim4 = prop(p, "holdFlatScore");
-    let total_before_cap = ((dim1 + dim2) + dim3) + to_num(&dim4);
+    let tbc_val = js_add(
+        &js_add(
+            &js_add(&JsVal::Number(dim1), &JsVal::Number(dim2)),
+            &JsVal::Number(dim3),
+        ),
+        &dim4,
+    );
+    let total_before_cap = to_num(&tbc_val);
     let mut total = total_before_cap;
+    let mut total_is_string = matches!(tbc_val, JsVal::String(_));
 
     let mut malicious_cap_applied = false;
     let mut malicious_cap_reason: Option<&'static str> = None;
@@ -428,6 +436,7 @@ pub fn score_v1(
         if let Some(ceil) = malicious_ceiling_val {
             if total > ceil {
                 total = ceil;
+                total_is_string = false;
                 malicious_cap_applied = true;
             }
             let eff_j = JsVal::Number(eff_bad_ratio);
@@ -466,6 +475,7 @@ pub fn score_v1(
             let floor = prop(p, "llSevereFloor");
             if !(is_large && is_incidental) && js_gt(&JsVal::Number(total), &floor) {
                 total = to_num(&floor);
+                total_is_string = matches!(floor, JsVal::String(_));
                 low_level_cap_applied = true;
                 low_level_cap_detail = Some(JsVal::object_pairs([
                     ("llEff", JsVal::Number(to_fixed_num(ll_eff, 4))),
@@ -492,11 +502,17 @@ pub fn score_v1(
             + get_nested_count(&tl, "sell", "0.2", "bad");
         tl_cand = tl_early + tl_crash;
         tl_eff = if tl_cand > 0.0 { tl_bad / tl_cand } else { 0.0 };
-        let tl_cand_thr = nested_val(p, "tinyLevel", "candThreshold")?;
-        let tl_eff_thr = nested_val(p, "tinyLevel", "effThreshold")?;
+        // JS short-circuit order: `badExempt && tlCand >= p.tinyLevel.candThreshold &&
+        // tlEff >= p.tinyLevel.effThreshold` (partial params must not throw earlier).
         if bad_exempt
-            && js_gte(&JsVal::Number(tl_cand), &tl_cand_thr)
-            && js_gte(&JsVal::Number(tl_eff), &tl_eff_thr)
+            && js_gte(
+                &JsVal::Number(tl_cand),
+                &nested_val(p, "tinyLevel", "candThreshold")?,
+            )
+            && js_gte(
+                &JsVal::Number(tl_eff),
+                &nested_val(p, "tinyLevel", "effThreshold")?,
+            )
         {
             let (_, _, _, is_large, is_incidental) =
                 large_trader_incidental(profile, p, &total_bnb)?;
@@ -505,6 +521,7 @@ pub fn score_v1(
             if let Some(ceil) = tl_ceil {
                 if !(is_large && is_incidental) && total > ceil {
                     total = ceil;
+                    total_is_string = false;
                     tiny_level_cap_applied = true;
                     tiny_level_cap_detail = Some(JsVal::object_pairs([
                         ("tlEff", JsVal::Number(to_fixed_num(tl_eff, 4))),
@@ -531,13 +548,16 @@ pub fn score_v1(
     {
         let ext_eff = max2(ll_eff, tl_eff);
         let ext_cand = max2(ll_cand, tl_cand);
-        let eff_thr = prop_throw(&ext_raw, "effThreshold")?;
-        let cand_thr = prop_throw(&ext_raw, "candThreshold")?;
-        let ceiling = prop_throw(&ext_raw, "ceiling")?;
-        if js_gte(&JsVal::Number(ext_eff), &eff_thr)
-            && js_gte(&JsVal::Number(ext_cand), &cand_thr)
-            && js_gt(&JsVal::Number(total), &ceiling)
+        // JS `&&` short-circuit: effThreshold → candThreshold → ceiling are read lazily.
+        if js_gte(
+            &JsVal::Number(ext_eff),
+            &prop_throw(&ext_raw, "effThreshold")?,
+        ) && js_gte(
+            &JsVal::Number(ext_cand),
+            &prop_throw(&ext_raw, "candThreshold")?,
+        ) && js_gt(&JsVal::Number(total), &prop_throw(&ext_raw, "ceiling")?)
         {
+            let ceiling = prop_throw(&ext_raw, "ceiling")?;
             lltl_ext_cap_detail = Some(JsVal::object_pairs([
                 ("eff", JsVal::Number(to_fixed_num(ext_eff, 4))),
                 ("cand", JsVal::Number(ext_cand)),
@@ -548,6 +568,7 @@ pub fn score_v1(
                 ("ceiling", ceiling.clone()),
             ]));
             total = to_num(&ceiling);
+            total_is_string = matches!(ceiling, JsVal::String(_));
             lltl_ext_cap_applied = true;
         }
     }
@@ -558,6 +579,7 @@ pub fn score_v1(
     if let Some(c) = low_vol_ceiling_val {
         if total > c {
             total = c;
+            total_is_string = false;
             low_vol_cap_applied = true;
         }
     }
@@ -573,10 +595,12 @@ pub fn score_v1(
     let mut tier2_applied = false;
     if let Some(f) = tier2_ratio_factor {
         total *= f;
+        total_is_string = false;
         tier2_applied = true;
     }
     if let Some(f) = tier2_count_factor_val {
         total *= f;
+        total_is_string = false;
         tier2_applied = true;
     }
 
@@ -592,6 +616,7 @@ pub fn score_v1(
                         bad_action_by_human_sniper_exempt = true;
                     } else if total > 0.5 {
                         total = 0.5;
+                        total_is_string = false;
                         bad_action_by_human_cap_applied = true;
                     }
                 }
@@ -599,8 +624,15 @@ pub fn score_v1(
         }
     }
 
+    // JS return object evaluates `score: Number(total.toFixed(3))` first.
+    if total_is_string {
+        return Err("total.toFixed is not a function".to_string());
+    }
     let vol_raw = js_to_fixed(&total_bnb, 4, "totalBnb")?;
     let avg_raw = js_to_fixed(&avg_bnb, 4, "avgBnb")?;
+    if matches!(tbc_val, JsVal::String(_)) {
+        return Err("totalBeforeCap.toFixed is not a function".to_string());
+    }
     let bad_buy_out = nullish_or_zero(prop(profile, "badBuyCount"));
     let bad_sell_out = nullish_or_zero(prop(profile, "badSellCount"));
     let eff_trade_out = nullish_or_zero(prop(profile, "effectiveTradeCount"));
@@ -1111,18 +1143,15 @@ pub fn score_token_from_holders(
     for p in wallet_profiles.iter_mut() {
         let r = score_profile(p, &opts, bad_human)?;
         if !matches!(p, JsVal::Object(_)) {
-            let type_name = match p {
-                JsVal::Null => "null",
-                JsVal::Undefined => "undefined",
-                JsVal::Number(_) => "number",
-                JsVal::Bool(_) => "boolean",
-                JsVal::String(_) => "string",
-                _ => "object",
+            // JS strict-mode assignment `p.score = ...` TypeError message.
+            let desc = match p {
+                JsVal::Number(n) => format!("number '{}'", num_str(*n)),
+                JsVal::Bool(b) => format!("boolean '{}'", b),
+                JsVal::String(s) => format!("string '{}'", s),
+                JsVal::Array(_) => "object".to_string(),
+                _ => "undefined".to_string(),
             };
-            return Err(format!(
-                "Cannot create property 'score' on {} profile",
-                type_name
-            ));
+            return Err(format!("Cannot create property 'score' on {}", desc));
         }
         let r_score = prop(&r, "score");
         obj_set(p, "score", r_score.clone());
