@@ -1,7 +1,7 @@
 # M3 规格：richer-analysis · factor-checks（因子购买前检查门 / 因子应答器 / 门层决策核 / 模块注册表）
 
-> 状态：spec r2（已按 QA r1 复验残留 R1–R3 + 非阻断修订，见 §15；待 QA 定向复验）
-> 修订：2026-12-24 r2（rm-js-archaeologist）
+> 状态：spec r3（R1 Gate 0 按已落盘 `gate0.rs` + point-type-routing r3 + BacktestEngine §2.7 权威统一；见 §15；待 QA 复验）
+> 修订：2026-12-24 r3（rm-js-archaeologist）
 > 语义基线：commit `093732b3`（tag `rust-migration-base-20261224`）；本工作树 HEAD `1f9ad3e3`，目标 JS 文件相对基线 `git diff` 为空（已核对）
 > 注册表版本：**PT333 / SPT8 / FP183 / CF1 / AF3 / BPF3**
 > 目标 crate：**richer-analysis**（可依赖 `richer-core`、`richer-strategy`；不得依赖 `richer-fa`，见 `design/crate-dependency-adjudication.md` §3.1）
@@ -88,14 +88,14 @@
 | `factor-responders.js` 全 10 导出 | **factor-checks.md（本文）** | 权威完整展开（`judgeActFrontFactorFull`/AF3 规则表见 §3.5；`cheat-grade`/`cheat-result-mapper` 归 cheat-analysis） |
 | `gate-layer.js` 纯决策核 15 导出 | **factor-checks.md（本文）** | 权威完整展开；`cheat-analysis`/`buy-point-analysis` 只引用，不重复定义 |
 | `module-registry.js` 纯解析与 `resolve_strategy_pack`（`resolveModules`/`assertModuleKey`/`listModuleVersions`/v1 版本值/pack 纯解析） | **richer-strategy T2（`strategy::module_registry` + `strategy::pack`，已落盘）** | 本文记录 JS 契约与与 JS oracle 逐位对拍；Rust 不再复制第二份；纯解析/既有 T2 测试不改 |
-| `module-registry` 运行时 v1 fail-fast（Gate 0） | **richer-strategy（`gate0_check_modules` / `resolve_strategy_pack_strict`，不依赖 richer-analysis）**；调用方=`richer-engine` 启动、`richer-backtest` BacktestEngine §2.7 | 本文定义谓词/错误码/清单（§5.3）；拒绝发生在纯解析后/模块实例化前，**不在 `resolve_strategy_pack` 内部拒绝** |
+| `module-registry` 运行时 Gate 0（Jev 模块非 v2 fail-fast） | **已落盘 `richer-strategy::strategy::gate0`（`assert_gate0_jev_modules_allowed` 等 4 函数 + 常量）；不依赖 richer-analysis、不新建第二套**；调用方=`richer-engine` 启动、`richer-backtest` BacktestEngine §2.7 | 本文引用实际签名/契约（§5.3）；拒绝**先于 `resolveModules`**、不解析 Jev 题集版本常量、不实例化 v1 链；**纯 `resolve_strategy_pack` 不变、不在内部拒绝**；可选 `resolve_strategy_pack_strict` 亦先 gate 后纯解析 |
 | `act-judge.js`（AF3 全量规则表：判档/判波/路由/错误文案） | **factor-checks.md §3.5（本文）** | 权威完整展开；`cheat-analysis.md` §8.2/§8.4 引用本节不再互指 |
 | `act-stage.js`（`ACT_STAGE_HOT_MIN_ATH_VS_PCT`/`isColdStage`） | **`richer-core/fa-shared-constants.md` §5** | §3.5 只引用 |
 | `stall-restart.js` | **`tpa-sell-gate.md` §3.6.5（owner tpa-sell-gate）** | §3.5 只消费 `evaluateStallRestart(derived).hit` |
 | `cheat-snapshot.js` / `cheat-state-builder.js` / `cheat-result-mapper.js` / `cheat-grade.js` / `CheatCheckService.js`（服务状态机/拉数/落表/豁免链） | **`cheat-analysis.md`** | 只引用接口（§3.4/§7.2）；`act-judge`/`actFrontRoute`/AF3 规则表归 §3.5 |
 | `tpa-conviction.js` / `tpa-gate.js` / `factor-sell-filter.js` / `sell-gate-layer.js` / `profit-lock-exit.js` / `dip-bounce-exit.js` / `premise-fail-exit.js` / `high-profit-no-backing-exit.js` / `stall-restart.js` / `participant-profile.js` | **`tpa-sell-gate.md`**（`stall-restart.js` §3.6.5） | `gate-layer` 仅经注入接口调用 `buildTpaGateRow`（§4.7）；§3.5 只消费 `evaluateStallRestart(derived).hit`；不复制 TPA 判据/行模板 |
 | `buy-point-snapshot.js` / `buy-point-result-mapper.js` / `buy-point-state-builder.js` / `BuyPointCheckService.js`（含 `prepareGateLayer` / BP 服务包装 / `evaluateFactorPreBuy` 服务包装） | **`buy-point-analysis.md`** | 只读消费快照/结果形状（§7.1/§7.4）；§3.5/§7.1 引用，不复制 |
-| `point-type-router.js` / `sell-point-type-router.js` / 注册表与分类 | **`point-type-routing.md` + `richer-strategy`** | 消费 29 policy 数据（§8）；该 spec r3 的 `resolveStrategyPack` Gate 0 措辞由 Lead 另修，最终指向本 spec `resolve_strategy_pack_strict`/`gate0_check_modules`（§5.3） |
+| `point-type-router.js` / `sell-point-type-router.js` / 注册表与分类 | **`point-type-routing.md` + `richer-strategy`** | 消费 29 policy 数据（§8）；该 spec r3 与 `point_type_routing_spec.rs` 为 Gate 0 权威引用（§5.3），运行时入口对应已落盘 `gate0.rs` 的 `assert_gate0_jev_modules_allowed`（+ 可选 `resolve_strategy_pack_strict`） |
 | 分析工具（`scripts/buy-point/*` 等） | **`analysis-tools.md`** | 保留三 judge 纯函数供工具调用 |
 
 ### 1.1 `src/market-analysis/factor-pre-buy-check.js`（CJS，零 require、零 DB、零网络、零系统时钟）
@@ -795,10 +795,10 @@ function actFrontRoute(act, burst, wash, coldStage = false, stallRestart = false
   4. **全窗低档腿（无条件覆盖步骤 3 结果，但不覆盖步骤 1 早返回）**：`tpm0=num(ticksPerMin)`、`avg0=num(avgTradeBnb)`；若 `tpm0 !== null && tpm0 < ACTIVITY_LOW_TPM_REF(15) && avg0 !== null && avg0 < BUY_MEDIAN_COMMON_BNB(0.05)` → `act='low', arm='sparse_dust'`。Node 实测：`near_alive/high` 遇 `ticksPerMin=10, avgTradeBnb=0.01` → `low/sparse_dust`；`near_decay`/`near_dead`/`near_alive_bg_denied` 同被覆盖；`coop_dump` 已早返回不被覆盖。
   5. **若 `act === null`（全窗+临近综合）**：`nearTwoWay = segTickN !== null && segTickN >= 12 && segBuyN !== null && segBuyN >= 3 && segSellN !== null && segSellN >= 3 && segBpmRaw3 !== null && segBpmRaw3 >= NEAR_ALIVE_BPM_MIN(1.0) && notDropped`（`nearSegTickN/nearSegBuyN/nearSegSellN/nearSegBnbPerMin`）；`tpm=num(ticksPerMin)`、`thr=num(throughputBnbPerMin)`；`tpm !== null && tpm >= TPM_ULTRA(140) && thr !== null && thr >= THROUGHPUT_HIGH_BPM(10)` → `act='ultra', arm='whole_window_ultra'`；否则 `nearTwoWay || (tpm !== null && tpm >= TPM_HIGH(70) && thr !== null && thr >= THROUGHPUT_HIGH_BPM(10))` → `act='high', arm = nearTwoWay ? 'near_two_way' : 'whole_window_high'`；否则 `act='mid', arm='whole_window'`。
   6. **全窗背景校验（只压不抬；cap）**：`cap(level, armName, force=false)`：`if (!force && arm === 'near_alive') return; if (ACT_ORDER[act] > ACT_ORDER[level]) { act=level; arm=armName; }`（严格 >；`near_alive` 豁免非强制 cap，强制 cap 不豁免）。
-     - ① `idlePct=num(idlePct)`；`idlePct >= IDLE_PCT_MAJOR(60)` → `cap('low','idle_major')`（非强制）。
+     - ① `idlePct=num(idlePct)`；`if (idlePct !== null && idlePct >= IDLE_PCT_MAJOR(60))` → `cap('low','idle_major')`（非强制）。
      - ③ `buyMedian=num(buyMedianBnb)`、`thr2=num(throughputBnbPerMin)`；`buyMedian !== null && buyMedian < 0.001 && thr2 !== null && thr2 < 1.5` → `cap('low','dust_fake_active')`（非强制）。
-     - ④ 单向死水（force=true）：`buyN>=3 && sellN>=1 && buyN >= sellN*IMBALANCE_N_RATIO(5) && buyBnb!==null && sellBnb!==null && buyBnb >= sellBnb*IMBALANCE_BNB_RATIO(3) && dd!==null && dd < DRAWDOWN_FLAT_PCT(5) && !earlyWin`（`earlyWin = spanSec < EARLY_WIN_SEC(60) && tickCount < EARLY_WIN_N(30)`）→ `cap('low','one_way_dead', true)`。
-     - 全窗量级四腿联立（force=true）：`tpm3 < TPM_SPARSE(10) && thr3 < THROUGHPUT_DEAD_BPM(1.5) && buyMedian < BUY_MEDIAN_COMMON_BNB(0.05) && ((idlePct !== null && idlePct >= IDLE_PCT_QUARTER(25)) || (maxGap !== null && maxGap >= MAX_GAP_LONG_SEC(40)))` → `cap('low','sparse_four_legs', true)`。
+     - ④ 单向死水（force=true）：`buyN !== null && sellN !== null && buyN >= 3 && sellN >= 1 && buyN >= sellN*IMBALANCE_N_RATIO(5) && buyBnb !== null && sellBnb !== null && buyBnb >= sellBnb*IMBALANCE_BNB_RATIO(3) && dd !== null && dd < DRAWDOWN_FLAT_PCT(5) && !earlyWin`（`earlyWin = spanSec < EARLY_WIN_SEC(60) && tickCount < EARLY_WIN_N(30)`；`buyN/sellN/buyBnb/sellBnb/dd` 均 `num(...)`）→ `cap('low','one_way_dead', true)`。
+     - 全窗量级四腿联立（force=true）：`tpm3=num(ticksPerMin)`、`thr3=num(throughputBnbPerMin)`、`buyMedian=num(buyMedianBnb)`、`maxGap=num(maxGapSec)`；`if (tpm3 !== null && tpm3 < TPM_SPARSE(10) && thr3 !== null && thr3 < THROUGHPUT_DEAD_BPM(1.5) && buyMedian !== null && buyMedian < BUY_MEDIAN_COMMON_BNB(0.05) && ((idlePct !== null && idlePct >= IDLE_PCT_QUARTER(25)) || (maxGap !== null && maxGap >= MAX_GAP_LONG_SEC(40))))` → `cap('low','sparse_four_legs', true)`。
      - D3.73 时间结构（force=true）：`if (!sbwBurst && act === 'high')`：`segBpm2=num(nearSegBnbPerMin)`、`weighted=num(actWeightedThroughputBnbPerMin)`；`segBpm2 !== null && segBpm2 > 0 && weighted !== null && weighted < segBpm2 * TIME_STRUCT_RATIO(0.6)` → `cap('mid','time_structure', true)`。
      - ⑥ burst 反锚：`if (sbwBurst && act === 'low') { act='mid'; arm='burst_raised'; }`（在所有 cap 之后）。
   7. 返回 `{act, arm, trace: t(arm).trace}`。
@@ -811,7 +811,7 @@ function actFrontRoute(act, burst, wash, coldStage = false, stallRestart = false
 - `if (!derived)`：full 返回**键序** `{act:null, sbw:null, wash:null, arm:null, trace:null, model:'factor@AF3'}`；四键版 `{act:null, sbw:null, wash:null, model:'factor@AF3'}`。
 - 否则 lazy 调 `act-judge`：`sbw = judgeStallBurstWave(derived)`；`level = judgeActLevel(derived, { sbwBurst: sbw === 'burst' })`；full 返回键序 `{act: level.act, sbw, wash:null, arm: level.arm ?? null, trace: level.trace ?? null, model:'factor@AF3'}`；四键版仅解构 `{act, sbw, wash, model}` 返回（剥离 arm/trace）。`wash` 在因子代恒 null（不判 wash 档）。
 - 实测 nuance：`snapshot={derived:{}}` → `{act:null, sbw:'none', wash:null, arm:'no_evidence', trace:{spanSec:null,tickCount:null}, model:'factor@AF3'}`（derived 存在即调用；`sbw` 非 null）；`snapshot=null` → 全 null（sbw null）；`judgeActFrontFactorFull({derived:{}})` 不抛。
-- **`_actFrontFactorFromPrebuilt(prebuilt)`**（方法名带前导下划线；CheatCheckService L696-727）：
+- **`_actFrontFactorFromPrebuilt(prebuilt)`**（方法名带前导下划线；CheatCheckService L696-729）：
   1. `try`：`pull = prebuilt.pull`；`pull.anchorTickCount < this._minTicks` → `stats.skippedInsufficientTicks++`、`stats.actFrontRouted.fail_open++`、返回 `{status:'insufficient_ticks', anchorTickCount: pull.anchorTickCount}`。
   2. `derived = (prebuilt.snapshot && prebuilt.snapshot.cheatDerived) || null`；`!derived` → `stats.actFrontRouted.fail_open++`、返回 `{status:'fail', reason:'no_cheat_derived'}`。
   3. `j = this._actFrontFactorJudgeFull({ derived })`（默认 `judgeActFrontFactorFull`）；`stageCold = this._gateActStageCold && isColdStage(typeof derived.athVsLaunchPct === 'number' ? derived.athVsLaunchPct : null)`；`stallRestart = evaluateStallRestart(derived)`；`path = actFrontRoute(j.act, j.sbw === 'burst', j.wash, stageCold, j.act === 'low' && stallRestart.hit)`；`this.stats.actFrontRouted[path]++`。
@@ -997,7 +997,7 @@ primary,                          // {gate,code}|null
 
 ---
 
-## 5. `module-registry.js` 规格（纯解析归 T2 richer-strategy；运行时 Gate 0 归 richer-strategy helper + engine/backtest 调用）
+## 5. `module-registry.js` 规格（纯解析归 T2 richer-strategy；运行时 Gate 0 复用已落盘 `gate0.rs`）
 
 ### 5.1 REGISTRY（5 模块，键序＝`MODULE_NAMES`；JS 实际形状）
 
@@ -1041,37 +1041,62 @@ JS oracle 实测（`resolveModules` 异步签名，因 v1 动态 ESM import）�
   - 实测：`{factorCheck:'v1',cheatCheck:'v2',actFrontGate:'v2',buyPointCheck:'v2',pointType:'v1'}` → `{factorCheck:'FP183',cheatCheck:'CF1',actFrontGate:'AF3',buyPointCheck:'BPF3',pointType:'PT333'}`；`factorCheck:'v2'` / `cheatCheck:'v3'` / `bogus:'v1'` / `[]` 全部 throw 上述文案。
 - `listModuleVersions()` → `{factorCheck:['v1'],cheatCheck:['v1','v2'],actFrontGate:['v1','v2'],buyPointCheck:['v1','v2'],pointType:['v1']}`（键序与 REGISTRY 一致；Web `/api/strategy-library/module-versions` 单一真相源）。
 
-### 5.3 归属（Lead 裁定 R1/B5）：纯解析 + 运行时 Gate 0 fail-fast 分两层
+### 5.3 归属（Lead 裁定 R1/r3）：纯解析 + 已落盘 `gate0.rs` 运行时 Gate 0
 
 **A. 纯解析层（T2 `richer-strategy::strategy::{module_registry, pack}`，行为与 JS oracle 逐位一致，既有测试不改）**：
 - `MODULE_NAMES`/`module_variants`/`assert_module_key`/`resolve_modules`/`list_module_versions` 与 `resolve_strategy_pack` 全部保持 JS oracle 逐位一致：`cheatCheck/actFrontGate/buyPointCheck` 的 `v1` 可解析为 `D3.81`/`AF1`/`BP69`（供 Web 下拉/历史包审计/`strategyResolved` 只读）；`factorCheck:'v1'`→FP183、`pointType:'v1'`→PT333、三模块 `v2`→CF1/AF3/BPF3；`null/undefined`→`{}`；非法模块名/版本键/形状错误文案逐字（§5.2）。
 - **`resolve_strategy_pack` 签名/语义不改、内部不调 Gate 0、不在内部拒绝 v1**：现有 `rust/crates/richer-strategy/tests/strategy_engine_spec.rs` E1（L2122-2142 `resolve_cfg` + modules `{"cheatCheck":"v1","pointType":"v1"}` → `unwrap()`，断言 `point_type_disabled_legs=[16,19]`）及 `strategy_fixtures_parity.rs` 的 `resolve_strategy_pack` 调用**照旧通过、不改测试**。纯解析/`resolve_strategy_pack` 可继续读取 v1 版本常量用于审计（只读，不实例化 Jev 题集/服务）。
 - 版本常量权威=`richer-strategy::strategy::constants`（已有 FP183/CF1/AF3/BPF3/D3.81/AF1/BP69/PT333）；本 crate 不复制常量定义。
 
-**B. 运行时 Gate 0 层（新增，归 `richer-strategy`，不依赖 `richer-analysis`）**：
-- 新增位置/签名（依赖方向 `richer-engine`/`richer-backtest` → `richer-strategy`，无反向依赖）：
-  - `richer_strategy::strategy::module_registry`：
-    ```rust
-    pub const GATE0_EXCLUDED_JEV_V1_MODULES: &[&str] = &["cheatCheck", "actFrontGate", "buyPointCheck"];
-    #[derive(Debug, Clone, PartialEq, Eq)]
-    pub struct Gate0V1Excluded { pub code: &'static str, pub module: String, pub key: &'static str }
-    pub fn gate0_check_modules(modules: &JsVal) -> Result<(), Gate0V1Excluded>;
+**B. 运行时 Gate 0 层（唯一实现=`richer-strategy/src/strategy/gate0.rs`，已落盘并 re-export；不新建第二份）**：
+- 实际公开面（`src/strategy/mod.rs` L50-53 与 crate 根 `src/lib.rs` 均 re-export；**不依赖 `richer-analysis`**）：
+  ```rust
+  pub const BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY: &str = "BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY";
+  pub const JEV_V1_MODULE_EXCLUDED_BY_GATE0: &str = "Jev v1 module excluded by Gate 0";
+  pub const GATE0_JEV_MODULES: [&str; 3] = ["cheatCheck", "actFrontGate", "buyPointCheck"];
+  #[derive(Debug, Clone, PartialEq)]
+  pub struct Gate0JevModuleViolation {
+      pub module: String,
+      pub value: JsVal,
+      pub key: Option<String>,   // 字符串值 → Some(key)；非字符串值 → None
+      pub message: String,       // 精确 per-module 文案
+  }
+  pub fn collect_gate0_jev_module_violations(modules: &JsVal) -> Vec<Gate0JevModuleViolation>;
+  pub fn has_gate0_jev_module_violation(modules: &JsVal) -> bool;
+  pub fn gate0_jev_module_error_message(violations: &[Gate0JevModuleViolation]) -> String;
+  pub fn assert_gate0_jev_modules_allowed(modules: &JsVal) -> Result<(), StrategyError>;
+  ```
+- **谓词（唯一口径：在场且值 `!== 'v2'`）**：
+  - `collect_gate0_jev_module_violations` 仅遍历 `JsVal::Object(entries)` 的自有键（**原序**）；`name ∈ GATE0_JEV_MODULES` 且值**不是严格字符串 `"v2"`** → 收集违规；`"v2"` 合法；三模块缺席合法；`factorCheck:"v1"`/`pointType:"v1"` 合法；**`v3`/`null`/`1`/`["v1"]`/对象等非 `v2` 一律违规**（校验 `key` 仅字符串值 `Some(s)`，否则 `None`；`value` 保留原始 `JsVal`）。
+  - 不短路：`collect_*` 收集全部违规（按 `Object.entries(modules)` 原序，不是 `GATE0_JEV_MODULES` 顺序）；`has_* = !collect.is_empty()`；`assert_*` 非空返回聚合错误。
+  - 非对象/数组/nullish `modules` → 空违规/`Ok(())`（形状错误留给 `resolveModules`/`assertModuleKey` 原错；与 `point_type_routing_spec.rs` L2299-2300 一致）。
+- **错误码/文案（`gate0_jev_module_error_message` 实际输出，唯一格式）**：
+  - 每违规 `message = 策略包 modules.<module>=<value.js_json_stringify()> 为 Jev 代（非因子代 "v2"）—— Jev v1 不迁移`（字符串值带 JSON 引号如 `"v1"`；非字符串按 JSON 如 `null`/`1`/`["v1"]`）。
+  - 聚合输出（非空 violations）= `[T-Gate0/B1] BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY（Jev v1 module excluded by Gate 0 / 存在未迁移的 Gate 0 停用服务依赖）：\n  - ` + `violations.map(message).join("\n  - ")`。精确样例（`point_type_routing_spec.rs` L2342-2344 逐字）：
     ```
-    `gate0_check_modules` 纯谓词：只判 Gate 0 排除清单，不重复 JS 形状校验（调用前须先由纯解析/`resolve_strategy_pack` 成功；未知模块/版本键/非对象仍报原纯解析错误；直接传非对象/Array 返回 `Ok(())`，不承担形状校验）。语义：`modules` nullish/缺席 → `Ok(())`；按 `modules.own_entries()` 原序扫描；若 `name ∈ GATE0_EXCLUDED_JEV_V1_MODULES` 且 `key` 严格等于字符串 `"v1"` → `Err(Gate0V1Excluded { code:"GATE0_JEV_V1_MODULE_EXCLUDED", module:name, key:"v1" })`（首个违规即返）；`"v2"` 通过；其它（`factorCheck:"v1"`、`pointType:"v1"`、缺席）通过。混合包三模块任一 v1 → 拒；**不回落 v2、不静默 `{}`、不解析/构造 Jev 题集、不 panic**。
-  - `richer_strategy::strategy::pack`：
-    ```rust
-    pub fn resolve_strategy_pack_strict(cfg_in: &JsVal, experiment_id: &JsVal, deps: &PackResolveDeps) -> Result<ResolvedStrategyPack, StrategyError>;
+    [T-Gate0/B1] BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY（Jev v1 module excluded by Gate 0 / 存在未迁移的 Gate 0 停用服务依赖）：
+      - 策略包 modules.buyPointCheck="v1" 为 Jev 代（非因子代 "v2"）—— Jev v1 不迁移
+      - 策略包 modules.cheatCheck="v1" 为 Jev 代（非因子代 "v2"）—— Jev v1 不迁移
+      - 策略包 modules.actFrontGate="v1" 为 Jev 代（非因子代 "v2"）—— Jev v1 不迁移
     ```
-    实现 = 先调原 `resolve_strategy_pack`（纯解析/校验/错误语义原样）→ 若 `Ok` 且 `strategy_definition` 在（有策略包），对 `def.prop("modules")` 调 `gate0_check_modules` → `Err(e)` 转 `StrategyError`（message = `[GATE0_JEV_V1_MODULE_EXCLUDED] ` + e.message；调用方同时可经返回错误或直接调用 `gate0_check_modules` 取结构化 code）。无 strategyId/early_return → 原样 Ok（不误拒）；纯解析失败先返回原错，不进入 gate。**`resolve_strategy_pack` 内部不调本函数、不改签名**。
-- **错误码/结构/文案**（fixture 锁）：
-  - 主错误码 `GATE0_JEV_V1_MODULE_EXCLUDED`；结构 `{code:"GATE0_JEV_V1_MODULE_EXCLUDED", module, key:"v1"}`；message 模板：`Jev v1 模块已按 Gate 0 排除：modules.${module}="${key}" 不可用于运行时执行（仅纯解析/审计可读；现役执行须 "${module}":"v2"）`；`resolve_strategy_pack_strict` 的 `StrategyError.message` = `[GATE0_JEV_V1_MODULE_EXCLUDED] ` + 该模板。
-  - 回测错误码 `BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY`：`BacktestEngine §2.7` 把 `gate0_check_modules` 的 Err 映射为该 code + `violations:[{kind:'jev_module', module, key, value, message}]`，文案/聚合顺序/退出码按 `richer-backtest/backtest-engine.md §2.7`（module 文案 `策略包 modules.<module>=<JSON key> 为 Jev 代（非因子代 "v2"）—— Jev v1 不迁移`；exit 1）。
-- **入口/位置（写死）**：
-  1. `richer-engine` 启动：在策略包解析点（原调 `resolve_strategy_pack` 处）改调 **`resolve_strategy_pack_strict`**；纯解析完成后 gate，拒则启动失败（code `GATE0_JEV_V1_MODULE_EXCLUDED`），在构造 StrategyEngine/门服务/模块实例与进入运行循环之前，不实例化 v1 题集/服务。
-  2. `richer-backtest` `BacktestEngine` §2.7：`initialize` 读取策略包并完成 definition 纯解析校验后、任何模块实例化/回放前，对 `definition.modules` 调 **`gate0_check_modules`**（不解析/实例化 Jev 题集；Err 映射）→ `BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY`（按 backtest §2.7 扫描/聚合/文案/退出码 exit 1），不构造 Jev 模块/服务、不开始 tick 装载/回放。
-  3. **无 M3 服务级第二套 gate**：`factor_responders`/`gate_layer`/`CheatCheckService`/`BuyPointCheckService` 不再自行校验/抛 Gate 0 错误；v1 已在引擎/回测启动层拒；服务单元测试直调时只按各自因子代 v2 契约。
-- **既有测试处理**：T2 `strategy_engine_spec.rs`（含 E1 v1 合法用例）/`strategy_fixtures_parity.rs` **全部不改**，`resolve_strategy_pack` 行为不变；新增测试放 `richer-strategy`（`gate0_check_modules` 表 + `resolve_strategy_pack_strict` 成功/拒/纯解析错误先返/early_return）、`richer-backtest`（`BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY` 映射与零调用断言）、`richer-engine`（启动拒绝 code/未实例化断言）。`resolve_strategy_pack_strict` 为新 API，不改既有 fixture。
-- **与 `point-type-routing.md` r3 同步**：该 spec 的 `resolveStrategyPack` Gate 0 措辞由 Lead 另行修正；最终以本 spec 为准——纯 `resolveStrategyPack`/`resolve_strategy_pack` 不拒 v1，运行时拒 v1 走 `resolve_strategy_pack_strict`（引擎）或 `gate0_check_modules`（回测）；建议 r3 指向这两个 helper，不要求纯解析函数内部 fail-fast。
+  - `assert_gate0_jev_modules_allowed`：违规空 → `Ok(())`；非空 → `Err(StrategyError::error(gate0_jev_module_error_message(violations)))`（message 即上述格式，含 code 常量串与定位）。
+  - **不建第二套**：不新增另一错误码/另一 helper；旧稿错误码与旧文案一律废弃，不实现。
+  - **回测 `BacktestEngine §2.7`**：`code='BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY'`；`violations` 中 Jev 模块项 `kind:'jev_module'`，其 `module/value/key/message` 直接取 `collect_gate0_jev_module_violations`；Jev 模块段文案以 `gate0_jev_module_error_message` 实际输出为准（不得另拼替代文案；与其他类别聚合时保留每模块 `message` 与 `\n  - ` 连接），扫描顺序 config→modules（自有键原序）→legs，exit 1。
+- **调用时机（写死：先于 `resolveModules`、不解析 Jev 题集版本常量、不实例化 v1 链）**：
+  1. `richer-engine` 启动（`_resolveStrategyPack` 共享入口）：读取策略包 definition 后、**调用 `resolve_modules`/纯 `resolve_strategy_pack` 之前**，对 `def.prop("modules")` 调 `assert_gate0_jev_modules_allowed`；拒则启动失败（`StrategyError.message` 为上述 `[T-Gate0/B1] ...`，含 `BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY` 与 `Jev v1 module excluded by Gate 0` 及模块定位），不解析 Jev 版本常量、不构造 StrategyEngine/门服务/模块实例。
+  2. **可选 strict 包装** `richer_strategy::strategy::pack::resolve_strategy_pack_strict`（仅在需要 pack 入口一次封装时新增；非必须）：
+     ```rust
+     pub fn resolve_strategy_pack_strict(cfg_in:&JsVal, experiment_id:&JsVal, deps:&PackResolveDeps)
+         -> Result<ResolvedStrategyPack, StrategyError>;
+     ```
+     实现必须**先 gate 再纯解析**：当 `cfg_in` 的 `strategyId` truthy 且 `deps.pack_row` 存在（pack 读取无错）时，先对 `deps.pack_row.definition.prop("modules")` 调 `assert_gate0_jev_modules_allowed`，`Err` 直接返回（**优先于 `resolve_strategy_pack` 内 `resolve_modules`/卖腿 debounce 等任何后段校验错误；不得先调 `resolve_strategy_pack` 再检查**）；通过后再委托原 `resolve_strategy_pack`（结果逐位一致）。无 `strategyId`/pack 缺失/读取失败 → 直接委托原函数报原错或 early_return。**纯 `resolve_strategy_pack` 内部不调 gate、不改签名/行为**。
+  3. `richer-backtest` `BacktestEngine §2.7`：`initialize` 读取策略包 `def` 后、**调用 `resolve_modules`/任何模块实例化与回放之前**，对 `def.prop("modules")` 调 `assert_gate0_jev_modules_allowed`（或 `collect_gate0_jev_module_violations` 构造 violations + `gate0_jev_module_error_message` 组装模块段）；Err → `BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY`（扫描/聚合/文案/退出码 exit 1 按 backtest §2.7）；不解析 Jev 版本常量、不构造 Jev 模块/服务、不开始 tick 装载/回放。
+  4. **M3 服务不另建 Gate 0 实现/校验**：`factor_responders`/`gate_layer`/`CheatCheckService`/`BuyPointCheckService` 不再抛 gate 错误；v1 链在引擎/回测入口层已拒。
+- **现有测试/权威（不重复实现、不改测试）**：
+  - `rust/crates/richer-strategy/tests/point_type_routing_spec.rs` L2280-L2345 `gate0_jev_v1_runtime_fail_fast_helper` 为谓词/聚合顺序/文案权威（允许形状含 null/undefined/`{}`/全 v2/`factorCheck:v1`+`pointType:v1`；`[]` 与 `"x"` → Ok；三模块 v1；v3/null/1/`["v1"]` 违规；多违规原序及精确 message；T2 v1 纯解析仍成功）。**不修改、不双份实现**。
+  - `strategy_engine_spec.rs` E1（v1 合法用例）与 `strategy_fixtures_parity.rs` 全部不改。
+  - 若新增 `resolve_strategy_pack_strict`，仅补其「先 gate 后纯解析/拒绝优先于后段校验/合法包结果逐位同 pure」测试；engine/backtest 侧测拒绝 code 与零 Jev 解析/实例化。
+- **跨 spec 指向**：`point-type-routing.md` r3 与 `point_type_routing_spec.rs` 为权威引用；其运行时入口语义由已落盘 `gate0.rs` 的 `assert_gate0_jev_modules_allowed`（+ 可选 `resolve_strategy_pack_strict`）承担；**本 crate 不再新建任何第二份 gate helper/错误码**。`BacktestEngine §2.7` 的 `BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY`/`[T-Gate0/B1]` 格式与本 helper 一致。
 - `listModuleVersions` 仍保留三模块 `['v1','v2']`（Web/审计可见；不得静默删 v1 键）。
 
 ---
@@ -1188,13 +1213,13 @@ JS oracle 实测（`resolveModules` 异步签名，因 v1 动态 ESM import）�
 5. **dormant 臂（10 个全注册表零引用）**：`ACTIVATION_ONLY_ARM_CODES` 与 `GATE_ARM_CODES` 必须保留，`gateActivated` 在 allow 含它们时仍可激活（临时开启对拍）；默认无任何类型激活。它们的单测（如 `_test_qhlt_filter_arms` A4/A5、`mm_pure_pair` C6、`high_hold_gate_arms` C3 等）验证 dormant 保留。
 6. **GMGN/AVE/外部 API**：FP 不调 API；`epr_gmgn_crowd_high` 只读 FA 键 `gmgnUserPct`（FA 已算或 null；无键/非有限 fail-open）。`gmgnPreBuy`/`gmgnWalletStats`/`accountHealthCheck`/`gmgnEntryCheck` 与本模块无关。
 7. **OPB / 叙事 / gang**：不涉及；`factor-pre-buy-check.js` 无平台分支、无 gang 特判。
-8. **Gate 0 排除项对拍要求**：纯解析留 `richer-strategy`（`resolve_modules`/`resolve_strategy_pack` 均与 JS oracle 逐位一致，v1 三模块可解析 D3.81/AF1/BP69；既有 T2 测试不改）；运行时 gate 在同一 crate 新增 `gate0_check_modules`/`resolve_strategy_pack_strict`（§5.3），由 `richer-engine` 启动/`richer-backtest` §2.7 调用拒 v1 三模块；fixture 分 `pure_resolver_parity`（JS oracle，T2）与 `runtime_v1_gate_table`（**Rust Gate 0 策略表，非 JS oracle**，§10.7）两条；所有停用模块键默认值不参与 FP 判据，fixture 需对含全 null 因子表与缺键因子表的 `evaluateFactorPreBuy` 结果锁 bit 一致。
+8. **Gate 0 排除项对拍要求**：纯解析留 `richer-strategy`（`resolve_modules`/`resolve_strategy_pack` 均与 JS oracle 逐位一致，v1 三模块可解析 D3.81/AF1/BP69；既有 T2 测试不改）；运行时 gate 复用已落盘 `richer_strategy::strategy::gate0`（`collect_gate0_jev_module_violations`/`has_gate0_jev_module_violation`/`gate0_jev_module_error_message`/`assert_gate0_jev_modules_allowed`，§5.3），由 `richer-engine` 启动/`richer-backtest` §2.7 在 `resolve_modules` 之前调用拒三模块非 v2；fixture 分 `pure_resolver_parity`（JS oracle，T2）与 `runtime_v1_gate_table`（**Rust Gate 0 策略表，非 JS oracle**，§10.7）两条；所有停用模块键默认值不参与 FP 判据，fixture 需对含全 null 因子表与缺键因子表的 `evaluateFactorPreBuy` 结果锁 bit 一致。
 
 ---
 
 ## 10. Fixture 需求（建议存放在 `rust/fixtures/analysis/factor-checks/`）
 
-**例外**：`runtime_v1_gate_table`（§10.7）是 **Rust Gate 0 策略测试表（规格权威手写期望，无 JS oracle）**——JS `resolveModules({'cheatCheck':'v1'})` 实测返回 D3.81 不拒绝，故该表不由 JS 录制。**除此之外所有 fixture** 由零 DB/零网络 Node 录制（或 Rust 双跑对拍），录制器只调用真实 JS 导出/服务，不得手写期望；建议录制器 `scripts/rust-parity/record-factor-checks-fixtures.cjs`。**特殊值编码（沿用 T4 harness / `scripts/rust-parity/core-fixture-codec.cjs`）**：输入/输出中的 `NaN`、`±Infinity`、`-0` 用 `{"$jsNumber":"NaN"|"Infinity"|"-Infinity"|"-0"}`；`undefined` 用 `{"$jsUndefined":true}`；缺失键用省略键。比较规则：对象键序无关（除明确有序对象按 fixture 序列化序），数组顺序敏感，`缺失 ≠ null ≠ undefined`，`$jsNumber` 按精确语义（NaN/符号 Inf/-0 与 0 区分），数值无浮点容差（逐位）。所有 fixture 文件位于 `rust/fixtures/analysis/factor-checks/`，由 `fixture-index.json` 登记 `{id, file, caseCount, sha256}`；`compare.cjs` 的 schema 建议含 `id`/`expected`/`$jsNumber`/`$jsUndefined` 标签（复用 core fixture schema v1）。建议 fixture 文件与 id：
+**例外**：`runtime_v1_gate_table`（§10.7）是 **Rust Gate 0 策略测试表（规格权威手写期望，无 JS oracle；权威实现=`richer-strategy/src/strategy/gate0.rs` 与 `point_type_routing_spec.rs` 既有测试）**——JS `resolveModules({'cheatCheck':'v1'})` 实测返回 D3.81 不拒绝，故该表不由 JS 录制。**除此之外所有 fixture** 由零 DB/零网络 Node 录制（或 Rust 双跑对拍），录制器只调用真实 JS 导出/服务，不得手写期望；建议录制器 `scripts/rust-parity/record-factor-checks-fixtures.cjs`。**特殊值编码（沿用 T4 harness / `scripts/rust-parity/core-fixture-codec.cjs`）**：输入/输出中的 `NaN`、`±Infinity`、`-0` 用 `{"$jsNumber":"NaN"|"Infinity"|"-Infinity"|"-0"}`；`undefined` 用 `{"$jsUndefined":true}`；缺失键用省略键。比较规则：对象键序无关（除明确有序对象按 fixture 序列化序），数组顺序敏感，`缺失 ≠ null ≠ undefined`，`$jsNumber` 按精确语义（NaN/符号 Inf/-0 与 0 区分），数值无浮点容差（逐位）。所有 fixture 文件位于 `rust/fixtures/analysis/factor-checks/`，由 `fixture-index.json` 登记 `{id, file, caseCount, sha256}`；`compare.cjs` 的 schema 建议含 `id`/`expected`/`$jsNumber`/`$jsUndefined` 标签（复用 core fixture schema v1）。建议 fixture 文件与 id：
 
 ### 10.1 `registry_constants.json`
 
@@ -1258,7 +1283,11 @@ JS oracle 实测（`resolveModules` 异步签名，因 v1 动态 ESM import）�
 ### 10.7 `module_registry.json`
 
 - **`pure_resolver_parity`（T2 `richer-strategy::strategy::{module_registry, pack}`；JS oracle 录制，既有 T2 测试不改）**：常量 `MODULE_NAMES` 顺序、`FACTOR_GENERATION_KEY='v2'`、`isFactorGeneration` 真值表；`listModuleVersions()` 精确输出；`resolveModules` 合法 5 键（factorCheck v1, pointType v1, 三模块 v2）→ 版本值；`cheatCheck/actFrontGate/buyPointCheck` **v1 → `D3.81`/`AF1`/`BP69` 可解析**；`resolve_strategy_pack` 既有输入（含 E1 的 `{"cheatCheck":"v1","pointType":"v1"}` → Ok、`point_type_disabled_legs=[16,19]`）输出不变；`null/undefined` → `{}`；`[]`/字符串/数字 → throw；未知模块名/未知版本键/`factorCheck:v2` → throw（文案逐字 fixture）；`assertModuleKey` 返回值/错误文案。
-- **`runtime_v1_gate_table`（Rust Gate 0 策略表；非 JS oracle，规格权威手写期望，源标记 `source:"spec-authoritative-rust-gate0"`）**：测试 `richer_strategy::strategy::module_registry::gate0_check_modules` 与 `pack::resolve_strategy_pack_strict`。5 模块 × `v1`/`v2`/未知/缺席 × 运行态：`cheatCheck|actFrontGate|buyPointCheck` `v1` → `Err(Gate0V1Excluded {code:'GATE0_JEV_V1_MODULE_EXCLUDED', module, key:'v1'})` + message 逐字模板；`v2` 通过；缺席通过（模块停用）；`factorCheck:'v1'`/`pointType:'v1'` 通过；混合包任一排除模块 v1 → 拒（按 `own_entries()` 原序首个违规）；nullish modules → Ok。`resolve_strategy_pack_strict`：合法 v2/纯代码 v1 包 → 与 `resolve_strategy_pack` 结果逐位相同；含排除模块 v1 → `Err` message 前缀 `[GATE0_JEV_V1_MODULE_EXCLUDED] `；未知模块/版本/非法形状 → 先返回 `resolve_strategy_pack` 原错（不进入 gate）；无 strategyId/early_return → Ok。**入口断言**：`richer-engine` 启动调 `resolve_strategy_pack_strict`；`richer-backtest` §2.7 调 `gate0_check_modules` 并映射 `BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY`；`resolve_strategy_pack` 内部不调 gate（E1 合法 v1 照旧通过）。
+- **`runtime_v1_gate_table`（Rust Gate 0 策略表；非 JS oracle，规格权威手写期望，源标记 `source:"spec-authoritative-rust-gate0"`；与落盘 `gate0.rs`/`point_type_routing_spec.rs` 一致，不重复实现既有测试）**：覆盖 `richer_strategy::strategy::gate0::{collect_gate0_jev_module_violations, has_gate0_jev_module_violation, gate0_jev_module_error_message, assert_gate0_jev_modules_allowed}` 及可选 `pack::resolve_strategy_pack_strict`。
+  - 允许：`modules` null/undefined/`{}`/三模块全 `"v2"`/`factorCheck:"v1"`+`pointType:"v1"`/缺任一模块/三模块缺席 → 空 violations / `Ok(())`；`[]` 与字符串 `"x"` 非对象也 → 空 violations / `Ok(())`（形状错误由 `resolveModules` 报）。
+  - 拒绝（谓词=三模块在场且值 `!== 'v2'`）：三个模块分别 `v1`；`v3`、`null`、`1`、`["v1"]` 等非字符串 v2 一律违规（`key` 字符串值 Some、非字符串 None；`value` 保留原值）；多违规按 `modules` 自有键原序收集并全部列出（不短路），`has_gate0_jev_module_violation=true`。
+  - 文案：per-module `message = 策略包 modules.<module>=<JSON value> 为 Jev 代（非因子代 "v2"）—— Jev v1 不迁移`；`gate0_jev_module_error_message` 精确整串 `[T-Gate0/B1] BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY（Jev v1 module excluded by Gate 0 / 存在未迁移的 Gate 0 停用服务依赖）：\n  - <messages join "\n  - ">`；`assert_gate0_jev_modules_allowed` 的 `StrategyError.message` 等于该串。
+  - 可选 `resolve_strategy_pack_strict`：合法包/纯代码 v1 包 → 与 `resolve_strategy_pack` 结果逐位相同；`strategyId` truthy + pack definition 含三模块非 v2 → 在调用 `resolve_modules`/纯解析前返回 gate `Err`（即使同包含另有卖腿 debounce 等后段校验错误也先返回 gate）；无 strategyId/early_return → 正常 early_return；`resolve_strategy_pack` 本身仍返回纯解析结果（不调 gate）。**入口断言**：`richer-engine` 启动在 `resolve_modules` 前调 `assert_gate0_jev_modules_allowed`（或 strict）；`richer-backtest` §2.7 在 `resolve_modules` 前调 gate 并映射 `BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY`；`point_type_routing_spec.rs::gate0_jev_v1_runtime_fail_fast_helper` 既有测试为准、不重复。
 
 ### 10.8 `policy_activation_table.json`
 
@@ -1355,7 +1384,7 @@ rust/crates/richer-analysis/src/
 
 - **跨 spec 归属（Lead 裁定 §1.0）**：
   - `module_registry` 纯解析与 `resolve_strategy_pack` 唯一实现=`richer-strategy::strategy::{module_registry, pack}`（T2，已落盘）；**禁止**在 richer-analysis 新建副本。版本常量权威=`richer-strategy::strategy::constants`（FP183/CF1/AF3/BPF3/D3.81/AF1/BP69/PT333）。
-  - **Gate 0 运行时 gate 不在本 crate**：`gate0_check_modules` / `resolve_strategy_pack_strict` 归 `richer-strategy::strategy::{module_registry, pack}`（§5.3；不依赖 richer-analysis）；`richer-engine` 启动与 `richer-backtest` BacktestEngine §2.7 调用；richer-analysis 不建 `module_registry_gate.rs`、不复制 gate 谓词。
+  - **Gate 0 运行时 gate 不在本 crate**：复用已落盘 `richer_strategy::strategy::gate0::{collect_gate0_jev_module_violations, has_gate0_jev_module_violation, gate0_jev_module_error_message, assert_gate0_jev_modules_allowed}` 与常量（§5.3；不依赖 richer-analysis，不新建第二份）；`richer-engine` 启动在 `resolve_modules` 前调用（可选 `resolve_strategy_pack_strict` 先 gate 后纯解析），`richer-backtest` §2.7 在 `resolve_modules` 前调用并映射 `BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY`；richer-analysis 不建 gate 副本。
   - `act_judge.rs` 权威归本 spec §3.5（全量 AF3 规则/LINES/边界）；`cheat-analysis.md` 的 `CheatCheckService`/act front 服务契约调用本 crate 的 `act_front::act_front_route` 与 `act_judge::{judge_act_level, judge_stall_burst_wave}`。`act-stage` 用 `richer_core::act_stage`；`stall-restart` 用 `tpa-sell-gate` 提供的 `stall_restart`；`cheat-grade`/`cheat-result-mapper` 归 cheat-analysis。
   - `factor_responders` 依赖 `crate::act_judge`/`crate::act_front`、`cheat::grade::{grade_observation, levels_from_observation, CHEAT_RULESET_IDS}`、`cheat::result_mapper` 的题 id；`buy_point_result_mapper`（BPF3）由上游 service 调用，responders 不直接 require。
   - `factor_checks` 零外部依赖（仅 core jsnum/types/serde）；与 JS 一致**不依赖 richer-fa**。
@@ -1372,7 +1401,7 @@ rust/crates/richer-analysis/src/
 - 快照结构：实现 `TickView` 从 JSON/typed 输入读取 `dt`（`Option<i64/f64>`）、`side`（字符串 `'BUY'` 判等）、`bnb`（注意 JS `Number(t.bnb)` 对数字/字符串/None 的转换行为——快照内部来自数字，但直接 API fixture 可能测字符串；严格按 JS `Number(...)`：用 `jsnum::to_number_value` 仅当需要完整 JS 强转；注意 `Number(null)=0`、`Number(undefined)=NaN`，而 `t.bnb` 缺失时 `Number(undefined)=NaN`；`t.tok` 同）。`wallet` 键：prior 用 `t.se || t.tr`（JS truthiness：`''`/null fallback），holderShrink 用 `t.wallet || t.se || t.tr` + `String(...).toLowerCase()`；必须逐字复刻。
 - 无状态/无时钟：所有函数纯；无 `SystemTime::now`/`Instant`；无全局可变缓存（JS 模块级 Set 只读常量）；`evaluateFactorPreBuy` 不得修改输入 snapshot/factors（JS 未修改；只在返回新对象）。
 - 错误策略：**`evaluateFactorPreBuy(null)`/`(undefined)`/`(snapshot, null)` 在 JS 抛 TypeError**（实测 message 见 §2.1.1；`snapshot={}`/缺字段/缺键安全）。Rust 对 null/undefined/opts=null 返回等价 `JsTypeError`（含 `snapshot.buyDerived` / `opts.enableFamous` 定位），**服务层** catch 后 fail-open `{status:'error',reason}`；纯函数臂遇缺键/坏类型不抛（hit=false）；`buildFactorGates` 不抛；不得 panic 代替业务异常；`gateActivated` 对未知 gate 返回 false；`gate-layer` 对非 assessed 形状容缺（`_test_gate_layer` C1 已测 error/fail/insufficient 无 gates 不抛）。
-- `module_registry` 纯解析 + `resolve_strategy_pack`（richer-strategy T2）：行为/签名不变，`v1` 三模块可解析返回 D3.81/AF1/BP69，**纯解析层不拒绝**（E1 既有测试不改）；同 crate 新增 `gate0_check_modules`/`resolve_strategy_pack_strict`（§5.3），由 engine 启动/backtest §2.7 调用；不引入 Jev 依赖；保留 `listModuleVersions`。
+- `module_registry` 纯解析 + `resolve_strategy_pack`（richer-strategy T2）：行为/签名不变，`v1` 三模块可解析返回 D3.81/AF1/BP69，**纯解析层不拒绝**（E1 既有测试不改）；同 crate 已落盘 `gate0.rs` 单例 helper 由 engine 启动/backtest §2.7 在 `resolve_modules` 前调用（§5.3），可选 `resolve_strategy_pack_strict` 先 gate 后纯解析；`point_type_routing_spec.rs::gate0_jev_v1_runtime_fail_fast_helper` 为权威测试、不重复；不引入 Jev 依赖；保留 `listModuleVersions`。
 
 ### 12.3 切片与里程碑
 
@@ -1381,7 +1410,7 @@ rust/crates/richer-analysis/src/
 3. **T-C 门行与评估入口**：`buildFactorGates` 119 模板 + `filterArmsByClass`/`gateActivated`/`finalize`/`evaluateFactorPreBuy`/`stripConfirmGateSkipArms` + prune/allow/add 四种模式 → `fp_activation_modes` + JS 模糊对拍 test harness。
 4. **T-D 应答器与 AF3 规则**：`act_judge`（AF3 全量判序/LINES，权威 §3.5）+ `act_front_route` + `factor_responders`；`_test_act_judge` 32 断言与 `_test_act_front_gate` 74 断言/64 组合对拍；与 cheat-grade/result-mapper/BP mapper 接口测试（BP service 归 buy-point-analysis，stall-restart 归 tpa-sell-gate）。
 5. **T-E 决策核**：`gate_layer` 全部函数 + 80,660 组穷举对拍（37 policy/5 取数态，复用 `_test_gate_layer` C 段生成器；fixture 投影 schema 见 §10.6）；TPA 行经注入 builder；`compactCheatComputed` 经 `decideGateLayer` 的 `sections.cheatCheck.computed` 两分支（not_reached / skipped_by_act_front）对拍。
-6. **T-F 收尾与跨 crate 集成**：本 crate holder 接线复核、29 pointType fixture、`stripConfirmGateSkipArms` 实测 fixture；**Gate 0 测试归 richer-strategy/richer-engine/richer-backtest**（`gate0_check_modules`/`resolve_strategy_pack_strict`，§5.3/§10.7），richer-analysis 不重复实现。
+6. **T-F 收尾与跨 crate 集成**：本 crate holder 接线复核、29 pointType fixture、`stripConfirmGateSkipArms` 实测 fixture；**Gate 0 测试归 richer-strategy/richer-engine/richer-backtest**（复用 `gate0.rs` helper + 既有 `point_type_routing_spec.rs`，§5.3/§10.7），richer-analysis 不重复实现。
 
 ---
 
@@ -1394,7 +1423,7 @@ rust/crates/richer-analysis/src/
 | Q1 | **已关闭** | 不复活已删 28 门 / retail_pvp / CD 四臂；基线=119 门/120 臂码。恢复需另立历史版本 spec。 |
 | Q2 | **已关闭** | 保留迁移三旧判据 `judgeMaliciousDump`/`judgeCrashNumeric`/`judgeCrashForm` + 常量（标 `legacy_non_gate`；不对门链断言拦截）。 |
 | Q3 | **已关闭** | 以代码实测为准：119 门 id / 120 臂码；matrix 提取器按 §0.2 修正（codes=120、gateIds=119、3 死名标 ignored）。 |
-| Q4 | **已关闭（Lead 裁定 R1）** | 纯解析及 `resolve_strategy_pack` 保持 JS oracle 逐位一致（v1→D3.81/AF1/BP69 可解析；E1 等既有 T2 测试不改；**不在 `resolve_strategy_pack` 内部拒绝**）。新增 `richer-strategy` 的 `gate0_check_modules`/`resolve_strategy_pack_strict`（不依赖 richer-analysis），在 `richer-engine` 启动与 `richer-backtest` BacktestEngine §2.7（纯解析后/模块实例化前）调用；码 `GATE0_JEV_V1_MODULE_EXCLUDED` / 回测 `BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY`，排除清单 `cheatCheck/actFrontGate/buyPointCheck` v1；见 §5.3。point-type-routing r3 措辞由 Lead 另修并建议指向 strict/gate helper。 |
+| Q4 | **已关闭（Lead 裁定 r3）** | 纯解析及 `resolve_strategy_pack` 保持 JS oracle 逐位一致（v1→D3.81/AF1/BP69 可解析；E1 等既有 T2 测试不改；**不在 `resolve_strategy_pack` 内部拒绝**）。运行时 Gate 0 **复用已落盘 `richer-strategy::strategy::gate0` 单一 API**（`collect_gate0_jev_module_violations`/`has_gate0_jev_module_violation`/`gate0_jev_module_error_message`/`assert_gate0_jev_modules_allowed`），谓词=`modules.cheatCheck|actFrontGate|buyPointCheck` 在场且值 `!== 'v2'`（含 v3/null/1/数组等）；调用**先于 `resolveModules`**、不解析 Jev 题集版本常量、不实例化 v1 链（`richer-engine` 启动；`richer-backtest` BacktestEngine §2.7 映射 `BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY`；可选 `resolve_strategy_pack_strict` 先 gate 后纯解析）；`point_type_routing_spec.rs`/`gate0.rs` 为权威不重复实现；见 §5.3。 |
 | Q5 | **已关闭（按 JS quirk 逐位复刻）** | 门行 `line` 陈旧文案（`wash_wallet≥4`、`fam_holding<3B`、等）逐字保留 JS；文案修正另立 UI 变更单。 |
 | Q6 | **已关闭（按 JS 实测）** | `gateActivated` allow 多码门缝隙保留；`filterArmsByClass` allow 分支优先于 armClass 并保留任意 allow 码含常规码（§2.2.2/§2.3，Node 实测）；engine cheatOnly 传 armAdd 不传 armAllow。 |
 | Q7 | **已关闭（按 JS 逐位复刻）** | 无 finite 守卫臂 **6 个**：5 legacy + `launch_bundle_dom`；Infinity/NaN 按 IEEE-754 比较；fixture 用 `$jsNumber` 编码。 |
@@ -1419,7 +1448,7 @@ rust/crates/richer-analysis/src/
 - [ ] `factor-responders` 全部 10 导出对拍：`buildFactorObservation`、`judgeCheatFactor`（4 ruleset）、`judgeActFrontFactorFull/4键`（null/empty/derived/真实样本）、`answerBuyPointQuestions`；service 因子模式异常 fail-open/零表/零粘滞（契约级）。
 - [ ] **AF3 规则表（本 spec §3.5 权威）**全量对拍：`judgeStallBurstWave`/`judgeActLevel` 全常量/LINES/臂序/trace/边界（`_test_act_judge` 32 断言）、`actFrontRoute` 64 组合+truthiness 边界/返回字符串全集/服务错误码文案（`_test_act_front_gate` 74 断言、`_test_act_front_gate` A 段）、`judgeActFrontFactorFull/4键` 包装与 `_actFrontFactorFromPrebuilt` 命名/路径。
 - [ ] `gate-layer` 15 导出逐字对拍：`resolveGateActivation/gateUsage/cheatGateInfo/compact(仅经 decideGateLayer 的 sections.cheatCheck.computed not_reached/skipped_by_act_front 路径，§10.6)/gateLayerBpPlan/fpEffectivePass/decideGateLayer/buildGateLayerRows/summarize/buildGateLayerSection/stuffingEqWallets`；**80,660 组（37 policy/5 取数态）** 穷举 fixture 全 PASS（C 段 fpOptsOf 传 armAllow 口径 §4.8/§10.6）；`decideGateLayer` 输入 fp 为 service 包装（含 status）的契约测试；`faProjection`（assessed pass 投影 blocked0；AF 拒不撤销；skip/prep 失败/error null）/`writeBpRow`/`t189SbwBurst`/`skipCheat` 全分支；TPA 行经注入 builder。
-- [ ] `module-registry`（按 R1）：纯解析/`resolve_strategy_pack` 保持 JS oracle（`MODULE_NAMES`/`listModuleVersions`/`resolveModules` 含 v1→D3.81/AF1/BP69/`assertModuleKey`/`isFactorGeneration`；既有 T2 测试不改、E1 v1 合法用例通过）；`richer-strategy` 新增 `gate0_check_modules`/`resolve_strategy_pack_strict` 运行时 gate（`GATE0_JEV_V1_MODULE_EXCLUDED` + message + 5 模块表 + 混合包 + 纯解析错误先返），由 `richer-engine` 启动与 `richer-backtest §2.7`（映射 `BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY`）调用；`resolve_strategy_pack` 内部不调 gate；`runtime_v1_gate_table` 标非 JS oracle。
+- [ ] `module-registry`（按 r3）：纯解析/`resolve_strategy_pack` 保持 JS oracle（`MODULE_NAMES`/`listModuleVersions`/`resolveModules` 含 v1→D3.81/AF1/BP69/`assertModuleKey`/`isFactorGeneration`；既有 T2 测试不改、E1 v1 合法用例通过）；运行时 Gate 0 复用已落盘 `richer_strategy::strategy::gate0` 四函数/常量（谓词非 `v2` 全拒、聚合原序与精确文案、既有 `point_type_routing_spec.rs` 权威不重复），调用先于 `resolveModules`（`richer-engine` 启动、`richer-backtest §2.7` 映射 `BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY`；可选 `resolve_strategy_pack_strict` 先 gate 后纯解析）；`resolve_strategy_pack` 内部不调 gate；`runtime_v1_gate_table` 标非 JS oracle。
 - [ ] `holder_concentration-factor` 不在本 crate 重写；`bpHolderConcentration` 由 richer-fa/core 单一实现提供，链路断言通过（FA→FactorBuilder 透传）。
 - [ ] 29 pointType 逐类型 policy→activation/usage/activated gates/FP opts fixture 全过（含 18 inactive 临时启用）；`stripConfirmGateSkipArms` 实测行为测试（mm_early_confirm 35→32 仅去 3 码、普通做市币 28→17，fixture 录前后数组）。
 - [ ] 停用依赖检查：richer-analysis 不依赖 richer-fa；无 narrative/Jev/gmgn API/DB/网络/系统时钟；`gate-layer.js` 无 Date.now 源码锁以 Rust 静态检查保证。
@@ -1491,7 +1520,7 @@ maxBlockBuyCount, maxBlockBuyPct, maxBlockPreGapSec, sameAmountWalletPct, creato
 - **B2**：§4.8/§10.6 `_test_gate_layer` C 段改 **37 policy × 5 取数态 = 80,660 组**（29 注册表 + 8 自定义；无 tpa active）；明确 C 段 `fpOptsOf` 对带 activate 的 policy 均传 `armAllow`、引擎非 skip 传 `armAdd`；`gl_policy_resolution` 另保留 29+9（含 tpa active）解析 fixture。
 - **B3**：§8 #20 与 strip 断言按实测重写——`mm_early_confirm` 35→32（仅去 `mm_micro_bundle_streak, mm_uniform_buy_amount, mm_dev_partial_sell`），行 20 含 3 个 CONFIRM_GATE_SKIP 码、8 个做市门；普通做市币 28→17（11 码）；fixture 录前后数组。
 - **B4**：删除 row 81 `mm_machine_net_buy_heavy`、row 104 `high_hold_burst_wave_sell_heavy` 的 dormant 标（分别由 regular/high_hold_retail 激活）；row 39 `mm_pure_pair_share` 标 dormant；dormant 10 清单不变；引用统计按此复核。
-- **B5**：§5 整节重写——纯解析归 T2 `richer-strategy::strategy::module_registry`（v1→D3.81/AF1/BP69 可解析、既有 T2 测试不改）；JS REGISTRY 代码块改为真实 `v1: { resolve: ... }` 形状与 v1 具体返回值；Gate 0 v1 fail-fast 归 M3/M2 运行时入口（§5.3 谓词/错误码 `GATE0_JEV_V1_MODULE_EXCLUDED`/清单/入口）；Q4/Q9 关闭；§10.7 fixture 拆 pure_resolver_parity + runtime_v1_gate_table。
+- **B5**：§5 整节重写——纯解析归 T2 `richer-strategy::strategy::module_registry`（v1→D3.81/AF1/BP69 可解析、既有 T2 测试不改）；JS REGISTRY 代码块改为真实 `v1: { resolve: ... }` 形状与 v1 具体返回值；Gate 0 运行时入口归属/Q4/Q9 关闭；§10.7 fixture 拆 pure_resolver_parity + runtime_v1_gate_table（r3 已按落盘 gate0.rs 统一谓词/时机/错误文案）。
 - **B6**：新增 §1.0 跨 spec 单一归属表（Lead 裁定；与 §1.6/§7/§12.1 一致）；§3.5 删重复判据/路由定义，改为 responder 接口 + 引用 `cheat-analysis.md §8.1–§8.4` 为唯一权威；§4.7 TPA 行改 slim 注入接口并引用 `tpa-sell-gate.md`；删除 OPEN Q10；§7.1/§7.2 归属注记。
 - **B7**：§2.5.2 `priorBuyersStats` 门行 value 改 `Number(holdPct.toFixed(1))` 渲染（20→`（20%）`、25、100、23.81→`（23.8%）`）；缺失分支 `${pg && pg.reason ? pg.reason : '未评估'}`；空 tick（无 dt）→ reason `anchor_missing`、decent null，有 dt 无合格买入 → decent 0。§2.4 row 39 `mm_pure_pair_share` typical_mm 改 5 键（`bundle2WalletBnbSharePct` 为外层门槛）。
 - **B8**：§2.2.2/§2.3 allow+cheat 修正为实测——allow 分支优先于 armClass、差集后保留任意 allow 码（含常规码）；cheat 过滤仅无 allow 时生效（CHEAT_CLASS 空 ∪ add 显式臂）；engine cheatOnly 传 armAdd。
@@ -1502,9 +1531,18 @@ maxBlockBuyCount, maxBlockBuyPct, maxBlockPreGapSec, sameAmountWalletPct, creato
 
 ### r2（2026-12-24；按 QA r1 复验残留 R1–R3 + 非阻断 + Lead 最终裁定修订）
 
-- **R1（module-registry 运行时 Gate 0）**：§1.0/§5.3/§10.7/§12.1-12.3/§13 Q4/§14 重写——纯解析 `module_registry` 与 `resolve_strategy_pack` 保持 JS oracle 逐位一致（v1→D3.81/AF1/BP69 可解析；E1 等既有 T2 测试不改；**不在 `resolve_strategy_pack` 内拒绝**）；新增 `richer-strategy` 的 `gate0_check_modules`（module_registry）与 `resolve_strategy_pack_strict`（pack），不依赖 richer-analysis；`richer-engine` 启动调 strict、`richer-backtest` BacktestEngine §2.7 调 gate0 并映射 `BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY`；主码 `GATE0_JEV_V1_MODULE_EXCLUDED`；§10 preface 为 `runtime_v1_gate_table` 增「非 JS oracle、规格权威手写」例外；注明 point-type-routing r3 措辞由 Lead 另修并建议指向 strict/gate helper；M3 服务不建第二套 gate。
+- **R1（module-registry 运行时 Gate 0，r3 重订）**：§1.0/§5.3/§10.7/§12.1-12.3/§13 Q4/§14 重写——纯解析 `module_registry` 与 `resolve_strategy_pack` 保持 JS oracle 逐位一致（v1→D3.81/AF1/BP69 可解析；E1 等既有 T2 测试不改；**不在 `resolve_strategy_pack` 内拒绝**）；运行时 Gate 0 复用已落盘 `richer-strategy/src/strategy/gate0.rs` 四函数/常量（非第二套），谓词=三模块在场且值 `!== 'v2'`、先于 `resolveModules`；调用方 `richer-engine` 启动与 `richer-backtest` §2.7（映射 `BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY`）；§10 preface 为 `runtime_v1_gate_table` 增「非 JS oracle、规格权威手写」例外；`point_type_routing_spec.rs` 既有测试为权威不重复；M3 服务不建第二套 gate。
 - **R2（跨 spec 归属与 actFrontRoute/AF3 权威）**：§3.5 恢复完整规范——`actFrontRoute(act,burst,wash,coldStage=false,stallRestart=false)` 精确实现/返回字符串全集/truthiness/默认参数/决策表/边界 + 64 组合 fixture；`judgeStallBurstWave` 全分支；`judgeActLevel` AF3 全 28 常量/LINES、证据门/trace 26+3 键/7 步判序/17 arm/cap 与 burst 反锚/边界；`judgeActFrontFactorFull`/四键包装与 `_actFrontFactorFromPrebuilt`/`_actFrontFactorChain` 服务错误文案/日志/字段序。归属更新：`act-stage`→`richer-core/fa-shared-constants.md §5`；`stall-restart`→`tpa-sell-gate.md §3.6.5`（owner tpa-sell-gate）；`prepareGateLayer`/BP 服务→`buy-point-analysis.md`；`CheatCheckService` 服务状态机→`cheat-analysis.md`（其 §8.2/§8.4 引用本节）；§1.0/§13 Q10/§12.1 逐行一致。
 - **R3（两处 fixture 事实）**：§10.4 prune 改为仅 `pass/reason/arms` 与拦截裁决不变，`rawHits`/`famous`/`trace` 可变，并录 Node 实测（prune false→`['wash_wallet_cluster']`/119 gates；true→`[]`/2 gates），fixture 单独录两臂 rawHits/gates；§4.4/§10.6 compact 仅经 `decideGateLayer` 的 `sections.cheatCheck.computed` 两个分支（`not_reached` / `skipped_by_act_front`）录制，`sections.actFrontGate.computed` 是 afComputed/prepFailSection 不含 compact，`assessed/fail/policy_pass` 顶层为完整 cheatGateInfo/无 computed。
 - **非阻断 §7.3**：§4.8/§10.6 计数改写为 `37×(4×12×5×9 + 4×1×1×5×1)=80,660`（4 个取数失败 prep 态 cheat 仍 5 态，仅 FP/AF/BP 降 1 态）；§7.1 `evaluateFactorPreBuy` 去掉 `_factorMode` 描述（token 校验后 `factorNoted++` 再进 try/prebuilt/拉数链）；§7.2 token 强转精确为 `!tokenAddress` 或 `String(...).toLowerCase()` 空串（非字符串数字可 String 成非空）；§3.5 方法名统一 `_actFrontFactorFromPrebuilt`；§13 Q13 已获 Lead 签字关闭（保留 `pvp:null`/`observe:null` JS 现状）；§10.5 增 `fr_act_front_route_table`/`fr_act_judge_rules`。
 
-**编制完成：2026-12-24 r2（rm-js-archaeologist，零 DB/零网络本地探针 + 源码逐行核对；仅修改本 spec，未改 JS/Rust/其它 docs，未 commit）**
+### r3（2026-12-24；按 QA §8 残留 R1 + Lead 最终裁定统一 Gate 0 到已落盘 `gate0.rs`）
+
+- **单一 API（复用已落盘 `richer-strategy/src/strategy/gate0.rs`，不建第二份）**：§5.3/§1.0/§10.7/§12/§13 Q4/§14 全部改为引用实际导出：`BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY`、`JEV_V1_MODULE_EXCLUDED_BY_GATE0='Jev v1 module excluded by Gate 0'`、`GATE0_JEV_MODULES`、`Gate0JevModuleViolation {module,value,key,message}`、`collect_gate0_jev_module_violations`、`has_gate0_jev_module_violation`、`gate0_jev_module_error_message`、`assert_gate0_jev_modules_allowed`；删除 r1/r2 旧稿自造 helper/主码/文案（不再出现）。
+- **谓词统一**：`modules.cheatCheck|actFrontGate|buyPointCheck` 在场且值 `!== 'v2'` → 违规（`v3`/`null`/`1`/`["v1"]` 等非 v2 全拒；严格字符串 `"v2"` 合法；三模块缺席合法；`factorCheck:"v1"`/`pointType:"v1"` 合法）；非对象/数组/nullish → 空违规（形状错误留给 `resolveModules`）。
+- **调用时机统一**：先于 `resolveModules`、不解析 Jev 题集版本常量、不实例化 v1 链。`richer-engine` 启动与 `richer-backtest` §2.7 均在 `resolve_modules` 前调用 `assert_gate0_jev_modules_allowed`（回测错误码 `BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY`）；可选 `resolve_strategy_pack_strict` 定义为先对 `pack_row.definition.modules` 调 gate 再委托纯 `resolve_strategy_pack`（拒绝优先于后段校验；纯 `resolve_strategy_pack` 不变）。
+- **错误文案统一**：按 `gate0_jev_module_error_message` 实际输出写入精确样例（`[T-Gate0/B1] BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY（Jev v1 module excluded by Gate 0 / 存在未迁移的 Gate 0 停用服务依赖）：\n  - 策略包 modules.<name>=<JSON> 为 Jev 代（非因子代 "v2"）—— Jev v1 不迁移`，多违规按 modules 自有键原序 `\n  - ` 连接）。
+- **权威测试与 fixture**：说明 `rust/crates/richer-strategy/tests/point_type_routing_spec.rs` L2280-L2345 既有 `gate0_jev_v1_runtime_fail_fast_helper` 为权威，不重复实现/不改测试；`runtime_v1_gate_table` 仍为非 JS oracle 规格权威表；`point_type_routing.md` r3 与 BacktestEngine §2.7 同步为权威引用。
+- **非阻断补**：§3.5.3 cap 条件补齐 `!== null` 守卫（idlePct/one_way_dead/sparse_four_legs 等），避免 Rust `Option` 简写与 JS `null` 比较语义漂移。
+
+**编制完成：2026-12-24 r3（rm-js-archaeologist，零 DB/零网络本地探针 + 源码逐行核对；仅修改本 spec，未改 JS/Rust/其它 docs，未 commit）**
