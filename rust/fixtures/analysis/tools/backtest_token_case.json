@@ -1,0 +1,2048 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "tools.backtest_token_case",
+  "generatedBy": "scripts/rust-parity/m3-tools-btc-fixtures.cjs",
+  "baselineCommit": "093732b3",
+  "spec": "docs/rust-migration/specs/tools/analysis-tools.md",
+  "specSha256": "128a8a040c166e21883f5b7675b444b47d7ad88f010b229ddc3c02abcde5a741",
+  "nodeVersion": "v23.4.0",
+  "clock": 1767225600000,
+  "encoding": "core-fixture-codec.cjs",
+  "sandbox": "scripts/rust-parity/m3-tools-btc-sandbox.cjs",
+  "sourceSha256": {
+    "scripts/backtest-token-case.cjs": "7a421dfd8b76000c017f25509855f847f9c01b9285077e864a73f67150ab8978"
+  },
+  "cases": [
+    {
+      "id": "btc_create_dry",
+      "description": "create dry-run: cfg assembly + buy leg list/stdout",
+      "args": [
+        "--src",
+        "exp-src",
+        "--token",
+        "0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "--pack",
+        "trading-standard-v1"
+      ],
+      "tables": {
+        "experiments": [
+          {
+            "id": "exp-src",
+            "experiment_name": "base-exp",
+            "config": {
+              "strategyId": "11111111-1111-1111-1111-111111111111",
+              "name": "base-name",
+              "strategyResolved": {
+                "x": 1
+              },
+              "strategiesConfig": {
+                "buyStrategies": [
+                  1
+                ],
+                "sellStrategies": [
+                  2
+                ],
+                "libraryRefs": [
+                  "a"
+                ],
+                "keepMe": true
+              },
+              "backtest": {
+                "signalGateReal": true,
+                "sourceExperimentId": "old-src",
+                "maxTickRows": 500000,
+                "startTime": "old-start",
+                "endTime": "old-end"
+              },
+              "fourmemeWs": {
+                "buySignalMaxPerToken": 1,
+                "other": "keep"
+              },
+              "pointTypes": {
+                "active": {
+                  "normal": true
+                }
+              }
+            }
+          }
+        ],
+        "wss_events": [
+          {
+            "kind": "token_create",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "block_time": "2026-01-01T00:00:00.000Z"
+          }
+        ],
+        "strategy_library": [
+          {
+            "id": "11111111-1111-1111-1111-111111111111",
+            "name": "trading-standard-v1",
+            "version": 7,
+            "definition": {
+              "modules": {
+                "cheatCheck": "v2",
+                "actFrontGate": "v2",
+                "buyPointCheck": "v2",
+                "pointType": "v1"
+              },
+              "buyLegs": [
+                {
+                  "id": "P1",
+                  "priority": 1,
+                  "condition": "tokenAgeSec >= 15 AND tradeCount >= 1",
+                  "cards": 4
+                },
+                {
+                  "priority": 2,
+                  "condition": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA AND BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+                }
+              ],
+              "sellLegs": [
+                {
+                  "id": "S1",
+                  "priority": 0,
+                  "condition": "idleSecSinceLastSubstantialTick >= 55",
+                  "cards": "all"
+                }
+              ],
+              "stallClose": {
+                "enabled": true
+              },
+              "burstCooldown": {
+                "batchMinBnb": 0.1
+              }
+            },
+            "updated_at": "2026-01-01T00:00:00Z"
+          }
+        ]
+      },
+      "statusSequence": {},
+      "expect": {
+        "exitCode": 0,
+        "stdout": [
+          "== 基底 == base-exp (exp-src)",
+          "== token == 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa | 创建锚 2026-01-01T00:00:00.000Z",
+          "== 窗口 == 2025-12-31T23:45:00.000Z → 2026-01-01T00:30:00.000Z （前 15min/后 30min）",
+          "== token 集限定 == backtest.tokenAddresses = [0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]（源实验 token 表裁剪到单票）",
+          "== 策略包 == trading-standard-v1 v7（买2/卖1 腿，modules=cheatCheck:v2 actFrontGate:v2 buyPointCheck:v2 pointType:v1）",
+          "   p1 tokenAgeSec >= 15 AND tradeCount >= 1 [cards:4]",
+          "   p2 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA AND BBBBBBBBBBBBBBBBBBBBBBBBB",
+          "== 机制 == stallClose={\"enabled\":true} | burstCooldown={\"batchMinBnb\":0.1}",
+          "== 帽 == buySignalMaxPerToken = 2 | signalGateReal = true | 门链=策略包 modules（cheat/BP=true/true）",
+          "== 新名 == bt-case-0xaaaaaa-trading-standard-v1-v7门链",
+          "\n[dry-run] 未建实验；加 --commit 真建"
+        ],
+        "stderr": [],
+        "files": {}
+      }
+    },
+    {
+      "id": "btc_create_commit",
+      "description": "create --commit: ExperimentFactory cfg compact JSON + NEW_EXP_ID",
+      "args": [
+        "--src",
+        "exp-src",
+        "--token",
+        "0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "--pack",
+        "trading-standard-v1",
+        "--commit"
+      ],
+      "tables": {
+        "experiments": [
+          {
+            "id": "exp-src",
+            "experiment_name": "base-exp",
+            "config": {
+              "strategyId": "11111111-1111-1111-1111-111111111111",
+              "name": "base-name",
+              "strategyResolved": {
+                "x": 1
+              },
+              "strategiesConfig": {
+                "buyStrategies": [
+                  1
+                ],
+                "sellStrategies": [
+                  2
+                ],
+                "libraryRefs": [
+                  "a"
+                ],
+                "keepMe": true
+              },
+              "backtest": {
+                "signalGateReal": true,
+                "sourceExperimentId": "old-src",
+                "maxTickRows": 500000,
+                "startTime": "old-start",
+                "endTime": "old-end"
+              },
+              "fourmemeWs": {
+                "buySignalMaxPerToken": 1,
+                "other": "keep"
+              },
+              "pointTypes": {
+                "active": {
+                  "normal": true
+                }
+              }
+            }
+          }
+        ],
+        "wss_events": [
+          {
+            "kind": "token_create",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "block_time": "2026-01-01T00:00:00.000Z"
+          }
+        ],
+        "strategy_library": [
+          {
+            "id": "11111111-1111-1111-1111-111111111111",
+            "name": "trading-standard-v1",
+            "version": 7,
+            "definition": {
+              "modules": {
+                "cheatCheck": "v2",
+                "actFrontGate": "v2",
+                "buyPointCheck": "v2",
+                "pointType": "v1"
+              },
+              "buyLegs": [
+                {
+                  "id": "P1",
+                  "priority": 1,
+                  "condition": "tokenAgeSec >= 15 AND tradeCount >= 1",
+                  "cards": 4
+                },
+                {
+                  "priority": 2,
+                  "condition": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA AND BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+                }
+              ],
+              "sellLegs": [
+                {
+                  "id": "S1",
+                  "priority": 0,
+                  "condition": "idleSecSinceLastSubstantialTick >= 55",
+                  "cards": "all"
+                }
+              ],
+              "stallClose": {
+                "enabled": true
+              },
+              "burstCooldown": {
+                "batchMinBnb": 0.1
+              }
+            },
+            "updated_at": "2026-01-01T00:00:00Z"
+          }
+        ]
+      },
+      "statusSequence": {},
+      "expect": {
+        "exitCode": 0,
+        "stdout": [
+          "== 基底 == base-exp (exp-src)",
+          "== token == 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa | 创建锚 2026-01-01T00:00:00.000Z",
+          "== 窗口 == 2025-12-31T23:45:00.000Z → 2026-01-01T00:30:00.000Z （前 15min/后 30min）",
+          "== token 集限定 == backtest.tokenAddresses = [0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]（源实验 token 表裁剪到单票）",
+          "== 策略包 == trading-standard-v1 v7（买2/卖1 腿，modules=cheatCheck:v2 actFrontGate:v2 buyPointCheck:v2 pointType:v1）",
+          "   p1 tokenAgeSec >= 15 AND tradeCount >= 1 [cards:4]",
+          "   p2 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA AND BBBBBBBBBBBBBBBBBBBBBBBBB",
+          "== 机制 == stallClose={\"enabled\":true} | burstCooldown={\"batchMinBnb\":0.1}",
+          "== 帽 == buySignalMaxPerToken = 2 | signalGateReal = true | 门链=策略包 modules（cheat/BP=true/true）",
+          "== 新名 == bt-case-0xaaaaaa-trading-standard-v1-v7门链",
+          "\n========================================",
+          "NEW_EXP_ID=new-exp-12345678",
+          "========================================",
+          "跑（182）: node scripts/backtest-token-case.cjs --run new-exp-12345678"
+        ],
+        "stderr": [],
+        "files": {
+          "commit-cfg.json": "{\"strategyId\":\"11111111-1111-1111-1111-111111111111\",\"name\":\"bt-case-0xaaaaaa-trading-standard-v1-v7门链\",\"strategiesConfig\":{\"keepMe\":true},\"backtest\":{\"signalGateReal\":true,\"sourceExperimentId\":\"old-src\",\"maxTickRows\":500000,\"startTime\":\"2025-12-31T23:45:00.000Z\",\"endTime\":\"2026-01-01T00:30:00.000Z\",\"tokenAddresses\":[\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"]},\"fourmemeWs\":{\"buySignalMaxPerToken\":2,\"other\":\"keep\"},\"pointTypes\":{\"active\":{\"normal\":true}},\"description\":\"单 case 门链回测（backtest-token-case.cjs）：基底 exp-src base-exp；token 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa；策略包=trading-standard-v1 v7（买2/卖1 腿，modules=cheatCheck+actFrontGate+buyPointCheck+pointType）；窗口 2025-12-31T23:45:00.000Z → 2026-01-01T00:30:00.000Z\"}"
+        }
+      }
+    },
+    {
+      "id": "btc_create_override",
+      "description": "create explicit --start/--end/--pre-min/--post-min/--name + UUID pack",
+      "args": [
+        "--src",
+        "exp-src",
+        "--token",
+        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "--pack",
+        "11111111-1111-1111-1111-111111111111",
+        "--start",
+        "2026-02-01T00:00:00Z",
+        "--end",
+        "2026-02-02T00:00:00Z",
+        "--pre-min",
+        "5",
+        "--post-min",
+        "10",
+        "--name",
+        "custom-name"
+      ],
+      "tables": {
+        "experiments": [
+          {
+            "id": "exp-src",
+            "experiment_name": "base-exp",
+            "config": {
+              "strategyId": "11111111-1111-1111-1111-111111111111",
+              "name": "base-name",
+              "strategyResolved": {
+                "x": 1
+              },
+              "strategiesConfig": {
+                "buyStrategies": [
+                  1
+                ],
+                "sellStrategies": [
+                  2
+                ],
+                "libraryRefs": [
+                  "a"
+                ],
+                "keepMe": true
+              },
+              "backtest": {
+                "signalGateReal": true,
+                "sourceExperimentId": "old-src",
+                "maxTickRows": 500000,
+                "startTime": "old-start",
+                "endTime": "old-end"
+              },
+              "fourmemeWs": {
+                "buySignalMaxPerToken": 1,
+                "other": "keep"
+              },
+              "pointTypes": {
+                "active": {
+                  "normal": true
+                }
+              }
+            }
+          }
+        ],
+        "wss_events": [
+          {
+            "kind": "token_create",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "block_time": "2026-01-01T00:00:00.000Z"
+          }
+        ],
+        "strategy_library": [
+          {
+            "id": "11111111-1111-1111-1111-111111111111",
+            "name": "trading-standard-v1",
+            "version": 7,
+            "definition": {
+              "modules": {
+                "cheatCheck": "v2",
+                "actFrontGate": "v2",
+                "buyPointCheck": "v2",
+                "pointType": "v1"
+              },
+              "buyLegs": [
+                {
+                  "id": "P1",
+                  "priority": 1,
+                  "condition": "tokenAgeSec >= 15 AND tradeCount >= 1",
+                  "cards": 4
+                },
+                {
+                  "priority": 2,
+                  "condition": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA AND BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+                }
+              ],
+              "sellLegs": [
+                {
+                  "id": "S1",
+                  "priority": 0,
+                  "condition": "idleSecSinceLastSubstantialTick >= 55",
+                  "cards": "all"
+                }
+              ],
+              "stallClose": {
+                "enabled": true
+              },
+              "burstCooldown": {
+                "batchMinBnb": 0.1
+              }
+            },
+            "updated_at": "2026-01-01T00:00:00Z"
+          }
+        ]
+      },
+      "statusSequence": {},
+      "expect": {
+        "exitCode": 0,
+        "stdout": [
+          "== 基底 == base-exp (exp-src)",
+          "== token == 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa | 创建锚 2026-01-01T00:00:00.000Z",
+          "== 窗口 == 2026-02-01T00:00:00Z → 2026-02-02T00:00:00Z （前 5min/后 10min 显式覆盖）",
+          "== token 集限定 == backtest.tokenAddresses = [0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]（源实验 token 表裁剪到单票）",
+          "== 策略包 == trading-standard-v1 v7（买2/卖1 腿，modules=cheatCheck:v2 actFrontGate:v2 buyPointCheck:v2 pointType:v1）",
+          "   p1 tokenAgeSec >= 15 AND tradeCount >= 1 [cards:4]",
+          "   p2 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA AND BBBBBBBBBBBBBBBBBBBBBBBBB",
+          "== 机制 == stallClose={\"enabled\":true} | burstCooldown={\"batchMinBnb\":0.1}",
+          "== 帽 == buySignalMaxPerToken = 2 | signalGateReal = true | 门链=策略包 modules（cheat/BP=true/true）",
+          "== 新名 == custom-name",
+          "\n[dry-run] 未建实验；加 --commit 真建"
+        ],
+        "stderr": [],
+        "files": {}
+      }
+    },
+    {
+      "id": "btc_create_bad_shape",
+      "description": "guard: signalGateReal !== true",
+      "args": [
+        "--src",
+        "exp-src",
+        "--token",
+        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "tables": {
+        "experiments": [
+          {
+            "id": "exp-src",
+            "experiment_name": "bad",
+            "config": {
+              "strategyId": "11111111-1111-1111-1111-111111111111",
+              "name": "base-name",
+              "strategyResolved": {
+                "x": 1
+              },
+              "strategiesConfig": {
+                "buyStrategies": [
+                  1
+                ],
+                "sellStrategies": [
+                  2
+                ],
+                "libraryRefs": [
+                  "a"
+                ],
+                "keepMe": true
+              },
+              "backtest": {
+                "signalGateReal": false
+              },
+              "fourmemeWs": {
+                "buySignalMaxPerToken": 1,
+                "other": "keep"
+              },
+              "pointTypes": {
+                "active": {
+                  "normal": true
+                }
+              }
+            }
+          }
+        ],
+        "wss_events": [
+          {
+            "kind": "token_create",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "block_time": "2026-01-01T00:00:00.000Z"
+          }
+        ],
+        "strategy_library": [
+          {
+            "id": "11111111-1111-1111-1111-111111111111",
+            "name": "trading-standard-v1",
+            "version": 7,
+            "definition": {
+              "modules": {
+                "cheatCheck": "v2",
+                "actFrontGate": "v2",
+                "buyPointCheck": "v2",
+                "pointType": "v1"
+              },
+              "buyLegs": [
+                {
+                  "id": "P1",
+                  "priority": 1,
+                  "condition": "tokenAgeSec >= 15 AND tradeCount >= 1",
+                  "cards": 4
+                },
+                {
+                  "priority": 2,
+                  "condition": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA AND BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+                }
+              ],
+              "sellLegs": [
+                {
+                  "id": "S1",
+                  "priority": 0,
+                  "condition": "idleSecSinceLastSubstantialTick >= 55",
+                  "cards": "all"
+                }
+              ],
+              "stallClose": {
+                "enabled": true
+              },
+              "burstCooldown": {
+                "batchMinBnb": 0.1
+              }
+            },
+            "updated_at": "2026-01-01T00:00:00Z"
+          }
+        ]
+      },
+      "statusSequence": {},
+      "expect": {
+        "exitCode": 1,
+        "stdout": [],
+        "stderr": [
+          "FATAL 基底 backtest.signalGateReal !== true——不是门链回测形状，拒绝克隆"
+        ],
+        "files": {}
+      }
+    },
+    {
+      "id": "btc_create_no_strategy",
+      "description": "guard: missing strategyId",
+      "args": [
+        "--src",
+        "exp-src",
+        "--token",
+        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "tables": {
+        "experiments": [
+          {
+            "id": "exp-src",
+            "experiment_name": "bad",
+            "config": {
+              "strategyId": null,
+              "name": "base-name",
+              "strategyResolved": {
+                "x": 1
+              },
+              "strategiesConfig": {
+                "buyStrategies": [
+                  1
+                ],
+                "sellStrategies": [
+                  2
+                ],
+                "libraryRefs": [
+                  "a"
+                ],
+                "keepMe": true
+              },
+              "backtest": {
+                "signalGateReal": true,
+                "sourceExperimentId": "old-src",
+                "maxTickRows": 500000,
+                "startTime": "old-start",
+                "endTime": "old-end"
+              },
+              "fourmemeWs": {
+                "buySignalMaxPerToken": 1,
+                "other": "keep"
+              },
+              "pointTypes": {
+                "active": {
+                  "normal": true
+                }
+              }
+            }
+          }
+        ],
+        "wss_events": [
+          {
+            "kind": "token_create",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "block_time": "2026-01-01T00:00:00.000Z"
+          }
+        ],
+        "strategy_library": [
+          {
+            "id": "11111111-1111-1111-1111-111111111111",
+            "name": "trading-standard-v1",
+            "version": 7,
+            "definition": {
+              "modules": {
+                "cheatCheck": "v2",
+                "actFrontGate": "v2",
+                "buyPointCheck": "v2",
+                "pointType": "v1"
+              },
+              "buyLegs": [
+                {
+                  "id": "P1",
+                  "priority": 1,
+                  "condition": "tokenAgeSec >= 15 AND tradeCount >= 1",
+                  "cards": 4
+                },
+                {
+                  "priority": 2,
+                  "condition": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA AND BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+                }
+              ],
+              "sellLegs": [
+                {
+                  "id": "S1",
+                  "priority": 0,
+                  "condition": "idleSecSinceLastSubstantialTick >= 55",
+                  "cards": "all"
+                }
+              ],
+              "stallClose": {
+                "enabled": true
+              },
+              "burstCooldown": {
+                "batchMinBnb": 0.1
+              }
+            },
+            "updated_at": "2026-01-01T00:00:00Z"
+          }
+        ]
+      },
+      "statusSequence": {},
+      "expect": {
+        "exitCode": 1,
+        "stdout": [],
+        "stderr": [
+          "FATAL 基底无 config.strategyId（T202 前旧形状）——请先用 clone-experiment.cjs --pack 转换基底再作 case 源"
+        ],
+        "files": {}
+      }
+    },
+    {
+      "id": "btc_pack_missing_modules",
+      "description": "guard: pack modules missing buyPointCheck",
+      "args": [
+        "--src",
+        "exp-src",
+        "--token",
+        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "tables": {
+        "experiments": [
+          {
+            "id": "exp-src",
+            "experiment_name": "base-exp",
+            "config": {
+              "strategyId": "11111111-1111-1111-1111-111111111111",
+              "name": "base-name",
+              "strategyResolved": {
+                "x": 1
+              },
+              "strategiesConfig": {
+                "buyStrategies": [
+                  1
+                ],
+                "sellStrategies": [
+                  2
+                ],
+                "libraryRefs": [
+                  "a"
+                ],
+                "keepMe": true
+              },
+              "backtest": {
+                "signalGateReal": true,
+                "sourceExperimentId": "old-src",
+                "maxTickRows": 500000,
+                "startTime": "old-start",
+                "endTime": "old-end"
+              },
+              "fourmemeWs": {
+                "buySignalMaxPerToken": 1,
+                "other": "keep"
+              },
+              "pointTypes": {
+                "active": {
+                  "normal": true
+                }
+              }
+            }
+          }
+        ],
+        "wss_events": [
+          {
+            "kind": "token_create",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "block_time": "2026-01-01T00:00:00.000Z"
+          }
+        ],
+        "strategy_library": [
+          {
+            "id": "11111111-1111-1111-1111-111111111111",
+            "name": "trading-standard-v1",
+            "version": 7,
+            "definition": {
+              "modules": {
+                "cheatCheck": "v2"
+              },
+              "buyLegs": [
+                {
+                  "id": "P1",
+                  "priority": 1,
+                  "condition": "tokenAgeSec >= 15 AND tradeCount >= 1",
+                  "cards": 4
+                },
+                {
+                  "priority": 2,
+                  "condition": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA AND BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+                }
+              ],
+              "sellLegs": [
+                {
+                  "id": "S1",
+                  "priority": 0,
+                  "condition": "idleSecSinceLastSubstantialTick >= 55",
+                  "cards": "all"
+                }
+              ],
+              "stallClose": {
+                "enabled": true
+              },
+              "burstCooldown": {
+                "batchMinBnb": 0.1
+              }
+            },
+            "updated_at": "2026-01-01T00:00:00Z"
+          }
+        ]
+      },
+      "statusSequence": {},
+      "expect": {
+        "exitCode": 1,
+        "stdout": [],
+        "stderr": [
+          "FATAL 策略包 modules 缺 cheatCheck/buyPointCheck——单票门链回测要求门链在包内启用"
+        ],
+        "files": {}
+      }
+    },
+    {
+      "id": "btc_pack_empty_sell",
+      "description": "guard: sellLegs empty",
+      "args": [
+        "--src",
+        "exp-src",
+        "--token",
+        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "tables": {
+        "experiments": [
+          {
+            "id": "exp-src",
+            "experiment_name": "base-exp",
+            "config": {
+              "strategyId": "11111111-1111-1111-1111-111111111111",
+              "name": "base-name",
+              "strategyResolved": {
+                "x": 1
+              },
+              "strategiesConfig": {
+                "buyStrategies": [
+                  1
+                ],
+                "sellStrategies": [
+                  2
+                ],
+                "libraryRefs": [
+                  "a"
+                ],
+                "keepMe": true
+              },
+              "backtest": {
+                "signalGateReal": true,
+                "sourceExperimentId": "old-src",
+                "maxTickRows": 500000,
+                "startTime": "old-start",
+                "endTime": "old-end"
+              },
+              "fourmemeWs": {
+                "buySignalMaxPerToken": 1,
+                "other": "keep"
+              },
+              "pointTypes": {
+                "active": {
+                  "normal": true
+                }
+              }
+            }
+          }
+        ],
+        "wss_events": [
+          {
+            "kind": "token_create",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "block_time": "2026-01-01T00:00:00.000Z"
+          }
+        ],
+        "strategy_library": [
+          {
+            "id": "11111111-1111-1111-1111-111111111111",
+            "name": "trading-standard-v1",
+            "version": 7,
+            "definition": {
+              "modules": {
+                "cheatCheck": "v2",
+                "actFrontGate": "v2",
+                "buyPointCheck": "v2",
+                "pointType": "v1"
+              },
+              "buyLegs": [
+                {
+                  "id": "P1",
+                  "priority": 1,
+                  "condition": "tokenAgeSec >= 15 AND tradeCount >= 1",
+                  "cards": 4
+                },
+                {
+                  "priority": 2,
+                  "condition": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA AND BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+                }
+              ],
+              "sellLegs": [],
+              "stallClose": {
+                "enabled": true
+              },
+              "burstCooldown": {
+                "batchMinBnb": 0.1
+              }
+            },
+            "updated_at": "2026-01-01T00:00:00Z"
+          }
+        ]
+      },
+      "statusSequence": {},
+      "expect": {
+        "exitCode": 1,
+        "stdout": [],
+        "stderr": [
+          "FATAL 策略包 definition 腿不全（买/卖均须非空）"
+        ],
+        "files": {}
+      }
+    },
+    {
+      "id": "btc_pack_missing",
+      "description": "guard: pack not found",
+      "args": [
+        "--src",
+        "exp-src",
+        "--token",
+        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "--pack",
+        "nope-pack"
+      ],
+      "tables": {
+        "experiments": [
+          {
+            "id": "exp-src",
+            "experiment_name": "base-exp",
+            "config": {
+              "strategyId": "11111111-1111-1111-1111-111111111111",
+              "name": "base-name",
+              "strategyResolved": {
+                "x": 1
+              },
+              "strategiesConfig": {
+                "buyStrategies": [
+                  1
+                ],
+                "sellStrategies": [
+                  2
+                ],
+                "libraryRefs": [
+                  "a"
+                ],
+                "keepMe": true
+              },
+              "backtest": {
+                "signalGateReal": true,
+                "sourceExperimentId": "old-src",
+                "maxTickRows": 500000,
+                "startTime": "old-start",
+                "endTime": "old-end"
+              },
+              "fourmemeWs": {
+                "buySignalMaxPerToken": 1,
+                "other": "keep"
+              },
+              "pointTypes": {
+                "active": {
+                  "normal": true
+                }
+              }
+            }
+          }
+        ],
+        "wss_events": [
+          {
+            "kind": "token_create",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "block_time": "2026-01-01T00:00:00.000Z"
+          }
+        ],
+        "strategy_library": [
+          {
+            "id": "11111111-1111-1111-1111-111111111111",
+            "name": "trading-standard-v1",
+            "version": 7,
+            "definition": {
+              "modules": {
+                "cheatCheck": "v2",
+                "actFrontGate": "v2",
+                "buyPointCheck": "v2",
+                "pointType": "v1"
+              },
+              "buyLegs": [
+                {
+                  "id": "P1",
+                  "priority": 1,
+                  "condition": "tokenAgeSec >= 15 AND tradeCount >= 1",
+                  "cards": 4
+                },
+                {
+                  "priority": 2,
+                  "condition": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA AND BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+                }
+              ],
+              "sellLegs": [
+                {
+                  "id": "S1",
+                  "priority": 0,
+                  "condition": "idleSecSinceLastSubstantialTick >= 55",
+                  "cards": "all"
+                }
+              ],
+              "stallClose": {
+                "enabled": true
+              },
+              "burstCooldown": {
+                "batchMinBnb": 0.1
+              }
+            },
+            "updated_at": "2026-01-01T00:00:00Z"
+          }
+        ]
+      },
+      "statusSequence": {},
+      "expect": {
+        "exitCode": 1,
+        "stdout": [],
+        "stderr": [
+          "FATAL 策略包不存在: nope-pack"
+        ],
+        "files": {}
+      }
+    },
+    {
+      "id": "btc_token_missing_event",
+      "description": "guard: no token_create event",
+      "args": [
+        "--src",
+        "exp-src",
+        "--token",
+        "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      ],
+      "tables": {
+        "experiments": [
+          {
+            "id": "exp-src",
+            "experiment_name": "base-exp",
+            "config": {
+              "strategyId": "11111111-1111-1111-1111-111111111111",
+              "name": "base-name",
+              "strategyResolved": {
+                "x": 1
+              },
+              "strategiesConfig": {
+                "buyStrategies": [
+                  1
+                ],
+                "sellStrategies": [
+                  2
+                ],
+                "libraryRefs": [
+                  "a"
+                ],
+                "keepMe": true
+              },
+              "backtest": {
+                "signalGateReal": true,
+                "sourceExperimentId": "old-src",
+                "maxTickRows": 500000,
+                "startTime": "old-start",
+                "endTime": "old-end"
+              },
+              "fourmemeWs": {
+                "buySignalMaxPerToken": 1,
+                "other": "keep"
+              },
+              "pointTypes": {
+                "active": {
+                  "normal": true
+                }
+              }
+            }
+          }
+        ],
+        "wss_events": [],
+        "strategy_library": [
+          {
+            "id": "11111111-1111-1111-1111-111111111111",
+            "name": "trading-standard-v1",
+            "version": 7,
+            "definition": {
+              "modules": {
+                "cheatCheck": "v2",
+                "actFrontGate": "v2",
+                "buyPointCheck": "v2",
+                "pointType": "v1"
+              },
+              "buyLegs": [
+                {
+                  "id": "P1",
+                  "priority": 1,
+                  "condition": "tokenAgeSec >= 15 AND tradeCount >= 1",
+                  "cards": 4
+                },
+                {
+                  "priority": 2,
+                  "condition": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA AND BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+                }
+              ],
+              "sellLegs": [
+                {
+                  "id": "S1",
+                  "priority": 0,
+                  "condition": "idleSecSinceLastSubstantialTick >= 55",
+                  "cards": "all"
+                }
+              ],
+              "stallClose": {
+                "enabled": true
+              },
+              "burstCooldown": {
+                "batchMinBnb": 0.1
+              }
+            },
+            "updated_at": "2026-01-01T00:00:00Z"
+          }
+        ]
+      },
+      "statusSequence": {},
+      "expect": {
+        "exitCode": 1,
+        "stdout": [],
+        "stderr": [
+          "FATAL wss_events 无 token_create 行: 0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        ],
+        "files": {}
+      }
+    },
+    {
+      "id": "btc_usage_no_args",
+      "description": "usage: missing src/token → exit 1",
+      "args": [],
+      "tables": {
+        "experiments": [
+          {
+            "id": "exp-src",
+            "experiment_name": "base-exp",
+            "config": {
+              "strategyId": "11111111-1111-1111-1111-111111111111",
+              "name": "base-name",
+              "strategyResolved": {
+                "x": 1
+              },
+              "strategiesConfig": {
+                "buyStrategies": [
+                  1
+                ],
+                "sellStrategies": [
+                  2
+                ],
+                "libraryRefs": [
+                  "a"
+                ],
+                "keepMe": true
+              },
+              "backtest": {
+                "signalGateReal": true,
+                "sourceExperimentId": "old-src",
+                "maxTickRows": 500000,
+                "startTime": "old-start",
+                "endTime": "old-end"
+              },
+              "fourmemeWs": {
+                "buySignalMaxPerToken": 1,
+                "other": "keep"
+              },
+              "pointTypes": {
+                "active": {
+                  "normal": true
+                }
+              }
+            }
+          }
+        ],
+        "wss_events": [
+          {
+            "kind": "token_create",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "block_time": "2026-01-01T00:00:00.000Z"
+          }
+        ],
+        "strategy_library": [
+          {
+            "id": "11111111-1111-1111-1111-111111111111",
+            "name": "trading-standard-v1",
+            "version": 7,
+            "definition": {
+              "modules": {
+                "cheatCheck": "v2",
+                "actFrontGate": "v2",
+                "buyPointCheck": "v2",
+                "pointType": "v1"
+              },
+              "buyLegs": [
+                {
+                  "id": "P1",
+                  "priority": 1,
+                  "condition": "tokenAgeSec >= 15 AND tradeCount >= 1",
+                  "cards": 4
+                },
+                {
+                  "priority": 2,
+                  "condition": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA AND BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+                }
+              ],
+              "sellLegs": [
+                {
+                  "id": "S1",
+                  "priority": 0,
+                  "condition": "idleSecSinceLastSubstantialTick >= 55",
+                  "cards": "all"
+                }
+              ],
+              "stallClose": {
+                "enabled": true
+              },
+              "burstCooldown": {
+                "batchMinBnb": 0.1
+              }
+            },
+            "updated_at": "2026-01-01T00:00:00Z"
+          }
+        ]
+      },
+      "statusSequence": {},
+      "expect": {
+        "exitCode": 1,
+        "stdout": [],
+        "stderr": [
+          "用法见文件头注释。示例：",
+          "  node scripts/backtest-token-case.cjs --src <基底> --token 0x... [--commit]",
+          "  node scripts/backtest-token-case.cjs --run <expId>",
+          "  node scripts/backtest-token-case.cjs --report <expId> [--token 0x...] [--baseline <基底>]"
+        ],
+        "files": {}
+      }
+    },
+    {
+      "id": "btc_run_terminal_reject",
+      "description": "run guard: terminal experiment rejected (no signal doubling)",
+      "args": [
+        "--run",
+        "exp-run"
+      ],
+      "tables": {
+        "experiments": [
+          {
+            "id": "exp-run",
+            "status": "completed"
+          }
+        ]
+      },
+      "statusSequence": {},
+      "expect": {
+        "exitCode": 1,
+        "stdout": [],
+        "stderr": [
+          "FATAL 实验已终态（completed）——拒绝重跑（防信号行翻倍）；重跑请 --src --token --commit 另建新实验"
+        ],
+        "files": {}
+      }
+    },
+    {
+      "id": "btc_run_success",
+      "description": "run: spawn stub + poll running → completed + pid stub file",
+      "args": [
+        "--run",
+        "exp-run"
+      ],
+      "tables": {
+        "experiments": [
+          {
+            "id": "exp-run",
+            "status": "running",
+            "experiment_name": "x"
+          }
+        ]
+      },
+      "statusSequence": {
+        "exp-run": [
+          "running",
+          "running",
+          "completed"
+        ]
+      },
+      "expect": {
+        "exitCode": 0,
+        "stdout": [
+          "已后台启动 pid=4242（日志: run-engine 实验日志 + __ROOT__/data/btc-exp-run.log）",
+          "轮询状态…",
+          "  [00:00:00] status=running",
+          "  [00:00:00] status=completed",
+          "\n终态 = completed",
+          "报告: node scripts/backtest-token-case.cjs --report exp-run"
+        ],
+        "stderr": [],
+        "files": {
+          "data/btc-exp-run.log": "# spawn pid=4242 at 2026-01-01T00:00:00.000Z\n"
+        }
+      }
+    },
+    {
+      "id": "btc_report_full",
+      "description": "report: dedupe signals × cheat/BP gates × trades old PnL convention (all tokens)",
+      "args": [
+        "--report",
+        "exp1"
+      ],
+      "tables": {
+        "experiments": [
+          {
+            "id": "exp1",
+            "experiment_name": "btc-one"
+          },
+          {
+            "id": "base1",
+            "experiment_name": ""
+          },
+          {
+            "id": "exp2",
+            "experiment_name": "empty-exp"
+          }
+        ],
+        "strategy_signals": [
+          {
+            "id": 1,
+            "experiment_id": "exp1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "created_at": "2026-01-01T00:00:01Z",
+            "signal_type": "BUY",
+            "reason": "r",
+            "metadata": {
+              "signalGate": {
+                "legId": "buy_1_20",
+                "triggerNo": 2
+              },
+              "cheatCheck": {
+                "grade": "unhealthy",
+                "levels": {
+                  "slowGrindPump": 3,
+                  "washPair": 2,
+                  "holdingsBalance": 4
+                }
+              },
+              "buyPoint": {
+                "status": "pass",
+                "assessment": {
+                  "bucket": "good",
+                  "rule": "r1",
+                  "prob": 0.72
+                }
+              },
+              "execution_status": "executed",
+              "execution_reason": "bought very long reason xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+            }
+          },
+          {
+            "id": 2,
+            "experiment_id": "exp1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "created_at": "2026-01-01T00:00:01Z",
+            "signal_type": "BUY",
+            "reason": "dup",
+            "metadata": {
+              "signalGate": {
+                "legId": "buy_1_20",
+                "triggerNo": 2
+              },
+              "cheatCheck": {
+                "status": "healthy"
+              },
+              "execution_status": "blocked"
+            }
+          },
+          {
+            "id": 3,
+            "experiment_id": "exp1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "created_at": "2026-01-01T00:00:02Z",
+            "signal_type": "BUY",
+            "reason": "r3",
+            "metadata": {
+              "signalGate": {},
+              "cheatCheck": {
+                "status": "healthy",
+                "exempt": {
+                  "code": "high",
+                  "originalGrade": "unhealthy"
+                },
+                "exemptDenied": "wash_pair",
+                "marketReset": {
+                  "minVsLaunchPct": 35
+                }
+              },
+              "buyPoint": {
+                "assessment": {
+                  "rule": "r2"
+                }
+              },
+              "execution_status": "blocked",
+              "execution_reason": ""
+            }
+          },
+          {
+            "id": 4,
+            "experiment_id": "exp1",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "created_at": "2026-01-01T00:00:02Z",
+            "signal_type": "BUY",
+            "reason": "r4",
+            "metadata": null
+          },
+          {
+            "id": 5,
+            "experiment_id": "exp1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "created_at": "2026-01-01T00:00:03Z",
+            "signal_type": "BUY",
+            "reason": "r5",
+            "metadata": {
+              "cheatCheck": {
+                "marketReset": true,
+                "levels": {
+                  "slowGrindPump": "3"
+                }
+              },
+              "execution_status": "failed"
+            }
+          },
+          {
+            "id": 6,
+            "experiment_id": "base1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "created_at": "2026-01-01T00:00:01Z",
+            "signal_type": "BUY",
+            "reason": "base",
+            "metadata": {
+              "signalGate": {
+                "legId": "L",
+                "triggerNo": 1
+              },
+              "cheatCheck": {
+                "grade": "healthy"
+              },
+              "execution_status": "executed"
+            }
+          },
+          {
+            "id": 7,
+            "experiment_id": "exp1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "created_at": "2026-01-01T00:00:01Z",
+            "signal_type": "SELL",
+            "reason": "sell",
+            "metadata": {}
+          }
+        ],
+        "trades": [
+          {
+            "id": "t1",
+            "experiment_id": "exp1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_direction": "buy",
+            "input_currency": "BNB",
+            "input_amount": 0.1,
+            "output_currency": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "output_amount": 100,
+            "success": true,
+            "sold_cards": null
+          },
+          {
+            "id": "t2",
+            "experiment_id": "exp1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_direction": "buy",
+            "input_currency": "BNB",
+            "input_amount": 0.5,
+            "output_currency": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "output_amount": 100,
+            "success": false,
+            "sold_cards": null
+          },
+          {
+            "id": "t3",
+            "experiment_id": "exp1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_direction": "sell",
+            "input_currency": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "input_amount": 100,
+            "output_currency": "BNB",
+            "output_amount": 0.12,
+            "success": true,
+            "sold_cards": 4
+          },
+          {
+            "id": "t4",
+            "experiment_id": "exp1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_direction": "buy",
+            "input_currency": "X",
+            "input_amount": 1,
+            "output_currency": "BNB",
+            "output_amount": 0.03,
+            "success": true,
+            "sold_cards": null
+          },
+          {
+            "id": "t5",
+            "experiment_id": "exp1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_direction": "sell",
+            "input_currency": "BNB",
+            "input_amount": 0.02,
+            "output_currency": "X",
+            "output_amount": 1,
+            "success": true,
+            "sold_cards": 4
+          },
+          {
+            "id": "t6",
+            "experiment_id": "exp1",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "trade_direction": "hold",
+            "input_currency": "X",
+            "input_amount": 1,
+            "output_currency": "X",
+            "output_amount": 1,
+            "success": null,
+            "sold_cards": null
+          },
+          {
+            "id": "t7",
+            "experiment_id": "base1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_direction": "buy",
+            "input_currency": "BNB",
+            "input_amount": 0.2,
+            "output_currency": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "output_amount": 10,
+            "success": true,
+            "sold_cards": null
+          },
+          {
+            "id": "t8",
+            "experiment_id": "base1",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "trade_direction": "buy",
+            "input_currency": "BNB",
+            "input_amount": 0.9,
+            "output_currency": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "output_amount": 10,
+            "success": true,
+            "sold_cards": null
+          }
+        ]
+      },
+      "statusSequence": {},
+      "expect": {
+        "exitCode": 0,
+        "stdout": [
+          "\n──── 本次 btc-one（exp1）（全部 token） ────",
+          "⚠ 检测到 2 行重复信号（同时刻同腿——疑似同实验被跑过多次），已按 (时刻,腿,triggerNo) 去重展示",
+          "2026-01-01T00:00:01Z buy_1_20  t2 | cheat=unhealthy 三臂:pump,holdings",
+          "    bp=good rule=r1 prob=0.72",
+          "    exec=executed | bought very long reason xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "2026-01-01T00:00:02Z -         t- | cheat=healthy exempt:high←unhealthy denied:wash_pair reset(35)",
+          "    bp=- rule=r2 prob=-",
+          "    exec=blocked ",
+          "2026-01-01T00:00:03Z -         t- | cheat=- reset(y) 三臂:pump",
+          "    exec=failed ",
+          "  成交: 买 2 笔 0.1300 BNB / 卖 2 笔 0.1400 BNB → 净 +0.0100"
+        ],
+        "stderr": [],
+        "files": {}
+      }
+    },
+    {
+      "id": "btc_report_baseline_token",
+      "description": "report --baseline + --token filter",
+      "args": [
+        "--report",
+        "exp1",
+        "--token",
+        "0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "--baseline",
+        "base1"
+      ],
+      "tables": {
+        "experiments": [
+          {
+            "id": "exp1",
+            "experiment_name": "btc-one"
+          },
+          {
+            "id": "base1",
+            "experiment_name": ""
+          },
+          {
+            "id": "exp2",
+            "experiment_name": "empty-exp"
+          }
+        ],
+        "strategy_signals": [
+          {
+            "id": 1,
+            "experiment_id": "exp1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "created_at": "2026-01-01T00:00:01Z",
+            "signal_type": "BUY",
+            "reason": "r",
+            "metadata": {
+              "signalGate": {
+                "legId": "buy_1_20",
+                "triggerNo": 2
+              },
+              "cheatCheck": {
+                "grade": "unhealthy",
+                "levels": {
+                  "slowGrindPump": 3,
+                  "washPair": 2,
+                  "holdingsBalance": 4
+                }
+              },
+              "buyPoint": {
+                "status": "pass",
+                "assessment": {
+                  "bucket": "good",
+                  "rule": "r1",
+                  "prob": 0.72
+                }
+              },
+              "execution_status": "executed",
+              "execution_reason": "bought very long reason xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+            }
+          },
+          {
+            "id": 2,
+            "experiment_id": "exp1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "created_at": "2026-01-01T00:00:01Z",
+            "signal_type": "BUY",
+            "reason": "dup",
+            "metadata": {
+              "signalGate": {
+                "legId": "buy_1_20",
+                "triggerNo": 2
+              },
+              "cheatCheck": {
+                "status": "healthy"
+              },
+              "execution_status": "blocked"
+            }
+          },
+          {
+            "id": 3,
+            "experiment_id": "exp1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "created_at": "2026-01-01T00:00:02Z",
+            "signal_type": "BUY",
+            "reason": "r3",
+            "metadata": {
+              "signalGate": {},
+              "cheatCheck": {
+                "status": "healthy",
+                "exempt": {
+                  "code": "high",
+                  "originalGrade": "unhealthy"
+                },
+                "exemptDenied": "wash_pair",
+                "marketReset": {
+                  "minVsLaunchPct": 35
+                }
+              },
+              "buyPoint": {
+                "assessment": {
+                  "rule": "r2"
+                }
+              },
+              "execution_status": "blocked",
+              "execution_reason": ""
+            }
+          },
+          {
+            "id": 4,
+            "experiment_id": "exp1",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "created_at": "2026-01-01T00:00:02Z",
+            "signal_type": "BUY",
+            "reason": "r4",
+            "metadata": null
+          },
+          {
+            "id": 5,
+            "experiment_id": "exp1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "created_at": "2026-01-01T00:00:03Z",
+            "signal_type": "BUY",
+            "reason": "r5",
+            "metadata": {
+              "cheatCheck": {
+                "marketReset": true,
+                "levels": {
+                  "slowGrindPump": "3"
+                }
+              },
+              "execution_status": "failed"
+            }
+          },
+          {
+            "id": 6,
+            "experiment_id": "base1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "created_at": "2026-01-01T00:00:01Z",
+            "signal_type": "BUY",
+            "reason": "base",
+            "metadata": {
+              "signalGate": {
+                "legId": "L",
+                "triggerNo": 1
+              },
+              "cheatCheck": {
+                "grade": "healthy"
+              },
+              "execution_status": "executed"
+            }
+          },
+          {
+            "id": 7,
+            "experiment_id": "exp1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "created_at": "2026-01-01T00:00:01Z",
+            "signal_type": "SELL",
+            "reason": "sell",
+            "metadata": {}
+          }
+        ],
+        "trades": [
+          {
+            "id": "t1",
+            "experiment_id": "exp1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_direction": "buy",
+            "input_currency": "BNB",
+            "input_amount": 0.1,
+            "output_currency": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "output_amount": 100,
+            "success": true,
+            "sold_cards": null
+          },
+          {
+            "id": "t2",
+            "experiment_id": "exp1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_direction": "buy",
+            "input_currency": "BNB",
+            "input_amount": 0.5,
+            "output_currency": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "output_amount": 100,
+            "success": false,
+            "sold_cards": null
+          },
+          {
+            "id": "t3",
+            "experiment_id": "exp1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_direction": "sell",
+            "input_currency": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "input_amount": 100,
+            "output_currency": "BNB",
+            "output_amount": 0.12,
+            "success": true,
+            "sold_cards": 4
+          },
+          {
+            "id": "t4",
+            "experiment_id": "exp1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_direction": "buy",
+            "input_currency": "X",
+            "input_amount": 1,
+            "output_currency": "BNB",
+            "output_amount": 0.03,
+            "success": true,
+            "sold_cards": null
+          },
+          {
+            "id": "t5",
+            "experiment_id": "exp1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_direction": "sell",
+            "input_currency": "BNB",
+            "input_amount": 0.02,
+            "output_currency": "X",
+            "output_amount": 1,
+            "success": true,
+            "sold_cards": 4
+          },
+          {
+            "id": "t6",
+            "experiment_id": "exp1",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "trade_direction": "hold",
+            "input_currency": "X",
+            "input_amount": 1,
+            "output_currency": "X",
+            "output_amount": 1,
+            "success": null,
+            "sold_cards": null
+          },
+          {
+            "id": "t7",
+            "experiment_id": "base1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_direction": "buy",
+            "input_currency": "BNB",
+            "input_amount": 0.2,
+            "output_currency": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "output_amount": 10,
+            "success": true,
+            "sold_cards": null
+          },
+          {
+            "id": "t8",
+            "experiment_id": "base1",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "trade_direction": "buy",
+            "input_currency": "BNB",
+            "input_amount": 0.9,
+            "output_currency": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "output_amount": 10,
+            "success": true,
+            "sold_cards": null
+          }
+        ]
+      },
+      "statusSequence": {},
+      "expect": {
+        "exitCode": 0,
+        "stdout": [
+          "\n──── 基底 base1（base1） token=0xaaaaaaaa ────",
+          "2026-01-01T00:00:01Z L         t1 | cheat=healthy",
+          "    exec=executed ",
+          "  成交: 买 1 笔 0.2000 BNB / 卖 0 笔 0.0000 BNB → 净 -0.2000",
+          "\n──── 本次 btc-one（exp1） token=0xaaaaaaaa ────",
+          "⚠ 检测到 1 行重复信号（同时刻同腿——疑似同实验被跑过多次），已按 (时刻,腿,triggerNo) 去重展示",
+          "2026-01-01T00:00:01Z buy_1_20  t2 | cheat=unhealthy 三臂:pump,holdings",
+          "    bp=good rule=r1 prob=0.72",
+          "    exec=executed | bought very long reason xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "2026-01-01T00:00:02Z -         t- | cheat=healthy exempt:high←unhealthy denied:wash_pair reset(35)",
+          "    bp=- rule=r2 prob=-",
+          "    exec=blocked ",
+          "2026-01-01T00:00:03Z -         t- | cheat=- reset(y) 三臂:pump",
+          "    exec=failed ",
+          "  成交: 买 2 笔 0.1300 BNB / 卖 2 笔 0.1400 BNB → 净 +0.0100"
+        ],
+        "stderr": [],
+        "files": {}
+      }
+    },
+    {
+      "id": "btc_report_empty",
+      "description": "report: no BUY signals/trades",
+      "args": [
+        "--report",
+        "exp2"
+      ],
+      "tables": {
+        "experiments": [
+          {
+            "id": "exp1",
+            "experiment_name": "btc-one"
+          },
+          {
+            "id": "base1",
+            "experiment_name": ""
+          },
+          {
+            "id": "exp2",
+            "experiment_name": "empty-exp"
+          }
+        ],
+        "strategy_signals": [
+          {
+            "id": 1,
+            "experiment_id": "exp1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "created_at": "2026-01-01T00:00:01Z",
+            "signal_type": "BUY",
+            "reason": "r",
+            "metadata": {
+              "signalGate": {
+                "legId": "buy_1_20",
+                "triggerNo": 2
+              },
+              "cheatCheck": {
+                "grade": "unhealthy",
+                "levels": {
+                  "slowGrindPump": 3,
+                  "washPair": 2,
+                  "holdingsBalance": 4
+                }
+              },
+              "buyPoint": {
+                "status": "pass",
+                "assessment": {
+                  "bucket": "good",
+                  "rule": "r1",
+                  "prob": 0.72
+                }
+              },
+              "execution_status": "executed",
+              "execution_reason": "bought very long reason xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+            }
+          },
+          {
+            "id": 2,
+            "experiment_id": "exp1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "created_at": "2026-01-01T00:00:01Z",
+            "signal_type": "BUY",
+            "reason": "dup",
+            "metadata": {
+              "signalGate": {
+                "legId": "buy_1_20",
+                "triggerNo": 2
+              },
+              "cheatCheck": {
+                "status": "healthy"
+              },
+              "execution_status": "blocked"
+            }
+          },
+          {
+            "id": 3,
+            "experiment_id": "exp1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "created_at": "2026-01-01T00:00:02Z",
+            "signal_type": "BUY",
+            "reason": "r3",
+            "metadata": {
+              "signalGate": {},
+              "cheatCheck": {
+                "status": "healthy",
+                "exempt": {
+                  "code": "high",
+                  "originalGrade": "unhealthy"
+                },
+                "exemptDenied": "wash_pair",
+                "marketReset": {
+                  "minVsLaunchPct": 35
+                }
+              },
+              "buyPoint": {
+                "assessment": {
+                  "rule": "r2"
+                }
+              },
+              "execution_status": "blocked",
+              "execution_reason": ""
+            }
+          },
+          {
+            "id": 4,
+            "experiment_id": "exp1",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "created_at": "2026-01-01T00:00:02Z",
+            "signal_type": "BUY",
+            "reason": "r4",
+            "metadata": null
+          },
+          {
+            "id": 5,
+            "experiment_id": "exp1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "created_at": "2026-01-01T00:00:03Z",
+            "signal_type": "BUY",
+            "reason": "r5",
+            "metadata": {
+              "cheatCheck": {
+                "marketReset": true,
+                "levels": {
+                  "slowGrindPump": "3"
+                }
+              },
+              "execution_status": "failed"
+            }
+          },
+          {
+            "id": 6,
+            "experiment_id": "base1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "created_at": "2026-01-01T00:00:01Z",
+            "signal_type": "BUY",
+            "reason": "base",
+            "metadata": {
+              "signalGate": {
+                "legId": "L",
+                "triggerNo": 1
+              },
+              "cheatCheck": {
+                "grade": "healthy"
+              },
+              "execution_status": "executed"
+            }
+          },
+          {
+            "id": 7,
+            "experiment_id": "exp1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "created_at": "2026-01-01T00:00:01Z",
+            "signal_type": "SELL",
+            "reason": "sell",
+            "metadata": {}
+          }
+        ],
+        "trades": [
+          {
+            "id": "t1",
+            "experiment_id": "exp1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_direction": "buy",
+            "input_currency": "BNB",
+            "input_amount": 0.1,
+            "output_currency": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "output_amount": 100,
+            "success": true,
+            "sold_cards": null
+          },
+          {
+            "id": "t2",
+            "experiment_id": "exp1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_direction": "buy",
+            "input_currency": "BNB",
+            "input_amount": 0.5,
+            "output_currency": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "output_amount": 100,
+            "success": false,
+            "sold_cards": null
+          },
+          {
+            "id": "t3",
+            "experiment_id": "exp1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_direction": "sell",
+            "input_currency": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "input_amount": 100,
+            "output_currency": "BNB",
+            "output_amount": 0.12,
+            "success": true,
+            "sold_cards": 4
+          },
+          {
+            "id": "t4",
+            "experiment_id": "exp1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_direction": "buy",
+            "input_currency": "X",
+            "input_amount": 1,
+            "output_currency": "BNB",
+            "output_amount": 0.03,
+            "success": true,
+            "sold_cards": null
+          },
+          {
+            "id": "t5",
+            "experiment_id": "exp1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_direction": "sell",
+            "input_currency": "BNB",
+            "input_amount": 0.02,
+            "output_currency": "X",
+            "output_amount": 1,
+            "success": true,
+            "sold_cards": 4
+          },
+          {
+            "id": "t6",
+            "experiment_id": "exp1",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "trade_direction": "hold",
+            "input_currency": "X",
+            "input_amount": 1,
+            "output_currency": "X",
+            "output_amount": 1,
+            "success": null,
+            "sold_cards": null
+          },
+          {
+            "id": "t7",
+            "experiment_id": "base1",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_direction": "buy",
+            "input_currency": "BNB",
+            "input_amount": 0.2,
+            "output_currency": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "output_amount": 10,
+            "success": true,
+            "sold_cards": null
+          },
+          {
+            "id": "t8",
+            "experiment_id": "base1",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "trade_direction": "buy",
+            "input_currency": "BNB",
+            "input_amount": 0.9,
+            "output_currency": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "output_amount": 10,
+            "success": true,
+            "sold_cards": null
+          }
+        ]
+      },
+      "statusSequence": {},
+      "expect": {
+        "exitCode": 0,
+        "stdout": [
+          "\n──── 本次 empty-exp（exp2）（全部 token） ────",
+          "（无 BUY 信号）",
+          "  成交: 买 0 笔 0.0000 BNB / 卖 0 笔 0.0000 BNB → 净 +0.0000"
+        ],
+        "stderr": [],
+        "files": {}
+      }
+    }
+  ]
+}

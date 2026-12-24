@@ -23,6 +23,8 @@ pub mod factor_sell_filter;
 pub mod golden_dog_lib;
 pub mod jstime;
 pub mod jsutil;
+pub mod participant_profile;
+pub mod roster;
 pub mod sell_gate_layer;
 pub mod sell_point_classifier;
 pub mod sell_side;

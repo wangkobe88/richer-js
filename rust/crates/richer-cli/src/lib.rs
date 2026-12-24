@@ -1,6 +1,7 @@
 //! Unified Rust CLI library (M0 skeleton + M1 parity drivers + M2 backtest).
 
 pub mod backtest;
+pub mod backtest_token_case;
 pub mod build_token_profiles;
 pub mod buy_point;
 pub mod buy_point_build_set;
@@ -9,6 +10,10 @@ pub mod cheat_regression;
 pub mod clone_experiment;
 pub mod condition;
 pub mod daily_parse;
+pub mod daily_tools;
+pub mod exp_cleanup;
+pub mod exp_cleanup_legacy;
+pub mod exp_cleanup_pure;
 pub mod exp_tools;
 pub mod golden_dog_miss;
 pub mod instance_lock;
@@ -54,6 +59,10 @@ pub fn usage() -> String {
         "  strategy <sub>           deploy / derive-pack / migrate-debounce（策略包工具；DB 网关由宿主注入）",
         "  clone-experiment ...     实验克隆（纯配置变换 + 网关注入）",
         "  noconv-tokens <expId>…   逐票回合归因（加宽买信号匹配；DB 网关由宿主注入）",
+        "  exp-cleanup [args]       回测实验归档/派生导出/级联删除/回读（缺省 dry-run；--commit 才写库）",
+        "  backtest-token-case [args] 单 token 门链回测（create 缺省 dry-run / --run / --report）",
+        "  build-sybil-clusters [args]  sybil 大簇名单构建（读 pair 缓存 gz；--commit 写 roster）",
+        "  build-machine-wallets-roster [--write]  机器钱包名单回填（DB 网关由宿主注入）",
         "  daily-parse <kind>       读取 stdin 输出 daily 协议解析 JSON（token|wallet|sybil-scan|sybil-build）",
         "  engine                   虚拟/实盘交易引擎（M5 接入）",
         "  collector                实时采集器（M4 接入）",
@@ -73,7 +82,8 @@ pub fn status_json() -> serde_json::Value {
             "backtest", "build-wallet-profiles", "scan-unknown-factors",
             "cheat-regression", "golden-dog-miss", "build-token-profiles", "exp-types",
             "exp-window", "buy-point", "strategy", "clone-experiment", "noconv-tokens",
-            "daily-parse", "engine", "collector", "web",
+            "exp-cleanup", "backtest-token-case", "build-sybil-clusters",
+            "build-machine-wallets-roster", "daily-parse", "engine", "collector", "web",
             "parity condition", "parity condition-bench",
             "condition", "condition-bench", "parity", "status"
         ],
@@ -115,6 +125,18 @@ pub fn run_cli(args: &[String]) -> i32 {
         Some("strategy") => strategy_tools::run_cli_subcommand(&args[1..]),
         Some("clone-experiment") => clone_experiment::run_cli_subcommand(&args[1..]),
         Some("noconv-tokens") => noconv_tokens::run_cli_subcommand(&args[1..]),
+        Some("exp-cleanup") => exp_cleanup::run_cli_subcommand(&args[1..]),
+        Some("backtest-token-case") => backtest_token_case::run_cli_subcommand(&args[1..]),
+        Some("build-sybil-clusters") => daily_tools::run_build_sybil_clusters_cli(&args[1..]),
+        Some("build-machine-wallets-roster") => {
+            daily_tools::run_build_machine_wallets_roster_cli(&args[1..])
+        }
+        Some("exp-cleanup-list") => exp_cleanup_legacy::run_exp_cleanup_list_cli(&args[1..]),
+        Some("exp-cleanup-archive") => exp_cleanup_legacy::run_exp_cleanup_archive_cli(&args[1..]),
+        Some("exp-cleanup-delete") => exp_cleanup_legacy::run_exp_cleanup_delete_cli(&args[1..]),
+        Some("exp-cleanup-readback") => {
+            exp_cleanup_legacy::run_exp_cleanup_readback_cli(&args[1..])
+        }
         Some("start-experiment") => {
             // Alias kept for symmetry with `main.js start-experiment`; supports
             // -e/--experiment-id and --force.

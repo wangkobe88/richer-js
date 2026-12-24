@@ -1,0 +1,1253 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "tools.participant_profile",
+  "generatedBy": "scripts/rust-parity/m3-tools-pp-fixtures.cjs",
+  "baselineCommit": "093732b3",
+  "spec": "docs/rust-migration/specs/tools/analysis-tools.md",
+  "specSha256": "128a8a040c166e21883f5b7675b444b47d7ad88f010b229ddc3c02abcde5a741",
+  "nodeVersion": "v23.4.0",
+  "encoding": "core-fixture-codec.cjs",
+  "sourceSha256": {
+    "src/market-analysis/participant-profile.js": "774e790817fbcf33d323f9aa25b05f95185e42e98bad7978de80188dbf188777"
+  },
+  "ops": [
+    {
+      "op": "pp.selectTopBuyers",
+      "expectId": "stb_coalesce",
+      "input": {
+        "rows": [
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": null,
+            "trader_address": "0x1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b",
+            "trader_address": "0x9z9z9z9z9z9z9z9z9z9z9z9z9z9z9z9z9z9z9z9z"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "wallet": "0x1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+          "bnb": 0.05
+        },
+        {
+          "wallet": "0x2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b",
+          "bnb": 0.05
+        }
+      ]
+    },
+    {
+      "op": "pp.selectTopBuyers",
+      "expectId": "stb_buy_only",
+      "input": {
+        "rows": [
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.02,
+            "sender_address": "0x1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
+          },
+          {
+            "trade_type": "sell",
+            "bnb_amount": 5,
+            "sender_address": "0x3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "wallet": "0x1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+          "bnb": 0.02
+        }
+      ]
+    },
+    {
+      "op": "pp.selectTopBuyers",
+      "expectId": "stb_aggregate_desc",
+      "input": {
+        "rows": [
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.06,
+            "sender_address": "0x2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.04,
+            "sender_address": "0x1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "wallet": "0x1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+          "bnb": 0.09
+        },
+        {
+          "wallet": "0x2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b",
+          "bnb": 0.06
+        }
+      ]
+    },
+    {
+      "op": "pp.selectTopBuyers",
+      "expectId": "stb_dust_gate",
+      "input": {
+        "rows": [
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.005,
+            "sender_address": "0x1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.005,
+            "sender_address": "0x1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.005,
+            "sender_address": "0x1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.009,
+            "sender_address": "0x2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "wallet": "0x1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+          "bnb": 0.015
+        }
+      ]
+    },
+    {
+      "op": "pp.selectTopBuyers",
+      "expectId": "stb_top10",
+      "input": {
+        "rows": [
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1010101010101010101010101010101010101010"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1111111111111111111111111111111111111111"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1212121212121212121212121212121212121212"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1313131313131313131313131313131313131313"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1414141414141414141414141414141414141414"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1515151515151515151515151515151515151515"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1616161616161616161616161616161616161616"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1717171717171717171717171717171717171717"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1818181818181818181818181818181818181818"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1919191919191919191919191919191919191919"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "wallet": "0x1010101010101010101010101010101010101010",
+          "bnb": 0.05
+        },
+        {
+          "wallet": "0x1111111111111111111111111111111111111111",
+          "bnb": 0.05
+        },
+        {
+          "wallet": "0x1212121212121212121212121212121212121212",
+          "bnb": 0.05
+        },
+        {
+          "wallet": "0x1313131313131313131313131313131313131313",
+          "bnb": 0.05
+        },
+        {
+          "wallet": "0x1414141414141414141414141414141414141414",
+          "bnb": 0.05
+        },
+        {
+          "wallet": "0x1515151515151515151515151515151515151515",
+          "bnb": 0.05
+        },
+        {
+          "wallet": "0x1616161616161616161616161616161616161616",
+          "bnb": 0.05
+        },
+        {
+          "wallet": "0x1717171717171717171717171717171717171717",
+          "bnb": 0.05
+        },
+        {
+          "wallet": "0x1818181818181818181818181818181818181818",
+          "bnb": 0.05
+        },
+        {
+          "wallet": "0x1919191919191919191919191919191919191919",
+          "bnb": 0.05
+        }
+      ]
+    },
+    {
+      "op": "pp.selectTopBuyers",
+      "expectId": "stb_top3",
+      "input": {
+        "rows": [
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1010101010101010101010101010101010101010"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1111111111111111111111111111111111111111"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1212121212121212121212121212121212121212"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1313131313131313131313131313131313131313"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1414141414141414141414141414141414141414"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1515151515151515151515151515151515151515"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1616161616161616161616161616161616161616"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1717171717171717171717171717171717171717"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1818181818181818181818181818181818181818"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1919191919191919191919191919191919191919"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e"
+          }
+        ],
+        "opts": {
+          "topN": 3
+        }
+      },
+      "expect": [
+        {
+          "wallet": "0x1010101010101010101010101010101010101010",
+          "bnb": 0.05
+        },
+        {
+          "wallet": "0x1111111111111111111111111111111111111111",
+          "bnb": 0.05
+        },
+        {
+          "wallet": "0x1212121212121212121212121212121212121212",
+          "bnb": 0.05
+        }
+      ]
+    },
+    {
+      "op": "pp.selectTopBuyers",
+      "expectId": "stb_opts_invalid",
+      "input": {
+        "rows": [
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1010101010101010101010101010101010101010"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1111111111111111111111111111111111111111"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1212121212121212121212121212121212121212"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1313131313131313131313131313131313131313"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1414141414141414141414141414141414141414"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1515151515151515151515151515151515151515"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1616161616161616161616161616161616161616"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1717171717171717171717171717171717171717"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1818181818181818181818181818181818181818"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1919191919191919191919191919191919191919"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d"
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": 0.05,
+            "sender_address": "0x1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e"
+          }
+        ],
+        "opts": {
+          "topN": 0,
+          "minBuyBnb": -1
+        }
+      },
+      "expect": [
+        {
+          "wallet": "0x1010101010101010101010101010101010101010",
+          "bnb": 0.05
+        },
+        {
+          "wallet": "0x1111111111111111111111111111111111111111",
+          "bnb": 0.05
+        },
+        {
+          "wallet": "0x1212121212121212121212121212121212121212",
+          "bnb": 0.05
+        },
+        {
+          "wallet": "0x1313131313131313131313131313131313131313",
+          "bnb": 0.05
+        },
+        {
+          "wallet": "0x1414141414141414141414141414141414141414",
+          "bnb": 0.05
+        },
+        {
+          "wallet": "0x1515151515151515151515151515151515151515",
+          "bnb": 0.05
+        },
+        {
+          "wallet": "0x1616161616161616161616161616161616161616",
+          "bnb": 0.05
+        },
+        {
+          "wallet": "0x1717171717171717171717171717171717171717",
+          "bnb": 0.05
+        },
+        {
+          "wallet": "0x1818181818181818181818181818181818181818",
+          "bnb": 0.05
+        },
+        {
+          "wallet": "0x1919191919191919191919191919191919191919",
+          "bnb": 0.05
+        }
+      ]
+    },
+    {
+      "op": "pp.selectTopBuyers",
+      "expectId": "stb_empty",
+      "input": {
+        "rows": null
+      },
+      "expect": []
+    },
+    {
+      "op": "pp.selectTopBuyers",
+      "expectId": "stb_falsy_addr",
+      "input": {
+        "rows": [
+          {
+            "trade_type": "buy",
+            "bnb_amount": "0.03",
+            "sender_address": "",
+            "trader_address": null
+          },
+          {
+            "trade_type": "buy",
+            "bnb_amount": null,
+            "sender_address": "0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+          }
+        ]
+      },
+      "expect": []
+    },
+    {
+      "op": "pp.aggregateParticipantProfile",
+      "expectId": "agg_miss_denominator",
+      "input": {
+        "top": [
+          {
+            "wallet": "0x1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+            "bnb": 0.1
+          },
+          {
+            "wallet": "0x2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b",
+            "bnb": 0.09
+          }
+        ],
+        "prof": {
+          "$jsMap": [
+            [
+              "0x1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+              {
+                "address": "0x1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+                "tags": [],
+                "created_at_sec": null,
+                "token_num": 300,
+                "realized_profit": -50,
+                "winrate": 0.2
+              }
+            ]
+          ]
+        },
+        "opts": {
+          "nowSec": 1766000000
+        }
+      },
+      "expect": {
+        "version": "PP1",
+        "selected": 2,
+        "profiled": 1,
+        "medianTokenNum": 300,
+        "medianRealizedProfit": -50,
+        "medianWinrate": 0.2,
+        "smallLoserPct": 100,
+        "youngPct": null,
+        "botTagPct": 0,
+        "wallets": [
+          {
+            "wallet": "0x1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+            "buyBnb": 0.1,
+            "miss": false,
+            "tags": [],
+            "tokenNum": 300,
+            "realizedProfit": -50,
+            "winrate": 0.2,
+            "createdAtSec": null
+          },
+          {
+            "wallet": "0x2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b",
+            "buyBnb": 0.09,
+            "miss": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "pp.aggregateParticipantProfile",
+      "expectId": "agg_lower_median",
+      "input": {
+        "top": [
+          {
+            "wallet": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+            "bnb": 0.1
+          },
+          {
+            "wallet": "0xa2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+            "bnb": 0.1
+          },
+          {
+            "wallet": "0xa3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+            "bnb": 0.1
+          },
+          {
+            "wallet": "0xa4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4",
+            "bnb": 0.1
+          }
+        ],
+        "prof": {
+          "$jsMap": [
+            [
+              "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+              {
+                "address": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+                "tags": [],
+                "created_at_sec": null,
+                "token_num": 10,
+                "realized_profit": null,
+                "winrate": null
+              }
+            ],
+            [
+              "0xa2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+              {
+                "address": "0xa2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+                "tags": [],
+                "created_at_sec": null,
+                "token_num": 20,
+                "realized_profit": null,
+                "winrate": null
+              }
+            ],
+            [
+              "0xa3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+              {
+                "address": "0xa3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+                "tags": [],
+                "created_at_sec": null,
+                "token_num": 30,
+                "realized_profit": null,
+                "winrate": null
+              }
+            ],
+            [
+              "0xa4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4",
+              {
+                "address": "0xa4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4",
+                "tags": [],
+                "created_at_sec": null,
+                "token_num": 40,
+                "realized_profit": null,
+                "winrate": null
+              }
+            ]
+          ]
+        },
+        "opts": {}
+      },
+      "expect": {
+        "version": "PP1",
+        "selected": 4,
+        "profiled": 4,
+        "medianTokenNum": 20,
+        "medianRealizedProfit": null,
+        "medianWinrate": null,
+        "smallLoserPct": null,
+        "youngPct": null,
+        "botTagPct": 0,
+        "wallets": [
+          {
+            "wallet": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+            "buyBnb": 0.1,
+            "miss": false,
+            "tags": [],
+            "tokenNum": 10,
+            "realizedProfit": null,
+            "winrate": null,
+            "createdAtSec": null
+          },
+          {
+            "wallet": "0xa2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+            "buyBnb": 0.1,
+            "miss": false,
+            "tags": [],
+            "tokenNum": 20,
+            "realizedProfit": null,
+            "winrate": null,
+            "createdAtSec": null
+          },
+          {
+            "wallet": "0xa3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+            "buyBnb": 0.1,
+            "miss": false,
+            "tags": [],
+            "tokenNum": 30,
+            "realizedProfit": null,
+            "winrate": null,
+            "createdAtSec": null
+          },
+          {
+            "wallet": "0xa4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4",
+            "buyBnb": 0.1,
+            "miss": false,
+            "tags": [],
+            "tokenNum": 40,
+            "realizedProfit": null,
+            "winrate": null,
+            "createdAtSec": null
+          }
+        ]
+      }
+    },
+    {
+      "op": "pp.aggregateParticipantProfile",
+      "expectId": "agg_small_loser_band",
+      "input": {
+        "top": [
+          {
+            "wallet": "0xb0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0",
+            "bnb": 0.1
+          },
+          {
+            "wallet": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "bnb": 0.1
+          },
+          {
+            "wallet": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+            "bnb": 0.1
+          },
+          {
+            "wallet": "0xb3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3",
+            "bnb": 0.1
+          },
+          {
+            "wallet": "0xb4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+            "bnb": 0.1
+          }
+        ],
+        "prof": {
+          "$jsMap": [
+            [
+              "0xb0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0",
+              {
+                "address": "0xb0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0",
+                "tags": [],
+                "created_at_sec": null,
+                "token_num": null,
+                "realized_profit": 0,
+                "winrate": null
+              }
+            ],
+            [
+              "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+              {
+                "address": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+                "tags": [],
+                "created_at_sec": null,
+                "token_num": null,
+                "realized_profit": -2000,
+                "winrate": null
+              }
+            ],
+            [
+              "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+              {
+                "address": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+                "tags": [],
+                "created_at_sec": null,
+                "token_num": null,
+                "realized_profit": -2001,
+                "winrate": null
+              }
+            ],
+            [
+              "0xb3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3",
+              {
+                "address": "0xb3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3",
+                "tags": [],
+                "created_at_sec": null,
+                "token_num": null,
+                "realized_profit": -100,
+                "winrate": null
+              }
+            ],
+            [
+              "0xb4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+              {
+                "address": "0xb4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+                "tags": [],
+                "created_at_sec": null,
+                "token_num": null,
+                "realized_profit": 500,
+                "winrate": null
+              }
+            ]
+          ]
+        },
+        "opts": {}
+      },
+      "expect": {
+        "version": "PP1",
+        "selected": 5,
+        "profiled": 5,
+        "medianTokenNum": null,
+        "medianRealizedProfit": -100,
+        "medianWinrate": null,
+        "smallLoserPct": 40,
+        "youngPct": null,
+        "botTagPct": 0,
+        "wallets": [
+          {
+            "wallet": "0xb0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0",
+            "buyBnb": 0.1,
+            "miss": false,
+            "tags": [],
+            "tokenNum": null,
+            "realizedProfit": 0,
+            "winrate": null,
+            "createdAtSec": null
+          },
+          {
+            "wallet": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+            "buyBnb": 0.1,
+            "miss": false,
+            "tags": [],
+            "tokenNum": null,
+            "realizedProfit": -2000,
+            "winrate": null,
+            "createdAtSec": null
+          },
+          {
+            "wallet": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+            "buyBnb": 0.1,
+            "miss": false,
+            "tags": [],
+            "tokenNum": null,
+            "realizedProfit": -2001,
+            "winrate": null,
+            "createdAtSec": null
+          },
+          {
+            "wallet": "0xb3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3",
+            "buyBnb": 0.1,
+            "miss": false,
+            "tags": [],
+            "tokenNum": null,
+            "realizedProfit": -100,
+            "winrate": null,
+            "createdAtSec": null
+          },
+          {
+            "wallet": "0xb4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+            "buyBnb": 0.1,
+            "miss": false,
+            "tags": [],
+            "tokenNum": null,
+            "realizedProfit": 500,
+            "winrate": null,
+            "createdAtSec": null
+          }
+        ]
+      }
+    },
+    {
+      "op": "pp.aggregateParticipantProfile",
+      "expectId": "agg_young",
+      "input": {
+        "top": [
+          {
+            "wallet": "0xc1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+            "bnb": 0.1
+          },
+          {
+            "wallet": "0xc2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+            "bnb": 0.1
+          },
+          {
+            "wallet": "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+            "bnb": 0.1
+          }
+        ],
+        "prof": {
+          "$jsMap": [
+            [
+              "0xc1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+              {
+                "address": "0xc1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+                "tags": [],
+                "created_at_sec": 1765136000,
+                "token_num": null,
+                "realized_profit": null,
+                "winrate": null
+              }
+            ],
+            [
+              "0xc2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+              {
+                "address": "0xc2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+                "tags": [],
+                "created_at_sec": 1762544000,
+                "token_num": null,
+                "realized_profit": null,
+                "winrate": null
+              }
+            ],
+            [
+              "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+              {
+                "address": "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+                "tags": [],
+                "created_at_sec": null,
+                "token_num": null,
+                "realized_profit": null,
+                "winrate": null
+              }
+            ]
+          ]
+        },
+        "opts": {
+          "nowSec": 1766000000
+        }
+      },
+      "expect": {
+        "version": "PP1",
+        "selected": 3,
+        "profiled": 3,
+        "medianTokenNum": null,
+        "medianRealizedProfit": null,
+        "medianWinrate": null,
+        "smallLoserPct": null,
+        "youngPct": 50,
+        "botTagPct": 0,
+        "wallets": [
+          {
+            "wallet": "0xc1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+            "buyBnb": 0.1,
+            "miss": false,
+            "tags": [],
+            "tokenNum": null,
+            "realizedProfit": null,
+            "winrate": null,
+            "createdAtSec": 1765136000
+          },
+          {
+            "wallet": "0xc2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+            "buyBnb": 0.1,
+            "miss": false,
+            "tags": [],
+            "tokenNum": null,
+            "realizedProfit": null,
+            "winrate": null,
+            "createdAtSec": 1762544000
+          },
+          {
+            "wallet": "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+            "buyBnb": 0.1,
+            "miss": false,
+            "tags": [],
+            "tokenNum": null,
+            "realizedProfit": null,
+            "winrate": null,
+            "createdAtSec": null
+          }
+        ]
+      }
+    },
+    {
+      "op": "pp.aggregateParticipantProfile",
+      "expectId": "agg_bot_median_bigprofit",
+      "input": {
+        "top": [
+          {
+            "wallet": "0xd1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
+            "bnb": 0.1
+          },
+          {
+            "wallet": "0xd2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2",
+            "bnb": 0.1
+          },
+          {
+            "wallet": "0xd3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3",
+            "bnb": 0.1
+          }
+        ],
+        "prof": {
+          "$jsMap": [
+            [
+              "0xd1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
+              {
+                "address": "0xd1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
+                "tags": [
+                  "gmgn",
+                  "x"
+                ],
+                "created_at_sec": 1765568000,
+                "token_num": 10,
+                "realized_profit": -880000000,
+                "winrate": 0.31
+              }
+            ],
+            [
+              "0xd2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2",
+              {
+                "address": "0xd2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2",
+                "tags": [
+                  "arbitrager"
+                ],
+                "created_at_sec": 1757360000,
+                "token_num": "20",
+                "realized_profit": 500,
+                "winrate": "0.5"
+              }
+            ],
+            [
+              "0xd3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3",
+              {
+                "address": "0xd3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3",
+                "tags": [
+                  "other"
+                ],
+                "created_at_sec": null,
+                "token_num": null,
+                "realized_profit": -100,
+                "winrate": null
+              }
+            ]
+          ]
+        },
+        "opts": {
+          "nowSec": 1766000000
+        }
+      },
+      "expect": {
+        "version": "PP1",
+        "selected": 3,
+        "profiled": 3,
+        "medianTokenNum": 10,
+        "medianRealizedProfit": -100,
+        "medianWinrate": 0.31,
+        "smallLoserPct": 33.3,
+        "youngPct": 50,
+        "botTagPct": 66.7,
+        "wallets": [
+          {
+            "wallet": "0xd1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
+            "buyBnb": 0.1,
+            "miss": false,
+            "tags": [
+              "gmgn",
+              "x"
+            ],
+            "tokenNum": 10,
+            "realizedProfit": -880000000,
+            "winrate": 0.31,
+            "createdAtSec": 1765568000
+          },
+          {
+            "wallet": "0xd2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2",
+            "buyBnb": 0.1,
+            "miss": false,
+            "tags": [
+              "arbitrager"
+            ],
+            "tokenNum": 20,
+            "realizedProfit": 500,
+            "winrate": 0.5,
+            "createdAtSec": 1757360000
+          },
+          {
+            "wallet": "0xd3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3",
+            "buyBnb": 0.1,
+            "miss": false,
+            "tags": [
+              "other"
+            ],
+            "tokenNum": null,
+            "realizedProfit": -100,
+            "winrate": null,
+            "createdAtSec": null
+          }
+        ]
+      }
+    },
+    {
+      "op": "pp.aggregateParticipantProfile",
+      "expectId": "agg_no_nowsec",
+      "input": {
+        "top": [
+          {
+            "wallet": "0xd1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
+            "bnb": 0.1
+          },
+          {
+            "wallet": "0xd2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2",
+            "bnb": 0.1
+          },
+          {
+            "wallet": "0xd3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3",
+            "bnb": 0.1
+          }
+        ],
+        "prof": {
+          "$jsMap": [
+            [
+              "0xd1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
+              {
+                "address": "0xd1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
+                "tags": [
+                  "gmgn",
+                  "x"
+                ],
+                "created_at_sec": 1765568000,
+                "token_num": 10,
+                "realized_profit": -880000000,
+                "winrate": 0.31
+              }
+            ],
+            [
+              "0xd2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2",
+              {
+                "address": "0xd2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2",
+                "tags": [
+                  "arbitrager"
+                ],
+                "created_at_sec": 1757360000,
+                "token_num": "20",
+                "realized_profit": 500,
+                "winrate": "0.5"
+              }
+            ],
+            [
+              "0xd3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3",
+              {
+                "address": "0xd3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3",
+                "tags": [
+                  "other"
+                ],
+                "created_at_sec": null,
+                "token_num": null,
+                "realized_profit": -100,
+                "winrate": null
+              }
+            ]
+          ]
+        },
+        "opts": {}
+      },
+      "expect": {
+        "version": "PP1",
+        "selected": 3,
+        "profiled": 3,
+        "medianTokenNum": 10,
+        "medianRealizedProfit": -100,
+        "medianWinrate": 0.31,
+        "smallLoserPct": 33.3,
+        "youngPct": null,
+        "botTagPct": 66.7,
+        "wallets": [
+          {
+            "wallet": "0xd1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
+            "buyBnb": 0.1,
+            "miss": false,
+            "tags": [
+              "gmgn",
+              "x"
+            ],
+            "tokenNum": 10,
+            "realizedProfit": -880000000,
+            "winrate": 0.31,
+            "createdAtSec": 1765568000
+          },
+          {
+            "wallet": "0xd2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2",
+            "buyBnb": 0.1,
+            "miss": false,
+            "tags": [
+              "arbitrager"
+            ],
+            "tokenNum": 20,
+            "realizedProfit": 500,
+            "winrate": 0.5,
+            "createdAtSec": 1757360000
+          },
+          {
+            "wallet": "0xd3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3",
+            "buyBnb": 0.1,
+            "miss": false,
+            "tags": [
+              "other"
+            ],
+            "tokenNum": null,
+            "realizedProfit": -100,
+            "winrate": null,
+            "createdAtSec": null
+          }
+        ]
+      }
+    },
+    {
+      "op": "pp.aggregateParticipantProfile",
+      "expectId": "agg_empty",
+      "input": {
+        "top": [],
+        "prof": {
+          "$jsMap": []
+        },
+        "opts": {
+          "nowSec": 1766000000
+        }
+      },
+      "expect": {
+        "version": "PP1",
+        "selected": 0,
+        "profiled": 0,
+        "medianTokenNum": null,
+        "medianRealizedProfit": null,
+        "medianWinrate": null,
+        "smallLoserPct": null,
+        "youngPct": null,
+        "botTagPct": null,
+        "wallets": []
+      }
+    },
+    {
+      "op": "pp.aggregateParticipantProfile",
+      "expectId": "agg_all_miss",
+      "input": {
+        "top": [
+          {
+            "wallet": "0x1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+            "bnb": 0.1
+          }
+        ],
+        "prof": {
+          "$jsMap": []
+        },
+        "opts": {
+          "nowSec": 1766000000
+        }
+      },
+      "expect": {
+        "version": "PP1",
+        "selected": 1,
+        "profiled": 0,
+        "medianTokenNum": null,
+        "medianRealizedProfit": null,
+        "medianWinrate": null,
+        "smallLoserPct": null,
+        "youngPct": null,
+        "botTagPct": null,
+        "wallets": [
+          {
+            "wallet": "0x1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+            "buyBnb": 0.1,
+            "miss": true
+          }
+        ]
+      }
+    }
+  ]
+}
