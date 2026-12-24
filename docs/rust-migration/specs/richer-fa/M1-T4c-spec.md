@@ -5,7 +5,7 @@
 - 注册表快照：PT333 / SPT8 / FP183 / CF1 / AF3 / BPF3
 - 目标 crate：`richer-fa`（**只依赖 `richer-core`**；依赖归属见 `docs/rust-migration/design/crate-dependency-adjudication.md`）
 - 上游计划：`docs/rust-migration/specs/richer-fa/factor-aggregator-plan.md` §4.F2 / §5.2(M1-T4c) / §6(M1-T4c) / §7 / §8；前序 spec：`M1-T4a-spec.md`、`M1-T4b-spec.md`；core 依赖 spec：`specs/richer-core/fa-pure-monitors.md` §4（swings）、`specs/richer-core/js-numeric.md`、`specs/richer-core/launch-price.md`
-- 修订轮次：**r2（2026-12-24）** — 依据 `docs/rust-migration/gates/qa-m1-spec-review-T4b.md` B2（跨切片写点归属）同步：`_relPriceTrend` push/prune、动量纯函数、块收盘/涨跌链与 T4b block gap 归 T4b（T4c 只读 `_relPriceTrend`/`_relPriceTrendLastPruned`，只写 34.2e 回调族）；80 键清单 sha256 不变。
+- 修订轮次：**r2（2026-12-24）** — 依据 `docs/rust-migration/gates/qa-m1-spec-review-T4b.md` B2（跨切片写点归属）同步：`_relPriceTrend` push/prune、动量纯函数、块收盘/涨跌链与 T4b block gap 归 T4b（T4c 只读 `_relPriceTrend`/`_relPriceTrendLastPruned`，只写 34.2e 回调族，`_relHighestPriceBnb/_relHighestAt`/`_postPeakReset` 信号仍归 T4c）；并依据 `docs/rust-migration/gates/qa-m1-spec-review-T4c.md`（NEEDS-FIX B1–B7 + §2.2 非阻断勘误）修订 `_holderDistinctBlocks`、trendCV 数值、floorLaunchPriceBnb 脚注、§6.12 子集/neededKeys 语义、§9.3 测试锚映射与 §9.1 Map 编码规则；80 键清单 sha256 不变（`62cec88441a81b71ebb77f8a1c331fa24687430a6f568c4907d21b866231fa86`）。
 - 本地键数核对（2026-12-24，零 DB）：
   - plan §5.2 `M1-T4c` 列表 **80 键、去重后仍 80**，`sha256(sorted(keys).join("\n")) = 62cec88441a81b71ebb77f8a1c331fa24687430a6f568c4907d21b866231fa86`（与 plan §5.1 一致）；
   - `new FourMemeFactorAggregator({}).getFactorKeys()` 实测 490 键（全量 sha `07d95b246e88e620210e0d12bdc840b2fe46a09a1c65d6de6f07a1ddb2735039`），T4c 80 键 `missing = []`；
@@ -131,8 +131,10 @@
 | T4e | `_blockBuyAgg` 钱包段写点（L4146–4156，`{t,b,bnbB,wallets}`）、`_pruneBundleEvents` 对 `_blockBuyAgg` 的裁剪（L6313–6318） | `legGap*` 5 键原料；T4c 只读；独立对拍用 `patchTokenState` 种 `_blockBuyAgg`（§9.6 Q2） |
 | T4f | `_positions` / `_lastPositionKey`、`setBuyState`/`clearBuyState`、`_MEGA_CAP_MCAP_BNB`/`tokenAgeAtMcap40Sec` 写点（L2748–2761 在价格段循环内，归属 T4f 键） | `fallLeg*AfterEntry` 4 键（及 flex 2 键）只读最新仓的 `buySignalAt`/`buyTime`/`buyPriceBnb`；独立对拍用 `patchTokenState` 种最小仓（同 T4b §8.1） |
 | T4g | `_postPeakBuyBnb/_postPeakBuyCnt/_postPeakSmallBuyBnb08/_postPeakSmallBuyCnt10` 累计写点（L3092–3098）、`postPeakLiqPct` 等 | T4c 在 `_relHighestPriceBnb` 新峰处清零四计数器并产出 `_postPeakReset` 布尔信号供同 tick 后续 T4g 累计逻辑排除峰 tick（§5.3） |
-| T4i | `_buildSubsetFactorMap`、`buildTriggerFactorMap(neededKeys≠null)`、`neededKeys` 慢路径键集/占位、热路径性能锁 | T4c helper 必须接受可选 `neededKeys` 集合，使 `_trendCognitionFactors` 的 `_need` 门控与 JS 逐字一致；本片验收只要求完整路径 + 对拍 helper 可共享（§6.12） |
+| T4i | `_buildSubsetFactorMap`、`buildTriggerFactorMap(neededKeys≠null)`、`neededKeys` 慢路径键集/占位、热路径性能锁 | T4c helper 必须接受可选 `neededKeys` 集合，使 `_trendCognitionFactors` 等 helper 的 `_need` 门控与 JS 逐字一致。**验收分工（QA N9）**：T4c 验收 = 完整路径 + helper 的 `neededKeys` 逐位对拍（直接调用）；`_buildFactorMap` 慢路径/`_buildSubsetFactorMap` 子集路径接线与 `_test_backtest_trigger_factor_subset` B4 全量回归归 T4i（除非 Lead 把 T4i 并入本片）。 |
 | 停用服务 | 叙事/GMGN 服务/OPB 分类器轨迹 | 本片无投影键；`_relHighestPriceUsd`（L2971–2973，`_maintainCls` 路径）不属 T4c 键，T4a/T4g 负责（T4c 写点顺序须留出该分支位置） |
+
+> **排期前置（QA N10）**：`_relPriceTrend/_relPriceTrendLastPruned` 的 push/prune 与块链归 T4b，`get_factor_keys` 的 T4a+T4b+T4c=200 键也含 T4b 82 键。T4b Rust 落地前，T4c 独立验收用 `patchTokenState` 种 `_relPriceTrend`/`_blockBuyAgg`/`_positions` 做完整路径与 helper 对拍（§9.1/§9.2）；真实 tick 端到端 replay（`_test_uptrend_cognition_factors`/`_test_flex_fall_leg` 的 tick 构造路径）与 200 键 `get_factor_keys` 断言是 **T4b 落地后的集成门禁**（T4c+T4a 仅 118 键）。
 
 ### 1.4 plan 与 JS 实际核对偏差 / 澄清（已报告，指引实现）
 
@@ -141,7 +143,7 @@
 3. **`_test_holder_series_rebuild.cjs` 不是 FA 测试**：它验证 `src/web/services/holder-series.js` + `/api/tokens/holder-series` + 前端图表（web 重建口径），plan §6 将其列在 T4c 测试清单属误标；T4c 只把其 A 节 FA 重放语义作为 `holderCount` 口径参考，不纳入 `richer-fa` 验收。`_test_price_series_rebuild.cjs` 同理（web 价格图，非 T4c）。
 4. **Trend/HolderTrendDetector `direction.passed` 缺陷（JS 事实）**：两类的 `_confirmDirection` 返回 `{trendPriceUp,trendMedianUp,relativeSlope}` / `{holderCountUp,holderMedianUp,relativeSlope}`，**没有 `passed` 属性**；`_fourStepMethod` 的 `if (direction.passed < 2)` 比较 `undefined < 2 === false`，故**第二步永不拦截**；通过时 `detect()` 返回 `direction: undefined`（对象上存在该键、值为 `undefined`）。FA 只调 `_calculateCV/_confirmDirection/_calculateTrendStrength`，不受此分支影响；T4c 必须逐位复刻类行为（§3、§9.6 Q4）。
 5. **`minSlopeThreshold` 为死参数**：两类构造器读取并默认（TrendDetector `?? 0.02`、注释却写 0.001；HolderTrendDetector `?? 0.01`），但类内无任何读取点，`updateConfig` 也不更新它。
-6. **`_median`/`_olsSlope` 为 FA 死方法**：`FourMemeFactorAggregator.prototype._median`（L8757）/`_olsSlope`（L8764）在仓库内**零调用方**（Detector 各自有私有 `_median`）；T4c 可选移植为私有 helper 但不进任何键计算。
+6. **`_median`/`_olsSlope` 为 FA 死方法**：`FourMemeFactorAggregator.prototype._median`（L8757）/`_olsSlope`（L8764）在当前 FA/现役 `src/` **零调用方**（Detector 各自有私有 `_median`；历史临时脚本副本 `scripts/_tmp_baseline_fa.{js,cjs}` 内有同名实现/调用，非当前 FA）；T4c 可选移植为私有 helper 但不进任何键计算。
 7. **`holderTrend` 渐进键缺席**：plan §4.F2 称「同门槛（`growthRatio` 族 ≥2 点、`slope/direction` 族 ≥4 点），缺键不发射」；实测空态 23 个渐进键缺席；`holderTrendDataPoints`/`holderTrendDataPointsExSniper`/`trendDataPoints` 恒存在（0）；`holderTrendRecent4RiseCount` 在 2–4 块时**显式 `null`**、0–1 块时缺席；`holderTrendSlopeExSniper` 仅 `exSniperCounts.length>=4` 时出现。§6 已逐键写死。
 8. **`holderTrend` 事件缓冲裁剪 quirk（高危）**：`_recordHolderEvent` L5992–6000 `cutAt` 初始化为 `events.length`；当 `events.length>64` 且不同 block 数 ≤10（`HOLDER_SERIES_MAX_POINTS+2=10`）时循环不设 `cutAt`，随后 `events.splice(0, events.length)` **整环清空**（同一 block 连续 65 笔实测 `len=0`；5 块 65 笔亦 `len=0`）。严格复刻默认，标 §9.6 Q1 交 Lead/用户裁定。
 9. **`holderHistory` 直接路径乱序插入用当前 `holderCount`**：`_recordHolderHistoryDirect` 乱序迟到块按块号插入/覆盖时写入的是「此刻」`state.holderCount`（非历史块末值），且非 defer 正常链序下不可达（见注释）；严格复刻并记录。
@@ -261,7 +263,7 @@ return (n*sumXY - sumX*sumY) / denominator
 ```
 （x 轴=下标 0..n-1 等距。浮点累加顺序即求和顺序；Rust 按同一循环序。）
 
-**`_median(arr)`**：复制后 `sort((a,b)=>a-b)` 数值升序；`mid = Math.floor(len/2)`；奇数 `sorted[mid]`；偶数 `(sorted[mid-1]+sorted[mid])/2`。（空数组未定义，调用方保证 len≥2。）
+**`_median(arr)`**：复制后 `sort((a,b)=>a-b)` 数值升序；`mid = Math.floor(len/2)`；奇数 `sorted[mid]`；偶数 `(sorted[mid-1]+sorted[mid])/2`。（空数组：`sorted[-1]`/`sorted[0]` 为 undefined → 返回 `NaN`（不抛异常）；调用方保证 len≥2；fixture 不喂空数组。）
 
 **`_confirmDirection(arr)`**（Trend 返回 `trendPriceUp/trendMedianUp/relativeSlope`；Holder 返回 `holderCountUp/holderMedianUp/relativeSlope`，数值逻辑同构）：
 ```
@@ -382,7 +384,7 @@ return {decreaseCount, decreaseRatio, consecutiveDecreases:maxConsecutive, recen
   4. 记录：core 已锁定 `f64_100_106_100_7_thr5`（`-4.999999999999989 > -5` 不确认）、同阈值峰优先、重复 `(dt,price)` ext_index 取后、扩展字段丢弃等；FA 适配器单测/对拍引用 `fa-pure-monitors.json` 的 `swings_fa_adapter_*` 用例 + `_test_uptrend_cognition_factors` E7c 随机对拍。
 - `_trendSwingsOf(arr) = _detectSwingsOnArr(arr, TREND_SWING_PCT=5)`（L706–708）。
 - `_flexFallLegFactors` 用同一适配器但阈值 `swingPct = (typeof fp.flexFallSwingPct === 'number' && Number.isFinite(fp.flexFallSwingPct) && fp.flexFallSwingPct > 0) ? fp.flexFallSwingPct : 8`（L7556–7557；非 number/NaN/Inf/≤0/缺 → 8）。
-- 性能：FA 热路径用 typed `Vec<RelPricePoint>` 直接构造 `(ts,price)` 切片调用 `detect_swings_core`，不构建 JSON `Value`；`detect_swings_fa_value` 仅 fixture/JS 值层入口使用。两次调用（`_trendCognitionFactors` 与 `_flexFallLegFactors`）各自独立计算同一 `arr`（JS 亦如此；不要把其中一个的结果缓存复用给另一个，除非完全等价且阈值相同——阈值可不同（5 vs flexFallSwingPct），禁止共享）。
+- 性能：FA 热路径用 typed `Vec<RelPricePoint>` 直接构造 `(ts,price)` 切片调用 `detect_swings_core`，不构建 JSON `Value`；`detect_swings_fa_value` 仅 fixture/JS 值层入口使用。两次调用各自独立（`_trendCognitionFactors` 用原始 `arr`；`_flexFallLegFactors` 用同块归并后的 `blkArr`——`p.blk != null && last.blk === p.blk` 替换末点、连续 `blk=null` 不合并，见 §7.4；不是同一 `arr`）。不要把其中一个的结果缓存复用给另一个（阈值可不同：5 vs flexFallSwingPct；禁止共享）。
 
 ---
 
@@ -410,7 +412,7 @@ return {decreaseCount, decreaseRatio, consecutiveDecreases:maxConsecutive, recen
 | `_bar5mCloses` | `[]` | T4c 写 | 环形上限 `fp.bar5mRsiMaxBars`（默认 30） |
 | `_holderSeries` | `[]` | T4c 写（直接 push / defer rebuild） | `Vec<{block:i64,count:i64}>`；≤8 |
 | `_holderExSniperStartBlock` | `null` | T4c 写（write-once，两条路径） | 第 5 个不同 block（`SKIP_SLOTS+1`） |
-| `_holderDistinctBlocks` | `0` | T4c 写（仅直接路径） | 仅边界定型前计数 |
+| `_holderDistinctBlocks` | `0` | T4c 写（仅直接路径） | **每次新块（含边界定型后）均自增**；`===5` 时 write-once 写 `_holderExSniperStartBlock`，之后计数继续增加但不再使用；实测 9 不同块 → `_holderDistinctBlocks=9`、`startBlock=104`、`series=8`（QA B1） |
 | `_holderEvents` | `[]` | T4c 写（defer）/读（rebuild） | `Vec<{block,wallet:Option<String>,buy:bool,amt:f64}>` |
 | `_holderSeriesDirty` | `false` | T4c 写 | 只 defer 写点置 true；build 消费后 false |
 | `_holderHistorySnapshots` | `[]` | T4c 写（直接）/读（factors） | `Vec<{block,count,ts:Option<i64>}>` |
@@ -544,14 +546,14 @@ if blockNumber !== null:
 | 7 | `minVsFirstPricePct` | number %\|null | `(_minRelPriceBnb>0 && firstPriceBnb>0) ? round2(100*(_minRelPriceBnb/firstPriceBnb - 1)) : null` | `_minRelPriceBnb`、`firstPriceBnb`(T4a) | 首价缺失/无 reliable → null；现价不参与 | 首 tick 1e-6 → 新低 8e-7 → -20；首笔即最低 → 0 | `_test_current_vs_launch_factor` 兜底、`_test_mm_launch_break_big_age_arm` 帧 |
 | 8 | `mcapFromPeakPct` | number %\|null | `(totalSupply>0 && currentPriceBnb>0 && highestPriceBnb>0) ? round2(100*(1 - currentPriceBnb/highestPriceBnb)) : null` | `currentPriceBnb/highestPriceBnb`(任意接受价轨 T4a)、`totalSupply` | 0=在峰顶；正=回撤深；无峰/无 supply/现价≤0 → null（与 marketCap 缺 supply=0 口径刻意不同） | 峰 2e-6 → 现 1.6e-6 → 20；现=峰 → 0 | `_test_signal_source_factors`、`_test_epr_absorption`（门层帧） |
 
-> 补充：`_floorLaunchPriceBnb` 返回 `min(常量, minArg)`（若平台常量 null → 以 minArg 为? 见 core `launch-price.md` §3：常量 null 时 `floorLaunchPriceBnb` 返回 minArg? JS 实际 `floorLaunchPriceBnb` 在无常量平台返回 `null`? 以 T4a 已实现及 core spec 为准：本节公式只用其返回值 `launch`；`?? _relFirstPriceBnb` 仅在 launch 为 null/undefined 时回落）。`launchPriceBnb`（真实 P0）经 `_perTokenLaunch` 优先于常量（T4a §3.5.3）。
+> 补充（QA B3 写死）：`_floorLaunchPriceBnb(launchConstBnb, minRelPriceBnb)` 当 `launchConstBnb === null || !(launchConstBnb > 0)` **直接返回 `null`**（不以 minArg 为地板）；否则返回 `(minRelPriceBnb != null && minRelPriceBnb > 0 && minRelPriceBnb < launchConstBnb) ? minRelPriceBnb : launchConstBnb`（实测 `floorLaunchPriceBnb(null, 1e-8) === null`；`floorLaunchPriceBnb(FL, 1.15e-8) === FL`）。因此 **#1/#4/#13/#14/#17 的 `?? _relFirstPriceBnb` 仅在 floor 为 null/undefined 时回落**（gang/未知平台 `_resolveLaunchPriceBnb` 返回 null 的旧口径生效）；**#3/#6 无 `??` 回落**，floor 为 null 时 `floor > 0` 为 false → 输出 null（不会以首买/首可靠价冒充地板）。`launchPriceBnb`（真实 P0）经 `_perTokenLaunch` 优先于平台常量（T4a §3.5.3）。
 
 ### 6.2 回调累计（#9–#10，2 键；JS L2894–2902 写，L7685/7726/7951 读）
 
 | # | 键 | 类型/单位 | 公式 | 依赖 / 写点 | 边界 | 最小例 | 测试锚 |
 |---:|---|---|---|---|---|---|---|
-| 9 | `launchMaxPullbackPct` | number % | `state._trendMaxPullbackPct`（直接读，不再舍入；写点已是 `Math.round(dd*100)/100`） | T4c 写点 L2898；`_trendRunMaxPrice/_trendPullbackN` | 无回调 → 0（有证据零值）；在 `_trendCognitionFactors` 早退分支（arr<2/lastDir null、dir0 下跌）也输出；**不受 `_need` 门控** | 100→120→108（-10%≥5）→ `launchPullbackN=1`、`launchMaxPullbackPct=10`（测试 A4） | `_test_uptrend_cognition_factors` A2/A4/A5/C1 |
-| 10 | `launchPullbackN` | integer | `state._trendPullbackN` | 同上 | 无回调 → 0；每次自 `_trendRunMaxPrice` 回撤 `dd >= 5` 计 1 并重置峰为当前价；之后创新高 `priceBnb > runMax` 更新峰 | C1 三跌腿序列：pullN=4、pullMax=13.64 | 同上 C1 |
+| 9 | `launchMaxPullbackPct` | number % | `state._trendMaxPullbackPct`（直接读，不再舍入；写点已是 `Math.round(dd*100)/100`） | T4c 写点 L2898；`_trendRunMaxPrice/_trendPullbackN` | 无回调 → 0（有证据零值）；在 `_trendCognitionFactors` 早退分支（arr<2/lastDir null、dir0 下跌）也输出；**组内非 `_need` 门控**（任一 `_TREND_COG_FACTOR_KEYS` 被需要时照算 state 值）；**若 neededKeys 不含任何 trendCog 键则走默认对象输出 `null`**（§6.12） | 100→120→108（-10%≥5）→ `launchPullbackN=1`、`launchMaxPullbackPct=10`（测试 A4） | `_test_uptrend_cognition_factors` A2/A4/A5/C1 |
+| 10 | `launchPullbackN` | integer | `state._trendPullbackN` | 同上 | 无回调 → 0；每次自 `_trendRunMaxPrice` 回撤 `dd >= 5` 计 1 并重置峰为当前价；之后创新高 `priceBnb > runMax` 更新峰；**组未触发时默认输出 `null`**（同 #9） | C1 三跌腿序列：pullN=4、pullMax=13.64 | 同上 C1 |
 
 写点细节：`_trendRunMaxPrice` 仅在 `priceReliable` 更新；`dd >= 5` **含等**；`dd > _trendMaxPullbackPct` 才覆盖（初始 0；dd 恒 ≥5 或 0）；`Math.round(dd*100)/100`；`_trendRunMaxPrice` 初始 0（首笔可靠价因 `priceBnb > 0` 走第二支设峰）。
 
@@ -590,7 +592,7 @@ if blockNumber !== null:
 | 28 | `trendStrengthScore` | number | `_trendDetector._calculateTrendStrength(prices).score`（§3.2） | len≥4 | len<4 缺键 | [1..6] → 80 | `_test_holder_trend_slot_series` B3 族 |
 | 29 | `trendTotalReturn` | number % | `first>0 ? ((last-first)/first)*100 : 0`（raw，不舍入） | len≥2 | len<2 缺键；首≤0 → 0 | 1e-6→1.5e-6 6 点 → 50.000000000000014 | 同上 |
 
-> JS 实测（6 点 10s 桶，价 1e-6*(1,1.1,…,1.5)）：`trendDataPoints=6, trendTotalReturn=50.000000000000014, trendRiseRatio=1, trendCV=0.13662601021279464, trendRecentDownCount=0, trendRecentDownRatio=0, trendConsecutiveDowns=0, trendDrawdownFromWindowHigh=0, trendPriceUp=1, trendMedianUp=1, trendSlope=0.08000000000000007, trendStrengthScore=80`；9 点（价 1e-6*(1,1.1,…,1.8)）：`trendDataPoints=8`（首点 1.0 被 8 点上限滑出）、`trendTotalReturn=63.636363636363626`（1.8/1.1−1）、`trendCV=0.15801985155020135, trendSlope=0.0689655172413792, trendStrengthScore=80`。
+> JS 实测（6 点 10s 桶，价 1e-6*(1,1.1,…,1.5)）：`trendDataPoints=6, trendTotalReturn=50.000000000000014, trendRiseRatio=1, trendCV=0.13662601021279464, trendRecentDownCount=0, trendRecentDownRatio=0, trendConsecutiveDowns=0, trendDrawdownFromWindowHigh=0, trendPriceUp=1, trendMedianUp=1, trendSlope=0.08000000000000007, trendStrengthScore=80`；9 点（价 1e-6*(1,1.1,…,1.8)）：`trendDataPoints=8`（首点 1.0 被 8 点上限滑出）、`trendTotalReturn=63.636363636363626`（1.8/1.1−1）、`trendCV=0.15801985155020132, trendSlope=0.0689655172413792, trendStrengthScore=80`（QA B2 实测修正；fixture 仍以 JS 录制值为准）。
 > 注意 6 个 1 秒间隔 tick 全部落在同一 10s 桶 → `trendDataPoints=1`，trend 族全部缺键（只有 `trendDataPoints=1`）。fixture 必含此例。
 
 ### 6.5 holderTrend 族（#30–#43，14 键；`_holderSeries` 8 块桶派生，JS L11699–11764）
@@ -742,15 +744,19 @@ if blkArr.length >= 2:
 - 空态 80 键形状（实测）：**23 键缺席**（`trendCV, trendConsecutiveDowns, trendDrawdownFromWindowHigh, trendMedianUp, trendPriceUp, trendRecentDownCount, trendRecentDownRatio, trendRiseRatio, trendSlope, trendStrengthScore, trendTotalReturn` + `holderTrendCV, holderTrendConsecutiveDecreases, holderTrendGrowthRatio, holderTrendHolderCountUp, holderTrendMedianUp, holderTrendRecent4RiseCount, holderTrendRecentDecreaseCount, holderTrendRecentDecreaseRatio, holderTrendRiseRatio, holderTrendSlope, holderTrendSlopeExSniper, holderTrendStrengthScore`）= `getFactorKeys` 显式补入的 23 键；
 - 其余 57 键在场：**10 个 `0`**：`launchMaxPullbackPct, launchPullbackN, relTrades180s, relTrades60s, trendDataPoints, holderTrendDataPoints, holderTrendDataPointsExSniper, legPostGapBuyBnb, legPreGapBuyBnb, tradedBlkCount`；**47 个 `null`**（实测精确清单）：`athVsFloorPct, athVsLaunchPct, currentVsFloorPct, currentVsLaunchPct, launchConstVsPct, launchMinVsFloorPct, minVsFirstPricePct, mcapFromPeakPct, minMcap180s, minMcap300s, minCurVs180sPct, minCurVs300sPct, priceVsMean180Pct, holderFastDrawdownAbs, holderFastDrawdownDropBlocks, holderFastDrawdownHit, holderFastDrawdownReboundJump, holderFastDrawdownRecoveryBlocks, holderFastDrawdownRecoveryMs, holderRecent4BlockNetChange, rsi14Sec, rsi9Bar5mRt, riseConcentrationEndPct, riseConcentrationPct, riseLegAmplPct, riseLegSec, riseLegStartVsFirstPct, riseLegTailJumpSharePct, surgeStartSec, swingDirSwitchN, tradedBlkConcPct, fallLegDepthPct, fallLegDepthPctAfterEntry, fallLegDepthPctFlex, fallLegDepthPctFlexAfterEntry, fallLegMaxDrop3sPct, fallLegSec, fallLegSecAfterEntry, fallLegSecFlex, fallLegSecFlexAfterEntry, legGapRatioPct, legMaxGapSec, legPrePostBuyRatioPct, tradedBlkChg10Pct, tradedBlkChg20Pct, tradedBlkChg5Pct, minMaxBlockSpan`。
 - 渐进激活门槛：trend 族 len≥2 发 7 键、len≥4 再发 4 键；holderTrend 族 len≥2 发 growth/rise/CV/recentDecrease*/consecutiveDecreases + recent4（<5 显式 null）、len≥4 发 direction/slope/strength、exSniper≥4 才发 SlopeExSniper；`holderTrendDataPointsExSniper` 恒发；`holderTrendDataPoints` 恒发；`trendDataPoints` 恒发。
-- `neededKeys` 慢路径（`_buildFactorMap(state, now, {neededKeys})`，T4i）：
-  - `_needTrend = _needAny(_TREND_FACTOR_KEYS)`；若 neededKeys 不含任何 trend 键 → `prices=[]`（不读 `_priceSeries`）→ `trendDataPoints=0`（字面量仍输出），渐进 trend 键全部缺席；
-  - holderTrend 块 `if (_needAny(_HOLDER_TREND_FACTOR_KEYS))` → 不含则 14 键全缺席；含则块内**所有**达门槛键输出（无单键过滤）；
-  - RSI：`_need('rsi14Sec')`/`_need('rsi9Bar5mRt')` 为假时字面量输出 null（键在场）；
-  - flex：`_needAny` 为假时默认对象输出 4 个 null（键在场）；
-  - trendCog：`_needAny` 为假时默认对象输出（`legPre/Post=0` 其余 null）；为真时传 `_neededKeys` 给 `_trendCognitionFactors` 做 `_need` 门控，字面量仍把 21 键全输出（未请求的昂贵键因 `_need` 保持 null；非门控键照算）；
-  - window floor：`_needAny` 为假时 `_wf` 不计算，输出默认 null/0；
-  - blocks/anchors 等字面量键在完整 `_buildFactorMap` 中恒计算（即使未请求；无 `_need` 门控）；`holderHistory` `_needAny` 为假则 7 键缺席；
-  - 子集快速路径（`_buildSubsetFactorMap`）的 `_SUBSET_FAST_KEY_SET` 仅包含本片一部分键（锚族/floor/minMaxBlockSpan/rise 族/fallLegSec/tradedBlk* 等；**不含** flex/trend*/holderTrend*/RSI/AfterEntry/legGap/surge/tail/endPct/swing 等）→ 请求这些键会回退慢路径；T4i 验收逐键 Object.is 对拍（`_test_backtest_trigger_factor_subset` B4 列了 `fallLegSecFlex`、`rsi14Sec`、`trendTotalReturn`、`holderTrendGrowthRatio` 等）。
+- `neededKeys` 慢路径（`_buildFactorMap(state, now, {neededKeys})`，T4i；QA B5 已按 JS 探针逐组写死）：
+  - **anchors 族（恒算，无 `_need` 门控）**：`athVsFloorPct, athVsLaunchPct, currentVsFloorPct, currentVsLaunchPct, launchConstVsPct, launchMinVsFloorPct, minVsFirstPricePct, mcapFromPeakPct` 在 `_buildFactorMap` 字面量 IIFE/表达式无条件计算（即使 neededKeys 未请求也输出实际值）。
+  - **block 键（被门控，未请求回默认）**：`tradedBlkChg5/10/20Pct`、`tradedBlkCount`（L10047–10049 门控 `_needAny(['tradedBlkChg5Pct',...,'tradedBlkCount'])`，未请求默认 `{null,null,null,0}`）、`minMaxBlockSpan`（L10045–10046 `_need('minMaxBlockSpan')`，未请求默认 `null`）。实测 `new Set()`：`tradedBlkCount=0`（非 state 历史计数）、`minMaxBlockSpan=null`；仅请求 `swingDirSwitchN`（触发 trendCog）时 block 键仍 `0/null`。
+  - **trend**：`_needTrend = _needAny(_TREND_FACTOR_KEYS)`；若 neededKeys 不含任何 trend 键 → `prices=[]`（不读 `_priceSeries`）→ `trendDataPoints=0`（字面量仍输出），渐进 trend 键全部缺席。
+  - **trendCog**：`_needAny(_TREND_COG_FACTOR_KEYS)` 为假 → 默认对象（`legPreGapBuyBnb/legPostGapBuyBnb=0`，`launchPullbackN/launchMaxPullbackPct` 及其余均为 null）；为真（如请求 `swingDirSwitchN`）→ 传 `_neededKeys` 给 `_trendCognitionFactors` 做 `_need` 门控，字面量仍输出 21 键；未请求的昂贵键因 `_need` 保持 null；**组内非门控键（`riseLegSec/fallLegSec/launchPullbackN/launchMaxPullbackPct` 等）照算 state 值**。仅请求 `rsi14Sec`/`fallLegSecFlex`/holderTrend/holderHistory 时 trendCog 组未触发 → pullback 两键为 `null`。
+  - **flex**：`_needAny(_FLEX_FALL_FACTOR_KEYS)` 为假时默认对象输出 4 个 null（键在场）。
+  - **window floor**：`_needAny(_WINDOW_FLOOR_FACTOR_KEYS)` 为假时 `_wf` 不计算，输出默认 `minMcap*=null, relTrades*=0, priceVsMean180Pct=null`。
+  - **RSI**：`_need('rsi14Sec')`/`_need('rsi9Bar5mRt')` 为假时字面量输出 null（键在场）。
+  - **holderTrend**：块 `if (_needAny(_HOLDER_TREND_FACTOR_KEYS))` → 不含则 14 键全缺席；含则块内**所有**达门槛键输出（无单键过滤）；仅请求 holderTrend 键时 trendCog/blocks 仍为默认。
+  - **holderHistory**：`_needAny` 为假 → 7 键缺席。
+  - **子集快速路径（`_buildSubsetFactorMap`）的 T4c 成员（QA B4 实测）**：`_SUBSET_FAST_KEY_LIST` 含 **25 个 T4c 键**：`athVsFloorPct, athVsLaunchPct, currentVsFloorPct, currentVsLaunchPct, fallLegSec, launchConstVsPct, launchMinVsFloorPct, mcapFromPeakPct, minCurVs180sPct, minCurVs300sPct, minMaxBlockSpan, minMcap180s, minMcap300s, priceVsMean180Pct, relTrades180s, relTrades60s, riseConcentrationPct, riseLegAmplPct, riseLegSec, surgeStartSec, tradedBlkChg10Pct, tradedBlkChg20Pct, tradedBlkChg5Pct, tradedBlkConcPct, tradedBlkCount`（**含 `surgeStartSec`，不是「不含 surge」**）。**不在 fast list** 的 T4c 键：`trend*`（含 `trendDataPoints`）全部、`holderTrend*` 全部、`holderHistory*` 全部、`flex*` 全部、`rsi*`、`AfterEntry*`（`fallLegSecAfterEntry/fallLegDepthPctAfterEntry`）、`legGap*`（4 键 + `legPrePostBuyRatioPct`）、`fallLegDepthPct`、`riseConcentrationEndPct`、`riseLegStartVsFirstPct`、`riseLegTailJumpSharePct`、`swingDirSwitchN`、`minVsFirstPricePct`、`launchPullbackN/launchMaxPullbackPct`。请求不在 fast list 的键会回退慢路径。
+  - **`_ORGANIC_SHAPE_DEPENDENCY_KEYS` 依赖扩张**：FA L1339–1343 的 12 键含 **3 个 T4c 键** `currentVsLaunchPct, tradedBlkCount, minMaxBlockSpan`；当 `neededKeys` 含 `secSinceOrganicShape` 时 `_neededKeys/_effNeeded` 会并入这 12 键（FA L9197–9200 / L9755–9758），慢路径与子集快路径都会额外物化这 3 个 T4c 键（`tradedBlkCount/minMaxBlockSpan` 由默认变为实际值）——T4i 对拍不得漏。
+  - **T4i 边界（QA N9）**：T4c 验收 = 完整路径 + `_trendCognitionFactors`/helpers 的 `neededKeys` 逐位对拍（直接调用）；`_buildFactorMap` 慢路径/`_buildSubsetFactorMap` 子集路径的接线与 `_test_backtest_trigger_factor_subset` B4 全量回归归 T4i（除非 Lead 把 T4i 并入本片）。
 
 ---
 
@@ -1169,13 +1175,16 @@ state._holderHistoryDirty = false
 ### 9.1 Fixture 录制（沿用 T4a schema §9.1 / 编码协议）
 
 - 目录：`rust/fixtures/fa/t4c/`（小 fixture 进 git）；录制脚本建议 `scripts/rust-parity/record-fa-t4c-fixtures.cjs` + `fa-t4c-fixture-harness.cjs`（复用 T4a/T4b harness 与 `core-fixture-codec.cjs`：`$jsNumber`/`$jsUndefined`/`$jsMap`/`$jsSet`/`$jsThrow`）。
-- 顶层元数据：`fixtureId, slice:"M1-T4c", schemaVersion:1, baselineCommit:"093732b3", config, clock.nowMs, shared, ops, expect`；加 `projection: {sliceKeys, sliceKeyCount:80, sliceKeySha256:"62cec884...", fullFactorsProjected:false}` 与 `sourceSha256`（`FourMemeFactorAggregator.js`、`TrendDetector.js`、`HolderTrendDetector.js`、`buy-point-snapshot.js`）。
+- 顶层元数据：`fixtureId, slice:"M1-T4c", schemaVersion:1, baselineCommit:"093732b3", config, clock.nowMs, shared, ops, expect`；加 `projection: {sliceKeys, sliceKeyCount:80, sliceKeySha256:"62cec884...", fullFactorsProjected:false}` 与 `sourceSha256`（`FourMemeFactorAggregator.js`、`TrendDetector.js`、`HolderTrendDetector.js`、`buy-point-snapshot.js`；注：`buy-point-snapshot.js` 仅作基线哈希留档，T4c 实际用内联 `_detectSwingsOnArr`，不依赖其运行期 `detectSwings` 符号）。
 - **投影规则（重要）**：T4c 有 23 个渐进键**缺席**；投影时对每个 T4c 键：若 JS `factors` `hasOwnProperty(k)`，写入编码值；否则**省略该键**（不得补 null）。`expect["factors"]` 直接是投影后的对象；Rust harness 同样只比较投影键集（缺失 vs null 严格）。另记录 `projectedPresentCount`/`projectedAbsentKeys`（可选）或由 fixture `factors` 键集推导。全量成熟 fixture（≥8 不同块 + ≥4 个 10s 桶 + 足够 RSI 收盘）应使 80 键全部在场（验证 80 全覆盖）。
 - **状态白名单扩展**（T4a harness `ALL_STATE_FIELDS` + `patchTokenState` 白名单新增；供观察/种状态）：
   `_priceSeries`、`_relPriceTrend`、`_relPriceTrendLastPruned`、`_trendRunMaxPrice`、`_trendPullbackN`、`_trendMaxPullbackPct`、`_relHighestPriceBnb`、`_relHighestAt`、`_postPeakBuyBnb`、`_postPeakBuyCnt`、`_postPeakSmallBuyBnb08`、`_postPeakSmallBuyCnt10`、`_secCurrent`、`_secCloses`、`_bar5mCurrent`、`_bar5mCloses`、`_holderSeries`、`_holderExSniperStartBlock`、`_holderDistinctBlocks`、`_holderEvents`、`_holderSeriesDirty`、`_holderHistorySnapshots`、`_holderHistoryBlocksMap`、`_holderHistoryDirty`、`_holderHistoryDeferred`、`_blockBuyAgg`、`_tradedBlockPrices`、`_tradedBlockCount`、`_positions`、`_lastPositionKey`。
-  - `_holderHistoryBlocksMap`/`_blockBuyAgg` 用 `$jsMap` 或普通 JSON 对象（含嵌套 `deltas`/`wallets` 的 Map/Set 编码）；`patchTokenState` 解码时按 JS 语义构造 `Map`/`Set`。
-  - `_positions` 最小 shape（同 T4b §8.1）：`{"default": {"buyTime": <ms>, "buySignalAt": <ms|null>, "buyPriceBnb": <f64>}}` + `_lastPositionKey:"default"`；如 T4f 已落可改用 `setBuyState`（两者语义一致；固定用 `patchTokenState` 便于 T4c 独立验收）。
-  - `patchTokenState` 种 `_blockBuyAgg` 形如 `{"100": {"t": <ts>, "b": 0, "bnbB": 0.3, "wallets": {"$jsSet": []}}, ...}`（或 `$jsMap` 条目数组以保插入序）；`legGap` 只读 `t`/`bnbB`。
+  - **Map/Set 字段编码（QA B7 写死；`patchTokenState` 是 `state[k] = v` 直接赋值，普通对象会被 JS 当 Object 打爆）**：`_holderHistoryBlocksMap`、`_blockBuyAgg`、`_positions` 及所有 Map 字段**一律用 `$jsMap`**（数字键用 JSON number 保留，不能用普通对象字符串键）；Set 用 `$jsSet`。**不得**用普通 JSON 对象传这些字段。
+    - `_holderHistoryBlocksMap`：`{"$jsMap":[[100, {"block":100,"ts":<ms>,"deltas":{"$jsMap":[["0xw1",12.5],["0xw2",-3.0]]}}], [101, {...}]]}`（key 必须 number，`map.get(100)` 才命中）。
+    - `_blockBuyAgg`：`{"$jsMap":[[100, {"t":<ts>,"b":0,"bnbB":0.3,"wallets":{"$jsSet":["0xw1"]}}], [101, {...}]]}`（插入序保留；`legGap` 只读 `t`/`bnbB`）。
+    - `_positions` 最小 shape（同 T4b §8.1）：`{"$jsMap":[["default", {"buyTime": <ms>, "buySignalAt": <ms|null>, "buyPriceBnb": <f64>}]]}` + `_lastPositionKey:"default"`；如 T4f 已落可改用 `setBuyState`（两者语义一致；固定用 `patchTokenState` 便于 T4c 独立验收）。若 patch 后继续调 `processTick`，T4f priceAccepted positions 循环会读 `highestPriceSinceBuyBnb/highestHoldersSinceBuy/mcap40TokenAgeSec`（undefined 比较 false 不抛；Rust 最小 struct 须保证无 panic，或 fixture 避免 patch 后再跑 price 段）。
+  - 其余字段：`_holderEvents`/`_holderHistorySnapshots`/`_priceSeries`/`_secCloses`/`_bar5mCloses`/`_tradedBlockPrices` 用 JSON 数组；`_secCurrent`/`_bar5mCurrent`/`_relPriceTrendLastPruned` 用对象/null。
+  - 若 harness 选择做字段名→Map 转换，须逐字段显式（`_positions`/`_holderHistoryBlocksMap`/`_blockBuyAgg` 且数字块号 key 强转），但本轮统一采用 `$jsMap` 直传，避免隐式转换。
 - **ops 扩展/沿用**：沿用 `newFa`、`useInstance`、`resetShared`、`registerToken`、`processTick`、`applyWalletTick`、`buildFactorMap`、`buildTriggerFactorMap(neededKeys=null)`、`getTokenState`、`getInstanceState`、`getStats`、`getFactorKeys`、`patchTokenState`、`setPreFilter`、`setLaunchPriceBnb`、`noteGraduation`、`pruneStaleTokens`、`set*ForTest`、`setFreshWalletProfiles`；新增/需要：
   - `callWindowFloorStats {arr,lastPruned,now,winSec,expectId}` → `{minPrice,relTrades}`；
   - `callDualWindowFloorStats {arr,lastPruned,now,expectId}` → `{min180,cnt180,mean180,min300,cnt300,cnt60}`；
@@ -1193,11 +1202,11 @@ state._holderHistoryDirty = false
 
 | fixture id | 场景 | 关键断言 / 覆盖键 |
 |---|---|---|
-| `fa-t4c-default-001` | 仅 registerToken（createdAtMs=T0,totalSupply=1e9）后 `buildFactorMap(now=T0+60000)` 无 tick；`getTokenState` 空态；`getFactorKeys` | 57 键在场（47 null + 10 个 0，精确清单 §6.12）+ 23 渐进键缺席；state 各数组/桶初值；`getFactorKeys` JS 490/sha 记录，Rust 期望 T4a+T4b+T4c=200 键排序 `$jsSet` |
+| `fa-t4c-default-001` | 仅 registerToken（createdAtMs=T0,totalSupply=1e9）后 `buildFactorMap(now=T0+60000)` 无 tick；`getTokenState` 空态；`getFactorKeys` | 57 键在场（47 null + 10 个 0，精确清单 §6.12）+ 23 渐进键缺席；state 各数组/桶初值；`getFactorKeys` JS 490/sha 记录；**Rust 期望 T4a+T4b+T4c=200 键排序 `$jsSet` 是 T4b Rust 落地后的集成门禁**（当前仅 T4a 时 61 / T4c+T4a 时 118；T4c 独立验收阶段先跑 state/FA 键投影，200 键断言随 T4b 集成启用） |
 | `fa-t4c-anchors-001` | fourmeme/flap/quote/gang 平台；T130 首买地板、T134 滚动最低、T170b currentVsFloor 不含滚动最低、T145 launchMin、T213 athVsLaunch 首可靠价锚、T234 athVsFloor 地板锚、minVsFirstPrice；0/极小/破发；`quote_token` 盘 | #1–#7 精确值（50/150/-50/12.34/0/25/20/35/86.67/21.43/28.57/-10/-6.25/-5/-25/-20 等，含 `_test_current_vs_launch_factor` A/B/C/H/I/J/K 全部）；无 reliable/尘/outlier 不砸锚；锚间分叉（K2/J1） |
 | `fa-t4c-mcap-001` | `_relHighestPriceBnb` 更新/持平/回落；`mcapFromPeakPct`（创新高=0、回撤、无 supply/无峰 null）；`highestPriceBnb` 任意接受价与 `_relHighest` 可靠价双轨差异；`_relHighestAt`；`_postPeak*` 清零 | #8、#1/#2 峰锚；state `_relHighestPriceBnb/_relHighestAt/_postPeak*`；`_postPeakReset` 与 T4g 联动约定（T4g 未落时观察清零即可） |
 | `fa-t4c-windowfloor-001` | `windowFloorStats`/`_dualWindowFloorStats` 真值表（A1–A3）+ 200 组随机 reference 对拍（A4）；真 FA 满 180s/未满/满 300s、outlier/尘不进、>600s 裁剪后 lastPruned 延续（A6–A8）；defer 乱序等价（A9）；`priceVsMean180Pct` 分子用 currentPriceBnb（与 relPriceBnb 差异用例）；`relTrades60s` 边界恰 now-60000 不计 | #11–#17；state `_relPriceTrendLastPruned/_sec*` 无关；helper 直接 op 与 FA 键双覆盖 |
-| `fa-t4c-swings-001` | zigzag 阈值 5 边界（f64 100/106/100.7、峰优先、单调 dir0、valley、legs toFixed2）；`_test_uptrend` A/B/C/N/O/P 场景：早期趋势、浅回调、深回调、surge（A6/A6b）、回调/切换、tail jump、起点切/终点切（KMM P1、相位 P2、对称 P3、P4、随机 P5）；`fallLegMaxDrop3sPct`（E1–E7b）；AfterEntry（N0–N7）用 patch `_positions` | #53–#61、#62–#63、#66–#68、#44?（legCog 全部）；helper `_detectSwingsOnArr` core 已录用例复用；随机对拍锚 |
+| `fa-t4c-swings-001` | zigzag 阈值 5 边界（f64 100/106/100.7、峰优先、单调 dir0、valley、legs toFixed2）；`_test_uptrend` A/B/C + T257 D（fallLegSec/fallLegDepthPct）+ T269 E（fallLegMaxDrop3sPct）+ N/O/P 场景：早期趋势、浅回调、深回调、surge（A6/A6b）、回调/切换、tail jump、起点切/终点切（KMM P1、相位 P2、对称 P3、P4、随机 P5）、AfterEntry（N0–N7）用 patch `_positions` | §6.8/§6.9 trendCog 全部（#53–#63、#66–#70、#76–#80 等）；helper `_detectSwingsOnArr` core 已录用例复用；随机对拍锚 |
 | `fa-t4c-leg-gap-001` | `_test_leg_gap_split_shape` A1–A4（ab53 96/95.05/1.2/0.2/600；3 块 1/50/0.3/0.6；下跌无腿；同 ts 0/0/0/0/null）；`bb.t = legStartTs-1` 边界；`t > now` 排除；块 1 个/legDur=0；`bnbB` 缺失走 0 | #71–#75；用 patchTokenState 种 `_blockBuyAgg`（或 T4e 落地后用真实 tick） |
 | `fa-t4c-flex-fall-001` | `_test_flex_fall_leg` A1（同块夹子）/B1（+6.5% 不断腿→+10% 重置）/B2（factorParams 12%）/C1（旧腿延续 20%→10%、无锚 null）；`flexFallSwingPct` 非法值回落 8；连续 `blk=null` 不归并 quirk；same-block 归并保留末笔 | #64/#65/#69/#70；`patchTokenState` 种 `_positions` 验 AfterEntry |
 | `fa-t4c-trenddet-001` | 两类构造默认/`||` vs `??` 归一化（0/NaN/null/undefined）；`updateConfig`（undefined 连等/null 写入/不更新 minSlopeThreshold）；`_calculateCV`/`_calculateLinearRegressionSlope`/`_median`/`_confirmDirection`/`_calculateTrendStrength`/`_fourStepMethod`/`detect`（不足/通过/未通过/平坦/最后 8 点/`direction:undefined`）；`calculateDecreaseStats` | TrendDetector/HolderTrendDetector 全方法；Node 实测锚 §3.4（分数 80、CV 0.48795…、detect 形状）；边界 `cv==threshold`、`score==threshold`、`metric==threshold`、`riseRatio==threshold` |
@@ -1218,21 +1227,21 @@ state._holderHistoryDirty = false
 
 | 测试文件 | T4c 段 / 关键断言 | 重放说明 |
 |---|---|---|
-| `test/_test_uptrend_cognition_factors.cjs` | A1–A6b（zigzag/rise/浓度边界/surge）、B1–B4（浓度桶数学）、C1–C3（回调/switchN）、**D 段（act 密度）归 T4b**、E1–E8c（fallMaxDrop3s/随机 E7c）、N0–N8（AfterEntry）、O0–O8（tailJump/随机）、P0–P7（endPct/KMM/相位/对称/随机） | A/B/C/E/F(=E 段)/N/O/P 全行为重放；D 归 T4b；E3/E8c/O8/P7 源码锁改 Rust 结构断言；随机段作为 fuzz/固定种子用例 |
-| `test/_test_holder_trend_slot_series.cjs` | A1–A7（block 桶/8 块/零价解耦/价格 10s 桶回归）；B1–B5（门槛/方向/fail-closed/4 块秒级）；C1–C6 源码锁（常量/点形状/两处调用/旧方法零残留/FactorBuilder 白名单/C6 maxPoints=8）；D1（直接乱序 append）；E1–E8（ExSniper） | A/B/D/E 全行为重放；C1–C6 改结构断言（maxPoints=8 常量一致性、点形状 `{block,count}`、无旧 `_pushSeriesPoint`）；E6 defer 倒序对拍必含 |
+| `test/_test_uptrend_cognition_factors.cjs` | 实有段（QA B6 按源码行号）：A1–A6b（zigzag/rise/浓度边界/surge）；B1–B4（浓度桶数学）；C1–C3（回调/switchN）；**D（act 密度三键，L210）归 T4b**；**D（T257 下跌趋势两键 fallLegSec/fallLegDepthPct，L277，D1–D7）属 T4c**；**E（L252 探针+快照+源码口径：E1 getFactorKeys 探针、E2 FactorBuilder 快照、E3/E4 源码锁）**；**E（L357 T269 fallLegMaxDrop3sPct：E1–E8c，其中 E3=行为 5.08、E7c 随机、E8c 源码锁）**；N0–N8（AfterEntry）；O0–O8（tailJump/随机；O8 探针+快照+源码锁混合段）；P0–P7（endPct/KMM/相位/对称/随机；P7 混合段）。**无 F 段** | 行为重放 A/B/C + T257 D1–D7 + T269 E1–E8c（含 E3 行为）+ N + O + P；act 密度 D 不归 T4c；首组 E1/E2 探针/快照可保留、E3/E4 源码锁改 Rust 结构断言；T269 E8c 源码锁改结构断言；O8/P7 保留行为/探针部分、源码锁子句改结构断言；随机段作为 fuzz/固定种子用例 |
+| `test/_test_holder_trend_slot_series.cjs` | A1–A7（block 桶/8 块/零价解耦/价格 10s 桶回归）；B1–B5（门槛/方向/fail-closed/4 块秒级）；C1–C6 源码锁（另含 C3b/C3c；常量/点形状/两处调用/旧方法零残留/FactorBuilder 白名单/C6 maxPoints=8）；D1（直接乱序 append）；E1–E8（ExSniper） | A/B/D/E 全行为重放；C1–C6（含 C3b/C3c）改结构断言（maxPoints=8 常量一致性、点形状 `{block,count}`、无旧 `_pushSeriesPoint`）；E6 defer 倒序对拍必含 |
 | `test/_test_holder_series_rebuild.cjs` | web `holder-series.js` 与 FA `holderCount` 重放对拍 | **非 T4c FA 验收**（web 重建）；仅 `holderCount` 口径参考；不纳入 richer-fa 测试 |
 | `test/_test_price_series_rebuild.cjs` | web 价格图重建 | 非 FA 测试；跳过 |
 | `test/_test_flex_fall_leg.cjs` | A1/B1/B2/C1（FA 4 键/夹子/回弹/参数/AfterEntry）；D1/D2（sell-gate 适配/探针/透传） | A–C 全行为重放；D2 键集/FactorBuilder 透传部分可保留为键检查，D1 卖出门层归 M3 |
 | `test/_test_mm_holder_history_gates.cjs` | A1/A2（netChange）；B1–B7（fast drawdown 全）；C1/C2（真 FA direct/defer）；D1–D7（FP 门臂/注册表/模板） | A/B/C 全行为重放；D 归 M3/门层（仅保留键集/探针命中部分） |
-| `test/_test_mm_holder_recent4_weak_arm.cjs` | B1–B3（FA `holderTrendRecent4RiseCount` direct/defer/5 块门槛）、B4 键集/源码锁 | B1–B3 行为重放；B4 改结构断言；A/C–F 门层归 M3 |
-| `test/_test_current_vs_launch_factor.cjs` | A/B/C/H/I/J/K（锚公式/地板/平台/滚动最低/破发/异常隔离）；D/E/G 探针/源码锁 | 全行为重放（含 I5/G/K7 源码锁改结构断言） |
+| `test/_test_mm_holder_recent4_weak_arm.cjs` | B1–B3（FA `holderTrendRecent4RiseCount` direct/defer/5 块门槛）、B4 键集（`getFactorKeys` + FactorBuilder 白名单接线）；A 纯函数/注册、C 注册激活面、D 真门层分派、E 接线源码锁（**文件仅 A–E，无 F**）；**基线实测 10 过 / 2 红** | **可重放 B1–B3 + B4 键集（D 段亦全过但属门层）**；**基线红 2 项非 T4c 回归**：C1 源码锁（期望末位 `mm_holder_recent4_weak` 实际 `mm_reg_act15s_overheated`）、E1 源码锁（期望 `PT280` 实际 `PT333`）→ 改结构断言；A 纯函数/注册与 D 门层分派归 M3/门层 |
+| `test/_test_current_vs_launch_factor.cjs` | A/B/C/H/I/J/K（锚公式/地板/平台/滚动最低/破发/异常隔离；K 段至 K6 行为/透传，无 K7）；D/E/G 探针/源码锁（源码锁在 G/I5） | 全行为重放（含 I5/G 源码锁改结构断言；无 K7） |
 | `test/_test_high_hold_retail.cjs` | A1–A9（floor 纯函数/随机 reference/FA 5 键/裁剪 lastPruned/defer）；B–D 门臂/类型评分 | A 全行为重放（A4 随机 reference 必含）；B–D 不属 T4c FA（键值仅作门层测试上下文） |
 | `test/_test_hhr_price_vs_mean180_low_arm.cjs` | `priceVsMean180Pct` 门臂帧与边界 | 仅 `priceVsMean180Pct` 公式/帧值参考（FA 侧由 windowfloor fixture 覆盖） |
 | `test/_test_fourmeme_fa_factors.cjs` | scenarioRsi（`rsi14Sec` 全量重算/warmup，L9710 段）、键集白名单（T4c 键登记）、trend/holderTrend/RSI 键存在 | RSI 场景与键集断言重放；不依赖 `git show 7cbbdee` 历史文件；源码锁略 |
-| `test/_test_fa_backtest_speedups.cjs` | B1（`riseConcentrationPct` 单趟桶化 ≡ 直扫，120 组随机含乱序 ts） | B 段重放（Rust 双路径等价单测 + 固定随机 fixture）；A/C/D 归 T4b/T4a |
+| `test/_test_fa_backtest_speedups.cjs` | B1（`riseConcentrationPct` 单趟桶化 ≡ 直扫，120 组随机含乱序 ts）；另有 C/D/E/F 段（C 属 T4a flap P0、E 属条件求值器、F 属 T4d 原数往返；A/D 归其它片） | B 段重放（Rust 双路径等价单测 + 固定随机 fixture）；C/D/E/F 不属 T4c |
 | `test/_test_block_rise_leg.cjs` | `minMaxBlockSpan` 全节（null/5/2/3） | 全行为重放 |
 | `test/_test_traded_block_chg.cjs` | A1–A3（链维护由 T4a）、B1–B4、C1–C4（conc）、D1–D2 | B/C/D 全行为重放（conc 含 tradedBlkConcPct）；A 链维护归 T4a |
-| `test/_test_traded_block_prune_survival.cjs` | A1–A4、D1–D3（跨 prune/双实例 `tradedBlkCount/chg`） | 行为断言重放（链写点 T4a；T4c 验读数跨 prune / 双实例一致）；C 源码锁改结构断言 |
+| `test/_test_traded_block_prune_survival.cjs` | A1–A4、B1/B2、D1–D3（跨 prune/双实例 `tradedBlkCount/chg`）、C 源码锁 | 行为断言 A/B/D 重放（链写点 T4a；T4c 验读数跨 prune / 双实例一致）；C 源码锁改结构断言 |
 | `test/_test_leg_gap_split_shape.cjs` | A1–A4（5 键 FA 行为）、B（FP 门臂）、C（源码锁） | A 全行为重放（需 `_blockBuyAgg` 种子或 T4e 落地）；B/C 归 M3/结构 |
 | `test/_test_mcap_bnb_domain.cjs` | A–E（marketCap 等 T4a）+ D（peakMarketCap T4f）；F 源码锁基线红 | T4c 仅复用 `mcapFromPeakPct` 相关上下文（无直接 T4c 断言）；F3 基线红不归 Rust |
 | `test/_test_mega_cap_first_reach.cjs` | A（`tokenAgeAtMcap40Sec` 写点 L2748–2761/T4f 键） | **键归 T4f**；T4c 在 priceAccepted 写点前后保持循环顺序（T4c `_pushPriceSeriesPoint` 在 L2772，位于其之后）；本测试不计 T4c 验收 |
@@ -1275,13 +1284,13 @@ src/
   - `types.rs`：`T4C_KEYS` 80 键常量清单（供 fixture/键完整性测试）；`FactorValue` 无需新变体（T4c 只有 Number/Null）。
   - `config.rs`：T4a 现有 `FactorParams` 已含本片所需参数（已核对：`flex_fall_swing_pct` 默认 8、`sec_rsi_max_bars` 默认 60、`bar5m_rsi_max_bars` 默认 30 及各自 `set`/`to_json` 分支）；T4c 直接消费，不再新增参数。
 - **Cargo 依赖**：不新增（仅 `richer-core` + serde/serde_json；T4a 已定 indexmap/sha1）；禁止 DB/网络/异步/系统时钟 crate。
-- **数值**：全部 f64；`round2/round4` 必须用 `richer_core::jsnum::to_fixed` + `parse_float`；`Math.round`（pullback 写点）用 `jsnum::round`；所有比较用 JS 数值语义（NaN 恒 false→用普通 f64 比较即可，但不得静默兜底为 0）。
+- **数值**：全部 f64；`round2/round4` 必须用 `richer_core::jsnum::to_fixed` + `parse_float`；`Math.round`（pullback 写点）用 `jsnum::round`；所有比较用 JS 数值语义（NaN 恒 false→用普通 f64 比较即可，但不得静默兜底为 0）。**⚠ JS `Math.min/Math.max` 遇 NaN 向 NaN 传播**（如 `Math.min(NaN,100)→NaN`、`Math.max(NaN,0)→NaN`），而 Rust `f64::min/max` 是 IEEE minNum/maxNum（遇 NaN 返回另一参数）——`_calculateTrendStrength` 的 score 组、`fallLegMaxDropWithin`、各处 `Math.max(0,...)`/`Math.min(...)` 必须用 `jsnum` 语义封装或手写 NaN 传播（退化输入如 `avgPrice=0` 与 `$jsNumber:"NaN"` fixture 对拍会暴露）。
 - **集合**：`IndexMap/IndexSet` 承载 Map/Set 插入序（`_holderHistoryBlocksMap`/deltas、`_blockBuyAgg`、`_holderEvents` 为 Vec 保序）；`_holderEvents.sort_by` 用稳定排序。
 
 ### 9.5 验收清单（T4c）
 
 1. `cargo test -p richer-fa` 全绿、零警告；零 DB/零网络；无 `SystemTime::now()`/`std::time::SystemTime`；数值输出无 `format!`/`f64::round()` 替代 `jsnum`（`Math.round` 用 `jsnum::round`）。
-2. **键数/哈希**：§1.1 80 键清单 sha 复核 `62cec88441a81b71ebb77f8a1c331fa24687430a6f568c4907d21b866231fa86`；完整 `build_factor_map` 空态输出 57 在场键（47 null + 10 个 0）+ 23 渐进键缺席（§6.12 精确清单）；成熟态 fixture 80 键全在场；`get_factor_keys` 空实例（T4a+T4b+T4c）= 200 键排序 `$jsSet`（JS oracle 记录 490/sha），T4i 最终锁 490；`getFactorKeys` 探针副作用（preFilter 23 键 + skipped+1）不回退。
+2. **键数/哈希**：§1.1 80 键清单 sha 复核 `62cec88441a81b71ebb77f8a1c331fa24687430a6f568c4907d21b866231fa86`；完整 `build_factor_map` 空态输出 57 在场键（47 null + 10 个 0）+ 23 渐进键缺席（§6.12 精确清单）；成熟态 fixture 80 键全在场；`get_factor_keys` 空实例（T4a+T4b+T4c）= 200 键排序 `$jsSet`（JS oracle 记录 490/sha，**T4b Rust 落地后的集成门禁**；当前仅 T4a=61 / T4a+T4c=118，独立验收先用 patch 状态），T4i 最终锁 490；`getFactorKeys` 探针副作用（preFilter 23 键 + skipped+1）不回退。
 3. **JS↔Rust 对拍**：§9.2 全部 fixture 经 `compare.cjs` PASS（编码 §9.1；非浮点逐位、浮点 ≤1e-9、rounded 键精确十进制、缺失≠null、events 顺序/全字段）；`fa-t4c-default-001` 空态与 `fa-t4c-live-trend-001` 成熟态门禁通过。
 4. **现有 JS 行为 oracle 重放**：§9.3 表格所有 T4c 行为段通过；源码锁改 Rust 结构断言；`_test_holder_series_rebuild`/`_test_price_series_rebuild` 不纳入（web）；`_test_mega_cap_first_reach` 归 T4f。
 5. **类精确单测（§3）**：TrendDetector/HolderTrendDetector 默认值与 `||`/`??` 归一化、`updateConfig` 语义、双 `maxPoints=8` 一致性、`_calculateCV`/slope/median/`_confirmDirection`（≥4/最近 8/中位分割）/`_calculateTrendStrength`（分数公式/不同系数/方向乘子）/`_fourStepMethod`（四步阈值含端、**step2 永不拦截 quirk**）/`detect`（滑动前缀/首通过点/未通过 lastStep/insufficient/`direction:undefined`）/`calculateDecreaseStats`；Node 实测锚 §3.4。
@@ -1291,7 +1300,7 @@ src/
    - priceReliable 内 (d) pullback (`Math.round(dd*100)/100`) → (f) RSI 秒桶 → (g) 5m bar → (h) `_relHighestPriceBnb/_relHighestAt` + `_postPeak*` 清零与 `_postPeakReset` 信号；乱序/回退秒忽略；`_trendRunMaxPrice` 只吃可靠价；
    - wallet 段 holderTrend/history 直推/defer 分派（块号 null 不写、零价/尘照写）；两段 emit 差异（价格段 holderTrend 滞后、wallet 段补齐）；
    - 两段契约：`processTick(deferWallet=true)` + `applyWalletTick`（含乱序）终态与直推逐位（holderTrend/history 逐点相等；浮点 compare 容差）；
-   - `neededKeys` 慢路径与子集快路径 T4c 键：helper `_need` 门控、块级 `_needAny` 全量发射 quirk、未请求键缺席/默认（§6.12）与 `_test_backtest_trigger_factor_subset` B4 逐键 Object.is 对齐（T4i 验收可复用）。
+   - `neededKeys`：T4c **验收范围**=helper `_trendCognitionFactors`/`_flexFallLegFactors`/`_blockRiseLegFactors`/`_tradedBlockChgFactors` 接受 `neededKeys` 时的 `_need` 门控与块级 `_needAny` 全量发射 quirk、未请求键缺席/默认（§6.12）逐位对拍；`_buildFactorMap` 慢路径/`_buildSubsetFactorMap` 子集路径（含 25 个 T4c fast-list 键、organic 依赖扩张 3 键）接线与 `_test_backtest_trigger_factor_subset` B4 逐键 Object.is 全量回归**归 T4i**（除非 Lead 并入本片；QA N9）。
 8. **holderTrend 专项**：直接路径同块覆盖/乱序 append、8 块 cap、`_holderExSniperStartBlock` 第 5 不同块 write-once；defer 事件缓冲稳定排序 + 重放（含 wallet=null 占位行、块末净额、窗前态逆向撤销）、`events.length>64` 裁剪（含 **≤10 块全清 quirk** 用例，§9.6 Q1）、ExSniper 倒序回推与正序 bit 一致、`holderTrendRecent4RiseCount` 5 块门槛/2–4 显式 null/0–1 缺席。
 9. **holderHistory 专项**：直接路径同块覆盖 + ts 取 min + 乱序插入 quirk；defer 块 Map 聚合（min ts、delta 仅 wallet&&tokenAmount>0、重复块累加）+ 升序重放；`holderRecent4BlockNetChange` 5 点门槛；fast drawdown 全阈值边界（abs 2/3、jump 4/5、drop 3/4、recovery 4/5、ms 2000/2001、平台峰、多段取最大、`bestHit||bestSpeed`、`hit` null/0/1）；direct↔defer 快照逐点一致。
 10. **边界/反例专项**：锚地板分叉（currentVsLaunch vs currentVsFloor、launchMinVsFloor、athVsLaunch vs athVsFloor）；window floor 恰 cutoff/未来点/lastPruned/outlier/尘/mean180`>` 上界；`priceVsMean180Pct` 用 currentPriceBnb；`legGap` `-1ms` 容差/`t>now` 排除/最大间隔为 0/同 ts；`_flexFallLegFactors` `blk=null` 不合并与非法 `flexFallSwingPct` 回落 8；`fallLegMaxDrop3sPct` 窗含端点/腿级锁存/无后续点 0；`riseLegTailJumpSharePct` 锚末价点/夹 [0,100]/腿幅 0 null；`surgeStartSec` wake 优先/热点涨幅 <8% 回落低点；RSI 秒桶跳过空秒/同秒覆盖/回退忽略/warmup；`tradedBlkChg*` 需 N+1 块、空链、`tradedBlkCount` 不随裁剪回退；`minMaxBlockSpan` 并列取最早。
