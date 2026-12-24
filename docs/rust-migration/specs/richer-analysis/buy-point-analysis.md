@@ -1,27 +1,27 @@
 # richer-analysis · 买入点位分析（Buy Point / BP）语义规格（M3）
 
-> 状态：spec 完稿（rm-js-archaeologist，2026-12-24）；待 QA 预审与 Lead 裁定
-> 语义基线：`093732b3`（tag `rust-migration-base-20261224`）；本文件目标 JS 文件相对基线 `git diff` 为空（2026-12-24 本地核对；当前 HEAD `1f9ad3e3` 只含 docs/rust 区改动）
+> 状态：spec 修订版 v2（rm-js-archaeologist，2026-12-24；已按 QA M3 预审 `docs/rust-migration/gates/qa-m3-spec-review-buy-point-analysis.md` B1–B10 与非阻断项修订，并落文 Lead 先行裁定）；待 QA 复审
+> 语义基线：`093732b3`（tag `rust-migration-base-20261224`）；本文件目标 JS 文件相对基线 `git diff` 为空（2026-12-24 本地核对；当前 HEAD `25064d0c`，目标 JS 文件相对基线 `git diff` 仍为空）
 > 注册表快照：PT333 / SPT8 / FP183 / CF1 / AF3 / BPF3；`pointtype-arm-matrix.json` 基线 093732b3
 > 目标 crate：`richer-analysis`
-> ledger 映射（现状 + 建议）：`analysis.snapshots-tpa`（其 `js` 列表含 `buy-point-snapshot.js`，但**未列** state-builder / result-mapper / BuyPointCheckService / participant-profile；建议新增 `id="analysis.buy-point"`，见 §8 OPEN-QUESTION-1）
+> ledger 映射（现状 + 建议）：`analysis.snapshots-tpa`（其 `js` 列表含 `buy-point-snapshot.js`，但**未列** result-mapper / BuyPointCheckService / participant-profile；建议新增 `id="analysis.buy-point"`；Lead 已说明缺条目由 Lead/PM 后补，见 §8 Q1）
 > JS 源（本文件权威范围）：
 > - **`src/market-analysis/buy-point-snapshot.js`**（1885 行）
-> - **`src/market-analysis/buy-point-state-builder.js`**（394 行）
+> - `src/market-analysis/buy-point-state-builder.js`（394 行；**停用参考——Jev v1/prompt 停用不迁，Rust 不实现/不验收**）
 > - **`src/market-analysis/buy-point-result-mapper.js`**（567 行）
 > - **`src/market-analysis/BuyPointCheckService.js`**（999 行）
 > - **`src/market-analysis/participant-profile.js`**（134 行）
-> - 配套对拍/工具：`scripts/buy-point/{lib.mjs,build-set.mjs,run.mjs,mine-ladder.mjs}`（232/602/222/110 行）、`scripts/buy-point/data/manual-anchors.json`（87 锚）
+> - 配套数据资产：`scripts/buy-point/data/manual-anchors.json`（87 锚）、`scripts/buy-point/sets/*.json`（16 个跟踪文件）；`scripts/buy-point/{lib.mjs,build-set.mjs,run.mjs,mine-ladder.mjs}` 的纯函数/CLI 归 `docs/rust-migration/specs/tools/analysis-tools.md` §2.2（M3-T2，`richer-cli`），本文件只引用其契约与数据资产（§5.8/§8 Q9）
 > 被依赖/接缝（权威归各自 spec，本文件只锁契约）：
 > - `src/market-analysis/cheat-snapshot.js`（2373 行；`buildSnapshotFromRows`/`aggregateWallets`/`computeDerived`/`isRouterWallet`/`loadFamousRoster`）→ 归 `analysis.snapshots-tpa` 的 cheat-snapshot 子 spec
 > - `src/market-analysis/launch-price.js`（216 行）→ 已迁：`docs/rust-migration/specs/richer-core/launch-price.md`
-> - `src/market-analysis/factor-responders.js`（167 行）、`src/market-analysis/module-registry.js`（133 行）→ 归 `analysis.factor-gates` / 注册表 spec
-> - `src/trading-engine/core/gate-layer.js`（514 行）→ 归 `analysis.factor-gates`；本文件仅锁 BP 相关激活/决定/门行契约
-> - `src/market-analysis/factor-pre-buy-check.js`（5802 行）→ 归 `analysis.factor-gates`；本文件仅列其当前对 BP 快照的读取面（§3.7）
-> - 引擎编排 `AbstractTradingEngine._gateLayerEvaluate` / `_bpGateEvaluate` / `BacktestEngine` 门链接线 → M5/M2 spec；本文件列调用契约（§3.7）
+> - `src/market-analysis/factor-responders.js`（167 行）→ 归 `factor-checks.md` §3.6/§5；`src/market-analysis/module-registry.js`（133 行）→ 已落 `richer-strategy::module_registry`（`point-type-routing.md` §0.1/§4/§5.3）
+> - `src/trading-engine/core/gate-layer.js`（514 行）→ 权威归 `factor-checks.md` §4（本文件仅锁 BP 侧契约并回链，不重复定义）
+> - `src/market-analysis/factor-pre-buy-check.js`（5802 行）→ 权威归 `factor-checks.md`；本文件仅列其当前对 BP 快照的读取面（§3.7）。**Lead 裁定**：`judgeMaliciousDump`/`judgeCrashNumeric`/`judgeCrashForm` 及常量由 `factor-checks.md` 完整迁移（保留纯函数供 pointType/历史臂/参数化测试），**不重新挂回 FP 门链、不在 BP 模块重复实现**。
+> - 引擎编排 `AbstractTradingEngine._gateLayerEvaluate` / `BacktestEngine` 门链接线 → M5/M2 spec；本文件列调用契约（§3.7）。旧挂点 `_bpGateEvaluate` 与旧门链 `_chain`/非 unified `gateBuyPoint` 仅 JS 参考、Rust 不实现（§5/§8 Q10）
 > 数值语义：`toFixed`/`toExponential`/`Number` 等一律按 `docs/rust-migration/specs/richer-core/js-numeric.md`（JS oracle，半入，非 Rust 半偶）；本文件所有数值例来自 **2026-12-24 Node 探针实测**或既有单测实测输出（正文标注），不手算。
 
-本文件是**可执行语义规格**：逐分支、阈值、优先级、null/0 两态、排序/稳定序、fail-open/closed 方向均按 JS 源码逐行核对。**本 spec 不修改策略语义**；JS 代码与题面/文档的漂移集中列在 §8 OPEN-QUESTION。Rust 要求：非浮点字段逐位一致；浮点 abs/rel ≤ 1e-9；缺失 ≠ null；不得因 `active:false`/停用裁剪算法与常量。
+本文件是**可执行语义规格**：逐分支、阈值、优先级、null/0 两态、排序/稳定序、fail-open/closed 方向均按 JS 源码逐行核对。**本 spec 不修改策略语义**；JS 代码与题面/文档的漂移/裁定已收敛在 §8 裁定记录（原 OPEN-QUESTION）。Rust 要求：非浮点字段逐位一致；浮点 abs/rel ≤ 1e-9；缺失 ≠ null；不得因 `active:false`/停用裁剪算法与常量。
 
 ---
 
@@ -31,10 +31,10 @@
 
 | 文件 | 行数 | 导出（数量） | 核心入口/行号 |
 |---|---|---|---|
-| `buy-point-snapshot.js` | 1885 | 17（2 函数 + 15 常量/helper） | `bpTEndOf` L128；`bpInWin` L138；`detectSwings` L151；`computeBuyPointDerived` L196；`buildBuyPointSnapshot` L1851；导出 L1867–1885 |
-| `buy-point-state-builder.js` | 394 | 2 | `buildBuyPointState` L59；`MAX_STATE_CHARS` L22/394；格式化 helper L31–52 |
+| `buy-point-snapshot.js` | 1885 | 17（**5 函数**：`buildBuyPointSnapshot/computeBuyPointDerived/bpTEndOf/bpInWin/detectSwings` + **12 常量**） | `bpTEndOf` L128；`bpInWin` L138；`detectSwings` L151；`computeBuyPointDerived` L196；`buildBuyPointSnapshot` L1851；导出 L1867–1885 |
+| `buy-point-state-builder.js` | 394 | 2（**停用参考，不迁移/不验收**） | `buildBuyPointState` L59；`MAX_STATE_CHARS` L22/394；格式化 helper L31–52 |
 | `buy-point-result-mapper.js` | 567 | 15（1 函数 + 14 常量） | 常量 L82–190；`_choice` L196；`_num/_winNum/_actNum/_chipNum/_openNum` L219–262；`buildBuyPointObservation` L272；导出 L551–567 |
-| `BuyPointCheckService.js` | 999 | 2（类 + DEFAULTS） | `DEFAULTS` L74–83；ctor L111–174；`evaluateFactorPreBuy` L205；`prepareGateLayer` L290；`evaluateFactorBp` L350；`gateBuyPoint` L418；`_chain` L460；`_writeRow` L923；导出 L999 |
+| `BuyPointCheckService.js` | 999 | 2（`BuyPointCheckService` + 导出常量键 **`BUY_POINT_CHECK_DEFAULTS`**，值=DEFAULTS） | `DEFAULTS` L74–83；ctor L111–174；`evaluateFactorPreBuy` L205；`prepareGateLayer` L290；`evaluateFactorBp` L350；`gateBuyPoint` L418；`_chain` L460；`_writeRow` L923；导出 L999 |
 | `participant-profile.js` | 134 | 5 | 常量 L28–37；`selectTopBuyers` L40；`median` L59；`aggregateParticipantProfile` L72；导出 L128–134 |
 
 `buy-point-snapshot.js` 导出的 17 项（L1867–1885，**导出清单本身是测试锚，须逐项一致**）：
@@ -44,7 +44,7 @@
 `buy-point-result-mapper.js` 导出 15 项（L551–567）：
 `buildBuyPointObservation`、`DIMENSION_IDS`、`PRICE_TREND_LEVELS`、`ACTIVITY_LEVELS`、`STUFFING_MAX_EQ_WALLETS`、`DUMP_EXEMPT_TOTAL_VOLUME_BNB`、`HOLDER_CONCENTRATION_LEVELS`、`PRICE_LEVEL_LEVELS`、`MARKET_PATTERN_LEVELS`、`PATTERN_GATE_POOR_BUCKETS`、`NORMAL_ENTRY_LAUNCH_PCT`、`ENTRY_SHAPE_LEVELS`、`ENTRY_GATE_POOR_BUCKETS`、`CHIP_GATE_ENABLED`、`ASSESSMENT_LEVELS`。
 
-`BuyPointCheckService` 实例方法/访问器（15 项 + ctor）：`constructor`（L111）、`enabled` getter（L176）、`factorEnabled` getter（L178）、`factorMode` getter（L181）、`drain`（L184）、`evaluateFactorPreBuy`（L205）、`prepareGateLayer`（L290）、`evaluateFactorBp`（L350）、`gateBuyPoint`（L418）、`_chain`（L460）、`_ensureLlm`（L632）、`_version` getter（L646）、`_now`（L650）、`_client`（L652）、`_loadArbBotWallets`（L671）、`_participantProfile`（L709）、`_log`（L734）、`_pullTicks`（L751）、`_pullTicksDb`（L773）、`_shadowAudit`（L819）、`_watermarkOf`（L842）、`_latestQuoteToken`（L848）、`_normalizeMeta`（L855）、`_loadCreateMeta`（L873）、`_runJev`（L898）、`_writeRow`（L923）。
+`BuyPointCheckService` 实例方法/访问器（**25 项 + ctor**；`Object.getOwnPropertyNames(prototype)` 实测 26 项含 `constructor`）：`constructor`（L111）、`enabled` getter（L176）、`factorEnabled` getter（L178）、`factorMode` getter（L181）、`drain`（L184）、`evaluateFactorPreBuy`（L205）、`prepareGateLayer`（L290）、`evaluateFactorBp`（L350）、`gateBuyPoint`（L418）、`_chain`（L460）、`_ensureLlm`（L632）、`_version` getter（L646）、`_now`（L650）、`_client`（L652）、`_loadArbBotWallets`（L671）、`_participantProfile`（L709）、`_log`（L734）、`_pullTicks`（L751）、`_pullTicksDb`（L773）、`_shadowAudit`（L819）、`_watermarkOf`（L842）、`_latestQuoteToken`（L848）、`_normalizeMeta`（L855）、`_loadCreateMeta`（L873）、`_runJev`（L898）、`_writeRow`（L923）。
 
 ### 0.2 现行运行时与两代语义（先读，防按旧文档实现）
 
@@ -59,11 +59,20 @@
 | 引擎门层 | 旧挂点 `_bpGateEvaluate`（串行；`gateBuyPoint` inflight join + `awaitMs` 竞速 fail-closed） | 全因子代包走统一门层 `AbstractTradingEngine._gateLayerEvaluate`（`_gateLayerUnified`）：`prepareGateLayer` 一次内存取数 → `evaluateFactorBp`（无 inflight/竞速/冷却） |
 | 回测 | `BacktestEngine` 不接（signalGate 腿排除） | `signalGateReal:true` 且三模块 v2 时接统一门层（`persist:false` 零写全局表，`anchorMs` 截断防前视） |
 
+**Lead 先行裁定（已固化，作为 Rust 边界与验收依据）**：
+1. **Jev v1 / LLM / prompt 停用不迁**：`buy-point-state-builder.js` 与 `llm/buy-point-questions.mjs` 题面文本不迁移、不验收；v2 恒 `state=null`/`jev_prompt=null`（只保 v2 确定性数据字段：`answers_raw.model='factor@BPF3'`、`answers_raw.answers={}`、`question_version='BPF3'`）；Rust 遇 Jev v1/legacy 路径 **fail-fast**（`module_registry` 由 `richer-strategy` T2 承载，`Jev v1 module excluded by Gate 0`）。
+2. **以现行代码运行语义为准**：BPF3 / mapper 5 维 / 活跃度门已删 / 位置门已退役 / `CHIP_GATE_ENABLED=false` / crash 不在 FP 挂链；但 crash/malicious_dump 等纯函数臂/判据仍由 `factor-checks.md` **完整迁移**（供 pointType/历史臂与参数化测试），不重新挂回 FP 链、不在 BP 模块重复实现。
+3. **`prepareGateLayer` 首次 arbBot 预载**：允许注入/缓存设计（fixture/单测注入 Set → `from()` 0 调用）；生产首次 `await _loadArbBotWallets()` 触发加载/DB 照 JS 语义；不新增信号路径 DB。
+4. **146 anchors 投影严格保持现状，不补齐**（缺口只记录在 §2.3）。
+5. **JS quirk 默认逐位复刻**（`dt=NaN`、`anchorTickCount` 未校验、舍入/排序/tie 等），不登记修复分歧。
+6. **`PARTICIPANT_PROFILE`（`participant-profile.js`，PP1）是现行 v2 观察段**（T193），**不随 Jev 停用**：纯函数与 service 观察挂点保留迁移/验收（默认关、零 DB、不进门）。
+7. **旧门链不迁**：`gateBuyPoint`（非 unified 路径）/`_chain`（legacy Jev 路径）/`_bpGateEvaluate` 仅作 JS 现状参考，Rust 不实现、不测试旧链行为；统一门层只走 `prepareGateLayer` + `evaluateFactorBp` + `evaluateFactorPreBuy(prebuilt)`。
+
 **关键事实（与任务卡旧描述/部分文档的漂移，按现役代码）**：
 1. 维度题清单 `DIMENSION_IDS` 只有 **5 个**：`price_trend`、`holder_concentration`、`price_level`、`market_pattern`、`entry_shape`（mapper L82–88）。**`activity_level` 已被移出**（T144/BP68，活跃度门整门删除——mapper 的 `gateArms=[]` L338–339）；`price_trend`/`price_level` 题对象已删但保留在 `DIMENSION_IDS` 做旧档桶域校验；题集 `buildBuyPointQuestions()` 当前只有 **3 题**：`market_pattern`、`entry_shape`、`holder_concentration`（`llm/buy-point-questions.mjs` L46–151；文件头注释“现行 4 题”为陈旧注记）。
-2. **活跃度门（③ low/ultra/burst）在 mapper 已不存在**（T144/BP68）：`gateArms = []`，`ACTIVITY_GATE_POOR_BUCKETS` 导出不存在；low/ultra 判定已迁 FP 因子门（`judgeActivityLevel` 曾用，后随 2026-12-21 老门清理变化，见 §8 OPEN-QUESTION-2/3）。
+2. **活跃度门（③ low/ultra/burst）在 mapper 已不存在**（T144/BP68）：`gateArms = []`，`ACTIVITY_GATE_POOR_BUCKETS` 导出不存在；low/ultra 判定原迁 FP 因子门（`judgeActivityLevel` 为旧名，后随 2026-12-21 老门清理变化/已删）；按 Lead 裁定以现行代码为准（活跃度门不在 BP、也不在 FP 现行臂链；见 §8 Q2/Q3 已裁定）。
 3. **统一位置门（⑤ `NORMAL_ENTRY_LAUNCH_PCT=28.5`）在 mapper 已不消费**（T156）：常量仍导出（L127），`vsLaunch` 在 `buildBuyPointObservation` 内被算出但**未使用**（L277–278 死变量）；`none` 盘面不再因价格位置拒。
-4. **crash / malicious_dump 两桶仍保留在 mapper 门链**（`ENTRY_GATE_POOR_BUCKETS=['crash','malicious_dump']` L162），但 BPF3 空答案下不会触发；代码侧数值判序函数在 `factor-pre-buy-check.js` 导出（`judgeMaliciousDump` L4891、`judgeCrashNumeric` L4964、`judgeCrashForm` L5058），**当前 `evaluateFactorPreBuy` 未挂接它们**（`_test_factor_prebuy_check.cjs` L36–49 将 `malicious_dump`/`crash_numeric`/`crash_form` 列入 28 个已删门；`_test_crash_form_gate.cjs` 只单测纯函数；`scripts/buy-point/run.mjs` L131–132 离线调用）。
+4. **crash / malicious_dump 两桶仍保留在 mapper 门链**（`ENTRY_GATE_POOR_BUCKETS=['crash','malicious_dump']` L162），但 BPF3 空答案下不会触发；代码侧数值判序函数在 `factor-pre-buy-check.js` 导出（`judgeMaliciousDump` L4891、`judgeCrashNumeric` L4964、`judgeCrashForm` L5058），**当前 `evaluateFactorPreBuy` 未挂接它们**（`_test_factor_prebuy_check.cjs` L36–49 将 `malicious_dump`/`crash_numeric`/`crash_form` 列入 28 个已删门；`_test_crash_form_gate.cjs` 只单测 `judgeCrashForm`；`scripts/buy-point/run.mjs` L131–132 离线调用前两者）。按 Lead 裁定：**完整迁移归 `factor-checks.md`（retained_judges），不挂回 FP 链、不在 BP 模块重复实现**（见 §8 Q3）。
 5. **筹码门（④）停用开关**：`CHIP_GATE_ENABLED=false`（mapper L177）。`chipArms` 照算（holder_concentration=strong），但仅在开关为 true 时进入决策（L358–360）。本文件要求 Rust **保留该代码分支与常量**，测试可参数化置 true 对拍。
 6. **塞单门（⓪）为当前 BPF3 唯一代码拒因**：`stuffingHit = eqWallets !== null && eqWallets >= STUFFING_MAX_EQ_WALLETS(8)`（mapper L348–351；`STUFFING_MAX_EQ_WALLETS` L133；service 另有同式 `stuffingOnly` 快路径 L354–368 / L539–554）。
 
@@ -72,7 +81,7 @@
 - `pointtype-arm-matrix.json`：
   - 29 pointType（active 11 / inactive 18）、7 sellPointType、119 `gateArms` 码、490 FA 因子键。
   - **buyPoint policy 分布（Node 实测自矩阵）**：`stuffingOnly` 25 类；`skip` 1 类（`quiet_hold_low_turnover`，active）；`buyPoint` 缺省 3 类（`strongbacker_solo_dance` inactive、`unfired_low_activity` inactive、`normal` active）。`normal` 缺省经 `resolveGateActivation` 落为 `full`（`gate-layer.js` L55）。active 11 类 = 9 类 `stuffingOnly` + `quiet_hold_low_turnover` `skip` + `normal` `full`。
-  - 与 BP 直接相关的矩阵元素：`gateArms` 不含 `stuffing_gate`（塞单门是 BP 门的代码门行，不是 FP 臂码）；`gateArms` 仍含 `arb_bot_holdings`/`oversell_residual`，且 `policyMissingFromGateArms` 8 名含这两个（矩阵自动提取仍保留；FP 侧已删臂，见 §8 OPEN-QUESTION-3）。
+  - 与 BP 直接相关的矩阵元素：`gateArms.codes`（119）**不含** `stuffing_gate`（塞单门是 BP 门的代码门行，不是 FP 臂码），也**不含** `arb_bot_holdings`/`oversell_residual`（Node 实测 `includes` 均 false）；`arb_bot_holdings`/`oversell_residual` 只列于 `gateArms.policyMissingFromGateArms`（8 名：`act_low, arb_bot_holdings, fam_holding_dumping, fam_holding_thin, gap_split_shape, oversell_residual, split_buy_mid, wash_wallet_cluster`，对应部分 policy 的旧豁免引用）；FP 侧已删臂，矩阵仅留引用缺失记录（见 §8 Q3）。
   - 本模块**不定义** pointType / FA 因子键。
 - 测试矩阵（`test-matrix.json` 相关建议 crate=`richer-analysis` / `richer-strategy`）与基线实测（2026-12-24 本地 `node test/<file>`，零 DB 零网络）：
 
@@ -97,11 +106,11 @@
 ### 0.4 明确不在本文件范围
 
 - `cheat-snapshot.js` 的 `computeDerived` 全量实现（本文件只列 BP 消费到的字段与精确公式/行号，契约见 §3.2/§3.7）。
-- `factor-pre-buy-check.js` 全部臂与判据（归 M3 factor-gates spec；本文件只列其读 `snapshot`/`snapshot.buyDerived` 的键，§3.7）。
-- `gate-layer.js` 非 BP 门/决策全貌（归 factor-gates/strategy spec；本文件只锁 BP 段与行形状）。
-- 引擎编排 `_gateLayerEvaluate`/`_bpGateEvaluate`、`BacktestEngine` 装载与回测接线（M5/M2 spec；本文件锁调用契约及回测零写语义）。
+- `factor-pre-buy-check.js` 全部臂与判据（权威归 `factor-checks.md`；含保留纯函数 `judgeMaliciousDump`/`judgeCrashNumeric`/`judgeCrashForm` 的完整迁移，本文件不重复实现，只列其读 `snapshot`/`snapshot.buyDerived` 的键，§3.7）。
+- `gate-layer.js` 非 BP 门/决策全貌与 15 导出（权威归 `factor-checks.md` §4；本文件只锁 BP 侧契约并回链）。
+- 引擎编排 `_gateLayerEvaluate`、`BacktestEngine` 装载与回测接线（M5/M2 spec；本文件锁调用契约及回测零写语义）；旧挂点 `_bpGateEvaluate` 仅 JS 参考，Rust 不实现（§5/§8 Q10）。
 - Web/信号页渲染（M6）、runbook/CLI 部署工具。
-- Jev 题面文本与 LLM 调用（Gate 0 不迁；本文件列字段/常量与 fail-fast 要求）。
+- Jev 题面文本、state-builder 与 LLM 调用（Gate 0/Lead 裁定不迁；本文件仅列 v2 默认字段/常量与 fail-fast 要求）。
 - 门控阈值/pointType 判据（注册表数据，单一真相源为 `point-type-router.js` 与 `strategy_library` 最新版）。
 
 ---
@@ -157,7 +166,7 @@
   - `stuffingHit` 真 → `assessment={bucket:'poor',prob:null,rule:'stuffing_gate'}`；否则 `{bucket:'neutral',prob:null,rule:'gates_passed'}`；
   - `anchors` 仍按 146 键完整投影（digest/signal metadata 可观测）。
 - `stuffingOnly` 路径（policy 25 类、含 9 个 active 类）：不调 `answerBuyPointQuestions`/mapper；命中→`{bucket:'poor',prob:null,rule:'stuffing_gate'}`，未中→`{bucket:'neutral',prob:null,rule:'policy_stuffing_only'}`；`policy:'stuffingOnly'`；`dimensions/anchors/model/usage=null`；命中或 eqW 非 null 时带 `stuffingEqWallets`。
-- 判决：BPF3 全门路径**唯一代码拒因 = 塞单门**（见 §8 OPEN-QUESTION-2/3 关于 crash/malicious_dump 的去向）。
+- 判决：BPF3 全门路径**唯一代码拒因 = 塞单门**（见 §8 Q2/Q3 已裁定：crash/malicious_dump judge 归 factor-checks 完整迁移、不在 BP/FP 门链）。
 
 ---
 
@@ -184,7 +193,7 @@
 | `wallet` | 派生 | `walletOf(r) = r.sender_address || r.trader_address || null`（**原样大小写**，不回小写；L280–282） |
 
 - 排序：`sorted = [...rows].sort((a,b) => (a.block_number ?? 0)-(b.block_number ?? 0) || (a.log_index ?? 0)-(b.log_index ?? 0))`（JS 稳定排序，L335–339）。`tick.i` = 排序后下标（0 基）。
-- 时间基准：`createdMs = tokenMeta.createdAt ? Date.parse(tokenMeta.createdAt) : null`；`baseMs = Number.isFinite(createdMs) ? createdMs : (sorted.length ? Date.parse(sorted[0].block_time) : null)`；`dtBase = Number.isFinite(createdMs) ? 'created' : 'first_tick'`。`dt = Number.isFinite(ms) && baseMs !== null ? Math.round((ms - baseMs)/1000) : null`（L341–352）。**quirk**：若 `block_time` 不可解析而 `baseMs` 为 NaN（非 null），`dt` 得到 `NaN`（不是 null）；见 §4 Q-BP-14。
+- 时间基准：`createdMs = tokenMeta.createdAt ? Date.parse(tokenMeta.createdAt) : null`；`baseMs = Number.isFinite(createdMs) ? createdMs : (sorted.length ? Date.parse(sorted[0].block_time) : null)`；`dtBase = Number.isFinite(createdMs) ? 'created' : 'first_tick'`。`dt = Number.isFinite(ms) && baseMs !== null ? Math.round((ms - baseMs)/1000) : null`（L341–352）。**`dt=NaN` 精确语义（实测 P-NaN-1/2）**：`baseMs` 可为 `NaN`（createdAt 缺失/非法且排序首行 `block_time` 不可解析）；**某行 `block_time` 可解析（`ms` finite）且 `baseMs=NaN` 时该行 `dt=NaN`**；**该行 `block_time` 不可解析（`ms=NaN`）时 `dt=null`**。因此全坏行/单行坏行所有 `dt=null`，不会出现 NaN；只有「排序首行坏 + 后续可解析行」才得 `[null,NaN,NaN,…]`。`dt=NaN` 的 `bpTEndOf` 与下游后果见 §3.1/§4 Q-BP-14。
 - `anchor.tickCount = Number.isFinite(options.anchorTickCount) ? options.anchorTickCount : ticks.length`（L376）。
 - `capped = options.capped === true`；`tokenMeta = {...tokenMeta}`（浅拷贝）。
 - 钱包聚合 `wallets = aggregateWallets(ticks, tokenMeta)`（L394–413）：跳过 `!t.wallet` 与 `isRouterWallet(t.wallet)`（小写命中 9 址）；字段 `{w, buyBnb, buyN, sellBnb, sellN, buyTok, sellTok, maxBuyBnb, firstBuyDt, firstSellDt, lastActDt, isCreator}`；按 `buyBnb` 降序（稳定，等值保持首次出现序）；`isCreator = w.toLowerCase() === creatorAddress.toLowerCase()`；`firstBuyDt`/`firstSellDt` 仅首笔非 null dt 写入（先遇先得）；`lastActDt = max 非 null dt`；`maxBuyBnb` = 单笔 BUY 最大（`bnb || 0`，含尘；不累计）。`buyTok/sellTok` 行缺列按 0 累加（L403）。
@@ -246,7 +255,9 @@
 - 完整 146 键清单（探针 `Object.keys` 实测顺序）：
   `tokenAgeSec,spanSec,currentVsAthPct,secSinceAth,launchPriceBnb,currentVsLaunchPct,athVsLaunchPct,minVsLaunchPct,curVsMinGapPct,launchCovered,mcapBnb,mcapPeakBnb,mcapFromPeakPct,holdersNow,holdersDelta60,chg5Pct,chg10Pct,chg30Pct,maxChg5Pct,maxDn5Pct,nearMaxUp5Pct,nearMaxDn5Pct,recentDip5Pct,recentDip5SecAgo,recentDip5UnrecoveredPct,firstBuyBnb,firstBuySharePct,firstBuyDtSec,swingHighCount,swingLowCount,swingLastDir,secSinceSwingHigh,secSinceSwingLow,currentVsSwingHighPct,currentVsSwingLowPct,swingRisePct,swingRiseSec,swingMaxAmplPct,win30BuyBnb,win30SellBnb,win30BuyN,win30SellN,win30NetBnb,win30BuySharePct,win30TicksPerMin,win30Buyers,win30Sellers,win30NewBuyers,win60BuyBnb,win60SellBnb,win60BuyN,win60SellN,win60NetBnb,win60BuySharePct,win60TicksPerMin,win60Buyers,win60Sellers,win60NewBuyers,win120BuyBnb,win120SellBnb,win120BuyN,win120SellN,win120NetBnb,win120BuySharePct,win120TicksPerMin,win120Buyers,win120Sellers,win120NewBuyers,top1BuyPct60,top1SellPct60,routerBuyPct60,halfTpmEarly,halfTpmLate,burst5N,burst5BuyBnb,burst5Wallets,bundledBlockBnb,bundledBlockWallets,bundledBlockN,bundledBlockDt,exactEqualBlockMaxWallets,dumpBlockBnb,dumpBlockDropPct,dumpBlockSellers,dumpBlockTopSellerPct,dumpBlockFollowBuyRatio,dumpBlockFollowBuyBnb,dumpBlockSecToAnchor,dump2BlockBnb,dump2BlockDropPct,dump2BlockSellers,dump2BlockTopSellerPct,dump2BlockFollowBuyRatio,dump2BlockFollowBuyBnb,dump2BlockSecToAnchor,totalVolumeBnb,phaseSplitSecSinceFirstSell,phaseSplitPreBuyBnb,phaseSplitPreBuyN,phaseSplitPreBuySharePct,phaseSplitPostBuyBnb,phaseSplitPostBuyN,phaseSplitPostSellBnb,phaseSplitPostSellN,phaseSplitPostBundledBnb,phaseSplitPostBundledN,bigHolderSellBnb60,exitSellerCount60,actSpanSec,actTickCount,actIdlePct,actBuyMedianBnb,actThroughputBnbPerMin,actMaxDrawdownPct,actNearSegTickN,actNearSegTicksPerMin,actNearSegBuyMedianBnb,actNearSegBnbPerMin,actNearSegMaxGapSec,actNearSegBuyN,actNearSegSellN,actNearTail5TickN,actNearTail5BuyN,actNearTail5BuyBnb,actNearTail10TickN,actNearTail10BnbPerMin,actNearPre20BnbPerMin,actNearTail10SellWallets,actNearTail5BuySharePct,chipFamousDominancePct,chipFamousFollowerTop3Pct,chipFamousGroupBuyPct,chipPosHolderCount,chipTop1HoldCircPct,chipTop1Top2HoldCircPct,chipTop3HoldCircPct,chipSameBlockHoldPct,chipEqualBandHoldPct,chipBuyersTotal,openSegBuyBnb,openSegBuyN,openSegBuySharePct,openSegBigBuyN,openSegBigBuyBnb,openLateBuyBnb,openLateTicksPerMin`。
 - 观测记录**无 `verdict`/`grade`/`score`/`recommendation` 键**（`_test_buy_point_lib` E 断言 JSON 反证）；`rule` 是门来源留痕。
-- 未投影进 anchors 的 `buyDerived` 键（parity 缺口，须按现状保留）：`madeHigh120`、`priceBuckets`、`swingPoints`、`swingLegs`、`launchMinVsFloorPct`、`launchSquad`、`launchDefer`、`win[W].maxBuyBnb`、`rateTrend`、`exactEqualBlockClusters`、`bigHolderSellerMinBuyRatio60`、`oversellBnb`、`oversellerN`、`anchorWalletN`、`oversellSecToAnchor`、`arbBotHoldCircPct`、`arbBotHolderN`、`chip.holderHHI`、`chip.holderHHIEntities`、`chip.circSupplyPct`、`activity.nearTail7BuyN`、`activity.nearTail10BuyN/BuyBnb/SellBnb`、`activity.actWeightedThroughputBnbPerMin`、`activity.nearPre10GapSec/Wallets`、`famousTraces`、`burstWaveQuality`、`famBurstWave`、`firstBuyWallet`。消费方可直接从 `buyDerived` 读（FP/研究工具如此）。
+- 未投影进 anchors 的 `buyDerived` 字段（parity 缺口；**Lead 裁定严格保持现状，不补齐**；按程序化全键 diff，除下表外 146 anchors 与 derived 无其它遗漏：`openSeg` 7/7、`burst5In120` 3/3、`win` 10/11×3、`activity` 21/28、`chip` 10/13）：
+  - **顶层整对象/数组/标量**（24）：`madeHigh120`、`priceBuckets`、`swingPoints`、`swingLegs`、`launchMinVsFloorPct`、`launchSquad`、`launchDefer`、`rateTrend`、`exactEqualBlockClusters`、`bigHolderSellerMinBuyRatio60`、`oversellBnb`、`oversellerN`、`anchorWalletN`、`oversellSecToAnchor`、`arbBotHoldCircPct`、`arbBotHolderN`、`famousTraces`、`burstWaveQuality`、`famBurstWave`、`firstBuyWallet`（另 `win`/`activity`/`chip`/`bundledBlock`/`dumpBlock`/`dump2Block`/`phaseSplit` 见嵌套缺项）；
+  - **嵌套缺项**：`win[W].maxBuyBnb`（3 键）、`activity.nearTail7BuyN`、`activity.nearTail10BuyN`、`activity.nearTail10BuyBnb`、`activity.nearTail10SellBnb`、`activity.actWeightedThroughputBnbPerMin`、`activity.nearPre10GapSec`、`activity.nearPre10Wallets`（7 键）、`chip.holderHHI`、`chip.holderHHIEntities`、`chip.circSupplyPct`（3 键）、`bundledBlock.block`（1 键：anchors 仅有 `bundledBlockBnb/Wallets/N/Dt`）、`dumpBlock.block`、`dumpBlock.block2`、`dumpBlock.dt`、`dumpBlock.endDt`（4 键）、`dump2Block.block`、`dump2Block.block2`、`dump2Block.dt`、`dump2Block.endDt`（4 键）、`phaseSplit.firstSellDt`、`phaseSplit.preDustBuyN`、`phaseSplit.preDustSellN`、`phaseSplit.postBundledBlock.block`（4 键）。消费方可直接从 `buyDerived` 读（FP/研究工具如此）。
 
 ### 2.4 service 输出契约
 
@@ -299,17 +310,17 @@
         mcapBnb, mcapPeakBnb, mcapFromPeakPct, holdersNow, holdersDelta60 }, // 各 ?? null
   participantProfile: participantProfile ?? null }
 ```
-- `_persist=false`（回测隔离）：`_writeRow` 首行即 `stats.persistSkipped++` 并返回（L926）——`evaluateFactorBp`/`_chain` 均零写。
+- `_persist=false`（回测隔离）两条路径语义不同（Lead/QA B4）：**`evaluateFactorBp` 的 guard 是 `if (opts.writeRow === true && this._persist)`（L380）→ `persist=false` 时根本不调用 `_writeRow`，零写且 `stats.persistSkipped` 保持 0（实测 P-persist：`analyzed=1, factorAnswered=1, persistSkipped=0`）**；只有真正进入 `_writeRow` 的路径（旧 `_chain` JS 参考路径或直接调用 `_writeRow`）才在 L926 `stats.persistSkipped++` 并返回。Rust 统一门层仅保留前者（`evaluateFactorBp`）路径。
 - 写失败：`stats.writeFailed++` + logger.error，不重试不抛（L992–995）。
 - 首行防线：进程内 `_promptWritten` Set（键 `${token}\0${version}`），仅首行成功写后加入；版本变化会再落一次；`raw=null`（timeout/error 行）不置 Set 也不写 prompt。
 - 全局表 `buy_point_analyses` 行属 token 级资产；服务无粘滞/拉黑/终态（`_test_buy_point_check_service` H 锁 `_sticky/isBlocked/_blacklist` 绝迹）。
 
 ### 2.6 其他 DB / 外部接口
 
-- `_pullTicksDb(token, anchorMs)`（L773–813）：`SELECT TICK_SELECT_COLUMNS`（L90：`block_time,block_number,log_index,tx_hash,trade_type,bnb_amount,token_amount,price_bnb,price_outlier,trader_address,sender_address,quote_token`）`.eq('token_address', token)`；anchorMs 非空 → `.lte('block_time', new Date(anchorMs).toISOString())`（tail 与 head 查询**两处**均加，源码锁 `_test_buy_point_check_service` I）；tail：`order('block_number', desc).order('log_index', desc).limit(pullLimit)`；空→`{rows:[],anchorTickCount:0,capped:false,watermark:null,quoteToken:null}`；未满帽→反转 tail 为升序，`anchorTickCount=rows.length, capped:false`；满帽（tail.length === pullLimit）→ head 查询 `order asc limit headLimit`，按 `${block_number}:${log_index}` 去重，`rows = headOnly.concat(tailRows.reverse())`，`anchorTickCount = tailRows.length`（=pullLimit，不是 rows.length），`capped:true`（L789–812）。错误即 throw（由 `_chain` 外层 catch 为 `chain_error`）。
+- `_pullTicksDb(token, anchorMs)`（L773–813，**仅旧 `_chain` 参考，Rust 不迁**）：`SELECT TICK_SELECT_COLUMNS`（L90：`block_time,block_number,log_index,tx_hash,trade_type,bnb_amount,token_amount,price_bnb,price_outlier,trader_address,sender_address,quote_token`）`.eq('token_address', token)`；anchorMs 非空 → `.lte('block_time', new Date(anchorMs).toISOString())`（tail 与 head 查询**两处**均加，源码锁 `_test_buy_point_check_service` I）；tail：`order('block_number', desc).order('log_index', desc).limit(pullLimit)`；空→`{rows:[],anchorTickCount:0,capped:false,watermark:null,quoteToken:null}`；未满帽→反转 tail 为升序，`anchorTickCount=rows.length, capped:false`；满帽（tail.length === pullLimit）→ head 查询 `order asc limit headLimit`，按 `${block_number}:${log_index}` 去重，`rows = headOnly.concat(tailRows.reverse())`，`anchorTickCount = tailRows.length`（=pullLimit，不是 rows.length），`capped:true`（L789–812）。错误即 throw（由 `_chain` 外层 catch 为 `chain_error`）。
 - `_watermarkOf(rowsAsc)`：最后一行 `block_number` 非 null → `{block: last.block_number, log: last.log_index ?? null, key: `${block}:${log ?? 0}`}`；否则 null（L842–846）。
 - `_latestQuoteToken(rowsAsc)`：从尾向前找首个 truthy `quote_token`（L848–853）。
-- `_loadCreateMeta(token)`（L873–895）：查 `wss_events.select('payload').eq('token_address',token).eq('kind','token_create').limit(1)`；`out = {creator: p.creator || null, txHash: p.txHash || p.tx_hash || null}`；错误/无行吞掉返回 `{}`（fail-open）；token 级终身进程缓存 `_createMetaCache`（Map）。只在旧 `_chain`/`evaluateFactorPreBuy` 非 prebuilt 路径调用；统一门层 `prepareGateLayer` 不调（零 DB）。
+- `_loadCreateMeta(token)`（L873–895，**仅旧路径参考，Rust 不迁**）：查 `wss_events.select('payload').eq('token_address',token).eq('kind','token_create').limit(1)`；`out = {creator: p.creator || null, txHash: p.txHash || p.tx_hash || null}`；**错误/无行吞掉返回 `{}` 且失败结果同样写入 `_createMetaCache`（Map，token 级终身缓存——后续不再查）**。只在旧 `_chain`/`evaluateFactorPreBuy` 非 prebuilt 路径调用；统一门层 `prepareGateLayer` 不调（零 DB）。
 - `gmgn_wallet_profiles`（T193 观察段 / T198 arbBot 预载）：见 §3.5/§3.6。
 - `pullTicks(token, anchorMs)` 契约（引擎注入，`prepareGateLayer` 必传函数；回测 `memPullTicksFromIndex` L171–212；实时 collector `pullTokenTicks(token, pullLimit=3000, headLimit=300)`）：
   - 返回 `null` → `ring_miss`；`rows` 非数组或空 → `ring_miss`；`partial===true` → `ring_partial`（D4：非 TokenCreate 播种条目/被清扫后复活条目）；
@@ -323,9 +334,13 @@
 
 ### 3.1 时间/窗口/摆动原语
 
-**`bpTEndOf(ticks)`（L128–135）**：遍历 ticks，跳过 `dt===null||undefined`，取最大值；无有效 dt → null。注意是 **max dt**，不是 ticks 末行 dt（与 `famousTraces` 内 `tEndFt=ticks[last].dt` 及 `oversell` 内 `_ticks[last].dt` 不同）。
+**`bpTEndOf(ticks)`（L128–135）**：遍历 ticks，跳过 `dt===null||undefined`；`if (tEnd===null || t.dt > tEnd) tEnd=t.dt`。**NaN 语义（实测 B1）**：只跳过 null/undefined——**遇到首个非 null 的 `NaN` dt 时 `tEnd===null` 分支成立，`tEnd` 置 `NaN`**；后续 `t.dt > NaN` 恒 false（即使后续是有限数也不替换）→ **返回 `NaN` 而非 null**。仅当全部 dt 为 null/undefined 或空 ticks 时返回 null；若首个非 null dt 是有限数、其后出现 NaN，则保持有限数（`NaN > finite` 为 false）。注意它取 max dt，不是 ticks 末行 dt（与 `famousTraces` 内 `tEndFt=ticks[last].dt` 及 `oversell` 内 `_ticks[last].dt` 不同）。
+**`tEnd=NaN` 下游后果（实测 P-NaN-2：3 行全 BUY，首行 `block_time:'bad'`、后两行 10s/20s，无 createdAt → `dt=[null,NaN,NaN]`、`bpTEndOf=NaN`、`dtBase='first_tick'`）**：
+- `bpInWin(t,NaN,W)` 对所有行恒 false（`dt > NaN`/`dt <= NaN` 均 false），窗口族 `win[W]` 全 0（`buySharePct:null`）；`top1*`/`halfTpm*`/`burst5In120` 等基于 `bpInWin` 的族同空（`burst5In120`/`bundledBlock` 不依赖窗，照算）。
+- 但 `t.dt !== null/undefined` 为真，**NaN 行仍进入只做 null 守卫的其它族循环**：`tokenAgeSec=NaN`、`spanSec=NaN`、`holdersNow=3`、**`holdersDelta60=1`**（`holdersAt(null)` 计全部 3 行含 null-dt 行；`holdersAt(NaN)` 跳过 `t.dt===null` 行、`t.dt > NaN` 恒 false 计 2 行 → 3−2=1）；`openSeg`：`dts` 过滤后只剩 `[NaN,NaN]`，`Math.min(...dts)=NaN`，`NaN===null` 与 `NaN>90` 均 false 故进入；循环跳过 null-dt 行，NaN 行 `dt<30` 为 false 落入 late 分支，`openBuy` 全 0、`buySharePct=0`（totalBuyBnb=0.6>0）、`lateBuyBnb/lateTicksPerMin=null`（`spanSec=NaN` → `hasLate=false`）；`firstBuy`：首笔 BUY=坏行 `bnb=0.1`、`firstBuySharePct=16.7`（0.1/0.6）、`firstBuyDtSec=null`；`priceBuckets.length=2`（rel 含两个 NaN-dt 行，桶 `dt:NaN`）、`swingHighCount=0/swingLowCount=0/swingLastDir=0/swingMaxAmplPct=null`、`chg=9.09`（NaN 比较不选 prev → 自 rel[0] 起算）；`totalVolumeBnb=0.6`；`launchCovered=false/launchPriceBnb=null`；`launchSquad/launchDefer=null`；`activity.nearTail*` 全 0；`madeHigh120=false`、`secSinceAth=NaN`（`tEnd-arc.athDt`）。
+- fixture 必须锁 P-NaN-2 这批完整下游值（见 §4 Q-BP-14 / fixture #29）。
 
-**`bpInWin(t, tEnd, W)`（L138–140）**：`tEnd !== null && t.dt !== null && t.dt !== undefined && t.dt > tEnd - W && t.dt <= tEnd`。半开区间 `(tEnd-W, tEnd]`，下界严格大于；`dt` 等于 `tEnd−W` 不入窗（B 组单测锁 L1056）。
+**`bpInWin(t, tEnd, W)`（L138–140）**：`tEnd !== null && t.dt !== null && t.dt !== undefined && t.dt > tEnd - W && t.dt <= tEnd`。半开区间 `(tEnd-W, tEnd]`，下界严格大于；`dt` 等于 `tEnd−W` 不入窗（B 组单测锁 L1056）。`tEnd=NaN` 或 `t.dt=NaN` 时恒 false（`bpInWin({dt:NaN},NaN,30)===false` 实测），**不纳入窗口**；但 NaN 值本身不是 null，会被其它只判 null 的循环处理（见上条）。
 
 **`detectSwings(rel, thrPct)`（L151–182）**：输入 `rel` 为可靠价 tick 数组（按链上真序），`thrPct` 百分比（默认调用 `BP_SWING_THRESHOLD_PCT=20`）。
 - `rel.length < 2` → `{points:[], legs:[], lastDir:null, ext:null}`（注意空结构 `ext:null`）。
@@ -420,9 +435,9 @@
 - 遍历全部 ticks（按索引 i 与 firstSellIdx 比较）：
   - BUY：`bnb >= BP_PHASE_BUY_DUST_BNB(0.05)`：i<firstSellIdx → preBuyBnb/preBuyN；i>=firstSellIdx → postBuyBnb/postBuyN（由于 firstSellIdx 是 SELL，等价 i>firstSellIdx）；否则（尘买）i<firstSellIdx → preDustBuyN++（后段尘买不计数）。
   - SELL：i>=firstSellIdx → postSellBnb += bnb（**含尘卖**）/postSellN++；i<firstSellIdx → preDustSellN++。
-- `postBundledBlock`：从 `i=firstSellIdx` 起 BUY 且 block 非 null、wallet truthy 且非 router，按 block 计 n/buyBnb；选 `e.n>=2 && (!best || e.buyBnb > best.buyBnb)`（严格）；输出 `{block,n,buyBnb:+toFixed(4)}`。
+- `postBundledBlock`：从 `i=firstSellIdx` 起 BUY 且 block 非 null、wallet truthy 且非 router，按 block 计 n/buyBnb；选 `e.n>=2 && (!best || e.buyBnb > best.buyBnb)`（严格；**quirk Q-BP-25**：LHS `e.buyBnb` 是 raw、RHS `best.buyBnb` 已是 `+toFixed(4)` 的舍入值——实测 raw 1.00004→存储 1；随后 raw 1.00002 > 1 成立而替换，最终输出 `block` 属后者、`buyBnb` 均舍入为 1）；输出 `{block,n,buyBnb:+toFixed(4)}`。
 - 对象：`firstSellDt=firstSell.dt`；`secSinceFirstSell = tEnd!==null && firstSell.dt!=null ? tEnd-firstSell.dt : null`；`preBuyBnb/preBuySharePct = totalSubBuy>0 ? +((preBuyBnb/totalSubBuy)*100).toFixed(1) : null`（totalSubBuy=preBuyBnb+postBuyBnb）；post 各 +toFixed(4)。
-- 测试 F2（L1936–1988）：首卖尘卖 0.005 不打断（首卖 t+10）；preBuy 0.9×3、preDustSellN 1、preBuyShare 80.4%、postBuy 0.22×2（尘买 0.039 不计）、postSell 0.4×2、postBundled 块 9900 3 笔 0.259（含尘买，无尘门）；零像样卖 → null 且 state 不渲染。
+- 测试 F2（L1936–1988）：**首笔尘卖 0.005 不算首卖（不打断轴），首笔像样卖 @t+10（0.25）**；preBuy 0.9×3、preDustSellN 1、preBuyShare 80.4%、postBuy 0.22×2（尘买 0.039 不计）、postSell 0.4×2、postBundled 块 9900 3 笔 0.259（含尘买，无尘门）；零像样卖 → null 且 state 不渲染。
 
 #### 3.2.9 卖压族（token 域；`tokMissing` fail-closed；L718–766）
 `tokMissing = ticks.some(t => t.tok === null || t.tok === undefined)`；若 true → `bigHolderSellBnb60=null, exitSellerCount60=null, bigHolderSellerMinBuyRatio60=null`。
@@ -457,7 +472,7 @@
   - `if (arc.ath>0) athVsLaunchPct = +(((arc.ath/launchPriceBnb)-1)*100).toFixed(1)`；
   - 涨起后最低：`exitThreshold = launchPriceBnb*1.1`；`exitIdx` = rel 中首个 `priceBnb > exitThreshold`（严格大于）；若 `exitIdx>=0 && exitIdx < rel.length-1`：`minRel = min over rel[exitIdx..end]`（含突破笔）；`if (minRel>0) minVsLaunchPct = +(((minRel/launchPriceBnb)-1)*100).toFixed(1)`；否则 null（从未突破/突破点在末位/刚离开无回落）。
   - `if (minVsLaunchPct !== null) curVsMinGapPct = +(currentVsLaunchPct - minVsLaunchPct).toFixed(1)`。
-- 测试实测：rowsA（meta 无 platform，launchCovered）`launchPriceBnb=1e-9, currentVsLaunch=60, athVsLaunch=100, minVsLaunch=20, curVsMinGap=40, launchMinVsFloorPct=null`；探针（rows [1e-9→1.2e-9]）fourmeme/flap/null 三平台：`launchPriceBnb=1e-9,currentVs=20,athVs=20,minVs=null,launchCovered=true,launchMinVsFloorPct=0/0/null`；perTokenP0=2e-9 → `launchPrice=2e-9,currentVs=80,athVs=80,minVs=50`；首买 1e-9、后 0.85e-9 且 fourmeme：`launchPrice=8.5e-10,currentVs=0,launchMinVsFloorPct=-15,minVs=0`；突破点在末位 → `minVs=null,curVsMinGap=null`。A9b 高开票 famous 锚=首可靠价（非常量，entryVs 0 vs 常量伪算 +30.1）；fallback 场景首行 dt=300>90 → famous 锚=平台常量、entryVs +10.0（L600–632）。
+- 测试实测：rowsA（meta 无 platform，launchCovered）`launchPriceBnb=1e-9, currentVsLaunch=60, athVsLaunch=100, minVsLaunch=20, curVsMinGap=40, launchMinVsFloorPct=null`；探针（rows [1e-9→1.2e-9]）fourmeme/flap/null 三平台：`launchPriceBnb=1e-9,currentVs=20,athVs=20,minVs=null,launchCovered=true,launchMinVsFloorPct=0/0/null`；perTokenP0=2e-9 用例（复现输入：meta `{platform:'fourmeme',launchPriceBnb:2e-9}`，rows 价格 `[2e-9(BUY),3e-9(BUY),3.6e-9(BUY)]`，首 BUY 2e-9）→ `launchPrice=2e-9,currentVs=80,athVs=80,minVs=50,curVsMinGap=30`；首买 1e-9、后 0.85e-9 且 fourmeme：`launchPrice=8.5e-10,currentVs=0,launchMinVsFloorPct=-15,minVs=0`；突破点在末位 → `minVs=null,curVsMinGap=null`。A9b 高开票 famous 锚=首可靠价（非常量，entryVs 0 vs 常量伪算 +30.1）；fallback 场景首行 dt=300>90 → famous 锚=平台常量、entryVs +10.0（L600–632）。
 
 #### 3.2.13 锚前尾段与活跃度对象（L925–1020）
 - `cd = snapshot.derived || {}`。
@@ -478,7 +493,7 @@
 `if (!arbBotWallets)`（undefined/null）→ `{null,null}`（空 Set truthy 进入计算）→ 空 wallets → null/null；`posTotal = Σ max((buyTok−sellTok),0)` over ws；`grpNet/grpN` 对 `arbBotWallets.has(e.w)`（**按 e.w 原样大小写**）：`net=(buyTok||0)-(sellTok||0)`；`posTotal<=0` → null/null；输出 `arbBotHoldCircPct=+((grpNet/posTotal)*100).toFixed(2)`（可负），`arbBotHolderN=grpN`。测试 W（L2406–2440）：单址 W_B 55.08/1；两址 13.69/2；未注入 null；空集 0/0；清仓净 0 → 0/0；组净负 -200/0；router 址注入无效 0。
 
 #### 3.2.17 开盘段结构 `openSeg`（BP18；L1110–1147）
-`firstDtAll = dts.length ? Math.min(...dts) : null`；`firstDtAll===null || firstDtAll > 90` → 七键全 null。否则遍历 ticks（`dt==null` 跳过）：`totalBuyBnb += BUY bnb`；`dt < 30`（严格）：BUY → `openBuyBnb/openBuyN`，且 `bnb>=0.3` → `bigBuyN++, bigBuyBnb+=bnb`；`dt>=30`：`lateN++`，BUY → `lateBuyBnb += bnb`。`hasLate = spanSec!==null && spanSec>30`（spanSec 用全部 dts）；返回 `{buyBnb:+toFixed(4), buyN, buySharePct: totalBuyBnb>0 ? +((openBuyBnb/totalBuyBnb)*100).toFixed(1) : null, bigBuyN, bigBuyBnb:+toFixed(4), lateBuyBnb: hasLate ? +toFixed(4) : null, lateTicksPerMin: hasLate ? +((lateN/(spanSec-30))*60).toFixed(2) : null}`。rowsA 实测 `{1.5,2,33.6,2,1.5,2.97,5.33}`；截窗首行>90 全 null（A/C 段）。
+`firstDtAll = dts.length ? Math.min(...dts) : null`（`dts` 含 NaN 时 `Math.min(...dts)=NaN`，`NaN===null`/`NaN>90` 均 false 故**仍进入分支**——P-NaN-2 实测见 §3.1）；`firstDtAll===null || firstDtAll > 90` → 七键全 null。否则遍历 ticks（`dt==null` 跳过）：`totalBuyBnb += BUY bnb`；`dt < 30`（严格）：BUY → `openBuyBnb/openBuyN`，且 `bnb>=0.3` → `bigBuyN++, bigBuyBnb+=bnb`；`dt>=30`：`lateN++`，BUY → `lateBuyBnb += bnb`。`hasLate = spanSec!==null && spanSec>30`（spanSec 用全部 dts）；返回 `{buyBnb:+toFixed(4), buyN, buySharePct: totalBuyBnb>0 ? +((openBuyBnb/totalBuyBnb)*100).toFixed(1) : null, bigBuyN, bigBuyBnb:+toFixed(4), lateBuyBnb: hasLate ? +toFixed(4) : null, lateTicksPerMin: hasLate ? +((lateN/(spanSec-30))*60).toFixed(2) : null}`。rowsA 实测 `{1.5,2,33.6,2,1.5,2.97,5.33}`；截窗首行>90 全 null（A/C 段）；`dt=NaN` 行（P-NaN-2）`dt<30` false 归 late、但 `spanSec=NaN` 使 `hasLate=false` → 输出 `{0,0,0,0,0,null,null}`（`buySharePct=0`）。
 
 #### 3.2.18 首笔买入族（BP69；L1149–1173）
 遍历 ticks：仅 BUY；`totalBuyBnb2 += bnb||0`；首笔 BUY（链上真序）记 `{bnb:+toFixed(4), wallet:t.wallet||null, dtSec:t.dt ?? null}`；无 BUY → 四键全 null；`sharePct = totalBuyBnb2>0 ? +((fb.bnb/totalBuyBnb2)*100).toFixed(1) : null`（**分子为已四舍五入 4 位的 fb.bnb**，分母为原始全窗 BUY 和——quirk）。返回扁平键 `firstBuyBnb/firstBuySharePct/firstBuyDtSec/firstBuyWallet`。rowsA 实测 `0.5 / 11.2 / 5 / CREATOR`；先卖后买首买=首笔 BUY（2.5/99.6/9/W_C）；无 BUY 全 null。
@@ -488,7 +503,7 @@
 - 钱包聚合（遍历 ticks）：仅 `t.wallet` 且 `rosterFt.has(t.wallet.toLowerCase())`；按小写 `w` 聚合 `{w,buyBnb,buyN,firstBuyDt,firstBuyPriceBnb,lastSellDt,sellBnb,sellN,firstSellDt,netBnb}`：
   - BUY：`buyBnb+=bnb; buyN++; netBnb+=bnb`；`dt != null && (firstBuyDt===null || t.dt < firstBuyDt)` → 更新 `firstBuyDt=t.dt`，并 `firstBuyPriceBnb = (!t.outlier && priceBnb!=null && priceBnb>0) ? priceBnb : null`（**只取首买笔自身价；outlier/零价→null，不回退后续买笔**）。
   - SELL：`sellBnb+=bnb; sellN++; netBnb-=bnb`；`firstSellDt` 取最小非 null dt；`lastSellDt` 取最大非 null dt。
-- `wallets` 按 `buyBnb` 降序（稳定，tie 保持 Map 首现序）逐钱包映射：
+- `wallets` 按 **raw `buyBnb`** 降序（稳定，tie 保持 Map 首现序；**排序在舍入前、输出字段再舍入 4 位**——实现不得用 rounded 值排序，否则 tie/序可能漂移）；逐钱包映射：
   - `entryVsLaunchPct = firstBuyPriceBnb!==null && famousEntryLaunchBnb!==null ? +(((firstBuyPriceBnb/famousEntryLaunchBnb)-1)*100).toFixed(1) : null`；
   - `holdSec = firstBuyDt!==null && lastSellDt!==null && lastSellDt>firstBuyDt ? lastSellDt-firstBuyDt : null`；
   - `netR = +e.netBnb.toFixed(4)`；返回 `{...e, buyBnb:+toFixed(4), sellBnb:+toFixed(4), netBnb:netR, entryVsLaunchPct, holdSec, fastFlip: holdSec!==null && holdSec<=60 && netR<=0.005}`。
@@ -546,9 +561,11 @@
 
 `rowsA` 见 `test/_test_buy_point_lib.cjs` L95–114（T0=`2026-11-03T10:00:00Z`；metaA 无 platform、totalSupply=1e9、creatorAddress=CREATOR）。探针实测：`dtBase='created', anchor.tickCount=18, tokenAgeSec=215, spanSec=210, currentVsAthPct=-20, secSinceAth=105, madeHigh120=true, chg5Pct=6.67, chg10Pct=6.67, chg30Pct=14.29, maxChg5Pct=null, maxDn5Pct=-2.5, nearMaxUp5Pct=null, nearMaxDn5Pct=-2.5, recentDip5*=null, launchPriceBnb=1e-9, currentVsLaunchPct=60, athVsLaunchPct=100, minVsLaunchPct=20, curVsMinGapPct=40, launchCovered=true, launchMinVsFloorPct=null, mcapBnb=1.6, mcapPeakBnb=2, mcapFromPeakPct=20, holdersNow=7, holdersDelta60=-1, top1BuyPct60=44.4, top1SellPct60=100, routerBuyPct60=0, halfTpmEarly=6, halfTpmLate=5, rateTrend='flat', burst5In120={n:2,buyBnb:0.7,wallets:2}, bundledBlock={block:1020,n:1,buyBnb:1,wallets:1,dt:20}, totalVolumeBnb=5.17, exactEqualBlockMaxWallets=0, exactEqualBlockClusters=[], dumpBlock=null, dump2Block=null, bigHolderSellBnb60=0, exitSellerCount60=1, bigHolderSellerMinBuyRatio60=null, oversellBnb=0, oversellerN=0, anchorWalletN=8, oversellSecToAnchor=null, arbBotHoldCircPct=null, arbBotHolderN=null, firstBuyBnb=0.5, firstBuySharePct=11.2, firstBuyDtSec=5, firstBuyWallet=CREATOR, launchSquad={waveWallets:1,domPct:0}, launchDefer={bigBuyBnb:2.8,sinceFirstTradeSec:210,minVsFloorPct:null,firstWaveCleared:false,laterHolders:3,famBlockPct:0}, famBurstWave=null, burstWaveQuality=null, swingPoints/legs、win[30/60/120]、openSeg、phaseSplit、activity、chip 值见 §3.2.3/4/13/14/17/8 对应条`。
 
-### 3.3 state-builder（Jev prompt；停用留档，字段级契约）
+### 3.3 state-builder（Jev prompt；**停用参考——Lead 裁定不迁移、不验收**）
 
-`buildBuyPointState(snapshot)`（L59–392）返回 `{state:string, promptChars:number, truncated:{ticks:boolean, wallets:boolean, hardCap:boolean}}`。**纯函数禁 Date.now**；仅读 snapshot 字段。Rust 若迁（见 §5/§8），文本须逐字节一致，格式化统一用 `jsnum`（`toFixed/toExponential`）。
+**Lead 裁定（B3）**：Jev v1/LLM 停用不迁；`buy-point-state-builder.js` 与题面 prompt 文本**不实现、不验收**（原 BP-10/fixture #22 逐字节验收取消；JS 侧对应 `_test_buy_point_lib` D 组/F 组题面断言移出 Rust 必对拍范围）。v2 确定性默认字段：`state=null`、`jev_prompt=null`、`answers_raw={answers:{},model:'factor@BPF3',usage:null}`、`question_version='BPF3'`。以下仅作为 JS 现状字段级参考（若将来复活 v1 需另行立项）：
+
+`buildBuyPointState(snapshot)`（L59–392）返回 `{state:string, promptChars:number, truncated:{ticks:boolean, wallets:boolean, hardCap:boolean}}`。**纯函数禁 Date.now**；仅读 snapshot 字段。若复活，文本须逐字节一致，格式化统一用 `jsnum`（`toFixed/toExponential`）。
 
 常量（L22–25）：`MAX_STATE_CHARS=20000`、`TICK_SHOW_MAX=300`、`TICK_HEAD_KEEP=50`、`WALLET_SHOW_MAX=40`。
 
@@ -582,10 +599,10 @@
 4. `[PRICE]`（L316–324）：`b.priceBuckets || []` 按每 5 桶一行 `fmtDt(dt)@fmtPrice(price)`；空 → `（可靠价不足，无轨迹）`。
 5. `[TICKS]`（L326–342）：`ticks.length > 300` → `shown = 前 50 + 末 250`，`truncated.ticks=true` 并加说明行；否则全量。行格式：`fmtDt dt side fmtBnb(bnb) @fmtPrice(priceBnb) w=…`；`w=`：`t.senderMissing && isRouterWallet(t.wallet) ? 'w=UNRESOLVED*' : 'w='+shortWallet(t.wallet)`；`blk=` 当 `t.block !== null`；`tx=` 当 txHash 真（去 0x 前 8 位）；flags：`[OUTLIER]`（t.outlier）、`[CREATOR]`（wallet 与 meta.creatorAddress 小写相等）。
 6. `[WALLETS]`（L344–374）：`snapshot.wallets` 取前 40（超则 `truncated.wallets=true`）；渲染前先按 `bpInWin(t,tEnd,120)` 统计各非 router 钱包近 120s 买卖额/笔（`recent` Map）；每行含买/卖、最大单笔、首买/首卖/末动、`｜近120s 买 … 卖 …`、`[CREATOR]`（`e.isCreator`）。
-7. `[判定指引]`（L376–384）：静态多行指引（含旧门链描述：盘型/点位性质/活跃度/筹码/统一位置门 28.5/薄窗 insufficient 指引等）。该文本是 Jev 代 prompt 的一部分，**与现行 mapper 已不完全一致**（见 §8 OPEN-QUESTION-4）；Jev 不迁时无需作为判定逻辑实现，若保留 v1 prompt 需原样迁移（测试 D 断言子串）。
+7. `[判定指引]`（L376–384）：静态多行指引（含旧门链描述：盘型/点位性质/活跃度/筹码/统一位置门 28.5/薄窗 insufficient 指引等）。该文本是 Jev 代 prompt 的一部分，**与现行 mapper 已不完全一致**；Lead 裁定 Jev 停用不迁，**不实现**（见 §8 Q4/Q5 已裁定）。
 8. 硬帽（L386–391）：`state.length > 20000` → `truncated.hardCap=true`；`state = 前缀(约 48 字符警告行) + state.slice(0,20000)`；`promptChars = state.length`。
 
-测试锚（D 组）：7 分区在场；signalInfo；tc；maxBuyBnb 单笔口径；BP55/BP67 已迁行绝迹；chg/卖压/活跃度/尾段/临近尾窗/市值/holder/发行价/回看速度/摆动行已删；判定指引旧句锁；筹码/famous 行；320 ticks → 首50+末250 截断；60 钱包 → top40；name 25000 字 → hardCap 且 `state` 以警告符开头（源码字面 `U+26A0`）；rowsA state 探针实测 `promptChars=8451, truncated={ticks:false,wallets:false,hardCap:false}`。
+测试锚（D 组，JS 参考、非 Rust 验收）：7 分区在场；signalInfo；tc；maxBuyBnb 单笔口径；BP55/BP67 已迁行绝迹；chg/卖压/活跃度/尾段/临近尾窗/市值/holder/发行价/回看速度/摆动行已删；判定指引旧句锁；筹码/famous 行；320 ticks → 首50+末250 截断；60 钱包 → top40；name 25000 字 → hardCap 且 `state` 以警告符开头（源码字面 `U+26A0`）；rowsA state 探针实测 `promptChars=8451, truncated={ticks:false,wallets:false,hardCap:false}`。
 
 ### 3.4 mapper 与门链
 
@@ -612,11 +629,12 @@
 #### 3.4.2 `_choice` 与锚读取
 `_choice(answers, id, levels, strict)`（L196–213）：
 - `a = answers && answers[id]`；`if (!a || !a.probabilities)` → `strict ? throw '题 '+id+' 答案缺失或无概率分布: '+shape(≤120) : null`；
-- 遍历 `Object.entries(a.probabilities)`：`if (best===null || p > best.prob) best={bucket,prob:p}`（平局取首项）；
+- 遍历 `Object.entries(a.probabilities)`：`if (best===null || p > best.prob) best={bucket,prob:p}`（**平局取首项；`p > best.prob` 不做数值/有限性校验**——JS 关系比较：`NaN` 永不替换已定 best；字符串数字按 JS 比较/原样保留，如 `fast_up:'0.8', slow_up:0.2` → `prob:'0.8'` 字符串；`fast_up:NaN, slow_up:0.5` → 先选 `fast_up`（best 初 null 免比较）→ `prob:NaN`（fixture 用 `$jsNumber` 编码）；见 §3.4.5））；
 - `if (!levels.includes(best.bucket)) throw "题 ${id} 未知桶名 '${best.bucket}'（题集/映射漂移——桶域须同步）"`。
-- 边界：`probabilities:{}` 空对象 → `best=null` → `levels.includes(best.bucket)` 抛 TypeError（非自定义消息）——quirk Q-BP-08；`strict` 实际调用点恒 false（`buildBuyPointObservation` L275），质量题 strict 层已随 BP48 删除。
-`_num(anchors,key)`（L219–222）：`typeof v==='number' && Number.isFinite(v) ? v : null`（负数保留；NaN/±Infinity/字符串→null）。
+- 边界：`probabilities:{}` 空对象 → `best=null` → `levels.includes(best.bucket)` 抛 `TypeError: Cannot read properties of null (reading 'bucket')`（非自定义消息，实测）——quirk Q-BP-08；`strict` 实际调用点恒 false（`buildBuyPointObservation` L275），质量题 strict 层已随 BP48 删除。
+`_num(anchors,key)`（L219–222）：`typeof v==='number' && Number.isFinite(v) ? v : null`（**标量 finite 守卫**；负数保留；NaN/±Infinity/字符串→null）。
 `_winNum(anchors,W,key)`（L228–232）：`anchors.win[W][key]` 同 finite 校验；`_actNum`/`_chipNum`/`_openNum` 分别从 `anchors.activity`/`anchors.chip`/`anchors.openSeg` 取值同校验。
+**与嵌套 anchors 的守卫差异（B5 关键）**：`burst5In120`、`bundledBlock`、`dumpBlock`、`dump2Block`、`phaseSplit` 的嵌套字段读取是**仅 `typeof x === 'number'`**（不做 `Number.isFinite`）→ **NaN/±Infinity 原样透传**，字符串/其他→null；`launchCovered` 在 `null/undefined→null` 之外按 **JS truthy** 转 1/0（非布尔真值也变 1：实测 `0→0, 1→1, ''→0, 'yes'→1, true→1, false→0, NaN→0, -1→1, null→null, undefined→null`）。
 
 #### 3.4.3 门链（现行代码，L272–365）
 `buildBuyPointObservation(answers, anchors=null)` 执行序：
@@ -641,7 +659,8 @@
 
 #### 3.4.4 锚透传（L366–547）
 - `flat`：W∈30/60/120，k∈`['buyBnb','sellBnb','buyN','sellN','netBnb','buySharePct','ticksPerMin','buyers','sellers','newBuyers']` → `win${W}${Cap(k)}`（**不含 `maxBuyBnb`**）。
-- 其余逐键 `_num`/嵌套读取（见 146 键清单）。`launchCovered`：`null/undefined → null`，否则 boolean → 1/0。
+- 其余逐键 `_num`/嵌套读取（见 146 键清单）。`launchCovered`：`null/undefined → null`，否则按 JS truthy 转 1/0（非 bool 真值亦 1）。
+- **嵌套 non-finite 实测（P-nested，fixture #20 必含）**：输入 `burst5In120:{n:NaN,buyBnb:Infinity,wallets:NaN}` → `burst5N:NaN, burst5BuyBnb:Infinity, burst5Wallets:NaN`；`bundledBlock:{n:NaN,buyBnb:Infinity,wallets:NaN,dt:Infinity}` → `bundledBlockN:NaN, bundledBlockBnb:Infinity, bundledBlockWallets:NaN, bundledBlockDt:Infinity`；`dumpBlock:{sellBnb:5,dropPct:NaN,sellers:NaN,topSellerPct:Infinity,followBuyRatio:Infinity,followBuyBnb:-Infinity,secToAnchor:5}` → `dumpBlockBnb:5, dumpBlockDropPct:NaN, dumpBlockSellers:NaN, dumpBlockTopSellerPct:Infinity, dumpBlockFollowBuyRatio:Infinity, dumpBlockFollowBuyBnb:-Infinity, dumpBlockSecToAnchor:5`；`phaseSplit:{secSinceFirstSell:Infinity,preBuyBnb:NaN,preBuyN:NaN,preBuySharePct:NaN,postBundledBlock:{n:NaN,buyBnb:Infinity}}` → `phaseSplitSecSinceFirstSell:Infinity, phaseSplitPreBuyBnb:NaN, phaseSplitPreBuyN:NaN, phaseSplitPreBuySharePct:NaN, phaseSplitPostBundledBnb:Infinity, phaseSplitPostBundledN:NaN`；同时标量 `totalVolumeBnb:NaN, exactEqualBlockMaxWallets:Infinity, currentVsLaunchPct:NaN, win30BuyBnb:NaN, win30BuyN:Infinity` → **全部 null**（`_num/_winNum` finite 守卫）。JSON fixture 以 `$jsNumber` 编码 NaN/±Infinity（comparator 逐位接受非有限值）。
 
 #### 3.4.5 Node 探针实测（mapper）
 在 rowsA（`d`）上：
@@ -689,7 +708,7 @@ ctor（L111–174）：
 11. `snapshot = buildBuyPointSnapshot(pull.rows, meta, {capped:pull.capped, anchorTickCount:pull.anchorTickCount, arbBotWallets: await this._loadArbBotWallets()})`（**不传 signalInfo/cheatBurst**）。
 12. `markActive prepareDoneAt`；返回 `{ok:true, token, snapshot, pull, meta}`。
 13. catch：`stats.errors++`，warn 日志，`{ok:false,status:'error',reason:e?.message||String(e)}`。
-- “门层零 DB 读”精确边界：`prepareGateLayer` 自身无 DB 调用；唯一潜在 DB 是第 11 步 `await this._loadArbBotWallets()` 首次预载（ctor 已预热同一 Promise；注入 `deps.arbBotWallets` 或在 ctor 完成预载后零查库；`_test_gate_layer` B1b 断言 `from()` 零调用）。首次调用若预载未完成会等待该次查询（见 §8 OPEN-QUESTION-5）。
+- “门层零 DB 读”精确边界（Lead 裁定 / 与 `factor-checks.md`/`cheat-analysis.md` 对齐）：`prepareGateLayer` 自身无 DB 调用；唯一潜在 DB 是第 11 步 `await this._loadArbBotWallets()`（即便 service `enabled:false/factorEnabled:false` 未预热也会触发加载路径）。**fixture/单测必须注入 `deps.arbBotWallets` Set（或等待 ctor 预载完成后）断言 `from()` 0 调用**；**生产首次未预载完成时 await 该次 loader/DB 查询照 JS 语义**。Rust 接口约定：构造可注入 `arbBotWallets: Option<Set>`；未注入时生产首次 load 同 JS 语义；不新增信号路径 DB（见 §8 Q6 已裁定）。
 
 #### 3.5.3 `evaluateFactorBp(prebuilt, context={}, opts={})`（L350–405）
 1. `try` 解构 `prebuilt.{token,meta,pull,snapshot}`。
@@ -698,17 +717,21 @@ ctor（L111–174）：
 4. `if (opts.writeRow === true && this._persist)`：`_rowArgs=[token, meta, pull, obs, {answers:res.answers, model:res.model, usage:res.usage, state:null}, context, snapshot, null]`；`opts.deferWriteRow===true` → `_writeRow(...).catch(warn 'BP 分析行落库失败（异步，不阻断门层判定）')`（LAT-11）；否则 `await _writeRow`。
 5. `stats.analyzed++`；返回 `{status:'assessed', assessment:obs.assessment, dimensions:obs.dimensions, anchors:obs.anchors, model:res.model||null, usage:res.usage||null}`。
 6. catch 外层：`stats.errors++`，error 日志带 stack，返回 `{status:'fail',reason:'chain_error'}`。
-- 注意：`evaluateFactorBp` **不检查 `_enabled`/`_factorEnabled`**（引擎仅在统一门层（要求 enabled/factorEnabled）调用）；不计算 `participantProfile`；无冷却/无 inflight/无 `_failUntil`。`writeRow` 仅由 gate-layer `plan.writeBpRow` 给旗标；`persist=false` 时 `_writeRow` 跳过并 `persistSkipped++`。
+- 注意：`evaluateFactorBp` **不检查 `_enabled`/`_factorEnabled`**（引擎仅在统一门层（要求 enabled/factorEnabled）调用）；不计算 `participantProfile`；无冷却/无 inflight/无 `_failUntil`。`writeRow` 仅由 gate-layer `plan.writeBpRow` 给旗标。**`persist=false` 语义（B4 修正）**：guard `if (opts.writeRow === true && this._persist)` 短路 → **不调用 `_writeRow`、零写、且 `stats.persistSkipped` 保持 0**（实测 P-persist：`analyzed=1, factorAnswered=1, persistSkipped=0`）；`writeRow=false` 同样不写不增。只有旧 `_chain`/直接调 `_writeRow` 的 JS 参考路径才会在 `_writeRow` 首行 `persistSkipped++`（Rust 不迁旧路径）。
+- **`stuffingOnly` + `eqW=NaN`（非阻断 12）**：`typeof NaN === 'number'` 为真 → `eqW=NaN` 非 null、`hit = NaN >= 8` 为 false；返回 `{status:'assessed', assessment:{bucket:'neutral',prob:null,rule:'policy_stuffing_only'}, stuffingEqWallets:NaN}`（`eqW!==null` 才带键）。fixture 用 `$jsNumber` 编码 NaN。
 
-#### 3.5.4 `evaluateFactorPreBuy`（FP 门接缝，L205–272）
+#### 3.5.4 `evaluateFactorPreBuy`（FP 门接缝，L205–272；权威判据归 `factor-checks.md` §7.1）
 - `if (!this._factorEnabled) return {status:'disabled',reason:'factor_check_disabled'}`；token 空→`{status:'error',reason:'invalid_token'}`；`stats.factorNoted++`。
-- `prebuilt = opts.prebuilt && opts.prebuilt.ok===true ? opts.prebuilt : null`；若有 → `snapshot=prebuilt.snapshot`（跳过 settle/拉数/minTicks/createMeta/建快照）。
-- 否则：settle（同 `_chain` 双模：waitIdle race + `!pullTicks` 时 `settleFlushMs`，或固定 sleep）→ `_pullTicks(token, anchorMs)` → `< minTicks` → `stats.factorInsufficient++`，`{status:'insufficient_ticks',anchorTickCount}` → `_loadCreateMeta` → `_normalizeMeta` → `buildBuyPointSnapshot(rows, meta, {capped,anchorTickCount,signalInfo?,arbBotWallets})`（**不传 cheatBurst**）。
-- `evaluateFactorPreBuyJudge(snapshot, {armClass?,armExempt?,armAllow?,armAdd?,pruneInactiveArms?,trendFactors?})`（判据归 FP spec）；`stats.factorAssessed++`；`!verdict.pass` → `factorBlocked++`；返回 `{status:'assessed', ...verdict}`。
+- `prebuilt = opts.prebuilt && opts.prebuilt.ok===true ? opts.prebuilt : null`；**统一门层（Rust 唯一合法调用方）恒传 `prebuilt`（`prepareGateLayer` 成功产物）** → `snapshot=prebuilt.snapshot`（跳过 settle/拉数/minTicks/createMeta/建快照）。
+- 非 prebuilt 分支（JS 旧入口/直接调用；**旧 `_bpGateEvaluate` 已不迁，Rust 统一门层无此调用方 → 仅 JS 参考，不列为必迁/必测**）：settle（waitIdle race + `!pullTicks` 时 `settleFlushMs`，或固定 sleep）→ `_pullTicks(token, anchorMs)` → `< minTicks` → `stats.factorInsufficient++`，`{status:'insufficient_ticks',anchorTickCount}` → `_loadCreateMeta`（可能读 wss_events）→ `_normalizeMeta` → `buildBuyPointSnapshot(rows, meta, {capped,anchorTickCount,signalInfo?,arbBotWallets})`（**不传 cheatBurst**）。
+- `evaluateFactorPreBuyJudge(snapshot, {armClass?,armExempt?,armAllow?,armAdd?,pruneInactiveArms?,trendFactors?})`（判据归 `factor-checks.md`）；`stats.factorAssessed++`；`!verdict.pass` → `factorBlocked++`；返回 `{status:'assessed', ...verdict}`。
 - catch：`stats.factorErrors++`，warn `因子门异常（fail-open 放行）`，返回 `{status:'error',reason}`（**fail-open 方向**）。
 - 参数透传：只有非空数组/true 才写选项；`armClass` 仅 `'cheat'`；`pruneInactiveArms` 仅 true；`trendFactors` 原样。
+- 回测/实时统一门层对 service 的调用契约见 `cheat-analysis.md` §9.3/§9.4 与 `factor-checks.md` §7.1（`prebuilt` 由 `prepareGateLayer` 提供）。
 
-#### 3.5.5 旧路径 `gateBuyPoint` / `_chain` / `_ensureLlm` / `_runJev`
+#### 3.5.5 旧路径 `gateBuyPoint` / `_chain` / `_ensureLlm` / `_runJev`（**JS 现状参考；Lead 裁定 Rust 不实现、不测试旧链**）
+
+> **边界（B3/§8 Q10 已裁定）**：`gateBuyPoint` 非 unified 路径、`_chain`（含 factorMode `gateBuyPoint`）、`_bpGateEvaluate`、`_ensureLlm`/`_runJev` 在 Rust **均不实现**（Jev v1 包键由 `richer-strategy::module_registry` fail-fast；旧门链不可达；`point-type-routing.md` §0.4 B4 同裁）。以下仅保留 JS 现状记录，供历史行为对照；**不作为 Rust 验收/fixture 范围**。
 - `gateBuyPoint`（L418–456）：`!enabled`→`{status:'disabled'}`；空 token→`invalid_token`；`stats.gateNoted++`。`factorMode` → `const result = await this._chain(...)`；assessed 时 `gateAssessed++`；直接返回（无 inflight/awaitMs/timeout）。非 factorMode：按 token inflight join（并发同 token 单链；joined 计数）；`awaitMs = finite opts.awaitMs>0 ? opts.awaitMs : _gateAwaitMs`；`Promise.race([chain, timeout])` 超时返回 `{status:'timeout', late: chain}`（late 链继续落行），否则返回结果。
 - `_chain`（L460–628）阶段：
   1. settle：waitIdle race（`settleDelayMs>0`）→ `idle` 计 `settleIdleHits/settleIdleTimeouts`；若 `!deps.pullTicks` 追加 `sleep(settleFlushMs)`；未注入/延时>0 sleep。
@@ -724,16 +747,16 @@ ctor（L111–174）：
   11. mapper：`try obs=buildBuyPointObservation(res.result.answers, snapshot.buyDerived)`；异常 `stats.errors++`，写行 `{verdict:'error', failReason:'mapper: '+msg}`，`_failUntil.set(...)`，返回 `{status:'fail',reason:'mapper_error'}`。
   12. 成功：`_writeRow(token, meta, pull, obs, {answers,model,usage,state}, context, snapshot, participantProfile)`；`stats.analyzed++`；info 日志（pattern/trend/act/holder 档位与综合/exempt/ticks）；返回 `{status:'assessed', assessment:{bucket,prob,rule,[exempt]}, dimensions, anchors, model, usage, [participantProfile]}`。
   13. 外层 catch：`stats.errors++`，`_failUntil.set(...)`，error 日志 `分析链异常（已吞，调用方拒）`，返回 `{status:'fail',reason:'chain_error'}`。
-- `_version` getter（L646–648）：factorMode → `BUY_POINT_FACTOR_VERSION('BPF3')`；否则 `_llm ? _llm.BUY_POINT_QUESTIONS_VERSION : null`。
+- `_version` getter（L646–648）：factorMode → `BUY_POINT_FACTOR_VERSION('BPF3')`；否则 `_llm ? _llm.BUY_POINT_QUESTIONS_VERSION : null`（Rust v2 恒 BPF3）。
 - `_ensureLlm`（L632–643) 与 `_runJev`（L898–917）仅 v1 用；Gate 0 不迁 LLM，v1 包键按 §5 fail-fast。
 
 #### 3.5.6 拉数、对拍、预载与观察段
-- `_pullTicks`（L751–766）：`deps.pullTicks` 存在 → `mem=await pullMem(token,anchorMs)`；`mem && Array.isArray(mem.rows) && mem.rows.length>0` → 返回 `{rows, anchorTickCount:mem.anchorTickCount, capped:!!mem.capped, watermark, quoteToken, fromMem:true}`（**不检查 partial**）；否则 info 日志 `mem拉数miss（600ms+DB 兜底）`，sleep `_settleFlushMs` 后 `_pullTicksDb`。
-- `_shadowAudit`（L819–840）：sleep `settleDelayMs+2000`；`_pullTicksDb(token)`（无锚）；`stats.shadowAudits++`；`watermark` null → return；对齐 DB 行：`b = r.block_number ?? MAX_SAFE_INTEGER；b !== wm.block ? b < wm.block : (r.log_index??0) <= (wm.log??0)`；digest 每行 `block:log:trader:sender(null 字面):bnb:trade_type:price:outlier(??false)` 分号连接；不一致 `shadowMismatches++` + warn；异常 `shadowErrors++`。仅旧 `_chain` mem 路径；统一门层不跑。
+- `_pullTicks`（L751–766，**仅旧 `_chain` 参考，Rust 不迁**）：`deps.pullTicks` 存在 → `mem=await pullMem(token,anchorMs)`；`mem && Array.isArray(mem.rows) && mem.rows.length>0` → 返回 `{rows, anchorTickCount:mem.anchorTickCount, capped:!!mem.capped, watermark, quoteToken, fromMem:true}`（**不检查 partial**）；否则 info 日志 `mem拉数miss（600ms+DB 兜底）`，sleep `_settleFlushMs` 后 `_pullTicksDb`。
+- `_shadowAudit`（L819–840，**仅旧 `_chain` 参考，Rust 不迁**）：sleep `settleDelayMs+2000`；`_pullTicksDb(token)`（无锚）；`stats.shadowAudits++`；`watermark` null → return；对齐 DB 行：`b = r.block_number ?? MAX_SAFE_INTEGER；b !== wm.block ? b < wm.block : (r.log_index??0) <= (wm.log??0)`；digest 每行 `block:log:trader:sender(null 字面):bnb:trade_type:price:outlier(??false)` 分号连接；不一致 `shadowMismatches++` + warn；异常 `shadowErrors++`。仅旧 `_chain` mem 路径；统一门层不跑。
 - `_loadArbBotWallets`（L671–702）：已注入 Set 直接返回；否则单例 Promise：分页 `gmgn_wallet_profiles.select('address,tags').order('address').limit(1000)`，首页无 `.gt`，后续 `.gt('address', after)`（after=上页末行 raw address）；`error` → throw→catch warn「arbBot 钱包集加载失败（fail-open 空集=臂钝化）」；`tags.some(t => ARB_BOT_TAGS.has(t))`（`ARB_BOT_TAGS={'arbitrager','sandwich_bot','wash_trader'}`，**大小写敏感**）→ `set.add(String(r.address||'').toLowerCase())`；`data.length<1000` break；成功后 info 日志「arbBot 钱包集预加载完成：N 址」；结果存 `_arbBotWallets`（空集也缓存；失败也存空集）。仅 ctor 预载 + snapshot 调用 `await`；`_test_buy_point_check_service` FP5 断言恰一次查询。
-- `_participantProfile(tickRows)`（L709–732）：`require('./participant-profile')` 的 `{selectTopBuyers, aggregateParticipantProfile, PARTICIPANT_PROFILE_VERSION}`；`top=selectTopBuyers(tickRows)`；空 → 返回 `{version:'PP1', selected:0, profiled:0}`（**注意该早退形状缺少 median*/pct*/wallets 键**——quirk Q-BP-12）；否则按 50 一批 `.from('gmgn_wallet_profiles').select('address,tags,created_at_sec,token_num,realized_profit,winrate').in('address', batch)`；错误 throw；`profiles` Map 小写 address→row；`seg=aggregateParticipantProfile(top, profiles, {nowSec: Math.floor(this._now()/1000)})`；`stats.ppAggregated++`；返回 seg。catch：`stats.ppErrors++`，warn「参与者画像聚合失败（fail-open 段级容错）」，返回 `{version:'PP1', error: message}`。调用门控：`_ppEnabled && _persist`（回测 `persist:false` 不跑；`_test_participant_profile` C/D 锁），且**只在旧 `_chain` 调用，统一门层/evaluateFactorBp 不调用**。
+- `_participantProfile(tickRows)`（L709–732，**v2 观察段 helper——保留迁移/验收（Lead 裁定，不随 Jev 停用）**）：`require('./participant-profile')` 的 `{selectTopBuyers, aggregateParticipantProfile, PARTICIPANT_PROFILE_VERSION}`；`top=selectTopBuyers(tickRows)`；空 → 返回 `{version:'PP1', selected:0, profiled:0}`（**注意该早退形状缺少 median*/pct*/wallets 键**——quirk Q-BP-12）；否则按 50 一批 `.from('gmgn_wallet_profiles').select('address,tags,created_at_sec,token_num,realized_profit,winrate').in('address', batch)`；错误 throw；`profiles` Map 小写 address→row；`seg=aggregateParticipantProfile(top, profiles, {nowSec: Math.floor(this._now()/1000)})`；`stats.ppAggregated++`；返回 seg。catch：`stats.ppErrors++`，warn「参与者画像聚合失败（fail-open 段级容错）」，返回 `{version:'PP1', error: message}`。调用门控：`_ppEnabled && _persist`（回测 `persist:false` 不跑；`_test_participant_profile` C/D 锁）；**统一门层/evaluateFactorBp 不调用**（现行 JS 仅在旧 `_chain` 调用）；Rust 保留该方法作为默认关观察工具（直调/单测可验收，不进门链、不产生信号路径 DB 查询）。
 
-### 3.6 `participant-profile.js`（T193 观察段；不进门不拦截）
+### 3.6 `participant-profile.js`（T193 **现行 v2 观察段**；不进门不拦截；Lead 裁定保留迁移/验收）
 
 常量（L28–37）：`PARTICIPANT_PROFILE_VERSION='PP1'`；`BOT_TAGS=['gmgn','gmgn_go','arbitrager']`（大小写敏感）；`SMALL_LOSER_MIN_USD=-2000`；`YOUNG_MAX_AGE_DAYS=30`；`DEFAULTS={topN:10, minBuyBnb:0.01}`。
 
@@ -776,17 +799,19 @@ ctor（L111–174）：
 #### 3.7.2 `launch-price.js`（已迁）
 `resolveLaunchPriceBnb(platform, quoteToken)` 返回 `fourmeme=4496173469e-18`、`flap=6.14/(107036752+1e9)`、其余 null；`floorLaunchPriceBnb(const, minRel)`：const 非正/null→null；minRel 非空 >0 且 <const→minRel 否则 const。详见 `richer-core/launch-price.md`（含 `p0BnbFromMaxRaising`/`fitFlapP0Bnb`）。
 
-#### 3.7.3 `module-registry.js` / `factor-responders.js`
+#### 3.7.3 `module-registry.js` / `factor-responders.js`（**归属对齐 B10**）
+
+> 归属：`module-registry.js` 已由 `richer-strategy::module_registry` 实现（`point-type-routing.md` §0.1/§5.3），本文件**不重复实现**，只引用其 `buyPointCheck` 解析与 v1 fail-fast 契约；`factor-responders.js` 归 `factor-checks.md` §3.6/§5，本文件只锁 `answerBuyPointQuestions`/`BPF3` 投影。`scripts/buy-point/*` 纯函数/CLI 归 `tools/analysis-tools.md` §2.2（M3-T2，`richer-cli`），本文件不重复验收。
 - `REGISTRY.buyPointCheck`（L52–60）：`v1.resolve = async () => (await import('./llm/buy-point-questions.mjs')).BUY_POINT_QUESTIONS_VERSION`（='BP69'）；`v2.resolve = () => require('./factor-responders').BUY_POINT_FACTOR_VERSION`（='BPF3'）。
 - `FACTOR_GENERATION_KEY='v2'`（L74）；`isFactorGeneration(key)`；`assertModuleKey(name,key)` 未知模块→throw `策略包 modules 携带未知模块名 ${JSON.stringify(name)}（可用：factorCheck/cheatCheck/actFrontGate/buyPointCheck/pointType）`；未知版本→throw `策略包 modules.${name} 携带未知版本键 ${JSON.stringify(key)}（可用：…）`；`resolveModules` 非对象/数组→throw `策略包 modules 段形状非法（须为对象）`；`listModuleVersions()`。
 - `factor-responders.js`：`BUY_POINT_FACTOR_VERSION='BPF3'`（L49）；`factorModel(version)='factor@'+version`；`answerBuyPointQuestions(_snapshot=null) => ({answers:{}, model:'factor@BPF3', usage:null})`（L152–154；不消费快照、无 factor 留痕键）。版本常量必须与 `_test_factor_responders` A1 对齐（CF1/AF3/BPF3）。
-- 题集 `llm/buy-point-questions.mjs`：`BUY_POINT_QUESTIONS_VERSION='BP69'`（L18）；导出桶域常量（与 mapper 逐桶对锁，F 组）；`buildBuyPointQuestions()` 3 题（`market_pattern`/`entry_shape`/`holder_concentration`），每题 `{type:'choice', instructions, criteria}`（`market_pattern` 另有 `id`/`question`）；题面清洗回归锁（无 BP/CD/D3./BT-v/vNNN 编号、无演进叙事词、无判例地址/昵称、例≥15）；criteria 键序=桶域。
+- 题集 `llm/buy-point-questions.mjs`（**JS 参考——题面文本/LLM 停用不迁**）：`BUY_POINT_QUESTIONS_VERSION='BP69'`（L18）；导出桶域常量（`PRICE_TREND_LEVELS/ACTIVITY_LEVELS/HOLDER_CONCENTRATION_LEVELS/PRICE_LEVEL_LEVELS/MARKET_PATTERN_LEVELS/ENTRY_SHAPE_LEVELS`，与 mapper 逐桶对锁）；`buildBuyPointQuestions()` 3 题（`market_pattern`/`entry_shape`/`holder_concentration`）：**形如探针实测——仅 `entry_shape` 为 `{type,id,question,instructions,criteria}`；`market_pattern` 与 `holder_concentration` 只有 `{type,instructions,criteria}`（无 `id`/`question`）**；criteria 键序=桶域。题面清洗/匿名例≥15/无编号等 JS 测试断言**仅作 JS 参考，移出 Rust 必对拍/验收范围**（Rust 只保留版本 `BP69`、3 题 id、桶域常量与 criteria 桶键对锁，见 §7/§8 Q4）。
 
-#### 3.7.4 `gate-layer.js`（BP 段；与 factor-gates/strategy 协同）
+#### 3.7.4 `gate-layer.js`（BP 侧契约；**权威归 `factor-checks.md` §4**，如有出入以该 spec 为准）
 - `GATE_LAYER_VERSION='GL2'`（L27）；`GATE_CHAIN=['fp','tpa','af','cheat','bp']`（L29）；`DEFAULT_BP_PASS_LEVELS=['good','neutral']`（L32）。
 - `resolveGateActivation(policy)`（L43–57）：`bp = p.buyPoint==='skip' ? 'skip' : (p.buyPoint==='stuffingOnly' ? 'stuffingOnly' : 'full')`（缺省/未知值→'full'）。
 - `gateUsage(activation)`（L68–78）：`bp = a.bp !== 'skip'`。
-- `gateLayerBpPlan({activation,prep,fp,tpa,af,cheat})`（L145–163）：`prepOk=prep?.ok===true`；`fpPass=fpEffectivePass(...)`（prep 不 ok 时 true；policy skip 且无 armed 时 true；assessed 且 pass!==true 时 false）；`tpaActive=fpPass && activation.tpa==='active'`；`tpaReject=tpaActive && tpa.status==='assessed' && tpa.hit===true`；`tpaPass=!tpaReject`；`afActive=fpPass&&tpaPass&&activation.af!=='pass'&&prepOk`；`afReject=afActive&&af.isAfReject`（AF_REJECT_PATHS={reject_low,reject_ultra,reject_wash}）；`cheatSkippedByAf=afActive&&!afReject&&AF_SKIP_PATHS={burst_exempt,restart_exempt,high_skip}`；`cheatReject=fpPass&&tpaPass&&!afReject&&activation.cheat!=='skip'&&!cheatSkippedByAf&&(grade cheat|unhealthy)`；`reached=fpPass&&tpaPass&&!afReject&&!cheatReject`；返回 `{reached, tpaPass, stuffingOnly: activation.bp==='stuffingOnly', writeBpRow: reached && activation.bp==='full' && prepOk, skipCheat: cheatSkippedByAf}`。
+- `gateLayerBpPlan({activation,prep,fp,tpa,af,cheat})`（L145–163）：`prepOk=prep?.ok===true`；`fpPass=fpEffectivePass(...)`（prep 不 ok 时 true；policy skip 且无 armed 时 true；assessed 且 pass!==true 时 false）；`tpaActive=fpPass && activation.tpa==='active'`；`tpaReject=tpaActive && tpa.status==='assessed' && tpa.hit===true`；`tpaPass=!tpaReject`；`afActive=fpPass&&tpaPass&&activation.af!=='pass'&&prepOk`；`isAfReject(af) = !!(af && af.status==='assessed' && AF_REJECT_PATHS.has(af.path))`（`AF_REJECT_PATHS={reject_low,reject_ultra,reject_wash}`）；`isAfSkipCheat(af) = !!(af && af.status==='assessed' && AF_SKIP_CHEAT_PATHS.has(af.path))`（`AF_SKIP_CHEAT_PATHS={burst_exempt,restart_exempt,high_skip}`）；`afReject = afActive && isAfReject(af)`；`cheatSkippedByAf = afActive && !afReject && isAfSkipCheat(af)`；`cheatReject=fpPass&&tpaPass&&!afReject&&activation.cheat!=='skip'&&!cheatSkippedByAf&&(grade cheat|unhealthy)`；`reached=fpPass&&tpaPass&&!afReject&&!cheatReject`；返回 `{reached, tpaPass, stuffingOnly: activation.bp==='stuffingOnly', writeBpRow: reached && activation.bp==='full' && prepOk, skipCheat: cheatSkippedByAf}`。
 - `decideGateLayer` BP 分支（L313–354）：
   - `!plan.reached`：`buyPoint = usage.bp ? {status:'not_reached', computed: bpComputedSection(bp,passLevels)} : {status:'not_reached'}`（bpPass=true；未使用 BP 无 computed）；`bpComputedSection(bp,passLevels)`（L372–376）= `{status, [assessment], [reason], [stuffingEqWallets], passLevels, passed:false}`；
   - `activation.bp==='skip'`：`{status:'policy_pass', policy:'buyPoint:skip'}`；
@@ -806,9 +831,9 @@ ctor（L111–174）：
   - `evaluateFactorBp(prep, context, {stuffingOnly: plan.stuffingOnly, writeRow: plan.writeBpRow, ...(isLive?{deferWriteRow:true}:{})})`（L2201–2203）。
   - passLevels：`strategy.signalGate.bpPassLevels` 非空数组否则 `['good','neutral']`（L2207–2209）。
   - 写 metadata 六段：`factorCheck/tpaGate/actFrontGate/cheatCheck/buyPoint` + `gateLayer`（`_queueSignalMetadataWrite`；L2219–2230）；BP 拒 `_updateSignalStatus(signalId,'failed',statusUpdate)`（L2231–2233）；FP 投影独立（L2234–2241）。
-- 旧挂点 `_bpGateEvaluate`（L2467–2610）：policy `buyPoint==='skip'` → `info={status:'policy_pass',policy:'buyPoint:skip'}` 放行；服务缺席/`!enabled` → warn+failed `bp_gate_disabled` 拒；调用 `gateBuyPoint(tokenAddress, meta, {experimentId,signalId,signalCreatedAt,firePriceBnb,strategyName}, {awaitMs?(仅非factorMode), anchorMs?, cheatBurst?, stuffingOnly?(policy buyPoint==='stuffingOnly'), ...})`；assessed 按 passLevels 判；timeout/insufficient_ticks/fail 均 fail-closed；接线异常 catch 也 fail-closed（`bp_gate_error`）；metadata 写 `{buyPoint: info}`。
+- 旧挂点 `_bpGateEvaluate`（L2467–2610，**JS 参考——旧门链不迁，Rust 不实现/不测试**）：policy `buyPoint==='skip'` → `info={status:'policy_pass',policy:'buyPoint:skip'}` 放行；服务缺席/`!enabled` → warn+failed `bp_gate_disabled` 拒；调用 `gateBuyPoint(...)`；assessed 按 passLevels 判；timeout/insufficient_ticks/fail 均 fail-closed；接线异常 catch 也 fail-closed（`bp_gate_error`）；metadata 写 `{buyPoint: info}`。
 - 实时 `_gateLayerPullTicks`（FourMemeWssTradingEngine L1834–1836）→ `_cheatRingPull(token)`（按平台 selector 找 collector → `collector.pullTokenTicks(token)`）；回测 `_gateLayerPullTicks`（BacktestEngine L2967–2968）→ `memPullTicksFromIndex(this._tokenTickIndex, token, anchorMs)`。`prepareGateLayer` 对 `pullTicks` 返回 `null` 一律 ring_miss（不回落 DB）。
-- 回测构造（BacktestEngine L805–837）：`BuyPointCheckService({...wsCfg.buyPointCheck, persist:false, settleDelayMs:0, enabled: _packMod('buyPointCheck'), factorCheck:{...wsCfg.buyPointCheck.factorCheck, enabled:_packMod('factorCheck')}}, logger, {...memDeps, factorMode:_packFactor('buyPointCheck')})`；`_gateLayerUnified = 三模块 packFactor ∧ 三服务 factorMode===true ∧ cheat/bp enabled ∧ bp.factorEnabled`；回测门层零 DB。
+- 回测构造（BacktestEngine L805–837）：`BuyPointCheckService({...wsCfg.buyPointCheck, persist:false, settleDelayMs:0, enabled: _packMod('buyPointCheck'), factorCheck:{...wsCfg.buyPointCheck.factorCheck, enabled:_packMod('factorCheck')}}, logger, {...memDeps, factorMode:_packFactor('buyPointCheck')})`；**`_gateLayerUnified` 实际条件（B8 修正）：三模块 packFactor（`cheatCheck/actFrontGate/buyPointCheck`）∧ `_cheatCheckService.factorMode===true ∧ _cheatCheckService.enabled ∧ _buyPointCheckService.factorMode===true ∧ _buyPointCheckService.enabled ∧ _buyPointCheckService.factorEnabled`（只有 cheat/bp 两个 service 有 `factorMode`；actFrontGate 无独立 service）**；回测门层零 DB。
 - `signal metadata` 的 `buyPoint` 段（全因子代）与 `metadata.gateLayer` 之 BP 相关行形状：见 §3.7.4；`gateLayer.summary` 由 `summarizeGateLayer(rows, primary)`（L478–487）统计 total/activated/hit/blocked/valueGates（本门无 valueGates）。
 
 #### 3.7.6 `factor-pre-buy-check.js` 对 BP 快照的读取面（契约，非本 spec 判据）
@@ -818,16 +843,16 @@ ctor（L111–174）：
 - `armLaunchBundleDom(snapshot)`（L419–423，L5282）：`snapshot.buyDerived.launchSquad`（domPct ≥30）；
 - `armPriorBuyersGone(snapshot)`（L1139，L5306）：`snapshot.ticks`、`snapshot.capped`（经 `priorBuyersStats` L1090）；
 - `armHighHoldHolderShrink(snapshot)`（L1967，L5546）：`snapshot.ticks`、`snapshot.capped`（经 `holderShrinkStats` L1912）。
-- 导出但**当前不挂 evaluateFactorPreBuy** 的 BP 判据函数（离线 runner/单测/历史臂）：`judgeMaliciousDump(bd)`（L4891，读 `bd.dumpBlock/dump2Block/totalVolumeBnb`）、`judgeCrashNumeric(bd)`（L4964，读 `bd.chg5Pct/chg10Pct/activity.{nearTail5BuyN,nearTail10BuyBnb,nearTail10SellBnb}/recentDip5*/swing*/win[120].{buyBnb,maxBuyBnb,sellBnb}`）、`judgeCrashForm(bd)`（L5058，读 `bd.chg5Pct/chg30Pct/currentVsAthPct/nearMaxDn5Pct/curVsMinGapPct/recentDip5Pct/activity.{nearTail10BuyN,nearTail10SellBnb}`）。`scripts/buy-point/run.mjs` L131–132 调前两个生成 `codeFactors` 交叉表。
+- 导出但**当前不挂 evaluateFactorPreBuy** 的 BP 判据函数（**保留纯函数，由 `factor-checks.md` retained_judges 完整迁移；不挂回 FP 链、不在 BP 模块重复实现**）：`judgeMaliciousDump(bd)`（L4891，读 `bd.dumpBlock/dump2Block/totalVolumeBnb`）、`judgeCrashNumeric(bd)`（L4964，读 `bd.chg5Pct/chg10Pct/activity.{nearTail5BuyN,nearTail10BuyN,nearTail10BuyBnb,nearTail10SellBnb}/recentDip5*/swing*/win[120].{buyBnb,maxBuyBnb,sellBnb}`）、`judgeCrashForm(bd)`（L5058，读 `bd.chg5Pct/chg30Pct/currentVsAthPct/nearMaxDn5Pct/curVsMinGapPct/recentDip5Pct/activity.{nearTail10BuyN,nearTail10SellBnb}`）。调用面现状：`scripts/buy-point/run.mjs` L131–132 离线观测调用 `judgeMaliciousDump/judgeCrashNumeric`（`test/` 中**无**这两者的直接单测）；`_test_crash_form_gate.cjs` 真值表锁 `judgeCrashForm` 并断言 FP 门链不拦。
 - `armHighHoldLaunchBigBuyThin`（`high_hold_launch_big_buy_thin`）等名称同族但读 FA 因子表，不读 BP 快照（以实际代码为准）。
-- 因此 BP snapshot 的 `ticks`、`capped`、`buyDerived`、`cheatDerived` 必须保持字段/语义稳定；`snapshot.wallets` 被上述 `priorBuyersStats`/`lastMinBuyStatsAll` 间接使用吗（这三者只读 ticks；wallets 由 BP/cheat 自身用）。
+- 因此 BP snapshot 的 `ticks`、`capped`、`buyDerived`、`cheatDerived` 必须保持字段/语义稳定；**上述 `priorBuyersStats`/`lastMinBuyStatsAll`/`holderShrinkStats` 只读 `snapshot.ticks`（加 `snapshot.capped`），不读 `snapshot.wallets`；`wallets` 仅由 BP/cheat 自身使用**（明确契约，非问句）。
 
 ### 3.8 失败语义速查（BP 侧）
 
 | 场景 | 结果 | 方向 |
 |---|---|---|
 | `prepareGateLayer`: pullTicks 缺席/环空/partial | `insufficient_history`（reason pullTicks_absent/ring_miss/ring_partial） | 门层 BP 拒（非 skip 类型）；FP/AF fail-open |
-| `prepareGateLayer`: anchorTickCount `< minTicks`（默认 6） | `insufficient_ticks`，不建快照 | 门层 BP 拒；旧 `_bpGateEvaluate`/`_chain` 拒；`evaluateFactorPreBuy` 非 prebuilt 返回 insufficient（引擎 FP fail-open 后 BP 兜底） |
+| `prepareGateLayer`: anchorTickCount `< minTicks`（默认 6） | `insufficient_ticks`，不建快照 | 门层 BP 拒；旧 `_bpGateEvaluate`/`_chain` 仅 JS 参考（不迁）；`evaluateFactorPreBuy` 非 prebuilt 分支仅 JS 参考（统一门层不调用；JS 行为=返回 insufficient，引擎 FP fail-open 后 BP 兜底） |
 | `prepareGateLayer`: 异常 | `{ok:false,status:'error',reason}` | 门层 BP 拒 |
 | `evaluateFactorBp`: mapper 异常 | `{status:'fail',reason:'mapper_error'}` | 门层 BP 拒（非 assessed） |
 | `evaluateFactorBp`: 外层异常 | `{status:'fail',reason:'chain_error'}` | BP 拒 |
@@ -835,9 +860,9 @@ ctor（L111–174）：
 | `evaluateFactorBp` stuffingOnly：塞单 ≥8 | `poor/stuffing_gate` | BP 拒 |
 | `evaluateFactorBp` stuffingOnly：未中 | `neutral/policy_stuffing_only` | 放行 |
 | `evaluateFactorBp` 全门：未中 | `neutral/gates_passed` | 放行 |
-| legacy Jev `_chain`: Jev 超时/错误/mapper 错/LLM 加载错/冷却 | `fail`（timeout/jev_timeout/jev_error/mapper_error/llm_load/cooldown） | 旧挂点 fail-closed |
-| legacy `gateBuyPoint` 非 factorMode 竞速超时 | `{status:'timeout', late}`，late 续跑落行 | 调用方 fail-closed 拒本笔 |
-| 回测 `persist:false` | 判定照常、`_writeRow` 跳过（persistSkipped++） | 无全局表污染 |
+| legacy Jev `_chain`（**JS 参考，Rust 不迁**）: Jev 超时/错误/mapper 错/LLM 加载错/冷却 | `fail`（timeout/jev_timeout/jev_error/mapper_error/llm_load/cooldown） | 旧挂点 fail-closed |
+| legacy `gateBuyPoint` 非 factorMode 竞速超时（**JS 参考，Rust 不迁**） | `{status:'timeout', late}`，late 续跑落行 | 调用方 fail-closed 拒本笔 |
+| 回测/`evaluateFactorBp` `persist:false` | 判定照常、guard 不调用 `_writeRow`（零写、`persistSkipped` 保持 0）；旧 `_chain`/直接 `_writeRow`（JS 参考）才 `persistSkipped++` | 无全局表污染 |
 | 写库失败 | 吞并 logger.error（writeFailed++），不重试不抛 | 判定已返回；行丢可观测 |
 | `participantProfile` 查表失败 | 段 `{version:'PP1', error}` | 观察键 fail-open，不拦门 |
 | arbBot 预载失败 | 空集 Set + warn | 臂钝化（当前臂已删，仅观测键归零） |
@@ -857,23 +882,25 @@ ctor（L111–174）：
 | Q-BP-05 | 缺 tok（任一行 `token_amount` null/undefined）→ 卖压族与 holder 流向族全 null；supply 缺失 → 市值族 null；两族独立（C 段 L1102–1110） | tok/supply 缺失逐族断言 |
 | Q-BP-06 | `launchCovered=false`（首行 dt>90）不抑制平台常量锚（T134 滚动地板启动后）；旧口径（无平台常量）才受 launchCovered 门（C 段 L1112–1118） | fourmeme/flap 首行 200s 仍有 launchPriceBnb；null 平台为 null |
 | Q-BP-07 | `fallLeg`/涨起后最低边界：突破判据 `price > 1.1×launch`（严格大于，恰 +10% 不算离开）；突破点为末位 → null；`curVsMinGapPct` null 同（探针） | 行价恰 1.1× + 下一行回落；突破在最后一行 |
-| Q-BP-08 | `_choice` 空 `probabilities:{}` 抛 TypeError 而非自定义错误；flat 平局取首项；未知桶 throw 精确文案 | fixture 断言异常类型/消息；两键等概率 |
+| Q-BP-08 | `_choice` 空 `probabilities:{}` 抛 `TypeError: Cannot read properties of null (reading 'bucket')` 而非自定义错误；flat 平局取首项；未知桶 throw 精确文案；**非有限/非数字概率按 JS 关系比较**：`{fast_up:NaN,slow_up:0.5}` → 首项 `fast_up` 被选且 `prob:NaN`（`best===null` 免比较；后续 NaN 永不替换）；`{fast_up:'0.8',slow_up:0.2}` → `prob:'0.8'` 字符串原样保留（`0.2 > '0.8'` 为 false） | fixture 断言异常类型/消息；两键等概率；non-finite/字符串概率用 `$jsNumber`/原串锁 expected |
 | Q-BP-09 | 浮点比较边界：`detectSwings` `(1/1.25-1)*100 = -19.999999999999996`，`<= -20` 为 false；`thr=15` 时同点双侧同时命中峰优先（探针） | 精确 IEEE 顺序；禁止重排算术 |
 | Q-BP-10 | 塞单簇：不调用 `isRouterWallet`，靠钱包同址去重；同钱包多笔 n 计多但 wallets=1 不成簇；同额 key 用 `Number(bnb).toFixed(4)`；尘 `<0.001` 不入（A11 L684–711） | 8 钱包簇/7 钱包不命中/尘/同钱包/router 五形状 |
 | Q-BP-11 | 砸块：`firstPx/lastPx` 含 outlier（价格影响事实）；`endDt` 取块末行 dt（非 max dt）；`sellers` 剔 router 但 `sellBnb` 全量；`followObs` 含 router 承接但剔同钱包同块往返（BP85）；`ratio` 观察窗 `<10s` 为 null 且 `followBuyBnb` 仍给已见部分和（BP82）；`dump2` 需 `b1+1` 块相邻且存在；时间隔断 `>=120s` 恰界隔断、对以末块判距（BP88）；预筛 8%/0.3 线宽于四腿 10%/0.5（A11/A14 L675–1040） | 7 组 fixture：A11 手算、观察窗不足、outlier、BP88 边界、BP85 主案（0.4634→0.1443）、无序匹配/跨块回补、并列卖额先遇 |
-| Q-BP-12 | `participant-profile`：`smallLoserPct` 含 0、`> -2000` 开下界；`median` 偶数取下中位；`realized_profit=null` 不入分母；`youngPct` 分母含 createdAtSec=0 但分子仅 >0；`_participantProfile` 空 top 早退形状缺键（B3/B4/B6/B8 + L713） | 全部 B 组断言 + 空 top 形状 |
+| Q-BP-12 | `participant-profile`（现行 v2 观察段，保留迁移/验收）：`smallLoserPct` 含 0、`> -2000` 开下界；`median` 偶数取下中位；`realized_profit=null` 不入分母；`youngPct` 分母含 createdAtSec=0 但分子仅 >0；`_participantProfile` 空 top 早退形状 `{version:'PP1',selected:0,profiled:0}` 缺 median*/pct*/wallets 键（L713，Lead 裁定逐位复刻；fixture 锁该形状） | 全部 B 组断言 + 空 top 形状 |
 | Q-BP-13 | `famousTraces`：首买 outlier → `firstBuyPriceBnb=null` 不回退后续；锚优先票自身首可靠价（高开票反证）→ 覆盖出生段才用，否则平台常量 fallback；`roster` 大小写按 `toLowerCase()`；`launchDefer.famBlockPct` 用原始 `t.wallet`（不 lower）比较 roster；`famousFollowBnb` 计入 wallet null 跟单行；`groupFirstBuyRank` 计入所有 BUY 行 | A9/A9b/X 段逐形状 |
-| Q-BP-14 | `block_time` 不可解析且无有效 createdAt → `baseMs=NaN` → `dt=NaN`（非 null）；NaN 比较恒 false 会穿透窗过滤 | fixture 锁定现状（见 OPEN-QUESTION-7 是否修复） |
-| Q-BP-15 | `prepareGateLayer` 不校验 `mem.anchorTickCount` 为有限数；调用方返回 undefined → `undefined < minTicks` 为 false 越过预门 | 契约测试（Rust 是否加显式校验见 OPEN-QUESTION-7） |
+| Q-BP-14 | `block_time`/`baseMs` NaN：`baseMs` 可 NaN（createdAt 缺失/非法且排序首行 `block_time` 不可解析）；**坏行（ms=NaN）本身 `dt=null`**；**仅后续可解析行（ms finite）在 `baseMs=NaN` 时 `dt=NaN`**（全坏行 dt 全 null，不会 NaN）。`bpTEndOf` 只跳 null/undefined → 首个非 null dt 为 NaN 时 `tEnd=NaN` 且后续 `>` 比较恒 false（返回 NaN；若先有有限 dt 则 NaN 不覆盖）。`bpInWin` 对 NaN dt/NaN tEnd 恒 false（不进窗），但 NaN 行不满足 `===null` 守卫，仍进入 `holdersAt`（`holdersDelta60`）/`openSeg`（firstDtAll=NaN 仍进入分支）/`rel`（价格族/桶/摆动）/`firstBuy` 等循环。P-NaN-2 实测：3 行全 BUY `[bad,10s,20s]` 无 createdAt → `dtBase='first_tick'`、`dt=[null,NaN,NaN]`、`tEnd=NaN`、`tokenAgeSec=NaN`、`spanSec=NaN`、`win[W]` 近似全 0（`buySharePct:null`）、`totalVolumeBnb=0.6`、`holdersNow=3`、`holdersDelta60=1`、`openSeg={buyBnb:0,buyN:0,buySharePct:0,bigBuyN:0,bigBuyBnb:0,lateBuyBnb:null,lateTicksPerMin:null}`、`firstBuyBnb=0.1,firstBuySharePct=16.7,firstBuyDtSec=null,firstBuyWallet=0xaa`、`priceBuckets` 2 条（`dt:NaN`）、`swingHighCount=0,swingLowCount=0,swingLastDir=0,swingMaxAmplPct=null`、`chg=9.09`、`launchCovered=false`、`madeHigh120=false`、`secSinceAth=NaN`、`launchSquad/launchDefer=null` | **Lead 裁定逐位复刻**（不修、不登记 divergence）；fixture 锁 P-NaN-1（单坏行 dt=null/tEnd null）与 P-NaN-2 完整下游（§3.1） |
+| Q-BP-15 | `prepareGateLayer` 不校验 `mem.anchorTickCount` 为有限数；调用方返回 `undefined` → `undefined < minTicks` 为 false **越过预门**；且 `pull.anchorTickCount` 保持 `undefined`，而 `snapshot.anchor.tickCount` 在 `buildSnapshotFromRows` 因 `Number.isFinite(undefined)===false` **回落为 `rows.length`**（双层结果同时发生） | **Lead 裁定逐位复刻**（不加校验）；契约测试锁 `prep.ok=true`、`prep.pull.anchorTickCount` 缺失/undefined、`prep.snapshot.anchor.tickCount===rows.length` |
 | Q-BP-16 | `computeBuyPointDerived` 中 `firstBuySharePct` 分子用已舍入 `fb.bnb`；`top1BuyPct60/top1SellPct60/routerBuyPct60` 分母用已舍入 `win60.buyBnb`；`famousTraces.groupBuyBnb` 用已舍入每钱包值求和；`exactEqualBlock` `sumBnb` 未舍入、`amt` 为 Number(k) | 构造四舍五入敏感输入（如 4 位边界） |
 | Q-BP-17 | `burst5In120` 含 router 钱包计数；`bundledBlock` 剔 router 钱包；`exactEqualBlock` 不剔 router 地址但同址去重；`openSeg` 资金不滤 outlier、首行判据用全部 dts；`firstBuy` 首笔取链序（含尘/不滤 outlier） | 混合 router/outlier 夹具 |
 | Q-BP-18 | `launchSquad` 以 `winRows[0].dt` 判出生覆盖（非 min dt）；`blkFirstDt` 含 SELL 行；`waveBlocks` 用 `ts-fbTs <= 2`（未钳负值）；`launchDefer` 同块等额 key 用 `Math.round(bnb*1e4)/1e4`（不是 toFixed）；`preWaveBuyBnb` 遇 `dt >= exitDt` 即 break（依赖链序 dt 非降） | T/T2/V 段 + 非单调 dt 反例 |
-| Q-BP-19 | 题集 F 组：版本 BP69、恰 3 题、题序、无退役题/桶名、无编号/判例名/演进词、匿名例 ≥15、criteria 键序=桶域、mapper/ESM 桶域对锁；`activity_level` 答案（含未知桶）整体忽略；退役维度未知桶忽略；在役维度未知桶 throw；MUST 断言 `retail_pvp`/`golden_point`/旧桶名 throw | `_test_buy_point_lib` F/E 对应断言 |
+| Q-BP-19 | 题集/桶域：版本 `BP69`、恰 3 题（`market_pattern/entry_shape/holder_concentration`）、`entry_shape` 独有 `id/question` 字段、criteria 桶键序=桶域、mapper/ESM 桶域常量对锁；**`activity_level` 答案（含未知桶）整体忽略；退役维度答案忽略；在役维度未知桶 throw；`retail_pvp`/`golden_point`/旧盘型桶名 throw**。JS F 组题面文本验收（无编号/判例名/演进词/匿名例≥15/清洗回归）**仅 JS 参考，Lead 裁定移出 Rust 验收** | Rust 验收只锁版本/3 题 id/桶域常量/桶键对锁 + mapper 答案域行为；JS F 组文本断言不作 Rust 等价要求 |
 | Q-BP-20 | BPF3 空答案下 mapper 行为：dimensions 5 键全 null；stuffing 8→poor/stuffing_gate，7/0/null/非数→neutral/gates_passed；`exempt` 只在 malicious_dump+tv≥20+非 obsBlocked 出现 | `_test_gate_layer` B4 + `_test_factor_responders` D/F11 |
-| Q-BP-21 | 回测隔离：`persist:false` 即使 `writeRow:true` 零写；`writeRow:false` 不写；`deferWriteRow:true` 异步写失败只 warn；`prepareGateLayer` 零 DB（注入 arbBotWallets 后 `from()` 0 调用） | `_test_gate_layer` B1/B4 + `_test_buy_point_check_service` I |
-| Q-BP-22 | D4 行环：`pullTicks_absent` / `ring_miss` / `ring_partial` 三短路；`ring_partial` 的 anchorTickCount 取 `mem.anchorTickCount ?? rows.length`；BP 门 fail-closed 拒且门行 value 为 `历史不完整（…）` | `_test_gate_layer` B2 + B4 门行 |
-| Q-BP-23 | 旧 `_chain` 细节：失败冷却在 factorMode 也生效；`_promptWritten` 首行防线；`mapper_error` 会落 error 行并设冷却；`_runJev` 超时后迟到成功/失败丢弃；`_pullTicks` 内存 miss 等 600ms 兜底 DB；`_shadowAudit` 对齐/不一致计数 | `_test_buy_point_check_service` A–I |
-| Q-BP-24 | 旧 `_bpGateEvaluate`：服务缺席/未启用 fail-closed（`bp_gate_disabled`）；timeout/insufficient/fail 全拒；catch 也拒；policy skip 放行 | 源码/单测（M5 复用） |
+| Q-BP-21 | 回测隔离：`evaluateFactorBp` guard `writeRow===true && persist` → `persist:false` 即使 `writeRow:true` 零写且 **`persistSkipped` 保持 0**；`writeRow:false` 不写不增；`deferWriteRow:true` 异步写失败只 warn；`prepareGateLayer` 零 DB（注入 arbBotWallets 后 `from()` 0 调用；生产首次预载未完成时 await loader/DB 同 JS） | `_test_gate_layer` B1/B4 + 实测 P-persist（`analyzed=1,factorAnswered=1,persistSkipped=0`） |
+| Q-BP-22 | D4 行环：`pullTicks_absent` / `ring_miss` / `ring_partial` 三短路；`ring_partial` 的 anchorTickCount 取 `mem.anchorTickCount ?? rows.length`；**prep 失败时 BP 门行 `hit=false`/`blocked=false`（塞单门未评估不命中），value=`取数失败文案`（`历史不完整（…）`/`数据不足（锚窗 N ticks）`/`取数异常（…）`），但 `decideGateLayer` 决策仍 fail-closed 拒（`primary={gate:'bp',code:'bp_gate_'+prep.status}`，非门行 blocked）** | `_test_gate_layer` B2 + B4 门行 + 决策组合（拒但无 blocked 门行且主拒门为 BP 的不变式） |
+| Q-BP-23 | 旧 `_chain` 细节（**JS 参考，Lead 裁定 Rust 不实现/不测旧链**）：失败冷却在 factorMode 也生效；`_promptWritten` 首行防线；`mapper_error` 会落 error 行并设冷却；`_runJev` 超时后迟到成功/失败丢弃；`_pullTicks` 内存 miss 等 600ms 兜底 DB；`_shadowAudit` 对齐/不一致计数 | 仅 JS 参考（fixture #25 已删除，不作 Rust 验收） |
+| Q-BP-24 | 旧 `_bpGateEvaluate`（**JS 参考，Rust 不实现**）：服务缺席/未启用 fail-closed（`bp_gate_disabled`）；timeout/insufficient/fail 全拒；catch 也拒；policy skip 放行 | 仅 JS 参考 |
+| Q-BP-25 | `phaseSplit.postBundledBlock` 选优 LHS raw vs RHS 已舍入（`+toFixed(4)`）→ 候选 raw 1.00004（存 1）后被 raw 1.00002（>1）替换（实测输出 `block` 为后者、`buyBnb=1`）；`famousTraces.wallets` 按 **raw `buyBnb`** 排序后输出字段再舍入 4 位（不得用 rounded 排序） | 舍入敏感 fixture 锁 block/序；`famousTraces` 构造 raw 差 <1e-4 的两钱包 |
+| Q-BP-26 | mapper 锚透传两套守卫：标量 `_num/_winNum/_actNum/_chipNum/_openNum` 用 `typeof number && Number.isFinite`（NaN/±Infinity→null）；**嵌套 `burst5In120/bundledBlock/dumpBlock/dump2Block/phaseSplit` 仅 `typeof==='number'`（NaN/±Infinity 原样透传，字符串→null）**；`launchCovered` 非 null/undefined 按 truthy→1/0；`_choice` 非有限/字符串概率按 JS 比较原样带出 | P-nested fixture（§3.4.4/§3.4.5）+ `$jsNumber` 编码 |
 
 历史事故反证（台账）：
 - **BP77 塞单门**：`exactEqualBlockMaxWallets >= 8` 是用户明裁的纯代码门（“判形状归 Jev 总则的唯一例外”），7 钱包带不拦；`on` 状态为 BPF3 唯一 BP 拒因。
@@ -894,56 +921,63 @@ ctor（L111–174）：
 
 ## 5. 停用模块耦合与默认投影（Gate 0 约束）
 
-Gate 0（`active-surface.md`）裁定：叙事/Jev v1/LLM 不迁；本模块的 v1 Jev 题集/state/JevClient 属停用路径。Rust 处理要求：
-1. **v1 模块键 fail-fast**：策略包 `modules.buyPointCheck !== 'v2'`（含 `'v1'`、未知、缺失但在启用路径被引用）必须在启动校验阶段显式报错拒启（错误码/文案由 M3 注册表/策略包 spec 统一；不得静默降级为 v2 或跳过）。`module-registry.assertModuleKey/resolveModules` 的 fail-fast 语义保持：未知键抛出、不回落当前实现。
-2. **题集与 state-builder 默认投影**：
-   - `BUY_POINT_QUESTIONS_VERSION='BP69'` 与题集桶域常量须保留在 Rust 常量/注册表元数据（用于 `strategyResolved`/版本审计与矩阵），**题面文本与 LLM 调用不迁**；`buildBuyPointQuestions()` 不提供 Rust LLM 路径。
-   - `buildBuyPointState`/`PARTICIPANT_PROFILE` 的 v1 prompt 文本：若 Gate/Lead 决定保留 v1 离线 replay 能力，须整段逐字迁移（含旧判定指引文本）；若确认永不复活，可仅留参考并在 v1 配置下 fail-fast（本 spec 倾向：state-builder 独立 dormant 模块，先不阻塞主链路；见 OPEN-QUESTION-4）。
-   - mapper 的维度/门链代码**不属于停用服务**：BPF3 仍调用 `buildBuyPointObservation`，且迁移原则要求全量分支（含 `CHIP_GATE_ENABLED` 可置 true、entry/pattern/exempt 分支、退役维度容缺）保留并对拍。
-3. **Jev 专属服务字段默认值**：
+Gate 0（`active-surface.md`）+ 本次 Lead 先行裁定（§0.2）：叙事/Jev v1/LLM 停用不迁；本模块边界如下：
+1. **v1 模块键 fail-fast（归属 `richer-strategy::module_registry`，`point-type-routing.md` §0.1/§4/§5.3）**：策略包 `modules.buyPointCheck === 'v1'`（以及 `cheatCheck|actFrontGate` 的 `v1`）在启动校验阶段 **fail-fast 显式拒绝**（建议错误文案含 `Jev v1 module excluded by Gate 0`；不得回落 v2、不得静默 {}、不得 panic；`listModuleVersions` 保留 `['v1','v2']` 供审计/历史包解析）。`assertModuleKey/resolveModules` 未知模块/版本/非对象 modules 保持 fail-fast。Rust 不实现旧 Jev 门链（`_chain`/非 unified `gateBuyPoint`/`_bpGateEvaluate`/`_runJev`/`_ensureLlm`）——仅 JS 现状参考，不测试旧链行为（`point-type-routing.md` B4）。混代包（含任一 Jev v1 键）同样拒启。
+2. **题集与 state-builder（停用，不迁移/不验收）**：
+   - `BUY_POINT_QUESTIONS_VERSION='BP69'`、3 题 id 与桶域常量保留在 Rust 常量/注册表元数据（用于 `strategyResolved`/版本审计/矩阵）；**题面文本、题面清洗断言、匿名例、`buildBuyPointQuestions()`、`buildBuyPointState`、`llm/*` 均不迁**；Rust 不提供 LLM 路径。
+   - **v2 确定性默认字段**：`state=null`、`jev_prompt=null`、`answers_raw={answers:{},model:'factor@BPF3',usage:null}`、`question_version='BPF3'`、`model='factor@BPF3'`。（`v1` 包在模块解析处 fail-fast，因此不存在 v1 prompt 默认路径；旧档 BP69 历史行只做数据兼容读取，不重新走 Jev。）
+   - mapper 的维度/门链代码**不属于停用服务**：BPF3 仍调用 `buildBuyPointObservation`；按 Lead 裁定全量分支保留并对拍（含 `CHIP_GATE_ENABLED` 可置 true 的代码路径、entry/pattern/exempt 分支、退役维度容缺、BPF3 空答案路径）。
+3. **`PARTICIPANT_PROFILE`（`participant-profile.js`，PP1）是现行 v2 观察段（T193）——不随 Jev 停用**：纯函数（`selectTopBuyers`/`median`/`aggregateParticipantProfile`）与 service `_participantProfile` 观察 helper 保留迁移/验收（默认关、零 DB、不进门、不产生信号路径查询）；见 BP-8 与 fixture #27。**上条 v1 prompt 停用范围不含本模块。**
+4. **Jev 专属服务字段默认值**：
    - `question_version`：factorMode 下恒 `BPF3`；`answers_raw={answers:{},model:'factor@BPF3',usage:null}`；`jev_prompt=null`；`model='factor@BPF3'`。
    - 若旧档/历史行被读取（Web/研究），需能解析 `BP69` 的旧维度答案与 `qualities`（仅数据兼容，不重新走 Jev）。
-4. **默认关服务/观察段**：
+5. **默认关服务/观察段**：
    - `participantProfile.enabled` 默认 false（`config/default.json` 无该段）；统一门层不调用；Rust 实现纯函数与 service 挂点以便参数化对拍，但默认关闭、零 DB 查询。
    - `arbBot` 钱包集预载：仅因历史快照键 `arbBotHoldCircPct/arbBotHolderN` 仍计算；当前 FP 无消费臂（`arb_bot_holdings` 已删）。Rust 可保留预载接口与快照计算（供矩阵/全量迁移），但不得在门层热路径新增查询；预载按 JS 语义每进程一次。
    - `gmgn_wallet_profiles` 为外部只读表（离线脚本回填）；participantProfile 查表失败 fail-open 段。
-5. **叙事/GMGN/legacy preBuy**：BP 链路不消费叙事/GMGN/preBuy 因子/服务；`signalGate` 腿与七个旧门字段互斥由策略加载层强制（非本模块）。`gmgnPreBuy`/`gmgnWalletStats`/`accountHealthCheck`/`gmgnEntryCheck` 默认关且与本模块无接线（`gmgnWalletStats` 仅有表数据被 participantProfile 使用）。
-6. **OPB/在线分类**：不迁；`token_profiles` 读取归 Web/TPA，与 BP 无直接耦合。
-7. **CLI（scripts/buy-point）**：`lib.mjs` 纯函数（dedupeBuySignals/sliceAsOf/computeForwardReturns/buildEpisodes/episodePnlBnb/quoteTokenOf/buildTradePoints/filterByCheatGrades/anchorCountAt re-export）与 `mine-ladder.mjs` 属 M3 工具链；若 Rust CLI 提供 `--source`/`--set` 对拍，需保留 `anchorCountAt`（`block_time <= 锚时刻` 计数、非单调行照收）、`created_at = executed_at || created_at`（trades 源）、ladder 源锚=触发行 `block_time` 与 `anchorTickCount=i+1`、`tick-time-from-meta` 补丁（`tokenCreateTime + tokenAgeSec*1000`、`metadata.buyPoint.anchors.actTickCount` hint 优先）。
+6. **叙事/GMGN/legacy preBuy**：BP 链路不消费叙事/GMGN/preBuy 因子/服务；`signalGate` 腿与七个旧门字段互斥由策略加载层强制（非本模块）。`gmgnPreBuy`/`gmgnWalletStats`/`accountHealthCheck`/`gmgnEntryCheck` 默认关且与本模块无接线（`gmgnWalletStats` 仅有表数据被 participantProfile 使用）。
+7. **OPB/在线分类**：不迁；`token_profiles` 读取归 Web/TPA，与 BP 无直接耦合。
+8. **CLI（`scripts/buy-point/*`）归属（B10 对齐）**：`scripts/buy-point/{lib.mjs,build-set.mjs,mine-ladder.mjs,run.mjs,build-set-signals.cjs}` 的纯函数/CLI 归 **`tools/analysis-tools.md` §2.2（M3-T2，`richer-cli buy-point`）**，本文件**不重复定义/验收**；本文件只引用其数据资产（`manual-anchors.json`、`sets/*.json`、`sets/*-ticks/`）与 `run.mjs` 对 `judgeMaliciousDump/judgeCrashNumeric` 的离线观测交叉表。工具侧契约（`anchorCountAt` 恰边界/非单调、`created_at=executed_at||created_at`、ladder 源锚=`rowIndexOfToken`/触发行 block_time、`tick-time-from-meta` 的 `tokenCreateTime+tokenAgeSec*1000` 与 `metadata.buyPoint.anchors.actTickCount` hint 优先）以 analysis-tools 为准。
 
 ---
 
 ## 6. Rust 切片建议与 fixture 需求
 
-### 6.1 切片建议（crate `richer-analysis`；编号建议 BP-1…BP-11）
+### 6.1 切片建议（crate `richer-analysis`；编号 BP-1…BP-10）
 
 | 切片 | 内容 | 依赖 | 验收要点 |
 |---|---|---|---|
 | **BP-1** `buy_point::primitives` | 全部快照常量、`bp_t_end_of`、`bp_in_win`、`detect_swings` | 无（纯 Rust） | Q-BP-01/02/09；导出常量值逐位 |
-| **BP-2** `buy_point::snapshot_time_price_swing` | §3.2.1–3.2.3（时点/价格族/动量/速度/暴跌/桶/摆动） | BP-1 + `cheat_snapshot` 的 `priceArc` 输入 | rowsA 全键值；浮点边界 |
+| **BP-2** `buy_point::snapshot_time_price_swing` | §3.2.1–3.2.3（时点/价格族/动量/速度/暴跌/桶/摆动） | BP-1 + `cheat_snapshot` 的 `priceArc` 输入 | rowsA 全键值；浮点边界；dt=NaN 行为（fixture #29） |
 | **BP-3** `buy_point::snapshot_flows` | §3.2.4–3.2.8（win/top1/rate/burst/bundled/stuffing/dump/phaseSplit） | BP-2 | A11/A14/BP88/BP85 夹具 |
 | **BP-4** `buy_point::snapshot_supply` | §3.2.9–3.2.12（卖压/mcap/holders/launch族） | BP-1 + `richer-core::launch_price` | 缺 tok/supply/平台三态；BP63 锚 |
 | **BP-5** `buy_point::snapshot_activity_launch` | §3.2.13–3.2.18（activity/chip/oversell/arbBot/openSeg/firstBuy） | BP-3/4 | 28 键 activity；T/V/W 段 |
 | **BP-6** `buy_point::snapshot_famous` | §3.2.19–3.2.23（famousTraces/famBurstWave/burstWaveQuality/launchSquad/launchDefer）+ 顶层 `compute_buy_point_derived`/`build_buy_point_snapshot` 汇总 | BP-2..5 + roster 注入 | A9/A9b/A12/A13/T/T2/X/Y；76 键完整 |
-| **BP-7** `buy_point::mapper` | §3.4 全部常量/`_choice`/`_num` 族/门链/豁免/146 锚投影/BPF3 行为 | BP-6 的 `BuyDerived` 类型 | Q-BP-08/19/20；CHIP 开关参数化 |
-| **BP-8** `buy_point::participant_profile` | §3.6 纯函数 | 无 | A1–A5/B1–B8 |
-| **BP-9** `buy_point::service` | §3.5 异步服务：`prepare_gate_layer`、`evaluate_factor_bp`、`write_row`、`pull_ticks_db`、`shadow_audit`、`arbbot_preload`、`participant_profile_hook`、`evaluate_factor_pre_buy` 接缝；旧 `_chain`/Jev 路径按 fail-fast（保留 factorMode `gateBuyPoint` 可选） | BP-7/8 + I/O traits（`TickPull`/`Clock`/`Sleeper`/`WaitIdle`/`ProfileStore`/`AnalysisRowSink`/`RosterProvider`/`Logger`） | Q-BP-21/22/23；28 stats 键；零 DB（注入 stubs） |
-| **BP-10** `buy_point::state_builder`（dormant） | §3.3 逐字节 state 渲染（若保留 v1 replay；否则 fail-fast + 仅保留测试参考） | `jsnum`（toFixed/toExponential） | D 组断言；hardCap；`promptChars` |
-| **BP-11** `buy_point::registry_and_tools` | module-registry `buyPointCheck` v1/v2 解析常量 + v1 fail-fast；`answerBuyPointQuestions` BPF3 投影；`buy-point-questions` 桶域常量；`scripts/buy-point` 纯函数（若 CLI 纳入） | BP-7 + core | F 组题面/桶域锁；版本 BP69/BPF3；`anchorCountAt`/去重/前向收益/episode 测试锚 |
+| **BP-7** `buy_point::mapper` | §3.4 全部常量/`_choice`/`_num` 族/门链/豁免/146 锚投影/BPF3 行为；`CHIP_GATE_ENABLED` 参数化 | BP-6 的 `BuyDerived` 类型 | Q-BP-08/19/20；CHIP true/false 两态；空概率 TypeError |
+| **BP-8** `buy_point::participant_profile` | §3.6 纯函数（T193 **现行 v2 观察段**，保留迁移/验收） | 无 | A1–A5/B1–B8；早退形状 quirk |
+| **BP-9** `buy_point::service` | §3.5 异步服务（**仅 unified 现行链**）：`prepare_gate_layer`（§3.7.1）、`evaluate_factor_bp`（§3.5.3）、`write_row`（注入口/`persist` 语义 §2.5）、`arbbot_preload`（注入 Set 或生产首次 await，§3.7.2）、`participant_profile_hook`（§3.5.6，默认关 v2 观察，保留迁移/验收）、`evaluate_factor_pre_buy` prebuilt 接缝（§3.5.4，FP 判据归 factor-checks）。**不实现**：旧 `_chain`/非 unified `gateBuyPoint`/`_bpGateEvaluate`/`_pullTicksDb`/`_shadowAudit`/`_runJev`/`_ensureLlm`/`_loadCreateMeta` Jev 路径（Lead 裁定，§5/§8 Q10） | BP-7/8 + I/O 抽象（`TickPull`/`Clock`/`Sleeper`/`WaitIdle`/`ProfileStore`/`AnalysisRowSink`/`RosterProvider`/`Logger`） | Q-BP-21/22/23；28 stats 键；注入桩后零 DB；返回/缺省字段与 JS 逐键一致 |
+| **BP-10** `buy_point::responder_and_constants` | `answerBuyPointQuestions` 的 BPF3 投影（`answers:{},model:'factor@BPF3',usage:null`）；`BUY_POINT_FACTOR_VERSION`；v2 用到的题集 id/桶域常量与 `BUY_POINT_QUESTIONS_VERSION='BP69'` 历史常量（供版本记录/映射，不加载题面文本）。**`module-registry` 的 v1/v2 判定与 v1 fail-fast 归 `richer-strategy`（T2，见 `point-type-routing.md`）；`scripts/buy-point` 归 `tools/analysis-tools.md` §2.2（M3-T2，`richer-cli`）** | BP-7 + core | BPF3 投影精确；桶域与 mapper 对锁；不做题面文本/state builder |
 
 **依赖拓扑注意**：
 - `cheat_snapshot`（`buildSnapshotFromRows`/`aggregateWallets`/`computeDerived`/`isRouterWallet`/`loadFamousRoster`）是 BP-2 的硬前置。建议 M3 先生成 `buy_point::SnapshotInput` 标准结构或与 `cheat_snapshot` 同 crate 模块化；`ticks` 字段名/形状须与 cheat 共用同一 `Tick` 类型，避免两份口径漂移。
-- `famousRoster` 三态（缺省读文件/显式 null/注入 Set）在 Rust 用枚举 `RosterSource { Default, Missing, Injected(BTreeSet<String>) }`（Set 仅做 contains，顺序无关；但 `wallets` 输出来自 ticks 首现 Map 顺序 + buyBnb 稳定排序，须用 `IndexMap`/稳定排序）。
-- `arbBotWallets` 同样区分 `Option<HashSet<String>>`（None 容缺 null；Some(empty) → 0/0）。
-- 全链路禁 `SystemTime::now`（BP-1..8 纯函数零时间源）；BP-9 时间/睡眠注入；`latencyTrace` 可接可选 tracer。
+- `famousRoster` 三态（缺省读文件/显式 null/注入 Set）在 Rust 用枚举 `RosterSource { Default, Missing, Injected(BTreeSet<String>) }`（Set 仅做 contains，顺序无关；但 `wallets` 输出来自 ticks 首现 Map 顺序 + buyBnb 稳定排序，须用 `IndexMap`/稳定排序）。测试统一注入固定 roster 或 `Missing`，仅专用默认加载用例读取 `config/rosters/famous-copy-wallets.json`（§6.2）。
+- `arbBotWallets` 同样区分 `Option<HashSet<String>>`（None 容缺 null；Some(empty) → 0/0）；纯函数层只收 Set，BP-9 生产预载第一次 `await` 触发一次查询（与 JS 一致，§3.7.2）。
+- 全链路禁 `SystemTime::now`（BP-1..8 纯函数零时间源）；BP-9 时间/睡眠/now 由 deps 注入；`latencyTrace` 可接可选 tracer。`buy_point::state_builder` **不设切片**：`buy-point-state-builder.js` 仅作 §3.3 休眠参考，不实现、不验收；v1 路径启动 fail-fast 归 `richer-strategy`。
 
 ### 6.2 fixture 需求
 
 **协议**：小 fixture 进 `rust/fixtures/analysis/buy-point/`（git），大 fixture 存 182 + `docs/rust-migration/fixture-index.json` 登记路径/sha256。编码沿用 `scripts/rust-parity/core-fixture-codec.cjs` 特殊值（`$jsNumber` 表示 NaN/±Infinity/-0；`$jsUndefined`；`$jsMap`；`$jsThrow` 带精确 message）。录制脚本建议 `scripts/rust-parity/record-buy-point-fixtures.cjs`（由 JS oracle 直接产出 expected 全量 JSON；Rust 用 `compare.cjs` 严格比较，abs/rel ≤1e-9）。**每例须含** `id`、输入（rows/tokenMeta/options/answers 等）、expected（或 throw 类型+消息）、来源（单测行号/台账 case）。
 
+**录制操作与注入约定（B9，必须按此实现 recorder，禁止触网/触库）**：
+- `op` 枚举：`snapshot`（`buildBuyPointSnapshot`，返回 `buyDerived` 全键）、`mapper`（`buildBuyPointObservation`，可选 `chipGateEnabled` 内存 oracle）、`participantProfile`（§3.6 纯函数与/或服务 `_participantProfile` 桩）、`prepareGateLayer`（`BuyPointCheckService` 实例 + 注入）、`evaluateFactorBp`（prebuilt 或 prepare 产物 + 注入）、`gateLayerBp`（`resolveGateActivation`/`gateLayerBpPlan`/`decideGateLayer` 纯函数）、`anchorReconstruct`（manual anchors 重建 rows，见下）。`state_ref` 仅可选参考产物（`buy-point-state-builder`），**不作为任何验收项的 expected**。
+- `prepareGateLayer` / `evaluateFactorBp` 录制须注入：`config.settleDelayMs:0`（跳过 waitIdle 与 sleep，分支确定；测 waitIdle 命中/超时单独一例设 `settleDelayMs:1` 并注入 `deps.waitIdle` 立即 resolve 或永挂，等待真实 1ms 后记录；须在 fixture 元数据注明使用真实计时器，或 recorder 进程只在测试作用域临时替换 `global.setTimeout` 按虚拟调度记录结果，不改仓库 JS，详见 #23）；`deps.pullTicks` 返回罐头 `{rows,anchorTickCount,capped,partial}`（或按 #23 故意缺省/null）；`deps.arbBotWallets = new Set(...)`（零 DB 注入路径；另设一例不注入、wrapper 用假 `_loadArbBotWallets`/stub 记录调用次数）；`deps.dbClient` 为假 client（记录 `from().insert()` 参数；**`persist:true` 的 `evaluateFactorBp` 录制必须用 stub dbClient，绝不接真 Supabase**）；`deps.now` 固定常数（`_now()` 唯一时间源；Jev 退役后无其它墙钟决策字段）；logger 收集消息文本。
+- **默认 roster 固定**：除专用“默认加载 roster”用例外，所有 fixture 注入 `famousRoster: null`（显式缺省=null 路径）或固定小 Set；专用默认加载用例读取仓库 `config/rosters/famous-copy-wallets.json`（Node 实测 51 个钱包，文件 sha256=`7efe094251f9ccd0220ffd8dd8339f17a808dfb9acc051a0daee83675b52ce2a`），fixture 元数据记录文件 sha256 + 钱包数；Rust 测试注入同一文件内容或固定集合。禁止 recorder 隐式依赖 roster 文件当前版本。
+- **非有限数与比较**：expected JSON 一律经 codec 编码；`compare.cjs` 必须支持 `$jsNumber` 的 NaN/±Infinity/-0 精确比较（NaN == NaN 视为一致、Infinity 符号一致；不得把 NaN 当差异或当 null）。字符串与数值不互转；缺失键 ≠ null。
+- **共享输入去重**：fixture 文件可把大 `rows` 放 `inputs/*.json` 并引用；每例记录 `source`（单测名/行号/台账 case）。
+
 **小 fixture 建议清单（每项至少 1 例，边界项多例）**：
-1. `snapshot/rowsA`：18-tick 全键（76 键 + 嵌套）+ anchor/dtBase + 7 分区 state（若 BP-10）。来源 `_test_buy_point_lib` A/D（探针值见 §3.2.24）。
-2. `snapshot/empty`：空 rows/全 null meta；`tokenAgeSec/spanSec/...` null、win 0、activity 28 键、chip 0、buyersTotal 0、launchSquad/launchDefer null。
+1. `snapshot/rowsA`：18-tick 全键（76 键 + 嵌套）+ anchor/dtBase。来源 `_test_buy_point_lib` A（探针值见 §3.2.24）。**不要求 state 7 分区**（state builder 休眠参考，若 recorder 顺带记录标 `state_ref` 仅对照）。
+2. `snapshot/empty`：空 rows/全 null meta。实测期望（default roster；另录 `famousRoster:null` 变体）：顶层 76 键；`activity` 28 键全 null；`chip` 为 `posHolderCount=0,buyersTotal=0` 其余 null（13 键）；顶层非 null 仅 `priceBuckets=[]`、`holdersNow=0`、`exactEqualBlockMaxWallets=0`、`exactEqualBlockClusters=[]`、`totalVolumeBnb=0`、`exitSellerCount60=0`；`famousTraces`（default roster 51 钱包）= `{wallets:[],lastSellDt:null,lastSellPriceBnb:null,lastSellVsLaunchPct:null,lastSellToAnchorSec:null,groupBuyBnb:0,groupBuyPct:null,famousFollowBnb:null,famousCohortMaxWallets:0,groupEntryAvgBnb:null,postEntryMinBnb:null,postSellTroughPct:null,groupSellBnb:0,groupSellPct:null,groupFirstBuyDt:null,groupFirstBuyRank:null,netSumBnb:0,presenceNetBnb:0,inCustodyCount:0,lowEntryN:0,fastFlipN:0,holdingN:0,fastFlipArmReady:false}`（`famousRoster:null` 时整段 null）；`launchPriceBnb/launchSquad/launchDefer/tokenAgeSec/spanSec=null`；`answerBuyPointQuestions` → `{answers:{},model:'factor@BPF3',usage:null}`；mapper `assessment={bucket:'neutral',prob:null,rule:'gates_passed'}`, 5 维全 null, `anchors` 146 键中 33 非 null=0（win30/60/120 各 9 个数值键=27 + holdersNow/exactEqualBlockMaxWallets/totalVolumeBnb/exitSellerCount60 + chip 嵌套 posHolderCount/buyersTotal）。
 3. `snapshot/window-boundaries`：dt 恰 `tEnd-W`；`dt=null` 行；tEnd=null；链序 dt 倒退（Q-BP-02）。
 4. `snapshot/outlier-dust-tok-supply`：全 outlier；price=0；tokMissing；supply 缺失；outlier 价格入 dump 不入 rel。
 5. `snapshot/swings`：A fixture、同点峰优先（thr15）、浮点 `-19.999…`（thr20）、rise 前低路径（F2 rows79L：risePct 100/riseSec 120）、<2 可靠价。
@@ -951,73 +985,87 @@ Gate 0（`active-surface.md`）裁定：叙事/Jev v1/LLM 不迁；本模块的 
 7. `snapshot/burst-bundled`：burst5 tie/有序；bundledBlock router 剔除/多钱包胜出/无 BUY null。
 8. `snapshot/stuffing`：A11 簇（8/7001/尘/同钱包/router）；7 钱包；无簇=0+[]；两个不同 router 地址同额（quirk 观察）。
 9. `snapshot/dump`：A11 手算；观察窗 <10s；outlier；BP88 边界 120/119；BP85 主案 + 无序匹配/跨块回补；并列卖额。
-10. `snapshot/phase`：F2 主夹具（首卖尘卖/占比/捆绑）；零像样卖 null；<4 行 null。
+10. `snapshot/phase`：F2 主夹具（首卖尘卖/占比/捆绑）；零像样卖 null；<4 行 null；**F2 postBundledBlock 原始值比较 quirk（§4 Q-BP-26：best 已 toFixed(4) 舍入、候选按原始 raw 比较，1.00004 被 1.00002 替换后输出后者舍入值 1）新增一行锁定**。
 11. `snapshot/sell-pressure`：tokMissing；无正净；T230 四形状；净持仓全窗 vs 卖出 60s 窗。
 12. `snapshot/holders-mcap`：rowsA；holdersDelta60；supply null；dt 缺失时序。
-13. `snapshot/launch`：rowsA 旧口径；fourmeme/flap/null 平台；perTokenP0；首买低于常量地板；突破末位；高开票 famous 锚（A9b 形状五/六）；launchMinVsFloorPct；minVs 多轮回落/创新高。
+13. `snapshot/launch`：rowsA 旧口径；fourmeme/flap/null 平台；perToken P0（实测输入 `meta={platform:'fourmeme',launchPriceBnb:2e-9}`、三行 BUY 价 `[2e-9,3e-9,3.6e-9]` → `launchPriceBnb=2e-9,currentVsLaunchPct=80,athVsLaunchPct=80,minVsLaunchPct=50,curVsMinGapPct=30`）；首买低于常量地板；突破末位；高开票 famous 锚（A9b 形状五/六）；launchMinVsFloorPct；minVs 多轮回落/创新高。
 14. `snapshot/tails-activity`：rowsA 尾段；tEnd null 全 null；`nearTail5BuySharePct` 全窗零买=0；activity 28 键键集锁。
 15. `snapshot/chip-open-firstbuy`：rowsA chip；openSeg 截窗/span≤30；A/B 首买（先卖后买、无 BUY）；firstBuy 舍入 quirk。
 16. `snapshot/oversell-arbbot`：V 段全分支；W 段全分支（含负份额、空集、未注入、清仓）。
-17. `snapshot/famous`：A9/A9b 全部形状；X 段 follow 三形状；postSellTrough capped/null；roster null/默认加载/空命中；大小写钱包。
+17. `snapshot/famous`：A9/A9b 全部形状；X 段 follow 三形状；postSellTrough capped/null；roster null/固定注入集合/默认加载用例（元数据登记文件 sha256）/空命中；大小写钱包。
 18. `snapshot/fam-burst`：A12 主案/早进/无静默/roster null/波尾截断/尘；A13 主案、边界 0.15、压箱 1.0、同块/同额合并、合并不足。
 19. `snapshot/launch-squad-defer`：T 段 T1–T5；T2 U1–U7；Y1–Y7。
-20. `mapper/answers-gates`：全门 neutral；各维度缺答/未知桶 throw（含精确文案）；空 probabilities；平局；stuffing 7/8/0/null/'x'/Infinity；pattern 两桶；entry crash/malicious_dump/spike/normal_dip/flat；malicious_dump 豁免（tv 19.99/20/46.85、null、'x'、crash 不豁免、贴锚 obsBlocked 单/双 ratio 四种、dump 行缺席）；holder strong（开关 false/true 参数化）；activity low/ultra/burst 忽略；退役维度/质量题忽略；旧桶 throw；dA/ dE 透传 146 锚；anchors null/non-finite 字段。
-21. `mapper/anchors-projection`：146 键精确键集+键序；对照 `buyDerived` 缺键清单（§2.3）确认未投影。
-22. `state/builder`：D 组全断言（分区/条件行/截断/硬帽）；rowsA 实测 `promptChars=8451`；空/薄窗；大 state 硬帽前缀；各条件行触发/缺席（recentDip/dump/phaseSplit/famous 三态/cheatBurst 新旧键/尾部三行）。
-23. `service/prepare-gate-layer`：B1/B2（ok、pullTicks_absent、ring_miss、ring_partial、insufficient_ticks、error、invalid_token）；零 DB 调用断言；snapshot.cheatDerived 与 buildSnapshotFromRows 逐位比较；anchorMs 透传；settleDelayMs=0；waitIdle 注入/超时分支（可控时钟）。
-24. `service/evaluate-factor-bp`：stuffingOnly clear/hit；full BPF3 clear/hit/model factor@BPF3；writeRow true/false/defer/persist:false；mapper error（用可注入答案源的测试模式或构造非法快照）；stats 计数；participantProfile 不产出。
-25. `service/legacy-chain`（若保留参考实现）：A–I 全状态形状；first prompt；冷却；late 丢弃；anchorMs lte 两处；_pullTicksDb tail/head/capped；_shadowAudit 对齐/不一致；_writeRow digest/行键。
-26. `service/arbbot-participant`：FP5 预载恰一次、标签并集、分页 keyset、失败空集；participantProfile 灰度/回测门控/空 top/查表失败/分批 50。
-27. `participant-profile`：A1–A5、B1–B8；null/0/负数/空串边界。
-28. `gate-layer-bp`：B1–B5、C 段决策穷举（至少覆盖 BP 直通/全门/塞单/取数失败/前门去/not_reached）；门行形状与文案；stuffingOnly writeBpRow=false。
+20. `mapper/answers-gates`：全门 neutral；各维度缺答/未知桶 throw（含精确文案）；空 probabilities / 空对象 / 非数值答案；平局（首键胜）；stuffing 7/8/0/null/'x'/Infinity（eqW 非有限→null 按缺省，塞单不命中；`stuffingOnly` 路径同款 NaN 语义单列一例）；pattern 两桶；entry crash/malicious_dump/spike/normal_dip/flat；malicious_dump 豁免（tv 19.99/20/46.85、null、'x'、crash 不豁免、贴锚 obsBlocked 单/双 ratio 四种、dump 行缺席）；**`holder_concentration=strong` 默认 `CHIP_GATE_ENABLED=false` → neutral/gates_passed，开关 true oracle → poor/chip_gate**；activity low/ultra/burst 忽略且退役维度/质量题忽略；旧桶 throw；dA/dE 透传 146 锚。**非有限与 truthy 专项（P-nested 实测）**：嵌套 `dumpBlock/dump2Block/bundledBlock/burst5In120/phaseSplit` 用 `typeof==='number'` 只判类型，NaN/±Infinity **原样透传**（如 `dumpBlockBnb:5,dropPct:NaN,sellers:NaN,topSellerPct:Infinity,followBuyRatio:Infinity,followBuyBnb:-Infinity,secToAnchor:5` 全部保留；`bundledBlock` NaN/Infinity 同；`burst5In120`、`phaseSplit` 同）；标量 `_num/_winNum` finite 过滤（`totalVolumeBnb:NaN→null, exactEqualBlockMaxWallets:Infinity→null, currentVsLaunchPct:NaN→null, win30BuyBnb:NaN→null, win30BuyN:Infinity→null`）；`_choice` 非有限概率原样保留（`{fast_up:NaN,slow_up:0.5}`→`{bucket:'fast_up',prob:NaN}`，因为是严格 `>`，首键 NaN 仍胜；字符串概率 `'0.8'` 原样输出 prob 字符串）；空对象 `{}` → `TypeError: Cannot read properties of null (reading 'bucket')`（_record 精确消息与栈无关性）；`launchCovered` truthy 转换（0→0,1→1,''→0,'yes'→1,true→1,false→0,NaN→0,-1→1,null/undefined→null）。
+    - **CHIP_GATE_ENABLED=true JS oracle 录制法（不修改仓库 JS）**：recorder 读 `src/market-analysis/buy-point-result-mapper.js` 源码，在内存把字面行 `const CHIP_GATE_ENABLED = false;` 替换为 `const CHIP_GATE_ENABLED = true;`（或等价的 `vm`/`Module._compile` 加载，`m.filename` 设原路径以保持相对 `require` 解析），断言副本导出 `CHIP_GATE_ENABLED===true`；对同一 answers+anchors 同时跑原模块与内存副本记录两态（例：answers `{market_pattern:{probabilities:{none:0.9}},entry_shape:{probabilities:{normal_dip:0.8}},holder_concentration:{probabilities:{strong:0.9}}}` + 空 anchors → 原模块 `{bucket:'neutral',prob:null,rule:'gates_passed'}`，副本 `{bucket:'poor',prob:0.9,rule:'chip_gate'}`）；fixture 元数据记录替换串 sha256，仓库源码保持不变。Rust 侧直接以参数/常量测试 true 分支，并断言前序门（stuffing/pattern/entry）优先于 chip。
+21. `mapper/anchors-projection`：146 键精确键集+键序；用程序化 diff：`buyDerived` 的 76 顶层键递归展开 vs 146 锚输出映射表，生成“未投影键/嵌套字段”清单并与 §2.3 逐项断言（含 `bundledBlock.block`、`dumpBlock/dump2Block` 内未投影字段、`phaseSplit` 嵌套未投影字段、`madeHigh120`、`launchSquad/Defer`、`famousTraces`、`oversell*`、`arbBot*`、`maxBuyBnb`、chip 未投影、activity 未投影）；不写死手抄 146。
+22. `state/builder`（**休眠参考，Lead 裁定不迁移/不验收；不设 Rust 必过 fixture**）：仅当 recorder 需要记录 JS 参考时标 `state_ref`；`_test_buy_point_lib` D 组/F 组题面文本断言移出 Rust 必对拍范围（见 §5 与 §7）。
+23. `service/prepare-gate-layer`：B1/B2（ok、pullTicks_absent、ring_miss、ring_partial、insufficient_ticks、error、invalid_token）；**注入 `deps.arbBotWallets`（或 stub loader）并断言零 DB 调用**（无 `from()`）；`snapshot.cheatDerived` 与 `buildSnapshotFromRows` 逐位比较；anchorMs 透传；默认 `settleDelayMs:0` 确定分支；waitIdle 注入/超时分支**实现方式写明**：(a) 设 `settleDelayMs:1` 且 `deps.waitIdle` 分别为立即 resolve / 永挂，真实等待 ≤1ms；或 (b) 在 recorder 进程内测试作用域临时替换 `global.setTimeout` 为确定性虚拟调度器（不改仓库 JS），fixture 元数据注明方式；两条结果必须一致（分支只由谁先 resolve 决定）；`deps.now` 固定；stats 计数逐键。
+24. `service/evaluate-factor-bp`：stuffingOnly clear/hit；full BPF3 clear/hit/model factor@BPF3；**所有写路径用 stub `deps.dbClient` 记录 insert 参数——绝不连真库**；`writeRow:true` + `persist:true` → 1 次 insert（异步 defer 由 recorder 等 promise 队列/记录调用）；`writeRow:false` → 0；`writeRow:true` + `persist:false` → 0 次调用且 **`stats.persistSkipped` 保持 0**（因调用点 L380 守卫在 `_writeRow` 之前，`_writeRow` 的 persist 分支不会被触达）；**mapper_error 注入法**：构造 prebuilt `snapshot` 为普通对象加 getter `get buyDerived(){ throw new Error('...') }`——`answerBuyPointQuestions` 是常量投影不读 snapshot，`buildBuyPointObservation({}, snapshot.buyDerived)` 在求值实参时抛错被 L376 内层 catch 捕获 → 返回 `{status:'fail',reason:'mapper_error'}`，`stats.errors++`, `stats.factorAnswered++`, `analyzed=0`, 无 insert（实测断言）；Rust 侧用可注入 mapper 接缝或等价测试构造，需断言同字段/计数，不能只测正常路径；stats 按路径拆分：full clear `factorAnswered=1, analyzed=0`；full hit `factorAnswered=1`; stuffingOnly `analyzed=1` 且 `factorAnswered=0`；写失败 `writeFailed=1`（stub client 返回 error）；participantProfile 在 unified 不产出。
+25. `service/legacy-chain`：**已删除（Lead 裁定旧 `_chain`/非 unified `gateBuyPoint` 不实现、不验收；v1 包键 fail-fast 归 `richer-strategy` T2，见 §5/§8 Q10）**。不设 fixture。
+26. `service/arbbot-participant`：FP5 预载恰一次、标签并集、分页 keyset、失败空集（用 stub client/注入 loader 记录调用；生产首次未注入时 await 语义由 `arbbot_preload` 单测覆盖）；participantProfile 灰度/回测门控/空 top/查表失败/分批 50——**T193 现行 v2 观察段保留迁移/验收**（默认关、不进门、不拦截，§3.6）；注意 unified 门层不调用它。
+27. `participant-profile`：A1–A5、B1–B8；null/0/负数/空串边界；`_participantProfile` 空 top 早退形状 `{version:'PP1',selected:0,profiled:0}`（缺其余键）逐位锁定（Q-BP-12/§8 Q11）。
+28. `gate-layer-bp`：B1–B5、C 段决策穷举（至少覆盖 BP 直通/全门/塞单/取数失败/前门去/not_reached）；门行形状与文案；stuffingOnly writeBpRow=false；prep fail → BP 行 `hit=false/blocked=false` + 决策 fail-closed 拒；`decideGateLayer` 与 `_test_gate_layer` C 基线转录。
+29. `snapshot/dt-nan`（B1）：按 P-NaN-1/2 实测构造（全部无 `createdAt`；`block_time` 坏串=`'bad'`；行字段固定 `trade_type/bnb_amount/wallet/price_bnb/token_amount/tx_hash/log_index/block_number`；NaN 以 `$jsNumber` 编码）。canonical 输入与实测输出（a/b/d/e 四例；c 为规则说明、f 为附加例；recorder 逐键录制，数值以 oracle 为准）：
+    - (a) 单条坏行（0.1 BNB, 0xaa, px=1e-9）：`dtBase='first_tick'`, `dt:[null]`, `tokenAgeSec=null`, `spanSec=null`, `secSinceAth=null`, `madeHigh120=null`, `priceBuckets=[]`, `holdersDelta60=null`, `totalVolumeBnb=0.1`, `holdersNow=1`, `openSeg` 七键全 null, `firstBuyBnb=0.1/firstBuySharePct=100/firstBuyDtSec=null/firstBuyWallet='0xaa'`, `swingHighCount/swingLowCount/swingLastDir/swingMaxAmplPct` 全 null, `chg5/10/30=null`, `launchCovered=null/launchPriceBnb=null/launchSquad=null/launchDefer=null`, activity `nearTail5BuySharePct/nearTail5BuyN=null`, `win120.buyBnb=0/buyN=0/buySharePct=null`（坏行自身 dt=null，不出现 NaN）。
+    - (b) 三行 BUY `[坏行 0.1@0xaa, +10s 0.2@0xbb(1.1e-9), +20s 0.3@0xcc(1.2e-9)]`：`dtBase='first_tick'`（首行不可解析 → baseMs=NaN），`dt:[null,NaN,NaN]`（中间/末行可解析但 `ms-NaN=NaN`）；`bpTEndOf=NaN`（sticky）；`tokenAgeSec=NaN`、`spanSec=NaN`、`secSinceAth=NaN`、`madeHigh120=false`（NaN 比较恒 false）、`priceBuckets=[{dt:NaN,price:1.1e-9},{dt:NaN,price:1.2e-9}]`；`bpInWin` 对 NaN 恒 false → `win120` 全 0（`buySharePct:null`）但 NaN 行仍进其它循环：`totalVolumeBnb=0.6,holdersNow=3,holdersDelta60=1`；`openSeg={buyBnb:0,buyN:0,buySharePct:0,bigBuyN:0,bigBuyBnb:0,lateBuyBnb:null,lateTicksPerMin:null}`；`firstBuyBnb=0.1,firstBuySharePct=16.7,firstBuyDtSec=null,firstBuyWallet='0xaa'`；`swingHighCount=0,swingLowCount=0,swingLastDir=0,swingMaxAmplPct=null`；`chg5Pct=chg10Pct=chg30Pct=9.09`；`launchCovered=false,launchPriceBnb=null,launchSquad=null,launchDefer=null`；activity 尾部 `nearTail5BuySharePct=0,nearTail5BuyN=0`；mapper `assessment={bucket:'neutral',prob:null,rule:'gates_passed'}`。
+    - (c) 规则：`dt = Number.isFinite(ms) && baseMs !== null ? round((ms-baseMs)/1000) : null`；当 baseMs=NaN（首行不可解析且无 createdAt）时 `baseMs !== null` 为真 → 可解析行得 NaN；坏行自身恒 dt=null；`bpTEndOf` NaN sticky 仅在首个非 null dt 为 NaN 时锁死（后续有限 dt 用 `>` 不覆盖）；`bpInWin` NaN 恒 false；`spanSec` 只按 `dts.length>=2` 计算（dts 过滤 null/undefined，不过滤 NaN）。
+    - (d) `[有限行(t0, 0.1, 0xaa, 1e-9), 坏行(0.2, 0xbb)]`：`dt:[0,null]`；`tokenAgeSec=0`、`spanSec=null`、`secSinceAth=null`、`madeHigh120=null`、`priceBuckets=[]`、`holdersDelta60=2`、`totalVolumeBnb=0.3`、`holdersNow=2`、`openSeg={buyBnb:0.1,buyN:1,buySharePct:100,bigBuyN:0,bigBuyBnb:0,lateBuyBnb:null,lateTicksPerMin:null}`、`firstBuySharePct=33.3`、`win120.buyBnb=0.1/buyN=1/buySharePct=100`、`launchCovered=true,launchPriceBnb=1e-9,launchSquad={waveWallets:1,domPct:0},launchDefer={bigBuyBnb:0,sinceFirstTradeSec:0,minVsFloorPct:null,firstWaveCleared:false,laterHolders:0,famBlockPct:0}`、尾部 `nearTail5BuySharePct=33.3,nearTail5BuyN=1`。
+    - (e) `[坏行(0.1,0xaa), 有限行(+10s,0.2,0xbb,1.1e-9), 坏行(0.3,0xcc)]`：`dt:[null,NaN,null]`（首坏行 dt=null，中行可解析但 baseMs=NaN→NaN，末坏行 ms=NaN→null）；`bpTEndOf=NaN`、`tokenAgeSec=NaN`、`spanSec=null`（dts=[NaN] 长度<2）、`secSinceAth=null`、`madeHigh120=null`、`priceBuckets=[]`、`holdersDelta60=2`、`totalVolumeBnb=0.6`、`holdersNow=3`、`openSeg` 全 0（late 两键 null）、`firstBuySharePct=16.7`、`win120` 全 0、`launchCovered=false`、尾部 `nearTail5BuySharePct=0,nearTail5BuyN=0`。
+    - (f) 附加一例：首行坏但 `createdAt` 存在（baseMs 有限）→ 坏行 dt=null，后续可解析行 dt 有限（锁 `baseMs !== null` 有限分支）；另加 `tokenAgeSec` 为 NaN 时仍不得在 Rust 侧被序列化为 null（`$jsNumber` 精确比较）。
 
 **大 fixture（182，不进 git，登记 `fixture-index.json.largeFixtures`）**：
-- `scripts/buy-point/data/manual-anchors.json`（**95,357 bytes；87 锚**；version 1，case BP13）。统计：kind `tick 10 / ladder 16 / set 38 / signal 22 / trade 1`；expect.bucket `neutral 28 / poor 55 / good 3 / null 1`；79 锚带 `model` 快照（bucket/prob/rule/run/questionVersion）；1 锚（BPA-087）另带 `expect.entryShape='normal_dip'`，expect.bucket=null。对拍用法：
-  - 按锚定位器重建 `rows`：`kind=tick` 用 `locator.tickId`（或 blockNumber+logIndex 双保险）取该 token 前 `seqNo` 行（须校验定位行字段 blockNumber/logIndex/blockTime/txPrefix/priceBnb 一致）；`kind=ladder` 用 set/pointId 对应 `ladder.rowIndexOfToken`（或 `rowsAsc` 截到 `rowBlockTime`）；`kind=set/signal/trade` 用对应 set 的 `anchorTickCount` 与 ticks 文件 `sliceAsOf`。
-  - 用 JS oracle 录制每锚的 snapshot（`buyDerived` 全键）与（若重建 answers 可得）mapper 观测；Rust 对拍 snapshot 全键与固定 key 集合。`expect.bucket` 是人工裁定（含 3 个 good 历史桶），**不直接作为 mapper 输出 oracle**（BPF3 不产 good）；但可作为人工一致性报告（固定表输出 agreement，不判 pass/fail）；对带 `model` 的锚可校验模型记录快照字段（如 `questionVersion=BP69`）与 Rust 解析的旧答案兼容（若提供 answers）。
-  - 由于锚的 ticks 需 DB 拉取（单条/小结果可在 182 导出为一个 per-anchor rows JSON 大 fixture；或按 set 分组复用 `sets/*-ticks/`）。
-- `scripts/buy-point/sets/*.json`（14 个 set JSON，git 内）+ `scripts/buy-point/sets/*-ticks/`（被 `.gitignore` 排除，182 保存；约 7.9M sets + 大 ticks）。可用 `run.mjs --dry` 等价 Rust 子命令对拍：每个 point 的 `anchorTickCount`、`snapshot.buyDerived`、`state`（若实现）、`anchors`、`codeFactors`（`judgeMaliciousDump/judgeCrashNumeric` 属 FP spec 但可合录）。
-- `scripts/buy-point/data/bp-run-*.json`（历史运行存档/prompts，8.7M 含 prompts）：作为旧版答案与 prompt 回归语料，录制关键样本即可。
+- `scripts/buy-point/data/manual-anchors.json`（**95,357 bytes；87 锚**；version 1，case BP13）。实测统计：kind `tick 10 / ladder 16 / set 38 / signal 22 / trade 1`；expect.bucket `neutral 28 / poor 55 / good 3 / null 1`；79 锚带 `model` 快照（bucket/prob/rule/run/questionVersion）；`questionVersion` 分布跨 BP12~BP69：`BP13 18 / BP15 29 / BP14 1 / 'BP12（生产）' 1 / BP17 6 / BP22 3 / BP23 1 / BP26 2 / BP27 1 / BP28 1 / BP31 3 / BP32 1 / BP35 1 / BP36 3 / BP37 1 / BP38 1 / BP39 4 / BP69 2`（**不得按 model.questionVersion=BP69 过滤**；BP69 仅 BPA-086/087）；**3 锚带 `expect.entryShape`**：BPA-085 `{bucket:'neutral',entryShape:'normal_dip'}`（无 model 快照）、BPA-086 `{bucket:'poor',entryShape:'malicious_dump'}`、BPA-087 `{bucket:null,entryShape:'normal_dip'}`。
+  对拍用法（逐锚重建 `rows`，规则按 kind）：
+  - **`kind=signal`**：优先 `locator.anchorTickCount ?? setPoint.anchorTickCount`，并校验 set 点存在；**定位器覆盖规则实测**：21 个非 mark signal 锚中 19 个 locator 与 set 点一致，2 个不一致——BPA-073（locator 26，set 点 BP-S064 为 13）、BPA-079（locator 102，set 点 BP-S054 为 28），**取 locator 的 26/102**（以 locator 为准是点位上沿锚，set 点记录的是旧构建值）；BPA-045 为 mark 锚：locator `{set:'bp-2026-11-05-v73-trades-signals#mark', pointId:null, legId:'buy_5_6', legName:'v1-t6 首触发（tick3/70，vsFirst +10.1%）, triggeredAt:'2026-11-05T08:16:17Z'}`，其 marks 记录在同名 set 文件 `scripts/buy-point/sets/bp-2026-11-05-v73-trades-signals.json` 的 `marks` 对象（token `0xeefe…` 首条 `{at:'2026-11-05T08:16:17.01+00:00',legId:'buy_5_6',leg:'t6',triggerNo:1,tickNo:3,totalTicks:70,priceBnb:5.983650613e-9,vsFirstPct:10.1,exec:'failed',reason:'bp_gate_insufficient_ticks'}`），`anchorTickCount=tickNo=3`；其 ticks 文件 `sets/bp-2026-11-06-v73-signals-ticks/0xeefe9f2fcb5453d4d08f62c8b8a07b798b384444.json` 共 70 行，`count(block_time <= triggeredAt)=3` 已核对。
+  - **`kind=set`**：`locator.anchorTickCount` 存在则取之，否则取 set 文件对应 point 的 `anchorTickCount`；**38/38 实测 locator 与 set 点 `anchorTickCount` 一致**（程序化核对 0 差异 0 缺失）；ticks 文件 `sliceAsOf` 截到 anchor。
+  - **`kind=tick`**：优先 `locator.seqNo`；**BPA-007 `seqNo:null`**（唯一 null 锚）→ 用 `blockNumber=131763639 + logIndex=15` 在 rows 中匹配（校验 `blockTime='2026-11-05T05:49:33Z'`、`txPrefix='0x2d3e3b0fd5'`、`priceBnb=9.370517807575567e-9`），anchorTickCount=匹配行（含）之前的行数，由 recorder 实测记录；其余 tick 锚用 `locator.tickId` 或 blockNumber+logIndex 定位并校验字段一致。
+  - **`kind=ladder`**：用 `locator.set` + `pointId`（或 `ladder.rowIndexOfToken`）取 set 文件 point；按 `triggeredAt/rowBlockTime` 截断（如 `bp-2026-11-06-v73-ladder` BP-L034 `legId:t1, triggeredAt:2026-11-05T05:48:33Z`），从 ticks 文件重建并校验定位行 `blockTime≈triggeredAt`。
+  - **`kind=trade`（1 锚）**：按 locator 的 trades/set 指针取成交时刻与 token ticks 截窗（见 `scripts/buy-point/run.mjs` 的 trades 源口径），recorder 记录 anchorTickCount 与定位字段；manifest 记入 `anchor-reconstruction.json` 供复盘。
+  - 用 JS oracle 录制每锚的 snapshot（`buyDerived` 全键）与（若重建 answers 可得）mapper 观测；Rust 对拍 snapshot 全键与固定 key 集合。`expect.bucket` 是人工裁定（含 3 个 good 历史桶），**不直接作为 mapper 输出 oracle**（BPF3 不产 good）；作为人工一致性报告（固定表输出 agreement，不判 pass/fail）；带 `model` 的锚可校验模型记录快照字段（如 `questionVersion` 分布）与旧答案兼容（若提供 answers）。锚的 ticks 需 DB 拉取（单条/小结果可在 182 导出为 per-anchor rows JSON 大 fixture；或按 set 分组复用 `sets/*-ticks/`）。
+- `scripts/buy-point/sets/*.json`（**git 跟踪 16 个文件**：13 个 points set = `bp-2026-11-03-live4`、`bp-2026-11-05-live3-t6gate`、`bp-2026-11-05-live3-trades`、`bp-2026-11-05-v73-trades`、`bp-2026-11-06-v73-ladder`、`bp-2026-11-06-v73-signals`、`bp-t029-signals`、`bp-t034-signals`、`bp-t035-signals`、`btv103-r2-trades`、`btv104-trades`、`btv109-trades`、`btv111-trades` + 1 marks 文件 `bp-2026-11-05-v73-trades-signals.json`（`marks` 对象，BPA-045 用）+ 2 metadata/context `btv104-trades-context.json`、`kol-study-pool.json`；另 `epr-absorption-hits.json` 为 untracked 41-point 研究产物不入库）+ `scripts/buy-point/sets/*-ticks/`（被 `.gitignore` 排除，182 保存；约 7.9M sets + 大 ticks）。可用 `run.mjs --dry` 等价 Rust 子命令对拍：每个 point 的 `anchorTickCount`、`snapshot.buyDerived`、`anchors`、`codeFactors`（`judgeMaliciousDump/judgeCrashNumeric` 属 FP spec，可合录但非 BP 门链）；`state` 仅可选 `state_ref`。
+- `scripts/buy-point/data/bp-run-*.json`（历史运行存档/prompts，8.7M 含 prompts）：**休眠参考，不作 Rust 验收语料**；如需关键样本仅作历史对照并标 `state_ref`。
 
 **差分 fuzz 点（QA/研发）**：
-- 随机 rows（1..200 行）：随机字段缺失/类型/outlier/block 重复或 null/dt 逆序/价格 0/极小/极大/浮点边界；对比 JS↔Rust 全 snapshot JSON。
-- 随机 answers：随机维度 presence/概率（含 tie/空对象/未知桶/非数值）；锁定 throw 行为与消息。
-- 随机 policy 集合（activation）：resolveGateActivation/gateUsage/gateLayerBpPlan、门行三元组不变式 `pass === !gates.some(blocked)` 或 BP 数据类拒例外（同 `_test_gate_layer` C）。
-- `toFixed` 半入边界用 `richer-core` jsnum 随机位型 fuzz 交叉验证所有 `+x.toFixed(n)` 字段。
+- 随机 rows（1..200 行，固定 seed 并写入 fixture 元数据）：随机字段缺失/类型/outlier/block 重复或 null/非字符串 trade_type/dt 逆序/价格 0/极小/极大/浮点边界；**显式含不可解析 `block_time`（非法字符串/`null`/缺字段）**、**首行不可解析**、**NaN/±Infinity/非数值的 `bnb_amount`/`price_bnb`/`token_amount`/supply**、**NaN/Infinity dt**；对比 JS↔Rust 全 snapshot JSON（含 NaN 编码）。
+- 随机 answers：随机维度 presence/概率（含 tie/空对象/未知桶/非数值/**NaN/±Infinity 概率/字符串概率/多键含非有限**）；锁定 throw 行为与消息。
+- 随机 anchors：**标量 NaN/±Infinity**、**嵌套 dumpBlock/dump2Block/bundledBlock/burst5In120/phaseSplit 字段 NaN/±Infinity/字符串/null/缺键**、`launchCovered` 真值/假值/非布尔/undefined、`holder_concentration=strong` 开关两态、`stuffing` eqW NaN/Infinity/字符串；随机组合验证标量 finite 过滤 vs 嵌套透传差异。
+- 随机 policy 集合（activation）：`resolveGateActivation`/`gateUsage`/`gateLayerBpPlan`、门行三元组不变式 `pass === !gates.some(blocked)` 或 BP 数据类拒例外（同 `_test_gate_layer` C）；覆盖 29 个 pointType 的 undefined/skip/stuffingOnly/full 组合与 18 inactive。
+- `toFixed` 半入边界用 `richer-core` jsnum 随机位型 fuzz 交叉验证所有 `+x.toFixed(n)` 字段（含 phaseSplit/anchors 舍入）；`$jsNumber` 比较在 fuzz 中必须启用。
 
 ---
 
 ## 7. 验收清单
 
-1. **纯函数对拍**：BP-1..8 单测 + 上述小 fixture 全绿；`compare.cjs` 非浮点逐位、浮点 ≤1e-9；`toFixed` 依赖 jsnum 已过 tie/大数闸门。
-2. **键集/导出锁**：`buyDerived` 76 键、`activity` 28 键、`win[W]` 11 键、`anchors` 146 键、mapper 15 导出、snapshot 17 导出、state 2 导出、service 2 导出、participant-profile 5 导出逐项一致；`_test_buy_point_lib` 的退役导出绝迹断言（`FAMOUS_DOMINATION_LEVELS` 等 9+3 常量不存在）同样满足。
-3. **门链参数化**：`CHIP_GATE_ENABLED` 作为可配置常量/参数验证 true 分支（holder strong → poor/chip_gate）与 false 默认；`ENTRY_GATE_POOR_BUCKETS`/`PATTERN_GATE_POOR_BUCKETS` 全桶穷举；`NORMAL_ENTRY_LAUNCH_PCT` 导出但不参与决策；`activity_level` 答案忽略。
-4. **BPF3 现行链路**：空 answers 下仅塞单门可拒；`stuffingOnly` 路径 rule 区分 `policy_stuffing_only`/`stuffing_gate`；`writeBpRow` 仅 full+reached+prepOk；回测 `persist:false` 零写；`_version='BPF3'`。
-5. **service 零 DB 断言**：`prepareGateLayer` + `evaluateFactorBp`（注入 `pullTicks`/`arbBotWallets`/stub logger）零 DB 调用（无 `from()`）；`pullTicks` 缺失/空/partial/不足四短路；`ring_partial` D4 拒。
-6. **状态机/故障方向**：prepare/evaluate 各失败路径结果形状与 stats；旧 `gateBuyPoint`（若保留）timeout/late/insufficient/fail 形状；`evaluateFactorPreBuy` prebuilt 与旧入口结论一致（FP 判据由 FP spec 验）。
+1. **纯函数对拍**：BP-1..8（含 BP-10 常量/BPF3 投影）单测 + 上述小 fixture 全绿；`compare.cjs` 非浮点逐位（含 NaN/Infinity/缺失≠null）、浮点 ≤1e-9；`toFixed` 依赖 jsnum 已过 tie/大数闸门。
+2. **键集/导出锁**：`buyDerived` 76 键、`activity` 28 键、`win[W]` 11 键、`anchors` 146 键、mapper 15 导出、snapshot 17 导出（5 函数 + 12 常量）、service 2 导出（`BuyPointCheckService` 与 `BUY_POINT_CHECK_DEFAULTS`；prototype 25 个方法 + constructor = 26 名字，不含状态机已删方法）、participant-profile 5 导出逐项一致；`_test_buy_point_lib` 的退役导出绝迹断言（`FAMOUS_DOMINATION_LEVELS` 等 9+3 常量不存在）同样满足。**state-builder 导出（2）不要求**（休眠参考，不实现）。
+3. **门链参数化**：`CHIP_GATE_ENABLED` 作为可配置常量/参数验证 true 分支（holder strong → `poor/chip_gate`，P-nested 实测 prob 0.9）与 false 默认（neutral/gates_passed）；fixture #20 由内存 oracle 录制（不改仓库 JS），Rust 直接参数化并对锁两态；`ENTRY_GATE_POOR_BUCKETS`/`PATTERN_GATE_POOR_BUCKETS` 全桶穷举；`NORMAL_ENTRY_LAUNCH_PCT` 导出但不参与决策；`activity_level` 答案忽略。
+4. **BPF3 现行链路**：空 answers 下仅塞单门可拒；`stuffingOnly` 路径 rule 区分 `policy_stuffing_only`/`stuffing_gate`（equW NaN/null/非有限不命中）；`writeBpRow` 仅 full+reached+prepOk；回测 `persist:false` 零写且 **`persistSkipped=0`**（调用点守卫先于 `_writeRow`）；`writeRow:false` 零写；`deferWriteRow` 异步且不阻塞结果；`_version='BPF3'`；stats 各路径计数（full clear/ hit、stuffingOnly、mapper_error、writeFailed）逐项锁定；`mapper_error` 返回 `{status:'fail',reason:'mapper_error'}` 且无落行。
+5. **service 零 DB 断言（与 `factor-checks.md`/`cheat-analysis.md` 对齐）**：`prepareGateLayer` + `evaluateFactorBp` 在注入 `pullTicks`/`arbBotWallets`/stub `dbClient`/logger 后零 DB 调用（无 `.from()`）；**未注入时生产首次 `_loadArbBotWallets()` await 语义照 JS**（单独用 stub loader 测恰一次预载/分页/失败空集），统一门层不新增信号路径 DB；`pullTicks` 缺失/空/partial/不足四短路；`ring_partial` D4 拒；`_loadCreateMeta` 不进 prepare（其错误缓存属旧 Jev 链，不迁）。
+6. **状态机/故障方向**：prepare/evaluate 各失败路径结果形状与 stats；旧 `gateBuyPoint`/`_chain` **不实现、不测**；`evaluateFactorPreBuy` prebuilt 接缝与旧入口结论一致（FP 判据由 FP spec 验）；`factor-responders` 的 crash/malicious_dump/crash_numeric 数值判序函数归 `factor-checks.md` 全量迁移，不在 BP 模块重复实现也不挂回 FP/BP 链；mapper 仍保留历史答案桶解析（`ENTRY_GATE_POOR_BUCKETS`）用于旧档重放。
 7. **inactive pointType / policy 覆盖（用户裁定全量）**：
-   - 矩阵 29 pointType 全量策略路由测试：`resolveGateActivation` 对每个类型 policy 产出（含 18 个 inactive 类型；其中 `strongbacker_solo_dance`/`unfired_low_activity` 缺省→`full`，`normal` 缺省→`full`；`quiet_hold_low_turnover`→`skip`；其余 25→`stuffingOnly`）；
-   - 临时激活 inactive 类型（测试配置）跑门层：`full` 类型走 BPF3 全门（塞单+落行）、`stuffingOnly` 只评塞单且不落行、`skip` 不调用 BP、不出门行；
-   - `CHIP_GATE_ENABLED` 临时 true 对拍；`buyPointCheck` v1 包键启动 fail-fast 对拍（错误文案/退出码）。
-8. **门层契约**：BP 门行形状/`value` 文案（prep 三态）/`hit/activated/blocked/code`；`sections.buyPoint` 各状态形状；`gateLayer.bp` 计划与 `decideGateLayer` 穷举对拍（沿用 `_test_gate_layer` C 的基线转录）；六段 metadata 写入顺序/内容。
-9. **观察段**：participantProfile 默认关零调用；`enabled:true && persist:true` 时 topN/批次/聚合形状与失败段；回测 persist:false 跳过；FP 零消费源码检查（Rust 层无引用）。
-10. **文档/版本审计**：`strategyResolved` 输出 `buyPointCheck='BPF3'`/`buyPointQuestions='BP69'` 语义（若保留字段）；`answerBuyPointQuestions` model 字符串 `factor@BPF3`。
-11. **基线测试映射**：`_test_buy_point_lib`（588）、`_test_buy_point_check_service`（43）、`_test_participant_profile`（19）、`_test_factor_responders`（136）、`_test_gate_layer`（120）的每个断言都能在 Rust 侧找到等价单测/fixture；已知基线红（prior_buyers_gone_arm / factor_gate_categories）不阻塞 BP 验收但须在 Q&A 报告说明。
-12. **建议 Rust 单测名**：`buy_point_primitives`、`buy_point_snapshot_a_fixture`、`buy_point_snapshot_windows`、`buy_point_snapshot_dump_stuffing`、`buy_point_snapshot_launch`、`buy_point_snapshot_famous_burst`、`buy_point_mapper_gates`、`buy_point_mapper_anchors`、`buy_point_state_builder`、`buy_point_service_prepare`、`buy_point_service_evaluate_factor_bp`、`buy_point_service_legacy_chain`、`buy_point_participant_profile`、`buy_point_gate_layer_seam`、`buy_point_manual_anchors_parity`（大 fixture 需 182）。
+   - 矩阵 29 pointType 全量策略路由测试：`resolveGateActivation` 对每个类型 policy 产出（含 18 个 inactive 类型；`strongbacker_solo_dance`/`unfired_low_activity`/`normal` 缺省 undefined→`full`，`quiet_hold_low_turnover`→`skip`，其余 25→`stuffingOnly`）；矩阵 `gateArms.codes` 不含 `arb_bot_holdings`/`oversell_residual`（仅 `policyMissingFromGateArms` 8 名单有）。
+   - 临时激活 inactive 类型（测试配置）跑门层：`full` 类型走 BPF3 全门（塞单+落行）、`stuffingOnly` 只评塞单且不落行、`skip` 不调用 BP/不出门行。
+   - `CHIP_GATE_ENABLED` 临时 true 对拍（#20 oracle）；**v1 `buyPointCheck` 包键/旧路径 fail-fast 由 `richer-strategy` module_registry 的 Rust 单测验证（错误码/文案按 `point-type-routing.md`），不对 JS 跑对拍**；本 crate 不加载 Jev/题集/prompt。
+8. **门层契约（归 `factor-checks.md` §4 拥有，本文件交叉引用）**：BP 门行形状/`value` 文案（prep 三态）/`hit/activated/blocked/code`；`sections.buyPoint` 各状态形状；`gateLayer.bp` 计划与 `decideGateLayer` 穷举对拍（沿用 `_test_gate_layer` C 的基线转录）；prep 失败行 `hit=false/blocked=false` 且决策仍 fail-closed 拒；`afReject`/`cheatSkippedByAf` 公式要求 `status==='assessed'`（见 §3.7）；六段 metadata 写入顺序/内容。
+9. **观察段**：`participant-profile.js`（PP1 v2）保留迁移/验收：默认关零调用；`enabled:true && persist:true` 时 topN/批次/聚合形状与失败段；回测 persist:false 跳过；空 top 早退形状逐位；FP/BP 门零消费源码检查（Rust 层无引用）；unified 门层不调用 `_participantProfile`。
+10. **文档/版本审计**：`answerBuyPointQuestions` model 字符串 `factor@BPF3`、`answers={}`、`usage=null`；`BUY_POINT_FACTOR_VERSION` 与 `question_version='BPF3'`；`BUY_POINT_QUESTIONS_VERSION='BP69'` 仅历史常量/记录兼容，不参与运行；v1 启动 fail-fast 归 strategy 层；`strategyResolved` 相关字段由引擎/strategy 侧按 `point-type-routing.md` 输出。
+11. **基线测试映射**：`_test_buy_point_lib`（588）、`_test_buy_point_check_service`（43）、`_test_participant_profile`（19）、`_test_factor_responders`（136）、`_test_gate_layer`（120）中**非休眠部分**的每个断言都能在 Rust 侧找到等价单测/fixture；`_test_buy_point_lib` 的 D 组（state builder）/F 组（题面文本/清洗）与目录/脚本类断言移出 Rust 必过范围；已知基线红（prior_buyers_gone_arm 30/5、factor_gate_categories 124/6）不阻塞 BP 验收但须在 Q&A 报告说明。
+12. **建议 Rust 单测名**：`buy_point_primitives`、`buy_point_snapshot_a_fixture`、`buy_point_snapshot_windows`、`buy_point_snapshot_dump_stuffing`、`buy_point_snapshot_launch`、`buy_point_snapshot_famous_burst`、`buy_point_snapshot_dt_nan`、`buy_point_mapper_gates`、`buy_point_mapper_anchors`、`buy_point_responder_constants`、`buy_point_service_prepare`、`buy_point_service_evaluate_factor_bp`、`buy_point_service_arbbot_participant`、`buy_point_participant_profile`、`buy_point_gate_layer_seam`、`buy_point_manual_anchors_parity`（大 fixture 需 182）。
+13. **跨 spec 对齐**：`scripts/buy-point/*` 工具归 `analysis-tools.md` §2.2（M3-T2，`richer-cli`）；`module-registry`/v1 fail-fast 归 `point-type-routing.md`/`richer-strategy` T2；`gate-layer`/`prepareGateLayer`/`factor-responders`/保留 judges 归 `factor-checks.md` §4；gate-layer 的“零 DB”精确边界以各 spec 的一致表述为准：预载/注入完成后信号路径零 DB，`arbBot` 首次未预载按 JS 语义 await；`cheat-analysis.md` 同款。
 
 ---
 
-## 8. OPEN-QUESTION（交 Lead / 用户裁定）
+## 8. 裁定记录与残余问题（原 OPEN-QUESTION；Q1–Q12 状态）
 
-1. **ledger 归属**：`BuyPointCheckService.js`/`buy-point-state-builder.js`/`buy-point-result-mapper.js`/`participant-profile.js` 未列入 `analysis.snapshots-tpa` 的 `js` 列表；建议新增 `analysis.buy-point` 模块条目（crate=`richer-analysis`），否则 M3 台账将漏计实现与验收范围。
-2. **门链现行状态 vs 任务卡/旧文档**：任务卡描述「6 维度题 + 5 道门（活跃度 low/ultra/burst、筹码门停用、统一位置门 28.5）」，而基线代码是 5 维（无 activity_level）、activity 门与 position 门已删、chip 门停用、BPF3 空答案下仅塞单门生效。本 spec 按代码写全量分支并标注现状；请确认 Rust 按「全量迁移（保留可复活的 mapper 分支/常量 + BPF3 默认）」验收，而非按旧描述恢复已删门。
-3. **crash / malicious_dump 的去向与漂移**：`factor-responders.js` 与 `docs/当前最优买卖策略.md`（L565）仍写「BPF3 起 crash 形态是 FP48 因子门臂 `crash_form`（挂臂链末位）」，但基线 `factor-pre-buy-check.js` 的 `evaluateFactorPreBuy` 已不调用 `judgeCrashForm/judgeCrashNumeric/judgeMaliciousDump`（`_test_factor_prebuy_check.cjs` A1 将三门列入已删、`_test_crash_form_gate.cjs` 仅单测纯函数）；`gateArms` 同时也保留了 `arb_bot_holdings/oversell_residual` 名字（FP 已删臂，测试 FP6 锁删），而矩阵 `gateArms.codes` 仍含它们、部分 policy 仍 exempt 引用。请 Lead 裁定：M3 以当前代码为准（函数导出但不挂链、policy 名视为历史无效项），还是以某文档/提交为准恢复挂接？以及是否要清理/登记这些漂移（属 factor-gates 范围）。
-4. **state-builder / 题集文本迁移深度**：Gate 0 不迁 Jev/LLM；但任务要求覆盖 state-builder/prompt state 形状与题集字段。请裁定 Rust 是否实现 `buy_point::state_builder`（逐字节）与题面文本常量，还是仅保留桶域/版本常量 + `v1` fail-fast。若永不复活 v1，建议后者（避免固化已与 mapper 不一致的 [判定指引] 旧文案；见 Q5）。
-5. **state [判定指引] 文本与 mapper 代码不一致**：state 文本仍描述活跃度门（ultra 拦截）、筹码门、统一位置门 28.5 等（测试 D 锁子串），而 mapper 已删这些门/停用。Jev 停用下无运行影响；若 v1 复活，需用户裁定的题面/指引版本（会涉 `BUY_POINT_QUESTIONS_VERSION` bump 与重析）。
-6. **`prepareGateLayer` “零 DB 读”与 arbBot 预载**：`prepareGateLayer` 自身无 DB 调用，但第 11 步 `await _loadArbBotWallets()` 在 ctor 预载未完成（或未注入 Set）时会等待一次 `gmgn_wallet_profiles` 查询；`arb_bot_holdings` 臂既已删，该预载/快照键是否仍需保留？若保留，Rust 建议以注入的 `ArbBotSet` 为唯一来源（不把 DB client 放入统一门层），并在服务构造时异步预载；请确认与 JS 行为差异是否可接受（否则按 JS 保留 lazy await）。
-7. **`block_time` 不可解析 → `dt=NaN` quirk（Q-BP-14）与 `pullTicks` anchorTickCount 未校验（Q-BP-15）**：默认按 B4 逐位复刻；是否登记为待修复 divergence？请裁定。
-8. **mapper anchors 投影缺口**：146 键未包含 `madeHigh120`、`launchSquad/Defer`、`famousTraces`、`oversell*`、`arbBot*`、`maxBuyBnb`、chip HHI/circSupplyPct、activity 部分新键等（FP/研究直接读 `buyDerived`）。Rust 是否严格保持 146 键（推荐：严格一致，新增键只进 `buyDerived`/内部 digest），还是补齐投影（会改变 signal metadata/digest 形状，需版本决策）。
-9. **route/工具链范围**：`scripts/buy-point/{build-set,run,mine-ladder}.mjs` 的 DB 拉取/CLI 是否在本 M3 交付（test-matrix 将 `scripts/buy-point/*` 归 `tools.cli` M2/M3）；若迁，需明确 182 大 fixture（sets/ticks、manual-anchors）的导出与 sha256 登记流程。
-10. **旧路径实现边界**：`gateBuyPoint`/`_chain`/`_runJev`/`_ensureLlm`/`_shadowAudit` 在 Rust 是否只保留 factorMode `gateBuyPoint`（旧挂点混代包？）而整体拒绝 v1/混代包（Gate 0）？若混代包合法（`module-registry` 允许三键独立取），Rust 须对非 v2 buyPoint 包键 fail-fast；请确认「混代包不迁移」的启动错误码归属（策略包/引擎校验）。
-11. **participantProfile 早退形状与 `_participantProfile` 位置**：空 top 时返回仅 `{version,selected,profiled}`（缺其余键），与 `aggregateParticipantProfile` 完整形状不同；Rust 是否逐位复刻该 quirk（建议是，fixture 锁）？另统一门层不调用 participantProfile，是否需要在 Rust 统一门层补上（当前 JS 不调用，建议不补）。
-12. **`_test_prior_buyers_gone_arm` / `_test_factor_gate_categories` 基线红**：属其它模块测试/页面文案过期，BP 验收范围外的既有红是否由对应模块任务修复，还是 BP spec 期间登记不改？
+1. **ledger 归属（待 Lead/PM 登记，已明确不阻塞）**：`BuyPointCheckService.js`/`buy-point-state-builder.js`/`buy-point-result-mapper.js`/`participant-profile.js` 未列入 `analysis.snapshots-tpa` 的 `js` 列表；Lead 已说明缺条目由 Lead/PM 后补，建议新增 `analysis.buy-point`（crate=`richer-analysis`）。本 spec 按全量覆盖统计；登记动作不在本文件范围。
+2. **门链现行状态 vs 任务卡/旧文档（已裁定）**：以现行代码为准（Lead 裁定）：5 维（无 `activity_level`）、activity 门与 position 门已删（`gateArms=[]`；`NORMAL_ENTRY_LAUNCH_PCT=28.5` 仅导出不决策）、chip 门停用可参数化复活、BPF3 空答案下仅塞单门生效。Rust 按「保留可复活 mapper 分支/常量 + BPF3 默认」验收，不按旧描述恢复已删门。
+3. **crash / malicious_dump 去向与矩阵漂移（已裁定）**：`judgeMaliciousDump`/`judgeCrashNumeric`/`judgeCrashForm` 及纯函数由 `factor-checks.md` 完整迁移（retained_judges），**不挂回 `evaluateFactorPreBuy` 链、不在 BP 模块重复实现**；BP mapper 保留旧答案桶解析分支供历史重放。矩阵 `gateArms.codes` 实测不含 `arb_bot_holdings`/`oversell_residual`（仅 `policyMissingFromGateArms` 8 名单留引用缺失记录）；以当前代码/矩阵为准，旧 policy 名视为历史无效项，清理/登记属 factor-gates 范围。
+4. **state-builder / 题面文本迁移深度（已裁定）**：Jev v1/LLM/prompt **不迁移、不验收**；`buy-point-state-builder.js` 与题面文本常量不实现（state_builder 切片不设、fixture #22 取消）；Rust 只保留 `answerBuyPointQuestions` BPF3 投影、版本/桶域常量。`_test_buy_point_lib` D/F 组与题面文本断言移出 Rust 必对拍。
+5. **state [判定指引] 与 mapper 不一致（已裁定）**：随 Q4 关闭（v1 不迁，文本不再固化；若将来复活 v1 另行立项并 bump 题集版本）。
+6. **`prepareGateLayer` 零 DB 读与 arbBot 预载（已裁定）**：`prepareGateLayer` 自身无 DB；唯一潜在 DB 是第 11 步 `await this._loadArbBotWallets()`（未注入/未预热时）。契约：预载/注入完成后信号路径零 DB；测试一律注入 `deps.arbBotWallets` Set 或 stub 后断言 `from()` 0 调用；**生产首次未预载完成时 await 那次 loader/DB 查询照 JS 语义**（与 cheat-analysis/factor-checks 表述一致）。`arb_bot_holdings` 臂虽已删，快照键/预载路径保留以位一致（Lead 裁定）；Rust 构造可注入 `Option<HashSet<String>>`，未注入时生产首次 load 同 JS；不新增信号路径 DB。
+7. **`dt=NaN` quirk（Q-BP-14）与 `pullTicks` anchorTickCount 未校验（Q-BP-15）（已裁定）**：**逐位复刻，不登记 divergence**：坏行自身 `dt=null`；当首行不可解析导致 `baseMs=NaN` 时后续可解析行 `dt=NaN`，`bpTEndOf` 可返 NaN，`bpInWin(NaN)` 恒 false 但 NaN 行仍进入 holdersDelta60/openSeg/firstBuy 等其它循环（见 §3.1/§4 Q-BP-14/15 与 fixture #29）；`pullTicks` 返回的 `anchorTickCount` 原样使用不做行数一致性校验（JS 语义）。
+8. **mapper anchors 投影缺口（已裁定）**：严格保持 146 键，不补齐；新增键只进 `buyDerived`/内部 digest。`bundledBlock.block`、dump/phaseSplit 嵌套未投影字段等清单见 §2.3/§4 Q-BP-21 与 fixture #21 程序化 diff。
+9. **route/工具链范围（已裁定）**：`scripts/buy-point/{lib,build-set,run,mine-ladder,mine-set-meta}.mjs` 的 DB 拉取/CLI 归 `docs/rust-migration/specs/tools/analysis-tools.md` §2.2（M3-T2，`richer-cli`）；本 spec 只引用其契约与数据资产（`manual-anchors.json`、16 个跟踪 set 文件、182 大 fixture 导出/sha256 登记），不在 BP crate 内实现工具 CLI。
+10. **旧路径实现边界（已裁定）**：`gateBuyPoint`/`_chain`（含 factorMode `gateBuyPoint`）/`_bpGateEvaluate`/`_runJev`/`_ensureLlm`/`_shadowAudit`/`_pullTicksDb`/`_loadCreateMeta`（Jev 路径）在 Rust **均不实现**；v1/混代 `buyPointCheck` 包键由 `richer-strategy::module_registry` 启动 fail-fast，错误码/文案归策略层（`point-type-routing.md` §0.4 B4 同裁）；BP crate 仅实现 unified 链；`richer-strategy` 用 Rust 单测验证 fail-fast，不对 JS 跑对拍。
+11. **participantProfile 早退形状与位置（已裁定）**：`_participantProfile` 空 top 返回 `{version:'PP1',selected:0,profiled:0}`（缺其余键）；**逐位复刻，fixture #27 锁定**。统一门层不调用 participantProfile（现 JS 不调用），Rust 不补；T193 v2 观察段保留迁移/验收（默认关、不进门、persist=false 跳过）。
+12. **基线红（已裁定）**：`_test_prior_buyers_gone_arm`（30/5）、`_test_factor_gate_categories`（124/6）属其它模块/页面文案过期，BP 验收范围外；由对应模块任务修复或按原流程留档，本 spec 仅报告，不改测试/页面。
