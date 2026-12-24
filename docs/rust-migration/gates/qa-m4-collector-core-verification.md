@@ -4,7 +4,8 @@
 - 对照规格：`docs/rust-migration/specs/richer-collector/collector-core.md` r2（specSha256 `3a16e2b37444834d554c107ac964ec94ea0792c5126d73703f07559b753b4f6d`）
 - fixtures：`03190d09`（15 文件 / 165 fixtures / 1960 ops / 479 唯一 expectId / 1 jsOnly）
 - 验证方式：纯隔离快照 + 独立 JS/Rust 探针 + 源码审查；未改代码 / spec / fixtures，未 commit
-- **最终结论：FAIL**（主链 fixture 回放 165/165 全绿、workspace 全绿、recorder 自检字节一致；但存在 8 项 blocking（B1–B8，B8 与 B2 同根），涵盖生产 panic、毕业换算语义、WSS 通道挂载、双 collector 共享 resolver 路由、重试时钟缺失、CLI 生产路径不可用、M4-T2S 未交付、异步 deferred 状态机不完整）
+- **初验结论（`1fd8dc67`）：FAIL**（主链 fixture 回放 165/165 全绿、workspace 全绿、recorder 自检字节一致；但存在 8 项 blocking（B1–B8，B8 与 B2 同根），涵盖生产 panic、毕业换算语义、WSS 通道挂载、双 collector 共享 resolver 路由、重试时钟缺失、CLI 生产路径不可用、M4-T2S 未交付、异步 deferred 状态机不完整）
+- **复验 2 结论（`51c1c5e4`）：PASS**（B1–B8 全部闭合；独立 JS/Rust 探针、CLI 二进制真实输出、supabase API、fixtures 167/167 与 workspace 均通过；非阻塞遗留见 §10.8。§1–§9 为初验留档）
 
 ---
 
@@ -392,3 +393,208 @@ CARGO_TARGET_DIR=/tmp/qa-m4-target CARGO_BUILD_JOBS=2 \
 - 本报告为本次验证唯一创建文件；未改任何代码、spec、fixtures、index、harness，未 commit。
 - 验证在 `/tmp/qa-m4-collector-snap`（`1fd8dc67`）与 `/tmp/qa-m4-instrumented`（探针插桩副本）完成；工作树代码未参与编译测试。
 - 工作树当前可见的 `rust/crates/richer-collector/src/lib.rs` 修改与 `external_market/` 等未跟踪文件来自并行会话，不属于 `1fd8dc67` 验收对象。
+
+---
+
+# 复验 2（基于 `51c1c5e4`，2026-12-25）
+
+## 10.1 复验结论
+
+**PASS**。初验 `1fd8dc67` 的 blocking B1–B8 在 `51c1c5e4` 全部闭合；未发现新的 blocking、隐藏 stub、吞错或红线违规。残留问题均为非阻塞（§10.8）。
+
+| 项 | 结果 |
+|---|---|
+| 复验对象 | `51c1c5e4`（`51c1c5e4720090f124f08ce22e0c6d1a24d12caf`，`feat(rust-collector): M4 collector-core QA fixes B1-B8 + external-market implementation (450 cases) + Decimal 方案A/supabase`） |
+| B1–B8 闭合 | **全部闭合**（逐项证据见 §10.4） |
+| `cargo test -p richer-collector --offline` | **全绿**：collector-core 相关 86 个测试函数 + 167/167 scenarios；collector 构建/测试 **0 warning** |
+| `cargo test --workspace --offline` | **全绿**：94 个 `test result: ok`，0 failed；`richer-analysis`（含已提交 BP 修复）全绿；6 条 warning 为 `richer-config`/`richer-engine`/`richer-web` 的既有 unused dependency，不属 collector |
+| fixtures | 15 文件 / 167 fixtures / 1998 ops / 479 expectIds（index 求和）/ 1 jsOnly / 3,767,061 bytes；15 文件 sha256/bytes 全匹配 index；9 个 sourceSha256 全匹配；JS 目标源相对基线 `093732b3` 零差异；specSha 未变 `3a16e2b3…b4f6d` |
+| recorder 自检 | **167/167 replay 一致**；15 个 fixture 文件与 committed 字节一致；index 存在 1 行陈旧文档差异（非阻塞，见 §10.8） |
+| 生产禁用 token 扫描 | 0 命中（`richer-collector/src` 全部含 external_market、`richer-supabase/src` 生产路径；`richer-supabase` 的 `unwrap` 仅位于 `#[cfg(test)]` 单测） |
+| 生产依赖 / O-15 | 合规：`richer-collector` 依赖 `richer-core`、`richer-supabase`（纯逻辑）、`serde`、`serde_json`、`indexmap`；`richer-supabase` 仍仅 core+serde+serde_json；无 tokio/reqwest/hyper/tungstenite/alloy/async-trait 等新增依赖；网络 adapter 用系统 `curl`（`std::process::Command`，不新增 crate） |
+| 工作树 / 范围 | 只修改本报告；未改代码/spec/fixtures，未 commit；snapshot 在 `/tmp/qa-m4-collector-snap2`、探针插桩副本在 `/tmp/qa-m4-instrumented2`，不触碰工作树代码 |
+
+## 10.2 复验环境与产物
+
+| 项 | 值 |
+|---|---|
+| 隔离快照 | `/tmp/qa-m4-collector-snap2`（`git archive 51c1c5e4 rust scripts src config package.json docs/rust-migration`） |
+| 插桩探针副本 | `/tmp/qa-m4-instrumented2`（拷贝快照 + `tests/qa_probes2.rs`；不改 pristine 快照） |
+| 构建 target | `/tmp/qa-m4-target2`（`CARGO_BUILD_JOBS=2`） |
+| 测试日志 | `/tmp/qa-m4-test2.log`（collector）、`/tmp/qa-m4-ws-test2.log`（workspace）、`/tmp/qa-m4-binbuild.log` |
+| recorder 日志/产物 | `/tmp/qa-m4-recorder2.log`、`/tmp/qa-m4-regen2` |
+| 独立 JS 探针 | `/tmp/qa-m4-js-probes2/probes.cjs`、`probes2.cjs`（Node v23.4.0） |
+| Node 依赖 | `/tmp/qa-rec-deps/node_modules`（`npm install --offline ethers@6.16.0`，原 `/private/tmp/rec-work/node_modules` 本轮不存在） |
+| 独立 Rust 探针 | `/tmp/qa-m4-instrumented2/rust/crates/richer-collector/tests/qa_probes2.rs`（8 tests 全绿，日志 `/tmp/qa-m4-probes2.log`） |
+| CLI 二进制探针 | `/tmp/qa-m4-target2/debug/backfill-token-creates` + `/tmp/qa-m4-fakebin/curl`（PATH 注入假 curl，零真实网络） |
+
+## 10.3 复验执行记录
+
+### 10.3.1 collector 测试（`/tmp/qa-m4-test2.log`）
+
+全绿、0 failed、collector 0 warning：
+
+| binary | 数量 | 结果 |
+|---|---|---|
+| lib / bin unit | 0 | ok |
+| `cli_units` | 3 | ok（+1：生产 `run_backfill_cli_capture` 契约） |
+| `collector_fixture_replay`（legacy） | 4 | ok（仍跳过 M4 fixtures，现打印显式提示） |
+| `collector_units` | 27 | ok（+8：B2/B3/B4/B5/B8 回归） |
+| `core_units` | 10 | ok（+1） |
+| `m4_collector_fixture_replay` | 2 | ok（内含 167 scenarios） |
+| `sender_resolver_units` | 10 | ok（+1：层 5 deferred） |
+| `spec_gaps_units` | 20 | ok（+2：V2/V3/multihop deferred 状态机等） |
+| `writer_backfill_units` | 10 | ok（+1：BF 退避时钟 + 8 worker） |
+| external-market 6 个 test binary | 15 | ok（同提交包含，另行 QA；本轮仅确认不破坏 collector/workspace） |
+
+> collector-core 统计：86 个测试函数（含 2 个 fixture replay 承载 167 scenarios）；`external_*` 不计入 collector-core 语义判定。
+
+### 10.3.2 workspace（`/tmp/qa-m4-ws-test2.log`）
+
+- `EXIT:0`，94 个 `test result: ok`，0 failed，0 编译错误。
+- `richer-analysis` 在本快照包含已提交 BP 修复，全部测试通过（无未提交 cheat 干扰）。
+- 6 条 warning 均来自 `richer-config`/`richer-engine`/`richer-web` 的 `unused dependency richer-core`，非本次 collector 改动。
+
+### 10.3.3 recorder 重录/自检（`/tmp/qa-m4-recorder2.log`、`/tmp/qa-m4-regen2`）
+
+命令：
+
+```bash
+cd /tmp/qa-m4-collector-snap2
+NODE_PATH=/tmp/qa-rec-deps/node_modules \
+  node scripts/rust-parity/record-m4-collector-fixtures.cjs --self-check --out /tmp/qa-m4-regen2
+```
+
+结果：
+
+- `167` 条 `重放一致`；终态“自检通过：全部 replay 一致 + 字节不变 + 元数据/无路径泄漏”。
+- 15 个 fixture 文件与 `/tmp/qa-m4-regen2` 逐字节一致（`cmp` 全 OK）。
+- index.json：15 fixture 文件一致；**index.json 与 fresh regen 有 1 行差异**——committed index 文档表仍含 `stub_sleep_noop` 条目，而 recorder 已删除该 op 文档；属文档漂移（非阻塞，§10.8）。
+- fixture 统计复核：15 文件 / 167 fixtures / 1998 ops / 479 expectIds（index 各文件求和）/ 1 jsOnly / 3,767,061 bytes；实际带 expectId 的 op 为 596。
+- index 中 9 个 `sourceSha256` 与快照 JS 文件全部匹配；`git diff 093732b3 51c1c5e4 -- <7 个目标 JS/CLI>` 为空。
+
+## 10.4 B1–B8 闭合证据表
+
+| 原 blocker | 复验结论 | 实现/fixture 证据 | 独立探针证据 |
+|---|---|---|---|
+| **B1** router 非 ASCII panic | **闭合** | `router_events.rs` `data_word_at` 改为 UTF-16 code units；`abi.rs` 新增 `is_address_shaped_word_utf16`（按 UTF-16 检查长度/前 24）/ topics slice 用 UTF-16；`abi.rs` 的 `is_address_shaped_word` 安全包装 | Rust `qa_b1_router_unicode_safe_and_matches_js`：畸形 data → `Ok(None)` 无 panic；word `24×'0'+é+39×'0'` → `users=["0xé000…"]`；topic `'0x'+24×'a'+'é'` → `users=["0xé"]`；与 JS 探针输出逐字一致（JS malformed data → `null`） |
+| **B2** pending quote 毕业 | **闭合** | `collector.rs` 新增 `PendingFmGraduation`/`PendingFlGraduation` 与 `QuoteRateWaiter::{FmGraduation,FlGraduation}`；FM `LiquidityAdded`、FL `LaunchedToDEX` 在 `Refresh` 且 pending 时挂 waiter，`complete_quote_deferred` 完成态回调并计 `quoteConverted`/`fundsBnb`；fixture 新增 `quote_slow_fm_pending_graduation` / `quote_slow_fl_pending_graduation`（多级 deferred：gpair→gres） | Rust `qa_b2_pending_graduation_fm_and_fl`：FM before `cb=0 unavail=0 conv=0` → release gpair/gres 后 `cb=1 fundsBnb=0.5 unavail=0 conv=1`；FL before `cb=0 unavail=0` → release 后 `cb=1 fundsBnb=2 fundsQuote=4 conv=1`；与 JS 探针（FM 0.5/1，FL 4/2）一致 |
+| **B3** `on_ws_open` 未 attachWss | **闭合** | `collector.rs` 新增 `CollectorWssBridge`（`WssRpcFn`）与 `flush_wss_bridge`；`on_ws_open` 调 `r.attach_wss(Box::new(CollectorWssBridge{queue}))`；fixture harness 删除手工 `BridgeWssFn`，改走 production `flush_wss_bridge` | Rust `qa_b3_ws_open_attaches_bridge_and_resets_cooldown`：`attached=true`、`wss_state=(0,0.0)`（先设 breaker 3/9999999 再 open 被重置）；collector_units 新增 `on_ws_open_attaches_wss_bridge_and_resets_resolver_cooldown` 亦过 |
+| **B4** 双 collector entry_id/路由 | **闭合** | `collector.rs` 全局 `NEXT_COLLECTOR_NAMESPACE` 为每个 collector 分配唯一 namespace（entry_id = ns << 32）；新增生产 host helper `Collector::route_resolved_rows_to_collectors` 按 namespace + `pending_meta` 分发；fixture harness 删除手工 namespace 覆盖并改用 production 路由 | Rust `qa_b4_two_collectors_namespace_and_route`：ns 3 vs 5；entry_id 唯一；乱序 rows 路由后两 collector `pending_entry_ids` 均清空、bogus id 归入 unmatched（len=1）；collector_units 双 collector 测试过 |
+| **B5** 退避/时钟缺失 | **闭合** | 新增 `Sleeper` trait（`NoopSleeper`/`ThreadSleeper`/`ClockAdvancingSleeper`）注入 `CollectorDeps`；FM quote 重试、FL QuoteSet 分块 500ms 调 sleeper；BF `getLogs` 250/500、`getBlock` 200/400 走 sleeper/clock，block 查询 8 workers 并发；harness 删除 `stub_sleep_noop` 与 `ScriptedBackfillRpc` 时钟补偿，改走 production `backfill_missed_token_creates_with` + `ClockAdvancingSleeper` | Rust `qa_b5_quote_retry_sleeps_clock`：4 calls / clock +3000 / notVisible=4；`qa_b5_backfill_retry_clock_and_8_workers`：getLogs 2 败 `clock=1750 sleeps=[250,500]`；9 块 8 worker `calls=[1,2,3,4,5,6,7,8,9,1,1] clock=600 err="getBlock 1 失败: down"`；collector_units 新增 FM error retry / QuoteSet chunk sleep 测试过 |
+| **B6** CLI 生产路径 | **闭合** | `cli.rs` 新增 `run_backfill_cli_capture`（parse/输出契约/`[dry]`/`WROTE … 回读…`/FATAL stack）；`adapters.rs` 新增 `CurlRpc` + `SupabaseDbClient`（经 `richer_supabase::PostgrestClient`）+ `RealClock`/`BlockingSleeper`；`bin/backfill_token_creates.rs` 走 production capture；fixture `op_cli_run` 删自实现、改调 production `run_backfill_cli_capture`；collector-cli-backfill 9 fixtures 过 | 二进制实测（假 curl，零真实网络）：非法 args 三例均 exit 1 + 中文错误；合法 `--dry` 空日志 exit 0 打印块区间/`fourmeme: {…}`/`[dry] 将补录 0 条`；合法 `--dry` 1 行 exit 0 打印 `+ fourmeme … QA` + `[dry] 将补录 1 条`；合法写 exit 0 打印行 + `WROTE 1 条；回读 token_address 命中 1 行`，请求序 = eth_blockNumber → eth_getLogs → eth_getBlockByNumber → DEDUPE GET → POST → 回读 GET |
+| **B7** M4-T2S richer-supabase | **闭合** | `richer-supabase/src/lib.rs` 从 133 行扩至 ~620 行：`HttpRequest/HttpResponse/HttpTransport`、`PostgrestClient`（72s、service key、insert/upsert/select 链）、`PostgrestError{code,message}`、`WriteRecorder`、`Filter::Gt`；6 单测全绿 | Rust `qa_b7_supabase_error_shape_and_requests`：insert → POST `…/rest/v1/wss_events`、timeout 72000、`apikey: svc`、`Prefer: return=minimal`；select URL `select=token_address&kind=eq.token_create&token_address=in.(a,b)&id=gt.5&order=id.desc&limit=50`；409 body → `code=Some("23505")`、`message` 逐字；网络错 → `code=None message="connection reset"` |
+| **B8** deferred 全级 | **闭合** | `quote_rate.rs` 新增可恢复状态机 `QuoteFetchProgress/QuoteFetchState/quote_fetch_begin/quote_fetch_resume`（覆盖 V2 getPair→reserves→token0→decimals、V3 getPool→liquidity→slot0→decimals、FM multihop decimals→amountsOut、拒绝路径）；collector 对 helper 多级 deferred、`complete_quote_deferred` 续跑；resolver 新增 `complete_deferred` 支持层 5；WSS bridge 走 deferred | Rust `qa_b8_deferred_v3_multihop_and_reject`：V3 全级 deferred 完成 `Done(Ok(Some(1e-12)))`，调用序 `getPair, getPool×4, liquidity, slot0, decimals`；multihop 全级 → `Done(Ok(Some(0.5)))`；reject → `Done(Err("boom"))`；spec_gaps_units `deferred_quote_fetch_state_machine_v2_v3_multihop_and_reject` 过；sender_resolver_units `layer5_single_row_lookup_deferred_complete_and_timeout` 过 |
+
+### 10.4.1 原非阻塞项修复复核
+
+| 原问题 | 复核 |
+|---|---|
+| setup op 抛错被静默忽略 | 已修：`m4_collector_fixture_replay.rs` 对无 expectId 的 op 若 `OpOutcome::Throw` 计 bad 并报 `setup threw`；fixture 全过说明无 setup 抛错 |
+| `wm_callback_throw_swallowed` 空转 | 已修：`TickHooks::on_tick_buffer_high_watermark` 返回 `Result`，生产 collector `let _ =` 吞错；harness `hookWatermarkThrows` 注入 Err；fixture 现真实驱动 |
+| 数值容差过宽 / extra_ok | 已修：整数（≤2^53-1 且 `fract()==0`）精确相等；删除 `extra_ok`（`wsInstances`/`opts` 不再忽略）；165→167 仍全过 |
+| warnings | collector 构建/测试 0 warning |
+| CLI fixture 自编排 | 已修：`op_cli_run` 调 production `run_backfill_cli_capture` |
+| B3/B4/B5 harness 补偿 | 已修：手工 BridgeWssFn、namespace 覆盖、`stub_sleep_noop`、`ScriptedBackfillRpc` 时钟推进均删除 |
+
+## 10.5 独立 JS 探针（`/tmp/qa-m4-js-probes2`）
+
+```
+JS_PROBE router_unicode_data result= null
+JS_PROBE pending_quote_graduation_before_release callback_count= 0
+JS_PROBE pending_quote_graduation_after_release callback_count= 1 fundsBnb= 0.5 quoteRateUnavailable= 0 quoteConverted= 1
+JS_PROBE fl_pending_quote_before_release callback_count= 0
+JS_PROBE fl_pending_quote_after_release callback_count= 1 fundsBnb= 4 fundsQuote= 2
+JS_PROBE getTokenQuote helperCalls= 4 sleeps= [1000,1000,1000] result= null notVisible= 4
+JS_PROBE router topics= [null] => THROW TypeError: Cannot read properties of null (reading 'toLowerCase')
+JS_PROBE router topics= [123] => THROW TypeError: topics[0].toLowerCase is not a function
+JS_PROBE router topics= [] => null
+```
+另独立 JS 参照（unicode word/topic）：`users=["0xé000000000000000000000000000000000000000"]`、`users=["0xé"]`，与 Rust 探针一致。
+
+## 10.6 独立 Rust 探针输出（`/tmp/qa-m4-probes2.log`，8/8 通过）
+
+```
+PROBE2 B1 unicode_malformed=Ok(None)
+PROBE2 B1 unicode_word_users=["0xé000000000000000000000000000000000000000"]
+PROBE2 B1 unicode_topic_users=["0xé"]
+PROBE2 B2 fm_before release cb=0 unavail=0 conv=0
+PROBE2 B2 fm_after cb=1 fundsBnb=0.5 unavail=0 conv=1
+PROBE2 B2 fl_before cb=0 unavail=0
+PROBE2 B2 fl_after cb=1 fundsBnb=2 fundsQuote=4 conv=1
+PROBE2 B3 attached=true state=(0, 0.0)
+PROBE2 B4 ns 3 vs 5
+PROBE2 B4 ids [12884901888] [21474836480] ns 3 5
+PROBE2 B4 unmatched_len=1 pending_after=[] []
+PROBE2 B5 quote_retry q_none=true calls=4 elapsed=3000 not_visible=4
+PROBE2 B5 bf_getlogs logs=0 clock=1750 sleeps=[250.0, 500.0]
+PROBE2 B5 bf_workers err=getBlock 1 失败: down clock=600 calls=[1, 2, 3, 4, 5, 6, 7, 8, 9, 1, 1]
+PROBE2 B7 pg_error code=Some("23505") msg="duplicate key value violates unique constraint"
+PROBE2 B7 net_error code=None msg="connection reset"
+PROBE2 B8 v3_done=Done(Ok(Some(1e-12))) calls=["getPair", "getPool", "getPool", "getPool", "getPool", "liquidity", "slot0", "decimals"]
+PROBE2 B8 multihop_done=Done(Ok(Some(0.5)))
+PROBE2 B8 reject_done=Done(Err("boom"))
+```
+
+## 10.7 CLI 二进制实测（假 curl，零真实网络）
+
+| 场景 | 命令要点 | 结果 |
+|---|---|---|
+| 缺参数 | 无参数 | exit 1；stderr 用法行 |
+| 非法区间 | `--from-block 5 --to-block 1` | exit 1；`FATAL --from-block/--to-block 非法: 5 ~ 1` |
+| 未知平台 | `--platforms gang` | exit 1；`FATAL 未知平台: gang（仅支持 fourmeme/flap）` |
+| 合法 dry 空 | `--from-block 100 --to-block 100 --platforms fourmeme --dry`，假 getLogs `[]` | exit 0；stdout：块区间、`[INFO] … 链上事件=0 回填补写=0`、`fourmeme: {…}`、`[dry] 将补录 0 条，未写库` |
+| 合法 dry 1 行 | 同上但假 getLogs 1 条 FM TokenCreate（token `0x…d1aa`，symbol `QA`） | exit 0；stdout 打印 `  + fourmeme 2023-11-14T22:13:20.000Z 0x…d1aa QA` + `[dry] 将补录 1 条，未写库` |
+| 合法写 1 行 | 去掉 `--dry`；假 PostgREST 首查 `[]`、POST 201、回读 1 行 | exit 0；stdout 打印行 + `WROTE 1 条；回读 token_address 命中 1 行`；请求依次 `eth_blockNumber` → `eth_getLogs` → `eth_getBlockByNumber` → dedupe GET → POST → 回读 GET |
+
+> 运行于空 cwd（`/tmp/qa-m4-fakebin`）并显式提供 `SUPABASE_URL/SUPABASE_SERVICE_KEY/ANKR_API_KEY`，`curl` 由 PATH 假脚本替代；未发生真实网络请求。
+
+## 10.8 非阻塞遗留（复验新发现/仍未闭合的文档项）
+
+1. **CLI `.env` 加载语义与 JS dotenv 不一致**（新发现，非阻塞）：`adapters.rs::env_with_dotenv()` 从**当前工作目录**读取 `config/.env`，且 `load_dotenv_file` 无条件覆盖进程环境变量；JS CLI `require('dotenv').config({path: path.join(__dirname,'../config/.env')})` 按脚本目录定位且默认**不覆盖**已有 env。从非仓库根目录运行二进制不会读取 `config/.env`；显式 `SUPABASE_URL=…` 覆盖在仓库根运行时会被文件值盖掉。建议对齐 JS 的路径解析与“环境优先”语义，或在 spec §10.6 明确此差异。
+2. **FL pending quote await 统计毫秒记 0**（新发现，非阻塞，仅观测）：`collector.rs` 对 `FlTrade`/`FlGraduation` waiter 完成时调 `increment_quote_conversion_await(0.0)`，`PendingFlTrade`/`PendingFlGraduation` 未记录 `started_at`；JS `_awaitQuoteWithStats` 会累计真实等待时长。`quoteConversionAwaitCount` 正确，`MsSum/MsMax` 在非零等待下会少计；当前 fixture 时钟不推进故未暴露。不影响交易语义。
+3. **默认 `ThreadSleeper` 同步阻塞**（M5 集成注意）：`CollectorDeps::minimal` 默认 `ThreadSleeper`（`std::thread::sleep`），FM quote 重试 3×1000ms、QuoteSet 分块每 2000 块 500ms 会在调用线程同步阻塞（全量 3.4M 块可阻塞十余分钟）。M4 同步抽象允许，但 M5 接线必须注入非阻塞/异步 Sleeper 或把 collector 放独立线程；建议在 M5 契约写明。
+4. **index.json 陈旧文档行**：committed `index.json` 的 OP 文档表仍含已删除的 `stub_sleep_noop`，fresh regen 不含；15 个 fixture 文件字节一致、自检 167/167 通过；recorder 自检未比对 index 字节。建议重录 index 或删除该行。
+5. **fixture/spec 文档残留**（与初验相同，非阻塞）：`spec §13.3` 列的 `new_backfill`/`new_backfill_plan` op 仍未实现；脚本名仍为 `record-m4-collector-fixtures.cjs`/`m4-collector-harness.cjs`（spec 写 `record-collector-fixtures.cjs`/`collector-fixture-harness.cjs`）；schema 仍用 expectId map + `$jsThrow`（spec 写 `expect.projections/expect.errors`）。fixture index 已文档化，但 spec 未同步。
+6. **大 fixtures / 台账**：`largeFixtures: []` 未录；`docs/rust-migration/ledger.json` 的 `collector.wss` 仍 `status: pending` / `spec: null`；`fixture-index.json` 未登记 collector（独立 `collector-core/index.json` 已在）。M4-T5/流程归档未闭合。
+7. **dev-dep `richer-fa`** 仍在 `richer-collector/Cargo.toml`（无环、生产隔离；偏离 §13.1“dev-deps 仅 serde_json/richer-core；真 FA 集成测试放 richer-cli/tests 或独立 crate”建议）。
+8. **legacy `collector_fixture_replay.rs`** 仍跳过 15 个 M4 fixture 文档，现打印明确 warning；建议后续移除/重定向，避免误读。
+9. **B1 无 fixture 回归**：非 ASCII router 用例仅由本次独立探针覆盖，未加入 `collector-router-events.json`；建议补 fixture 锁（含 unicode word/topic 与 malformed data）。
+10. **UTF-16 极端边界**：`String::from_utf16_lossy` 对未配对 surrogate 会替换为 U+FFFD，JS slice 保留孤立 surrogate；生产十六进制正常路径不触发，非阻塞。
+
+## 10.9 复验命令（摘要）
+
+```bash
+# 快照
+git archive 51c1c5e4 rust scripts src config package.json docs/rust-migration | tar -x -C /tmp/qa-m4-collector-snap2
+
+# collector / workspace
+CARGO_TARGET_DIR=/tmp/qa-m4-target2 CARGO_BUILD_JOBS=2 \
+  cargo test --manifest-path /tmp/qa-m4-collector-snap2/rust/Cargo.toml -p richer-collector --offline
+CARGO_TARGET_DIR=/tmp/qa-m4-target2 CARGO_BUILD_JOBS=2 \
+  cargo test --manifest-path /tmp/qa-m4-collector-snap2/rust/Cargo.toml --workspace --offline
+
+# recorder 自检（临时离线 ethers@6.16.0）
+cd /tmp/qa-rec-deps && npm install --offline ethers@6.16.0
+cd /tmp/qa-m4-collector-snap2
+NODE_PATH=/tmp/qa-rec-deps/node_modules \
+  node scripts/rust-parity/record-m4-collector-fixtures.cjs --self-check --out /tmp/qa-m4-regen2
+
+# 独立 JS / Rust 探针
+NODE_PATH=/tmp/qa-rec-deps/node_modules node /tmp/qa-m4-js-probes2/probes.cjs
+NODE_PATH=/tmp/qa-rec-deps/node_modules node /tmp/qa-m4-js-probes2/probes2.cjs
+CARGO_TARGET_DIR=/tmp/qa-m4-target2 CARGO_BUILD_JOBS=2 \
+  cargo test --manifest-path /tmp/qa-m4-instrumented2/rust/Cargo.toml -p richer-collector \
+  --test qa_probes2 --offline -- --nocapture
+
+# CLI 二进制（假 curl）
+CARGO_TARGET_DIR=/tmp/qa-m4-target2 CARGO_BUILD_JOBS=2 \
+  cargo build --manifest-path /tmp/qa-m4-collector-snap2/rust/Cargo.toml -p richer-collector \
+  --bin backfill-token-creates --offline
+```
+
+## 10.10 复验工作树声明
+
+- 本次复验仅修改本报告（追加 §10 并更新顶部结论）；未改任何代码、spec、fixtures、index、harness，未 commit。
+- 编译/测试/探针全部在 `/tmp/qa-m4-collector-snap2`、`/tmp/qa-m4-instrumented2`、`/tmp/qa-m4-target2` 完成；未触碰 Desktop 工作树代码。
+- 同提交 `51c1c5e4` 包含 external-market 实现与 Decimal/supabase 变更；本轮只判定 collector-core B1–B8，external-market 语义由另一 QA 报告负责。
