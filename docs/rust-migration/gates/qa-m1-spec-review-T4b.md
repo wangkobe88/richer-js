@@ -258,3 +258,98 @@
 | B6 | `fa-t4b-default-001` 空态文本「quietExit snap 等为 0」与实测 `quietExit*` 全 null 矛盾；按实测表精确列出 | spec L980 |
 
 > 修复上述项后，建议再做一次针对性复审（重点复核 B1/B2/B3 的修订文本与 harness 改动清单即可，无需重审全部公式）。
+
+---
+
+## 7. r2 复验（2026-12-24，commit `d5269f27`）
+
+- 复验对象：`docs/rust-migration/specs/richer-fa/M1-T4b-spec.md`（1155 行），sha256 `03185d7c3dcc08299f0d6a9852baa70e171b2890a61bb2ff0329a204149d5b42`（与协调消息一致）
+- 同步对象：`M1-T4a-spec.md`（工作树/仓库当前版）、`M1-T4c-spec.md`、`factor-aggregator-plan.md`、`tasks/M1-T4-fa-factor-aggregator.md`、`ledger.json`
+- 方法：读 r2 全文与 T4a/T4c/plan 同步 diff；对照 JS 源码 L2861–2902/L3029–3087/L12037–12052/L12221–12239 与 Rust `encode.rs`/`state.rs`；独立 Node 探针复测数值例、空态 41/41、quietExit/tradesNetBuy 跨路径、负阈值 quirk、锚 API；复查测试锚与基线红原因。
+
+### 7.1 复验结论摘要
+
+| 项 | 复验结果 | 说明 |
+|---|---|---|
+| B1 跨路径三类键与 quietExit/tradesNetBuy 实测 | **基本闭合，残留分类重叠（见 R3）** | §2.5 L236–253 已补三类键与旧 now/定格/尾窗实测；所有数值与 Node 探针一致；但 (a)/(b)/(c) 列表仍有交叉（`tradesNetBuy*` 同时在 (b)(c)1；`quietSurge*`/`burst*` 同时在 (a)(b)） |
+| B2 跨切片所有权与精确交错序 | **文档已闭合（流程门：Lead 签字 + T4e spec 落盘签收，已列入 §8.5 #10）** | T4b §1.3 L137–160、T4a L633–662、T4c L129/L140/L209/L446–449、plan L220–222/L346–350/L569–570、task card、ledger 全部一致；JS 实测序 `push→_updateDipState→_tradedBlockPrices→max5s→max10s→prune→回调`；T4c L494 散文漏列中间 `_tradedBlockPrices`（上方代码块已列全），建议补一句 |
+| B3 验收/状态/harness 可实施性 | **部分闭合，尚有残留阻断（R1/R2）** | `_positions` 最小种子、priceBack 分片验收（T4b 锚 API+helper 真值表 / T4h full build 0/1）、harness slice/143 键/expectIds/新 op/encode 清单均已写；但锚 API 归属在 §1.2/§3/§5.15 标题/§8.4 仍有「T4h 归属/只接收接口」旧句；`computePriceBackToAlmostLaunch` 无 JS oracle 实现口径；helper 返回类型 `Option<f64>` 与 integer 0/1|null 不一致；`state_field_json` 函数名不存在（实际 `encode_state_field`） |
+| B4 数值例/边界修正 | **闭合** | `4.53`、`70@11s→30`/`64@11s→36`、`33.33`/`66.67` 全部 Node 复测一致；#37 未知平台/launchPriceBnb 注入与 #38 负阈值 quirk 已写且实测一致 |
+| B5 测试锚/基线红 | **基本闭合，残留说明错误（R4）** | 6 个基线红文件逐段标注与实测一致；补入 `_test_stall_sell_leg` B、`_test_dust_padded_crowd_arm` E2/E4；`quietExitOthersBuyBnb` 锚纠正；但 D4 基线红原因写错（实际是旧 push 字面量缺 `blk`，非中间插入）；netbuy C 乱序断言说明略失真 |
+| B6 空态 41 null + 41 zero | **闭合** | Node 实测 82 键 = 41 null + 41 zero（0 个其它值），逐键集合与 §8.2 L1013 完全一致（仅 Markdown 反引号差异）；键集/sha 未变（`e0ea6a6d…c1b1b6`，全量 `07d95b24…539`） |
+
+### 7.2 r2 独立探针记录（Node v23.4.0，零 DB）
+
+| 探针 | 实测结果 | 对照 spec |
+|---|---|---|
+| `quietExitVsLaunchPct` 高开（fourmeme 常量、首买 5e-9、出口 4.7e-9） | `4.53` | §4.2 #37 L362：4.53（已修正） |
+| 未知平台 + 首买 5e-9 + 出口 4.7e-9 | `null` | §4.2 #37：一致 |
+| 未知平台 + `launchPriceBnb=6e-9` + 首买 5e-9 + 出口 4.7e-9 | `-6`（floor=min(6e-9,5e-9)=5e-9） | §4.2 #37：「按 min(launchPriceBnb,firstBuy) 出值」一致 |
+| `max10sDropPct` 100@1s → 11s | `70@11s → 30`；`64@11s → 36` | §4.4 #70 L405：一致 |
+| `tradesRouterPct` dev 0.6 + router 0.6 → +普通 0.6 | `50` → **`33.33`**；router 1.2 + 普通 0.6 → `66.67` | §4.2 #63 L388：一致 |
+| 空态 `registerToken(createdAtMs=T0,totalSupply=1e9)` → `buildFactorMap(T0+60000)` | 82 键：41 null、41 0、0 其它；null/zero 集合与 §8.2 L1013 逐键相同；`quietExit*` 六键全 null | §8.2 L1013：一致 |
+| 空态键集/sha | 82 键 sha `e0ea6a6d…c1b1b6`；JS `getFactorKeys()` 490 键 sha `07d95b24…539` | §1.1/§8.5 #2：一致 |
+| tradesNetBuy 探针（`netBuyWinTrades=2`；B1.0@1s, B0.5@2s, S2@3s） | 直推：ShortWin `-300`、ShortWinBnb `0.5`、LongWin `-33.33`；乱序 apply（sell 先入环）：`100`、`1.5`、`-33.33` | §2.5 L248（c）1、§8.2 L1018：逐值一致 |
+| quietExit 直推 vs defer（价格段全跑完再 apply 全部 wallet；exit=5e-9） | 直推 `big/endSell/latchHold/othersBuy/tailBuyEx = 1/1/80/0.1/0.1`；defer-all `0/0/null/0/0`；`quietExitVsLaunchPct=11.21`、`quietSpanMs=71000`、`quietSurgeBuyBnb=0.45`、`quietSurgeSec=1` 两路一致 | §2.5 L249、§8.2 L1020：逐值一致 |
+| quietExit 直推 vs 交错 defer（每 tick process 后立即 apply；出口 tick 为 latch 钱包加买 0.6B） | `quietExitLatchHoldPct` 直推 `117.5` vs defer `80`；`big/endSell/othersBuy/tailBuyEx` 同（1/1/0.1/0.1） | §2.5 L249「可差 1 tick 的 latch/net 状态；_walletEvents 因 e.ts>hi 一致」：一致 |
+| `quietThresholdMs=-10000`；先 T0+100s 再旧 tick T0+95s | `_quietSpanMs=-5000`；`_quietExitPriceBnb=4.9e-9`；`_quietExitSnap={big:0,tailBuyEx:0.2,endSell:0,latchHold:null,othersBuy:0.2}`（2 条 walletEvents 均入） | §4.2 #38 L363、§5.7 L745：一致 |
+| 锚 API `mark('0xAbC',60)` / `getCheatGatePriceAnchor('0xAbC'/'0xabc')` / `clear` | get 对两种大小写均返回 `{minVsLaunch:60}`；clear 返回 `true` 后 get 返回 `null`；大写 state token 的 `buildFactorMap` lookup 为 `null`（raw miss） | §4.4 #82、§5.15：一致（helper 直调 oracle 见 R2） |
+
+### 7.3 非阻断项复核
+
+- **r1 §3 勘误**：helper 行号（L362–374、386–398、578–594、602–618、629–641、643–657；L6237–6244、6254–6265、6279–6295、6467–6484、6504–6534、6988–7020、7244–7413、8073–8095、8105–8119）已按实测修正；§4.5 `split 第二遍不执行`、键名、`reboundFromLow5sPct` 笔误已修；§1.4 第 8 条已改为 `max5sRiseRef` 自带参考；§3.4 舍入 tie 已在 §2.3 L217/§8.5 #3 写明；§2.5 已补旧 `tick.timestamp` emit；§7 已改「主要耦合键」；§8.2 已补 `_pruneRecentTicks` 边界与 `fa-t4b-emit-errors-001`；§8.5 已把 `_test_stall_sell_leg` B/`_test_dust_padded_crowd_arm` E2/E4 纳入。基本均已闭合。
+- **T4b/T4a/T4c/plan 交错序一致性**：逐行核对 JS L2861–2902：
+  `_relPriceTrend.push`(L2861) → `_updateDipState`(L2863) → `_tradedBlockPrices`(L2870–2884) → `_max5sRisePct`(L2886) → `_max10sDropPct`(L2888) → `_pruneRelPriceTrend`(L2889) → 回调族(L2894–2902) → RSI/5m/峰值(T4c) → 块链(L3029–3087)。
+  T4a spec L633–662、T4b §1.3 L142–151、T4c spec L129/L140/L209/L446–449、plan L95/L221 全部一致；T4c L494 散文建议补上 `_tradedBlockPrices` 位于 push 与 max5s 之间（代码块已正确）。T4e 未落盘，已在 T4b L138/L160、T4a Q21、T4c、plan L368/L570、ledger 备注明确「落盘时签收」。
+- **harness 可实施性（除 R2）**：`fa-t4b-fixture-harness.cjs`/T4a harness 参数化设计可行；确认当前 `executeFixture(def)` 单参、`T4A_KEYS`/`projectFactors`/`getFactorKeys` 硬编码 61 检查（harness L450–456）与 `ALL_STATE_FIELDS` 扩展点（L74/L464/L507）均如 spec 所述；`EXTRA_STATE_FIELDS`/`patch_state_field` 实际位置 `encode.rs:90/451`；状态白名单 41 字段在 JS `_createEmptyState` 全部存在（探针确认，0 缺名）；`_positions` 当前仅 `state.rs:239` `Vec<()>` 与 `state.rs:355` `.len()`，替换 `IndexMap<String, PositionSeed>` 改动面小。`T4A_KEYS∪T4B_KEYS=120`、143 键集合自洽。
+- **测试锚基线红**：r2 表列 6 个基线红文件及原因（除 R4 的 D4 原因外）与 r1 实测一致；新增 `_test_stall_sell_leg`（134/0）、`_test_dust_padded_crowd_arm`（40/0）、排除的 `_test_burst_cooldown_exit`（28/0）/`_test_leg_gap_split_shape`（13/0）/`_test_wash_wallet_arm`（24/0）均与实测一致。
+
+### 7.4 r2 残留阻断项（轻量文档/清单修正，修后可放行）
+
+#### R1（B3 残留）锚 API 所有权仍自相矛盾 + helper 返回类型与键类型不一致
+
+**位置**：
+- 已正确写「T4b 实现锚 API」：§1.3 L159、§4.4 #82 L417、§5.15 L926–929、§7 L982、§8.2 L1026、§8.5 #10 L1120、§8.6 Q2 L1127。
+- 仍残留旧归属/旧接口措辞：
+  - §1.2 L134「锚 API（**T4h 归属**，T4b 键使用）」；
+  - §3 导语 L259「（除模块级 `_cheatGatePriceAnchor` **属 T4h**）」；
+  - §3 表 L309「`_cheatGatePriceAnchor`…**T4h API 写**；T4b 读」；
+  - §5.15 标题 L916「priceBackToAlmostLaunch 与锚 API（**T4h 接口**…）」；
+  - §8.4 L1096「唯一模块级锚 `_cheatGatePriceAnchor` 属 `SharedFaState`（**T4h**），**T4b 只接收/调用接口**」（与 L1091 `price_back.rs` 注释「T4b implements」直接矛盾）。
+- **helper 返回类型**：§5.15 L927 写 `compute_price_back_to_almost_launch(...) -> Option<f64>`，但 §4.4 #82 键类型为 `integer 0|1|null`、§8.2 L1026 真值表为 0/1；应统一为 `Option<i64>`/`Option<u8>`（或明确 `Option<f64>` 仅存 0.0/1.0 且编码为整数域，但建议沿键类型）。
+
+**要求**：上述 5 处残留统一改为「T4b 实现锚 API（mark/get/clear）与 helper；T4h 负责把 `currentVsLaunchPct` 接线进 full build 并做 `fa-t4h-cheat-anchor-001` 集成验收」；helper 返回类型与 §4.4 #82 对齐。
+
+#### R2（B3 残留）`computePriceBackToAlmostLaunch` 的 JS oracle 未定义；`state_field_json` 函数名不存在
+
+**位置**：§8.1 L1001（新 op）、L1005（Rust encode 必改清单）、L1006（「所有期望由真实 JS 运行产生（禁手写）」）、§8.4 L1080（同样写 `state_field_json`）。
+
+**事实**：
+1. JS 基线没有可调用的 `computePriceBackToAlmostLaunch` / `compute_price_back_to_almost_launch`（`grep` 仅命中 L12047/L12050 内联赋值，无导出函数）；`FourMemeFactorAggregator` 只导出静态 `markCheatGateEvaluated/getCheatGatePriceAnchor/clearCheatGatePriceAnchor`。而 fixture 录制由 JS harness 执行 ops 生成 `expect`（`scripts/rust-parity/record-fa-t4a-fixtures.cjs` → `executeFixture`）；按现 spec 实现该 op 时，JS 侧没有「真实 JS 运行」可调，只能手写复刻 L12037–12052 逻辑（违反 L1006「禁手写」），且 raw 大小写 miss / `vs=NaN` 无法直接经 `buildFactorMap` 注入。须明确 JS oracle 实现（例如：op 定义受源码行锁的 JS 适配器；或真值表用例改由 `buildFactorMap` 配合 `patchTokenState`/锚对象构造期望并说明 `vs=NaN`、raw miss 的录制路径；或把 helper 真值表降为 Rust 单测并以 CD381/固定 JS 期望锚定并登记）。
+2. Rust `encode.rs` 实际函数为 `encode_state_field`（L191）与 `patch_state_field`（L451），不存在 `state_field_json`；清单应改名（或明确新函数名）。
+3. 补充（同区）：当前 T4a fixture 顶层无 `expectIds` 字段（查 `fa-t4a-default-001.json` 顶层键；recorder 仅日志里用 `expectIds` 计数），若按 §8.1 L1000 对「所有 slice」强制 `def.expect` 键集 ≡ `def.expectIds`，现有 T4a 27 个 fixture 会全部抛错；应写「仅 T4b/新 fixture 强制或为 T4a 回填/缺省跳过」。
+4. 补充（编码形状）：§8.4 L1080 的 `QuietExitSnap{big,tail_buy_ex,end_sell,latch_hold,others_buy}` 与 `PositionSeed{buy_time}` 未明确快照 JSON 键名须保持 JS camelCase（`tailBuyEx/endSell/latchHold/othersBuy/buyTime`）；state 快照严格比较下会被 snake_case 序列化打挂，建议在 §8.1/§8.4 写明 serde rename（或手动编码键名）与 `_positions` 值形状。
+
+#### R3（B1 残留）§2.5 三类键不是互斥划分
+
+**位置**：§2.5 L245–248（及依赖它的 §8.2 L1028、§8.6 Q9 L1134）。
+
+**重叠**：
+- `tradesNetBuyShortWinBnb`、`tradesNetBuyRatioShortWin/LongWin` 同时列在 **(b)** L246（「尾窗集合相同时仅浮点」）与 **(c)1** L248（「结构上路径相关」）。虽然 (b) 带条件，但按字面同一键可被归两类，fixture 断言规则不唯一。
+- `quietSurgeBuyBnb/SellBnb`、`burstWaveBuyBnb/SellBnb` 同时被 **(a)** L245 的 `quietSurge*`/`burst*` 通配与 **(b)** L246 点名收录。
+- `quietExitOthersBuyBnb/TailBuyBnbEx` 的累加在 **(b)** L246 出现（「若快照时刻事件集相同」），而 `quietExit*` 五键整体在 **(c)2** L249；`tradedBlkWin*` 在 **(a)** L245 但 **(c)5** L252 给出了 `_actBlockTs` 裁剪时序反例。
+- 建议：改为互斥三分（或给出优先级 `(c) > (b) > (a)` 并逐键只留一处）；所有 82 键逐键落一张 class 表（至少把通配展开），§8.2 defer-order 直接引用该表。
+
+#### R4（B5 残留）D4 基线红原因写错 + netbuy C 说明失真
+
+**位置**：§8.3 L1054（`_test_max10s_drop_factor` D4 行）、L1043（`_test_netbuy_window_factors` 说明）。
+
+**事实**：
+- `test/_test_max10s_drop_factor.cjs:196` 用 `src.indexOf('state._relPriceTrend.push({ ts, price: priceBnb });', iWrite - 2000)` 找写点；现行 JS L2861 是 `... push({ ts, price: priceBnb, blk: blockNumber });`（多了 `blk: blockNumber`），故 `iPush = -1`，L201 断言「写点须在 `_relPriceTrend.push` 之后」失败。**不是** spec L1054 写的「push 与 max10s 间插有 `_updateDipState`/`_tradedBlockPrices` 链」（即便插了，`indexOf` 仍能在 iWrite 之前找到旧字面量吗？不会，因为该测试要的是子串存在；当前字面量新增 `blk` 才是根因）。请更正基线红描述（仍属与本实现无关的源码锁陈旧，重放 A/B/C/E 不受影响）。
+- `test/_test_netbuy_window_factors.cjs` C 段仅 4 笔事件（<20 短窗/100 长窗），尾窗集合相同，断言乱序==正序成立；§8.3 L1043 写「注意其『乱序』断言与 §2.5(c)1 一致：逐臂录期望，不要求尾窗收敛」易被误读为测试已覆盖尾窗不收敛；建议改为「C 段仅 n≤窗口、同尾集特例；不得外推 n>窗口 的乱序收敛（(c)1）」。
+
+### 7.5 放行判断
+
+- **B2 / B4 / B6 已闭合**；**B1 主体（实测值/三类事实）已闭合**、**B5 主体已闭合**（仅 R4 说明文字）。
+- 仍有 **R1–R4 四项轻量残留**（均文档/清单级，不改公式与 82 键主体）需要在 rust-dev 开工与 fixture 录制前修正：R1 锚 API 归属/类型自相矛盾；R2 不存在的 `state_field_json` + `computePriceBackToAlmostLaunch` JS oracle 未定义 + T4a `expectIds` 兼容；R3 三类键非互斥划分；R4 D4 基线红原因与 netbuy C 说明错误。
+- 因此 r2 复验结论：**NEEDS-FIX（轻度残留，R1–R4 修正后可放行；无需重审公式主体）**。修正并核对后，建议由 Lead 完成 B2 跨切片归属签字（§8.5 #10），并在 T4e spec 落盘时签收同一裁定。
