@@ -132,7 +132,7 @@ check('B5 同帧多臂命中链序：本臂为 HHR 显式激活臂末位（前�
 
 console.log('C. 版本 / 注册末位 / 页面镜像 / 触发层零改动');
 check('C1 版本 FP161 / PT303 / SPT8；常量导出 / 函数导出 / GATE_ARM_CODES / ACTIVATION_ONLY 末位', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP181');
   assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT329');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(typeof FP.armHighHoldLaunchBigBuyThin, 'function');
@@ -155,7 +155,7 @@ check('C2 前端镜像 experiment_signals.js + 模板 ?v=516 + 源码接线锁�
   assert.ok(html.includes('/static/js/experiment_signals.js?v=529'));
   assert.ok(!html.includes('/static/js/experiment_signals.js?v=517'));
   const fp = fs.readFileSync(path.join(ROOT, 'src/market-analysis/factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP180';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP181';"));
   assert.ok(fp.includes('const HIGH_HOLD_LAUNCH_BIG_BUY_THIN_MAX_BNB = 1.01;'));
   assert.ok(fp.includes('function armHighHoldLaunchBigBuyThin(tf)'));
   assert.ok(fp.includes("const highHoldLaunchBigBuyThin = evalArm('high_hold_launch_big_buy_thin', () => armHighHoldLaunchBigBuyThin(opts.trendFactors || null));"));

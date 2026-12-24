@@ -40,7 +40,7 @@ const viaArm = (tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: [ARM
 
 console.log('A. 纯函数真值表 + 版本与注册');
 check('A1 版本 FP140 / PT280；常量 11；注册：显式激活臂集末位、门码 [本臂]、类别=点位形态', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP181');
   assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT329');
   assert.strictEqual(FP.MM_LAUNCH_BREAK_BIG_AGE_MAX_BIG_AGE_SEC, LINE);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
@@ -134,7 +134,7 @@ check('C2 信号页镜像 + 模板版本 ≥490 + 源码锁（版本/常量/臂�
   const html = fs.readFileSync(path.join(ROOT, 'src/web/templates/experiment_signals.html'), 'utf8');
   const fb = fs.readFileSync(path.join(ROOT, 'src/trading-engine/core/FactorBuilder.js'), 'utf8');
   const fa = fs.readFileSync(path.join(ROOT, 'src/services/FourMemeFactorAggregator.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP180';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP181';"));
   assert.ok(fp.includes('const MM_LAUNCH_BREAK_BIG_AGE_MAX_BIG_AGE_SEC = 11;'));
   assert.ok(fp.includes('function armMmLaunchBreakBigAge(tf)'));
   assert.ok(fp.includes("id: 'mm_launch_break_big_age'"));

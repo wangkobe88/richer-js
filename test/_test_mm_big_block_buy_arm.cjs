@@ -46,9 +46,9 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { armAll
 
 console.log('A. 纯函数真值表 + 版本与注册');
 check('A1 版本 FP89 / PT178；常量 1.3；注册：显式激活臂集末位、门码 [本臂]、门码总数 60、类别=点位形态', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP181');
   assert.strictEqual(PTR.POINT_TYPE_VERSION, 'PT329');
-  assert.strictEqual(FP.MM_BIG_BLOCK_BUY_MIN_BNB, 1.35);
+  assert.strictEqual(FP.MM_BIG_BLOCK_BUY_MIN_BNB, 2.6);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM], [ARM]);
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 88);
@@ -61,13 +61,14 @@ check('A1 版本 FP89 / PT178；常量 1.3；注册：显式激活臂集末位�
   assert.strictEqual(FP.factorGateCategory(ARM), 'entry');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'entry');
 });
-check('A2 恰线边界：1.35 → 命中；1.3499 → 不命中；旧案源 1.3283 / T381 案源 1.3139 → 不命中（已放宽）；2.4 → 命中；1.41 → 命中', () => {
-  assert.deepStrictEqual(arm({ maxBlockBuyBnb: 1.35 }), { hit: true, maxBlockBuyBnb: 1.35 });
-  assert.strictEqual(arm({ maxBlockBuyBnb: 1.3499 }).hit, false);
-  assert.strictEqual(arm({ maxBlockBuyBnb: 1.3283 }).hit, false, 'MIEMIE 旧案源 1.3283 < 1.35 已放行');
-  assert.strictEqual(arm({ maxBlockBuyBnb: 1.3139 }).hit, false, 'T381 豹发创建块 1.3139 < 1.35 已放行');
-  assert.strictEqual(arm({ maxBlockBuyBnb: 2.4 }).hit, true);
-  assert.strictEqual(arm({ maxBlockBuyBnb: 1.41 }).hit, true);
+check('A2 恰线边界：2.6 → 命中；2.5999 → 不命中；旧案源 1.3283 / 1.3139 / 1.41 / 2.4 → 不命中（A1 K5 1.35→2.6）；2.7 → 命中', () => {
+  assert.deepStrictEqual(arm({ maxBlockBuyBnb: 2.6 }), { hit: true, maxBlockBuyBnb: 2.6 });
+  assert.strictEqual(arm({ maxBlockBuyBnb: 2.5999 }).hit, false);
+  assert.strictEqual(arm({ maxBlockBuyBnb: 1.3283 }).hit, false, 'MIEMIE 旧案源 1.3283 < 2.6 放行');
+  assert.strictEqual(arm({ maxBlockBuyBnb: 1.3139 }).hit, false, 'T381 豹发创建块 1.3139 < 2.6 放行');
+  assert.strictEqual(arm({ maxBlockBuyBnb: 2.4 }).hit, false);
+  assert.strictEqual(arm({ maxBlockBuyBnb: 1.41 }).hit, false);
+  assert.strictEqual(arm({ maxBlockBuyBnb: 2.7 }).hit, true);
 });
 check('A3 缺证据 fail-open：null / undefined / NaN / 字符串 / ±Infinity / 无键 → 不命中且读数 null；0=有证据零值保留', () => {
   for (const tf of [null, undefined, {}, { maxBlockBuyBnb: null }, { maxBlockBuyBnb: NaN }, { maxBlockBuyBnb: '5' }, { maxBlockBuyBnb: Infinity }, { maxBlockBuyBnb: -Infinity }]) {
@@ -102,12 +103,12 @@ check('B2 确认帧补门跳过集合含本臂；stripConfirmGateSkipArms 剔除
   assert.ok(!stripped.factorCheckArmActivate.includes(ARM));
   assert.ok(p.factorCheckArmActivate.includes(ARM), '原 policy 不被原地修改');
 });
-check('B3 真门层分派（普通做市币真 policy）：1.35 → 拒 factor_gate_mm_big_block_buy、门行三元组全真；1.3499 / 键缺席 → 过且门行 [未命中, 激活, 不拦]', () => {
-  const hit = viaReg(pol(MM_ID), { maxBlockBuyBnb: 1.35 });
+check('B3 真门层分派（普通做市币真 policy）：2.6 → 拒 factor_gate_mm_big_block_buy、门行三元组全真；2.5999 / 键缺席 → 过且门行 [未命中, 激活, 不拦]', () => {
+  const hit = viaReg(pol(MM_ID), { maxBlockBuyBnb: 2.6 });
   assert.deepStrictEqual([hit.pass, hit.reason, hit.arms], [false, ARM, [ARM]]);
   assert.deepStrictEqual(triple(hit), [true, true, true]);
   assert.ok(hit.rawHits.includes(ARM));
-  for (const tf of [{ maxBlockBuyBnb: 1.3499 }, {}]) {
+  for (const tf of [{ maxBlockBuyBnb: 2.5999 }, {}]) {
     const ok = viaReg(pol(MM_ID), tf);
     assert.deepStrictEqual([ok.pass, ok.reason], [true, null], JSON.stringify(tf));
     assert.deepStrictEqual(triple(ok), [false, true, false], JSON.stringify(tf));
@@ -117,21 +118,21 @@ check('B4 链序：更前臂同命中时领拒因=更前臂（mm_giant_buy_block
   const giant = viaReg(pol(MM_ID), { maxBlockBuyBnb: 3.2 });
   assert.strictEqual(giant.reason, 'mm_giant_buy_block');
   assert.ok(giant.arms.includes(ARM));
-  const burst = viaReg(pol(MM_ID), { maxBlockBuyBnb: 1.5, postPeakLiqPct: 5 });
+  const burst = viaReg(pol(MM_ID), { maxBlockBuyBnb: 2.7, postPeakLiqPct: 5 });
   assert.strictEqual(burst.reason, 'mm_burst_then_dry');
   assert.ok(burst.arms.includes(ARM));
-  const only = viaReg(pol(MM_ID), { maxBlockBuyBnb: 1.35, postPeakLiqPct: 27.51 });
+  const only = viaReg(pol(MM_ID), { maxBlockBuyBnb: 2.6, postPeakLiqPct: 27.51 });
   assert.strictEqual(only.reason, ARM);
 });
-check('B5 早买待确认真 policy：maxBlockBuyBnb=1.35 只算不激活不拦（本臂不在其清单；非 allow 显式臂不激活）', () => {
-  const r = viaReg(pol('mm_early_confirm'), { maxBlockBuyBnb: 1.35 });
+check('B5 早买待确认真 policy：maxBlockBuyBnb=2.6 只算不激活不拦（本臂不在其清单；非 allow 显式臂不激活）', () => {
+  const r = viaReg(pol('mm_early_confirm'), { maxBlockBuyBnb: 2.6 });
   assert.deepStrictEqual([r.pass, r.reason], [true, null]);
   assert.deepStrictEqual(triple(r), [true, false, false]);
 });
 
 console.log('C. 门行展示 / 镜像 / 接线源码锁');
 check('C1 门行末位=本臂：label / value / line / 类别；键缺席值如实「—」', () => {
-  const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: [ARM], trendFactors: { maxBlockBuyBnb: 1.35 } });
+  const r = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: [ARM], trendFactors: { maxBlockBuyBnb: 2.6 } });
   const ids = r.gates.map((g) => g.id);
   assert.strictEqual(ids[ids.length - (62)], 'high_hold_machine_net_buy');
   assert.strictEqual(ids[ids.length - (61)], 'mm_early_high_ath');
@@ -142,8 +143,8 @@ check('C1 门行末位=本臂：label / value / line / 类别；键缺席值如�
   assert.strictEqual(ids[ids.length - (67)], 'mm_exact_roundtrip');
   const g = row(r);
   assert.strictEqual(g.label, '点位形态·单块大买单拉盘');
-  assert.ok(g.value.includes('1.35B'), g.value);
-  assert.ok(g.line.includes('maxBlockBuyBnb>=1.35B') && g.line.includes('单个区块内的买入总额') && g.line.includes('拉盘块顶部'), g.line);
+  assert.ok(g.value.includes('2.6B'), g.value);
+  assert.ok(g.line.includes('maxBlockBuyBnb>=2.6B') && g.line.includes('单个区块内的买入总额') && g.line.includes('拉盘块顶部'), g.line);
   assert.strictEqual(g.category, 'entry');
   const miss = FP.evaluateFactorPreBuy(cleanSnapshot(), { armAllow: [ARM] });
   assert.strictEqual(row(miss).hit, false);
@@ -160,8 +161,8 @@ check('C2 信号页类别镜像对锁 + 模板脚本版本 ≥464 + 主包不变
 });
 check('C3 接线源码锁：版本行 / 常量 / 臂函数 / 门行 / onlyHits / buildFactorGates / 导出 / 注册表 policy 末位', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP180';") && fp.includes('T329 做市买点帧门·单块大买单拉盘臂 mm_big_block_buy'));
-  assert.ok(fp.includes('const MM_BIG_BLOCK_BUY_MIN_BNB = 1.35;'));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP181';") && fp.includes('T329 做市买点帧门·单块大买单拉盘臂 mm_big_block_buy'));
+  assert.ok(fp.includes('const MM_BIG_BLOCK_BUY_MIN_BNB = 2.6;'));
   assert.ok(fp.includes('function armMmBigBlockBuy(tf)'));
   assert.ok(fp.includes("id: 'mm_big_block_buy', label: '点位形态·单块大买单拉盘',"));
   assert.ok(fp.includes("mm_big_block_buy: 'entry'") && fp.includes("mm_big_block_buy: ['mm_big_block_buy']"));

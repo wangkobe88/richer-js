@@ -97,7 +97,7 @@ const viaReg = (policy, tf) => FP.evaluateFactorPreBuy(cleanSnapshot(), { ...eng
 
 console.log('A. 纯函数真值表 + 版本与注册');
 const arm = FP.armMmSmallBundleShareHigh;
-check('A1 版本 FP178 / PT322；常量 60 / 0.5 / 20；注册：显式激活臂集倒数第三（T448/C1 之后）、门码 [本臂]、门码总数 93、类别=参与结构', () => {  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
+check('A1 版本 FP178 / PT322；常量 60 / 0.5 / 20；注册：显式激活臂集倒数第三（T448/C1 之后）、门码 [本臂]、门码总数 93、类别=参与结构', () => {  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP181');
   assert.strictEqual(R.POINT_TYPE_VERSION, 'PT329');
   assert.strictEqual(FP.MM_SMALL_BUNDLE_SHARE_HIGH_MIN_SHARE_PCT, 60);
   assert.strictEqual(FP.MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MIN_SINGLE_BNB, 0.5);
@@ -351,7 +351,7 @@ check('D3 接线源码锁：FA 常量/状态/写点/读点/普通键；FP 常量
   assert.ok(fa.includes('smallBundle5WalletBuyerSharePct: _smallBundle5WalletBuyerSharePct,'));
   assert.ok(fa.includes('maxSingleBuyTickBnb: _maxSingleBuyTickBnb,'));
   const fp = fs.readFileSync(path.join(__dirname, '..', 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP180';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP181';"));
   assert.ok(fp.includes('const MM_SMALL_BUNDLE_SHARE_HIGH_MIN_SHARE_PCT = 60;'));
   assert.ok(fp.includes('const MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MIN_SINGLE_BNB = 0.5;'));
   assert.ok(fp.includes('const MM_SMALL_BUNDLE_SHARE_HIGH_EXEMPT_MAX_TOP1_PCT = 20;'));

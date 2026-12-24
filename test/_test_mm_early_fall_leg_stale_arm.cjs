@@ -48,7 +48,7 @@ const viaPolicy = (tf, extra = {}) => FP.evaluateFactorPreBuy(cleanSnap(), { ...
 
 console.log('A. 版本 / 注册表 / policy');
 check('A1 版本 FP178 / PT322 / SPT8；类型数 26；模板 6.24；active:false；trigger 18 子句不变', () => {
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP181');
     assert.strictEqual(R.POINT_TYPE_VERSION, 'PT329');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
     assert.strictEqual(R.POINT_TYPES.length, 28);
@@ -158,7 +158,7 @@ check('C2 信号页类别镜像与后端逐键一致（标记块解析对象 equ
 });
 check('C3 源码接线锁：版本行 / 常量 / 臂函数 / evalArm / onlyHits / buildFactorGates 门行 / 导出 / router 政策末位', () => {
     const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP180';"));
+    assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP181';"));
     assert.ok(fp.includes(`const MM_EARLY_FALL_LEG_STALE_MIN_SEC = ${THRESHOLD};`) || fp.includes(`const MM_EARLY_FALL_LEG_STALE_MIN_SEC = 0.55;`));
     assert.ok(fp.includes('function armMmEarlyFallLegStale(tf)'));
     assert.ok(fp.includes(`evalArm('${ARM}', () => armMmEarlyFallLegStale(opts.trendFactors || null))`));

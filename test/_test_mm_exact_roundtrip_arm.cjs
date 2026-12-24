@@ -91,9 +91,9 @@ const CASE_TICKS = [{"b":139483902,"ty":1,"bnb":1,"tok":153711975.3828892,"w":"0
 console.log('A. 纯函数真值表 + 版本与注册');
 const arm = FP.armMmExactRoundtrip;
 check('A1 版本 FP88 / PT177；常量 60/2；注册：显式激活臂集末位、门码 [本臂]、门码总数 59、类别=反作弊识别', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP181');
   assert.strictEqual(R.POINT_TYPE_VERSION, 'PT329');
-  assert.strictEqual(FP.MM_EXACT_ROUNDTRIP_MIN_SELL_SHARE_PCT, 60);
+  assert.strictEqual(FP.MM_EXACT_ROUNDTRIP_MIN_SELL_SHARE_PCT, 85);
   assert.strictEqual(FP.MM_EXACT_ROUNDTRIP_MIN_CROSS_SELLS, 2);
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM));
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-(67))[0], ARM, '显式激活臂集倒数第六');
@@ -109,13 +109,14 @@ check('A1 版本 FP88 / PT177；常量 60/2；注册：显式激活臂集末位�
   assert.strictEqual(FP.factorGateCategory(ARM), 'anti_cheat');
   assert.strictEqual(FP.FACTOR_GATE_CATEGORY_BY_ID[ARM], 'anti_cheat');
 });
-check('A2 真值表：60%∧2 命中；59.99 不命中；cross 1 不命中；share<60 不命中；观察键缺席不影响命中', () => {
-  assert.strictEqual(arm({ [KEY_SHARE]: 60, [KEY_CROSS]: 2 }).hit, true);
-  assert.strictEqual(arm({ [KEY_SHARE]: 59.99, [KEY_CROSS]: 2 }).hit, false);
-  assert.strictEqual(arm({ [KEY_SHARE]: 60, [KEY_CROSS]: 1 }).hit, false);
-  assert.strictEqual(arm({ [KEY_SHARE]: 59.99, [KEY_CROSS]: 5 }).hit, false);
-  assert.strictEqual(arm({ [KEY_SHARE]: 80, [KEY_CROSS]: 2, [KEY_WALLET]: 13.79 }).hit, true);
-  assert.deepStrictEqual(arm({ [KEY_SHARE]: 60, [KEY_CROSS]: 2, [KEY_WALLET]: 13.79 }), { hit: true, sellSharePct: 60, crossSellCount: 2, walletSharePct: 13.79 });
+check('A2 真值表：85%∧2 命中（A1 K5 60→85）；84.99 不命中；cross 1 不命中；share<85 不命中；观察键缺席不影响命中', () => {
+  assert.strictEqual(arm({ [KEY_SHARE]: 85, [KEY_CROSS]: 2 }).hit, true);
+  assert.strictEqual(arm({ [KEY_SHARE]: 84.99, [KEY_CROSS]: 2 }).hit, false);
+  assert.strictEqual(arm({ [KEY_SHARE]: 85, [KEY_CROSS]: 1 }).hit, false);
+  assert.strictEqual(arm({ [KEY_SHARE]: 84.99, [KEY_CROSS]: 5 }).hit, false);
+  assert.strictEqual(arm({ [KEY_SHARE]: 60, [KEY_CROSS]: 2 }).hit, false);
+  assert.strictEqual(arm({ [KEY_SHARE]: 90, [KEY_CROSS]: 2, [KEY_WALLET]: 13.79 }).hit, true);
+  assert.deepStrictEqual(arm({ [KEY_SHARE]: 85, [KEY_CROSS]: 2, [KEY_WALLET]: 13.79 }), { hit: true, sellSharePct: 85, crossSellCount: 2, walletSharePct: 13.79 });
 });
 check('A3 缺证据 fail-open：任一判据键 null / undefined / NaN / 字符串 / ±Infinity / 因子表缺席 → 不命中，读数 null', () => {
   for (const v of [null, undefined, NaN, '60', Infinity, -Infinity]) {
@@ -128,7 +129,7 @@ check('A3 缺证据 fail-open：任一判据键 null / undefined / NaN / 字符�
 });
 
 console.log('B. FA 三键（真实 FA，逐 tick 喂）');
-check('B1 ★案源帧回归：实盘 b2f2c713 票 0xaa6a…7777 fire 帧 41 笔喂真 FA → 原数卖回卖单占比 60.00%、跨地址同额配对 2 笔、同钱包往返钱包占比 13.79%；门层命中', () => {
+check('B1 ★案源帧回归：实盘 b2f2c713 票 0xaa6a…7777 fire 帧 41 笔喂真 FA → 原数卖回卖单占比 60.00%、跨地址同额配对 2 笔、同钱包往返钱包占比 13.79%；A1 K5 线 85 后本臂不命中（仍被更前 mm_multi_wallet_bundle 拦）', () => {
   const fa = mkFA();
   const T = new Date('2026-12-15T11:46:22Z').getTime();
   fa.registerToken(CASE_ADDR, { createdAtMs: T, totalSupply: 1e9, symbol: 'PNUTLESS', platform: 'fourmeme' });
@@ -147,8 +148,8 @@ check('B1 ★案源帧回归：实盘 b2f2c713 票 0xaa6a…7777 fire 帧 41 笔
   assert.strictEqual(r.pass, false);
   // 案源票同时命中 T325 多钱包捆绑买盘占比臂（bundle4WalletBuyerSharePct=62.07>=60）——链序在前领拒因
   assert.strictEqual(r.reason, 'mm_multi_wallet_bundle');
-  assert.deepStrictEqual(triple(r), [true, true, true]);
-  assert.ok(r.rawHits.includes(ARM));
+  assert.deepStrictEqual(triple(r), [false, true, false], 'share 60 < 85 本臂不命中');
+  assert.ok(!r.rawHits.includes(ARM));
 });
 check('B2 exactRoundTripSellSharePct 口径：无卖单=null；未匹配卖单=0；同钱包/跨地址原数卖回=100；同块 log_index 定序（卖在买前不算）', () => {
   const empty = feedDirect([]);
@@ -304,12 +305,12 @@ check('C1 ★激活面：regular / late（T363 续仅三臂）+ T429 新两类�
     assert.ok(!((t.policy || {}).factorCheckArmActivate || []).includes(ARM), `${t.id} 不应激活`);
   }
 });
-check('C2 ★真门层分派（普通做市币真 policy）：60%∧2 → 拒 reason=mm_exact_roundtrip、门行三元组全真；59.99 / cross 1 / 键缺席 → 过', () => {
-  const hit = viaReg(pol(MM_ID), { [KEY_SHARE]: 60, [KEY_CROSS]: 2, [KEY_WALLET]: 13.79 });
+check('C2 ★真门层分派（普通做市币真 policy）：85%∧2 → 拒 reason=mm_exact_roundtrip、门行三元组全真；84.99 / cross 1 / 键缺席 → 过', () => {
+  const hit = viaReg(pol(MM_ID), { [KEY_SHARE]: 85, [KEY_CROSS]: 2, [KEY_WALLET]: 13.79 });
   assert.deepStrictEqual([hit.pass, hit.reason, hit.arms], [false, ARM, [ARM]]);
   assert.deepStrictEqual(triple(hit), [true, true, true]);
   assert.ok(hit.rawHits.includes(ARM));
-  for (const tf of [{ [KEY_SHARE]: 59.99, [KEY_CROSS]: 2 }, { [KEY_SHARE]: 60, [KEY_CROSS]: 1 }, {}]) {
+  for (const tf of [{ [KEY_SHARE]: 84.99, [KEY_CROSS]: 2 }, { [KEY_SHARE]: 85, [KEY_CROSS]: 1 }, {}]) {
     const ok = viaReg(pol(MM_ID), tf);
     assert.deepStrictEqual([ok.pass, ok.reason], [true, null], JSON.stringify(tf));
     assert.deepStrictEqual(triple(ok), [false, true, false], JSON.stringify(tf));
@@ -336,21 +337,21 @@ check('C3 早买待确认真 policy + 确认帧补门跳过：早买帧不激活
   assert.strictEqual(oldHit.reason, 'mm_holder_stall');
 });
 check('C4 cheatOnly 不激活；常规臂链只展示；armExempt 可撤；普通做市币以外仅后段做市激活本臂、其余类型逐个放行', () => {
-  const cheat = FP.evaluateFactorPreBuy(cleanSnapshot(), { armClass: 'cheat', trendFactors: { [KEY_SHARE]: 80, [KEY_CROSS]: 5 } });
+  const cheat = FP.evaluateFactorPreBuy(cleanSnapshot(), { armClass: 'cheat', trendFactors: { [KEY_SHARE]: 90, [KEY_CROSS]: 5 } });
   assert.deepStrictEqual([...triple(cheat), cheat.pass], [true, false, false, true]);
-  const raw = FP.evaluateFactorPreBuy(cleanSnapshot(), { trendFactors: { [KEY_SHARE]: 80, [KEY_CROSS]: 5 } });
+  const raw = FP.evaluateFactorPreBuy(cleanSnapshot(), { trendFactors: { [KEY_SHARE]: 90, [KEY_CROSS]: 5 } });
   assert.deepStrictEqual([raw.pass, ...triple(raw)], [true, true, false, false]);
-  const ex = viaReg({ ...pol(MM_ID), factorCheckArmExempt: [ARM] }, { [KEY_SHARE]: 80, [KEY_CROSS]: 5 });
+  const ex = viaReg({ ...pol(MM_ID), factorCheckArmExempt: [ARM] }, { [KEY_SHARE]: 90, [KEY_CROSS]: 5 });
   assert.deepStrictEqual([ex.pass, ...triple(ex)], [true, true, false, false]);
-  const late = viaReg(pol('market_maker_late_pit'), { [KEY_SHARE]: 80, [KEY_CROSS]: 5 });
+  const late = viaReg(pol('market_maker_late_pit'), { [KEY_SHARE]: 90, [KEY_CROSS]: 5 });
   assert.deepStrictEqual([late.pass, late.reason], [false, ARM], 'T363 续后段做市三臂激活本臂');
   for (const nid of ['mm_early_organic_momentum', 'high_momentum_cool_turnover']) {
-    const r = viaReg(pol(nid), { [KEY_SHARE]: 80, [KEY_CROSS]: 5 });
+    const r = viaReg(pol(nid), { [KEY_SHARE]: 90, [KEY_CROSS]: 5 });
     assert.deepStrictEqual([r.pass, r.reason], [false, ARM], `T429 ${nid} 保护臂激活本臂`);
   }
   for (const t of R.POINT_TYPES) {
     if (!t || !t.policy || t.id === MM_ID || t.id === 'late_pit_shakeout_reclaim' || t.id === 'market_maker_late_pit' || t.id === 'mm_early_organic_momentum' || t.id === 'high_momentum_cool_turnover') continue;
-    const r = viaReg(t.policy, { [KEY_SHARE]: 80, [KEY_CROSS]: 5 });
+    const r = viaReg(t.policy, { [KEY_SHARE]: 90, [KEY_CROSS]: 5 });
     assert.deepStrictEqual([r.pass, r.reason], [true, null], t.id);
     assert.strictEqual(triple(r)[2], false, `${t.id} 不得拦`);
   }
@@ -364,7 +365,7 @@ check('C5 ★确认帧补门接线：CONFIRM_GATE_SKIP_ARM_CODES 含本臂与 T3
 
 console.log('D. 门行 / 文案 / 镜像 / 接线源码锁');
 check('D1 门行末位=本臂（high_hold_60s_band 之后）；label / value / line 写明三键与阈值；类别=反作弊识别', () => {
-  const r = viaReg(pol(MM_ID), { [KEY_SHARE]: 60, [KEY_CROSS]: 2, [KEY_WALLET]: 13.79 });
+  const r = viaReg(pol(MM_ID), { [KEY_SHARE]: 90, [KEY_CROSS]: 2, [KEY_WALLET]: 13.79 });
   const ids = r.gates.map((g) => g.id);
   assert.strictEqual(ids[ids.length - (56)], 'high_hold_ma60_deep_fall');
   assert.strictEqual(ids[ids.length - (57)], 'high_hold_thin_turnover');
@@ -383,8 +384,8 @@ check('D1 门行末位=本臂（high_hold_60s_band 之后）；label / value / l
   assert.strictEqual(ids.length, 115);
   const g = row(r);
   assert.strictEqual(g.label, '反作弊识别·原数买回原数卖回');
-  assert.ok(g.value.includes('60%') && g.value.includes('2 笔') && g.value.includes('13.79%'), g.value);
-  assert.ok(g.line.includes(`${KEY_SHARE}>=60%`) && g.line.includes(`${KEY_CROSS}>=2`) && g.line.includes('原数往返') && g.line.includes('同额配对'), g.line);
+  assert.ok(g.value.includes('90%') && g.value.includes('2 笔') && g.value.includes('13.79%'), g.value);
+  assert.ok(g.line.includes(`${KEY_SHARE}>=85%`) && g.line.includes(`${KEY_CROSS}>=2`) && g.line.includes('原数往返') && g.line.includes('同额配对'), g.line);
   assert.strictEqual(g.category, 'anti_cheat');
   const rNo = viaReg(pol(MM_ID), {});
   assert.ok(row(rNo).value.includes('—'), row(rNo).value);
@@ -406,7 +407,7 @@ check('D3 接线源码锁：FA 状态/写点/读点/纯函数；因子门臂函�
   assert.ok(fa.includes('crossWalletExactSellCount: _crossWalletExactSellCount,'));
   assert.ok(fa.includes('exactRoundTripWalletSharePct: _exactRoundTripWalletSharePct,'));
   const fp = fs.readFileSync(path.join(__dirname, '..', 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes('const MM_EXACT_ROUNDTRIP_MIN_SELL_SHARE_PCT = 60;'));
+  assert.ok(fp.includes('const MM_EXACT_ROUNDTRIP_MIN_SELL_SHARE_PCT = 85;'));
   assert.ok(fp.includes('const MM_EXACT_ROUNDTRIP_MIN_CROSS_SELLS = 2;'));
   assert.ok(fp.includes('function armMmExactRoundtrip(tf)'));
   assert.ok(fp.includes("id: 'mm_exact_roundtrip', label: '反作弊识别·原数买回原数卖回',"));

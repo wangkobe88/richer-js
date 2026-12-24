@@ -75,7 +75,7 @@ const GOOD2 = {
 console.log('A. 注册表');
 check('A1 PT322 / FP178 / SPT8；类型数 23→25；peakcap(14)→effective_buy(15)→mm_absorption(16)→confirm(17)；void(23)→normal(24)', () => {
     assert.strictEqual(R.POINT_TYPE_VERSION, 'PT329');
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP181');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
     assert.strictEqual(R.POINT_TYPES.length, 28);
     const ids = R.POINT_TYPES.map((t) => t.id);

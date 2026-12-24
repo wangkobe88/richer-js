@@ -1,5 +1,5 @@
 'use strict';
-// Combo K (FP180/PT328) 四新臂 + HHR/EPR 阈值收紧 + rhythm/low_pit 移除 post_peak：零 DB 零网络单测
+// Combo K (FP181/PT328) 四新臂 + HHR/EPR 阈值收紧 + rhythm/low_pit 移除 post_peak：零 DB 零网络单测
 const assert = require('assert');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
@@ -73,7 +73,7 @@ check('门层行/激活顺序确定性', () => {
 });
 
 check('版本/门数/注册顺序/仅目标类型激活', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP181');
   assert.strictEqual(R.POINT_TYPE_VERSION, 'PT329');
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 115);
   assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 113);

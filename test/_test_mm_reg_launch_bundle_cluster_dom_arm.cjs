@@ -55,7 +55,7 @@ const triple = (r, id = ARM) => { const g = row(r, id); return [g.hit, g.activat
 
 console.log('A. 版本 / 常量 / 注册 / 真值表');
 check('A1 版本 FP178 / PT322 / SPT8；阈值常量 25.2；臂函数导出；显式激活臂集与 GATE_ARM_CODES 末位', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP180');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP181');
   assert.strictEqual(R.POINT_TYPE_VERSION, 'PT329');
   const SPTR = require(path.join(ROOT, 'src/market-analysis/sell-point-type-router.js'));
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
@@ -216,7 +216,7 @@ check('D2 信号页类别镜像与模板版本 ?v=517', () => {
 });
 check('D3 源码接线：因子门臂函数/常量/evalArm/onlyHits/buildFactorGates/门行/类别/导出；router 仅 regular policy 1 处', () => {
   const fp = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'factor-pre-buy-check.js'), 'utf8');
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP180';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP181';"));
   assert.ok(fp.includes('const MM_REG_LAUNCH_BUNDLE_CLUSTER_DOM_MIN_PCT = 25.2;'));
   assert.ok(fp.includes('function armMmRegLaunchBundleClusterDom(tf)'));
   assert.ok(fp.includes("const mmRegLaunchBundleClusterDom = evalArm('mm_reg_launch_bundle_cluster_dom', () => armMmRegLaunchBundleClusterDom(opts.trendFactors || null));"));
