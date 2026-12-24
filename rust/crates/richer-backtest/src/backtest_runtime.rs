@@ -54,6 +54,8 @@ use richer_engine::r#abstract::hard_exit::{
 use richer_fa::types::FactorMap;
 use richer_analysis::buy_point::service::{BuyPointCheckService, PullTicks, ServiceDeps as BpDeps};
 use richer_analysis::cheat_service::{CheatCheckService, ServiceDeps as CheatDeps};
+use richer_analysis::tpa_service::TpaGateService;
+use richer_analysis::tpa_io::TpaDeps;
 use richer_analysis::engine_contract::stall_trigger_context;
 use richer_engine::r#abstract::sell_gate_wrapper::{sell_debounce_type_key, SellGateWrapper};
 use richer_engine::r#abstract::scans::burst_cooldown_desc;
@@ -470,6 +472,13 @@ impl BacktestRuntime {
         self.gate_services.is_some()
     }
 
+    pub fn has_tpa_service(&self) -> bool {
+        self.gate_services
+            .as_ref()
+            .map(|s| s.tpa.is_some())
+            .unwrap_or(false)
+    }
+
     fn ensure_pull_index(&mut self, ctx: &ReplayCtx) {
         if self.pull_ready {
             return;
@@ -477,6 +486,28 @@ impl BacktestRuntime {
         let idx = build_pull_index(ctx.ticks);
         if let Ok(mut g) = self.pull_index.lock() {
             *g = idx;
+        }
+        // TPA wallet/token tick index (full ticks, block_time ensured from timestamp).
+        let mut tick_vals: Vec<JsVal> = Vec::with_capacity(ctx.ticks.len());
+        for t in ctx.ticks {
+            let mut v = t.to_json();
+            if let Some(m) = v.as_object_mut() {
+                let has_bt = m
+                    .get("block_time")
+                    .map(|x| !x.is_null())
+                    .unwrap_or(false);
+                if !has_bt {
+                    if let Ok(iso) = crate::time_iso::to_iso_string(t.timestamp) {
+                        m.insert("block_time".into(), Value::String(iso));
+                    }
+                }
+            }
+            tick_vals.push(JsVal::from_json_value(&v));
+        }
+        if let Some(svc) = self.gate_services.as_mut() {
+            if let Some(tpa) = svc.tpa.as_mut() {
+                tpa.set_wallet_ticks_index(&JsVal::array(tick_vals));
+            }
         }
         self.pull_ready = true;
     }
@@ -2209,10 +2240,19 @@ fn build_gate_services(
             ..Default::default()
         },
     );
+    let tpa_cfg_js = JsVal::from_json_value(&init.tpa_gate);
+    let tpa = TpaGateService::new(
+        &tpa_cfg_js,
+        TpaDeps {
+            align_classified_as_of: true,
+            ..Default::default()
+        },
+    )
+    .map_err(|e| format!("TpaGateService 构造失败: {}", e))?;
     let services = AnalysisGateServices {
         buy_point: bp,
         cheat,
-        tpa: None,
+        tpa: Some(tpa),
     };
     Ok(services)
 }

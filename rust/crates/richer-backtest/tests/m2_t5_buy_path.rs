@@ -485,6 +485,7 @@ fn u1_unified_gate_services_constructed_and_invoked() {
     let ids = Arc::new(SeqIds::new());
     let rt = BacktestRuntime::new(init, clock.clone(), ids).unwrap();
     assert!(rt.has_gate_services(), "U1 + signalGateReal must construct unified v2 services");
+    assert!(rt.has_tpa_service(), "U1 signalGateReal must construct real TpaGateService");
     // Run through engine with buffer enabled to inspect gate metadata updates.
     let logger = Arc::new(RecordingLogger::new());
     let sink = BufferedReplaySink::new(
