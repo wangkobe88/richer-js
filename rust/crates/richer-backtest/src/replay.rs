@@ -1,0 +1,2058 @@
+//! M2-T4 Backtest replay main loop skeleton: strict stage order (yield → stall
+//! catch-up → debounce advance/drain → 30s snapshot/prune → register/re-anchor
+//! → burst/premise scan → dust gate/processTick → build/skip → held/buy branch
+//! → stop-loss scan → graduation consume → progress/flush), post-loop catch-up
+//! / drain / graduation drain / force-sell / flush / status / stats, `stop()`,
+//! `getStats`, metrics/counters, `_getAllHoldings` insertion order, and the
+//! `_buildFaPruneProtectedSet` protected set.
+//!
+//! T5/T6 paths (buy evaluation, unified gate layer, sell leg evaluation, hard
+//! exit predicates, stall/burst/premise scans, graduation signal emit, force
+//! sell row write/execution) attach through the narrow `LoopHooks` trait; the
+//! loop itself performs all scheduling/ordering, FA feeding, token registration,
+//! graduation pointer/`_graduatedTokens` mutation, pruning, snapshots, status
+//! writes, stop semantics and metrics accounting for real.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use indexmap::{IndexMap, IndexSet};
+use richer_core::block_clock::BlockClockStats;
+use richer_core::buy_signal_throttle::BuySignalThrottle;
+use richer_core::fa_shared_constants::BurstCooldownConfig;
+use richer_core::js::JsNum;
+use richer_core::jsnum;
+use richer_core::replay_yield::ReplayYielder;
+use richer_core::sell_confirm_debouncer::{DebounceMode, SellConfirmDebouncer};
+use richer_core::sell_debounce::FireInfo;
+use richer_core::tick_debouncer::TickDebouncer;
+use richer_engine::r#abstract::signals::TradeOutcome;
+use richer_engine::token_pool::{BuyDecision, PoolToken, TokenPool, TokenPoolConfig};
+use richer_fa::prefilter::AgeRange as FaAgeRange;
+use richer_fa::types::{FactorMap, FactorValue, TokenInfo};
+use richer_fa::{FactorAggregator, FaConfig, SharedFaState};
+use richer_engine::traits::Clock as EngineClock;
+use serde_json::{json, Map, Value};
+
+use crate::config::BacktestConfig;
+use crate::data_sources::TokenMetaMap;
+use crate::determinism::{Clock, ClockSite};
+use crate::engine_load::ReplayTick;
+use crate::init::BacktestStrategyBundle;
+use crate::js_json::{self, JsonValue};
+use crate::logging::{LogLevel, Logger};
+use crate::tick_cache::sidecar::GradEvent;
+
+// ───────────────────────────── metrics / counters ─────────────────────────────
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ReplayMetrics {
+    pub total_trades: u64,
+    pub successful_trades: u64,
+    pub failed_trades: u64,
+    pub total_signals: u64,
+    pub executed_signals: u64,
+    pub processed_data_points: u64,
+    pub debounce_fired: u64,
+    pub debounce_suppressed: u64,
+}
+
+impl ReplayMetrics {
+    pub fn to_value(&self) -> Value {
+        let mut m = Map::new();
+        m.insert("totalTrades".into(), json!(self.total_trades));
+        m.insert("successfulTrades".into(), json!(self.successful_trades));
+        m.insert("failedTrades".into(), json!(self.failed_trades));
+        m.insert("totalSignals".into(), json!(self.total_signals));
+        m.insert("executedSignals".into(), json!(self.executed_signals));
+        m.insert(
+            "processedDataPoints".into(),
+            json!(self.processed_data_points),
+        );
+        m.insert("debounceFired".into(), json!(self.debounce_fired));
+        m.insert("debounceSuppressed".into(), json!(self.debounce_suppressed));
+        Value::Object(m)
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ReplayCounters {
+    pub dust_ticks_skipped: u64,
+    pub fa_pruned: u64,
+    pub pre_filter_skipped: u64,
+    pub block_clock: Option<BlockClockStats>,
+}
+
+// ───────────────────────────── FA seam + real adapter ─────────────────────────
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct FaRegisterInfo {
+    pub created_at_ms: f64,
+    pub total_supply: f64,
+    pub symbol: String,
+    pub name: Option<String>,
+    pub creator_address: Option<String>,
+    pub create_tx_hash: Option<String>,
+    pub platform: Option<String>,
+    pub graduation_threshold_bnb: Option<f64>,
+    pub launch_price_bnb: Option<f64>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct FaStateView {
+    pub last_tick_at: Option<f64>,
+    pub last_substantial_tick_at: Option<f64>,
+    pub graduated: bool,
+    pub last_funds_bnb: f64,
+    pub current_price_bnb: f64,
+    pub tick_count: i64,
+}
+
+pub trait LoopFa {
+    fn register_token(&mut self, token: &str, info: &FaRegisterInfo, now_ms: f64);
+    fn process_tick(&mut self, tick: &ReplayTick) -> Result<(), String>;
+    fn build_factor_map(&mut self, token: &str, now_ms: f64) -> Option<FactorMap>;
+    fn should_skip_tick_build(&mut self, token: &str, now_ms: f64) -> bool;
+    fn get_state(&self, token: &str) -> Option<FaStateView>;
+    fn note_graduation(&mut self, token: &str, funds_bnb: Option<f64>, quote_token: Option<&str>);
+    fn prune_stale_tokens(
+        &mut self,
+        max_age_ms: f64,
+        protected: &IndexSet<String>,
+        now_ms: f64,
+    ) -> Result<i64, String>;
+    fn pre_filter_skipped(&self) -> u64;
+    fn set_market_feed_enabled(&self, on: bool);
+    fn set_pre_filter(&mut self, ranges: Option<Vec<FaAgeRange>>);
+    fn set_burst_crew_ring_enabled(&mut self, on: bool);
+    fn get_factor_keys(&mut self, now_ms: f64) -> Vec<String>;
+}
+
+/// Real FA adapter over `richer_fa::FactorAggregator`.
+pub struct RichFa {
+    inner: FactorAggregator,
+}
+
+impl RichFa {
+    pub fn new(config: FaConfig, shared: Arc<std::sync::Mutex<SharedFaState>>) -> Self {
+        RichFa {
+            inner: FactorAggregator::new(config, shared),
+        }
+    }
+
+    /// Build from backtest config + merged ws config (JS `new FourMemeFactorAggregator`).
+    pub fn from_backtest(base: &BacktestConfig, ws_config: &crate::js_json::JsonValue) -> Self {
+        let ws_serde: Value =
+            serde_json::from_str(&ws_config.stringify()).unwrap_or_else(|_| json!({}));
+        let cfg_val = json!({
+            "fourmemeWs": ws_serde,
+            "maintainClassifierTracks": false,
+            "ignoreLaunchPriceBnb": base.ignore_launch_price_bnb,
+        });
+        let mut fa_cfg = FaConfig::from_json(&cfg_val);
+        fa_cfg.maintain_classifier_tracks = false;
+        fa_cfg.ignore_launch_price_bnb = base.ignore_launch_price_bnb;
+        if let Some(n) = base.max_tracked_tokens.as_f64() {
+            fa_cfg.max_tracked_tokens = n;
+        }
+        let shared = Arc::new(std::sync::Mutex::new(SharedFaState::default()));
+        RichFa::new(fa_cfg, shared)
+    }
+
+    pub fn inner(&self) -> &FactorAggregator {
+        &self.inner
+    }
+    pub fn inner_mut(&mut self) -> &mut FactorAggregator {
+        &mut self.inner
+    }
+}
+
+fn tick_to_fa_tick(t: &ReplayTick) -> richer_fa::types::FaTick {
+    richer_fa::types::FaTick {
+        token_address: t.token_address.clone(),
+        trade_type: Some(richer_core::jsnum::JsValue::Str(t.trade_type.clone())),
+        trader_address: Some(t.trader_address.clone()),
+        sender_address: t.sender_address.clone(),
+        price_bnb: t.price_bnb,
+        price_usd: t.price_usd,
+        bnb_amount: t.bnb_amount,
+        token_amount: t.token_amount,
+        offers: None,
+        funds_bnb: None,
+        block_number: if t.block_number.is_finite() {
+            Some(t.block_number as i64)
+        } else {
+            None
+        },
+        timestamp: if t.timestamp.is_finite() {
+            Some(t.timestamp)
+        } else {
+            Some(t.timestamp)
+        },
+        tx_hash: Some(t.tx_hash.clone()),
+        log_index: if t.log_index.is_finite() {
+            Some(t.log_index as i64)
+        } else {
+            None
+        },
+        platform: Some(t.platform.clone()),
+        quote_token: t.quote_token.clone(),
+        price_outlier: Some(t.price_outlier),
+        price_accepted: None,
+        vt: t.vt,
+    }
+}
+
+impl LoopFa for RichFa {
+    fn register_token(&mut self, token: &str, info: &FaRegisterInfo, now_ms: f64) {
+        let ti = TokenInfo {
+            created_at_ms: Some(info.created_at_ms),
+            total_supply: Some(info.total_supply),
+            name: info.name.clone(),
+            symbol: Some(info.symbol.clone()),
+            creator_address: info.creator_address.clone(),
+            create_tx_hash: info.create_tx_hash.clone(),
+            platform: info.platform.clone(),
+            launch_price_bnb: info.launch_price_bnb,
+            graduation_threshold_bnb: info.graduation_threshold_bnb,
+        };
+        self.inner.register_token(token, &ti, now_ms);
+    }
+
+    fn process_tick(&mut self, tick: &ReplayTick) -> Result<(), String> {
+        let fa_tick = tick_to_fa_tick(tick);
+        self.inner
+            .process_tick(
+                &fa_tick,
+                richer_fa::types::ProcessOptions {
+                    emit_factors: false,
+                    defer_wallet: false,
+                },
+            )
+            .map(|_| ())
+            .map_err(|e| format!("{:?}", e))
+    }
+
+    fn build_factor_map(&mut self, token: &str, now_ms: f64) -> Option<FactorMap> {
+        self.inner.build_factor_map(token, now_ms)
+    }
+
+    fn should_skip_tick_build(&mut self, token: &str, now_ms: f64) -> bool {
+        self.inner.should_skip_tick_build(token, now_ms)
+    }
+
+    fn get_state(&self, token: &str) -> Option<FaStateView> {
+        self.inner.get_token_state(token).map(|s| FaStateView {
+            last_tick_at: s.last_tick_at,
+            last_substantial_tick_at: s.last_substantial_tick_at,
+            graduated: s.graduated,
+            last_funds_bnb: s.last_funds_bnb,
+            current_price_bnb: s.current_price_bnb,
+            tick_count: s.tick_count,
+        })
+    }
+
+    fn note_graduation(&mut self, token: &str, funds_bnb: Option<f64>, quote_token: Option<&str>) {
+        self.inner
+            .note_graduation(Some(token), funds_bnb, quote_token);
+    }
+
+    fn prune_stale_tokens(
+        &mut self,
+        max_age_ms: f64,
+        protected: &IndexSet<String>,
+        now_ms: f64,
+    ) -> Result<i64, String> {
+        Ok(self.inner.prune_stale_tokens(max_age_ms, protected, now_ms))
+    }
+
+    fn pre_filter_skipped(&self) -> u64 {
+        self.inner.get_pre_filter_skipped()
+    }
+
+    fn set_market_feed_enabled(&self, on: bool) {
+        FactorAggregator::set_market_feed_enabled(&self.inner.shared_handle(), on);
+    }
+
+    fn set_pre_filter(&mut self, ranges: Option<Vec<FaAgeRange>>) {
+        self.inner.set_pre_filter(ranges);
+    }
+
+    fn set_burst_crew_ring_enabled(&mut self, on: bool) {
+        self.inner.set_burst_crew_ring_enabled(on);
+    }
+
+    fn get_factor_keys(&mut self, now_ms: f64) -> Vec<String> {
+        self.inner.get_factor_keys(now_ms).into_iter().collect()
+    }
+}
+
+// ───────────────────────────── state / portfolio view ─────────────────────────────
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Holding {
+    pub token_address: String,
+    pub token_symbol: String,
+    pub amount: f64,
+    pub entry_price: f64,
+    pub buy_time: Option<f64>,
+}
+
+impl Holding {
+    /// `holding?.averagePurchasePrice` is ALWAYS absent (Q-BUY-PRICE); callers
+    /// must fall back to `token.buyPrice` (last buy price).
+    pub fn average_purchase_price(&self) -> Option<f64> {
+        None
+    }
+}
+
+struct SiteClockAdapter<'a> {
+    clock: &'a dyn Clock,
+    site: ClockSite,
+}
+
+impl<'a> SiteClockAdapter<'a> {
+    fn new(clock: &'a dyn Clock, site: ClockSite) -> Self {
+        Self { clock, site }
+    }
+}
+
+impl EngineClock for SiteClockAdapter<'_> {
+    fn now_ms(&self) -> f64 {
+        self.clock.now_ms(self.site).map(|v| v as f64).unwrap_or(0.0)
+    }
+}
+
+pub struct ReplayState {
+    pub metrics: ReplayMetrics,
+    pub dust_ticks_skipped: u64,
+    pub fa_pruned: u64,
+    pub cash: f64,
+    /// PortfolioManager positions Map insertion order (= `_getAllHoldings` order).
+    pub holdings: IndexMap<String, Holding>,
+    pub seen_tokens: IndexSet<String>,
+    pub buying_tokens: IndexSet<String>,
+    pub selling_tokens: IndexSet<String>,
+    pub token_blacklist: IndexSet<String>,
+    pub token_locks: IndexSet<String>,
+    pub cum_loss_totals: HashMap<String, f64>,
+    pub token_cards: HashMap<String, f64>,
+    pub graduation_sold_tokens: IndexSet<String>,
+    /// Filled ONLY at consumption point (prevents lookahead, Q-GRAD-MARK).
+    pub graduated_tokens: IndexSet<String>,
+    pub grad_evt_idx: usize,
+    pub round_ledger_legs: HashMap<String, usize>,
+    pub token_pool: TokenPool,
+    clock: Arc<dyn Clock>,
+}
+
+impl ReplayState {
+    pub fn new(initial_balance: f64, clock: Arc<dyn Clock>) -> Self {
+        ReplayState {
+            metrics: ReplayMetrics::default(),
+            dust_ticks_skipped: 0,
+            fa_pruned: 0,
+            cash: initial_balance,
+            holdings: IndexMap::new(),
+            seen_tokens: IndexSet::new(),
+            buying_tokens: IndexSet::new(),
+            selling_tokens: IndexSet::new(),
+            token_blacklist: IndexSet::new(),
+            token_locks: IndexSet::new(),
+            cum_loss_totals: HashMap::new(),
+            token_cards: HashMap::new(),
+            graduation_sold_tokens: IndexSet::new(),
+            graduated_tokens: IndexSet::new(),
+            grad_evt_idx: 0,
+            round_ledger_legs: HashMap::new(),
+            token_pool: TokenPool::new(TokenPoolConfig::default()),
+            clock,
+        }
+    }
+
+    pub fn add_pool_token(&mut self, data: &Value) -> bool {
+        let clk = SiteClockAdapter::new(&*self.clock, ClockSite::TokenPoolCreatedAtFallback);
+        self.token_pool.add_token(data, &clk)
+    }
+
+    pub fn get_pool_token(&self, token_address: &str, chain: Option<&str>) -> Option<&PoolToken> {
+        self.token_pool.get_token(token_address, chain)
+    }
+
+    pub fn mark_token_bought(
+        &mut self,
+        token_address: &str,
+        chain: Option<&str>,
+        buy_price: Option<f64>,
+        buy_time: Option<f64>,
+    ) {
+        let clk = SiteClockAdapter::new(&*self.clock, ClockSite::TokenPoolBuyTimeFallback);
+        self.token_pool.mark_as_bought(
+            token_address,
+            chain,
+            &BuyDecision {
+                buy_price,
+                buy_time,
+            },
+            &clk,
+        );
+    }
+
+    pub fn mark_token_sold(&mut self, token_address: &str, chain: Option<&str>) {
+        let clk = SiteClockAdapter::new(&*self.clock, ClockSite::TokenPoolSoldAt);
+        self.token_pool.mark_as_sold(token_address, chain, &clk);
+    }
+
+    /// `_getAllHoldings()`: PortfolioManager positions Map insertion order
+    /// (first open position order; never sorted).
+    pub fn get_all_holdings(&self) -> Vec<Holding> {
+        self.holdings.values().cloned().collect()
+    }
+
+    pub fn get_holding(&self, addr: &str) -> Option<&Holding> {
+        self.holdings.get(addr)
+    }
+
+    pub fn current_balance(&self) -> f64 {
+        self.cash
+    }
+
+    /// PM total value: cash + Σ position.amount × position.currentPrice (buy
+    /// price — no mark-to-market, Q-PM-NO-MTM).
+    pub fn total_value(&self) -> f64 {
+        let mut total = self.cash;
+        for h in self.holdings.values() {
+            total += h.amount * h.entry_price;
+        }
+        total
+    }
+
+    /// Test/hook helper: open or add to a holding (insertion order = first fill).
+    pub fn record_buy_fill(
+        &mut self,
+        token_address: &str,
+        symbol: &str,
+        amount: f64,
+        price: f64,
+        time: Option<f64>,
+        cost_bnb: f64,
+    ) {
+        self.cash -= cost_bnb;
+        if let Some(h) = self.holdings.get_mut(token_address) {
+            h.amount += amount;
+            h.entry_price = price;
+        } else {
+            self.holdings.insert(
+                token_address.to_string(),
+                Holding {
+                    token_address: token_address.to_string(),
+                    token_symbol: symbol.to_string(),
+                    amount,
+                    entry_price: price,
+                    buy_time: time,
+                },
+            );
+        }
+        self.mark_token_bought(token_address, Some("bsc"), Some(price), time);
+    }
+
+    /// Test/hook helper: reduce/close a holding and add proceeds.
+    pub fn record_sell_fill(&mut self, token_address: &str, amount: f64, proceeds: f64) {
+        self.cash += proceeds;
+        if let Some(h) = self.holdings.get_mut(token_address) {
+            h.amount -= amount;
+            if h.amount <= 0.0 {
+                self.holdings.shift_remove(token_address);
+            }
+        }
+    }
+}
+
+// ───────────────────────────── hooks / sink ─────────────────────────────
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PremiseVerdict {
+    None,
+    Holds,
+    Confirmed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PremiseConfirmGate {
+    Pass,
+    Due,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum HardExitKind {
+    FirstBlock,
+    NoBuy,
+    SlamNoCover,
+    PostFillWash,
+    PostFillRtWave,
+    StopLoss,
+}
+
+impl HardExitKind {
+    pub fn name(self) -> &'static str {
+        match self {
+            HardExitKind::FirstBlock => "firstBlockExit",
+            HardExitKind::NoBuy => "noBuyExit",
+            HardExitKind::SlamNoCover => "slamNoCoverExit",
+            HardExitKind::PostFillWash => "postFillWashExit",
+            HardExitKind::PostFillRtWave => "postFillRtWaveExit",
+            HardExitKind::StopLoss => "stopLoss",
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct ForceSellRequest {
+    pub token_address: String,
+    pub symbol: String,
+    pub price: f64,
+    pub buy_price: Option<f64>,
+    pub profit_percent: Option<f64>,
+    pub hold_duration: Option<f64>,
+    pub sell_percentage: f64,
+    pub last_ts: f64,
+    pub factors: Option<FactorMap>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ForceSellOutcome {
+    /// Signal row saved successfully (on failure `metrics.totalSignals` is not
+    /// incremented and execution is skipped).
+    pub signal_saved: bool,
+    /// Sell execution succeeded (`metrics.executedSignals++`).
+    pub executed: bool,
+}
+
+/// T5/T6 extension seams. Default implementations are neutral so T4 tests can
+/// record only the stages they care about; production wiring implements them.
+pub trait LoopHooks {
+    fn premise_observe(
+        &mut self,
+        _token_address: &str,
+        _factors: &FactorMap,
+        _tick_ts: f64,
+        _state: &mut ReplayState,
+    ) -> PremiseVerdict {
+        PremiseVerdict::None
+    }
+
+    fn premise_confirm_gate(
+        &mut self,
+        _token: &PoolToken,
+        _factors: &FactorMap,
+        _tick_ts: f64,
+        _state: &mut ReplayState,
+    ) -> PremiseConfirmGate {
+        PremiseConfirmGate::Pass
+    }
+
+    /// Hard-exit predicate chain in strict order (firstBlock→noBuy→slam→
+    /// postFillWash→postFillRtWave→stopLoss). `tick_now` is used by
+    /// postFillRtWave; `tick_ts` otherwise.
+    fn hard_exit_hit(
+        &mut self,
+        _kind: HardExitKind,
+        _token_address: &str,
+        _factors: &FactorMap,
+        _tick_ts: f64,
+        _tick_now: f64,
+        _state: &mut ReplayState,
+    ) -> bool {
+        false
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn emit_hard_exit_sell(
+        &mut self,
+        _kind: HardExitKind,
+        _token: &PoolToken,
+        _factors: &FactorMap,
+        _now_ts: f64,
+        _tick: Option<&ReplayTick>,
+        _state: &mut ReplayState,
+    ) -> TradeOutcome {
+        TradeOutcome::fail("硬出口卖路径未接线")
+    }
+
+    fn evaluate_sell_path(
+        &mut self,
+        _token: &PoolToken,
+        _factors: &FactorMap,
+        _tick: &ReplayTick,
+        _state: &mut ReplayState,
+    ) -> TradeOutcome {
+        TradeOutcome::fail("卖出路径未接线")
+    }
+
+    fn fp_retry_due(
+        &mut self,
+        _token_address: &str,
+        _tick_now: f64,
+        _state: &mut ReplayState,
+    ) -> bool {
+        false
+    }
+
+    fn try_fp_retry(
+        &mut self,
+        _token_address: &str,
+        _token: &PoolToken,
+        _factors: Option<&FactorMap>,
+        _tick: &ReplayTick,
+        _tick_now: f64,
+        _state: &mut ReplayState,
+    ) -> bool {
+        false
+    }
+
+    fn run_buy_evaluation(
+        &mut self,
+        _token_address: &str,
+        _tick: Option<&Value>,
+        _fire_ts: f64,
+        _state: &mut ReplayState,
+    ) {
+    }
+
+    fn on_sell_debounce_fire(
+        &mut self,
+        _token_address: &str,
+        _tick: Option<&Value>,
+        _fire_ts: f64,
+        _info: Option<&FireInfo>,
+        _state: &mut ReplayState,
+    ) {
+    }
+
+    fn scan_stalled_sell_legs(&mut self, _tick_ts: f64, _state: &mut ReplayState) {}
+    fn scan_burst_cooldown(&mut self, _now_ts: f64, _state: &mut ReplayState) {}
+    fn scan_premise_exit(&mut self, _now_ts: f64, _state: &mut ReplayState) {}
+    fn scan_holdings_stop_loss(&mut self, _now_ts: f64, _state: &mut ReplayState) {}
+
+    fn emit_sell_signal(
+        &mut self,
+        _token: &PoolToken,
+        _strategy: &Value,
+        _factors: &FactorMap,
+        _now_ts: f64,
+        _tick: Option<&ReplayTick>,
+        _state: &mut ReplayState,
+    ) -> TradeOutcome {
+        TradeOutcome::fail("卖出信号路径未接线")
+    }
+
+    fn force_sell_one(
+        &mut self,
+        _request: &ForceSellRequest,
+        _state: &mut ReplayState,
+    ) -> ForceSellOutcome {
+        ForceSellOutcome::default()
+    }
+
+    fn drain_inflight(&mut self, _state: &mut ReplayState) {}
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct StatsWriteSummary {
+    pub token_count: u64,
+    pub win_rate: f64,
+    pub bnb_change: f64,
+    pub total_return: f64,
+}
+
+/// DB/write-buffer sink seam for T4 output writes (status/snapshot/token row/
+/// flush/stats). Production implements over BacktestWriteBuffer + supabase.
+pub trait ReplaySink {
+    fn update_experiment_status(
+        &mut self,
+        status: &str,
+        payload: Value,
+    ) -> Result<(), String>;
+
+    fn record_portfolio_snapshot(&mut self, row: Value, via_buffer: bool);
+
+    fn insert_token_row(&mut self, row: Value) -> Result<(), String>;
+
+    fn add_token_status_update(&mut self, token_address: &str, status: &str, updated_at: &str);
+
+    fn pending_flush_count(&self) -> usize;
+
+    fn flush(&mut self, experiment_id: &str) -> Result<(), String>;
+
+    /// Segment-boundary fire-and-forget flush (every 5000 ticks).
+    fn periodic_flush(&mut self, _experiment_id: &str) {}
+
+    fn calculate_stats(&mut self, experiment_id: &str) -> Result<StatsWriteSummary, String>;
+
+    fn write_stats(&mut self, experiment_id: &str, stats: Value) -> Result<(), String>;
+
+    fn destroy_tpa(&mut self) {}
+}
+
+// ───────────────────────────── config ─────────────────────────────
+
+#[derive(Debug, Clone)]
+pub struct ReplayConfig {
+    pub experiment_id: String,
+    pub initial_balance: f64,
+    pub platforms: Vec<String>,
+    pub source_experiment_id: Option<String>,
+    pub window_start_ms: Option<f64>,
+    pub window_end_ms: Option<f64>,
+    pub tick_build_skip: bool,
+    pub dust_tick_gate: bool,
+    pub min_tick_bnb: f64,
+    pub fa_prune_max_age_ms: f64,
+    pub fa_prune_interval_ms: f64,
+    pub pre_filter_ranges: Vec<FaAgeRange>,
+    pub pre_filter_enabled: bool,
+    pub stalled_sell_leg_scan_enabled: bool,
+    pub stalled_scan_after_sec: f64,
+    pub stop_loss_enabled: bool,
+    pub stop_loss_scan_ms: Option<f64>,
+    pub burst_cooldown_enabled: bool,
+    pub premise_enabled: bool,
+    pub premise_fail_exit_active: bool,
+    pub sell_hard_exits_enabled: bool,
+    pub write_buffer_enabled: bool,
+    pub signal_debounce_ms: f64,
+    pub signal_debounce_max_wait_ms: f64,
+    pub buy_signal_cooldown_ms: f64,
+    pub buy_signal_max_per_token: f64,
+    pub buy_signal_cooldown_ticks: f64,
+    pub max_sell_debounce_ms: f64,
+    pub burst_cooldown: Option<BurstCooldownConfig>,
+    pub strategy_count: usize,
+    pub engine_id: Option<String>,
+    pub processed_data_points: u64,
+    pub graduation_trace_token_meta_key_order: Option<Vec<String>>,
+}
+
+impl ReplayConfig {
+    pub fn from_backtest(base: &BacktestConfig, bundle: &BacktestStrategyBundle) -> ReplayConfig {
+        ReplayConfig {
+            experiment_id: base.experiment_id.clone().unwrap_or_default(),
+            initial_balance: {
+                let n = base.initial_balance.js_to_number();
+                if n.is_finite() { n } else { 100.0 }
+            },
+            platforms: base.platforms.clone(),
+            source_experiment_id: base.source_experiment_id.clone(),
+            window_start_ms: base.start_time_ms,
+            window_end_ms: base.end_time_ms,
+            tick_build_skip: base.tick_build_skip,
+            dust_tick_gate: base.dust_tick_gate,
+            min_tick_bnb: base.min_tick_bnb,
+            fa_prune_max_age_ms: base.fa_prune_max_age_ms,
+            fa_prune_interval_ms: base.fa_prune_interval_ms,
+            pre_filter_ranges: bundle.pre_filter_ranges.clone(),
+            pre_filter_enabled: base.fa_pre_filter,
+            stalled_sell_leg_scan_enabled: bundle.stalled_sell_leg_scan_enabled,
+            stalled_scan_after_sec: bundle.stalled_scan_after_sec,
+            stop_loss_enabled: base.stop_loss.enabled(),
+            stop_loss_scan_ms: base.stop_loss.scan_interval_ms,
+            burst_cooldown_enabled: bundle.burst_cooldown.is_some(),
+            premise_enabled: bundle.premise_enabled,
+            premise_fail_exit_active: bundle.premise_fail_exit_active,
+            sell_hard_exits_enabled: base.sell_hard_exits_enabled,
+            write_buffer_enabled: base.write_buffer_enabled,
+            signal_debounce_ms: base.signal_debounce_ms,
+            signal_debounce_max_wait_ms: base.signal_debounce_max_wait_ms,
+            buy_signal_cooldown_ms: base.buy_signal_cooldown_ms,
+            buy_signal_max_per_token: base.buy_signal_max_per_token,
+            buy_signal_cooldown_ticks: base.buy_signal_cooldown_ticks,
+            max_sell_debounce_ms: bundle.max_sell_debounce_ms,
+            burst_cooldown: bundle.burst_cooldown,
+            strategy_count: bundle.strategy_count,
+            engine_id: None,
+            processed_data_points: 0,
+            graduation_trace_token_meta_key_order: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ReplayRunOutcome {
+    pub completed: bool,
+    pub error: Option<String>,
+    pub metrics: ReplayMetrics,
+    pub counters: ReplayCounters,
+    pub replay_yield: (u64, f64),
+}
+
+// ───────────────────────────── engine ─────────────────────────────
+
+pub struct ReplayEngine {
+    pub config: ReplayConfig,
+    pub state: ReplayState,
+    pub clock: Arc<dyn Clock>,
+    pub ticks: Vec<ReplayTick>,
+    pub token_meta: TokenMetaMap,
+    pub graduation_events: Vec<GradEvent>,
+    pub fa: Box<dyn LoopFa>,
+    pub hooks: Box<dyn LoopHooks>,
+    pub sink: Box<dyn ReplaySink>,
+    buy_debouncer: TickDebouncer,
+    sell_confirm_debouncer: SellConfirmDebouncer,
+    replay_yield: ReplayYielder,
+    buy_signal_throttle: BuySignalThrottle,
+    pub status: String,
+    pub is_stopped: bool,
+    pub final_status_set: bool,
+    pub loop_count: usize,
+    last_snapshot_ts: Option<f64>,
+    last_fa_prune_ts: Option<f64>,
+    last_stalled_scan_ts: Option<f64>,
+    last_stop_loss_scan_ts: Option<f64>,
+    last_burst_cd_scan_ts: Option<f64>,
+    last_premise_scan_ts: Option<f64>,
+    logger: Arc<dyn Logger>,
+    total_ticks_for_stats: usize,
+    last_metrics: Option<ReplayRunOutcome>,
+}
+
+impl ReplayEngine {
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        config: ReplayConfig,
+        clock: Arc<dyn Clock>,
+        logger: Arc<dyn Logger>,
+        ticks: Vec<ReplayTick>,
+        token_meta: TokenMetaMap,
+        graduation_events: Vec<GradEvent>,
+        mut fa: Box<dyn LoopFa>,
+        hooks: Box<dyn LoopHooks>,
+        sink: Box<dyn ReplaySink>,
+    ) -> Result<ReplayEngine, String> {
+        let buy_debouncer = TickDebouncer::new(
+            Some(config.signal_debounce_ms),
+            Some(config.signal_debounce_max_wait_ms),
+            DebounceMode::Virtual,
+        );
+        let sell_confirm_debouncer =
+            SellConfirmDebouncer::new(Some(0.0), 0.0, 120000.0, DebounceMode::Virtual);
+        let replay_yield = ReplayYielder::new(None).map_err(|e| e.to_string())?;
+        // Construct throttle: JS passes raw values (undefined/NaN allowed); our
+        // config parses defaults.
+        let throttle = BuySignalThrottle::new(
+            Some(config.buy_signal_cooldown_ms),
+            Some(config.buy_signal_max_per_token),
+            Some(config.buy_signal_cooldown_ticks),
+        );
+        if config.pre_filter_enabled && !config.pre_filter_ranges.is_empty() {
+            fa.set_pre_filter(Some(config.pre_filter_ranges.clone()));
+        }
+        if config.burst_cooldown.is_some() {
+            fa.set_burst_crew_ring_enabled(true);
+        }
+        fa.set_market_feed_enabled(true);
+        let mut state = ReplayState::new(config.initial_balance, clock.clone());
+        state.metrics.processed_data_points = config.processed_data_points;
+        let total_ticks = ticks.len();
+        Ok(ReplayEngine {
+            config,
+            state,
+            clock,
+            ticks,
+            token_meta,
+            graduation_events,
+            fa,
+            hooks,
+            sink,
+            buy_debouncer,
+            sell_confirm_debouncer,
+            replay_yield,
+            buy_signal_throttle: throttle,
+            status: "stopped".to_string(),
+            is_stopped: false,
+            final_status_set: false,
+            loop_count: 0,
+            last_snapshot_ts: None,
+            last_fa_prune_ts: None,
+            last_stalled_scan_ts: None,
+            last_stop_loss_scan_ts: None,
+            last_burst_cd_scan_ts: None,
+            last_premise_scan_ts: None,
+            logger,
+            total_ticks_for_stats: total_ticks,
+            last_metrics: None,
+        })
+    }
+
+    pub fn metrics(&self) -> &ReplayMetrics {
+        &self.state.metrics
+    }
+
+    /// `_getAllHoldings()`: PortfolioManager positions Map insertion order.
+    pub fn get_all_holdings(&self) -> Vec<Holding> {
+        self.state.get_all_holdings()
+    }
+
+    pub fn counters(&self) -> ReplayCounters {
+        ReplayCounters {
+            dust_ticks_skipped: self.state.dust_ticks_skipped,
+            fa_pruned: self.state.fa_pruned,
+            pre_filter_skipped: self.fa.pre_filter_skipped(),
+            block_clock: None,
+        }
+    }
+
+    /// `_buildFaPruneProtectedSet`: holdings (lowercase) ∪ buying ∪ selling ∪
+    /// unconsumed graduation events (from `_gradEvtIdx`).
+    pub fn build_fa_prune_protected_set(&self) -> IndexSet<String> {
+        let mut set = IndexSet::new();
+        for h in self.state.get_all_holdings() {
+            set.insert(h.token_address.to_lowercase());
+        }
+        for a in &self.state.buying_tokens {
+            set.insert(a.to_lowercase());
+        }
+        for a in &self.state.selling_tokens {
+            set.insert(a.to_lowercase());
+        }
+        if self.state.grad_evt_idx < self.graduation_events.len() {
+            for ev in &self.graduation_events[self.state.grad_evt_idx..] {
+                set.insert(ev.token.to_lowercase());
+            }
+        }
+        set
+    }
+
+    fn observation_now(&self, fallback_ms: f64) -> f64 {
+        match self.clock.now_ms(ClockSite::ObservationOnly) {
+            Ok(v) => v as f64,
+            Err(_) => fallback_ms,
+        }
+    }
+
+    fn tick_serde_value(t: &ReplayTick) -> Value {
+        let mut v = t.to_json();
+        if let (Some(obj), Some(vt)) = (v.as_object_mut(), t.vt) {
+            let num = if vt.is_finite() {
+                serde_json::Number::from_f64(vt)
+                    .map(Value::Number)
+                    .unwrap_or(Value::Null)
+            } else {
+                Value::Null
+            };
+            obj.insert("vt".to_string(), num);
+        }
+        if let (Some(obj), Some(bt)) = (v.as_object_mut(), &t.block_time) {
+            obj.insert("block_time".to_string(), Value::String(bt.clone()));
+        }
+        v
+    }
+
+    fn dispatch_buy_fires(&mut self, fires: Vec<richer_core::tick_debouncer::TickFireEvent>) {
+        for ev in fires {
+            let fire_ts = ev.fire_ts.to_number();
+            self.state.metrics.debounce_fired += 1;
+            self.hooks
+                .run_buy_evaluation(&ev.token, ev.tick.as_ref(), fire_ts, &mut self.state);
+        }
+    }
+
+    fn dispatch_sell_fires(
+        &mut self,
+        fires: Vec<richer_core::sell_confirm_debouncer::SellConfirmFireEvent>,
+    ) {
+        for ev in fires {
+            let fire_ts = ev.fire_ts.to_number();
+            self.hooks.on_sell_debounce_fire(
+                &ev.token,
+                ev.tick.as_ref(),
+                fire_ts,
+                ev.info.as_ref(),
+                &mut self.state,
+            );
+        }
+    }
+
+    fn update_experiment_status(&mut self, status: &str) {
+        match self.build_status_payload(status) {
+            Ok(payload) => {
+                if let Err(e) = self.sink.update_experiment_status(status, payload) {
+                    self.log(LogLevel::Error, "BacktestEngine", &format!("更新实验状态失败 | status={} error={}", status, e));
+                }
+            }
+            Err(e) => {
+                self.log(LogLevel::Error, "BacktestEngine", &format!("更新实验状态失败 | status={} error={}", status, e));
+            }
+        }
+    }
+
+    fn build_status_payload(&self, status: &str) -> Result<Value, String> {
+        let updated_at = self
+            .clock
+            .now_iso(ClockSite::ExperimentStatusUpdatedAt)
+            .map_err(|e| e.0)?;
+        let mut m = Map::new();
+        m.insert("status".into(), Value::String(status.to_string()));
+        m.insert("updated_at".into(), Value::String(updated_at));
+        if status == "running" {
+            let started = self
+                .clock
+                .now_iso(ClockSite::ExperimentStatusStartedAt)
+                .map_err(|e| e.0)?;
+            m.insert("started_at".into(), Value::String(started));
+            m.insert("stopped_at".into(), Value::Null);
+        }
+        if matches!(status, "stopped" | "completed" | "error") {
+            let stopped = self
+                .clock
+                .now_iso(ClockSite::ExperimentStatusStoppedAt)
+                .map_err(|e| e.0)?;
+            m.insert("stopped_at".into(), Value::String(stopped));
+        }
+        Ok(Value::Object(m))
+    }
+
+    fn build_snapshot_row(
+        &self,
+        timestamp_for_virtual: Option<&str>,
+    ) -> Result<Value, String> {
+        let (snapshot_time, meta_timestamp) = match timestamp_for_virtual {
+            Some(iso) => (iso.to_string(), iso.to_string()),
+            None => {
+                let st = self
+                    .clock
+                    .now_iso(ClockSite::SnapshotTimeDirect)
+                    .map_err(|e| e.0)?;
+                let mt = self
+                    .clock
+                    .now_iso(ClockSite::SnapshotMetaTimestamp)
+                    .map_err(|e| e.0)?;
+                (st, mt)
+            }
+        };
+        let total_value = self.state.total_value();
+        let cash = self.state.cash;
+        let positions_count = self.state.holdings.len();
+        let js_str = |x: f64| -> String {
+            if x == 0.0 || x.is_nan() {
+                "0".to_string()
+            } else {
+                jsnum::number_to_string(x)
+            }
+        };
+        let meta = js_json::JsonValue::object(vec![
+            ("loop_count".into(), js_json::JsonValue::Number(self.loop_count as f64)),
+            ("availableBalance".into(), js_json::JsonValue::String("0".into())),
+            ("totalInvested".into(), js_json::JsonValue::String("0".into())),
+            ("totalPnL".into(), js_json::JsonValue::String("0".into())),
+            ("timestamp".into(), js_json::JsonValue::String(meta_timestamp)),
+        ]);
+        let mut row = Map::new();
+        row.insert("experiment_id".into(), Value::String(self.config.experiment_id.clone()));
+        row.insert("snapshot_time".into(), Value::String(snapshot_time));
+        row.insert("total_value".into(), Value::String(js_str(total_value)));
+        row.insert("total_value_change".into(), Value::String("0".into()));
+        row.insert("total_value_change_percent".into(), Value::String("0".into()));
+        row.insert("cash_balance".into(), Value::String(js_str(cash)));
+        row.insert("cash_native_balance".into(), Value::String(js_str(cash)));
+        row.insert(
+            "total_portfolio_value_native".into(),
+            Value::String(js_str(total_value)),
+        );
+        row.insert("token_positions".into(), Value::String("[]".into()));
+        row.insert(
+            "positions_count".into(),
+            Value::Number(serde_json::Number::from(positions_count as u64)),
+        );
+        row.insert("metadata".into(), Value::String(meta.stringify()));
+        Ok(Value::Object(row))
+    }
+
+    /// `_createPortfolioSnapshot(virtualTs)` semantics. With buffer enabled
+    /// uses the virtual/stop timestamp; with buffer disabled JS delegates to
+    /// super (two independent wall-clock reads).
+    fn create_portfolio_snapshot(&mut self, mode: SnapshotMode) {
+        if !self.config.write_buffer_enabled {
+            // super._createPortfolioSnapshot(): direct wall sites; StopSnapshotTime
+            // is still evaluated first by the override in JS.
+            if matches!(mode, SnapshotMode::Stop) {
+                let _ = self.clock.now_iso(ClockSite::StopSnapshotTime);
+            }
+            if let Ok(row) = self.build_snapshot_row(None) {
+                self.sink.record_portfolio_snapshot(row, false);
+            }
+            return;
+        }
+        let ts_iso = match mode {
+            SnapshotMode::Virtual(ts) => match crate::time_iso::to_iso_string(ts) {
+                Ok(s) => Some(s),
+                Err(_) => None,
+            },
+            SnapshotMode::Stop => self
+                .clock
+                .now_iso(ClockSite::StopSnapshotTime)
+                .ok(),
+        };
+        let Some(ts_iso) = ts_iso else {
+            return;
+        };
+        if let Ok(row) = self.build_snapshot_row(Some(&ts_iso)) {
+            self.sink.record_portfolio_snapshot(row, true);
+        }
+    }
+
+    fn register_token(&mut self, tick: &ReplayTick) {
+        let token_address = tick.token_address.clone();
+        self.state.seen_tokens.insert(token_address.clone());
+        let meta = self.token_meta.get(&token_address).cloned();
+        let meta_ref = meta.as_ref();
+        let created_at_sec = meta_ref
+            .and_then(|m| m.get("createdAtSec"))
+            .map(|v| v.js_to_number())
+            .filter(|n| *n != 0.0 && !n.is_nan())
+            .unwrap_or_else(|| (tick.timestamp / 1000.0).floor());
+        let meta_str = |key: &str| -> Option<String> {
+            meta_ref
+                .and_then(|m| m.get(key))
+                .filter(|v| v.truthy())
+                .map(|v| v.js_to_string())
+        };
+        let total_supply = meta_ref
+            .and_then(|m| m.get("totalSupply"))
+            .map(|v| v.js_to_number())
+            .filter(|n| *n != 0.0 && !n.is_nan())
+            .unwrap_or(0.0);
+        let grad = meta_ref
+            .and_then(|m| m.get("graduationThresholdBnb"))
+            .and_then(|v| v.as_f64());
+        let launch = meta_ref
+            .and_then(|m| m.get("launchPriceBnb"))
+            .and_then(|v| v.as_f64());
+        let info = FaRegisterInfo {
+            created_at_ms: created_at_sec * 1000.0,
+            total_supply,
+            symbol: meta_str("symbol").unwrap_or_default(),
+            name: None,
+            creator_address: meta_str("creator"),
+            create_tx_hash: meta_str("createTxHash"),
+            platform: if tick.platform.is_empty() {
+                None
+            } else {
+                Some(tick.platform.clone())
+            },
+            graduation_threshold_bnb: grad,
+            launch_price_bnb: launch,
+        };
+        self.fa.register_token(&token_address, &info, tick.timestamp);
+        let platform = meta_str("platform")
+            .or_else(|| {
+                if tick.platform.is_empty() {
+                    None
+                } else {
+                    Some(tick.platform.clone())
+                }
+            })
+            .or_else(|| self.config.platforms.first().cloned())
+            .unwrap_or_else(|| "fourmeme".to_string());
+        let pool_data = json!({
+            "token": token_address,
+            "chain": "bsc",
+            "platform": platform,
+            "data_source": "wss",
+            "name": meta_str("name").or_else(|| meta_str("symbol")).unwrap_or_default(),
+            "symbol": meta_str("symbol").unwrap_or_default(),
+            "created_at": created_at_sec,
+            "current_price_usd": Value::Null,
+            "creator_address": meta_str("creator"),
+        });
+        self.state.add_pool_token(&pool_data);
+        // experiment_tokens INSERT (buffer or direct), exact row shape.
+        let mut row = Map::new();
+        row.insert("experiment_id".into(), Value::String(self.config.experiment_id.clone()));
+        row.insert("token_address".into(), Value::String(token_address.clone()));
+        row.insert("token_symbol".into(), Value::String(meta_str("symbol").unwrap_or_default()));
+        row.insert("blockchain".into(), Value::String("bsc".into()));
+        row.insert("platform".into(), Value::String(platform.clone()));
+        row.insert("data_source".into(), Value::String("wss".into()));
+        let discovered_at = match crate::time_iso::to_iso_string(created_at_sec * 1000.0) {
+            Ok(s) => s,
+            Err(e) => {
+                self.log(
+                    LogLevel::Error,
+                    "BacktestEngine",
+                    &format!("回放代币落库失败 | {} {}", token_address, e),
+                );
+                return;
+            }
+        };
+        row.insert("discovered_at".into(), Value::String(discovered_at));
+        row.insert("status".into(), Value::String("monitoring".into()));
+        let mut raw = Map::new();
+        raw.insert("source".into(), Value::String("wss_tick_replay".into()));
+        raw.insert(
+            "totalSupply".into(),
+            if total_supply == 0.0 {
+                Value::Number(0.into())
+            } else {
+                serde_json::Number::from_f64(total_supply)
+                    .map(Value::Number)
+                    .unwrap_or(Value::Null)
+            },
+        );
+        match meta_ref.and_then(|m| m.get("creator")) {
+            Some(v) if v.truthy() => {
+                raw.insert("creator".into(), Value::String(v.js_to_string()));
+            }
+            Some(JsonValue::Null) => {
+                raw.insert("creator".into(), Value::Null);
+            }
+            _ => {}
+        }
+        row.insert("raw_api_data".into(), Value::Object(raw));
+        if let Some(c) = meta_str("creator") {
+            row.insert("creator_address".into(), Value::String(c));
+        }
+        if let Err(e) = self.sink.insert_token_row(Value::Object(row)) {
+            self.log(
+                LogLevel::Error,
+                "BacktestEngine",
+                &format!("回放代币落库失败 | {} {}", token_address, e),
+            );
+        }
+    }
+
+    fn reanchor_after_prune(&mut self, tick: &ReplayTick) {
+        let addr = &tick.token_address;
+        let meta = self.token_meta.get(addr);
+        let created_at_sec = meta
+            .and_then(|m| m.get("createdAtSec"))
+            .map(|v| v.js_to_number())
+            .filter(|n| *n != 0.0 && !n.is_nan())
+            .unwrap_or_else(|| (tick.timestamp / 1000.0).floor());
+        let info = FaRegisterInfo {
+            created_at_ms: created_at_sec * 1000.0,
+            total_supply: meta
+                .and_then(|m| m.get("totalSupply"))
+                .map(|v| v.js_to_number())
+                .filter(|n| *n != 0.0 && !n.is_nan())
+                .unwrap_or(0.0),
+            symbol: meta
+                .and_then(|m| m.get("symbol"))
+                .filter(|v| v.truthy())
+                .map(|v| v.js_to_string())
+                .unwrap_or_default(),
+            name: None,
+            creator_address: meta
+                .and_then(|m| m.get("creator"))
+                .filter(|v| v.truthy())
+                .map(|v| v.js_to_string()),
+            create_tx_hash: meta
+                .and_then(|m| m.get("createTxHash"))
+                .filter(|v| v.truthy())
+                .map(|v| v.js_to_string()),
+            platform: if tick.platform.is_empty() {
+                None
+            } else {
+                Some(tick.platform.clone())
+            },
+            graduation_threshold_bnb: meta
+                .and_then(|m| m.get("graduationThresholdBnb"))
+                .and_then(|v| v.as_f64()),
+            launch_price_bnb: meta
+                .and_then(|m| m.get("launchPriceBnb"))
+                .and_then(|v| v.as_f64()),
+        };
+        self.fa.register_token(addr, &info, tick.timestamp);
+    }
+
+    fn emit_graduation_sell(&mut self, token: &PoolToken, evt: &GradEvent) -> TradeOutcome {
+        let addr = token.token.clone();
+        if self.state.graduation_sold_tokens.contains(&addr) {
+            return TradeOutcome::ok();
+        }
+        let factors = match self.fa.build_factor_map(&addr, evt.ts_ms) {
+            Some(f) => f,
+            None => return TradeOutcome::fail("无因子（价格史空）"),
+        };
+        let strategy = json!({
+            "id": "graduationSell",
+            "name": "毕业事件全清",
+            "action": "sell",
+            "sellPercentage": 1,
+            "cards": "all",
+            "bypassDebounce": true,
+            "priority": 0,
+            "lockTokenAfterSell": false,
+            "maxExecutions": null,
+            "cumulativeLossLockPct": null,
+        });
+        let sym = token.symbol.clone().unwrap_or_default();
+        let short = if sym.is_empty() {
+            addr.chars().take(10).collect::<String>()
+        } else {
+            sym
+        };
+        let progress = factors
+            .get("graduationProgress")
+            .map(|v| match v {
+                FactorValue::Number(n) => jsnum::to_fixed(*n, Some(&jsnum::JsValue::Number(3.0)))
+                    .unwrap_or_else(|_| "NaN".into()),
+                _ => "undefined".into(),
+            })
+            .unwrap_or_else(|| "undefined".into());
+        let funds_display = evt.funds_bnb.js_to_string();
+        self.log(
+            LogLevel::Info,
+            "Graduation",
+            &format!(
+                "{} 毕业事件驱动全清(回放) | funds={} BNB 余仓按断流前最后可靠价落袋 graduationProgress={}",
+                short, funds_display, progress
+            ),
+        );
+        let result = self.hooks.emit_sell_signal(
+            token,
+            &strategy,
+            &factors,
+            evt.ts_ms,
+            None,
+            &mut self.state,
+        );
+        if result.success {
+            self.state.graduation_sold_tokens.insert(addr);
+        }
+        result
+    }
+
+    fn consume_graduation_events(&mut self, up_to_ts: f64) {
+        while self.state.grad_evt_idx < self.graduation_events.len() {
+            let evt = self.graduation_events[self.state.grad_evt_idx].clone();
+            if evt.ts_ms > up_to_ts {
+                break;
+            }
+            let funds = match &evt.funds_bnb {
+                crate::js_json::JsonValue::Number(n) => Some(*n),
+                _ => None,
+            };
+            let quote = match &evt.quote_token {
+                crate::js_json::JsonValue::String(s) => Some(s.as_str()),
+                _ => None,
+            };
+            self.fa.note_graduation(&evt.token, funds, quote);
+            self.state.graduated_tokens.insert(evt.token.clone());
+            let token_opt = self
+                .state
+                .get_pool_token(&evt.token, Some("bsc"))
+                .cloned();
+            if let Some(token) = token_opt {
+                if token.status == "bought"
+                    && !self.state.graduation_sold_tokens.contains(&evt.token)
+                {
+                    let result = self.emit_graduation_sell(&token, &evt);
+                    if !result.success {
+                        break; // failure: don't advance pointer; retry next tick
+                    }
+                }
+            }
+            self.state.grad_evt_idx += 1;
+        }
+    }
+
+    fn force_sell_all_remaining(&mut self, last_ts: f64) {
+        let holdings = self.state.get_all_holdings();
+        if holdings.is_empty() {
+            return;
+        }
+        self.log(
+            LogLevel::Info,
+            "BacktestEngine",
+            &format!("回放结束，强平 {} 个持仓", holdings.len()),
+        );
+        for holding in holdings {
+            let token_address = holding.token_address.clone();
+            let token = self
+                .state
+                .get_pool_token(&token_address, Some("bsc"))
+                .cloned();
+            let factors = self.fa.build_factor_map(&token_address, last_ts);
+            let price = factors
+                .as_ref()
+                .and_then(|f| f.get("currentPrice"))
+                .and_then(|v| match v {
+                    FactorValue::Number(n) => Some(*n),
+                    _ => None,
+                })
+                .unwrap_or(0.0);
+            if !(price > 0.0) {
+                let sym = token
+                    .as_ref()
+                    .and_then(|t| t.symbol.clone())
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| token_address.clone());
+                self.log(
+                    LogLevel::Warn,
+                    "BacktestEngine",
+                    &format!("强平跳过（无价格）| {}", sym),
+                );
+                continue;
+            }
+            let buy_price = holding
+                .average_purchase_price()
+                .or_else(|| token.as_ref().and_then(|t| t.buy_price));
+            let profit_percent = match buy_price {
+                Some(bp) if bp != 0.0 => Some((price - bp) / bp * 100.0),
+                _ => None,
+            };
+            let symbol = token
+                .as_ref()
+                .and_then(|t| t.symbol.clone())
+                .filter(|s| !s.is_empty())
+                .or_else(|| {
+                    if holding.token_symbol.is_empty() {
+                        None
+                    } else {
+                        Some(holding.token_symbol.clone())
+                    }
+                })
+                .unwrap_or_default();
+            let hold_duration = token
+                .as_ref()
+                .and_then(|t| t.buy_time)
+                .filter(|bt| *bt != 0.0)
+                .map(|bt| (last_ts - bt) / 1000.0);
+            let req = ForceSellRequest {
+                token_address,
+                symbol,
+                price,
+                buy_price,
+                profit_percent,
+                hold_duration,
+                sell_percentage: 1.0,
+                last_ts,
+                factors: factors.clone(),
+            };
+            let outcome = self.hooks.force_sell_one(&req, &mut self.state);
+            if !outcome.signal_saved {
+                continue;
+            }
+            self.state.metrics.total_signals += 1;
+            if outcome.executed {
+                self.state.metrics.executed_signals += 1;
+            }
+        }
+    }
+
+    fn log(&self, level: LogLevel, tag: &str, msg: &str) {
+        self.logger.log(
+            level,
+            Some(self.config.experiment_id.as_str()),
+            tag,
+            msg,
+        );
+    }
+
+    /// JS `start()`: write `experiments` running status then run the main loop.
+    pub fn start(&mut self) -> ReplayRunOutcome {
+        self.status = "running".to_string();
+        self.update_experiment_status("running");
+        self.run()
+    }
+
+    /// Run the replay main loop (JS `_runMainLoop` semantics: catches internal
+    /// errors, writes failed status, never panics; returns outcome).
+    pub fn run(&mut self) -> ReplayRunOutcome {
+        self.status = "running".to_string();
+        let mut completed_successfully = false;
+        let inner = self.run_inner(&mut completed_successfully);
+        if let Err(msg) = &inner {
+            self.log(
+                LogLevel::Error,
+                "BacktestEngine",
+                &format!("❌ 回放执行失败: {}", msg),
+            );
+            self.log(LogLevel::Error, "BacktestEngine", "Stack trace");
+        }
+        // finally block
+        self.fa.set_market_feed_enabled(false);
+        self.sink.destroy_tpa();
+        let final_status = if completed_successfully && inner.is_ok() {
+            "completed"
+        } else {
+            "failed"
+        };
+        self.update_experiment_status(final_status);
+        self.final_status_set = true;
+        self.status = final_status.to_string();
+        self.log(
+            LogLevel::Info,
+            "BacktestEngine",
+            &format!("📊 实验终态: {}", final_status),
+        );
+        if final_status == "completed" && self.final_status_set {
+            match self.sink.calculate_stats(&self.config.experiment_id) {
+                Ok(summary) => {
+                    let stats_val = json!({
+                        "tokenCount": summary.token_count,
+                        "winRate": summary.win_rate,
+                        "bnbChange": summary.bnb_change,
+                        "totalReturn": summary.total_return,
+                    });
+                    match self.sink.write_stats(&self.config.experiment_id, stats_val) {
+                        Ok(()) => {
+                            let sign = |x: f64| if x >= 0.0 { "+" } else { "" };
+                            self.log(
+                                LogLevel::Info,
+                                "BacktestEngine",
+                                &format!(
+                                    "📊 收益统计已写入: {} 票 | 胜率 {:.1}% | 净额 {}{:.4} BNB | 收益率 {}{:.2}%",
+                                    summary.token_count,
+                                    summary.win_rate,
+                                    sign(summary.bnb_change),
+                                    summary.bnb_change,
+                                    sign(summary.total_return),
+                                    summary.total_return
+                                ),
+                            );
+                        }
+                        Err(e) => {
+                            self.log(
+                                LogLevel::Error,
+                                "BacktestEngine",
+                                &format!("回测结束 stats 计算失败（终态不受影响）: {}", e),
+                            );
+                        }
+                    }
+                }
+                Err(e) => {
+                    self.log(
+                        LogLevel::Error,
+                        "BacktestEngine",
+                        &format!("回测结束 stats 计算失败（终态不受影响）: {}", e),
+                    );
+                }
+            }
+        }
+        let ry = self.replay_yield.stats();
+        let counters = ReplayCounters {
+            dust_ticks_skipped: self.state.dust_ticks_skipped,
+            fa_pruned: self.state.fa_pruned,
+            pre_filter_skipped: self.fa.pre_filter_skipped(),
+            block_clock: None,
+        };
+        let outcome = ReplayRunOutcome {
+            completed: final_status == "completed",
+            error: inner.err(),
+            metrics: self.state.metrics.clone(),
+            counters,
+            replay_yield: (ry.yields, ry.max_gap_ms),
+        };
+        self.last_metrics = Some(outcome.clone());
+        outcome
+    }
+
+    fn run_inner(&mut self, completed_successfully: &mut bool) -> Result<(), String> {
+        self.log(
+            LogLevel::Info,
+            "BacktestEngine",
+            &format!(
+                "📊 开始回放：{} 笔 tick，{} 个策略",
+                self.total_ticks_for_stats,
+                self.config.strategy_count
+            ),
+        );
+        let start_obs = self.observation_now(0.0);
+        let ticks_snapshot = std::mem::take(&mut self.ticks);
+        let mut processed: usize = 0;
+        let result = (|| -> Result<(), String> {
+            for i in 0..ticks_snapshot.len() {
+                let tick = ticks_snapshot[i].clone();
+                let tick_ts = tick.timestamp;
+                let tick_now = tick.vt.unwrap_or(tick_ts);
+
+                // ① replay yield (top of tick, before any continue)
+                let obs = self.observation_now(tick_now);
+                if let Some(p) = self.replay_yield.tick(obs) {
+                    self.replay_yield.complete(p, obs);
+                }
+
+                // ② stall sell-leg 1s catch-up (before advance)
+                if self.config.stalled_sell_leg_scan_enabled {
+                    let mut scan_ts = self.last_stalled_scan_ts;
+                    match scan_ts {
+                        None => {
+                            scan_ts = Some(tick_ts);
+                            self.hooks
+                                .scan_stalled_sell_legs(tick_ts, &mut self.state);
+                        }
+                        Some(mut ts) => {
+                            while ts + 1000.0 <= tick_ts {
+                                ts += 1000.0;
+                                self.hooks.scan_stalled_sell_legs(ts, &mut self.state);
+                            }
+                            scan_ts = Some(ts);
+                        }
+                    }
+                    self.last_stalled_scan_ts = scan_ts;
+                }
+
+                // ③ virtual clock advance (buy uses tickNow; sell confirm uses tickTs)
+                let buy_fires = self.buy_debouncer.advance(tick_now);
+                let sell_fires = self.sell_confirm_debouncer.advance(tick_ts);
+                self.dispatch_buy_fires(buy_fires);
+                self.dispatch_sell_fires(sell_fires);
+                self.hooks.drain_inflight(&mut self.state);
+
+                // ④ 30s snapshot bucket + FA prune
+                if self.last_snapshot_ts.is_none()
+                    || tick_ts - self.last_snapshot_ts.unwrap_or(0.0) >= 30_000.0
+                {
+                    self.last_snapshot_ts = Some(tick_ts);
+                    self.loop_count += 1;
+                    self.create_portfolio_snapshot(SnapshotMode::Virtual(tick_ts));
+                    if self.config.fa_prune_max_age_ms > 0.0
+                        && (self.last_fa_prune_ts.is_none()
+                            || tick_ts - self.last_fa_prune_ts.unwrap_or(0.0)
+                                >= self.config.fa_prune_interval_ms)
+                    {
+                        self.last_fa_prune_ts = Some(tick_ts);
+                        let protected = self.build_fa_prune_protected_set();
+                        match self.fa.prune_stale_tokens(
+                            self.config.fa_prune_max_age_ms,
+                            &protected,
+                            tick_ts,
+                        ) {
+                            Ok(pruned) => {
+                                if pruned > 0 {
+                                    self.state.fa_pruned += pruned as u64;
+                                }
+                            }
+                            Err(e) => {
+                                self.log(LogLevel::Error, "Prune", &format!("FA 清理失败: {}", e));
+                            }
+                        }
+                    }
+                }
+
+                // ⑤ first-seen registration / prune post-restream re-anchor
+                if !self.state.seen_tokens.contains(&tick.token_address) {
+                    self.register_token(&tick);
+                } else if self.config.fa_prune_max_age_ms > 0.0
+                    && self.fa.get_state(&tick.token_address).is_none()
+                {
+                    self.reanchor_after_prune(&tick);
+                }
+
+                // ⑥ burst cooldown scan (1s virtual throttle, before processTick)
+                if self.config.burst_cooldown_enabled
+                    && (self.last_burst_cd_scan_ts.is_none()
+                        || tick_ts - self.last_burst_cd_scan_ts.unwrap_or(0.0) >= 1000.0)
+                {
+                    self.last_burst_cd_scan_ts = Some(tick_ts);
+                    self.hooks.scan_burst_cooldown(tick_ts, &mut self.state);
+                }
+
+                // ⑦ premise deadline scan (1s virtual throttle)
+                if self.config.premise_enabled
+                    && (self.last_premise_scan_ts.is_none()
+                        || tick_ts - self.last_premise_scan_ts.unwrap_or(0.0) >= 1000.0)
+                {
+                    self.last_premise_scan_ts = Some(tick_ts);
+                    self.hooks.scan_premise_exit(tick_ts, &mut self.state);
+                }
+
+                // ⑧ FA factor increment (dust gate only wraps this line)
+                if self.config.dust_tick_gate && tick.bnb_amount < self.config.min_tick_bnb {
+                    self.state.dust_ticks_skipped += 1;
+                } else {
+                    self.fa.process_tick(&tick)?;
+                }
+
+                // ⑨ token pool lookup + build condition
+                let token_opt = self
+                    .state
+                    .get_pool_token(&tick.token_address, Some("bsc"))
+                    .cloned();
+                let token = match token_opt {
+                    Some(t) => t,
+                    None => continue,
+                };
+                let held_tick = token.status == "bought";
+                let mut factors_opt: Option<FactorMap>;
+                if held_tick || !self.config.tick_build_skip {
+                    factors_opt = self.fa.build_factor_map(&tick.token_address, tick.timestamp);
+                    if factors_opt.is_none() {
+                        continue;
+                    }
+                } else if self
+                    .fa
+                    .should_skip_tick_build(&tick.token_address, tick.timestamp)
+                {
+                    continue;
+                } else {
+                    factors_opt = None;
+                }
+
+                // ⑩ branch routing
+                if held_tick && !self.state.buying_tokens.contains(&tick.token_address) {
+                    let mut factors = factors_opt.take();
+                    let mut premise_skip_sell = false;
+                    if self.config.premise_enabled {
+                        if let Some(f) = factors.as_ref() {
+                            let verdict = self.hooks.premise_observe(
+                                &tick.token_address,
+                                f,
+                                tick_ts,
+                                &mut self.state,
+                            );
+                            match verdict {
+                                PremiseVerdict::Holds => {
+                                    let cg = self.hooks.premise_confirm_gate(
+                                        &token,
+                                        f,
+                                        tick_ts,
+                                        &mut self.state,
+                                    );
+                                    match cg {
+                                        PremiseConfirmGate::Due => {
+                                            if let Some(nf) =
+                                                self.fa.build_factor_map(&tick.token_address, tick_ts)
+                                            {
+                                                factors = Some(nf);
+                                            }
+                                        }
+                                        PremiseConfirmGate::Pass => {
+                                            premise_skip_sell = true;
+                                        }
+                                    }
+                                }
+                                PremiseVerdict::Confirmed => {
+                                    if let Some(nf) =
+                                        self.fa.build_factor_map(&tick.token_address, tick_ts)
+                                    {
+                                        factors = Some(nf);
+                                    }
+                                }
+                                PremiseVerdict::None => {}
+                            }
+                        }
+                    }
+                    if !premise_skip_sell {
+                        if let Some(factors) = factors.as_ref() {
+                            let chain = [
+                                (HardExitKind::FirstBlock, tick_ts),
+                                (HardExitKind::NoBuy, tick_ts),
+                                (HardExitKind::SlamNoCover, tick_ts),
+                                (HardExitKind::PostFillWash, tick_ts),
+                                (HardExitKind::PostFillRtWave, tick_now),
+                                (HardExitKind::StopLoss, tick_ts),
+                            ];
+                            let mut handled = false;
+                            for (kind, now_ts) in chain {
+                                if self.hooks.hard_exit_hit(
+                                    kind,
+                                    &tick.token_address,
+                                    factors,
+                                    tick_ts,
+                                    tick_now,
+                                    &mut self.state,
+                                ) {
+                                    let _ = self.hooks.emit_hard_exit_sell(
+                                        kind,
+                                        &token,
+                                        factors,
+                                        now_ts,
+                                        Some(&tick),
+                                        &mut self.state,
+                                    );
+                                    handled = true;
+                                    break;
+                                }
+                            }
+                            if !handled {
+                                let _ = self.hooks.evaluate_sell_path(
+                                    &token,
+                                    factors,
+                                    &tick,
+                                    &mut self.state,
+                                );
+                            }
+                        }
+                    }
+                } else if !self.state.buying_tokens.contains(&tick.token_address)
+                    && token.status != "bought"
+                {
+                    // FP retry pending tickCheck (takes over this tick, no debounce touch).
+                    // JS only builds factors when pendingOf && tickCheck hit.
+                    if self.hooks.fp_retry_due(&tick.token_address, tick_now, &mut self.state) {
+                        let extra = if factors_opt.is_none() {
+                            self.fa.build_factor_map(&tick.token_address, tick_now)
+                        } else {
+                            None
+                        };
+                        let factors_for_retry = factors_opt.as_ref().or(extra.as_ref());
+                        let retried = self.hooks.try_fp_retry(
+                            &tick.token_address,
+                            &token,
+                            factors_for_retry,
+                            &tick,
+                            tick_now,
+                            &mut self.state,
+                        );
+                        if retried {
+                            continue;
+                        }
+                    }
+                    // pending check for debounceSuppressed metric
+                    let pending = self
+                        .buy_debouncer
+                        .pending_snapshot()
+                        .iter()
+                        .any(|(t, _)| *t == tick.token_address);
+                    if pending {
+                        self.state.metrics.debounce_suppressed += 1;
+                    }
+                    let tick_val = Self::tick_serde_value(&tick);
+                    let fires = self
+                        .buy_debouncer
+                        .touch_virtual(
+                            &tick.token_address,
+                            Some(&tick_val),
+                            Some(&JsNum::number(tick_now)),
+                        )
+                        .map_err(|e| e.to_string())?;
+                    self.dispatch_buy_fires(fires);
+                    self.hooks.drain_inflight(&mut self.state);
+                }
+
+                // ⑪ stop-loss holdings scan (virtual clock throttle)
+                if self.config.stop_loss_enabled
+                    && self.config.stop_loss_scan_ms.is_some()
+                    && (self.last_stop_loss_scan_ts.is_none()
+                        || tick_ts - self.last_stop_loss_scan_ts.unwrap_or(0.0)
+                            >= self.config.stop_loss_scan_ms.unwrap_or(0.0))
+                {
+                    self.last_stop_loss_scan_ts = Some(tick_ts);
+                    self.hooks.scan_holdings_stop_loss(tick_ts, &mut self.state);
+                }
+
+                // ⑫ graduation event consumption (tail of tick)
+                self.consume_graduation_events(tick_ts);
+
+                // ⑬ processed++ / periodic progress + fire-and-forget flush
+                processed += 1;
+                if processed % 5000 == 0 {
+                    let pct = processed as f64 / self.total_ticks_for_stats.max(1) as f64 * 100.0;
+                    self.log(
+                        LogLevel::Info,
+                        "BacktestEngine",
+                        &format!(
+                            "回放进度: {}/{}（{:.1}%） 信号={} 交易={}",
+                            processed,
+                            self.total_ticks_for_stats,
+                            pct,
+                            self.state.metrics.total_signals,
+                            self.state.metrics.total_trades
+                        ),
+                    );
+                    if self.config.write_buffer_enabled && self.sink.pending_flush_count() > 0 {
+                        self.sink.periodic_flush(&self.config.experiment_id);
+                    }
+                }
+            }
+
+            // ── post-loop finalization (inside try) ──
+            let last_tick_ts = ticks_snapshot
+                .last()
+                .map(|t| t.timestamp)
+                .filter(|ts| *ts != 0.0 && !ts.is_nan())
+                .unwrap_or_else(|| {
+                    self.clock
+                        .now_ms(ClockSite::ForceSellLastTsFallback)
+                        .map(|v| v as f64)
+                        .unwrap_or(0.0)
+                });
+
+            // stall catch-up horizon
+            if self.config.stalled_sell_leg_scan_enabled {
+                if let Some(mut scan_ts) = self.last_stalled_scan_ts {
+                    let horizon = (45.0 + 90.0 + 180.0) * 1000.0 + 5000.0;
+                    let end_ts = last_tick_ts + horizon;
+                    while scan_ts + 1000.0 <= end_ts {
+                        scan_ts += 1000.0;
+                        self.hooks.scan_stalled_sell_legs(scan_ts, &mut self.state);
+                    }
+                    self.last_stalled_scan_ts = Some(scan_ts);
+                }
+            }
+            // buy debounce burst tail (+10min)
+            let buy_fires = self
+                .buy_debouncer
+                .advance(last_tick_ts + 10.0 * 60.0 * 1000.0);
+            self.dispatch_buy_fires(buy_fires);
+            // sell confirm window max freeze + 1
+            let sell_fires = self
+                .sell_confirm_debouncer
+                .advance(last_tick_ts + self.config.max_sell_debounce_ms + 1.0);
+            self.dispatch_sell_fires(sell_fires);
+            self.hooks.drain_inflight(&mut self.state);
+
+            // graduation tail drain before force sell
+            self.consume_graduation_events(f64::INFINITY);
+            // force sell all remaining
+            self.force_sell_all_remaining(last_tick_ts);
+
+            if self.config.write_buffer_enabled && self.sink.pending_flush_count() > 0 {
+                self.sink.flush(&self.config.experiment_id)?;
+            }
+
+            let duration = (self.observation_now(last_tick_ts) - start_obs).max(0.0);
+            let ry = self.replay_yield.stats();
+            let final_balance = self.state.total_value();
+            let initial = self.config.initial_balance;
+            let profit = final_balance - initial;
+            let profit_pct_num = if initial != 0.0 {
+                profit / initial * 100.0
+            } else {
+                f64::NAN
+            };
+            let profit_pct = format!("{:.2}", profit_pct_num);
+            let pct_sign = if profit_pct_num > 0.0 { "+" } else { "" };
+            let _ = duration;
+            self.log(
+                LogLevel::Info,
+                "BacktestEngine",
+                &format!(
+                    "✅ 回放完成，耗时 {:.0}ms | 初始 {} → 最终 {:.4} BNB | 收益 {:.4} ({}{}%) | 信号 {}/{} | 交易 {}（成功 {} 失败 {}）| debounceFired={} | narrativeBlocked=0 | memCacheHit=0 | earlyReplayHit=0 | preFilterSkipped={} | faPruned={} | 事件循环让出={}次(最长占用{:.0}ms)",
+                    duration,
+                    initial,
+                    final_balance,
+                    profit,
+                    pct_sign,
+                    profit_pct,
+                    self.state.metrics.total_signals,
+                    self.state.metrics.executed_signals,
+                    self.state.metrics.total_trades,
+                    self.state.metrics.successful_trades,
+                    self.state.metrics.failed_trades,
+                    self.state.metrics.debounce_fired,
+                    self.fa.pre_filter_skipped(),
+                    self.state.fa_pruned,
+                    ry.yields,
+                    ry.max_gap_ms
+                ),
+            );
+            *completed_successfully = true;
+            Ok(())
+        })();
+        self.ticks = ticks_snapshot;
+        result
+    }
+
+    /// `stop()` semantics (Q-STOP-SNAPSHOT / Q-STATUS):
+    /// - final_status_set already true → only local flags + info log, no DB/snapshot/flush;
+    /// - otherwise flush pending (fail-loud) → clear throttle → super.stop:
+    ///   set stopped, log 引擎停止, snapshot with StopSnapshotTime (buffered
+    ///   snapshot is NOT flushed after enqueue), update status `stopped`.
+    pub fn stop(&mut self) -> Result<(), String> {
+        if self.final_status_set {
+            self.is_stopped = true;
+            self.status = "stopped".to_string();
+            self.log(
+                LogLevel::Info,
+                "BacktestEngine",
+                "回放已终态，停机信号仅置本地标志",
+            );
+            return Ok(());
+        }
+        if self.config.write_buffer_enabled && self.sink.pending_flush_count() > 0 {
+            self.sink.flush(&self.config.experiment_id)?;
+        }
+        self.buy_signal_throttle.clear();
+        if self.is_stopped {
+            return Ok(());
+        }
+        self.is_stopped = true;
+        self.status = "stopped".to_string();
+        self.log(LogLevel::Info, "BacktestEngine", "引擎停止");
+        self.create_portfolio_snapshot(SnapshotMode::Stop);
+        self.update_experiment_status("stopped");
+        Ok(())
+    }
+
+    /// `getStats()` JS shape.
+    pub fn get_stats(&self) -> Value {
+        let window = if self.config.source_experiment_id.is_some() {
+            Value::Null
+        } else {
+            let start = self
+                .config
+                .window_start_ms
+                .and_then(|ms| crate::time_iso::to_iso_string(ms).ok())
+                .map(Value::String)
+                .unwrap_or(Value::Null);
+            let end = self
+                .config
+                .window_end_ms
+                .and_then(|ms| crate::time_iso::to_iso_string(ms).ok())
+                .map(Value::String)
+                .unwrap_or(Value::Null);
+            let mut w = Map::new();
+            w.insert("startTime".into(), start);
+            w.insert("endTime".into(), end);
+            Value::Object(w)
+        };
+        let mut engine = Map::new();
+        engine.insert(
+            "id".into(),
+            Value::String(
+                self.config
+                    .engine_id
+                    .clone()
+                    .unwrap_or_else(|| self.config.experiment_id.clone()),
+            ),
+        );
+        engine.insert("mode".into(), Value::String("backtest".into()));
+        engine.insert("status".into(), Value::String(self.status.clone()));
+        engine.insert("loopCount".into(), json!(self.loop_count));
+        let mut replay = Map::new();
+        replay.insert(
+            "sourceExperimentId".into(),
+            self.config
+                .source_experiment_id
+                .clone()
+                .map(Value::String)
+                .unwrap_or(Value::Null),
+        );
+        replay.insert("window".into(), window);
+        replay.insert("totalTicks".into(), json!(self.total_ticks_for_stats));
+        replay.insert("tokenCount".into(), json!(self.state.seen_tokens.len()));
+        replay.insert(
+            "debouncePending".into(),
+            json!(self.buy_debouncer.size()),
+        );
+        replay.insert(
+            "sellDebouncePending".into(),
+            json!(self.sell_confirm_debouncer.size()),
+        );
+        let mut out = Map::new();
+        out.insert("engine".into(), Value::Object(engine));
+        out.insert("metrics".into(), self.state.metrics.to_value());
+        out.insert("replay".into(), Value::Object(replay));
+        out.insert(
+            "tokenPool".into(),
+            self.state.token_pool.get_stats().to_json(),
+        );
+        out.insert(
+            "balance".into(),
+            serde_json::Number::from_f64(self.state.current_balance())
+                .map(Value::Number)
+                .unwrap_or(Value::Null),
+        );
+        Value::Object(out)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum SnapshotMode {
+    Virtual(f64),
+    Stop,
+}

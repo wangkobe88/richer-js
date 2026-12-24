@@ -1,0 +1,62 @@
+{
+  "fixtureId": "bt-t2-source-meta-001",
+  "slice": "M2-T2",
+  "baselineCommit": "093732b3",
+  "locale": "C.UTF-8",
+  "tz": "UTC",
+  "versions": {
+    "PT": "PT333",
+    "SPT": "SPT8",
+    "FP": "FP183",
+    "CF": "CF1",
+    "AF": "AF3",
+    "BPF": "BPF3"
+  },
+  "coverage": {
+    "pointTypes": {},
+    "sellPointTypes": {},
+    "gateArms": {},
+    "factorKeys": {}
+  },
+  "input": {
+    "sourceExperimentId": "src-1",
+    "ignoreLaunchPriceBnb": false,
+    "rows": [
+      {
+        "token_address": "0xAAA",
+        "token_symbol": "SYM",
+        "created_at": "1970-01-01T00:00:00.000Z",
+        "raw_api_data": {
+          "name": "Aa",
+          "totalSupply": "500000",
+          "creator": "0xraw",
+          "gradAmtBnb": "20",
+          "txHash": "0xtx"
+        },
+        "creator_address": "0xc",
+        "platform": "fourmeme",
+        "launch_price_bnb": 1e-06
+      }
+    ],
+    "pages": [
+      {
+        "from": 0,
+        "dataLen": 1
+      }
+    ]
+  },
+  "expected": {
+    "0xAAA": {
+      "symbol": "SYM",
+      "name": "Aa",
+      "platform": "fourmeme",
+      "createdAtSec": 0,
+      "totalSupply": 500000,
+      "creator": "0xc",
+      "graduationThresholdBnb": 20,
+      "createTxHash": "0xtx",
+      "launchPriceBnb": 1e-06
+    }
+  },
+  "expectMode": "exact"
+}

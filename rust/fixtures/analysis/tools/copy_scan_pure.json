@@ -1,0 +1,813 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "tools.copy_scan_pure",
+  "generatedBy": "scripts/rust-parity/record-m3-tools-daily-fixtures.cjs",
+  "baselineCommit": "093732b3",
+  "spec": "docs/rust-migration/specs/tools/analysis-tools.md",
+  "specSha256": "d273584c1d4a1750cdf6e794c839bf7419547bd1d929cb06f1e28cb9b98d5f36",
+  "nodeVersion": "v23.4.0",
+  "encoding": "core-fixture-codec.cjs",
+  "sourceSha256": {
+    "scripts/scan-copy-trade-clusters.cjs": "a324e3fc5dcbc5d4513ab4840c90e6fd13b7282dc874776fbf7552f42cf451a9"
+  },
+  "ops": [
+    {
+      "op": "scan.pass1",
+      "expectId": "p1_basic",
+      "input": {
+        "rows": [
+          {
+            "w": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "t": "t1",
+            "buy": 1,
+            "bnb": 1,
+            "blk": 10
+          },
+          {
+            "w": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "t": "t2",
+            "buy": 0,
+            "bnb": 1,
+            "blk": 11
+          },
+          {
+            "w": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "t": "t1",
+            "buy": 1,
+            "bnb": 1,
+            "blk": 10
+          },
+          {
+            "w": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "t": "t2",
+            "buy": 1,
+            "bnb": 1,
+            "blk": 12
+          },
+          {
+            "w": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "t": "t1",
+            "buy": 1,
+            "bnb": 1,
+            "blk": 10
+          },
+          {
+            "w": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "t": "t1",
+            "buy": 1,
+            "bnb": 2,
+            "blk": 13
+          }
+        ],
+        "minTokens": 2
+      },
+      "expect": {
+        "active": [
+          "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        ],
+        "log": "[Pass1] 钱包 3 → 活跃（>= 2 token）2"
+      }
+    },
+    {
+      "op": "scan.pass1",
+      "expectId": "p1_boundary3",
+      "input": {
+        "rows": [
+          {
+            "w": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "t": "t1",
+            "buy": 1,
+            "bnb": 1,
+            "blk": 10
+          },
+          {
+            "w": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "t": "t2",
+            "buy": 0,
+            "bnb": 1,
+            "blk": 11
+          },
+          {
+            "w": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "t": "t1",
+            "buy": 1,
+            "bnb": 1,
+            "blk": 10
+          },
+          {
+            "w": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "t": "t2",
+            "buy": 1,
+            "bnb": 1,
+            "blk": 12
+          },
+          {
+            "w": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "t": "t1",
+            "buy": 1,
+            "bnb": 1,
+            "blk": 10
+          },
+          {
+            "w": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "t": "t1",
+            "buy": 1,
+            "bnb": 2,
+            "blk": 13
+          }
+        ],
+        "minTokens": 3
+      },
+      "expect": {
+        "active": [],
+        "log": "[Pass1] 钱包 3 → 活跃（>= 3 token）0"
+      }
+    },
+    {
+      "op": "scan.pass1",
+      "expectId": "p1_fractional",
+      "input": {
+        "rows": [
+          {
+            "w": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "t": "t1",
+            "buy": 1,
+            "bnb": 1,
+            "blk": 10
+          },
+          {
+            "w": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "t": "t2",
+            "buy": 0,
+            "bnb": 1,
+            "blk": 11
+          },
+          {
+            "w": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "t": "t1",
+            "buy": 1,
+            "bnb": 1,
+            "blk": 10
+          },
+          {
+            "w": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "t": "t2",
+            "buy": 1,
+            "bnb": 1,
+            "blk": 12
+          },
+          {
+            "w": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "t": "t1",
+            "buy": 1,
+            "bnb": 1,
+            "blk": 10
+          },
+          {
+            "w": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "t": "t1",
+            "buy": 1,
+            "bnb": 2,
+            "blk": 13
+          }
+        ],
+        "minTokens": 2.5
+      },
+      "expect": {
+        "active": [],
+        "log": "[Pass1] 钱包 3 → 活跃（>= 2.5 token）0"
+      }
+    },
+    {
+      "op": "scan.pass1",
+      "expectId": "p1_empty",
+      "input": {
+        "rows": [],
+        "minTokens": 5
+      },
+      "expect": {
+        "active": [],
+        "log": "[Pass1] 钱包 0 → 活跃（>= 5 token）0"
+      }
+    },
+    {
+      "op": "scan.pass2",
+      "expectId": "p2_basic",
+      "input": {
+        "rows": [
+          {
+            "w": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "t": "t1",
+            "buy": 1,
+            "bnb": 1,
+            "blk": 10
+          },
+          {
+            "w": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "t": "t1",
+            "buy": 1,
+            "bnb": 1,
+            "blk": 11
+          },
+          {
+            "w": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "t": "t1",
+            "buy": 0,
+            "bnb": 1,
+            "blk": 20
+          },
+          {
+            "w": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "t": "t1",
+            "buy": 0,
+            "bnb": 1,
+            "blk": 21
+          },
+          {
+            "w": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "t": "t2",
+            "buy": 1,
+            "bnb": 2,
+            "blk": 12
+          },
+          {
+            "w": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "t": "t2",
+            "buy": 1,
+            "bnb": 2,
+            "blk": 13
+          }
+        ],
+        "active": [
+          "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        ],
+        "blockWin": 5,
+        "sellWin": 8
+      },
+      "expect": {
+        "tokenIndexCount": 2,
+        "pairs": [
+          [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            {
+              "co": 2,
+              "sellSync": 1,
+              "even": 2,
+              "laterA": 0,
+              "laterB": 2
+            }
+          ]
+        ],
+        "log": "[Pass2] token 首买索引 2，配对评估 2 次，pair 总数 1"
+      }
+    },
+    {
+      "op": "scan.pass2",
+      "expectId": "p2_same_block_no_direction",
+      "input": {
+        "rows": [
+          {
+            "w": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "t": "t1",
+            "buy": 1,
+            "bnb": 1,
+            "blk": 10
+          },
+          {
+            "w": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "t": "t1",
+            "buy": 1,
+            "bnb": 1,
+            "blk": 10
+          },
+          {
+            "w": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "t": "t1",
+            "buy": 0,
+            "bnb": 1,
+            "blk": 20
+          },
+          {
+            "w": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "t": "t1",
+            "buy": 0,
+            "bnb": 1,
+            "blk": 20
+          }
+        ],
+        "active": [
+          "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        ],
+        "blockWin": 5,
+        "sellWin": 8
+      },
+      "expect": {
+        "tokenIndexCount": 1,
+        "pairs": [
+          [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            {
+              "co": 1,
+              "sellSync": 1,
+              "even": 1,
+              "laterA": 0,
+              "laterB": 0
+            }
+          ]
+        ],
+        "log": "[Pass2] token 首买索引 1，配对评估 1 次，pair 总数 1"
+      }
+    },
+    {
+      "op": "scan.pass2",
+      "expectId": "p2_block_window_boundary",
+      "input": {
+        "rows": [
+          {
+            "w": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "t": "t1",
+            "buy": 1,
+            "bnb": 1,
+            "blk": 10
+          },
+          {
+            "w": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "t": "t1",
+            "buy": 1,
+            "bnb": 1,
+            "blk": 15
+          },
+          {
+            "w": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "t": "t1",
+            "buy": 1,
+            "bnb": 1,
+            "blk": 16
+          },
+          {
+            "w": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "t": "t2",
+            "buy": 1,
+            "bnb": 1,
+            "blk": 10
+          },
+          {
+            "w": "0xdddddddddddddddddddddddddddddddddddddddd",
+            "t": "t2",
+            "buy": 1,
+            "bnb": 1,
+            "blk": 16
+          }
+        ],
+        "active": [
+          "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "0xcccccccccccccccccccccccccccccccccccccccc",
+          "0xdddddddddddddddddddddddddddddddddddddddd"
+        ],
+        "blockWin": 5,
+        "sellWin": 8
+      },
+      "expect": {
+        "tokenIndexCount": 2,
+        "pairs": [
+          [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            {
+              "co": 1,
+              "sellSync": 0,
+              "even": 1,
+              "laterA": 0,
+              "laterB": 1
+            }
+          ],
+          [
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|0xcccccccccccccccccccccccccccccccccccccccc",
+            {
+              "co": 1,
+              "sellSync": 0,
+              "even": 1,
+              "laterA": 0,
+              "laterB": 1
+            }
+          ]
+        ],
+        "log": "[Pass2] token 首买索引 2，配对评估 2 次，pair 总数 2"
+      }
+    },
+    {
+      "op": "scan.pass2",
+      "expectId": "p2_even_boundary",
+      "input": {
+        "rows": [
+          {
+            "w": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "t": "t1",
+            "buy": 1,
+            "bnb": 10,
+            "blk": 10
+          },
+          {
+            "w": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "t": "t1",
+            "buy": 1,
+            "bnb": 12.5,
+            "blk": 11
+          },
+          {
+            "w": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "t": "t2",
+            "buy": 1,
+            "bnb": 10,
+            "blk": 10
+          },
+          {
+            "w": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "t": "t2",
+            "buy": 1,
+            "bnb": 12.51,
+            "blk": 11
+          }
+        ],
+        "active": [
+          "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        ],
+        "blockWin": 5,
+        "sellWin": 8
+      },
+      "expect": {
+        "tokenIndexCount": 2,
+        "pairs": [
+          [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            {
+              "co": 2,
+              "sellSync": 0,
+              "even": 1,
+              "laterA": 0,
+              "laterB": 2
+            }
+          ]
+        ],
+        "log": "[Pass2] token 首买索引 2，配对评估 2 次，pair 总数 1"
+      }
+    },
+    {
+      "op": "scan.pass2",
+      "expectId": "p2_sell_sync_boundary",
+      "input": {
+        "rows": [
+          {
+            "w": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "t": "t1",
+            "buy": 1,
+            "bnb": 1,
+            "blk": 10
+          },
+          {
+            "w": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "t": "t1",
+            "buy": 1,
+            "bnb": 1,
+            "blk": 11
+          },
+          {
+            "w": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "t": "t1",
+            "buy": 0,
+            "bnb": 1,
+            "blk": 20
+          },
+          {
+            "w": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "t": "t1",
+            "buy": 0,
+            "bnb": 1,
+            "blk": 28
+          },
+          {
+            "w": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "t": "t2",
+            "buy": 1,
+            "bnb": 1,
+            "blk": 10
+          },
+          {
+            "w": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "t": "t2",
+            "buy": 1,
+            "bnb": 1,
+            "blk": 11
+          },
+          {
+            "w": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "t": "t2",
+            "buy": 0,
+            "bnb": 1,
+            "blk": 20
+          },
+          {
+            "w": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "t": "t2",
+            "buy": 0,
+            "bnb": 1,
+            "blk": 29
+          }
+        ],
+        "active": [
+          "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        ],
+        "blockWin": 5,
+        "sellWin": 8
+      },
+      "expect": {
+        "tokenIndexCount": 2,
+        "pairs": [
+          [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            {
+              "co": 2,
+              "sellSync": 1,
+              "even": 2,
+              "laterA": 0,
+              "laterB": 2
+            }
+          ]
+        ],
+        "log": "[Pass2] token 首买索引 2，配对评估 2 次，pair 总数 1"
+      }
+    },
+    {
+      "op": "scan.pass2",
+      "expectId": "p2_first_buy_min_and_last_sell_max",
+      "input": {
+        "rows": [
+          {
+            "w": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "t": "t1",
+            "buy": 1,
+            "bnb": 1,
+            "blk": 10
+          },
+          {
+            "w": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "t": "t1",
+            "buy": 1,
+            "bnb": 2,
+            "blk": 5
+          },
+          {
+            "w": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "t": "t1",
+            "buy": 1,
+            "bnb": 3,
+            "blk": 5
+          },
+          {
+            "w": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "t": "t1",
+            "buy": 1,
+            "bnb": 2,
+            "blk": 6
+          },
+          {
+            "w": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "t": "t1",
+            "buy": 0,
+            "bnb": 1,
+            "blk": 20
+          },
+          {
+            "w": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "t": "t1",
+            "buy": 0,
+            "bnb": 1,
+            "blk": 30
+          },
+          {
+            "w": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "t": "t1",
+            "buy": 0,
+            "bnb": 1,
+            "blk": 25
+          },
+          {
+            "w": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "t": "t1",
+            "buy": 0,
+            "bnb": 1,
+            "blk": 33
+          }
+        ],
+        "active": [
+          "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        ],
+        "blockWin": 5,
+        "sellWin": 8
+      },
+      "expect": {
+        "tokenIndexCount": 1,
+        "pairs": [
+          [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            {
+              "co": 1,
+              "sellSync": 1,
+              "even": 1,
+              "laterA": 0,
+              "laterB": 1
+            }
+          ]
+        ],
+        "log": "[Pass2] token 首买索引 1，配对评估 1 次，pair 总数 1"
+      }
+    },
+    {
+      "op": "scan.pass2",
+      "expectId": "p2_no_sells",
+      "input": {
+        "rows": [
+          {
+            "w": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "t": "t1",
+            "buy": 1,
+            "bnb": 1,
+            "blk": 10
+          },
+          {
+            "w": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "t": "t1",
+            "buy": 1,
+            "bnb": 1,
+            "blk": 12
+          }
+        ],
+        "active": [
+          "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        ],
+        "blockWin": 5,
+        "sellWin": 8
+      },
+      "expect": {
+        "tokenIndexCount": 1,
+        "pairs": [
+          [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            {
+              "co": 1,
+              "sellSync": 0,
+              "even": 1,
+              "laterA": 0,
+              "laterB": 1
+            }
+          ]
+        ],
+        "log": "[Pass2] token 首买索引 1，配对评估 1 次，pair 总数 1"
+      }
+    },
+    {
+      "op": "scan.pass2",
+      "expectId": "p2_inactive_filtered",
+      "input": {
+        "rows": [
+          {
+            "w": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "t": "t1",
+            "buy": 1,
+            "bnb": 1,
+            "blk": 10
+          },
+          {
+            "w": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "t": "t1",
+            "buy": 1,
+            "bnb": 1,
+            "blk": 11
+          },
+          {
+            "w": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "t": "t1",
+            "buy": 1,
+            "bnb": 1,
+            "blk": 12
+          }
+        ],
+        "active": [
+          "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        ],
+        "blockWin": 5,
+        "sellWin": 8
+      },
+      "expect": {
+        "tokenIndexCount": 1,
+        "pairs": [
+          [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            {
+              "co": 1,
+              "sellSync": 0,
+              "even": 1,
+              "laterA": 0,
+              "laterB": 1
+            }
+          ]
+        ],
+        "log": "[Pass2] token 首买索引 1，配对评估 1 次，pair 总数 1"
+      }
+    },
+    {
+      "op": "scan.pass2",
+      "expectId": "p2_empty",
+      "input": {
+        "rows": [],
+        "active": [],
+        "blockWin": 5,
+        "sellWin": 8
+      },
+      "expect": {
+        "tokenIndexCount": 0,
+        "pairs": [],
+        "log": "[Pass2] token 首买索引 0，配对评估 0 次，pair 总数 0"
+      }
+    },
+    {
+      "op": "scan.report",
+      "expectId": "rep_hits",
+      "input": {
+        "wallets": [
+          {
+            "address": "0xbf004bff64725914ee36d03b87d6965b0ced4903",
+            "role": "leader"
+          },
+          {
+            "address": "0x1111111111111111111111111111111111111111",
+            "role": "member"
+          },
+          {
+            "address": "0xa83b73f5644cde337b61da79589f10ea15548811",
+            "role": "member"
+          }
+        ],
+        "flyBuyers": [
+          "0xbf004bff64725914ee36d03b87d6965b0ced4903",
+          "0x1111111111111111111111111111111111111111",
+          "0x9999999999999999999999999999999999999999"
+        ]
+      },
+      "expect": {
+        "anchorOk": false,
+        "flyBuyers": 3,
+        "flyHits": [
+          "0xbf004bff64725914ee36d03b87d6965b0ced4903",
+          "0x1111111111111111111111111111111111111111"
+        ]
+      }
+    },
+    {
+      "op": "scan.report",
+      "expectId": "rep_miss",
+      "input": {
+        "wallets": [
+          {
+            "address": "0xbf004bff64725914ee36d03b87d6965b0ced4903",
+            "role": "leader"
+          },
+          {
+            "address": "0xa83b73f5644cde337b61da79589f10ea15548811",
+            "role": "member"
+          }
+        ],
+        "flyBuyers": [
+          "0xd6ab395c3aa21499e50e13bc87d134f2c54e0244",
+          "0x1111111111111111111111111111111111111111"
+        ]
+      },
+      "expect": {
+        "anchorOk": false,
+        "flyBuyers": 2,
+        "flyHits": []
+      }
+    },
+    {
+      "op": "scan.report",
+      "expectId": "rep_empty",
+      "input": {
+        "wallets": [],
+        "flyBuyers": []
+      },
+      "expect": {
+        "anchorOk": false,
+        "flyBuyers": 0,
+        "flyHits": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,208 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "tools.build_sybil_clusters_cli",
+  "generatedBy": "scripts/rust-parity/record-m3-tools-daily-fixtures.cjs",
+  "baselineCommit": "093732b3",
+  "spec": "docs/rust-migration/specs/tools/analysis-tools.md",
+  "specSha256": "d273584c1d4a1750cdf6e794c839bf7419547bd1d929cb06f1e28cb9b98d5f36",
+  "nodeVersion": "v23.4.0",
+  "clock": 1767225600000,
+  "encoding": "plain-json",
+  "sandbox": "scripts/rust-parity/m3-tools-daily-sandbox.cjs",
+  "sourceSha256": {
+    "scripts/build-sybil-clusters.cjs": "788b30ba98b35dc58409d141f0fbab25204866bba957ab929dc45282bad3a61a",
+    "scripts/shared/sybil-roster-utils.cjs": "2365cd117100ed481d03f3d9976b7892a03be975137bb1c19ffca17cd9f4f9c4"
+  },
+  "cases": [
+    {
+      "id": "sy_dry",
+      "description": "dry-run 默认 and 判据",
+      "args": [],
+      "files": {
+        "data/offline-cache/copy-trade-pairs.json.gz": {
+          "encoding": "cache-text",
+          "data": "{\"meta\":{\"days\":14,\"wallets\":{\"0xaaaa\":{\"buys\":0,\"sells\":3,\"tokens\":60},\"0xbbbb\":{\"buys\":1,\"sells\":3,\"tokens\":60}}},\"pairs\":[{\"k\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xcccccccccccccccccccccccccccccccccccccccc\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xdddddddddddddddddddddddddddddddddddddddd\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|0xcccccccccccccccccccccccccccccccccccccccc\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|0xdddddddddddddddddddddddddddddddddddddddd\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xcccccccccccccccccccccccccccccccccccccccc|0xdddddddddddddddddddddddddddddddddddddddd\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0}]}"
+        }
+      },
+      "expect": {
+        "exitCode": 0,
+        "stdout": "pair 缓存: 6 条（days=14，wallets 统计 2 个）\n判据模式: edgeMode=and (一档两比>=0.7 / 二档两比>=0.85)\n一档强边(co>=50 且 同步卖>=0.7 且 等额>=0.7): 6 条\n二档强边(co>=20 且 同步卖>=0.85 且 等额>=0.85): 0 条\n分发号(零买入纯卖 tokens>=50): 1 个\n大簇(size>=3): 1 个，钱包并集（含分发号）5 个\n簇大小分布: 4:1\nTop10 簇:\n  #0 size=4 maxCo=116 pairs=6 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 0xcccccccccccccccccccccccccccccccccccccccc…\n乌龟案探针 0x371903abb32f5f69b536b77495e92adedfea25da: 未命中（簇可能滑出 14 天窗）\n0x2fe5 分发号探针 0x7154c0de04431c41a97d0f3770d8a31dad4c2022: 未命中（窗口内票数/形状可能变化）\n\n（未写文件；加 --commit 写入）\n",
+        "stderr": "",
+        "files": {}
+      }
+    },
+    {
+      "id": "sy_commit",
+      "description": "--commit 写 sybil-clusters.json（note/params/审计字段逐字节）",
+      "args": [
+        "--commit"
+      ],
+      "files": {
+        "data/offline-cache/copy-trade-pairs.json.gz": {
+          "encoding": "cache-text",
+          "data": "{\"meta\":{\"days\":14,\"wallets\":{\"0xaaaa\":{\"buys\":0,\"sells\":3,\"tokens\":60},\"0xbbbb\":{\"buys\":1,\"sells\":3,\"tokens\":60}}},\"pairs\":[{\"k\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xcccccccccccccccccccccccccccccccccccccccc\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xdddddddddddddddddddddddddddddddddddddddd\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|0xcccccccccccccccccccccccccccccccccccccccc\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|0xdddddddddddddddddddddddddddddddddddddddd\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xcccccccccccccccccccccccccccccccccccccccc|0xdddddddddddddddddddddddddddddddddddddddd\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0}]}"
+        }
+      },
+      "expect": {
+        "exitCode": 0,
+        "stdout": "pair 缓存: 6 条（days=14，wallets 统计 2 个）\n判据模式: edgeMode=and (一档两比>=0.7 / 二档两比>=0.85)\n一档强边(co>=50 且 同步卖>=0.7 且 等额>=0.7): 6 条\n二档强边(co>=20 且 同步卖>=0.85 且 等额>=0.85): 0 条\n分发号(零买入纯卖 tokens>=50): 1 个\n大簇(size>=3): 1 个，钱包并集（含分发号）5 个\n簇大小分布: 4:1\nTop10 簇:\n  #0 size=4 maxCo=116 pairs=6 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 0xcccccccccccccccccccccccccccccccccccccccc…\n乌龟案探针 0x371903abb32f5f69b536b77495e92adedfea25da: 未命中（簇可能滑出 14 天窗）\n0x2fe5 分发号探针 0x7154c0de04431c41a97d0f3770d8a31dad4c2022: 未命中（窗口内票数/形状可能变化）\n\n已写入 __ROOT__/config/rosters/sybil-clusters.json（1 簇 + 1 分发号 / 5 钱包）\n",
+        "stderr": "",
+        "files": {
+          "config/rosters/sybil-clusters.json": {
+            "encoding": "utf8",
+            "data": "{\n \"version\": 1,\n \"generatedAt\": \"2026-01-01T00:00:00.000Z\",\n \"note\": \"sybil 大簇（用户裁定 2026-10-20 乌龟案 + 2026-10-26 0x2fe5 团伙案；2026-12-22 边判据收紧为双边 AND）：edgeMode=and；一档强边(co>=50 且 同步卖与等额镜像均达线) + 二档强边(co>=20 且 两比均达线，新批次补盲) + 分发号通道(零买入纯卖 tokens>=50，pair 域结构性隐身) 连通分量 size>=3——FA 因子 sybilClusterHolderCircPct 原料（簇内钱包合计净持仓÷流通×100）。独立于 copy-wallet-roster.json（主名单 memberNeedsLeader 剪掉的闭环小簇在此补齐）；size=2 镜像对（铁指纹）走 sybil-clusters-manual.json 人工锚定（FA loader 合并，本脚本不覆盖）；维护=scripts/daily-model-update 例行流程 step5（14 天重扫 → 本脚本 --commit → 自动 commit/push）。\",\n \"params\": {\n  \"edgeMode\": \"and\",\n  \"coThr\": 50,\n  \"ratio\": 0.5,\n  \"andRatio\": 0.7,\n  \"minSize\": 3,\n  \"tier2Co\": 20,\n  \"tier2Ratio\": 0.85,\n  \"tier2AndRatio\": 0.85,\n  \"distTokens\": 50,\n  \"source\": \"copy-trade-pairs.json.gz\",\n  \"sourceDays\": 14\n },\n \"clusters\": [\n  {\n   \"id\": 0,\n   \"size\": 4,\n   \"maxCo\": 116,\n   \"pairs\": 6,\n   \"wallets\": [\n    \"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n    \"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n    \"0xcccccccccccccccccccccccccccccccccccccccc\",\n    \"0xdddddddddddddddddddddddddddddddddddddddd\"\n   ]\n  }\n ],\n \"distributors\": [\n  \"0xaaaa\"\n ],\n \"wallets\": [\n  \"0xaaaa\",\n  \"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n  \"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n  \"0xcccccccccccccccccccccccccccccccccccccccc\",\n  \"0xdddddddddddddddddddddddddddddddddddddddd\"\n ]\n}\n"
+          }
+        }
+      }
+    },
+    {
+      "id": "sy_commit_stable",
+      "description": "语义未变保留旧 generatedAt",
+      "args": [
+        "--commit"
+      ],
+      "files": {
+        "data/offline-cache/copy-trade-pairs.json.gz": {
+          "encoding": "cache-text",
+          "data": "{\"meta\":{\"days\":14,\"wallets\":{\"0xaaaa\":{\"buys\":0,\"sells\":3,\"tokens\":60},\"0xbbbb\":{\"buys\":1,\"sells\":3,\"tokens\":60}}},\"pairs\":[{\"k\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xcccccccccccccccccccccccccccccccccccccccc\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xdddddddddddddddddddddddddddddddddddddddd\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|0xcccccccccccccccccccccccccccccccccccccccc\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|0xdddddddddddddddddddddddddddddddddddddddd\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xcccccccccccccccccccccccccccccccccccccccc|0xdddddddddddddddddddddddddddddddddddddddd\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0}]}"
+        },
+        "config/rosters/sybil-clusters.json": {
+          "encoding": "utf8",
+          "data": "{\"version\":1,\"generatedAt\":\"2025-06-01T00:00:00.000Z\",\"note\":\"旧名单\",\"params\":{\"edgeMode\":\"and\",\"coThr\":50,\"ratio\":0.5,\"andRatio\":0.7,\"minSize\":3,\"tier2Co\":20,\"tier2Ratio\":0.85,\"tier2AndRatio\":0.85,\"distTokens\":50,\"source\":\"copy-trade-pairs.json.gz\",\"sourceDays\":14},\"clusters\":[{\"id\":0,\"size\":4,\"maxCo\":116,\"pairs\":6,\"wallets\":[\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"0xcccccccccccccccccccccccccccccccccccccccc\",\"0xdddddddddddddddddddddddddddddddddddddddd\"]}],\"distributors\":[\"0xaaaa\"],\"wallets\":[\"0xaaaa\",\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"0xcccccccccccccccccccccccccccccccccccccccc\",\"0xdddddddddddddddddddddddddddddddddddddddd\"]}"
+        }
+      },
+      "expect": {
+        "exitCode": 0,
+        "stdout": "pair 缓存: 6 条（days=14，wallets 统计 2 个）\n判据模式: edgeMode=and (一档两比>=0.7 / 二档两比>=0.85)\n一档强边(co>=50 且 同步卖>=0.7 且 等额>=0.7): 6 条\n二档强边(co>=20 且 同步卖>=0.85 且 等额>=0.85): 0 条\n分发号(零买入纯卖 tokens>=50): 1 个\n大簇(size>=3): 1 个，钱包并集（含分发号）5 个\n簇大小分布: 4:1\nTop10 簇:\n  #0 size=4 maxCo=116 pairs=6 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 0xcccccccccccccccccccccccccccccccccccccccc…\n乌龟案探针 0x371903abb32f5f69b536b77495e92adedfea25da: 未命中（簇可能滑出 14 天窗）\n0x2fe5 分发号探针 0x7154c0de04431c41a97d0f3770d8a31dad4c2022: 未命中（窗口内票数/形状可能变化）\n\n已写入 __ROOT__/config/rosters/sybil-clusters.json（1 簇 + 1 分发号 / 5 钱包）\n（语义内容未变，保留原 generatedAt=2025-06-01T00:00:00.000Z）\n",
+        "stderr": "",
+        "files": {
+          "config/rosters/sybil-clusters.json": {
+            "encoding": "utf8",
+            "data": "{\n \"version\": 1,\n \"generatedAt\": \"2025-06-01T00:00:00.000Z\",\n \"note\": \"sybil 大簇（用户裁定 2026-10-20 乌龟案 + 2026-10-26 0x2fe5 团伙案；2026-12-22 边判据收紧为双边 AND）：edgeMode=and；一档强边(co>=50 且 同步卖与等额镜像均达线) + 二档强边(co>=20 且 两比均达线，新批次补盲) + 分发号通道(零买入纯卖 tokens>=50，pair 域结构性隐身) 连通分量 size>=3——FA 因子 sybilClusterHolderCircPct 原料（簇内钱包合计净持仓÷流通×100）。独立于 copy-wallet-roster.json（主名单 memberNeedsLeader 剪掉的闭环小簇在此补齐）；size=2 镜像对（铁指纹）走 sybil-clusters-manual.json 人工锚定（FA loader 合并，本脚本不覆盖）；维护=scripts/daily-model-update 例行流程 step5（14 天重扫 → 本脚本 --commit → 自动 commit/push）。\",\n \"params\": {\n  \"edgeMode\": \"and\",\n  \"coThr\": 50,\n  \"ratio\": 0.5,\n  \"andRatio\": 0.7,\n  \"minSize\": 3,\n  \"tier2Co\": 20,\n  \"tier2Ratio\": 0.85,\n  \"tier2AndRatio\": 0.85,\n  \"distTokens\": 50,\n  \"source\": \"copy-trade-pairs.json.gz\",\n  \"sourceDays\": 14\n },\n \"clusters\": [\n  {\n   \"id\": 0,\n   \"size\": 4,\n   \"maxCo\": 116,\n   \"pairs\": 6,\n   \"wallets\": [\n    \"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n    \"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n    \"0xcccccccccccccccccccccccccccccccccccccccc\",\n    \"0xdddddddddddddddddddddddddddddddddddddddd\"\n   ]\n  }\n ],\n \"distributors\": [\n  \"0xaaaa\"\n ],\n \"wallets\": [\n  \"0xaaaa\",\n  \"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n  \"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n  \"0xcccccccccccccccccccccccccccccccccccccccc\",\n  \"0xdddddddddddddddddddddddddddddddddddddddd\"\n ]\n}\n"
+          }
+        }
+      }
+    },
+    {
+      "id": "sy_commit_or",
+      "description": "--edge-mode or 旧口径（params 变 → 新 generatedAt）",
+      "args": [
+        "--edge-mode",
+        "or",
+        "--commit"
+      ],
+      "files": {
+        "data/offline-cache/copy-trade-pairs.json.gz": {
+          "encoding": "cache-text",
+          "data": "{\"meta\":{\"days\":14,\"wallets\":{\"0xaaaa\":{\"buys\":0,\"sells\":3,\"tokens\":60},\"0xbbbb\":{\"buys\":1,\"sells\":3,\"tokens\":60}}},\"pairs\":[{\"k\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xcccccccccccccccccccccccccccccccccccccccc\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xdddddddddddddddddddddddddddddddddddddddd\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|0xcccccccccccccccccccccccccccccccccccccccc\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|0xdddddddddddddddddddddddddddddddddddddddd\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xcccccccccccccccccccccccccccccccccccccccc|0xdddddddddddddddddddddddddddddddddddddddd\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0}]}"
+        }
+      },
+      "expect": {
+        "exitCode": 0,
+        "stdout": "pair 缓存: 6 条（days=14，wallets 统计 2 个）\n判据模式: edgeMode=or (一档任一>=0.5 / 二档任一>=0.85)\n一档强边(co>=50 且 同步卖/等额>=0.5): 6 条\n二档强边(co>=20 且 同步卖/等额>=0.85): 0 条\n分发号(零买入纯卖 tokens>=50): 1 个\n大簇(size>=3): 1 个，钱包并集（含分发号）5 个\n簇大小分布: 4:1\nTop10 簇:\n  #0 size=4 maxCo=116 pairs=6 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 0xcccccccccccccccccccccccccccccccccccccccc…\n乌龟案探针 0x371903abb32f5f69b536b77495e92adedfea25da: 未命中（簇可能滑出 14 天窗）\n0x2fe5 分发号探针 0x7154c0de04431c41a97d0f3770d8a31dad4c2022: 未命中（窗口内票数/形状可能变化）\n\n已写入 __ROOT__/config/rosters/sybil-clusters.json（1 簇 + 1 分发号 / 5 钱包）\n",
+        "stderr": "",
+        "files": {
+          "config/rosters/sybil-clusters.json": {
+            "encoding": "utf8",
+            "data": "{\n \"version\": 1,\n \"generatedAt\": \"2026-01-01T00:00:00.000Z\",\n \"note\": \"sybil 大簇（用户裁定 2026-10-20 乌龟案 + 2026-10-26 0x2fe5 团伙案；2026-12-22 边判据收紧为双边 AND）：edgeMode=or；一档强边(co>=50 且 同步卖与等额镜像均达线) + 二档强边(co>=20 且 两比均达线，新批次补盲) + 分发号通道(零买入纯卖 tokens>=50，pair 域结构性隐身) 连通分量 size>=3——FA 因子 sybilClusterHolderCircPct 原料（簇内钱包合计净持仓÷流通×100）。独立于 copy-wallet-roster.json（主名单 memberNeedsLeader 剪掉的闭环小簇在此补齐）；size=2 镜像对（铁指纹）走 sybil-clusters-manual.json 人工锚定（FA loader 合并，本脚本不覆盖）；维护=scripts/daily-model-update 例行流程 step5（14 天重扫 → 本脚本 --commit → 自动 commit/push）。\",\n \"params\": {\n  \"edgeMode\": \"or\",\n  \"coThr\": 50,\n  \"ratio\": 0.5,\n  \"andRatio\": 0.7,\n  \"minSize\": 3,\n  \"tier2Co\": 20,\n  \"tier2Ratio\": 0.85,\n  \"tier2AndRatio\": 0.85,\n  \"distTokens\": 50,\n  \"source\": \"copy-trade-pairs.json.gz\",\n  \"sourceDays\": 14\n },\n \"clusters\": [\n  {\n   \"id\": 0,\n   \"size\": 4,\n   \"maxCo\": 116,\n   \"pairs\": 6,\n   \"wallets\": [\n    \"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n    \"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n    \"0xcccccccccccccccccccccccccccccccccccccccc\",\n    \"0xdddddddddddddddddddddddddddddddddddddddd\"\n   ]\n  }\n ],\n \"distributors\": [\n  \"0xaaaa\"\n ],\n \"wallets\": [\n  \"0xaaaa\",\n  \"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n  \"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n  \"0xcccccccccccccccccccccccccccccccccccccccc\",\n  \"0xdddddddddddddddddddddddddddddddddddddddd\"\n ]\n}\n"
+          }
+        }
+      }
+    },
+    {
+      "id": "sy_invalid_mode",
+      "description": "非法 --edge-mode exit 1",
+      "args": [
+        "--edge-mode",
+        "x"
+      ],
+      "expect": {
+        "exitCode": 1,
+        "stdout": "",
+        "stderr": "--edge-mode 只支持 and|or（收到 x）\n",
+        "files": {}
+      }
+    },
+    {
+      "id": "sy_missing_cache",
+      "description": "pair 缓存缺失 exit 1",
+      "args": [],
+      "expect": {
+        "exitCode": 1,
+        "stdout": "",
+        "stderr": "pair 缓存不存在：__ROOT__/data/offline-cache/copy-trade-pairs.json.gz（182 上由 scan-copy-trade-clusters.cjs 生成）\n",
+        "files": {}
+      }
+    },
+    {
+      "id": "sy_empty_pairs",
+      "description": "pairs 为空 exit 1",
+      "args": [],
+      "files": {
+        "data/offline-cache/copy-trade-pairs.json.gz": {
+          "encoding": "cache-text",
+          "data": "{\"meta\":{},\"pairs\":[]}"
+        }
+      },
+      "expect": {
+        "exitCode": 1,
+        "stdout": "",
+        "stderr": "pair 缓存为空（pairs 缺失/非数组）\n",
+        "files": {}
+      }
+    },
+    {
+      "id": "sy_old_cache",
+      "description": "老缓存无 meta.wallets 警告+跳过",
+      "args": [],
+      "files": {
+        "data/offline-cache/copy-trade-pairs.json.gz": {
+          "encoding": "cache-text",
+          "data": "{\"meta\":{\"days\":14},\"pairs\":[{\"k\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xcccccccccccccccccccccccccccccccccccccccc\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xdddddddddddddddddddddddddddddddddddddddd\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|0xcccccccccccccccccccccccccccccccccccccccc\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|0xdddddddddddddddddddddddddddddddddddddddd\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xcccccccccccccccccccccccccccccccccccccccc|0xdddddddddddddddddddddddddddddddddddddddd\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0}]}"
+        }
+      },
+      "expect": {
+        "exitCode": 0,
+        "stdout": "[警告] pair 缓存无 meta.wallets（老缓存）——分发号通道跳过；重扫（scan-copy-trade-clusters fresh 路径）后生效\npair 缓存: 6 条（days=14，wallets 统计 无（老缓存））\n判据模式: edgeMode=and (一档两比>=0.7 / 二档两比>=0.85)\n一档强边(co>=50 且 同步卖>=0.7 且 等额>=0.7): 6 条\n二档强边(co>=20 且 同步卖>=0.85 且 等额>=0.85): 0 条\n分发号(零买入纯卖 tokens>=50): 0 个\n大簇(size>=3): 1 个，钱包并集（含分发号）4 个\n簇大小分布: 4:1\nTop10 簇:\n  #0 size=4 maxCo=116 pairs=6 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 0xcccccccccccccccccccccccccccccccccccccccc…\n乌龟案探针 0x371903abb32f5f69b536b77495e92adedfea25da: 未命中（簇可能滑出 14 天窗）\n0x2fe5 分发号探针 0x7154c0de04431c41a97d0f3770d8a31dad4c2022: 未命中（窗口内票数/形状可能变化）\n\n（未写文件；加 --commit 写入）\n",
+        "stderr": "",
+        "files": {}
+      }
+    },
+    {
+      "id": "sy_missing_days",
+      "description": "meta 无 days → days=? / sourceDays null",
+      "args": [],
+      "files": {
+        "data/offline-cache/copy-trade-pairs.json.gz": {
+          "encoding": "cache-text",
+          "data": "{\"meta\":{},\"pairs\":[{\"k\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xcccccccccccccccccccccccccccccccccccccccc\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xdddddddddddddddddddddddddddddddddddddddd\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|0xcccccccccccccccccccccccccccccccccccccccc\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|0xdddddddddddddddddddddddddddddddddddddddd\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xcccccccccccccccccccccccccccccccccccccccc|0xdddddddddddddddddddddddddddddddddddddddd\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0}]}"
+        }
+      },
+      "expect": {
+        "exitCode": 0,
+        "stdout": "[警告] pair 缓存无 meta.wallets（老缓存）——分发号通道跳过；重扫（scan-copy-trade-clusters fresh 路径）后生效\npair 缓存: 6 条（days=?，wallets 统计 无（老缓存））\n判据模式: edgeMode=and (一档两比>=0.7 / 二档两比>=0.85)\n一档强边(co>=50 且 同步卖>=0.7 且 等额>=0.7): 6 条\n二档强边(co>=20 且 同步卖>=0.85 且 等额>=0.85): 0 条\n分发号(零买入纯卖 tokens>=50): 0 个\n大簇(size>=3): 1 个，钱包并集（含分发号）4 个\n簇大小分布: 4:1\nTop10 簇:\n  #0 size=4 maxCo=116 pairs=6 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 0xcccccccccccccccccccccccccccccccccccccccc…\n乌龟案探针 0x371903abb32f5f69b536b77495e92adedfea25da: 未命中（簇可能滑出 14 天窗）\n0x2fe5 分发号探针 0x7154c0de04431c41a97d0f3770d8a31dad4c2022: 未命中（窗口内票数/形状可能变化）\n\n（未写文件；加 --commit 写入）\n",
+        "stderr": "",
+        "files": {}
+      }
+    },
+    {
+      "id": "sy_flag_missing_value",
+      "description": "--edge-mode 无值回落默认 and",
+      "args": [
+        "--edge-mode"
+      ],
+      "files": {
+        "data/offline-cache/copy-trade-pairs.json.gz": {
+          "encoding": "cache-text",
+          "data": "{\"meta\":{\"days\":14,\"wallets\":{\"0xaaaa\":{\"buys\":0,\"sells\":3,\"tokens\":60},\"0xbbbb\":{\"buys\":1,\"sells\":3,\"tokens\":60}}},\"pairs\":[{\"k\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xcccccccccccccccccccccccccccccccccccccccc\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xdddddddddddddddddddddddddddddddddddddddd\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|0xcccccccccccccccccccccccccccccccccccccccc\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|0xdddddddddddddddddddddddddddddddddddddddd\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0},{\"k\":\"0xcccccccccccccccccccccccccccccccccccccccc|0xdddddddddddddddddddddddddddddddddddddddd\",\"co\":116,\"sellSync\":84,\"even\":88,\"laterA\":0,\"laterB\":0}]}"
+        }
+      },
+      "expect": {
+        "exitCode": 0,
+        "stdout": "pair 缓存: 6 条（days=14，wallets 统计 2 个）\n判据模式: edgeMode=and (一档两比>=0.7 / 二档两比>=0.85)\n一档强边(co>=50 且 同步卖>=0.7 且 等额>=0.7): 6 条\n二档强边(co>=20 且 同步卖>=0.85 且 等额>=0.85): 0 条\n分发号(零买入纯卖 tokens>=50): 1 个\n大簇(size>=3): 1 个，钱包并集（含分发号）5 个\n簇大小分布: 4:1\nTop10 簇:\n  #0 size=4 maxCo=116 pairs=6 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 0xcccccccccccccccccccccccccccccccccccccccc…\n乌龟案探针 0x371903abb32f5f69b536b77495e92adedfea25da: 未命中（簇可能滑出 14 天窗）\n0x2fe5 分发号探针 0x7154c0de04431c41a97d0f3770d8a31dad4c2022: 未命中（窗口内票数/形状可能变化）\n\n（未写文件；加 --commit 写入）\n",
+        "stderr": "",
+        "files": {}
+      }
+    }
+  ]
+}

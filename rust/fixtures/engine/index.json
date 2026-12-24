@@ -2618,6 +2618,38 @@
     "oracle": "js"
   },
   {
+    "id": "eng-gate0-e4-prefetch-sell-leg",
+    "file": "fixtures/eng-gate0-e4-prefetch-sell-leg.json",
+    "sha256": "c53608e925d1234431d28cfd7dd76ff85051609f48477e2bf93b914667943336",
+    "areas": [
+      "gate0"
+    ],
+    "coverage": {
+      "pointTypes": [],
+      "sellPointTypes": [],
+      "gateArms": [],
+      "factorKeys": []
+    },
+    "tags": [],
+    "oracle": "rust-spec"
+  },
+  {
+    "id": "eng-gate0-e7-online-profile",
+    "file": "fixtures/eng-gate0-e7-online-profile.json",
+    "sha256": "ada8252a17453eb6afc51a3b88df6a4102f0e6d8c2d067dc5ce16a806fb9265f",
+    "areas": [
+      "gate0"
+    ],
+    "coverage": {
+      "pointTypes": [],
+      "sellPointTypes": [],
+      "gateArms": [],
+      "factorKeys": []
+    },
+    "tags": [],
+    "oracle": "rust-spec"
+  },
+  {
     "id": "eng-gate0-gang-platform",
     "file": "fixtures/eng-gate0-gang-platform.json",
     "sha256": "c6c6c86cb6a605fea24fa7b8183cef05a52d8c6802c9bd3b10efd4a62510a8a4",
@@ -2637,6 +2669,54 @@
     "id": "eng-gate0-legacy-leg-field",
     "file": "fixtures/eng-gate0-legacy-leg-field.json",
     "sha256": "62bbdc3424c5361693966274aaab1ba61b983ccd2bb31c8e91c1e3c00a5405ad",
+    "areas": [
+      "gate0"
+    ],
+    "coverage": {
+      "pointTypes": [],
+      "sellPointTypes": [],
+      "gateArms": [],
+      "factorKeys": []
+    },
+    "tags": [],
+    "oracle": "rust-spec"
+  },
+  {
+    "id": "eng-gate0-positive-u3-observation-signals",
+    "file": "fixtures/eng-gate0-positive-u3-observation-signals.json",
+    "sha256": "2a7201736666b3ee816056071d362d4ecafd8f1148128a43ad8f012b2b3b829c",
+    "areas": [
+      "gate0"
+    ],
+    "coverage": {
+      "pointTypes": [],
+      "sellPointTypes": [],
+      "gateArms": [],
+      "factorKeys": []
+    },
+    "tags": [],
+    "oracle": "rust-spec"
+  },
+  {
+    "id": "eng-gate0-u1-missing-module",
+    "file": "fixtures/eng-gate0-u1-missing-module.json",
+    "sha256": "0efbdc610b7a7dab57ad85c816cc94b49a6fe8ef37e94eea2b62357319e3b0e0",
+    "areas": [
+      "gate0"
+    ],
+    "coverage": {
+      "pointTypes": [],
+      "sellPointTypes": [],
+      "gateArms": [],
+      "factorKeys": []
+    },
+    "tags": [],
+    "oracle": "rust-spec"
+  },
+  {
+    "id": "eng-gate0-u2-signal-gate-only",
+    "file": "fixtures/eng-gate0-u2-signal-gate-only.json",
+    "sha256": "de04ca1184fc572623905ffa881d6deb03a4cfc64a6b21a9f3ba292b844073e2",
     "areas": [
       "gate0"
     ],

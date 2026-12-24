@@ -147,7 +147,7 @@ fn m5_t9_engine_coverage_diff_zero_and_registry_consistent() {
     assert_eq!(kinds.get("point_type_classify").copied().unwrap_or(0), 29);
     assert_eq!(kinds.get("sell_point_type_classify").copied().unwrap_or(0), 7);
     assert_eq!(kinds.get("arm_evaluate").copied().unwrap_or(0), 119);
-    assert!(kinds.get("gate0").copied().unwrap_or(0) >= 2, "gate0 fixtures present");
+    assert_eq!(kinds.get("gate0").copied().unwrap_or(0), 7, "gate0 fixtures present (2 original + 5 M2)");
     assert!(kinds.get("module_contract").copied().unwrap_or(0) >= 8);
     assert!(kinds.get("engine_scenario").copied().unwrap_or(0) >= 10);
 
@@ -178,6 +178,11 @@ fn m5_t9_fixture_families_and_outputs_registered() {
     let required = [
         "eng-gate0-gang-platform",
         "eng-gate0-legacy-leg-field",
+        "eng-gate0-u1-missing-module",
+        "eng-gate0-u2-signal-gate-only",
+        "eng-gate0-e4-prefetch-sell-leg",
+        "eng-gate0-e7-online-profile",
+        "eng-gate0-positive-u3-observation-signals",
         "eng-key-trend-factors-001",
         "eng-live-pre-trade-check-001",
         "eng-live-gas-bid-001",
@@ -321,7 +326,7 @@ fn m5_t9_recorder_and_coverage_scripts_contract() {
     assert_eq!(report["expectedCounts"]["sellPointTypes"], 7);
     assert_eq!(report["expectedCounts"]["gateArms"], 119);
     assert_eq!(report["expectedCounts"]["factorKeys"], 490);
-    assert_eq!(report["engineFixtures"]["indexCount"], 179);
+    assert_eq!(report["engineFixtures"]["indexCount"], 184);
     assert_eq!(report["registryCrossCheck"]["versions"]["POINT_TYPE_VERSION"]["registry"], "PT333");
     assert_eq!(report["registryCrossCheck"]["versions"]["SELL_POINT_TYPE_VERSION"]["registry"], "SPT8");
     assert_eq!(report["registryCrossCheck"]["versions"]["FACTOR_PREBUY_VERSION"]["registry"], "FP183");

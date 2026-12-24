@@ -121,6 +121,15 @@ function buildOps() {
   add('roster.checkSanityGate', 'csg_small_reasons', { prev: null, next: { clusters: [], distributors: [], wallets: [] } }, () => SU.checkSanityGate({ prev: null, next: { clusters: [], distributors: [], wallets: [] } }));
   add('roster.checkSanityGate', 'csg_ok_big', { prev: prevRoster, next: bigNext, scan: { pairs: 10, rows_memory: 5 }, build: { written_wallets: 250, written_clusters: 25, tier1_edges: 60, source_days: 14 } }, () => SU.checkSanityGate({ prev: prevRoster, next: bigNext, scan: { pairs: 10, rows_memory: 5 }, build: { written_wallets: 250, written_clusters: 25, tier1_edges: 60, source_days: 14 } }));
   add('roster.checkSanityGate', 'csg_churn_build', { prev: prevRoster, next: bigNext, scan: { pairs: 0, rows_memory: 0 }, build: { written_wallets: 249, written_clusters: 24, tier1_edges: 49, source_days: 7 } }, () => SU.checkSanityGate({ prev: prevRoster, next: bigNext, scan: { pairs: 0, rows_memory: 0 }, build: { written_wallets: 249, written_clusters: 24, tier1_edges: 49, source_days: 7 } }));
+  add('roster.checkSanityGate', 'csg_limits_extra', { prev: null, next: bigNext, limits: { minClusters: 0, extraKey: 'keep' } }, () => SU.checkSanityGate({ prev: null, next: bigNext, limits: { minClusters: 0, extraKey: 'keep' } }));
+  add('roster.checkSanityGate', 'csg_limits_types', { prev: null, next: { clusters: [], distributors: [], wallets: [] }, limits: { minClusters: null, minWallets: '1', minTier1Edges: true } }, () => SU.checkSanityGate({ prev: null, next: { clusters: [], distributors: [], wallets: [] }, limits: { minClusters: null, minWallets: '1', minTier1Edges: true } }));
+  add('roster.checkSanityGate', 'csg_build_strings', { prev: prevRoster, next: bigNext, scan: { pairs: '0', rows_memory: '5' }, build: { written_wallets: '250', written_clusters: '25', tier1_edges: '60', source_days: '14' } }, () => SU.checkSanityGate({ prev: prevRoster, next: bigNext, scan: { pairs: '0', rows_memory: '5' }, build: { written_wallets: '250', written_clusters: '25', tier1_edges: '60', source_days: '14' } }));
+  add('roster.semanticRosterKey', 'srk_array', { obj: [] }, () => SU.semanticRosterKey([]));
+  const strPair = new Map([[pk(A, B), { co: '50', sellSync: '40', even: '40', laterA: '1', laterB: '2' }]]);
+  add('roster.buildRoster', 'cr_string_stats', { pairs: [...strPair.entries()], opts: { coThr: 50, sellSyncThr: 0, evenThr: 0, minFollowers: 1, memberNeedsLeader: false, orphanRescue: true, extremeCo: 200, extremeRatio: 0.8, rescueHops: 1 } }, () => {
+    const r = CR.buildRoster(strPair, { coThr: 50, sellSyncThr: 0, evenThr: 0, minFollowers: 1, memberNeedsLeader: false, orphanRescue: true, extremeCo: 200, extremeRatio: 0.8, rescueHops: 1 });
+    return { wallets: r.wallets, rescued: [...r.rescued] };
+  });
 
   // copy roster build (wrap to JSON-able: wallets + rescued list)
   const TGT = '0x8e0f6784f7b8fa6327943f9beaf041e3a983b086';

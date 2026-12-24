@@ -1,0 +1,35 @@
+{
+  "fixtureId": "bt-quirk-case-count-null",
+  "slice": "M2-T2",
+  "baselineCommit": "093732b3",
+  "locale": "C.UTF-8",
+  "tz": "UTC",
+  "versions": {
+    "PT": "PT333",
+    "SPT": "SPT8",
+    "FP": "FP183",
+    "CF": "CF1",
+    "AF": "AF3",
+    "BPF": "BPF3"
+  },
+  "coverage": {
+    "pointTypes": {},
+    "sellPointTypes": {},
+    "gateArms": {},
+    "factorKeys": {}
+  },
+  "quirk": "Q-CASE-2",
+  "input": {
+    "collectionId": "c1",
+    "caseName": "Set1",
+    "count": null,
+    "pages": []
+  },
+  "expected": {
+    "tokenMetaSize": 0,
+    "pageCalls": 0,
+    "throw": false,
+    "lastLog": "Case 集合通道 token 集: 0 票（Set1）"
+  },
+  "expectMode": "exact"
+}

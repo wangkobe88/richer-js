@@ -1,0 +1,78 @@
+{
+  "fixtureId": "bt-t4-loop-001",
+  "slice": "M2-T4",
+  "baselineCommit": "093732b3",
+  "locale": "C.UTF-8",
+  "tz": "UTC",
+  "versions": {
+    "PT": "PT333",
+    "SPT": "SPT8",
+    "FP": "FP183",
+    "CF": "CF1",
+    "AF": "AF3",
+    "BPF": "BPF3"
+  },
+  "coverage": {
+    "pointTypes": {},
+    "sellPointTypes": {},
+    "gateArms": {},
+    "factorKeys": {}
+  },
+  "input": {
+    "ticks": [
+      {
+        "token_address": "0xT",
+        "timestamp": 1000,
+        "bnb_amount": 0.0005,
+        "block_number": 1
+      },
+      {
+        "token_address": "0xT",
+        "timestamp": 1100,
+        "bnb_amount": 0.1,
+        "block_number": 2
+      },
+      {
+        "token_address": "0xT",
+        "timestamp": 1350,
+        "bnb_amount": 0.1,
+        "block_number": 3
+      }
+    ],
+    "config": {
+      "signalDebounceMs": 200,
+      "signalDebounceMaxWaitMs": 1000,
+      "dustTickGate": true,
+      "minTickBnb": 0.001
+    }
+  },
+  "expected": {
+    "dustTicksSkipped": 1,
+    "debounceFired": 2,
+    "debounceSuppressed": 1,
+    "processedDataPoints": 3,
+    "stageOrder": [
+      "yield",
+      "stall",
+      "advance",
+      "snapshot",
+      "register",
+      "burst",
+      "premise",
+      "processTick",
+      "build",
+      "route",
+      "stopLossScan",
+      "graduation"
+    ],
+    "logsMustContain": [
+      "📊 开始回放",
+      "✅ 回放完成",
+      "收益统计已写入"
+    ],
+    "logsMustNotContain": [
+      "❌ 回放执行失败"
+    ]
+  },
+  "expectMode": "exact"
+}

@@ -7,6 +7,9 @@ license.workspace = true
 [dependencies]
 richer-core = { path = "../richer-core" }
 richer-strategy = { path = "../richer-strategy" }
+richer-fa = { path = "../richer-fa" }
+richer-engine = { path = "../richer-engine" }
+indexmap.workspace = true
 rust_decimal.workspace = true
 serde.workspace = true
 serde_json.workspace = true

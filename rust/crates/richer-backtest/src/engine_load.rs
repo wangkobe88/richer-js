@@ -53,6 +53,11 @@ pub struct ReplayTick {
     pub price_outlier: bool,
     pub platform: String,
     pub quote_token: Option<String>,
+    /// Block-clock annotation (`tick.vt`); absent until annotated.
+    pub vt: Option<f64>,
+    /// Added in place by `ensureTicksBlockTime` / TPA preload (never part of
+    /// the initial 15-key tick object).
+    pub block_time: Option<String>,
 }
 
 fn num_json(x: f64) -> Value {
@@ -64,6 +69,51 @@ fn num_json(x: f64) -> Value {
 }
 
 impl ReplayTick {
+    /// Ordered `JsonValue` form matching JS `_ticks` objects (used by
+    /// block-clock annotation / memPull / TPA index; `vt`/`block_time` only
+    /// present when set).
+    pub fn to_js_json(&self) -> JsonValue {
+        let mut entries: Vec<(String, JsonValue)> = vec![
+            ("token_address".into(), JsonValue::String(self.token_address.clone())),
+            ("trade_type".into(), JsonValue::String(self.trade_type.clone())),
+            ("trader_address".into(), JsonValue::String(self.trader_address.clone())),
+            (
+                "sender_address".into(),
+                self.sender_address
+                    .as_ref()
+                    .map(|s| JsonValue::String(s.clone()))
+                    .unwrap_or(JsonValue::Null),
+            ),
+            ("price_bnb".into(), JsonValue::Number(self.price_bnb)),
+            (
+                "price_usd".into(),
+                self.price_usd.map(JsonValue::Number).unwrap_or(JsonValue::Null),
+            ),
+            ("bnb_amount".into(), JsonValue::Number(self.bnb_amount)),
+            ("token_amount".into(), JsonValue::Number(self.token_amount)),
+            ("block_number".into(), JsonValue::Number(self.block_number)),
+            ("timestamp".into(), JsonValue::Number(self.timestamp)),
+            ("tx_hash".into(), JsonValue::String(self.tx_hash.clone())),
+            ("log_index".into(), JsonValue::Number(self.log_index)),
+            ("price_outlier".into(), JsonValue::Bool(self.price_outlier)),
+            ("platform".into(), JsonValue::String(self.platform.clone())),
+            (
+                "quote_token".into(),
+                self.quote_token
+                    .as_ref()
+                    .map(|s| JsonValue::String(s.clone()))
+                    .unwrap_or(JsonValue::Null),
+            ),
+        ];
+        if let Some(vt) = self.vt {
+            entries.push(("vt".into(), JsonValue::Number(vt)));
+        }
+        if let Some(bt) = &self.block_time {
+            entries.push(("block_time".into(), JsonValue::String(bt.clone())));
+        }
+        JsonValue::Object(entries)
+    }
+
     /// Fixture/JSON-compatible object (`_ticks` shape in JS engine).
     pub fn to_json(&self) -> Value {
         let mut m = Map::new();
@@ -97,6 +147,12 @@ impl ReplayTick {
                 .map(|s| Value::String(s.clone()))
                 .unwrap_or(Value::Null),
         );
+        if let Some(vt) = self.vt {
+            m.insert("vt".into(), num_json(vt));
+        }
+        if let Some(bt) = &self.block_time {
+            m.insert("block_time".into(), Value::String(bt.clone()));
+        }
         Value::Object(m)
     }
 }
@@ -209,6 +265,8 @@ fn build_tick(j: &JsonValue, strip_sender: bool) -> ReplayTick {
         price_outlier: get("price_outlier").truthy(),
         platform: js_str_field(Some(get("platform"))),
         quote_token: js_opt_str(Some(get("quote_token"))),
+        vt: None,
+        block_time: None,
     }
 }
 
@@ -246,7 +304,7 @@ fn own_row_json(row: TickRow) -> JsonValue {
     js_json::parse_json(&row.raw).unwrap_or(JsonValue::Null)
 }
 
-fn fetch_head_prefetch<C: TickQueryClient>(
+fn fetch_head_prefetch<C: TickQueryClient + ?Sized>(
     client: &mut C,
     case_collection_id: Option<&str>,
     sleeper: &dyn Sleeper,
@@ -270,7 +328,7 @@ fn fetch_head_prefetch<C: TickQueryClient>(
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn load_wss_ticks<C: TickQueryClient>(
+pub fn load_wss_ticks<C: TickQueryClient + ?Sized>(
     client: &mut C,
     config: &EngineLoadConfig,
     cache_dir: &Path,

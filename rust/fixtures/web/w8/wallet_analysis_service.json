@@ -456,6 +456,140 @@
       }
     },
     {
+      "id": "w8s-label-falsy-pure-zero",
+      "kind": "label",
+      "input": {
+        "categories": {
+          "fake_pump": 1,
+          "no_user": 1
+        },
+        "config": {
+          "pureFakePumpThreshold": 0
+        }
+      },
+      "clock_ms": 1798156800000,
+      "env": {
+        "AVE_API_KEY": null
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "responses": {}
+      },
+      "stubs": [],
+      "expect": {
+        "ok": true,
+        "result": {
+          "label": "pump_group",
+          "confidence": 0.5,
+          "reason": "纯流水盘占比50.0%"
+        },
+        "db_calls": [],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8s-label-falsy-pure-null",
+      "kind": "label",
+      "input": {
+        "categories": {
+          "fake_pump": 1,
+          "no_user": 1
+        },
+        "config": {
+          "pureFakePumpThreshold": null
+        }
+      },
+      "clock_ms": 1798156800000,
+      "env": {
+        "AVE_API_KEY": null
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "responses": {}
+      },
+      "stubs": [],
+      "expect": {
+        "ok": true,
+        "result": {
+          "label": "pump_group",
+          "confidence": 0.5,
+          "reason": "纯流水盘占比50.0%"
+        },
+        "db_calls": [],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8s-label-falsy-mixed-zero",
+      "kind": "label",
+      "input": {
+        "categories": {
+          "fake_pump": 2,
+          "no_user": 4
+        },
+        "config": {
+          "minFakePumpCount": 1,
+          "mixedFakePumpThreshold": 0
+        }
+      },
+      "clock_ms": 1798156800000,
+      "env": {
+        "AVE_API_KEY": null
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "responses": {}
+      },
+      "stubs": [],
+      "expect": {
+        "ok": true,
+        "result": {
+          "label": "pump_group",
+          "confidence": 0.26666666666666666,
+          "reason": "混合型重度流水盘 (2次, 33.3%)"
+        },
+        "db_calls": [],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8s-label-falsy-mixed-false",
+      "kind": "label",
+      "input": {
+        "categories": {
+          "fake_pump": 2,
+          "no_user": 4
+        },
+        "config": {
+          "minFakePumpCount": 1,
+          "mixedFakePumpThreshold": false
+        }
+      },
+      "clock_ms": 1798156800000,
+      "env": {
+        "AVE_API_KEY": null
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "responses": {}
+      },
+      "stubs": [],
+      "expect": {
+        "ok": true,
+        "result": {
+          "label": "pump_group",
+          "confidence": 0.26666666666666666,
+          "reason": "混合型重度流水盘 (2次, 33.3%)"
+        },
+        "db_calls": [],
+        "http_calls": []
+      }
+    },
+    {
       "id": "w8s-label-string-counts-add",
       "kind": "label",
       "input": {

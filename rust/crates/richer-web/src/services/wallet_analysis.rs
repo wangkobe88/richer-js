@@ -188,11 +188,13 @@ fn jv_get<'a>(obj: &'a JsVal, key: &str) -> Option<&'a JsVal> {
     }
 }
 
+/// Config lookup for `{...ALGORITHM_CONFIG, ...algorithmConfig}`: an override
+/// key wins even when its value is falsy (`0` / `null` / `false` / `""`);
+/// only a missing key falls back to the default.
 fn jv_get_default(obj: &JsVal, key: &str, default: f64) -> JsVal {
-    match jv_get(obj, key) {
-        Some(v) if v.js_truthy() => v.clone(),
-        _ => JsVal::Number(default),
-    }
+    jv_get(obj, key)
+        .cloned()
+        .unwrap_or(JsVal::Number(default))
 }
 
 fn js_add(a: &JsVal, b: &JsVal) -> JsVal {

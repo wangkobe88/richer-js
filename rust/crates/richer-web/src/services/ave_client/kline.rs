@@ -17,16 +17,15 @@ fn is_valid_interval(v: &JsVal) -> bool {
     }
 }
 
-fn value_length(v: &Value) -> Option<f64> {
+fn points_length_gt_zero(v: &Value) -> bool {
     match v {
-        Value::Array(items) => Some(items.len() as f64),
-        Value::String(s) => Some(s.encode_utf16().count() as f64),
-        Value::Object(map) => map.get("length").and_then(|l| match l {
-            Value::Number(n) => n.as_f64(),
-            Value::String(s) => s.parse::<f64>().ok(),
-            _ => None,
-        }),
-        _ => None,
+        Value::Array(items) => !items.is_empty(),
+        Value::String(s) => !s.is_empty(),
+        Value::Object(map) => match map.get("length") {
+            Some(len) => js_rel_gt(&JsVal::from_json_value(len), &JsVal::Number(0.0)),
+            None => false,
+        },
+        _ => false,
     }
 }
 
@@ -107,8 +106,7 @@ impl AveClient {
             Some(&JsVal::Number(1.0)),
         )?;
         let points = prop_of(&kline, "points")?.unwrap_or(Value::Array(Vec::new()));
-        let has_points = js_truthy_opt(Some(&points))
-            && value_length(&points).map(|n| n > 0.0).unwrap_or(false);
+        let has_points = js_truthy_opt(Some(&points)) && points_length_gt_zero(&points);
         if !has_points {
             return Err(AveError::plain(format!(
                 "无法获取代币 {original_token} 的价格数据"
