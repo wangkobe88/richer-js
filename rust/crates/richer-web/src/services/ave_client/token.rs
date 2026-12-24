@@ -86,10 +86,10 @@ impl AveClient {
             return Err(AveError::plain("tokenIds不能为空"));
         }
         if let Some(len) = jsval_length(token_ids) {
-            if len == 0.0 {
+            if len.js_strict_eq(&JsVal::Number(0.0)) {
                 return Err(AveError::plain("tokenIds不能为空"));
             }
-            if len > 200.0 {
+            if js_rel_gt(&len, &JsVal::Number(200.0)) {
                 return Err(AveError::plain("tokenIds不能超过200个"));
             }
         }

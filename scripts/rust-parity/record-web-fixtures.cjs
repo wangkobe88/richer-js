@@ -10024,6 +10024,44 @@ function buildW8WalletAnalysisCases() {
     state: { wallet_profiles: [labelRows[1]] },
   });
 
+  // W8-N1: falsy algorithmConfig overrides must win over defaults.
+  const lblFalsyState = {
+    state: { wallet_profiles: [w8Profile({ id: 'lf1', wallet_address: W8_WA, categories: { fake_pump: 1, no_user: 1 } })] },
+  };
+  for (const [tag, ac] of [
+    ['pure-zero', { pureFakePumpThreshold: 0 }],
+    ['pure-null', { pureFakePumpThreshold: null }],
+    ['pure-false', { pureFakePumpThreshold: false }],
+    ['pure-empty', { pureFakePumpThreshold: '' }],
+    ['min-zero', { minFakePumpCount: 0 }],
+    ['min-null', { minFakePumpCount: null }],
+  ]) {
+    add({
+      id: `w8-wa-labels-falsy-${tag}`,
+      method: 'POST',
+      path: '/api/wallet-analysis/generate-labels',
+      body: { algorithmConfig: ac },
+      state: lblFalsyState.state,
+    });
+  }
+  const lblFalsy2State = {
+    state: { wallet_profiles: [w8Profile({ id: 'lf2', wallet_address: W8_WA, categories: { fake_pump: 2, no_user: 4 } })] },
+  };
+  for (const [tag, ac] of [
+    ['mixed-threshold-false', { minFakePumpCount: 1, mixedFakePumpThreshold: false }],
+    ['mixed-threshold-zero', { minFakePumpCount: 1, mixedFakePumpThreshold: 0 }],
+    ['mixed-threshold-null', { minFakePumpCount: 1, mixedFakePumpThreshold: null }],
+    ['mixed-threshold-empty', { minFakePumpCount: 1, mixedFakePumpThreshold: '' }],
+  ]) {
+    add({
+      id: `w8-wa-labels-falsy-${tag}`,
+      method: 'POST',
+      path: '/api/wallet-analysis/generate-labels',
+      body: { algorithmConfig: ac },
+      state: lblFalsy2State.state,
+    });
+  }
+
   // sync-to-wallets
   const syncProfiles = [
     w8Profile({ wallet_address: W8_WA, label: 'pump_group' }),
@@ -11439,6 +11477,10 @@ function buildW8ServiceCases() {
   add(base('w8s-label-config-string-threshold', 'label', { categories: { fake_pump: 1, no_user: 1 }, config: { pureFakePumpThreshold: '0.5' } }));
   add(base('w8s-label-null-categories', 'label', { categories: null }));
   add(base('w8s-label-missing-categories', 'label', {}));
+  add(base('w8s-label-falsy-pure-zero', 'label', { categories: { fake_pump: 1, no_user: 1 }, config: { pureFakePumpThreshold: 0 } }));
+  add(base('w8s-label-falsy-pure-null', 'label', { categories: { fake_pump: 1, no_user: 1 }, config: { pureFakePumpThreshold: null } }));
+  add(base('w8s-label-falsy-mixed-zero', 'label', { categories: { fake_pump: 2, no_user: 4 }, config: { minFakePumpCount: 1, mixedFakePumpThreshold: 0 } }));
+  add(base('w8s-label-falsy-mixed-false', 'label', { categories: { fake_pump: 2, no_user: 4 }, config: { minFakePumpCount: 1, mixedFakePumpThreshold: false } }));
   add(base('w8s-label-string-counts-add', 'label', { categories: { fake_pump: '2', no_user: '3' } }));
   add(base('w8s-label-nan-ratio', 'label', { categories: { fake_pump: '0', no_user: 0 } }));
 

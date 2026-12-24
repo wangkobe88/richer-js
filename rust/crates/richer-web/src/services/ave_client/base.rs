@@ -234,75 +234,136 @@ pub fn build_curl_config(req: &AveHttpRequest) -> String {
 }
 
 static CURL_CONFIG_SEQ: AtomicU64 = AtomicU64::new(0);
+const CURL_CONFIG_ATTEMPTS: u32 = 100;
+
+/// Drop guard for the `-K` temp config: removes the file on every exit path
+/// (success, spawn/wait/write failure, panic).
+struct TempConfigFile {
+    path: std::path::PathBuf,
+}
+
+impl Drop for TempConfigFile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.path);
+    }
+}
+
+/// Create a brand-new `0600` curl config file (`create_new`, never reusing or
+/// truncating an existing path such as a pre-planted symlink/0644 file).
+/// Collisions retry with a new name; any write failure removes the file via
+/// the Drop guard.
+fn write_curl_config_in(
+    dir: &std::path::Path,
+    pid: u32,
+    base_seq: u64,
+    content: &str,
+) -> Result<TempConfigFile, String> {
+    use std::io::Write;
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    for attempt in 0..CURL_CONFIG_ATTEMPTS {
+        let path = dir.join(format!("richer-web-ave-{pid}-{base_seq}-{attempt}.conf"));
+        match opts.open(&path) {
+            Ok(mut file) => {
+                let guard = TempConfigFile { path };
+                if let Err(err) = file
+                    .write_all(content.as_bytes())
+                    .and_then(|_| file.flush())
+                {
+                    drop(file);
+                    return Err(format!("curl config write failed: {err}"));
+                }
+                drop(file);
+                return Ok(guard);
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(err) => return Err(format!("curl config create failed: {err}")),
+        }
+    }
+    Err("curl config create failed: exhausted temp file names".to_string())
+}
+
+/// Build curl argv without URL / API key (both live in the `0600` `-K` config
+/// file; request body is piped on stdin). Mirrors axios 1.13.4 defaults:
+/// follow redirects (follow-redirects maxRedirects default 21 via `-L
+/// --max-redirs 21`), ignore proxy environment (`--noproxy *`).
+pub fn build_curl_args(
+    req: &AveHttpRequest,
+    timeout_ms: u64,
+    config_path: &str,
+) -> Vec<String> {
+    let timeout_sec = format!("{:.3}", timeout_ms as f64 / 1000.0);
+    let mut args: Vec<String> = vec![
+        "--silent".to_string(),
+        "--show-error".to_string(),
+        "--location".to_string(),
+        "--max-redirs".to_string(),
+        "21".to_string(),
+        "--noproxy".to_string(),
+        "*".to_string(),
+        "--max-time".to_string(),
+        timeout_sec,
+        "--request".to_string(),
+        req.method.clone(),
+        "--config".to_string(),
+        config_path.to_string(),
+        "--write-out".to_string(),
+        "\n%{http_code}".to_string(),
+    ];
+    if req.body_text.is_some() {
+        args.push("--data-binary".to_string());
+        args.push("@-".to_string());
+    }
+    args
+}
 
 fn curl_send(req: &AveHttpRequest) -> Result<AveHttpOutcome, String> {
+    curl_send_in(req, "curl", &std::env::temp_dir())
+}
+
+/// Execute curl via an explicit program path and config directory (production
+/// uses `curl` + `std::env::temp_dir()`; tests inject a fake script + tempdir).
+fn curl_send_in(
+    req: &AveHttpRequest,
+    program: &str,
+    config_dir: &std::path::Path,
+) -> Result<AveHttpOutcome, String> {
     use std::io::Write;
     use std::process::{Command, Stdio};
     let config = build_curl_config(req);
-    let dir = std::env::temp_dir();
     let pid = std::process::id();
     let seq = CURL_CONFIG_SEQ.fetch_add(1, Ordering::SeqCst);
-    let path = dir.join(format!("richer-web-ave-{pid}-{seq}.conf"));
-    {
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            let mut f = std::fs::OpenOptions::new()
-                .create(true)
-                .write(true)
-                .truncate(true)
-                .mode(0o600)
-                .open(&path)
-                .map_err(|e| format!("curl config create failed: {e}"))?;
-            f.write_all(config.as_bytes())
-                .map_err(|e| format!("curl config write failed: {e}"))?;
-        }
-        #[cfg(not(unix))]
-        {
-            std::fs::write(&path, config.as_bytes())
-                .map_err(|e| format!("curl config write failed: {e}"))?;
-        }
-    }
-    let timeout_sec = format!("{:.3}", req.timeout_ms as f64 / 1000.0);
-    let mut cmd = Command::new("curl");
-    cmd.arg("--silent")
-        .arg("--show-error")
-        .arg("--max-time")
-        .arg(&timeout_sec)
-        .arg("--request")
-        .arg(&req.method)
-        .arg("--config")
-        .arg(&path)
-        .arg("--write-out")
-        .arg("\n%{http_code}");
-    if req.body_text.is_some() {
-        cmd.arg("--data-binary").arg("@-");
-    }
-    cmd.stdin(if req.body_text.is_some() {
+    let guard = write_curl_config_in(config_dir, pid, seq, &config)?;
+    let config_path = guard.path.to_string_lossy().to_string();
+    let args = build_curl_args(req, req.timeout_ms, &config_path);
+    let has_body = req.body_text.is_some();
+    let mut cmd = Command::new(program);
+    cmd.args(&args);
+    cmd.stdin(if has_body {
         Stdio::piped()
     } else {
         Stdio::null()
     })
     .stdout(Stdio::piped())
     .stderr(Stdio::piped());
-    let mut child = match cmd.spawn() {
-        Ok(c) => c,
-        Err(err) => {
-            let _ = std::fs::remove_file(&path);
-            return Err(format!("curl spawn failed: {err}"));
+    let mut child = cmd.spawn().map_err(|e| format!("curl spawn failed: {e}"))?;
+    if let Some(body) = &req.body_text {
+        if let Some(mut stdin) = child.stdin.take() {
+            // Match previous behavior: a broken pipe here must not mask a curl
+            // response/exit status; EOF close lets curl finish and be reaped.
+            let _ = stdin.write_all(body.as_bytes());
         }
-    };
-    if let (Some(body), Some(mut stdin)) = (&req.body_text, child.stdin.take()) {
-        let _ = stdin.write_all(body.as_bytes());
     }
-    let output = match child.wait_with_output() {
-        Ok(o) => o,
-        Err(err) => {
-            let _ = std::fs::remove_file(&path);
-            return Err(format!("curl wait failed: {err}"));
-        }
-    };
-    let _ = std::fs::remove_file(&path);
+    let output = child
+        .wait_with_output()
+        .map_err(|e| format!("curl wait failed: {e}"))?;
+    // Drop removes the temp config before response mapping/return.
+    drop(guard);
     if !output.status.success() {
         let exit = output.status.code().unwrap_or(-1);
         let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
@@ -599,9 +660,14 @@ pub fn entries_of(v: &Value) -> Result<Vec<(String, Value)>, AveError> {
             .map(|(i, val)| (i.to_string(), val.clone()))
             .collect()),
         Value::String(s) => Ok(s
-            .chars()
+            .encode_utf16()
             .enumerate()
-            .map(|(i, c)| (i.to_string(), Value::String(c.to_string())))
+            .map(|(i, u)| {
+                (
+                    i.to_string(),
+                    Value::String(String::from_utf16_lossy(&[u])),
+                )
+            })
             .collect()),
         Value::Null => Err(AveError::type_error(
             "Cannot convert undefined or null to object",
@@ -667,23 +733,91 @@ pub fn axios_query_encode(s: &str) -> String {
         .replace("%20", "+")
 }
 
-fn visit_param(key: String, value: &JsVal, out: &mut Vec<(String, String)>) {
+fn is_visitable(value: &JsVal) -> bool {
+    matches!(value, JsVal::Array(_) | JsVal::Object(_))
+}
+
+fn remove_brackets(key: &str) -> &str {
+    key.strip_suffix("[]").unwrap_or(key)
+}
+
+/// axios `toFormData.renderKey(path, key, false)`: root key is returned
+/// verbatim; every token (including `path`) is stripped of a trailing `[]`
+/// and path continuation is wrapped as `[token]`.
+fn render_key(path: &[String], key: &str) -> String {
+    if path.is_empty() {
+        return key.to_string();
+    }
+    let mut out = String::new();
+    for (i, token) in path
+        .iter()
+        .map(String::as_str)
+        .chain(std::iter::once(key))
+        .enumerate()
+    {
+        let token = remove_brackets(token);
+        if i == 0 {
+            out.push_str(token);
+        } else {
+            out.push('[');
+            out.push_str(token);
+            out.push(']');
+        }
+    }
+    out
+}
+
+fn push_scalar_param(key: String, value: &JsVal, out: &mut Vec<(String, String)>) {
     match value {
-        JsVal::Undefined | JsVal::Null => {}
-        JsVal::Array(items) => {
-            let arr_key = format!("{key}[]");
-            for item in items.iter() {
-                visit_param(arr_key.clone(), item, out);
-            }
-        }
-        JsVal::Object(entries) => {
-            for (k, v) in entries.iter() {
-                visit_param(format!("{key}[{k}]"), v, out);
-            }
-        }
         JsVal::Bool(b) => out.push((key, if *b { "true" } else { "false" }.to_string())),
         JsVal::Number(n) => out.push((key, jsnum::number_to_string(*n))),
         JsVal::String(s) => out.push((key, s.clone())),
+        _ => {}
+    }
+}
+
+fn visit_param_entry(value: &JsVal, key: &str, path: &[String], out: &mut Vec<(String, String)>) {
+    if matches!(value, JsVal::Undefined | JsVal::Null) {
+        return;
+    }
+    if path.is_empty() {
+        // Root-level flat array: `key[]=a&key[]=b` (also normalizes a key
+        // already ending in `[]`).
+        if let JsVal::Array(items) = value {
+            if items.iter().all(|item| !is_visitable(item)) {
+                let flat_key = format!("{}[]", remove_brackets(key));
+                for item in items.iter() {
+                    if !matches!(item, JsVal::Undefined | JsVal::Null) {
+                        push_scalar_param(flat_key.clone(), item, out);
+                    }
+                }
+                return;
+            }
+        }
+    }
+    if is_visitable(value) {
+        let mut next: Vec<String> = path.to_vec();
+        next.push(key.to_string());
+        visit_param_build(value, &next, out);
+        return;
+    }
+    let rendered = render_key(path, key);
+    push_scalar_param(rendered, value, out);
+}
+
+fn visit_param_build(value: &JsVal, path: &[String], out: &mut Vec<(String, String)>) {
+    match value {
+        JsVal::Object(entries) => {
+            for (k, v) in entries.iter() {
+                visit_param_entry(v, crate::services::js_trim(k), path, out);
+            }
+        }
+        JsVal::Array(items) => {
+            for (i, v) in items.iter().enumerate() {
+                visit_param_entry(v, &i.to_string(), path, out);
+            }
+        }
+        _ => {}
     }
 }
 
@@ -691,7 +825,8 @@ fn visit_param(key: String, value: &JsVal, out: &mut Vec<(String, String)>) {
 pub fn serialize_params(params: &[(String, JsVal)]) -> String {
     let mut pairs: Vec<(String, String)> = Vec::new();
     for (k, v) in params {
-        visit_param(k.clone(), v, &mut pairs);
+        let key = crate::services::js_trim(k);
+        visit_param_entry(v, key, &[], &mut pairs);
     }
     pairs
         .into_iter()
@@ -827,15 +962,16 @@ pub fn require_keyword(v: &JsVal) -> Result<String, AveError> {
 }
 
 /// `value.length` for array/string/object-ish JsVal (used by `tokenIds`).
-pub fn jsval_length(v: &JsVal) -> Option<f64> {
+/// Returns the raw JS property value so callers can preserve strict `=== 0`
+/// (`"0"` is not `0`) and abstract relational `> 200` semantics.
+pub fn jsval_length(v: &JsVal) -> Option<JsVal> {
     match v {
-        JsVal::Array(items) => Some(items.len() as f64),
-        JsVal::String(s) => Some(s.encode_utf16().count() as f64),
-        JsVal::Object(entries) => entries.iter().find(|(k, _)| k == "length").and_then(|(_, val)| match val {
-            JsVal::Number(n) => Some(*n),
-            JsVal::String(s) => s.parse::<f64>().ok(),
-            _ => None,
-        }),
+        JsVal::Array(items) => Some(JsVal::Number(items.len() as f64)),
+        JsVal::String(s) => Some(JsVal::Number(s.encode_utf16().count() as f64)),
+        JsVal::Object(entries) => entries
+            .iter()
+            .find(|(k, _)| k == "length")
+            .map(|(_, val)| val.clone()),
         _ => None,
     }
 }
@@ -862,5 +998,556 @@ mod tests {
             combine_urls("https://prod.ave-api.com//", "/v2/x"),
             "https://prod.ave-api.com/v2/x"
         );
+    }
+
+    static TEST_DIR_SEQ: AtomicU64 = AtomicU64::new(0);
+
+    fn test_dir(name: &str) -> std::path::PathBuf {
+        let seq = TEST_DIR_SEQ.fetch_add(1, Ordering::SeqCst);
+        let dir = std::env::temp_dir().join(format!(
+            "richer-web-ave-test-{}-{seq}-{name}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        if std::fs::create_dir_all(&dir).is_err() {
+            assert!(false, "create test dir failed: {}", dir.display());
+        }
+        dir
+    }
+
+    fn read_text(path: &std::path::Path) -> String {
+        match std::fs::read_to_string(path) {
+            Ok(text) => text,
+            Err(_) => String::new(),
+        }
+    }
+
+    #[cfg(unix)]
+    fn file_mode(path: &std::path::Path) -> u32 {
+        use std::os::unix::fs::PermissionsExt;
+        match std::fs::metadata(path) {
+            Ok(meta) => meta.permissions().mode() & 0o777,
+            Err(_) => 0,
+        }
+    }
+
+    fn leftover_ave_files(dir: &std::path::Path) -> Vec<String> {
+        let mut out = Vec::new();
+        if let Ok(rd) = std::fs::read_dir(dir) {
+            for entry in rd.flatten() {
+                let name = entry.file_name().to_string_lossy().to_string();
+                if name.starts_with("richer-web-ave-") {
+                    out.push(name);
+                }
+            }
+        }
+        out
+    }
+
+    fn sample_req(body: Option<&str>) -> AveHttpRequest {
+        let mut headers = BTreeMap::new();
+        headers.insert("x-api-key".to_string(), "test-secret-key-123".to_string());
+        headers.insert("accept".to_string(), "*/*".to_string());
+        if body.is_some() {
+            headers.insert("content-type".to_string(), "application/json".to_string());
+        }
+        AveHttpRequest {
+            method: "POST".to_string(),
+            base_url: "https://prod.ave-api.com".to_string(),
+            path: "/v2/tokens/t-bsc".to_string(),
+            url: "https://prod.ave-api.com/v2/tokens/t-bsc?tag=a+b&x=%5B%5D".to_string(),
+            query_string: "tag=a+b&x=%5B%5D".to_string(),
+            query_pairs: vec![
+                ("tag".to_string(), "a b".to_string()),
+                ("x".to_string(), "[]".to_string()),
+            ],
+            headers_subset: headers,
+            body_text: body.map(str::to_string),
+            timeout_ms: 30000,
+        }
+    }
+
+    #[cfg(unix)]
+    fn write_fake_curl(
+        dir: &std::path::Path,
+        out: &std::path::Path,
+        body: &str,
+        status: u16,
+        exit: i32,
+        stderr: &str,
+    ) -> std::path::PathBuf {
+        use std::os::unix::fs::PermissionsExt;
+        let script = dir.join("fake-curl.sh");
+        let out_str = out.to_string_lossy();
+        let body_esc = body
+            .replace('\\', "\\\\")
+            .replace('"', "\\\"")
+            .replace('\n', "\\n");
+        let stderr_esc = stderr
+            .replace('\\', "\\\\")
+            .replace('"', "\\\"")
+            .replace('\n', "\\n");
+        let text = format!(
+            "#!/bin/sh\nout=\"{out}\"\n: > \"$out/argv.txt\"\nprev=\"\"\ncfg=\"\"\nhas_data=0\nfor a in \"$@\"; do\n  printf '%s\\n' \"$a\" >> \"$out/argv.txt\"\n  if [ \"$prev\" = \"--config\" ]; then cfg=\"$a\"; fi\n  if [ \"$a\" = \"--data-binary\" ]; then has_data=1; fi\n  prev=\"$a\"\ndone\nif [ -n \"$cfg\" ] && [ -f \"$cfg\" ]; then\n  cp \"$cfg\" \"$out/config.txt\"\n  (stat -f '%Lp' \"$cfg\" 2>/dev/null || stat -c '%a' \"$cfg\") > \"$out/mode.txt\"\nfi\nif [ \"$has_data\" = \"1\" ]; then cat > \"$out/stdin.txt\"; fi\nif [ \"{exit}\" != \"0\" ]; then printf '%b' \"{stderr}\" >&2; exit {exit}; fi\nprintf '%s\\n%s' \"{body}\" \"{status}\"\n",
+            out = out_str,
+            body = body_esc,
+            status = status,
+            exit = exit,
+            stderr = stderr_esc,
+        );
+        if std::fs::write(&script, text).is_err() {
+            assert!(false, "write fake curl failed");
+        }
+        if std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).is_err() {
+            assert!(false, "chmod fake curl failed");
+        }
+        script
+    }
+
+    fn js_str(s: &str) -> JsVal {
+        JsVal::String(s.to_string())
+    }
+
+    fn js_num(n: f64) -> JsVal {
+        JsVal::Number(n)
+    }
+
+    fn js_obj(pairs: Vec<(&str, JsVal)>) -> JsVal {
+        JsVal::object_from(pairs.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
+    }
+
+    #[test]
+    fn curl_config_is_create_new_0600_and_drop_cleans_up() {
+        let dir = test_dir("cfg-clean");
+        let cfg = match write_curl_config_in(&dir, 4242, 77, "url = \"https://x\"\n") {
+            Ok(c) => c,
+            Err(err) => {
+                assert!(false, "write cfg failed: {err}");
+                let _ = std::fs::remove_dir_all(&dir);
+                return;
+            }
+        };
+        let path = cfg.path.clone();
+        assert!(path.is_file());
+        let text = read_text(&path);
+        assert!(text.contains("url = \"https://x\""));
+        #[cfg(unix)]
+        {
+            assert_eq!(file_mode(&path), 0o600, "temp config must be 0600");
+        }
+        drop(cfg);
+        assert!(!path.exists(), "Drop must remove temp config");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn curl_config_create_new_skips_preexisting_and_preserves_it() {
+        let dir = test_dir("cfg-precreate");
+        let pid = 4242u32;
+        let base_seq = 9u64;
+        let pre = dir.join(format!("richer-web-ave-{pid}-{base_seq}-0.conf"));
+        if std::fs::write(&pre, "PREEXISTING").is_err() {
+            assert!(false, "write preexisting failed");
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            if std::fs::set_permissions(&pre, std::fs::Permissions::from_mode(0o644)).is_err() {
+                assert!(false, "chmod preexisting failed");
+            }
+        }
+        let cfg = match write_curl_config_in(&dir, pid, base_seq, "header = \"x-api-key: k\"\n") {
+            Ok(c) => c,
+            Err(err) => {
+                assert!(false, "write cfg failed: {err}");
+                let _ = std::fs::remove_dir_all(&dir);
+                return;
+            }
+        };
+        assert_ne!(cfg.path, pre, "must not reuse pre-existing path");
+        assert_eq!(read_text(&pre), "PREEXISTING");
+        #[cfg(unix)]
+        {
+            assert_eq!(file_mode(&pre), 0o644);
+            assert_eq!(file_mode(&cfg.path), 0o600);
+        }
+        drop(cfg);
+        assert!(!dir
+            .join(format!("richer-web-ave-{pid}-{base_seq}-1.conf"))
+            .exists());
+        assert!(pre.exists(), "pre-existing file is not ours to delete");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn curl_args_include_redirect_and_noproxy_without_secrets() {
+        let req = sample_req(Some("{\"a\":1}"));
+        let args = build_curl_args(&req, 30000, "/tmp/cfg.conf");
+        let joined = args.join(" ");
+        assert!(args.contains(&"--location".to_string()));
+        assert!(args.contains(&"--max-redirs".to_string()));
+        assert!(args.windows(2).any(|w| w == ["--max-redirs", "21"]));
+        assert!(args.windows(2).any(|w| w == ["--noproxy", "*"]));
+        assert!(args.windows(2).any(|w| w == ["--config", "/tmp/cfg.conf"]));
+        assert!(args.windows(2).any(|w| w == ["--write-out", "\n%{http_code}"]));
+        assert!(args.windows(2).any(|w| w == ["--data-binary", "@-"]));
+        assert!(!joined.contains("prod.ave-api.com"));
+        assert!(!joined.contains("test-secret-key-123"));
+        let cfg = build_curl_config(&req);
+        assert!(cfg.contains("url = \"https://prod.ave-api.com/v2/tokens/t-bsc?tag=a+b&x=%5B%5D\""));
+        assert!(cfg.contains("header = \"x-api-key: test-secret-key-123\""));
+    }
+
+    #[test]
+    fn params_serialization_matches_axios_nested_indexing() {
+        let params = vec![
+            (
+                "a".to_string(),
+                JsVal::array(vec![
+                    JsVal::array(vec![js_num(1.0), js_num(2.0)]),
+                    JsVal::array(vec![js_num(3.0)]),
+                ]),
+            ),
+            (
+                "b".to_string(),
+                JsVal::array(vec![
+                    js_obj(vec![("x", js_num(1.0))]),
+                    js_obj(vec![("y", JsVal::array(vec![js_num(2.0), js_num(3.0)]))]),
+                ]),
+            ),
+            (
+                "c".to_string(),
+                js_obj(vec![("d", js_obj(vec![("e", js_str("f"))]))]),
+            ),
+            (
+                "k[]".to_string(),
+                JsVal::array(vec![js_str("a"), js_str("b")]),
+            ),
+        ];
+        assert_eq!(
+            serialize_params(&params),
+            "a%5B0%5D%5B0%5D=1&a%5B0%5D%5B1%5D=2&a%5B1%5D%5B0%5D=3&b%5B0%5D%5Bx%5D=1&b%5B1%5D%5By%5D%5B0%5D=2&b%5B1%5D%5By%5D%5B1%5D=3&c%5Bd%5D%5Be%5D=f&k%5B%5D=a&k%5B%5D=b"
+        );
+    }
+
+    #[test]
+    fn execute_query_url_method_and_body_semantics_match_axios() {
+        use crate::services::ave_client::AveClient;
+        use serde_json::json;
+        use std::sync::Arc;
+        let stub = || json!({"kind": "response", "status": 200, "body_text": "{\"data\":{}}"});
+        let fake = match FakeAveHttp::new(vec![stub(), stub(), stub(), stub(), stub()]) {
+            Ok(f) => Arc::new(f),
+            Err(err) => {
+                assert!(false, "fake ave http: {err}");
+                return;
+            }
+        };
+        let client = AveClient::new(
+            fake.clone(),
+            "https://prod.ave-api.com",
+            30000,
+            Some("k".into()),
+        );
+
+        // query non-empty: strip #fragment, append with ?
+        let _ = client.raw_request(
+            "GET",
+            "/v2/x#frag",
+            &[("a".to_string(), js_num(1.0))],
+            None,
+        );
+        // endpoint already has query + params: append with &, query_string includes both
+        let _ = client.raw_request(
+            "GET",
+            "/v2/x?a=1",
+            &[
+                ("b".to_string(), js_num(2.0)),
+                ("c".to_string(), js_str("x y")),
+            ],
+            None,
+        );
+        // absolute endpoint query
+        let _ = client.raw_request(
+            "GET",
+            "http://o.test/p?q=1",
+            &[("a".to_string(), js_num(1.0))],
+            None,
+        );
+        // empty method defaults GET; body null keeps form-urlencoded
+        let _ = client.raw_request("", "/v2/p", &[], None);
+        let _ = client.raw_request("POST", "/v2/b", &[], Some(Value::Null));
+        let calls = fake.calls();
+        assert_eq!(calls.len(), 5);
+        assert_eq!(calls[0].method, "GET");
+        assert_eq!(calls[0].url, "https://prod.ave-api.com/v2/x?a=1");
+        assert_eq!(calls[0].query_string, "a=1");
+        assert_eq!(calls[1].url, "https://prod.ave-api.com/v2/x?a=1&b=2&c=x+y");
+        assert_eq!(calls[1].query_string, "a=1&b=2&c=x+y");
+        assert_eq!(
+            calls[1].query_pairs,
+            vec![
+                ("a".to_string(), "1".to_string()),
+                ("b".to_string(), "2".to_string()),
+                ("c".to_string(), "x y".to_string()),
+            ]
+        );
+        assert_eq!(calls[2].url, "http://o.test/p?q=1&a=1");
+        assert_eq!(calls[2].query_string, "q=1&a=1");
+        assert_eq!(calls[3].method, "GET");
+        assert_eq!(calls[4].method, "POST");
+        assert_eq!(calls[4].body_text.as_deref(), Some("null"));
+        assert_eq!(
+            calls[4].headers_subset.get("content-type").map(String::as_str),
+            Some("application/x-www-form-urlencoded")
+        );
+
+        let fake_str = match FakeAveHttp::new(vec![stub()]) {
+            Ok(f) => Arc::new(f),
+            Err(err) => {
+                assert!(false, "fake ave http: {err}");
+                return;
+            }
+        };
+        let client_str = AveClient::new(
+            fake_str.clone(),
+            "https://prod.ave-api.com",
+            30000,
+            Some("k".into()),
+        );
+        let _ = client_str.raw_request("POST", "/v2/b", &[], Some(Value::String("raw-str".into())));
+        let str_calls = fake_str.calls();
+        assert_eq!(str_calls[0].body_text.as_deref(), Some("raw-str"));
+        assert_eq!(
+            str_calls[0]
+                .headers_subset
+                .get("content-type")
+                .map(String::as_str),
+            Some("application/x-www-form-urlencoded")
+        );
+    }
+
+    #[test]
+    fn token_length_and_kline_points_and_string_entries_edge_cases() {
+        use crate::services::ave_client::AveClient;
+        use serde_json::json;
+        use std::sync::Arc;
+        // tokenIds {length:"0"} is not strictly 0 → request is sent.
+        let fake = match FakeAveHttp::new(vec![json!({
+            "kind": "response",
+            "status": 200,
+            "body_text": "{\"data\":{}}"
+        })]) {
+            Ok(f) => Arc::new(f),
+            Err(err) => {
+                assert!(false, "fake ave http: {err}");
+                return;
+            }
+        };
+        let client = AveClient::new(
+            fake.clone(),
+            "https://prod.ave-api.com",
+            30000,
+            Some("k".into()),
+        );
+        let ids = js_obj(vec![("length", js_str("0"))]);
+        let out = match client.get_token_prices(&ids, None, None) {
+            Ok(v) => v,
+            Err(err) => {
+                assert!(false, "get_token_prices failed: {err}");
+                return;
+            }
+        };
+        assert_eq!(out, json!({}));
+        let calls = fake.calls();
+        assert_eq!(calls.len(), 1);
+        assert_eq!(
+            calls[0].body_text.as_deref(),
+            Some("{\"token_ids\":{\"length\":\"0\"},\"tvl_min\":1000,\"tx_24h_volume_min\":0}")
+        );
+
+        // points {0:[...], length:true}: true > 0 → latest price returned.
+        let fake_k = match FakeAveHttp::new(vec![json!({
+            "kind": "response",
+            "status": 200,
+            "body_text": "{\"data\":{\"points\":{\"0\":[1,2,3,4,5],\"length\":true}}}"
+        })]) {
+            Ok(f) => Arc::new(f),
+            Err(err) => {
+                assert!(false, "fake ave http: {err}");
+                return;
+            }
+        };
+        let client_k = AveClient::new(
+            fake_k.clone(),
+            "https://prod.ave-api.com",
+            30000,
+            Some("k".into()),
+        );
+        let latest = match client_k.get_latest_price_by_token(&js_str("t")) {
+            Ok(v) => v,
+            Err(err) => {
+                assert!(false, "get_latest_price failed: {err}");
+                return;
+            }
+        };
+        assert_eq!(latest["price"], json!(5));
+        assert_eq!(latest["token_id"], json!("t"));
+
+        // data string is enumerated by UTF-16 code units ("a😀b" → 4 entries).
+        let fake_s = match FakeAveHttp::new(vec![json!({
+            "kind": "response",
+            "status": 200,
+            "body_text": "{\"data\":\"a😀b\"}"
+        })]) {
+            Ok(f) => Arc::new(f),
+            Err(err) => {
+                assert!(false, "fake ave http: {err}");
+                return;
+            }
+        };
+        let client_s = AveClient::new(
+            fake_s.clone(),
+            "https://prod.ave-api.com",
+            30000,
+            Some("k".into()),
+        );
+        let prices = match client_s.get_token_prices(&JsVal::array(vec![js_str("a")]), None, None) {
+            Ok(v) => v,
+            Err(err) => {
+                assert!(false, "get_token_prices failed: {err}");
+                return;
+            }
+        };
+        let keys: Vec<String> = match prices.as_object() {
+            Some(map) => map.keys().cloned().collect(),
+            None => {
+                assert!(false, "prices must be object");
+                return;
+            }
+        };
+        assert_eq!(keys, vec!["0", "1", "2", "3"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn curl_fake_binary_normal_records_config_mode_and_cleans_up() {
+        let dir = test_dir("fake-normal");
+        let out = test_dir("fake-normal-out");
+        let script = write_fake_curl(&dir, &out, "{\"data\":[]}", 200, 0, "");
+        let req = sample_req(Some("{\"a\":1}"));
+        let outcome = match curl_send_in(&req, script.to_string_lossy().as_ref(), &dir) {
+            Ok(o) => o,
+            Err(err) => {
+                assert!(false, "send failed: {err}");
+                return;
+            }
+        };
+        assert_eq!(
+            outcome,
+            AveHttpOutcome::Response {
+                status: 200,
+                body_text: "{\"data\":[]}".to_string()
+            }
+        );
+        let argv = read_text(&out.join("argv.txt"));
+        assert!(argv.contains("--location"));
+        assert!(argv.contains("--noproxy"));
+        assert!(argv.contains("--config"));
+        assert!(!argv.contains("prod.ave-api.com"));
+        assert!(!argv.contains("test-secret-key-123"));
+        let cfg_copy = read_text(&out.join("config.txt"));
+        assert!(cfg_copy.contains("x-api-key: test-secret-key-123"));
+        assert_eq!(read_text(&out.join("mode.txt")).trim(), "600");
+        assert_eq!(read_text(&out.join("stdin.txt")), "{\"a\":1}");
+        assert!(
+            leftover_ave_files(&dir).is_empty(),
+            "temp config must be cleaned up"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&out);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn curl_fake_binary_http_status_passthrough_and_spawn_failure_cleanup() {
+        let dir = test_dir("fake-http400");
+        let out = test_dir("fake-http400-out");
+        let script = write_fake_curl(&dir, &out, "{\"message\":\"bad\"}", 400, 0, "");
+        let req = sample_req(None);
+        let outcome = match curl_send_in(&req, script.to_string_lossy().as_ref(), &dir) {
+            Ok(o) => o,
+            Err(err) => {
+                assert!(false, "send failed: {err}");
+                return;
+            }
+        };
+        assert_eq!(
+            outcome,
+            AveHttpOutcome::Response {
+                status: 400,
+                body_text: "{\"message\":\"bad\"}".to_string()
+            }
+        );
+        assert!(leftover_ave_files(&dir).is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&out);
+
+        let dir2 = test_dir("fake-spawnfail");
+        let missing = dir2.join("no-such-curl-binary");
+        let err = match curl_send_in(&req, missing.to_string_lossy().as_ref(), &dir2) {
+            Ok(_) => {
+                assert!(false, "spawn must fail");
+                return;
+            }
+            Err(err) => err,
+        };
+        assert!(err.contains("curl spawn failed"), "err={err}");
+        assert!(
+            leftover_ave_files(&dir2).is_empty(),
+            "spawn failure must clean temp config"
+        );
+        let _ = std::fs::remove_dir_all(&dir2);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn curl_fake_binary_exit_mapping_and_cleanup() {
+        let scenarios: &[(i32, &str, &str, &str)] = &[
+            (28, "timeout", "ECONNABORTED", "timeout of 12345ms exceeded"),
+            (6, "resolve failed", "ENOTFOUND", "resolve failed"),
+            (7, "connect failed", "ECONNREFUSED", "connect failed"),
+            (22, "http err", "ERR_CURL", "http err"),
+        ];
+        for (exit, stderr, want_code, want_msg) in scenarios {
+            let dir = test_dir(&format!("fake-exit-{exit}"));
+            let out = test_dir(&format!("fake-exit-out-{exit}"));
+            let script = write_fake_curl(&dir, &out, "", 0, *exit, stderr);
+            let mut req = sample_req(None);
+            req.timeout_ms = 12345;
+            let outcome = match curl_send_in(&req, script.to_string_lossy().as_ref(), &dir) {
+                Ok(o) => o,
+                Err(err) => {
+                    assert!(false, "send failed: {err}");
+                    let _ = std::fs::remove_dir_all(&dir);
+                    let _ = std::fs::remove_dir_all(&out);
+                    continue;
+                }
+            };
+            assert_eq!(
+                outcome,
+                AveHttpOutcome::Transport {
+                    code: Some((*want_code).to_string()),
+                    message: (*want_msg).to_string()
+                },
+                "exit {exit}"
+            );
+            assert!(
+                leftover_ave_files(&dir).is_empty(),
+                "exit {exit} must clean temp config"
+            );
+            let _ = std::fs::remove_dir_all(&dir);
+            let _ = std::fs::remove_dir_all(&out);
+        }
     }
 }

@@ -16,7 +16,7 @@ fn w8_wallet_analysis_http_parity() {
     let dir = w8_dir();
     let mut failures = Vec::new();
     for (name, expected_count) in [
-        ("wallet_analysis.json", 50usize),
+        ("wallet_analysis.json", 60usize),
         ("ave_routes.json", 138usize),
         ("w8_auth.json", 6usize),
     ] {
@@ -92,7 +92,7 @@ fn w8_wallet_analysis_service_fixtures_parity() {
     let text = std::fs::read_to_string(&path).expect("read");
     let raw: serde_json::Value = serde_json::from_str(&text).expect("parse");
     let total_cases = raw["cases"].as_array().map(Vec::len).unwrap_or(0);
-    assert_eq!(total_cases, 58, "unexpected wallet_analysis_service case count");
+    assert_eq!(total_cases, 62, "unexpected wallet_analysis_service case count");
     let (passed, failures) = support::w8::run_service_doc(&path);
     assert!(
         failures.is_empty() && passed == total_cases,
