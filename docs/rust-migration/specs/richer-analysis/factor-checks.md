@@ -1,6 +1,7 @@
 # M3 规格：richer-analysis · factor-checks（因子购买前检查门 / 因子应答器 / 门层决策核 / 模块注册表）
 
-> 状态：spec 初稿（待 QA 预审 / Lead 裁定 OPEN-QUESTION）
+> 状态：spec r1（已按 QA 预审 B1–B10 + 非阻断勘误修订，见 §15；待 QA 复验）
+> 修订：2026-12-24 r1（rm-js-archaeologist）
 > 语义基线：commit `093732b3`（tag `rust-migration-base-20261224`）；本工作树 HEAD `1f9ad3e3`，目标 JS 文件相对基线 `git diff` 为空（已核对）
 > 注册表版本：**PT333 / SPT8 / FP183 / CF1 / AF3 / BPF3**
 > 目标 crate：**richer-analysis**（可依赖 `richer-core`、`richer-strategy`；不得依赖 `richer-fa`，见 `design/crate-dependency-adjudication.md` §3.1）
@@ -13,7 +14,7 @@
 > 只读依赖接口（细节归各自 spec）：`CheatCheckService.js`、`BuyPointCheckService.js`、`act-judge.js`、`cheat-grade.js`、`cheat-result-mapper.js`、`buy-point-result-mapper.js`、`tpa-gate.js`、`point-type-router.js`
 > 关联 spec：`richer-core/fa-shared-constants.md`、`richer-core/fa-pure-monitors.md`、`richer-core/js-numeric.md`、`richer-strategy/condition-evaluator.md`、`richer-strategy/strategy-engine-legs.md`、`richer-analysis/point-type-routing.md`、`richer-fa/M1-T4h-spec.md`
 
-本文件是**可执行语义规格**：全部判据、阈值、优先级、键名、门行字段顺序、失败方向均由 JS 源码逐行核对 + 基线零 DB 零网络 Node 探针实测。**不修改任何策略语义**；JS 遗留/歧义集中在 §13 OPEN-QUESTION。
+本文件是**可执行语义规格**：全部判据、阈值、优先级、键名、门行字段顺序、失败方向均由 JS 源码逐行核对 + 基线零 DB 零网络 Node 探针实测。**不修改任何策略语义**；JS 遗留/歧义状态见 §13 裁定状态表。
 
 ---
 
@@ -68,7 +69,7 @@
 在 129 个直接引用目标模块的 `test/_test_*.cjs` 中：**102 绿 / 27 红**。红均为**测试硬编码陈旧**（版本号/门数/末位顺序/模板 `?v=`/policy 清单/新臂未纳入），非本次要迁移的 FP 逻辑变更；但 QA 不得假定修复方式，需逐条核对（详见 §11.2）。核心单测全绿：
 
 - `_test_factor_prebuy_check`（19/0）
-- `_test_gate_layer`（120/0；含 C 段 >30000 组穷举对拍）
+- `_test_gate_layer`（120/0；含 C 段 80,660 组穷举对拍）
 - `_test_fp_arm_add_mix`（59/0）、`_test_fp_arm_prune`（162/0）
 - `_test_factor_responders`（136/0）、`_test_holder_concentration_factor`（24/0）
 - `_test_act_judge`、`_test_act_front_gate`、`_test_cheat_grade`（142/0）、`_test_crash_form_gate`（30/0）、`_test_cheat_gate_engine`（181/0）、`_test_tpa_gate`（29/0）、`_test_qhlt_filter_arms`（18/0）、`_test_wp_combo_k_arms`、`_test_wp_k5_thresholds`
@@ -79,11 +80,26 @@
 
 ## 1. 范围、文件与导出清单
 
+### 1.0 跨 spec 单一归属（Lead 裁定，2026-12-24）
+
+| JS 模块/主题 | 唯一归属 | 本 spec 角色 |
+|---|---|---|
+| `factor-pre-buy-check.js` 119 门判据 / 120 臂码 / 117 显式激活 / 门行模板 / 保留三判据 | **factor-checks.md（本文）** | 权威完整展开 |
+| `factor-responders.js` 全 10 导出 | **factor-checks.md（本文）** | 权威完整展开（内部调用 `cheat-analysis` 的 act-judge 等接口，不复制判据） |
+| `gate-layer.js` 纯决策核 15 导出 | **factor-checks.md（本文）** | 权威完整展开；`cheat-analysis`/`buy-point-analysis` 只引用，不重复定义 |
+| `module-registry.js` 纯解析（`resolveModules`/`assertModuleKey`/`listModuleVersions`/v1 版本值） | **richer-strategy T2（`strategy::module_registry`，已落盘）** | 本文记录 JS 契约与与 JS oracle 逐位对拍；Rust 不再复制第二份 |
+| `module-registry` 运行时 v1 fail-fast（Gate 0） | **M3/M2 运行时消费入口**（`resolveStrategyPack` / `BacktestEngine §2.7` / 引擎启动） | 本文定义 gate 谓词/错误码/清单（§5.3）；M2/M5 实现调用 |
+| `act-judge.js` / `act-stage.js` / `stall-restart.js` / `cheat-snapshot.js` / `cheat-state-builder.js` / `cheat-result-mapper.js` / `cheat-grade.js` / `CheatCheckService.js` | **`cheat-analysis.md`** | 只引用接口（§3.4/§3.5/§7.2）；不复制判据 |
+| `tpa-conviction.js` / `tpa-gate.js` / `factor-sell-filter.js` / `sell-gate-layer.js` / `profit-lock-exit.js` / `dip-bounce-exit.js` / `premise-fail-exit.js` / `high-profit-no-backing-exit.js` / `participant-profile.js` | **`tpa-sell-gate.md`** | `gate-layer` 仅经注入接口调用 `buildTpaGateRow`（§4.7）；不复制 TPA 判据/行模板 |
+| `buy-point-snapshot.js` / `buy-point-result-mapper.js` / `buy-point-state-builder.js` / `BuyPointCheckService.js`（含 `prepareGateLayer` / `evaluateFactorPreBuy` 服务包装） | **`buy-point-analysis.md`** | 只读消费快照/结果形状（§7.1/§7.4） |
+| `point-type-router.js` / `sell-point-type-router.js` / 注册表与分类 | **`point-type-routing.md` + `richer-strategy`** | 消费 29 policy 数据（§8） |
+| 分析工具（`scripts/buy-point/*` 等） | **`analysis-tools.md`** | 保留三 judge 纯函数供工具调用 |
+
 ### 1.1 `src/market-analysis/factor-pre-buy-check.js`（CJS，零 require、零 DB、零网络、零系统时钟）
 
 - 顶层常量：`FACTOR_PREBUY_VERSION='FP183'`；`FAM_*`、`MD_*`、`CRASH_*`、`CRASHFORM_*`、`SWING_*`、`DIP_*`、`ARM_A_*`；各 arm 阈值常量（逐个见 §2.4 表）；`FACTOR_GATE_CATEGORIES`（9 项 frozen）、`FACTOR_GATE_CATEGORY_BY_ID`（152 键）。
 - 注册表：`GATE_ARM_CODES`（119 门）、`ACTIVATION_ONLY_ARM_CODES`（Set 117 码）、`_ACTIVATION_ONLY_ARM_CODES_BASE`（内部）、`CONFIRM_GATE_SKIP_ARM_CODES`（Set 12 码）、`REGULAR_ARM_CODES`（Set 3 码）、`CHEAT_CLASS_ARM_CODES`（Set 空）、`FAMOUS_REASON_CODES`（内部 Set 2 码）。
-- 纯函数（导出）：`filterArmsByClass`、`gateActivated`、`buildFactorGates`、`evaluateFactorPreBuy`、`factorGateCategory`、`judgeFamousDanger`、`judgeMaliciousDump`、`judgeCrashNumeric`、`judgeCrashForm`、`burstContextBackgroundCold`、`priorBuyersStats`、`armPriorBuyersGone`、`lastMinBuyStatsAll`、`armDustPaddedCrowd`、`holderShrinkStats`、`armHighHoldHolderShrink`、全部 `arm*` 臂函数（117 个一次臂函数 + `armHolderTrendLoss`/`armPriorBuyersGone`/`armHighHoldHolderShrink`/`armDustPaddedCrowd` 等；导出总计 357 项，以 `module.exports` L5671-5802 为准）、`stripConfirmGateSkipArms`（引擎确认帧补门用）、`isMmPurePairExempt`/`isMmPurePairSoloSellExempt`（内部也导出）等。
+- 纯函数（导出）：`filterArmsByClass`、`gateActivated`、`buildFactorGates`、`evaluateFactorPreBuy`、`factorGateCategory`、`judgeFamousDanger`、`judgeMaliciousDump`、`judgeCrashNumeric`、`judgeCrashForm`、`burstContextBackgroundCold`、`priorBuyersStats`、`armPriorBuyersGone`、`lastMinBuyStatsAll`、`armDustPaddedCrowd`、`holderShrinkStats`、`armHighHoldHolderShrink`、全部 `arm*` 臂函数（全部 `arm*` / `isMm*` 导出函数共 118 项：116 个 `arm*` + 2 个 `isMm*`；涵盖 117 个显式臂及常规臂函数等；导出总计 357 项，以 `module.exports` L5671-5802 为准）、`stripConfirmGateSkipArms`（引擎确认帧补门用）、`isMmPurePairExempt`/`isMmPurePairSoloSellExempt`（内部也导出）等。
 - 非导出内部：`finalizeGateRows`、`judgeFamousDanger` 依赖的 `_priorBuyersEmpty`、`_mmOkNum`、`arm*` 部分私有辅助。
 
 ### 1.2 `src/market-analysis/factor-responders.js`（CJS，纯函数，零 DB/网络；require `cheat-result-mapper` + `cheat-grade` + lazy `act-judge`）
@@ -95,6 +111,8 @@
 导出 15 项：`GATE_LAYER_VERSION='GL2'`、`GATE_CHAIN=['fp','tpa','af','cheat','bp']`、`AF_REJECT_PATHS`、`AF_SKIP_CHEAT_PATHS`、`DEFAULT_BP_PASS_LEVELS`、`resolveGateActivation`、`gateUsage`、`cheatGateInfo`、`gateLayerBpPlan`、`fpEffectivePass`、`decideGateLayer`、`buildGateLayerRows`、`summarizeGateLayer`、`buildGateLayerSection`、`stuffingEqWallets`。（注：`buildGateLayerRows` 内部 lazy require `tpa-gate.buildTpaGateRow`。）
 
 ### 1.4 `src/market-analysis/module-registry.js`（CJS；`resolveModules` 异步仅因 v1 Jev ESM 动态 import）
+
+> 归属：JS 行为规格见 §5；Rust 纯解析唯一实现已落 `richer-strategy::strategy::module_registry`（T2，见 §5.3/§12.1）；本 crate **不复制**。
 
 导出 6 项：`assertModuleKey`、`resolveModules`、`listModuleVersions`、`MODULE_NAMES`、`FACTOR_GENERATION_KEY='v2'`、`isFactorGeneration`。
 
@@ -110,7 +128,7 @@
 | `_test_factor_responders.cjs` | richer-analysis | richer-analysis |
 | `_test_factor_gate_categories.cjs` | richer-analysis | richer-analysis（含前端镜像锁，Web 静态归 M6 仍比对） |
 | `_test_fp_arm_add_mix.cjs` / `_test_fp_arm_prune.cjs` | richer-analysis | richer-analysis |
-| `_test_gate_layer.cjs` | richer-strategy | **richer-analysis**（决策核在本模块；仅 `_test_gate_layer` D 段引擎编排部分归 M5） |
+| `_test_gate_layer.cjs` | richer-strategy | **拆分归属**：A/C 段纯核决策/gate-layer 常量/门行归 richer-analysis（本 spec）；B 段 service/`prepareGateLayer`/BP/AF 服务包装归 `buy-point-analysis`（prepareGateLayer/BP）与 `cheat-analysis`（CheatCheckService）；D 段引擎编排/FA 投影归 M5。`_test_factor_responders` 10 导出归 richer-analysis（本 spec，Lead 裁定） |
 | `_test_crash_form_gate.cjs` | richer-analysis | richer-analysis（A 段真值表；C 段 BPF3 mapper；E 段 service） |
 | `_test_holder_concentration_factor.cjs` | richer-analysis | **richer-fa**（T4h）；core fixture 双引用 |
 | `_test_point_type_router.cjs` | richer-strategy | richer-strategy（已由 point-type-routing.md 覆盖）；policy 数据供 §8 |
@@ -166,12 +184,13 @@
 ```
 
 > 注意：**旧返回段已删除**——`_test_factor_prebuy_check.cjs` A4 明确断言返回对象**不含** `pvp`、`activity`、`tail`、`observe`、`stallRestart`、`tailDipExempt`、`tailNoBuyerExempt`；Rust 不得补回。
-
+>
+> **坏输入契约（Node 实测）**：`evaluateFactorPreBuy(null)` / `evaluateFactorPreBuy(undefined)` → **TypeError**（`Cannot read properties of null/undefined (reading 'buyDerived')`，由 `judgeFamousDanger(snapshot)` 读 `snapshot.buyDerived` 触发，常规臂启用路径）；`evaluateFactorPreBuy(clean, null)` → **TypeError**（`Cannot read properties of null (reading 'enableFamous')`，默认参数仅对 `undefined` 生效）。`snapshot={}` / 缺字段 / `trendFactors` 缺键均安全（hit=false / 对应 fail-open）。服务层 `evaluateFactorPreBuy` 的 catch 把上述异常转 fail-open `{status:'error',reason}`；Rust 纯函数须对 null/undefined/opts=null 返回等价 `JsTypeError`（或显式 `Err` 供服务 catch），不得静默当空对象。
 #### 2.1.2 数值/空值总则
 
 - 多数显式臂：`typeof v === 'number' && Number.isFinite(v)` 才可评；任一所需键不满足 → `hit:false`（**fail-open 方向**），trace/读数键给 `null`。
-- **5 个旧式臂例外**（仅 `typeof x === 'number'`，未调 `Number.isFinite`）：`armWashWalletCluster`、`armSplitBuyMid`、`armGapSplitShape`、`armLateReheat`、`armHolderTrendLoss`。`NaN` 参与比较恒 false；`±Infinity` 可满足比较（如 `wash.buyCountRatioPct=Infinity, wash.wallets=Infinity` 会 hit）——**必须按 JS IEEE-754 比较逐位复刻**，不得私自加 finite 守卫。
-- 字符串/布尔/对象输入：`typeof` 检查直接失败 → hit=false；不抛错。
+- **无 finite 守卫的臂共 6 个**（仅 `typeof x === 'number'`，未调 `Number.isFinite`）：5 个旧式显式臂 `armWashWalletCluster`、`armSplitBuyMid`、`armGapSplitShape`、`armLateReheat`、`armHolderTrendLoss` + **快照臂 `armLaunchBundleDom`**（`snapshot.buyDerived.launchSquad.domPct` 仅 `typeof === 'number' && >= 30`；`domPct=Infinity` → hit=true，value 文案 `捆绑块占开盘买入Infinity%`）。`NaN` 参与比较恒 false；`±Infinity` 可满足比较（如 `wash.buyCountRatioPct=Infinity, wash.wallets=Infinity` 会 hit；`launch_bundle_dom` 见上）——**必须按 JS IEEE-754 比较逐位复刻**，不得私自加 finite 守卫。
+- 字符串/布尔/对象输入：`typeof` 检查直接失败 → hit=false；不抛错。**内部数值须用支持 NaN/±Infinity/-0 的 typed f64**（不能用 `serde_json::Value` 的 JSON number 直接承载，JSON 无法表达非有限数）；fixture 边界用 `{"$jsNumber":"NaN"|"Infinity"|"-Infinity"|"-0"}` / `{"$jsUndefined":true}` 编码（见 §10.9/§12.2）。
 - 快照统计中的 `toFixed(2)`/`toFixed(3)` 舍入按 `richer-core::jsnum::to_fixed`（`Number.prototype.toFixed` 语义）；模板字符串数值插值按 `jsnum::number_to_string`。
 
 ### 2.2 臂分类/激活/门行收口（精确算法）
@@ -179,7 +198,7 @@
 #### 2.2.1 常量表（逐字）
 
 ```js
-// L3156-3369（键序见 §2.6 附录；Object.freeze 浅冻结）
+// L3156-3397（键序见 §2.6 附录；Object.freeze 浅冻结）
 const GATE_ARM_CODES = { /* 119 keys -> string[1|2] */ };
 // 117 codes = 120 codes - {fam_holding_thin, fam_holding_dumping, holder_trend_loss}
 const ACTIVATION_ONLY_ARM_CODES = new Set([...]); // 117
@@ -299,7 +318,7 @@ epr_abs_mcap_from_peak_high, mm_early_fall_leg_stale, mm_early_sellpoint_famous_
 **决策优先级结论**：
 - 默认 / `armAdd`（常规非 cheat）：`reason = 未被豁免的 famous.reason（fam_holding_thin/dumping）优先 → 否则 effArms[0]`；effArms 顺序 = 常规 arms（`holder_trend_loss` 在前、famous 在后；再经 ex/add 过滤）+ addHits（按上表 onlyHits 顺序）。例：famous 与 holder_trend_loss 同命中 → reason=`fam_holding_thin`, `arms=['holder_trend_loss','fam_holding_thin']`（`_test_gate_layer` A3a）。
 - `armAllow`（替换式；engine 仅 `fp==='skip' && fpActiveArms.length>0` 传）：`reason = filtered parts.arms[0]`；若 allow 同时含 `fam_holding_thin` 与 `holder_trend_loss` 且均命中 → 因 parts.arms 常规顺序 holder 在前，**reason=`holder_trend_loss`**（与默认相反；Node 实测确认）；allow 只含 `fam_holding_dumping` 而命中 thin → pass=true。
-- `armClass==='cheat'`：famous/holder 常规码被清空；仅 `armAdd` 内的显式臂按 onlyHits 顺序存活；allow 在 cheat 下也不保留非常规码（allow 分支不检查 cheat 集；但 engine 不会同时传 armClass=cheat 与 armAllow——因 fp=cheatOnly 时走 armAdd）；`armAllow` 与 `armClass='cheat'` 直调时 allow 分支优先、仍保留任意 allow 码（Open-Question 边界，保留 JS）。
+- `armClass==='cheat'`：**`filterArmsByClass` 先判 allow 分支**——若 `armAllow` 非空（直调组合）则走 allow 分支，差集 `armExempt` 后**保留任意 allow 码（含常规码）**，不进入 cheat 过滤（Node 实测 `armClass:'cheat', armAllow:['holder_trend_loss']` 命中 → 拒 `holder_trend_loss`）；**仅当 allow 缺省/空**时才进入 cheat 过滤：仅 `CHEAT_CLASS_ARM_CODES`（空集）∪ add 内显式臂按 onlyHits 顺序存活，常规码被清空。engine `cheatOnly` 传 `armAdd` 不传 `armAllow`，故现役组合只出现无 allow 的 cheat 过滤路径。
 
 ### 2.4 全量 119 门 / 120 臂判据表（按 `buildFactorGates` 门行顺序）
 
@@ -337,7 +356,7 @@ epr_abs_mcap_from_peak_high, mm_early_fall_leg_stale, mm_early_sellpoint_famous_
 | 28 | rise_leg_start_high | 同 id | entry | AO | `finite(riseLegStartVsFirstPct) && > 30` |
 | 29 | tiny_buy_crowd | 同 id | participation | AO | `finite(buyCount60s) && buyCount >= 5 && finite(tinyBuySharePct60s) && share >= 75` |
 | 30 | dust_padded_crowd | 同 id | participation | AO | `lastMinBuyStatsAll(snapshot)` 全含尘口径 `n>=5 && tinySharePct>=75` ∧ **`armTinyBuyCrowd(tf).hit === false`**（两臂互补；snapshot 无 capped 守卫；snapshot.ticks 含尘 tick；详见 §2.5.3） |
-| 31 | launch_bundle_dom | 同 id | organized | AO | `snapshot.buyDerived.launchSquad.domPct` `typeof === 'number' && >= 30`（无 finite；数据源 snapshot 非 trendFactors） |
+| 31 | launch_bundle_dom | 同 id | organized | AO | `snapshot.buyDerived.launchSquad.domPct` `typeof === 'number' && >= 30`（**无 finite 守卫（第 6 个）**；`Infinity` 命中，value `捆绑块占开盘买入Infinity%`；数据源 snapshot 非 trendFactors） |
 | 32 | dev_unwound | 同 id | participation | AO | `finite(devSelfBuySupplyPct) && selfBuy >= 7.5 && finite(devHoldSupplyPct) && (hold >= selfBuy*0.5 \|\| hold <= 1)`（中间区间 1<hold<50% 放行） |
 | 33 | mm_heavy_sell_pressure | 同 id | dumping | AO | `finite(blkNetBuyRatioPct) && < 0 && finite(currentVsLaunchPct) && > 110` |
 | 34 | mm_notorious_holder | 同 id | famous | AO | `finite(notoriousWalletCircPct) && >= 10 && finite(notoriousWalletSupplyPct) && >= 10` |
@@ -345,7 +364,7 @@ epr_abs_mcap_from_peak_high, mm_early_fall_leg_stale, mm_early_sellpoint_famous_
 | 36 | mm_double_giant_block | 同 id | organized | AO | `finite(top2BlockBuyBnb) && >= 2.6` |
 | 37 | mm_big_buyer_dumping | 同 id | dumping | AO | `finite(dumpingBuyerMaxBuyBnb) && > 0 && >= 1.5 && finite(dumpingBuyerLastSellSec) && <= 10`（mb<=0 → hit false 且 trace.maxBuyBnb=null） |
 | 38 | prior_buyers_gone | 同 id | participation | AO | `priorBuyersStats(snapshot).reason===null && decent >= 5 && holdPct !== null && holdPct < 25`（holdPct = round2(held/decent*100)，先用舍入值比较；详见 §2.5.2） |
-| 39 | mm_pure_pair_share | 同 id | organized | AO | `finite(bundle2WalletBnbSharePct)`；`< 92` 不命中；`>= 92` 命中当且仅当不满足任一豁免：**typical_mm**：6 键全 finite ∧ `blockGapLe1Pct16>=90 ∧ 0.55<=maxBlockBuyBnb<=0.8 ∧ blockLiquidityCv<=0.65 ∧ blockLiquidityMedBnb>=0.4 ∧ bigBuyersCount>=4`；**solo_sell**：4 键全 finite ∧ `singleSellerBlockSellBnb>=0.8 ∧ tradesNetBuyRatioLongWin>=62 ∧ riseSpeed<=1000 ∧ riseLegSec>=2`（typical 先判；exemptBy 留痕；缺任一豁免键=不豁免照拦） |
+| 39 | mm_pure_pair_share | 同 id | organized | AO | `finite(bundle2WalletBnbSharePct)`；`< 92` 不命中；`>= 92` 命中当且仅当不满足任一豁免：**typical_mm**：**5 键全 finite**（`blockGapLe1Pct16, maxBlockBuyBnb, blockLiquidityCv, blockLiquidityMedBnb, bigBuyersCount`）∧ `blockGapLe1Pct16>=90 ∧ 0.55<=maxBlockBuyBnb<=0.8 ∧ blockLiquidityCv<=0.65 ∧ blockLiquidityMedBnb>=0.4 ∧ bigBuyersCount>=4`；**solo_sell**：4 键全 finite ∧ `singleSellerBlockSellBnb>=0.8 ∧ tradesNetBuyRatioLongWin>=62 ∧ riseSpeed<=1000 ∧ riseLegSec>=2`（`bundle2WalletBnbSharePct` 是外层 arm 门槛，不在豁免键内；typical 先判；exemptBy 留痕；缺任一豁免键=不豁免照拦）（dormant） |
 | 40 | mm_fast_block_pull | 同 id | entry | AO | `finite(tradedBlkChg10Pct) && >= 50` |
 | 41 | mm_pulse_leg | 同 id | entry | AO | `finite(riseConcentrationPct) && >= 98` |
 | 42 | mm_burst_then_dry | 同 id | entry | AO | `finite(maxBlockBuyBnb) && >= 1.41 && finite(postPeakLiqPct) && < 15` |
@@ -387,7 +406,7 @@ epr_abs_mcap_from_peak_high, mm_early_fall_leg_stale, mm_early_sellpoint_famous_
 | 78 | high_hold_launch_mcap_dump | 同 id | entry | AO | `finite(mc)&&mc>0 && finite(fp)&&fp>0 && finite(cp)&&cp>0 && finite(earlyReturn)` → `launchMcap=mc*fp/cp`；`hit launchMcap>25 && earlyReturn<0`（展示 `launchMarketCapBnb`） |
 | 79 | mm_holder_recent4_weak | 同 id | participation | AO | `finite(holderTrendRecent4RiseCount) && < 2` |
 | 80 | mm_top2_bundle_hold_low | 同 id | participation | AO | `finite(top2BundleClusterHoldCircPct)&&<=12 && finite(famousLifetimeBuyBnb)&&<1.0` |
-| 81 | mm_machine_net_buy_heavy | 同 id | organized | AO | `finite(machineNetBuy180) && >= 0.45`（dormant） |
+| 81 | mm_machine_net_buy_heavy | 同 id | organized | AO | `finite(machineNetBuy180) && >= 0.45` |
 | 82 | mm_early_real_holders_thin | 同 id | participation | AO | `finite(holdersExSybil) && <= 2` |
 | 83 | high_hold_sell_tick_heavy | 同 id | participation | AO | `finite(buyCountRatioPct) && <= 56.71` |
 | 84 | high_hold_act90_heavy | 同 id | entry | AO | `finite(actTotalBnb90s) && >= 6.7491026058394485` |
@@ -410,7 +429,7 @@ epr_abs_mcap_from_peak_high, mm_early_fall_leg_stale, mm_early_sellpoint_famous_
 | 101 | mm_early_first_block_share_high | 同 id | entry | AO | `finite(firstBlockBuyAmountSharePct) && >= 37.62`（dormant） |
 | 102 | high_hold_sybil_cluster_overhang | 同 id | participation | AO | `finite(sybilClusterHolderCircPct) && >= 40`（源码线 40；旧文案 18.8/单测 25 已陈旧，见 §11.2） |
 | 103 | high_hold_block_liquidity_heavy | 同 id | liquidity | AO | `finite(blockLiquidityMedBnb) && >= 0.1988`（dormant） |
-| 104 | high_hold_burst_wave_sell_heavy | 同 id | dumping | AO | `finite(burstWaveSellBnb) && >= 3.02`（dormant） |
+| 104 | high_hold_burst_wave_sell_heavy | 同 id | dumping | AO | `finite(burstWaveSellBnb) && >= 3.02` |
 | 105 | mm_early_age_since_first_big_buy_recent | 同 id | entry | AO | `finite(tokenAgeSecSinceFirstBigBuy05) && <= 3.8` |
 | 106 | mm_early_same_wallet_roundtrip | 同 id | participation | AO | `finite(share)&&share>=60 && finite(cross)&&cross>=0 && cross<=0`（等价 finite cross===0） |
 | 107 | mm_early_huge_block_buy | 同 id | entry | AO | `finite(maxBlockBuyBnb) && >=2.42` ∧ 非豁免；豁免需 `huge && finite(med)&&med>=0.83 && finite(cv)&&cv<=0.72`；cv/med 缺→不豁免照拦 |
@@ -460,7 +479,7 @@ epr_abs_mcap_from_peak_high, mm_early_fall_leg_stale, mm_early_sellpoint_famous_
 - 统计：遍历 net.values()：`buy>0` 才计 `buyers++`；若 `buy >= 0.03`（`PRIOR_BUYERS_GONE_DECENT_BNB`）→ `decent++`，且 `tok > 0` → `held++`。
 - 返回 `{decent, held, holdPct: decent>0 ? Number(((held/decent)*100).toFixed(2)) : null, buyers, buyBnb: Number(buyBnb.toFixed(4)), sellBnb: Number(sellBnb.toFixed(4)), reason: null}`。
 - `armPriorBuyersGone` hit = `st.reason===null && st.decent >= 5 && st.holdPct !== null && st.holdPct < 25`（`MIN_WALLETS=5`, `MAX_HOLD_PCT=25`；**用舍入后的 holdPct 比较**）。
-- 实测：`decent=4` 不命中、5 全走 0% 命中；`5 剩1=20%` 命中、`4 剩1=25%` 不命中、`21 剩5=23.81%` 命中；`capped` 不命中；空 tick（无 dt）`decent:0` 不命中。门行 value：有 decent 时 `买点前像样买家${decent}个 仍持有${held}个（${holdPct.toFixed(1)}%）｜买过${buyers}个钱包 买${buyBnb}B 卖${sellBnb}B`；否则 `买点前像样买家 —（${reason||'未评估'}）`。
+- 实测：`decent=4` 不命中、5 全走 0% 命中；`5 剩1=20%` 命中、`4 剩1=25%` 不命中、`21 剩5=23.81%` 命中；`capped` 不命中；空 tick（`ticks:[{}]`，无 dt）→ `{reason:'anchor_missing', decent:null, ...}` 不命中（有 dt 但无合格买入 → `decent:0, reason:null` 不命中）。门行 value：有 decent 时 `买点前像样买家${decent}个 仍持有${held}个（${d(holdPct!=null ? Number(holdPct.toFixed(1)) : null, '%')}）｜买过${buyers}个钱包 买${buyBnb}B 卖${sellBnb}B`（`d` 缺失输出 `-`；实测 5/1→`（20%）`、4/1→`（25%）`、21/5→`（23.8%）`、5/5→`（100%）`、5/0→`（0%）`）；否则 `买点前像样买家 —（${pg && pg.reason ? pg.reason : '未评估'}）`。
 
 #### 2.5.3 `lastMinBuyStatsAll(snapshot)` / `armDustPaddedCrowd(tf, snapshot)`
 
@@ -517,7 +536,7 @@ epr_abs_mcap_from_peak_high, mm_early_fall_leg_stale, mm_early_sellpoint_famous_
 - `value` 类型：119 行中 **7 行** `value` 直接是 `number|null`（`epr_gmgn_crowd_high, epr_launch_below_140, epr_launch_above_240, epr_lifetime_volume_high, epr_first_block_pump, high_hold_rise_concentration_low, hmct_chg30_overextended`）；其余为 string（缺失值用 `—`/`-` 文案，具体模板以 JS 为准，见 `_test_factor_gate_categories` B11）。`hit` 恒 boolean；`line` 恒 string（中文判据/阈值说明，含模板插值）。
 - 数字格式化：`d(v, unit)` = `v===null||undefined ? '-' : `${v}${unit}``；大量行用 `Number(x.toFixed(1/2))` 去除尾零、`Number((ratio*100).toFixed(1))` 等；一律用 `jsnum::to_fixed` / `number_to_string` 复刻（不得用 `format!` 默认浮点格式）。
 - 门行模板（119 行 label/value/line）必须逐字对拍；建议 fixture 录制**未裁剪模式**断言下 `evaluateFactorPreBuy` 的完整 `gates`（含所有 value/line 占位文案）与多组命中快照的 value 数值渲染。JS label 全 119 唯一（已测）。
-- T447 裁剪：`pruneInactive=true` 时 `gates` 仅留 `activated===true` 行；未激活行不生成/不计算；趋势行已不存在；`summary.valueGates` 恒 0（无 hit=null 行）。
+- T447 裁剪：`evaluateFactorPreBuy` 恒先调 `buildFactorGates` 生成全部 119 行（含 25 个直读 trendFactors 双源的判据/文案渲染），再按 `pruneInactive` 过滤：`pruneInactive=true` 时输出只保留 `activated===true` 行；未激活显式臂函数不执行（`evalArm → SKIP_ARM`，直读行 build 时仍算但输出被滤）；趋势行已不存在；`summary.valueGates` 恒 0（无 hit=null 行）。
 
 ### 2.7 边界与反例清单（Node 实测 + 既有单测锚）
 
@@ -553,6 +572,7 @@ epr_abs_mcap_from_peak_high, mm_early_fall_leg_stale, mm_early_sellpoint_famous_
 | mm_first_big_buy_stale | `20.01`中；`20`不中 |
 | mm_launch_break_big_age | `(-0.01,11.01)`中；`(0,12)`不中 |
 | mm_holder_recent4_no_growth | `0`中；`0.01`不中 |
+| mm_holder_fast_drawdown_rebound | `hit=1` 且五键恰线 `(abs=3,dropBlocks=3,recoveryBlocks=4,recoveryMs=2000,reboundJump=5)`→中；hit=0→不中；任一阈值越界/缺键/非有限→不中（`_test_mm_holder_history_gates`） |
 | mm_holder_recent4_weak | `1`中；`2`不中 |
 | mm_multi_wallet_bundle | `(60,0.1399)`中；`med0.14`不中 |
 | mm_exact_roundtrip | `(85,2)`中；`cross1`不中 |
@@ -683,19 +703,13 @@ epr_abs_mcap_from_peak_high, mm_early_fall_leg_stale, mm_early_sellpoint_famous_
 
 ### 3.5 `judgeActFrontFactorFull(snapshot = null)` 与 `judgeActFrontFactor(snapshot = null)`
 
-- `derived = (snapshot && snapshot.derived) || null`。
-  - **注意**：`judgeActFrontFactor` 的调用方（旧入口 `_actFrontFactorChain`）传入的是 `snapshot`（含 `.derived`）；`judgeActFrontFactorFull` 的 prebuilt 入口传入 `{derived}`（`_actFrontFactorFromPrebuilt` 传 `{ derived: snapshot.cheatDerived }`）。若传 `null`/`{}` → derived null。
-- 若 `!derived`：full 返回 `{act:null, sbw:null, wash:null, arm:null, trace:null, model:'factor@AF3'}`；四键版 `{act:null,sbw:null,wash:null,model:'factor@AF3'}`。
-- 否则 lazy `require('./act-judge')`：`sbw = judgeStallBurstWave(derived)`；`level = judgeActLevel(derived, {sbwBurst: sbw === 'burst'})`；full 返回 `{act: level.act, sbw, wash: null, arm: level.arm ?? null, trace: level.trace ?? null, model:'factor@AF3'}`；四键版剥离 arm/trace。
-- 实测 nuance：`snapshot={derived:{}}` → `{act:null, sbw:'none', wash:null, arm:'no_evidence', trace:{spanSec:null,tickCount:null}, model:'factor@AF3'}`（derived 存在即调用；`sbw` 非 null）；`snapshot=null` → sbw null。
-- **act-judge 依赖契约**（详档归 act-judge 独立 spec；此处锁接口与关键常量）：
-  - `judgeStallBurstWave(derived)` 返回 `'burst'|'none'`：要求 `burstLastGapSec` finite，否则 none；`burstExitWaveBuyBnb`/`burstExitWaveWallets` 必须 finite，`waveBuy>0 && waveWallets>=2`；`waveBuy >= 0.29`；`burstWaveWalletAvgBnb`（若 finite）`>= 0.03`；`burstSecSinceWaveEnd`（若 finite）`<= 45`（源码常量 `BURST_WAVE_MAX_SEC_SINCE_END=45`，旧注释 60 陈旧）；`burstWaveNetBnb`（若 finite）`>= 0`；`burstWaveWalletNetBnb`（若 finite）`>= 0`；否则 none。
-  - `judgeActLevel(derived, {sbwBurst})` 返回 `{act:'low'|'mid'|'high'|'ultra'|null, arm:string|null, trace:Object}`；`spanSec`/`tickCount` 非有限或 `tickCount<1` → `{act:null, arm:'no_evidence', trace:{spanSec:null,tickCount:null}}`（Node 实测 `{}`）；完整 7 臂判序、线值（`LINES`）、`ACT_JUDGE_VERSION='AF3'` 见 `src/market-analysis/act-judge.js` 与 `_test_act_judge.cjs`（140 断言全绿）。**如本任务范围不含 act-judge spec，需 Lead 指派另一 spec 覆盖，不得遗漏**。
-- **AF1/AF2/AF3 路由**（`CheatCheckService.js` L159 `actFrontRoute`，导出）：
-  - `act ∈ {low, ultra}`：优先 `burst` → `'burst_exempt'`；否则 `act==='low' && stallRestart` → `'restart_exempt'`；否则 `act==='low' && coldStage` → `'mid_full'`；否则 `reject_${act}`。
-  - `act === 'high'`：`wash === 'strong' ? 'reject_wash' : 'high_skip'`。
-  - 其余（mid/null/未知）→ `'mid_full'`。
-  - `coldStage = isColdStage(athVsLaunchPct)`（`richer-core::act_stage`；`gate.actStageColdExempt` 灰度控制；默认 `false`）；`stallRestart = evaluateStallRestart(derived).hit`（`stall-restart.js`；T210）。`CheatCheckService._actFrontFactorFromPrebuilt` 输出 `{status:'assessed', act, sbw, wash, path, version:'AF3', model:'factor@AF3', arm, trace, ...(gateActStageCold?{stageCold,athVsLaunchPct}:{}), ...(act==='low'?{stallRestart}:{})}`；`pull.anchorTickCount < minTicks` → `{status:'insufficient_ticks',anchorTickCount}`；缺 `cheatDerived` → `{status:'fail',reason:'no_cheat_derived'}`；异常 catch → `{status:'fail',reason}`。旧入口 `judgeActFrontFactor` 四键形状（无 arm/trace）由 `_test_gate_layer` B6 锁定。
+- **接口契约（本 spec 范围）**：
+  - `derived = (snapshot && snapshot.derived) || null`。注意调用参数形态：`judgeActFrontFactor` 的旧入口 `_actFrontFactorChain` 传 `snapshot`（含 `.derived`）；`judgeActFrontFactorFull` 的 prebuilt 入口传 `{derived}`（`_actFrontFactorFromPrebuilt` 传 `{ derived: snapshot.cheatDerived }`）。传 `null`/`{}` → derived null。
+  - `!derived` → full `{act:null, sbw:null, wash:null, arm:null, trace:null, model:'factor@AF3'}`；四键版 `{act:null,sbw:null,wash:null,model:'factor@AF3'}`。
+  - 否则 lazy 调用 `cheat::act_judge`：`sbw = judge_stall_burst_wave(derived) -> 'burst' | 'none'`；`level = judge_act_level(derived, { sbw_burst: sbw === 'burst' }) -> { act: 'low'|'mid'|'high'|'ultra'|null, arm: string|null, trace: JsValue|null }`；full 返回 `{act: level.act, sbw, wash: null, arm: level.arm ?? null, trace: level.trace ?? null, model:'factor@AF3'}`；四键版剥离 arm/trace。`wash` 在因子代恒 null（不做 wash 判定，由 upstream derived 供值）。
+  - 实测 nuance：`snapshot={derived:{}}` → `{act:null, sbw:'none', wash:null, arm:'no_evidence', trace:{spanSec:null,tickCount:null}, model:'factor@AF3'}`（derived 存在即调用；`sbw` 非 null）；`snapshot=null` → sbw null。
+- **判据单一权威（Lead 裁定 B6）**：`act-judge.js` 全部判序/阈值/`LINES`/`ACT_JUDGE_VERSION='AF3'`，以及 `act-stage.js`、`stall-restart.js`、`CheatCheckService`（含 `actFrontRoute` 路由表与 `_actFrontFactorFromPrebuilt`）的完整规格唯一归 **`docs/rust-migration/specs/richer-analysis/cheat-analysis.md` §8.1–§8.4**。**本 spec 不重复阈值/路由定义，不形成第二份真相源**；Rust `factor_responders` 只调用 `crate::cheat::act_judge::{judge_stall_burst_wave, judge_act_level}` 并包装返回，`actFrontRoute`/coldStage/stallRestart 由 cheat-analysis 的服务契约负责，`factor_responders` 不实现路由。
+- **消费接口形状（仅供对拍/接线，权威见 cheat-analysis §8.4）**：`CheatCheckService.actFrontFactorFromPrebuilt` 产出 `{status:'assessed', act, sbw, wash, path, version:'AF3', model:'factor@AF3', arm, trace, ...}`；`path` 由 `actFrontRoute(act, sbw==='burst', wash, coldStage, stallRestart)` 计算；`pull.anchorTickCount < minTicks` → `{status:'insufficient_ticks', anchorTickCount}`；缺 `cheatDerived` → `{status:'fail',reason:'no_cheat_derived'}`；异常 catch → `{status:'fail',reason}`。旧入口四键形状（无 arm/trace）由 `_test_gate_layer` B6 锁定。
 
 ### 3.6 `answerBuyPointQuestions(_snapshot = null)`
 
@@ -738,7 +752,7 @@ epr_abs_mcap_from_peak_high, mm_early_fall_leg_stale, mm_early_sellpoint_famous_
 
 - `cheatGateInfo(res)` 返回（键序）：`status, grade, cached: res.cached===true, reasons: res.reasons||[], unhealthyGrades: res.unhealthyGrades??0, levels: res.levels??null, buckets: res.buckets??null, anchors: res.anchors??null, strongbackerLike: res.strongbackerLike??0, exempt: res.exempt??null, unblocked: res.unblocked===true, ...(res.model ? {model:res.model} : {})`。
   - 与引擎 `_cheatGateInfo` 同形（`_test_gate_layer` C8 锁）。
-- `compactCheatComputed(info)`（内部；computed 留痕紧凑版）：`{status, grade: info.grade ?? null}`；仅当 `reasons.length>0` 加 `reasons`；对 `levels/buckets/anchors`，仅当是对象且 `Object.values(v).some(x => x!==null && x!==undefined)` 才包含原值；`cached` 真加 `cached:true`；`unhealthyGrades` 真加；`strongbackerLike` 真加；`exempt` 真加；`unblocked` 真加；`model` 真加。注意值为 0 的键不加；空对象不加；全 null map 不加。
+- `compactCheatComputed(info)`（**内部函数，不在 15 个导出中**；computed 留痕紧凑版）：`{status, grade: info.grade ?? null}`；仅当 `reasons.length>0` 加 `reasons`；对 `levels/buckets/anchors`，仅当是对象且 `Object.values(v).some(x => x!==null && x!==undefined)` 才包含原值；`cached` 真加 `cached:true`；`unhealthyGrades` 真加；`strongbackerLike` 真加；`exempt` 真加；`unblocked` 真加；`model` 真加。注意值为 0 的键不加；空对象不加；全 null map 不加。**对拍锁定方式**：因未导出，不得要求 oracle 直接调用；通过 `decideGateLayer` 输出的 `sections.actFrontGate.computed` / `sections.cheatCheck.computed`（assessed / fail / marked / not_reached 分支）驱动并录制（§10.6 `gl_cheat_info_compact`）。
 
 ### 4.5 `fpEffectivePass({activation, prep, fp})` 与 `gateLayerBpPlan({activation, prep, fp, tpa, af, cheat})`
 
@@ -770,7 +784,7 @@ epr_abs_mcap_from_peak_high, mm_early_fall_leg_stale, mm_early_sellpoint_famous_
 - `fpArmed = activation.fp==='skip' && activation.fpActiveArms.length>0`。
 - `activation.fp==='skip' && !fpArmed` → `{status:'policy_pass', policy:'factorCheckArms:skip', pass:true}`（不投影 FA、不算/不留痕）。
 - 否则若 `!prepOk` → `prepFailSection(prep)`（`{status, anchorTickCount, [reason]}`；fail-open：`fpPass=true`）。
-- 否则若 `fp && fp.status==='assessed'` → `{status:'assessed', pass:p, reason, version, pvp: fp.pvp??null, arms: fp.arms??null, trace: fp.trace??null, gates: fp.gates??null, rawHits: fp.rawHits??[], observe: fp.observe??null}`；`p = fp.pass===true`；`faProjection = {blocked: p?0:1, reason: factorCheck.reason}`（**仅此分支且仅有效评估设置**；skip/prep失败/error 均为 null）；`if !p` → `fpPass=false; primary={gate:'fp', code:`factor_gate_${reason}`}; reasonText=`因子门拒买（${reason}）`; statusUpdate={message:`因子门拒买: ${reason}`, reason:primary.code}`。
+- 否则若 `fp && fp.status==='assessed'` → `{status:'assessed', pass:p, reason, version, pvp: fp.pvp??null, arms: fp.arms??null, trace: fp.trace??null, gates: fp.gates??null, rawHits: fp.rawHits??[], observe: fp.observe??null}`；`p = fp.pass===true`；`faProjection = {blocked: p?0:1, reason: factorCheck.reason}`（**pass 也投影 `{blocked:0, reason:null}`**；仅此 assessed 分支设置，skip 非 armed / prep 失败 / fp error 均为 null）；`if !p` → `fpPass=false; primary={gate:'fp', code:`factor_gate_${reason}`}; reasonText=`因子门拒买（${reason}）`; statusUpdate={message:`因子门拒买: ${reason}`, reason:primary.code}`。
 - 否则（fp 非 assessed 或 null/error）→ `fp ? {...fp} : {status:'error', reason:'no_result'}`（fail-open，fpPass 保持 true；无 FA 投影）。
 
 **② tpaGate（TPA 持仓因子门，FP 后惰性）**：
@@ -806,25 +820,26 @@ epr_abs_mcap_from_peak_high, mm_early_fall_leg_stale, mm_early_sellpoint_famous_
 - 否则（fail/error/unknown/缺）：`buyPoint = bp ? {...bp, passLevels, passed:false} : {status:'insufficient_history', reason:'no_result', anchorTickCount: prep.anchorTickCount??0, passLevels, passed:false}`；`bpPass=false; primary={gate:'bp', code:`bp_gate_${buyPoint.status}`}; reasonText=`BP 门拒买（${buyPoint.status}${buyPoint.assessment?.bucket?`: ${bucket}`: buyPoint.reason?`: ${buyPoint.reason}`:''}）`; statusUpdate={message: bpFailMessage(buyPoint), reason:primary.code}`。
 - `bpFailMessage(info)`：status `insufficient_ticks` → `BP 门拒买: 锚窗 tick 不足（${info.anchorTickCount??'?'}<minTicks，数据不足）`；`insufficient_history` → `BP 门拒买: 内存行环历史不完整（${info.reason||'?'}），数据不足=挡住`；else `BP 门拒买: ${info.status}${info.reason?` (${info.reason})`:''}`。
 
-**⑥ gates 行装配**：`gates = buildGateLayerRows({fp, activation, tpa, af, cheat, bp, prep, passLevels})`；`factorCheck = {...factorCheck, gates}`（覆盖 assessed 分支初值）。最终 `pass = fpPass && tpaPass && afPass && cheatPass && bpPass`；`primary/reason/statusUpdate` 为链序首个有效拒的产物（因后者仅在前者通过时产生，最多一个）。`faProjection` 只由 FP assessed 分支写（`{blocked:0|1, reason}`）；`writeBpRow`、`t189SbwBurst`、`skipCheat`、`prep` 原样返回。
+**⑥ gates 行装配**：`gates = buildGateLayerRows({fp, activation, tpa, af, cheat, bp, prep, passLevels})`；`factorCheck = {...factorCheck, gates}`（覆盖 assessed 分支初值）。最终 `pass = fpPass && tpaPass && afPass && cheatPass && bpPass`；`primary/reason/statusUpdate` 为链序首个有效拒的产物（因后者仅在前者通过时产生，最多一个）。`faProjection` 只由 FP assessed 分支写（`{blocked:0|1, reason}`，**pass 亦为 `{blocked:0,reason:null}`**；FP skip 非 armed / prep 失败 / error 为 null）；`writeBpRow`、`t189SbwBurst`、`skipCheat`、`prep` 原样返回。
 
 **实测样例（Node）**：
-- 缺省 `policy={}` + 全 healthy/mid/neutral + prep ok：pass true, primary null, rows 5（fam_holding, holder_trend_loss, af_act_level, cheat_factor, stuffing_gate），statuses factorCheck assessed / tpa policy_pass / af assessed / cheat analyzed / bp assessed, writeBpRow true, faProjection null（fp skip? 注意缺省 fp='all' 无活跃臂 → 非 armed；engine 实际不调 FP？缺省 policy={} → usage.fp=true，service 传 FP；本例传了 assessed fp）。`gateLayer` section `v:'GL2', source:'memory', pass:true, pointType:null, snapshot:{anchorTickCount:12,capped:false,complete:true}, activation:{...}, summary:{total:5,activated:5,hit:0,blocked:0,valueGates:0}, primary:null`。
+- 缺省 `policy={}` + 全 healthy/mid/neutral + prep ok（**传入 assessed fp pass**）：pass true, primary null, rows 5（fam_holding, holder_trend_loss, af_act_level, cheat_factor, stuffing_gate），statuses factorCheck assessed / tpa policy_pass / af assessed / cheat analyzed / bp assessed, writeBpRow true, **faProjection `{"blocked":0,"reason":null}`**（assessed pass 也投影）。`gateLayer` section `v:'GL2', source:'memory', pass:true, pointType:null, snapshot:{anchorTickCount:12,capped:false,complete:true}, activation:{...}, summary:{total:5,activated:5,hit:0,blocked:0,valueGates:0}, primary:null`。
 - 全直通 policy `{factorCheckArms:'skip',actFront:'pass',cheatCheck:'skip',buyPoint:'skip'}`：pass true，rows `[]`，factorCheck policy_pass，tpa policy_pass，af policy_pass，cheat policy_pass，bp policy_pass，writeBpRow false，faProjection null。
 - `prep={ok:false,status:'insufficient_history',reason:'ring_partial',anchorTickCount:12}` + cheat healthy + 缺省 policy：pass false，primary `{gate:'bp',code:'bp_gate_insufficient_history'}`，FP section insufficient_history（fail-open），AF insufficient_history（fail-open），cheat analyzed，BP insufficient_history/passed:false，rows `[af_act_level, cheat_factor, stuffing_gate]`，writeBpRow false。
-- FP 先拒：primary gate fp code `factor_gate_<reason>`；后续 TPA/AF/cheat/BP 段 not_reached（computed 带原文）；FA 投影 `{blocked:1,reason}`；不落 BP 行。
-- AF reject_low：primary `{gate:'af', code:'act_front_low'}`；cheat/bp not_reached；无 FA 投影。
+- FP 先拒：primary gate fp code `factor_gate_<reason>`；后续 TPA 段 `{status:'not_reached'}`（无 computed）；AF/cheat/BP 段 not_reached 且 usage.af/usage.cheat/usage.bp 时分别带 `computed`（afComputed/cheatCompact/bpComputedSection）；FA 投影 `{blocked:1,reason}`；不落 BP 行。
+- AF reject_low（fp 为 assessed pass）：primary `{gate:'af', code:'act_front_low'}`；cheat/bp not_reached；**faProjection `{"blocked":0,"reason":null}`**（因 FP assessed pass 已写；仅当 fp 非 assessed（skip 非 armed/prep 失败/error/null）时 faProjection 为 null）。
 - AF burst_exempt：cheatCheck `{status:'skipped_by_act_front', path:'burst_exempt', ..., levels:{stallBurstWave:1}}`；t189SbwBurst true；pass 由 BP 决定。
 - BP 塞单 assessed poor：primary `bp_gate_assessment`，statusUpdate `BP 门拒买: poor`，rows stuffing hit/blocked true；writeBpRow true（到达且 full）。
-- TPA active：FP 有效通过且 service 存在才计算；hit → primary `tpa_gate_<code>`，后续三门 not_reached；数据不足 → `{status:'insufficient_data', pass:true, reason}` fail-open；service 缺席 → `tpa={status:'fail',reason:'tpa_service_absent'}` → tpaGate `{status:'fail',pass:true,reason:'tpa_service_absent'}` 放行。
+- TPA active：FP 有效通过且 service 存在才计算；hit → primary `tpa_gate_<code>`，后续三门 not_reached；数据不足 → `{status:'insufficient_data', pass:true, reason}` fail-open；service 缺席 → `tpa={status:'fail',reason:'tpa_service_absent'}` → tpaGate `{status:'fail',pass:true,reason:'tpa_service_absent'}` 放行（该字面量拼装在 `AbstractTradingEngine.js` L2188，不在 gate-layer；gate-layer 只透传 fail 形状）。
 
 ### 4.7 门行装配（`buildGateLayerRows` / `buildGateLayerSection` / 汇总）
 
 `buildGateLayerRows({fp, activation, tpa, af, cheat, bp, prep, passLevels})`：
 1. `p = normPrep(prep); prepOk = p.ok===true`；`fpUsed = gateUsage(activation).fp`。
 2. **FP 行**：`fpUsed && Array.isArray(fp && fp.gates)` → `fp.gates.filter(r => r && r.activated===true).map(r => ({...r}))`；否则 `[]`。**不再按本次 activation 重过滤**（依赖引擎用同一 policy 调 service 传入的 `fp.gates` 已按 policy 收口；直调测试需传匹配的 fp）。
-3. **TPA 行**：`if (activation.tpa==='active') rows.push(buildTpaGateRow(activation.tpa, tpa))`。
-   - `buildTpaGateRow(activation,tpa)`（来自 `tpa-gate.js`，详档归 TPA spec）：返回 `{category:'participation', id:'tpa_position', group:'tpa', source:'gate', label:'TPA·持仓因子门', value, line, hit: assessed&&tpa.hit, activated: activation==='active', blocked: hit&&activated, code}`；`value` 按 assessed/conviction/insufficient_data/fail 渲染（legacy: `score X / ratio Y / holders N`；conviction available: `庄强度 a / 散户意愿 b / 综合 c / 最大持仓留存 d / holders N`；不可用：`conviction 不可用(...，fail-open 放行) / holders N`；insufficient_data `数据不足（fail-open 放行）`；fail `计算失败（fail-open 放行）`）；`line` conviction/legacy 两模板；`code = assessed ? tpa.code : tpa.status`（insufficient_data/fail）或 null。
+3. **TPA 行（注入接口）**：`if (activation.tpa==='active') rows.push(tpa_row_builder(activation.tpa, tpa))`。
+   - 行字段/文案/`hit/activated/blocked/code` 全由 **`docs/rust-migration/specs/richer-analysis/tpa-sell-gate.md`** 的 `buildTpaGateRow(activation, tpa)`（§3.2）锁定；`tpa` 为 null（未计算）亦调用并产出未算态行；**本 spec 不复制其行模板**。
+   - Rust 注入签名：`type TpaGateRowFn = fn(&str, Option<&JsVal>) -> GateRow;`（或等价 trait）；`build_gate_layer_rows(..., tpa_row_builder: &TpaGateRowFn)`，`decide_gate_layer` 经 `GateLayerDeps` 注入；默认绑定 `crate::tpa_sell_gate::build_tpa_gate_row`；返回行原样 push，不改字段。
 4. **AF 行**：`if (activation.af!=='pass') rows.push(afGateRow(activation, prepOk?af:null, p))`。
    - 字段：`category:'liquidity', id:'af_act_level', group:'af', source:'gate', label:'AF3·活跃度判档', value, line:'low/ultra ∧ sbw≠burst → 拒；low ∧ burst / 停滞再启动 → 豁免作弊门；high → 跳过作弊门；mid → 照走', hit:isAfReject(af), activated: activation.af!=='pass', blocked: hit&&activated, code: hit?`act_front_${af.path.replace('reject_','')}`:null`。
    - value：assessed → `act=${af.act} arm=${af.arm ?? '-'} sbw=${af.sbw ?? '-'} path=${af.path}`；否则 prepOk → `未判定（${af ? af.status : 'no_result'}${af && af.reason ? ': '+af.reason : ''}）`；否则 `prepFailText(prep)`（`insufficient_ticks` → `数据不足（锚窗 ${prep.anchorTickCount??0} ticks）`；`insufficient_history` → `历史不完整（${prep.reason||'行环缺失'}）`；否则 `取数异常（${prep.reason||prep.status}）`）。
@@ -862,40 +877,47 @@ primary,                          // {gate,code}|null
 - FA 投影：仅 FP `assessed` 分支产生 `faProjection`（`{blocked:0|1, reason}`；pass 也投影 blocked:0）；引擎调用 `FourMemeFactorAggregator.setFactorPreBuyFactors(token, faProjection)`；skip/prep 失败/error 不投影。
 - BP 落行：仅 `writeBpRow===true`（到达 BP∧full∧prepOk）时引擎写一行 `buy_point_analyses`；BP poor 也落；stuffingOnly/skip/前门拒/取数失败不落。
 - `t189SbwBurst` 给 burstCooldown 资格（引擎买成交后 arm bag）；纯函数只按 cheatCheck levels 计算。
-- 行为一致性证明：`_test_gate_layer` C1 对 5 取数态 × 38 policy（29 注册表 policy + 9 自定义：空/FP直通/FP作弊类/AF直通/作弊门跳过/BP直通/全直通/FP直通+BP全门） × FP/AF/cheat/BP 多态穷举 **>30000 组**，与旧挂点转录 `legacyDecide` 对 `pass/primary.code/faProjection/writeBpRow/t189SbwBurst/四段 status` 逐位相等。
+- 行为一致性证明：`_test_gate_layer` C 段实际为 **5 取数态 × 37 policy（29 注册表 policy + 8 自定义：空 / FP直通 / FP作弊类 / AF直通 / 作弊门跳过 / BP直通 / 全直通 / FP直通+BP全门；无 `tpa active`）× FP 4 态 / AF 12 态 / cheat 5 态 / BP 9 态（ok 时；取数失败各 1 态）= 80,660 组**（测试输出「C1 穷举对拍 80660 组」），与旧挂点转录 `legacyDecide` 对 `pass/primary.code/faProjection/writeBpRow/t189SbwBurst/四段 status` 逐位相等。
+- ⚠ **C 段 `fpOptsOf` 口径**：测试 C 段 `fpOptsOf` 对任何带 `policy.factorCheckArmActivate` 的 policy **均传 `armAllow`**（不区分 `fp==='skip'`）；而引擎 `_gateLayerEvaluate` 对 skip 传 `armAllow`、对非 skip 传 `armAdd`。fixture 必须复刻「测试所造 fp 状态输入」；引擎 FP opts 映射另由 §8/`fp_activation_modes` 按引擎语义锁定，二者不得混称。
+- ⚠ 若新增自定义 policy 含 `tpa active`，须在 fixture 中另补 tpa 状态维（hit/insufficient_data/fail/error/skip）与期望；当前 C 段不传 tpa（tpa active 时命中 `error/no_result` fail-open，不覆盖 TPA 拒路径），**不得静默扩充 37/80,660 计数**。
+- **FA 投影不变式**：仅 `fp && fp.status==='assessed'` 分支写 `faProjection`（pass → `{blocked:0,reason:null}`；fail → `{blocked:1,reason}`）；AF/cheat/BP 拒绝不撤销已写投影；skip 非 armed / prep 失败 / fp error / fp null → null。
 
 ---
 
-## 5. `module-registry.js` 规格
+## 5. `module-registry.js` 规格（纯解析归 T2 richer-strategy；运行时 v1 gate 归 M3/M2）
 
-### 5.1 REGISTRY（5 模块，键序＝`MODULE_NAMES`）
+### 5.1 REGISTRY（5 模块，键序＝`MODULE_NAMES`；JS 实际形状）
 
 ```js
 const MODULE_NAMES = Object.freeze(['factorCheck','cheatCheck','actFrontGate','buyPointCheck','pointType']);
 const FACTOR_GENERATION_KEY = 'v2';
 const REGISTRY = {
   factorCheck: {
-    v1: resolve => require('./factor-pre-buy-check').FACTOR_PREBUY_VERSION, // 'FP183'
+    v1: { resolve: () => require('./factor-pre-buy-check').FACTOR_PREBUY_VERSION }, // 'FP183'
   },
   cheatCheck: {
-    v1: async () => (await import('./llm/cheat-questions.mjs')).CHEAT_QUESTIONS_VERSION, // Jev ESM（不迁）
-    v2: () => require('./factor-responders').CHEAT_FACTOR_VERSION,              // 'CF1'
+    v1: { resolve: async () => (await import('./llm/cheat-questions.mjs')).CHEAT_QUESTIONS_VERSION }, // 'D3.81'（Jev ESM；运行时 Gate 0 排除）
+    v2: { resolve: () => require('./factor-responders').CHEAT_FACTOR_VERSION },                       // 'CF1'
   },
   actFrontGate: {
-    v1: async () => (await import('./llm/cheat-questions.mjs')).ACT_FRONT_QUESTIONS_VERSION, // Jev（不迁）
-    v2: () => require('./factor-responders').ACT_FRONT_FACTOR_VERSION,          // 'AF3'
+    v1: { resolve: async () => (await import('./llm/cheat-questions.mjs')).ACT_FRONT_QUESTIONS_VERSION }, // 'AF1'（Jev；Gate 0 排除）
+    v2: { resolve: () => require('./factor-responders').ACT_FRONT_FACTOR_VERSION },                        // 'AF3'
   },
   buyPointCheck: {
-    v1: async () => (await import('./llm/buy-point-questions.mjs')).BUY_POINT_QUESTIONS_VERSION, // Jev（不迁）
-    v2: () => require('./factor-responders').BUY_POINT_FACTOR_VERSION,          // 'BPF3'
+    v1: { resolve: async () => (await import('./llm/buy-point-questions.mjs')).BUY_POINT_QUESTIONS_VERSION }, // 'BP69'（Jev；Gate 0 排除）
+    v2: { resolve: () => require('./factor-responders').BUY_POINT_FACTOR_VERSION },                            // 'BPF3'
   },
   pointType: {
-    v1: () => require('./point-type-router').POINT_TYPE_VERSION,                // 'PT333'
+    v1: { resolve: () => require('./point-type-router').POINT_TYPE_VERSION }, // 'PT333'
   },
 };
 ```
 
-### 5.2 函数契约
+JS oracle 实测（`resolveModules` 异步签名，因 v1 动态 ESM import）：
+- `cheatCheck:'v1'` → `'D3.81'`；`actFrontGate:'v1'` → `'AF1'`；`buyPointCheck:'v1'` → `'BP69'`；`factorCheck:'v1'` → `'FP183'`；`pointType:'v1'` → `'PT333'`。
+- 三模块 `'v2'` → `CF1` / `AF3` / `BPF3`。
+
+### 5.2 函数契约（JS 行为；Rust 纯解析逐位一致）
 
 - `isFactorGeneration(key)` → `key === 'v2'`（严格字符串）。
 - `assertModuleKey(name, key)`：非字符串或不在 `REGISTRY` 自有属性 → throw `策略包 modules 携带未知模块名 ${JSON.stringify(name)}（可用：factorCheck/cheatCheck/actFrontGate/buyPointCheck/pointType）`；版本键非字符串或不在 `REGISTRY[name]` 自有属性 → throw `策略包 modules.${name} 携带未知版本键 ${JSON.stringify(key)}（可用：${Object.keys(variants).join('/')}）`；合法返回 `true`。
@@ -906,14 +928,28 @@ const REGISTRY = {
   - 实测：`{factorCheck:'v1',cheatCheck:'v2',actFrontGate:'v2',buyPointCheck:'v2',pointType:'v1'}` → `{factorCheck:'FP183',cheatCheck:'CF1',actFrontGate:'AF3',buyPointCheck:'BPF3',pointType:'PT333'}`；`factorCheck:'v2'` / `cheatCheck:'v3'` / `bogus:'v1'` / `[]` 全部 throw 上述文案。
 - `listModuleVersions()` → `{factorCheck:['v1'],cheatCheck:['v1','v2'],actFrontGate:['v1','v2'],buyPointCheck:['v1','v2'],pointType:['v1']}`（键序与 REGISTRY 一致；Web `/api/strategy-library/module-versions` 单一真相源）。
 
-### 5.3 v1 Jev 排除与 fail-fast 口径（Rust）
+### 5.3 归属（Lead 裁定 B5）与运行时 Gate 0 fail-fast
 
-- Gate 0 裁定：Jev 代 v1 检测链（`llm/*`、`JevClient`、v1 题集）**不迁**。Rust 必须：
-  1. 保留 `MODULE_NAMES` / `listModuleVersions` 的精确键集与版本列表（Web/审计/注册包校验要看得见 v1 存在，不得静默删键）。
-  2. `factorCheck:'v1'` → `FP183`；`pointType:'v1'` → `PT333`；三模块 `'v2'` → `CF1/AF3/BPF3`。
-  3. 对 `cheatCheck|actFrontGate|buyPointCheck` 的 `'v1'`：**fail-fast 显式拒绝**（返回 unsupported/excluded 错误，文案建议含 `Jev v1 module excluded by Gate 0`；不得回落 v2、不得静默 {}、不得 panic）。是否允许「列举/读取但解析报错」或直接 assert 失败，列 OPEN-QUESTION（§13 Q4）。
-  4. 任何未知模块名/版本键/非对象 modules 形状必须 fail-fast（同 JS 语义；Rust 错误类型携带同等定位信息，不必逐字中文除非 fixture 锁）。
-- `MODULE_NAMES` 冻结顺序不可变；`resolveModules` 结果迭代顺序=输入对象键序（建议 `IndexMap`）。
+**A. 纯解析（`MODULE_NAMES`/`module_variants`/`assert_module_key`/`resolve_modules`/`list_module_versions`）**：
+- 唯一实现留 **T2 `richer-strategy::strategy::module_registry`**（已落盘，同步签名，带 `ModuleVersionProvider` + 默认 `resolve_default`）；**richer-analysis 不再建第二份 `module_registry.rs`**。
+- 与 JS oracle **逐位一致**：`cheatCheck/actFrontGate/buyPointCheck` 的 `v1` 纯解析返回 `D3.81` / `AF1` / `BP69` 可解析结果（供 Web 下拉/历史包审计/`strategyResolved` 读取）；`factorCheck:'v1'`→`FP183`、`pointType:'v1'`→`PT333`；三模块 `v2`→`CF1/AF3/BPF3`；`null/undefined`→`{}`；非法模块名/版本键/形状错误文案与 §5.2 同（fixture 逐字）。
+- **既有 T2 测试不改**（`strategy_engine_spec.rs` 中 `modules:{"cheatCheck":"v1","pointType":"v1"}` 合法用例继续通过）。版本常量权威在 `richer-strategy::strategy::constants`（现有 `FACTOR_PREBUY_VERSION/CF1/AF3/BPF3/D3.81/AF1/BP69/PT333`；本文不复制常量定义）。
+
+**B. 运行时 Gate 0 v1 fail-fast（执行入口归 M3/M2；本 spec 定义谓词/错误码/清单）**：
+- 常量（建议放 `richer_analysis::module_registry_gate` 或由 `richer-strategy` 提供谓词给 M3/M2 共用，单一定义）：
+  - `GATE0_EXCLUDED_JEV_V1_MODULES = ["cheatCheck", "actFrontGate", "buyPointCheck"]`（Jev 代 v1 检测链不迁：`llm/*`、`JevClient`、v1 题集）；
+  - 三模块运行时执行**必须** `key === "v2"`（`FACTOR_GENERATION_KEY`）；`factorCheck`/`pointType` 仅 `"v1"` 合法且允许运行时消费（纯代码）。
+- **gate 谓词（在纯解析成功之后、引擎/回测/服务构造之前执行）**：对 `modules` 的每个 `(name, key)`：
+  - 若 `name ∈ GATE0_EXCLUDED_JEV_V1_MODULES` 且 `key === "v1"` → 返回 `Err(Gate0V1Excluded { module:name, key:"v1" })`；
+  - `key === "v2"` → 通过；模块键缺席 → 该模块停用（通过，不算 v1 错误）；
+  - 未知模块名/版本键/非对象形状 → 仍由纯解析 `assert_module_key`/`resolve_modules` 先拒绝（等价 JS 文案），不进入运行时 gate。
+  - 混合包（三模块任一为 v1，即使其余为 v2）→ 拒绝；`factorCheck:"v1"` 与 `pointType:"v1"` 允许。
+- **错误码与结构**（fixture 锁）：`code: "GATE0_JEV_V1_MODULE_EXCLUDED"`；结构 `{code, module, key:"v1"}`；message 模板：`Jev v1 模块已按 Gate 0 排除：modules.${module}="${key}" 不可用于运行时执行（仅纯解析/审计可读；现役执行须 "${module}":"v2"）`；不得回落 v2、不得静默 `{}`、不得 panic。
+- **执行入口清单（M3/M2 实现，消费同一谓词）**：
+  1. `richer-strategy::strategy::pack::resolve_strategy_pack` / 引擎启动（`AbstractTradingEngine._resolveStrategyPack`）——纯解析 + 合法性校验后立即调 gate，拒则引擎启动失败；
+  2. `richer-backtest` `BacktestEngine` §2.7 实验配置/module 校验——引擎构造/回放前调 gate；
+  3. M3 服务构造入口：`CheatCheckService`/`BuyPointCheckService` 因子代构造只接受 v2；若上层传入 v1 module map，启动 gate 先拒绝（`factor_responders`/`gate_layer` 不会被 v1 调用）；不得在服务内部再建第二套 v1 fail-fast 语义。
+- `listModuleVersions` 仍保留三模块 `['v1','v2']`（Web/审计可见；不得静默删 v1 键）。
 
 ---
 
@@ -930,8 +966,10 @@ const REGISTRY = {
 
 ### 7.1 `BuyPointCheckService`（`src/market-analysis/BuyPointCheckService.js`）
 
+> 归属：`BuyPointCheckService` 全服务（含 `prepareGateLayer`/`evaluateFactorPreBuy` 服务包装/`evaluateFactorBp`）权威=`buy-point-analysis.md`；本 spec 仅登记因子门接缝契约。
+
 - `evaluateFactorPreBuy(tokenAddress, tokenMeta={}, context={}, opts={})`（async）：
-  - `_factorEnabled=false` → `{status:'disabled', reason:'factor_check_disabled'}`；空 token → `{status:'error', reason:'invalid_token'}`。
+  - `_factorEnabled=false` → `{status:'disabled', reason:'factor_check_disabled'}`；空 token → `{status:'error', reason:'invalid_token'}`；`stats.factorNoted++`（入口先记 noted，再进 `_factorMode`/链分支）。
   - `opts.prebuilt`（`prepareGateLayer` 产物 `ok===true`）在场 → 跳过 settle/拉数/建快照，直接用 `prebuilt.snapshot`。
   - 非 prebuilt：settle（waitIdle 与 `settleDelayMs` 竞速；无 pullTicks 再等 `settleFlushMs`）→ `_pullTicks(token, anchorMs)`；`anchorTickCount < _minTicks` → `{status:'insufficient_ticks', anchorTickCount}`（**不放行拒**，交给 BP 门 fail-closed 兜底）；`_loadCreateMeta`（可能读 wss_events，旧入口；统一门层 prebuilt 路径零 DB）→ `_normalizeMeta` → `buildBuyPointSnapshot(rows, meta, {capped, anchorTickCount, signalInfo?, arbBotWallets})`。
   - 调 `evaluateFactorPreBuyJudge(snapshot, optsJ)`：仅透传非空 `armClass==='cheat'`、`armExempt`、`armAllow`、`armAdd`、`pruneInactiveArms===true`、`trendFactors`（`opts.trendFactors`）。
@@ -947,14 +985,17 @@ const REGISTRY = {
 
 ### 7.2 `CheatCheckService`（`src/market-analysis/CheatCheckService.js`）
 
+> 归属：`CheatCheckService` 全服务（含 `actFrontRoute`/`_actFrontFactorFromPrebuilt`/`_actFrontFactorChain`/因子门）权威=`cheat-analysis.md`；本 spec 仅登记 responder 接线契约。
+
 - `factorMode = deps.factorMode===true`；`_version = factorMode ? 'CF1' : …`；`_factorJudge = deps.factorJudge || judgeCheatFactor`；`_actFrontFactorJudgeFull = deps.actFrontFactorJudgeFull || judgeActFrontFactorFull`。
+- `gateBuyPoint` 入口早退（在 `_factorMode` 分支前）：`_enabled===false` → `{status:'disabled'}`；空/非字符串 token（`String(tokenAddress||'').toLowerCase()` 为空）→ `{status:'invalid_token'}`；随后 `stats.gateNoted++`，再进 `_factorMode → _factorGate()` 或旧链（L360-368）。
 - `gateBuyPoint` factorMode → `_factorGate()`：调用 `judgeCheatFactor()`（不传 opts/ruleset，恒 g23）→ 统计 `factorJudged/gateGraded` → 返回 analyzed 行（含 `model`）；异常 catch → `stats.factorErrors++` + WARN `因子代作弊门判定异常（fail-open 放行）` + `{status:'fail',reason:'factor_error'}`。**不拉数、不落表、无粘滞/拉黑/冷却/inflight/竞速/豁免变换**。
-- `evaluateActFront` factorMode：`opts.prebuilt.ok===true` → `_actFrontFactorFromPrebuilt`；否则 `_actFrontFactorChain`（拉数/冷却/minTicks/快照/snapshot+state → `actFrontRoute`）；预门 `pull.anchorTickCount < _minTicks` → `{status:'insufficient_ticks',anchorTickCount}`（stats `actFrontRouted.fail_open++`）；`opts`/`_gateActStageCold`/`stallRestart` 见 §3.5。
+- `evaluateActFront` factorMode：`opts.prebuilt.ok===true` → `_actFrontFactorFromPrebuilt`；否则 `_actFrontFactorChain`（拉数/冷却/minTicks/快照 → `actFrontRoute`；因子代链不建 state，state 是旧 Jev 链产物）；预门 `pull.anchorTickCount < _minTicks` → `{status:'insufficient_ticks',anchorTickCount}`（stats `actFrontRouted.fail_open++`）；`opts`/`_gateActStageCold`/`stallRestart` 见 §3.5。
 - `actFrontRoute` 导出（纯函数）；`CHEAT_CHECK_DEFAULTS` 等配置属其他 spec。
 
 ### 7.3 `TpaGateService` / `tpa-gate.js`（只读接口）
 
-- `evaluate` 返回 `{status:'assessed', pass, hit, code, ...数值字段, lines, convictionLines, model}` 或 `{status:'insufficient_data'|'fail', reason?, ...}`；`buildTpaGateRow(activation,tpa)` 见 §4.7；`buildTpaFactorsSnapshot(tpa)` 仅 `assessed` 产 `TPAPre_*` 快照（归 TPA spec/引擎）。
+- `evaluate` 返回 `{status:'assessed', pass, hit, code, ...数值字段, lines, convictionLines, model}` 或 `{status:'insufficient_data'|'fail', reason?, ...}`；`buildTpaGateRow(activation,tpa)` 权威见 `tpa-sell-gate.md`（§3.2；本 spec 仅 §4.7 slim 注入接口）；`buildTpaFactorsSnapshot(tpa)` 仅 `assessed` 产 `TPAPre_*` 快照（归 TPA spec/引擎）。
 - gate-layer 只消费 `hit/status/code` 及透传字段；TPA 判据/conviction 细节不属本 spec。
 
 ### 7.4 BP mapper（`buy-point-result-mapper.js`，只读契约）
@@ -965,7 +1006,7 @@ const REGISTRY = {
 
 ## 8. 29 个 pointType 的 policy 差异与逐类型参数化测试清单
 
-数据源：`point-type-router.js POINT_TYPES` 与 `pointtype-arm-matrix.json` 逐字一致（Node 核对 `polMatch=true` 28? 实测 29/29 true）。引擎 `_gateLayerEvaluate` 的 FP 选项映射规则：
+数据源：`point-type-router.js POINT_TYPES` 与 `pointtype-arm-matrix.json` 逐字一致（Node 核对 `polMatch=true`：29/29）。引擎 `_gateLayerEvaluate` 的 FP 选项映射规则：
 - `armClass='cheat'` ⇔ `activation.fp==='cheatOnly'`；
 - `armExempt=activation.fpExempt` ⇔ `activation.fp!=='skip' && fpExempt.length>0`（⚠ skip 模式不传 armExempt 给 FP，只用 armAllow 过滤；`gatePolicy.exempt` 仍由 FP 内部 opts.armExempt 决定——engine 对 skip 不传 armExempt，**但 `evaluateFactorPreBuy` 的 gatePolicy.exempt 取 opts.armExempt**；js 里 engine 明确 `activation.fp !== 'skip' && fpExempt.length` 条件；若 skip 且 policy 有 exempt，engine 不传 → 实际不生效）；
 - `armAllow=fpActiveArms` ⇔ `activation.fp==='skip' && fpActiveArms.length>0`；
@@ -995,7 +1036,7 @@ const REGISTRY = {
 | 17 | mm_early_sellpoint_effective_buy | false | 同 #14 | 同上 | F,F,F,F,T | 2（同上） |
 | 18 | mm_early_absorption_rebound | false | 同 #14 | 同上 | F,F,F,F,T | 2（同上） |
 | 19 | mm_early_sellpoint | **true** | `skip` + 2 activate（mm_early_sellpoint_famous_sell_high, mm_early_fall_leg_stale） | skip/skip/pass/skip[g23]/stuffingOnly | T,F,F,F,T | 2 |
-| 20 | mm_early_confirm | **true** | `skip` + 35 activate（confirm_age_stale + 9 做市门 + mm_early_high_ath, mm_early_low_exact_sell, thin_main_blocks, micro_bundle_streak, uniform_buy_amount, dev_partial_sell, no_buyer_after_first_wave, post_peak_dry, first_big_buy_blocks, first_big_buy_stale, launch_break_big_age, holder_recent4_no_growth, holder_fast_drawdown_rebound, early_real_holders_thin, early_wave_crowd, early_first_block_pump, early_weak_momentum, early_never_dipped_floor, early_low_block_net_buy, early_holders_crowded, early_post_peak_liq_high, early_block_liq_uniform, early_age_since_first_big_buy_recent, early_same_wallet_roundtrip, small_bundle_share_high, post_peak_small_buy_dominant；**不含** CONFIRM_GATE_SKIP 12 码） | 同上 | T,F,F,F,T | 35 |
+| 20 | mm_early_confirm | **true** | `skip` + 35 activate（confirm_age_stale + **8 做市门**，mm_heavy_sell_pressure, mm_notorious_holder, mm_giant_buy_block, mm_double_giant_block, mm_big_buyer_dumping, mm_fast_block_pull, mm_burst_then_dry, mm_holder_stall + 其余 26 项：mm_early_high_ath, mm_early_low_exact_sell, thin_main_blocks, micro_bundle_streak, uniform_buy_amount, dev_partial_sell, no_buyer_after_first_wave, post_peak_dry, first_big_buy_blocks, first_big_buy_stale, launch_break_big_age, holder_recent4_no_growth, holder_fast_drawdown_rebound, early_real_holders_thin, early_wave_crowd, early_first_block_pump, early_weak_momentum, early_never_dipped_floor, early_low_block_net_buy, early_holders_crowded, early_post_peak_liq_high, early_block_liq_uniform, early_age_since_first_big_buy_recent, early_same_wallet_roundtrip, small_bundle_share_high, post_peak_small_buy_dominant；**含 3 个 CONFIRM_GATE_SKIP 码** mm_micro_bundle_streak, mm_uniform_buy_amount, mm_dev_partial_sell，其余 9 skip 码不在列表） | 同上 | T,F,F,F,T | 35 |
 | 21 | late_pit_shakeout_reclaim | false | `skip` + 6 activate（exact_roundtrip, micro_bundle_streak, uniform_buy_amount, dev_partial_sell, recent_block_rise, top2_bundle_hold_low） | 同上 | T,F,F,F,T | 6 |
 | 22 | market_maker_late_pit | **true** | `skip` + 10 activate（mm_late_no_pit_drop, exact_roundtrip, micro_bundle_streak, uniform_buy_amount, dev_partial_sell, recent_block_rise, top2_bundle_hold_low, late_weak_rebound_pit, small_bundle_share_high, post_peak_small_buy_dominant） | 同上 | T,F,F,F,T | 10 |
 | 23 | unfired_low_activity | false | `{factorCheckArmExempt:['act_low'],factorCheckArmActivate:['crowd_buy_in','rise_leg_absent','spike_end_entry']}`（无 factorCheckArms 键） | all/skip/active/active[g23]/full | T,F,T,T,T | 5（fam_holding, holder_trend_loss, crowd_buy_in, rise_leg_absent, spike_end_entry；act_low 死名） |
@@ -1010,7 +1051,7 @@ const REGISTRY = {
 - 对每类型从 fixture `fp_point_type_policies`（含 29 条 policy 原文）构造 `resolveGateActivation/gateUsage`，断言上表解析值与 `gateActivated` 激活门集合（按 policy 顺序/集合与 JS 逐位）；测试名 `test_policy_resolution_<id>` 或表驱动 `test_all_29_point_type_policies`。
 - 对每类型跑一组固定快照（正常/FP 命中/多臂同命中/AF low/AF burst/cheat cheat/cheat unhealthy/BP poor/取数失败）过 `decideGateLayer`，断言 `pass/primary/sections 状态/rows 集合与顺序/faProjection/writeBpRow/t189SbwBurst`；`inactive` 18 类型同样全覆盖（临时在 fixture 中把 `active` 视为 true 不影响 policy→门映射，因为 policy 数据独立；点类型分类切换在 point-type-routing spec 覆盖）。
 - 对每类型 `evaluateFactorPreBuy`（用 engineOpts(policy) + prune=true）在“全键命中表”（每臂一个可命中值）下断言 `reason/arms/rawHits/gates`：`skip+空激活` 类型（#1/#2/#14-#18/#28）不调 FP，断言 `decideGateLayer` FP 段为 `policy_pass` 且无 FP 行；armed skip 类型断言只算 allow 内臂（`pruneInactive` 行数=激活门数）；all+add 类型（#3,#4,#23,#29）断言常规链+add 并存。
-- `stripConfirmGateSkipArms` 对 #20 `mm_early_confirm` policy：断言输出 policy 去掉 12 码后保留其余 23 码且不修改原对象；对普通做市币 policy 剥离后 28→16（若 12 码中不在 regular list 的 `mm_multi_wallet_bundle`/`mm_tail_quiet`/`mm_low_block_liquidity`/`mm_holder_recent4_weak` 等只减实际存在的；Node 实测按 JS 运行结果录制 fixture，不手推）。
+- `stripConfirmGateSkipArms` 实测：`mm_early_confirm` policy **35→32**（与 12 skip 码交集仅 3 码：`mm_micro_bundle_streak, mm_uniform_buy_amount, mm_dev_partial_sell`；原对象不改）；`market_maker_regular_pit` policy **28→17**（交集 11 码：`mm_multi_wallet_bundle, mm_exact_roundtrip, mm_big_block_buy, mm_first_block_pump_fade, mm_tail_quiet, mm_low_block_liquidity, mm_micro_bundle_streak, mm_uniform_buy_amount, mm_dev_partial_sell, mm_holder_recent4_weak, mm_machine_net_buy_heavy`）。fixture 必须录制剥离前后数组逐项（id `strip_confirm_gate_skip_arms`）。
 - 验收：29/29 解析一致、19 个 active/inactive 组全过、fixture id `fp_policy_activation_table`、`fp_point_type_gate_behavior`。
 
 ---
@@ -1018,28 +1059,28 @@ const REGISTRY = {
 ## 9. 停用模块耦合与默认值/空值投影
 
 1. **叙事/Jev v1（不迁）**：FP 119 臂不读任何 narrative 键；`evaluateFactorPreBuy` 无 `narrativeCallCondition`/`narrativeTriggerCondition` 逻辑。条件串/因子表中 narrative 键（`narrativeRating=null`、`narrativeCategory=null`、`narrativeRounds/RetryDue` 等）由 FA 默认投影；本 spec 不消费。`module-registry` 的 `cheatCheck/actFrontGate/buyPointCheck v1`（Jev）按 §5.3 fail-fast 拒绝；`factorCheck v1`/`pointType v1` 是纯代码，照常解析。
-2. **已删 28 门（retail_pvp/CD 等）**：代码已无判据；`FACTOR_GATE_CATEGORY_BY_ID` 保留历史键只为旧信号页归类（`factorGateCategory` 对它们仍返回类别，但新信号 `gates` 永不出现这些 id）；`policy` 中残留 `act_low`/`arb_bot_holdings`/`oversell_residual` 为合法惰性字符串（validator 允许未知臂码；`filterArmsByClass` 不匹配即无操作）。**不得为它们恢复判据**（OPEN-QUESTION Q1）。
+2. **已删 28 门（retail_pvp/CD 等）**：代码已无判据；`FACTOR_GATE_CATEGORY_BY_ID` 保留历史键只为旧信号页归类（`factorGateCategory` 对它们仍返回类别，但新信号 `gates` 永不出现这些 id）；`policy` 中残留 `act_low`/`arb_bot_holdings`/`oversell_residual` 为合法惰性字符串（validator 允许未知臂码；`filterArmsByClass` 不匹配即无操作）。**不得为它们恢复判据**（Q1 已关闭）。
 3. **保留旧判据导出**：`judgeMaliciousDump`/`judgeCrashNumeric`/`judgeCrashForm` + 常量仍导出；不进门链、不产门行；`scripts/buy-point/run.mjs` 观测仍调用前两者；`_test_crash_form_gate.cjs` 锁 `judgeCrashForm` 真值表并要求 FP 门链不拦。Rust 必须保留纯函数等价实现（否则脚本/离线统计漂移），但标注非门链。
 4. **active:false pointType（18 个）**：分类跳过只影响类型命中/回落，**不影响 policy 数据与门语义迁移**；Rust 须迁全部 29 policy 映射（§8），测试用 fixture 临时启用全部类型/臂；不得以 inactive 裁剪代码。
 5. **dormant 臂（10 个全注册表零引用）**：`ACTIVATION_ONLY_ARM_CODES` 与 `GATE_ARM_CODES` 必须保留，`gateActivated` 在 allow 含它们时仍可激活（临时开启对拍）；默认无任何类型激活。它们的单测（如 `_test_qhlt_filter_arms` A4/A5、`mm_pure_pair` C6、`high_hold_gate_arms` C3 等）验证 dormant 保留。
 6. **GMGN/AVE/外部 API**：FP 不调 API；`epr_gmgn_crowd_high` 只读 FA 键 `gmgnUserPct`（FA 已算或 null；无键/非有限 fail-open）。`gmgnPreBuy`/`gmgnWalletStats`/`accountHealthCheck`/`gmgnEntryCheck` 与本模块无关。
 7. **OPB / 叙事 / gang**：不涉及；`factor-pre-buy-check.js` 无平台分支、无 gang 特判。
-8. **Gate 0 排除项对拍要求**：`v1` Jev 路径不实现但 registry 列表/错误形状对拍（§5.3）；所有停用模块键默认值不参与 FP 判据，fixture 需对含全 null 因子表与缺键因子表的 `evaluateFactorPreBuy` 结果锁 bit 一致。
+8. **Gate 0 排除项对拍要求**：纯解析留 `richer-strategy`（v1 三模块可解析 D3.81/AF1/BP69，与 JS oracle 逐位一致）；运行时执行入口按 §5.3 Gate 0 fail-fast 拒绝 v1 三模块（`GATE0_JEV_V1_MODULE_EXCLUDED`）；fixture 分 `pure_resolver_parity`（T2）与 `runtime_v1_gate_table`（M3/M2）两条录制；所有停用模块键默认值不参与 FP 判据，fixture 需对含全 null 因子表与缺键因子表的 `evaluateFactorPreBuy` 结果锁 bit 一致。
 
 ---
 
 ## 10. Fixture 需求（建议存放在 `rust/fixtures/analysis/factor-checks/`）
 
-所有 fixture 由零 DB/零网络 Node 录制（或 Rust 双跑对拍）；JSON 数字按 `serde_json` 双精度逐位；字符串逐字；数组顺序逐位；对象键序（如 UI/metadata 需要）用有序序列化或统一 canonical compare（`compare.cjs`）。建议 fixture 文件与 id：
+所有 fixture 由零 DB/零网络 Node 录制（或 Rust 双跑对拍），**录制器只调用真实 JS 导出/服务，不得手写期望**；建议录制器 `scripts/rust-parity/record-factor-checks-fixtures.cjs`。**特殊值编码（沿用 T4 harness / `scripts/rust-parity/core-fixture-codec.cjs`）**：输入/输出中的 `NaN`、`±Infinity`、`-0` 用 `{"$jsNumber":"NaN"|"Infinity"|"-Infinity"|"-0"}`；`undefined` 用 `{"$jsUndefined":true}`；缺失键用省略键。比较规则：对象键序无关（除明确有序对象按 fixture 序列化序），数组顺序敏感，`缺失 ≠ null ≠ undefined`，`$jsNumber` 按精确语义（NaN/符号 Inf/-0 与 0 区分），数值无浮点容差（逐位）。所有 fixture 文件位于 `rust/fixtures/analysis/factor-checks/`，由 `fixture-index.json` 登记 `{id, file, caseCount, sha256}`；`compare.cjs` 的 schema 建议含 `id`/`expected`/`$jsNumber`/`$jsUndefined` 标签（复用 core fixture schema v1）。建议 fixture 文件与 id：
 
 ### 10.1 `registry_constants.json`
 
 | fixture id | 内容 | 期望（Node 实测） |
 |---|---|---|
 | `fp_version_constants` | `FACTOR_PREBUY_VERSION`、`CHEAT_FACTOR_VERSION`、`ACT_FRONT_FACTOR_VERSION`、`BUY_POINT_FACTOR_VERSION`、`GATE_LAYER_VERSION`、`GATE_CHAIN`、`DEFAULT_BP_PASS_LEVELS`、`AF_REJECT_PATHS`、`AF_SKIP_CHEAT_PATHS` | FP183 / CF1 / AF3 / BPF3 / GL2 / `["fp","tpa","af","cheat","bp"]` / `["good","neutral"]` / `["reject_low","reject_ultra","reject_wash"]` / `["burst_exempt","restart_exempt","high_skip"]` |
-| `fp_gate_arm_codes_exact` | `GATE_ARM_CODES` 全对象 + `gateIds`(119) + `armCodes`(120) + `activationOnly`(117) + `confirmGateSkip`(12) | `registrySha=0704d1c6af8854e066b6984e6982bcad9790da4fadbe31327b42d8cbd84a1a9e`；`activationOnlySha=56ef1908a6a6520b148c64c1110f9cab16d1000177f680e30d46aa5e492e9892`；键序=`registry_order`（§10.2） |
-| `fp_gate_row_order` | 默认快照未裁剪 `gates.map(id)`（119 项） | `rowIdsSha=a81c4e6c8633e79842691df1b4a51219e9b7874ca2ff414b44a19514a63839bf`；顺序见 §2.4 表 |
-| `fp_gate_labels_categories` | 119 项 `id:label` + `FACTOR_GATE_CATEGORIES`(9) + `FACTOR_GATE_CATEGORY_BY_ID`(152 键，全量) | `rowLabelsSha=ede593833f9b67fc1785fd8561dbc92ccd76b92b7cb522989751d152f1d6c0b9`；`catsSha=7ecaa898692ea819b86ea115de804d21180177a2b7d1e9a3a94c92a572c3a268`；`mapSha=decdfb6bcf5b41b4aca774e1352a3ae587bf7da68b889d0ceacc6451a1ec2f3b`；category 计数 `{liquidity:13,participation:35,entry:47,dumping:7,famous:2,anti_cheat:3,organized:12}` |
+| `fp_gate_arm_codes_exact` | `GATE_ARM_CODES` 全对象 + `gateIds`(119) + `armCodes`(120) + `activationOnly`(117) + `confirmGateSkip`(12) | `registrySha=sha256(JSON.stringify(GATE_ARM_CODES))`=`0704d1c6af8854e066b6984e6982bcad9790da4fadbe31327b42d8cbd84a1a9e`；`activationOnlySha=sha256([...ACTIVATION_ONLY_ARM_CODES].join("\n"))`=`56ef1908a6a6520b148c64c1110f9cab16d1000177f680e30d46aa5e492e9892`；`armCodes = Object.values(GATE_ARM_CODES).flat()`（registry 键序 + 子码序，120 项）；`gateIds = Object.keys(GATE_ARM_CODES)`（附录 A 键序，非排序）；`activationOnly` 按 `ACTIVATION_ONLY_ARM_CODES` Set 插入序、`confirmGateSkip` 按 Set 插入序；键序=`registry_order`（§10.2） |
+| `fp_gate_row_order` | 默认快照未裁剪 `gates.map(g=>g.id)`（119 项） | `rowIdsSha=sha256(gates.map(g=>g.id).join("\n"))`=`a81c4e6c8633e79842691df1b4a51219e9b7874ca2ff414b44a19514a63839bf`；顺序见 §2.4 表 |
+| `fp_gate_labels_categories` | 119 项 `id:label` + `FACTOR_GATE_CATEGORIES`(9) + `FACTOR_GATE_CATEGORY_BY_ID`(152 键，全量) | `rowLabelsSha=sha256(gates.map(g=>g.id+":"+g.label).join("\n"))`=`ede593833f9b67fc1785fd8561dbc92ccd76b92b7cb522989751d152f1d6c0b9`；`catsSha=sha256(JSON.stringify(FACTOR_GATE_CATEGORIES))`=`7ecaa898692ea819b86ea115de804d21180177a2b7d1e9a3a94c92a572c3a268`；`mapSha=sha256(JSON.stringify(FACTOR_GATE_CATEGORY_BY_ID))`=`decdfb6bcf5b41b4aca774e1352a3ae587bf7da68b889d0ceacc6451a1ec2f3b`；category 计数 `{liquidity:13,participation:35,entry:47,dumping:7,famous:2,anti_cheat:3,organized:12}` |
 | `fp_legacy_exports_absent` | 已删 28 门名 + 24 旧函数名 | 全部不在 GATE_ARM_CODES / 无导出（负例） |
 | `fp_retained_judges_present` | `judgeMaliciousDump`/`judgeCrashNumeric`/`judgeCrashForm` + 常量 | 导出在场；非门链（`evaluateFactorPreBuy` 不引用） |
 
@@ -1055,7 +1096,9 @@ const REGISTRY = {
 
 - 每条门/臂至少 **6 例**：`hit`（阈值恰线）、`hit_inside`、`miss_below`、`miss_above`、`fail_open_null`（所有依赖键 null）、`fail_open_missing`（空 trendFactors/空 snapshot 对应缺键），对快照臂额外 `capped/corrupt`（缺 tok / 缺 dt / 缺 wallet / outlier）。建议固定生成器：对每臂按其阈值±ε 与运算符合成；当前实测样例见 §2.7，可直接转用例。
 - `hit` 期望：通过 `evaluateFactorPreBuy(clean, {armAllow:[code], pruneInactiveArms:true, trendFactors})` 记录 `{pass, reason, rawHits, gates（该臂行 value/hit/blocked/code）}`；另录未激活 `pruneInactive:false` 的 `hit/activated:false/blocked:false` 行。
-- 多键组合臂（若/或/豁免）：每豁免分支正反例；`mm_pure_pair_share` 必须含 typical_mm 全过/单键越线/缺键（缺键不豁免照拦）与 solo_sell 同理；`mm_low_block_liquidity` 豁免两键恰线；`mm_early_huge_block_buy` 豁免缺 cv/med；`mm_small_bundle_share_high` 豁免缺键；`hmct_sybil_cluster_thin` 三证据分支；`high_hold_launch_mcap_dump` 非法输入（mc<=0/fp<=0/cp<=0）。
+- **多码门 armAllow 行查找映射**：5 个臂码名 ≠ 门 id（`wash_wallet_cluster→wash_wallet`、`split_buy_mid→split_buy`、`gap_split_shape→gap_split`、`fam_holding_thin/dumping→fam_holding`）。测试从 `armAllow:[code]` 查门行必须经 `GATE_ARM_CODES` 反查门 id（`Object.keys(GATE_ARM_CODES).find(id => GATE_ARM_CODES[id].includes(code))`）或按返回行 `code` 匹配（fam_holding 命中行 `code`=命中臂码，未命中 `code:null`）；**不得** `gates.find(g => g.id === code)`（会错配/undefined）。
+- **非有限数边界**：6 个无 finite 守卫臂（§2.1.2）必测 `NaN`/`+Infinity`/`-Infinity`（fixture 输入用 `$jsNumber`）：`wash_wallet_cluster`/`gap_split_shape`/`late_reheat`/`holder_trend_loss`/`launch_bundle_dom` 的 `+Infinity` 可满足比较（`launch_bundle_dom` value `捆绑块占开盘买入Infinity%`）；`split_buy_mid` bnb=Infinity 不命中（`<1` false）；`NaN` 恒不命中；finite 臂遇 Infinity 必须不命中（如 `mm_giant_buy_block`）。
+- 多键组合臂（若/或/豁免）：每豁免分支正反例；`mm_pure_pair_share` 必须含 typical_mm 全过/单键越线/缺键（缺键不豁免照拦）与 solo_sell 同理（typical_mm 5 键：`blockGapLe1Pct16,maxBlockBuyBnb,blockLiquidityCv,blockLiquidityMedBnb,bigBuyersCount`；`bundle2WalletBnbSharePct` 为外层门槛）；`mm_low_block_liquidity` 豁免两键恰线；`mm_early_huge_block_buy` 豁免缺 cv/med；`mm_small_bundle_share_high` 豁免缺键；`hmct_sybil_cluster_thin` 三证据分支；`high_hold_launch_mcap_dump` 非法输入（mc<=0/fp<=0/cp<=0）。
 - 专门 fixture：`fp_famous_danger_table`（thin/dumping/follow 边界/roster/branch/trace）、`fp_prior_buyers_gone_table`（含触发窗 cut===dt、尘行、tok 缺失立即 fail-open、capped、舍入 holdPct、钱包原样键）、`fp_last_min_buy_stats_table`（窗界 exclusive/inclusive、含尘、坏行、占比舍入、全 null）、`fp_dust_padded_crowd_complement`（两臂互补/并集、baseHit 留痕、capped 不拦）、`fp_holder_shrink_table`（峰秒、并列峰、outlier、dust、tok/wallet 缺、growthPct 舍入、capped）、`fp_retained_judge_malicious_dump_table`、`fp_retained_judge_crash_numeric_table`、`fp_retained_crash_form_table`（A1-A12 全分支，来自 `_test_crash_form_gate`）。
 
 ### 10.4 `fp_activation_modes.json`
@@ -1064,7 +1107,8 @@ const REGISTRY = {
   - 默认全臂：fam thin / fam dumping / follow exempt / holder_trend_loss 单真·双真 / fam+holder 同中（arms 顺序与 reason 优先）；`armExempt` 单豁/双豁；`armClass:'cheat'`（常规全放行）。
   - allow 替换式：`['wash_wallet_cluster']`、`['high_hold_peak_dry']`、allow 含 `fam_holding_dumping` 而命中 thin（pass 但 activated true 边界）、allow 含 fam+holder 同中（reason=holder_trend_loss）、allow+armExempt。
   - armAdd 叠加式：unfired `{armExempt:['act_low'],armAdd:['crowd_buy_in','rise_leg_absent','spike_end_entry']}`；fam 命中 + add 臂未命中（仍 fam 拒）；fam+add 同中（reason fam、两行 blocked）；add+exempt 撤。
-  - pruneInactive：`prune=true` vs false 对每策略（29 policy）全快照集合 pass/primary 不变；`gates` 只含 activated；未激活臂不计算（可利用 `armAllow` 仅激活单臂断言 `rawHits`/行数=1）；`armAllow` 空/缺时 FP 不计算由 gate-layer usage 测。
+  - pruneInactive：`prune=true` vs false 对每策略（29 policy）全快照集合 `pass/reason/arms` 与拦截行为（blocked 门/rawHits 相关）不变；`gates` 只含 activated；未激活显式臂不计算（可利用 `armAllow` 仅激活单臂断言 `rawHits`/行数=1；直读行 build 时仍算但输出被滤）；`armAllow` 空/缺时 FP 不计算由 gate-layer usage 测。**对拍不得断言整对象相等**：`prune=true` 且 allow 不含常规码时 `regularNeeded=false` → famous 置 disabled（`{hit:0,branch:'disabled',reason:null,trace:{}}`、`trace.fam='disabled'`），而 prune=false 同快照 famous 可 hit；只比 `pass/reason/arms` 与拦截行为，不比 `famous`/`trace`/完整 verdict。
+  - fuzz 生成器：固定种子（建议 `mulberry32(20261228)`）生成 ≥2000 个快照×opts 组合，逐位比较 JS 与 Rust 的 `pass/reason/arms/rawHits/gates`（含 value/line/code/顺序）；随机值覆盖 ±ε、0、负、`$jsNumber` NaN/±Inf/-0、缺键、null、字符串/布尔。
   - 边界：`armAllow:[]` 与 `armAdd:[]` 等价缺省；`armAllow` 与 `armAdd` 同传（allow 优先）；`armExempt` 非数组/空；`armClass:'all'`/垃圾字符串按 null；`enableFamous:false`。
 
 ### 10.5 `responders.json`
@@ -1080,18 +1124,16 @@ const REGISTRY = {
 
 ### 10.6 `gate_layer.json`
 
-- `gl_policy_resolution`：29 注册表 policy + 9 自定义（空、FP直通、FP作弊类、AF直通、作弊门跳过、BP直通、全直通、FP直通+BP全门、自定义 tpa active）→ `resolveGateActivation`/`gateUsage` 精确对象。
-- `gl_decide_matrix`：复刻 `_test_gate_layer` C 段穷举（取数 5 态 × 上列 38 policy × FP 4 态（ok 时）/1 态（取数失败时） × AF 12 态（ok）/1 态 × cheat 5 态 × BP 9 态（ok）/1 态；实际 >30000 组）为 fixture（或生成器+期望 hash/抽样全量）；断言 `pass, primary, reason, sections 状态与关键字段, faProjection, writeBpRow, t189SbwBurst, skipCheat`。必须包含：FP 拒（后续 not_reached+computed）、AF 拒、AF burst 让位、cheat cheat/unhealthy 拒、BP poor/insufficient_ticks/insufficient_history/fail/error 拒、tpa hit/insufficient_data/fail/error/skip、prep 5 态、full skip policy、armed policy 行集。
+- `gl_policy_resolution`：29 注册表 policy + **9 自定义**（空、FP直通、FP作弊类、AF直通、作弊门跳过、BP直通、全直通、FP直通+BP全门、**自定义 tpa active**）→ `resolveGateActivation`/`gateUsage` 精确对象（仅解析，用于 policy→activation 映射；**与下一项 C 段 37 policy 不同**）。
+- `gl_decide_matrix`：复刻 `_test_gate_layer` C 段穷举——取数 5 态 × **37 policy**（29 注册表 policy + 8 自定义：空 / FP直通 / FP作弊类 / AF直通 / 作弊门跳过 / BP直通 / 全直通 / FP直通+BP全门；**无 tpa active**）× FP 4 态（ok）/1 态（取数失败）× AF 12 态（ok）/1 态 × cheat 5 态 × BP 9 态（ok）/1 态 = **80,660 组**。测试 C 段 `fpOptsOf` 对带 `factorCheckArmActivate` 的 policy 一律传 `armAllow`（不区分 skip），与引擎非 skip 传 `armAdd` 不同（§4.8）；fixture 输入须照录该测试口径。断言 `pass, primary, reason, sections 状态与关键字段, faProjection, writeBpRow, t189SbwBurst, skipCheat`。必须包含：FP 拒（后续 TPA not_reached 无 computed；AF/cheat/BP not_reached 带 computed）、AF 拒（fp assessed pass 时 faProjection 仍 `{blocked:0,reason:null}`）、AF burst 让位、cheat cheat/unhealthy 拒、BP poor/insufficient_ticks/insufficient_history/fail/error 拒、tpa hit/insufficient_data/fail/error/skip（能覆盖的路径；tpa active 若要测须另列扩维）、prep 5 态、full skip policy、armed policy 行集。存储建议：完整 sections 逐组录制会过大，可存 `{inputHash, pass, primary, reason, faProjection, writeBpRow, t189SbwBurst, skipCheat, sectionStatuses, sectionsDigest}` 全 80,660 组投影 + 代表样例完整 sections（含 5 取数态/POLICY 全 37 的 pass/primary/faProjection 全字段）+ `sha256` 全量投影锁；生成器与投影 schema 在 fixture-index.json 登记。
 - `gl_gate_rows_shapes`：缺省 policy prep ok 的 5 行（2 fp+af+cheat+bp）完整 JSON；armed wash 命中行；TPA active 行；prep 失败 3 行（af/cheat/stuffing，无 fp）；BP stuffingOnly 行；`buildGateLayerSection` 逐键（含 pointType null/对象、snapshot ok/fail）。
-- `gl_cheat_info_compact`：`cheatGateInfo` 全字段样例（healthy/cheat/unhealthy/fail/cached/exempt/unblocked/model 有/无）与 `compactCheatComputed` 去空保留有值规则逐例。
+- `gl_cheat_info_compact`：`cheatGateInfo`（导出）全字段样例（healthy/cheat/unhealthy/fail/cached/exempt/unblocked/model 有/无）。`compactCheatComputed` **未导出**，不得直接调用 oracle；通过导出的 `decideGateLayer` 输出 `sections.actFrontGate.computed`（assessed / fail / marked / not_reached 分支）与 `sections.cheatCheck.computed`（assessed / policy_pass / skipped_by_act_front / not_reached / fail）路径录制其去空/保留有值（0 不加、空对象不加、全 null map 不加）规则。数字源须用可触发各分支的 cheat 结果（cached/exempt/strongbackerLike/unblocked/levels 有值/全 null）。
 - `gl_helpers`：`stuffingEqWallets` 三分支（bp.stuffingEqWallets number / anchors.exactEqualBlockMaxWallets / null/其他）；`summarizeGateLayer`（含 hit:null 的历史行）；`fpEffectivePass`（prep 失败/skip 非 armed/skip armed/fp null/error/assessed pass/fail）；`gateLayerBpPlan` 组合表。
 
 ### 10.7 `module_registry.json`
 
-- 常量 `MODULE_NAMES` 顺序、`FACTOR_GENERATION_KEY='v2'`、`isFactorGeneration` 真值表（`'v2'` true；`'v1'`/`'V2'`/null/2 → false）。
-- `listModuleVersions()` 精确输出。
-- `resolveModules` 合法 5 键（factorCheck v1, pointType v1, 三模块 v2）→ 版本值；`null/undefined` → {}；`[]`/字符串/数字 → throw；未知模块名/未知版本键/`factorCheck:v2` → throw（文案逐字 fixture）；v1 Jev 三键：JS 解析（动态 import）结果录制 vs Rust 预期（OPEN-QUESTION Q4；建议 fixture 标 `rustExpected: Error(Jev v1 excluded)` 并注明）。
-- `assertModuleKey` 返回值/错误文案。
+- **`pure_resolver_parity`（T2 `richer-strategy::strategy::module_registry`，既有 T2 测试不改）**：常量 `MODULE_NAMES` 顺序、`FACTOR_GENERATION_KEY='v2'`、`isFactorGeneration` 真值表；`listModuleVersions()` 精确输出；`resolveModules` 合法 5 键（factorCheck v1, pointType v1, 三模块 v2）→ 版本值；`cheatCheck/actFrontGate/buyPointCheck` **v1 → `D3.81`/`AF1`/`BP69` 可解析**（与 JS oracle 实测逐位一致）；`null/undefined` → `{}`；`[]`/字符串/数字 → throw；未知模块名/未知版本键/`factorCheck:v2` → throw（文案逐字 fixture）；`assertModuleKey` 返回值/错误文案。
+- **`runtime_v1_gate_table`（M3/M2 运行时执行 gate；§5.3）**：5 模块 × `v1`/`v2`/未知/缺席 × 运行态——`cheatCheck|actFrontGate|buyPointCheck` `v1` → 拒绝 `{code:'GATE0_JEV_V1_MODULE_EXCLUDED', module, key:'v1'}` 与 message 逐字模板；`v2` 通过；缺席通过（该模块停用）；`factorCheck:'v1'`/`pointType:'v1'` 通过；混合包任一排除模块 v1 → 拒；未知键仍由纯解析先抛。入口断言：`resolveStrategyPack`/`BacktestEngine §2.7`/引擎启动/服务构造在解析成功后调 gate，拒时启动失败不 panic。
 
 ### 10.8 `policy_activation_table.json`
 
@@ -1100,6 +1142,8 @@ const REGISTRY = {
 ### 10.9 `js_num_and_strings.json`
 
 - 对门行 value/line 中所有 `.toFixed`/数字插值边界的录制：`0.3599/12` 换手 `'3.00%'`、`0.36/12` `'3.00%'`、`-0`、`1e-7`、`1e21`（JS number toString 指数格式）、`NaN`/`Infinity` 在 `d()`（`'NaN'`/`'Infinity'`）；`to_fixed` 舍入平局（如 `1.005.toFixed(2)` 等）——直接引用 `js-numeric.md` fixture 并补本模块实际值。
+- **非有限数/特殊值边界编码**：输入/期望中的 NaN/±Infinity/-0 用 `{"$jsNumber":...}`（§10 前言），undefined 用 `{"$jsUndefined":true}`；`prior_buyers_gone` 门行 value 实测：holdPct=20→`（20%）`、25→`（25%）`、100→`（100%）`、23.81→`（23.8%）`、0→`（0%）`、null（有 decent）→`（-）`；缺失分支 reason 存在→括号内 reason，否则 `未评估`；`priorBuyersStats` 空 tick（无 dt）→ `reason:'anchor_missing', decent:null`；有 dt 无合格买入 → `decent:0, reason:null`。
+- **坏输入异常**：`evaluateFactorPreBuy(null)` / `(undefined)` / `(clean, null)` 的 TypeError message 逐字 fixture（§2.1.1）；Rust 纯函数返回等价 `JsTypeError`/Err，服务层 catch→fail-open。
 
 ---
 
@@ -1110,7 +1154,7 @@ const REGISTRY = {
 | 测试文件 | 覆盖 | 状态 |
 |---|---|---|
 | `test/_test_factor_prebuy_check.cjs` | A 老门清理回归（28 门不在 GATE_ARM_CODES/新 gates 无 28 门/119 门行/GATE_ARM_CODES 键集一致/旧导出不存在/旧返回段不存在）；B fam_holding 两法/豁免/差集/cheatOnly/旧 fam_harvest 已删/holder_trend_loss；C 显式激活 armed/allow/prune/armAdd/不变式；D 趋势值门已删/FP183/filterArmsByClass/gateActivated | 19/0 绿 |
-| `test/_test_gate_layer.cjs` | A FP 纯函数+模糊快照不变量（4 policy）；B service prepareGateLayer 零 DB/三短路/因子门 prebuilt≡旧入口/BP 判定/AF3 prebuilt/四键旧形状；C 决策核穷举对拍 >30000 组 + 门行/汇总/gateLayer 段/cheatGateInfo/零 Date.now；D 引擎编排器（五段/拒因/让位/armed/FA 投影/fpRetry 重评/续跑/源码锁） | 120/0 绿 |
+| `test/_test_gate_layer.cjs` | A FP 纯函数+模糊快照不变量（4 policy）；B service prepareGateLayer 零 DB/三短路/因子门 prebuilt≡旧入口/BP 判定/AF3 prebuilt/四键旧形状；C 决策核穷举对拍 80,660 组（37 policy/5 取数态）+ 门行/汇总/gateLayer 段/cheatGateInfo/零 Date.now；D 引擎编排器（五段/拒因/让位/armed/FA 投影/fpRetry 重评/续跑/源码锁） | 120/0 绿 |
 | `test/_test_fp_arm_add_mix.cjs` | T286 事故反证（Set 差集+allow 不抛、叠加式语义、常规链不替换）、F/H/G/T292/T293 臂真值表/激活面/链序/差集/版本锁 | 59/0 绿 |
 | `test/_test_fp_arm_prune.cjs` | prune true vs false 逐位不变；未激活显式臂不算不留痕；激活臂照拦；常规链裁剪；gateUsage/decide 裁剪；29 类型策略不变量 | 162/0 绿 |
 | `test/_test_factor_responders.cjs` | A 版本；B AF3 null/稀疏 low/mid_full；C cheat CF1（healthy/全 null/规则集差集/未知规则集/反证档位→A/E/N）；D BPF3 空 answers/crash 形状不拦；E 派生包；F service 因子模式（无粘滞/拉黑/落表/异常 fail-open）；G 引擎挂点；H 零依赖锁 | 136/0 绿 |
@@ -1127,7 +1171,7 @@ const REGISTRY = {
 
 | 测试 | 失败概要（实测 2026-12-24） | 归类/备注 |
 |---|---|---|
-| `_test_factor_gate_categories` | A2 映射对象键序比较（键集相同，顺序末 10 键不同：`hmct_holders_ex_dust_low` vs `hhr_price_vs_mean180_low`）；C1/C2/C4 硬编码分块门数（参与结构 30/点位 35 vs 实际 38? 实测分类计数 35/47 等）；D1 两条 PT333 快照夹具 | 陈旧计数/键序夹具；**不是判据错误** |
+| `_test_factor_gate_categories` | A2 映射对象键序比较（键集相同，顺序末 10 键不同：`hmct_holders_ex_dust_low` vs `hhr_price_vs_mean180_low`）；C1/C2/C4 硬编码分块门数（测试期望参与结构 30 门、点位形态 35 门；实际分类计数 `{liquidity:13,participation:35,entry:47,dumping:7,famous:2,anti_cheat:3,organized:12}` → 分块实际 35/47 等）；D1 两条 PT333 快照夹具 | 陈旧计数/键序夹具；**不是判据错误** |
 | `_test_entry_premise` | I1 `DEF.POLICY` 与现注册表 mm_early_confirm policy 深度不等（新增 confirm_age_stale 等臂） | 陈旧 policy 副本 |
 | `_test_high_hold_gap90_arm` | C1/D1/D2 policy 末尾臂/版本 FP140/PT280/模板 `?v=497`/源码锁 | 版本/顺序/模板锁陈旧 |
 | `_test_high_hold_gate_arms` | C2/C3/C5 policy 十臂/集合序/新臂（hhr_price_vs_mean180_low 等）未列入；E7 传 `priceVsMean180Pct:0` 现被 `hhr_price_vs_mean180_low<=1.56` 拦（actual 拒 `hhr_price_vs_mean180_low` vs expected 放行）；F5 模板版本/镜像 | 大部分陈旧；E7 是 FP178 新臂带来的**预期行为变化**（测试未跟） |
@@ -1166,83 +1210,91 @@ const REGISTRY = {
 ```
 rust/crates/richer-analysis/src/
   factor_checks/
-    mod.rs                 # 导出/版本常量/注册表顺序; pub const FACTOR_PREBUY_VERSION
+    mod.rs                 # 导出/注册表顺序; 版本常量引用 richer-strategy::strategy::constants（不重复定义）
     registry.rs            # GATE_ARM_CODES (119), ACTIVATION_ONLY, CONFIRM_GATE_SKIP, REGULAR, categories/map
-    types.rs               # SnapshotView / TickView / EvalOpts / Verdict / GateRow / FamousResult / Trace
+    types.rs               # SnapshotView / TickView / EvalOpts / Verdict / GateRow / GateValue / FamousResult / Trace / JsTypeError
     arms/
       mod.rs               # 119 臂统一求值入口（按 arm code 派发；单一阈值表）
-      legacy.rs            # wash/split/gap/reheat/holder_trend_loss（typeof-number 语义）
+      legacy.rs            # wash/split/gap/reheat/holder_trend_loss（typeof-number 语义，无 finite）
       famous.rs            # judgeFamousDanger + fam_holding
-      snapshot_arms.rs     # priorBuyersStats/armPriorBuyersGone, lastMinBuyStatsAll/armDustPaddedCrowd, holderShrinkStats/armHighHoldHolderShrink, launchBundleDom
+      snapshot_arms.rs     # priorBuyersStats/armPriorBuyersGone, lastMinBuyStatsAll/armDustPaddedCrowd, holderShrinkStats/armHighHoldHolderShrink, launchBundleDom（无 finite）
       mm.rs / high_hold.rs / early.rs / epr.rs / hmct.rs / organic.rs / qhlt.rs ...
     eval.rs                # evaluateFactorPreBuy / filterArmsByClass / gateActivated / stripConfirmGateSkipArms
     gates.rs               # buildFactorGates 119 行模板（label/value/line/value 类型）/ finalizeGateRows
     retained_judges.rs     # judgeMaliciousDump / judgeCrashNumeric / judgeCrashForm / burstContextBackgroundCold
-  factor_responders.rs     # CF1/AF3/BPF3 应答器 + buildFactorObservation + judgeCheatFactor + AF/BP 包装
-  gate_layer.rs            # 决策核（resolveGateActivation/gateUsage/decideGateLayer/rows/section）
-  module_registry.rs       # 5 模块版本注册表 / v1 fail-fast 策略
+  factor_responders.rs     # CF1/AF3/BPF3 应答器 + buildFactorObservation + judgeCheatFactor + AF/BP 包装；调 cheat-analysis 的 act_judge
+  gate_layer.rs            # 决策核（resolveGateActivation/gateUsage/decideGateLayer/rows/section）；TPA 行 builder 注入
+  module_registry_gate.rs  # 运行时 Gate 0 v1 fail-fast 谓词/错误码/排除清单（纯解析不在本 crate，见 §5.3）
 ```
 
-- `factor_responders` 依赖 `cheat_grade`（`gradeObservation`/`levelsFromObservation`/`CHEAT_RULESET_IDS`；若同 crate 内由其他 M3 spec 提供，接口化 trait/fn 注入或直接模块调用）、`cheat_result_mapper`（3+6 题 id），`act_judge`（`judgeActLevel`/`judgeStallBurstWave`），`buy_point_result_mapper`（BPF3 仅经 service/上游调用，responders 本身不 require）。`factor_checks` 零外部依赖（仅 core jsnum/types/serde），与 JS 一致无 FA 依赖。
-- `gate_layer` 依赖 `factor_checks` 的常量/行类型（可选；或 `GATE_ARM_CODES` 仅用于解析? gate-layer 不直接用 registry，只透传 fp.gates；它依赖 `cheat_grade::CHEAT_RULESET_IDS`、`buy_point_result_mapper::STUFFING_MAX_EQ_WALLETS`、`tpa_gate::build_tpa_gate_row`（若 tpa 由同 crate 另一 spec 提供；建议用 trait/闭包注入 row builder 以避免 M3 子模块间硬绑定，或同 crate 直接调用，按 Lead 裁定）。
-- `module_registry` 依赖 `factor_checks::FACTOR_PREBUY_VERSION`、`factor_responders` 三版本、point-type-router 的 `POINT_TYPE_VERSION`（richer-strategy 或同 crate? point-type-routing.md 显示已由 richer-strategy 落 `module_registry`; 需与 sibling spec 统一单一实现，避免双份注册表——建议 richer-analysis/richer-strategy 间选一处 or re-export；OPEN-QUESTION Q9）。
-- `holder_concentration` 不在此 crate（richer-fa re-export core）。
+- **跨 spec 归属（Lead 裁定 §1.0）**：
+  - `module_registry` 纯解析唯一实现=`richer-strategy::strategy::module_registry`（T2，已落盘）；**禁止**在 richer-analysis 新建 `module_registry.rs` 或复制 `REGISTRY`/`resolve_modules`。版本常量权威=`richer-strategy::strategy::constants`（FP183/CF1/AF3/BPF3/D3.81/AF1/BP69/PT333）；`richer-analysis` 依赖引用或由 M3/M2 消费入口共享，不重复定义第二份。
+  - `module_registry_gate.rs`：仅运行时 Gate 0 谓词 `gate0_check(modules) -> Result<(), Gate0V1Excluded>`、排除清单与错误码；纯解析成功后由 M2/M5 入口调用（§5.3）。
+  - `factor_responders` 依赖 `crate::cheat::act_judge::{judge_act_level, judge_stall_burst_wave}`（**权威归 cheat-analysis**）、`crate::cheat::grade::{grade_observation, levels_from_observation, CHEAT_RULESET_IDS}`、`crate::cheat::result_mapper` 的题 id；AF 路由/`stall-restart`/`cheat-service` 不在本模块；`buy_point_result_mapper`（BPF3）由上游 service 调用，responders 不直接 require。
+  - `factor_checks` 零外部依赖（仅 core jsnum/types/serde）；与 JS 一致**不依赖 richer-fa**。
+  - `gate_layer` 依赖 `factor_checks` 常量/行类型（可选，gate-layer 只透传 fp.gates）、`cheat::grade::CHEAT_RULESET_IDS`、`buy_point::mapper::STUFFING_MAX_EQ_WALLETS`、以及**注入的 TPA 行 builder**（默认绑定 `crate::tpa_sell_gate::build_tpa_gate_row`，权威归 tpa-sell-gate；禁止复制 TPA 行模板/判据）。
+  - `holder_concentration` 不在本 crate（richer-fa re-export core，§6）。
 
 ### 12.2 数据类型与关键实现约束
 
-- 输入因子表建议 `type FactorMap = &serde_json::Map<String, serde_json::Value>` 或 `FactorAccessor`（`fn num(&self, key:&str) -> Option<f64>`）；每个臂按 JS 原式取键：**区分 `typeof number` 与 `finite` 两类守卫**（为 5 个 legacy 臂单独用 `as_f64()`——注意 `serde_json::Value::as_f64()` 对非 number 返回 None，对应 typeof number；`Number.isFinite` 用 `v.is_finite()`）。不得用 `hasattr` 式通用魔法或试错兜底。
+- **数值模型必须支持 NaN/±Infinity/-0，不能直接用 `serde_json::Value` 承载因子表**：内部用 typed f64（`FactorValue::{Number(f64), String, Bool, Null, Undefined, Other}` 或 `richer_core::jsnum::JsValue` / `richer_strategy::strategy::value::JsVal`）；fixture 边界经 `$jsNumber`/`$jsUndefined` 标签与 core-fixture-codec 互转（§10.9）。`serde_json::Value` 只能用于 JSON 可表示的外层 fixture/section 投影；若中途经其 `as_f64()` 会丢 NaN/Inf/-0，且无法区分 missing/null/undefined。
+- 每个臂按 JS 原式取键：**区分 `typeof number` 与 `finite` 两类守卫**——6 个无 finite 臂（5 legacy + `armLaunchBundleDom`，§2.1.2）只要求 `typeof === 'number'`（`Number`/f64 含非有限）；其余臂要求 `Number.isFinite`。值强转严格照 JS `Number(x)`（`Number(null)=0`、`Number(undefined)=NaN`、`Number('3.2')=3.2`、`Number('')=0` 等），用 jsnum 的 `to_number_value`；不得用 `serde_json::Value::as_f64()` 代替（它不做 JS 字符串强转且非 number 一律 None）。不得用 `hasattr` 式通用魔法或试错兜底。
 - 输出 `GateRow` 用固定结构 + `serde`（字段名 camelCase），`value` 为 `enum GateValue { Str(String), Num(Option<f64>) }`（7 个直数行）；`hit/activated/blocked` bool；`code: Option<String>`；`hit_code` 仅在 build 中间态存在、finalize 移除（内部类型分离）。`Verdict` 中 `famous` 等键全部显式 `Option` 序列化为 `null`（不得 `skip_serializing_if`，除非 fixture 确认 JS 键存在；JS 恒输出 null 键）。
 - 数组/键序：`gates` 顺序=模板常量数组顺序；`arms`/`rawHits` 顺序按 §2.3；`FACTOR_GATE_CATEGORY_BY_ID` 用 `IndexMap` 或固定数组+查找表；`GATE_ARM_CODES` 键序单独保留（119 键固定列表 + `Vec<&'static [&'static str]>` 映射）。
 - 字符串模板：门行 `label/value/line` 共 119 组（含中文与阈值插值），建议数据驱动模板（`&'static str` + 参数格式化函数）；所有数字插值走 `richer_core::jsnum::number_to_string` / `to_fixed`；`Number(x.toFixed(2))` 这类「toFixed 后 parse 回 f64 再 toString」用 `to_fixed_to_f64` 再 `number_to_string`。`priorBuyersStats` 的 `toFixed(4)`、`holdPct` 的 `toFixed(2)`、`holderShrinkStats.growthPct`、`lastMinBuyStatsAll.tinySharePct`、`mmDevPartialSell.retainPct`、`judgeFamousDanger.soldRatio` 全部用 jsnum，禁止 std 格式。
 - 快照结构：实现 `TickView` 从 JSON/typed 输入读取 `dt`（`Option<i64/f64>`）、`side`（字符串 `'BUY'` 判等）、`bnb`（注意 JS `Number(t.bnb)` 对数字/字符串/None 的转换行为——快照内部来自数字，但直接 API fixture 可能测字符串；严格按 JS `Number(...)`：用 `jsnum::to_number_value` 仅当需要完整 JS 强转；注意 `Number(null)=0`、`Number(undefined)=NaN`，而 `t.bnb` 缺失时 `Number(undefined)=NaN`；`t.tok` 同）。`wallet` 键：prior 用 `t.se || t.tr`（JS truthiness：`''`/null fallback），holderShrink 用 `t.wallet || t.se || t.tr` + `String(...).toLowerCase()`；必须逐字复刻。
 - 无状态/无时钟：所有函数纯；无 `SystemTime::now`/`Instant`；无全局可变缓存（JS 模块级 Set 只读常量）；`evaluateFactorPreBuy` 不得修改输入 snapshot/factors（JS 未修改；只在返回新对象）。
-- 错误策略：FP 纯函数对坏输入 fail-open（返回 hit=false/不抛）；`buildFactorGates` 不抛；`evaluateFactorPreBuy` 理论上不抛（JS 中 `resolve` 外部保护，但若 snapshot/factors 异常形状可能 throw? 探针显示 null/缺键均安全；Rust 不用 panic 代替业务异常）；`gateActivated` 对未知 gate 返回 false；`gate-layer` 对非 assessed 形状容缺（`_test_gate_layer` C1 已测 error/fail/insufficient 无 gates 不抛）。
-- `module_registry`：v1 Jev 键返回 `Err(Unsupported/Excluded)`；不引入 Jev 依赖；保留 `listModuleVersions`。
+- 错误策略：**`evaluateFactorPreBuy(null)`/`(undefined)`/`(snapshot, null)` 在 JS 抛 TypeError**（实测 message 见 §2.1.1；`snapshot={}`/缺字段/缺键安全）。Rust 对 null/undefined/opts=null 返回等价 `JsTypeError`（含 `snapshot.buyDerived` / `opts.enableFamous` 定位），**服务层** catch 后 fail-open `{status:'error',reason}`；纯函数臂遇缺键/坏类型不抛（hit=false）；`buildFactorGates` 不抛；不得 panic 代替业务异常；`gateActivated` 对未知 gate 返回 false；`gate-layer` 对非 assessed 形状容缺（`_test_gate_layer` C1 已测 error/fail/insufficient 无 gates 不抛）。
+- `module_registry` 纯解析（richer-strategy T2）：`v1` 三模块可解析返回 D3.81/AF1/BP69，**不在纯解析层拒绝**；`module_registry_gate` 在运行时入口对三模块 `v1` 返回 `Err(Gate0V1Excluded)`（§5.3）；不引入 Jev 依赖；保留 `listModuleVersions`。
 
 ### 12.3 切片与里程碑
 
 1. **T-A 常量/注册表/分类**：`FACTOR_GATE_CATEGORIES`/`CATEGORY_BY_ID`（152）/`GATE_ARM_CODES` 119/120 码/`ACTIVATION_ONLY`/`REGULAR`/`CONFIRM_GATE_SKIP`/版本常量；纯数据，先落 fixture 与逐字对拍。
-2. **T-B 臂求值层**：119 门判据（含 5 个 legacy typeof 臂、snapshot 三臂、famous）→ `fp_arms_boundary` fixture；Rust 单测 `test_fp_arm_<code>` 表驱动。
+2. **T-B 臂求值层**：119 门判据（含 6 个无 finite 臂：5 legacy typeof + `launch_bundle_dom`、snapshot 三臂、famous）→ `fp_arms_boundary` fixture；Rust 单测 `test_fp_arm_<code>` 表驱动；非有限数用 `$jsNumber` 编码。
 3. **T-C 门行与评估入口**：`buildFactorGates` 119 模板 + `filterArmsByClass`/`gateActivated`/`finalize`/`evaluateFactorPreBuy`/`stripConfirmGateSkipArms` + prune/allow/add 四种模式 → `fp_activation_modes` + JS 模糊对拍 test harness。
 4. **T-D 应答器**：`factor_responders` + 与 cheat-grade/result-mapper/act-judge/BP mapper 的接口测试（依赖其他 spec 就位；act-judge 若未落则先以真实 fixture 输入录输出）。
-5. **T-E 决策核**：`gate_layer` 全部函数 + 穷举对拍（复用 `_test_gate_layer` C 段生成器，对拍 Rust vs JS 录制/实时）。
-6. **T-F 注册表 & 收尾**：`module_registry`、v1 fail-fast、holder 接线复核、全部 29 pointType fixture。
+5. **T-E 决策核**：`gate_layer` 全部函数 + 80,660 组穷举对拍（37 policy/5 取数态，复用 `_test_gate_layer` C 段生成器；fixture 投影 schema 见 §10.6）；TPA 行经注入 builder；`compactCheatComputed` 经 `decideGateLayer` 输出路径对拍。
+6. **T-F 注册表门 & 收尾**：`module_registry_gate`（运行时 v1 fail-fast 谓词/错误码，纯解析复用 richer-strategy T2）、holder 接线复核、全部 29 pointType fixture、`stripConfirmGateSkipArms` 实测 fixture。
 
 ---
 
-## 13. OPEN-QUESTION（交 Lead/用户裁定）
+## 13. 裁定状态（Q1–Q15：已关闭 / 保留风险）
 
-1. **Q1 范围：已删 28 门/retail_pvp/CD 四臂是否按任务书恢复迁移？** 基线 `093732b3` 代码已删（判据/函数不存在，29 类型 policy 零引用，测试 A 段锁「已删」）。本 spec 按现行基线：不复活；只迁移现存 119 门/120 码。若任务书意图是恢复历史版本（如旧 FP<144），需指定历史 commit 并另开 spec/回滚评估（会改变现行策略行为）。
-2. **Q2 保留旧判据导出（`judgeMaliciousDump`/`judgeCrashNumeric`/`judgeCrashForm`）**：它们不在门链，仅脚本/测试使用。建议迁（保 `scripts/buy-point/run.mjs` 与离线对拍），是否允许在 Rust 端标 `legacy_non_gate` 并跳过与门层同测试？请 Lead 确认。
-3. **Q3 `pointtype-arm-matrix.json` 119 vs 120 臂/8 名字**：确认按 §0.2 修正提取器（codes=120 臂码、gateIds=119；policy 3 个死名标注 ignored），并同步 `active-surface.md` 的「119 个 GATE_ARM_CODES 门臂」措辞为「119 门 / 120 臂码」。本 spec 的 119 行表/120 码已按代码实测。
-4. **Q4 `module-registry` v1 Jev fail-fast 策略**：Rust 对 `cheatCheck|actFrontGate|buyPointCheck` 的 `v1`：建议 `resolveModules` 显式返回 Unsupported 错误（文本标明 Gate 0 排除），同时 `listModuleVersions` 保留 `['v1','v2']`；是否允许将 v1 从列表移除以简化 Web 下拉？（不建议：破坏 `strategyResolved`/历史包解析预期）。
-5. **Q5 陈旧展示文案**：门行 `line` 中有旧阈值（`wash_wallet` 行「≥4」而判据 ≥6；`fam_holding` 行「总买<3B」而判据 <2；`mm_big_buyer_dumping` 行「又卖出≥2笔」而代码只看最大买单+最近卖出秒；`split_buy` 行「90s内单钱包买笔≥3」而臂只判 bnb；`mm_pure_pair_share`/`high_hold_sybil_cluster_overhang` 行注释旧线等）。Rust **逐字复刻当前 JS 文案**（保 parity）还是顺手修正？建议逐字复刻，文案修正另立 UI 变更单。
-6. **Q6 `gateActivated` allow 分支多码门缝隙**：`fam_holding` allow 只列 `fam_holding_dumping` 而命中 thin → 决策放行但门行 `activated:true`（`blocked:false`）。是否保留此 JS 行为？建议保留（当前无 policy 触发，但直接影响对拍与信号页）。另 `armAllow` 与 `armClass='cheat'` 直调组合的优先级也按 JS 保留，请确认。
-7. **Q7 5 个 `typeof number` 无 finite 守卫的臂**：`wash/split/gap/late_reheat/holder_trend_loss` 在 `Infinity` 输入下可命中（`NaN` 不中）。Rust 是否原样保留（建议是；FA 因子表正常不产生 Infinity，但直接 API/fixture 可能）？若希望统一 finite fail-open，属策略语义变更需用户裁定。
-8. **Q8 `priorBuyersStats` 钱包键大小写**：与 `holderShrinkStats` 不同，前者不 lower-case 原钱包字符串（依赖快照 `se/tr` 已小写）。是否保留（建议保留；快照构建器已统一 lower-case）？
-9. **Q9 `module_registry`/`holder_concentration` 归属**：`point-type-routing.md` 提到 `module_registry` 已落 `richer-strategy`；`holder-concentration-factor` 已落 `richer-core` 并归 `richer-fa` T4h。本 spec 的 `module-registry.js` 规格与它们存在潜在双实现；请 Lead 指定唯一归属（建议 `module_registry` 由 `richer-analysis` 或 `richer-strategy` 一方实现、另一方依赖；`holder` 仅 richer-fa re-export core）。
-10. **Q10 `act-judge.js` 归属**：`factor-responders` 直接依赖 `judgeActLevel`/`judgeStallBurstWave`（391 行，AF3 全判序/LINES）。本任务未把 `act-judge.js` 列入目标文件；请确认是否已有其他 M3 spec 覆盖（若无，须补 `act-judge.md`，否则 AF3 无法实现/对拍）。本 spec 当前只锁接口/关键常量（burst 与判序摘要），不冒充完整判据。
-11. **Q11 `factor_gate_categories` 基线红（6 失败）**：确认 3 个分类计数（liquidity 13/participation 35/entry 47/dumping 7/famous 2/anti_cheat 3/organized 12）为现行真值、映射键序仅顺序差异；修测试时以 JS 现行 map 键序为准还是改为无序比较？前端镜像模板 `?v=` bump 规则请按 M6 执行。
-12. **Q12 `_test_loop0237_base_arms` C1（sybil 25 vs 40）** 与 `_test_high_hold_gate_arms` E7（`priceVsMean180Pct=0` 被 `hhr_price_vs_mean180_low` 拦）等红例：确认为「测试未跟随后续 FP 版本」而非现行判据 bug；请 QA/Lead 确认，避免误改阈值。
-13. **Q13 门层 `factorCheck` 段历史键**：`decideGateLayer` 在 assessed 分支仍输出 `pvp: fp.pvp ?? null` 与 `observe: fp.observe ?? null`（而 `evaluateFactorPreBuy` 已不返回这些键）。Rust 是否保留这两个恒 null 键以与 JS metadata 形状逐位一致？建议保留（信号页/历史 schema 兼容）。
-14. **Q14 `lastMinBuyStatsAll` 不检查 `snapshot.capped`**：与 prior/holder 两臂不同（capped fail-open），dust_padded_crowd 在 capped 快照仍可命中。是否原样保留（建议原样，避免行为变化）？
-15. **Q15 `buildFactorGates` 25 个直读行 vs 臂函数双源**：Rust 建议单一实现避免双源，但当前 JS 是两份等值判据（且门行 `line` 是人工文本）。单源实现只要输出逐位等价即可；若未来 JS 改一处漏另一处，Rust 以何为准？建议以现行 JS 行为 + 完整 fixture 为准并在 spec/台账记此风险。
+> Lead 跨 spec 归属裁定与 QA 预审（`docs/rust-migration/gates/qa-m3-spec-review-factor-checks.md`）后状态：**Q1–Q10、Q14 已关闭/按 JS quirk 逐位复刻；Q11/Q12 已由 QA 确认为测试陈旧；Q13 建议保留待签；Q15 保留风险**。本节不再作为阻塞 OPEN-QUESTION 清单。
+
+| # | 状态 | 裁定/结论 |
+|---|---|---|
+| Q1 | **已关闭** | 不复活已删 28 门 / retail_pvp / CD 四臂；基线=119 门/120 臂码。恢复需另立历史版本 spec。 |
+| Q2 | **已关闭** | 保留迁移三旧判据 `judgeMaliciousDump`/`judgeCrashNumeric`/`judgeCrashForm` + 常量（标 `legacy_non_gate`；不对门链断言拦截）。 |
+| Q3 | **已关闭** | 以代码实测为准：119 门 id / 120 臂码；matrix 提取器按 §0.2 修正（codes=120、gateIds=119、3 死名标 ignored）。 |
+| Q4 | **已关闭** | 纯解析留 T2 `richer-strategy::strategy::module_registry`（与 JS oracle 逐位一致：v1→D3.81/AF1/BP69 可解析；既有 T2 测试不改）。Gate 0 v1 fail-fast 归 M3/M2 运行时消费入口（`resolveStrategyPack`/`BacktestEngine §2.7`/引擎启动/服务构造），错误码 `GATE0_JEV_V1_MODULE_EXCLUDED`，排除清单 `cheatCheck/actFrontGate/buyPointCheck`，见 §5.3。 |
+| Q5 | **已关闭（按 JS quirk 逐位复刻）** | 门行 `line` 陈旧文案（`wash_wallet≥4`、`fam_holding<3B`、等）逐字保留 JS；文案修正另立 UI 变更单。 |
+| Q6 | **已关闭（按 JS 实测）** | `gateActivated` allow 多码门缝隙保留；`filterArmsByClass` allow 分支优先于 armClass 并保留任意 allow 码含常规码（§2.2.2/§2.3，Node 实测）；engine cheatOnly 传 armAdd 不传 armAllow。 |
+| Q7 | **已关闭（按 JS 逐位复刻）** | 无 finite 守卫臂 **6 个**：5 legacy + `launch_bundle_dom`；Infinity/NaN 按 IEEE-754 比较；fixture 用 `$jsNumber` 编码。 |
+| Q8 | **已关闭（保留 JS 行为）** | `priorBuyersStats` 钱包键不 lower-case（依赖快照 `se/tr` 已小写）；原样保留。 |
+| Q9 | **已关闭** | `module_registry` 纯解析归 `richer-strategy` T2；`holder_concentration` 归 `richer-fa`/core；本 crate 不重复实现。 |
+| Q10 | **已关闭（条目删除）** | `act-judge.js`/`act-stage.js`/`stall-restart.js`/`CheatCheckService` 等唯一权威=`cheat-analysis.md §8.1–§8.4`；§3.5 已改为接口引用不再复述判据（§1.0 归属表）。 |
+| Q11 | **已关闭（QA 确认）** | 分类计数 `{liquidity:13,participation:35,entry:47,dumping:7,famous:2,anti_cheat:3,organized:12}` 为现行真值；A2 键序仅夹具差异；测试修复归 QA/Web，不改判据。 |
+| Q12 | **已关闭（QA 确认）** | 红例为测试未跟随后续 FP 版本（`_test_loop0237` sybil 25 vs 代码 40、`_test_high_hold_gate_arms` E7 新臂），非判据 bug；不改阈值。 |
+| Q13 | **建议保留（待 Lead 签字）** | 门层 assessed 分支保留历史键 `pvp:null` / `observe:null` 以保持 metadata 形状兼容；默认按保留实现。 |
+| Q14 | **已关闭（按 JS quirk 逐位复刻）** | `lastMinBuyStatsAll` 不检查 `snapshot.capped`；`dust_padded_crowd` capped 仍可命中；原样保留。 |
+| Q15 | **保留风险（非阻塞，已缓解）** | `buildFactorGates` 25 个直读行 vs 臂函数双源：Rust 单源实现以「JS 现行输出 + 完整 fixture 逐位等价」为准（§10.1/§10.3）；若未来 JS 两处漂移，先录 fixture 再裁定，不自行猜测。 |
 
 ---
 
 ## 14. 验收清单（M3 factor-checks）
 
-- [ ] 119 门 / 120 臂码 / 117 显式激活 / 3 常规 / 12 confirm-skip / 9 分类 / 152 分类映射 全部逐字对拍（`registry_constants.json` 哈希一致）。
-- [ ] 119 臂边界 fixture（hit+两侧 miss+null/missing fail-open + 聚合臂豁免分支）Rust 单测 `test_fp_arm_<code>_boundary` 与 JS 录制逐位一致；5 个 typeof 无 finite 臂含 Infinity/NaN/字符串例。
-- [ ] `evaluateFactorPreBuy` 四种模式（默认 / allow 替换 / add 叠加 / cheatOnly）× 29 policy × 随机快照 fuzz 对拍：`pass/reason/arms/rawHits/gates（含顺序/value/line/code）/famous/trace` 逐位相等；prune true/false 结论不变、`gates` 裁剪正确。
+- [ ] 119 门 / 120 臂码 / 117 显式激活 / 3 常规 / 12 confirm-skip / 9 分类 / 152 分类映射 全部逐字对拍（`registry_constants.json` 哈希一致；6 条 hash 序列化公式按 §10.1 可复现）。
+- [ ] 119 臂边界 fixture（hit+两侧 miss+null/missing fail-open + 聚合臂豁免分支）Rust 单测 `test_fp_arm_<code>_boundary` 与 JS 录制逐位一致；6 个无 finite 臂（5 legacy + `launch_bundle_dom`）含 `$jsNumber` Infinity/NaN/-0/字符串例；`mm_pure_pair_share` typical_mm 5 键豁免。
+- [ ] `evaluateFactorPreBuy` 四种模式（默认 / allow 替换 / add 叠加 / cheatOnly）× 29 policy × 固定种子 fuzz 对拍：`pass/reason/arms/rawHits/gates（含顺序/value/line/code）/famous/trace` 逐位相等；prune true/false 结论不变（只比 pass/reason/arms/拦截行为，不比 famous/trace，§10.4）、`gates` 裁剪正确；null/undefined/opts=null 抛 TypeError 契约锁定；多码门 armAllow 行查找按映射（§10.3）。
 - [ ] 门行模板 119 行 `label/value/line/value 类型` 全量对拍（含 7 数字 value 行、`toFixed`/`number_to_string` 边界）；`FACTOR_GATE_CATEGORIES/BY_ID` 与信号页镜像一致（M6 接入时）。
 - [ ] `judgeFamousDanger`/`priorBuyersStats`/`lastMinBuyStatsAll`/`holderShrinkStats`/保留三 judge 全分支 fixture 对拍；`capped/tok_missing/no_price/outlier/dust/舍入` 边界。
 - [ ] `factor-responders` 全部 10 导出对拍：`buildFactorObservation`、`judgeCheatFactor`（4 ruleset）、`judgeActFrontFactorFull/4键`（null/empty/derived/真实样本）、`answerBuyPointQuestions`；service 因子模式异常 fail-open/零表/零粘滞（契约级）。
 - [ ] `actFrontRoute` 全分支与 `judgeStallBurstWave`/`judgeActLevel` 接口测试（act-judge 完整 spec 就位后全量判序）。
-- [ ] `gate-layer` 15 导出逐字对拍：`resolveGateActivation/gateUsage/cheatGateInfo/compact/gateLayerBpPlan/fpEffectivePass/decideGateLayer/buildGateLayerRows/summarize/buildGateLayerSection/stuffingEqWallets`；>30000 组穷举 fixture 全 PASS；`decideGateLayer` 输入 fp 为 service 包装（含 status）的契约测试；`faProjection/writeBpRow/t189SbwBurst/skipCheat` 全分支。
-- [ ] `module-registry`：`MODULE_NAMES`/`listModuleVersions`/`resolveModules`（5 键全合法组合 + 全部非法形状文案）/`assertModuleKey`/`isFactorGeneration`；v1 Jev 三键 fail-fast（按 Q4 裁定）。
+- [ ] `gate-layer` 15 导出逐字对拍：`resolveGateActivation/gateUsage/cheatGateInfo/compact(经 decideGateLayer computed 路径)/gateLayerBpPlan/fpEffectivePass/decideGateLayer/buildGateLayerRows/summarize/buildGateLayerSection/stuffingEqWallets`；**80,660 组（37 policy/5 取数态）** 穷举 fixture 全 PASS（C 段 fpOptsOf 传 armAllow 口径 §4.8/§10.6）；`decideGateLayer` 输入 fp 为 service 包装（含 status）的契约测试；`faProjection`（assessed pass 投影 blocked0；AF 拒不撤销；skip/prep 失败/error null）/`writeBpRow`/`t189SbwBurst`/`skipCheat` 全分支；TPA 行经注入 builder。
+- [ ] `module-registry`：纯解析（richer-strategy T2，既有 T2 测试不改）对拍 `MODULE_NAMES`/`listModuleVersions`/`resolveModules`（含 v1→D3.81/AF1/BP69 可解析）/`assertModuleKey`/`isFactorGeneration`；`module_registry_gate` 运行时 v1 fail-fast（`GATE0_JEV_V1_MODULE_EXCLUDED` + message + 5 模块表 + 混合包；入口 `resolveStrategyPack`/`BacktestEngine §2.7`/引擎启动/服务构造）对拍。
 - [ ] `holder_concentration-factor` 不在本 crate 重写；`bpHolderConcentration` 由 richer-fa/core 单一实现提供，链路断言通过（FA→FactorBuilder 透传）。
-- [ ] 29 pointType 逐类型 policy→activation/usage/activated gates/FP opts fixture 全过（含 18 inactive 临时启用）；`stripConfirmGateSkipArms` 行为测试。
+- [ ] 29 pointType 逐类型 policy→activation/usage/activated gates/FP opts fixture 全过（含 18 inactive 临时启用）；`stripConfirmGateSkipArms` 实测行为测试（mm_early_confirm 35→32 仅去 3 码、普通做市币 28→17，fixture 录前后数组）。
 - [ ] 停用依赖检查：richer-analysis 不依赖 richer-fa；无 narrative/Jev/gmgn API/DB/网络/系统时钟；`gate-layer.js` 无 Date.now 源码锁以 Rust 静态检查保证。
 - [ ] 基线红测试（27 个）已由 QA 复核分类，测试夹具更新归入 QA/Web 任务，不混入判据迁移；核心绿测试对应的 Rust 测试全绿。
 - [ ] `jsnum` 函数覆盖：所有 `toFixed/parseFloat/number_to_string` 调用点有测试；数值与 JS 逐位（f64 compare 或字符串 compare 按 fixture schema）。
@@ -1304,4 +1356,23 @@ maxBlockBuyCount, maxBlockBuyPct, maxBlockPreGapSec, sameAmountWalletPct, creato
 
 ---
 
-**编制完成：2026-12-24（rm-js-archaeologist，零 DB/零网络本地探针 + 源码逐行核对；未改 JS/Rust/其它 docs，未 commit）**
+---
+
+## 15. 修订记录
+
+### r1（2026-12-24；按 QA 预审 B1–B10 + §3 非阻断 + Lead 跨 spec 归属裁定修订）
+
+- **B1**：§4.6/§4.8 FA 投影修正——FP `assessed` pass 也投影 `{blocked:0,reason:null}`；AF 拒在前门 FP assessed pass 时同样保留投影；仅 FP 未 assessed（skip 非 armed / prep 失败 / error / null）为 null；删除自问自答例句。示例/不变式/验收同步。
+- **B2**：§4.8/§10.6 `_test_gate_layer` C 段改 **37 policy × 5 取数态 = 80,660 组**（29 注册表 + 8 自定义；无 tpa active）；明确 C 段 `fpOptsOf` 对带 activate 的 policy 均传 `armAllow`、引擎非 skip 传 `armAdd`；`gl_policy_resolution` 另保留 29+9（含 tpa active）解析 fixture。
+- **B3**：§8 #20 与 strip 断言按实测重写——`mm_early_confirm` 35→32（仅去 `mm_micro_bundle_streak, mm_uniform_buy_amount, mm_dev_partial_sell`），行 20 含 3 个 CONFIRM_GATE_SKIP 码、8 个做市门；普通做市币 28→17（11 码）；fixture 录前后数组。
+- **B4**：删除 row 81 `mm_machine_net_buy_heavy`、row 104 `high_hold_burst_wave_sell_heavy` 的 dormant 标（分别由 regular/high_hold_retail 激活）；row 39 `mm_pure_pair_share` 标 dormant；dormant 10 清单不变；引用统计按此复核。
+- **B5**：§5 整节重写——纯解析归 T2 `richer-strategy::strategy::module_registry`（v1→D3.81/AF1/BP69 可解析、既有 T2 测试不改）；JS REGISTRY 代码块改为真实 `v1: { resolve: ... }` 形状与 v1 具体返回值；Gate 0 v1 fail-fast 归 M3/M2 运行时入口（§5.3 谓词/错误码 `GATE0_JEV_V1_MODULE_EXCLUDED`/清单/入口）；Q4/Q9 关闭；§10.7 fixture 拆 pure_resolver_parity + runtime_v1_gate_table。
+- **B6**：新增 §1.0 跨 spec 单一归属表（Lead 裁定；与 §1.6/§7/§12.1 一致）；§3.5 删重复判据/路由定义，改为 responder 接口 + 引用 `cheat-analysis.md §8.1–§8.4` 为唯一权威；§4.7 TPA 行改 slim 注入接口并引用 `tpa-sell-gate.md`；删除 OPEN Q10；§7.1/§7.2 归属注记。
+- **B7**：§2.5.2 `priorBuyersStats` 门行 value 改 `Number(holdPct.toFixed(1))` 渲染（20→`（20%）`、25、100、23.81→`（23.8%）`）；缺失分支 `${pg && pg.reason ? pg.reason : '未评估'}`；空 tick（无 dt）→ reason `anchor_missing`、decent null，有 dt 无合格买入 → decent 0。§2.4 row 39 `mm_pure_pair_share` typical_mm 改 5 键（`bundle2WalletBnbSharePct` 为外层门槛）。
+- **B8**：§2.2.2/§2.3 allow+cheat 修正为实测——allow 分支优先于 armClass、差集后保留任意 allow 码（含常规码）；cheat 过滤仅无 allow 时生效（CHEAT_CLASS 空 ∪ add 显式臂）；engine cheatOnly 传 armAdd。
+- **B9**：内部数值类型改 typed f64 / JsValue（支持 NaN/±Infinity/-0），fixture 边界 `$jsNumber`/`$jsUndefined` 编码（§10 前言/§10.9/§12.2）；无 finite 臂 6 个（5 legacy + `launch_bundle_dom`，Infinity 命中）；`evaluateFactorPreBuy(null/undefined)`、`(snapshot,null)` 抛 TypeError 契约（§2.1.1/§12.2）；§10.9 记录坏输入/Infinity/prior 边界。
+- **B10**：§10.1 补 6 个 sha256 可复现序列化公式与 armCodes 顺序；§10.3 补多码门 armAllow 查找映射（反查 GATE_ARM_CODES 或按行 code；5 码名≠门 id）；§10.4 prune 只比 pass/reason/arms 与拦截行为、不比 famous/trace，固定 seed fuzz；§4.4/§10.6 `compactCheatComputed` 未导出→经 `decideGateLayer` 输出路径录制；§10.6 80,660 投影/存储 schema 与 fixture-index 建议。
+- **非阻断 §3**：`pruneInactive` 措辞（先 build 全 119 行再 filter，未激活显式臂不评）；FP 先拒后续段 computed 明细与 TPA `tpa_service_absent` 归属（AbstractTradingEngine L2188）；§7.2 删除 state 描述；§7.1 补 disabled/empty token/`gateNoted++`；§2.2.1 L3156-3397；§1.1 `arm*/isMm*` 共 118 项；§2.7 补 `mm_holder_fast_drawdown_rebound` 边界；§4.6 删除自问自答；§11.2 分类计数实测值；§12/§14 同步（6 无 finite、80,660、module gate、fixture 编码、TPA 注入）。
+- **Q 状态**：§13 更新为裁定状态表（Q1–Q10/Q14 关闭；Q11/Q12 QA 确认；Q13 建议保留待签；Q15 保留风险）。
+
+**编制完成：2026-12-24 r1（rm-js-archaeologist，零 DB/零网络本地探针 + 源码逐行核对；仅修改本 spec，未改 JS/Rust/其它 docs，未 commit）**
