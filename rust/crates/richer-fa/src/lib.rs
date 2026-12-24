@@ -8,27 +8,34 @@
 
 pub mod activity;
 pub mod block_window;
+pub mod concentration;
 pub mod config;
+pub mod dump;
 pub mod encode;
 pub mod factor_map;
+pub mod famous;
 pub mod flap_p0;
 pub mod flow;
 pub mod gaps;
 pub mod holder_history;
 pub mod holder_trend;
 pub mod holder_trend_detector;
+pub mod inflow;
 pub mod lifecycle;
 pub mod momentum;
 pub mod price_back;
 pub mod quiet_burst;
 pub mod prefilter;
 pub mod process_tick;
+pub mod rosters;
 pub mod rsi;
 pub mod shared;
+pub mod smart;
 pub mod state;
 pub mod swings;
 pub mod t4b_factors;
 pub mod t4c_factors;
+pub mod t4d_factors;
 pub mod trend_cognition;
 pub mod trend_detector;
 pub mod types;
@@ -48,8 +55,8 @@ pub use state::TokenState;
 pub use trend_detector::TrendDetector;
 pub use types::{
     EventTick, FactorsUpdatedEvent, FactorMap, FactorValue, FaError, FaTick, FlapFitTick,
-    LifetimeVolume, ProcessOptions, ProcessResult, Stats, TokenInfo, TradedBlockPrice, WashDir,
-    GRADUAL_KEYS, T4A_KEYS, T4B_KEYS, T4C_KEYS,
+    LifetimeVolume, ProcessOptions, ProcessResult, Stats, TimeMs, TokenInfo, TradedBlockPrice,
+    WashDir, GRADUAL_KEYS, T4A_KEYS, T4B_KEYS, T4C_KEYS, T4D_KEYS,
 };
 
 /// Logger sink for P0-cache warnings (JS `logger.warn`).
@@ -148,6 +155,14 @@ impl FactorAggregator {
         std::mem::take(&mut self.events)
     }
 
+    pub fn factor_params(&self) -> &FactorParams {
+        &self.fp
+    }
+
+    pub fn ignore_launch_price_bnb(&self) -> bool {
+        self.ignore_launch_price_bnb
+    }
+
     pub fn stats_ref(&self) -> &Stats {
         &self.stats
     }
@@ -227,6 +242,96 @@ impl FactorAggregator {
         groups: Option<Vec<(String, String)>>,
     ) -> Option<IndexMap<String, String>> {
         lock_shared(&self.shared).set_famous_behavior_groups_for_test(groups)
+    }
+
+    // ── T4d roster loader wrappers (shared Arcmutex module state) ──
+
+    pub fn set_roster_dir(&self, dir: impl Into<String>) {
+        lock_shared(&self.shared).set_roster_dir(dir);
+    }
+
+    pub fn set_roster_override(&self, file: &str, path: String) {
+        lock_shared(&self.shared).set_roster_override(file, path);
+    }
+
+    pub fn clear_roster_overrides(&self) {
+        lock_shared(&self.shared).clear_roster_overrides();
+    }
+
+    pub fn set_roster_stub(&self, file: &str, stub: crate::rosters::RosterStub) {
+        lock_shared(&self.shared).set_roster_stub(file, stub);
+    }
+
+    pub fn clear_roster_stubs(&self) {
+        lock_shared(&self.shared).clear_roster_stubs();
+    }
+
+    pub fn load_copy_wallet_roster(
+        &self,
+    ) -> Result<indexmap::IndexSet<String>, crate::rosters::RosterError> {
+        crate::rosters::load_copy_wallet_roster(&mut lock_shared(&self.shared))
+    }
+
+    pub fn load_famous_copy_wallets(
+        &self,
+    ) -> Result<indexmap::IndexSet<String>, crate::rosters::RosterError> {
+        crate::rosters::load_famous_copy_wallets(&mut lock_shared(&self.shared))
+    }
+
+    pub fn load_famous_behavior_groups(
+        &self,
+    ) -> Result<indexmap::IndexMap<String, String>, crate::rosters::RosterError> {
+        crate::rosters::load_famous_behavior_groups(&mut lock_shared(&self.shared))
+    }
+
+    pub fn load_notorious_wallets(
+        &self,
+    ) -> Result<indexmap::IndexSet<String>, crate::rosters::RosterError> {
+        crate::rosters::load_notorious_wallets(&mut lock_shared(&self.shared))
+    }
+
+    pub fn load_smart_money_wallets(
+        &self,
+    ) -> Result<indexmap::IndexSet<String>, crate::rosters::RosterError> {
+        crate::rosters::load_smart_money_wallets(&mut lock_shared(&self.shared))
+    }
+
+    pub fn load_machine_wallets(
+        &self,
+    ) -> Result<indexmap::IndexSet<String>, crate::rosters::RosterError> {
+        crate::rosters::load_machine_wallets(&mut lock_shared(&self.shared))
+    }
+
+    pub fn load_gmgn_profiled_wallets(
+        &self,
+    ) -> Result<indexmap::IndexSet<String>, crate::rosters::RosterError> {
+        crate::rosters::load_gmgn_profiled_wallets(&mut lock_shared(&self.shared))
+    }
+
+    pub fn load_sybil_clusters(
+        &self,
+    ) -> Result<indexmap::IndexSet<String>, crate::rosters::RosterError> {
+        crate::rosters::load_sybil_clusters(&mut lock_shared(&self.shared))
+    }
+
+    pub fn load_cheat_crew_wallets(
+        &self,
+    ) -> Result<indexmap::IndexSet<String>, crate::rosters::RosterError> {
+        crate::rosters::load_cheat_crew_wallets(&mut lock_shared(&self.shared))
+    }
+
+    // ── T4d gmgnEntry override API (single owner; spec §1.4 #4) ──
+
+    pub fn set_gmgn_entry_factors(&self, token: Option<&str>, snapshot: serde_json::Value) -> bool {
+        lock_shared(&self.shared).set_gmgn_entry_factors(token, snapshot)
+    }
+
+    pub fn get_gmgn_entry_factors(&self, token: Option<&str>) -> Option<serde_json::Value> {
+        lock_shared(&self.shared).get_gmgn_entry_factors(token)
+    }
+
+    pub fn clear_gmgn_entry_factors(&self, token: Option<&str>) -> bool {
+        lock_shared(&self.shared).clear_gmgn_entry_factors(token)
     }
 
     /// JS static `markCheatGateEvaluated(tokenAddress, vsLaunchPct)` bound to

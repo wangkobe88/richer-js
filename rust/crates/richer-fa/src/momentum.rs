@@ -7,6 +7,7 @@ use serde_json::{Map, Value};
 
 use crate::config::FactorParams;
 use crate::state::TokenState;
+use crate::types::TimeMs;
 use crate::util::{js_max2, js_or_zero, round_fixed, value_to_number};
 
 pub const MAX_DROP_WINDOW_MS: f64 = 10000.0;
@@ -32,12 +33,12 @@ fn prop_ts(v: &Value) -> f64 {
 /// processTick step 34.1a: `state._relPriceTrend.push({ts, price, blk})`.
 pub(crate) fn push_rel_price_trend(
     state: &mut TokenState,
-    ts: i64,
+    ts: TimeMs,
     price_bnb: f64,
     block_number: Option<i64>,
 ) {
     let mut entry = Map::new();
-    entry.insert("ts".to_string(), jsnum::encode_number(ts as f64));
+    entry.insert("ts".to_string(), jsnum::encode_number(ts));
     entry.insert("price".to_string(), jsnum::encode_number(price_bnb));
     entry.insert(
         "blk".to_string(),
@@ -50,7 +51,7 @@ pub(crate) fn push_rel_price_trend(
 }
 
 /// T4g `_updateDipState` hook slot (step 34.1b). No-op for T4b.
-pub(crate) fn update_dip_state_hook(_state: &mut TokenState, _ts: i64, _price_bnb: f64) {}
+pub(crate) fn update_dip_state_hook(_state: &mut TokenState, _ts: TimeMs, _price_bnb: f64) {}
 
 /// `_max5sRiseOfLast(arr, curMax)` (JS L602–618).
 pub fn max5s_rise_of_last(arr: &[Value], cur_max: f64) -> f64 {
@@ -204,11 +205,11 @@ pub fn price_ma_slope_of(arr: &[Value]) -> Option<f64> {
 }
 
 /// `_pruneRelPriceTrend(state, now)` (JS L6467–6484): 600s retention.
-pub fn prune_rel_price_trend_at(state: &mut TokenState, now_ms: i64) {
+pub fn prune_rel_price_trend_at(state: &mut TokenState, now_ms: TimeMs) {
     if state._rel_price_trend.len() <= REL_PRICE_TREND_PRUNE_THRESHOLD {
         return;
     }
-    let cutoff = now_ms as f64 - 2.0 * CHG_LONG_TREND_WINDOW_MS;
+    let cutoff = now_ms - 2.0 * CHG_LONG_TREND_WINDOW_MS;
     let mut i = 0usize;
     while i < state._rel_price_trend.len() && prop_ts(&state._rel_price_trend[i]) < cutoff {
         i += 1;
@@ -250,12 +251,12 @@ pub struct ScanRecentResult {
 /// `_scanRecentTicks(state, now, buyTs)` (JS L6504–6534).
 fn scan_recent_ticks_with_fp(
     state: &TokenState,
-    now_ms: i64,
+    now_ms: TimeMs,
     buy_ts: f64,
     fp: &FactorParams,
     rate_cut: f64,
 ) -> ScanRecentResult {
-    let now = now_ms as f64;
+    let now = now_ms;
     let cs_cut = now - fp.crash_speed_window_ms;
     let rs_cut = if buy_ts > 0.0 {
         js_max2(rate_cut, buy_ts)
@@ -315,11 +316,11 @@ fn scan_recent_ticks_with_fp(
 /// `_scanRecentTicks` with fp.
 pub fn scan_recent_ticks_with_params(
     state: &TokenState,
-    now_ms: i64,
+    now_ms: TimeMs,
     buy_ts: f64,
     fp: &FactorParams,
 ) -> ScanRecentResult {
-    let rate_cut = now_ms as f64 - RATE_WINDOW_MS;
+    let rate_cut = now_ms - RATE_WINDOW_MS;
     scan_recent_ticks_with_fp(state, now_ms, buy_ts, fp, rate_cut)
 }
 
@@ -343,12 +344,12 @@ pub struct CrashRiseFactors {
 
 pub fn crash_rise_factors(
     state: &TokenState,
-    now_ms: i64,
+    now_ms: TimeMs,
     fp: &FactorParams,
     scan: Option<&ScanRecentResult>,
     buy_ts: f64,
 ) -> CrashRiseFactors {
-    let now = now_ms as f64;
+    let now = now_ms;
     let mut crash_speed = 0.0f64;
     if let Some(s) = scan {
         let wh = s.cs_wh;

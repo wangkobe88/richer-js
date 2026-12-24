@@ -11,9 +11,10 @@ use crate::shared::SharedFaState;
 use crate::state::TokenState;
 use crate::trend_detector::TrendDetector;
 use crate::types::{
-    FactorMap, FactorValue, LifetimeVolume, GRADUAL_KEYS, T4A_KEYS, T4B_KEYS, T4C_KEYS,
+    FactorMap, FactorValue, LifetimeVolume, TimeMs, GRADUAL_KEYS, SYBIL_FACTOR_KEYS, T4A_KEYS,
+    T4B_KEYS, T4C_KEYS, T4D_KEYS,
 };
-use crate::util::{js_or, js_or_zero};
+use crate::util::{js_or, js_or_zero, js_truthy_f64};
 
 fn round_fixed(x: f64, digits: usize) -> f64 {
     let d = JsValue::Number(digits as f64);
@@ -39,7 +40,7 @@ fn int_factor(x: i64) -> FactorValue {
 #[allow(clippy::too_many_arguments)]
 pub fn build_factor_map_inner(
     state: &mut TokenState,
-    now_ms: i64,
+    now_ms: TimeMs,
     fp: &FactorParams,
     pre_filter: &Option<Vec<AgeRange>>,
     pre_filter_skipped: &mut u64,
@@ -64,18 +65,18 @@ pub fn build_factor_map_inner(
     } else {
         0.0
     };
-    let age = if state.created_at_ms != 0 {
-        (now_ms - state.created_at_ms) as f64 / 60000.0
+    let age = if js_truthy_f64(state.created_at_ms) {
+        (now_ms - state.created_at_ms) / 60000.0
     } else {
         0.0
     };
-    let token_age_sec = if state.created_at_ms != 0 {
-        (now_ms - state.created_at_ms) as f64 / 1000.0
+    let token_age_sec = if js_truthy_f64(state.created_at_ms) {
+        (now_ms - state.created_at_ms) / 1000.0
     } else {
         0.0
     };
-    let since_first_trade_sec = if state._first_trade_at_ms > 0 {
-        Some((now_ms - state._first_trade_at_ms) as f64 / 1000.0)
+    let since_first_trade_sec = if state._first_trade_at_ms > 0.0 {
+        Some((now_ms - state._first_trade_at_ms) / 1000.0)
     } else {
         None
     };
@@ -153,23 +154,13 @@ pub fn build_factor_map_inner(
         None
     };
 
-    let sybil_roster_active = match &shared.sybil_cluster_wallets {
-        Some(set) => !set.is_empty(),
-        None => false,
+    let need_sybil = match needed_keys {
+        None => true,
+        Some(set) => SYBIL_FACTOR_KEYS.iter().any(|k| set.contains(*k)),
     };
-    let holders_ex_sybil = if sybil_roster_active {
-        let set = shared
-            .sybil_cluster_wallets
-            .as_ref()
-            .map(|s| s.clone())
-            .unwrap_or_default();
-        let mut cluster_holders = 0i64;
-        for (addr, v) in state._wallet_net_tokens.iter() {
-            if *v > 0.0 && set.contains(&addr.to_lowercase()) {
-                cluster_holders += 1;
-            }
-        }
-        state.holder_count - cluster_holders
+    let sybil = crate::concentration::sybil_stats(state, shared, need_sybil);
+    let holders_ex_sybil = if sybil.active {
+        state.holder_count - sybil.cluster_holder_n
     } else {
         state.holder_count
     };
@@ -182,11 +173,17 @@ pub fn build_factor_map_inner(
     } else {
         None
     };
-    let wash_wallet_count = state
-        ._wash_dirs
-        .values()
-        .filter(|d| d.b && d.s)
-        .count() as i64;
+    // JS `washWalletCount: _need('washWalletCount') ? (...) : 0` — neededKeys
+    // gate returns 0 when the key is not requested.
+    let wash_wallet_count = if needed_keys.map_or(true, |s| s.contains("washWalletCount")) {
+        state
+            ._wash_dirs
+            .values()
+            .filter(|d| d.b && d.s)
+            .count() as i64
+    } else {
+        0
+    };
     let trades_per_sec_since_launch = if token_age_sec > 0.0 {
         Some(round_fixed(
             (state._total_trades as f64) / token_age_sec,
@@ -226,7 +223,7 @@ pub fn build_factor_map_inner(
     factors
         .fields
         .insert("highestPriceTimestamp".to_string(), match state.highest_price_at {
-            Some(ts) => int_factor(ts),
+            Some(ts) => FactorValue::Number(ts),
             None => FactorValue::Null,
         });
     factors.insert_number("drawdownFromHighest", drawdown_from_highest);
@@ -314,8 +311,34 @@ pub fn build_factor_map_inner(
         factors.fields.insert(k, v);
     }
 
-    let base_len = T4A_KEYS.len() + T4B_KEYS.len() + T4C_KEYS.len() - GRADUAL_KEYS.len();
-    debug_assert!(factors.len() >= base_len && factors.len() <= base_len + GRADUAL_KEYS.len());
+    // T4d 75 keys (spec §5).
+    let t4d = crate::t4d_factors::build_t4d_factors(
+        state,
+        now_ms,
+        fp,
+        shared,
+        needed_keys,
+    );
+    for (k, v) in t4d {
+        factors.fields.insert(k, v);
+    }
+
+    let base_len =
+        T4A_KEYS.len() + T4B_KEYS.len() + T4C_KEYS.len() - GRADUAL_KEYS.len() + T4D_KEYS.len();
+    // neededKeys full path omits 9 conditional T4c keys (holderHistory 7 +
+    // holderTrendDataPoints/ExSniper) => 243 projected keys in the T4d slice.
+    let min_len = if needed_keys.is_some() {
+        base_len - 9
+    } else {
+        base_len
+    };
+    debug_assert!(
+        factors.len() >= min_len && factors.len() <= base_len + GRADUAL_KEYS.len(),
+        "factor count {} base_len {} needed {}",
+        factors.len(),
+        base_len,
+        needed_keys.is_some()
+    );
     Some(factors)
 }
 

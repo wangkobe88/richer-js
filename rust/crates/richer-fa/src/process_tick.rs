@@ -8,7 +8,8 @@ use crate::types::{
     EventTick, FactorsUpdatedEvent, FlapFitTick, ProcessOptions, ProcessResult, TradedBlockPrice,
     WashDir,
 };
-use crate::util::{js_max_i64, js_truthy_f64, js_truthy_str};
+use crate::{famous, inflow};
+use crate::util::{js_max2, js_truthy_f64, js_truthy_str};
 use crate::wallet::{apply_wallet_aggregation, tick_wallet_addr, WalletVars, WASH_TICK_MIN_BNB};
 use crate::FactorAggregator;
 
@@ -78,7 +79,7 @@ impl FactorAggregator {
     ) -> Option<ProcessResult> {
         let token_address = tick.token_address.clone();
         let ts = tick.timestamp?;
-        if token_address.is_empty() || ts == 0 {
+        if token_address.is_empty() || !js_truthy_f64(ts) {
             return None;
         }
         let emit_factors = opts.emit_factors;
@@ -246,7 +247,7 @@ impl FactorAggregator {
                 state._first_buy_at = Some(ts);
             }
             if let Some(fb_at) = state._first_buy_at {
-                if ((ts - fb_at) as f64) < fp.first_block_window_ms {
+                if ts - fb_at < fp.first_block_window_ms {
                     state._first_block_buy_bnb += bnb_amount;
                 }
             }
@@ -261,6 +262,35 @@ impl FactorAggregator {
         // Step 22: unique traders (trader layer, raw case).
         if let Some(tr) = js_truthy_str(tick.trader_address.as_ref()) {
             state.unique_traders.insert(tr.to_string());
+        }
+
+        // T4d price-segment write point A (JS L2575–2594): full-area any-buy lastAt
+        // (raw roster gates; no priceReliable/defer gate).
+        if is_buy {
+            if let Some(w) = wallet_addr.as_deref() {
+                let is_famous_raw = shared_guard
+                    .famous_copy_wallets
+                    .as_ref()
+                    .map_or(false, |s| !s.is_empty() && s.contains(w));
+                if is_famous_raw
+                    && state
+                        ._famous_any_buy_last_at
+                        .map_or(true, |t| ts > t)
+                {
+                    state._famous_any_buy_last_at = Some(ts);
+                }
+                let is_smart_raw = shared_guard
+                    .smart_money_wallets
+                    .as_ref()
+                    .map_or(false, |s| !s.is_empty() && s.contains(w));
+                if is_smart_raw
+                    && state
+                        ._smart_any_buy_last_at
+                        .map_or(true, |t| ts > t)
+                {
+                    state._smart_any_buy_last_at = Some(ts);
+                }
+            }
         }
 
         // Step 25: chain-late composite watermark.
@@ -279,6 +309,37 @@ impl FactorAggregator {
             } else {
                 state._last_chain_block = Some(bn);
                 state._last_chain_log_idx = Some(li);
+            }
+        }
+
+        // T4d price-segment write point B (JS L2680–2693): smart inflow state machine
+        // (direct path only; before outlier; no priceReliable/minBnb gate).
+        if !defer_wallet {
+            if let Some(bn) = block_number {
+                let passes_amt = if is_buy {
+                    bnb_amount >= fp.inflow_min_first_bnb
+                } else {
+                    bnb_amount > 0.0
+                };
+                if passes_amt {
+                    if let Some(w) = wallet_addr.as_deref() {
+                        if inflow::is_inflow_wallet(w, &shared_guard) {
+                            let wkey = crate::types::JsKey::Str(w.to_string());
+                            let bnkey = crate::types::JsKey::Num(bn as f64);
+                            inflow::note_smart_inflow(
+                                state,
+                                &wkey,
+                                price_bnb,
+                                bnb_amount,
+                                token_amount,
+                                ts,
+                                Some(&bnkey),
+                                is_buy,
+                                fp,
+                            );
+                        }
+                    }
+                }
             }
         }
 
@@ -309,6 +370,7 @@ impl FactorAggregator {
                 },
                 fp,
                 &shared_guard,
+                *ignore_launch_price_bnb,
             );
         }
 
@@ -434,8 +496,90 @@ impl FactorAggregator {
             // Step 34.2e: T4c pullback callback family (JS L2894–2902; after prune).
             crate::trend_cognition::update_trend_pullback_callbacks(state, price_bnb);
 
-            // (JS L2905–2983: T4d roster / maintainCls `_relHighestPriceUsd` write
-            //  points live in this slot before the RSI write points.)
+            // T4d price-segment write points C–G (JS L2904–2965), inside priceReliable
+            // and gated by `!deferWallet`.
+            if !defer_wallet {
+                // Common wallet checks + raw roster gates.
+                let w_opt = wallet_addr.as_deref();
+                let famous_raw = w_opt.map_or(false, |w| {
+                    shared_guard
+                        .famous_copy_wallets
+                        .as_ref()
+                        .map_or(false, |s| !s.is_empty() && s.contains(w))
+                });
+                let smart_raw = w_opt.map_or(false, |w| {
+                    shared_guard
+                        .smart_money_wallets
+                        .as_ref()
+                        .map_or(false, |s| !s.is_empty() && s.contains(w))
+                });
+                // C: smartBot buy bnb accumulation (raw).
+                if is_buy {
+                    if let Some(w) = w_opt {
+                        let hit = shared_guard
+                            .smart_bot_wallets
+                            .as_ref()
+                            .map_or(false, |s| s.contains(w));
+                        if hit {
+                            let prev = state
+                                ._smart_bot_buy_bnb
+                                .get(w)
+                                .copied()
+                                .map(crate::util::js_or_zero)
+                                .unwrap_or(0.0);
+                            state
+                                ._smart_bot_buy_bnb
+                                .insert(w.to_string(), prev + bnb_amount);
+                        }
+                    }
+                }
+                // D: famous near-launch buy counter (raw, buy only).
+                if is_buy && famous_raw {
+                    famous::count_famous_near_launch_buy(
+                        state,
+                        price_bnb,
+                        bnb_amount,
+                        *ignore_launch_price_bnb,
+                    );
+                }
+                // E: famous flow + launch-zone flow (raw; buy/sell).
+                if famous_raw {
+                    famous::note_famous_flow(state, is_buy, bnb_amount, ts, fp);
+                    famous::note_famous_launch_zone_flow(
+                        state,
+                        price_bnb,
+                        is_buy,
+                        bnb_amount,
+                        *ignore_launch_price_bnb,
+                    );
+                }
+                // F: smart flow (raw; buy/sell).
+                if smart_raw {
+                    famous::note_smart_flow(state, is_buy, bnb_amount, ts, fp);
+                }
+                // G: lifetime buys + early buy bnb (any walletAddr, buy only).
+                if is_buy {
+                    if let Some(w) = w_opt {
+                        famous::note_famous_lifetime_buy(
+                            state,
+                            w,
+                            bnb_amount,
+                            Some(ts),
+                            &shared_guard,
+                        );
+                        famous::note_smart_lifetime_buy(state, w, bnb_amount, &shared_guard);
+                        if ts - state.created_at_ms <= 10000.0 {
+                            state._early_buy_bnb =
+                                crate::util::js_or_zero(state._early_buy_bnb) + bnb_amount;
+                            if famous_raw {
+                                state._early_famous_buy_bnb =
+                                    crate::util::js_or_zero(state._early_famous_buy_bnb)
+                                        + bnb_amount;
+                            }
+                        }
+                    }
+                }
+            }
 
             // Step 34.2f/34.2g: T4c RSI second / 5m bar close buckets (JS L2988–3010).
             crate::rsi::update_rsi_buckets(state, ts, price_bnb, fp);
@@ -463,7 +607,7 @@ impl FactorAggregator {
             use richer_core::jsnum;
             use serde_json::{Map, Value};
             let mut tk = Map::new();
-            tk.insert("ts".to_string(), jsnum::encode_number(ts as f64));
+            tk.insert("ts".to_string(), jsnum::encode_number(ts));
             tk.insert("isBuy".to_string(), Value::Bool(is_buy));
             tk.insert("bnb".to_string(), jsnum::encode_number(bnb_amount));
             tk.insert("priceBnb".to_string(), jsnum::encode_number(price_bnb));
@@ -497,7 +641,7 @@ impl FactorAggregator {
         let prev_tick_at = state.last_tick_at;
         state.last_tick_at = match state.last_tick_at {
             None => Some(ts),
-            Some(prev) => Some(js_max_i64(prev, ts)),
+            Some(prev) => Some(js_max2(prev, ts)),
         };
         crate::gaps::update_tick_gaps(state, ts, prev_tick_at);
 

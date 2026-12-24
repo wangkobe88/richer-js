@@ -24,7 +24,7 @@ use crate::quiet_burst::quiet_burst_factors;
 use crate::shared::SharedFaState;
 use crate::state::TokenState;
 use crate::types::{
-    FactorValue, ACTIVITY_FACTOR_KEYS, NET_BUY_WIN_FACTOR_KEYS, SCAN_RECENT_FACTOR_KEYS,
+    FactorValue, TimeMs, ACTIVITY_FACTOR_KEYS, NET_BUY_WIN_FACTOR_KEYS, SCAN_RECENT_FACTOR_KEYS,
     TINY_BUY_CROWD_FACTOR_KEYS,
 };
 use crate::util::{js_truthy_f64, round_fixed};
@@ -54,7 +54,7 @@ fn opt_num_fv(v: Option<f64>) -> FactorValue {
 /// a needed-keys set is supplied).
 pub(crate) fn build_t4b_factors(
     state: &mut TokenState,
-    now_ms: i64,
+    now_ms: TimeMs,
     fp: &FactorParams,
     ignore_launch_price_bnb: bool,
     shared: &mut SharedFaState,

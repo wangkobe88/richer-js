@@ -5,6 +5,7 @@
 use indexmap::{IndexMap, IndexSet};
 use serde_json::Value;
 
+use crate::rosters::{RosterLoader, RosterStub};
 use crate::types::CheatGatePriceAnchor;
 
 /// Minimal placeholder for the market-regime singleton (T4g fills fields).
@@ -16,6 +17,9 @@ pub struct MarketRegimePlaceholder {
 
 #[derive(Debug, Clone, Default)]
 pub struct SharedFaState {
+    // ── roster loader injection (zero DB/network; dir/overrides/stubs) ──
+    pub roster_loader: RosterLoader,
+
     // ── fresh wallet profiles ──
     pub fresh_wallet_winrates: IndexMap<String, f64>,
     pub fresh_profiles_injected: bool,
@@ -80,6 +84,62 @@ impl Default for NarrativeFactorConfig {
 impl SharedFaState {
     pub fn reset_for_test(&mut self) {
         *self = Self::default();
+    }
+
+    pub fn set_roster_dir(&mut self, dir: impl Into<String>) {
+        self.roster_loader.dir = dir.into();
+    }
+
+    pub fn set_roster_override(&mut self, file: &str, path: String) {
+        self.roster_loader
+            .overrides
+            .insert(file.to_string(), path);
+    }
+
+    pub fn clear_roster_overrides(&mut self) {
+        self.roster_loader.overrides.clear();
+    }
+
+    pub fn set_roster_stub(&mut self, file: &str, stub: RosterStub) {
+        self.roster_loader.stubs.insert(file.to_string(), stub);
+    }
+
+    pub fn clear_roster_stubs(&mut self) {
+        self.roster_loader.stubs.clear();
+    }
+
+    /// JS `setGmgnEntryFactors(tokenAddress, snapshot)`: truthy token required;
+    /// whole-package replacement; returns true when written.
+    pub fn set_gmgn_entry_factors(&mut self, token_address: Option<&str>, snapshot: Value) -> bool {
+        let token = match token_address {
+            Some(t) if !t.is_empty() => t,
+            _ => return false,
+        };
+        self.gmgn_entry_overrides
+            .get_or_insert_with(IndexMap::new)
+            .insert(token.to_string(), snapshot);
+        true
+    }
+
+    /// JS `getGmgnEntryFactors(tokenAddress)`: truthy snapshot or null.
+    pub fn get_gmgn_entry_factors(&self, token_address: Option<&str>) -> Option<Value> {
+        let token = token_address.unwrap_or("");
+        let map = self.gmgn_entry_overrides.as_ref()?;
+        let val = map.get(token)?;
+        if crate::util::value_truthy(val) {
+            Some(val.clone())
+        } else {
+            None
+        }
+    }
+
+    /// JS `clearGmgnEntryFactors(tokenAddress)`.
+    pub fn clear_gmgn_entry_factors(&mut self, token_address: Option<&str>) -> bool {
+        let token = token_address.unwrap_or("");
+        match self.gmgn_entry_overrides.as_mut() {
+            None => false,
+            Some(map) => map.shift_remove(token).is_some(),
+        }
     }
 
     /// JS `setFreshWalletProfiles(winrates)`:

@@ -32,7 +32,7 @@ use richer_fa::{
 };
 use serde_json::{json, Value};
 
-const T0: i64 = 1_700_000_000_000;
+const T0: f64 = 1_700_000_000_000.0;
 
 fn make_fa() -> FactorAggregator {
     FactorAggregator::new_simple(
@@ -51,7 +51,7 @@ fn register(fa: &mut FactorAggregator, token: &str, platform: &str) {
     fa.register_token(token, &info, T0);
 }
 
-fn tick(token: &str, ts: i64, block: i64, price: f64, buy: bool, wallet: &str) -> FaTick {
+fn tick(token: &str, ts: f64, block: i64, price: f64, buy: bool, wallet: &str) -> FaTick {
     FaTick {
         token_address: token.to_string(),
         trade_type: Some(JsValue::Str(if buy { "buy" } else { "sell" }.to_string())),
@@ -114,7 +114,7 @@ fn approx(a: f64, b: f64, tol: f64) {
     );
 }
 
-fn rel_point(ts: i64, price: f64, blk: Option<i64>) -> Value {
+fn rel_point(ts: f64, price: f64, blk: Option<i64>) -> Value {
     json!({"ts": ts, "price": price, "blk": blk})
 }
 
@@ -141,8 +141,8 @@ fn t4c_key_list_sha_and_probe() {
     );
     let mut fa = make_fa();
     let keys = fa.get_factor_keys(T0);
-    assert_eq!(keys.len(), 38 + 82 + 57 + 23);
-    assert_eq!(keys.len(), 200);
+    assert_eq!(keys.len(), 38 + 82 + 57 + 23 + 75);
+    assert_eq!(keys.len(), 275);
     for k in T4A_KEYS.iter().chain(T4B_KEYS.iter()).chain(T4C_KEYS.iter()) {
         assert!(keys.contains(*k), "probe missing {}", k);
     }
@@ -239,7 +239,7 @@ fn sha256_hex(data: &[u8]) -> String {
 fn t4c_empty_state_shape_57_present_23_absent() {
     let mut fa = make_fa();
     register(&mut fa, "0xempty", "fourmeme");
-    let f = fa.build_factor_map("0xempty", T0 + 60000).expect("map");
+    let f = fa.build_factor_map("0xempty", T0 + 60000.0).expect("map");
     let zeros = [
         "launchMaxPullbackPct",
         "launchPullbackN",
@@ -368,12 +368,12 @@ fn t4c_mature_state_has_all_80_keys() {
             ts: Some(b as f64),
         })
         .collect();
-    let f = fa.build_factor_map("0xmat", T0 + 60000).expect("map");
+    let f = fa.build_factor_map("0xmat", T0 + 60000.0).expect("map");
     for k in T4C_KEYS {
         assert!(f.get(k).is_some(), "mature map missing {}", k);
     }
     // all 80 T4c keys present; total keys = 38+82+80 = 200
-    assert_eq!(f.len(), 200);
+    assert_eq!(f.len(), 275);
 }
 
 // ───────────────────────── anchors ─────────────────────────
@@ -395,7 +395,7 @@ fn t4c_anchor_floor_and_platform_semantics() {
         st._min_rel_price_bnb = fm * 0.75;
         st._rel_highest_price_bnb = fm * 1.0;
     }
-    let f = fa.build_factor_map("0xanc", T0 + 60000).expect("map");
+    let f = fa.build_factor_map("0xanc", T0 + 60000.0).expect("map");
     assert_eq!(num(&f, "athVsFloorPct"), 33.33);
     assert_eq!(num(&f, "athVsLaunchPct"), 0.0);
     assert_eq!(num(&f, "currentVsLaunchPct"), 20.0);
@@ -419,7 +419,7 @@ fn t4c_anchor_floor_and_platform_semantics() {
         st._first_buy_price_bnb = 1e-9;
         st.first_price_bnb = 1e-9;
     }
-    let g = fa2.build_factor_map("0xgang", T0 + 60000).expect("map");
+    let g = fa2.build_factor_map("0xgang", T0 + 60000.0).expect("map");
     assert_eq!(num(&g, "currentVsLaunchPct"), 100.0);
     assert_eq!(num(&g, "athVsLaunchPct"), 200.0);
     assert_eq!(num(&g, "athVsFloorPct"), 200.0);
@@ -434,18 +434,18 @@ fn t4c_anchor_floor_and_platform_semantics() {
 #[test]
 fn window_floor_truth_table_and_dual() {
     let arr = vec![
-        rel_point(4000, 1.0, None),
-        rel_point(5000, 1.0, None),
-        rel_point(5001, 1.2, None),
-        rel_point(8000, 1.1, None),
-        rel_point(10000, 1.3, None),
-        rel_point(11000, 0.1, None),
+        rel_point(4000.0, 1.0, None),
+        rel_point(5000.0, 1.0, None),
+        rel_point(5001.0, 1.2, None),
+        rel_point(8000.0, 1.1, None),
+        rel_point(10000.0, 1.3, None),
+        rel_point(11000.0, 0.1, None),
     ];
     let w = window_floor_stats(&arr, None, 10000.0, 5.0);
     assert_eq!(w.rel_trades, 3);
     assert_eq!(w.min_price, Some(1.0));
     // no anchor -> null min
-    let arr2 = vec![rel_point(5001, 1.2, None), rel_point(8000, 1.1, None)];
+    let arr2 = vec![rel_point(5001.0, 1.2, None), rel_point(8000.0, 1.1, None)];
     let w2 = window_floor_stats(&arr2, None, 10000.0, 5.0);
     assert_eq!(w2.rel_trades, 2);
     assert_eq!(w2.min_price, None);
@@ -462,9 +462,9 @@ fn window_floor_truth_table_and_dual() {
 
     // dual with 180 anchor
     let arr3 = vec![
-        rel_point(100000, 0.5, None),
-        rel_point(900000, 1.0, None),
-        rel_point(950000, 1.1, None),
+        rel_point(100000.0, 0.5, None),
+        rel_point(900000.0, 1.0, None),
+        rel_point(950000.0, 1.1, None),
     ];
     let d = dual_window_floor_stats(&arr3, None, 1_000_000.0);
     assert_eq!(d.min180, Some(0.5));
@@ -488,10 +488,10 @@ fn window_floor_factor_keys_via_build() {
         st.total_supply = 1e9;
         st.current_price_bnb = 1.65e-8;
         st._rel_price_trend = vec![
-            rel_point(T0 - 200000, 1.5e-8, Some(1)),
-            rel_point(T0 - 100000, 1.4e-8, Some(2)),
-            rel_point(T0 - 50000, 1.6e-8, Some(3)),
-            rel_point(T0 - 10000, 1.5e-8, Some(4)),
+            rel_point(T0 - 200000.0, 1.5e-8, Some(1)),
+            rel_point(T0 - 100000.0, 1.4e-8, Some(2)),
+            rel_point(T0 - 50000.0, 1.6e-8, Some(3)),
+            rel_point(T0 - 10000.0, 1.5e-8, Some(4)),
         ];
     }
     let f = fa.build_factor_map("0xwf", T0).expect("map");
@@ -511,9 +511,9 @@ fn price_series_bucket_and_pullback_write_points() {
     let mut fa = make_fa();
     register(&mut fa, "0xps", "fourmeme");
     // same 10s bucket overwrites; new bucket appends
-    let t1 = T0 + 1000;
+    let t1 = T0 + 1000.0;
     fa.process_tick(&tick("0xps", t1, 100, 1.0e-6, true, "0xw1"), no_emit());
-    fa.process_tick(&tick("0xps", t1 + 2000, 101, 1.1e-6, true, "0xw2"), no_emit());
+    fa.process_tick(&tick("0xps", t1 + 2000.0, 101, 1.1e-6, true, "0xw2"), no_emit());
     {
         let st = fa.get_token_state("0xps").expect("state");
         assert_eq!(st._price_series.len(), 1);
@@ -522,7 +522,7 @@ fn price_series_bucket_and_pullback_write_points() {
     // 9 buckets -> cap 8 and shift first
     for i in 2..=9 {
         fa.process_tick(
-            &tick("0xps", t1 + i * 10000, 101 + i, (1.0 + i as f64 * 0.1) * 1e-6, true, &format!("0xw{}", i + 5)),
+            &tick("0xps", t1 + (i as f64) * 10000.0, 101 + i, (1.0 + i as f64 * 0.1) * 1e-6, true, &format!("0xw{}", i + 5)),
             no_emit(),
         );
     }
@@ -545,7 +545,7 @@ fn price_series_bucket_and_pullback_write_points() {
     ];
     for (i, p) in seq {
         fa2.process_tick(
-            &tick("0xpb", T0 + i * 1000, 100 + i, p * 1e-6, true, "0xw"),
+            &tick("0xpb", T0 + (i as f64) * 1000.0, 100 + i, p * 1e-6, true, "0xw"),
             no_emit(),
         );
     }
@@ -556,7 +556,7 @@ fn price_series_bucket_and_pullback_write_points() {
     // dust tick enters _priceSeries (any accepted price) but not _relPriceTrend
     let mut fa3 = make_fa();
     register(&mut fa3, "0xdu", "fourmeme");
-    let mut dust = tick("0xdu", T0 + 1000, 100, 1e-6, true, "0xw");
+    let mut dust = tick("0xdu", T0 + 1000.0, 100, 1e-6, true, "0xw");
     dust.bnb_amount = 0.0001; // < minPriceUpdateBnb 0.002
     fa3.process_tick(&dust, no_emit());
     let st3 = fa3.get_token_state("0xdu").expect("state");
@@ -569,32 +569,32 @@ fn rsi_buckets_peak_chain_and_outlier_chainlate() {
     let mut fa = make_fa();
     register(&mut fa, "0xrsi", "fourmeme");
     // same second overwrite then next second closes one bucket
-    fa.process_tick(&tick("0xrsi", T0 + 1000, 100, 1e-6, true, "0xw"), no_emit());
-    fa.process_tick(&tick("0xrsi", T0 + 1500, 101, 2e-6, true, "0xw"), no_emit());
+    fa.process_tick(&tick("0xrsi", T0 + 1000.0, 100, 1e-6, true, "0xw"), no_emit());
+    fa.process_tick(&tick("0xrsi", T0 + 1500.0, 101, 2e-6, true, "0xw"), no_emit());
     {
         let st = fa.get_token_state("0xrsi").expect("state");
         let cur = st._sec_current.expect("secCurrent");
-        assert_eq!(cur.sec, (T0 / 1000 + 1) as f64);
+        assert_eq!(cur.sec, (T0 / 1000.0 + 1.0) as f64);
         assert_eq!(cur.close, 2e-6);
         assert!(st._sec_closes.is_empty());
     }
     // next second closes previous close (2e-6)
-    fa.process_tick(&tick("0xrsi", T0 + 2000, 102, 3e-6, true, "0xw"), no_emit());
+    fa.process_tick(&tick("0xrsi", T0 + 2000.0, 102, 3e-6, true, "0xw"), no_emit());
     {
         let st = fa.get_token_state("0xrsi").expect("state");
         assert_eq!(st._sec_closes, vec![2e-6]);
     }
     // backward second ignored (no bucket change; current close stays 3e-6)
-    fa.process_tick(&tick("0xrsi", T0 + 1200, 103, 4e-6, true, "0xw"), no_emit());
+    fa.process_tick(&tick("0xrsi", T0 + 1200.0, 103, 4e-6, true, "0xw"), no_emit());
     {
         let st = fa.get_token_state("0xrsi").expect("state");
         let cur = st._sec_current.expect("secCurrent");
-        assert_eq!(cur.sec, (T0 / 1000 + 2) as f64);
+        assert_eq!(cur.sec, (T0 / 1000.0 + 2.0) as f64);
         assert_eq!(cur.close, 3e-6);
         assert_eq!(st._sec_closes, vec![2e-6]);
     }
     // empty seconds skipped: jump to T0+5000 closes only one close
-    fa.process_tick(&tick("0xrsi", T0 + 5000, 104, 5e-6, true, "0xw"), no_emit());
+    fa.process_tick(&tick("0xrsi", T0 + 5000.0, 104, 5e-6, true, "0xw"), no_emit());
     {
         let st = fa.get_token_state("0xrsi").expect("state");
         assert_eq!(st._sec_closes, vec![2e-6, 3e-6]);
@@ -609,18 +609,18 @@ fn rsi_buckets_peak_chain_and_outlier_chainlate() {
         st._post_peak_small_buy_bnb08 = 2.0;
         st._post_peak_small_buy_cnt10 = 1.0;
     }
-    fa.process_tick(&tick("0xrsi", T0 + 6000, 105, 8e-6, false, "0xw"), no_emit());
+    fa.process_tick(&tick("0xrsi", T0 + 6000.0, 105, 8e-6, false, "0xw"), no_emit());
     {
         let st = fa.get_token_state("0xrsi").expect("state");
         assert_eq!(st._rel_highest_price_bnb, 10e-6);
         assert_eq!(st._rel_highest_at, T0);
         assert_eq!(st._post_peak_buy_bnb, 5.0);
     }
-    fa.process_tick(&tick("0xrsi", T0 + 7000, 106, 12e-6, true, "0xw"), no_emit());
+    fa.process_tick(&tick("0xrsi", T0 + 7000.0, 106, 12e-6, true, "0xw"), no_emit());
     {
         let st = fa.get_token_state("0xrsi").expect("state");
         assert_eq!(st._rel_highest_price_bnb, 12e-6);
-        assert_eq!(st._rel_highest_at, T0 + 7000);
+        assert_eq!(st._rel_highest_at, T0 + 7000.0);
         assert_eq!(st._post_peak_buy_bnb, 0.0);
         assert_eq!(st._post_peak_buy_cnt, 0.0);
         assert_eq!(st._post_peak_small_buy_bnb08, 0.0);
@@ -629,8 +629,8 @@ fn rsi_buckets_peak_chain_and_outlier_chainlate() {
     // chainLate / outlier do not advance reliable chain
     let mut fa2 = make_fa();
     register(&mut fa2, "0xcl", "fourmeme");
-    fa2.process_tick(&tick("0xcl", T0 + 1000, 100, 1e-6, true, "0xw"), no_emit());
-    let mut late = tick("0xcl", T0 + 2000, 100, 2e-6, true, "0xw");
+    fa2.process_tick(&tick("0xcl", T0 + 1000.0, 100, 1e-6, true, "0xw"), no_emit());
+    let mut late = tick("0xcl", T0 + 2000.0, 100, 2e-6, true, "0xw");
     late.log_index = Some(1); // same block same log idx -> chainLate
     fa2.process_tick(&late, no_emit());
     let st2 = fa2.get_token_state("0xcl").expect("state");
@@ -957,7 +957,7 @@ fn trend_factors_values_and_progressive_gates() {
             })
             .collect();
     }
-    let f = fa.build_factor_map("0xtr", T0 + 60000).expect("map");
+    let f = fa.build_factor_map("0xtr", T0 + 60000.0).expect("map");
     assert_eq!(num(&f, "trendDataPoints"), 6.0);
     approx(num(&f, "trendTotalReturn"), 50.000000000000014, 1e-12);
     assert_eq!(num(&f, "trendRiseRatio"), 1.0);
@@ -976,7 +976,7 @@ fn trend_factors_values_and_progressive_gates() {
         let st = fa.get_token_state_mut("0xtr").expect("state");
         st._price_series = vec![PriceSeriesPoint { bucket: 1, price: 1e-6 }];
     }
-    let f1 = fa.build_factor_map("0xtr", T0 + 60000).expect("map");
+    let f1 = fa.build_factor_map("0xtr", T0 + 60000.0).expect("map");
     assert_eq!(num(&f1, "trendDataPoints"), 1.0);
     assert_absent(&f1, "trendCV");
     assert_absent(&f1, "trendTotalReturn");
@@ -990,7 +990,7 @@ fn trend_factors_values_and_progressive_gates() {
             })
             .collect();
     }
-    let f9 = fa.build_factor_map("0xtr", T0 + 60000).expect("map");
+    let f9 = fa.build_factor_map("0xtr", T0 + 60000.0).expect("map");
     assert_eq!(num(&f9, "trendDataPoints"), 8.0);
     approx(num(&f9, "trendTotalReturn"), 63.636363636363626, 1e-12);
     approx(num(&f9, "trendCV"), 0.15801985155020132, 1e-15);
@@ -999,7 +999,7 @@ fn trend_factors_values_and_progressive_gates() {
 
 // ───────────────────────── trend cognition ─────────────────────────
 
-fn tc_from(ticks: Vec<Value>, now: i64, extra: impl FnOnce(&mut TokenState)) -> (indexmap::IndexMap<String, FactorValue>, TokenState) {
+fn tc_from(ticks: Vec<Value>, now: f64, extra: impl FnOnce(&mut TokenState)) -> (indexmap::IndexMap<String, FactorValue>, TokenState) {
     let mut st = base_state();
     st._rel_price_trend = ticks;
     extra(&mut st);
@@ -1012,12 +1012,12 @@ fn trend_cognition_rise_fall_scenarios() {
     // A2 rising 100@+1s..120@+16s, now=+16s
     let (m, _) = tc_from(
         vec![
-            rel_point(T0 + 1000, 100.0, Some(1)),
-            rel_point(T0 + 6000, 106.0, Some(2)),
-            rel_point(T0 + 11000, 112.0, Some(3)),
-            rel_point(T0 + 16000, 120.0, Some(4)),
+            rel_point(T0 + 1000.0, 100.0, Some(1)),
+            rel_point(T0 + 6000.0, 106.0, Some(2)),
+            rel_point(T0 + 11000.0, 112.0, Some(3)),
+            rel_point(T0 + 16000.0, 120.0, Some(4)),
         ],
-        T0 + 16000,
+        T0 + 16000.0,
         |st| {
             st._rel_first_price_bnb = 100.0;
             st._trend_pullback_n = 7;
@@ -1037,11 +1037,11 @@ fn trend_cognition_rise_fall_scenarios() {
     // D1 fall: 100 -> 120 -> 108, now +6s
     let (d, _) = tc_from(
         vec![
-            rel_point(T0 + 1000, 100.0, Some(1)),
-            rel_point(T0 + 2000, 120.0, Some(2)),
-            rel_point(T0 + 5000, 108.0, Some(3)),
+            rel_point(T0 + 1000.0, 100.0, Some(1)),
+            rel_point(T0 + 2000.0, 120.0, Some(2)),
+            rel_point(T0 + 5000.0, 108.0, Some(3)),
         ],
-        T0 + 6000,
+        T0 + 6000.0,
         |st| st._rel_first_price_bnb = 100.0,
     );
     assert_eq!(num_i(&d, "riseLegSec"), 0.0);
@@ -1054,11 +1054,11 @@ fn trend_cognition_rise_fall_scenarios() {
     // E1: 120 -> 87 (sell) -> maxDrop 27.5
     let (e1, _) = tc_from(
         vec![
-            rel_point(T0 + 1000, 100.0, Some(1)),
-            rel_point(T0 + 2000, 120.0, Some(2)),
-            rel_point(T0 + 5000, 87.0, Some(3)),
+            rel_point(T0 + 1000.0, 100.0, Some(1)),
+            rel_point(T0 + 2000.0, 120.0, Some(2)),
+            rel_point(T0 + 5000.0, 87.0, Some(3)),
         ],
-        T0 + 6000,
+        T0 + 6000.0,
         |_| {},
     );
     assert_eq!(num_i(&e1, "fallLegDepthPct"), 27.5);
@@ -1067,12 +1067,12 @@ fn trend_cognition_rise_fall_scenarios() {
     // E5/E5b: drop at exactly +3s after leg start (window inclusive) vs later
     let (e5, _) = tc_from(
         vec![
-            rel_point(T0 + 1000, 120.0, Some(1)),
-            rel_point(T0 + 2000, 110.0, Some(1)),
-            rel_point(T0 + 3500, 110.0, Some(1)),
-            rel_point(T0 + 4500, 90.0, Some(2)),
+            rel_point(T0 + 1000.0, 120.0, Some(1)),
+            rel_point(T0 + 2000.0, 110.0, Some(1)),
+            rel_point(T0 + 3500.0, 110.0, Some(1)),
+            rel_point(T0 + 4500.0, 90.0, Some(2)),
         ],
-        T0 + 6000,
+        T0 + 6000.0,
         |_| {},
     );
     assert_eq!(num_i(&e5, "fallLegMaxDrop3sPct"), 18.18);
@@ -1080,11 +1080,11 @@ fn trend_cognition_rise_fall_scenarios() {
     // dir==0 early down branch outputs fall only
     let (dir0, _) = tc_from(
         vec![
-            rel_point(T0 + 1000, 100.0, Some(1)),
-            rel_point(T0 + 2000, 90.0, Some(2)),
-            rel_point(T0 + 3000, 80.0, Some(3)),
+            rel_point(T0 + 1000.0, 100.0, Some(1)),
+            rel_point(T0 + 2000.0, 90.0, Some(2)),
+            rel_point(T0 + 3000.0, 80.0, Some(3)),
         ],
-        T0 + 5000,
+        T0 + 5000.0,
         |_| {},
     );
     assert!(matches!(dir0.get("riseLegSec"), Some(FactorValue::Null)));
@@ -1097,11 +1097,11 @@ fn trend_cognition_concentration_tail_surge_and_switch() {
     // B2 two buckets: 100 -> 110 (bucket 1) -> 121 (bucket 2)? Spec 10/21 -> 47.62
     let (b2, _) = tc_from(
         vec![
-            rel_point(T0 + 1000, 100.0, Some(1)),
-            rel_point(T0 + 10000, 110.0, Some(2)), // at boundary legStart+10s? bucket logic
-            rel_point(T0 + 11000, 121.0, Some(3)),
+            rel_point(T0 + 1000.0, 100.0, Some(1)),
+            rel_point(T0 + 10000.0, 110.0, Some(2)), // at boundary legStart+10s? bucket logic
+            rel_point(T0 + 11000.0, 121.0, Some(3)),
         ],
-        T0 + 11000,
+        T0 + 11000.0,
         |_| {},
     );
     // Just ensure computed value is finite and consistent (exact anchor locked in fixture);
@@ -1110,10 +1110,10 @@ fn trend_cognition_concentration_tail_surge_and_switch() {
     // single bucket -> 100
     let (single, _) = tc_from(
         vec![
-            rel_point(T0 + 1000, 100.0, Some(1)),
-            rel_point(T0 + 5000, 120.0, Some(2)),
+            rel_point(T0 + 1000.0, 100.0, Some(1)),
+            rel_point(T0 + 5000.0, 120.0, Some(2)),
         ],
-        T0 + 5000,
+        T0 + 5000.0,
         |_| {},
     );
     assert_eq!(num_i(&single, "riseConcentrationPct"), 100.0);
@@ -1121,23 +1121,23 @@ fn trend_cognition_concentration_tail_surge_and_switch() {
     // leg rise 4.99 -> concentration null
     let (small, _) = tc_from(
         vec![
-            rel_point(T0 + 1000, 100.0, Some(1)),
-            rel_point(T0 + 5000, 104.99, Some(2)),
+            rel_point(T0 + 1000.0, 100.0, Some(1)),
+            rel_point(T0 + 5000.0, 104.99, Some(2)),
         ],
-        T0 + 5000,
+        T0 + 5000.0,
         |_| {},
     );
     assert!(matches!(small.get("riseConcentrationPct"), Some(FactorValue::Null)));
     // O2 tail jump: 100(+1s)->...->105(+?)->106->112(+22s) -> 58.33
     let (o2, _) = tc_from(
         vec![
-            rel_point(T0 + 1000, 100.0, Some(1)),
-            rel_point(T0 + 5000, 102.0, Some(2)),
-            rel_point(T0 + 19000, 105.0, Some(3)),
-            rel_point(T0 + 20000, 106.0, Some(4)),
-            rel_point(T0 + 22000, 112.0, Some(5)),
+            rel_point(T0 + 1000.0, 100.0, Some(1)),
+            rel_point(T0 + 5000.0, 102.0, Some(2)),
+            rel_point(T0 + 19000.0, 105.0, Some(3)),
+            rel_point(T0 + 20000.0, 106.0, Some(4)),
+            rel_point(T0 + 22000.0, 112.0, Some(5)),
         ],
-        T0 + 22000,
+        T0 + 22000.0,
         |_| {},
     );
     // last 3s window [19s,22s]: min=105; (112-105)/(112-100)*100=58.33
@@ -1145,41 +1145,41 @@ fn trend_cognition_concentration_tail_surge_and_switch() {
     // O4 jump: 100(+1s)->108(+2s) -> 100
     let (o4, _) = tc_from(
         vec![
-            rel_point(T0 + 1000, 100.0, Some(1)),
-            rel_point(T0 + 2000, 108.0, Some(2)),
+            rel_point(T0 + 1000.0, 100.0, Some(1)),
+            rel_point(T0 + 2000.0, 108.0, Some(2)),
         ],
-        T0 + 2000,
+        T0 + 2000.0,
         |_| {},
     );
     assert_eq!(num_i(&o4, "riseLegTailJumpSharePct"), 100.0);
     // A6 surge: 20s flat then 31s gap to +12% wake, now +1s after wake
     let mut pts = vec![];
     for i in 0..20 {
-        pts.push(rel_point(T0 + 1000 + i * 1000, 100.0, Some(1)));
+        pts.push(rel_point(T0 + 1000.0 + (i as f64) * 1000.0, 100.0, Some(1)));
     }
-    pts.push(rel_point(T0 + 51000, 110.0, Some(2))); // gap 31s; last 120 => +9.09%
-    pts.push(rel_point(T0 + 52000, 120.0, Some(3)));
-    let (surge, _) = tc_from(pts, T0 + 52000, |_| {});
+    pts.push(rel_point(T0 + 51000.0, 110.0, Some(2))); // gap 31s; last 120 => +9.09%
+    pts.push(rel_point(T0 + 52000.0, 120.0, Some(3)));
+    let (surge, _) = tc_from(pts, T0 + 52000.0, |_| {});
     assert_eq!(num_i(&surge, "surgeStartSec"), 1.0);
     // swingDirSwitchN counts legs with fromDt >= now-300000 (100->110->106
     // confirms a low at T0+1000; one leg fromDt=T0+1000)
     let (sw, _) = tc_from(
         vec![
-            rel_point(T0 + 1000, 100.0, Some(1)),
-            rel_point(T0 + 2000, 110.0, Some(2)),
-            rel_point(T0 + 3000, 106.0, Some(3)),
+            rel_point(T0 + 1000.0, 100.0, Some(1)),
+            rel_point(T0 + 2000.0, 110.0, Some(2)),
+            rel_point(T0 + 3000.0, 106.0, Some(3)),
         ],
-        T0 + 301001,
+        T0 + 301001.0,
         |_| {},
     );
     assert_eq!(num_i(&sw, "swingDirSwitchN"), 0.0);
     let (sw2, _) = tc_from(
         vec![
-            rel_point(T0 + 1000, 100.0, Some(1)),
-            rel_point(T0 + 2000, 110.0, Some(2)),
-            rel_point(T0 + 3000, 106.0, Some(3)),
+            rel_point(T0 + 1000.0, 100.0, Some(1)),
+            rel_point(T0 + 2000.0, 110.0, Some(2)),
+            rel_point(T0 + 3000.0, 106.0, Some(3)),
         ],
-        T0 + 3000,
+        T0 + 3000.0,
         |_| {},
     );
     assert_eq!(num_i(&sw2, "swingDirSwitchN"), 1.0);
@@ -1189,15 +1189,15 @@ fn trend_cognition_concentration_tail_surge_and_switch() {
 fn trend_cognition_traded_blk_conc_and_needed_keys() {
     let mut st = base_state();
     st._rel_price_trend = vec![
-        rel_point(T0 + 1000, 100.0, Some(1)),
-        rel_point(T0 + 2000, 106.0, Some(2)),
-        rel_point(T0 + 3000, 120.0, Some(3)),
+        rel_point(T0 + 1000.0, 100.0, Some(1)),
+        rel_point(T0 + 2000.0, 106.0, Some(2)),
+        rel_point(T0 + 3000.0, 120.0, Some(3)),
     ];
     st._traded_block_prices = vec![
-        richer_fa::types::TradedBlockPrice { block_number: Some(2), ts: T0 + 2000, price: 106.0 },
-        richer_fa::types::TradedBlockPrice { block_number: Some(3), ts: T0 + 3000, price: 120.0 },
+        richer_fa::types::TradedBlockPrice { block_number: Some(2), ts: T0 + 2000.0, price: 106.0 },
+        richer_fa::types::TradedBlockPrice { block_number: Some(3), ts: T0 + 3000.0, price: 120.0 },
     ];
-    let m = trend_cognition_factors(&st, T0 + 3000, None).to_index_map();
+    let m = trend_cognition_factors(&st, T0 + 3000.0, None).to_index_map();
     // max block rise: 100->106 = 6%, 106->120 = 13.2075% -> 13.21; leg ampl 20% -> 66.05
     assert_eq!(num_i(&m, "tradedBlkConcPct"), 66.05);
 
@@ -1205,7 +1205,7 @@ fn trend_cognition_traded_blk_conc_and_needed_keys() {
     st._trend_pullback_n = 3;
     st._trend_max_pullback_pct = 4.5;
     let empty: IndexSet<String> = IndexSet::new();
-    let m0 = trend_cognition_factors(&st, T0 + 3000, Some(&empty)).to_index_map();
+    let m0 = trend_cognition_factors(&st, T0 + 3000.0, Some(&empty)).to_index_map();
     assert_eq!(num_i(&m0, "launchPullbackN"), 3.0);
     assert_eq!(num_i(&m0, "launchMaxPullbackPct"), 4.5);
     assert_eq!(num_i(&m0, "legPreGapBuyBnb"), 0.0);
@@ -1217,7 +1217,7 @@ fn trend_cognition_traded_blk_conc_and_needed_keys() {
     // request swingDirSwitchN only -> trendCog runs; non-gated rise/fall computed; gated null
     let mut need = IndexSet::new();
     need.insert("swingDirSwitchN".to_string());
-    let m1 = trend_cognition_factors(&st, T0 + 3000, Some(&need)).to_index_map();
+    let m1 = trend_cognition_factors(&st, T0 + 3000.0, Some(&need)).to_index_map();
     assert_eq!(num_i(&m1, "swingDirSwitchN"), 0.0);
     assert_eq!(num_i(&m1, "riseLegAmplPct"), 20.0);
     assert!(matches!(m1.get("riseConcentrationPct"), Some(FactorValue::Null)));
@@ -1233,17 +1233,17 @@ fn flex_fall_leg_scenarios_and_quirk() {
     // A1 same-block clamp: 2.0@1s -> 1.8@2s (same block replaced) -> 1.0@3s
     let mut st = base_state();
     st._rel_price_trend = vec![
-        rel_point(T0 + 1000, 2.0e-6, Some(10)),
-        rel_point(T0 + 2000, 1.8e-6, Some(10)),
-        rel_point(T0 + 3000, 1.0e-6, Some(11)),
+        rel_point(T0 + 1000.0, 2.0e-6, Some(10)),
+        rel_point(T0 + 2000.0, 1.8e-6, Some(10)),
+        rel_point(T0 + 3000.0, 1.0e-6, Some(11)),
     ];
     st._last_position_key = Some("default".to_string());
     let mut pos = PositionSeed::default();
     pos.fields.insert("buyTime".to_string(), json!(T0));
-    pos.fields.insert("buySignalAt".to_string(), json!(T0 + 500));
+    pos.fields.insert("buySignalAt".to_string(), json!(T0 + 500.0));
     pos.fields.insert("buyPriceBnb".to_string(), json!(1.5e-6));
     st._positions.insert("default".to_string(), pos);
-    let f = flex_fall_leg_factors(&st, T0 + 15000, &fp);
+    let f = flex_fall_leg_factors(&st, T0 + 15000.0, &fp);
     assert_eq!(f.fall_leg_sec_flex, Some(13.0));
     assert_eq!(f.fall_leg_depth_pct_flex, Some(44.44));
     assert_eq!(f.fall_leg_sec_flex_after_entry, Some(13.0));
@@ -1252,16 +1252,16 @@ fn flex_fall_leg_scenarios_and_quirk() {
     // C1 legacy leg continuation: full depth 30, depth at buy 20 -> after entry 10
     let mut st2 = base_state();
     st2._rel_price_trend = vec![
-        rel_point(T0 + 1000, 2.0e-6, Some(1)),
-        rel_point(T0 + 11000, 1.6e-6, Some(2)),
-        rel_point(T0 + 12000, 1.4e-6, Some(3)),
+        rel_point(T0 + 1000.0, 2.0e-6, Some(1)),
+        rel_point(T0 + 11000.0, 1.6e-6, Some(2)),
+        rel_point(T0 + 12000.0, 1.4e-6, Some(3)),
     ];
     st2._last_position_key = Some("default".to_string());
     let mut pos2 = PositionSeed::default();
-    pos2.fields.insert("buySignalAt".to_string(), json!(T0 + 9500));
+    pos2.fields.insert("buySignalAt".to_string(), json!(T0 + 9500.0));
     pos2.fields.insert("buyPriceBnb".to_string(), json!(1.6e-6));
     st2._positions.insert("default".to_string(), pos2);
-    let f2 = flex_fall_leg_factors(&st2, T0 + 15000, &fp);
+    let f2 = flex_fall_leg_factors(&st2, T0 + 15000.0, &fp);
     assert_eq!(f2.fall_leg_sec_flex, Some(14.0));
     assert_eq!(f2.fall_leg_depth_pct_flex, Some(30.0));
     assert_eq!(f2.fall_leg_sec_flex_after_entry, Some(5.5));
@@ -1270,11 +1270,11 @@ fn flex_fall_leg_scenarios_and_quirk() {
     // null-blk consecutive points not merged: 2e-6 ->1.8e-6 ->1.6e-6 (all blk null) -> 3/20
     let mut st3 = base_state();
     st3._rel_price_trend = vec![
-        rel_point(T0 + 1000, 2.0e-6, None),
-        rel_point(T0 + 2000, 1.8e-6, None),
-        rel_point(T0 + 4000, 1.6e-6, None),
+        rel_point(T0 + 1000.0, 2.0e-6, None),
+        rel_point(T0 + 2000.0, 1.8e-6, None),
+        rel_point(T0 + 4000.0, 1.6e-6, None),
     ];
-    let f3 = flex_fall_leg_factors(&st3, T0 + 4000, &fp);
+    let f3 = flex_fall_leg_factors(&st3, T0 + 4000.0, &fp);
     assert_eq!(f3.fall_leg_sec_flex, Some(3.0));
     assert_eq!(f3.fall_leg_depth_pct_flex, Some(20.0));
 
@@ -1283,16 +1283,16 @@ fn flex_fall_leg_scenarios_and_quirk() {
     fp2.flex_fall_swing_pct = 12.0;
     let mut st4 = base_state();
     st4._rel_price_trend = vec![
-        rel_point(T0 + 1000, 2.0e-6, Some(1)),
-        rel_point(T0 + 2000, 1.8e-6, Some(2)),
-        rel_point(T0 + 3000, 1.7e-6, Some(3)),
+        rel_point(T0 + 1000.0, 2.0e-6, Some(1)),
+        rel_point(T0 + 2000.0, 1.8e-6, Some(2)),
+        rel_point(T0 + 3000.0, 1.7e-6, Some(3)),
     ];
     st4._last_position_key = Some("default".to_string());
     let mut pos4 = PositionSeed::default();
-    pos4.fields.insert("buySignalAt".to_string(), json!(T0 + 500));
+    pos4.fields.insert("buySignalAt".to_string(), json!(T0 + 500.0));
     pos4.fields.insert("buyPriceBnb".to_string(), json!(1.8e-6));
     st4._positions.insert("default".to_string(), pos4);
-    let f4 = flex_fall_leg_factors(&st4, T0 + 13000, &fp2);
+    let f4 = flex_fall_leg_factors(&st4, T0 + 13000.0, &fp2);
     assert_eq!(f4.fall_leg_sec_flex, Some(12.0));
     assert_eq!(f4.fall_leg_depth_pct_flex, Some(15.0));
 }
@@ -1302,40 +1302,40 @@ fn after_entry_cases() {
     // N1: buy while already in old leg -> only post-entry part
     let mut st = base_state();
     st._rel_price_trend = vec![
-        rel_point(T0 + 1000, 100.0, Some(1)),
-        rel_point(T0 + 2000, 120.0, Some(2)),
-        rel_point(T0 + 5000, 108.0, Some(3)),
+        rel_point(T0 + 1000.0, 100.0, Some(1)),
+        rel_point(T0 + 2000.0, 120.0, Some(2)),
+        rel_point(T0 + 5000.0, 108.0, Some(3)),
     ];
     let mut pos = PositionSeed::default();
-    pos.fields.insert("buySignalAt".to_string(), json!(T0 + 5000));
-    pos.fields.insert("buyTime".to_string(), json!(T0 + 5000));
+    pos.fields.insert("buySignalAt".to_string(), json!(T0 + 5000.0));
+    pos.fields.insert("buyTime".to_string(), json!(T0 + 5000.0));
     pos.fields.insert("buyPriceBnb".to_string(), json!(110.0));
     st._last_position_key = Some("default".to_string());
     st._positions.insert("default".to_string(), pos);
-    let m = trend_cognition_factors(&st, T0 + 7000, None).to_index_map();
+    let m = trend_cognition_factors(&st, T0 + 7000.0, None).to_index_map();
     assert_eq!(num_i(&m, "fallLegSec"), 5.0);
     assert_eq!(num_i(&m, "fallLegDepthPct"), 10.0);
     assert_eq!(num_i(&m, "fallLegSecAfterEntry"), 2.0);
     assert_eq!(num_i(&m, "fallLegDepthPctAfterEntry"), 1.67);
     // N2: buySignalAt missing -> fallback buyTime
     let mut pos2 = PositionSeed::default();
-    pos2.fields.insert("buyTime".to_string(), json!(T0 + 5000));
+    pos2.fields.insert("buyTime".to_string(), json!(T0 + 5000.0));
     pos2.fields.insert("buyPriceBnb".to_string(), json!(110.0));
     st._positions.insert("default".to_string(), pos2);
-    let m2 = trend_cognition_factors(&st, T0 + 7000, None).to_index_map();
+    let m2 = trend_cognition_factors(&st, T0 + 7000.0, None).to_index_map();
     assert_eq!(num_i(&m2, "fallLegSecAfterEntry"), 2.0);
     // N0: no position -> null
     st._last_position_key = None;
-    let m0 = trend_cognition_factors(&st, T0 + 7000, None).to_index_map();
+    let m0 = trend_cognition_factors(&st, T0 + 7000.0, None).to_index_map();
     assert!(matches!(m0.get("fallLegSecAfterEntry"), Some(FactorValue::Null)));
     assert!(matches!(m0.get("fallLegDepthPctAfterEntry"), Some(FactorValue::Null)));
     // buyPrice 0 -> SecAfterEntry still computed, DepthAfterEntry null
     st._last_position_key = Some("default".to_string());
     let mut pos3 = PositionSeed::default();
-    pos3.fields.insert("buySignalAt".to_string(), json!(T0 + 5000));
+    pos3.fields.insert("buySignalAt".to_string(), json!(T0 + 5000.0));
     pos3.fields.insert("buyPriceBnb".to_string(), json!(0.0));
     st._positions.insert("default".to_string(), pos3);
-    let m3 = trend_cognition_factors(&st, T0 + 7000, None).to_index_map();
+    let m3 = trend_cognition_factors(&st, T0 + 7000.0, None).to_index_map();
     assert_eq!(num_i(&m3, "fallLegSecAfterEntry"), 2.0);
     assert!(matches!(m3.get("fallLegDepthPctAfterEntry"), Some(FactorValue::Null)));
 }
@@ -1345,12 +1345,12 @@ fn leg_gap_split_shape() {
     let mut st = base_state();
     st._rel_price_trend = vec![
         rel_point(T0, 1.0, Some(1)),
-        rel_point(T0 + 1000, 1.2, Some(2)),
+        rel_point(T0 + 1000.0, 1.2, Some(2)),
     ];
     // ab53: legStart at T0, blocks at t and t+97000 (96s max gap)
     let mut bba = Vec::new();
     // ab53-like times: t=[0,1s,2s,98s,101s] gives 96s max gap and legDur 101s
-    let times = [T0, T0 + 1000, T0 + 2000, T0 + 98000, T0 + 101000];
+    let times = [T0, T0 + 1000.0, T0 + 2000.0, T0 + 98000.0, T0 + 101000.0];
     let buys = [0.6, 0.6, 0.0, 0.1, 0.1];
     for (i, (t, b)) in times.iter().zip(buys.iter()).enumerate() {
         bba.push((
@@ -1359,7 +1359,7 @@ fn leg_gap_split_shape() {
         ));
     }
     st._block_buy_agg = bba;
-    let m = trend_cognition_factors(&st, T0 + 101000, None).to_index_map();
+    let m = trend_cognition_factors(&st, T0 + 101000.0, None).to_index_map();
     assert_eq!(num_i(&m, "legMaxGapSec"), 96.0);
     assert_eq!(num_i(&m, "legGapRatioPct"), 95.05);
     assert_eq!(num_i(&m, "legPreGapBuyBnb"), 1.2);
@@ -1370,14 +1370,14 @@ fn leg_gap_split_shape() {
     let mut st2 = base_state();
     st2._rel_price_trend = vec![
         rel_point(T0, 1.0, Some(1)),
-        rel_point(T0 + 500, 1.2, Some(2)),
+        rel_point(T0 + 500.0, 1.2, Some(2)),
     ];
     st2._block_buy_agg = vec![
         (json!(1), json!({"t": T0, "b": 0, "bnbB": 0.3})),
-        (json!(2), json!({"t": T0 + 1000, "b": 0, "bnbB": 0.0})),
-        (json!(3), json!({"t": T0 + 2000, "b": 0, "bnbB": 0.6})),
+        (json!(2), json!({"t": T0 + 1000.0, "b": 0, "bnbB": 0.0})),
+        (json!(3), json!({"t": T0 + 2000.0, "b": 0, "bnbB": 0.6})),
     ];
-    let m2 = trend_cognition_factors(&st2, T0 + 2000, None).to_index_map();
+    let m2 = trend_cognition_factors(&st2, T0 + 2000.0, None).to_index_map();
     assert_eq!(num_i(&m2, "legMaxGapSec"), 1.0);
     assert_eq!(num_i(&m2, "legGapRatioPct"), 50.0);
     assert_eq!(num_i(&m2, "legPreGapBuyBnb"), 0.3);
@@ -1388,13 +1388,13 @@ fn leg_gap_split_shape() {
     let mut st3 = base_state();
     st3._rel_price_trend = vec![
         rel_point(T0, 1.0, Some(1)),
-        rel_point(T0 + 500, 1.2, Some(2)),
+        rel_point(T0 + 500.0, 1.2, Some(2)),
     ];
     st3._block_buy_agg = vec![
         (json!(1), json!({"t": T0, "b": 0, "bnbB": 0.1})),
         (json!(2), json!({"t": T0, "b": 0, "bnbB": 0.2})),
     ];
-    let m3 = trend_cognition_factors(&st3, T0 + 2000, None).to_index_map();
+    let m3 = trend_cognition_factors(&st3, T0 + 2000.0, None).to_index_map();
     assert_eq!(num_i(&m3, "legMaxGapSec"), 0.0);
     assert_eq!(num_i(&m3, "legGapRatioPct"), 0.0);
     assert_eq!(num_i(&m3, "legPreGapBuyBnb"), 0.0);
@@ -1407,13 +1407,13 @@ fn leg_gap_split_shape() {
 #[test]
 fn block_rise_leg_and_traded_block_chg() {
     let mut st = base_state();
-    let mk_chain = |prices: &[f64], start_blk: i64, ts: i64| -> Vec<richer_fa::types::TradedBlockPrice> {
+    let mk_chain = |prices: &[f64], start_blk: i64, ts: f64| -> Vec<richer_fa::types::TradedBlockPrice> {
         prices
             .iter()
             .enumerate()
             .map(|(i, p)| richer_fa::types::TradedBlockPrice {
                 block_number: Some(start_blk + i as i64),
-                ts: ts + i as i64 * 1000,
+                ts: ts + (i as f64) * 1000.0,
                 price: *p,
             })
             .collect()
@@ -1427,7 +1427,7 @@ fn block_rise_leg_and_traded_block_chg() {
     st._traded_block_prices = (0..6)
         .map(|i| richer_fa::types::TradedBlockPrice {
             block_number: Some(i),
-            ts: T0 + i as i64 * 1000,
+            ts: T0 + (i as f64) * 1000.0,
             price: 1.1f64.powi(i as i32),
         })
         .collect();
@@ -1441,7 +1441,7 @@ fn block_rise_leg_and_traded_block_chg() {
     st._traded_block_prices = (0..21)
         .map(|i| richer_fa::types::TradedBlockPrice {
             block_number: Some(i),
-            ts: T0 + i as i64 * 1000,
+            ts: T0 + (i as f64) * 1000.0,
             price: 1.0 + i as f64 * 0.1,
         })
         .collect();
@@ -1625,9 +1625,9 @@ fn detector_config_normalization_and_update_config() {
 #[test]
 fn swings_adapter_cases() {
     let arr = vec![
-        rel_point(0, 100.0, None),
-        rel_point(1, 106.0, None),
-        rel_point(2, 100.7, None),
+        rel_point(0.0, 100.0, None),
+        rel_point(1.0, 106.0, None),
+        rel_point(2.0, 100.7, None),
     ];
     let sw = detect_swings_on_arr(&arr, 5.0);
     // 106/100.7-1 = +5.26% > 5 -> swings confirmed? Actually path 100->106->100.7:
@@ -1642,9 +1642,9 @@ fn swings_adapter_cases() {
     assert_eq!(json_v.get("lastDir").and_then(|v| v.as_i64()), Some(0));
     // rising to 106 then drop to 100 -> high confirmed at 106, lastDir -1
     let arr2 = vec![
-        rel_point(0, 100.0, None),
-        rel_point(1, 106.0, None),
-        rel_point(2, 100.5, None),
+        rel_point(0.0, 100.0, None),
+        rel_point(1.0, 106.0, None),
+        rel_point(2.0, 100.5, None),
     ];
     let sw2 = detect_swings_on_arr(&arr2, 5.0);
     assert_eq!(sw2.last_dir, Some(-1));
@@ -1664,15 +1664,16 @@ fn swings_adapter_cases() {
 fn t4c_state_encode_patch_roundtrip() {
     let mut fa = make_fa();
     register(&mut fa, "0xrt", "fourmeme");
+    let t0i = T0 as i64;
     let fields = json!({
         "_priceSeries": [{"bucket": 100000, "price": 1.5e-6}],
-        "_relPriceTrend": [{"ts": T0, "price": 1e-6, "blk": 100}],
-        "_relPriceTrendLastPruned": {"ts": T0, "price": 9e-7},
+        "_relPriceTrend": [{"ts": t0i, "price": 1e-6, "blk": 100}],
+        "_relPriceTrendLastPruned": {"ts": t0i, "price": 9e-7},
         "_trendRunMaxPrice": 1.5e-6,
         "_trendPullbackN": 2,
         "_trendMaxPullbackPct": 7.25,
         "_relHighestPriceBnb": 2e-6,
-        "_relHighestAt": T0 + 1000,
+        "_relHighestAt": t0i + 1000,
         "_postPeakBuyBnb": 0.5,
         "_postPeakBuyCnt": 2,
         "_postPeakSmallBuyBnb08": 0.25,
@@ -1686,8 +1687,8 @@ fn t4c_state_encode_patch_roundtrip() {
         "_holderDistinctBlocks": 9,
         "_holderEvents": [{"block": 100, "wallet": "0xw", "buy": true, "amt": 10}, {"block": 101, "wallet": null, "buy": false, "amt": 0}],
         "_holderSeriesDirty": true,
-        "_holderHistorySnapshots": [{"block": 100, "count": 1, "ts": T0}],
-        "_holderHistoryBlocksMap": {"$jsMap": [[100, {"block": 100, "ts": T0, "deltas": {"$jsMap": [["0xw", 12.5], ["0xw2", -3]]}}]]},
+        "_holderHistorySnapshots": [{"block": 100, "count": 1, "ts": t0i}],
+        "_holderHistoryBlocksMap": {"$jsMap": [[100, {"block": 100, "ts": t0i, "deltas": {"$jsMap": [["0xw", 12.5], ["0xw2", -3]]}}]]},
         "_holderHistoryDirty": true,
         "_holderHistoryDeferred": true,
     });
@@ -1724,11 +1725,11 @@ fn defer_wallet_two_stage_matches_direct_state() {
     register(&mut direct, "0xdf", "fourmeme");
     register(&mut deferred, "0xdf", "fourmeme");
     let ticks = vec![
-        tick("0xdf", T0 + 1000, 100, 1.0e-6, true, "0xa"),
-        tick("0xdf", T0 + 2000, 101, 1.1e-6, true, "0xb"),
-        tick("0xdf", T0 + 3000, 101, 1.2e-6, true, "0xc"),
-        tick("0xdf", T0 + 4000, 102, 1.15e-6, false, "0xa"),
-        tick("0xdf", T0 + 5000, 103, 1.25e-6, true, "0xd"),
+        tick("0xdf", T0 + 1000.0, 100, 1.0e-6, true, "0xa"),
+        tick("0xdf", T0 + 2000.0, 101, 1.1e-6, true, "0xb"),
+        tick("0xdf", T0 + 3000.0, 101, 1.2e-6, true, "0xc"),
+        tick("0xdf", T0 + 4000.0, 102, 1.15e-6, false, "0xa"),
+        tick("0xdf", T0 + 5000.0, 103, 1.25e-6, true, "0xd"),
     ];
     for t in &ticks {
         direct.process_tick(t, no_emit());
@@ -1755,8 +1756,8 @@ fn defer_wallet_two_stage_matches_direct_state() {
             .expect("wallet");
     }
     // build to trigger holderTrend replay
-    let fd = direct.build_factor_map("0xdf", T0 + 6000).expect("direct");
-    let fdef = deferred.build_factor_map("0xdf", T0 + 6000).expect("defer");
+    let fd = direct.build_factor_map("0xdf", T0 + 6000.0).expect("direct");
+    let fdef = deferred.build_factor_map("0xdf", T0 + 6000.0).expect("defer");
     for k in [
         "holderTrendDataPoints",
         "holderTrendDataPointsExSniper",

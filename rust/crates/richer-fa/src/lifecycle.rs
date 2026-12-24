@@ -12,28 +12,28 @@ use crate::flap_p0::fit_flap_p0_with_cache;
 use crate::prefilter::{in_any_range, AgeRange};
 use crate::state::TokenState;
 use crate::types::{
-    FaError, FactorMap, FlapFitTick, TokenInfo, TradedBlockPrice,
+    FaError, FactorMap, FlapFitTick, TimeMs, TokenInfo, TradedBlockPrice,
 };
-use crate::util::{js_max2, js_truthy_str};
+use crate::util::{js_max2, js_truthy_f64, js_truthy_str};
 use crate::FactorAggregator;
 
-fn truthy_or_zero_i64(v: i64) -> i64 {
-    if v == 0 {
-        0
-    } else {
+fn truthy_or_zero_f64(v: TimeMs) -> f64 {
+    if js_truthy_f64(v) {
         v
+    } else {
+        0.0
     }
 }
 
 impl FactorAggregator {
     /// JS `registerToken(tokenAddress, info)`.
-    pub fn register_token(&mut self, token_address: &str, info: &TokenInfo, now_ms: i64) {
+    pub fn register_token(&mut self, token_address: &str, info: &TokenInfo, now_ms: TimeMs) {
         if token_address.is_empty() {
             return;
         }
         if !self.states.contains_key(token_address) {
             let created = match info.created_at_ms {
-                Some(v) if v != 0 => v,
+                Some(v) if js_truthy_f64(v) => v,
                 _ => now_ms,
             };
             self.states.insert(
@@ -74,7 +74,7 @@ impl FactorAggregator {
         };
         state.registered = true;
         if let Some(c) = info.created_at_ms {
-            if c != 0 && c < state.created_at_ms {
+            if js_truthy_f64(c) && c < state.created_at_ms {
                 state.created_at_ms = c;
             }
         }
@@ -249,9 +249,9 @@ impl FactorAggregator {
         &mut self,
         max_age_ms: f64,
         held_tokens: &IndexSet<String>,
-        now_ms: i64,
+        now_ms: TimeMs,
     ) -> i64 {
-        let now = now_ms as f64;
+        let now = now_ms;
         let mut pruned = 0i64;
 
         let mut stage1_remove: Vec<String> = Vec::new();
@@ -262,9 +262,9 @@ impl FactorAggregator {
             if held_tokens.contains(addr) {
                 continue;
             }
-            let last_tick = truthy_or_zero_i64(state.last_tick_at.unwrap_or(0));
-            let created = truthy_or_zero_i64(state.created_at_ms);
-            let last_alive = js_max2(last_tick as f64, created as f64);
+            let last_tick = truthy_or_zero_f64(state.last_tick_at.unwrap_or(0.0));
+            let created = truthy_or_zero_f64(state.created_at_ms);
+            let last_alive = js_max2(last_tick, created);
             if now - last_alive > max_age_ms {
                 stage1_remove.push(addr.clone());
             }
@@ -281,9 +281,9 @@ impl FactorAggregator {
                 if state.position_count() > 0 || held_tokens.contains(addr) {
                     continue;
                 }
-                let last_tick = truthy_or_zero_i64(state.last_tick_at.unwrap_or(0));
-                let created = truthy_or_zero_i64(state.created_at_ms);
-                let last_alive = js_max2(last_tick as f64, created as f64);
+                let last_tick = truthy_or_zero_f64(state.last_tick_at.unwrap_or(0.0));
+                let created = truthy_or_zero_f64(state.created_at_ms);
+                let last_alive = js_max2(last_tick, created);
                 candidates.push((addr.clone(), last_alive));
             }
             candidates.sort_by(|a, b| match a.1.partial_cmp(&b.1) {
@@ -322,7 +322,7 @@ impl FactorAggregator {
         self.pre_filter_skipped
     }
 
-    pub fn should_skip_tick_build(&mut self, token: &str, now_ms: i64) -> bool {
+    pub fn should_skip_tick_build(&mut self, token: &str, now_ms: TimeMs) -> bool {
         let ranges = match &self.pre_filter {
             Some(r) => r,
             None => return false,
@@ -330,8 +330,8 @@ impl FactorAggregator {
         let (age, positions) = match self.states.get(token) {
             None => return false,
             Some(state) => {
-                let age = if state.created_at_ms != 0 {
-                    (now_ms - state.created_at_ms) as f64 / 60000.0
+                let age = if state.created_at_ms != 0.0 {
+                    (now_ms - state.created_at_ms) / 60000.0
                 } else {
                     0.0
                 };
@@ -348,7 +348,18 @@ impl FactorAggregator {
         false
     }
 
-    pub fn build_factor_map(&mut self, token: &str, now_ms: i64) -> Option<FactorMap> {
+    pub fn build_factor_map(&mut self, token: &str, now_ms: TimeMs) -> Option<FactorMap> {
+        self.build_factor_map_with_needed(token, now_ms, None)
+    }
+
+    /// Full-path build with an explicit `opts.neededKeys` gate set (JS
+    /// `_buildFactorMap(state, now, {neededKeys})`). `None` = full path.
+    pub fn build_factor_map_with_needed(
+        &mut self,
+        token: &str,
+        now_ms: TimeMs,
+        needed_keys: Option<&IndexSet<String>>,
+    ) -> Option<FactorMap> {
         let FactorAggregator {
             states,
             fp,
@@ -376,14 +387,14 @@ impl FactorAggregator {
             *ignore_launch_price_bnb,
             trend_detector,
             holder_trend_detector,
-            None,
+            needed_keys,
         )
     }
 
     pub fn build_trigger_factor_map(
         &mut self,
         token: &str,
-        now_ms: i64,
+        now_ms: TimeMs,
         needed_keys: Option<&[String]>,
     ) -> Result<Option<FactorMap>, FaError> {
         if !self.states.contains_key(token) {
@@ -391,13 +402,46 @@ impl FactorAggregator {
         }
         match needed_keys {
             None => Ok(self.build_factor_map(token, now_ms)),
-            Some(_) => Err(FaError::UnsupportedNeededKeys),
+            Some(keys) => {
+                let key_set: IndexSet<String> = keys.iter().cloned().collect();
+                // T4d §5.5 subset fast path: requested keys all inside the T4d
+                // 23-key fast list and no open positions -> compute the full
+                // path then project to the requested keys (values are identical
+                // to full by spec). Any key outside the list falls back to the
+                // slow `opts.neededKeys` full build (T4i completes the rest of
+                // the JS fast list).
+                let is_fast = key_set
+                    .iter()
+                    .all(|k| crate::types::SUBSET_FAST_T4D_KEYS.contains(&k.as_str()));
+                let no_positions = self
+                    .states
+                    .get(token)
+                    .map(|s| s.position_count() == 0)
+                    .unwrap_or(false);
+                if no_positions && is_fast {
+                    if self.should_skip_tick_build(token, now_ms) {
+                        return Ok(None);
+                    }
+                    let full = match self.build_factor_map(token, now_ms) {
+                        Some(f) => f,
+                        None => return Ok(None),
+                    };
+                    let mut out = FactorMap::new();
+                    for k in key_set.iter() {
+                        if let Some(v) = full.get(k.as_str()) {
+                            out.fields.insert(k.clone(), v.clone());
+                        }
+                    }
+                    return Ok(Some(out));
+                }
+                Ok(self.build_factor_map_with_needed(token, now_ms, Some(&key_set)))
+            }
         }
     }
 
     /// JS `getFactorKeys()`: probe empty state through full build (including
     /// preFilter skip side effect), then merge the explicit 23 gradual keys.
-    pub fn get_factor_keys(&mut self, now_ms: i64) -> IndexSet<String> {
+    pub fn get_factor_keys(&mut self, now_ms: TimeMs) -> IndexSet<String> {
         let FactorAggregator {
             fp,
             pre_filter,
@@ -595,26 +639,26 @@ impl FactorAggregator {
         Ok(true)
     }
 
-    pub fn prune_recent_ticks(&mut self, token: &str, now_ms: i64) {
+    pub fn prune_recent_ticks(&mut self, token: &str, now_ms: TimeMs) {
         if let Some(state) = self.states.get_mut(token) {
             state.prune_recent_ticks_at(now_ms);
         }
     }
 
-    pub fn prune_rel_price_trend(&mut self, token: &str, now_ms: i64) {
+    pub fn prune_rel_price_trend(&mut self, token: &str, now_ms: TimeMs) {
         if let Some(state) = self.states.get_mut(token) {
             crate::momentum::prune_rel_price_trend_at(state, now_ms);
         }
     }
 
-    pub fn prune_activity_events(&mut self, token: &str, now_ms: i64) {
+    pub fn prune_activity_events(&mut self, token: &str, now_ms: TimeMs) {
         let fp = self.fp.clone();
         if let Some(state) = self.states.get_mut(token) {
             state.prune_activity_events_at(now_ms, &fp);
         }
     }
 
-    pub fn prune_bundle_events(&mut self, token: &str, now_ms: i64) {
+    pub fn prune_bundle_events(&mut self, token: &str, now_ms: TimeMs) {
         let fp = self.fp.clone();
         if let Some(state) = self.states.get_mut(token) {
             state.prune_bundle_events_at(now_ms, &fp);
@@ -649,7 +693,7 @@ impl FactorAggregator {
     pub fn call_flex_fall_leg_factors_encoded(
         &self,
         token: &str,
-        now_ms: i64,
+        now_ms: TimeMs,
     ) -> Option<Value> {
         let state = self.states.get(token)?;
         let res = crate::trend_cognition::flex_fall_leg_factors(state, now_ms, &self.fp);
@@ -660,7 +704,7 @@ impl FactorAggregator {
     pub fn call_trend_cognition_factors_encoded(
         &self,
         token: &str,
-        now_ms: i64,
+        now_ms: TimeMs,
         needed: Option<&IndexSet<String>>,
     ) -> Option<Value> {
         let state = self.states.get(token)?;
@@ -717,7 +761,7 @@ fn encode_traded_blocks(arr: &[TradedBlockPrice]) -> Value {
                         None => Value::Null,
                     },
                 );
-                m.insert("ts".to_string(), Value::Number(e.ts.into()));
+                m.insert("ts".to_string(), jsnum::encode_number(e.ts));
                 m.insert("price".to_string(), jsnum::encode_number(e.price));
                 Value::Object(m)
             })

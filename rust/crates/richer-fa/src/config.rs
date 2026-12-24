@@ -215,6 +215,18 @@ impl FactorParams {
                     value_strict_number_opt(Some(v)).unwrap_or(f64::NAN);
                 continue;
             }
+            if k == "flexFallSwingPct" {
+                // JS `_flexFallLegFactors` uses:
+                // `typeof fp.flexFallSwingPct === 'number' && Number.isFinite(...) && > 0
+                //   ? fp.flexFallSwingPct : 8`
+                // — strict number check without ToNumber; invalid/non-number overrides
+                // fall back to default 8 (not coerced strings/booleans).
+                params.flex_fall_swing_pct = match value_strict_number_opt(Some(v)) {
+                    Some(n) if n.is_finite() && n > 0.0 => n,
+                    _ => 8.0,
+                };
+                continue;
+            }
             let num = value_to_number(v);
             params.set_by_js_key(k, num);
         }

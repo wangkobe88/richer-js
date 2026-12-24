@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 
 use crate::config::FactorParams;
 use crate::state::TokenState;
-use crate::types::{BlockFlow, ACTIVITY_FACTOR_KEYS};
+use crate::types::{BlockFlow, TimeMs, ACTIVITY_FACTOR_KEYS};
 use crate::util::{
     js_math_max_values, prop_is_nullish, prop_js_key, prop_number, prop_strict_finite_opt,
     prop_truthy, round_fixed, JsKey,
@@ -103,14 +103,14 @@ fn need_any(keys: &[&str], needed: Option<&IndexSet<String>>) -> bool {
 /// `_activityFactors(state, now, neededKeys = null)` (JS L7244–7413).
 pub fn activity_factors(
     state: &TokenState,
-    now_ms: i64,
+    now_ms: TimeMs,
     fp: &FactorParams,
     needed: Option<&IndexSet<String>>,
 ) -> ActivityFactors {
     if !need_any(&ACTIVITY_FACTOR_KEYS, needed) {
         return ActivityFactors::empty();
     }
-    let now = now_ms as f64;
+    let now = now_ms;
     let cutoff = now - fp.activity_win_ms;
     let need_set = match needed {
         None => true,
@@ -243,7 +243,7 @@ pub fn activity_factors(
             continue;
         }
         let first_seen = match &w {
-            JsKey::Str(s) => state._wallet_first_seen_ts.get(s).copied().map(|v| v as f64),
+            JsKey::Str(s) => state._wallet_first_seen_ts.get(s).copied(),
             _ => None,
         };
         let is_new = match first_seen {
@@ -361,8 +361,8 @@ pub struct TinyBuyCrowd {
 }
 
 /// `_tinyBuyCrowdFactors(state, now)` (JS L6279–6295).
-pub fn tiny_buy_crowd_factors(state: &TokenState, now_ms: i64) -> TinyBuyCrowd {
-    let lo = now_ms as f64 - TINY_BUY_CROWD_WIN_MS;
+pub fn tiny_buy_crowd_factors(state: &TokenState, now_ms: TimeMs) -> TinyBuyCrowd {
+    let lo = now_ms - TINY_BUY_CROWD_WIN_MS;
     let mut count = 0i64;
     let mut tiny = 0i64;
     for e in &state._activity_events {
@@ -394,8 +394,8 @@ pub fn tiny_buy_crowd_factors(state: &TokenState, now_ms: i64) -> TinyBuyCrowd {
 
 /// `crowdWallets30s` inline IIFE (JS L11121–11131): `[now-30000, now]` groups
 /// keyed by `String(e.bn) + '|' + Number(e.bnb).toFixed(6)`.
-pub fn crowd_wallets_30s(state: &TokenState, now_ms: i64) -> Option<i64> {
-    let now = now_ms as f64;
+pub fn crowd_wallets_30s(state: &TokenState, now_ms: TimeMs) -> Option<i64> {
+    let now = now_ms;
     let lo = now - 30000.0;
     let mut groups: IndexSet<String> = IndexSet::new();
     for e in &state._activity_events {
@@ -438,13 +438,14 @@ pub(crate) fn write_activity_wallet_segment(
     is_buy: bool,
     bnb_amount: f64,
     block_number: Option<i64>,
-    ts: i64,
+    ts: TimeMs,
     wallet_addr: Option<&str>,
     fp: &FactorParams,
+    shared: &crate::shared::SharedFaState,
 ) {
     // _activityEvents.push({ts, w: walletAddr, buy: isBuy, bnb: bnbAmount, bn, li})
     let mut ev = Map::new();
-    ev.insert("ts".to_string(), jsnum::encode_number(ts as f64));
+    ev.insert("ts".to_string(), jsnum::encode_number(ts));
     ev.insert(
         "w".to_string(),
         match wallet_addr {
@@ -495,10 +496,10 @@ pub(crate) fn write_activity_wallet_segment(
             map.insert(bn, ts);
         }
         if map.len() > 64 {
-            let last_tick = state.last_tick_at.unwrap_or(0);
-            let base = js_math_max_values(&[ts as f64, last_tick as f64]);
+            let last_tick = state.last_tick_at.unwrap_or(0.0);
+            let base = js_math_max_values(&[ts, last_tick]);
             let cut = base - 60000.0;
-            map.retain(|_, v| (*v as f64) >= cut);
+            map.retain(|_, v| *v >= cut);
         }
     }
 
@@ -513,20 +514,23 @@ pub(crate) fn write_activity_wallet_segment(
         }
     }
 
+    // T4d `_noteFollowCrowd` (JS L4127): after activity push, before prune.
+    crate::famous::note_follow_crowd(state, wallet_addr, is_buy, ts, shared);
+
     // _pruneActivityEvents(state, tick.timestamp)
     state.prune_activity_events_at(ts, fp);
 }
 
 /// `_tradedBlkWin(state, now, windowMs)` (JS L3371–3378).
-pub fn traded_blk_win(state: &TokenState, now_ms: i64, window_ms: f64) -> i64 {
+pub fn traded_blk_win(state: &TokenState, now_ms: TimeMs, window_ms: f64) -> i64 {
     let map = match &state._act_block_ts {
         Some(m) if !m.is_empty() => m,
         _ => return 0,
     };
-    let cutoff = now_ms as f64 - window_ms;
+    let cutoff = now_ms - window_ms;
     let mut n = 0i64;
     for v in map.values() {
-        if (*v as f64) >= cutoff {
+        if *v >= cutoff {
             n += 1;
         }
     }

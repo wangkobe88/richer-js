@@ -16,7 +16,7 @@ use richer_fa::encode::is_allowed_state_field;
 use richer_fa::flap_p0::js_dirname;
 use richer_fa::prefilter::parse_age_ranges;
 use richer_fa::util::{
-    value_is_nullish, value_string_opt, value_to_number, value_to_opt_f64, value_to_opt_i64,
+    value_is_nullish, value_string_opt, value_to_number, value_to_opt_f64,
     value_truthy,
 };
 use richer_fa::{
@@ -90,7 +90,7 @@ impl FaLogger for CaptureLogger {
 
 struct InstanceRec {
     fa: FactorAggregator,
-    clock_now_ms: i64,
+    clock_now_ms: f64,
     warnings: Rc<RefCell<Vec<String>>>,
 }
 
@@ -99,7 +99,7 @@ struct Harness {
     instances: IndexMap<String, InstanceRec>,
     active: String,
     default_config: FaConfig,
-    default_clock: i64,
+    default_clock: f64,
     tmp_dir: TempDir,
     slice: String,
     expect: Map<String, Value>,
@@ -139,6 +139,7 @@ fn project_factors(factors: Option<&FactorMap>) -> Result<Value, HarnessError> {
                     FactorValue::Str(s) => Value::String((*s).to_string()),
                     FactorValue::StrOwned(s) => Value::String(s.clone()),
                     FactorValue::Null => Value::Null,
+                    FactorValue::Undefined => jsnum::encode_value(&jsnum::JsValue::Undefined),
                 };
                 out.insert(k.to_string(), enc);
             }
@@ -223,8 +224,8 @@ impl Harness {
         let default_clock = def
             .get("clock")
             .and_then(|c| c.get("nowMs"))
-            .and_then(|v| value_to_opt_i64(Some(v)))
-            .unwrap_or(0);
+            .and_then(|v| value_to_opt_f64(Some(v)))
+            .unwrap_or(0.0);
         let slice = def
             .get("slice")
             .and_then(|v| v.as_str())
@@ -246,7 +247,7 @@ impl Harness {
         Ok(h)
     }
 
-    fn create_instance(&mut self, name: &str, config: FaConfig, clock_now_ms: i64) {
+    fn create_instance(&mut self, name: &str, config: FaConfig, clock_now_ms: f64) {
         let warnings = Rc::new(RefCell::new(Vec::new()));
         let logger = CaptureLogger {
             warns: Rc::clone(&warnings),
@@ -397,7 +398,7 @@ impl Harness {
                     }
                     _ => self.default_config.clone(),
                 };
-                let clock = match op.get("clockNowMs").and_then(|v| value_to_opt_i64(Some(v))) {
+                let clock = match op.get("clockNowMs").and_then(|v| value_to_opt_f64(Some(v))) {
                     Some(c) => c,
                     None => self.default_clock,
                 };
@@ -460,7 +461,7 @@ impl Harness {
             None => return Err(HarnessError::error("[harness] 实例不存在")),
         };
         let now = if let Some(v) = op.get("now") {
-            match value_to_opt_i64(Some(v)) {
+            match value_to_opt_f64(Some(v)) {
                 Some(n) => n,
                 None => rec.clock_now_ms,
             }
@@ -476,7 +477,7 @@ impl Harness {
                 };
                 let info = TokenInfo::from_json(op.get("info"));
                 let now_for_reg = if let Some(v) = op.get("now") {
-                    value_to_opt_i64(Some(v)).unwrap_or(rec.clock_now_ms)
+                    value_to_opt_f64(Some(v)).unwrap_or(rec.clock_now_ms)
                 } else {
                     rec.clock_now_ms
                 };
@@ -516,7 +517,7 @@ impl Harness {
                     .unwrap_or("")
                     .to_string();
                 let now_arg = if let Some(v) = op.get("now") {
-                    value_to_opt_i64(Some(v)).unwrap_or(now)
+                    value_to_opt_f64(Some(v)).unwrap_or(now)
                 } else {
                     now
                 };
@@ -648,7 +649,7 @@ impl Harness {
                     }
                     _ => IndexSet::new(),
                 };
-                let now_ms = match op.get("nowMs").and_then(|v| value_to_opt_i64(Some(v))) {
+                let now_ms = match op.get("nowMs").and_then(|v| value_to_opt_f64(Some(v))) {
                     Some(n) => n,
                     None => now,
                 };

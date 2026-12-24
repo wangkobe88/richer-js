@@ -16,7 +16,7 @@ use crate::trend_cognition::{
 };
 use crate::trend_detector::TrendDetector;
 use crate::types::{
-    FactorValue, PriceSeriesPoint, T4C_FLEX_FALL_FACTOR_KEYS, T4C_HOLDER_HISTORY_FACTOR_KEYS,
+    FactorValue, PriceSeriesPoint, TimeMs, T4C_FLEX_FALL_FACTOR_KEYS, T4C_HOLDER_HISTORY_FACTOR_KEYS,
     T4C_HOLDER_TREND_FACTOR_KEYS, T4C_TREND_COG_FACTOR_KEYS, T4C_TREND_FACTOR_KEYS,
     T4C_WINDOW_FLOOR_FACTOR_KEYS,
 };
@@ -52,8 +52,8 @@ fn round2(x: f64) -> f64 {
 }
 
 /// priceAccepted branch: `_pushPriceSeriesPoint(state, ts)` (JS L5941–5951).
-pub fn push_price_series_point(state: &mut TokenState, ts: i64) {
-    let bucket_f = ((ts as f64) / 1000.0 / SERIES_BUCKET_SEC).floor();
+pub fn push_price_series_point(state: &mut TokenState, ts: TimeMs) {
+    let bucket_f = (ts / 1000.0 / SERIES_BUCKET_SEC).floor();
     let bucket = bucket_f as i64;
     let price = state.current_price_bnb;
     if let Some(last) = state._price_series.last_mut() {
@@ -72,7 +72,7 @@ pub fn push_price_series_point(state: &mut TokenState, ts: i64) {
 /// (JS L3014–3023). Returns `_postPeakReset` for the T4g post-peak accumulators.
 pub fn update_rel_highest_peak(
     state: &mut TokenState,
-    ts: i64,
+    ts: TimeMs,
     price_bnb: f64,
 ) -> bool {
     if price_bnb > state._rel_highest_price_bnb {
@@ -93,7 +93,7 @@ pub fn update_rel_highest_peak(
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn post_peak_accum_hook(
     _state: &mut TokenState,
-    _ts: i64,
+    _ts: TimeMs,
     _price_bnb: f64,
     _is_buy: bool,
     _bnb_amount: f64,
@@ -101,7 +101,7 @@ pub(crate) fn post_peak_accum_hook(
 ) {
 }
 
-fn per_token_launch(state: &TokenState, ignore_launch_price_bnb: bool) -> Option<f64> {
+pub(crate) fn per_token_launch(state: &TokenState, ignore_launch_price_bnb: bool) -> Option<f64> {
     if ignore_launch_price_bnb {
         return resolve_launch_price_bnb(state.platform.as_deref(), state.quote_token.as_deref());
     }
@@ -115,14 +115,14 @@ fn per_token_launch(state: &TokenState, ignore_launch_price_bnb: bool) -> Option
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn build_t4c_factors(
     state: &mut TokenState,
-    now_ms: i64,
+    now_ms: TimeMs,
     fp: &FactorParams,
     ignore_launch_price_bnb: bool,
     trend_detector: &TrendDetector,
     holder_trend_detector: &HolderTrendDetector,
     needed: Option<&IndexSet<String>>,
 ) -> IndexMap<String, FactorValue> {
-    let now = now_ms as f64;
+    let now = now_ms;
     let total_supply = state.total_supply;
     let current_price_bnb = js_or_zero(state.current_price_bnb);
     let highest_price_bnb = state.highest_price_bnb;

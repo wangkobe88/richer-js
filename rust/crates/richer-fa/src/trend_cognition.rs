@@ -145,7 +145,7 @@ impl FlexFallFactors {
 /// `_flexFallLegFactors(state, now)` (JS L7537–7606).
 pub fn flex_fall_leg_factors(
     state: &TokenState,
-    now_ms: i64,
+    now_ms: crate::types::TimeMs,
     fp: &FactorParams,
 ) -> FlexFallFactors {
     let mut out = FlexFallFactors::default();
@@ -153,7 +153,7 @@ pub fn flex_fall_leg_factors(
     if arr.len() < 2 {
         return out;
     }
-    let now = now_ms as f64;
+    let now = now_ms;
     // Same-block merge: `p.blk != null && last.blk === p.blk` replaces the last
     // point; consecutive null-blk points are NOT merged (each kept).
     let mut blk_idx: Vec<usize> = Vec::new();
@@ -380,6 +380,7 @@ pub fn factor_value_to_json(v: &FactorValue) -> Value {
         FactorValue::Str(s) => Value::String((*s).to_string()),
         FactorValue::StrOwned(s) => Value::String(s.clone()),
         FactorValue::Null => Value::Null,
+        FactorValue::Undefined => jsnum::encode_value(&richer_core::jsnum::JsValue::Undefined),
     }
 }
 
@@ -610,14 +611,14 @@ fn strict_number_value(v: &Value) -> Option<f64> {
 /// `_trendCognitionFactors(state, now, neededKeys = null)` (JS L7608–8025).
 pub fn trend_cognition_factors(
     state: &TokenState,
-    now_ms: i64,
+    now_ms: crate::types::TimeMs,
     needed_keys: Option<&IndexSet<String>>,
 ) -> TrendCognitionFactors {
     let need = |k: &str| match needed_keys {
         None => true,
         Some(set) => set.contains(k),
     };
-    let now = now_ms as f64;
+    let now = now_ms;
     let arr = &state._rel_price_trend;
     let sw: FaSwings = trend_swings_of(arr);
     let mut out = TrendCognitionFactors::initial();
@@ -867,8 +868,8 @@ pub fn trend_cognition_factors(
             let ampl_ok = matches!(ampl_opt, Some(a) if a > 0.0);
             let mut seg: Vec<(f64, f64)> = Vec::new();
             for b in &state._traded_block_prices {
-                if (b.ts as f64) >= ls_ts {
-                    seg.push((b.ts as f64, b.price));
+                if b.ts >= ls_ts {
+                    seg.push((b.ts, b.price));
                 }
             }
             if !seg.is_empty() && ampl_ok {

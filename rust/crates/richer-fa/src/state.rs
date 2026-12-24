@@ -3,15 +3,19 @@
 //! T4a actively reads/writes the typed fields; the remaining fields listed in
 //! spec §3.3 are reserved here with their JS initial values for later slices.
 
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use indexmap::{IndexMap, IndexSet};
 use richer_core::jsnum::JsValue;
 use serde_json::Value;
 
 use crate::config::FactorParams;
 use crate::types::{
-    Bar5mCurrent, BlockFlow, FirstBigBuyer, FlapFitTick, HolderEvent, HolderHistoryBlockRec,
-    HolderHistorySnap, HolderSeriesPoint, PositionSeed, PriceSeriesPoint, QuietExitSnap,
-    SecCurrent, TradedBlockPrice, WalletEvent, WashDir,
+    Bar5mCurrent, BlockFlow, DumpBest, FirstBigBuyer, FlapFitTick, FollowAnchor, HolderEvent,
+    HolderHistoryBlockRec, HolderHistorySnap, HolderSeriesPoint, InflowEntity, MachineFlowEv,
+    PositionSeed, PriceSeriesPoint, QuietExitSnap, SecCurrent, SellEvent, SlowDevBuyEv,
+    SmartPosPeak, TimeMs, TradedBlockPrice, WalletDumpRec, WalletEvent, WashDir,
 };
 use crate::util::{value_to_number, value_to_opt_f64};
 
@@ -28,14 +32,14 @@ macro_rules! define_token_state {
         #[derive(Debug, Clone)]
         pub struct TokenState {
             pub token_address: String,
-            pub created_at_ms: i64,
+            pub created_at_ms: TimeMs,
             // Non-serialized bookkeeping for T4a / future slices
             pub(crate) traded_chain_attached: bool,
             $( pub $field: $ty, )*
         }
 
         impl TokenState {
-            pub fn new(token_address: String, created_at_ms: i64) -> Self {
+            pub fn new(token_address: String, created_at_ms: TimeMs) -> Self {
                 Self {
                     token_address,
                     created_at_ms,
@@ -64,7 +68,7 @@ define_token_state! {
     pool_inflow_bnb: f64 = 0.0,
     graduation_threshold_bnb: Option<f64> = None,
 
-    first_tick_at: Option<i64> = None,
+    first_tick_at: Option<TimeMs> = None,
     first_block_number: Option<i64> = None,
     _first_block_buy_tokens: f64 = 0.0,
     _first_block_buy_bnb_amount: f64 = 0.0,
@@ -74,26 +78,26 @@ define_token_state! {
     _post_peak_buy_cnt: f64 = 0.0,
     _post_peak_small_buy_bnb08: f64 = 0.0,
     _post_peak_small_buy_cnt10: f64 = 0.0,
-    last_tick_at: Option<i64> = None,
+    last_tick_at: Option<TimeMs> = None,
     _max_tick_gap_sec: Option<f64> = None,
     _max_tick_gap_after20_trades_sec: Option<f64> = None,
-    _last_long_tick_gap_end_at: Option<i64> = None,
+    _last_long_tick_gap_end_at: Option<TimeMs> = None,
     _last_tick_gap_sec: Option<f64> = None,
     _last_tick_gap_blocks: Option<i64> = None,
     _entry_bundle_buy_clusters: i64 = 0,
-    _bundle_counting_since: Option<i64> = None,
+    _bundle_counting_since: Option<TimeMs> = None,
     _bundle_blocks: Option<Value> = None,
     _bundle_max_buy_block: Option<i64> = None,
     _entry_bundle_pair_min_gap_sec: Option<f64> = None,
     _bundle_cluster_ts: Option<Value> = None,
-    last_substantial_tick_at: Option<i64> = None,
+    last_substantial_tick_at: Option<TimeMs> = None,
     tick_count: i64 = 0,
 
     first_price_bnb: f64 = 0.0,
     current_price_bnb: f64 = 0.0,
     highest_price_bnb: f64 = 0.0,
-    highest_price_at: Option<i64> = None,
-    last_price_at: Option<i64> = None,
+    highest_price_at: Option<TimeMs> = None,
+    last_price_at: Option<TimeMs> = None,
     last_implied_bnb_usd: f64 = 0.0,
     last_funds_bnb: f64 = 0.0,
     last_offers: f64 = 0.0,
@@ -103,12 +107,12 @@ define_token_state! {
     _rel_price_trend_last_pruned: Option<Value> = None,
     _dip_high_deque: Vec<Value> = Vec::new(),
     _dip_state: Option<Value> = None,
-    _dip_last_trigger_ts: Option<i64> = None,
+    _dip_last_trigger_ts: Option<TimeMs> = None,
     _shakeout_state: Option<Value> = None,
-    _mm_shape_broken_since_ms: Option<i64> = None,
-    _mm_shape_last_eval_ms: Option<i64> = None,
-    _mm_shape_strict_broken_since_ms: Option<i64> = None,
-    _mm_shape_strict_last_eval_ms: Option<i64> = None,
+    _mm_shape_broken_since_ms: Option<TimeMs> = None,
+    _mm_shape_last_eval_ms: Option<TimeMs> = None,
+    _mm_shape_strict_broken_since_ms: Option<TimeMs> = None,
+    _mm_shape_strict_last_eval_ms: Option<TimeMs> = None,
     _organic_shape_last_ms: Option<f64> = None,
     _organic_shape_last_eval_ms: Option<f64> = None,
     _traded_block_prices: Vec<TradedBlockPrice> = Vec::new(),
@@ -146,7 +150,7 @@ define_token_state! {
     big_buyers_count: i64 = 0,
     big_buyers_held_dust: i64 = 0,
     _total_trades: i64 = 0,
-    _slow_dev_buy_ring: Vec<Value> = Vec::new(),
+    _slow_dev_buy_ring: Vec<SlowDevBuyEv> = Vec::new(),
     _block_gap_ring: Vec<f64> = Vec::new(),
     _block_gap_last: Option<i64> = None,
     _buy_block_count: i64 = 0,
@@ -169,11 +173,11 @@ define_token_state! {
 
     _epr_has_peak: bool = false,
     _epr_peak_price: f64 = 0.0,
-    _epr_peak_at: i64 = 0,
+    _epr_peak_at: TimeMs = 0.0,
     _epr_peak_seq: i64 = -1,
     _epr_peak_key: Option<Value> = None,
     _epr_post_peak_low: f64 = 0.0,
-    _epr_post_peak_low_at: i64 = 0,
+    _epr_post_peak_low_at: TimeMs = 0.0,
     _epr_row_seq: i64 = 0,
     _epr_cum_buy: f64 = 0.0,
     _epr_cum_sell: f64 = 0.0,
@@ -192,10 +196,10 @@ define_token_state! {
     _activity_events: Vec<Value> = Vec::new(),
     _blk_flow: IndexMap<i64, BlockFlow> = IndexMap::new(),
     _blk_flow_max: i64 = -1,
-    _act_block_ts: Option<IndexMap<i64, i64>> = None,
-    _wallet_first_seen_ts: IndexMap<String, i64> = IndexMap::new(),
+    _act_block_ts: Option<IndexMap<i64, TimeMs>> = None,
+    _wallet_first_seen_ts: IndexMap<String, TimeMs> = IndexMap::new(),
     _bundle_events: Vec<Value> = Vec::new(),
-    _wallet_first_buy_ts: IndexMap<String, i64> = IndexMap::new(),
+    _wallet_first_buy_ts: IndexMap<String, TimeMs> = IndexMap::new(),
     // `_blockBuyAgg`: ordered list of raw encoded (key, value) entries so the
     // fixture patch/snapshot round-trips number keys and nested Set encoding.
     _block_buy_agg: Vec<(Value, Value)> = Vec::new(),
@@ -205,10 +209,10 @@ define_token_state! {
     _max_block_buy_bnb_blk: Option<i64> = None,
     _second_block_buy_bnb: f64 = 0.0,
     _second_block_buy_blk: Option<i64> = None,
-    _max_buy_block_wallets: Option<Value> = None,
+    _max_buy_block_wallets: Option<Rc<RefCell<IndexSet<String>>>> = None,
     _block_buy_wallets_all: IndexMap<i64, IndexSet<String>> = IndexMap::new(),
     _block_buy_bnb_all: IndexMap<i64, f64> = IndexMap::new(),
-    _block_first_ts_all: IndexMap<i64, i64> = IndexMap::new(),
+    _block_first_ts_all: IndexMap<i64, TimeMs> = IndexMap::new(),
     _block_tick_count_all: IndexMap<i64, i64> = IndexMap::new(),
     _multi_wallet_block_buyers: IndexSet<String> = IndexSet::new(),
     _block_buy_wallet_bnb_all: IndexMap<i64, IndexMap<String, f64>> = IndexMap::new(),
@@ -235,7 +239,7 @@ define_token_state! {
     _launch_wallet_buys: IndexMap<String, f64> = IndexMap::new(),
     _launch_first_buys: IndexMap<String, Value> = IndexMap::new(),
     _launch_buy_bnb: f64 = 0.0,
-    _launch_blk_first_ts: IndexMap<i64, i64> = IndexMap::new(),
+    _launch_blk_first_ts: IndexMap<i64, TimeMs> = IndexMap::new(),
     _launch_wallet_sells: IndexMap<String, f64> = IndexMap::new(),
     _launch_block_sell_wallets: IndexMap<i64, IndexSet<String>> = IndexMap::new(),
     _launch_block_buys: IndexMap<i64, IndexMap<String, f64>> = IndexMap::new(),
@@ -250,7 +254,7 @@ define_token_state! {
     _entry_weak_zhuang_shape: Option<i64> = None,
     _entry_premise: Option<Value> = None,
     _last_exit_kind: Option<String> = None,
-    _last_exit_at: Option<i64> = None,
+    _last_exit_at: Option<TimeMs> = None,
     _rebought: Option<i64> = None,
     _last_exit_weak_zhuang: Option<i64> = None,
 
@@ -258,12 +262,12 @@ define_token_state! {
     // Lazy JS fields carry three states: None = undefined (initial),
     // Some(None) = null (patchTokenState null), Some(Some(v)) = concrete value.
     _recent_cum_bnb: Option<Option<f64>> = None,
-    _recent_cum_start_ts: Option<Option<i64>> = None,
+    _recent_cum_start_ts: Option<Option<TimeMs>> = None,
     _rt_arrival_seq: Option<Option<i64>> = None,
     _bc_ring: Option<Value> = None,
     _bc_arm: Option<Value> = None,
 
-    _first_buy_at: Option<i64> = None,
+    _first_buy_at: Option<TimeMs> = None,
     _first_block_buy_bnb: f64 = 0.0,
     _buyer_addresses: IndexSet<String> = IndexSet::new(),
     _seller_addresses: IndexSet<String> = IndexSet::new(),
@@ -271,9 +275,9 @@ define_token_state! {
     _gmgn_buyer_profiled: i64 = 0,
     _buyer_volume: IndexMap<String, f64> = IndexMap::new(),
     _seller_volume: IndexMap<String, f64> = IndexMap::new(),
-    _wallet_dump: IndexMap<String, Value> = IndexMap::new(),
+    _wallet_dump: IndexMap<String, WalletDumpRec> = IndexMap::new(),
     _dump_arrival_seq: i64 = 0,
-    _dump_best: Option<Value> = None,
+    _dump_best: Option<DumpBest> = None,
     _sec_current: Option<SecCurrent> = None,
     _sec_closes: Vec<f64> = Vec::new(),
     _bar5m_current: Option<Bar5mCurrent> = None,
@@ -281,7 +285,7 @@ define_token_state! {
     _rel_price_bnb: f64 = 0.0,
     _rel_first_price_bnb: f64 = 0.0,
     _first_buy_price_bnb: f64 = 0.0,
-    _first_trade_at_ms: i64 = 0,
+    _first_trade_at_ms: TimeMs = 0.0,
     _min_rel_price_bnb: f64 = 0.0,
     _famous_near_launch_buys: i64 = 0,
     _famous_near_launch_buy_bnb: f64 = 0.0,
@@ -289,30 +293,32 @@ define_token_state! {
     _famous_launch_zone_sell_bnb: f64 = 0.0,
     _max_equal_bundle_wallets: i64 = 0,
     _pending_bundle_block: Option<i64> = None,
-    _famous_big_buy_last_at: Option<i64> = None,
-    _famous_any_buy_last_at: Option<i64> = None,
-    _famous_sell_events: Vec<Value> = Vec::new(),
-    _famous_sell_pend_at: Option<i64> = None,
+    _famous_big_buy_last_at: Option<TimeMs> = None,
+    _famous_any_buy_last_at: Option<TimeMs> = None,
+    _famous_sell_events: Vec<SellEvent> = Vec::new(),
+    _famous_sell_pend_at: Option<TimeMs> = None,
     _famous_follow_max_wallets: i64 = 0,
-    _famous_follow_anchors: Vec<Value> = Vec::new(),
+    _famous_follow_anchors: Vec<FollowAnchor> = Vec::new(),
     _famous_lifetime_buy_bnb: f64 = 0.0,
     _famous_lifetime_buy_wallets: IndexSet<String> = IndexSet::new(),
     _famous_buy_wallets_ex_notorious: IndexSet<String> = IndexSet::new(),
-    _famous_grp_buy_wallets: Option<Value> = None,
-    _famous_grp_buy_bnb: Option<Value> = None,
-    _famous_grp_last_buy_at: Option<Value> = None,
-    _famous_grp_pos_net: Option<Value> = None,
+    _famous_grp_buy_wallets: Option<IndexMap<String, IndexSet<String>>> = None,
+    _famous_grp_buy_bnb: Option<IndexMap<String, f64>> = None,
+    _famous_grp_last_buy_at: Option<IndexMap<String, TimeMs>> = None,
+    _famous_grp_pos_net: Option<IndexMap<String, f64>> = None,
     _smart_lifetime_buy_wallets: IndexSet<String> = IndexSet::new(),
-    _smart_pos_peak: IndexMap<String, Value> = IndexMap::new(),
+    _smart_pos_peak: IndexMap<String, SmartPosPeak> = IndexMap::new(),
     _smart_pos_arrival_seq: i64 = 0,
-    _smart_big_buy_last_at: Option<i64> = None,
-    _smart_sell_events: Vec<Value> = Vec::new(),
-    _smart_any_buy_last_at: Option<i64> = None,
-    _machine_flow_ring: Vec<Value> = Vec::new(),
-    _inflow_entities: IndexMap<String, Value> = IndexMap::new(),
-    _inflow_event_at: Option<i64> = None,
+    _smart_big_buy_last_at: Option<TimeMs> = None,
+    _smart_sell_events: Vec<SellEvent> = Vec::new(),
+    _smart_any_buy_last_at: Option<TimeMs> = None,
+    _machine_flow_ring: Vec<MachineFlowEv> = Vec::new(),
+    _inflow_entities: IndexMap<crate::types::JsKey, usize> = IndexMap::new(),
+    // Internal arena backing shared inflow entities (JS shared object refs).
+    _inflow_entity_pool: Vec<InflowEntity> = Vec::new(),
+    _inflow_event_at: Option<TimeMs> = None,
     _rel_highest_price_bnb: f64 = 0.0,
-    _rel_highest_at: i64 = 0,
+    _rel_highest_at: TimeMs = 0.0,
     _cur_block: Option<i64> = None,
     _cur_block_close: Option<f64> = None,
     _cur_block_high: Option<f64> = None,
@@ -322,11 +328,11 @@ define_token_state! {
     _block_rise_ring: Vec<Value> = Vec::new(),
     _block_close_ring: Vec<f64> = Vec::new(),
     _quiet_span_ms: f64 = 0.0,
-    _quiet_surge_start_ts: Option<i64> = None,
+    _quiet_surge_start_ts: Option<TimeMs> = None,
     _quiet_surge_buy_bnb: f64 = 0.0,
     _quiet_surge_sell_bnb: f64 = 0.0,
     _burst_stall_ms: f64 = 0.0,
-    _burst_wave_start_ts: Option<i64> = None,
+    _burst_wave_start_ts: Option<TimeMs> = None,
     _burst_wave_buy_bnb: f64 = 0.0,
     _burst_wave_sell_bnb: f64 = 0.0,
     _burst_wave_buy_n: i64 = 0,
@@ -347,7 +353,7 @@ define_token_state! {
     _running_min_after_first9s_bnb: f64 = f64::INFINITY,
     _before_first9s_peak_min_bnb: f64 = f64::INFINITY,
     _after_first9s_reliable_count: i64 = 0,
-    _last_big_tick_at: Option<i64> = None,
+    _last_big_tick_at: Option<TimeMs> = None,
     data_collection_round: i64 = 1,
     // Lazy JS fields: None=undefined, Some(None)=null, Some(Some(v))=number.
     _all_hold_tokens: Option<Option<f64>> = None,
@@ -360,13 +366,13 @@ impl TokenState {
     }
 
     /// `_pruneRecentTicks(state, now)`: amortized 5min window prune.
-    pub fn prune_recent_ticks_at(&mut self, now_ms: i64) {
+    pub fn prune_recent_ticks_at(&mut self, now_ms: TimeMs) {
         const RATE_WINDOW_MS: f64 = 300_000.0;
         let ticks = &mut self._recent_ticks;
         if ticks.is_empty() {
             return;
         }
-        let now = now_ms as f64;
+        let now = now_ms;
         let ts0 = value_num_prop(&ticks[0], "ts");
         if ticks.len() > 64 && now - ts0 > RATE_WINDOW_MS {
             let mut drop_n = 0usize;
@@ -381,7 +387,7 @@ impl TokenState {
     }
 
     /// `_pruneActivityEvents(state, now)`.
-    pub fn prune_activity_events_at(&mut self, now_ms: i64, fp: &FactorParams) {
+    pub fn prune_activity_events_at(&mut self, now_ms: TimeMs, fp: &FactorParams) {
         let evts = &mut self._activity_events;
         let floor = crate::util::js_math_max_values(&[
             fp.net_buy_win_trades,
@@ -391,7 +397,7 @@ impl TokenState {
         if (evts.len() as f64) <= floor + 32.0 {
             return;
         }
-        let cutoff = now_ms as f64
+        let cutoff = now_ms
             - crate::util::js_math_max_values(&[2.0 * fp.activity_win_ms, fp.activity_win_long_ms]);
         let mut i = 0usize;
         let max_cut = evts.len() as f64 - floor;
@@ -404,8 +410,8 @@ impl TokenState {
     }
 
     /// `_pruneBundleEvents(state, now)`.
-    pub fn prune_bundle_events_at(&mut self, now_ms: i64, fp: &FactorParams) {
-        let cutoff = now_ms as f64 - 2.0 * fp.bundle_win_ms;
+    pub fn prune_bundle_events_at(&mut self, now_ms: TimeMs, fp: &FactorParams) {
+        let cutoff = now_ms - 2.0 * fp.bundle_win_ms;
         if self._bundle_events.len() > 64 {
             let evts = &mut self._bundle_events;
             let mut i = 0usize;

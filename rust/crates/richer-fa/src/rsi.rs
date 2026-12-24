@@ -57,11 +57,11 @@ pub fn rsi(closes: &[f64], period: f64) -> Option<f64> {
 /// backward second is ignored (all three branches skipped).
 pub fn update_rsi_buckets(
     state: &mut TokenState,
-    ts: i64,
+    ts: crate::types::TimeMs,
     price_bnb: f64,
     fp: &FactorParams,
 ) {
-    let sec = ((ts as f64) / 1000.0).floor();
+    let sec = (ts / 1000.0).floor();
     let mut new_sec_cur: Option<SecCurrent> = None;
     let mut push_sec_close: Option<f64> = None;
     let mut same_sec = false;

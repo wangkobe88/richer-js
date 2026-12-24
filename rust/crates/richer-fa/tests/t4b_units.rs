@@ -129,7 +129,7 @@ fn num(f: &richer_fa::FactorMap, key: &str) -> f64 {
     }
 }
 
-fn base_tick(token: &str, trade: &str, ts: i64, price: f64, bnb: f64) -> FaTick {
+fn base_tick(token: &str, trade: &str, ts: f64, price: f64, bnb: f64) -> FaTick {
     FaTick {
         token_address: token.to_string(),
         trade_type: Some(JsValue::Str(trade.to_string())),
@@ -152,7 +152,7 @@ fn base_tick(token: &str, trade: &str, ts: i64, price: f64, bnb: f64) -> FaTick 
     }
 }
 
-fn register(fa: &mut FactorAggregator, token: &str, t0: i64, platform: Option<&str>) {
+fn register(fa: &mut FactorAggregator, token: &str, t0: f64, platform: Option<&str>) {
     fa.register_token(
         token,
         &TokenInfo {
@@ -165,11 +165,11 @@ fn register(fa: &mut FactorAggregator, token: &str, t0: i64, platform: Option<&s
     );
 }
 
-fn pts(seq: &[(i64, f64)]) -> Vec<Value> {
+fn pts(seq: &[(f64, f64)]) -> Vec<Value> {
     seq.iter()
         .map(|(ts, price)| {
             let mut m = serde_json::Map::new();
-            m.insert("ts".into(), jsnum::encode_number(*ts as f64));
+            m.insert("ts".into(), jsnum::encode_number(*ts));
             m.insert("price".into(), jsnum::encode_number(*price));
             Value::Object(m)
         })
@@ -187,21 +187,21 @@ fn key_lists_sha_projection_and_empty_defaults() {
     );
 
     let mut fa = make_fa(FaConfig::default());
-    let keys = fa.get_factor_keys(1_700_000_000_000);
+    let keys = fa.get_factor_keys(1_700_000_000_000.0);
     assert_eq!(
         keys.len(),
-        T4A_KEYS.len() + T4B_KEYS.len() + 57 + GRADUAL_KEYS.len()
+        T4A_KEYS.len() + T4B_KEYS.len() + 57 + GRADUAL_KEYS.len() + 75
     );
-    assert_eq!(keys.len(), 200);
+    assert_eq!(keys.len(), 275);
     for k in T4A_KEYS.iter().chain(T4B_KEYS.iter()).chain(GRADUAL_KEYS.iter()) {
         assert!(keys.contains(*k), "missing probe key {}", k);
     }
 
-    register(&mut fa, "0xempty", 1_700_000_000_000, Some("fourmeme"));
+    register(&mut fa, "0xempty", 1_700_000_000_000.0, Some("fourmeme"));
     let f = fa
-        .build_factor_map("0xempty", 1_700_000_060_000)
+        .build_factor_map("0xempty", 1_700_000_060_000.0)
         .expect("factors");
-    assert_eq!(f.len(), 38 + 82 + 57);
+    assert_eq!(f.len(), 38 + 82 + 57 + 75);
     for k in T4A_KEYS.iter().chain(T4B_KEYS.iter()) {
         assert!(f.get(k).is_some(), "missing T4b key {}", k);
     }
@@ -244,96 +244,96 @@ fn key_lists_sha_projection_and_empty_defaults() {
 fn momentum_pure_functions_match_js_examples() {
     // chgOfWindow: T185 timeline (0:100/4:110/9:121/12:109/16:120/21:132).
     let arr = pts(&[
-        (0, 100.0),
-        (4000, 110.0),
-        (9000, 121.0),
-        (12000, 109.0),
-        (16000, 120.0),
-        (21000, 132.0),
+        (0.0, 100.0),
+        (4000.0, 110.0),
+        (9000.0, 121.0),
+        (12000.0, 109.0),
+        (16000.0, 120.0),
+        (21000.0, 132.0),
     ]);
     assert_eq!(chg_of_window(&arr, 5.0), Some(10.0));
     assert_eq!(chg_of_window(&arr, 10.0), Some(9.09));
     assert_eq!(chg_of_window(&arr, 30.0), Some(32.0));
     assert_eq!(chg_of_window(&arr, 60.0), Some(32.0));
     assert_eq!(chg_of_window(&[], 5.0), None);
-    assert_eq!(chg_of_window(&pts(&[(0, 0.0)]), 5.0), None);
+    assert_eq!(chg_of_window(&pts(&[(0.0, 0.0)]), 5.0), None);
     // Spec example: last 1.1@8s, cutoff 5s, prev 0.9@5s -> 22.22
     let arr2 = pts(&[
-        (1000, 1.0),
-        (2000, 0.9),
-        (3000, 0.8),
-        (4000, 0.85),
-        (5000, 0.9),
-        (6000, 0.95),
-        (7000, 1.0),
-        (8000, 1.1),
+        (1000.0, 1.0),
+        (2000.0, 0.9),
+        (3000.0, 0.8),
+        (4000.0, 0.85),
+        (5000.0, 0.9),
+        (6000.0, 0.95),
+        (7000.0, 1.0),
+        (8000.0, 1.1),
     ]);
     assert_eq!(chg_of_window(&arr2, 3.0), Some(22.22));
     // Boundary: cutoff exact included; 1ms earlier excluded.
-    assert_eq!(chg_of_window(&pts(&[(1000, 1.0), (6000, 2.0)]), 5.0), Some(100.0));
-    assert_eq!(chg_of_window(&pts(&[(999, 1.0), (6000, 2.0)]), 5.0), Some(100.0));
+    assert_eq!(chg_of_window(&pts(&[(1000.0, 1.0), (6000.0, 2.0)]), 5.0), Some(100.0));
+    assert_eq!(chg_of_window(&pts(&[(999.0, 1.0), (6000.0, 2.0)]), 5.0), Some(100.0));
 
     // reboundFromLow5s: 100 -> 50@+1s -> 75@+5s -> 70@+6s: cutoff 1s exact included -> 40
     assert_eq!(
         rebound_from_window_low(
-            &pts(&[(0, 100.0), (1000, 50.0), (5000, 75.0), (6000, 70.0)]),
+            &pts(&[(0.0, 100.0), (1000.0, 50.0), (5000.0, 75.0), (6000.0, 70.0)]),
             5.0
         ),
         Some(40.0)
     );
     assert_eq!(
         rebound_from_window_low(
-            &pts(&[(0, 100.0), (1000, 50.0), (5000, 75.0), (6001, 70.0)]),
+            &pts(&[(0.0, 100.0), (1000.0, 50.0), (5000.0, 75.0), (6001.0, 70.0)]),
             5.0
         ),
         Some(0.0)
     );
-    assert_eq!(rebound_from_window_low(&pts(&[(0, 60.0), (1000, 75.0)]), 5.0), Some(25.0));
+    assert_eq!(rebound_from_window_low(&pts(&[(0.0, 60.0), (1000.0, 75.0)]), 5.0), Some(25.0));
     assert_eq!(rebound_from_window_low(&[], 5.0), None);
 
     // priceMa60Slope: prev window 1.0/1.1/1.2, now 1.5/1.6/1.7 -> 45.45
     let ma = pts(&[
-        (0, 1.0),
-        (10_000, 1.1),
-        (20_000, 1.2),
-        (60_000, 1.5),
-        (70_000, 1.6),
-        (80_000, 1.7),
+        (0.0, 1.0),
+        (10_000.0, 1.1),
+        (20_000.0, 1.2),
+        (60_000.0, 1.5),
+        (70_000.0, 1.6),
+        (80_000.0, 1.7),
     ]);
     assert_eq!(price_ma_slope_of(&ma), Some(45.45));
     // p.ts == t-60000 belongs to prev window: [1.0@0,1.0@40k?] craft: t=80k prev (t-120k,t-60k]=( -40k,20k]
-    let ma2 = pts(&[(0, 1.0), (20_000, 1.0), (60_000, 0.5), (80_000, 1.0)]);
+    let ma2 = pts(&[(0.0, 1.0), (20_000.0, 1.0), (60_000.0, 0.5), (80_000.0, 1.0)]);
     // prev: ts 0 and 20000 -> mean 1; now: ts 60000? no > t-60000 (20000) -> 60000 and 80000 -> mean 0.75
     assert_eq!(price_ma_slope_of(&ma2), Some(-25.0));
-    assert_eq!(price_ma_slope_of(&pts(&[(60_000, 1.0), (100_000, 2.0)])), None);
+    assert_eq!(price_ma_slope_of(&pts(&[(60_000.0, 1.0), (100_000.0, 2.0)])), None);
 
     // max5sRiseOfLast: 0.8 -> 1.1 within 5s = 37.5%; endpoint 5000 included; 5001 excluded.
-    let a = pts(&[(0, 0.8), (5000, 1.1)]);
+    let a = pts(&[(0.0, 0.8), (5000.0, 1.1)]);
     assert!((max5s_rise_of_last(&a, 0.0) - 0.375).abs() < 1e-12);
-    let b = pts(&[(0, 0.8), (5001, 1.1)]);
+    let b = pts(&[(0.0, 0.8), (5001.0, 1.1)]);
     assert_eq!(max5s_rise_of_last(&b, 0.0), 0.0);
     // Monotonic latch: higher historical value preserved.
-    assert_eq!(max5s_rise_of_last(&pts(&[(0, 2.0), (1, 1.0)]), 0.5), 0.5);
+    assert_eq!(max5s_rise_of_last(&pts(&[(0.0, 2.0), (1.0, 1.0)]), 0.5), 0.5);
     assert_eq!(max5s_rise_of_last(&pts(&[]), 0.25), 0.25);
 
     // max10sDropOf (spec §1.4 errata): 100@1s -> 70@11s => 30; 64@11s => 36; 64@11.001s => 0.
-    let d1 = pts(&[(1000, 100.0), (11000, 70.0)]);
+    let d1 = pts(&[(1000.0, 100.0), (11000.0, 70.0)]);
     assert!((max10s_drop_of(&d1, 0.0) - 30.0).abs() < 1e-12);
-    let d2 = pts(&[(1000, 100.0), (11000, 64.0)]);
+    let d2 = pts(&[(1000.0, 100.0), (11000.0, 64.0)]);
     assert!((max10s_drop_of(&d2, 0.0) - 36.0).abs() < 1e-12);
-    let d3 = pts(&[(1000, 100.0), (11001, 64.0)]);
+    let d3 = pts(&[(1000.0, 100.0), (11001.0, 64.0)]);
     assert_eq!(max10s_drop_of(&d3, 0.0), 0.0);
     // Slow fall across >10s: 100@0 -> 90@13s -> 81@25s => 0
-    let d4 = pts(&[(0, 100.0), (13000, 90.0), (25000, 81.0)]);
+    let d4 = pts(&[(0.0, 100.0), (13000.0, 90.0), (25000.0, 81.0)]);
     assert_eq!(max10s_drop_of(&d4, 0.0), 0.0);
     // 100->98@4s->85@7s->62.8@10s => 37.2
-    let d5 = pts(&[(0, 100.0), (4000, 98.0), (7000, 85.0), (10000, 62.8)]);
+    let d5 = pts(&[(0.0, 100.0), (4000.0, 98.0), (7000.0, 85.0), (10000.0, 62.8)]);
     assert!((max10s_drop_of(&d5, 0.0) - 37.2).abs() < 1e-9);
 }
 
 #[test]
 fn rel_price_trend_prune_and_momentum_integration() {
-    let mut st = TokenState::new("0xpr".into(), 0);
+    let mut st = TokenState::new("0xpr".into(), 0.0);
     let mut arr = Vec::new();
     for i in 0..70i64 {
         let mut m = serde_json::Map::new();
@@ -345,11 +345,11 @@ fn rel_price_trend_prune_and_momentum_integration() {
     }
     st._rel_price_trend = arr;
     // now=70000 => cutoff=70000-600000 negative => no prune
-    prune_rel_price_trend_at(&mut st, 70_000);
+    prune_rel_price_trend_at(&mut st, 70_000.0);
     assert_eq!(st._rel_price_trend.len(), 70);
     assert!(st._rel_price_trend_last_pruned.is_none());
     // now=612000 => cutoff=12000 => drop ts < 12000 => ts 1000..11000 = 11 entries
-    prune_rel_price_trend_at(&mut st, 612_000);
+    prune_rel_price_trend_at(&mut st, 612_000.0);
     assert_eq!(st._rel_price_trend.len(), 59);
     let last = st._rel_price_trend_last_pruned.as_ref().expect("lastPruned");
     assert_eq!(last.get("ts").and_then(|v| v.as_i64()), Some(11_000));
@@ -361,12 +361,12 @@ fn rel_price_trend_prune_and_momentum_integration() {
 #[test]
 fn scan_recent_ticks_crash_and_rise_position_seed() {
     let mut fa = make_fa(FaConfig::default());
-    let t0 = 1_700_000_000_000i64;
+    let t0 = 1_700_000_000_000.0f64;
     register(&mut fa, "0xscan", t0, None);
     // 8 reliable ticks at 1..8s with prices 1,0.9,0.8,0.85,0.9,0.95,1.0,1.1e-8
     let prices = [1.0e-8, 0.9e-8, 0.8e-8, 0.85e-8, 0.9e-8, 0.95e-8, 1.0e-8, 1.1e-8];
     for (i, p) in prices.iter().enumerate() {
-        let mut t = base_tick("0xscan", "buy", t0 + (i as i64 + 1) * 1000, *p, 0.05);
+        let mut t = base_tick("0xscan", "buy", t0 + (i as f64 + 1.0) * 1000.0, *p, 0.05);
         t.block_number = Some(100 + i as i64);
         t.log_index = Some(i as i64);
         t.sender_address = Some("0xw".into());
@@ -374,7 +374,7 @@ fn scan_recent_ticks_crash_and_rise_position_seed() {
         fa.process_tick(&t, ProcessOptions { emit_factors: false, defer_wallet: false });
     }
     // No position -> rise null.
-    let f = fa.build_factor_map("0xscan", t0 + 8000).expect("f");
+    let f = fa.build_factor_map("0xscan", t0 + 8000.0).expect("f");
     assert_eq!(opt_f64(&f, "risePct5m"), None);
     assert_eq!(opt_f64(&f, "riseVel5m"), None);
 
@@ -394,7 +394,7 @@ fn scan_recent_ticks_crash_and_rise_position_seed() {
     assert!(patch);
     let st = fa.get_token_state("0xscan").expect("state");
     assert_eq!(recent_ticks_buy_ts(st), t0 as f64);
-    let f = fa.build_factor_map("0xscan", t0 + 8000).expect("f");
+    let f = fa.build_factor_map("0xscan", t0 + 8000.0).expect("f");
     let rise = opt_f64(&f, "risePct5m").expect("rise");
     assert!((rise - 37.5).abs() < 1e-9, "rise={}", rise);
     let vel = opt_f64(&f, "riseVel5m").expect("vel");
@@ -408,44 +408,44 @@ fn scan_recent_ticks_crash_and_rise_position_seed() {
     assert_eq!(snap.get("_lastPositionKey"), Some(&json!("pos1")));
 
     // crashSpeed: 100@t0 -> 25@t0+10s => -7.5 (window 10s, denom clamp 3s)
-    let mut st2 = TokenState::new("0xcr".into(), 0);
+    let mut st2 = TokenState::new("0xcr".into(), 0.0);
     st2._recent_ticks = vec![
         json!({"ts": 1000, "isBuy": true, "bnb": 0.1, "priceBnb": 100.0, "priceReliable": true, "blockNumber": 1}),
         json!({"ts": 11000, "isBuy": true, "bnb": 0.1, "priceBnb": 25.0, "priceReliable": true, "blockNumber": 2}),
     ];
     st2._rel_price_bnb = 25.0;
-    let scan = scan_recent_ticks_with_params(&st2, 11000, 0.0, &richer_fa::FactorParams::default());
-    let cr = crash_rise_factors(&st2, 11000, &richer_fa::FactorParams::default(), Some(&scan), 0.0);
+    let scan = scan_recent_ticks_with_params(&st2, 11000.0, 0.0, &richer_fa::FactorParams::default());
+    let cr = crash_rise_factors(&st2, 11000.0, &richer_fa::FactorParams::default(), Some(&scan), 0.0);
     assert!((cr.crash_speed_pct_per_sec - (-7.5)).abs() < 1e-12);
 
     // denom clamp: 100@t0 -> 25@t0+1s => dd=-75 / max(1,3) = -25
     st2._recent_ticks[1]["ts"] = json!(2000);
-    let scan = scan_recent_ticks_with_params(&st2, 2000, 0.0, &richer_fa::FactorParams::default());
-    let cr = crash_rise_factors(&st2, 2000, &richer_fa::FactorParams::default(), Some(&scan), 0.0);
+    let scan = scan_recent_ticks_with_params(&st2, 2000.0, 0.0, &richer_fa::FactorParams::default());
+    let cr = crash_rise_factors(&st2, 2000.0, &richer_fa::FactorParams::default(), Some(&scan), 0.0);
     assert!((cr.crash_speed_pct_per_sec - (-25.0)).abs() < 1e-12);
 
     // sample < riseMinTicks => null even with position
-    let mut st3 = TokenState::new("0xrise".into(), 0);
+    let mut st3 = TokenState::new("0xrise".into(), 0.0);
     st3._recent_ticks = vec![
         json!({"ts": 1000, "isBuy": true, "bnb": 0.1, "priceBnb": 1.0, "priceReliable": true, "blockNumber": 1}),
     ];
     st3._rel_price_bnb = 2.0;
-    st3._positions.insert("p".into(), PositionSeed::from_buy_time(1000));
+    st3._positions.insert("p".into(), PositionSeed::from_buy_time(1000.0));
     st3._last_position_key = Some("p".into());
     let buy_ts = recent_ticks_buy_ts(&st3);
-    let scan = scan_recent_ticks_with_params(&st3, 1000, buy_ts, &richer_fa::FactorParams::default());
-    let cr = crash_rise_factors(&st3, 1000, &richer_fa::FactorParams::default(), Some(&scan), buy_ts);
+    let scan = scan_recent_ticks_with_params(&st3, 1000.0, buy_ts, &richer_fa::FactorParams::default());
+    let cr = crash_rise_factors(&st3, 1000.0, &richer_fa::FactorParams::default(), Some(&scan), buy_ts);
     assert_eq!(cr.rise_pct_5m, None);
 }
 
 #[test]
 fn activity_windows_tiny_crowd_netbuy_blknet_router_split() {
-    let t0 = 1_700_000_000_000i64;
+    let t0 = 1_700_000_000_000.0f64;
     let mut fa = make_fa(FaConfig::default());
     register(&mut fa, "0xact", t0, None);
-    let now = t0 + 100_000;
+    let now = t0 + 100_000.0;
     // events: exact boundaries now-10000 included, now-10001 excluded; buys/sells/walletts.
-    let mk = |fa: &mut FactorAggregator, ts: i64, buy: bool, bnb: f64, sender: Option<&str>, bn: i64, li: i64| {
+    let mk = |fa: &mut FactorAggregator, ts: f64, buy: bool, bnb: f64, sender: Option<&str>, bn: i64, li: i64| {
         let mut t = base_tick(
             "0xact",
             if buy { "buy" } else { "sell" },
@@ -460,32 +460,32 @@ fn activity_windows_tiny_crowd_netbuy_blknet_router_split() {
         fa.process_tick(&t, ProcessOptions { emit_factors: false, defer_wallet: false });
     };
     // 10s window boundary
-    mk(&mut fa, now - 10_001, true, 9.0, Some("0xold"), 1, 1);
-    mk(&mut fa, now - 10_000, true, 0.5, Some("0xa"), 2, 1);
-    mk(&mut fa, now - 9_000, true, 0.3, Some("0xb"), 3, 1);
-    mk(&mut fa, now - 8_000, false, 0.4, Some("0xa"), 4, 1);
-    mk(&mut fa, now - 7_000, true, 0.1, None, 5, 1); // wallet null
+    mk(&mut fa, now - 10_001.0, true, 9.0, Some("0xold"), 1, 1);
+    mk(&mut fa, now - 10_000.0, true, 0.5, Some("0xa"), 2, 1);
+    mk(&mut fa, now - 9_000.0, true, 0.3, Some("0xb"), 3, 1);
+    mk(&mut fa, now - 8_000.0, false, 0.4, Some("0xa"), 4, 1);
+    mk(&mut fa, now - 7_000.0, true, 0.1, None, 5, 1); // wallet null
     // multi windows: events at -30000, -60000, -90000, -300000, -300001
-    mk(&mut fa, now - 30_000, true, 0.7, Some("0xc"), 6, 1);
-    mk(&mut fa, now - 60_000, true, 0.2, Some("0xc"), 7, 1);
-    mk(&mut fa, now - 90_000, false, 0.15, Some("0xd"), 8, 1);
-    mk(&mut fa, now - 300_000, true, 1.0, Some("0xe"), 9, 1);
-    mk(&mut fa, now - 300_001, true, 9.0, Some("0xf"), 10, 1);
+    mk(&mut fa, now - 30_000.0, true, 0.7, Some("0xc"), 6, 1);
+    mk(&mut fa, now - 60_000.0, true, 0.2, Some("0xc"), 7, 1);
+    mk(&mut fa, now - 90_000.0, false, 0.15, Some("0xd"), 8, 1);
+    mk(&mut fa, now - 300_000.0, true, 1.0, Some("0xe"), 9, 1);
+    mk(&mut fa, now - 300_001.0, true, 9.0, Some("0xf"), 10, 1);
     // tail 4s/6s: at now-4000 buy 0.05, now-5000 buy 0.06, now-6000 buy 0.07
-    mk(&mut fa, now - 4000, true, 0.05, Some("0xg"), 11, 1);
-    mk(&mut fa, now - 5000, true, 0.06, Some("0xg"), 12, 1);
-    mk(&mut fa, now - 6000, true, 0.07, Some("0xg"), 13, 1);
+    mk(&mut fa, now - 4000.0, true, 0.05, Some("0xg"), 11, 1);
+    mk(&mut fa, now - 5000.0, true, 0.06, Some("0xg"), 12, 1);
+    mk(&mut fa, now - 6000.0, true, 0.07, Some("0xg"), 13, 1);
     // split: wallet 0xs buys 3x0.1 in 90s window
-    mk(&mut fa, now - 20_000, true, 0.1, Some("0xs"), 14, 1);
-    mk(&mut fa, now - 19_000, true, 0.1, Some("0xs"), 15, 1);
-    mk(&mut fa, now - 18_000, true, 0.1, Some("0xs"), 16, 1);
+    mk(&mut fa, now - 20_000.0, true, 0.1, Some("0xs"), 14, 1);
+    mk(&mut fa, now - 19_000.0, true, 0.1, Some("0xs"), 15, 1);
+    mk(&mut fa, now - 18_000.0, true, 0.1, Some("0xs"), 16, 1);
     // tiny boundary: 0.0029 included; 0.0028 excluded; 0.049 not tiny; 0.0491 not tiny
-    mk(&mut fa, now - 50_000, true, 0.0029, Some("0xt"), 17, 1);
-    mk(&mut fa, now - 49_000, true, 0.0028, Some("0xt"), 18, 1);
-    mk(&mut fa, now - 48_000, true, 0.049, Some("0xt"), 19, 1);
-    mk(&mut fa, now - 47_000, true, 0.1, Some("0xt"), 20, 1);
+    mk(&mut fa, now - 50_000.0, true, 0.0029, Some("0xt"), 17, 1);
+    mk(&mut fa, now - 49_000.0, true, 0.0028, Some("0xt"), 18, 1);
+    mk(&mut fa, now - 48_000.0, true, 0.049, Some("0xt"), 19, 1);
+    mk(&mut fa, now - 47_000.0, true, 0.1, Some("0xt"), 20, 1);
     // future event (ts > now) for crowd upper bound but counted in act/tiny (no upper bound)
-    mk(&mut fa, now + 1, true, 0.03, Some("0xfut"), 21, 1);
+    mk(&mut fa, now + 1.0, true, 0.03, Some("0xfut"), 21, 1);
 
     let f = fa.build_factor_map("0xact", now).expect("factors");
     // 10s window: only events ts >= now-10000: -10000 0.5b, -9000 0.3b, -8000 0.4s, -7000 0.1b nullwallet, -6000 0.07b, -5000 0.06b, -4000 0.05b -> wait -6000/-5000 are within 10s too!
@@ -562,29 +562,29 @@ fn arrival_order_netbuy_and_quiet_exit_snapshot() {
         },
         ..Default::default()
     });
-    register(&mut fa, "0xnb", 0, None);
+    register(&mut fa, "0xnb", 0.0, None);
     let st = fa.get_token_state_mut("0xnb").expect("state");
-    let mk_ev = |ts: i64, buy: bool, bnb: f64, w: &str| {
+    let mk_ev = |ts: f64, buy: bool, bnb: f64, w: &str| {
         json!({"ts": ts, "w": w, "buy": buy, "bnb": bnb, "bn": 1, "li": 1})
     };
     // direct arrival order [B1.0@1s, B0.5@2s, S2.0@3s]
     st._activity_events = vec![
-        mk_ev(1000, true, 1.0, "a"),
-        mk_ev(2000, true, 0.5, "a"),
-        mk_ev(3000, false, 2.0, "b"),
+        mk_ev(1000.0, true, 1.0, "a"),
+        mk_ev(2000.0, true, 0.5, "a"),
+        mk_ev(3000.0, false, 2.0, "b"),
     ];
-    let f = fa.build_factor_map("0xnb", 3000).expect("f");
+    let f = fa.build_factor_map("0xnb", 3000.0).expect("f");
     assert_eq!(opt_f64(&f, "tradesNetBuyRatioShortWin"), Some(-300.0));
     assert_eq!(opt_f64(&f, "tradesNetBuyShortWinBnb"), Some(0.5));
     assert_eq!(opt_f64(&f, "tradesNetBuyRatioLongWin"), Some(-33.33));
 
     // out-of-order apply (sell entered first) [S2.0, B1.0, B0.5]
     fa.get_token_state_mut("0xnb").expect("st")._activity_events = vec![
-        mk_ev(3000, false, 2.0, "b"),
-        mk_ev(1000, true, 1.0, "a"),
-        mk_ev(2000, true, 0.5, "a"),
+        mk_ev(3000.0, false, 2.0, "b"),
+        mk_ev(1000.0, true, 1.0, "a"),
+        mk_ev(2000.0, true, 0.5, "a"),
     ];
-    let f = fa.build_factor_map("0xnb", 3000).expect("f");
+    let f = fa.build_factor_map("0xnb", 3000.0).expect("f");
     assert_eq!(opt_f64(&f, "tradesNetBuyRatioShortWin"), Some(100.0));
     assert_eq!(opt_f64(&f, "tradesNetBuyShortWinBnb"), Some(1.5));
     assert_eq!(opt_f64(&f, "tradesNetBuyRatioLongWin"), Some(-33.33));
@@ -592,7 +592,7 @@ fn arrival_order_netbuy_and_quiet_exit_snapshot() {
 
 #[test]
 fn quiet_burst_thresholds_snapshot_and_vs_launch() {
-    let t0 = 1_700_000_000_000i64;
+    let t0 = 1_700_000_000_000.0f64;
     let mut fa = make_fa(FaConfig::default());
     register(&mut fa, "0xq", t0, Some("fourmeme"));
     // tick0 at t0 (price 5e-9); tick1 at t0+59999 buy 0.1 -> quiet not trigger
@@ -602,23 +602,23 @@ fn quiet_burst_thresholds_snapshot_and_vs_launch() {
     t.block_number = Some(100);
     t.log_index = Some(1);
     fa.process_tick(&t, ProcessOptions { emit_factors: false, defer_wallet: false });
-    let mut t = base_tick("0xq", "buy", t0 + 59_999, 5e-9, 0.1);
+    let mut t = base_tick("0xq", "buy", t0 + 59_999.0, 5e-9, 0.1);
     t.sender_address = None;
     t.trader_address = None;
     t.block_number = Some(101);
     t.log_index = Some(1);
     fa.process_tick(&t, ProcessOptions { emit_factors: false, defer_wallet: false });
-    let f = fa.build_factor_map("0xq", t0 + 59_999).expect("f");
+    let f = fa.build_factor_map("0xq", t0 + 59_999.0).expect("f");
     assert_eq!(num(&f, "quietSpanMs"), 0.0);
     assert_eq!(opt_f64(&f, "quietExitVsLaunchPct"), None);
     // tick2 at t0+59999+60000 => quiet triggers; exit price 4.7e-9 reliable; span 60000
-    let mut t = base_tick("0xq", "buy", t0 + 119_999, 4.7e-9, 0.45);
+    let mut t = base_tick("0xq", "buy", t0 + 119_999.0, 4.7e-9, 0.45);
     t.sender_address = None;
     t.trader_address = None;
     t.block_number = Some(102);
     t.log_index = Some(1);
     fa.process_tick(&t, ProcessOptions { emit_factors: false, defer_wallet: false });
-    let f = fa.build_factor_map("0xq", t0 + 120_999).expect("f");
+    let f = fa.build_factor_map("0xq", t0 + 120_999.0).expect("f");
     assert_eq!(num(&f, "quietSpanMs"), 60_000.0);
     // floor = first buy price 5e-9 (fourmeme const 4.496e-9 lower; min=4.496e-9)
     assert_eq!(opt_f64(&f, "quietExitVsLaunchPct"), Some(4.53));
@@ -636,23 +636,23 @@ fn quiet_burst_thresholds_snapshot_and_vs_launch() {
     register(&mut fa2, "0xb", t0, None);
     let t = base_tick("0xb", "buy", t0, 1e-5, 0.1);
     fa2.process_tick(&t, ProcessOptions { emit_factors: false, defer_wallet: false });
-    let t = base_tick("0xb", "buy", t0 + 29_999, 1e-5, 0.1);
+    let t = base_tick("0xb", "buy", t0 + 29_999.0, 1e-5, 0.1);
     fa2.process_tick(&t, ProcessOptions { emit_factors: false, defer_wallet: false });
-    let f = fa2.build_factor_map("0xb", t0 + 29_999).expect("f");
+    let f = fa2.build_factor_map("0xb", t0 + 29_999.0).expect("f");
     assert_eq!(num(&f, "burstStallMs"), 0.0);
     assert_eq!(opt_f64(&f, "burstWaveSec"), None);
-    let t = base_tick("0xb", "buy", t0 + 59_999, 1e-5, 0.1);
+    let t = base_tick("0xb", "buy", t0 + 59_999.0, 1e-5, 0.1);
     fa2.process_tick(&t, ProcessOptions { emit_factors: false, defer_wallet: false });
-    let f = fa2.build_factor_map("0xb", t0 + 60_000).expect("f");
+    let f = fa2.build_factor_map("0xb", t0 + 60_000.0).expect("f");
     assert_eq!(num(&f, "burstStallMs"), 30_000.0);
     assert_eq!(num(&f, "burstWaveBuyBnb"), 0.1);
     assert_eq!(num(&f, "burstWaveBuyN"), 1.0);
     assert_eq!(opt_f64(&f, "burstWaveSec"), Some(0.001));
     assert_eq!(num(&f, "quietSpanMs"), 0.0);
     // sell tick within burst wave: BuyN not incremented; sell accumulated
-    let t = base_tick("0xb", "sell", t0 + 60_500, 1e-5, 0.3);
+    let t = base_tick("0xb", "sell", t0 + 60_500.0, 1e-5, 0.3);
     fa2.process_tick(&t, ProcessOptions { emit_factors: false, defer_wallet: false });
-    let f = fa2.build_factor_map("0xb", t0 + 60_500).expect("f");
+    let f = fa2.build_factor_map("0xb", t0 + 60_500.0).expect("f");
     assert_eq!(num(&f, "burstWaveBuyN"), 1.0);
     assert_eq!(num(&f, "burstWaveSellBnb"), 0.3);
     assert_eq!(num(&f, "burstWaveBuyBnb"), 0.1);
@@ -666,13 +666,13 @@ fn quiet_burst_thresholds_snapshot_and_vs_launch() {
         ..Default::default()
     });
     register(&mut fa3, "0xneg", t0, None);
-    let mut t = base_tick("0xneg", "buy", t0 + 100_000, 1e-5, 0.1);
+    let mut t = base_tick("0xneg", "buy", t0 + 100_000.0, 1e-5, 0.1);
     t.sender_address = None;
     t.trader_address = None;
     t.block_number = Some(100);
     t.log_index = Some(1);
     fa3.process_tick(&t, ProcessOptions { emit_factors: false, defer_wallet: false });
-    let mut t = base_tick("0xneg", "buy", t0 + 95_000, 1e-5, 0.1);
+    let mut t = base_tick("0xneg", "buy", t0 + 95_000.0, 1e-5, 0.1);
     t.sender_address = None;
     t.trader_address = None;
     t.block_number = Some(101);
@@ -681,7 +681,7 @@ fn quiet_burst_thresholds_snapshot_and_vs_launch() {
     let st = fa3.get_token_state("0xneg").expect("st");
     assert_eq!(st._quiet_span_ms, -5000.0);
     assert!(st._quiet_exit_snap.is_some());
-    assert_eq!(st.last_tick_at, Some(t0 + 100_000));
+    assert_eq!(st.last_tick_at, Some(t0 + 100_000.0));
 
     // Snapshot seeded wallet events (direct path: patched before quiet tick).
     let mut fa4 = make_fa(FaConfig::default());
@@ -700,10 +700,10 @@ fn quiet_burst_thresholds_snapshot_and_vs_launch() {
                 (
                     "_walletEvents".to_string(),
                     json!([
-                        {"ts": t0 + 1000, "w": "0xbig", "buy": true, "bnb": 0.5},
-                        {"ts": t0 + 2000, "w": "0xsmall", "buy": true, "bnb": 0.1},
-                        {"ts": t0 + 3000, "w": "0xsmall", "buy": false, "bnb": 0.05},
-                        {"ts": t0 + 4000, "w": "0xbig", "buy": false, "bnb": 0.1}
+                        {"ts": t0 + 1000.0, "w": "0xbig", "buy": true, "bnb": 0.5},
+                        {"ts": t0 + 2000.0, "w": "0xsmall", "buy": true, "bnb": 0.1},
+                        {"ts": t0 + 3000.0, "w": "0xsmall", "buy": false, "bnb": 0.05},
+                        {"ts": t0 + 4000.0, "w": "0xbig", "buy": false, "bnb": 0.1}
                     ]),
                 ),
             ],
@@ -711,25 +711,25 @@ fn quiet_burst_thresholds_snapshot_and_vs_launch() {
         .expect("patch");
     assert!(patch);
     // prior tick at t0+4000 (lastTickAt before quiet exit), then quiet tick at t0+75000 (gap 71000)
-    let mut t = base_tick("0xse", "buy", t0 + 1000, 5e-9, 0.1);
+    let mut t = base_tick("0xse", "buy", t0 + 1000.0, 5e-9, 0.1);
     t.sender_address = None;
     t.trader_address = None;
     t.block_number = Some(100);
     t.log_index = Some(1);
     fa4.process_tick(&t, ProcessOptions { emit_factors: false, defer_wallet: false });
-    let mut t = base_tick("0xse", "buy", t0 + 4000, 5e-9, 0.05);
+    let mut t = base_tick("0xse", "buy", t0 + 4000.0, 5e-9, 0.05);
     t.sender_address = None;
     t.trader_address = None;
     t.block_number = Some(101);
     t.log_index = Some(1);
     fa4.process_tick(&t, ProcessOptions { emit_factors: false, defer_wallet: false });
-    let mut t = base_tick("0xse", "buy", t0 + 75_000, 5e-9, 0.45);
+    let mut t = base_tick("0xse", "buy", t0 + 75_000.0, 5e-9, 0.45);
     t.sender_address = None;
     t.trader_address = None;
     t.block_number = Some(102);
     t.log_index = Some(1);
     fa4.process_tick(&t, ProcessOptions { emit_factors: false, defer_wallet: false });
-    let f = fa4.build_factor_map("0xse", t0 + 76_000).expect("f");
+    let f = fa4.build_factor_map("0xse", t0 + 76_000.0).expect("f");
     assert_eq!(num(&f, "quietSpanMs"), 71_000.0);
     assert_eq!(opt_f64(&f, "quietExitBigBuyers"), Some(1.0));
     assert_eq!(opt_f64(&f, "quietExitEndWithSell"), Some(1.0));
@@ -770,7 +770,7 @@ fn quiet_burst_thresholds_snapshot_and_vs_launch() {
 
 #[test]
 fn gaps_idle_after20_long_gap_and_substantial_watermark() {
-    let t0 = 1_700_000_000_000i64;
+    let t0 = 1_700_000_000_000.0f64;
     let mut fa = make_fa(FaConfig::default());
     register(&mut fa, "0xg", t0, None);
     let mut t = base_tick("0xg", "buy", t0, 1e-5, 0.1);
@@ -785,31 +785,31 @@ fn gaps_idle_after20_long_gap_and_substantial_watermark() {
     // default substantial threshold 0.01: 0.1 pushed watermark at t0
     assert_eq!(opt_f64(&f, "idleSecSinceLastSubstantialTick"), Some(0.0));
     // 299s gap -> maxTickGap 299; long gap null
-    let mut t = base_tick("0xg", "buy", t0 + 299_000, 1e-5, 0.01);
+    let mut t = base_tick("0xg", "buy", t0 + 299_000.0, 1e-5, 0.01);
     t.block_number = Some(679);
     t.log_index = Some(2);
     fa.process_tick(&t, ProcessOptions { emit_factors: false, defer_wallet: false });
-    let f = fa.build_factor_map("0xg", t0 + 299_000).expect("f");
+    let f = fa.build_factor_map("0xg", t0 + 299_000.0).expect("f");
     assert_eq!(opt_f64(&f, "prevTickGapBlocks"), Some(9.0));
     assert_eq!(opt_f64(&f, "prevTickGapSec"), Some(299.0));
     assert_eq!(opt_f64(&f, "maxTickGapSec"), Some(299.0));
     assert_eq!(opt_f64(&f, "secSinceLastLongTickGap"), None);
     assert_eq!(opt_f64(&f, "maxTickGapAfter20TradesSec"), None);
     // 1047s gap: end at ts E; now=E+834s -> 834; long gap recorded
-    let e = t0 + 299_000 + 1_047_000;
+    let e = t0 + 299_000.0 + 1_047_000.0;
     let mut t = base_tick("0xg", "buy", e, 1e-5, 0.01);
     t.block_number = Some(680);
     t.log_index = Some(3);
     fa.process_tick(&t, ProcessOptions { emit_factors: false, defer_wallet: false });
-    let f = fa.build_factor_map("0xg", e + 834_000).expect("f");
+    let f = fa.build_factor_map("0xg", e + 834_000.0).expect("f");
     assert_eq!(opt_f64(&f, "maxTickGapSec"), Some(1047.0));
     assert_eq!(opt_f64(&f, "secSinceLastLongTickGap"), Some(834.0));
     assert_eq!(opt_f64(&f, "idleSecSinceLastTick"), Some(834.0));
     // now before end -> clamp 0
-    let f = fa.build_factor_map("0xg", e - 5000).expect("f");
+    let f = fa.build_factor_map("0xg", e - 5000.0).expect("f");
     assert_eq!(opt_f64(&f, "secSinceLastLongTickGap"), Some(0.0));
     // old out-of-order tick: prevTickGapSec preserved; prevTickGapBlocks clamps 0
-    let mut t = base_tick("0xg", "buy", e - 100_000, 1e-5, 0.01);
+    let mut t = base_tick("0xg", "buy", e - 100_000.0, 1e-5, 0.01);
     t.block_number = Some(650);
     t.log_index = Some(4);
     fa.process_tick(&t, ProcessOptions { emit_factors: false, defer_wallet: false });
@@ -826,29 +826,29 @@ fn gaps_idle_after20_long_gap_and_substantial_watermark() {
         t.block_number = Some(100 + i);
         t.log_index = Some(1);
         fa2.process_tick(&t, ProcessOptions { emit_factors: false, defer_wallet: false });
-        ts += 1000;
+        ts += 1000.0;
     }
     // 21st tick after 100s gap: tradeCount becomes 21, tradeCount-1=20 not >20 => exempt
-    let mut t = base_tick("0xa20", "buy", ts + 100_000, 1e-5, 0.1);
+    let mut t = base_tick("0xa20", "buy", ts + 100_000.0, 1e-5, 0.1);
     t.block_number = Some(121);
     t.log_index = Some(1);
     fa2.process_tick(&t, ProcessOptions { emit_factors: false, defer_wallet: false });
-    let f = fa2.build_factor_map("0xa20", ts + 100_000).expect("f");
+    let f = fa2.build_factor_map("0xa20", ts + 100_000.0).expect("f");
     assert_eq!(opt_f64(&f, "maxTickGapAfter20TradesSec"), None);
     // 22nd tick after 50s gap: tradeCount-1=21 >20 => recorded 50
-    let t_prev = ts + 100_000;
-    let mut t = base_tick("0xa20", "buy", t_prev + 50_000, 1e-5, 0.1);
+    let t_prev = ts + 100_000.0;
+    let mut t = base_tick("0xa20", "buy", t_prev + 50_000.0, 1e-5, 0.1);
     t.block_number = Some(122);
     t.log_index = Some(1);
     fa2.process_tick(&t, ProcessOptions { emit_factors: false, defer_wallet: false });
-    let f = fa2.build_factor_map("0xa20", t_prev + 50_000).expect("f");
+    let f = fa2.build_factor_map("0xa20", t_prev + 50_000.0).expect("f");
     assert_eq!(opt_f64(&f, "maxTickGapAfter20TradesSec"), Some(50.0));
 
     // substantial cumulative: threshold 1; 55s window reset exact 55000 vs 55001; sell counts; Math.max no rollback
     let mut fa3 = make_fa(FaConfig::default());
     register(&mut fa3, "0xsub", t0, None);
     fa3.set_substantial_tick_bnb(1.0);
-    let push = |fa: &mut FactorAggregator, ts: i64, trade: &str, bnb: f64| {
+    let push = |fa: &mut FactorAggregator, ts: f64, trade: &str, bnb: f64| {
         let raw = |t: &str| JsValue::Str(t.to_string());
         let tick = FaTick {
             token_address: "0xsub".into(),
@@ -872,48 +872,48 @@ fn gaps_idle_after20_long_gap_and_substantial_watermark() {
         };
         fa.process_tick(&tick, ProcessOptions { emit_factors: false, defer_wallet: false });
     };
-    push(&mut fa3, t0 + 1000, "buy", 0.4);
+    push(&mut fa3, t0 + 1000.0, "buy", 0.4);
     let st = fa3.get_token_state("0xsub").expect("st");
     assert_eq!(st.last_substantial_tick_at, None);
     assert_eq!(st._recent_cum_bnb, Some(Some(0.4)));
-    push(&mut fa3, t0 + 2000, "sell", 0.7); // sell counts; cum 1.1 >=1 pushes t0+2000
+    push(&mut fa3, t0 + 2000.0, "sell", 0.7); // sell counts; cum 1.1 >=1 pushes t0+2000
     let st = fa3.get_token_state("0xsub").expect("st");
-    assert_eq!(st.last_substantial_tick_at, Some(t0 + 2000));
+    assert_eq!(st.last_substantial_tick_at, Some(t0 + 2000.0));
     assert_eq!(st._recent_cum_bnb, Some(Some(0.0)));
-    let f = fa3.build_factor_map("0xsub", t0 + 2500).expect("f");
+    let f = fa3.build_factor_map("0xsub", t0 + 2500.0).expect("f");
     assert_eq!(opt_f64(&f, "idleSecSinceLastSubstantialTick"), Some(0.5));
     // 55000 exactly after start: no reset, cum accumulates
-    push(&mut fa3, t0 + 2000 + 55_000, "buy", 0.3);
+    push(&mut fa3, t0 + 2000.0 + 55_000.0, "buy", 0.3);
     let st = fa3.get_token_state("0xsub").expect("st");
-    assert_eq!(st._recent_cum_start_ts, Some(Some(t0 + 2000)));
+    assert_eq!(st._recent_cum_start_ts, Some(Some(t0 + 2000.0)));
     assert_eq!(st._recent_cum_bnb, Some(Some(0.3)));
     // 55001 after start: resets cum then accumulates
-    push(&mut fa3, t0 + 2000 + 55_001, "buy", 0.2);
+    push(&mut fa3, t0 + 2000.0 + 55_001.0, "buy", 0.2);
     let st = fa3.get_token_state("0xsub").expect("st");
-    assert_eq!(st._recent_cum_start_ts, Some(Some(t0 + 2000 + 55_001)));
+    assert_eq!(st._recent_cum_start_ts, Some(Some(t0 + 2000.0 + 55_001.0)));
     assert_eq!(st._recent_cum_bnb, Some(Some(0.2)));
     // old tick triggers again (2.0 >= 1) but Math.max keeps old watermark t0+2000
-    push(&mut fa3, t0 + 100, "buy", 2.0);
+    push(&mut fa3, t0 + 100.0, "buy", 2.0);
     let st = fa3.get_token_state("0xsub").expect("st");
-    assert_eq!(st.last_substantial_tick_at, Some(t0 + 2000));
+    assert_eq!(st.last_substantial_tick_at, Some(t0 + 2000.0));
     // set null disables but keeps old watermark
     fa3.set_substantial_tick_bnb(f64::NAN);
-    push(&mut fa3, t0 + 2000 + 55_001 + 15_000, "buy", 5.0);
+    push(&mut fa3, t0 + 2000.0 + 55_001.0 + 15_000.0, "buy", 5.0);
     let st = fa3.get_token_state("0xsub").expect("st");
-    assert_eq!(st.last_substantial_tick_at, Some(t0 + 2000));
-    let f = fa3.build_factor_map("0xsub", t0 + 2000 + 55_001 + 15_000).expect("f");
+    assert_eq!(st.last_substantial_tick_at, Some(t0 + 2000.0));
+    let f = fa3.build_factor_map("0xsub", t0 + 2000.0 + 55_001.0 + 15_000.0).expect("f");
     assert_eq!(opt_f64(&f, "idleSecSinceLastSubstantialTick"), Some(70.001));
 }
 
 #[test]
 fn block_chain_rise_drop_and_recent_boundaries() {
-    let t0 = 1_700_000_000_000i64;
+    let t0 = 1_700_000_000_000.0f64;
     let mut fa = make_fa(FaConfig::default());
     register(&mut fa, "0xblk", t0, None);
-    let mk = |ts: i64, bn: i64, price: f64| {
+    let mk = |ts: f64, bn: i64, price: f64| {
         let mut t = base_tick("0xblk", "buy", ts, price, 0.1);
         t.block_number = Some(bn);
-        t.log_index = Some((ts - t0) / 500 + 1);
+        t.log_index = Some(1 + ((ts - t0) / 500.0) as i64);
         t
     };
     // block 700 close 110e-9? Use prices close to 1e-5 to avoid outlier: 1.10e-5 -> 0.66e-5 etc.
@@ -921,11 +921,11 @@ fn block_chain_rise_drop_and_recent_boundaries() {
     // Block 700: price 1.10e-5
     fa.process_tick(&mk(t0, 700, 1.10e-5), ProcessOptions { emit_factors: false, defer_wallet: false });
     // Block 701: first 0.66e-5 (prev close 1.10e-5 => rise? -40%), second 0.60e-5 => intra drop 9.0909%
-    fa.process_tick(&mk(t0 + 500, 701, 0.66e-5), ProcessOptions { emit_factors: false, defer_wallet: false });
-    fa.process_tick(&mk(t0 + 1000, 701, 0.60e-5), ProcessOptions { emit_factors: false, defer_wallet: false });
+    fa.process_tick(&mk(t0 + 500.0, 701, 0.66e-5), ProcessOptions { emit_factors: false, defer_wallet: false });
+    fa.process_tick(&mk(t0 + 1000.0, 701, 0.60e-5), ProcessOptions { emit_factors: false, defer_wallet: false });
     // Block 702 first tick at t0+5000, price 0.60e-5 => settle block701 close 0.60 vs block700 close 1.10 => drop 45.45%
-    fa.process_tick(&mk(t0 + 5000, 702, 0.60e-5), ProcessOptions { emit_factors: false, defer_wallet: false });
-    let f = fa.build_factor_map("0xblk", t0 + 5000).expect("f");
+    fa.process_tick(&mk(t0 + 5000.0, 702, 0.60e-5), ProcessOptions { emit_factors: false, defer_wallet: false });
+    let f = fa.build_factor_map("0xblk", t0 + 5000.0).expect("f");
     let drop = num(&f, "maxBlockDropPct");
     // intra on block701 was 9.09%; pair drop (1.10-0.60)/1.10*100=45.4545 -> max pair
     assert!((drop - 45.45454545454545).abs() < 1e-12, "drop={}", drop);
@@ -935,42 +935,42 @@ fn block_chain_rise_drop_and_recent_boundaries() {
     assert_eq!(opt_f64(&f, "recentBlockDropPct"), Some(45.45));
 
     // Stale block 699 ignored
-    fa.process_tick(&mk(t0 + 6000, 699, 0.10e-5), ProcessOptions { emit_factors: false, defer_wallet: false });
-    let f = fa.build_factor_map("0xblk", t0 + 6000).expect("f");
+    fa.process_tick(&mk(t0 + 6000.0, 699, 0.10e-5), ProcessOptions { emit_factors: false, defer_wallet: false });
+    let f = fa.build_factor_map("0xblk", t0 + 6000.0).expect("f");
     assert_eq!(num(&f, "maxBlockDropPct"), drop);
 
     // Rise scenario: block 100 1e-9? use 1e-5, block101 close 1.5e-5, block102 first at t0+5000.
     let mut fa2 = make_fa(FaConfig::default());
     register(&mut fa2, "0xrise", t0, None);
-    let mk2 = |ts: i64, bn: i64, price: f64| {
+    let mk2 = |ts: f64, bn: i64, price: f64| {
         let mut t = base_tick("0xrise", "buy", ts, price, 0.1);
         t.block_number = Some(bn);
-        t.log_index = Some((ts - t0) / 500 + 1);
+        t.log_index = Some(1 + ((ts - t0) / 500.0) as i64);
         t
     };
     fa2.process_tick(&mk2(t0, 100, 1.0e-5), ProcessOptions { emit_factors: false, defer_wallet: false });
-    fa2.process_tick(&mk2(t0 + 1000, 101, 1.5e-5), ProcessOptions { emit_factors: false, defer_wallet: false });
-    fa2.process_tick(&mk2(t0 + 5000, 102, 1.5e-5), ProcessOptions { emit_factors: false, defer_wallet: false });
-    let f = fa2.build_factor_map("0xrise", t0 + 5000).expect("f");
+    fa2.process_tick(&mk2(t0 + 1000.0, 101, 1.5e-5), ProcessOptions { emit_factors: false, defer_wallet: false });
+    fa2.process_tick(&mk2(t0 + 5000.0, 102, 1.5e-5), ProcessOptions { emit_factors: false, defer_wallet: false });
+    let f = fa2.build_factor_map("0xrise", t0 + 5000.0).expect("f");
     assert_eq!(opt_f64(&f, "maxBlockRisePct"), Some(50.0));
     // recent boundary: settlement ts = t0+5000; now +29999/+30000 -> 50; +30001 -> null
-    assert_eq!(opt_f64(&fa2.build_factor_map("0xrise", t0 + 5000 + 29_999).unwrap(), "recentMaxBlockRisePct"), Some(50.0));
-    assert_eq!(opt_f64(&fa2.build_factor_map("0xrise", t0 + 5000 + 30_000).unwrap(), "recentMaxBlockRisePct"), Some(50.0));
-    assert_eq!(opt_f64(&fa2.build_factor_map("0xrise", t0 + 5000 + 30_001).unwrap(), "recentMaxBlockRisePct"), None);
-    assert_eq!(opt_f64(&fa2.build_factor_map("0xrise", t0 + 5000 + 30_001).unwrap(), "maxBlockRisePct"), Some(50.0));
+    assert_eq!(opt_f64(&fa2.build_factor_map("0xrise", t0 + 5000.0 + 29_999.0).unwrap(), "recentMaxBlockRisePct"), Some(50.0));
+    assert_eq!(opt_f64(&fa2.build_factor_map("0xrise", t0 + 5000.0 + 30_000.0).unwrap(), "recentMaxBlockRisePct"), Some(50.0));
+    assert_eq!(opt_f64(&fa2.build_factor_map("0xrise", t0 + 5000.0 + 30_001.0).unwrap(), "recentMaxBlockRisePct"), None);
+    assert_eq!(opt_f64(&fa2.build_factor_map("0xrise", t0 + 5000.0 + 30_001.0).unwrap(), "maxBlockRisePct"), Some(50.0));
 
     // Same-block equal reliable price intra=0 quirk: null -> 0
     let mut fa3 = make_fa(FaConfig::default());
     register(&mut fa3, "0xeq", t0, None);
-    let mk3 = |ts: i64, bn: i64, price: f64| {
+    let mk3 = |ts: f64, bn: i64, price: f64| {
         let mut t = base_tick("0xeq", "buy", ts, price, 0.1);
         t.block_number = Some(bn);
-        t.log_index = Some(1 + ((ts - t0) / 500) as i64);
+        t.log_index = Some(1 + ((ts - t0) / 500.0) as i64);
         t
     };
     fa3.process_tick(&mk3(t0, 100, 1e-5), ProcessOptions { emit_factors: false, defer_wallet: false });
-    fa3.process_tick(&mk3(t0 + 500, 100, 1e-5), ProcessOptions { emit_factors: false, defer_wallet: false });
-    let f = fa3.build_factor_map("0xeq", t0 + 500).expect("f");
+    fa3.process_tick(&mk3(t0 + 500.0, 100, 1e-5), ProcessOptions { emit_factors: false, defer_wallet: false });
+    let f = fa3.build_factor_map("0xeq", t0 + 500.0).expect("f");
     assert_eq!(opt_f64(&f, "maxBlockDropPct"), Some(0.0));
 }
 
@@ -1071,25 +1071,25 @@ fn price_back_anchor_api_and_helper_truth_table() {
 
     // Build default null + anchor finite output + uppercase miss
     let mut fa2 = make_fa(FaConfig::default());
-    register(&mut fa2, "0xpb", 0, None);
-    let f = fa2.build_factor_map("0xpb", 60_000).expect("f");
+    register(&mut fa2, "0xpb", 0.0, None);
+    let f = fa2.build_factor_map("0xpb", 60_000.0).expect("f");
     assert_eq!(opt_f64(&f, "priceBackToAlmostLaunch"), None);
     assert!(fa2.mark_cheat_gate_evaluated(Some("0xpb"), 60.0));
-    let f = fa2.build_factor_map("0xpb", 60_000).expect("f");
+    let f = fa2.build_factor_map("0xpb", 60_000.0).expect("f");
     assert_eq!(opt_f64(&f, "priceBackToAlmostLaunch"), Some(0.0));
     // Re-mark with 8 -> 1
     assert!(fa2.mark_cheat_gate_evaluated(Some("0xpb"), 8.0));
-    let f = fa2.build_factor_map("0xpb", 60_000).expect("f");
+    let f = fa2.build_factor_map("0xpb", 60_000.0).expect("f");
     assert_eq!(opt_f64(&f, "priceBackToAlmostLaunch"), Some(1.0));
     // clear -> null
     assert!(fa2.clear_cheat_gate_price_anchor(Some("0xpb")));
-    let f = fa2.build_factor_map("0xpb", 60_000).expect("f");
+    let f = fa2.build_factor_map("0xpb", 60_000.0).expect("f");
     assert_eq!(opt_f64(&f, "priceBackToAlmostLaunch"), None);
     // uppercase raw lookup miss: mark writes lowercase "0xup", build uses raw "0xUp"
     let mut fa3 = make_fa(FaConfig::default());
-    register(&mut fa3, "0xUp", 0, None);
+    register(&mut fa3, "0xUp", 0.0, None);
     assert!(fa3.mark_cheat_gate_evaluated(Some("0xUp"), 60.0));
-    let f = fa3.build_factor_map("0xUp", 60_000).expect("f");
+    let f = fa3.build_factor_map("0xUp", 60_000.0).expect("f");
     assert_eq!(opt_f64(&f, "priceBackToAlmostLaunch"), None);
     let anchor = fa3.get_cheat_gate_price_anchor(Some("0xup")).expect("anchor");
     assert_eq!(anchor.to_encoded().get("minVsLaunch"), Some(&json!(60)));
@@ -1098,7 +1098,7 @@ fn price_back_anchor_api_and_helper_truth_table() {
 #[test]
 fn state_t4b_fields_patch_and_encode_roundtrip() {
     let mut fa = make_fa(FaConfig::default());
-    register(&mut fa, "0xrt", 1_700_000_000_000, None);
+    register(&mut fa, "0xrt", 1_700_000_000_000.0, None);
     let fields = vec![
         ("_blockGapRing".to_string(), json!([3, 0, 9])),
         ("_blockGapLast".to_string(), json!(679)),
@@ -1159,7 +1159,7 @@ fn state_t4b_fields_patch_and_encode_roundtrip() {
         Some(&json!({"$jsMap": [[100, {"b": 0.6, "s": 1.25}], [101, {"b": 0.2, "s": 0.1}]]}))
     );
     // block flow ratio: window N=20, maxBn=101, lo=81, both blocks sum b=.8 s=1.35 -> tot 2.15, (b-s)/tot = -25.58
-    let f = fa.build_factor_map("0xrt", 1_700_000_005_000).expect("f");
+    let f = fa.build_factor_map("0xrt", 1_700_000_005_000.0).expect("f");
     let blk = opt_f64(&f, "blkNetBuyRatioPct").expect("blk");
     assert!((blk - (-25.58)).abs() < 0.01, "blk={}", blk);
     // trade router pct: 1.2 / totalBuyBnb(0 here) => 0

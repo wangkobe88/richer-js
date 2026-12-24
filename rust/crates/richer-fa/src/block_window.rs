@@ -4,6 +4,7 @@ use richer_core::jsnum;
 use serde_json::{Map, Value};
 
 use crate::state::TokenState;
+use crate::types::TimeMs;
 use crate::util::{round_fixed, value_to_number};
 
 pub const BLOCK_RISE_RECENT_WINDOW_MS: f64 = 30000.0;
@@ -13,7 +14,7 @@ pub const BLOCK_CLOSE_RING_MAX: usize = 4;
 /// `Number(tick.block_number)` (None for null/missing).
 pub(crate) fn update_block_chain(
     state: &mut TokenState,
-    ts: i64,
+    ts: TimeMs,
     price_bnb: f64,
     block_number: Option<i64>,
 ) {
@@ -21,7 +22,7 @@ pub(crate) fn update_block_chain(
         Some(b) => b,
         None => return,
     };
-    let ts_f = ts as f64;
+    let ts_f = ts;
     let opened = match state._cur_block {
         None => {
             state._cur_block = Some(bn);
@@ -111,8 +112,8 @@ pub(crate) fn update_block_chain(
 }
 
 /// `recentMaxBlockRisePct` (JS build L11447–11455): as-of `now - 30000`.
-pub fn recent_max_block_rise_pct(state: &TokenState, now_ms: i64) -> Option<f64> {
-    let cut = now_ms as f64 - BLOCK_RISE_RECENT_WINDOW_MS;
+pub fn recent_max_block_rise_pct(state: &TokenState, now_ms: TimeMs) -> Option<f64> {
+    let cut = now_ms - BLOCK_RISE_RECENT_WINDOW_MS;
     let mut best: Option<f64> = None;
     for e in &state._block_rise_ring {
         let ts = match e.get("ts") {

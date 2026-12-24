@@ -7,7 +7,7 @@ use richer_core::launch_price::{floor_launch_price_bnb, resolve_launch_price_bnb
 
 use crate::config::FactorParams;
 use crate::state::TokenState;
-use crate::types::QuietExitSnap;
+use crate::types::{QuietExitSnap, TimeMs};
 use crate::util::{js_max2, js_or_zero, round_fixed, JsKey};
 
 pub const BURST_STALL_GAP_MS: f64 = 30000.0;
@@ -33,11 +33,11 @@ fn wallet_event_key(e: &crate::types::WalletEvent) -> JsKey {
 /// `_snapshotQuietExit(state, ts)` (JS L6988–7020), pure read.
 /// Called from the price segment before `lastTickAt` is updated, with
 /// `state.lastTickAt` still holding the previous tick's timestamp.
-pub fn snapshot_quiet_exit(state: &TokenState, ts: i64, fp: &FactorParams) -> QuietExitSnap {
-    let ts_f = ts as f64;
+pub fn snapshot_quiet_exit(state: &TokenState, ts: TimeMs, fp: &FactorParams) -> QuietExitSnap {
+    let ts_f = ts;
     let act_cut = ts_f - fp.quiet_exit_active_win_ms;
     let tail_cut = ts_f - fp.quiet_exit_tail_win_ms;
-    let hi = state.last_tick_at.map(|v| v as f64);
+    let hi = state.last_tick_at;
     let latch_w = latch_wallet_key(state);
     let mut buy_by_w: IndexMap<JsKey, f64> = IndexMap::new();
     let mut tail_buy_ex = 0.0f64;
@@ -117,7 +117,7 @@ pub fn snapshot_quiet_exit(state: &TokenState, ts: i64, fp: &FactorParams) -> Qu
 /// processTick step 39 quiet state machine (JS L3126–3153).
 pub(crate) fn quiet_state_update(
     state: &mut TokenState,
-    ts: i64,
+    ts: TimeMs,
     price_bnb: f64,
     price_reliable: bool,
     is_buy: bool,
@@ -125,7 +125,7 @@ pub(crate) fn quiet_state_update(
     fp: &FactorParams,
 ) {
     if let Some(last) = state.last_tick_at {
-        let gap = (ts - last) as f64;
+        let gap = ts - last;
         if gap >= fp.quiet_threshold_ms {
             state._quiet_span_ms = gap;
             state._quiet_surge_start_ts = Some(ts);
@@ -154,12 +154,12 @@ pub(crate) fn quiet_state_update(
 /// processTick step 40 burst state machine (JS L3155–3174).
 pub(crate) fn burst_state_update(
     state: &mut TokenState,
-    ts: i64,
+    ts: TimeMs,
     is_buy: bool,
     bnb_amount: f64,
 ) {
     if let Some(last) = state.last_tick_at {
-        let gap = (ts - last) as f64;
+        let gap = ts - last;
         if gap >= BURST_STALL_GAP_MS {
             state._burst_stall_ms = gap;
             state._burst_wave_start_ts = Some(ts);
@@ -229,10 +229,10 @@ pub fn quiet_exit_vs_launch_pct(
 
 pub fn quiet_burst_factors(
     state: &TokenState,
-    now_ms: i64,
+    now_ms: TimeMs,
     ignore_launch_price_bnb: bool,
 ) -> QuietBurstFactors {
-    let now = now_ms as f64;
+    let now = now_ms;
     let (big, end_sell, latch_hold, others_buy, tail_buy_ex) = match &state._quiet_exit_snap {
         Some(s) => (
             Some(s.big as f64),
@@ -254,14 +254,14 @@ pub fn quiet_burst_factors(
         quiet_surge_buy_bnb: state._quiet_surge_buy_bnb,
         quiet_surge_sec: state
             ._quiet_surge_start_ts
-            .map(|s| js_max2((now - s as f64) / 1000.0, 0.0)),
+            .map(|s| js_max2((now - s) / 1000.0, 0.0)),
         quiet_surge_sell_bnb: state._quiet_surge_sell_bnb,
         burst_stall_ms: state._burst_stall_ms,
         burst_wave_buy_bnb: state._burst_wave_buy_bnb,
         burst_wave_buy_n: state._burst_wave_buy_n,
         burst_wave_sec: state
             ._burst_wave_start_ts
-            .map(|s| js_max2((now - s as f64) / 1000.0, 0.0)),
+            .map(|s| js_max2((now - s) / 1000.0, 0.0)),
         burst_wave_sell_bnb: state._burst_wave_sell_bnb,
     }
 }

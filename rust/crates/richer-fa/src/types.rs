@@ -11,6 +11,9 @@ use crate::util::{
     value_to_opt_i64,
 };
 
+/// Unified millisecond timestamp type (JS number); never truncate to integers.
+pub type TimeMs = f64;
+
 /// T4a 38 factor keys (spec §1.1, insertion order = spec table order).
 pub const T4A_KEYS: [&str; 38] = [
     "platform",
@@ -221,6 +224,202 @@ pub const T4C_KEYS: [&str; 80] = [
     "tradedBlkChg5Pct",
     "tradedBlkCount",
     "minMaxBlockSpan",
+];
+
+/// M1-T4d 75 factor keys (spec §1.1, fixed order).
+pub const T4D_KEYS: [&str; 75] = [
+    "top1HolderCircPct",
+    "top1HolderSupplyPct",
+    "top2HolderCircPct",
+    "top2HolderSupplyPct",
+    "top3HolderShare",
+    "top5HolderShare",
+    "maxBlockBuyCircPct",
+    "maxBlockBuyWallets",
+    "postSweepMedBlockBuyBnb",
+    "bigHolderPresent",
+    "bigHolderShare",
+    "bigHolderTotal",
+    "counterpartyOverlapRate",
+    "counterpartyOverlapVolume",
+    "sniperHolderShare",
+    "smartBotCount",
+    "gmgnUserPct",
+    "gmgnProfiledBuyerPct",
+    "maxCopyWalletHolderCircPct",
+    "famousBuySharePct",
+    "famousCopyWalletCircPct",
+    "famousCopyWalletSupplyPct",
+    "famousEarlyBuySharePct",
+    "famousFollowSlotMaxWallets",
+    "famousHoldSharePct",
+    "famousLifetimeBuyBnb",
+    "famousLifetimeBuyN",
+    "famousParticipantWallets",
+    "famousSellPendingSec",
+    "sinceLastFamousAnyBuySec",
+    "sinceLastFamousBigBuySec",
+    "recentFamousSellBnb",
+    "famousHolderBuyBnb",
+    "famousHolderBuyN",
+    "famousHolderHoldSharePct",
+    "famousHolderSinceBuySec",
+    "famousPartialBuyBnb",
+    "famousPartialBuyN",
+    "famousPartialHoldSharePct",
+    "famousPartialSinceBuySec",
+    "famousScalperBuyBnb",
+    "famousScalperBuyN",
+    "famousScalperHoldSharePct",
+    "famousScalperSinceBuySec",
+    "famousSwingBuyBnb",
+    "famousSwingBuyN",
+    "famousSwingHoldSharePct",
+    "famousSwingSinceBuySec",
+    "smartBigPosRemainPct",
+    "smartBigPosWallets",
+    "smartCopyWalletCircPct",
+    "smartLifetimeBuyN",
+    "sinceLastSmartAnyBuySec",
+    "sinceLastSmartBigBuySec",
+    "recentSmartSellBnb",
+    "notoriousWalletCircPct",
+    "notoriousWalletSupplyPct",
+    "cheatCrewBuyBnb",
+    "cheatCrewWallets",
+    "sybilClusterHolderCircPct",
+    "buyVolumeBnbExSybil",
+    "devHoldSupplyPct",
+    "devSelfBuySupplyPct",
+    "dumpingBuyerLastSellSec",
+    "dumpingBuyerMaxBuyBnb",
+    "firstBigBuyerHoldPct",
+    "machineNetBuy180",
+    "smartInflowReady",
+    "gmgnEntryChecked",
+    "gmgnEntryPresent",
+    "gmgnEntryRenownedWallets",
+    "gmgnEntrySmartWallets",
+    "gmgnEntryWhaleWallets",
+    "bigBuyersCount",
+    "bigBuyersHeldDust",
+];
+
+pub const SWEEP_BLOCK_FACTOR_KEYS: [&str; 2] =
+    ["maxBlockBuyWallets", "postSweepMedBlockBuyBnb"];
+
+pub const BIG_HOLDER_FACTOR_KEYS: [&str; 3] =
+    ["bigHolderPresent", "bigHolderTotal", "bigHolderShare"];
+
+pub const COUNTERPARTY_FACTOR_KEYS: [&str; 2] =
+    ["counterpartyOverlapRate", "counterpartyOverlapVolume"];
+
+pub const FAMOUS_GROUP_FACTOR_KEYS: [&str; 16] = [
+    "famousScalperBuyN",
+    "famousScalperBuyBnb",
+    "famousScalperHoldSharePct",
+    "famousScalperSinceBuySec",
+    "famousSwingBuyN",
+    "famousSwingBuyBnb",
+    "famousSwingHoldSharePct",
+    "famousSwingSinceBuySec",
+    "famousHolderBuyN",
+    "famousHolderBuyBnb",
+    "famousHolderHoldSharePct",
+    "famousHolderSinceBuySec",
+    "famousPartialBuyN",
+    "famousPartialBuyBnb",
+    "famousPartialHoldSharePct",
+    "famousPartialSinceBuySec",
+];
+
+pub const SYBIL_FACTOR_KEYS: [&str; 3] = [
+    "sybilClusterHolderCircPct",
+    "holdersExSybil",
+    "buyVolumeBnbExSybil",
+];
+
+pub const BUNDLE_CLUSTER_FACTOR_KEYS: [&str; 12] = [
+    "bundleClusterSize",
+    "bundleClusterSharePct",
+    "bundleClusterAmountRatio",
+    "bundleClusterEvenGap",
+    "bundleClusterSameTrader",
+    "maxBlockBuyCircPct",
+    "bundleClusterHoldCircPct",
+    "top2BundleClusterHoldCircPct",
+    "top3BundleClusterHoldCircPct",
+    "evenClusterHoldCircPct",
+    "evenClusterWallets",
+    "evenClusterGroups",
+];
+
+pub const CIRC_DEN_FACTOR_KEYS: [&str; 38] = [
+    "top1HolderCircPct",
+    "top2HolderCircPct",
+    "maxCopyWalletHolderCircPct",
+    "notoriousWalletCircPct",
+    "notoriousWalletSupplyPct",
+    "famousCopyWalletCircPct",
+    "famousCopyWalletSupplyPct",
+    "famousHoldSharePct",
+    "smartCopyWalletCircPct",
+    "sybilClusterHolderCircPct",
+    "bundleClusterSize",
+    "bundleClusterSharePct",
+    "bundleClusterAmountRatio",
+    "bundleClusterEvenGap",
+    "bundleClusterSameTrader",
+    "maxBlockBuyCircPct",
+    "bundleClusterHoldCircPct",
+    "top2BundleClusterHoldCircPct",
+    "top3BundleClusterHoldCircPct",
+    "evenClusterHoldCircPct",
+    "evenClusterWallets",
+    "evenClusterGroups",
+    "famousScalperBuyN",
+    "famousScalperBuyBnb",
+    "famousScalperHoldSharePct",
+    "famousScalperSinceBuySec",
+    "famousSwingBuyN",
+    "famousSwingBuyBnb",
+    "famousSwingHoldSharePct",
+    "famousSwingSinceBuySec",
+    "famousHolderBuyN",
+    "famousHolderBuyBnb",
+    "famousHolderHoldSharePct",
+    "famousHolderSinceBuySec",
+    "famousPartialBuyN",
+    "famousPartialBuyBnb",
+    "famousPartialHoldSharePct",
+    "famousPartialSinceBuySec",
+];
+
+/// T4d keys in JS `_SUBSET_FAST_KEY_LIST` (23 keys; T4i subset face).
+pub const SUBSET_FAST_T4D_KEYS: [&str; 23] = [
+    "top1HolderSupplyPct",
+    "top2HolderCircPct",
+    "maxBlockBuyCircPct",
+    "maxBlockBuyWallets",
+    "postSweepMedBlockBuyBnb",
+    "famousBuySharePct",
+    "famousCopyWalletCircPct",
+    "famousEarlyBuySharePct",
+    "famousFollowSlotMaxWallets",
+    "famousHoldSharePct",
+    "famousLifetimeBuyBnb",
+    "famousLifetimeBuyN",
+    "famousParticipantWallets",
+    "sinceLastFamousBigBuySec",
+    "recentFamousSellBnb",
+    "smartLifetimeBuyN",
+    "notoriousWalletCircPct",
+    "notoriousWalletSupplyPct",
+    "cheatCrewBuyBnb",
+    "devHoldSupplyPct",
+    "devSelfBuySupplyPct",
+    "bigBuyersCount",
+    "bigBuyersHeldDust",
 ];
 
 /// JS `_TREND_FACTOR_KEYS` (12 keys; T4c trend group).
@@ -482,7 +681,7 @@ pub struct FaTick {
     pub offers: Option<f64>,
     pub funds_bnb: Option<f64>,
     pub block_number: Option<i64>,
-    pub timestamp: Option<i64>,
+    pub timestamp: Option<TimeMs>,
     pub tx_hash: Option<String>,
     pub log_index: Option<i64>,
     pub platform: Option<String>,
@@ -513,7 +712,7 @@ impl FaTick {
             offers: value_to_opt_f64(get("offers")),
             funds_bnb: value_to_opt_f64(get("funds_bnb")),
             block_number: value_to_opt_i64(get("block_number")),
-            timestamp: value_to_opt_i64(get("timestamp")),
+            timestamp: value_to_opt_f64(get("timestamp")),
             tx_hash: value_string_opt(get("tx_hash")),
             log_index: value_to_opt_i64(get("log_index")),
             platform: value_string_opt(get("platform")),
@@ -551,7 +750,7 @@ impl FaTick {
 /// `registerToken` info payload (typed subset of spec §2.1).
 #[derive(Debug, Clone, Default)]
 pub struct TokenInfo {
-    pub created_at_ms: Option<i64>,
+    pub created_at_ms: Option<TimeMs>,
     pub total_supply: Option<f64>,
     pub name: Option<String>,
     pub symbol: Option<String>,
@@ -570,7 +769,7 @@ impl TokenInfo {
         };
         let get = |k: &str| obj.and_then(|m| m.get(k));
         TokenInfo {
-            created_at_ms: value_to_opt_i64(get("createdAtMs")),
+            created_at_ms: value_to_opt_f64(get("createdAtMs")),
             total_supply: value_to_opt_f64(get("totalSupply")),
             name: value_string_opt(get("name")),
             symbol: value_string_opt(get("symbol")),
@@ -630,6 +829,9 @@ pub enum FactorValue {
     Str(&'static str),
     StrOwned(String),
     Null,
+    /// JS `undefined` value (e.g. gmgnEntry snapshot missing field); encoded
+    /// as `{"$jsUndefined":true}` and distinct from `Null`.
+    Undefined,
 }
 
 impl FactorValue {
@@ -642,6 +844,10 @@ impl FactorValue {
 
     pub fn is_null(&self) -> bool {
         matches!(self, FactorValue::Null)
+    }
+
+    pub fn is_undefined(&self) -> bool {
+        matches!(self, FactorValue::Undefined)
     }
 }
 
@@ -701,6 +907,7 @@ impl FactorMap {
                 FactorValue::Str(s) => Value::String((*s).to_string()),
                 FactorValue::StrOwned(s) => Value::String(s.clone()),
                 FactorValue::Null => Value::Null,
+                FactorValue::Undefined => jsnum::encode_value(&JsValue::Undefined),
             };
             out.insert(k.clone(), enc);
         }
@@ -724,7 +931,7 @@ pub struct EventTick {
     pub price_bnb: f64,
     pub price_usd: Option<f64>,
     pub block_number: Option<i64>,
-    pub timestamp: i64,
+    pub timestamp: TimeMs,
     pub tx_hash: Option<String>,
     pub log_index: Option<i64>,
 }
@@ -760,7 +967,7 @@ impl EventTick {
         );
         m.insert(
             "timestamp".to_string(),
-            Value::Number(self.timestamp.into()),
+            jsnum::encode_number(self.timestamp),
         );
         m.insert(
             "tx_hash".to_string(),
@@ -890,7 +1097,7 @@ impl FlapFitTick {
 #[derive(Debug, Clone, PartialEq)]
 pub struct TradedBlockPrice {
     pub block_number: Option<i64>,
-    pub ts: i64,
+    pub ts: TimeMs,
     pub price: f64,
 }
 
@@ -969,14 +1176,14 @@ impl Stats {
 /// encoding shape (JS camelCase keys).
 #[derive(Debug, Clone, Default)]
 pub struct PositionSeed {
-    pub buy_time: Option<i64>,
+    pub buy_time: Option<TimeMs>,
     pub fields: IndexMap<String, Value>,
 }
 
 impl PositionSeed {
-    pub fn from_buy_time(ms: i64) -> Self {
+    pub fn from_buy_time(ms: TimeMs) -> Self {
         let mut fields = IndexMap::new();
-        fields.insert("buyTime".to_string(), jsnum::encode_number(ms as f64));
+        fields.insert("buyTime".to_string(), jsnum::encode_number(ms));
         Self {
             buy_time: Some(ms),
             fields,
@@ -992,7 +1199,7 @@ impl PositionSeed {
         }
         let buy_time = match fields.get("buyTime") {
             None => None,
-            Some(x) => value_to_opt_i64(Some(x)),
+            Some(x) => value_to_opt_f64(Some(x)),
         };
         Self { buy_time, fields }
     }
@@ -1267,6 +1474,271 @@ impl CheatGatePriceAnchor {
         );
         Value::Object(out)
     }
+}
+
+// ───────────────────────── T4d typed state/event structures ─────────────────────────
+
+/// T4d `_walletDump` per-wallet record (JS `{mb, ms, s1, s2}`; `ms` is the
+/// on-chain order key `blockNumber*1e7+logIndex` or arrival seq, not a timestamp).
+#[derive(Debug, Clone, PartialEq)]
+pub struct WalletDumpRec {
+    pub mb: f64,
+    pub ms: f64,
+    pub s1: Option<DumpSell>,
+    pub s2: Option<DumpSell>,
+}
+
+impl Default for WalletDumpRec {
+    fn default() -> Self {
+        Self {
+            mb: 0.0,
+            ms: f64::NEG_INFINITY,
+            s1: None,
+            s2: None,
+        }
+    }
+}
+
+/// T4d dump sell event (JS `{seq, ts}`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DumpSell {
+    pub seq: f64,
+    pub ts: TimeMs,
+}
+
+impl DumpSell {
+    pub fn to_encoded(&self) -> Value {
+        let mut m = serde_json::Map::new();
+        m.insert("seq".to_string(), jsnum::encode_number(self.seq));
+        m.insert("ts".to_string(), jsnum::encode_number(self.ts));
+        Value::Object(m)
+    }
+
+    pub fn from_encoded(v: &Value) -> Self {
+        let seq = match v.get("seq") {
+            Some(x) => value_to_opt_f64(Some(x)).unwrap_or(f64::NAN),
+            None => f64::NAN,
+        };
+        let ts = match v.get("ts") {
+            Some(x) => value_to_opt_f64(Some(x)).unwrap_or(f64::NAN),
+            None => f64::NAN,
+        };
+        Self { seq, ts }
+    }
+}
+
+/// T4d `_dumpBest` pointer (JS `{wallet, mb, lastSellTs}`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct DumpBest {
+    pub wallet: String,
+    pub mb: f64,
+    pub last_sell_ts: TimeMs,
+}
+
+/// T4d `_famousSellEvents`/`_smartSellEvents` entry (JS `{ts, bnb}`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SellEvent {
+    pub ts: TimeMs,
+    pub bnb: f64,
+}
+
+/// T4d `_famousFollowAnchors` entry (JS `{ts, set}`).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct FollowAnchor {
+    pub ts: TimeMs,
+    pub set: indexmap::IndexSet<String>,
+}
+
+/// T4d `_machineFlowRing` entry (JS `{ts, b}`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MachineFlowEv {
+    pub ts: TimeMs,
+    pub b: f64,
+}
+
+/// T4d `_slowDevBuyRing` entry (JS `{ts, blk, li, w, bnb}`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SlowDevBuyEv {
+    pub ts: TimeMs,
+    pub blk: Option<i64>,
+    pub li: Option<f64>,
+    pub w: String,
+    pub bnb: f64,
+}
+
+/// T4d `_smartPosPeak` cursor state (JS `{net, pk, pc, bt, bb}`).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct SmartPosState {
+    pub net: f64,
+    pub pk: f64,
+    pub pc: f64,
+    pub bt: f64,
+    pub bb: f64,
+}
+
+/// T4d `_smartPosPeak` event (JS `{s, d, t, b}`; `s` is an f64 order key).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SmartPosEv {
+    pub s: f64,
+    pub d: f64,
+    pub t: f64,
+    pub b: f64,
+}
+
+/// T4d `_smartPosPeak` per-wallet record (JS `{base, cur, evs, lastSeq}`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SmartPosPeak {
+    pub base: SmartPosState,
+    pub cur: SmartPosState,
+    pub evs: Vec<SmartPosEv>,
+    pub last_seq: f64,
+}
+
+impl Default for SmartPosPeak {
+    fn default() -> Self {
+        Self {
+            base: SmartPosState::default(),
+            cur: SmartPosState::default(),
+            evs: Vec::new(),
+            last_seq: f64::NEG_INFINITY,
+        }
+    }
+}
+
+/// T4d JS Map key / scalar preserving JS type identity (Map SameValueZero
+/// semantics: string vs number vs bool distinct; -0 == +0; NaN == NaN).
+#[derive(Debug, Clone)]
+pub enum JsKey {
+    Str(String),
+    Num(f64),
+    Bool(bool),
+    Null,
+    Undefined,
+}
+
+impl PartialEq for JsKey {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (JsKey::Str(a), JsKey::Str(b)) => a == b,
+            (JsKey::Num(a), JsKey::Num(b)) => {
+                (a.is_nan() && b.is_nan()) || a == b
+            }
+            (JsKey::Bool(a), JsKey::Bool(b)) => a == b,
+            (JsKey::Null, JsKey::Null) => true,
+            (JsKey::Undefined, JsKey::Undefined) => true,
+            _ => false,
+        }
+    }
+}
+impl Eq for JsKey {}
+
+impl std::hash::Hash for JsKey {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        match self {
+            JsKey::Str(s) => {
+                0u8.hash(state);
+                s.hash(state);
+            }
+            JsKey::Num(n) => {
+                1u8.hash(state);
+                let normalized = if *n == 0.0 {
+                    0.0f64
+                } else if n.is_nan() {
+                    f64::NAN
+                } else {
+                    *n
+                };
+                normalized.to_bits().hash(state);
+            }
+            JsKey::Bool(b) => {
+                2u8.hash(state);
+                b.hash(state);
+            }
+            JsKey::Null => 3u8.hash(state),
+            JsKey::Undefined => 4u8.hash(state),
+        }
+    }
+}
+
+impl JsKey {
+    pub fn from_value(v: &Value) -> Self {
+        match jsnum::decode_value(v) {
+            jsnum::JsValue::Str(s) => JsKey::Str(s),
+            jsnum::JsValue::Number(n) => JsKey::Num(n),
+            jsnum::JsValue::Bool(b) => JsKey::Bool(b),
+            jsnum::JsValue::Null => JsKey::Null,
+            jsnum::JsValue::Undefined => JsKey::Undefined,
+            other => JsKey::Str(jsnum::to_string_value(&other)),
+        }
+    }
+
+    pub fn to_encoded(&self) -> Value {
+        match self {
+            JsKey::Str(s) => Value::String(s.clone()),
+            JsKey::Num(n) => jsnum::encode_number(*n),
+            JsKey::Bool(b) => Value::Bool(*b),
+            JsKey::Null => Value::Null,
+            JsKey::Undefined => jsnum::encode_value(&jsnum::JsValue::Undefined),
+        }
+    }
+}
+
+/// T4d smart-inflow entity (JS shared object in `_inflowEntities` values).
+#[derive(Debug, Clone, PartialEq)]
+pub struct InflowEntity {
+    pub ts: TimeMs,
+    pub blk: JsKey,
+    pub price: f64,
+    pub amt: f64,
+    pub first_tok: f64,
+    pub bought_tok: f64,
+    pub sold_tok: f64,
+}
+
+impl InflowEntity {
+    pub fn to_encoded(&self) -> Value {
+        let mut m = serde_json::Map::new();
+        m.insert("ts".to_string(), jsnum::encode_number(self.ts));
+        m.insert("blk".to_string(), self.blk.to_encoded());
+        m.insert("price".to_string(), jsnum::encode_number(self.price));
+        m.insert("amt".to_string(), jsnum::encode_number(self.amt));
+        m.insert("firstTok".to_string(), jsnum::encode_number(self.first_tok));
+        m.insert("boughtTok".to_string(), jsnum::encode_number(self.bought_tok));
+        m.insert("soldTok".to_string(), jsnum::encode_number(self.sold_tok));
+        Value::Object(m)
+    }
+
+    pub fn from_encoded(v: &Value) -> Self {
+        let get = |k: &str| -> f64 {
+            match v.get(k) {
+                Some(x) => value_to_opt_f64(Some(x)).unwrap_or(f64::NAN),
+                None => f64::NAN,
+            }
+        };
+        let blk = match v.get("blk") {
+            Some(x) => JsKey::from_value(x),
+            None => JsKey::Undefined,
+        };
+        Self {
+            ts: get("ts"),
+            blk,
+            price: get("price"),
+            amt: get("amt"),
+            first_tok: get("firstTok"),
+            bought_tok: get("boughtTok"),
+            sold_tok: get("soldTok"),
+        }
+    }
+}
+
+/// T4d shared sybil roster stats (`sybil_stats` single source of truth for
+/// `sybilClusterHolderCircPct`/`holdersExSybil`/`buyVolumeBnbExSybil`).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct SybilStats {
+    pub active: bool,
+    pub cluster_net: f64,
+    pub cluster_holder_n: i64,
+    pub cluster_buy_bnb: f64,
 }
 
 /// JS `value_to_opt_f64` helper re-export for callers decoding fixture ticks.
