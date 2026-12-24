@@ -1,0 +1,5741 @@
+{
+  "schema": "web-case/v1",
+  "id": "w8-wallet-analysis",
+  "slice": "w8",
+  "description": "W8 wallet-analysis HTTP routes (token-count/experiments/profiles/labels/sync/stats; fake DB)",
+  "cases": [
+    {
+      "id": "w8-wa-token-count-empty",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/token-count",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "35"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "count": 0
+          }
+        },
+        "body_sha256": "7ca88b88689a2683af6c572badd8cfd796d46bca6b6a9b563198b6a452cbff63",
+        "body_length": 35,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              99
+            ],
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-token-count-dedup",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/token-count",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w8-11111111",
+              "experiment_name": "Exp W8 One",
+              "created_at": "2026-12-21T00:00:00.000Z",
+              "blockchain": "bsc",
+              "status": "completed"
+            },
+            {
+              "id": "exp-w8-22222222",
+              "experiment_name": "Exp W8 Two",
+              "created_at": "2026-12-20T00:00:00.000Z",
+              "blockchain": "bsc",
+              "status": "completed"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "experiment_id": "exp-w8-11111111",
+              "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "token_symbol": "AAA",
+              "blockchain": "bsc",
+              "human_judges": {
+                "category": "fake_pump",
+                "note": "judged"
+              }
+            },
+            {
+              "experiment_id": "exp-w8-11111111",
+              "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "token_symbol": "AAA",
+              "blockchain": "bsc",
+              "human_judges": {
+                "category": "low_quality"
+              }
+            },
+            {
+              "experiment_id": "exp-w8-11111111",
+              "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "token_symbol": "AAA",
+              "blockchain": null,
+              "human_judges": {
+                "category": "fake_pump",
+                "note": "judged"
+              }
+            },
+            {
+              "experiment_id": "exp-w8-11111111",
+              "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "token_symbol": "AAA",
+              "blockchain": "bsc",
+              "human_judges": {
+                "category": ""
+              }
+            },
+            {
+              "experiment_id": "exp-w8-11111111",
+              "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "token_symbol": "AAA",
+              "blockchain": "bsc",
+              "human_judges": null
+            },
+            {
+              "experiment_id": "exp-w8-11111111",
+              "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+              "token_symbol": null,
+              "blockchain": "bsc",
+              "human_judges": {
+                "category": "no_user"
+              }
+            },
+            {
+              "experiment_id": "exp-w8-11111111",
+              "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "token_symbol": "AAA",
+              "blockchain": "polygon",
+              "human_judges": {
+                "category": "high_quality"
+              }
+            },
+            {
+              "experiment_id": "exp-w8-22222222",
+              "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "token_symbol": "AAA",
+              "blockchain": "bsc",
+              "human_judges": {
+                "category": "mid_quality"
+              }
+            },
+            {
+              "experiment_id": "exp-w8-22222222",
+              "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+              "token_symbol": "AAA",
+              "blockchain": "bsc",
+              "human_judges": {
+                "category": "low_quality"
+              }
+            },
+            {
+              "experiment_id": "exp-w8-22222222",
+              "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "token_symbol": "AAA",
+              "blockchain": "polygon",
+              "human_judges": {
+                "category": "mid_quality"
+              }
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "35"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "count": 3
+          }
+        },
+        "body_sha256": "3f63e0db20fe17358135b839b5456d749184a7bb30201d018e91b6adac860798",
+        "body_length": 35,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              99
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "token_address, token_symbol, blockchain, human_judges",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w8-11111111"
+              ],
+              [
+                "not_is",
+                "human_judges",
+                null
+              ]
+            ],
+            "range": [
+              0,
+              99
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "token_address, token_symbol, blockchain, human_judges",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w8-22222222"
+              ],
+              [
+                "not_is",
+                "human_judges",
+                null
+              ]
+            ],
+            "range": [
+              0,
+              99
+            ],
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-token-count-experiments-error",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/token-count",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w8-11111111",
+              "experiment_name": "Exp W8 One",
+              "created_at": "2026-12-20T00:00:00.000Z",
+              "blockchain": "bsc",
+              "status": "completed"
+            }
+          ]
+        },
+        "errors": {
+          "experiments.select": {
+            "message": "experiments boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "44"
+        },
+        "json": {
+          "success": false,
+          "error": "experiments boom"
+        },
+        "body_sha256": "94742b43a271923035815c1e05d8ee28c3cbc582f9aa3b26d9027038673d2da5",
+        "body_length": 44,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              99
+            ],
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-token-count-tokens-error-swallowed",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/token-count",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w8-11111111",
+              "experiment_name": "Exp W8 One",
+              "created_at": "2026-12-20T00:00:00.000Z",
+              "blockchain": "bsc",
+              "status": "completed"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "experiment_id": "exp-w8-11111111",
+              "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "token_symbol": "AAA",
+              "blockchain": "bsc",
+              "human_judges": {
+                "category": "fake_pump",
+                "note": "judged"
+              }
+            }
+          ]
+        },
+        "errors": {
+          "experiment_tokens.select": {
+            "message": "tokens boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "35"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "count": 0
+          }
+        },
+        "body_sha256": "7ca88b88689a2683af6c572badd8cfd796d46bca6b6a9b563198b6a452cbff63",
+        "body_length": 35,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              99
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "token_address, token_symbol, blockchain, human_judges",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w8-11111111"
+              ],
+              [
+                "not_is",
+                "human_judges",
+                null
+              ]
+            ],
+            "range": [
+              0,
+              99
+            ],
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-token-count-tokens-57014-partial",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/token-count",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w8-11111111",
+              "experiment_name": "Exp W8 One",
+              "created_at": "2026-12-20T00:00:00.000Z",
+              "blockchain": "bsc",
+              "status": "completed"
+            }
+          ]
+        },
+        "errors": {
+          "experiment_tokens.select": [
+            null,
+            {
+              "code": "57014",
+              "message": "statement timeout"
+            }
+          ]
+        },
+        "calls": [],
+        "responses": {
+          "experiment_tokens.select": {
+            "synthetic": {
+              "page_sizes": [
+                100
+              ],
+              "row": {
+                "experiment_id": "exp-w8-11111111",
+                "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "token_symbol": "AAA",
+                "blockchain": "bsc",
+                "human_judges": {
+                  "category": "fake_pump",
+                  "note": "judged"
+                }
+              },
+              "count": 100
+            }
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "35"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "count": 1
+          }
+        },
+        "body_sha256": "9d8edfb5e1c7b30af14f11bda15642353cf04ca8037d5b2f0b6b8caa4b82273b",
+        "body_length": 35,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              99
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "token_address, token_symbol, blockchain, human_judges",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w8-11111111"
+              ],
+              [
+                "not_is",
+                "human_judges",
+                null
+              ]
+            ],
+            "range": [
+              0,
+              99
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "token_address, token_symbol, blockchain, human_judges",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w8-11111111"
+              ],
+              [
+                "not_is",
+                "human_judges",
+                null
+              ]
+            ],
+            "range": [
+              100,
+              199
+            ],
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-experiments-ok",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/experiments",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "exp-w8-11111111",
+              "experiment_name": "Exp W8 One",
+              "created_at": "2026-12-21T00:00:00.000Z",
+              "blockchain": "bsc",
+              "status": "completed"
+            },
+            {
+              "id": "exp-w8-22222222",
+              "experiment_name": "Exp W8 Two",
+              "created_at": "2026-12-20T00:00:00.000Z",
+              "blockchain": "bsc",
+              "status": "completed"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "experiment_id": "exp-w8-11111111",
+              "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "token_symbol": "AAA",
+              "blockchain": "bsc",
+              "human_judges": {
+                "category": "fake_pump",
+                "note": "judged"
+              }
+            },
+            {
+              "experiment_id": "exp-w8-11111111",
+              "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "token_symbol": "AAA",
+              "blockchain": "bsc",
+              "human_judges": {
+                "category": "fake_pump",
+                "note": "judged"
+              }
+            },
+            {
+              "experiment_id": "exp-w8-22222222",
+              "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+              "token_symbol": "AAA",
+              "blockchain": "bsc",
+              "human_judges": {
+                "category": "fake_pump",
+                "note": "judged"
+              }
+            }
+          ]
+        },
+        "errors": {
+          "experiment_tokens.count_head": [
+            null,
+            {
+              "message": "count boom"
+            }
+          ]
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "327"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "id": "exp-w8-11111111",
+              "experiment_name": "Exp W8 One",
+              "created_at": "2026-12-21T00:00:00.000Z",
+              "blockchain": "bsc",
+              "status": "completed",
+              "tokenCount": 2
+            },
+            {
+              "id": "exp-w8-22222222",
+              "experiment_name": "Exp W8 Two",
+              "created_at": "2026-12-20T00:00:00.000Z",
+              "blockchain": "bsc",
+              "status": "completed",
+              "tokenCount": 0
+            }
+          ]
+        },
+        "body_sha256": "39011f2e706e737b55b1aae46154847d913b2707d1fe3491a61326af08cd2ab3",
+        "body_length": 327,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name, created_at, blockchain, status",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "limit": 100,
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w8-11111111"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "exp-w8-22222222"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-experiments-empty",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/experiments",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "26"
+        },
+        "json": {
+          "success": true,
+          "data": []
+        },
+        "body_sha256": "b35b9264b97e135fed319953849ce5e95241f2e836f10e9a73bb7c9689113dba",
+        "body_length": 26,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name, created_at, blockchain, status",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "limit": 100,
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-experiments-db-error",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/experiments",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {
+          "experiments.select": {
+            "message": "exp list boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "41"
+        },
+        "json": {
+          "success": false,
+          "error": "exp list boom"
+        },
+        "body_sha256": "2c8bc56dc702d730eced4ae4826a53a0f912e572b273ac7e17b8ee936f50f94f",
+        "body_length": 41,
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, experiment_name, created_at, blockchain, status",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ]
+            ],
+            "limit": 100,
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-generate-profiles-empty",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallet-analysis/generate-profiles",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "41"
+        },
+        "json": {
+          "success": true,
+          "taskId": "1798156800000"
+        },
+        "body_sha256": "f7346d9ebbecce695a136a926770f5caba5c661cc77c9a84b11dc860660b341e",
+        "body_length": 41,
+        "db_calls_prefix": [],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-generate-profiles-no-body",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallet-analysis/generate-profiles",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": "null"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "76"
+        },
+        "json": {
+          "success": false,
+          "error": "Unexpected token 'n', \"null\" is not valid JSON"
+        },
+        "body_sha256": "514243956ca181bdea60cba32be4594cb74d684482d2e1eb3c431df122ef648d",
+        "body_length": 76,
+        "db_calls": [],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-status-unknown",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/generate-profiles/unknown-task/status",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallet_profiles": [
+            {
+              "id": "p1",
+              "wallet_address": "0x1111111111111111111111111111111111111111",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            },
+            {
+              "id": "p2",
+              "wallet_address": "0x2222222222222222222222222222222222222222",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "no_user",
+              "label": "good_holder",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T03:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "107"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "status": "completed",
+            "progress": 100,
+            "message": "完成",
+            "stats": {
+              "totalWallets": 2
+            }
+          }
+        },
+        "body_sha256": "00e0df736c355267ccb1507bda51b8a0b591274cd629c21e22f7c586e965e62e",
+        "body_length": 107,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "label, dominant_category",
+            "filters": [],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "updated_at",
+            "filters": [
+              [
+                "order",
+                "updated_at",
+                "desc"
+              ]
+            ],
+            "limit": 1,
+            "single": "maybeSingle",
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-status-unknown-empty",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/generate-profiles/no-such-task/status",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "107"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "status": "completed",
+            "progress": 100,
+            "message": "完成",
+            "stats": {
+              "totalWallets": 0
+            }
+          }
+        },
+        "body_sha256": "f30bbd75464752038cf86c132668407176b10174427febb8d4a2d114b6c23a9b",
+        "body_length": 107,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "label, dominant_category",
+            "filters": [],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "updated_at",
+            "filters": [
+              [
+                "order",
+                "updated_at",
+                "desc"
+              ]
+            ],
+            "limit": 1,
+            "single": "maybeSingle",
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-status-unknown-stats-error",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/generate-profiles/unknown-task/status",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallet_profiles": [
+            {
+              "id": "p1",
+              "wallet_address": "0x1111111111111111111111111111111111111111",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            },
+            {
+              "id": "p2",
+              "wallet_address": "0x2222222222222222222222222222222222222222",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "no_user",
+              "label": "good_holder",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T03:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "wallet_profiles.select": {
+            "message": "stats boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "38"
+        },
+        "json": {
+          "success": false,
+          "error": "stats boom"
+        },
+        "body_sha256": "5efbfd305c953b438b1a60739e2ba189ab2afa6e29c0c6424c16787951d6fce8",
+        "body_length": 38,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "label, dominant_category",
+            "filters": [],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-labels-default",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallet-analysis/generate-labels",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {}
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallet_profiles": [
+            {
+              "id": "l1",
+              "wallet_address": "0x1111111111111111111111111111111111111111",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {},
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            },
+            {
+              "id": "l2",
+              "wallet_address": "0x2222222222222222222222222222222222222222",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 1,
+                "no_user": 3
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            },
+            {
+              "id": "l3",
+              "wallet_address": "0x3333333333333333333333333333333333333333",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 5,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            },
+            {
+              "id": "l4",
+              "wallet_address": "0x4444444444444444444444444444444444444444",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1,
+                "low_quality": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            },
+            {
+              "id": "l5",
+              "wallet_address": "0x5555555555555555555555555555555555555555",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 2,
+                "no_user": 2,
+                "mid_quality": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "76"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "stats": {
+              "pump_group": 2,
+              "good_holder": 3,
+              "total": 5
+            }
+          }
+        },
+        "body_sha256": "4cdf61b1161f392f9094fbf3b79895c093fa863439ac9deda0a339b9690f83ee",
+        "body_length": 76,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "*",
+            "filters": [],
+            "body": null
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "wallet_address",
+                "0x1111111111111111111111111111111111111111"
+              ],
+              [
+                "eq",
+                "blockchain",
+                "bsc"
+              ]
+            ],
+            "body": {
+              "label": "good_holder",
+              "label_confidence": 0,
+              "label_reason": "无参与记录",
+              "synced": false,
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "wallet_address",
+                "0x2222222222222222222222222222222222222222"
+              ],
+              [
+                "eq",
+                "blockchain",
+                "bsc"
+              ]
+            ],
+            "body": {
+              "label": "good_holder",
+              "label_confidence": 0.75,
+              "label_reason": "单次试探性参与",
+              "synced": false,
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "wallet_address",
+                "0x3333333333333333333333333333333333333333"
+              ],
+              [
+                "eq",
+                "blockchain",
+                "bsc"
+              ]
+            ],
+            "body": {
+              "label": "pump_group",
+              "label_confidence": 0.8333333333333334,
+              "label_reason": "纯流水盘占比83.3%",
+              "synced": false,
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "wallet_address",
+                "0x4444444444444444444444444444444444444444"
+              ],
+              [
+                "eq",
+                "blockchain",
+                "bsc"
+              ]
+            ],
+            "body": {
+              "label": "pump_group",
+              "label_confidence": 0.48,
+              "label_reason": "混合型重度流水盘 (3次, 60.0%)",
+              "synced": false,
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "wallet_address",
+                "0x5555555555555555555555555555555555555555"
+              ],
+              [
+                "eq",
+                "blockchain",
+                "bsc"
+              ]
+            ],
+            "body": {
+              "label": "good_holder",
+              "label_confidence": 0.5,
+              "label_reason": "混合型轻度流水盘 (2次, 40.0%)",
+              "synced": false,
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-labels-override",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallet-analysis/generate-labels",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "algorithmConfig": {
+            "minFakePumpCount": 2
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallet_profiles": [
+            {
+              "id": "l1",
+              "wallet_address": "0x1111111111111111111111111111111111111111",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 2,
+                "no_user": 3
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "76"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "stats": {
+              "pump_group": 1,
+              "good_holder": 0,
+              "total": 1
+            }
+          }
+        },
+        "body_sha256": "bb7949b8a5921bed4dd2db11136f46b37263221ca49d6591e14f277ad0c23d02",
+        "body_length": 76,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "*",
+            "filters": [],
+            "body": null
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "wallet_address",
+                "0x1111111111111111111111111111111111111111"
+              ],
+              [
+                "eq",
+                "blockchain",
+                "bsc"
+              ]
+            ],
+            "body": {
+              "label": "pump_group",
+              "label_confidence": 0.32000000000000006,
+              "label_reason": "混合型重度流水盘 (2次, 40.0%)",
+              "synced": false,
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-labels-empty",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallet-analysis/generate-labels",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "algorithmConfig": {
+            "pureFakePumpThreshold": 0.9
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "76"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "stats": {
+              "pump_group": 0,
+              "good_holder": 0,
+              "total": 0
+            }
+          }
+        },
+        "body_sha256": "c9cd2ee33c7f802eb05b1d624356b204d63ffed3376db30e00bf31a182d5fa4d",
+        "body_length": 76,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "*",
+            "filters": [],
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-labels-update-error-ignored",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallet-analysis/generate-labels",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "algorithmConfig": null
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallet_profiles": [
+            {
+              "id": "l1",
+              "wallet_address": "0x1111111111111111111111111111111111111111",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {},
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "wallet_profiles.update": {
+            "message": "upd boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "76"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "stats": {
+              "pump_group": 0,
+              "good_holder": 1,
+              "total": 1
+            }
+          }
+        },
+        "body_sha256": "71db12f62f97560b3999ac3f3de06d850e5ef0d50c998630918316877e492bc4",
+        "body_length": 76,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "*",
+            "filters": [],
+            "body": null
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "wallet_address",
+                "0x1111111111111111111111111111111111111111"
+              ],
+              [
+                "eq",
+                "blockchain",
+                "bsc"
+              ]
+            ],
+            "body": {
+              "label": "good_holder",
+              "label_confidence": 0,
+              "label_reason": "无参与记录",
+              "synced": false,
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-labels-null-categories",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallet-analysis/generate-labels",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {}
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallet_profiles": [
+            {
+              "id": "p1",
+              "wallet_address": "0x1111111111111111111111111111111111111111",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": null,
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "80"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot read properties of null (reading 'fake_pump')"
+        },
+        "body_sha256": "98002886a7fe6f72157d005fc1f6330daa4e869504af034c3367554b822086a3",
+        "body_length": 80,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "*",
+            "filters": [],
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-labels-no-body",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallet-analysis/generate-labels",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "107"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot destructure property 'algorithmConfig' of 'req.body' as it is undefined."
+        },
+        "body_sha256": "be4f81282efa72bcb92644045fdab697a95eab8b5a4811c13619c24962081849",
+        "body_length": 107,
+        "db_calls": [],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-labels-select-error",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallet-analysis/generate-labels",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {}
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {
+          "wallet_profiles.select": {
+            "message": "select boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "39"
+        },
+        "json": {
+          "success": false,
+          "error": "select boom"
+        },
+        "body_sha256": "9f90dd8e92b5cd834ded367fc8a69abba9bdb372b8a4562f8ac7a64f8cc776be",
+        "body_length": 39,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "*",
+            "filters": [],
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-labels-array-body",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallet-analysis/generate-labels",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": []
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallet_profiles": [
+            {
+              "id": "l2",
+              "wallet_address": "0x2222222222222222222222222222222222222222",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 1,
+                "no_user": 3
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "76"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "stats": {
+              "pump_group": 0,
+              "good_holder": 1,
+              "total": 1
+            }
+          }
+        },
+        "body_sha256": "71db12f62f97560b3999ac3f3de06d850e5ef0d50c998630918316877e492bc4",
+        "body_length": 76,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "*",
+            "filters": [],
+            "body": null
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "wallet_address",
+                "0x2222222222222222222222222222222222222222"
+              ],
+              [
+                "eq",
+                "blockchain",
+                "bsc"
+              ]
+            ],
+            "body": {
+              "label": "good_holder",
+              "label_confidence": 0.75,
+              "label_reason": "单次试探性参与",
+              "synced": false,
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-sync-upsert-default",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallet-analysis/sync-to-wallets",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {}
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallet_profiles": [
+            {
+              "id": "p1",
+              "wallet_address": "0x1111111111111111111111111111111111111111",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            },
+            {
+              "id": "p2",
+              "wallet_address": "0x2222222222222222222222222222222222222222",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "good_holder",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            }
+          ],
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0x1111111111111111111111111111111111111111",
+              "chain": "bsc",
+              "name": "pump_group钱包",
+              "category": "pump_group"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "62"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "updated": 1,
+            "inserted": 1,
+            "skipped": 0
+          }
+        },
+        "body_sha256": "2d933aa67b68d247814a087bef078bb5b7e89511849632c3d74dc51363892ff2",
+        "body_length": 62,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "wallet_address, label, label_reason",
+            "filters": [
+              [
+                "not_is",
+                "label",
+                null
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "id",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x1111111111111111111111111111111111111111"
+              ]
+            ],
+            "single": "maybeSingle",
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "w1"
+              ]
+            ],
+            "body": {
+              "category": "pump_group"
+            }
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "id",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x2222222222222222222222222222222222222222"
+              ]
+            ],
+            "single": "maybeSingle",
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "insert",
+            "filters": [],
+            "body": {
+              "address": "0x2222222222222222222222222222222222222222",
+              "category": "good_holder",
+              "name": "good_holder钱包"
+            }
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "update",
+            "filters": [
+              [
+                "not_is",
+                "label",
+                null
+              ]
+            ],
+            "body": {
+              "synced": true
+            }
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-sync-insert",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallet-analysis/sync-to-wallets",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "mode": "insert"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallet_profiles": [
+            {
+              "id": "p1",
+              "wallet_address": "0x1111111111111111111111111111111111111111",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            },
+            {
+              "id": "p2",
+              "wallet_address": "0x2222222222222222222222222222222222222222",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "good_holder",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            }
+          ],
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0x1111111111111111111111111111111111111111",
+              "chain": "bsc",
+              "name": "pump_group钱包",
+              "category": "pump_group"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "62"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "updated": 0,
+            "inserted": 1,
+            "skipped": 1
+          }
+        },
+        "body_sha256": "fbffec40b9ad81966c51e12e8ec7e51cea7457128413b37584605db30e2cb08a",
+        "body_length": 62,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "wallet_address, label, label_reason",
+            "filters": [
+              [
+                "not_is",
+                "label",
+                null
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "id",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x1111111111111111111111111111111111111111"
+              ]
+            ],
+            "single": "maybeSingle",
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "id",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x2222222222222222222222222222222222222222"
+              ]
+            ],
+            "single": "maybeSingle",
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "insert",
+            "filters": [],
+            "body": {
+              "address": "0x2222222222222222222222222222222222222222",
+              "category": "good_holder",
+              "name": "good_holder钱包"
+            }
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "update",
+            "filters": [
+              [
+                "not_is",
+                "label",
+                null
+              ]
+            ],
+            "body": {
+              "synced": true
+            }
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-sync-insert-error",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallet-analysis/sync-to-wallets",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "mode": "insert"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallet_profiles": [
+            {
+              "id": "p2",
+              "wallet_address": "0x2222222222222222222222222222222222222222",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "good_holder",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            }
+          ],
+          "wallets": []
+        },
+        "errors": {
+          "wallets.insert": {
+            "message": "ins boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "62"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "updated": 0,
+            "inserted": 0,
+            "skipped": 0
+          }
+        },
+        "body_sha256": "58ff96713bcc0c29222d3d017ba473ddd8a39341105db58197f908df3f9f897b",
+        "body_length": 62,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "wallet_address, label, label_reason",
+            "filters": [
+              [
+                "not_is",
+                "label",
+                null
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "id",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x2222222222222222222222222222222222222222"
+              ]
+            ],
+            "single": "maybeSingle",
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "insert",
+            "filters": [],
+            "body": {
+              "address": "0x2222222222222222222222222222222222222222",
+              "category": "good_holder",
+              "name": "good_holder钱包"
+            }
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "update",
+            "filters": [
+              [
+                "not_is",
+                "label",
+                null
+              ]
+            ],
+            "body": {
+              "synced": true
+            }
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-sync-update-error-sequence",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallet-analysis/sync-to-wallets",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "mode": "update"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallet_profiles": [
+            {
+              "id": "p1",
+              "wallet_address": "0x1111111111111111111111111111111111111111",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            },
+            {
+              "id": "p2",
+              "wallet_address": "0x2222222222222222222222222222222222222222",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "good_holder",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            }
+          ],
+          "wallets": []
+        },
+        "errors": {
+          "wallets.update": [
+            null,
+            {
+              "message": "upd boom"
+            }
+          ]
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "62"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "updated": 1,
+            "inserted": 0,
+            "skipped": 0
+          }
+        },
+        "body_sha256": "32f0c9f442aa8120af82789b6772e787365705b97b3a27b027de44d51d6e653b",
+        "body_length": 62,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "wallet_address, label, label_reason",
+            "filters": [
+              [
+                "not_is",
+                "label",
+                null
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "update",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x1111111111111111111111111111111111111111"
+              ]
+            ],
+            "body": {
+              "category": "pump_group"
+            }
+          },
+          {
+            "table": "wallets",
+            "op": "update",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x2222222222222222222222222222222222222222"
+              ]
+            ],
+            "body": {
+              "category": "good_holder"
+            }
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "update",
+            "filters": [
+              [
+                "not_is",
+                "label",
+                null
+              ]
+            ],
+            "body": {
+              "synced": true
+            }
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-sync-unknown-mode-upsert",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallet-analysis/sync-to-wallets",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "mode": "weird"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallet_profiles": [
+            {
+              "id": "p2",
+              "wallet_address": "0x2222222222222222222222222222222222222222",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "good_holder",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            }
+          ],
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "62"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "updated": 0,
+            "inserted": 1,
+            "skipped": 0
+          }
+        },
+        "body_sha256": "e2cb146c6fe25977a322203325f139db9ff44c953db165a93eca513dddbc94f3",
+        "body_length": 62,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "wallet_address, label, label_reason",
+            "filters": [
+              [
+                "not_is",
+                "label",
+                null
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "id",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x2222222222222222222222222222222222222222"
+              ]
+            ],
+            "single": "maybeSingle",
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "insert",
+            "filters": [],
+            "body": {
+              "address": "0x2222222222222222222222222222222222222222",
+              "category": "good_holder",
+              "name": "good_holder钱包"
+            }
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "update",
+            "filters": [
+              [
+                "not_is",
+                "label",
+                null
+              ]
+            ],
+            "body": {
+              "synced": true
+            }
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-sync-upsert-insert-error-counts",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallet-analysis/sync-to-wallets",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "mode": "upsert"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallet_profiles": [
+            {
+              "id": "p2",
+              "wallet_address": "0x2222222222222222222222222222222222222222",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "good_holder",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            }
+          ],
+          "wallets": []
+        },
+        "errors": {
+          "wallets.insert": {
+            "message": "ins boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "62"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "updated": 0,
+            "inserted": 1,
+            "skipped": 0
+          }
+        },
+        "body_sha256": "e2cb146c6fe25977a322203325f139db9ff44c953db165a93eca513dddbc94f3",
+        "body_length": 62,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "wallet_address, label, label_reason",
+            "filters": [
+              [
+                "not_is",
+                "label",
+                null
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "id",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x2222222222222222222222222222222222222222"
+              ]
+            ],
+            "single": "maybeSingle",
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "insert",
+            "filters": [],
+            "body": {
+              "address": "0x2222222222222222222222222222222222222222",
+              "category": "good_holder",
+              "name": "good_holder钱包"
+            }
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "update",
+            "filters": [
+              [
+                "not_is",
+                "label",
+                null
+              ]
+            ],
+            "body": {
+              "synced": true
+            }
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-sync-upsert-update-error-counts",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallet-analysis/sync-to-wallets",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "mode": "upsert"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallet_profiles": [
+            {
+              "id": "p1",
+              "wallet_address": "0x1111111111111111111111111111111111111111",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            }
+          ],
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0x1111111111111111111111111111111111111111",
+              "chain": "bsc",
+              "name": "pump_group钱包",
+              "category": "pump_group"
+            }
+          ]
+        },
+        "errors": {
+          "wallets.update": {
+            "message": "upd boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "62"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "updated": 1,
+            "inserted": 0,
+            "skipped": 0
+          }
+        },
+        "body_sha256": "32f0c9f442aa8120af82789b6772e787365705b97b3a27b027de44d51d6e653b",
+        "body_length": 62,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "wallet_address, label, label_reason",
+            "filters": [
+              [
+                "not_is",
+                "label",
+                null
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "id",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x1111111111111111111111111111111111111111"
+              ]
+            ],
+            "single": "maybeSingle",
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "w1"
+              ]
+            ],
+            "body": {
+              "category": "pump_group"
+            }
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "update",
+            "filters": [
+              [
+                "not_is",
+                "label",
+                null
+              ]
+            ],
+            "body": {
+              "synced": true
+            }
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-sync-no-body",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallet-analysis/sync-to-wallets",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "80"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot read properties of undefined (reading 'mode')"
+        },
+        "body_sha256": "1982f8bf0c76a394be243f3f2092fd25c86fb45a4809e082ae8103b0f64f8fb9",
+        "body_length": 80,
+        "db_calls": [],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-sync-select-error",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallet-analysis/sync-to-wallets",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "mode": "upsert"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {
+          "wallet_profiles.select": {
+            "message": "sync sel boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "41"
+        },
+        "json": {
+          "success": false,
+          "error": "sync sel boom"
+        },
+        "body_sha256": "9213af726f0b0e5d064fe00f1730320639d5c6fe2c1ccae1d2029302102628a7",
+        "body_length": 41,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "wallet_address, label, label_reason",
+            "filters": [
+              [
+                "not_is",
+                "label",
+                null
+              ]
+            ],
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-profiles-default",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/profiles",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallet_profiles": [
+            {
+              "id": "p1",
+              "wallet_address": "0x1111111111111111111111111111111111111111",
+              "blockchain": "bsc",
+              "total_participations": 5,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            },
+            {
+              "id": "p2",
+              "wallet_address": "0x2222222222222222222222222222222222222222",
+              "blockchain": "bsc",
+              "total_participations": 10,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "no_user",
+              "label": "good_holder",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            },
+            {
+              "id": "p3",
+              "wallet_address": "0x3333333333333333333333333333333333333333",
+              "blockchain": "bsc",
+              "total_participations": 2,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "low_quality",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "1177"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "profiles": [
+              {
+                "id": "p2",
+                "wallet_address": "0x2222222222222222222222222222222222222222",
+                "blockchain": "bsc",
+                "total_participations": 10,
+                "early_trade_count": 4,
+                "categories": {
+                  "fake_pump": 3,
+                  "no_user": 1
+                },
+                "dominant_category": "no_user",
+                "label": "good_holder",
+                "label_confidence": 0.75,
+                "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+                "synced": false,
+                "updated_at": "2026-12-20T01:00:00.000Z"
+              },
+              {
+                "id": "p1",
+                "wallet_address": "0x1111111111111111111111111111111111111111",
+                "blockchain": "bsc",
+                "total_participations": 5,
+                "early_trade_count": 4,
+                "categories": {
+                  "fake_pump": 3,
+                  "no_user": 1
+                },
+                "dominant_category": "fake_pump",
+                "label": "pump_group",
+                "label_confidence": 0.75,
+                "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+                "synced": false,
+                "updated_at": "2026-12-20T01:00:00.000Z"
+              },
+              {
+                "id": "p3",
+                "wallet_address": "0x3333333333333333333333333333333333333333",
+                "blockchain": "bsc",
+                "total_participations": 2,
+                "early_trade_count": 4,
+                "categories": {
+                  "fake_pump": 3,
+                  "no_user": 1
+                },
+                "dominant_category": "low_quality",
+                "label": "pump_group",
+                "label_confidence": 0.75,
+                "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+                "synced": false,
+                "updated_at": "2026-12-20T01:00:00.000Z"
+              }
+            ],
+            "total": 3,
+            "page": 1,
+            "limit": 50
+          }
+        },
+        "body_sha256": "288401f0d83c192d264f729a07775bc4749eac460942c95c555f81d2d8521746",
+        "body_length": 1177,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "total_participations",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              49
+            ],
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-profiles-filter-pagination",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/profiles",
+        "headers": {},
+        "query": {
+          "label": "pump_group",
+          "dominant_category": "fake_pump",
+          "search": "0xAB",
+          "page": "2",
+          "limit": "3"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallet_profiles": [
+            {
+              "id": "p1",
+              "wallet_address": "0xAB01010101010101010101010101010101010101",
+              "blockchain": "bsc",
+              "total_participations": 9,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            },
+            {
+              "id": "p2",
+              "wallet_address": "0xab02020202020202020202020202020202020202",
+              "blockchain": "bsc",
+              "total_participations": 7,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            },
+            {
+              "id": "p3",
+              "wallet_address": "0xab03030303030303030303030303030303030303",
+              "blockchain": "bsc",
+              "total_participations": 6,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            },
+            {
+              "id": "p4",
+              "wallet_address": "0xab04040404040404040404040404040404040404",
+              "blockchain": "bsc",
+              "total_participations": 5,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            },
+            {
+              "id": "p5",
+              "wallet_address": "0xab05050505050505050505050505050505050505",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            },
+            {
+              "id": "p6",
+              "wallet_address": "0xcd06060606060606060606060606060606060606",
+              "blockchain": "bsc",
+              "total_participations": 8,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "805"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "profiles": [
+              {
+                "id": "p4",
+                "wallet_address": "0xab04040404040404040404040404040404040404",
+                "blockchain": "bsc",
+                "total_participations": 5,
+                "early_trade_count": 4,
+                "categories": {
+                  "fake_pump": 3,
+                  "no_user": 1
+                },
+                "dominant_category": "fake_pump",
+                "label": "pump_group",
+                "label_confidence": 0.75,
+                "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+                "synced": false,
+                "updated_at": "2026-12-20T01:00:00.000Z"
+              },
+              {
+                "id": "p5",
+                "wallet_address": "0xab05050505050505050505050505050505050505",
+                "blockchain": "bsc",
+                "total_participations": 4,
+                "early_trade_count": 4,
+                "categories": {
+                  "fake_pump": 3,
+                  "no_user": 1
+                },
+                "dominant_category": "fake_pump",
+                "label": "pump_group",
+                "label_confidence": 0.75,
+                "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+                "synced": false,
+                "updated_at": "2026-12-20T01:00:00.000Z"
+              }
+            ],
+            "total": 5,
+            "page": 2,
+            "limit": 3
+          }
+        },
+        "body_sha256": "c9e712857ffb5db8df2b574e0a46599e9123ef53782475c706f64ad3086e6e75",
+        "body_length": 805,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "label",
+                "pump_group"
+              ],
+              [
+                "eq",
+                "dominant_category",
+                "fake_pump"
+              ],
+              [
+                "ilike",
+                "wallet_address",
+                "%0xAB%"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "label",
+                "pump_group"
+              ],
+              [
+                "eq",
+                "dominant_category",
+                "fake_pump"
+              ],
+              [
+                "ilike",
+                "wallet_address",
+                "%0xAB%"
+              ],
+              [
+                "order",
+                "total_participations",
+                "desc"
+              ]
+            ],
+            "range": [
+              3,
+              5
+            ],
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-profiles-invalid-page-limit-defaults",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/profiles",
+        "headers": {},
+        "query": {
+          "page": "abc",
+          "limit": "0",
+          "label": "",
+          "search": ""
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallet_profiles": [
+            {
+              "id": "p1",
+              "wallet_address": "0x1111111111111111111111111111111111111111",
+              "blockchain": "bsc",
+              "total_participations": 5,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            },
+            {
+              "id": "p2",
+              "wallet_address": "0x2222222222222222222222222222222222222222",
+              "blockchain": "bsc",
+              "total_participations": 10,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "no_user",
+              "label": "good_holder",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            },
+            {
+              "id": "p3",
+              "wallet_address": "0x3333333333333333333333333333333333333333",
+              "blockchain": "bsc",
+              "total_participations": 2,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "low_quality",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "1177"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "profiles": [
+              {
+                "id": "p2",
+                "wallet_address": "0x2222222222222222222222222222222222222222",
+                "blockchain": "bsc",
+                "total_participations": 10,
+                "early_trade_count": 4,
+                "categories": {
+                  "fake_pump": 3,
+                  "no_user": 1
+                },
+                "dominant_category": "no_user",
+                "label": "good_holder",
+                "label_confidence": 0.75,
+                "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+                "synced": false,
+                "updated_at": "2026-12-20T01:00:00.000Z"
+              },
+              {
+                "id": "p1",
+                "wallet_address": "0x1111111111111111111111111111111111111111",
+                "blockchain": "bsc",
+                "total_participations": 5,
+                "early_trade_count": 4,
+                "categories": {
+                  "fake_pump": 3,
+                  "no_user": 1
+                },
+                "dominant_category": "fake_pump",
+                "label": "pump_group",
+                "label_confidence": 0.75,
+                "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+                "synced": false,
+                "updated_at": "2026-12-20T01:00:00.000Z"
+              },
+              {
+                "id": "p3",
+                "wallet_address": "0x3333333333333333333333333333333333333333",
+                "blockchain": "bsc",
+                "total_participations": 2,
+                "early_trade_count": 4,
+                "categories": {
+                  "fake_pump": 3,
+                  "no_user": 1
+                },
+                "dominant_category": "low_quality",
+                "label": "pump_group",
+                "label_confidence": 0.75,
+                "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+                "synced": false,
+                "updated_at": "2026-12-20T01:00:00.000Z"
+              }
+            ],
+            "total": 3,
+            "page": 1,
+            "limit": 50
+          }
+        },
+        "body_sha256": "288401f0d83c192d264f729a07775bc4749eac460942c95c555f81d2d8521746",
+        "body_length": 1177,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "total_participations",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              49
+            ],
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-profiles-negative-limit",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/profiles",
+        "headers": {},
+        "query": {
+          "page": "1",
+          "limit": "-1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallet_profiles": [
+            {
+              "id": "p1",
+              "wallet_address": "0x1111111111111111111111111111111111111111",
+              "blockchain": "bsc",
+              "total_participations": 5,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            },
+            {
+              "id": "p2",
+              "wallet_address": "0x2222222222222222222222222222222222222222",
+              "blockchain": "bsc",
+              "total_participations": 10,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "no_user",
+              "label": "good_holder",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            },
+            {
+              "id": "p3",
+              "wallet_address": "0x3333333333333333333333333333333333333333",
+              "blockchain": "bsc",
+              "total_participations": 2,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "low_quality",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "59"
+        },
+        "json": {
+          "success": false,
+          "error": "Requested range not satisfiable"
+        },
+        "body_sha256": "8366a9fe83373103ce7a07d76ae7a3b18e7f133eb64c64a515c1497295727225",
+        "body_length": 59,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "total_participations",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              -2
+            ],
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-profiles-count-error-continues",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/profiles",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallet_profiles": [
+            {
+              "id": "p1",
+              "wallet_address": "0x1111111111111111111111111111111111111111",
+              "blockchain": "bsc",
+              "total_participations": 5,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            },
+            {
+              "id": "p2",
+              "wallet_address": "0x2222222222222222222222222222222222222222",
+              "blockchain": "bsc",
+              "total_participations": 10,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "no_user",
+              "label": "good_holder",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            },
+            {
+              "id": "p3",
+              "wallet_address": "0x3333333333333333333333333333333333333333",
+              "blockchain": "bsc",
+              "total_participations": 2,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "low_quality",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "wallet_profiles.count_head": {
+            "message": "count boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "1177"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "profiles": [
+              {
+                "id": "p2",
+                "wallet_address": "0x2222222222222222222222222222222222222222",
+                "blockchain": "bsc",
+                "total_participations": 10,
+                "early_trade_count": 4,
+                "categories": {
+                  "fake_pump": 3,
+                  "no_user": 1
+                },
+                "dominant_category": "no_user",
+                "label": "good_holder",
+                "label_confidence": 0.75,
+                "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+                "synced": false,
+                "updated_at": "2026-12-20T01:00:00.000Z"
+              },
+              {
+                "id": "p1",
+                "wallet_address": "0x1111111111111111111111111111111111111111",
+                "blockchain": "bsc",
+                "total_participations": 5,
+                "early_trade_count": 4,
+                "categories": {
+                  "fake_pump": 3,
+                  "no_user": 1
+                },
+                "dominant_category": "fake_pump",
+                "label": "pump_group",
+                "label_confidence": 0.75,
+                "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+                "synced": false,
+                "updated_at": "2026-12-20T01:00:00.000Z"
+              },
+              {
+                "id": "p3",
+                "wallet_address": "0x3333333333333333333333333333333333333333",
+                "blockchain": "bsc",
+                "total_participations": 2,
+                "early_trade_count": 4,
+                "categories": {
+                  "fake_pump": 3,
+                  "no_user": 1
+                },
+                "dominant_category": "low_quality",
+                "label": "pump_group",
+                "label_confidence": 0.75,
+                "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+                "synced": false,
+                "updated_at": "2026-12-20T01:00:00.000Z"
+              }
+            ],
+            "total": 0,
+            "page": 1,
+            "limit": 50
+          }
+        },
+        "body_sha256": "3397d1af67dcbfc8e95f618f9bba8c2b1e34347175bfe6de4b8cab4f9ba1f631",
+        "body_length": 1177,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "total_participations",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              49
+            ],
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-profiles-data-error",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/profiles",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallet_profiles": [
+            {
+              "id": "p1",
+              "wallet_address": "0x1111111111111111111111111111111111111111",
+              "blockchain": "bsc",
+              "total_participations": 5,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            },
+            {
+              "id": "p2",
+              "wallet_address": "0x2222222222222222222222222222222222222222",
+              "blockchain": "bsc",
+              "total_participations": 10,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "no_user",
+              "label": "good_holder",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            },
+            {
+              "id": "p3",
+              "wallet_address": "0x3333333333333333333333333333333333333333",
+              "blockchain": "bsc",
+              "total_participations": 2,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "low_quality",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "wallet_profiles.select": {
+            "message": "data boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "data boom"
+        },
+        "body_sha256": "0ecb701c589a282fbef3c768e5d69d3c7241f2a492dcd09afc3d6f4c7528cd96",
+        "body_length": 37,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "total_participations",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              49
+            ],
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-profiles-repeated-query",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/profiles",
+        "headers": {},
+        "query": {
+          "label": [
+            "pump_group",
+            "good_holder"
+          ],
+          "page": [
+            "2",
+            "9"
+          ],
+          "limit": [
+            "7",
+            "8"
+          ]
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallet_profiles": [
+            {
+              "id": "p1",
+              "wallet_address": "0x1111111111111111111111111111111111111111",
+              "blockchain": "bsc",
+              "total_participations": 5,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            },
+            {
+              "id": "p2",
+              "wallet_address": "0x2222222222222222222222222222222222222222",
+              "blockchain": "bsc",
+              "total_participations": 10,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "no_user",
+              "label": "good_holder",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            },
+            {
+              "id": "p3",
+              "wallet_address": "0x3333333333333333333333333333333333333333",
+              "blockchain": "bsc",
+              "total_participations": 2,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "low_quality",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "68"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "profiles": [],
+            "total": 0,
+            "page": 2,
+            "limit": 7
+          }
+        },
+        "body_sha256": "cbddd4957cf62129b5e1810b4db79cb061686e9587cdc1cdd73cc70d392db3fe",
+        "body_length": 68,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "label",
+                [
+                  "pump_group",
+                  "good_holder"
+                ]
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "label",
+                [
+                  "pump_group",
+                  "good_holder"
+                ]
+              ],
+              [
+                "order",
+                "total_participations",
+                "desc"
+              ]
+            ],
+            "range": [
+              7,
+              13
+            ],
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-profile-found-default-chain",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/profiles/0x1111111111111111111111111111111111111111",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallet_profiles": [
+            {
+              "id": "p1",
+              "wallet_address": "0x1111111111111111111111111111111111111111",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "392"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "p1",
+            "wallet_address": "0x1111111111111111111111111111111111111111",
+            "blockchain": "bsc",
+            "total_participations": 4,
+            "early_trade_count": 4,
+            "categories": {
+              "fake_pump": 3,
+              "no_user": 1
+            },
+            "dominant_category": "fake_pump",
+            "label": "pump_group",
+            "label_confidence": 0.75,
+            "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+            "synced": false,
+            "updated_at": "2026-12-20T01:00:00.000Z"
+          }
+        },
+        "body_sha256": "bb15e7896f40a43fc2c2a6156def8eb8c781ecde1a8a855a15ecffbaec1eaa2f",
+        "body_length": 392,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "wallet_address",
+                "0x1111111111111111111111111111111111111111"
+              ],
+              [
+                "eq",
+                "blockchain",
+                "bsc"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-profile-found-query-chain",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/profiles/0x1111111111111111111111111111111111111111",
+        "headers": {},
+        "query": {
+          "blockchain": "eth"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallet_profiles": [
+            {
+              "id": "p1",
+              "wallet_address": "0x1111111111111111111111111111111111111111",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            },
+            {
+              "id": "p2",
+              "wallet_address": "0x1111111111111111111111111111111111111111",
+              "blockchain": "eth",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "392"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "p2",
+            "wallet_address": "0x1111111111111111111111111111111111111111",
+            "blockchain": "eth",
+            "total_participations": 4,
+            "early_trade_count": 4,
+            "categories": {
+              "fake_pump": 3,
+              "no_user": 1
+            },
+            "dominant_category": "fake_pump",
+            "label": "pump_group",
+            "label_confidence": 0.75,
+            "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+            "synced": false,
+            "updated_at": "2026-12-20T01:00:00.000Z"
+          }
+        },
+        "body_sha256": "697e4057db6ca3baa2307b8b22662d0d19654d57a1bceaa378dde70bf8767775",
+        "body_length": 392,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "wallet_address",
+                "0x1111111111111111111111111111111111111111"
+              ],
+              [
+                "eq",
+                "blockchain",
+                "eth"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-profile-empty-chain-defaults-bsc",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/profiles/0x1111111111111111111111111111111111111111",
+        "headers": {},
+        "query": {
+          "blockchain": ""
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallet_profiles": [
+            {
+              "id": "p1",
+              "wallet_address": "0x1111111111111111111111111111111111111111",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "392"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "p1",
+            "wallet_address": "0x1111111111111111111111111111111111111111",
+            "blockchain": "bsc",
+            "total_participations": 4,
+            "early_trade_count": 4,
+            "categories": {
+              "fake_pump": 3,
+              "no_user": 1
+            },
+            "dominant_category": "fake_pump",
+            "label": "pump_group",
+            "label_confidence": 0.75,
+            "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+            "synced": false,
+            "updated_at": "2026-12-20T01:00:00.000Z"
+          }
+        },
+        "body_sha256": "bb15e7896f40a43fc2c2a6156def8eb8c781ecde1a8a855a15ecffbaec1eaa2f",
+        "body_length": 392,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "wallet_address",
+                "0x1111111111111111111111111111111111111111"
+              ],
+              [
+                "eq",
+                "blockchain",
+                "bsc"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-profile-not-found",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/profiles/0x3333333333333333333333333333333333333333",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallet_profiles": [
+            {
+              "id": "p1",
+              "wallet_address": "0x1111111111111111111111111111111111111111",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "49"
+        },
+        "json": {
+          "success": false,
+          "error": "钱包画像不存在"
+        },
+        "body_sha256": "88fd07850f3c9d5ffcc88c12d2905f4005dff8a7d9f6490729c555dce8afa44d",
+        "body_length": 49,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "wallet_address",
+                "0x3333333333333333333333333333333333333333"
+              ],
+              [
+                "eq",
+                "blockchain",
+                "bsc"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-profile-db-error-404",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/profiles/0x1111111111111111111111111111111111111111",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {
+          "wallet_profiles.select": {
+            "message": "profile boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "49"
+        },
+        "json": {
+          "success": false,
+          "error": "钱包画像不存在"
+        },
+        "body_sha256": "88fd07850f3c9d5ffcc88c12d2905f4005dff8a7d9f6490729c555dce8afa44d",
+        "body_length": 49,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "wallet_address",
+                "0x1111111111111111111111111111111111111111"
+              ],
+              [
+                "eq",
+                "blockchain",
+                "bsc"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-profile-encoded-address",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/profiles/0xAB%2FCD",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallet_profiles": [
+            {
+              "id": "p1",
+              "wallet_address": "0xAB/CD",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "357"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "p1",
+            "wallet_address": "0xAB/CD",
+            "blockchain": "bsc",
+            "total_participations": 4,
+            "early_trade_count": 4,
+            "categories": {
+              "fake_pump": 3,
+              "no_user": 1
+            },
+            "dominant_category": "fake_pump",
+            "label": "pump_group",
+            "label_confidence": 0.75,
+            "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+            "synced": false,
+            "updated_at": "2026-12-20T01:00:00.000Z"
+          }
+        },
+        "body_sha256": "c97908db3cd555e9e6c85ea83f6951a43dfd9f3408b1a09d53d8c896cd136da1",
+        "body_length": 357,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "wallet_address",
+                "0xAB/CD"
+              ],
+              [
+                "eq",
+                "blockchain",
+                "bsc"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-profile-malformed-percent",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/profiles/0x%ZZ",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "58"
+        },
+        "json": {
+          "success": false,
+          "error": "Failed to decode param '0x%ZZ'"
+        },
+        "body_sha256": "eb7d1ad9a917801283774c6672beb53b72c8d4cfa9a043a099deac473a000a43",
+        "body_length": 58,
+        "db_calls": [],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-stats-ok",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/stats",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallet_profiles": [
+            {
+              "id": "p1",
+              "wallet_address": "0x1111111111111111111111111111111111111111",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            },
+            {
+              "id": "p2",
+              "wallet_address": "0x2222222222222222222222222222222222222222",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T03:00:00.000Z"
+            },
+            {
+              "id": "p3",
+              "wallet_address": "0x3333333333333333333333333333333333333333",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": null,
+              "label": null,
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": null
+            },
+            {
+              "id": "p4",
+              "wallet_address": "0x4444444444444444444444444444444444444444",
+              "blockchain": "bsc",
+              "total_participations": 4,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "",
+              "label": "good_holder",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T02:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "140"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "totalProfiles": 4,
+            "labelStats": {
+              "pump_group": 2,
+              "good_holder": 1
+            },
+            "categoryStats": {
+              "fake_pump": 2
+            },
+            "lastUpdated": null
+          }
+        },
+        "body_sha256": "8da4963d2094406b2d59b8bdcc0e3f0fc07b90aec9464ee4204cfdf64053e04c",
+        "body_length": 140,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "label, dominant_category",
+            "filters": [],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "updated_at",
+            "filters": [
+              [
+                "order",
+                "updated_at",
+                "desc"
+              ]
+            ],
+            "limit": 1,
+            "single": "maybeSingle",
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-stats-empty",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/stats",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "97"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "totalProfiles": 0,
+            "labelStats": {},
+            "categoryStats": {},
+            "lastUpdated": null
+          }
+        },
+        "body_sha256": "b24de1b9920cc5003bdd05bd2341eac7408447d6247b424d89ddc7b41d41ec11",
+        "body_length": 97,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "label, dominant_category",
+            "filters": [],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "updated_at",
+            "filters": [
+              [
+                "order",
+                "updated_at",
+                "desc"
+              ]
+            ],
+            "limit": 1,
+            "single": "maybeSingle",
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-stats-count-error-ignored",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/stats",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallet_profiles": [
+            {
+              "id": "p1",
+              "wallet_address": "0x1111111111111111111111111111111111111111",
+              "blockchain": "bsc",
+              "total_participations": 5,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "wallet_profiles.count_head": {
+            "message": "count boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "146"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "totalProfiles": 0,
+            "labelStats": {
+              "pump_group": 1
+            },
+            "categoryStats": {
+              "fake_pump": 1
+            },
+            "lastUpdated": "2026-12-20T01:00:00.000Z"
+          }
+        },
+        "body_sha256": "3625522a65973f3d937732413cb381b3a0fdff723770a6136716074b47c07ee1",
+        "body_length": 146,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "label, dominant_category",
+            "filters": [],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "updated_at",
+            "filters": [
+              [
+                "order",
+                "updated_at",
+                "desc"
+              ]
+            ],
+            "limit": 1,
+            "single": "maybeSingle",
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-stats-select-error",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/stats",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallet_profiles": [
+            {
+              "id": "p1",
+              "wallet_address": "0x1111111111111111111111111111111111111111",
+              "blockchain": "bsc",
+              "total_participations": 5,
+              "early_trade_count": 4,
+              "categories": {
+                "fake_pump": 3,
+                "no_user": 1
+              },
+              "dominant_category": "fake_pump",
+              "label": "pump_group",
+              "label_confidence": 0.75,
+              "label_reason": "混合型重度流水盘 (3次, 75.0%)",
+              "synced": false,
+              "updated_at": "2026-12-20T01:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "wallet_profiles.select": {
+            "message": "stats sel boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "42"
+        },
+        "json": {
+          "success": false,
+          "error": "stats sel boom"
+        },
+        "body_sha256": "850b72eca3a34b382072de05e949efe03e8f971ce358383064eb9651485aa4ae",
+        "body_length": 42,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "label, dominant_category",
+            "filters": [],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-stats-last-update-error-ignored",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/stats",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {
+          "wallet_profiles.select": [
+            null,
+            {
+              "message": "last boom"
+            }
+          ]
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "97"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "totalProfiles": 0,
+            "labelStats": {},
+            "categoryStats": {},
+            "lastUpdated": null
+          }
+        },
+        "body_sha256": "b24de1b9920cc5003bdd05bd2341eac7408447d6247b424d89ddc7b41d41ec11",
+        "body_length": 97,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "label, dominant_category",
+            "filters": [],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "updated_at",
+            "filters": [
+              [
+                "order",
+                "updated_at",
+                "desc"
+              ]
+            ],
+            "limit": 1,
+            "single": "maybeSingle",
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-stats-pagination-synthetic",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/stats",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": [],
+        "responses": {
+          "wallet_profiles.count_head": {
+            "rows": [],
+            "count": 1001
+          },
+          "wallet_profiles.select": {
+            "synthetic": {
+              "page_sizes": [
+                1000,
+                1
+              ],
+              "row": {
+                "label": "pump_group",
+                "dominant_category": "fake_pump",
+                "updated_at": "2026-12-20T05:00:00.000Z"
+              }
+            }
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "155"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "totalProfiles": 1001,
+            "labelStats": {
+              "pump_group": 1001
+            },
+            "categoryStats": {
+              "fake_pump": 1001
+            },
+            "lastUpdated": "2026-12-20T05:00:00.000Z"
+          }
+        },
+        "body_sha256": "49db91fd13bc55864c122a49f5327c965c9e400f11e2e1c1ea9aef5a377a37fd",
+        "body_length": 155,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "label, dominant_category",
+            "filters": [],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "label, dominant_category",
+            "filters": [],
+            "range": [
+              1000,
+              1999
+            ],
+            "body": null
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "updated_at",
+            "filters": [
+              [
+                "order",
+                "updated_at",
+                "desc"
+              ]
+            ],
+            "limit": 1,
+            "single": "maybeSingle",
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    }
+  ]
+}

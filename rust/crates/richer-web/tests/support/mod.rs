@@ -3,6 +3,7 @@
 #![allow(dead_code)]
 
 pub mod w4;
+pub mod w8;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -130,6 +131,14 @@ pub struct CaseSpec {
     pub template: Option<String>,
     #[serde(default)]
     pub fake_fs: Option<FakeFsSpec>,
+    #[serde(default)]
+    pub fake_http: Option<FakeHttpSpec>,
+}
+
+#[derive(Debug, Deserialize, Default)]
+pub struct FakeHttpSpec {
+    #[serde(default)]
+    pub stubs: Vec<Value>,
 }
 
 #[derive(Debug, Deserialize, Default)]
@@ -214,6 +223,10 @@ pub struct ExpectSpec {
     pub db_calls: Option<Vec<Value>>,
     #[serde(default)]
     pub db_calls_prefix: Option<Vec<Value>>,
+    #[serde(default)]
+    pub http_calls: Option<Vec<Value>>,
+    #[serde(default)]
+    pub http_calls_prefix: Option<Vec<Value>>,
 }
 
 pub fn fixtures_dir() -> PathBuf {
@@ -242,7 +255,7 @@ pub fn load_spec(path: &Path) -> SpecFile {
     assert_eq!(spec.schema, "web-case/v1", "fixture schema {}", path.display());
     assert!(
         spec.slice == "w1" || spec.slice == "w2" || spec.slice == "w3" || spec.slice == "w4"
-            || spec.slice == "w5" || spec.slice == "w6",
+            || spec.slice == "w5" || spec.slice == "w6" || spec.slice == "w8",
         "fixture slice {}",
         path.display()
     );
@@ -393,6 +406,7 @@ pub fn json_equal_ignore_object_order(a: &Value, b: &Value) -> bool {
 pub struct CaseOutcome {
     pub response: richer_web::Response,
     pub db_calls: Vec<Value>,
+    pub http_calls: Vec<Value>,
 }
 
 /// Execute one fixture case through the pure `WebApp` pipeline (zero network).
@@ -466,6 +480,16 @@ pub fn run_case(case: &CaseSpec) -> CaseOutcome {
     .with_default_config(default_config)
     .with_crypto(crypto)
     .with_ids(ids);
+    let fake_http = match &case.fake_http {
+        Some(spec) => Some(Arc::new(
+            richer_web::services::ave_client::FakeAveHttp::new(spec.stubs.clone())
+                .expect("fake_http stubs"),
+        )),
+        None => None,
+    };
+    if let Some(http) = &fake_http {
+        state = state.with_ave_http(http.clone());
+    }
     if let Some(boot_ms) = case.boot_at_ms {
         let iso = richer_web::time_fmt::iso_from_ms(boot_ms as f64)
             .unwrap_or_else(|_| "1970-01-01T00:00:00.000Z".to_string());
@@ -477,9 +501,14 @@ pub fn run_case(case: &CaseSpec) -> CaseOutcome {
     let response = app.handle(req);
     richer_web::w4::sync::wait_idle(&wait_state.case_collections);
     let db_calls = db.calls_json();
+    let http_calls = fake_http
+        .as_ref()
+        .map(|h| h.calls_json())
+        .unwrap_or_default();
     CaseOutcome {
         response,
         db_calls,
+        http_calls,
     }
 }
 
@@ -600,6 +629,34 @@ pub fn assert_case(case: &CaseSpec) -> Result<(), String> {
                 "[{}] db_calls {got} != expected {want}",
                 case.id
             ));
+        }
+    }
+    if let Some(expected_http) = &case.expect.http_calls {
+        let got = Value::Array(outcome.http_calls.clone());
+        let want = Value::Array(expected_http.clone());
+        if !json_equal_ignore_object_order(&got, &want) {
+            return Err(format!(
+                "[{}] http_calls {got} != expected {want}",
+                case.id
+            ));
+        }
+    }
+    if let Some(prefix) = &case.expect.http_calls_prefix {
+        if outcome.http_calls.len() < prefix.len() {
+            return Err(format!(
+                "[{}] http_calls prefix expected {} calls, got {}",
+                case.id,
+                prefix.len(),
+                outcome.http_calls.len()
+            ));
+        }
+        for (i, want) in prefix.iter().enumerate() {
+            if !json_equal_ignore_object_order(&outcome.http_calls[i], want) {
+                return Err(format!(
+                    "[{}] http_calls[{i}] {} != expected {}",
+                    case.id, outcome.http_calls[i], want
+                ));
+            }
         }
     }
     if let Some(prefix) = &case.expect.db_calls_prefix {

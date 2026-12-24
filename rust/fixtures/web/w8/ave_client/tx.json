@@ -1,0 +1,1456 @@
+{
+  "schema": "ave-client-cases/v1",
+  "id": "w8-ave-client-tx",
+  "slice": "w8",
+  "description": "AveTxAPI contract: swap/liquidity/address query validation, fallbacks, safe coercions",
+  "cases": [
+    {
+      "id": "w8c-tx-swap-full",
+      "class": "tx",
+      "method": "getSwapTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "0xpair_fo-bsc",
+        300,
+        1700000000,
+        1700000180,
+        "desc"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{\"txs\":[{\"tx_hash\":\"0xh1\",\"tx_time\":1700000010,\"chain\":\"bsc\",\"pair_address\":\"0xpair\",\"sender_address\":\"0xSender\",\"to_address\":\"0xRouter\",\"from_token_address\":\"0xT\",\"to_token_address\":\"0xWBNB\",\"from_token_symbol\":\"T\",\"to_token_symbol\":\"WBNB\",\"from_token_amount\":\"100.5\",\"to_token_amount\":\"0.2\",\"amount_usd\":\"12.5\",\"block_number\":\"123\",\"amm\":\"pcs\",\"wallet_address\":\"0xS\",\"pair_liquidity_usd\":\"999.9\",\"from_token_price_usd\":\"0.1\",\"to_token_price_usd\":\"600\",\"from_token_reserve\":\"1000\",\"to_token_reserve\":\"2\"},{\"tx_hash\":null,\"tx_time\":\"\",\"chain\":0,\"pair_address\":\"\",\"sender_address\":null,\"amount_usd\":\"abc\",\"block_number\":\"--\",\"from_token_amount\":null,\"to_token_amount\":\"0\",\"from_token_price_usd\":true,\"to_token_price_usd\":null},null]}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/txs/swap/0xpair_fo-bsc",
+        "url": "https://prod.ave-api.com/v2/txs/swap/0xpair_fo-bsc?limit=300&from_time=1700000000&to_time=1700000180&sort=desc",
+        "query_string": "limit=300&from_time=1700000000&to_time=1700000180&sort=desc",
+        "query_pairs": [
+          [
+            "limit",
+            "300"
+          ],
+          [
+            "from_time",
+            "1700000000"
+          ],
+          [
+            "to_time",
+            "1700000180"
+          ],
+          [
+            "sort",
+            "desc"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": [
+        {
+          "tx_id": "0xh1",
+          "time": 1700000010,
+          "chain": "bsc",
+          "pair": "0xpair",
+          "from_address": "0xSender",
+          "to_address": "0xRouter",
+          "from_token": "0xT",
+          "to_token": "0xWBNB",
+          "from_token_symbol": "T",
+          "to_token_symbol": "WBNB",
+          "from_amount": 100.5,
+          "to_amount": 0.2,
+          "from_usd": 12.5,
+          "to_usd": 12.5,
+          "block_number": 123,
+          "type": "swap",
+          "amm": "pcs",
+          "wallet_address": "0xS",
+          "pair_liquidity_usd": 999.9,
+          "from_token_price_usd": 0.1,
+          "to_token_price_usd": 600,
+          "from_token_reserve": 1000,
+          "to_token_reserve": 2
+        },
+        {
+          "tx_id": "",
+          "time": 0,
+          "chain": "",
+          "pair": "",
+          "from_address": "",
+          "to_address": "",
+          "from_token": "",
+          "to_token": "",
+          "from_token_symbol": "",
+          "to_token_symbol": "",
+          "from_amount": 0,
+          "to_amount": 0,
+          "from_usd": null,
+          "to_usd": null,
+          "block_number": 0,
+          "type": "swap",
+          "amm": "",
+          "wallet_address": "",
+          "pair_liquidity_usd": null,
+          "from_token_price_usd": null,
+          "to_token_price_usd": 0,
+          "from_token_reserve": null,
+          "to_token_reserve": null
+        }
+      ]
+    },
+    {
+      "id": "w8c-tx-swap-defaults",
+      "class": "tx",
+      "method": "getSwapTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "p"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{\"txs\":[]}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/txs/swap/p",
+        "url": "https://prod.ave-api.com/v2/txs/swap/p?sort=asc",
+        "query_string": "sort=asc",
+        "query_pairs": [
+          [
+            "sort",
+            "asc"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": []
+    },
+    {
+      "id": "w8c-tx-swap-limit-100-empty-from-zero-to",
+      "class": "tx",
+      "method": "getSwapTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "p",
+        100,
+        "",
+        "0",
+        null
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{\"txs\":[]}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/txs/swap/p",
+        "url": "https://prod.ave-api.com/v2/txs/swap/p?to_time=0",
+        "query_string": "to_time=0",
+        "query_pairs": [
+          [
+            "to_time",
+            "0"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": []
+    },
+    {
+      "id": "w8c-tx-swap-limit-null-empty-sort",
+      "class": "tx",
+      "method": "getSwapTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "p",
+        null,
+        null,
+        null,
+        ""
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{\"txs\":[]}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/txs/swap/p",
+        "url": "https://prod.ave-api.com/v2/txs/swap/p",
+        "query_string": "",
+        "query_pairs": [],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": []
+    },
+    {
+      "id": "w8c-tx-swap-limit-string-100",
+      "class": "tx",
+      "method": "getSwapTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "p",
+        "100",
+        1,
+        null,
+        "asc"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{\"txs\":[]}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/txs/swap/p",
+        "url": "https://prod.ave-api.com/v2/txs/swap/p?limit=100&from_time=1&sort=asc",
+        "query_string": "limit=100&from_time=1&sort=asc",
+        "query_pairs": [
+          [
+            "limit",
+            "100"
+          ],
+          [
+            "from_time",
+            "1"
+          ],
+          [
+            "sort",
+            "asc"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": []
+    },
+    {
+      "id": "w8c-tx-swap-validation-empty-pair",
+      "class": "tx",
+      "method": "getSwapTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        ""
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "pairId必须是非空字符串"
+      }
+    },
+    {
+      "id": "w8c-tx-swap-validation-whitespace-pair",
+      "class": "tx",
+      "method": "getSwapTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "   "
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "pairId必须是非空字符串"
+      }
+    },
+    {
+      "id": "w8c-tx-swap-validation-nonstring-pair",
+      "class": "tx",
+      "method": "getSwapTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        123
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "pairId必须是非空字符串"
+      }
+    },
+    {
+      "id": "w8c-tx-swap-limit-301",
+      "class": "tx",
+      "method": "getSwapTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "p",
+        301
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "limit不能超过300"
+      }
+    },
+    {
+      "id": "w8c-tx-swap-sort-bad",
+      "class": "tx",
+      "method": "getSwapTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "p",
+        10,
+        null,
+        null,
+        "up"
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "sort必须是asc或desc"
+      }
+    },
+    {
+      "id": "w8c-tx-swap-result-null",
+      "class": "tx",
+      "method": "getSwapTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "p"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "null"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/txs/swap/p",
+        "url": "https://prod.ave-api.com/v2/txs/swap/p?sort=asc",
+        "query_string": "sort=asc",
+        "query_pairs": [
+          [
+            "sort",
+            "asc"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": []
+    },
+    {
+      "id": "w8c-tx-swap-data-null",
+      "class": "tx",
+      "method": "getSwapTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "p"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":null}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/txs/swap/p",
+        "url": "https://prod.ave-api.com/v2/txs/swap/p?sort=asc",
+        "query_string": "sort=asc",
+        "query_pairs": [
+          [
+            "sort",
+            "asc"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": []
+    },
+    {
+      "id": "w8c-tx-swap-data-txs-nonarray",
+      "class": "tx",
+      "method": "getSwapTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "p"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{\"txs\":{}}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/txs/swap/p",
+        "url": "https://prod.ave-api.com/v2/txs/swap/p?sort=asc",
+        "query_string": "sort=asc",
+        "query_pairs": [
+          [
+            "sort",
+            "asc"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": []
+    },
+    {
+      "id": "w8c-tx-swap-data-object",
+      "class": "tx",
+      "method": "getSwapTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "p"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{\"foo\":1}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/txs/swap/p",
+        "url": "https://prod.ave-api.com/v2/txs/swap/p?sort=asc",
+        "query_string": "sort=asc",
+        "query_pairs": [
+          [
+            "sort",
+            "asc"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": []
+    },
+    {
+      "id": "w8c-tx-swap-data-array",
+      "class": "tx",
+      "method": "getSwapTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "p"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":[{\"tx_hash\":\"0xh1\",\"tx_time\":1700000010,\"chain\":\"bsc\",\"pair_address\":\"0xpair\",\"sender_address\":\"0xSender\",\"to_address\":\"0xRouter\",\"from_token_address\":\"0xT\",\"to_token_address\":\"0xWBNB\",\"from_token_symbol\":\"T\",\"to_token_symbol\":\"WBNB\",\"from_token_amount\":\"100.5\",\"to_token_amount\":\"0.2\",\"amount_usd\":\"12.5\",\"block_number\":\"123\",\"amm\":\"pcs\",\"wallet_address\":\"0xS\",\"pair_liquidity_usd\":\"999.9\",\"from_token_price_usd\":\"0.1\",\"to_token_price_usd\":\"600\",\"from_token_reserve\":\"1000\",\"to_token_reserve\":\"2\"}]}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/txs/swap/p",
+        "url": "https://prod.ave-api.com/v2/txs/swap/p?sort=asc",
+        "query_string": "sort=asc",
+        "query_pairs": [
+          [
+            "sort",
+            "asc"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": [
+        {
+          "tx_id": "0xh1",
+          "time": 1700000010,
+          "chain": "bsc",
+          "pair": "0xpair",
+          "from_address": "0xSender",
+          "to_address": "0xRouter",
+          "from_token": "0xT",
+          "to_token": "0xWBNB",
+          "from_token_symbol": "T",
+          "to_token_symbol": "WBNB",
+          "from_amount": 100.5,
+          "to_amount": 0.2,
+          "from_usd": 12.5,
+          "to_usd": 12.5,
+          "block_number": 123,
+          "type": "swap",
+          "amm": "pcs",
+          "wallet_address": "0xS",
+          "pair_liquidity_usd": 999.9,
+          "from_token_price_usd": 0.1,
+          "to_token_price_usd": 600,
+          "from_token_reserve": 1000,
+          "to_token_reserve": 2
+        }
+      ]
+    },
+    {
+      "id": "w8c-tx-liquidity-full",
+      "class": "tx",
+      "method": "getLiquidityTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "pair_fo-bsc",
+        200,
+        0,
+        null,
+        "desc",
+        "removeLiquidity"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{\"txs\":[{\"transaction\":\"0xh\",\"tx_time\":0,\"time\":1700000005,\"chain\":\"bsc\",\"pair_id\":\"\",\"pair\":\"0xpair\",\"type\":\"\",\"wallet_address\":\"\",\"from_address\":\"0xFrom\",\"amount0\":0,\"token0_amount\":\"12.5\",\"amount1\":\"3\",\"amount_usd\":0,\"usd_value\":\"7.5\",\"block_number\":\"55\",\"amm\":\"pcs\",\"sender\":\"0xS\"},null]}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/txs/liq/pair_fo-bsc",
+        "url": "https://prod.ave-api.com/v2/txs/liq/pair_fo-bsc?limit=200&sort=desc&type=removeLiquidity",
+        "query_string": "limit=200&sort=desc&type=removeLiquidity",
+        "query_pairs": [
+          [
+            "limit",
+            "200"
+          ],
+          [
+            "sort",
+            "desc"
+          ],
+          [
+            "type",
+            "removeLiquidity"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": [
+        {
+          "tx_id": "0xh",
+          "time": 1700000005,
+          "chain": "bsc",
+          "pair": "0xpair",
+          "type": "unknown",
+          "from_address": "0xFrom",
+          "token0_address": "",
+          "token1_address": "",
+          "token0_symbol": "",
+          "token1_symbol": "",
+          "token0_amount": 12.5,
+          "token1_amount": 3,
+          "usd_value": 7.5,
+          "block_number": 55,
+          "amm": "pcs",
+          "sender": "0xS"
+        }
+      ]
+    },
+    {
+      "id": "w8c-tx-liquidity-defaults",
+      "class": "tx",
+      "method": "getLiquidityTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "p"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{\"txs\":[]}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/txs/liq/p",
+        "url": "https://prod.ave-api.com/v2/txs/liq/p?sort=asc",
+        "query_string": "sort=asc",
+        "query_pairs": [
+          [
+            "sort",
+            "asc"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": []
+    },
+    {
+      "id": "w8c-tx-liquidity-type-empty",
+      "class": "tx",
+      "method": "getLiquidityTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "p",
+        10,
+        null,
+        null,
+        "asc",
+        ""
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{\"txs\":[]}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/txs/liq/p",
+        "url": "https://prod.ave-api.com/v2/txs/liq/p?limit=10&sort=asc&type=",
+        "query_string": "limit=10&sort=asc&type=",
+        "query_pairs": [
+          [
+            "limit",
+            "10"
+          ],
+          [
+            "sort",
+            "asc"
+          ],
+          [
+            "type",
+            ""
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": []
+    },
+    {
+      "id": "w8c-tx-liquidity-type-null",
+      "class": "tx",
+      "method": "getLiquidityTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "p",
+        10,
+        null,
+        null,
+        "asc",
+        null
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{\"txs\":[]}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/txs/liq/p",
+        "url": "https://prod.ave-api.com/v2/txs/liq/p?limit=10&sort=asc",
+        "query_string": "limit=10&sort=asc",
+        "query_pairs": [
+          [
+            "limit",
+            "10"
+          ],
+          [
+            "sort",
+            "asc"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": []
+    },
+    {
+      "id": "w8c-tx-liquidity-type-invalid",
+      "class": "tx",
+      "method": "getLiquidityTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "p",
+        10,
+        null,
+        null,
+        "asc",
+        "bad"
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "type必须是all, addLiquidity, removeLiquidity或createPair之一"
+      }
+    },
+    {
+      "id": "w8c-tx-liquidity-limit-301",
+      "class": "tx",
+      "method": "getLiquidityTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "p",
+        301
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "limit不能超过300"
+      }
+    },
+    {
+      "id": "w8c-tx-liquidity-sort-bad",
+      "class": "tx",
+      "method": "getLiquidityTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "p",
+        10,
+        null,
+        null,
+        "up"
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "sort必须是asc或desc"
+      }
+    },
+    {
+      "id": "w8c-tx-liquidity-pairid-bad",
+      "class": "tx",
+      "method": "getLiquidityTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        ""
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "pairId必须是非空字符串"
+      }
+    },
+    {
+      "id": "w8c-tx-liquidity-data-array",
+      "class": "tx",
+      "method": "getLiquidityTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "p"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":[{\"transaction\":\"0xh\",\"tx_time\":0,\"time\":1700000005,\"chain\":\"bsc\",\"pair_id\":\"\",\"pair\":\"0xpair\",\"type\":\"\",\"wallet_address\":\"\",\"from_address\":\"0xFrom\",\"amount0\":0,\"token0_amount\":\"12.5\",\"amount1\":\"3\",\"amount_usd\":0,\"usd_value\":\"7.5\",\"block_number\":\"55\",\"amm\":\"pcs\",\"sender\":\"0xS\"}]}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/txs/liq/p",
+        "url": "https://prod.ave-api.com/v2/txs/liq/p?sort=asc",
+        "query_string": "sort=asc",
+        "query_pairs": [
+          [
+            "sort",
+            "asc"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": [
+        {
+          "tx_id": "0xh",
+          "time": 1700000005,
+          "chain": "bsc",
+          "pair": "0xpair",
+          "type": "unknown",
+          "from_address": "0xFrom",
+          "token0_address": "",
+          "token1_address": "",
+          "token0_symbol": "",
+          "token1_symbol": "",
+          "token0_amount": 12.5,
+          "token1_amount": 3,
+          "usd_value": 7.5,
+          "block_number": 55,
+          "amm": "pcs",
+          "sender": "0xS"
+        }
+      ]
+    },
+    {
+      "id": "w8c-tx-address-full",
+      "class": "tx",
+      "method": "getAddressTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        " 0xW ",
+        " bsc ",
+        " 0xT ",
+        0,
+        0,
+        50,
+        "lid"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":[{\"tx_id\":\"0xat\",\"time\":\"1700000000\",\"chain\":\"bsc\",\"from_address\":\"0xF\",\"to_address\":\"0xT\",\"token_address\":\"0xTok\",\"token_symbol\":\"T\",\"amount\":\"12.5\",\"usd_value\":\"3.2\",\"block_number\":\"99\",\"type\":\"\",\"gas_used\":\"21000\",\"gas_price\":\"3\"},null],\"has_more\":true,\"next_cursor\":\"c\"}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/address/tx",
+        "url": "https://prod.ave-api.com/v2/address/tx?wallet_address=0xW&chain=bsc&token_address=0xT&page_size=50&last_id=lid",
+        "query_string": "wallet_address=0xW&chain=bsc&token_address=0xT&page_size=50&last_id=lid",
+        "query_pairs": [
+          [
+            "wallet_address",
+            "0xW"
+          ],
+          [
+            "chain",
+            "bsc"
+          ],
+          [
+            "token_address",
+            "0xT"
+          ],
+          [
+            "page_size",
+            "50"
+          ],
+          [
+            "last_id",
+            "lid"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "transactions": [
+          {
+            "tx_id": "0xat",
+            "time": 1700000000,
+            "chain": "bsc",
+            "from_address": "0xF",
+            "to_address": "0xT",
+            "token_address": "0xTok",
+            "token_symbol": "T",
+            "amount": 12.5,
+            "usd_value": 3.2,
+            "block_number": 99,
+            "type": "transfer",
+            "gas_used": 21000,
+            "gas_price": 3
+          }
+        ],
+        "has_more": true,
+        "next_cursor": "c"
+      }
+    },
+    {
+      "id": "w8c-tx-address-defaults",
+      "class": "tx",
+      "method": "getAddressTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "w",
+        "bsc",
+        "t"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":[]}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/address/tx",
+        "url": "https://prod.ave-api.com/v2/address/tx?wallet_address=w&chain=bsc&token_address=t&page_size=100",
+        "query_string": "wallet_address=w&chain=bsc&token_address=t&page_size=100",
+        "query_pairs": [
+          [
+            "wallet_address",
+            "w"
+          ],
+          [
+            "chain",
+            "bsc"
+          ],
+          [
+            "token_address",
+            "t"
+          ],
+          [
+            "page_size",
+            "100"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "transactions": [],
+        "has_more": false,
+        "next_cursor": null
+      }
+    },
+    {
+      "id": "w8c-tx-address-truthy-filters",
+      "class": "tx",
+      "method": "getAddressTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "w",
+        "bsc",
+        "t",
+        "1",
+        "2",
+        100,
+        "lid"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":[]}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/address/tx",
+        "url": "https://prod.ave-api.com/v2/address/tx?wallet_address=w&chain=bsc&token_address=t&page_size=100&from_time=1&to_time=2&last_id=lid",
+        "query_string": "wallet_address=w&chain=bsc&token_address=t&page_size=100&from_time=1&to_time=2&last_id=lid",
+        "query_pairs": [
+          [
+            "wallet_address",
+            "w"
+          ],
+          [
+            "chain",
+            "bsc"
+          ],
+          [
+            "token_address",
+            "t"
+          ],
+          [
+            "page_size",
+            "100"
+          ],
+          [
+            "from_time",
+            "1"
+          ],
+          [
+            "to_time",
+            "2"
+          ],
+          [
+            "last_id",
+            "lid"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "transactions": [],
+        "has_more": false,
+        "next_cursor": null
+      }
+    },
+    {
+      "id": "w8c-tx-address-has-more-falsy",
+      "class": "tx",
+      "method": "getAddressTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "w",
+        "bsc",
+        "t"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":[],\"has_more\":0,\"next_cursor\":\"\"}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/address/tx",
+        "url": "https://prod.ave-api.com/v2/address/tx?wallet_address=w&chain=bsc&token_address=t&page_size=100",
+        "query_string": "wallet_address=w&chain=bsc&token_address=t&page_size=100",
+        "query_pairs": [
+          [
+            "wallet_address",
+            "w"
+          ],
+          [
+            "chain",
+            "bsc"
+          ],
+          [
+            "token_address",
+            "t"
+          ],
+          [
+            "page_size",
+            "100"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "transactions": [],
+        "has_more": false,
+        "next_cursor": null
+      }
+    },
+    {
+      "id": "w8c-tx-address-validation-wallet",
+      "class": "tx",
+      "method": "getAddressTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "",
+        "bsc",
+        "t"
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "walletAddress必须是非空字符串"
+      }
+    },
+    {
+      "id": "w8c-tx-address-validation-chain",
+      "class": "tx",
+      "method": "getAddressTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "w",
+        "  ",
+        "t"
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "chain必须是非空字符串"
+      }
+    },
+    {
+      "id": "w8c-tx-address-validation-token",
+      "class": "tx",
+      "method": "getAddressTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "w",
+        "bsc",
+        123
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "tokenAddress必须是非空字符串"
+      }
+    },
+    {
+      "id": "w8c-tx-address-pagesize-101",
+      "class": "tx",
+      "method": "getAddressTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "w",
+        "bsc",
+        "t",
+        null,
+        null,
+        101
+      ],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "pageSize不能超过100"
+      }
+    },
+    {
+      "id": "w8c-tx-address-data-object",
+      "class": "tx",
+      "method": "getAddressTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "w",
+        "bsc",
+        "t"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":{}}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/address/tx",
+        "url": "https://prod.ave-api.com/v2/address/tx?wallet_address=w&chain=bsc&token_address=t&page_size=100",
+        "query_string": "wallet_address=w&chain=bsc&token_address=t&page_size=100",
+        "query_pairs": [
+          [
+            "wallet_address",
+            "w"
+          ],
+          [
+            "chain",
+            "bsc"
+          ],
+          [
+            "token_address",
+            "t"
+          ],
+          [
+            "page_size",
+            "100"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_throw": {
+        "name": "TypeError",
+        "message": "data is not iterable",
+        "js_only": true
+      }
+    },
+    {
+      "id": "w8c-tx-address-data-string",
+      "class": "tx",
+      "method": "getAddressTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [
+        "w",
+        "bsc",
+        "t"
+      ],
+      "stub": {
+        "kind": "response",
+        "status": 200,
+        "body_text": "{\"data\":\"ab\"}"
+      },
+      "expect_request": {
+        "method": "GET",
+        "base_url": "https://prod.ave-api.com",
+        "path": "/v2/address/tx",
+        "url": "https://prod.ave-api.com/v2/address/tx?wallet_address=w&chain=bsc&token_address=t&page_size=100",
+        "query_string": "wallet_address=w&chain=bsc&token_address=t&page_size=100",
+        "query_pairs": [
+          [
+            "wallet_address",
+            "w"
+          ],
+          [
+            "chain",
+            "bsc"
+          ],
+          [
+            "token_address",
+            "t"
+          ],
+          [
+            "page_size",
+            "100"
+          ]
+        ],
+        "headers_subset": {
+          "accept": "*/*",
+          "x-api-key": "k"
+        },
+        "body_text": null,
+        "timeout_ms": 30000
+      },
+      "expect_result": {
+        "transactions": [
+          {
+            "tx_id": "",
+            "time": null,
+            "chain": "",
+            "from_address": "",
+            "to_address": "",
+            "token_address": "",
+            "token_symbol": "",
+            "amount": null,
+            "usd_value": null,
+            "block_number": null,
+            "type": "transfer",
+            "gas_used": null,
+            "gas_price": null
+          },
+          {
+            "tx_id": "",
+            "time": null,
+            "chain": "",
+            "from_address": "",
+            "to_address": "",
+            "token_address": "",
+            "token_symbol": "",
+            "amount": null,
+            "usd_value": null,
+            "block_number": null,
+            "type": "transfer",
+            "gas_used": null,
+            "gas_price": null
+          }
+        ],
+        "has_more": false,
+        "next_cursor": null
+      }
+    },
+    {
+      "id": "w8c-tx-address-missing-args",
+      "class": "tx",
+      "method": "getAddressTransactions",
+      "config": {
+        "base_url": "https://prod.ave-api.com",
+        "timeout_ms": 30000,
+        "api_key": "k"
+      },
+      "args": [],
+      "stub": null,
+      "expect_request": null,
+      "expect_throw": {
+        "name": "Error",
+        "message": "walletAddress必须是非空字符串"
+      }
+    }
+  ]
+}

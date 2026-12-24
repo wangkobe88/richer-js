@@ -1,0 +1,378 @@
+{
+  "schema": "web-case/v1",
+  "id": "w8-auth",
+  "slice": "w8",
+  "description": "W8 API_TOKEN auth matrix (boot-time middleware; wallet-analysis + AVE routes/pages)",
+  "cases": [
+    {
+      "id": "w8-wa-auth-unauth-route",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/token-count",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": "T",
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 401,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "61"
+        },
+        "json": {
+          "error": "未授权访问，请在 URL 中添加 ?token=xxx"
+        },
+        "body_sha256": "0e259a0dfa273d21256e21bf0749f806a11a8f2f9063ae418f7011b9a0e6cffd",
+        "body_length": 61,
+        "db_calls": [],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-auth-unauth-page",
+      "request": {
+        "method": "GET",
+        "path": "/wallet-analysis",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": "T",
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 401,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "text/html; charset=utf-8",
+          "content-length": "49"
+        },
+        "raw_body": "未授权访问，请在 URL 中添加 ?token=xxx",
+        "body_sha256": "5a4b67d606e1643185548be1058c4377eb14bc7bbb78119dcc75b2df5205d59a",
+        "body_length": 49,
+        "db_calls": [],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-wa-auth-query-token-ok",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallet-analysis/stats",
+        "headers": {},
+        "query": {
+          "token": "T"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": "T",
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "set-cookie": [
+            "api_token=T; Max-Age=604800; Path=/; Expires=Fri, 01 Jan 2027 00:00:00 GMT; HttpOnly; SameSite=Strict"
+          ],
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "97"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "totalProfiles": 0,
+            "labelStats": {},
+            "categoryStats": {},
+            "lastUpdated": null
+          }
+        },
+        "body_sha256": "b24de1b9920cc5003bdd05bd2341eac7408447d6247b424d89ddc7b41d41ec11",
+        "body_length": 97,
+        "db_calls": [
+          {
+            "table": "wallet_profiles",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "label, dominant_category",
+            "filters": [],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          },
+          {
+            "table": "wallet_profiles",
+            "op": "select",
+            "columns": "updated_at",
+            "filters": [
+              [
+                "order",
+                "updated_at",
+                "desc"
+              ]
+            ],
+            "limit": 1,
+            "single": "maybeSingle",
+            "body": null
+          }
+        ],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-ave-auth-unauth-route",
+      "request": {
+        "method": "GET",
+        "path": "/api/platform/tokens",
+        "headers": {},
+        "query": {
+          "tag": "fourmeme_in_new"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": "T",
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": "w8-env-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 401,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "61"
+        },
+        "json": {
+          "error": "未授权访问，请在 URL 中添加 ?token=xxx"
+        },
+        "body_sha256": "0e259a0dfa273d21256e21bf0749f806a11a8f2f9063ae418f7011b9a0e6cffd",
+        "body_length": 61,
+        "db_calls": [],
+        "http_calls": []
+      }
+    },
+    {
+      "id": "w8-ave-auth-query-token-ok",
+      "request": {
+        "method": "GET",
+        "path": "/api/platform/tokens",
+        "headers": {},
+        "query": {
+          "token": "T",
+          "tag": "fourmeme_in_new"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": "T",
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": "w8-env-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_http": {
+        "stubs": [
+          {
+            "kind": "response",
+            "status": 200,
+            "body_text": "{\"data\":[]}"
+          }
+        ]
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "set-cookie": [
+            "api_token=T; Max-Age=604800; Path=/; Expires=Fri, 01 Jan 2027 00:00:00 GMT; HttpOnly; SameSite=Strict"
+          ],
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "129"
+        },
+        "json": {
+          "success": true,
+          "tokens": [],
+          "count": 0,
+          "requestParams": {
+            "tag": "fourmeme_in_new",
+            "chain": "bsc",
+            "limit": 100,
+            "orderby": "created_at"
+          }
+        },
+        "body_sha256": "ce03ff0439ea83ff07f693bcbdb73e2b7a259ab9b0ca4b92f6a1cd6da287e629",
+        "body_length": 129,
+        "db_calls": [],
+        "http_calls": [
+          {
+            "method": "GET",
+            "base_url": "https://prod.ave-api.com",
+            "path": "/v2/tokens/platform",
+            "url": "https://prod.ave-api.com/v2/tokens/platform?tag=fourmeme_in_new&chain=bsc&orderby=created_at",
+            "query_string": "tag=fourmeme_in_new&chain=bsc&orderby=created_at",
+            "query_pairs": [
+              [
+                "tag",
+                "fourmeme_in_new"
+              ],
+              [
+                "chain",
+                "bsc"
+              ],
+              [
+                "orderby",
+                "created_at"
+              ]
+            ],
+            "headers_subset": {
+              "accept": "*/*",
+              "x-api-key": "w8-env-key"
+            },
+            "body_text": null,
+            "timeout_ms": 30000
+          }
+        ]
+      }
+    },
+    {
+      "id": "w8-ave-auth-cookie-ok",
+      "request": {
+        "method": "GET",
+        "path": "/api/ave-token/contract-risk",
+        "headers": {
+          "Cookie": "api_token=T",
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "tokenId": "x"
+        }
+      },
+      "env": {
+        "API_TOKEN": "T",
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null,
+        "AVE_API_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "fake_http": {
+        "stubs": [
+          {
+            "kind": "response",
+            "status": 200,
+            "body_text": "{\"data\":{}}"
+          }
+        ]
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": [],
+        "http_calls": []
+      }
+    }
+  ]
+}

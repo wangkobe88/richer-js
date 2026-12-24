@@ -1,8 +1,10 @@
 //! Pure service helpers shared by the W6 chart / roster / buy-point-set routes.
 
+pub mod ave_client;
 pub mod buy_point_sets;
 pub mod rosters;
 pub mod series;
+pub mod wallet_analysis;
 
 use serde_json::Value;
 
