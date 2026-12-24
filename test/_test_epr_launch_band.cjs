@@ -61,8 +61,8 @@ const viaReg = (policy, tf, extra = {}) => FP.evaluateFactorPreBuy(cleanSnapshot
 
 console.log('A. 常量 / 版本 / 注册');
 check('A1 版本 FP178 / PT322 / SPT8；阈值常量单一来源 140/240；两臂函数导出；旧 above_450 常量/函数/export 已删', () => {
-  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP182');
-  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT332');
+  assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP183');
+  assert.strictEqual(R.POINT_TYPE_VERSION, 'PT333');
   assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
   assert.strictEqual(FP.EPR_LAUNCH_BELOW_140_THRESHOLD, 140);
   assert.strictEqual(FP.EPR_LAUNCH_ABOVE_240_THRESHOLD, 240);
@@ -76,10 +76,10 @@ check('A2 注册末位：ACTIVATION_ONLY_ARM_CODES 末位两臂 / GATE_ARM_CODES
   assert.ok(FP.ACTIVATION_ONLY_ARM_CODES.has(ARM_HIGH));
   assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-10), [ARM_C1, ARM_LOW, ARM_HIGH, ARM_VOL, ARM_FB, 'mm_reg_launch_bundle_cluster_dom', 'high_hold_launch_big_buy_thin', 'high_hold_rise_concentration_low', 'hmct_sybil_cluster_thin', 'hmct_chg30_overextended']);
   assert.strictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(-10)[0], ARM_C1);
-  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 116);
+  assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 117);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_LOW], [ARM_LOW]);
   assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_HIGH], [ARM_HIGH]);
-  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 118);
+  assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 119);
   assert.deepStrictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-10), [ARM_C1, ARM_LOW, ARM_HIGH, ARM_VOL, ARM_FB, 'mm_reg_launch_bundle_cluster_dom', 'high_hold_launch_big_buy_thin', 'high_hold_rise_concentration_low', 'hmct_sybil_cluster_thin', 'hmct_chg30_overextended']);
   assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).slice(-10)[0], ARM_C1);
   for (const arm of [ARM_LOW, ARM_HIGH]) {
@@ -272,7 +272,7 @@ check('E1 信号页类别镜像与后端一致；模板版本 ?v=516', () => {
   assert.ok(/FACTOR_GATE_CATEGORY_BY_ID[\s\S]*?epr_launch_above_240:\s*'entry'/.test(js));
   assert.ok(!js.includes('epr_launch_above_450'));
   const html = fs.readFileSync(path.join(ROOT, 'src', 'web', 'templates', 'experiment_signals.html'), 'utf8');
-  assert.ok(html.includes('experiment_signals.js?v=530'));
+  assert.ok(html.includes('experiment_signals.js?v=531'));
   assert.ok(!html.includes('experiment_signals.js?v=514'));
   assert.ok(!html.includes('experiment_signals.js?v=511'));
 });
@@ -299,9 +299,9 @@ check('E2 源码接线：FP 常量/臂函数/evalArm/onlyHits/buildFactorGates/�
   assert.ok(fp.includes('EPR_LAUNCH_BELOW_140_THRESHOLD, EPR_LAUNCH_ABOVE_240_THRESHOLD, armEprLaunchBelow140, armEprLaunchAbove240,'));
   assert.ok(!fp.includes('EPR_LAUNCH_ABOVE_450_THRESHOLD'));
   assert.ok(!fp.includes('armEprLaunchAbove450'));
-  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP182';"));
+  assert.ok(fp.includes("const FACTOR_PREBUY_VERSION = 'FP183';"));
   const rsrc = fs.readFileSync(path.join(ROOT, 'src', 'market-analysis', 'point-type-router.js'), 'utf8');
-  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT332';"));
+  assert.ok(rsrc.includes("const POINT_TYPE_VERSION = 'PT333';"));
   assert.ok(rsrc.includes("factorCheckArmActivate: ['epr_rebound_chase_5s_high', 'epr_gmgn_crowd_high', 'epr_launch_below_140', 'epr_launch_above_240', 'epr_lifetime_volume_high', 'epr_first_block_pump'],"));
   const codeOnly = rsrc.replace(/\/\/.*$/gm, '');
   assert.strictEqual((codeOnly.match(/'epr_launch_below_140'/g) || []).length, 1, '注册表代码仅 target 1 处（低侧）');
@@ -337,7 +337,7 @@ console.log('F. BacktestEngine triggerOnly 路径回归');
     e._signalGateExcludedIds = () => null;
     e._premiseEnabled = false;
     e._buySignalThrottle = { admit: () => ({ ok: true }) };
-    e._classifyPointType = () => ({ type: ID, version: 'PT332', policy: TYPE.policy, snapshot: {} });
+    e._classifyPointType = () => ({ type: ID, version: 'PT333', policy: TYPE.policy, snapshot: {} });
     e._gateLayerUnified = true;
     e._gateLayerEvaluate = async (addr, gateToken, faState, signalId, strategy, fireFactors) => {
       calls.fireFactors = fireFactors;

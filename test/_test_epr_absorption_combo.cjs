@@ -64,8 +64,8 @@ const triple = (r, id) => { const g = rowOf(r, id); return [g.hit, g.activated, 
 
 console.log('A. 版本 / 注册表 / policy');
 check('A1 PT322 / FP178 / SPT8；类型数 27；epr_absorption index 23（HHR 后 EPR 前）；active:false；label 逐字', () => {
-    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT332');
-    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP182');
+    assert.strictEqual(R.POINT_TYPE_VERSION, 'PT333');
+    assert.strictEqual(FP.FACTOR_PREBUY_VERSION, 'FP183');
     assert.strictEqual(SPTR.SELL_POINT_TYPE_VERSION, 'SPT8');
     assert.strictEqual(R.POINT_TYPES.length, 29);
     const ids = R.POINT_TYPES.map((t) => t.id);
@@ -245,29 +245,29 @@ check('D4 allow-only：无 armAllow 原始 hit 只展示不拦；blocked-but-exe
 
 console.log('E. 门行 / 计数 / mirror');
 check('E1 GATE_ARM_CODES 键数 107；ACTIVATION_ONLY size 105；三臂单码且顶部顺序 wallets→peak→fall；类别 participation/entry/entry', () => {
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 118);
-    assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 116);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES).length, 119);
+    assert.strictEqual(FP.ACTIVATION_ONLY_ARM_CODES.size, 117);
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_FALL], [ARM_FALL]);
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_WALLETS], [ARM_WALLETS]);
     assert.deepStrictEqual(FP.GATE_ARM_CODES[ARM_PEAK], [ARM_PEAK]);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[0], 'quiet_hold_mcap_low');
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[1], 'quiet_hold_top2_concentrated');
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[2], 'hhr_weak_rebound_low');
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[3], 'organic_max_block_buy_wallets_low');
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[4], 'hhr_price_vs_mean180_low');
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[5], 'hmct_holders_ex_dust_low');
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[6], 'organic_dev_selfbuy_high');
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[11], ARM_WALLETS);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[12], ARM_PEAK);
-    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[13], ARM_FALL);
-    assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(0, 10), ['quiet_hold_mcap_low', 'quiet_hold_top2_concentrated', 'hhr_weak_rebound_low', 'organic_max_block_buy_wallets_low', 'hhr_price_vs_mean180_low', 'hmct_holders_ex_dust_low', 'organic_dev_selfbuy_high', 'confirm_age_stale', 'epr_rebound_chase_5s_high', 'mm_late_shape_broken']);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[0], 'quiet_hold_post_bigbuy_churn_high');
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[1], 'quiet_hold_mcap_low');
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[2], 'quiet_hold_top2_concentrated');
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[3], 'hhr_weak_rebound_low');
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[4], 'organic_max_block_buy_wallets_low');
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[5], 'hhr_price_vs_mean180_low');
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[6], 'hmct_holders_ex_dust_low');
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[12], ARM_WALLETS);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[13], ARM_PEAK);
+    assert.strictEqual(Object.keys(FP.GATE_ARM_CODES)[14], ARM_FALL);
+    assert.deepStrictEqual([...FP.ACTIVATION_ONLY_ARM_CODES].slice(0, 11), ['quiet_hold_post_bigbuy_churn_high', 'quiet_hold_mcap_low', 'quiet_hold_top2_concentrated', 'hhr_weak_rebound_low', 'organic_max_block_buy_wallets_low', 'hhr_price_vs_mean180_low', 'hmct_holders_ex_dust_low', 'organic_dev_selfbuy_high', 'confirm_age_stale', 'epr_rebound_chase_5s_high', 'mm_late_shape_broken']);
     assert.strictEqual(FP.factorGateCategory(ARM_WALLETS), 'participation');
     assert.strictEqual(FP.factorGateCategory(ARM_PEAK), 'entry');
     assert.strictEqual(FP.factorGateCategory(ARM_FALL), 'entry');
 });
 check('E2 门行 107 行；三臂行 label/value/line/category 形状正确；未传 trendFactors hit=false', () => {
     const r = FP.evaluateFactorPreBuy(cleanSnap());
-    assert.strictEqual(r.gates.length, 118);
+    assert.strictEqual(r.gates.length, 119);
     const gw = rowOf(r, ARM_WALLETS);
     const gp = rowOf(r, ARM_PEAK);
     const gf = rowOf(r, ARM_FALL);
