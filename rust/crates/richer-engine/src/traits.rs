@@ -221,7 +221,8 @@ pub trait SignalRepo {
 }
 
 pub trait TradeRepo {
-    /// `getTrades(expId, {limit:10000})` ordered by created_at asc.
+    /// `getTrades(expId, {limit:10000})` ordered by `created_at` desc (JS
+    /// `getTrades` order; callers such as recovery sort ascending in memory).
     fn get_trades(&self, experiment_id: &str, limit: usize) -> RepoResult<Vec<DbRow>>;
     fn insert_trade(&self, row: &Value) -> RepoResult<String>;
 }

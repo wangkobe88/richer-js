@@ -24,7 +24,7 @@ use serde_json::{json, Map, Value};
 use richer_core::timer::{normalize_timeout_delay, FiredTimer, TimerHandle, TimerKind};
 use richer_core::timer::TimerScheduler;
 use richer_engine::r#abstract::live::adapters::prod::{
-    build_production_gate_services, check_curl_available, CurlTelegramHttp, GateModuleFlags,
+    build_production_gate_services_with_db, AnalysisDbAdapter, CurlTelegramHttp, GateModuleFlags,
     HttpChainRpc, PostgrestStore, ProdAlertSink, ProdEventSink, ProdTraderFactory, RpcPriceOracle,
     SafeCurlTransport, StdConsole, StdEnvConfig, StdLogger, StdThreeArgLogger,
     SystemEngineClock, SystemIdGenerator, SystemLiveClock, SystemSleeper,
@@ -32,9 +32,7 @@ use richer_engine::r#abstract::live::adapters::prod::{
     WSS_TRANSPORT_UNAVAILABLE,
 };
 use richer_engine::r#abstract::live::adapters::{ChainRpc, LatencySink, NoopLatencySink, ThreeArgLogger};
-use richer_engine::r#abstract::status::{
-    build_experiment_status_patch, build_startup_failed_patch,
-};
+use richer_engine::r#abstract::status::build_startup_failed_patch;
 use richer_engine::config::merged_ws_config;
 use richer_engine::engine::flap::FlapWssTradingEngine;
 use richer_engine::engine::fourmeme::FourMemeWssTradingEngine;
@@ -42,8 +40,7 @@ use richer_engine::support::crypto::CryptoUtils;
 use richer_engine::support::event::ExperimentEventService;
 use richer_engine::support::telegram::TelegramNotifier;
 use richer_engine::traits::{
-    self as eng_traits, EnvConfig, ExperimentRepo as EngineExperimentRepo, StrategyPackRepo,
-    TimeMs,
+    self as eng_traits, EnvConfig, ExperimentRepo as EngineExperimentRepo, TimeMs,
 };
 use richer_engine::r#abstract::lifecycle::{
     AbstractEngine, EngineError, EngineMode, EnginePorts, EngineStatus, ExperimentInit,
@@ -72,6 +69,16 @@ pub const EXIT_OK: i32 = 0;
 pub const EXIT_STARTUP_FAILED: i32 = 1;
 pub const EXIT_USAGE: i32 = 2;
 pub const EXIT_LIVE_APPROVAL_REQUIRED: i32 = 3;
+
+/// Safety lock: process env `RICHER_ENGINE_TEST_MODE=1|true` refuses live
+/// starts. Environment resolution never lets a dotenv file override process
+/// env (`StdEnvConfig::with_dotenv_file` is fill-missing only).
+pub fn resolve_test_mode(env: &dyn EnvConfig) -> bool {
+    matches!(
+        env.get_env("RICHER_ENGINE_TEST_MODE").as_deref(),
+        Some("1") | Some("true") | Some("TRUE")
+    )
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EngineCliArgs {
@@ -111,6 +118,9 @@ pub enum ParsedEngineArgs {
 }
 
 fn parse_u64(s: &str) -> Result<u64, String> {
+    if s.trim().is_empty() {
+        return Err("--max-runtime-ms 非法: 空值".to_string());
+    }
     let n = richer_core::jsnum::string_to_number(s);
     if !n.is_finite() || n < 0.0 || n.fract() != 0.0 {
         return Err(format!("--max-runtime-ms 非法: {s}"));
@@ -273,7 +283,6 @@ pub fn engine_kind_for_row(row: &Value) -> EngineKind {
     let platform = config
         .and_then(|c| c.get("platform"))
         .and_then(|v| v.as_str())
-        .or_else(|| row.get("platform").and_then(|v| v.as_str()))
         .unwrap_or("fourmeme");
     if platform == "flap" {
         EngineKind::Flap
@@ -457,14 +466,22 @@ impl<'a> EngineApp<'a> {
     }
 
     fn startup_fail(&self, id: &str, msg: &str, lock_held: bool) -> i32 {
+        self.startup_fail_mode(id, msg, lock_held, false)
+    }
+
+    /// Startup failure path. `--dry-run` must never write experiment status
+    /// (print + release lock + exit 1 only).
+    fn startup_fail_mode(&self, id: &str, msg: &str, lock_held: bool, dry_run: bool) -> i32 {
         self.print_startup_failure(msg);
         if lock_held {
             let _ = release_experiment_lock(self.lock_fs, id);
         }
-        let patch = build_startup_failed_patch(self.clock);
-        if let Err(e) = self.update_status(id, &patch) {
-            self.output
-                .stderr(&format!("更新实验状态失败: {}\n", e));
+        if !dry_run {
+            let patch = build_startup_failed_patch(self.clock);
+            if let Err(e) = self.update_status(id, &patch) {
+                self.output
+                    .stderr(&format!("更新实验状态失败: {}\n", e));
+            }
         }
         EXIT_STARTUP_FAILED
     }
@@ -500,7 +517,7 @@ impl<'a> EngineApp<'a> {
         let acquired_at = self.iso();
         let lock = match acquire_experiment_lock(id, self.lock_fs, self.lock_process, &acquired_at) {
             Ok(v) => v,
-            Err(e) => return self.startup_fail(id, &e, false),
+            Err(e) => return self.startup_fail_mode(id, &e, false, args.dry_run),
         };
         if let AcquireResult::Denied(denied) = lock {
             self.print_startup_failure(&lock_denied_message(&denied));
@@ -510,10 +527,11 @@ impl<'a> EngineApp<'a> {
         let row = match self.repo.load(id) {
             Ok(row) => row,
             Err(RepoErr::NotFound) => {
-                return self.startup_fail(id, &format!("实验不存在: {id}"), true)
+                return self.startup_fail_mode(id, &format!("实验不存在: {id}"), true, args.dry_run)
             }
             Err(RepoErr::Db(m)) => {
-                return self.startup_fail(id, &format!("实验加载失败: {m}"), true)
+                return self
+                    .startup_fail_mode(id, &format!("实验加载失败: {m}"), true, args.dry_run)
             }
         };
 
@@ -522,17 +540,19 @@ impl<'a> EngineApp<'a> {
             "virtual" => EngineMode::Virtual,
             "live" => EngineMode::Live,
             "backtest" => {
-                return self.startup_fail(
+                return self.startup_fail_mode(
                     id,
                     &format!("实验 {id} 是 backtest 模式（请使用 richer backtest，而不是 engine）"),
                     true,
+                    args.dry_run,
                 )
             }
             other => {
-                return self.startup_fail(
+                return self.startup_fail_mode(
                     id,
                     &format!("实验 {id} 的 trading_mode 非法: {other:?}（仅支持 virtual / live）"),
                     true,
+                    args.dry_run,
                 )
             }
         };
@@ -570,32 +590,37 @@ impl<'a> EngineApp<'a> {
             if args.force {
                 // main.js: ExperimentFactory.updateStatus(id, 'initializing') —
                 // payload only `{status}`; failure is non-fatal there too.
-                if let Err(e) = self.update_status(id, &json!({ "status": "initializing" })) {
-                    self.output
-                        .stderr(&format!("置 initializing 失败（继续启动）: {e}\n"));
+                // `--dry-run` never writes status (skip this reset too).
+                if !args.dry_run {
+                    if let Err(e) = self.update_status(id, &json!({ "status": "initializing" })) {
+                        self.output
+                            .stderr(&format!("置 initializing 失败（继续启动）: {e}\n"));
+                    }
                 }
             } else {
                 let msg = format!(
                     "实验{}，不能启动。只有 initializing 状态的实验才能启动。使用 --force 强制重启。",
                     status_reason(&status_now)
                 );
-                return self.startup_fail(id, &msg, true);
+                return self.startup_fail_mode(id, &msg, true, args.dry_run);
             }
         }
 
         let kind = engine_kind_for_row(&row);
         let ports = match self.ports_factory.build(&row, mode, kind) {
             Ok(p) => p,
-            Err(e) => return self.startup_fail(id, &e, true),
+            Err(e) => return self.startup_fail_mode(id, &e, true, args.dry_run),
         };
-        let initial_balance = if mode == EngineMode::Virtual {
+        // run-engine.js does not pass initialBalance (default 100); main.js
+        // (`engine` / `start-experiment`) honors config.virtual.initialBalance.
+        let initial_balance = if mode == EngineMode::Virtual && !args.virtual_only {
             virtual_initial_balance(&row)
         } else {
             None
         };
         let mut engine = EngineHandle::new(kind, mode, ports, initial_balance);
         if let Err(e) = engine.initialize(id) {
-            return self.startup_fail(id, e.message(), true);
+            return self.startup_fail_mode(id, e.message(), true, args.dry_run);
         }
 
         if args.dry_run {
@@ -619,7 +644,13 @@ impl<'a> EngineApp<'a> {
         // stopped_at null). run-engine.js does NOT pre-write (start() writes
         // running once). Failure of this pre-write is non-fatal.
         if !args.virtual_only {
-            let running_patch = build_experiment_status_patch("running", self.clock);
+            // main.js uses ExperimentFactory.updateStatus('running'):
+            // {status, started_at, stopped_at:null} WITHOUT updated_at.
+            let running_patch = json!({
+                "status": "running",
+                "started_at": self.iso(),
+                "stopped_at": Value::Null,
+            });
             if let Err(e) = self.update_status(id, &running_patch) {
                 self.output
                     .stderr(&format!("更新实验状态失败（start 将重试）: {e}\n"));
@@ -818,26 +849,18 @@ impl EnginePortsFactory for ProductionPortsFactory {
                 "{WSS_TRANSPORT_UNAVAILABLE}：无法为实验 {experiment_id} 创建实时 collector（platform 需要 fourmeme/flap ANKR WSS）；可使用 --dry-run 仅做初始化校验或注入测试 collector"
             ));
         }
-        check_curl_available()?;
-
+        // Dry-run build is side-effect free: no curl spawn / no extra DB GET.
+        // (The strategy pack + module flags are resolved/validated by the
+        // engine's own initialize() through StrategyPackRepo; gate services
+        // are constructed here only to validate their configs.)
         let ws_merged = merged_ws_config(&self.base_root, kind.ws_section(), Some(&config));
-        let strategy_id = config
-            .get("strategyId")
-            .and_then(|v| v.as_str())
-            .filter(|s| !s.is_empty())
-            .map(str::to_string);
-        let modules: Option<Value> = match &strategy_id {
-            Some(sid) => match StrategyPackRepo::find_by_id(&self.store, sid) {
-                Ok(Some(pack)) => pack
-                    .get("definition")
-                    .and_then(|d| d.get("modules"))
-                    .cloned(),
-                _ => None,
-            },
-            None => None,
-        };
-        let flags = GateModuleFlags::from_pack_modules(modules.as_ref());
-        let gate_services = build_production_gate_services(&ws_merged, &flags, &config)?;
+        let flags = GateModuleFlags::default();
+        let gate_services = build_production_gate_services_with_db(
+            &ws_merged,
+            &flags,
+            &config,
+            Some(AnalysisDbAdapter::new(self.store.clone())),
+        )?;
 
         let fa_cfg_value = json!({
             "fourmemeWs": ws_merged,
@@ -979,10 +1002,7 @@ pub fn run_cli_subcommand_with(args: &[String], virtual_only: bool) -> i32 {
         .unwrap_or_else(|| "config/.env".to_string());
     let env = StdEnvConfig::from_process().with_dotenv_file(&env_path);
     let mut parsed = parsed;
-    parsed.test_mode = matches!(
-        env.get_env("RICHER_ENGINE_TEST_MODE").as_deref(),
-        Some("1") | Some("true") | Some("TRUE")
-    );
+    parsed.test_mode = resolve_test_mode(&env);
     if parsed.test_mode && !parsed.status && !parsed.dry_run {
         // Test mode still allows virtual/dry-run; live is refused inside run().
     }

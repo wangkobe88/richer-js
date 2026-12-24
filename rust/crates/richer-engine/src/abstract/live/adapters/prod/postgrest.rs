@@ -133,7 +133,7 @@ pub fn filters_from_json(filters: &Value) -> Vec<PgFilter> {
 pub struct SelectSpec {
     pub columns: Option<String>,
     pub filters: Vec<PgFilter>,
-    pub order: Option<(String, bool)>,
+    pub orders: Vec<(String, bool)>,
     pub limit: Option<usize>,
     pub offset: Option<usize>,
 }
@@ -155,7 +155,7 @@ impl SelectSpec {
         self
     }
     pub fn order(mut self, col: &str, ascending: bool) -> Self {
-        self.order = Some((col.to_string(), ascending));
+        self.orders.push((col.to_string(), ascending));
         self
     }
     pub fn limit(mut self, n: usize) -> Self {
@@ -199,11 +199,13 @@ pub fn build_select_request(
         let (k, v) = f.as_pair();
         params.push(format!("{}={}", encode_q(&k), encode_q(&v)));
     }
-    if let Some((col, asc)) = &spec.order {
-        params.push(format!(
-            "order={}",
-            encode_q(&format!("{}.{}", col, if *asc { "asc" } else { "desc" }))
-        ));
+    if !spec.orders.is_empty() {
+        let joined: Vec<String> = spec
+            .orders
+            .iter()
+            .map(|(col, asc)| format!("{}.{}", col, if *asc { "asc" } else { "desc" }))
+            .collect();
+        params.push(format!("order={}", encode_q(&joined.join(","))));
     }
     if let Some(offset) = spec.offset {
         params.push(format!("offset={}", offset));

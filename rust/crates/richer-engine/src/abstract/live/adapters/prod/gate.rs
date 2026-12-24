@@ -8,13 +8,18 @@
 
 use serde_json::{Map, Value};
 
-use richer_analysis::buy_point::service::{BuyPointCheckService, ServiceDeps as BpDeps};
-use richer_analysis::cheat_service::{CheatCheckService, ServiceDeps as CheatDeps};
+use richer_analysis::buy_point::service::{
+    BuyPointCheckService, DbClient, NoopDb, ServiceDeps as BpDeps,
+};
+use richer_analysis::cheat_service::{
+    CheatCheckService, CheatDb, ServiceDeps as CheatDeps,
+};
 use richer_analysis::tpa_io::TpaDeps;
 use richer_analysis::tpa_service::TpaGateService;
 use richer_strategy::JsVal;
 
 use crate::r#abstract::gate_orchestrator::{AnalysisGateServices, FactorChecksPreBuyJudge};
+use crate::r#abstract::live::adapters::prod::analysis_db::AnalysisDbAdapter;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct GateModuleFlags {
@@ -52,19 +57,37 @@ fn section_object(ws_merged: &Value, key: &str) -> Map<String, Value> {
         .unwrap_or_default()
 }
 
-/// Build the unified v2 production gate services.
+/// Build the unified v2 production gate services with the default no-op DB
+/// seam (tests / pure construction). Production wiring uses
+/// [`build_production_gate_services_with_db`].
 pub fn build_production_gate_services(
     ws_merged: &Value,
     flags: &GateModuleFlags,
     experiment_config: &Value,
 ) -> Result<AnalysisGateServices, String> {
+    build_production_gate_services_with_db(ws_merged, flags, experiment_config, None)
+}
+
+/// Build the unified v2 production gate services, wiring the M3 `DbClient` /
+/// `CheatDb` seams to `AnalysisDbAdapter` over `PostgrestStore` when provided.
+/// `arb_bot_wallets` is left `None` so the service loads the roster from
+/// `gmgn_wallet_profiles` via the DB seam (JS parity), never a forced empty set.
+pub fn build_production_gate_services_with_db(
+    ws_merged: &Value,
+    flags: &GateModuleFlags,
+    experiment_config: &Value,
+    db: Option<AnalysisDbAdapter>,
+) -> Result<AnalysisGateServices, String> {
     let mut cheat_cfg = section_object(ws_merged, "cheatCheck");
     cheat_cfg.insert("enabled".to_string(), Value::Bool(flags.cheat_check));
     let cheat_cfg_js = JsVal::from_json_value(&Value::Object(cheat_cfg));
+    let cheat_db: Option<Box<dyn CheatDb>> =
+        db.clone().map(|d| Box::new(d) as Box<dyn CheatDb>);
     let cheat = CheatCheckService::new(
         &cheat_cfg_js,
         CheatDeps {
             factor_mode: flags.cheat_factor_mode,
+            db: cheat_db,
             ..Default::default()
         },
     )
@@ -80,12 +103,17 @@ pub fn build_production_gate_services(
     fc_cfg.insert("enabled".to_string(), Value::Bool(flags.factor_check));
     bp_cfg.insert("factorCheck".to_string(), Value::Object(fc_cfg));
     let bp_cfg_js = JsVal::from_json_value(&Value::Object(bp_cfg));
+    let bp_db: Box<dyn DbClient> = match db {
+        Some(d) => Box::new(d),
+        None => Box::new(NoopDb),
+    };
     let bp = BuyPointCheckService::new(
         &bp_cfg_js,
         BpDeps {
             factor_mode: flags.buy_point_factor_mode,
             prebuy_judge: Some(Box::new(FactorChecksPreBuyJudge)),
-            arb_bot_wallets: Some(Vec::new()),
+            arb_bot_wallets: None,
+            db: bp_db,
             ..Default::default()
         },
     );

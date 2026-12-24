@@ -13,9 +13,9 @@ use std::sync::{Arc, Mutex};
 use serde_json::{json, Value};
 
 use richer_cli::engine::{
-    parse_engine_args, parse_engine_args_with, EngineApp, EngineCliArgs, EngineKind, EngineOutput,
-    EnginePortsFactory, EngineRunLoop, ProductionPortsFactory, EXIT_LIVE_APPROVAL_REQUIRED,
-    EXIT_OK, EXIT_STARTUP_FAILED,
+    engine_kind_for_row, parse_engine_args, parse_engine_args_with, resolve_test_mode, EngineApp,
+    EngineCliArgs, EngineKind, EngineOutput, EnginePortsFactory, EngineRunLoop,
+    ProductionPortsFactory, EXIT_LIVE_APPROVAL_REQUIRED, EXIT_OK, EXIT_STARTUP_FAILED,
 };
 use richer_cli::instance_lock::{
     lock_file_path, LockFs, LockProcess, LockWriteError,
@@ -28,7 +28,7 @@ use richer_engine::r#abstract::live::adapters::prod::{
 };
 use richer_engine::r#abstract::live::adapters::ManualTradeStore;
 use richer_engine::traits::{
-    Clock, Collector, EventWriterHandle, ExperimentRepo, FreshWalletProfilesLoader,
+    Clock, Collector, EnvConfig, EventWriterHandle, ExperimentRepo, FreshWalletProfilesLoader,
     IdGenerator, Logger, LogLevel, MarketRegimeRepo, ObservationRepo, RecordingLogger, RepoError,
     RepoResult, SenderResolverHandle, SignalRepo, Sleeper, SnapshotRepo, StrategyPackRepo,
     TokenRepo, TradeRepo, WssEventRepo,
@@ -772,6 +772,8 @@ fn parse_engine_args_contract() {
     assert!(parse_engine_args(&["-e".into()]).is_err());
     assert!(parse_engine_args(&["-e".into(), "x".into(), "--bogus".into()]).is_err());
     assert!(parse_engine_args(&["-e".into(), "x".into(), "--max-runtime-ms".into(), "-1".into()]).is_err());
+    assert!(parse_engine_args(&["-e".into(), "x".into(), "--max-runtime-ms=".into()]).is_err());
+    assert!(parse_engine_args(&["-e".into(), "x".into(), "--max-runtime-ms".into(), "".into()]).is_err());
     match parse_engine_args_with(&["-e".into(), "x".into()], true).unwrap() {
         ParsedEngineArgs::Run(a) => assert!(a.virtual_only),
         _ => panic!("expected run"),
@@ -980,8 +982,11 @@ fn virtual_run_writes_running_then_stopped_with_stop_order() {
     assert_eq!(ups[0].1["status"], "running");
     assert_eq!(ups[0].1["stopped_at"], Value::Null);
     assert!(ups[0].1["started_at"].as_str().unwrap().ends_with('Z'));
+    // N5: main.js pre-write uses ExperimentFactory.updateStatus (NO updated_at).
+    assert!(ups[0].1.get("updated_at").is_none(), "pre-write must not add updated_at: {}", ups[0].1);
     assert_eq!(ups[1].1["status"], "running");
     assert_eq!(ups[1].1["stopped_at"], Value::Null);
+    assert!(ups[1].1.get("updated_at").is_some());
     assert_eq!(ups[2].1["status"], "stopped");
     assert!(ups[2].1["stopped_at"].as_str().unwrap().ends_with('Z'));
     assert!(ups[2].1.get("started_at").is_none());
@@ -1051,7 +1056,11 @@ fn flap_platform_selects_flap_engine_in_dry_run() {
     let out: Value = serde_json::from_str(&h.output.out()).unwrap();
     assert_eq!(out["engineKind"], "flap");
     assert_eq!(out["platforms"], json!(["flap"]));
-    assert_eq!(richer_cli::engine::engine_kind_for_row(&json!({"config":{"platform":"both"}})), EngineKind::FourMeme);
+    assert_eq!(engine_kind_for_row(&json!({"config":{"platform":"both"}})), EngineKind::FourMeme);
+    // N5: only `config.platform` is consulted (row.platform column ignored).
+    assert_eq!(engine_kind_for_row(&json!({"platform":"flap"})), EngineKind::FourMeme);
+    assert_eq!(engine_kind_for_row(&json!({"platform":"flap","config":{}})), EngineKind::FourMeme);
+    assert_eq!(engine_kind_for_row(&json!({"config":{"platform":"flap"}})), EngineKind::Flap);
 }
 
 #[test]
@@ -1099,7 +1108,7 @@ fn production_ports_factory_dry_run_builds_and_real_run_fails_loud() {
     let timer = richer_cli::engine::SharedRealTimer::new();
     let row = json!({
         "id": "exp-prod",
-        "config": {"platform": "fourmeme", "tradeAmount": 0.1}
+        "config": {"platform": "fourmeme", "tradeAmount": 0.1, "strategyId": "pack-prod"}
     });
     let factory = ProductionPortsFactory {
         store: store.clone(),
@@ -1220,4 +1229,158 @@ fn backtest_production_repository_uses_postgrest_store() {
     assert_eq!(recorded[1].method, "PATCH");
     assert!(recorded[1].body.as_deref().unwrap().contains("\"status\":\"running\""));
     assert!(recorded[2].url.contains("/rest/v1/strategy_library?"));
+}
+
+
+// ───────────────────────────── QA fixes: B1 / B2 / N5 ─────────────────────────────
+
+#[test]
+fn dry_run_failures_never_write_status_b1() {
+    // 1) non-initializing + no force
+    let mut h = harness(exp_row("virtual", "stopped", json!({})), NOW);
+    let mut args = default_args();
+    args.dry_run = true;
+    let mut loop_ = richer_cli::engine::ImmediateRunLoop;
+    assert_eq!(run_app(&mut h, &args, &mut loop_), EXIT_STARTUP_FAILED);
+    assert!(h.output.err().contains("不能启动"));
+    assert!(h.backend.updates().is_empty(), "dry-run failure must not write status");
+    assert!(h.lock_fs.keys().is_empty());
+    assert_eq!(h.factory.built.load(Ordering::SeqCst), 0);
+
+    // 2) non-initializing + --force: allowed for validation without any status write
+    let mut h2 = harness(exp_row("virtual", "stopped", json!({})), NOW);
+    let mut args2 = default_args();
+    args2.dry_run = true;
+    args2.force = true;
+    let mut loop2 = richer_cli::engine::ImmediateRunLoop;
+    assert_eq!(run_app(&mut h2, &args2, &mut loop2), EXIT_OK);
+    assert!(h2.backend.updates().is_empty(), "--force --dry-run must not reset status");
+    let out: Value = serde_json::from_str(&h2.output.out()).unwrap();
+    assert_eq!(out["dryRun"], true);
+    assert!(h2.lock_fs.keys().is_empty());
+
+    // 3) ports build failure
+    let mut h3 = harness(exp_row("virtual", "initializing", json!({})), NOW);
+    *h3.factory.fail.lock().unwrap() = Some("策略包解析失败".into());
+    let mut args3 = default_args();
+    args3.dry_run = true;
+    let mut loop3 = richer_cli::engine::ImmediateRunLoop;
+    assert_eq!(run_app(&mut h3, &args3, &mut loop3), EXIT_STARTUP_FAILED);
+    assert!(h3.output.err().contains("策略包解析失败"));
+    assert!(h3.backend.updates().is_empty());
+    assert!(h3.lock_fs.keys().is_empty());
+
+    // 4) initialize/Gate0 failure (invalid strategy pack)
+    let mut h4 = harness(exp_row("virtual", "initializing", json!({})), NOW);
+    h4.backend.0.lock().unwrap().pack = Some(json!({
+        "id": "pack-bad",
+        "name": "bad",
+        "version": 1,
+        "definition": {
+            "buyLegs": [{"condition": "bogusUnknownFactor >= 1"}],
+            "sellLegs": [{"condition": "profitPercent >= 20", "cards": 1, "bypassDebounce": true}]
+        }
+    }));
+    let mut args4 = default_args();
+    args4.dry_run = true;
+    let mut loop4 = richer_cli::engine::ImmediateRunLoop;
+    assert_eq!(run_app(&mut h4, &args4, &mut loop4), EXIT_STARTUP_FAILED);
+    assert!(h4.backend.updates().is_empty(), "dry-run init failure must not write failed status");
+    assert!(h4.lock_fs.keys().is_empty());
+
+    // 5) load failure (missing experiment)
+    let mut h5 = harness(exp_row("virtual", "initializing", json!({})), NOW);
+    h5.backend.set_row(None);
+    let mut args5 = default_args();
+    args5.dry_run = true;
+    let mut loop5 = richer_cli::engine::ImmediateRunLoop;
+    assert_eq!(run_app(&mut h5, &args5, &mut loop5), EXIT_STARTUP_FAILED);
+    assert!(h5.backend.updates().is_empty());
+    assert!(h5.lock_fs.keys().is_empty());
+
+    // 6) live dry-run (approved) failure must also write zero status
+    let live_row = exp_row(
+        "live",
+        "initializing",
+        json!({"wallet": {"address": "0x1111111111111111111111111111111111111111", "privateKey": "enc:x"}}),
+    );
+    let mut h6 = harness(live_row, NOW);
+    *h6.factory.fail.lock().unwrap() =
+        Some("SECP256K1_SIGNER_UNAVAILABLE: 生产签名器未实现".into());
+    let mut args6 = default_args();
+    args6.dry_run = true;
+    args6.approve_live = true;
+    let mut loop6 = richer_cli::engine::ImmediateRunLoop;
+    assert_eq!(run_app(&mut h6, &args6, &mut loop6), EXIT_STARTUP_FAILED);
+    assert!(h6.output.err().contains("SECP256K1_SIGNER_UNAVAILABLE"));
+    assert!(h6.backend.updates().is_empty(), "live dry-run failure must not write status");
+    assert!(h6.lock_fs.keys().is_empty());
+}
+
+#[test]
+fn dotenv_cannot_override_env_test_mode_safety_lock_b2() {
+    let path = std::env::temp_dir().join(format!(
+        "rm-m5-cli-dotenv-{}-{}.env",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0)
+    ));
+    std::fs::write(
+        &path,
+        "RICHER_ENGINE_TEST_MODE=0\nSUPABASE_URL=http://file\nSUPABASE_SERVICE_KEY=file-key\nANKR_HTTP_RPC_URL=http://file-rpc\n",
+    )
+    .unwrap();
+    let env = StdEnvConfig::from_pairs(&[
+        ("RICHER_ENGINE_TEST_MODE", "1"),
+        ("SUPABASE_URL", "http://proc"),
+        ("SUPABASE_SERVICE_KEY", "proc-key"),
+        ("ANKR_HTTP_RPC_URL", "http://proc-rpc"),
+    ])
+    .with_dotenv_file(&path.to_string_lossy());
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(env.get_env("RICHER_ENGINE_TEST_MODE").as_deref(), Some("1"));
+    assert_eq!(env.get_env("SUPABASE_URL").as_deref(), Some("http://proc"));
+    assert_eq!(env.get_env("SUPABASE_SERVICE_KEY").as_deref(), Some("proc-key"));
+    assert_eq!(env.get_env("ANKR_HTTP_RPC_URL").as_deref(), Some("http://proc-rpc"));
+    assert!(resolve_test_mode(&env));
+
+    // Live approve + process TEST_MODE=1 + env-file containing 0 => still exit 3.
+    let row = exp_row(
+        "live",
+        "initializing",
+        json!({"wallet": {"address": "0x1111111111111111111111111111111111111111", "privateKey": "enc:x"}}),
+    );
+    let mut h = harness(row, NOW);
+    let mut args = default_args();
+    args.approve_live = true;
+    args.test_mode = resolve_test_mode(&env);
+    let mut loop_ = richer_cli::engine::ImmediateRunLoop;
+    assert_eq!(run_app(&mut h, &args, &mut loop_), EXIT_LIVE_APPROVAL_REQUIRED);
+    assert!(h.output.err().contains("LIVE_TEST_MODE_REFUSED"));
+    assert!(h.backend.updates().is_empty());
+    assert_eq!(h.factory.built.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn run_engine_alias_ignores_virtual_initial_balance_n5() {
+    let row = exp_row("virtual", "initializing", json!({"virtual": {"initialBalance": 250}}));
+    // main.js path honors config.virtual.initialBalance = 250.
+    let mut h = harness(row.clone(), NOW);
+    let mut loop_ = richer_cli::engine::ImmediateRunLoop;
+    assert_eq!(run_app(&mut h, &default_args(), &mut loop_), EXIT_OK);
+    let snaps = h.backend.snapshots();
+    let cash: f64 = snaps[0]["cash_balance"].as_str().unwrap().parse().unwrap();
+    assert_eq!(cash, 250.0);
+
+    // run-engine.js path does not pass initialBalance -> default 100.
+    let mut h2 = harness(row, NOW);
+    let mut args = default_args();
+    args.virtual_only = true;
+    let mut loop2 = richer_cli::engine::ImmediateRunLoop;
+    assert_eq!(run_app(&mut h2, &args, &mut loop2), EXIT_OK);
+    let snaps2 = h2.backend.snapshots();
+    let cash2: f64 = snaps2[0]["cash_balance"].as_str().unwrap().parse().unwrap();
+    assert_eq!(cash2, 100.0);
 }

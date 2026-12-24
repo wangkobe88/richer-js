@@ -536,12 +536,13 @@ fn filter_safe_executor_row(row: Value) -> Value {
 
 impl ExecutorStore for PostgrestStore {
     fn list_executors(&self) -> Result<Vec<Value>, StoreError> {
-        self.select_rows(
+        let rows = self.select_rows(
             "executors",
             &SelectSpec::new()
                 .columns(SAFE_EXECUTOR_COLUMNS)
                 .order("created_at", false),
-        )
+        )?;
+        Ok(rows.into_iter().map(filter_safe_executor_row).collect())
     }
 
     fn get_executor(&self, id: &str) -> Result<Option<Value>, StoreError> {
