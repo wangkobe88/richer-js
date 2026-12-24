@@ -489,6 +489,7 @@ impl ReplaySink for RecordingSink {
             win_rate: 50.0,
             bnb_change: 1.2345,
             total_return: 12.34,
+            stats_json: Value::Null,
         }))
     }
     fn write_stats(&mut self, _experiment_id: &str, stats: Value) -> Result<(), String> {

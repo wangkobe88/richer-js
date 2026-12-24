@@ -60,6 +60,11 @@ pub struct TradeResult {
     pub fully_closed: bool,
     pub close_return: Option<(f64, f64)>,
     pub amount_in_bnb: Option<f64>,
+    /// True when PortfolioManager.executeTrade was actually invoked (early
+    /// amount/no-holding returns do not increment trade metrics).
+    pub executed_attempt: bool,
+    /// PM exception message (JS logs `PM 交易异常(回放) | symbol dir msg`).
+    pub pm_error: Option<String>,
 }
 
 impl TradeResult {
@@ -67,8 +72,8 @@ impl TradeResult {
         Self {
             success: false,
             reason: Some(reason.to_string()),
-            message: Some(reason.to_string()),
-            error: Some(reason.to_string()),
+            message: None,
+            error: None,
             trade_id: None,
             trade_row: None,
             trade_value: None,
@@ -79,6 +84,8 @@ impl TradeResult {
             fully_closed: false,
             close_return: None,
             amount_in_bnb: None,
+            executed_attempt: false,
+            pm_error: None,
         }
     }
 
@@ -105,19 +112,11 @@ impl TradeResult {
 }
 
 fn truthy_amount_str(x: f64) -> Value {
-    if x.is_finite() && x != 0.0 {
-        Value::String(jsnum::number_to_string(x))
-    } else {
-        Value::Null
-    }
+    Value::String(jsnum::number_to_string(x))
 }
 
 fn price_to_string(price: f64) -> Value {
-    if price.is_finite() && price != 0.0 {
-        Value::String(jsnum::number_to_string(price))
-    } else {
-        Value::Null
-    }
+    Value::String(jsnum::number_to_string(price))
 }
 
 fn parse_metadata_timestamp(metadata: &Value) -> Option<f64> {
@@ -336,7 +335,7 @@ impl BacktestExecution {
                     success: false,
                     reason: Some(err.clone()),
                     message: Some(err.clone()),
-                    error: Some(err),
+                    error: Some(err.clone()),
                     trade_id: None,
                     trade_row: None,
                     trade_value: None,
@@ -347,6 +346,8 @@ impl BacktestExecution {
                     fully_closed: false,
                     close_return: None,
                     amount_in_bnb: None,
+                    executed_attempt: true,
+                    pm_error: Some(err),
                 }
             }
             Ok(_outcome) => {
@@ -376,6 +377,8 @@ impl BacktestExecution {
                             fully_closed: false,
                             close_return: None,
                             amount_in_bnb: None,
+                            executed_attempt: true,
+                            pm_error: None,
                         }
                     }
                 };
@@ -395,6 +398,8 @@ impl BacktestExecution {
                     fully_closed: false,
                     close_return: None,
                     amount_in_bnb: None,
+                    executed_attempt: true,
+                    pm_error: None,
                 }
             }
         }

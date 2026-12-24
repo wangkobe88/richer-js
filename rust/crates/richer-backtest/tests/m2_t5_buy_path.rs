@@ -11,7 +11,7 @@ use richer_backtest::engine_load::ReplayTick;
 use richer_backtest::js_json;
 use richer_backtest::config::ParsedStopLoss;
 use richer_backtest::logging::RecordingLogger;
-use richer_backtest::replay::{
+use richer_backtest::replay::{PremiseVerdict, 
     FaRegisterInfo, FaStateView, LoopFa, LoopHooks, ReplayConfig, ReplayEngine,
 };
 use richer_backtest::runtime::NoopSleeper;
@@ -54,6 +54,8 @@ struct SimpleFa {
     states: HashMap<String, FaStateView>,
     prefilter_calls: Vec<Option<Vec<AgeRange>>>,
     marks: Vec<String>,
+    premise: Option<richer_fa::types::EntryPremise>,
+    burst_view: Option<richer_core::fa_pure_monitors::BurstCooldownView>,
 }
 impl SimpleFa {
     fn new() -> Self {
@@ -69,6 +71,8 @@ impl SimpleFa {
             states: HashMap::new(),
             prefilter_calls: Vec::new(),
             marks: Vec::new(),
+            premise: None,
+            burst_view: None,
         }
     }
 }
@@ -136,6 +140,90 @@ impl LoopFa for SimpleFa {
     }
     fn clear_buy_state(&mut self, token: &str, _k: &str) {
         self.marks.push(format!("clear_buy_state:{}", token));
+    }
+    fn mark_last_exit_kind(&mut self, token: &str, kind: &str, _at: Option<f64>) {
+        self.marks.push(format!("last_exit_kind:{}:{}", token, kind));
+    }
+    fn get_entry_premise(&self, _token: &str) -> Option<richer_fa::types::EntryPremise> {
+        self.premise.clone()
+    }
+    fn set_entry_premise(&mut self, token: &str, arg: richer_fa::types::PremiseArg) -> bool {
+        match arg {
+            richer_fa::types::PremiseArg::Clear => {
+                self.premise = None;
+                self.marks.push(format!("premise_clear:{}", token));
+                false
+            }
+            richer_fa::types::PremiseArg::Set(input) => {
+                self.premise = Some(richer_fa::types::EntryPremise {
+                    confirm_type_id: input.confirm_type_id.unwrap_or_default(),
+                    since_ms: input.since_ms.unwrap_or(0.0),
+                    timeout_ms: input.timeout_ms.unwrap_or(0.0),
+                    confirm_gate: input.confirm_gate.unwrap_or(true),
+                    confirm_condition: input.confirm_condition,
+                    failed: false,
+                    confirmed: false,
+                    confirmed_at_ms: None,
+                    checking: false,
+                });
+                self.marks.push(format!("premise_set:{}", token));
+                true
+            }
+        }
+    }
+    fn mark_entry_premise_checking(&mut self, token: &str) -> bool {
+        if let Some(p) = self.premise.as_mut() {
+            if p.confirmed || p.failed {
+                return false;
+            }
+            p.checking = true;
+            self.marks.push(format!("premise_checking:{}", token));
+            true
+        } else {
+            false
+        }
+    }
+    fn release_entry_premise_checking(&mut self, token: &str) {
+        if let Some(p) = self.premise.as_mut() {
+            p.checking = false;
+        }
+        self.marks.push(format!("premise_release:{}", token));
+    }
+    fn confirm_entry_premise(&mut self, token: &str, at_ms: Option<f64>) -> bool {
+        if let Some(p) = self.premise.as_mut() {
+            p.confirmed = true;
+            p.confirmed_at_ms = at_ms;
+            p.checking = false;
+            self.marks.push(format!("premise_confirmed:{}", token));
+            true
+        } else {
+            false
+        }
+    }
+    fn mark_entry_premise_failed(&mut self, token: &str) -> bool {
+        if let Some(p) = self.premise.as_mut() {
+            p.failed = true;
+            p.checking = false;
+            self.marks.push(format!("premise_failed:{}", token));
+            true
+        } else {
+            false
+        }
+    }
+    fn revert_entry_anchors(&mut self, token: &str) -> bool {
+        self.marks.push(format!("premise_revert:{}", token));
+        true
+    }
+    fn burst_cooldown_view(
+        &self,
+        _token: &str,
+        _cfg: Option<&richer_core::fa_shared_constants::BurstCooldownConfig>,
+    ) -> Option<richer_core::fa_pure_monitors::BurstCooldownView> {
+        self.burst_view.clone()
+    }
+    fn clear_burst_cooldown(&mut self, token: &str) {
+        self.marks.push(format!("burst_clear:{}", token));
+        self.burst_view = None;
     }
 }
 
@@ -257,6 +345,7 @@ fn base_init_legs(buy_leg: serde_json::Value, sell_leg: serde_json::Value) -> Ru
         stalled_scan_after_sec: 45.0,
         max_sell_debounce_ms: 3500.0,
         premise_enabled: false,
+        premise_fail_exit_active: false,
         cum_loss_lock_pct: None,
         strategy_engine: engine_with_legs(buy_leg, sell_leg),
         buy_trigger_keys: None,
@@ -267,6 +356,7 @@ fn base_init_legs(buy_leg: serde_json::Value, sell_leg: serde_json::Value) -> Ru
         sell_point_type_active_by_id: Default::default(),
         sell_point_type_policy_by_id: None,
         premise_by_type: Vec::new(),
+        premise_leg_ids: Default::default(),
     }
 }
 
@@ -395,6 +485,7 @@ fn u1_unified_gate_services_constructed_and_invoked() {
     let ids = Arc::new(SeqIds::new());
     let rt = BacktestRuntime::new(init, clock.clone(), ids).unwrap();
     assert!(rt.has_gate_services(), "U1 + signalGateReal must construct unified v2 services");
+    assert!(rt.has_tpa_service(), "U1 signalGateReal must construct real TpaGateService");
     // Run through engine with buffer enabled to inspect gate metadata updates.
     let logger = Arc::new(RecordingLogger::new());
     let sink = BufferedReplaySink::new(
@@ -505,22 +596,76 @@ fn t6_sell_confirm_window_fires_after_debounce_and_traces() {
 }
 
 #[test]
-fn t5_unwired_premise_and_fp_retry_fail_loud() {
-    let mut init = base_init(buy_pure());
-    init.premise_enabled = true;
-    let clock = Arc::new(AllClock(1_700_000_000_000));
-    let ids = Arc::new(SeqIds::new());
-    let err = BacktestRuntime::new(init, clock.clone(), ids.clone()).err().unwrap();
-    assert!(err.contains("premise"), "{}", err);
-
+fn t5_fp_retry_expired_and_condition_flip_skip() {
+    use richer_backtest::replay::{LoopRuntime, ReplayCtx, ReplayState};
+    use richer_core::buy_signal_throttle::BuySignalThrottle;
+    use richer_core::sell_confirm_debouncer::{DebounceMode, SellConfirmDebouncer};
     let buy = json!({
         "id": "buy_fp", "name": "GateBuy", "action": "buy", "priority": 1,
         "condition": "currentPrice > 0", "signalGate": {"maxTriggers": 1, "fpRetry": 2}
     });
-    let mut init2 = base_init(buy);
-    init2.signal_gate_real = true;
-    let err2 = BacktestRuntime::new(init2, clock, ids).err().unwrap();
-    assert!(err2.contains("FP retry"), "{}", err2);
+    let mut init = base_init(buy);
+    init.signal_gate_real = true;
+    let clock = Arc::new(AllClock(1_700_000_000_000));
+    let ids = Arc::new(SeqIds::new());
+    let mut rt = BacktestRuntime::new(init, clock.clone(), ids).unwrap();
+    assert!(rt.fp_retry_register("0xt", "buy_fp", "sig-fp", 2.0, 1000.0, "GateBuy"));
+
+    let cfg = config();
+    let meta = meta_map();
+    let logger = RecordingLogger::new();
+    let mut sk = BufferedReplaySink::new(
+        "exp-t5",
+        clock.clone(),
+        Arc::new(RecordingLogger::new()),
+        Arc::new(NoopSleeper),
+        true,
+    );
+    let store = sk.store.clone();
+    let mut throttle = BuySignalThrottle::new(Some(0.0), Some(0.0), Some(0.0));
+    let mut debouncer = SellConfirmDebouncer::new(Some(0.0), 0.0, 0.0, DebounceMode::Virtual);
+    let mut state = ReplayState::new(100.0, clock.clone());
+    state.add_pool_token(&json!({"token":"0xt","chain":"bsc","symbol":"TST","platform":"fourmeme","created_at":1700000000}));
+    let token = state.get_pool_token("0xt", Some("bsc")).unwrap().clone();
+    let mut fa = SimpleFa::new();
+    let mut ctx = ReplayCtx {
+        fa: &mut fa,
+        sink: &mut sk,
+        clock: &*clock,
+        config: &cfg,
+        token_meta: &meta,
+        logger: &logger,
+        buy_signal_throttle: &mut throttle,
+        sell_confirm_debouncer: &mut debouncer,
+        ticks: &[],
+        loop_count: 1,
+    };
+    // spacing 200ms: not due at 1050; due at 1200
+    assert!(!rt.fp_retry_due("0xt", 1050.0, &mut ctx, &mut state));
+    assert!(rt.fp_retry_due("0xt", 1200.0, &mut ctx, &mut state));
+    // condition flips false (currentPrice<=0) -> skip without burning budget
+    let mut fm = FactorMap::new();
+    fm.insert_number("currentPrice", 0.0);
+    let tick0 = tick("0xt", 1_200_000.0);
+    let handled = rt.try_fp_retry("0xt", &token, Some(&fm), &tick0, 1200.0, &mut ctx, &mut state);
+    assert!(handled);
+    ctx.sink.flush("exp-t5").unwrap();
+    let updates: Vec<_> = store.lock().unwrap().signal_updates.clone();
+    assert_eq!(updates.len(), 1);
+    assert_eq!(updates[0].1["metadata"]["fpRetry"]["skipped"].as_u64(), Some(1));
+    assert_eq!(updates[0].1["metadata"]["fpRetry"]["attempts"].as_array().unwrap().len(), 0);
+    // pending retained after skip (skip does not burn budget)
+    // expiry > 30s after registration (1000 + 30000 => 31001)
+    assert!(rt.fp_retry_due("0xt", 31_001.0, &mut ctx, &mut state));
+    let tick1 = tick("0xt", 31_001_000.0);
+    rt.try_fp_retry("0xt", &token, Some(&fm), &tick1, 31_001.0, &mut ctx, &mut state);
+    ctx.sink.flush("exp-t5").unwrap();
+    let updates: Vec<_> = store.lock().unwrap().signal_updates.clone();
+    let last = updates.last().unwrap();
+    assert_eq!(last.1["metadata"]["fpRetry"]["expired"], true);
+    assert_eq!(last.1["metadata"]["fpRetry"]["budget"].as_f64(), Some(2.0));
+    assert!(!rt.fp_retry_due("0xt", 32_000.0, &mut ctx, &mut state));
+    let _ = logger;
 }
 
 #[test]
@@ -550,4 +695,257 @@ fn t6_stop_loss_hard_exit_blocks_strategy_sell() {
     );
     assert_eq!(sell_sig["metadata"]["strategyId"], "stopLossPrice");
     assert_eq!(g.rows_for("trades").len(), 2);
+}
+
+
+fn premise_init(confirm_gate: bool) -> RuntimeInit {
+    let mut init = base_init(buy_pure());
+    init.premise_enabled = true;
+    init.premise_fail_exit_active = true;
+    init.premise_by_type = vec![(
+        "early".to_string(),
+        richer_strategy::strategy::NormalizedPremise {
+            confirm_type_id: "confirm".to_string(),
+            timeout_ms: 1000.0,
+            confirm_gate,
+            confirm_condition: Some("currentPrice > 0".to_string()),
+        },
+    )];
+    init
+}
+
+fn premise_fa(since: f64, timeout: f64) -> SimpleFa {
+    let mut fa = SimpleFa::new();
+    fa.premise = Some(richer_fa::types::EntryPremise {
+        confirm_type_id: "confirm".into(),
+        since_ms: since,
+        timeout_ms: timeout,
+        confirm_gate: false,
+        confirm_condition: Some("currentPrice > 0".into()),
+        failed: false,
+        confirmed: false,
+        confirmed_at_ms: None,
+        checking: false,
+    });
+    fa
+}
+
+fn run_premise_observe(
+    rt: &mut BacktestRuntime,
+    fa: &mut SimpleFa,
+    now_ts: f64,
+) -> PremiseVerdict {
+    use richer_backtest::replay::{LoopRuntime, ReplayCtx, ReplayState};
+    use richer_core::buy_signal_throttle::BuySignalThrottle;
+    use richer_core::sell_confirm_debouncer::{DebounceMode, SellConfirmDebouncer};
+    let clock: Arc<dyn Clock> = Arc::new(AllClock(1_700_000_000_000));
+    let cfg = config();
+    let meta = meta_map();
+    let logger = RecordingLogger::new();
+    let mut sink = BufferedReplaySink::new(
+        "exp-t5",
+        clock.clone(),
+        Arc::new(RecordingLogger::new()),
+        Arc::new(NoopSleeper),
+        false,
+    );
+    let mut throttle = BuySignalThrottle::new(Some(0.0), Some(0.0), Some(0.0));
+    let mut debouncer = SellConfirmDebouncer::new(Some(0.0), 0.0, 0.0, DebounceMode::Virtual);
+    let mut state = ReplayState::new(100.0, clock.clone());
+    let factors = fa.factors.clone();
+    let mut ctx = ReplayCtx {
+        fa,
+        sink: &mut sink,
+        clock: &*clock,
+        config: &cfg,
+        token_meta: &meta,
+        logger: &logger,
+        buy_signal_throttle: &mut throttle,
+        sell_confirm_debouncer: &mut debouncer,
+        ticks: &[],
+        loop_count: 1,
+    };
+    rt.premise_observe("0xt", &factors, now_ts, &mut ctx, &mut state)
+}
+
+#[test]
+fn t5_premise_observe_confirm_and_timeout() {
+    let clock = Arc::new(AllClock(1_700_000_000_000));
+    let ids = Arc::new(SeqIds::new());
+    let init = premise_init(false);
+    let mut rt = BacktestRuntime::new(init, clock, ids).unwrap();
+    let mut fa = premise_fa(1000.0, 1000.0);
+    let v = run_premise_observe(&mut rt, &mut fa, 1500.0);
+    assert_eq!(v, PremiseVerdict::Confirmed);
+    assert!(fa.premise.as_ref().unwrap().confirmed);
+    assert!(fa.marks.iter().any(|m| m.contains("premise_confirmed")));
+
+    let clock2 = Arc::new(AllClock(1_700_000_000_000));
+    let ids2 = Arc::new(SeqIds::new());
+    let init2 = premise_init(false);
+    let mut rt2 = BacktestRuntime::new(init2, clock2, ids2).unwrap();
+    let mut fa2 = premise_fa(1000.0, 1000.0);
+    fa2.premise.as_mut().unwrap().confirm_condition = Some("currentPrice > 100".into());
+    let v2 = run_premise_observe(&mut rt2, &mut fa2, 2001.0);
+    assert_eq!(v2, PremiseVerdict::Due);
+    assert!(fa2.premise.as_ref().unwrap().failed);
+}
+
+#[test]
+fn t5_b1_token_create_time_seconds_and_force_metadata() {
+    let (store, outcome) = run_engine(base_init(buy_pure()), vec![tick("0xt", 1_700_000_000_000.0)]);
+    assert!(outcome.completed, "{:?}", outcome.error);
+    let g = store.lock().unwrap();
+    let buy_sig = g
+        .rows_for("strategy_signals")
+        .into_iter()
+        .find(|r| r["action"] == "buy")
+        .unwrap();
+    assert_eq!(buy_sig["metadata"]["tokenCreateTime"].as_f64(), Some(1_700_000_000.0));
+    let force_trade = g
+        .rows_for("trades")
+        .into_iter()
+        .find(|r| r["trade_direction"] == "sell")
+        .unwrap();
+    assert!(force_trade["metadata"].get("loopCount").is_none(), "{}", force_trade["metadata"]);
+}
+
+#[test]
+fn t5_b4_zero_amount_no_metrics_or_error_log() {
+    let mut init = base_init(buy_pure());
+    init.initial_balance = 0.0;
+    let base = 1_700_000_000_000.0;
+    let clock = Arc::new(AllClock(1_700_000_000_000));
+    let ids = Arc::new(SeqIds::new());
+    let logger = Arc::new(RecordingLogger::new());
+    let sink = BufferedReplaySink::new(
+        "exp-t5",
+        clock.clone(),
+        logger.clone(),
+        Arc::new(NoopSleeper),
+        true,
+    );
+    let store = sink.store.clone();
+    let rt = BacktestRuntime::new(init, clock.clone(), ids.clone()).unwrap();
+    let mut eng = ReplayEngine::new(
+        ReplayConfig { experiment_id: "exp-t5".into(), write_buffer_enabled: true, ..config() },
+        clock,
+        logger.clone(),
+        vec![tick("0xt", base), tick("0xt", base + 500.0)],
+        meta_map(),
+        Vec::new(),
+        Box::new(SimpleFa::new()),
+        Box::new(NoopHooks),
+        Box::new(sink),
+    )
+    .unwrap();
+    eng.set_runtime(Box::new(rt));
+    let outcome = eng.run();
+    assert!(outcome.completed, "{:?}", outcome.error);
+    assert_eq!(outcome.metrics.total_trades, 0);
+    assert_eq!(outcome.metrics.failed_trades, 0);
+    let msgs: Vec<String> = logger.messages().into_iter().map(|(_, m)| m).collect();
+    assert!(!msgs.iter().any(|m| m.contains("买入失败(回放)")), "{:?}", msgs);
+    let g = store.lock().unwrap();
+    let buy_sig = g.rows_for("strategy_signals")[0];
+    assert_eq!(buy_sig["metadata"]["execution_status"], "failed");
+    assert_eq!(buy_sig["metadata"]["tradeResult"]["success"], false);
+    assert_eq!(buy_sig["metadata"]["tradeResult"]["reason"], "余额不足或计算金额为0");
+    assert!(buy_sig["metadata"]["tradeResult"].get("message").is_none());
+    assert!(buy_sig["metadata"].get("execution_reason").is_none());
+    assert!(buy_sig["metadata"].get("execution_error").is_none());
+}
+
+#[test]
+fn t6_time_stop_rounding_and_exit_kind_other() {
+    let sell = json!({
+        "id": "sell_1", "name": "SellA", "action": "sell", "priority": 1,
+        "condition": "currentPrice > 100", "bypassDebounce": true
+    });
+    let mut init = base_init_legs(buy_pure(), sell);
+    init.stop_loss = ParsedStopLoss { price_pct: None, time_sec: Some(90.0), scan_interval_ms: None };
+    let mut fa = SimpleFa::new();
+    fa.factors.insert_number("profitPercent", 0.0);
+    fa.factors.insert_number("realHoldDuration", 100.0);
+    let base = 1_700_000_000_000.0;
+    let (store, outcome) = run_engine_fa(init, vec![tick("0xt", base), tick("0xt", base + 500.0)], fa);
+    assert!(outcome.completed, "{:?}", outcome.error);
+    let g = store.lock().unwrap();
+    let sell_sig = g
+        .rows_for("strategy_signals")
+        .into_iter()
+        .find(|r| r["action"] == "sell")
+        .unwrap();
+    assert_eq!(sell_sig["reason"], "止损-持有超时仍亏损(2min)");
+}
+
+
+#[test]
+fn t6_b11_burst_cooldown_reason_desc_and_metadata() {
+    let mut init = base_init(buy_pure());
+    let cfg_bc = richer_core::fa_shared_constants::BURST_COOLDOWN_DEFAULTS;
+    init.burst_cooldown = true;
+    init.burst_cooldown_config = Some(cfg_bc);
+    let base = 1_700_000_000_000.0;
+    let mut fa = SimpleFa::new();
+    fa.burst_view = Some(richer_core::fa_pure_monitors::BurstCooldownView {
+        t0_ms: base,
+        crew_size: 3,
+        crew_bnb: 1.0,
+        w1_bnb: 0.0,
+        w2_bnb: 0.0,
+        w2_so_far_bnb: 0.0,
+        last_abs1_ms: None,
+        last_abs2_ms: None,
+    });
+    let clock = Arc::new(AllClock(1_700_000_000_000));
+    let ids = Arc::new(SeqIds::new());
+    let logger = Arc::new(RecordingLogger::new());
+    let sink = BufferedReplaySink::new(
+        "exp-t5",
+        clock.clone(),
+        logger.clone(),
+        Arc::new(NoopSleeper),
+        true,
+    );
+    let store = sink.store.clone();
+    let rt = BacktestRuntime::new(init, clock.clone(), ids.clone()).unwrap();
+    let mut eng = ReplayEngine::new(
+        ReplayConfig {
+            experiment_id: "exp-t5".into(),
+            burst_cooldown_enabled: true,
+            write_buffer_enabled: true,
+            ..config()
+        },
+        clock,
+        logger,
+        vec![
+            tick("0xt", base),
+            tick("0xt", base + 500.0),
+            tick("0xt", base + 16_000.0),
+        ],
+        meta_map(),
+        Vec::new(),
+        Box::new(fa),
+        Box::new(NoopHooks),
+        Box::new(sink),
+    )
+    .unwrap();
+    eng.set_runtime(Box::new(rt));
+    let outcome = eng.run();
+    assert!(outcome.completed, "{:?}", outcome.error);
+    let g = store.lock().unwrap();
+    let sell_sig = g
+        .rows_for("strategy_signals")
+        .into_iter()
+        .find(|r| r["action"] == "sell")
+        .unwrap();
+    assert_eq!(sell_sig["reason"], "burst承接冷盘(15s承接0<0.1B)");
+    let bc = &sell_sig["metadata"]["burstCooldownInfo"];
+    assert_eq!(bc["batch"], "w1");
+    assert_eq!(bc["w1Bnb"].as_f64(), Some(0.0));
+    assert_eq!(bc["w2Bnb"].as_f64(), Some(0.0));
+    assert_eq!(bc["crewSize"].as_f64(), Some(3.0));
+    assert_eq!(bc["elapsedSec"].as_f64(), Some(16.0));
+    assert_eq!(bc["reason"], "burst 承接冷盘·批1(15s 承接不足)");
 }

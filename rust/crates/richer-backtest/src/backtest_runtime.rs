@@ -3,13 +3,16 @@
 //! execution core (`_emitSellSignal`/`_forceSellAllRemaining`), and integration
 //! with `BacktestExecution` + `ReplaySink` (WriteBuffer seam).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 use richer_core::sell_debounce::{
     resolve_sell_leg_debounce, sell_debounce_bypass_trace, sell_debounce_fire_trace, FireInfo,
 };
 use richer_core::sell_confirm_debouncer::SellLegOpts;
+use richer_core::fp_retry_tracker::{
+    FpRegisterInput, FpRetryTracker, FpTickCheck,
+};
 use richer_engine::factor_adapter::adapter_for_frame;
 use richer_engine::ledger::sell_card_sizing;
 use richer_engine::token_pool::PoolToken;
@@ -54,10 +57,20 @@ use richer_engine::r#abstract::hard_exit::{
 use richer_fa::types::FactorMap;
 use richer_analysis::buy_point::service::{BuyPointCheckService, PullTicks, ServiceDeps as BpDeps};
 use richer_analysis::cheat_service::{CheatCheckService, ServiceDeps as CheatDeps};
+use richer_analysis::tpa_service::TpaGateService;
+use richer_analysis::tpa_io::TpaDeps;
 use richer_analysis::engine_contract::stall_trigger_context;
 use richer_engine::r#abstract::sell_gate_wrapper::{sell_debounce_type_key, SellGateWrapper};
+use richer_engine::r#abstract::scans::burst_cooldown_desc;
+use richer_engine::r#abstract::premise::{
+    premise_arm_at_fill, premise_confirm_gate, premise_leg_yields, premise_observe,
+    premise_throttle_unanchor, revert_premise_round, PremiseConfirmGateCall,
+    PremiseConfirmGateOutcome, PremiseEvaluator, PremiseObserveVerdict, PremiseState,
+    PREMISE_CONFIRMED_GATE_LOG, PREMISE_CONFIRMED_LOG, PREMISE_EVAL_ERROR_LOG,
+    PREMISE_FAIL_EXIT_LOG,
+};
 use richer_engine::r#abstract::hard_exit::{
-    burst_cooldown_strategy, first_block_exit_hit, no_buy_exit_hit, no_buy_exit_strategy,
+    is_premise_fail_leg, burst_cooldown_strategy, first_block_exit_hit, no_buy_exit_hit, no_buy_exit_strategy,
     post_fill_rt_wave_exit_hit, post_fill_rt_wave_exit_strategy, post_fill_wash_exit_hit,
     post_fill_wash_exit_strategy, slam_no_cover_exit_hit, slam_no_cover_exit_strategy,
     HardExitView,
@@ -86,6 +99,33 @@ fn extract_sell_gate(fsf: &JsVal) -> Option<(Value, Value)> {
     }
     let pt = fsf.prop("pointType");
     Some((jsval_to_json(&pt), jsval_to_json(&gl)))
+}
+
+struct FaPremiseAdapter<'a> {
+    fa: &'a mut dyn LoopFa,
+}
+impl PremiseState for FaPremiseAdapter<'_> {
+    fn get_entry_premise(&self, token: &str) -> Option<richer_fa::types::EntryPremise> {
+        self.fa.get_entry_premise(token)
+    }
+    fn set_entry_premise(&mut self, token: &str, arg: richer_fa::types::PremiseArg) -> bool {
+        self.fa.set_entry_premise(token, arg)
+    }
+    fn mark_entry_premise_checking(&mut self, token: &str) -> bool {
+        self.fa.mark_entry_premise_checking(token)
+    }
+    fn release_entry_premise_checking(&mut self, token: &str) {
+        self.fa.release_entry_premise_checking(token)
+    }
+    fn confirm_entry_premise(&mut self, token: &str, at_ms: Option<f64>) -> bool {
+        self.fa.confirm_entry_premise(token, at_ms)
+    }
+    fn mark_entry_premise_failed(&mut self, token: &str) -> bool {
+        self.fa.mark_entry_premise_failed(token)
+    }
+    fn revert_entry_anchors(&mut self, token: &str) -> bool {
+        self.fa.revert_entry_anchors(token)
+    }
 }
 
 struct RuntimeHardView<'a> {
@@ -149,6 +189,7 @@ pub struct RuntimeInit {
     pub stalled_scan_after_sec: f64,
     pub max_sell_debounce_ms: f64,
     pub premise_enabled: bool,
+    pub premise_fail_exit_active: bool,
     pub cum_loss_lock_pct: Option<f64>,
     pub strategy_engine: StrategyEngine,
     pub buy_trigger_keys: Option<Vec<String>>,
@@ -159,6 +200,7 @@ pub struct RuntimeInit {
     pub sell_point_type_active_by_id: OrderedMap,
     pub sell_point_type_policy_by_id: Option<OrderedMap>,
     pub premise_by_type: Vec<(String, richer_strategy::strategy::NormalizedPremise)>,
+    pub premise_leg_ids: richer_strategy::strategy::PremiseLegIds,
 }
 
 impl RuntimeInit {
@@ -201,6 +243,7 @@ impl RuntimeInit {
             stalled_scan_after_sec: bundle.stalled_scan_after_sec,
             max_sell_debounce_ms: bundle.max_sell_debounce_ms,
             premise_enabled: bundle.premise_enabled,
+            premise_fail_exit_active: bundle.premise_fail_exit_active,
             cum_loss_lock_pct: bundle.cum_loss_lock_pct,
             strategy_engine: clone_strategy_engine(&bundle.strategy_engine)?,
             buy_trigger_keys: bundle.buy_trigger_keys.clone(),
@@ -211,6 +254,7 @@ impl RuntimeInit {
             sell_point_type_active_by_id: bundle.sell_point_type_active_by_id.clone(),
             sell_point_type_policy_by_id: bundle.sell_point_type_policy_by_id.clone(),
             premise_by_type: bundle.premise_by_type.clone(),
+            premise_leg_ids: bundle.premise_leg_ids.clone(),
         })
     }
 }
@@ -330,6 +374,9 @@ pub struct BacktestRuntime {
     pub per_card_bnb: f64,
     gate_services: Option<AnalysisGateServices>,
     fsf: SellGateWrapper,
+    premise_eval: PremiseEvaluator,
+    fp_retry: FpRetryTracker,
+    fp_inflight: HashSet<String>,
     sell_active_js: JsVal,
     sell_policy_js: JsVal,
     pull_index: Arc<Mutex<Vec<(String, Vec<JsonValue>)>>>,
@@ -349,23 +396,6 @@ impl BacktestRuntime {
         clock: Arc<dyn Clock>,
         ids: Arc<dyn IdGenerator>,
     ) -> Result<Self, String> {
-        if init.premise_enabled {
-            return Err("M2-T5 premise 运行时尚未接线（显式 fail-loud，不静默跳过）".to_string());
-        }
-        if init.signal_gate_real {
-            if let Some(fp) = init
-                .strategy_engine
-                .strategies()
-                .iter()
-                .filter_map(|s| s.signal_gate.as_ref().map(|g| g.fp_retry))
-                .find(|n| n.is_finite() && *n > 0.0)
-            {
-                return Err(format!(
-                    "M2-T5 FP retry 尚未接线（leg fpRetry={}，显式 fail-loud）",
-                    fp
-                ));
-            }
-        }
         let cards_enabled = init.per_card_bnb.is_some();
         let per_card_bnb = init.per_card_bnb.unwrap_or(0.0);
         let exec = BacktestExecution::new(
@@ -414,6 +444,9 @@ impl BacktestRuntime {
             per_card_bnb,
             gate_services,
             fsf,
+            premise_eval: PremiseEvaluator::new(),
+            fp_retry: FpRetryTracker::default(),
+            fp_inflight: HashSet::new(),
             sell_active_js,
             sell_policy_js,
             pull_index,
@@ -432,6 +465,41 @@ impl BacktestRuntime {
         self.gate_services.is_some()
     }
 
+    /// Public FP-retry registration seam (same core as gate-FP-reject path;
+    /// `signal_id` is the existing signal row id).
+    pub fn fp_retry_register(
+        &mut self,
+        token_address: &str,
+        leg_id: &str,
+        signal_id: &str,
+        budget: f64,
+        now_ms: f64,
+        strategy_name: &str,
+    ) -> bool {
+        let budget_json = serde_json::Number::from_f64(budget)
+            .map(Value::Number)
+            .unwrap_or(Value::Null);
+        self.fp_retry
+            .register(
+                token_address,
+                FpRegisterInput {
+                    leg_id: Some(Value::String(leg_id.to_string())),
+                    signal_id: Some(Value::String(signal_id.to_string())),
+                    budget: budget_json,
+                    now_ms: richer_core::js::JsNum::Number(now_ms),
+                    strategy_name: Some(Value::String(strategy_name.to_string())),
+                },
+            )
+            .is_some()
+    }
+
+    pub fn has_tpa_service(&self) -> bool {
+        self.gate_services
+            .as_ref()
+            .map(|s| s.tpa.is_some())
+            .unwrap_or(false)
+    }
+
     fn ensure_pull_index(&mut self, ctx: &ReplayCtx) {
         if self.pull_ready {
             return;
@@ -439,6 +507,28 @@ impl BacktestRuntime {
         let idx = build_pull_index(ctx.ticks);
         if let Ok(mut g) = self.pull_index.lock() {
             *g = idx;
+        }
+        // TPA wallet/token tick index (full ticks, block_time ensured from timestamp).
+        let mut tick_vals: Vec<JsVal> = Vec::with_capacity(ctx.ticks.len());
+        for t in ctx.ticks {
+            let mut v = t.to_json();
+            if let Some(m) = v.as_object_mut() {
+                let has_bt = m
+                    .get("block_time")
+                    .map(|x| !x.is_null())
+                    .unwrap_or(false);
+                if !has_bt {
+                    if let Ok(iso) = crate::time_iso::to_iso_string(t.timestamp) {
+                        m.insert("block_time".into(), Value::String(iso));
+                    }
+                }
+            }
+            tick_vals.push(JsVal::from_json_value(&v));
+        }
+        if let Some(svc) = self.gate_services.as_mut() {
+            if let Some(tpa) = svc.tpa.as_mut() {
+                tpa.set_wallet_ticks_index(&JsVal::array(tick_vals));
+            }
         }
         self.pull_ready = true;
     }
@@ -540,6 +630,8 @@ impl BacktestRuntime {
 
     fn sync_state_from_exec(&self, state: &mut ReplayState) {
         state.cash = self.exec.current_balance().to_number();
+        state.cash_decimal = Some(self.exec.current_balance().value_of());
+        state.total_value_decimal = Some(self.exec.total_value().value_of());
         let positions = self.exec.positions();
         let mut new_holdings = indexmap::IndexMap::new();
         for (addr, amount, avg_price) in positions {
@@ -689,11 +781,41 @@ impl BacktestRuntime {
             &format!("触发买入策略(回放): {} | price={:.4e}", strat_name, price),
         );
 
+        // 5. premise leg yields (confirm leg already fired → early buy leg yields)
+        if self.init.premise_enabled {
+            let leg_id = strategy.id.js_to_string();
+            let token_key = token_address.to_string();
+            let confirm = premise_leg_yields(
+                &leg_id,
+                &self.init.premise_leg_ids,
+                &|leg| self.trigger_count(&token_key, leg),
+            );
+            if let Some(cid) = confirm {
+                ctx.logger.log(
+                    LogLevel::Info,
+                    Some(&self.init.experiment_id),
+                    "EntryPremise",
+                    &format!("前提腿让位（确认腿已发过信号 {}）| {}", cid, leg_id),
+                );
+                return Ok(());
+            }
+        }
+
         // 8. T110 throttle
         let trade_count = factor_field_number(factors_ref, "tradeCount");
         let admission = ctx.buy_signal_throttle.admit(token_address, now_ts, trade_count);
         if !admission.ok {
             return Ok(());
+        }
+        if self.init.premise_enabled {
+            premise_throttle_unanchor(
+                true,
+                &self.init.premise_leg_ids,
+                &strategy.id.js_to_string(),
+                token_address,
+                now_ts,
+                ctx.buy_signal_throttle,
+            );
         }
 
         // 9. price
@@ -798,10 +920,10 @@ impl BacktestRuntime {
                     if let Some(sid) = &signal_id {
                         ctx.sink.add_signal_update(
                             Value::String(sid.clone()),
-                            build_signal_status_update(
-                                "blocked",
-                                Some(&json!({"reason": "未归入任何点位类型（丢弃不交易）"})),
-                            ),
+                            json!({"metadata": {
+                                "execution_status": "blocked",
+                                "execution_reason": "未归入任何点位类型（丢弃不交易）"
+                            }}),
                         );
                     }
                     ctx.logger.log(
@@ -919,6 +1041,44 @@ impl BacktestRuntime {
                 }
                 t189_sbw_burst = outcome.t189_sbw_burst;
                 if !outcome.pass {
+                    let primary_gate_fp = matches!(
+                        outcome.primary.prop("gate"),
+                        JsVal::String(ref s) if s == "fp"
+                    );
+                    if primary_gate_fp {
+                        if let (Some(sg), Some(sid)) = (&strategy.signal_gate, &signal_id) {
+                            if sg.fp_retry > 0.0 {
+                                let leg_id = strategy.id.js_to_string();
+                                let budget_json = serde_json::Number::from_f64(sg.fp_retry)
+                                    .map(Value::Number)
+                                    .unwrap_or(Value::Null);
+                                if self
+                                    .fp_retry
+                                    .register(
+                                        token_address,
+                                        FpRegisterInput {
+                                            leg_id: Some(Value::String(leg_id.clone())),
+                                            signal_id: Some(Value::String(sid.clone())),
+                                            budget: budget_json.clone(),
+                                            now_ms: richer_core::js::JsNum::Number(now_ts),
+                                            strategy_name: Some(Value::String(strat_name.clone())),
+                                        },
+                                    )
+                                    .is_some()
+                                {
+                                    ctx.sink.add_signal_update(
+                                        Value::String(sid.clone()),
+                                        json!({"metadata": {"fpRetry": {
+                                            "budget": budget_json,
+                                            "firePriceBnb": fire_price_bnb,
+                                            "signalCreatedAt": now_ts,
+                                            "attempts": []
+                                        }}}),
+                                    );
+                                }
+                            }
+                        }
+                    }
                     return Ok(());
                 }
             }
@@ -932,7 +1092,7 @@ impl BacktestRuntime {
         ));
         let prebuy_factors_val =
             serde_json::from_str(&prebuy_factors_js.stringify()).unwrap_or(Value::Object(Map::new()));
-        let token_create_time = token.created_at * 1000.0;
+        let token_create_time = token.created_at;
         if let Some(sid) = &signal_id {
             let md = json!({
                 "tokenCreateTime": token_create_time,
@@ -977,9 +1137,37 @@ impl BacktestRuntime {
             Some(now_ts),
             ctx.sink,
         );
-        state.metrics.total_trades += 1;
+        if result.executed_attempt {
+            state.metrics.total_trades += 1;
+            if result.success {
+                state.metrics.successful_trades += 1;
+            } else {
+                state.metrics.failed_trades += 1;
+                if let Some(pm) = &result.pm_error {
+                    ctx.logger.log(
+                        LogLevel::Error,
+                        Some(&self.init.experiment_id),
+                        "BacktestEngine",
+                        &format!(
+                            "PM 交易异常(回放) | {} buy {}",
+                            token.symbol.clone().unwrap_or_default(),
+                            pm
+                        ),
+                    );
+                }
+                ctx.logger.log(
+                    LogLevel::Error,
+                    Some(&self.init.experiment_id),
+                    "BacktestEngine",
+                    &format!(
+                        "买入失败(回放) | {} reason={}",
+                        token.symbol.clone().unwrap_or_default(),
+                        result.reason.clone().unwrap_or_default()
+                    ),
+                );
+            }
+        }
         if result.success {
-            state.metrics.successful_trades += 1;
             // 18. success side effects
             state.mark_token_bought(
                 token_address,
@@ -1016,6 +1204,17 @@ impl BacktestRuntime {
                 token_address,
                 pt_type.as_deref() == Some("suspected_weak_zhuang"),
             );
+            {
+                let mut adapter = FaPremiseAdapter { fa: ctx.fa };
+                premise_arm_at_fill(
+                    self.init.premise_enabled,
+                    &self.init.premise_by_type,
+                    pt_type.as_deref(),
+                    now_ts,
+                    &mut adapter,
+                    token_address,
+                );
+            }
             if strategy.buy_phase.as_str() == Some("repeat") {
                 ctx.fa.mark_rebought(token_address);
             }
@@ -1058,25 +1257,61 @@ impl BacktestRuntime {
                     result.amount_in_bnb.unwrap_or(0.0)
                 ),
             );
+            let graduated_now = ctx
+                .fa
+                .get_state(token_address)
+                .map(|s| s.graduated)
+                .unwrap_or(false)
+                || state.graduated_tokens.contains(token_address);
+            if graduated_now && !state.graduation_sold_tokens.contains(token_address) {
+                if let Some(gfactors) = ctx.fa.build_factor_map(token_address, now_ts) {
+                    let gstrategy = json!({
+                        "id": "graduationSell",
+                        "name": "毕业事件全清",
+                        "action": "sell",
+                        "sellPercentage": 1,
+                        "cards": "all",
+                        "bypassDebounce": true,
+                        "priority": 0,
+                        "lockTokenAfterSell": false,
+                        "maxExecutions": null,
+                        "cumulativeLossLockPct": null,
+                    });
+                    let token_now = state
+                        .get_pool_token(token_address, Some("bsc"))
+                        .cloned()
+                        .unwrap_or_else(|| token.clone());
+                    let gres = self.emit_sell_signal_inner(
+                        &token_now,
+                        &gstrategy,
+                        None,
+                        &gfactors,
+                        now_ts,
+                        None,
+                        None,
+                        None,
+                        ctx,
+                        state,
+                    );
+                    if gres.success {
+                        state.graduation_sold_tokens.insert(token_address.to_string());
+                    }
+                }
+            }
         } else {
-            state.metrics.failed_trades += 1;
             let trade_result_json = result.to_signal_trade_result();
             if let Some(sid) = &signal_id {
                 ctx.sink.add_signal_update(
                     Value::String(sid.clone()),
-                    build_signal_status_update("failed", Some(&trade_result_json)),
+                    json!({
+                        "executed": false,
+                        "metadata": {
+                            "execution_status": "failed",
+                            "tradeResult": trade_result_json
+                        }
+                    }),
                 );
             }
-            ctx.logger.log(
-                LogLevel::Error,
-                Some(&self.init.experiment_id),
-                "BacktestEngine",
-                &format!(
-                    "买入失败(回放) | {} reason={}",
-                    token.symbol.clone().unwrap_or_default(),
-                    result.reason.clone().unwrap_or_default()
-                ),
-            );
         }
         let _ = tick;
         Ok(())
@@ -1379,6 +1614,638 @@ impl BacktestRuntime {
         )
     }
 
+    // ── T5 FP retry/resume helpers ──
+
+    fn update_signal_fp_meta(&self, sid: &str, fp: Value, ctx: &mut ReplayCtx) {
+        ctx.sink.add_signal_update(
+            Value::String(sid.to_string()),
+            json!({"metadata": {"fpRetry": fp}}),
+        );
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn resume_after_gate_pass(
+        &mut self,
+        token_address: &str,
+        token: &PoolToken,
+        strategy: &Strategy,
+        strategy_js: &JsVal,
+        signal_id: &str,
+        factors: &FactorMap,
+        pt_info: Option<&richer_strategy::strategy::PointTypeInfo>,
+        now_ts: f64,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
+    ) {
+        let factors_val = factor_results_to_jsval(&adapter_for_frame(factors));
+        let trend_factors = build_factor_values_for_time_series(&factors_val);
+        if let Some(pt) = pt_info {
+            ctx.sink.add_signal_update(
+                Value::String(signal_id.to_string()),
+                json!({"metadata": {"pointType": jsval_to_serde(&pt.to_js_val())}}),
+            );
+        }
+        let prebuy_proj = default_pre_buy_check_projection();
+        let prebuy_meta = default_pre_buy_check_metadata();
+        let prebuy_factors_js = build_pre_buy_check_factor_values(Some(
+            &js_json::parse_json(&prebuy_proj.to_json().stringify()).unwrap_or(JsonValue::Null),
+        ));
+        let prebuy_factors_val =
+            serde_json::from_str(&prebuy_factors_js.stringify()).unwrap_or(Value::Object(Map::new()));
+        ctx.sink.add_signal_update(
+            Value::String(signal_id.to_string()),
+            json!({"metadata": {
+                "tokenCreateTime": token.created_at,
+                "trendFactors": trend_factors,
+                "narrativeCall": Value::Null,
+                "narrativeLeaderCheck": Value::Null,
+                "gmgnCheck": Value::Null,
+                "preBuyCheckFactors": prebuy_factors_val,
+                "preBuyCheckResult": json!({"canBuy": prebuy_meta.can_buy, "reason": prebuy_meta.reason}),
+            }}),
+        );
+        let latest_price = factor_field_number(factors, "currentPrice").unwrap_or(0.0);
+        let timestamp_str = crate::time_iso::to_iso_string(now_ts).unwrap_or_default();
+        let mut trade_meta = Map::new();
+        trade_meta.insert("signalId".into(), Value::String(signal_id.to_string()));
+        trade_meta.insert("loopCount".into(), json!(ctx.loop_count));
+        trade_meta.insert("timestamp".into(), Value::String(timestamp_str));
+        trade_meta.insert("factors".into(), json!({"trendFactors": trend_factors}));
+        let quota = self.point_type_card_quota(pt_info.map(|p| p.type_id.as_str()));
+        let signal_cards = strategy.to_fixture_json().get("cards").cloned();
+        let result = self.exec.execute_buy(
+            token_address,
+            token.symbol.as_deref().unwrap_or_default(),
+            latest_price,
+            Some(signal_id),
+            signal_cards.as_ref(),
+            &quota,
+            Value::Object(trade_meta),
+            Some(now_ts),
+            ctx.sink,
+        );
+        if result.executed_attempt {
+            state.metrics.total_trades += 1;
+            if result.success {
+                state.metrics.successful_trades += 1;
+            } else {
+                state.metrics.failed_trades += 1;
+                if let Some(pm) = &result.pm_error {
+                    ctx.logger.log(
+                        LogLevel::Error,
+                        Some(&self.init.experiment_id),
+                        "BacktestEngine",
+                        &format!(
+                            "PM 交易异常(回放) | {} buy {}",
+                            token.symbol.clone().unwrap_or_default(),
+                            pm
+                        ),
+                    );
+                }
+                ctx.logger.log(
+                    LogLevel::Error,
+                    Some(&self.init.experiment_id),
+                    "BacktestEngine",
+                    &format!(
+                        "买入失败(回放) | {} reason={}",
+                        token.symbol.clone().unwrap_or_default(),
+                        result.reason.clone().unwrap_or_default()
+                    ),
+                );
+            }
+        }
+        if result.success {
+            state.mark_token_bought(token_address, Some("bsc"), Some(latest_price), Some(now_ts));
+            sync_token_cards(state, token_address, self.exec.cards.get(token_address), self.cards_enabled);
+            self.sync_state_from_exec(state);
+            ctx.sink.add_token_status_update_direct(token_address, "bought");
+            let buy_price_bnb = ctx
+                .fa
+                .get_state(token_address)
+                .map(|s| s.current_price_bnb)
+                .unwrap_or(0.0);
+            ctx.fa
+                .set_buy_state_default(token_address, buy_price_bnb, latest_price, now_ts, now_ts, now_ts);
+            let pt_type = pt_info.map(|p| p.type_id.clone());
+            ctx.fa
+                .mark_bought_by_point_type(token_address, pt_type.as_deref());
+            ctx.fa.mark_entry_activity(token_address, now_ts);
+            ctx.fa.mark_entry_weak_zhuang(
+                token_address,
+                pt_type.as_deref() == Some("suspected_weak_zhuang"),
+            );
+            {
+                let mut adapter = FaPremiseAdapter { fa: ctx.fa };
+                premise_arm_at_fill(
+                    self.init.premise_enabled,
+                    &self.init.premise_by_type,
+                    pt_type.as_deref(),
+                    now_ts,
+                    &mut adapter,
+                    token_address,
+                );
+            }
+            ctx.sink.add_signal_update(
+                Value::String(signal_id.to_string()),
+                build_signal_status_update("executed", None),
+            );
+            state.metrics.executed_signals += 1;
+            ctx.logger.log(
+                LogLevel::Info,
+                Some(&self.init.experiment_id),
+                "BacktestEngine",
+                &format!(
+                    "✅ 买入成功(回放) | {} price={} amount={}",
+                    token.symbol.clone().unwrap_or_default(),
+                    latest_price,
+                    result.amount_in_bnb.unwrap_or(0.0)
+                ),
+            );
+        } else {
+            let tr = result.to_signal_trade_result();
+            ctx.sink.add_signal_update(
+                Value::String(signal_id.to_string()),
+                json!({"executed": false, "metadata": {
+                    "execution_status": "failed", "tradeResult": tr
+                }}),
+            );
+        }
+        let _ = strategy_js;
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn fp_retry_try_inner(
+        &mut self,
+        token_address: &str,
+        token: &PoolToken,
+        factors: Option<&FactorMap>,
+        tick_now: f64,
+        st: FpTickCheck,
+        pending: &richer_core::fp_retry_tracker::FpPending,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
+    ) -> bool {
+        let signal_id = match &pending.signal_id {
+            Value::String(s) => s.clone(),
+            Value::Number(n) => n
+                .as_f64()
+                .map(richer_core::js::js_number_to_string)
+                .unwrap_or_default(),
+            _ => {
+                self.fp_retry.clear(token_address);
+                return true;
+            }
+        };
+        if signal_id.is_empty() {
+            self.fp_retry.clear(token_address);
+            return true;
+        }
+        // 1. expired
+        if let FpTickCheck::Expired { budget, attempts } = st {
+            self.fp_retry.clear(token_address);
+            let mut fp = Map::new();
+            fp.insert("budget".into(), budget.to_json_value());
+            fp.insert(
+                "attempts".into(),
+                serde_json::to_value(&attempts).unwrap_or(Value::Array(Vec::new())),
+            );
+            if pending.skips > 0 {
+                fp.insert("skipped".into(), Value::from(pending.skips));
+            }
+            fp.insert("expired".into(), Value::Bool(true));
+            self.update_signal_fp_meta(&signal_id, Value::Object(fp), ctx);
+            return true;
+        }
+        // 2. strategy lookup (buy + signalGate + legId match)
+        let leg_want = match &pending.leg_id {
+            Value::String(s) => Some(s.clone()),
+            _ => None,
+        };
+        let strategy = self
+            .init
+            .strategy_engine
+            .strategies()
+            .iter()
+            .find(|s| {
+                s.is_buy()
+                    && s.signal_gate.is_some()
+                    && match (&s.id, &leg_want) {
+                        (JsVal::String(id), Some(want)) => id == want,
+                        _ => false,
+                    }
+            })
+            .cloned();
+        let Some(strategy) = strategy else {
+            self.fp_retry.clear(token_address);
+            return true;
+        };
+        let Some(fm) = factors
+            .cloned()
+            .or_else(|| ctx.fa.build_factor_map(token_address, tick_now))
+        else {
+            return true;
+        };
+        let fr = adapter_for_frame(&fm);
+        // 3. T203d leg condition gate (AST direct; false/err skips without burning budget)
+        let passes = if strategy.condition_text.trim().is_empty() {
+            true
+        } else {
+            match self
+                .init
+                .strategy_engine
+                .evaluator()
+                .evaluate_ast(strategy.condition.as_ref(), &fr)
+            {
+                Ok(b) => b,
+                Err(e) => {
+                    ctx.logger.log(
+                        LogLevel::Warn,
+                        Some(&self.init.experiment_id),
+                        "FpRetry",
+                        &format!("FP Retry 条件复评异常: {}", e.message()),
+                    );
+                    false
+                }
+            }
+        };
+        if !passes {
+            self.fp_retry.note_skip(token_address);
+            ctx.logger.log(
+                LogLevel::Debug,
+                Some(&self.init.experiment_id),
+                "FpRetry",
+                &format!("[FP Retry] 条件已翻假，跳过本次重评（不烧预算）| {}", token_address),
+            );
+            if let Some(p) = self.fp_retry.pending_of(token_address) {
+                let mut fp = Map::new();
+                fp.insert("budget".into(), p.budget.to_json_value());
+                fp.insert(
+                    "attempts".into(),
+                    serde_json::to_value(&p.attempts).unwrap_or(Value::Array(Vec::new())),
+                );
+                if p.skips > 0 {
+                    fp.insert("skipped".into(), Value::from(p.skips));
+                }
+                self.update_signal_fp_meta(&signal_id, Value::Object(fp), ctx);
+            }
+            return true;
+        }
+        if !self.init.unified_gate_layer {
+            ctx.logger.log(
+                LogLevel::Error,
+                Some(&self.init.experiment_id),
+                "FpRetry",
+                "FP Retry 需要 unified v2 门层（当前包模式不支持）",
+            );
+            return true;
+        }
+        // 4. re-evaluate unified gate layer (no anchorMs on retry)
+        let pt_info = if self.init.pack_point_type {
+            classify_point_type(&fr, self.init.point_type_active_by_id.as_ref())
+        } else {
+            None
+        };
+        let policy = pt_info.as_ref().map(|p| p.policy.clone()).unwrap_or(JsVal::Null);
+        let pt_js = pt_info
+            .as_ref()
+            .map(|p| p.to_js_val())
+            .unwrap_or(JsVal::Null);
+        let factors_js = factor_results_to_jsval(&fr);
+        let token_js = gate_token_jsval(token, ctx.token_meta, token_address);
+        let fa_state = ctx.fa.fa_state_jsval(token_address).unwrap_or(JsVal::Null);
+        let leg_js = JsVal::from_json_value(&strategy.to_fixture_json());
+        let p_name = match &pending.strategy_name {
+            Value::String(s) => s.clone(),
+            _ => String::new(),
+        };
+        let fire_price_bnb = factor_field_number(&fm, "currentPriceBnb").unwrap_or(0.0);
+        let gl_ctx = GateLayerContext {
+            anchor_ms: None,
+            fire_price_bnb: Some(fire_price_bnb),
+            strategy_name: Some(p_name),
+            signal_created_at: Some(tick_now),
+            point_type_policy: policy,
+            fire_factors: factors_js,
+            point_type_info: pt_js,
+        };
+        let exp = self.init.experiment_id.clone();
+        let act_front = self.init.pack_act_front;
+        let gl = {
+            let services = self.gate_services.as_mut();
+            match services {
+                Some(svc) => evaluate_gate_layer_pure(
+                    svc,
+                    token_address,
+                    &token_js,
+                    &fa_state,
+                    Some(&signal_id),
+                    &leg_js,
+                    &gl_ctx,
+                    &exp,
+                    act_front,
+                    false,
+                ),
+                None => Err("门层服务未构造".to_string()),
+            }
+        };
+        let gl = match gl {
+            Ok(gl) => gl,
+            Err(e) => {
+                ctx.logger.log(
+                    LogLevel::Warn,
+                    Some(&self.init.experiment_id),
+                    "FpRetry",
+                    &format!("FP Retry 门层重评异常: {}", e),
+                );
+                return true;
+            }
+        };
+        if let Some(meta) = gl.meta_update.as_ref() {
+            ctx.sink.add_signal_update(
+                Value::String(signal_id.clone()),
+                json!({"metadata": jsval_to_serde(meta)}),
+            );
+        }
+        if let Some(proj) = gl.fa_projection.as_ref() {
+            ctx.fa
+                .set_factor_pre_buy_factors(token_address, &jsval_to_serde(proj));
+        }
+        // 5. record result
+        let primary_gate_fp = matches!(gl.primary.prop("gate"), JsVal::String(ref s) if s == "fp");
+        let fp_pass = !primary_gate_fp;
+        let reason_val = if fp_pass {
+            Value::Null
+        } else {
+            let reason = gl.sections.prop("factorCheck").prop("reason");
+            let reason_str = match reason {
+                JsVal::String(s) => s,
+                JsVal::Undefined | JsVal::Null => "null".to_string(),
+                other => other.js_to_string(),
+            };
+            Value::String(format!("因子门拒买（{}）", reason_str))
+        };
+        let rec = self
+            .fp_retry
+            .record_result(token_address, &Value::Bool(fp_pass), &reason_val, tick_now);
+        let Some(rec) = rec else { return true; };
+        let mut fp = Map::new();
+        fp.insert("budget".into(), pending.budget.to_json_value());
+        fp.insert(
+            "attempts".into(),
+            serde_json::to_value(&rec.attempts).unwrap_or(Value::Array(Vec::new())),
+        );
+        if pending.skips > 0 {
+            fp.insert("skipped".into(), Value::from(pending.skips));
+        }
+        if rec.exhausted {
+            fp.insert("exhausted".into(), Value::Bool(true));
+        }
+        self.update_signal_fp_meta(&signal_id, Value::Object(fp), ctx);
+        if rec.pass {
+            ctx.logger.log(
+                LogLevel::Info,
+                Some(&self.init.experiment_id),
+                "FpRetry",
+                &format!(
+                    "FpRetry 重评通过 → 续跑 | {} leg={} signal={}",
+                    token_address,
+                    strategy.id.js_to_string(),
+                    signal_id
+                ),
+            );
+            self.resume_after_gate_pass(
+                token_address,
+                token,
+                &strategy,
+                &leg_js,
+                &signal_id,
+                &fm,
+                pt_info.as_ref(),
+                tick_now,
+                ctx,
+                state,
+            );
+            return true;
+        }
+        let remaining = rec.remaining.to_number();
+        ctx.logger.log(
+            LogLevel::Info,
+            Some(&self.init.experiment_id),
+            "FpRetry",
+            &if rec.exhausted {
+                format!(
+                    "FpRetry 重评仍拒（预算耗尽→终态）| {} leg={}",
+                    token_address,
+                    strategy.id.js_to_string()
+                )
+            } else {
+                format!(
+                    "FpRetry 重评仍拒（剩 {} 次）| {} leg={}",
+                    remaining,
+                    token_address,
+                    strategy.id.js_to_string()
+                )
+            },
+        );
+        true
+    }
+
+    // ── T5 premise helpers ──
+
+    fn premise_observe_inner(
+        &mut self,
+        token_address: &str,
+        factors: &FactorMap,
+        now_ts: f64,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
+    ) -> PremiseVerdict {
+        if !self.init.premise_enabled {
+            return PremiseVerdict::None;
+        }
+        let p = ctx.fa.get_entry_premise(token_address);
+        let holds = match &p {
+            Some(p) if !p.confirmed && !p.checking && !p.failed => {
+                let fr = adapter_for_frame(factors);
+                self.premise_eval.holds(
+                    &p.confirm_type_id,
+                    Some(&fr),
+                    p.confirm_condition.as_deref(),
+                )
+            }
+            _ => false,
+        };
+        let verdict = {
+            let mut adapter = FaPremiseAdapter { fa: ctx.fa };
+            premise_observe(
+                true,
+                &mut adapter,
+                token_address,
+                holds,
+                self.init.unified_gate_layer,
+                now_ts,
+            )
+        };
+        match verdict {
+            PremiseObserveVerdict::Confirmed => {
+                ctx.logger.log(
+                    LogLevel::Info,
+                    Some(&self.init.experiment_id),
+                    "EntryPremise",
+                    PREMISE_CONFIRMED_LOG,
+                );
+                PremiseVerdict::Confirmed
+            }
+            PremiseObserveVerdict::Holds => PremiseVerdict::Holds,
+            PremiseObserveVerdict::Due => {
+                let _ = ctx.fa.mark_entry_premise_failed(token_address);
+                ctx.logger.log(
+                    LogLevel::Info,
+                    Some(&self.init.experiment_id),
+                    "EntryPremise",
+                    PREMISE_FAIL_EXIT_LOG,
+                );
+                if let Some(f2) = ctx.fa.build_factor_map(token_address, now_ts) {
+                    let _ = self.evaluate_sell_path_at(
+                        token_address,
+                        &f2,
+                        now_ts,
+                        None,
+                        ctx,
+                        state,
+                    );
+                }
+                PremiseVerdict::Due
+            }
+            _ => PremiseVerdict::None,
+        }
+    }
+
+    fn premise_confirm_gate_inner(
+        &mut self,
+        token: &PoolToken,
+        factors: &FactorMap,
+        now_ts: f64,
+        ctx: &mut ReplayCtx,
+        _state: &mut ReplayState,
+    ) -> PremiseConfirmGate {
+        if !self.init.premise_enabled {
+            return PremiseConfirmGate::Pass;
+        }
+        let token_js = gate_token_jsval(token, ctx.token_meta, &token.token);
+        let fa_state = ctx
+            .fa
+            .fa_state_jsval(&token.token)
+            .unwrap_or(JsVal::Null);
+        let factors_js = factor_map_to_jsval(factors);
+        let factor_results = adapter_for_frame(factors);
+        let fire_price_bnb = factor_field_number(factors, "currentPriceBnb").unwrap_or(0.0);
+        let by_type = self.init.premise_by_type.clone();
+        let leg_ids = self.init.premise_leg_ids.clone();
+        let active = self.init.point_type_active_by_id.clone();
+        let pack_pt = self.init.pack_point_type;
+        let exp = self.init.experiment_id.clone();
+        let act_front = self.init.pack_act_front;
+        let strategies: Vec<(String, JsVal)> = self
+            .init
+            .strategy_engine
+            .strategies()
+            .iter()
+            .map(|s| {
+                let sg = if s.signal_gate.is_some() {
+                    JsVal::from_json_value(
+                        &s.to_fixture_json().get("signalGate").cloned().unwrap_or(Value::Null),
+                    )
+                } else {
+                    JsVal::Null
+                };
+                (s.id.js_to_string(), sg)
+            })
+            .collect();
+        let mut services = self.gate_services.as_mut();
+        let classify = |fr: &richer_strategy::FactorResults| -> Option<richer_strategy::strategy::PointTypeInfo> {
+            if pack_pt {
+                classify_point_type(fr, active.as_ref())
+            } else {
+                None
+            }
+        };
+        let mut gate_eval = |call: &PremiseConfirmGateCall| -> Result<bool, String> {
+            let Some(svc) = services.as_deref_mut() else {
+                return Err("门层服务未构造".to_string());
+            };
+            let gl_ctx = GateLayerContext {
+                anchor_ms: call.anchor_ms,
+                fire_price_bnb: Some(call.fire_price_bnb),
+                strategy_name: Some(call.strategy_name.to_string()),
+                signal_created_at: Some(call.signal_created_at),
+                point_type_policy: call.point_type_policy.clone(),
+                fire_factors: factors_js.clone(),
+                point_type_info: call.point_type_info.clone(),
+            };
+            let out = evaluate_gate_layer_pure(
+                svc,
+                &call.token_address,
+                &token_js,
+                &fa_state,
+                None,
+                &call.confirm_leg_strategy,
+                &gl_ctx,
+                &exp,
+                act_front,
+                false,
+            )?;
+            Ok(out.pass)
+        };
+        let outcome = {
+            let mut adapter = FaPremiseAdapter { fa: ctx.fa };
+            premise_confirm_gate(
+                true,
+                &mut adapter,
+                &token.token,
+                &factor_results,
+                fire_price_bnb,
+                now_ts,
+                Some(now_ts),
+                &by_type,
+                &leg_ids,
+                &strategies,
+                &classify,
+                &mut gate_eval,
+            )
+        };
+        match outcome {
+            PremiseConfirmGateOutcome::Failed => {
+                ctx.logger.log(
+                    LogLevel::Info,
+                    Some(&self.init.experiment_id),
+                    "EntryPremise",
+                    PREMISE_FAIL_EXIT_LOG,
+                );
+                PremiseConfirmGate::Due
+            }
+            PremiseConfirmGateOutcome::Confirmed => {
+                ctx.logger.log(
+                    LogLevel::Info,
+                    Some(&self.init.experiment_id),
+                    "EntryPremise",
+                    PREMISE_CONFIRMED_GATE_LOG,
+                );
+                PremiseConfirmGate::Pass
+            }
+            PremiseConfirmGateOutcome::Error => {
+                ctx.logger.log(
+                    LogLevel::Warn,
+                    Some(&self.init.experiment_id),
+                    "EntryPremise",
+                    PREMISE_EVAL_ERROR_LOG,
+                );
+                PremiseConfirmGate::Pass
+            }
+            PremiseConfirmGateOutcome::None => PremiseConfirmGate::Pass,
+        }
+    }
+
     // ── sell signal / execution core (T6 base + T7 rows) ──
 
     #[allow(clippy::too_many_arguments)]
@@ -1490,6 +2357,14 @@ impl BacktestRuntime {
         if let Some(trace) = &debounce_trace {
             metadata.insert("sellDebounce".into(), trace.clone());
         }
+        if let Some(bc) = strategy_val.get("burstCooldownInfo") {
+            metadata.insert("burstCooldownInfo".into(), bc.clone());
+        }
+        if let Some(Value::Object(em)) = strategy_val.get("emitMetadata") {
+            for (k, v) in em {
+                metadata.insert(k.clone(), v.clone());
+            }
+        }
         let row = match build_signal_row(
             &*self.ids,
             &self.init.experiment_id,
@@ -1553,9 +2428,37 @@ impl BacktestRuntime {
             Some(now_ts),
             ctx.sink,
         );
-        state.metrics.total_trades += 1;
+        if result.executed_attempt {
+            state.metrics.total_trades += 1;
+            if result.success {
+                state.metrics.successful_trades += 1;
+            } else {
+                state.metrics.failed_trades += 1;
+                if let Some(pm) = &result.pm_error {
+                    ctx.logger.log(
+                        LogLevel::Error,
+                        Some(&self.init.experiment_id),
+                        "BacktestEngine",
+                        &format!(
+                            "PM 交易异常(回放) | {} sell {}",
+                            token.symbol.clone().unwrap_or_default(),
+                            pm
+                        ),
+                    );
+                }
+                ctx.logger.log(
+                    LogLevel::Error,
+                    Some(&self.init.experiment_id),
+                    "BacktestEngine",
+                    &format!(
+                        "卖出失败(回放) | {} reason={}",
+                        token.symbol.clone().unwrap_or_default(),
+                        result.reason.clone().unwrap_or_default()
+                    ),
+                );
+            }
+        }
         if result.success {
-            state.metrics.successful_trades += 1;
             // success side effects
             let clk = CtxClock { clock: &*ctx.clock, site: ClockSite::TokenPoolScanNow };
             state.token_pool.record_strategy_execution(
@@ -1569,13 +2472,7 @@ impl BacktestRuntime {
                 &clk,
             );
             ctx.sell_confirm_debouncer.clear(&addr);
-            let exit_kind = strategy
-                .map(|s| {
-                    richer_engine::r#abstract::hard_exit::classify_exit_kind(&JsVal::from_json_value(
-                        &s.to_fixture_json(),
-                    ))
-                })
-                .unwrap_or("unknown");
+            let exit_kind = richer_engine::r#abstract::hard_exit::classify_exit_kind(&strategy_js);
             ctx.fa.mark_last_exit_kind(&addr, exit_kind, Some(now_ts));
             // cumulative loss lock
             if let Some(lock) = self.init.cum_loss_lock_pct {
@@ -1596,7 +2493,15 @@ impl BacktestRuntime {
                     );
                 }
             }
-            if strategy.map(|s| s.lock_token_after_sell).unwrap_or(false) {
+            let lock_after_sell = strategy
+                .map(|s| s.lock_token_after_sell)
+                .unwrap_or_else(|| {
+                    strategy_val
+                        .get("lockTokenAfterSell")
+                        .and_then(|v| v.as_bool())
+                        .unwrap_or(false)
+                });
+            if lock_after_sell {
                 state.token_locks.insert(addr.clone());
                 ctx.logger.log(
                     LogLevel::Info,
@@ -1659,6 +2564,17 @@ impl BacktestRuntime {
                     ),
                 );
             }
+            if is_premise_fail_leg(&strategy_js) {
+                let mut adapter = FaPremiseAdapter { fa: ctx.fa };
+                revert_premise_round(
+                    self.init.premise_enabled,
+                    &mut state.token_pool,
+                    &mut adapter,
+                    &addr,
+                    Some("bsc"),
+                    now_ts,
+                );
+            }
             ctx.sink.add_signal_update(
                 Value::String(signal_id.clone()),
                 build_signal_status_update("executed", None),
@@ -1666,11 +2582,16 @@ impl BacktestRuntime {
             state.metrics.executed_signals += 1;
             TradeOutcome::ok()
         } else {
-            state.metrics.failed_trades += 1;
             let tr_json = result.to_signal_trade_result();
             ctx.sink.add_signal_update(
                 Value::String(signal_id.clone()),
-                build_signal_status_update("failed", Some(&tr_json)),
+                json!({
+                    "executed": false,
+                    "metadata": {
+                        "execution_status": "failed",
+                        "tradeResult": tr_json
+                    }
+                }),
             );
             TradeOutcome::fail(result.reason.clone().unwrap_or_else(|| "卖出执行失败".to_string()))
         }
@@ -1814,10 +2735,19 @@ fn build_gate_services(
             ..Default::default()
         },
     );
+    let tpa_cfg_js = JsVal::from_json_value(&init.tpa_gate);
+    let tpa = TpaGateService::new(
+        &tpa_cfg_js,
+        TpaDeps {
+            align_classified_as_of: true,
+            ..Default::default()
+        },
+    )
+    .map_err(|e| format!("TpaGateService 构造失败: {}", e))?;
     let services = AnalysisGateServices {
         buy_point: bp,
         cheat,
-        tpa: None,
+        tpa: Some(tpa),
     };
     Ok(services)
 }
@@ -1919,47 +2849,68 @@ impl LoopRuntime for BacktestRuntime {
 
     fn fp_retry_due(
         &mut self,
-        _token_address: &str,
-        _tick_now: f64,
+        token_address: &str,
+        tick_now: f64,
         _ctx: &mut ReplayCtx,
         _state: &mut ReplayState,
     ) -> bool {
-        false
+        self.fp_retry.tick_check(token_address, tick_now).is_some()
     }
 
     fn try_fp_retry(
         &mut self,
-        _token_address: &str,
-        _token: &PoolToken,
-        _factors: Option<&FactorMap>,
+        token_address: &str,
+        token: &PoolToken,
+        factors: Option<&FactorMap>,
         _tick: &ReplayTick,
-        _tick_now: f64,
-        _ctx: &mut ReplayCtx,
-        _state: &mut ReplayState,
+        tick_now: f64,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
     ) -> bool {
-        false
+        let Some(st) = self.fp_retry.tick_check(token_address, tick_now) else {
+            return false;
+        };
+        if self.fp_inflight.contains(token_address) {
+            return false;
+        }
+        let Some(pending) = self.fp_retry.pending_of(token_address) else {
+            return false;
+        };
+        self.fp_inflight.insert(token_address.to_string());
+        let result = self.fp_retry_try_inner(
+            token_address,
+            token,
+            factors,
+            tick_now,
+            st,
+            &pending,
+            ctx,
+            state,
+        );
+        self.fp_inflight.remove(token_address);
+        result
     }
 
     fn premise_observe(
         &mut self,
-        _token_address: &str,
-        _factors: &FactorMap,
-        _tick_ts: f64,
-        _ctx: &mut ReplayCtx,
-        _state: &mut ReplayState,
+        token_address: &str,
+        factors: &FactorMap,
+        tick_ts: f64,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
     ) -> PremiseVerdict {
-        PremiseVerdict::None
+        self.premise_observe_inner(token_address, factors, tick_ts, ctx, state)
     }
 
     fn premise_confirm_gate(
         &mut self,
-        _token: &PoolToken,
-        _factors: &FactorMap,
-        _tick_ts: f64,
-        _ctx: &mut ReplayCtx,
-        _state: &mut ReplayState,
+        token: &PoolToken,
+        factors: &FactorMap,
+        tick_ts: f64,
+        ctx: &mut ReplayCtx,
+        state: &mut ReplayState,
     ) -> PremiseConfirmGate {
-        PremiseConfirmGate::Pass
+        self.premise_confirm_gate_inner(token, factors, tick_ts, ctx, state)
     }
 
     fn hard_exit_hit(
@@ -2050,7 +3001,7 @@ impl LoopRuntime for BacktestRuntime {
                 match hit.map(|h| h.kind) {
                     Some(StopLossKind::Price) => stop_loss_price_strategy(cfg.price_pct.unwrap_or(0.0)),
                     Some(StopLossKind::Time) => {
-                        let mins = self.init.stop_loss.time_sec.unwrap_or(0.0) / 60.0;
+                        let mins = (self.init.stop_loss.time_sec.unwrap_or(0.0) / 60.0).round();
                         stop_loss_time_strategy(mins)
                     }
                     None => return TradeOutcome::fail("止损条件不满足"),
@@ -2234,14 +3185,26 @@ impl LoopRuntime for BacktestRuntime {
                 richer_core::fa_pure_monitors::BurstCooldownVerdict::Release { .. } => {
                     ctx.fa.clear_burst_cooldown(&addr);
                 }
-                richer_core::fa_pure_monitors::BurstCooldownVerdict::Sell { batch, info, .. } => {
+                richer_core::fa_pure_monitors::BurstCooldownVerdict::Sell {
+                    batch,
+                    reason,
+                    info,
+                } => {
                     let Some(factors) = ctx.fa.build_factor_map(&addr, now_ts) else {
                         continue;
                     };
-                    let info_json = serde_json::to_value(&info).unwrap_or(Value::Null);
+                    let desc = burst_cooldown_desc(&batch, &cfg, &info);
+                    let mut burst_info = Map::new();
+                    burst_info.insert("batch".into(), Value::String(info.batch.clone()));
+                    burst_info.insert("w1Bnb".into(), json!(info.w1_bnb));
+                    burst_info.insert("w2Bnb".into(), json!(info.w2_bnb));
+                    burst_info.insert("crewSize".into(), Value::from(info.crew_size));
+                    burst_info.insert("elapsedSec".into(), Value::from(info.elapsed_sec));
+                    burst_info.insert("reason".into(), Value::String(reason.clone()));
+                    let info_val = Value::Object(burst_info);
                     let strat = burst_cooldown_strategy(
-                        &batch,
-                        JsVal::from_json_value(&info_json),
+                        &desc,
+                        JsVal::from_json_value(&info_val),
                     )
                     .to_jsval();
                     let val = jsval_to_serde(&strat);
@@ -2262,7 +3225,43 @@ impl LoopRuntime for BacktestRuntime {
         }
     }
 
-    fn scan_premise_exit(&mut self, _now_ts: f64, _ctx: &mut ReplayCtx, _state: &mut ReplayState) {}
+    fn scan_premise_exit(&mut self, now_ts: f64, ctx: &mut ReplayCtx, state: &mut ReplayState) {
+        if !self.init.premise_enabled || !self.init.premise_fail_exit_active {
+            return;
+        }
+        let holdings: Vec<String> = state.holdings.keys().cloned().collect();
+        for addr in holdings {
+            if state.selling_tokens.contains(&addr) || state.buying_tokens.contains(&addr) {
+                continue;
+            }
+            let Some(token) = state.get_pool_token(&addr, Some("bsc")).cloned() else {
+                continue;
+            };
+            if token.status != "bought" {
+                continue;
+            }
+            let p = ctx.fa.get_entry_premise(&addr);
+            match p {
+                Some(p) if !p.confirmed => {}
+                _ => continue,
+            }
+            let Some(factors) = ctx.fa.build_factor_map(&addr, now_ts) else {
+                continue;
+            };
+            let verdict = self.premise_observe_inner(&addr, &factors, now_ts, ctx, state);
+            match verdict {
+                PremiseVerdict::Holds => {
+                    let cg = self.premise_confirm_gate_inner(&token, &factors, now_ts, ctx, state);
+                    if cg == PremiseConfirmGate::Due {
+                        if let Some(f2) = ctx.fa.build_factor_map(&addr, now_ts) {
+                            let _ = self.evaluate_sell_path_at(&addr, &f2, now_ts, None, ctx, state);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
 
     fn scan_holdings_stop_loss(&mut self, now_ts: f64, ctx: &mut ReplayCtx, state: &mut ReplayState) {
         if !(self.init.stop_loss.price_pct.is_some() || self.init.stop_loss.time_sec.is_some()) {
@@ -2381,7 +3380,6 @@ impl LoopRuntime for BacktestRuntime {
         let timestamp_str = crate::time_iso::to_iso_string(request.last_ts).unwrap_or_default();
         let mut tmeta = Map::new();
         tmeta.insert("signalId".into(), Value::String(signal_id.clone()));
-        tmeta.insert("loopCount".into(), json!(ctx.loop_count));
         tmeta.insert("timestamp".into(), Value::String(timestamp_str));
         tmeta.insert(
             "buyPrice".into(),
@@ -2416,9 +3414,15 @@ impl LoopRuntime for BacktestRuntime {
             Some(request.last_ts),
             ctx.sink,
         );
-        state.metrics.total_trades += 1;
+        if result.executed_attempt {
+            state.metrics.total_trades += 1;
+            if result.success {
+                state.metrics.successful_trades += 1;
+            } else {
+                state.metrics.failed_trades += 1;
+            }
+        }
         if result.success {
-            state.metrics.successful_trades += 1;
             sync_token_cards(state, &addr, 0.0, self.cards_enabled);
             self.sync_state_from_exec(state);
             if result.fully_closed {
@@ -2454,7 +3458,6 @@ impl LoopRuntime for BacktestRuntime {
                 executed: true,
             }
         } else {
-            state.metrics.failed_trades += 1;
             ForceSellOutcome {
                 signal_saved: true,
                 executed: false,
