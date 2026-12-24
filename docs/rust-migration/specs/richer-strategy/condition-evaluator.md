@@ -1,6 +1,6 @@
 # richer-strategy · ConditionEvaluator 语义规格（M1-T1）
 
-> 状态：spec 完稿，待 QA 预审 / rust-dev 实现
+> 状态：spec 完稿（已按 QA 预审报告 `docs/rust-migration/gates/qa-m1-spec-review-T1-T3.md` 修订：补 `_walkBuyRange`、5 种 AST type、`premise.confirmCondition` 语料、对拍编码协议、16 条 Lead 裁定），待 rust-dev 实现
 > 语义基线：`093732b3`（JS 冻结 tag `rust-migration-base-20261224`）
 > JS 源：`src/strategies/ConditionEvaluator.js`（773 行，单文件，无外部依赖）
 > 目标 crate：`richer-strategy`
@@ -13,7 +13,11 @@
 
 ## 0. 范围
 
-### 0.1 导出 API（全部 17 个方法，必须全部迁移）
+### 0.1 导出 API（constructor + 18 个方法，共 19 项，必须全部迁移）
+
+导出形态：`module.exports = { ConditionEvaluator }`（具名导出；`require('.../ConditionEvaluator.js')` 返回 `{ ConditionEvaluator }` 对象，取 `ConditionEvaluator` 类）。实测方法清单（`Object.getOwnPropertyNames(ConditionEvaluator)` / `.prototype`）：
+- 静态方法 3 个：`collectFactorKeys`、`extractBuyRangeFromCondition`、`_walkBuyRange`（另含 JS 内建 `length`/`name`/`prototype`）。
+- 实例方法 15 个 + `constructor`：`parseCondition`、`_parseCondition`、`validateCondition`、`evaluate`、`evaluateTri`、`_compileTriOperand`、`_compileTriNode`、`_evaluateNodeTri`、`_getOperandTri`、`_evaluateNode`、`_evaluateComparison`、`_getOperandValue`、`evaluateWithScore`、`_extractLeafConditions`、`clearCache`。
 
 | # | 方法 | 静态/实例 | 输入 | 输出 / 抛错 | 消费者 |
 |---|---|---|---|---|---|
@@ -21,46 +25,52 @@
 | 2 | `parseCondition(condition)` | 实例 | 字符串 | AST；非字符串/空串/语法错 throw Error | StrategyEngine、router、preBuy、gmgn、entry-premise 等 |
 | 3 | `collectFactorKeys(condition)` | 静态 | 字符串或 AST | `Set<string>`；字符串语法错 throw | BacktestEngine 触发因子子集（`_buyTriggerKeys`）、单测 |
 | 4 | `extractBuyRangeFromCondition(condition)` | 静态 | 字符串或 AST（或任意值） | `{minAgeMinutes?,maxAgeMinutes?}` 或 `null`（失败 fail-open） | BacktestEngine / TradingEngine preFilter 注入、分析工具 |
-| 5 | `_parseCondition(input)` | 实例（私有，外部未用） | 已 trim 字符串 | AST；语法错 throw | `parseCondition` |
-| 6 | `validateCondition(ast, availableFactorIds = new Set())` | 实例 | AST + Set | `{valid:boolean, errors:string[]}`；显式传 `null` 会 TypeError | StrategyEngine.loadStrategies、StrategyLibraryService.validateLegs、pointType/sellPointType 启动防线 |
-| 7 | `evaluate(condition, factorResults)` | 实例 | 字符串或 AST + Map/Object | `boolean`；字符串语法错 throw | StrategyEngine.evaluate/evaluateCondition、point-type-router、sell-point-type-router、PreBuyCheckService、entry-premise、gmgn、PositionAnalysisService、AbstractTradingEngine |
-| 8 | `evaluateTri(condition, factorResults, knownKeys)` | 实例 | 字符串或 AST + Map/Object + Set/null | `true / false / null`（UNKNOWN）；字符串语法错 throw | StrategyEngine.mayTrigger（低成本三值预筛）、单测 |
-| 9 | `_compileTriOperand(operand)` | 实例（私有，外部未用） | 操作数字符串 | 闭包 `(f,k) => value \| UNKNOWN` | `_compileTriNode` |
-| 10 | `_compileTriNode(node)` | 实例（私有，外部未用） | AST 节点 | 闭包 `(f,k) => true \| false \| null` | `evaluateTri` |
-| 11 | `_evaluateNodeTri(node, factorResults, knownKeys)` | 实例（私有） | AST 节点 + Map/Object + Set/null | `true \| false \| null` | **单测** `_test_fa_backtest_speedups` E1 以它为编译版 oracle；Rust 必须保留等价校验入口 |
-| 12 | `_getOperandTri(operand, factorResults, knownKeys)` | 实例（私有，外部未用） | 操作数字符串 | `{known:boolean, value}` | `_evaluateNodeTri` |
-| 13 | `_evaluateNode(node, factorResults)` | 实例（私有） | AST 节点 + Map/Object | `boolean` | **外部直接调用**：`PreBuyCheckService._evaluateKnownFalseTerm`（line 892）、`_test_anchor_tick_chain_order.cjs`（line 226） |
-| 14 | `_evaluateComparison(node, factorResults)` | 实例（私有，外部未用） | COMPARISON 节点 | `boolean`（可能 TypeError） | `_evaluateNode`、`evaluateWithScore` |
-| 15 | `_getOperandValue(operand, factorResults)` | 实例（私有，外部未用） | 操作数字符串 | 数值 / 因子值 / `undefined`（可能 TypeError） | `_evaluateNode`、`_evaluateComparison` |
-| 16 | `evaluateWithScore(condition, factorResults)` | 实例 | 仅字符串 + Map/Object | `number`（0~100）；仅 `parseCondition` 错会 throw | 当前 `src/` 无调用方（仅 API 完整性/历史） |
-| 17 | `_extractLeafConditions(node)` | 实例（私有，外部未用） | AST | `Array<COMPARISON>`（**排除 IS NULL / IS NOT NULL**） | `evaluateWithScore` |
-| 18 | `clearCache()` | 实例 | — | 清空 `_cache`（**不清 `_triCompiled`**） | 无生产调用方，需保留 API |
+| 5 | `_walkBuyRange(node)` | 静态（私有，外部未直接调用） | AST 节点（或任意值） | `{minAgeMinutes?,maxAgeMinutes?} \| null` | `extractBuyRangeFromCondition`（核心递归遍历；`_test_fa_prefilter`/`_test_token_age_sec` 间接覆盖） |
+| 6 | `_parseCondition(input)` | 实例（私有，外部未用） | 已 trim 字符串 | AST；语法错 throw | `parseCondition` |
+| 7 | `validateCondition(ast, availableFactorIds = new Set())` | 实例 | AST + Set | `{valid:boolean, errors:string[]}`；显式传 `null` 会 TypeError（非 Set 对象见 §1.5.1） | StrategyEngine.loadStrategies、StrategyLibraryService.validateLegs、pointType/sellPointType 启动防线 |
+| 8 | `evaluate(condition, factorResults)` | 实例 | 字符串或 AST + Map/Object | `boolean`；字符串语法错 throw | StrategyEngine.evaluate/evaluateCondition、point-type-router、sell-point-type-router、PreBuyCheckService、entry-premise、gmgn、PositionAnalysisService、AbstractTradingEngine |
+| 9 | `evaluateTri(condition, factorResults, knownKeys)` | 实例 | 字符串或 AST + Map/Object + Set/null | `true / false / null`（UNKNOWN）；字符串语法错 throw | StrategyEngine.mayTrigger（低成本三值预筛）、单测 |
+| 10 | `_compileTriOperand(operand)` | 实例（私有，外部未用） | 操作数字符串 | 闭包 `(f,k) => value \| UNKNOWN` | `_compileTriNode` |
+| 11 | `_compileTriNode(node)` | 实例（私有，外部未用） | AST 节点 | 闭包 `(f,k) => true \| false \| null` | `evaluateTri` |
+| 12 | `_evaluateNodeTri(node, factorResults, knownKeys)` | 实例（私有） | AST 节点 + Map/Object + Set/null | `true \| false \| null` | **单测** `_test_fa_backtest_speedups` E1 以它为编译版 oracle；Rust 必须保留等价校验入口 |
+| 13 | `_getOperandTri(operand, factorResults, knownKeys)` | 实例（私有，外部未用） | 操作数字符串 | `{known:boolean, value}` | `_evaluateNodeTri` |
+| 14 | `_evaluateNode(node, factorResults)` | 实例（私有） | AST 节点 + Map/Object | `boolean` | **外部直接调用**：`PreBuyCheckService._evaluateKnownFalseTerm`（line 892）、`_test_anchor_tick_chain_order.cjs`（line 226） |
+| 15 | `_evaluateComparison(node, factorResults)` | 实例（私有，外部未用） | COMPARISON 节点 | `boolean`（可能 TypeError） | `_evaluateNode`、`evaluateWithScore` |
+| 16 | `_getOperandValue(operand, factorResults)` | 实例（私有，外部未用） | 操作数字符串 | 数值 / 因子值 / `undefined`（可能 TypeError） | `_evaluateNode`、`_evaluateComparison` |
+| 17 | `evaluateWithScore(condition, factorResults)` | 实例 | 仅字符串（非字符串一律 throw）+ Map/Object/null | `number`（0~100）；仅 `parseCondition` 错会 throw（叶子异常吞掉） | 当前 `src/` 无调用方（仅 API 完整性/历史） |
+| 18 | `_extractLeafConditions(node)` | 实例（私有，外部未用） | AST | `Array<COMPARISON>`（**排除 IS NULL / IS NOT NULL**） | `evaluateWithScore` |
+| 19 | `clearCache()` | 实例 | — | 清空 `_cache`（**不清 `_triCompiled`**） | 无生产调用方，需保留 API |
 
-> 注：表中 18 项（constructor + 17 methods）。Rust 中私有辅助函数可组织为模块内函数，但 **`_evaluateNode(node, factors)` 必须对其它 crate 可见**（PreBuyCheckService 直接调用），且 `evaluateTri` 的编译路径与递归 oracle 必须逐例等价。
+> 注：表中 19 项（constructor + 18 methods；静态 3 + 实例 15 + constructor）。Rust 中私有辅助函数可组织为模块内函数，但 **`_evaluateNode(node, factors)` 必须对其它 crate 可见**（PreBuyCheckService 直接调用），且 `evaluateTri` 的编译路径与递归 oracle 必须逐例等价。
 
 ### 0.2 矩阵 / 测试映射
 
-- `docs/rust-migration/pointtype-arm-matrix.json`
-  - `pointTypes`：29 条（active 11 / inactive 18）；**全部 `condition` 字符串均须进入本模块对拍语料**（inactive 不得裁剪，见 §3.3）。
+- `docs/rust-migration/pointtype-arm-matrix.json`（由 `scripts/rust-parity/extract-matrix.cjs` 生成）
+  - `pointTypes`：29 条（active 11 / inactive 18）；**28 条非空 `condition` 字符串均须进入本模块对拍语料**（`normal.condition=null`；inactive 不得裁剪，见 §3.3）。
   - `sellPointTypes`：7 条（全部 active）；`condition` 字段在矩阵中不存全文，由 `sell-point-type-router.js` 的 `type.condition()` 生成（`normal` 为 `null`），语料从该函数取文本（见 §3.3）。
-  - `factorKeys.keys`：490 个 FA 因子键，作为 `validateCondition` 的 `availableFactorIds` 真源（实测：29 个 pointType condition + 7 个 sellPointType 条件文本 + 主包 62 条腿 condition 对该 490 键全部 `valid:true`）。
-  - `gateArms.codes`（119 个）：**不是 ConditionEvaluator 的表达式字符串**，而是 `factor-pre-buy-check.js` / responders 中的 JS 谓词函数（实测 `factor-pre-buy-check.js` 不 require ConditionEvaluator）。任务卡所谓「全部 gate arm 表达式」若指字符串条件，则本模块覆盖所有 pointType/sellPointType/策略包腿/附属条件字符串；门臂谓词本体由 `richer-analysis` spec 负责。
+  - `factorKeys.keys`：490 个 FA 因子键，作为 `validateCondition` 的 `availableFactorIds` 真源（实测：28 个 pointType condition + 6 个 sellPointType 条件文本 + 1 条 premise.confirmCondition + `marketMakerBuyTypeCondition()`/`notMarketMakerBuyTypeCondition()` + 主包 62 条腿 condition 对该 490 键全部 `valid:true`）。
+  - **矩阵缺口（must know）**：`pointTypes[]` 字段仅 `id/active/label/condition/policy`，**不含 `premise`**；`sellPointTypes[]` 不含 `condition` 全文；也不含 `marketMakerBuyTypeCondition()` / `notMarketMakerBuyTypeCondition()`。因此 **fixture 生成器不得只读矩阵**：必须 `require()` 源码（或扩展 `extract-matrix.cjs` 增加 `premise.confirmCondition`、`sellPointTypes[].condition`、`marketMaker` 段后再重生成矩阵）。本次 spec 已在此列出 7 个 premise 类型与去重文本（§3.3-4），可重跑提取命令见 §3.3。
+  - `gateArms.codes`（119 个）：**不是 ConditionEvaluator 的表达式字符串**，而是 `factor-pre-buy-check.js` / responders 中的 JS 谓词函数（实测 `factor-pre-buy-check.js` 不 require ConditionEvaluator）。**Lead 裁定（OPEN-15）**：119 臂谓词不走 ConditionEvaluator、**不纳入 T1 fixture**，归 `richer-analysis`（M3）逐臂覆盖；`gateArms.policyMissingFromGateArms` 8 个名字（`act_low`、`arb_bot_holdings`、`fam_holding_dumping`、`fam_holding_thin`、`gap_split_shape`、`oversell_residual`、`split_buy_mid`、`wash_wallet_cluster`）在 M3 台账登记责任人。T1 只覆盖所有条件表达式字符串（pointType/sellPointType/premise/pack/附属/随机 fuzz）。
   - `versions`：PT333 / SPT8 / FP183 / CF1 / AF3 / BPF3（仅作基线标识，不影响求值语义）。
-- `docs/rust-migration/test-matrix.json` 相关条目（均 `pending-triage`）：
+- `docs/rust-migration/test-matrix.json` 相关条目（均 `pending-triage`）。**测试锚核对（2026-12-24 基线 `093732b3` 实测，零 DB 零网络）**：
 
-| 测试 | 对应本模块章节 |
-|---|---|
-| `test/_test_fa_prefilter.cjs`（A/C） | `extractBuyRangeFromCondition` / `_walkBuyRange` 全矩阵 + 负 age 事故反证 + FA 消费边界 |
-| `test/_test_backtest_trigger_factor_subset.cjs`（A/D） | `collectFactorKeys`、`evaluateTri` 三值真值表、`StrategyEngine.mayTrigger` |
-| `test/_test_fa_backtest_speedups.cjs`（E） | `evaluateTri` 编译闭包 ≡ `_evaluateNodeTri` 800 随机帧 |
-| `test/_test_prebuy_known_factor_short_circuit.cjs` | `evaluate` 语义（null/字符串/IS NULL/语法错）、`_evaluateNode` 直接调用 |
-| `test/_test_token_age_sec.cjs`（C/D） | `evaluate` 真值表、`tokenAgeSec` 提取（秒→分钟）、AST 输入链路 |
-| `test/_test_live_prefilter_parity.cjs` | 提取区间 → FA preFilter 跳过=恒假补集、负 age |
-| `test/_test_precheck_diagnose_condition.cjs` | 解析器只认字面量 `AND`/`OR`；诊断路径把 `&&`/`||` 还原（外部消费约定） |
-| `test/_test_corrective_reentry.cjs`（F/G） | `validateCondition`、回补腿 range `{minAgeMinutes:0.25}` |
-| `test/_test_launch_bundle_factors.cjs`（Q/R/U/Y/Z） | 字符串字面量、`>=`/`<=` 边界、null/缺键 fail-closed |
-| `test/_test_high_hold_rise_leg_condition.cjs`（B1） | 严格数值比较；字符串/NaN/null/缺键全拒 |
-| 其余 30+ 个引用 `ConditionEvaluator` 的单测 | 多数只用 `validateCondition(parseCondition(...), keys)` 或简单 `evaluate` 真值表，见 §3.3 语料要求 |
+| 测试 | 对应本模块章节 | 基线实测状态 |
+|---|---|---|
+| `test/_test_fa_prefilter.cjs`（A/C） | `extractBuyRangeFromCondition` / `_walkBuyRange` 全矩阵 + 负 age 事故反证 + FA 消费边界 | 全绿（40 断言） |
+| `test/_test_backtest_trigger_factor_subset.cjs`（A/D） | `collectFactorKeys`、`evaluateTri` 三值真值表、`StrategyEngine.mayTrigger` | 全绿（18 通过 / 0 失败） |
+| `test/_test_fa_backtest_speedups.cjs`（E） | `evaluateTri` 编译闭包 ≡ `_evaluateNodeTri` 800 随机帧 | 全绿（7 通过 / 0 失败） |
+| `test/_test_prebuy_known_factor_short_circuit.cjs` | `evaluate` 语义（null/字符串/IS NULL/语法错）、`_evaluateNode` 直接调用 | 全绿（59 通过 / 0 失败） |
+| `test/_test_token_age_sec.cjs`（C/D） | `evaluate` 真值表、`tokenAgeSec` 提取（秒→分钟）、AST 输入链路 | 全绿（43 通过 / 0 失败） |
+| `test/_test_live_prefilter_parity.cjs` | 提取区间 → FA preFilter 跳过=恒假补集、负 age | 全绿（24 通过 / 0 失败） |
+| `test/_test_precheck_diagnose_condition.cjs` | 解析器只认字面量 `AND`/`OR`；诊断路径把 `&&`/`||` 还原（外部消费约定） | 全绿（13 通过 / 0 失败） |
+| `test/_test_corrective_reentry.cjs`（F/G） | `validateCondition`、回补腿 range `{minAgeMinutes:0.25}` | **非全绿 oracle：基线已有 4 条失败（D2 / E2 / E3 / F1，属基线测试漂移，非本 spec 引入）**；整文件输出「30 通过，4 失败」。不得把它当全绿回归锚；只能引用其条件文本事实，且抽取 `{minAgeMinutes:0.25}` 前须以当前 HEAD 的 JS `extractBuyRangeFromCondition` 重录（QA 已证当前仍为 0.25） |
+| `test/_test_launch_bundle_factors.cjs`（Q/R/U/Y/Z） | 字符串字面量、`>=`/`<=` 边界、null/缺键 fail-closed | 全绿（141 通过 / 0 失败） |
+| `test/_test_high_hold_rise_leg_condition.cjs`（B1） | 严格数值比较；字符串/NaN/null/缺键全拒 | 全绿（6 通过 / 0 失败） |
+| `test/_test_quiet_hold_low_turnover_type.cjs` | PT330 条件/提取等 | 全绿（17 通过 / 0 失败） |
+| `test/_test_sellpoint_cur_block_factors.cjs` | 严格相等 `false == 0` 等 | 全绿（23 通过 / 0 失败） |
+| `test/_test_sellside_s2_legs.cjs` | 卖腿条件与签名 | 全绿（41 通过 / 0 失败） |
+| `test/_test_epr_absorption.cjs`（及 `_arms`/`_combo` 变体） | 条件文本/提取 | 全绿：`_test_epr_absorption` 28 通过 / 0 失败、`_test_epr_absorption_arms` 25 通过 / 0 失败、`_test_epr_absorption_combo` 19 通过 / 0 失败 |
+| 其余 30+ 个引用 `ConditionEvaluator` 的单测 | 多数只用 `validateCondition(parseCondition(...), keys)` 或简单 `evaluate` 真值表，见 §3.3 语料要求 | 单测本身不是 fixture 期望源；期望一律由 JS oracle 录制 |
 
 ### 0.3 明确不在本模块范围
 
@@ -167,11 +177,12 @@ rightToken := [A-Za-z0-9_.-]+
 {"type": "COMPARISON", "operator": "==", "left": "platform", "right": "flap", "rightString": true}
 ```
 
-- `type` 取值仅 6 种：`AND` / `OR` / `IS_NULL` / `IS_NOT_NULL` / `COMPARISON`（解析器只会产出这 5 种；`evaluate/evaluateTri` 的 `default` 分支对未知 type 返回 false）。
+- `type` 取值仅 **5 种**（JS 源码全量枚举，`grep -n "type:" src/strategies/ConditionEvaluator.js` 只有 5 处产出）：`AND` / `OR` / `IS_NULL` / `IS_NOT_NULL` / `COMPARISON`。解析器只会产出这 5 种；`evaluate/evaluateTri` 的 `default` 分支对未知 type 返回 false。无其它隐藏节点类型。
 - `rightString`：**仅在字符串字面量节点上存在且严格为布尔 `true`**；普通比较节点**不含此键**（不是 `false`）。求值侧判断一律 `node.rightString === true`。
 - 解析器产出的 `operator` 可能是 `>` `<` `>=` `<=` `==` `=` `!=`；`=` 与 `==` 求值等价，但 AST 保留原始符号（对比时保留原样）。
 - 解析器产出的 `left`/`right`/`operand` 永远是字符串；`right` 在字符串字面量时是**去引号**后的内容（可为空串）。
-- **手构 AST 兼容**：`evaluate` / `evaluateTri` / `validateCondition` / `collectFactorKeys` / `extractBuyRangeFromCondition` 均接受外部构造 AST 对象（JSON 反序列化形态）。手构 AST 的字段可能非字符串（如 `right: 1`、`right: true`、`operand: 5`、`rightString: 1` 等），其行为按各方法中 `parseFloat`/`String()`/严格 `=== true` 的实际语义处理（见 §2 与 §5）。
+- **手构 AST 兼容**：`evaluate` / `evaluateTri` / `validateCondition` / `collectFactorKeys` / `extractBuyRangeFromCondition` 均接受外部构造 AST 对象（JSON 反序列化形态）。手构 AST 的字段可能非字符串（如 `right: 1`、`right: true`、`right: null`、`right: undefined`、`right: []`、`operand: 5`、`rightString: 1` 等），其行为按各方法中 `parseFloat`/`Number()`/`String()`/严格 `=== true`/Map vs Object 键查找的实际语义处理（**逐点定义见 §2.1.1–§2.1.5、§2.6.2**）。
+- **Rust AST 字段类型裁定（实现规则）**：AST 字段（`left`/`right`/`operand`/`operator`）不得简单归一成 `String`——`String()` 归一会在手构 AST 上改变行为：`extract` 的 `Number(right)`（`true→1`、`null→0`）不再成立；`Map.get(operand)` 的身份键（`true` vs `"true"`）不再成立；`Set.has(operand)` 同理；`validateCondition` 报错文本/`collectFactorKeys` 的 `String(v)` 与 `Map` 键查找也被混淆。Rust 用 `JsValue`（至少含 `String | Number(f64) | Bool | Null | Undefined | Array(Vec<JsValue>) | Object(BTreeMap<String, JsValue>) | Map(Vec<(JsValue, JsValue)>)`）承载手构 AST 字段；解析器产出的 AST 恒为 `JsValue::String`（可走无分支快路径，但类型不得丢失原值）。各算子对 `JsValue` 的 coercion 规则逐条列在 §2.1.1–§2.1.5，不得合并或省略。
 
 实测 AST 示例：
 
@@ -199,7 +210,7 @@ rightToken := [A-Za-z0-9_.-]+
 }
 ```
 
-### 1.5 非法语法行为（全部 8 条错误消息，精确字符串）
+### 1.5 非法语法行为（全部 8 条解析错误消息，精确字符串；运行期 TypeError 另见 §1.5.1）
 
 抛出的都是 `new Error(message)`（`error.name === 'Error'`，无自定义错误类/错误码）。错误消息属可观测行为（日志/单测/诊断依赖），Rust 必须逐字保留（建议 `ParseError` 带 `message()`，或错误枚举映射到同字面串）。
 
@@ -229,6 +240,28 @@ rightToken := [A-Za-z0-9_.-]+
 | `'a IS'` | `IS 后期望 NULL` |
 | `'a >'` | `期望右操作数` |
 | `'a'` | `期望比较运算符` |
+
+#### 1.5.1 运行期错误（TypeError）与 Rust 错误 Display 契约
+
+除上表 8 条 `Error` 与 `validateCondition` 的 `未知因子: <key>`、`evaluateWithScore`/`parseCondition` 的 `条件表达式必须是字符串` 外，运行期还有 TypeErrors（`error.name === 'TypeError'`）。**Lead 裁定（OPEN-10）**：所有错误用统一 `$jsThrow` 编码记录 `{name, message}`（§3.2）；**Rust 错误类型的 `Display`/`message` 必须与 JS `Error.message` 逐字一致**，对拍按字符串精确比较（`compare.cjs` 把 `$jsThrow` 当普通嵌套对象比较，无需扩展 compare 逻辑）。V8 错误文案在基线 Node 版本（本机实测 Node 23.4.0）下确定；录制器须固定基线 Node，任何升级导致文案变化须重录 fixture 并同步更新 Rust 文案构造。
+
+| # | 触发 | JS `error.name` | JS `error.message`（模板/实测） |
+|---|---|---|---|
+| T1 | factorResults 为 `null`，走到 Object 路径因子查找 `factorResults[operand]` | `TypeError` | `Cannot read properties of null (reading '<key>')`，`<key>` = `ToPropertyKey(operand)` 的字符串（如 `operand='a'`→`a`；`true`→`true`；`5` 不触发查找因 `parseFloat(5)=5` 视作字面量；`null`→`null`；`undefined`→`undefined`；`[]`→ 注意 V8 实测为**无 reading 段** `Cannot read properties of null`；`{}`→`#<Object>`；`new Map()`→`#<Map>`；`[1,2]`→ 无 reading 段） |
+| T2 | factorResults 为 `undefined`，同上 | `TypeError` | `Cannot read properties of undefined (reading '<key>')`（同 T1 的 key 规则；`undefined[true]` 实测 `reading 'true'`） |
+| T3 | `evaluateTri` / `_evaluateNodeTri` / `_compileTriOperand` 中 `knownKeys` 为 truthy 但无 `.has` 方法（数组、数字、字符串、普通对象等） | `TypeError` | `knownKeys.has is not a function`（`knownKeys=null/undefined` 是 falsy→当作不过滤，不抛） |
+| T4 | `validateCondition` 的 `availableFactorIds` 显式为 `null` | `TypeError` | `Cannot read properties of null (reading 'has')`（仅当走到需校验的 operand/左/右；纯数值 `1 == 1` 因 `&&` 短路不调用 `.has`，实测返回 `{valid:true}`） |
+| T5 | `validateCondition` 的 `availableFactorIds` 为非 Set 且无 `.has`（数组等） | `TypeError` | `availableFactorIds.has is not a function` |
+| T6 | `parseCondition` / `evaluate` / `evaluateTri` / `collectFactorKeys` / `evaluateWithScore` 的字符串入参为非字符串/空串（`evaluateWithScore` 任意非字符串） | `Error` | `条件表达式必须是字符串` |
+| T7 | `validateCondition` 未知键 | `Error` 不抛，进 `errors[]` | `未知因子: <key>` 其中 `<key>` 为 JS 字符串拼接（`node.operand`/`node.left`/`node.right`：数字 `5`→`5`；缺失 `undefined`→`undefined`；`null`→`null`；`{}`→`[object Object]`；`new Map()`→`[object Map]`；`[]`→空串即 `未知因子: `） |
+
+补充实测：
+- `evaluate('a > 1', 5)` 不抛（非 null/undefined 基本类型装箱取属性得 `undefined` → 比较 nullish false）。
+- `evaluate('1 == 2 AND a > 1', null)` → `false`（AND 短路不触查找）；`evaluate('1 == 1 AND a > 1', null)` → T1。
+- `evaluateTri('1 == 2 AND a > 1', {}, ['a'])` → `false`（AND 短路，不调 `.has`）；`evaluateTri('1 == 1', {}, ['a'])` → `true`（字面量不调 `.has`，数组 knownKeys 也不抛）。
+- `validateCondition(ast, undefined)` → JS 默认参数生效 = `new Set()`（不抛）；只有显式 `null` 才抛 T4。
+- `evaluateWithScore` 入参 `null`/`123`/`{}`/AST 对象均抛 `条件表达式必须是字符串`。
+- Rust API 是强类型时（如 `&HashSet` 代替可传数组的 `availableFactorIds`），JS-only 用例（数组/非 Set/非字符串 AST 入参）在 fixture 中以 `jsOnly: true` 标注，不入 Rust 对拍；但**错误文案表中的 T1–T7 与 8 条解析错全部要求 Rust 逐字一致**。
 
 ### 1.6 词法/语法非显然行为核对表（必须逐项进 fixture）
 
@@ -291,36 +324,116 @@ return (factorResults, knownKeys) => {
 
 #### 2.1.1 JS `parseFloat` 精确行为（Rust 必须自写 helper，勿用 `f64::from_str`）
 
-`String(operand)` 后 `parseFloat` 语义：跳过前导空白；吃可选 `+`/`-`；吃十进制整数/小数/指数（`1.`、`.5`、`1e3`、`1e-3`、`1e+3` 均合法）；遇到第一个不匹配字符即停并返回已解析前缀；`"Infinity"`/`"+Infinity"`/`"-Infinity"` 特判；无任何数字前缀（`"."`、`"-"`、`""`、`"abc"`、`"NaN"`）返回 NaN；`"0x10"` 按十进制前缀 `"0"` 解析为 `0`（**不解析十六进制**）；下划线不是数字（`"1_0"` → `1`）；指数标记后无数字时回退到指数前（`"1e"` → `1`）。
+JS `parseFloat(arg)` 先 `ToString(arg)`（**不是 `Number(arg)`**）。`ToString` 后语义：
+1. 跳过前导 **ECMAScript StrWhiteSpace**（`\t \n \v \f \r ` 空格、`\u00a0` NBSP、`\ufeff` BOM 等；与 JS `String.prototype.trim` 同空白集）；**符号后不能再有空白**（`" + 1"`/`"- 1"` → NaN）。
+2. 吃可选单个 `+`/`-`。
+3. 特判 `Infinity`：**大小写敏感**（必须正好 `Infinity`，前缀匹配即可）：`"Infinity"`/`"+Infinity"`/`"-Infinity"`/`"  Infinity"`/`"Infinityabc"` → `±Infinity`；`"infinity"`/`"INFINITY"` → NaN。
+4. 否则吃十进制数字：整数/小数（`1.`、`.5`、`+.5`、`.5e2`）；指数（`e`/`E` 后可选 `+`/`-` 加数字；**指数标记后无数字时回退到指数前**：`"1e"`/`"1e+"`/`"1e-"` → `1`）；遇第一个不匹配字符即停并返回已解析前缀（`"12abc"`→12、`"1..2"`→1、`"1_0"`→1）。前导零允许（`"00.5"`→0.5、`"01"`→1、`"-01"`→-1）。
+5. **不解析非十进制前缀**：`"0x10"`/`"0X10"` 按十进制前缀 `"0"` → `0`；`"-0x10"` → `-0`；`"+0x10"` → `0`；`"0b10"` → `0`；`"0o10"` → `0`。
+6. 无任何数字前缀（`"."`、`"-"`、`"+"`、`""`、`"abc"`、`"NaN"`、`"-NaN"`、`"+NaN"`、`".e1"`）返回 NaN。`"+0"`/`"-0"` 返回 `+0`/`-0`（`isNaN` 为 false → 视作数值字面量 0）。
+7. 非字符串参数的 `parseFloat(arg)` 先 `String(arg)`：实测 `parseFloat(null)=NaN`（`String(null)="null"`）、`parseFloat(undefined)=NaN`、`parseFloat(true)=NaN`、`parseFloat(false)=NaN`、`parseFloat([])=NaN`（`String([])=""`）、`parseFloat([3])=3`、`parseFloat([1,2])=1`（`"1,2"`）、`parseFloat([' 3 '])=3`、`parseFloat({})=NaN`、`parseFloat(new String('7'))=7`；**注意 `Number(null)=0` 而 `parseFloat(null)=NaN` 不同**。
 
 实测对照（fixture 必含）：
 
-| 字符串 | `parseFloat` | `Number` | `isNumericLiteral`（collect） |
+| 字符串/值 | `parseFloat` | `Number` | `isNumericLiteral`（collect） |
 |---|---|---|---|
 | `" 1.2"` | 1.2 | 1.2 | true（trim 后） |
 | `"+1"` | 1 | 1 | true |
 | `"12abc"` | 12 | NaN | false |
 | `"1e"` | 1 | NaN | false |
+| `"1e+"` | 1 | NaN | false |
+| `"1e-"` | 1 | NaN | false |
 | `"1e+3"` | 1000 | 1000 | true |
 | `"1e-3"` | 0.001 | 0.001 | true |
+| `"1E-3"` / `"1E+3"` | 0.001 / 1000 | same | true |
 | `".5"` | 0.5 | 0.5 | true |
 | `"1."` | 1 | 1 | true |
 | `"-.5"` | -0.5 | -0.5 | true |
-| `"-"` | NaN | NaN | false |
-| `"."` | NaN | NaN | false |
-| `"0x10"` | **0** | **16** | false |
-| `"Infinity"` | Infinity | Infinity | false |
-| `"-Infinity"` | -Infinity | -Infinity | false |
-| `"NaN"` | NaN | NaN | false |
+| `"+.5"` | 0.5 | 0.5 | true |
+| `".5e2"` | 50 | 50 | true |
+| `"1..2"` | 1 | NaN | false |
+| `".e1"` | NaN | NaN | false |
+| `"-"` / `"."` | NaN | NaN | false |
+| `"0x10"` / `"0X10"` | **0** | **16** | false |
+| `"-0x10"` / `"+0x10"` | **-0** / **0** | **NaN** / **NaN** | false |
+| `"0b10"` | **0** | **2** | false |
+| `"0o10"` | **0** | **8** | false |
+| `"Infinity"` / `"+Infinity"` / `"-Infinity"` | ±Infinity | ±Infinity | false |
+| `"  Infinity"` / `"Infinityabc"` | ±Infinity | NaN | false |
+| `"infinity"` / `"INFINITY"` | NaN | NaN | false |
+| `"NaN"` / `"-NaN"` / `"+NaN"` | NaN | NaN | false |
 | `"1_0"` | 1 | NaN | false |
-| `"  "` | NaN | **0** | false（`trim` 后空） |
-| `""` | NaN | **0** | false |
-| `"+2"` | 2 | 2 | true |
+| `"1 2"` | 1 | NaN | false |
+| `" 1 "` | 1 | 1 | true |
+| `"  "` / `""` | NaN | **0** | false（`trim` 后空） |
+| `"+"` | NaN | NaN | false |
+| `"01"` / `"00.5"` / `"000"` | 1 / 0.5 / 0 | same | true |
+| `"-0"` / `"+0"` | -0 / 0 | -0 / 0 | true |
+| `"1e400"` / `"-1e400"` | Infinity / -Infinity | same | true（正则命中） |
+| `" + 1"` / `"- 1"` | NaN | NaN | false |
+| `"\u00a01"` / `"\ufeff1"` | 1 | 1 | true（trim 同集） |
+| `null` / `undefined` / `true` / `false` / `[]` / `{}` | NaN | 0 / NaN / 1 / 0 / 0 / NaN | —（按 `String(v)`） |
+| `[3]` / `[1,2]` / `[' 3 ']` | 3 / 1 / 3 | 3 / NaN / 3 | —（按 `String(v)`） |
+| `new String('7')` | 7 | 7 | —（按 `String(v)`） |
+| `"１２"`（全角）/ `"١"`（阿拉伯-印地） | NaN | NaN | **false → 被收集为因子键** |
 
-**三类数值判定并不同源**（必须各自实现、不得合并）：
-- `evaluate` / `evaluateTri` / `_compileTriOperand` / `validateCondition`：`parseFloat`（宽松前缀）。
-- `collectFactorKeys` 的 `isNumericLiteral`：严格正则 `/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i`（对 `String(v).trim()`）。
-- `extractBuyRangeFromCondition`：`Number(node.right)`（完整转换，`""`/`"  "` → 0、`"0x10"` → 16、`"12abc"` → NaN）。
+**三类数值判定并不同源**（必须分别实现 3 个独立 helper、不得合并）：
+- `evaluate` / `evaluateTri` / `_compileTriOperand` / `validateCondition`：`js_parse_float`（宽松前缀，上表规则）。
+- `collectFactorKeys` 的 `isNumericLiteral`：`js_numeric_literal_regex`，对 `String(v).trim()` 测 `/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i`。
+- `extractBuyRangeFromCondition`：`js_number_parse`（`Number(v)` 完整转换，见 §2.1.3）。
+
+#### 2.1.2 `isNumericLiteral` 的 `\d` 语义（ASCII 限定）
+
+JS 正则无 `u` 标志时 `\d` = **ASCII `[0-9]`**，不是 Unicode 数字。Rust `regex` crate 默认 `\d` 是 Unicode 数字类——**必须显式写 `[0-9]`**（或关闭 Unicode 类），等价正则：`^[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$`。
+
+- 反例（必进 fixture）：`"１２"`（U+FF11 全角数字）、`"١"`（U+0661 阿拉伯-印地数字）→ 实测 regex 均 `false` → 它们作为右操作数会被 `collectFactorKeys` 收集为因子键（`String(v)` 原样）。Rust 若用 Unicode `\d` 会误判为数值而不收集 → 与 JS 分叉。
+- `i` 标志只影响 `e`/`E`；`+`/`-` 只在开头及指数处允许；小数点两侧至少一侧有数字（`.` 单独不命中）。
+- 该 helper 只用于 `collectFactorKeys` 右侧；`validateCondition`/`evaluate` 走 §2.1.1 `parseFloat`（`"12abc"`/`"Infinity"`/`"0x10"` 判定结果与正则不同，见上表）。
+
+#### 2.1.3 `Number(v)` 完整转换（`extractBuyRangeFromCondition` 用）
+
+`Number(v)` 与 `parseFloat` 语义不同：**整串匹配**（允许首尾空白，无前缀截断），且解析 `0x`/`0b`/`0o` 前缀（仅无符号）、支持 `Infinity` 与科学计数法。非数字空串/空白串 → `0`。
+
+- 字符串实测：`""`/`"  "`→0；`" 1 "`→1；`" 1.2"`→1.2；`"+1"`→1；`"1."`→1；`".5"`→0.5；`"+.5"`→0.5；`"01.5"`→1.5；`"000"`→0；`"-00.0"`→-0；`"0x10"`/`"0X10"`→16；`"0b10"`→2；`"0o10"`→8；`"-0x10"`/`"+0x10"`/`"+0X10"`/`"-0X10"`→NaN；`"1e+3"`→1000；`"1E-3"`→0.001；`"1e400"`→Infinity；`"Infinity"`/`"+Infinity"`→Infinity；`"-Infinity"`→-Infinity；`"infinity"`→NaN；`"12abc"`→NaN；`"1_0"`→NaN；`"1 2"`→NaN；`"1e"`/`"1e+"`/`"1e-"`→NaN；`"1..2"`→NaN；`"0x"`/`"0b"`/`"0o"`→NaN；`"+"`/`"-"`/`"."`→NaN；`".e1"`→NaN；`"NaN"`→NaN；`"１２"`/`"١"`→NaN。
+- 非字符串实测（手构 AST 必含）：`Number(null)=0`、`Number(undefined)=NaN`、`Number(true)=1`、`Number(false)=0`、`Number([])=0`、`Number([null])=0`、`Number([3])=3`、`Number([1,2])=NaN`、`Number(['3'])=3`、`Number([' 3 '])=3`、`Number({})=NaN`、`new String('7')`→7。
+- `Number()` 输出 `-0` 时（如 `"-0"`/`"-00.0"`）在 `extract` 上表现为 `{maxAgeMinutes:-0}`；对拍按 JS 数值比较（`-0 == 0` 为 true；若需区分 sign 用 `$jsNumber:"-0"` 编码）。
+
+#### 2.1.4 手构 AST 操作数的查找语义（`Map` vs `Object`，非字符串字段）
+
+`_getOperandValue` / `_getOperandTri` / `_compileTriOperand` 的顺序固定：先 `parseFloat(operand)`（§2.1.1），非 NaN 即字面量、**不查表**；否则看 `factorResults instanceof Map` 分支：
+
+- **Map 路径**：`map.get(operand)` / `map.has(operand)`，键用 **SameValueZero 原值**——**不做字符串强转**。`operand=true` 找的是布尔 `true` 键，不会命中字符串 `"true"`；`operand=null`/`undefined`/`[]`/`{}`/`new Map()` 均按身份/原值（原始值按值）匹配；字符串按值匹配。
+- **Object 路径**（普通对象；含 `Object.create(null)` 与原型链）：`obj[operand]` 用 **ToPropertyKey**（非 Symbol 一律 `ToString`）强转：`true`→`"true"`、`null`→`"null"`、`undefined`→`"undefined"`、`[]`→`""`、`[1,2]`→`"1,2"`、`{}`→`"[object Object]"`、`new Map()`→`"[object Map]"`。因此 `Object` 路径下 `operand=new Map()` 会命中因子表键 `"[object Map]"`；而 `Map` 路径下 `map.get(new Map())` 永远不命中字符串键（除非同一个 Map 对象作键，JSON 无法表达身份键 → 该组合标 `jsOnly`）。
+- **`parseFloat(operand)` 先行造成的优先级**（实测）：
+  - `operand=5` → `parseFloat(5)=5` → 字面量 5，**不查表、不抛错**（即使 `factorResults=null`：`evaluate({type:'IS_NULL',operand:5}, null)` 返回 `false`）。
+  - `operand=true` → `parseFloat(true)=NaN` → 查表：Object `obj["true"]`；Map `map.get(true)`；`{a:1}` 下有/无键示例：`evaluate({operator:'==',left:true,right:1},{true:1})` → true；`evaluate({...}, new Map([['true',1]]))` → false；`new Map([[true,1]])` → true。
+  - `operand=null`/`undefined` → `parseFloat=NaN` → 查表键 `"null"`/`"undefined"`（Object）；Map 查 `null`/`undefined` 键。
+  - `operand=[]` → `parseFloat([])=NaN` → 查表键 `""`（Object）；Map 按数组身份。
+  - `operand=[5]` → `parseFloat([5])=5` → **字面量 5**（不是查表）。
+  - `operand={}` → `parseFloat({})=NaN` → Object 键 `"[object Object]"`；Map 按对象身份。
+- **`rightString === true` 时**：右值直接取 `node.right` 原值（不经过 `_getOperandValue`、不 parseFloat、不查表），因此手构 `{right: 1, rightString: true}` 直接得到 `1`（number）；但 `rightString` 必须**严格 `=== true`**，`rightString: 1` 不生效（走正常 `_getOperandValue`）。
+- **`_getOperandTri` / `_compileTriOperand` 的 knownKeys**：`knownKeys` 为 truthy 时先 `knownKeys.has(operand)`（**原始值**，Set 不做字符串强转 → `Set(['true']).has(true)` false，`Set([true]).has(true)` true）；不在则 UNKNOWN；在则再 `Map.get` / `obj[operand]`。`knownKeys` 为 `null`/`undefined` 不过滤。`knownKeys` truthy 但无 `.has` → TypeError T3（§1.5.1）。
+- **`collectFactorKeys` / `validateCondition` 的字符串化**与查找不同：`collect` 用 `String(node.left/right/operand)`（`true`→`"true"`、`5`→`"5"`、`null`→`"null"`、`[]`→`""`、`{}`→`"[object Object]"`、`new Map()`→`"[object Map]"`）；实测 `collectFactorKeys({type:'COMPARISON',operator:'>',left:new Map(),right:new Map()})` → `Set(['[object Map]'])`（左无条件收集，右去重）；`validateCondition` 报错文案用 `+node.<field>` 同款 `String` 拼接（`未知因子: [object Map]`、`[]`→`未知因子: `）。`validate` 的 `.has` 同样用原始值（`Set(['true']).has(true)` false → 报 `未知因子: true`）。
+- 右操作数非字符串在 `extract` 的 `Number(node.right)` 见 §2.1.3/§2.6.2（`right:undefined` → `Number(undefined)=NaN` → null；`right:null`→0；`right:true`→1；`right:[]`→0）。
+
+#### 2.1.5 Object 原型链查表行为（实测，OPEN-7 裁定）
+
+生产因子表是 FA 构造的普通字面量对象，不含原型链键；但手构 AST/外部调用可能用 `toString`/`constructor` 等键。实测（`factorResults = {}` 普通对象）：
+
+| 条件 | 结果 | 原因 |
+|---|---|---|
+| `toString IS NULL` | `false` | `{}.toString` 是函数（非 nullish） |
+| `toString IS NOT NULL` | `true` | 同上 |
+| `toString != 3` | `true` | 函数 `!== 3`（严格不等） |
+| `toString == 'x'` | `false` | 函数不严格等于 `'x'`；`{toString:'x'}` 时为 `true` |
+| `toString > 0` | `false` | 函数关系比较转 NaN；`{toString:5}` → `true` |
+| `constructor == 1` | `false`；`constructor > 0` → `false` | 函数 |
+| `hasOwnProperty > 0` | `false` | 函数 |
+| `valueOf IS NULL` / `__proto__ IS NULL` | `false` / `false` | 原型链属性存在（`__proto__` 是对象） |
+| `toString IS NULL` on `Object.create(null)` | `true` | 无原型链 |
+| `toString IS NULL` / `constructor > 0` on `new Map()` | `true` / `false` | Map 无原型属性（`Map.get` 只查自身条目） |
+
+**Lead 裁定（OPEN-7）**：Rust 使用显式 map 查找，**不复刻 Object 原型链**；`factorResults` 为 Rust `FactorMap`（map）时，未显式插入的键一律等于缺失（`toString`/`constructor`/`valueOf`/`hasOwnProperty`/`__proto__` 不做原型查找）。fixture 中：以 `$jsMap` 形态喂这些键必须与 JS 逐位一致（Map 无原型，可直接要求 Rust 通过）；以普通 Object 形态喂这些键的用例标 `jsOnly: true` 仅作 JS 行为记录，不得要求 Rust 通过；`divergence.json` 记录 `proto-chain-object-js-only`。生产条件不引用这些键，无业务语义。
 
 ### 2.2 二值求值 `_evaluateComparison` / `_evaluateNode` / `evaluate`
 
@@ -358,7 +471,8 @@ switch (node.operator) {
 | 未知运算符 | `default: false`（手构 AST `operator:"~"` 等 → false）。 |
 | 两因子比较 | `a > b` / `g == h` 合法：两端都从因子表/字面量求值；任一端缺失 → false。 |
 | rightString 严格判定 | 仅 `node.rightString === true` 时走字面值；手构 AST `rightString: 1` 不生效（仍按 `node.right` 走 `_getOperandValue` → `parseFloat` 或因子查找）。 |
-| 手构 AST 数值字段 | `node.right: 1`（number）参与 `parseFloat(1)`=1 → 数值；`node.right: true` → `parseFloat(true)`=NaN → 查因子表 key `"true"`（不会变字面 1）。 |
+| 手构 AST 数值字段 | `node.right: 1`（number）参与 `parseFloat(1)`=1 → 数值；`node.right: true` → `parseFloat(true)`=NaN → 查因子表（Object 键 `"true"`；Map 键布尔 `true`，见 §2.1.4；不会变字面 1）；`node.right: null` → `parseFloat(null)=NaN` → 查键 `"null"`（Object）/ `null`（Map）；`node.right: undefined` → 查键 `"undefined"`；`node.right: []` → 查键 `""`（Object）。 |
+| Map 与 Object 查找差异 | 同条件同数据除 `$jsMap` 外：`{type:'COMPARISON',operator:'==',left:'a',right:true}` with `{a:1,true:1}` → true；with `new Map([['a',1],['true',1]])` → false（Map 不找字符串 `"true"`）；with `new Map([['a',1],[true,1]])` → true。 |
 
 `evaluate` 返回的是 `_evaluateNode` 结果：AND/OR 结果恒为 boolean（子节点均为 boolean / default false），所以 `evaluate` 返回 `true`/`false`。
 
@@ -424,11 +538,12 @@ switch (node.type) {
   3. 若 `ast && typeof ast === 'object'`：在 `this._triCompiled`（WeakMap，键=AST 对象身份）取编译闭包；无则 `_compileTriNode(ast)` 并写入。
   4. 执行闭包 `fn(factorResults, knownKeys)` 返回 `true|false|null`。
 - `knownKeys` 语义：
-  - `null`/`undefined`：**不启用已知集过滤** → 所有因子键视为 known（等价于直接求值）。
-  - `Set`（或任何实现 `.has` 的对象）：操作数不在 `knownKeys` 中 → UNKNOWN；即使在 `factorResults` 中存在该键也仍 UNKNOWN（knownKeys 是权威集合）。
+  - `null`/`undefined`：**不启用已知集过滤** → 所有因子键视为 known（等价于直接求值）。`undefined` 与 `null` 同（JS `if (knownKeys && ...)`）。
+  - `Set`（或任何实现 `.has` 方法的对象，如 `Map`——`Map.has` 也可用）：操作数不在 `knownKeys` 中 → UNKNOWN；即使在 `factorResults` 中存在该键也仍 UNKNOWN（knownKeys 是权威集合）。`.has` 用**原始 operand 值**（不做字符串强转，`Set(['true']).has(true)` false、`Set([true]).has(true)` true，见 §2.1.4）。
   - **空 Set 是 truthy**：所有因子操作数都 UNKNOWN；纯数值字面量与 rightString 字面量仍 known。
-  - 数值字面量（`parseFloat` 命中）**绕过 knownKeys**，永远 known。
-  - `knownKeys` 非 null 但无 `.has` 方法（如数组）→ 运行时 TypeError（契约要求 Set|null）。
+  - 数值字面量（`parseFloat` 命中）**绕过 knownKeys**，永远 known（即使 `knownKeys` 是数组也先命中字面量分支，不调用 `.has`）。
+  - `knownKeys` truthy 但无 `.has` 方法（数组、数字、字符串、普通对象）→ 运行时 `TypeError: knownKeys.has is not a function`（§1.5.1 T3）。短路可避免该异常：`evaluateTri('1 == 2 AND a > 1', {}, ['a'])` → `false`（AND 左短路不查 `a`）；`evaluateTri('1 == 1', {}, ['a'])` → `true`（字面量不调 `.has`）。
+  - fixture 编码：`knownKeys` 为 `null` 或缺省 → null；`{"$jsSet":[<jsValue>,...]}` → JS Set（元素按 JS 值保留类型）；其它 JSON 值（`["a"]`、`5`、`"a"`、`{}`）→ 原样 JS 值（用于 TypeError / 无 `.has` 用例）。（§3.2）
 - **`rightString` 字面量永远 known**，不看 knownKeys；数值字面量同理。
 - **`evaluateTri(null, f, k)` / `evaluateTri(undefined, ...)` 返回 `false`**（`_compileTriNode(null)` → `() => false`），不是 UNKNOWN。未知 `node.type` 也返回 `false`（`default: () => false`）。注意这与「键未知」返回 null 不同。
 - **与 `evaluate` 的关系**：当所有被引用因子键都在 `knownKeys`（或 `knownKeys === null`）时，`evaluateTri` 与 `evaluate` 逐位一致（`evaluate` 的 boolean 可直接比较；`evaluateTri` 不会返回 null，除非？——不会：所有键 known → 所有操作数 known → 每个比较/IS NULL 返回 boolean）。单测 `_test_backtest_trigger_factor_subset` A3 / `_test_fa_backtest_speedups` E1 锁定。
@@ -521,8 +636,9 @@ OR:  l = left(f,k); if (l === true) return true;
 
 ### 2.4 `validateCondition(ast, availableFactorIds = new Set())`
 
-- **输入必须是 AST**：函数不解析字符串。传入字符串/数字/任意无 `.type` 值不会报错，直接 `{valid:true, errors:[]}`（见 OPEN-QUESTION-8）。
-- `availableFactorIds` 默认 `new Set()`；**显式传 `null` 不是省略**：遇到 IS 系或非数值比较操作数时调用 `.has` 抛 `TypeError`。
+- **输入必须是 AST**：函数不解析字符串。传入字符串/数字/任意无 `.type` 值不会报错，直接 `{valid:true, errors:[]}`（JS-only 行为，见 OPEN-QUESTION-8 裁定）。
+- `availableFactorIds` 默认 `new Set()`：省略或显式传 `undefined`（JS 默认参数生效）→ `new Set()`；**显式传 `null` 不是省略**：遇到 IS 系或非数值比较操作数时调用 `.has` 抛 `TypeError: Cannot read properties of null (reading 'has')`（§1.5.1 T4）。纯数值比较 `1 == 1` 因 `leftIsNumber`/`rightIsNumber` 为 true 使 `&&` 短路、不调用 `.has`，故 `validateCondition(parseCondition('1 == 1'), null)` 实测返回 `{valid:true, errors:[]}`（fixture 必含）。
+- `availableFactorIds` 为非 Set 且无 `.has`（数组等）→ `TypeError: availableFactorIds.has is not a function`（§1.5.1 T5；`validateCondition(parseCondition('a > 1'), ['a'])` 实测抛出）。`availableFactorIds.has` / `node.operand` 等用**原始值**（`Set(['true']).has(true)` false；`IS_NULL` operand 为非字符串时用 `String(operand)` 拼错误（`未知因子: 5`/`未知因子: `（空数组）/`未知因子: [object Map]`）。
 - 遍历（DFS，左后右，不提前退出；所有 errors 全量收集）：
   - `if (!node) return;`
   - `AND`/`OR`：先 `validateNode(node.left)` 再 `validateNode(node.right)`。
@@ -584,9 +700,11 @@ return out;
 - 右操作数收集条件：`rightString !== true` ∧ `right != null` ∧ `!isNumericLiteral(right)`。因此：
   - 字符串字面量（`'flap'`）不收集；
   - 数值正则命中（`1`、`-0.5`、`1e-3`、`1e+3`、`.5`、`1.`、`+1`）不收集；
-  - `12abc`、`Infinity`、`NaN`、`0x10`、`1_0` 正则不命中 → **会被收集为因子键**（尽管求值侧把 `12abc`/`Infinity` 当字面量）；
+  - `12abc`、`Infinity`、`NaN`、`0x10`、`1_0` 正则不命中 → **会被收集为因子键**（尽管求值侧把 `12abc`/`Infinity` 当字面量）；非 ASCII 数字 `"１２"`/`"١"` 也因 ASCII `\d` 不命中被收集（§2.1.2）；
+  - 数值字面量 AST 手构右值：`'+1'`/`'1e+3'`/`' 1'`/`'1 '`/`'-0'`/`'+0'` 经 `String(v).trim()` 后命中正则 → 不收集；`rightString: true` 一律不收集（即使内容 `'foo'`）；`rightString: 1` 不跳过（`'foo'` 被收集）；右值非字符串 `5`/`true`/`[]`：`5`→`"5"` 命中不收集；`true`→`"true"` 不命中→收集 `"true"`；`[]`→`String([])=""` 空串不命中→收集 `""`（实测 `collectFactorKeys({type:'COMPARISON',operator:'>',left:[],right:[1,2]})` → `Set(['','1,2'])`）；`right: null`/`undefined` 因 `node.right != null` 门不收集（`left` 同）；
   - 右因子名（`g == h` 的 `h`）收集。
-- `IS_NULL`/`IS_NOT_NULL` 的 operand：非 null/undefined 即收集（`String(operand)`，数字 `5` → `"5"`）。
+- `IS_NULL`/`IS_NOT_NULL` 的 operand：非 null/undefined 即收集（`String(operand)`，数字 `5` → `"5"`，`new Map()` → `"[object Map]"`，`[]` → `""`）；operand 缺失/null/undefined 不收集。
+- 手构字段 `null`/`undefined` 不收集（`node.left != null` / `node.right != null`）；`{type:'IS_NULL'}` 缺 operand → 空；`{type:'AND'}` 缺左右 → 空；输入 `{}`/`[]`/`123`/`null` → 空 Set。
 - 手构 AST 缺字段安全：`{type:'COMPARISON', operator:'>', left:'a'}` → `{'a'}`；`{type:'IS_NULL'}` → 空；`{type:'AND'}` → 空。
 - 返回 Set 去重；fixture 建议按排序数组比较（集合语义，顺序非契约）。
 
@@ -628,13 +746,15 @@ static extractBuyRangeFromCondition(condition) {
 | `COMPARISON` | `const num = Number(node.right)`；若 `!Number.isFinite(num)` → null；`left === 'age'`：`<`/`<=` → `{maxAgeMinutes:num}`，`>`/`>=` → `{minAgeMinutes:num}`；`left === 'tokenAgeSec'`：同运算符但值 `num / 60`（JS f64 除法）；其它 left 或运算符（`==`/`=`/`!=`）→ null | `age > 1.2` → `{minAgeMinutes:1.2}`；`age < 3`/`age <= 3` → `{maxAgeMinutes:3}`；`age > -2` → `{minAgeMinutes:-2}`；`tokenAgeSec < 90` → `{maxAgeMinutes:1.5}`；`tokenAgeSec <= 120` → `{maxAgeMinutes:2}`；`tokenAgeSec > 30` → `{minAgeMinutes:0.5}`；`tokenAgeSec < 100` → `{maxAgeMinutes:1.6666666666666667}`；`age > 1e-3` → `{minAgeMinutes:0.001}`；`age < ''` → `{maxAgeMinutes:0}`；`age == 2` → null；`age > abc` → null；`volume < 5` → null |
 | `IS_NULL` / `IS_NOT_NULL` / 未知 type | null | `age IS NOT NULL` → null；`a IS NULL` → null |
 
-数值转换 `Number(node.right)` 与 `parseFloat` 的差异（§2.1.1）在本函数同样生效：
+数值转换 `Number(node.right)` 与 `parseFloat` 的差异（§2.1.1 / §2.1.3）在本函数同样生效：
 
 - `age < '3'`（字符串字面量 AST：`right:'3', rightString:true`）：`Number('3')=3` → `{maxAgeMinutes:3}`（**尽管求值侧 `age < '3'` 恒 false**；实现不做 rightString 判断，见 OPEN-QUESTION-4）。
-- `age < 'abc'` → `Number` NaN → null；`age < ' 3 '` → 3；`age < ''`（字符串输入或 AST）→ `Number('')=0` → `{maxAgeMinutes:0}`。
-- `age < 1e+3`（字符串输入）解析器丢 `+3` 得 AST `right:'1e'` → `Number('1e')=NaN` → null。
-- `age < 1e-3` → AST right `'1e-3'` → Number=0.001 → `{maxAgeMinutes:0.001}`。
+- `age < 'abc'` → `Number` NaN → null；`age < ' 3 '` → 3；`age < ''`（字符串输入或 AST）→ `Number('')=0` → `{maxAgeMinutes:0}`；`tokenAgeSec < '90'` → `{maxAgeMinutes:1.5}`；`age < '-0'` → `{maxAgeMinutes:-0}`（数值等价 0）。
+- `age < 1e+3`（字符串输入）解析器丢 `+3` 得 AST `right:'1e'` → `Number('1e')=NaN` → null；`age < 1e-3` / `1E-3` → 0.001；`age < 1E-3` → `{maxAgeMinutes:0.001}`。
 - 右操作数因子（`age < limit`）→ `Number('limit')` NaN → null。
+- **手构 AST 右值实测（fixture 必含）**：`right: 3`（number）→ `{maxAgeMinutes:3}`；`right: true` → `Number(true)=1` → `{maxAgeMinutes:1}`；`right: null` → `Number(null)=0` → `{maxAgeMinutes:0}`；`right: undefined` → NaN → null；`right: []` → `Number([])=0` → `{maxAgeMinutes:0}`；`right: [5]` → 5；`right: {}` → NaN → null；`right: '3', rightString: 1` → `{maxAgeMinutes:3}`（`rightString` 非 `===true` 也不影响，extract 根本不读 rightString）。
+- **AND/OR 包络实测（fixture 必含）**：`age > 1 OR age < 2` → `{}`；`age > 1 OR volume > 5` → null；`(age > 1 OR age < 2) AND age < 5` → `{maxAgeMinutes:5}`；`(age > 1 OR age < 2) AND volume > 5` → `{}`（l=`{}` truthy；r=null 时 AND 返回 l，即 `{}`）；`volume > 5 AND (age > 1 OR age < 2)` → `{}`；`age < 5 AND (age > 1 OR age < 2)` → `{maxAgeMinutes:5}`；`age > 1 AND (buyVolumeBnb >= 5 OR age < 45)` → `{minAgeMinutes:1}`；`age < 30 AND (buyVolumeBnb >= 5 OR age < 45)` → `{maxAgeMinutes:30}`；`age > 1 AND age < 2 OR age > 5` → `{minAgeMinutes:1}`（OR 包络 `[1,2] ∪ [5,∞)` → 只保留 finite 下界 1）；`age > 1 OR age < 2 AND age < 5` → `{}`（AND 优先）；`tokenAgeSec < 90 AND (holderTrendGrowthRatio >= 55 OR holderTrendGrowthRatio IS NULL)` → `{maxAgeMinutes:1.5}`。
+- **返回类型（Rust 实现规则）**：`Option<AgeRange>`，`AgeRange { min_age_minutes: Option<f64>, max_age_minutes: Option<f64> }`；序列化省略 `None` 键；`{}` = `Some(AgeRange{None,None})`，失败/无约束 = `None`（null）——二者不可混同（OPEN-14）。
 
 #### 2.6.3 FA 消费契约（preFilter 边界安全，供 `richer-fa` 对拍）
 
@@ -767,15 +887,22 @@ return (satisfied / leaves.length) * 100;
 
 建议路径：`rust/fixtures/strategy/conditions/`。
 
-因为标准 JSON 不能表示 `NaN` / `±Infinity` / `-0` / JS `undefined` / `Map` / 错误，定义统一编码（fixture loader 解码；对比器 `scripts/rust-parity/compare.cjs` 只吃标准 JSON）：
+因为标准 JSON 不能表示 `NaN` / `±Infinity` / `-0` / JS `undefined` / `Map` / `Set` / 抛错，定义统一编码协议（**Lead 裁定，冻结为 schemaVersion 1**；fixture loader 按此解码为 JS/Rust 值；对比器 `scripts/rust-parity/compare.cjs` 与 `rust/crates/richer-core/src/compare.rs` 只吃标准 JSON，**不需要扩展数值语义**——这些编码在 fixture 的输入/期望中以普通嵌套对象/字符串出现，输出侧也不出现裸非有限数）：
 
-- 特殊数值对象：`{"$jsNumber":"NaN"}`, `{"$jsNumber":"Infinity"}`, `{"$jsNumber":"-Infinity"}`, `{"$jsNumber":"-0"}`。
-- JS `undefined` 因子值：`{"$jsUndefined":true}`（等价于键缺失，但可用于验证 knownKeys 下的行为）。
-- Map 形态因子表（可选）：`{"$jsMap":[[k, v], ...]}`；数组顺序即插入序（对求值无影响）。
-- 错误期望：`{"throw":{"name":"Error","message":"期望右操作数"}}`；运行期 TypeError 用 `{"throw":{"name":"TypeError","messageContains":"Cannot read properties of null"}}`（TypeError 文本引擎/版本相关，建议只断言“抛错 + 类型”，或 fixture 以 JS 实际运行录制全文并允许文本轻微差异——需 QA 与 Lead 确认；见 OPEN-QUESTION-10）。
-- 缺失字段 ≠ null 的对拍：期望对象用键存在性表达；`extract` 结果中缺省键不得写成 `null`。
+| 编码 | 含义 | 解码规则（JS oracle / Rust harness 各自实现同协议） |
+|---|---|---|
+| `{"$jsNumber":"NaN"}` / `"Infinity"` / `"-Infinity"` / `"-0"` | JS 特殊数值 | 分别解码为 `NaN` / `+Inf` / `-Inf` / `-0.0`；其它字符串值 = schema 错（fail-fast） |
+| `{"$jsUndefined":true}` | JS `undefined` | 解码为 `undefined`（对象属性值位置 = 显式 `undefined` 自有键，不同于缺键；入参位置 = `undefined`） |
+| `{"$jsMap":[[k,v],...]}` | JS `Map` | 按插入序构造 `Map`；`k`/`v` 各自递归按本协议解码（键保留 JS 类型）；对象/数组身份键 JSON 不能表达（需 `$jsRef`，T1 不引入；身份键用例标 `jsOnly`） |
+| `{"$jsSet":[v,...]}` | JS `Set` | 按数组顺序构造 `Set`；元素递归解码；仅用于 `knownKeys`/`availableFactorIds` |
+| `{"$jsThrow":{"name":"Error"\|"TypeError","message":"<exact JS Error.message>"}}` | 期望抛错（输出侧） | JS oracle 捕获异常后产出该对象；Rust 侧把 `Err(e)` 编码为 `{"$jsThrow":{"name":e.name(),"message":e.message()}}`；对比器逐字比较 `name` 与 `message` 字符串 |
 
-统一 case 结构（各文件可裁剪字段）：
+- **Rust 错误 Display/message 契约**：Rust 错误类型的 message 必须与 JS `Error.message` **逐字一致**（含 8 条解析错误、`条件表达式必须是字符串`、`未知因子: <key>`、以及 §1.5.1 的 T1–T7 TypeError 文案）。fixture 里的 `$jsThrow.message` 由 JS oracle 在基线 Node（23.4.0）录制；Rust 构造对应错误时输出同字面串。任何 V8 版本变化须重录并更新 Rust 文案（见 §1.5.1）。
+- **对比语义**：`$jsThrow`/`$jsNumber` 在 `expect` 中是普通 JSON 对象 → `compare.cjs` 按其通用对象比较（键序无关、字符串/布尔逐位、数字容差）；**不需要也不允许**给 compare 增加特殊分支或 NaN 对比规则。输入侧的特殊编码只由 fixture loader 解码为真实 JS/Rust 值，不进入 compare。
+- **非有限输出**：本模块合法输出（AST/布尔/分数/范围/校验）均不含裸 NaN/Infinity（`extract` 用 `Number.isFinite` 过滤，`score` 有限，`evaluate` 布尔）；若将来新增输出含非有限数，统一输出 `{"$jsNumber":...}` 编码，禁止裸 NaN/Infinity（JSON 无法表达）。
+- 缺失字段 ≠ null 的对拍：期望对象用键存在性表达（compare 区分缺失与 null）；`extract` 结果中缺省键不得写成 `null`；`{}` 与 `null` 分别用 `{}` 与 `null`。
+
+统一 case 结构（各文件可裁剪字段；`seed`/`sourceTest` 可选）：
 
 ```json
 {
@@ -786,8 +913,13 @@ return (satisfied / leaves.length) * 100;
   "cases": [
     {
       "id": "CE-PARSE-001",
-      "input": {"condition": "age > 1"},
+      "input": {"condition": "age > 1", "conditionKind": "string"},
       "expect": {"ast": {"type": "COMPARISON", "operator": ">", "left": "age", "right": "1"}}
+    },
+    {
+      "id": "CE-PERR-001",
+      "input": {"condition": "a ==", "conditionKind": "string"},
+      "expect": {"$jsThrow": {"name": "Error", "message": "期望右操作数"}}
     },
     {
       "id": "CE-EVAL-001",
@@ -799,51 +931,98 @@ return (satisfied / leaves.length) * 100;
       "expect": {"value": false}
     },
     {
+      "id": "CE-EVAL-002",
+      "input": {
+        "condition": "a > 1",
+        "conditionKind": "string",
+        "factors": {"a": {"$jsNumber": "NaN"}}
+      },
+      "expect": {"value": false}
+    },
+    {
       "id": "CE-TRI-001",
       "input": {
         "condition": "missing > 1 AND a < 0",
-        "conditionAst": null,
+        "conditionKind": "string",
         "factors": {"a": 1},
-        "knownKeys": ["a"]
+        "knownKeys": {"$jsSet": ["a"]}
       },
       "expect": {"tri": false}
     },
     {
+      "id": "CE-TRI-002",
+      "input": {
+        "condition": "a > 1",
+        "conditionKind": "string",
+        "factors": {"a": 2},
+        "knownKeys": ["a"]
+      },
+      "jsOnly": true,
+      "expect": {"$jsThrow": {"name": "TypeError", "message": "knownKeys.has is not a function"}}
+    },
+    {
       "id": "CE-VALIDATE-001",
-      "input": {"condition": "a == 1 AND b != c", "availableFactorIds": ["a", "b"]},
+      "input": {"condition": "a == 1 AND b != c", "conditionKind": "string", "availableFactorIds": {"$jsSet": ["a", "b"]}},
       "expect": {"valid": false, "errors": ["未知因子: c"]}
     },
     {
+      "id": "CE-VALIDATE-002",
+      "input": {"condition": "a > 1", "conditionKind": "string", "availableFactorIds": null},
+      "expect": {"$jsThrow": {"name": "TypeError", "message": "Cannot read properties of null (reading 'has')"}}
+    },
+    {
       "id": "CE-COLLECT-001",
-      "input": {"condition": "a >= 1 AND (b IS NULL OR c != 'flap') AND d == 2"},
+      "input": {"condition": "a >= 1 AND (b IS NULL OR c != 'flap') AND d == 2", "conditionKind": "string"},
       "expect": {"keys": ["a", "b", "c", "d"]}
     },
     {
       "id": "CE-EXTRACT-001",
-      "input": {"condition": "tokenAgeSec < 90 OR age < 5"},
+      "input": {"condition": "tokenAgeSec < 90 OR age < 5", "conditionKind": "string"},
       "expect": {"range": {"maxAgeMinutes": 5}}
     },
     {
       "id": "CE-SCORE-001",
-      "input": {"condition": "a IS NULL AND b > 1", "factors": {"a": 1, "b": 2}},
+      "input": {"condition": "a IS NULL AND b > 1", "conditionKind": "string", "factors": {"a": 1, "b": 2}},
       "expect": {"score": 100}
     }
   ]
 }
 ```
 
-各操作输入形态约定：
-- `condition`：字符串或 `$ast` 对象；`conditionKind:"string"|"ast"` 显式标注（Rust API 两条路径都要覆盖；避免 JS 旧坑 `String(AST)` 类事故复现）。
-- `knownKeys`：`null` 或缺省表示 knownKeys=null；数组表示集合；空数组表示空 Set。
-- 错误 case 支持 `input.expectThrow` 或 `expect.throw`；建议统一 `expect: {"throw": {"message": "..."}}` 并在 `parse-errors.json` 对 8 条消息逐条覆盖。
-- 浮点比较按 README：abs/rel ≤ 1e-9；布尔/字符串/数组顺序/键存在性逐位。
+各操作输入形态约定（schema v1）：
+- `condition` + `conditionKind`：
+  - `"string"`：`condition` 为 JSON 字符串，按 JS 字符串传入（覆盖 `parseCondition`/`evaluate`/`evaluateTri`/`collectFactorKeys`/`extractBuyRangeFromCondition`/`evaluateWithScore`）。
+  - `"ast"`：`condition` 为手构 AST 对象（字段内可嵌 `$jsNumber`/`$jsUndefined`/`$jsMap`/`$jsSet`/数组/对象），以 JS 对象形态传入（不经 `parseCondition`；`evaluateWithScore` 传 `"ast"` 期望抛 `条件表达式必须是字符串`）。
+  - `"raw"`：`condition`（或字段 `value`）为任意解码 JS 值（`""`、`"   "`、`0`、`false`、`null`、`{"$jsUndefined":true}`、`{"$jsNumber":"NaN"}`、`123`、`{}`、`[]`），原样传入（覆盖 parseCondition 非字符串拒绝、evaluate/collect/extract 非字符串输入、字符串未解析的 validate）。缺省 `conditionKind` 时按 `typeof condition === 'string' ? "string" : "ast"` 推断，但显式标注优先。
+- `factors`：缺省 → JS `undefined`；`null` → null；普通 JSON 对象 → JS 普通对象（含原型链；键值为 `$jsUndefined` 时保留自有键且值 `undefined`）；`{"$jsMap":[[k,v],...]}` → JS Map；其它原始值 → 原样。
+- `knownKeys`：缺省或 `null` → JS `null`；`{"$jsSet":[...]}` → JS Set；`{"$jsUndefined":true}` → undefined；其它（`["a"]`、`5`、`"a"`、`{}`）→ 原样 JS 值（TypeError/falsy 测试）。
+- `availableFactorIds`：缺省 → 不传（JS 默认 `new Set()`）；`{"$jsUndefined":true}` → `undefined`（默认参数生效）；`{"$jsSet":[...]}` → Set；`null` → null；其它（数组等）→ 原样（TypeError 测试）。
+- 期望键：`ast` / `value` / `tri` / `valid`+`errors` / `keys`（排序数组，集合语义）/ `range`（键存在性；`{}` 保留）/ `score`（数字，容差 1e-9）/ `$jsThrow`。期望抛错**只允许** `$jsThrow` 形态（不再用 `throw`/`messageContains`）。`jsOnly: true` 标记 Rust 强类型 API 无法表达、仅记录 JS 行为的用例（如 `validateCondition(字符串)`、非 Set `availableFactorIds`、Object 原型链键、Map 身份键）。
+- 浮点比较按 README：abs/rel ≤ 1e-9；布尔/字符串/数组顺序/键存在性逐位；`2/3` 等分数以 `66.66666666666666` 录制并容差比较。
+
+#### 3.2.1 fixture 增补清单（QA 预审要求，研发前录制）
+
+- `parse-ast.json`：P1..P22 + Q-LEX-1..13 + `a > .5`、`a > 1.`、`a > -0.5`、`a > 1e-3`、`a > 1E-3`、`a == ''`、`a == ' x '`、`a == 'x\ny'`、`a == '\\''`（无转义截断）、`a > -1-2`、`1 == 1`、`a.b.c`；非字符串 `raw` 入参 `''`/`'   '`(string)/`0`/`false`/`null`/`undefined`（`$jsUndefined`）/NaN/`123`/`{}`/`[]`/`new String('a > 1')`（对象不可 JSON 表达则录 `jsOnly` 或省略）；缓存语义（Rust 单测：同字符串含前后空白返回同一 `Arc`、`clearCache()` 后重新解析）。
+- `parse-errors.json`：8 条错误各 ≥1 例 + §1.5 错误优先级表 12 行全量 + `a IS NOT`/`a IS`/`a >`/`a`。
+- `eval-comparisons.json` / `eval-logic.json`：§2.2 全部真值表逐行 + `{a: undefined}`（`$jsUndefined`）与缺键对照（Object 与 `$jsMap` 两种形态）；手构 AST `right` 为 number 1、bool true、null、undefined、`[]`；`rightString` 省略/`false`/`0`/`1`/`true`；`operator:"~"`/缺 operator；`left` 为 number 5/bool true/array/object；`operand` 为 5/true；`node` 为 null/undefined/0/''/false/123/`{type:'NOPE'}`/`{type:'AND'}`；短路与异常（`1==2 AND x>1` with null → false；`1==1 AND x>1` with null → `$jsThrow` T1；OR 对称；`IS NULL` with null factors → T1）；Map 路径（`$jsMap`）与 Object 路径对照（含非字符串键 §2.1.4）。
+- `tri-kleene.json`：§2.3 所有示例；`knownKeys` 为 null/缺省/`$jsSet:[]`/部分子集/含未在 factors 的键/含值为 `$jsUndefined` 的键/原始数组（T3）/数字（T3）；`evaluateTri(123,..)`、`{type:'X'}`、`null`、`undefined` AST；`rightString` 常量不被 knownKeys 过滤；`platform > missing` 顺序后果 4 例；`c > 1` `{c:null}` known/unknown 组合；`1==2 AND x>1` null factors 短路；`Set(['true'])` vs `Set([true])` 与手构 operand true。
+- `tri-compiled-parity.json`：复用 `_test_fa_backtest_speedups` E1 的 800 随机帧（种子 5150，6 条件；含 null/undefined/negative/字符串/随机 knownKeys），期望由 JS 录制 `{tri, refTri}` 并断言与 `_evaluateNodeTri` `Object.is` 相同；Rust 双路径一致。
+- `validate.json`：重复未知键（顺序、条数）；未知 operand 的 IS NULL；手构缺 right（`未知因子: undefined`）；operand number 5（`未知因子: 5`）/数组（`未知因子: `）/对象（`未知因子: [object Object]`）/Map（`未知因子: [object Map]`）；`availableFactorIds` null（T4）/数组（T5）/`undefined`（默认 Set）；非 AST 入参（字符串/null/123/{} → `{valid:true}`，`jsOnly`）；`rightString:1` 不跳过 vs `rightString:true` 跳过；`a == '5'`/`a == 'foo bar'`；`1==1` with null（短路线不抛）。
+- `collect-keys.json`：`1 == 1`；`d == 12abc AND e == Infinity`；`a == 0x10`；`a == 1_0`；AST 右 `'+1'`/`'1e+3'`（不收集）与字符串解析 `a == 1e+3`（right `'1e'` → 收集）；`a == .5`/`1.`；左操作数数字；手构 AST 字段 null/undefined/true/5/array/object/Map；`{type:'IS_NULL'}` 缺 operand；`{}`/`[]`/123/null；字符串语法错 `$jsThrow`；`conditionKind:"ast"`；非 ASCII 数字 `"１２"`/`"١"` 被收集；结果按排序数组比较。
+- `extract-range.json`：全部 28 个非空 pointType + 6 个 sellPointType + 62 pack legs + 1 条 premise.confirmCondition + `marketMakerBuyTypeCondition()`/`notMarketMakerBuyTypeCondition()` 的提取期望（由 JS 录制）；手构 AST：`right` number 3 / true / null / undefined / `[]` / `[5]` / `{}`；`rightString:true` 的 `age < '3'`、`age < 'abc'`、`age < ' 3 '`、`age < ''`、`age < '-0'`；`tokenAgeSec < '90'`；`age =`/`==`/`!=`；`age <=`/`>=`；OR/AND 包络（§2.6.2 全部实测例）；`age < 1e+3`→null、`age < 1e-3`→0.001；`true`/NaN/数组/对象/`{}`/123/字符串语法错→null；`{}` vs null vs `{minAgeMinutes:0}` 键存在性逐位断言。
+- `score.json`：§2.7 全部示例 + 多叶 AND/OR 满足率（OR 不短路逐叶计）+ 仅 IS NULL 叶→0 + 叶子异常吞掉 + 非字符串（AST/null/123/{}）→ `$jsThrow` `条件表达式必须是字符串` + `2/3` 精度容差。
+- `real-pointtypes.json` / `real-sellpointtypes.json` / `real-pack-legs.json`：每个条件至少 6 类帧：satisfying、单子句边界翻转（恰线/±ε）、每个引用键 null、缺键、数值子句字符串值（`'7'`）、NaN；期望全部由 JS oracle 录制并写 `baselineCommit`，不得手写。
+- **新增 `real-premise-confirm.json`**：7 类型共用 1 条 confirmCondition 文本（§3.3-4）；含满足/失配/缺键/字符串 `boughtByPointType` 帧。
+- **新增 `market-maker-types.json`**：`marketMakerBuyTypeCondition()`（662 字符）与 `notMarketMakerBuyTypeCondition()`（13 项 `!=`）文本的 parse/collect/extract/evaluate 帧（含全部 13 个做市类型名、null、非做市类型、恰等值）。
+- `real-premise`/`market-maker`/`sellpointtypes` 源文本都**不在** `pointtype-arm-matrix.json` 中（矩阵只存 pointType 的 `id/active/label/condition/policy`）；由 §3.3 的可重跑提取命令从源码取，矩阵需由 `extract-matrix.cjs` 补字段（见 §3.3）。
 
 ### 3.3 必须覆盖的真实条件语料与 inactive 开启清单
 
 对拍语料（每个条件至少：`parse` AST + `validateCondition`(490 键) + `collectFactorKeys`(排序数组) + `extractBuyRangeFromCondition`(含缺键 vs null) + `evaluate`/`evaluateTri` 正/负/边界因子帧）：
 
-1. **全部 29 个 pointType condition**（`pointtype-arm-matrix.json` → `pointTypes[].condition`；`normal.condition=null` 跳过；11 active + **18 inactive 全部包含**）：
+1. **全部 29 个 pointType**（`pointtype-arm-matrix.json` → `pointTypes[]`；`normal.condition=null` 跳过 → **28 条非空 condition 字符串**；11 active + **18 inactive 全部包含**）：
    - inactive 清单（18）：`downtrend_recovery_reentry`、`stall_recovery_reentry`、`famous_holder_cold_pit`、`strongbacker_solo_dance`、`suspected_weak_zhuang`、`smart_money_trend_climb`、`steady_trend_climb`、`market_maker_low_pit`、`mm_early_organic_absorption`、`mm_early_sellpoint_block`、`mm_early_sellpoint_famous`、`mm_early_sellpoint_peakcap`、`mm_early_sellpoint_effective_buy`、`mm_early_absorption_rebound`、`late_pit_shakeout_reclaim`、`unfired_low_activity`、`high_hold_retail`、`early_sell_absorption_rebound`。
+   - 带 `premise` 的类型（7，见第 4 条）：`mm_early_confirm`、`mm_early_sellpoint`（active），`mm_early_sellpoint_block`、`mm_early_sellpoint_famous`、`mm_early_sellpoint_peakcap`、`mm_early_sellpoint_effective_buy`、`mm_early_absorption_rebound`（inactive）。
    - **临时开启对拍方式**（不得改注册表默认值）：Rust 侧只用条件字符串，不读 `active`；`richer-analysis` 的 `classifyPointType` / `effectivePointTypeActive` 对拍时传 `effectivePointTypeActive({ [id]: true })`。若走引擎/实验，则实验配置临时 `--point-types` 激活（仅测试配置，不提交）。对应 JS 单测已逐类型做的模式见 `test/_test_*`（例如 `_test_high_hold_rise_leg_condition.cjs`、`_test_mm_breakdown_low_point.cjs` 等）。
    - inactive 类型对语法覆盖价值：`downtrend_recovery_reentry`/`stall_recovery_reentry`（长字符串 OR 链 + IS NULL + 括号）；`suspected_weak_zhuang`/`smart_money_trend_climb`/`steady_trend_climb`（负阈值 + IS NULL OR + 嵌套括号）；`unfired_low_activity`/`high_hold_retail`/`market_maker_low_pit`（`IS NULL` 嵌套 OR 豁免臂）；`late_pit_shakeout_reclaim`（双侧 age）；`mm_early_sellpoint_*` 等（负阈值 AND）。
    - 提取区间实测（可作 fixture 期望，全部为 null 或单/双边；基线 PT333 形状）：
@@ -864,23 +1043,51 @@ return (satisfied / leaves.length) * 100;
 
 3. **策略包腿条件（`scripts/deploy-trading-strategy.cjs` → `PACK_DEFINITION`，基线 v185：buyLegs 22 + sellLegs 40 = 62 条）**：全部纳入 `real-pack-legs.json`；已实测 62 条全部 parse 成功、对 490 键 validate 全 valid、collect/extract 可计算。覆盖：`IS NULL` 15 条、单引号字符串 12 条（全为 `==`/`!=`，无字符串关系比较）、负阈值 22 条、括号 20、OR 20；无科学计数法/无点号标识符/无 `NOT`。提取范围（buy legs 22 条实测）：P20 `{minAgeMinutes:0.05}`、P21 `{minAgeMinutes:0.05}`、P22 `{minAgeMinutes:0.25}`、P23 `{minAgeMinutes:0.25}`、P24 `{minAgeMinutes:0.05}`、P25 `{minAgeMinutes:0.05}`、P26 `{minAgeMinutes:0.05}`、P27 `{minAgeMinutes:3}`、P28 `{minAgeMinutes:0.06666666666666667}`、P29 `{minAgeMinutes:0.06666666666666667}`、P30 `{minAgeMinutes:0.75,maxAgeMinutes:20}`、P31 `{minAgeMinutes:2,maxAgeMinutes:7.5}`、P32 `{minAgeMinutes:1.5,maxAgeMinutes:7}`、P33 `{minAgeMinutes:0.75,maxAgeMinutes:20}`、P34 `{minAgeMinutes:0.75,maxAgeMinutes:20}`、P35–P40 各 `{minAgeMinutes:0.06666666666666667}`、P41 `{minAgeMinutes:0.05}`；sell 腿 40 条中仅 `highProfitNoBackingExit` 提取到 `{minAgeMinutes:0.5}`，其余 39 条 null。若主包版本演进，fixture 必须按 baseline commit 重新录制并在 spec/台账登记指向新基线的更新，不得以旧期望硬编码。
 
-4. **其它真实条件字符串来源**：
-   - `market-maker-types.js` 的 `marketMakerBuyTypeCondition()` 生成的字符串（被 pointType 与 sellPointType 模板引用）。
-   - `StrategyLibraryService.validateLegs` 的 8 类条件字段（`condition`、`narrativeCallCondition`、`narrativePrefetchCondition`、`narrativeTriggerCondition`、`cheatCheckCondition`、`preBuyCheckCondition`、`repeatBuyCheckCondition`、`gmgnCheckCondition`）对应键集校验（主 `condition` 用 FA 490 键；preBuy 用 `PreBuyCheckService.getConditionFactorKeys()`；gmgn 用 `GmgnRiskCheckService.getConditionFactorKeys()`）。本模块只需保证同一 AST 校验行为；键集由各 crate 提供。
-   - 单测中出现的所有条件字符串（尤其是 `_test_prebuy_known_factor_short_circuit` 的 `COND_REAL` / `COND_PF`、`_test_token_age_sec`、`_test_launch_bundle_factors` Q/R/U/Y/Z、`_test_epi_absorption_*` 等）可直接收进 `edge-string-conditions.json`。
+4. **`premise.confirmCondition`（7 个类型，去重 1 条文本）**：`point-type-router.js` 中 `MM_EARLY_CONFIRM_CONDITION`（290 字符）被 7 个类型的 `premise.confirmCondition` 引用：`mm_early_sellpoint_block`、`mm_early_sellpoint_famous`、`mm_early_sellpoint_peakcap`、`mm_early_sellpoint_effective_buy`、`mm_early_absorption_rebound`、`mm_early_sellpoint`、`mm_early_confirm`；同时经 `assertPointTypesValid` 启动防线调用 `parseCondition` + `validateCondition`（`point-type-router.js` L1580-1584）并由 `entry-premise` 消费。完整文本（需进 `real-premise-confirm.json`）：
+   ```
+   tokenAgeSec >= 3 AND actTotalBnb >= 2.1 AND tradesPerSecSinceLaunch >= 1.3 AND blockGapLe1Pct16 >= 75 AND bundle2WalletBnbSharePct >= 60 AND firstBlockBuySupplyPct < 25 AND launchBundleClusterSharePct <= 40 AND currentVsLaunchPct >= 75 AND currentVsLaunchPct <= 300 AND tradedBlkCount <= 70
+   ```
+   实测：对 490 键 `validateCondition` 全 valid；`extractBuyRangeFromCondition` = `{minAgeMinutes:0.05}`。**`pointtype-arm-matrix.json` 暂未含 `premise`**（`pointTypes[]` 仅 `id/active/label/condition/policy`）——须二选一：扩展 `scripts/rust-parity/extract-matrix.cjs` 把 `premise.confirmCondition`（及第 5 条 `sellPointTypes[].condition`、`marketMaker`）写入矩阵后重生成；或在 fixture 生成器中直接从源码 require 取（二者必行其一；本 spec 已列出 7 类型与全文作为当前真相）。
 
-5. **gate arm 表达式边界说明**：`pointtype-arm-matrix.json.gateArms.codes` 119 个门臂代码（如 `epr_abs_fall_stale`、`high_hold_ma60_deep_fall`、`quiet_hold_post_bigbuy_churn_high` 等）是 `factor-pre-buy-check.js` / `factor-responders.js` 内的 JS 判定函数，不是 ConditionEvaluator 可解析的表达式字符串（`factor-pre-buy-check.js` 未 require ConditionEvaluator）。因此本模块交付不包含臂谓词语义；QA 的任务卡验收应在 `richer-analysis` spec 中逐臂对拍。ConditionEvaluator 侧只保证 pointType/sellPointType/pack/附属条件字符串 100% 覆盖。若 Lead 另有“把 arm 表达式文本化”的定义，请升级 OPEN-QUESTION-15。
+5. **`market-maker-types.js` 条件生成器（两个都要）**：
+   - `marketMakerBuyTypeCondition()`（662 字符，生成 `boughtByPointType == '<MM类型>' OR ...` 的 13 类型 OR 链；被 pointType/sellPointType 模板与 P22/P23 回补腿引用）→ 进 `market-maker-types.json`，`extract` = null，validate 490 键全 valid。
+   - `notMarketMakerBuyTypeCondition()`（实测 13 项 `boughtByPointType != '<MM类型>' AND ...` 链；同样被回补腿引用）→ 同文件，`extract` = null，validate 490 键全 valid。
+   - 13 个做市类型名以 `MARKET_MAKER_BUY_TYPES` 为真源（当前：`market_maker_rhythm_pit`、`mm_early_organic_momentum`、`high_momentum_cool_turnover`、`market_maker_regular_pit`、`mm_early_confirm`、`mm_early_sellpoint_block`、`market_maker_late_pit`、`mm_early_sellpoint_famous`、`mm_early_sellpoint_peakcap`、`mm_early_sellpoint_effective_buy`、`mm_early_absorption_rebound`、`mm_early_sellpoint`、`mm_early_organic_absorption`）。
+
+6. **可重跑提取命令 / 脚本建议**（不依赖矩阵，直接 `require()` 源码；fixture 录制器建议落为 `scripts/rust-parity/extract-condition-corpus.cjs`）：
+   ```bash
+   node -e "
+   const R = require('./src/market-analysis/point-type-router.js');
+   const S = require('./src/market-analysis/sell-point-type-router.js');
+   const M = require('./src/market-analysis/market-maker-types.js');
+   const out = {
+     pointTypes: R.POINT_TYPES.map(t => ({ id: t.id, active: !!t.active, condition: typeof t.condition === 'string' ? t.condition : null,
+       confirmCondition: t.premise && t.premise.confirmCondition || null })),
+     sellPointTypes: S.SELL_POINT_TYPES.map(t => ({ id: t.id, active: !!t.active, condition: (t.condition && t.condition()) || null })),
+     premiseConfirmDistinct: [...new Set(R.POINT_TYPES.filter(t => t.premise && t.premise.confirmCondition).map(t => t.premise.confirmCondition))],
+     marketMaker: { types: M.MARKET_MAKER_BUY_TYPES, buyCondition: M.marketMakerBuyTypeCondition(), notBuyCondition: M.notMarketMakerBuyTypeCondition() },
+   };
+   console.log(JSON.stringify(out));
+   " > /tmp/condition-corpus.json
+   ```
+   实测输出核对：pointTypes 29（28 条非空 condition；7 条带 confirmCondition；去重 1 条）；sellPointTypes 7（6 条非空 condition，`normal` null）；marketMaker types 13。
+
+7. **其它真实条件字符串来源**：
+   - `StrategyLibraryService.validateLegs` 的 8 类条件字段（`condition`、`narrativeCallCondition`、`narrativePrefetchCondition`、`narrativeTriggerCondition`、`cheatCheckCondition`、`preBuyCheckCondition`、`repeatBuyCheckCondition`、`gmgnCheckCondition`）对应键集校验（主 `condition` 用 FA 490 键；preBuy 用 `PreBuyCheckService.getConditionFactorKeys()`；gmgn 用 `GmgnRiskCheckService.getConditionFactorKeys()`）。本模块只需保证同一 AST 校验行为；键集由各 crate 提供。
+   - 单测中出现的所有条件字符串（尤其是 `_test_prebuy_known_factor_short_circuit` 的 `COND_REAL` / `COND_PF`、`_test_token_age_sec`、`_test_launch_bundle_factors` Q/R/U/Y/Z、`_test_epr_absorption*` 等）可直接收进 `edge-string-conditions.json`。
+
+8. **gate arm 边界（Lead 裁定，OPEN-15 已决）**：`pointtype-arm-matrix.json.gateArms.codes` 的 **119 个门臂代码**是 `src/market-analysis/factor-pre-buy-check.js`（及 responders）内的**代码谓词函数**，不是 ConditionEvaluator 可解析的表达式字符串（实测 `factor-pre-buy-check.js` 不 require ConditionEvaluator）。**因此不纳入 T1 fixture**，归 `richer-analysis`（M3）的责任范围，M3 spec/fixture 必须逐臂 100% 覆盖；`policyMissingFromGateArms` 8 个名字（`act_low`、`arb_bot_holdings`、`fam_holding_dumping`、`fam_holding_thin`、`gap_split_shape`、`oversell_residual`、`split_buy_mid`、`wash_wallet_cluster`）在 M3 台账登记归属。**T1 fixture 的验收范围 = 全部 pointType（28 条 condition + 7 条 premise.confirmCondition）+ 7 sellPointType（6 条 condition）+ 62 pack 腿 condition + marketMaker buy/notBuy + 附属条件字符串 + 随机合法/非法表达式 fuzz**；不含 gate arm 谓词。
 
 ### 3.4 差分 fuzz 要求（`scripts/rust-parity/fuzz.cjs` 接入）
 
 - 至少 **10,000 例**随机表达式；生成器须覆盖：
-  1. 合法表达式：随机原子（比较/IS NULL/IS NOT NULL）、随机括号、AND/OR 大小写混写、左结合长链、负/小数/指数（含 `1e-3`、`1e+3` 截断）、字符串字面量（含空串、含空格、未转义引号内容）、因子名（含点号、下划线、数字开头、`12abc`、`Infinity` 等歧义 token）、右操作数因子、`=`别名。
+  1. 合法表达式：随机原子（比较/IS NULL/IS NOT NULL）、随机括号、AND/OR 大小写混写、左结合长链、负/小数/指数（含 `1e-3`、`1e+3` 截断、`1e+`/`1e-`、`1.`、`.5`）、字符串字面量（含空串、含空格、未转义引号内容）、因子名（含点号、下划线、数字开头、`12abc`、`Infinity`、`0x10`、`1_0`、非 ASCII 数字等歧义 token）、右操作数因子、`=` 别名。
   2. 非法表达式：缺操作数/运算符/右操作数/引号/括号、尾部垃圾、词边界粘连、`!`/`++`/双引号/`===`/`!==` 等。
-  3. 语义差分：对每个可解析表达式，随机抽取 0..8 个因子键（从 490 键 + 合成键中选），值域覆盖 `null`、`undefined`/缺失、`NaN`、`±Infinity`、`-0`、`0`、`1`、`-1`、小数、大数、布尔 `true/false`、字符串（`'flap'`、`'fourmeme'`、`'7'`、`''`、`'abc'`、pointType 名）；随机 `knownKeys` ∈ {null, 空集, 随机子集}。
-  4. 每例比对：`parseCondition`（AST 或错误消息）、`validateCondition`、`collectFactorKeys`、`extractBuyRangeFromCondition`、`evaluate`、`evaluateTri`（`true/false/null`）、以及 `evaluateWithScore`（仅合法字符串）。遇 `null` factorResults 的 TypeError 用例单列（期望错误类型一致，不依赖错误文本）。
-- 生成器必须可复现（固定 seed，记录在 fixture metadata）；fuzz 失败样例自动落 `rust/fixtures/strategy/conditions/fuzz-regressions.json`。
-- 嵌套深度上限（建议 16~32），避免 JS 递归栈溢出造成非语义差异（见 OPEN-QUESTION-11）。
-- 对拍比较按 README：布尔/字符串/数组/structure 逐位，浮点 abs/rel ≤1e-9；`extract` 对象键存在性逐位（`{}` vs `null` 区分；`{minAgeMinutes:0}` vs `{}` 区分）。
+  3. 语义差分：对每个可解析表达式，随机抽取 0..8 个因子键（从 490 键 + 合成键中选），值域覆盖 `null`、`undefined`/缺失、`NaN`、`±Infinity`、`-0`、`0`、`1`、`-1`、小数、大数、布尔 `true/false`、字符串（`'flap'`、`'fourmeme'`、`'7'`、`''`、`'abc'`、pointType 名）；随机 `knownKeys` ∈ {null, 空集 `$jsSet:[]`, 随机子集}`。
+  4. 每例比对：`parseCondition`（AST 或 `$jsThrow`）、`validateCondition`、`collectFactorKeys`、`extractBuyRangeFromCondition`、`evaluate`、`evaluateTri`（`true/false/null`）、以及 `evaluateWithScore`（仅合法字符串）；**另加 `evaluateTri` 与 `_evaluateNodeTri` 的随机递归对拍维度**（每帧双算断言 `Object.is`）。遇 `null` factorResults 的 TypeError 用例单列，期望同样用 `$jsThrow` 编码（Rust 必须逐字一致，见 §1.5.1）。
+- 生成器必须可复现（固定 seed，写进 fixture metadata）；fuzz 失败样例自动落 `rust/fixtures/strategy/conditions/fuzz-regressions.json`（含 seed/case/最小反例）。`scripts/rust-parity/fuzz.cjs` 目前仍是 M0 占位（`NOT_READY M0`，exit 2），须先实现 JS oracle 驱动 + Rust 回放器。
+- **深度与长度上限（OPEN-11 裁定）**：生成器限制嵌套深度 ≤ 16~32、平铺 AND/OR 链项数 ≤ 64、总节点数 ≤ 256，避免 JS 递归栈溢出产生 RangeError 非语义差异；Rust 实现侧不加静默深度上限（求值/校验/收集用显式栈迭代实现，不因深链栈溢出；若设安全上限须 ≥1024 嵌套 / ≥100k 链且仅作为防 abort 护栏并登记 divergence，不得静默拒绝合法条件）。
+- 对拍比较按 README 与 §3.2：布尔/字符串/数组顺序/结构逐位，浮点 abs/rel ≤1e-9；`extract` 对象键存在性逐位（`{}` vs `null` 区分；`{minAgeMinutes:0}` vs `{}` 区分）；特殊值/错误编码按 §3.2（`$jsNumber`/`$jsUndefined`/`$jsMap`/`$jsSet`/`$jsThrow`）。
 
 ### 3.5 建议 Rust 单测名与 fixture id 映射
 
@@ -898,6 +1105,8 @@ return (satisfied / leaves.length) * 100;
 | `score.json` | `condition_evaluate_with_score` | `CE-SCR-*` |
 | `real-pointtypes.json` | `condition_matrix_pointtypes_all_including_inactive` | `CE-PT-*` |
 | `real-sellpointtypes.json` | `condition_matrix_sellpointtypes` | `CE-SPT-*` |
+| `real-premise-confirm.json` | `condition_premise_confirm_condition_text_and_eval` | `CE-PREM-*` |
+| `market-maker-types.json` | `condition_market_maker_buy_type_conditions` | `CE-MMT-*` |
 | `real-pack-legs.json` | `condition_pack_legs_baseline_v185` | `CE-LEG-*` |
 | `fuzz-regressions.json` / fuzz run | `condition_fuzz_differential_10k`（parity 工具/集成） | `CE-FUZZ-*` |
 
@@ -909,13 +1118,13 @@ return (satisfied / leaves.length) * 100;
 
 | 位置 | 输入形态 | 错误处理 / 语义 |
 |---|---|---|
-| `constructor` (325) | 新建 `ConditionEvaluator` 实例（带 `_cache`/`_triCompiled`） | 单引擎实例共享缓存 |
-| `loadStrategies` (388) | `this._evaluator.parseCondition(config.condition)` → **存 AST 到 `strategy.condition`** | 解析错 throw（原样向上）；`conditionText: config.condition` 原文另存（T183a：`factor-sell-filter` 签名匹配需字符串） |
-| `loadStrategies` (391-396) | `validateCondition(condition, availableFactorIds)`；`availableFactorIds` 由调用方 `getAvailableFactorIds()`（FA 490 键）传入 | 无效 → throw `策略[${id}] condition 引用未知因子: ${errors.join(', ')}——因子名写错会让子句静默失效（比较恒 false / IS NULL 恒 true），拒绝启动` |
-| `loadStrategies` 附属字段 (404-471) | `preBuyCheckCondition`/`repeatBuyCheckCondition` → preBuy 键集；`narrativeCallCondition`/`narrativePrefetchCondition`/`narrativeTriggerCondition`/`cheatCheckCondition` → FA 键集；`gmgnCheckCondition` → gmgn 键集；`signalGate.recheckCondition` → FA 键集 | 逐字段 parse+validate，无效 throw（文案含字段名与 `引用未知因子`）；空串跳过。**这些字段在 strategy 对象里保存为原始字符串**（非 AST） |
-| `evaluate(factors, token, ts, tokenData, actionFilter, opts)` (679) | `strategy.condition`（AST）→ `this._evaluator.evaluate(strategy.condition, factorResults)` | 逐条 eligible 策略评估；**不 try/catch**。`_isStrategyEligible`（动作过滤 / excludeStrategyIds / enabled / buyPhase first·repeat / maxExecutions / cooldownSec 虚拟时钟 timestamp）与 `mayTrigger` 共用；命中按 `priority` 取第一个 |
-| `mayTrigger(factors, token, ts, tokenData, actionFilter, opts, knownKeys)` (752) | `evaluateTri(strategy.condition, factors, knownKeys)` | 任一 eligible 策略 `!== false` → true；全部确定 false → false；**评估异常 catch → true（安全侧，可能触发）**；过滤语义与 `evaluate` 共用 `_isStrategyEligible` |
-| `evaluateCondition(condition, factors)` (778) | 任意条件**字符串**（如 narrativeCallCondition、recheckCondition 等）→ `!!evaluate(condition, factors)` | try/catch **fail-closed**：异常/语法错 `console.warn` 并返回 `false` |
+| `constructor` (`StrategyEngine.js` L323) | 新建 `ConditionEvaluator` 实例（带 `_cache`/`_triCompiled`） | 单引擎实例共享缓存 |
+| `loadStrategies` (`StrategyEngine.js` L345-471；parseCondition L389 附近) | `this._evaluator.parseCondition(config.condition)` → **存 AST 到 `strategy.condition`** | 解析错 throw（原样向上）；`conditionText: config.condition` 原文另存（T183a：`factor-sell-filter` 签名匹配需字符串） |
+| `loadStrategies` (`StrategyEngine.js` L345-471) | `validateCondition(condition, availableFactorIds)`；`availableFactorIds` 由调用方 `getAvailableFactorIds()`（FA 490 键）传入 | 无效 → throw `策略[${id}] condition 引用未知因子: ${errors.join(', ')}——因子名写错会让子句静默失效（比较恒 false / IS NULL 恒 true），拒绝启动` |
+| `loadStrategies` 附属字段 (`StrategyEngine.js` L404-471) | `preBuyCheckCondition`/`repeatBuyCheckCondition` → preBuy 键集；`narrativeCallCondition`/`narrativePrefetchCondition`/`narrativeTriggerCondition`/`cheatCheckCondition` → FA 键集；`gmgnCheckCondition` → gmgn 键集；`signalGate.recheckCondition` → FA 键集 | 逐字段 parse+validate，无效 throw（文案含字段名与 `引用未知因子`）；空串跳过。**这些字段在 strategy 对象里保存为原始字符串**（非 AST） |
+| `evaluate(factors, token, ts, tokenData, actionFilter, opts)` (`StrategyEngine.js` L679-751) | `strategy.condition`（AST）→ `this._evaluator.evaluate(strategy.condition, factorResults)` | 逐条 eligible 策略评估；**不 try/catch**。`_isStrategyEligible`（动作过滤 / excludeStrategyIds / enabled / buyPhase first·repeat / maxExecutions / cooldownSec 虚拟时钟 timestamp）与 `mayTrigger` 共用；命中按 `priority` 取第一个 |
+| `mayTrigger(factors, token, ts, tokenData, actionFilter, opts, knownKeys)` (`StrategyEngine.js` L752-777) | `evaluateTri(strategy.condition, factors, knownKeys)` | 任一 eligible 策略 `!== false` → true；全部确定 false → false；**评估异常 catch → true（安全侧，可能触发）**；过滤语义与 `evaluate` 共用 `_isStrategyEligible` |
+| `evaluateCondition(condition, factors)` (`StrategyEngine.js` L778-790) | 任意条件**字符串**（如 narrativeCallCondition、recheckCondition 等）→ `!!evaluate(condition, factors)` | try/catch **fail-closed**：异常/语法错 `console.warn` 并返回 `false` |
 
 **AST 缓存的坑（必修契约）**：
 - `loadStrategies` 存的是 **AST 对象**，不是字符串。历史上 `BacktestEngine` preFilter 注入点曾写 `String(s.condition)`，把 AST 变成 `"[object Object]"` → 解析失败 → 提取恒 null（e50 `3fcea181` 事故，所有 preFilter 失效）。**Rust API 必须显式区分字符串 vs 已解析 AST，两个入口都支持**（例如 `ConditionInput::Raw(&str)` / `ConditionInput::Ast(&Ast)`，禁止任何隐式 `to_string()` 转换 AST）。
@@ -959,38 +1168,35 @@ return (satisfied / leaves.length) * 100;
 
 ---
 
-## 5. OPEN-QUESTIONS（不自行改语义，交 Lead / 用户裁定）
+## 5. Lead 裁定（16 条 OPEN-QUESTION 全部已决，不再留悬空）
 
-> 迁移默认立场：**先逐位复刻 JS 行为**（含下列遗留），任何收紧/修正必须由用户裁定并作为「JS→Rust 行为变更」登记 `divergence.json` 与台账，不得在 Rust 实现里静默“优化”。
+> 总原则（Lead 2026-12-24 裁定）：**默认严格逐位复刻 JS 行为、不修任何遗留**；任何收紧/修正必须由用户另行裁定并作为「JS→Rust 行为变更」登记 `divergence.json` 与台账，不得在 Rust 实现里静默“优化”。
 
-1. **OPEN-QUESTION-1（EOF 不检查）**：解析器接受尾部垃圾（`a > 1 garbage`、`a > 1)`、`(a > 1) junk`），且不会因此被 `validateCondition` 拦下（若引用键都存在则启动校验通过）。这是历史遗留还是有意宽松？迁移建议：保持忽略尾部以逐位对拍；若用户希望收紧需同时改 JS 并增加回归用例。
-2. **OPEN-QUESTION-2（关键字无词边界）**：`ORb`/`ANDb` 被当作 `OR`/`AND` + 标识符；`ISNULL`/`IS NOTNULL` 被接受；`ISNOT NULL` 报 `IS 后期望 NULL`；`AND/OR/IS/NULL` 大小写不敏感。保持原样。
-3. **OPEN-QUESTION-3（三套数值判定不一致）**：
-   - `parseFloat`（evaluate / tri / validate / compile）“宽松前缀”：`'12abc'`→12、`'1e'`→1、`'Infinity'`→Infinity、`'0x10'`→0、`'1_0'`→1。
-   - `collectFactorKeys` 正则：`'12abc'`/`'Infinity'`/`'0x10'`/`'1_0'` 不视为数值 → 被收集为因子键；`'1e+3'` 视为数值（但解析器实际产出 `'1e'`）。
-   - `extractBuyRange` `Number()`：`'0x10'`→16、`''`/`'  '`→0、`'12abc'`→NaN、`'1e+3'`→1000（但解析器产出 `'1e'`→NaN）。
-   - 后果：同一条件在 evaluate 与 collectFactorKeys 的「因子键集合」可能包含字面量 token（如 `12abc`、`Infinity`）；`validateCondition` 也把它们当数值放过；`collectFactorKeys('1 == 1')` 收集左 `"1"`。迁移建议：Rust 分别实现 `js_parse_float` / `is_numeric_literal_regex` / `js_number_parse` 三个 helper，**不得合并**；保留这些反例 fixture。是否清理为单一严格数字文法由用户裁定（会同时影响 `BacktestEngine._buyTriggerKeys` 子集构建与 FA 触发键收集，风险高）。
-4. **OPEN-QUESTION-4（extract 对字符串字面量右值不检查 rightString）**：`age < '3'` 求值恒 false（字符串非等值），但 `extractBuyRangeFromCondition` 产出 `{maxAgeMinutes:3}`（`Number('3')`）。当前生产条件无此形状（打包条件中字符串字面量只与 `==`/`!=` 用于 `boughtByPointType`/`platform`，无 age 字符串字面量），但 hand-crafted/未来条件可能出现「preFilter 放行区间宽于求值恒假」——方向是安全（不会漏买，仅少过滤）。是否在 extract 中补 `node.rightString !== true` 由用户裁定；迁移默认保持 JS 现状并锁 fixture。
-5. **OPEN-QUESTION-5（严格相等与布尔因子的语义）**：`==`/`=`/`!=` 为严格 `===`/`!==`：`false == 0` 为 false（单测 `_test_sellpoint_cur_block_factors` 已锁）、`'0' == 0` false。因子表存在布尔值时仅关系运算隐式转数值（`true > 0` true），相等不转。Rust `FactorValue` 必须支持 Bool 以逐位复刻，勿把 bool 归并成 0/1。
-6. **OPEN-QUESTION-6（NaN 语义）**：`NaN` 与任何值关系比较 false、`==` false、**`!=` true**、`IS NULL` false、`IS NOT NULL` true。测试已锁 `NaN >= 7` 等 false，但未显式锁 `NaN != x`；迁移需保留 JS 语义并加 fixture；若业务认为 `NaN != x` 应为 false 属于语义变更，需用户裁定（不建议在迁移中改）。
-7. **OPEN-QUESTION-7（因子表 Object 原型链污染）**：JS `factorResults[operand]` 会读到 `Object.prototype` 属性（如 operand 为 `constructor`/`toString` 时返回函数，参与比较/IS NULL 行为异常）；`factorResults` 为 `null`/`undefined` 时抛 TypeError。生产因子表是 FA 字面量对象，不含这些键；Rust 使用显式 map，不会复制原型链。迁移建议：不支持原型链查表（fixture 不纳入这些键；如果要求 100% JS 行为可加入特殊规则，但无业务意义）。另：`Map` 与 Object 查表在缺失键上都返回 undefined，语义一致；Rust 统一 `FactorMap`。
-8. **OPEN-QUESTION-8（validateCondition 不解析字符串/任意类型不报错）**：`validateCondition('bad condition', set)` 返回 `{valid:true, errors:[]}`；`validateCondition(null, set)` 同；`validateCondition(123, set)` 同。只有显式传 `null` 作为 availableFactorIds 才抛 TypeError。所有生产调用方都先 `parseCondition` 再 validate（三防线），但 API 本身不防误用。迁移建议：保持行为（返回 valid true）以逐位对拍，或在 Rust 类型上强制传 `&Ast` 从编译期避免（若 Rust 用强类型 AST 参数，则字符串无法传入，这属于 API 形状差异而非语义差异——需 QA 认可；fixture 可在 JS 侧标注该行为）。
-9. **OPEN-QUESTION-9（evaluateWithScore 遗留与叶子口径）**：`src/`/`scripts/` 无调用方；`_extractLeafConditions` 排除 IS NULL/IS NOT NULL（`a IS NULL AND b > 1` 得 100）；仅接受字符串入参；叶子异常吞掉按不满足。是否仍需迁移（任务卡要求全方法）？迁移建议：按规格完整实现并配 fixture，即使当前无调用；不要顺手改成按 OR/AND 逻辑或包含 IS NULL。
-10. **OPEN-QUESTION-10（错误类型/消息对比口径）**：8 条解析消息是中文固定串，应逐字对拍。运行期 `TypeError`（`factorResults=null` + 走到因子查找）的 message 文案依赖 V8 版本（如 `Cannot read properties of null (reading 'x')`）；Rust 不可能逐字复刻，建议 fixture 只断言「抛错（Error/TypeError 类别）+ 触发条件」，文本对比仅对 8 条解析错误与 validate 的 `未知因子: X` 做逐字。请 QA/Lead 确认对比器对错误对象的比较规则。
-11. **OPEN-QUESTION-11（递归深度）**：解析与求值无深度上限；极深嵌套在 JS 触发 `RangeError: Maximum call stack size exceeded`。Rust 递归也可能栈溢出（abort 风险）。fuzz 限制嵌套深度；是否在 Rust 设显式深度上限并在超限时返回错误（与 JS RangeError 并不逐字等价）需裁定；生产条件嵌套深度远低于上限（实测最长嵌套 < 10）。
-12. **OPEN-QUESTION-12（AST 可变/编译缓存悬垂）**：`parseCondition` 返回缓存共享的可变 AST；`evaluateTri` 编译闭包存 WeakMap 以对象身份为键。若调用方修改 AST（生产未发现），`evaluate` 会看到新值而 `evaluateTri` 的旧闭包不会更新；`clearCache()` 不清 `_triCompiled`（但新 AST 对象自然重新编译）。迁移建议：Rust AST 设为不可变（`Arc<Ast>` 内部无 `&mut`），彻底消除该悬垂类别；对拍不会出现可变 AST 用例。
-13. **OPEN-QUESTION-13（`evaluateTri(null)` / 未知节点返回 false 而非 null）**：`_compileTriNode(null)` / `_evaluateNodeTri(null)` 返回 falsy 的 `false`（不是 UNKNOWN），未知 `node.type` 也返回 false；`evaluateTri(123, ...)` / `evaluateTri({type:'X'}, ...)` 同 false。`evaluate` 同 false。保持原样（不会由 parser 产出，仅手构/防御路径）。
-14. **OPEN-QUESTION-14（`extract` 返回 `{}` 与 `null` 的区别）**：`age > 1 OR age < 2` 返回 `{}`；FA `setPreFilter` 将 `{}` 归一成 `[-Inf,+Inf]`（不过滤），与 `null` 行为等价；但 API 返回值本身不同（`{}` vs `null`），fixture 必须区分。`AND` 一侧 `{}` + 另一侧 null 会原样返回 `{}`；一侧 `{max:5}` 合并得 `{max:5}`。保持原样。
-15. **OPEN-QUESTION-15（任务卡「全部 gate arm 表达式」与本模块边界）**：已核对 `factor-pre-buy-check.js` 等不使用 ConditionEvaluator；`gateArms` 是代码谓词而非条件字符串（仅 pointType `policy.factorCheckArmActivate` 引用臂码名）。请 Lead 确认：本 spec 的语料覆盖（29 pointType + 7 sellPointType + 62 pack 腿 + 附属条件字符串 + 单测 snippets + fuzz）即满足 T1；门臂谓词表达式由 `richer-analysis` 的 spec/fixture 覆盖，而非本 crate。
-16. **OPEN-QUESTION-16（前端镜像解析器）**：`src/web/static/js/experiment_signals.js` 内有一份「与 ConditionEvaluator 同文法」的前端解析器（用于信号页 OR 臂覆盖/叶子展示，line ~7158 起）。它不在本模块 JS 源文件内，但未来 M6 若迁移/保留前端，可能与 Rust 后端语义漂移（尤其尾部垃圾、字符串等值、缺失键语义）。建议在 M6 spec 明确前端镜像是否保留以及是否复用 Rust/WASM 解析器；本 spec 不覆盖它。
+1. **OPEN-1（EOF 不检查）— 保持**：Rust 解析器不检查 EOF，尾部残留静默忽略；`a > 1 garbage`/`a > 1)`/`(a > 1) junk` 进 `parse-ast.json`（P11–P13）。`validateCondition` 不因此拦（若引用键存在则通过）。
+2. **OPEN-2（关键字无词边界/大小写）— 逐位复刻**：`OR`/`AND`/`IS`/`NULL` 大小写不敏感、无词边界；`ISNULL`/`IS NOTNULL` 合法；`ISNOT NULL` 报 `IS 后期望 NULL`。Q-LEX-2/3/4 入 fixture。
+3. **OPEN-3（三套数值判定）— 分别实现，不得合并**：Rust 提供三个独立 helper：`js_parse_float`（`parseFloat`，规则 §2.1.1）、`js_numeric_literal_regex`（`collectFactorKeys` 正则，**ASCII `[0-9]`**，§2.1.2）、`js_number_parse`（`Number()`，§2.1.3）。保留全部反例 fixture（`12abc`/`Infinity`/`0x10`/`1_0`/`1e`/`1e+3`/全角与阿拉伯数字等）。不清理为单一严格数字文法。
+4. **OPEN-4（extract 不看 rightString）— 保持**：`extractBuyRangeFromCondition` 继续用 `Number(node.right)`、不检查 `rightString`；`age < '3'` → `{maxAgeMinutes:3}`、`age < ''` → `{maxAgeMinutes:0}` 锁 fixture（方向安全：preFilter 只会更宽、不漏买）。
+5. **OPEN-5（严格相等与布尔因子）— 逐位复刻**：`FactorValue` 必须区分 `Bool` 与 `Number`（禁止把 bool 归并成 0/1）；`==`/`=`/`!=` 用严格同类型同值（`false == 0` false、`'0' == 0` false）；关系运算 `>`/`<`/`>=`/`<=` 对 bool 隐式转 1/0（`true > 0` true）。补全 bool/string/num 真值表 fixture（§2.2 表）。
+6. **OPEN-6（NaN 语义）— 保持 JS**：`NaN` 与任何值 `>`/`<`/`>=`/`<=` 为 false、`==`/`=` false、`!=` true、`IS NULL` false、`IS NOT NULL` true；入 fixture（含 `a != 3` with `{a:NaN}` → true）。
+7. **OPEN-7（原型链查表）— 不支持原型链，显式 map**：Rust `FactorMap` 只做显式键查找，未插入键 = 缺失；不复刻 `Object.prototype`。fixture 规则：`$jsMap` 形态喂 `toString`/`constructor`/`valueOf`/`hasOwnProperty`/`__proto__` 必须与 JS 逐位一致（Map 无原型，Rust 必过）；普通 Object 形态喂这些键标 `jsOnly: true` 仅作 JS 行为记录（实测表见 §2.1.5）；`divergence.json` 记 `proto-chain-object-js-only`。`Map` 与 Object 在缺失键都返回 undefined；Rust 统一 `FactorMap`（但手构 AST 非字符串键的 Map/Object 差异见 §2.1.4，必须按 `JsValue` 复刻）。
+8. **OPEN-8（validateCondition 不解析字符串）— Rust 强类型 + jsOnly 记录**：Rust API `validate_condition(&Ast, &FactorSet)` 只接受 AST（编译期杜绝字符串误用）；JS 的 `validateCondition('bad', set) → {valid:true}` / `null` / `123` 行为在 fixture 标 `jsOnly: true`，`divergence.json` 记 `validate-non-ast-returns-valid-js-only`。`availableFactorIds` 显式 null 的 TypeError 行为作为 Rust 错误路径保留（T4，若 API 允许 Option/null）。
+9. **OPEN-9（evaluateWithScore 遗留）— 完整实现 + fixture**：保留完整语义（仅字符串入参；`_extractLeafConditions` 排除 IS NULL/IS NOT NULL；叶子异常吞掉；OR 不短路逐叶满足率）；不得改成按 AND/OR 逻辑或包含 IS NULL。覆盖 §2.7 全部示例 + 2/3 精度。
+10. **OPEN-10（错误对比口径）— 用 `$jsThrow` 逐字比较**：统一期望编码 `{"$jsThrow":{"name":"Error"|"TypeError","message":"<exact JS Error.message>"}}`（§3.2）；**Rust 错误的 Display/message 必须与 JS message 逐字一致**（含 8 条解析错 + `条件表达式必须是字符串` + `未知因子: <key>` + T1–T7 TypeError 文案，§1.5.1），按字符串精确比较。`$jsThrow` 在 compare 里是普通嵌套对象，**不需要扩展 compare 数值语义**。JS oracle 在基线 Node 23.4.0 录制，V8 文案变化须重录并更新 Rust 文案。Rust 强类型 API 无法表达的 JS-only 入参（数组 availableFactorIds 等）标 `jsOnly: true`。
+11. **OPEN-11（递归深度）— 不在 Rust 设静默硬上限**：求值/校验/收集/遍历用显式栈迭代实现，避免深链栈溢出；生产输入不受深度拒绝。fuzz 生成器限制嵌套 ≤16~32、平铺链 ≤64、总节点 ≤256（避免 JS oracle RangeError 造成非语义差异）。若将来必须加防 abort 护栏，阈值须 ≥1024 嵌套 / ≥100k 链并提前登记 `divergence.json`，不得静默拒绝合法条件。
+12. **OPEN-12（AST 可变/编译缓存悬垂）— Rust AST 不可变**：`Arc<Ast>` 内部无 `&mut`；解析缓存返回同一 `Arc`（`Arc::ptr_eq`）；三值编译缓存按 `Arc` 身份（`Arc::as_ptr`，需保证 AST 存活期间指针稳定）或内容键；`clear_cache()` 只清解析缓存——JS 不清 `_triCompiled` 的悬垂类别在不可变 AST 下无可观测差异，登记 `mutable-ast-dangling-not-migrated`。**provider 不得接受可变 AST 修改；无 mutable-AST fixture**。
+13. **OPEN-13（null/未知节点）— 保持 false**：`evaluate` / `evaluateTri` 对 `null`/`undefined`/falsy 节点、未知 `type`、非对象 AST 均返回 `false`（不是 null/UNKNOWN）。fixture 含 null/undefined/0/''/123/未知 type。
+14. **OPEN-14（extract `{}` vs null）— 逐位保持**：键存在性语义不变；Rust 用 `Option<AgeRange>` 区分 `None`(null) 与 `Some(AgeRange{None,None})`(`{}`)；fixture 显式断言 `{}`、`null`、`{minAgeMinutes:0}` 三类及 AND/OR 混合（§2.6.2）。
+15. **OPEN-15（gate arm 边界）— 已裁定，归 M3**：119 个 `GATE_ARM_CODES` 是 `factor-pre-buy-check.js` 代码谓词、不走 ConditionEvaluator；**不纳入 T1 fixture**，归 `richer-analysis`（M3）逐臂 100% 覆盖；8 个 `policyMissingFromGateArms` 名在 M3 台账登记归属（§3.3-8）。T1 fixture 范围 = 28 pointType condition + 7 premise.confirmCondition + 6 sellPointType condition + 62 pack legs + marketMaker buy/notBuy + 附属条件字符串 + 随机合法/非法 fuzz。
+16. **OPEN-16（前端镜像解析器）— 不属 T1，M6 裁定**：`src/web/static/js/experiment_signals.js` 的前端解析器不在本模块范围；在 `divergence.json`/风险台账登记「前端镜像可能与 Rust 后端漂移（尾部垃圾/字符串等值/缺键语义）」；由 M6 spec 决定保留镜像或复刻 Rust/WASM。本 spec 不覆盖、不修改它。
 
 ---
 
 ## 附录 A：基线实测数据（供 fixture 录制对账，非契约）
 
 - 基线 commit `093732b3`；`pointtype-arm-matrix.json` 生成时间 `2026-12-24T06:23:31.297Z`；版本 PT333 / SPT8 / FP183 / CF1 / AF3 / BPF3。
-- pointType 条件总数 29（active 11 / inactive 18），其中 `normal.condition = null`（无判据），实际有字符串条件 28 条。
-- sellPointType 7 条全部 active；6 条有 condition 文本（`market_maker_loss`、`mega_cap`、`ultra_cap`、`high_cap`、`mid_cap`、`low_cap`），`normal` 为 null。
+- pointType 总数 29（active 11 / inactive 18），其中 `normal.condition = null`（无判据），实际有字符串条件 **28 条**；**7 个类型带 `premise.confirmCondition`**（`mm_early_confirm`、`mm_early_sellpoint`、`mm_early_sellpoint_block`、`mm_early_sellpoint_famous`、`mm_early_sellpoint_peakcap`、`mm_early_sellpoint_effective_buy`、`mm_early_absorption_rebound`；去重后 1 条 290 字符文本 = `MM_EARLY_CONFIRM_CONDITION`，`extract` = `{minAgeMinutes:0.05}`；**矩阵暂未含 premise**）。
+- sellPointType 7 条全部 active；6 条有 condition 文本（`market_maker_loss`、`mega_cap`、`ultra_cap`、`high_cap`、`mid_cap`、`low_cap`），`normal` 为 null（文本取自 `SELL_POINT_TYPES[i].condition()`，不在矩阵中）。
+- `market-maker-types.js`：`MARKET_MAKER_BUY_TYPES` 13 个；`marketMakerBuyTypeCondition()` 662 字符、`notMarketMakerBuyTypeCondition()` 13 项 `!=` 链，二者对 490 键 validate 全 valid、`extract` 均 null；均不在矩阵中。
 - 主包 `PACK_DEFINITION`（`scripts/deploy-trading-strategy.cjs` 基线）：buyLegs 22 + sellLegs 40 = 62 条 condition；对矩阵 490 键 validate 0 错误；parse 0 错误。
 - 提取器实测（pointTypes）见 §3.3 列表；对拍 fixture 录制时若矩阵/包变更，须以新 baseline 重录并在本文件/台账更新基线说明（不得手改期望）。
-- 单测锚点：`test/_test_fa_prefilter.cjs`、`test/_test_backtest_trigger_factor_subset.cjs`、`test/_test_fa_backtest_speedups.cjs`、`test/_test_token_age_sec.cjs`、`test/_test_prebuy_known_factor_short_circuit.cjs`、`test/_test_live_prefilter_parity.cjs`、`test/_test_precheck_diagnose_condition.cjs`、`test/_test_corrective_reentry.cjs`、`test/_test_launch_bundle_factors.cjs`、`test/_test_high_hold_rise_leg_condition.cjs`、`test/_test_quiet_hold_low_turnover_type.cjs`、`test/_test_epr_absorption*.cjs`、`test/_test_sellpoint_cur_block_factors.cjs`、`test/_test_sellside_s2_legs.cjs` 等（全部零 DB 零网络，可直接复用其条件字符串与因子帧生成 fixture）。
+- 单测锚点（2026-12-24 基线实测；详见 §0.2 状态表）：`test/_test_fa_prefilter.cjs`、`test/_test_backtest_trigger_factor_subset.cjs`、`test/_test_fa_backtest_speedups.cjs`、`test/_test_token_age_sec.cjs`、`test/_test_prebuy_known_factor_short_circuit.cjs`、`test/_test_live_prefilter_parity.cjs`、`test/_test_precheck_diagnose_condition.cjs`、`test/_test_corrective_reentry.cjs`（**基线已有 4 条失败 D2/E2/E3/F1，非全绿 oracle**）、`test/_test_launch_bundle_factors.cjs`、`test/_test_high_hold_rise_leg_condition.cjs`、`test/_test_quiet_hold_low_turnover_type.cjs`、`test/_test_epr_absorption*.cjs`、`test/_test_sellpoint_cur_block_factors.cjs`、`test/_test_sellside_s2_legs.cjs` 等（全部零 DB 零网络；除注明者外实测全绿；期望一律由 JS oracle 录制，单测只作参考）。

@@ -13,20 +13,20 @@
 
 ### 1.1 `src/trading-engine/core/`（28 文件，全量分类，见 §2 归属表）
 
-本 spec **展开完整实现规格**的 M1 纯模块（ledger 明确三项 + 建议纳入 M1 的同族零依赖纯逻辑模块）：
+本 spec **展开完整实现规格**的 M1 纯模块（ledger 明确三项 + Lead 已批准纳入 M1/richer-core 的五项同族零依赖纯逻辑模块）：
 
 | # | 文件 | 说明 |
 |---|---|---|
 | 1 | `src/trading-engine/core/block-clock.js` | ledger 明确（M1） |
 | 2 | `src/trading-engine/core/sell-debounce.js` | ledger 明确（M1） |
 | 3 | `src/trading-engine/core/replay-yield.js` | ledger 明确（M1） |
-| 4 | `src/trading-engine/core/SellConfirmDebouncer.js` | 建议纳入 M1（纯内存状态机，零外部依赖） |
-| 5 | `src/trading-engine/core/TickDebouncer.js` | 建议纳入 M1（纯内存状态机，零外部依赖） |
-| 6 | `src/trading-engine/core/BuySignalThrottle.js` | 建议纳入 M1（纯内存状态机，时钟全入参，零依赖） |
-| 7 | `src/trading-engine/core/FpRetryTracker.js` | 建议纳入 M1（纯内存状态机，时钟全入参，零依赖） |
-| 8 | `src/trading-engine/core/platforms.js` | 建议纳入 M1（纯函数，零依赖） |
+| 4 | `src/trading-engine/core/SellConfirmDebouncer.js` | **Lead 已批准纳入 M1**（纯内存状态机，零外部依赖） |
+| 5 | `src/trading-engine/core/TickDebouncer.js` | **Lead 已批准纳入 M1**（纯内存状态机，零外部依赖） |
+| 6 | `src/trading-engine/core/BuySignalThrottle.js` | **Lead 已批准纳入 M1**（纯内存状态机，时钟全入参，零依赖） |
+| 7 | `src/trading-engine/core/FpRetryTracker.js` | **Lead 已批准纳入 M1**（纯内存状态机，时钟全入参，零依赖） |
+| 8 | `src/trading-engine/core/platforms.js` | **Lead 已批准纳入 M1**（纯函数，零依赖） |
 
-> 4~8 五项均未出现在 `ledger.json` 的 `core.pure-modules.js` 列表中（该列表只列 3 个文件）。它们与 `block-clock`/`sell-debounce` 同为「时间/去抖/节流纯逻辑、零 I/O、无外部依赖、被 M2 回测与 M5 引擎共用的机制核」，本 spec 按要求补全其规格；**是否扩列 `core.pure-modules` 的 js 清单请 Lead 确认（OPEN-QUESTION Q1）**。无论最终归档到 `richer-core` 还是 `richer-strategy`，本文语义契约不变。
+> **Lead 裁定（Q1 已定）**：4~8 五项正式纳入 M1 / `richer-core`（ledger `core.pure-modules` 扩列 + test-matrix suggestedCrate 统一为 `richer-core`，由 Lead/PM 任务同步更新台账文件；本 spec 不改 `ledger.json`/`test-matrix.json`）。这五项的**完整规格、全部常量/阈值/边界/错误/状态复位与 fixture 均在本 spec 落地**。前置条件（Q10）已解：M1 只交付纯状态机 + `Clock`/`TimerScheduler` trait 契约，real 模式定时器 driver 由 M2/M5 引擎层实现（见 §3.5）。
 
 ### 1.2 `src/core/`
 
@@ -44,8 +44,9 @@
 | `test/_test_sell_debounce_mechanisms.cjs` | richer-strategy | SellConfirmDebouncer 全量（virtual/real 双模式、T109/T109b/T270、腿级覆盖） |
 | `test/_test_tick_debouncer.cjs` | richer-analysis | TickDebouncer 全量（T208） |
 | `test/_test_buy_signal_throttle.cjs` | richer-analysis | BuySignalThrottle A/A9 段；B 段为引擎源码锁（M5） |
-| `test/_test_fp_retry_gate.cjs` | richer-analysis | FpRetryTracker B/C 段；A 段 `normalizeSignalGate.fpRetry` 归 `richer-strategy` |
-| `test/_test_gang_architecture.cjs` A 段、`test/_test_backtest_case_channel.cjs` E4（源码锁） | 前者 excluded-candidate（gang 停用留档）；后者 richer-backtest | platforms.js 语义（全平台推导）；`_test_platform_router_gate.cjs` 是 ConditionEvaluator 平台分门（归 `richer-strategy`），**不覆盖** platforms.js |
+| `test/_test_fp_retry_gate.cjs` | richer-analysis | FpRetryTracker B/C 段；A 段 `normalizeSignalGate.fpRetry` 归 `richer-strategy`；**不覆盖 unanchor** |
+| `test/_test_entry_premise.cjs` L786-812（J1/J2/J2b） | richer-strategy | **BuySignalThrottle.unanchor 的既有 oracle**（已实测 J1/J2/J2b 三组全过；整文件因 I1 旧断言 exit 1，属基线既有红，仅取 J 段） |
+| `test/_test_gang_architecture.cjs` A 段、`test/_test_backtest_case_channel.cjs` E4（源码锁） | 前者 excluded-candidate（gang 停用留档）；后者 richer-backtest | platforms.js 语义锚：A 段位于 `_test_gang_architecture.cjs` 文件开头（`'gang'`/`'both'`/缺省三条）；⚠ 该测试全文件本机运行会挂起（>120s，疑环境初始化，待单独定位），platforms 语义须由 `platforms.json` fixture 独立锁全表 + 单测 `resolve_platforms_table`；E4 仅锁引擎源码 `this._platforms = this._casePlatforms \|\| resolvePlatforms(this._platform)`；**`_test_platform_router_gate.cjs` 是 ConditionEvaluator 的平台分门（归 `richer-strategy`），不覆盖 platforms.js** |
 
 ---
 
@@ -58,25 +59,25 @@
 | `trading-engine/core/block-clock.js` | 回测亚秒块时钟（同块同刻/450ms 节拍/秒边界对齐/节拍校验/`vt` 标注） | 无 | ✅ 纯函数+小状态 | **richer-core** | **M1** | `_test_backtest_block_clock.cjs` A/C/D；ledger 明确 |
 | `trading-engine/core/sell-debounce.js` | 卖腿去抖口径纯函数：分流/按类型覆盖/留痕/启动摘要/最大窗/退役键 | 无 | ✅ 纯函数 | **richer-core** | **M1** | `_test_sell_debounce_leg_config.cjs` B（F 主包锁依赖常量） |
 | `trading-engine/core/replay-yield.js` | 回放主循环事件循环让出器与观测（`sliceMs=8`） | 无 | ✅ 纯（now/schedule 注入） | **richer-core**（回测接线 M2） | **M1** | `_test_replay_yield.cjs` B/C（A 为 JS 事件循环复现，D 为引擎源码锁） |
-| `trading-engine/core/SellConfirmDebouncer.js` | 卖确认窗去抖状态机（首真起计/双门 `minTicks`+`maxWait`/链上 tick `Set` 去重/腿级固化/`typeKey`） | 无 | ✅ 纯内存（real 用 `Date.now`+`setTimeout`，virtual 用虚拟时钟） | **richer-core**（建议） | **M1**（建议，Q1） | `_test_sell_debounce_mechanisms.cjs`、`_test_sell_debounce_leg_config.cjs` C/D |
-| `trading-engine/core/TickDebouncer.js` | 买评估 slot 去抖状态机（burst 内重置/`maxWait`/virtual 到期即结算 `fireTs`/`touchTs` 第三参） | 无 | ✅ 纯内存（real 用 `Date.now`+`setTimeout`，virtual 虚拟时钟） | **richer-core**（建议） | **M1**（建议，Q1） | `_test_tick_debouncer.cjs`、`_test_backtest_block_clock.cjs` C9/B |
-| `trading-engine/core/BuySignalThrottle.js` | T110 买信号发射节流：per-token 冷却双门（时间+tick）+ 发射帽 + `unanchor` | 无 | ✅ 纯内存（now 全入参） | **richer-core**（建议） | **M1**（建议，Q1） | `_test_buy_signal_throttle.cjs` A/A9 |
-| `trading-engine/core/FpRetryTracker.js` | T203 FP 拒后门内重试状态机（登记/间隔/预算/地平线/attempts/skips） | 无 | ✅ 纯内存（now 全入参） | **richer-core**（建议） | **M1**（建议，Q1） | `_test_fp_retry_gate.cjs` B/C |
-| `trading-engine/core/platforms.js` | `resolvePlatforms`：`both/fourmeme/flap/gang` → 平台数组 | 无 | ✅ 纯函数 | **richer-core**（建议） | **M1**（建议，Q1） | `_test_gang_architecture.cjs` A 段（gang 留档测试，excluded-candidate）、`_test_backtest_case_channel.cjs` E4 源码锁 |
-| `trading-engine/core/gate-layer.js` | 买侧统一门层决策核（GL2）：链序 fp→tpa→af→cheat→bp、激活集裁剪、三元组留痕、不变式 | `market-analysis/cheat-grade`、`buy-point-result-mapper` 常量 | ✅ 纯函数 | richer-analysis | **M3** | `_test_gate_layer.cjs`（另见 ledger `analysis.factor-gates`） |
-| `trading-engine/core/sell-gate-layer.js` | 卖侧过滤门层决策核+引擎入口（7 门：弱庄通过门 + famous/smart/machine/recovery/stall_quiet/activity 过滤门） | 同口径转录自 factor-sell-filter；sell-point-type policy | ✅ 纯函数（engine 入口薄胶水） | richer-analysis | **M3** | `_test_sell_gate_layer.cjs` |
-| `trading-engine/core/factor-sell-filter.js` | 旧卖出因子过滤模块（对拍基线 + 配置归一化 + 拦截 info 形状） | 无（FA 因子表输入） | ✅ 纯函数 | richer-analysis | **M3** | `_test_factor_sell_filter.cjs` |
+| `trading-engine/core/SellConfirmDebouncer.js` | 卖确认窗去抖状态机（首真起计/双门 `minTicks`+`maxWait`/链上 tick `Set` 去重/腿级固化/`typeKey`） | 无（real 模式 `Date.now`/`setTimeout` 走 M2/M5 driver） | ✅ 纯内存（M1 状态机；real 定时器注入见 §3.5） | **richer-core**（Lead 已批准） | **M1**（Q1 已定） | `_test_sell_debounce_mechanisms.cjs`、`_test_sell_debounce_leg_config.cjs` C/D |
+| `trading-engine/core/TickDebouncer.js` | 买评估 slot 去抖状态机（burst 内重置/`maxWait`/virtual 到期即结算 `fireTs`/`touchTs` 第三参） | 无（real 模式 `Date.now`/`setTimeout` 走 M2/M5 driver） | ✅ 纯内存（M1 状态机；real 定时器注入见 §3.5） | **richer-core**（Lead 已批准） | **M1**（Q1 已定） | `_test_tick_debouncer.cjs`、`_test_backtest_block_clock.cjs` C9/B |
+| `trading-engine/core/BuySignalThrottle.js` | T110 买信号发射节流：per-token 冷却双门（时间+tick）+ 发射帽 + `unanchor` | 无 | ✅ 纯内存（now 全入参） | **richer-core**（Lead 已批准） | **M1**（Q1 已定） | `_test_buy_signal_throttle.cjs` A/A9 + `_test_entry_premise.cjs` J1/J2/J2b |
+| `trading-engine/core/FpRetryTracker.js` | T203 FP 拒后门内重试状态机（登记/间隔/预算/地平线/attempts/skips） | 无 | ✅ 纯内存（now 全入参） | **richer-core**（Lead 已批准） | **M1**（Q1 已定） | `_test_fp_retry_gate.cjs` B/C |
+| `trading-engine/core/platforms.js` | `resolvePlatforms`：`both/fourmeme/flap/gang` → 平台数组 | 无 | ✅ 纯函数 | **richer-core**（Lead 已批准） | **M1**（Q1 已定） | `_test_gang_architecture.cjs` A 段（全文件本机挂起待定位）、`_test_backtest_case_channel.cjs` E4 源码锁；`_test_platform_router_gate` **不覆盖** |
+| `trading-engine/core/gate-layer.js` | 买侧统一门层决策核（GL2）：链序 fp→tpa→af→cheat→bp、激活集裁剪、三元组留痕、不变式 | 静态 require `market-analysis/cheat-grade`、`buy-point-result-mapper` 常量；**L395 lazy require `market-analysis/tpa-gate`**（tpa-gate 自身再依赖 tpa-conviction / wallet-profile-builder / wallet-scorer / dbManager） | ✅ 纯函数（tpa 段为 lazy 读门层快照，非纯入口） | richer-analysis | **M3** | `_test_gate_layer.cjs`（另见 ledger `analysis.factor-gates`）；M3 依赖图须含 lazy tpa-gate |
+| `trading-engine/core/sell-gate-layer.js` | 卖侧过滤门层决策核+引擎入口（7 门：弱庄通过门 + famous/smart/machine/recovery/stall_quiet/activity 过滤门） | **8 个 require**：`factor-sell-filter`（Legacy 对拍基线）+ **7 个额外依赖** `stall-sell-leg`、`market-analysis/sell-point-type-router`、`market-maker-types`、`profit-lock-exit`、`dip-bounce-exit`、`entry-small-sell-bundle-exit`、`mm-shape-monitor` | ✅ 纯函数（engine 入口薄胶水） | richer-analysis | **M3** | `_test_sell_gate_layer.cjs` |
+| `trading-engine/core/factor-sell-filter.js` | 旧卖出因子过滤模块（对拍基线 + 配置归一化 + 拦截 info 形状） | `./stall-sell-leg`（`STALL_SIGNATURE_FACTOR`）、`../../market-analysis/market-maker-types`（`isMarketMakerBuyType`）——**非零依赖** | ✅ 纯函数 | richer-analysis | **M3** | `_test_factor_sell_filter.cjs`；M3 拓扑排序须 `stall-sell-leg`/`market-maker-types` 在前（无环） |
 | `trading-engine/core/stall-sell-leg.js` | stall 断流卖腿腿化纯函数（条件串 builder 族、稀疏盘两段式、`stallTriggerContext`、`classifyExitKind`） | `market-analysis/profit-lock-exit`、`market-maker-types` | ✅ 纯函数 | richer-analysis | **M3** | `_test_stall_sell_leg.cjs` |
-| `trading-engine/core/entry-premise.js` | 买入前提确认纯函数：`premise` 注册表校验、`resolvePremise*`、`premiseOverdue`、`premiseLegYields` | `strategies/ConditionEvaluator` | ✅ 纯函数 | richer-analysis（test-matrix 建议 richer-strategy；Q2） | **M3** | `_test_entry_premise.cjs` |
-| `trading-engine/core/burst-cooldown-exit.js` | T189 burst 承接冷盘两批卖出：`locateBurstCrew` / `buildBurstCooldownView` / `evaluateBurstCooldown` | 无（FA ring 形状） | ✅ 纯函数 | richer-analysis | **M3** | `_test_burst_cooldown_exit.cjs` |
-| `trading-engine/core/token-create-meta.js` | `token_create payload` → `_tokenMeta` 九键映射（时间窗/Case 集合双通道单一真相源） | 常量 `FLAP_TOTAL_SUPPLY`/`GANG_TOTAL_SUPPLY`（lazy require） | ✅ 纯函数 | richer-backtest | **M2** | `_test_backtest_case_channel.cjs` B/F、`_test_creator_reserve_retired.cjs`、`_test_anchor_tick_chain_order.cjs`、`_test_dev_unwound_arm.cjs` |
+| `trading-engine/core/entry-premise.js` | 买入前提确认纯函数：`premise` 注册表校验、`resolvePremise*`、`premiseOverdue`、`premiseLegYields` | `strategies/ConditionEvaluator` | ✅ 纯函数 | **richer-strategy**（Q2 已定） | **M3** | `_test_entry_premise.cjs`；依赖方向 strategy→strategy 自然，**不得归 richer-core**（反向依赖） |
+| `trading-engine/core/burst-cooldown-exit.js` | T189 burst 承接冷盘两批卖出：`locateBurstCrew` / `buildBurstCooldownView` / `evaluateBurstCooldown` | 无（FA ring 形状） | ✅ 纯函数 | richer-analysis | **M3**（FA 直接 require，见 §12.1） | `_test_burst_cooldown_exit.cjs` |
+| `trading-engine/core/token-create-meta.js` | `token_create payload` → `_tokenMeta` 九键映射（时间窗/Case 集合双通道单一真相源） | 常量 `FLAP_TOTAL_SUPPLY`/`GANG_TOTAL_SUPPLY`——JS **L32/L35 lazy require collector 模块** `../../collectors/flap-ankr-ws-collector` / `../../collectors/gang-ankr-ws-collector`（重模块，gang 属停用留档） | ✅ 纯函数（但 JS 依赖 collector 常量） | richer-backtest | **M2** | `_test_backtest_case_channel.cjs` B/F、`_test_creator_reserve_retired.cjs`、`_test_anchor_tick_chain_order.cjs`、`_test_dev_unwound_arm.cjs`；**迁移要求：两个常量下沉到纯常量模块/参数注入，不得把 collector 拖进核心 crate** |
 | `trading-engine/core/BacktestTickCache.js` | 回测 ticks 本地 gzip 缓存（探针/增量/侧车/frozen） | fs/DB | ❌ I/O+状态 | richer-backtest | **M2** | ledger `backtest.engine` |
-| `trading-engine/core/FactorBuilder.js` | 因子快照构建/白名单/时序序列化 | FA 因子表形状 | ✅ 多为纯函数 | richer-fa（随 FA）或 richer-backtest（Q3） | **M1/M2** | 随 FA/回测单测 |
+| `trading-engine/core/FactorBuilder.js` | 因子快照构建/白名单/时序序列化 | **L892 lazy require `../../services/FourMemeFactorAggregator`**（`getAvailableFactorIds`）→ **非纯函数** | ❌ 非纯（顶层纯、L892 调 FA） | **richer-fa**（Q3 已定；随 M1-T4 FA） | **M1/M2**（不归 richer-core） | 随 FA/回测单测；迁移时 `getFactorKeys` 由 FA crate 提供或改为回调注入 |
 | `trading-engine/core/AbstractTradingEngine.js` | 交易引擎抽象基类（买卖链路编排、门层/去抖/硬出口挂点、持仓扫描、live/virtual 差异） | 全引擎域 | ❌ 强状态+I/O | richer-engine | **M5** | 各机制测试的源码锁锚点 |
 | `trading-engine/core/TxSeenSignal.js` | live WSS tick 快速回执信号（waiter Map，live 专用） | 无 | ❌ 有状态事件信号 | richer-engine | **M5** | live 提速单测 |
 | `trading-engine/core/experiment-instance-lock.js` | 实验单实例本机文件锁（pid/cmdline 活性、stale 自愈） | fs/os/child_process | ❌ I/O+进程 | richer-engine/cli | **M5** | `_test_experiment_instance_lock.cjs` |
 | `trading-engine/core/latency-trace.js` | 实盘执行延迟埋点（模块级 Map、perf_hooks 直方图） | perf_hooks | ❌ 模块级状态 | richer-engine | **M5** | `_test_latency_trace.cjs` |
-| `trading-engine/core/external-trailing-exit.js` | 外盘 25% 回撤退出纯函数（Decimal 恰线） | `decimal.js` | ✅ 纯函数（Decimal） | richer-collector（test-matrix 建议；或 richer-core） | **M4**（外部行情域；引擎接线 M5） | `_test_external_trailing_exit.cjs` |
+| `trading-engine/core/external-trailing-exit.js` | 外盘 25% 回撤退出纯函数（Decimal 恰线） | **`decimal.js`**（JS Decimal 库，非 richer-core） | ✅ 纯函数（Decimal） | richer-collector（test-matrix 建议） | **M4**（外部行情域；引擎接线 M5） | `_test_external_trailing_exit.cjs`；**迁移要求：统一用 `richer-core::decimal`（`rust/crates/richer-core/src/decimal.rs`），不得另起两套 Decimal 语义** |
 | `trading-engine/core/AccountHealthMonitor.js` | 账号删号/删推复检（卖臂 `issuerAccountState`，默认关 `accountHealthCheck`） | apidance | ❌ 服务/API | 不迁（Gate 0 默认关服务） | — | 保留因子默认值投影由 M1 FA 负责 |
 | `trading-engine/core/GmgnEntryCheckService.js` | GMGN 进场验证卖臂（默认关 `gmgnEntryCheck`） | GMGN API | ❌ 服务/API | 不迁 | — | 同上 |
 | `trading-engine/core/GmgnPreBuyService.js` | 买前 GMGN 观测采集（默认关 `gmgnPreBuy`，仅观测） | GMGN API | ❌ 服务/API | 不迁 | — | 同上 |
@@ -94,20 +95,79 @@
 
 ## 3. M1 通用契约（所有 M1 模块共用）
 
-1. **零 DB、零网络、零外部 crate 依赖**：§1.1 的 8 个 JS 模块全部 `require` 为空（`platforms.js` 亦无），Rust 实现只允许 `richer-core` + `serde`（序列化输入/输出），不得引网络/DB/异步运行时到纯核心（real 模式定时器走 trait 注入）。
-2. **JS 数值语义**：
-   - JS `number` 统一为 IEEE-754 f64。时间戳/毫秒差可超 2^53 以外不保证精确，但实际 epoch ms ≈ 1.7e12 精确整数；本 spec 建议 Rust 侧时间/间隔用 `f64` 以与 JS 逐位一致（尤其 `blockIntervalMs` 可为小数、虚拟态 `fireTs` 可为小数毫秒），比较与算术顺序必须与 JS 表达式完全一致，禁止重排/合并运算。
+1. **零 DB、零网络、零外部 crate 依赖**：§1.1 的 8 个 JS 模块全部 `require` 为空（`platforms.js` 亦无），Rust 实现只允许 `richer-core` + `serde`（序列化输入/输出），不得引网络/DB/异步运行时到纯核心（real 模式定时器走 trait 注入，见 §3.5）。
+2. **JS 数值语义与 M1 时钟模型（Lead 裁定）**：
+   - **统一时间类型 `pub type TimeMs = f64`**（放在 `richer-core::time`，导出到 crate 根）。JS `number` 统一为 IEEE-754 f64。时间戳/毫秒差可超 2^53 以外不保证精确，但实际 epoch ms ≈ 1.7e12 精确整数；M1 全部时间/间隔/`fireTs`/`vt`/`startTs`/`nowMs` 用 `TimeMs = f64`，以与 JS 逐位一致（尤其 `blockIntervalMs` 可为小数、虚拟态 `fireTs` 可为小数毫秒），比较与算术顺序必须与 JS 表达式完全一致，禁止重排/合并运算。
+   - **现有 `rust/crates/richer-core/src/time.rs` 需改造（由 dev 在实现时改，本 spec 仅给契约）**：现 trait 为 `pub trait Clock { fn now_ms(&self) -> i64; }`（整数毫秒），与 M1 `TimeMs=f64` 冲突。**目标形状**：
+     ```rust
+     pub type TimeMs = f64;
+     pub trait Clock {
+         fn now_ms(&self) -> TimeMs;
+     }
+     ```
+     `SystemClock::now_ms()` 以 `as_millis() as f64` 返回（真实墙钟仍精确整数毫秒，与 JS `Date.now()` 一致）；`FixedClock::new(now_ms: TimeMs)` 相应改为 f64（或提供 `FixedClock::from_i64` 兼容构造）；`time.rs` 既有单测改断言 `TimeMs`（如 `assert_eq!(c.now_ms(), 1_700_000_000_000.0)`）。**不保留两套 Clock trait**（不得另起 `F64Clock` 造成 API 分裂）；M0 既有使用点由 dev 同步改类型。
    - **`Number.isFinite` 语义**：只接受 JSON number 且有限；字符串 `"3500"`、`null`、`true`、`NaN`、`Infinity` 一律为 false。Rust 用 typed `Option<f64>`/`f64` 时须在反序列化层保留「非数值 vs 数值」差异（`serde_json::Value::Number` 才认；字符串不自动 `parse`），与 JS 校验口径一致。
    - **`Number(x)` 强转**只出现在显式写明处（`BlockClock.timeOf` 的 `blockNumber`、`FpRetryTracker.register` 的 `budget`、`SellConfirmDebouncer` 的 `String(typeKey)` 等）。实现须照 JS 语义复刻（见各节边界）。
    - **舍入**：JS `Math.round(x) = floor(x + 0.5)`（正数半值向上；`-0.5 → -0`）。本 spec 中所有 `Math.round` 都用于非负差/上限标签，Rust 用 `(x + 0.5).floor()` 或 `x.round()` 在非负域等价；凡写 `Math.max(0, Math.round(diff))` 处，先按 JS `round_half_up` 再取 max（负数结果恒为 0）。
    - **取整**：`Math.floor`（向 −∞）用于秒桶 `Math.floor(t/1000)*1000`；Rust `floor()`，不得用截断。
-   - **数值转字符串**：摘要标签里 `${p.debounceMs}` 等使用 JS `Number::toString`（最短往返表示）。现行策略值全为整数；非整数/科学计数法的字符串化列为 OPEN-QUESTION Q4，fixture 只锁整数与常规小数并显式记录期望串。
+   - **数值转字符串**：摘要标签里 `${p.debounceMs}` 等使用 JS `Number::toString`（最短往返表示）。**Q4 裁定**：默认逐位复刻 JS 数值格式化（`richer-core` 提供统一 JS 数值格式化 helper，摘要标签/reason/收尾日志共用）；现行策略值全为整数；fixture 先锁配置域内整数与常规小数并显式记录期望串，非配置域超大/科学计数法（如 `1e21`）待专项、标不保证，不得以手写格式替代 helper。
 3. **缺失 ≠ null**：JS 对象键「缺席」与 `null` 在 `hasOwnProperty`/`!= null`/`||` 语义下行为不同；fixture 与 Rust 输入模型必须区分（建议 `serde_json::Value` 或 `Option<Option<T>>`），不得用默认值吞掉缺席。
-4. **时钟注入红线**：`BuySignalThrottle`、`FpRetryTracker`、`SellConfirmDebouncer(virtual)`、`TickDebouncer(virtual)`、`BlockClock` 禁读系统时钟，所有时刻由调用方入参（`nowMs`/`touchTs`/`timestamp`/`blockTimeMs`）。`replay-yield` 与两个 debouncer 的 `real` 模式是唯一可以读取墙钟/定时器的路径，须以注入的 `Clock`/`TimerScheduler` 实现（单测用假时钟，不接受真实 sleep 断言）。
+4. **时钟注入红线**：`BuySignalThrottle`、`FpRetryTracker`、`SellConfirmDebouncer(virtual)`、`TickDebouncer(virtual)`、`BlockClock` 禁读系统时钟，所有时刻由调用方入参（`nowMs`/`touchTs`/`timestamp`/`blockTimeMs`）。`replay-yield` 与两个 debouncer 的 `real` 模式是唯一可以读取墙钟/定时器的路径，须以注入的 `Clock`/`TimerScheduler` 实现（单测用假时钟/假调度器，不接受真实 sleep 断言）。**Lead 裁定（Q10）**：M1 只实现纯状态机（调用方传入 `now`/推进参数；real 模式的定时器回调以显式方法 `on_*_timer` 进入纯状态机），**真实定时器 driver 在 M2/M5 引擎层（tokio wrapper）实现**；M1 交付 `Clock`/`TimerScheduler` trait 契约 + FakeScheduler 步进协议 + 以假调度器重放的 fixture。完整契约见 §3.5。
 5. **异常方向**：
-   - 非法构造参数/非法腿配置：**throw / `Err`**（fail-loud，不兜底）。
+   - 非法构造参数/非法腿配置：**throw / `Err`**（fail-loud，不兜底）——**除各节明示无构造校验者外**：`SellConfirmDebouncer`、`TickDebouncer`、`FpRetryTracker` 的构造函数在 JS 中**无校验**（接受任意值，含缺省/`undefined`/`NaN`），Rust 不得擅自加校验改变行为（见 §7/§8/§10 的精确 undefined/NaN 规则）；`BlockClock` 与 `createReplayYielder` 有显式校验，照各节 throw/`Err`；`resolveSellLegDebounce` 非法配置 throw；`sellDebounce` 摘要/max 对非法卖腿 throw。
    - 条件/证据不足/缺键：按各节明示的 fail-open 或 fail-closed 方向（不得擅自改方向）。
-6. **对拍严格度**：非浮点（bool/string/null/结构/数组序/门三元组/拒绝原因文案）逐位一致；浮点 abs/rel ≤ 1e-9（README 契约）。对象键序无关，但数组顺序（如摘要分组顺序、attempts 顺序）逐位一致。输出中不得丢键；`undefined` 键在 JS `JSON.stringify` 中消失，Rust `skip_serializing_if` 须逐键对齐。
+   - 错误记录：可确定文案的 throw 由 fixture 以 `expected.throw = {"name":"Error","message":"<逐字>"}` 锁定（见 §13.0.4）。
+6. **对拍严格度**：非浮点（bool/string/null/结构/数组序/门三元组/拒绝原因文案）逐位一致；浮点 abs/rel ≤ 1e-9（README 契约）。对象键序无关，但数组顺序（如摘要分组顺序、attempts 顺序、Set/Map 插入序）逐位一致。输出中不得丢键；`undefined` 键在 JS `JSON.stringify` 中消失，Rust `skip_serializing_if` 须逐键对齐。
+
+### §3.5 时钟与定时器抽象（Lead 裁定 Q10；M1 trait + 纯状态机，M2/M5 tokio driver）
+
+**分层原则**：
+- **M1（richer-core）**：`TimeMs = f64`、`Clock` trait（§3.2）、`TimerScheduler` trait 契约、FakeScheduler 假调度协议，以及两个 debouncer 的**纯状态机**——状态机方法只接收 `now: TimeMs`（virtual 的 `touch`/`advance` 入参、real 的 `now_ms()` 入参）与显式 timer 回调入口，绝不自己读墙钟/创建真实 timer。
+- **M2（richer-backtest）**：只使用 virtual 路径（`touch(..., touchTs)` + `advance(nowTs)`），完全确定性，无需 Clock/TimerScheduler。
+- **M5（richer-engine）**：real 路径 driver——用 `tokio::time` 实现 `TimerScheduler`（`set_timeout`→`tokio::spawn(sleep(delay)+触发)` 或 `tokio::select!` 统一超时堆；`clear_timeout`→`AbortHandle`），`Clock` 用 `SystemClock`（墙钟 ms→f64）；回调只做「按 handle 取回 entry 快照→调用状态机的 `on_*_timer(token, now_ms)`」，绝不在回调里重入业务逻辑。
+- **单元测试（M1/M2）**：用 `FakeClock`（`FixedClock`/手动推进的测试钟）+ `FakeScheduler` 重放，**禁止真实 `sleep`**。
+
+**TimerScheduler trait 契约**（放 `richer-core::time` 或 `richer-core::timer`，与 `Clock` 同 crate）：
+
+```rust
+pub type TimeMs = f64;
+pub type TimerHandle = u64; // 单调递增句柄（从 1 起，每 set_timeout 一次 +1）
+
+pub trait TimerScheduler {
+    /// 注册一个在 `delay_ms` 后到期的定时器，返回句柄。
+    /// JS 语义对照：setTimeout(fn, delayMs)——delayMs 可为 0/负数/NaN/undefined/f64；
+    /// 归一化规则见下。不得同步执行回调（JS 单线程下 setTimeout 永不同步触发）。
+    fn set_timeout(&mut self, delay_ms: TimeMs, token: String, kind: TimerKind) -> TimerHandle;
+    /// 取消定时器；句柄不存在/已触发/已取消 → no-op（JS clearTimeout 语义）。
+    fn clear_timeout(&mut self, handle: TimerHandle);
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TimerKind { Debounce, MaxWait }
+```
+
+> 说明：回调不直接以 `Box<dyn FnOnce>` 交给 M1 状态机（避免 `&mut` 重入借用冲突）；trait 以 `(token, kind)` 标记到期事件，M5 driver 在到期时取对应 `TimerHandle` 并调用状态机的显式回调方法（`SellConfirmDebouncer::on_debounce_timer(token, now)` / `on_max_timer(token, now)`；`TickDebouncer::on_timer(token, now)`）。状态机内部持有 `token → TimerHandle` 映射以便 `clear_timer`。
+
+**到期与排序规则（与 JS/Node 对齐，fixture 锁定）**：
+1. **delay 归一化**（Node `setTimeout` 行为，JS driver 与 FakeScheduler 同口径）：`delay_ms` 为 `undefined`/`NaN`/`null`→视作 `0`；负数→`0`；小数→按 f64 保留（`due = now + delay_ms`；真实 tokio 以 `Duration::from_secs_f64(max(0, delay)/1000)` 截断到纳秒，**fixture 只用整数/半毫秒边界**并允许 compare 浮点容差）；`Infinity`→永不到期（此路径不会由引擎产生：两个 debouncer 的 debounceMs 配置域有限；若出现则视为不调度）。
+2. **到期顺序**：所有到期定时器按 `(due_ms, seq)` 升序触发，`seq` 为 `set_timeout` 注册序号（同刻/同 delay 先注册先触发——对应 Node 同延迟定时器插入序；`debounceTimer` 先于同刻 `maxTimer` 注册，故同刻先 debounce 后 max，但 debounce 的 `_tryFire` 若证据不足不 fire，随后 max 强制 fire）。
+3. **步进协议（FakeScheduler）**：调用方每次只推进一步，顺序完全确定：
+   - `advance_clock(to_ms)`: 把当前时钟设为 `to_ms`（只允许增大；回拨用专门的 `set_clock_regress(to_ms)` 测试项，不推进到期）。到期判定 `due_ms <= to_ms`。
+   - `fire_next_due()`: 从待触发集合取 `(due_ms, seq)` 最小的一枚，置 `now = max(clock, due_ms)`（若调用方已 advance 到更晚的 `to_ms`，则用 `to_ms`；这也是 Node 迟到回调 `Date.now()` 取「实际执行时刻」的对照），移除该 timer（不再可 clear），把事件交给 driver→状态机；返回 `{handle, token, kind, fired_at}`。**一次只触发一枚**，便于 fixture 精确记录重入。
+   - `run_until(idle)`: 循环 `fire_next_due()` 直到无到期 timer（**同刻新注册的 timer 若 due<=clock 也会被继续触发**，按 seq 排后）。调用方须防无限自续（fixture 步数上限见 §13.0.2）。
+   - `clear_timeout(handle)`（driver 内 `_fire`/`clear` 调）从待触发集合移除；清除已触发 handle 为 no-op。
+   - **重入约定**：状态机在回调内删 pending → 调用 `onFire`（fixture 的 onFire 只记录，不直接回调状态机）→ 若 onFire 内再次 `touch` 同 token，状态机会注册新 timer（新 seq，due=`now+delay`）；新 timer 不会在当前回调中同步触发，只进入队列，由下一次 `fire_next_due`/`run_until` 处理。`_fire` 中先 `clear_timeout(debounce)`/`clear_timeout(max)` 再 `pending.delete` 的顺序与 JS 一致（fixture 记录 `clear` op 序列）。
+4. **句柄失效**：timer 已触发后 handle 失效；重复 clear no-op；`clearAll` 逐个 clear 现存 handle。
+
+**引擎使用点映射（M2/M5 接线清单；本 spec 不实现）**：
+| 使用点 | JS 位置（语义） | Rust 侧 |
+|---|---|---|
+| 回测卖确认窗 advance | BacktestEngine 每笔 tick 前 `_sellConfirmDebouncer.advance(tickTs)`（**整秒 tickTs**，不经 BlockClock）+ 收尾 `advance(lastTickTs + _maxSellDebounceMs + 1)` | M2 直接调 `SellConfirmDebouncer` virtual `advance(TimeMs)`（无需 scheduler/clock） |
+| 回测买评估去抖 advance/touch | BacktestEngine 每 tick 前 `_tickDebouncer.advance(tickNow)`（`tickNow = tick.vt ?? tickTs`）+ `touch(token, tick, tickNow)` + 收尾 `advance(lastTickTs + 10*60*1000)` | M2 直接调 `TickDebouncer` virtual |
+| 实时买评估去抖 | `FourMemeWssTradingEngine`（及其子类）`_tickDebouncer.touch(token, tick)`，real `setTimeout` × 2 | M5 `RealTickDebouncerDriver<SystemClock, TokioScheduler>`：`touch` 注册 Debounce/MaxWait timer；到期调 `on_timer` |
+| 实时卖确认窗 | 两引擎 `_sellConfirmDebouncer.touch(token, tick, legOpts)`，real `Date.now`+`setTimeout` | M5 `RealSellConfirmDriver<SystemClock, TokioScheduler>`；`on_debounce_timer` 调 `_tryFire(now,false)`；`on_max_timer` 调 `_fire(now,true)` |
+| 买信号节流 / FP 重试 / BlockClock | live `Date.now()` 入参；backtest 虚拟时刻入参；BlockClock 仅回测虚拟（`annotate` 在索引构建前） | M1 纯逻辑，M2/M5 只传 `now`；M5 用 `SystemClock::now_ms()` |
+| replay-yield | JS `createReplayYielder({now, schedule})`；回测主循环 `tick()`+`await` | M1 两阶段 `tick`/`complete` 观测语义；M2 用 `Instant` 或注入时钟；若未来接 tokio worker，用 `TimerScheduler` 类似接口注入，不属本契约必交付 |
 
 ---
 
@@ -128,7 +188,7 @@ new BlockClock({ blockIntervalMs = 450 } = {})
 
 - 校验：`!(blockIntervalMs > 0) || blockIntervalMs >= 1000` → throw（message `BlockClock: blockIntervalMs 须在 (0, 1000) 内，实际 ${value}`）。
   - 即合法区间**(0, 1000) 开区间**；等于 0/1000/负数/NaN 均抛。
-  - JS 允许数值字符串（`'450' > 0 && '450' < 1000` 为真，存为字符串）；Rust 公开 API 建议要求 f64（非数值解析失败），是否复刻字符串强转见 OPEN-QUESTION Q5。
+  - **Q5 裁定（Lead）：保留 JS 字符串强转原行为**。JS `new BlockClock({blockIntervalMs:'250'})` 因 `>`/`<`/`>=` 隐式 ToNumber 而接受并**原样存为字符串**（后续乘法 `(blk-_lastBlock)*blockIntervalMs` 再隐式转数；`'450'` 同）；`'0'`/`'1000'`/`'x'` 被拒；`timeOf('100', S)` 经 `Number()` 接受数字串。Rust 公开 API：typed 入口 `new(block_interval_ms: Option<f64>)` + `serde_json::Value` adapter 入口（或 `JsNumber` 归一化）**复刻 JS `Number()`/比较语义**：数字与数字字符串均可接受（数字串按 `js_number_parse` 转 f64 后参与运算；存储字段可统一存 f64——对数值结果逐位等价）；非数字字符串/`null`/布尔/对象按 JS 校验结果判 `Err`/throw。fixture 必须包含 `'250'` 与 `timeOf('100', S)` 两组（§13.1-13）。
 - 初始状态：`_lastBlock = null`，`_lastVt = null`，`stats = { blocks: 0, clampUp: 0, clampDown: 0, reanchored: 0, timeRegress: 0, noBlock: 0 }`。`blockIntervalMs` 可读属性。
 
 ### 4.3 `timeOf(blockNumber, blockTimeMs) -> number`
@@ -157,12 +217,27 @@ new BlockClock({ blockIntervalMs = 450 } = {})
    - 否则若 `y >= hi` → `y = hi - 1`；`stats.clampDown++`（节拍越过秒末 → 压到该秒最后一毫秒；**恰好等于 hi 也回钳**）
    - `_lastBlock = blk`；`_lastVt = lastSecMs + y`；`stats.blocks++`；返回 `_lastVt`。
 
-**不变量（单测断言）**：
-- 同块全部 tick 同刻；相邻块间隔 ≥ `blockIntervalMs`（抬升只会拉大间隔；回钳场景下理论间隔仍 ≥ interval？见 A13 随机流：断言 ≥400ms 在 ±1ms 抖动下；固定 450 节拍无回钳）。
-- 正常前进时 `Math.floor(vt/1000)*1000 === blockTimeMs 的秒桶`（A6b/A11）；`vt` 单调不减（含时间倒退时因 `s=0, y≥0` 恒不小于 `lastSecMs`，而 `lastSecMs ≤ _lastVt`）。
+**精确规则（逐条与 JS 实现 `block-clock.js` L75-87 对应）与不变量**：
+- **同块全部 tick 同刻**：`blk === _lastBlock` 直接返回 `_lastVt`，不增计数。
+- **秒桶对齐不是恒真、只在正常前进（`secMs >= lastSecMs`）成立**：推进分支 `y = lastPhase + (blk - _lastBlock)*blockIntervalMs`，`lo = s*1000`、`hi = (s+1)*1000`（`s = max(0, round((secMs - lastSecMs)/1000))`），再夹到 `[lo, hi)`：
+  - 无钳制：`_lastVt = lastSecMs + lastPhase + Δblk*interval = _lastVt_prev + Δblk*interval` ⇒ 相邻间隔 **恰为 `Δblk × blockIntervalMs`**。
+  - **`y < lo` → `clampUp`**：`y = lo`、`_lastVt = lastSecMs + s*1000 = secMs`（抬到当前秒初）。抬升只会**拉大**间隔（`gap = s*1000 - lastPhase > Δblk*interval`；仅 `secMs >= lastSecMs` 时可发生）。
+  - **`y >= hi` → `clampDown`**：`y = hi - 1`、`_lastVt = lastSecMs + (s+1)*1000 - 1 = secMs + 999`（**回钳到该秒最后一毫秒，返回 `S+999` 而非 `S+1000`**；`y == hi` 也回钳）。回钳场景间隔 `gap = (s+1)*1000 - 1 - lastPhase` **严格小于 `Δblk*interval`**，没有下界保护：`s=0` 时 `lastPhase` 可达 999 → gap 可为 0。**⚠删除旧文「相邻块间隔 ≥ blockIntervalMs」与「回钳场景理论间隔仍 ≥ interval」的错误断言**——JS 无任何防同刻/倒退保护。
+  - **同秒连续回钳（`gap=0`）**：同一秒内块连号且第一块已回钳到 `S+999` 后，下一块 `lastPhase=999`、`s=0`、`y=999+Δ*interval ≥ 1000` → 再次回钳到 `S+999`，**`vt` 相同（间隔 0）且 `clampDown` 每次 +1**。实测序列（S 为整秒）：`(100,S)→S`, `(101,S)→S+450`, `(102,S)→S+900`, `(103,S)→S+999`, `(104,S)→S+999`；stats `{blocks:5, clampUp:0, clampDown:2, reanchored:0, timeRegress:0, noBlock:0}`。
+  - **时间倒退（`secMs < lastSecMs`）**：`stats.timeRegress++` 但仍继续计算；`s = max(0, round(负数/1000)) = 0` ⇒ `lo=0, hi=1000`，结果落在 `[lastSecMs, lastSecMs+999]`（**不回块自身秒桶**）；同样可能 `clampDown`（`lastPhase=999` 时 gap=0）或 `clampUp` 不发生（`y>=lastPhase>0`）。
+  - **单调性**：`vt` 单调不减（每分支 `vt ∈ [lastSecMs, lastSecMs+999]` 且 `_lastVt = lastSecMs+lastPhase`；无钳制/回钳时 `vt ≥ _lastVt`；`clampUp` 仅 `s≥1` 时发生，`vt=lastSecMs+s*1000 ≥ lastSecMs+1000 > _lastVt`）。**但相邻间隔不单调**：首块锚 `S` 后下一块若跨秒 `clampUp` 到 `secMs`（例 `(100,S)`→`(101,S+1000)` 得 `S+1000`，gap=1000），之后回落到正常 450；连续回钳时 gap=0。
+  - **A13 说明**：`_test_backtest_block_clock.cjs` A13 对 seed=20261206 随机流断言 `minGap ≥ 400ms`（±1ms 抖动、固定 450 节拍且无回钳）——这是**该测试流上的经验性质，不是实现不变量**；Rust 实现不得据此加「保证间隔 ≥ interval」逻辑，只需按上述公式逐位实现。新 fixture 必须加入同秒连续回钳反证用例（§13.1-14）。
+- 正常前进（`secMs >= lastSecMs` 且未钳制/仅 clampUp）时 `Math.floor(vt/1000)*1000 === secMs`（A6b/A11）；`clampDown` 时同样 `=== secMs`（因为 `secMs+999` 仍在同秒）；仅 `timeRegress` 时秒桶等于上一块所在秒。
 - **首块必须锚在秒初**：`timeOf(100, S) = S`，而非 `S + 真实相位`；最多 20 个块内收敛到真实时刻 ±60ms（450ms 节拍下残差 = 初始相位 mod 50ms + 抖动，A15）。
-- 含停顿真实流（每 400 块 +1s 停顿）：协议 450ms 回钳 0 次（A16b），停顿由秒边界抬升（`clampUp`）逐次重新对齐，相邻间隔恒 ≥450ms（A16c）。
+- 含停顿真实流（每 400 块 +1s 停顿）：协议 450ms 回钳 0 次（A16b），停顿由秒边界抬升（`clampUp`）逐次重新对齐，该流上相邻间隔 ≥450ms（A16c，经验性质；`clampUp` 的 gap 由公式 `s*1000 - lastPhase` 决定，停顿后可显著大于 450，具体值以该流 fixture 录制为准）。
 - 真实出块 440ms 而用 450 节拍：回钳占比 >1%，节拍校验失败；显式 `blockIntervalMs=440` 校验通过（A17/A17b）。
+
+**`timeOf` 边界返回值清单**（按公式推导，均已实测锁定）：
+- 首块/倒退锚：返回 `secMs`（`block_time` 所在秒起点）。
+- `clampDown`：返回 `secMs + 999`（**不是 1000**）；连续同秒可重复返回同一值（gap=0）。
+- `clampUp`：返回 `secMs`（当前块所在秒初）。
+- 无钳制且 `secMs >= lastSecMs`：返回 `lastSecMs + lastPhase + Δblk*interval`（可由 `vt` 落点反算；与 `secMs` 同秒）。
+- `noBlock`（`blockNumber == null || !Number.isFinite(Number(blockNumber))`）：返回 `blockTimeMs` **原值**（**不**做 `floor/1000*1000` 取整！），`stats.noBlock++`，其余状态全不动。`blockNumber === ''`/`false` → `Number()` 为 0（非 null 且有限）→ 进入正常分支（`''` 不是 null）；`blockNumber = '100'` → 100；`blockNumber = NaN/Infinity`（JS 可传，JSON 用 `$jsNumber`）→ noBlock。
 
 **边界样例（真值表）**：
 
@@ -173,20 +248,23 @@ new BlockClock({ blockIntervalMs = 450 } = {})
 | `(101, S)` | `S+450` | blocks=2 |
 | `(102, S)` | `S+900` | blocks=3 |
 | `(103, S)`（y=1350 ≥1000） | `S+999` | blocks=4, clampDown=1 |
-| `(104, S+1000)` | `S+1000+449`（lastPhase=999，+450=1449 → 相对 lastSec=S 的 y=1449，s=1 → lastSec+1449） | clampDown 不变 |
-| `(200,S)`、`(201,S)`、`(202,S+1000)` | `S`、`S+450`、`S+1000`（y=900 < lo=1000 → 抬到 1000） | clampUp=1 |
-| `(203,S+1000)` | `S+1450`（phase 450） | — |
+| `(104, S)`（紧接上行；lastPhase=999, s=0, y=1449 ≥1000 → 再回钳） | **`S+999`（gap=0 同刻！）** | blocks=5, **clampDown=2** |
+| `(104, S+1000)`（另一条序列：103 后跨秒） | `S+1449`（lastPhase=999 +450=1449；s=1 → lastSec+1449，无钳制） | clampDown 不变 |
+| `(200,S)`、`(201,S)`、`(202,S+1000)` | `S`、`S+450`、`S+1000`（y=lastPhase(450)+450=900 < lo=1000 → 抬到 1000，gap=550） | clampUp=1 |
+| `(203,S+1000)` | `S+1450`（lastPhase=0? 注意：上块 vt=S+1000 ⇒ lastSecMs=S+1000, lastPhase=0, y=0+450=450 → vt=S+1450） | — |
 | 先 `(300,S)`、`(301,S)` 再 `(299,S+5000)` | `S+5000` | reanchored=1 |
-| 先 `(400,S+1000)` 再 `(401,S)` | `S+1000`（s=0, y=lastPhase(0)+450=450 → vt=S+1450? 注意：lastSecMs=S+1000，lastVt=s+1000+0；blk+1: y=0+450=450，vt=S+1450 ≥ S+1000；timeRegress=1）| timeRegress=1 |
-| `(null, S+123)`、`(undefined, S+456)` | 分别原样 `S+123`/`S+456` | noBlock=2，状态不变 |
+| 先 `(400,S+1000)` 再 `(401,S)` | `S+1000` 然后 **`S+1450`**（lastSecMs=S+1000, lastPhase=0, s=0, y=450 → vt=lastSecMs+450=S+1450；vt 单调不减但比块所在秒晚 1 秒） | timeRegress=1 |
+| 先 `(500,S+1000)` 再 `(501,S+1000)`（同秒回钳示例） | `S+1000`（首块锚秒初）然后 `S+1449`（y=0+450=450 < lo=1000 → 无钳制？注意 lastSecMs=S+1000, s=round(0)=0, lo=0, y=450 ∈[0,1000) → vt=S+1450！） | 本行仅作对照：首块锚在秒初时同秒下一块为 `S+1450`（不是回钳） |
+| `(null, S+123)`、`(undefined, S+456)`、`(NaN, S+7)` | 分别原样 `S+123`/`S+456`/`S+7`（**不取整秒**） | noBlock=3，状态不变 |
 
-> 最后一行「A8」对应 JS 单测断言 `vt >= S + 1000 && timeRegress===1`（精确值由上式给出 `S+1450`，fixture 可用精确值锁定）。
+> 「A8」对应 JS 单测断言 `vt >= S + 1000 && timeRegress===1`（精确值由上式为 `S+1450`，fixture 用精确值锁定）。**（103,S）→（104,S）连续回钳行是本 spec 新增的必锁反证用例（gap=0、clampDown=2）**。
 
 ### 4.4 `checkCadence() -> {ok, clampDownRatio, blocks, clampDown}`
 
 - `blocks = stats.blocks`
 - `clampDownRatio = blocks > 0 ? stats.clampDown / blocks : 0`（f64 除法，与 JS 一致）
 - `ok = clampDownRatio <= 0.01`（**含端**；blocks=0 时 ratio=0 → ok=true）
+- 返回对象键（JS 精确键名，**camelCase**）：`{ ok, clampDownRatio, blocks, clampDown }`；Rust 定义 typed `CadenceReport` 并 `#[serde(rename_all = "camelCase")]`（`ok: bool, clamp_down_ratio: f64, blocks: u64, clamp_down: u64`），对拍 JSON 键名逐键一致。
 - 回测引擎据此在 `clampDownRatio > 0.01` 时打 `[ERROR]` 留痕（M2 接线；源码锁 C6d：标注先于索引构建、ERROR 先于 per-token 索引）。
 
 ### 4.5 `annotate(ticks) -> number`
@@ -202,27 +280,43 @@ new BlockClock({ blockIntervalMs = 450 } = {})
 ### 4.6 Rust API 建议
 
 ```rust
+use crate::time::TimeMs;
 pub const DEFAULT_BLOCK_INTERVAL_MS: f64 = 450.0;
 
+/// JS stats 键：blocks/clampUp/clampDown/reanchored/timeRegress/noBlock（camelCase）
 #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct BlockClockStats {
     pub blocks: u64, pub clamp_up: u64, pub clamp_down: u64,
     pub reanchored: u64, pub time_regress: u64, pub no_block: u64,
 }
 
-pub struct BlockClock { /* block_interval_ms, last_block: Option<f64>, last_vt: Option<f64>, stats */ }
+/// JS checkCadence 返回键：ok/clampDownRatio/blocks/clampDown（camelCase）
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadenceReport {
+    pub ok: bool, pub clamp_down_ratio: f64, pub blocks: u64, pub clamp_down: u64,
+}
+
+pub struct BlockClock { /* block_interval_ms: f64, last_block: Option<f64>, last_vt: Option<TimeMs>, stats */ }
 
 impl BlockClock {
     pub fn new(block_interval_ms: Option<f64>) -> RicherResult<Self>;
-    pub fn time_of(&mut self, block_number: Option<f64>, block_time_ms: f64) -> f64;
-    pub fn check_cadence(&self) -> CadenceReport; // {ok, clamp_down_ratio, blocks, clamp_down}
-    pub fn annotate(&mut self, ticks: &mut [serde_json::Value]) -> usize; // 或 typed TickClockInput
+    /// JS 语义入口：`block_number` 为 `serde_json::Value`（null/缺失/数字/数字串/布尔/NaN 等）
+    /// —— 内部先按 JS `Number()` 归一（Q5）；`block_time_ms` 为 TimeMs。
+    pub fn time_of_value(&mut self, block_number: Option<&serde_json::Value>, block_time_ms: TimeMs) -> TimeMs;
+    pub fn time_of(&mut self, block_number: Option<f64>, block_time_ms: TimeMs) -> TimeMs;
+    pub fn check_cadence(&self) -> CadenceReport;
+    /// annotate 对 `serde_json::Value` 行只写 `vt`；M0 `Tick` 目前 `timestamp: Option<i64>` 且无 `vt` 字段——
+    /// M2 接线时按「扩展 Tick 加 `vt: Option<f64>`（serde skip_serializing_if none）」处理，或对拍走 Value。
+    pub fn annotate(&mut self, ticks: &mut [serde_json::Value]) -> usize;
     pub fn stats(&self) -> &BlockClockStats;
     pub fn block_interval_ms(&self) -> f64;
 }
 ```
 
-- 输入块号若来自 JSON，用 `serde_json::Value` 解析保留 JS `Number()` 语义（数字/数字串/布尔/null）；推荐 typed `Option<f64>` 主路径 + adapter 处理 quirks。
+- 输入块号若来自 JSON，用 `serde_json::Value` 解析保留 JS `Number()` 语义（数字/数字串/布尔/null/`$jsNumber` NaN/Infinity）；推荐 typed `Option<f64>` 主路径 + `time_of_value` adapter 处理 quirks。
+- **`annotate` 的 `vt` 承载**：JS `t.vt` 为 f64（可小数）。`rust/crates/richer-core/src/types.rs` 现有 `Tick.timestamp: Option<i64>` 且**无 `vt`**；M2 需扩展 `vt: Option<f64>`（序列化省略 None 与 JS「未 annotate 无键」对齐）或对拍以 `serde_json::Value` 行操作。`annotate` 判定 `t.timestamp == null` 为 JS 松散判空：`null`/缺失/`undefined` 跳过；`0` 合法；`timestamp` 为字符串数字时 JS 会做除法隐式转数——fixture 只用数值 timestamp（quirk 适配按 §13.1-7）。
 
 ---
 
@@ -347,7 +441,8 @@ impl BlockClock {
    - 确认窗：`label = 冻结${p.debounceMs}ms·证据${p.minTicks}tick·上限${Math.round(p.maxWaitMs / 1000)}s`；`groups[label] = (groups[label]||0) + 1`。
 2. `parts = []`
    - 若 `bypass > 0` → `parts.push('立即卖×' + bypass)`（**旁路恒排最前**）。
-   - 确认窗分组按 label 做 `localeCompare` 升序（注意不是数值排序：`"冻结1000…" < "冻结1500…" < "冻结2500…" < "冻结3500…证据5…" < "冻结3500…证据8…" < "冻结8000…"`，而 `"冻结800ms"` 排在 `"冻结8000ms"` 之前/之后取决于字符比较——`"800"` 与 `"8000"` 前缀相同，`"冻结800ms"` 中 `m`(109) < `"冻结8000ms"` 中 `0`(48)? 实际 `'800ms'` vs `'8000ms'`: 第 4 字符 `m`(109) vs `0`(48)，故 `"8000ms"` 排在 `"800ms"` 前）。**实现须与 Node 默认 locale 的 `localeCompare` 逐条锁定；建议 fixture 覆盖多值并要求 Rust 采用码点比较（对现行标签集实测一致），差异列 OPEN-QUESTION Q6**。
+   - 确认窗分组按 label 做 `localeCompare` 升序（**不是数值排序**）。**Q6 裁定（Lead）/实测**：当前 Node 默认 locale 下 `localeCompare` 与 UTF-8 码点（runes/字节）升序对**全部现行标签集**一致；且 `"冻结8000ms"` **排在 `"冻结800ms"` 前**（前缀 `800` 相同，下一字符 `'0'`(48) < `'m'`(109)；实测 `'冻结8000ms'.localeCompare('冻结800ms') === -1`）。当前顺序示例：`冻结1000ms… < 冻结1500ms… < 冻结2500ms… < 冻结3500ms·证据5… < 冻结3500ms·证据8… < 冻结8000ms… < 冻结800ms…`（⚠不是 `"冻结800ms"` 在 `"冻结8000ms"` 前；旧 spec 的「之前/之后」二选一措辞已删）。
+   - **Rust 复刻要求**：采用**确定性比较器**——UTF-8 字节序（等价 Unicode 码点序；对现行标签/类型 id 与 Node 实测逐位一致），**不依赖 locale/ICU**；fixture `sell_debounce_summarize` 必须锁定现行全部标签组合与边界（800/8000/3500 多证据、byType 键），并在 `divergence.json` 登记「不复刻 ICU 全量排序；未来出现非 ASCII 顺序差异或 locale 敏感字符时重评」。不得使用本地化排序。
    - 每个分组 `parts.push(`${label}×${n}`)`。
 3. 按类型覆盖统计（**独立第二趟遍历**）：
    - `for s of strategies || []`：跳过 `!s || s.action !== 'sell' || s.bypassDebounce === true`（注意：只跳过严格旁路；**此趟不调 `resolveSellLegDebounce`**）。
@@ -377,7 +472,7 @@ impl BlockClock {
 ### 5.4 与引擎/回测差异（消费侧契约，实现接线时对齐）
 
 - 两引擎 `_evaluateSellPath`（实时/回测、`_evaluateSellPathAt`）分流：调用 `resolveSellLegDebounce(leg, pointTypeId)`；`immediate=true` → `clear(token)` 并立即 `_emitSellSignal(..., {mode:'bypass'})`；否则 `touch(token, tick, { ...params, ...(typeKey?{typeKey}:{}) })`，返回 `{success:false, reason:'卖出确认去抖中'}`。
-- 触发腿的 pointType 来源：优先门层分类产物 `pointType.type`（`_factorSellFilterEvaluate` 返回），无产物时现分类（`sell-point-type-router`）；卖过滤门关闭时现分类。`touch` 第三参为新建对象（无 `typeKey` 键时确实不携带该键，D5b 断言 `!('typeKey' in params)`）。
+- 触发腿的 pointType 来源（`AbstractTradingEngine._sellDebounceTypeKey`，L2924-2930）：**先门控 `if (!strategy || !strategy.sellDebounceByType) return null;`**——腿无 `sellDebounceByType` 时不分类、`typeKey` 恒 `null`；腿有 byType 时，若门层分类产物 `pointType.type` 为字符串则直接用，否则（无产物/非字符串）走现分类（`sell-point-type-router`）；卖过滤门关闭时现分类。`touch` 第三参为新建对象（无 `typeKey` 键时确实不携带该键，D5b 断言 `!('typeKey' in params)`）。
 - 旁路留痕对象 `{mode:'bypass'}`；确认窗 fire 重评仍真才写 `sellDebounceFireTrace(info, fireTs)` 到 `signal.metadata.sellDebounce`；硬出口不传留痕（`metadata` 无 `sellDebounce` 键）。
 - 回测 `fireTs` 为虚拟时刻（如 4512），实时 `fireTs=Date.now()`；`ticks` 为 `info.ticksSeen`；`waitMs` 按上式。
 - `sellDebounceByType` 优先于 raw `sellDebounce.byType`；`StrategyEngine.normalizeSellLegDebounce` 负责合法性（三键齐全/数字字符串转 Number/键序归一/未知键/上界/整数/byType 校验），本模块只读不验。
@@ -398,8 +493,12 @@ pub struct SellDebounceResolution {
     pub type_key: Option<String>, // serde rename typeKey
 }
 pub fn retired_sell_debounce_keys(ws_section: Option<&serde_json::Value>) -> Vec<&'static str>;
-pub fn sell_debouncer_ctor_params(mode: &str) -> SellDebouncerCtorParams; // onFire 在 Rust 侧为回调由消费方持有
+/// onFire 原样透传语义：泛型持有回调（fixture 只断言其余 4 字段；`onFire` 同一性为 js-only 断言）
+pub fn sell_debouncer_ctor_params<F>(mode: &str, on_fire: F) -> SellDebouncerCtorParams<F>;
 pub fn sell_leg_debounce_by_type<'a>(strategy: Option<&'a serde_json::Value>) -> Option<&'a serde_json::Value>;
+/// Q9 裁定：typeKey 形参为 Option<&str>；引擎域恒传字符串 sellPointType id（含 ''）。
+/// 数字/布尔等非字符串 typeKey 由 adapter 先按 JS String() 归一（hasOwnProperty 属性键匹配），
+/// 返回值 typeKey 用归一后的字符串；JS 原返回 number 5 的 quirk 记 divergence/js-only（fixture 不含）。
 pub fn resolve_sell_leg_debounce(strategy: Option<&serde_json::Value>, type_key: Option<&str>) -> RicherResult<SellDebounceResolution>;
 pub fn sell_debounce_bypass_trace() -> BypassTrace;
 pub fn sell_debounce_fire_trace(info: &FireInfo, fire_ts: f64) -> FireTrace;
@@ -409,6 +508,7 @@ pub fn max_sell_debounce_ms(strategies: Option<&[serde_json::Value]>) -> RicherR
 
 - 输入侧建议保留 `serde_json::Value` 视图（因 `hasOwnProperty`、`typeof`、`Number.isFinite` 对缺失/null/字符串/数组的区分），或定义与 JSON 同构的 typed 结构并在反序列化时拒绝类型错配。
 - `Error` 的 message 需逐字复刻（至少 id/`去抖配置非法`/JSON 段），供日志与 D7 测试子串。
+- **Q9（非字符串 typeKey）裁定**：函数签名 `type_key: Option<&str>`；`typeKey` 为 falsy（`null/''`）不做覆盖查找（与 §5.3 第 2 步一致：`''` 是 falsy → 不查覆盖表；注意 `resolve` 中 `typeKey ? ...` 对 `''` 为假）；数字/布尔等非字符串输入由 adapter `String()` 转换后进入 Rust API（等价 `hasOwnProperty(bt, 5)` → `'5'`）；JS 命中后返回原 number 的 quirk 标 js-only 并在 `divergence.json` 登记。fixture 覆盖 7 个 sellPointType id + 未知字符串 + `''` + null/缺省。
 
 ---
 
@@ -498,7 +598,7 @@ impl ReplayYielder {
 
 ---
 
-## 7. `SellConfirmDebouncer.js`（M1 建议，richer-core）
+## 7. `SellConfirmDebouncer.js`（M1 已定，richer-core）
 
 ### 7.1 范围与导出
 
@@ -514,9 +614,16 @@ impl ReplayYielder {
 
 `new SellConfirmDebouncer({ debounceMs, minTicks = 0, maxWaitMs = 120000, mode = 'real', onFire })`
 
-- `debounceMs` **无缺省**（缺省 undefined；`undefined <= 0` false，建 pending 时 timer/比较用 undefined 行为见下；引擎经 `sellDebouncerCtorParams` 传 `debounceMs:0`）。
-- `mode`: `'real'` 默认 | `'virtual'`；其它值按 `mode === 'virtual'` 判定（非 virtual 走 real 分支）。
+- 构造**无任何校验**（JS L87-95 直接赋值；见 §3 通则例外）：`debounceMs` 可缺省/`undefined`/`NaN`/非数；`minTicks` 默认 `0`；`maxWaitMs` 默认 `120000`；`mode` 默认 `'real'`（仅 `mode === 'virtual'` 走 virtual，其余一律 real）。
+- `debounceMs` **无缺省（JS 为 undefined）——Q11 裁定：以 JS 实际构造行为为准**。精确行为（已用 JS 探针确认）：
+  - `undefined <= 0` 为 `false`（NaN 比较同理）→ 不触发即时 fire 分支，进入正常 pending 建 entry；
+  - entry 固化 `debounceMs = undefined`；
+  - `_tryFire`：`elapsed = now - startTs`，`timeOk = elapsed >= undefined` → `false`（永假）→ **时间门永远不通过**；
+  - `armed = minTicks > 0`：若 `minTicks=0`（默认）则 `!armed` 为真但 `timeOk` 恒假 → virtual `advance` 永不 fire（pending 永留存）；若 `minTicks>0` 且 `maxWaitMs>0`（默认 120000），`advance` force 条件只依赖 `nowTs-startTs >= maxWaitMs` → 到上限可 **强制 fire**（forced:true）；real 模式 `maxTimer` 同理到点 `_fire(..., true)`；
+  - real：`setTimeout(fn, undefined)` 在 JS 中被规范/Node 视为 **0ms**（异步下一轮触发，非同步）→ debounceTimer 很快到点，但回调 `_tryFire(now,false)` 因 `timeOk=false` 不 fire（证据不足转等待）；maxTimer（若有）照旧强制。
+  - **Rust 契约**：构造签名 `debounce_ms: Option<f64>`（`None` = JS `undefined`；`Some(0.0)` = `sellDebouncerCtorParams` 的 0）并按上述逐条复刻（时间比较用 JS `>=` 语义：`Option<f64>` 的 None 永远 timeOk=false；`Some(NaN)` 同样 false；real 的 `set_timeout` delay=None 归一 0 见 §3.5）。不得把 `None` 静默当 0。
 - `pending: Map<tokenAddress, Entry>`；`stats = { fired: 0, suppressed: 0, forceFired: 0, deduped: 0 }`。
+- 状态复位：`clear`/`clearAll` 清 pending 与 timer，**不改 stats 四计数**；`_fire` 后 pending 删除、stats.fired++（force 时 forceFired++）；`debounceMs<=0` 即时路径 stats.fired++ 但不建 pending。
 - `get size()`：`pending.size`。
 
 **入口 Entry（virtual / real 共有字段）**：
@@ -555,13 +662,15 @@ return `${tx}:${li}`
 4. `minTicks = opt.minTicks != null ? opt.minTicks : this._minTicks`；`maxWaitMs` 同理。
 5. `key = tickIdentity(tick)`
 6. `existing = pending.get(tokenAddress)`
-7. **若已 pending**（首真起算，后续 touch 不重置、不修改已固化的三键/`typeKey`）：
+7. **若已 pending**（首真起算，后续 touch 不重置、不修改已固化的三键/`typeKey`/`startTs`/**`existing.tick`**）：
    - 若 `key != null && existing.seenKeys.has(key)` → `stats.deduped++`；`return`（**不增 suppressed、不计证据、不触发 fire 检查**）。
    - `stats.suppressed++`
    - 若 `tick != null`：
      - `existing.ticksSeen++`
+     - **`existing.tick` 不被后续 touch 更新**（JS L128-141 只改 `ticksSeen`/`seenKeys`，fire 回调恒带**首真 tick**对象）——后续更「新」的 tick 也不替换。
      - 若 `key != null && existing.seenKeys.size <= existing.minTicks` → `seenKeys.add(key)`（**封顶 ≤ minTicks+1**：初始 arm 键占 1；在 size 为 `minTicks+1` 后不再加。注意 `minTicks=0` 时初始有键 size=1 > 0，永不再加；初始无键 size=0 <= 0 可加一次达到 1。封顶后重复 key 不再被拦截，但 `ticksOk` 已单调为真，零行为差异——文档化）。
    - 若 `this._mode === 'real'` → `this._tryFire(tokenAddress, existing, Date.now(), false)`（双门即时检查；时间未到等 debounce timer；证据凑齐且时间到则即时 fire）。
+   - 若 `tick == null`：不增 `ticksSeen`、不改 `tick`/`seenKeys`；virtual 下不 fire（无 advance）；real 下仍执行 `_tryFire(now,false)`（可能 fire，若时间到且 `!armed || ticksSeen>=minTicks`）。
    - `return`
 8. **无 pending**：
    - **virtual**：
@@ -628,7 +737,14 @@ return `${tx}:${li}`
 | `advance` | 生效 | no-op |
 | timer | 无 | debounceTimer 必设；maxTimer 仅 `armed && maxWaitMs>0` |
 
-- **Rust 实现建议**：核心状态机与驱动解耦。提供 `VirtualDebouncer`（同步、无 Timer，`advance(now)` 确定性）与 `RealDebouncer<S: TimerScheduler, C: Clock>`（注入 `now_ms()`/`set_timeout(ms, cb)`/`clear(handle)`；M5 用真实定时器，单测用假调度队列）。两者共享 entry 逻辑/双门/fire 快照，确保语义一致；JS 测试的 real 模式断言（sleep 阈值）在 Rust 用假时钟逐条复刻（不要真实 sleep）。
+- **Rust 实现（Lead 裁定 Q10）**：**单一 `SellConfirmDebouncer` 纯状态机**（不读时钟、不建 timer），提供：
+  - `touch(token, tick, leg_opts, now_ms: Option<TimeMs>)`：virtual 用 `tick.timestamp`（`touch` 不传 now）；real 用 `now_ms`（M5 传 `Clock::now_ms()`）。或按模式拆 `touch_virtual`/`touch_real`——语义与方法清单见 §7.4；返回 `TouchOutcome`（`Fired { fire_ts, info, tick }` 即时 fire 时携带，或 `Pending`/`Noop`）。
+  - `advance(now_ms: TimeMs)`（virtual；real no-op）。
+  - `on_debounce_timer(token, now_ms) -> Option<FireEvent>`（real：`_tryFire(token, stored_entry, now, false)` 的等价入口；entry 已不在 pending → no-op）。**注意**：JS 闭包捕获 `entry` 引用，即使 pending 被替换/删除后 timer 仍会调 `_tryFire(tokenAddress, entry, ...)` → `_fire` 会 `pending.delete(token)` 并 fire 该旧 entry！M1 driver 必须把「timer 注册时的 entry 快照/epoch」随 handle 传给 `on_*_timer`（或保存 `entry` 在 timer 捕获中），**不得**只按 token 查当前 pending——以逐位复刻 JS 捕获语义（正常流程下 pending 同 epoch；fixture 加「clear 后旧 timer 不会触发」由 `clear_timeout` 保证 + 「重入替换」用例）。`on_max_timer(token, now_ms)` → `_fire(token, captured_entry, now, true)`（直接 force，不过双门）。
+  - `clear(token)` / `clear_all()` / `size()` / `stats()`；`clear`/`clearAll` 需返回被清 timer handles（或调用注入的 `TimerScheduler::clear_timeout`）——纯状态机可把 handle 一并保存在 entry 中，由 driver 在调用 clear 后读回/清。
+  - **real driver（M2/M5，非 M1 实现）**：按 §3.5 `TimerScheduler`：首真 touch 时注册 Debounce timer（delay=`debounceMs`，None→0）与（`armed && maxWaitMs>0` 时）MaxWait timer；已 pending 的 touch 不重注册 timer（JS L136-141 只做 `_tryFire(now,false)`）；`_fire` 内先 clear 两个 handle 再删 pending 再 onFire；real 的 `_fire`/`_tryFire` 时刻 = 回调执行时 `Clock::now_ms()`（FakeScheduler 的 `fired_at`）。
+  - **常量/阈值/边界/错误/复位汇总**：默认 `minTicks=0`、`maxWaitMs=120000`、`mode='real'`；`armed = minTicks > 0`；force 仅 `armed && maxWaitMs > 0` 且 `nowTs-startTs >= maxWaitMs`（含端，virtual）或 maxTimer 到期（real，不受证据/时间门）；双门 `elapsed >= debounceMs` 与 `!armed || ticksSeen >= minTicks`（均含端）；`debounceMs<=0` 即时 fire 走 3 参 `onFire(token, tick, mode==='virtual' ? tick.timestamp : now)`（**virtual tick=null 读 `tick.timestamp` 抛 TypeError——按 JS 原样，不兜底**）且 stats.fired++、无 pending、无 info；`seenKeys` 上界 `minTicks+1`；`typeKey` 经 `String()`（`''` 保留、null/undefined→null）；`_fire` 中若 `onFire` 抛错异常向上传播且状态已清；`clear`/`clearAll` 不清 stats；invalid `mode` 非 `'virtual'` 一律走 real。
+  - 两个 debouncer（SellConfirm / Tick）共享同一 `Clock`/`TimerScheduler` 契约与 FakeScheduler 协议（§3.5），fixture 的 real 用例由 JS 侧 fake Date.now/setTimeout harness 录制确定性 transcript（禁止真实 sleep）。
 
 ### 7.7 与引擎/回测差异（消费侧）
 
@@ -639,7 +755,9 @@ return `${tx}:${li}`
 
 ---
 
-## 8. `TickDebouncer.js`（M1 建议，richer-core）
+## 8. `TickDebouncer.js`（M1 已定，richer-core）
+
+（常量/阈值/边界/错误/复位汇总：默认 `mode='real'`、`debounceMs`/`maxWaitMs` 无缺省（undefined）；构造无校验无 throw；`debounceMs<=0` → 即时 fire（stats.fired++，3 参 onFire，virtual `touchTs===undefined ? tick.timestamp : touchTs`，real `now_ms`）；`maxWaitMs>0` 才启用 maxWait；到期全闭区间；`fireTs=min(lastTouch+debounceMs, burstStart+maxWaitMs || Infinity)`；virtual tick=null 抛 TypeError、real tick=null 透传；`clear`/`clearAll` 不 fire 不重置 stats；`onFire` 抛错传播且状态已删。）
 
 ### 8.1 范围与导出
 
@@ -653,10 +771,12 @@ return `${tx}:${li}`
 
 `new TickDebouncer({ debounceMs, maxWaitMs, mode = 'real', onFire })`
 
-- `debounceMs`、`maxWaitMs` 无缺省（引擎总传）；`mode` 默认 `'real'`。
-- `pending: Map<tokenAddress, Entry>`；`stats = { fired: 0, suppressed: 0 }`。
-- Entry：virtual `{burstStart, lastTouch, tick}`；real `{burstStart, tick, timer, maxTimer}`。
+- `debounceMs`、`maxWaitMs` 无缺省（JS 为 undefined；引擎总传数值，单测/独立构造可传任意值）；`mode` 默认 `'real'`（仅 `=== 'virtual'` 走 virtual）。
+- **构造无校验**（JS L23-30 直接赋值；见 §3 通则例外）：`debounceMs=undefined` 时 `undefined <= 0` 为 false → 进入 pending；virtual `advance` 的 `silent >= undefined` / `sinceBurst >= undefined` 均 false、`dueSilent = lastTouch + undefined = NaN`；real `set_timeout(undefined)` 归一 0（§3.5）但回调仍按 timer 语义走;`maxWaitMs=0`/负数/NaN/`undefined`（缺省）关闭 maxWait（`maxWaitMs > 0` 恒 false）；`debounceMs` 为 NaN 同理不即时 fire、永不到期。Rust 用 `Option<f64>` 保留缺失语义（`None` 按 JS undefined 精确复刻，不得静默当 0；`Some(0.0)` 才是即时 fire）。
+- `pending: Map<tokenAddress, Entry>`；`stats = { fired: 0, suppressed: 0 }`（`clear`/`clearAll` 不清 stats）。
+- Entry：virtual `{burstStart, lastTouch, tick}`；real `{burstStart, tick, timer, maxTimer}`（`maxTimer` 初始 null/None）。
 - `get size()`。
+- **不变量/常量**：burst 内每 tick 重置 `lastTouch` 与 `tick`（`burstStart` 不复位）；`suppressed++` 仅已有 entry 时；`fired++` 仅真正 fire 时（含 debounce<=0 即时）；到期判定全闭区间 `>=`；`fireTs = min(lastTouch+debounceMs, maxWaitMs>0 ? burstStart+maxWaitMs : Infinity)`；`advance` 按 `[...pending]` 快照遍历（Map 插入序）；`clear`/`clearAll` 只清 timer/pending 不 fire。
 
 ### 8.3 `touch(tokenAddress, tick, touchTs)`
 
@@ -690,7 +810,17 @@ return `${tx}:${li}`
     - `dueBurst = maxWaitMs > 0 ? e.burstStart + maxWaitMs : Infinity`
     - `fireTs = Math.min(dueSilent, dueBurst)` —— **到期即结算（T208）**：`fireTs` 是条目真实到期时刻（两腿先到者），不是 `nowTs`；到期条件保证 `fireTs <= nowTs`，无需钳制。
     - `pending.delete(token)`；`stats.fired++`；`onFire(token, e.tick, fireTs)`
-- 尾 drain：回放收尾 `advance(lastTickTs + 10min)` 也按真实到期时刻 fire（F1：lastTickTs=60000、debounce 200 → fireTs=60200，不是 60200+600000? 实际 620000；断言 60200）。
+- 尾 drain（**已核对 JS 单测 `_test_tick_debouncer.cjs` L114-115**）：回放收尾调用 `advance(lastTickTs + 10 * 60 * 1000)` = `advance(60000 + 600000)` = `advance(660000)`；也按真实到期时刻 fire（F1：lastTickTs=60000、debounce 200 → fireTs=**60200**，**不是推进时刻 660000**，也不是 620000/600000）。Q12 裁定：尾 drain 常量（`10*60*1000`）由 M2 spec 锁定并进 M2 任务卡与 fixture；本 spec 只锁 debouncer「到期即结算」语义（上述调用序列作为 fixture `td_tail_drain_F` 输入）。
+- 边界补充（均入 fixture）：
+  - `touchTs=null`（virtual）：`ts = null`（**`=== undefined` 才回退，null 不回退**）；`burstStart=null, lastTouch=null`；`advance(nowTs)` 时 `nowTs - null` 按 JS 数值为 `nowTs` → `dueSilent = null + debounceMs = debounceMs` → fireTs=debounceMs（例 debounce 200、advance(1e9) → fireTs=200）。
+  - `touchTs=0`：合法不回退，作为 0 时刻参与。
+  - `touchTs` 为小数：原样参与 f64 运算。
+  - `debounceMs<=0` 且 virtual `touchTs=null`：即时 fireTs=`null`（`touchTs === undefined ? tick.timestamp : touchTs` 返回 null，不做数值化）；`onFire` 第三参可为 null。
+  - virtual 模式 `tick=null`：`tick.timestamp` 读取抛 TypeError（`debounceMs<=0` 分支与正常 `ts` 计算分支都会读）——按 JS 原样（不兜底）；real 模式 `tick=null` 合法（透传给 onFire）。
+  - `maxWaitMs=0`/负/NaN：`maxWaitMs > 0` false → 无 maxWait 门/无 maxTimer；`dueBurst = Infinity`。
+  - `advance` 遍历时 `onFire` 内重入 `touch` 同 token：`pending.delete` 已先做，新 entry 进入 Map；`[...pending]` 快照不含新 entry（本趟不处理），且若新 token 插入 Map，下一趟按 Map 插入序在末尾。
+  - 多 token 到期顺序：`[...pending]` 快照按 Map 插入序（非到期先后）。
+  - `clear`/`clearAll` 后 stats 保持原值，旧 timer 已清。
 - 例：A 段 touch 25000 → advance 25100 未到期 → advance 35000 fireTs=25200（不是 35000），tick=25000。
 - C 段：touch 0,300,600,900（debounce 200, maxWait 1000）；advance 1200：silent=300>=200 且 sinceBurst=1200>=1000；dueSilent=1100，dueBurst=1000 → fireTs=1000。
 - 持续 touch 0,990（debounce 500, maxWait 1000）；advance 1001：silent=11<500，sinceBurst=1001>=1000 → 到期；dueSilent=1490，dueBurst=1000 → fireTs=1000。
@@ -703,16 +833,16 @@ return `${tx}:${li}`
 
 ### 8.6 边界与反证
 
-- `debounceMs=0`（或负）：touch 即 fire；virtual `fireTs = touchTs ?? tick.timestamp`（E1：tick 77000 → 77000）；real `Date.now()`。
+- `debounceMs=0`（或负）：touch 即 fire；virtual **`fireTs = touchTs === undefined ? tick.timestamp : touchTs`**（**JS 严格 `=== undefined` 判定：`touchTs=null` 不回退而是原样 null，`touchTs=0` 不回退；旧文 `touchTs ?? tick.timestamp` 写法错误已改**）；E1：tick 77000、无 touchTs → 77000；real `Date.now()`。
 - virtual `touchTs`（T308）：同一块多 tick 共享 `vt`，`touch` 用 vt 记 lastTouch/burstStart；未到片/到期由主循环在每 tick 前 `advance(tickNow)` 以同一 vt 推进；B2 断言 200ms 去抖下块 1000 的 3 笔合并成一次（fireTs=S+200），下一块 1001（vt S+450）在 650ms 到期。B1 时钟关（整秒）同秒两块合并。
 - 600ms 去抖 > 450ms 块间隔：跨块合并；B3 `advance` 在 S+1000 时：lastTouch=450（块 1001 vt），burstStart=0（块 1000 vt），silent=550<600 但 sinceBurst=1000>=maxWait 1000 → fireTs=min(450+600=1050, 0+1000=1000)=1000（断言 S+1000）。
 - `maxWaitMs > 0 && !entry.maxTimer`：real 首 touch 设 maxTimer；后续 touch 清 debounceTimer 重设但不改 maxTimer；maxTimer 可能与新 debounceTimer 竞赛，先到者 fire 并清另一个；`fire` 闭包查 pending，若已 fire/clear 则 no-op。
 - 异常：`onFire` 抛错传播（状态已删）；`clear` 后旧 timer 已清。
-- Rust：与 §7 相同分 `VirtualTickDebouncer` + `RealTickDebouncer<C,S>`；核心为 `touch_virtual`/`advance` 纯逻辑。
+- Rust（Q10）：**单一 `TickDebouncer` 纯状态机** + M5 real driver（§3.5 同一 `Clock`/`TimerScheduler`）：`touch_virtual(token, tick, touch_ts: Option<TimeMs>)`、`touch_real(token, tick, now_ms)`、`advance(now_ms)`、`on_debounce_timer(token, captured_entry_epoch, now_ms)`、`on_max_timer(token, captured_entry_epoch, now_ms)`、`clear(token)`、`clear_all()`、`size()`、`stats()`。real fire 闭包捕获「注册时 entry」并按 `pending.get(token)` 存在性检查：JS `fire` 闭包内 `const e = this.pending.get(tokenAddress); if (!e) return;`——**它读的是当前 `pending.get(token)` 而非闭包旧 entry**（与 SellConfirm 的闭包捕获 entry 不同！），故 Tick real driver 的 timer 到期只需查 `pending.get(token)`：不存在→no-op；存在→清 `e.timer`/`e.maxTimer`、`pending.delete`、`stats.fired++`、`onFire(token, e.tick, now_ms)`（**取最新 `e.tick`**）。`maxTimer` 仅首 touch 创建（`max_wait_ms > 0 && !entry.max_timer`），后续 touch 只重置 debounce timer；`burstStart` 首 touch 时取 `now_ms` 后不复位；`touchTs` 在 real 被忽略（`unreachable` 不透传）。`debounceMs<=0` real 直接 `now_ms` fire（不建 pending/timer）；virtual 走 `touchTs === undefined ? tick.timestamp : touchTs`。
 
 ---
 
-## 9. `BuySignalThrottle.js`（M1 建议，richer-core）
+## 9. `BuySignalThrottle.js`（M1 已定，richer-core）
 
 ### 9.1 范围与导出
 
@@ -771,6 +901,12 @@ return `${tx}:${li}`
    - **`fireCount` 不回退**（早买仍占次数帽名额）。
    - 只认最新一次：多次 `admit` 后 `prev*` 只保留紧邻上一次；已被撤过（prev 缺失）再调返回 false。
    - 多次 admit 时每次覆盖 prev：admit#1（prev=-Inf）、admit#2（prev=#1 锚）；unanchor #2 恢复 #1 锚并删 prev → 再 unanchor 返回 false。
+   - 撤回首次发射：`prevFireAt = -Infinity` 被恢复回 `lastFireAt`（**`delete` 不是设 undefined**；但 `prevFireAt === undefined` 判定撤过与否 → 撤回首次后锚回 −∞、`prevFireAt` 键消失 → 下一次 admit 立即可发且 `prevFireAt` 再记 `-Infinity`）；`prevFireTicks` 同理。
+   - **既有 oracle（`test/_test_entry_premise.cjs` L786-812 J1/J2/J2b，已实测通过）**：
+     - **J1**：`admit(ADDR,1000)` 放行 fireCount=1 → `unanchor(ADDR,1000)===true` → `admit(ADDR,1500)` 放行 fireCount=2（早买后 0.5s 确认腿可发）→ `admit(ADDR,2000).ok===false`（确认腿自身冷却）→ `unanchor(ADDR,1000)===false`（第二次撤回失败）；次数帽场景：cap=2，admit(0) 撤锚 → admit(1) 放行 fireCount=2 → admit(99999).ok===false（帽不回退）。
+     - **J2**：不撤回时 `admit(1000)` → `admit(1600)` 返回 `{ok:false}` 且 reason 匹配 `/冷却中/`；撤回后同序列 `admit(1600).ok===true`。
+     - **J2b**：未知票 `unanchor('0xnone',1000)===false`；`admit(ADDR,1000)` 后 `unanchor(ADDR,999)===false`（早于锚）、`unanchor(ADDR,3001)===false`（距锚>2000ms）、`unanchor(ADDR,NaN)===false`、`unanchor(ADDR,undefined)===false` 且锚不动（`admit(ADDR,2500).ok===false`、`admit(ADDR,4000).ok===true` 满 3 秒放行）。
+   - **Q7 裁定（Lead）**：内部锚表示自由——Rust 用 `last_fire_at: Option<f64>`（`None` ≡ JS `-Infinity`；`states` Map 无条目 ≡ 从未发射/被 clear）与 `prev_fire_at: Option<Option<f64>>`（`None` ≡ `prevFireAt === undefined`（键缺失/已撤）；`Some(None)` ≡ JS `prevFireAt = -Infinity`；`Some(Some(x))` ≡ x），`last_fire_ticks` 同构；**对外只要求 `admit` 返回值、`unanchor` bool、getters 与三观测计数逐位一致，不要求序列化内部状态**；若要输出内部态，`-Infinity` 用 `{"$jsNumber":"-Infinity"}` 编码（fixture 可读但不强制）。
 
 ### 9.5 `clear()`
 
@@ -783,11 +919,17 @@ return `${tx}:${li}`
 - 输入 `tickCount = factorResults.tradeCount`（FA 全量链上交易计数）。
 - 配置：`fourmemeWs`/`flapWs`（`_mergedWsConfig`）键 `buySignalCooldownMs`、`buySignalMaxPerToken`、`buySignalCooldownTicks`；default.json 三 ws 段有 `buySignalMaxPerToken`（实验级）；引擎 stop 调 `clear()`。
 - 与腿级冷却/`maxExecutions` 分层：腿级（成交口径，StrategyEngine）→ 引擎 signalDebounce（tick 合并）→ 本类（信号发射口径，token 级跨腿共享，被拦不落行）。
-- Rust：`State::anchor: Option<f64>`（None = JS `-Infinity`）；`prev_anchor: Option<Option<f64>>`（None = JS `prevFireAt === undefined`，Some(None) = JS `prevFireAt = -Infinity`）；`unanchor` 判定与恢复按上述精确映射（见 OPEN-QUESTION Q7：内部表示可换，但行为与返回/fireCount/锚恢复逐位一致即可）。返回 reason 字符串按 JS 模板逐字；数字格式化用整数 ms/ticks（`Math.round` 后为整数）。
+- Rust：`State::anchor: Option<f64>`（None = JS `-Infinity`）；`prev_anchor: Option<Option<f64>>`（None = JS `prevFireAt === undefined`，Some(None) = JS `prevFireAt = -Infinity`）；`unanchor` 判定与恢复按上述精确映射（Q7 已裁定：内部表示自由，行为与返回/fireCount/锚恢复逐位一致即可）。返回 reason 字符串按 JS 模板逐字；数字格式化用整数 ms/ticks（`Math.round` 后为整数）。
+- **常量/阈值/边界/错误/复位汇总（§9 完整核对）**：
+  - 常量：默认 `cooldownMs=3000`、`maxPerToken=5`、`cooldownTicks=0`；`unanchor` 窗口 `2000ms`（含端）；冷却/帽/ticks 关闭条件 `<=0`（`>0` 才启用）；首次锚 `-Infinity`。
+  - 参数归一：`Number.isFinite(v) ? max(0, floor(v)) : 缺省`；`0.9→0`、`-1→0`、`'3000'`/`null`/`NaN`/`Infinity`/`undefined`→缺省；小数向下取整；`cap` 判定先于冷却先于 ticks 先于记账。
+  - 边界：冷却 `now-lastFireAt === cooldownMs` 放行（`<` 才拦）；tick 恰 `+cooldownTicks` 放行；`tickCount` 缺失/NaN/±Infinity 跳过 tick 门且不记 `tickDropped`；被拦不建 state、不记账、不续窗；`clear` 清 Map 保留三观测计数与（fireCount 随 state 清）；`unanchor` `diff=2000` 可撤、`diff=2001` 拒、`emission<lastFireAt` 拒、非 number/非有限拒、`prev` 缺失拒。
+  - 错误：`admit`/`unanchor` 不抛错（任意输入返回对象/false）；reason 三条模板逐字（`Math.max(0, Math.round(diff))` 后转串，非有限 tickCount 不进 reason）。
+  - 状态复位：`clear()` 清 `_states`；观测计数 `cooldownDropped/tickDropped/capDropped` 保留（fixture 断言）；进程重启归零。
 
 ---
 
-## 10. `FpRetryTracker.js`（M1 建议，richer-core）
+## 10. `FpRetryTracker.js`（M1 已定，richer-core）
 
 ### 10.1 范围与导出
 
@@ -829,9 +971,9 @@ return `${tx}:${li}`
 **`recordResult(token, pass, reason, nowMs) -> null | { pass, exhausted, remaining, attempts }`**
 
 - 无 pending → `null`。
-- `p.attempts.push({ n: p.attempts.length + 1, verdict: pass ? 'pass' : 'reject', reason: reason || null, at: nowMs })`（`reason || null`：空串/0/false/undefined → null；truthy 原样）。
+- `p.attempts.push({ n: p.attempts.length + 1, verdict: pass ? 'pass' : 'reject', reason: reason || null, at: nowMs })`（`reason || null`：空串/`0`/`false`/`undefined`/`null`/`NaN` → null；truthy 原样保留——**Q8 裁定：保留 JS `reason || null` 原行为**；Rust 输入 `serde_json::Value`，字符串原样、其它 truthy 值原样保留（fixture 锁 quirk），falsy→None）。
 - `p.lastEvalAt = nowMs`。
-- `pass === true`（JS truthy？代码 `if (pass)`，所以任何 truthy 走 pass）：`_pendings.delete(token)`；返回 `{ pass: true, exhausted: false, remaining: 0, attempts: p.attempts.slice() }`。
+- **`if (pass)` truthy 判定**（**不是 `pass === true`**——旧标题/措辞自相矛盾已修；代码 `if (pass)` 与 `verdict: pass ? 'pass' : 'reject'` 同用 truthy）：任何 truthy（含非布尔 1、非空字符串）走 pass 分支：`_pendings.delete(token)`；返回 `{ pass: true, exhausted: false, remaining: 0, attempts: p.attempts.slice() }`（返回 `pass:true` 固定布尔）。**fixture 纳入非布尔 truthy（1/'x'）锁 quirk**。
 - 否则：`p.remaining -= 1`；若 `p.remaining <= 0` → `delete`；返回 `{ pass: false, exhausted: true, remaining: 0, attempts: slice }`；否则 → 返回 `{ pass: false, exhausted: false, remaining: p.remaining, attempts: slice }`。
 - `attempts` 返回**浅拷贝数组**（元素对象引用；后续 push 不改变已返回数组长度/内容）。attempt 序号 `n` 从 1 连续递增（跨多次 recordResult 累积）。
 
@@ -847,11 +989,17 @@ return `${tx}:${li}`
 - `register` no-op 不覆盖：先有效登记再以 budget 0/signalId null 调用 → 旧 pending 保留。
 - `noteSkip` 后正常 `recordResult` 不把 skips 放 result（engine 在清 pending 前读 pendingOf(token).skips 落 metadata.fpRetry）；skips 计数仅 pending 生命周期内。
 - 回测时钟：引擎重评入口/FP 评估 as-of 用 `tickNow`；本类不读墙钟。
-- Rust 建议：`budget` 输入用 `serde_json::Value` 复刻 `Number()` 强转（或 typed 输入只收整型 + adapter 明确转换并配 fixture 锁 quirks）；`attempts` 元素 `{n, verdict, reason, at}`（键序 n/verdict/reason/at）；reason 为 `Option<String>`，falsy 规则在 adapter 处理（非字符串 truthy 输入不在配置域内，标 Q8）。
+- **Q8 裁定（Lead）**：在 tracker 入口**保留 JS `Number(budget)` 强转与 `reason || null` 原行为**（成本低且 fixture 可锁）；typed adapter 可作为上层约束（`normalizeSignalGate` 已规范整数 0..10、引擎传字符串 reason）。Rust 实现：`budget` 形参用 `serde_json::Value`（或 `JsValue`）走 `js_number_parse`（`'2'→2`、`true→1`、`null→0`、`''→0`、`1.5→1.5`、`Infinity` 非整数→no-op、`undefined`/对象→NaN→no-op）；`reason` 用 `serde_json::Value` 保留原值，falsy→null；配置域为字符串时 `Option<String>` 亦不改变输出。
+- **常量/阈值/边界/错误/复位汇总**：
+  - 默认 `spacingMs=200`、`horizonMs=30000`；构造无校验（`{spacingMs:2000}` 等任意值直接存；缺省对象/缺失键用默认）。
+  - 边界：`nowMs-registeredAt > horizonMs` 严格大于 expired（恰 `30000` 不 expired、`30001` expired）；expired 优先于 eval；`nowMs-lastEvalAt >= spacingMs` 闭区间 eval；`tickCheck` 纯读不改字段；`register` 任一门不过（`!Number.isInteger(n) || n<=0 || signalId==null`）→ no-op 不覆盖旧 pending；`signalId` 0/''/false 合法；同 token 有效 register 覆盖旧 pending；attempts `n` 从 1 连续递增、返回浅拷贝数组；`recordResult` 无 pending → null；`noteSkip` 只 +1 `skips`。
+  - 错误：本类方法不抛错；非法输入返回 null/no-op（构造无 throw）。
+  - 状态复位：`clear(token)` 删单条；`clearAll()` 清全部；均不重置其它 pending；pending 耗尽/pass 后自动 delete；`skips` 只存于 pending 生命周期。
+- Rust：`attempts` 元素 `{n, verdict, reason, at}`（键序 n/verdict/reason/at）；`reason: Option<serde_json::Value>`（falsy→None，输出 JSON 为 null）；`Pending` 内部字段 `leg_id/signal_id/budget/remaining/attempts/registered_at/last_eval_at/strategy_name/skips` 全量保留；`pendingOf` 返回内部引用/快照（fixture 只读字段，不要求指针同一性）。
 
 ---
 
-## 11. `platforms.js`（M1 建议，richer-core）
+## 11. `platforms.js`（M1 已定，richer-core）
 
 ### 11.1 契约
 
@@ -867,9 +1015,11 @@ return `${tx}:${li}`
 | `'fourmeme'`、其它字符串、`undefined`、`null`、数字、对象 | `['fourmeme']` |
 
 - 严格全等比较（大小写敏感；`'BOTH'` → `['fourmeme']`）。
+- 常量/边界/错误/复位：`DUAL_PLATFORM = 'both'`（唯一常量）；无状态、无构造、无 throw（任意输入不抛）；每次调用返回**新数组**（修改返回值不影响下次结果；`resolve_platforms` 每次新建 `Vec`）；`'both'` 恒 `['fourmeme','flap']` 不含 gang；空串/空白/数字/布尔/对象/数组/NaN/null/undefined → fourmeme；状态复位无（无状态）。
+- 测试锚（**修正**）：`_test_gang_architecture.cjs` A 段（在文件开头，3 条断言；⚠全文件本机 >120s 挂起，待定位）；`_test_backtest_case_channel.cjs` E4 是引擎源码锁（`this._platforms = this._casePlatforms || resolvePlatforms(this._platform)`），不是函数语义单测；**`_test_platform_router_gate.cjs` 不覆盖 `platforms.js`**（它锁 ConditionEvaluator 的平台分门，归 richer-strategy）。因此 platforms 语义以本 spec §13.8 fixture + Rust 单测 `resolve_platforms_table` 为主锚。
 - 消费侧（M2/M5）：`_platforms()` → `resolvePlatforms(experiment.config.platform)`；`_createCollectors`、`_handleNewToken(info, platform)` 分派、BacktestEngine ticks 查询平台集合（ticks 查询仍按单值 `.eq` 循环，不是 `.in`）；Case 集合通道 `casePlatforms` 优先。
 - 浏览器/Web 侧 `ExperimentHourlyStatsService` 本地复刻同语义但**不引本模块**（M6 需独立实现同表）。
-- Rust：`pub const DUAL_PLATFORM: &str = "both"; pub fn resolve_platforms(platform: Option<&str>) -> Vec<&'static str>;`（非字符串输入 JSON 层面归其它→fourmeme）。
+- Rust：`pub const DUAL_PLATFORM: &str = "both"; pub fn resolve_platforms(platform: Option<&str>) -> Vec<&'static str>;`（非字符串输入 JSON 层面归其它→fourmeme）；若提供 `Value` adapter，非字符串 → `['fourmeme']`。
 
 ---
 
@@ -877,18 +1027,46 @@ return `${tx}:${li}`
 
 > 按任务要求：以下模块仅登记归属与依赖，正式 spec 由对应里程碑的 archaeologist 产出；数组/常量的语义细节不得凭本表实现。
 
+### 12.1 M1 跨依赖处理（FA 实际 require 的 M3/未列纯模块——**待 Lead 裁定归属（另一任务正在产出裁定文档）**）
+
+M1-T4 实现 `FourMemeFactorAggregator.js`（`richer-fa`）时**顶层/懒加载**直接依赖下列纯模块（已 grep 核实 `src/services/FourMemeFactorAggregator.js` L80-103、L11980）。本 spec **不展开其实现**，仅清单登记；**它们的 crate 归属/里程碑（提前并入 M1 还是允许 M1 跨依赖 M3 crate）由 Lead 另一任务裁定**，裁定落入本表与 ledger 后 dev 按裁定接线，不得各自另写副本：
+
+| 模块 | FA require 位置/用途 | 当前临时归属 |
+|---|---|---|
+| `src/trading-engine/TrendDetector.js` | L80 趋势因子 | 未列（零依赖纯，建议 M1 FA 伴随） |
+| `src/trading-engine/HolderTrendDetector.js` | L81 holderTrend 族 | 未列（零依赖纯，建议 M1 FA 伴随） |
+| `src/trading-engine/pre-check/aggregator-routers.js` | L84 `AGGREGATOR_ROUTER_ADDRS`/`GMGN_ROUTER_ADDR` | 未列（零依赖常量） |
+| `src/market-analysis/act-stage.js` | 经 `cheat-grade`（L316）/FP 共用 | 未列（零依赖纯） |
+| `src/market-analysis/cheat-grade.js` | L86 `CHEAT_LEVEL_SCORES` | M3（richer-analysis） |
+| `src/market-analysis/cheat-result-mapper.js` | 经 `cheat-grade` L315 | 未列（纯） |
+| `src/market-analysis/launch-price.js` | L87 `resolveLaunchPriceBnb`/`floorLaunchPriceBnb`/`fitFlapP0Bnb` | 未列（零依赖纯） |
+| `src/market-analysis/market-maker-types.js` | 经 `sell-point-type-router`/`mm-shape-monitor`/策略条件串 | 未列（零依赖纯 + 条件串生成器；**Q2/M1-T1 语料共用**） |
+| `src/trading-engine/core/burst-cooldown-exit.js` | L88 `BURST_COOLDOWN_DEFAULTS`/`BURST_CREW_RING_MAX`/`buildBurstCooldownView` | M3（richer-analysis） |
+| `src/market-analysis/buy-point-snapshot.js` | L92 `detectSwings`（仅用此函数） | 未列（依赖 cheat-snapshot/launch-price） |
+| `src/market-analysis/cheat-snapshot.js` | 经 `buy-point-snapshot` L28 | 未列（依赖 aggregator-routers/launch-price/stall-restart） |
+| `src/market-analysis/sell-point-type-router.js` | L95 `SELL_CAP_LINES` | 未列（M3；依赖 ConditionEvaluator/market-maker-types） |
+| `src/market-analysis/mm-shape-monitor.js` | L98 `isMmShapeAliveLoose/Strict` | 未列（仅依赖 market-maker-types） |
+| `src/market-analysis/entry-small-sell-bundle-exit.js` | L103 `ENTRY_SMALL_SELL_BUNDLE`/`..._LOOSE05` | 未列（零依赖纯） |
+| `src/market-analysis/holder-concentration-factor.js` | L11980 lazy `judgeHolderConcentration` | 未列（零依赖纯） |
+| `src/market-analysis/profit-lock-exit.js` | 经 `stall-sell-leg`/`sell-gate-layer` | 未列（纯常量/签名） |
+| `src/trading-engine/core/FactorBuilder.js` | L892 lazy require FA（反向） | **非纯** → Q3 裁定随 `richer-fa`（M1-T4/M2），不归 core |
+
+> 注解：另有 `stall-restart.js`（`SR_HOLDER_DUST_BNB`，经 cheat-snapshot）与 `stall-sell-leg.js`（MB1 `STALL_SIGNATURE_FACTOR` 等）在传递链上；转依赖闭包由 Lead 裁定文档盘点。**M1 交付范围现在只包含 §1.1 的 8 个模块；上述清单不阻塞 T3 自身实现，但会阻塞 M1-T4 的落地/对拍，必须在 T4 开工前由 Lead 裁定写入 ledger。**
+
+### 12.2 其它里程碑模块（只登记归属）
+
 - **M3 → richer-analysis**
-  - `gate-layer.js`（买侧统一门层 GL2；依赖 `market-analysis/cheat-grade.js`、`buy-point-result-mapper.js` 常量；`GATE_CHAIN=['fp','tpa','af','cheat','bp']`、`GATE_LAYER_VERSION='GL2'`、`DEFAULT_BP_PASS_LEVELS=['good','neutral']`、`AF_REJECT_PATHS`、`AF_SKIP_CHEAT_PATHS`；策略 policy 8 个未入 `GATE_ARM_CODES` 的引用名核对属 M3）
-  - `sell-gate-layer.js`（卖侧门层 SG：7 门 + `SELL_GATE_CHAIN`；与 `factor-sell-filter` 对拍基线锁）
-  - `factor-sell-filter.js`（旧门链基线 + `normalizeFactorSellFilterConfig` + `judgeFactorSellFilter`；配置缺省 50/10/180/0.4 + smart 180/0.4 + machine 0.2/0 + recovery 80/40/0）
+  - `gate-layer.js`（买侧统一门层 GL2；静态依赖 `market-analysis/cheat-grade.js`、`buy-point-result-mapper.js` 常量；**L395 lazy require `market-analysis/tpa-gate.js`**（tpa-gate 再依赖 tpa-conviction / wallet-profile-builder / wallet-scorer / dbManager）；`GATE_CHAIN=['fp','tpa','af','cheat','bp']`、`GATE_LAYER_VERSION='GL2'`、`DEFAULT_BP_PASS_LEVELS=['good','neutral']`、`AF_REJECT_PATHS`、`AF_SKIP_CHEAT_PATHS`；策略 policy 8 个未入 `GATE_ARM_CODES` 的引用名核对属 M3）
+  - `sell-gate-layer.js`（卖侧门层 SG：7 门 + `SELL_GATE_CHAIN`；与 `factor-sell-filter` 对拍基线锁；**require 8 个模块**：`factor-sell-filter`、`stall-sell-leg`、`sell-point-type-router`、`market-maker-types`、`profit-lock-exit`、`dip-bounce-exit`、`entry-small-sell-bundle-exit`、`mm-shape-monitor`）
+  - `factor-sell-filter.js`（旧门链基线 + `normalizeFactorSellFilterConfig` + `judgeFactorSellFilter`；配置缺省 50/10/180/0.4 + smart 180/0.4 + machine 0.2/0 + recovery 80/40/0；**依赖 `stall-sell-leg`（`STALL_SIGNATURE_FACTOR`）与 `market-maker-types`（`isMarketMakerBuyType`）**，M3 拓扑须先排两者）
   - `stall-sell-leg.js`（`STALL_BASE_SEC=55`、`STALL_ALMOST_SEC=90`、`STALL_ALMOST_LAUNCH_PCT=10`、稀疏盘两段式常量、`DEFAULT_STALLED_SCAN_AFTER_SEC=45`、多个 builder 与 `stallTriggerContext`/`isStallSellLeg`/`classifyExitKind`；跨引 `market-analysis/profit-lock-exit.js`、`market-maker-types.js`）
-  - `entry-premise.js`（`PREMISE_KEYS`、`PREMISE_OPTIONAL_KEYS`、`PREMISE_FAIL_FACTOR='entryPremiseFailed'`、`PREMISE_MAX_TIMEOUT_SEC=60`、`normalizePremise/assertRegistryPremisesValid/resolvePremise*/premiseOverdue/premiseLegYields`；依赖 `strategies/ConditionEvaluator`；test-matrix suggestedCrate=richer-strategy → OPEN-QUESTION Q2）
+  - `entry-premise.js`（`PREMISE_KEYS`、`PREMISE_OPTIONAL_KEYS`、`PREMISE_FAIL_FACTOR='entryPremiseFailed'`、`PREMISE_MAX_TIMEOUT_SEC=60`、`normalizePremise/assertRegistryPremisesValid/resolvePremise*/premiseOverdue/premiseLegYields`；依赖 `strategies/ConditionEvaluator`；**Q2 已定：crate=richer-strategy，里程碑 M3；不得归 richer-core**）
   - `burst-cooldown-exit.js`（`BURST_COOLDOWN_DEFAULTS` 15s/0.1B/8s/30s/0.05B、`BURST_CREW_LOOKBACK_MS=60000`、`BURST_CREW_WIN_MS=5000`、ring max/grace；`locateBurstCrew/buildBurstCooldownView/evaluateBurstCooldown`）
 - **M2 → richer-backtest**
-  - `token-create-meta.js`（九键映射 `symbol/name/platform/createdAtSec/totalSupply/creator/graduationThresholdBnb/createTxHash/launchPriceBnb`；flap/gang 固定 totalSupply 常量；`createdAtSec = blockTime ? new Date(blockTime).getTime()/1000 : null`；`gradAmtBnb>0` 才非 null；`createTxHash=p.txHash||null`；`launchPriceBnb` 仅 number>0；**跨文件对拍**：`_test_backtest_case_channel.cjs` B7 逐字节一致、`_test_creator_reserve_retired.cjs`、`_test_dev_unwound_arm.cjs` G5、`_test_anchor_tick_chain_order.cjs`；gang 分支随停用平台保留或裁剪由 M2 spec 定）
+  - `token-create-meta.js`（九键映射 `symbol/name/platform/createdAtSec/totalSupply/creator/graduationThresholdBnb/createTxHash/launchPriceBnb`；flap/gang 固定 totalSupply 常量——**JS L32/L35 lazy require collector 模块（`flap-ankr-ws-collector`/`gang-ankr-ws-collector`）；迁移须把常量下沉到纯常量模块/参数注入，不许核心/回测 crate 依赖 collector**；`createdAtSec = blockTime ? new Date(blockTime).getTime()/1000 : null`；`gradAmtBnb>0` 才非 null；`createTxHash=p.txHash||null`；`launchPriceBnb` 仅 number>0；**跨文件对拍**：`_test_backtest_case_channel.cjs` B7 逐字节一致、`_test_creator_reserve_retired.cjs`、`_test_dev_unwound_arm.cjs` G5、`_test_anchor_tick_chain_order.cjs`；gang 分支随停用平台保留或裁剪由 M2 spec 定）
   - `BacktestTickCache.js`、`BacktestWriteBuffer.js`、`BacktestEngine.js`、`ExperimentStatsService.js`（ledger `backtest.engine`）
 - **M4 → richer-collector**
-  - `external-trailing-exit.js`（`DEFAULT_DRAWDOWN_PCT=25`、Decimal 恰线、`evaluateExternalTrailingExit(state, priceBnb, {drawdownPct, nowMs})`；首笔为峰/只增不减/`drawdown.gte(threshold)` 卖；`drawdownPct` 须 `(0,100)` 有限数；价格须正有限；状态字段 `peakPriceBnb/lastPriceBnb/peakAt/lastAt/drawdownPct[/triggeredAt]` 均字符串/decimal；测试 `_test_external_trailing_exit.cjs`；仅 live 外盘接管，引擎接线 M5）
+  - `external-trailing-exit.js`（`DEFAULT_DRAWDOWN_PCT=25`、**JS 依赖 `decimal.js`——迁移统一用 `richer-core::decimal`**、`evaluateExternalTrailingExit(state, priceBnb, {drawdownPct, nowMs})`；首笔为峰/只增不减/`drawdown.gte(threshold)` 卖；`drawdownPct` 须 `(0,100)` 有限数；价格须正有限；状态字段 `peakPriceBnb/lastPriceBnb/peakAt/lastAt/drawdownPct[/triggeredAt]` 均字符串/decimal；测试 `_test_external_trailing_exit.cjs`；仅 live 外盘接管，引擎接线 M5）
   - `external-market-watcher.js` 与 `external-market/*`（ledger `collector.external-market`）
 - **M5 → richer-engine**
   - `AbstractTradingEngine.js`、`FourMemeWssTradingEngine.js`、`FlapWssTradingEngine.js`（ledger `engine.core`）
@@ -900,7 +1078,61 @@ return `${tx}:${li}`
 
 ## 13. Fixture 清单（`rust/fixtures/core/*.json`）
 
-建议目录：`rust/fixtures/core/`。每个文件 `{ "file", "module", "jsModule", "baselineCommit": "093732b3", "fixtures": [ ... ] }`；每例 `{ "id", "sourceTest", "description", "op"|"steps", "input", "expected" }`。状态机用例用 `steps: [{op, ...}]` 驱动并由 JS 真值生成 `expected.transcript`（fire 向量/返回对象/stats/最终 pending 摘要）。**缺失键 ≠ null**：需要缺席语义的输入以「键不出现」表达，不得写 null 替代。所有 `id` 同时作为 Rust 单测/对拍 case id。
+建议目录：`rust/fixtures/core/`。每个文件 `{ "schemaVersion": 1, "file", "module", "jsModule", "baselineCommit": "093732b3", "fixtures": [ ... ] }`；每例 `{ "id", "sourceTest", "description", "op"|"steps", "input", "expected" }`。**缺失键 ≠ null**：需要缺席语义的输入以「键不出现」表达，不得写 `null` 替代。所有 `id` 同时作为 Rust 单测/对拍 case id。
+
+### 13.0.1 特殊值编码（**与 T1 `condition-evaluator.md` §3.2 统一**）
+
+标准 JSON 不能表达 `NaN`/`±Infinity`/`-0`/`undefined`/`Set`/`Map`/错误；fixture 统一用以下**单键对象**编码（键名以 `$js` 开头，普通业务对象不会撞键；loader 解码→构造 JS 值→执行→录制时再编码）：
+
+| 编码 | JS 含义 | 说明 |
+|---|---|---|
+| `{"$jsNumber":"NaN"}` | `NaN` | 也用于数值字段输入/输出 |
+| `{"$jsNumber":"Infinity"}` | `+Infinity` | |
+| `{"$jsNumber":"-Infinity"}` | `-Infinity` | 含 `-Infinity` 锚（如 `BuySignalThrottle` 内部态、`dueBurst`） |
+| `{"$jsNumber":"-0"}` | `-0`（`Object.is(x,-0)`；`x===0` 仍 true） | 比较器按编码串判等 |
+| `{"$jsUndefined":true}` | `undefined`（键存在且值为 undefined） | **与键缺失不同**；用于 `touchTs` 第三参 `undefined`、`reason`、字段值 |
+| `{"$jsSet":[...]}` | `new Set(arr)` | 数组顺序 = Set **插入序**（JS Set 迭代序）；重复元素按 Set 语义合并；`seenKeys` 快照用本编码 |
+| `{"$jsMap":[[k,v],...]}` | `new Map(entries)` | 数组顺序 = Map **插入序**（`pending` 快照也单独约定结构，见 §13.0.3） |
+| `{"$jsThrow":{"name":"Error","message":"<逐字>"}}` | 该位置是抛出的错误 | `name` 缺省 `"Error"`；`message` 必填逐字（可确定文案）；运行期 TypeError 若列入，也只带实测 message |
+| `{"$jsRegex":...}` | （无需；本 spec 不用） | — |
+
+**错误期望字段**：单步/单次调用抛错统一写 `expected.throw = {"name":"Error","message":"<逐字>"}`（或 `steps` transcript 中该步写 `{"throw":{"name":"Error","message":"..."}}`，loader 归一为 `$jsThrow` 编码）；只有已知确定性文案的 throw（`BlockClock` 构造、`createReplayYielder` 校验、`resolveSellLegDebounce` 非法配置、`sellDebounce` 摘要/max 非法腿）逐字比较；不得写 `messageContains` 作为规范（如需可另加 `jsOnly` 注记，但不参与逐位对拍）。
+
+### 13.0.2 通用 case 结构与状态机 `steps` 协议
+
+- **单次调用 case**：`{ "op": "<name>", "ctor"?: <encoded params>, "input": {...}, "expected": <encoded value | {"throw":{...}}> }`。
+- **状态机 case**：`{ "ctor": <encoded ctor args>, "steps": [ {"op": "...", ...args, "capture"?: "stats"|"pending"|"size"} ], "expected": { "transcript": [...对齐 steps 每步一条...], "final": {"size"|"stats"|"pending"|省略} } }`。
+  - 每步 transcript 条目：`{ "returns": <encoded> }` 或 `{ "throw": {"name","message"} }`；若该步触发了 onFire 回调，另附 `"events": [ <fire record> ... ]`（顺序=实际回调顺序）；若步带 `capture`，附 `"snapshot": <encoded stats|pending|size>`。
+  - `expected.final` 为所有 steps 完成后的状态快照（有状态模块必填；字段见各节）。
+  - `steps` 支持 op 集合（名字固定，Rust harness 按同名分派）：
+    - **block-clock**：`{"op":"timeOf","blockNumber":<encoded?>,"blockTimeMs":<num>}`（缺 `blockNumber`=JS undefined）、`{"op":"annotate","ticks":[...]}`、`{"op":"checkCadence"}`、`{"op":"stats"}`。ctor：`{"blockIntervalMs":<encoded?>}`（构造抛错用 case 级 `expected.throw`，无 steps）。
+    - **sell-debounce**：各函数同名 op：`retiredSellDebounceKeys`、`sellDebouncerCtorParams`、`sellLegDebounceByType`、`resolveSellLegDebounce`、`sellDebounceBypassTrace`、`sellDebounceFireTrace`、`summarizeSellLegDebounce`、`maxSellDebounceMs`（`op` + `input`；`resolveSellLegDebounce` 的 `input: {strategy, typeKey?}`；`sellDebounceFireTrace` 的 `input: {info, fireTs}`）。
+    - **replay-yield**：ctor `{"sliceMs":<encoded?>}`；steps：`{"op":"tick","nowMs":<num>}`（返回 `{pending:false}` 或 `{"pending":true,"gapMs":...}`；pending 由 harness 持有）、`{"op":"complete","gapMs":<num>,"completionNowMs":<num>}`、`{"op":"stats"}`。一次 tick 未返回 pending 时 complete 属非法用例，fixture 不录。
+    - **SellConfirmDebouncer**：ctor `{"debounceMs"?, "minTicks"?, "maxWaitMs"?, "mode"?, "onFire"?}`（`onFire` 由 harness 注入 recorder，fixture 不传函数；缺省键=JS undefined/默认）；steps：`{"op":"touch","token":<str>,"tick":<encoded tick|null>,"legOpts"?:<encoded>}`、`{"op":"advance","nowTs":<num>}`、`{"op":"clear","token":<str>}`、`{"op":"clearAll"}`、`{"op":"size"}`、`{"op":"stats"}`、`{"op":"onDebounceTimer","token":<str>,"nowMs":<num>}`、`{"op":"onMaxTimer","token":<str>,"nowMs":<num>}`（real 纯状态机事件入口）；fire record：`{"token","tick","fireTs","info"}`（debounce<=0 即时 fire 时 `info` 键**缺席**，因 JS 仅 3 参）。
+    - **TickDebouncer**：ctor `{"debounceMs"?, "maxWaitMs"?, "mode"?}`；steps 同构：`touch(token, tick, touchTs?)`、`advance(nowTs)`、`clear(token)`、`clearAll()`、`size`、`stats`、`onDebounceTimer(token, nowMs)`、`onMaxTimer(token, nowMs)`；fire record `{"token","tick","fireTs"}`。
+    - **BuySignalThrottle**：ctor `{"cooldownMs"?:<encoded?>,"maxPerToken"?:...,"cooldownTicks"?:...}`（位置参数按 JS `new BuySignalThrottle(cooldownMs, maxPerToken, cooldownTicks)` 归一）；steps：`admit(token, now, tickCount?)`、`unanchor(token, emissionMs)`、`clear()`、`size`、`stats`（getters `{cooldownMs,maxPerToken,cooldownTicks,size,cooldownDropped,tickDropped,capDropped}`）。
+    - **FpRetryTracker**：ctor `{"spacingMs"?:<encoded?>,"horizonMs"?:...}`；steps：`register(token, payload)`、`pendingOf(token)`（返回 entry 快照或 null）、`noteSkip(token)`、`tickCheck(token, nowMs)`、`recordResult(token, pass, reason, nowMs)`、`clear(token)`、`clearAll()`、`stats`/`size`（`size` = pending 数，harness 取 `pendingOf` 全表）。
+    - **platforms**：单次 op `resolvePlatforms(platform?)` / `resolvePlatformsRaw(jsonValue)`（非字符串输入用 Raw）；`DUAL_PLATFORM` 常量 case（`op:"DUAL_PLATFORM"`）。
+  - **real 模式 FakeScheduler 步进**：real 用例（`scd_real_fake_timer`/`td_real_fake_timer`）由 JS 侧 harness 替换 `Date.now`（返回 FakeClock）与 `setTimeout/clearTimeout`（记录 `{handle, dueMs, seq, token, kind}` 队列，不 async 触发），按 §3.5 协议执行同一组 steps 并在需要时插 `{"op":"advanceClock","toMs":<num>}`、`{"op":"fireNextDue"}`、`{"op":"runUntilIdle","maxSteps":N}`；每步 transcript 附 `"scheduler": {"scheduled":[...],"cleared":[...],"fired":[...]}` 事件（顺序敏感）。**禁止真实 sleep**；JS 原有靠 `sleep(ms)` 的断言改由同协议确定性重放生成期望。
+  - **步数护栏**：`runUntilIdle` 的 `maxSteps` 缺省 1000；超限记为 case 失败（防 onFire 自续无限循环）。
+
+### 13.0.3 状态快照字段与排序协议
+
+- **pending 快照**（`capture:"pending"` / `expected.final.pending`）：数组 `[ {"token": <str>, "entry": {...}}, ... ]`，**按 Map 插入序**（JS `pending` 为 `Map`，迭代序=插入序；同 token 覆盖不改变位置——JS `Map.set` 对已存在键保留原插入位；`delete` 后再 `set` 排到末尾）。Rust 若要逐位对拍须按同一插入序输出（如 `Vec` + 索引或 `IndexMap`）；若 fixture 不关心顺序，case 用 `capture:"size"` 或仅录 `stats`，不得在本 spec 之外另定排序。
+- **entry 字段（按模块固定键序）**：
+  - SellConfirmDebouncer：`startTs, ticksSeen, tick, seenKeys, debounceMs, minTicks, maxWaitMs, armed, typeKey`（JS 实际 entry 对象键序为 `startTs, ticksSeen, tick, debounceTimer, maxTimer, seenKeys, debounceMs, minTicks, maxWaitMs, armed, typeKey`；**dedup 只记逻辑字段**，timer handle 不入快照；`seenKeys` 用 `{"$jsSet":[...]}` 插入序；`debounceMs:undefined` 用 `{"$jsUndefined":true}`）。
+  - TickDebouncer：virtual `{burstStart, lastTouch, tick}`；real `{burstStart, tick}`（timer handle 不入快照）。
+  - 内部非有限值（如 `burstStart:null` 照原值 `null`；`-Infinity` 等）按 §13.0.1 编码。
+- **`seenKeys` 排序**：明确**按 Set 插入序**（与 JS 一致，不排序）；实现须保持插入序（禁止用无序 `HashSet` 迭代输出；可用 `Vec` + `HashSet` 或 `IndexSet`）。若某 fixture 希望顺序无关，只断言 `size`/`ticksSeen` 而不输出 `seenKeys` 数组（不引入第二套「排序后数组」协议）。
+- **事件顺序**：`events` 按 onFire 实际回调顺序；virtual `advance` 按 `[...pending]` 快照插入序；real `fireNextDue` 按 §3.5 `(dueMs, seq)` 升序、一次一枚；同刻 `debounceTimer` 先于 `maxTimer`（注册序）。
+- **stats 快照**：键名/键集合与 JS 完全一致（省略规则：JS 对象本就有的键恒在，值为 0 也输出；不会出现 undefined 键）。
+  - scd `{fired, suppressed, forceFired, deduped}`；td `{fired, suppressed}`；bst `{cooldownMs, maxPerToken, cooldownTicks, size, cooldownDropped, tickDropped, capDropped}` 或分步 getters；fpr `{size}`（无 stats 对象；harness 由 `pendingOf` 遍历）；block-clock `{blocks, clampUp, clampDown, reanchored, timeRegress, noBlock}`；replay-yield `{sliceMs, yields, maxGapMs}`。
+
+### 13.0.4 比较器契约（`compare.cjs` / `compare.rs`）
+
+- **compare 只对「编码后的标准 JSON」递归比较**：它不理解 `$js*` 编码语义——编码对象就是普通 JSON 对象；`$jsNumber`/`$jsUndefined`/`$jsSet`/`$jsMap`/`$jsThrow` 各值按**结构精确相等**比较（数组顺序敏感；对象键序无关；`-0` 与 `0` 因编码串不同而**不等**，`NaN` 与 `NaN` 编码相同而**相等**——修复原生 `numbersEqual(NaN,NaN)=false` 的问题）。
+- 规则：bool/string/null/结构/数组序/错误文案/编码串逐位一致；**标准 JSON number**（非 `$jsNumber` 包装）整数精确、浮点 `abs/rel ≤ 1e-9`；缺失键与 `null` 不同。
+- JS 录制器在输出落盘前必须把所有非有限数/undefined/Set/Map/Error 规范编码（不在期望 JSON 中出现裸 `null` 冒充 undefined，不出现 `Infinity` 字符串冒充 `$jsNumber`）；Rust 侧 harness 输出后同样走编码器（或 typed → Value 时把 NaN/Inf 转 `$jsNumber`）再交 compare。fixture loader 只做解码，不参与比较。
 
 ### 13.1 `rust/fixtures/core/block-clock.json`
 
@@ -910,26 +1142,29 @@ return `${tx}:${li}`
 3. `block_clock_truth_table_A1_A5`：`(100,S)`→`S`；重复；`(101,S)`→`S+450`；`(102,S)`→`S+900`；`(103,S)`→`S+999`（clampDown=1）；`(104,S+1000)`→`S+1449`；逐步 stats。
 4. `block_clock_second_boundary_A6`：`(200,S),(201,S),(202,S+1000),(203,S+1000)` → `S, S+450, S+1000, S+1450`；clampUp=1；整数秒断言。
 5. `block_clock_reanchor_A7`：`(300,S),(301,S),(299,S+5000)` → `S+5000`；reanchored=1。
-6. `block_clock_time_regress_A8`：`(400,S+1000),(401,S)` → `S+1450`；timeRegress=1（精确值锁）。
-7. `block_clock_noblock_A9`：`(null,S+123)`,`(undefined,S+456)`,`(NaN,S+7)` 原样返回；noBlock=3；状态不变；后续正常块仍从首块锚定。
-8. `block_clock_annotate_skip`：ticks 含 null 元素、`timestamp:null`、`timestamp:undefined`(缺键)、正常块（含同块多笔）/缺 block_number；断言返回计数、只写 vt、跳过行不触发 noBlock。
-9. `block_clock_cadence_empty`：未喂任何块 checkCadence `{ok:true,clampDownRatio:0,blocks:0,clampDown:0}`；`blocks=100,clampDown=1` → ok true（恰 1%）；`clampDown=2` → ok false。
-10. `block_clock_random_streams`：JS 测试 A11~A15 的 200 条随机真值流（seed 20261206，mulberry32 同算法记录 seeds/输入/期望；至少含全部 200 条或导出确定性子集并记录生成算法 + 期望统计：allSecOk/mono/gapOk/convergeOk/maxOffAfter20/minGap）。
+6. `block_clock_time_regress_A8`：`(400,S+1000),(401,S)` → `S+1000`、`S+1450`；timeRegress=1（精确值锁）；另加 `timeRegress + lastPhase=999` 变体（如先到 S+1999 回钳后块时间退回同秒）→ gap 可 < interval/0 的精确锁。
+7. `block_clock_noblock_A9`：独立序列 `(null,S+123)`、`(undefined,S+456)`、`(NaN,S+7)` → 原样返回，noBlock=3、状态不变；另起 fresh clock：`("",S+9)`、`(false,S+10)` → `Number('')=0`/`Number(false)=0` 进正常分支（首块锚 `S`、同块再调返回 `S`），noBlock=0；之后正常块仍从首块锚定。
+8. `block_clock_annotate_skip`：ticks 含 null 元素、`timestamp:null`、`timestamp:undefined`(缺键)、`timestamp:0`（合法不跳过）、正常块（含同块多笔）/缺 block_number；断言返回计数、只写 vt、跳过行不触发 noBlock、同 tick 重 annotate 覆盖 vt。
+9. `block_clock_cadence_empty`：未喂任何块 checkCadence `{ok:true,clampDownRatio:0,blocks:0,clampDown:0}`；`blocks=100,clampDown=1` → ok true（恰 1%）；`blocks=100,clampDown=2` → ok false；`blocks=200,clampDown=2` → ok true（恰 1%）；`blocks=200,clampDown=3` → ok false；返回键固定 camelCase。
+10. `block_clock_random_streams`：JS 测试 A11~A15 的 200 条随机真值流（seed 20261206，mulberry32 同算法记录 seeds/输入/期望；至少含全部 200 条或导出确定性子集并记录生成算法 + 期望统计：allSecOk/mono/gapOk/convergeOk/maxOffAfter20/minGap）。⚠A13 的 `minGap ≥ 400ms` 只是该随机流（±1ms 抖动、无回钳）的经验性质——fixture 仍记录 JS 实测值，但**不得作为 Rust 实现的不变量**（见 §4.3）。
 11. `block_clock_stall_stream`：N=20000、STALL_EVERY=400 停顿流（test 生成式）；期望 clampDown=0、minGap≥450、clampUp 界、checkCadence ok；另 `avgInterval≈452.5` 作为节拍输入时 checkCadence 失败（clampDownRatio>0.01、clampDown>0）——事故反证。
 12. `block_clock_fast_stream_440`：真实 440ms、8000 块；节拍 450 → checkCadence fail；节拍 440 → ok。
-13. `block_clock_quirk_string_interval`（如 Lead 确认保留 JS 强转）：`blockIntervalMs:'250'` 等（否则标 OPEN-QUESTION Q5 不入 fixture）。
+13. `block_clock_quirk_string_interval`：**Q5 已定保留 JS 强转**——`blockIntervalMs:'250'`（构造成功，行为同 250）、`'450'`、`'0'`/`'1000'`/`'x'` 抛错（错误 message 逐字，含原值字符串化）、`timeOf('100', S)` 接受数字串、`timeOf('abc', S)` → noBlock（Number('abc')=NaN）。
+14. **`block_clock_consecutive_clamp_down`（新增必锁反证）**：`(100,S)..(105,S)` → `S, S+450, S+900, S+999, S+999, S+999`；**103→104→105 相邻间隔均为 0**；stats `{blocks:6, clampUp:0, clampDown:3}`；另一条 `(100,S)..(103,S),(104,S)` 后接 `(105,S+1000)` → `(105,S+1000)` 得 `S+1449`（lastPhase=999+450=1449，s=1 无钳制），`clampDown` 仍 2、blocks=6。fixture 由 JS 逐字节录制。
+15. `block_clock_clamp_up_and_regress_gap`：`(200,S),(201,S),(202,S+1000)` → `S, S+450, S+1000`（clampUp=1，gap=550 增大）；`(400,S+1000),(401,S)` → `S+1000, S+1450`（timeRegress=1，vt 落上一秒）；`(500,S+1000),(501,S+1000)` → `S+1000, S+1450`（首块锚秒初时同秒下一块不回钳）。
+16. `block_clock_serde_camel_case`：`stats` 键为 `clampUp/clampDown/timeRegress/noBlock`；`checkCadence` 键为 `clampDownRatio`（Rust serde `rename_all="camelCase"` 对拍）。
 
 ### 13.2 `rust/fixtures/core/sell-debounce.json`
 
 覆盖（源：`_test_sell_debounce_leg_config.cjs` B 段 + F21 摘要）：
 1. `sell_debounce_retired_keys`：B13 四输入（含全键、仅后缀、`{}`、null、`'x'`、数组、键值为 undefined 的语义——JSON 用存在键+null 表达，另加空字符串键值）；顺序固定。
-2. `sell_debounce_ctor_params`：mode real/virtual；字段值 0/0/120000。
+2. `sell_debounce_ctor_params`：mode real/virtual；字段值 `debounceMs:0,minTicks:0,maxWaitMs:120000,mode`；`onFire` 同一性断言为 js-only（Rust 泛型回调由消费方持有，fixture 只锁其余字段，标 `jsOnly:["onFire===input"]`）；无校验（任意 mode 字符串原样返回）。
 3. `sell_debounce_resolve_bypass`：B1/B16（旁路恒 immediate，覆盖表不改变）。
-4. `sell_debounce_resolve_window`：B2（副本新引用）、基础三键精确值、`sellDebounce` 字符串数字（应 throw：`_isWindowParams` 要求 number）、部分段 throw、null throw、`bypassDebounce:'true'` throw、`debounceMs:0` throw、`strategy:null` throw。错误断言锁关键子串 + id/JSON 结构。
-5. `sell_debounce_resolve_bytype`：B14/B15/B17/B20——装载后 `sellDebounceByType` 优先于 raw `byType`；空 `{}` 不回落；覆盖命中 7 个 sellPointType id（`market_maker_loss/mega_cap/ultra_cap/high_cap/mid_cap/low_cap/normal`）+ `typeKey:''`/null/undefined/未知 `'unknown_cap'` + 非法覆盖条目回落基础窗；`typeKey` 非字符串输入（数字）resolve 原样返回还是 String？JS `resolve` 返回传入 `typeKey` 原样（`sellLegDebounceByType` 的 `hasOwn(bt, typeKey)` 属性键会转字符串匹配）；fixture 锁数字 5 命中 `'5'` 键时输出 `typeKey: 5`（JS 数值）——Rust 若类型为 String 须转换并记录（Q9）。
+4. `sell_debounce_resolve_window`：B2（副本新引用）、基础三键精确值、`sellDebounce` 字符串数字（应 throw：`_isWindowParams` 要求 number）、部分段 throw、null throw、`bypassDebounce:'true'` throw、`debounceMs:0` throw、`bypassDebounce:1` throw、`sellDebounce:[]`/非对象 throw、`strategy:null`/`{}` throw、`strategy.id` 缺失文案 `?`、`sellDebounce:{debounceMs:100}` 缺键 throw。**错误期望 `expected.throw={name:"Error",message:"<逐字>"}`**（完整模板含 id 与 `JSON.stringify({bypassDebounce, sellDebounce})` 段；JSON.stringify 对 undefined 键省略的精确输出须录出）。
+5. `sell_debounce_resolve_bytype`：B14/B15/B17/B20——装载后 `sellDebounceByType` 优先于 raw `byType`；空 `{}` 不回落；覆盖命中 7 个 sellPointType id（`market_maker_loss/mega_cap/ultra_cap/high_cap/mid_cap/low_cap/normal`）+ `typeKey:''`（falsy 不查表→基础窗 typeKey null）+ null/缺省 + 未知 `'unknown_cap'` + 非法覆盖条目回落基础窗；`typeKey` 非字符串数字 5：**Q9 裁定**——adapter 按 JS `String()` 归一为 `'5'` 后查 `'5'` 键；命中时 Rust 输出 `typeKey:"5"`；JS 原样返回 number 5 的断言标 js-only（记 divergence），fixture 不要求 Rust 输出 number。
 6. `sell_debounce_bypass_trace`：{mode:'bypass'}。
 7. `sell_debounce_fire_trace`：B5/B6/B7/B20——非强制、强制、时钟回拨 waitMs=0、半毫秒舍入（diff=0.5 → 1；diff=1.5 → 2）、typeKey 命中带 `type`、空串/0 不带、`forced:false` 不带键、`forced:true` 带 `forced:true`。另含 `ticksSeen:0`。
-8. `sell_debounce_summarize`：B8/B9/B19/F21（主包 40 腿全量摘要逐字）；买腿忽略；空列表 `''`；非法卖腿 throw；旁路+空对象覆盖；排序边界（800 vs 8000 vs 3500×2 vs 多 byType 键）；byType 第二趟跳过严格旁路但含 bypass:false 腿。
+8. `sell_debounce_summarize`：B8/B9/B19/F21（主包 40 腿全量摘要逐字）；买腿忽略；空列表 `''`；非法卖腿 throw（逐字 message）；旁路+空对象覆盖；**排序边界（Q6）：`冻结8000ms` 必须在 `冻结800ms` 前（实测 localeCompare 与 UTF-8 码点序一致）**、1000/1500/2500/3500×2 证据数、多 byType 键升序、`bypass` 恒最前、分隔符 `' ｜ '`；byType 第二趟跳过严格旁路但含 bypass:false 腿；`sellDebounceByType:{}` 与 byType 同时存在（第二趟读 sellDebounceByType 空对象→不统计 byType）；`maxWaitMs` 非整千的 round 标签（如 1500→`上限2s`）。
 9. `sell_debounce_max_window`：B10/B11/B18/F22——普通、旁路仅、byType 覆盖窗（8s > 3.5s）、raw `sellDebounce.byType`、空列表 0、非法腿 throw、非 sell 腿忽略、旁路腿若带合法 byType 仍计入（JS 第二趟无条件）。
 10. `sell_debounce_bytype_priority`：同时有 `sellDebounceByType` 与 `sellDebounce.byType` 时只读前者；`sellDebounceByType:null` 回落 raw byType（JS `strategy.sellDebounceByType &&` falsy 时回落——用 null 而非 `{}`）。
 
@@ -947,7 +1182,11 @@ return `${tx}:${li}`
 9. `scd_leg_override`：首真固化 `{minTicks:4}`，窗内 `{minTicks:1}` 不改门；窗内不带 legOpts 不改；`debounceMs:300` 延长；`maxWaitMs:5000` 强制；`typeKey` 固化与窗内不同类型不改（C7：mid_cap 8000/2/60s + typeKey=mid_cap）。
 10. `scd_leg_zero_debounce_real`：real 腿级 debounceMs=0 即时 fire（3 参）。
 11. `scd_fire_snapshot_c2_c7`：info 精确键集合 `{startTs,ticksSeen,debounceMs,minTicks,maxWaitMs,forced,typeKey}`；非强制 false；基础窗 typeKey=null；覆盖窗 typeKey=字符串；`_touchTypeKey` 传数字 5 → '5'、null → null、'' → ''（C 段与 B20 对照）。
-12. `scd_real_fake_timer`：用假时钟+假定时器队列逐条复刻 real 模式各测试（debounce timer 到点转等待、凑齐即时 fire、maxWait 强制、clear 清两 timer、clearAll、touchTs 被忽略、null tick 扫描起窗）——JS 原测用 sleep，fixture 由确定性重放 harness 产出（注意 JS 真跑 sleep 不是 bit 稳定；建议 fixture 同时登记纯语义期望，QA 用假定时器在 JS 侧重跑确认）。
+12. `scd_real_fake_timer`：用假时钟+假定时器队列（§3.5 FakeScheduler 协议）逐条复刻 real 模式各测试（debounce timer 到点转等待、凑齐即时 fire、maxWait 强制、clear 清两 timer、clearAll、touchTs 被忽略、null tick 扫描起窗、`existing.tick` 不随后续 touch 更新、`onFire` 内重入 touch 同 token 起新窗）——JS 原测用 sleep，fixture 由确定性重放 harness 产出（禁止真实 sleep）。
+13. `scd_undefined_debounce`（Q11 必锁）：`{debounceMs: undefined}` virtual：touch(tick timestamp=1000) 建 pending（debounceMs 编码 `{"$jsUndefined":true}`、armed=false）；advance(1e9) 不 fire（timeOk=false）pending 留存；`{debounceMs: undefined,minTicks:2,maxWaitMs:30000}`：advance(31000) 强制 fire（forced:true）；real（假钟/假调度）：debounce timer 设 0ms 到期调用 `_tryFire` 不 fire，maxTimer 到点强制 fire 或（minTicks=0）永不 fire；另 `debounceMs: NaN` 同构。
+14. `scd_boundary_matrix`：`debounceMs` 为 0/负/NaN/`undefined`；`minTicks` 0/1/3/`undefined`（默认 0）；`maxWaitMs` 0/负/NaN/缺省(120000)；`advance` 恰 `nowTs-startTs == maxWaitMs`（含端 force）；`timeOk` 恰 `elapsed == debounceMs`（含端 fire）；`ticksSeen == minTicks`（含端 ticksOk）；`info` 键集合恒 `{startTs,ticksSeen,debounceMs,minTicks,maxWaitMs,forced,typeKey}`（force 时其他门是否通过不影响 info 字段）；`debounceMs<=0` 时 virtual tick=null 抛 TypeError（录 `$jsThrow`）、real 不抛；`onFire` 抛错状态已清且异常传播（harness 记录 throw + 之后 size=0）；`clear`/`clearAll` 后 stats 四计数保留。
+15. `scd_seen_keys_order_and_bound`：`seenKeys` 插入序（`$jsSet` 数组顺序=首次加入序，不排序）；minTicks=0 时初始有键 size=1 封顶不加、初始无键 size=0 可加一次到 1；minTicks=3 时 30 个新 key 只保留前 4 个（初始1+3）、ticksSeen=30；同 tx 不同 logIndex 不同 key；无链上键 tick（null key）每笔都计证据但不入 Set；`txHash:''` 回退 `tx_hash`、`logIndex:null` 回退 `log_index`、`logIndex:0` 有效；`typeKey` 数字 5→`'5'`、`''` 保留、null/缺失→null。
+16. `scd_maxwait_lt_debounce`：`maxWaitMs < debounceMs`（如 debounce 10000、maxWait 5000、minTicks 1、armed）：advance 5000 时 force 条件 `armed && maxWaitMs>0 && nowTs-startTs>=maxWaitMs` 真 → 强制 fire（即使 timeOk 未到）；`minTicks=0` 同配置 force 恒 false（armed false）→ 不 fire。
 
 ### 13.4 `rust/fixtures/core/tick-debouncer.json`
 
@@ -957,14 +1196,17 @@ return `${tx}:${li}`
 3. `td_maxwait_C`：touch 0/300/600/900，debounce200 maxWait1000，advance 1200 → fireTs=1000；第二例 debounce500 maxWait1000 touch 0/990 advance 1001 → fireTs=1000。
 4. `td_multi_token_D`：debounce200 maxWait0；touch 1000/5000；advance10000 → 两条各自 fireTs 1200/5200（快照序）。
 5. `td_immediate_real_noop_clear_E`：debounceMs=0 virtual fireTs=tick.timestamp；real advance no-op + 假 timer；clear 不 fire。
-6. `td_tail_drain_F`：lastTickTs 60000，advance last+600000 → fireTs 60200。
-7. `td_touch_ts_C9`：virtual `touch(addr, {timestamp:1}, 999999)` 用 touchTs=999999 计 burstStart/lastTouch；`touchTs=0` 不回退；`touchTs=null` 不回退（JS `=== undefined`）；real 忽略 touchTs（C9b 两触合并一次）。
+6. `td_tail_drain_F`：lastTickTs 60000，touch(timestamp=60000)，**advance(660000)（=lastTickTs+10*60*1000）** → fireTs=60200（非推进时刻 660000）、tick.timestamp=60000、fired=1、pending 清。
+7. `td_touch_ts_C9`：virtual `touch(addr, {timestamp:1}, 999999)` 用 touchTs=999999 计 burstStart/lastTouch；`touchTs=0` 不回退（burstStart/lastTouch=0）；`touchTs=null` 不回退（`=== undefined` 才回退；burstStart/lastTouch=null，advance(now) 得 `dueSilent=null+debounceMs=debounceMs` → fireTs=debounceMs）；`touchTs` 小数；real 忽略 touchTs（C9b 两触合并一次）。
 8. `td_block_clock_integration`：sats 形状 5 tick + BlockClock vts：debounce 200 → 3 次 fire（fed 3,4,5；fireTs S+200 / S+650 / S+1200？按 B2c 第二 S+650；第三块 vt S+1000 → S+1200）；debounce 600 → 2 次（首 S+1000，min(450+600=1050, 0+1000=1000)）；关时钟整秒 → 2 次（fireTs S+200 / S+1000+200）。需要 M2 主循环模拟器或直接驱动 debouncer+advance/touch 序列（fixture 记录 advance/touch 序列期望）。
-9. `td_real_fake_timer`：real 首 touch 设 debounceTimer + maxTimer（maxWait>0）；后续 touch 只重置 debounceTimer、保留 maxTimer 起点；先到者 fire 清另一；clear/clearAll；`debounceMs<=0` 走 Date.now。
+9. `td_real_fake_timer`：real 首 touch 设 debounceTimer + maxTimer（maxWait>0）；后续 touch 只重置 debounceTimer、保留 maxTimer 起点；先到者 fire 清另一（fire 闭包 `const e = pending.get(token); if (!e) return;` 取**最新 `e.tick`**）；clear/clearAll；`debounceMs<=0` 走 Date.now（不建 pending/timer）；同刻 due（debounce 先注册）先 debounce 后 max 的回调顺序。
+10. `td_boundary_null_and_nonfinite`：virtual `tick=null` 抛 TypeError（debounce<=0 与正常分支均抛，录 `$jsThrow`）；real `tick=null` 合法透传；`touchTs=null` 不回退（见 C9）；`debounceMs<=0` 且 virtual `touchTs=null` → fireTs=null；`debounceMs` 缺省（undefined）：`undefined<=0` false 建 pending、advance 不到期（`silent>=undefined` false）；`maxWaitMs=0/负/NaN/undefined` 均关闭 maxWait；`maxWaitMs` 缺省时 `maxWaitMs > 0` false；`touchTs` 小数。
+11. `td_reentrancy_and_order`：多 token 插入序 `advance` 回调顺序（先插先回调）；`advance` 内 onFire 重入 `touch` 同 token（新 entry 进 Map、本趟快照不处理）；onFire 重入 touch 新 token 排末尾；`clear`/`clearAll` 后 stats 保留；`onFire` 抛错传播且 pending 已删、stats.fired 已增。
+12. `td_maxwait_boundary`：`advance` 恰 `nowTs - lastTouch == debounceMs`（闭区间到期，fireTs=lastTouch+debounceMs）；恰 `nowTs - burstStart == maxWaitMs`（闭区间到期）；`fireTs=min(dueSilent, dueBurst)` 两腿相等/先到者；`burstStart` 在后续 touch 不重置但 `lastTouch` 重置。
 
 ### 13.5 `rust/fixtures/core/buy-signal-throttle.json`
 
-覆盖（`_test_buy_signal_throttle.cjs` A + A9）：
+覆盖（`_test_buy_signal_throttle.cjs` A + A9 + `_test_entry_premise.cjs` J1/J2/J2b unanchor oracle）：
 1. `bst_ctor_defaults_and_clamp`：`(undefined,undefined)`→3000/5/0；`(NaN,Infinity)`→3000/5/0；`(-1,0,0)`→0/0/0；`(0.9, 2.9, 3.9)`→0/2/3；`('3000',5)`→3000/5（字符串非 finite→缺省）；`null`→缺省。
 2. `bst_cooldown_boundary_A1`：首放行；+2999 拦（reason 字符串精确）；+3000 放行；+3001 拦；cooldownDropped=2。
 3. `bst_blocked_no_record_A2`：1000 放、1500/2500/3500 拦、4000 距首发 3000 放（fireCount=2）；断言锚未因拦移动。
@@ -973,8 +1215,9 @@ return `${tx}:${li}`
 6. `bst_first_offer_pass_and_cap_A5`。
 7. `bst_token_isolation_clear_A6_A7`：token 隔离；被拦不建 state（size 只计成功 token）；clear 后重发 fireCount=1、size=1、**观测计数保留**（fixture 显式断言 clear 前后 cooldownDropped 等值不变）。
 8. `bst_tick_gate_A9`：双门 AND：首放、时间过 tick 不足拦、tick 过时间不足拦、双过放行、tickDropped/cooldownDropped 分键；半开窗 ±10/±9；被拦不记 tick 锚；首发射 tickCount=0 放行（−∞ 锚）；tickCount undefined/NaN 跳过 fail-open 且不误计 tickDropped；cooldownTicks=0 关（tc 回退乱序也不拦）；cooldownTicks 缺省 0。
-9. `bst_unanchor`（`_test_fp_retry_gate` 无单测？实际 `_test_buy_signal_throttle` 未覆盖 unanchor——需要从 JS 真值补录并加入回归）：无记录 false；fireCount 0 false；正常撤回恢复 prev 锚/prev ticks 且 fireCount 不变；再撤返回 false；emissionMs 非 number/NaN/Infinity false；emissionMs < lastFireAt false；diff=2000 允许（恢复）；diff=2001 false；两次 admit 后只撤最近一次；撤回首次发射 → 锚回 −∞（下一次 admit 立即可发且 prev=Some(None)）。
-10. `bst_reason_strings`：三条 reason 精确文案（含数字格式化：差值 `Math.round`；超 cap 时已发数/上限）。
+9. `bst_unanchor`（**既有 oracle = `test/_test_entry_premise.cjs` L786-812 J1/J2/J2b，已实测通过**，fixture 直接以该三段为期望来源；`_test_fp_retry_gate` 不测 unanchor、`_test_buy_signal_throttle` 也未覆盖）：无记录 false；fireCount 0 false；正常撤回恢复 prev 锚/prev ticks 且 fireCount 不变；再撤返回 false；emissionMs 非 number/NaN/Infinity/undefined false；emissionMs < lastFireAt false；diff=2000 允许（恢复）；diff=2001 false；两次 admit 后只撤最近一次；撤回首次发射 → 锚回 −∞（下一次 admit 立即可发且 prev=Some(None)）；**J1 序列**（admit 1000→撤→admit 1500 放行 fireCount2→admit 2000 拦→再撤 false；cap=2：admit0 撤→admit1 放行→admit99999 拦）；**J2**（不撤：admit1000→admit1600 拦且 reason 含`冷却中`；撤后 admit1600 放行）；**J2b**（未知票 false；999 早于锚 false；3001 超窗 false；NaN/undefined false 且锚不动 → admit2500 拦、admit4000 放行）。
+10. `bst_reason_strings`：三条 reason 精确文案（含数字格式化：差值 `Math.round`；超 cap 时已发数/上限）；reason 键仅 `ok:false` 时出现，`ok:true` 仅 `{ok:true,fireCount}`（无 reason）。
+11. `bst_ctor_and_getters`：getters 四值及缺省/小数/负/非有限/非数值（字符串/null/true/`$jsNumber` NaN/Infinity/`-Infinity`/`$jsUndefined`）全部按 `Number.isFinite ? max(0,floor) : 缺省`；`clear()` 不清三计数；`admit` 被拦（cap/cooldown/ticks 各自）不创建 state、不增 size、不记账。
 
 ### 13.6 `rust/fixtures/core/fp-retry-tracker.json`
 
@@ -985,7 +1228,10 @@ return `${tx}:${li}`
 4. `fpr_horizon_boundaries`：registeredAt+30000 不 expired；+30001 expired；expired 优先于 eval（spacing 已到但超地平线）；lastEvalAt 间隔边界恰等于 spacingMs eval。
 5. `fpr_note_skip`：无 pending no-op；多次递增 skips；recordResult 不重置 skips；clear/clearAll。
 6. `fpr_case_b6ee`：C 段 0xb6ee 节奏重放：旧 2s 间隔四笔 tick 全不评、+31.8s expired；新 200ms budget 2：+0.8s 评拒（remaining1）、+1.8s 评过（清 pending），attempts 快照。
-7. `fpr_reason_falsy`：reason ''/null/undefined → reason:null；非空字符串保留。
+7. `fpr_reason_falsy`：reason ''/0/false/null/undefined/NaN → reason:null；非空字符串保留；**非字符串 truthy（1/'x'/对象）原样保留（Q8 裁定锁 quirk）**；`recordResult` pass 非布尔 truthy（1/'x'）走 pass 分支且 `verdict:'pass'`、返回 `pass:true`。
+8. `fpr_ctor_and_noop_reset`：缺省 / `{spacingMs:2000}` / `{horizonMs:1000}` / 空对象；构造无校验（`{spacingMs:NaN}`、字符串等直接存并影响比较）；register `budget:'2'`→2、`true`→1、`null`→0（no-op）、`''`→0（no-op）、`1.5`→no-op、`$jsNumber` Infinity/NaN→no-op、`signalId:0`/`''`/`false` 合法、`signalId:null`/`$jsUndefined`/缺键 no-op；覆盖旧 pending 与 no-op 不覆盖；clear/clearAll 后 pendingOf null。
+9. `fpr_tickcheck_boundaries`：`spacingMs` 恰等（eval）、差 1（null）；`horizonMs` 恰 30000（不 expired，继续按 spacing 判）、30001（expired）；expired 优先（spacing 已到且超地平线 → expired）；`tickCheck` 反复调不改 lastEvalAt；attempts 返回数组浅拷贝（之后继续 recordResult 不改变已返回数组）；`pendingOf` 返回同一 entry 内容（fixture 比字段）。
+10. `fpr_note_skip_and_exhaust`：noteSkip 无 pending no-op、多次 +1、不清时间/预算、recordResult reason/skips 不入 result（harness 读 pendingOf.skips）、耗尽（remaining<=0 含恰 1→0）清 pending、pass 清 pending、无 pending recordResult null。
 
 ### 13.7 `rust/fixtures/core/replay-yield.json`
 
@@ -996,10 +1242,12 @@ return `${tx}:${li}`
 4. `ry_clock_regress`：tick 时刻小于 last_yield → None，不抛，maxGap 不变。
 5. `ry_no_yield_decision_neutral_C2`：4000 tick 序列（timestamp S+i*37）开/关让出的处理序逐位相同（Rust 侧验证 maybe_yield 返回值不影响事件序列/虚拟时钟；观测 stats yields/maxGap 由注入时钟决定）。
 6. `ry_log_format`：stats 字段名/类型（sliceMs/yields/maxGapMs）与收尾日志字符串格式（`事件循环让出=${yields}次(最长占用${maxGapMs}ms)`）。
+7. `ry_boundaries_extra`：`sliceMs=undefined`（缺省 8）vs `sliceMs=null`（Err）vs 缺键（缺省 8）；`sliceMs` 小数 2.5；`sliceMs` 为 `$jsUndefined`（缺省）；sliceMs 为字符串 `'8'`（Err）；首次 tick 永不看 now（lastYieldMs=null）；`tick` 恰 `lastYieldMs + sliceMs` 让出；`t: −Infinity`/`NaN` 编码注入（JS 比较结果录出；契约：`NaN - lastYieldMs < sliceMs` false → 会调度，但 `gapMs=NaN` 记入？以 JS 录制为准，并在 divergence 说明非生产域）；`complete` 完成时刻早于请求/时钟回拨；`stats()` 多次返回新对象内容相等。
+8. `ry_fake_scheduler_protocol`（§3.5）：若采用假调度器重放 `tick`/`complete` 两阶段，按 `scheduler.scheduled/cleared` 事件序锁定；Rust `maybe_yield` 仅提供同刻完成便捷语义，不要求 maxGap 与 JS 两阶段逐位一致（除非显式注入 completion_now_ms）。
 
 ### 13.8 `rust/fixtures/core/platforms.json`
 
-`resolve_platforms` 全表：`'both' -> ['fourmeme','flap']`（断言不含 gang）、`'flap'`、`'gang'`、`'fourmeme'`、`'BOTH'`、`''`、`undefined`、`null`、数字、对象 → `['fourmeme']`；每次返回独立数组；`DUAL_PLATFORM == 'both'`。
+`resolve_platforms` 全表：`'both' -> ['fourmeme','flap']`（断言不含 gang）、`'flap' -> ['flap']`、`'gang' -> ['gang']`、`'fourmeme'`、`'BOTH'`、`'Both'`、`''`、`' fourmeme'`、`undefined`、`$jsUndefined`、`null`、数字、布尔、对象、数组、`$jsNumber` NaN/Infinity → `['fourmeme']`；每次返回独立数组（Rust 单测 `Vec` 修改不影响下次；两次调用地址不同）；`DUAL_PLATFORM == 'both'`；`resolvePlatforms()`（无参）→ `['fourmeme']`；无异常路径（任意入参不 throw）。
 
 ### 13.9 非 M1（提示，不属本 spec 交付）
 
@@ -1013,16 +1261,17 @@ return `${tx}:${li}`
 
 ### 14.1 Rust 单测（建议名，crate `richer-core`）
 
-- `block_clock`：`block_clock_default_constant`、`block_clock_ctor_guard`、`block_clock_truth_table`、`block_clock_second_boundary_clamps`、`block_clock_reanchor_and_time_regress`、`block_clock_null_block_is_stateless`、`block_clock_check_cadence_boundaries`、`block_clock_random_streams_converge`、`block_clock_stall_stream_protocol_cadence`、`block_clock_annotate_skips_bad_rows`、`block_clock_fixture_parity`
-- `sell_debounce`：`retired_ws_keys_order_and_own_property`、`ctor_params_neutral_placeholder`、`resolve_bypass_and_window_copy`、`resolve_by_type_override_and_fallback`、`resolve_invalid_throws_with_context`、`bypass_trace_and_fire_trace_rounding`、`fire_trace_type_and_forced_key_presence`、`summarize_groups_and_bytype`、`max_sell_debounce_includes_bytype`、`sell_debounce_fixture_parity`
-- `replay_yield`：`replay_yield_validation`、`replay_yield_first_and_slice_boundaries`、`replay_yield_gap_measured_at_request_completed_at_resume`、`replay_yield_stats_fresh_and_log_format`、`replay_yield_decision_neutral_sequence`、`replay_yield_fixture_parity`
-- `sell_confirm_debouncer`：`scd_virtual_first_truth_and_fire_snapshot`、`scd_dual_gate_and_force`、`scd_dedup_set_bounded_and_interleaved`、`scd_null_tick_scan_and_virtual_noop`、`scd_leg_override_frozen_at_arm`、`scd_type_key_freezing`、`scd_t270_zero_evidence_force`、`scd_real_mode_with_fake_clock_and_scheduler`、`scd_fixture_parity`
-- `tick_debouncer`：`td_virtual_due_time_settlement`、`td_burst_reset_and_maxwait_min_due`、`td_touch_ts_third_arg`、`td_immediate_real_noop_clear`、`td_tail_drain`、`td_real_mode_with_fake_timer`、`td_fixture_parity`
-- `buy_signal_throttle`：`bst_defaults_clamp_and_getters`、`bst_cooldown_half_open_boundary`、`bst_blocked_does_not_record`、`bst_cap_and_clear_keeps_counters`、`bst_tick_gate_and_missing_tickcount_fail_open`、`bst_unanchor_rules_and_edge_window`、`bst_reason_strings_exact`、`bst_fixture_parity`
-- `fp_retry_tracker`：`fpr_defaults_and_register_noop`、`fpr_spacing_eval_and_record_results`、`fpr_horizon_expired_precedence`、`fpr_overwrite_and_clear`、`fpr_note_skip_observational`、`fpr_case_b6ee_replay`、`fpr_fixture_parity`
-- `platforms`：`resolve_platforms_table`、`resolve_platforms_returns_new_vec`、`platforms_fixture_parity`
+- `time`（§3.2/§3.5）：`time_ms_clock_f64_contract`（`TimeMs=f64`、`Clock::now_ms()->TimeMs`、FixedClock/SystemClock 改型）、`timer_scheduler_trait_contract`（FakeScheduler 步进：`advance_clock`/`fire_next_due`/`run_until_idle`、同刻 `(due,seq)` 序、delay 归一、重入、clear no-op）。
+- `block_clock`：`block_clock_default_constant`、`block_clock_ctor_guard`、`block_clock_truth_table`、`block_clock_second_boundary_clamps`、`block_clock_reanchor_and_time_regress`、`block_clock_null_block_is_stateless`、`block_clock_check_cadence_boundaries`、`block_clock_random_streams_converge`、`block_clock_stall_stream_protocol_cadence`、`block_clock_annotate_skips_bad_rows`、`block_clock_consecutive_clamp_down_zero_gap`（新增必锁：同秒连续回钳 gap=0/clampDown 累加/`vt=S+999`）、`block_clock_serde_camel_case`、`block_clock_quirk_js_coercion`、`block_clock_fixture_parity`
+- `sell_debounce`：`retired_ws_keys_order_and_own_property`、`ctor_params_neutral_placeholder`、`resolve_bypass_and_window_copy`、`resolve_by_type_override_and_fallback`、`resolve_invalid_throws_with_context`、`bypass_trace_and_fire_trace_rounding`、`fire_trace_type_and_forced_key_presence`、`summarize_groups_and_bytype`（含 8000 在 800 前码点序）、`max_sell_debounce_includes_bytype`、`sell_debounce_fixture_parity`
+- `replay_yield`：`replay_yield_validation`、`replay_yield_first_and_slice_boundaries`、`replay_yield_gap_measured_at_request_completed_at_resume`、`replay_yield_stats_fresh_and_log_format`、`replay_yield_decision_neutral_sequence`、`replay_yield_boundaries_nonfinite_and_null`、`replay_yield_fixture_parity`
+- `sell_confirm_debouncer`：`scd_virtual_first_truth_and_fire_snapshot`、`scd_dual_gate_and_force`、`scd_dedup_set_bounded_and_interleaved`、`scd_null_tick_scan_and_virtual_noop`、`scd_leg_override_frozen_at_arm`、`scd_type_key_freezing`、`scd_t270_zero_evidence_force`、`scd_undefined_debounce_behavior`、`scd_maxwait_lt_debounce_and_boundaries`、`scd_existing_tick_not_updated`、`scd_real_mode_with_fake_clock_and_scheduler`、`scd_fixture_parity`
+- `tick_debouncer`：`td_virtual_due_time_settlement`、`td_burst_reset_and_maxwait_min_due`、`td_touch_ts_third_arg`（null/0/undefined 精确语义）、`td_immediate_real_noop_clear`、`td_tail_drain`（advance(660000)→fireTs=60200）、`td_virtual_tick_null_throws`、`td_reentrancy_and_clear_keeps_stats`、`td_real_mode_with_fake_timer`、`td_fixture_parity`
+- `buy_signal_throttle`：`bst_defaults_clamp_and_getters`、`bst_cooldown_half_open_boundary`、`bst_blocked_does_not_record`、`bst_cap_and_clear_keeps_counters`、`bst_tick_gate_and_missing_tickcount_fail_open`、`bst_unanchor_rules_and_edge_window`、`bst_unanchor_entry_premise_oracle`（J1/J2/J2b 逐条）、`bst_reason_strings_exact`、`bst_fixture_parity`
+- `fp_retry_tracker`：`fpr_defaults_and_register_noop`、`fpr_spacing_eval_and_record_results`、`fpr_horizon_expired_precedence`、`fpr_overwrite_and_clear`、`fpr_note_skip_observational`、`fpr_case_b6ee_replay`、`fpr_budget_coercion_and_truthy_pass`（Q8）、`fpr_reason_falsy_and_nonscalar`、`fpr_fixture_parity`
+- `platforms`：`resolve_platforms_table`、`resolve_platforms_returns_new_vec`、`resolve_platforms_never_throws`、`platforms_fixture_parity`
 
-> 每个 `*_fixture_parity` 读取 `rust/fixtures/core/<name>.json`，逐例执行并调用 `richer-core::compare`（或 QA 的 `scripts/rust-parity/compare.cjs` 离线比对 JS 录制 vs Rust 输出）：非浮点/结构/数组序逐位一致，浮点 abs/rel ≤1e-9。
+> 每个 `*_fixture_parity` 读取 `rust/fixtures/core/<name>.json`，逐例执行并调用 `richer-core::compare`（或 QA 的 `scripts/rust-parity/compare.cjs` 离线比对 JS 录制 vs Rust 输出）：**比较对象为 §13.0.1 编码后的标准 JSON**——非浮点/结构/数组序/编码串逐位一致，浮点 abs/rel ≤1e-9，`$jsNumber`/`$jsSet`/`$jsMap`/`$jsUndefined`/`$jsThrow` 按结构精确比较（NaN==NaN 由编码串相等保证）。
 
 ### 14.2 JS 侧对拍锚（回归时必须确认未变）
 
@@ -1033,7 +1282,8 @@ return `${tx}:${li}`
 - `node test/_test_tick_debouncer.cjs`
 - `node test/_test_buy_signal_throttle.cjs`
 - `node test/_test_fp_retry_gate.cjs`
-- `node test/_test_gang_architecture.cjs`（A 段 platforms；gang 停用留档，但 `resolvePlatforms` 语义仍锁）
+- `node test/_test_entry_premise.cjs` L786-812（J1/J2/J2b 是 **unanchor 既有 oracle**；整文件因 I1 旧断言 exit 1 属基线既有红，回归只确认 J 段仍绿/未改；`_test_fp_retry_gate`/`_test_buy_signal_throttle` 均不覆盖 unanchor）
+- `node test/_test_gang_architecture.cjs` A 段（platforms 语义；位于文件开头；⚠全文件本机 >120s 挂起待定位，跑 platforms 锚可用独立脚本只 require A 段逻辑，但不得把挂起归因于本 spec）；`node test/_test_backtest_case_channel.cjs` E4 为源码锁；`_test_platform_router_gate.cjs` 不覆盖 platforms.js
 
 ### 14.3 inactive pointType / 门臂临时开启对拍
 
@@ -1043,18 +1293,21 @@ return `${tx}:${li}`
 
 ---
 
-## 15. OPEN-QUESTIONS（交 Lead/用户裁定）
+## 15. LEAD 裁定（原 OPEN-QUESTIONS 已全部落定）
 
-- **Q1（归属扩列）**：`SellConfirmDebouncer`、`TickDebouncer`、`BuySignalThrottle`、`FpRetryTracker`、`platforms` 五项不在 `ledger.json` 的 `core.pure-modules.js` 列表（仅列 block-clock/sell-debounce/replay-yield）。本 spec 记为 M1/richer-core 并已写完整规格，是否正式扩列该台账模块 js 清单？（test-matrix 初分类把它们散落在 richer-strategy/richer-analysis/richer-engine；按「时间/去抖纯函数→M1」建议统一归 richer-core，避免 M5 引擎与 M2 回测各写一份。）
-- **Q2（entry-premise crate）**：`entry-premise.js` 入 ledger 未单列；任务卡归 M3/richer-analysis，但 test-matrix 建议 richer-strategy（依赖 ConditionEvaluator）。建议归档 M3，crate 由 Lead 定。
-- **Q3（FactorBuilder 归属）**：`FactorBuilder.js` 位于 core 目录、纯函数居多但强绑 FA 因子表形状与信号时序快照；建议随 FA(M1) 或回测(M2) 而非 M1 core 纯模块。请确认里程碑。
-- **Q4（JS 数值字符串格式）**：`sell-debounce` 摘要标签 `${debounceMs}`、`${maxWaitMs}` 与 `replay-yield` 收尾日志 `maxGapMs` 依赖 JS `Number::toString`（最短往返/科学计数法阈值 `1e21`）。现行配置值均为普通整数/毫秒；非整数/超大值的字符串化在 Rust 是否要求逐字一致（Rust `f64::to_string` 与 JS 有差异，如 `1e21`）？建议 fixture 只锁配置域内整数与常规小数，非配置域值标不保证。
-- **Q5（BlockClock 字符串强转 quirk）**：JS `new BlockClock({blockIntervalMs:'250'})` 因比较号隐式转数而接受并保留字符串（后续乘法隐式转数）；`timeOf('100', S)` 经 `Number()` 接受数字串。Rust 是否复刻此类非 JSON 配置域输入，还是构造时要求 f64/finite（字符串报错）？建议仅数字输入入 fixture，字符串输入列为严格化差异（若要求 bit 对拍则按 JS 复刻）。
-- **Q6（localeCompare 排序）**：`summarizeSellLegDebounce` 用 `String.prototype.localeCompare` 排序分组/按类型键；Node 默认 locale/ICU 的排序规则不等同普遍码点序（对现行 `冻结…` / `type_id:…` 标签集实测两者一致）。要求 Rust 采用码点序（UTF-8 字节序）还是精确复刻 ICU 排序？建议码点序 + 用 Node 在当前运行环境生成 fixture 锁定现有全部标签组合；若未来出现非 ASCII 类型 id 再评估。
-- **Q7（BuySignalThrottle 内部锚表示）**：JS 用 `-Infinity`/`undefined` 区分「从未发射」「发射前锚不存在」「上一锚 = −∞」。Rust 不自然表示 −∞ 数值时，可用 `Option<f64>` + `Option<Option<f64>>`（行为等价）。请确认无 JSON 序列化内部状态的对拍需求（如有，需约定 `-Infinity` 表示）。
-- **Q8（FpRetryTracker 输入强转与 reason 类型）**：`register` 的 `Number(budget)` 接受 `'2'`/`true` 等非 JSON 数字；`reason || null` 对非字符串 truthy 原样保留。配置路径（`normalizeSignalGate`）已规范为整数 0..10；是否在 tracker 入口保留 JS 强转（fixture 锁 quirk）还是只收 typed 整数/字符串并在 adapter 拒绝？
-- **Q9（sell-debounce 非字符串 typeKey）**：`resolveSellLegDebounce(strategy, 5)` 在 JS 中 `hasOwnProperty(bt, 5)` 按属性键 `'5'` 匹配，命中时返回 `typeKey: 5`（number）；引擎实际传字符串 id（门层分类产物）。Rust 签名 `Option<&str>` 会拒绝/转换数字输入；建议引擎域只接受字符串并标差异，或 adapter 先将 number 按 JS `String()` 转换（若需 bit 对拍）。
-- **Q10（real 模式在 Rust 的定时器抽象）**：`SellConfirmDebouncer`/`TickDebouncer` 的 real 模式在 JS 直接 `setTimeout`+`Date.now`；Rust 需注入 `Clock`+`TimerScheduler` trait（M5 接 Tokio/自有定时器，单测用假队列）。该抽象放在 `richer-core`（trait）还是 `richer-engine`（实现）？建议 trait+纯状态机在 richer-core，实现 M5；请确认。
-- **Q11（`SellConfirmDebouncer` 首块 `debounceMs` 缺失行为）**：构造缺省无校验（`new SellConfirmDebouncer({onFire, mode:'virtual'})` 时 `debounceMs=undefined`，`undefined <= 0` 为 false，进入 pending；`elapsed >= undefined` 永假；real 下 `setTimeout(..., undefined)` 视为 0ms）。引擎永远经 `sellDebouncerCtorParams` 传 0。Rust 是否保留该 quirk 还是构造时要求 `Option<f64>`（缺省即 0，等价 `sellDebouncerCtorParams`）并在独立构造路径报错？建议按 JS 默认（仅引擎路径），但 fixture 应显式记录未传行为或排除非引擎形状。
-- **Q12（`TickDebouncer` 尾 drain 与 `maxWaitMs`）**：回测收尾推进仅 `lastTickTs + _maxSellDebounceMs + 1`（卖确认窗）与 TickDebouncer `advance(lastTickTs + 10min)` 的精确值由 M2 主循环定义；本 spec 只锁 debouncer 自身到期时刻语义。若 M2 对尾 drain 有统一常量（10min），请在 M2 spec 锁定。
-- **Q13（测试 `_test_replay_yield` A 段）**：A1/A2 是 Node 事件循环饿死现象复现，Rust 不适用（无需迁移为 Rust 测试），但需在验收报告中说明「JS 侧现象保留、Rust 无饿死问题、观测语义由 ry_* 测试覆盖」；确认是否接受不 1:1 移植 A 段断言。
+**总原则**：迁移**默认逐位复刻 JS**——不顺手修 bug、不改语义、不收紧输入；任何修复/收紧必须先有用户裁定并登记 `divergence.json` 与台账。以下为 Lead 裁定与实现落点：
+
+- **Q1（归属扩列）——已定：纳入 M1/richer-core**。`SellConfirmDebouncer`、`TickDebouncer`、`BuySignalThrottle`、`FpRetryTracker`、`platforms` 五项正式扩列 M1 / `richer-core`；spec 已写完整实现规格 + 全部常量/阈值/边界/错误/复位 + fixture（§1.1、§7~§11、§13）；ledger/test-matrix 由 Lead/PM 同步更新。前置条件 Q10 已解（§3.5）。
+- **Q2（entry-premise crate）——已定：归 `richer-strategy`，里程碑 M3**。依赖 `strategies/ConditionEvaluator`，与 strategy crate 同侧依赖方向自然；**不得归 `richer-core`**（会在核心引入反向依赖）。本 spec 不展开实现。
+- **Q3（FactorBuilder）——已定：归 `richer-fa`（随 M1-T4），里程碑 M1/M2；不得归 `richer-core`**。JS L892 lazy require `FourMemeFactorAggregator` 属非纯函数；迁移时 `getFactorKeys` 由 FA crate 提供或回调注入（§2、§12.1）。本 spec 不展开实现。
+- **Q4（JS 数值字符串格式）**：默认逐位复刻 JS `Number::toString`（最短往返/指数阈值）用于摘要标签与日志；`richer-core` 提供统一 JS 数值格式化 helper（供摘要标签、reason、收尾日志共用）；fixture 先锁配置域内整数与常规小数（0、3500、120000、8000、600000、60000 等），非配置域超大/科学计数法（如 `1e21`）标注「不保证/待专项」，不得用手写格式替代 helper。
+- **Q5（BlockClock 字符串强转 quirk）——已定：保留 JS 原行为**。`new BlockClock({blockIntervalMs:'250'})` 接受（数值字符串按 ToNumber 参与比较/运算）、`'0'`/`'1000'`/`'x'` 按 JS 校验拒绝；`timeOf('100', S)` 经 `Number()` 接受。Rust typed `new(Option<f64>)` + `Value` adapter（`time_of_value`）复刻；fixture 必须含 `'250'`/`timeOf('100',S)`/`timeOf('abc',S)`（§13.1-13）。不得改成「字符串一律报错」。
+- **Q6（localeCompare 排序）——已定：确定性 UTF-8 码点序比较器**。实测（本机 Node）：现行全部标签/类型 id 上 `localeCompare` 与 UTF-8 码点序**完全一致**，且 `'冻结8000ms'.localeCompare('冻结800ms') === -1`（8000 排在 800 前；规则=前缀 `800` 后 `'0'`(48) < `'m'`(109)）。Rust 规则：按 UTF-8 字节序（等价 Unicode 码点序）比较，**不依赖 locale/ICU**；fixture `sell_debounce_summarize` 锁定全部现行标签组合（含 800/8000/3500×2/多 byType 键）；`divergence.json` 登记「不实现 ICU 全量排序，未来非 ASCII/特殊标点 id 出现时重评」。
+- **Q7（BuySignalThrottle 内部锚）——已定：内部表示自由**。采用 `last_fire_at: Option<f64>`（None ≡ `-Infinity`，Map 无条目 ≡ 从未发射）+ `prev_fire_at: Option<Option<f64>>`（None ≡ `prevFireAt===undefined`；Some(None) ≡ `-Infinity`）；对外行为（`admit` 返回/reason、`unanchor` bool、getters、三计数）逐位一致；**不要求序列化内部状态**；若输出内部态用 `{"$jsNumber":"-Infinity"}` 编码（fixture 可选，不强制）。
+- **Q8（FpRetryTracker 强转与 reason）——已定：入口保留 JS 原行为**。`register` 保留 `Number(budget)` 强转（`'2'→2`、`true→1`、`null→0`、`''→0`、`1.5→1.5`、Infinity/NaN/对象非整数→no-op）；`reason || null` 原样（falsy→null，非字符串 truthy 原样）；`if (pass)` truthy 判定保留；fixture 锁这些 quirk（§13.6-7/8）。typed adapter 可作上层约束，不改 tracker 入口语义。
+- **Q9（sell-debounce 非字符串 typeKey）——已定：Rust 签名 `Option<&str>`，adapter 先 `String()` 归一**。引擎域恒字符串；数字/布尔等由 adapter 转字符串后再查覆盖表（等价 `hasOwnProperty(bt, 5)` 命中 `'5'`）；返回值 `typeKey` 为字符串；JS 命中时返回原 number 的 quirk 标 js-only / divergence（fixture 不要求 Rust 输出 number）。`''` 为 falsy 不做覆盖查找（返回基础窗 typeKey null）。
+- **Q10（real 模式定时器抽象）——已定：M1 只实现纯状态机 + trait/FakeScheduler 协议；真实 timer driver 在 M2/M5（tokio wrapper）**。`TimeMs = f64`、`Clock::now_ms() -> TimeMs`（改造现有 `richer-core/src/time.rs`，dev 实施）；`TimerScheduler` 契约（句柄/同刻 `(due,seq)` 序/重入/clear no-op/delay 归一）与 FakeScheduler 步进协议见 §3.5；类型已写入 §13.0.2/13.0.3 的 fixture 协议。M2 只用 virtual 路径；M5 实现 tokio driver（引擎使用点映射见 §3.5 表）。
+- **Q11（`SellConfirmDebouncer` debounceMs 缺失）——已定：以 JS 实际构造行为为准**。构造无校验；`debounceMs=undefined`/`NaN` 时 `undefined<=0` false → 建 pending，`timeOk = fake` 永假（不因时间门 fire）；`armed=minTicks>0` 时 virtual `advance` / real `maxTimer` 在 maxWait 到点可强制 fire；`minTicks=0`（armed false）则永不 fire；real `setTimeout(..., undefined)` 归一 0ms 但回调 `_tryFire` 不 fire。Rust 构造 `debounce_ms: Option<f64>`（`None` 精确保这些行为，不得静默当 0）；引擎路径经 `sellDebouncerCtorParams` 传 `Some(0.0)`；fixture `scd_undefined_debounce` 显式锁。`TickDebouncer`/`FpRetryTracker` 构造同样无校验按各节精确复刻。
+- **Q12（尾 drain 常量）——已定：M2 spec 锁定**。TickDebouncer 尾 drain `advance(lastTickTs + 10*60*1000)`（=+600000；实测 lastTickTs 60000 → advance(660000) → fireTs=60200）；SellConfirmDebouncer 尾 drain `advance(lastTickTs + _maxSellDebounceMs + 1)`。两常量写入 M2 任务卡与 fixture；本 spec 只锁「到期即结算/fireTs=到期时刻」语义。
+- **Q13（`_test_replay_yield` A 段）——已定：不 1:1 移植**。A 段是 Node 事件循环饿死现象复现（本机现象），test-matrix 标 A=js-only；Rust 以注入时钟/调度的统计语义 + C2 决策中性测试覆盖；验收报告说明「JS 侧 A 保留回归、Rust 无饿死问题、观测语义由 `ry_*` + `replay_yield_fixture_parity` 覆盖」。
+- **补充（Q2/Q3 之外的跨依赖）**：§12.1 的 FA 依赖清单（TrendDetector / HolderTrendDetector / launch-price / market-maker-types / act-stage / cheat-grade / cheat-result-mapper / burst-cooldown-exit / buy-point-snapshot / cheat-snapshot / sell-point-type-router / mm-shape-monitor / entry-small-sell-bundle-exit / holder-concentration-factor / profit-lock-exit / aggregator-routers）**待 Lead 另一任务裁定文档**；本 spec 不展开实现，T3 自身 8 模块实现不受阻塞，T4 开工前须落裁定。

@@ -2,7 +2,7 @@
  "schemaVersion": 1,
  "baselineCommit": "093732b3",
  "baselineTag": "rust-migration-base-20261224",
- "updatedAt": "2026-12-24T00:00:00Z",
+ "updatedAt": "2026-12-24T06:56:05.662Z",
  "owner": "rm-pm",
  "gates": {
   "M0": "approved-2026-12-24",
@@ -104,7 +104,7 @@
    "crate": "richer-analysis",
    "js": [
     "src/market-analysis/point-type-router.js",
-    "src/market-analysis/sell-point-type-router.js",
+    "src/market-analysis/sell-point-type-router.js (meta/router主体归 strategy)",
     "src/market-analysis/market-maker-types.js"
    ],
    "milestone": "M3",
@@ -249,6 +249,51 @@
    "spec": null,
    "owner": null,
    "note": "AbstractTradingEngine 硬依赖；非死代码"
+  },
+  {
+   "id": "core.jsnum",
+   "crate": "richer-core",
+   "js": [],
+   "milestone": "M1",
+   "status": "spec-pending",
+   "note": "ECMAScript String(number)/toFixed/Math.round/parseFloat 语义根"
+  },
+  {
+   "id": "core.launch-price",
+   "crate": "richer-core",
+   "js": [
+    "src/market-analysis/launch-price.js"
+   ],
+   "milestone": "M1",
+   "status": "spec-pending"
+  },
+  {
+   "id": "core.fa-shared-leaves",
+   "crate": "richer-core",
+   "js": [
+    "src/trading-engine/pre-check/aggregator-routers.js",
+    "src/market-analysis/market-maker-types.js",
+    "src/market-analysis/act-stage.js",
+    "src/market-analysis/cheat-grade.js#CHEAT_LEVEL_SCORES",
+    "src/market-analysis/sell-point-type-router.js#constants",
+    "src/trading-engine/core/burst-cooldown-exit.js",
+    "src/market-analysis/entry-small-sell-bundle-exit.js",
+    "src/market-analysis/mm-shape-monitor.js",
+    "src/market-analysis/buy-point-snapshot.js#detectSwings"
+   ],
+   "milestone": "M1",
+   "status": "spec-pending",
+   "note": "共享纯叶子下沉 core（按依赖裁定 §3）"
+  },
+  {
+   "id": "strategy.sell-point-type-router",
+   "crate": "richer-strategy",
+   "js": [
+    "src/market-analysis/sell-point-type-router.js"
+   ],
+   "milestone": "M1-T2/M3",
+   "status": "spec-pending",
+   "note": "原 analysis 归属修正为 strategy 消环（常量在 core）"
   }
  ],
  "excludedServicesPendingApproval": [
@@ -376,6 +421,20 @@
    "keys": 0,
    "status": "pending",
    "owner": null
+  },
+  {
+   "id": "M1-CORE-LEAVES",
+   "title": "richer-core 共享叶子：jsnum/launch-price/共享常量/纯监测（FA 前置）",
+   "crate": "richer-core",
+   "status": "spec-in-progress",
+   "owner": "rm-js-archaeologist"
+  },
+  {
+   "id": "M1-T4a",
+   "title": "richer-fa 核心骨架+基础因子 38 键",
+   "crate": "richer-fa",
+   "status": "spec-done-qa-pre-review",
+   "owner": "rm-js-archaeologist"
   }
  ],
  "mustKeepFromExcludedModules": [
@@ -406,5 +465,10 @@
  ],
  "qaReports": [
   "docs/rust-migration/gates/qa-m1-spec-review-T1-T3.md"
- ]
+ ],
+ "dependencyAdjudication": {
+  "doc": "docs/rust-migration/design/crate-dependency-adjudication.md",
+  "signedByLead": true,
+  "rule": "richer-fa 只依赖 richer-core；共享纯叶子下沉 core；sell-point-type-router 主体归 richer-strategy；无环依赖"
+ }
 }
