@@ -288,7 +288,7 @@
       "id": "DIV-M3-TOOLS-002",
       "module": "richer-cli/exp-cleanup --match JS regex",
       "commit": "baseline 093732b3",
-      "summary": "exp-cleanup --match / legacy list/readback 自研正则引擎采用安全 JS RegExp 子集（支持常用锚点/字符类/\b\B/\xHH/\uHHHH/量词/忽略大小写）；对不支持构造（lookahead/lookbehind/backref 等）与非法量词/范围 fail-fast 报错中止，绝不静默按字面量解释导致错选候选（安全优先；破坏性删除前拒绝而非误删）",
+      "summary": "exp-cleanup --match / legacy list/readback 自研正则引擎采用安全 JS RegExp 子集（支持常用锚点/字符类/\\b\\B/\\xHH/\\uHHHH/量词/忽略大小写）；对不支持构造（lookahead/lookbehind/backref 等）与非法量词/范围 fail-fast 报错中止，绝不静默按字面量解释导致错选候选（安全优先；破坏性删除前拒绝而非误删）",
       "status": "accepted-lead (Lead 2026-12-25 safety ruling)"
     },
     {
