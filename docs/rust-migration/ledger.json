@@ -371,8 +371,8 @@
    "title": "活跃度/流量/静默/burst/块窗/动量",
    "crate": "richer-fa",
    "keys": 82,
-   "status": "pending",
-   "owner": null
+   "status": "spec-r2-fix-done-pending-qa-re-review",
+   "owner": "rm-js-archaeologist"
   },
   {
    "id": "M1-T4c",
@@ -469,10 +469,12 @@
   "全部 pointType/判据/臂全量迁移，含 inactive 逐项开启对拍",
   "OPB 在线服务与 legacy preBuy/GMGN/叙事直调链不迁（现役回测/实盘不用）；保留 aggregator-routers 常量与 token_profiles 读取",
   "T1 fixture 特殊值/错误编码采用 $jsNumber/$jsUndefined/$jsMap/$jsThrow，错误按 JS 精确 message 字符串；gate arms 不属 ConditionEvaluator 归 M3",
-  "T3 TimeMs=f64、TimerScheduler 抽象、M1 仅纯状态机 real timer 归 M2/M5；T3 5 个纯模块纳入 M1；FA 依赖须先做无环归属裁定"
+  "T3 TimeMs=f64、TimerScheduler 抽象、M1 仅纯状态机 real timer 归 M2/M5；T3 5 个纯模块纳入 M1；FA 依赖须先做无环归属裁定",
+  "T4b spec r2（QA 预审 NEEDS-FIX B1–B6）修订完成；跨切片写点归属待 Lead 签字：T4b 写 _relPriceTrend push/prune、max5s/max10s、动量纯函数、块收盘/涨跌链与 block gap；T4a 保留 _tradedBlockPrices 链与 _prune* 本体；T4c/T4e 只读（T4e 用独立 _blkCur 不碰 T4b 块链；T4e spec 落盘时签收）"
  ],
  "qaReports": [
-  "docs/rust-migration/gates/qa-m1-spec-review-T1-T3.md"
+  "docs/rust-migration/gates/qa-m1-spec-review-T1-T3.md",
+  "docs/rust-migration/gates/qa-m1-spec-review-T4b.md"
  ],
  "dependencyAdjudication": {
   "doc": "docs/rust-migration/design/crate-dependency-adjudication.md",

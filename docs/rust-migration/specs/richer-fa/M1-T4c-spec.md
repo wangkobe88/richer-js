@@ -5,6 +5,7 @@
 - 注册表快照：PT333 / SPT8 / FP183 / CF1 / AF3 / BPF3
 - 目标 crate：`richer-fa`（**只依赖 `richer-core`**；依赖归属见 `docs/rust-migration/design/crate-dependency-adjudication.md`）
 - 上游计划：`docs/rust-migration/specs/richer-fa/factor-aggregator-plan.md` §4.F2 / §5.2(M1-T4c) / §6(M1-T4c) / §7 / §8；前序 spec：`M1-T4a-spec.md`、`M1-T4b-spec.md`；core 依赖 spec：`specs/richer-core/fa-pure-monitors.md` §4（swings）、`specs/richer-core/js-numeric.md`、`specs/richer-core/launch-price.md`
+- 修订轮次：**r2（2026-12-24）** — 依据 `docs/rust-migration/gates/qa-m1-spec-review-T4b.md` B2（跨切片写点归属）同步：`_relPriceTrend` push/prune、动量纯函数、块收盘/涨跌链与 T4b block gap 归 T4b（T4c 只读 `_relPriceTrend`/`_relPriceTrendLastPruned`，只写 34.2e 回调族）；80 键清单 sha256 不变。
 - 本地键数核对（2026-12-24，零 DB）：
   - plan §5.2 `M1-T4c` 列表 **80 键、去重后仍 80**，`sha256(sorted(keys).join("\n")) = 62cec88441a81b71ebb77f8a1c331fa24687430a6f568c4907d21b866231fa86`（与 plan §5.1 一致）；
   - `new FourMemeFactorAggregator({}).getFactorKeys()` 实测 490 键（全量 sha `07d95b246e88e620210e0d12bdc840b2fe46a09a1c65d6de6f07a1ddb2735039`），T4c 80 键 `missing = []`；
@@ -125,8 +126,8 @@
 
 | 归属 | 内容 | 与本片关系 |
 |---|---|---|
-| T4b（已 spec） | `_relPriceTrend.push`（L2861）、`_updateDipState` 调用点（T4g）、`_max5sRiseOfLast`/`_max10sDropOf`、`_pruneRelPriceTrend`（L2889/6467–6484）、`_chgOfWindow`/`_reboundFromWindowLow`/`_priceMaSlopeOf`/`_scanRecentTicks` | **T4c 只读 `_relPriceTrend` 与 `_relPriceTrendLastPruned`**；不重复实现、不改其 push/prune 语义（T4b spec §1.3 Q1 裁定）。若 Lead 改判归属，须同步两 spec 并只留一份实现。 |
-| T4a（已实现） | `_tradedBlockPrices` 链/`_tradedBlockCount` 写点（L2870–2884）、`_relPriceBnb/_relFirstPriceBnb/_minRelPriceBnb/_firstBuyPriceBnb` 写点、`_perTokenLaunch`、`floorLaunchPriceBnb` | T4c 纯读并计算锚族/块窗族 |
+| T4b（已 spec） | `_relPriceTrend.push`（L2861）、`_updateDipState` 调用点（T4g，L2863）、`_max5sRiseOfLast`/`_max10sDropOf`（L2886/L2888）、`_pruneRelPriceTrend`（L2889/6467–6484）、`_chgOfWindow`/`_reboundFromWindowLow`/`_priceMaSlopeOf`/`_scanRecentTicks`、**块收盘/涨跌链（L3029–3087）** | **T4c 只读 `_relPriceTrend` 与 `_relPriceTrendLastPruned`**；不重复实现、不改其 push/prune 语义（T4b spec §1.3/Q1 裁定）。**JS 固定交错序：`_relPriceTrend.push` → `_updateDipState` → `_tradedBlockPrices`(T4a) → `_max5sRisePct` → `_max10sDropPct` → `_pruneRelPriceTrend` → 本片回调族（34.2e，L2894–2902）**；本片不得在 push/prune 之外改写 `_relPriceTrend`。 |
+| T4a（已实现） | `_tradedBlockPrices` 链/`_tradedBlockCount` 写点（L2870–2884）、`_relPriceBnb/_relFirstPriceBnb/_minRelPriceBnb/_firstBuyPriceBnb` 写点、`_perTokenLaunch`、`floorLaunchPriceBnb`、`_pruneRecentTicks/_pruneActivityEvents` 本体 | T4c 纯读并计算锚族/块窗族 |
 | T4e | `_blockBuyAgg` 钱包段写点（L4146–4156，`{t,b,bnbB,wallets}`）、`_pruneBundleEvents` 对 `_blockBuyAgg` 的裁剪（L6313–6318） | `legGap*` 5 键原料；T4c 只读；独立对拍用 `patchTokenState` 种 `_blockBuyAgg`（§9.6 Q2） |
 | T4f | `_positions` / `_lastPositionKey`、`setBuyState`/`clearBuyState`、`_MEGA_CAP_MCAP_BNB`/`tokenAgeAtMcap40Sec` 写点（L2748–2761 在价格段循环内，归属 T4f 键） | `fallLeg*AfterEntry` 4 键（及 flex 2 键）只读最新仓的 `buySignalAt`/`buyTime`/`buyPriceBnb`；独立对拍用 `patchTokenState` 种最小仓（同 T4b §8.1） |
 | T4g | `_postPeakBuyBnb/_postPeakBuyCnt/_postPeakSmallBuyBnb08/_postPeakSmallBuyCnt10` 累计写点（L3092–3098）、`postPeakLiqPct` 等 | T4c 在 `_relHighestPriceBnb` 新峰处清零四计数器并产出 `_postPeakReset` 布尔信号供同 tick 后续 T4g 累计逻辑排除峰 tick（§5.3） |
@@ -136,7 +137,7 @@
 ### 1.4 plan 与 JS 实际核对偏差 / 澄清（已报告，指引实现）
 
 1. **键集无偏差**：plan T4c 80 键与 JS `getFactorKeys()` 逐键一致，sha 一致；9 切片并集 490，与全量 sha 一致。
-2. **纯函数归属漂移（T4b Q1 已裁）**：plan §4.F2/§6 把 `_chgOfWindow`/`_reboundFromWindowLow`/`_max5sRiseOf*`/`_max10sDropOf`/`_priceMaSlopeOf`/`_pruneRelPriceTrend` 列在 T4c 范围，但 T4b spec §1.3/Q1 已裁定由 T4b 实现（`_relPriceTrend` 原料与 T4b 动量键直接依赖）；本 spec 按 T4b 裁定：**T4c 不重写这些 helper**，只消费 `_relPriceTrend` / `_relPriceTrendLastPruned`。同一规则：`windowFloorStats`/`_dualWindowFloorStats` 归 T4c（T4b 未认领，键在 T4c）。
+2. **纯函数/写点归属（T4b Q1 已裁 + QA T4b B2 同步）**：plan §4.F2/§6 原把 `_chgOfWindow`/`_reboundFromWindowLow`/`_max5sRiseOf*`/`_max10sDropOf`/`_priceMaSlopeOf`/`_pruneRelPriceTrend`（以及块收盘/涨跌链）列在 T4c 范围；T4b spec §1.3/Q1 已裁定：**`_relPriceTrend` push/prune、上述动量纯函数、块收盘/涨跌链（L3029–3087）与 block gap 全部归 T4b 实现**（`_relPriceTrend` 原料与 T4b 动量键直接依赖；T4e 用独立 `_blkCur` 不读 T4b 块链）。本 spec 同步：**T4c 不重写这些 helper/写点**，只消费 `_relPriceTrend` / `_relPriceTrendLastPruned`，并只写 L2894–2902 回调族（34.2e）。`windowFloorStats`/`_dualWindowFloorStats` 归 T4c（T4b 未认领，键在 T4c）。
 3. **`_test_holder_series_rebuild.cjs` 不是 FA 测试**：它验证 `src/web/services/holder-series.js` + `/api/tokens/holder-series` + 前端图表（web 重建口径），plan §6 将其列在 T4c 测试清单属误标；T4c 只把其 A 节 FA 重放语义作为 `holderCount` 口径参考，不纳入 `richer-fa` 验收。`_test_price_series_rebuild.cjs` 同理（web 价格图，非 T4c）。
 4. **Trend/HolderTrendDetector `direction.passed` 缺陷（JS 事实）**：两类的 `_confirmDirection` 返回 `{trendPriceUp,trendMedianUp,relativeSlope}` / `{holderCountUp,holderMedianUp,relativeSlope}`，**没有 `passed` 属性**；`_fourStepMethod` 的 `if (direction.passed < 2)` 比较 `undefined < 2 === false`，故**第二步永不拦截**；通过时 `detect()` 返回 `direction: undefined`（对象上存在该键、值为 `undefined`）。FA 只调 `_calculateCV/_confirmDirection/_calculateTrendStrength`，不受此分支影响；T4c 必须逐位复刻类行为（§3、§9.6 Q4）。
 5. **`minSlopeThreshold` 为死参数**：两类构造器读取并默认（TrendDetector `?? 0.02`、注释却写 0.001；HolderTrendDetector `?? 0.01`），但类内无任何读取点，`updateConfig` 也不更新它。
@@ -199,13 +200,13 @@
 - `_holderHistoryBlocksMap`：`IndexMap<i64, HolderHistoryBlockRec{block,ts:Option<i64>,deltas:IndexMap<String,f64>}>`（插入序/deltas 插入序影响浮点累加与跨 0 判定）。
 - `_secCloses`/`_bar5mCloses`：`Vec<f64>` 环形（超上限头删）；`_secCurrent`/`_bar5mCurrent`：`Option<{sec/bar:i64, close:f64}>`。
 - `_blockBuyAgg`：`IndexMap<i64, BlockBuyAgg{t,b,bnbB,wallets:IndexSet<String>}>`（T4e 写；T4c 读时按 Map 插入序遍历再按 `t` 稳定升序排序）。
-- `_positions`：T4f 写；T4c 只读最新仓（`state._lastPositionKey` 指向的 pos）的 `buySignalAt`/`buyTime`/`buyPriceBnb`。
+- `_positions`：T4f 生产写（T4b 为 `risePct5m` 定义最小 `PositionSeed{buyTime}` 种子类型，T4f 扩展字段不改形状）；T4c 只读最新仓（`state._lastPositionKey` 指向的 pos）的 `buySignalAt`/`buyTime`/`buyPriceBnb`（字段名与 T4b 最小种子兼容）。
 
 ### 2.5 两阶段喂食（defer）下的 T4c 差异
 
 - **价格段（processTick，无论 defer 与否）**：
   - `priceAccepted` 分支：`_pushPriceSeriesPoint(state, ts)`（用 `currentPriceBnb`；**只认任意接受价**，与 defer 无关；直推/defer 都恰一次）。
-  - `priceReliable` 分支：`_relPriceTrend.push`（T4b）、`_trendRunMaxPrice` 回调累计（T4c）、RSI 秒/5m 桶（T4c）、`_relHighestPriceBnb/_relHighestAt` + `_postPeak*` 清零（T4c）。这些在价格段 emit 时即最新；defer 价格段 emit 已含。
+  - `priceReliable` 分支：`_relPriceTrend.push`（T4b，L2861）→ `_updateDipState`（T4g，L2863）→ `_tradedBlockPrices` 链（T4a，L2870–2884）→ `_max5sRisePct`/`_max10sDropPct`/`_pruneRelPriceTrend`（T4b，L2886–2889）→ `_trendRunMaxPrice` 回调累计（T4c，L2894–2902）→ RSI 秒/5m 桶（T4c）→ `_relHighestPriceBnb/_relHighestAt` + `_postPeak*` 清零（T4c）→ 块收盘/涨跌链（T4b，L3029–3087）。这些在价格段 emit 时即最新；defer 价格段 emit 已含。
 - **钱包段（`_applyWalletAggregation`，defer 时在 `applyWalletTick` 才跑）**：holderTrend 桶/事件 + holderHistory 快照/defer 聚合（L4066–4074）依赖真 sender 与 `holderCount`；因此 `processTick(deferWallet=true)` 首次 emit 的 holderTrend/history `holderTrendDataPoints` 等仍为上一条（尚无当前 tick）；`applyWalletTick` 补喂后 emit 更新。直推路径在 `processTick` 内（L2718）先跑钱包段、后跑价格段后半——`holderTrend` 写点用当前 tick 的 `holderCount`，而 `_priceSeries` 在价格段用当前 `currentPriceBnb`；顺序见 §5。
 - **乱序回推**：holderTrend 通过 `_holderEvents` 缓冲 + `_rebuildHolderSeries` 重放，与回推序无关（`_test_holder_trend_slot_series` E6、`_test_mm_holder_history_gates` C2）；holderHistory defer 通过块号 Map + 升序重放与回推序无关；`_priceSeries`/`_relPriceTrend`/`_tradedBlockPrices`/`_relHighest` 只在价格段按 WSS/链序更新，不受钱包段乱序影响。
 - **恰计一次**：T4c 写点全部挂在价格段（每 tick 一次，defer 不重复）或钱包段（直推/defer 各一次，defer 两段不重复）；`_relPriceTrend`/`_tradedBlockPrices` 属 T4b/T4a 同契约。
@@ -1266,7 +1267,7 @@ src/
   tests/fa_t4c_*.rs          # 单元 + fixture 驱动测试
 ```
 - **既有文件修改点**：
-  - `state.rs`：把 T4c 用到的 `Vec<Value>` 占位替换为强类型（`PriceSeriesPoint{bucket,price}`、`HolderSeriesPoint{block,count}`、`HolderEvent{block,wallet,buy,amt}`、`HolderHistorySnap{block,count,ts:Option<i64>}`、`HolderHistoryBlockRec{block,ts:Option<i64>,deltas:IndexMap<String,f64>}`、`SecCurrent{sec,close}: Option`、`Bar5mCurrent{bar,close}: Option`；`_relPriceTrend` 用 T4b `RelPricePoint{ts,price,blk}`；`_relPriceTrendLastPruned: Option<PrunedPoint>`；`_blockBuyAgg: IndexMap<i64, BlockBuyAgg{ t:f64, b:f64, bnb_b:f64, wallets:IndexSet<String> }>`；`_positions` 为 T4f 预留的 `IndexMap<String, PositionState>` 或最小占位 struct 暴露 `buy_signal_at:Option<i64>, buy_time:Option<i64>, buy_price_bnb:f64`）。字段名/初值/编码与 T4a §9.1 兼容（`encode.rs` 现有白名单需扩展 T4c state 字段与嵌套结构编码）。
+  - `state.rs`：把 T4c 用到的 `Vec<Value>` 占位替换为强类型（`PriceSeriesPoint{bucket,price}`、`HolderSeriesPoint{block,count}`、`HolderEvent{block,wallet,buy,amt}`、`HolderHistorySnap{block,count,ts:Option<i64>}`、`HolderHistoryBlockRec{block,ts:Option<i64>,deltas:IndexMap<String,f64>}`、`SecCurrent{sec,close}: Option`、`Bar5mCurrent{bar,close}: Option`；`_relPriceTrend` 用 T4b `RelPricePoint{ts,price,blk}`；`_relPriceTrendLastPruned: Option<PrunedPoint>`；`_blockBuyAgg: IndexMap<i64, BlockBuyAgg{ t:f64, b:f64, bnb_b:f64, wallets:IndexSet<String> }>`；`_positions` 在 T4b 最小 `PositionSeed{buy_time}` 基础上扩展为 `IndexMap<String, PositionState>` 暴露 `buy_signal_at:Option<i64>, buy_time:Option<i64>, buy_price_bnb:Option<f64>`，编码形状与 T4b §8.1 兼容）。字段名/初值/编码与 T4a §9.1 兼容（`encode.rs` 现有白名单需扩展 T4c state 字段与嵌套结构编码）。
   - `lib.rs`：`FactorAggregator` 增加 `trend_detector: TrendDetector`、`holder_trend_detector: HolderTrendDetector`（`with_logger` 按 §3.1 初始化）；导出模块。
   - `process_tick.rs`：按 §5.2/§5.3 顺序插入 T4c 写点；Step 32 接受分支末尾 `push_price_series_point`；Step 34 内按 JS 序（T4b push/prune → T4c 回调族 → RSI 秒/bar → T4c 峰链/清零 + 返回 `post_peak_reset` 布尔；后续 T4g 峰后累计读取该布尔）。如 T4b 的 `_rel_price_trend.push`/prune 槽位尚未落地，须明确 TODO 交由 T4b 接线（不得在 T4c 重复 push/ prune）。
   - `wallet.rs`：在 holderCount/net tokens 维护之后、activity 事件写点之前插入 §5.4 的 holderTrend/history 直推/defer 分派（`vars.deferred`）。
@@ -1303,7 +1304,7 @@ src/
 |---|---|---|---|---|
 | Q1 | `_recordHolderEvent` 事件缓冲 >64 且不同块 ≤10 时整环清空 | `cutAt=events.length` 初值；无 `>10` 触发时不改 → `events.splice(0, events.length)` 清空（同块 65 笔 → len=0，实测；5 块 65 笔 → len=0）；随后 `_rebuildHolderSeries` 空事件仅置 dirty=false 保留旧序列，新事件到达后序列从残缺状态重建（影响 defer 路径高频块票 holderTrend 键） | 严格复刻该裁剪代码（含清空 quirk）；fixture 单列此用例锁定 | 是否视为缺陷由用户裁定修复（改 `if (blocksSeen.size > 10)` 才 splice 等）；**未经裁定不得顺手修** |
 | Q2 | `_blockBuyAgg` 写点归 T4e，T4c `legGap*` 依赖它 | JS 写点在 `_applyWalletAggregation` L4146–4156（wallet 段，isBuy 且 blockNumber 非 null）与裁剪 L6313–6318（`_pruneBundleEvents`），plan 归 T4e；但 `_test_leg_gap_split_shape` 用真实 tick 流验收 T4c 5 键 | T4c 只读；独立验收用 `patchTokenState` 种 `_blockBuyAgg`（至少 `t`/`bnbB`）；T4e 落地后做端到端复核 | 若 Lead 希望 T4c 阶段就能跑通真实 tick 的 legGap 测试，可把 10 行 `_blockBuyAgg` 写入（不含 `_maxBlockBuy*` 等 T4e 逻辑）前移到 T4c——默认不做，等 T4e |
-| Q3 | `fallLeg*AfterEntry` 依赖 T4f 的 `_positions/_lastPositionKey` | Rust T4a 的 `TokenState._positions: Vec<()>` 占位；T4f 才落 `setBuyState`/PositionState | T4c 定义只读访问接口/最小 `PositionState` 字段（`buy_signal_at/buy_time/buy_price_bnb`，与 T4f 一致）；独立验收用 `patchTokenState` 种 `_positions/_lastPositionKey`；T4f 落地后端到端复核 | 若 T4f 的 pos 字段命名/可选性有变，以 T4f spec 为准并同步 T4c |
+| Q3 | `fallLeg*AfterEntry` 依赖 T4f 的 `_positions/_lastPositionKey` | Rust T4a 的 `TokenState._positions: Vec<()>` 占位；T4b 已落最小 `PositionSeed{buy_time}` 种子；T4f 才落 `setBuyState`/完整 PositionState | T4c 定义只读访问接口/在 T4b 种子上扩展 `buy_signal_at/buy_time/buy_price_bnb`（与 T4f 一致）；独立验收用 `patchTokenState` 种 `_positions/_lastPositionKey`；T4f 落地后端到端复核 | 若 T4f 的 pos 字段命名/可选性有变，以 T4f spec 为准并同步 T4c |
 | Q4 | Detector 第二步 `direction.passed` 为 undefined | `_confirmDirection` 无 `passed` 字段 → `undefined < 2` false，永不拦截；`detect()` 通过结果含 `direction: undefined`；未通过 `direction: 0`（`||0`） | 严格复刻（含 step2 永不拦截与 `direction: undefined` 编码）；FA 只用三个只读 helper 无影响 | 若未来要修 Detector 逻辑属业务语义变更，须用户裁定；本轮不修 |
 | Q5 | `holderHistory` 直接路径乱序块用当前 `holderCount` | `_recordHolderHistoryDirect` 对 `blockNumber < last.block` 或中间块插入/覆盖时写当前 `holderCount`（非该块历史值），注释承认仅理论乱序不可达 | 严格复刻；fixture 加乱序直接调用用例记录该 quirk | 是否改为丢弃迟到块/回算由用户裁定；默认不改 |
 | Q6 | `holderTrend` 直接路径 `_holderDistinctBlocks` 对乱序块重复计数 | D1（105 后 104）：两不同块都 append 且 distinctBlocks 递增（可能让第 5 个边界提前定型） | 严格复刻（直接路径假设链序单调） | 无（defer 路径重放排序已免疫；直接路径乱序属已知假设） |
