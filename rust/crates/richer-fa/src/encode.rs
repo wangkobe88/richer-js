@@ -98,6 +98,14 @@ pub fn is_allowed_state_field(field: &str) -> bool {
     DEFAULT_STATE_FIELDS.contains(&field) || EXTRA_STATE_FIELDS.contains(&field)
 }
 
+fn encode_lazy_f64(v: Option<Option<f64>>) -> Value {
+    match v {
+        None => js_undefined_json(),
+        Some(None) => Value::Null,
+        Some(Some(x)) => encode_number(x),
+    }
+}
+
 fn js_undefined_json() -> Value {
     jsnum::encode_value(&JsValue::Undefined)
 }
@@ -239,8 +247,8 @@ pub fn encode_state_field(state: &TokenState, field: &str) -> Option<Value> {
         "_buyerVolume" => map_f64_json(&state._buyer_volume),
         "_sellerAddresses" => set_json(&state._seller_addresses),
         "_sellerVolume" => map_f64_json(&state._seller_volume),
-        "_allHoldTokens" => encode_number(state._all_hold_tokens),
-        "_freshHoldTokens" => encode_number(state._fresh_hold_tokens),
+        "_allHoldTokens" => encode_lazy_f64(state._all_hold_tokens),
+        "_freshHoldTokens" => encode_lazy_f64(state._fresh_hold_tokens),
         "_tradedBlockPrices" => traded_block_json(&state._traded_block_prices),
         "_tradedBlockCount" => Value::Number(state._traded_block_count.into()),
         "_circTokens" => encode_number(state._circ_tokens),
@@ -524,8 +532,8 @@ pub fn patch_state_field(
         "_sellerVolume" => {
             state._seller_volume = decode_map_f64(value).ok_or("bad $jsMap")?;
         }
-        "_allHoldTokens" => state._all_hold_tokens = decode_f64(value),
-        "_freshHoldTokens" => state._fresh_hold_tokens = decode_f64(value),
+        "_allHoldTokens" => state._all_hold_tokens = decode_lazy_f64(value),
+        "_freshHoldTokens" => state._fresh_hold_tokens = decode_lazy_f64(value),
         "_tradedBlockPrices" => {
             state._traded_block_prices =
                 decode_traded_blocks(value).ok_or("bad _tradedBlockPrices")?;

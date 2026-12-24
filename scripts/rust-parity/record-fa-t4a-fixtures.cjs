@@ -31,6 +31,7 @@ const {
     T4A_KEYS, T4A_KEY_HASH, EXPECTED_T4A_KEY_HASH, GRADUAL_KEYS,
     DEFAULT_STATE_FIELDS, encode, decode, validateEncoded, sha256,
 } = H;
+const { fitFlapP0Bnb: jsFitFlapP0Bnb } = require(path.join(ROOT, 'src', 'market-analysis', 'launch-price.js'));
 
 const T0 = 1700000000000;
 
@@ -183,6 +184,23 @@ function flapP0Fingerprint(ticks) {
         fp += t.trade_type + ',' + t.bnb_amount + ',' + t.token_amount + ',' + t.price_bnb + '|';
     }
     return crypto.createHash('sha1').update(fp).digest('hex');
+}
+
+/** 与 JS `_fitFlapP0` 逐字同形的指纹文本（notes 记录用；SHA1 由 flapP0Fingerprint 对锁）。 */
+function flapP0FingerprintText(ticks) {
+    let fp = 'flap-fit-v1|' + ticks.length + '|';
+    for (let i = 0; i < ticks.length; i++) {
+        const t = ticks[i];
+        fp += t.trade_type + ',' + t.bnb_amount + ',' + t.token_amount + ',' + t.price_bnb + '|';
+    }
+    return fp;
+}
+
+function f64BitsHex(x) {
+    if (typeof x !== 'number' || !Number.isFinite(x)) return null;
+    const b = Buffer.alloc(8);
+    b.writeDoubleBE(x);
+    return b.toString('hex');
 }
 
 // ───────────────────────── 各 fixture 定义 ─────────────────────────
@@ -2191,6 +2209,329 @@ function buildPruneHelpers001() {
     });
 }
 
+
+/* 28. subst-tick-type-001（T4a QA 回修）：factorParams.substantialTickBnb 非 number 类型输入
+ *     （Number.isFinite 语义：字符串/布尔/null/0/负 → null；正常正数 → 原值；缺省 → 0.01）
+ *     记录构造成功/失败形状（newFa 返回 undefined 或 $jsThrow）与 getInstanceState().substantialTickBnb */
+function buildSubstTickType001() {
+    const cases = [
+        ['str', '字符串 "0.5"', { substantialTickBnb: '0.5' }],
+        ['true', '布尔 true', { substantialTickBnb: true }],
+        ['false', '布尔 false', { substantialTickBnb: false }],
+        ['null', 'null', { substantialTickBnb: null }],
+        ['zero', '数字 0', { substantialTickBnb: 0 }],
+        ['neg', '数字 -1', { substantialTickBnb: -1 }],
+        ['valid', '数字 0.02', { substantialTickBnb: 0.02 }],
+        ['absent', '缺省（factorParams 无该键）', null],
+    ];
+    const ops = [];
+    for (const [suffix, label, fp] of cases) {
+        const inst = 'faSubst_' + suffix;
+        const config = fp === null ? cfg() : cfg({ fourmemeWs: { factorParams: fp } });
+        ops.push({ op: 'newFa', instance: inst, config, clockNowMs: T0, expectId: 'mk_' + suffix });
+        ops.push({ op: 'getInstanceState', instance: inst, expectId: 'inst_' + suffix });
+    }
+    return mkDef('fa-t4a-subst-tick-type-001', {
+        description: 'factorParams.substantialTickBnb 类型对照：字符串"0.5"/true/false/null/0/-1/0.02/缺省；构造成功($jsUndefined)或失败($jsThrow)形状 + getInstanceState().substantialTickBnb（Number.isFinite && >0 才落值，否则 null；缺省 0.01）',
+        ops,
+        notes: '每 case 独立 newFa 实例（clockNowMs=T0）；newFa 带 expectId 记录构造返回/异常形状；getInstanceState 断言 substantialTickBnb',
+    });
+}
+
+/* 29. p0-malformed-001（T4a QA 回修）：fitFlapP0 对 35 笔缺失字段/null/字符串/布尔/混合输入的
+ *     P0 值、指纹文本/SHA1 与 __TMP__ 缓存文件行（行文本含 sha1 + p0，无绝对路径） */
+function buildP0Malformed001() {
+    const base = mkTicksAnchor(1);
+    const mutate = (fn) => base.map((t, i) => fn(Object.assign({}, t), i));
+
+    const lists = {
+        missing: mutate((o, i) => {
+            const m = i % 7;
+            if (m === 0) delete o.bnb_amount;
+            else if (m === 1) delete o.token_amount;
+            else if (m === 2) delete o.price_bnb;
+            else if (m === 3) delete o.trade_type;
+            else if (m === 4) { delete o.bnb_amount; delete o.price_bnb; }
+            else if (m === 5) { delete o.token_amount; delete o.trade_type; }
+            else { for (const k of Object.keys(o)) delete o[k]; }
+            return o;
+        }),
+        null: mutate((o, i) => {
+            const m = i % 6;
+            if (m === 0) o.trade_type = null;
+            else if (m === 1) o.bnb_amount = null;
+            else if (m === 2) o.token_amount = null;
+            else if (m === 3) o.price_bnb = null;
+            else if (m === 4) { o.bnb_amount = null; o.price_bnb = null; }
+            else { o.trade_type = null; o.bnb_amount = null; o.token_amount = null; o.price_bnb = null; }
+            return o;
+        }),
+        string: mutate((o, i) => {
+            if (i % 9 === 0) o.trade_type = 'BUY';
+            else if (i % 9 === 1) o.trade_type = 'sell';
+            o.bnb_amount = String(o.bnb_amount);
+            o.token_amount = String(o.token_amount);
+            o.price_bnb = String(o.price_bnb);
+            if (i % 11 === 5) o.price_bnb = '5e-9';
+            return o;
+        }),
+        bool: mutate((o, i) => {
+            const m = i % 8;
+            if (m === 0) o.trade_type = true;
+            else if (m === 1) o.trade_type = false;
+            else if (m === 2) o.bnb_amount = true;
+            else if (m === 3) o.token_amount = true;
+            else if (m === 4) o.price_bnb = true;
+            else if (m === 5) o.bnb_amount = true;
+            else if (m === 6) o.token_amount = true;
+            else o.price_bnb = true;
+            return o;
+        }),
+        mixed: mutate((o, i) => {
+            const m = i % 8;
+            if (m === 0) return { trade_type: 'buy', bnb_amount: String(o.bnb_amount), token_amount: o.token_amount, price_bnb: o.price_bnb };
+            if (m === 1) return { trade_type: 'sell', bnb_amount: null, token_amount: o.token_amount, price_bnb: o.price_bnb };
+            if (m === 2) return { bnb_amount: o.bnb_amount, token_amount: o.token_amount, price_bnb: o.price_bnb };
+            if (m === 3) return { trade_type: 'buy', bnb_amount: true, token_amount: String(o.token_amount), price_bnb: String(o.price_bnb) };
+            if (m === 4) return { trade_type: 'buy', bnb_amount: o.bnb_amount, token_amount: o.token_amount, price_bnb: null };
+            if (m === 5) return { trade_type: true, bnb_amount: o.bnb_amount, token_amount: null, price_bnb: o.price_bnb };
+            if (m === 6) return {};
+            return { trade_type: 'buy', bnb_amount: o.bnb_amount };
+        }),
+    };
+
+    const specs = [
+        ['missing', lists.missing],
+        ['null', lists.null],
+        ['string', lists.string],
+        ['bool', lists.bool],
+        ['mixed', lists.mixed],
+    ];
+    const ops = [];
+    const meta = [];
+    for (const [key, ticks] of specs) {
+        const fpText = flapP0FingerprintText(ticks);
+        const sha1 = crypto.createHash('sha1').update(fpText).digest('hex');
+        if (sha1 !== flapP0Fingerprint(ticks)) {
+            throw new Error(`p0-malformed: 指纹文本 helper 与 flapP0Fingerprint 不一致 (${key})`);
+        }
+        const p0 = jsFitFlapP0Bnb(ticks);
+        meta.push({ case: key, p0, p0BitsHex: f64BitsHex(p0), sha1, fingerprintText: fpText });
+        const inst = 'faP0' + key[0].toUpperCase() + key.slice(1);
+        const cachePath = `__TMP__/p0-malformed-${key}.cache`;
+        ops.push({ op: 'newFa', instance: inst, config: cfg({ flapP0CachePath: cachePath }), clockNowMs: T0, expectId: `mk_${key}` });
+        ops.push({ op: 'fitFlapP0', instance: inst, ticks, expectId: `p0_${key}` });
+        ops.push({ op: 'readCacheFile', instance: inst, path: cachePath, expectId: `cacheLine_${key}` });
+        ops.push({ op: 'getInstanceState', instance: inst, expectId: `inst_${key}` });
+        ops.push({ op: 'fitFlapP0', instance: inst, ticks, expectId: `p0Hit_${key}` });
+        ops.push({ op: 'readCacheFile', instance: inst, path: cachePath, expectId: `cacheLineHit_${key}` });
+        ops.push({ op: 'getLoggerWarnCount', instance: inst, expectId: `warn_${key}` });
+    }
+    // 第二个实例从同一 __TMP__ 缓存文件加载命中（mixed）
+    const mixedCache = '__TMP__/p0-malformed-mixed.cache';
+    ops.push({ op: 'newFa', instance: 'faP0MixedReload', config: cfg({ flapP0CachePath: mixedCache }), clockNowMs: T0, expectId: 'mk_mixedReload' });
+    ops.push({ op: 'fitFlapP0', instance: 'faP0MixedReload', ticks: lists.mixed, expectId: 'p0_mixedReload' });
+    ops.push({ op: 'getInstanceState', instance: 'faP0MixedReload', expectId: 'inst_mixedReload' });
+    ops.push({ op: 'readCacheFile', instance: 'faP0MixedReload', path: mixedCache, expectId: 'cacheLine_mixedReload' });
+    ops.push({ op: 'getLoggerWarnCount', instance: 'faP0MixedReload', expectId: 'warn_mixedReload' });
+    // path=null 直算对照（mixed）
+    ops.push({ op: 'newFa', instance: 'faP0NoCache', config: cfg(), clockNowMs: T0, expectId: 'mk_mixedNoCache' });
+    ops.push({ op: 'fitFlapP0', instance: 'faP0NoCache', ticks: lists.mixed, expectId: 'p0_mixedNoCache' });
+    ops.push({ op: 'getInstanceState', instance: 'faP0NoCache', expectId: 'inst_mixedNoCache' });
+    ops.push({ op: 'getLoggerWarnCount', instance: 'faP0NoCache', expectId: 'warn_mixedNoCache' });
+
+    return mkDef('fa-t4a-p0-malformed-001', {
+        description: 'fitFlapP0 畸形输入（35 笔，基于 mkTicks(1)）：缺失字段 / null / 字符串数值字段 / 布尔字段（trade_type 与数值字段 true）/ 混合；记录 P0、指纹文本/SHA1（note + 缓存行/内存 cache map）、__TMP__ 缓存文件首写行与重复命中不重写、二实例加载命中、path=null 直算对照',
+        ops,
+        notes: `P0 位型(hex)/SHA1/指纹文本: ${JSON.stringify(meta)}`,
+    });
+}
+
+/* 30. lazy-patch-null-001（T4a QA 回修）：_recentCumBnb/_recentCumStartTs/_rtArrivalSeq/
+ *     _bcRing/_bcArm 初始 undefined → patch null → patch undefined → 具体值 → 混合，逐次 getTokenState 编码 */
+function buildLazyPatchNull001() {
+    const token = '0xlazy';
+    const fields = ['_recentCumBnb', '_recentCumStartTs', '_rtArrivalSeq', '_bcRing', '_bcArm'];
+    const allNull = Object.fromEntries(fields.map((f) => [f, null]));
+    const allUndef = Object.fromEntries(fields.map((f) => [f, undefined]));
+    const ops = [
+        { op: 'registerToken', token, info: { createdAtMs: T0, totalSupply: 1e9, symbol: 'LAZY' }, expectId: 'reg' },
+        { op: 'getTokenState', token, fields, expectId: 'stInitial' },
+        { op: 'patchTokenState', token, fields: allNull, expectId: 'patchNull' },
+        { op: 'getTokenState', token, fields, expectId: 'stNull' },
+        { op: 'patchTokenState', token, fields: allUndef, expectId: 'patchUndefined' },
+        { op: 'getTokenState', token, fields, expectId: 'stUndefined' },
+        {
+            op: 'patchTokenState', token,
+            fields: {
+                _recentCumBnb: 1.5,
+                _recentCumStartTs: 1234,
+                _rtArrivalSeq: 7,
+                _bcRing: [{ ms: T0 + 1000, side: 'buy', w: '0xw1', bnb: 0.01 }],
+                _bcArm: { t0Ms: T0 + 2000, ownWallets: [] },
+            },
+            expectId: 'patchConcrete',
+        },
+        { op: 'getTokenState', token, fields, expectId: 'stConcrete' },
+        {
+            op: 'patchTokenState', token,
+            fields: {
+                _recentCumBnb: undefined,
+                _recentCumStartTs: null,
+                _rtArrivalSeq: 0,
+                _bcRing: null,
+                _bcArm: undefined,
+            },
+            expectId: 'patchMixed',
+        },
+        { op: 'getTokenState', token, fields, expectId: 'stMixed' },
+    ];
+    return mkDef('fa-t4a-lazy-patch-null-001', {
+        description: '惰性字段编码：register 后初始 undefined（$jsUndefined）→ patchTokenState 全部赋 null → 全部赋 undefined → 具体值（数值/时间戳/序号/数组/对象）→ 混合（undefined/null/0/null/undefined）；每步 getTokenState 显式 5 字段编码（覆盖初始 undefined）',
+        ops,
+        notes: '_bcRing/_bcArm 具体值取普通数组/对象（不用 Set，避免编码形态干扰 null-vs-undefined 对照）；patch 返回 undefined 形状也由 expectId 锁定',
+    });
+}
+
+/* 31. patch-token-address-001（T4a QA 回修）：register 0xold → patchTokenState tokenAddress=0xnew
+ *     → processTick(0xold) → buildFactorMap(0xold) + lifetime 键（lifetimeVolumes=0xnew / tradedBlockCountsByToken=0xold） */
+function buildPatchTokenAddress001() {
+    const oldTok = '0xold';
+    const newTok = '0xnew';
+    const ops = [
+        { op: 'registerToken', token: oldTok, info: { createdAtMs: T0, totalSupply: 1e9, symbol: 'OLD' }, expectId: 'reg' },
+        { op: 'getTokenState', token: oldTok, fields: ['tokenAddress', 'registered', 'createdAtMs'], expectId: 'stBefore' },
+        { op: 'patchTokenState', token: oldTok, fields: { tokenAddress: newTok }, expectId: 'patch' },
+        { op: 'getTokenState', token: oldTok, fields: ['tokenAddress', 'registered'], expectId: 'stPatched' },
+        { op: 'getTokenState', token: newTok, fields: ['tokenAddress'], expectId: 'stNewMissing' },
+        {
+            op: 'processTick',
+            tick: tick(oldTok, {
+                trade_type: 'buy', trader_address: '0xpa1', sender_address: '0xpa1',
+                price_bnb: 1e-5, price_usd: 0.006, bnb_amount: 0.01, token_amount: 1000,
+                block_number: 100, timestamp: T0 + 1000, tx_hash: '0xpa1', log_index: 1,
+            }),
+            expectId: 'pt1',
+        },
+        {
+            op: 'processTick',
+            tick: tick(oldTok, {
+                trade_type: 'sell', trader_address: '0xpa2', sender_address: '0xpa2',
+                price_bnb: 1.2e-5, price_usd: 0.0072, bnb_amount: 0.004, token_amount: 400,
+                block_number: 101, timestamp: T0 + 2000, tx_hash: '0xpa2', log_index: 2,
+            }),
+            expectId: 'pt2',
+        },
+        { op: 'buildFactorMap', token: oldTok, now: T0 + 3000, expectId: 'snapOld' },
+        { op: 'buildFactorMap', token: newTok, now: T0 + 3000, expectId: 'snapNewMissing' },
+        {
+            op: 'getTokenState', token: oldTok,
+            fields: ['tokenAddress', 'tradeCount', 'buyCount', 'sellCount', 'totalBuyBnb', 'totalSellBnb', 'totalBuyTokens', 'totalSellTokens', 'tickCount', 'lastTickAt'],
+            expectId: 'stFinal',
+        },
+        { op: 'getInstanceState', expectId: 'inst' },
+        { op: 'getStats', expectId: 'stats' },
+    ];
+    return mkDef('fa-t4a-patch-token-address-001', {
+        description: 'tokenAddress patch：_states 键仍为 0xold，state.tokenAddress=0xnew；processTick(0xold) 后 lifetimeVolumes 键=0xnew（processTick/buildFactorMap 读 state.tokenAddress），tradedBlockCountsByToken 键=0xold；getTokenState(0xnew)=null；事件 tokenAddress=0xold；lifetimeBuy/SellVolumeBnb 走 0xnew',
+        ops,
+        notes: '断言点：inst.lifetimeVolumes $jsMap 仅 0xnew 键；inst.tradedBlockCountsByToken $jsMap 仅 0xold 键（计数 2）；snapOld.lifetimeBuyVolumeBnb/sell 为累计值；snapNewMissing=null',
+    });
+}
+
+/* 32. trade-type-null-001（T4a QA 回修）：processTick/applyWalletTick 事件 payload trade_type
+ *     null vs 字段缺失对照（trade_type 输出见 events；因子/状态差异对照） */
+function buildTradeTypeNull001() {
+    const stateFields = [
+        'tradeCount', 'buyCount', 'sellCount', 'totalBuyBnb', 'totalSellBnb',
+        'totalBuyTokens', 'totalSellTokens', 'uniqueTraders',
+        '_buyerAddresses', '_sellerAddresses', '_walletNetTokens', 'holderCount',
+        '_firstTradeAtMs', '_firstBuyPriceBnb',
+    ];
+    const baseFields = (token, extra = {}) => tick(token, Object.assign({
+        trader_address: '0xw1', sender_address: '0xw1',
+        price_bnb: 1e-5, price_usd: 0.006, bnb_amount: 0.02, token_amount: 2000,
+        block_number: 100, timestamp: T0 + 1000, tx_hash: '0xnt', log_index: 1,
+    }, extra));
+    const nullTick = (token, extra = {}) => baseFields(token, Object.assign({ trade_type: null }, extra));
+    const missingTick = (token, extra = {}) => without(baseFields(token, extra), ['trade_type']);
+
+    const tokPN = '0xptn';
+    const tokPM = '0xptm';
+    const tokAN = '0xawtn';
+    const tokAM = '0xawtm';
+    const ops = [
+        // processTick：null vs 字段缺失
+        { op: 'registerToken', token: tokPN, info: { createdAtMs: T0, totalSupply: 1e9, symbol: 'PN' } },
+        { op: 'registerToken', token: tokPM, info: { createdAtMs: T0, totalSupply: 1e9, symbol: 'PM' } },
+        {
+            op: 'processTick',
+            tick: nullTick(tokPN, { trader_address: '0xptw', sender_address: '0xptw', tx_hash: '0xpt1' }),
+            expectId: 'ptNull',
+        },
+        {
+            op: 'processTick',
+            tick: missingTick(tokPM, { trader_address: '0xptw', sender_address: '0xptw', tx_hash: '0xpt1' }),
+            expectId: 'ptMissing',
+        },
+        { op: 'buildFactorMap', token: tokPN, now: T0 + 2000, expectId: 'snapPtNull' },
+        { op: 'buildFactorMap', token: tokPM, now: T0 + 2000, expectId: 'snapPtMissing' },
+        { op: 'getTokenState', token: tokPN, fields: stateFields, expectId: 'stPtNull' },
+        { op: 'getTokenState', token: tokPM, fields: stateFields, expectId: 'stPtMissing' },
+        // applyWalletTick：价格段 defer（emitFactors:false）→ wallet 段 trade_type null vs 缺失
+        { op: 'registerToken', token: tokAN, info: { createdAtMs: T0, totalSupply: 1e9, symbol: 'AN' } },
+        { op: 'registerToken', token: tokAM, info: { createdAtMs: T0, totalSupply: 1e9, symbol: 'AM' } },
+        {
+            op: 'processTick',
+            tick: baseFields(tokAN, {
+                trade_type: 'buy', trader_address: '0xrouter', sender_address: null,
+                bnb_amount: 0.03, token_amount: 3000, block_number: 200,
+                timestamp: T0 + 2000, tx_hash: '0xaw1', log_index: 1,
+            }),
+            opts: { deferWallet: true, emitFactors: false },
+            expectId: 'ptDeferNull',
+        },
+        {
+            op: 'processTick',
+            tick: baseFields(tokAM, {
+                trade_type: 'buy', trader_address: '0xrouter', sender_address: null,
+                bnb_amount: 0.03, token_amount: 3000, block_number: 200,
+                timestamp: T0 + 2000, tx_hash: '0xaw1', log_index: 1,
+            }),
+            opts: { deferWallet: true, emitFactors: false },
+            expectId: 'ptDeferMissing',
+        },
+        {
+            op: 'applyWalletTick',
+            tick: nullTick(tokAN, {
+                trader_address: '0xaww', sender_address: '0xaww',
+                bnb_amount: 0.03, token_amount: 3000, block_number: 200,
+                timestamp: T0 + 2000, tx_hash: '0xaw1', log_index: 1,
+            }),
+            expectId: 'awNull',
+        },
+        {
+            op: 'applyWalletTick',
+            tick: missingTick(tokAM, {
+                trader_address: '0xaww', sender_address: '0xaww',
+                bnb_amount: 0.03, token_amount: 3000, block_number: 200,
+                timestamp: T0 + 2000, tx_hash: '0xaw1', log_index: 1,
+            }),
+            expectId: 'awMissing',
+        },
+        { op: 'buildFactorMap', token: tokAN, now: T0 + 3000, expectId: 'snapAwNull' },
+        { op: 'buildFactorMap', token: tokAM, now: T0 + 3000, expectId: 'snapAwMissing' },
+        { op: 'getTokenState', token: tokAN, fields: stateFields, expectId: 'stAwNull' },
+        { op: 'getTokenState', token: tokAM, fields: stateFields, expectId: 'stAwMissing' },
+        { op: 'getStats', expectId: 'stats' },
+    ];
+    return mkDef('fa-t4a-trade-type-null-001', {
+        description: 'trade_type null vs 字段缺失：processTick 事件 payload 保留 null / $jsUndefined，applyWalletTick 事件同款；两票除 token_address 外输入逐键相同（同钱包/同价/同块/同时刻/tx_hash），因子与状态逐键一致——processTick 直推两者均非 buy（buyCount=0/sellCount=1/totalSellBnb=0.02），applyWalletTick 两者均不改变价格段 buy 计数（buyCount=1/sellCount=0）',
+        ops,
+        notes: 'events 共 4 条：两条 processTick（null/缺失）+ 两条 applyWalletTick（null/缺失）；price段 defer 用 emitFactors:false 不产事件；除事件 tick.trade_type（null vs $jsUndefined）外两臂因子/状态全同',
+    });
+}
+
 // ───────────────────────── 执行/落盘/自检 ─────────────────────────
 
 function finalizeFixture(def) {
@@ -2317,6 +2658,11 @@ function main() {
         buildRandomFixture(2, 20261225, { holderDustBnb: 0, minPriceUpdateBnb: 0.002 }),
         buildRandomFixture(3, 20261226, { holderDustBnb: 0.005, graduationBuyKeep: 0.97, graduationSellTake: 1.03, graduationFundsBnb: 16.5, minPriceUpdateBnb: 0.001 }),
         buildPruneHelpers001(),
+        buildSubstTickType001(),
+        buildP0Malformed001(),
+        buildLazyPatchNull001(),
+        buildPatchTokenAddress001(),
+        buildTradeTypeNull001(),
     ];
 
     const ids = new Set();
@@ -2360,6 +2706,60 @@ function main() {
     const unionSorted = [...new Set([...T4A_KEYS, ...GRADUAL_KEYS])].sort();
     if (JSON.stringify(unionSorted) !== JSON.stringify(keysExpect.$jsSet)) {
         throw new Error('fa-t4a-keys-001 61 键集 != 38+23 排序');
+    }
+
+    // 新 fixtures（T4a QA 回修）自检锚点
+    const subst = fixtures.find((f) => f.fixtureId === 'fa-t4a-subst-tick-type-001');
+    if (subst) {
+        for (const k of ['str', 'true', 'false', 'null', 'zero', 'neg']) {
+            if (subst.expect['mk_' + k].$jsUndefined !== true) throw new Error(`subst ${k}: newFa 应成功返回 undefined`);
+            if (subst.expect['inst_' + k].substantialTickBnb !== null) throw new Error(`subst ${k}: substantialTickBnb 应 null`);
+        }
+        if (subst.expect.inst_valid.substantialTickBnb !== 0.02) throw new Error('subst valid: 应 0.02');
+        if (subst.expect.inst_absent.substantialTickBnb !== 0.01) throw new Error('subst absent: 应 0.01');
+    }
+    const p0m = fixtures.find((f) => f.fixtureId === 'fa-t4a-p0-malformed-001');
+    if (p0m) {
+        for (const key of ['missing', 'null', 'string', 'bool', 'mixed']) {
+            const line = p0m.expect['cacheLine_' + key];
+            if (typeof line !== 'string' || !/^[0-9a-f]{40} [0-9.eE+-]+\n$/.test(line)) {
+                throw new Error(`p0-malformed ${key}: 缓存行形态异常 ${JSON.stringify(line)}`);
+            }
+            if (line.includes('__TMP__') || line.includes(ROOT)) throw new Error(`p0-malformed ${key}: 缓存行泄漏路径`);
+            if (p0m.expect['cacheLineHit_' + key] !== line) throw new Error(`p0-malformed ${key}: 命中重写缓存行`);
+            const em = p0m.expect['inst_' + key].flapP0Cache.$jsMap;
+            if (!em || em.length !== 1 || em[0][0] !== line.slice(0, 40)) throw new Error(`p0-malformed ${key}: flapP0Cache 与缓存行不一致`);
+        }
+        if (p0m.expect.p0_mixedNoCache !== p0m.expect.p0_mixed) throw new Error('p0-malformed mixed: path=null 直算与缓存路径不一致');
+    }
+    const lazy = fixtures.find((f) => f.fixtureId === 'fa-t4a-lazy-patch-null-001');
+    if (lazy) {
+        const lazyFields = ['_recentCumBnb', '_recentCumStartTs', '_rtArrivalSeq', '_bcRing', '_bcArm'];
+        for (const f of lazyFields) {
+            if (!lazy.expect.stInitial[f] || lazy.expect.stInitial[f].$jsUndefined !== true) throw new Error(`lazy: 初始 ${f} 应 $jsUndefined`);
+            if (lazy.expect.stNull[f] !== null) throw new Error(`lazy: null patch ${f} 应 null`);
+            if (!lazy.expect.stUndefined[f] || lazy.expect.stUndefined[f].$jsUndefined !== true) throw new Error(`lazy: undefined patch ${f} 应 $jsUndefined`);
+        }
+    }
+    const pta = fixtures.find((f) => f.fixtureId === 'fa-t4a-patch-token-address-001');
+    if (pta) {
+        const lv = pta.expect.inst.lifetimeVolumes.$jsMap;
+        if (!lv || lv.length !== 1 || lv[0][0] !== '0xnew') throw new Error('patch-token-address: lifetimeVolumes 键应 0xnew');
+        const counts = pta.expect.inst.tradedBlockCountsByToken.$jsMap;
+        if (!counts || counts.length !== 1 || counts[0][0] !== '0xold' || counts[0][1] !== 2) throw new Error('patch-token-address: tradedBlockCountsByToken 键应 0xold=2');
+        if (pta.expect.snapNewMissing !== null) throw new Error('patch-token-address: buildFactorMap(0xnew) 应 null');
+    }
+    const ttn = fixtures.find((f) => f.fixtureId === 'fa-t4a-trade-type-null-001');
+    if (ttn) {
+        if (ttn.events.length !== 4) throw new Error('trade-type-null: events 应 4 条');
+        const tt = ttn.events.map((e) => e.tick.trade_type);
+        if (!(tt[0] === null && tt[1] && tt[1].$jsUndefined === true && tt[2] === null && tt[3] && tt[3].$jsUndefined === true)) {
+            throw new Error(`trade-type-null: events trade_type 形态异常 ${JSON.stringify(tt)}`);
+        }
+        if (JSON.stringify(ttn.expect.snapPtNull) !== JSON.stringify(ttn.expect.snapPtMissing)) throw new Error('trade-type-null: processTick 两臂因子应一致');
+        if (JSON.stringify(ttn.expect.snapAwNull) !== JSON.stringify(ttn.expect.snapAwMissing)) throw new Error('trade-type-null: applyWalletTick 两臂因子应一致');
+        if (JSON.stringify(ttn.expect.stPtNull) !== JSON.stringify(ttn.expect.stPtMissing)) throw new Error('trade-type-null: processTick 两臂状态应一致');
+        if (JSON.stringify(ttn.expect.stAwNull) !== JSON.stringify(ttn.expect.stAwMissing)) throw new Error('trade-type-null: applyWalletTick 两臂状态应一致');
     }
 
     // 期望总览输出

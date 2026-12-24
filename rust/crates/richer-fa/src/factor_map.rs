@@ -134,9 +134,9 @@ pub fn build_factor_map_inner(
     };
 
     let fresh_wallet_hold_pct = if shared.fresh_profiles_injected {
-        let all = js_or_zero(state._all_hold_tokens);
+        let all = js_or_zero(state._all_hold_tokens.flatten().unwrap_or(0.0));
         if all > 0.0 {
-            let fresh = js_or_zero(state._fresh_hold_tokens);
+            let fresh = js_or_zero(state._fresh_hold_tokens.flatten().unwrap_or(0.0));
             Some(round_fixed((fresh / all) * 100.0, 2))
         } else {
             Some(0.0)

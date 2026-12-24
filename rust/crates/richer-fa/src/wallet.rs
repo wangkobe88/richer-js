@@ -70,9 +70,15 @@ pub(crate) fn apply_wallet_aggregation(
             state._wallet_net_tokens.insert(w.to_string(), cur);
 
             let held_delta = js_max_zero(cur) - js_max_zero(prev);
-            state._all_hold_tokens += held_delta;
+            if state._all_hold_tokens.is_none() {
+                state._all_hold_tokens = Some(Some(0.0));
+                state._fresh_hold_tokens = Some(Some(0.0));
+            }
+            state._all_hold_tokens =
+                Some(Some(state._all_hold_tokens.flatten().unwrap_or(0.0) + held_delta));
             if shared.is_fresh_wallet(w) {
-                state._fresh_hold_tokens += held_delta;
+                state._fresh_hold_tokens =
+                    Some(Some(state._fresh_hold_tokens.flatten().unwrap_or(0.0) + held_delta));
             }
 
             if prev <= 0.0 && cur > 0.0 {

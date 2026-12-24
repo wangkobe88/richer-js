@@ -345,10 +345,9 @@ define_token_state! {
     _after_first9s_reliable_count: i64 = 0,
     _last_big_tick_at: Option<i64> = None,
     data_collection_round: i64 = 1,
-    // `_allHoldTokens` / `_freshHoldTokens` are lazy JS fields simplified to
-    // f64=0 per spec §3.3.1 / Q12.
-    _all_hold_tokens: f64 = 0.0,
-    _fresh_hold_tokens: f64 = 0.0,
+    // Lazy JS fields: None=undefined, Some(None)=null, Some(Some(v))=number.
+    _all_hold_tokens: Option<Option<f64>> = None,
+    _fresh_hold_tokens: Option<Option<f64>> = None,
 }
 
 impl TokenState {

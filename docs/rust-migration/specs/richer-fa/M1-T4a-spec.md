@@ -5,6 +5,7 @@
 - 注册表快照：PT333 / SPT8 / FP183 / CF1 / AF3 / BPF3
 - 目标 crate：`richer-fa`（**只依赖 `richer-core`**；依赖归属见 `docs/rust-migration/design/crate-dependency-adjudication.md`）
 - 上游计划：`docs/rust-migration/specs/richer-fa/factor-aggregator-plan.md` §1/§2/§3/§4.F0/§5.2/§6/§7/§8/§11
+- 修订轮次：**r2（2026-12-24）** — 依据 `docs/rust-migration/gates/qa-m1-spec-review-T4b.md` B2（跨切片写点归属）同步修订：`_relPriceTrend` push/prune、动量纯函数、块收盘/涨跌链归 T4b，T4a 保留 `_tradedBlockPrices` 链、`_pruneRecentTicks/_pruneActivityEvents` 本体与其余既有写点；38 键清单 sha256 不变。
 - 本片键数：**38**；键清单 sha256 = `241ae4193ef1fb1c104a6c97b99f105d0b265a8f433208b9add3af69ade605ba`（算法=`sha256(sorted(keys).join("\n"))`，已本地复核）
 - 原则：**严格逐位复刻 JS 语义，不改任何策略含义**；歧义/JS 古怪行为已按 §12 裁定（严格逐位复刻 JS）处理；若出现会改变业务语义的歧义再升级用户。
 
@@ -35,10 +36,10 @@
 
 | 后续切片 | 属于该片的 processTick / wallet 写点（T4a 在骨架中以“钩子槽”保留顺序，可暂为 no-op） |
 |---|---|
-| T4b 活跃度/流量/静默/burst/块窗/动量 | `_blockGapRing`、quiet/burst 状态机、gap 统计、substantial 水位（`_recentCumBnb/_recentCumStartTs` 写点）、`_recentTicks` 写点、router 买入累计、`_activityEvents`/`_blkFlow`/`_actBlockTs`/`_walletFirstSeenTs`、`_pruneRecentTicks`/`_pruneActivityEvents` **调用点是 T4b，但函数本体与公式由 T4a 提供（见 §1.4/§5.2）** |
-| T4c 趋势/价格锚/腿/holderTrend | `_pushPriceSeriesPoint`、`_relPriceTrend`、`_trendRunMaxPrice` 回调族、RSI 秒/5m 桶、`holderTrend` 桶推进/事件重放、`_detectSwingsOnArr`、`TrendDetector`/`HolderTrendDetector` 使用、**可靠价峰值链 `_relHighestPriceBnb/_relHighestAt` 写点 + `_postPeakReset` 信号**（`_postPeak*` 清零在 T4c 峰值更新点；累计器写点 T4g） |
+| T4b 活跃度/流量/静默/burst/块窗/动量 | `_blockGapRing`、quiet/burst 状态机、gap 统计、substantial 水位（`_recentCumBnb/_recentCumStartTs` 写点）、`_recentTicks` 写点、router 买入累计、`_activityEvents`/`_blkFlow`/`_actBlockTs`/`_walletFirstSeenTs`、**`_relPriceTrend` push/prune 与 `_max5sRisePct`/`_max10sDropPct`、动量纯函数（`_chgOfWindow`/`_reboundFromWindowLow`/`_priceMaSlopeOf`/`_max5sRiseOfLast`/`_max10sDropOf`）、块收盘/涨跌链（`_curBlock*`/`_prevBlockClose`/`_maxBlock*`/`_blockRiseRing`/`_blockCloseRing`，L3029–3087）**、`_pruneRecentTicks`/`_pruneActivityEvents` **调用点是 T4b，但函数本体与公式由 T4a 提供（见 §1.4/§5.2）**；**T4b 写点精确交错序见 T4b spec §1.3** |
+| T4c 趋势/价格锚/腿/holderTrend | `_pushPriceSeriesPoint`、**趋势回调族 `_trendRunMaxPrice` 回调累计**、RSI 秒/5m 桶、`holderTrend` 桶推进/事件重放、`_detectSwingsOnArr`、`TrendDetector`/`HolderTrendDetector` 使用、**可靠价峰值链 `_relHighestPriceBnb/_relHighestAt` 写点 + `_postPeakReset` 信号**（`_postPeak*` 清零在 T4c 峰值更新点；累计器写点 T4g）；**`_relPriceTrend`/`_relPriceTrendLastPruned` 与动量纯函数只读复用 T4b（不实现/不重写）** |
 | T4d 集中度/钱包名单族 | 名单单写点、`_buyerVolume` 之后的 `bigBuyers*` 入队、`_walletRoutedBuyBnb`、`_devSelfBuyTokens`/`_devWallets`、smart/famous flow、`_walletDump`、`_evenBuyBuckets`、`_rtWallet*`、`_slowDevBuyRing`、`_machineFlowRing`、`_inflowEntities`、`_firstBigBuyer` 等 |
-| T4e 捆绑/launch/首块/块表/当前块 | `_bundleTrackBlock`/`_bundleEvalBlock`（**含 wallet 段缺块表 throw 契约**）、`_buyBlockTrack`、`_noteSameBlockEqBnbPair`、`_roundTripNoteTick`、`_updateCurBlock*`、`_blockLiqMap`、`_blockFirstTsAll`/`_blockTickCountAll`、`_launchWindowAdvance`/`_launchBundleFactors`、`_blockBuy*All`、`_rtArrivalSeq` 写点等；**首块累计器（`_firstBuyAt/_firstBlockBuyBnb/_firstBlockBuyTokens/_firstBlockBuyBnbAmount/_firstBlockLastRelPriceBnb`）由 T4a 写，T4e 只读并产出首块因子键** |
+| T4e 捆绑/launch/首块/块表/当前块 | `_bundleTrackBlock`/`_bundleEvalBlock`（**含 wallet 段缺块表 throw 契约**）、`_buyBlockTrack`、`_noteSameBlockEqBnbPair`、`_roundTripNoteTick`、`_updateCurBlock*`（`_blkCur`/`_prevClosedBlkClose`/`_prevBlockStat` 独立状态）、`_blockLiqMap`、`_blockFirstTsAll`/`_blockTickCountAll`、`_launchWindowAdvance`/`_launchBundleFactors`、`_blockBuy*All`、`_rtArrivalSeq` 写点等；**首块累计器（`_firstBuyAt/_firstBlockBuyBnb/_firstBlockBuyTokens/_firstBlockBuyBnbAmount/_firstBlockLastRelPriceBnb`）由 T4a 写，T4e 只读并产出首块因子键**；**T4b 块收盘链（`_curBlock*`/`_prevBlockClose`/`_maxBlock*`/`_blockRiseRing`/`_blockCloseRing`）归 T4b，T4e 不读不写（T4e spec 落盘时须签收）** |
 | T4f 持仓/入场/离场/硬出口 | `_positions` 读写、`setBuyState`/`clearBuyState`/`mark*`/`entry premise`、`_nbCumBnb`、`_fbExitAt`、`_noteSlamEvent`、`_slamRing`、`_burstCooldown` API、`_bcArm`/`_bcRing` 写点、`_pendingBuyFire`、`setBurstCrewRingEnabled` 实际写点 |
 | T4g 状态机/EPR/市场截面 | `_updateDipState`、`_noteMmShape*`、`_noteOrganicShapeState`、`_isOrganicShapeMatched`、EPR `_eprOnPriceRow`/`_eprOnWalletRow`/pending、`_secVol`/`postPeak*` 累计写点、`_market*` 14 键与 `setMarketFeedEnabled` 实际运行（含 `_getMarketSnapshot` memo 写模块级 `snapMinute/snap`） |
 | T4h 注入投影 | 模块级 override 投影（cheat/narrative/issuer/gmgnEntry/factorPreBuy）、`bpHolderConcentration`（`richer-fa::holder_concentration`）、`preCheatResult`/`priceBackToAlmostLaunch` |
@@ -52,10 +53,11 @@
 1. **纳入 `_pruneRecentTicks` / `_pruneActivityEvents` / `_pruneBundleEvents`**：plan §6 T4a 明确列出三函数，本 spec 已改归 T4a（§1.2/§5.2）；它们的环形缓冲写点仍归 T4b/T4e，T4a 提供纯裁剪 helper 与单测/结构对拍。
 2. **`_circTokens` 写点归 T4a**：JS `_applyWalletAggregation` L4141 的 `state._circTokens += isBuy ? tokenAmount : -tokenAmount;` 是单行标量、不依赖其它 T4e 写点，移入 T4a 钱包段（§6 步 18，原 JS 位置槽位）以对齐 plan 的 `_test_circ_denominator_cap` 锚点与流通口径原料。
 3. **`_test_circ_denominator_cap.cjs` 跨切片**：该测试主体验证 `_circDen = max(_circTokens, Σ正净持仓)` 及 top1/top2/bundle/even `÷circ` 键（T4d/T4e）；T4a 重放其中 `_circTokens` 累加/分母 helper 定义部分，其余行为断言归 T4d/T4e 验收并保留总清单；不再宣称 T4a 全量重放该测试。
-4. **首块/峰值/块链写点统一**（以 §5 标注为准，§3.3 标题同步修正）：
-   - T4a 写：`_firstBuyAt`、`_firstBlockBuyBnb`、`_firstBlockBuyTokens`、`_firstBlockBuyBnbAmount`、`_firstBlockLastRelPriceBnb`（§5 步 20/21/34）、`_tradedBlockPrices`/`_tradedBlockCount` 链（§5 步 34.12，含实例级 Map 同步与 60→40 裁剪）。
-   - T4c 写：`_relHighestPriceBnb`/`_relHighestAt`（可靠价峰值链）+ `_postPeak*` 清零（`_postPeakReset`）；T4g 写 `_postPeakBuy*` 累计与 postPeak 因子读点。
-   - T4b 写：`_recentCumBnb`/`_recentCumStartTs`（substantial 水位）；T4e 写：`_rtArrivalSeq`、`_bcRing`/`_bcArm` 归 T4f。
+4. **首块/峰值/块链写点统一（QA T4b B2 裁定，§5 步 34 已按 JS 交错序重写）**：
+   - T4a 写：`_firstBuyAt`、`_firstBlockBuyBnb`、`_firstBlockBuyTokens`、`_firstBlockBuyBnbAmount`、`_firstBlockLastRelPriceBnb`（§5 步 20/21/34）、`_tradedBlockPrices`/`_tradedBlockCount` 链（§5 步 34.2，含实例级 Map 同步与 60→40 裁剪）、`_pruneRecentTicks`/`_pruneActivityEvents` 函数本体（§5.2；调用点 T4b）。
+   - T4b 写：`_relPriceTrend` push/prune、`_max5sRisePct`/`_max10sDropPct`、动量纯函数、块收盘/涨跌链 `_curBlock/_curBlockClose/_curBlockHigh/_prevBlockClose/_maxBlockDropPct/_maxBlockRisePct/_blockRiseRing/_blockCloseRing`（§5 步 34.1a/34.2b–d/34.8，JS L2861–2889/L3029–3087）、`_recentCumBnb`/`_recentCumStartTs`（substantial 水位）、quiet/burst/gap/活动环等其余 T4b 键（T4b spec §1.3）。
+   - T4c 写：`_relHighestPriceBnb`/`_relHighestAt`（可靠价峰值链）+ `_postPeak*` 清零（`_postPeakReset`）+ 回调族 `_trendRunMaxPrice/_trendPullbackN/_trendMaxPullbackPct`（§5 步 34.2e）；T4g 写 `_postPeakBuy*` 累计与 postPeak 因子读点。
+   - T4e 写：`_rtArrivalSeq`、`_updateCurBlock*` 的独立 `_blkCur`/`_prevClosedBlkClose`/`_prevBlockStat`；T4f 写 `_bcRing`/`_bcArm`。**T4e 不读不写 T4b 的 `_curBlock*`/`_prevBlockClose`/`_blockCloseRing`**。
 5. **`_applyWalletAggregation` 的 bundle 块表 throw**：JS 钱包段（步 6）在 `isBuy && blockNumber!==null` 且 `_bundleBlocks` 无该块时 throw（两阶段契约防线）。T4a 在该槽位留 hook（不实现 throw；T4e 接管时补并加 fixture）；T4a 的合法 fixture 不应触发该路径。
 6. **构造器不调用 `setPreFilter`/`setBurstCrewRingEnabled`**：JS 构造器直接赋 `_preFilter=null`/`_preFilterSkipped=0`/`_bcRingEnabled=false`（§4.3 已修正），两方法仅外部 API。
 
@@ -259,7 +261,7 @@ T4a 必须建模下列模块级状态（建议 `SharedFaState` 显式句柄）�
 **B. 时间/跨度/首块/峰后（T4a 写 `firstTickAt`/`firstBlockNumber`/`lastTickAt`/`tickCount`/`_firstBlockBuyTokens`/`_firstBlockBuyBnbAmount`/`_firstBlockLastRelPriceBnb`；`_secVol`/`_postPeakBuy*` 由 T4g 写，初值预留）**
 `firstTickAt=null`, `firstBlockNumber=null`, `_firstBlockBuyTokens=0`, `_firstBlockBuyBnbAmount=0`, `_firstBlockLastRelPriceBnb=0`, `_secVol=[]`, `_postPeakBuyBnb=0`, `_postPeakBuyCnt=0`, `_postPeakSmallBuyBnb08=0`, `_postPeakSmallBuyCnt10=0`, `lastTickAt=null`, `_maxTickGapSec=null`, `_maxTickGapAfter20TradesSec=null`, `_lastLongTickGapEndAt=null`, `_lastTickGapSec=null`, `_lastTickGapBlocks=null`, `_entryBundleBuyClusters=0`, `_bundleCountingSince=null`, `_bundleBlocks=null`, `_bundleMaxBuyBlock=null`, `_entryBundlePairMinGapSec=null`, `_bundleClusterTs=null`, `lastSubstantialTickAt=null`, `tickCount=0`
 
-**C. 价格/趋势/状态机（T4a 写 `firstPriceBnb/currentPriceBnb/highestPriceBnb/highestPriceAt/lastPriceAt/lastImpliedBnbUsd/lastFundsBnb/lastOffers/_recentPrices/_relPriceBnb/_relFirstPriceBnb/_firstBuyPriceBnb/_firstTradeAtMs/_minRelPriceBnb/_launchFitTicks/launchPriceBnb/_tradedBlockPrices/_tradedBlockCount`；T4c 写 `_relHighestPriceBnb/_relHighestAt` 与 `_priceSeries/_relPriceTrend/_trendRunMaxPrice...`；T4g 写 `_dip*`/`_mmShape*`/`_organicShape*`/`_secCloses` 等）**
+**C. 价格/趋势/状态机（T4a 写 `firstPriceBnb/currentPriceBnb/highestPriceBnb/highestPriceAt/lastPriceAt/lastImpliedBnbUsd/lastFundsBnb/lastOffers/_recentPrices/_relPriceBnb/_relFirstPriceBnb/_firstBuyPriceBnb/_firstTradeAtMs/_minRelPriceBnb/_launchFitTicks/launchPriceBnb/_tradedBlockPrices/_tradedBlockCount`；**T4b 写 `_relPriceTrend/_relPriceTrendLastPruned/_max5sRisePct/_max10sDropPct/_curBlock*/_prevBlockClose/_maxBlock*/_blockRiseRing/_blockCloseRing`**；T4c 写 `_relHighestPriceBnb/_relHighestAt` 与 `_priceSeries/_trendRunMaxPrice...`；T4g 写 `_dip*`/`_mmShape*`/`_organicShape*`/`_secCloses` 等）**
 `firstPriceBnb=0`, `currentPriceBnb=0`, `highestPriceBnb=0`, `highestPriceAt=null`, `lastPriceAt=null`, `lastImpliedBnbUsd=0`, `lastFundsBnb=0`, `lastOffers=0`, `_recentPrices=[]`, `_priceSeries=[]`, `_relPriceTrend=[]`, `_relPriceTrendLastPruned=null`, `_dipHighDeque=[]`, `_dipState=null`, `_dipLastTriggerTs=null`, `_shakeoutState=null`, `_mmShapeBrokenSinceMs=null`, `_mmShapeLastEvalMs=null`, `_mmShapeStrictBrokenSinceMs=null`, `_mmShapeStrictLastEvalMs=null`, `_organicShapeLastMs=null`, `_organicShapeLastEvalMs=null`, `_tradedBlockPrices=[]`, `_tradedBlockCount=0`, `_max5sRisePct=0`, `_max10sDropPct=0`, `_earlyBuyBnb=0`, `_earlyFamousBuyBnb=0`, `_holderSeries=[]`, `_holderExSniperStartBlock=null`, `_holderDistinctBlocks=0`, `_holderHistorySnapshots=[]`, `_holderHistoryBlocksMap=null`, `_holderHistoryDirty=false`, `_holderHistoryDeferred=false`
 
 **D. 计数/钱包/K 组（T4a 写 `tradeCount/buyCount/sellCount/totalBuyBnb/totalSellBnb/totalBuyTokens/totalSellTokens/_washDirs/uniqueTraders/_walletNetTokens/holderCount/_holderDustTokens/holderCountExDust/_totalTrades/_buyerAddresses/_buyerVolume/_sellerAddresses/_sellerVolume/_circTokens`；T4b 写 `_blockGapRing`/`_slowDevBuyRing` 等，T4d/T4e 写其余；惰性字段见 §3.3.1）**
@@ -277,7 +279,7 @@ T4a 必须建模下列模块级状态（建议 `SharedFaState` 显式句柄）�
 **H. 持仓/入场/离场（T4f）**
 `_positions=Map()`, `_lastPositionKey=null`, `_firstBlockBuyerBnb=Map()`, `_slamRing=null`, `_pendingBuyFire=null`, `_boughtByPointType=null`, `_entryActTotalBnb30s=null`, `_entryWeakZhuangShape=null`, `_entryPremise=null`, `_lastExitKind=null`, `_lastExitAt=null`, `_rebought=null`, `_lastExitWeakZhuang=null`
 
-**I. 首块/K 组/名单/rel/块/静默/链序/分类器（T4a 写 `_firstBuyAt/_firstBlockBuyBnb/_buyerAddresses/_buyerVolume/_sellerAddresses/_sellerVolume/_relPriceBnb/_relFirstPriceBnb/_firstBuyPriceBnb/_firstTradeAtMs/_minRelPriceBnb/_lastChainBlock/_lastChainLogIdx/_tradedBlockPrices/_tradedBlockCount`；`_relHighestPriceBnb/_relHighestAt` 由 **T4c** 写（§5 步 34.13）；其余预留）**
+**I. 首块/K 组/名单/rel/块/静默/链序/分类器（T4a 写 `_firstBuyAt/_firstBlockBuyBnb/_buyerAddresses/_buyerVolume/_sellerAddresses/_sellerVolume/_relPriceBnb/_relFirstPriceBnb/_firstBuyPriceBnb/_firstTradeAtMs/_minRelPriceBnb/_lastChainBlock/_lastChainLogIdx/_tradedBlockPrices/_tradedBlockCount`；**T4b 写 `_curBlock*/_prevBlockClose/_maxBlock*/_blockRiseRing/_blockCloseRing/_quiet*/_burst*`**；`_relHighestPriceBnb/_relHighestAt` 由 **T4c** 写（§5 步 34.6）；其余预留）**
 `_firstBuyAt=null`, `_firstBlockBuyBnb=0`, `_buyerAddresses=Set()`, `_sellerAddresses=Set()`, `_gmgnBuyerSeen=Set()`, `_gmgnBuyerProfiled=0`, `_buyerVolume=Map()`, `_sellerVolume=Map()`, `_walletDump=Map()`, `_dumpArrivalSeq=0`, `_dumpBest=null`, `_secCurrent=null`, `_secCloses=[]`, `_bar5mCurrent=null`, `_bar5mCloses=[]`, `_relPriceBnb=0`, `_relFirstPriceBnb=0`, `_firstBuyPriceBnb=0`, `_firstTradeAtMs=0`, `_minRelPriceBnb=0`, `_famousNearLaunchBuys=0`, `_famousNearLaunchBuyBnb=0`, `_famousLaunchZoneBuyBnb=0`, `_famousLaunchZoneSellBnb=0`, `_maxEqualBundleWallets=0`, `_pendingBundleBlock=null`, `_famousBigBuyLastAt=null`, `_famousAnyBuyLastAt=null`, `_famousSellEvents=[]`, `_famousSellPendAt=null`, `_famousFollowMaxWallets=0`, `_famousFollowAnchors=[]`, `_famousLifetimeBuyBnb=0`, `_famousLifetimeBuyWallets=Set()`, `_famousBuyWalletsExNotorious=Set()`, `_famousGrpBuyWallets=null`, `_famousGrpBuyBnb=null`, `_famousGrpLastBuyAt=null`, `_famousGrpPosNet=null`, `_smartLifetimeBuyWallets=Set()`, `_smartPosPeak=Map()`, `_smartPosArrivalSeq=0`, `_smartBigBuyLastAt=null`, `_smartSellEvents=[]`, `_smartAnyBuyLastAt=null`, `_machineFlowRing=[]`, `_inflowEntities=Map()`, `_inflowEventAt=null`, `_relHighestPriceBnb=0`, `_relHighestAt=0`, `_curBlock=null`, `_curBlockClose=null`, `_curBlockHigh=null`, `_prevBlockClose=null`, `_maxBlockDropPct=null`, `_maxBlockRisePct=null`, `_blockRiseRing=[]`, `_blockCloseRing=[]`, `_quietSpanMs=0`, `_quietSurgeStartTs=null`, `_quietSurgeBuyBnb=0`, `_quietSurgeSellBnb=0`, `_burstStallMs=0`, `_burstWaveStartTs=null`, `_burstWaveBuyBnb=0`, `_burstWaveSellBnb=0`, `_burstWaveBuyN=0`, `_trendRunMaxPrice=0`, `_trendPullbackN=0`, `_trendMaxPullbackPct=0`, `_quietExitPriceBnb=null`, `_firstBigBuyer=null`, `_walletEvents=[]`, `_quietExitSnap=null`, `_lastChainBlock=null`, `_lastChainLogIdx=null`, `_holderEvents=[]`, `_holderSeriesDirty=false`, `_clsTicks=[]`, `_relHighestPriceUsd=0`, `_afterFirst9sPeakPriceBnb=0`, `_runningMinAfterFirst9sBnb=Infinity`, `_beforeFirst9sPeakMinBnb=Infinity`, `_afterFirst9sReliableCount=0`, `_lastBigTickAt=null`, `dataCollectionRound=1`
 
 > `Infinity` 初始值（`_runningMinAfterFirst9sBnb`/`_beforeFirst9sPeakMinBnb`）在 Rust 用 `f64::INFINITY`；不得序列化进输出（不进因子表）。
@@ -292,8 +294,8 @@ T4a 必须建模下列模块级状态（建议 `SharedFaState` 显式句柄）�
 | `_rtArrivalSeq` | L3569（T4e `_roundTripNoteTick` 无块号回退） | `undefined` | `(state._rtArrivalSeq \|\| 0) + 1`（首次得 1） | `Option<i64> = None`；写 `Some(prev.unwrap_or(0)+1)` |
 | `_bcRing` | L3777–3781（T4f burst ring；`_bcRingEnabled` 开启时） | `undefined` | `let ring = state._bcRing; if (!ring) { ring = []; state._bcRing = ring; }` | `Option<Vec<BcRingEntry>> = None`；首次开启后 `Some(vec![])` 再 push |
 | `_bcArm` | L4518（`armBurstCooldown`）、L4535/L4943 清 null（T4f） | `undefined` | `!state._bcArm` / `state._bcArm \|\| ...` 为 falsy；clear 置 `null` | `Option<BcArm> = None`（`undefined`/`null` 均 falsy，业务语义等价；state 快照初次编码 `$jsUndefined`、clear 后 `null`，若需严格区分用 `Option<Option<BcArm>>`） |
-| `_allHoldTokens` | L3820–3825（T4a 本片） | `undefined` | 首次入分支 `if (state._allHoldTokens === undefined) state._allHoldTokens = 0;` 后累加；读点 `(state._allHoldTokens \|\| 0)` | `f64 = 0.0`（**等价简化**：所有读点均 `\|\|0` 且首次写先设 0；§12 Q12 裁定允许） |
-| `_freshHoldTokens` | L3820–3825（T4a 本片） | `undefined` | 同上 | `f64 = 0.0`（同 `_allHoldTokens`） |
+| `_allHoldTokens` | L3820–3825（T4a 本片） | `undefined` | 首次入分支 `if (state._allHoldTokens === undefined) state._allHoldTokens = 0;` 后累加；读点 `(state._allHoldTokens \|\| 0)` | `Option<Option<f64>> = None`（`None`=undefined 编码 `$jsUndefined`；首次钱包段置 `Some(Some(0.0))` 后累加；读点 `flatten().unwrap_or(0.0)` 再 `js_or_zero`） |
+| `_freshHoldTokens` | L3820–3825（T4a 本片） | `undefined` | 同上 | `Option<Option<f64>> = None`（同 `_allHoldTokens`） |
 
 > 不变量：除上表 7 字段外，`_createEmptyState` 字面量 275 字段已列在 A–I；T4a 构造器必须全部初始化（空 Map/Set/Vec，`Infinity` 用 `f64::INFINITY`）。`state.*` 未来新增字段必须同步本表，不允许运行时动态创建未声明字段。
 
@@ -324,7 +326,7 @@ T4a 必须建模下列模块级状态（建议 `SharedFaState` 显式句柄）�
    }
    ```
    - JS 语义：第一次 register 把当前 `state._tradedBlockPrices` 数组**引用**登记入实例 Map（此后 T4a 块链写点在原数组 push/splice，Map 与 state 同引用）；prune 删 state 后该数组仍活；再次 register 取回旧引用并覆写 state 字段（若 prune 后曾直接 processTick 自建新 state 并积累了新链，会被保存的旧链覆盖——§12 Q16 按 JS 保留，不顺手修）。
-   - Rust 用共享所有权（`Rc<RefCell<Vec<...>>>`/`Arc<Mutex<…>>` 或等价）保证「实例 Map 保存的链」与「state 持有的链」为同一实体（push 同步）；`_tradedBlockCount` 同步更新实例 Map（§5 步 34.12）。
+   - Rust 用共享所有权（`Rc<RefCell<Vec<...>>>`/`Arc<Mutex<…>>` 或等价）保证「实例 Map 保存的链」与「state 持有的链」为同一实体（push 同步）；`_tradedBlockCount` 同步更新实例 Map（§5 步 34.2）。
 4. `state.registered = true;`
 5. `if (info.createdAtMs && info.createdAtMs < state.createdAtMs) state.createdAtMs = info.createdAtMs;`（truthy 且更早才覆盖；迟到 TokenCreate 回填更早锚）。
 6. `if (info.totalSupply > 0) state.totalSupply = info.totalSupply;`（仅严格 >0；0/负/NaN/undefined 不覆盖）。
@@ -411,7 +413,7 @@ if (state && !(state.launchPriceBnb > 0)) state.launchPriceBnb = p0Bnb;
    - 逐字要点：`split('\n')`；**`line.length < 43` 跳过**（`40 hash + " 5"` 长 42 跳；`" 0.5"` 长 44 收）；`line[40] === ' '`（普通空格，`\t` 不收）；`hash=slice(0,40)` 不校验 hex；`v=Number(line.slice(41))` 用 **`jsnum::string_to_number`**（前/尾空格、`1e-9`、`0x10`→16 接受；NaN/Infinity/≤0 拒）；仅 `Number.isFinite(v) && v > 0` 入 Map；重复 hash 后者覆盖；读失败 ENOENT 静默、其它 warn 空缓存；**无论 mkdir/read 失败都执行 `this._flapP0Cache = map`**。
    - `path.dirname` 语义按 Node（无目录部分→`"."`；Rust `Path::parent` 对 `"file.txt"` 给 `Some("")`，需按 JS dirname 处理并 fixture 覆盖）。
 3. **依赖/实现**：`richer-core::jsnum` + `richer-core::launch_price`；SHA-1 用 `sha1` crate（或纯 Rust 实现；workspace 锁版本）输出小写 hex；文件 I/O 仅 `std::fs`（零网络/DB）；测试用临时目录或 `_flapP0CachePath=null`。
-4. **调用点**（§5 步 34.8）：仅 `!ignoreLaunchPriceBnb && state.platform==='flap' && !(state.launchPriceBnb>0) && _launchFitTicks.length<35 && tokenAmount>0`；满 35 调用 `_fitFlapP0` 并**无论成败清空 `_launchFitTicks=[]`**；`p0 != null && p0 > 0` 才写 `state.launchPriceBnb`。
+4. **调用点**（§5 步 34 前置块，JS L2842–2852，先于 34.1a）：仅 `!ignoreLaunchPriceBnb && state.platform==='flap' && !(state.launchPriceBnb>0) && _launchFitTicks.length<35 && tokenAmount>0`；满 35 调用 `_fitFlapP0` 并**无论成败清空 `_launchFitTicks=[]`**；`p0 != null && p0 > 0` 才写 `state.launchPriceBnb`。
 
 #### 3.5.6 `_graduationFundsThreshold/Progress`（L1654–1670）与 `noteGraduation`（L5172–5181）
 
@@ -627,9 +629,10 @@ if (state && !(state.launchPriceBnb > 0)) state.launchPriceBnb = p0Bnb;
         }
       }
       ```
-    - **展开为下列固定子步（不得调换顺序；括号=属主）**：
-      - 34.1 `[T4c]` `state._relPriceTrend.push({ ts, price: priceBnb, blk: blockNumber })`；`_updateDipState(state, ts, priceBnb)`（T4g 读/改 dip 状态）；`_max5sRisePct = _max5sRiseOfLast(state._relPriceTrend, state._max5sRisePct)`；`_max10sDropPct = _max10sDropOf(state._relPriceTrend, state._max10sDropPct)`；`_pruneRelPriceTrend(state, ts)`；trend 回调累计（`_trendRunMaxPrice`/`_trendPullbackN`/`_trendMaxPullbackPct`）
-      - 34.2 `[T4a]` **有交易块末价链 `_tradedBlockPrices`**（JS L2871–2880）：
+    - **展开为下列固定子步（不得调换顺序；括号=属主；按 QA T4b B2 与 JS L2855–2904 实测交错序重写）**：
+      - **34.1a `[T4b]`** `state._relPriceTrend.push({ ts, price: priceBnb, blk: blockNumber })`（L2861，可靠价才入）
+      - **34.1b `[T4g hook]`** `_updateDipState(state, ts, priceBnb)`（L2863；T4g 读/改 dip 状态）
+      - **34.2 `[T4a]`** **有交易块末价链 `_tradedBlockPrices`**（JS L2870–2884；**T4a `process_tick.rs` 当前已实现的唯一子步，位置不动**）：
         ```js
         {
           const blkChain = state._tradedBlockPrices;
@@ -646,13 +649,17 @@ if (state && !(state.launchPriceBnb > 0)) state.launchPriceBnb = p0Bnb;
         }
         ```
         （`TRADED_BLOCK_KEEP=40`、`TRADED_BLOCK_PRUNE_AT=60`；同块只更新末价不 push；**摊销**：`length > 60` 时一次裁掉 `length-40` 最旧块，`_tradedBlockCount` 不回退；写入原数组引用以同步 `_tradedBlockChainsByToken`）
+      - **34.2b `[T4b]`** `state._max5sRisePct = _max5sRiseOfLast(state._relPriceTrend, state._max5sRisePct)`（L2886）
+      - **34.2c `[T4b]`** `state._max10sDropPct = _max10sDropOf(state._relPriceTrend, state._max10sDropPct)`（L2888）
+      - **34.2d `[T4b]`** `this._pruneRelPriceTrend(state, ts)`（L2889）
+      - **34.2e `[T4c hook]`** trend 回调累计（`_trendRunMaxPrice`/`_trendPullbackN`/`_trendMaxPullbackPct`，L2894–2902）
       - 34.3 `[T4d]` smartBot 买累计（`!deferWallet && isBuy && walletAddr in _smartBotWallets`）
       - 34.4 `[T4d]` famous near_launch / famous flow / famous lifetime / smart flow / smart lifetime / earlyBuy 10s 段（各自 `!deferWallet` + 名单命中门）
       - 34.5 `[T4c/OPB]` cls 轨迹（`_maintainCls`：`_relHighestPriceUsd`、afterFirst9s 族）、RSI 秒收盘桶（`_secCurrent`/`_secCloses`，`secRsiMaxBars`）、5m bar 桶（`_bar5mCurrent`/`_bar5mCloses`，`bar5mRsiMaxBars`）
       - 34.6 `[T4c]` **可靠价峰值链**：`if (priceBnb > state._relHighestPriceBnb) { state._relHighestPriceBnb = priceBnb; state._relHighestAt = ts; state._postPeakBuyBnb=0; state._postPeakBuyCnt=0; state._postPeakSmallBuyBnb08=0; state._postPeakSmallBuyCnt10=0; _postPeakReset = true; }`（`_relHighestPriceBnb/_relHighestAt` 归 T4c；`_postPeak*` 清零属同点钩子，T4g 累计器读取 `_postPeakReset` 标志）
       - 34.7 `[T4f]` pending fire 可靠轨 `if (_pend && priceBnb > _pend.peakRelBnb) _pend.peakRelBnb = priceBnb`
-      - 34.8 `[T4c/e]` 单块跌幅/涨幅链：`if (blockNumber !== null)` 块切换结算 `_maxBlockDropPct`/`_maxBlockRisePct`/`_blockRiseRing`(裁 30s)/`_prevBlockClose`/`_blockCloseRing`(≤4)/`_curBlock*`；同块更新 `_curBlockClose`/`_curBlockHigh` + 块内瞬时回落更新 `_maxBlockDropPct`（`blockNumber > _curBlock` 才推进；同块才更新收盘）
-    - 注：`_relHighestPriceBnb/_relHighestAt` **不属 T4a**（由 T4c 在 34.6 写）；T4a 空 state 需保留字段初值；T4a 只保证 34.2 块链写点与 §3.3 字段一致。
+      - **34.8 `[T4b]`** 单块跌幅/涨幅链（JS L3029–3087）：`if (blockNumber !== null)` 块切换结算 `_maxBlockDropPct`/`_maxBlockRisePct`/`_blockRiseRing`(裁 30s)/`_prevBlockClose`/`_blockCloseRing`(≤4)/`_curBlock*`；同块更新 `_curBlockClose`/`_curBlockHigh` + 块内瞬时回落更新 `_maxBlockDropPct`（`blockNumber > _curBlock` 才推进；同块才更新收盘）。**T4e 不读不写该组状态（T4e 用独立 `_blkCur`/`_prevClosedBlkClose`/`_prevBlockStat`）**。
+    - 注：`_relHighestPriceBnb/_relHighestAt` **不属 T4a**（由 T4c 在 34.6 写）；`_relPriceTrend` push/prune、动量与块链不属 T4a（由 T4b 写）；T4a 空 state 需保留字段初值；T4a 只保证 34.2 块链写点与 §3.1 字段一致。**T4b 填槽时必须在 34.2 前插 34.1a/34.1b、在 34.2 后插 34.2b–d、34.8 整段归 T4b**（不得重排 34.2）。
 35. `[T4g]` 峰后买入累计（`if (!chainLate && !_postPeakReset && state._relHighestPriceBnb>0 && isBuy && bnbAmount>0 && state.firstTickAt!==null && ts-state.firstTickAt <= POST_PEAK_LIQ_MAX_SEC*1000)`）；`POST_PEAK_LIQ_MAX_SEC=600`、小单线 0.08/0.1；`_postPeakReset` 来自步 34.6
 36. `[hook→T4b]` `state._recentTicks.push({ts,isBuy,bnb:bnbAmount,priceBnb,priceReliable,blockNumber})` + `this._pruneRecentTicks(state, ts)`（**函数本体 T4a，调用点在 T4b**，见 §5.2）
 37. `[hook→T4g/OPB]` `_clsTicks` push + `_lastBigTickAt` + `_pruneClsTicks`（仅 `_maintainCls`）
@@ -1034,7 +1041,7 @@ return false;
 - `getStats` / `getPreFilterSkipped` / `getPreFilter` / `shouldSkipTickBuild` / `getTrackedTokens`：返回对应值；`getTrackedTokens` 返回插入序数组。
 - `getTokenState`：`{token, fields?: [...], expectId}` → 白名单快照（未传 fields 返回默认白名单；Map/Set/undefined 编码）；默认白名单至少覆盖：
   `tokenAddress, registered, createdAtMs, totalSupply, name, symbol, creatorAddress, createTxHash, _devSelfBuyTokens, _devWallets, platform, graduated, quoteToken, launchPriceBnb, _launchFitTicks, poolInflowBnb, graduationThresholdBnb, firstTickAt, firstBlockNumber, lastTickAt, tickCount, firstPriceBnb, currentPriceBnb, highestPriceBnb, highestPriceAt, lastPriceAt, lastImpliedBnbUsd, lastFundsBnb, lastOffers, _recentPrices, tradeCount, buyCount, sellCount, totalBuyBnb, totalSellBnb, totalBuyTokens, totalSellTokens, uniqueTraders, _walletNetTokens, _washDirs, holderCount, _holderDustTokens, holderCountExDust, _totalTrades, _buyerAddresses, _buyerVolume, _sellerAddresses, _sellerVolume, _allHoldTokens, _freshHoldTokens, _tradedBlockPrices, _tradedBlockCount, _circTokens, _relPriceBnb, _relFirstPriceBnb, _firstBuyPriceBnb, _firstTradeAtMs, _minRelPriceBnb, _relHighestPriceBnb, _relHighestAt, _firstBuyAt, _firstBlockBuyBnb, _firstBlockBuyTokens, _firstBlockBuyBnbAmount, _firstBlockLastRelPriceBnb, _recentCumBnb, _recentCumStartTs, _rtArrivalSeq, _bcRing, _bcArm, _lastChainBlock, _lastChainLogIdx, dataCollectionRound`
-  （JS 未写字段如惰性 `_recentCumBnb/_recentCumStartTs/_rtArrivalSeq/_bcRing/_bcArm` 在快照中编码 `$jsUndefined`；`_allHoldTokens/_freshHoldTokens` 按 §3.3.1 等价简化为 `0` 或提供 `jsOnly` 初始 undefined 字段）。
+  （JS 未写字段如惰性 `_recentCumBnb/_recentCumStartTs/_rtArrivalSeq/_bcRing/_bcArm` 在快照中编码 `$jsUndefined`；`_allHoldTokens/_freshHoldTokens` 初始 undefined 编码 `$jsUndefined`（首次钱包段后为数字））。
 - `getInstanceState`：`{expectId}` → 实例级观察白名单（非 38 键状态）：`{stats, trackedTokens, preFilter, preFilterSkipped, lifetimeVolumes:{"$jsMap":...}, tradedBlockChainsByToken:{"$jsMap":...}, tradedBlockCountsByToken:{"$jsMap":...}, gradFundsThresholds:[[key|null, value]...], flapP0Cache: null|{"$jsMap":...}, bcRingEnabled, substantialTickBnb, maxTrackedTokens}`。
 - `patchTokenState`：`{token, fields:{...}}`——对 state 白名单字段按解码值赋值（`Object.assign` 语义；用于复现 `_test_graduation_sell_and_anchor` 的 seededState 等；`_positions` 不在 T4a patch 白名单，持仓用例归 T4f）。
 - 配置/注入 ops：`setPreFilter`（`ranges` null/对象/数组，按 §8.1 解码）、`getPreFilter`、`setSubstantialTickBnb`、`setBurstCrewRingEnabled`、`setMarketFeedEnabled`（静态/模块级）、`setFreshWalletProfiles`、`setLaunchPriceBnb`、`noteGraduation`、`pruneStaleTokens`（`heldTokens` 数组→Set）、名单 `set*ForTest`（`wallets`/`groups` 参数，纯 null/数组/Map 编码；undefined TypeError 用例 `jsOnly`）。
@@ -1188,15 +1195,16 @@ rust/crates/richer-fa/
 | Q9 | 事件 `tokenState` 活引用 | `factorsUpdated` 载荷带内部 state；OnlineProfileBuilder（不迁）消费 | 事件不序列化整 state；回调可借用 `&TokenState` 或只给 `tokenAddress/factors/tick`；fixtures 比较 `tokenAddress/factors(全量)/tick(全字段)`，忽略 tokenState。 |
 | Q10 | tick 字段 JS 非规范类型强转 | `Number(block_number/log_index)` 接受数字串；事件 log_index 原样；`trade_type≠'buy'` 按 sell；`timestamp=0` 拒 | Rust `FaTick` typed（`Option<i64>`/`f64`/`String`）；fixture 只喂规范数值；`timestamp=Some(0)` 必须按 JS 返回 None；字符串强转/`false`/`''` 等边界标 `jsOnly`/divergence，不在核心加弱类型。 |
 | Q11 | 错误对比契约 | `applyWalletTick` 无 state 文案逐字 | 统一 `$jsThrow` `{name:"Error", message:<逐字>}`；Rust `FaError` 的 Display/message 逐字一致（含中文破折号原文）；其它可预期错误同规则，V8 未知 TypeError 标 `jsOnly`。 |
-| Q12 | 惰性字段 `_allHoldTokens/_freshHoldTokens` 等 7 字段 | 字面量未列；`_allHoldTokens/_freshHoldTokens` 首次写先置 0，读点 `||0`；另 5 字段首次写前 undefined | `_allHoldTokens/_freshHoldTokens` 用 `f64=0.0`（等价简化）；`_recentCumBnb: Option<f64>`、`_recentCumStartTs: Option<i64>`、`_rtArrivalSeq: Option<i64>`、`_bcRing: Option<Vec<...>>`、`_bcArm: Option<BcArm>` 保留 undefined 态编码 `$jsUndefined`（§3.3.1）。 |
+| Q12 | 惰性字段 `_allHoldTokens/_freshHoldTokens` 等 7 字段 | 字面量未列；`_allHoldTokens/_freshHoldTokens` 首次写先置 0，读点 `||0`；另 5 字段首次写前 undefined | `_allHoldTokens/_freshHoldTokens` 用 `Option<Option<f64>>`（初始 `None`→undefined，保留 null 态；2026-12-24 复验订正：全字段快照初始态 JS 为 `$jsUndefined`）；`_recentCumBnb: Option<f64>`、`_recentCumStartTs: Option<i64>`、`_rtArrivalSeq: Option<i64>`、`_bcRing: Option<Vec<...>>`、`_bcArm: Option<BcArm>` 保留 undefined 态编码 `$jsUndefined`（§3.3.1）。 |
 | Q13 | 非有限输出编码 | 正常配置有限；异常配置可产 Infinity/NaN；compare 对裸 NaN 判不等、serde_json 不能存 | 正常 fixtures 只含有限/已编码输出；非有限一律 `$jsNumber` 编码（§9.1）；随机 fixture 排除除零配置或单独编码；不因此拒绝异常配置（Q4）。 |
 | Q14 | `_loadFlapP0Cache` 文件格式/写入 | 追加 `${hash} ${p0}\n`；行解析 len≥43/`line[40]===' '`/`Number` 有限>0；ENOENT 静默/写失败 warn | T4a 直接实现文件缓存（`std::fs`，临时目录测试）+ `FlapP0Cache` 接缝；SHA-1 用 `sha1` crate 或纯 Rust 实现小写 hex；指纹/文本用 `richer_core::jsnum`；行解析按 `launch-price.md` §4.4。 |
 | Q15 | `_acceptPrice` 比较网络 vs sort | 固定 3/4/5 元素比较网络；NaN 顺序依赖网络 | 逐字移植比较网络（不依赖 `sort_by` NaN 行为）并单测。 |
 | Q16 | `registerToken` 复流重挂 chain 边界 | 仅 registerToken 重挂；prune 后直接 processTick 自建 state 不重挂，之后 registerToken 会用保存旧链覆盖新链 | 按 JS 逐字复刻（含该边界），fixture `fa-t4a-prune-001`/`fa-t4a-state-001` 记录；不顺手修。 |
 | Q17 | `getFactorKeys` 纯键表 vs 探针（QA B4） | 实测 preFilter 时 23 键+skipped=1；feed on 写 memo | 同 Q2：严格复刻探针路径与副作用，**不得**实现成无副作用纯键表；`fa-t4a-keys-001` 限空实例、`fa-t4a-keys-prefilter-001` 锁 23/1。 |
 | Q18 | 集合/浮点顺序与比较（QA B3.8） | defer 乱序钱包段累加序可能 uLP 尾差；Map/Set 插入序影响 | Rust 用 `indexmap` 保序；compare 浮点按容差（不承诺跨累加序 `Object.is`）；整数/布尔/集合/状态/rounded 键精确。 |
-| Q19 | 首块/峰值/块链写点归属（QA B5） | 见 §1.4/§5 | T4a 写 `_firstBuyAt/_firstBlockBuyBnb/_firstBlockBuyTokens/_firstBlockBuyBnbAmount/_firstBlockLastRelPriceBnb/_tradedBlockPrices/_tradedBlockCount/_circTokens`；T4c 写 `_relHighestPriceBnb/_relHighestAt`（含 `_postPeak*` 清零信号）；T4g 写 `_postPeakBuy*` 累计；T4b 写 `_recentCum*`；T4e/T4f 写 `_rtArrivalSeq`/`_bcRing`/`_bcArm`。 |
+| Q19 | 首块/峰值/块链写点归属（QA B5 + T4b B2） | 见 §1.4/§5 | T4a 写 `_firstBuyAt/_firstBlockBuyBnb/_firstBlockBuyTokens/_firstBlockBuyBnbAmount/_firstBlockLastRelPriceBnb/_tradedBlockPrices/_tradedBlockCount/_circTokens` + prune 本体；**T4b 写 `_relPriceTrend` push/prune、`_max5s*`/`_max10s*`、动量纯函数、`_curBlock*/_prevBlockClose/_maxBlock*/_blockRiseRing/_blockCloseRing`、`_recentCum*`、quiet/burst/gap/活动环**；T4c 写 `_relHighestPriceBnb/_relHighestAt`（含 `_postPeak*` 清零信号）+ 回调族；T4g 写 `_postPeakBuy*` 累计；T4e 写 `_rtArrivalSeq` + 独立 `_blkCur*`（不写 T4b 块链）；T4f 写 `_bcRing`/`_bcArm`。 |
 | Q20 | `_test_circ_denominator_cap` 与 `_prune*` plan 范围（QA B5.2） | plan §6 T4a 列 `_pruneRecentTicks/_pruneActivityEvents/_pruneBundleEvents` 与 circ 测试 | 三 prune helper 函数本体归 T4a（§5.2）；`_circTokens` 标量写入 T4a；`_test_circ_denominator_cap` 仅重放 `_circTokens`/分母 helper 部分，top1/top2/bundle/even 归 T4d/T4e（§1.4）。 |
+| Q21 | 跨切片写点归属签字（QA T4b B2；对齐 T4b §1.3） | JS priceReliable 实测交错序 L2861→L2889 与块链 L3029–3087 | T4a 只保留 34.2 `_tradedBlockPrices` 与 prune 本体；T4b 实现 34.1a/34.2b–d/34.8；T4c 只读 `_relPriceTrend` 并实现 34.2e；T4e 用独立 `_blkCur` 不碰 T4b 块链。**待 Lead 签字并同步 plan/T4b/T4c/T4e spec**；T4e spec 落盘时签收。 |
 
 ---
 
@@ -1205,6 +1213,7 @@ rust/crates/richer-fa/
 - 计划：`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/specs/richer-fa/factor-aggregator-plan.md`
 - 依赖裁定：`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/design/crate-dependency-adjudication.md`
 - QA 报告（本轮）：`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/gates/qa-m1-spec-review-T4a.md`
+- QA 报告（T4b B2 修订依据）：`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/gates/qa-m1-spec-review-T4b.md`
 - QA 报告（前轮）：`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/gates/qa-m1-spec-review-T1-T3.md`
 - 目标 JS：`/Users/nobody1/Desktop/Codes/richer-js/src/services/FourMemeFactorAggregator.js`
 - 前置 core specs（**已落盘**）：

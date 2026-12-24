@@ -1,0 +1,526 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "fa-t4a-subst-tick-type-001",
+  "slice": "M1-T4a",
+  "file": "fa-t4a-subst-tick-type-001.json",
+  "module": "richer-fa::t4a",
+  "baselineCommit": "093732b3",
+  "nodeVersion": "v23.4.0",
+  "generatedBy": "scripts/rust-parity/record-fa-t4a-fixtures.cjs",
+  "sourceSha256": {
+    "src/services/FourMemeFactorAggregator.js": "46a010caab88d5d05682db64fa2cd33a16c92048e11a78b1d5b6c053cfbfb82f",
+    "src/market-analysis/launch-price.js": "c15c8272247b9db34743aac35e2cb6df119b63c2b5cd37d7c6542b7b7e264e5b",
+    "src/trading-engine/pre-check/aggregator-routers.js": "b062327742c84bf65e435240b7754eabbc5f0120e92380ff1856f29c25b4104f",
+    "src/market-analysis/cheat-grade.js": "1b305b4c37ce4729e0523b176f983fb88cd3faada5b9c79daec358946c6387bd",
+    "src/market-analysis/buy-point-snapshot.js": "744eda87349a8a5aaa53afadccbb5a651ab114f30e2f7edfac12eaca126b9df3",
+    "src/market-analysis/sell-point-type-router.js": "08d7bc9834b8990b9bdb149f405f49c653c93b5953f1cbad324d5ccc6497bce7",
+    "src/market-analysis/mm-shape-monitor.js": "ea52524c54d4eb96db7686595d756d5478197390c6954488497b24bd3b8b85f2",
+    "src/market-analysis/entry-small-sell-bundle-exit.js": "8293d71b19582b79e6ed156366cd2096efd1a11dea6c0972fc3f4dd689e64b9c",
+    "src/trading-engine/core/burst-cooldown-exit.js": "44b1488b168e5b185b1a2481c9c6854a298b6b5716b8abf3326071e2683c240c",
+    "src/trading-engine/TrendDetector.js": "4a7ec91e42703f67a0d8c61c236a6ebb8455cb84c04fcbf65d725f416445839e",
+    "src/trading-engine/HolderTrendDetector.js": "73b6a6c53b4505149cbcb6106a04a37ee0ddf08975272e80e04406065177b945"
+  },
+  "description": "factorParams.substantialTickBnb 类型对照：字符串\"0.5\"/true/false/null/0/-1/0.02/缺省；构造成功($jsUndefined)或失败($jsThrow)形状 + getInstanceState().substantialTickBnb（Number.isFinite && >0 才落值，否则 null；缺省 0.01）",
+  "projection": {
+    "sliceKeys": [
+      "platform",
+      "age",
+      "tokenAgeSec",
+      "sinceFirstTradeSec",
+      "currentPrice",
+      "currentPriceBnb",
+      "firstPrice",
+      "firstPriceBnb",
+      "highestPrice",
+      "highestPriceTimestamp",
+      "drawdownFromHighest",
+      "earlyReturn",
+      "riseSpeed",
+      "collectionPrice",
+      "launchPrice",
+      "marketCap",
+      "fdv",
+      "txVolumeU24h",
+      "tvl",
+      "tradeCount",
+      "buyCount",
+      "sellCount",
+      "uniqueTraderCount",
+      "buyVolumeBnb",
+      "buyWallets",
+      "lifetimeBuyVolumeBnb",
+      "lifetimeTradeVolumeBnb",
+      "freshWalletHoldPct",
+      "holders",
+      "holdersExDust",
+      "holdersExSybil",
+      "graduationProgress",
+      "tweetAuthorType",
+      "dataCollectionRound",
+      "buyCountRatioPct",
+      "washWalletCount",
+      "sinceLaunchTrades",
+      "tradesPerSecSinceLaunch"
+    ],
+    "sliceKeyCount": 38,
+    "sliceKeySha256": "241ae4193ef1fb1c104a6c97b99f105d0b265a8f433208b9add3af69ade605ba",
+    "fullFactorsProjected": true
+  },
+  "config": {
+    "fourmemeWs": {
+      "maxTrackedTokens": 300,
+      "factorParams": {}
+    },
+    "maintainClassifierTracks": true,
+    "ignoreLaunchPriceBnb": false,
+    "flapP0CachePath": null
+  },
+  "clock": {
+    "nowMs": 1700000000000
+  },
+  "shared": {
+    "freshWalletProfiles": null,
+    "sybilClusters": null,
+    "rosters": {
+      "smartBot": null,
+      "sniper": null,
+      "copy": null,
+      "gmgnProfiled": null,
+      "famousCopy": null,
+      "notorious": null,
+      "smartMoney": null,
+      "famousBehavior": null,
+      "machine": null,
+      "cheatCrew": null
+    }
+  },
+  "notes": "每 case 独立 newFa 实例（clockNowMs=T0）；newFa 带 expectId 记录构造返回/异常形状；getInstanceState 断言 substantialTickBnb",
+  "ops": [
+    {
+      "op": "newFa",
+      "instance": "faSubst_str",
+      "config": {
+        "fourmemeWs": {
+          "maxTrackedTokens": 300,
+          "factorParams": {
+            "substantialTickBnb": "0.5"
+          }
+        },
+        "maintainClassifierTracks": true,
+        "ignoreLaunchPriceBnb": false,
+        "flapP0CachePath": null
+      },
+      "clockNowMs": 1700000000000,
+      "expectId": "mk_str"
+    },
+    {
+      "op": "getInstanceState",
+      "instance": "faSubst_str",
+      "expectId": "inst_str"
+    },
+    {
+      "op": "newFa",
+      "instance": "faSubst_true",
+      "config": {
+        "fourmemeWs": {
+          "maxTrackedTokens": 300,
+          "factorParams": {
+            "substantialTickBnb": true
+          }
+        },
+        "maintainClassifierTracks": true,
+        "ignoreLaunchPriceBnb": false,
+        "flapP0CachePath": null
+      },
+      "clockNowMs": 1700000000000,
+      "expectId": "mk_true"
+    },
+    {
+      "op": "getInstanceState",
+      "instance": "faSubst_true",
+      "expectId": "inst_true"
+    },
+    {
+      "op": "newFa",
+      "instance": "faSubst_false",
+      "config": {
+        "fourmemeWs": {
+          "maxTrackedTokens": 300,
+          "factorParams": {
+            "substantialTickBnb": false
+          }
+        },
+        "maintainClassifierTracks": true,
+        "ignoreLaunchPriceBnb": false,
+        "flapP0CachePath": null
+      },
+      "clockNowMs": 1700000000000,
+      "expectId": "mk_false"
+    },
+    {
+      "op": "getInstanceState",
+      "instance": "faSubst_false",
+      "expectId": "inst_false"
+    },
+    {
+      "op": "newFa",
+      "instance": "faSubst_null",
+      "config": {
+        "fourmemeWs": {
+          "maxTrackedTokens": 300,
+          "factorParams": {
+            "substantialTickBnb": null
+          }
+        },
+        "maintainClassifierTracks": true,
+        "ignoreLaunchPriceBnb": false,
+        "flapP0CachePath": null
+      },
+      "clockNowMs": 1700000000000,
+      "expectId": "mk_null"
+    },
+    {
+      "op": "getInstanceState",
+      "instance": "faSubst_null",
+      "expectId": "inst_null"
+    },
+    {
+      "op": "newFa",
+      "instance": "faSubst_zero",
+      "config": {
+        "fourmemeWs": {
+          "maxTrackedTokens": 300,
+          "factorParams": {
+            "substantialTickBnb": 0
+          }
+        },
+        "maintainClassifierTracks": true,
+        "ignoreLaunchPriceBnb": false,
+        "flapP0CachePath": null
+      },
+      "clockNowMs": 1700000000000,
+      "expectId": "mk_zero"
+    },
+    {
+      "op": "getInstanceState",
+      "instance": "faSubst_zero",
+      "expectId": "inst_zero"
+    },
+    {
+      "op": "newFa",
+      "instance": "faSubst_neg",
+      "config": {
+        "fourmemeWs": {
+          "maxTrackedTokens": 300,
+          "factorParams": {
+            "substantialTickBnb": -1
+          }
+        },
+        "maintainClassifierTracks": true,
+        "ignoreLaunchPriceBnb": false,
+        "flapP0CachePath": null
+      },
+      "clockNowMs": 1700000000000,
+      "expectId": "mk_neg"
+    },
+    {
+      "op": "getInstanceState",
+      "instance": "faSubst_neg",
+      "expectId": "inst_neg"
+    },
+    {
+      "op": "newFa",
+      "instance": "faSubst_valid",
+      "config": {
+        "fourmemeWs": {
+          "maxTrackedTokens": 300,
+          "factorParams": {
+            "substantialTickBnb": 0.02
+          }
+        },
+        "maintainClassifierTracks": true,
+        "ignoreLaunchPriceBnb": false,
+        "flapP0CachePath": null
+      },
+      "clockNowMs": 1700000000000,
+      "expectId": "mk_valid"
+    },
+    {
+      "op": "getInstanceState",
+      "instance": "faSubst_valid",
+      "expectId": "inst_valid"
+    },
+    {
+      "op": "newFa",
+      "instance": "faSubst_absent",
+      "config": {
+        "fourmemeWs": {
+          "maxTrackedTokens": 300,
+          "factorParams": {}
+        },
+        "maintainClassifierTracks": true,
+        "ignoreLaunchPriceBnb": false,
+        "flapP0CachePath": null
+      },
+      "clockNowMs": 1700000000000,
+      "expectId": "mk_absent"
+    },
+    {
+      "op": "getInstanceState",
+      "instance": "faSubst_absent",
+      "expectId": "inst_absent"
+    }
+  ],
+  "expect": {
+    "mk_str": {
+      "$jsUndefined": true
+    },
+    "inst_str": {
+      "stats": {
+        "ticksProcessed": 0,
+        "pricesAccepted": 0,
+        "pricesRejectedOutlier": 0,
+        "factorsEmitted": 0,
+        "tokensRegistered": 0,
+        "prunedTokens": 0,
+        "trackedTokens": 0
+      },
+      "trackedTokens": [],
+      "preFilter": null,
+      "preFilterSkipped": 0,
+      "lifetimeVolumes": {
+        "$jsMap": []
+      },
+      "tradedBlockChainsByToken": {
+        "$jsMap": []
+      },
+      "tradedBlockCountsByToken": {
+        "$jsMap": []
+      },
+      "gradFundsThresholds": [],
+      "flapP0Cache": null,
+      "bcRingEnabled": false,
+      "substantialTickBnb": null,
+      "maxTrackedTokens": 300
+    },
+    "mk_true": {
+      "$jsUndefined": true
+    },
+    "inst_true": {
+      "stats": {
+        "ticksProcessed": 0,
+        "pricesAccepted": 0,
+        "pricesRejectedOutlier": 0,
+        "factorsEmitted": 0,
+        "tokensRegistered": 0,
+        "prunedTokens": 0,
+        "trackedTokens": 0
+      },
+      "trackedTokens": [],
+      "preFilter": null,
+      "preFilterSkipped": 0,
+      "lifetimeVolumes": {
+        "$jsMap": []
+      },
+      "tradedBlockChainsByToken": {
+        "$jsMap": []
+      },
+      "tradedBlockCountsByToken": {
+        "$jsMap": []
+      },
+      "gradFundsThresholds": [],
+      "flapP0Cache": null,
+      "bcRingEnabled": false,
+      "substantialTickBnb": null,
+      "maxTrackedTokens": 300
+    },
+    "mk_false": {
+      "$jsUndefined": true
+    },
+    "inst_false": {
+      "stats": {
+        "ticksProcessed": 0,
+        "pricesAccepted": 0,
+        "pricesRejectedOutlier": 0,
+        "factorsEmitted": 0,
+        "tokensRegistered": 0,
+        "prunedTokens": 0,
+        "trackedTokens": 0
+      },
+      "trackedTokens": [],
+      "preFilter": null,
+      "preFilterSkipped": 0,
+      "lifetimeVolumes": {
+        "$jsMap": []
+      },
+      "tradedBlockChainsByToken": {
+        "$jsMap": []
+      },
+      "tradedBlockCountsByToken": {
+        "$jsMap": []
+      },
+      "gradFundsThresholds": [],
+      "flapP0Cache": null,
+      "bcRingEnabled": false,
+      "substantialTickBnb": null,
+      "maxTrackedTokens": 300
+    },
+    "mk_null": {
+      "$jsUndefined": true
+    },
+    "inst_null": {
+      "stats": {
+        "ticksProcessed": 0,
+        "pricesAccepted": 0,
+        "pricesRejectedOutlier": 0,
+        "factorsEmitted": 0,
+        "tokensRegistered": 0,
+        "prunedTokens": 0,
+        "trackedTokens": 0
+      },
+      "trackedTokens": [],
+      "preFilter": null,
+      "preFilterSkipped": 0,
+      "lifetimeVolumes": {
+        "$jsMap": []
+      },
+      "tradedBlockChainsByToken": {
+        "$jsMap": []
+      },
+      "tradedBlockCountsByToken": {
+        "$jsMap": []
+      },
+      "gradFundsThresholds": [],
+      "flapP0Cache": null,
+      "bcRingEnabled": false,
+      "substantialTickBnb": null,
+      "maxTrackedTokens": 300
+    },
+    "mk_zero": {
+      "$jsUndefined": true
+    },
+    "inst_zero": {
+      "stats": {
+        "ticksProcessed": 0,
+        "pricesAccepted": 0,
+        "pricesRejectedOutlier": 0,
+        "factorsEmitted": 0,
+        "tokensRegistered": 0,
+        "prunedTokens": 0,
+        "trackedTokens": 0
+      },
+      "trackedTokens": [],
+      "preFilter": null,
+      "preFilterSkipped": 0,
+      "lifetimeVolumes": {
+        "$jsMap": []
+      },
+      "tradedBlockChainsByToken": {
+        "$jsMap": []
+      },
+      "tradedBlockCountsByToken": {
+        "$jsMap": []
+      },
+      "gradFundsThresholds": [],
+      "flapP0Cache": null,
+      "bcRingEnabled": false,
+      "substantialTickBnb": null,
+      "maxTrackedTokens": 300
+    },
+    "mk_neg": {
+      "$jsUndefined": true
+    },
+    "inst_neg": {
+      "stats": {
+        "ticksProcessed": 0,
+        "pricesAccepted": 0,
+        "pricesRejectedOutlier": 0,
+        "factorsEmitted": 0,
+        "tokensRegistered": 0,
+        "prunedTokens": 0,
+        "trackedTokens": 0
+      },
+      "trackedTokens": [],
+      "preFilter": null,
+      "preFilterSkipped": 0,
+      "lifetimeVolumes": {
+        "$jsMap": []
+      },
+      "tradedBlockChainsByToken": {
+        "$jsMap": []
+      },
+      "tradedBlockCountsByToken": {
+        "$jsMap": []
+      },
+      "gradFundsThresholds": [],
+      "flapP0Cache": null,
+      "bcRingEnabled": false,
+      "substantialTickBnb": null,
+      "maxTrackedTokens": 300
+    },
+    "mk_valid": {
+      "$jsUndefined": true
+    },
+    "inst_valid": {
+      "stats": {
+        "ticksProcessed": 0,
+        "pricesAccepted": 0,
+        "pricesRejectedOutlier": 0,
+        "factorsEmitted": 0,
+        "tokensRegistered": 0,
+        "prunedTokens": 0,
+        "trackedTokens": 0
+      },
+      "trackedTokens": [],
+      "preFilter": null,
+      "preFilterSkipped": 0,
+      "lifetimeVolumes": {
+        "$jsMap": []
+      },
+      "tradedBlockChainsByToken": {
+        "$jsMap": []
+      },
+      "tradedBlockCountsByToken": {
+        "$jsMap": []
+      },
+      "gradFundsThresholds": [],
+      "flapP0Cache": null,
+      "bcRingEnabled": false,
+      "substantialTickBnb": 0.02,
+      "maxTrackedTokens": 300
+    },
+    "mk_absent": {
+      "$jsUndefined": true
+    },
+    "inst_absent": {
+      "stats": {
+        "ticksProcessed": 0,
+        "pricesAccepted": 0,
+        "pricesRejectedOutlier": 0,
+        "factorsEmitted": 0,
+        "tokensRegistered": 0,
+        "prunedTokens": 0,
+        "trackedTokens": 0
+      },
+      "trackedTokens": [],
+      "preFilter": null,
+      "preFilterSkipped": 0,
+      "lifetimeVolumes": {
+        "$jsMap": []
+      },
+      "tradedBlockChainsByToken": {
+        "$jsMap": []
+      },
+      "tradedBlockCountsByToken": {
+        "$jsMap": []
+      },
+      "gradFundsThresholds": [],
+      "flapP0Cache": null,
+      "bcRingEnabled": false,
+      "substantialTickBnb": 0.01,
+      "maxTrackedTokens": 300
+    }
+  },
+  "events": [],
+  "fixtureSha256": "f0257808884480ae420416334c6089686fa62c8a2db3d26d041895be963538ce"
+}

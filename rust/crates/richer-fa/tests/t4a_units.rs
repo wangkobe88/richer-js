@@ -1623,3 +1623,38 @@ fn event_tick_trade_type_null_vs_missing() {
     assert_eq!(st.buy_count, 0);
     assert_eq!(st.sell_count, 2);
 }
+
+#[test]
+fn lazy_holder_tokens_undefined_until_wallet_segment() {
+    use richer_fa::encode::encode_state_field;
+    let mut fa = make_fa(richter_default());
+    fa.register_token(
+        "0xht",
+        &TokenInfo {
+            created_at_ms: Some(1_000),
+            total_supply: Some(1_000_000_000.0),
+            ..Default::default()
+        },
+        1_000,
+    );
+    let st = fa.get_token_state("0xht").expect("state");
+    assert_eq!(
+        encode_state_field(st, "_allHoldTokens"),
+        Some(json!({"$jsUndefined": true}))
+    );
+    assert_eq!(
+        encode_state_field(st, "_freshHoldTokens"),
+        Some(json!({"$jsUndefined": true}))
+    );
+    let t = tick("0xht", "buy", 2_000, 1e-5);
+    fa.process_tick(&t, ProcessOptions::js_default()).expect("tick");
+    let st = fa.get_token_state("0xht").expect("state");
+    assert_eq!(
+        encode_state_field(st, "_allHoldTokens"),
+        Some(json!(1000.0))
+    );
+    assert_eq!(
+        encode_state_field(st, "_freshHoldTokens"),
+        Some(json!(0.0))
+    );
+}

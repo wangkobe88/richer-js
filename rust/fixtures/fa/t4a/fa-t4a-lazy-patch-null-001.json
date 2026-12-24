@@ -1,0 +1,330 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "fa-t4a-lazy-patch-null-001",
+  "slice": "M1-T4a",
+  "file": "fa-t4a-lazy-patch-null-001.json",
+  "module": "richer-fa::t4a",
+  "baselineCommit": "093732b3",
+  "nodeVersion": "v23.4.0",
+  "generatedBy": "scripts/rust-parity/record-fa-t4a-fixtures.cjs",
+  "sourceSha256": {
+    "src/services/FourMemeFactorAggregator.js": "46a010caab88d5d05682db64fa2cd33a16c92048e11a78b1d5b6c053cfbfb82f",
+    "src/market-analysis/launch-price.js": "c15c8272247b9db34743aac35e2cb6df119b63c2b5cd37d7c6542b7b7e264e5b",
+    "src/trading-engine/pre-check/aggregator-routers.js": "b062327742c84bf65e435240b7754eabbc5f0120e92380ff1856f29c25b4104f",
+    "src/market-analysis/cheat-grade.js": "1b305b4c37ce4729e0523b176f983fb88cd3faada5b9c79daec358946c6387bd",
+    "src/market-analysis/buy-point-snapshot.js": "744eda87349a8a5aaa53afadccbb5a651ab114f30e2f7edfac12eaca126b9df3",
+    "src/market-analysis/sell-point-type-router.js": "08d7bc9834b8990b9bdb149f405f49c653c93b5953f1cbad324d5ccc6497bce7",
+    "src/market-analysis/mm-shape-monitor.js": "ea52524c54d4eb96db7686595d756d5478197390c6954488497b24bd3b8b85f2",
+    "src/market-analysis/entry-small-sell-bundle-exit.js": "8293d71b19582b79e6ed156366cd2096efd1a11dea6c0972fc3f4dd689e64b9c",
+    "src/trading-engine/core/burst-cooldown-exit.js": "44b1488b168e5b185b1a2481c9c6854a298b6b5716b8abf3326071e2683c240c",
+    "src/trading-engine/TrendDetector.js": "4a7ec91e42703f67a0d8c61c236a6ebb8455cb84c04fcbf65d725f416445839e",
+    "src/trading-engine/HolderTrendDetector.js": "73b6a6c53b4505149cbcb6106a04a37ee0ddf08975272e80e04406065177b945"
+  },
+  "description": "惰性字段编码：register 后初始 undefined（$jsUndefined）→ patchTokenState 全部赋 null → 全部赋 undefined → 具体值（数值/时间戳/序号/数组/对象）→ 混合（undefined/null/0/null/undefined）；每步 getTokenState 显式 5 字段编码（覆盖初始 undefined）",
+  "projection": {
+    "sliceKeys": [
+      "platform",
+      "age",
+      "tokenAgeSec",
+      "sinceFirstTradeSec",
+      "currentPrice",
+      "currentPriceBnb",
+      "firstPrice",
+      "firstPriceBnb",
+      "highestPrice",
+      "highestPriceTimestamp",
+      "drawdownFromHighest",
+      "earlyReturn",
+      "riseSpeed",
+      "collectionPrice",
+      "launchPrice",
+      "marketCap",
+      "fdv",
+      "txVolumeU24h",
+      "tvl",
+      "tradeCount",
+      "buyCount",
+      "sellCount",
+      "uniqueTraderCount",
+      "buyVolumeBnb",
+      "buyWallets",
+      "lifetimeBuyVolumeBnb",
+      "lifetimeTradeVolumeBnb",
+      "freshWalletHoldPct",
+      "holders",
+      "holdersExDust",
+      "holdersExSybil",
+      "graduationProgress",
+      "tweetAuthorType",
+      "dataCollectionRound",
+      "buyCountRatioPct",
+      "washWalletCount",
+      "sinceLaunchTrades",
+      "tradesPerSecSinceLaunch"
+    ],
+    "sliceKeyCount": 38,
+    "sliceKeySha256": "241ae4193ef1fb1c104a6c97b99f105d0b265a8f433208b9add3af69ade605ba",
+    "fullFactorsProjected": true
+  },
+  "config": {
+    "fourmemeWs": {
+      "maxTrackedTokens": 300,
+      "factorParams": {}
+    },
+    "maintainClassifierTracks": true,
+    "ignoreLaunchPriceBnb": false,
+    "flapP0CachePath": null
+  },
+  "clock": {
+    "nowMs": 1700000000000
+  },
+  "shared": {
+    "freshWalletProfiles": null,
+    "sybilClusters": null,
+    "rosters": {
+      "smartBot": null,
+      "sniper": null,
+      "copy": null,
+      "gmgnProfiled": null,
+      "famousCopy": null,
+      "notorious": null,
+      "smartMoney": null,
+      "famousBehavior": null,
+      "machine": null,
+      "cheatCrew": null
+    }
+  },
+  "notes": "_bcRing/_bcArm 具体值取普通数组/对象（不用 Set，避免编码形态干扰 null-vs-undefined 对照）；patch 返回 undefined 形状也由 expectId 锁定",
+  "ops": [
+    {
+      "op": "registerToken",
+      "token": "0xlazy",
+      "info": {
+        "createdAtMs": 1700000000000,
+        "totalSupply": 1000000000,
+        "symbol": "LAZY"
+      },
+      "expectId": "reg"
+    },
+    {
+      "op": "getTokenState",
+      "token": "0xlazy",
+      "fields": [
+        "_recentCumBnb",
+        "_recentCumStartTs",
+        "_rtArrivalSeq",
+        "_bcRing",
+        "_bcArm"
+      ],
+      "expectId": "stInitial"
+    },
+    {
+      "op": "patchTokenState",
+      "token": "0xlazy",
+      "fields": {
+        "_recentCumBnb": null,
+        "_recentCumStartTs": null,
+        "_rtArrivalSeq": null,
+        "_bcRing": null,
+        "_bcArm": null
+      },
+      "expectId": "patchNull"
+    },
+    {
+      "op": "getTokenState",
+      "token": "0xlazy",
+      "fields": [
+        "_recentCumBnb",
+        "_recentCumStartTs",
+        "_rtArrivalSeq",
+        "_bcRing",
+        "_bcArm"
+      ],
+      "expectId": "stNull"
+    },
+    {
+      "op": "patchTokenState",
+      "token": "0xlazy",
+      "fields": {
+        "_recentCumBnb": {
+          "$jsUndefined": true
+        },
+        "_recentCumStartTs": {
+          "$jsUndefined": true
+        },
+        "_rtArrivalSeq": {
+          "$jsUndefined": true
+        },
+        "_bcRing": {
+          "$jsUndefined": true
+        },
+        "_bcArm": {
+          "$jsUndefined": true
+        }
+      },
+      "expectId": "patchUndefined"
+    },
+    {
+      "op": "getTokenState",
+      "token": "0xlazy",
+      "fields": [
+        "_recentCumBnb",
+        "_recentCumStartTs",
+        "_rtArrivalSeq",
+        "_bcRing",
+        "_bcArm"
+      ],
+      "expectId": "stUndefined"
+    },
+    {
+      "op": "patchTokenState",
+      "token": "0xlazy",
+      "fields": {
+        "_recentCumBnb": 1.5,
+        "_recentCumStartTs": 1234,
+        "_rtArrivalSeq": 7,
+        "_bcRing": [
+          {
+            "ms": 1700000001000,
+            "side": "buy",
+            "w": "0xw1",
+            "bnb": 0.01
+          }
+        ],
+        "_bcArm": {
+          "t0Ms": 1700000002000,
+          "ownWallets": []
+        }
+      },
+      "expectId": "patchConcrete"
+    },
+    {
+      "op": "getTokenState",
+      "token": "0xlazy",
+      "fields": [
+        "_recentCumBnb",
+        "_recentCumStartTs",
+        "_rtArrivalSeq",
+        "_bcRing",
+        "_bcArm"
+      ],
+      "expectId": "stConcrete"
+    },
+    {
+      "op": "patchTokenState",
+      "token": "0xlazy",
+      "fields": {
+        "_recentCumBnb": {
+          "$jsUndefined": true
+        },
+        "_recentCumStartTs": null,
+        "_rtArrivalSeq": 0,
+        "_bcRing": null,
+        "_bcArm": {
+          "$jsUndefined": true
+        }
+      },
+      "expectId": "patchMixed"
+    },
+    {
+      "op": "getTokenState",
+      "token": "0xlazy",
+      "fields": [
+        "_recentCumBnb",
+        "_recentCumStartTs",
+        "_rtArrivalSeq",
+        "_bcRing",
+        "_bcArm"
+      ],
+      "expectId": "stMixed"
+    }
+  ],
+  "expect": {
+    "reg": {
+      "$jsUndefined": true
+    },
+    "stInitial": {
+      "_recentCumBnb": {
+        "$jsUndefined": true
+      },
+      "_recentCumStartTs": {
+        "$jsUndefined": true
+      },
+      "_rtArrivalSeq": {
+        "$jsUndefined": true
+      },
+      "_bcRing": {
+        "$jsUndefined": true
+      },
+      "_bcArm": {
+        "$jsUndefined": true
+      }
+    },
+    "patchNull": {
+      "$jsUndefined": true
+    },
+    "stNull": {
+      "_recentCumBnb": null,
+      "_recentCumStartTs": null,
+      "_rtArrivalSeq": null,
+      "_bcRing": null,
+      "_bcArm": null
+    },
+    "patchUndefined": {
+      "$jsUndefined": true
+    },
+    "stUndefined": {
+      "_recentCumBnb": {
+        "$jsUndefined": true
+      },
+      "_recentCumStartTs": {
+        "$jsUndefined": true
+      },
+      "_rtArrivalSeq": {
+        "$jsUndefined": true
+      },
+      "_bcRing": {
+        "$jsUndefined": true
+      },
+      "_bcArm": {
+        "$jsUndefined": true
+      }
+    },
+    "patchConcrete": {
+      "$jsUndefined": true
+    },
+    "stConcrete": {
+      "_recentCumBnb": 1.5,
+      "_recentCumStartTs": 1234,
+      "_rtArrivalSeq": 7,
+      "_bcRing": [
+        {
+          "ms": 1700000001000,
+          "side": "buy",
+          "w": "0xw1",
+          "bnb": 0.01
+        }
+      ],
+      "_bcArm": {
+        "t0Ms": 1700000002000,
+        "ownWallets": []
+      }
+    },
+    "patchMixed": {
+      "$jsUndefined": true
+    },
+    "stMixed": {
+      "_recentCumBnb": {
+        "$jsUndefined": true
+      },
+      "_recentCumStartTs": null,
+      "_rtArrivalSeq": 0,
+      "_bcRing": null,
+      "_bcArm": {
+        "$jsUndefined": true
+      }
+    }
+  },
+  "events": [],
+  "fixtureSha256": "ce71d1d3f2c41cbeee89fe3f5518c65cd6728edf6638c6c78f07954fc78dcec4"
+}
