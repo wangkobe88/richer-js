@@ -1,0 +1,2396 @@
+{
+  "schema": "web-case/v1",
+  "id": "w5-token-holders",
+  "slice": "w5",
+  "description": "W5 token_holders snapshot merge / list HTTP route fixtures (experiments.name error fallback)",
+  "cases": [
+    {
+      "id": "w5-holders-get-no-snapshots",
+      "request": {
+        "method": "GET",
+        "path": "/api/token-holders/0x00000000000000000000000000000000000000aa",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "token_holders": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "196"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "token_address": "0x00000000000000000000000000000000000000aa",
+            "creator_address": null,
+            "snapshots": [],
+            "stats": {
+              "total_snapshots": 0,
+              "total_holders": 0,
+              "blacklisted_holders": 0
+            }
+          }
+        },
+        "body_sha256": "9fc764cea3274f521fd0d57a2e3fa18959a0847fc15710c85ce4fb720fb7a4ad",
+        "body_length": 196,
+        "db_calls": [
+          {
+            "table": "token_holders",
+            "op": "select",
+            "columns": "id, token_address, experiment_id, holder_data, snapshot_id, checked_at, created_at",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ],
+              [
+                "order",
+                "checked_at",
+                "desc"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-holders-get-snapshots-full",
+      "request": {
+        "method": "GET",
+        "path": "/api/token-holders/0x00000000000000000000000000000000000000aa",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "token_holders": [
+            {
+              "id": 2,
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "experiment_id": "exp-abc123456",
+              "holder_data": {
+                "holders": [
+                  {
+                    "address": "0x0000000000000000000000000000000000000001",
+                    "holder": "0x0000000000000000000000000000000000000001",
+                    "balance_ratio": 0.05,
+                    "balance_usd": 100,
+                    "main_coin_balance": "1.5"
+                  },
+                  {
+                    "address": "0x0000000000000000000000000000000000000002",
+                    "holder": "0x0000000000000000000000000000000000000002",
+                    "balance_ratio": 0,
+                    "balance_usd": 0,
+                    "main_coin_balance": 0
+                  },
+                  {
+                    "holder": "0x0000000000000000000000000000000000000003",
+                    "balance_ratio": "2%",
+                    "balance_usd": "5"
+                  }
+                ]
+              },
+              "snapshot_id": "s1",
+              "checked_at": "2026-12-24T02:00:00.000Z",
+              "created_at": "2026-12-24T00:00:00.000Z"
+            },
+            {
+              "id": 1,
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "experiment_id": null,
+              "holder_data": {
+                "holders": [
+                  {
+                    "address": "0x0000000000000000000000000000000000000001",
+                    "holder": "0x0000000000000000000000000000000000000001",
+                    "balance_ratio": 0.05,
+                    "balance_usd": 100,
+                    "main_coin_balance": "1.5"
+                  },
+                  {
+                    "address": "0x0000000000000000000000000000000000000002",
+                    "holder": "0x0000000000000000000000000000000000000002",
+                    "balance_ratio": 0,
+                    "balance_usd": 0,
+                    "main_coin_balance": 0
+                  },
+                  {
+                    "holder": "0x0000000000000000000000000000000000000003",
+                    "balance_ratio": "2%",
+                    "balance_usd": "5"
+                  }
+                ]
+              },
+              "snapshot_id": "s1",
+              "checked_at": "2026-12-24T01:00:00.000Z",
+              "created_at": "2026-12-24T00:00:00.000Z"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "raw_api_data": "{\"creator_address\":\"0xCREATOR1\"}"
+            }
+          ],
+          "wallets": [
+            {
+              "address": "0x0000000000000000000000000000000000000001",
+              "category": "dev",
+              "name": "Dev Wallet"
+            },
+            {
+              "address": "0x0000000000000000000000000000000000000002",
+              "category": "good_holder",
+              "name": "Good Wallet"
+            },
+            {
+              "address": "0x0000000000000000000000000000000000000003",
+              "category": null,
+              "name": null
+            }
+          ]
+        },
+        "errors": {
+          "experiments.select": {
+            "message": "column experiments.name does not exist",
+            "code": "42703"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "1936"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "token_address": "0x00000000000000000000000000000000000000aa",
+            "creator_address": "0xCREATOR1",
+            "snapshots": [
+              {
+                "id": 2,
+                "experiment_id": "exp-abc123456",
+                "experiment_name": "exp-abc1",
+                "checked_at": "2026-12-24T02:00:00.000Z",
+                "created_at": "2026-12-24T00:00:00.000Z",
+                "snapshot_id": "s1",
+                "holders": [
+                  {
+                    "address": "0x0000000000000000000000000000000000000001",
+                    "holder": "0x0000000000000000000000000000000000000001",
+                    "balance_ratio": 0.05,
+                    "balance_usd": 100,
+                    "main_coin_balance": "1.5",
+                    "category": "dev",
+                    "wallet_name": "Dev Wallet"
+                  },
+                  {
+                    "address": "0x0000000000000000000000000000000000000002",
+                    "holder": "0x0000000000000000000000000000000000000002",
+                    "balance_ratio": "",
+                    "balance_usd": "",
+                    "main_coin_balance": "",
+                    "category": "good_holder",
+                    "wallet_name": "Good Wallet"
+                  },
+                  {
+                    "address": "0x0000000000000000000000000000000000000003",
+                    "holder": "0x0000000000000000000000000000000000000003",
+                    "balance_ratio": "2%",
+                    "balance_usd": "5",
+                    "main_coin_balance": "",
+                    "category": null,
+                    "wallet_name": ""
+                  }
+                ],
+                "holders_count": 3,
+                "blacklisted_count": 1
+              },
+              {
+                "id": 1,
+                "experiment_id": null,
+                "experiment_name": "收集阶段",
+                "checked_at": "2026-12-24T01:00:00.000Z",
+                "created_at": "2026-12-24T00:00:00.000Z",
+                "snapshot_id": "s1",
+                "holders": [
+                  {
+                    "address": "0x0000000000000000000000000000000000000001",
+                    "holder": "0x0000000000000000000000000000000000000001",
+                    "balance_ratio": 0.05,
+                    "balance_usd": 100,
+                    "main_coin_balance": "1.5",
+                    "category": "dev",
+                    "wallet_name": "Dev Wallet"
+                  },
+                  {
+                    "address": "0x0000000000000000000000000000000000000002",
+                    "holder": "0x0000000000000000000000000000000000000002",
+                    "balance_ratio": "",
+                    "balance_usd": "",
+                    "main_coin_balance": "",
+                    "category": "good_holder",
+                    "wallet_name": "Good Wallet"
+                  },
+                  {
+                    "address": "0x0000000000000000000000000000000000000003",
+                    "holder": "0x0000000000000000000000000000000000000003",
+                    "balance_ratio": "2%",
+                    "balance_usd": "5",
+                    "main_coin_balance": "",
+                    "category": null,
+                    "wallet_name": ""
+                  }
+                ],
+                "holders_count": 3,
+                "blacklisted_count": 1
+              }
+            ],
+            "stats": {
+              "total_snapshots": 2,
+              "total_holders": 6,
+              "blacklisted_holders": 2
+            }
+          }
+        },
+        "body_sha256": "49da61aa04b6db3d449497ff67f379528a5db402196faec818ee1740f041348c",
+        "body_length": 1936,
+        "db_calls": [
+          {
+            "table": "token_holders",
+            "op": "select",
+            "columns": "id, token_address, experiment_id, holder_data, snapshot_id, checked_at, created_at",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ],
+              [
+                "order",
+                "checked_at",
+                "desc"
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "raw_api_data",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "limit": 1,
+            "single": "maybeSingle",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, name",
+            "filters": [
+              [
+                "in",
+                "id",
+                [
+                  "exp-abc123456"
+                ]
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "address, category, name",
+            "filters": [
+              [
+                "in",
+                "address",
+                [
+                  "0x0000000000000000000000000000000000000001",
+                  "0x0000000000000000000000000000000000000002"
+                ]
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-holders-get-exp-map-hit",
+      "request": {
+        "method": "GET",
+        "path": "/api/token-holders/0x00000000000000000000000000000000000000aa",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "token_holders": [
+            {
+              "id": 1,
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "experiment_id": "exp-abc123456",
+              "holder_data": {
+                "holders": [
+                  {
+                    "address": "0x0000000000000000000000000000000000000001",
+                    "holder": "0x0000000000000000000000000000000000000001",
+                    "balance_ratio": 0.05,
+                    "balance_usd": 100,
+                    "main_coin_balance": "1.5"
+                  },
+                  {
+                    "address": "0x0000000000000000000000000000000000000002",
+                    "holder": "0x0000000000000000000000000000000000000002",
+                    "balance_ratio": 0,
+                    "balance_usd": 0,
+                    "main_coin_balance": 0
+                  },
+                  {
+                    "holder": "0x0000000000000000000000000000000000000003",
+                    "balance_ratio": "2%",
+                    "balance_usd": "5"
+                  }
+                ]
+              },
+              "snapshot_id": "s1",
+              "checked_at": "2026-12-24T01:00:00.000Z",
+              "created_at": "2026-12-24T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": [],
+        "responses": {
+          "experiments.select": [
+            {
+              "id": "exp-abc123456",
+              "name": "Mapped Experiment"
+            },
+            {
+              "id": "exp-other",
+              "name": ""
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "1043"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "token_address": "0x00000000000000000000000000000000000000aa",
+            "creator_address": null,
+            "snapshots": [
+              {
+                "id": 1,
+                "experiment_id": "exp-abc123456",
+                "experiment_name": "Mapped Experiment",
+                "checked_at": "2026-12-24T01:00:00.000Z",
+                "created_at": "2026-12-24T00:00:00.000Z",
+                "snapshot_id": "s1",
+                "holders": [
+                  {
+                    "address": "0x0000000000000000000000000000000000000001",
+                    "holder": "0x0000000000000000000000000000000000000001",
+                    "balance_ratio": 0.05,
+                    "balance_usd": 100,
+                    "main_coin_balance": "1.5",
+                    "category": null,
+                    "wallet_name": ""
+                  },
+                  {
+                    "address": "0x0000000000000000000000000000000000000002",
+                    "holder": "0x0000000000000000000000000000000000000002",
+                    "balance_ratio": "",
+                    "balance_usd": "",
+                    "main_coin_balance": "",
+                    "category": null,
+                    "wallet_name": ""
+                  },
+                  {
+                    "address": "0x0000000000000000000000000000000000000003",
+                    "holder": "0x0000000000000000000000000000000000000003",
+                    "balance_ratio": "2%",
+                    "balance_usd": "5",
+                    "main_coin_balance": "",
+                    "category": null,
+                    "wallet_name": ""
+                  }
+                ],
+                "holders_count": 3,
+                "blacklisted_count": 0
+              }
+            ],
+            "stats": {
+              "total_snapshots": 1,
+              "total_holders": 3,
+              "blacklisted_holders": 0
+            }
+          }
+        },
+        "body_sha256": "1fbe9898d7710e8a53d5a8d81704afc48061494ffcb527486c8e09f355a9dc5c",
+        "body_length": 1043,
+        "db_calls": [
+          {
+            "table": "token_holders",
+            "op": "select",
+            "columns": "id, token_address, experiment_id, holder_data, snapshot_id, checked_at, created_at",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ],
+              [
+                "order",
+                "checked_at",
+                "desc"
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "raw_api_data",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "limit": 1,
+            "single": "maybeSingle",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, name",
+            "filters": [
+              [
+                "in",
+                "id",
+                [
+                  "exp-abc123456"
+                ]
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "address, category, name",
+            "filters": [
+              [
+                "in",
+                "address",
+                [
+                  "0x0000000000000000000000000000000000000001",
+                  "0x0000000000000000000000000000000000000002"
+                ]
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-holders-get-exp-fallback-substring",
+      "request": {
+        "method": "GET",
+        "path": "/api/token-holders/0x00000000000000000000000000000000000000aa",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "token_holders": [
+            {
+              "id": 1,
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "experiment_id": "exp-abc123456",
+              "holder_data": {
+                "holders": [
+                  {
+                    "address": "0x0000000000000000000000000000000000000001",
+                    "holder": "0x0000000000000000000000000000000000000001",
+                    "balance_ratio": 0.05,
+                    "balance_usd": 100,
+                    "main_coin_balance": "1.5"
+                  },
+                  {
+                    "address": "0x0000000000000000000000000000000000000002",
+                    "holder": "0x0000000000000000000000000000000000000002",
+                    "balance_ratio": 0,
+                    "balance_usd": 0,
+                    "main_coin_balance": 0
+                  },
+                  {
+                    "holder": "0x0000000000000000000000000000000000000003",
+                    "balance_ratio": "2%",
+                    "balance_usd": "5"
+                  }
+                ]
+              },
+              "snapshot_id": "s1",
+              "checked_at": "2026-12-24T01:00:00.000Z",
+              "created_at": "2026-12-24T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "experiments.select": {
+            "message": "column experiments.name does not exist",
+            "code": "42703"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "1034"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "token_address": "0x00000000000000000000000000000000000000aa",
+            "creator_address": null,
+            "snapshots": [
+              {
+                "id": 1,
+                "experiment_id": "exp-abc123456",
+                "experiment_name": "exp-abc1",
+                "checked_at": "2026-12-24T01:00:00.000Z",
+                "created_at": "2026-12-24T00:00:00.000Z",
+                "snapshot_id": "s1",
+                "holders": [
+                  {
+                    "address": "0x0000000000000000000000000000000000000001",
+                    "holder": "0x0000000000000000000000000000000000000001",
+                    "balance_ratio": 0.05,
+                    "balance_usd": 100,
+                    "main_coin_balance": "1.5",
+                    "category": null,
+                    "wallet_name": ""
+                  },
+                  {
+                    "address": "0x0000000000000000000000000000000000000002",
+                    "holder": "0x0000000000000000000000000000000000000002",
+                    "balance_ratio": "",
+                    "balance_usd": "",
+                    "main_coin_balance": "",
+                    "category": null,
+                    "wallet_name": ""
+                  },
+                  {
+                    "address": "0x0000000000000000000000000000000000000003",
+                    "holder": "0x0000000000000000000000000000000000000003",
+                    "balance_ratio": "2%",
+                    "balance_usd": "5",
+                    "main_coin_balance": "",
+                    "category": null,
+                    "wallet_name": ""
+                  }
+                ],
+                "holders_count": 3,
+                "blacklisted_count": 0
+              }
+            ],
+            "stats": {
+              "total_snapshots": 1,
+              "total_holders": 3,
+              "blacklisted_holders": 0
+            }
+          }
+        },
+        "body_sha256": "13a4c93e6cc6919b2a922ddeabaec97c87fd4e7ab05d6ed4f1da4b1a8a013608",
+        "body_length": 1034,
+        "db_calls": [
+          {
+            "table": "token_holders",
+            "op": "select",
+            "columns": "id, token_address, experiment_id, holder_data, snapshot_id, checked_at, created_at",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ],
+              [
+                "order",
+                "checked_at",
+                "desc"
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "raw_api_data",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "limit": 1,
+            "single": "maybeSingle",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, name",
+            "filters": [
+              [
+                "in",
+                "id",
+                [
+                  "exp-abc123456"
+                ]
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "address, category, name",
+            "filters": [
+              [
+                "in",
+                "address",
+                [
+                  "0x0000000000000000000000000000000000000001",
+                  "0x0000000000000000000000000000000000000002"
+                ]
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-holders-get-creator-object-raw",
+      "request": {
+        "method": "GET",
+        "path": "/api/token-holders/0x00000000000000000000000000000000000000aa",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "token_holders": [
+            {
+              "id": 1,
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "experiment_id": "exp-abc123456",
+              "holder_data": {
+                "holders": [
+                  {
+                    "address": "0x0000000000000000000000000000000000000001",
+                    "holder": "0x0000000000000000000000000000000000000001",
+                    "balance_ratio": 0.05,
+                    "balance_usd": 100,
+                    "main_coin_balance": "1.5"
+                  },
+                  {
+                    "address": "0x0000000000000000000000000000000000000002",
+                    "holder": "0x0000000000000000000000000000000000000002",
+                    "balance_ratio": 0,
+                    "balance_usd": 0,
+                    "main_coin_balance": 0
+                  },
+                  {
+                    "holder": "0x0000000000000000000000000000000000000003",
+                    "balance_ratio": "2%",
+                    "balance_usd": "5"
+                  }
+                ]
+              },
+              "snapshot_id": "s1",
+              "checked_at": "2026-12-24T01:00:00.000Z",
+              "created_at": "2026-12-24T00:00:00.000Z"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "raw_api_data": {
+                "creator_address": "0xOBJCREATOR"
+              }
+            }
+          ]
+        },
+        "errors": {
+          "experiments.select": {
+            "message": "column experiments.name does not exist",
+            "code": "42703"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "1044"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "token_address": "0x00000000000000000000000000000000000000aa",
+            "creator_address": "0xOBJCREATOR",
+            "snapshots": [
+              {
+                "id": 1,
+                "experiment_id": "exp-abc123456",
+                "experiment_name": "exp-abc1",
+                "checked_at": "2026-12-24T01:00:00.000Z",
+                "created_at": "2026-12-24T00:00:00.000Z",
+                "snapshot_id": "s1",
+                "holders": [
+                  {
+                    "address": "0x0000000000000000000000000000000000000001",
+                    "holder": "0x0000000000000000000000000000000000000001",
+                    "balance_ratio": 0.05,
+                    "balance_usd": 100,
+                    "main_coin_balance": "1.5",
+                    "category": null,
+                    "wallet_name": ""
+                  },
+                  {
+                    "address": "0x0000000000000000000000000000000000000002",
+                    "holder": "0x0000000000000000000000000000000000000002",
+                    "balance_ratio": "",
+                    "balance_usd": "",
+                    "main_coin_balance": "",
+                    "category": null,
+                    "wallet_name": ""
+                  },
+                  {
+                    "address": "0x0000000000000000000000000000000000000003",
+                    "holder": "0x0000000000000000000000000000000000000003",
+                    "balance_ratio": "2%",
+                    "balance_usd": "5",
+                    "main_coin_balance": "",
+                    "category": null,
+                    "wallet_name": ""
+                  }
+                ],
+                "holders_count": 3,
+                "blacklisted_count": 0
+              }
+            ],
+            "stats": {
+              "total_snapshots": 1,
+              "total_holders": 3,
+              "blacklisted_holders": 0
+            }
+          }
+        },
+        "body_sha256": "157b9fcc0c0c00959d28b37d7c4dac34864a25a20fa2b7ddae6a5039e4727034",
+        "body_length": 1044,
+        "db_calls": [
+          {
+            "table": "token_holders",
+            "op": "select",
+            "columns": "id, token_address, experiment_id, holder_data, snapshot_id, checked_at, created_at",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ],
+              [
+                "order",
+                "checked_at",
+                "desc"
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "raw_api_data",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "limit": 1,
+            "single": "maybeSingle",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, name",
+            "filters": [
+              [
+                "in",
+                "id",
+                [
+                  "exp-abc123456"
+                ]
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "address, category, name",
+            "filters": [
+              [
+                "in",
+                "address",
+                [
+                  "0x0000000000000000000000000000000000000001",
+                  "0x0000000000000000000000000000000000000002"
+                ]
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-holders-get-creator-bad-json",
+      "request": {
+        "method": "GET",
+        "path": "/api/token-holders/0x00000000000000000000000000000000000000aa",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "token_holders": [
+            {
+              "id": 1,
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "experiment_id": "exp-abc123456",
+              "holder_data": {
+                "holders": [
+                  {
+                    "address": "0x0000000000000000000000000000000000000001",
+                    "holder": "0x0000000000000000000000000000000000000001",
+                    "balance_ratio": 0.05,
+                    "balance_usd": 100,
+                    "main_coin_balance": "1.5"
+                  },
+                  {
+                    "address": "0x0000000000000000000000000000000000000002",
+                    "holder": "0x0000000000000000000000000000000000000002",
+                    "balance_ratio": 0,
+                    "balance_usd": 0,
+                    "main_coin_balance": 0
+                  },
+                  {
+                    "holder": "0x0000000000000000000000000000000000000003",
+                    "balance_ratio": "2%",
+                    "balance_usd": "5"
+                  }
+                ]
+              },
+              "snapshot_id": "s1",
+              "checked_at": "2026-12-24T01:00:00.000Z",
+              "created_at": "2026-12-24T00:00:00.000Z"
+            }
+          ],
+          "experiment_tokens": [
+            {
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "raw_api_data": "{not json"
+            }
+          ]
+        },
+        "errors": {
+          "experiments.select": {
+            "message": "column experiments.name does not exist",
+            "code": "42703"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "1034"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "token_address": "0x00000000000000000000000000000000000000aa",
+            "creator_address": null,
+            "snapshots": [
+              {
+                "id": 1,
+                "experiment_id": "exp-abc123456",
+                "experiment_name": "exp-abc1",
+                "checked_at": "2026-12-24T01:00:00.000Z",
+                "created_at": "2026-12-24T00:00:00.000Z",
+                "snapshot_id": "s1",
+                "holders": [
+                  {
+                    "address": "0x0000000000000000000000000000000000000001",
+                    "holder": "0x0000000000000000000000000000000000000001",
+                    "balance_ratio": 0.05,
+                    "balance_usd": 100,
+                    "main_coin_balance": "1.5",
+                    "category": null,
+                    "wallet_name": ""
+                  },
+                  {
+                    "address": "0x0000000000000000000000000000000000000002",
+                    "holder": "0x0000000000000000000000000000000000000002",
+                    "balance_ratio": "",
+                    "balance_usd": "",
+                    "main_coin_balance": "",
+                    "category": null,
+                    "wallet_name": ""
+                  },
+                  {
+                    "address": "0x0000000000000000000000000000000000000003",
+                    "holder": "0x0000000000000000000000000000000000000003",
+                    "balance_ratio": "2%",
+                    "balance_usd": "5",
+                    "main_coin_balance": "",
+                    "category": null,
+                    "wallet_name": ""
+                  }
+                ],
+                "holders_count": 3,
+                "blacklisted_count": 0
+              }
+            ],
+            "stats": {
+              "total_snapshots": 1,
+              "total_holders": 3,
+              "blacklisted_holders": 0
+            }
+          }
+        },
+        "body_sha256": "13a4c93e6cc6919b2a922ddeabaec97c87fd4e7ab05d6ed4f1da4b1a8a013608",
+        "body_length": 1034,
+        "db_calls": [
+          {
+            "table": "token_holders",
+            "op": "select",
+            "columns": "id, token_address, experiment_id, holder_data, snapshot_id, checked_at, created_at",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ],
+              [
+                "order",
+                "checked_at",
+                "desc"
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "raw_api_data",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "limit": 1,
+            "single": "maybeSingle",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, name",
+            "filters": [
+              [
+                "in",
+                "id",
+                [
+                  "exp-abc123456"
+                ]
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "address, category, name",
+            "filters": [
+              [
+                "in",
+                "address",
+                [
+                  "0x0000000000000000000000000000000000000001",
+                  "0x0000000000000000000000000000000000000002"
+                ]
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-holders-get-creator-query-error",
+      "request": {
+        "method": "GET",
+        "path": "/api/token-holders/0x00000000000000000000000000000000000000aa",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "token_holders": [
+            {
+              "id": 1,
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "experiment_id": "exp-abc123456",
+              "holder_data": {
+                "holders": [
+                  {
+                    "address": "0x0000000000000000000000000000000000000001",
+                    "holder": "0x0000000000000000000000000000000000000001",
+                    "balance_ratio": 0.05,
+                    "balance_usd": 100,
+                    "main_coin_balance": "1.5"
+                  },
+                  {
+                    "address": "0x0000000000000000000000000000000000000002",
+                    "holder": "0x0000000000000000000000000000000000000002",
+                    "balance_ratio": 0,
+                    "balance_usd": 0,
+                    "main_coin_balance": 0
+                  },
+                  {
+                    "holder": "0x0000000000000000000000000000000000000003",
+                    "balance_ratio": "2%",
+                    "balance_usd": "5"
+                  }
+                ]
+              },
+              "snapshot_id": "s1",
+              "checked_at": "2026-12-24T01:00:00.000Z",
+              "created_at": "2026-12-24T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "experiments.select": {
+            "message": "column experiments.name does not exist",
+            "code": "42703"
+          },
+          "experiment_tokens.select": {
+            "message": "creator boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "1034"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "token_address": "0x00000000000000000000000000000000000000aa",
+            "creator_address": null,
+            "snapshots": [
+              {
+                "id": 1,
+                "experiment_id": "exp-abc123456",
+                "experiment_name": "exp-abc1",
+                "checked_at": "2026-12-24T01:00:00.000Z",
+                "created_at": "2026-12-24T00:00:00.000Z",
+                "snapshot_id": "s1",
+                "holders": [
+                  {
+                    "address": "0x0000000000000000000000000000000000000001",
+                    "holder": "0x0000000000000000000000000000000000000001",
+                    "balance_ratio": 0.05,
+                    "balance_usd": 100,
+                    "main_coin_balance": "1.5",
+                    "category": null,
+                    "wallet_name": ""
+                  },
+                  {
+                    "address": "0x0000000000000000000000000000000000000002",
+                    "holder": "0x0000000000000000000000000000000000000002",
+                    "balance_ratio": "",
+                    "balance_usd": "",
+                    "main_coin_balance": "",
+                    "category": null,
+                    "wallet_name": ""
+                  },
+                  {
+                    "address": "0x0000000000000000000000000000000000000003",
+                    "holder": "0x0000000000000000000000000000000000000003",
+                    "balance_ratio": "2%",
+                    "balance_usd": "5",
+                    "main_coin_balance": "",
+                    "category": null,
+                    "wallet_name": ""
+                  }
+                ],
+                "holders_count": 3,
+                "blacklisted_count": 0
+              }
+            ],
+            "stats": {
+              "total_snapshots": 1,
+              "total_holders": 3,
+              "blacklisted_holders": 0
+            }
+          }
+        },
+        "body_sha256": "13a4c93e6cc6919b2a922ddeabaec97c87fd4e7ab05d6ed4f1da4b1a8a013608",
+        "body_length": 1034,
+        "db_calls": [
+          {
+            "table": "token_holders",
+            "op": "select",
+            "columns": "id, token_address, experiment_id, holder_data, snapshot_id, checked_at, created_at",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ],
+              [
+                "order",
+                "checked_at",
+                "desc"
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "raw_api_data",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "limit": 1,
+            "single": "maybeSingle",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, name",
+            "filters": [
+              [
+                "in",
+                "id",
+                [
+                  "exp-abc123456"
+                ]
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "address, category, name",
+            "filters": [
+              [
+                "in",
+                "address",
+                [
+                  "0x0000000000000000000000000000000000000001",
+                  "0x0000000000000000000000000000000000000002"
+                ]
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-holders-get-wallets-query-error",
+      "request": {
+        "method": "GET",
+        "path": "/api/token-holders/0x00000000000000000000000000000000000000aa",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "token_holders": [
+            {
+              "id": 1,
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "experiment_id": "exp-abc123456",
+              "holder_data": {
+                "holders": [
+                  {
+                    "address": "0x0000000000000000000000000000000000000001",
+                    "holder": "0x0000000000000000000000000000000000000001",
+                    "balance_ratio": 0.05,
+                    "balance_usd": 100,
+                    "main_coin_balance": "1.5"
+                  },
+                  {
+                    "address": "0x0000000000000000000000000000000000000002",
+                    "holder": "0x0000000000000000000000000000000000000002",
+                    "balance_ratio": 0,
+                    "balance_usd": 0,
+                    "main_coin_balance": 0
+                  },
+                  {
+                    "holder": "0x0000000000000000000000000000000000000003",
+                    "balance_ratio": "2%",
+                    "balance_usd": "5"
+                  }
+                ]
+              },
+              "snapshot_id": "s1",
+              "checked_at": "2026-12-24T01:00:00.000Z",
+              "created_at": "2026-12-24T00:00:00.000Z"
+            }
+          ],
+          "wallets": [
+            {
+              "address": "0x0000000000000000000000000000000000000001",
+              "category": "dev",
+              "name": "Dev Wallet"
+            }
+          ]
+        },
+        "errors": {
+          "experiments.select": {
+            "message": "column experiments.name does not exist",
+            "code": "42703"
+          },
+          "wallets.select": {
+            "message": "wallet boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "1034"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "token_address": "0x00000000000000000000000000000000000000aa",
+            "creator_address": null,
+            "snapshots": [
+              {
+                "id": 1,
+                "experiment_id": "exp-abc123456",
+                "experiment_name": "exp-abc1",
+                "checked_at": "2026-12-24T01:00:00.000Z",
+                "created_at": "2026-12-24T00:00:00.000Z",
+                "snapshot_id": "s1",
+                "holders": [
+                  {
+                    "address": "0x0000000000000000000000000000000000000001",
+                    "holder": "0x0000000000000000000000000000000000000001",
+                    "balance_ratio": 0.05,
+                    "balance_usd": 100,
+                    "main_coin_balance": "1.5",
+                    "category": null,
+                    "wallet_name": ""
+                  },
+                  {
+                    "address": "0x0000000000000000000000000000000000000002",
+                    "holder": "0x0000000000000000000000000000000000000002",
+                    "balance_ratio": "",
+                    "balance_usd": "",
+                    "main_coin_balance": "",
+                    "category": null,
+                    "wallet_name": ""
+                  },
+                  {
+                    "address": "0x0000000000000000000000000000000000000003",
+                    "holder": "0x0000000000000000000000000000000000000003",
+                    "balance_ratio": "2%",
+                    "balance_usd": "5",
+                    "main_coin_balance": "",
+                    "category": null,
+                    "wallet_name": ""
+                  }
+                ],
+                "holders_count": 3,
+                "blacklisted_count": 0
+              }
+            ],
+            "stats": {
+              "total_snapshots": 1,
+              "total_holders": 3,
+              "blacklisted_holders": 0
+            }
+          }
+        },
+        "body_sha256": "13a4c93e6cc6919b2a922ddeabaec97c87fd4e7ab05d6ed4f1da4b1a8a013608",
+        "body_length": 1034,
+        "db_calls": [
+          {
+            "table": "token_holders",
+            "op": "select",
+            "columns": "id, token_address, experiment_id, holder_data, snapshot_id, checked_at, created_at",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ],
+              [
+                "order",
+                "checked_at",
+                "desc"
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "raw_api_data",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "limit": 1,
+            "single": "maybeSingle",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, name",
+            "filters": [
+              [
+                "in",
+                "id",
+                [
+                  "exp-abc123456"
+                ]
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "address, category, name",
+            "filters": [
+              [
+                "in",
+                "address",
+                [
+                  "0x0000000000000000000000000000000000000001",
+                  "0x0000000000000000000000000000000000000002"
+                ]
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-holders-get-snapshot-query-error",
+      "request": {
+        "method": "GET",
+        "path": "/api/token-holders/0x00000000000000000000000000000000000000aa",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "token_holders": []
+        },
+        "errors": {
+          "token_holders.select": {
+            "message": "snapshot boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "61"
+        },
+        "json": {
+          "success": false,
+          "error": "查询快照失败: snapshot boom"
+        },
+        "body_sha256": "13550e3ad2356e0a5a7c2f351f0a0b56e5af7d853861ee23168383afa8070724",
+        "body_length": 61,
+        "db_calls": [
+          {
+            "table": "token_holders",
+            "op": "select",
+            "columns": "id, token_address, experiment_id, holder_data, snapshot_id, checked_at, created_at",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ],
+              [
+                "order",
+                "checked_at",
+                "desc"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-holders-get-holder-null",
+      "request": {
+        "method": "GET",
+        "path": "/api/token-holders/0x00000000000000000000000000000000000000aa",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "token_holders": [
+            {
+              "id": 1,
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "experiment_id": "exp-abc123456",
+              "holder_data": {
+                "holders": [
+                  null
+                ]
+              },
+              "snapshot_id": "s1",
+              "checked_at": "2026-12-24T01:00:00.000Z",
+              "created_at": "2026-12-24T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "78"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot read properties of null (reading 'address')"
+        },
+        "body_sha256": "1bfaa0bbb8478b941874b49554aabce4108291d5719d517583e49d1a81d55b90",
+        "body_length": 78,
+        "db_calls": [
+          {
+            "table": "token_holders",
+            "op": "select",
+            "columns": "id, token_address, experiment_id, holder_data, snapshot_id, checked_at, created_at",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ],
+              [
+                "order",
+                "checked_at",
+                "desc"
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "raw_api_data",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "limit": 1,
+            "single": "maybeSingle",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, name",
+            "filters": [
+              [
+                "in",
+                "id",
+                [
+                  "exp-abc123456"
+                ]
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-holders-get-holders-not-array",
+      "request": {
+        "method": "GET",
+        "path": "/api/token-holders/0x00000000000000000000000000000000000000aa",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "token_holders": [
+            {
+              "id": 1,
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "experiment_id": "exp-abc123456",
+              "holder_data": {
+                "holders": "x"
+              },
+              "snapshot_id": "s1",
+              "checked_at": "2026-12-24T01:00:00.000Z",
+              "created_at": "2026-12-24T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "82"
+        },
+        "json": {
+          "success": false,
+          "error": "snapshot.holder_data.holders.forEach is not a function"
+        },
+        "body_sha256": "337e1c408a4a0375f17cbcab72b15f3f47800c53794ba88e78951dc3daf932ca",
+        "body_length": 82,
+        "db_calls": [
+          {
+            "table": "token_holders",
+            "op": "select",
+            "columns": "id, token_address, experiment_id, holder_data, snapshot_id, checked_at, created_at",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ],
+              [
+                "order",
+                "checked_at",
+                "desc"
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "raw_api_data",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "limit": 1,
+            "single": "maybeSingle",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, name",
+            "filters": [
+              [
+                "in",
+                "id",
+                [
+                  "exp-abc123456"
+                ]
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-holders-get-empty-holder-data",
+      "request": {
+        "method": "GET",
+        "path": "/api/token-holders/0x00000000000000000000000000000000000000aa",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "token_holders": [
+            {
+              "id": 1,
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "experiment_id": "exp-abc123456",
+              "holder_data": null,
+              "snapshot_id": "s1",
+              "checked_at": "2026-12-24T01:00:00.000Z",
+              "created_at": "2026-12-24T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "417"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "token_address": "0x00000000000000000000000000000000000000aa",
+            "creator_address": null,
+            "snapshots": [
+              {
+                "id": 1,
+                "experiment_id": "exp-abc123456",
+                "experiment_name": "exp-abc1",
+                "checked_at": "2026-12-24T01:00:00.000Z",
+                "created_at": "2026-12-24T00:00:00.000Z",
+                "snapshot_id": "s1",
+                "holders": [],
+                "holders_count": 0,
+                "blacklisted_count": 0
+              }
+            ],
+            "stats": {
+              "total_snapshots": 1,
+              "total_holders": 0,
+              "blacklisted_holders": 0
+            }
+          }
+        },
+        "body_sha256": "15daf073dc8c83c6cd443f36a0d0121ed2ac33c7a7a07aa3343ec7dea5061026",
+        "body_length": 417,
+        "db_calls": [
+          {
+            "table": "token_holders",
+            "op": "select",
+            "columns": "id, token_address, experiment_id, holder_data, snapshot_id, checked_at, created_at",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ],
+              [
+                "order",
+                "checked_at",
+                "desc"
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "select",
+            "columns": "raw_api_data",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x00000000000000000000000000000000000000aa"
+              ]
+            ],
+            "limit": 1,
+            "single": "maybeSingle",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "id, name",
+            "filters": [
+              [
+                "in",
+                "id",
+                [
+                  "exp-abc123456"
+                ]
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-holders-list-ok",
+      "request": {
+        "method": "GET",
+        "path": "/api/token-holders",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "token_holders": [
+            {
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "experiment_id": "e1",
+              "checked_at": "2026-12-24T01:00:00.000Z"
+            },
+            {
+              "token_address": "0x0000000000000000000000000000000000000001",
+              "experiment_id": "e1",
+              "checked_at": "2026-12-24T02:00:00.000Z"
+            },
+            {
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "experiment_id": "e1",
+              "checked_at": "2026-12-24T03:00:00.000Z"
+            },
+            {
+              "token_address": "0x0000000000000000000000000000000000000002",
+              "experiment_id": "e2",
+              "checked_at": "2026-12-24T04:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "160"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            "0x0000000000000000000000000000000000000002",
+            "0x00000000000000000000000000000000000000aa",
+            "0x0000000000000000000000000000000000000001"
+          ]
+        },
+        "body_sha256": "23a7fe38d1f66874dd355006553ad1c9bb375ceae0c846fdc10f7eecb4c39741",
+        "body_length": 160,
+        "db_calls": [
+          {
+            "table": "token_holders",
+            "op": "select",
+            "columns": "token_address",
+            "filters": [
+              [
+                "order",
+                "checked_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-holders-list-filter-exp",
+      "request": {
+        "method": "GET",
+        "path": "/api/token-holders",
+        "headers": {},
+        "query": {
+          "experiment": "e1"
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "token_holders": [
+            {
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "experiment_id": "e1",
+              "checked_at": "2026-12-24T01:00:00.000Z"
+            },
+            {
+              "token_address": "0x0000000000000000000000000000000000000002",
+              "experiment_id": "e2",
+              "checked_at": "2026-12-24T02:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "70"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            "0x00000000000000000000000000000000000000aa"
+          ]
+        },
+        "body_sha256": "3bdd587550d7baa36987d663fa23b2e39a31b4adee60f1da8630d38b293aeb5c",
+        "body_length": 70,
+        "db_calls": [
+          {
+            "table": "token_holders",
+            "op": "select",
+            "columns": "token_address",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "e1"
+              ],
+              [
+                "order",
+                "checked_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-holders-list-empty-exp-ignored",
+      "request": {
+        "method": "GET",
+        "path": "/api/token-holders",
+        "headers": {},
+        "query": {
+          "experiment": ""
+        },
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "token_holders": [
+            {
+              "token_address": "0x00000000000000000000000000000000000000aa",
+              "experiment_id": "e1",
+              "checked_at": "2026-12-24T01:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "70"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            "0x00000000000000000000000000000000000000aa"
+          ]
+        },
+        "body_sha256": "3bdd587550d7baa36987d663fa23b2e39a31b4adee60f1da8630d38b293aeb5c",
+        "body_length": 70,
+        "db_calls": [
+          {
+            "table": "token_holders",
+            "op": "select",
+            "columns": "token_address",
+            "filters": [
+              [
+                "order",
+                "checked_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-holders-get-add-pump-group-path-is-param",
+      "request": {
+        "method": "GET",
+        "path": "/api/token-holders/add-pump-group",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "token_holders": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "168"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "token_address": "add-pump-group",
+            "creator_address": null,
+            "snapshots": [],
+            "stats": {
+              "total_snapshots": 0,
+              "total_holders": 0,
+              "blacklisted_holders": 0
+            }
+          }
+        },
+        "body_sha256": "ca04126a02453c70a9a388a44e8f359a8dbe7ea1d412b1be081ede66a933c16a",
+        "body_length": 168,
+        "db_calls": [
+          {
+            "table": "token_holders",
+            "op": "select",
+            "columns": "id, token_address, experiment_id, holder_data, snapshot_id, checked_at, created_at",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "add-pump-group"
+              ],
+              [
+                "order",
+                "checked_at",
+                "desc"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-holders-extra-segment-404",
+      "request": {
+        "method": "GET",
+        "path": "/api/token-holders/0x00000000000000000000000000000000000000aa/extra",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-holders-list-error",
+      "request": {
+        "method": "GET",
+        "path": "/api/token-holders",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "token_holders": []
+        },
+        "errors": {
+          "token_holders.select": {
+            "message": "list boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "63"
+        },
+        "json": {
+          "success": false,
+          "error": "查询代币列表失败: list boom"
+        },
+        "body_sha256": "58b0a3b8f6202e61f4b1b9473331da36d29d87c7142a6c7e9179e0e152916ae0",
+        "body_length": 63,
+        "db_calls": [
+          {
+            "table": "token_holders",
+            "op": "select",
+            "columns": "token_address",
+            "filters": [
+              [
+                "order",
+                "checked_at",
+                "desc"
+              ]
+            ],
+            "range": [
+              0,
+              999
+            ],
+            "body": null
+          }
+        ]
+      }
+    }
+  ]
+}

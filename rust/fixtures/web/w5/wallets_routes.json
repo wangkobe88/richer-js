@@ -1,0 +1,3342 @@
+{
+  "schema": "web-case/v1",
+  "id": "w5-wallets-routes",
+  "slice": "w5",
+  "description": "W5 wallets CRUD + batch-delete + add-single + detail HTTP route fixtures",
+  "cases": [
+    {
+      "id": "w5-wallets-list-ok",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallets",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": "Wallet One",
+              "category": "pump_group",
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            },
+            {
+              "id": "w10",
+              "address": "0x0000000000000000000000000000000000000002",
+              "chain": "bsc",
+              "name": "Wallet Ten",
+              "category": "dev",
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            },
+            {
+              "id": "w5",
+              "address": "0x0000000000000000000000000000000000000003",
+              "chain": "bsc",
+              "name": null,
+              "category": null,
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "618"
+        },
+        "json": {
+          "success": true,
+          "data": [
+            {
+              "id": "w5",
+              "address": "0x0000000000000000000000000000000000000003",
+              "chain": "bsc",
+              "name": null,
+              "category": null,
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            },
+            {
+              "id": "w10",
+              "address": "0x0000000000000000000000000000000000000002",
+              "chain": "bsc",
+              "name": "Wallet Ten",
+              "category": "dev",
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            },
+            {
+              "id": "w1",
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": "Wallet One",
+              "category": "pump_group",
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "body_sha256": "c84de334bf74ec92668220cc73a40f3ddee208c86ceb696f413313b3a3671596",
+        "body_length": 618,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "id",
+                "desc"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-wallets-list-db-error-empty",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallets",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": "Wallet One",
+              "category": "pump_group",
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "wallets.select": {
+            "message": "boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "26"
+        },
+        "json": {
+          "success": true,
+          "data": []
+        },
+        "body_sha256": "b35b9264b97e135fed319953849ce5e95241f2e836f10e9a73bb7c9689113dba",
+        "body_length": 26,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "id",
+                "desc"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-wallets-create-ok",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallets",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "address": "0x0000000000000000000000000000000000000001",
+          "name": "Named",
+          "category": "good_holder"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "158"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "success": true,
+            "data": {
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": "Named",
+              "category": "good_holder"
+            }
+          }
+        },
+        "body_sha256": "4dc9f79239afb428cd2eeca405617f4b55c6e8b8b71f9b48d0868963d89c8332",
+        "body_length": 158,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "insert",
+            "columns": "*",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": "Named",
+              "category": "good_holder"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-wallets-create-empty-name-category",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallets",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "address": "0x0000000000000000000000000000000000000001",
+          "name": "",
+          "category": 0
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "146"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "success": true,
+            "data": {
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": null,
+              "category": null
+            }
+          }
+        },
+        "body_sha256": "a3dfb6f56de33d0ba2bd28f1720daed9c49f5c521c77bebb88dbda66e76d72f6",
+        "body_length": 146,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "insert",
+            "columns": "*",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": null,
+              "category": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-wallets-create-missing-address",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallets",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "x"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "52"
+        },
+        "json": {
+          "success": false,
+          "error": "钱包地址不能为空"
+        },
+        "body_sha256": "256f03701af01e5df4c02f7106fd07fe036e2ebbaf289d22b0057d89f1a93c6c",
+        "body_length": 52,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-wallets-create-zero-address",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallets",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "address": "",
+          "name": "x"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "52"
+        },
+        "json": {
+          "success": false,
+          "error": "钱包地址不能为空"
+        },
+        "body_sha256": "256f03701af01e5df4c02f7106fd07fe036e2ebbaf289d22b0057d89f1a93c6c",
+        "body_length": 52,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-wallets-create-array-body",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallets",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": []
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "52"
+        },
+        "json": {
+          "success": false,
+          "error": "钱包地址不能为空"
+        },
+        "body_sha256": "256f03701af01e5df4c02f7106fd07fe036e2ebbaf289d22b0057d89f1a93c6c",
+        "body_length": 52,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-wallets-create-no-body",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallets",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "99"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot destructure property 'address' of 'req.body' as it is undefined."
+        },
+        "body_sha256": "e9dc8d54477c62cbd5cfd0617702074335dea1811a9a93440892ff10579ee817",
+        "body_length": 99,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-wallets-create-null-body",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallets",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": "null"
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "76"
+        },
+        "json": {
+          "success": false,
+          "error": "Unexpected token 'n', \"null\" is not valid JSON"
+        },
+        "body_sha256": "514243956ca181bdea60cba32be4594cb74d684482d2e1eb3c431df122ef648d",
+        "body_length": 76,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-wallets-create-duplicate",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallets",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "address": "0x0000000000000000000000000000000000000001",
+          "name": "New",
+          "category": "pump_group"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": "Existing",
+              "category": "pump_group",
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "wallets.insert": {
+            "message": "duplicate key value violates unique constraint \"wallets_address_chain_key\"",
+            "code": "23505"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "272"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "success": false,
+            "alreadyExists": true,
+            "data": {
+              "id": "w1",
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": "Existing",
+              "category": "pump_group",
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          }
+        },
+        "body_sha256": "0bda250265da57cc2cd14474fecdba76b04ae069b27967343428ecc0401ccc0d",
+        "body_length": 272,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "insert",
+            "columns": "*",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": "New",
+              "category": "pump_group"
+            }
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x0000000000000000000000000000000000000001"
+              ],
+              [
+                "eq",
+                "chain",
+                "bsc"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-wallets-create-duplicate-message-only",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallets",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "address": "0x0000000000000000000000000000000000000002",
+          "name": "New"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0x0000000000000000000000000000000000000002",
+              "chain": "bsc",
+              "name": "Existing",
+              "category": "pump_group",
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "wallets.insert": {
+            "message": "duplicate key value violates unique constraint"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "272"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "success": false,
+            "alreadyExists": true,
+            "data": {
+              "id": "w1",
+              "address": "0x0000000000000000000000000000000000000002",
+              "chain": "bsc",
+              "name": "Existing",
+              "category": "pump_group",
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          }
+        },
+        "body_sha256": "3d7f8e11f956f0ff9f5b9c00c480e29def0d68360cac1708d80b6e3721fc3035",
+        "body_length": 272,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "insert",
+            "columns": "*",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "address": "0x0000000000000000000000000000000000000002",
+              "chain": "bsc",
+              "name": "New",
+              "category": null
+            }
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x0000000000000000000000000000000000000002"
+              ],
+              [
+                "eq",
+                "chain",
+                "bsc"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-wallets-create-other-error",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallets",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "address": "0x0000000000000000000000000000000000000001",
+          "name": "New"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {
+          "wallets.insert": {
+            "message": "insert failed hard"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "70"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "success": false,
+            "error": "insert failed hard"
+          }
+        },
+        "body_sha256": "5929abc3271235a4f568475e747cfc4e3513c45fcf025dcc00e25e6d666a6997",
+        "body_length": 70,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "insert",
+            "columns": "*",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": "New",
+              "category": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-wallets-update-ok",
+      "request": {
+        "method": "PUT",
+        "path": "/api/wallets/w1",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "Updated",
+          "category": "dev"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": "Wallet One",
+              "category": "pump_group",
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "218"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "w1",
+            "address": "0x0000000000000000000000000000000000000001",
+            "chain": "bsc",
+            "name": "Updated",
+            "category": "dev",
+            "created_at": "2026-12-01T00:00:00.000Z",
+            "updated_at": "2026-12-01T00:00:00.000Z"
+          }
+        },
+        "body_sha256": "0f00a8e0b6a12b975059a3f6dd98b32636d6e5007b43a3d825ea0d01799a6703",
+        "body_length": 218,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "update",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "w1"
+              ]
+            ],
+            "single": "single",
+            "body": {
+              "name": "Updated",
+              "category": "dev"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-wallets-update-partial-null",
+      "request": {
+        "method": "PUT",
+        "path": "/api/wallets/w1",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": null
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": "Wallet One",
+              "category": "pump_group",
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "220"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "id": "w1",
+            "address": "0x0000000000000000000000000000000000000001",
+            "chain": "bsc",
+            "name": null,
+            "category": "pump_group",
+            "created_at": "2026-12-01T00:00:00.000Z",
+            "updated_at": "2026-12-01T00:00:00.000Z"
+          }
+        },
+        "body_sha256": "2572d711589157d5c43a44d2124e54825bdc0eb9e601b87cd04ca9c4b740b07a",
+        "body_length": 220,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "update",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "w1"
+              ]
+            ],
+            "single": "single",
+            "body": {
+              "name": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-wallets-update-not-found",
+      "request": {
+        "method": "PUT",
+        "path": "/api/wallets/nope",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "Updated"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "28"
+        },
+        "json": {
+          "success": true,
+          "data": null
+        },
+        "body_sha256": "a0105373ab767c8218f320cae796022d67ac31e971b75d2f4cb5360f858395cb",
+        "body_length": 28,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "update",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "nope"
+              ]
+            ],
+            "single": "single",
+            "body": {
+              "name": "Updated"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-wallets-update-error",
+      "request": {
+        "method": "PUT",
+        "path": "/api/wallets/w1",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "name": "Updated"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": "Wallet One",
+              "category": "pump_group",
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "wallets.update": {
+            "message": "update boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "28"
+        },
+        "json": {
+          "success": true,
+          "data": null
+        },
+        "body_sha256": "a0105373ab767c8218f320cae796022d67ac31e971b75d2f4cb5360f858395cb",
+        "body_length": 28,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "update",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "w1"
+              ]
+            ],
+            "single": "single",
+            "body": {
+              "name": "Updated"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-wallets-update-no-body",
+      "request": {
+        "method": "PUT",
+        "path": "/api/wallets/w1",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": "Wallet One",
+              "category": "pump_group",
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "96"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot destructure property 'name' of 'req.body' as it is undefined."
+        },
+        "body_sha256": "31934f8e92c377c84d789838d8b41a23ee3b71a7bb121ca170b4904334895a83",
+        "body_length": 96,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-wallets-batch-delete-ok",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallets/batch-delete",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "addresses": [
+            "0x0000000000000000000000000000000000000001",
+            "0x0000000000000000000000000000000000000002",
+            "0x0000000000000000000000000000000000000003"
+          ]
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": "Wallet One",
+              "category": "pump_group",
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            },
+            {
+              "id": "w2",
+              "address": "0x0000000000000000000000000000000000000002",
+              "chain": "bsc",
+              "name": "Wallet One",
+              "category": "pump_group",
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "101"
+        },
+        "json": {
+          "success": true,
+          "message": "已删除 2 个钱包，1 个未找到",
+          "data": {
+            "deleted": 2,
+            "notFound": 1
+          }
+        },
+        "body_sha256": "3c4322deb140cc4d36113deffe6a38d63ae5d10af8da3d8cc6f629a06cdf2390",
+        "body_length": 101,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x0000000000000000000000000000000000000001"
+              ],
+              [
+                "eq",
+                "chain",
+                "bsc"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "delete",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x0000000000000000000000000000000000000002"
+              ],
+              [
+                "eq",
+                "chain",
+                "bsc"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "delete",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x0000000000000000000000000000000000000002"
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x0000000000000000000000000000000000000003"
+              ],
+              [
+                "eq",
+                "chain",
+                "bsc"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-wallets-batch-delete-delete-error",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallets/batch-delete",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "addresses": [
+            "0x0000000000000000000000000000000000000001"
+          ]
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": "Wallet One",
+              "category": "pump_group",
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "wallets.delete": {
+            "message": "delete boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "84"
+        },
+        "json": {
+          "success": true,
+          "message": "已删除 0 个钱包",
+          "data": {
+            "deleted": 0,
+            "notFound": 0
+          }
+        },
+        "body_sha256": "effdcf130fae65fecbd388166452981b810de85fbefba5dd0a46ef1fc326b95f",
+        "body_length": 84,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x0000000000000000000000000000000000000001"
+              ],
+              [
+                "eq",
+                "chain",
+                "bsc"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "delete",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-wallets-batch-delete-missing",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallets/batch-delete",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {}
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "58"
+        },
+        "json": {
+          "success": false,
+          "error": "钱包地址列表不能为空"
+        },
+        "body_sha256": "64bebd2bc456c9e2f38e861b5f10b272ff46eae851fb22c3a844e263d914596a",
+        "body_length": 58,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-wallets-batch-delete-empty",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallets/batch-delete",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "addresses": []
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "58"
+        },
+        "json": {
+          "success": false,
+          "error": "钱包地址列表不能为空"
+        },
+        "body_sha256": "64bebd2bc456c9e2f38e861b5f10b272ff46eae851fb22c3a844e263d914596a",
+        "body_length": 58,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-wallets-batch-delete-nonarray",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallets/batch-delete",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "addresses": "x"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "58"
+        },
+        "json": {
+          "success": false,
+          "error": "钱包地址列表不能为空"
+        },
+        "body_sha256": "64bebd2bc456c9e2f38e861b5f10b272ff46eae851fb22c3a844e263d914596a",
+        "body_length": 58,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-wallets-delete-address-ok",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/wallets/address/0x0000000000000000000000000000000000000001",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": "Wallet One",
+              "category": "pump_group",
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "59"
+        },
+        "json": {
+          "success": true,
+          "message": "钱包已从黑名单中删除"
+        },
+        "body_sha256": "6df50be05db6b254aea7a25c65c7a05f449f33f0caa1ac44d4601efac58f0908",
+        "body_length": 59,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x0000000000000000000000000000000000000001"
+              ],
+              [
+                "eq",
+                "chain",
+                "bsc"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "delete",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-wallets-delete-address-case-insensitive",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/wallets/address/0x0000000000000000000000000000000000000001",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": "Wallet One",
+              "category": "pump_group",
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "59"
+        },
+        "json": {
+          "success": true,
+          "message": "钱包已从黑名单中删除"
+        },
+        "body_sha256": "6df50be05db6b254aea7a25c65c7a05f449f33f0caa1ac44d4601efac58f0908",
+        "body_length": 59,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x0000000000000000000000000000000000000001"
+              ],
+              [
+                "eq",
+                "chain",
+                "bsc"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "delete",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-wallets-delete-address-not-found",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/wallets/address/0x0000000000000000000000000000000000000002",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": "Wallet One",
+              "category": "pump_group",
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "43"
+        },
+        "json": {
+          "success": false,
+          "error": "钱包不存在"
+        },
+        "body_sha256": "4a1fbb8d53073bc9392a57d313a6738d7743a71fea84b169d71387e719497c90",
+        "body_length": 43,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x0000000000000000000000000000000000000002"
+              ],
+              [
+                "eq",
+                "chain",
+                "bsc"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-wallets-delete-address-select-error",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/wallets/address/0x0000000000000000000000000000000000000001",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": "Wallet One",
+              "category": "pump_group",
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "wallets.select": {
+            "message": "select boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "43"
+        },
+        "json": {
+          "success": false,
+          "error": "钱包不存在"
+        },
+        "body_sha256": "4a1fbb8d53073bc9392a57d313a6738d7743a71fea84b169d71387e719497c90",
+        "body_length": 43,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x0000000000000000000000000000000000000001"
+              ],
+              [
+                "eq",
+                "chain",
+                "bsc"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-wallets-delete-address-delete-error",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/wallets/address/0x0000000000000000000000000000000000000001",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": "Wallet One",
+              "category": "pump_group",
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "wallets.delete": {
+            "message": "delete boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "59"
+        },
+        "json": {
+          "success": true,
+          "message": "钱包已从黑名单中删除"
+        },
+        "body_sha256": "6df50be05db6b254aea7a25c65c7a05f449f33f0caa1ac44d4601efac58f0908",
+        "body_length": 59,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x0000000000000000000000000000000000000001"
+              ],
+              [
+                "eq",
+                "chain",
+                "bsc"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "delete",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-wallets-delete-by-id-ok",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/wallets/w1",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": "Wallet One",
+              "category": "pump_group",
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "16"
+        },
+        "json": {
+          "success": true
+        },
+        "body_sha256": "c955e57777ec0d73639dca6748560d00aa5eb8e12f13ebb2ed9656add3908f97",
+        "body_length": 16,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "delete",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "w1"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-wallets-delete-by-id-error",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/wallets/w1",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": "Wallet One",
+              "category": "pump_group",
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "wallets.delete": {
+            "message": "delete boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "16"
+        },
+        "json": {
+          "success": true
+        },
+        "body_sha256": "c955e57777ec0d73639dca6748560d00aa5eb8e12f13ebb2ed9656add3908f97",
+        "body_length": 16,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "delete",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "w1"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-wallets-delete-address-precedence",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/wallets/address/not-an-address",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "43"
+        },
+        "json": {
+          "success": false,
+          "error": "钱包不存在"
+        },
+        "body_sha256": "4a1fbb8d53073bc9392a57d313a6738d7743a71fea84b169d71387e719497c90",
+        "body_length": 43,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "not-an-address"
+              ],
+              [
+                "eq",
+                "chain",
+                "bsc"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-wallets-add-single-missing",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallets/add-single",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {}
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "52"
+        },
+        "json": {
+          "success": false,
+          "error": "钱包地址不能为空"
+        },
+        "body_sha256": "256f03701af01e5df4c02f7106fd07fe036e2ebbaf289d22b0057d89f1a93c6c",
+        "body_length": 52,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-wallets-add-single-existing",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallets/add-single",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "address": "0x0000000000000000000000000000000000000001",
+          "name": "Ignored"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": "Existing",
+              "category": "pump_group",
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "275"
+        },
+        "json": {
+          "success": true,
+          "message": "钱包已存在",
+          "data": {
+            "id": "w1",
+            "address": "0x0000000000000000000000000000000000000001",
+            "chain": "bsc",
+            "name": "Existing",
+            "category": "pump_group",
+            "created_at": "2026-12-01T00:00:00.000Z",
+            "updated_at": "2026-12-01T00:00:00.000Z"
+          },
+          "alreadyExists": true
+        },
+        "body_sha256": "9f0d2e808a118b75693da2e7fad70f3b4b2c6656adb73a0ae28cc20b01d4e1a3",
+        "body_length": 275,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x0000000000000000000000000000000000000001"
+              ],
+              [
+                "eq",
+                "chain",
+                "bsc"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-wallets-add-single-create-default",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallets/add-single",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "address": "0x0000000000000000000000000000000000000002"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "171"
+        },
+        "json": {
+          "success": true,
+          "message": "钱包已添加",
+          "data": {
+            "address": "0x0000000000000000000000000000000000000002",
+            "chain": "bsc",
+            "name": "流水盘钱包",
+            "category": "pump_group"
+          }
+        },
+        "body_sha256": "8d2e71a71247114e9c619eba5d6b4835c02ef49eb2f93168a8820c7bef1355c2",
+        "body_length": 171,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x0000000000000000000000000000000000000002"
+              ],
+              [
+                "eq",
+                "chain",
+                "bsc"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "insert",
+            "columns": "*",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "address": "0x0000000000000000000000000000000000000002",
+              "chain": "bsc",
+              "name": "流水盘钱包",
+              "category": "pump_group"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-wallets-add-single-create-custom",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallets/add-single",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "address": "0x0000000000000000000000000000000000000003",
+          "name": "Custom",
+          "category": "dev"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "155"
+        },
+        "json": {
+          "success": true,
+          "message": "钱包已添加",
+          "data": {
+            "address": "0x0000000000000000000000000000000000000003",
+            "chain": "bsc",
+            "name": "Custom",
+            "category": "dev"
+          }
+        },
+        "body_sha256": "b678b929230bc7b7e0dc2f02927604239b810e64dcb4b314a98e1a6532856873",
+        "body_length": 155,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x0000000000000000000000000000000000000003"
+              ],
+              [
+                "eq",
+                "chain",
+                "bsc"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "insert",
+            "columns": "*",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "address": "0x0000000000000000000000000000000000000003",
+              "chain": "bsc",
+              "name": "Custom",
+              "category": "dev"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-wallets-add-single-create-duplicate-outcome",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallets/add-single",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "address": "0x0000000000000000000000000000000000000001"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": "Existing",
+              "category": "pump_group",
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "wallets.insert": [
+            {
+              "message": "duplicate key value violates unique constraint",
+              "code": "23505"
+            }
+          ]
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "275"
+        },
+        "json": {
+          "success": true,
+          "message": "钱包已存在",
+          "data": {
+            "id": "w1",
+            "address": "0x0000000000000000000000000000000000000001",
+            "chain": "bsc",
+            "name": "Existing",
+            "category": "pump_group",
+            "created_at": "2026-12-01T00:00:00.000Z",
+            "updated_at": "2026-12-01T00:00:00.000Z"
+          },
+          "alreadyExists": true
+        },
+        "body_sha256": "9f0d2e808a118b75693da2e7fad70f3b4b2c6656adb73a0ae28cc20b01d4e1a3",
+        "body_length": 275,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x0000000000000000000000000000000000000001"
+              ],
+              [
+                "eq",
+                "chain",
+                "bsc"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-wallets-add-single-duplicate-branch-null-data",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallets/add-single",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "address": "0x0000000000000000000000000000000000000001"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": "Wallet One",
+              "category": "pump_group",
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "wallets.select": {
+            "message": "select boom"
+          },
+          "wallets.insert": {
+            "message": "duplicate key value violates unique constraint",
+            "code": "23505"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "77"
+        },
+        "json": {
+          "success": true,
+          "message": "钱包已存在",
+          "data": null,
+          "alreadyExists": true
+        },
+        "body_sha256": "e9ab8d838247d574051307999dc67fbd76efd9c91e95d6ed58cf91d5645e6e45",
+        "body_length": 77,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x0000000000000000000000000000000000000001"
+              ],
+              [
+                "eq",
+                "chain",
+                "bsc"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "insert",
+            "columns": "*",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": "流水盘钱包",
+              "category": "pump_group"
+            }
+          },
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x0000000000000000000000000000000000000001"
+              ],
+              [
+                "eq",
+                "chain",
+                "bsc"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-wallets-method-patch-404",
+      "request": {
+        "method": "PATCH",
+        "path": "/api/wallets",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-wallets-extra-segment-404",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallets/0x0000000000000000000000000000000000000001/extra",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-wallets-add-single-insert-fail",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallets/add-single",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "address": "0x0000000000000000000000000000000000000001"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {
+          "wallets.insert": {
+            "message": "create boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "39"
+        },
+        "json": {
+          "success": false,
+          "error": "create boom"
+        },
+        "body_sha256": "2215cab705ab4cb87c528c3578b831491c9df5bddc336c45cf98b357b6343411",
+        "body_length": 39,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x0000000000000000000000000000000000000001"
+              ],
+              [
+                "eq",
+                "chain",
+                "bsc"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "insert",
+            "columns": "*",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": "流水盘钱包",
+              "category": "pump_group"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-wallets-add-single-insert-fail-empty-msg",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallets/add-single",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "address": "0x0000000000000000000000000000000000000001"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {
+          "wallets.insert": {
+            "message": ""
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "46"
+        },
+        "json": {
+          "success": false,
+          "error": "创建钱包失败"
+        },
+        "body_sha256": "5f6331f7d2b8eb6b72399a0925c8626863b5aedefb8e311a1d50aaf328d67918",
+        "body_length": 46,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "ilike",
+                "address",
+                "0x0000000000000000000000000000000000000001"
+              ],
+              [
+                "eq",
+                "chain",
+                "bsc"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "wallets",
+            "op": "insert",
+            "columns": "*",
+            "filters": [],
+            "single": "single",
+            "body": {
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": "流水盘钱包",
+              "category": "pump_group"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-wallets-add-single-no-body",
+      "request": {
+        "method": "POST",
+        "path": "/api/wallets/add-single",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "99"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot destructure property 'address' of 'req.body' as it is undefined."
+        },
+        "body_sha256": "e9dc8d54477c62cbd5cfd0617702074335dea1811a9a93440892ff10579ee817",
+        "body_length": 99,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-wallets-detail-ok",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallets/0x0000000000000000000000000000000000000001",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": "A",
+              "category": "dev",
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "122"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "address": "0x0000000000000000000000000000000000000001",
+            "name": "A",
+            "category": "dev",
+            "chain": "bsc"
+          }
+        },
+        "body_sha256": "df511e86370b0f75aab93d48a6b35539d5838e503788055acd9c6d165410697e",
+        "body_length": 122,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "address, name, category, chain",
+            "filters": [
+              [
+                "eq",
+                "address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "limit": 1,
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-wallets-detail-exact-case-miss",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallets/0x0000000000000000000000000000000000000001",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": "Wallet One",
+              "category": "pump_group",
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "138"
+        },
+        "json": {
+          "success": true,
+          "data": {
+            "address": "0x0000000000000000000000000000000000000001",
+            "name": "Wallet One",
+            "category": "pump_group",
+            "chain": "bsc"
+          }
+        },
+        "body_sha256": "ee5cc2d1dbb04849e31822f5ddb95eb74d4bf879934d153fddf131a9483eda1d",
+        "body_length": 138,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "address, name, category, chain",
+            "filters": [
+              [
+                "eq",
+                "address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "limit": 1,
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-wallets-detail-empty",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallets/0x0000000000000000000000000000000000000002",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "28"
+        },
+        "json": {
+          "success": true,
+          "data": null
+        },
+        "body_sha256": "a0105373ab767c8218f320cae796022d67ac31e971b75d2f4cb5360f858395cb",
+        "body_length": 28,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "address, name, category, chain",
+            "filters": [
+              [
+                "eq",
+                "address",
+                "0x0000000000000000000000000000000000000002"
+              ]
+            ],
+            "limit": 1,
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-wallets-detail-error",
+      "request": {
+        "method": "GET",
+        "path": "/api/wallets/0x0000000000000000000000000000000000000001",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": [
+            {
+              "id": "w1",
+              "address": "0x0000000000000000000000000000000000000001",
+              "chain": "bsc",
+              "name": "Wallet One",
+              "category": "pump_group",
+              "created_at": "2026-12-01T00:00:00.000Z",
+              "updated_at": "2026-12-01T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "wallets.select": {
+            "message": "select boom"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "39"
+        },
+        "json": {
+          "success": false,
+          "error": "select boom"
+        },
+        "body_sha256": "9f90dd8e92b5cd834ded367fc8a69abba9bdb372b8a4562f8ac7a64f8cc776be",
+        "body_length": 39,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "select",
+            "columns": "address, name, category, chain",
+            "filters": [
+              [
+                "eq",
+                "address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "limit": 1,
+            "body": null
+          }
+        ]
+      }
+    }
+  ]
+}

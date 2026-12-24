@@ -1,0 +1,1325 @@
+{
+  "schema": "web-case/v1",
+  "id": "w5-add-pump-good",
+  "slice": "w5",
+  "description": "W5 add-pump-group / add-good-holders filtering + bulk insert fixtures",
+  "cases": [
+    {
+      "id": "w5-pump-add-filter-ok",
+      "request": {
+        "method": "POST",
+        "path": "/api/token-holders/add-pump-group",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "holders": [
+            {
+              "address": "0x0000000000000000000000000000000000000001",
+              "balance_ratio": 1
+            },
+            {
+              "address": "0x0000000000000000000000000000000000000002",
+              "balance_ratio": "0.1%"
+            },
+            {
+              "address": "0x0000000000000000000000000000000000000003",
+              "balance_ratio": 0.0005
+            },
+            {
+              "address": "0x5c952063c7fc8610ffdb798152d69f0b9550762b",
+              "balance_ratio": 50
+            },
+            {
+              "address": "0x5C952063C7FC8610FFDB798152D69F0B9550762B",
+              "balance_ratio": 50
+            },
+            {
+              "address": "0xe2ce6ab80874fa9fa2aae65d277dd6b8e65c9de0",
+              "balance_ratio": 50
+            },
+            {
+              "address": "0x0000000000000000000000000000000000000001",
+              "balance_ratio": null
+            },
+            {
+              "address": "0x0000000000000000000000000000000000000002"
+            },
+            {
+              "address": "0x0000000000000000000000000000000000000003",
+              "balance_ratio": " 2 % "
+            },
+            {
+              "address": "0x0000000000000000000000000000000000000001",
+              "balance_ratio": "abc"
+            },
+            {
+              "address": "0x0000000000000000000000000000000000000001",
+              "balance_ratio": -1
+            },
+            {
+              "address": "0x0000000000000000000000000000000000000001",
+              "balance_ratio": "50%%"
+            },
+            {
+              "address": "0x0000000000000000000000000000000000000001",
+              "balance_ratio": "0.05%"
+            },
+            {
+              "balance_ratio": 80
+            },
+            {
+              "address": "",
+              "balance_ratio": 80
+            }
+          ],
+          "snapshotDate": "2026-12-01T10:00:00.000Z"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "902"
+        },
+        "json": {
+          "success": true,
+          "message": "成功添加 6 个钱包，跳过 0 个已存在的钱包",
+          "data": {
+            "success": 6,
+            "skipped": 0,
+            "skippedWallets": [],
+            "walletName": "流水盘钱包群-20261201",
+            "wallets": [
+              {
+                "address": "0x0000000000000000000000000000000000000001",
+                "name": "流水盘钱包群-20261201",
+                "category": "pump_group"
+              },
+              {
+                "address": "0x0000000000000000000000000000000000000002",
+                "name": "流水盘钱包群-20261201",
+                "category": "pump_group"
+              },
+              {
+                "address": "0x0000000000000000000000000000000000000001",
+                "name": "流水盘钱包群-20261201",
+                "category": "pump_group"
+              },
+              {
+                "address": "0x0000000000000000000000000000000000000002",
+                "name": "流水盘钱包群-20261201",
+                "category": "pump_group"
+              },
+              {
+                "address": "0x0000000000000000000000000000000000000003",
+                "name": "流水盘钱包群-20261201",
+                "category": "pump_group"
+              },
+              {
+                "address": "0x0000000000000000000000000000000000000001",
+                "name": "流水盘钱包群-20261201",
+                "category": "pump_group"
+              }
+            ]
+          }
+        },
+        "body_sha256": "c4be5459b6c8bffac7c524901aba7e9334c536254126ea443c2ae3d480e57c8f",
+        "body_length": 902,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "insert",
+            "columns": "*",
+            "filters": [],
+            "body": {
+              "address": "0x0000000000000000000000000000000000000001",
+              "name": "流水盘钱包群-20261201",
+              "category": "pump_group"
+            }
+          },
+          {
+            "table": "wallets",
+            "op": "insert",
+            "columns": "*",
+            "filters": [],
+            "body": {
+              "address": "0x0000000000000000000000000000000000000002",
+              "name": "流水盘钱包群-20261201",
+              "category": "pump_group"
+            }
+          },
+          {
+            "table": "wallets",
+            "op": "insert",
+            "columns": "*",
+            "filters": [],
+            "body": {
+              "address": "0x0000000000000000000000000000000000000001",
+              "name": "流水盘钱包群-20261201",
+              "category": "pump_group"
+            }
+          },
+          {
+            "table": "wallets",
+            "op": "insert",
+            "columns": "*",
+            "filters": [],
+            "body": {
+              "address": "0x0000000000000000000000000000000000000002",
+              "name": "流水盘钱包群-20261201",
+              "category": "pump_group"
+            }
+          },
+          {
+            "table": "wallets",
+            "op": "insert",
+            "columns": "*",
+            "filters": [],
+            "body": {
+              "address": "0x0000000000000000000000000000000000000003",
+              "name": "流水盘钱包群-20261201",
+              "category": "pump_group"
+            }
+          },
+          {
+            "table": "wallets",
+            "op": "insert",
+            "columns": "*",
+            "filters": [],
+            "body": {
+              "address": "0x0000000000000000000000000000000000000001",
+              "name": "流水盘钱包群-20261201",
+              "category": "pump_group"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-pump-add-default-date",
+      "request": {
+        "method": "POST",
+        "path": "/api/token-holders/add-pump-group",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "holders": [
+            {
+              "address": "0x0000000000000000000000000000000000000001",
+              "balance_ratio": 1
+            }
+          ]
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "312"
+        },
+        "json": {
+          "success": true,
+          "message": "成功添加 1 个钱包，跳过 0 个已存在的钱包",
+          "data": {
+            "success": 1,
+            "skipped": 0,
+            "skippedWallets": [],
+            "walletName": "流水盘钱包群-20261225",
+            "wallets": [
+              {
+                "address": "0x0000000000000000000000000000000000000001",
+                "name": "流水盘钱包群-20261225",
+                "category": "pump_group"
+              }
+            ]
+          }
+        },
+        "body_sha256": "ebaa1d7f98a613382187efa7a022f1ff3520bb35504e5d756eb8ab4d1d72ad35",
+        "body_length": 312,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "insert",
+            "columns": "*",
+            "filters": [],
+            "body": {
+              "address": "0x0000000000000000000000000000000000000001",
+              "name": "流水盘钱包群-20261225",
+              "category": "pump_group"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-pump-add-array-body",
+      "request": {
+        "method": "POST",
+        "path": "/api/token-holders/add-pump-group",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": []
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "55"
+        },
+        "json": {
+          "success": false,
+          "error": "持有者数据格式错误"
+        },
+        "body_sha256": "1a6091341aa3d175da9f25bb05d534cc41ea63743b7f43feb6d703d778f2744d",
+        "body_length": 55,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-pump-add-holders-not-array",
+      "request": {
+        "method": "POST",
+        "path": "/api/token-holders/add-pump-group",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "holders": "x"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "55"
+        },
+        "json": {
+          "success": false,
+          "error": "持有者数据格式错误"
+        },
+        "body_sha256": "1a6091341aa3d175da9f25bb05d534cc41ea63743b7f43feb6d703d778f2744d",
+        "body_length": 55,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-pump-add-holders-null",
+      "request": {
+        "method": "POST",
+        "path": "/api/token-holders/add-pump-group",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "holders": null
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "55"
+        },
+        "json": {
+          "success": false,
+          "error": "持有者数据格式错误"
+        },
+        "body_sha256": "1a6091341aa3d175da9f25bb05d534cc41ea63743b7f43feb6d703d778f2744d",
+        "body_length": 55,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-pump-add-no-body",
+      "request": {
+        "method": "POST",
+        "path": "/api/token-holders/add-pump-group",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "99"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot destructure property 'holders' of 'req.body' as it is undefined."
+        },
+        "body_sha256": "35d3034dda5803b313972ab6a8b8b3a728f48c12ef46642ca8d33a81c6a38712",
+        "body_length": 99,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-pump-add-empty-targets",
+      "request": {
+        "method": "POST",
+        "path": "/api/token-holders/add-pump-group",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "holders": [
+            {
+              "address": "0x5c952063c7fc8610ffdb798152d69f0b9550762b",
+              "balance_ratio": 50
+            },
+            {
+              "address": "0x0000000000000000000000000000000000000001",
+              "balance_ratio": 0.0005
+            }
+          ]
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "117"
+        },
+        "json": {
+          "success": true,
+          "message": "没有符合条件的新钱包需要添加",
+          "data": {
+            "success": 0,
+            "skipped": 0,
+            "wallets": []
+          }
+        },
+        "body_sha256": "bf5bf6b7a59af4f0fe8cbf9a9d03efee9e65446920ab3c0f06366b8a0df746a5",
+        "body_length": 117,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-pump-add-invalid-date",
+      "request": {
+        "method": "POST",
+        "path": "/api/token-holders/add-pump-group",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "holders": [
+            {
+              "address": "0x0000000000000000000000000000000000000001",
+              "balance_ratio": 1
+            }
+          ],
+          "snapshotDate": "not-a-date"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "46"
+        },
+        "json": {
+          "success": false,
+          "error": "Invalid time value"
+        },
+        "body_sha256": "5fcf98ac429821e7785705652b79338494a4f28dc35bbef59afdcf53b00043e2",
+        "body_length": 46,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-pump-add-date-number",
+      "request": {
+        "method": "POST",
+        "path": "/api/token-holders/add-pump-group",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "holders": [
+            {
+              "address": "0x0000000000000000000000000000000000000001",
+              "balance_ratio": 1
+            }
+          ],
+          "snapshotDate": 1798070400000
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "312"
+        },
+        "json": {
+          "success": true,
+          "message": "成功添加 1 个钱包，跳过 0 个已存在的钱包",
+          "data": {
+            "success": 1,
+            "skipped": 0,
+            "skippedWallets": [],
+            "walletName": "流水盘钱包群-20261224",
+            "wallets": [
+              {
+                "address": "0x0000000000000000000000000000000000000001",
+                "name": "流水盘钱包群-20261224",
+                "category": "pump_group"
+              }
+            ]
+          }
+        },
+        "body_sha256": "939a764f00517c5b985b55bf87908e483505201ce5bbb288519e7f3759d7e5e7",
+        "body_length": 312,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "insert",
+            "columns": "*",
+            "filters": [],
+            "body": {
+              "address": "0x0000000000000000000000000000000000000001",
+              "name": "流水盘钱包群-20261224",
+              "category": "pump_group"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-pump-add-mixed-duplicate",
+      "request": {
+        "method": "POST",
+        "path": "/api/token-holders/add-pump-group",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "holders": [
+            {
+              "address": "0x0000000000000000000000000000000000000001",
+              "balance_ratio": 1
+            },
+            {
+              "address": "0x0000000000000000000000000000000000000002",
+              "balance_ratio": 1
+            },
+            {
+              "address": "0x0000000000000000000000000000000000000003",
+              "balance_ratio": 1
+            }
+          ],
+          "snapshotDate": "2026-12-02T00:00:00.000Z"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {
+          "wallets.insert": [
+            null,
+            {
+              "message": "duplicate key value violates unique constraint \"wallets_address_chain_key\"",
+              "code": "23505"
+            },
+            {
+              "message": "insert boom"
+            }
+          ]
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "399"
+        },
+        "json": {
+          "success": true,
+          "message": "成功添加 1 个钱包，跳过 1 个已存在的钱包",
+          "data": {
+            "success": 1,
+            "skipped": 1,
+            "skippedWallets": [
+              {
+                "address": "0x0000000000000000000000000000000000000002",
+                "existingCategory": "duplicate"
+              }
+            ],
+            "walletName": "流水盘钱包群-20261202",
+            "wallets": [
+              {
+                "address": "0x0000000000000000000000000000000000000001",
+                "name": "流水盘钱包群-20261202",
+                "category": "pump_group"
+              }
+            ]
+          }
+        },
+        "body_sha256": "dc574cf5561251510f364900cf9e7a4cef115e3e14af1cfc2014db7ea19b2576",
+        "body_length": 399,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "insert",
+            "columns": "*",
+            "filters": [],
+            "body": {
+              "address": "0x0000000000000000000000000000000000000001",
+              "name": "流水盘钱包群-20261202",
+              "category": "pump_group"
+            }
+          },
+          {
+            "table": "wallets",
+            "op": "insert",
+            "columns": "*",
+            "filters": [],
+            "body": {
+              "address": "0x0000000000000000000000000000000000000002",
+              "name": "流水盘钱包群-20261202",
+              "category": "pump_group"
+            }
+          },
+          {
+            "table": "wallets",
+            "op": "insert",
+            "columns": "*",
+            "filters": [],
+            "body": {
+              "address": "0x0000000000000000000000000000000000000003",
+              "name": "流水盘钱包群-20261202",
+              "category": "pump_group"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-pump-add-holder-null-element",
+      "request": {
+        "method": "POST",
+        "path": "/api/token-holders/add-pump-group",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "holders": [
+            null
+          ]
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "78"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot read properties of null (reading 'address')"
+        },
+        "body_sha256": "1bfaa0bbb8478b941874b49554aabce4108291d5719d517583e49d1a81d55b90",
+        "body_length": 78,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-good-add-ok",
+      "request": {
+        "method": "POST",
+        "path": "/api/token-holders/add-good-holders",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "holders": [
+            {
+              "address": "0x0000000000000000000000000000000000000001",
+              "balance_ratio": 0.0005
+            },
+            {
+              "address": "0x0000000000000000000000000000000000000002"
+            },
+            {
+              "address": "0x5c952063c7fc8610ffdb798152d69f0b9550762b"
+            },
+            {
+              "address": "0xe2ce6ab80874fa9fa2aae65d277dd6b8e65c9de0"
+            },
+            {
+              "address": ""
+            },
+            {
+              "holder": "no-address"
+            }
+          ],
+          "snapshotDate": "2026-12-03T05:06:07.000Z"
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "420"
+        },
+        "json": {
+          "success": true,
+          "message": "成功添加 2 个好持有者，跳过 0 个已存在的钱包",
+          "data": {
+            "success": 2,
+            "skipped": 0,
+            "skippedWallets": [],
+            "walletName": "好持有者-20261203",
+            "wallets": [
+              {
+                "address": "0x0000000000000000000000000000000000000001",
+                "name": "好持有者-20261203",
+                "category": "good_holder"
+              },
+              {
+                "address": "0x0000000000000000000000000000000000000002",
+                "name": "好持有者-20261203",
+                "category": "good_holder"
+              }
+            ]
+          }
+        },
+        "body_sha256": "642fc5228318881794193d6e6ef18eb8fb73fe54485ce6842bd15ecc55bed555",
+        "body_length": 420,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "insert",
+            "columns": "*",
+            "filters": [],
+            "body": {
+              "address": "0x0000000000000000000000000000000000000001",
+              "name": "好持有者-20261203",
+              "category": "good_holder"
+            }
+          },
+          {
+            "table": "wallets",
+            "op": "insert",
+            "columns": "*",
+            "filters": [],
+            "body": {
+              "address": "0x0000000000000000000000000000000000000002",
+              "name": "好持有者-20261203",
+              "category": "good_holder"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-good-add-array-body",
+      "request": {
+        "method": "POST",
+        "path": "/api/token-holders/add-good-holders",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": []
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "55"
+        },
+        "json": {
+          "success": false,
+          "error": "持有者数据格式错误"
+        },
+        "body_sha256": "1a6091341aa3d175da9f25bb05d534cc41ea63743b7f43feb6d703d778f2744d",
+        "body_length": 55,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-good-add-not-array",
+      "request": {
+        "method": "POST",
+        "path": "/api/token-holders/add-good-holders",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "holders": {}
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 400,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "55"
+        },
+        "json": {
+          "success": false,
+          "error": "持有者数据格式错误"
+        },
+        "body_sha256": "1a6091341aa3d175da9f25bb05d534cc41ea63743b7f43feb6d703d778f2744d",
+        "body_length": 55,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-good-add-empty",
+      "request": {
+        "method": "POST",
+        "path": "/api/token-holders/add-good-holders",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "holders": [
+            {
+              "address": "0x5c952063c7fc8610ffdb798152d69f0b9550762b"
+            }
+          ]
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "117"
+        },
+        "json": {
+          "success": true,
+          "message": "没有符合条件的新钱包需要添加",
+          "data": {
+            "success": 0,
+            "skipped": 0,
+            "wallets": []
+          }
+        },
+        "body_sha256": "bf5bf6b7a59af4f0fe8cbf9a9d03efee9e65446920ab3c0f06366b8a0df746a5",
+        "body_length": 117,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-good-add-invalid-date",
+      "request": {
+        "method": "POST",
+        "path": "/api/token-holders/add-good-holders",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "holders": [
+            {
+              "address": "0x0000000000000000000000000000000000000001"
+            }
+          ],
+          "snapshotDate": {
+            "bad": true
+          }
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "46"
+        },
+        "json": {
+          "success": false,
+          "error": "Invalid time value"
+        },
+        "body_sha256": "5fcf98ac429821e7785705652b79338494a4f28dc35bbef59afdcf53b00043e2",
+        "body_length": 46,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w5-good-add-duplicate",
+      "request": {
+        "method": "POST",
+        "path": "/api/token-holders/add-good-holders",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "holders": [
+            {
+              "address": "0x0000000000000000000000000000000000000001"
+            },
+            {
+              "address": "0x0000000000000000000000000000000000000002"
+            }
+          ]
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {
+          "wallets.insert": [
+            {
+              "message": "duplicate key value violates unique constraint",
+              "code": "23505"
+            },
+            null
+          ]
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "394"
+        },
+        "json": {
+          "success": true,
+          "message": "成功添加 1 个好持有者，跳过 1 个已存在的钱包",
+          "data": {
+            "success": 1,
+            "skipped": 1,
+            "skippedWallets": [
+              {
+                "address": "0x0000000000000000000000000000000000000001",
+                "existingCategory": "duplicate"
+              }
+            ],
+            "walletName": "好持有者-20261225",
+            "wallets": [
+              {
+                "address": "0x0000000000000000000000000000000000000002",
+                "name": "好持有者-20261225",
+                "category": "good_holder"
+              }
+            ]
+          }
+        },
+        "body_sha256": "2dc5c5b56f24781a58acfe3aeb5e2637eed2ba0ea3085d97f3c694b99bfd72c2",
+        "body_length": 394,
+        "db_calls": [
+          {
+            "table": "wallets",
+            "op": "insert",
+            "columns": "*",
+            "filters": [],
+            "body": {
+              "address": "0x0000000000000000000000000000000000000001",
+              "name": "好持有者-20261225",
+              "category": "good_holder"
+            }
+          },
+          {
+            "table": "wallets",
+            "op": "insert",
+            "columns": "*",
+            "filters": [],
+            "body": {
+              "address": "0x0000000000000000000000000000000000000002",
+              "name": "好持有者-20261225",
+              "category": "good_holder"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w5-good-add-null-element",
+      "request": {
+        "method": "POST",
+        "path": "/api/token-holders/add-good-holders",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "query": {},
+        "body": {
+          "holders": [
+            null
+          ]
+        }
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "wallets": []
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "78"
+        },
+        "json": {
+          "success": false,
+          "error": "Cannot read properties of null (reading 'address')"
+        },
+        "body_sha256": "1bfaa0bbb8478b941874b49554aabce4108291d5719d517583e49d1a81d55b90",
+        "body_length": 78,
+        "db_calls": []
+      }
+    }
+  ]
+}

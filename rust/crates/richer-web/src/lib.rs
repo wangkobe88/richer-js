@@ -33,9 +33,10 @@ pub mod w1;
 pub mod w2;
 pub mod w3;
 pub mod w4;
+pub mod w5;
 
 pub const CRATE_NAME: &str = "richer-web";
-pub const MIGRATION_STATUS: &str = "M6-W1+W2+W3+W4";
+pub const MIGRATION_STATUS: &str = "M6-W1+W2+W3+W4+W5";
 
 pub use app::{WebApp, WebAppState};
 pub use config::WebEnv;
