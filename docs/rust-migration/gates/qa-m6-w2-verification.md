@@ -6,10 +6,13 @@
 - 规格：`docs/rust-migration/specs/richer-web/web-server-core.md`（sha256 `50aab9aa3897dcffdb72b293280238420a34fd72e0e0a57aa527a169dfa34a1f`，1594 行，独立复算一致；rv2，QA 预审复验 3 PASS）
 - JS 语义基线：commit `093732b3`（tag `rust-migration-base-20261224`）
 - 方法：`git archive 4f136c3b` 导出隔离快照 `/tmp/m6w2-qa`；在 `/private/tmp/qa-m6w2-rec`（隔离 git clone，symlink `node_modules`）重跑录制器；自写独立 Node JS 探针与 Rust example 探针（`/private/tmp/qa-m6w2-probes/`、快照内临时 `examples/qa_*_probe.rs`，未进仓库）做差分；未修改工作树代码/spec/fixtures，未连 182/真实 Supabase/外部网络（仅 loopback 与内存 Fake）。本报告为工作树唯一新增文件，未 commit。
+- **复验 2 对象**：commit `514a96dc`（含修复提交 `0694c331` 与 Lead 登记 `514a96dc`）；隔离快照 `/tmp/m6w2-qa-r2`；录制验证仓库 `/private/tmp/qa-m6w2-rec2`；spec sha256 复算仍为 `50aab9aa3897dcffdb72b293280238420a34fd72e0e0a57aa527a169dfa34a1f`（未改）；复验详细记录见 §8。
 
 ## 结论摘要
 
-**总体判定：FAIL（存在阻断性 fixture 失效、真实 parity 偏差、PostgREST 生产 adapter 线形/安全/红线问题、DIV-M6-007 开放边界与 owner 合同偏离；需修复并复验）。**
+**复验 2 最终判定（commit `514a96dc`，2026-12-25）：FAIL —— 首轮 B1–B8 已逐项修复/由 Lead 书面裁定（B5 主项闭合），但存在 B5 残留阻断项 B5-R（`select` 显式列空白未按 supabase-js 清理，PostgREST wire 线形不一致）；详见 §8。首轮判定保留如下。**
+
+**首轮总体判定（commit `4f136c3b`）：FAIL（存在阻断性 fixture 失效、真实 parity 偏差、PostgREST 生产 adapter 线形/安全/红线问题、DIV-M6-007 开放边界与 owner 合同偏离；需修复并复验）。**
 
 自动化套件本身是绿的（50 个测试函数全过、W1 324 + W2 255 cases 0 diff、recorder `--check` 字节一致），但独立探针与源码审查发现：**若干标注为覆盖关键分支的 fixture 实际走在错误分支（期望值也录错了）**；**4 类 JS↔Rust 行为偏差**（getTokens 分页单页失败、TradeSignal `created_at` falsy、Trade `status` 回退、holder 黑名单地址异常）；**生产 `PostgrestCurlDb` 的多列 `order=` 线形与 supabase-js 不一致**，以及 `count_head` 缺 Content-Range fail-open、DELETE 带 `"null"` body、service key 进 curl argv、curl 未在 O-15 清单；**W2 已消费请求体但 DIV-M6-007（br）未按 W1 约定重新评估**；**ExperimentStatsService/crypto/CaseCollectionService.getDetail 重复 owner**。
 
@@ -219,7 +222,7 @@ cargo build -p richer-web --bin richer-web --offline : OK
 
 ---
 
-## 7. 最终判定
+## 7. 首轮最终判定（4f136c3b，保留历史）
 
 **FAIL**。自动化套件与录制字节一致性通过、W1 回归与删除守卫逻辑通过，但：
 - fixture 存在 8 条假覆盖/错期望（B1），未锁定 spec 要求的关键分支；
@@ -232,9 +235,74 @@ cargo build -p richer-web --bin richer-web --offline : OK
 
 ---
 
+## 8. 复验 2（commit `514a96dc`，2026-12-25）
+
+**复验 2 最终判定：FAIL（首轮 B1–B8 已修复/由 Lead 书面裁定，B5 主 order 项闭合；残留阻断项为 B5-R：`select` 显式列空白清理未对齐 supabase-js）。**
+
+### 8.1 复验环境与自动化证据
+
+- 隔离快照：`git archive 514a96dc` → `/tmp/m6w2-qa-r2`（提交含 `0694c331` 的 W2 B1–B8 修复与 `514a96dc` 的 Lead divergence 登记；工作树未改动，仅本报告修改）。
+- Spec：`docs/rust-migration/specs/richer-web/web-server-core.md` 独立复算 sha256 = `50aab9aa3897dcffdb72b293280238420a34fd72e0e0a57aa527a169dfa34a1f`（与首轮一致，未改）。
+- 隔离录制仓库：`/private/tmp/qa-m6w2-rec2`（git clone + node_modules symlink；fetch 完整 SHA 后 checkout `514a96dc`）。
+- 独立探针：`/private/tmp/qa-m6w2-probes/js_probe_r2.cjs`（启动快照真实 `src/web-server.js` + 独立内存 fake）、快照内临时 `rust/crates/richer-web/examples/{qa_probe.rs,qa_adapter_probe.rs,qa_curl_probe.rs}`；输出 `/private/tmp/qa-m6w2-probes/rust_probe_r2.out.jsonl`、`adapter_probe_r2.out`。未连真实 DB/网络（loopback 仅 127.0.0.1）。
+
+| 项目 | 结果 | 证据 |
+|---|---|---|
+| `cargo test -p richer-web --offline` | PASS | parity 4 / w1_json_oracle 3 / w1_server 3 / w1_unit 22 / w2_parity 2（W2 263 cases）/ w2_server 3 / w2_unit 16 全过；0 failed；W1 324 cases 回归全过。 |
+| `cargo test -p richer-backtest --offline --test m2_stats` | PASS | 9 passed / 0 failed（含 `get_trades_pagination_errors_and_orchestration`、FIFO/round attribution/oracle 等）。 |
+| `cargo test -p richer-engine --offline --test m5_traders_support crypto` / `cargo test -p richer-core --offline` | PASS | M5 crypto 3 passed；core 5 passed / 1 ignored。 |
+| `cargo check --workspace --offline [--all-targets]` / `-D warnings` | PASS | workspace 仅既有 `richer-config` `unused dependency richer-core` 1 warning；`RUSTFLAGS=-D warnings cargo check -p richer-web --all-targets --offline` 0 warning。 |
+| 生产源码禁用项扫描 | PASS | `richer-web/src` + `richer-core/src/crypto.rs` 扫描 `.unwrap()/.expect(/panic!/unreachable!/todo!/SystemTime/Date::now/.round()/unsafe/dbg!` 零命中。 |
+| 依赖 | PASS | `cargo tree -p richer-web --depth 1`：新增 `richer-backtest` 为 workspace path 依赖，无新外部 crate；`richer-core::crypto` 为纯 Rust 实现，`richer-core` 未新增 crypto crate 依赖。 |
+| Fixtures 结构与录制 | PASS | 6 文件：`create_experiment_validation` 103 / `data_read` 55 / `experiment_crud` 50 / `kline_refresh` 16 / `delete_guard` 14 / `position_analysis` 25 = **263 cases**，263 unique id；divergence 18 条（DIV-M6-001 13、DIV-M6-003 3、OQ-16 1、DIV-M6-007 1）。 |
+| Recorder `--check` / `--w2-oracle` | PASS | 隔离仓库 `--check --slice all`：W1 324 + W2 263 与 `514a96dc` **逐字节一致**；`--w2-oracle` **17/17** 通过。 |
+| 二进制 loopback 冒烟 | PASS | `WEB_PORT=39124` + fake env + `--env-file /dev/null`：`GET /health` → `200 {"status":"ok",...,"service":"richer-js"}`；启动日志显示 `M6 W1+W2` 相关服务、ServiceKey、url 脱敏语义；`check_curl_available` 通过。 |
+| 独立 JS/Rust 差分探针 | PASS（B1–B4 修复项） | 见 §8.2；case 通道、refresh、分页错误、trades/signals entity、holder 异常等 JS/Rust 逐项一致。 |
+| 生产 adapter wire 探针 | **FAIL（B5-R）** | `order` 单参数、headers/Prefer、DELETE 无 body、count_head fail-closed、curl 安全项均通过；但显式列 `select` 空白未清理，见 §8.3。 |
+
+### 8.2 B1–B8 闭合核验
+
+| 编号 | 状态 | 核验证据 |
+|---|---|---|
+| **B1 fixture 假覆盖/错期望** | **闭合** | `record-web-fixtures.cjs` 已补 `collection_id` 与 `price_outlier:false`；6 文件重录 263 cases；`--w2-oracle` 扩至 17 条；`w2_parity.rs` 增加 case 通道/refresh 语义断言。独立 JS/Rust 探针：case-unsynced 400 `Case 集合含 2 个未同步成员（0xa, 0xc）…` / 0 upsert、case-partial-ok 200（platform both + backtest 字段）、bad-time 200 忽略非法 start/ignoreLaunchPriceBnb:1、time-order 400、start-invalid-end-valid 200 仅 endTime、unsynced-many 400 省略号、refresh update 失败 200 `updated0 failed2`、NaN 200 `updated0 failed0`，JS/Rust 全部一致。 |
+| **B2 getTokens 分页单页失败丢全部** | **闭合** | `experiment_data.rs` 不再 `any_err` 丢弃；`db.rs` FakeErrorSpec 支持 `Always`/`Sequence(Vec<Option<DbError>>)` 按调用序注入错误；`w2_unit` 新增 `b2_tokens_partial_page_errors_for_signals_and_stats`。独立探针：1500 行 limit=1500，page2 失败 JS/Rust 均 1000、page1 失败 JS/Rust 均 500；与 JS `_getTokensSingleQuery`+`_mapLimit` 语义一致。 |
+| **B3 Entity falsy 映射** | **闭合** | `entities.rs`：`trade_status` 只读 `trade_status`（falsy/缺失→`pending`，不再回退 row.status）；`signal_to_json` 无条件用 `date_get_time(get("created_at"))`（null→epoch 0，缺失→Invalid Date→JSON null，不读 Clock）。独立探针复验 `trade_status:null,status:'failed'`→`pending`、signals `created_at:null`→`1970-01-01T00:00:00.000Z`、缺失→`null`；`w2_unit`/`w2_parity` 期望已修正。 |
+| **B4 holder 地址异常行为** | **闭合** | `experiments.rs` 抽出 `lowercase_wallet_address`，blacklist/whitelist 共用；null/缺失/非字符串分别返回与 V8 一致的 500 文案。独立探针 whitelist/blacklist 的 `address:null`/缺失均 JS/Rust 500 `Cannot read properties of null (reading 'toLowerCase')`；`w2_parity` 有语义断言。 |
+| **B5 多列 order wire** | **主项闭合；残留 B5-R（阻断）** | `db_http.rs` 已按 supabase-js 合并 `order` 为单参数：`qa_adapter_probe` 输出 `order=created_at.desc%2Cid.asc`（单参数，匹配 `PostgrestTransformBuilder.ts:128-135`）；URLSearchParams 编码、`Accept-Profile`/`Content-Profile`、`Prefer` 组合、`on_conflict=id&select=*` 顺序一致。**但显式 `select` 列的未加引号空白未清理，见 §8.3。** |
+| **B6 adapter 安全/红线/依赖** | **闭合（Lead 已裁定 DIV-M6-008）** | `count_head` 缺有效 Content-Range → `DbError("PostgREST count_head 响应缺少有效的 Content-Range 计数")`（探针 `HEAD_MISSING_COUNT Err`）；DELETE `body=None` 且 header 与 supabase-js 一致（`Content-Type: application/json` 保留）；`qa_curl_probe`：`RESULT_OK true`，飞行中 `richer-web-curl-<pid>-0-0.conf` mode `384` 十进制（=0600），内容含 key/url，执行后 `LEFTOVERS 0`；`build_curl_args` `KEY_IN_ARGS false URL_IN_ARGS false`，含 `-sS -L --noproxy * -m <秒> -K <path> -i`，无 shell 插值；启动缺 curl（空 PATH）退出码 1 并报 `[richer-web] 启动失败: DB adapter 启动检查失败: 无法执行 curl（DB adapter 依赖系统 curl）: No such file or directory (os error 2)`；超时 1s 文案 `请求超时（超过 1 秒）`（72s 为 `请求超时（超过 72 秒）`）。DIV-M6-008 已登记并 accepted-lead，摘要与实现的安全要求逐项一致（`-L/--noproxy` 未写入摘要，见非阻塞）。 |
+| **B7 DIV-M6-007 br** | **闭合（Lead 裁定扩展 W1+W2）** | `divergence.json` DIV-M6-007 扩展为 W1+W2 全部 body 路由（status accepted-lead W1+W2 boundary）；fixture `w2-create-body-br-valid` 以 `body_base64` 携带合法 brotli 压缩 create body，expect 500 `unsupported content encoding "br"`、divergence `DIV-M6-007`、`js_baseline` status 200（保留 JS 行为对照）；实现维持 500，与登记一致。 |
+| **B8 owner/规格归属** | **闭合（含 Lead 接受 W4 边界）** | 1) `stats_service.rs` 改为调用 `richer_backtest::stats::pnl_fifo::calculate_experiment_stats_with_source`，`WebTradesSource` 保持 JS `created_at asc` 单排序/分页/42P01/PGRST116→空/其它错 `查询交易数据失败:`；`richer-web/Cargo.toml` 增 path 依赖 `richer-backtest`；`m2_stats` 9 测试全过，stats fixtures/探针一致。2) crypto 单一实现移至 `richer-core::crypto`（纯 Rust）；`richer-engine::support::crypto` 与 `richer-web::crypto` 为薄 wrapper/re-export；M5 crypto 3 测试、core 测试、web 固定密文 fixture 全过。3) `CaseCollectionService.getDetail`/`_ensureSweep` 子集抽至 `w2/case_collection_subset.rs` 并注释 W4 替换；Lead 已认可为 W4 收口边界。 |
+| **DIV-M6-003 / 008 / 009 登记核对** | **闭合（附非阻塞标签项）** | `divergence.json` 共 39 entries；DIV-007/008/009 均 `accepted-lead`；DIV-M6-003 补非 gang 非法 platform 按 spec 可选列表（fourmeme/flap/both）文案；DIV-M6-009 OQ-16 文案与行为一致（fixture `w2-create-live-privateKey-missing-env` 期望 500 文案、`db_calls: []`、`js_baseline` 200）。小项：该 fixture 的 `divergence` 标签仍为 `"OQ-16"` 而非 `"DIV-M6-009"`（非阻塞，见 §8.4）。 |
+
+### 8.3 残留阻断项 B5-R：显式 `select` 列的空白未按 supabase-js 清理
+
+- **最小反例**：
+  - Rust `Query::select("strategy_library", "id, name, description, definition, version, created_at, updated_at")`（`experiments.rs:1123`；`POST /api/experiments` 带 `strategy.strategyId` 必走）以及 `Query::select("token_holders", "token_address, holder_data")`（`experiments.rs:1738`；`GET /api/experiment/:id/holder-blacklist-stats` 走）等 W2 大量显式列查询。
+  - **supabase-js/JS 线形**：`PostgrestQueryBuilder.ts:118-134` 与 `PostgrestTransformBuilder.ts:44-58` 会先移除**双引号外**的所有空白（`// Remove whitespaces except when quoted`），再 `url.searchParams.set('select', cleanedColumns)`。用 Node `URLSearchParams` 复算期望：`select=id%2Cname%2Cdescription%2Cdefinition%2Cversion%2Ccreated_at%2Cupdated_at`。
+  - **Rust 实际**（`build_request`，`db_http.rs:93-96` GET/HEAD 与 `:155-162` mutation `.select()`）：`qa_adapter_probe` 实测：
+    `SELECT_SPACES https://example.supabase.co/rest/v1/strategy_library?select=id%2C+name%2C+description%2C+definition%2C+version%2C+created_at%2C+updated_at&id=eq.x`
+    即 `encode_q` 将空白编码为 `+`，服务端解码后 `select` 列名含前导空格；未做任何空白清理。
+- **影响**：所有带显式列列表（逗号后有空格）的 W2 查询均产生与 supabase-js 不同的 wire，例如 `experiments.rs:191,589,1123,1624,1738,1901`（experiments/executors/strategy_library/token_holders/strategy_signals）、`experiment_data.rs:573,637,728,833,949`（metadata->pointType、portfolio、token_profiles、experiment_tokens light 等）、`kline.rs:139,364`（wss_price_ticks）、`case_collection_subset.rs:52,65`（case_collections/case_collection_tokens）；无空格的显式列（如 `data.rs:109`、`position.rs:180`）不受影响。若 PostgREST `select` 解析不忽略列名空白，会直接报列不存在/400（生产中高概率影响创建实验策略包查询、holder 统计、tokens light/元数据、kline ticks、portfolio 等）；即使服务端容错，也违反 adapter 自述「wire shape mirrors `@supabase/postgrest-js`」及首轮 B5 线形验收口径，且当前 `w2_unit` 的 wire 测试只用 `select=*`，未锁定显式列。
+- **需修复（最小）**：在 `build_request` 写入 `select` 前按 supabase-js 规则逐字符清理未加引号 `\s`（保留 `"..."` 引号内内容；GET/HEAD 与 mutation `.select` 共用），并新增 wire 单测（显式带空格列，断言无 `+`/空格且逗号 `%2C` 保留）及至少一个独立 wire 断言（如 strategy_library 或 token_holders）。
+- **复验状态**：待修；其余 B1–B4、B5 主项、B6–B8 已闭合，B5-R 修复后需在隔离快照重跑 `cargo test -p richer-web --offline`、recorder `--check`/`--w2-oracle` 与 `qa_adapter_probe`。
+
+### 8.4 非阻塞遗留 / 新观察
+
+1. **`.in` 过滤线形细节**：supabase-js `PostgrestFilterBuilder.ts:357-384` 会 `Set` 去重并对含 `[,()]` 的字符串值加双引号；Rust `build_request` 的 `in` 分支仅 `join(",")`。当前 W2 观测路径的 `.in` 值域为 UUID/地址/状态枚举，无该保留字符且基本无重复，未发现实际响应/调用差异；建议修 B5-R 时一并对齐。
+2. **OQ-16 fixture 标签**：`w2-create-live-privateKey-missing-env` 的 `divergence` 仍为 `"OQ-16"`，与 `divergence.json` 的 `DIV-M6-009` 编号不一致；建议改标签或补映射说明（行为、db_calls、js_baseline 均正确）。
+3. **DIV-M6-008 摘要与 `-L/--noproxy`**：实现新增 `-L` 与 `--noproxy *`，摘要只写安全条款；`-L` 下 curl 对自定义 header 的跨主机转发行为未做真实联调/未在 DIV 说明，建议补充登记或限制重定向。另：临时 curl 配置文件在进程被 SIGKILL 等无 Drop 路径下可能残留（mode 0600，含 key）；属既有临时方案边界，建议在 DIV-008 标注。
+4. **首轮非阻塞项进度**：recorder 头部注释、`assertBaselineClean` 纳入 services/entities/ExperimentFactory、`lib.rs::MIGRATION_STATUS`（`M6-W1+W2`）与 `richer_web --help`（M6 W1+W2）已修；PM `ledger.json`/`fixture-index.json` 仍写 W1/W2 pending，`README.md`/`active-surface.md` 仍未同步 W2（需 PM 跟进）；并发语义退化（JS concurrency 8/20 vs Rust 串行）、`localeCompare`、`RandomIds` 零字节兜底、FakeDb 语义边界、fixture schema `responses`/`--w2-oracle` 文档等仍按 §5 保留跟踪。
+5. **参数顺序次要差异**：个别 JS 链先 `.range()` 后 `.order()` 而 Rust 参数 order/offset/limit 顺序不同（如 getTrades/getSignals 路径）；URL 参数语义等价、PostgREST 不依赖顺序，不作为阻断；如需严格字节 parity 可统一按调用序记录参数。
+
+---
+
 ### 附：独立验证产物路径（仅 /tmp，不随仓库提交）
 
-- 隔离快照：`/tmp/m6w2-qa`
-- 隔离 git/录制验证：`/private/tmp/qa-m6w2-rec`
-- 自写 JS 探针：`/private/tmp/qa-m6w2-probes/js_probe.cjs`（输出 `js_probe.out*.jsonl`）
-- 自写 Rust 探针：`/tmp/m6w2-qa/rust/crates/richer-web/examples/qa_probe.rs`、`qa_adapter_probe.rs`（仅快照内，不属提交）
+- 首轮隔离快照：`/tmp/m6w2-qa`
+- 首轮隔离 git/录制验证：`/private/tmp/qa-m6w2-rec`
+- 首轮自写 JS 探针：`/private/tmp/qa-m6w2-probes/js_probe.cjs`（输出 `js_probe.out*.jsonl`）
+- 首轮自写 Rust 探针：`/tmp/m6w2-qa/rust/crates/richer-web/examples/qa_probe.rs`、`qa_adapter_probe.rs`（仅快照内，不属提交）
+- 复验 2 隔离快照：`/tmp/m6w2-qa-r2`（commit `514a96dc`）
+- 复验 2 隔离 git/录制验证：`/private/tmp/qa-m6w2-rec2`
+- 复验 2 JS 探针/输出：`/private/tmp/qa-m6w2-probes/js_probe_r2.cjs`、`js_probe_r2.out.jsonl`
+- 复验 2 Rust 探针/输出：`/tmp/m6w2-qa-r2/rust/crates/richer-web/examples/qa_probe.rs`、`qa_adapter_probe.rs`、`qa_curl_probe.rs`（仅快照内，不属提交）；`/private/tmp/qa-m6w2-probes/rust_probe_r2.out.jsonl`、`adapter_probe_r2.out`
