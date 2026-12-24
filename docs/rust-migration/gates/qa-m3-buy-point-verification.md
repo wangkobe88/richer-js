@@ -11,7 +11,7 @@
 
 | 项目 | 结果 | 摘要 |
 |---|---|---|
-| **总体判定** | **FAIL（复验 2 后）** | 首验 **B1 字符串/TypeError/V8 文案主体**与 **B3** 已闭合；B2 即时返回闭合但仍存异步收口缺陷（B5）；另发现 ±Infinity 累加 NaN 重置差异（B4）。详见 §7「复验 2」。 |
+| **总体判定** | **PASS（复验 3 后）** | 首验 B1–B3 与复验 2 的 B4/B5 阻断项均已闭合，N13 已修；回归/recorder/红线全通过；仅余 N11/N15/N16/N17 等非阻断项。详见 §8「复验 3」。 |
 | `cargo test -p richer-analysis --offline` | PASS | 53 个测试函数全部通过（含 BP 469 ops、TPA 805 ops 两套 fixture parity）；crate 编译/测试 0 warning。 |
 | `cargo test --workspace --offline` | PASS（4 条既有 manifest warning） | 9a4c35c6 快照全 workspace 0 failed；`richer-collector/config/engine/web` 共 4 条 `unused dependency richer-core` manifest warning，属其它 crate 既有问题，非本提交引入。 |
 | 静态红线（生产 src） | PASS | 新增 `buy_point/*`、`cheat_snapshot.rs` 无 `unwrap(` / `expect(` / `panic!` / `unreachable!` / `SystemTime` / `Date.now` / `.round()` / `unsafe`；整 crate 仅两处既有注释提到 `Date.now`。无停用依赖。 |
@@ -316,3 +316,59 @@ caseB (不 poll 直接 Drop): drained=1 polls=0 outcomes_len=1 inserts=0 logs=[]
 
 - 首验 B1 的字符串 TypeError/V8 文案、B3 的选项过滤/非 prebuilt/judge fail-loud 均已修复并取得独立对拍证据；回归测试、recorder、fixtures 字节、静态红线、workspace API 编译全部通过。
 - 但 B1 域 fuzz 仍能稳定复现 `±Infinity` 累加时 JS `||0` NaN 复位 vs Rust 保留 NaN 的输出差异（`nearPre10Wallets` 1 vs 0，B4）；B2 新异步 API 在后台任务已完成但未 poll 时，`flush/shutdown/Drop` 丢弃结果与日志统计（B5），且默认 `QueuedDeferredWriter` 无后台落库。上述两项均给出最小复现与修复方向，需修复并复验后再判 PASS。
+
+## 8. 复验 3（commit `544d99eb`）
+
+- 复验对象：`544d99ebe8f77eb7ac143c5914a1d452393d0102`（`feat(richer-analysis): M3 cheat-analysis implementation + buy-point QA B4/B5 fixes`；parent `e46f0a2b`；`d889285a` 为其祖先，rc=0）。该提交同时完成 M3 cheat-analysis 并把 `cheat_snapshot.rs` 重构为 `cheat_snapshot/` 目录；本轮重点核对 BP 依赖无回归。
+- 隔离快照：`/tmp/qa-m3-bp3`（`git archive 544d99eb rust src config scripts docs/rust-migration/specs/richer-analysis`）。所有构建、测试、recorder 与独立探针仅在 `/tmp` 快照与外部探针工程 `/tmp/qa-m3-bp3-probe` 执行；未修改仓库代码 / spec / fixtures，未 commit。
+- 基线与范围：spec 仍为 r2 sha256 `6d7bccb6c424753e0ec168d94c9ceba3c1a12999abd23fc9817793304ba04d97`（`git diff 9a4c35c6 544d99eb -- docs/rust-migration/specs/richer-analysis` = 0 行）；目标 JS/roster `git diff 093732b3 544d99eb` = 0 行。
+
+### 8.1 复验结论
+
+**PASS（复验 3 后：B4、B5 均已闭合；N13 修复；无新阻断项）。**
+
+| 项目 | 复验 3 判定 | 摘要 |
+|---|---|---|
+| **B4（B1 域残余：`||0` NaN 复位）** | **闭合** | `+Infinity → -Infinity → finite` 最小反例 JS/Rust 均 `nearPre10Wallets=1`；独立 snapshot fuzz **1820/1820 一致**（复验 2 为 1819/1820）；新增 220 例定向 ±Infinity/NaN 累加/排序对比 **220/220 一致**；`snapshot_strings.json` 扩至 142 ops（含 `inf_near_pre10_wallets`、`inf_buy_sell_by_reset` 及 inf_fuzz 族），主 BP parity 654/654 通过；新增单测 `snapshot_infinity_accumulator_nan_reset_quirk`（nearPre10Wallets=1）与 `select_top_buyers` Infinity 序列复位断言。 |
+| **B5（B2 残余：异步 flush/shutdown/Drop）** | **闭合** | 独立探针确认：`flush_deferred_writes` 执行 `poll → drain → poll`，completed-unpolled 成功/失败结果各恰应用一次；`shutdown` 幂等；`Drop` 应用完成结果（含失败 error log）无遗漏/无重复；默认 `ThreadedDeferredWriter` 真后台线程（120ms 慢插入下 evaluate 实测 0ms 返回、rowsWritten=0、pending=1，flush 后 rowsWritten=1/inserts=1）；失败仅一次 insert + error log 不重试；`stop`/Drop join 幂等；`lock_db` 中毒恢复探针无 panic。 |
+| **N13（capped fixture 无效配置）** | **已修** | `fp_nonprebuilt_db_capped`/`_overlap`/`_tail_under_limit` 三 fixture 配置 `pullLimit=10/headLimit=10` + 25/15/5 行；核实 db 查询 `limit.n=10`、预期 `anchorTickCount=10, capped=true, ticks=20/15`（5 行 `capped=false`）；记录器重算一致；Rust 直测 `service_factor_prebuy_db_capped_direct_15_25` 断言 15/25 行块序与去重。 |
+| 回归 / 自检 / 红线 | **PASS** | richer-analysis **117 tests 全绿**（含 BP parity 654/654、TPA 805/805、cheat 567/567）；richer-core 147 passed + 1 ignored、richer-strategy 105 passed；0 warning；`cargo check --workspace` RC=0（仅 3 条既有 manifest warning）；recorder `--check` RC=0（666 ops）；fixtures 24 文件/170 fixtures/666 ops/12 jsOnly/8,207,615 bytes 逐文件 sha/bytes 全一致；静态红线 0 命中；BP 依赖（`cheat_snapshot/` 重构）无回归。 |
+
+### 8.2 证据表
+
+| 项目 | 结果 | 证据 |
+|---|---|---|
+| cargo 测试（隔离快照） | PASS | `cd /tmp/qa-m3-bp3/rust && CARGO_BUILD_JOBS=2 cargo test -p richer-analysis -p richer-core -p richer-strategy --offline`：RC=0、0 warning；richer-analysis 19 个测试 binary 共 **117** 测试函数全绿：`buy_point_fixtures_parity` 1（内部 `run=654 passed=654 failed=0 skipped_jsOnly=12`，断言 total_run/total_passed=654）、`buy_point_units` 16、`cheat_fixtures_parity` 2（pure `ran=295` + service `ran=272` = 567，内部断言精确计数）、`cheat_grade_units` 6、`cheat_mapper_units` 6、`cheat_service_units` 10、`cheat_shadow_judge_units` 3、`cheat_snapshot_quirk_units` 8、`cheat_snapshot_units` 2（内部断言 `ran=241/out_of_scope=39/skippedOtherOps=82/total=362`）、`cheat_state_builder_units` 5、`fixtures_parity` 1（TPA `run=805 passed=805 skipped_jsOnly=6`）等。richer-core：lib 120 + 8 + 8 + 2 + 5(+1 ignored) + 4 = 147 passed；richer-strategy：14+25+3+2+19+2+35+3+2 = 105 passed。 |
+| workspace 编译 / 依赖 | PASS | `cargo check --workspace --offline` RC=0；仅 `richer-config`/`richer-engine`/`richer-web` 3 条既有 `unused dependency richer-core` manifest warning；`richer-analysis/Cargo.toml` 相对 d889285a 未变；`Cargo.lock` 变动来自并行 cheat 实现（非 BP crate 新依赖）；工作树无其它 `ServiceDeps`/`DbClient`/`DeferredWriter` 使用方被破坏。 |
+| fixtures / recorder | PASS | index 与磁盘 24 文件一致：170 fixtures / 666 ops / 12 jsOnly / 8,207,615 bytes，逐文件 bytes/sha256 零差异；`sourceSha256` 14/14 匹配；`snapshot_strings.json` 142 ops（1,234,030 bytes，含 inf 新增）、`service_evaluate_factor_pre_buy.json` 30 ops（278,535 bytes）、`service_evaluate_factor_bp.json` 33 ops；recorder `--check` RC=0「666 expectIds 全部重放一致 + 字节不变 + 无路径泄漏」。 |
+| 独立 snapshot fuzz（JS↔Rust） | PASS | 1820 例（与复验 2 同一生成器/种子）**0 失败**；220 例定向 B4 场景（±Infinity/-Infinity/NaN/字符串混排、同钱包/同块/短窗、famous/arbBot 注入、多平台）**0 失败**；4 行最小反例 JS/Rust 均输出 `cheatDerived.nearPre10Wallets=1`。 |
+| B4 修复审计 | PASS | `buy_point/snapshot.rs`：buyBy/sellBy（L883/888）、e.sells（L1215）、dump2 merged（L1394）改为 `js_or_zero`；`netTok`/`wb`/`ws`/`perWallet`/`entityBnb`/`launchSquad wBuy+blkBuys`/`launchDefer wSell+wCum` 等余留累加与读取点统一 `cur.js_truthy()` 归零（等价 JS `||0`）。`cheat_snapshot/mod.rs`：pre_bg_bnb（L1517）、wave_wallet_buys（L1842）、burst bundle（L2010）、wallets 聚合 read/buyOf（L784/843/849/2545/2553/2712）等已复位。`sell_side/participant_profile.rs`：`agg.get(w)||0` NaN/0 复位 + `v8_sort_by` 排序。`v8_sort.rs` 增补 N11 契约注释。 |
+| B4 测试新增 | PASS | `buy_point_units.rs`：`snapshot_infinity_accumulator_nan_reset_quirk`（nearPre10Wallets=1）、`select_top_buyers` Infinity/-Infinity/0.5 序列断言、`service_factor_prebuy_db_capped_direct_15_25`；fixtures `inf_near_pre10_wallets`、`inf_buy_sell_by_reset`、`inf_fuzz_*` 及 BP parity 654 断言。 |
+| B5 独立探针（外部 `defer3`） | PASS | A：ImmediateWriter completed-unpolled `evaluate` 返回 rowsWritten=0/pending=1/done=1；`flush` 返回 1、rowsWritten=1、pending=0、polls=2、drains=1、done=0；二次 flush=0。B：失败结果未 poll 直接 Drop：done=0、polls=2、drains=1、error log 恰 1 条（含 `immediate fail`）。C：默认 Threaded writer + 120ms 慢 DB：eval 0ms 返回 rowsWritten=0/pending=1，flush 返回 1/rowsWritten=1/inserts=1。D：默认 writer 失败 + `shutdown` 两次：write_failed=1、pending=0、inserts=1、error log 1 条；Drop 后 inserts 仍 1、logs 仍 1。E：`ThreadedDeferredWriter::stop()` 两次幂等 join 无 panic。F：预先中毒的 `SharedDb` 由 writer 使用：drain 得 outcomes=1、无 panic。 |
+| B5 单测/API | PASS | `service_deferred_completed_unpolled_flush_shutdown_drop`、`service_deferred_default_threaded_writer_background` 覆盖 Immediate/Journal/Threaded 成功失败、Drop、幂等 shutdown、不重试；`db: SharedDb` + `lock_db` 中毒恢复；`DbClient: Send` 后 workspace 全编译；现有调用方仅测试内部，均已适配。 |
+| N13 核验 | PASS | fixture 输入 `pullLimit=10, headLimit=10`，DB 行 25/15/5；expected `snapshotSummary.anchor.tickCount=10`、`capped=true`、ticks 20/15（5 行 under-limit `capped=false`）、查询 `limit n=10`；Rust 直接单测断言 blocks 顺序 `[100..109,115..124]`（25 行）与 `[100..114]`（15 行）。 |
+| 静态红线 | PASS | 修改/新增生产文件（`buy_point/service.rs`、`buy_point/snapshot.rs`、`v8_sort.rs`、`sell_side/participant_profile.rs`、`cheat_snapshot/*.rs`、`cheat_*.rs`、`cheat_service/*.rs`）无 `unsafe`/`.unwrap(`/`.expect(`/`panic!`/`unreachable!`/`SystemTime`/`Instant::now`/`Date.now`/`.round()`/`sort_unstable`；线程/锁使用 `std::sync::{Arc,Mutex}` + `lock_db` 中毒 `into_inner()` 恢复。 |
+| 首轮非阻断项状态 | 部分修复 | N5/N6/N8 已修（复验 2）；N12 已修（cheat 单测锁定精确 skip 计数 241/39/82/362）；N13 已修（本轮）；N11 已加契约注释但仍为行为差异（见 §8.4）；N1/N2/N3/N4/N7/N9 仍为非阻断遗留。 |
+
+### 8.3 Blocking（复验 3）
+
+无。
+
+### 8.4 非阻断遗留 / 新发现
+
+| # | 项 | 证据/现状 | 建议 |
+|---|---|---|---|
+| N15 | 默认 `ThreadedDeferredWriter` 的后台线程只执行插入；结果应用（`stats.rowsWritten/writeFailed`、error log、`prompt_written`）仍需调用方 `poll_deferred_writes()`/flush/shutdown/Drop | 独立探针 C：后台线程已发起/完成插入，但在 `flush`/poll 前 `svc.stats.rows_written=0`、`pending=1`；JS `_writeRow().then` 在插入完成时自动更新 stats/log。长生命周期 live 服务若 M5 不周期 poll，则统计/失败日志滞后、`prompt_written` 不更新（可能重复 `jev_prompt` 全文行）。当前 crate 无引擎调用方，测试显式 flush/poll；trait 契约已写明 `poll` 收集。 | M5 引擎层接入时定时 `poll_deferred_writes()`（或由服务提供回调），并补「live 长跑不手动 flush 也能及时更新 stats/log」集成测试；或在服务内提供可选后台 outcome-applier。 |
+| N16 | `Drop`/`flush`/`stop` 对后台 DB 插入无超时，DB 挂死时析构/关停会阻塞 | `ThreadedDeferredWriter::drain` 发送 Sync 后 `ack_rx.recv()` 无超时；`stop`/`Drop` 调用 `join()` 无超时。独立探针 C 通过 sleep 验证阻塞等待；单测 GateDb 用 channel 阻塞。LAT-11 只保护 `evaluateFactorBp` 返回路径，未规定析构超时。 | 为 live 关停提供超时/异步 shutdown 选项，或在 spec 登记「Drop 可能等待在途 insert、DB 卡死会拖住析构」的运维约束。 |
+| N17 | `DbClient: Send` 为公开 API 破坏性变更；`ThreadedDeferredWriter::stop()` 直接调用会丢弃已完成但未 poll 的结果 | 工作区内无外部实现方（`cargo check --workspace` 通过，测试已改 SharedDb/Arc<Mutex>）；服务 `Drop` 先 flush 再 drop writer，故服务路径不丢结果；但直接使用 `ThreadedDeferredWriter` 的调用方若 submit 后直接 `stop()`，worker 执行 DB 插入后 outcome 被丢弃（无 stats/log 可应用）。 | 在变更说明/API 文档登记 `DbClient: Send` 要求与升级影响；明确 `stop()` 前须 poll/drain 或让 `stop()` 返回剩余 outcomes。 |
+| N11 | `v8_sort` 对 `undefined` 元素/原始 rows 数组元素为 null/undefined 的行为差异（契约外） | 本轮 `v8_sort.rs` 添加 Contract note（调用方不得传含 undefined 元素），但行为未变：含 undefined 的 sort 与 V8 不同；`rows=[undefined]` JS 抛 `TypeError ... reading 'block_time'`，Rust 返回 Ok 快照。非 undefined 的 NaN/字符串 comparator 684/684 一致；生产 DB 行不含 null/undefined 行元素。 | 保持契约并确保调用方过滤；若后续扩展畸形输入验收，再按 V8 SortCompare 前置 undefined 后置与 row 元素读属性抛错补齐。 |
+| N14 | 首轮其余非阻断项 | N1（spec detectSwings 措辞）、N2（cheat 导出常量/目录布局/cheat 官方 fixtures 现已接入 567 ops 但导出面仍需 Lead 确认）、N3（gate_layer 归属/TPA 注入）、N4（famous roster `include_str!` 构建期快照）、N7 部分越界、N9 `WaitIdle` bool 建模仍遗留。 | 按原建议另行收口，不影响本轮 PASS。 |
+
+### 8.5 复验 3 最终判定
+
+**PASS。**
+
+- B4 的 `||0` NaN 复位在 cheat/BP snapshot 与 participant_profile 全域修复，最小反例、1820 案例 fuzz、220 例定向 ±Infinity 场景、142 个 snapshot_strings fixtures 与新增单测均逐位一致。
+- B5 的 `flush/shutdown/Drop` 已改为 `poll → drain → poll`，默认 `ThreadedDeferredWriter` 提供真实后台线程，成功/失败结果与日志统计恰应用一次，不重试；`stop/join` 幂等与锁中毒恢复均可复现通过。
+- N13 的 capped fixture 已改为有效 `pullLimit/headLimit=10` 并覆盖 25/15/5 行三态，直测单测通过。
+- `cheat_snapshot/` 重构对 BP 依赖无回归：BP parity 654/654、snapshot/mapper/units/TPA/cheat 全套 117 tests 通过，recorder 字节一致，workspace 编译通过，静态红线零命中、crate 测试 0 warning（workspace check 仅 3 条既有 manifest warning）。仅余 N11/N15/N16/N17 等非阻断项。
