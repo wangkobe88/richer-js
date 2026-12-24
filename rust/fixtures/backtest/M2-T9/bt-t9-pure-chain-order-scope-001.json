@@ -1,0 +1,1287 @@
+{
+  "fixtureId": "bt-t9-pure-chain-order-scope-001",
+  "slice": "M2-T9",
+  "baselineCommit": "093732b3",
+  "locale": "C.UTF-8",
+  "tz": "UTC",
+  "versions": {
+    "PT": "PT333",
+    "SPT": "SPT8",
+    "FP": "FP183",
+    "CF": "CF1",
+    "AF": "AF3",
+    "BPF": "BPF3"
+  },
+  "coverage": {
+    "pointTypes": {},
+    "sellPointTypes": {},
+    "gateArms": {},
+    "factorKeys": {}
+  },
+  "clockScript": {},
+  "idScript": {},
+  "input": {
+    "comparePairs": [
+      {
+        "name": "block_major",
+        "a": {
+          "block_number": 100,
+          "log_index": 5,
+          "id": 9
+        },
+        "b": {
+          "block_number": 101,
+          "log_index": 0,
+          "id": 1
+        }
+      },
+      {
+        "name": "log_minor",
+        "a": {
+          "block_number": 100,
+          "log_index": 7,
+          "id": 9
+        },
+        "b": {
+          "block_number": 100,
+          "log_index": 3,
+          "id": 1
+        }
+      },
+      {
+        "name": "id_tie",
+        "a": {
+          "block_number": 100,
+          "log_index": 5,
+          "id": 2
+        },
+        "b": {
+          "block_number": 100,
+          "log_index": 5,
+          "id": 8
+        }
+      },
+      {
+        "name": "all_equal",
+        "a": {
+          "block_number": 100,
+          "log_index": 5,
+          "id": 1
+        },
+        "b": {
+          "block_number": 100,
+          "log_index": 5,
+          "id": 1
+        }
+      }
+    ],
+    "sortCases": [
+      {
+        "name": "concui_case",
+        "rows": [
+          {
+            "id": 3412232,
+            "block_number": 125638570,
+            "log_index": 210,
+            "block_time": "2026-10-04T07:45:37+00:00",
+            "price_usd": 0.000006392
+          },
+          {
+            "id": 3412243,
+            "block_number": 125638573,
+            "log_index": 180,
+            "block_time": "2026-10-04T07:45:38+00:00",
+            "price_usd": 0.000009723
+          },
+          {
+            "id": 3412245,
+            "block_number": 125638573,
+            "log_index": 182,
+            "block_time": "2026-10-04T07:45:38+00:00",
+            "price_usd": 0.000009704
+          },
+          {
+            "id": 3412246,
+            "block_number": 125638571,
+            "log_index": 90,
+            "block_time": "2026-10-04T07:45:35+00:00",
+            "price_usd": 0.000006302
+          },
+          {
+            "id": 3412248,
+            "block_number": 125638575,
+            "log_index": 10,
+            "block_time": "2026-10-04T07:45:39+00:00",
+            "price_usd": 0.00001056
+          }
+        ]
+      },
+      {
+        "name": "mixed_tokens",
+        "rows": [
+          {
+            "id": 10,
+            "token": "B",
+            "block_number": 200,
+            "log_index": 50
+          },
+          {
+            "id": 11,
+            "token": "A",
+            "block_number": 199,
+            "log_index": 99
+          },
+          {
+            "id": 12,
+            "token": "A",
+            "block_number": 200,
+            "log_index": 49
+          },
+          {
+            "id": 13,
+            "token": "B",
+            "block_number": 200,
+            "log_index": 51
+          },
+          {
+            "id": 14,
+            "token": "A",
+            "block_number": 198,
+            "log_index": 1
+          }
+        ]
+      },
+      {
+        "name": "all_tie_stable",
+        "rows": [
+          {
+            "id": 8,
+            "block_number": 100,
+            "log_index": 5
+          },
+          {
+            "id": 2,
+            "block_number": 100,
+            "log_index": 5
+          },
+          {
+            "id": 3,
+            "block_number": 100,
+            "log_index": 5
+          }
+        ]
+      }
+    ],
+    "filterTokenMetaCases": [
+      {
+        "name": "mixed_case_and_missing",
+        "keys": [
+          "0xaaa",
+          "0xbbb",
+          "0xCCC",
+          "0xddd"
+        ],
+        "addresses": [
+          "0xDDD",
+          "0xaaa",
+          "0xzzz",
+          "0xY"
+        ]
+      },
+      {
+        "name": "uppercase_key_normalized",
+        "keys": [
+          "0xAAA",
+          "0xBBB"
+        ],
+        "addresses": [
+          "0xaaa"
+        ]
+      },
+      {
+        "name": "empty_addresses_filters_all",
+        "keys": [
+          "0xaaa"
+        ],
+        "addresses": []
+      }
+    ],
+    "filterTickRows": {
+      "rows": [
+        {
+          "id": 1,
+          "token_address": "0xAAA",
+          "tag": "a"
+        },
+        {
+          "id": 2,
+          "token_address": "0xbbb",
+          "tag": "b"
+        },
+        {
+          "id": 3,
+          "token_address": null,
+          "tag": "null"
+        },
+        {
+          "id": 4,
+          "tag": "missing"
+        },
+        {
+          "id": 5,
+          "token_address": "0xAaa",
+          "tag": "a2"
+        }
+      ],
+      "cases": [
+        {
+          "name": "match_lowercase",
+          "filter": [
+            "0xaAa"
+          ],
+          "expectedIds": [
+            1,
+            5
+          ]
+        },
+        {
+          "name": "empty_filter_returns_all",
+          "filter": [],
+          "expectedIds": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ]
+        },
+        {
+          "name": "no_match",
+          "filter": [
+            "0xzzz"
+          ],
+          "expectedIds": []
+        }
+      ]
+    },
+    "windowScopeCases": [
+      {
+        "startMs": 1796440754000,
+        "endMs": 1796601600000
+      },
+      {
+        "startMs": 1794614400000,
+        "endMs": 1794700800000
+      },
+      {
+        "startMs": 1796128496789,
+        "endMs": 1796128497001
+      }
+    ],
+    "caseScopeCases": [
+      {
+        "id": "ABCD-1234"
+      },
+      {
+        "id": "b052ea7e-7659-4600-967a-a69faa899e63"
+      },
+      {
+        "id": "MiXeD_Case.Id"
+      }
+    ],
+    "ensureCases": [
+      {
+        "name": "mixed_truthiness",
+        "ticks": [
+          {
+            "timestamp": 0
+          },
+          {
+            "timestamp": 1700000000123,
+            "block_time": "x"
+          },
+          {
+            "timestamp": 1700000000000
+          },
+          {
+            "timestamp": null
+          },
+          {
+            "block_time": "2020"
+          },
+          {
+            "timestamp": 123
+          }
+        ],
+        "expectedCount": 3
+      }
+    ],
+    "memPullBase": {
+      "token": "0xt",
+      "rows": [
+        {
+          "id": 1,
+          "block_number": 100,
+          "log_index": 1,
+          "timestamp": 1000,
+          "vt": 1000,
+          "amount": 1
+        },
+        {
+          "id": 2,
+          "block_number": 100,
+          "log_index": 2,
+          "timestamp": 1000,
+          "vt": 1200,
+          "amount": 2
+        },
+        {
+          "id": 3,
+          "block_number": 100,
+          "log_index": 3,
+          "timestamp": 1200,
+          "amount": 3
+        },
+        {
+          "id": 4,
+          "block_number": 100,
+          "log_index": 4,
+          "timestamp": 1500,
+          "block_time": "2026-01-01T00:00:01.500Z",
+          "amount": 4
+        },
+        {
+          "id": 5,
+          "block_number": 100,
+          "log_index": 5,
+          "timestamp": 2000,
+          "amount": 5
+        }
+      ]
+    },
+    "memPullCases": [
+      {
+        "name": "anchor_null",
+        "token": "0XT",
+        "anchorMs": null,
+        "rows": [
+          {
+            "id": 1,
+            "block_number": 100,
+            "log_index": 1,
+            "timestamp": 1000,
+            "vt": 1000,
+            "amount": 1
+          },
+          {
+            "id": 2,
+            "block_number": 100,
+            "log_index": 2,
+            "timestamp": 1000,
+            "vt": 1200,
+            "amount": 2
+          },
+          {
+            "id": 3,
+            "block_number": 100,
+            "log_index": 3,
+            "timestamp": 1200,
+            "amount": 3
+          },
+          {
+            "id": 4,
+            "block_number": 100,
+            "log_index": 4,
+            "timestamp": 1500,
+            "block_time": "2026-01-01T00:00:01.500Z",
+            "amount": 4
+          },
+          {
+            "id": 5,
+            "block_number": 100,
+            "log_index": 5,
+            "timestamp": 2000,
+            "amount": 5
+          }
+        ]
+      },
+      {
+        "name": "anchor_1000",
+        "token": "0XT",
+        "anchorMs": 1000,
+        "rows": [
+          {
+            "id": 1,
+            "block_number": 100,
+            "log_index": 1,
+            "timestamp": 1000,
+            "vt": 1000,
+            "amount": 1
+          },
+          {
+            "id": 2,
+            "block_number": 100,
+            "log_index": 2,
+            "timestamp": 1000,
+            "vt": 1200,
+            "amount": 2
+          },
+          {
+            "id": 3,
+            "block_number": 100,
+            "log_index": 3,
+            "timestamp": 1200,
+            "amount": 3
+          },
+          {
+            "id": 4,
+            "block_number": 100,
+            "log_index": 4,
+            "timestamp": 1500,
+            "block_time": "2026-01-01T00:00:01.500Z",
+            "amount": 4
+          },
+          {
+            "id": 5,
+            "block_number": 100,
+            "log_index": 5,
+            "timestamp": 2000,
+            "amount": 5
+          }
+        ]
+      },
+      {
+        "name": "anchor_1200",
+        "token": "0XT",
+        "anchorMs": 1200,
+        "rows": [
+          {
+            "id": 1,
+            "block_number": 100,
+            "log_index": 1,
+            "timestamp": 1000,
+            "vt": 1000,
+            "amount": 1
+          },
+          {
+            "id": 2,
+            "block_number": 100,
+            "log_index": 2,
+            "timestamp": 1000,
+            "vt": 1200,
+            "amount": 2
+          },
+          {
+            "id": 3,
+            "block_number": 100,
+            "log_index": 3,
+            "timestamp": 1200,
+            "amount": 3
+          },
+          {
+            "id": 4,
+            "block_number": 100,
+            "log_index": 4,
+            "timestamp": 1500,
+            "block_time": "2026-01-01T00:00:01.500Z",
+            "amount": 4
+          },
+          {
+            "id": 5,
+            "block_number": 100,
+            "log_index": 5,
+            "timestamp": 2000,
+            "amount": 5
+          }
+        ]
+      },
+      {
+        "name": "anchor_1500",
+        "token": "0XT",
+        "anchorMs": 1500,
+        "rows": [
+          {
+            "id": 1,
+            "block_number": 100,
+            "log_index": 1,
+            "timestamp": 1000,
+            "vt": 1000,
+            "amount": 1
+          },
+          {
+            "id": 2,
+            "block_number": 100,
+            "log_index": 2,
+            "timestamp": 1000,
+            "vt": 1200,
+            "amount": 2
+          },
+          {
+            "id": 3,
+            "block_number": 100,
+            "log_index": 3,
+            "timestamp": 1200,
+            "amount": 3
+          },
+          {
+            "id": 4,
+            "block_number": 100,
+            "log_index": 4,
+            "timestamp": 1500,
+            "block_time": "2026-01-01T00:00:01.500Z",
+            "amount": 4
+          },
+          {
+            "id": 5,
+            "block_number": 100,
+            "log_index": 5,
+            "timestamp": 2000,
+            "amount": 5
+          }
+        ]
+      },
+      {
+        "name": "anchor_0",
+        "token": "0XT",
+        "anchorMs": 0,
+        "rows": [
+          {
+            "id": 1,
+            "block_number": 100,
+            "log_index": 1,
+            "timestamp": 1000,
+            "vt": 1000,
+            "amount": 1
+          },
+          {
+            "id": 2,
+            "block_number": 100,
+            "log_index": 2,
+            "timestamp": 1000,
+            "vt": 1200,
+            "amount": 2
+          },
+          {
+            "id": 3,
+            "block_number": 100,
+            "log_index": 3,
+            "timestamp": 1200,
+            "amount": 3
+          },
+          {
+            "id": 4,
+            "block_number": 100,
+            "log_index": 4,
+            "timestamp": 1500,
+            "block_time": "2026-01-01T00:00:01.500Z",
+            "amount": 4
+          },
+          {
+            "id": 5,
+            "block_number": 100,
+            "log_index": 5,
+            "timestamp": 2000,
+            "amount": 5
+          }
+        ]
+      },
+      {
+        "name": "anchor_-5",
+        "token": "0XT",
+        "anchorMs": -5,
+        "rows": [
+          {
+            "id": 1,
+            "block_number": 100,
+            "log_index": 1,
+            "timestamp": 1000,
+            "vt": 1000,
+            "amount": 1
+          },
+          {
+            "id": 2,
+            "block_number": 100,
+            "log_index": 2,
+            "timestamp": 1000,
+            "vt": 1200,
+            "amount": 2
+          },
+          {
+            "id": 3,
+            "block_number": 100,
+            "log_index": 3,
+            "timestamp": 1200,
+            "amount": 3
+          },
+          {
+            "id": 4,
+            "block_number": 100,
+            "log_index": 4,
+            "timestamp": 1500,
+            "block_time": "2026-01-01T00:00:01.500Z",
+            "amount": 4
+          },
+          {
+            "id": 5,
+            "block_number": 100,
+            "log_index": 5,
+            "timestamp": 2000,
+            "amount": 5
+          }
+        ]
+      },
+      {
+        "name": "vt_probe_anchor_1000",
+        "token": "0xt",
+        "anchorMs": 1000,
+        "rows": [
+          {
+            "id": 1,
+            "block_number": 100,
+            "log_index": 1,
+            "timestamp": 1000,
+            "vt": 1000
+          },
+          {
+            "id": 2,
+            "block_number": 100,
+            "log_index": 2,
+            "timestamp": 1000,
+            "vt": 1450
+          },
+          {
+            "id": 3,
+            "block_number": 100,
+            "log_index": 3,
+            "timestamp": 1000
+          }
+        ]
+      },
+      {
+        "name": "vt_probe_anchor_1449",
+        "token": "0xt",
+        "anchorMs": 1449,
+        "rows": [
+          {
+            "id": 1,
+            "block_number": 100,
+            "log_index": 1,
+            "timestamp": 1000,
+            "vt": 1000
+          },
+          {
+            "id": 2,
+            "block_number": 100,
+            "log_index": 2,
+            "timestamp": 1000,
+            "vt": 1450
+          },
+          {
+            "id": 3,
+            "block_number": 100,
+            "log_index": 3,
+            "timestamp": 1000
+          }
+        ]
+      },
+      {
+        "name": "vt_probe_anchor_1450",
+        "token": "0xt",
+        "anchorMs": 1450,
+        "rows": [
+          {
+            "id": 1,
+            "block_number": 100,
+            "log_index": 1,
+            "timestamp": 1000,
+            "vt": 1000
+          },
+          {
+            "id": 2,
+            "block_number": 100,
+            "log_index": 2,
+            "timestamp": 1000,
+            "vt": 1450
+          },
+          {
+            "id": 3,
+            "block_number": 100,
+            "log_index": 3,
+            "timestamp": 1000
+          }
+        ]
+      }
+    ],
+    "memPullCappedRule": {
+      "count": 3100,
+      "blockNumberStart": 100,
+      "logIndex": 1,
+      "timestampStart": 1000,
+      "timestampStep": 10
+    }
+  },
+  "expected": {
+    "compareResults": [
+      {
+        "name": "block_major",
+        "value": -1,
+        "sign": -1
+      },
+      {
+        "name": "log_minor",
+        "value": 4,
+        "sign": 1
+      },
+      {
+        "name": "id_tie",
+        "value": -6,
+        "sign": -1
+      },
+      {
+        "name": "all_equal",
+        "value": 0,
+        "sign": 0
+      }
+    ],
+    "sortCases": [
+      {
+        "name": "concui_case",
+        "expectedIds": [
+          3412232,
+          3412246,
+          3412243,
+          3412245,
+          3412248
+        ]
+      },
+      {
+        "name": "mixed_tokens",
+        "expectedIds": [
+          14,
+          11,
+          12,
+          10,
+          13
+        ]
+      },
+      {
+        "name": "all_tie_stable",
+        "expectedIds": [
+          2,
+          3,
+          8
+        ]
+      }
+    ],
+    "filterTokenMetaCases": [
+      {
+        "name": "mixed_case_and_missing",
+        "expected": {
+          "before": 4,
+          "kept": 2,
+          "removed": 2,
+          "missing": [
+            "0xy",
+            "0xzzz"
+          ],
+          "remainingKeys": [
+            "0xaaa",
+            "0xddd"
+          ]
+        }
+      },
+      {
+        "name": "uppercase_key_normalized",
+        "expected": {
+          "before": 2,
+          "kept": 1,
+          "removed": 1,
+          "missing": [],
+          "remainingKeys": [
+            "0xAAA"
+          ]
+        }
+      },
+      {
+        "name": "empty_addresses_filters_all",
+        "expected": {
+          "before": 1,
+          "kept": 0,
+          "removed": 1,
+          "missing": [],
+          "remainingKeys": []
+        }
+      }
+    ],
+    "filterTickCases": [
+      {
+        "name": "match_lowercase",
+        "filter": [
+          "0xaAa"
+        ],
+        "expectedIds": [
+          1,
+          5
+        ]
+      },
+      {
+        "name": "empty_filter_returns_all",
+        "filter": [],
+        "expectedIds": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      {
+        "name": "no_match",
+        "filter": [
+          "0xzzz"
+        ],
+        "expectedIds": []
+      }
+    ],
+    "windowScopeCases": [
+      {
+        "startMs": 1796440754000,
+        "endMs": 1796601600000,
+        "expected": "win-20261205t031914000z_20261207t000000000z"
+      },
+      {
+        "startMs": 1794614400000,
+        "endMs": 1794700800000,
+        "expected": "win-20261114t000000000z_20261115t000000000z"
+      },
+      {
+        "startMs": 1796128496789,
+        "endMs": 1796128497001,
+        "expected": "win-20261201t123456789z_20261201t123457001z"
+      }
+    ],
+    "caseScopeCases": [
+      {
+        "id": "ABCD-1234",
+        "expected": "case-abcd-1234"
+      },
+      {
+        "id": "b052ea7e-7659-4600-967a-a69faa899e63",
+        "expected": "case-b052ea7e-7659-4600-967a-a69faa899e63"
+      },
+      {
+        "id": "MiXeD_Case.Id",
+        "expected": "case-mixed_case.id"
+      }
+    ],
+    "ensureCases": [
+      {
+        "name": "mixed_truthiness",
+        "expectedCount": 3,
+        "expectedTicks": [
+          {
+            "timestamp": 0,
+            "block_time": "1970-01-01T00:00:00.000Z"
+          },
+          {
+            "timestamp": 1700000000123,
+            "block_time": "x"
+          },
+          {
+            "timestamp": 1700000000000,
+            "block_time": "2023-11-14T22:13:20.000Z"
+          },
+          {
+            "timestamp": null
+          },
+          {
+            "block_time": "2020"
+          },
+          {
+            "timestamp": 123,
+            "block_time": "1970-01-01T00:00:00.123Z"
+          }
+        ]
+      }
+    ],
+    "memPullCases": [
+      {
+        "name": "anchor_null",
+        "rows": [
+          {
+            "id": 1,
+            "block_number": 100,
+            "log_index": 1,
+            "timestamp": 1000,
+            "vt": 1000,
+            "amount": 1,
+            "block_time": "1970-01-01T00:00:01.000Z"
+          },
+          {
+            "id": 2,
+            "block_number": 100,
+            "log_index": 2,
+            "timestamp": 1000,
+            "vt": 1200,
+            "amount": 2,
+            "block_time": "1970-01-01T00:00:01.000Z"
+          },
+          {
+            "id": 3,
+            "block_number": 100,
+            "log_index": 3,
+            "timestamp": 1200,
+            "amount": 3,
+            "block_time": "1970-01-01T00:00:01.200Z"
+          },
+          {
+            "id": 4,
+            "block_number": 100,
+            "log_index": 4,
+            "timestamp": 1500,
+            "block_time": "2026-01-01T00:00:01.500Z",
+            "amount": 4
+          },
+          {
+            "id": 5,
+            "block_number": 100,
+            "log_index": 5,
+            "timestamp": 2000,
+            "amount": 5,
+            "block_time": "1970-01-01T00:00:02.000Z"
+          }
+        ],
+        "anchorTickCount": 5,
+        "capped": false,
+        "indexBlockTimes": [
+          "1970-01-01T00:00:01.000Z",
+          "1970-01-01T00:00:01.000Z",
+          "1970-01-01T00:00:01.200Z",
+          "2026-01-01T00:00:01.500Z",
+          "1970-01-01T00:00:02.000Z"
+        ]
+      },
+      {
+        "name": "anchor_1000",
+        "rows": [
+          {
+            "id": 1,
+            "block_number": 100,
+            "log_index": 1,
+            "timestamp": 1000,
+            "vt": 1000,
+            "amount": 1,
+            "block_time": "1970-01-01T00:00:01.000Z"
+          }
+        ],
+        "anchorTickCount": 1,
+        "capped": false,
+        "indexBlockTimes": [
+          "1970-01-01T00:00:01.000Z",
+          null,
+          null,
+          "2026-01-01T00:00:01.500Z",
+          null
+        ]
+      },
+      {
+        "name": "anchor_1200",
+        "rows": [
+          {
+            "id": 1,
+            "block_number": 100,
+            "log_index": 1,
+            "timestamp": 1000,
+            "vt": 1000,
+            "amount": 1,
+            "block_time": "1970-01-01T00:00:01.000Z"
+          },
+          {
+            "id": 2,
+            "block_number": 100,
+            "log_index": 2,
+            "timestamp": 1000,
+            "vt": 1200,
+            "amount": 2,
+            "block_time": "1970-01-01T00:00:01.000Z"
+          },
+          {
+            "id": 3,
+            "block_number": 100,
+            "log_index": 3,
+            "timestamp": 1200,
+            "amount": 3,
+            "block_time": "1970-01-01T00:00:01.200Z"
+          }
+        ],
+        "anchorTickCount": 3,
+        "capped": false,
+        "indexBlockTimes": [
+          "1970-01-01T00:00:01.000Z",
+          "1970-01-01T00:00:01.000Z",
+          "1970-01-01T00:00:01.200Z",
+          "2026-01-01T00:00:01.500Z",
+          null
+        ]
+      },
+      {
+        "name": "anchor_1500",
+        "rows": [
+          {
+            "id": 1,
+            "block_number": 100,
+            "log_index": 1,
+            "timestamp": 1000,
+            "vt": 1000,
+            "amount": 1,
+            "block_time": "1970-01-01T00:00:01.000Z"
+          },
+          {
+            "id": 2,
+            "block_number": 100,
+            "log_index": 2,
+            "timestamp": 1000,
+            "vt": 1200,
+            "amount": 2,
+            "block_time": "1970-01-01T00:00:01.000Z"
+          },
+          {
+            "id": 3,
+            "block_number": 100,
+            "log_index": 3,
+            "timestamp": 1200,
+            "amount": 3,
+            "block_time": "1970-01-01T00:00:01.200Z"
+          },
+          {
+            "id": 4,
+            "block_number": 100,
+            "log_index": 4,
+            "timestamp": 1500,
+            "block_time": "2026-01-01T00:00:01.500Z",
+            "amount": 4
+          }
+        ],
+        "anchorTickCount": 4,
+        "capped": false,
+        "indexBlockTimes": [
+          "1970-01-01T00:00:01.000Z",
+          "1970-01-01T00:00:01.000Z",
+          "1970-01-01T00:00:01.200Z",
+          "2026-01-01T00:00:01.500Z",
+          null
+        ]
+      },
+      {
+        "name": "anchor_0",
+        "rows": [
+          {
+            "id": 1,
+            "block_number": 100,
+            "log_index": 1,
+            "timestamp": 1000,
+            "vt": 1000,
+            "amount": 1,
+            "block_time": "1970-01-01T00:00:01.000Z"
+          },
+          {
+            "id": 2,
+            "block_number": 100,
+            "log_index": 2,
+            "timestamp": 1000,
+            "vt": 1200,
+            "amount": 2,
+            "block_time": "1970-01-01T00:00:01.000Z"
+          },
+          {
+            "id": 3,
+            "block_number": 100,
+            "log_index": 3,
+            "timestamp": 1200,
+            "amount": 3,
+            "block_time": "1970-01-01T00:00:01.200Z"
+          },
+          {
+            "id": 4,
+            "block_number": 100,
+            "log_index": 4,
+            "timestamp": 1500,
+            "block_time": "2026-01-01T00:00:01.500Z",
+            "amount": 4
+          },
+          {
+            "id": 5,
+            "block_number": 100,
+            "log_index": 5,
+            "timestamp": 2000,
+            "amount": 5,
+            "block_time": "1970-01-01T00:00:02.000Z"
+          }
+        ],
+        "anchorTickCount": 5,
+        "capped": false,
+        "indexBlockTimes": [
+          "1970-01-01T00:00:01.000Z",
+          "1970-01-01T00:00:01.000Z",
+          "1970-01-01T00:00:01.200Z",
+          "2026-01-01T00:00:01.500Z",
+          "1970-01-01T00:00:02.000Z"
+        ]
+      },
+      {
+        "name": "anchor_-5",
+        "rows": [
+          {
+            "id": 1,
+            "block_number": 100,
+            "log_index": 1,
+            "timestamp": 1000,
+            "vt": 1000,
+            "amount": 1,
+            "block_time": "1970-01-01T00:00:01.000Z"
+          },
+          {
+            "id": 2,
+            "block_number": 100,
+            "log_index": 2,
+            "timestamp": 1000,
+            "vt": 1200,
+            "amount": 2,
+            "block_time": "1970-01-01T00:00:01.000Z"
+          },
+          {
+            "id": 3,
+            "block_number": 100,
+            "log_index": 3,
+            "timestamp": 1200,
+            "amount": 3,
+            "block_time": "1970-01-01T00:00:01.200Z"
+          },
+          {
+            "id": 4,
+            "block_number": 100,
+            "log_index": 4,
+            "timestamp": 1500,
+            "block_time": "2026-01-01T00:00:01.500Z",
+            "amount": 4
+          },
+          {
+            "id": 5,
+            "block_number": 100,
+            "log_index": 5,
+            "timestamp": 2000,
+            "amount": 5,
+            "block_time": "1970-01-01T00:00:02.000Z"
+          }
+        ],
+        "anchorTickCount": 5,
+        "capped": false,
+        "indexBlockTimes": [
+          "1970-01-01T00:00:01.000Z",
+          "1970-01-01T00:00:01.000Z",
+          "1970-01-01T00:00:01.200Z",
+          "2026-01-01T00:00:01.500Z",
+          "1970-01-01T00:00:02.000Z"
+        ]
+      },
+      {
+        "name": "vt_probe_anchor_1000",
+        "rows": [
+          {
+            "id": 1,
+            "block_number": 100,
+            "log_index": 1,
+            "timestamp": 1000,
+            "vt": 1000,
+            "block_time": "1970-01-01T00:00:01.000Z"
+          }
+        ],
+        "anchorTickCount": 1,
+        "capped": false,
+        "indexBlockTimes": [
+          "1970-01-01T00:00:01.000Z",
+          null,
+          null
+        ]
+      },
+      {
+        "name": "vt_probe_anchor_1449",
+        "rows": [
+          {
+            "id": 1,
+            "block_number": 100,
+            "log_index": 1,
+            "timestamp": 1000,
+            "vt": 1000,
+            "block_time": "1970-01-01T00:00:01.000Z"
+          }
+        ],
+        "anchorTickCount": 1,
+        "capped": false,
+        "indexBlockTimes": [
+          "1970-01-01T00:00:01.000Z",
+          null,
+          null
+        ]
+      },
+      {
+        "name": "vt_probe_anchor_1450",
+        "rows": [
+          {
+            "id": 1,
+            "block_number": 100,
+            "log_index": 1,
+            "timestamp": 1000,
+            "vt": 1000,
+            "block_time": "1970-01-01T00:00:01.000Z"
+          },
+          {
+            "id": 2,
+            "block_number": 100,
+            "log_index": 2,
+            "timestamp": 1000,
+            "vt": 1450,
+            "block_time": "1970-01-01T00:00:01.000Z"
+          },
+          {
+            "id": 3,
+            "block_number": 100,
+            "log_index": 3,
+            "timestamp": 1000,
+            "block_time": "1970-01-01T00:00:01.000Z"
+          }
+        ],
+        "anchorTickCount": 3,
+        "capped": false,
+        "indexBlockTimes": [
+          "1970-01-01T00:00:01.000Z",
+          "1970-01-01T00:00:01.000Z",
+          "1970-01-01T00:00:01.000Z"
+        ]
+      }
+    ],
+    "memPullCapped": {
+      "rowCount": 3100,
+      "anchorTickCount": 3000,
+      "capped": true,
+      "firstIds": [
+        1,
+        2,
+        3
+      ],
+      "lastIds": [
+        3098,
+        3099,
+        3100
+      ],
+      "firstBlockTimes": [
+        "1970-01-01T00:00:01.000Z",
+        "1970-01-01T00:00:01.010Z",
+        "1970-01-01T00:00:01.020Z"
+      ],
+      "row300BlockNumber": 400,
+      "row300Id": 301
+    }
+  },
+  "expectMode": "exact"
+}

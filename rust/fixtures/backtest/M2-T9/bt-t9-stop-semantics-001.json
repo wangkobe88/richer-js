@@ -1,0 +1,199 @@
+{
+  "fixtureId": "bt-t9-stop-semantics-001",
+  "slice": "M2-T9",
+  "baselineCommit": "093732b3",
+  "locale": "C.UTF-8",
+  "tz": "UTC",
+  "versions": {
+    "PT": "PT333",
+    "SPT": "SPT8",
+    "FP": "FP183",
+    "CF": "CF1",
+    "AF": "AF3",
+    "BPF": "BPF3"
+  },
+  "coverage": {
+    "pointTypes": {},
+    "sellPointTypes": {},
+    "gateArms": {},
+    "factorKeys": {}
+  },
+  "clockScript": {
+    "ExperimentStatusStoppedAt": [
+      "2026-12-24T08:37:40.316Z",
+      "2026-12-24T08:37:40.316Z"
+    ],
+    "ExperimentStatusUpdatedAt": [
+      "2026-12-24T08:37:40.316Z",
+      "2026-12-24T08:37:40.316Z"
+    ],
+    "StopSnapshotTime": [
+      "2026-12-24T08:37:40.316Z",
+      "2026-12-24T08:37:40.316Z"
+    ]
+  },
+  "idScript": {},
+  "input": {
+    "cases": [
+      {
+        "name": "already_final",
+        "experimentId": "exp-bt-t9-stop-final",
+        "finalStatusSet": true,
+        "isStopped": false,
+        "pendingCount": 2,
+        "tokenMetaKeys": [],
+        "loopCount": 0
+      },
+      {
+        "name": "mid_run_empty",
+        "experimentId": "exp-bt-t9-stop-mid0",
+        "finalStatusSet": false,
+        "isStopped": false,
+        "pendingCount": 0,
+        "tokenMetaKeys": [
+          "0xa"
+        ],
+        "loopCount": 0
+      },
+      {
+        "name": "mid_run_pending_flush",
+        "experimentId": "exp-bt-t9-stop-mid3",
+        "finalStatusSet": false,
+        "isStopped": false,
+        "pendingCount": 3,
+        "tokenMetaKeys": [
+          "0xa",
+          "0xb"
+        ],
+        "loopCount": 2
+      },
+      {
+        "name": "already_stopped_with_pending",
+        "experimentId": "exp-bt-t9-stop-stopped",
+        "finalStatusSet": false,
+        "isStopped": true,
+        "pendingCount": 1,
+        "tokenMetaKeys": [
+          "0xa"
+        ],
+        "loopCount": 1
+      }
+    ]
+  },
+  "expected": {
+    "cases": [
+      {
+        "name": "already_final",
+        "experimentId": "exp-bt-t9-stop-final",
+        "events": [],
+        "snapshots": [],
+        "experimentsWrites": [],
+        "finalPendingCount": 2,
+        "isStopped": true,
+        "status": "stopped",
+        "finalStatusSet": true,
+        "logsMustContain": [
+          "回放已终态，停机信号仅置本地标志"
+        ],
+        "logsMustNotContain": [
+          "引擎停止"
+        ]
+      },
+      {
+        "name": "mid_run_empty",
+        "experimentId": "exp-bt-t9-stop-mid0",
+        "events": [
+          "snapshot@2026-12-24T08:37:40.316Z",
+          "status@stopped"
+        ],
+        "snapshots": [
+          {
+            "experiment_id": "exp-bt-t9-stop-mid0",
+            "snapshot_time": "2026-12-24T08:37:40.316Z",
+            "total_value": "100",
+            "total_value_change": "0",
+            "total_value_change_percent": "0",
+            "cash_balance": "100",
+            "cash_native_balance": "100",
+            "total_portfolio_value_native": "100",
+            "token_positions": "[]",
+            "positions_count": 0,
+            "metadata": "{\"loop_count\":0,\"availableBalance\":\"0\",\"totalInvested\":\"0\",\"totalPnL\":\"0\",\"timestamp\":\"2026-12-24T08:37:40.316Z\"}"
+          }
+        ],
+        "experimentsWrites": [
+          {
+            "status": "stopped",
+            "updated_at": "2026-12-24T08:37:40.316Z",
+            "stopped_at": "2026-12-24T08:37:40.316Z"
+          }
+        ],
+        "finalPendingCount": 1,
+        "isStopped": true,
+        "status": "stopped",
+        "finalStatusSet": false,
+        "logsMustContain": [
+          "引擎停止"
+        ],
+        "logsMustNotContain": []
+      },
+      {
+        "name": "mid_run_pending_flush",
+        "experimentId": "exp-bt-t9-stop-mid3",
+        "events": [
+          "flush@exp-bt-t9-stop-mid3",
+          "snapshot@2026-12-24T08:37:40.316Z",
+          "status@stopped"
+        ],
+        "snapshots": [
+          {
+            "experiment_id": "exp-bt-t9-stop-mid3",
+            "snapshot_time": "2026-12-24T08:37:40.316Z",
+            "total_value": "100",
+            "total_value_change": "0",
+            "total_value_change_percent": "0",
+            "cash_balance": "100",
+            "cash_native_balance": "100",
+            "total_portfolio_value_native": "100",
+            "token_positions": "[]",
+            "positions_count": 0,
+            "metadata": "{\"loop_count\":2,\"availableBalance\":\"0\",\"totalInvested\":\"0\",\"totalPnL\":\"0\",\"timestamp\":\"2026-12-24T08:37:40.316Z\"}"
+          }
+        ],
+        "experimentsWrites": [
+          {
+            "status": "stopped",
+            "updated_at": "2026-12-24T08:37:40.316Z",
+            "stopped_at": "2026-12-24T08:37:40.316Z"
+          }
+        ],
+        "finalPendingCount": 1,
+        "isStopped": true,
+        "status": "stopped",
+        "finalStatusSet": false,
+        "logsMustContain": [
+          "引擎停止"
+        ],
+        "logsMustNotContain": []
+      },
+      {
+        "name": "already_stopped_with_pending",
+        "experimentId": "exp-bt-t9-stop-stopped",
+        "events": [
+          "flush@exp-bt-t9-stop-stopped"
+        ],
+        "snapshots": [],
+        "experimentsWrites": [],
+        "finalPendingCount": 0,
+        "isStopped": true,
+        "status": "running",
+        "finalStatusSet": false,
+        "logsMustContain": [],
+        "logsMustNotContain": [
+          "引擎停止"
+        ]
+      }
+    ]
+  },
+  "expectMode": "exact"
+}

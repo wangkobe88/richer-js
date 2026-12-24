@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "generatedBy": "scripts/rust-parity/record-backtest.cjs",
+  "slice": "M2-T9",
+  "baselineCommit": "093732b3",
+  "locale": "C.UTF-8",
+  "tz": "UTC",
+  "versions": {
+    "PT": "PT333",
+    "SPT": "SPT8",
+    "FP": "FP183",
+    "CF": "CF1",
+    "AF": "AF3",
+    "BPF": "BPF3"
+  },
+  "fixtures": [
+    {
+      "id": "bt-t9-block-clock-001",
+      "file": "bt-t9-block-clock-001.json",
+      "sha256": "f6446ebf2bbb50f2f291918ed45e42f3ddf433879e8a9324aded07b7a13e1a50",
+      "slice": "M2-T9",
+      "expectMode": "exact",
+      "coverage": {
+        "pointTypes": {},
+        "sellPointTypes": {},
+        "gateArms": {},
+        "factorKeys": {}
+      }
+    },
+    {
+      "id": "bt-t9-mainloop-failed-001",
+      "file": "bt-t9-mainloop-failed-001.json",
+      "sha256": "52b2f8f0209cac3ad6db14881a965f4758babc8502fcc65b458e632474d162bf",
+      "slice": "M2-T9",
+      "expectMode": "exact",
+      "coverage": {
+        "pointTypes": {},
+        "sellPointTypes": {},
+        "gateArms": {},
+        "factorKeys": {}
+      }
+    },
+    {
+      "id": "bt-t9-mainloop-graduation-001",
+      "file": "bt-t9-mainloop-graduation-001.json",
+      "sha256": "a92a48004663dc2102f5614e8e61f53ed9c30dc46de4d2408496995f495966d5",
+      "slice": "M2-T9",
+      "expectMode": "exact",
+      "coverage": {
+        "pointTypes": {},
+        "sellPointTypes": {},
+        "gateArms": {},
+        "factorKeys": {}
+      }
+    },
+    {
+      "id": "bt-t9-mainloop-stages-001",
+      "file": "bt-t9-mainloop-stages-001.json",
+      "sha256": "88a65f8afc402312c5d86bdc05b76b71c80955af38d746be9da6da4d64577b57",
+      "slice": "M2-T9",
+      "expectMode": "exact",
+      "coverage": {
+        "pointTypes": {},
+        "sellPointTypes": {},
+        "gateArms": {},
+        "factorKeys": {}
+      }
+    },
+    {
+      "id": "bt-t9-pure-chain-order-scope-001",
+      "file": "bt-t9-pure-chain-order-scope-001.json",
+      "sha256": "ae34978d0e61584a196fcc812a729b0adf679e4954d6557c909a85507f7456a3",
+      "slice": "M2-T9",
+      "expectMode": "exact",
+      "coverage": {
+        "pointTypes": {},
+        "sellPointTypes": {},
+        "gateArms": {},
+        "factorKeys": {}
+      }
+    },
+    {
+      "id": "bt-t9-stop-semantics-001",
+      "file": "bt-t9-stop-semantics-001.json",
+      "sha256": "1557d8b226cba2ac0f2c36e9d2725ffb75d284f3f957aa2da82d5da0fe96a529",
+      "slice": "M2-T9",
+      "expectMode": "exact",
+      "coverage": {
+        "pointTypes": {},
+        "sellPointTypes": {},
+        "gateArms": {},
+        "factorKeys": {}
+      }
+    },
+    {
+      "id": "bt-t9-tick-object-axes-001",
+      "file": "bt-t9-tick-object-axes-001.json",
+      "sha256": "d24d12c04adba21296ae5178c3d4a84cf0b895055dddabb4aa65558709b3ff34",
+      "slice": "M2-T9",
+      "expectMode": "exact",
+      "coverage": {
+        "pointTypes": {},
+        "sellPointTypes": {},
+        "gateArms": {},
+        "factorKeys": {}
+      }
+    }
+  ]
+}
