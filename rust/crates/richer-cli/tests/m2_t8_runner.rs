@@ -16,7 +16,9 @@ use richer_cli::runner::gate::{
     parse_frozen_mode, parse_max_concurrent, parse_parallel_argv, parse_serial_argv,
     resolve_expect_fp, run_gate, validate_runner_args, GateMode, experiment_row,
 };
-use richer_cli::runner::result::{collect_serial_task_result, SerialTaskResultInput};
+use richer_cli::runner::result::{
+    collect_serial_task_result, signal_wait_status, SerialTaskResultInput,
+};
 use richer_cli::runner::serial::SerialDriver;
 use richer_cli::runner::traits::{
     ChildExit, ChildHandle, DirEntry, ExperimentQuery, ExperimentRow, GitOps, KillSignal,
@@ -546,6 +548,7 @@ fn gate_arg_env_parsers() {
         .starts_with("用法：tmp-run-backtests-serial.sh"));
 
     assert_eq!(parse_frozen_mode(None).unwrap(), FrozenMode::Auto);
+    assert_eq!(parse_frozen_mode(Some("")).unwrap(), FrozenMode::Auto);
     assert_eq!(parse_frozen_mode(Some("all")).unwrap(), FrozenMode::All);
     assert_eq!(parse_frozen_mode(Some("off")).unwrap(), FrozenMode::Off);
     assert_eq!(
@@ -978,6 +981,10 @@ fn parallel_driver_signal_stop_and_spawn_failure_fallback() {
     // ENGINE stays inherited on fallback child (ordinary env var)
     assert_eq!(spawned[1].env.get("ENGINE").map(String::as_str), Some("rust"));
     assert!(fs3.stdout().contains("ENGINE=rust spawn 级故障，按 ENGINE_FALLBACK=js 回退"));
+    let out3 = fs3.stdout();
+    let p_start = out3.find("━━ e1 开始（MODE=warm 正常预热").unwrap();
+    let p_fallback = out3.find("ENGINE=rust spawn 级故障").unwrap();
+    assert!(p_start < p_fallback, "{}", out3);
 
     // Without fallback: spawn failure marks FAIL and task result rc=1
     let fs4 = FakeFs::default();
@@ -995,6 +1002,10 @@ fn parallel_driver_signal_stop_and_spawn_failure_fallback() {
     assert!(drv4.is_finished());
     assert_eq!(drv4.exit_code, Some(1));
     assert!(fs4.stdout().contains("FAIL e1 spawn 失败: ENOENT"));
+    let out4 = fs4.stdout();
+    let p_start4 = out4.find("━━ e1 开始（MODE=warm 正常预热").unwrap();
+    let p_fail4 = out4.find("FAIL e1 spawn 失败: ENOENT").unwrap();
+    assert!(p_start4 < p_fail4, "{}", out4);
     let done = fs4.get("logs/run-parallel-t8-e1-done.txt");
     assert!(done.contains("LOG=NONE\n"));
 }
@@ -1123,6 +1134,14 @@ fn serial_driver_failure_notes_and_rc1_continue() {
     assert!(out.contains("FAIL e1 引擎退出码 2（见 logs/run-serial-t8-e1.out 尾部）"));
     assert!(out.contains("FAIL e1 引擎横幅没有主包 v42"));
     assert!(out.contains("FAIL e1 引擎横幅没有 PT333"));
+    // B5: shell order = done block FIRST, then FAIL notes; same in summary.
+    let p_done = out.find("EXP=e1").unwrap();
+    let p_note = out.find("FAIL e1 引擎退出码 2").unwrap();
+    assert!(p_done < p_note, "{}", out);
+    let summary = fs.get("logs/run-serial-t8-summary.txt");
+    let s_done = summary.find("EXP=e1").unwrap();
+    let s_note = summary.find("FAIL e1 引擎退出码 2").unwrap();
+    assert!(s_done < s_note, "{}", summary);
     // e2 still runs and passes
     spawner.complete("e2", Some(0), None);
     drv.step(40_002_000.0);
@@ -1130,6 +1149,8 @@ fn serial_driver_failure_notes_and_rc1_continue() {
     assert_eq!(drv.exit_code, Some(1));
     assert!(fs.has("logs/run-serial-t8-e1-done.txt"));
     assert!(fs.has("logs/run-serial-t8-e2-done.txt"));
+    let summary = fs.get("logs/run-serial-t8-summary.txt");
+    assert!(summary.rfind("SERIAL_DONE t8 rc=1").unwrap() > summary.find("FAIL e1 引擎退出码 2").unwrap());
 }
 
 #[test]
@@ -1165,6 +1186,62 @@ fn serial_driver_spawn_failure_continues_and_finalizes() {
     assert_eq!(drv2.exit_code, Some(1));
     assert!(fs2.stdout().contains("FAIL e1 spawn 失败: EACCES"));
     assert!(fs2.get("logs/run-serial-t8-summary.txt").trim_end().ends_with("SERIAL_DONE t8 rc=1"));
+}
+
+#[test]
+fn serial_driver_signal_exit_uses_shell_numeric_wait_code() {
+    assert_eq!(signal_wait_status(Some("SIGTERM")), Some(143));
+    assert_eq!(signal_wait_status(Some("SIGKILL")), Some(137));
+    assert_eq!(signal_wait_status(Some("SIGINT")), Some(130));
+    assert_eq!(signal_wait_status(Some("signal:SIGTERM")), Some(143));
+    assert_eq!(signal_wait_status(Some("signal:15")), Some(143));
+    assert_eq!(signal_wait_status(None), None);
+    assert_eq!(signal_wait_status(Some("bogus")), None);
+
+    let fs = FakeFs::default();
+    let clock = FakeClock::new(70_000_000.0);
+    let spawner = FakeSpawner::new();
+    let git = FakeGit::clean("abc");
+    fs.put("logs/experiment-e1-2026-12-24.log", &good_log("e1"));
+    let mut drv = serial_driver(base_config(), &fs, &clock, &spawner, &git, vec!["e1".into()]);
+    drv.start_serial();
+    spawner.complete("e1", None, Some("SIGTERM"));
+    drv.step(70_001_000.0);
+    assert!(drv.is_finished());
+    assert_eq!(drv.exit_code, Some(1));
+    let done = fs.get("logs/run-serial-t8-e1-done.txt");
+    assert!(done.contains("RC=143\n"), "{}", done);
+    assert!(fs.stdout().contains("FAIL e1 引擎退出码 143（见 logs/run-serial-t8-e1.out 尾部）"));
+}
+
+#[test]
+fn serial_driver_engine_fallback_js_on_spawn_failure() {
+    let fs = FakeFs::default();
+    let clock = FakeClock::new(80_000_000.0);
+    let spawner = FakeSpawner::new();
+    let git = FakeGit::clean("abc");
+    spawner.fail_next(SpawnError { message: "ENOENT".into(), spawn_level: true });
+    fs.put("logs/experiment-e1-2026-12-24.log", &good_log("e1"));
+    let mut cfg = base_config();
+    cfg.engine = EngineKind::Rust;
+    cfg.engine_fallback = EngineFallback::Js;
+    let mut drv = serial_driver(cfg, &fs, &clock, &spawner, &git, vec!["e1".into()]);
+    drv.start_serial();
+    let spawned = spawner.spawned();
+    assert_eq!(spawned.len(), 2);
+    assert_eq!(spawned[0].program, "rust/target/release/richer-cli");
+    assert_eq!(spawned[0].args, vec!["backtest", "-e", "e1", "--force"]);
+    assert_eq!(spawned[1].program, "node");
+    assert_eq!(spawned[1].args, vec!["main.js", "start-experiment", "-e", "e1", "--force"]);
+    let out = fs.stdout();
+    let p_start = out.find("━━ e1 开始").unwrap();
+    let p_fallback = out.find("▷ e1 ENGINE=rust spawn 级故障，按 ENGINE_FALLBACK=js 回退: ENOENT").unwrap();
+    assert!(p_start < p_fallback, "{}", out);
+    spawner.complete("e1", Some(0), None);
+    drv.step(80_001_000.0);
+    assert!(drv.is_finished());
+    assert_eq!(drv.exit_code, Some(0));
+    assert!(fs.has("logs/run-serial-t8-e1-done.txt"));
 }
 
 #[test]

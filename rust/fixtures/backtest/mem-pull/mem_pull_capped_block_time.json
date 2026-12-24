@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "file": "mem-pull/mem_pull_capped_block_time.json",
+  "module": "richer-backtest.pure",
+  "source": "src/trading-engine/implementations/BacktestEngine.js:memPullTicksFromIndex",
+  "spec": "docs/rust-migration/specs/richer-backtest/backtest-engine.md §3.7",
+  "note": "QA M2 第二批 B1 反例：>3000 行截帽时 head 行来自同一批已就地补写 block_time 的输入行对象（T148d）；输入 index 行需被回写。",
+  "fixtures": [
+    {
+      "id": "bt.mem_pull.capped_block_time",
+      "op": "pure.memPullTicksFromIndex",
+      "description": "5000 rows missing block_time, no anchor -> capped 3300 rows (head 300 + tail 3000); head[0] and head[300] (tail start) carry patched ISO block_time; input index rows patched in place.",
+      "input": {
+        "indexToken": "0xtoken",
+        "tokenAddress": "0xTOKEN",
+        "rowCount": 5000,
+        "timestampBaseMs": 1700000000000,
+        "stepMs": 1,
+        "anchorMs": null
+      },
+      "expected": {
+        "capped": true,
+        "rows": 3300,
+        "anchorTickCount": 3000,
+        "firstId": 1,
+        "tailFirstId": 2001,
+        "headFirstBlockTime": "2023-11-14T22:13:20.001Z",
+        "tailFirstBlockTime": "2023-11-14T22:13:22.001Z",
+        "indexRow0BlockTime": "2023-11-14T22:13:20.001Z",
+        "indexRow299BlockTime": "2023-11-14T22:13:20.300Z"
+      }
+    }
+  ]
+}

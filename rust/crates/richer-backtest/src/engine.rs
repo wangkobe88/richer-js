@@ -19,7 +19,10 @@ use richer_strategy::strategy::value::JsVal;
 use crate::config::{parse_backtest_config, BacktestConfig, ConfigError};
 use crate::determinism::{Clock, IdGenerator};
 use crate::engine_load::{load_wss_ticks, EngineLoadConfig, EngineLoadOutcome};
-use crate::gate0::{check_gate0, Gate0Error, Gate0Input, Gate0PackInput};
+use crate::gate0::{
+    check_gate0_config, check_gate0_legs, check_gate0_modules, Gate0Error, Gate0Input,
+    Gate0PackInput,
+};
 use crate::js_json::JsonValue;
 use crate::logging::Logger;
 use crate::runtime::Sleeper;
@@ -35,6 +38,9 @@ pub const BACKTEST_UNIMPLEMENTED_MESSAGE: &str =
 pub enum EngineError {
     Gate0(Gate0Error),
     Config(ConfigError),
+    /// Standard strategy-pack resolution/validation error (M3 resolver,
+    /// e.g. `resolveModules` unknown module/version or sell-leg debounce).
+    StrategyPack(String),
     Load(TickCacheError),
     UnimplementedMainLoop,
 }
@@ -44,6 +50,7 @@ impl EngineError {
         match self {
             EngineError::Gate0(e) => &e.code,
             EngineError::Config(_) => "BACKTEST_CONFIG_INVALID",
+            EngineError::StrategyPack(_) => "BACKTEST_STRATEGY_PACK_INVALID",
             EngineError::Load(_) => "BACKTEST_LOAD_FAILED",
             EngineError::UnimplementedMainLoop => BACKTEST_UNIMPLEMENTED_CODE,
         }
@@ -63,6 +70,7 @@ impl EngineError {
         match self {
             EngineError::Gate0(e) => e.message.clone(),
             EngineError::Config(e) => e.0.clone(),
+            EngineError::StrategyPack(e) => e.clone(),
             EngineError::Load(e) => e.0.clone(),
             EngineError::UnimplementedMainLoop => BACKTEST_UNIMPLEMENTED_MESSAGE.to_string(),
         }
@@ -105,8 +113,10 @@ impl BacktestEngine {
         }
     }
 
-    /// Startup validation order (abstract-engine r2 §3.6.2):
-    /// Gate 0 (config -> modules -> buyLegs -> sellLegs) BEFORE config parse.
+    /// Startup validation order (abstract-engine r5 §3.6.2 / M2 §2.7 B fixed
+    /// order): config(E1→E5→E6→E7→E8) → read pack → modules(E2→E2b) →
+    /// `resolveModules`/standard pack validation → E3/E4 legs → config parse.
+    /// E3/E4 must NOT run before standard validation.
     pub fn validate_startup(
         &self,
         experiment_config: &JsonValue,
@@ -122,7 +132,16 @@ impl BacktestEngine {
             platforms,
             has_gang_token_meta,
         };
-        check_gate0(&input).map_err(EngineError::Gate0)?;
+        // ① config-phase Gate 0 (E1→E5→E6→E7→E8)
+        check_gate0_config(&input).map_err(EngineError::Gate0)?;
+        if let Some(def) = pack_definition {
+            // ③④ E2 non-v2 modules + E2b unified-v2 completeness (before resolveModules)
+            check_gate0_modules(&input).map_err(EngineError::Gate0)?;
+            // ⑤⑥ resolveModules / standard pack validation
+            validate_pack_standard(&cfg_js, def)?;
+            // ⑦ E3/E4 leg fields (after standard validation)
+            check_gate0_legs(&input).map_err(EngineError::Gate0)?;
+        }
         let parsed = parse_backtest_config(
             experiment_config,
             self.options.base_config.as_ref(),
@@ -184,6 +203,43 @@ impl BacktestEngine {
     pub fn run_main_loop(&self) -> Result<(), EngineError> {
         Err(EngineError::UnimplementedMainLoop)
     }
+}
+
+/// Standard strategy-pack resolution/validation used between Gate 0 modules
+/// checks and E3/E4 leg checks (`resolveModules`/`assertModuleKey` + pointType/
+/// sell-leg debounce/leg-binding validation).
+pub fn validate_pack_standard(
+    cfg_js: &JsVal,
+    definition: &JsVal,
+) -> Result<(), EngineError> {
+    let provider = richer_strategy::strategy::ModuleVersionProvider::baseline();
+    let modules = definition.prop("modules");
+    // `resolveModules`/`assertModuleKey` (unknown module/version standard error).
+    richer_strategy::strategy::resolve_modules(&modules, &provider)
+        .map_err(EngineError::StrategyPack)?;
+    let strategy_id = cfg_js.prop("strategyId");
+    if strategy_id.js_truthy() {
+        let row = richer_strategy::PackRow {
+            id: strategy_id.clone(),
+            name: strategy_id,
+            version: JsVal::Number(1.0),
+            definition: definition.clone(),
+        };
+        let deps = richer_strategy::PackResolveDeps {
+            pack_row: Some(row),
+            pack_error: None,
+            module_versions: provider,
+            fa_keys: richer_strategy::FactorKeySets::baseline().fa,
+            resolved_at: String::new(),
+        };
+        richer_strategy::resolve_strategy_pack_strict(
+            cfg_js,
+            &JsVal::String("validate_startup".to_string()),
+            &deps,
+        )
+        .map_err(|e| EngineError::StrategyPack(format!("{}", e)))?;
+    }
+    Ok(())
 }
 
 impl EngineLoadConfig {

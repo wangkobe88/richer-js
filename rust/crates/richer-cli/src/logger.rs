@@ -44,22 +44,31 @@ pub struct FileLogger<'a> {
 }
 
 impl<'a> FileLogger<'a> {
+    /// Mirrors JS `Logger` constructor: `experimentId = config.experimentId || 'main'`
+    /// (empty id falls back to `'main'`) and `ensureLogDirectory()` throws on
+    /// `mkdirSync` failure (propagated as `Err`).
     pub fn new(
         dir: impl Into<String>,
         experiment_id: impl Into<String>,
         clock: &'a dyn LogClock,
         output: &'a dyn LogOutput,
-    ) -> FileLogger<'a> {
+    ) -> Result<FileLogger<'a>, String> {
         let dir = dir.into();
-        let _ = output.ensure_dir(&dir);
-        FileLogger {
+        output.ensure_dir(&dir)?;
+        let experiment_id = experiment_id.into();
+        let experiment_id = if experiment_id.is_empty() {
+            "main".to_string()
+        } else {
+            experiment_id
+        };
+        Ok(FileLogger {
             dir,
-            experiment_id: experiment_id.into(),
+            experiment_id,
             clock,
             output,
             min_level: None,
             echo_cache: Mutex::new(HashMap::new()),
-        }
+        })
     }
 
     pub fn with_min_level(mut self, level: Option<&str>) -> Self {

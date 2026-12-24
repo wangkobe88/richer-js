@@ -21,14 +21,18 @@ pub fn compare_by_chain_order(a: &JsonValue, b: &JsonValue) -> f64 {
     let field = |row: &JsonValue, key: &str| -> f64 {
         row.get(key).map(|v| v.js_to_number()).unwrap_or(f64::NAN)
     };
+    // JS: `(a.block_number - b.block_number) || (a.log_index - b.log_index) || (a.id - b.id)`.
+    // `||` returns the first truthy term, otherwise the final operand itself
+    // (so all-NaN / mixed-zero terms evaluate to the last term, possibly NaN).
+    let mut last = f64::NAN;
     for key in ["block_number", "log_index", "id"] {
         let diff = field(a, key) - field(b, key);
-        // JS `||`: NaN and ±0 are falsy and fall through to the next term.
         if diff != 0.0 && !diff.is_nan() {
             return diff;
         }
+        last = diff;
     }
-    0.0
+    last
 }
 
 /// JS default `Array.prototype.sort()` string comparison (UTF-16 code units).
@@ -255,10 +259,16 @@ fn apply_block_time_patch(rows: &mut [JsonValue]) -> Result<(), String> {
 }
 
 /// `memPullTicksFromIndex(index, tokenAddress, anchorMs)` (T148b/T148c/T148d).
-/// `rows_by_token` is the per-token index in chain order; lookup lowercases the
+/// `rows_by_token` is the per-token index in chain order (mutable: JS patches
+/// `block_time` in place on the shared row objects); lookup lowercases the
 /// token address exactly like JS (`String(tokenAddress || '').toLowerCase()`).
+///
+/// T148d: rows in `rows[..cut]` receive `block_time` rebuilt from `timestamp`
+/// **in place**, so both the returned `asOf` rows and the capped `headOnly`
+/// rows (`rows.slice(0, 300)`, same object references in JS) carry the ISO
+/// `block_time`.
 pub fn mem_pull_ticks_from_index(
-    rows_by_token: Option<&[(String, Vec<JsonValue>)]>,
+    rows_by_token: Option<&mut [(String, Vec<JsonValue>)]>,
     token_address: Option<&JsonValue>,
     anchor_ms: Option<f64>,
 ) -> Result<MemPullResult, String> {
@@ -266,9 +276,25 @@ pub fn mem_pull_ticks_from_index(
         Some(v) if v.truthy() => v.js_to_string().to_lowercase(),
         _ => String::new(),
     };
-    let rows: &[JsonValue] = rows_by_token
-        .and_then(|idx| idx.iter().find(|(k, _)| *k == token).map(|(_, v)| v.as_slice()))
-        .unwrap_or(&[]);
+    let rows: &mut Vec<JsonValue> = match rows_by_token {
+        Some(idx) => match idx.iter_mut().find(|(k, _)| *k == token) {
+            Some((_, v)) => v,
+            None => {
+                return Ok(MemPullResult {
+                    rows: Vec::new(),
+                    anchor_tick_count: 0,
+                    capped: false,
+                })
+            }
+        },
+        None => {
+            return Ok(MemPullResult {
+                rows: Vec::new(),
+                anchor_tick_count: 0,
+                capped: false,
+            })
+        }
+    };
     if rows.is_empty() {
         return Ok(MemPullResult {
             rows: Vec::new(),
@@ -293,8 +319,10 @@ pub fn mem_pull_ticks_from_index(
             cut = lo;
         }
     }
-    let mut as_of: Vec<JsonValue> = rows[..cut].to_vec();
-    apply_block_time_patch(&mut as_of)?;
+    // JS shallow-copies `asOf = rows.slice(0, cut)` but mutates the shared row
+    // objects in place; patch the same prefix in the input index.
+    apply_block_time_patch(&mut rows[..cut])?;
+    let as_of: Vec<JsonValue> = rows[..cut].to_vec();
     if as_of.len() <= PULL_LIMIT {
         let count = as_of.len();
         return Ok(MemPullResult {
@@ -305,6 +333,8 @@ pub fn mem_pull_ticks_from_index(
     }
     let tail_start = as_of.len() - PULL_LIMIT;
     let tail: Vec<JsonValue> = as_of[tail_start..].to_vec();
+    // `headOnly = rows.slice(0, HEAD_LIMIT)` shares the already-patched row
+    // objects (capped implies cut > PULL_LIMIT > HEAD_LIMIT).
     let head_only: &[JsonValue] = &rows[..rows.len().min(HEAD_LIMIT)];
     let mut seen: Vec<String> = Vec::with_capacity(tail.len());
     for r in &tail {
@@ -325,7 +355,6 @@ pub fn mem_pull_ticks_from_index(
             out.push(r.clone());
         }
     }
-    // head rows are not block_time-patched in JS (headOnly taken from original rows).
     let tail_len = tail.len();
     out.extend(tail);
     Ok(MemPullResult {

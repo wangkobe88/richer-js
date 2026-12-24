@@ -177,7 +177,12 @@ pub fn validate_runner_args(
 }
 
 pub fn parse_frozen_mode(raw: Option<&str>) -> Result<FrozenMode, String> {
-    let mode = raw.unwrap_or("auto");
+    // JS: `const FROZEN_MODE = process.env.FROZEN_MODE || 'auto'` — empty string
+    // falls back to auto exactly like unset.
+    let mode = match raw {
+        None | Some("") => "auto",
+        Some(v) => v,
+    };
     FrozenMode::parse(mode).map_err(|_| format!("FROZEN_MODE 仅支持 auto|all|off（当前 {mode}）"))
 }
 

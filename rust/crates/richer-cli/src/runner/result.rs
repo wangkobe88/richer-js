@@ -35,6 +35,40 @@ pub fn after_last_bracket(line: &str) -> String {
     }
 }
 
+/// Shell `wait "$PID"; ERC=$?`: a signal-terminated child yields numeric
+/// `128 + signal` (e.g. SIGTERM → 143, SIGKILL → 137, SIGINT → 130), whereas
+/// JS parallel `code == null` formats `signal:<NAME>`. Used by serial only.
+pub fn signal_wait_status(signal: Option<&str>) -> Option<i32> {
+    let name = signal?.trim();
+    let n = match name {
+        "SIGHUP" => 1,
+        "SIGINT" => 2,
+        "SIGQUIT" => 3,
+        "SIGABRT" => 6,
+        "SIGFPE" => 8,
+        "SIGKILL" => 9,
+        "SIGSEGV" => 11,
+        "SIGPIPE" => 13,
+        "SIGALRM" => 14,
+        "SIGTERM" => 15,
+        "signal:SIGTERM" => 15,
+        other => {
+            if let Some(rest) = other.strip_prefix("SIG") {
+                if !rest.is_empty() && rest.chars().all(|c| c.is_ascii_digit()) {
+                    rest.parse::<i32>().ok()?
+                } else {
+                    return None;
+                }
+            } else if let Some(rest) = other.strip_prefix("signal:") {
+                rest.parse::<i32>().ok()?
+            } else {
+                return None;
+            }
+        }
+    };
+    Some(128 + n)
+}
+
 #[derive(Debug, Clone)]
 pub struct SerialTaskResultInput {
     pub task_id: String,

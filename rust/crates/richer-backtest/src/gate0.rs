@@ -15,8 +15,11 @@
 //!   narrativeCallCondition, narrativeTriggerCondition,
 //!   narrativePrefetchCondition.
 //! - Experiment-owned explicit `enabled:true` on default-off services
-//!   (including `gmgnWalletStats`) and `onlineProfile` => fail-fast; base
-//!   config `preBuyCheck` and `corpusEnrich` base `true` never trigger.
+//!   `S={gmgnPreBuy,gmgnWalletStats,accountHealthCheck,gmgnEntryCheck}` and
+//!   `onlineProfile` => fail-fast; `observationSignals` is excluded (abstract
+//!   r5 Lead B3: in scope, default-off, explicit enabled never fail-fast;
+//!   Backtest has zero wiring); base config `preBuyCheck` and `corpusEnrich`
+//!   base `true` never trigger.
 //! - `preBuyCheckResult.reason` shared rules live in [`crate::prebuy`].
 
 use richer_strategy::strategy::gate0::{
@@ -61,12 +64,12 @@ pub const GATE0_LEG_FIELDS: &[(&str, &str)] = &[
     ),
 ];
 
+/// E8 default-off service set (abstract r5: `observationSignals` excluded).
 pub const DEFAULT_OFF_SERVICES: &[&str] = &[
     "gmgnPreBuy",
     "gmgnWalletStats",
     "accountHealthCheck",
     "gmgnEntryCheck",
-    "observationSignals",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -102,6 +105,10 @@ pub struct Gate0Violation {
     pub leg_id: Option<String>,
     pub module: Option<String>,
     pub key: Option<String>,
+    /// JS `JSON.stringify(value)` text (`value.js_json_stringify()`); in
+    /// [`Gate0Violation::to_json`] this is serialized as a JSON **string**
+    /// (e.g. `"\"v1\""`) matching the JS violation schema, not as a parsed
+    /// JSON value. Consumers needing the raw value must parse it.
     pub value: Option<String>,
     pub message: String,
 }
@@ -132,6 +139,8 @@ impl Gate0Violation {
             m.insert("key".into(), json!(k));
         }
         if let Some(v) = &self.value {
+            // Structured violation `value` is the JS `JSON.stringify` text
+            // (kept as a string for exact parity with JS violation objects).
             m.insert("value".into(), json!(v));
         }
         m.insert("message".into(), json!(self.message));
@@ -602,16 +611,17 @@ fn scan_legs(pack: &Gate0PackInput) -> Vec<Gate0Violation> {
     out
 }
 
-/// Evaluate Gate 0 checks. Aggregates all violations in fixed order (r4):
-/// config E1 (gang) -> E5 -> E6 -> E7 -> E8 -> modules (E2 helper -> E2b)
-/// -> buyLegs -> sellLegs.
-pub fn check_gate0(input: &Gate0Input) -> Result<(), Gate0Error> {
-    let platform = object_get(input.experiment_config, "platform")
+fn platform_of(config: &JsVal) -> String {
+    object_get(config, "platform")
         .and_then(|v| match v {
             JsVal::String(s) => Some(s.clone()),
             _ => None,
         })
-        .unwrap_or_else(|| "fourmeme".to_string());
+        .unwrap_or_else(|| "fourmeme".to_string())
+}
+
+fn collect_config_violations(input: &Gate0Input) -> Vec<Gate0Violation> {
+    let platform = platform_of(input.experiment_config);
     let mut violations: Vec<Gate0Violation> = Vec::new();
     violations.extend(scan_gang(
         input.experiment_config,
@@ -619,15 +629,55 @@ pub fn check_gate0(input: &Gate0Input) -> Result<(), Gate0Error> {
         input.has_gang_token_meta,
     ));
     violations.extend(scan_config(input.experiment_config, &platform));
-    if let Some(pack) = input.pack {
-        violations.extend(scan_modules(pack));
-        violations.extend(scan_legs(pack));
-    }
+    violations
+}
+
+fn to_gate0_result(violations: Vec<Gate0Violation>) -> Result<(), Gate0Error> {
     if violations.is_empty() {
         Ok(())
     } else {
         Err(Gate0Error::from_violations(violations))
     }
+}
+
+/// Phase 1 (fixed order ①): experiment config E1 gang -> E5 -> E6 -> E7 -> E8.
+pub fn check_gate0_config(input: &Gate0Input) -> Result<(), Gate0Error> {
+    to_gate0_result(collect_config_violations(input))
+}
+
+/// Phase 2 (fixed order ③④): pack `modules` E2 helper (M3, own-key order) ->
+/// E2b unified-v2 completeness (U1/U2/U3). Must run BEFORE `resolveModules`.
+pub fn check_gate0_modules(input: &Gate0Input) -> Result<(), Gate0Error> {
+    let mut violations = Vec::new();
+    if let Some(pack) = input.pack {
+        violations.extend(scan_modules(pack));
+    }
+    to_gate0_result(violations)
+}
+
+/// Phase 3 (fixed order ⑦): E3/E4 buyLegs/sellLegs seven legacy fields. Must
+/// run AFTER `resolveModules`/standard pack validation.
+pub fn check_gate0_legs(input: &Gate0Input) -> Result<(), Gate0Error> {
+    let mut violations = Vec::new();
+    if let Some(pack) = input.pack {
+        violations.extend(scan_legs(pack));
+    }
+    to_gate0_result(violations)
+}
+
+/// Evaluate all Gate 0 checks. Aggregates all violations in fixed order (r4):
+/// config E1 (gang) -> E5 -> E6 -> E7 -> E8 -> modules (E2 helper -> E2b)
+/// -> buyLegs -> sellLegs.
+///
+/// Engine startup calls the phase functions separately so E3/E4 run only after
+/// `resolveModules`/standard validation (M5 §3.6.2).
+pub fn check_gate0(input: &Gate0Input) -> Result<(), Gate0Error> {
+    let mut violations = collect_config_violations(input);
+    if let Some(pack) = input.pack {
+        violations.extend(scan_modules(pack));
+        violations.extend(scan_legs(pack));
+    }
+    to_gate0_result(violations)
 }
 
 /// Convenience entry: parse config JSON text + optional pack definition JSON

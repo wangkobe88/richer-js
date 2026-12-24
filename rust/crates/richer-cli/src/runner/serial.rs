@@ -7,9 +7,13 @@
 use richer_backtest::task_result::TaskLogFile;
 use richer_core::jsnum;
 
-use crate::runner::dispatch::{build_engine_command, EngineKind};
+use crate::runner::dispatch::{
+    build_engine_command, should_fallback_to_js, EngineKind,
+};
 use crate::runner::gate::{self, GateMode};
-use crate::runner::result::{collect_serial_task_result, SerialTaskResultInput};
+use crate::runner::result::{
+    collect_serial_task_result, signal_wait_status, SerialTaskResultInput,
+};
 use crate::runner::traits::{ChildExit, ChildHandle, ExperimentQuery, SpawnSpec, VersionProbe};
 use crate::runner::driver::{DriverDeps, RunnerConfig};
 
@@ -208,17 +212,45 @@ impl<'a> SerialDriver<'a> {
             env: self.config.base_env.clone(),
             out_path: out_path.clone(),
         };
-        match self.deps.spawner.spawn(&spec) {
+        let spawned = match self.deps.spawner.spawn(&spec) {
+            Ok(h) => Ok(h),
+            Err(err) => {
+                if should_fallback_to_js(self.config.engine, self.config.engine_fallback, &err) {
+                    self.note(&format!(
+                        "▷ {} ENGINE=rust spawn 级故障，按 ENGINE_FALLBACK=js 回退: {}",
+                        id, err.message
+                    ));
+                    let js_cmd = build_engine_command(
+                        EngineKind::Js,
+                        &self.config.node_bin,
+                        &self.config.richer_bin,
+                        &id,
+                    );
+                    let js_spec = SpawnSpec {
+                        program: js_cmd.program,
+                        args: js_cmd.args,
+                        cwd: self.config.work_tree.clone(),
+                        env: self.config.base_env.clone(),
+                        out_path: out_path.clone(),
+                    };
+                    self.deps.spawner.spawn(&js_spec).map_err(|e2| e2.message)
+                } else {
+                    Err(err.message)
+                }
+            }
+        };
+        let t0_ms = self.now_ms();
+        match spawned {
             Ok(handle) => {
                 self.active = Some(SerialActive {
                     task_id: id,
-                    t0_ms: self.now_ms(),
+                    t0_ms,
                     timed_out: false,
                     handle,
                 });
             }
-            Err(e) => {
-                self.note(&format!("FAIL {} spawn 失败: {}", id, e.message));
+            Err(msg) => {
+                self.note(&format!("FAIL {} spawn 失败: {}", id, msg));
                 // Treat as failed task (rc=1): continue to the next id, or finalize.
                 self.next_index += 1;
                 self.rc = 1;
@@ -267,9 +299,14 @@ impl<'a> SerialDriver<'a> {
             .git
             .rev_parse_short_head()
             .unwrap_or_else(|_| self.head.clone());
+        // Shell `wait` reports signal termination as numeric 128+N (e.g. 143
+        // for SIGTERM), not JS parallel's `signal:SIGTERM` string.
+        let exit_code = exit
+            .code
+            .or_else(|| signal_wait_status(exit.signal.as_deref()));
         let input = SerialTaskResultInput {
             task_id: id.clone(),
-            code: exit.code,
+            code: exit_code,
             elapsed_ms,
             log_files,
             logs_dir: self.config.log_dir.clone(),
@@ -289,16 +326,17 @@ impl<'a> SerialDriver<'a> {
             }
             return;
         }
-        for line in &res.note_lines {
-            self.note(line);
-        }
+        // Shell order: `{ echo ... } | tee done.txt | tee -a summary` FIRST,
+        // then per-check `note "FAIL ..."` lines, then success summary note.
         let _ = self
             .deps
             .fs
             .write_file(&self.done_path(&id), &res.done_text);
-        // `tee done | tee -a summary`: done text goes to stdout + summary raw.
         self.deps.fs.print_stdout(&res.done_text);
         self.append_summary_raw(&res.done_text);
+        for line in &res.note_lines {
+            self.note(line);
+        }
         if let Some(summary_line) = &res.summary_line {
             self.note(summary_line);
         }

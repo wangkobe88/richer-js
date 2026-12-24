@@ -398,7 +398,7 @@ this._eventRecordingConfig = {
     ```
     info `📦 策略包解析 | name vVer | 买${def.buyLegs.length - disabledLegs.length}/${def.sellLegs.length} 腿…burstCooldown=…modules=…卖出点位类型…`。
 13. **审计写回 best-effort**：`merged = {...cfg, strategyResolved: _strategyResolved}`；`ExperimentFactory.getInstance().updateConfig(expId, merged)`；返回 `success===false` → warn「strategyResolved 审计写回失败（不影响启动）」；否则 `this._experiment.config = merged`；抛异常 catch warn「strategyResolved 审计写回异常（不影响启动）」。
-- **M5 Gate 0 判定表（Lead 裁定已闭合，r3 权威）**：见 §3.6（E1–E11 + B1 unified-v2 判定表 + 错误文案 + 允许零调用矩阵）；Rust 启动在**任何 DB 写/门服务实例化/collector 启动之前**执行，失败 → 启动流程置 `experiments.status='failed'`（不写 stopped_at）并退出码 1（main.js/run-engine 既有传播）；不得构造 FA/门服务/StrategyEngine/PreBuy/Narrative/GMGN/OPB/语料服务。
+- **M5 Gate 0 判定表（Lead 裁定已闭合，r3 权威）**：见 §3.6（E1–E11 + B1 unified-v2 判定表 + 错误文案 + 允许零调用矩阵）；Rust 启动在**任何 DB 写/门服务实例化/collector 启动之前**执行，失败 → 启动流程置 `experiments.status='failed'`（**启动失败路径**：main.js catch → `ExperimentFactory.updateStatus(id,'failed')` → payload `{status:'failed', stopped_at:Clock ISO}`（无 `updated_at`；两次 Date 取第二）；**仅回放内部 `_updateExperimentStatus('failed')` 不写 stopped_at**）并退出码 1（main.js/run-engine 既有传播）；不得构造 FA/门服务/StrategyEngine/PreBuy/Narrative/GMGN/OPB/语料服务。
 
 ### 3.3 服务配置解析（M5 构造）
 
@@ -472,7 +472,7 @@ this._eventRecordingConfig = {
 
 ### 3.6 Gate 0 启动 fail-fast 判定表（r5 权威：Lead 裁定 + M3 `gate0.rs` 复用 + M5 仅 unified v2 门层；Observation 为例外）
 
-> 时机与固定顺序（r3 唯一口径，§3.6.2 同文）：`initialize` 内按固定顺序执行——**① 实验 config 检查 E1/E5/E6/E7/E8（键序 E1→E5→E6→E7→E8）→ ② 读策略包（`_resolveStrategyPack`）→ ③ M3 `assert_gate0_jev_modules_allowed(def.modules)`（非 v2）→ ④ M5 unified-v2 完整性检查 E2b（U1/U2/U3）→ ⑤ `resolveModules`/`assertModuleKey` 纯解析 → ⑥ pointType/卖腿/腿绑定标准校验 → ⑦ E3/E4（buyLegs/sellLegs 逐腿）→ ⑧ 组装/加载策略**。以上全部**先于任何门服务实例化/FA 构造/DB 写/collector 启动**；E1 的 token meta 只读检查在 config 阶段完成（无写）。失败返回 `Err`/抛 `StrategyError`（`message` 含 `BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY`），CLI 启动流程置 `experiments.status='failed'`（不写 `stopped_at`）、释放锁、exit 1；不得构造 `PreBuyCheckService`/`GmgnRiskCheckService`/`NarrativeDirectCaller`/`SameNarrativeLeaderService`/`GmgnPreBuyService`/`AccountHealthMonitor`/`GmgnEntryCheckService`/`OnlineProfileBuilder`/`TokenCorpusEnricher`/`JevClient`、不得写 signals/trades/stats/portfolio_snapshots。**`ObservationSignalService` 例外（Lead B3）**：Gate 0 拒启路径不构造；Gate 0 通过后仅实验 `observationSignals.enabled===true` 才构造（构造/init 失败 catch→null+error 日志交易继续，不走 E8 fail-fast；traders-live §4.10.6.1）。
+> 时机与固定顺序（r3 唯一口径，§3.6.2 同文）：`initialize` 内按固定顺序执行——**① 实验 config 检查 E1/E5/E6/E7/E8（键序 E1→E5→E6→E7→E8）→ ② 读策略包（`_resolveStrategyPack`）→ ③ M3 `assert_gate0_jev_modules_allowed(def.modules)`（非 v2）→ ④ M5 unified-v2 完整性检查 E2b（U1/U2/U3）→ ⑤ `resolveModules`/`assertModuleKey` 纯解析 → ⑥ pointType/卖腿/腿绑定标准校验 → ⑦ E3/E4（buyLegs/sellLegs 逐腿）→ ⑧ 组装/加载策略**。以上全部**先于任何门服务实例化/FA 构造/DB 写/collector 启动**；E1 的 token meta 只读检查在 config 阶段完成（无写）。失败返回 `Err`/抛 `StrategyError`（`message` 含 `BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY`），CLI 启动流程置 `experiments.status='failed'`（**启动失败路径**：`ExperimentFactory.updateStatus('failed')` → `{status:'failed', stopped_at}`，无 `updated_at`；两次 `ExperimentStatusStoppedAt` 取第二；与回放内部 `_updateExperimentStatus('failed')` 的 `{status, updated_at}` 无 stopped_at 区分）、释放锁、exit 1；不得构造 `PreBuyCheckService`/`GmgnRiskCheckService`/`NarrativeDirectCaller`/`SameNarrativeLeaderService`/`GmgnPreBuyService`/`AccountHealthMonitor`/`GmgnEntryCheckService`/`OnlineProfileBuilder`/`TokenCorpusEnricher`/`JevClient`、不得写 signals/trades/stats/portfolio_snapshots。**`ObservationSignalService` 例外（Lead B3）**：Gate 0 拒启路径不构造；Gate 0 通过后仅实验 `observationSignals.enabled===true` 才构造（构造/init 失败 catch→null+error 日志交易继续，不走 E8 fail-fast；traders-live §4.10.6.1）。
 
 #### 3.6.1 M3 helper 单一复用（B3，禁止另写 helper / 错误码 / 文案）
 
@@ -851,7 +851,7 @@ this._eventRecordingConfig = {
 - **`_sendSignalNotificationWithFilter`**（L1009-1084）：`mode===BACKTEST` return；`!eventRecordingConfig.enabled` return；无 composedSignal → SELECT *（失败 warn return）；`isExecuted = signal.executed===true`；`onlyExecuted && !isExecuted` → return；`action==='buy'` → `_shouldSendBuyNotification(signal,isExecuted)`；`action==='sell'` 且 `sellSignals==='none'` → return；`experimentInfo={id: experimentId, mode, name: experiment?.experimentName || experiment?.config?.name || null, blockchain: blockchain==='all' ? 'bsc' : (blockchain || experiment?.blockchain || 'bsc')}`；`await _eventService.createEvent(signal, experimentInfo)`；catch warn「发送信号通知失败」。
 - **`_shouldSendBuyNotification`**：tokenAddress lower（空→false）；state 从 `_tokenBuyNotificationState` 或 init（`{buySignalCount:0}` 并 set）；`state.buySignalCount >= 50` → false；`state.buySignalCount++`；`eventRecordingConfig.buySignalIndices.has(count)`。
 - **`_parseSignalIndices`**：非字符串/空 → `new Set([1,3])`；按 `/` split → `parseInt(trim,10)` → filter `!isNaN && >0`；空集 → `new Set([1,3])`。
-- **`_updateExperimentStatus(status)`**（L1648-1677）：`updateData={status, updated_at: ISO now}`；`status==='running'` → `started_at=ISO now; stopped_at=null`；`status ∈ {'stopped','completed','error'}` → `stopped_at=ISO now`（**`failed` 不写 stopped_at；`wss_down`/`initializing` 不写**）；UPDATE experiments eq id；error log。
+- **`_updateExperimentStatus(status)`**（L1648-1677）：`updateData={status, updated_at: ISO now}`；`status==='running'` → `started_at=ISO now; stopped_at=null`（显式 null）；`status ∈ {'stopped','completed','error'}` → `stopped_at=ISO now`（**回放内部 `failed` 不写 stopped_at；`wss_down`/`initializing` 不写**）；UPDATE experiments eq id；error log。**启动失败不走本方法**：main.js catch 调 `ExperimentFactory.updateStatus(id,'failed')` → `updateData={status:'failed'}` + `stopped_at=new Date().toISOString()` 两次（第二次覆盖），无 `updated_at`；`initializing` → 仅 `{status:'initializing'}`（无 Date 调用）。
 - **`_calculateAndSaveStats()`**：`!statsEnabled` return；`statsService = new ExperimentStatsService()`；`stats = await calculateExperimentStats(expId)`；UPDATE experiments `.update({stats})`；error throw `保存统计数据失败: …`；info；catch error log「计算统计数据失败」。`ExperimentStatsService` 算法/FIFO/输出形状属 M2 配套 spec（`richer-backtest/tick-cache-writebuffer-stats.md` §4）；M5 只负责实时定时调用与 `experiments.stats` 写回耦合（`statsConfig.interval/enabled`）。
 - **`_checkAndCalculateStats()`**：`!statsEnabled || !statsInterval` return；`now=Date.now()`；`!lastStatsTime || now - lastStatsTime >= interval` → `await _calculateAndSaveStats(); _lastStatsTime=now`。
 - **`_checkAndCalculateStatsForBacktest(virtualTime)`**：同款以 virtualTime 判（M2 用）。
@@ -1456,7 +1456,7 @@ M3 权威见 `tpa-sell-gate.md` §3.3-§3.7；本节锁 M5 接线与副作用：
 - **`roundLedger` 与 PM cash 费用口径**：virtual 买入 `amountInBNB` USD 名义；PM 扣 `tradeValue*1.005`；轮账本按名义（不含费）；M2 已锁。
 - **`_updateSignalStatus` 的 `executed_at` 用墙钟**（回测 M2 用注入 Clock 的契约覆盖；M5 real 用真实墙钟→Rust 注入 Clock 便于确定性测试，但生产墙钟语义）。`execution_reason` reason 覆盖 message。
 - **`normal` 丢弃路径**：M2 缺省不写 signal 行（`writeNormalSignals=false`）；M5 写行且 `execution_status:'blocked'`、**不调 `_updateSignalStatus`**（**Lead 裁定 OQ-M5-5 已闭合**；M2 自身保留缺省不写行，差异在 **spec 内登记**〔M2 §6.2/§12.1 C23 + §3.7 S5〕，**非 `divergence.json` 条目**）。
-- **`failed` 实验状态不写 `stopped_at`**（`_updateExperimentStatus`）；M2 C6 同。
+- **回放内部 `failed` 实验状态不写 `stopped_at`**（`_updateExperimentStatus('failed')` → `{status, updated_at}`）；**启动期失败**（main.js catch → `ExperimentFactory.updateStatus('failed')`）写 `{status:'failed', stopped_at}`（无 `updated_at`，两次 Date 取第二）；M2 §5.2.5/C6 同步区分。
 - **`_roundSummary` 名存实亡**：M2 C6/§9.5 同；`getMetrics().summary` undefined。
 - **`RoundSummary` / `metrics` 计数 quirk**：**Lead quirk parity 已闭合（OQ-M5-6/7 关闭）：默认逐位复刻**（metrics 恒 0；RoundSummary 无统计字段；`_eventRecordingConfig` 仅构造读取）。
 - **`preBuyCheckResult.reason`**：JS/M5 纯跳过路径写 `preBuyCheckResult={canBuy:true, checkReason:'跳过购买前检查'}`，metadata `preBuyCheckResult.reason = checkReason || 'passed'` = **`'跳过购买前检查'`**（M2 §2.7 C2 已于 `0b039f8c` 同步为 `reason = checkReason || 'passed'` → 纯跳过 `'跳过购买前检查'`；§3.7 S4 已闭合）。
@@ -1589,7 +1589,7 @@ M3 权威见 `tpa-sell-gate.md` §3.3-§3.7；本节锁 M5 接线与副作用：
     - `externalTrailingExit` 接管闸对 `_emitSellSignal` 仅例外 strategy.id==='externalTrailingExit'；扫描函数跳过 externalManaged；
     - `_handleGraduation` 非 live 卖出失败的幂等重试由扫描兜底；live 只告警+外盘接管；
     - `_restoreHeldTokenPoolState` 双平台缺 platform → null 不冒充；
-    - `session` 信号终态 `.executed_at` 墙钟/`failed` 实验 status 不写 stopped_at；
+    - `session` 信号终态 `.executed_at` 墙钟/回放内部 `failed` 实验 status 不写 stopped_at（启动失败路径写 `{status,stopped_at}`）；
     - `_manualBuyLocks` 双拦截（入口静默 + 执行前写 failed）。
 
 ### 13.2 差分 fuzz 建议（零 DB 零网络）

@@ -15,10 +15,12 @@ use richer_backtest::determinism::{
     Clock, ClockSite, IdGenerator, SystemIdGenerator, SystemSiteClock,
 };
 use richer_backtest::engine::{
-    BacktestEngine, BacktestEngineOptions, BACKTEST_UNIMPLEMENTED_CODE,
+    validate_pack_standard, BacktestEngine, BacktestEngineOptions, BACKTEST_UNIMPLEMENTED_CODE,
     BACKTEST_UNIMPLEMENTED_MESSAGE,
 };
-use richer_backtest::gate0::{check_gate0, json_value_to_js_val, Gate0Input};
+use richer_backtest::gate0::{
+    check_gate0_config, check_gate0_legs, check_gate0_modules, json_value_to_js_val, Gate0Input,
+};
 use richer_backtest::js_json::JsonValue;
 use richer_strategy::PackRow;
 
@@ -106,24 +108,141 @@ pub struct ExperimentRecord {
     pub config: JsonValue,
 }
 
+/// Tri-state field in an `experiments` UPDATE payload: JS update objects
+/// distinguish an absent key from an explicit `null` (`running` clears stale
+/// `stopped_at` with `stopped_at: null`) from an ISO string.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StatusField {
+    Omitted,
+    Null,
+    Value(String),
+}
+
+impl StatusField {
+    pub fn as_str(&self) -> Option<&str> {
+        match self {
+            StatusField::Value(s) => Some(s.as_str()),
+            _ => None,
+        }
+    }
+    pub fn is_omitted(&self) -> bool {
+        matches!(self, StatusField::Omitted)
+    }
+    pub fn is_null(&self) -> bool {
+        matches!(self, StatusField::Null)
+    }
+}
+
+/// Exact `experiments` UPDATE payload (JS source order: status, updated_at,
+/// started_at, stopped_at). Mirrors:
+/// - `_updateExperimentStatus('running')`: `{status, updated_at, started_at, stopped_at:null}`
+/// - `_updateExperimentStatus('completed'|'stopped')`: `{status, updated_at, stopped_at}`
+/// - `_updateExperimentStatus('failed')` (replay internal): `{status, updated_at}` (no stopped_at)
+/// - `ExperimentFactory.updateStatus('initializing')`: `{status}` only
+/// - `ExperimentFactory.updateStatus('failed')` (main.js startup catch): `{status, stopped_at}`
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StatusUpdate {
     pub status: String,
-    pub updated_at: String,
-    pub started_at: Option<String>,
-    pub stopped_at: Option<String>,
+    pub updated_at: Option<String>,
+    pub started_at: StatusField,
+    pub stopped_at: StatusField,
 }
 
 impl StatusUpdate {
+    /// `ExperimentFactory.updateStatus(id, 'initializing')`: payload only
+    /// `{status:'initializing'}` (no updated_at, no Date call).
+    pub fn initializing() -> StatusUpdate {
+        StatusUpdate {
+            status: "initializing".to_string(),
+            updated_at: None,
+            started_at: StatusField::Omitted,
+            stopped_at: StatusField::Omitted,
+        }
+    }
+
+    /// `_updateExperimentStatus('running')`: updated_at + started_at are two
+    /// independent Date calls; `stopped_at: null` explicitly clears stale value.
+    pub fn running(updated_at: String, started_at: String) -> StatusUpdate {
+        StatusUpdate {
+            status: "running".to_string(),
+            updated_at: Some(updated_at),
+            started_at: StatusField::Value(started_at),
+            stopped_at: StatusField::Null,
+        }
+    }
+
+    /// `ExperimentFactory.updateStatus(id, 'failed')` from main.js startup
+    /// catch: `{status:'failed', stopped_at}` (no updated_at; JS calls
+    /// `new Date()` twice, the second overwrites stopped_at).
+    pub fn startup_failed(stopped_at: String) -> StatusUpdate {
+        StatusUpdate {
+            status: "failed".to_string(),
+            updated_at: None,
+            started_at: StatusField::Omitted,
+            stopped_at: StatusField::Value(stopped_at),
+        }
+    }
+
+    /// `_updateExperimentStatus('failed')` replay-internal terminal state:
+    /// `{status:'failed', updated_at}` with NO stopped_at (Q-STATUS-FAILED).
+    pub fn replay_failed(updated_at: String) -> StatusUpdate {
+        StatusUpdate {
+            status: "failed".to_string(),
+            updated_at: Some(updated_at),
+            started_at: StatusField::Omitted,
+            stopped_at: StatusField::Omitted,
+        }
+    }
+
+    /// `_updateExperimentStatus('completed')`: `{status, updated_at, stopped_at}`.
+    pub fn completed(updated_at: String, stopped_at: String) -> StatusUpdate {
+        StatusUpdate {
+            status: "completed".to_string(),
+            updated_at: Some(updated_at),
+            started_at: StatusField::Omitted,
+            stopped_at: StatusField::Value(stopped_at),
+        }
+    }
+
+    pub fn updated_at(&self) -> Option<&str> {
+        self.updated_at.as_deref()
+    }
+    pub fn started_at(&self) -> Option<&str> {
+        self.started_at.as_str()
+    }
+    pub fn stopped_at(&self) -> Option<&str> {
+        self.stopped_at.as_str()
+    }
+    pub fn has_updated_at(&self) -> bool {
+        self.updated_at.is_some()
+    }
+    pub fn has_stopped_at(&self) -> bool {
+        !self.stopped_at.is_omitted()
+    }
+
     pub fn to_json(&self) -> serde_json::Value {
         let mut m = serde_json::Map::new();
         m.insert("status".into(), serde_json::json!(self.status));
-        m.insert("updated_at".into(), serde_json::json!(self.updated_at));
-        if let Some(s) = &self.started_at {
-            m.insert("started_at".into(), serde_json::json!(s));
+        if let Some(u) = &self.updated_at {
+            m.insert("updated_at".into(), serde_json::json!(u));
         }
-        if let Some(s) = &self.stopped_at {
-            m.insert("stopped_at".into(), serde_json::json!(s));
+        match &self.started_at {
+            StatusField::Omitted => {}
+            StatusField::Null => {
+                m.insert("started_at".into(), serde_json::Value::Null);
+            }
+            StatusField::Value(s) => {
+                m.insert("started_at".into(), serde_json::json!(s));
+            }
+        }
+        match &self.stopped_at {
+            StatusField::Omitted => {}
+            StatusField::Null => {
+                m.insert("stopped_at".into(), serde_json::Value::Null);
+            }
+            StatusField::Value(s) => {
+                m.insert("stopped_at".into(), serde_json::json!(s));
+            }
         }
         serde_json::Value::Object(m)
     }
@@ -213,7 +332,7 @@ impl BacktestEngineRun for SkeletonEngine {
         // ① config-phase Gate 0 checks (E1 -> E5 -> E6 -> E7 -> E8) precede any
         // strategy pack DB read (r4 fixed order).
         let config_only = Gate0Input::new(&cfg_js, None);
-        check_gate0(&config_only)
+        check_gate0_config(&config_only)
             .map_err(|e| EngineStartError::new(&e.code, e.message))?;
 
         let strategy_id = match ctx.record.config.get("strategyId") {
@@ -243,9 +362,18 @@ impl BacktestEngineRun for SkeletonEngine {
                 platforms: None,
                 has_gang_token_meta: false,
             };
-            // ② ③ ④: E2 non-v2 + E2b unified-v2 completeness + E3/E4 leg fields.
-            check_gate0(&gate_input)
+            // ③④: E2 non-v2 + E2b unified-v2 completeness (before resolveModules).
+            check_gate0_modules(&gate_input)
                 .map_err(|e| EngineStartError::new(&e.code, e.message))?;
+            // ⑤⑥: standard validation (`resolveModules`/`assertModuleKey` +
+            // pointType/sell-leg/leg-binding checks) BEFORE E3/E4. Uses a
+            // placeholder resolved_at so an invalid pack consumes no clock.
+            validate_pack_standard(&cfg_js, &row.definition)
+                .map_err(|e| EngineStartError::new(e.code(), e.message()))?;
+            // ⑦: E3/E4 leg fields (after standard validation).
+            check_gate0_legs(&gate_input)
+                .map_err(|e| EngineStartError::new(&e.code, e.message))?;
+            // ⑧: assemble resolved pack with injected resolvedAt clock.
             let resolved_at = self
                 .clock
                 .now_iso(ClockSite::StrategyResolvedAt)
@@ -372,17 +500,23 @@ impl<'a> BacktestApp<'a> {
         self.clock.now_iso(site).map_err(|e| e.0)
     }
 
+    /// Replay-internal `_updateExperimentStatus('failed')`: `{status, updated_at}`
+    /// and NO stopped_at (Q-STATUS-FAILED).
     fn update_failed(&self, id: &str) -> Result<(), String> {
         let updated_at = self.iso(ClockSite::ExperimentStatusUpdatedAt)?;
-        self.repo.update_status(
-            id,
-            &StatusUpdate {
-                status: "failed".to_string(),
-                updated_at,
-                started_at: None,
-                stopped_at: None, // failed 不写 stopped_at (C6)
-            },
-        )
+        self.repo
+            .update_status(id, &StatusUpdate::replay_failed(updated_at))
+    }
+
+    /// Startup failure via main.js catch → `ExperimentFactory.updateStatus(id,'failed')`:
+    /// payload `{status:'failed', stopped_at}` (no updated_at). JS evaluates
+    /// `new Date().toISOString()` twice for stopped_at; the second value wins,
+    /// so consume two `ExperimentStatusStoppedAt` clock readings exactly.
+    fn update_failed_startup(&self, id: &str) -> Result<(), String> {
+        let _first_stopped_at = self.iso(ClockSite::ExperimentStatusStoppedAt)?;
+        let stopped_at = self.iso(ClockSite::ExperimentStatusStoppedAt)?;
+        self.repo
+            .update_status(id, &StatusUpdate::startup_failed(stopped_at))
     }
 
     fn startup_fail(&self, id: &str, msg: &str, release_lock: bool) -> i32 {
@@ -390,7 +524,7 @@ impl<'a> BacktestApp<'a> {
         if release_lock {
             let _ = release_experiment_lock(self.lock_fs, id);
         }
-        let _ = self.update_failed(id);
+        let _ = self.update_failed_startup(id);
         1
     }
 
@@ -421,22 +555,11 @@ impl<'a> BacktestApp<'a> {
         };
         if record.status != "initializing" {
             if args.force {
-                let updated_at = match self.iso(ClockSite::ExperimentStatusUpdatedAt) {
-                    Ok(s) => s,
-                    Err(e) => return self.startup_fail(id, &e, true),
-                };
-                let res = self.repo.update_status(
-                    id,
-                    &StatusUpdate {
-                        status: "initializing".to_string(),
-                        updated_at,
-                        started_at: None,
-                        stopped_at: None,
-                    },
-                );
-                if let Err(e) = res {
-                    return self.startup_fail(id, &e, true);
-                }
+                // JS main.js: `await experimentFactory.updateStatus(id,'initializing')`
+                // → payload `{status:'initializing'}` only (no updated_at, no
+                // Date call); updateStatus catches its own DB error and returns
+                // false and main.js does NOT abort on failure.
+                let _ = self.repo.update_status(id, &StatusUpdate::initializing());
             } else {
                 let msg = format!(
                     "实验{}，不能启动。只有 initializing 状态的实验才能启动。使用 --force 强制重启。",
@@ -474,15 +597,10 @@ impl<'a> BacktestApp<'a> {
             Ok(s) => s,
             Err(e) => return self.startup_fail(id, &e, true),
         };
-        if let Err(e) = self.repo.update_status(
-            id,
-            &StatusUpdate {
-                status: "running".to_string(),
-                updated_at,
-                started_at: Some(started_at),
-                stopped_at: None,
-            },
-        ) {
+        if let Err(e) = self
+            .repo
+            .update_status(id, &StatusUpdate::running(updated_at, started_at))
+        {
             return self.startup_fail(id, &e, true);
         }
 
@@ -499,15 +617,10 @@ impl<'a> BacktestApp<'a> {
                 let mut final_status_set = false;
                 match self.iso(ClockSite::ExperimentStatusStoppedAt) {
                     Ok(stopped_at) => {
-                        match self.repo.update_status(
-                            id,
-                            &StatusUpdate {
-                                status: "completed".to_string(),
-                                updated_at,
-                                started_at: None,
-                                stopped_at: Some(stopped_at),
-                            },
-                        ) {
+                        match self
+                            .repo
+                            .update_status(id, &StatusUpdate::completed(updated_at, stopped_at))
+                        {
                             Ok(()) => final_status_set = true,
                             Err(e) => {
                                 self.logger
@@ -611,7 +724,13 @@ pub fn run_backtest_cli(args: &[String]) -> i32 {
     let ids: Arc<dyn IdGenerator> = Arc::new(SystemIdGenerator);
     let log_clock = crate::logger::SystemLogClock;
     let output = crate::logger::StdLogOutput;
-    let logger = FileLogger::new("./logs", parsed.experiment_id.clone(), &log_clock, &output);
+    let logger = match FileLogger::new("./logs", parsed.experiment_id.clone(), &log_clock, &output) {
+        Ok(l) => l,
+        Err(e) => {
+            eprintln!("\n❌ 启动失败: 创建日志目录失败: {}\n", e);
+            return 1;
+        }
+    };
     let env_frozen = std::env::var("BACKTEST_TICK_CACHE_FROZEN")
         .map(|v| v == "1")
         .unwrap_or(false);

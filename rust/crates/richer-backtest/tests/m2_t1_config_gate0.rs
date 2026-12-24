@@ -5,7 +5,7 @@
 
 use richer_backtest::config::{parse_backtest_config, TokenChannel};
 use richer_backtest::coverage::{
-    check_coverage, generate_minimal_point_type_legs, generate_minimal_point_type_pack,
+    check_coverage, check_coverage_with_baseline, generate_minimal_point_type_legs, generate_minimal_point_type_pack,
     validate_fixture_expect_schema, validate_minimal_legs, Coverage, CoverageError,
     FixtureCoverageEntry, Universe, EXPECT_EXIT_OK, EXPECT_EXIT_STARTUP_FAIL_FAST,
 };
@@ -184,9 +184,9 @@ fn pure_mem_pull_ticks_cap_head_tail_and_vt() {
         let line = format!(r#"{{"id":{i},"vt":{ts},"block_number":{i},"log_index":0,"timestamp":{ts}}}"#);
         rows.push(jv(&line));
     }
-    let idx = vec![("0xtoken".to_string(), rows)];
+    let mut idx = vec![("0xtoken".to_string(), rows)];
     let out = pure::mem_pull_ticks_from_index(
-        Some(&idx),
+        Some(&mut idx),
         Some(&JsonValue::String("0xTOKEN".to_string())),
         None,
     )
@@ -197,10 +197,28 @@ fn pure_mem_pull_ticks_cap_head_tail_and_vt() {
     assert_eq!(out.rows[0].get("id").map(|v| v.js_to_number()), Some(1.0));
     // head_only = 300 + tail 3000 (no dedup overlap on 5000 rows) => first head id 1, then tail starts id 2001.
     assert_eq!(out.rows[300].get("id").map(|v| v.js_to_number()), Some(2001.0));
+    // B1: capped head rows carry patched block_time just like tail rows, and
+    // the shared input index rows were patched in place (T148d JS semantics).
+    assert_eq!(
+        out.rows[0].get("block_time").map(|v| v.js_to_string()),
+        Some("2023-11-14T22:13:20.001Z".to_string())
+    );
+    assert_eq!(
+        out.rows[300].get("block_time").map(|v| v.js_to_string()),
+        Some("2023-11-14T22:13:22.001Z".to_string())
+    );
+    assert_eq!(
+        idx[0].1[0].get("block_time").map(|v| v.js_to_string()),
+        Some("2023-11-14T22:13:20.001Z".to_string())
+    );
+    assert_eq!(
+        idx[0].1[299].get("block_time").map(|v| v.js_to_string()),
+        Some("2023-11-14T22:13:20.300Z".to_string())
+    );
 
     let anchor = 1_700_000_001_000i64 as f64;
     let out2 = pure::mem_pull_ticks_from_index(
-        Some(&idx),
+        Some(&mut idx),
         Some(&JsonValue::String("0xtoken".to_string())),
         Some(anchor),
     )
@@ -208,7 +226,89 @@ fn pure_mem_pull_ticks_cap_head_tail_and_vt() {
     assert!(!out2.capped);
     assert_eq!(out2.rows.len(), 1000);
     assert_eq!(out2.anchor_tick_count, 1000);
-    assert!(out2.rows[0].get("block_time").map(|v| v.js_to_string()).is_some());
+    assert_eq!(
+        out2.rows[0].get("block_time").map(|v| v.js_to_string()),
+        Some("2023-11-14T22:13:20.001Z".to_string())
+    );
+    // anchor-cut: fresh index, rows beyond cut are NOT patched (JS slice(0,cut) mutation only)
+    let mut rows_cut = Vec::new();
+    for i in 1..=3500 {
+        let ts = 1_700_000_000_000i64 + i;
+        let line = format!(r#"{{"id":{i},"block_number":{i},"log_index":0,"timestamp":{ts}}}"#);
+        rows_cut.push(jv(&line));
+    }
+    let mut idx_cut = vec![("0xtoken".to_string(), rows_cut)];
+    let out_cut = pure::mem_pull_ticks_from_index(
+        Some(&mut idx_cut),
+        Some(&JsonValue::String("0xtoken".to_string())),
+        Some(1_700_000_001_000.0),
+    )
+    .unwrap();
+    assert!(!out_cut.capped);
+    assert_eq!(out_cut.rows.len(), 1000);
+    assert_eq!(
+        out_cut.rows[0].get("block_time").map(|v| v.js_to_string()),
+        Some("2023-11-14T22:13:20.001Z".to_string())
+    );
+    assert!(idx_cut[0].1[999].get("block_time").is_some());
+    assert!(idx_cut[0].1[1000].get("block_time").is_none());
+    // NaN fallback parity: all-NaN comparison returns last term NaN (JS `||` final operand)
+    let empty_a = jv("{}");
+    let empty_b = jv("{}");
+    assert!(pure::compare_by_chain_order(&empty_a, &empty_b).is_nan());
+    // NaN||0||NaN -> JS returns last operand NaN (falsy fallthrough returns c)
+    let nan_zero_nan_a = jv(r#"{"block_number":null,"log_index":0,"id":"x"}"#);
+    let nan_zero_nan_b = jv(r#"{"block_number":0,"log_index":0,"id":0}"#);
+    assert!(pure::compare_by_chain_order(&nan_zero_nan_a, &nan_zero_nan_b).is_nan());
+}
+
+#[test]
+fn pure_mem_pull_capped_block_time_fixture_b1() {
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/backtest");
+    let text = std::fs::read_to_string(root.join("mem-pull/mem_pull_capped_block_time.json")).unwrap();
+    let fixture: Value = serde_json::from_str(&text).unwrap();
+    let fx = &fixture["fixtures"][0];
+    let input = &fx["input"];
+    let expected = &fx["expected"];
+    let row_count = input["rowCount"].as_u64().unwrap() as usize;
+    let base = input["timestampBaseMs"].as_i64().unwrap();
+    let step = input["stepMs"].as_i64().unwrap();
+    let mut rows = Vec::with_capacity(row_count);
+    for i in 1..=row_count {
+        let ts = base + (i as i64) * step;
+        rows.push(jv(&format!(
+            r#"{{"id":{i},"vt":{ts},"block_number":{i},"log_index":0,"timestamp":{ts}}}"#
+        )));
+    }
+    let mut idx = vec![(input["indexToken"].as_str().unwrap().to_string(), rows)];
+    let anchor = input["anchorMs"].as_f64();
+    let out = pure::mem_pull_ticks_from_index(
+        Some(&mut idx),
+        Some(&JsonValue::String(input["tokenAddress"].as_str().unwrap().to_string())),
+        anchor,
+    )
+    .unwrap();
+    assert_eq!(out.capped, expected["capped"].as_bool().unwrap());
+    assert_eq!(out.rows.len(), expected["rows"].as_u64().unwrap() as usize);
+    assert_eq!(out.anchor_tick_count, expected["anchorTickCount"].as_u64().unwrap() as usize);
+    assert_eq!(out.rows[0].get("id").map(|v| v.js_to_number()), Some(expected["firstId"].as_f64().unwrap()));
+    assert_eq!(out.rows[300].get("id").map(|v| v.js_to_number()), Some(expected["tailFirstId"].as_f64().unwrap()));
+    assert_eq!(
+        out.rows[0].get("block_time").map(|v| v.js_to_string()),
+        Some(expected["headFirstBlockTime"].as_str().unwrap().to_string())
+    );
+    assert_eq!(
+        out.rows[300].get("block_time").map(|v| v.js_to_string()),
+        Some(expected["tailFirstBlockTime"].as_str().unwrap().to_string())
+    );
+    assert_eq!(
+        idx[0].1[0].get("block_time").map(|v| v.js_to_string()),
+        Some(expected["indexRow0BlockTime"].as_str().unwrap().to_string())
+    );
+    assert_eq!(
+        idx[0].1[299].get("block_time").map(|v| v.js_to_string()),
+        Some(expected["indexRow299BlockTime"].as_str().unwrap().to_string())
+    );
 }
 
 #[test]
@@ -444,7 +544,7 @@ fn config_defaults_base_merge_and_live_keys() {
     assert_eq!(c.buy_signal_max_per_token, 5.0);
     assert_eq!(c.buy_signal_cooldown_ticks, 0.0);
     assert!(c.sell_hard_exits_enabled);
-    assert!(!c.cache_enabled || c.cache_enabled);
+    assert!(c.cache_enabled);
     assert_eq!(c.source_experiment_id, None);
     assert_eq!(c.case_collection_id, None);
     match c.token_channel() {
@@ -555,6 +655,20 @@ fn config_channels_truthy_boundaries_and_fail_fast() {
     let cs = parse_backtest_config(&init_str, None, false).unwrap();
     assert_eq!(cs.initial_balance.js_to_string(), "50");
     assert_eq!(cs.max_tick_rows, -5.0);
+    // JS coercion: truthy non-numeric string -> NaN (guard comparison false, no throw);
+    // numeric string -> Number; [] -> 0 (truthy in JS).
+    let non_num = jv(r#"{"backtest":{"sourceExperimentId":"s1","maxTickRows":"abc"}}"#);
+    let c_nan = parse_backtest_config(&non_num, None, false).unwrap();
+    assert!(c_nan.max_tick_rows.is_nan());
+    assert!(richer_backtest::tick_source::guard_max_rows(0, 10_000_000, c_nan.max_tick_rows).is_ok());
+    let num_str = jv(r#"{"backtest":{"sourceExperimentId":"s1","maxTickRows":"100"}}"#);
+    let c_str = parse_backtest_config(&num_str, None, false).unwrap();
+    assert_eq!(c_str.max_tick_rows, 100.0);
+    assert!(richer_backtest::tick_source::guard_max_rows(0, 101, c_str.max_tick_rows).is_err());
+    let empty_arr = jv(r#"{"backtest":{"sourceExperimentId":"s1","maxTickRows":[]}}"#);
+    let c_arr = parse_backtest_config(&empty_arr, None, false).unwrap();
+    assert_eq!(c_arr.max_tick_rows, 0.0);
+    assert!(richer_backtest::tick_source::guard_max_rows(0, 1, c_arr.max_tick_rows).is_err());
 }
 
 #[test]
@@ -768,7 +882,6 @@ fn gate0_config_paths_exact_messages_and_order() {
         "gmgnWalletStats",
         "accountHealthCheck",
         "gmgnEntryCheck",
-        "observationSignals",
     ] {
         let text = format!(
             r#"{{"platform":"both","fourmemeWs":{{"{svc}":{{"enabled":true}}}},"flapWs":{{"{svc}":{{"enabled":true}}}},"{svc}":{{"enabled":true}}}}"#
@@ -787,6 +900,16 @@ fn gate0_config_paths_exact_messages_and_order() {
             .map(|s| s.as_str())
             .collect::<Vec<_>>()
         );
+    }
+    // abstract r5 Lead B3: observationSignals is NOT in E8 — explicit
+    // experiment enabled:true must NOT fail Gate0 (Backtest zero wiring; no
+    // OBSERVE rows/services). Never any violation entry for observationSignals.
+    for cfg in [
+        json!({"platform":"fourmeme","fourmemeWs":{"observationSignals":{"enabled":true}}}),
+        json!({"platform":"flap","flapWs":{"observationSignals":{"enabled":true}}}),
+        json!({"platform":"both","fourmemeWs":{"observationSignals":{"enabled":true}},"flapWs":{"observationSignals":{"enabled":true}},"observationSignals":{"enabled":true}}),
+    ] {
+        assert!(gate(cfg).is_ok());
     }
     // single platform: only corresponding ws section (plus root)
     let e = gate(json!({
@@ -964,6 +1087,56 @@ fn gate0_jsons_entry_and_full_scan_order() {
 // ────────────────────────────── coverage ──────────────────────────────
 
 #[test]
+fn validate_startup_mixed_invalid_pack_flows_modules_standard_then_legs() {
+    let clock = Arc::new(ScriptedClock::new());
+    let ids = Arc::new(ScriptedIdGenerator::new());
+    let engine = BacktestEngine::new(BacktestEngineOptions {
+        clock,
+        ids,
+        base_config: Some(base_cfg()),
+        env_frozen: false,
+        cache_dir: std::path::PathBuf::from("/tmp/richer-m2t1-unused"),
+    });
+    let cfg = jv(r#"{"strategyId":"p","platform":"fourmeme","backtest":{"startTime":"2026-12-05T00:00:00Z","endTime":"2026-12-06T00:00:00Z"}}"#);
+    let mixed = parse_js_val(
+        r#"{"modules":{"bogus":"v1"},"buyLegs":[{"id":"b1","priority":1,"condition":"tokenAgeSec >= 5","preBuyCheckCondition":"x > 1"}],"sellLegs":[{"id":"s1","priority":1,"condition":"profitPercent > 100","bypassDebounce":true}]}"#,
+    )
+    .unwrap();
+    // Unknown module + legacy leg -> standard resolver error wins over E3/E4.
+    let e = engine.validate_startup(&cfg, Some(&mixed), None, false).unwrap_err();
+    assert_eq!(e.code(), "BACKTEST_STRATEGY_PACK_INVALID");
+    assert!(e.message().contains("未知模块名 \"bogus\""), "{}", e.message());
+    assert!(!e.message().contains("preBuyCheckCondition"));
+
+    // E2 non-v2 still precedes standard validation and legs.
+    let e2_pack = parse_js_val(
+        r#"{"modules":{"bogus":"v1","cheatCheck":"v1"},"buyLegs":[{"id":"b1","priority":1,"condition":"tokenAgeSec >= 5","preBuyCheckCondition":"x > 1"}],"sellLegs":[{"id":"s1","priority":1,"condition":"profitPercent > 100","bypassDebounce":true}]}"#,
+    )
+    .unwrap();
+    let e2 = engine.validate_startup(&cfg, Some(&e2_pack), None, false).unwrap_err();
+    assert!(matches!(e2, EngineError::Gate0(_)));
+    assert!(e2.message().contains("modules.cheatCheck"));
+    assert!(!e2.message().contains("preBuyCheckCondition"));
+
+    // Valid modules + legacy leg -> Gate0 E3/E4 after standard validation.
+    let leg_pack = parse_js_val(
+        r#"{"modules":{},"buyLegs":[{"id":"b1","priority":1,"condition":"tokenAgeSec >= 5","narrativePrefetchCondition":"x > 1"}],"sellLegs":[{"id":"s1","priority":1,"condition":"profitPercent > 100","bypassDebounce":true}]}"#,
+    )
+    .unwrap();
+    let e3 = engine.validate_startup(&cfg, Some(&leg_pack), None, false).unwrap_err();
+    assert!(matches!(e3, EngineError::Gate0(_)));
+    assert!(e3.message().contains("narrativePrefetchCondition"));
+
+    // observationSignals explicit enabled passes Gate0.
+    let obs = jv(r#"{"platform":"fourmeme","fourmemeWs":{"observationSignals":{"enabled":true}},"backtest":{"startTime":"2026-12-05T00:00:00Z","endTime":"2026-12-06T00:00:00Z"}}"#);
+    let pack_ok = parse_js_val(
+        r#"{"modules":{},"buyLegs":[{"id":"b1","priority":1,"condition":"tokenAgeSec >= 5"}],"sellLegs":[{"id":"s1","priority":1,"condition":"profitPercent > 100","bypassDebounce":true}]}"#,
+    )
+    .unwrap();
+    assert!(engine.validate_startup(&obs, Some(&pack_ok), None, false).is_ok());
+}
+
+#[test]
 fn coverage_universe_matrix_counts_and_registry_crosscheck() {
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
     let path = root.join("docs/rust-migration/pointtype-arm-matrix.json");
@@ -1065,6 +1238,34 @@ fn coverage_validator_schema_and_diff_gate() {
     bad_ok["expect"]["error_code"] = json!("X");
     assert!(validate_fixture_expect_schema(&bad_ok).is_err());
 
+    // Tightened validator: eng-gate0-* positive fixture also requires schema,
+    // startup_fail_fast requires settleScript=[] present (missing rejected).
+    let eng_ok_no_schema = json!({
+        "fixtureId": "eng-gate0-pos-no-schema",
+        "slice": "M5",
+        "coverage": {"pointTypes": ["a"], "sellPointTypes": [], "gateArms": [], "factorKeys": []},
+        "clockScript": {}, "idScript": {},
+        "expectMode": "exact",
+        "expect": {"exit": "ok", "error_code": null, "error_contains": [], "calls": [], "call_counts": {}}
+    });
+    let errs = validate_fixture_expect_schema(&eng_ok_no_schema).unwrap_err();
+    assert!(errs.iter().any(|e| e.contains("eng-gate0-* fixture 须 schema=")), "{:?}", errs);
+    let mut eng_ok_with_schema = eng_ok_no_schema.clone();
+    eng_ok_with_schema["schema"] = json!("m5-engine-case/v1");
+    assert!(validate_fixture_expect_schema(&eng_ok_with_schema).is_ok());
+    let mut no_settle = fail_fast.clone();
+    no_settle.as_object_mut().unwrap().remove("settleScript");
+    let errs = validate_fixture_expect_schema(&no_settle).unwrap_err();
+    assert!(errs.iter().any(|e| e.contains("settleScript=[]")), "{:?}", errs);
+    // check_coverage enforces baseline matrix scale by default.
+    let mini = Universe {
+        point_types: vec!["a".into()], sell_point_types: vec![],
+        gate_arms: vec![], factor_keys: vec![], policy_missing_arms: vec![],
+    };
+    let rep = check_coverage(&mini, &[]);
+    assert!(!rep.ok);
+    assert!(!rep.universe_errors.is_empty());
+
     // Differential gate on a mini universe
     let universe = Universe {
         point_types: vec!["a".into(), "b".into()],
@@ -1088,7 +1289,7 @@ fn coverage_validator_schema_and_diff_gate() {
         "expect": {"exit": "ok", "error_code": null, "error_contains": [], "calls": [], "call_counts": {}}
     });
     let entry = FixtureCoverageEntry::from_fixture_json(&full, true, true).unwrap();
-    let report = check_coverage(&universe, &[entry]);
+    let report = check_coverage_with_baseline(&universe, &[entry], false);
     assert!(report.ok, "{:?}", report.to_json());
     assert_eq!(report.covered_counts, (2, 1, 1, 1));
     assert_eq!(report.missing_total(), 0);
@@ -1104,7 +1305,7 @@ fn coverage_validator_schema_and_diff_gate() {
         true,
     )
     .unwrap();
-    let rep = check_coverage(&universe, &[entry_missing]);
+    let rep = check_coverage_with_baseline(&universe, &[entry_missing], false);
     assert!(!rep.ok);
     assert_eq!(rep.missing_point_types, vec!["b"]);
     assert_eq!(rep.missing_sell_point_types, vec!["s"]);
@@ -1123,10 +1324,10 @@ fn coverage_validator_schema_and_diff_gate() {
         true,
     )
     .unwrap();
-    let rep = check_coverage(&universe, &[unknown_ref]);
+    let rep = check_coverage_with_baseline(&universe, &[unknown_ref], false);
     assert!(!rep.ok);
     let invalid = FixtureCoverageEntry::from_fixture_json(&full, true, false).unwrap();
-    let rep = check_coverage(&universe, &[invalid]);
+    let rep = check_coverage_with_baseline(&universe, &[invalid], false);
     assert!(!rep.ok);
     let bad_schema = FixtureCoverageEntry::from_fixture_json(
         &json!({
@@ -1140,7 +1341,7 @@ fn coverage_validator_schema_and_diff_gate() {
     )
     .unwrap();
     assert!(!bad_schema.schema_errors.is_empty());
-    assert!(!check_coverage(&universe, &[bad_schema]).ok);
+    assert!(!check_coverage_with_baseline(&universe, &[bad_schema], false).ok);
 
     // M5 shared fixture parsing via `id` + `expect.coverage`
     let m5_fixture = json!({
@@ -1148,6 +1349,7 @@ fn coverage_validator_schema_and_diff_gate() {
         "id": "eng-gate0-u1-missing-module-001",
         "clockScript": {},
         "idScript": {},
+        "settleScript": [],
         "expectMode": "exact",
         "expect": {
             "exit": "startup_fail_fast",

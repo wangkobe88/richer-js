@@ -302,6 +302,17 @@ impl<'a> ParallelDriver<'a> {
             env: env.clone(),
             out_path: out_path.clone(),
         };
+        // JS launch(): spawn() returns synchronously, then `note("━━ id 开始…")`
+        // runs, then the child's async 'error' event emits `FAIL ... spawn 失败`.
+        // Emit the start line before handling any synchronous spawn error so
+        // output order matches JS.
+        let t0_ms = self.now_ms();
+        self.note(&format!(
+            "━━ {} 开始（MODE={}，scope={}）",
+            task_id,
+            if frozen { "frozen 只读快照" } else { "warm 正常预热" },
+            scope
+        ));
         let spawned = self.deps.spawner.spawn(&spec);
         let handle = match spawned {
             Ok(h) => Ok(h),
@@ -338,7 +349,6 @@ impl<'a> ParallelDriver<'a> {
                 }
             }
         };
-        let t0_ms = self.now_ms();
         match handle {
             Ok(h) => {
                 self.active.push(ActiveTask {
@@ -352,12 +362,6 @@ impl<'a> ParallelDriver<'a> {
                     handle: h,
                     out_path: out_path.clone(),
                 });
-                self.note(&format!(
-                    "━━ {} 开始（MODE={}，scope={}）",
-                    task_id,
-                    if frozen { "frozen 只读快照" } else { "warm 正常预热" },
-                    scope
-                ));
             }
             Err(msg) => {
                 self.note(&format!("FAIL {} spawn 失败: {}", task_id, msg));

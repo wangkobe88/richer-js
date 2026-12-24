@@ -270,6 +270,7 @@ struct FakeLogOutput {
     stdout: Mutex<String>,
     stderr: Mutex<String>,
     same_inode: Mutex<Vec<String>>,
+    ensure_dir_err: Mutex<Option<String>>,
 }
 impl FakeLogOutput {
     fn logs(&self) -> Vec<(String, String)> {
@@ -291,7 +292,10 @@ impl FakeLogOutput {
 }
 impl LogOutput for FakeLogOutput {
     fn ensure_dir(&self, _dir: &str) -> Result<(), String> {
-        Ok(())
+        match self.ensure_dir_err.lock().unwrap().clone() {
+            Some(e) => Err(e),
+            None => Ok(()),
+        }
     }
     fn append_log(&self, path: &str, content: &str) -> Result<(), String> {
         self.logs
@@ -456,7 +460,7 @@ fn instance_lock_acquire_deny_stale_and_messages() {
 fn logger_format_path_echo_and_levels() {
     let out = FakeLogOutput::default();
     let clock = FixedLogClock(1_791_152_300_417); // 2026-10-04T22:18:20.417Z
-    let logger = FileLogger::new("logs", "exp1", &clock, &out);
+    let logger = FileLogger::new("logs", "exp1", &clock, &out).unwrap();
     logger.info(Some("exp1"), "BacktestEngine", "hello");
     let path = "logs/experiment-exp1-2026-10-04.log";
     let logs = out.logs();
@@ -491,7 +495,7 @@ fn logger_format_path_echo_and_levels() {
 
     // min level suppresses info/debug, keeps warn/error
     let out2 = FakeLogOutput::default();
-    let logger2 = FileLogger::new("logs", "exp1", &clock, &out2).with_min_level(Some("WARN"));
+    let logger2 = FileLogger::new("logs", "exp1", &clock, &out2).unwrap().with_min_level(Some("WARN"));
     logger2.info(None, "T", "skip");
     logger2.debug(None, "T", "skip");
     logger2.warn(None, "T", "keep");
@@ -501,15 +505,23 @@ fn logger_format_path_echo_and_levels() {
     assert!(out2.stderr().contains("keep"));
     // unknown min level is ignored (logs everything)
     let out3 = FakeLogOutput::default();
-    let logger3 = FileLogger::new("logs", "exp1", &clock, &out3).with_min_level(Some("nope"));
+    let logger3 = FileLogger::new("logs", "exp1", &clock, &out3).unwrap().with_min_level(Some("nope"));
     logger3.debug(None, "T", "kept");
     assert_eq!(out3.logs().len(), 1);
     // empty module/exp formatting
     let out4 = FakeLogOutput::default();
-    let logger4 = FileLogger::new("logs/", "", &clock, &out4);
+    let logger4 = FileLogger::new("logs/", "", &clock, &out4).unwrap();
     logger4.log_line("INFO", None, "", "bare", None);
-    assert_eq!(out4.logs()[0].0, "logs/experiment--2026-10-04.log");
-    assert_eq!(out4.logs()[0].1, "[2026-10-04T22:18:20.417Z] [INFO] bare\n");
+    // JS: config.experimentId || 'main' — empty falls back to main.
+    assert_eq!(out4.logs()[0].0, "logs/experiment-main-2026-10-04.log");
+    assert_eq!(out4.logs()[0].1, "[2026-10-04T22:18:20.417Z] [INFO][main] bare\n");
+    // ensure_dir failure propagates like JS constructor mkdirSync throw
+    let out_fail = FakeLogOutput::default();
+    out_fail.ensure_dir_err.lock().unwrap().replace("EACCES".to_string());
+    match FileLogger::new("logs", "exp1", &clock, &out_fail) {
+        Err(e) => assert_eq!(e, "EACCES"),
+        Ok(_) => panic!("expected ensure_dir error"),
+    }
 
     // same-inode stdio echo suppression
     let out5 = FakeLogOutput::default();
@@ -517,7 +529,7 @@ fn logger_format_path_echo_and_levels() {
         .lock()
         .unwrap()
         .push("logs/experiment-exp1-2026-10-04.log".to_string());
-    let logger5 = FileLogger::new("logs", "exp1", &clock, &out5);
+    let logger5 = FileLogger::new("logs", "exp1", &clock, &out5).unwrap();
     logger5.info(None, "T", "quiet");
     assert_eq!(out5.logs().len(), 1);
     assert!(out5.stdout().is_empty());
@@ -550,7 +562,7 @@ fn app_lock_denied_exit1_no_status_change() {
     let clock = app_clock_seq(&[ClockSite::ObservationOnly]);
     let out = FakeLogOutput::default();
     let log_clock = FixedLogClock(1_700_000_000_000);
-    let logger = FileLogger::new("logs", "exp1", &log_clock, &out);
+    let logger = FileLogger::new("logs", "exp1", &log_clock, &out).unwrap();
     let rc = run_app(
         &repo,
         &engine,
@@ -578,10 +590,14 @@ fn app_experiment_missing_and_wrong_mode_and_status_without_force() {
     let proc = FakeLockProcess::new(10);
     let repo = FakeRepo::new(None);
     let engine = FakeEngine::ok();
-    let clock = app_clock_seq(&[ClockSite::ObservationOnly, ClockSite::ExperimentStatusUpdatedAt]);
+    let clock = app_clock_seq(&[
+        ClockSite::ObservationOnly,
+        ClockSite::ExperimentStatusStoppedAt,
+        ClockSite::ExperimentStatusStoppedAt,
+    ]);
     let out = FakeLogOutput::default();
     let log_clock = FixedLogClock(1_700_000_000_000);
-    let logger = FileLogger::new("logs", "exp1", &log_clock, &out);
+    let logger = FileLogger::new("logs", "exp1", &log_clock, &out).unwrap();
     let rc = run_app(
         &repo, &engine, &fs, &proc, &clock, &logger, &out,
         &BacktestArgs { experiment_id: "exp1".into(), force: false }, None, false,
@@ -591,17 +607,27 @@ fn app_experiment_missing_and_wrong_mode_and_status_without_force() {
     let ups = repo.updates();
     assert_eq!(ups.len(), 1);
     assert_eq!(ups[0].1.status, "failed");
-    assert!(ups[0].1.stopped_at.is_none());
-    assert_eq!(ups[0].1.updated_at, "2023-11-14T22:13:21.000Z");
+    // main.js catch ExperimentFactory.updateStatus('failed'): {status, stopped_at} (2 Date calls, 2nd wins)
+    assert!(!ups[0].1.has_updated_at());
+    assert_eq!(ups[0].1.stopped_at(), Some("2023-11-14T22:13:22.000Z"));
+    assert_eq!(
+        ups[0].1.to_json().to_string(),
+        r#"{"status":"failed","stopped_at":"2023-11-14T22:13:22.000Z"}"#
+    );
+    assert_eq!(clock.calls(), vec![ClockSite::ObservationOnly, ClockSite::ExperimentStatusStoppedAt, ClockSite::ExperimentStatusStoppedAt]);
     assert!(!fs.contains("/tmp/richer-js-exp-exp1.lock"));
     assert!(engine.calls().is_empty());
 
     // wrong trading mode
     let fs2 = FakeLockFs::new();
     let repo2 = FakeRepo::new(Some(record("exp1", "initializing", "virtual", "{}")));
-    let clock2 = app_clock_seq(&[ClockSite::ObservationOnly, ClockSite::ExperimentStatusUpdatedAt]);
+    let clock2 = app_clock_seq(&[
+        ClockSite::ObservationOnly,
+        ClockSite::ExperimentStatusStoppedAt,
+        ClockSite::ExperimentStatusStoppedAt,
+    ]);
     let out2 = FakeLogOutput::default();
-    let logger2 = FileLogger::new("logs", "exp1", &log_clock, &out2);
+    let logger2 = FileLogger::new("logs", "exp1", &log_clock, &out2).unwrap();
     let rc = run_app(
         &repo2, &engine, &fs2, &proc, &clock2, &logger2, &out2,
         &BacktestArgs { experiment_id: "exp1".into(), force: false }, None, false,
@@ -615,9 +641,13 @@ fn app_experiment_missing_and_wrong_mode_and_status_without_force() {
     // completed without --force
     let fs3 = FakeLockFs::new();
     let repo3 = FakeRepo::new(Some(record("exp1", "completed", "backtest", "{}")));
-    let clock3 = app_clock_seq(&[ClockSite::ObservationOnly, ClockSite::ExperimentStatusUpdatedAt]);
+    let clock3 = app_clock_seq(&[
+        ClockSite::ObservationOnly,
+        ClockSite::ExperimentStatusStoppedAt,
+        ClockSite::ExperimentStatusStoppedAt,
+    ]);
     let out3 = FakeLogOutput::default();
-    let logger3 = FileLogger::new("logs", "exp1", &log_clock, &out3);
+    let logger3 = FileLogger::new("logs", "exp1", &log_clock, &out3).unwrap();
     let rc = run_app(
         &repo3, &engine, &fs3, &proc, &clock3, &logger3, &out3,
         &BacktestArgs { experiment_id: "exp1".into(), force: false }, None, false,
@@ -638,7 +668,6 @@ fn app_force_completed_success_timestamps_and_transitions() {
     let engine = FakeEngine::ok();
     let clock = app_clock_seq(&[
         ClockSite::ObservationOnly,
-        ClockSite::ExperimentStatusUpdatedAt, // initializing
         ClockSite::ExperimentStatusUpdatedAt, // running
         ClockSite::ExperimentStatusStartedAt,
         ClockSite::ExperimentStatusUpdatedAt, // completed
@@ -646,7 +675,7 @@ fn app_force_completed_success_timestamps_and_transitions() {
     ]);
     let out = FakeLogOutput::default();
     let log_clock = FixedLogClock(1_700_000_000_000);
-    let logger = FileLogger::new("logs", "exp1", &log_clock, &out);
+    let logger = FileLogger::new("logs", "exp1", &log_clock, &out).unwrap();
     let base = richer_backtest::js_json::parse_json(r#"{"fourmemeWs":{"signalDebounceMs":222}}"#).unwrap();
     let rc = run_app(
         &repo,
@@ -666,20 +695,29 @@ fn app_force_completed_success_timestamps_and_transitions() {
     let ups = repo.updates();
     assert_eq!(ups.len(), 3);
     assert_eq!(ups[0].1.status, "initializing");
-    assert_eq!(ups[0].1.updated_at, "2023-11-14T22:13:21.000Z");
-    assert!(ups[0].1.started_at.is_none() && ups[0].1.stopped_at.is_none());
+    // ExperimentFactory.updateStatus('initializing'): payload only {status}, no updated_at
+    assert!(!ups[0].1.has_updated_at());
+    assert!(!ups[0].1.has_stopped_at());
+    assert!(ups[0].1.started_at().is_none());
+    assert_eq!(ups[0].1.to_json().to_string(), r#"{"status":"initializing"}"#);
     assert_eq!(ups[1].1.status, "running");
-    assert_eq!(ups[1].1.updated_at, "2023-11-14T22:13:22.000Z");
-    assert_eq!(ups[1].1.started_at.as_deref(), Some("2023-11-14T22:13:23.000Z"));
-    assert!(ups[1].1.stopped_at.is_none());
+    assert_eq!(ups[1].1.updated_at().unwrap(), "2023-11-14T22:13:21.000Z");
+    assert_eq!(ups[1].1.started_at(), Some("2023-11-14T22:13:22.000Z"));
+    // running explicitly clears stopped_at with JSON null
+    assert!(ups[1].1.stopped_at().is_none());
+    assert!(ups[1].1.stopped_at.is_null());
+    assert_eq!(
+        ups[1].1.to_json().to_string(),
+        r#"{"status":"running","updated_at":"2023-11-14T22:13:21.000Z","started_at":"2023-11-14T22:13:22.000Z","stopped_at":null}"#
+    );
     assert_eq!(ups[2].1.status, "completed");
-    assert_eq!(ups[2].1.updated_at, "2023-11-14T22:13:24.000Z");
-    assert_eq!(ups[2].1.stopped_at.as_deref(), Some("2023-11-14T22:13:25.000Z"));
-    assert!(ups[2].1.started_at.is_none());
+    assert_eq!(ups[2].1.updated_at().unwrap(), "2023-11-14T22:13:23.000Z");
+    assert_eq!(ups[2].1.stopped_at(), Some("2023-11-14T22:13:24.000Z"));
+    assert!(ups[2].1.started_at().is_none());
     assert!(out.all_log_text().contains("实验终态: completed"));
     // lock left for pid-death self-heal (JS main.js success path does not release)
     assert!(fs.contains("/tmp/richer-js-exp-exp1.lock"));
-    assert_eq!(clock.calls().len(), 6);
+    assert_eq!(clock.calls().len(), 5);
 }
 
 #[test]
@@ -692,10 +730,14 @@ fn app_initialize_error_and_start_error_exit1_failed_and_release_lock() {
         GATE0_ERROR_CODE,
         "gate0 rejected",
     )));
-    let clock = app_clock_seq(&[ClockSite::ObservationOnly, ClockSite::ExperimentStatusUpdatedAt]);
+    let clock = app_clock_seq(&[
+        ClockSite::ObservationOnly,
+        ClockSite::ExperimentStatusStoppedAt,
+        ClockSite::ExperimentStatusStoppedAt,
+    ]);
     let out = FakeLogOutput::default();
     let log_clock = FixedLogClock(1_700_000_000_000);
-    let logger = FileLogger::new("logs", "exp1", &log_clock, &out);
+    let logger = FileLogger::new("logs", "exp1", &log_clock, &out).unwrap();
     let rc = run_app(
         &repo, &engine, &fs, &proc, &clock, &logger, &out,
         &BacktestArgs { experiment_id: "exp1".into(), force: false }, None, false,
@@ -706,7 +748,8 @@ fn app_initialize_error_and_start_error_exit1_failed_and_release_lock() {
     let ups = repo.updates();
     assert_eq!(ups.len(), 1);
     assert_eq!(ups[0].1.status, "failed");
-    assert!(ups[0].1.stopped_at.is_none());
+    assert!(!ups[0].1.has_updated_at());
+    assert_eq!(ups[0].1.stopped_at(), Some("2023-11-14T22:13:22.000Z"));
     assert!(!fs.contains("/tmp/richer-js-exp-exp1.lock"));
     assert!(out.all_log_text().is_empty());
 
@@ -721,10 +764,11 @@ fn app_initialize_error_and_start_error_exit1_failed_and_release_lock() {
         ClockSite::ObservationOnly,
         ClockSite::ExperimentStatusUpdatedAt,
         ClockSite::ExperimentStatusStartedAt,
-        ClockSite::ExperimentStatusUpdatedAt,
+        ClockSite::ExperimentStatusStoppedAt,
+        ClockSite::ExperimentStatusStoppedAt,
     ]);
     let out2 = FakeLogOutput::default();
-    let logger2 = FileLogger::new("logs", "exp1", &log_clock, &out2);
+    let logger2 = FileLogger::new("logs", "exp1", &log_clock, &out2).unwrap();
     let rc2 = run_app(
         &repo2, &engine2, &fs2, &proc, &clock2, &logger2, &out2,
         &BacktestArgs { experiment_id: "exp1".into(), force: false }, None, false,
@@ -735,7 +779,8 @@ fn app_initialize_error_and_start_error_exit1_failed_and_release_lock() {
     assert_eq!(ups2.len(), 2);
     assert_eq!(ups2[0].1.status, "running");
     assert_eq!(ups2[1].1.status, "failed");
-    assert!(ups2[1].1.stopped_at.is_none());
+    assert!(!ups2[1].1.has_updated_at());
+    assert_eq!(ups2[1].1.stopped_at(), Some("2023-11-14T22:13:24.000Z"));
     assert!(!fs2.contains("/tmp/richer-js-exp-exp1.lock"));
     assert!(out2.stderr().contains("启动失败: main loop not implemented"));
 }
@@ -754,7 +799,7 @@ fn app_replay_failed_exit0_failed_status_error_log_no_stats_marker() {
     ]);
     let out = FakeLogOutput::default();
     let log_clock = FixedLogClock(1_700_000_000_000);
-    let logger = FileLogger::new("logs", "exp1", &log_clock, &out);
+    let logger = FileLogger::new("logs", "exp1", &log_clock, &out).unwrap();
     let rc = run_app(
         &repo, &engine, &fs, &proc, &clock, &logger, &out,
         &BacktestArgs { experiment_id: "exp1".into(), force: false }, None, false,
@@ -765,7 +810,14 @@ fn app_replay_failed_exit0_failed_status_error_log_no_stats_marker() {
     assert_eq!(ups.len(), 2);
     assert_eq!(ups[0].1.status, "running");
     assert_eq!(ups[1].1.status, "failed");
-    assert!(ups[1].1.stopped_at.is_none());
+    // replay-internal _updateExperimentStatus('failed'): {status, updated_at}, NO stopped_at
+    assert!(ups[1].1.stopped_at().is_none());
+    assert!(!ups[1].1.has_stopped_at());
+    assert_eq!(ups[1].1.updated_at(), Some("2023-11-14T22:13:23.000Z"));
+    assert_eq!(
+        ups[1].1.to_json().to_string(),
+        r#"{"status":"failed","updated_at":"2023-11-14T22:13:23.000Z"}"#
+    );
     let log = out.all_log_text();
     assert!(log.contains("[ERROR]") && log.contains("❌ 回放执行失败: boom"));
     assert!(log.contains("实验终态: failed"));
@@ -879,6 +931,75 @@ fn skeleton_engine_gate0_and_strategy_pack_errors() {
     let err = engine6.initialize(&ctx6).unwrap_err();
     assert_eq!(err.code, GATE0_ERROR_CODE);
     assert!(err.message.contains("策略腿字段 narrativePrefetchCondition（buy[0] id=b1）"));
+}
+
+#[test]
+fn skeleton_engine_mixed_invalid_pack_standard_error_precedes_e3_e4() {
+    // Unknown module + legacy leg: fixed order requires resolveModules standard
+    // error BEFORE E3/E4 leg scan (M2 §2.7 B / M5 §3.6.2).
+    let repo = FakeRepo::new(Some(record(
+        "exp1", "initializing", "backtest",
+        r#"{"strategyId":"p","backtest":{"startTime":"2026-12-05T00:00:00Z","endTime":"2026-12-06T00:00:00Z"}}"#,
+    )))
+    .with_pack("p", r#"{"modules":{"bogus":"v1"},"buyLegs":[{"id":"b1","priority":1,"condition":"tokenAgeSec >= 5","preBuyCheckCondition":"x > 1"}],"sellLegs":[{"id":"s1","priority":1,"condition":"profitPercent > 100","bypassDebounce":true}]}"#);
+    let clock = Arc::new(app_clock_seq(&[]));
+    let engine = skeleton_engine(&repo, clock.clone(), None);
+    let rec = repo.load_experiment("exp1").unwrap().unwrap();
+    let ctx = EngineInitContext {
+        record: &rec, repo: &repo, base_config: None, env_frozen: false,
+        clock: &*clock, ids: &NoopIds,
+    };
+    let err = engine.initialize(&ctx).unwrap_err();
+    assert_eq!(err.code, "BACKTEST_STRATEGY_PACK_INVALID");
+    assert!(err.message.contains("未知模块名 \"bogus\""), "{}", err.message);
+    assert!(!err.message.contains("preBuyCheckCondition"));
+    // no clock consumed for invalid pack
+    assert!(clock.calls().is_empty());
+
+    // E2 non-v2 still precedes standard validation and E3/E4
+    let repo2 = FakeRepo::new(Some(record(
+        "exp1", "initializing", "backtest",
+        r#"{"strategyId":"p","backtest":{"startTime":"2026-12-05T00:00:00Z","endTime":"2026-12-06T00:00:00Z"}}"#,
+    )))
+    .with_pack("p", r#"{"modules":{"bogus":"v1","cheatCheck":"v1"},"buyLegs":[{"id":"b1","priority":1,"condition":"tokenAgeSec >= 5","preBuyCheckCondition":"x > 1"}],"sellLegs":[{"id":"s1","priority":1,"condition":"profitPercent > 100","bypassDebounce":true}]}"#);
+    let clock2 = Arc::new(app_clock_seq(&[]));
+    let engine2 = skeleton_engine(&repo2, clock2.clone(), None);
+    let rec2 = repo2.load_experiment("exp1").unwrap().unwrap();
+    let ctx2 = EngineInitContext {
+        record: &rec2, repo: &repo2, base_config: None, env_frozen: false,
+        clock: &*clock2, ids: &NoopIds,
+    };
+    let err2 = engine2.initialize(&ctx2).unwrap_err();
+    assert_eq!(err2.code, GATE0_ERROR_CODE);
+    assert!(err2.message.contains("modules.cheatCheck"));
+    assert!(!err2.message.contains("preBuyCheckCondition"));
+}
+
+#[test]
+fn status_update_to_json_exact_payloads() {
+    // running: explicit stopped_at:null + two independent clock timestamps
+    let running = StatusUpdate::running("U".into(), "S".into());
+    assert_eq!(
+        running.to_json().to_string(),
+        r#"{"status":"running","updated_at":"U","started_at":"S","stopped_at":null}"#
+    );
+    let init = StatusUpdate::initializing();
+    assert_eq!(init.to_json().to_string(), r#"{"status":"initializing"}"#);
+    let startup_failed = StatusUpdate::startup_failed("STOP".into());
+    assert_eq!(
+        startup_failed.to_json().to_string(),
+        r#"{"status":"failed","stopped_at":"STOP"}"#
+    );
+    let replay_failed = StatusUpdate::replay_failed("U".into());
+    assert_eq!(
+        replay_failed.to_json().to_string(),
+        r#"{"status":"failed","updated_at":"U"}"#
+    );
+    let completed = StatusUpdate::completed("U".into(), "STOP".into());
+    assert_eq!(
+        completed.to_json().to_string(),
+        r#"{"status":"completed","updated_at":"U","stopped_at":"STOP"}"#
+    );
 }
 
 #[test]

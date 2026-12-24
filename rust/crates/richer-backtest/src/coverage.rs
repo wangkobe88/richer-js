@@ -411,10 +411,9 @@ pub fn validate_fixture_expect_schema(fixture: &Value) -> Result<FixtureExpectSc
             Some(Value::Object(m)) if m.is_empty() => {}
             _ => errors.push("startup_fail_fast 须 idScript={}".to_string()),
         }
-        if let Some(ss) = fixture.get("settleScript") {
-            if !ss.as_array().map(|a| a.is_empty()).unwrap_or(false) {
-                errors.push("startup_fail_fast 须 settleScript=[]".to_string());
-            }
+        match fixture.get("settleScript") {
+            Some(ss) if ss.as_array().map(|a| a.is_empty()).unwrap_or(false) => {}
+            _ => errors.push("startup_fail_fast 须 settleScript=[]".to_string()),
         }
         for key in [
             "ticksCount",
@@ -455,11 +454,6 @@ pub fn validate_fixture_expect_schema(fixture: &Value) -> Result<FixtureExpectSc
             if call_counts.iter().any(|(_, n)| *n != 0.0) {
                 errors.push("Gate0 拒启 fixture expect.call_counts 须全为 0".to_string());
             }
-            if fixture_id.starts_with("eng-gate0-") && !is_m5 {
-                errors.push(format!(
-                    "eng-gate0-* fixture 须 schema={M5_ENGINE_CASE_SCHEMA}"
-                ));
-            }
         }
     } else if exit == EXPECT_EXIT_OK {
         if error_code.is_some() {
@@ -468,6 +462,13 @@ pub fn validate_fixture_expect_schema(fixture: &Value) -> Result<FixtureExpectSc
         if !error_contains.is_empty() {
             errors.push("exit=ok 时 expect.error_contains 应为空".to_string());
         }
+    }
+    // eng-gate0-* schema requirement applies to BOTH positive and fail-fast
+    // fixtures (previously only checked inside the startup_fail_fast branch).
+    if fixture_id.starts_with("eng-gate0-") && !is_m5 {
+        errors.push(format!(
+            "eng-gate0-* fixture 须 schema={M5_ENGINE_CASE_SCHEMA}"
+        ));
     }
     if errors.is_empty() {
         Ok(FixtureExpectSchema {
@@ -548,6 +549,10 @@ pub struct CoverageReport {
     pub ok: bool,
     pub universe_counts: (usize, usize, usize, usize),
     pub covered_counts: (usize, usize, usize, usize),
+    /// Universe-scale/builtin cross-check errors (only populated when baseline
+    /// validation is enforced; see [`check_coverage`] vs
+    /// [`check_coverage_with_baseline`]).
+    pub universe_errors: Vec<String>,
     pub missing_point_types: Vec<String>,
     pub missing_sell_point_types: Vec<String>,
     pub missing_gate_arms: Vec<String>,
@@ -582,6 +587,7 @@ impl CoverageReport {
                 "gateArms": self.covered_counts.2,
                 "factorKeys": self.covered_counts.3,
             },
+            "universeErrors": self.universe_errors,
             "missing": {
                 "pointTypes": self.missing_point_types,
                 "sellPointTypes": self.missing_sell_point_types,
@@ -684,8 +690,30 @@ fn differential_gate(
 
 /// Coverage differential gate: `missing == all - covered` must be empty for all
 /// four dimensions; every referenced fixture must exist, have `expectMode:
-/// "exact"`, carry `clockScript`/`idScript` and have passed.
+/// "exact"`, carry `clockScript`/`idScript` and have passed. Also enforces the
+/// baseline matrix scale (29/7/119/490) and builtin registry cross-check so a
+/// wrong-sized matrix cannot pass the gate.
 pub fn check_coverage(universe: &Universe, fixtures: &[FixtureCoverageEntry]) -> CoverageReport {
+    check_coverage_with_baseline(universe, fixtures, true)
+}
+
+/// Differential gate with explicit baseline-scale enforcement. Mini universes
+/// in unit tests pass `enforce_baseline=false`.
+pub fn check_coverage_with_baseline(
+    universe: &Universe,
+    fixtures: &[FixtureCoverageEntry],
+    enforce_baseline: bool,
+) -> CoverageReport {
+    let mut universe_errors: Vec<String> = Vec::new();
+    if enforce_baseline {
+        if !universe.matches_baseline_counts() {
+            let (a, b, c, d) = universe.counts();
+            universe_errors.push(format!(
+                "universe 规模与基线不一致: got {a}/{b}/{c}/{d} expected {EXPECTED_POINT_TYPES}/{EXPECTED_SELL_POINT_TYPES}/{EXPECTED_GATE_ARMS}/{EXPECTED_FACTOR_KEYS}"
+            ));
+        }
+        universe_errors.extend(universe.cross_check_builtin());
+    }
     let mut valid_map: BTreeMap<String, bool> = BTreeMap::new();
     let mut invalid: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for entry in fixtures {
@@ -740,7 +768,8 @@ pub fn check_coverage(universe: &Universe, fixtures: &[FixtureCoverageEntry]) ->
         && u_spt.is_empty()
         && u_arm.is_empty()
         && u_key.is_empty()
-        && invalid.is_empty();
+        && invalid.is_empty()
+        && universe_errors.is_empty();
     let invalid_fixtures: Vec<InvalidFixture> = invalid
         .into_iter()
         .map(|(fixture_id, reasons)| InvalidFixture { fixture_id, reasons })
@@ -749,6 +778,7 @@ pub fn check_coverage(universe: &Universe, fixtures: &[FixtureCoverageEntry]) ->
         ok,
         universe_counts: universe.counts(),
         covered_counts: (covered_pt, covered_spt, covered_arm, covered_key),
+        universe_errors,
         missing_point_types: m_pt,
         missing_sell_point_types: m_spt,
         missing_gate_arms: m_arm,
