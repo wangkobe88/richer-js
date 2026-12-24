@@ -33,17 +33,20 @@
 | 基本持仓：`setBuyState({buyPriceBnb:1e-8,buyPriceUsd:7.45e-6,buyTime:T0+2000,buySignalAt:T0+1000,buyExecutedPriceBnb:1.1e-8})`，`buildFactorMap(T0+62000)` | `buyPrice=7.45e-6, buyPriceBnb=1e-8, buySignalAt=T0+1000, buyExecutedAt=T0+2000, buyExecutedPriceBnb=1.1e-8, holdDuration=61, realHoldDuration=60, profitPercent=0, highestPriceSinceLastBuy=7.45e-6, drawdownFromHighestSinceLastBuy=0, peakMarketCapSinceLastBuy=10, entryMarketCap=10, highestHolderCountSinceLastBuy=1, holderDrawdownFromHighestSinceLastBuy=0, peakProfitPct=0, secSincePeak=60, mcapPeakBnb=10, secSinceMcapPeak=60, mcapRiseHalfSec=0, tokenAgeAtMcap40Sec=null, sinceEntry*=0, secSinceEntrySmallSellBundle=null, entrySmallSellBundleWallets=0, entryActTotalBnb30s=null, entryWeakZhuangShape=null, entryPremiseFailed=0, boughtByPointType=null, lastExitKind=null, secSinceLastExit=null, lastExitWeakZhuang=null, rebought=null` |
 | 同票后续可靠价 `price_bnb=1.5e-8` @ `T0+30000`，`buildFactorMap(T0+40000)` | `profitPercent=49.999999999999986`（raw，未舍入）, `peakProfitPct=49.999999999999986`, `drawdownFromHighestSinceLastBuy=0`, `secSincePeak=10`, `secSinceMcapPeak=10`, `mcapRiseHalfSec=14`, `mcapPeakBnb=14.999999999999998`, `peakMarketCapSinceLastBuy=14.999999999999998`, `highestPriceSinceLastBuy=0.000011174999999999999` |
 | fire 峰回填（0xc7fe 比例：fire 100 / 冲高 123.6@T0+5000 / 成交回落 83.9@T0+12000，`buyPriceBnb=100,buyTime=T0+12000,buySignalAt=T0`，build `T0+15000`） | `peakProfitPct=23.599999999999998`, `drawdownFromHighestSinceLastBuy=-32.119741100323616`, `profitPercent=-16.099999999999994`, `highestPriceSinceLastBuy=123.6`, `peakMarketCapSinceLastBuy=123600000000`, `mcapPeakBnb=123600000000`, `secSincePeak=10`（峰时刻=`pend.peakAnyAt`=T0+5000）, `mcapRiseHalfSec=0`（峰早于 buyTime 钳 0）, `tokenAgeAtMcap40Sec=5`（首达 40 时票龄=(T0+5000−T0)/1000）, 消费后 `_pendingBuyFire=null` |
-| `tokenAgeAtMcap40Sec` 入场即 50 BNB（`buyPriceBnb=5e-8,buyTime=T0+5000`） | `5`；入场后 `T0+10000` 20 BNB → `null`；`T0+61000` 40 BNB → `61`；回落再涨仍 `61` |
+| `tokenAgeAtMcap40Sec` 场景 A：入场即 ≥40 BNB（`createdAtMs=T0,totalSupply=1e9,buyPriceBnb=5e-8,buyTime=T0+5000`） | `setBuyState` 当刻即锁存 `5`（`5e-8×1e9=50≥40`）；随后 `T0+10000` 20 BNB、`T0+61000` 40 BNB 仍恒 `5`（写一次不回退 `null`） |
+| `tokenAgeAtMcap40Sec` 场景 B：入场 <40 BNB（`createdAtMs=T0,totalSupply=1e9,buyPriceBnb=1e-8,buyTime=T0+1000`） | 入场 `null`；`T0+10000` 2e-8（20 BNB）→ `null`；`T0+61000` 4e-8（恰 40 BNB）→ `61`；回落再涨仍 `61` |
 | `highestHolderCountSinceLastBuy` / `holderDrawdown`：入场时 holders=1；随后 2 笔新钱包买 → holders=3；再 2 钱包卖光 → holders=1 | 买入后 `{holders:3, highestHolderCountSinceLastBuy:3, holderDrawdownFromHighestSinceLastBuy:0}`；卖出后 `{holders:1, highestHolderCountSinceLastBuy:3, holderDrawdownFromHighestSinceLastBuy:-66.66666666666666}` |
 | 同一 holder 场景 direct vs defer | direct 下新钱包 tick 后 `highestHolderCountSinceLastBuy=2`；defer 价格段（wallet 段前）`highestHolderCountSinceLastBuy=1`，`applyWalletTick` 后 holders=2 但峰值仍 1（直到下一笔 accepted tick 才更新） |
-| `getSlamNoCoverExit` 测试 A3 形状（pre 0.5+0.5+1.0，入场后 block110 0.1；slam block111 sell 0.9 @8e-9；观察 block112 0.3@6999ms + block113 0.1@7000ms） | `{hitMs:T0+7000, hitBn:113, hitLi:7, price:8.6e-9, sellBnb:0.9, topSellerBnb:0.9, dropPct:-19.999999999999996, volBefore:2.1, cumBuyBnb:0.4, cover:0.4444444444444445, delayMs:2000, slamBlock:111}`；把 `nowMs` 改成 `T0+999999` 结果完全相同（`nowMs` 不参与） |
-| slam 无持仓（`_positions` 空）但环内有同样 slam 序列 | 仍返回 hit（`entryMs=null` → `Number.isFinite(null)` false → 不跳过，见 §5.7 OPEN-QUESTION） |
-| slam 环首条被处理事件 `bn=null` 且环长≥2 | `getSlamNoCoverExit` 抛 `TypeError: Cannot read properties of null (reading 'sellBnb')`（`blk` 未创建；见 §5.7 OPEN-QUESTION） |
+| `getSlamNoCoverExit` 测试 A3 形状（pre 0.5+0.5+1.0，入场后 block110 0.1；block111 @T0+5000 li=5 sell 0.9 @8e-9；观察 block112 0.3@T0+6999 + block113 0.1@T0+7000） | `{hitMs:T0+7000, hitBn:113, hitLi:7, price:8.6e-9, sellBnb:0.9, topSellerBnb:0.9, dropPct:-19.999999999999996, volBefore:2.1, cumBuyBnb:0.4, cover:0.4444444444444445, delayMs:2000, slamBlock:111}`；把 `nowMs` 改成 `T0+999999` 结果完全相同（`nowMs` 不参与） |
+| slam 无持仓（`_positions` 空）但环内有同样 slam 序列 | 仍返回 hit（`entryMs=null` → `Number.isFinite(null)` false → 不跳过；Lead 裁定严格复刻，见 §5.7） |
+| slam 环首条被处理事件 `bn=null` 且环长≥2（经正常 `processTick(block_number:null)` 两笔可达） | `getSlamNoCoverExit` 抛 `TypeError: Cannot read properties of null (reading 'sellBnb')`（`blk` 未创建；Lead 裁定严格复刻：Rust `Result<Option<SlamHit>, FaError>` 返回 `FaError::JsTypeError` 同文案，fixture `$jsThrow`，非 jsOnly，见 §5.7） |
 | `secSinceEntrySmallSellBundle` 舍入（事件块 ts=T0+20000；build 于 since 后 dt） | dt=0→0；dt=5→0.01；dt=10→0.01；dt=15→0.01；dt=10000→10；dt=30000→30；dt=30010→30.01；dt=30015→30.02（`Math.max(0,dt/1000).toFixed(2)` 的二进制浮点行为） |
 | `secSinceLastExit`：`markLastExitKind('stall', T0+1000)` | build(T0+1000)=0；build(T0+2234)=`1.23`；build(T0+500)=`0`（钳 0）；build(T0+NaN)=`null` |
 | `markEntryActivity` 边界：events ts=T0+10000(1), T0+15000(2), T0+45000(4), T0+45001(8)；`asOf=T0+45000` | 锁存 = `6`（`[asOf-30000, asOf]` 两端闭：含 T0+15000 与 T0+45000，排除 T0+45001）；无活动事件时锁存 `0`（有证据零值）；`clearBuyState` 后不变 |
 | 空 `_positions` 但已写 latch（mark* + setEntryPremise） | `entryActTotalBnb30s=0.1, entryWeakZhuangShape=0, entryPremiseFailed=1, boughtByPointType='mmm', lastExitKind='other', secSinceLastExit=0, lastExitWeakZhuang=0, rebought=1`；位置键仍取空仓默认（`buyPrice=0, profitPercent=0, peakProfitPct=null`） |
-| `setBuyState(null)` | 抛 `TypeError: Cannot read properties of null (reading 'buyPriceBnb')`；`setBuyState({})` 合法（buyTime 取 Date.now，其余按 §5.1 默认） |
+| `setBuyState(null)` | 抛 `TypeError: Cannot read properties of null (reading 'buyPriceBnb')`；Rust Value 适配层返回 `FaError::JsTypeError` 逐字文案（`$jsThrow`），执行时钟严格传 `now_ms` 不读系统钟；`setBuyState({})` 合法（buyTime 取 `now_ms`，其余按 §5.1 默认） |
+| 部分键 `_positions` 种子（patch）：T4b `{buyTime:T0+1200}`；T4c `{buyTime:T0+1200,buySignalAt:T0+1200,buyPriceBnb:1e-8}`；T4e 同 T4c + `{_pwRtWaveGroups:Map(),_pwRtWaveMax:0}`，build `T0+62000` | T4c/T4e：`buyPrice=1e-8, buyPriceBnb=1e-8, buySignalAt=T0+1200, buyExecutedAt=T0+1200, buyExecutedPriceBnb=null, holdDuration=60.8, realHoldDuration=60.8, profitPercent=0, highestPriceSinceLastBuy=NaN, drawdownFromHighestSinceLastBuy=null, peakMarketCapSinceLastBuy=null, entryMarketCap=null, highestHolderCountSinceLastBuy=undefined, holderDrawdownFromHighestSinceLastBuy=null, peakProfitPct=0, secSincePeak=null, mcapPeakBnb=null, secSinceMcapPeak=null, mcapRiseHalfSec=null, tokenAgeAtMcap40Sec=null, sinceEntry*=0, secSinceEntrySmallSellBundle=null, entrySmallSellBundleWallets=0`；T4b 另 `buyPrice=undefined, buyPriceBnb=undefined`（`highestPriceSinceLastBuy=NaN` 同）。`getHolderFactors` 30 键中 `highestPriceSinceLastBuyBnb=undefined`、`highestHolderCountSinceLastBuy=undefined`（T4b 另 `buyPrice/buyPriceBnb=undefined`）；`getOpenPositions` 每项 31 键（含 `positionKey` + 30，undefined/NaN 保留原值）；`getTokenState({fields:['_positions']})` 仅编码已种键（T4c 3 键）；patch 后 price tick 不 panic 且不改 pos 对象 |
+| 部分 T4c 种子后价格升到 2e-8（`buyPriceBnb=1e-8`，`buyTime=T0+1200`，tick `T0+2200`，build `T0+62000`） | `profitPercent=100, peakProfitPct=0`（`p > undefined` 为 false，不初始化），`highestPriceSinceLastBuy=NaN, drawdownFromHighestSinceLastBuy=null, highestHolderCountSinceLastBuy=undefined, tokenAgeAtMcap40Sec=null`；pos 对象仍只有 3 键 |
 | 多仓 p1(1e-8) + p2(2e-8)，clear p2 | 顶层 `buyPriceBnb` 从 2e-8 变回 1e-8；`_lastPositionKey='p1'`；`getHolderFactors` 返回 30 键（含内部 `buyTime`/`highestPriceSinceLastBuyBnb`）；未知 key 返回 null；`getOpenPositions` 返回 1 项且 `positionKey='p1'` |
 | `getBurstCooldownView` 无 ring + arm(t0) | `{t0Ms:t0, crewSize:0, crewBnb:0, w1Bnb:0, w2Bnb:0, w2SoFarBnb:0, lastAbs1Ms:null, lastAbs2Ms:null}`；`clearBurstCooldown` 后 view=null；`armBurstCooldown('tok', NaN)`=false；ownWallets `['0xABC','']` → Set `['0xabc']` |
 | JS `toFixed` 边界（`node -e`） | `(0.005).toFixed(2)='0.01'`, `(0.015).toFixed(2)='0.01'`, `(30.005).toFixed(2)='30.00'`, `(30.015).toFixed(2)='30.02'`, `(1.234).toFixed(2)='1.23'`, `(2.345).toFixed(2)='2.35'` |
@@ -114,7 +117,7 @@ EOF
 
 | 类别 | 方法 / 结构 | JS 行号 |
 |---|---|---|
-| 常量 | `RT_WALLET_MATCH_REL_TOL=1e-9` / `rtApproxEq`（T4e 共享） | 155–162 |
+| 常量 | `RT_WALLET_MATCH_REL_TOL=1e-9` / `rtApproxEq`（**唯一 owner = T4e** `richer-fa::roundtrip`；T4f 的 `_fbExitAt` 只调用同一实现，不重复定义） | 155–162 |
 | 常量 | `POST_FILL_WASH_*` / `POST_FILL_RT_WAVE_*` | 172–182 |
 | 常量 | `FIRST_BLOCK_BUYER_*` | 187–194 |
 | 常量 | `MM_NO_BUY_EXIT_*` | 205–207 |
@@ -134,7 +137,7 @@ EOF
 | 持仓查询 | `getHolderFactors` 5147–5153、`getOpenPositions` 5155–5161 | — |
 | burst 承接冷盘 API | `setBurstCrewRingEnabled` 4503–4505（T4a 存值）、`armBurstCooldown` 4514–4520、`getBurstCooldownView` 4526–4530、`clearBurstCooldown` 4533–4536 | — |
 | 写点（processTick 价格段） | `_nbCumBnb` 2491–2497；持仓峰/mcap40/最高持有人/pending peakAny 2748–2771；slam 直推 2781–2783；pending peakRel 3025–3027 | — |
-| 写点（钱包段） | `_firstBlockBuyerBnb` 3695–3699；`_walletEvents` 3763–3772；`_bcRing` 3774–3782；`_fbExitAt` 3798–3815（紧跟 `_roundTripNoteTick` 3795） | — |
+| 写点（钱包段） | `_firstBlockBuyerBnb` 3696–3699；`_walletEvents` 3766–3772；`_bcRing` 3777–3781；`_fbExitAt` 3798–3815（紧跟 `_roundTripNoteTick` 3795） | — |
 | 写点（applyWalletTick） | slam defer 4414–4416 | — |
 | 写点（T4e `_roundTripNoteTick` 内） | `_pwRtWaveGroups` / `_pwRtWaveMax` 3621–3638 | — |
 | 读点 | `_buildFactorMap`：preFilter 持仓豁免 9782；`peakProfitPct` 推进 9803–9809；无仓 `positionFactors` 默认 9812–9852；最新仓选择 9853–9856；`entryPremiseFailed` 10588–10592；36 键映射 10633–10682 / 10959–10982 / 11642–11650 | — |
@@ -148,26 +151,30 @@ EOF
 | T4b | `_activityEvents` 写点（钱包段）、`_pruneActivityEvents`；`risePct5m/riseVel5m` 只读 `_positions` | 本片 `markEntryActivity` 只读 `_activityEvents`；本片不改 T4b 写点 |
 | T4c | `fallLeg*AfterEntry` 只读最新仓 `buySignalAt/buyTime/buyPriceBnb`；`_relPriceBnb` 写点 | 本片提供 `_positions/_lastPositionKey` 与 `_positionFactors`；T4c 只读；T4c spec 已把 `tokenAgeAtMcap40Sec` 写点让给本片 |
 | T4d | 钱包聚合（`_walletNetTokens`、famous 计数 `_famousNearLaunchBuys/_famousNearLaunchBuyBnb/_famousLaunchZoneBuyBnb/_famousLaunchZoneSellBnb`、`_firstBigBuyer`、名单等） | 本片 `setBuyState` 只快照 famous 计数锚；`_fbExitWatch` 只读 `_walletNetTokens` |
-| T4e | `_trackEntrySmallSellBundle`（写 `_entrySmallSellBlocks/_entrySmallSellBundleCandidateBlocks/_walletFirstBuyBlock`）、`_noteSameBlockEqBnbPair`（写 `_sbEqBnbPairCount`）、`_roundTripNoteTick`（写 `_rtWalletBuyTok/_rtWalletSellTok` 与 `_pwRtWave*`）、`_trackEqualBundleBuy`/`_settleEqualBundleBlock`（写 `_maxEqualBundleWallets`） | 本片读这些状态并提供硬出口读点；`_roundTripNoteTick` 内的 `_pwRtWave*` 写入由本片定义字段契约（§5.10），T4e 实现时必须调用本片 helper 或按同式写入（§1.4 待签） |
+| T4e | `_trackEntrySmallSellBundle`（写 `_entrySmallSellBlocks/_entrySmallSellBundleCandidateBlocks/_walletFirstBuyBlock`）、`_noteSameBlockEqBnbPair`（写 `_sbEqBnbPairCount`）、`_roundTripNoteTick`（写 `_rtWalletBuyTok/_rtWalletSellTok` 与 `_pwRtWave*`）、`_trackEqualBundleBuy`/`_settleEqualBundleBlock`（写 `_maxEqualBundleWallets`）、`rtApproxEq/rtAmountKey` | **Lead 已裁定（闭合）**：`_entrySmallSellBundleFactors` reader 仅 T4f 实现；T4e 只维护三个写状态字段（`_trackEntrySmallSellBundle`）。`_roundTripNoteTick` 属 T4e，写 T4f pos 字段 `_pwRtWaveGroups/_pwRtWaveMax` 必须经 T4f 导出的 helper `note_post_fill_rt_wave(state, tick, walletAddr, ownOrd, ord)` 或逐字同式（语义等价、单字段源、不得双份字段/语义；见 §1.4 #3/§5.10）。`rtApproxEq` 唯一 owner=T4e，T4f `_fbExitAt` 调用同一实现（§1.4 #14） |
 | T4g | `_updateDipState`、`_noteMmShape*`、`_noteOrganicShapeState`、EPR、峰后、市场截面 | 本片不碰；其读点不写 `_positions` |
 | T4h | 注入投影（cheat/narrative/issuer/gmgnEntry/FP/preCharge） | 本片无投影键；`entryPremiseFailed` 是状态现算键，不属注入投影 |
 | T4i | 子集快路径（`_buildSubsetFactorMap`）、`_SUBSET_FAST_KEY_LIST`/`_TRIGGER_CHEAP_KEY_LIST`、`getFactorKeys` 490 断言 | 本片按 JS 现状指出 7 个 T4f 键在 fast/cheap 清单、`entryPremiseFailed` 与位置键不在；T4i 统一维护 |
 
-### 1.4 plan / 既有 spec 与 JS 实测的偏差与归属修正（明确提议，需 Lead 签字）
+### 1.4 plan / 既有 spec 与 JS 实测的偏差与归属修正（Lead 已裁定项闭合；余下仅事实勘误）
 
-1. **T4f 范围补全 burst API**：plan §6 T4f 范围行未列 `armBurstCooldown/getBurstCooldownView/clearBurstCooldown/setBurstCrewRingEnabled/_bcRing/_bcArm`，但 plan §4.F5 与本片键列表明确列 `burstCooldown` `_bcRing/_bcArm` 与引擎 `buildBurstCooldownView`；T4a spec §1.3/§3.3.1/§6 也把 `_bcRing/_bcArm` 写点与本片 API 划给 T4f。**本 spec 纳入 T4f**（`setBurstCrewRingEnabled` 本身沿用 T4a 已实现的布尔存值）。纯函数 `locateBurstCrew/buildBurstCooldownView/evaluateBurstCooldown` 已在 `fa-pure-monitors.md` §3 归属 `richer-core::burst_cooldown_exit`，本片不重复迁移函数，只做 FA 状态/API 接线。
-2. **`_entrySmallSellBundleFactors` 双列冲突**：plan §6 T4e 范围同时列 `_trackEntrySmallSellBundle` 与 `_entrySmallSellBundleFactors`，plan §4.F5 / §6 T4f 也列 `_entrySmallSellBundleFactors`（T4f 36 键含 `secSinceEntrySmallSellBundle/entrySmallSellBundleWallets`）。**提议：T4f 拥有读者 `_entrySmallSellBundleFactors`（9025–9056）与两键发射；T4e 拥有写者 `_trackEntrySmallSellBundle`（8808–8871）与状态字段维护；T4e spec 须删除对 reader 的实现声明**。T4e 未落地前，T4f 独立 fixture 用 `patchTokenState` 种三字段覆盖读者全分支。
-3. **`_roundTripNoteTick` 写 T4f pos 字段**：plan §6 把 `_roundTripNoteTick` 划给 T4e，但其中 3621–3638 写 `pos._pwRtWaveGroups/_pwRtWaveMax`（T4f 硬出口读点）。**提议：T4e 实现 `_roundTripNoteTick` 时必须在 `same>0` 分支调用 T4f 提供的 `note_post_fill_rt_wave(state, tick, walletAddr, ownOrd, ord)`（输入/输出与 JS 3621–3638 逐字同式），不得另维护一份字段**；字段结构以本 spec §3.3 为准。T4e spec 须同步。
-4. **`_firstBlockBuyerBnb` / `_fbExitAt` / `_walletEvents` / `_bcRing` 钱包段钩子**：T4a spec §6 把槽位 4/10/11/13 标 `[hook→T4f]`；**提议：T4f 提供四个钩子函数并在 T4a `_applyWalletAggregation` 的 JS 原位置（3695/3763/3777/3798）调用；`_fbExitAt` 槽位严格在 T4e `_roundTripNoteTick`（3795）之后**。plan §4.F5 写「首块买单累计（≥0.1）」措辞易误为累计带阈值：实际 3695–3699 **累计所有首块买单（`bnbAmount>0`、wallet 真值）不设门槛**；`0.1` 只在 `setBuyState` 构造 `_fbExitWatch` 时作资格线（`b >= 0.1`）。
+1. **T4f 范围补全 burst API**：plan §6 T4f 范围行未列 `armBurstCooldown/getBurstCooldownView/clearBurstCooldown/setBurstCrewRingEnabled/_bcRing/_bcArm`，但 plan §4.F5 与本片键列表明确列 `burstCooldown` `_bcRing/_bcArm` 与引擎 `buildBurstCooldownView`；T4a spec §1.3/§3.3.1/§6 也把 `_bcRing/_bcArm` 写点与本片 API 划给 T4f。**本 spec 纳入 T4f**（`setBurstCrewRingEnabled` 本身沿用 T4a 已实现的布尔存值）。纯函数 `locateBurstCrew/buildBurstCooldownView/evaluateBurstCooldown` 已在 `fa-pure-monitors.md` §3 归属 **`richer_core::fa_pure_monitors`**，本片不重复迁移函数，只做 FA 状态/API 接线（Rust 模块名实测：`rust/crates/richer-core/src/fa_pure_monitors.rs`）。
+2. **`_entrySmallSellBundleFactors` 归属（Lead 已裁定，闭合）**：**T4f 拥有 reader `_entrySmallSellBundleFactors`（9025–9056）与两键发射；T4e 拥有 writer `_trackEntrySmallSellBundle`（8808–8871）与状态字段维护**。T4e spec 中的旧「T4f 实现或调用 T4e 共享 helper」表述按本裁定同步为「reader 仅 T4f；T4e 只写三字段」；T4f 独立 fixture 用 `patchTokenState` 种三字段覆盖读者全分支。
+3. **`_roundTripNoteTick` 写 T4f pos 字段（Lead 已裁定，闭合）**：`_roundTripNoteTick` 属 T4e；其中 3621–3638 写 `pos._pwRtWaveGroups/_pwRtWaveMax`（T4f pos 字段）**必须经 T4f 导出的 helper `note_post_fill_rt_wave(state, tick, walletAddr, ownOrd, ord)` 或逐字同式**（语义等价、单字段源、不得双份字段/语义；字段结构以本 spec §3.3 为准）。T4e spec 中「T4e 需实现同一函数」同步为「调用 T4f helper 或逐字同式」。
+4. **`_firstBlockBuyerBnb` / `_fbExitAt` / `_walletEvents` / `_bcRing` 钱包段钩子（已定）**：T4a spec §6 把槽位 4/10/11/13 标 `[hook→T4f]`；T4f 提供四个钩子函数并在 T4a `_applyWalletAggregation` 的 JS 原位置（3696/3766/3777/3798）调用；`_fbExitAt` 槽位严格在 T4e `_roundTripNoteTick`（3795）之后。plan §4.F5 写「首块买单累计（≥0.1）」措辞易误为累计带阈值：实际 3696–3699 **累计所有首块买单（`bnbAmount>0`、wallet 真值）不设门槛**；`0.1` 只在 `setBuyState` 构造 `_fbExitWatch` 时作资格线（`b >= 0.1`）。
 5. **`markEntryActivity` 上下界是双闭**：plan §4.F5 写 as-of 「严格上下界」；JS 实际 `e.ts >= asOfMs - 30000 && e.ts <= asOfMs`（两端闭；实测 §0.2 `asOf=T0+45000` 同时含 `T0+15000` 与 `T0+45000`）。本 spec 按 JS 双闭。
 6. **`getSlamNoCoverExit(token, nowMs)` 的 `nowMs` 未使用**：函数体不读 `nowMs`（JS 4987–5062 只在签名出现）；「as-of」由环内最后事件判定（`hit` 必须等于排序后最后事件的 `(ts,bn,li)`）。实测同一状态传入 `T0+7000` 与 `T0+999999` 返回相同对象。本 spec 要求保留签名但不参与计算。
 7. **`tokenAgeAtMcap40Sec` 写点在价格段**：JS 有两个写点：(a) `setBuyState` 入场初始化（4849–4851）；(b) `processTick` accepted 价格循环内（2758–2761，在 T4c `_pushPriceSeriesPoint` 2772 之前）。T4c spec §1.3 已把该键/写点归 T4f；T4a/T4c 的 Rust `process_tick.rs` 须在 Step 32 accepted 分支内（更新 `highest_price_bnb` 后、任何 T4c price-series push 前）插入本片 hook。
 8. **`peakProfitPct` 推进在 `_buildFactorMap` 头部**（9803–9809）：T4a 骨架须在构造 `positionFactors` 前调用本片 hook；子集路径（`_buildSubsetFactorMap`）不推进也不构建位置键（前置 `_positions.size===0`）。
 9. **`setBuyState` / `getOpenPositions` / `getHolderFactors` 的 `Date.now()` 缺省**：plan §6 写「两处 Date.now()」；实测至少 4 处：`setBuyState` 的 `initBuyTime`（4846）、`highestPriceSinceBuyAt`（4885）、`highestHoldersSinceBuyAt`（4890）以及 `_bundleCountingSince` fallback（4925）；另有 `getHolderFactors` 默认参数（5147）、`getOpenPositions` 每个条目各调一次（5159）。Rust 一律显式注入 `now_ms`（§2.2）。
-10. **`markLastExitWeakZhuang` 无布尔校验**：`hit ? 1 : 0`（4821）；非布尔真值（字符串/数字）也写 1，`undefined` 写 0。`markEntryWeakZhuang` 则严格 `typeof isWeak === 'boolean'`（4678）。两者不对称，按 JS 复刻。
-11. **plan T4f 测试锚误差**：plan §6 T4f 列表的 `_test_peak_mcap_factor.cjs` 实际测 `peakMcapBnb`（T4e 键）+ `_relHighestPriceBnb`（T4c 写点），**不含任何 T4f 键**；`_test_graduation_sell_and_anchor.cjs` 不调用任何 T4f FA 方法/键；`_test_mm_strong_shape_lost.cjs` 仅以字面量因子表评估卖腿条件（不涉 T4f 实现）。plan 漏列但直接测本片的：`_test_mcap_bnb_domain.cjs`（D 段 `peakMarketCapSinceLastBuy`）、`_test_weak_zhuang_system.cjs`（B 段 `entryWeakZhuangShape`）、`_test_fa_prefilter.cjs`（B3）、`_test_live_prefilter_parity.cjs`（B5/C3）、`_test_backtest_tick_build_skip.cjs`（A3/A9）、`_test_live_restore_point_type.cjs`（B：`setBuyState` + `markBoughtByPointType(null)`）、`_test_high_profit_no_backing_exit.cjs`（C2 `peakProfitPct`）、`_test_fourmeme_fa_factors.cjs`（baseline 含持仓生命周期 + `scenarioPeakProfit`）。详见 §9。
+10. **`markLastExitWeakZhuang` 与 `markEntryWeakZhuang` 的类型语义**：JS `markLastExitWeakZhuang` 用 `hit ? 1 : 0`（4821，truthy 无 bool 校验；`undefined`→0）；`markEntryWeakZhuang` 严格 `typeof isWeak === 'boolean'`（4678）。**裁定（Q4）**：Rust typed API 两者均取 `bool`（生产引擎恒传 boolean `_wzHit` / `isWeak`）；非 boolean truthy 字符串（如 `'yes'`→1）属 JS 动态类型 quirk，fixture 标 `jsOnly` 并注明「typed bool 参数不可表达非布尔值」；JS 真值保留在 §4.3/§7 文档。
+11. **plan T4f 测试锚误差**：plan §6 T4f 列表的 `_test_peak_mcap_factor.cjs` 实际测 `peakMcapBnb`（T4e 键）+ `_relHighestPriceBnb`（T4c 写点），**不含任何 T4f 键**；`_test_graduation_sell_and_anchor.cjs` 不调用 T4f FA 方法、不以 FA 产出 T4f 因子（仅 stub 字面量出现 `profitPercent/holdDuration` 作引擎输入）；`_test_mm_strong_shape_lost.cjs` 不涉 T4f 实现（仅字面量因子表 + T4g `_noteMmShapeStrictState`/`_mmShapeStrictSecAt` 与 FA 因子发射 A/B/C/D 段）。plan 漏列但直接测本片的：`_test_mcap_bnb_domain.cjs`（D 段 `peakMarketCapSinceLastBuy`）、`_test_weak_zhuang_system.cjs`（B 段 `entryWeakZhuangShape`）、`_test_fa_prefilter.cjs`（B3）、`_test_live_prefilter_parity.cjs`（B5/C3）、`_test_backtest_tick_build_skip.cjs`（A3/A9）、`_test_live_restore_point_type.cjs`（B：`setBuyState` + `markBoughtByPointType(null)`）、`_test_high_profit_no_backing_exit.cjs`（C2 `peakProfitPct`）、`_test_fourmeme_fa_factors.cjs`（baseline 含持仓生命周期 + `scenarioPeakProfit`）。详见 §10。
 12. **`_noteSlamEvent` 的 `createdAtMs=0` 语义**：`Number.isFinite(state.createdAtMs)`（4960）对 0 为真（与 `age` 等处用 truthy `state.createdAtMs ?` 不同），故 `createdAtMs=0` 时 `base=0`、任何 `ts>65000` 都会清环。按 JS 复刻并单列边界。
-13. **`_slamRing` 空块号 quirk**：若入场后首条被处理事件 `bn=null`（`curBn` 初始也是 null），`if (t.bn !== curBn)` 不建 `blk`，随后 `blk.sellBnb` 抛 TypeError（实测 §0.2）。另 `_slamRing` 自身年龄门只看 `createdAtMs/firstTickAt` 与 `ts`，与是否持仓无关；读点在 `entryMs` 非有限（无持仓）时不跳过任何事件 → 无持仓也能命中 slam。两处标 OPEN-QUESTION（§12 Q2）。
+13. **`_slamRing` 空块号 quirk（Lead 已裁定：严格复刻，非 jsOnly）**：若入场后首条被处理事件 `bn=null`（`curBn` 初始也是 null），`if (t.bn !== curBn)` 不建 `blk`，随后 `blk.sellBnb` 抛 `TypeError: Cannot read properties of null (reading 'sellBnb')`；经正常 `processTick(tick.block_number:null)` 两笔（入场后）即可复现（实测 §0.2）。Rust `get_slam_no_cover_exit -> Result<Option<SlamHit>, FaError>`，该形状返回 `FaError::JsTypeError { message: "Cannot read properties of null (reading 'sellBnb')" }`，`name()="TypeError"`；fixture 用 `expectId` + `$jsThrow` 锁定。另 `_slamRing` 自身年龄门只看 `createdAtMs/firstTickAt` 与 `ts`，与是否持仓无关；读点在 `entryMs` 非有限（无持仓）时不跳过任何事件 → 无持仓也能命中 slam，**Lead 已裁定严格复刻（保留 hit，不改为 null）**。
+14. **`rtApproxEq` / `rtAmountKey` 归属（Lead 已裁定，闭合）**：唯一 owner = **T4e**（`richer-fa::roundtrip`，`RT_WALLET_MATCH_REL_TOL=1e-9`、`RT_AMOUNT_KEY_PRECISION=10`；实现 `a>0 && b>0 && |a-b| <= max(a,b)*1e-9` 与 `toPrecision(10)`）。T4f 的 `_fbExitAt` 直接调用 T4e 同一实现，**不得在本片复制第二份 `rtApproxEq`**；若 T4e 尚未落盘，T4f 模块引用其公开 helper（不在 T4f 定义常量/函数）。
+15. **时间类型（B3，与 T4e 统一）**：本 spec 统一 `pub type TimeMs = f64;`。`buyTime/buySignalAt/_bundleCountingSince/vt` 及本片全部时间戳/时钟入参（`now_ms/as_of_ms/at_ms/ts/...`）一律 `TimeMs`/`Option<TimeMs>`，禁止静默截断小数 ms。T4a 既有 `FaTick.timestamp: Option<i64>` / `build_factor_map now_ms: i64` 在 T4f 边界以 `as f64` 无损提升；若 fixture 需小数 build now，由 T4a 边界放宽为 TimeMs（接口补丁，T4e §13 Q3 同向）；`_pwRtWaveGroups/_pwRtWaveMax` 计数按 T4e 统一 `IndexMap<String,i64>` / `i64`（输出 JS number）。
+16. **`_positions` 部分键种子（B4，Lead 方向）**：Rust `PositionState` 每字段用 `JsField<T>` 四态（Missing/Undefined/Null/Value；见 §3.3.1；等价于 `Option<Option<Option<T>>>`，缺键/null/值三态场景退化为 `Option<Option<T>>`: None=Missing、Some(None)=Null、Some(Some(v))=Value），编码只输出 present 键，`_positionFactors`/price loop 对 Missing/Undefined/Null 逐键按 JS 运算语义产出 `NaN`/`$jsUndefined`/`null`/数值；不得在全量快照中补默认键。T4b/T4c/T4e/T4i 的最小种子编码形状保持不变（§9.2.4 逐片列出）。
+17. **`markBuyFire(NaN)` 实际语义（Lead 裁定严格复刻）**：JS `firePriceBnb || 0` 对 `NaN` 为 `0`（**不是 NaN 传播**），结果 `peakAnyBnb = Math.max(0, state.currentPriceBnb || 0)`（实测 current 1e-8 → `1e-8`）。Rust f64 支持 NaN，按同一 `||` 语义严格复刻并纳入 fixture（不再列 jsOnly）。
 
 ---
 
@@ -179,25 +186,27 @@ T4a `FaTick` 现有字段（`token_address/timestamp/trade_type/trader_address/s
 
 | 字段 | JS 读取与规则 | Rust 类型建议 |
 |---|---|---|
-| `vt` | 仅 T4f 硬出口原料：`_roundTripNoteTick` 的 rt wave 事件时刻取 `typeof tick.vt === 'number' && Number.isFinite(tick.vt) ? tick.vt : (typeof tick.timestamp === 'number' && finite ? tick.timestamp : null)`（JS 3624–3626） | `Option<f64>`（回测虚拟块时钟；实时通常缺省） |
+| `vt` | 仅 T4f 硬出口原料：`_roundTripNoteTick` 的 rt wave 事件时刻取 `typeof tick.vt === 'number' && Number.isFinite(tick.vt) ? tick.vt : (typeof tick.timestamp === 'number' && finite ? tick.timestamp : null)`（JS 3624–3626） | `Option<f64>`（= `Option<TimeMs>`；回测虚拟块时钟，可小数；实时通常缺省） |
 | `price_accepted` | `applyWalletTick` 已有（T4a）；T4f 的 defer `_noteSlamEvent` 也读 `tick.price_accepted === true && priceBnb > 0 ? priceBnb : null`（JS 4415–4416） | `Option<bool>`（沿用 T4a） |
 
-> `vt` 必须加入 `FaTick`（`serde(default)`）与 fixture tick schema；不含 `vt` 时回退 `timestamp`（与 JS 一致）。T4a/T4e 的 tick 类型说明须同步补此字段（本片接口补丁）。
+> `vt` 必须加入 `FaTick`（**`FaTick::from_json` 手写解析**：JSON number 且有限 → `Some(v)`，否则 `None`；当前 Rust `FaTick` 无 serde derive，见 `types.rs:122–175`）与 fixture tick schema；不含 `vt` 时回退 `timestamp`（与 JS 一致）。T4a/T4e 的 tick 类型说明须同步补此字段（本片接口补丁，Lead 已裁定）。
 
-### 2.2 时钟注入
+### 2.2 时钟注入（统一时间类型 `pub type TimeMs = f64;`）
+
+**时间域契约（Lead 裁定 B3，与 T4e 统一）**：本 spec 所有时间戳/时钟入参一律 `TimeMs = f64`（不静默截断小数 ms）：`buy_time` / `buy_signal_at` / `vt` / `highest_*_at` / `_fb_exit_at` / `_nb_anchor_ms` / `EntryPremise.since_ms` / `confirmed_at_ms` / `SlamEvent.ts` / `SlamHit.hit_ms` / `_last_exit_at` / `_bundleCountingSince` 及全部 T4f API 的 `now_ms/as_of_ms/at_ms/ts`。T4a 既有 `FaTick.timestamp: Option<i64>` 与 `build_factor_map`/`build_trigger_factor_map now_ms: i64` 在边界以 `as f64` 无损提升（整数 ms 精确）；T4f 内部**不**做 `as i64` 截断；若回测虚拟时钟需小数 `now` 进入 build，T4a 边界须放宽为 TimeMs（T4e §13 Q3 同向接口补丁）。`_pwRtWaveGroups`/`_pwRtWaveMax` 计数按 T4e 统一为 `i64`（编码/输出为 JS number）。
 
 | API | JS 时钟行为 | Rust 接口要求 |
 |---|---|---|
-| `setBuyState(token, buyState, positionKey='default')` | `buyTime`/`buySignalAt` 由调用方给；`buyTime` 缺失/0 → `Date.now()`；`highestPriceSinceBuyAt`/`highestHoldersSinceBuyAt` 无 `buyTime` 时 → `Date.now()` | 显式传 `now_ms: i64`；`buy_state.buy_time: Option<i64>`，`None` 或 `Some(0)` 回落 `now_ms`；`buy_signal_at: Option<i64>` 保留 0；见 §5.1 |
-| `getHolderFactors(token, positionKey='default', now=Date.now())` | `now` 缺省 `Date.now()` | 显式 `now_ms: i64`；不得读系统钟 |
-| `getOpenPositions(token)` | 无参数；每个条目各调一次 `Date.now()` | 提议显式 `now_ms: i64`（§12 Q3）；fixture 用 `clock.nowMs` 固定 JS `Date.now()`，保证同值 |
-| `getSlamNoCoverExit(token, nowMs)` | `nowMs` 形参存在但全函数未使用 | 可保留 `_now_ms: i64` 形参（与 JS 签名对齐）但不参与计算（§12 Q3） |
-| `getPostFillRtWaveStats(token, key='default', nowMs=undefined)` | `nowMs` 省略/undefined → 不过期；`null` 或非有限 number → 返回 `null`；有限 number → `[0,10000]` 内保留 max，否则归 0 | 需三态入参：`Undefined`（省略/undefined）=不过期；`Null`/非有限 number → `None`；有限 number → 检查。建议 `enum JsOptF64 { Undefined, Null, Number(f64) }` 或 `Option<Option<f64>>`（`None`=Undefined/缺省，`Some(None)`=null，`Some(Some(x))`=number，NaN/Inf 视同非有限返回 None） |
-| `markEntryActivity(token, asOfMs)` | `asOfMs` 由调用方给；非 number/非有限 → no-op | 显式 `as_of_ms: f64`（校验有限） |
-| `markLastExitKind(token, kind, atMs)` | `atMs` 有限 number 才覆盖 `_lastExitAt`；省略保留旧值 | `at_ms: Option<f64>`（非有限按省略处理，或 typed `Option<i64>` + 说明） |
-| `confirmEntryPremise(token, atMs)` | 有限 number 写 `confirmedAtMs`，否则 `null` | `at_ms: Option<f64>` |
-| `setEntryPremise(token, premise)` | `sinceMs` 由调用方给 | `since_ms: f64`/`i64`，校验有限 |
-| `registerToken` / `buildFactorMap` | T4a 已定 | 沿用 T4a 显式 `now_ms: i64` |
+| `setBuyState(token, buyState, positionKey='default')` | `buyTime`/`buySignalAt` 由调用方给（可小数）；`buyTime` 缺失/0 → `Date.now()`；`highestPriceSinceBuyAt`/`highestHoldersSinceBuyAt` 无 `buyTime` 时 → `Date.now()` | 显式传 `now_ms: TimeMs`；`buy_state.buy_time: Option<TimeMs>`，`None` 或 `Some(0)` 回落 `now_ms`；`buy_signal_at: Option<TimeMs>` 保留 0（见 §5.1/§3.3） |
+| `getHolderFactors(token, positionKey='default', now=Date.now())` | `now` 缺省 `Date.now()`（可小数） | 显式 `now_ms: TimeMs`；不得读系统钟 |
+| `getOpenPositions(token)` | 无参数；每个条目各调一次 `Date.now()` | 提议显式 `now_ms: TimeMs`（§12 Q3）；fixture 用 `clock.nowMs` 固定 JS `Date.now()`，保证同值 |
+| `getSlamNoCoverExit(token, nowMs)` | `nowMs` 形参存在但全函数未使用 | `get_slam_no_cover_exit(token: &str, _now_ms: TimeMs) -> Result<Option<SlamHit>, FaError>`（`_now_ms` 与 JS 签名对齐但不参与计算；`Result` 见 §5.7/§12 Q2） |
+| `getPostFillRtWaveStats(token, key='default', nowMs=undefined)` | `nowMs` 省略/undefined → 不过期；`null` 或非 number（字符串/对象/布尔）或 NaN/±Inf → 返回 `null`；有限 number → `[0,10000]` 内保留 max，否则归 0 | 三态入参 `JsOptF64 { Undefined, Null, Number(f64) }`（或 `Option<Option<f64>>`: None=Undefined/缺省，Some(None)=null，Some(Some(x))=number）；`Number(NaN/±Inf)` 返回 `None`（同 JS fail-closed）；字符串等非 number 合成输入 `jsOnly`（typed 层不可表达） |
+| `markEntryActivity(token, asOfMs)` | `asOfMs` 由调用方给；非 number/非有限 → no-op | 显式 `as_of_ms: TimeMs`（校验有限；NaN/Inf f64 可表示 → no-op，严格复刻） |
+| `markLastExitKind(token, kind, atMs)` | `atMs` 有限 number 才覆盖 `_lastExitAt`（可小数）；省略保留旧值 | `at_ms: Option<TimeMs>`（非有限按省略处理） |
+| `confirmEntryPremise(token, atMs)` | 有限 number 写 `confirmedAtMs`（可小数），否则 `null` | `at_ms: Option<TimeMs>` |
+| `setEntryPremise(token, premise)` | `sinceMs` 由调用方给 | `since_ms: TimeMs`（校验有限）；`timeout_ms: f64`（校验有限 >0） |
+| `registerToken` / `buildFactorMap` | T4a 已定 | `now_ms: TimeMs`（若 T4a API 保持 i64，边界无损 `as f64`；见上时间域契约） |
 
 ### 2.3 数值 / 空值 / 舍入约定（T4f 专属）
 
@@ -213,9 +222,9 @@ T4a `FaTick` 现有字段（`token_address/timestamp/trade_type/trader_address/s
   - `mcap40TokenAgeSec == null`（松散判 null/undefined，0 已锁存）
   - `tokenAgeAtMcap40Sec: pos.mcap40TokenAgeSec ?? null`；`entryMarketCap: pos.entryMarketCapBnb ?? null`；`buySignalAt` 映射 `?? pos.buyTime ?? null`
   - `anchorMs: pos.buyTime ?? null`（wash stats）
-- **`Math.max` 语义**：采用 JS `Math.max`（NaN 传播；任意参数 NaN → NaN）。本片 `Math.max(0, ...)` 用于 `secSince*`（now 非有限时 `Math.max(0, NaN)` = NaN，而 `secSincePeak` 外层 `?` 只判 anchored 时间；`secSinceLastExit` 先判 `Number.isFinite(now)`；`mcap40` 的 `Math.max(0, (ts-createdAtMs)/1000)` 若 ts/createdAt NaN 会得 NaN，typed i64 不会）。
+- **`Math.max` 语义**：采用 JS `Math.max`（NaN 传播；任意参数 NaN → NaN）。本片 `Math.max(0, ...)` 用于 `secSince*`（now 非有限时 `Math.max(0, NaN)` = NaN，而 `secSincePeak` 外层 `?` 只判 anchored 时间；`secSinceLastExit` 先判 `Number.isFinite(now)`；`mcap40` 的 `Math.max(0, (ts-createdAtMs)/1000)` 若 ts/createdAt NaN 会得 NaN；Rust 用 `TimeMs=f64` 时须保留该 NaN 传播语义；正常时间字段为有限数）。
 - **负零**：`profitPercent` 等若 0 可产出 `0`；`Math.max(0, -0)` 返回 `0`（JS `Math.max(0,-0)` = +0）。`-0` 字段 `rtWaveMax` 若从 `_pwRtWaveMax || 0` 得 +0。fixture 用 `$jsNumber:"-0"` 仅在确实产出时记录；本片正常路径无 `-0`。
-- **null vs 缺失**：36 键在完整 `buildFactorMap` 输出**全部存在**（无缺键）；`getHolderFactors` 无仓/无 state 返回 `null`；`getOpenPositions` 无 state 返回 `[]`；硬出口 getter 无触发/无仓返回 `null`；`getEntryPremise` 无前提返回 `null`；`mark*/set*` 多数无返回值（JS `undefined`，编码 `$jsUndefined`），`setEntryPremise`/`markEntryPremiseFailed`/`markEntryPremiseChecking`/`confirmEntryPremise`/`revertEntryAnchors`/`armBurstCooldown` 返回 `boolean`。
+- **null vs 缺失**：36 键在完整 `buildFactorMap` 输出**全部存在**（无缺键）；值为 JS `undefined` 时（部分种子派生，如 `highestHolderCountSinceLastBuy`）该键仍 own-property、编码 `$jsUndefined`；`NaN` 编码 `$jsNumber:"NaN"`。`getHolderFactors` 无仓/无 state 返回 `null`；有仓返回 30 键对象（可含 `$jsUndefined`/NaN 值）；`getOpenPositions` 无 state 返回 `[]`、有仓每项 31 键（`positionKey`+30）；硬出口 getter 无触发/无仓返回 `null`；`getEntryPremise` 无前提返回 `null`；`mark*/set*` 多数无返回值（JS `undefined`，编码 `$jsUndefined`），`setEntryPremise`/`markEntryPremiseFailed`/`markEntryPremiseChecking`/`confirmEntryPremise`/`revertEntryAnchors`/`armBurstCooldown` 返回 `boolean`。
 - **舍入库**：必须走 `richer_core::jsnum::{to_fixed, parse_float, round}`（真实 JS `toFixed` 浮点行为；见 §0.2 `30.005→30.00` vs `30.015→30.02`）。不得用 Rust `format!("{:.2}")` 替代。
 
 ### 2.4 结构 / 顺序 / 不变式
@@ -242,28 +251,28 @@ T4a `FaTick` 现有字段（`token_address/timestamp/trade_type/trader_address/s
 |---|---|---|---|
 | `_positions` | `Map()` | T4f `setBuyState`/`clearBuyState` | T4f 全部读点；T4c/T4e/T4b 只读 |
 | `_lastPositionKey` | `null` | `setBuyState` → 新 key；`clearBuyState` 删中时回退剩余末项/null | 顶层因子取此仓；`_nbCumBnb`/`_fbExitAt` 只作用于该仓；`getSlamNoCoverExit` 取 `positions.get(lastKey \|\| 'default')` |
-| `_firstBlockBuyerBnb` | `Map()` | 钱包段钩子（3695–3699）：`isBuy && walletAddr && bnbAmount>0 && blockNumber!=null && firstBlockNumber!==null && Number(blockNumber)===firstBlockNumber` → `set(rawWallet, (get\|\|0)+bnbAmount)` | `setBuyState` 构造 `_fbExitWatch`；T4e `firstBlockBuyMaxWalletBnb` 读同一 map（10496）；**不清仓、不按仓重置** |
-| `_slamRing` | `null` | `_noteSlamEvent`（直推 processTick 2781 / defer applyWalletTick 4415） | `getSlamNoCoverExit`；不清仓、不复位 |
-| `_pendingBuyFire` | `null` | `markBuyFire` 覆盖写；价格段 peakAny 2768–2771 / priceReliable peakRel 3025–3027；`setBuyState` 消费置 null；`clearBuyFire` 置 null | `setBuyState` 回填；T4a hook 读 |
+| `_firstBlockBuyerBnb` | `Map()` | 钱包段钩子（3696–3699）：`isBuy && walletAddr && bnbAmount>0 && blockNumber!=null && firstBlockNumber!==null && Number(blockNumber)===firstBlockNumber` → `set(rawWallet, (get\|\|0)+bnbAmount)` | `setBuyState` 构造 `_fbExitWatch`；T4e `firstBlockBuyMaxWalletBnb` 读同一 map（10496）；**不清仓、不按仓重置** |
+| `_slamRing` | `null` | `_noteSlamEvent`（直推 processTick 2781 / defer applyWalletTick 4415） | `getSlamNoCoverExit`；不清仓、不复位；Rust 类型 `Option<Vec<SlamEvent>>`（None=null；SlamEvent.ts=TimeMs；bn/li=Option<i64>） |
+| `_pendingBuyFire` | `null` | `markBuyFire` 覆盖写；价格段 peakAny 2768–2771 / priceReliable peakRel 3025–3027；`setBuyState` 消费置 null；`clearBuyFire` 置 null | `setBuyState` 回填；T4a hook 读；Rust 类型 `Option<PendingBuyFire{ peak_any_bnb:f64, peak_any_at:Option<TimeMs>, peak_rel_bnb:f64 }>` |
 | `_boughtByPointType` | `null` | `markBoughtByPointType` 写一次；`revertEntryAnchors` 清 null；`clearBuyState` **不清** | 因子键 32 |
 | `_entryActTotalBnb30s` | `null` | `markEntryActivity` 写一次；`revertEntryAnchors` 清 null；`clearBuyState` 不清 | 因子键 29 |
 | `_entryWeakZhuangShape` | `null` | `markEntryWeakZhuang` 写一次（1/0）；`revertEntryAnchors` 清 null；`clearBuyState` 不清 | 因子键 30 |
-| `_entryPremise` | `null` | `setEntryPremise` 覆盖写/清；状态机各 API 原地修改；`clearBuyState` 仓位清空时置 null | 因子键 31（现算） |
+| `_entryPremise` | `null` | `setEntryPremise` 覆盖写/清；状态机各 API 原地修改；`clearBuyState` 仓位清空时置 null | 因子键 31（现算）；Rust `Option<EntryPremise>`（`since_ms:TimeMs`, `timeout_ms:f64`, `confirmed_at_ms:Option<TimeMs>`） |
 | `_lastExitKind` | `null` | `markLastExitKind` 覆盖写（白名单） | 因子键 33 |
-| `_lastExitAt` | `null` | `markLastExitKind` 当 `atMs` 有限 number 时写；否则保持 | 因子键 34 |
+| `_lastExitAt` | `null` | `markLastExitKind` 当 `atMs` 有限 number 时写；否则保持 | 因子键 34；Rust `Option<TimeMs>` |
 | `_rebought` | `null` | `markRebought` 写一次置 1；不清 | 因子键 36 |
 | `_lastExitWeakZhuang` | `null` | `markLastExitWeakZhuang` 覆盖写 1/0；不清 | 因子键 35 |
-| `_bcRing`（惰性） | `undefined`（首次 ring 开启且 push 时建 `[]`） | 钱包段钩子 3774–3782：`if (_bcRingEnabled)` push + `>2000` splice 头 | `getBurstCooldownView`（`_bcRing || []`） |
-| `_bcArm`（惰性） | `undefined` | `armBurstCooldown` 覆盖写 `{t0Ms,ownWallets:Set}`；`clearBurstCooldown`/`clearBuyState`(全清) 置 `null` | `getBurstCooldownView`（`!state._bcArm` → null） |
+| `_bcRing`（惰性） | `undefined`（首次 ring 开启且 push 时建 `[]`） | 钱包段钩子 3777–3781：`if (_bcRingEnabled)` push + `>2000` splice 头 | `getBurstCooldownView`（`_bcRing || []`）；Rust `Option<Vec<BurstCrewRow>>`（None=undefined；Some(vec)=array；`BurstCrewRow{ms:f64,side:String,w:Option<String>,bnb:f64}`，可复用 `richer_core::fa_pure_monitors::BurstCrewRow`） |
+| `_bcArm`（惰性） | `undefined` | `armBurstCooldown` 覆盖写 `{t0Ms,ownWallets:Set}`；`clearBurstCooldown`/`clearBuyState`(全清) 置 `null` | `getBurstCooldownView`（`!state._bcArm` → null）；Rust `Option<Option<BurstArm>>`（None=undefined，Some(None)=null，Some(Some(v))=object；见 §3.2） |
 
 本片还会读/改下列他片字段（不得本片另建副本）：
 
 | 字段 | 本片动作 | 属主 |
 |---|---|---|
 | `_maxEqualBundleWallets` | `setBuyState` 置 0；`_positionFactors` 读（`\|\|0`） | T4e 维护（`_settleEqualBundleBlock`） |
-| `_bundleCountingSince` | `setBuyState` 若 `== null` 置 `pos.buyTime \|\| now`；`revertEntryAnchors` 置 null | T4e 维护/读 |
+| `_bundleCountingSince` | `setBuyState` 若 `== null` 置 `pos.buyTime \|\| now`；`revertEntryAnchors` 置 null | T4e 维护/读；Rust 类型 `Option<TimeMs>`（`TimeMs=f64`，不截断小数；T4a 当前占位 `Option<i64>` 须改） |
 | `_entryBundleBuyClusters` / `_entryBundlePairMinGapSec` / `_bundleClusterTs` | `setBuyState` 不动；`revertEntryAnchors` 清 null/0/null | T4e 维护/读 |
-| `_walletEvents` | 钱包段钩子 3763–3772 push+裁剪（按 `quietExitActiveWinMs`） | 写点 T4f 钩子；T4b `_snapshotQuietExit` 读 |
+| `_walletEvents` | 钱包段钩子 3766–3772 push+裁剪（按 `quietExitActiveWinMs`） | 写点 T4f 钩子；T4b `_snapshotQuietExit` 读 |
 | `_walletNetTokens` | `setBuyState` 读（watch 资格）；钱包段主写 | T4a/T4d |
 | `_activityEvents` | `markEntryActivity` 读 | T4b 写 |
 | `_rtWalletBuyTok` / `_rtWalletSellTok` | `_fbExitAt` 钩子读 | T4e `_roundTripNoteTick` 写 |
@@ -272,49 +281,99 @@ T4a `FaTick` 现有字段（`token_address/timestamp/trade_type/trader_address/s
 | `_entrySmallSellBlocks` / `_entrySmallSellBundleCandidateBlocks` / `_walletFirstBuyBlock` | `_entrySmallSellBundleFactors` 读 | T4e `_trackEntrySmallSellBundle` 写 |
 | `holderCount` / `currentPriceBnb` / `lastImpliedBnbUsd` / `totalSupply` / `createdAtMs` / `firstBlockNumber` / `_relPriceBnb` | 读 | T4a 写/维护 |
 
-### 3.2 惰性字段编码（沿用 T4a §3.3.1）
+### 3.2 惰性字段编码（T4a §3.3.1 + 本片类型）
 
-- `_bcRing`：初始 `undefined`（不发状态快照前为 `$jsUndefined`）；首次开启并 push 后为数组；本片**不清** `_bcRing`。
-- `_bcArm`：初始 `undefined`；`armBurstCooldown` 后对象；`clearBurstCooldown`/`clearBuyState` 全清后为 `null`。JS 三态 `undefined`/`null`/object 在状态快照必须区分（`$jsUndefined` vs `null` vs object），Rust 建议 `Option<Option<BurstArm>>`（外层 `None`=undefined，`Some(None)`=null，`Some(Some(v))`=object）或 `JsOpt<BurstArm>`；不得把初始 undefined 与清除后的 null 合并。
-- 其余字段初值均为 `null`/`Map`/数值，无 undefined。
-- `_positions` 内 PositionState 全字段在 `setBuyState` 一次性建全（无惰性子字段）。
+- `_bcRing`：初始 `undefined`；首次 ring 开启且 push 时建数组；本片**不清** `_bcRing`。Rust：`Option<Vec<BcRingEntry>>`（`None`=undefined，编码 `$jsUndefined`；`Some(vec)` 编码 JSON 数组）。`BcRingEntry { ms: TimeMs, side: String, w: Option<String>, bnb: f64 }`（字段名编码 `ms/side/w/bnb`；`w` null 保留；可对齐 `richer_core::fa_pure_monitors::BurstCrewRow{ms,side,w,bnb}` 但 FA 存 `bnb: f64` 以保真 0 值）。
+- `_bcArm`：初始 `undefined`；`armBurstCooldown` 后对象；`clearBurstCooldown`/`clearBuyState` 全清后为 `null`。Rust：`Option<Option<BurstArmState>>`（外层 `None`=undefined→`$jsUndefined`；`Some(None)`=null；`Some(Some(v))`=object）。`BurstArmState { t0_ms: TimeMs, own_wallets: IndexSet<String> }`（**保序**，编码 `$jsSet` 插入序）；调用 `richer_core::fa_pure_monitors::build_burst_cooldown_view` 时把 `own_wallets` 转为 core 的 `BurstArm { t0_ms, own_wallets: Some(HashSet<String>) }`（core 类型按 `fa_pure_monitors.rs:355`；membership 语义与序无关）。不得把初始 undefined 与清除后的 null 合并。
+- 其余字段初值均为 `null`/`Map`/数值，无 undefined（`_entrySmallSellBundlePruneAt` 初值 0 由 T4e 用于节流，T4f 不读写；状态白名单若 T4e 复用需加，§9.2.2 标注）。
+- `_positions`：`setBuyState` 创建**全键** PositionState（25 字段全部 present：Value 或 Null）；`patchTokenState` 可种**部分键**（仅 present 键，见 §3.3.1）。
 
 ### 3.3 `PositionState`（`pos`）形状（`setBuyState` pos 字面量 4852–4920；副作用 4923–4928）
 
-| 字段 | 初值 / 公式（JS 名） | 类型（鲁棒表示） | 说明 |
+**统一时间类型**：`pub type TimeMs = f64;`（见 §2.2；所有时间字段用 TimeMs，不用 i64）。**字段槽类型**：`JsField<T>` 四态（§3.3.1；`setBuyState` 全键建全时每字段均为 `Value(T)` 或 `Null`；`patchTokenState` 部分种子时未给字段为 `Missing`）。下表「值类型」指 `JsField<T>` 的 `T`；null 字段在 `JsField<f64>` 中为 `Null` 而非 `Value(null)`。
+
+| 字段 | 初值 / 公式（JS 名） | 值类型 `T` | 说明 |
 |---|---|---|---|
 | `buyPriceBnb` | `buyState.buyPriceBnb \|\| 0` | f64 | 成本锚（fire 价口径）；0 允许 |
-| `buyPriceUsd` | `buyState.buyPriceUsd \|\| null` | Option<f64> | 0/NaN → null；USD 优先 |
-| `buyTime` | `buyState.buyTime \|\| Date.now()` | i64 | 成交时刻；`0`/缺省 → 注入 `now_ms` |
-| `buySignalAt` | `buyState.buySignalAt ?? buyState.buyTime ?? null` | Option<i64> | 0 保留；缺失→buyTime→null |
-| `buyExecutedPriceBnb` | `buyState.buyExecutedPriceBnb ?? null` | Option<f64> | 0 保留；虚拟/回测 null |
-| `entryMarketCapBnb` | `prevPos && prevPos.entryMarketCapBnb != null ? prevPos.entryMarketCapBnb : (anchorBnb>0 && totalSupply>0 ? anchorBnb*totalSupply : null)` | Option<f64> | 首买锚；**同 key 重复 set 保留**；清仓后重置 |
+| `buyPriceUsd` | `buyState.buyPriceUsd \|\| null` | f64 | 0/NaN → Null；USD 优先 |
+| `buyTime` | `buyState.buyTime \|\| Date.now()` | **TimeMs** | 成交时刻（可小数）；`None`/Some(0)/缺失 → 注入 `now_ms`（Value(now_ms)） |
+| `buySignalAt` | `buyState.buySignalAt ?? buyState.buyTime ?? null` | **TimeMs** | 0 保留；`None`/缺失 → 回落原始 `buyState.buyTime`（可为 0）→ 再回落 Null；**不随 buyTime 的 `\|\|` 兜底改写**（§7.8） |
+| `buyExecutedPriceBnb` | `buyState.buyExecutedPriceBnb ?? null` | f64 | 0 保留；虚拟/回测 Null |
+| `entryMarketCapBnb` | `prevPos && prevPos.entryMarketCapBnb != null ? prevPos.entryMarketCapBnb : (anchorBnb>0 && totalSupply>0 ? anchorBnb*totalSupply : null)` | f64 | 首买锚；**同 key 重复 set 保留**（`!= null` 含 0）；清仓后重置 |
 | `entryFamousNearLaunchBuys` | `state._famousNearLaunchBuys \|\| 0` | f64 | 每次 set 重锚（含同 key 补买） |
 | `entryFamousNearLaunchBuyBnb` | `state._famousNearLaunchBuyBnb \|\| 0` | f64 | 同上 |
 | `entryFamousLaunchZoneBuyBnb` | `state._famousLaunchZoneBuyBnb \|\| 0` | f64 | 同上 |
 | `entryFamousLaunchZoneSellBnb` | `state._famousLaunchZoneSellBnb \|\| 0` | f64 | 同上 |
 | `entryMaxEqualBundleWallets` | `state._maxEqualBundleWallets \|\| 0` | f64 | 仅审计锚（随后 state 清零）；因子不读此字段 |
 | `highestPriceSinceBuyBnb` | `Math.max(anchorBnb, state.currentPriceBnb \|\| 0, pend ? pend.peakAnyBnb : 0)` | f64 | 任意接受价轨峰；fire 窗回填 |
-| `highestPriceSinceBuyAt` | `(pend && pend.peakAnyAt) \|\| buyState.buyTime \|\| Date.now()` | Option<i64>/i64 | 峰时刻；pend.peakAnyAt 优先（可早于 buyTime） |
-| `mcap40TokenAgeSec` | 若 `totalSupply>0 && initHigh*totalSupply >= 40`：`Math.max(0, (((pend && pend.peakAnyAt) \|\| initBuyTime) - createdAtMs)/1000)` else `null` | Option<f64> | 写一次；后续价格段也可写（§5.11） |
+| `highestPriceSinceBuyAt` | `(pend && pend.peakAnyAt) \|\| buyState.buyTime \|\| Date.now()` | **TimeMs** | 峰时刻；pend.peakAnyAt 优先（可早于 buyTime）；可小数 |
+| `mcap40TokenAgeSec` | 若 `totalSupply>0 && initHigh*totalSupply >= 40`：`Math.max(0, (((pend && pend.peakAnyAt) \|\| initBuyTime) - createdAtMs)/1000)` else `null` | f64 | 写一次；后续价格段也可写（§5.11） |
 | `highestHoldersSinceBuy` | `state.holderCount \|\| 0` | f64 | accepted 价 tick 且 `holderCount >` 时更新（§5.11） |
-| `highestHoldersSinceBuyAt` | `buyState.buyTime \|\| Date.now()` | i64 | 仅状态快照可见，无因子键 |
+| `highestHoldersSinceBuyAt` | `buyState.buyTime \|\| Date.now()` | **TimeMs** | 仅状态快照可见，无因子键 |
 | `peakProfitPct` | 若 `pend && pend.peakRelBnb>0 && anchorBnb>0`：`Math.max(0, (Math.max(anchorBnb, pend.peakRelBnb)/anchorBnb - 1)*100)` else `0` | f64 | running max；build 头部推进 |
-| `_fbExitWatch` | `new Set()`，遍历 `_firstBlockBuyerBnb` 插入序，`b >= 0.1 && (state._walletNetTokens.get(w)\|\|0) > 0` 加入 | IndexSet<String>（raw wallet） | 入场快照；后续净持仓变化不移出 |
-| `_fbExitAt` | `null` | Option<i64> | 首次清仓锁存；清除 API 可置 null 重新锁 |
-| `_fbExitWallet` | `null` | Option<String> | 触发钱包 raw |
-| `_nbAnchorMs` | `initBuyTime` | i64 | 成交锚（成交后新买盘起点整秒+1000） |
+| `_fbExitWatch` | `new Set()`，遍历 `_firstBlockBuyerBnb` 插入序，`b >= 0.1 && (state._walletNetTokens.get(w)\|\|0) > 0` 加入 | IndexSet<String> | raw wallet 保序；入场快照；后续净持仓变化不移出 |
+| `_fbExitAt` | `null` | **TimeMs** | 首次清仓锁存；清除 API 置 Null 可重锁 |
+| `_fbExitWallet` | `null` | String | 触发钱包 raw |
+| `_nbAnchorMs` | `initBuyTime` | **TimeMs** | 成交锚（成交后新买盘整秒+1000 起点） |
 | `_nbCumBnb` | `0` | f64 | 成交后外部买入累计（价格段写） |
 | `_pwPairCountAtFill` | `state._sbEqBnbPairCount \|\| 0` | f64 | 成交时 pairCount 快照 |
-| `_pwRtWaveGroups` | `new Map()` | IndexMap<String,f64> | `${buyBlk}\|${sellBlk}` → 笔数 |
-| `_pwRtWaveMax` | `0` | f64 | 单组最大笔数 |
+| `_pwRtWaveGroups` | `new Map()` | `IndexMap<String,i64>` | `${buyBlk}\|${sellBlk}` → 笔数（**i64**，与 T4e 统一） |
+| `_pwRtWaveMax` | `0` | i64 | 单组最大笔数（**i64**，与 T4e 统一） |
 
 `setBuyState` 在构造 pos 之后**副作用顺序**（4923–4928）：
 1. `state._maxEqualBundleWallets = 0;`
-2. `if (state._bundleCountingSince == null) state._bundleCountingSince = pos.buyTime || Date.now();`
+2. `if (state._bundleCountingSince == null) state._bundleCountingSince = pos.buyTime || Date.now();`（`Option<TimeMs>`；写入 `Value(TimeMs)`）
 3. `state._positions.set(positionKey, pos);`
 4. `state._lastPositionKey = positionKey;`
 5. `state._pendingBuyFire = null;`
+
+### 3.3.1 部分键种子（`patchTokenState`）与 `JsField<T>` 语义（Lead 裁定 B4）
+
+**四态槽（必须保留缺键/present undefined/null/值）**：
+```rust
+pub enum JsField<T> { Missing, Undefined, Null, Value(T) }
+// 也可写为 Option<Option<Option<T>>>：None=Missing，Some(None)=Undefined，
+// Some(Some(None))=Null，Some(Some(Some(v)))=Value；只用三态时退化为 Option<Option<T>>。
+```
+- **patch 解码**（`_positions` 的 `$jsMap` 值对象）：键缺席 → `Missing`；`{"$jsUndefined":true}` → `Undefined`；`null` → `Null`；数字/字符串/数组/Map/Set → `Value`（嵌套 `_fbExitWatch` `$jsSet`→IndexSet；`_pwRtWaveGroups` `$jsMap`→IndexMap；数值按 JS number 解码为 f64/i64）。`_positions` 整体替换（JS `state._positions = v`）；支持表中全部 25 键；未知键 fixture 报错（T4b/T4c/T4e/T4i 种子均只用已知键）。
+- **状态编码**（`encode_state_field(state, "_positions")`）：JS `Map` 按插入序编码 `$jsMap`；每个 pos 对象**只输出非 `Missing` 的键**（`Undefined`→`$jsUndefined`；`Null`→`null`；`Value`→值/嵌套编码；`_fbExitWatch` `$jsSet` 保序、`_pwRtWaveGroups` `$jsMap` 保序）。`setBuyState` 全键仓输出 25 键；T4c 最小种子 `{buyTime,buySignalAt,buyPriceBnb}` 输出恰 3 键；T4b `{buyTime}` 输出 1 键；T4e 五项种子输出 5 键。**不得为缺失字段补默认值/补键**。
+- **JS 读取语义（逐算子精确）**：
+  - `Missing`/`Undefined` 读作 JS `undefined`；`Null` 读作 `null`；`Value(v)` 读作 v。
+  - 算术 `* / + -`：`undefined → NaN`、`null → 0`、`Value(v) → v`。
+  - 关系比较 `> >= < <=`：`undefined → NaN`（比较恒 false）；`null → 0`；`Value(v)` 数值比较。
+  - `??`/`== null`：Missing/Undefined/Null → nullish；Value（含 0/NaN）非 nullish。
+  - `x || 0` / `x || null`：Missing/Undefined/Null/0/NaN → 0（或 null）；其余 Value 返回原值。
+  - 真值判断：Missing/Undefined/Null/0/NaN → false；其余 Value 为 true。
+  - 编码输出：`undefined` 值（含 `_positionFactors` 计算结果为 undefined 的字段）→ `$jsUndefined`；`NaN` → `$jsNumber:"NaN"`；`null` → `null`。
+- **`_positionFactors` 30 键在缺失字段下的行为**（`Missing/Undefined` 行；`Null` 由上面算子语义决定，表中注明特例）：
+  - `sinceEntryFamousNearLaunchBuys/BuyBnb`、`sinceEntryFamousLaunchZoneBuyBnb/SellBnb/NetBnb`：`pos.entry*||0` → Missing/Undefined/Null 均 0；差值 = `Math.max(0, state - 0)`。
+  - `sinceEntryEqualBundleWallets`：state `_maxEqualBundleWallets||0`，与 pos 字段无关。
+  - `secSinceEntrySmallSellBundle` / `entrySmallSellBundleWallets`：`anchor = buySignalAt ?? buyTime`；两者均 Missing/Null → anchor undefined/null → `Number.isFinite` false → `null/0`；仅 buyTime 有值则按 §5.9；无事件 → `null/0`。
+  - `buyPrice`：`pos.buyPriceUsd || pos.buyPriceBnb`（JS `||` 返回最后操作数）。Missing 两者 → `$jsUndefined`；Null 两者 → `null`；任一 Value 非零取先者，否则取后者原值（可为 undefined/null）。
+  - `buyPriceBnb`：直接读 `pos.buyPriceBnb` → Missing→`$jsUndefined`，Null→`null`，Value→number。
+  - `buyTime`（仅 getHolderFactors/getOpenPositions 发射；顶层不发射）：直接读 → Missing→`$jsUndefined`，Null→`null`，Value→TimeMs。
+  - `buySignalAt`：`buySignalAt ?? buyTime ?? null` → Missing/Null 跳过；T4b `{buyTime}` → buyTime。
+  - `buyExecutedAt`：`buyTime ?? null` → Missing/Null → `null`。
+  - `buyExecutedPriceBnb`：`buyExecutedPriceBnb ?? null` → Missing/Null → `null`。
+  - `holdDuration`：`holdAnchor = buySignalAt ?? buyTime`；Missing/Null → `holdAnchor` 为 undefined/null（falsy）→ `0`；buySignalAt 有值（含 0）→ 0 得 0，否则 `(now - anchor)/1000`。
+  - `realHoldDuration`：`buyTime` Missing/Null/0 → `0`；有值 → `(now - buyTime)/1000`。
+  - `profitPercent`：`buyPriceBnb > 0 && currentBnb > 0`；Missing→关系 false，Null→0>0 false → `0`。
+  - `highestPriceSinceLastBuy`：`buyPrice` 同式 `highestPriceSinceBuyBnb * (lastImpliedBnbUsd || 0)`；**Missing/Undefined → `NaN * n = NaN`（编码 `$jsNumber:"NaN"`）**；Null → `0 * n = 0`；Value(v) → v×implied。
+  - `highestPriceSinceLastBuyBnb`（仅 getHolderFactors/getOpenPositions）：直接读 → Missing→`$jsUndefined`，Null→`null`。
+  - `drawdownFromHighestSinceLastBuy`：`peak > 0 && current > 0`；Missing→false → `null`；Null→0>0 false → `null`。
+  - `entryMarketCap`：`entryMarketCapBnb ?? null` → Missing/Null → `null`。
+  - `peakMarketCapSinceLastBuy` / `mcapPeakBnb`：`peak > 0 && totalSupply > 0`；Missing→false→`null`；Null→false→`null`。
+  - `highestHolderCountSinceLastBuy`：直接读 `pos.highestHoldersSinceBuy` → **Missing/Undefined → `$jsUndefined`**；Null→`null`；Value→number。
+  - `holderDrawdownFromHighestSinceLastBuy`：`peakHolders > 0`；Missing→false→`null`；Null→false→`null`。
+  - `peakProfitPct`：输出 `pos.peakProfitPct || 0` → Missing/Null/NaN/0 → `0`；Value 非零原值。**build 推进**（§5.11 C）：对全部 pos，`p = ((_relPriceBnb - buyPriceBnb)/buyPriceBnb)*100`（仅 buyPriceBnb>0 && rel>0）；`if (p > pos.peakProfitPct)`：existing Missing/Undefined → 比较 false（**不写入**）；Null → `p > 0`（p>0 时写 Value(p)）；Value(v) → p>v 时写。→ 部分种子 `{buyPriceBnb:1e-8,...}` 缺 `peakProfitPct` 时，即使价格涨到 2e-8 输出仍 `0`（实测 §0.2）。
+  - `secSincePeak` / `secSinceMcapPeak`：`highestPriceSinceBuyAt ? Math.max(0,(now-at)/1000):null`；Missing/Null/0 → `null`（Value(0) falsy → null）。
+  - `mcapRiseHalfSec`：`highestPriceSinceBuyAt != null && buyTime ? Math.max(0,(at-buyTime)/2000):null`；Missing/Null highestAt → `null`；`Value(0)` 通过 `!= null` 但 buyTime 须 truthy；buyTime Missing/Null/0 → `null`；否则计算（峰早于 buy → 钳 0）。
+  - `tokenAgeAtMcap40Sec`：`mcap40TokenAgeSec ?? null` → Missing/Null → `null`。
+- **`_buildFactorMap` 顶层映射缺失行为**：`positionFactors.buyPrice`/`buyPriceBnb`/`highestPriceSinceLastBuy`/`highestHolderCountSinceLastBuy` 无 `??` 兜底（undefined 保留为 `$jsUndefined`，NaN 保留为 `$jsNumber:"NaN"`）；`entryMarketCap`/`secSincePeak`/`sinceEntry*`/`mcapPeakBnb`/`secSinceMcapPeak`/`mcapRiseHalfSec`/`tokenAgeAtMcap40Sec` 有 `?? null`（undefined/null → null）；`entrySmallSellBundleWallets` 有 `?? 0`；`peakProfitPct` P 恒 number。故最小 T4c 种子实测 top-level 36 键输出见 §0.2；T4b `{buyTime}` 额外 `buyPrice=undefined, buyPriceBnb=undefined`。
+- **`getHolderFactors` / `getOpenPositions`**：`_positionFactors` 输出对象 30 键全部 present（缺失派生值为 `undefined` 键编码 `$jsUndefined`，NaN 编码 `$jsNumber:"NaN"`）；`getOpenPositions` 每项 `{positionKey, ...30}` = **31 键**；实测 T4c 最小种子 `getHolderFactors` 30 键中 `buyPrice`（T4b）、`buyPriceBnb`（T4b）、`highestPriceSinceLastBuyBnb`、`highestHolderCountSinceLastBuy` 为 `$jsUndefined`，`highestPriceSinceLastBuy` 为 `NaN`。
+- **priceAccepted 循环（§5.11 A）对部分种子的行为**：`priceBnb > pos.highestPriceSinceBuyBnb`：Missing/Undefined → false；Null → `priceBnb > 0`（可更新为 Value）；Value 正常。`pos.mcap40TokenAgeSec == null`：Missing/Undefined/Null 均 true，接着 `pos.highestPriceSinceBuyBnb * totalSupply` 若 Missing → NaN >=40 false（不写）；Null → 0 >=40 false；Value 正常。`state.holderCount > pos.highestHoldersSinceBuy`：Missing/Undefined → false；Null → `holderCount > 0`；Value 正常。**缺失字段不会被写入/新增键**（实测部分种子后 pos 对象仍只有原 3 键）。
+- **硬出口 getter 对部分种子**：`getFirstBlockBuyerExit` `_fbExitAt == null`（Missing/Null）→ null；Value → `{atMs, wallet: pos._fbExitWallet}`（wallet Missing→`$jsUndefined`）；`clearFirstBlockBuyerExit` 直接执行 JS 赋值 `pos._fbExitAt = null` → 槽置 `Null`（present null，编码 `"null"`，非 `$jsUndefined`）。`getPostFillBuyStats` `_nbAnchorMs == null` → null（Missing/Null）；否则 `cumBuyBnb = _nbCumBnb ||0`（Missing→0）。`getPostFillWashStats` `_pwPairCountAtFill == null` → null；否则 `anchorMs = buyTime ?? null`、delta 按 `state._sbEqBnbPairCount ||0`。`getPostFillRtWaveStats` `buyTime == null` → null（Missing/Null）；`rtWaveMax = _pwRtWaveMax ||0`（Missing/Null→0）。`getSlamNoCoverExit` `entryMs = buySignalAt ?? buyTime ?? null`（Missing/Null→null）。
+- **相关 fixture 期望**：`fa-t4f-partial-seed-001` 覆盖 T4b/T4c/T4e 三种最小种子与 `getTokenState({fields:['_positions']})` 原样键集、`buildFactorMap` 36 键、`getHolderFactors`/`getOpenPositions`、patch 后 price tick；`fa-t4f-position-001` 另含 `buyTime=0`/`buySignalAt=0` 显式值用例。
 
 ### 3.4 复位 / 隔离
 
@@ -374,8 +433,8 @@ T4a `FaTick` 现有字段（`token_address/timestamp/trade_type/trader_address/s
 | 16 | `secSincePeak` | number s\|null | `pos.highestPriceSinceBuyAt ? Math.max(0,(now - pos.highestPriceSinceBuyAt)/1000) : null` | pos.highestPriceSinceBuyAt（accepted 峰时刻 + pend 回填） | 无仓 null；峰时刻 0 → null；不取整；now<峰→0 | `now=T0+62000, 峰时刻 T0+2000` → `60`；峰 T0+30000、now T0+40000 → `10`；E2 30；F1 10 | `_test_sec_since_peak` B/C/D/E/F/G、`_test_prebuy_peak_backfill` |
 | 17 | `mcapPeakBnb` | number BNB\|null | 与 #11 同式：`highestPriceSinceBuyBnb>0 && totalSupply>0 ? peak*supply : null` | 同 #11 | 无仓 null；无 supply null | `25`（C1）、`30`（D3）、`35`（F3）、`null`（H1） | `_test_mcap_arc_exit` A–I（44/0） |
 | 18 | `secSinceMcapPeak` | number s\|null | 与 #16 同式（同锚 `highestPriceSinceBuyAt`） | 同 #16 | 无仓 null；峰时刻 0 → null | `secSincePeak` 同值：`10`（C3/D2/F2） | `_test_mcap_arc_exit` C2/C3/D2/F2/H2/I |
-| 19 | `mcapRiseHalfSec` | number s\|null | `pos.highestPriceSinceBuyAt != null && pos.buyTime ? Math.max(0,(highestPriceSinceBuyAt - buyTime)/2000) : null` | 峰时刻、buyTime | 无仓 null；峰早于 buyTime → 0（不是 null）；峰时刻 null → null；buyTime 0 → null | `峰 T0+39000, buy T0+10000` → `14.5`；再峰 T0+59000 → `24.5`；入场即峰 → `0`；fire 回填早于 buyTime → `0` | `_test_mcap_arc_exit` B2/C2/D1/F4/G1/H2/I |
-| 20 | `tokenAgeAtMcap40Sec` | number s\|null | setBuyState 初始化（§3.3）或 accepted 价格 tick 首次 `pos.highestPriceSinceBuyBnb*totalSupply >= 40` 时 `Math.max(0,(ts - createdAtMs)/1000)`；写一次不再改 | 写点 2758–2761（`ts`=tick 时间戳）；阈值 `SELL_CAP_LINES.megaCapBnb=40` | 无仓 null；从未到达 null；总供给 0 → null；回落/再涨不覆写；清仓→null 再买重算 | 首达 40 @T0+61000、created T0 → `61`；入场即 50 BNB/buy T0+5000/created T0 → `5`；fire 峰 T0+3000 → `3` | `_test_mega_cap_first_reach` A1–A6（9/0） |
+| 19 | `mcapRiseHalfSec` | number s\|null | `pos.highestPriceSinceBuyAt != null && pos.buyTime ? Math.max(0,(highestPriceSinceBuyAt - buyTime)/2000) : null` | 峰时刻、buyTime（均 TimeMs） | 无仓 null；峰早于 buyTime → 0（不是 null）；峰时刻 null/Missing → null；`highestPriceSinceBuyAt=0`（仅 patch 种子可达）时 `!= null` 通过、有 buyTime 则算得 `0`（非 null）；buyTime 0/Missing/Null → null | `峰 T0+39000, buy T0+10000` → `14.5`；再峰 T0+59000 → `24.5`；入场即峰 → `0`；fire 回填早于 buyTime → `0` | `_test_mcap_arc_exit` B2/C2/D1/F4/G1/H2/I |
+| 20 | `tokenAgeAtMcap40Sec` | number s\|null | setBuyState 初始化（§3.3）或 accepted 价格 tick 首次 `pos.highestPriceSinceBuyBnb*totalSupply >= 40` 时 `Math.max(0,(ts - createdAtMs)/1000)`；写一次不再改 | 写点 2758–2761（`ts`=tick 时间戳）；阈值 `fa_shared_constants::SELL_CAP_LINES.mega_cap_bnb=40` | 无仓 null；从未到达 null；总供给 0 → null；回落/再涨不覆写；清仓→null 再买重算 | **入场 <40 场景**（buyPriceBnb=1e-8,created T0）：入场 null → T0+10000 20 BNB null → T0+61000 4e-8 恰 40 → `61` → 回落再涨仍 `61`；**入场 ≥40 场景**（buyPriceBnb=5e-8,buyTime=T0+5000,created T0）：setBuyState 当刻锁存 `5`，之后 20/40 BNB tick 恒 `5`（不回退 null）；fire 峰 T0+3000 → `3` | `_test_mega_cap_first_reach` A1–A6（9/0）；`fa-t4f-firebackfill-001`/`position-001` |
 | 21 | `sinceEntryEqualBundleWallets` | number\|null | `P` 返回 `state._maxEqualBundleWallets \|\| 0`（**不读 pos 锚**；setBuyState 已清零） | T4e 维护 `_maxEqualBundleWallets`；setBuyState 清零 4923 | 无仓 null；有仓 0（无簇） | 入场前 9 簇被清零；入场后 5 簇 → `5`（C1） | `_test_since_entry_bundle_wave` C1/D1，`_test_entry_premise` L2 |
 | 22 | `sinceEntryFamousLaunchZoneBuyBnb` | number BNB\|null | `Math.max(0, (state._famousLaunchZoneBuyBnb\|\|0) - (pos.entryFamousLaunchZoneBuyBnb\|\|0))` | T4d 计数器写；setBuyState 锚 | 无仓 null；差值负数钳 0 | 锚后域内买 0.35 → `0.35`（L1） | `_test_since_entry_factors` L |
 | 23 | `sinceEntryFamousLaunchZoneNetBnb` | number BNB\|null | `BuyBnb差值 - SellBnb差值`（可负；两差值各自先 `Math.max(0,·)`） | 同上 | 无仓 null；可 ≤0 | 0.35−0.25=`0.10`（L1）；0.25−1.0=`-0.75`（L2） | `_test_since_entry_factors` L1b/L2/L4 |
@@ -393,9 +452,9 @@ T4a `FaTick` 现有字段（`token_address/timestamp/trade_type/trader_address/s
 | 30 | `entryWeakZhuangShape` | 0\|1\|null | `state._entryWeakZhuangShape != null ? value : null` | `markEntryWeakZhuang` 写一次（bool） | 未锁存 null；清仓不清；revert 清 | true→`1`；false→`0`；'yes'→null | `_test_weak_zhuang_system` B（37/0）、`_test_entry_premise` L2 |
 | 31 | `entryPremiseFailed` | 0\|1 | `(ep && !ep.confirmed && (ep.failed===true \|\| (typeof now==='number' && isFinite(now) && now > ep.sinceMs + ep.timeoutMs))) ? 1 : 0` | `state._entryPremise`；`now` 入参；10588–10592 | 无前提/已确认/未超时 0；**严格 `>`**；failed 终态 1；清仓前提清除→0 | `since=T0+1500,timeout=3000`：now=T0+4500→0；T0+4501→1；confirmed→0；failed=true→1（F7） | `_test_entry_premise` F7、G/H/J/K/L |
 | 32 | `boughtByPointType` | string\|null | `state._boughtByPointType != null ? value : null` | `markBoughtByPointType` 写一次；revert 清；清仓不清 | 未标 null；空串/非字符串 no-op；可写空白串（仅 `!pointType` 拒） | `'mm_early_confirm'`→`'mm_early_confirm'`；二次不覆盖；`''`→null | `_test_bought_by_point_type`（7/7）、`_test_entry_premise` L2/L4 |
-| 33 | `lastExitKind` | string\|null | `state._lastExitKind != null ? value : null` | `markLastExitKind` 覆盖写（白名单 5 值） | 未卖 null；非白名单 no-op | `'stall'→'stall'` 后 `'downtrend'` 覆盖；`'bad'` no-op（B2–B5） | `_test_corrective_reentry` B1–B5（基线 4 红见 §9） |
+| 33 | `lastExitKind` | string\|null | `state._lastExitKind != null ? value : null` | `markLastExitKind` 覆盖写（白名单 5 值） | 未卖 null；非白名单 no-op | `'stall'→'stall'` 后 `'downtrend'` 覆盖；`'bad'` no-op（B2–B5） | `_test_corrective_reentry` B1–B5（基线 4 红见 §10） |
 | 34 | `secSinceLastExit` | number s\|null | `state._lastExitAt != null && typeof now==='number' && isFinite(now) ? Math.max(0, parseFloat(((now - _lastExitAt)/1000).toFixed(2))) : null` | `_lastExitAt`（markLastExitKind atMs）；10974–10975；子集 9417–9418 同式 | 无卖出 null；负差钳 0；非有限 now null；舍入 2 位 | at=T0+1000：now=T0+1900→`0.9`；+2234→`1.23`；now<T0+1000→`0`；NaN→`null` | `_test_corrective_reentry` B2/B3 |
-| 35 | `lastExitWeakZhuang` | 0\|1\|null | `state._lastExitWeakZhuang != null ? value : null` | `markLastExitWeakZhuang` 覆盖写（truthy→1/falsy→0） | 未发生过 null；清仓不清；revert 不清 | `true`→`1`；`false`→`0`；`'yes'`→`1`；二次覆盖（C4/C5） | `_test_corrective_reentry` C4/C5 |
+| 35 | `lastExitWeakZhuang` | 0\|1\|null | `state._lastExitWeakZhuang != null ? value : null` | `markLastExitWeakZhuang` 覆盖写（JS `hit ? 1 : 0`） | 未发生过 null；清仓不清；revert 不清；**Rust typed API `hit: bool`**（true→1/false→0）；JS 非 boolean truthy（`'yes'`→1）属动态类型 quirk 标 jsOnly（生产引擎恒传 boolean） | `true`→`1`；`false`→`0`；二次覆盖（C4/C5）；`'yes'`→1 jsOnly | `_test_corrective_reentry` C4/C5 |
 | 36 | `rebought` | 1\|null | `state._rebought != null ? value : null` | `markRebought` 写一次置 1 | 未回补 null；写一次不覆盖；清仓不清 | 首次→`1`；重复仍 `1`（C2） | `_test_corrective_reentry` C1–C3 |
 
 ---
@@ -406,7 +465,7 @@ T4a `FaTick` 现有字段（`token_address/timestamp/trade_type/trader_address/s
 
 ### 5.1 `setBuyState(tokenAddress, buyState, positionKey='default')`（4837–4929）
 
-1. 取 state；无 → return（不检查 buyState，故 `setBuyState(token, null)` 会因解引用 `buyState.buyPriceBnb` 抛 TypeError；Rust 类型化 API 按合法 struct 接收，非法 null/缺失字段用例 `jsOnly`）。
+1. 取 state；无 → return（不检查 buyState，故 `setBuyState(token, null)` 会因解引用 `buyState.buyPriceBnb` 抛 `TypeError: Cannot read properties of null (reading 'buyPriceBnb')`；`undefined`/缺省同理 message `"Cannot read properties of undefined (reading 'buyPriceBnb')"`）。Rust 生产 typed API 接收 `&BuyState`；harness op `setBuyState` 的 Value 适配层对 `null`/`undefined` 返回 `FaError::JsTypeError { message }`（逐字），fixture 用 `expectId` + `$jsThrow` 锁定（非 jsOnly）；`{}` 合法（字段缺省按 §5.1 默认：`buyPriceBnb=0,buyPriceUsd=null,buyTime=now,buySignalAt=null,buyExecutedPriceBnb=null`；op 解码 `BuyState` 时 `buyPriceBnb` 缺失须 unwrap_or(0)，`buyTime` 缺失 None）。
 2. `pend = state._pendingBuyFire || null`
 3. `anchorBnb = buyState.buyPriceBnb || 0`
 4. `prevPos = state._positions.get(positionKey) || null`
@@ -439,7 +498,7 @@ T4a `FaTick` 现有字段（`token_address/timestamp/trade_type/trader_address/s
   - 无 state → return `undefined`。
   - `state._pendingBuyFire = { peakAnyBnb: Math.max(firePriceBnb || 0, state.currentPriceBnb || 0), peakAnyAt: null, peakRelBnb: 0 }`。
   - **覆盖式单槽**（再次 fire 重置，旧 pending 不合并）；不继承旧峰；不触碰 `_positions`。
-  - 边界：`firePriceBnb` 缺失/0 → `0`；`firePriceBnb=NaN` → `Math.max(NaN, current||0)=NaN`（JS NaN 传播；typed 正常 finite；非法 NaN 用例 `jsOnly`）。
+  - 边界：`firePriceBnb` 缺失/0/**NaN** → `firePriceBnb || 0` 为 `0`（JS `NaN` falsy），故 `peakAnyBnb = Math.max(0, state.currentPriceBnb || 0)`（**不是 NaN 传播**；实测 current=1e-8 → `1e-8`，current=0 → `0`）；`firePriceBnb=Infinity` → `Infinity || 0 = Infinity` → `peakAnyBnb=Infinity`（编码 `$jsNumber:"Infinity"`）。Rust f64 严格复刻 `||` 语义（Lead 裁定；纳入 fixture，不标 jsOnly）。
 - `clearBuyFire(tokenAddress)`（4605–4609）：无 state → return；否则 `state._pendingBuyFire = null`；返回 `undefined`；幂等。
 - 写点（`processTick`）：
   - `const _pend = state._pendingBuyFire;`（2734；在价格追踪前取引用）
@@ -508,7 +567,7 @@ T4a `FaTick` 现有字段（`token_address/timestamp/trade_type/trader_address/s
 
 ### 5.6 硬出口·首块买入钱包清仓：`getFirstBlockBuyerExit` / `clearFirstBlockBuyerExit` 与钱包段锁存
 
-**原料 `_firstBlockBuyerBnb`（钱包段钩子，3695–3699）**：
+**原料 `_firstBlockBuyerBnb`（钱包段钩子，3696–3699）**：
 `if (isBuy && walletAddr && bnbAmount > 0 && blockNumber != null && state.firstBlockNumber !== null && Number(blockNumber) === state.firstBlockNumber) state._firstBlockBuyerBnb.set(walletAddr, (get||0) + bnbAmount)`
 - 钱包 key **原样大小写**（`walletAddr = sender_address || trader_address || null`）；只累计买单（不看 sender 是否解析）；累计所有首块买单，无 0.1 门槛；对 `Number(blockNumber) === firstBlockNumber` 判断（`blockNumber` 已转 Number/null）。
 - 直推/两阶段 defer 均在 wallet 段执行一次（defer 经 `applyWalletTick`）；`_firstBlockBuyerBnb` 跨仓位保留。
@@ -536,7 +595,7 @@ if (!isBuy && state._positions.size > 0) {
 }
 ```
 - 只检查 `_lastPositionKey` 指向的 pos（不是 default 或全部）；`_fbExitAt` 一旦设置不再改写（写一次，直到 clear API/重新 set）。
-- `rtApproxEq(a,b)`（T4e 共享）：`a>0 && b>0 && |a-b| <= max(a,b)*1e-9`。
+- `rtApproxEq(a,b)`（唯一 owner=T4e，T4f 调用同一实现）：`a>0 && b>0 && |a-b| <= max(a,b)*1e-9`。
 - `entryAt` 优先 `buySignalAt`（有限 number），否则 `buyTime`；窗口 `[entryAt, entryAt+3000]` 含两端（B1 dt=3000 触发，B2 dt=3001 不触发，B3 ts<entry 不触发）；`sellTok>0` 必需。
 - watch 钱包部分卖出（净>0）不触发；累计买≈卖即锁存（A3/A4）。
 - `clearFirstBlockBuyerExit` 后同仓同钱包若再次满足可重新锁存；`clearBuyState` 删除 pos 自然清除事件（D1）；再买重新快照（已清仓 wDev 净 0 不入 watch，D2）。
@@ -561,7 +620,7 @@ clearFirstBlockBuyerExit(tokenAddress, positionKey='default') // 5077–5085
 **常量 `SLAM_NO_COVER`（L212–224）**：
 `{maxTokenAgeSec:30, maxPreVolBnb:20, minBlockSellBnb:0.8, minTopSellerBnb:0.3, minDropPct:15, observeMs:2000, maxCoverRatio:0.5, minDustBnb:0.001, ringMaxMs:65000, ringMaxLen:5000}`；`SLAM_NO_COVER_TYPES` 10 项（见 §8 静态常量）。
 
-**写点 `_noteSlamEvent(state, ts, bn, li, isBuy, bnb, wallet, priceAcceptedBnb)`（4957–4978）**：
+**写点 `_noteSlamEvent(state, ts, bn, li, isBuy, bnb, wallet, priceAcceptedBnb)`（4957–4978）**（Rust：`ts: TimeMs`；`bn/li` 经 `Number()` 后存 `Option<i64>`；字符串坐标/空串 `Number("")=0` 等合成输入 jsOnly——typed `FaTick` 只给整数/null）：
 1. `if (!state || !Number.isFinite(ts)) return;`（ts 非 number/NaN/Inf → 丢弃）。
 2. `base = Number.isFinite(state.createdAtMs) ? state.createdAtMs : state.firstTickAt`（**0 也算有限**）；若 `Number.isFinite(base) && ts - base > ringMaxMs` → `if (state._slamRing && state._slamRing.length) state._slamRing = null; return;`（空数组保 `[]`；不清长度不 push）。
 3. `bnN = bn != null && Number.isFinite(Number(bn)) ? Number(bn) : null`；`liN` 同式。
@@ -574,7 +633,9 @@ clearFirstBlockBuyerExit(tokenAddress, positionKey='default') // 5077–5085
 - defer `applyWalletTick` 4414–4416：`_noteSlamEvent(state, tick.timestamp, blockNumber, tick.log_index, isBuy, bnbAmount, tick.sender_address || tick.trader_address || null, tick.price_accepted === true && priceBnb > 0 ? priceBnb : null)`（`tick.log_index` 原值进函数内 Number 化；price 依赖 **collector 透传 `price_accepted === true`**；缺该标志 → `p=null`，defer 与直推可能出现价格轨差异，fixture 必须显式传 `price_accepted:true` 做等价对拍）。
 - `_slamRing` 只在 `processTick` 价格段（非 defer）或 `applyWalletTick` 钱包段后记录，两条路径每 tick 恰一次；`applyWalletTick` 无 state 在进入前已 fail-loud（T4a）。
 
-**读点 `getSlamNoCoverExit(tokenAddress, nowMs)`（4987–5062；`nowMs` 未使用）**：
+**读点 `getSlamNoCoverExit(tokenAddress, nowMs)`（4987–5062；`nowMs` 未使用）**。Rust 签名（Lead 裁定，Q2/Q7）：
+`fn get_slam_no_cover_exit(&self, token: &str, _now_ms: TimeMs) -> Result<Option<SlamHit>, FaError>`。
+新增 `FaError::JsTypeError { message: String }`（`name()` 返回 `"TypeError"`；`message()` 原样返回 `message`）；null-bn 形状返回 `Err(FaError::JsTypeError { message: "Cannot read properties of null (reading 'sellBnb')" })`，fixture `expectId` 编码 `{"$jsThrow":{"name":"TypeError","message":"Cannot read properties of null (reading 'sellBnb')"}}`。
 ```
 state = states.get(token); if (!state || !state._slamRing || state._slamRing.length < 2) return null;
 evs = state._slamRing.slice().sort(comparator);   // 稳定排序，不改原环
@@ -628,10 +689,10 @@ after loop:
   if (hit.hitMs !== last.ts || hit.hitBn !== last.bn || hit.hitLi !== last.li) return null;
   return hit;
 ```
-- `hit` 形状：`{hitMs, hitBn, hitLi, price, sellBnb, topSellerBnb, dropPct, volBefore, cumBuyBnb, cover, delayMs, slamBlock}`；`delayMs = t.ts - pending.ts`（`>=2000`）；`dropPct` raw；`cover` raw（`cumBuy / pending.sellBnb`；pending 创建时 sellBnb>=0.8>0，一般不会走 Infinity 分支，但保留条件）。
+- `hit` 形状：`{hitMs: TimeMs, hitBn: Option<i64>, hitLi: Option<i64>, price, sellBnb, topSellerBnb, dropPct, volBefore, cumBuyBnb, cover, delayMs: TimeMs, slamBlock: Option<i64>}`；`delayMs = t.ts - pending.ts`（`>=2000`）；`dropPct` raw；`cover` raw（`cumBuy / pending.sellBnb`；pending 创建时 sellBnb>=0.8>0，一般不会走 Infinity 分支，但保留条件）。
 - 口径要点：
-  - **入场前事件**（`t.ts < entryMs`，仅当 `entryMs` 为有限 number）：只推进 `lastRel`（t.p>0）与 `cumVol`（非尘），**不检测 slam**；`t.ts === entryMs` 进入后作为首条事件；无仓位时 `entryMs` 为 null → `Number.isFinite(null)` false → 首条事件即 `entered=true`（可无仓命中，实测 §0.2，OPEN-QUESTION）。
-  - 进入后首条事件强制 `curBn=null; blk=null`；首条事件 `bn !== null` 才创建 `blk`（`ref=lastRel`、`volBefore=cumVol`，均为该块前值）；**若首条被处理事件 `bn===null`，`blk` 保持 null，循环到达 `blk.sellBnb` 访问时 TypeError**（实测 §0.2；后续事件 `bn=null` 因 `null !== curBn` 会创建 `blk`，不会抛）。
+  - **入场前事件**（`t.ts < entryMs`，仅当 `entryMs` 为有限 number）：只推进 `lastRel`（t.p>0）与 `cumVol`（非尘），**不检测 slam**；`t.ts === entryMs` 进入后作为首条事件；**无仓位时 `entryMs` 为 null → `Number.isFinite(null)` false → 首条事件即 `entered=true`；无仓但环内同 slam 序列仍返回同一 hit（Lead 裁定：严格复刻 JS，不改为 null；保留在 `fa-t4f-early-slam-001` 真值断言）**。
+  - 进入后首条事件强制 `curBn=null; blk=null`；首条事件 `bn !== null` 才创建 `blk`（`ref=lastRel`、`volBefore=cumVol`，均为该块前值）；**若首条被处理事件 `bn=null`（`bnN=null`），`blk` 保持 null，循环到达 `blk.sellBnb` 访问时抛 `TypeError`（Lead 裁定：严格复刻、非 jsOnly；`FaError::JsTypeError` 文案 `"Cannot read properties of null (reading 'sellBnb')"`；经正常 `processTick(block_number:null)` 两笔即可复现，见 §0.2；后续事件 `bn=null` 因 `null !== curBn` 会先创建 `blk`，不会抛）**。
   - 块切换条件 `t.bn !== curBn`（同块不重置；`curBn` 从 null 或上一块号；`bn` 乱序变化也按到达排序后重开块）。
   - `maxSel` 为块内单钱包累计卖额最大（同钱包多笔卖累加，wallet 已小写）。
   - 观察期：`pending` 存在时，当前 tick 的非尘买单**先**加入 `pending.cumBuy`，然后判断 `t.ts >= pending.ts + 2000 && price>0`；`cover < 0.5`（严格小于；恰 0.5 取消）→ hit & break；否则 `pending=null`，**同一 tick 继续落入下方新 slam 检测**（若当前 `blk` 满足条件可立即建新 pending）。
@@ -721,7 +782,7 @@ _entrySmallSellBundleFactors(state, pos, now):
   - `_elapsed = _evTs - _pos.buyTime;` 若 `!(_elapsed >= 0 && _elapsed <= 10000)` continue（早窗 `[buyTime, buyTime+10000]` 两端闭）；
   - `wc = (_pos._pwRtWaveGroups.get(wk) || 0) + 1; set(wk,wc); if (wc > (_pos._pwRtWaveMax || 0)) _pos._pwRtWaveMax = wc;`
 - 计数组口径 = 合格**卖单笔数**（非去重钱包；同钱包同块同桶多笔各计，A12）；`same` 为同钱包原数卖回（T4e 计算）；跨钱包同额 only cross 不计（A5）；非原数不配（A4）。
-- 写点按 T4e/T4f 边界：**T4e 必须调用本片 helper 或在 `_roundTripNoteTick` 同位置逐字实现上述逻辑**，不得另建字段；字段名 `_pwRtWaveGroups`（`IndexMap<String,f64>`）/ `_pwRtWaveMax` 与快照编码固定。
+- 写点按 T4e/T4f 边界（Lead 已裁定，与 §1.3/§1.4 #3 统一）：`_roundTripNoteTick` 属 T4e；其中写 T4f pos 字段必须**经 T4f 导出的 helper `note_post_fill_rt_wave(state, tick, walletAddr, ownOrd, ord)` 或逐字同式**（语义等价、单字段源、不得双份字段/语义）；字段名 `_pwRtWaveGroups`（`JsField<IndexMap<String,i64>>`）/ `_pwRtWaveMax`（`JsField<i64>`）与快照编码固定（§3.3/§3.3.1）；`_evTs` 类型 `TimeMs=f64`（`vt` 优先可小数）。
 
 **读点 A：`getPostFillWashStats(tokenAddress, positionKey='default')`（5106–5116）**：
 ```
@@ -773,7 +834,7 @@ for (const pos of state._positions.values()) {
 if (_pend && priceBnb > _pend.peakAnyBnb) { _pend.peakAnyBnb = priceBnb; _pend.peakAnyAt = ts; }
 ```
 - 条件只要求 `!chainLate && priceBnb>0 && !priceOutlier`（任意接受价轨）：**尘 tick（bnb<minPriceUpdateBnb）照推峰**（`_test_sec_since_peak` F1 / `_test_mcap_arc_exit` F3）；outlier/chainLate 不推。
-- `mcap40` 阈值 `40` = `SELL_CAP_LINES.megaCapBnb` 单一真相源；`>==40` 含等（39.9999999 null、40.0000001 锁存）；`ts` 用 tick 时间戳（不是 build now）；写一次后不覆写（回落再涨保持首达票龄）；清仓再买从 init/null 重算。
+- `mcap40` 阈值 `40` = `richer_core::fa_shared_constants::SELL_CAP_LINES.mega_cap_bnb` 单一真相源；`>=40` 含等（39.9999999 null、40.0000001 锁存）；`ts` 用 tick 时间戳（不是 build now，Type TimeMs）；写一次后不覆写（回落再涨保持首达票龄；入场即 ≥40 当刻锁存后不回退 null）；清仓再买从 init/null 重算。
 - `highestHoldersSinceBuy` 读 `state.holderCount`：直推路径钱包段在价格段之前执行（T4a Step 31 < Step 32）→ 当 tick 新持有人计入；defer 路径价格段在 `applyWalletTick` 之前 → 用上一 tick 的 holderCount，`applyWalletTick` 不回补该峰（直到下一笔 accepted tick；实测 §0.2）。fixture 必须按直推/defer 分别录制期望，不得断言两路相同。
 - `pending` peakAny 同门（尘埃照吃；outlier/chainLate 不吃）。
 
@@ -793,7 +854,7 @@ if (_pend && priceBnb > _pend.peakAnyBnb) { _pend.peakAnyBnb = priceBnb; _pend.p
   - 不推进 `peakProfitPct`；`now` 显式传整数 ms；JS 默认 `Date.now()`（fixture 由 harness 固定）。
 - `getOpenPositions(tokenAddress)`（5155–5161）：
   - 无 state → `[]`；按 `_positions` 插入序返回 `[{positionKey: key, ..._positionFactors(state,pos,Date.now())}, ...]`；无仓 → `[]`。
-  - JS 无 now 参数，每个条目各调 `Date.now()`；Rust 提议显式 `now_ms: i64`（§12 Q3），fixture 用 `clock.nowMs` 固定；对象含 `positionKey` 与 30 位置键。
+  - JS 无 now 参数，每个条目各调 `Date.now()`；Rust 提议显式 `now_ms: TimeMs`（§12 Q3），fixture 用 `clock.nowMs` 固定；对象含 `positionKey` 与 30 位置键（总 31 键；缺失派生值 `undefined`/NaN 按 §3.3.1 编码）。
   - 不推进 `peakProfitPct`。
 
 ### 5.13 burst 承接冷盘 API（FA 接线；纯函数归 richer-core）
@@ -818,7 +879,7 @@ if (_pend && priceBnb > _pend.peakAnyBnb) { _pend.peakAnyBnb = priceBnb; _pend.p
   - 否则 `buildBurstCooldownView(state._bcRing || [], state._bcArm, cfg || BURST_COOLDOWN_DEFAULTS)`。
   - 纯函数契约见 `fa-pure-monitors.md` §3.1–§3.4（`locateBurstCrew`：lookback 60000、win 5000、endGrace 5000、ringMax 2000；窗口滑动 `rows[j].ms - rows[i].ms <= 5000`；选最密窗 n 大→窗内买 BNB 大→endMs 晚→先遇到保留；crewSet=窗内 buy 且 w 的 wallets；crewBnb 累加）；`buildBurstCooldownView`：`c1=(cfg.check1Sec || 15)*1000`、`c2=(cfg.check2Sec || 30)*1000`（`||` 0/缺失回落默认）；遍历 ring：`side==='buy' && ms>=t0 && w && !crewSet.has(w) && !own.has(w)`；`ms < t0+c1` → w1Bnb 累加 + lastAbs1Ms=max（初始 0 语义 `ms > (lastAbs1Ms||0)`）；`else if ms < t0+c2` → w2Bnb/lastAbs2Ms；输出 `{t0Ms, crewSize, crewBnb:+toFixed(4), w1Bnb:+toFixed(4), w2Bnb:+toFixed(4), w2SoFarBnb:+toFixed(4), lastAbs1Ms, lastAbs2Ms}`（`t0Ms` 原值不 rounding；后三 BNB 用 JS 一元 `+x.toFixed(4)`；`lastAbs*Ms` null 或 ms 原值）。
   - 注意 ring `w` raw vs `own` lowercased：大小写不同不匹配（例如 ring `'0xOWN'`、own `'0xown'`）；只有当该钱包也被 crewSet 收录时才排除。按 JS 原样复刻（不要 normalize ring w）。
-  - `cfg`：生产由引擎归一为完整 BurstCooldownConfig；FA 侧直接透传。`evaluateBurstCooldown` 归引擎/其他 crate，不属 FA。
+  - `cfg`：生产由引擎归一为完整 `richer_core::fa_pure_monitors::BurstCooldownConfig`（字段 f64 完整）；FA typed API 接收 `Option<&BurstCooldownConfig>` 直接透传 `build_burst_cooldown_view`。fixture op 的 `cfg?` 可为部分对象/`{}`/`{check1Sec:0}`：harness/Value 适配层按 richer-core `build_burst_cooldown_view_value` 的 `||`/`!= null` 归一规则（见 `fa-pure-monitors.md` §3.6）解码为完整 config 后再调 typed API。`evaluateBurstCooldown` 归引擎/其他 crate，不属 FA。
   - 数值例（`_test_burst_cooldown_exit` §4）：577c 夹具 7 笔波 → `crewSize=7, w1Bnb=0.069`（波尾 0.177 属 crew 不计），evaluate 批1 触发；own 测试单钱包 crew `w1Bnb=0`；defer wallet 段后 crewSize=1、crewBnb>0；clearBuyState 全清后 view=null；ring 未启用时 ring 空 → crewSize 0。
 - `clearBurstCooldown(tokenAddress)`（4533–4536）：有 state → `state._bcArm = null`；无 state no-op；返回 undefined；幂等；不清 `_bcRing`。
 - `clearBuyState` 与 burst：`_positions.size===0` 时 `_bcArm = null`（4943）；`_bcRing` 保留。
@@ -832,8 +893,8 @@ if (_pend && priceBnb > _pend.peakAnyBnb) { _pend.peakAnyBnb = priceBnb; _pend.p
 | 步骤（T4a 编号） | JS 行 | T4f 动作 | 备注 |
 |---|---|---|---|
 | 步 9 | 2491–2497 | `_nbCumBnb` 累计（§5.8） | 在钱包段/价格追踪之前；直推与 defer 都执行；依赖 `state._positions` 已存在 |
-| 步 31 钱包段槽 4 | 3695–3699 | `_firstBlockBuyerBnb` 累计 | 仅非 defer 在此执行；defer 在 `applyWalletTick` 执行 |
-| 步 31 钱包段槽 10 | 3763–3772 | `_walletEvents` push+裁剪 | `walletAddr && bnbAmount>0`；cut=`tick.timestamp - fp.quietExitActiveWinMs`；头部 `< cut` 剔除（`<` 严格） |
+| 步 31 钱包段槽 4 | 3696–3699 | `_firstBlockBuyerBnb` 累计 | 仅非 defer 在此执行；defer 在 `applyWalletTick` 执行 |
+| 步 31 钱包段槽 10 | 3766–3772 | `_walletEvents` push+裁剪 | `walletAddr && bnbAmount>0`；cut=`tick.timestamp - fp.quietExitActiveWinMs`；头部 `< cut` 剔除（`<` 严格） |
 | 步 31 钱包段槽 11 | 3774–3782 | `_bcRing` push（`_bcRingEnabled`） | 见 §5.13 |
 | 步 31 钱包段槽 13 | 3798–3815 | `_fbExitAt` 锁存 | **严格在 T4e `_roundTripNoteTick`（3795）之后**；在 `tokenAmount>0` 分支内 |
 | 步 32 accepted 块 | 2748–2771 | 持仓峰 / `mcap40` / `highestHoldersSinceBuy` / pending peakAny | 在 `_pushPriceSeriesPoint`（2772，T4c）之前；在 `state.currentPriceBnb` 更新后 |
@@ -854,7 +915,7 @@ if (_pend && priceBnb > _pend.peakAnyBnb) { _pend.peakAnyBnb = priceBnb; _pend.p
 | 键 / 状态 | 直推 vs defer（同 tick 序列、同序 apply） | 原因 / JS 行 |
 |---|---|---|
 | `_nbCumBnb` / `getPostFillBuyStats` | ≡（价格段双方都执行） | 2491–2497 |
-| `_firstBlockBuyerBnb` / `_walletEvents` / `_bcRing` / `_fbExitAt` | ≡（给定 apply 顺序相同；乱序回推时 `_fbExitAt` 依赖钱包事件到达序、`_walletEvents` 头部裁剪可留乱序旧行，见 T4b） | 3695/3763/3777/3798 |
+| `_firstBlockBuyerBnb` / `_walletEvents` / `_bcRing` / `_fbExitAt` | ≡（给定 apply 顺序相同；乱序回推时 `_fbExitAt` 依赖钱包事件到达序、`_walletEvents` 头部裁剪可留乱序旧行，见 T4b） | 3696/3766/3777/3798 |
 | `_pwRtWave*` / `getPostFillRtWaveStats` | ≡（wallet 段 `_roundTripNoteTick` 同源；注意 `tick.vt`/`tick.timestamp` 须同传；`_roundTripNoteTick` 属 T4e） | 3621–3638 |
 | `_slamRing` / `getSlamNoCoverExit` | `price_accepted===true` 且价格有效时 ≡；**若 defer tick 缺 `price_accepted`/为 false**，defer `p=null`、direct `p=priceBnb`（`t.p` 缺失可改写 lastRel/drop 判定） | 2782 vs 4415–4416 |
 | `highestHolderCountSinceLastBuy` / `holderDrawdown*` | **可不同**：direct 价格段在钱包段后看到本 tick holderCount；defer 价格段在 apply 前看到旧 holderCount，apply 不回补（直到下一 accepted tick） | 2748–2766 vs Step 31/32 顺序；§0.2 实测 |
@@ -873,26 +934,28 @@ if (_pend && priceBnb > _pend.peakAnyBnb) { _pend.peakAnyBnb = priceBnb; _pend.p
 3. **`setEntryPremise` 校验边界**：`confirmGate` 非 `!==false` 一律 true（undefined/null/0/1/'false' → true）；`confirmCondition` 空白字符串拒绝、`undefined/null` → null、合法字符串原样（含前后空格）存储；`sinceMs`/`timeoutMs` 必须 finite number；`timeoutMs<=0` 拒绝；`confirmTypeId` 只判非空（空白串接受）；非对象 premise（如 `'mm'`）字段全 undefined → 拒绝。
 4. **`markEntryActivity` 双闭 + 写一次**：`[asOf-30000, asOf]`；asOf 非有限/非 number no-op；latch 写一次（第二次任意 asOf 不覆盖）；`0` 锁存（非 null）；`clearBuyState` 不清；`revertEntryAnchors` 清；累加 `e.bnb`（含买+卖，`_activityEvents` 全部条目；不做窗口裁剪副作用）。
 5. **`markBoughtByPointType`/`markEntryWeakZhuang`/`markRebought` 写一次**：首写生效；清仓不清；revert 清前三者中的 pointType/weak（rebought 不清）；`markEntryWeakZhuang` 仅 bool，其它类型 no-op；`markBoughtByPointType` 仅非空 string；`markRebought` 任何调用置 1。
-6. **`markLastExitKind` 白名单覆盖写**：仅 5 个 kind；非法 no-op（不改 kind/at）；`atMs` 非有限/缺省不覆盖旧 `_lastExitAt`；`_lastExitAt` 不清仓不清；`markLastExitWeakZhuang` truthy 语义（无 bool 校验）覆盖写；`undefined` → 0。
+6. **`markLastExitKind` 白名单覆盖写**：仅 5 个 kind；非法 no-op（不改 kind/at）；`atMs` 非有限/缺省不覆盖旧 `_lastExitAt`；`_lastExitAt` 不清仓不清；`markLastExitWeakZhuang` JS 用 `hit ? 1 : 0` 覆盖写（`undefined`→0）；**Rust typed API 取 `bool`（true→1/false→0）；非 boolean truthy 字符串（`'yes'`→1）为 jsOnly（typed bool 不可表达，生产引擎恒传 boolean `_wzHit`）**。
 7. **`revertEntryAnchors` 精确 7 字段**，且返回 bool；未知 token false；不影响 `_lastExit*`/`_rebought`/`_entryPremise`/`_positions`；`entryBundleBuyClusters`/`entryBundlePairGapSec`（T4e）随之变化（L2 断言变化键含两 T4e 键）。
-8. **`setBuyState` 边界**：`buyPriceBnb=0` 合法（entryMarketCap null、profitPercent 0）；`buyPriceUsd=0` → null → buyPrice 回落 BNB；`buySignalAt=0` 保留 0 且 holdDuration 因 `holdAnchor ?` 得 0；`buyTime=0` → 用 now（但 `buySignalAt` 若显式 0 仍 0；若 buySignalAt 缺省而 buyTime=0 → buySignalAt 得 0！注意 §5.1 第 8 步原始 `buyState.buyTime`）；`entryMarketCap` 补买保留；famous 锚重锚；`_fbExitWatch` 快照仅合格钱包（`>=0.1` 且 net>0）；`_lastPositionKey` 总指向本次 key；pending 消费清空；`_maxEqualBundleWallets` 清零；`_bundleCountingSince` 仅首次 null 时设。
+8. **`setBuyState` 边界**：`buyPriceBnb=0` 合法（entryMarketCap null、profitPercent 0）；`buyPriceUsd=0` → null → buyPrice 回落 BNB；`buySignalAt=0` 保留 0 且 holdDuration 因 `holdAnchor ?` 得 0；`buyTime=0` → 用 now（TimeMs）；**`buySignalAt` 若缺省而 `buyTime=0`（显式 0）→ `buySignalAt` 得原始 `buyState.buyTime` 的 `0`（不是 now；§5.1 第 8 步；`BuyState.buy_time=Some(0.0)` 时 `pos.buyTime=Value(now_idx)` 而 `buySignalAt=Value(0.0)`；fixture 必测）**；`entryMarketCap` 补买保留；famous 锚重锚；`_fbExitWatch` 快照仅合格钱包（`>=0.1` 且 net>0）；`_lastPositionKey` 总指向本次 key；pending 消费清空；`_maxEqualBundleWallets` 清零；`_bundleCountingSince` 仅首次 null 时设（`Option<TimeMs>`）；`buyTime/buySignalAt` 可小数且不截断。
 9. **`clearBuyState` 边界**：删非 last 不改 `_lastPositionKey`；删 last 取剩余 Map 末项（插入序）；全清置 `_bcArm=null` 与 `_entryPremise=null`；不删 `_firstBlockBuyerBnb/_slamRing/_bcRing/_pendingBuyFire` 与 5 个 latch；未知 key 且已空也会置 arm/premise null。
 10. **`getHolderFactors` / `getOpenPositions`**：`getHolderFactors` 精确 key 无 fallback；未知 token/key null；`getOpenPositions` 插入序；每项含 `positionKey` + 30 位置键；不推进 `peakProfitPct`；空仓 `[]`。
 11. **硬出口 getter fallback 顺序**：`getFirstBlockBuyerExit/clearFirstBlockBuyerExit/getPostFillBuyStats/getPostFillWashStats/getPostFillRtWaveStats` 都是 `positions.get(positionKey) || (lastPositionKey ? positions.get(lastPositionKey) : null)`；默认 `positionKey='default'`。因此显式 `'default'` 存在时优先 default 而非 last；显式不存在 key 时才回落 last。
-12. **`getPostFillRtWaveStats` 三态 nowMs**：省略/undefined 不过期；null/NaN/Inf → null；有限 → `[buyTime, buyTime+10000]` 内保留否则 0；`elapsed<0`（nowMs<buyTime）也归 0；无仓位/buyTime null → null；`rtWaveMax || 0`。
-13. **`getSlamNoCoverExit` quirks**：`nowMs` 未用；`ring.length<2` 提前 null；entryMs 非有限（无仓）不跳过事件（无仓可命中）；排序比较器字段缺失回落 ts；入场前事件只推 lastRel/cumVol；首条处理后事件 `bn=null` 抛 TypeError（§12 Q2）；`dust` 定义 `!(bnb>=0.001)`（NaN/负/0.0009 皆尘）；`volBefore` 为进入 slam 块前的全史非尘累计（含入场前）；`cover < 0.5` 严格；pending 取消同 tick 可开新 pending；as-of 要求 hit 的 `(ts,bn,li)` 严格等于最后事件；`dropPct`/`cover` raw。
+12. **`getPostFillRtWaveStats` 三态 nowMs**：省略/undefined 不过期；null/非 number（字符串/对象/布尔）/NaN/±Inf → null；有限 → `[buyTime, buyTime+10000]` 内保留否则 0；`elapsed<0`（nowMs<buyTime）也归 0；无仓位/buyTime null → null；`rtWaveMax || 0`；`buyTime/nowMs/elapsed` 为 TimeMs（f64，可小数，不截断）。
+13. **`getSlamNoCoverExit` quirks**：`nowMs` 未用；`ring.length<2` 提前 null；entryMs 非有限（无仓）不跳过事件（无仓可命中，严格复刻）；排序比较器字段缺失回落 ts；入场前事件只推 lastRel/cumVol；首条处理后事件 `bn=null` 经正常 tick 可达，抛 `FaError::JsTypeError` 文案 `"Cannot read properties of null (reading 'sellBnb')"`（`name()="TypeError"`，fixture `$jsThrow`，非 jsOnly）；`dust` 定义 `!(bnb>=0.001)`（NaN/负/0.0009 皆尘）；`volBefore` 为进入 slam 块前的全史非尘累计（含入场前）；`cover < 0.5` 严格；pending 取消同 tick 可开新 pending；as-of 要求 hit 的 `(ts,bn,li)` 严格等于最后事件；`dropPct`/`cover` raw。
 14. **`_noteSlamEvent` quirks**：`createdAtMs=0` 有限 → base=0；`bn/li` 经 Number 强转；`w` 小写、空/缺省 null；`bnb<=0`（含 NaN）→0；`p<=0`→null；tick ts 非有限丢弃；base 非有限不设年龄门；超 age 清环（仅非空环置 null）；环上限 5000 splice 保后。
 15. **`_nbCumBnb`**：成交秒 `floor(anchor/1000)*1000+1000` 起；`ts >=` 该秒；价格段每 tick 一次；只买单且 `bnbAmount>0`、`positions.size>0`、lastPositionKey 仓、`_nbAnchorMs != null`；同 key 补买重置锚与累计。
 16. **`_fbExitAt`**：窗口 `[entryAt, entryAt+3000]` 含两端；`entryAt` 优先有限 `buySignalAt` else `buyTime`；`rtApproxEq` 相对 1e-9 且两侧 >0；`_fbSell>0`；只 lastPositionKey 仓；写一次（`_fbExitAt==null`）；watch raw key 匹配 `walletAddr` raw；clear API 清两字段可重锁；清仓删 pos。
 17. **`entrySmallSellBundle`**：`anchor/now` 有限；`e.ts` 两端闭；`lo/hi/priorShare` 带 `+1e-9`；`qualCount<10` 跳过；`q` 重数（不信任 qualCount 单独）；同块买入算前买、只后块买入不算；`secSince` 2 位舍入（`30.005→30`、`30.015→30.02`）；`wallets` 取所有合格块 max；无候选 → null/0。
-18. **`peakProfitPct` 推进时机**：只在 build（完整/fulll with neededKeys）对全部仓推进；`getHolderFactors` 不推进；不使用 `currentPriceBnb` 而用 `state._relPriceBnb`；buyPriceBnb<=0 或 rel<=0 不推进；raw 不舍入；无仓默认 null、有仓 0 起。
+18. **`peakProfitPct` 推进时机**：只在 build（完整/full with neededKeys）对全部仓推进；`getHolderFactors` 不推进；不使用 `currentPriceBnb` 而用 `state._relPriceBnb`；buyPriceBnb<=0 或 rel<=0 不推进；raw 不舍入；无仓默认 null、有仓 0 起；**部分种子（`peakProfitPct` Missing/Undefined）时 `p > undefined` 恒 false 不写入，输出仍 `pos.peakProfitPct || 0 = 0`（§3.3.1；Null 则 `p > 0` 可写）**。
 19. **`tokenAgeAtMcap40Sec`**：两写点（setBuyState init、accepted 价格循环）；`>=40` 含等；`Math.max(0, ...)` 防负；写一次不覆写；清仓后新仓重置；`createdAtMs=0` 会按 0 计算；`totalSupply<=0` 不写。
 20. **`highestHoldersSinceBuy` 路径差**：direct 见当前 tick 钱包更新；defer 见旧值且 apply 不回补（直到下一 accepted tick）；`holderDrawdown` 可到 -100 若 holderCount 0 且峰>0；无峰（0）→ null。
 21. **`_firstBlockBuyerBnb`**：blockNumber 必须严格等于 `firstBlockNumber`（Number 比较）；wallet raw；无 0.1 累计门槛；跨仓累积不清。
 22. **`_bcRing`**：仅在 `_bcRingEnabled===true` 记录；wallet raw；`side` 由 `isBuy`；`bnb` 可为 0/负；上限 2000 splice 头；`clearBuyState` 不清 ring；`_bcArm` clear 置 null 而非 undefined。
 23. **`armBurstCooldown`**：no state / 非有限 t0 → false；ownWallets 小写+过滤空+Set 去重；覆盖 arm；返回 true；`getBurstCooldownView` 无 arm/state → null；`cfg` 缺省/部分字段 `||` 默认；view BNB 一元 `+toFixed(4)`。
 24. **`markBuyFire`**：`firePriceBnb || 0` 与 `currentPriceBnb || 0` 取 max；`peakAnyAt=null`；`peakRelBnb=0`；覆盖旧 pending；`clearBuyFire` 幂等；pending 在 `setBuyState` 消费清空；无 pending 的 `setBuyState` bit 一致。
-25. **非有限 / 类型边界**：typed Rust 接口对合法输入实现上述；JS 的字符串数字强转（`Number(bn)` 等）、`setBuyState(null)` TypeError、`markEntryWeakZhuang('yes')`、`markLastExitWeakZhuang('yes')`、`markBuyFire(NaN)`、`getSlamNoCoverExit` null-bn TypeError、`now=NaN` 的 build 等列为 `jsOnly`（§12 Q4），fixture 不喂非法类型（除明确标 jsOnly 的用例）。
+25. **非有限 / 类型边界（Lead 裁定 Q4 落定；逐项处理见 §12 Q4）**：
+   - **严格复刻（fixture 真值；不得标 jsOnly）**：`getSlamNoCoverExit` null-bn `FaError::JsTypeError` 文案逐字 + `$jsThrow`；无仓 slam hit；`markBuyFire(NaN)`（`NaN||0=0`，非 NaN 传播）与 `markBuyFire(Infinity)`（`$jsNumber:"Infinity"`）；`setBuyState(token, null)` TypeError（Value 适配层返回 `FaError::JsTypeError` message `"Cannot read properties of null (reading 'buyPriceBnb')"`，`$jsThrow`；缺省/undefined 同理 message `"Cannot read properties of undefined (reading 'buyPriceBnb')"`）；`getPostFillRtWaveStats` null/NaN/Inf；`markEntryActivity` NaN/Inf no-op；`markLastExitKind atMs` NaN/Inf 不覆盖；`confirmEntryPremise atMs` NaN/Inf → null；`setBuyState` `buyTime=0`/`buySignalAt=0`/小数时间；`getHolderFactors`/`getOpenPositions` 部分种子 `$jsUndefined`/NaN。
+   - **jsOnly（fixture 明确标 jsOnly 并注原因；typed API 不可表达）**：`markEntryWeakZhuang('yes')` / `markLastExitWeakZhuang('yes')` 等非 boolean（typed `bool`；生产引擎恒传 boolean）；`setBuyState` 非 null/undefined 的原始类型或数组（typed `&BuyState`；仅 null/undefined 错误由 Value 适配层逐字复刻）；token 参数非字符串（typed `&str`）；tick 的 `block_number/log_index/timestamp` 字符串数字强转（`Number("")=0` 等，typed 整数；T4a 边界）；`buildFactorMap(token, NaN as now)`（T4a `now_ms` 边界为 i64；若放宽 TimeMs 则严格复刻）；`getPostFillRtWaveStats` 字符串等非 number nowMs（typed `JsOptF64`）。
 
 ---
 
@@ -907,10 +970,10 @@ if (_pend && priceBnb > _pend.peakAnyBnb) { _pend.peakAnyBnb = priceBnb; _pend.p
 | `SLAM_NO_COVER_TYPES` | `['mm_early_confirm','market_maker_regular_pit','market_maker_rhythm_pit','market_maker_low_pit','mm_early_sellpoint_block','mm_early_sellpoint_famous','mm_early_sellpoint_peakcap','mm_early_sellpoint_effective_buy','mm_early_absorption_rebound','mm_early_sellpoint']` | 225, 12331 |
 | `POST_FILL_WASH_EXIT` | `{minPairs: 3, maxProfitPct: 5}` | 172–173, 12333–12335 |
 | `POST_FILL_RT_WAVE_EXIT` | `{minCount: 4, windowMs: 10000, maxProfitPct: 5}` | 180–182, 12337–12340 |
-| `RT_WALLET_MATCH_REL_TOL` / `RT_AMOUNT_KEY_PRECISION` | `1e-9` / `10`（T4e 共享） | 155, 156 |
-| `_MEGA_CAP_MCAP_BNB` | `SELL_CAP_LINES.megaCapBnb` = `40`（rich-core `sell_cap_lines`） | 95–96 |
-| `_ENTRY_SMALL_SELL_BUNDLE` | `{SIGNATURE_FACTOR:'secSinceEntrySmallSellBundle', WALLETS_FACTOR:'entrySmallSellBundleWallets', MIN_WALLETS:10, MIN_WALLET_BNB:0.015, MAX_WALLET_BNB:0.15, MAX_PRIOR_BUY_SHARE:0.2, WINDOW_SEC:30, DRAWDOWN_PCT:-20}` | 100–103（rich-core） |
-| `BURST_COOLDOWN_DEFAULTS` / `BURST_CREW_RING_MAX` / `BURST_CREW_LOOKBACK_MS` / `BURST_CREW_WIN_MS` / `BURST_CREW_END_GRACE_MS` | `{check1Sec:15, check1MinAbsorbBnb:0.1, check2ConfirmSec:8, check2Sec:30, check2MinAbsorbBnb:0.05}` / `2000` / `60000` / `5000` / `5000` | 88（rich-core） |
+| `RT_WALLET_MATCH_REL_TOL` / `RT_AMOUNT_KEY_PRECISION` | `1e-9` / `10`（唯一 owner=T4e；T4f 调用同一实现） | 155, 156 |
+| `_MEGA_CAP_MCAP_BNB` | `richer_core::fa_shared_constants::SELL_CAP_LINES.mega_cap_bnb` = `40` | 95–96 |
+| `_ENTRY_SMALL_SELL_BUNDLE` | `{SIGNATURE_FACTOR:'secSinceEntrySmallSellBundle', WALLETS_FACTOR:'entrySmallSellBundleWallets', MIN_WALLETS:10, MIN_WALLET_BNB:0.015, MAX_WALLET_BNB:0.15, MAX_PRIOR_BUY_SHARE:0.2, WINDOW_SEC:30, DRAWDOWN_PCT:-20}`（=`richer_core::fa_shared_constants::ENTRY_SMALL_SELL_BUNDLE` 单源） | 100–103（rich-core） |
+| `BURST_COOLDOWN_DEFAULTS` / `BURST_CREW_RING_MAX` / `BURST_CREW_LOOKBACK_MS` / `BURST_CREW_WIN_MS` / `BURST_CREW_END_GRACE_MS` | `{check1Sec:15, check1MinAbsorbBnb:0.1, check2ConfirmSec:8, check2Sec:30, check2MinAbsorbBnb:0.05}` / `2000` / `60000` / `5000` / `5000`（=`richer_core::fa_shared_constants` / `fa_pure_monitors` 对应常量，按 `fa-shared-constants.md`/`fa-pure-monitors.md`） | 88（rich-core） |
 
 > 静态 `SLAM_NO_COVER_TYPES` 顺序必须保真（测试/引擎按数组值使用，`deepStrictEqual`/includes）；`SLAM_NO_COVER` 对象键顺序按上表（JSON 比较若按结构则无关，单测按 deepStrictEqual 值）。`FIRST_BLOCK_BUYER_EXIT_DOWNTREND` FA 不读取但引擎用，作为静态导出保留。
 
@@ -922,116 +985,137 @@ if (_pend && priceBnb > _pend.peakAnyBnb) { _pend.peakAnyBnb = priceBnb; _pend.p
 
 - 目录建议 `rust/fixtures/fa/t4f/`；录制脚本 `scripts/rust-parity/record-fa-t4f-fixtures.cjs` + `fa-t4f-fixture-harness.cjs`（或参数化既有 `fa-t4a-fixture-harness.cjs` 的 slice/投影，见 §9.2）。
 - 每个 fixture 头：`fixtureId, slice:"M1-T4f", schemaVersion:1, baselineCommit:"093732b3", sourceSha256`（FA `46a010ca…` + 依赖文件 sha）、`projection {sliceKeys, sliceKeyCount:36, sliceKeySha256:"212e9eda…", fullFactorsProjected:false}`。
-- 编码沿用 `core-fixture-codec.cjs`（`$jsNumber/$jsUndefined/$jsSet/$jsMap/$jsThrow`）。**嵌套编码要求**：`getTokenState` 返回的 `_positions` 是 Map→对象→(`_fbExitWatch`:Set, `_pwRtWaveGroups`:Map); codec 已递归支持；Rust encoder 必须产出同样的嵌套 `$jsMap/$jsSet` 结构；缺失/`undefined` 用 `$jsUndefined`（如初始 `_bcRing/_bcArm`）；`_bcArm.ownWallets` 为 `$jsSet`（插入序）；`_positions` 的 Map 顺序=插入序。
-- 投影建议：`T4F_KEYS`（36 键，必断言每键 hasOwnProperty）或 `T4A∪T4F`（74 键，顺带 T4a 回归，推荐）；`getFactorKeys` 用例记录 JS 实测 490 键与 sha，Rust 期望按当前已实现切片并集（T4f 验收至少要求 36 键全在返回集合；若只落 T4a+T4f，建议期望 `T4A∪T4F∪GRADUAL=97` 键；**不得硬编码 61**，需参数化）。
-- 时钟：harness 已 monkey-patch `Date.now = () => _currentNow()`，覆盖 `setBuyState` 缺省 `buyTime/最高时刻`、`getHolderFactors` 缺省 now、`getOpenPositions` 每项 now；`getPostFillRtWaveStats` 第三参 `opts` 字段缺失→undefined、`null`→null、`$jsNumber`→NaN/finite；fixture 中 `clock.nowMs` 设为相关时点（否则 `getOpenPositions` 的 holdDuration 巨大但 JS oracle 同样巨大，仍可对拍；推荐显式设）。
+- 编码沿用 `core-fixture-codec.cjs`（`$jsNumber/$jsUndefined/$jsSet/$jsMap/$jsThrow`）。**嵌套编码要求**：`getTokenState` 的 `_positions` 是 Map→对象→(`_fbExitWatch`:Set, `_pwRtWaveGroups`:Map)；codec 已递归支持。Rust `encode_state_field("_positions")` 必须：
+  - 全键 pos（`setBuyState`）输出 25 键；
+  - **部分种子 pos（`patchTokenState`）只输出已种的非 Missing 键**（T4b `{buyTime}`→1 键；T4c `{buyTime,buySignalAt,buyPriceBnb}`→3 键；T4e 五项→5 键；present `$jsUndefined`/null/value 原样），不补默认键（§3.3.1）；
+  - 缺失/`undefined` 状态字段用 `$jsUndefined`（如初始 `_bcRing/_bcArm`）；`_bcArm.ownWallets` 与 `_fbExitWatch` 为 `$jsSet`（插入序）；`_positions`/`_pwRtWaveGroups`/`_firstBlockBuyerBnb` 的 Map 顺序=插入序；`NaN`→`$jsNumber:"NaN"`。
+- 投影建议：`T4F_KEYS`（36 键，必断言每键 hasOwnProperty）或 `T4A∪T4F`（74 键，顺带 T4a 回归，推荐）；`getFactorKeys` 用例记录 JS 实测 490 键与 sha，Rust 期望按当前已实现切片并集参数化：`预期 = 已实现 literal 切片键并集 ∪ GRADUAL(23)`。本片独立验收（只落 T4a+T4f 时）期望 **97 键**（T4a 38 + T4f 36 + GRADUAL 23）；若 T4b 82 已落则 **179 键**（=T4a∪T4b∪T4f∪GRADUAL）；T4i 才断言 490。**T4a fixture harness 当前硬编码 `expectedSorted.length !== 61` 必须参数化移除**（T4a 用例仍 61；T4f 用例按当前并集）。
+- 时钟：harness 已 monkey-patch `Date.now = () => _currentNow()`，覆盖 `setBuyState` 缺省 `buyTime/最高时刻`、`getHolderFactors` 缺省 now、`getOpenPositions` 每项 now；`getPostFillRtWaveStats` 第三参 `opts` 字段缺失→undefined、`null`→null、`$jsNumber`→NaN/±Inf/finite；fixture 中 `clock.nowMs` 设为相关时点（否则 `getOpenPositions` 的 holdDuration 巨大但 JS oracle 同样巨大，仍可对拍；推荐显式设）。**小数时间用例**：`buyTime=T0+1000.5`、`buySignalAt=T0+1000.5`、`vt=T0+3000.5`、`nowMs` 小数、`getPostFillRtWaveStats nowMs` 小数、`getHolderFactors now` 小数——JS oracle 用小数（`$jsNumber` 不需要，普通 JSON number 可表小数），Rust 必须逐位保留 f64（不得截断整数）；`FaTick.timestamp` 为 T4a i64，`vt`/`buyTime`/`now` 走 TimeMs。
 - 事件 `events` 期望同 T4a：记录每次 emit 的 `{instance,name,tokenAddress,tick全字段,factors投影}`；`emitFactors:false` 无事件；defer 两段各一条。
 - 所有期望由真实 JS 运行产生（禁手写）；`fa-t4f-*` 文件可进 git（小）；长历史流登记 `fixture-index.json`。
 
 ### 9.2 Harness 改动清单（可执行）
 
-1. `T4A_KEYS` / `projectFactors` / `getFactorKeys` 参数化为 slice 配置：新增 `T4F_KEYS`（36，含 hash 校验）、`projectFactors` 可选 `T4A∪T4F` 74 键投影（断言全键存在）、`getFactorKeys` 期望长度可配置（替换当前硬断言 `!== 61`；T4a 用例仍 61）。
+1. `T4A_KEYS` / `projectFactors` / `getFactorKeys` 参数化为 slice 配置：新增 `T4F_KEYS`（36，含 hash 校验）、`projectFactors` 可选 `T4A∪T4F` 74 键投影（断言全键存在）；**移除 T4a harness L444–460 的硬编码 `expectedSorted.length !== 61`**，改为按当前已实现切片并集配置期望（T4a=61；T4a+T4f=97；加 T4b=179；T4i=490），同时记录 JS oracle 490 键与 sha。
 2. `ALL_STATE_FIELDS`（`DEFAULT_STATE_FIELDS`+`EXTRA_STATE_FIELDS`）追加：
    - H 组：`_positions, _lastPositionKey, _firstBlockBuyerBnb, _slamRing, _pendingBuyFire, _boughtByPointType, _entryActTotalBnb30s, _entryWeakZhuangShape, _entryPremise, _lastExitKind, _lastExitAt, _rebought, _lastExitWeakZhuang, _bcRing, _bcArm`
    - 观察/种子：`_maxEqualBundleWallets, _bundleCountingSince, _entryBundleBuyClusters, _entryBundlePairMinGapSec, _bundleClusterTs, _walletEvents, _activityEvents, _walletNetTokens, _rtWalletBuyTok, _rtWalletSellTok, _sbEqBnbPairCount, _famousNearLaunchBuys, _famousNearLaunchBuyBnb, _famousLaunchZoneBuyBnb, _famousLaunchZoneSellBnb, _entrySmallSellBlocks, _entrySmallSellBundleCandidateBlocks, _walletFirstBuyBlock, holderCount, currentPriceBnb, lastImpliedBnbUsd, _relPriceBnb, createdAtMs, totalSupply, firstBlockNumber`
+   - **`_entrySmallSellBundlePruneAt`**（初值 0，T4e 写、T4f 读者不读）T4f 不需要；T4e 集成复用同一 harness 时追加。
    - （既有 T4a/T4b 字段保持；若 T4b spec 已加入相关字段避免重复。）
 3. 新增 op（全部支持 `instance`、`expectId`、返回 void→`$jsUndefined`）：
-   - `setBuyState {token, buyState:{buyPriceBnb,buyPriceUsd?,buyTime?,buySignalAt?,buyExecutedPriceBnb?}, positionKey?}`
+   - `setBuyState {token, buyState:{buyPriceBnb?,buyPriceUsd?,buyTime?,buySignalAt?,buyExecutedPriceBnb?}, positionKey?}`（`buyState` 可为 `{}`；**`null`/缺失→Value 适配层返回 `FaError::JsTypeError` 逐字 message，`$jsThrow`**；`buyPriceBnb` 缺失解码为 0；`buyTime`/`buySignalAt` 为 number（可小数），缺失 None）
    - `clearBuyState {token, positionKey?}`
-   - `markBuyFire {token, firePriceBnb}` / `clearBuyFire {token}`
-   - `markBoughtByPointType {token, pointType}` / `markEntryActivity {token, asOfMs}` / `markEntryWeakZhuang {token, isWeak}`
-   - `setEntryPremise {token, premise}`（`premise` 可为 object/null/缺失→undefined）/ `markEntryPremiseFailed {token}` / `getEntryPremise {token}` / `markEntryPremiseChecking {token}` / `releaseEntryPremiseChecking {token}` / `confirmEntryPremise {token, atMs?}` / `revertEntryAnchors {token}`
-   - `markLastExitKind {token, kind, atMs?}` / `markLastExitWeakZhuang {token, hit}` / `markRebought {token}`
-   - `getSlamNoCoverExit {token, nowMs?}` / `getFirstBlockBuyerExit {token, positionKey?}` / `clearFirstBlockBuyerExit {token, positionKey?}`
-   - `getPostFillBuyStats {token, positionKey?}` / `getPostFillWashStats {token, positionKey?}` / `getPostFillRtWaveStats {token, positionKey?, nowMs?}`（区分字段缺省 vs `null`）
-   - `getHolderFactors {token, positionKey?, now?}`（缺省用当前 clock/now 参数）/ `getOpenPositions {token}`
-   - `armBurstCooldown {token, t0Ms, ownWallets?}` / `getBurstCooldownView {token, cfg?}` / `clearBurstCooldown {token}`
-   - 可选直调 debug op：`noteSlamEvent {token, ts, bn, li, isBuy, bnb, wallet, priceAcceptedBnb}`（或仅通过 processTick/applyWalletTick 驱动，覆盖 age 门/上限需大量 tick；建议提供以便 ring 边界用例）。
-   - `setBurstCrewRingEnabled`（T4a 已有）；`processTick` 的 tick 加入可选 `vt` 字段。
-4. `patchTokenState` 支持嵌套 `_positions`（完整 PositionState 形状）与 `_entrySmallSellBlocks/_entrySmallSellBundleCandidateBlocks/_walletFirstBuyBlock`（供 T4f 独立种 seed）；`_positions` 最小字段说明：若仅种 T4c 所需最小 `{buyTime,buySignalAt,buyPriceBnb,buyPriceUsd}`，其余字段缺失时 JS 读取为 undefined（可能 NaN）→ 仅用于 `risePct5m`/`fallLegAfterEntry` 等只读字段；T4f fixture 优先用公开 API，patch 时提供完整字段。
+   - `markBuyFire {token, firePriceBnb}`（支持 `$jsNumber:"NaN"/"Infinity"`；f64 直接接收）/ `clearBuyFire {token}`
+   - `markBoughtByPointType {token, pointType}` / `markEntryActivity {token, asOfMs}` / `markEntryWeakZhuang {token, isWeak}`（bool）
+   - `setEntryPremise {token, premise}`（`premise` 可为 object/null/缺失→undefined；字段 `sinceMs/timeoutMs` 可 NaN/Inf → 拒绝）/ `markEntryPremiseFailed {token}` / `getEntryPremise {token}` / `markEntryPremiseChecking {token}` / `releaseEntryPremiseChecking {token}` / `confirmEntryPremise {token, atMs?}` / `revertEntryAnchors {token}`
+   - `markLastExitKind {token, kind, atMs?}` / `markLastExitWeakZhuang {token, hit}`（bool）/ `markRebought {token}`
+   - `getSlamNoCoverExit {token, nowMs?}`（Rust 返回 `Result`；`Ok` 捕获值，`Err(JsTypeError)` 编 `$jsThrow`）/ `getFirstBlockBuyerExit {token, positionKey?}` / `clearFirstBlockBuyerExit {token, positionKey?}`
+   - `getPostFillBuyStats {token, positionKey?}` / `getPostFillWashStats {token, positionKey?}` / `getPostFillRtWaveStats {token, positionKey?, nowMs?}`（区分字段缺省 vs `null`；`nowMs` 非 number 字符串在 JS 为 null，Rust typed 层 jsOnly）
+   - `getHolderFactors {token, positionKey?, now?}`（缺省用当前 clock/now 参数，TimeMs · 可为小数）/ `getOpenPositions {token}`
+   - `armBurstCooldown {token, t0Ms, ownWallets?}` / `getBurstCooldownView {token, cfg?}`（`cfg` 部分对象按 richer-core Value 归一规则解码）/ `clearBurstCooldown {token}`
+   - 可选直调 debug op：`noteSlamEvent {token, ts, bn, li, isBuy, bnb, wallet, priceAcceptedBnb}`（或仅通过 processTick/applyWalletTick 驱动，覆盖 age 门/上限需大量 tick；建议提供以便 ring 边界用例；`ts` f64）。
+   - `setBurstCrewRingEnabled`（T4a 已有）；`processTick` 的 tick 加入可选 `vt` 字段（number 可小数，其他类型不识别→None）。
+4. `patchTokenState` 支持嵌套 `_positions`（**四态部分键解码**，§3.3.1）与 `_entrySmallSellBlocks/_entrySmallSellBundleCandidateBlocks/_walletFirstBuyBlock`（供 T4f 独立种 seed）。**各切片最小键集合（与 T4b/T4c/T4e/T4i 对齐，去掉错写的 `buyPriceUsd`）**：
+   - T4b：`{buyTime}`（1 键）
+   - T4c：`{buyTime, buySignalAt, buyPriceBnb}`（3 键）
+   - T4e：`{buyTime, buySignalAt, buyPriceBnb, _pwRtWaveGroups, _pwRtWaveMax}`（5 键）
+   - T4i：持仓 fixture 可用 `setBuyState` op 或上述最小/完整种子（T4i 需持仓完整路径 445 键投影；推荐用 `setBuyState` 生成全键 pos，避免 partial NaN/undefined 进入 T4i 投影）。
+   - Rust `encode_state_field("_positions")` 对部分种子只输出已种键（§3.3.1）；`getTokenState({fields:['_positions']})` 原样键集锁定；T4f 自身 fixture 优先用 `setBuyState`，patch 时用于部分种子专项用例。
 5. `getTokenState` 默认白名单扩展为 T4a+T4f（或字段列表参数显式传）；`getFactorKeys` 用例区分空实例（preFilter=null/feed off）与 preFilter 出窗（参考 T4a §2.5）。
-6. 代码/编码：
+6. 代码/编码（**Rust 现状实测名**）：
    - `scripts/rust-parity/record-fa-t4f-fixtures.cjs` 录制并写 `sourceSha256`/projection。
-   - Rust `encode.rs`：把 `_positions`/`_slamRing`/`_pendingBuyFire`/`_entryPremise`/`_bcRing`/`_bcArm` 强类型序列化（JS 字段名/嵌套 `$jsMap/$jsSet` 同构）；`patch_state_field`/`state_snapshot` 白名单加 §9.2.2 全部字段；原位替换 T4a 占位 `Vec<()>`/`Option<Value>`。
-   - Rust `types.rs`：`T4F_KEYS: [&str;36]` + sha 常量；`FaTick.vt: Option<f64>`（serde default）；`PositionState`/`SlamEvent`/`PendingBuyFire`/`EntryPremise`/`BurstArm`/`JsOpt` 等结构。
-   - Rust `state.rs`：`TokenState` 字段替换为强类型（§3）；`_positions: IndexMap<String, PositionState>`、`_bc_present` 三态处理。
-   - Rust `process_tick.rs`/`wallet.rs`：按 §6 槽位插入 T4f hook（`process_tick.rs` 现有 Step 9 无实现需新增；Step 32 accepted 块内需新增持仓峰/mcap40/highestHolders/pending；Step 33 slam；Step 34.7 pending rel；wallet Step 4/10/11/13；applyWalletTick slam）。注意 `process_tick.rs` 现有 Step 12 在 Step 9 之前？检查 T4a Rust 实际顺序：当前 Rust 代码把 `implied/funds/offers`（JS Step 12）写在 Step 8 之后、`is_buy/...` 定义之后、Step 9 之前——T4a 其他 hook 尚未落；T4f 插入 `_nbCumBnb` 必须在 JS Step 9（在 Step 12 之前、`block_number/price` 局部量定义后）；若 Rust 现有顺序与 JS 不同，T4f 不得依赖当前位置，需按 JS 序调整（或在 T4a 已定序下在 Step 8 后立即插 Step 9；当前 Rust 在局部量后直接 Step 12，需在 Step 12 前加 Step 9）。**对拍发现任何顺序差异按 JS 2585 行为准**（`_nbCumBnb` 不依赖 implied/funds，但 fixture 状态快照无差异；保持 JS 次序即可）。
-   - Rust `factor_map.rs`：`build_factor_map_inner` 在 `positionFactors` 构造前推进 peakProfitPct；构造 36 键；`_positionFactors` helper；`_entrySmallSellBundleFactors` helper；`entryPremiseFailed`；子集路径 `_buildSubsetFactorMap`（若 T4i 已实现）保持 7 个 latch 键、不发射 `entryPremiseFailed`/位置键（因 positions 空前置）并断言 `positions.is_empty()`。
-   - Rust `lib.rs`：API 方法（见 §9.3 建议）。
+   - Rust `encode.rs`：实际导出 `DEFAULT_STATE_FIELDS` / `EXTRA_STATE_FIELDS` / `is_allowed_state_field` / `encode_state_field` / `patch_state_field`；`lifecycle.rs` 实际方法 `snapshot_state_encoded` / `patch_state_encoded`（**无 `state_snapshot` 函数**）。把 `_positions`/`_slamRing`/`_pendingBuyFire`/`_entryPremise`/`_bcRing`/`_bcArm` 强类型序列化（JS 字段名/嵌套 `$jsMap/$jsSet`/四态槽同构）；在 `is_allowed_state_field` 与 `patch_state_field` 白名单加 §9.2.2 全部字段；原位替换 T4a 占位 `Vec<()>`/`Option<Value>`。
+   - Rust `types.rs`：`T4F_KEYS: [&str;36]` + sha 常量；`TimeMs = f64`；`FaTick.vt: Option<f64>`（**`FaTick::from_json` 手写解析**，非 serde derive；JSON number 且有限→Some，否则 None）；`JsField<T>` 四态；`PositionState`/`SlamEvent`/`SlamHit`/`PendingBuyFire`/`EntryPremise`/`BurstArmState`/`JsOptF64` 等结构；`FaError::JsTypeError { message }`（`name()="TypeError"`）。
+   - Rust `state.rs`：`TokenState` 字段替换为强类型（§3）；`_positions: IndexMap<String, PositionState>`；`_bc_ring: Option<Vec<BcRingEntry>>`（None=undefined）；`_bc_arm: Option<Option<BurstArmState>>`（None=undefined，Some(None)=null，Some(Some(v))=object）；`_bundle_counting_since: Option<TimeMs>`；`_last_exit_at: Option<TimeMs>`。
+   - Rust `process_tick.rs`/`wallet.rs`：按 §6 槽位插入 T4f hook。**Step 9 `_nbCumBnb` 精确槽位（B6）**：JS 实际序为局部量（`is_buy/bnb_amount/price_bnb/token_amount/block_number`）之后 **Step 9 L2491–2497 → T4e Step 10 `_noteSameBlockEqBnbPair` L2500 → T4b Step 11 `_blockGapRing` L2505–2515 → Step 12 implied/funds/offers L2585**，之后才是钱包聚合 L2715 与价格段 L2736。T4f `_nbCumBnb` 必须插在局部量之后、**T4e Step 10 与 T4b Step 11 之前**（若当前工作树 T4b 已把 Step 11 `gaps::block_gap_ring_update` 放在 Step 12 前，T4f hook 须插在该 Step 11 之前，不得只插在其后/仅在 Step 12 前）；T4a 槽位序不得调换。其余：Step 32 accepted 块内（更新 `highest_price_bnb` 后、T4c `_pushPriceSeriesPoint` 前）持仓峰/mcap40/highestHolders/pendingAny；Step 33 slam；Step 34.7 pending rel；wallet Step 4/10/11/13；applyWalletTick slam（4414–4416）在 build 前。
+   - Rust `factor_map.rs`：`build_factor_map_inner` 在 `positionFactors` 构造前推进 peakProfitPct；构造 36 键；`position_factors` / `entry_small_sell_bundle_factors` helper；`entryPremiseFailed`；子集路径 `_buildSubsetFactorMap`（若 T4i 已实现）保持 7 个 latch 键、不发射 `entryPremiseFailed`/位置键；**公共入口（`build_trigger_factor_map` / `processTick`）已保证 `_positions.size===0` 前置，helper 本体不 panic、不加 assert，保持 JS 行为（直接调 helper 非空 pos 也只返回子集键）**。
+   - Rust `lib.rs`：API 方法（见 §9.3）。
+   - `get_factor_keys` 事实：`lifecycle.rs` 用 `TokenState::new("__FACTOR_KEY_PROBE__")` + `build_factor_map_inner` + `merge_gradual_keys`，当前返回 61 仅因只实现 T4a 38+23 gradual；**不是硬编码**。
 
 ### 9.3 Rust API 建议（`richer-fa`）
 
 建议新增 `position.rs`（或 `t4f.rs`）承载 PositionState/API，`types.rs` 放常量/结构：
 
 ```rust
+pub type TimeMs = f64;
+pub enum JsField<T> { Missing, Undefined, Null, Value(T) } // §3.3.1 四态
 pub struct BuyState {
-    pub buy_price_bnb: f64,
-    pub buy_price_usd: Option<f64>,
-    pub buy_time: Option<i64>,
-    pub buy_signal_at: Option<i64>,
+    pub buy_price_bnb: Option<f64>,      // None 或 0 → 0（JS ||0）；op 缺省 None
+    pub buy_price_usd: Option<f64>,      // Some(0)/NaN → Null；None → Null
+    pub buy_time: Option<TimeMs>,        // None 或 Some(0.0) → now_ms；可小数
+    pub buy_signal_at: Option<TimeMs>,   // Some(0.0) 保留；None → 回落原始 buy_time → Null
     pub buy_executed_price_bnb: Option<f64>,
 }
-pub struct EntryPremise { pub confirm_type_id: String, pub since_ms: i64, pub timeout_ms: f64,
+pub struct EntryPremise { pub confirm_type_id: String, pub since_ms: TimeMs, pub timeout_ms: f64,
     pub confirm_gate: bool, pub confirm_condition: Option<String>,
-    pub failed: bool, pub confirmed: bool, pub confirmed_at_ms: Option<i64>, pub checking: bool }
+    pub failed: bool, pub confirmed: bool, pub confirmed_at_ms: Option<TimeMs>, pub checking: bool }
 pub enum PremiseArg { Clear, Set(EntryPremiseInput) } // Input 字段用 Option 表示缺失/非法，校验后写
 pub enum JsOptF64 { Undefined, Null, Number(f64) }
-pub struct SlamEvent { pub ts: i64, pub bn: Option<i64>, pub li: Option<i64>,
+pub struct PendingBuyFire { pub peak_any_bnb: f64, pub peak_any_at: Option<TimeMs>, pub peak_rel_bnb: f64 }
+pub struct SlamEvent { pub ts: TimeMs, pub bn: Option<i64>, pub li: Option<i64>,
     pub buy: bool, pub bnb: f64, pub w: Option<String>, pub p: Option<f64> }
-pub struct SlamHit { pub hit_ms: i64, pub hit_bn: Option<i64>, pub hit_li: Option<i64>,
+pub struct SlamHit { pub hit_ms: TimeMs, pub hit_bn: Option<i64>, pub hit_li: Option<i64>,
     pub price: f64, pub sell_bnb: f64, pub top_seller_bnb: f64,
     pub drop_pct: f64, pub vol_before: f64, pub cum_buy_bnb: f64,
-    pub cover: f64, pub delay_ms: i64, pub slam_block: Option<i64> }
+    pub cover: f64, pub delay_ms: TimeMs, pub slam_block: Option<i64> }
+pub struct BurstArmState { pub t0_ms: TimeMs, pub own_wallets: IndexSet<String> } // 保序；调 core 时转 HashSet
+pub enum FaError { /* 既有 + */ JsTypeError { message: String } }
+// name(): JsTypeError => "TypeError"；message(): 原样
 ```
 
-`FactorAggregator` 方法（签名建议；`now_ms` 显式注入）：
-- `set_buy_state(&mut self, token: &str, buy_state: &BuyState, position_key: &str, now_ms: i64)`
+`PositionState` 字段类型见 §3.3（每字段 `JsField<T>`；`buy_time/buy_signal_at: JsField<TimeMs>`；`_pw_rt_wave_groups: JsField<IndexMap<String,i64>>`；`_pw_rt_wave_max: JsField<i64>`；`_fb_exit_watch: JsField<IndexSet<String>>`；`_fb_exit_wallet: JsField<String>`；其余 numeric `JsField<f64>`）。
+
+`FactorAggregator` 方法（`TimeMs` 显式注入）：
+- `set_buy_state(&mut self, token: &str, buy_state: &BuyState, position_key: &str, now_ms: TimeMs)`
 - `clear_buy_state(&mut self, token: &str, position_key: &str)`
 - `mark_buy_fire(&mut self, token: &str, fire_price_bnb: f64)` / `clear_buy_fire(&mut self, token: &str)`
 - `mark_bought_by_point_type(&mut self, token: &str, point_type: Option<&str>)`
-- `mark_entry_activity(&mut self, token: &str, as_of_ms: f64)`
-- `mark_entry_weak_zhuang(&mut self, token: &str, is_weak: bool)`（或 `Option<bool>` 以表达缺失/非 bool no-op；见 §12 Q4）
+- `mark_entry_activity(&mut self, token: &str, as_of_ms: TimeMs)`
+- `mark_entry_weak_zhuang(&mut self, token: &str, is_weak: bool)`（typed bool；非 bool JS 值 jsOnly，§12 Q4）
 - `set_entry_premise(&mut self, token: &str, premise: PremiseArg) -> bool`
 - `mark_entry_premise_failed(&mut self, token: &str) -> bool`
 - `get_entry_premise(&self, token: &str) -> Option<EntryPremise>`
 - `revert_entry_anchors(&mut self, token: &str) -> bool`
 - `mark_entry_premise_checking(&mut self, token: &str) -> bool`
 - `release_entry_premise_checking(&mut self, token: &str)`
-- `confirm_entry_premise(&mut self, token: &str, at_ms: Option<f64>) -> bool`
-- `mark_last_exit_kind(&mut self, token: &str, kind: &str, at_ms: Option<f64>)`
+- `confirm_entry_premise(&mut self, token: &str, at_ms: Option<TimeMs>) -> bool`
+- `mark_last_exit_kind(&mut self, token: &str, kind: &str, at_ms: Option<TimeMs>)`
 - `mark_last_exit_weak_zhuang(&mut self, token: &str, hit: bool)` / `mark_rebought(&mut self, token: &str)`
-- `note_slam_event(state: &mut TokenState, ts: f64, bn: Option<f64>, li: Option<f64>, is_buy: bool, bnb: f64, wallet: Option<&str>, price_accepted_bnb: Option<f64>)`
-- `get_slam_no_cover_exit(&self, token: &str, now_ms: i64) -> Option<SlamHit>`
+- `note_slam_event(state: &mut TokenState, ts: TimeMs, bn: Option<i64>, li: Option<i64>, is_buy: bool, bnb: f64, wallet: Option<&str>, price_accepted_bnb: Option<f64>)`
+- `get_slam_no_cover_exit(&self, token: &str, _now_ms: TimeMs) -> Result<Option<SlamHit>, FaError>`（null-bn → `Err(JsTypeError)` 文案逐字）
 - `get_first_block_buyer_exit(&self, token: &str, position_key: Option<&str>) -> Option<FirstBlockExit>`
 - `clear_first_block_buyer_exit(&mut self, token: &str, position_key: Option<&str>)`
 - `get_post_fill_buy_stats(&self, token: &str, position_key: Option<&str>) -> Option<PostFillBuyStats>`
 - `get_post_fill_wash_stats(&self, token: &str, position_key: Option<&str>) -> Option<PostFillWashStats>`
 - `get_post_fill_rt_wave_stats(&self, token: &str, position_key: Option<&str>, now_ms: JsOptF64) -> Option<PostFillRtWaveStats>`
-- `get_holder_factors(&self, token: &str, position_key: &str, now_ms: i64) -> Option<PositionFactors>`（返回 30 位置键含 buyTime/highestPriceSinceLastBuyBnb）
-- `get_open_positions(&self, token: &str, now_ms: i64) -> Vec<OpenPosition>`（JS 无 now 参数；fixture 固定 Date.now）
-- `arm_burst_cooldown(&mut self, token: &str, t0_ms: f64, own_wallets: &[String]) -> bool`
+- `get_holder_factors(&self, token: &str, position_key: &str, now_ms: TimeMs) -> Option<PositionFactors>`（30 位置键含 buyTime/highestPriceSinceLastBuyBnb；缺失值为 `$jsUndefined`/NaN 等价）
+- `get_open_positions(&self, token: &str, now_ms: TimeMs) -> Vec<OpenPosition>`（JS 无 now 参数；fixture 固定 Date.now）
+- `arm_burst_cooldown(&mut self, token: &str, t0_ms: TimeMs, own_wallets: &[String]) -> bool`
 - `get_burst_cooldown_view(&self, token: &str, cfg: Option<&BurstCooldownConfig>) -> Option<BurstCooldownView>`
 - `clear_burst_cooldown(&mut self, token: &str)`
-- 内部 helper：`position_factors`, `entry_small_sell_bundle_factors`, `note_post_fill_rt_wave`（供 T4e 调用）, `wallet_hooks`（首块累计/walletEvents/bcRing/fbExit）。
+- 内部 helper：`position_factors`, `entry_small_sell_bundle_factors`（**唯一实现，T4f**）, `note_post_fill_rt_wave`（供 T4e 调用或同式; 单字段源）, `wallet_hooks`（首块累计/walletEvents/bcRing/fbExit）；`rt_approx_eq` 引用 T4e 实现（不本片定义）。
 
-> Rust `position_key` 在 JS 默认 `'default'`；typed API 建议显式传 `"default"` 或 `Option<&str>` 内部 unwrap_or("default")。
+> Rust `position_key` 在 JS 默认 `'default'`；typed API 显式传 `"default"` 或 `Option<&str>` 内部 unwrap_or("default")。
 
 ### 9.4 必含 fixture 清单（建议 id；期望全部由 JS oracle 录制）
 
 | fixture id | 场景 | 关键断言/覆盖 |
 |---|---|---|
 | `fa-t4f-default-001` | 空态 `registerToken` 后 `buildFactorMap`；以及空 `_positions` 但已写 8 个 latch | 36 键默认全表（§4.1）；空 state 的 `getHolderFactors=null/getOpenPositions=[]/getEntryPremise=null/getFirstBlockBuyerExit=null/getPostFill*=null/getSlamNoCoverExit=null`；latch 无仓发射值（§0.2） |
-| `fa-t4f-position-001` | `setBuyState` 基础（含 buyPriceUsd 0/缺省、buySignalAt 0/缺省、buyExecutedPriceBnb 0/null）；价格/成交/峰/回撤；`getHolderFactors`/`getOpenPositions`；多仓 p1/p2、覆写同 key（entryMarketCap 保留 vs famous 重锚）、clear p2 回退 p1、clear 全清；`totalSupply=0`；最高持有人峰/回撤（含 direct 场景） | #1–#19、#21–#26、#28；`getOpenPositions` 顺序/键；Map 插入序 |
-| `fa-t4f-firebackfill-001` | 0xc7fe 比例；outlier/chainLate 不推进；尘双轨（peakAny 吃/peakRel 不吃）；clearBuyFire vs 未 clear；无 mark 退化 bit 一致；mark 覆盖；`highestPriceSinceBuyAt`/`mcap40` 初值用 `pend.peakAnyAt`；`mcapRiseHalfSec` 峰早于 buyTime 钳 0 | #4–#9、#11、#15–#20；`_pendingBuyFire` 状态非 null→null；E/H 组 |
+| `fa-t4f-position-001` | `setBuyState` 基础（含 `buyPriceUsd` 0/缺省、`buySignalAt` 0/缺省、**`buyTime=0` 显式 0 → `buySignalAt` 得 0**、`buyExecutedPriceBnb` 0/null）；价格/成交/峰/回撤；`getHolderFactors`/`getOpenPositions`；多仓 p1/p2、覆写同 key（entryMarketCap 保留 vs famous 重锚）、clear p2 回退 p1、clear 全清；`totalSupply=0`；最高持有人峰/回撤（含 direct 场景）；`mcap40` 两场景（入场≥40 当刻锁存且不回退；入场<40→null→首达 61） | #1–#19、#21–#26、#28；`getOpenPositions` 顺序/键；Map 插入序；§0.2 mcap40 场景 A/B |
+| `fa-t4f-firebackfill-001` | 0xc7fe 比例；outlier/chainLate 不推进；尘双轨（peakAny 吃/peakRel 不吃）；clearBuyFire vs 未 clear；无 mark 退化 bit 一致；mark 覆盖；`markBuyFire(NaN)`（`peakAnyBnb = max(0,currentPriceBnb)`，实测 current 1e-8→1e-8）与 `markBuyFire(Infinity)`（`$jsNumber:"Infinity"`）；`highestPriceSinceBuyAt`/`mcap40` 初值用 `pend.peakAnyAt`；`mcapRiseHalfSec` 峰早于 buyTime 钳 0 | #4–#9、#11、#15–#20；`_pendingBuyFire` 状态非 null→null；E/H 组；§0.2 mcap40 场景 A/B |
 | `fa-t4f-premise-001` | setEntryPremise 合法/非法/null/undefined/confirmGate true-false-缺省/confirmCondition 空白-合法-缺省；get 副本；checking/release/failed/confirm 写一次/atMs NaN；entryPremiseFailed 边界（恰超时 0、+1 1、failed 1、confirmed 0、清仓清 0、无仓无前提）；多仓清一个保留 premise、清最后清除；revert 七字段与保留字段 | #31（+ 与 #30/#32/#33/#34/#35/#36 交互）；F1–F7；G2/G2b/G4 对应 FA 状态 |
-| `fa-t4f-entry-latches-001` | markBoughtByPointType（写一次/空/非字符串/空白/revert、无 state）；markEntryActivity 边界（`asOf-30000` 含、`asOf` 含、`asOf+1` 不含、零/负/NaN/字符串、写一次、清仓不清、revert 清、无环写 0）；markEntryWeakZhuang（bool/写一次/非 bool no-op/revert）；markLastExitKind（5 白名单+非法+覆盖+atMs 缺省/有限/非有限）；markLastExitWeakZhuang（true/false/truthy/覆盖）；markRebought（写一次、revert 不清）；全在无仓场景 | #29–#36；§0.2 latch 实测 |
+| `fa-t4f-entry-latches-001` | markBoughtByPointType（写一次/空/非字符串/空白/revert、无 state）；markEntryActivity 边界（`asOf-30000` 含、`asOf` 含、`asOf+1` 不含、零/负/NaN/Infinity、写一次、清仓不清、revert 清、无环写 0）；markEntryWeakZhuang（bool true/false/写一次/revert；**非 bool `'yes'` 标 jsOnly 理由 typed bool**）；markLastExitKind（5 白名单+非法+覆盖+atMs 缺省/有限/非有限）；markLastExitWeakZhuang（bool true/false/覆盖；**非 bool truthy `'yes'` 标 jsOnly**）；markRebought（写一次、revert 不清）；全在无仓场景 | #29–#36；§0.2 latch 实测 |
+| `fa-t4f-partial-seed-001` | patch `_positions` 最小种子（T4b `{buyTime}` / T4c `{buyTime,buySignalAt,buyPriceBnb}` / T4e 五项）→ `buildFactorMap`/`getHolderFactors`/`getOpenPositions`/`getTokenState({fields:['_positions']})`；部分种子后 `processTick` price 段；显式 null/undefined 槽（`buyPriceUsd:null`、`peakProfitPct:null` 等）与缺键区分；`getFirstBlockBuyerExit`/`clearFirstBlockBuyerExit`/`getPostFill*`/`getSlamNoCoverExit` 部分种子行为 | §3.3.1；§0.2 partial rows：`highestPriceSinceLastBuy=NaN`、`highestHolderCountSinceLastBuy=$jsUndefined`、`getOpenPositions` 31 键、状态快照仅已种键 |
 | `fa-t4f-hardexit-fb-001` | 首块累计（只首块/只买/bnb=0/wallet raw）；watch 资格（0.1 边界、净>0、买前已清仓）；锁存边界（entryAt 用 buySignalAt/buyTime；dt=0/3000/3001；ts<entry；部分卖；rtApproxEq 边界）；写一次；clear 后重锁；clearBuyState/再买 watch；fallback default/last；defer≡direct | `getFirstBlockBuyerExit` / `clearFirstBlockBuyerExit` / state `_firstBlockBuyerBnb/_fbExitWatch/_fbExitAt/_fbExitWallet`；`_test_first_block_exit` A–E/H |
 | `fa-t4f-hardexit-postfill-001` | `_nbCumBnb` 成交秒+1000 边界（同秒不计/次秒计/早于锚秒不计/卖不计/仅 lastPositionKey）；同 key 重置锚；getPostFillBuyStats 多仓 fallback；Wash：锚快照、成交后 delta、跨成交边界（卖前买后）、清仓/重锚、补买独立、fallback；RtWave：patch _positions 种子或驱动 T4e（若未落则 seed）验证分组/own/cross/vt 优先/窗边界/nowMs 三态(int、null、NaN、省略)/多仓/非块号/clear；`_pwRtWaveGroups` 状态快照 | `getPostFillBuyStats/WashStats/RtWaveStats`；`_test_post_fill_wash_exit` A/B；`_test_post_fill_rt_wave_exit` A/E；`_test_mm_no_buy_exit` A/D/E/F |
-| `fa-t4f-early-slam-001` | ring 写入（age 65000/65001、createdAtMs=0、firstTickAt fallback、ts 非有限、bn/li Number/null、wallet 小写/null、bnb/p 边界、5000 截断）；直推 vs defer（`price_accepted:true/false/缺省`）；重放全分支（entry 前/entry 含等、block ref、dust 0.001、0.8/0.3/-15/20 边界、观察 2000/1999、cover 0.5 严格、取消后新 slam、同 tick 新 pending、as-of 非最后事件、ring<2、无仓）；`expect` 精确字段；null-bn TypeError 标 jsOnly | `getSlamNoCoverExit`；`_test_early_slam_exit` A/B；state `_slamRing` |
+| `fa-t4f-early-slam-001` | ring 写入（age 65000/65001、createdAtMs=0、firstTickAt fallback、ts 非有限、bn/li null、wallet 小写/null、bnb/p 边界、5000 截断）；直推 vs defer（`price_accepted:true/false/缺省`）；重放全分支（entry 前/entry 含等、block ref、dust 0.001、0.8/0.3/-15/20 边界、观察 2000/1999、cover 0.5 严格、取消后新 slam、同 tick 新 pending、as-of 非最后事件、ring<2）；**无仓命中真值断言**；**null-bn（经正常 `processTick(block_number:null)` 两笔）`expectId` + `$jsThrow` 逐字 `TypeError: Cannot read properties of null (reading 'sellBnb')`**；`expect` 精确字段；bn/li 字符串数字强转标 jsOnly | `getSlamNoCoverExit`（Rust `Result`）；`_test_early_slam_exit` A/B；state `_slamRing` |
 | `fa-t4f-esb-001` | patch 种 `_entrySmallSellBlocks/_entrySmallSellBundleCandidateBlocks/_walletFirstBuyBlock`（或集成 tracker）：10/9 钱包；0.015/0.15/0.0149/0.1501；同钱包多笔；prior 2/10 vs 3/10 vs 10/10；同块/先块/后块买入；anchor buySignalAt/buyTime/缺失；e.ts 在 anchor/now 边界/now 外；多次事件 latest/maxW；舍入例 0.005/0.015/30.005/30.015；清仓/无事件 | #27/#28；`_test_entry_small_sell_bundle_exit` B/C |
 | `fa-t4f-burst-001` | ring 开启/关闭、push 字段与上限 2000（大 loop 或直接 patch ring）；arm ownWallets 小写/去重/空串/hit；无 state/NaN t0；view 577c 夹具 `crewSize=7,w1Bnb=0.069`；T199c 平手破除（n→buyBnb→endMs）；lookback 60000/60001、win 5000 边界、endGrace 5000；crew/own 排除；集合/own 大小写 quirk；w1/w2 区间边界；4 位舍入；clearBuyState 全清清 arm、clearBurstCooldown 幂等、ring 保留 | `armBurstCooldown/getBurstCooldownView/clearBurstCooldown`；state `_bcRing/_bcArm`（含初始 `$jsUndefined` vs 清后 null）；`_test_burst_cooldown_exit` §4；纯函数用例归 richer-core fixtures |
-| `fa-t4f-defer-order-001` | 同 tick 流 direct vs `deferWallet`+同序/乱序 apply：直推/defer 的 `highestHolderCountSinceLastBuy` 差异、defer 缺 `price_accepted` 的 slam p=null 差异逐臂录制；其余 36 键按 JS 实测；events 两段形状 | #13/#14/#15 等；§6.3 表 |
-| `fa-t4f-errors-001` | no-state getters null/[]；`mark*` no-op；`setEntryPremise` no-state false；`getPostFillRtWaveStats` nowMs null/NaN；`getEntryPremise` copy；`getSlamNoCoverExit` ring<2；`applyWalletTick` 无 state `$jsThrow`（复用 T4a）；`setBuyState(null)`/`getSlamNoCoverExit` null-bn 标 jsOnly | 错误/空值契约 |
+| `fa-t4f-defer-order-001` | 同 tick 流 direct vs `deferWallet`+同序/乱序 apply：直推/defer 的 `highestHolderCountSinceLastBuy` 差异、defer 缺 `price_accepted` 的 slam p=null 差异逐臂录制；`_pwRtWave` 同块分组与先卖后买不补记（T4e 已落时驱真路径，否则 patch 种子）；其余 36 键按 JS 实测；events 两段形状 | #13/#14/#15 等；§6.3 表 |
+| `fa-t4f-errors-001` | no-state getters null/[]；`mark*` no-op；`setEntryPremise` no-state false；`getPostFillRtWaveStats` nowMs null/NaN/Inf；`getEntryPremise` copy；`getSlamNoCoverExit` ring<2；`applyWalletTick` 无 state `$jsThrow`（复用 T4a）；**`setBuyState(token,null)`/缺省 → `$jsThrow` 逐字 TypeError 文案（Value 适配层）**；`setBuyState({})` 合法；jsOnly 清单：非 bool `'yes'`→weak/exitWeak、非对象 premise 原始值、token 非字符串、字符串 bn/li、`buildFactorMap(now=NaN)`（T4a i64 边界）、`getPostFillRtWaveStats` 字符串 nowMs | 错误/空值契约；§12 Q4 裁定表 |
+| `fa-t4f-fractional-time-001` | 小数 `buyTime=T0+1000.5`、`buySignalAt=T0+1000.5`、`vt=T0+3000.5`、`getHolderFactors now=T0+62000.5`、`getPostFillRtWaveStats nowMs` 小数、`_nbAnchorMs` 整秒边界（1000.5 所在整秒 T0+1000 → 次秒 T0+2000 起算）、`_fbExitAt` dt=3000.5 超窗、`_entryPremise` sinceMs 小数、`_lastExitAt` 小数 → `secSinceLastExit` toFixed 精确；状态快照 f64 不截断 | 时间域契约（B3/§2.2）；`TimeMs` 逐位保留 |
+| `fa-t4f-prefilter-pos-001` | 复用 T4a §9.2 预留用例：preFilter 出窗 + `setBuyState`（持仓不跳过、`shouldSkipTickBuild=false`、build 非 null）/ `clearBuyState` 后恢复跳过并计数；`_test_fa_prefilter` B3/B3b、`_test_live_prefilter_parity` B5/C3、`_test_backtest_tick_build_skip` A3/A9 | 36 键出窗/持仓豁免；`preFilterSkipped` |
 | `fa-t4f-random-001..N` | 确定性 PRNG 200–500 tick + 随机 API 序列（setBuyState/clearBuyState/mark*/premise/tick/apply/defer 乱序/chainLate/outlier/dust/多仓）；每检查点 36 键 + 硬出口 getter 输出 + state 快照；随机 seed 落盘 | 36 键全量、边界 fuzz、乱序收敛（按 JS 逐臂） |
 | `fa-large-t4f-001`（可选，182） | 历史窗口 1–2 token 全量 tick（带真实 setBuyState/mark* 回放） | 大文件不入 git，登记 `fixture-index.json` |
 
@@ -1050,7 +1134,7 @@ pub struct SlamHit { pub hit_ms: i64, pub hit_bn: Option<i64>, pub hit_li: Optio
 
 | 测试文件 | 结果（实测） | 与 T4f 相关段（重放范围） | 备注 / 基线红 |
 |---|---|---|---|
-| `_test_entry_premise.cjs` | 48 通过 / **1 失败** | F（F1–F7 FA 锁存/因子）、L（L1/L1b/L2/L4 及 L3 的 FA 侧 revert 断言）；A–E 引擎/注册表、G–K 引擎行为为参考 | 唯一红 = **I1**（A/B 对拍包 policy/臂表漂移：`confirm_age_stale`/新臂差异），非 FA；全部 F/L 行为通过；参考 status `_test_entry_premise` G/H/J/K/L 引擎侧 |
+| `_test_entry_premise.cjs` | 48 通过 / **1 失败** | F（F1–F7 FA 锁存/因子）、L（L1/L1b/L2/L4 及 L3 的 FA 侧 revert 断言）；A–E 引擎/注册表、G–K 引擎行为为参考 | 唯一红 = **I1**（A/B 对拍包 `factorCheckArmActivate` 漂移：少 `confirm_age_stale`、多 `mm_small_bundle_share_high` 等新臂），非 FA；全部 F/L 行为通过；参考 status `_test_entry_premise` G/H/J/K/L 引擎侧 |
 | `_test_corrective_reentry.cjs` | 30 通过 / **4 失败** | B（`markLastExitKind` 覆盖/白名单/atMs、`secSinceLastExit`）、C（`markRebought` 写一次、`markLastExitWeakZhuang` 覆盖）、G1/G2（键集/未知键防线）；A 为引擎 classifyExitKind | 4 红 = **D2/E2/E3/F1**（注册表判据/policy 逐字、主包 P22/P23 臂表、preFilter 区间计数从 2 变 3 的臂漂移），非 FA；B/C/G 全通过 |
 | `_test_entry_activity_latch.cjs` | 21 通过 / 0 失败 | A–D（未锁存/双闭窗/写一次/零/非有限/无 token/探针）；E 引擎源码锁 | 全通过 |
 | `_test_entry_market_cap.cjs` | 28 通过 / 0 失败 | A–D（entryMarketCap 首买锚/补买保留/清仓重置/缺锚 null）、E/F 条件真值（用 FA 值）、G 快照透传、H 键集 | 全通过 |
@@ -1065,7 +1149,7 @@ pub struct SlamHit { pub hit_ms: i64, pub hit_bn: Option<i64>, pub hit_li: Optio
 | `_test_sec_since_peak.cjs` | 25 通过 / 0 失败 | A–K（无仓 null、起算、新高、不新高、outlier、尘推峰、asOf、getHolderFactors 同源、清仓、快照透传、探针/条件）；J/K 快照/键集可参考 | 全通过 |
 | `_test_mcap_arc_exit.cjs` | 44 通过 / 0 失败 | A–I（无仓 null、事故形状、基础拱形、再破高、回落、outlier/尘、X=0、无 supply、清仓/asOf）；J/K 快照/探针 | 全通过 |
 | `_test_mega_cap_first_reach.cjs` | 9 通过 / 0 失败 | A1–A6（`tokenAgeAtMcap40Sec` 锁存/边界/门槛/写一次/两阶段/单一真相源）；B 门层参考、C 源码锁 | 全通过 |
-| `_test_entry_small_sell_bundle_exit.cjs` | 20 通过 / 0 失败 | B（事件识别真值表）：属于 tracker(T4e)+reader(T4f) 联合；C1/C2（直推/defer/乱序）同；A/D/E 常量/门/登记；本片重放时只验 reader 部分或待 T4e 集成 | 全通过 |
+| `_test_entry_small_sell_bundle_exit.cjs` | 20 通过 / 0 失败 | B（事件识别真值表）= tracker(T4e) 写三字段 + reader(T4f，已裁定唯一 owner) 读；C1/C2（直推/defer/乱序）同；A/D/E 常量/门/登记；T4f fixture 用 patch 种三字段独立验 reader 全分支，不依赖 T4e | 全通过 |
 | `_test_since_entry_factors.cjs` | 109 通过 / 0 失败 | J（T133 famous near_launch 入场计数 J1–J4）、L（T161 launch zone L1–L4）；K/M/N 属 T4d 键不归本片 | FA 全通过 |
 | `_test_since_entry_bundle_wave.cjs` | 11 通过 / 0 失败 | C1（入场前簇清零、入场后 5 簇→5）、D1（未仓 null）、E3/E4 源码口径；A/B 属 T4e 检测 | 全通过；C 依赖 setBuyState 清零 + state max |
 | `_test_high_profit_no_backing_exit.cjs` | 14 通过 / 0 失败 | C2（peakProfitPct running max 推进/回撤不回退；无仓 null；值 200）；C1/C3/C4 键集/失败方向/code 锁参考 | 全通过 |
@@ -1073,12 +1157,12 @@ pub struct SlamHit { pub hit_ms: i64, pub hit_bn: Option<i64>, pub hit_li: Optio
 | `_test_fa_prefilter.cjs` | 40 通过 / 0 失败 | B3/B3b（持仓不跳过、清仓恢复跳过）——T4a spec 明确留给 T4f | 全通过 |
 | `_test_live_prefilter_parity.cjs` | 24 通过 / 0 失败 | B5/C3（持仓出窗仍 build/emit 对拍、defer wallet 段）——T4a 留给 T4f | 全通过 |
 | `_test_backtest_tick_build_skip.cjs` | 39 通过 / 0 失败 | A3/A9（持仓票 `shouldSkipTickBuild=false`、谓词⇔build-null 含 held 生命周期） | 全通过 |
-| `_test_mcap_bnb_domain.cjs` | 13 通过 / **1 失败** | D（D1 `peakMarketCapSinceLastBuy=8000` BNB 域、无汇率依赖）、E2/E3 键集；D 段其余节；F1/F2/F4 源码锁 | 唯一红 = **F3**（源码正则要求 `peakMarketCapSinceLastBuy` 乘式恰 1 处，现因新增 `mcapPeakBnb` 等同式共 3 处）；行为全通过 |
+| `_test_mcap_bnb_domain.cjs` | 13 通过 / **1 失败** | D（D1 `peakMarketCapSinceLastBuy=8000` BNB 域、无汇率依赖）、E2/E3 键集；D 段其余节；F1/F2/F4 源码锁 | 唯一红 = **F3**（源码正则要求 `peakMarketCapSinceLastBuy` 乘式恰 1 处，实测 `pos.highestPriceSinceBuyBnb * state.totalSupply` 共 **3 行**：L2759 T4f `mcap40TokenAgeSec` 写入条件、L9144 `peakMarketCapSinceLastBuy`、L9167 `mcapPeakBnb`）；行为全通过 |
 | `_test_fourmeme_fa_factors.cjs` | 42 通过 / 0 失败 | 第 1 段基线零 diff（含 setBuyState/clearBuyState 生命周期、持仓键；`git show 7cbbdee` 基线文件）、`scenarioPeakProfit`（peakProfitPct 200/running/清仓后新仓/getHolderFactors） | 全通过；Rust fixture/重放不得依赖 `git show`（同 T4b 结论） |
 | `_test_live_restore_point_type.cjs` | 5 通过 / 0 失败 | B（`setBuyState`、`markBoughtByPointType(TOK, anchor.pointType || null)` 的 null no-op、恢复回填） | 全通过 |
-| `_test_graduation_sell_and_anchor.cjs` | 47 通过 / 0 失败 | **不属 T4f**（无 T4f 方法/键调用，仅 T4a 毕业键 + 引擎）；plan 列 T4f 锚点有误 | 全通过；不计本片验收 |
-| `_test_peak_mcap_factor.cjs` | 6 通过 / 0 失败 | **不属 T4f**（测 `peakMcapBnb` T4e 键 / `_relHighestPriceBnb` T4c）；plan 列 T4f 锚点有误 | 全通过；不计本片验收 |
-| `_test_mm_strong_shape_lost.cjs` | 71 通过 / 0 失败 | **不属 T4f**（仅条件字面量评估 + T4g mm 状态机）；plan 列 T4f 锚点有误 | 全通过；不计本片验收 |
+| `_test_graduation_sell_and_anchor.cjs` | 47 通过 / 0 失败 | **不属 T4f**（不调用 T4f FA 方法、不以 FA 产出 T4f 因子；仅 stub 字面量出现 `profitPercent/holdDuration` 作引擎输入 + T4a 毕业键）；plan 列 T4f 锚点有误 | 全通过；不计本片验收 |
+| `_test_peak_mcap_factor.cjs` | 6 通过 / 0 失败 | **不属 T4f**（测 `peakMcapBnb` T4e 键 / `_relHighestPriceBnb` T4c；无 T4f 键）；plan 列 T4f 锚点有误 | 全通过；不计本片验收 |
+| `_test_mm_strong_shape_lost.cjs` | 71 通过 / 0 失败 | **不属 T4f**（仅字面量因子表评估 + T4g `_noteMmShapeStrictState`/`_mmShapeStrictSecAt` 与 FA 因子发射 A/B/C/D 段）；plan 列 T4f 锚点有误 | 全通过；不计本片验收 |
 
 补充（非 T4f 验收但依赖本片 `setBuyState` 的跨切片测试）：`_test_flex_fall_leg.cjs`、`_test_uptrend_cognition_factors.cjs`（T4c AfterEntry 用 `setBuyState` 种子）、`_test_t280g_bundle_pump_exit.cjs`（`setBuyState` + T4e 簇）、`_test_recent_ticks_scan.cjs`（`setBuyState` 种子）。本片不得破坏其 `setBuyState` 语义（尤其 `buyTime/buySignalAt/buyPriceBnb` 与 `_positions` 行为）。
 
@@ -1088,27 +1172,39 @@ pub struct SlamHit { pub hit_ms: i64, pub hit_bn: Option<i64>, pub hit_li: Optio
 
 1. 36 键全部输出（完整路径 + 空态默认逐键与 §4.1/§4.2/§4.3 一致；`hasOwnProperty` 全真）；`getFactorKeys` 含 36 键；T4a+T4f 并集 74 无重叠；JS oracle 490/sha 记录在 fixture。
 2. JS↔Rust 对拍（`compare.cjs`）通过：非浮点/结构/数组/Map/Set 顺序逐位；浮点 abs/rel ≤1e-9；`secSinceLastExit`/`secSinceEntrySmallSellBundle` 舍入精确值；缺失 ≠ null；`$jsNumber` 串比较（NaN/-0）。
-3. §9.4 必含 fixtures 全部录制并由 Rust 通过；`fa-t4f-default-001` 覆盖空态 + latch 无仓；`fa-t4f-position-001` 覆盖 28 位置键（含无 JS 单测的 `highestHolderCountSinceLastBuy`/`holderDrawdownFromHighestSinceLastBuy`/`highestPriceSinceLastBuy`）；`fa-t4f-hardexit-*`/`slam`/`esb`/`burst`/`premise` 覆盖全部硬出口 API 分支。
+3. §9.4 必含 fixtures 全部录制并由 Rust 通过；`fa-t4f-default-001` 覆盖空态 + latch 无仓；`fa-t4f-position-001` 覆盖 28 位置键（含无 JS 单测的 `highestHolderCountSinceLastBuy`/`holderDrawdownFromHighestSinceLastBuy`/`highestPriceSinceLastBuy`）+ mcap40 两场景 + `buyTime=0`；`fa-t4f-partial-seed-001` 覆盖 T4b/T4c/T4e 最小种子、状态快照仅已种键、`highestPriceSinceLastBuy=NaN`/`highestHolderCountSinceLastBuy=$jsUndefined`/`getOpenPositions` 31 键；`fa-t4f-fractional-time-001` 覆盖小数 TimeMs 不截断；`fa-t4f-prefilter-pos-001` 覆盖持仓豁免；`fa-t4f-early-slam-001` 含无仓 hit 真值与 null-bn `$jsThrow`；`fa-t4f-errors-001` 含 `setBuyState(null)` `$jsThrow`；`fa-t4f-hardexit-*`/`esb`/`burst`/`premise` 覆盖全部硬出口 API 分支。
 4. §10 表格行为段全部重放通过；基线红（I1、D2/E2/E3/F1、F3）明确记录为非本片；源码锁改 Rust 结构断言；`_test_peak_mcap_factor`/`_test_graduation_sell_and_anchor`/`_test_mm_strong_shape_lost` 不纳入本片行为验收。
-5. `cargo test -p richer-fa --workspace` 零警告；无 DB/无网络/无系统时钟读取（所有 now 显式传入）；`get_open_positions`/`get_holder_factors` 时钟注入确定。
-6. T4f 写点顺序（§6）在 Rust `process_tick.rs`/`wallet.rs`/`factor_map.rs` 逐槽核对：`_nbCumBnb` 在钱包/价格前；持仓峰/mcap40/highestHolders/pendingAny 在 accepted 块内 `_pushPriceSeriesPoint` 前；slam 直推在 priceReliable 前、defer 在 wallet agg 后 build 前；pendingRel 在 `_relHighestPriceBnb` 后、块跌幅链前；wallet 钩子 4/10/11/13 槽且 `_fbExitAt` 在 `_roundTripNoteTick` 后；`peakProfitPct` 推进在 `_buildFactorMap` `positionFactors` 前。
-7. `_positions/_slamRing/_pendingBuyFire/_entryPremise/_bcRing/_bcArm` 状态编码与 JS `getTokenState` 嵌套 encode 逐字段一致（含 `_bcArm` 初始 `$jsUndefined` vs clear 后 null）；patch 白名单扩充可重放。
-8. 停用/跨切片：不触 T4b/T4c/T4d/T4e/T4g/T4h 语义；不修改策略包/注册表/JS/Rust 其他切片代码。
+5. `cargo test --manifest-path rust/Cargo.toml -p richer-fa` 零警告（与 T4a/T4b/T4c 统一）；无 DB/无网络/无系统时钟读取（所有 now 显式传入）；`get_open_positions`/`get_holder_factors` 时钟注入确定；`FaError::JsTypeError` 的 `name()/message()` 与 fixture `$jsThrow` 逐字一致。
+6. T4f 写点顺序（§6）在 Rust `process_tick.rs`/`wallet.rs`/`factor_map.rs` 逐槽核对：**`_nbCumBnb`（Step 9）在局部量后、T4e Step 10（L2500 `_noteSameBlockEqBnbPair`）与 T4b Step 11（L2505 `_blockGapRing`）之前，早于 Step 12（L2585）与钱包/价格段**；持仓峰/mcap40/highestHolders/pendingAny 在 accepted 块内 `_pushPriceSeriesPoint` 前；slam 直推在 priceReliable 前、defer 在 wallet agg 后 build 前；pendingRel 在 `_relHighestPriceBnb` 后、块跌幅链前；wallet 钩子 4/10/11/13 槽且 `_fbExitAt` 在 `_roundTripNoteTick` 后；`peakProfitPct` 推进在 `_buildFactorMap` `positionFactors` 前。
+7. `_positions/_slamRing/_pendingBuyFire/_entryPremise/_bcRing/_bcArm` 状态编码与 JS `getTokenState` 嵌套 encode 逐字段一致：`_positions` 全键/部分种子只输出已种键（§3.3.1），`_bcRing` None=`$jsUndefined`/Some=array，`_bcArm` `Option<Option<BurstArmState>>` 三态（`$jsUndefined`/null/object）且 ownWallets 保序 `$jsSet`；`encode_state_field`/`patch_state_field`/`is_allowed_state_field` 白名单扩充可重放；不静默截断 TimeMs。
+8. 停用/跨切片：不触 T4b/T4c/T4d/T4e/T4g/T4h 语义；不修改策略包/注册表/JS/Rust 其他切片代码。跨文档同步另行执行（T4e spec reader/helper/时间类型、plan/ledger/test-matrix 锚点；见 §12 Q8）。
 
 ---
 
-## 12. OPEN-QUESTIONS（需 Lead/用户裁定，不自行改语义）
+## 12. 裁定与 OPEN-QUESTIONS（Lead 裁定项已写入正文并闭合；余下真正未决）
 
-| 编号 | 未决点 | 现状 / 证据 | 建议默认（需签字） |
+### 12.1 Lead 已裁定并闭合
+
+| 编号 | 裁定结论（已写入正文） | 落点 |
+|---|---|---|
+| Q1 | 跨切片所有权闭合：`_entrySmallSellBundleFactors` reader 仅 T4f（`_trackEntrySmallSellBundle` writer 归 T4e）；`_roundTripNoteTick` 属 T4e，写 T4f pos 字段经 T4f helper `note_post_fill_rt_wave` 或逐字同式（单字段源、不得双份）；钱包段 4 钩子归 T4f；`tokenAgeAtMcap40Sec` 写点归 T4f；`rtApproxEq/rtAmountKey` 唯一 owner=T4e（T4f 调用同一实现） | §1.2/§1.3/§1.4 #1–4/#14、§5.10、§9.3 |
+| Q2 | `getSlamNoCoverExit` 严格复刻 JS：null-bn 首条处理后事件 `Result<Option<SlamHit>, FaError>` 返回 `FaError::JsTypeError { message: "Cannot read properties of null (reading 'sellBnb')" }`（`name()="TypeError"`；fixture `expectId`+`$jsThrow`，**非 jsOnly**；正常 `processTick(block_number:null)` 可达）；无持仓 `entryMs=null` 仍返回同一 hit（不改为 null，fixture 真值） | §1.4 #13、§5.7、§7.13、§9.4 `early-slam` |
+| Q4 | 非法/TypeError quirk：能确定性复刻的严格复刻（`markBuyFire(NaN/Infinity)`、`setBuyState(null/undefined)` `$jsThrow`、`getPostFillRtWaveStats` null/NaN/Inf、`markEntryActivity` NaN/Inf no-op、`markLastExitKind/confirmEntryPremise atMs` NaN/Inf、null-bn slam）；仅 typed API 不可表达的合成输入标 jsOnly 并逐项理由（非 bool 字符串→typed bool、非对象 setBuyState/非字符串 token、字符串数字 tick 坐标/`buildFactorMap(now=NaN)` 的 T4a 整数边界、`getPostFillRtWaveStats` 字符串 nowMs），详见 §7.25 与 §9.4 `errors` | §5.3、§5.7、§7.25、§9.4、§11 |
+| Q7 | `_noteSlamEvent` bn/li：null/缺失正常路径存 `Option<i64>(None)`；字符串数字/空串 `Number()` 强转合成输入 jsOnly（typed 整数；原因：T4a `FaTick` 整数类型）；null-bn 错误走 Q2 `FaError::JsTypeError` 逐字文案 | §5.7、§7.14/§7.25 |
+
+### 12.2 已定方向（按本 spec 落实，不再留替代方案）
+
+| 编号 | 结论 | 落点 |
+|---|---|---|
+| Q5 | `_bcRing: Option<Vec<BcRingEntry>>`（None=undefined，Some=array）；`_bcArm: Option<Option<BurstArmState>>`（None=undefined，Some(None)=null，Some(Some(v))=object）；FA ownWallets 用保序 `IndexSet<String>` 编码 `$jsSet` 插入序，调 `richer_core::fa_pure_monitors::BurstArm.own_wallets: Option<HashSet<String>>` 时转换；**删除「fixture 状态快照只单元素/排序」替代方案** | §3.2、§9.1、§9.2.6 |
+| Q6 | `get_factor_keys` 为探针构建（`TokenState::new`+`build_factor_map_inner`+`merge_gradual_keys`），当前 61 因仅实现 T4a；**硬编码 61 在 T4a fixture harness L444–460，必须参数化移除**；T4f 独立验收期望 T4a+T4f∪GRADUAL=97（若 T4b 已落=179；T4i=490）；fixture 记录 JS 490+sha；已修正事实 | §9.1、§9.2.1、§9.2.6、§11 #5 |
+
+### 12.3 余下 OPEN-QUESTIONS（真正未决）
+
+| 编号 | 未决点 | 现状 / 证据 | 建议 |
 |---|---|---|---|
-| Q1 | 跨切片所有权：`_entrySmallSellBundleFactors` 双列（T4e/T4f）、`_roundTripNoteTick` 内 `_pwRtWave*` 写点、钱包段 4 个 T4f 钩子、`tokenAgeAtMcap40Sec` 价格段写点 | §1.4 1–4/7；plan §6 与 JS 实际存在冲突；T4c 已让出 tokenAgeAtMcap40Sec，T4e spec 尚未落 | 按 §1.4 提议切分：T4f 拥有 reader/字段/钩子，T4e 拥有 `_trackEntrySmallSellBundle`/`_roundTripNoteTick` 并调用 T4f helper；Lead 签字并同步修订 plan/T4e spec |
-| Q2 | `getSlamNoCoverExit` 的 JS 边界 quirk：首条处理后事件 `bn=null` 抛 `TypeError`；无持仓 `entryMs=null` 时仍可命中 | §0.2 实测（探针出现 TypeError；无仓返回 hit） | 方案 a：严格复刻（Rust `get_slam_no_cover_exit` 返回 `Result<Option<SlamHit>, FaError>`/panic 以表达 bug 形状，fixture 标 `jsOnly`）；方案 b：Rust 安全处理（null-bn 事件视同新块/跳过、无仓直接 null）但会偏离 JS。建议 a + fixture 排除 null-bn 正常用例并单独 `jsOnly` 记录；请 Lead 裁定 |
-| Q3 | 时钟 API 形状：`getOpenPositions` JS 无 now 参数（每项 `Date.now()`）、`getSlamNoCoverExit(nowMs)` 未用 nowMs | §2.2；T4a 原则「Rust 一律显式 now，禁止库内取系统钟」 | 建议 `get_open_positions(token, now_ms)` 显式传；`get_slam_no_cover_exit(token, now_ms)` 保留形参但不参与计算；fixture 用 `clock.nowMs` 固定 JS Date.now，记录在 fixture header。请 Lead 确认 |
-| Q4 | 非类型化/非法输入（`setBuyState(null)`、`markEntryWeakZhuang('yes')`、`markLastExitWeakZhuang('yes')`、`markBuyFire(NaN)`、`getEntryPremise` 传非字符串、`buildFactorMap(token, NaN)`、`getPostFillRtWaveStats` `nowMs=null` 等） | JS 行为见 §5/§7；Rust typed API 不可表达全部 JS 动态类型 | 遵循 T4a §12 Q10：typed 生产 API + fixture 只喂合法类型；非法类型用例标 `jsOnly` 并在 `fa-t4f-errors-001`/`entry-latches` 记录（JS 真值）；`getPostFillRtWaveStats` 的第三参三态必须保留（不能与其他非法输入同等简化）。请 Lead 确认 |
-| Q5 | `_bcArm` / `_bcRing` 状态快照三态（undefined/null/object）与 burst ownWallets 顺序编码 | §3.2/§9.1；JS `Set` 插入序进入 `$jsSet`，而 `richer-core::BurstArm.own_wallets: Option<HashSet<String>>` 丢序 | 建议 FA state 用保序 `IndexSet`/`Vec<String>` 存 ownWallets，encode 按插入序；`_bcArm` 用 `Option<Option<BurstArm>>` 区分 undefined/null；或 fixture 状态快照对 ownWallets 仅单元素/排序约定。请 Lead 确认 |
-| Q6 | `fa-t4f` 独立保存 fixture 的 projection / `getFactorKeys` 期望键数 | §9.1；T4a Rust `get_factor_keys` 目前硬编码 61；T4b/T4c 尚未实装 | 建议 harness 参数化：projection 36 或 T4A∪T4F 74；`getFactorKeys` 期望=当前已实现切片并集（T4a+T4f 场景=97），T4i 才断言 490；fixture 记录 JS oracle 490 + sha。请 Lead 确认本轮是否要求 97 或按实现进度放宽 |
-| Q7 | `_slamRing` 首条 null-bn 的 Rust 表示与 `_noteSlamEvent` bn/li 的 JS `Number()` 强转边界 | §5.7、§7.25；typed `Option<i64>` vs JS `Number()` 接受字符串数字/空串 | 建议 typed `Option<i64>`（fixture 只喂整数/null；字符串坐标/空串标 `jsOnly`）；与 Q2 联动。请 Lead 确认 |
-| Q8 | 测试锚清单修订是否接受 | §1.4 11 / §10：plan 的 `_test_peak_mcap_factor`、`_test_graduation_sell_and_anchor`、`_test_mm_strong_shape_lost` 不属本片；补入 `_test_mcap_bnb_domain`、`_test_weak_zhuang_system`、`_test_fa_prefilter` B3、`_test_live_prefilter_parity` B5/C3、`_test_backtest_tick_build_skip` A3/A9、`_test_live_restore_point_type` B、`_test_high_profit_no_backing_exit` C2、`_test_fourmeme_fa_factors`（基线/peak） | 本 spec 按实测修订；请 Lead 确认是否同步更新 plan/ledger/test-matrix |
+| Q3 | 时钟 API 形状：`getOpenPositions` JS 无 now 参数（每项 `Date.now()`）、`getSlamNoCoverExit(nowMs)` 未用 nowMs | §2.2；T4a 原则「Rust 一律显式 now，禁止库内取系统钟」 | 建议 `get_open_positions(token, now_ms: TimeMs)` 显式传；`get_slam_no_cover_exit(token, _now_ms: TimeMs)` 保留未用形参；fixture 用 `clock.nowMs` 固定 JS `Date.now()`，记录在 fixture header。待确认签名 |
+| Q8 | 测试锚清单与跨文档同步 | §1.4 #11 / §10：plan 的 `_test_peak_mcap_factor`、`_test_graduation_sell_and_anchor`、`_test_mm_strong_shape_lost` 不属本片（已实测）；补入 8 个漏列锚；另 T4e spec 中 reader/tracker、roundTrip helper、PositionState 时间类型需按 Lead 裁定同步（本任务只改 T4f spec，不动其它 spec） | 本 spec 已按实测修订；待并行更新 plan/ledger/test-matrix 与 T4e spec 对应段落 |
 
 ---
 
@@ -1119,6 +1215,7 @@ pub struct SlamHit { pub hit_ms: i64, pub hit_bn: Option<i64>, pub hit_li: Optio
 - 上游 spec：`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/specs/richer-fa/factor-aggregator-plan.md`、`M1-T4a-spec.md`、`M1-T4b-spec.md`、`M1-T4c-spec.md`、`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/specs/richer-core/fa-pure-monitors.md`、`fa-shared-constants.md`、`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/gates/qa-m1-spec-review-T4b.md`
 - 引擎消费者：`/Users/nobody1/Desktop/Codes/richer-js/src/trading-engine/core/AbstractTradingEngine.js`（`_premiseArmAtFill` 3080–3095、`_premiseObserve` 3150–3195、`_premiseConfirmGate` 3240–3285、`_firstBlockExitHit` 3300+、`_noBuyExitHit` 3340+、`_postFillWashExitHit` 3408+、`_postFillRtWaveExitHit` 3452+、`_slamNoCoverExitHit` 3379+）、`/Users/nobody1/Desktop/Codes/richer-js/src/trading-engine/implementations/FourMemeWssTradingEngine.js`（setBuyState/mark*/arm 等）、`/Users/nobody1/Desktop/Codes/richer-js/src/trading-engine/implementations/BacktestEngine.js`
 - 测试锚（均在 `/Users/nobody1/Desktop/Codes/richer-js/test/`）：`_test_entry_premise.cjs`、`_test_entry_activity_latch.cjs`、`_test_entry_market_cap.cjs`、`_test_corrective_reentry.cjs`、`_test_bought_by_point_type.cjs`、`_test_first_block_exit.cjs`、`_test_post_fill_wash_exit.cjs`、`_test_post_fill_rt_wave_exit.cjs`、`_test_early_slam_exit.cjs`、`_test_mm_no_buy_exit.cjs`、`_test_burst_cooldown_exit.cjs`、`_test_prebuy_peak_backfill.cjs`、`_test_sec_since_peak.cjs`、`_test_mcap_arc_exit.cjs`、`_test_mega_cap_first_reach.cjs`、`_test_entry_small_sell_bundle_exit.cjs`、`_test_since_entry_factors.cjs`、`_test_since_entry_bundle_wave.cjs`、`_test_high_profit_no_backing_exit.cjs`、`_test_weak_zhuang_system.cjs`、`_test_fa_prefilter.cjs`、`_test_live_prefilter_parity.cjs`、`_test_backtest_tick_build_skip.cjs`、`_test_mcap_bnb_domain.cjs`、`_test_fourmeme_fa_factors.cjs`、`_test_live_restore_point_type.cjs`
-- Rust 现状（供实现替换/扩展）：`/Users/nobody1/Desktop/Codes/richer-js/rust/crates/richer-fa/src/{state.rs,encode.rs,process_tick.rs,wallet.rs,factor_map.rs,lifecycle.rs,types.rs,lib.rs}`、`/Users/nobody1/Desktop/Codes/richer-js/rust/crates/richer-core/src/{burst_cooldown_exit.rs,sell_cap_lines.rs,entry_small_sell_bundle.rs}`
+- Rust 现状（供实现替换/扩展）：`/Users/nobody1/Desktop/Codes/richer-js/rust/crates/richer-fa/src/{state.rs,encode.rs,process_tick.rs,wallet.rs,factor_map.rs,lifecycle.rs,types.rs,lib.rs}`、`/Users/nobody1/Desktop/Codes/richer-js/rust/crates/richer-core/src/{fa_pure_monitors.rs,fa_shared_constants.rs}`；编码 API `richer_fa::encode::{encode_state_field,patch_state_field,is_allowed_state_field}`；`lifecycle.rs::get_factor_keys` 为探针构建（`TokenState::new`+`build_factor_map_inner`+`merge_gradual_keys`，当前 61=T4a 38+GRADUAL 23，非硬编码）；T4a harness 硬编码 61 在 `scripts/rust-parity/fa-t4a-fixture-harness.cjs:444–460`（须参数化）。
+- 相关文档（只读参考，本任务不改）：`docs/rust-migration/specs/richer-fa/factor-aggregator-plan.md`、`M1-T4a-spec.md`、`M1-T4b-spec.md`、`M1-T4c-spec.md`、`M1-T4d-spec.md`、`M1-T4e-spec.md`、`M1-T4g-spec.md`、`docs/rust-migration/specs/richer-core/{fa-pure-monitors.md,fa-shared-constants.md}`、`docs/rust-migration/gates/qa-m1-spec-review-T4f.md`。
 - 对拍 harness：`/Users/nobody1/Desktop/Codes/richer-js/scripts/rust-parity/fa-t4a-fixture-harness.cjs`、`record-fa-t4a-fixtures.cjs`、`core-fixture-codec.cjs`、`compare.cjs`
 - 矩阵/台账：`/Users/nobody1/Desktop/Codes/richer-js/docs/rust-migration/pointtype-arm-matrix.json`、`ledger.json`、`test-matrix.json`、`fixture-index.json`
