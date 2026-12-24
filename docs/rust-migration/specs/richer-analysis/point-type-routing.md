@@ -1,6 +1,6 @@
 # richer-analysis · 点位类型路由运行时语义规格（M3：pointType / sellPointType 分类）
 
-> 状态：spec 修订版 r2（按 QA 预审 `docs/rust-migration/gates/qa-m3-spec-review-point-type-routing.md` 的 B1–B7 + 非阻断勘误修订；Lead 裁定 Q1/Q2/Q12/B4/B7 已写入，待针对性复审）
+> 状态：spec 修订版 r4（r2 按 QA 预审 `docs/rust-migration/gates/qa-m3-spec-review-point-type-routing.md` 的 B1–B7 + 非阻断勘误修订；r3 修 R1（T2 `module_registry` 纯解析保持 + Gate 0 Jev v1 运行时 fail-fast）；**r4 依据 QA B-1：`effectivePolicyObject` 非 BMP 字符串 spread 登记 `DIV-M3-002`（Rust UTF-8 以 U+FFFD 有损替换，fixture `epo_emoji_utf16` 标 `jsOnly`/接受差异），其余 ASCII/中文/BMP spread 仍逐位复刻不标 jsOnly**；Lead 裁定 Q1/Q2/Q12/B4/B7 已写入）
 > 语义基线：`093732b3`（JS 冻结 tag `rust-migration-base-20261224`），注册表版本 **PT333 / SPT8 / FP183**
 > JS 源：`src/market-analysis/point-type-router.js`（1810 行）、`src/market-analysis/sell-point-type-router.js`（557 行）、`src/market-analysis/market-maker-types.js`（72 行）、`src/market-analysis/module-registry.js`（133 行，T2 已覆盖）
 > 目标归属（**Lead 已裁定 Q1，已锁死**）：全部 pointType/sellPointType 数据、运行时分类、条件引用/快照、派生判据常量、启动断言、`effectivePolicyObject` 归 **`richer-strategy`**（复用 T2 已落 `point_types()` / `sell_point_types()` 单一注册表，不另建第二份注册表）；`richer-analysis` 显式依赖 `richer-strategy` 并 re-export/消费（不依赖 `richer-fa`）；`richer-fa` 仍仅依赖 `richer-core`。FA `FactorMap` → `FactorResults` 适配归上层调用层（见 §0.4/§7 B2）。
@@ -423,7 +423,7 @@ function classifySellPointType(factorResults, opts = {}):
 - 对象维度合并规则（`effectivePolicyObject(policy, dim, defaults)`）：`undefined/null` → defaults 克隆（defaults 为 null 时 null）；`'skip'` → `'skip'`；否则 `defaults ? {...defaults, ...v} : {...v}`。实验级/注册表对象维度**整体覆盖不逐键合并**（缺键取 defaults）。Node 实测：
   - `effectivePolicyObject({stallQuietHold:{mode:'extend'}}, 'stallQuietHold', DEFAULTS)` → `{"lowActBnb30s":0.49,"maxDrawdownPct":3,"mode":"extend","extendIdleSec":120}`；
   - `({}, 'stallQuietHold', DEFAULTS)` → defaults 克隆；`({stallQuietHold:'skip'}, ...)` → `'skip'`；`({activityHold:{maxLossPct:5}}, 'activityHold', ACTIVITY_DEFAULTS)` → `{"minActBnb30s":0.49,"maxLossPct":5}`。
-  - **B7：非对象非 `'skip'` 的 JS spread 逐位实现，不标 jsOnly**：`({activityHold:'ab'}, 'activityHold', null)` → `{"0":"a","1":"b"}`（字符串按 UTF-16 code unit 展开为数字键；代理对按码元）；带 defaults 时 `({activityHold:'ab'}, 'activityHold', DEFAULTS)` → `{"0":"a","1":"b","minActBnb30s":0.49,"maxLossPct":10}`（JS 整数索引键枚举序在前，随后默认键）；`({activityHold:5}, ...)` → `{}`（数字无 enumerable 属性）；`({activityHold:[1,2]}, ..., null)` → `{"0":1,"1":2}`；`({activityHold:{a:1}}, 'activityHold', {z:0})` → `{"z":0,"a":1}`；`({activityHold:null}, ..., DEFAULTS)` → defaults 克隆；`({activityHold:true}, ..., null)` → `{}`。生产调用方只传对象维度（经 `validatePolicyDims` 验证），此分支仅导出 API 对拍需要。
+  - **B7：非对象非 `'skip'` 的 JS spread 逐位实现；ASCII/中文/BMP 不标 jsOnly，非 BMP 标 `jsOnly`/登记 `DIV-M3-002`**：`({activityHold:'ab'}, 'activityHold', null)` → `{"0":"a","1":"b"}`（字符串按 UTF-16 code unit 展开为数字键；BMP 字符每码元一个数字键）；带 defaults 时 `({activityHold:'ab'}, 'activityHold', DEFAULTS)` → `{"0":"a","1":"b","minActBnb30s":0.49,"maxLossPct":10}`（JS 整数索引键枚举序在前，随后默认键）；`({activityHold:5}, ...)` → `{}`（数字无 enumerable 属性）；`({activityHold:[1,2]}, ..., null)` → `{"0":1,"1":2}`；`({activityHold:{a:1}}, 'activityHold', {z:0})` → `{"z":0,"a":1}`；`({activityHold:null}, ..., DEFAULTS)` → defaults 克隆；`({activityHold:true}, ..., null)` → `{}`。**非 BMP（emoji 等）字符串**：JS UTF-16 码元 spread 会拆出孤立代理项（lone surrogate）字符串，Rust UTF-8 无法表示 → 按 **`DIV-M3-002`**（`docs/rust-migration/divergence.json`，Lead 接受 2026-12-24 QA B-1）Rust 以 **U+FFFD 有损替换**该孤立代理项；fixture `epo_emoji_utf16` 标 `jsOnly:true` / 接受差异、不复刻孤立代理项，**仅此边界**（生产 policy 维度为合法短 ASCII/中文字符串，非生产畸形输入）；其余 ASCII/中文/BMP spread 仍逐位复刻、不标 jsOnly。生产调用方只传对象维度（经 `validatePolicyDims` 验证），此分支仅导出 API 对拍需要。
 - 生效 policy 的消费一律走分类产物的 `policy`（实验覆盖已并入），不直接读注册表常量。
 - 通过门 `weak_zhuang`（`sellKind:'detection'` + `passGate:'weak_zhuang'`）**不在** sellPointType policy 维度里：其启停由卖腿自身 `sellKind/passGate` 绑定决定（检测腿恒过/不过该门；非检测腿 `offBy:'not_detection_signal'`）；无 `famousHold` 配置时 `judgeSellGateLayer` 仍对检测腿执行通过门（仅此时 `pointType=null`，无类型 policy）。
 
@@ -797,7 +797,7 @@ function classifySellPointType(factorResults, opts = {}):
 | `classify_point_ladder_order.json` | 阶梯顺序表：`effectivePointTypeActive(null)`（或全 29 key true）下重叠帧归属（rhythm/low_pit、organic/HMCT/regular、sellpoint 系/confirm、weak/steady/smart、HHR/quiet_hold 等） |
 | `classify_bad_ast.json` | 注入变体注册表（坏 condition 语法/未知因子）→ classify 该类型 `hit=false` 不抛、继续后续/落 normal；`assert_*_for` 另行拒启 |
 | `classify_sell_truth.json` | 7 档边界全表（mc 5.999/6/8.099/8.1/13.399/13.4/26.999/27/39.999/40；pp −25/−24.999；首达票龄 180/180.001/缺失；做市 vs 非做市 vs null `boughtByPointType`）+ `{}` + null 因子表 + NaN/字符串因子；期望含 `note/policy/version/snapshot` |
-| `classify_sell_override.json` | activeById 逐类型停用回落（6 例）+ 手构 all-off→null；policyById `*`/own/混合/对象维度整覆盖；`effectiveSellPointTypePolicy` 原引用等价；`effectivePolicyObject` defaults/skip/缺省/部分对象 + **B7 JS spread 边界（string 展开/数字/数组/布尔/字符串带 defaults 的键序）** |
+| `classify_sell_override.json` | activeById 逐类型停用回落（6 例）+ 手构 all-off→null；policyById `*`/own/混合/对象维度整覆盖；`effectiveSellPointTypePolicy` 原引用等价；`effectivePolicyObject` defaults/skip/缺省/部分对象 + **B7 JS spread 边界（ASCII/中文/BMP string 展开/数字/数组/布尔/字符串带 defaults 的键序，逐位）** + `epo_emoji_utf16`（非 BMP，标 `jsOnly:true` / `DIV-M3-002` 接受 U+FFFD 有损替换） |
 | `policy_dims_validation.json` | `validatePolicyDims` / resolveSellPointTypeOverride / resolveSellPointTypePolicyOverride 全错误消息（T2 已有可复用） |
 | `assert_validation_errors.json` | **可注入坏注册表负例（B6/B3）**：base 注册表 + `mutations` ops（`set_active` / `set_condition` / `set_note` / `set_policy` / `set_premise` / `reorder_normal`）→ 期望 throw 文案。必含：Case A（第 0 条 condition 语法错 + 第 1 条 active 非布尔 → `期望右操作数`）、Case B（同条 active 非布尔优先 → `[pointType] 类型 downtrend_recovery_reentry 缺 active 布尔字段（2026-11-25 起必填）`）、Case C（normal active 非布尔 → 同类文案）、sell 坏 active/空 note/未知 policy 维度/坏 condition/未知因子/normal 非末位全 6 例 |
 | `armed_regular_arm_block.json` | **B5 反例**：同一触发 `holder_trend_loss`/`fam_holding_thin`/`fam_holding_dumping` 判据的因子表下，weak/steady/smart 的 real policy（armed allow 含 3 常规臂）经 `evaluateFactorPreBuy(armAllow)` 拦截；rhythm 同类 armed allow 不含常规臂不拦；显式臂（如 `wash_wallet_cluster`）对两类的 allow 拦截保持不变 |
@@ -841,7 +841,7 @@ function classifySellPointType(factorResults, opts = {}):
 | `registry_injection_negative_cases` | **B6**：`assert_point_types_valid_for`/`assert_sell_point_types_valid_for` 全坏 active/note/policy/condition/premise/unknown-factor/normal 末位；`classify_bad_ast_fail_safe`（runtime 坏 AST 不命中不抛） |
 | `gate0_jev_v1_runtime_fail_fast` | **R1/B4**：M3/M2 运行时消费入口拦截 v1 Jev 模块（`resolve_strategy_pack_strict`/`assert_gate0_jev_modules_allowed` / 引擎启动 / BacktestEngine §2.7）；三模块 v2/缺席、factorCheck v1、pointType v1 通过；T2 `module_registry` 纯解析 v1→D3.81/AF1/BP69 仍成功 |
 | `sell_point_type_classify_truth_parity` | §1.3/§2.2/§2.7：7 档边界/做市类型前缀/首达票龄/缺失 NaN 字符串/note/snapshot/version |
-| `sell_point_type_override_and_policy_parity` | §1.3/§1.7/§2.4：activeById 停用回落、policyById star/own、effectivePolicyObject（含 B7 字符串/数组/数字 spread）、validatePolicyDims（T2 已测可扩展） |
+| `sell_point_type_override_and_policy_parity` | §1.3/§1.7/§2.4：activeById 停用回落、policyById star/own、effectivePolicyObject（含 B7 字符串/数组/数字 spread；`epo_emoji_utf16` 按 `DIV-M3-002` 标 jsOnly）、validatePolicyDims（T2 已测可扩展） |
 | `sell_point_type_assert_valid` | §2.10：assertSellPointTypesValid 全量 + active→note→policy→condition 顺序 + 4 类负例消息 + normal 末位 |
 | `armed_allow_regular_arms_block` | **B5**：weak/steady/smart armed allow 含 3 常规臂 → 常规臂链计算并可按 allow 拦截；rhythm 不含常规臂不因该臂拒；显式臂对两类照常拦 |
 | `gate_activation_resolution_matrix` | §2.4/§2.6：29 类型 `resolveGateActivation`/`gateUsage`/armed-additive-skip 真值表 + `regular_needed` + 119 gate ids/120 子码登记 + 3 惰性码/10 dormant |
@@ -919,7 +919,7 @@ function classifySellPointType(factorResults, opts = {}):
 2. **Q2（B2）FA→strategy 适配**：已裁定（见 §7.4）——FA `FactorMap` → strategy `FactorResults` 适配器**唯一实现归 `richer-engine::factor_adapter`**（`richer-backtest` 依赖 `richer-engine` 复用；`richer-analysis` 只接收 `&FactorResults`；`richer-fa` 保持仅 core、不得反向依赖 strategy）；每次买信号 fire / 独立 fpRetry / 独立 premise 评估帧**只适配一次**并共享借用，不得在 `classify_*` 或按类型反复重建 490 键 map/JSON。
 3. **Q3（B7）`_refsOf` / 原型链 / Map**：已裁定——`_refsOf` 正则怪癖（引号内 token、大小写过滤、首次去重序）**逐字复刻**；**Object 原型链 `in` / 属性查表行为标 `jsOnly`，登记 divergence `DIV-M3-001`**（§6.3；**已由 Lead 写入 `docs/rust-migration/divergence.json`，commit d19f3741**）；**`FactorResults::Map` 不是 divergence**，用 `$jsMap` fixture 逐位实现（求值可命中、snapshot `{}`），`knownKeys` 夹具沿用 T1 规则。`activeById` 用 `hasOwnProperty`，继承键不覆盖（Rust map 同语义，无 divergence）。
 4. **Q5（B4）旧 Jev / 混代门链**：已裁定——不迁、Rust M3 不实现；仅实现 **unified 全因子代（三模块 v2 ∧ 启用）**的 policy 消费；**T2 `module_registry` 纯解析保持与 JS oracle 逐位一致（v1→D3.81/AF1/BP69 解析成功；既有 T2 fixtures/单测不改，尚非 fail-fast）；Gate 0 Jev v1 fail-fast 由 M3/M2 运行时消费入口执行**（`resolve_strategy_pack_strict`/`assert_gate0_jev_modules_allowed` / BacktestEngine §2.7 / 引擎启动：三模块在场且值 ∉ v2 → `BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY`/等价错误，先于 `resolveModules`、不实例化 v1 链；`listModuleVersions` 保留 v1 键）；旧门链仅作 JS 现状记录，不测试旧链行为（§2.4/§4/§7.6）。
-5. **Q8（B7）`effectivePolicyObject` spread**：已裁定——保留导出 API，按 JS `{...}` 语义精确实现（字符串按 UTF-16 code unit 展开为数字键、数组/数字/布尔/带 defaults 键序示例见 §2.4），不标 jsOnly、不新增校验。
+5. **Q8（B7）`effectivePolicyObject` spread**：已裁定——保留导出 API，按 JS `{...}` 语义实现（字符串按 UTF-16 code unit 展开、数组/数字/布尔/带 defaults 键序示例见 §2.4），**ASCII/中文/BMP 字符串逐位复刻、不标 jsOnly**；**非 BMP（emoji）字符串**的孤立代理项 Rust UTF-8 不能表示，按 **`DIV-M3-002`**（`docs/rust-migration/divergence.json`，Lead 接受 2026-12-24 QA B-1）采用 **U+FFFD 有损替换**，fixture `epo_emoji_utf16` 标 `jsOnly:true`/接受差异；不新增校验。
 6. **Q12（B3）`assert_point_types_valid` 检查序**：已裁定——逐类型（含 `normal`）先 active→condition→premise→policy，再 normal 末位；修改 Rust 现有 `point_type.rs`（删循环外 active 预检）并补可注入 `_for` 入口；Case A/B/C 反例（§2.10）必须 fixture 锁定。
 7. **B5 armed 常规臂**：已裁定按源码修正（§2.4）——weak/steady/smart armed allow 含 3 个常规臂码，常规臂链参与计算并按 allow 拦截；测试 `armed_allow_regular_arms_block`。
 8. **B6 注册表可注入**：已裁定（§7.2）——`_for`/`_with` 测试接口 + 本地条目注入，静态 `point_types()`/`sell_point_types()` 只作生产默认数据源；activeById 录制固定用 29 键隔离表/阶梯表/部分表三组。
@@ -937,7 +937,7 @@ function classifySellPointType(factorResults, opts = {}):
 - **Q15** `_sellDebounceTypeKey` 现分类不传 policyById（只用 `.type`）保持。
 - **Q16** `metadata.pointType` fpRetry 覆写时序保持（重评拒保留触发类型；续跑通过重分类覆写）。
 
-### 6.3 divergence 登记（B7；已登记 `docs/rust-migration/divergence.json`，Lead commit `d19f3741`）
+### 6.3 divergence 登记（已登记 `docs/rust-migration/divergence.json`：`DIV-M3-001` Lead commit `d19f3741`；`DIV-M3-002` r4 / QA B-1 Lead 接受 2026-12-24）
 
 ```json
 {
@@ -950,6 +950,17 @@ function classifySellPointType(factorResults, opts = {}):
 ```
 
 - **已由 Lead 于 commit `d19f3741` 写入 `docs/rust-migration/divergence.json`**（本 spec 不改其它文件）。
+- **`DIV-M3-002`（r4 / QA B-1，Lead 接受 2026-12-24）**：`effectivePolicyObject` 非 BMP 字符串（如 `"😀"`）JS UTF-16 码元 spread 产出孤立代理项字符串；Rust UTF-8 以 U+FFFD 有损替换，fixture `epo_emoji_utf16` 标 `jsOnly:true`/接受差异（非生产畸形输入，生产 policy 维度为合法短字符串）；其余 ASCII/中文/BMP spread 无 divergence、逐位复刻。`divergence.json` 条目如下：
+
+```json
+{
+ "id": "DIV-M3-002",
+ "module": "richer-strategy/point-type-routing",
+ "commit": "269b3b42 (M3 point-type impl)",
+ "summary": "`effectivePolicyObject` 对含非 BMP 字符（emoji）的字符串参数做 JS UTF-16 码元 spread 会产出孤立代理项（lone surrogate）字符串；Rust UTF-8 字符串不能表示孤立代理项，采用 U+FFFD 有损替换（输入为非生产畸形配置，生产 policy 维度均为合法短 ASCII/中文维度值）；fixture `epo_emoji_utf16` 标 jsOnly/接受差异，不复刻孤立代理项",
+ "status": "accepted-lead (2026-12-24 QA B-1)"
+}
+```
 - 口径覆盖：条件求值 `factorResults[operand]` 与 snapshot `k in factorResults` 在 JS 命中 Object.prototype 属性的合成输入；Rust 显式 map（同 T1 OPEN-7）不复刻 → `classify_prototype_js_only.json` 标 `jsOnly:true` + `divergence:"DIV-M3-001"`；生产 490 键因子表为字面量、无原型冲突键，业务语义不受影响。
 - **非 divergence**：`FactorResults::Map`（用 `$jsMap` 逐位实现：求值可命中、snapshot 空）与 `activeById` 的 `hasOwnProperty` 语义；`classify_point_snapshot.json` 的 `$jsMap` 用例必须 Rust 逐位通过。
 
