@@ -25,6 +25,7 @@ pub mod logger;
 pub mod mine_ladder;
 pub mod noconv_tokens;
 pub mod runner;
+pub mod scan_copy;
 pub mod scan_unknown_factors;
 pub mod strategy_tools;
 pub mod tools_json;
@@ -75,6 +76,8 @@ pub fn usage() -> String {
         "  backtest-token-case [args] 单 token 门链回测（create 缺省 dry-run / --run / --report）",
         "  build-sybil-clusters [args]  sybil 大簇名单构建（读 pair 缓存 gz；--commit 写 roster）",
         "  build-machine-wallets-roster [--write]  机器钱包名单回填（DB 网关由宿主注入）",
+        "  scan-copy-trade-clusters [--from-cache] [--commit] [--help]",
+        "                           跟单簇钱包扫描 → copy-wallet-roster.json（DB 网关由宿主注入）",
         "  daily-parse <kind>       读取 stdin 输出 daily 协议解析 JSON（token|wallet|sybil-scan|sybil-build）",
         "  engine                   虚拟/实盘交易引擎（M5 接入）",
         "  collector                实时采集器（M4 接入）",
@@ -96,7 +99,7 @@ pub fn status_json() -> serde_json::Value {
             "build-gmgn-wallet-profiles", "gmgn-wallet-profiles", "gmgn-token-forensics", "exp-types",
             "exp-window", "buy-point", "strategy", "clone-experiment", "noconv-tokens",
             "exp-cleanup", "backtest-token-case", "build-sybil-clusters",
-            "build-machine-wallets-roster", "daily-parse", "case-sync", "engine", "collector", "web",
+            "build-machine-wallets-roster", "scan-copy-trade-clusters", "daily-parse", "case-sync", "engine", "collector", "web",
             "parity condition", "parity condition-bench",
             "condition", "condition-bench", "parity", "status"
         ],
@@ -149,6 +152,7 @@ pub fn run_cli(args: &[String]) -> i32 {
         Some("build-machine-wallets-roster") => {
             daily_tools::run_build_machine_wallets_roster_cli(&args[1..])
         }
+        Some("scan-copy-trade-clusters") => scan_copy::run_scan_copy_trade_clusters_cli(&args[1..]),
         Some("exp-cleanup-list") => exp_cleanup_legacy::run_exp_cleanup_list_cli(&args[1..]),
         Some("exp-cleanup-archive") => exp_cleanup_legacy::run_exp_cleanup_archive_cli(&args[1..]),
         Some("exp-cleanup-delete") => exp_cleanup_legacy::run_exp_cleanup_delete_cli(&args[1..]),
