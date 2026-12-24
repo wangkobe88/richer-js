@@ -307,7 +307,7 @@ fn sybil_inner(argv: &[String], env: &mut SybilEnv) -> Result<i32, String> {
             js_num_str(co_thr),
             js_num_str(tier2_co)
         )
-        + "+ 分发号通道(零买入纯卖 tokens>=50，pair 域结构隐身) 连通分量 size>=3——"
+        + "+ 分发号通道(零买入纯卖 tokens>=50，pair 域结构性隐身) 连通分量 size>=3——"
         + "FA 因子 sybilClusterHolderCircPct 原料（簇内钱包合计净持仓÷流通×100）。"
         + "独立于 copy-wallet-roster.json（主名单 memberNeedsLeader 剪掉的闭环小簇在此补齐）；"
         + "size=2 镜像对（铁指纹）走 sybil-clusters-manual.json 人工锚定（FA loader 合并，本脚本不覆盖）；"

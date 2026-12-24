@@ -65,6 +65,56 @@ function buildOps() {
     ['sel_pattern_alt_class', rows, { match: '^(t1|t2)-w[01]$' }],
     ['sel_case_insensitive', rows, { match: '^LIVE' }],
     ['sel_bad_regex', rows, { match: '(' }],
+    // B1 QA counterexamples & JS regex-subset parity (word boundary, hex/unicode escapes, invalid quantifier/range, dot line terminators)
+    ['sel_word_boundary', [
+      { id: 'wa', experiment_name: 't31b-backup', trading_mode: 'backtest' },
+      { id: 'wb', experiment_name: 't31', trading_mode: 'backtest' },
+      { id: 'wc', experiment_name: 'T31_', trading_mode: 'backtest' },
+      { id: 'wd', experiment_name: 'x t31', trading_mode: 'backtest' },
+    ], { match: '^t31\\b' }],
+    ['sel_word_boundary_leading', [
+      { id: 'la', experiment_name: 't1-w0', trading_mode: 'backtest' },
+      { id: 'lb', experiment_name: 'xt1', trading_mode: 'backtest' },
+      { id: 'lc', experiment_name: 't1', trading_mode: 'backtest' },
+    ], { match: '\\bt1' }],
+    ['sel_non_word_boundary', [
+      { id: 'na', experiment_name: 't11', trading_mode: 'backtest' },
+      { id: 'nb', experiment_name: 't1-1', trading_mode: 'backtest' },
+    ], { match: '^t1\\B' }],
+    ['sel_escape_hex', [
+      { id: 'ha', experiment_name: 't31-a', trading_mode: 'backtest' },
+      { id: 'hb', experiment_name: 'x74-b', trading_mode: 'backtest' },
+    ], { match: '^\\x74' }],
+    ['sel_escape_unicode', [
+      { id: 'ua', experiment_name: 't31-a', trading_mode: 'backtest' },
+      { id: 'ub', experiment_name: 'u0074-b', trading_mode: 'backtest' },
+    ], { match: '^\\u0074' }],
+    ['sel_bad_brace_order', rows, { match: 'a{2,1}' }],
+    ['sel_bad_class_range', rows, { match: '[z-a]' }],
+    ['sel_unmatched_paren', rows, { match: 'a)' }],
+    ['sel_brace_literal', [
+      { id: 'ba', experiment_name: 'a{,2}', trading_mode: 'backtest' },
+      { id: 'bb', experiment_name: 'aa', trading_mode: 'backtest' },
+    ], { match: '^a{,2}$' }],
+    ['sel_dot_line_terminator', [
+      { id: 'da', experiment_name: 'a\u2028b', trading_mode: 'backtest' },
+      { id: 'db', experiment_name: 'a\nb', trading_mode: 'backtest' },
+      { id: 'dc', experiment_name: 'axb', trading_mode: 'backtest' },
+    ], { match: '^a.b$' }],
+    ['sel_u2028_literal', [
+      { id: 'da', experiment_name: 'a\u2028b', trading_mode: 'backtest' },
+      { id: 'dd', experiment_name: 'a\u2029b', trading_mode: 'backtest' },
+      { id: 'dc', experiment_name: 'axb', trading_mode: 'backtest' },
+    ], { match: '^a\u2028b$' }],
+    ['sel_class_case_variants', [
+      { id: 'ca', experiment_name: 'k', trading_mode: 'backtest' },
+      { id: 'cb', experiment_name: 'K', trading_mode: 'backtest' },
+      { id: 'cc', experiment_name: '\u212a', trading_mode: 'backtest' },
+    ], { match: '^[a-z]$' }],
+    ['sel_class_escape_range', [
+      { id: 'ra', experiment_name: '-', trading_mode: 'backtest' },
+      { id: 'rb', experiment_name: '5', trading_mode: 'backtest' },
+    ], { match: '^[a-\\d]$' }],
   ];
   for (const [id, allRows, opts] of selCases) {
     add('ec.selectCandidates', id, { allRows, opts }, () => EC.selectCandidates(allRows, opts));
