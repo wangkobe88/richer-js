@@ -6,7 +6,6 @@ use crate::app::WebAppState;
 use crate::http::{parse_query, percent_decode, query_get, QueryValue, Request, Response};
 use crate::jsjson;
 
-pub mod case_collection_subset;
 pub mod data;
 pub mod entities;
 pub mod experiment_data;

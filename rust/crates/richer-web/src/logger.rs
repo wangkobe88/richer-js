@@ -10,6 +10,10 @@ use crate::time_fmt::{iso_now, WebClock};
 pub trait Log: Send + Sync {
     fn info(&self, component: &str, message: &str);
     fn error(&self, component: &str, message: &str);
+    /// Non-fatal warning (JS `console.warn` counterpart).
+    fn warn(&self, component: &str, message: &str) {
+        self.info(component, message);
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -65,6 +69,10 @@ impl Log for MemoryLogger {
     fn error(&self, component: &str, message: &str) {
         self.push("ERROR", component, message);
     }
+
+    fn warn(&self, component: &str, message: &str) {
+        self.push("WARN", component, message);
+    }
 }
 
 /// Production logger mirroring `Logger({dir:'./logs', experimentId:'web-server'})`:
@@ -114,5 +122,9 @@ impl Log for StdLogger {
 
     fn error(&self, component: &str, message: &str) {
         self.write("ERROR", component, message);
+    }
+
+    fn warn(&self, component: &str, message: &str) {
+        self.write("WARN", component, message);
     }
 }

@@ -28,6 +28,11 @@ pub struct DbCall {
     /// `"single"` | `"maybeSingle"`
     pub single: Option<String>,
     pub body: Option<Value>,
+    /// Upsert conflict target (`onConflict`) — internal FakeDb semantics only,
+    /// not serialized into `db_calls` (baseline recorder does not log opts).
+    pub on_conflict: Option<String>,
+    /// Upsert `ignoreDuplicates` flag — internal FakeDb semantics only.
+    pub ignore_duplicates: Option<bool>,
 }
 
 impl DbCall {
@@ -42,6 +47,8 @@ impl DbCall {
             limit: None,
             single: None,
             body: None,
+            on_conflict: None,
+            ignore_duplicates: None,
         }
     }
 
@@ -138,11 +145,18 @@ enum FakeErrorSpec {
     Sequence(Vec<Option<DbError>>),
 }
 
+struct FakeResponseSpec {
+    rows: Vec<Value>,
+    /// Optional `count` override (`null` = explicit null); used by W4 to
+    /// exercise count-reconcile guards without huge synthetic row sets.
+    count: Option<Option<i64>>,
+}
+
 pub struct FakeDb {
     state: Mutex<BTreeMap<String, Vec<Value>>>,
     errors: BTreeMap<String, FakeErrorSpec>,
     error_cursors: Mutex<BTreeMap<String, usize>>,
-    responses: BTreeMap<String, Vec<Value>>,
+    responses: BTreeMap<String, FakeResponseSpec>,
     calls: Mutex<Vec<DbCall>>,
     key_source: Option<KeySource>,
 }
@@ -244,7 +258,13 @@ impl FakeDb {
             for (key, val) in resp_map {
                 match val {
                     Value::Array(rows) => {
-                        db.responses.insert(key.clone(), rows.clone());
+                        db.responses.insert(
+                            key.clone(),
+                            FakeResponseSpec {
+                                rows: rows.clone(),
+                                count: None,
+                            },
+                        );
                     }
                     Value::Object(obj) => {
                         let rows = obj
@@ -252,7 +272,24 @@ impl FakeDb {
                             .and_then(Value::as_array)
                             .cloned()
                             .unwrap_or_default();
-                        db.responses.insert(key.clone(), rows);
+                        let count = match obj.get("count") {
+                            Some(Value::Null) => Some(None),
+                            Some(Value::Number(n)) => match n.as_i64() {
+                                Some(v) => Some(Some(v)),
+                                None => {
+                                    return Err(format!(
+                                        "fake_db.responses[{key}].count 须为整数或 null"
+                                    ))
+                                }
+                            },
+                            Some(other) => {
+                                return Err(format!(
+                                    "fake_db.responses[{key}].count 须为整数或 null，实际: {other}"
+                                ))
+                            }
+                            None => None,
+                        };
+                        db.responses.insert(key.clone(), FakeResponseSpec { rows, count });
                     }
                     other => {
                         return Err(format!(
@@ -797,6 +834,76 @@ fn unique_rows(values: &[Value]) -> Vec<Value> {
     out
 }
 
+fn delete_child_rows_by_member_keys(
+    tables: &mut BTreeMap<String, Vec<Value>>,
+    collection_id: &Value,
+    token_address: &Value,
+) {
+    for child in ["case_ticks", "case_events"] {
+        if let Some(rows) = tables.get_mut(child) {
+            rows.retain(|row| {
+                let same_col = row
+                    .get("collection_id")
+                    .map(|v| js_eq(Some(v), collection_id))
+                    .unwrap_or(false);
+                let same_tok = row
+                    .get("token_address")
+                    .map(|v| js_eq(Some(v), token_address))
+                    .unwrap_or(false);
+                !(same_col && same_tok)
+            });
+        }
+    }
+}
+
+/// Postgres FK `ON DELETE CASCADE` emulation for the four case tables.
+fn cascade_case_deletes(
+    tables: &mut BTreeMap<String, Vec<Value>>,
+    deleted_table: &str,
+    removed: &[Value],
+) {
+    if deleted_table == "case_collection_tokens" {
+        for row in removed {
+            if let (Some(cid), Some(addr)) =
+                (row.get("collection_id"), row.get("token_address"))
+            {
+                delete_child_rows_by_member_keys(tables, cid, addr);
+            }
+        }
+    } else if deleted_table == "case_collections" {
+        let ids: Vec<Value> = removed
+            .iter()
+            .filter_map(|row| row.get("id").cloned())
+            .collect();
+        if ids.is_empty() {
+            return;
+        }
+        let mut removed_members: Vec<Value> = Vec::new();
+        if let Some(members) = tables.get_mut("case_collection_tokens") {
+            let mut kept = Vec::new();
+            for row in members.drain(..) {
+                let hit = row
+                    .get("collection_id")
+                    .map(|cid| ids.iter().any(|id| js_eq(Some(cid), id)))
+                    .unwrap_or(false);
+                if hit {
+                    removed_members.push(row);
+                } else {
+                    kept.push(row);
+                }
+            }
+            *members = kept;
+        }
+        for row in &removed_members {
+            if let (Some(cid), Some(addr)) =
+                (row.get("collection_id"), row.get("token_address"))
+            {
+                delete_child_rows_by_member_keys(tables, cid, addr);
+            }
+        }
+    }
+}
+
 impl WebDb for FakeDb {
     fn execute(&self, call: &DbCall) -> Result<DbResponse, DbError> {
         match self.calls.lock() {
@@ -828,23 +935,32 @@ impl WebDb for FakeDb {
             }
             None => {}
         }
-        if let Some(rows) = self.responses.get(&err_key) {
-            let projected: Vec<Value> = rows
+        if let Some(spec) = self.responses.get(&err_key) {
+            let projected: Vec<Value> = spec
+                .rows
                 .iter()
                 .map(|row| match row {
                     Value::Object(map) => project_row(map, call.columns.as_deref()),
                     other => other.clone(),
                 })
                 .collect();
+            let override_count = spec.count;
             if call.op == "count_head" {
+                let count = match override_count {
+                    Some(v) => v,
+                    None => Some(projected.len() as i64),
+                };
                 return Ok(DbResponse {
                     rows: Vec::new(),
-                    count: Some(projected.len() as i64),
+                    count,
                 });
             }
             validate_single(call, &projected)?;
             let count = if call.count.is_some() {
-                Some(projected.len() as i64)
+                match override_count {
+                    Some(v) => v,
+                    None => Some(projected.len() as i64),
+                }
             } else {
                 None
             };
@@ -860,13 +976,18 @@ impl WebDb for FakeDb {
         match call.op.as_str() {
             "select" | "count_head" => {
                 let is_count_head = call.op == "count_head";
+                // JS fake initializes missing tables on read (`|| (data[t] = [])`),
+                // which is observable through state snapshots.
                 let source = match self.state.lock() {
-                    Ok(guard) => guard.get(&call.table).cloned().unwrap_or_default(),
+                    Ok(mut guard) => guard
+                        .entry(call.table.clone())
+                        .or_insert_with(Vec::new)
+                        .clone(),
                     Err(poisoned) => poisoned
                         .into_inner()
-                        .get(&call.table)
-                        .cloned()
-                        .unwrap_or_default(),
+                        .entry(call.table.clone())
+                        .or_insert_with(Vec::new)
+                        .clone(),
                 };
                 let mut filtered: Vec<Value> = source
                     .into_iter()
@@ -921,7 +1042,36 @@ impl WebDb for FakeDb {
                 let mut result_rows: Vec<Value> = Vec::new();
                 if let Ok(mut guard) = self.state.lock() {
                     let table = guard.entry(call.table.clone()).or_insert_with(Vec::new);
+                    let ignore_duplicates = call.ignore_duplicates == Some(true);
+                    let conflict_cols: Vec<String> = match &call.on_conflict {
+                        Some(spec) if !spec.trim().is_empty() => spec
+                            .split(',')
+                            .map(|c| c.trim().to_string())
+                            .filter(|c| !c.is_empty())
+                            .collect(),
+                        _ => vec!["id".to_string()],
+                    };
                     for body_row in rows.iter() {
+                        if ignore_duplicates {
+                            let duplicate = table.iter().any(|existing| {
+                                conflict_cols.iter().all(|col| {
+                                    let ev = existing.get(col);
+                                    let bv = body_row.get(col);
+                                    match (ev, bv) {
+                                        (Some(a), Some(b)) => {
+                                            !a.is_null() && !b.is_null() && js_eq(Some(a), b)
+                                        }
+                                        _ => false,
+                                    }
+                                })
+                            });
+                            if duplicate {
+                                continue;
+                            }
+                            table.push(body_row.clone());
+                            result_rows.push(body_row.clone());
+                            continue;
+                        }
                         let id = body_row.get("id").cloned();
                         let mut merged_row = body_row.clone();
                         if let Some(id_val) = &id {
@@ -959,20 +1109,19 @@ impl WebDb for FakeDb {
                 };
                 let mut matched: Vec<Value> = Vec::new();
                 if let Ok(mut guard) = self.state.lock() {
-                    if let Some(table) = guard.get_mut(&call.table) {
-                        for row in table.iter_mut() {
-                            let is_match = match row.as_object() {
-                                Some(map) => passes_filters(map, call),
-                                None => false,
-                            };
-                            if is_match {
-                                if let Some(map) = row.as_object_mut() {
-                                    for (k, v) in &patch {
-                                        map.insert(k.clone(), v.clone());
-                                    }
+                    let table = guard.entry(call.table.clone()).or_insert_with(Vec::new);
+                    for row in table.iter_mut() {
+                        let is_match = match row.as_object() {
+                            Some(map) => passes_filters(map, call),
+                            None => false,
+                        };
+                        if is_match {
+                            if let Some(map) = row.as_object_mut() {
+                                for (k, v) in &patch {
+                                    map.insert(k.clone(), v.clone());
                                 }
-                                matched.push(row.clone());
                             }
+                            matched.push(row.clone());
                         }
                     }
                 }
@@ -986,21 +1135,21 @@ impl WebDb for FakeDb {
             "delete" => {
                 let mut removed: Vec<Value> = Vec::new();
                 if let Ok(mut guard) = self.state.lock() {
-                    if let Some(table) = guard.get_mut(&call.table) {
-                        let mut kept = Vec::new();
-                        for row in table.drain(..) {
-                            let is_match = match row.as_object() {
-                                Some(map) => passes_filters(map, call),
-                                None => false,
-                            };
-                            if is_match {
-                                removed.push(row);
-                            } else {
-                                kept.push(row);
-                            }
+                    let table = guard.entry(call.table.clone()).or_insert_with(Vec::new);
+                    let mut kept = Vec::new();
+                    for row in table.drain(..) {
+                        let is_match = match row.as_object() {
+                            Some(map) => passes_filters(map, call),
+                            None => false,
+                        };
+                        if is_match {
+                            removed.push(row);
+                        } else {
+                            kept.push(row);
                         }
-                        *table = kept;
                     }
+                    *table = kept;
+                    cascade_case_deletes(&mut guard, &call.table, &removed);
                 }
                 let out = project_all(&removed, call);
                 validate_single(call, &out)?;

@@ -2,6 +2,8 @@
 
 #![allow(dead_code)]
 
+pub mod w4;
+
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -117,6 +119,8 @@ pub struct CaseSpec {
     pub env: BTreeMap<String, Option<String>>,
     pub clock: ClockSpec,
     pub fake_db: FakeDbSpec,
+    #[serde(default)]
+    pub boot_at_ms: Option<i64>,
     pub expect: ExpectSpec,
     #[serde(default)]
     pub js_baseline: Option<Value>,
@@ -218,7 +222,7 @@ pub fn load_spec(path: &Path) -> SpecFile {
         .unwrap_or_else(|e| panic!("parse fixture {}: {e}", path.display()));
     assert_eq!(spec.schema, "web-case/v1", "fixture schema {}", path.display());
     assert!(
-        spec.slice == "w1" || spec.slice == "w2" || spec.slice == "w3",
+        spec.slice == "w1" || spec.slice == "w2" || spec.slice == "w3" || spec.slice == "w4",
         "fixture slice {}",
         path.display()
     );
@@ -425,7 +429,7 @@ pub fn run_case(case: &CaseSpec) -> CaseOutcome {
         Some(Arc::new(richer_web::crypto::DeterministicRandom::new())),
     ));
     let ids = Arc::new(richer_web::ids::CounterIds::new());
-    let state = richer_web::WebAppState::new(
+    let mut state = richer_web::WebAppState::new(
         clock,
         env,
         db.clone(),
@@ -436,9 +440,16 @@ pub fn run_case(case: &CaseSpec) -> CaseOutcome {
     .with_default_config(default_config)
     .with_crypto(crypto)
     .with_ids(ids);
+    if let Some(boot_ms) = case.boot_at_ms {
+        let iso = richer_web::time_fmt::iso_from_ms(boot_ms as f64)
+            .unwrap_or_else(|_| "1970-01-01T00:00:00.000Z".to_string());
+        state = state.with_case_boot_at(iso);
+    }
+    let wait_state = state.clone();
     let app = richer_web::WebApp::new(state);
     let req = build_request(&case.request);
     let response = app.handle(req);
+    richer_web::w4::sync::wait_idle(&wait_state.case_collections);
     let db_calls = db.calls_json();
     CaseOutcome {
         response,

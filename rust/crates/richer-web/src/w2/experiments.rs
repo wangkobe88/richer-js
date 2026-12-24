@@ -455,7 +455,7 @@ pub fn create_experiment(state: &WebAppState, req: &Request) -> Response {
             );
         } else if case_id.as_ref().map(js::truthy).unwrap_or(false) {
             let cid = case_id.unwrap_or(Value::Null);
-            let detail = match super::case_collection_subset::get_detail(state, &cid) {
+            let detail = match crate::w4::service::get_detail_compat(state, &cid) {
                 Ok(d) => d,
                 Err(msg) => {
                     return super::error_json(400, &format!("Case 集合不可用: {msg}"));

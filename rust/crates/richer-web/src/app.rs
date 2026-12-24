@@ -26,6 +26,7 @@ use crate::send_range::{
 use crate::static_files::{self, StaticOutcome};
 use crate::time_fmt::{http_date_from_ms, iso_now, TimeError, WebClock};
 use crate::w1::{self, CoreRoute};
+use crate::w4::sync::CaseCollectionRuntime;
 
 /// Injected dependencies for the W1 server core (`WebAppState` in spec §2.2).
 #[derive(Clone)]
@@ -40,10 +41,9 @@ pub struct WebAppState {
     pub default_config: Value,
     pub crypto: Arc<dyn CryptoService>,
     pub ids: Arc<dyn IdGenerator>,
-    /// CaseCollectionService one-shot restart sweep flag (`_ensureSweep`).
-    pub case_collections_swept: Arc<std::sync::atomic::AtomicBool>,
-    /// `_bootAt` captured when the service instance was constructed.
-    pub case_collections_boot_at: String,
+    /// Shared CaseCollectionService runtime: one-shot restart sweep state +
+    /// in-process serial sync queue (`_bootAt` captured at construction).
+    pub case_collections: Arc<CaseCollectionRuntime>,
 }
 
 impl WebAppState {
@@ -55,7 +55,11 @@ impl WebAppState {
         logger: Arc<dyn Log>,
         roots: WebRoots,
     ) -> Self {
-        let clock_ref = clock.clone();
+        let case_collections = Arc::new(CaseCollectionRuntime::new(
+            clock.clone(),
+            db.clone(),
+            logger.clone(),
+        ));
         Self {
             clock,
             env,
@@ -67,10 +71,7 @@ impl WebAppState {
             default_config: Value::Null,
             crypto: Arc::new(WebCrypto::new(None, None)),
             ids: Arc::new(CounterIds::new()),
-            case_collections_swept: Arc::new(std::sync::atomic::AtomicBool::new(false)),
-            case_collections_boot_at: iso_now(clock_ref.as_ref()).unwrap_or_else(|_| {
-                "1970-01-01T00:00:00.000Z".to_string()
-            }),
+            case_collections,
         }
     }
 
@@ -91,6 +92,18 @@ impl WebAppState {
 
     pub fn with_ids(mut self, ids: Arc<dyn IdGenerator>) -> Self {
         self.ids = ids;
+        self
+    }
+
+    /// Override the CaseCollectionService `_bootAt` boundary (fixture/test
+    /// injection; default is construction-time `iso_now(clock)`).
+    pub fn with_case_boot_at(mut self, boot_at: String) -> Self {
+        self.case_collections = Arc::new(CaseCollectionRuntime::new_with_boot_at(
+            boot_at,
+            self.clock.clone(),
+            self.db.clone(),
+            self.logger.clone(),
+        ));
         self
     }
 
@@ -219,6 +232,9 @@ impl WebApp {
             return resp;
         }
         if let Some(resp) = crate::w3::dispatch(&self.state, req) {
+            return resp;
+        }
+        if let Some(resp) = crate::w4::dispatch(&self.state, req) {
             return resp;
         }
         if let Some(page) = pages::match_page(req) {

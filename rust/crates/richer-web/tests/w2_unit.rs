@@ -717,6 +717,8 @@ fn db_http_request_builder_maps_postgrest_shapes() {
         limit: None,
         single: None,
         body: None,
+        on_conflict: None,
+        ignore_duplicates: None,
     };
     let req = build_request(&cfg, &call);
     assert_eq!(req.method, "GET");

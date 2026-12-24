@@ -29,8 +29,12 @@ impl Query {
     }
 
     pub fn count_head(table: &str) -> Self {
+        Self::count_head_columns(table, "*")
+    }
+
+    pub fn count_head_columns(table: &str, columns: &str) -> Self {
         let mut call = DbCall::new(table, "count_head");
-        call.columns = Some("*".to_string());
+        call.columns = Some(columns.to_string());
         call.count = Some("exact".to_string());
         Self { call }
     }
@@ -45,6 +49,21 @@ impl Query {
         let mut call = DbCall::new(table, "upsert");
         call.body = Some(json_body(body));
         Self { call }
+    }
+
+    /// Supabase `.upsert(rows, { onConflict, ignoreDuplicates })`. The options
+    /// are applied by `FakeDb` but intentionally not emitted in `db_calls`
+    /// (recorder baseline records only table/op/columns/filters/limit/body).
+    pub fn upsert_conflict(
+        table: &str,
+        body: Value,
+        on_conflict: &str,
+        ignore_duplicates: bool,
+    ) -> Self {
+        let mut q = Self::upsert(table, body);
+        q.call.on_conflict = Some(on_conflict.to_string());
+        q.call.ignore_duplicates = Some(ignore_duplicates);
+        q
     }
 
     pub fn update(table: &str, body: Value) -> Self {

@@ -226,8 +226,8 @@ fn loopback_w2_crud_and_data_routes() {
         .unwrap_or(0)
         > 0);
 
-    // Unknown / W4–W8 routes remain 404.
-    let r = http_request(addr, "GET", "/api/case-collections", &[], None);
+    // Unknown / W5–W8 routes remain 404 (W4 case collections is mounted).
+    let r = http_request(addr, "GET", "/api/executors", &[], None);
     assert_eq!(r.status, 404);
     assert_eq!(r.json(), json!({"success": false, "error": "Not found"}));
     let r = http_request(addr, "GET", &format!("/api/experiment/{EXP}/metrics"), &[], None);

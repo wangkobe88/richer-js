@@ -1,7 +1,7 @@
 //! richer-web — M6 web server core (W1 server core / static / templates / auth /
 //! middleware / health; W2 experiment management + data read APIs).
 //!
-//! Spec: `docs/rust-migration/specs/richer-web/web-server-core.md` (rv2, W1+W2+W3 slices).
+//! Spec: `docs/rust-migration/specs/richer-web/web-server-core.md` (rv2, W1+W2+W3+W4 slices).
 //! JS baseline: commit `093732b3` (`src/web-server.js`).
 //!
 //! Pure logic modules never touch the network; the only network adapter is
@@ -32,9 +32,10 @@ pub mod time_fmt;
 pub mod w1;
 pub mod w2;
 pub mod w3;
+pub mod w4;
 
 pub const CRATE_NAME: &str = "richer-web";
-pub const MIGRATION_STATUS: &str = "M6-W1+W2+W3";
+pub const MIGRATION_STATUS: &str = "M6-W1+W2+W3+W4";
 
 pub use app::{WebApp, WebAppState};
 pub use config::WebEnv;
