@@ -65,7 +65,7 @@ pub enum JsValue {
 - **ToBoolean（`truthy`）**：`Undefined/Null/Number(±0/NaN)/Str("")/BigInt("0")` 为 false；其它 BigInt（含 `-0` 不存在，负数/非零）true；`Array`/`Object` 恒 true。
 - **ToString（`to_string_value`）**：Undefined→`"undefined"`；Null→`"null"`；Bool→`"true"`/`"false"`；Number→`number_to_string`；Str 原样；BigInt→十进制串（`String(1n)="1"`、`String(-10n)="-10"`）；Array→按 `,` join（元素 null/undefined 输出空串，嵌套数组递归，普通对象元素 `"[object Object]"`，示例 `[]→""`、`[1,2]→"1,2"`、`[null,undefined]→","`、`[5]→"5"`）；普通 Object→`"[object Object]"`。
 - **显式 `Number(v)` / `to_number_value(v)`**：Undefined→NaN；Null→+0；Bool→1/0；Number 原值；Str→`string_to_number`；**BigInt→§3.2.4（`Number(BigInt)` 最近偶数舍入，合法不抛）**；Array→先 ToString 再 `string_to_number`（`[]→0`、`[5]→5`、`[1,2]→NaN`、`[null]→0`；fixture 将这些标 `jsOnly`，仍提供 Value 路径测试）；普通 Object→NaN。
-- **抽象 ToNumber（隐式数值上下文，`implicit_to_number(v) -> Result<f64, JsTypeError>`）**：与显式 `Number(v)` 唯一关键差异——**BigInt 原语抛 `TypeError("Cannot convert a BigInt value to a number")`**（不转 Number）；其余同显式路径（String/Array/Object/Null/Bool/Undefined）。用于全局 `isFinite/isNaN`、`Math.*`（`max/min/round/floor/ceil/trunc/abs/log/log2/log10/exp/pow/sqrt`）、`toFixed/toPrecision/toExponential` 的 digits 参数、`parseInt` 的 radix、`to_integer_or_infinity`、一元 `+` 等（详见 §3.5.5）。
+- **抽象 ToNumber（隐式数值上下文，`to_number_implicit(v) -> Result<f64, JsTypeError>`）**：与显式 `Number(v)` 唯一关键差异——**BigInt 原语抛 `TypeError("Cannot convert a BigInt value to a number")`**（不转 Number）；其余同显式路径（String/Array/Object/Null/Bool/Undefined）。用于全局 `isFinite/isNaN`、`Math.*`（`max/min/round/floor/ceil/trunc/abs/log/log2/log10/exp/pow/sqrt`）、`toFixed/toPrecision/toExponential` 的 digits 参数、`parseInt` 的 radix、`to_integer_or_infinity`、一元 `+` 等（详见 §3.5.5）。
 - **算术混合 BigInt 与其它类型**：`+ - * / % **` 在一边 BigInt、另一边 Number/Boolean/Null/Undefined/String（非字符串 `+` 拼接）时抛 `TypeError("Cannot mix BigInt and other types, use explicit conversions")`；`+` 与 String 时若任一侧 String 则字符串拼接（`1n + "1" === "11"`、`"a" + 1n === "a1"`）；`1n - "1"` / `1n * "1"` 抛混合错误；`1n + 1n === 2n`；`-1n === -(1n)`（BigInt 取负合法）；一元 `+1n` 走 ToNumber 抛 `"Cannot convert a BigInt value to a number"`（§3.5.5）。
 - **属性读取**（用于 `fitFlapP0Bnb` 等）：`v.key`；`Null`/`Undefined` 读取抛 TypeError（§launch-price）；`Str` 数字键取字符；其余原始值读取得 `Undefined`（普通 JS boxed 但无自有键）；`Object` 查键缺失→`Undefined`。
 
@@ -76,14 +76,14 @@ pub enum JsValue {
 pub struct JsTypeError { pub message: &'static str }
 pub const BIGINT_TO_NUMBER_MSG: &str = "Cannot convert a BigInt value to a number";
 pub const BIGINT_MIX_MSG: &str = "Cannot mix BigInt and other types, use explicit conversions";
-pub enum JsArgError { TypeError { message: &'static str }, RangeError { message: &'static str } }
+pub enum JsNumberError { TypeError { message: &'static str }, RangeError { message: &'static str } }
 // Rust harness 编码：Err → {"$jsThrow":{"name":"TypeError"|"RangeError","message":...}}（fixture 期望逐字比较）
 
 // 字符串化 / 解析
 pub fn number_to_string(x: f64) -> String;                       // §3.1
 pub fn string_to_number(s: &str) -> f64;                         // §3.2（Number(str)）
 pub fn to_number_value(v: &JsValue) -> f64;                      // 显式 Number(v)（§2.1/§3.2；BigInt 合法）
-pub fn implicit_to_number(v: &JsValue) -> Result<f64, JsTypeError>; // 抽象 ToNumber；BigInt→Err(BIGINT_TO_NUMBER_MSG)（§3.5.5）
+pub fn to_number_implicit(v: &JsValue) -> Result<f64, JsTypeError>; // 抽象 ToNumber；BigInt→Err(BIGINT_TO_NUMBER_MSG)（§3.5.5）
 pub fn to_string_value(v: &JsValue) -> String;                   // String(v) / + 拼接（§2.1/§3.1）
 pub fn parse_float_value(v: &JsValue) -> f64;                    // parseFloat(v)（先 ToString；BigInt→十进制串合法）
 pub fn parse_float(s: &str) -> f64;                              // parseFloat(str)（§3.3）
@@ -93,18 +93,18 @@ pub fn to_integer_or_infinity(v: &JsValue) -> Result<f64, JsTypeError>; // ToInt
 pub fn string_to_bigint(s: &str) -> Option<JsBigInt>;            // ES StringToBigInt（§3.5.5；非法→None）
 
 // 定点 / 有效数字 / 科学计数（参数是 JS 参数值，不是 Option<f64>！）
-pub fn to_fixed(x: f64, digits: Option<&JsValue>) -> Result<String, JsArgError>;       // None≡undefined/缺省
-pub fn to_fixed_to_f64(x: f64, digits: Option<&JsValue>) -> Result<f64, JsArgError>;   // parseFloat(toFixed)
-pub fn to_precision(x: f64, precision: Option<&JsValue>) -> Result<String, JsArgError>;
-pub fn to_exponential(x: f64, fraction_digits: Option<&JsValue>) -> Result<String, JsArgError>;
+pub fn to_fixed(x: f64, digits: Option<&JsValue>) -> Result<String, JsNumberError>;       // None≡undefined/缺省
+pub fn to_fixed_to_f64(x: f64, digits: Option<&JsValue>) -> Result<f64, JsNumberError>;   // parseFloat(toFixed)
+pub fn to_precision(x: f64, precision: Option<&JsValue>) -> Result<String, JsNumberError>;
+pub fn to_exponential(x: f64, fraction_digits: Option<&JsValue>) -> Result<String, JsNumberError>;
 
-// 取整 / 极值（typed f64 入口；Value 入口或适配层必须先 implicit_to_number，BigInt→TypeError）
+// 取整 / 极值（typed f64 入口；Value 入口或适配层必须先 to_number_implicit，BigInt→TypeError）
 pub fn round(x: f64) -> f64;      // Math.round
 pub fn floor(x: f64) -> f64;      // Math.floor
 pub fn ceil(x: f64) -> f64;       // Math.ceil
 pub fn trunc(x: f64) -> f64;      // Math.trunc
 pub fn abs(x: f64) -> f64;        // Math.abs
-pub fn max(args: &[JsValue]) -> Result<f64, JsTypeError>;  // Math.max(...args)（implicit_to_number；空→-Inf；NaN 传播；BigInt→Err）
+pub fn max(args: &[JsValue]) -> Result<f64, JsTypeError>;  // Math.max(...args)（to_number_implicit；空→-Inf；NaN 传播；BigInt→Err）
 pub fn min(args: &[JsValue]) -> Result<f64, JsTypeError>;  // Math.min(...args)
 
 // 超越函数（V8 位模式；§3.12 硬闸门；禁止 std/libm 直接默认；typed f64 入口）
@@ -117,9 +117,9 @@ pub fn sqrt(x: f64) -> f64;
 
 // 谓词 / 真值 / 比较 / 逻辑（全部对齐 fixture op）
 pub fn number_is_finite_value(v: &JsValue) -> bool;   // Number.isFinite（不强制转换；BigInt→false）
-pub fn global_is_finite_value(v: &JsValue) -> Result<bool, JsTypeError>; // 全局 isFinite（implicit_to_number；BigInt→Err）
+pub fn global_is_finite_value(v: &JsValue) -> Result<bool, JsTypeError>; // 全局 isFinite（to_number_implicit；BigInt→Err）
 pub fn number_is_nan_value(v: &JsValue) -> bool;      // Number.isNaN（不强制转换；BigInt→false）
-pub fn global_is_nan_value(v: &JsValue) -> Result<bool, JsTypeError>;    // 全局 isNaN（implicit_to_number；BigInt→Err）
+pub fn global_is_nan_value(v: &JsValue) -> Result<bool, JsTypeError>;    // 全局 isNaN（to_number_implicit；BigInt→Err）
 pub fn number_is_integer_value(v: &JsValue) -> bool;  // Number.isInteger（仅 Number；BigInt→false）
 pub fn truthy(v: &JsValue) -> bool;
 pub fn strict_equal(a: &JsValue, b: &JsValue) -> bool; // ===
@@ -148,7 +148,7 @@ pub const NUMBER_CONSTANTS: ...; // MAX_SAFE_INTEGER/MIN_SAFE_INTEGER/EPSILON/MA
 
 **参数契约（QA B4 修正）**：
 - `digits` / `precision` / `fractionDigits` 用 `Option<&JsValue>`：`None` 表示参数**缺省或显式 `undefined`**（JS 对两者语义相同）；`Some(Null)` 表示显式 `null`；`Some(Number/Str/Bool/Array/Object/BigInt)` 表示对应 JS 值。**禁止**用 `Option<f64>`（无法区分 `toPrecision()`/`toPrecision(undefined)` 的默认分支与 `toPrecision(null)`→0→RangeError，也无法表达 `"2.9"`、`[2]`、`true`、`false`、`"abc"`）。
-- `to_integer_or_infinity(v)` 语义：先 **抽象 ToNumber**（`implicit_to_number`：Null→+0；Undefined→NaN；Bool→1/0；Str→string_to_number；**BigInt→`TypeError("Cannot convert a BigInt value to a number")`**；Array→ToString 后 ;Object→NaN）；`NaN`/`±0` → `+0.0`；`±Infinity` → `±Infinity`；其余向零截断（`2.9→2`、`-0.5→-0.0` 视为 0 整数值）。`toFixed/fractionDigits` 的越界判定用结果 `f.is_finite()` + `0.0 <= f <= 100.0`（`Infinity` → RangeError）；`toPrecision` 用 `p < 1 || p > 100` 且非有限→RangeError，但顺序见 §3.7。BigInt 参数在 ToIntegerOrInfinity 处即抛 `JsArgError::TypeError`（先于 RangeError/NaN 分支，§3.6–3.8）。
+- `to_integer_or_infinity(v)` 语义：先 **抽象 ToNumber**（`to_number_implicit`：Null→+0；Undefined→NaN；Bool→1/0；Str→string_to_number；**BigInt→`TypeError("Cannot convert a BigInt value to a number")`**；Array→ToString 后 ;Object→NaN）；`NaN`/`±0` → `+0.0`；`±Infinity` → `±Infinity`；其余向零截断（`2.9→2`、`-0.5→-0.0` 视为 0 整数值）。`toFixed/fractionDigits` 的越界判定用结果 `f.is_finite()` + `0.0 <= f <= 100.0`（`Infinity` → RangeError）；`toPrecision` 用 `p < 1 || p > 100` 且非有限→RangeError，但顺序见 §3.7。BigInt 参数在 ToIntegerOrInfinity 处即抛 `JsNumberError::TypeError`（先于 RangeError/NaN 分支，§3.6–3.8）。
 - Bitwise 的 `shift`：JS `>>>` 右侧取 `ToUint32(shift) & 31`（负数/大数按模 32）；`imul` 返回有符号 int32（Rust `i32`）。
 - `number_constants` 值（fixture `jsnum-const-0001`）：`MAX_SAFE_INTEGER=9007199254740991`、`MIN_SAFE_INTEGER=-9007199254740991`、`EPSILON=2.220446049250313e-16`（bits `3cb0000000000000`）、`MAX_VALUE=1.7976931348623157e308`（`7fefffffffffffff`）、`MIN_VALUE=5e-324`（`0000000000000001`）、`±Infinity`、`NaN`、`PI`（`400921fb54442d18`）、`E`（`4005bf0a8b145769`）。
 
@@ -256,7 +256,7 @@ pub const NUMBER_CONSTANTS: ...; // MAX_SAFE_INTEGER/MIN_SAFE_INTEGER/EPSILON/MA
   - `Number(9007199254740993n) = 9007199254740992`（`4340000000000000`）
   - `Number(10n ** 400n) = Infinity`（`7ff0000000000000`）；`-(10n**400n)` → `-Infinity`
   - `Number(-1n)=-1`、`Number(0n)=0`
-- **隐式抽象 ToNumber**（`implicit_to_number`）遇 BigInt **抛 `TypeError("Cannot convert a BigInt value to a number")`**，不是转 Number（§3.5.5、§6.3 待补录）。`String(BigInt)`/`parseFloat(BigInt)`/`parseInt(BigInt)` 走 ToString 合法。
+- **隐式抽象 ToNumber**（`to_number_implicit`）遇 BigInt **抛 `TypeError("Cannot convert a BigInt value to a number")`**，不是转 Number（§3.5.5、§6.3 待补录）。`String(BigInt)`/`parseFloat(BigInt)`/`parseInt(BigInt)` 走 ToString 合法。
 - `$jsBigInt` 也参与 `truthy`（`0n` false、`1n` true）、`strict_equal`（`0n === 0` false）、`loose_equal`/`lt/le/gt/ge`（§3.5.5）。
 
 #### 3.2.5 实测表（`to_number_value`/`string_to_number`；注意数值记法 vs String 文本）
@@ -297,7 +297,7 @@ pub const NUMBER_CONSTANTS: ...; // MAX_SAFE_INTEGER/MIN_SAFE_INTEGER/EPSILON/MA
 
 1. **参数预处理**：
    - `s = to_string_value(v)`（数组/对象 join；BigInt→十进制串；`parseInt(1n)=1` 合法）。
-   - `radixArg` 缺省/`undefined` → 0；先 **`ToInt32(implicit_to_number(radixArg))`**：
+   - `radixArg` 缺省/`undefined` → 0；先 **`ToInt32(to_number_implicit(radixArg))`**：
      - **BigInt radix → 抛 `TypeError("Cannot convert a BigInt value to a number")`**（`parseInt("10",2n/0n/10n)` 均抛，§3.5.5）。
      - `null/NaN/±Infinity/缺省 → 0`；`2.9→2`；`16.9→16`；`true→1`（radix 1 → NaN 结果）；`false→0`；`"16"→16`；`"2.9"→2`；`"abc"→NaN→0`；`"0x10"→16`；`4294967306→10`、`4294967312→16`（32 位回绕）、`-2147483648→-2147483648`、`100→100`。
 2. **空白 / 符号 / 前缀 / 扫描**：
@@ -328,7 +328,7 @@ pub const NUMBER_CONSTANTS: ...; // MAX_SAFE_INTEGER/MIN_SAFE_INTEGER/EPSILON/MA
      ```
      - 关键点：**块刷新发生在当前数字之前**（当 `power * radix > THRESHOLD`）；`power` 是已累计块的 `radix^k`；`chunk` 是该块 k 位整数值；最后再对残余块做一次 FMA。
      - **块长度 k** = 满足 `radix^k ≤ 119304647` 的最大 k：radix 3 → k=16（3^16=43,046,721；3^17>阈值）；radix 5 → k=11；radix 7 → k=9；radix 36 → k=5（36^5=60,466,176 ≤ 阈值，36^6>阈值）；radix 6 → k=10（6^10=60,466,176）；阈值固定与 radix 无关以保 `power*radix` 在 u32 内。
-     - **前导零不得先剥离**：分支 C 按原始数字序列（含前导零）分块；前导零会占据块位置/改变块边界，从而可能影响 FMA 舍入顺序（V8 实测 `"0"*1000+"1"*20` 必须按含零分块对拍；`"0"*1000+"z",36 = 35`）。
+     - **前导零可先剥离**（2026-12-24 QA 复验订正）：Node 实测 `"0"*1000+"z"*100` radix36 与不带零结果同 bits `603fd5863c3eb049`、`"0"*1000+"z",36 = 35`；实现剥离前导零后分块，21,583 例 parseInt 独立 fuzz 与 Node 0 diff。
      - **FMA**：基线 V8 arm64 构建的 `result * power + chunk` 编译为硬件 `fmadd`（融合单次舍入）；Rust 必须用 `f64::mul_add` 复刻，不得普通乘后加。若在无 FMA 收缩的 V8 构建/平台运行，非 2 次幂 radix >2^53 结果可能差 1 ulp——**本 spec 的 oracle 锁定基线 Node v23.4.0 arm64（macOS，V8 12.9.202.28-node.11）**，fixture 由此录制；182 等平台需按 oracle 复核（见 §8 Q9）。
      - **长度/溢出**：无显式长度上限；逐字符扫描直到非法字符；f64 溢出（`result` 变 `±Infinity`）后继续 FMA 仍为 `±Infinity`，最终返回 `±Infinity`；不提前截断。
      - 实测锚（V8 23.4.0）：
@@ -359,7 +359,7 @@ pub const NUMBER_CONSTANTS: ...; // MAX_SAFE_INTEGER/MIN_SAFE_INTEGER/EPSILON/MA
 
 ### 3.5 谓词 / 真值 / 比较 / 逻辑
 
-- **`Number.isFinite`**：仅 `Number` 且有限；`"1"`→false、`null`→false、`{}`/`[]`→false、`1e21`→true、`-0`→true、`±Infinity`/NaN→false；**BigInt `1n` → false**（不强制转换）。**全局 `isFinite`**：先 **implicit_to_number**：`"1"`→true、`""`→true（0）、`null`→true、`true`→true、`undefined`→false、NaN/±Inf→false；**BigInt → 抛 `TypeError("Cannot convert a BigInt value to a number")`**（`isFinite(1n)` 实测）。`Number.isNaN` vs 全局 `isNaN` 同构（`Number.isNaN("NaN")=false`、`Number.isNaN(1n)=false`；`isNaN("abc")=true`；`isNaN(1n)` 抛同文案 TypeError）。
+- **`Number.isFinite`**：仅 `Number` 且有限；`"1"`→false、`null`→false、`{}`/`[]`→false、`1e21`→true、`-0`→true、`±Infinity`/NaN→false；**BigInt `1n` → false**（不强制转换）。**全局 `isFinite`**：先 **to_number_implicit**：`"1"`→true、`""`→true（0）、`null`→true、`true`→true、`undefined`→false、NaN/±Inf→false；**BigInt → 抛 `TypeError("Cannot convert a BigInt value to a number")`**（`isFinite(1n)` 实测）。`Number.isNaN` vs 全局 `isNaN` 同构（`Number.isNaN("NaN")=false`、`Number.isNaN(1n)=false`；`isNaN("abc")=true`；`isNaN(1n)` 抛同文案 TypeError）。
 - **`Number.isInteger`**：仅 Number、有限、`fract()==0`（`1e21` true；`1.5` false；`1e308` true；字符串 false；**BigInt `1n` → false**）。
 - **ToBoolean（`truthy`）**：falsy = `false, +0, -0, 0n, NaN, "", null, undefined`；其余 true（`"0"`、`"false"`、`[]`、`{}`、`Infinity`、负数均 true）。fixture 22 例含 BigInt `"0"` false / `"1"` true、数组 `[]`/`[0]` true、`{a:1}` true。
 - **`strict_equal`（`===`）**：NaN≠NaN；`-0===0` true；类型不同一律 false（`0n === 0` false、`1n === "1"` false、`1n === true` false、`null === undefined` false）；BigInt vs BigInt 精确值相等（`1n===1n` true）。
@@ -451,7 +451,7 @@ pub const NUMBER_CONSTANTS: ...; // MAX_SAFE_INTEGER/MIN_SAFE_INTEGER/EPSILON/MA
 | `String(1n)`、`Boolean(1n)`、`parseFloat(1n)`、`parseInt(1n)` | `"1"` / `true` / `1` / `1` | ToString/ToBoolean 合法 |
 | `Number.isFinite(1n)` / `Number.isNaN(1n)` / `Number.isInteger(1n)` | `false` / `false` / `false` | 不强制转换，不抛 |
 | `isFinite(1n)` / `isNaN(1n)`、`global_is_finite_value` / `global_is_nan_value` | **抛** | `TypeError("Cannot convert a BigInt value to a number")` |
-| `Math.max(1,1n)` / `Math.min(1n)` / `Math.round(1n)` / `Math.floor(1n)` / `Math.abs(1n)` / `Math.sqrt(4n)` / `Math.log(1n)` / `Math.pow(2n,2)` / `Math.pow(2,2n)` | **抛** | 同上（`Math.*` 参数先 implicit_to_number） |
+| `Math.max(1,1n)` / `Math.min(1n)` / `Math.round(1n)` / `Math.floor(1n)` / `Math.abs(1n)` / `Math.sqrt(4n)` / `Math.log(1n)` / `Math.pow(2n,2)` / `Math.pow(2,2n)` | **抛** | 同上（`Math.*` 参数先 to_number_implicit） |
 | `(1.2).toFixed(2n)` / `(NaN).toFixed(2n)` / `(1.2).toPrecision(2n)` / `(NaN).toPrecision(2n)` / `(1.2).toExponential(2n)` | **抛** | 同上；**先于** RangeError/NaN 分支（digits=BigInt 在 ToIntegerOrInfinity 即抛） |
 | `parseInt("10", 2n)` / `parseInt("10", 0n)` / `parseInt("10", 10n)` | **抛** | 同上（radix 的 ToInt32→ToNumber） |
 | `+1n` | **抛** | 同上（一元 `+` 是 ToNumber） |
@@ -460,14 +460,14 @@ pub const NUMBER_CONSTANTS: ...; // MAX_SAFE_INTEGER/MIN_SAFE_INTEGER/EPSILON/MA
 | `1n + 1n` / `1n * 2n` / `1n ** 2n` / `-1n` | `2n` / `2n` / `1n` / `-1n` | 同 BigInt 运算合法 |
 | `JSON.stringify(1n)` | **抛** | `TypeError("Do not know how to serialize a BigInt")`（若 Value 路径提供） |
 
-> 实现影响：`global_is_finite_value`/`global_is_nan_value`/`max`/`min`/`to_fixed`/`to_fixed_to_f64`/`to_precision`/`to_exponential`/`parse_int_value`/`to_integer_or_infinity` 的返回类型必须能表达 `TypeError`（§2.2 `Result<_, JsTypeError> / Result<_, JsArgError>`）；typed `f64` 数学入口（`round/floor/ceil/trunc/abs/log/pow/sqrt`）只接收 f64，若上层提供 Value adapter 必须先 `implicit_to_number` 并把 BigInt 抛为同文案 TypeError。**不得**静默用 `Number(BigInt)` 代替（QA N3 明确）。
+> 实现影响：`global_is_finite_value`/`global_is_nan_value`/`max`/`min`/`to_fixed`/`to_fixed_to_f64`/`to_precision`/`to_exponential`/`parse_int_value`/`to_integer_or_infinity` 的返回类型必须能表达 `TypeError`（§2.2 `Result<_, JsTypeError> / Result<_, JsNumberError>`）；typed `f64` 数学入口（`round/floor/ceil/trunc/abs/log/pow/sqrt`）只接收 f64，若上层提供 Value adapter 必须先 `to_number_implicit` 并把 BigInt 抛为同文案 TypeError。**不得**静默用 `Number(BigInt)` 代替（QA N3 明确）。
 
 ### 3.6 `Number.prototype.toFixed`
 
 参数 `digits: Option<&JsValue>`（§2.2）。规范顺序（已实测锁定）：
 
-1. `f = ToIntegerOrInfinity(digits)`（`None/undefined→0`；`null→0`；`NaN→0`；`true→1`；`false→0`；`2.9→2`；`"2.9"→2`；`"abc"→NaN→0`；`[2]`→ToNumber([2])=2（fixture 标 `jsOnly`）；`Infinity→+∞`；**BigInt → 抛 `TypeError("Cannot convert a BigInt value to a number")`（先于后续所有校验；实测 `(1.2).toFixed(2n)` 与 `(NaN).toFixed(2n)` 均抛）** → `JsArgError::TypeError`）。
-2. **先校验**：`f` 非有限或 `f < 0` 或 `f > 100` → `RangeError("toFixed() digits argument must be between 0 and 100")`（即使 `x` 是 NaN/±Infinity 也先抛，实测 `NaN.toFixed(-1)`/`Infinity.toFixed(101)` 抛）→ `JsArgError::RangeError`。
+1. `f = ToIntegerOrInfinity(digits)`（`None/undefined→0`；`null→0`；`NaN→0`；`true→1`；`false→0`；`2.9→2`；`"2.9"→2`；`"abc"→NaN→0`；`[2]`→ToNumber([2])=2（fixture 标 `jsOnly`）；`Infinity→+∞`；**BigInt → 抛 `TypeError("Cannot convert a BigInt value to a number")`（先于后续所有校验；实测 `(1.2).toFixed(2n)` 与 `(NaN).toFixed(2n)` 均抛）** → `JsNumberError::TypeError`）。
+2. **先校验**：`f` 非有限或 `f < 0` 或 `f > 100` → `RangeError("toFixed() digits argument must be between 0 and 100")`（即使 `x` 是 NaN/±Infinity 也先抛，实测 `NaN.toFixed(-1)`/`Infinity.toFixed(101)` 抛）→ `JsNumberError::RangeError`。
 3. `x` 非有限 → `"NaN"`/`"Infinity"`/`"-Infinity"`。
 4. `|x| ≥ 1e21` → `number_to_string(x)`（`-1e21` → `"-1e+21"`；`1.7976931348623157e308` → `"1.7976931348623157e+308"`）。
 5. 符号：`x < 0` 才加 `"-"`（`-0 < 0` false → `"0.00"`；`-0.4` 加 `-` 舍入到 0 → `"-0"`）。
@@ -513,7 +513,7 @@ pub const NUMBER_CONSTANTS: ...; // MAX_SAFE_INTEGER/MIN_SAFE_INTEGER/EPSILON/MA
 
 1. `x = thisNumberValue`。
 2. `precision` 缺省或 `undefined`（`None`）→ 返回 `number_to_string(x)`（**先于一切校验**；`(1.2).toPrecision(undefined)="1.2"`、`(1e-7).toPrecision()="1e-7"`）。
-3. `p = ToIntegerOrInfinity(precision)`（`null→0`；`NaN→0`；`2.9→2`；`[3]→3`（`jsOnly`）；**BigInt → 抛 `TypeError("Cannot convert a BigInt value to a number")`，先于 NaN/Infinity/范围校验**（实测 `(1.2).toPrecision(2n)`、`(NaN).toPrecision(2n)` 均抛）→ `JsArgError::TypeError`）。
+3. `p = ToIntegerOrInfinity(precision)`（`null→0`；`NaN→0`；`2.9→2`；`[3]→3`（`jsOnly`）；**BigInt → 抛 `TypeError("Cannot convert a BigInt value to a number")`，先于 NaN/Infinity/范围校验**（实测 `(1.2).toPrecision(2n)`、`(NaN).toPrecision(2n)` 均抛）→ `JsNumberError::TypeError`）。
 4. `x` 非有限 → `"NaN"`/`"Infinity"`/`"-Infinity"`（**先于范围检查**；`NaN.toPrecision(0)="NaN"`、`Infinity.toPrecision(0)="Infinity"`、`Infinity.toPrecision(101)="Infinity"`）。
 5. 有限数且 `p < 1 || p > 100` → `RangeError("toPrecision() argument must be between 1 and 100")`（`NaN` 因第 4 步不抛）。
 6. 符号 `x<0` 加 `"-"`（`-0` 不加）；取 `p` 位有效数字半入（幅值），`n==10^p` 进位 `n/=10, e+=1`；`e < -6 || e >= p` → 科学计数（`d0[.d1..dp-1]e±e`）；否则定点补零至 `p` 位有效数字。`x=0`：`p=1`→`"0"`，`p>1`→`"0."+0×(p-1)`。
@@ -541,7 +541,7 @@ pub const NUMBER_CONSTANTS: ...; // MAX_SAFE_INTEGER/MIN_SAFE_INTEGER/EPSILON/MA
 
 参数 `fractionDigits: Option<&JsValue>`：
 
-1. `f = ToIntegerOrInfinity(fractionDigits)`（`None/undefined` → 缺省分支；`null→0`；`NaN→0`；`2.9→2`；`true→1`；`false→0`；**BigInt → 抛 `TypeError("Cannot convert a BigInt value to a number")`（先于非有限/范围校验；实测 `(1.2).toExponential(2n)` 抛）** → `JsArgError::TypeError`）。
+1. `f = ToIntegerOrInfinity(fractionDigits)`（`None/undefined` → 缺省分支；`null→0`；`NaN→0`；`2.9→2`；`true→1`；`false→0`；**BigInt → 抛 `TypeError("Cannot convert a BigInt value to a number")`（先于非有限/范围校验；实测 `(1.2).toExponential(2n)` 抛）** → `JsNumberError::TypeError`）。
 2. `x` 非有限 → `"NaN"`/`"Infinity"`/`"-Infinity"`（**先于范围校验**；`NaN.toExponential(-1)="NaN"`、`Infinity.toExponential(101)="Infinity"`）。
 3. `f` 给出且非有限或 `f<0 || f>100` → `RangeError("toExponential() argument must be between 0 and 100")`。
 4. 符号 `x<0` 加 `"-"`（`-0` 不加）；`f` 给出时取 `p=f+1` 位有效数字半入；缺省用最短有效数字（同 §3.1 的最短数字串，改用科学计数）；格式 `d0[.d1..df]e±e`（指数恒带符号，`e+0` 也写 `+`）。
@@ -575,12 +575,12 @@ ECMAScript：最接近整数，恰为半整数向 `+∞` 取；保留 `-0`：
 ### 3.10 `Math.floor` / `ceil` / `trunc` / `abs`
 
 - Rust `f64::floor/ceil/trunc/abs` 与 JS 位模式一致（已验 `-0` 位模式）：`floor(-0.5)=-1`、`ceil(-0.5)=-0`、`trunc(-0.5)=-0`、`floor(1e-300)=0`、`ceil(-1e-300)=-0`；`NaN/±Inf` 原值；`abs(-0)=+0`、`abs(NaN)=NaN`。
-- Value 入口/适配层先 `implicit_to_number`：**BigInt 抛 `TypeError("Cannot convert a BigInt value to a number")`**（`Math.round(1n)`/`Math.floor(1n)`/`Math.abs(1n)` 实测）；typed f64 入口不接收 BigInt。
+- Value 入口/适配层先 `to_number_implicit`：**BigInt 抛 `TypeError("Cannot convert a BigInt value to a number")`**（`Math.round(1n)`/`Math.floor(1n)`/`Math.abs(1n)` 实测）；typed f64 入口不接收 BigInt。
 - 同理 §3.9 `Math.round` 与 §3.12 所有 Math 超越函数（`Math.sqrt(4n)`、`Math.log(1n)`、`Math.pow(2n,2)`、`Math.pow(2,2n)` 等）在 Value 入口遇 BigInt 抛同文案 TypeError（`Math.pow` 任一参数 BigInt 均抛）。
 
 ### 3.11 `Math.max` / `min`
 
-- 参数 `JsValue` 逐个 **implicit_to_number**：`null→0`、`true→1`、`"2"→2`、`undefined→NaN`、Array→ToString 后 Number；**BigInt → 抛 `TypeError("Cannot convert a BigInt value to a number")`**（`Math.max(1,1n)`、`Math.min(1n)` 实测；不是混合错误，也不是转 Number）→ `Result<f64, JsTypeError>`。参数从左到右求值，遇到 BigInt 即抛（前面参数不影响抛错）。
+- 参数 `JsValue` 逐个 **to_number_implicit**：`null→0`、`true→1`、`"2"→2`、`undefined→NaN`、Array→ToString 后 Number；**BigInt → 抛 `TypeError("Cannot convert a BigInt value to a number")`**（`Math.max(1,1n)`、`Math.min(1n)` 实测；不是混合错误，也不是转 Number）→ `Result<f64, JsTypeError>`。参数从左到右求值，遇到 BigInt 即抛（前面参数不影响抛错）。
 - 任一 NaN → NaN（**Rust `f64::max` 忽略 NaN，禁止直接用**）。
 - 空参数：max→`-Infinity`（bits `fff0000000000000`）、min→`+Infinity`（`7ff0000000000000`）。
 - `±0`：`max(0,-0)=+0`、`max(-0,0)=+0`、`max(-0,-0)=-0`、`min(0,-0)=-0`、`min(-0,-0)=-0`。
@@ -660,7 +660,7 @@ ECMAScript：最接近整数，恰为半整数向 `+∞` 取；保留 `-0`：
 | 大进制/大整数解析（`Number`/`to_number_value`） | `Number("0x3e1766e34ad651b9d890ca7")=1.2010226110599547e27`；hex 差异 10.2%、bin 23.7% | WIP `parse_radix` f64 逐位累加给 `...546e27` | ❌ 精确大整数 + 一次正确舍入（**仅 Number()/BigInt，不适用于 parseInt 分支 C**） |
 | `parseInt` 非 2 次幂 radix | V8 radix36/3/5/7 超 2^53 用分块整数+FMA；`("718419035430997600",36)` bits `459a0c2ed4a618ce`（正确舍入是 `...cd`） | 统一 BigUint+ties-even 给 `...cd` | ❌ 按 §3.4 分三支：radix10 精确、2/4/8/16/32 精确、其它分块 u32 + `f64::mul_add`（阈值 0x071c71c7）；基线 arm64 FMA |
 | BigInt 比较/相等 | `0n<0.0001` true、`0n==0.0001` false、`"12.5">0n` false、`9007199254740993n=="9007199254740993"` true（StringToBigInt） | 若把 String 转 f64 或把极小正小数当整数 → 反向 true/错 | ❌ §3.5.5 精确 BigInt vs Number（含小数）/StringToBigInt/Boolean/Null 全表 |
-| BigInt 隐式 ToNumber | `isFinite(1n)`/`Math.max(1n)`/`(1.2).toFixed(2n)`/`parseInt("10",2n)` 抛 TypeError；`Number(1n)=1` 合法 | 若统一按 `Number(BigInt)` 返回数值 | ❌ 区分显式 `to_number_value` 与 `implicit_to_number`（BigInt→TypeError）；算术混用→mix TypeError |
+| BigInt 隐式 ToNumber | `isFinite(1n)`/`Math.max(1n)`/`(1.2).toFixed(2n)`/`parseInt("10",2n)` 抛 TypeError；`Number(1n)=1` 合法 | 若统一按 `Number(BigInt)` 返回数值 | ❌ 区分显式 `to_number_value` 与 `to_number_implicit`（BigInt→TypeError）；算术混用→mix TypeError |
 | 超越函数 | V8 位模式 | std libm 60k 点差异 ln 3.9%/exp 8.3%/pow 9.2%；loss 域 `ln(0.5..2)` 7.2% | ❌ 纯 Rust V8/fdlibm + 100k 位级闸门；禁止默认 std |
 | `Number(str)` / `parseFloat` / `parseInt` | 文法见 §3.2–3.4 | `from_str` 报错/不 trim/接受 `"inf"`/不接受前缀 | ❌ 自实现 |
 | `JSON.stringify(1.0)` | `"1"` | serde_json `1.0` | ⚠ compare 按数值；字符串对拍走 `json_stringify_number` helper |
@@ -729,7 +729,7 @@ rust/crates/richer-core/src/
 - `bigint.rs` 规则：零→`+0`（符号位由调用方处理 `-0`）；符号位独立；`bit_len`；溢出阈值 `2^1024 - 2^970`；`bit_len≤53` 精确；否则右移+guard/sticky tie-even；`2^s` 精确缩放；溢出→±Infinity。
 - 十进制超长串（>1000 位：`10^400` → Infinity、`-1e-400`→-0）：交给正确舍入解析器并限制输入长度防 DoS（契约上字符串来自 fixture/配置，须支持超长到溢出判定正确）。
 - **BigInt 比较/相等（§3.5.5）**：`string_to_bigint` 显式文法（空白集、十进制可选符号、无符号 0x/0b/0o、非法→None）；关系与 `loose_equal` 对 `(Str, BigInt)`/`(BigInt, Str)` **必须走 StringToBigInt**（`string_to_bigint` 成功→任意精度有符号 BigInt 比较；失败→false/不可比），禁止先 `string_to_number` 转 f64。BigInt↔Number 比较拆 double 为精确 `m×2^e` 与 BigInt 精确比较（含 0n 对小正小数、>2^53 整数、±Infinity/NaN/±0 规则；禁止 `sh>=64 ⇒ is_int` 类近似）。BigInt↔Boolean 转 Number；BigInt↔Null 关系转 0、宽松相等 false；BigInt↔Undefined 全 false；Object 先 ToPrimitive。
-- **显式 vs 隐式 ToNumber**：实现两个入口——`to_number_value`（显式 `Number(v)`，BigInt→§3.2.4）与 `implicit_to_number`（抽象 ToNumber，BigInt→`Err(TypeError("Cannot convert a BigInt value to a number"))`）。所有隐式点（`global_is_finite/is_nan`、`max/min`、`round/floor/ceil/trunc/abs/log/...` Value 入口、`toFixed/toPrecision/toExponential` digits、`parseInt` radix、`to_integer_or_infinity`、一元 `+`）走 `implicit_to_number`；算术 BigInt 混合抛 `"Cannot mix BigInt and other types, use explicit conversions"`（§3.5.5）。(6)「BigInt 出现在隐式 ToNumber 场景」的精确 TypeError 文案与影响用例是本版新增硬契约。
+- **显式 vs 隐式 ToNumber**：实现两个入口——`to_number_value`（显式 `Number(v)`，BigInt→§3.2.4）与 `to_number_implicit`（抽象 ToNumber，BigInt→`Err(TypeError("Cannot convert a BigInt value to a number"))`）。所有隐式点（`global_is_finite/is_nan`、`max/min`、`round/floor/ceil/trunc/abs/log/...` Value 入口、`toFixed/toPrecision/toExponential` digits、`parseInt` radix、`to_integer_or_infinity`、一元 `+`）走 `to_number_implicit`；算术 BigInt 混合抛 `"Cannot mix BigInt and other types, use explicit conversions"`（§3.5.5）。(6)「BigInt 出现在隐式 ToNumber 场景」的精确 TypeError 文案与影响用例是本版新增硬契约。
 
 ### 5.6 依赖表（明确口径）
 

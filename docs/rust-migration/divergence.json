@@ -24,6 +24,13 @@
    "commit": "baseline 093732b3",
    "summary": "Rust 无 Node 事件循环 setImmediate 让出；保留两阶段 tick/complete gap 统计与收尾日志语义，replay-yield 决策中性",
    "status": "accepted-lead (spec §6)"
+  },
+  {
+   "id": "DIV-M1-CORE-001",
+   "module": "richer-core/jsnum",
+   "commit": "baseline 093732b3",
+   "summary": "V8（Node v23.4.0）在「BigInt 在左、数组/对象在右」关系比较存在方向不一致（1n < [12.5] true 而 [12.5] > 1n false）；Rust 遵循 ToPrimitive→StringToBigInt 语义，仅极端合成输入差异（jsnum_diff 2 例、floorLaunchPriceBnb([12.5],1n)），生产不出现；不复刻 V8 bug",
+   "status": "accepted-lead (QA R1)"
   }
  ]
 }
