@@ -76,6 +76,9 @@ pub use types::{
     T4F_KEY_HASH, T4G_KEYS, T4G_KEY_HASH,
 };
 pub use market::{MarketRec, MarketRegime, MarketSnapshot};
+pub use mm_shape::{is_mm_shape_alive_loose, is_mm_shape_alive_strict};
+pub use organic::{is_organic_shape_matched, ORGANIC_SHAPE_DEPENDENCY_KEYS};
+pub use post_peak::post_peak_liq_pct_of;
 
 /// Logger sink for P0-cache warnings (JS `logger.warn`).
 pub trait FaLogger {
