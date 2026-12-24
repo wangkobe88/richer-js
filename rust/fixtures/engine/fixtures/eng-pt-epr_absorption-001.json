@@ -1,0 +1,157 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-pt-epr_absorption-001",
+  "description": "pointType epr_absorption classification (real JS PT333 classifyPointType; active table isolate:epr_absorption)",
+  "sourceTest": "rust/fixtures/analysis/point-type/classify_point_truth.json + _test_point_type_router",
+  "kind": "point_type_classify",
+  "areas": [
+    "point_type"
+  ],
+  "oracle": "js",
+  "input": {
+    "active_by_id": {
+      "downtrend_recovery_reentry": false,
+      "stall_recovery_reentry": false,
+      "famous_holder_cold_pit": false,
+      "strongbacker_solo_dance": false,
+      "suspected_weak_zhuang": false,
+      "smart_money_trend_climb": false,
+      "steady_trend_climb": false,
+      "market_maker_rhythm_pit": false,
+      "market_maker_low_pit": false,
+      "mm_early_organic_momentum": false,
+      "high_momentum_cool_turnover": false,
+      "mm_early_organic_absorption": false,
+      "market_maker_regular_pit": false,
+      "mm_early_sellpoint_block": false,
+      "mm_early_sellpoint_famous": false,
+      "mm_early_sellpoint_peakcap": false,
+      "mm_early_sellpoint_effective_buy": false,
+      "mm_early_absorption_rebound": false,
+      "mm_early_sellpoint": false,
+      "mm_early_confirm": false,
+      "late_pit_shakeout_reclaim": false,
+      "market_maker_late_pit": false,
+      "unfired_low_activity": false,
+      "quiet_hold_low_turnover": false,
+      "high_hold_retail": false,
+      "epr_absorption": true,
+      "early_pullback_hold_refined": false,
+      "early_sell_absorption_rebound": false,
+      "normal": true
+    },
+    "factors": {
+      "tokenAgeSec": 45,
+      "athVsFloorPct": 100,
+      "maxDrawdownFromPeakPct": 25,
+      "mcapFromPeakPct": 20,
+      "postPeakLowAgeSec": 15,
+      "reboundFromPostPeakLowPct": 2,
+      "upLegNetBnb": 6,
+      "waveBuyerStillLongPct": 65,
+      "sellStreakBlocks": 1,
+      "curBlockTotalBnb": 0.3,
+      "curBlockSellSharePct": 70,
+      "curBlockSellBundleDump": 0
+    }
+  },
+  "script": [
+    {
+      "op": "classify_point_type",
+      "id": "pt",
+      "factors": {
+        "tokenAgeSec": 45,
+        "athVsFloorPct": 100,
+        "maxDrawdownFromPeakPct": 25,
+        "mcapFromPeakPct": 20,
+        "postPeakLowAgeSec": 15,
+        "reboundFromPostPeakLowPct": 2,
+        "upLegNetBnb": 6,
+        "waveBuyerStillLongPct": 65,
+        "sellStreakBlocks": 1,
+        "curBlockTotalBnb": 0.3,
+        "curBlockSellSharePct": 70,
+        "curBlockSellBundleDump": 0
+      },
+      "active_by_id": {
+        "downtrend_recovery_reentry": false,
+        "stall_recovery_reentry": false,
+        "famous_holder_cold_pit": false,
+        "strongbacker_solo_dance": false,
+        "suspected_weak_zhuang": false,
+        "smart_money_trend_climb": false,
+        "steady_trend_climb": false,
+        "market_maker_rhythm_pit": false,
+        "market_maker_low_pit": false,
+        "mm_early_organic_momentum": false,
+        "high_momentum_cool_turnover": false,
+        "mm_early_organic_absorption": false,
+        "market_maker_regular_pit": false,
+        "mm_early_sellpoint_block": false,
+        "mm_early_sellpoint_famous": false,
+        "mm_early_sellpoint_peakcap": false,
+        "mm_early_sellpoint_effective_buy": false,
+        "mm_early_absorption_rebound": false,
+        "mm_early_sellpoint": false,
+        "mm_early_confirm": false,
+        "late_pit_shakeout_reclaim": false,
+        "market_maker_late_pit": false,
+        "unfired_low_activity": false,
+        "quiet_hold_low_turnover": false,
+        "high_hold_retail": false,
+        "epr_absorption": true,
+        "early_pullback_hold_refined": false,
+        "early_sell_absorption_rebound": false,
+        "normal": true
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "pt": {
+        "type": "epr_absorption",
+        "label": "首波后回落站住·卖后有承接（卖主释放后承接帧入场：EPR 结构+连续卖主块+块成交额+卖占比≤70+无小额捆绑砸盘）",
+        "policy": {
+          "factorCheckArms": "skip",
+          "factorCheckArmActivate": [
+            "epr_abs_fall_stale",
+            "epr_abs_max_block_buy_wallets_low",
+            "epr_abs_mcap_from_peak_high"
+          ],
+          "actFront": "pass",
+          "cheatCheck": "skip",
+          "buyPoint": "stuffingOnly"
+        },
+        "version": "PT333",
+        "snapshot": {
+          "tokenAgeSec": 45,
+          "athVsFloorPct": 100,
+          "maxDrawdownFromPeakPct": 25,
+          "mcapFromPeakPct": 20,
+          "postPeakLowAgeSec": 15,
+          "reboundFromPostPeakLowPct": 2,
+          "upLegNetBnb": 6,
+          "waveBuyerStillLongPct": 65,
+          "sellStreakBlocks": 1,
+          "curBlockTotalBnb": 0.3,
+          "curBlockSellSharePct": 70,
+          "curBlockSellBundleDump": 0
+        }
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [
+      "epr_absorption"
+    ],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "point-type",
+    "pt333",
+    "coverage"
+  ]
+}

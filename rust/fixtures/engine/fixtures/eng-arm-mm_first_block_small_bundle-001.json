@@ -1,0 +1,110 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-arm-mm_first_block_small_bundle-001",
+  "description": "gate arm mm_first_block_small_bundle evaluation (real JS evaluateFactorPreBuy; fp_arms_boundary.json arm_mm_first_block_small_bundle__hit)",
+  "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_first_block_small_bundle__hit",
+  "kind": "arm_evaluate",
+  "areas": [
+    "gate_arm"
+  ],
+  "oracle": "js",
+  "input": {
+    "snapshot": {
+      "ticks": [
+        {
+          "dt": 400
+        }
+      ],
+      "wallets": [
+        {
+          "maxBuyBnb": 0.2994
+        }
+      ],
+      "buyDerived": {
+        "activity": {
+          "nearTail10BuyN": 3,
+          "nearTail10SellBnb": 0.2
+        }
+      },
+      "cheatDerived": {}
+    },
+    "opts": {
+      "armAllow": [
+        "mm_first_block_small_bundle"
+      ],
+      "pruneInactiveArms": true,
+      "trendFactors": {
+        "launchFirstBlockWallets": 4,
+        "firstBlockBuyMaxWalletBnb": 0.17,
+        "firstBlockBuyTotalBnb": 0.49
+      }
+    }
+  },
+  "script": [
+    {
+      "op": "arm_evaluate",
+      "id": "arm",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3,
+            "nearTail10SellBnb": 0.2
+          }
+        },
+        "cheatDerived": {}
+      },
+      "opts": {
+        "armAllow": [
+          "mm_first_block_small_bundle"
+        ],
+        "pruneInactiveArms": true,
+        "trendFactors": {
+          "launchFirstBlockWallets": 4,
+          "firstBlockBuyMaxWalletBnb": 0.17,
+          "firstBlockBuyTotalBnb": 0.49
+        }
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "arm": {
+        "pass": false,
+        "reason": "mm_first_block_small_bundle",
+        "arms": [
+          "mm_first_block_small_bundle"
+        ],
+        "rawHits": [
+          "mm_first_block_small_bundle"
+        ],
+        "gateIds": [
+          "mm_first_block_small_bundle"
+        ]
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [
+      "mm_first_block_small_bundle"
+    ],
+    "factorKeys": []
+  },
+  "tags": [
+    "gate-arm",
+    "fp183",
+    "coverage"
+  ]
+}

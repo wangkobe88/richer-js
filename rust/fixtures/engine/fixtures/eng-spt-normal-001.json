@@ -1,0 +1,51 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-spt-normal-001",
+  "description": "sellPointType normal classification (real JS SPT8 classifySellPointType)",
+  "sourceTest": "rust/fixtures/analysis/point-type/classify_sell_truth.json + _test_sell_point_type_router",
+  "kind": "sell_point_type_classify",
+  "areas": [
+    "sell_point_type"
+  ],
+  "oracle": "js",
+  "input": {
+    "factors": {}
+  },
+  "script": [
+    {
+      "op": "classify_sell_point_type",
+      "id": "spt",
+      "factors": {}
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "spt": {
+        "type": "normal",
+        "label": "地板市值（接近发行价）",
+        "policy": {
+          "famousHold": "skip",
+          "smartHold": "skip",
+          "machineHold": "skip"
+        },
+        "version": "SPT8",
+        "snapshot": {},
+        "note": "< 6 BNB ≈ $4.5K 以下（或市值不可得）"
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [
+      "normal"
+    ],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "sell-point-type",
+    "spt8",
+    "coverage"
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-arm-hhr_weak_rebound_low-001",
+  "description": "gate arm hhr_weak_rebound_low evaluation (real JS evaluateFactorPreBuy; fp_arms_boundary.json arm_hhr_weak_rebound_low__hit)",
+  "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_hhr_weak_rebound_low__hit",
+  "kind": "arm_evaluate",
+  "areas": [
+    "gate_arm"
+  ],
+  "oracle": "js",
+  "input": {
+    "snapshot": {
+      "ticks": [
+        {
+          "dt": 400
+        }
+      ],
+      "wallets": [
+        {
+          "maxBuyBnb": 0.2994
+        }
+      ],
+      "buyDerived": {
+        "activity": {
+          "nearTail10BuyN": 3,
+          "nearTail10SellBnb": 0.2
+        }
+      },
+      "cheatDerived": {}
+    },
+    "opts": {
+      "armAllow": [
+        "hhr_weak_rebound_low"
+      ],
+      "pruneInactiveArms": true,
+      "trendFactors": {
+        "reboundFromLow5sPct": 7
+      }
+    }
+  },
+  "script": [
+    {
+      "op": "arm_evaluate",
+      "id": "arm",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3,
+            "nearTail10SellBnb": 0.2
+          }
+        },
+        "cheatDerived": {}
+      },
+      "opts": {
+        "armAllow": [
+          "hhr_weak_rebound_low"
+        ],
+        "pruneInactiveArms": true,
+        "trendFactors": {
+          "reboundFromLow5sPct": 7
+        }
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "arm": {
+        "pass": false,
+        "reason": "hhr_weak_rebound_low",
+        "arms": [
+          "hhr_weak_rebound_low"
+        ],
+        "rawHits": [
+          "hhr_weak_rebound_low"
+        ],
+        "gateIds": [
+          "hhr_weak_rebound_low"
+        ]
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [
+      "hhr_weak_rebound_low"
+    ],
+    "factorKeys": []
+  },
+  "tags": [
+    "gate-arm",
+    "fp183",
+    "coverage"
+  ]
+}

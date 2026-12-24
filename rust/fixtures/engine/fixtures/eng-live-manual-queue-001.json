@@ -1,0 +1,144 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-live-manual-queue-001",
+  "description": "_consumeManualTrades TTL cleanup: pending>10min→expired, executing>10min→failed, fresh executing skipped (real JS engine + fake db)",
+  "sourceTest": "test/_test_manual_trade_queue.cjs [1][2]",
+  "kind": "engine_scenario",
+  "areas": [
+    "manual"
+  ],
+  "oracle": "js",
+  "input": {
+    "engine": {
+      "class": "fourmeme",
+      "trading_mode": "live",
+      "engine_config": {
+        "initialBalance": 100
+      },
+      "experiment": {
+        "id": "exp-1",
+        "experiment_name": "manual queue fixture",
+        "status": "initializing",
+        "trading_mode": "live",
+        "blockchain": "bsc",
+        "config": {
+          "strategyId": "pack-pure",
+          "tradeAmount": 0.1
+        }
+      },
+      "base_config": {}
+    },
+    "db": {
+      "strategy_library": [
+        {
+          "id": "pack-pure",
+          "name": "pure",
+          "version": 1,
+          "definition": {
+            "buyLegs": [
+              {
+                "condition": "tokenAgeSec >= 3"
+              }
+            ],
+            "sellLegs": [
+              {
+                "condition": "profitPercent >= 20",
+                "cards": 1,
+                "bypassDebounce": true
+              }
+            ]
+          }
+        }
+      ],
+      "manual_trade_requests": [
+        {
+          "id": "r-pending-stale",
+          "experiment_id": "exp-1",
+          "token_address": "0xabc0000000000000000000000000000000000001",
+          "direction": "buy",
+          "amount_bnb": 0.05,
+          "sell_pct": 1,
+          "cards": null,
+          "status": "pending",
+          "requested_at": "2023-11-14T22:02:20.000Z"
+        },
+        {
+          "id": "r-exec-stale",
+          "experiment_id": "exp-1",
+          "token_address": "0xabc0000000000000000000000000000000000001",
+          "direction": "buy",
+          "amount_bnb": 0.05,
+          "sell_pct": 1,
+          "cards": null,
+          "status": "executing",
+          "requested_at": "2023-11-14T22:02:20.000Z"
+        },
+        {
+          "id": "r-exec-fresh",
+          "experiment_id": "exp-1",
+          "token_address": "0xabc0000000000000000000000000000000000001",
+          "direction": "buy",
+          "amount_bnb": 0.05,
+          "sell_pct": 1,
+          "cards": null,
+          "status": "executing",
+          "requested_at": "2023-11-14T22:13:20.000Z"
+        }
+      ]
+    },
+    "clock": {
+      "start_ms": 1700000000000
+    }
+  },
+  "script": [
+    {
+      "op": "initialize"
+    },
+    {
+      "op": "start"
+    },
+    {
+      "op": "consume_manual_trades"
+    },
+    {
+      "op": "inspect_manual_requests",
+      "id": "manual"
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "manual": [
+        {
+          "id": "r-exec-fresh",
+          "status": "executing",
+          "error": null,
+          "executed_at": null
+        },
+        {
+          "id": "r-exec-stale",
+          "status": "failed",
+          "error": "执行中断（引擎进程崩溃残留）",
+          "executed_at": "2023-11-14T22:13:20.000Z"
+        },
+        {
+          "id": "r-pending-stale",
+          "status": "expired",
+          "error": "排队超时未执行（>10min）",
+          "executed_at": "2023-11-14T22:13:20.000Z"
+        }
+      ]
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "engine-scenario",
+    "manual",
+    "queue"
+  ]
+}

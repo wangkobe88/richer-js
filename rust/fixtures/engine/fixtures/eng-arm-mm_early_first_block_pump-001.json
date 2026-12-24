@@ -1,0 +1,106 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-arm-mm_early_first_block_pump-001",
+  "description": "gate arm mm_early_first_block_pump evaluation (real JS evaluateFactorPreBuy; fp_arms_boundary.json arm_mm_early_first_block_pump__hit)",
+  "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_mm_early_first_block_pump__hit",
+  "kind": "arm_evaluate",
+  "areas": [
+    "gate_arm"
+  ],
+  "oracle": "js",
+  "input": {
+    "snapshot": {
+      "ticks": [
+        {
+          "dt": 400
+        }
+      ],
+      "wallets": [
+        {
+          "maxBuyBnb": 0.2994
+        }
+      ],
+      "buyDerived": {
+        "activity": {
+          "nearTail10BuyN": 3,
+          "nearTail10SellBnb": 0.2
+        }
+      },
+      "cheatDerived": {}
+    },
+    "opts": {
+      "armAllow": [
+        "mm_early_first_block_pump"
+      ],
+      "pruneInactiveArms": true,
+      "trendFactors": {
+        "firstBlockRiseFromLaunchPct": 71.84
+      }
+    }
+  },
+  "script": [
+    {
+      "op": "arm_evaluate",
+      "id": "arm",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3,
+            "nearTail10SellBnb": 0.2
+          }
+        },
+        "cheatDerived": {}
+      },
+      "opts": {
+        "armAllow": [
+          "mm_early_first_block_pump"
+        ],
+        "pruneInactiveArms": true,
+        "trendFactors": {
+          "firstBlockRiseFromLaunchPct": 71.84
+        }
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "arm": {
+        "pass": false,
+        "reason": "mm_early_first_block_pump",
+        "arms": [
+          "mm_early_first_block_pump"
+        ],
+        "rawHits": [
+          "mm_early_first_block_pump"
+        ],
+        "gateIds": [
+          "mm_early_first_block_pump"
+        ]
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [
+      "mm_early_first_block_pump"
+    ],
+    "factorKeys": []
+  },
+  "tags": [
+    "gate-arm",
+    "fp183",
+    "coverage"
+  ]
+}

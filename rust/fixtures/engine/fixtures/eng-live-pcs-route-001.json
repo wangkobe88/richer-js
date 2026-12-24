@@ -1,0 +1,259 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-live-pcs-route-001",
+  "description": "PCS V2 pure helpers: buildSellPath (WBNB/quote two-hop), calculateAmountOut/In (0.3% fee; real JS PancakeSwapV2Trader)",
+  "sourceTest": "test/_test_pancake_v2_sell_quote_units.cjs",
+  "kind": "module_contract",
+  "areas": [
+    "module_contract"
+  ],
+  "oracle": "js",
+  "input": {
+    "module_calls": [
+      {
+        "id": "c1",
+        "target": "traders.pcs_build_sell_path",
+        "args": {
+          "token": "0x2222222222222222222222222222222222222222",
+          "quoteToken": null
+        }
+      },
+      {
+        "id": "c2",
+        "target": "traders.pcs_build_sell_path",
+        "args": {
+          "token": "0x2222222222222222222222222222222222222222",
+          "quoteToken": null
+        }
+      },
+      {
+        "id": "c3",
+        "target": "traders.pcs_build_sell_path",
+        "args": {
+          "token": "0x2222222222222222222222222222222222222222",
+          "quoteToken": "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c"
+        }
+      },
+      {
+        "id": "c4",
+        "target": "traders.pcs_build_sell_path",
+        "args": {
+          "token": "0x2222222222222222222222222222222222222222",
+          "quoteToken": "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c"
+        }
+      },
+      {
+        "id": "c5",
+        "target": "traders.pcs_build_sell_path",
+        "args": {
+          "token": "0x2222222222222222222222222222222222222222",
+          "quoteToken": "0x55d398326f99059ff775485246999027b3197955"
+        }
+      },
+      {
+        "id": "c6",
+        "target": "traders.pcs_amount_out",
+        "args": {
+          "amountIn": "906610893880149131",
+          "reserveIn": "1114454474534715257",
+          "reserveOut": "1000000000000000000000"
+        }
+      },
+      {
+        "id": "c7",
+        "target": "traders.pcs_amount_out",
+        "args": {
+          "amountIn": "1000000000000000000",
+          "reserveIn": "5000000000000000000",
+          "reserveOut": "2000000000000000000000"
+        }
+      },
+      {
+        "id": "c8",
+        "target": "traders.pcs_amount_out",
+        "args": {
+          "amountIn": "1",
+          "reserveIn": "1",
+          "reserveOut": "1"
+        }
+      },
+      {
+        "id": "c9",
+        "target": "traders.pcs_amount_in",
+        "args": {
+          "amountOut": "1114454474534715257",
+          "reserveIn": "906610893880149131",
+          "reserveOut": "1000000000000000000000"
+        }
+      },
+      {
+        "id": "c10",
+        "target": "traders.pcs_amount_in",
+        "args": {
+          "amountOut": "1",
+          "reserveIn": "1",
+          "reserveOut": "1"
+        }
+      }
+    ]
+  },
+  "script": [
+    {
+      "op": "module_call",
+      "id": "c1",
+      "target": "traders.pcs_build_sell_path",
+      "args": {
+        "token": "0x2222222222222222222222222222222222222222",
+        "quoteToken": null
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c2",
+      "target": "traders.pcs_build_sell_path",
+      "args": {
+        "token": "0x2222222222222222222222222222222222222222",
+        "quoteToken": null
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c3",
+      "target": "traders.pcs_build_sell_path",
+      "args": {
+        "token": "0x2222222222222222222222222222222222222222",
+        "quoteToken": "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c4",
+      "target": "traders.pcs_build_sell_path",
+      "args": {
+        "token": "0x2222222222222222222222222222222222222222",
+        "quoteToken": "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c5",
+      "target": "traders.pcs_build_sell_path",
+      "args": {
+        "token": "0x2222222222222222222222222222222222222222",
+        "quoteToken": "0x55d398326f99059ff775485246999027b3197955"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c6",
+      "target": "traders.pcs_amount_out",
+      "args": {
+        "amountIn": "906610893880149131",
+        "reserveIn": "1114454474534715257",
+        "reserveOut": "1000000000000000000000"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c7",
+      "target": "traders.pcs_amount_out",
+      "args": {
+        "amountIn": "1000000000000000000",
+        "reserveIn": "5000000000000000000",
+        "reserveOut": "2000000000000000000000"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c8",
+      "target": "traders.pcs_amount_out",
+      "args": {
+        "amountIn": "1",
+        "reserveIn": "1",
+        "reserveOut": "1"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c9",
+      "target": "traders.pcs_amount_in",
+      "args": {
+        "amountOut": "1114454474534715257",
+        "reserveIn": "906610893880149131",
+        "reserveOut": "1000000000000000000000"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c10",
+      "target": "traders.pcs_amount_in",
+      "args": {
+        "amountOut": "1",
+        "reserveIn": "1",
+        "reserveOut": "1"
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "c1": {
+        "path": [
+          "0x2222222222222222222222222222222222222222",
+          "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c"
+        ]
+      },
+      "c2": {
+        "path": [
+          "0x2222222222222222222222222222222222222222",
+          "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c"
+        ]
+      },
+      "c3": {
+        "path": [
+          "0x2222222222222222222222222222222222222222",
+          "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c"
+        ]
+      },
+      "c4": {
+        "path": [
+          "0x2222222222222222222222222222222222222222",
+          "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c"
+        ]
+      },
+      "c5": {
+        "path": [
+          "0x2222222222222222222222222222222222222222",
+          "0x55d398326f99059ff775485246999027b3197955",
+          "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c"
+        ]
+      },
+      "c6": {
+        "out": "447837620068430660991"
+      },
+      "c7": {
+        "out": "332499583124895781223"
+      },
+      "c8": {
+        "out": "0"
+      },
+      "c9": {
+        "out": "1014547484784096"
+      },
+      "c10": {
+        "error": "Division by zero"
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "module-contract",
+    "live",
+    "pcs"
+  ]
+}

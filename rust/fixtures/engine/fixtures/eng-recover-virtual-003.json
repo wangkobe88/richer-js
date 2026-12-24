@@ -1,0 +1,120 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-recover-virtual-003",
+  "description": "true oversell 150 vs 100 is NOT clamped -> single-token failure logged, position kept at 100 — real JS _loadHoldings + real PortfolioManager/TokenPool",
+  "sourceTest": "test/_test_holdings_replay_precision.cjs",
+  "kind": "engine_scenario",
+  "areas": [
+    "recover",
+    "virtual"
+  ],
+  "oracle": "js",
+  "input": {
+    "engine": {
+      "class": "fourmeme",
+      "trading_mode": "virtual",
+      "engine_config": {
+        "initialBalance": 1000
+      },
+      "experiment": {
+        "id": "exp-1",
+        "experiment_name": "virtual recovery fixture",
+        "status": "initializing",
+        "trading_mode": "virtual",
+        "blockchain": "bsc",
+        "config": {
+          "strategyId": "pack-pure",
+          "tradeAmount": 0.1
+        }
+      },
+      "base_config": {}
+    },
+    "db": {
+      "strategy_library": [
+        {
+          "id": "pack-pure",
+          "name": "pure",
+          "version": 1,
+          "definition": {
+            "buyLegs": [
+              {
+                "condition": "tokenAgeSec >= 3"
+              }
+            ],
+            "sellLegs": [
+              {
+                "condition": "profitPercent >= 20",
+                "cards": 1,
+                "bypassDebounce": true
+              }
+            ]
+          }
+        }
+      ],
+      "trades": [
+        {
+          "success": true,
+          "createdAt": "2026-09-29T00:00:00Z",
+          "tradeDirection": "buy",
+          "tokenAddress": "0xaaa",
+          "outputAmount": 100,
+          "inputAmount": 100,
+          "unitPrice": 1,
+          "metadata": {}
+        },
+        {
+          "success": true,
+          "createdAt": "2026-09-29T00:00:00Z",
+          "tradeDirection": "sell",
+          "tokenAddress": "0xaaa",
+          "outputAmount": 0,
+          "inputAmount": 150,
+          "unitPrice": 2,
+          "metadata": {}
+        }
+      ]
+    },
+    "clock": {
+      "start_ms": 1700000000000
+    }
+  },
+  "script": [
+    {
+      "op": "initialize"
+    },
+    {
+      "op": "inspect_recovery",
+      "id": "rec"
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "rec": {
+        "positions": {
+          "0xaaa": "100"
+        },
+        "cash": "899.9",
+        "tokenCards": {},
+        "tokenPoolStatus": {
+          "0xaaa": "bought"
+        },
+        "errorLogCount": 1,
+        "registeredTokens": [
+          "0xaaa"
+        ]
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "engine-scenario",
+    "recover",
+    "virtual"
+  ]
+}

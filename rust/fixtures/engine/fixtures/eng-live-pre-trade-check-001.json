@@ -1,0 +1,302 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-live-pre-trade-check-001",
+  "description": "assertMinOut pure L1 pre-trade guard (pass/boundary/reject/BURNIE/error branches; real JS preTradeCheck)",
+  "sourceTest": "test/_test_live_hardening.cjs [1]",
+  "kind": "module_contract",
+  "areas": [
+    "module_contract"
+  ],
+  "oracle": "js",
+  "input": {
+    "module_calls": [
+      {
+        "id": "c1",
+        "target": "traders.assert_min_out",
+        "args": {
+          "expectedOut": "100",
+          "decimals": 18,
+          "quoteOutRaw": "60000000000000000000",
+          "minOutRatio": 0.5,
+          "context": "t"
+        }
+      },
+      {
+        "id": "c2",
+        "target": "traders.assert_min_out",
+        "args": {
+          "expectedOut": "100",
+          "decimals": 18,
+          "quoteOutRaw": "50000000000000000000",
+          "minOutRatio": 0.5,
+          "context": "t"
+        }
+      },
+      {
+        "id": "c3",
+        "target": "traders.assert_min_out",
+        "args": {
+          "expectedOut": "100",
+          "decimals": 18,
+          "quoteOutRaw": "49900000000000000000",
+          "minOutRatio": 0.5,
+          "context": "t"
+        }
+      },
+      {
+        "id": "c4",
+        "target": "traders.assert_min_out",
+        "args": {
+          "expectedOut": "98855",
+          "decimals": 18,
+          "quoteOutRaw": "139340000000000000000",
+          "minOutRatio": 0.5,
+          "context": "sellToken 0xabc"
+        }
+      },
+      {
+        "id": "c5",
+        "target": "traders.assert_min_out",
+        "args": {
+          "decimals": 18,
+          "quoteOutRaw": "50000000000000000000",
+          "minOutRatio": 0.5,
+          "context": "t"
+        }
+      },
+      {
+        "id": "c6",
+        "target": "traders.assert_min_out",
+        "args": {
+          "expectedOut": null,
+          "decimals": 18,
+          "quoteOutRaw": "50000000000000000000",
+          "minOutRatio": 0.5,
+          "context": "t"
+        }
+      },
+      {
+        "id": "c7",
+        "target": "traders.assert_min_out",
+        "args": {
+          "expectedOut": "0",
+          "decimals": 18,
+          "quoteOutRaw": "50000000000000000000",
+          "minOutRatio": 0.5,
+          "context": "t"
+        }
+      },
+      {
+        "id": "c8",
+        "target": "traders.assert_min_out",
+        "args": {
+          "expectedOut": "100",
+          "decimals": 19,
+          "quoteOutRaw": "50000000000000000000",
+          "minOutRatio": 0.5,
+          "context": "t"
+        }
+      },
+      {
+        "id": "c9",
+        "target": "traders.assert_min_out",
+        "args": {
+          "expectedOut": "100",
+          "decimals": 18,
+          "quoteOutRaw": "50000000000000000000",
+          "minOutRatio": 0,
+          "context": "t"
+        }
+      },
+      {
+        "id": "c10",
+        "target": "traders.assert_min_out",
+        "args": {
+          "expectedOut": "100",
+          "decimals": 18,
+          "quoteOutRaw": "0",
+          "minOutRatio": 0.5,
+          "context": "t"
+        }
+      }
+    ]
+  },
+  "script": [
+    {
+      "op": "module_call",
+      "id": "c1",
+      "target": "traders.assert_min_out",
+      "args": {
+        "expectedOut": "100",
+        "decimals": 18,
+        "quoteOutRaw": "60000000000000000000",
+        "minOutRatio": 0.5,
+        "context": "t"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c2",
+      "target": "traders.assert_min_out",
+      "args": {
+        "expectedOut": "100",
+        "decimals": 18,
+        "quoteOutRaw": "50000000000000000000",
+        "minOutRatio": 0.5,
+        "context": "t"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c3",
+      "target": "traders.assert_min_out",
+      "args": {
+        "expectedOut": "100",
+        "decimals": 18,
+        "quoteOutRaw": "49900000000000000000",
+        "minOutRatio": 0.5,
+        "context": "t"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c4",
+      "target": "traders.assert_min_out",
+      "args": {
+        "expectedOut": "98855",
+        "decimals": 18,
+        "quoteOutRaw": "139340000000000000000",
+        "minOutRatio": 0.5,
+        "context": "sellToken 0xabc"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c5",
+      "target": "traders.assert_min_out",
+      "args": {
+        "decimals": 18,
+        "quoteOutRaw": "50000000000000000000",
+        "minOutRatio": 0.5,
+        "context": "t"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c6",
+      "target": "traders.assert_min_out",
+      "args": {
+        "expectedOut": null,
+        "decimals": 18,
+        "quoteOutRaw": "50000000000000000000",
+        "minOutRatio": 0.5,
+        "context": "t"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c7",
+      "target": "traders.assert_min_out",
+      "args": {
+        "expectedOut": "0",
+        "decimals": 18,
+        "quoteOutRaw": "50000000000000000000",
+        "minOutRatio": 0.5,
+        "context": "t"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c8",
+      "target": "traders.assert_min_out",
+      "args": {
+        "expectedOut": "100",
+        "decimals": 19,
+        "quoteOutRaw": "50000000000000000000",
+        "minOutRatio": 0.5,
+        "context": "t"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c9",
+      "target": "traders.assert_min_out",
+      "args": {
+        "expectedOut": "100",
+        "decimals": 18,
+        "quoteOutRaw": "50000000000000000000",
+        "minOutRatio": 0,
+        "context": "t"
+      }
+    },
+    {
+      "op": "module_call",
+      "id": "c10",
+      "target": "traders.assert_min_out",
+      "args": {
+        "expectedOut": "100",
+        "decimals": 18,
+        "quoteOutRaw": "0",
+        "minOutRatio": 0.5,
+        "context": "t"
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "c1": {
+        "ok": true,
+        "ratio": "0.600000",
+        "quoteOutUi": "60.00000000"
+      },
+      "c2": {
+        "ok": true,
+        "ratio": "0.500000",
+        "quoteOutUi": "50.00000000"
+      },
+      "c3": {
+        "ok": false,
+        "error": "t: [预成交校验] 拒绝执行: 报价到手 49.90000000 < 预期 100.00000000 × minOutRatio 0.5 (ratio=0.499000)"
+      },
+      "c4": {
+        "ok": false,
+        "error": "sellToken 0xabc: [预成交校验] 拒绝执行: 报价到手 139.34000000 < 预期 98855.00000000 × minOutRatio 0.5 (ratio=0.001410)"
+      },
+      "c5": {
+        "ok": false,
+        "error": "t: 预期到手校验参数缺失(expectedOut)，拒绝执行"
+      },
+      "c6": {
+        "ok": false,
+        "error": "t: 预期到手校验参数缺失(expectedOut)，拒绝执行"
+      },
+      "c7": {
+        "ok": false,
+        "error": "t: 预期到手校验参数非法(expectedOut=0)，拒绝执行"
+      },
+      "c8": {
+        "ok": false,
+        "error": "t: 预期到手校验参数非法(decimals=19)，拒绝执行"
+      },
+      "c9": {
+        "ok": false,
+        "error": "t: 预期到手校验参数非法(minOutRatio=0)，拒绝执行"
+      },
+      "c10": {
+        "ok": false,
+        "error": "t: 报价到手量非法(quoteOutRaw=0)，拒绝执行"
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "live",
+    "pre-trade-check"
+  ]
+}

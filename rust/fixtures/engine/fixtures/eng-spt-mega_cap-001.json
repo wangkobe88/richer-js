@@ -1,0 +1,63 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-spt-mega_cap-001",
+  "description": "sellPointType mega_cap classification (real JS SPT8 classifySellPointType)",
+  "sourceTest": "rust/fixtures/analysis/point-type/classify_sell_truth.json + _test_sell_point_type_router",
+  "kind": "sell_point_type_classify",
+  "areas": [
+    "sell_point_type"
+  ],
+  "oracle": "js",
+  "input": {
+    "factors": {
+      "marketCap": 50,
+      "boughtByPointType": "market_maker_rhythm_pit",
+      "tokenAgeAtMcap40Sec": 100
+    }
+  },
+  "script": [
+    {
+      "op": "classify_sell_point_type",
+      "id": "spt",
+      "factors": {
+        "marketCap": 50,
+        "boughtByPointType": "market_maker_rhythm_pit",
+        "tokenAgeAtMcap40Sec": 100
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "spt": {
+        "type": "mega_cap",
+        "label": "极高市值（价格已经足够高）",
+        "policy": {
+          "famousHold": "skip",
+          "smartHold": "skip",
+          "machineHold": "skip"
+        },
+        "version": "SPT8",
+        "snapshot": {
+          "boughtByPointType": "market_maker_rhythm_pit",
+          "marketCap": 50,
+          "tokenAgeAtMcap40Sec": 100
+        },
+        "note": "≥ 40 BNB ≈ $29.8K"
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [
+      "mega_cap"
+    ],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "tags": [
+    "sell-point-type",
+    "spt8",
+    "coverage"
+  ]
+}

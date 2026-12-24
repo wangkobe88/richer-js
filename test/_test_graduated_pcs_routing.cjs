@@ -139,6 +139,8 @@ console.log('[3] _executeSellLive 毕业票路由 PCS + options 分流');
             _isLive: true,
             _liveSlippagePct: 20, _liveMaxGasPriceGwei: 10, _liveMinOutRatio: 0.5,
             _factorAggregator: { getTokenState: () => gradState },
+            // 手工卖 latencyTrace 读取 token 平台（无票/无池时 null 安全）
+            _tokenPool: { getToken: () => ({ platform: 'fourmeme' }) },
             _getOnChainTokenBalance: async () => null,
             _getBnbUsd: () => 600,
             _ensurePcsTrader: async function () { this._pcsTrader = MARKER_PCS; return MARKER_PCS; },

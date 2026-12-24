@@ -1,0 +1,316 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-arm-high_hold_holder_shrink-001",
+  "description": "gate arm high_hold_holder_shrink evaluation (real JS evaluateFactorPreBuy; fp_arms_boundary.json arm_high_hold_holder_shrink__hit)",
+  "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_high_hold_holder_shrink__hit",
+  "kind": "arm_evaluate",
+  "areas": [
+    "gate_arm"
+  ],
+  "oracle": "js",
+  "input": {
+    "snapshot": {
+      "ticks": [
+        {
+          "dt": 1,
+          "side": "BUY",
+          "bnb": 0.05,
+          "tok": 100,
+          "wallet": "0xh0",
+          "priceBnb": 1,
+          "block": 1,
+          "txHash": "0xb0"
+        },
+        {
+          "dt": 2,
+          "side": "BUY",
+          "bnb": 0.05,
+          "tok": 100,
+          "wallet": "0xh1",
+          "priceBnb": 1.1,
+          "block": 1,
+          "txHash": "0xb1"
+        },
+        {
+          "dt": 3,
+          "side": "BUY",
+          "bnb": 0.05,
+          "tok": 100,
+          "wallet": "0xh2",
+          "priceBnb": 1.2,
+          "block": 1,
+          "txHash": "0xb2"
+        },
+        {
+          "dt": 4,
+          "side": "BUY",
+          "bnb": 0.05,
+          "tok": 100,
+          "wallet": "0xh3",
+          "priceBnb": 1.3,
+          "block": 1,
+          "txHash": "0xb3"
+        },
+        {
+          "dt": 5,
+          "side": "BUY",
+          "bnb": 0.05,
+          "tok": 100,
+          "wallet": "0xh4",
+          "priceBnb": 1.4,
+          "block": 1,
+          "txHash": "0xb4"
+        },
+        {
+          "dt": 10,
+          "side": "BUY",
+          "bnb": 0.05,
+          "tok": 100,
+          "wallet": "0xh5",
+          "priceBnb": 2,
+          "block": 2,
+          "txHash": "0xb5"
+        },
+        {
+          "dt": 11,
+          "side": "SELL",
+          "bnb": 0.05,
+          "tok": 100,
+          "wallet": "0xh0",
+          "priceBnb": 1.5,
+          "block": 3,
+          "txHash": "0xs0"
+        },
+        {
+          "dt": 11,
+          "side": "SELL",
+          "bnb": 0.05,
+          "tok": 100,
+          "wallet": "0xh1",
+          "priceBnb": 1.5,
+          "block": 3,
+          "txHash": "0xs1"
+        },
+        {
+          "dt": 11,
+          "side": "SELL",
+          "bnb": 0.05,
+          "tok": 100,
+          "wallet": "0xh2",
+          "priceBnb": 1.5,
+          "block": 3,
+          "txHash": "0xs2"
+        },
+        {
+          "dt": 11,
+          "side": "SELL",
+          "bnb": 0.05,
+          "tok": 100,
+          "wallet": "0xh3",
+          "priceBnb": 1.5,
+          "block": 3,
+          "txHash": "0xs3"
+        },
+        {
+          "dt": 11,
+          "side": "SELL",
+          "bnb": 0.05,
+          "tok": 100,
+          "wallet": "0xh4",
+          "priceBnb": 1.5,
+          "block": 3,
+          "txHash": "0xs4"
+        }
+      ],
+      "wallets": [
+        {
+          "maxBuyBnb": 0.2994
+        }
+      ],
+      "buyDerived": {
+        "activity": {
+          "nearTail10BuyN": 3,
+          "nearTail10SellBnb": 0.2
+        }
+      },
+      "cheatDerived": {}
+    },
+    "opts": {
+      "armAllow": [
+        "high_hold_holder_shrink"
+      ],
+      "pruneInactiveArms": true,
+      "trendFactors": {}
+    }
+  },
+  "script": [
+    {
+      "op": "arm_evaluate",
+      "id": "arm",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 1,
+            "side": "BUY",
+            "bnb": 0.05,
+            "tok": 100,
+            "wallet": "0xh0",
+            "priceBnb": 1,
+            "block": 1,
+            "txHash": "0xb0"
+          },
+          {
+            "dt": 2,
+            "side": "BUY",
+            "bnb": 0.05,
+            "tok": 100,
+            "wallet": "0xh1",
+            "priceBnb": 1.1,
+            "block": 1,
+            "txHash": "0xb1"
+          },
+          {
+            "dt": 3,
+            "side": "BUY",
+            "bnb": 0.05,
+            "tok": 100,
+            "wallet": "0xh2",
+            "priceBnb": 1.2,
+            "block": 1,
+            "txHash": "0xb2"
+          },
+          {
+            "dt": 4,
+            "side": "BUY",
+            "bnb": 0.05,
+            "tok": 100,
+            "wallet": "0xh3",
+            "priceBnb": 1.3,
+            "block": 1,
+            "txHash": "0xb3"
+          },
+          {
+            "dt": 5,
+            "side": "BUY",
+            "bnb": 0.05,
+            "tok": 100,
+            "wallet": "0xh4",
+            "priceBnb": 1.4,
+            "block": 1,
+            "txHash": "0xb4"
+          },
+          {
+            "dt": 10,
+            "side": "BUY",
+            "bnb": 0.05,
+            "tok": 100,
+            "wallet": "0xh5",
+            "priceBnb": 2,
+            "block": 2,
+            "txHash": "0xb5"
+          },
+          {
+            "dt": 11,
+            "side": "SELL",
+            "bnb": 0.05,
+            "tok": 100,
+            "wallet": "0xh0",
+            "priceBnb": 1.5,
+            "block": 3,
+            "txHash": "0xs0"
+          },
+          {
+            "dt": 11,
+            "side": "SELL",
+            "bnb": 0.05,
+            "tok": 100,
+            "wallet": "0xh1",
+            "priceBnb": 1.5,
+            "block": 3,
+            "txHash": "0xs1"
+          },
+          {
+            "dt": 11,
+            "side": "SELL",
+            "bnb": 0.05,
+            "tok": 100,
+            "wallet": "0xh2",
+            "priceBnb": 1.5,
+            "block": 3,
+            "txHash": "0xs2"
+          },
+          {
+            "dt": 11,
+            "side": "SELL",
+            "bnb": 0.05,
+            "tok": 100,
+            "wallet": "0xh3",
+            "priceBnb": 1.5,
+            "block": 3,
+            "txHash": "0xs3"
+          },
+          {
+            "dt": 11,
+            "side": "SELL",
+            "bnb": 0.05,
+            "tok": 100,
+            "wallet": "0xh4",
+            "priceBnb": 1.5,
+            "block": 3,
+            "txHash": "0xs4"
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3,
+            "nearTail10SellBnb": 0.2
+          }
+        },
+        "cheatDerived": {}
+      },
+      "opts": {
+        "armAllow": [
+          "high_hold_holder_shrink"
+        ],
+        "pruneInactiveArms": true,
+        "trendFactors": {}
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "arm": {
+        "pass": false,
+        "reason": "high_hold_holder_shrink",
+        "arms": [
+          "high_hold_holder_shrink"
+        ],
+        "rawHits": [
+          "high_hold_holder_shrink"
+        ],
+        "gateIds": [
+          "high_hold_holder_shrink"
+        ]
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [
+      "high_hold_holder_shrink"
+    ],
+    "factorKeys": []
+  },
+  "tags": [
+    "gate-arm",
+    "fp183",
+    "coverage"
+  ]
+}

@@ -1,0 +1,2200 @@
+{
+  "schemaVersion": 1,
+  "generator": "scripts/rust-parity/check-m5-coverage.cjs",
+  "spec": "docs/rust-migration/specs/richer-engine/abstract-engine-mechanisms.md §13.3.3 / §13.4 / §16.2",
+  "matrix": "docs/rust-migration/pointtype-arm-matrix.json",
+  "matrixBaselineCommit": "093732b360a3301b47c136114567afcf3b8284df",
+  "expectedCounts": {
+    "pointTypes": 29,
+    "sellPointTypes": 7,
+    "gateArms": 119,
+    "factorKeys": 490
+  },
+  "registryCrossCheck": {
+    "pass": true,
+    "sections": {
+      "pointTypes": {
+        "ok": true,
+        "matrixCount": 29,
+        "registryCount": 29,
+        "expected": 29,
+        "missingFromRegistry": [],
+        "extraInRegistry": []
+      },
+      "sellPointTypes": {
+        "ok": true,
+        "matrixCount": 7,
+        "registryCount": 7,
+        "expected": 7,
+        "missingFromRegistry": [],
+        "extraInRegistry": []
+      },
+      "gateArms": {
+        "ok": true,
+        "matrixCount": 119,
+        "registryCount": 119,
+        "expected": 119,
+        "missingFromRegistry": [],
+        "extraInRegistry": []
+      },
+      "factorKeys": {
+        "ok": true,
+        "matrixCount": 490,
+        "registryCount": 490,
+        "expected": 490,
+        "missingFromRegistry": [],
+        "extraInRegistry": []
+      }
+    },
+    "versions": {
+      "POINT_TYPE_VERSION": {
+        "matrix": "PT333",
+        "registry": "PT333",
+        "ok": true
+      },
+      "SELL_POINT_TYPE_VERSION": {
+        "matrix": "SPT8",
+        "registry": "SPT8",
+        "ok": true
+      },
+      "FACTOR_PREBUY_VERSION": {
+        "matrix": "FP183",
+        "registry": "FP183",
+        "ok": true
+      },
+      "CHEAT_FACTOR_VERSION": {
+        "matrix": "CF1",
+        "registry": "CF1",
+        "ok": true
+      },
+      "ACT_FRONT_FACTOR_VERSION": {
+        "matrix": "AF3",
+        "registry": "AF3",
+        "ok": true
+      },
+      "BUY_POINT_FACTOR_VERSION": {
+        "matrix": "BPF3",
+        "registry": "BPF3",
+        "ok": true
+      }
+    }
+  },
+  "registryFixtureCheck": {
+    "present": true,
+    "file": "rust/fixtures/analysis/factor-checks/registry_constants.json",
+    "expectedConstants": {
+      "FACTOR_PREBUY_VERSION": "FP183",
+      "CHEAT_FACTOR_VERSION": "CF1",
+      "ACT_FRONT_FACTOR_VERSION": "AF3",
+      "BUY_POINT_FACTOR_VERSION": "BPF3",
+      "GATE_LAYER_VERSION": "GL2",
+      "GATE_CHAIN": [
+        "fp",
+        "tpa",
+        "af",
+        "cheat",
+        "bp"
+      ],
+      "DEFAULT_BP_PASS_LEVELS": [
+        "good",
+        "neutral"
+      ],
+      "AF_REJECT_PATHS": [
+        "reject_low",
+        "reject_ultra",
+        "reject_wash"
+      ],
+      "AF_SKIP_CHEAT_PATHS": [
+        "burst_exempt",
+        "restart_exempt",
+        "high_skip"
+      ]
+    },
+    "checkedKeys": [
+      "FACTOR_PREBUY_VERSION",
+      "CHEAT_FACTOR_VERSION",
+      "ACT_FRONT_FACTOR_VERSION",
+      "BUY_POINT_FACTOR_VERSION"
+    ],
+    "mismatches": [],
+    "matches": true
+  },
+  "engineFixtures": {
+    "index": "rust/fixtures/engine/index.json",
+    "coverage": {
+      "pointTypes": {
+        "universe": 29,
+        "covered": 29,
+        "missing": [],
+        "byFixture": {
+          "downtrend_recovery_reentry": [
+            "eng-pt-downtrend_recovery_reentry-001"
+          ],
+          "early_pullback_hold_refined": [
+            "eng-pt-early_pullback_hold_refined-001"
+          ],
+          "early_sell_absorption_rebound": [
+            "eng-pt-early_sell_absorption_rebound-001"
+          ],
+          "epr_absorption": [
+            "eng-pt-epr_absorption-001"
+          ],
+          "famous_holder_cold_pit": [
+            "eng-pt-famous_holder_cold_pit-001"
+          ],
+          "high_hold_retail": [
+            "eng-pt-high_hold_retail-001"
+          ],
+          "high_momentum_cool_turnover": [
+            "eng-pt-high_momentum_cool_turnover-001"
+          ],
+          "late_pit_shakeout_reclaim": [
+            "eng-pt-late_pit_shakeout_reclaim-001"
+          ],
+          "market_maker_late_pit": [
+            "eng-pt-market_maker_late_pit-001"
+          ],
+          "market_maker_low_pit": [
+            "eng-pt-market_maker_low_pit-001"
+          ],
+          "market_maker_regular_pit": [
+            "eng-pt-market_maker_regular_pit-001"
+          ],
+          "market_maker_rhythm_pit": [
+            "eng-pt-market_maker_rhythm_pit-001"
+          ],
+          "mm_early_absorption_rebound": [
+            "eng-pt-mm_early_absorption_rebound-001"
+          ],
+          "mm_early_confirm": [
+            "eng-pt-mm_early_confirm-001"
+          ],
+          "mm_early_organic_absorption": [
+            "eng-pt-mm_early_organic_absorption-001"
+          ],
+          "mm_early_organic_momentum": [
+            "eng-pt-mm_early_organic_momentum-001"
+          ],
+          "mm_early_sellpoint": [
+            "eng-pt-mm_early_sellpoint-001"
+          ],
+          "mm_early_sellpoint_block": [
+            "eng-pt-mm_early_sellpoint_block-001"
+          ],
+          "mm_early_sellpoint_effective_buy": [
+            "eng-pt-mm_early_sellpoint_effective_buy-001"
+          ],
+          "mm_early_sellpoint_famous": [
+            "eng-pt-mm_early_sellpoint_famous-001"
+          ],
+          "mm_early_sellpoint_peakcap": [
+            "eng-pt-mm_early_sellpoint_peakcap-001"
+          ],
+          "normal": [
+            "eng-pt-normal-001"
+          ],
+          "quiet_hold_low_turnover": [
+            "eng-pt-quiet_hold_low_turnover-001"
+          ],
+          "smart_money_trend_climb": [
+            "eng-pt-smart_money_trend_climb-001"
+          ],
+          "stall_recovery_reentry": [
+            "eng-pt-stall_recovery_reentry-001"
+          ],
+          "steady_trend_climb": [
+            "eng-pt-steady_trend_climb-001"
+          ],
+          "strongbacker_solo_dance": [
+            "eng-pt-strongbacker_solo_dance-001"
+          ],
+          "suspected_weak_zhuang": [
+            "eng-pt-suspected_weak_zhuang-001"
+          ],
+          "unfired_low_activity": [
+            "eng-pt-unfired_low_activity-001"
+          ]
+        }
+      },
+      "sellPointTypes": {
+        "universe": 7,
+        "covered": 7,
+        "missing": [],
+        "byFixture": {
+          "high_cap": [
+            "eng-spt-high_cap-001"
+          ],
+          "low_cap": [
+            "eng-spt-low_cap-001"
+          ],
+          "market_maker_loss": [
+            "eng-spt-market_maker_loss-001"
+          ],
+          "mega_cap": [
+            "eng-spt-mega_cap-001"
+          ],
+          "mid_cap": [
+            "eng-spt-mid_cap-001"
+          ],
+          "normal": [
+            "eng-spt-normal-001"
+          ],
+          "ultra_cap": [
+            "eng-spt-ultra_cap-001"
+          ]
+        }
+      },
+      "gateArms": {
+        "universe": 119,
+        "covered": 119,
+        "missing": [],
+        "byFixture": {
+          "confirm_age_stale": [
+            "eng-arm-confirm_age_stale-001"
+          ],
+          "crowd_buy_in": [
+            "eng-arm-crowd_buy_in-001"
+          ],
+          "dev_unwound": [
+            "eng-arm-dev_unwound-001"
+          ],
+          "dust_padded_crowd": [
+            "eng-arm-dust_padded_crowd-001"
+          ],
+          "epr_abs_fall_stale": [
+            "eng-arm-epr_abs_fall_stale-001"
+          ],
+          "epr_abs_max_block_buy_wallets_low": [
+            "eng-arm-epr_abs_max_block_buy_wallets_low-001"
+          ],
+          "epr_abs_mcap_from_peak_high": [
+            "eng-arm-epr_abs_mcap_from_peak_high-001"
+          ],
+          "epr_first_block_pump": [
+            "eng-arm-epr_first_block_pump-001"
+          ],
+          "epr_gmgn_crowd_high": [
+            "eng-arm-epr_gmgn_crowd_high-001"
+          ],
+          "epr_launch_above_240": [
+            "eng-arm-epr_launch_above_240-001"
+          ],
+          "epr_launch_below_140": [
+            "eng-arm-epr_launch_below_140-001"
+          ],
+          "epr_lifetime_volume_high": [
+            "eng-arm-epr_lifetime_volume_high-001"
+          ],
+          "epr_rebound_chase_5s_high": [
+            "eng-arm-epr_rebound_chase_5s_high-001"
+          ],
+          "fam_holding": [
+            "eng-arm-fam_holding-001"
+          ],
+          "gap_split": [
+            "eng-arm-gap_split-001"
+          ],
+          "hhr_price_vs_mean180_low": [
+            "eng-arm-hhr_price_vs_mean180_low-001"
+          ],
+          "hhr_weak_rebound_low": [
+            "eng-arm-hhr_weak_rebound_low-001"
+          ],
+          "high_hold_60s_band": [
+            "eng-arm-high_hold_60s_band-001"
+          ],
+          "high_hold_act90_heavy": [
+            "eng-arm-high_hold_act90_heavy-001"
+          ],
+          "high_hold_anchor_whale_buy": [
+            "eng-arm-high_hold_anchor_whale_buy-001"
+          ],
+          "high_hold_block_liquidity_heavy": [
+            "eng-arm-high_hold_block_liquidity_heavy-001"
+          ],
+          "high_hold_burst_wave_sell_heavy": [
+            "eng-arm-high_hold_burst_wave_sell_heavy-001"
+          ],
+          "high_hold_gap90": [
+            "eng-arm-high_hold_gap90-001"
+          ],
+          "high_hold_holder_shrink": [
+            "eng-arm-high_hold_holder_shrink-001"
+          ],
+          "high_hold_launch_big_buy_thin": [
+            "eng-arm-high_hold_launch_big_buy_thin-001"
+          ],
+          "high_hold_launch_mcap_dump": [
+            "eng-arm-high_hold_launch_mcap_dump-001"
+          ],
+          "high_hold_long_gap": [
+            "eng-arm-high_hold_long_gap-001"
+          ],
+          "high_hold_ma60_deep_fall": [
+            "eng-arm-high_hold_ma60_deep_fall-001"
+          ],
+          "high_hold_machine_net_buy": [
+            "eng-arm-high_hold_machine_net_buy-001"
+          ],
+          "high_hold_mean180_premium": [
+            "eng-arm-high_hold_mean180_premium-001"
+          ],
+          "high_hold_near_peak_high_cap": [
+            "eng-arm-high_hold_near_peak_high_cap-001"
+          ],
+          "high_hold_net_buy_negative": [
+            "eng-arm-high_hold_net_buy_negative-001"
+          ],
+          "high_hold_peak_dry": [
+            "eng-arm-high_hold_peak_dry-001"
+          ],
+          "high_hold_rise_concentration_low": [
+            "eng-arm-high_hold_rise_concentration_low-001"
+          ],
+          "high_hold_sell_tick_heavy": [
+            "eng-arm-high_hold_sell_tick_heavy-001"
+          ],
+          "high_hold_sybil_cluster_overhang": [
+            "eng-arm-high_hold_sybil_cluster_overhang-001"
+          ],
+          "high_hold_thin_roundtrip": [
+            "eng-arm-high_hold_thin_roundtrip-001"
+          ],
+          "high_hold_thin_turnover": [
+            "eng-arm-high_hold_thin_turnover-001"
+          ],
+          "hmct_chg30_overextended": [
+            "eng-arm-hmct_chg30_overextended-001"
+          ],
+          "hmct_holders_ex_dust_low": [
+            "eng-arm-hmct_holders_ex_dust_low-001"
+          ],
+          "hmct_sybil_cluster_thin": [
+            "eng-arm-hmct_sybil_cluster_thin-001"
+          ],
+          "holder_trend_loss": [
+            "eng-arm-holder_trend_loss-001"
+          ],
+          "late_reheat": [
+            "eng-arm-late_reheat-001"
+          ],
+          "launch_bundle_dom": [
+            "eng-arm-launch_bundle_dom-001"
+          ],
+          "market_newborn_hot": [
+            "eng-arm-market_newborn_hot-001"
+          ],
+          "mm_big_block_buy": [
+            "eng-arm-mm_big_block_buy-001"
+          ],
+          "mm_big_buyer_dumping": [
+            "eng-arm-mm_big_buyer_dumping-001"
+          ],
+          "mm_burst_then_dry": [
+            "eng-arm-mm_burst_then_dry-001"
+          ],
+          "mm_dev_partial_sell": [
+            "eng-arm-mm_dev_partial_sell-001"
+          ],
+          "mm_double_giant_block": [
+            "eng-arm-mm_double_giant_block-001"
+          ],
+          "mm_early_age_since_first_big_buy_recent": [
+            "eng-arm-mm_early_age_since_first_big_buy_recent-001"
+          ],
+          "mm_early_block_liq_uniform": [
+            "eng-arm-mm_early_block_liq_uniform-001"
+          ],
+          "mm_early_fall_leg_stale": [
+            "eng-arm-mm_early_fall_leg_stale-001"
+          ],
+          "mm_early_first_block_pump": [
+            "eng-arm-mm_early_first_block_pump-001"
+          ],
+          "mm_early_first_block_share_high": [
+            "eng-arm-mm_early_first_block_share_high-001"
+          ],
+          "mm_early_high_ath": [
+            "eng-arm-mm_early_high_ath-001"
+          ],
+          "mm_early_holders_crowded": [
+            "eng-arm-mm_early_holders_crowded-001"
+          ],
+          "mm_early_huge_block_buy": [
+            "eng-arm-mm_early_huge_block_buy-001"
+          ],
+          "mm_early_low_block_net_buy": [
+            "eng-arm-mm_early_low_block_net_buy-001"
+          ],
+          "mm_early_low_exact_sell": [
+            "eng-arm-mm_early_low_exact_sell-001"
+          ],
+          "mm_early_micro_bundle_single": [
+            "eng-arm-mm_early_micro_bundle_single-001"
+          ],
+          "mm_early_never_dipped_floor": [
+            "eng-arm-mm_early_never_dipped_floor-001"
+          ],
+          "mm_early_post_peak_liq_high": [
+            "eng-arm-mm_early_post_peak_liq_high-001"
+          ],
+          "mm_early_real_holders_thin": [
+            "eng-arm-mm_early_real_holders_thin-001"
+          ],
+          "mm_early_same_wallet_roundtrip": [
+            "eng-arm-mm_early_same_wallet_roundtrip-001"
+          ],
+          "mm_early_sellpoint_famous_sell_high": [
+            "eng-arm-mm_early_sellpoint_famous_sell_high-001"
+          ],
+          "mm_early_wave_crowd": [
+            "eng-arm-mm_early_wave_crowd-001"
+          ],
+          "mm_early_weak_momentum": [
+            "eng-arm-mm_early_weak_momentum-001"
+          ],
+          "mm_exact_roundtrip": [
+            "eng-arm-mm_exact_roundtrip-001"
+          ],
+          "mm_famous_heavy": [
+            "eng-arm-mm_famous_heavy-001"
+          ],
+          "mm_fast_block_pull": [
+            "eng-arm-mm_fast_block_pull-001"
+          ],
+          "mm_first_big_buy_blocks": [
+            "eng-arm-mm_first_big_buy_blocks-001"
+          ],
+          "mm_first_big_buy_stale": [
+            "eng-arm-mm_first_big_buy_stale-001"
+          ],
+          "mm_first_block_pump_fade": [
+            "eng-arm-mm_first_block_pump_fade-001"
+          ],
+          "mm_first_block_small_bundle": [
+            "eng-arm-mm_first_block_small_bundle-001"
+          ],
+          "mm_giant_buy_block": [
+            "eng-arm-mm_giant_buy_block-001"
+          ],
+          "mm_heavy_sell_pressure": [
+            "eng-arm-mm_heavy_sell_pressure-001"
+          ],
+          "mm_holder_fast_drawdown_rebound": [
+            "eng-arm-mm_holder_fast_drawdown_rebound-001"
+          ],
+          "mm_holder_recent4_no_growth": [
+            "eng-arm-mm_holder_recent4_no_growth-001"
+          ],
+          "mm_holder_recent4_weak": [
+            "eng-arm-mm_holder_recent4_weak-001"
+          ],
+          "mm_holder_stall": [
+            "eng-arm-mm_holder_stall-001"
+          ],
+          "mm_late_no_pit_drop": [
+            "eng-arm-mm_late_no_pit_drop-001"
+          ],
+          "mm_late_shape_broken": [
+            "eng-arm-mm_late_shape_broken-001"
+          ],
+          "mm_late_weak_rebound_pit": [
+            "eng-arm-mm_late_weak_rebound_pit-001"
+          ],
+          "mm_launch_break_big_age": [
+            "eng-arm-mm_launch_break_big_age-001"
+          ],
+          "mm_low_block_liquidity": [
+            "eng-arm-mm_low_block_liquidity-001"
+          ],
+          "mm_machine_net_buy_heavy": [
+            "eng-arm-mm_machine_net_buy_heavy-001"
+          ],
+          "mm_micro_bundle_streak": [
+            "eng-arm-mm_micro_bundle_streak-001"
+          ],
+          "mm_multi_wallet_bundle": [
+            "eng-arm-mm_multi_wallet_bundle-001"
+          ],
+          "mm_no_buyer_after_first_wave": [
+            "eng-arm-mm_no_buyer_after_first_wave-001"
+          ],
+          "mm_notorious_holder": [
+            "eng-arm-mm_notorious_holder-001"
+          ],
+          "mm_post_peak_dry": [
+            "eng-arm-mm_post_peak_dry-001"
+          ],
+          "mm_post_peak_small_buy_dominant": [
+            "eng-arm-mm_post_peak_small_buy_dominant-001"
+          ],
+          "mm_pulse_leg": [
+            "eng-arm-mm_pulse_leg-001"
+          ],
+          "mm_pure_pair_share": [
+            "eng-arm-mm_pure_pair_share-001"
+          ],
+          "mm_recent_block_rise": [
+            "eng-arm-mm_recent_block_rise-001"
+          ],
+          "mm_reg_act15s_overheated": [
+            "eng-arm-mm_reg_act15s_overheated-001"
+          ],
+          "mm_reg_blk_net_buy_weak": [
+            "eng-arm-mm_reg_blk_net_buy_weak-001"
+          ],
+          "mm_reg_effective_buyers_thin": [
+            "eng-arm-mm_reg_effective_buyers_thin-001"
+          ],
+          "mm_reg_launch_bundle_cluster_dom": [
+            "eng-arm-mm_reg_launch_bundle_cluster_dom-001"
+          ],
+          "mm_reg_post_gap_buy_thin": [
+            "eng-arm-mm_reg_post_gap_buy_thin-001"
+          ],
+          "mm_small_bundle_share_high": [
+            "eng-arm-mm_small_bundle_share_high-001"
+          ],
+          "mm_tail_quiet": [
+            "eng-arm-mm_tail_quiet-001"
+          ],
+          "mm_thin_main_blocks": [
+            "eng-arm-mm_thin_main_blocks-001"
+          ],
+          "mm_top2_bundle_hold_low": [
+            "eng-arm-mm_top2_bundle_hold_low-001"
+          ],
+          "mm_uniform_buy_amount": [
+            "eng-arm-mm_uniform_buy_amount-001"
+          ],
+          "organic_dev_selfbuy_high": [
+            "eng-arm-organic_dev_selfbuy_high-001"
+          ],
+          "organic_max_block_buy_wallets_low": [
+            "eng-arm-organic_max_block_buy_wallets_low-001"
+          ],
+          "prior_buyers_gone": [
+            "eng-arm-prior_buyers_gone-001"
+          ],
+          "quiet_hold_mcap_low": [
+            "eng-arm-quiet_hold_mcap_low-001"
+          ],
+          "quiet_hold_post_bigbuy_churn_high": [
+            "eng-arm-quiet_hold_post_bigbuy_churn_high-001"
+          ],
+          "quiet_hold_top2_concentrated": [
+            "eng-arm-quiet_hold_top2_concentrated-001"
+          ],
+          "rise_leg_absent": [
+            "eng-arm-rise_leg_absent-001"
+          ],
+          "rise_leg_start_high": [
+            "eng-arm-rise_leg_start_high-001"
+          ],
+          "rise_leg_too_short": [
+            "eng-arm-rise_leg_too_short-001"
+          ],
+          "spike_end_entry": [
+            "eng-arm-spike_end_entry-001"
+          ],
+          "split_buy": [
+            "eng-arm-split_buy-001"
+          ],
+          "tiny_buy_crowd": [
+            "eng-arm-tiny_buy_crowd-001"
+          ],
+          "wash_wallet": [
+            "eng-arm-wash_wallet-001"
+          ]
+        }
+      },
+      "factorKeys": {
+        "universe": 490,
+        "covered": 490,
+        "missing": [],
+        "byFixture": {
+          "actAvgTradeBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "actBuyBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "actBuyers": [
+            "eng-key-trend-factors-001"
+          ],
+          "actNetBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "actNewTraders": [
+            "eng-key-trend-factors-001"
+          ],
+          "actNewTradersRatio": [
+            "eng-key-trend-factors-001"
+          ],
+          "actSellBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "actSellers": [
+            "eng-key-trend-factors-001"
+          ],
+          "actTotalBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "actTotalBnb15s": [
+            "eng-key-trend-factors-001"
+          ],
+          "actTotalBnb300s": [
+            "eng-key-trend-factors-001"
+          ],
+          "actTotalBnb30s": [
+            "eng-key-trend-factors-001"
+          ],
+          "actTotalBnb60Ex15": [
+            "eng-key-trend-factors-001"
+          ],
+          "actTotalBnb60Ex15Buy": [
+            "eng-key-trend-factors-001"
+          ],
+          "actTotalBnb60s": [
+            "eng-key-trend-factors-001"
+          ],
+          "actTotalBnb90Ex60": [
+            "eng-key-trend-factors-001"
+          ],
+          "actTotalBnb90Ex60Buy": [
+            "eng-key-trend-factors-001"
+          ],
+          "actTotalBnb90s": [
+            "eng-key-trend-factors-001"
+          ],
+          "actTraders": [
+            "eng-key-trend-factors-001"
+          ],
+          "actTradersPerBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "actTrades": [
+            "eng-key-trend-factors-001"
+          ],
+          "actTradesPerSec": [
+            "eng-key-trend-factors-001"
+          ],
+          "actTradesPerSec30s": [
+            "eng-key-trend-factors-001"
+          ],
+          "age": [
+            "eng-key-trend-factors-001"
+          ],
+          "anchor15sMaxBuyBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "anchorTickIsBuy": [
+            "eng-key-trend-factors-001"
+          ],
+          "athVsFloorPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "athVsLaunchPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "bigBuyersCount": [
+            "eng-key-trend-factors-001"
+          ],
+          "bigBuyersHeldDust": [
+            "eng-key-trend-factors-001"
+          ],
+          "bigHolderPresent": [
+            "eng-key-trend-factors-001"
+          ],
+          "bigHolderShare": [
+            "eng-key-trend-factors-001"
+          ],
+          "bigHolderTotal": [
+            "eng-key-trend-factors-001"
+          ],
+          "blkNetBuyRatioPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "blockGapLe1Pct16": [
+            "eng-key-trend-factors-001"
+          ],
+          "blockGapLe1Pct64": [
+            "eng-key-trend-factors-001"
+          ],
+          "blockLiquidityCv": [
+            "eng-key-trend-factors-001"
+          ],
+          "blockLiquidityMedBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "boughtByPointType": [
+            "eng-key-trend-factors-001"
+          ],
+          "bpHolderConcentration": [
+            "eng-key-trend-factors-001"
+          ],
+          "bundle2WalletBnbSharePct": [
+            "eng-key-trend-factors-001"
+          ],
+          "bundle2WalletBnbShareWin32Pct": [
+            "eng-key-trend-factors-001"
+          ],
+          "bundle2WalletBnbShareWinPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "bundle4WalletBuyerSharePct": [
+            "eng-key-trend-factors-001"
+          ],
+          "bundle4WalletPerWalletMedianBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "bundleBlockDensityPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "bundleClusterAmountRatio": [
+            "eng-key-trend-factors-001"
+          ],
+          "bundleClusterEvenGap": [
+            "eng-key-trend-factors-001"
+          ],
+          "bundleClusterHoldCircPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "bundleClusterSameTrader": [
+            "eng-key-trend-factors-001"
+          ],
+          "bundleClusterSharePct": [
+            "eng-key-trend-factors-001"
+          ],
+          "bundleClusterSize": [
+            "eng-key-trend-factors-001"
+          ],
+          "bundledAvgTradeBnb300": [
+            "eng-key-trend-factors-001"
+          ],
+          "bundledEffBuyers300": [
+            "eng-key-trend-factors-001"
+          ],
+          "burstStallMs": [
+            "eng-key-trend-factors-001"
+          ],
+          "burstWaveBuyBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "burstWaveBuyN": [
+            "eng-key-trend-factors-001"
+          ],
+          "burstWaveSec": [
+            "eng-key-trend-factors-001"
+          ],
+          "burstWaveSellBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "buyAmountCoreCount": [
+            "eng-key-trend-factors-001"
+          ],
+          "buyAmountCoreRatio": [
+            "eng-key-trend-factors-001"
+          ],
+          "buyCount": [
+            "eng-key-trend-factors-001"
+          ],
+          "buyCount60s": [
+            "eng-key-trend-factors-001"
+          ],
+          "buyCountRatioPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "buyExecutedAt": [
+            "eng-key-trend-factors-001"
+          ],
+          "buyExecutedPriceBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "buyPrice": [
+            "eng-key-trend-factors-001"
+          ],
+          "buyPriceBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "buySignalAt": [
+            "eng-key-trend-factors-001"
+          ],
+          "buyTickBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "buyVolumeBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "buyVolumeBnbExSybil": [
+            "eng-key-trend-factors-001"
+          ],
+          "buyVolumeBnbSinceFirstBigBuy05": [
+            "eng-key-trend-factors-001"
+          ],
+          "buyVolumeBnbSinceFirstBigBuy08": [
+            "eng-key-trend-factors-001"
+          ],
+          "buyWallets": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatAbnormalBehaviorRatio": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatActivityLevel": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatAmountTiering": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatAnchorBuySellRatio": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatBlocked": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatBundledDominance": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatBurstMaxGapSec": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatBurstSpikeConcentration": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatBurstWaveBuyBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatBurstWaveWallets": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatBuyerWalletCount": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatClusterHoldSupplyPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatCoordinatedSellBack": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatCreatorFrontRun": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatCreatorPeakHoldSupplyPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatCrewBuyBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatCrewWallets": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatEqualAmountSplit": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatEqualBandHoldCircPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatEqualBandHoldPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatExactEqualBlockBuyPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatGrade": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatHoldingsBalance": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatInsiderSellBuyPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatInsiderSellPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatInsiderSellWallets": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatInsiderSupplyCodeLevel": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatInsiderSupplySell": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatMaxBlockBuyCount": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatMaxBlockBuyPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatMaxBlockPreGapSec": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatNoBuySellPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatNoBuySellVolumePctExCreator": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatNoBuySellWalletsExCreator": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatRouterEntryBuyPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatSameAmountWalletPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatSameBlockBuyWave": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatSameBlockHoldCircPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatSameBlockHoldPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatSellDispersion": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatSlowGrindPump": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatSpikeBuyPctInBurst": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatSpikeHoldPctAll": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatStallBurstWave": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatStrongBackerPressure": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatStrongbackerLike": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatT1PlusClusterSupplyPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatTop1HoldCircPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatTop1HoldSupplyPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatTop1Top2FirstBuyGapSec": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatTop1Top2HoldSupplyPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatTop2HoldSupplyPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatUnhealthyGrades": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatWashPair": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatWashPairBuyPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatWashPairCodeLevel": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatWashPairCount": [
+            "eng-key-trend-factors-001"
+          ],
+          "cheatWashPairSellPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "chg10Pct": [
+            "eng-key-trend-factors-001"
+          ],
+          "chg300Pct": [
+            "eng-key-trend-factors-001"
+          ],
+          "chg30Pct": [
+            "eng-key-trend-factors-001"
+          ],
+          "chg3Pct": [
+            "eng-key-trend-factors-001"
+          ],
+          "chg5Pct": [
+            "eng-key-trend-factors-001"
+          ],
+          "chg60Pct": [
+            "eng-key-trend-factors-001"
+          ],
+          "collectionPrice": [
+            "eng-key-trend-factors-001"
+          ],
+          "counterpartyOverlapRate": [
+            "eng-key-trend-factors-001"
+          ],
+          "counterpartyOverlapVolume": [
+            "eng-key-trend-factors-001"
+          ],
+          "crashSpeedPctPerSec": [
+            "eng-key-trend-factors-001"
+          ],
+          "crossWalletExactSellCount": [
+            "eng-key-trend-factors-001"
+          ],
+          "crowdWallets30s": [
+            "eng-key-trend-factors-001"
+          ],
+          "curBlockBuyBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "curBlockChgPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "curBlockSellBundleDump": [
+            "eng-key-trend-factors-001"
+          ],
+          "curBlockSellSharePct": [
+            "eng-key-trend-factors-001"
+          ],
+          "curBlockTotalBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "currentPrice": [
+            "eng-key-trend-factors-001"
+          ],
+          "currentPriceBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "currentVsFloorPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "currentVsLaunchPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "dataCollectionRound": [
+            "eng-key-trend-factors-001"
+          ],
+          "devHoldSupplyPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "devSelfBuySupplyPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "dipActive": [
+            "eng-key-trend-factors-001"
+          ],
+          "dipPreHighMcap": [
+            "eng-key-trend-factors-001"
+          ],
+          "dipReboundPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "dipTriggerDropPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "drawdownFromHighest": [
+            "eng-key-trend-factors-001"
+          ],
+          "drawdownFromHighestSinceLastBuy": [
+            "eng-key-trend-factors-001"
+          ],
+          "dumpingBuyerLastSellSec": [
+            "eng-key-trend-factors-001"
+          ],
+          "dumpingBuyerMaxBuyBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "earlyReturn": [
+            "eng-key-trend-factors-001"
+          ],
+          "entryActTotalBnb30s": [
+            "eng-key-trend-factors-001"
+          ],
+          "entryBundleBuyClusters": [
+            "eng-key-trend-factors-001"
+          ],
+          "entryBundlePairGapSec": [
+            "eng-key-trend-factors-001"
+          ],
+          "entryMarketCap": [
+            "eng-key-trend-factors-001"
+          ],
+          "entryPremiseFailed": [
+            "eng-key-trend-factors-001"
+          ],
+          "entrySmallSellBundleWallets": [
+            "eng-key-trend-factors-001"
+          ],
+          "entryWeakZhuangShape": [
+            "eng-key-trend-factors-001"
+          ],
+          "evenClusterGroups": [
+            "eng-key-trend-factors-001"
+          ],
+          "evenClusterHoldCircPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "evenClusterWallets": [
+            "eng-key-trend-factors-001"
+          ],
+          "exactRoundTripSellSharePct": [
+            "eng-key-trend-factors-001"
+          ],
+          "exactRoundTripWalletSharePct": [
+            "eng-key-trend-factors-001"
+          ],
+          "factorPreBuyBlocked": [
+            "eng-key-trend-factors-001"
+          ],
+          "factorPreBuyReason": [
+            "eng-key-trend-factors-001"
+          ],
+          "fallLegDepthPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "fallLegDepthPctAfterEntry": [
+            "eng-key-trend-factors-001"
+          ],
+          "fallLegDepthPctFlex": [
+            "eng-key-trend-factors-001"
+          ],
+          "fallLegDepthPctFlexAfterEntry": [
+            "eng-key-trend-factors-001"
+          ],
+          "fallLegMaxDrop3sPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "fallLegSec": [
+            "eng-key-trend-factors-001"
+          ],
+          "fallLegSecAfterEntry": [
+            "eng-key-trend-factors-001"
+          ],
+          "fallLegSecFlex": [
+            "eng-key-trend-factors-001"
+          ],
+          "fallLegSecFlexAfterEntry": [
+            "eng-key-trend-factors-001"
+          ],
+          "famousBuySharePct": [
+            "eng-key-trend-factors-001"
+          ],
+          "famousCopyWalletCircPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "famousCopyWalletSupplyPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "famousEarlyBuySharePct": [
+            "eng-key-trend-factors-001"
+          ],
+          "famousFollowSlotMaxWallets": [
+            "eng-key-trend-factors-001"
+          ],
+          "famousHoldSharePct": [
+            "eng-key-trend-factors-001"
+          ],
+          "famousHolderBuyBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "famousHolderBuyN": [
+            "eng-key-trend-factors-001"
+          ],
+          "famousHolderHoldSharePct": [
+            "eng-key-trend-factors-001"
+          ],
+          "famousHolderSinceBuySec": [
+            "eng-key-trend-factors-001"
+          ],
+          "famousLifetimeBuyBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "famousLifetimeBuyN": [
+            "eng-key-trend-factors-001"
+          ],
+          "famousPartialBuyBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "famousPartialBuyN": [
+            "eng-key-trend-factors-001"
+          ],
+          "famousPartialHoldSharePct": [
+            "eng-key-trend-factors-001"
+          ],
+          "famousPartialSinceBuySec": [
+            "eng-key-trend-factors-001"
+          ],
+          "famousParticipantWallets": [
+            "eng-key-trend-factors-001"
+          ],
+          "famousScalperBuyBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "famousScalperBuyN": [
+            "eng-key-trend-factors-001"
+          ],
+          "famousScalperHoldSharePct": [
+            "eng-key-trend-factors-001"
+          ],
+          "famousScalperSinceBuySec": [
+            "eng-key-trend-factors-001"
+          ],
+          "famousSellPendingSec": [
+            "eng-key-trend-factors-001"
+          ],
+          "famousSwingBuyBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "famousSwingBuyN": [
+            "eng-key-trend-factors-001"
+          ],
+          "famousSwingHoldSharePct": [
+            "eng-key-trend-factors-001"
+          ],
+          "famousSwingSinceBuySec": [
+            "eng-key-trend-factors-001"
+          ],
+          "fdv": [
+            "eng-key-trend-factors-001"
+          ],
+          "firstBigBuyerHoldPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "firstBlockBuyAmountSharePct": [
+            "eng-key-trend-factors-001"
+          ],
+          "firstBlockBuyMaxWalletBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "firstBlockBuyShare": [
+            "eng-key-trend-factors-001"
+          ],
+          "firstBlockBuySupplyPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "firstBlockBuyTotalBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "firstBlockRiseFromLaunchPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "firstPrice": [
+            "eng-key-trend-factors-001"
+          ],
+          "firstPriceBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "freshWalletHoldPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "gmgnEntryChecked": [
+            "eng-key-trend-factors-001"
+          ],
+          "gmgnEntryPresent": [
+            "eng-key-trend-factors-001"
+          ],
+          "gmgnEntryRenownedWallets": [
+            "eng-key-trend-factors-001"
+          ],
+          "gmgnEntrySmartWallets": [
+            "eng-key-trend-factors-001"
+          ],
+          "gmgnEntryWhaleWallets": [
+            "eng-key-trend-factors-001"
+          ],
+          "gmgnProfiledBuyerPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "gmgnRouterBuySharePct": [
+            "eng-key-trend-factors-001"
+          ],
+          "gmgnUserPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "graduationProgress": [
+            "eng-key-trend-factors-001"
+          ],
+          "highestHolderCountSinceLastBuy": [
+            "eng-key-trend-factors-001"
+          ],
+          "highestPrice": [
+            "eng-key-trend-factors-001"
+          ],
+          "highestPriceSinceLastBuy": [
+            "eng-key-trend-factors-001"
+          ],
+          "highestPriceTimestamp": [
+            "eng-key-trend-factors-001"
+          ],
+          "holdDuration": [
+            "eng-key-trend-factors-001"
+          ],
+          "holderDrawdownFromHighestSinceLastBuy": [
+            "eng-key-trend-factors-001"
+          ],
+          "holderFastDrawdownAbs": [
+            "eng-key-trend-factors-001"
+          ],
+          "holderFastDrawdownDropBlocks": [
+            "eng-key-trend-factors-001"
+          ],
+          "holderFastDrawdownHit": [
+            "eng-key-trend-factors-001"
+          ],
+          "holderFastDrawdownReboundJump": [
+            "eng-key-trend-factors-001"
+          ],
+          "holderFastDrawdownRecoveryBlocks": [
+            "eng-key-trend-factors-001"
+          ],
+          "holderFastDrawdownRecoveryMs": [
+            "eng-key-trend-factors-001"
+          ],
+          "holderRecent4BlockNetChange": [
+            "eng-key-trend-factors-001"
+          ],
+          "holderTrendCV": [
+            "eng-key-trend-factors-001"
+          ],
+          "holderTrendConsecutiveDecreases": [
+            "eng-key-trend-factors-001"
+          ],
+          "holderTrendDataPoints": [
+            "eng-key-trend-factors-001"
+          ],
+          "holderTrendDataPointsExSniper": [
+            "eng-key-trend-factors-001"
+          ],
+          "holderTrendGrowthRatio": [
+            "eng-key-trend-factors-001"
+          ],
+          "holderTrendHolderCountUp": [
+            "eng-key-trend-factors-001"
+          ],
+          "holderTrendMedianUp": [
+            "eng-key-trend-factors-001"
+          ],
+          "holderTrendRecent4RiseCount": [
+            "eng-key-trend-factors-001"
+          ],
+          "holderTrendRecentDecreaseCount": [
+            "eng-key-trend-factors-001"
+          ],
+          "holderTrendRecentDecreaseRatio": [
+            "eng-key-trend-factors-001"
+          ],
+          "holderTrendRiseRatio": [
+            "eng-key-trend-factors-001"
+          ],
+          "holderTrendSlope": [
+            "eng-key-trend-factors-001"
+          ],
+          "holderTrendSlopeExSniper": [
+            "eng-key-trend-factors-001"
+          ],
+          "holderTrendStrengthScore": [
+            "eng-key-trend-factors-001"
+          ],
+          "holders": [
+            "eng-key-trend-factors-001"
+          ],
+          "holdersExDust": [
+            "eng-key-trend-factors-001"
+          ],
+          "holdersExSybil": [
+            "eng-key-trend-factors-001"
+          ],
+          "idleSecSinceLastSubstantialTick": [
+            "eng-key-trend-factors-001"
+          ],
+          "idleSecSinceLastTick": [
+            "eng-key-trend-factors-001"
+          ],
+          "issuerAccountState": [
+            "eng-key-trend-factors-001"
+          ],
+          "lastExitKind": [
+            "eng-key-trend-factors-001"
+          ],
+          "lastExitWeakZhuang": [
+            "eng-key-trend-factors-001"
+          ],
+          "launchBigBuyBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "launchBundleClusterSharePct": [
+            "eng-key-trend-factors-001"
+          ],
+          "launchBundleClusterSize": [
+            "eng-key-trend-factors-001"
+          ],
+          "launchBundleWaveMaxBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "launchBundleWaveMaxWalletBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "launchBundleWaveMinWallets": [
+            "eng-key-trend-factors-001"
+          ],
+          "launchBuyBundleDominancePct": [
+            "eng-key-trend-factors-001"
+          ],
+          "launchBuyBundleWaves": [
+            "eng-key-trend-factors-001"
+          ],
+          "launchConstVsPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "launchEqualClusterBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "launchEqualClusterWallets": [
+            "eng-key-trend-factors-001"
+          ],
+          "launchFirstBlockWallets": [
+            "eng-key-trend-factors-001"
+          ],
+          "launchFirstSecondBuyBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "launchFirstWaveWallets": [
+            "eng-key-trend-factors-001"
+          ],
+          "launchMaxPullbackPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "launchMinVsFloorPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "launchPostFirstSecondMaxWalletBuyBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "launchPrice": [
+            "eng-key-trend-factors-001"
+          ],
+          "launchPullbackN": [
+            "eng-key-trend-factors-001"
+          ],
+          "launchSellBundleClusterSize": [
+            "eng-key-trend-factors-001"
+          ],
+          "launchToFirstBigBuy05Sec": [
+            "eng-key-trend-factors-001"
+          ],
+          "launchToFirstBigBuy08Sec": [
+            "eng-key-trend-factors-001"
+          ],
+          "legGapRatioPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "legMaxGapSec": [
+            "eng-key-trend-factors-001"
+          ],
+          "legPostGapBuyBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "legPreGapBuyBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "legPrePostBuyRatioPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "lifetimeBuyVolumeBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "lifetimeTradeVolumeBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "machineNetBuy180": [
+            "eng-key-trend-factors-001"
+          ],
+          "marketActiveBuyers10m": [
+            "eng-key-trend-factors-001"
+          ],
+          "marketActiveSellers10m": [
+            "eng-key-trend-factors-001"
+          ],
+          "marketActiveWallets10m": [
+            "eng-key-trend-factors-001"
+          ],
+          "marketAvgTradeBnb10m": [
+            "eng-key-trend-factors-001"
+          ],
+          "marketBnbPerWallet10m": [
+            "eng-key-trend-factors-001"
+          ],
+          "marketBuyBnb10m": [
+            "eng-key-trend-factors-001"
+          ],
+          "marketCap": [
+            "eng-key-trend-factors-001"
+          ],
+          "marketDeathRate30m": [
+            "eng-key-trend-factors-001"
+          ],
+          "marketFlowBsRatio10m": [
+            "eng-key-trend-factors-001"
+          ],
+          "marketNewbornCount1h": [
+            "eng-key-trend-factors-001"
+          ],
+          "marketRocketRate30m": [
+            "eng-key-trend-factors-001"
+          ],
+          "marketSellBnb10m": [
+            "eng-key-trend-factors-001"
+          ],
+          "marketTotalBnb10m": [
+            "eng-key-trend-factors-001"
+          ],
+          "marketTradeCount10m": [
+            "eng-key-trend-factors-001"
+          ],
+          "marketYoungMeanRet30m": [
+            "eng-key-trend-factors-001"
+          ],
+          "max10sDropPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "max5sRisePct": [
+            "eng-key-trend-factors-001"
+          ],
+          "maxBlockBuyBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "maxBlockBuyCircPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "maxBlockBuyWallets": [
+            "eng-key-trend-factors-001"
+          ],
+          "maxBlockDropPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "maxBlockRisePct": [
+            "eng-key-trend-factors-001"
+          ],
+          "maxCopyWalletHolderCircPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "maxDrawdownFromPeakPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "maxSingleBuyTickBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "maxTickGapAfter20TradesSec": [
+            "eng-key-trend-factors-001"
+          ],
+          "maxTickGapSec": [
+            "eng-key-trend-factors-001"
+          ],
+          "mcapFromPeakPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "mcapPeakBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "mcapRiseHalfSec": [
+            "eng-key-trend-factors-001"
+          ],
+          "microBundleBlockCount": [
+            "eng-key-trend-factors-001"
+          ],
+          "microBundleBlockStreak": [
+            "eng-key-trend-factors-001"
+          ],
+          "minCurVs180sPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "minCurVs300sPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "minMaxBlockSpan": [
+            "eng-key-trend-factors-001"
+          ],
+          "minMaxBlockSpanSinceFirstBigBuy05": [
+            "eng-key-trend-factors-001"
+          ],
+          "minMaxBlockSpanSinceFirstBigBuy08": [
+            "eng-key-trend-factors-001"
+          ],
+          "minMcap180s": [
+            "eng-key-trend-factors-001"
+          ],
+          "minMcap300s": [
+            "eng-key-trend-factors-001"
+          ],
+          "minVsFirstPricePct": [
+            "eng-key-trend-factors-001"
+          ],
+          "mmShapeBrokenSec": [
+            "eng-key-trend-factors-001"
+          ],
+          "mmShapeBrokenStrictSec": [
+            "eng-key-trend-factors-001"
+          ],
+          "narrativeCategory": [
+            "eng-key-trend-factors-001"
+          ],
+          "narrativeRating": [
+            "eng-key-trend-factors-001"
+          ],
+          "narrativeRetryDue": [
+            "eng-key-trend-factors-001"
+          ],
+          "narrativeRounds": [
+            "eng-key-trend-factors-001"
+          ],
+          "narrativeSuperIp": [
+            "eng-key-trend-factors-001"
+          ],
+          "narrativeSuperIpSlogan": [
+            "eng-key-trend-factors-001"
+          ],
+          "notoriousWalletCircPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "notoriousWalletSupplyPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "peakMarketCapSinceLastBuy": [
+            "eng-key-trend-factors-001"
+          ],
+          "peakMcapBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "peakProfitPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "platform": [
+            "eng-key-trend-factors-001"
+          ],
+          "postPeakBuyBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "postPeakLiqPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "postPeakLowAgeSec": [
+            "eng-key-trend-factors-001"
+          ],
+          "postPeakSmallBuyShareBnbPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "postPeakSmallBuyShareCntPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "postSweepMedBlockBuyBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "preCheatResult": [
+            "eng-key-trend-factors-001"
+          ],
+          "prevBlockChgPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "prevBlockSellSharePct": [
+            "eng-key-trend-factors-001"
+          ],
+          "prevTickGapBlocks": [
+            "eng-key-trend-factors-001"
+          ],
+          "prevTickGapSec": [
+            "eng-key-trend-factors-001"
+          ],
+          "priceBackToAlmostLaunch": [
+            "eng-key-trend-factors-001"
+          ],
+          "priceMa60SlopePct": [
+            "eng-key-trend-factors-001"
+          ],
+          "priceVsMean180Pct": [
+            "eng-key-trend-factors-001"
+          ],
+          "profitPercent": [
+            "eng-key-trend-factors-001"
+          ],
+          "quietExitBigBuyers": [
+            "eng-key-trend-factors-001"
+          ],
+          "quietExitEndWithSell": [
+            "eng-key-trend-factors-001"
+          ],
+          "quietExitLatchHoldPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "quietExitOthersBuyBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "quietExitTailBuyBnbEx": [
+            "eng-key-trend-factors-001"
+          ],
+          "quietExitVsLaunchPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "quietSpanMs": [
+            "eng-key-trend-factors-001"
+          ],
+          "quietSurgeBuyBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "quietSurgeSec": [
+            "eng-key-trend-factors-001"
+          ],
+          "quietSurgeSellBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "realHoldDuration": [
+            "eng-key-trend-factors-001"
+          ],
+          "rebought": [
+            "eng-key-trend-factors-001"
+          ],
+          "reboundFromLow5sPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "reboundFromPostPeakLowPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "recentBlockDropPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "recentFamousSellBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "recentMaxBlockRisePct": [
+            "eng-key-trend-factors-001"
+          ],
+          "recentSmartSellBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "relTrades180s": [
+            "eng-key-trend-factors-001"
+          ],
+          "relTrades60s": [
+            "eng-key-trend-factors-001"
+          ],
+          "riseConcentrationEndPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "riseConcentrationPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "riseLegAmplPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "riseLegSec": [
+            "eng-key-trend-factors-001"
+          ],
+          "riseLegStartVsFirstPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "riseLegTailJumpSharePct": [
+            "eng-key-trend-factors-001"
+          ],
+          "risePct5m": [
+            "eng-key-trend-factors-001"
+          ],
+          "riseSpeed": [
+            "eng-key-trend-factors-001"
+          ],
+          "riseVel5m": [
+            "eng-key-trend-factors-001"
+          ],
+          "rsi14Sec": [
+            "eng-key-trend-factors-001"
+          ],
+          "rsi9Bar5mRt": [
+            "eng-key-trend-factors-001"
+          ],
+          "sbEqBnbPairCount": [
+            "eng-key-trend-factors-001"
+          ],
+          "sbEqBnbPairSellSharePct": [
+            "eng-key-trend-factors-001"
+          ],
+          "secSinceEntrySmallSellBundle": [
+            "eng-key-trend-factors-001"
+          ],
+          "secSinceLastExit": [
+            "eng-key-trend-factors-001"
+          ],
+          "secSinceLastLongTickGap": [
+            "eng-key-trend-factors-001"
+          ],
+          "secSinceMcapPeak": [
+            "eng-key-trend-factors-001"
+          ],
+          "secSinceOrganicShape": [
+            "eng-key-trend-factors-001"
+          ],
+          "secSincePeak": [
+            "eng-key-trend-factors-001"
+          ],
+          "sellCount": [
+            "eng-key-trend-factors-001"
+          ],
+          "sellStreakBlocks": [
+            "eng-key-trend-factors-001"
+          ],
+          "shakeoutReclaim": [
+            "eng-key-trend-factors-001"
+          ],
+          "sinceEntryEqualBundleWallets": [
+            "eng-key-trend-factors-001"
+          ],
+          "sinceEntryFamousLaunchZoneBuyBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "sinceEntryFamousLaunchZoneNetBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "sinceEntryFamousLaunchZoneSellBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "sinceEntryFamousNearLaunchBuyBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "sinceEntryFamousNearLaunchBuys": [
+            "eng-key-trend-factors-001"
+          ],
+          "sinceFirstTradeSec": [
+            "eng-key-trend-factors-001"
+          ],
+          "sinceLastFamousAnyBuySec": [
+            "eng-key-trend-factors-001"
+          ],
+          "sinceLastFamousBigBuySec": [
+            "eng-key-trend-factors-001"
+          ],
+          "sinceLastSmartAnyBuySec": [
+            "eng-key-trend-factors-001"
+          ],
+          "sinceLastSmartBigBuySec": [
+            "eng-key-trend-factors-001"
+          ],
+          "sinceLaunchTrades": [
+            "eng-key-trend-factors-001"
+          ],
+          "singleSellerBlockSellBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "smallBundle5WalletBuyerSharePct": [
+            "eng-key-trend-factors-001"
+          ],
+          "smartBigPosRemainPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "smartBigPosWallets": [
+            "eng-key-trend-factors-001"
+          ],
+          "smartBotCount": [
+            "eng-key-trend-factors-001"
+          ],
+          "smartCopyWalletCircPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "smartInflowReady": [
+            "eng-key-trend-factors-001"
+          ],
+          "smartLifetimeBuyN": [
+            "eng-key-trend-factors-001"
+          ],
+          "sniperHolderShare": [
+            "eng-key-trend-factors-001"
+          ],
+          "splitBuyBnb90": [
+            "eng-key-trend-factors-001"
+          ],
+          "splitBuySharePct90": [
+            "eng-key-trend-factors-001"
+          ],
+          "splitBuyWallets90": [
+            "eng-key-trend-factors-001"
+          ],
+          "surgeStartSec": [
+            "eng-key-trend-factors-001"
+          ],
+          "swingDirSwitchN": [
+            "eng-key-trend-factors-001"
+          ],
+          "sybilClusterHolderCircPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "tailBuyBnb4s": [
+            "eng-key-trend-factors-001"
+          ],
+          "tailBuyBnb6s": [
+            "eng-key-trend-factors-001"
+          ],
+          "tinyBuySharePct60s": [
+            "eng-key-trend-factors-001"
+          ],
+          "tokenAgeAtMcap40Sec": [
+            "eng-key-trend-factors-001"
+          ],
+          "tokenAgeSec": [
+            "eng-key-trend-factors-001"
+          ],
+          "tokenAgeSecSinceFirstBigBuy05": [
+            "eng-key-trend-factors-001"
+          ],
+          "tokenAgeSecSinceFirstBigBuy08": [
+            "eng-key-trend-factors-001"
+          ],
+          "top1HolderCircPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "top1HolderSupplyPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "top2BlockBuyBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "top2BundleClusterHoldCircPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "top2HolderCircPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "top2HolderSupplyPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "top3BundleClusterHoldCircPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "top3HolderShare": [
+            "eng-key-trend-factors-001"
+          ],
+          "top5HolderShare": [
+            "eng-key-trend-factors-001"
+          ],
+          "tradeCount": [
+            "eng-key-trend-factors-001"
+          ],
+          "tradedBlkChg10Pct": [
+            "eng-key-trend-factors-001"
+          ],
+          "tradedBlkChg20Pct": [
+            "eng-key-trend-factors-001"
+          ],
+          "tradedBlkChg5Pct": [
+            "eng-key-trend-factors-001"
+          ],
+          "tradedBlkConcPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "tradedBlkCount": [
+            "eng-key-trend-factors-001"
+          ],
+          "tradedBlkCountSinceFirstBigBuy05": [
+            "eng-key-trend-factors-001"
+          ],
+          "tradedBlkCountSinceFirstBigBuy08": [
+            "eng-key-trend-factors-001"
+          ],
+          "tradedBlkWin30s": [
+            "eng-key-trend-factors-001"
+          ],
+          "tradedBlkWin60s": [
+            "eng-key-trend-factors-001"
+          ],
+          "tradesNetBuyRatioLongWin": [
+            "eng-key-trend-factors-001"
+          ],
+          "tradesNetBuyRatioShortWin": [
+            "eng-key-trend-factors-001"
+          ],
+          "tradesNetBuyShortWinBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "tradesPerSecSinceFirstBigBuy05": [
+            "eng-key-trend-factors-001"
+          ],
+          "tradesPerSecSinceFirstBigBuy08": [
+            "eng-key-trend-factors-001"
+          ],
+          "tradesPerSecSinceLaunch": [
+            "eng-key-trend-factors-001"
+          ],
+          "tradesRouterPct": [
+            "eng-key-trend-factors-001"
+          ],
+          "trendCV": [
+            "eng-key-trend-factors-001"
+          ],
+          "trendConsecutiveDowns": [
+            "eng-key-trend-factors-001"
+          ],
+          "trendDataPoints": [
+            "eng-key-trend-factors-001"
+          ],
+          "trendDrawdownFromWindowHigh": [
+            "eng-key-trend-factors-001"
+          ],
+          "trendMedianUp": [
+            "eng-key-trend-factors-001"
+          ],
+          "trendPriceUp": [
+            "eng-key-trend-factors-001"
+          ],
+          "trendRecentDownCount": [
+            "eng-key-trend-factors-001"
+          ],
+          "trendRecentDownRatio": [
+            "eng-key-trend-factors-001"
+          ],
+          "trendRiseRatio": [
+            "eng-key-trend-factors-001"
+          ],
+          "trendSlope": [
+            "eng-key-trend-factors-001"
+          ],
+          "trendStrengthScore": [
+            "eng-key-trend-factors-001"
+          ],
+          "trendTotalReturn": [
+            "eng-key-trend-factors-001"
+          ],
+          "tvl": [
+            "eng-key-trend-factors-001"
+          ],
+          "tweetAuthorType": [
+            "eng-key-trend-factors-001"
+          ],
+          "txVolumeU24h": [
+            "eng-key-trend-factors-001"
+          ],
+          "uniqueTraderCount": [
+            "eng-key-trend-factors-001"
+          ],
+          "upLegNetBnb": [
+            "eng-key-trend-factors-001"
+          ],
+          "washWalletCount": [
+            "eng-key-trend-factors-001"
+          ],
+          "waveBuyerStillLongPct": [
+            "eng-key-trend-factors-001"
+          ]
+        }
+      }
+    },
+    "indexCount": 179,
+    "consistency": {
+      "pass": true,
+      "errors": []
+    }
+  },
+  "m1m3CrossReference": {
+    "note": "Supplementary real M1/M3 fixtures (recorded from JS) — engine fixtures alone already cover 29/7/119/490; these provide independent cross-reference.",
+    "coverage": {
+      "pointTypes": {
+        "universe": 29,
+        "covered": 29,
+        "missing": [],
+        "sources": [
+          "rust/fixtures/analysis/point-type/classify_point_truth.json"
+        ]
+      },
+      "sellPointTypes": {
+        "universe": 7,
+        "covered": 7,
+        "missing": [],
+        "sources": [
+          "rust/fixtures/analysis/point-type/classify_sell_truth.json"
+        ]
+      },
+      "gateArms": {
+        "universe": 119,
+        "covered": 119,
+        "missing": [],
+        "sources": [
+          {
+            "file": "rust/fixtures/analysis/factor-checks/fp_activation_modes.json",
+            "items": 15
+          },
+          {
+            "file": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json",
+            "items": 119
+          },
+          {
+            "file": "rust/fixtures/analysis/factor-checks/fp_fuzz.json",
+            "items": 119
+          },
+          {
+            "file": "rust/fixtures/analysis/factor-checks/fp_special_arms.json",
+            "items": 5
+          },
+          {
+            "file": "rust/fixtures/analysis/factor-checks/gate_layer.json",
+            "items": 109
+          },
+          {
+            "file": "rust/fixtures/analysis/factor-checks/js_num_and_strings.json",
+            "items": 119
+          },
+          {
+            "file": "rust/fixtures/analysis/factor-checks/policy_activation_table.json",
+            "items": 112
+          },
+          {
+            "file": "rust/fixtures/analysis/factor-checks/registry_constants.json",
+            "items": 119
+          }
+        ]
+      },
+      "factorKeys": {
+        "universe": 490,
+        "covered": 490,
+        "missing": [],
+        "sources": [
+          {
+            "file": "rust/fixtures/fa/t4e/fa-t4e-keys-001.json",
+            "sliceKeys": 281,
+            "fullKeyCount": 490,
+            "fullKeysSha256": "07d95b246e88e620210e0d12bdc840b2fe46a09a1c65d6de6f07a1ddb2735039",
+            "fullMatch": true,
+            "note": "recorded full-key sha256 matches live registry (slice lists 281 keys; full catalog 490)"
+          }
+        ]
+      }
+    }
+  },
+  "unionCoverage": {
+    "pointTypes": {
+      "universe": 29,
+      "covered": 29,
+      "missing": []
+    },
+    "sellPointTypes": {
+      "universe": 7,
+      "covered": 7,
+      "missing": []
+    },
+    "gateArms": {
+      "universe": 119,
+      "covered": 119,
+      "missing": []
+    },
+    "factorKeys": {
+      "universe": 490,
+      "covered": 490,
+      "missing": []
+    }
+  },
+  "diff": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [],
+    "factorKeys": []
+  },
+  "pass": true,
+  "summary": "PASS: coverage diff=0 (pointTypes 29/29, sellPointTypes 7/7, gateArms 119/119, factorKeys 490/490); registry/consistency OK"
+}

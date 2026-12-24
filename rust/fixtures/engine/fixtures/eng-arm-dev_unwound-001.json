@@ -1,0 +1,108 @@
+{
+  "schema": "m5-engine-case/v1",
+  "id": "eng-arm-dev_unwound-001",
+  "description": "gate arm dev_unwound evaluation (real JS evaluateFactorPreBuy; fp_arms_boundary.json arm_dev_unwound__hit)",
+  "sourceTest": "rust/fixtures/analysis/factor-checks/fp_arms_boundary.json#arm_dev_unwound__hit",
+  "kind": "arm_evaluate",
+  "areas": [
+    "gate_arm"
+  ],
+  "oracle": "js",
+  "input": {
+    "snapshot": {
+      "ticks": [
+        {
+          "dt": 400
+        }
+      ],
+      "wallets": [
+        {
+          "maxBuyBnb": 0.2994
+        }
+      ],
+      "buyDerived": {
+        "activity": {
+          "nearTail10BuyN": 3,
+          "nearTail10SellBnb": 0.2
+        }
+      },
+      "cheatDerived": {}
+    },
+    "opts": {
+      "armAllow": [
+        "dev_unwound"
+      ],
+      "pruneInactiveArms": true,
+      "trendFactors": {
+        "devSelfBuySupplyPct": 7.5,
+        "devHoldSupplyPct": 3.75
+      }
+    }
+  },
+  "script": [
+    {
+      "op": "arm_evaluate",
+      "id": "arm",
+      "snapshot": {
+        "ticks": [
+          {
+            "dt": 400
+          }
+        ],
+        "wallets": [
+          {
+            "maxBuyBnb": 0.2994
+          }
+        ],
+        "buyDerived": {
+          "activity": {
+            "nearTail10BuyN": 3,
+            "nearTail10SellBnb": 0.2
+          }
+        },
+        "cheatDerived": {}
+      },
+      "opts": {
+        "armAllow": [
+          "dev_unwound"
+        ],
+        "pruneInactiveArms": true,
+        "trendFactors": {
+          "devSelfBuySupplyPct": 7.5,
+          "devHoldSupplyPct": 3.75
+        }
+      }
+    }
+  ],
+  "expect": {
+    "exit": "ok",
+    "outputs": {
+      "arm": {
+        "pass": false,
+        "reason": "dev_unwound",
+        "arms": [
+          "dev_unwound"
+        ],
+        "rawHits": [
+          "dev_unwound"
+        ],
+        "gateIds": [
+          "dev_unwound"
+        ]
+      }
+    }
+  },
+  "coverage": {
+    "pointTypes": [],
+    "sellPointTypes": [],
+    "gateArms": [
+      "dev_unwound"
+    ],
+    "factorKeys": []
+  },
+  "tags": [
+    "gate-arm",
+    "fp183",
+    "coverage"
+  ]
+}

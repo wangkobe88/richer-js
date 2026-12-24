@@ -95,7 +95,8 @@ function mkTraderSelf() {
         const after = await BaseTrader.prototype._settleBalanceRead.call(
             self, () => Promise.resolve(reads[i++]), (a) => a - 0n > 0n, '买入 token 余额差 0xa4b89cd6');
         ok(after === 603940389921925808276077n, 'T4a 重读取到链上真值', after.toString());
-        ok(self.logs.warn.some(w => w.includes('重读一次')), 'T4b 重读 warn 留痕', self.logs.warn.join('; '));
+        // P0-4 起读零重读为短间隔轮询（150ms 间隔、总预算内重读），不再是固定睡眠一次
+        ok(self.logs.warn.some(w => w.includes('间隔重读') && w.includes('150ms')), 'T4b 重读 warn 留痕', self.logs.warn.join('; '));
         ok(self.logs.error.length === 0, 'T4c 无 error（恢复正常）');
     }
     // ---- T5 重读仍零：原样返回 + error 留痕 ----
