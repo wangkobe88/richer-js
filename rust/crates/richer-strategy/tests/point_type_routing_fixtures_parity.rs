@@ -10,10 +10,17 @@
 //! `policyRefCounts`, `gateActivated`, `filterArmsByClass`,
 //! `evaluateFactorPreBuyProbe`).
 //!
-//! Lone UTF-16 surrogates in fixture JSON (`\ud83d` etc., from JS spread of
-//! astral strings) are not representable in Rust `String`; the loader maps
-//! unpaired surrogates to U+FFFD on both sides (same convention as the existing
-//! Rust `from_utf16_lossy` uses).
+//! Accepted divergence DIV-M3-002 (`divergence.json`): `effectivePolicyObject`
+//! JS spread of a non-BMP string yields lone UTF-16 surrogate code-unit strings
+//! (`{"0":"\ud83d","1":"\ude00"}` for `"😀"`), which Rust UTF-8 `String` cannot
+//! represent; Rust uses U+FFFD lossy replacement. The fixture file
+//! `classify_sell_override.json` contains those raw lone-surrogate escapes for
+//! `epo_emoji_utf16` (invalid for strict JSON parsers). The loader does **not**
+//! silently rewrite the whole oracle: it only extracts the recorded raw
+//! surrogate expectation for that one op into sentinels so the rest of the file
+//! parses unchanged, marks `epo_emoji_utf16` as accepted divergence (not
+//! compared as pass), and explicitly asserts Rust returns the documented U+FFFD
+//! pair while the raw fixture expectation is `\ud83d` / `\ude00`.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -31,58 +38,63 @@ fn fixture_dir() -> PathBuf {
         .join("../../../rust/fixtures/analysis/point-type")
 }
 
-fn sanitize_lone_surrogates(text: &str) -> String {
-    let bytes = text.as_bytes();
-    let mut out = String::with_capacity(text.len());
-    let mut i = 0usize;
-    while i < bytes.len() {
-        if bytes[i] == b'\\'
-            && i + 5 < bytes.len()
-            && bytes[i + 1] == b'u'
-            && bytes[i + 2..i + 6].iter().all(|b| b.is_ascii_hexdigit())
-        {
-            let hex = &text[i + 2..i + 6];
-            let unit = u16::from_str_radix(hex, 16).unwrap_or(0);
-            if (0xD800..=0xDBFF).contains(&unit) {
-                // Look for a following low surrogate escape.
-                let paired = if i + 11 < bytes.len()
-                    && bytes[i + 6] == b'\\'
-                    && bytes[i + 7] == b'u'
-                    && bytes[i + 8..i + 12].iter().all(|b| b.is_ascii_hexdigit())
-                {
-                    let low = u16::from_str_radix(&text[i + 8..i + 12], 16).unwrap_or(0);
-                    (0xDC00..=0xDFFF).contains(&low)
-                } else {
-                    false
-                };
-                if paired {
-                    out.push_str(&text[i..i + 12]);
-                    i += 12;
-                } else {
-                    out.push_str("\\ufffd");
-                    i += 6;
-                }
-            } else if (0xDC00..=0xDFFF).contains(&unit) {
-                out.push_str("\\ufffd");
-                i += 6;
-            } else {
-                out.push_str(&text[i..i + 6]);
-                i += 6;
-            }
-        } else {
-            let ch = text[i..].chars().next().unwrap_or('\0');
-            out.push(ch);
-            i += ch.len_utf8();
-        }
-    }
-    out
+struct LoadedFixture {
+    def: Value,
+    /// True iff raw `classify_sell_override.json` recorded the JS lone-surrogate
+    /// expectation `epo_emoji_utf16 = {"0":"\ud83d","1":"\ude00"}`.
+    raw_emoji_oracle: bool,
 }
 
-fn load_fixture(file: &str) -> Value {
+fn parse_fixture_json(text: &str, label: &str) -> Value {
+    serde_json::from_str(text)
+        .unwrap_or_else(|e| panic!("fixture JSON 解析失败 {label}: {e}"))
+}
+
+/// Load a fixture without any silent oracle rewriting. The only special case is
+/// `classify_sell_override.json::expect.epo_emoji_utf16`, whose raw JS oracle
+/// contains lone-surrogate escapes that strict JSON parsers reject; it is
+/// extracted into sentinels (DIV-M3-002) and handled explicitly by the test.
+fn load_fixture(file: &str) -> LoadedFixture {
     let p = fixture_dir().join(file);
-    let text = fs::read_to_string(&p).unwrap_or_else(|e| panic!("缺 fixture {}: {e}", p.display()));
-    serde_json::from_str(&sanitize_lone_surrogates(&text))
-        .unwrap_or_else(|e| panic!("fixture JSON 解析失败 {}: {e}", p.display()))
+    let mut text = fs::read_to_string(&p).unwrap_or_else(|e| panic!("缺 fixture {}: {e}", p.display()));
+    let mut raw_emoji_oracle = false;
+    if file == "classify_sell_override.json" {
+        let marker = "\"epo_emoji_utf16\": {";
+        let pos = text
+            .find(marker)
+            .unwrap_or_else(|| panic!("classify_sell_override.json 缺 {marker}"));
+        let start = pos + marker.len();
+        let end_rel = text[start..]
+            .find('}')
+            .unwrap_or_else(|| panic!("epo_emoji_utf16 值未闭合"));
+        let end = start + end_rel;
+        let slice = &text[start..end];
+        let hi = "\\ud83d";
+        let lo = "\\ude00";
+        if slice.contains(hi) && slice.contains(lo) && slice.matches(hi).count() == 1 && slice.matches(lo).count() == 1 {
+            raw_emoji_oracle = true;
+            let replaced = slice
+                .replace(hi, "__DIV_M3_002_HIGH__")
+                .replace(lo, "__DIV_M3_002_LOW__");
+            text = format!("{}{}{}", &text[..start], replaced, &text[end..]);
+        } else {
+            // Fixture metadata may later move this op out of the strict JSON set
+            // (e.g. jsOnly + divergence DIV-M3-002); do not rewrite anything else.
+            panic!("epo_emoji_utf16 期望形状变化（DIV-M3-002）：{slice}");
+        }
+    }
+    let def = parse_fixture_json(&text, file);
+    if raw_emoji_oracle {
+        assert_eq!(
+            def["expect"]["epo_emoji_utf16"],
+            json!({"0": "__DIV_M3_002_HIGH__", "1": "__DIV_M3_002_LOW__"}),
+            "DIV-M3-002 sentinel extraction must leave other ops untouched"
+        );
+    }
+    LoadedFixture {
+        def,
+        raw_emoji_oracle,
+    }
 }
 
 fn decode_val(v: &Value) -> JsVal {
@@ -981,10 +993,12 @@ fn point_type_routing_fixtures_parity() {
     let mut compared = 0usize;
     let mut passed = 0usize;
     let mut skipped_js_only = 0usize;
+    let mut accepted_divergence = 0usize;
     let mut skipped_other: BTreeMap<&'static str, usize> = BTreeMap::new();
     let mut diffs: Vec<String> = Vec::new();
     for file in files {
-        let def = load_fixture(file);
+        let loaded = load_fixture(file);
+        let def = &loaded.def;
         let ops = def["ops"].as_array().cloned().unwrap_or_default();
         let expect = def["expect"].as_object().cloned().unwrap_or_default();
         let js_only: Vec<String> = def
@@ -1005,6 +1019,33 @@ fn point_type_routing_fixtures_parity() {
             let want = expect
                 .get(expect_id)
                 .unwrap_or_else(|| panic!("{file}: expect 缺 {expect_id}"));
+            if expect_id == "epo_emoji_utf16" {
+                // Accepted divergence DIV-M3-002: JS UTF-16 code-unit spread emits
+                // lone surrogates; Rust UTF-8 String cannot represent them and uses
+                // U+FFFD lossy replacement. Assert both sides explicitly (never
+                // rewrite the oracle into U+FFFD and report it as a normal pass).
+                assert!(
+                    loaded.raw_emoji_oracle,
+                    "DIV-M3-002: raw fixture must record JS lone surrogates \\ud83d / \\ude00"
+                );
+                assert_eq!(
+                    want,
+                    &json!({"0": "__DIV_M3_002_HIGH__", "1": "__DIV_M3_002_LOW__"}),
+                    "DIV-M3-002: sentinel must replace only the lone-surrogate units"
+                );
+                let got = match run_op(op, def) {
+                    Ok(v) => v,
+                    Err(msg) => panic!("epo_emoji_utf16 unexpected throw: {msg}"),
+                };
+                assert_eq!(
+                    got,
+                    json!({"0": "\u{FFFD}", "1": "\u{FFFD}"}),
+                    "DIV-M3-002: Rust uses U+FFFD for lone surrogate code units"
+                );
+                accepted_divergence += 1;
+                file_skipped += 1;
+                continue;
+            }
             if js_only.iter().any(|s| s == expect_id) {
                 skipped_js_only += 1;
                 file_skipped += 1;
@@ -1046,7 +1087,7 @@ fn point_type_routing_fixtures_parity() {
         );
     }
     println!(
-        "[parity] TOTAL ops={total} compared={compared} passed={passed} skipped_jsOnly={skipped_js_only} skipped_other={skipped_other:?}"
+        "[parity] TOTAL ops={total} compared={compared} passed={passed} skipped_jsOnly={skipped_js_only} acceptedDIV-M3-002={accepted_divergence} skipped_other={skipped_other:?}"
     );
     if !diffs.is_empty() {
         println!("[parity] DIFFS ({}):", diffs.len());
@@ -1056,6 +1097,11 @@ fn point_type_routing_fixtures_parity() {
         panic!("fixture parity failed: {} diffs", diffs.len());
     }
     assert_eq!(compared, passed);
+    assert_eq!(accepted_divergence, 1, "exactly one accepted DIV-M3-002 op");
+    assert!(
+        compared + skipped_js_only + accepted_divergence + skipped_other.values().sum::<usize>() == total,
+        "all ops accounted for (none silently dropped/rewritten)"
+    );
     assert!(
         !skipped_other.contains_key("unknown"),
         "unexpected unsupported op kinds: {skipped_other:?}"
@@ -1072,8 +1118,8 @@ fn point_type_routing_fixtures_parity() {
 /// (Activate/Exempt refs, inert names, dormant subcodes, REGULAR_ARM_CODES).
 #[test]
 fn gate_policy_arm_coverage_119() {
-    let def = load_fixture("gate_activation_matrix.json");
-    let expect = &def["expect"];
+    let loaded = load_fixture("gate_activation_matrix.json");
+    let expect = &loaded.def["expect"];
     let arm_codes = expect["gate_arm_codes"].as_object().expect("gate_arm_codes object");
     let codes_map = arm_codes["gateArmCodes"].as_object().expect("gateArmCodes");
     assert_eq!(codes_map.len(), 119, "GATE_ARM_CODES keys");

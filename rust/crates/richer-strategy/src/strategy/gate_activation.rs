@@ -20,6 +20,50 @@ pub const REGULAR_ARM_CODES: [&str; 3] = [
     "holder_trend_loss",
 ];
 
+/// Known gate arm subcodes: frozen snapshot of JS `GATE_ARM_CODES` unique
+/// subcodes (120) at baseline `093732b3`. `GATE_ARM_CODES` / arm predicates are
+/// owned by `factor-pre-buy-check.js` (`analysis.factor-gates`); this snapshot
+/// exists only so the pure policy model enforces the contract "arm codes not in
+/// any `GATE_ARM_CODES` subcode set are harmless no-ops (never activate/block)".
+/// When the analysis slice lands it may re-export/replace this list.
+pub const KNOWN_GATE_ARM_SUBCODES: [&str; 120] = [
+    "quiet_hold_post_bigbuy_churn_high", "quiet_hold_mcap_low", "quiet_hold_top2_concentrated", "hhr_weak_rebound_low",
+    "organic_max_block_buy_wallets_low", "hhr_price_vs_mean180_low", "hmct_holders_ex_dust_low", "organic_dev_selfbuy_high",
+    "confirm_age_stale", "epr_rebound_chase_5s_high", "mm_late_shape_broken", "mm_late_no_pit_drop",
+    "epr_abs_max_block_buy_wallets_low", "epr_abs_mcap_from_peak_high", "epr_abs_fall_stale", "mm_early_fall_leg_stale",
+    "mm_early_sellpoint_famous_sell_high", "crowd_buy_in", "fam_holding_thin", "fam_holding_dumping",
+    "wash_wallet_cluster", "holder_trend_loss", "split_buy_mid", "gap_split_shape",
+    "late_reheat", "rise_leg_absent", "spike_end_entry", "rise_leg_too_short",
+    "rise_leg_start_high", "tiny_buy_crowd", "dust_padded_crowd", "launch_bundle_dom",
+    "dev_unwound", "mm_heavy_sell_pressure", "mm_notorious_holder", "mm_giant_buy_block",
+    "mm_double_giant_block", "mm_big_buyer_dumping", "prior_buyers_gone", "mm_pure_pair_share",
+    "mm_fast_block_pull", "mm_pulse_leg", "mm_burst_then_dry", "mm_holder_stall",
+    "high_hold_peak_dry", "high_hold_long_gap", "mm_multi_wallet_bundle", "high_hold_60s_band",
+    "mm_exact_roundtrip", "mm_big_block_buy", "high_hold_mean180_premium", "mm_first_block_pump_fade",
+    "mm_famous_heavy", "high_hold_machine_net_buy", "mm_early_high_ath", "mm_early_low_exact_sell",
+    "market_newborn_hot", "high_hold_thin_roundtrip", "high_hold_thin_turnover", "high_hold_ma60_deep_fall",
+    "high_hold_near_peak_high_cap", "high_hold_holder_shrink", "mm_thin_main_blocks", "mm_tail_quiet",
+    "mm_low_block_liquidity", "mm_micro_bundle_streak", "mm_first_block_small_bundle", "mm_uniform_buy_amount",
+    "mm_dev_partial_sell", "mm_no_buyer_after_first_wave", "mm_recent_block_rise", "mm_post_peak_dry",
+    "mm_first_big_buy_blocks", "mm_first_big_buy_stale", "mm_launch_break_big_age", "mm_holder_recent4_no_growth",
+    "mm_holder_fast_drawdown_rebound", "high_hold_gap90", "high_hold_launch_mcap_dump", "mm_holder_recent4_weak",
+    "mm_top2_bundle_hold_low", "mm_machine_net_buy_heavy", "mm_early_real_holders_thin", "high_hold_sell_tick_heavy",
+    "high_hold_act90_heavy", "mm_reg_blk_net_buy_weak", "mm_reg_act15s_overheated", "mm_reg_post_gap_buy_thin",
+    "mm_early_wave_crowd", "mm_early_first_block_pump", "mm_early_weak_momentum", "mm_early_never_dipped_floor",
+    "mm_early_low_block_net_buy", "mm_early_holders_crowded", "high_hold_anchor_whale_buy", "mm_late_weak_rebound_pit",
+    "high_hold_net_buy_negative", "mm_early_post_peak_liq_high", "mm_early_micro_bundle_single", "mm_reg_effective_buyers_thin",
+    "mm_early_block_liq_uniform", "mm_early_first_block_share_high", "high_hold_sybil_cluster_overhang", "high_hold_block_liquidity_heavy",
+    "high_hold_burst_wave_sell_heavy", "mm_early_age_since_first_big_buy_recent", "mm_early_same_wallet_roundtrip", "mm_early_huge_block_buy",
+    "mm_small_bundle_share_high", "mm_post_peak_small_buy_dominant", "epr_gmgn_crowd_high", "epr_launch_below_140",
+    "epr_launch_above_240", "epr_lifetime_volume_high", "epr_first_block_pump", "mm_reg_launch_bundle_cluster_dom",
+    "high_hold_launch_big_buy_thin", "high_hold_rise_concentration_low", "hmct_sybil_cluster_thin", "hmct_chg30_overextended",
+];
+
+/// True iff `code` is a known JS `GATE_ARM_CODES` subcode.
+pub fn is_known_gate_arm_code(code: &str) -> bool {
+    KNOWN_GATE_ARM_SUBCODES.contains(&code)
+}
+
 /// True iff `code` is a regular-arm-chain code (all other gate subcodes are
 /// activation-only; unknown/inert codes are treated as activation-only so they
 /// never block by themselves — harmless no-op contract).
@@ -365,8 +409,9 @@ fn vec_contains_code(items: &[JsVal], code: &str) -> bool {
 ///   exempt.
 /// - All: regular-chain codes block unless exempt; activation-only never.
 pub fn fp_arm_blocks_code(activation: &GateActivation, code: &str) -> bool {
-    // Unknown / deleted arm names (not gate subcodes) are harmless no-ops.
-    if INERT_POLICY_ARM_CODES.contains(&code) {
+    // Unknown / deleted arm names (not in the 120 GATE_ARM_CODES subcodes) are
+    // harmless no-ops (spec §2.4 / §2.6.1).
+    if !is_known_gate_arm_code(code) {
         return false;
     }
     let policy = fp_arm_policy(activation);

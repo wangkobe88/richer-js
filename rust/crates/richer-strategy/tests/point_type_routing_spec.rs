@@ -2362,3 +2362,180 @@ fn gate0_jev_v1_runtime_fail_fast_helper() {
         assert_eq!(keys, vec!["v1", "v2"], "listModuleVersions keeps v1 keys for {name}");
     }
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 7. QA follow-ups: parse fail-loud / embedded active raw / unknown arm code /
+//    optional strict pack wrapper
+// ─────────────────────────────────────────────────────────────────────────────
+
+#[test]
+fn embedded_registry_fail_loud_and_active_raw_checked() {
+    // Embedded entries keep the raw JSON `active` value (so assert actually
+    // checks boolean-ness even for the static registry).
+    for t in point_types() {
+        assert!(
+            matches!(t.active_raw, Some(JsVal::Bool(_))),
+            "embedded {} active_raw must carry raw bool",
+            t.id
+        );
+    }
+    // Malformed embedded JSON / shape returns Err (no silent empty registry).
+    assert!(parse_point_types_registry("{not json").is_err());
+    assert!(parse_point_types_registry("{}").is_err());
+    assert!(parse_point_types_registry(r#"[{"id":"a"}]"#).is_err());
+    let one_entry = r#"[{"id":"downtrend_recovery_reentry","active":"yes","label":"x","condition":null,"policy":{}}]"#;
+    let parsed = parse_point_types_registry(one_entry).expect("shape is valid; active value raw");
+    assert_eq!(parsed.len(), 1);
+    assert_eq!(parsed[0].active_raw, Some(JsVal::str("yes")));
+    let fa = fa_baseline_key_set();
+    let err = assert_point_types_valid_for(&parsed, &fa).unwrap_err();
+    assert_eq!(
+        err,
+        "[pointType] 类型 downtrend_recovery_reentry 缺 active 布尔字段（2026-11-25 起必填）"
+    );
+    // Valid JSON text with all 29 entries parses identically to point_types()
+    let baseline = parse_point_types_registry(
+        &serde_json::to_string(&point_types().iter().map(|t| {
+            let policy = t.policy.to_fixture_json();
+            let mut o = serde_json::Map::new();
+            o.insert("id".into(), serde_json::json!(t.id));
+            o.insert("active".into(), serde_json::json!(point_type_active_default(t)));
+            o.insert("label".into(), serde_json::json!(t.label));
+            o.insert(
+                "condition".into(),
+                match &t.condition {
+                    Some(c) => serde_json::json!(c),
+                    None => serde_json::Value::Null,
+                },
+            );
+            o.insert("policy".into(), policy);
+            if let Some(p) = &t.premise {
+                o.insert("premise".into(), p.to_fixture_json());
+            }
+            serde_json::Value::Object(o)
+        }).collect::<Vec<_>>()).unwrap(),
+    )
+    .expect("roundtrip registry parses");
+    assert_eq!(baseline.len(), 29);
+    assert!(assert_point_types_valid_for(&baseline, &fa).is_ok());
+}
+
+#[test]
+fn fp_arm_blocks_code_unknown_codes_are_noops() {
+    // Only the 120 known GATE_ARM_CODES subcodes can block; arbitrary unknown
+    // codes (and the 3 legacy inert names) are harmless no-ops.
+    let armed_unknown = resolve_gate_activation(&js(
+        r#"{"factorCheckArms":"skip","factorCheckArmActivate":["zzz_unknown"]}"#,
+    ));
+    assert_eq!(fp_mode(&armed_unknown), FpMode::Armed);
+    assert!(!fp_arm_blocks_code(&armed_unknown, "zzz_unknown"));
+    assert!(!fp_arm_blocks_code(&armed_unknown, "holder_trend_loss"));
+    let additive_unknown = resolve_gate_activation(&js(
+        r#"{"factorCheckArms":"all","factorCheckArmActivate":["zzz_unknown"]}"#,
+    ));
+    assert!(!fp_arm_blocks_code(&additive_unknown, "zzz_unknown"));
+    assert!(fp_arm_blocks_code(&additive_unknown, "holder_trend_loss"));
+    for inert in INERT_POLICY_ARM_CODES {
+        assert!(!is_known_gate_arm_code(inert));
+        assert!(!fp_arm_blocks_code(&armed_unknown, inert));
+    }
+    assert_eq!(KNOWN_GATE_ARM_SUBCODES.len(), 120);
+    for code in KNOWN_GATE_ARM_SUBCODES {
+        assert!(is_known_gate_arm_code(code));
+    }
+    // Regular codes remain known and block in armed-allow/additive policies
+    for code in REGULAR_ARM_CODES {
+        assert!(is_known_gate_arm_code(code));
+    }
+}
+
+fn pack_row(definition: JsVal) -> PackRow {
+    PackRow {
+        id: JsVal::str("pack-id-1"),
+        name: JsVal::str("strict-test-pack"),
+        version: JsVal::Number(1.0),
+        definition,
+    }
+}
+
+#[test]
+fn resolve_strategy_pack_strict_gate0_wrapper() {
+    let exp = JsVal::str("exp-1");
+    let cfg = js(r#"{"strategyId":"pack-id-1"}"#);
+
+    // 1) Valid pack with allowed pure-code v1 modules: strict == pure result.
+    let good_def = js(r#"{
+        "buyLegs":[{"condition":"tokenAgeSec >= 3"}],
+        "sellLegs":[{"condition":"profitPercent >= 20","cards":1,"bypassDebounce":true}],
+        "modules":{"factorCheck":"v1","pointType":"v1"}
+    }"#);
+    let deps = PackResolveDeps::new(Some(pack_row(good_def.clone())), "2026-12-24T00:00:00Z");
+    let pure = resolve_strategy_pack(&cfg, &exp, &deps).expect("pure resolves v1 modules");
+    let strict = resolve_strategy_pack_strict(&cfg, &exp, &deps).expect("strict allows pure-code v1 modules");
+    assert_eq!(pure.strategy_definition, strict.strategy_definition);
+    assert_eq!(pure.strategy_resolved, strict.strategy_resolved);
+    assert_eq!(
+        pure.sell_point_type_active_by_id.to_js_val(),
+        strict.sell_point_type_active_by_id.to_js_val()
+    );
+    assert_eq!(
+        pure.point_type_active_by_id.map(|m| m.to_js_val()),
+        strict.point_type_active_by_id.map(|m| m.to_js_val())
+    );
+
+    // 2) Jev v1 modules + later pure validation error (missing sell debounce):
+    //    strict must return the Gate 0 error FIRST (never call pure / resolveModules
+    //    first); pure resolve_strategy_pack itself stays pure (no Gate 0 check).
+    let bad_sell_jv_def = js(r#"{
+        "buyLegs":[{"condition":"tokenAgeSec >= 3"}],
+        "sellLegs":[{"condition":"profitPercent >= 20"}],
+        "modules":{"cheatCheck":"v1","actFrontGate":"v1","buyPointCheck":"v1"}
+    }"#);
+    let deps = PackResolveDeps::new(
+        Some(pack_row(bad_sell_jv_def)),
+        "2026-12-24T00:00:00Z",
+    );
+    let pure_err = resolve_strategy_pack(&cfg, &exp, &deps).unwrap_err();
+    assert!(!pure_err.message().contains("BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY"));
+    assert!(!pure_err.message().contains("Jev v1 module excluded by Gate 0"));
+    let strict_err = resolve_strategy_pack_strict(&cfg, &exp, &deps).unwrap_err();
+    let msg = strict_err.message();
+    assert!(msg.contains(BACKTEST_GATE0_UNSUPPORTED_DEPENDENCY), "{msg}");
+    assert!(msg.contains(JEV_V1_MODULE_EXCLUDED_BY_GATE0), "{msg}");
+    assert!(msg.contains("modules.cheatCheck=\"v1\""), "{msg}");
+    assert!(msg.contains("modules.actFrontGate=\"v1\""), "{msg}");
+    assert!(msg.contains("modules.buyPointCheck=\"v1\""), "{msg}");
+    assert!(msg.starts_with("[T-Gate0/B1] "), "{msg}");
+    assert!(!msg.contains("sellDebounce"), "gate error must precede later pure errors: {msg}");
+
+    // 3) Jev v1 modules + otherwise valid pack: pure Ok, strict Gate 0 Err.
+    let jv_valid_def = js(r#"{
+        "buyLegs":[{"condition":"tokenAgeSec >= 3"}],
+        "sellLegs":[{"condition":"profitPercent >= 20","cards":1,"bypassDebounce":true}],
+        "modules":{"cheatCheck":"v1"}
+    }"#);
+    let deps = PackResolveDeps::new(Some(pack_row(jv_valid_def)), "2026-12-24T00:00:00Z");
+    assert!(resolve_strategy_pack(&cfg, &exp, &deps).is_ok());
+    assert!(resolve_strategy_pack_strict(&cfg, &exp, &deps)
+        .unwrap_err()
+        .message()
+        .contains(JEV_V1_MODULE_EXCLUDED_BY_GATE0));
+
+    // 4) No strategyId / pack missing / pack read error → delegate to pure.
+    let no_sid_cfg = js("{}");
+    let deps = PackResolveDeps::new(Some(pack_row(good_def)), "2026-12-24T00:00:00Z");
+    let pure = resolve_strategy_pack(&no_sid_cfg, &exp, &deps).expect("early_return ok");
+    let strict = resolve_strategy_pack_strict(&no_sid_cfg, &exp, &deps).expect("early_return ok");
+    assert!(pure.early_return && strict.early_return);
+    let deps_missing = PackResolveDeps::new(None, "2026-12-24T00:00:00Z");
+    assert_eq!(
+        resolve_strategy_pack(&cfg, &exp, &deps_missing).unwrap_err().message(),
+        resolve_strategy_pack_strict(&cfg, &exp, &deps_missing).unwrap_err().message()
+    );
+    let mut deps_err = PackResolveDeps::new(None, "2026-12-24T00:00:00Z");
+    deps_err.pack_error = Some("db read failed".to_string());
+    let pure_err = resolve_strategy_pack(&cfg, &exp, &deps_err).unwrap_err();
+    let strict_err = resolve_strategy_pack_strict(&cfg, &exp, &deps_err).unwrap_err();
+    assert_eq!(pure_err.message(), strict_err.message());
+    assert!(strict_err.message().contains("db read failed"));
+}

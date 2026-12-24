@@ -174,7 +174,7 @@ pub fn sell_point_types() -> &'static [SellPointTypeEntry] {
                 note: "买入点位类型=做市币（强势做市币 / 普通做市币 / 早买待确认）∧ 亏损比例 ≥25%——大户在场门（famous/聪明钱/机器）不拦（亏过 25% 大概率做市者已跑）",
                 condition_override: None,
                 note_raw: None,
-                active_raw: None,
+                active_raw: Some(JsVal::Bool(true)),
             },
             SellPointTypeEntry {
                 id: "mega_cap",
@@ -188,7 +188,7 @@ pub fn sell_point_types() -> &'static [SellPointTypeEntry] {
                 note: "≥ 40 BNB ≈ $29.8K",
                 condition_override: None,
                 note_raw: None,
-                active_raw: None,
+                active_raw: Some(JsVal::Bool(true)),
             },
             SellPointTypeEntry {
                 id: "ultra_cap",
@@ -199,7 +199,7 @@ pub fn sell_point_types() -> &'static [SellPointTypeEntry] {
                 note: "27 ~ 40 BNB ≈ $20.1K ~ $29.8K",
                 condition_override: None,
                 note_raw: None,
-                active_raw: None,
+                active_raw: Some(JsVal::Bool(true)),
             },
             SellPointTypeEntry {
                 id: "high_cap",
@@ -210,7 +210,7 @@ pub fn sell_point_types() -> &'static [SellPointTypeEntry] {
                 note: "13.4 ~ 27 BNB ≈ $10K ~ $20.1K",
                 condition_override: None,
                 note_raw: None,
-                active_raw: None,
+                active_raw: Some(JsVal::Bool(true)),
             },
             SellPointTypeEntry {
                 id: "mid_cap",
@@ -224,7 +224,7 @@ pub fn sell_point_types() -> &'static [SellPointTypeEntry] {
                 note: "8.1 ~ 13.4 BNB ≈ $6K ~ $10K",
                 condition_override: None,
                 note_raw: None,
-                active_raw: None,
+                active_raw: Some(JsVal::Bool(true)),
             },
             SellPointTypeEntry {
                 id: "low_cap",
@@ -235,7 +235,7 @@ pub fn sell_point_types() -> &'static [SellPointTypeEntry] {
                 note: "6 ~ 8.1 BNB ≈ $4.5K ~ $6K",
                 condition_override: None,
                 note_raw: None,
-                active_raw: None,
+                active_raw: Some(JsVal::Bool(true)),
             },
             SellPointTypeEntry {
                 id: "normal",
@@ -246,7 +246,7 @@ pub fn sell_point_types() -> &'static [SellPointTypeEntry] {
                 note: "< 6 BNB ≈ $4.5K 以下（或市值不可得）",
                 condition_override: None,
                 note_raw: None,
-                active_raw: None,
+                active_raw: Some(JsVal::Bool(true)),
             },
         ]
     })
@@ -599,6 +599,9 @@ fn js_spread_into(entries: &mut Vec<(String, JsVal)>, v: &JsVal) {
         JsVal::Undefined | JsVal::Null | JsVal::Bool(_) | JsVal::Number(_) => {}
         JsVal::String(s) => {
             for (i, unit) in s.encode_utf16().enumerate() {
+                // DIV-M3-002 (accepted-lead): JS spread of a non-BMP string yields
+                // lone UTF-16 surrogate strings per code unit; Rust UTF-8 String
+                // cannot represent lone surrogates and uses U+FFFD lossy replacement.
                 let ch = String::from_utf16_lossy(&[unit]);
                 upsert_entry(entries, i.to_string(), JsVal::String(ch));
             }

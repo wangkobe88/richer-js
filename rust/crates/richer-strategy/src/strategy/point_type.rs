@@ -97,42 +97,68 @@ pub fn point_condition_state(entry: &PointTypeEntry) -> ConditionState<'_> {
     }
 }
 
-fn parse_registry() -> Vec<PointTypeEntry> {
-    let raw: JsVal = match serde_json::from_str::<JsVal>(POINT_TYPES_BASELINE_JSON) {
-        Ok(v) => v,
-        Err(_) => JsVal::Null,
+/// Parse the embedded point-type registry JSON text (fail-loud on malformed
+/// JSON/shape; per-entry field values are kept raw so `assertPointTypesValid`
+/// can report exact JS errors, e.g. non-boolean `active`).
+pub fn parse_point_types_registry(text: &str) -> Result<Vec<PointTypeEntry>, String> {
+    let raw: JsVal = serde_json::from_str::<JsVal>(text)
+        .map_err(|e| format!("point_types_v1.json JSON 解析失败: {e}"))?;
+    let JsVal::Array(items) = raw else {
+        return Err("point_types_v1.json 顶层须为数组".to_string());
     };
-    let mut out = Vec::new();
-    if let JsVal::Array(items) = raw {
-        for item in items.iter() {
-            let id = item.prop("id").as_str().map(|s| s.to_string()).unwrap_or_default();
-            let active = matches!(item.prop("active"), JsVal::Bool(true));
-            let label = item.prop("label").as_str().unwrap_or("").to_string();
-            let condition = match item.prop("condition") {
-                JsVal::String(s) => Some(s),
-                _ => None,
-            };
-            let policy = match item.prop("policy") {
-                JsVal::Object(_) => item.prop("policy"),
-                _ => JsVal::object(),
-            };
-            let premise = match item.prop("premise") {
-                JsVal::Null | JsVal::Undefined => None,
-                v => Some(v),
-            };
-            out.push(PointTypeEntry {
-                id,
-                active,
-                label,
-                condition,
-                condition_raw: None,
-                policy,
-                premise,
-                active_raw: None,
-            });
+    let mut out = Vec::with_capacity(items.len());
+    for (idx, item) in items.iter().enumerate() {
+        if !item.is_plain_object() {
+            return Err(format!("point_types_v1.json 条目[{idx}] 须为对象"));
+        }
+        let id_val = item.prop("id");
+        let Some(id) = id_val.as_str() else {
+            return Err(format!("point_types_v1.json 条目[{idx}] id 须为字符串"));
+        };
+        let label_val = item.prop("label");
+        let Some(label) = label_val.as_str() else {
+            return Err(format!("point_types_v1.json 条目 {id} label 须为字符串"));
+        };
+        let active_val = item.prop("active");
+        let active = matches!(&active_val, JsVal::Bool(true));
+        let (condition, condition_raw) = match item.prop("condition") {
+            JsVal::String(s) => (Some(s), None),
+            JsVal::Null | JsVal::Undefined => (None, None),
+            other => (None, Some(other)),
+        };
+        let policy_val = item.prop("policy");
+        let policy = match &policy_val {
+            JsVal::Object(_) => policy_val,
+            _ => return Err(format!("point_types_v1.json 条目 {id} policy 须为对象")),
+        };
+        let premise = match item.prop("premise") {
+            JsVal::Null | JsVal::Undefined => None,
+            v => Some(v),
+        };
+        out.push(PointTypeEntry {
+            id: id.to_string(),
+            active,
+            label: label.to_string(),
+            condition,
+            condition_raw,
+            policy,
+            premise,
+            active_raw: Some(active_val),
+        });
+    }
+    Ok(out)
+}
+
+fn parse_registry() -> Vec<PointTypeEntry> {
+    match parse_point_types_registry(POINT_TYPES_BASELINE_JSON) {
+        Ok(v) => v,
+        Err(msg) => {
+            // Embedded const must be valid; fail loud instead of silently
+            // returning an empty registry (production redline forbids panic/expect).
+            eprintln!("[fatal] {msg}");
+            std::process::abort();
         }
     }
-    out
 }
 
 /// Embedded PT333 registry (29 entries, registry order, `normal` last).

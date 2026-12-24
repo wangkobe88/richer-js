@@ -7,6 +7,7 @@ use super::constants::{
     FactorKeySets, SELL_POINT_TYPE_VERSION,
 };
 use super::error::StrategyError;
+use super::gate0::assert_gate0_jev_modules_allowed;
 use super::module_registry::{resolve_modules, ModuleVersionProvider};
 use super::normalize::{normalize_sell_kind, normalize_sell_leg_debounce};
 use super::point_type::{
@@ -538,4 +539,32 @@ pub fn apply_strategy_resolved_writeback(
 /// Helper: look up a key in `OrderedMap` (exported for convenience).
 pub fn ordered_get<'a>(m: &'a OrderedMap, key: &str) -> Option<&'a JsVal> {
     map_get(m.entries(), key)
+}
+
+
+/// Optional Gate 0 strict wrapper (`factor-checks.md` §5.3):
+/// when `cfg_in.strategyId` is truthy and `deps.pack_row` exists with no pack
+/// read error, run `assert_gate0_jev_modules_allowed` on
+/// `pack_row.definition.modules` BEFORE delegating to the pure
+/// `resolve_strategy_pack` (so Gate 0 rejection takes priority over any later
+/// pure validation such as `resolveModules` / sell debounce errors). Pure
+/// `resolve_strategy_pack` itself is unchanged and never calls Gate 0.
+pub fn resolve_strategy_pack_strict(
+    cfg_in: &JsVal,
+    experiment_id: &JsVal,
+    deps: &PackResolveDeps,
+) -> Result<ResolvedStrategyPack, StrategyError> {
+    let cfg_truthy = cfg_in.js_truthy();
+    let strategy_id_truthy = if cfg_truthy {
+        cfg_in.prop("strategyId").js_truthy()
+    } else {
+        false
+    };
+    if strategy_id_truthy && deps.pack_error.is_none() {
+        if let Some(row) = &deps.pack_row {
+            let modules = row.definition.prop("modules");
+            assert_gate0_jev_modules_allowed(&modules)?;
+        }
+    }
+    resolve_strategy_pack(cfg_in, experiment_id, deps)
 }

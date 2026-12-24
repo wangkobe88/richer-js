@@ -45,7 +45,8 @@ pub use normalize::{
 };
 pub use pack::{
     apply_strategy_resolved_writeback, build_strategy_config_without_pack, resolve_strategy_pack,
-    ConfigUpdateOutcome, PackResolveDeps, PackRow, ResolvedStrategyPack, WritebackOutcome,
+    resolve_strategy_pack_strict, ConfigUpdateOutcome, PackResolveDeps, PackRow,
+    ResolvedStrategyPack, WritebackOutcome,
 };
 pub use gate0::{
     assert_gate0_jev_modules_allowed, collect_gate0_jev_module_violations,
@@ -54,9 +55,10 @@ pub use gate0::{
 };
 pub use gate_activation::{
     fp_allow_contains_regular_arm, fp_arm_blocks_code, fp_arm_policy, fp_engine_args, fp_mode,
-    fp_regular_needed, gate_usage, gate_usage_opt, is_regular_arm_code, resolve_gate_activation, FpArmPolicy,
+    fp_regular_needed, gate_usage, gate_usage_opt, is_known_gate_arm_code, is_regular_arm_code,
+    resolve_gate_activation, FpArmPolicy,
     FpEngineArgs, FpMode, GateActivation, GateUsage, CHEAT_RULESET_IDS, INERT_POLICY_ARM_CODES,
-    REGULAR_ARM_CODES,
+    KNOWN_GATE_ARM_SUBCODES, REGULAR_ARM_CODES,
 };
 pub use point_type::{
     active_lookup, activity_lines_js, assert_leg_point_type_bindings, assert_point_types_valid,
@@ -70,7 +72,8 @@ pub use point_type::{
     mm_early_sellpoint_effective_buy_condition, mm_early_sellpoint_famous_condition,
     mm_early_sellpoint_peakcap_condition, mm_organic_momentum_base_condition,
     mm_regular_pit_condition, non_normal_point_type_ids, normalize_premise, not_burst_condition,
-    point_condition_state, point_type_active_default, point_type_condition_text, point_type_ids,
+    parse_point_types_registry, point_condition_state, point_type_active_default,
+    point_type_condition_text, point_type_ids,
     point_type_refs, ConditionState,
     point_type_runtime, point_types, quiet_hold_low_turnover_condition, resolve_engine_premise,
     resolve_point_type_card_quota, resolve_point_type_override, resolve_premise_leg_ids,
