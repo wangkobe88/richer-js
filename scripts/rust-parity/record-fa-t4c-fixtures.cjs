@@ -2327,6 +2327,65 @@ function buildRandom003() {
     });
 }
 
+// ───────────────────────── 18. fa-t4c-flex-nonnumber-001 ─────────────────────────
+
+function buildFlexNonnumber001() {
+    // QA blocking：flexFallSwingPct 非 number 类型（string/bool/array/object）JS typeof 检查回落 8；
+    // 覆盖三序列：无回弹 / 10% 回弹（区分 12 与 8）/ 5% 回弹（区分 1 与 8）。真实 JS 期望录制。
+    const ops = [];
+    const values = [
+        ['str12', '12'],
+        ['true', true],
+        ['arr1', [1]],
+        ['obj', {}],
+        ['false', false],
+        ['arrStr12', ['12']],
+    ];
+    const seqs = {
+        noRebound: {
+            arr: [
+                { ts: T0, price: 0.5e-8, blk: 99 }, { ts: T0 + 1000, price: 1.0e-8, blk: 100 },
+                { ts: T0 + 2000, price: 2.0e-8, blk: 102 }, { ts: T0 + 10000, price: 1.0e-8, blk: 110 },
+                { ts: T0 + 14000, price: 0.98e-8, blk: 114 },
+            ],
+            now: T0 + 14000,
+        },
+        rebound10: {
+            arr: [
+                { ts: T0, price: 0.5e-8, blk: 99 }, { ts: T0 + 1000, price: 1.0e-8, blk: 100 },
+                { ts: T0 + 2000, price: 2.0e-8, blk: 102 }, { ts: T0 + 10000, price: 1.0e-8, blk: 110 },
+                { ts: T0 + 12000, price: 1.10e-8, blk: 112 },
+            ],
+            now: T0 + 12000,
+        },
+        rebound5: {
+            arr: [
+                { ts: T0, price: 0.5e-8, blk: 99 }, { ts: T0 + 1000, price: 1.0e-8, blk: 100 },
+                { ts: T0 + 2000, price: 2.0e-8, blk: 102 }, { ts: T0 + 10000, price: 1.0e-8, blk: 110 },
+                { ts: T0 + 12000, price: 1.05e-8, blk: 112 },
+            ],
+            now: T0 + 12000,
+        },
+    };
+    for (const [name, val] of values) {
+        const inst = `flexNN_${name}`;
+        const tk = `0xflexNN${name}`;
+        newFa(ops, inst, cfg({ fourmemeWs: { factorParams: { flexFallSwingPct: val } } }), T0 + 14000);
+        reg(ops, tk, { platform: 'flap' }, inst);
+        for (const seqKey of ['noRebound', 'rebound10', 'rebound5']) {
+            const seq = seqs[seqKey];
+            patch(ops, tk, seedTrendState(seq.arr), inst);
+            call(ops, 'callFlexFallLegFactors', { token: tk, now: seq.now }, `helper_${name}_${seqKey}`, inst);
+            build(ops, tk, seq.now, `snap_${name}_${seqKey}`, inst);
+        }
+    }
+    return mkDef('fa-t4c-flex-nonnumber-001', {
+        description: 'flexFallSwingPct 非 number 类型回落 8（QA blocking）："12"/true/[1]/{}/false/["12"] × {无回弹, 10% 回弹, 5% 回弹}；JS typeof 检查一律回落 8（10% 回弹断腿 sec=0/null；5% 回弹不断腿 sec=10/depth=47.5；无回弹 sec=12/depth=51），不得强转 ToNumber（12/1 会改变结果）',
+        ops,
+        notes: 'config.factorParams.flexFallSwingPct 为非 number（string/bool/array/object）；真实 JS 期望：typeof fp.flexFallSwingPct === "number" 为假 → 回落 8。全部 patchTokenState 种 _relPriceTrend，不跑 processTick；helper 与 buildFactorMap 双覆盖。',
+    });
+}
+
 // ───────────────────────── __NEXT_BUILDERS__ ─────────────────────────
 
 // ───────────────────────── 执行/落盘/自检 ─────────────────────────
@@ -3053,6 +3112,42 @@ function checkSwings(fx) {
     }
 }
 
+function checkFlexNonnumber(fx) {
+    const names = ['str12', 'true', 'arr1', 'obj', 'false', 'arrStr12'];
+    const expect = {
+        noRebound: { fallLegSecFlex: 12, fallLegDepthPctFlex: 51 },
+        rebound10: { fallLegSecFlex: 0, fallLegDepthPctFlex: null },
+        rebound5: { fallLegSecFlex: 10, fallLegDepthPctFlex: 47.5 },
+    };
+    for (const name of names) {
+        for (const seqKey of ['noRebound', 'rebound10', 'rebound5']) {
+            const h = fx.expect[`helper_${name}_${seqKey}`];
+            const s = getSnap(fx, `snap_${name}_${seqKey}`);
+            const e = expect[seqKey];
+            if (h.fallLegSecFlex !== e.fallLegSecFlex || h.fallLegDepthPctFlex !== e.fallLegDepthPctFlex) {
+                throw new Error(`flex-nonnumber ${name}/${seqKey} helper 回落8 异常: ${JSON.stringify(h)}`);
+            }
+            for (const k of ['fallLegSecFlex', 'fallLegDepthPctFlex', 'fallLegSecFlexAfterEntry', 'fallLegDepthPctFlexAfterEntry']) {
+                if (JSON.stringify(s[k]) !== JSON.stringify(h[k])) throw new Error(`flex-nonnumber ${name}/${seqKey} build 与 helper 差 ${k}`);
+            }
+            if (h.fallLegSecFlexAfterEntry !== null || h.fallLegDepthPctFlexAfterEntry !== null) throw new Error(`flex-nonnumber ${name}/${seqKey} AfterEntry 应 null`);
+        }
+    }
+    // 各 newFa ops 的 config 确认非 number 类型仍在（未被编码/解码改型）
+    const decodedOps = decode(fx.ops);
+    const valByName = {
+        str12: '12', true: true, arr1: [1], obj: {}, false: false, arrStr12: ['12'],
+    };
+    for (const name of names) {
+        const op = decodedOps.find((o) => o.op === 'newFa' && o.instance === `flexNN_${name}`);
+        if (!op) throw new Error(`flex-nonnumber 缺 newFa 实例 flexNN_${name}`);
+        const v = op.config.fourmemeWs.factorParams.flexFallSwingPct;
+        if (JSON.stringify(v) !== JSON.stringify(valByName[name])) {
+            throw new Error(`flex-nonnumber config 类型/值异常 ${name}: ${JSON.stringify(v)}`);
+        }
+    }
+}
+
 function checkDeferOrder(fx) {
     const arms = ['snapDirect', 'snapSame', 'snapShuf', 'snapInter'];
     const present = arms.every((k) => T4C_KEYS.every((x) => x in getSnap(fx, k)));
@@ -3124,6 +3219,7 @@ function main() {
         buildBlockchg001, buildLegGap001, buildFlexFall001,
         buildSwings001, buildDeferOrder001, buildLiveTrend001,
         buildRandom001, buildRandom002, buildRandom003,
+        buildFlexNonnumber001,
     ];
     const defs = [];
     for (const b of builders) defs.push(b());
@@ -3164,6 +3260,7 @@ function main() {
     checkDeferOrder(byId('fa-t4c-defer-order-001'));
     checkLiveTrend(byId('fa-t4c-live-trend-001'));
     for (const rid of ['fa-t4c-random-001', 'fa-t4c-random-002', 'fa-t4c-random-003']) checkRandom(byId(rid));
+    checkFlexNonnumber(byId('fa-t4c-flex-nonnumber-001'));
 
     console.log(`M1-T4c fixtures 录制完成：${fixtures.length} 个文件 -> ${path.relative(ROOT, outDir)}/`);
     console.log(`80 键 sha256 = ${T4C_KEY_HASH}（与 spec 一致）`);
