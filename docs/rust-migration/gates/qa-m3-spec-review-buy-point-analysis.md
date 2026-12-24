@@ -365,3 +365,41 @@ git diff 093732b3..HEAD --stat -- \
 - B1–B10 的原始阻断项（dt=NaN 规则、人工锚点重建、Jev/state/旧链范围、persistSkipped、嵌套 non-finite、投影缺口、矩阵 gateArms、gate-layer 公式、fixture 协议/CHIP oracle/stub db、跨 spec 归属）均已逐项复核闭合；r1 未引入公式主体错误。
 - R1/R2/R3 均为**局部错值/未给全输入**（`stuffingOnly` +Infinity、fixture #24 `analyzed`、fixture #29 坏行价与期望），直接改文即可，无需重审公式主体。修正 R1–R3（并顺带清理 N1–N4）后，建议判 **PASS** 进入实现/fixture 录制；在此之前按纪律不宣称“没有问题”。
 
+---
+
+## 8. r2 定向复验（最终结论）
+
+**对象**：`docs/rust-migration/specs/richer-analysis/buy-point-analysis.md` r2（提交 `9bed7c23`，sha256 `6d7bccb6c424753e0ec168d94c9ceba3c1a12999abd23fc9817793304ba04d97`，1089 行；工作区无修改）。
+**范围**：按协调要求仅定向复验 R1–R3、N1–N4（含 fixture 真值表与 Node 零 DB 实测），并核对 r2 未引入新错值。
+
+### 8.1 R1–R3 闭合
+
+| 项 | r2 修正位置 | 复验证据 | 状态 |
+|---|---|---|---|
+| R1 `stuffingOnly` +Infinity 语义 | §3.5.3 L721–723 拆全门 mapper 与 `stuffingOnly` 两条路径；§4 Q-BP-20（L900）、Q-BP-26（L906）；#20（L1001）；#24 真值表（L1011 附近）；§7.4（L1060） | 文本与 JS `evaluateFactorBp` 逐条一致：mapper 全门 `Number.isFinite` 过滤（±Infinity/NaN→null 不命中）；`stuffingOnly` 仅 `typeof number` 守卫，+Infinity 命中 poor/stuffing_gate、-Infinity/NaN 不命中（判 neutral/policy_stuffing_only 且带原值）、'8'/null/undefined 退 null 无 `stuffingEqWallets` 键；两路径 `analyzed++`（`stuffingOnly` 不增 `factorAnswered`） | **闭合** |
+| R2 fixture #24 full clear stats | #24 重写为 canonical 行模板 + stub `dbClient`（L1006–1021）；stats 表分 full clear/hit、mapper_error、stuffingOnly、writeFailed、persist=false | 与 JS 实测/源码逐项一致：full clear/hit `analyzed=1, factorAnswered=1`；mapper_error `factorAnswered=1, analyzed=0, errors=1`；stuffingOnly `analyzed=1, factorAnswered=0`；写失败 `analyzed=1, factorAnswered=1, writeFailed=1, rowsWritten=0, errors=0`；persist=false 零写且 `persistSkipped=0`；insert 计数（full 写成功=1，mapper_error/stuffingOnly/persist=false=0） | **闭合** |
+| R3 fixture #29 canonical 输入与期望 | #29 给出 (a)–(f) 完整行字段（含坏行 `price_bnb`/`token_amount`/`block_number`/`log_index`/`trade_type`/`tx_hash` 与 meta）及逐例期望（L1026–1032）；(c) 规则明确 `athDt` 取 `priceArc` 最大价行（含 `dt=null` 坏行） | 用 Node 零 DB 探针按 r2 canonical 行模板实测 (a)(b)(d)(e)(f)，所列值全部吻合：`(a)` dt `[null]`、tokenAge/span/secSinceAth/madeHigh120 null、openSeg 7 null、firstBuy `0.1/100/null/0xaa`、win120 `0/0`、launch* null；`(b)` dt `[null,NaN,NaN]`、tEnd/tokenAge/span/secSinceAth NaN、madeHigh120 false、chg 9.09、priceBuckets 两 NaN-dt、holdersDelta60=1、holdersNow=3、totalVolume 0.6、openSeg buyShare 0、firstBuy `0.1/16.7/null/0xaa`、swing `0/0/0/null`、launchCovered false、nearTail `0/0`；`(d)` dt `[0,null]`、secSinceAth 0、madeHigh120 true、priceBuckets `[]`、holdersDelta60=2、totalVolume 0.3、holdersNow=2、openSeg buyBnb .1/buyN 1/share 100/big 0、firstBuyShare 33.3、win120 `.1/1/100`、launchCovered true/launchPrice 1e-9、launchSquad `{1,0}`、launchDefer 全 0/false/null、nearTail 33.3/1；`(e)` dt `[null,NaN,null]`、tEnd/tokenAge/secSinceAth NaN、spanSec null、madeHigh120 false、currentVsAthPct -9.09、priceBuckets `[]`、holdersDelta60=2、totalVolume 0.6、holdersNow=3、openSeg 全 0、firstBuyShare 16.7、win120 `0`、launchCovered false、nearTail `0/0`；`(f)` dtBase=created、dt `[null,10]`、tokenAge 10、spanSec null、secSinceAth 0、madeHigh120 true、currentVsAthPct 0、launchCovered true、priceBuckets `[]`、holdersDelta60=2、totalVolume 0.3、holdersNow=2、chg 全 null | **闭合** |
+
+### 8.2 N1–N4 闭合
+
+| # | 状态 | 证据 |
+|---|---|---|
+| N1 人工锚点 set `anchorTickCount` | **闭合** | §6.2（L1038）已改为 set point 38/38 均有 `anchorTickCount`；locator 无该键、走 fallback；与实测一致 |
+| N2 tick 锚 `anchorTickCount` 含匹配行 | **闭合** | §6.2（L1039）已改为“含匹配行的行数（= 匹配行 1-based 序号）”，并保留 BPA-045 `#mark` tickNo=3/70 行例 |
+| N3 交叉引用/笔误（7 处） | **闭合** | 逐项 grep 核对：Q-BP-25 已改（L991）；BP-9 引用已改为 `§3.5.2`/`§3.5.6`（L961）；`mine-set-meta.mjs` 已删除，配套脚本统一列 `build-set-signals.cjs`（L14/L943/L1086）；§2.3 已写“实列 20 项；嵌套 26 键”（L259 附近）；L1039/L1057 已改“BP-1..8 + BP-10”；`equW` 拼写已改 `eqW`（L1060） |
+| N4 跨 spec `factor-checks.md` 措辞 | **非阻断残留（已收窄）** | `factor-checks.md` L1104 现已带 `arbBotWallets:await _loadArbBotWallets()`，L1097 亦述 prebuilt 零 DB；但仍保留“全程零 DB `from()` 调用（`_test_gate_layer` B1b 锁）”字样、未同句写“首次未注入才 await loader/注入 Set 零 DB”的 nuance。`prepareGateLayer` 权威在 BP spec §3.5.2/§3.5.6，BP spec 文本已精确（注入 Set → 零 DB；生产首次 await loader 照 JS），不构成阻塞；建议 Lead/PM 顺手把 factor-checks 该句对齐即可 |
+
+**N5（流程留档）**：r2 #24 已在 fixture 文本强制 persist:true 录制使用 stub `deps.dbClient`（L1006–1021 已核），本 QA 仍未触库复核历史误写行的删除；该动作属运维留档，不影响 spec 结论，建议 Lead 留存只读回读记录。
+
+### 8.3 新引入问题核查
+
+- r2 改动范围仅上述 R1–R3/N1–N3 文本与 #24/#29 fixture 模板，公式/投影/服务主体未改；逐项抽查 #20 CHIP oracle 例（空 answers + `market_pattern none`/`entry_shape normal_dip`/`holder_concentration strong` → `poor/chip_gate` prob 0.9，P-nested 实测一致）与 #29 canonical 实测无新错值。
+- r2 未改变先前已复核的 76/28/11/146 键数、BP 导出数、BPF3 门链（塞单门为唯一 BPF3 代码拒因）、Jev/state/旧链不迁边界与矩阵口径。
+
+### 8.4 最终结论
+
+**`buy-point-analysis.md` r2（sha256 `6d7bccb6…4d97`，1089 行）：PASS。**
+
+- R1–R3 三项阻断全部按实测闭合；N1–N3 已清理，N4 仅剩跨 spec 一句非阻断措辞（权威在 BP spec 且已准确），N5 为流程留档。
+- 无剩余阻断，可进入实现/fixture 录制（#24 录制须按 spec 使用 stub `deps.dbClient`；#29 用 `recorder` 以 canonical 输入生成 expected，勿再手算）。
+
