@@ -1,0 +1,171 @@
+//! Snapshot constants (`cheat-snapshot.js` L31-277; 21 exported + 17 internal).
+//! JS-exported constants are `pub`; internal ones are `pub(crate)`.
+
+pub const AGGREGATOR_ROUTER_ADDRS: [&str; 9] = [
+    "0x1de460f363af910f51726def188f9004276bf4bc",
+    "0x9689992f5b5c09447f15906d8d11214944488341",
+    "0x3508dca95a64c9378cb07ef6f40553a50905372a",
+    "0xd36b6d646ac6e23672e9eedec558164c7f2d6deb",
+    "0x9e698d361bb2375bd335dad156accbbad45bf364",
+    "0x01a21c857a3219991fba2b1a2824b1b758966b54",
+    "0x296b00198dc7ec3410e12da814d9267bb8df506a",
+    "0x90497450f2a706f1951b5bdda52b4e5d16f34c06",
+    "0x168303a96a767e2a6b2e00cb862eb95e416f72fa",
+];
+
+pub const GMGN_ROUTER_ADDR: &str = "0x1de460f363af910f51726def188f9004276bf4bc";
+
+// ── internal constants (mirrors cheat-snapshot.js) ──
+pub(crate) const EQUAL_AMOUNT_ROUND: f64 = 10000.0;
+pub const EQUAL_AMOUNT_MIN_BNB: f64 = 0.001;
+pub const SAME_BLOCK_CLUSTER_MIN: usize = 3;
+pub(crate) const EXACT_EQUAL_BLOCK_MIN_WALLETS: usize = 2;
+pub const EQUAL_BAND_PCT: f64 = 0.02;
+pub const CHURN_WINDOW_SEC: f64 = 60.0;
+pub const ACTIVITY_LOW_TPM: f64 = 15.0;
+pub const ACTIVITY_HIGH_TPM: f64 = 70.0;
+pub const ACTIVITY_ULTRA_TPM: f64 = 140.0;
+pub const ACTIVITY_DUST_AVG_BNB: f64 = 0.05;
+pub const ACTIVITY_LONG_GAP_SEC: f64 = 120.0;
+pub(crate) const ACTIVITY_IDLE_GAP_SEC: f64 = 20.0;
+pub const ACTIVITY_BUCKET_SEC: f64 = 30.0;
+pub const ACTIVITY_CV_MIN_BUCKETS: f64 = 3.0;
+pub const ACTIVITY_UNEVEN_CV: f64 = 1.0;
+pub const PUMP_DUMP_MIN_PCT: f64 = 5.0;
+pub const PUMP_DUMP_SIGMA_MULT: f64 = 1.5;
+pub(crate) const NEAR_SEG_SEC: f64 = 30.0;
+pub(crate) const NEAR_PRE_BG_SEC: f64 = 120.0;
+pub(crate) const NEAR_PRE_WALLET_DUST_BNB: f64 = 0.02;
+pub const ROUTER_ENTRY_MIN_BUYS: f64 = 15.0;
+pub(crate) const NEAR_DUMP_MIN_SELLERS: usize = 4;
+pub(crate) const NEAR_DUMP_MIN_SELL_BNB: f64 = 0.5;
+pub(crate) const NEAR_DUMP_NEAR_SEC: f64 = 60.0;
+pub(crate) const BURST_WAVE_SEC: f64 = 5.0;
+pub(crate) const BURST_STALL_GAP_SEC: f64 = 30.0;
+pub(crate) const BURST_SEG_SEARCH_SEC: f64 = 60.0;
+pub(crate) const BURST_BUNDLE_WALLET_DUST_BNB: f64 = 0.03;
+pub(crate) const BURST_SCAN_DUST_BNB: f64 = 0.03;
+pub(crate) const BURST_WAVE_TAIL_GAP_SEC: f64 = 5.0;
+pub(crate) const SPIKE_SEC: f64 = 3.0;
+pub(crate) const SPIKE_CLUSTER_GAP_SEC: f64 = 60.0;
+pub const POST_STALL_GAP_SEC: f64 = 300.0;
+pub const PUMP_STABLE_R2: f64 = 0.95;
+pub const PUMP_STABLE_MIN_POINTS: usize = 4;
+pub const FAMOUS_FOLLOW_WINDOW_SEC: f64 = 60.0;
+pub const FAMOUS_DOM_HIGH_PCT: f64 = 50.0;
+pub const FAMOUS_DOM_MID_PCT: f64 = 25.0;
+pub(crate) const SR_HOLDER_DUST_BNB: f64 = 0.015;
+
+/// JS-exported constant names (21) in `cheat-snapshot.js` module.exports order
+/// (spec §3.1: 7 functions + 21 constants = 28 keys).
+pub const EXPORTED_CONSTANT_NAMES: [&str; 21] = [
+    "EQUAL_AMOUNT_MIN_BNB",
+    "EQUAL_BAND_PCT",
+    "SAME_BLOCK_CLUSTER_MIN",
+    "CHURN_WINDOW_SEC",
+    "FAMOUS_FOLLOW_WINDOW_SEC",
+    "FAMOUS_DOM_HIGH_PCT",
+    "FAMOUS_DOM_MID_PCT",
+    "ACTIVITY_LOW_TPM",
+    "ACTIVITY_HIGH_TPM",
+    "ACTIVITY_ULTRA_TPM",
+    "ACTIVITY_DUST_AVG_BNB",
+    "ACTIVITY_LONG_GAP_SEC",
+    "ACTIVITY_BUCKET_SEC",
+    "ACTIVITY_CV_MIN_BUCKETS",
+    "ACTIVITY_UNEVEN_CV",
+    "PUMP_DUMP_MIN_PCT",
+    "PUMP_DUMP_SIGMA_MULT",
+    "PUMP_STABLE_R2",
+    "PUMP_STABLE_MIN_POINTS",
+    "POST_STALL_GAP_SEC",
+    "ROUTER_ENTRY_MIN_BUYS",
+];
+
+/// All 38 snapshot constants in JS source order (`constants` fixture table).
+pub const ALL_CONSTANT_NAMES: [&str; 38] = [
+    "EQUAL_AMOUNT_ROUND",
+    "EQUAL_AMOUNT_MIN_BNB",
+    "SAME_BLOCK_CLUSTER_MIN",
+    "EXACT_EQUAL_BLOCK_MIN_WALLETS",
+    "EQUAL_BAND_PCT",
+    "CHURN_WINDOW_SEC",
+    "ACTIVITY_LOW_TPM",
+    "ACTIVITY_HIGH_TPM",
+    "ACTIVITY_ULTRA_TPM",
+    "ACTIVITY_DUST_AVG_BNB",
+    "ACTIVITY_LONG_GAP_SEC",
+    "ACTIVITY_IDLE_GAP_SEC",
+    "ACTIVITY_BUCKET_SEC",
+    "ACTIVITY_CV_MIN_BUCKETS",
+    "ACTIVITY_UNEVEN_CV",
+    "PUMP_DUMP_MIN_PCT",
+    "PUMP_DUMP_SIGMA_MULT",
+    "NEAR_SEG_SEC",
+    "NEAR_PRE_BG_SEC",
+    "NEAR_PRE_WALLET_DUST_BNB",
+    "ROUTER_ENTRY_MIN_BUYS",
+    "NEAR_DUMP_MIN_SELLERS",
+    "NEAR_DUMP_MIN_SELL_BNB",
+    "NEAR_DUMP_NEAR_SEC",
+    "BURST_WAVE_SEC",
+    "BURST_STALL_GAP_SEC",
+    "BURST_SEG_SEARCH_SEC",
+    "BURST_BUNDLE_WALLET_DUST_BNB",
+    "BURST_SCAN_DUST_BNB",
+    "BURST_WAVE_TAIL_GAP_SEC",
+    "SPIKE_SEC",
+    "SPIKE_CLUSTER_GAP_SEC",
+    "POST_STALL_GAP_SEC",
+    "PUMP_STABLE_R2",
+    "PUMP_STABLE_MIN_POINTS",
+    "FAMOUS_FOLLOW_WINDOW_SEC",
+    "FAMOUS_DOM_HIGH_PCT",
+    "FAMOUS_DOM_MID_PCT",
+];
+
+/// Look up any of the 38 snapshot constants by JS name (fixture/audit helper).
+pub fn constant_value(name: &str) -> Option<f64> {
+    let v = match name {
+        "EQUAL_AMOUNT_ROUND" => EQUAL_AMOUNT_ROUND,
+        "EQUAL_AMOUNT_MIN_BNB" => EQUAL_AMOUNT_MIN_BNB,
+        "SAME_BLOCK_CLUSTER_MIN" => SAME_BLOCK_CLUSTER_MIN as f64,
+        "EXACT_EQUAL_BLOCK_MIN_WALLETS" => EXACT_EQUAL_BLOCK_MIN_WALLETS as f64,
+        "EQUAL_BAND_PCT" => EQUAL_BAND_PCT,
+        "CHURN_WINDOW_SEC" => CHURN_WINDOW_SEC,
+        "ACTIVITY_LOW_TPM" => ACTIVITY_LOW_TPM,
+        "ACTIVITY_HIGH_TPM" => ACTIVITY_HIGH_TPM,
+        "ACTIVITY_ULTRA_TPM" => ACTIVITY_ULTRA_TPM,
+        "ACTIVITY_DUST_AVG_BNB" => ACTIVITY_DUST_AVG_BNB,
+        "ACTIVITY_LONG_GAP_SEC" => ACTIVITY_LONG_GAP_SEC,
+        "ACTIVITY_IDLE_GAP_SEC" => ACTIVITY_IDLE_GAP_SEC,
+        "ACTIVITY_BUCKET_SEC" => ACTIVITY_BUCKET_SEC,
+        "ACTIVITY_CV_MIN_BUCKETS" => ACTIVITY_CV_MIN_BUCKETS,
+        "ACTIVITY_UNEVEN_CV" => ACTIVITY_UNEVEN_CV,
+        "PUMP_DUMP_MIN_PCT" => PUMP_DUMP_MIN_PCT,
+        "PUMP_DUMP_SIGMA_MULT" => PUMP_DUMP_SIGMA_MULT,
+        "NEAR_SEG_SEC" => NEAR_SEG_SEC,
+        "NEAR_PRE_BG_SEC" => NEAR_PRE_BG_SEC,
+        "NEAR_PRE_WALLET_DUST_BNB" => NEAR_PRE_WALLET_DUST_BNB,
+        "ROUTER_ENTRY_MIN_BUYS" => ROUTER_ENTRY_MIN_BUYS,
+        "NEAR_DUMP_MIN_SELLERS" => NEAR_DUMP_MIN_SELLERS as f64,
+        "NEAR_DUMP_MIN_SELL_BNB" => NEAR_DUMP_MIN_SELL_BNB,
+        "NEAR_DUMP_NEAR_SEC" => NEAR_DUMP_NEAR_SEC,
+        "BURST_WAVE_SEC" => BURST_WAVE_SEC,
+        "BURST_STALL_GAP_SEC" => BURST_STALL_GAP_SEC,
+        "BURST_SEG_SEARCH_SEC" => BURST_SEG_SEARCH_SEC,
+        "BURST_BUNDLE_WALLET_DUST_BNB" => BURST_BUNDLE_WALLET_DUST_BNB,
+        "BURST_SCAN_DUST_BNB" => BURST_SCAN_DUST_BNB,
+        "BURST_WAVE_TAIL_GAP_SEC" => BURST_WAVE_TAIL_GAP_SEC,
+        "SPIKE_SEC" => SPIKE_SEC,
+        "SPIKE_CLUSTER_GAP_SEC" => SPIKE_CLUSTER_GAP_SEC,
+        "POST_STALL_GAP_SEC" => POST_STALL_GAP_SEC,
+        "PUMP_STABLE_R2" => PUMP_STABLE_R2,
+        "PUMP_STABLE_MIN_POINTS" => PUMP_STABLE_MIN_POINTS as f64,
+        "FAMOUS_FOLLOW_WINDOW_SEC" => FAMOUS_FOLLOW_WINDOW_SEC,
+        "FAMOUS_DOM_HIGH_PCT" => FAMOUS_DOM_HIGH_PCT,
+        "FAMOUS_DOM_MID_PCT" => FAMOUS_DOM_MID_PCT,
+        _ => return None,
+    };
+    Some(v)
+}

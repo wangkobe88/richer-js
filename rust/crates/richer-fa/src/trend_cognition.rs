@@ -11,9 +11,9 @@ use serde_json::{Map, Value};
 
 use crate::config::FactorParams;
 use crate::state::TokenState;
-use crate::swings::{detect_swings_on_pairs, trend_swings_of, FaSwings};
+use crate::swings::{detect_swings_on_pairs, FaSwings};
 use crate::types::FactorValue;
-use crate::util::{js_max2, js_min2, js_or_zero, prop_number, round_fixed};
+use crate::util::{js_max2, js_min2, js_or_zero, round_fixed};
 
 pub const TREND_CONC_BUCKET_SEC: f64 = 10.0;
 pub const TREND_CONC_MIN_LEG_RISE_PCT: f64 = 5.0;
@@ -21,14 +21,6 @@ pub const RISE_LEG_TAIL_WINDOW_MS: f64 = 3000.0;
 pub const TREND_SWITCH_WIN_SEC: f64 = 300.0;
 pub const FALL_DUMP_WINDOW_MS: f64 = 3000.0;
 pub const FLEX_FALL_SWING_PCT_DEFAULT: f64 = 8.0;
-
-fn rel_ts(v: &Value) -> f64 {
-    prop_number(v, "ts")
-}
-
-fn rel_price(v: &Value) -> f64 {
-    prop_number(v, "price")
-}
 
 // ───────────────────────── trendRunMax callback family ─────────────────────────
 
@@ -148,21 +140,34 @@ pub fn flex_fall_leg_factors(
     now_ms: crate::types::TimeMs,
     fp: &FactorParams,
 ) -> FlexFallFactors {
+    if state._rel_price_trend.len() < 2 {
+        return FlexFallFactors::default();
+    }
+    let cache = crate::momentum::parse_rel_cache(&state._rel_price_trend, true);
+    flex_fall_leg_factors_cached(state, now_ms, fp, &cache.pairs, &cache.blks)
+}
+
+pub(crate) fn flex_fall_leg_factors_cached(
+    state: &TokenState,
+    now_ms: crate::types::TimeMs,
+    fp: &FactorParams,
+    pairs_all: &[(f64, f64)],
+    blks: &[Option<jsnum::JsValue>],
+) -> FlexFallFactors {
     let mut out = FlexFallFactors::default();
-    let arr = &state._rel_price_trend;
-    if arr.len() < 2 {
+    if pairs_all.len() < 2 || blks.len() != pairs_all.len() {
         return out;
     }
     let now = now_ms;
     // Same-block merge: `p.blk != null && last.blk === p.blk` replaces the last
     // point; consecutive null-blk points are NOT merged (each kept).
     let mut blk_idx: Vec<usize> = Vec::new();
-    for i in 0..arr.len() {
-        let p_blk = rel_blk_key(&arr[i]);
+    for i in 0..pairs_all.len() {
+        let p_blk = &blks[i];
         let mut merged = false;
         if let (Some(last_i), Some(pb)) = (blk_idx.last().copied(), p_blk.as_ref()) {
-            if let Some(lb) = rel_blk_key(&arr[last_i]) {
-                if jsnum::strict_equal(&lb, pb) {
+            if let Some(lb) = blks[last_i].as_ref() {
+                if jsnum::strict_equal(lb, pb) {
                     if let Some(last) = blk_idx.last_mut() {
                         *last = i;
                     }
@@ -182,10 +187,7 @@ pub fn flex_fall_leg_factors(
     } else {
         FLEX_FALL_SWING_PCT_DEFAULT
     };
-    let pairs: Vec<(f64, f64)> = blk_idx
-        .iter()
-        .map(|&i| (rel_ts(&arr[i]), rel_price(&arr[i])))
-        .collect();
+    let pairs: Vec<(f64, f64)> = blk_idx.iter().map(|&i| pairs_all[i]).collect();
     let sw = detect_swings_on_pairs(&pairs, swing_pct);
     let last_dir = match sw.last_dir {
         Some(d) => d,
@@ -195,7 +197,7 @@ pub fn flex_fall_leg_factors(
         Some(v) => *v,
         None => return out,
     };
-    let last_price = rel_price(&arr[last_i]);
+    let last_price = pairs_all[last_i].1;
     if last_dir == -1 {
         if let Some(hp) = sw.points.last() {
             out.fall_leg_sec_flex = Some(js_max2(0.0, round_fixed((now - hp.dt) / 1000.0, 2)));
@@ -205,17 +207,17 @@ pub fn flex_fall_leg_factors(
             }
         }
     } else if last_dir == 0 {
-        let first_price = rel_price(&arr[blk_idx[0]]);
+        let first_price = pairs_all[blk_idx[0]].1;
         if last_price > first_price {
             out.fall_leg_sec_flex = Some(0.0);
         } else {
-            let mut max_ts = rel_ts(&arr[blk_idx[0]]);
+            let mut max_ts = pairs_all[blk_idx[0]].0;
             let mut max_price = first_price;
             for &i in &blk_idx {
-                let pp = rel_price(&arr[i]);
+                let (p_ts, pp) = pairs_all[i];
                 if pp > max_price {
                     max_price = pp;
-                    max_ts = rel_ts(&arr[i]);
+                    max_ts = p_ts;
                 }
             }
             out.fall_leg_sec_flex = Some(js_max2(0.0, round_fixed((now - max_ts) / 1000.0, 2)));
@@ -243,20 +245,6 @@ pub fn flex_fall_leg_factors(
         }
     }
     out
-}
-
-fn rel_blk_key(v: &Value) -> Option<jsnum::JsValue> {
-    match v.get("blk") {
-        None => None,
-        Some(x) => {
-            let jv = jsnum::decode_value(x);
-            if jv.is_nullish() {
-                None
-            } else {
-                Some(jv)
-            }
-        }
-    }
 }
 
 // ───────────────────────── trend cognition ─────────────────────────
@@ -365,6 +353,37 @@ impl TrendCognitionFactors {
         out
     }
 
+    pub fn value_for_key(&self, key: &str) -> Option<FactorValue> {
+        let opt = |v: Option<f64>| match v {
+            Some(x) => FactorValue::Number(x),
+            None => FactorValue::Null,
+        };
+        Some(match key {
+            "riseLegSec" => opt(self.rise_leg_sec),
+            "surgeStartSec" => opt(self.surge_start_sec),
+            "riseLegAmplPct" => opt(self.rise_leg_ampl_pct),
+            "riseConcentrationPct" => opt(self.rise_concentration_pct),
+            "riseConcentrationEndPct" => opt(self.rise_concentration_end_pct),
+            "launchPullbackN" => opt(self.launch_pullback_n),
+            "launchMaxPullbackPct" => opt(self.launch_max_pullback_pct),
+            "riseLegStartVsFirstPct" => opt(self.rise_leg_start_vs_first_pct),
+            "riseLegTailJumpSharePct" => opt(self.rise_leg_tail_jump_share_pct),
+            "swingDirSwitchN" => opt(self.swing_dir_switch_n),
+            "tradedBlkConcPct" => opt(self.traded_blk_conc_pct),
+            "fallLegSec" => opt(self.fall_leg_sec),
+            "fallLegDepthPct" => opt(self.fall_leg_depth_pct),
+            "fallLegSecAfterEntry" => opt(self.fall_leg_sec_after_entry),
+            "fallLegDepthPctAfterEntry" => opt(self.fall_leg_depth_pct_after_entry),
+            "fallLegMaxDrop3sPct" => opt(self.fall_leg_max_drop3s_pct),
+            "legMaxGapSec" => opt(self.leg_max_gap_sec),
+            "legGapRatioPct" => opt(self.leg_gap_ratio_pct),
+            "legPreGapBuyBnb" => opt(self.leg_pre_gap_buy_bnb),
+            "legPostGapBuyBnb" => opt(self.leg_post_gap_buy_bnb),
+            "legPrePostBuyRatioPct" => opt(self.leg_pre_post_buy_ratio_pct),
+            _ => return None,
+        })
+    }
+
     pub fn to_json(&self) -> Value {
         let mut m = Map::new();
         for (k, v) in self.to_index_map() {
@@ -377,6 +396,7 @@ impl TrendCognitionFactors {
 pub fn factor_value_to_json(v: &FactorValue) -> Value {
     match v {
         FactorValue::Number(x) => jsnum::encode_number(*x),
+        FactorValue::Bool(b) => Value::Bool(*b),
         FactorValue::Str(s) => Value::String((*s).to_string()),
         FactorValue::StrOwned(s) => Value::String(s.clone()),
         FactorValue::Null => Value::Null,
@@ -387,11 +407,16 @@ pub fn factor_value_to_json(v: &FactorValue) -> Value {
 /// `fallMaxDropWithin(startTs)` (JS L7615–7637): maximum drawdown within any
 /// ≤3000ms window (endpoints inclusive) inside the leg; monotonic deque.
 pub fn fall_max_drop_within(arr: &[Value], start_ts: f64) -> Option<f64> {
-    let mut lo = arr.len();
-    while lo > 0 && rel_ts(&arr[lo - 1]) >= start_ts {
+    let pts = crate::momentum::extract_rel_pairs(arr);
+    fall_max_drop_within_pairs(&pts, start_ts)
+}
+
+fn fall_max_drop_within_pairs(pts: &[(f64, f64)], start_ts: f64) -> Option<f64> {
+    let mut lo = pts.len();
+    while lo > 0 && pts[lo - 1].0 >= start_ts {
         lo -= 1;
     }
-    let n = arr.len() - lo;
+    let n = pts.len() - lo;
     if n == 0 {
         return None;
     }
@@ -400,18 +425,16 @@ pub fn fall_max_drop_within(arr: &[Value], start_ts: f64) -> Option<f64> {
     let mut i = n;
     while i > 0 {
         i -= 1;
-        let pi = &arr[lo + i];
-        let pi_ts = rel_ts(pi);
-        let pi_price = rel_price(pi);
+        let (pi_ts, pi_price) = pts[lo + i];
         while let Some(front) = dq.front().copied() {
-            if rel_ts(&arr[lo + front]) - pi_ts > FALL_DUMP_WINDOW_MS {
+            if pts[lo + front].0 - pi_ts > FALL_DUMP_WINDOW_MS {
                 dq.pop_front();
             } else {
                 break;
             }
         }
         let min_p = match dq.front().copied() {
-            Some(front) => rel_price(&arr[lo + front]),
+            Some(front) => pts[lo + front].1,
             None => pi_price,
         };
         if pi_price > 0.0 {
@@ -421,7 +444,7 @@ pub fn fall_max_drop_within(arr: &[Value], start_ts: f64) -> Option<f64> {
             }
         }
         while let Some(back) = dq.back().copied() {
-            if rel_price(&arr[lo + back]) >= pi_price {
+            if pts[lo + back].1 >= pi_price {
                 dq.pop_back();
             } else {
                 break;
@@ -433,7 +456,7 @@ pub fn fall_max_drop_within(arr: &[Value], start_ts: f64) -> Option<f64> {
 }
 
 fn rise_concentration_start(
-    arr: &[Value],
+    pts: &[(f64, f64)],
     leg_start_ts: f64,
     leg_start_price: f64,
     last_ts: f64,
@@ -446,15 +469,14 @@ fn rise_concentration_start(
         0.0
     };
     let mut max_bucket_rise: Option<f64> = None;
-    if arr.len() > 64 && k_f > 1.0 && k_f.is_finite() {
+    if pts.len() > 64 && k_f > 1.0 && k_f.is_finite() {
         let k_len = k_f as usize;
         let mut end_idx: Vec<i64> = vec![-1; k_len];
         let mut end_px: Vec<f64> = vec![0.0; k_len];
         let mut base_idx: Vec<i64> = vec![-1; k_len];
         let mut base_px: Vec<f64> = vec![0.0; k_len];
-        for i in 0..arr.len() {
-            let p = &arr[i];
-            let rel = rel_ts(p) - leg_start_ts;
+        for i in 0..pts.len() {
+            let rel = pts[i].0 - leg_start_ts;
             let raw_base = jsnum::ceil(rel / w);
             let k_base = if raw_base < 0.0 { 0.0 } else { raw_base };
             let raw_end = k_base - 1.0;
@@ -463,12 +485,12 @@ fn rise_concentration_start(
             if k_base < kf {
                 let idx = k_base as usize;
                 base_idx[idx] = i as i64;
-                base_px[idx] = rel_price(p);
+                base_px[idx] = pts[i].1;
             }
             if k_end < kf {
                 let idx = k_end as usize;
                 end_idx[idx] = i as i64;
-                end_px[idx] = rel_price(p);
+                end_px[idx] = pts[i].1;
             }
         }
         let mut b_i: i64 = -1;
@@ -511,13 +533,12 @@ fn rise_concentration_start(
             }
             let mut base = leg_start_price;
             let mut end: Option<f64> = None;
-            for p in arr {
-                let pts = rel_ts(p);
-                if pts <= lo {
-                    base = rel_price(p);
+            for &(p_ts, p_price) in pts {
+                if p_ts <= lo {
+                    base = p_price;
                 }
-                if pts <= hi {
-                    end = Some(rel_price(p));
+                if p_ts <= hi {
+                    end = Some(p_price);
                 }
             }
             let end_val = match end {
@@ -547,7 +568,7 @@ fn rise_concentration_start(
 }
 
 fn rise_concentration_end(
-    arr: &[Value],
+    pts: &[(f64, f64)],
     leg_start_ts: f64,
     last_ts: f64,
     ampl: f64,
@@ -562,11 +583,11 @@ fn rise_concentration_end(
     nodes.push(leg_start_ts);
     let price_at_node = |t: f64| -> Option<f64> {
         let mut lo: i64 = 0;
-        let mut hi: i64 = arr.len() as i64 - 1;
+        let mut hi: i64 = pts.len() as i64 - 1;
         let mut ans: i64 = -1;
         while lo <= hi {
             let mid = (lo + hi) / 2;
-            if rel_ts(&arr[mid as usize]) <= t {
+            if pts[mid as usize].0 <= t {
                 ans = mid;
                 lo = mid + 1;
             } else {
@@ -574,7 +595,7 @@ fn rise_concentration_end(
             }
         }
         if ans >= 0 {
-            Some(rel_price(&arr[ans as usize]))
+            Some(pts[ans as usize].1)
         } else {
             None
         }
@@ -611,41 +632,49 @@ pub fn trend_cognition_factors(
     now_ms: crate::types::TimeMs,
     needed_keys: Option<&IndexSet<String>>,
 ) -> TrendCognitionFactors {
+    let pts = crate::momentum::extract_rel_pairs(&state._rel_price_trend);
+    trend_cognition_factors_cached(state, now_ms, needed_keys, &pts)
+}
+
+pub(crate) fn trend_cognition_factors_cached<S: crate::keys::KeyLookup>(
+    state: &TokenState,
+    now_ms: crate::types::TimeMs,
+    needed_keys: Option<&S>,
+    pts: &[(f64, f64)],
+) -> TrendCognitionFactors {
     let need = |k: &str| match needed_keys {
         None => true,
-        Some(set) => set.contains(k),
+        Some(set) => set.has_key(k),
     };
     let now = now_ms;
-    let arr = &state._rel_price_trend;
-    let sw: FaSwings = trend_swings_of(arr);
+    let sw: FaSwings = crate::swings::detect_swings_on_pairs(pts, crate::swings::TREND_SWING_PCT);
     let mut out = TrendCognitionFactors::initial();
-    if arr.len() < 2 || sw.last_dir.is_none() {
+    if pts.len() < 2 || sw.last_dir.is_none() {
         out.launch_pullback_n = Some(state._trend_pullback_n as f64);
         out.launch_max_pullback_pct = Some(state._trend_max_pullback_pct);
         return out;
     }
-    let last_p = match arr.last() {
-        Some(v) => v,
+    let last = match pts.last() {
+        Some(v) => *v,
         None => return out,
     };
-    let last_ts = rel_ts(last_p);
-    let last_price = rel_price(last_p);
+    let last_ts = last.0;
+    let last_price = last.1;
     let (buy_at, buy_px) = resolve_position_anchor(state);
     let last_dir = match sw.last_dir {
         Some(d) => d,
         None => return out,
     };
     // dir==0 and not rising: early-down branch.
-    if last_dir == 0 && !(last_price > rel_price(&arr[0])) {
+    if last_dir == 0 && !(last_price > pts[0].1) {
         out.launch_pullback_n = Some(state._trend_pullback_n as f64);
         out.launch_max_pullback_pct = Some(state._trend_max_pullback_pct);
-        let mut max_ts = rel_ts(&arr[0]);
-        let mut max_price = rel_price(&arr[0]);
-        for p in arr {
-            let pp = rel_price(p);
+        let mut max_ts = pts[0].0;
+        let mut max_price = pts[0].1;
+        for &(p_ts, pp) in pts.iter() {
             if pp > max_price {
                 max_price = pp;
-                max_ts = rel_ts(p);
+                max_ts = p_ts;
             }
         }
         out.fall_leg_sec = Some(js_max2(0.0, round_fixed((now - max_ts) / 1000.0, 2)));
@@ -653,7 +682,7 @@ pub fn trend_cognition_factors(
             out.fall_leg_depth_pct = Some(round_fixed((1.0 - last_price / max_price) * 100.0, 2));
         }
         if need("fallLegMaxDrop3sPct") {
-            out.fall_leg_max_drop3s_pct = fall_max_drop_within(arr, max_ts);
+            out.fall_leg_max_drop3s_pct = fall_max_drop_within_pairs(pts, max_ts);
         }
         if need("fallLegSecAfterEntry") || need("fallLegDepthPctAfterEntry") {
             if let Some(sec) = out.fall_leg_sec {
@@ -677,13 +706,12 @@ pub fn trend_cognition_factors(
             leg_start = Some((lp.dt, lp.price));
         }
     } else if last_dir == 0 {
-        let mut min_ts = rel_ts(&arr[0]);
-        let mut min_price = rel_price(&arr[0]);
-        for p in arr {
-            let pp = rel_price(p);
+        let mut min_ts = pts[0].0;
+        let mut min_price = pts[0].1;
+        for &(p_ts, pp) in pts.iter() {
             if pp < min_price {
                 min_price = pp;
-                min_ts = rel_ts(p);
+                min_ts = p_ts;
             }
         }
         leg_start = Some((min_ts, min_price));
@@ -705,26 +733,24 @@ pub fn trend_cognition_factors(
             if ampl >= TREND_CONC_MIN_LEG_RISE_PCT {
                 if need("riseConcentrationPct") {
                     out.rise_concentration_pct =
-                        rise_concentration_start(arr, ls_ts, ls_price, last_ts, ampl);
+                        rise_concentration_start(pts, ls_ts, ls_price, last_ts, ampl);
                 }
                 if need("riseConcentrationEndPct") {
                     out.rise_concentration_end_pct =
-                        rise_concentration_end(arr, ls_ts, last_ts, ampl);
+                        rise_concentration_end(pts, ls_ts, last_ts, ampl);
                 }
             }
         }
         if need("riseLegTailJumpSharePct") && last_price > ls_price {
             let win_start = last_ts - RISE_LEG_TAIL_WINDOW_MS;
             let mut min_tail = f64::INFINITY;
-            for p in arr {
-                let pts = rel_ts(p);
-                if pts < win_start {
+            for &(p_ts, pp) in pts.iter() {
+                if p_ts < win_start {
                     continue;
                 }
-                if pts > last_ts {
+                if p_ts > last_ts {
                     break;
                 }
-                let pp = rel_price(p);
                 if pp > 0.0 && pp < min_tail {
                     min_tail = pp;
                 }
@@ -751,7 +777,7 @@ pub fn trend_cognition_factors(
             out.fall_leg_depth_pct = Some(round_fixed((1.0 - last_price / fs_price) * 100.0, 2));
         }
         if need("fallLegMaxDrop3sPct") {
-            out.fall_leg_max_drop3s_pct = fall_max_drop_within(arr, fs_ts);
+            out.fall_leg_max_drop3s_pct = fall_max_drop_within_pairs(pts, fs_ts);
         }
         if need("fallLegSecAfterEntry") || need("fallLegDepthPctAfterEntry") {
             if let Some(sec) = out.fall_leg_sec {
@@ -786,17 +812,16 @@ pub fn trend_cognition_factors(
     // surgeStartSec
     if need("surgeStartSec") {
         let mut wake_ts: Option<f64> = None;
-        for i in 1..arr.len() {
-            let p = &arr[i];
-            let pts = rel_ts(p);
-            let pp = rel_price(p);
-            let gap = pts - rel_ts(&arr[i - 1]);
+        for i in 1..pts.len() {
+            let p_ts = pts[i].0;
+            let pp = pts[i].1;
+            let gap = p_ts - pts[i - 1].0;
             if gap >= 30000.0
                 && pp > 0.0
                 && last_price > 0.0
                 && ((last_price / pp - 1.0) * 100.0) >= 8.0
             {
-                wake_ts = Some(pts);
+                wake_ts = Some(p_ts);
             }
         }
         let mut low_ts: Option<f64> = None;
@@ -805,26 +830,25 @@ pub fn trend_cognition_factors(
             None => last_ts,
         };
         let mut after_min = last_price;
-        let mut i = arr.len() - 1;
+        let mut i = pts.len() - 1;
         while i > 0 {
             i -= 1;
-            let p = &arr[i];
-            let pts = rel_ts(p);
-            let pp = rel_price(p);
-            if pts >= hi_bound {
+            let p_ts = pts[i].0;
+            let pp = pts[i].1;
+            if p_ts >= hi_bound {
                 if pp < after_min {
                     after_min = pp;
                 }
                 continue;
             }
-            let is_valley = i == 0 || rel_price(&arr[i - 1]) > pp;
+            let is_valley = i == 0 || pts[i - 1].1 > pp;
             if is_valley
                 && pp <= after_min
                 && pp > 0.0
                 && last_price > 0.0
                 && ((last_price / pp - 1.0) * 100.0) >= 8.0
             {
-                low_ts = Some(pts);
+                low_ts = Some(p_ts);
                 break;
             }
             if pp < after_min {

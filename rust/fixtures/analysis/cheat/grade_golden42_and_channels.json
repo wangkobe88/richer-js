@@ -158,6 +158,10 @@
     "sb_same_amount_null_false",
     "sb_activity_low_false",
     "sb_activity_null_true",
+    "sb_burst_nan_false",
+    "sb_burst_str_abc_false",
+    "sb_top2_str_abc_false",
+    "sb_burst_numeric_str_true",
     "sb_null_derived_false",
     "sb_empty_derived_false",
     "sb_undefined_input"
@@ -7496,6 +7500,60 @@
         },
         {
           "op": "grade.strongbackerShapeHit",
+          "expectId": "sb_burst_nan_false",
+          "input": {
+            "derived": {
+              "burstWaveBuyBnb": {
+                "$jsNumber": "NaN"
+              },
+              "top2HoldSupplyPct": 4.5,
+              "sameAmountWalletPct": 14.9,
+              "washPairCount": null,
+              "activityLevel": "mid"
+            }
+          }
+        },
+        {
+          "op": "grade.strongbackerShapeHit",
+          "expectId": "sb_burst_str_abc_false",
+          "input": {
+            "derived": {
+              "burstWaveBuyBnb": "abc",
+              "top2HoldSupplyPct": 4.5,
+              "sameAmountWalletPct": 14.9,
+              "washPairCount": null,
+              "activityLevel": "mid"
+            }
+          }
+        },
+        {
+          "op": "grade.strongbackerShapeHit",
+          "expectId": "sb_top2_str_abc_false",
+          "input": {
+            "derived": {
+              "burstWaveBuyBnb": 3,
+              "top2HoldSupplyPct": "abc",
+              "sameAmountWalletPct": 14.9,
+              "washPairCount": null,
+              "activityLevel": "mid"
+            }
+          }
+        },
+        {
+          "op": "grade.strongbackerShapeHit",
+          "expectId": "sb_burst_numeric_str_true",
+          "input": {
+            "derived": {
+              "burstWaveBuyBnb": "2.5",
+              "top2HoldSupplyPct": 4.5,
+              "sameAmountWalletPct": 14.9,
+              "washPairCount": null,
+              "activityLevel": "mid"
+            }
+          }
+        },
+        {
+          "op": "grade.strongbackerShapeHit",
           "expectId": "sb_null_derived_false",
           "input": {
             "derived": null
@@ -7525,6 +7583,10 @@
         "sb_same_amount_null_false": false,
         "sb_activity_low_false": false,
         "sb_activity_null_true": true,
+        "sb_burst_nan_false": false,
+        "sb_burst_str_abc_false": false,
+        "sb_top2_str_abc_false": false,
+        "sb_burst_numeric_str_true": true,
         "sb_null_derived_false": false,
         "sb_empty_derived_false": false,
         "sb_undefined_input": false

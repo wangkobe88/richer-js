@@ -1,0 +1,486 @@
+{
+  "schema": "web-case/v1",
+  "id": "w1-cors",
+  "slice": "w1",
+  "description": "W1 CORS matrix (allowed/miss/absent origin, OPTIONS preflight 204, default origin list)",
+  "cases": [
+    {
+      "id": "w1-cors-default-origin",
+      "request": {
+        "method": "GET",
+        "path": "/health",
+        "headers": {
+          "origin": "http://localhost:3000"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "access-control-allow-origin": "http://localhost:3000",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "76"
+        },
+        "json": {
+          "status": "ok",
+          "timestamp": "2026-12-25T00:00:00.000Z",
+          "service": "richer-js"
+        },
+        "raw_body": "{\"status\":\"ok\",\"timestamp\":\"2026-12-25T00:00:00.000Z\",\"service\":\"richer-js\"}",
+        "body_sha256": "ed7b6839cdeefc2d74a8974767b6d49c5b625c91b602db6a7f975c7f8e912e0c",
+        "body_length": 76,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-cors-default-miss-other",
+      "request": {
+        "method": "GET",
+        "path": "/health",
+        "headers": {
+          "origin": "http://allowed.test"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "76"
+        },
+        "json": {
+          "status": "ok",
+          "timestamp": "2026-12-25T00:00:00.000Z",
+          "service": "richer-js"
+        },
+        "raw_body": "{\"status\":\"ok\",\"timestamp\":\"2026-12-25T00:00:00.000Z\",\"service\":\"richer-js\"}",
+        "body_sha256": "ed7b6839cdeefc2d74a8974767b6d49c5b625c91b602db6a7f975c7f8e912e0c",
+        "body_length": 76,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-cors-allowed-localhost",
+      "request": {
+        "method": "GET",
+        "path": "/health",
+        "headers": {
+          "origin": "http://localhost:3000"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": "http://localhost:3000,http://allowed.test",
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "access-control-allow-origin": "http://localhost:3000",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "76"
+        },
+        "json": {
+          "status": "ok",
+          "timestamp": "2026-12-25T00:00:00.000Z",
+          "service": "richer-js"
+        },
+        "raw_body": "{\"status\":\"ok\",\"timestamp\":\"2026-12-25T00:00:00.000Z\",\"service\":\"richer-js\"}",
+        "body_sha256": "ed7b6839cdeefc2d74a8974767b6d49c5b625c91b602db6a7f975c7f8e912e0c",
+        "body_length": 76,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-cors-allowed-second",
+      "request": {
+        "method": "GET",
+        "path": "/health",
+        "headers": {
+          "origin": "http://allowed.test"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": "http://localhost:3000,http://allowed.test",
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "access-control-allow-origin": "http://allowed.test",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "76"
+        },
+        "json": {
+          "status": "ok",
+          "timestamp": "2026-12-25T00:00:00.000Z",
+          "service": "richer-js"
+        },
+        "raw_body": "{\"status\":\"ok\",\"timestamp\":\"2026-12-25T00:00:00.000Z\",\"service\":\"richer-js\"}",
+        "body_sha256": "ed7b6839cdeefc2d74a8974767b6d49c5b625c91b602db6a7f975c7f8e912e0c",
+        "body_length": 76,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-cors-not-allowed",
+      "request": {
+        "method": "GET",
+        "path": "/health",
+        "headers": {
+          "origin": "http://evil.test"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": "http://localhost:3000,http://allowed.test",
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "76"
+        },
+        "json": {
+          "status": "ok",
+          "timestamp": "2026-12-25T00:00:00.000Z",
+          "service": "richer-js"
+        },
+        "raw_body": "{\"status\":\"ok\",\"timestamp\":\"2026-12-25T00:00:00.000Z\",\"service\":\"richer-js\"}",
+        "body_sha256": "ed7b6839cdeefc2d74a8974767b6d49c5b625c91b602db6a7f975c7f8e912e0c",
+        "body_length": 76,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-cors-no-origin",
+      "request": {
+        "method": "GET",
+        "path": "/health",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": "http://localhost:3000,http://allowed.test",
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "76"
+        },
+        "json": {
+          "status": "ok",
+          "timestamp": "2026-12-25T00:00:00.000Z",
+          "service": "richer-js"
+        },
+        "raw_body": "{\"status\":\"ok\",\"timestamp\":\"2026-12-25T00:00:00.000Z\",\"service\":\"richer-js\"}",
+        "body_sha256": "ed7b6839cdeefc2d74a8974767b6d49c5b625c91b602db6a7f975c7f8e912e0c",
+        "body_length": 76,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-cors-preflight-allowed",
+      "request": {
+        "method": "OPTIONS",
+        "path": "/health",
+        "headers": {
+          "origin": "http://localhost:3000",
+          "access-control-request-method": "POST"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": "http://localhost:3000,http://allowed.test",
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 204,
+        "headers_subset": {
+          "access-control-allow-origin": "http://localhost:3000",
+          "vary": "Origin, Access-Control-Request-Headers",
+          "access-control-allow-credentials": "true",
+          "access-control-allow-methods": "GET,HEAD,PUT,PATCH,POST,DELETE",
+          "content-length": "0"
+        },
+        "raw_body": "",
+        "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "body_length": 0,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-cors-preflight-not-allowed",
+      "request": {
+        "method": "OPTIONS",
+        "path": "/health",
+        "headers": {
+          "origin": "http://evil.test",
+          "access-control-request-method": "POST"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": "http://localhost:3000,http://allowed.test",
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 204,
+        "headers_subset": {
+          "vary": "Origin, Access-Control-Request-Headers",
+          "access-control-allow-credentials": "true",
+          "access-control-allow-methods": "GET,HEAD,PUT,PATCH,POST,DELETE",
+          "content-length": "0"
+        },
+        "raw_body": "",
+        "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "body_length": 0,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-cors-preflight-no-origin",
+      "request": {
+        "method": "OPTIONS",
+        "path": "/health",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": "http://localhost:3000,http://allowed.test",
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 204,
+        "headers_subset": {
+          "vary": "Origin, Access-Control-Request-Headers",
+          "access-control-allow-credentials": "true",
+          "access-control-allow-methods": "GET,HEAD,PUT,PATCH,POST,DELETE",
+          "content-length": "0"
+        },
+        "raw_body": "",
+        "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "body_length": 0,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-cors-preflight-request-headers",
+      "request": {
+        "method": "OPTIONS",
+        "path": "/health",
+        "headers": {
+          "origin": "http://allowed.test",
+          "access-control-request-method": "GET",
+          "access-control-request-headers": "X-Foo, Content-Type"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": "http://localhost:3000,http://allowed.test",
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 204,
+        "headers_subset": {
+          "access-control-allow-origin": "http://allowed.test",
+          "vary": "Origin, Access-Control-Request-Headers",
+          "access-control-allow-credentials": "true",
+          "access-control-allow-methods": "GET,HEAD,PUT,PATCH,POST,DELETE",
+          "access-control-allow-headers": "X-Foo, Content-Type",
+          "content-length": "0"
+        },
+        "raw_body": "",
+        "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "body_length": 0,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-cors-preflight-unknown-path",
+      "request": {
+        "method": "OPTIONS",
+        "path": "/api/unknown",
+        "headers": {
+          "origin": "http://localhost:3000",
+          "access-control-request-method": "DELETE"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": "http://localhost:3000,http://allowed.test",
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 204,
+        "headers_subset": {
+          "access-control-allow-origin": "http://localhost:3000",
+          "vary": "Origin, Access-Control-Request-Headers",
+          "access-control-allow-credentials": "true",
+          "access-control-allow-methods": "GET,HEAD,PUT,PATCH,POST,DELETE",
+          "content-length": "0"
+        },
+        "raw_body": "",
+        "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "body_length": 0,
+        "db_calls": []
+      }
+    }
+  ]
+}

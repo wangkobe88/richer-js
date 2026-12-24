@@ -1,0 +1,3976 @@
+{
+  "schema": "web-case/v1",
+  "id": "w1-static-headers",
+  "slice": "w1",
+  "description": "W1 /static assets (43 baseline files) headers + sha256, traversal, redirects, HEAD, 304, Range",
+  "cases": [
+    {
+      "id": "w1-static-file-bankr-logo-png",
+      "request": {
+        "method": "GET",
+        "path": "/static/bankr-logo.png",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "image/png",
+          "content-length": "726"
+        },
+        "body_sha256": "59bfe9bc385ad69f50793ce4a53397316d7a875a7148a63c16df9b674c6cda64",
+        "body_length": 726,
+        "db_calls": []
+      },
+      "static_path": "bankr-logo.png"
+    },
+    {
+      "id": "w1-static-file-base-logo-png",
+      "request": {
+        "method": "GET",
+        "path": "/static/base-logo.png",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "image/png",
+          "content-length": "16726"
+        },
+        "body_sha256": "23131446b6e0336a049682b8805a5b46ef0cc1ad43fa3ea83c2b94a399acd7be",
+        "body_length": 16726,
+        "db_calls": []
+      },
+      "static_path": "base-logo.png"
+    },
+    {
+      "id": "w1-static-file-bsc-logo-png",
+      "request": {
+        "method": "GET",
+        "path": "/static/bsc-logo.png",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "image/png",
+          "content-length": "104712"
+        },
+        "body_sha256": "86d65436ed9470ff4447f0ffd6426fe2622577421866e49933d2615bdb2a1a18",
+        "body_length": 104712,
+        "db_calls": []
+      },
+      "static_path": "bsc-logo.png"
+    },
+    {
+      "id": "w1-static-file-css-light-theme-css",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/light-theme.css",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-length": "11714"
+        },
+        "body_sha256": "1c0888d84877c63c333a87809ca9d2a9dd5c33cf16d9820e616cc15b417255be",
+        "body_length": 11714,
+        "db_calls": []
+      },
+      "static_path": "css/light-theme.css"
+    },
+    {
+      "id": "w1-static-file-css-main-css",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/main.css",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-length": "10174"
+        },
+        "body_sha256": "ae9ede2adb397a967c8cf49039aef0aa191d4739b5f41b144fafc32152bb5d6e",
+        "body_length": 10174,
+        "db_calls": []
+      },
+      "static_path": "css/main.css"
+    },
+    {
+      "id": "w1-static-file-css-style-css",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-length": "15502"
+        },
+        "body_sha256": "5c7209bbb9fcf0a9d1240d8a46c7c9b782ca1c309846efd5c3bbefedfb68fd34",
+        "body_length": 15502,
+        "db_calls": []
+      },
+      "static_path": "css/style.css"
+    },
+    {
+      "id": "w1-static-file-ethereum-logo-png",
+      "request": {
+        "method": "GET",
+        "path": "/static/ethereum-logo.png",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "image/png",
+          "content-length": "160579"
+        },
+        "body_sha256": "7af0cf14f1d0a35e2446b1ad8db4fc424c6735c4ca2ded1410f8d3ad69456913",
+        "body_length": 160579,
+        "db_calls": []
+      },
+      "static_path": "ethereum-logo.png"
+    },
+    {
+      "id": "w1-static-file-flap-logo-png",
+      "request": {
+        "method": "GET",
+        "path": "/static/flap-logo.png",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "image/png",
+          "content-length": "497"
+        },
+        "body_sha256": "b54a9bf128f9e571d2659263aaf786c2787a05f493aabda33d8537588e4d99e1",
+        "body_length": 497,
+        "db_calls": []
+      },
+      "static_path": "flap-logo.png"
+    },
+    {
+      "id": "w1-static-file-fourmeme-logo-png",
+      "request": {
+        "method": "GET",
+        "path": "/static/fourmeme-logo.png",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "image/png",
+          "content-length": "15406"
+        },
+        "body_sha256": "96a15b62d615889cf435af9ca795d5d50b3f1df0c3810fc578bbcc10d5a381d4",
+        "body_length": 15406,
+        "db_calls": []
+      },
+      "static_path": "fourmeme-logo.png"
+    },
+    {
+      "id": "w1-static-file-gang-logo-png",
+      "request": {
+        "method": "GET",
+        "path": "/static/gang-logo.png",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "image/png",
+          "content-length": "697"
+        },
+        "body_sha256": "f8dee0fa8e14d451d104508e4e585dbd579c5ea0af359691b49f063c74e93826",
+        "body_length": 697,
+        "db_calls": []
+      },
+      "static_path": "gang-logo.png"
+    },
+    {
+      "id": "w1-static-file-gmgn-png",
+      "request": {
+        "method": "GET",
+        "path": "/static/gmgn.png",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "image/png",
+          "content-length": "437"
+        },
+        "body_sha256": "4f62093532a500d4efcf3045db455ec60b600633325c811e85e6fd75fa300976",
+        "body_length": 437,
+        "db_calls": []
+      },
+      "static_path": "gmgn.png"
+    },
+    {
+      "id": "w1-static-file-js-experiment-cheat-analysis-js",
+      "request": {
+        "method": "GET",
+        "path": "/static/js/experiment_cheat_analysis.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": "31197"
+        },
+        "body_sha256": "0181c85913406748642461cc26f9a70a2cecf4563d1bdc44a29860e38a351cb1",
+        "body_length": 31197,
+        "db_calls": []
+      },
+      "static_path": "js/experiment_cheat_analysis.js"
+    },
+    {
+      "id": "w1-static-file-js-experiment-detail-js",
+      "request": {
+        "method": "GET",
+        "path": "/static/js/experiment_detail.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": "96611"
+        },
+        "body_sha256": "c3d29acdcbcfb15a7cb43b3e969a5a41473dda1f524a3dd5f6879ed13fbb95f4",
+        "body_length": 96611,
+        "db_calls": []
+      },
+      "static_path": "js/experiment_detail.js"
+    },
+    {
+      "id": "w1-static-file-js-experiment-hourly-stats-js",
+      "request": {
+        "method": "GET",
+        "path": "/static/js/experiment_hourly_stats.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": "17227"
+        },
+        "body_sha256": "d50e95c560607369a46d0c83b5c9f748ce8cfe2c3b31e75de7df6cad6f431dbb",
+        "body_length": 17227,
+        "db_calls": []
+      },
+      "static_path": "js/experiment_hourly_stats.js"
+    },
+    {
+      "id": "w1-static-file-js-experiment-narrative-js",
+      "request": {
+        "method": "GET",
+        "path": "/static/js/experiment_narrative.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": "56897"
+        },
+        "body_sha256": "98e2426a569949387e25090a8cc74f9fb08a2fd6c792c17034ed14150d46affd",
+        "body_length": 56897,
+        "db_calls": []
+      },
+      "static_path": "js/experiment_narrative.js"
+    },
+    {
+      "id": "w1-static-file-js-experiment-position-analysis-js",
+      "request": {
+        "method": "GET",
+        "path": "/static/js/experiment_position_analysis.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": "30113"
+        },
+        "body_sha256": "bf6dfd0a4a9bfc89a281c12944a36fd0aa334cf23327cd222154a23426c9b45b",
+        "body_length": 30113,
+        "db_calls": []
+      },
+      "static_path": "js/experiment_position_analysis.js"
+    },
+    {
+      "id": "w1-static-file-js-experiment-signal-stats-js",
+      "request": {
+        "method": "GET",
+        "path": "/static/js/experiment_signal_stats.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": "38232"
+        },
+        "body_sha256": "6ee8dd5876a54e85bca6e1d59fc0c3805174e28fb060cc5773f47f807b8200a4",
+        "body_length": 38232,
+        "db_calls": []
+      },
+      "static_path": "js/experiment_signal_stats.js"
+    },
+    {
+      "id": "w1-static-file-js-experiment-signals-js",
+      "request": {
+        "method": "GET",
+        "path": "/static/js/experiment_signals.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": "424546"
+        },
+        "body_sha256": "27e36da012455d4172d2867391308c018000d400624f54e6cf2b77ac461be6c4",
+        "body_length": 424546,
+        "db_calls": []
+      },
+      "static_path": "js/experiment_signals.js"
+    },
+    {
+      "id": "w1-static-file-js-experiment-token-returns-js",
+      "request": {
+        "method": "GET",
+        "path": "/static/js/experiment_token_returns.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": "95192"
+        },
+        "body_sha256": "3fb915276a89cae04569ba239c2133297fc60e011324656a1146c0ae46f11ee7",
+        "body_length": 95192,
+        "db_calls": []
+      },
+      "static_path": "js/experiment_token_returns.js"
+    },
+    {
+      "id": "w1-static-file-js-experiment-tokens-js",
+      "request": {
+        "method": "GET",
+        "path": "/static/js/experiment_tokens.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": "52845"
+        },
+        "body_sha256": "ced978a043187e48c11b21ba1056ae8814d2c2855ad06343cacd996906e3fddf",
+        "body_length": 52845,
+        "db_calls": []
+      },
+      "static_path": "js/experiment_tokens.js"
+    },
+    {
+      "id": "w1-static-file-js-experiment-trades-js",
+      "request": {
+        "method": "GET",
+        "path": "/static/js/experiment_trades.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": "80039"
+        },
+        "body_sha256": "63fa78ca029029facea6d448bff10ac5149f347a309569cbb7b93f4d8ec91bed",
+        "body_length": 80039,
+        "db_calls": []
+      },
+      "static_path": "js/experiment_trades.js"
+    },
+    {
+      "id": "w1-static-file-js-experiments-js",
+      "request": {
+        "method": "GET",
+        "path": "/static/js/experiments.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": "45492"
+        },
+        "body_sha256": "0638a2640fbaa5b6fcb8a7c468dafaa74c6aa6c38816446b00a0597f8130e908",
+        "body_length": 45492,
+        "db_calls": []
+      },
+      "static_path": "js/experiments.js"
+    },
+    {
+      "id": "w1-static-file-js-famous-behavior-js",
+      "request": {
+        "method": "GET",
+        "path": "/static/js/famous_behavior.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": "3562"
+        },
+        "raw_body": "/**\n * famous 钱包行为分组——页面侧展示口径（T320，2026-12-15 用户「信号页和 ticks 页上 famous 标记的浮框\n * 要不要显示分组名：要」）。\n *\n * 数据源 = GET /api/rosters/famous-wallets 的两段（名单 config/rosters/famous-copy-wallets.json 原样透传）：\n *   data.behavior          { 钱包(小写): 分组id }——极短收割 scalper / 中短波段 swing / 长持 holder /\n *                          快进不清仓 partial / 样本不足 unknown\n *   data.behaviorTaxonomy  { 分组id: { label, rule } }\n *\n * 本文件零 DOM 零网络：只做「接口两段 → 查询表」「钱包 → 分组中文名」「钱包 → 浮框行」。\n * 分组的中文名只认名单 behaviorTaxonomy.label（单一真相源 = 名单文件）——这里刻意不内置一份回落表：\n * 名单改了名而页面还显示旧名，比显示分组 id 更糟；taxonomy 缺这个 id 的 label 时原样显示分组 id（看得出来）。\n * 名单没有 behavior 段 / behavior 不是对象 → normalize 返回 null（= 不出分组行，页面脚本各自判空）。\n * UMD 形态——浏览器挂 window.FamousBehavior，Node 下 module.exports 供单测。\n */\n(function (root, factory) {\n  if (typeof module === 'object' && module.exports) module.exports = factory();\n  else root.FamousBehavior = factory();\n}(typeof self !== 'undefined' ? self : this, function () {\n  'use strict';\n\n  /**\n   * 接口两段 → 查询表。\n   * @param {Object|null|undefined} behavior   { 钱包: 分组id }\n   * @param {Object|null|undefined} taxonomy   { 分组id: { label, rule } }\n   * @returns {{byWallet: Map<string,string>, labels: Object<string,string>}|null}\n   *   behavior 不是对象（名单没有这一段 / 旧版 web-server 没返回）→ null；钱包键统一小写（重复键首个为准）；\n   *   labels 只收 taxonomy 里带非空 label 的分组\n   */\n  function normalize(behavior, taxonomy) {\n    if (!behavior || typeof behavior !== 'object' || Array.isArray(behavior)) return null;\n    const labels = {};\n    if (taxonomy && typeof taxonomy === 'object' && !Array.isArray(taxonomy)) {\n      for (const id of Object.keys(taxonomy)) {\n        const def = taxonomy[id];\n        if (def && typeof def === 'object' && typeof def.label === 'string' && def.label) labels[id] = def.label;\n      }\n    }\n    const byWallet = new Map();\n    for (const wallet of Object.keys(behavior)) {\n      const group = behavior[wallet];\n      if (typeof group !== 'string' || !group) continue;\n      const w = wallet.toLowerCase();\n      if (!byWallet.has(w)) byWallet.set(w, group);\n    }\n    return { byWallet, labels };\n  }\n\n  /**\n   * 钱包的行为分组中文名。\n   * @param {ReturnType<normalize>|null|undefined} table\n   * @param {string} wallet\n   * @returns {string|null} 名单里这个钱包的分组 label；taxonomy 没有这个分组的 label → 原样分组 id；\n   *   表未加载 / 钱包不在 behavior 段 → null\n   */\n  function groupLabel(table, wallet) {\n    if (!table || !wallet) return null;\n    const group = table.byWallet.get(String(wallet).toLowerCase());\n    if (!group) return null;\n    return table.labels[group] || group;\n  }\n\n  /**\n   * 浮框行文案。\n   * @returns {string|null} `分组: 中短波段`；没分组 / 表未加载 → null（调用方不加这一行）\n   */\n  function groupLine(table, wallet) {\n    const label = groupLabel(table, wallet);\n    return label ? '分组: ' + label : null;\n  }\n\n  return { normalize, groupLabel, groupLine };\n}));\n",
+        "body_sha256": "e048e13610c220b47b67205d17b0c6a49375136dadf70d06ed53ebd804b093f2",
+        "body_length": 3562,
+        "db_calls": []
+      },
+      "static_path": "js/famous_behavior.js"
+    },
+    {
+      "id": "w1-static-file-js-model-metrics-js",
+      "request": {
+        "method": "GET",
+        "path": "/static/js/model_metrics.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": "8395"
+        },
+        "body_sha256": "2a08484a9c0fd4c90739432e8b572c89f7363100c837317f50a5d3dc13d883cd",
+        "body_length": 8395,
+        "db_calls": []
+      },
+      "static_path": "js/model_metrics.js"
+    },
+    {
+      "id": "w1-static-file-js-monitor-js",
+      "request": {
+        "method": "GET",
+        "path": "/static/js/monitor.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": "34617"
+        },
+        "body_sha256": "e8ef8ae82ee1964f355ffaedc01edd2652954e29a65f7b4792651ef54cff164c",
+        "body_length": 34617,
+        "db_calls": []
+      },
+      "static_path": "js/monitor.js"
+    },
+    {
+      "id": "w1-static-file-js-narrative-analyzer-js",
+      "request": {
+        "method": "GET",
+        "path": "/static/js/narrative-analyzer.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": "96838"
+        },
+        "body_sha256": "23eb6407c34d4734bd8149d33e1d185ea40463eaab632e7245fe4ea185778b0c",
+        "body_length": 96838,
+        "db_calls": []
+      },
+      "static_path": "js/narrative-analyzer.js"
+    },
+    {
+      "id": "w1-static-file-js-narrative-tasks-js",
+      "request": {
+        "method": "GET",
+        "path": "/static/js/narrative-tasks.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": "23760"
+        },
+        "body_sha256": "144a2b5ba34aa811b03faf4c16aa49751e6992a54c24131184b740496a0a5e02",
+        "body_length": 23760,
+        "db_calls": []
+      },
+      "static_path": "js/narrative-tasks.js"
+    },
+    {
+      "id": "w1-static-file-js-platform-tokens-js",
+      "request": {
+        "method": "GET",
+        "path": "/static/js/platform_tokens.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": "10492"
+        },
+        "body_sha256": "faa45476beb5014d57f1bbcb465bf300b3d2b06c54d924f35056183501ba7d6f",
+        "body_length": 10492,
+        "db_calls": []
+      },
+      "static_path": "js/platform_tokens.js"
+    },
+    {
+      "id": "w1-static-file-js-point-types-picker-js",
+      "request": {
+        "method": "GET",
+        "path": "/static/js/point_types_picker.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": "4733"
+        },
+        "body_sha256": "02bbfa62d4d318086b75c988075b38acdf2897e57134db128442faa1735ab8fe",
+        "body_length": 4733,
+        "db_calls": []
+      },
+      "static_path": "js/point_types_picker.js"
+    },
+    {
+      "id": "w1-static-file-js-sell-debounce-js",
+      "request": {
+        "method": "GET",
+        "path": "/static/js/sell_debounce.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": "19836"
+        },
+        "body_sha256": "134ca2827ebc2c1cffb002f87b7b00168ee2b5426543839da52fbfabe0de4777",
+        "body_length": 19836,
+        "db_calls": []
+      },
+      "static_path": "js/sell_debounce.js"
+    },
+    {
+      "id": "w1-static-file-js-simple-init-js",
+      "request": {
+        "method": "GET",
+        "path": "/static/js/simple-init.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": "116"
+        },
+        "raw_body": "/**\n * Simple initialization script for richer-js web pages\n */\n\nconsole.log('✅ Richer-js Web Interface Loaded');\n",
+        "body_sha256": "2914b16836632b336665d88a98446a4922835342d08d6b244a2b36313e3375ee",
+        "body_length": 116,
+        "db_calls": []
+      },
+      "static_path": "js/simple-init.js"
+    },
+    {
+      "id": "w1-static-file-js-token-holders-js",
+      "request": {
+        "method": "GET",
+        "path": "/static/js/token-holders.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": "22402"
+        },
+        "body_sha256": "d2b490b1200b40b40c91aa688370714651e2afa2b5db7b0edc0fbb224f77353f",
+        "body_length": 22402,
+        "db_calls": []
+      },
+      "static_path": "js/token-holders.js"
+    },
+    {
+      "id": "w1-static-file-js-token-ticks-js",
+      "request": {
+        "method": "GET",
+        "path": "/static/js/token-ticks.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": "70415"
+        },
+        "body_sha256": "7ea3ba9bf057df0a5e5c5c65e0032299dbb9bc203fec018c2924e293c8edc04f",
+        "body_length": 70415,
+        "db_calls": []
+      },
+      "static_path": "js/token-ticks.js"
+    },
+    {
+      "id": "w1-static-file-js-token-detail-js",
+      "request": {
+        "method": "GET",
+        "path": "/static/js/token_detail.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": "21843"
+        },
+        "body_sha256": "0f1448e27d27df54daa2c35b9dca3749c2bee68c0fbda8eb2882c5cc9f4af4aa",
+        "body_length": 21843,
+        "db_calls": []
+      },
+      "static_path": "js/token_detail.js"
+    },
+    {
+      "id": "w1-static-file-js-trader-detail-js",
+      "request": {
+        "method": "GET",
+        "path": "/static/js/trader_detail.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": "34824"
+        },
+        "body_sha256": "055825a5fbd94bc152f6c406736b33951951f79b117d5fb18ca554529f1d365a",
+        "body_length": 34824,
+        "db_calls": []
+      },
+      "static_path": "js/trader_detail.js"
+    },
+    {
+      "id": "w1-static-file-js-wallet-analysis-js",
+      "request": {
+        "method": "GET",
+        "path": "/static/js/wallet-analysis.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": "13833"
+        },
+        "body_sha256": "b172b77551682216fff88701df03713b72e0f4f94ae47dfbee3753c987fa6668",
+        "body_length": 13833,
+        "db_calls": []
+      },
+      "static_path": "js/wallet-analysis.js"
+    },
+    {
+      "id": "w1-static-file-js-wallets-js",
+      "request": {
+        "method": "GET",
+        "path": "/static/js/wallets.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": "16418"
+        },
+        "body_sha256": "ef8ddbe986232377767dcd51b0f3804b3558e5320a46a32e9859ec019697bb62",
+        "body_length": 16418,
+        "db_calls": []
+      },
+      "static_path": "js/wallets.js"
+    },
+    {
+      "id": "w1-static-file-news-accounts-js",
+      "request": {
+        "method": "GET",
+        "path": "/static/news/accounts.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": "4090"
+        },
+        "raw_body": "// 监控账号列表页（原 news_monitor web/public/accounts.js 收编）：\n// /api/news/accounts 拉全量 → 前端按生态分组 + 本地搜索过滤。\n// 分组标签由路由从 news-watchlist.json 注入（ecosystem），与 sync 名单同源。\n(() => {\n  const groupsEl = document.getElementById('groups');\n  const searchEl = document.getElementById('search');\n  let accounts = [];\n\n  const ECO_LABEL = {\n    solana: 'Solana 生态', bsc: 'BSC 生态', eth: 'ETH 生态',\n    hyperliquid: 'HyperLiquid 生态', base: 'Base 生态',\n    ai: 'AI 领域', robinhood: 'Robinhood',\n    intel: '链上情报', media: '加密快讯媒体', og: '加密人物与机构',\n    general: '通用领域（宏观/监管/新闻）',\n  };\n  const GROUP_ORDER = ['solana', 'bsc', 'eth', 'hyperliquid', 'base', 'ai', 'robinhood', 'intel', 'media', 'og', 'general', null];\n\n  function esc(s) {\n    return String(s ?? '').replace(/[&<>\"']/g, c => (\n      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]\n    ));\n  }\n\n  function render() {\n    const kw = searchEl.value.trim().toLowerCase();\n    const filtered = kw\n      ? accounts.filter(a =>\n          a.handle.toLowerCase().includes(kw) || (a.display_name || '').toLowerCase().includes(kw))\n      : accounts;\n\n    const groups = new Map();\n    for (const a of filtered) {\n      const g = a.ecosystem ?? null;\n      if (!groups.has(g)) groups.set(g, []);\n      groups.get(g).push(a);\n    }\n\n    if (!filtered.length) {\n      groupsEl.innerHTML = '<div class=\"empty\">没有匹配的账号</div>';\n      return;\n    }\n    groupsEl.innerHTML = GROUP_ORDER.filter(g => groups.get(g)?.length)\n      .map(g => {\n        // 生态内置顶核心账号\n        const items = groups.get(g).slice().sort((a, b) =>\n          (a.tier === 'core' ? 0 : 1) - (b.tier === 'core' ? 0 : 1));\n        const label = g ? ECO_LABEL[g] || g : '其他（不在当前名单）';\n        return `\n        <div class=\"card\">\n          <div class=\"card-head\"><h2>${esc(label)}</h2><span class=\"meta\">${items.length} 个</span></div>\n          <ul class=\"acct-grid\">\n            ${items.map(a => `\n              <li class=\"acct-cell${a.tier === 'core' ? ' core' : ''}\">\n                <a class=\"acct\" href=\"https://x.com/${encodeURIComponent(a.handle)}\" target=\"_blank\" rel=\"noopener\">@${esc(a.handle_raw || a.handle)}</a>\n                ${a.tier === 'core' ? '<span class=\"core-mark\">核</span>' : ''}\n                ${a.display_name && a.display_name !== a.handle ? `<div class=\"acct-name\">${esc(a.display_name)}</div>` : ''}\n                ${a.in_watch_list === false ? '<span class=\"badge off-list\">未在服务端</span>' : ''}\n              </li>`).join('')}\n          </ul>\n        </div>`;\n      }).join('');\n  }\n\n  async function load() {\n    try {\n      const res = await fetch('/api/news/accounts');\n      if (!res.ok) throw new Error(`HTTP ${res.status}`);\n      const { accounts: rows } = await res.json();\n      accounts = rows.slice().sort((a, b) => a.handle.localeCompare(b.handle));\n      render();\n      const core = accounts.filter(a => a.tier === 'core').length;\n      document.getElementById('total-count').textContent = accounts.length;\n      document.getElementById('core-count').textContent = core;\n      const synced = accounts.map(a => a.sheet_synced_at).filter(Boolean).sort().pop();\n      if (synced) {\n        document.getElementById('synced-at').textContent =\n          `上次同步 ${new Date(new Date(synced).getTime() + 8 * 3600_000)\n            .toISOString().slice(0, 16).replace('T', ' ')}（北京时间）`;\n      }\n    } catch (err) {\n      groupsEl.innerHTML = `<div class=\"empty\">加载失败：${esc(err.message)}</div>`;\n    }\n  }\n\n  searchEl.addEventListener('input', render);\n\n  function tick() {\n    const d = new Date(Date.now() + 8 * 3600_000);\n    document.getElementById('clock').textContent = d.toISOString().slice(11, 19);\n  }\n  setInterval(tick, 1000); tick();\n\n  load();\n  // 列表低频刷新（sync 每小时 :00 跑，5 分钟足够跟得上）\n  setInterval(load, 5 * 60_000);\n})();\n",
+        "body_sha256": "be76890977e5cfbba64cc3c2f2173da39dd3220fdb889f6492ea6f4575cca1e6",
+        "body_length": 4090,
+        "db_calls": []
+      },
+      "static_path": "news/accounts.js"
+    },
+    {
+      "id": "w1-static-file-news-app-js",
+      "request": {
+        "method": "GET",
+        "path": "/static/news/app.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": "11023"
+        },
+        "body_sha256": "45d75afecf5ebfc1d11c0cd4e2bdff3283c21aece3022de6eb8d437f3c5c0ae3",
+        "body_length": 11023,
+        "db_calls": []
+      },
+      "static_path": "news/app.js"
+    },
+    {
+      "id": "w1-static-file-news-style-css",
+      "request": {
+        "method": "GET",
+        "path": "/static/news/style.css",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-length": "7070"
+        },
+        "body_sha256": "f12c7db5d5a3a6b2d750d2dceb37f3da167baba0e2e904d342e897b645b9f8ad",
+        "body_length": 7070,
+        "db_calls": []
+      },
+      "static_path": "news/style.css"
+    },
+    {
+      "id": "w1-static-file-pumpfun-logo-png",
+      "request": {
+        "method": "GET",
+        "path": "/static/pumpfun-logo.png",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "image/png",
+          "content-length": "182941"
+        },
+        "body_sha256": "a8f0d092855a78553b812e785e708c74b378476165e78a307fb895e683fbe02b",
+        "body_length": 182941,
+        "db_calls": []
+      },
+      "static_path": "pumpfun-logo.png"
+    },
+    {
+      "id": "w1-static-file-solana-logo-png",
+      "request": {
+        "method": "GET",
+        "path": "/static/solana-logo.png",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "image/png",
+          "content-length": "123409"
+        },
+        "body_sha256": "e5721ef7bd05455ed2f842ea2f66fd7715b56cea319d819187907838300618ac",
+        "body_length": 123409,
+        "db_calls": []
+      },
+      "static_path": "solana-logo.png"
+    },
+    {
+      "id": "w1-static-file-uniswap-logo-png",
+      "request": {
+        "method": "GET",
+        "path": "/static/uniswap-logo.png",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "image/png",
+          "content-length": "28170"
+        },
+        "body_sha256": "e1501668d96ded5bfc98fc0f573b2feb6cadf57b932e47c960f65aea6fdc4827",
+        "body_length": 28170,
+        "db_calls": []
+      },
+      "static_path": "uniswap-logo.png"
+    },
+    {
+      "id": "w1-static-missing",
+      "request": {
+        "method": "GET",
+        "path": "/static/missing.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-traversal-raw",
+      "request": {
+        "method": "GET",
+        "path": "/static/../web-server.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-traversal-encoded",
+      "request": {
+        "method": "GET",
+        "path": "/static/%2e%2e/web-server.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-traversal-encoded-slash",
+      "request": {
+        "method": "GET",
+        "path": "/static/..%2fweb-server.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-inner-traversal",
+      "request": {
+        "method": "GET",
+        "path": "/static/js/../js/simple-init.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": "116"
+        },
+        "raw_body": "/**\n * Simple initialization script for richer-js web pages\n */\n\nconsole.log('✅ Richer-js Web Interface Loaded');\n",
+        "body_sha256": "2914b16836632b336665d88a98446a4922835342d08d6b244a2b36313e3375ee",
+        "body_length": 116,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-double-slash",
+      "request": {
+        "method": "GET",
+        "path": "/static//js/simple-init.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": "116"
+        },
+        "raw_body": "/**\n * Simple initialization script for richer-js web pages\n */\n\nconsole.log('✅ Richer-js Web Interface Loaded');\n",
+        "body_sha256": "2914b16836632b336665d88a98446a4922835342d08d6b244a2b36313e3375ee",
+        "body_length": 116,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-dir-root",
+      "request": {
+        "method": "GET",
+        "path": "/static",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 301,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "text/html; charset=UTF-8",
+          "content-length": "156",
+          "content-security-policy": "default-src 'none'",
+          "x-content-type-options": "nosniff",
+          "location": "/static/"
+        },
+        "raw_body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Redirecting</title>\n</head>\n<body>\n<pre>Redirecting to /static/</pre>\n</body>\n</html>\n",
+        "body_sha256": "53c5dc84dddee68ffa39b54ffc3ff717ce0badca2c5e4095008838a3916e3756",
+        "body_length": 156,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-dir-sub",
+      "request": {
+        "method": "GET",
+        "path": "/static/js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 301,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "text/html; charset=UTF-8",
+          "content-length": "159",
+          "content-security-policy": "default-src 'none'",
+          "x-content-type-options": "nosniff",
+          "location": "/static/js/"
+        },
+        "raw_body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Redirecting</title>\n</head>\n<body>\n<pre>Redirecting to /static/js/</pre>\n</body>\n</html>\n",
+        "body_sha256": "80c852ee1a7d5cc55c8ce8a084db62a6f80a50d9b7727b1603c03b07c453c00f",
+        "body_length": 159,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-dir-sub-query",
+      "request": {
+        "method": "GET",
+        "path": "/static/js?x=1",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 301,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "text/html; charset=UTF-8",
+          "content-length": "163",
+          "content-security-policy": "default-src 'none'",
+          "x-content-type-options": "nosniff",
+          "location": "/static/js/?x=1"
+        },
+        "raw_body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Redirecting</title>\n</head>\n<body>\n<pre>Redirecting to /static/js/?x=1</pre>\n</body>\n</html>\n",
+        "body_sha256": "345d510612d02588ab0c5c987863d7f7910c3f66cfd401b4aa2117f854ad6a22",
+        "body_length": 163,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-dir-root-query",
+      "request": {
+        "method": "GET",
+        "path": "/static?x=1",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 301,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "text/html; charset=UTF-8",
+          "content-length": "160",
+          "content-security-policy": "default-src 'none'",
+          "x-content-type-options": "nosniff",
+          "location": "/static/?x=1"
+        },
+        "raw_body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Redirecting</title>\n</head>\n<body>\n<pre>Redirecting to /static/?x=1</pre>\n</body>\n</html>\n",
+        "body_sha256": "57968e7d16dc960d3dae61758059452bb673fac04c75341675ff265be5bad4d5",
+        "body_length": 160,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-trailing-slash-404",
+      "request": {
+        "method": "GET",
+        "path": "/static/js/simple-init.js/",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-dot-segment-dir",
+      "request": {
+        "method": "GET",
+        "path": "/static/js/..",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 301,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "text/html; charset=UTF-8",
+          "content-length": "162",
+          "content-security-policy": "default-src 'none'",
+          "x-content-type-options": "nosniff",
+          "location": "/static/js/../"
+        },
+        "raw_body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Redirecting</title>\n</head>\n<body>\n<pre>Redirecting to /static/js/../</pre>\n</body>\n</html>\n",
+        "body_sha256": "d29ffb0d800a53ce7a543a3c1eafff06f8f7d76f75ae584b31841c69547e63ab",
+        "body_length": 162,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-dot-dir",
+      "request": {
+        "method": "GET",
+        "path": "/static/.",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 301,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "text/html; charset=UTF-8",
+          "content-length": "158",
+          "content-security-policy": "default-src 'none'",
+          "x-content-type-options": "nosniff",
+          "location": "/static/./"
+        },
+        "raw_body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Redirecting</title>\n</head>\n<body>\n<pre>Redirecting to /static/./</pre>\n</body>\n</html>\n",
+        "body_sha256": "67483f68da5fbb5465375cfa9ff82656272e4fb1508eeaca43ae19f226462783",
+        "body_length": 158,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-dir-double-slash",
+      "request": {
+        "method": "GET",
+        "path": "/static//js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 301,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "text/html; charset=UTF-8",
+          "content-length": "160",
+          "content-security-policy": "default-src 'none'",
+          "x-content-type-options": "nosniff",
+          "location": "/static//js/"
+        },
+        "raw_body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Redirecting</title>\n</head>\n<body>\n<pre>Redirecting to /static//js/</pre>\n</body>\n</html>\n",
+        "body_sha256": "8338abaa4018e41d8cfdc9f6679e4a843ffbb21dd634671b90298cc39602978c",
+        "body_length": 160,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-unsatisfiable",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "bytes=999999-"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-range": "bytes */15502",
+          "content-length": "49"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Range Not Satisfiable\"}",
+        "body_sha256": "37ca7c34be23eb1ced76badfbd068270e5f4162ef75a2d71d48ca1fd67b0578b",
+        "body_length": 49,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-reverse",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "bytes=10-5"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-range": "bytes */15502",
+          "content-length": "49"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Range Not Satisfiable\"}",
+        "body_sha256": "37ca7c34be23eb1ced76badfbd068270e5f4162ef75a2d71d48ca1fd67b0578b",
+        "body_length": 49,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-invalid",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "bytes=abc"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-range": "bytes */15502",
+          "content-length": "49"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Range Not Satisfiable\"}",
+        "body_sha256": "37ca7c34be23eb1ced76badfbd068270e5f4162ef75a2d71d48ca1fd67b0578b",
+        "body_length": 49,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-empty",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "bytes="
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-range": "bytes */15502",
+          "content-length": "49"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Range Not Satisfiable\"}",
+        "body_sha256": "37ca7c34be23eb1ced76badfbd068270e5f4162ef75a2d71d48ca1fd67b0578b",
+        "body_length": 49,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-suffix-too-large",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "bytes=-999999"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-range": "bytes */15502",
+          "content-length": "49"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Range Not Satisfiable\"}",
+        "body_sha256": "37ca7c34be23eb1ced76badfbd068270e5f4162ef75a2d71d48ca1fd67b0578b",
+        "body_length": 49,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-start-at-eof",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "bytes=15502-"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-range": "bytes */15502",
+          "content-length": "49"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Range Not Satisfiable\"}",
+        "body_sha256": "37ca7c34be23eb1ced76badfbd068270e5f4162ef75a2d71d48ca1fd67b0578b",
+        "body_length": 49,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-suffix-zero",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "bytes=-0"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-range": "bytes */15502",
+          "content-length": "49"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Range Not Satisfiable\"}",
+        "body_sha256": "37ca7c34be23eb1ced76badfbd068270e5f4162ef75a2d71d48ca1fd67b0578b",
+        "body_length": 49,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-multi-adjacent",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "bytes=0-1,2-3,4-5"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 206,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-range": "bytes 0-5/15502",
+          "content-length": "6"
+        },
+        "raw_body": "/**\n *",
+        "body_sha256": "ac8f86c7b803ca4b355ce8863e3fc204edf76b0f9329526472d0a89eeb7f9903",
+        "body_length": 6,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-multi-nonadjacent",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "bytes=0-1,3-4"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-length": "15502"
+        },
+        "body_sha256": "5c7209bbb9fcf0a9d1240d8a46c7c9b782ca1c309846efd5c3bbefedfb68fd34",
+        "body_length": 15502,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-multi-one-valid",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "bytes=0-1,999999-"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 206,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-range": "bytes 0-1/15502",
+          "content-length": "2"
+        },
+        "raw_body": "/*",
+        "body_sha256": "766e0153d3f7ec95c97e755b1ea7b1681566923b9299365fdc8399443ca20c1d",
+        "body_length": 2,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-js-error",
+      "request": {
+        "method": "GET",
+        "path": "/static/js/simple-init.js",
+        "headers": {
+          "range": "bytes=999999-"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-range": "bytes */116",
+          "content-length": "49"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Range Not Satisfiable\"}",
+        "body_sha256": "37ca7c34be23eb1ced76badfbd068270e5f4162ef75a2d71d48ca1fd67b0578b",
+        "body_length": 49,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-ignore-unit",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "items=0-1"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-length": "15502"
+        },
+        "body_sha256": "5c7209bbb9fcf0a9d1240d8a46c7c9b782ca1c309846efd5c3bbefedfb68fd34",
+        "body_length": 15502,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-spaces",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "bytes= 0-1"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 206,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-range": "bytes 0-1/15502",
+          "content-length": "2"
+        },
+        "raw_body": "/*",
+        "body_sha256": "766e0153d3f7ec95c97e755b1ea7b1681566923b9299365fdc8399443ca20c1d",
+        "body_length": 2,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-if-range-stale",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "bytes=0-1",
+          "if-range": "Wed, 21 Oct 2015 07:28:00 GMT"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-length": "15502"
+        },
+        "body_sha256": "5c7209bbb9fcf0a9d1240d8a46c7c9b782ca1c309846efd5c3bbefedfb68fd34",
+        "body_length": 15502,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-suffix",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "bytes=-5"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 206,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-range": "bytes 15497-15501/15502",
+          "content-length": "5"
+        },
+        "raw_body": "  }\n}",
+        "body_sha256": "6bc5c90f6a43430d3bfee8a62a859c43431236a343dc28bd91c1a507da033dbd",
+        "body_length": 5,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-if-range-empty",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "bytes=0-1",
+          "if-range": ""
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 206,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-range": "bytes 0-1/15502",
+          "content-length": "2"
+        },
+        "raw_body": "/*",
+        "body_sha256": "766e0153d3f7ec95c97e755b1ea7b1681566923b9299365fdc8399443ca20c1d",
+        "body_length": 2,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-if-range-whitespace",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "bytes=0-1",
+          "if-range": "   "
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 206,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-range": "bytes 0-1/15502",
+          "content-length": "2"
+        },
+        "raw_body": "/*",
+        "body_sha256": "766e0153d3f7ec95c97e755b1ea7b1681566923b9299365fdc8399443ca20c1d",
+        "body_length": 2,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-png-unsat",
+      "request": {
+        "method": "GET",
+        "path": "/static/bsc-logo.png",
+        "headers": {
+          "range": "bytes=999999999-"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "image/png; charset=utf-8",
+          "content-range": "bytes */104712",
+          "content-length": "49"
+        },
+        "body_sha256": "37ca7c34be23eb1ced76badfbd068270e5f4162ef75a2d71d48ca1fd67b0578b",
+        "body_length": 49,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-png-valid",
+      "request": {
+        "method": "GET",
+        "path": "/static/bsc-logo.png",
+        "headers": {
+          "range": "bytes=0-9"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 206,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "image/png",
+          "content-range": "bytes 0-9/104712",
+          "content-length": "10"
+        },
+        "body_sha256": "3d5ccb0cef4d3fd8b2474faf2038fbbb654c5c4e992aef8df4a48e8a3372d362",
+        "body_length": 10,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-inm-star-ims-past",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "if-none-match": "*",
+          "if-modified-since": "Wed, 21 Oct 2015 07:28:00 GMT"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 304,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0"
+        },
+        "raw_body": "",
+        "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "body_length": 0,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-inm-star-ims-future",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "if-none-match": "*",
+          "if-modified-since": "Wed, 21 Oct 2099 07:28:00 GMT"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 304,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0"
+        },
+        "raw_body": "",
+        "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "body_length": 0,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-inm-star-ims-range",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "if-none-match": "*",
+          "if-modified-since": "Wed, 21 Oct 2015 07:28:00 GMT",
+          "range": "bytes=0-1"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 304,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0"
+        },
+        "raw_body": "",
+        "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "body_length": 0,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-inm-bad-ims-future",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "if-none-match": "W/\"nope\"",
+          "if-modified-since": "Wed, 21 Oct 2099 07:28:00 GMT"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-length": "15502"
+        },
+        "body_sha256": "5c7209bbb9fcf0a9d1240d8a46c7c9b782ca1c309846efd5c3bbefedfb68fd34",
+        "body_length": 15502,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-if-match-star",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "if-match": "*"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-length": "47"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Precondition Failed\"}",
+        "body_sha256": "6bf9c7e6529b5196434d38f1762d49ad149ffc46492f873f84dd370b35b92663",
+        "body_length": 47,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-if-match-bad",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "if-match": "W/\"nope\""
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-length": "47"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Precondition Failed\"}",
+        "body_sha256": "6bf9c7e6529b5196434d38f1762d49ad149ffc46492f873f84dd370b35b92663",
+        "body_length": 47,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-if-match-empty",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "if-match": ""
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-length": "15502"
+        },
+        "body_sha256": "5c7209bbb9fcf0a9d1240d8a46c7c9b782ca1c309846efd5c3bbefedfb68fd34",
+        "body_length": 15502,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-if-match-whitespace",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "if-match": "   "
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-length": "15502"
+        },
+        "body_sha256": "5c7209bbb9fcf0a9d1240d8a46c7c9b782ca1c309846efd5c3bbefedfb68fd34",
+        "body_length": 15502,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-if-match-star-range",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "if-match": "*",
+          "range": "bytes=0-1"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-length": "47"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Precondition Failed\"}",
+        "body_sha256": "6bf9c7e6529b5196434d38f1762d49ad149ffc46492f873f84dd370b35b92663",
+        "body_length": 47,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-if-unmodified-past",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "if-unmodified-since": "Wed, 21 Oct 2015 07:28:00 GMT"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-length": "47"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Precondition Failed\"}",
+        "body_sha256": "6bf9c7e6529b5196434d38f1762d49ad149ffc46492f873f84dd370b35b92663",
+        "body_length": 47,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-if-unmodified-future",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "if-unmodified-since": "Wed, 21 Oct 2099 07:28:00 GMT"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-length": "47"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Precondition Failed\"}",
+        "body_sha256": "6bf9c7e6529b5196434d38f1762d49ad149ffc46492f873f84dd370b35b92663",
+        "body_length": 47,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-if-unmodified-garbage",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "if-unmodified-since": "garbage"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-length": "15502"
+        },
+        "body_sha256": "5c7209bbb9fcf0a9d1240d8a46c7c9b782ca1c309846efd5c3bbefedfb68fd34",
+        "body_length": 15502,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-if-unmodified-empty",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "if-unmodified-since": ""
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-length": "15502"
+        },
+        "body_sha256": "5c7209bbb9fcf0a9d1240d8a46c7c9b782ca1c309846efd5c3bbefedfb68fd34",
+        "body_length": 15502,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range-open-end",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "bytes=0-"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 206,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-range": "bytes 0-15501/15502",
+          "content-length": "15502"
+        },
+        "body_sha256": "5c7209bbb9fcf0a9d1240d8a46c7c9b782ca1c309846efd5c3bbefedfb68fd34",
+        "body_length": 15502,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-dir-slash-404",
+      "request": {
+        "method": "GET",
+        "path": "/static/",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 404,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37"
+        },
+        "json": {
+          "success": false,
+          "error": "Not found"
+        },
+        "raw_body": "{\"success\":false,\"error\":\"Not found\"}",
+        "body_sha256": "60eac3fa3390e47e58a8640ebbd7a968cd286a0fde78c6b85054d49b27318190",
+        "body_length": 37,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-case-insensitive-mount",
+      "request": {
+        "method": "GET",
+        "path": "/STATIC/js/simple-init.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": "116"
+        },
+        "raw_body": "/**\n * Simple initialization script for richer-js web pages\n */\n\nconsole.log('✅ Richer-js Web Interface Loaded');\n",
+        "body_sha256": "2914b16836632b336665d88a98446a4922835342d08d6b244a2b36313e3375ee",
+        "body_length": 116,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-head",
+      "request": {
+        "method": "HEAD",
+        "path": "/static/js/simple-init.js",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes",
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": "116"
+        },
+        "raw_body": "",
+        "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "body_length": 0,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-if-none-match-star",
+      "request": {
+        "method": "GET",
+        "path": "/static/js/simple-init.js",
+        "headers": {
+          "if-none-match": "*"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 304,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "cache-control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "pragma": "no-cache",
+          "expires": "0",
+          "accept-ranges": "bytes"
+        },
+        "raw_body": "",
+        "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "body_length": 0,
+        "db_calls": []
+      }
+    },
+    {
+      "id": "w1-static-range",
+      "request": {
+        "method": "GET",
+        "path": "/static/css/style.css",
+        "headers": {
+          "range": "bytes=0-9"
+        },
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 206,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "accept-ranges": "bytes",
+          "cache-control": "public, max-age=0",
+          "content-type": "text/css; charset=utf-8",
+          "content-range": "bytes 0-9/15502",
+          "content-length": "10"
+        },
+        "raw_body": "/**\n * 202",
+        "body_sha256": "67ffa93a66f5280e2d39a69ab3d95453161c3f5f1df811d29d036524e8939f75",
+        "body_length": 10,
+        "db_calls": []
+      }
+    }
+  ]
+}

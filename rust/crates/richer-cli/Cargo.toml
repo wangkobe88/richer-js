@@ -3,11 +3,22 @@ name = "richer-cli"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+default-run = "richer-cli"
+
+[[bin]]
+name = "richer-cli"
+path = "src/main.rs"
 
 [[bin]]
 name = "richer"
-path = "src/main.rs"
+path = "src/bin/richer.rs"
 
 [dependencies]
+serde.workspace = true
 serde_json.workspace = true
+richer-core = { path = "../richer-core" }
 richer-strategy = { path = "../richer-strategy" }
+richer-backtest = { path = "../richer-backtest" }
+richer-analysis = { path = "../richer-analysis" }
+richer-fa = { path = "../richer-fa" }
+indexmap.workspace = true

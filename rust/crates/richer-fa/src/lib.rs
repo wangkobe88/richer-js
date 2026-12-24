@@ -23,7 +23,10 @@ pub mod famous;
 pub mod flap_p0;
 pub mod flow;
 pub mod gaps;
+pub mod holder_concentration;
 pub mod holder_history;
+pub mod injections;
+pub mod keys;
 pub mod holder_trend;
 pub mod holder_trend_detector;
 pub mod inflow;
@@ -45,6 +48,7 @@ pub mod rsi;
 pub mod shared;
 pub mod smart;
 pub mod state;
+pub mod subset;
 pub mod swings;
 pub mod t4b_factors;
 pub mod t4c_factors;
@@ -73,9 +77,17 @@ pub use types::{
     EventTick, FactorsUpdatedEvent, FactorMap, FactorValue, FaError, FaTick, FlapFitTick,
     LifetimeVolume, ProcessOptions, ProcessResult, Stats, TimeMs, TokenInfo, TradedBlockPrice,
     WashDir, GRADUAL_KEYS, T4A_KEYS, T4B_KEYS, T4C_KEYS, T4D_KEYS, T4E_KEYS, T4F_KEYS,
-    T4F_KEY_HASH, T4G_KEYS, T4G_KEY_HASH,
+    T4F_KEY_HASH, T4G_KEYS, T4G_KEY_HASH, T4H_KEYS, T4H_KEY_HASH,
 };
+pub use shared::NarrativeFactorConfig;
 pub use market::{MarketRec, MarketRegime, MarketSnapshot};
+pub use mm_shape::{is_mm_shape_alive_loose, is_mm_shape_alive_strict};
+pub use organic::{is_organic_shape_matched, ORGANIC_SHAPE_DEPENDENCY_KEYS};
+pub use keys::{
+    can_use_subset, ALL_FACTOR_KEYS_COUNT, ALL_FACTOR_KEYS_SHA256, ORGANIC_SHAPE_DEPENDENCY_KEYS_SHA256,
+    SUBSET_FAST_KEYS, SUBSET_FAST_KEYS_SHA256, TRIGGER_CHEAP_KEYS, TRIGGER_CHEAP_KEYS_SHA256,
+};
+pub use post_peak::post_peak_liq_pct_of;
 
 /// Logger sink for P0-cache warnings (JS `logger.warn`).
 pub trait FaLogger {
@@ -365,6 +377,80 @@ impl FactorAggregator {
 
     pub fn clear_gmgn_entry_factors(&self, token: Option<&str>) -> bool {
         lock_shared(&self.shared).clear_gmgn_entry_factors(token)
+    }
+
+    // ── T4h snapshot channel static-style API (4 channels × 3) ──
+
+    pub fn set_narrative_factors(&self, token: Option<&str>, snapshot: serde_json::Value) -> bool {
+        lock_shared(&self.shared).set_narrative_factors(token.unwrap_or(""), snapshot)
+    }
+
+    pub fn get_narrative_factors(&self, token: Option<&str>) -> Option<serde_json::Value> {
+        lock_shared(&self.shared).get_narrative_factors(token.unwrap_or("")).cloned()
+    }
+
+    pub fn clear_narrative_factors(&self, token: Option<&str>) -> bool {
+        lock_shared(&self.shared).clear_narrative_factors(token.unwrap_or(""))
+    }
+
+    pub fn set_account_health_factors(
+        &self,
+        token: Option<&str>,
+        snapshot: serde_json::Value,
+    ) -> bool {
+        lock_shared(&self.shared).set_account_health_factors(token.unwrap_or(""), snapshot)
+    }
+
+    pub fn get_account_health_factors(&self, token: Option<&str>) -> Option<serde_json::Value> {
+        lock_shared(&self.shared)
+            .get_account_health_factors(token.unwrap_or(""))
+            .cloned()
+    }
+
+    pub fn clear_account_health_factors(&self, token: Option<&str>) -> bool {
+        lock_shared(&self.shared).clear_account_health_factors(token.unwrap_or(""))
+    }
+
+    pub fn set_cheat_factors(&self, token: Option<&str>, snapshot: serde_json::Value) -> bool {
+        lock_shared(&self.shared).set_cheat_factors(token.unwrap_or(""), snapshot)
+    }
+
+    pub fn get_cheat_factors(&self, token: Option<&str>) -> Option<serde_json::Value> {
+        lock_shared(&self.shared).get_cheat_factors(token.unwrap_or("")).cloned()
+    }
+
+    pub fn clear_cheat_factors(&self, token: Option<&str>) -> bool {
+        lock_shared(&self.shared).clear_cheat_factors(token.unwrap_or(""))
+    }
+
+    pub fn set_factor_pre_buy_factors(
+        &self,
+        token: Option<&str>,
+        snapshot: serde_json::Value,
+    ) -> bool {
+        lock_shared(&self.shared).set_factor_pre_buy_factors(token.unwrap_or(""), snapshot)
+    }
+
+    pub fn get_factor_pre_buy_factors(&self, token: Option<&str>) -> Option<serde_json::Value> {
+        lock_shared(&self.shared)
+            .get_factor_pre_buy_factors(token.unwrap_or(""))
+            .cloned()
+    }
+
+    pub fn clear_factor_pre_buy_factors(&self, token: Option<&str>) -> bool {
+        lock_shared(&self.shared).clear_factor_pre_buy_factors(token.unwrap_or(""))
+    }
+
+    pub fn set_narrative_factor_config(&self, cfg: &serde_json::Value) {
+        lock_shared(&self.shared).set_narrative_factor_config(cfg);
+    }
+
+    pub fn narrative_factor_config(&self) -> NarrativeFactorConfig {
+        lock_shared(&self.shared).narrative_factor_config().clone()
+    }
+
+    pub fn narrative_factor_defaults(&self) -> NarrativeFactorConfig {
+        SharedFaState::narrative_factor_defaults()
     }
 
     /// JS static `markCheatGateEvaluated(tokenAddress, vsLaunchPct)` bound to

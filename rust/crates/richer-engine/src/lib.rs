@@ -1,5 +1,51 @@
-//! richer-engine — M0 workspace skeleton.
-//! Behavior specs live in docs/rust-migration/specs/richer-engine/ and are extracted from JS oracle.
+//! richer-engine — M5 trading engine core mechanisms
+//! (`docs/rust-migration/specs/richer-engine/abstract-engine-mechanisms.md` r5).
+//!
+//! Currently landed (zero DB / network / wall clock in pure paths):
+//! - `traits` — injected Clock/Id/Rng/Logger/Alerts/Events/Repos/Collector/Trader/ChainRpc/...
+//! - `factor_adapter` — unique FA `FactorMap` → strategy `FactorResults` adapter
+//! - `config` — `_applyWsConfig` defaults, ws shallow merge, platform & experiment-config parsers
+//! - `abstract::*` — strategy_pack (Gate 0), gate_orchestrator, premise, hard_exit,
+//!   sell_gate_wrapper, status; M5 orchestration landed: lifecycle, signals, buy_path,
+//!   fp_retry, sell_path, scans, intervals, virtual, recover (virtual restart),
+//!   external (watcher wiring / DIV-M4-001 degraded + factory / DIV-M4-002)
+//! - `engine::{fourmeme,flap}` — FourMemeWssTradingEngine / FlapWssTradingEngine thin
+//!   wrappers (ws section, platform override, collector hooks + M4 Callbacks bridge,
+//!   processSignal; Gang intentionally not migrated)
+//! - `token_pool`, `entities`, `ledger`, `lock`, `tx_seen`, `latency`, `material_id`
+//!
+//! - `traders` — ITrader/TraderFactory, BaseTrader, FastLegacyNonceManager,
+//!   FourMemeDirectTrader, FlapPortalTrader, PancakeSwapV2Trader, assertMinOut,
+//!   gas/receipt/approve/ABI (traders-live §3–§4.7)
+//! - `support::{crypto,executors,telegram,event,observation}` (traders-live §4.10)
+//! - `abstract::live` / `abstract::live::adapters` — injected live execution traits,
+//!   wallet/trader initialization, per-platform trader routing, PCS V2 graduated
+//!   routing, `_executeBuyLive`/`_executeSellLive`/`_closeDustPosition`/live record
+//!   trade (DIV-M5-LIVE-003)/circuit breakers/sync/reconcile (traders-live §4.8)
+//! - `abstract::manual` — manual_trade_requests 2s consumer (traders-live §4.8.9)
+//! - `abstract::recover::*` — live holdings restore (`_loadHoldingsLive`)
+//!
+//! Not yet landed (later M5 slices): real DB/collector/external-factory adapters (all
+//! trait injected), TrendFactors/preBuy whitelist pending OQ-M5-16, M5-T9 JS-oracle
+//! recording (harness + Rust-spec fixtures landed; JS recording pending).
+//! Production adapters (tokio/reqwest/alloy/fs/DB) are intentionally outside this crate's
+//! pure logic (O-15).
 
 pub const CRATE_NAME: &str = "richer-engine";
-pub const MIGRATION_STATUS: &str = "M0-skeleton";
+pub const MIGRATION_STATUS: &str = "M5-core-in-progress";
+
+pub mod r#abstract;
+pub mod config;
+pub mod engine;
+pub mod entities;
+pub mod factor_adapter;
+pub mod js_format;
+pub mod latency;
+pub mod ledger;
+pub mod lock;
+pub mod material_id;
+pub mod support;
+pub mod token_pool;
+pub mod traders;
+pub mod traits;
+pub mod tx_seen;

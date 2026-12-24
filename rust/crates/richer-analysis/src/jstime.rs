@@ -3,25 +3,6 @@
 
 use richer_strategy::JsVal;
 
-fn is_leap(y: i64) -> bool {
-    (y % 4 == 0 && y % 100 != 0) || y % 400 == 0
-}
-
-fn days_in_month(y: i64, m: i64) -> i64 {
-    match m {
-        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
-        4 | 6 | 9 | 11 => 30,
-        2 => {
-            if is_leap(y) {
-                29
-            } else {
-                28
-            }
-        }
-        _ => 0,
-    }
-}
-
 fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     let y = y - if m <= 2 { 1 } else { 0 };
     let era = if y >= 0 { y } else { y - 399 } / 400;
@@ -190,7 +171,9 @@ pub fn date_parse_ms(text: &str) -> f64 {
     if i != b.len() {
         return f64::NAN;
     }
-    if month < 1 || month > 12 || day < 1 || day > days_in_month(year, month) {
+    // V8 Date.parse accepts DD 01-31 then applies MakeDay normalization
+    // (e.g. "2025-02-29" → 2025-03-01; "2025-02-32" is rejected).
+    if month < 1 || month > 12 || day < 1 || day > 31 {
         return f64::NAN;
     }
     if minute > 59 || second > 59 || hour > 24 {
@@ -199,7 +182,7 @@ pub fn date_parse_ms(text: &str) -> f64 {
     if hour == 24 && (minute != 0 || second != 0 || ms != 0) {
         return f64::NAN;
     }
-    let days = days_from_civil(year, month, day);
+    let days = days_from_civil(year, month, 1) + (day - 1);
     let total_ms = days * 86_400_000
         + (hour * 60 + minute) * 60_000
         + second * 1_000
@@ -231,8 +214,18 @@ pub fn date_ms_of(v: &JsVal) -> f64 {
         JsVal::Number(n) => {
             if !n.is_finite() {
                 f64::NAN
+            } else if *n == 0.0 {
+                0.0
             } else {
-                n.trunc()
+                let t = n.trunc();
+                if t.abs() > 8_640_000_000_000_000.0 {
+                    f64::NAN
+                } else if t == 0.0 {
+                    // JS TimeClip normalizes -0 to +0.
+                    0.0
+                } else {
+                    t
+                }
             }
         }
         JsVal::Null => 0.0,
@@ -250,7 +243,7 @@ pub fn date_ms_of(v: &JsVal) -> f64 {
 
 /// JS `new Date(ms).toISOString()` (UTC). Returns Err("Invalid time value") for non-finite.
 pub fn to_iso_string(ms: f64) -> Result<String, String> {
-    if !ms.is_finite() {
+    if !ms.is_finite() || ms.abs() > 8_640_000_000_000_000.0 {
         return Err("Invalid time value".to_string());
     }
     let t = ms.trunc() as i64;

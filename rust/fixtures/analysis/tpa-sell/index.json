@@ -525,8 +525,8 @@
     {
       "domain": "sell_gate_layer",
       "file": "sell-gate-layer.json",
-      "bytes": 1280840,
-      "sha256": "986637685c6db2ce1d2f088f6663a620116781d49a5fe15dfb820a42cb451d82",
+      "bytes": 1280241,
+      "sha256": "e43531816a9c1f3732bc4d782a0880fc65228ffea92e51b22d5606b5d94ba4e3",
       "fixtureCount": 13,
       "fixtureIds": [
         "fsf_normalize",
@@ -1035,7 +1035,7 @@
     "totalOps": 811,
     "totalExpectIds": 811,
     "totalJsOnly": 6,
-    "totalBytes": 2598905,
+    "totalBytes": 2598306,
     "jsOnly": [
       {
         "file": "sell-side-analysis.json",

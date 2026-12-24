@@ -26,72 +26,6 @@ fn encode_output(v: &Value) -> Value {
     v.clone()
 }
 
-/// O-2 (wallet-profile-builder / wallet-scorer) is not implemented in M3 — only the
-/// TPA-owned consumption seam (`WalletScorer` trait + stub) exists. These evaluate
-/// output fields are produced solely by the O-2 scorer (`scoreTokenFromHolders`,
-/// `computeZhuangRetail`, `computeZhuangRetailRatio`, `classifyHolder`) and are
-/// therefore excluded from parity for `tpaGate.service` evaluate steps:
-///   top-level: score, ratio, ratioInfinite, zhuangScore, retailScore,
-///              newWalletScore, neutralScore, minZR, gapZR, zhuangPct,
-///              newWalletPct, retailPct, neutralPct, zhuangHolderCount
-///   topHoldersSummary[]: score, className
-/// Every other field (status/pass/hit/code/model/legacyHit/legacyCode/conviction/
-/// convictionLines/convictionScore/walletHistory/walletHoldingPct/gmgnUserPct/
-/// gmgnExempt/holdersAnalyzed/topHoldersSummary identity+floatPct+isCreator/
-/// durationMs/asOfMs/lines/cache counters) is compared strictly.
-const O2_SCORER_KEYS: [&str; 14] = [
-    "score",
-    "ratio",
-    "ratioInfinite",
-    "zhuangScore",
-    "retailScore",
-    "newWalletScore",
-    "neutralScore",
-    "minZR",
-    "gapZR",
-    "zhuangPct",
-    "newWalletPct",
-    "retailPct",
-    "neutralPct",
-    "zhuangHolderCount",
-];
-
-fn mask_o2_evaluate(v: &mut Value) -> bool {
-    let steps = match v.get_mut("steps").and_then(|x| x.as_array_mut()) {
-        Some(a) => a,
-        None => return false,
-    };
-    let mut touched = false;
-    for step in steps.iter_mut() {
-        let is_eval = step.is_object()
-            && (step.get("topHoldersSummary").is_some()
-                || step.get("holdersAnalyzed").is_some()
-                || step.get("zhuangStrength").is_some());
-        if !is_eval {
-            continue;
-        }
-        if let Some(obj) = step.as_object_mut() {
-            for k in O2_SCORER_KEYS.iter() {
-                if obj.remove(*k).is_some() {
-                    touched = true;
-                }
-            }
-            if let Some(arr) = obj.get_mut("topHoldersSummary").and_then(|x| x.as_array_mut()) {
-                for entry in arr.iter_mut() {
-                    if let Some(eo) = entry.as_object_mut() {
-                        for k in ["score", "className"] {
-                            if eo.remove(k).is_some() {
-                                touched = true;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-    touched
-}
-
 fn run_file(name: &str, opts: &CompareOptions) -> (usize, usize, usize, usize) {
     let path = fixtures_dir().join(name);
     let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {:?}: {}", path, e));
@@ -114,7 +48,6 @@ fn run_file(name: &str, opts: &CompareOptions) -> (usize, usize, usize, usize) {
     let mut passed = 0usize;
     let mut failed = 0usize;
     let mut failures: Vec<String> = Vec::new();
-    let mut o2_masked = 0usize;
     for fx in fixtures {
         let fid = fx.get("id").and_then(|v| v.as_str()).unwrap_or("?");
         let ops = fx.get("ops").and_then(|v| v.as_array()).cloned().unwrap_or_default();
@@ -146,18 +79,6 @@ fn run_file(name: &str, opts: &CompareOptions) -> (usize, usize, usize, usize) {
                     continue;
                 }
             };
-            let (expected, rust_val) = if op_name == "tpaGate.service" {
-                let mut e = expected;
-                let mut r = rust_val;
-                let em = mask_o2_evaluate(&mut e);
-                let rm = mask_o2_evaluate(&mut r);
-                if em || rm {
-                    o2_masked += 1;
-                }
-                (e, r)
-            } else {
-                (expected, rust_val)
-            };
             let diffs = compare_json(&expected, &rust_val, opts);
             if diffs.is_empty() {
                 passed += 1;
@@ -187,8 +108,8 @@ fn run_file(name: &str, opts: &CompareOptions) -> (usize, usize, usize, usize) {
         }
     }
     println!(
-        "fixture file {}: run={} passed={} failed={} skipped_jsOnly={} o2MaskedEvaluations={}",
-        name, ops_run, passed, failed, ops_skipped, o2_masked
+        "fixture file {}: run={} passed={} failed={} skipped_jsOnly={}",
+        name, ops_run, passed, failed, ops_skipped
     );
     (ops_run, passed, failed, ops_skipped)
 }
@@ -199,17 +120,18 @@ fn m3_tpa_sell_fixtures_parity() {
     let _ = jval;
     let opts = CompareOptions { max_diffs: 50, ..CompareOptions::default() };
     let files = [
-        "tpa-conviction.json",
-        "tpa-gate.json",
-        "sell-gate-layer.json",
-        "sell-side-analysis.json",
+        ("tpa-conviction.json", 153usize),
+        ("tpa-gate.json", 204usize),
+        ("sell-gate-layer.json", 321usize),
+        ("sell-side-analysis.json", 127usize),
     ];
     let mut total_run = 0;
     let mut total_passed = 0;
     let mut total_failed = 0;
     let mut total_skipped = 0;
-    for f in files {
+    for (f, expected_ops) in files {
         let (r, p, fa, s) = run_file(f, &opts);
+        assert_eq!(r, expected_ops, "{}: op count drift", f);
         total_run += r;
         total_passed += p;
         total_failed += fa;
@@ -219,6 +141,8 @@ fn m3_tpa_sell_fixtures_parity() {
         "M3 TPA-SELL FIXTURES TOTAL: run={} passed={} failed={} skipped_jsOnly={}",
         total_run, total_passed, total_failed, total_skipped
     );
+    assert_eq!(total_run, 805);
+    assert_eq!(total_passed, 805);
     assert_eq!(total_failed, 0, "fixture parity failures: {}", total_failed);
     assert_eq!(total_skipped, 6, "expected 6 jsOnly skips");
 }

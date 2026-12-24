@@ -5,14 +5,15 @@ mod support;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use richer_analysis::jsutil::{decode_fixture, prop};
+use richer_analysis::jsutil::{decode_fixture, jval, prop};
 use richer_analysis::tpa_gate::*;
 use richer_analysis::tpa_io::*;
 use richer_analysis::tpa_service::*;
 use richer_strategy::JsVal;
 use serde_json::{json, Value};
 use support::fake_db::FakeDb;
-use support::{SharedClock, SharedLogger, StubBuilder, StubScorer};
+use support::{SharedClock, SharedLogger, StubBuilder};
+use richer_analysis::wallet::tpa_adapter::{RealWalletProfileBuilder, RealWalletScorer};
 
 fn j(v: Value) -> JsVal {
     decode_fixture(&v).expect("decode_fixture")
@@ -25,8 +26,9 @@ fn make_svc(cfg: Value, clock: SharedClock, align: bool) -> (TpaGateService, Sha
         clock: Box::new(clock),
         logger: Box::new(logger.clone()),
         profile_builder: Box::new(StubBuilder { calls: calls.clone(), marker: false }),
-        scorer: Box::new(StubScorer),
+        scorer: Box::new(RealWalletScorer::default()),
         align_classified_as_of: align,
+        client_provider: Some(Box::new(richer_analysis::tpa_io::ZeroDbClientProvider)),
     };
     let svc = TpaGateService::new(&j(cfg), deps).expect("service new");
     (svc, logger, calls)
@@ -144,6 +146,13 @@ fn tpa_gate_pure_core() {
     assert_eq!(row_ins["code"], json!("insufficient_data"));
     let row_null = build_tpa_gate_row(&j(json!("active")), &j(json!(null))).unwrap();
     assert_eq!(row_null["code"], Value::Null);
+    // JS truthiness: `hit` is `!!(assessed && tpa.hit)` (hit:1 → true).
+    let row_truthy = build_tpa_gate_row(
+        &j(json!("active")),
+        &j(json!({"status":"assessed","hit":1,"model":"legacy","score":1,"ratio":0.1,"holdersAnalyzed":2})),
+    ).unwrap();
+    assert_eq!(row_truthy["hit"], json!(true));
+    assert_eq!(row_truthy["blocked"], json!(true));
 
     // Snapshot: null unless assessed; 34 keys when assessed.
     assert_eq!(build_tpa_factors_snapshot(&j(json!(null))), Value::Null);
@@ -247,8 +256,9 @@ fn tpa_gate_service_memory() {
         clock: Box::new(SharedClock::new(&json!({"mode":"fixed","value":1000}))),
         logger: Box::new(logger.clone()),
         profile_builder: Box::new(StubBuilder { calls: Rc::new(RefCell::new(Vec::new())), marker: false }),
-        scorer: Box::new(StubScorer),
+        scorer: Box::new(RealWalletScorer::default()),
         align_classified_as_of: false,
+        client_provider: Some(Box::new(richer_analysis::tpa_io::ZeroDbClientProvider)),
     };
     let err = TpaGateService::new(&j(json!({"gmgnFilter": {"enabled": true, "exemptPct": 101}})), deps()).err().unwrap();
     assert!(err.contains("exemptPct"), "{}", err);
@@ -292,7 +302,8 @@ fn tpa_gate_evaluate_memory() {
     assert_eq!(out["holdersAnalyzed"], json!(1));
     assert_eq!(out["topHoldersSummary"][0]["address"], json!("0xaaaa111111111111111111111111111111111111"));
     assert_eq!(out["topHoldersSummary"][0]["floatPct"], json!(100));
-    assert_eq!(out["zhuangHolderCount"], json!(0));
+    assert_eq!(out["zhuangHolderCount"], json!(1));
+    assert!(out["score"].as_f64().unwrap() > 0.0);
     assert_eq!(out["conviction"]["available"], json!(true));
 
     // Empty holders → insufficient_data fail-open.
@@ -312,7 +323,7 @@ fn tpa_gate_evaluate_memory() {
 
 #[test]
 fn tpa_gate_pack_profile() {
-    assert_eq!(HIGH_FREQ_THRESHOLD, 200.0);
+    assert_eq!(richer_core::wallet_profile::HIGH_FREQ_THRESHOLD, 200usize);
     let built = j(json!({
         "rawTotal": 250, "tokenCount": 200, "tickCount": 33, "totalBnb": 4.5,
         "aggregatedTradeCount": 20, "avgBnb": 0.225, "buyCount": 17, "sellCount": 16,
@@ -324,8 +335,13 @@ fn tpa_gate_pack_profile() {
         "tier2CrashBlockSellCount": 1, "tier2CrashBlockSellBnb": 0.5,
         "earlyLargeBuyCount": 3, "crashLargeSellCount": 1
     }));
-    let out = pack_profile_json(&built, Some(&j(json!("realtime"))));
+    let out = pack_profile_json(&built, Some(&j(json!("realtime")))).expect("pack");
     let obj = out.as_object().unwrap();
+    // explicit runtime=null throws reading `source` (JS default param only for undefined).
+    let err = TpaGateService::pack_profile_with_runtime(&built, &j(json!(null))).unwrap_err();
+    assert_eq!(err, "Cannot read properties of null (reading 'source')");
+    let undef = TpaGateService::pack_profile_with_runtime(&built, &j(json!({"$jsUndefined": true}))).unwrap();
+    assert_eq!(jval(&undef)["source"], Value::Null);
     assert_eq!(obj.len(), 30);
     assert_eq!(out["tokenCount"], json!(200));
     assert_eq!(out["buckets"], Value::Null); // high-freq (>=200) zeroes buckets
@@ -336,7 +352,7 @@ fn tpa_gate_pack_profile() {
     assert_eq!(out["dataThroughMs"], Value::Null);
     let mut built199 = built.clone();
     richer_analysis::jsutil::obj_set(&mut built199, "tokenCount", JsVal::Number(199.0));
-    let out199 = pack_profile_json(&built199, None);
+    let out199 = pack_profile_json(&built199, None).expect("pack");
     assert_ne!(out199["buckets"], Value::Null);
 
     // normalizeTokenProfile
@@ -499,7 +515,10 @@ fn tpa_gate_db_contracts() {
 
     // fetchWalletTicks / batch error throw.
     let mut db_err = FakeDb::new(&json!({"tables": {"wss_price_ticks": {"rows": []}}, "errors": [{"message": "boom"}]}));
-    let _ = svc.fetch_wallet_ticks(&mut db_err, "0xw", "2025-01-01T00:00:00.000Z", "2025-01-02T00:00:00.000Z");
+    let err = svc
+        .fetch_wallet_ticks(&mut db_err, "0xw", "2025-01-01T00:00:00.000Z", "2025-01-02T00:00:00.000Z")
+        .expect_err("fetch_wallet_ticks must throw on page.error");
+    assert_eq!(err, "fetchWalletTicks 失败 0xw: boom");
 }
 
 #[test]
@@ -526,4 +545,229 @@ fn tpa_gate_clock() {
     let mut db = FakeDb::new(&json!({"tables": {"wss_price_ticks": {"rows": []}}}));
     let out = svc.preload_recent_wallet_ticks(&mut db).unwrap().unwrap();
     assert_eq!(out["sinceIso"], json!("2025-10-09T09:00:00.000Z"));
+}
+
+#[test]
+fn token_profile_repo_default_pool_is_bounded_parallel() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Barrier;
+
+    struct PoolRepo {
+        active: AtomicUsize,
+        max_active: AtomicUsize,
+        calls: AtomicUsize,
+        barrier: Barrier,
+        workers: usize,
+    }
+    impl TokenProfileRepo for PoolRepo {
+        fn query_token_profile_chunk(&self, batch: &[String]) -> Result<Vec<JsVal>, String> {
+            let n = self.calls.fetch_add(1, Ordering::SeqCst) + 1;
+            let cur = self.active.fetch_add(1, Ordering::SeqCst) + 1;
+            self.max_active.fetch_max(cur, Ordering::SeqCst);
+            if n <= self.workers {
+                self.barrier.wait();
+            }
+            self.active.fetch_sub(1, Ordering::SeqCst);
+            Ok(vec![JsVal::object_pairs([
+                ("token_address", JsVal::String(batch[0].clone())),
+            ])])
+        }
+    }
+
+    let repo = PoolRepo {
+        active: AtomicUsize::new(0),
+        max_active: AtomicUsize::new(0),
+        calls: AtomicUsize::new(0),
+        barrier: Barrier::new(8),
+        workers: 8,
+    };
+    let batches: Vec<Vec<String>> = (0..12)
+        .map(|i| vec![format!("0xtok{}", i)])
+        .collect();
+    let out = repo.query_token_profile_chunks(&batches, 8);
+    assert_eq!(out.len(), 12);
+    for (i, r) in out.iter().enumerate() {
+        let rows = r.as_ref().expect("chunk ok");
+        assert_eq!(prop(&rows[0], "token_address"), JsVal::String(format!("0xtok{}", i)));
+    }
+    assert_eq!(repo.max_active.load(Ordering::SeqCst), 8);
+
+    // preload_token_profiles itself drives the bounded pool (250 tokens → 3 chunks → maxActive 3).
+    let toks250: Vec<String> = (0..250).map(|i| format!("0xtok{:03}", i)).collect();
+    let (mut svc, _l, _c) = make_svc(json!({}), SharedClock::new(&json!({"mode":"fixed","value":0})), false);
+    let db_spec = json!({"tables": {"token_profiles": {"rows": [
+        {"token_address": "0xtok000", "category": "wash", "profile": {}, "classified_at": null, "category_visible_at": null}
+    ]}}});
+    let mut db = FakeDb::new(&db_spec);
+    assert_eq!(svc.preload_token_profiles(&toks250, &mut db), 250);
+    assert_eq!(db.stats(Some(4))["maxActive"], json!(3));
+    assert_eq!(db.query_count(), 3);
+}
+
+#[test]
+fn tpa_gate_evaluate_real_builder_and_scorer_end_to_end() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct CountingBuilder {
+        inner: RealWalletProfileBuilder,
+        calls: std::sync::Arc<AtomicUsize>,
+    }
+    impl WalletProfileBuilder for CountingBuilder {
+        fn build_profile_from_ticks(
+            &mut self,
+            ticks: &[JsVal],
+            token_profiles: &[(String, JsVal)],
+            large_trade_bnb: f64,
+            as_of_ms: f64,
+        ) -> Result<JsVal, String> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            self.inner
+                .build_profile_from_ticks(ticks, token_profiles, large_trade_bnb, as_of_ms)
+        }
+    }
+
+    let calls = std::sync::Arc::new(AtomicUsize::new(0));
+    let logger = SharedLogger::new();
+    let clock = SharedClock::new(&json!({"mode": "fixed", "value": 1760000060000i64}));
+    let deps = TpaDeps {
+        clock: Box::new(clock.clone()),
+        logger: Box::new(logger.clone()),
+        profile_builder: Box::new(CountingBuilder {
+            inner: RealWalletProfileBuilder,
+            calls: calls.clone(),
+        }),
+        scorer: Box::new(RealWalletScorer::default()),
+        align_classified_as_of: false,
+        client_provider: Some(Box::new(richer_analysis::tpa_io::ZeroDbClientProvider)),
+    };
+    let cfg = j(json!({
+        "profileLookbackDays": 14,
+        "walletProfileCacheTtlMs": 600000,
+        "maxHoldersToAnalyze": 20,
+        "lines": {"scoreThr": 2, "ratioThr": 0.3},
+        "walletScore": {"enabled": true, "strategy": "v1", "topN": 20, "topNMode": "all"},
+        "conviction": {"enabled": false}
+    }));
+    let mut svc = TpaGateService::new(&cfg, deps).expect("svc");
+    // Normalized token profile (classification meta) preset in cache.
+    svc.token_profile_cache.insert(
+        "0xt1".into(),
+        j(json!({
+            "category": null,
+            "flashCrashPeriod": null,
+            "violentCrashBlocks": [],
+            "firstTickTime": 1760000000000i64,
+            "classifiedAtMs": null,
+            "categoryVisibleAtMs": null
+        })),
+    );
+    let holder = "0xaaaa111111111111111111111111111111111111";
+    svc.set_wallet_ticks_index(&j(json!([
+        {"token_address":"0xt1","sender_address":holder,"trade_type":"buy","bnb_amount":0.5,"price_usd":0.5,"token_amount":100,"block_time":"2025-10-09T08:53:21.000Z","block_number":1},
+        {"token_address":"0xt1","sender_address":holder,"trade_type":"buy","bnb_amount":1.0,"price_usd":0.6,"token_amount":200,"block_time":"2025-10-09T08:53:31.000Z","block_number":2},
+        {"token_address":"0xt1","sender_address":holder,"trade_type":"sell","bnb_amount":0.2,"price_usd":0.6,"token_amount":50,"block_time":"2025-10-09T08:53:41.000Z","block_number":3}
+    ])));
+    let fa = j(json!({
+        "_walletNetTokens": {"$jsMap": [[holder, 1250]]},
+        "_walletRoutedBuyBnb": [],
+        "totalSupply": 10000,
+        "totalBuyTokens": 250,
+        "totalSellTokens": 0
+    }));
+    let fa_view = FaStateView::from_jsval(&fa);
+    let out = svc.evaluate_memory("0xt1", &fa_view, Some(1760000060000.0));
+    assert_eq!(out["status"], json!("assessed"), "{}", out);
+    assert_eq!(out["holdersAnalyzed"], json!(1));
+    assert_eq!(calls.load(Ordering::SeqCst), 1, "real builder must run for uncached holder");
+    let s = out["topHoldersSummary"][0]["score"].as_f64().expect("score");
+    assert!(s > 0.25, "real scorer writes back score, got {}", s);
+    assert!(out["score"].as_f64().unwrap_or(0.0) > 0.0);
+    // Profile cached (packed realtime; no raw tick fields).
+    assert!(svc.wallet_profile_cache.contains_key(holder));
+    // Second evaluate within TTL hits `_walletProfileCache` and does not call builder again.
+    let out2 = svc.evaluate_memory("0xt1", &fa_view, Some(1760000060000.0));
+    assert_eq!(out2["status"], json!("assessed"));
+    assert_eq!(calls.load(Ordering::SeqCst), 1, "cache hit must skip builder");
+}
+
+#[test]
+fn tpa_gate_max_holders_slice_semantics() {
+    // JS `slice(0, this._maxHolders)`: undefined → all; negative → from end; null/NaN → 0.
+    let fa = FaStateView::from_jsval(&j(json!({
+        "_walletNetTokens": {"$jsMap": [["0xa", 3], ["0xb", 2], ["0xc", 1]]},
+        "_walletRoutedBuyBnb": []
+    })));
+    let cfg_undef = j(json!({"maxHoldersToAnalyze": {"$jsUndefined": true}}));
+    let svc = TpaGateService::new(&cfg_undef, TpaDeps {
+        clock: Box::new(SharedClock::new(&json!({"mode": "fixed", "value": 1000}))),
+        logger: Box::new(SharedLogger::new()),
+        profile_builder: Box::new(RealWalletProfileBuilder),
+        scorer: Box::new(RealWalletScorer::default()),
+        align_classified_as_of: false,
+        client_provider: Some(Box::new(richer_analysis::tpa_io::ZeroDbClientProvider)),
+    }).expect("svc");
+    let top = svc.collect_top_holders(&fa);
+    assert_eq!(top.len(), 3, "undefined maxHolders → all");
+    let svc_neg = TpaGateService::new(&j(json!({"maxHoldersToAnalyze": -1})), TpaDeps::default()).expect("svc");
+    let top = svc_neg.collect_top_holders(&fa);
+    assert_eq!(top.len(), 2, "slice(0,-1) drops last");
+    let svc_null = TpaGateService::new(&j(json!({"maxHoldersToAnalyze": null})), TpaDeps::default()).expect("svc");
+    assert_eq!(svc_null.collect_top_holders(&fa).len(), 0, "null → 0");
+}
+
+#[test]
+fn tpa_gate_evaluate_db_fallback_sources() {
+    // evaluate_memory_with_sources: uncached holder + no preloaded tick index → DB TickStore +
+    // TokenProfileRepo fallback (JS `_getClient()` DB branch).
+    let holder = "0xaaaa111111111111111111111111111111111111";
+    let mut db = FakeDb::new(&json!({"tables": {
+        "wss_price_ticks": {"rows": [
+            {"id": 1, "token_address": "0xt1", "sender_address": holder, "trader_address": null,
+             "trade_type": "buy", "bnb_amount": 0.5, "price_usd": 0.5, "token_amount": 100,
+             "block_time": "2025-10-09T08:53:21.000Z", "block_number": 1},
+            {"id": 2, "token_address": "0xt1", "sender_address": holder, "trader_address": null,
+             "trade_type": "buy", "bnb_amount": 1.0, "price_usd": 0.6, "token_amount": 200,
+             "block_time": "2025-10-09T08:53:31.000Z", "block_number": 2}
+        ]},
+        "token_profiles": {"rows": [
+            {"token_address": "0xt1", "category": null, "profile": {"first_tick_time": "2025-10-09T08:53:20.000Z"},
+             "classified_at": null, "category_visible_at": null}
+        ]}
+    }}));
+    let cfg = j(json!({
+        "profileLookbackDays": 14,
+        "walletProfileCacheTtlMs": 600000,
+        "maxHoldersToAnalyze": 20,
+        "lines": {"scoreThr": 2, "ratioThr": 0.3},
+        "walletScore": {"enabled": true, "strategy": "v1", "topN": 20, "topNMode": "all"},
+        "conviction": {"enabled": false}
+    }));
+    let deps = TpaDeps {
+        clock: Box::new(SharedClock::new(&json!({"mode": "fixed", "value": 1760000060000i64}))),
+        logger: Box::new(SharedLogger::new()),
+        profile_builder: Box::new(RealWalletProfileBuilder),
+        scorer: Box::new(RealWalletScorer::default()),
+        align_classified_as_of: false,
+        client_provider: Some(Box::new(richer_analysis::tpa_io::ZeroDbClientProvider)),
+    };
+    let mut svc = TpaGateService::new(&cfg, deps).expect("svc");
+    let fa = j(json!({
+        "_walletNetTokens": {"$jsMap": [[holder, 1000]]},
+        "_walletRoutedBuyBnb": [],
+        "totalSupply": 10000,
+        "totalBuyTokens": 100,
+        "totalSellTokens": 0
+    }));
+    let fa_view = FaStateView::from_jsval(&fa);
+    let mut db_repo = FakeDb::new(&json!({"tables": {
+        "token_profiles": {"rows": [
+            {"token_address": "0xt1", "category": null, "profile": {"first_tick_time": "2025-10-09T08:53:20.000Z"},
+             "classified_at": null, "category_visible_at": null}
+        ]}
+    }}));
+    let out = svc.evaluate_memory_with_sources("0xt1", &fa_view, Some(1760000060000.0), Some(&mut db), Some(&mut db_repo));
+    assert_eq!(out["status"], json!("assessed"), "{}", out);
+    assert!(out["score"].as_f64().unwrap_or(0.0) > 0.0);
+    assert!(svc.token_profile_cache.contains_key("0xt1"));
+    assert!(svc.wallet_profile_cache.contains_key(holder));
 }

@@ -712,6 +712,23 @@ fn hex_to_bytes(s: &str) -> Vec<u8> {
         .collect()
 }
 
+
+fn is_dataless_file(path: &std::path::Path) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::macos::fs::MetadataExt;
+        const SF_DATALESS: u32 = 0x4000_0000;
+        return std::fs::metadata(path)
+            .map(|m| (m.st_flags() & SF_DATALESS) != 0)
+            .unwrap_or(false);
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = path;
+        false
+    }
+}
+
 #[test]
 fn real_sample_cache_decode_if_present() {
     let manifest = env!("CARGO_MANIFEST_DIR");
@@ -719,7 +736,7 @@ fn real_sample_cache_decode_if_present() {
     let dir = root.join("data/tick-cache/backtest/case-b052ea7e-7659-4600-967a-a69faa899e63");
     let data = dir.join("flap.jsonl.gz");
     let meta = dir.join("flap.meta.json");
-    if !data.exists() || !meta.exists() {
+    if !data.exists() || !meta.exists() || is_dataless_file(&data) || is_dataless_file(&meta) {
         eprintln!("real sample not present; skipping");
         return;
     }

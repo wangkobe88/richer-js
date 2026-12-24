@@ -24,10 +24,13 @@ use crate::buy_point::primitives::{
     BP_PHASE_SELL_DUST_BNB, BP_PRICE_BUCKETS, BP_RECENT_DIP_SEC, BP_STUFF_DUST_BNB,
     BP_SWING_THRESHOLD_PCT, BP_TAIL_SEC, BP_TOP_HOLDER_N, BP_TURNOVER_SELL_DUST_BNB, BP_WINDOWS,
 };
-use crate::cheat_snapshot::{
-    build_snapshot_from_rows, is_router_wallet, resolve_famous_roster, resolve_wallet_set,
+use crate::cheat_snapshot::{is_router_wallet, resolve_famous_roster, resolve_wallet_set};
+use crate::engine_contract::JsThrowError;
+use crate::v8_sort::v8_sort_by;
+use crate::jsutil::{
+    js_add, js_gt, js_gte, js_lowercase, js_lt, js_lte, js_or_zero, js_to_fixed_expr,
+    js_to_fixed_str_expr, num_or_zero, num_str, prop, round, to_fixed_num, to_fixed_str, to_num,
 };
-use crate::jsutil::{js_lowercase, num_or_zero, num_str, prop, round, to_fixed_num, to_fixed_str};
 
 fn arr_of<'a>(v: &'a JsVal) -> &'a [JsVal] {
     match v {
@@ -45,6 +48,29 @@ fn ov(x: Option<f64>) -> JsVal {
         Some(v) => JsVal::Number(v),
         None => JsVal::Null,
     }
+}
+
+fn jz() -> JsVal {
+    JsVal::Number(0.0)
+}
+
+fn jn(x: f64) -> JsVal {
+    JsVal::Number(x)
+}
+
+/// `js_or_zero` for a property of a tick/wallet.
+fn p_or_zero_val(v: &JsVal, key: &str) -> JsVal {
+    js_or_zero(&prop(v, key))
+}
+
+/// `+expr.toFixed(d)` at a JS call site (V8 TypeError on non-number receivers).
+fn tf(v: &JsVal, d: u32, expr: &str) -> Result<f64, JsThrowError> {
+    js_to_fixed_expr(v, d, expr)
+}
+
+/// JS `a + b` coerced to number via `Math.*`/arithmetic after addition.
+fn add_to_num(a: &JsVal, b: &JsVal) -> f64 {
+    to_num(&js_add(a, b))
 }
 
 fn prop_or_null(v: &JsVal, key: &str) -> JsVal {
@@ -176,19 +202,6 @@ fn compare_desc_f64(a: f64, b: f64) -> std::cmp::Ordering {
 }
 
 /// `Number(platform)` strict `=== 'fourmeme'|'flap'` resolution for launch constants.
-fn const_launch_for(token_meta: &JsVal, quote_present: bool) -> Option<f64> {
-    let platform = if token_meta.js_truthy() {
-        prop(token_meta, "platform")
-    } else {
-        JsVal::Null
-    };
-    let plat = match &platform {
-        JsVal::String(s) => Some(s.as_str()),
-        _ => None,
-    };
-    let quote = if quote_present { Some("quote") } else { None };
-    richer_core::launch_price::resolve_launch_price_bnb(plat, quote)
-}
 
 /// `priceBnb` usable-price predicate used by `t.outlier || !t.priceBnb || t.priceBnb <= 0` skips.
 fn price_usable(t: &JsVal) -> bool {
@@ -204,7 +217,7 @@ pub fn compute_buy_point_derived(
     snapshot: &JsVal,
     famous_roster_opt: &JsVal,
     arb_bot_wallets_opt: &JsVal,
-) -> JsVal {
+) -> Result<JsVal, JsThrowError> {
     let ticks_val = prop(snapshot, "ticks");
     let ticks: Vec<JsVal> = match &ticks_val {
         JsVal::Array(a) => a.as_slice().to_vec(),
@@ -675,38 +688,38 @@ pub fn compute_buy_point_derived(
 
     // ── 3.2.4 win[W] + newBuyers ──
     struct WinStat {
-        buy_bnb: f64,
-        sell_bnb: f64,
+        buy_bnb: JsVal,
+        sell_bnb: JsVal,
         buy_n: f64,
         sell_n: f64,
-        max_buy_bnb: f64,
+        max_buy_bnb: JsVal,
         buyers: usize,
         sellers: usize,
         new_buyers: f64,
     }
     let mut win_stats: Vec<(f64, WinStat)> = Vec::new();
     for &w in BP_WINDOWS.iter() {
-        let mut buy_bnb = 0.0f64;
-        let mut sell_bnb = 0.0f64;
+        let mut buy_bnb = jz();
+        let mut sell_bnb = jz();
         let mut buy_n = 0.0f64;
         let mut sell_n = 0.0f64;
-        let mut max_buy_bnb = 0.0f64;
+        let mut max_buy_bnb = jz();
         let mut buyers: HashSet<String> = HashSet::new();
         let mut sellers: HashSet<String> = HashSet::new();
         for t in ticks.iter() {
             if !bp_in_win(t, &t_end_js, w) {
                 continue;
             }
-            let bnb = p_or_zero(t, "bnb");
+            let bnb = p_or_zero_val(t, "bnb");
             let is_b = is_buy(t);
             if is_b {
-                buy_bnb += bnb;
+                buy_bnb = js_add(&buy_bnb, &bnb);
                 buy_n += 1.0;
-                if bnb > max_buy_bnb {
+                if js_gt(&bnb, &max_buy_bnb) {
                     max_buy_bnb = bnb;
                 }
             } else {
-                sell_bnb += bnb;
+                sell_bnb = js_add(&sell_bnb, &bnb);
                 sell_n += 1.0;
             }
             let wv = prop(t, "wallet");
@@ -780,19 +793,20 @@ pub fn compute_buy_point_derived(
     }
     let mut win_fmt: Vec<WinFormatted> = Vec::new();
     for (w, st) in win_stats.iter() {
-        let net_r = to_fixed_num(st.buy_bnb - st.sell_bnb, 4);
-        let share = if st.buy_bnb + st.sell_bnb > 0.0 {
+        let buy_r = tf(&st.buy_bnb, 4, "buyBnb")?;
+        let sell_r = tf(&st.sell_bnb, 4, "sellBnb")?;
+        let net_r = to_fixed_num(to_num(&st.buy_bnb) - to_num(&st.sell_bnb), 4);
+        let sum_bs = add_to_num(&st.buy_bnb, &st.sell_bnb);
+        let share = if sum_bs > 0.0 {
             Some(to_fixed_num(
-                (st.buy_bnb / (st.buy_bnb + st.sell_bnb)) * 100.0,
+                (to_num(&st.buy_bnb) / sum_bs) * 100.0,
                 1,
             ))
         } else {
             None
         };
         let tpm = to_fixed_num(((st.buy_n + st.sell_n) / *w) * 60.0, 2);
-        let buy_r = to_fixed_num(st.buy_bnb, 4);
-        let sell_r = to_fixed_num(st.sell_bnb, 4);
-        let max_r = to_fixed_num(st.max_buy_bnb, 4);
+        let max_r = tf(&st.max_buy_bnb, 4, "maxBuyBnb")?;
         win_fmt.push(WinFormatted {
             w: *w,
             buy_bnb_r: buy_r,
@@ -841,45 +855,45 @@ pub fn compute_buy_point_derived(
         .unwrap_or(0.0);
 
     // ── 3.2.5 totalVolume / top1 / rate / burst5 / bundled ──
-    let mut total_volume_raw = 0.0f64;
+    let mut total_volume_raw = jz();
     for t in ticks.iter() {
-        total_volume_raw += p_or_zero(t, "bnb");
+        total_volume_raw = js_add(&total_volume_raw, &p_or_zero_val(t, "bnb"));
     }
-    let total_volume_bnb = to_fixed_num(total_volume_raw, 4);
+    let total_volume_bnb = tf(&total_volume_raw, 4, "totalVolumeBnb")?;
 
     let mut top1_buy_pct60: Option<f64> = None;
     let mut top1_sell_pct60: Option<f64> = None;
     let mut router_buy_pct60: Option<f64> = None;
     {
-        let mut buy_by: IndexMap<String, f64> = IndexMap::new();
-        let mut sell_by: IndexMap<String, f64> = IndexMap::new();
-        let mut router_buy_bnb60 = 0.0f64;
+        let mut buy_by: IndexMap<String, JsVal> = IndexMap::new();
+        let mut sell_by: IndexMap<String, JsVal> = IndexMap::new();
+        let mut router_buy_bnb60 = jz();
         for t in ticks.iter() {
             if !bp_in_win(t, &t_end_js, 60.0) {
                 continue;
             }
             let wv = prop(t, "wallet");
-            let bnb = p_or_zero(t, "bnb");
+            let bnb = p_or_zero_val(t, "bnb");
             if is_buy(t) {
                 if prop(t, "viaRouter").js_truthy() {
-                    router_buy_bnb60 += bnb;
+                    router_buy_bnb60 = js_add(&router_buy_bnb60, &bnb);
                 }
                 if wv.js_truthy() && !is_router_wallet(&wv) {
                     let k = js_key(&wv);
-                    let e = buy_by.get(&k).copied().unwrap_or(0.0);
-                    buy_by.insert(k, e + bnb);
+                    let e = js_or_zero(&buy_by.get(&k).cloned().unwrap_or_else(jz));
+                    buy_by.insert(k, js_add(&e, &bnb));
                 }
             } else if wv.js_truthy() && !is_router_wallet(&wv) {
                 let k = js_key(&wv);
-                let e = sell_by.get(&k).copied().unwrap_or(0.0);
-                sell_by.insert(k, e + bnb);
+                let e = js_or_zero(&sell_by.get(&k).cloned().unwrap_or_else(jz));
+                sell_by.insert(k, js_add(&e, &bnb));
             }
         }
-        let max_of = |m: &IndexMap<String, f64>| -> Option<f64> {
+        let max_of = |m: &IndexMap<String, JsVal>| -> Option<f64> {
             if m.is_empty() {
                 None
             } else {
-                let vals: Vec<f64> = m.values().copied().collect();
+                let vals: Vec<f64> = m.values().map(to_num).collect();
                 Some(js_max_slice(&vals))
             }
         };
@@ -889,7 +903,10 @@ pub fn compute_buy_point_derived(
             if let Some(m) = mb {
                 top1_buy_pct60 = Some(to_fixed_num((m / win60_buy_r) * 100.0, 1));
             }
-            router_buy_pct60 = Some(to_fixed_num((router_buy_bnb60 / win60_buy_r) * 100.0, 1));
+            router_buy_pct60 = Some(to_fixed_num(
+                (to_num(&router_buy_bnb60) / win60_buy_r) * 100.0,
+                1,
+            ));
         }
         if win60_sell_r > 0.0 {
             if let Some(m) = ms {
@@ -898,6 +915,7 @@ pub fn compute_buy_point_derived(
         }
     }
 
+    // ── 节奏趋势：近 120s 对半两段 ──
     let mut half_tpm_early: Option<f64> = None;
     let mut half_tpm_late: Option<f64> = None;
     let mut rate_trend: Option<&'static str> = None;
@@ -938,7 +956,7 @@ pub fn compute_buy_point_derived(
             .iter()
             .filter(|t| bp_in_win(t, &t_end_js, 120.0))
             .collect();
-        wave.sort_by(|a, b| {
+        v8_sort_by(&mut wave, |a, b| {
             let d = dt_num(a) - dt_num(b);
             if d.is_nan() || d == 0.0 {
                 std::cmp::Ordering::Equal
@@ -951,16 +969,16 @@ pub fn compute_buy_point_derived(
         if wave.len() >= 2 {
             let mut j = 0usize;
             let mut cur_n = 0.0f64;
-            let mut cur_buy = 0.0f64;
+            let mut cur_buy = jz();
             let mut best_n = 0.0f64;
-            let mut best_buy = 0.0f64;
+            let mut best_buy = jz();
             let mut best_wallet_n = 0.0f64;
             let mut cur_wallets: HashMap<String, f64> = HashMap::new();
             for i in 0..wave.len() {
                 let t = wave[i];
                 cur_n += 1.0;
                 if is_buy(t) {
-                    cur_buy += p_or_zero(t, "bnb");
+                    cur_buy = js_add(&cur_buy, &p_or_zero_val(t, "bnb"));
                 }
                 let wv = prop(t, "wallet");
                 if wv.js_truthy() {
@@ -972,7 +990,7 @@ pub fn compute_buy_point_derived(
                     let u = wave[j];
                     cur_n -= 1.0;
                     if is_buy(u) {
-                        cur_buy -= p_or_zero(u, "bnb");
+                        cur_buy = jn(to_num(&cur_buy) - to_num(&p_or_zero_val(u, "bnb")));
                     }
                     let uv = prop(u, "wallet");
                     if uv.js_truthy() {
@@ -988,13 +1006,13 @@ pub fn compute_buy_point_derived(
                 }
                 if cur_n > best_n {
                     best_n = cur_n;
-                    best_buy = cur_buy;
+                    best_buy = cur_buy.clone();
                     best_wallet_n = cur_wallets.len() as f64;
                 }
             }
             Some(JsVal::object_pairs([
                 ("n", nv(best_n)),
-                ("buyBnb", nv(to_fixed_num(best_buy, 4))),
+                ("buyBnb", nv(tf(&best_buy, 4, "bestBuy")?)),
                 ("wallets", nv(best_wallet_n)),
             ]))
         } else {
@@ -1006,7 +1024,7 @@ pub fn compute_buy_point_derived(
         struct BundledEntry {
             block: JsVal,
             n: f64,
-            buy_bnb: f64,
+            buy_bnb: JsVal,
             wallets: HashSet<String>,
             dt: JsVal,
         }
@@ -1030,7 +1048,7 @@ pub fn compute_buy_point_derived(
                     BundledEntry {
                         block: blk,
                         n: 0.0,
-                        buy_bnb: 0.0,
+                        buy_bnb: jz(),
                         wallets: HashSet::new(),
                         dt: prop(t, "dt"),
                     },
@@ -1038,7 +1056,7 @@ pub fn compute_buy_point_derived(
             }
             if let Some(e) = bb.get_mut(&k) {
                 e.n += 1.0;
-                e.buy_bnb += p_or_zero(t, "bnb");
+                e.buy_bnb = js_add(&e.buy_bnb, &p_or_zero_val(t, "bnb"));
                 e.wallets.insert(js_key(&wv));
             }
         }
@@ -1046,21 +1064,22 @@ pub fn compute_buy_point_derived(
         for e in bb.values() {
             let take = match best {
                 None => true,
-                Some(b) => e.buy_bnb > b.buy_bnb,
+                Some(b) => js_gt(&e.buy_bnb, &b.buy_bnb),
             };
             if take {
                 best = Some(e);
             }
         }
-        best.map(|b| {
-            JsVal::object_pairs([
+        match best {
+            None => None,
+            Some(b) => Some(JsVal::object_pairs([
                 ("block", b.block.clone()),
                 ("n", nv(b.n)),
-                ("buyBnb", nv(to_fixed_num(b.buy_bnb, 4))),
+                ("buyBnb", nv(tf(&b.buy_bnb, 4, "best.buyBnb")?)),
                 ("wallets", nv(b.wallets.len() as f64)),
                 ("dt", b.dt.clone()),
-            ])
-        })
+            ])),
+        }
     };
 
     // ── 3.2.6 塞单簇 ──
@@ -1085,17 +1104,18 @@ pub fn compute_buy_point_derived(
             amt: f64,
             wallets: f64,
             n: f64,
-            sum_bnb: f64,
+            sum_bnb: JsVal,
             first_dt: JsVal,
         }
         let mut clusters: Vec<Cluster> = Vec::new();
         for a in blocks.values() {
             let mut buckets: IndexMap<String, Vec<&JsVal>> = IndexMap::new();
             for t in a.iter() {
-                if p_or_zero(t, "bnb") < BP_STUFF_DUST_BNB {
+                let bnb = p_or_zero_val(t, "bnb");
+                if js_lt(&bnb, &jn(BP_STUFF_DUST_BNB)) {
                     continue;
                 }
-                let k = to_fixed_str(prop(t, "bnb").js_to_number(), 4);
+                let k = to_fixed_str(to_num(&prop(t, "bnb")), 4);
                 buckets.entry(k).or_default().push(t);
             }
             for (k, rows) in buckets.iter() {
@@ -1106,14 +1126,11 @@ pub fn compute_buy_point_derived(
                 if ws.len() < 2 {
                     continue;
                 }
-                let mut sum_bnb = 0.0f64;
+                let mut sum_bnb = jz();
                 for t in rows.iter() {
-                    sum_bnb += p_or_zero(t, "bnb");
+                    sum_bnb = js_add(&sum_bnb, &p_or_zero_val(t, "bnb"));
                 }
-                let amt: f64 = match k.parse::<f64>() {
-                    Ok(v) => v,
-                    Err(_) => f64::NAN,
-                };
+                let amt = JsVal::String(k.clone()).js_to_number();
                 clusters.push(Cluster {
                     block: prop(rows[0], "block"),
                     amt,
@@ -1125,7 +1142,7 @@ pub fn compute_buy_point_derived(
             }
         }
         if !clusters.is_empty() {
-            clusters.sort_by(|x, y| compare_desc_f64(x.sum_bnb, y.sum_bnb));
+            v8_sort_by(&mut clusters, |x, y| compare_desc_f64(to_num(&x.sum_bnb), to_num(&y.sum_bnb)));
             let mut mx = 0.0f64;
             for c in clusters.iter() {
                 mx = js_max_slice(&[mx, c.wallets]);
@@ -1137,7 +1154,7 @@ pub fn compute_buy_point_derived(
                     ("amt", nv(c.amt)),
                     ("wallets", nv(c.wallets)),
                     ("n", nv(c.n)),
-                    ("sumBnb", nv(c.sum_bnb)),
+                    ("sumBnb", c.sum_bnb.clone()),
                     ("firstDt", c.first_dt.clone()),
                 ]));
             }
@@ -1153,8 +1170,8 @@ pub fn compute_buy_point_derived(
             end_dt: JsVal,
             first_px: Option<f64>,
             last_px: Option<f64>,
-            sells: IndexMap<String, f64>,
-            sell_bnb: f64,
+            sells: IndexMap<String, JsVal>,
+            sell_bnb: JsVal,
             block_val: JsVal,
         }
         let mut blocks: IndexMap<String, DumpBlockAgg> = IndexMap::new();
@@ -1173,7 +1190,7 @@ pub fn compute_buy_point_derived(
                         first_px: None,
                         last_px: None,
                         sells: IndexMap::new(),
-                        sell_bnb: 0.0,
+                        sell_bnb: jz(),
                         block_val: blk,
                     },
                 );
@@ -1190,12 +1207,13 @@ pub fn compute_buy_point_derived(
                 }
                 e.end_dt = prop(t, "dt");
                 if !is_buy(t) {
-                    e.sell_bnb += p_or_zero(t, "bnb");
+                    let bnb = p_or_zero_val(t, "bnb");
+                    e.sell_bnb = js_add(&e.sell_bnb, &bnb);
                     let wv = prop(t, "wallet");
                     if wv.js_truthy() && !is_router_wallet(&wv) {
                         let wk = js_key(&wv);
-                        let cur = e.sells.get(&wk).copied().unwrap_or(0.0);
-                        e.sells.insert(wk, cur + p_or_zero(t, "bnb"));
+                        let cur = js_or_zero(&e.sells.get(&wk).cloned().unwrap_or_else(jz));
+                        e.sells.insert(wk, js_add(&cur, &bnb));
                     }
                 }
             }
@@ -1225,13 +1243,16 @@ pub fn compute_buy_point_derived(
             );
             block_wallet_sold.insert(key);
         }
-        let follow_obs = |end_dt: &JsVal, sell_bnb: f64| -> (Option<f64>, Option<f64>, Option<f64>) {
+        let follow_obs = |end_dt: &JsVal, sell_bnb: &JsVal| -> Result<
+            (Option<f64>, Option<f64>, Option<f64>),
+            JsThrowError,
+        > {
             if t_end_opt.is_none() || end_dt.is_nullish() {
-                return (None, None, None);
+                return Ok((None, None, None));
             }
             let te = t_end_opt.unwrap_or(0.0);
             let end_num = end_dt.js_to_number();
-            let mut buy = 0.0f64;
+            let mut buy = jz();
             for t in ticks.iter() {
                 if !is_buy(t) || dt_nullish(t) {
                     continue;
@@ -1250,40 +1271,42 @@ pub fn compute_buy_point_derived(
                 }
                 let dv = dt_num(t);
                 if dv > end_num && dv <= end_num + BP_DUMP_FOLLOW_SEC {
-                    buy += p_or_zero(t, "bnb");
+                    buy = js_add(&buy, &p_or_zero_val(t, "bnb"));
                 }
             }
-            let ratio = if te - end_num >= BP_DUMP_FOLLOW_MIN_OBS_SEC && sell_bnb > 0.0 {
-                Some(to_fixed_num(buy / sell_bnb, 3))
+            let ratio = if te - end_num >= BP_DUMP_FOLLOW_MIN_OBS_SEC
+                && js_gt(sell_bnb, &jn(0.0))
+            {
+                Some(to_fixed_num(to_num(&buy) / to_num(sell_bnb), 3))
             } else {
                 None
             };
-            (
-                Some(to_fixed_num(buy, 4)),
+            Ok((
+                Some(tf(&buy, 4, "buy")?),
                 ratio,
                 Some(to_fixed_num(te - end_num, 1)),
-            )
+            ))
         };
         let mk_dump = |block_val: JsVal,
                        block2: JsVal,
-                       sell_bnb: f64,
+                       sell_bnb: &JsVal,
                        drop_pct: Option<f64>,
-                       sells: &IndexMap<String, f64>,
+                       sells: &IndexMap<String, JsVal>,
                        first_dt: JsVal,
                        end_dt: JsVal|
-         -> JsVal {
-            let (fo_buy, fo_ratio, fo_sec) = follow_obs(&end_dt, sell_bnb);
-            let top_seller_pct = if sell_bnb > 0.0 {
-                let vals: Vec<f64> = sells.values().copied().collect();
+         -> Result<JsVal, JsThrowError> {
+            let (fo_buy, fo_ratio, fo_sec) = follow_obs(&end_dt, sell_bnb)?;
+            let top_seller_pct = if js_gt(sell_bnb, &jn(0.0)) {
+                let vals: Vec<f64> = sells.values().map(to_num).collect();
                 let mx = js_max_zero(&vals);
-                Some(to_fixed_num((mx / sell_bnb) * 100.0, 1))
+                Some(to_fixed_num((mx / to_num(sell_bnb)) * 100.0, 1))
             } else {
                 None
             };
-            JsVal::object_pairs([
+            Ok(JsVal::object_pairs([
                 ("block", block_val),
                 ("block2", block2),
-                ("sellBnb", nv(to_fixed_num(sell_bnb, 4))),
+                ("sellBnb", nv(tf(sell_bnb, 4, "sellBnb")?)),
                 ("dropPct", ov(drop_pct)),
                 ("sellers", nv(sells.len() as f64)),
                 ("topSellerPct", ov(top_seller_pct)),
@@ -1292,7 +1315,7 @@ pub fn compute_buy_point_derived(
                 ("followBuyRatio", ov(fo_ratio)),
                 ("followBuyBnb", ov(fo_buy)),
                 ("secToAnchor", ov(fo_sec)),
-            ])
+            ]))
         };
         let dump_stale = |end_dt: &JsVal| -> bool {
             if t_end_opt.is_none() || end_dt.is_nullish() {
@@ -1303,7 +1326,7 @@ pub fn compute_buy_point_derived(
             (te - end_num) >= BP_DUMP_MAX_SEC_TO_ANCHOR
         };
         let mut best1: Option<JsVal> = None;
-        let mut best1_bnb = -1.0f64;
+        let mut best1_bnb = jn(-1.0);
         for (k, e) in blocks.iter() {
             let d = drop_of(e.first_px, e.last_px);
             let d_ok = match d {
@@ -1313,29 +1336,29 @@ pub fn compute_buy_point_derived(
             if !d_ok {
                 continue;
             }
-            if e.sell_bnb < BP_DUMP_MIN_SELL_BNB {
+            if js_lt(&e.sell_bnb, &jn(BP_DUMP_MIN_SELL_BNB)) {
                 continue;
             }
             if dump_stale(&e.end_dt) {
                 continue;
             }
-            if e.sell_bnb > best1_bnb {
-                best1_bnb = e.sell_bnb;
+            if js_gt(&e.sell_bnb, &best1_bnb) {
+                best1_bnb = e.sell_bnb.clone();
                 let _ = k;
                 best1 = Some(mk_dump(
                     e.block_val.clone(),
                     JsVal::Null,
-                    e.sell_bnb,
+                    &e.sell_bnb,
                     d,
                     &e.sells,
                     e.first_dt.clone(),
                     e.end_dt.clone(),
-                ));
+                )?);
             }
         }
         let dump_block_v = best1;
         let mut best2: Option<JsVal> = None;
-        let mut best2_bnb = -1.0f64;
+        let mut best2_bnb = jn(-1.0);
         for (_k, e1) in blocks.iter() {
             let next_block_val = match &e1.block_val {
                 JsVal::Number(n) => JsVal::Number(n + 1.0),
@@ -1349,7 +1372,7 @@ pub fn compute_buy_point_derived(
                 Some(v) => v,
                 None => continue,
             };
-            let sell_bnb = e1.sell_bnb + e2.sell_bnb;
+            let sell_bnb = js_add(&e1.sell_bnb, &e2.sell_bnb);
             let d = drop_of(e1.first_px, e2.last_px);
             let d_ok = match d {
                 Some(x) => !(x > -BP_DUMP_MIN_DROP_PCT),
@@ -1358,28 +1381,28 @@ pub fn compute_buy_point_derived(
             if !d_ok {
                 continue;
             }
-            if sell_bnb < BP_DUMP_MIN_SELL_BNB {
+            if js_lt(&sell_bnb, &jn(BP_DUMP_MIN_SELL_BNB)) {
                 continue;
             }
             if dump_stale(&e2.end_dt) {
                 continue;
             }
-            if sell_bnb > best2_bnb {
-                best2_bnb = sell_bnb;
-                let mut merged: IndexMap<String, f64> = e1.sells.clone();
+            if js_gt(&sell_bnb, &best2_bnb) {
+                best2_bnb = sell_bnb.clone();
+                let mut merged: IndexMap<String, JsVal> = e1.sells.clone();
                 for (w, v) in e2.sells.iter() {
-                    let cur = merged.get(w).copied().unwrap_or(0.0);
-                    merged.insert(w.clone(), cur + *v);
+                    let cur = js_or_zero(&merged.get(w).cloned().unwrap_or_else(jz));
+                    merged.insert(w.clone(), js_add(&cur, v));
                 }
                 best2 = Some(mk_dump(
                     e1.block_val.clone(),
                     next_block_val,
-                    sell_bnb,
+                    &sell_bnb,
                     d,
                     &merged,
                     e1.first_dt.clone(),
                     e2.end_dt.clone(),
-                ));
+                )?);
             }
         }
         let dump2_block_v = best2;
@@ -1393,37 +1416,37 @@ pub fn compute_buy_point_derived(
         if ticks.len() >= 4 {
             let mut first_sell_idx: Option<usize> = None;
             for (i, t) in ticks.iter().enumerate() {
-                if !is_buy(t) && p_or_zero(t, "bnb") >= BP_PHASE_SELL_DUST_BNB {
+                if !is_buy(t) && js_gte(&p_or_zero_val(t, "bnb"), &jn(BP_PHASE_SELL_DUST_BNB)) {
                     first_sell_idx = Some(i);
                     break;
                 }
             }
             if let Some(fsi) = first_sell_idx {
                 let first_sell = &ticks[fsi];
-                let mut pre_buy_bnb = 0.0f64;
+                let mut pre_buy_bnb = jz();
                 let mut pre_buy_n = 0.0f64;
                 let mut pre_dust_buy_n = 0.0f64;
                 let mut pre_dust_sell_n = 0.0f64;
-                let mut post_buy_bnb = 0.0f64;
+                let mut post_buy_bnb = jz();
                 let mut post_buy_n = 0.0f64;
-                let mut post_sell_bnb = 0.0f64;
+                let mut post_sell_bnb = jz();
                 let mut post_sell_n = 0.0f64;
                 for (i, t) in ticks.iter().enumerate() {
-                    let bnb = p_or_zero(t, "bnb");
+                    let bnb = p_or_zero_val(t, "bnb");
                     if is_buy(t) {
-                        if bnb >= BP_PHASE_BUY_DUST_BNB {
+                        if js_gte(&bnb, &jn(BP_PHASE_BUY_DUST_BNB)) {
                             if i < fsi {
-                                pre_buy_bnb += bnb;
+                                pre_buy_bnb = js_add(&pre_buy_bnb, &bnb);
                                 pre_buy_n += 1.0;
                             } else {
-                                post_buy_bnb += bnb;
+                                post_buy_bnb = js_add(&post_buy_bnb, &bnb);
                                 post_buy_n += 1.0;
                             }
                         } else if i < fsi {
                             pre_dust_buy_n += 1.0;
                         }
                     } else if i >= fsi {
-                        post_sell_bnb += bnb;
+                        post_sell_bnb = js_add(&post_sell_bnb, &bnb);
                         post_sell_n += 1.0;
                     } else {
                         pre_dust_sell_n += 1.0;
@@ -1432,7 +1455,7 @@ pub fn compute_buy_point_derived(
                 struct PbbEntry {
                     block: JsVal,
                     n: f64,
-                    buy_bnb: f64,
+                    buy_bnb: JsVal,
                 }
                 let mut pbb: IndexMap<String, PbbEntry> = IndexMap::new();
                 for t in ticks.iter().skip(fsi) {
@@ -1454,13 +1477,13 @@ pub fn compute_buy_point_derived(
                             PbbEntry {
                                 block: blk,
                                 n: 0.0,
-                                buy_bnb: 0.0,
+                                buy_bnb: jz(),
                             },
                         );
                     }
                     if let Some(e) = pbb.get_mut(&k) {
                         e.n += 1.0;
-                        e.buy_bnb += p_or_zero(t, "bnb");
+                        e.buy_bnb = js_add(&e.buy_bnb, &p_or_zero_val(t, "bnb"));
                     }
                 }
                 let mut post_bundled: Option<JsVal> = None;
@@ -1471,10 +1494,10 @@ pub fn compute_buy_point_derived(
                     }
                     let take = match post_bundled_bnb_r {
                         None => true,
-                        Some(cur) => e.buy_bnb > cur,
+                        Some(cur) => js_gt(&e.buy_bnb, &jn(cur)),
                     };
                     if take {
-                        let rounded = to_fixed_num(e.buy_bnb, 4);
+                        let rounded = tf(&e.buy_bnb, 4, "e.buyBnb")?;
                         post_bundled_bnb_r = Some(rounded);
                         post_bundled = Some(JsVal::object_pairs([
                             ("block", e.block.clone()),
@@ -1483,27 +1506,30 @@ pub fn compute_buy_point_derived(
                         ]));
                     }
                 }
-                let total_sub_buy = pre_buy_bnb + post_buy_bnb;
+                let total_sub_buy = js_add(&pre_buy_bnb, &post_buy_bnb);
                 let sec_since_first_sell = match (t_end_js.clone(), prop(first_sell, "dt")) {
                     (JsVal::Number(te), d) if !d.is_nullish() => Some(te - d.js_to_number()),
                     _ => None,
                 };
-                let pre_buy_share_pct = if total_sub_buy > 0.0 {
-                    Some(to_fixed_num((pre_buy_bnb / total_sub_buy) * 100.0, 1))
+                let pre_buy_share_pct = if js_gt(&total_sub_buy, &jn(0.0)) {
+                    Some(to_fixed_num(
+                        (to_num(&pre_buy_bnb) / to_num(&total_sub_buy)) * 100.0,
+                        1,
+                    ))
                 } else {
                     None
                 };
                 out = Some(JsVal::object_pairs([
                     ("firstSellDt", prop(first_sell, "dt")),
                     ("secSinceFirstSell", ov(sec_since_first_sell)),
-                    ("preBuyBnb", nv(to_fixed_num(pre_buy_bnb, 4))),
+                    ("preBuyBnb", nv(tf(&pre_buy_bnb, 4, "preBuyBnb")?)),
                     ("preBuyN", nv(pre_buy_n)),
                     ("preDustBuyN", nv(pre_dust_buy_n)),
                     ("preDustSellN", nv(pre_dust_sell_n)),
                     ("preBuySharePct", ov(pre_buy_share_pct)),
-                    ("postBuyBnb", nv(to_fixed_num(post_buy_bnb, 4))),
+                    ("postBuyBnb", nv(tf(&post_buy_bnb, 4, "postBuyBnb")?)),
                     ("postBuyN", nv(post_buy_n)),
-                    ("postSellBnb", nv(to_fixed_num(post_sell_bnb, 4))),
+                    ("postSellBnb", nv(tf(&post_sell_bnb, 4, "postSellBnb")?)),
                     ("postSellN", nv(post_sell_n)),
                     (
                         "postBundledBlock",
@@ -1519,6 +1545,15 @@ pub fn compute_buy_point_derived(
     };
 
     // ── 3.2.9 卖压族 ──
+    fn add_tok_net(prev: &JsVal, t: &JsVal) -> JsVal {
+        let base = if prev.js_truthy() { prev.clone() } else { jz() };
+        let tok = p_or_zero_val(t, "tok");
+        if is_buy(t) {
+            js_add(&base, &tok)
+        } else {
+            js_add(&base, &jn(-to_num(&tok)))
+        }
+    }
     let tok_missing = ticks
         .iter()
         .any(|t| prop(t, "tok").is_nullish());
@@ -1526,7 +1561,7 @@ pub fn compute_buy_point_derived(
     let mut exit_seller_count60: Option<f64> = None;
     let mut big_holder_seller_min_buy_ratio60: Option<f64> = None;
     if !tok_missing {
-        let mut net_tok: IndexMap<String, f64> = IndexMap::new();
+        let mut net_tok: IndexMap<String, JsVal> = IndexMap::new();
         for t in ticks.iter() {
             if !wallet_truthy(t) {
                 continue;
@@ -1536,36 +1571,34 @@ pub fn compute_buy_point_derived(
                 continue;
             }
             let k = js_key(&wv);
-            let e = net_tok.get(&k).copied().unwrap_or(0.0);
-            let tokn = prop(t, "tok");
-            let delta = if is_buy(t) { or_zero(&tokn) } else { -or_zero(&tokn) };
-            net_tok.insert(k, e + delta);
+            let prev = net_tok.get(&k).cloned().unwrap_or_else(jz);
+            net_tok.insert(k, add_tok_net(&prev, t));
         }
-        let mut pos_sorted: Vec<(String, f64)> = net_tok
+        let mut pos_sorted: Vec<(String, JsVal)> = net_tok
             .iter()
-            .filter(|(_, v)| **v > 0.0)
-            .map(|(k, v)| (k.clone(), *v))
+            .filter(|(_, v)| js_gt(v, &jn(0.0)))
+            .map(|(k, v)| (k.clone(), v.clone()))
             .collect();
-        pos_sorted.sort_by(|a, b| compare_desc_f64(a.1, b.1));
+        v8_sort_by(&mut pos_sorted, |a, b| compare_desc_f64(to_num(&a.1), to_num(&b.1)));
         if !pos_sorted.is_empty() {
             let top_set: HashSet<String> = pos_sorted
                 .iter()
                 .take(BP_TOP_HOLDER_N as usize)
                 .map(|(w, _)| w.clone())
                 .collect();
-            let mut s = 0.0f64;
+            let mut s = jz();
             for t in ticks.iter() {
                 if is_buy(t) || !bp_in_win(t, &t_end_js, 60.0) {
                     continue;
                 }
                 let wv = prop(t, "wallet");
                 if wv.js_truthy() && top_set.contains(&js_key(&wv)) {
-                    s += p_or_zero(t, "bnb");
+                    s = js_add(&s, &p_or_zero_val(t, "bnb"));
                 }
             }
-            big_holder_sell_bnb60 = Some(to_fixed_num(s, 4));
-            let mut wb: IndexMap<String, f64> = IndexMap::new();
-            let mut ws: IndexMap<String, f64> = IndexMap::new();
+            big_holder_sell_bnb60 = Some(tf(&s, 4, "s")?);
+            let mut wb: IndexMap<String, JsVal> = IndexMap::new();
+            let mut ws: IndexMap<String, JsVal> = IndexMap::new();
             for t in ticks.iter() {
                 if !bp_in_win(t, &t_end_js, 60.0) {
                     continue;
@@ -1578,21 +1611,23 @@ pub fn compute_buy_point_derived(
                 if !top_set.contains(&k) {
                     continue;
                 }
-                if is_buy(t) {
-                    let cur = wb.get(&k).copied().unwrap_or(0.0);
-                    wb.insert(k, cur + p_or_zero(t, "bnb"));
-                } else {
-                    let cur = ws.get(&k).copied().unwrap_or(0.0);
-                    ws.insert(k, cur + p_or_zero(t, "bnb"));
-                }
+                let map = if is_buy(t) { &mut wb } else { &mut ws };
+                let cur = map.get(&k).cloned().unwrap_or_else(jz);
+                let base = if cur.js_truthy() { cur } else { jz() };
+                map.insert(k, js_add(&base, &p_or_zero_val(t, "bnb")));
             }
             let mut min_ratio: Option<f64> = None;
             for (w, sv) in ws.iter() {
-                if *sv <= BP_TURNOVER_SELL_DUST_BNB {
+                if js_lte(sv, &jn(BP_TURNOVER_SELL_DUST_BNB)) {
                     continue;
                 }
-                let bv = wb.get(w).copied().unwrap_or(0.0);
-                let r = if *sv > 0.0 { bv / *sv } else { 0.0 };
+                let bv = wb.get(w).cloned().unwrap_or_else(jz);
+                let bv_n = if bv.js_truthy() { to_num(&bv) } else { 0.0 };
+                let r = if js_gt(sv, &jn(0.0)) {
+                    bv_n / to_num(sv)
+                } else {
+                    0.0
+                };
                 match min_ratio {
                     None => min_ratio = Some(r),
                     Some(cur) => {
@@ -1617,8 +1652,9 @@ pub fn compute_buy_point_derived(
                 continue;
             }
             let k = js_key(&wv);
-            let net = net_tok.get(&k).copied().unwrap_or(0.0);
-            if net <= 0.0 {
+            let net = net_tok.get(&k).cloned().unwrap_or_else(jz);
+            let net = if net.js_truthy() { net } else { jz() };
+            if js_lte(&net, &jn(0.0)) {
                 exited.insert(k);
             }
         }
@@ -1653,7 +1689,7 @@ pub fn compute_buy_point_derived(
     let mut holders_delta60: Option<f64> = None;
     if !tok_missing {
         let holders_at = |until_dt: Option<f64>| -> f64 {
-            let mut net: IndexMap<String, f64> = IndexMap::new();
+            let mut net: IndexMap<String, JsVal> = IndexMap::new();
             for t in ticks.iter() {
                 if let Some(u) = until_dt {
                     if dt_nullish(t) {
@@ -1671,14 +1707,12 @@ pub fn compute_buy_point_derived(
                     continue;
                 }
                 let k = js_key(&wv);
-                let e = net.get(&k).copied().unwrap_or(0.0);
-                let tokn = prop(t, "tok");
-                let delta = if is_buy(t) { or_zero(&tokn) } else { -or_zero(&tokn) };
-                net.insert(k, e + delta);
+                let prev = net.get(&k).cloned().unwrap_or_else(jz);
+                net.insert(k, add_tok_net(&prev, t));
             }
             let mut n = 0.0f64;
             for v in net.values() {
-                if *v > 0.0 {
+                if js_gt(v, &jn(0.0)) {
                     n += 1.0;
                 }
             }
@@ -1692,14 +1726,14 @@ pub fn compute_buy_point_derived(
     }
 
     // ── 3.2.12 发行价位置族 ──
-    let mut launch_price_bnb: Option<f64> = None;
+    let mut launch_price_bnb: Option<JsVal> = None;
     let mut current_vs_launch_pct: Option<f64> = None;
     let mut launch_covered: Option<bool> = None;
     let mut ath_vs_launch_pct: Option<f64> = None;
     let mut min_vs_launch_pct: Option<f64> = None;
     let mut cur_vs_min_gap_pct: Option<f64> = None;
     let mut launch_min_vs_floor_pct: Option<f64> = None;
-    let mut famous_entry_launch_bnb: Option<f64> = None;
+    let mut famous_entry_launch_bnb: Option<JsVal> = None;
     if !rel.is_empty() {
         let first_dt: Option<f64> = if dts.is_empty() {
             None
@@ -1712,93 +1746,129 @@ pub fn compute_buy_point_derived(
         };
         launch_covered = lc;
         let quote_present = ticks.iter().any(|t| prop(t, "quote").js_truthy());
-        let per_token_p0: Option<f64> = if prop(snapshot, "tokenMeta").js_truthy() {
-            let v = prop(&prop(snapshot, "tokenMeta"), "launchPriceBnb");
-            let n = v.js_to_number();
-            if n > 0.0 {
-                Some(n)
+        let token_meta_v = prop(snapshot, "tokenMeta");
+        let per_token_p0: Option<JsVal> = if token_meta_v.js_truthy() {
+            let v = prop(&token_meta_v, "launchPriceBnb");
+            if js_gt(&v, &jn(0.0)) {
+                Some(v)
             } else {
                 None
             }
         } else {
             None
         };
-        let token_meta_v = prop(snapshot, "tokenMeta");
-        let const_launch = match per_token_p0 {
-            Some(v) => Some(v),
-            None => const_launch_for(&token_meta_v, quote_present),
+        let const_launch: JsVal = match per_token_p0 {
+            Some(v) => v,
+            None => {
+                let platform = if token_meta_v.js_truthy() {
+                    prop(&token_meta_v, "platform")
+                } else {
+                    JsVal::Null
+                };
+                let _ = quote_present;
+                match platform {
+                    JsVal::String(ref s) if s == "fourmeme" => {
+                        jn(4496173469e-18)
+                    }
+                    JsVal::String(ref s) if s == "flap" => {
+                        jn(6.14 / (107036752.0 + 1e9))
+                    }
+                    _ => JsVal::Null,
+                }
+            }
         };
-        let rel0_price = prop(rel[0], "priceBnb").js_to_number();
-        if lc == Some(true) && rel0_price > 0.0 {
-            famous_entry_launch_bnb = Some(rel0_price);
-        } else if let Some(cl) = const_launch {
-            famous_entry_launch_bnb = Some(cl);
+        let rel0_price = prop(rel[0], "priceBnb");
+        if lc == Some(true) && js_gt(&rel0_price, &jn(0.0)) {
+            famous_entry_launch_bnb = Some(rel0_price.clone());
+        } else if !matches!(const_launch, JsVal::Null) {
+            famous_entry_launch_bnb = Some(const_launch.clone());
         }
-        let mut launch_anchor: Option<f64> = None;
-        if let Some(cl) = const_launch {
-            let mut min_rel = 0.0f64;
+        let floor_launch_js = |const_bnb: &JsVal, min_rel: &JsVal| -> JsVal {
+            if matches!(const_bnb, JsVal::Null) || !js_gt(const_bnb, &jn(0.0)) {
+                return JsVal::Null;
+            }
+            if !min_rel.is_nullish()
+                && js_gt(min_rel, &jn(0.0))
+                && js_lt(min_rel, const_bnb)
+            {
+                return min_rel.clone();
+            }
+            const_bnb.clone()
+        };
+        let mut launch_anchor: Option<JsVal> = None;
+        if !matches!(const_launch, JsVal::Null) {
+            let mut min_rel = jz();
             for t in rel.iter() {
-                let p = prop(t, "priceBnb").js_to_number();
-                if p > 0.0 && (min_rel == 0.0 || p < min_rel) {
+                let p = prop(t, "priceBnb");
+                if js_gt(&p, &jn(0.0)) && (matches!(min_rel, JsVal::Number(n) if n == 0.0) || js_lt(&p, &min_rel)) {
                     min_rel = p;
                 }
             }
-            launch_anchor = richer_core::launch_price::floor_launch_price_bnb(Some(cl), Some(min_rel));
-            let mut first_buy_rel = 0.0f64;
+            launch_anchor = Some(floor_launch_js(&const_launch, &min_rel));
+            let mut first_buy_rel = jz();
             for t in ticks.iter() {
                 if is_buy(t) && !prop(t, "outlier").js_truthy() {
-                    let p = prop(t, "priceBnb").js_to_number();
-                    if p > 0.0 {
+                    let p = prop(t, "priceBnb");
+                    if js_gt(&p, &jn(0.0)) {
                         first_buy_rel = p;
                         break;
                     }
                 }
             }
-            let floor_anchor =
-                richer_core::launch_price::floor_launch_price_bnb(Some(cl), Some(first_buy_rel));
-            if let Some(fa) = floor_anchor {
-                if fa > 0.0 && min_rel > 0.0 {
-                    launch_min_vs_floor_pct =
-                        Some(to_fixed_num(100.0 * (min_rel / fa - 1.0), 2));
-                }
+            let floor_anchor = floor_launch_js(&const_launch, &first_buy_rel);
+            if js_gt(&floor_anchor, &jn(0.0)) && js_gt(&min_rel, &jn(0.0)) {
+                launch_min_vs_floor_pct = Some(to_fixed_num(
+                    100.0 * (to_num(&min_rel) / to_num(&floor_anchor) - 1.0),
+                    2,
+                ));
             }
-        } else if lc == Some(true) && rel0_price > 0.0 {
-            launch_anchor = Some(to_fixed_num(rel0_price, 10));
+        } else if lc == Some(true) && js_gt(&rel0_price, &jn(0.0)) {
+            launch_anchor = Some(jn(tf(&rel0_price, 10, "rel[0].priceBnb")?));
         }
-        if let (Some(la), Some(last), Some(_ath)) = (launch_anchor, arc_last, arc_ath) {
-            if last > 0.0 {
-                launch_price_bnb = Some(la);
-                current_vs_launch_pct = Some(to_fixed_num(((last / la) - 1.0) * 100.0, 1));
-                let ath = arc_ath.unwrap_or(0.0);
-                if ath > 0.0 {
-                    ath_vs_launch_pct = Some(to_fixed_num(((ath / la) - 1.0) * 100.0, 1));
-                }
-                let exit_threshold = la * 1.1;
-                let mut exit_idx: Option<usize> = None;
-                for (i, t) in rel.iter().enumerate() {
-                    if prop(t, "priceBnb").js_to_number() > exit_threshold {
-                        exit_idx = Some(i);
-                        break;
+        if let Some(la) = launch_anchor {
+            if let (Some(last), Some(_ath)) = (arc_last, arc_ath) {
+                if last > 0.0 {
+                    launch_price_bnb = Some(la.clone());
+                    current_vs_launch_pct = Some(to_fixed_num(
+                        ((last / to_num(&la)) - 1.0) * 100.0,
+                        1,
+                    ));
+                    let ath = arc_ath.unwrap_or(0.0);
+                    if ath > 0.0 {
+                        ath_vs_launch_pct = Some(to_fixed_num(
+                            ((ath / to_num(&la)) - 1.0) * 100.0,
+                            1,
+                        ));
                     }
-                }
-                if let Some(ei) = exit_idx {
-                    if ei < rel.len() - 1 {
-                        let mut min_rel = prop(rel[ei], "priceBnb").js_to_number();
-                        for i in (ei + 1)..rel.len() {
-                            let p = prop(rel[i], "priceBnb").js_to_number();
-                            if p < min_rel {
-                                min_rel = p;
+                    let exit_threshold = to_num(&la) * 1.1;
+                    let mut exit_idx: Option<usize> = None;
+                    for (i, t) in rel.iter().enumerate() {
+                        if js_gt(&prop(t, "priceBnb"), &jn(exit_threshold)) {
+                            exit_idx = Some(i);
+                            break;
+                        }
+                    }
+                    if let Some(ei) = exit_idx {
+                        if ei < rel.len() - 1 {
+                            let mut min_rel = prop(rel[ei], "priceBnb");
+                            for i in (ei + 1)..rel.len() {
+                                let p = prop(rel[i], "priceBnb");
+                                if js_lt(&p, &min_rel) {
+                                    min_rel = p;
+                                }
+                            }
+                            if js_gt(&min_rel, &jn(0.0)) {
+                                min_vs_launch_pct = Some(to_fixed_num(
+                                    ((to_num(&min_rel) / to_num(&la)) - 1.0) * 100.0,
+                                    1,
+                                ));
                             }
                         }
-                        if min_rel > 0.0 {
-                            min_vs_launch_pct =
-                                Some(to_fixed_num(((min_rel / la) - 1.0) * 100.0, 1));
-                        }
                     }
-                }
-                if let Some(mvs) = min_vs_launch_pct {
-                    if let Some(cvs) = current_vs_launch_pct {
-                        cur_vs_min_gap_pct = Some(to_fixed_num(cvs - mvs, 1));
+                    if let Some(mvs) = min_vs_launch_pct {
+                        if let Some(cvs) = current_vs_launch_pct {
+                            cur_vs_min_gap_pct = Some(to_fixed_num(cvs - mvs, 1));
+                        }
                     }
                 }
             }
@@ -1824,7 +1894,7 @@ pub fn compute_buy_point_derived(
         near_tail7_buy_n = Some(tn7);
         let mut tn5 = 0.0f64;
         let mut bn5 = 0.0f64;
-        let mut bb5 = 0.0f64;
+        let mut bb5 = jz();
         for t in ticks.iter() {
             if !bp_in_win(t, &t_end_js, BP_TAIL_SEC) {
                 continue;
@@ -1832,20 +1902,20 @@ pub fn compute_buy_point_derived(
             tn5 += 1.0;
             if is_buy(t) {
                 bn5 += 1.0;
-                bb5 += p_or_zero(t, "bnb");
+                bb5 = js_add(&bb5, &p_or_zero_val(t, "bnb"));
             }
         }
         near_tail5_tick_n = Some(tn5);
         near_tail5_buy_n = Some(bn5);
-        near_tail5_buy_bnb = Some(to_fixed_num(bb5, 4));
-        let mut win_buy_bnb = 0.0f64;
+        near_tail5_buy_bnb = Some(tf(&bb5, 4, "bb5")?);
+        let mut win_buy_bnb = jz();
         for t in ticks.iter() {
             if is_buy(t) {
-                win_buy_bnb += p_or_zero(t, "bnb");
+                win_buy_bnb = js_add(&win_buy_bnb, &p_or_zero_val(t, "bnb"));
             }
         }
-        near_tail5_buy_share_pct = Some(if win_buy_bnb > 0.0 {
-            to_fixed_num((bb5 / win_buy_bnb) * 100.0, 1)
+        near_tail5_buy_share_pct = Some(if js_gt(&win_buy_bnb, &jn(0.0)) {
+            to_fixed_num((to_num(&bb5) / to_num(&win_buy_bnb)) * 100.0, 1)
         } else {
             0.0
         });
@@ -1855,22 +1925,22 @@ pub fn compute_buy_point_derived(
     let mut near_tail10_sell_bnb: Option<f64> = None;
     if !matches!(t_end_js, JsVal::Null) {
         let mut bn10 = 0.0f64;
-        let mut bb10 = 0.0f64;
-        let mut sb10 = 0.0f64;
+        let mut bb10 = jz();
+        let mut sb10 = jz();
         for t in ticks.iter() {
             if !bp_in_win(t, &t_end_js, 10.0) {
                 continue;
             }
             if is_buy(t) {
                 bn10 += 1.0;
-                bb10 += p_or_zero(t, "bnb");
+                bb10 = js_add(&bb10, &p_or_zero_val(t, "bnb"));
             } else {
-                sb10 += p_or_zero(t, "bnb");
+                sb10 = js_add(&sb10, &p_or_zero_val(t, "bnb"));
             }
         }
         near_tail10_buy_n = Some(bn10);
-        near_tail10_buy_bnb = Some(to_fixed_num(bb10, 4));
-        near_tail10_sell_bnb = Some(to_fixed_num(sb10, 4));
+        near_tail10_buy_bnb = Some(tf(&bb10, 4, "bb10")?);
+        near_tail10_sell_bnb = Some(tf(&sb10, 4, "sb10")?);
     }
     let activity = JsVal::object_pairs([
         ("spanSec", prop_or_null(&cd, "spanSec")),
@@ -1959,14 +2029,16 @@ pub fn compute_buy_point_derived(
     ) = if wallets.is_empty() {
         (None, None, None, None)
     } else {
-        let mut bnb = 0.0f64;
+        let mut bnb = jz();
         let mut n = 0.0f64;
         let mut oversellers: Vec<JsVal> = Vec::new();
         for e in wallets.iter() {
-            let sell_bnb = pnum(e, "sellBnb");
-            let buy_bnb = pnum(e, "buyBnb");
-            if sell_bnb >= BP_OVERSELL_WALLET_MIN_BNB && sell_bnb > buy_bnb * BP_OVERSELL_BUY_RATIO {
-                bnb += sell_bnb;
+            let sell_bnb = prop(e, "sellBnb");
+            let buy_bnb = prop(e, "buyBnb");
+            if js_gte(&sell_bnb, &jn(BP_OVERSELL_WALLET_MIN_BNB))
+                && js_gt(&sell_bnb, &jn(to_num(&buy_bnb) * BP_OVERSELL_BUY_RATIO))
+            {
+                bnb = js_add(&bnb, &sell_bnb);
                 n += 1.0;
                 oversellers.push(prop(e, "w"));
             }
@@ -1993,7 +2065,7 @@ pub fn compute_buy_point_derived(
             }
         }
         (
-            Some(to_fixed_num(bnb, 4)),
+            Some(tf(&bnb, 4, "bnb")?),
             Some(n),
             Some(wallets.len() as f64),
             sec,
@@ -2059,46 +2131,51 @@ pub fn compute_buy_point_derived(
                 ("lateTicksPerMin", JsVal::Null),
             ])
         } else {
-            let mut open_buy_bnb = 0.0f64;
+            let mut open_buy_bnb = jz();
             let mut open_buy_n = 0.0f64;
             let mut big_buy_n = 0.0f64;
-            let mut big_buy_bnb = 0.0f64;
-            let mut total_buy_bnb = 0.0f64;
-            let mut late_buy_bnb = 0.0f64;
+            let mut big_buy_bnb = jz();
+            let mut total_buy_bnb = jz();
+            let mut late_buy_bnb = jz();
             let mut late_n = 0.0f64;
             for t in ticks.iter() {
                 if dt_nullish(t) {
                     continue;
                 }
-                let bnb = p_or_zero(t, "bnb");
+                let bnb = p_or_zero_val(t, "bnb");
                 let is_b = is_buy(t);
                 if is_b {
-                    total_buy_bnb += bnb;
+                    total_buy_bnb = js_add(&total_buy_bnb, &bnb);
                 }
                 if dt_num(t) < BP_OPEN_SEG_SEC {
                     if is_b {
-                        open_buy_bnb += bnb;
+                        open_buy_bnb = js_add(&open_buy_bnb, &bnb);
                         open_buy_n += 1.0;
-                        if bnb >= BP_OPEN_BIG_BUY_BNB {
+                        if js_gte(&bnb, &jn(BP_OPEN_BIG_BUY_BNB)) {
                             big_buy_n += 1.0;
-                            big_buy_bnb += bnb;
+                            big_buy_bnb = js_add(&big_buy_bnb, &bnb);
                         }
                     }
                 } else {
                     late_n += 1.0;
                     if is_b {
-                        late_buy_bnb += bnb;
+                        late_buy_bnb = js_add(&late_buy_bnb, &bnb);
                     }
                 }
             }
             let has_late = matches!(span_sec, Some(s) if s > BP_OPEN_SEG_SEC);
-            let buy_share = if total_buy_bnb > 0.0 {
-                Some(to_fixed_num((open_buy_bnb / total_buy_bnb) * 100.0, 1))
+            let buy_share = if js_gt(&total_buy_bnb, &jn(0.0)) {
+                Some(to_fixed_num(
+                    (to_num(&open_buy_bnb) / to_num(&total_buy_bnb)) * 100.0,
+                    1,
+                ))
             } else {
                 None
             };
+            let open_r = tf(&open_buy_bnb, 4, "openBuyBnb")?;
+            let big_r = tf(&big_buy_bnb, 4, "bigBuyBnb")?;
             let late_buy = if has_late {
-                Some(to_fixed_num(late_buy_bnb, 4))
+                Some(tf(&late_buy_bnb, 4, "lateBuyBnb")?)
             } else {
                 None
             };
@@ -2111,11 +2188,11 @@ pub fn compute_buy_point_derived(
                 None
             };
             JsVal::object_pairs([
-                ("buyBnb", nv(to_fixed_num(open_buy_bnb, 4))),
+                ("buyBnb", nv(open_r)),
                 ("buyN", nv(open_buy_n)),
                 ("buySharePct", ov(buy_share)),
                 ("bigBuyN", nv(big_buy_n)),
-                ("bigBuyBnb", nv(to_fixed_num(big_buy_bnb, 4))),
+                ("bigBuyBnb", nv(big_r)),
                 ("lateBuyBnb", ov(late_buy)),
                 ("lateTicksPerMin", ov(late_tpm)),
             ])
@@ -2132,15 +2209,15 @@ pub fn compute_buy_point_derived(
         let mut fb_bnb: Option<f64> = None;
         let mut fb_wallet: JsVal = JsVal::Null;
         let mut fb_dt: JsVal = JsVal::Null;
-        let mut total_buy_bnb2 = 0.0f64;
+        let mut total_buy_bnb2 = jz();
         for t in ticks.iter() {
             if !is_buy(t) {
                 continue;
             }
-            let bnb = p_or_zero(t, "bnb");
-            total_buy_bnb2 += bnb;
+            let bnb = p_or_zero_val(t, "bnb");
+            total_buy_bnb2 = js_add(&total_buy_bnb2, &bnb);
             if fb_bnb.is_none() {
-                fb_bnb = Some(to_fixed_num(bnb, 4));
+                fb_bnb = Some(tf(&bnb, 4, "bnb")?);
                 let wv = prop(t, "wallet");
                 fb_wallet = if wv.js_truthy() { wv } else { JsVal::Null };
                 let d = prop(t, "dt");
@@ -2150,8 +2227,11 @@ pub fn compute_buy_point_derived(
         match fb_bnb {
             None => (None, None, JsVal::Null, JsVal::Null),
             Some(b) => {
-                let share = if total_buy_bnb2 > 0.0 {
-                    Some(to_fixed_num((b / total_buy_bnb2) * 100.0, 1))
+                let share = if js_gt(&total_buy_bnb2, &jn(0.0)) {
+                    Some(to_fixed_num(
+                        (b / to_num(&total_buy_bnb2)) * 100.0,
+                        1,
+                    ))
                 } else {
                     None
                 };
@@ -2180,15 +2260,15 @@ pub fn compute_buy_point_derived(
     } else {
         struct FamEntry {
             w: String,
-            buy_bnb: f64,
+            buy_bnb: JsVal,
             buy_n: f64,
             first_buy_dt: Option<f64>,
-            first_buy_price_bnb: Option<f64>,
+            first_buy_price_bnb: Option<JsVal>,
             last_sell_dt: Option<f64>,
-            sell_bnb: f64,
+            sell_bnb: JsVal,
             sell_n: f64,
             first_sell_dt: Option<f64>,
-            net_bnb: f64,
+            net_bnb: JsVal,
         }
         let mut fam: IndexMap<String, FamEntry> = IndexMap::new();
         for t in ticks.iter() {
@@ -2205,19 +2285,19 @@ pub fn compute_buy_point_derived(
                     w_lower.clone(),
                     FamEntry {
                         w: w_lower.clone(),
-                        buy_bnb: 0.0,
+                        buy_bnb: jz(),
                         buy_n: 0.0,
                         first_buy_dt: None,
                         first_buy_price_bnb: None,
                         last_sell_dt: None,
-                        sell_bnb: 0.0,
+                        sell_bnb: jz(),
                         sell_n: 0.0,
                         first_sell_dt: None,
-                        net_bnb: 0.0,
+                        net_bnb: jz(),
                     },
                 );
             }
-            let bnb = p_or_zero(t, "bnb");
+            let bnb = p_or_zero_val(t, "bnb");
             let d_raw = prop(t, "dt");
             let d_opt: Option<f64> = if d_raw.is_nullish() {
                 None
@@ -2226,9 +2306,9 @@ pub fn compute_buy_point_derived(
             };
             if let Some(e) = fam.get_mut(&w_lower) {
                 if is_buy(t) {
-                    e.buy_bnb += bnb;
+                    e.buy_bnb = js_add(&e.buy_bnb, &bnb);
                     e.buy_n += 1.0;
-                    e.net_bnb += bnb;
+                    e.net_bnb = js_add(&e.net_bnb, &bnb);
                     if let Some(dv) = d_opt {
                         let upd = match e.first_buy_dt {
                             None => true,
@@ -2239,18 +2319,18 @@ pub fn compute_buy_point_derived(
                             let pb = prop(t, "priceBnb");
                             let ok = !prop(t, "outlier").js_truthy()
                                 && !pb.is_nullish()
-                                && pb.js_to_number() > 0.0;
+                                && js_gt(&pb, &jn(0.0));
                             e.first_buy_price_bnb = if ok {
-                                Some(pb.js_to_number())
+                                Some(pb)
                             } else {
                                 None
                             };
                         }
                     }
                 } else {
-                    e.sell_bnb += bnb;
+                    e.sell_bnb = js_add(&e.sell_bnb, &bnb);
                     e.sell_n += 1.0;
-                    e.net_bnb -= bnb;
+                    e.net_bnb = jn(to_num(&e.net_bnb) - to_num(&bnb));
                     if let Some(dv) = d_opt {
                         let upd_first = match e.first_sell_dt {
                             None => true,
@@ -2271,7 +2351,7 @@ pub fn compute_buy_point_derived(
             }
         }
         let mut fam_list: Vec<FamEntry> = fam.into_values().collect();
-        fam_list.sort_by(|a, b| compare_desc_f64(a.buy_bnb, b.buy_bnb));
+        v8_sort_by(&mut fam_list, |a, b| compare_desc_f64(to_num(&a.buy_bnb), to_num(&b.buy_bnb)));
 
         struct FamWalletOut {
             entry: FamEntry,
@@ -2283,13 +2363,12 @@ pub fn compute_buy_point_derived(
             fast_flip: bool,
         }
         let mut wallet_outs: Vec<FamWalletOut> = Vec::new();
-        let wallets_js_parts: Vec<JsVal> = Vec::new();
-        let _ = wallets_js_parts;
         for e in fam_list.into_iter() {
-            let entry_vs_launch_pct = match (e.first_buy_price_bnb, famous_entry_launch_bnb) {
-                (Some(p), Some(fl)) => {
-                    Some(to_fixed_num(((p / fl) - 1.0) * 100.0, 1))
-                }
+            let entry_vs_launch_pct = match (&e.first_buy_price_bnb, &famous_entry_launch_bnb) {
+                (Some(p), Some(fl)) => Some(to_fixed_num(
+                    ((to_num(p) / to_num(fl)) - 1.0) * 100.0,
+                    1,
+                )),
                 _ => None,
             };
             let hold_sec = match (e.first_buy_dt, e.last_sell_dt) {
@@ -2302,9 +2381,9 @@ pub fn compute_buy_point_derived(
                 }
                 _ => None,
             };
-            let net_r = to_fixed_num(e.net_bnb, 4);
-            let buy_r = to_fixed_num(e.buy_bnb, 4);
-            let sell_r = to_fixed_num(e.sell_bnb, 4);
+            let net_r = tf(&e.net_bnb, 4, "e.netBnb")?;
+            let buy_r = tf(&e.buy_bnb, 4, "e.buyBnb")?;
+            let sell_r = tf(&e.sell_bnb, 4, "e.sellBnb")?;
             let fast_flip = match hold_sec {
                 Some(h) => h <= 60.0 && net_r <= 0.005,
                 None => false,
@@ -2323,12 +2402,16 @@ pub fn compute_buy_point_derived(
         let mut wallets_json: Vec<JsVal> = Vec::new();
         for w in wallet_outs.iter() {
             let e = &w.entry;
+            let fb_price = match &e.first_buy_price_bnb {
+                Some(v) => v.clone(),
+                None => JsVal::Null,
+            };
             wallets_json.push(JsVal::object_pairs([
                 ("w", JsVal::str(e.w.clone())),
                 ("buyBnb", nv(w.buy_bnb_r)),
                 ("buyN", nv(e.buy_n)),
                 ("firstBuyDt", ov(e.first_buy_dt)),
-                ("firstBuyPriceBnb", ov(e.first_buy_price_bnb)),
+                ("firstBuyPriceBnb", fb_price),
                 ("lastSellDt", ov(e.last_sell_dt)),
                 ("sellBnb", nv(w.sell_bnb_r)),
                 ("sellN", nv(e.sell_n)),
@@ -2397,7 +2480,7 @@ pub fn compute_buy_point_derived(
             match fam_first_block {
                 None => None,
                 Some(ffb) => {
-                    let mut fb = 0.0f64;
+                    let mut fb = jz();
                     for t in ticks.iter() {
                         if !is_buy(t) || block_nullish(t) {
                             continue;
@@ -2413,9 +2496,9 @@ pub fn compute_buy_point_derived(
                         {
                             continue;
                         }
-                        fb += p_or_zero(t, "bnb");
+                        fb = js_add(&fb, &p_or_zero_val(t, "bnb"));
                     }
-                    Some(to_fixed_num(fb, 4))
+                    Some(tf(&fb, 4, "fb")?)
                 }
             }
         };
@@ -2502,7 +2585,7 @@ pub fn compute_buy_point_derived(
             prop(&ticks[ticks.len() - 1], "dt")
         };
         let mut entry_cost_sum = 0.0f64;
-        let mut entry_amt_sum = 0.0f64;
+        let mut entry_amt_sum = jz();
         for t in ticks.iter() {
             if !is_buy(t) || !wallet_truthy(t) {
                 continue;
@@ -2514,19 +2597,20 @@ pub fn compute_buy_point_derived(
             if prop(t, "outlier").js_truthy() || !price_usable(t) {
                 continue;
             }
-            let pb = prop(t, "priceBnb").js_to_number();
-            entry_cost_sum += p_or_zero(t, "bnb") * pb;
-            entry_amt_sum += p_or_zero(t, "bnb");
+            let pb = prop(t, "priceBnb");
+            let bnb = p_or_zero_val(t, "bnb");
+            entry_cost_sum += to_num(&bnb) * to_num(&pb);
+            entry_amt_sum = js_add(&entry_amt_sum, &bnb);
         }
-        let group_entry_avg_bnb: Option<f64> = if entry_amt_sum > 0.0 {
-            Some(entry_cost_sum / entry_amt_sum)
+        let group_entry_avg_bnb: Option<f64> = if js_gt(&entry_amt_sum, &jn(0.0)) {
+            Some(entry_cost_sum / to_num(&entry_amt_sum))
         } else {
             None
         };
-        let post_entry_min_bnb: Option<f64> = match group_first_buy_dt {
+        let post_entry_min_bnb: Option<JsVal> = match group_first_buy_dt {
             None => None,
             Some(gfd) => {
-                let mut mn: Option<f64> = None;
+                let mut mn: Option<JsVal> = None;
                 for t in ticks.iter() {
                     if prop(t, "outlier").js_truthy() || !price_usable(t) {
                         continue;
@@ -2537,10 +2621,10 @@ pub fn compute_buy_point_derived(
                     if dt_num(t) < gfd {
                         continue;
                     }
-                    let p = prop(t, "priceBnb").js_to_number();
-                    let upd = match mn {
+                    let p = prop(t, "priceBnb");
+                    let upd = match &mn {
                         None => true,
-                        Some(cur) => p < cur,
+                        Some(cur) => js_lt(&p, cur),
                     };
                     if upd {
                         mn = Some(p);
@@ -2615,10 +2699,10 @@ pub fn compute_buy_point_derived(
             Some(t) => prop(t, "priceBnb"),
             None => JsVal::Null,
         };
-        let last_sell_vs_launch = match (last_rel_sell, launch_price_bnb) {
-            (Some(t), Some(lp)) if lp > 0.0 => {
+        let last_sell_vs_launch = match (last_rel_sell, &launch_price_bnb) {
+            (Some(t), Some(lp)) if to_num(lp) > 0.0 => {
                 Some(to_fixed_num(
-                    ((prop(t, "priceBnb").js_to_number() / lp) - 1.0) * 100.0,
+                    ((to_num(&prop(t, "priceBnb")) / to_num(lp)) - 1.0) * 100.0,
                     1,
                 ))
             }
@@ -2664,7 +2748,13 @@ pub fn compute_buy_point_derived(
                 nv(famous_cohort_max_wallets),
             ),
             ("groupEntryAvgBnb", ov(group_entry_avg_bnb)),
-            ("postEntryMinBnb", ov(post_entry_min_bnb)),
+            (
+                "postEntryMinBnb",
+                match post_entry_min_bnb {
+                    Some(v) => v,
+                    None => JsVal::Null,
+                },
+            ),
             ("postSellTroughPct", ov(post_sell_trough_pct)),
             ("groupSellBnb", nv(group_sell_bnb)),
             ("groupSellPct", ov(group_sell_pct)),
@@ -2716,17 +2806,18 @@ pub fn compute_buy_point_derived(
                 let wave: Vec<&JsVal> = ticks[ei..wave_end].iter().collect();
                 let wave_buys: Vec<&JsVal> =
                     wave.iter().filter(|t| is_buy(t)).copied().collect();
-                let mut wave_buy_bnb = 0.0f64;
+                let mut wave_buy_bnb = jz();
                 for t in wave_buys.iter() {
-                    wave_buy_bnb += p_or_zero(t, "bnb");
+                    wave_buy_bnb = js_add(&wave_buy_bnb, &p_or_zero_val(t, "bnb"));
                 }
                 let mut by_key: IndexMap<String, Vec<&JsVal>> = IndexMap::new();
                 for t in wave_buys.iter() {
-                    if p_or_zero(t, "bnb") < BP_FAM_BURST_MIRROR_DUST_BNB || block_nullish(t) {
+                    let bnb_v = p_or_zero_val(t, "bnb");
+                    if js_lt(&bnb_v, &jn(BP_FAM_BURST_MIRROR_DUST_BNB)) || block_nullish(t) {
                         continue;
                     }
                     let blk_s = prop(t, "block").js_to_string();
-                    let bnb_s = to_fixed_str(p_or_zero(t, "bnb"), 4);
+                    let bnb_s = js_to_fixed_str_expr(&bnb_v, 4, "(t.bnb || 0)")?;
                     let k = format!("{}|{}", blk_s, bnb_s);
                     by_key.entry(k).or_default().push(t);
                 }
@@ -2749,7 +2840,7 @@ pub fn compute_buy_point_derived(
                         }
                     }
                 }
-                let mut fam_sys_bnb = 0.0f64;
+                let mut fam_sys_bnb = jz();
                 for t in wave_buys.iter() {
                     let wv = prop(t, "wallet");
                     let w = if wv.js_truthy() {
@@ -2758,7 +2849,7 @@ pub fn compute_buy_point_derived(
                         String::new()
                     };
                     if roster_has_lower(&w) || mirror_wallets.contains(&w) {
-                        fam_sys_bnb += p_or_zero(t, "bnb");
+                        fam_sys_bnb = js_add(&fam_sys_bnb, &p_or_zero_val(t, "bnb"));
                     }
                 }
                 let wave_from_dt = prop(wave[0], "dt");
@@ -2783,6 +2874,15 @@ pub fn compute_buy_point_derived(
                 let anchor_near = !t_end_wave.is_nullish()
                     && (t_end_wave.js_to_number() - wave_last_dt.js_to_number())
                         < BP_FAM_BURST_TAIL_GAP_SEC;
+                let wave_buy_r = tf(&wave_buy_bnb, 4, "waveBuyBnb")?;
+                let fam_sys_share = if js_gt(&wave_buy_bnb, &jn(0.0)) {
+                    Some(to_fixed_num(
+                        (to_num(&fam_sys_bnb) / to_num(&wave_buy_bnb)) * 100.0,
+                        1,
+                    ))
+                } else {
+                    None
+                };
                 JsVal::object_pairs([
                     (
                         "stallSec",
@@ -2792,15 +2892,8 @@ pub fn compute_buy_point_derived(
                     ("waveToDt", wave_last_dt),
                     ("waveRows", nv(wave.len() as f64)),
                     ("waveBuyN", nv(wave_buys.len() as f64)),
-                    ("waveBuyBnb", nv(to_fixed_num(wave_buy_bnb, 4))),
-                    (
-                        "famSysSharePct",
-                        ov(if wave_buy_bnb > 0.0 {
-                            Some(to_fixed_num((fam_sys_bnb / wave_buy_bnb) * 100.0, 1))
-                        } else {
-                            None
-                        }),
-                    ),
+                    ("waveBuyBnb", nv(wave_buy_r)),
+                    ("famSysSharePct", ov(fam_sys_share)),
                     ("famousFirstInWave", JsVal::Bool(famous_first_in_wave)),
                     ("mirrorClusters", nv(mirror_clusters)),
                     ("anchorNearWave", JsVal::Bool(anchor_near)),
@@ -2827,8 +2920,8 @@ pub fn compute_buy_point_derived(
             Some(ei) => {
                 let exit_dt = dt_num(&ticks[ei]);
                 let win_end = exit_dt + BP_BURST_WAVE_WIN_SEC;
-                let mut per_wallet: IndexMap<String, f64> = IndexMap::new();
-                let mut wave_buy_bnb = 0.0f64;
+                let mut per_wallet: IndexMap<String, JsVal> = IndexMap::new();
+                let mut wave_buy_bnb = jz();
                 for t in ticks.iter() {
                     if dt_nullish(t) {
                         continue;
@@ -2840,13 +2933,14 @@ pub fn compute_buy_point_derived(
                     if !is_buy(t) {
                         continue;
                     }
-                    let amt = p_or_zero(t, "bnb");
-                    wave_buy_bnb += amt;
+                    let amt = p_or_zero_val(t, "bnb");
+                    wave_buy_bnb = js_add(&wave_buy_bnb, &amt);
                     let wv = prop(t, "wallet");
                     if wv.js_truthy() {
                         let w = js_lowercase(&wv.js_to_string());
-                        let cur = per_wallet.get(&w).copied().unwrap_or(0.0);
-                        per_wallet.insert(w, cur + amt);
+                        let cur = per_wallet.get(&w).cloned().unwrap_or_else(jz);
+                        let base = if cur.js_truthy() { cur } else { jz() };
+                        per_wallet.insert(w, js_add(&base, &amt));
                     }
                 }
                 let whale_wallets: f64;
@@ -2909,7 +3003,7 @@ pub fn compute_buy_point_derived(
                     }
                     let mut by_amt: IndexMap<String, Vec<String>> = IndexMap::new();
                     for (w, b) in per_wallet.iter() {
-                        let k = to_fixed_str(*b, 4);
+                        let k = js_to_fixed_str_expr(b, 4, "b")?;
                         by_amt.entry(k).or_default().push(w.clone());
                     }
                     for arr in by_amt.values() {
@@ -2917,12 +3011,13 @@ pub fn compute_buy_point_derived(
                             union_nodes(&mut parent, &arr[0], &arr[i]);
                         }
                     }
-                    let mut entity_bnb: IndexMap<String, f64> = IndexMap::new();
+                    let mut entity_bnb: IndexMap<String, JsVal> = IndexMap::new();
                     let mut entity_members: IndexMap<String, Vec<String>> = IndexMap::new();
                     for (w, b) in per_wallet.iter() {
                         let r = find_root(&mut parent, w);
-                        let cur = entity_bnb.get(&r).copied().unwrap_or(0.0);
-                        entity_bnb.insert(r.clone(), cur + *b);
+                        let cur = entity_bnb.get(&r).cloned().unwrap_or_else(jz);
+                        let base = if cur.js_truthy() { cur } else { jz() };
+                        entity_bnb.insert(r.clone(), js_add(&base, b));
                         entity_members
                             .entry(r)
                             .or_default()
@@ -2931,7 +3026,7 @@ pub fn compute_buy_point_derived(
                     let mut ww = 0.0f64;
                     let mut wmg = 0.0f64;
                     for (root, b) in entity_bnb.iter() {
-                        if *b >= BP_BURST_WHALE_BNB {
+                        if js_gte(b, &jn(BP_BURST_WHALE_BNB)) {
                             ww += 1.0;
                             let members = entity_members
                                 .get(root)
@@ -2945,7 +3040,7 @@ pub fn compute_buy_point_derived(
                     whale_wallets = ww;
                     whale_merged_groups = wmg;
                 }
-                let mut pre_wave_buy_bnb = 0.0f64;
+                let mut pre_wave_buy_bnb = jz();
                 for t in ticks.iter() {
                     if dt_nullish(t) {
                         continue;
@@ -2955,16 +3050,18 @@ pub fn compute_buy_point_derived(
                         break;
                     }
                     if is_buy(t) {
-                        pre_wave_buy_bnb += p_or_zero(t, "bnb");
+                        pre_wave_buy_bnb = js_add(&pre_wave_buy_bnb, &p_or_zero_val(t, "bnb"));
                     }
                 }
+                let wave_r = tf(&wave_buy_bnb, 4, "waveBuyBnb")?;
+                let pre_r = tf(&pre_wave_buy_bnb, 4, "preWaveBuyBnb")?;
                 JsVal::object_pairs([
                     ("exitDt", nv(exit_dt)),
-                    ("waveBuyBnb", nv(to_fixed_num(wave_buy_bnb, 4))),
+                    ("waveBuyBnb", nv(wave_r)),
                     ("waveWallets", nv(per_wallet.len() as f64)),
                     ("whaleWallets", nv(whale_wallets)),
                     ("whaleMergedGroups", nv(whale_merged_groups)),
-                    ("preWaveBuyBnb", nv(to_fixed_num(pre_wave_buy_bnb, 4))),
+                    ("preWaveBuyBnb", nv(pre_r)),
                 ])
             }
         }
@@ -2988,11 +3085,11 @@ pub fn compute_buy_point_derived(
         if !eligible {
             None
         } else {
-            let mut w_buy: IndexMap<String, f64> = IndexMap::new();
+            let mut w_buy: IndexMap<String, JsVal> = IndexMap::new();
             let mut first_buy_blk: IndexMap<String, JsVal> = IndexMap::new();
             let mut blk_first_dt: IndexMap<String, f64> = IndexMap::new();
-            let mut blk_buys: IndexMap<String, IndexMap<String, f64>> = IndexMap::new();
-            let mut win_buy_bnb = 0.0f64;
+            let mut blk_buys: IndexMap<String, IndexMap<String, JsVal>> = IndexMap::new();
+            let mut win_buy_bnb = jz();
             for t in win_rows.iter() {
                 let blk = block_js(t);
                 let blk_k = js_key(&blk);
@@ -3002,24 +3099,28 @@ pub fn compute_buy_point_derived(
                 if !is_buy(t) {
                     continue;
                 }
-                win_buy_bnb += p_or_zero(t, "bnb");
+                win_buy_bnb = js_add(&win_buy_bnb, &p_or_zero_val(t, "bnb"));
                 if !wallet_truthy(t) || matches!(blk, JsVal::Null) {
                     continue;
                 }
                 let wv = prop(t, "wallet");
                 let wk = js_key(&wv);
-                let cur = w_buy.get(&wk).copied().unwrap_or(0.0);
-                w_buy.insert(wk.clone(), cur + p_or_zero(t, "bnb"));
+                let cur = w_buy.get(&wk).cloned().unwrap_or_else(jz);
+                let base = if cur.js_truthy() { cur } else { jz() };
+                w_buy.insert(wk.clone(), js_add(&base, &p_or_zero_val(t, "bnb")));
                 if !first_buy_blk.contains_key(&wk) {
                     first_buy_blk.insert(wk.clone(), blk.clone());
                 }
                 let m = blk_buys.entry(blk_k.clone()).or_default();
-                let cur_b = m.get(&wk).copied().unwrap_or(0.0);
-                m.insert(wk.clone(), cur_b + p_or_zero(t, "bnb"));
+                let cur_b = m.get(&wk).cloned().unwrap_or_else(jz);
+                let base_b = if cur_b.js_truthy() { cur_b } else { jz() };
+                m.insert(wk.clone(), js_add(&base_b, &p_or_zero_val(t, "bnb")));
             }
-            if win_buy_bnb > 0.0 {
+            if js_gt(&win_buy_bnb, &jn(0.0)) {
                 let dust = |w: &str| -> bool {
-                    w_buy.get(w).copied().unwrap_or(0.0) >= BP_LAUNCH_SQUAD_DUST_BNB
+                    let v = w_buy.get(w).cloned().unwrap_or_else(jz);
+                    let v = if v.js_truthy() { v } else { jz() };
+                    js_gte(&v, &jn(BP_LAUNCH_SQUAD_DUST_BNB))
                 };
                 let fb_blk = block_js(win_rows[0]);
                 let fb_ts: Option<f64> = if matches!(fb_blk, JsVal::Null) {
@@ -3050,25 +3151,28 @@ pub fn compute_buy_point_derived(
                         wave_wallets += 1.0;
                     }
                 }
-                let mut squad_block_bnb = 0.0f64;
+                let mut squad_block_bnb = jz();
                 for m in blk_buys.values() {
                     let mut n = 0.0f64;
-                    let mut bnb = 0.0f64;
+                    let mut bnb = jz();
                     for (wk, v) in m.iter() {
                         if dust(wk) {
                             n += 1.0;
-                            bnb += *v;
+                            bnb = js_add(&bnb, v);
                         }
                     }
                     if n >= BP_LAUNCH_SQUAD_BLOCK_WALLETS {
-                        squad_block_bnb += bnb;
+                        squad_block_bnb = js_add(&squad_block_bnb, &bnb);
                     }
                 }
                 Some(JsVal::object_pairs([
                     ("waveWallets", nv(wave_wallets)),
                     (
                         "domPct",
-                        nv(to_fixed_num(100.0 * squad_block_bnb / win_buy_bnb, 1)),
+                        nv(to_fixed_num(
+                            (100.0 * to_num(&squad_block_bnb)) / to_num(&win_buy_bnb),
+                            1,
+                        )),
                     ),
                 ]))
             } else {
@@ -3096,44 +3200,46 @@ pub fn compute_buy_point_derived(
             None
         } else {
             let fd_base = first_dt.unwrap_or(0.0);
-            let mut w_cum: IndexMap<String, f64> = IndexMap::new();
+            let mut w_cum: IndexMap<String, JsVal> = IndexMap::new();
             struct WFirst {
                 blk: JsVal,
-                bnb: f64,
+                bnb: JsVal,
             }
             let mut w_first: IndexMap<String, WFirst> = IndexMap::new();
-            let mut w_sell: IndexMap<String, f64> = IndexMap::new();
+            let mut w_sell: IndexMap<String, JsVal> = IndexMap::new();
             let mut w_first_dt: IndexMap<String, Option<f64>> = IndexMap::new();
             struct BlkBuy {
-                bnb: f64,
+                bnb: JsVal,
                 wallets: HashSet<String>,
                 fam: bool,
             }
             let mut blk_buy: IndexMap<String, BlkBuy> = IndexMap::new();
             let mut first_trade_dt: Option<f64> = None;
-            let mut exempt_win_buy_bnb = 0.0f64;
+            let mut exempt_win_buy_bnb = jz();
             for t in win_rows.iter() {
                 let wv = prop(t, "wallet");
                 let w_truthy = wv.js_truthy();
-                let bnb = p_or_zero(t, "bnb");
+                let bnb = p_or_zero_val(t, "bnb");
                 if w_truthy && !is_buy(t) {
                     let wk = js_key(&wv);
-                    let cur = w_sell.get(&wk).copied().unwrap_or(0.0);
-                    w_sell.insert(wk, cur + bnb);
+                    let cur = w_sell.get(&wk).cloned().unwrap_or_else(jz);
+                    let base = if cur.js_truthy() { cur } else { jz() };
+                    w_sell.insert(wk, js_add(&base, &bnb));
                 }
-                if !is_buy(t) || bnb < BP_LAUNCH_DEFER_MIN_TICK_BNB {
+                if !is_buy(t) || js_lt(&bnb, &jn(BP_LAUNCH_DEFER_MIN_TICK_BNB)) {
                     continue;
                 }
                 if w_truthy {
                     let wk = js_key(&wv);
-                    let cur = w_cum.get(&wk).copied().unwrap_or(0.0);
-                    w_cum.insert(wk.clone(), cur + bnb);
+                    let cur = w_cum.get(&wk).cloned().unwrap_or_else(jz);
+                    let base = if cur.js_truthy() { cur } else { jz() };
+                    w_cum.insert(wk.clone(), js_add(&base, &bnb));
                     if !w_first.contains_key(&wk) {
                         w_first.insert(
                             wk.clone(),
                             WFirst {
                                 blk: block_js(t),
-                                bnb,
+                                bnb: bnb.clone(),
                             },
                         );
                         let d = prop(t, "dt");
@@ -3150,21 +3256,21 @@ pub fn compute_buy_point_derived(
                         let blk = prop(t, "block");
                         let bk = js_key(&blk);
                         let entry = blk_buy.entry(bk).or_insert_with(|| BlkBuy {
-                            bnb: 0.0,
+                            bnb: jz(),
                             wallets: HashSet::new(),
                             fam: false,
                         });
-                        entry.bnb += bnb;
+                        entry.bnb = js_add(&entry.bnb, &bnb);
                         entry.wallets.insert(wk);
                         if roster_has_raw(&wv) {
                             entry.fam = true;
                         }
                     }
                 }
-                exempt_win_buy_bnb += bnb;
+                exempt_win_buy_bnb = js_add(&exempt_win_buy_bnb, &bnb);
                 if first_trade_dt.is_none()
                     && !prop(t, "outlier").js_truthy()
-                    && prop(t, "priceBnb").js_to_number() > 0.0
+                    && js_gt(&prop(t, "priceBnb"), &jn(0.0))
                 {
                     first_trade_dt = Some(dt_num(t));
                 }
@@ -3172,14 +3278,13 @@ pub fn compute_buy_point_derived(
             let mut eq_groups: IndexMap<String, Vec<String>> = IndexMap::new();
             let mut grouped: HashSet<String> = HashSet::new();
             for (w, f) in w_first.iter() {
-                if matches!(f.blk, JsVal::Null) || f.bnb < BP_LAUNCH_DEFER_UNIFORM_DUST_BNB {
+                if matches!(f.blk, JsVal::Null)
+                    || js_lt(&f.bnb, &jn(BP_LAUNCH_DEFER_UNIFORM_DUST_BNB))
+                {
                     continue;
                 }
-                let blk_str = match &f.blk {
-                    JsVal::Number(n) => num_str(*n),
-                    other => other.js_to_string(),
-                };
-                let rounded_key = round(f.bnb * 1e4) / 1e4;
+                let blk_str = f.blk.js_to_string();
+                let rounded_key = round(to_num(&f.bnb) * 1e4) / 1e4;
                 let k = format!("{}|{}", blk_str, num_str(rounded_key));
                 eq_groups.entry(k).or_default().push(w.clone());
             }
@@ -3190,29 +3295,31 @@ pub fn compute_buy_point_derived(
                     }
                 }
             }
-            let mut big_buy_bnb = 0.0f64;
+            let mut big_buy_bnb = jz();
             for (w, v) in w_cum.iter() {
-                if !grouped.contains(w) && *v >= BP_LAUNCH_DEFER_BIG_BUY_BNB {
-                    big_buy_bnb += *v;
+                if !grouped.contains(w) && js_gte(v, &jn(BP_LAUNCH_DEFER_BIG_BUY_BNB)) {
+                    big_buy_bnb = js_add(&big_buy_bnb, v);
                 }
             }
             for arr in eq_groups.values() {
                 if arr.len() < 2 {
                     continue;
                 }
-                let mut merged = 0.0f64;
+                let mut merged = jz();
                 for w in arr.iter() {
-                    merged += w_cum.get(w).copied().unwrap_or(0.0);
+                    let v = w_cum.get(w).cloned().unwrap_or_else(jz);
+                    let base = if v.js_truthy() { v } else { jz() };
+                    merged = js_add(&merged, &base);
                 }
-                if merged >= BP_LAUNCH_DEFER_BIG_BUY_BNB {
-                    big_buy_bnb += merged;
+                if js_gte(&merged, &jn(BP_LAUNCH_DEFER_BIG_BUY_BNB)) {
+                    big_buy_bnb = js_add(&big_buy_bnb, &merged);
                 }
             }
             let exempt_early_cut = fd_base + BP_LAUNCH_DEFER_EXEMPT_FIRST_WAVE_SEC;
             let mut early_ws: Vec<String> = Vec::new();
             let mut later_ws: Vec<String> = Vec::new();
             for (w, v) in w_cum.iter() {
-                if *v < BP_LAUNCH_DEFER_EXEMPT_WAVE_BNB {
+                if js_lt(v, &jn(BP_LAUNCH_DEFER_EXEMPT_WAVE_BNB)) {
                     continue;
                 }
                 let fd = match w_first_dt.get(w) {
@@ -3229,8 +3336,10 @@ pub fn compute_buy_point_derived(
                 JsVal::Null
             } else {
                 let all_cleared = early_ws.iter().all(|w| {
-                    let wc = w_cum.get(w).copied().unwrap_or(0.0);
-                    let ws = w_sell.get(w).copied().unwrap_or(0.0);
+                    let wc = w_cum.get(w).cloned().unwrap_or_else(jz);
+                    let wc = if wc.js_truthy() { to_num(&wc) } else { 0.0 };
+                    let ws = w_sell.get(w).cloned().unwrap_or_else(jz);
+                    let ws = if ws.js_truthy() { to_num(&ws) } else { 0.0 };
                     wc - ws <= wc * BP_LAUNCH_DEFER_EXEMPT_CLEARED_RATIO
                 });
                 JsVal::Bool(all_cleared)
@@ -3238,20 +3347,26 @@ pub fn compute_buy_point_derived(
             let later_holders = later_ws
                 .iter()
                 .filter(|w| {
-                    let wc = w_cum.get(*w).copied().unwrap_or(0.0);
-                    let ws = w_sell.get(*w).copied().unwrap_or(0.0);
+                    let wc = w_cum.get(*w).cloned().unwrap_or_else(jz);
+                    let wc = if wc.js_truthy() { to_num(&wc) } else { 0.0 };
+                    let ws = w_sell.get(*w).cloned().unwrap_or_else(jz);
+                    let ws = if ws.js_truthy() { to_num(&ws) } else { 0.0 };
                     wc - ws >= wc * BP_LAUNCH_DEFER_EXEMPT_HOLD_RATIO
                 })
                 .count() as f64;
-            let fam_block_pct: Option<f64> = if roster_famous.is_some() && exempt_win_buy_bnb > 0.0
+            let fam_block_pct: Option<f64> = if roster_famous.is_some()
+                && js_gt(&exempt_win_buy_bnb, &jn(0.0))
             {
-                let mut num = 0.0f64;
+                let mut num = jz();
                 for x in blk_buy.values() {
                     if x.fam && x.wallets.len() >= 2 {
-                        num += x.bnb;
+                        num = js_add(&num, &x.bnb);
                     }
                 }
-                Some(to_fixed_num(100.0 * num / exempt_win_buy_bnb, 1))
+                Some(to_fixed_num(
+                    (100.0 * to_num(&num)) / to_num(&exempt_win_buy_bnb),
+                    1,
+                ))
             } else {
                 None
             };
@@ -3260,7 +3375,7 @@ pub fn compute_buy_point_derived(
                 _ => None,
             };
             Some(JsVal::object_pairs([
-                ("bigBuyBnb", nv(to_fixed_num(big_buy_bnb, 4))),
+                ("bigBuyBnb", nv(tf(&big_buy_bnb, 4, "bigBuyBnb")?)),
                 ("sinceFirstTradeSec", ov(since_first_trade)),
                 ("minVsFloorPct", ov(launch_min_vs_floor_pct)),
                 ("firstWaveCleared", first_wave_cleared),
@@ -3304,7 +3419,7 @@ pub fn compute_buy_point_derived(
         ),
     };
 
-    JsVal::object_pairs([
+    Ok(JsVal::object_pairs([
         ("tokenAgeSec", opt_from_opt(token_age_sec)),
         ("spanSec", opt_from_opt(span_sec)),
         ("currentVsAthPct", ov(current_vs_ath_pct)),
@@ -3339,7 +3454,13 @@ pub fn compute_buy_point_derived(
         ("swingRisePct", ov(swing_rise_pct)),
         ("swingRiseSec", ov(swing_rise_sec)),
         ("swingMaxAmplPct", ov(swing_max_ampl_pct)),
-        ("launchPriceBnb", ov(launch_price_bnb)),
+        (
+            "launchPriceBnb",
+            match launch_price_bnb {
+                Some(v) => v,
+                None => JsVal::Null,
+            },
+        ),
         ("currentVsLaunchPct", ov(current_vs_launch_pct)),
         ("athVsLaunchPct", ov(ath_vs_launch_pct)),
         ("minVsLaunchPct", ov(min_vs_launch_pct)),
@@ -3447,20 +3568,20 @@ pub fn compute_buy_point_derived(
         ("famousTraces", famous_traces),
         ("burstWaveQuality", burst_wave_quality),
         ("famBurstWave", fam_burst_wave),
-    ])
+    ]))
 }
 
-/// Build full buy-point snapshot: `cheat_snapshot::build_snapshot_from_rows` +
-/// `buyDerived` + `signalInfo` / `cheatBurst`.
-pub fn build_buy_point_snapshot(
+/// Build full buy-point snapshot with a typed JS throw (preserves error name
+/// for parity harnesses and service catch layers).
+pub fn build_buy_point_snapshot_checked(
     rows: &JsVal,
     token_meta: &JsVal,
     options: &JsVal,
-) -> Result<JsVal, String> {
-    let base = build_snapshot_from_rows(rows, token_meta, options)?;
+) -> Result<JsVal, JsThrowError> {
+    let base = crate::cheat_snapshot::try_build_snapshot_from_rows(rows, token_meta, options)?;
     let roster_opt = prop(options, "famousRoster");
     let arb_opt = prop(options, "arbBotWallets");
-    let buy_derived = compute_buy_point_derived(&base, &roster_opt, &arb_opt);
+    let buy_derived = compute_buy_point_derived(&base, &roster_opt, &arb_opt)?;
     let sig_raw = prop(options, "signalInfo");
     let signal_info = if sig_raw.js_truthy() {
         sig_raw
@@ -3485,4 +3606,23 @@ pub fn build_buy_point_snapshot(
         ("signalInfo".to_string(), signal_info),
         ("cheatBurst".to_string(), cheat_burst),
     ]))
+}
+
+/// Build full buy-point snapshot: `cheat_snapshot::build_snapshot_from_rows` +
+/// `buyDerived` + `signalInfo` / `cheatBurst`.
+pub fn build_buy_point_snapshot(
+    rows: &JsVal,
+    token_meta: &JsVal,
+    options: &JsVal,
+) -> Result<JsVal, String> {
+    match build_buy_point_snapshot_checked(rows, token_meta, options) {
+        Ok(v) => Ok(v),
+        Err(e) => {
+            if e.name == "TypeError" {
+                Err(format!("TypeError: {}", e.message))
+            } else {
+                Err(e.message)
+            }
+        }
+    }
 }

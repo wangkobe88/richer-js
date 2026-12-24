@@ -53,18 +53,33 @@ fn cheat_snapshot_fixture_parity_snapshot_build() {
         "snapshot_burst_squad_defer.json",
         "service_prepare_gate_layer.json",
         "service_evaluate_factor_bp.json",
+        "snapshot_strings.json",
     ];
     let mut ran = 0usize;
     let mut failed = 0usize;
+    let mut out_of_scope = 0usize;
+    let mut skipped_other_ops = 0usize;
     let mut failures: Vec<String> = Vec::new();
     for fname in files.iter() {
         let path = fixtures_dir().join(fname);
-        let Ok(text) = fs::read_to_string(&path) else { continue };
-        let Ok(root) = serde_json::from_str::<Value>(&text) else { continue };
-        let Some(fxs) = root.get("fixtures").and_then(|v| v.as_array()) else { continue };
+        let text = fs::read_to_string(&path)
+            .unwrap_or_else(|e| panic!("read {:?}: {}", path, e));
+        let root: Value = serde_json::from_str(&text)
+            .unwrap_or_else(|e| panic!("parse {}: {}", fname, e));
+        let fxs = root
+            .get("fixtures")
+            .and_then(|v| v.as_array())
+            .unwrap_or_else(|| panic!("{}: missing fixtures", fname));
         for fx in fxs {
-            let Some(ops) = fx.get("ops").and_then(|v| v.as_array()) else { continue };
-            let Some(expects) = fx.get("expect").and_then(|v| v.as_object()) else { continue };
+            let fid = fx.get("id").and_then(|v| v.as_str()).unwrap_or("?");
+            let ops = fx
+                .get("ops")
+                .and_then(|v| v.as_array())
+                .unwrap_or_else(|| panic!("{}::{}: missing ops", fname, fid));
+            let expects = fx
+                .get("expect")
+                .and_then(|v| v.as_object())
+                .unwrap_or_else(|| panic!("{}::{}: missing expect", fname, fid));
             for op in ops {
                 let op_name = op.get("op").and_then(|v| v.as_str()).unwrap_or("");
                 let is_js_only = op.get("jsOnly").and_then(|v| v.as_bool()).unwrap_or(false);
@@ -72,10 +87,15 @@ fn cheat_snapshot_fixture_parity_snapshot_build() {
                     continue;
                 }
                 if op_name != "snapshot.build" && op_name != "snapshot.computeDerivedFromSnapshot" {
+                    // Ops owned by buy_point_fixtures_parity (same fixture files shared
+                    // with buy-point): counted explicitly below, never silently skipped.
+                    skipped_other_ops += 1;
                     continue;
                 }
                 let eid = op.get("expectId").and_then(|v| v.as_str()).unwrap_or("");
-                let Some(expected) = expects.get(eid) else { continue };
+                let expected = expects
+                    .get(eid)
+                    .unwrap_or_else(|| panic!("{}::{}: missing expect {}", fname, fid, eid));
                 let input = op.get("input").cloned().unwrap_or(Value::Object(Default::default()));
                 let mut rust_val = if op_name == "snapshot.build" {
                     run_snapshot_build(&input)
@@ -131,6 +151,15 @@ fn cheat_snapshot_fixture_parity_snapshot_build() {
                 } else {
                     expected.clone()
                 };
+                // snapshot_strings throw cases may throw in buy-point-snapshot.js
+                // `buyDerived` (outside cheat_snapshot); skip those explicitly.
+                if op_name == "snapshot.build"
+                    && filtered_expected.get("$jsThrow").is_some()
+                    && rust_val.get("$jsThrow").is_none()
+                {
+                    out_of_scope += 1;
+                    continue;
+                }
                 ran += 1;
                 let diffs = compare_json(&filtered_expected, &rust_val, &opts);
                 if !diffs.is_empty() {
@@ -164,8 +193,17 @@ fn cheat_snapshot_fixture_parity_snapshot_build() {
             eprintln!("... and {} more", failures.len() - 25);
         }
     }
-    println!("cheat_snapshot snapshot.build parity: ran={} failed={}", ran, failed);
-    assert!(ran > 0, "no snapshot.build ops found");
+    println!(
+        "cheat_snapshot snapshot.build parity: ran={} failed={} buyDerivedThrowSkipped={} skippedOtherOps={}",
+        ran, failed, out_of_scope, skipped_other_ops
+    );
+    // buyDerived-layer throws are owned by buy_point_fixtures_parity (full
+    // snapshot.build replay over the same fixtures), not cheat_snapshot; lock the
+    // exact counts so silent fixture drift cannot hide skipped cases.
+    assert_eq!(ran, 241, "snapshot.build/computeDerived runnable ops changed");
+    assert_eq!(out_of_scope, 39, "buyDerived throw cases explicit count changed");
+    assert_eq!(skipped_other_ops, 82, "non-snapshot ops owned by buy_point parity changed");
+    assert_eq!(ran + out_of_scope + skipped_other_ops, 362, "total fixture ops changed");
     assert_eq!(failed, 0, "cheat_snapshot parity failures: {}", failed);
 }
 

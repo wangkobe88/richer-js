@@ -5,6 +5,7 @@
 //! `src/market-analysis/{point-type-router,sell-point-type-router,module-registry}.js`,
 //! `src/trading-engine/core/entry-premise.js`.
 
+pub mod clone_config;
 pub mod constants;
 pub mod engine;
 pub mod error;
@@ -13,9 +14,11 @@ pub mod gate_activation;
 pub mod leg;
 pub mod module_registry;
 pub mod normalize;
+pub mod pack_derive;
 pub mod pack;
 pub mod point_type;
 pub mod priority;
+pub mod sell_debounce_migration;
 pub mod sell_point_type;
 pub mod validate;
 pub mod value;

@@ -137,6 +137,7 @@ fn parse_config(v: Option<&Value>, tmp_dir: &str) -> FaConfig {
 fn factor_value_to_json(fv: &FactorValue) -> Value {
     match fv {
         FactorValue::Number(x) => jsnum::encode_number(*x),
+        FactorValue::Bool(b) => Value::Bool(*b),
         FactorValue::Str(s) => Value::String((*s).to_string()),
         FactorValue::StrOwned(s) => Value::String(s.clone()),
         FactorValue::Null => Value::Null,
@@ -187,7 +188,7 @@ fn parse_factors_map_opt(v: Option<&Value>) -> Option<FactorMap> {
     };
     let mut out = FactorMap::new();
     for (k, val) in obj {
-        out.fields.insert(k.clone(), decode_factor_value_json(val));
+        out.fields.insert(k.clone().into(), decode_factor_value_json(val));
     }
     Some(out)
 }
@@ -286,10 +287,6 @@ fn t4g_default_state_fields() -> Vec<String> {
         }
     }
     out
-}
-
-fn t4f_default_state_fields_compat() -> Vec<String> {
-    t4g_default_state_fields()
 }
 
 fn js_undefined() -> Value {
@@ -793,12 +790,20 @@ impl Harness {
         Ok(())
     }
 
-    fn run(mut self, def: &Value) -> Result<(Map<String, Value>, Vec<Value>), HarnessError> {
-        let ops = def
+    fn run_with_limit(
+        mut self,
+        def: &Value,
+        op_limit: Option<usize>,
+    ) -> Result<(Map<String, Value>, Vec<Value>), HarnessError> {
+        let all_ops = def
             .get("ops")
             .and_then(|v| v.as_array())
             .cloned()
             .unwrap_or_default();
+        let ops: Vec<Value> = match op_limit {
+            Some(n) => all_ops.iter().take(n).cloned().collect(),
+            None => all_ops.clone(),
+        };
         let js_only_ids: IndexSet<String> = def
             .get("jsOnlyExpectIds")
             .and_then(|v| v.as_array())
@@ -831,13 +836,15 @@ impl Harness {
                 )));
             }
         }
-        if let Some(expected_events) = def.get("eventsExpectCount").and_then(|v| v.as_i64()) {
-            if self.events.len() as i64 != expected_events {
-                return Err(HarnessError::error(format!(
-                    "[harness] eventsExpectCount 不符: 期望 {} 实得 {}",
-                    expected_events,
-                    self.events.len()
-                )));
+        if op_limit.is_none() {
+            if let Some(expected_events) = def.get("eventsExpectCount").and_then(|v| v.as_i64()) {
+                if self.events.len() as i64 != expected_events {
+                    return Err(HarnessError::error(format!(
+                        "[harness] eventsExpectCount 不符: 期望 {} 实得 {}",
+                        expected_events,
+                        self.events.len()
+                    )));
+                }
             }
         }
         if let Some(expect_ids) = def.get("expectIds").and_then(|v| v.as_array()) {
@@ -858,18 +865,20 @@ impl Harness {
                     )));
                 }
             }
-            for id in &declared {
-                if js_only_ids.contains(id) {
-                    continue;
-                }
-                if !from_ops.contains(id) {
-                    return Err(HarnessError::error(format!(
-                        "[harness] expectIds 多声明（ops 无此 expectId）: {}",
-                        id
-                    )));
-                }
-                if !self.expect.contains_key(id) {
-                    return Err(HarnessError::error(format!("[harness] expect 缺 {}", id)));
+            if op_limit.is_none() {
+                for id in &declared {
+                    if js_only_ids.contains(id) {
+                        continue;
+                    }
+                    if !from_ops.contains(id) {
+                        return Err(HarnessError::error(format!(
+                            "[harness] expectIds 多声明（ops 无此 expectId）: {}",
+                            id
+                        )));
+                    }
+                    if !self.expect.contains_key(id) {
+                        return Err(HarnessError::error(format!("[harness] expect 缺 {}", id)));
+                    }
                 }
             }
             for id in self.expect.keys() {
@@ -1552,7 +1561,8 @@ impl Harness {
                     Err(e) => Err(HarnessError::from_fa(e)),
                     Ok(None) => Ok(Value::Null),
                     Ok(Some(map)) => {
-                        let actual: Vec<String> = map.keys().cloned().collect();
+                        let mut actual: Vec<String> = map.keys().map(|k| k.as_ref().to_string()).collect();
+                        actual.sort();
                         let mut values = Map::new();
                         for k in actual.iter() {
                             if let Some(fv) = map.get(k) {
@@ -1842,7 +1852,7 @@ impl Harness {
                         let mut m = Map::new();
                         let t4f_present = map
                             .keys()
-                            .filter(|k| T4F_KEYS.contains(&k.as_str()))
+                            .filter(|k| T4F_KEYS.iter().any(|x| *x == k.as_ref()))
                             .count();
                         m.insert(
                             "count".to_string(),
@@ -3335,7 +3345,227 @@ fn check_rounded_keys_exact(js: &Value, rust: &Value, path: &str, out: &mut Vec<
     }
 }
 
-fn run_fixture_file(path: &Path) -> Result<(), String> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FixtureMode {
+    Full,
+    IndependentOnly,
+}
+
+struct FixtureMeta {
+    scope: String,
+    requires: Vec<String>,
+    independent_ids: IndexSet<String>,
+    integration_ids: IndexSet<String>,
+}
+
+const KNOWN_PREREQS: [&str; 9] = [
+    "T4a", "T4b", "T4c", "T4d", "T4e", "T4f", "T4g", "T4h", "T4i",
+];
+
+/// Prerequisite slices whose Rust implementation has landed in this workspace.
+fn prereq_landed(req: &str) -> bool {
+    matches!(req, "T4a" | "T4b" | "T4c" | "T4d" | "T4e" | "T4f" | "T4g")
+}
+
+fn integration_enabled() -> bool {
+    match std::env::var("T4G_INTEGRATION") {
+        Ok(v) => {
+            let t = v.trim().to_ascii_lowercase();
+            !(t.is_empty() || t == "0" || t == "false" || t == "off")
+        }
+        Err(_) => false,
+    }
+}
+
+fn parse_string_set(
+    v: Option<&Value>,
+    name: &str,
+    field: &str,
+) -> Result<IndexSet<String>, String> {
+    match v {
+        None => Ok(IndexSet::new()),
+        Some(Value::Array(arr)) => {
+            let mut out = IndexSet::new();
+            for item in arr {
+                let s = item
+                    .as_str()
+                    .ok_or_else(|| format!("{}: {} entry not string", name, field))?;
+                out.insert(s.to_string());
+            }
+            Ok(out)
+        }
+        Some(_) => Err(format!("{}: {} not array", name, field)),
+    }
+}
+
+fn fixture_meta(def: &Value, name: &str) -> Result<FixtureMeta, String> {
+    let scope = def
+        .get("scope")
+        .and_then(|v| v.as_str())
+        .unwrap_or("independent")
+        .to_string();
+    if !matches!(scope.as_str(), "independent" | "both" | "integration") {
+        return Err(format!("{}: invalid scope {:?}", name, scope));
+    }
+    let requires = match def.get("requires") {
+        None => Vec::new(),
+        Some(Value::Array(arr)) => {
+            let mut out = Vec::new();
+            for item in arr {
+                let s = item
+                    .as_str()
+                    .ok_or_else(|| format!("{}: requires entry not string", name))?;
+                if !KNOWN_PREREQS.contains(&s) {
+                    return Err(format!("{}: unknown requires {:?}", name, s));
+                }
+                out.push(s.to_string());
+            }
+            out
+        }
+        Some(_) => return Err(format!("{}: requires not array", name)),
+    };
+    let expect_ids = parse_string_set(def.get("expectIds"), name, "expectIds")?;
+    let js_only_ids = parse_string_set(def.get("jsOnlyExpectIds"), name, "jsOnlyExpectIds")?;
+    for id in &js_only_ids {
+        if !expect_ids.contains(id) {
+            return Err(format!(
+                "{}: jsOnlyExpectIds {} not declared in expectIds",
+                name, id
+            ));
+        }
+    }
+    let mut independent_ids: IndexSet<String> = IndexSet::new();
+    let mut integration_ids: IndexSet<String> = IndexSet::new();
+    if let Some(seg) = def.get("segmentExpectIds") {
+        let obj = seg
+            .as_object()
+            .ok_or_else(|| format!("{}: segmentExpectIds not object", name))?;
+        for (k, v) in obj {
+            let ids = parse_string_set(Some(v), name, &format!("segmentExpectIds.{}", k))?;
+            match k.as_str() {
+                "independent" => independent_ids = ids,
+                "integration" => integration_ids = ids,
+                other => {
+                    return Err(format!(
+                        "{}: unknown segmentExpectIds key {:?}",
+                        name, other
+                    ))
+                }
+            }
+        }
+        for id in &independent_ids {
+            if !expect_ids.contains(id) {
+                return Err(format!(
+                    "{}: segmentExpectIds.independent {} not in expectIds",
+                    name, id
+                ));
+            }
+            if integration_ids.contains(id) {
+                return Err(format!("{}: expectId {} in both segments", name, id));
+            }
+        }
+        for id in &integration_ids {
+            if !expect_ids.contains(id) {
+                return Err(format!(
+                    "{}: segmentExpectIds.integration {} not in expectIds",
+                    name, id
+                ));
+            }
+        }
+        for id in &expect_ids {
+            if !independent_ids.contains(id) && !integration_ids.contains(id) {
+                return Err(format!(
+                    "{}: expectId {} missing from segmentExpectIds",
+                    name, id
+                ));
+            }
+        }
+        if scope == "independent" && !integration_ids.is_empty() {
+            return Err(format!(
+                "{}: scope independent but segmentExpectIds.integration non-empty",
+                name
+            ));
+        }
+        if scope == "integration" && !independent_ids.is_empty() {
+            return Err(format!(
+                "{}: scope integration but segmentExpectIds.independent non-empty",
+                name
+            ));
+        }
+        if scope == "both" && (independent_ids.is_empty() || integration_ids.is_empty()) {
+            return Err(format!(
+                "{}: scope both requires both independent and integration expectIds",
+                name
+            ));
+        }
+    } else {
+        match scope.as_str() {
+            "independent" => {
+                independent_ids = expect_ids.clone();
+            }
+            "integration" => {
+                integration_ids = expect_ids.clone();
+            }
+            _ => return Err(format!("{}: scope both requires segmentExpectIds", name)),
+        }
+    }
+    Ok(FixtureMeta {
+        scope,
+        requires,
+        independent_ids,
+        integration_ids,
+    })
+}
+
+/// For `scope:"both"` Phase-1 runs: all ops up to (and including) the last
+/// independent-segment expect op; integration setup ops that follow are not
+/// executed and integration expects are not compared.
+fn independent_op_limit(def: &Value, meta: &FixtureMeta, name: &str) -> Result<usize, String> {
+    let ops = def
+        .get("ops")
+        .and_then(|v| v.as_array())
+        .ok_or_else(|| format!("{}: ops not array", name))?;
+    let mut last_ind: Option<usize> = None;
+    let mut first_int: Option<usize> = None;
+    for (i, op) in ops.iter().enumerate() {
+        if let Some(id) = op.get("expectId").and_then(|v| v.as_str()) {
+            if meta.integration_ids.contains(id) {
+                if first_int.is_none() {
+                    first_int = Some(i);
+                }
+            }
+            if meta.independent_ids.contains(id) {
+                if let Some(fi) = first_int {
+                    return Err(format!(
+                        "{}: independent expectId {} (op {}) after integration expectId (op {})",
+                        name, id, i, fi
+                    ));
+                }
+                last_ind = Some(i);
+            }
+        }
+    }
+    let limit = last_ind.map(|i| i + 1).unwrap_or(0);
+    let mut seen: IndexSet<String> = IndexSet::new();
+    for op in ops.iter().take(limit) {
+        if let Some(id) = op.get("expectId").and_then(|v| v.as_str()) {
+            if meta.independent_ids.contains(id) {
+                seen.insert(id.to_string());
+            }
+        }
+    }
+    for id in &meta.independent_ids {
+        if !seen.contains(id) {
+            return Err(format!(
+                "{}: independent expectId {} has no op before integration segment",
+                name, id
+            ));
+        }
+    }
+    Ok(limit)
+}
+
+fn run_fixture_file(path: &Path, mode: FixtureMode) -> Result<(), String> {
     let name = path
         .file_name()
         .map(|s| s.to_string_lossy().to_string())
@@ -3343,10 +3573,15 @@ fn run_fixture_file(path: &Path) -> Result<(), String> {
     let text = fs::read_to_string(path).map_err(|e| format!("{}: read: {}", name, e))?;
     let def: Value =
         serde_json::from_str(&text).map_err(|e| format!("{}: parse: {}", name, e))?;
+    let meta = fixture_meta(&def, &name)?;
+    let op_limit = match mode {
+        FixtureMode::Full => None,
+        FixtureMode::IndependentOnly => Some(independent_op_limit(&def, &meta, &name)?),
+    };
     let tmp = TempDir::new();
     let harness = Harness::new(&def, tmp).map_err(|e| format!("{}: init: {}", name, e.message))?;
     let (expect_actual, events_actual) = harness
-        .run(&def)
+        .run_with_limit(&def, op_limit)
         .map_err(|e| format!("{}: run: {}", name, e.message))?;
 
     let opts = CompareOptions {
@@ -3354,22 +3589,35 @@ fn run_fixture_file(path: &Path) -> Result<(), String> {
         float_rel_tol: 1e-9,
         max_diffs: 40,
     };
+    let js_only_ids = parse_string_set(def.get("jsOnlyExpectIds"), &name, "jsOnlyExpectIds")?;
     let mut expect_js = def.get("expect").cloned().unwrap_or(Value::Null);
     if let Some(map) = expect_js.as_object_mut() {
-        if let Some(Value::Array(js_only)) = def.get("jsOnlyExpectIds") {
-            for id in js_only {
-                if let Some(s) = id.as_str() {
-                    map.remove(s);
-                }
+        for id in &js_only_ids {
+            map.remove(id);
+        }
+        if mode == FixtureMode::IndependentOnly {
+            let extra: Vec<String> = map
+                .keys()
+                .filter(|k| !meta.independent_ids.contains(*k))
+                .cloned()
+                .collect();
+            for k in extra {
+                map.remove(&k);
             }
         }
     }
     let mut expect_actual = expect_actual;
-    if let Some(Value::Array(js_only)) = def.get("jsOnlyExpectIds") {
-        for id in js_only {
-            if let Some(s) = id.as_str() {
-                expect_actual.remove(s);
-            }
+    for id in &js_only_ids {
+        expect_actual.remove(id);
+    }
+    if mode == FixtureMode::IndependentOnly {
+        let extra: Vec<String> = expect_actual
+            .keys()
+            .filter(|k| !meta.independent_ids.contains(*k))
+            .cloned()
+            .collect();
+        for k in extra {
+            expect_actual.remove(&k);
         }
     }
     let actual_expect_val = Value::Object(expect_actual);
@@ -3395,10 +3643,28 @@ fn run_fixture_file(path: &Path) -> Result<(), String> {
         ));
     }
 
-    let events_js = def
+    let events_js_all = def
         .get("events")
         .cloned()
         .unwrap_or(Value::Array(Vec::new()));
+    let events_js = match mode {
+        FixtureMode::Full => events_js_all,
+        FixtureMode::IndependentOnly => {
+            let arr = events_js_all
+                .as_array()
+                .cloned()
+                .ok_or_else(|| format!("{}: events not array", name))?;
+            if events_actual.len() > arr.len() {
+                return Err(format!(
+                    "{}: independent segment emitted {} events > fixture total {}",
+                    name,
+                    events_actual.len(),
+                    arr.len()
+                ));
+            }
+            Value::Array(arr[..events_actual.len()].to_vec())
+        }
+    };
     let events_actual_val = Value::Array(events_actual);
     let ev_diffs = compare_json(&events_js, &events_actual_val, &opts);
     if !ev_diffs.is_empty() {
@@ -3438,27 +3704,115 @@ fn t4g_all_fixtures_parity() {
         .collect();
     files.sort();
     assert!(!files.is_empty(), "no T4g fixtures found in {:?}", dir);
+    let integration = integration_enabled();
     let mut failures = Vec::new();
     let mut passed = 0usize;
+    let mut pending_integration: Vec<String> = Vec::new();
+    let mut pending_both_integration: Vec<String> = Vec::new();
+    let mut unmet_requires: IndexSet<String> = IndexSet::new();
     for f in &files {
-        match run_fixture_file(f) {
+        let name = f
+            .file_name()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_default();
+        let text = match fs::read_to_string(f) {
+            Ok(t) => t,
+            Err(e) => {
+                failures.push(format!("{}: read: {}", name, e));
+                continue;
+            }
+        };
+        let def: Value = match serde_json::from_str(&text) {
+            Ok(d) => d,
+            Err(e) => {
+                failures.push(format!("{}: parse: {}", name, e));
+                continue;
+            }
+        };
+        let meta = match fixture_meta(&def, &name) {
+            Ok(m) => m,
+            Err(e) => {
+                failures.push(e);
+                continue;
+            }
+        };
+        let mode = match meta.scope.as_str() {
+            "independent" => Some(FixtureMode::Full),
+            "both" => Some(if integration {
+                FixtureMode::Full
+            } else {
+                FixtureMode::IndependentOnly
+            }),
+            "integration" => {
+                if integration {
+                    Some(FixtureMode::Full)
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        };
+        let Some(mode) = mode else {
+            pending_integration.push(name);
+            continue;
+        };
+        if meta.scope == "both" && !integration {
+            pending_both_integration.push(name.clone());
+        }
+        if mode == FixtureMode::Full && integration {
+            for r in &meta.requires {
+                if !prereq_landed(r) {
+                    unmet_requires.insert(r.clone());
+                }
+            }
+        }
+        match run_fixture_file(f, mode) {
             Ok(()) => {
                 passed += 1;
             }
             Err(e) => failures.push(e),
         }
     }
+    if !pending_integration.is_empty() || !pending_both_integration.is_empty() {
+        eprintln!(
+            "integration fixtures pending Phase 2 prerequisites: {} fixtures ({}){} — set T4G_INTEGRATION=1 to run",
+            pending_integration.len(),
+            pending_integration.join(", "),
+            if pending_both_integration.is_empty() {
+                String::new()
+            } else {
+                format!(
+                    " + {} both-fixture integration segments ({})",
+                    pending_both_integration.len(),
+                    pending_both_integration.join(", ")
+                )
+            }
+        );
+    }
+    if integration && !unmet_requires.is_empty() {
+        eprintln!(
+            "note: requires {:?} not yet landed in Rust; integration fixtures ran against the current T4g workspace surface (T4G_INTEGRATION=1)",
+            unmet_requires
+        );
+    }
     if !failures.is_empty() {
         panic!(
-            "T4g fixtures: {}/{} passed, failures:\n{}",
+            "T4g fixtures: {}/{} passed, {} pending integration, failures:\n{}",
             passed,
             files.len(),
+            pending_integration.len(),
             failures.join("\n")
         );
     }
-    eprintln!("T4g fixtures: {}/{} PASS", passed, files.len());
+    eprintln!(
+        "T4g fixtures: {}/{} PASS ({} pending integration fixtures + {} pending both-integration segments, T4G_INTEGRATION={})",
+        passed,
+        files.len(),
+        pending_integration.len(),
+        pending_both_integration.len(),
+        integration
+    );
 }
-
 
 #[test]
 fn t4g_fixture_projection_metadata_matches_keys() {
@@ -3477,8 +3831,24 @@ fn t4g_fixture_projection_metadata_matches_keys() {
     assert!(!files.is_empty());
     let expected_sha = "90bbeb6b5eab24a41cab49a43eddf0119caa22f1c1d7a51f4ed45b1898e39fbf";
     for f in files {
+        let name = f
+            .file_name()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_default();
         let text = fs::read_to_string(&f).expect("read fixture");
         let def: Value = serde_json::from_str(&text).expect("parse fixture");
+        let meta = fixture_meta(&def, &name).unwrap_or_else(|e| panic!("{}", e));
+        assert_eq!(
+            def.get("scope").and_then(|v| v.as_str()),
+            Some(meta.scope.as_str()),
+            "scope mismatch in {:?}",
+            f
+        );
+        assert!(
+            !meta.requires.iter().any(|r| !KNOWN_PREREQS.contains(&r.as_str())),
+            "unknown requires in {:?}",
+            f
+        );
         let proj = def.get("projection").expect("projection");
         let keys: Vec<String> = proj
             .get("sliceKeys")
@@ -3498,5 +3868,21 @@ fn t4g_fixture_projection_metadata_matches_keys() {
             f
         );
         assert_eq!(def.get("schemaVersion").and_then(|v| v.as_i64()), Some(1));
+    }
+}
+
+#[test]
+fn t4g_state_field_whitelist_covers_slices() {
+    assert_eq!(T4G_EXTRA_STATE_FIELDS.len(), 42);
+    for f in T4F_EXTRA_STATE_FIELDS.iter().chain(T4G_EXTRA_STATE_FIELDS.iter()) {
+        assert!(is_allowed_state_field(f), "state whitelist missing {}", f);
+    }
+    let defaults = t4g_default_state_fields();
+    for f in T4G_EXTRA_STATE_FIELDS.iter() {
+        assert!(
+            defaults.iter().any(|x| x == f),
+            "default state fields missing {}",
+            f
+        );
     }
 }

@@ -1,0 +1,3468 @@
+{
+  "schema": "w4-service/v1",
+  "id": "w4-case-sync-serial",
+  "slice": "w4",
+  "description": "W4 sync serial queue order / _running dedupe / failure chain / enqueue-all scenarios",
+  "cases": [
+    {
+      "id": "w4-sync-serial-two-members",
+      "kind": "service",
+      "clock_ms": 1798156800000,
+      "state": {
+        "case_collections": [
+          {
+            "id": "c1",
+            "name": "Alpha",
+            "description": "desc",
+            "created_at": "2026-12-25T00:00:00.000Z",
+            "updated_at": "2026-12-25T00:10:00.000Z"
+          }
+        ],
+        "case_collection_tokens": [
+          {
+            "id": "m1",
+            "collection_id": "c1",
+            "token_address": "0x0000000000000000000000000000000000000001",
+            "platform": "fourmeme",
+            "note": "",
+            "token_meta": {
+              "payload": {
+                "name": "Token"
+              },
+              "blockTimeIso": "2026-12-25T00:00:00.000Z",
+              "sourceEventId": 1,
+              "platform": "fourmeme"
+            },
+            "sync_state": "pending",
+            "sync_error": null,
+            "sync_started_at": null,
+            "tick_count": 0,
+            "event_count": 0,
+            "tick_watermark_id": 0,
+            "event_watermark_id": 0,
+            "last_synced_at": null,
+            "added_at": "2026-12-25T00:00:01.000Z"
+          },
+          {
+            "id": "m2",
+            "collection_id": "c1",
+            "token_address": "0x0000000000000000000000000000000000000002",
+            "platform": "fourmeme",
+            "note": "",
+            "token_meta": {
+              "payload": {
+                "name": "Token"
+              },
+              "blockTimeIso": "2026-12-25T00:00:00.000Z",
+              "sourceEventId": 1,
+              "platform": "fourmeme"
+            },
+            "sync_state": "pending",
+            "sync_error": null,
+            "sync_started_at": null,
+            "tick_count": 0,
+            "event_count": 0,
+            "tick_watermark_id": 0,
+            "event_watermark_id": 0,
+            "last_synced_at": null,
+            "added_at": "2026-12-25T00:00:02.000Z"
+          },
+          {
+            "id": "m3",
+            "collection_id": "c1",
+            "token_address": "0x0000000000000000000000000000000000000003",
+            "platform": "fourmeme",
+            "note": "",
+            "token_meta": {
+              "payload": {
+                "name": "Token"
+              },
+              "blockTimeIso": "2026-12-25T00:00:00.000Z",
+              "sourceEventId": 1,
+              "platform": "fourmeme"
+            },
+            "sync_state": "pending",
+            "sync_error": null,
+            "sync_started_at": null,
+            "tick_count": 0,
+            "event_count": 0,
+            "tick_watermark_id": 0,
+            "event_watermark_id": 0,
+            "last_synced_at": null,
+            "added_at": "2026-12-25T00:00:03.000Z"
+          }
+        ],
+        "wss_events": [
+          {
+            "id": 5,
+            "token_address": "0x0000000000000000000000000000000000000001",
+            "platform": "fourmeme",
+            "kind": "token_create",
+            "payload": {
+              "name": "Token",
+              "symbol": "TKN"
+            },
+            "block_time": "2026-12-25T00:00:00.000Z"
+          },
+          {
+            "id": 6,
+            "token_address": "0x0000000000000000000000000000000000000001",
+            "platform": "fourmeme",
+            "kind": "graduation",
+            "payload": {
+              "name": "Token",
+              "symbol": "TKN"
+            },
+            "block_time": "2026-12-25T00:00:00.000Z"
+          },
+          {
+            "id": 7,
+            "token_address": "0x0000000000000000000000000000000000000002",
+            "platform": "fourmeme",
+            "kind": "token_quote_set",
+            "payload": {
+              "name": "Token",
+              "symbol": "TKN"
+            },
+            "block_time": "2026-12-25T00:00:00.000Z"
+          },
+          {
+            "id": 8,
+            "token_address": "0x0000000000000000000000000000000000000003",
+            "platform": "fourmeme",
+            "kind": "token_create",
+            "payload": {
+              "name": "Token",
+              "symbol": "TKN"
+            },
+            "block_time": "2026-12-25T00:00:00.000Z"
+          }
+        ],
+        "wss_price_ticks": [
+          {
+            "id": 1,
+            "token_address": "0x0000000000000000000000000000000000000001",
+            "tx_hash": "0xa1",
+            "log_index": 0,
+            "trade_type": "buy",
+            "trader_address": "0xtrader1",
+            "sender_address": "0xsender1",
+            "price_bnb": "0.001",
+            "price_usd": "0.6",
+            "bnb_amount": "0.01",
+            "token_amount": "1000",
+            "price_outlier": false,
+            "block_number": 1000,
+            "block_time": "2026-12-25T00:00:00.000Z",
+            "received_at": "2026-12-25T00:00:00.000Z",
+            "platform": "fourmeme",
+            "quote_token": null
+          },
+          {
+            "id": 2,
+            "token_address": "0x0000000000000000000000000000000000000001",
+            "tx_hash": "0xa2",
+            "log_index": 0,
+            "trade_type": "sell",
+            "trader_address": "0xtrader1",
+            "sender_address": null,
+            "price_bnb": "0.001",
+            "price_usd": "0.6",
+            "bnb_amount": "0.01",
+            "token_amount": "1000",
+            "price_outlier": false,
+            "block_number": 1000,
+            "block_time": "2026-12-25T00:00:00.000Z",
+            "received_at": "2026-12-25T00:00:00.000Z",
+            "platform": "fourmeme",
+            "quote_token": null
+          },
+          {
+            "id": 3,
+            "token_address": "0x0000000000000000000000000000000000000001",
+            "tx_hash": "0xa3",
+            "log_index": 0,
+            "trade_type": "buy",
+            "trader_address": "0xtrader1",
+            "sender_address": "0xsender1",
+            "price_bnb": "0.001",
+            "price_usd": "0.6",
+            "bnb_amount": "0.01",
+            "token_amount": "1000",
+            "price_outlier": false,
+            "block_number": 1000,
+            "block_time": "2026-12-25T00:00:00.000Z",
+            "received_at": "2026-12-25T00:00:00.000Z",
+            "platform": "flap",
+            "quote_token": null
+          },
+          {
+            "id": 4,
+            "token_address": "0x0000000000000000000000000000000000000002",
+            "tx_hash": "0xb1",
+            "log_index": 0,
+            "trade_type": "buy",
+            "trader_address": "0xtrader1",
+            "sender_address": "0xsender1",
+            "price_bnb": "0.001",
+            "price_usd": "0.6",
+            "bnb_amount": "0.01",
+            "token_amount": "1000",
+            "price_outlier": false,
+            "block_number": 1000,
+            "block_time": "2026-12-25T00:00:00.000Z",
+            "received_at": "2026-12-25T00:00:00.000Z",
+            "platform": "fourmeme",
+            "quote_token": "0xquote"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "enqueueSyncMany",
+          "args": {
+            "items": [
+              [
+                "c1",
+                "0x0000000000000000000000000000000000000001"
+              ],
+              [
+                "c1",
+                "0x0000000000000000000000000000000000000002"
+              ]
+            ]
+          }
+        },
+        {
+          "op": "awaitChain"
+        },
+        {
+          "op": "syncStatus",
+          "args": {
+            "id": "c1"
+          }
+        }
+      ],
+      "expect": {
+        "results": [
+          {
+            "ok": true,
+            "data": {
+              "results": [
+                {
+                  "queued": true,
+                  "key": "c1::0x0000000000000000000000000000000000000001"
+                },
+                {
+                  "queued": true,
+                  "key": "c1::0x0000000000000000000000000000000000000002"
+                }
+              ],
+              "running": [
+                "c1::0x0000000000000000000000000000000000000001",
+                "c1::0x0000000000000000000000000000000000000002"
+              ]
+            }
+          },
+          {
+            "ok": true,
+            "data": {
+              "settled": true
+            }
+          },
+          {
+            "ok": true,
+            "data": {
+              "summary": {
+                "total": 3,
+                "synced": 2,
+                "failed": 0,
+                "pending": 1,
+                "syncing": 0
+              },
+              "tokens": [
+                {
+                  "tokenAddress": "0x0000000000000000000000000000000000000001",
+                  "syncState": "synced",
+                  "syncError": null,
+                  "tickCount": 2,
+                  "eventCount": 2,
+                  "tickWatermarkId": 2,
+                  "eventWatermarkId": 6,
+                  "lastSyncedAt": "2026-12-25T00:00:00.000Z",
+                  "running": false
+                },
+                {
+                  "tokenAddress": "0x0000000000000000000000000000000000000002",
+                  "syncState": "synced",
+                  "syncError": null,
+                  "tickCount": 1,
+                  "eventCount": 1,
+                  "tickWatermarkId": 4,
+                  "eventWatermarkId": 7,
+                  "lastSyncedAt": "2026-12-25T00:00:00.000Z",
+                  "running": false
+                },
+                {
+                  "tokenAddress": "0x0000000000000000000000000000000000000003",
+                  "syncState": "pending",
+                  "syncError": null,
+                  "tickCount": 0,
+                  "eventCount": 0,
+                  "tickWatermarkId": 0,
+                  "eventWatermarkId": 0,
+                  "lastSyncedAt": null,
+                  "running": false
+                }
+              ]
+            }
+          }
+        ],
+        "final_state": {
+          "case_collections": [
+            {
+              "id": "c1",
+              "name": "Alpha",
+              "description": "desc",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:10:00.000Z"
+            }
+          ],
+          "case_collection_tokens": [
+            {
+              "id": "m1",
+              "collection_id": "c1",
+              "token_address": "0x0000000000000000000000000000000000000001",
+              "platform": "fourmeme",
+              "note": "",
+              "token_meta": {
+                "payload": {
+                  "name": "Token"
+                },
+                "blockTimeIso": "2026-12-25T00:00:00.000Z",
+                "sourceEventId": 1,
+                "platform": "fourmeme"
+              },
+              "sync_state": "synced",
+              "sync_error": null,
+              "sync_started_at": null,
+              "tick_count": 2,
+              "event_count": 2,
+              "tick_watermark_id": 2,
+              "event_watermark_id": 6,
+              "last_synced_at": "2026-12-25T00:00:00.000Z",
+              "added_at": "2026-12-25T00:00:01.000Z"
+            },
+            {
+              "id": "m2",
+              "collection_id": "c1",
+              "token_address": "0x0000000000000000000000000000000000000002",
+              "platform": "fourmeme",
+              "note": "",
+              "token_meta": {
+                "payload": {
+                  "name": "Token"
+                },
+                "blockTimeIso": "2026-12-25T00:00:00.000Z",
+                "sourceEventId": 1,
+                "platform": "fourmeme"
+              },
+              "sync_state": "synced",
+              "sync_error": null,
+              "sync_started_at": null,
+              "tick_count": 1,
+              "event_count": 1,
+              "tick_watermark_id": 4,
+              "event_watermark_id": 7,
+              "last_synced_at": "2026-12-25T00:00:00.000Z",
+              "added_at": "2026-12-25T00:00:02.000Z"
+            },
+            {
+              "id": "m3",
+              "collection_id": "c1",
+              "token_address": "0x0000000000000000000000000000000000000003",
+              "platform": "fourmeme",
+              "note": "",
+              "token_meta": {
+                "payload": {
+                  "name": "Token"
+                },
+                "blockTimeIso": "2026-12-25T00:00:00.000Z",
+                "sourceEventId": 1,
+                "platform": "fourmeme"
+              },
+              "sync_state": "pending",
+              "sync_error": null,
+              "sync_started_at": null,
+              "tick_count": 0,
+              "event_count": 0,
+              "tick_watermark_id": 0,
+              "event_watermark_id": 0,
+              "last_synced_at": null,
+              "added_at": "2026-12-25T00:00:03.000Z"
+            }
+          ],
+          "wss_events": [
+            {
+              "id": 5,
+              "token_address": "0x0000000000000000000000000000000000000001",
+              "platform": "fourmeme",
+              "kind": "token_create",
+              "payload": {
+                "name": "Token",
+                "symbol": "TKN"
+              },
+              "block_time": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": 6,
+              "token_address": "0x0000000000000000000000000000000000000001",
+              "platform": "fourmeme",
+              "kind": "graduation",
+              "payload": {
+                "name": "Token",
+                "symbol": "TKN"
+              },
+              "block_time": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": 7,
+              "token_address": "0x0000000000000000000000000000000000000002",
+              "platform": "fourmeme",
+              "kind": "token_quote_set",
+              "payload": {
+                "name": "Token",
+                "symbol": "TKN"
+              },
+              "block_time": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": 8,
+              "token_address": "0x0000000000000000000000000000000000000003",
+              "platform": "fourmeme",
+              "kind": "token_create",
+              "payload": {
+                "name": "Token",
+                "symbol": "TKN"
+              },
+              "block_time": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "wss_price_ticks": [
+            {
+              "id": 1,
+              "token_address": "0x0000000000000000000000000000000000000001",
+              "tx_hash": "0xa1",
+              "log_index": 0,
+              "trade_type": "buy",
+              "trader_address": "0xtrader1",
+              "sender_address": "0xsender1",
+              "price_bnb": "0.001",
+              "price_usd": "0.6",
+              "bnb_amount": "0.01",
+              "token_amount": "1000",
+              "price_outlier": false,
+              "block_number": 1000,
+              "block_time": "2026-12-25T00:00:00.000Z",
+              "received_at": "2026-12-25T00:00:00.000Z",
+              "platform": "fourmeme",
+              "quote_token": null
+            },
+            {
+              "id": 2,
+              "token_address": "0x0000000000000000000000000000000000000001",
+              "tx_hash": "0xa2",
+              "log_index": 0,
+              "trade_type": "sell",
+              "trader_address": "0xtrader1",
+              "sender_address": null,
+              "price_bnb": "0.001",
+              "price_usd": "0.6",
+              "bnb_amount": "0.01",
+              "token_amount": "1000",
+              "price_outlier": false,
+              "block_number": 1000,
+              "block_time": "2026-12-25T00:00:00.000Z",
+              "received_at": "2026-12-25T00:00:00.000Z",
+              "platform": "fourmeme",
+              "quote_token": null
+            },
+            {
+              "id": 3,
+              "token_address": "0x0000000000000000000000000000000000000001",
+              "tx_hash": "0xa3",
+              "log_index": 0,
+              "trade_type": "buy",
+              "trader_address": "0xtrader1",
+              "sender_address": "0xsender1",
+              "price_bnb": "0.001",
+              "price_usd": "0.6",
+              "bnb_amount": "0.01",
+              "token_amount": "1000",
+              "price_outlier": false,
+              "block_number": 1000,
+              "block_time": "2026-12-25T00:00:00.000Z",
+              "received_at": "2026-12-25T00:00:00.000Z",
+              "platform": "flap",
+              "quote_token": null
+            },
+            {
+              "id": 4,
+              "token_address": "0x0000000000000000000000000000000000000002",
+              "tx_hash": "0xb1",
+              "log_index": 0,
+              "trade_type": "buy",
+              "trader_address": "0xtrader1",
+              "sender_address": "0xsender1",
+              "price_bnb": "0.001",
+              "price_usd": "0.6",
+              "bnb_amount": "0.01",
+              "token_amount": "1000",
+              "price_outlier": false,
+              "block_number": 1000,
+              "block_time": "2026-12-25T00:00:00.000Z",
+              "received_at": "2026-12-25T00:00:00.000Z",
+              "platform": "fourmeme",
+              "quote_token": "0xquote"
+            }
+          ],
+          "case_events": [
+            {
+              "source_event_id": 5,
+              "collection_id": "c1",
+              "token_address": "0x0000000000000000000000000000000000000001",
+              "kind": "token_create",
+              "platform": "fourmeme",
+              "payload": {
+                "name": "Token",
+                "symbol": "TKN"
+              },
+              "block_time": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "source_event_id": 6,
+              "collection_id": "c1",
+              "token_address": "0x0000000000000000000000000000000000000001",
+              "kind": "graduation",
+              "platform": "fourmeme",
+              "payload": {
+                "name": "Token",
+                "symbol": "TKN"
+              },
+              "block_time": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "source_event_id": 7,
+              "collection_id": "c1",
+              "token_address": "0x0000000000000000000000000000000000000002",
+              "kind": "token_quote_set",
+              "platform": "fourmeme",
+              "payload": {
+                "name": "Token",
+                "symbol": "TKN"
+              },
+              "block_time": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "case_ticks": [
+            {
+              "source_tick_id": 1,
+              "collection_id": "c1",
+              "token_address": "0x0000000000000000000000000000000000000001",
+              "tx_hash": "0xa1",
+              "log_index": 0,
+              "trade_type": "buy",
+              "trader_address": "0xtrader1",
+              "sender_address": "0xsender1",
+              "price_bnb": "0.001",
+              "price_usd": "0.6",
+              "bnb_amount": "0.01",
+              "token_amount": "1000",
+              "price_outlier": false,
+              "block_number": 1000,
+              "block_time": "2026-12-25T00:00:00.000Z",
+              "received_at": "2026-12-25T00:00:00.000Z",
+              "platform": "fourmeme",
+              "quote_token": null
+            },
+            {
+              "source_tick_id": 2,
+              "collection_id": "c1",
+              "token_address": "0x0000000000000000000000000000000000000001",
+              "tx_hash": "0xa2",
+              "log_index": 0,
+              "trade_type": "sell",
+              "trader_address": "0xtrader1",
+              "sender_address": null,
+              "price_bnb": "0.001",
+              "price_usd": "0.6",
+              "bnb_amount": "0.01",
+              "token_amount": "1000",
+              "price_outlier": false,
+              "block_number": 1000,
+              "block_time": "2026-12-25T00:00:00.000Z",
+              "received_at": "2026-12-25T00:00:00.000Z",
+              "platform": "fourmeme",
+              "quote_token": null
+            },
+            {
+              "source_tick_id": 4,
+              "collection_id": "c1",
+              "token_address": "0x0000000000000000000000000000000000000002",
+              "tx_hash": "0xb1",
+              "log_index": 0,
+              "trade_type": "buy",
+              "trader_address": "0xtrader1",
+              "sender_address": "0xsender1",
+              "price_bnb": "0.001",
+              "price_usd": "0.6",
+              "bnb_amount": "0.01",
+              "token_amount": "1000",
+              "price_outlier": false,
+              "block_number": 1000,
+              "block_time": "2026-12-25T00:00:00.000Z",
+              "received_at": "2026-12-25T00:00:00.000Z",
+              "platform": "fourmeme",
+              "quote_token": "0xquote"
+            }
+          ]
+        },
+        "db_calls": [
+          {
+            "table": "case_collection_tokens",
+            "op": "select",
+            "columns": "id, platform, sync_state, sync_started_at, tick_watermark_id, event_watermark_id",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "body": {
+              "sync_state": "syncing",
+              "sync_started_at": "2026-12-25T00:00:00.000Z",
+              "sync_error": null
+            }
+          },
+          {
+            "table": "wss_events",
+            "op": "select",
+            "columns": "id, kind, platform, payload, block_time",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ],
+              [
+                "in",
+                "kind",
+                [
+                  "token_create",
+                  "graduation",
+                  "token_quote_set"
+                ]
+              ],
+              [
+                "gt",
+                "id",
+                0
+              ]
+            ],
+            "count": "exact",
+            "limit": 1000,
+            "body": null
+          },
+          {
+            "table": "case_events",
+            "op": "insert",
+            "filters": [],
+            "body": [
+              {
+                "source_event_id": 5,
+                "collection_id": "c1",
+                "token_address": "0x0000000000000000000000000000000000000001",
+                "kind": "token_create",
+                "platform": "fourmeme",
+                "payload": {
+                  "name": "Token",
+                  "symbol": "TKN"
+                },
+                "block_time": "2026-12-25T00:00:00.000Z"
+              },
+              {
+                "source_event_id": 6,
+                "collection_id": "c1",
+                "token_address": "0x0000000000000000000000000000000000000001",
+                "kind": "graduation",
+                "platform": "fourmeme",
+                "payload": {
+                  "name": "Token",
+                  "symbol": "TKN"
+                },
+                "block_time": "2026-12-25T00:00:00.000Z"
+              }
+            ]
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "body": {
+              "event_watermark_id": 6
+            }
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "id, token_address, tx_hash, log_index, trade_type, trader_address, sender_address, price_bnb, price_usd, bnb_amount, token_amount, price_outlier, block_number, block_time, received_at, platform, quote_token",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ],
+              [
+                "eq",
+                "platform",
+                "fourmeme"
+              ],
+              [
+                "gt",
+                "id",
+                0
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "limit": 500,
+            "body": null
+          },
+          {
+            "table": "case_ticks",
+            "op": "upsert",
+            "filters": [],
+            "body": [
+              {
+                "source_tick_id": 1,
+                "collection_id": "c1",
+                "token_address": "0x0000000000000000000000000000000000000001",
+                "tx_hash": "0xa1",
+                "log_index": 0,
+                "trade_type": "buy",
+                "trader_address": "0xtrader1",
+                "sender_address": "0xsender1",
+                "price_bnb": "0.001",
+                "price_usd": "0.6",
+                "bnb_amount": "0.01",
+                "token_amount": "1000",
+                "price_outlier": false,
+                "block_number": 1000,
+                "block_time": "2026-12-25T00:00:00.000Z",
+                "received_at": "2026-12-25T00:00:00.000Z",
+                "platform": "fourmeme",
+                "quote_token": null
+              },
+              {
+                "source_tick_id": 2,
+                "collection_id": "c1",
+                "token_address": "0x0000000000000000000000000000000000000001",
+                "tx_hash": "0xa2",
+                "log_index": 0,
+                "trade_type": "sell",
+                "trader_address": "0xtrader1",
+                "sender_address": null,
+                "price_bnb": "0.001",
+                "price_usd": "0.6",
+                "bnb_amount": "0.01",
+                "token_amount": "1000",
+                "price_outlier": false,
+                "block_number": 1000,
+                "block_time": "2026-12-25T00:00:00.000Z",
+                "received_at": "2026-12-25T00:00:00.000Z",
+                "platform": "fourmeme",
+                "quote_token": null
+              }
+            ]
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "body": {
+              "tick_watermark_id": 2
+            }
+          },
+          {
+            "table": "case_ticks",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "case_events",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "body": {
+              "sync_state": "synced",
+              "sync_error": null,
+              "sync_started_at": null,
+              "last_synced_at": "2026-12-25T00:00:00.000Z",
+              "tick_count": 2,
+              "event_count": 2
+            }
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "select",
+            "columns": "id, platform, sync_state, sync_started_at, tick_watermark_id, event_watermark_id",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000002"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000002"
+              ]
+            ],
+            "body": {
+              "sync_state": "syncing",
+              "sync_started_at": "2026-12-25T00:00:00.000Z",
+              "sync_error": null
+            }
+          },
+          {
+            "table": "wss_events",
+            "op": "select",
+            "columns": "id, kind, platform, payload, block_time",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000002"
+              ],
+              [
+                "in",
+                "kind",
+                [
+                  "token_create",
+                  "graduation",
+                  "token_quote_set"
+                ]
+              ],
+              [
+                "gt",
+                "id",
+                0
+              ]
+            ],
+            "count": "exact",
+            "limit": 1000,
+            "body": null
+          },
+          {
+            "table": "case_events",
+            "op": "insert",
+            "filters": [],
+            "body": [
+              {
+                "source_event_id": 7,
+                "collection_id": "c1",
+                "token_address": "0x0000000000000000000000000000000000000002",
+                "kind": "token_quote_set",
+                "platform": "fourmeme",
+                "payload": {
+                  "name": "Token",
+                  "symbol": "TKN"
+                },
+                "block_time": "2026-12-25T00:00:00.000Z"
+              }
+            ]
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000002"
+              ]
+            ],
+            "body": {
+              "event_watermark_id": 7
+            }
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "id, token_address, tx_hash, log_index, trade_type, trader_address, sender_address, price_bnb, price_usd, bnb_amount, token_amount, price_outlier, block_number, block_time, received_at, platform, quote_token",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000002"
+              ],
+              [
+                "eq",
+                "platform",
+                "fourmeme"
+              ],
+              [
+                "gt",
+                "id",
+                0
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "limit": 500,
+            "body": null
+          },
+          {
+            "table": "case_ticks",
+            "op": "upsert",
+            "filters": [],
+            "body": [
+              {
+                "source_tick_id": 4,
+                "collection_id": "c1",
+                "token_address": "0x0000000000000000000000000000000000000002",
+                "tx_hash": "0xb1",
+                "log_index": 0,
+                "trade_type": "buy",
+                "trader_address": "0xtrader1",
+                "sender_address": "0xsender1",
+                "price_bnb": "0.001",
+                "price_usd": "0.6",
+                "bnb_amount": "0.01",
+                "token_amount": "1000",
+                "price_outlier": false,
+                "block_number": 1000,
+                "block_time": "2026-12-25T00:00:00.000Z",
+                "received_at": "2026-12-25T00:00:00.000Z",
+                "platform": "fourmeme",
+                "quote_token": "0xquote"
+              }
+            ]
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000002"
+              ]
+            ],
+            "body": {
+              "tick_watermark_id": 4
+            }
+          },
+          {
+            "table": "case_ticks",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000002"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "case_events",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000002"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000002"
+              ]
+            ],
+            "body": {
+              "sync_state": "synced",
+              "sync_error": null,
+              "sync_started_at": null,
+              "last_synced_at": "2026-12-25T00:00:00.000Z",
+              "tick_count": 1,
+              "event_count": 1
+            }
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "sync_state",
+                "syncing"
+              ],
+              [
+                "lt",
+                "sync_started_at",
+                "2026-12-25T00:00:00.000Z"
+              ]
+            ],
+            "body": {
+              "sync_state": "failed",
+              "sync_error": "web-server 重启中断（可重试）"
+            }
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "select",
+            "columns": "token_address, sync_state, sync_error, tick_count, event_count, tick_watermark_id, event_watermark_id, last_synced_at",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "order",
+                "added_at",
+                "asc"
+              ]
+            ],
+            "limit": 10000,
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w4-sync-dedupe-same-key",
+      "kind": "service",
+      "clock_ms": 1798156800000,
+      "state": {
+        "case_collections": [
+          {
+            "id": "c1",
+            "name": "Alpha",
+            "description": "desc",
+            "created_at": "2026-12-25T00:00:00.000Z",
+            "updated_at": "2026-12-25T00:10:00.000Z"
+          }
+        ],
+        "case_collection_tokens": [
+          {
+            "id": "m1",
+            "collection_id": "c1",
+            "token_address": "0x0000000000000000000000000000000000000001",
+            "platform": "fourmeme",
+            "note": "",
+            "token_meta": {
+              "payload": {
+                "name": "Token"
+              },
+              "blockTimeIso": "2026-12-25T00:00:00.000Z",
+              "sourceEventId": 1,
+              "platform": "fourmeme"
+            },
+            "sync_state": "pending",
+            "sync_error": null,
+            "sync_started_at": null,
+            "tick_count": 0,
+            "event_count": 0,
+            "tick_watermark_id": 0,
+            "event_watermark_id": 0,
+            "last_synced_at": null,
+            "added_at": "2026-12-25T00:00:01.000Z"
+          },
+          {
+            "id": "m4",
+            "collection_id": "c1",
+            "token_address": "0xabcdef0123456789abcdef0123456789abcdef01",
+            "platform": "fourmeme",
+            "note": "",
+            "token_meta": {
+              "payload": {
+                "name": "Token"
+              },
+              "blockTimeIso": "2026-12-25T00:00:00.000Z",
+              "sourceEventId": 1,
+              "platform": "fourmeme"
+            },
+            "sync_state": "pending",
+            "sync_error": null,
+            "sync_started_at": null,
+            "tick_count": 0,
+            "event_count": 0,
+            "tick_watermark_id": 0,
+            "event_watermark_id": 0,
+            "last_synced_at": null,
+            "added_at": "2026-12-25T00:00:01.000Z"
+          }
+        ],
+        "wss_price_ticks": [
+          {
+            "id": 1,
+            "token_address": "0x0000000000000000000000000000000000000001",
+            "tx_hash": "0xtx1",
+            "log_index": 0,
+            "trade_type": "buy",
+            "trader_address": "0xtrader1",
+            "sender_address": "0xsender1",
+            "price_bnb": "0.001",
+            "price_usd": "0.6",
+            "bnb_amount": "0.01",
+            "token_amount": "1000",
+            "price_outlier": false,
+            "block_number": 1000,
+            "block_time": "2026-12-25T00:00:00.000Z",
+            "received_at": "2026-12-25T00:00:00.000Z",
+            "platform": "fourmeme",
+            "quote_token": null
+          },
+          {
+            "id": 2,
+            "token_address": "0xabcdef0123456789abcdef0123456789abcdef01",
+            "tx_hash": "0xal",
+            "log_index": 0,
+            "trade_type": "buy",
+            "trader_address": "0xtrader1",
+            "sender_address": "0xsender1",
+            "price_bnb": "0.001",
+            "price_usd": "0.6",
+            "bnb_amount": "0.01",
+            "token_amount": "1000",
+            "price_outlier": false,
+            "block_number": 1000,
+            "block_time": "2026-12-25T00:00:00.000Z",
+            "received_at": "2026-12-25T00:00:00.000Z",
+            "platform": "fourmeme",
+            "quote_token": null
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "enqueueSyncMany",
+          "args": {
+            "items": [
+              [
+                "c1",
+                "0x0000000000000000000000000000000000000001"
+              ],
+              [
+                "c1",
+                "0xabcdef0123456789abcdef0123456789abcdef01"
+              ],
+              [
+                "c1",
+                "0xABCDEF0123456789ABCDEF0123456789ABCDEF01"
+              ],
+              [
+                "c1",
+                "0x0000000000000000000000000000000000000002"
+              ]
+            ]
+          }
+        },
+        {
+          "op": "awaitChain"
+        },
+        {
+          "op": "syncStatus",
+          "args": {
+            "id": "c1"
+          }
+        }
+      ],
+      "expect": {
+        "results": [
+          {
+            "ok": true,
+            "data": {
+              "results": [
+                {
+                  "queued": true,
+                  "key": "c1::0x0000000000000000000000000000000000000001"
+                },
+                {
+                  "queued": true,
+                  "key": "c1::0xabcdef0123456789abcdef0123456789abcdef01"
+                },
+                {
+                  "queued": false,
+                  "key": "c1::0xabcdef0123456789abcdef0123456789abcdef01"
+                },
+                {
+                  "queued": true,
+                  "key": "c1::0x0000000000000000000000000000000000000002"
+                }
+              ],
+              "running": [
+                "c1::0x0000000000000000000000000000000000000001",
+                "c1::0x0000000000000000000000000000000000000002",
+                "c1::0xabcdef0123456789abcdef0123456789abcdef01"
+              ]
+            }
+          },
+          {
+            "ok": true,
+            "data": {
+              "settled": true
+            }
+          },
+          {
+            "ok": true,
+            "data": {
+              "summary": {
+                "total": 2,
+                "synced": 2,
+                "failed": 0,
+                "pending": 0,
+                "syncing": 0
+              },
+              "tokens": [
+                {
+                  "tokenAddress": "0x0000000000000000000000000000000000000001",
+                  "syncState": "synced",
+                  "syncError": null,
+                  "tickCount": 1,
+                  "eventCount": 0,
+                  "tickWatermarkId": 1,
+                  "eventWatermarkId": 0,
+                  "lastSyncedAt": "2026-12-25T00:00:00.000Z",
+                  "running": false
+                },
+                {
+                  "tokenAddress": "0xabcdef0123456789abcdef0123456789abcdef01",
+                  "syncState": "synced",
+                  "syncError": null,
+                  "tickCount": 1,
+                  "eventCount": 0,
+                  "tickWatermarkId": 2,
+                  "eventWatermarkId": 0,
+                  "lastSyncedAt": "2026-12-25T00:00:00.000Z",
+                  "running": false
+                }
+              ]
+            }
+          }
+        ],
+        "final_state": {
+          "case_collections": [
+            {
+              "id": "c1",
+              "name": "Alpha",
+              "description": "desc",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:10:00.000Z"
+            }
+          ],
+          "case_collection_tokens": [
+            {
+              "id": "m1",
+              "collection_id": "c1",
+              "token_address": "0x0000000000000000000000000000000000000001",
+              "platform": "fourmeme",
+              "note": "",
+              "token_meta": {
+                "payload": {
+                  "name": "Token"
+                },
+                "blockTimeIso": "2026-12-25T00:00:00.000Z",
+                "sourceEventId": 1,
+                "platform": "fourmeme"
+              },
+              "sync_state": "synced",
+              "sync_error": null,
+              "sync_started_at": null,
+              "tick_count": 1,
+              "event_count": 0,
+              "tick_watermark_id": 1,
+              "event_watermark_id": 0,
+              "last_synced_at": "2026-12-25T00:00:00.000Z",
+              "added_at": "2026-12-25T00:00:01.000Z"
+            },
+            {
+              "id": "m4",
+              "collection_id": "c1",
+              "token_address": "0xabcdef0123456789abcdef0123456789abcdef01",
+              "platform": "fourmeme",
+              "note": "",
+              "token_meta": {
+                "payload": {
+                  "name": "Token"
+                },
+                "blockTimeIso": "2026-12-25T00:00:00.000Z",
+                "sourceEventId": 1,
+                "platform": "fourmeme"
+              },
+              "sync_state": "synced",
+              "sync_error": null,
+              "sync_started_at": null,
+              "tick_count": 1,
+              "event_count": 0,
+              "tick_watermark_id": 2,
+              "event_watermark_id": 0,
+              "last_synced_at": "2026-12-25T00:00:00.000Z",
+              "added_at": "2026-12-25T00:00:01.000Z"
+            }
+          ],
+          "wss_price_ticks": [
+            {
+              "id": 1,
+              "token_address": "0x0000000000000000000000000000000000000001",
+              "tx_hash": "0xtx1",
+              "log_index": 0,
+              "trade_type": "buy",
+              "trader_address": "0xtrader1",
+              "sender_address": "0xsender1",
+              "price_bnb": "0.001",
+              "price_usd": "0.6",
+              "bnb_amount": "0.01",
+              "token_amount": "1000",
+              "price_outlier": false,
+              "block_number": 1000,
+              "block_time": "2026-12-25T00:00:00.000Z",
+              "received_at": "2026-12-25T00:00:00.000Z",
+              "platform": "fourmeme",
+              "quote_token": null
+            },
+            {
+              "id": 2,
+              "token_address": "0xabcdef0123456789abcdef0123456789abcdef01",
+              "tx_hash": "0xal",
+              "log_index": 0,
+              "trade_type": "buy",
+              "trader_address": "0xtrader1",
+              "sender_address": "0xsender1",
+              "price_bnb": "0.001",
+              "price_usd": "0.6",
+              "bnb_amount": "0.01",
+              "token_amount": "1000",
+              "price_outlier": false,
+              "block_number": 1000,
+              "block_time": "2026-12-25T00:00:00.000Z",
+              "received_at": "2026-12-25T00:00:00.000Z",
+              "platform": "fourmeme",
+              "quote_token": null
+            }
+          ],
+          "wss_events": [],
+          "case_ticks": [
+            {
+              "source_tick_id": 1,
+              "collection_id": "c1",
+              "token_address": "0x0000000000000000000000000000000000000001",
+              "tx_hash": "0xtx1",
+              "log_index": 0,
+              "trade_type": "buy",
+              "trader_address": "0xtrader1",
+              "sender_address": "0xsender1",
+              "price_bnb": "0.001",
+              "price_usd": "0.6",
+              "bnb_amount": "0.01",
+              "token_amount": "1000",
+              "price_outlier": false,
+              "block_number": 1000,
+              "block_time": "2026-12-25T00:00:00.000Z",
+              "received_at": "2026-12-25T00:00:00.000Z",
+              "platform": "fourmeme",
+              "quote_token": null
+            },
+            {
+              "source_tick_id": 2,
+              "collection_id": "c1",
+              "token_address": "0xabcdef0123456789abcdef0123456789abcdef01",
+              "tx_hash": "0xal",
+              "log_index": 0,
+              "trade_type": "buy",
+              "trader_address": "0xtrader1",
+              "sender_address": "0xsender1",
+              "price_bnb": "0.001",
+              "price_usd": "0.6",
+              "bnb_amount": "0.01",
+              "token_amount": "1000",
+              "price_outlier": false,
+              "block_number": 1000,
+              "block_time": "2026-12-25T00:00:00.000Z",
+              "received_at": "2026-12-25T00:00:00.000Z",
+              "platform": "fourmeme",
+              "quote_token": null
+            }
+          ],
+          "case_events": []
+        },
+        "db_calls": [
+          {
+            "table": "case_collection_tokens",
+            "op": "select",
+            "columns": "id, platform, sync_state, sync_started_at, tick_watermark_id, event_watermark_id",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "body": {
+              "sync_state": "syncing",
+              "sync_started_at": "2026-12-25T00:00:00.000Z",
+              "sync_error": null
+            }
+          },
+          {
+            "table": "wss_events",
+            "op": "select",
+            "columns": "id, kind, platform, payload, block_time",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ],
+              [
+                "in",
+                "kind",
+                [
+                  "token_create",
+                  "graduation",
+                  "token_quote_set"
+                ]
+              ],
+              [
+                "gt",
+                "id",
+                0
+              ]
+            ],
+            "count": "exact",
+            "limit": 1000,
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "id, token_address, tx_hash, log_index, trade_type, trader_address, sender_address, price_bnb, price_usd, bnb_amount, token_amount, price_outlier, block_number, block_time, received_at, platform, quote_token",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ],
+              [
+                "eq",
+                "platform",
+                "fourmeme"
+              ],
+              [
+                "gt",
+                "id",
+                0
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "limit": 500,
+            "body": null
+          },
+          {
+            "table": "case_ticks",
+            "op": "upsert",
+            "filters": [],
+            "body": [
+              {
+                "source_tick_id": 1,
+                "collection_id": "c1",
+                "token_address": "0x0000000000000000000000000000000000000001",
+                "tx_hash": "0xtx1",
+                "log_index": 0,
+                "trade_type": "buy",
+                "trader_address": "0xtrader1",
+                "sender_address": "0xsender1",
+                "price_bnb": "0.001",
+                "price_usd": "0.6",
+                "bnb_amount": "0.01",
+                "token_amount": "1000",
+                "price_outlier": false,
+                "block_number": 1000,
+                "block_time": "2026-12-25T00:00:00.000Z",
+                "received_at": "2026-12-25T00:00:00.000Z",
+                "platform": "fourmeme",
+                "quote_token": null
+              }
+            ]
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "body": {
+              "tick_watermark_id": 1
+            }
+          },
+          {
+            "table": "case_ticks",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "case_events",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "body": {
+              "sync_state": "synced",
+              "sync_error": null,
+              "sync_started_at": null,
+              "last_synced_at": "2026-12-25T00:00:00.000Z",
+              "tick_count": 1,
+              "event_count": 0
+            }
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "select",
+            "columns": "id, platform, sync_state, sync_started_at, tick_watermark_id, event_watermark_id",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0xabcdef0123456789abcdef0123456789abcdef01"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0xabcdef0123456789abcdef0123456789abcdef01"
+              ]
+            ],
+            "body": {
+              "sync_state": "syncing",
+              "sync_started_at": "2026-12-25T00:00:00.000Z",
+              "sync_error": null
+            }
+          },
+          {
+            "table": "wss_events",
+            "op": "select",
+            "columns": "id, kind, platform, payload, block_time",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0xabcdef0123456789abcdef0123456789abcdef01"
+              ],
+              [
+                "in",
+                "kind",
+                [
+                  "token_create",
+                  "graduation",
+                  "token_quote_set"
+                ]
+              ],
+              [
+                "gt",
+                "id",
+                0
+              ]
+            ],
+            "count": "exact",
+            "limit": 1000,
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "id, token_address, tx_hash, log_index, trade_type, trader_address, sender_address, price_bnb, price_usd, bnb_amount, token_amount, price_outlier, block_number, block_time, received_at, platform, quote_token",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0xabcdef0123456789abcdef0123456789abcdef01"
+              ],
+              [
+                "eq",
+                "platform",
+                "fourmeme"
+              ],
+              [
+                "gt",
+                "id",
+                0
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "limit": 500,
+            "body": null
+          },
+          {
+            "table": "case_ticks",
+            "op": "upsert",
+            "filters": [],
+            "body": [
+              {
+                "source_tick_id": 2,
+                "collection_id": "c1",
+                "token_address": "0xabcdef0123456789abcdef0123456789abcdef01",
+                "tx_hash": "0xal",
+                "log_index": 0,
+                "trade_type": "buy",
+                "trader_address": "0xtrader1",
+                "sender_address": "0xsender1",
+                "price_bnb": "0.001",
+                "price_usd": "0.6",
+                "bnb_amount": "0.01",
+                "token_amount": "1000",
+                "price_outlier": false,
+                "block_number": 1000,
+                "block_time": "2026-12-25T00:00:00.000Z",
+                "received_at": "2026-12-25T00:00:00.000Z",
+                "platform": "fourmeme",
+                "quote_token": null
+              }
+            ]
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0xabcdef0123456789abcdef0123456789abcdef01"
+              ]
+            ],
+            "body": {
+              "tick_watermark_id": 2
+            }
+          },
+          {
+            "table": "case_ticks",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0xabcdef0123456789abcdef0123456789abcdef01"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "case_events",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0xabcdef0123456789abcdef0123456789abcdef01"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0xabcdef0123456789abcdef0123456789abcdef01"
+              ]
+            ],
+            "body": {
+              "sync_state": "synced",
+              "sync_error": null,
+              "sync_started_at": null,
+              "last_synced_at": "2026-12-25T00:00:00.000Z",
+              "tick_count": 1,
+              "event_count": 0
+            }
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "select",
+            "columns": "id, platform, sync_state, sync_started_at, tick_watermark_id, event_watermark_id",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000002"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "sync_state",
+                "syncing"
+              ],
+              [
+                "lt",
+                "sync_started_at",
+                "2026-12-25T00:00:00.000Z"
+              ]
+            ],
+            "body": {
+              "sync_state": "failed",
+              "sync_error": "web-server 重启中断（可重试）"
+            }
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "select",
+            "columns": "token_address, sync_state, sync_error, tick_count, event_count, tick_watermark_id, event_watermark_id, last_synced_at",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "order",
+                "added_at",
+                "asc"
+              ]
+            ],
+            "limit": 10000,
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w4-sync-failure-chain-continues",
+      "kind": "service",
+      "clock_ms": 1798156800000,
+      "state": {
+        "case_collections": [
+          {
+            "id": "c1",
+            "name": "Alpha",
+            "description": "desc",
+            "created_at": "2026-12-25T00:00:00.000Z",
+            "updated_at": "2026-12-25T00:10:00.000Z"
+          }
+        ],
+        "case_collection_tokens": [
+          {
+            "id": "m1",
+            "collection_id": "c1",
+            "token_address": "0x0000000000000000000000000000000000000001",
+            "platform": "fourmeme",
+            "note": "",
+            "token_meta": {
+              "payload": {
+                "name": "Token"
+              },
+              "blockTimeIso": "2026-12-25T00:00:00.000Z",
+              "sourceEventId": 1,
+              "platform": "fourmeme"
+            },
+            "sync_state": "pending",
+            "sync_error": null,
+            "sync_started_at": null,
+            "tick_count": 0,
+            "event_count": 0,
+            "tick_watermark_id": 0,
+            "event_watermark_id": 0,
+            "last_synced_at": null,
+            "added_at": "2026-12-25T00:00:01.000Z"
+          },
+          {
+            "id": "m2",
+            "collection_id": "c1",
+            "token_address": "0x0000000000000000000000000000000000000002",
+            "platform": "fourmeme",
+            "note": "",
+            "token_meta": {
+              "payload": {
+                "name": "Token"
+              },
+              "blockTimeIso": "2026-12-25T00:00:00.000Z",
+              "sourceEventId": 1,
+              "platform": "fourmeme"
+            },
+            "sync_state": "pending",
+            "sync_error": null,
+            "sync_started_at": null,
+            "tick_count": 0,
+            "event_count": 0,
+            "tick_watermark_id": 0,
+            "event_watermark_id": 0,
+            "last_synced_at": null,
+            "added_at": "2026-12-25T00:00:02.000Z"
+          }
+        ],
+        "wss_price_ticks": [
+          {
+            "id": 2,
+            "token_address": "0x0000000000000000000000000000000000000002",
+            "tx_hash": "0xb2",
+            "log_index": 0,
+            "trade_type": "buy",
+            "trader_address": "0xtrader1",
+            "sender_address": "0xsender1",
+            "price_bnb": "0.001",
+            "price_usd": "0.6",
+            "bnb_amount": "0.01",
+            "token_amount": "1000",
+            "price_outlier": false,
+            "block_number": 1000,
+            "block_time": "2026-12-25T00:00:00.000Z",
+            "received_at": "2026-12-25T00:00:00.000Z",
+            "platform": "fourmeme",
+            "quote_token": null
+          }
+        ]
+      },
+      "errors": {
+        "wss_price_ticks.select": [
+          {
+            "message": "tick-boom",
+            "code": "XX000"
+          },
+          null,
+          null,
+          null
+        ]
+      },
+      "steps": [
+        {
+          "op": "enqueueSyncMany",
+          "args": {
+            "items": [
+              [
+                "c1",
+                "0x0000000000000000000000000000000000000001"
+              ],
+              [
+                "c1",
+                "0x0000000000000000000000000000000000000002"
+              ]
+            ]
+          }
+        },
+        {
+          "op": "awaitChain"
+        },
+        {
+          "op": "syncStatus",
+          "args": {
+            "id": "c1"
+          }
+        }
+      ],
+      "expect": {
+        "results": [
+          {
+            "ok": true,
+            "data": {
+              "results": [
+                {
+                  "queued": true,
+                  "key": "c1::0x0000000000000000000000000000000000000001"
+                },
+                {
+                  "queued": true,
+                  "key": "c1::0x0000000000000000000000000000000000000002"
+                }
+              ],
+              "running": [
+                "c1::0x0000000000000000000000000000000000000001",
+                "c1::0x0000000000000000000000000000000000000002"
+              ]
+            }
+          },
+          {
+            "ok": true,
+            "data": {
+              "settled": true
+            }
+          },
+          {
+            "ok": true,
+            "data": {
+              "summary": {
+                "total": 2,
+                "synced": 1,
+                "failed": 1,
+                "pending": 0,
+                "syncing": 0
+              },
+              "tokens": [
+                {
+                  "tokenAddress": "0x0000000000000000000000000000000000000001",
+                  "syncState": "failed",
+                  "syncError": "ticks 拉取失败: tick-boom",
+                  "tickCount": 0,
+                  "eventCount": 0,
+                  "tickWatermarkId": 0,
+                  "eventWatermarkId": 0,
+                  "lastSyncedAt": null,
+                  "running": false
+                },
+                {
+                  "tokenAddress": "0x0000000000000000000000000000000000000002",
+                  "syncState": "synced",
+                  "syncError": null,
+                  "tickCount": 1,
+                  "eventCount": 0,
+                  "tickWatermarkId": 2,
+                  "eventWatermarkId": 0,
+                  "lastSyncedAt": "2026-12-25T00:00:00.000Z",
+                  "running": false
+                }
+              ]
+            }
+          }
+        ],
+        "final_state": {
+          "case_collections": [
+            {
+              "id": "c1",
+              "name": "Alpha",
+              "description": "desc",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:10:00.000Z"
+            }
+          ],
+          "case_collection_tokens": [
+            {
+              "id": "m1",
+              "collection_id": "c1",
+              "token_address": "0x0000000000000000000000000000000000000001",
+              "platform": "fourmeme",
+              "note": "",
+              "token_meta": {
+                "payload": {
+                  "name": "Token"
+                },
+                "blockTimeIso": "2026-12-25T00:00:00.000Z",
+                "sourceEventId": 1,
+                "platform": "fourmeme"
+              },
+              "sync_state": "failed",
+              "sync_error": "ticks 拉取失败: tick-boom",
+              "sync_started_at": "2026-12-25T00:00:00.000Z",
+              "tick_count": 0,
+              "event_count": 0,
+              "tick_watermark_id": 0,
+              "event_watermark_id": 0,
+              "last_synced_at": null,
+              "added_at": "2026-12-25T00:00:01.000Z"
+            },
+            {
+              "id": "m2",
+              "collection_id": "c1",
+              "token_address": "0x0000000000000000000000000000000000000002",
+              "platform": "fourmeme",
+              "note": "",
+              "token_meta": {
+                "payload": {
+                  "name": "Token"
+                },
+                "blockTimeIso": "2026-12-25T00:00:00.000Z",
+                "sourceEventId": 1,
+                "platform": "fourmeme"
+              },
+              "sync_state": "synced",
+              "sync_error": null,
+              "sync_started_at": null,
+              "tick_count": 1,
+              "event_count": 0,
+              "tick_watermark_id": 2,
+              "event_watermark_id": 0,
+              "last_synced_at": "2026-12-25T00:00:00.000Z",
+              "added_at": "2026-12-25T00:00:02.000Z"
+            }
+          ],
+          "wss_price_ticks": [
+            {
+              "id": 2,
+              "token_address": "0x0000000000000000000000000000000000000002",
+              "tx_hash": "0xb2",
+              "log_index": 0,
+              "trade_type": "buy",
+              "trader_address": "0xtrader1",
+              "sender_address": "0xsender1",
+              "price_bnb": "0.001",
+              "price_usd": "0.6",
+              "bnb_amount": "0.01",
+              "token_amount": "1000",
+              "price_outlier": false,
+              "block_number": 1000,
+              "block_time": "2026-12-25T00:00:00.000Z",
+              "received_at": "2026-12-25T00:00:00.000Z",
+              "platform": "fourmeme",
+              "quote_token": null
+            }
+          ],
+          "wss_events": [],
+          "case_ticks": [
+            {
+              "source_tick_id": 2,
+              "collection_id": "c1",
+              "token_address": "0x0000000000000000000000000000000000000002",
+              "tx_hash": "0xb2",
+              "log_index": 0,
+              "trade_type": "buy",
+              "trader_address": "0xtrader1",
+              "sender_address": "0xsender1",
+              "price_bnb": "0.001",
+              "price_usd": "0.6",
+              "bnb_amount": "0.01",
+              "token_amount": "1000",
+              "price_outlier": false,
+              "block_number": 1000,
+              "block_time": "2026-12-25T00:00:00.000Z",
+              "received_at": "2026-12-25T00:00:00.000Z",
+              "platform": "fourmeme",
+              "quote_token": null
+            }
+          ],
+          "case_events": []
+        },
+        "db_calls": [
+          {
+            "table": "case_collection_tokens",
+            "op": "select",
+            "columns": "id, platform, sync_state, sync_started_at, tick_watermark_id, event_watermark_id",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "body": {
+              "sync_state": "syncing",
+              "sync_started_at": "2026-12-25T00:00:00.000Z",
+              "sync_error": null
+            }
+          },
+          {
+            "table": "wss_events",
+            "op": "select",
+            "columns": "id, kind, platform, payload, block_time",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ],
+              [
+                "in",
+                "kind",
+                [
+                  "token_create",
+                  "graduation",
+                  "token_quote_set"
+                ]
+              ],
+              [
+                "gt",
+                "id",
+                0
+              ]
+            ],
+            "count": "exact",
+            "limit": 1000,
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "id, token_address, tx_hash, log_index, trade_type, trader_address, sender_address, price_bnb, price_usd, bnb_amount, token_amount, price_outlier, block_number, block_time, received_at, platform, quote_token",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ],
+              [
+                "eq",
+                "platform",
+                "fourmeme"
+              ],
+              [
+                "gt",
+                "id",
+                0
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "limit": 500,
+            "body": null
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "body": {
+              "sync_state": "failed",
+              "sync_error": "ticks 拉取失败: tick-boom"
+            }
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "select",
+            "columns": "id, platform, sync_state, sync_started_at, tick_watermark_id, event_watermark_id",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000002"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000002"
+              ]
+            ],
+            "body": {
+              "sync_state": "syncing",
+              "sync_started_at": "2026-12-25T00:00:00.000Z",
+              "sync_error": null
+            }
+          },
+          {
+            "table": "wss_events",
+            "op": "select",
+            "columns": "id, kind, platform, payload, block_time",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000002"
+              ],
+              [
+                "in",
+                "kind",
+                [
+                  "token_create",
+                  "graduation",
+                  "token_quote_set"
+                ]
+              ],
+              [
+                "gt",
+                "id",
+                0
+              ]
+            ],
+            "count": "exact",
+            "limit": 1000,
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "id, token_address, tx_hash, log_index, trade_type, trader_address, sender_address, price_bnb, price_usd, bnb_amount, token_amount, price_outlier, block_number, block_time, received_at, platform, quote_token",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000002"
+              ],
+              [
+                "eq",
+                "platform",
+                "fourmeme"
+              ],
+              [
+                "gt",
+                "id",
+                0
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "limit": 500,
+            "body": null
+          },
+          {
+            "table": "case_ticks",
+            "op": "upsert",
+            "filters": [],
+            "body": [
+              {
+                "source_tick_id": 2,
+                "collection_id": "c1",
+                "token_address": "0x0000000000000000000000000000000000000002",
+                "tx_hash": "0xb2",
+                "log_index": 0,
+                "trade_type": "buy",
+                "trader_address": "0xtrader1",
+                "sender_address": "0xsender1",
+                "price_bnb": "0.001",
+                "price_usd": "0.6",
+                "bnb_amount": "0.01",
+                "token_amount": "1000",
+                "price_outlier": false,
+                "block_number": 1000,
+                "block_time": "2026-12-25T00:00:00.000Z",
+                "received_at": "2026-12-25T00:00:00.000Z",
+                "platform": "fourmeme",
+                "quote_token": null
+              }
+            ]
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000002"
+              ]
+            ],
+            "body": {
+              "tick_watermark_id": 2
+            }
+          },
+          {
+            "table": "case_ticks",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000002"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "case_events",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000002"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000002"
+              ]
+            ],
+            "body": {
+              "sync_state": "synced",
+              "sync_error": null,
+              "sync_started_at": null,
+              "last_synced_at": "2026-12-25T00:00:00.000Z",
+              "tick_count": 1,
+              "event_count": 0
+            }
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "sync_state",
+                "syncing"
+              ],
+              [
+                "lt",
+                "sync_started_at",
+                "2026-12-25T00:00:00.000Z"
+              ]
+            ],
+            "body": {
+              "sync_state": "failed",
+              "sync_error": "web-server 重启中断（可重试）"
+            }
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "select",
+            "columns": "token_address, sync_state, sync_error, tick_count, event_count, tick_watermark_id, event_watermark_id, last_synced_at",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "order",
+                "added_at",
+                "asc"
+              ]
+            ],
+            "limit": 10000,
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w4-sync-member-missing-silent",
+      "kind": "service",
+      "clock_ms": 1798156800000,
+      "state": {
+        "case_collections": [
+          {
+            "id": "c1",
+            "name": "Alpha",
+            "description": "desc",
+            "created_at": "2026-12-25T00:00:00.000Z",
+            "updated_at": "2026-12-25T00:10:00.000Z"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "enqueueSyncMany",
+          "args": {
+            "items": [
+              [
+                "c1",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ]
+          }
+        },
+        {
+          "op": "awaitChain"
+        }
+      ],
+      "expect": {
+        "results": [
+          {
+            "ok": true,
+            "data": {
+              "results": [
+                {
+                  "queued": true,
+                  "key": "c1::0x0000000000000000000000000000000000000001"
+                }
+              ],
+              "running": [
+                "c1::0x0000000000000000000000000000000000000001"
+              ]
+            }
+          },
+          {
+            "ok": true,
+            "data": {
+              "settled": true
+            }
+          }
+        ],
+        "final_state": {
+          "case_collections": [
+            {
+              "id": "c1",
+              "name": "Alpha",
+              "description": "desc",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:10:00.000Z"
+            }
+          ],
+          "case_collection_tokens": []
+        },
+        "db_calls": [
+          {
+            "table": "case_collection_tokens",
+            "op": "select",
+            "columns": "id, platform, sync_state, sync_started_at, tick_watermark_id, event_watermark_id",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w4-sync-enqueue-all",
+      "kind": "service",
+      "clock_ms": 1798156800000,
+      "state": {
+        "case_collections": [
+          {
+            "id": "c1",
+            "name": "Alpha",
+            "description": "desc",
+            "created_at": "2026-12-25T00:00:00.000Z",
+            "updated_at": "2026-12-25T00:10:00.000Z"
+          }
+        ],
+        "case_collection_tokens": [
+          {
+            "id": "m1",
+            "collection_id": "c1",
+            "token_address": "0x0000000000000000000000000000000000000001",
+            "platform": "fourmeme",
+            "note": "",
+            "token_meta": {
+              "payload": {
+                "name": "Token"
+              },
+              "blockTimeIso": "2026-12-25T00:00:00.000Z",
+              "sourceEventId": 1,
+              "platform": "fourmeme"
+            },
+            "sync_state": "pending",
+            "sync_error": null,
+            "sync_started_at": null,
+            "tick_count": 0,
+            "event_count": 0,
+            "tick_watermark_id": 0,
+            "event_watermark_id": 0,
+            "last_synced_at": null,
+            "added_at": "2026-12-25T00:00:01.000Z"
+          },
+          {
+            "id": "m2",
+            "collection_id": "c1",
+            "token_address": "0x0000000000000000000000000000000000000002",
+            "platform": "fourmeme",
+            "note": "",
+            "token_meta": {
+              "payload": {
+                "name": "Token"
+              },
+              "blockTimeIso": "2026-12-25T00:00:00.000Z",
+              "sourceEventId": 1,
+              "platform": "fourmeme"
+            },
+            "sync_state": "failed",
+            "sync_error": null,
+            "sync_started_at": null,
+            "tick_count": 0,
+            "event_count": 0,
+            "tick_watermark_id": 0,
+            "event_watermark_id": 0,
+            "last_synced_at": null,
+            "added_at": "2026-12-25T00:00:01.000Z"
+          },
+          {
+            "id": "m3",
+            "collection_id": "c1",
+            "token_address": "0x0000000000000000000000000000000000000003",
+            "platform": "fourmeme",
+            "note": "",
+            "token_meta": {
+              "payload": {
+                "name": "Token"
+              },
+              "blockTimeIso": "2026-12-25T00:00:00.000Z",
+              "sourceEventId": 1,
+              "platform": "fourmeme"
+            },
+            "sync_state": "synced",
+            "sync_error": null,
+            "sync_started_at": null,
+            "tick_count": 0,
+            "event_count": 0,
+            "tick_watermark_id": 0,
+            "event_watermark_id": 0,
+            "last_synced_at": null,
+            "added_at": "2026-12-25T00:00:01.000Z"
+          },
+          {
+            "id": "m4",
+            "collection_id": "c1",
+            "token_address": "0x0000000000000000000000000000000000000004",
+            "platform": "fourmeme",
+            "note": "",
+            "token_meta": {
+              "payload": {
+                "name": "Token"
+              },
+              "blockTimeIso": "2026-12-25T00:00:00.000Z",
+              "sourceEventId": 1,
+              "platform": "fourmeme"
+            },
+            "sync_state": "syncing",
+            "sync_error": null,
+            "sync_started_at": null,
+            "tick_count": 0,
+            "event_count": 0,
+            "tick_watermark_id": 0,
+            "event_watermark_id": 0,
+            "last_synced_at": null,
+            "added_at": "2026-12-25T00:00:01.000Z"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "enqueueSyncAll",
+          "args": {
+            "id": "c1"
+          }
+        },
+        {
+          "op": "awaitChain"
+        }
+      ],
+      "expect": {
+        "results": [
+          {
+            "ok": true,
+            "data": {
+              "queued": 2,
+              "total": 2
+            }
+          },
+          {
+            "ok": true,
+            "data": {
+              "settled": true
+            }
+          }
+        ],
+        "final_state": {
+          "case_collections": [
+            {
+              "id": "c1",
+              "name": "Alpha",
+              "description": "desc",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:10:00.000Z"
+            }
+          ],
+          "case_collection_tokens": [
+            {
+              "id": "m1",
+              "collection_id": "c1",
+              "token_address": "0x0000000000000000000000000000000000000001",
+              "platform": "fourmeme",
+              "note": "",
+              "token_meta": {
+                "payload": {
+                  "name": "Token"
+                },
+                "blockTimeIso": "2026-12-25T00:00:00.000Z",
+                "sourceEventId": 1,
+                "platform": "fourmeme"
+              },
+              "sync_state": "synced",
+              "sync_error": null,
+              "sync_started_at": null,
+              "tick_count": 0,
+              "event_count": 0,
+              "tick_watermark_id": 0,
+              "event_watermark_id": 0,
+              "last_synced_at": "2026-12-25T00:00:00.000Z",
+              "added_at": "2026-12-25T00:00:01.000Z"
+            },
+            {
+              "id": "m2",
+              "collection_id": "c1",
+              "token_address": "0x0000000000000000000000000000000000000002",
+              "platform": "fourmeme",
+              "note": "",
+              "token_meta": {
+                "payload": {
+                  "name": "Token"
+                },
+                "blockTimeIso": "2026-12-25T00:00:00.000Z",
+                "sourceEventId": 1,
+                "platform": "fourmeme"
+              },
+              "sync_state": "synced",
+              "sync_error": null,
+              "sync_started_at": null,
+              "tick_count": 0,
+              "event_count": 0,
+              "tick_watermark_id": 0,
+              "event_watermark_id": 0,
+              "last_synced_at": "2026-12-25T00:00:00.000Z",
+              "added_at": "2026-12-25T00:00:01.000Z"
+            },
+            {
+              "id": "m3",
+              "collection_id": "c1",
+              "token_address": "0x0000000000000000000000000000000000000003",
+              "platform": "fourmeme",
+              "note": "",
+              "token_meta": {
+                "payload": {
+                  "name": "Token"
+                },
+                "blockTimeIso": "2026-12-25T00:00:00.000Z",
+                "sourceEventId": 1,
+                "platform": "fourmeme"
+              },
+              "sync_state": "synced",
+              "sync_error": null,
+              "sync_started_at": null,
+              "tick_count": 0,
+              "event_count": 0,
+              "tick_watermark_id": 0,
+              "event_watermark_id": 0,
+              "last_synced_at": null,
+              "added_at": "2026-12-25T00:00:01.000Z"
+            },
+            {
+              "id": "m4",
+              "collection_id": "c1",
+              "token_address": "0x0000000000000000000000000000000000000004",
+              "platform": "fourmeme",
+              "note": "",
+              "token_meta": {
+                "payload": {
+                  "name": "Token"
+                },
+                "blockTimeIso": "2026-12-25T00:00:00.000Z",
+                "sourceEventId": 1,
+                "platform": "fourmeme"
+              },
+              "sync_state": "syncing",
+              "sync_error": null,
+              "sync_started_at": null,
+              "tick_count": 0,
+              "event_count": 0,
+              "tick_watermark_id": 0,
+              "event_watermark_id": 0,
+              "last_synced_at": null,
+              "added_at": "2026-12-25T00:00:01.000Z"
+            }
+          ],
+          "wss_events": [],
+          "wss_price_ticks": [],
+          "case_ticks": [],
+          "case_events": []
+        },
+        "db_calls": [
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "sync_state",
+                "syncing"
+              ],
+              [
+                "lt",
+                "sync_started_at",
+                "2026-12-25T00:00:00.000Z"
+              ]
+            ],
+            "body": {
+              "sync_state": "failed",
+              "sync_error": "web-server 重启中断（可重试）"
+            }
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "select",
+            "columns": "token_address, sync_state",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "in",
+                "sync_state",
+                [
+                  "pending",
+                  "failed"
+                ]
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "select",
+            "columns": "id, platform, sync_state, sync_started_at, tick_watermark_id, event_watermark_id",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "body": {
+              "sync_state": "syncing",
+              "sync_started_at": "2026-12-25T00:00:00.000Z",
+              "sync_error": null
+            }
+          },
+          {
+            "table": "wss_events",
+            "op": "select",
+            "columns": "id, kind, platform, payload, block_time",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ],
+              [
+                "in",
+                "kind",
+                [
+                  "token_create",
+                  "graduation",
+                  "token_quote_set"
+                ]
+              ],
+              [
+                "gt",
+                "id",
+                0
+              ]
+            ],
+            "count": "exact",
+            "limit": 1000,
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "id, token_address, tx_hash, log_index, trade_type, trader_address, sender_address, price_bnb, price_usd, bnb_amount, token_amount, price_outlier, block_number, block_time, received_at, platform, quote_token",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ],
+              [
+                "eq",
+                "platform",
+                "fourmeme"
+              ],
+              [
+                "gt",
+                "id",
+                0
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "limit": 500,
+            "body": null
+          },
+          {
+            "table": "case_ticks",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "case_events",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000001"
+              ]
+            ],
+            "body": {
+              "sync_state": "synced",
+              "sync_error": null,
+              "sync_started_at": null,
+              "last_synced_at": "2026-12-25T00:00:00.000Z",
+              "tick_count": 0,
+              "event_count": 0
+            }
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "select",
+            "columns": "id, platform, sync_state, sync_started_at, tick_watermark_id, event_watermark_id",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000002"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000002"
+              ]
+            ],
+            "body": {
+              "sync_state": "syncing",
+              "sync_started_at": "2026-12-25T00:00:00.000Z",
+              "sync_error": null
+            }
+          },
+          {
+            "table": "wss_events",
+            "op": "select",
+            "columns": "id, kind, platform, payload, block_time",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000002"
+              ],
+              [
+                "in",
+                "kind",
+                [
+                  "token_create",
+                  "graduation",
+                  "token_quote_set"
+                ]
+              ],
+              [
+                "gt",
+                "id",
+                0
+              ]
+            ],
+            "count": "exact",
+            "limit": 1000,
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "select",
+            "columns": "id, token_address, tx_hash, log_index, trade_type, trader_address, sender_address, price_bnb, price_usd, bnb_amount, token_amount, price_outlier, block_number, block_time, received_at, platform, quote_token",
+            "filters": [
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000002"
+              ],
+              [
+                "eq",
+                "platform",
+                "fourmeme"
+              ],
+              [
+                "gt",
+                "id",
+                0
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "limit": 500,
+            "body": null
+          },
+          {
+            "table": "case_ticks",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000002"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "case_events",
+            "op": "count_head",
+            "columns": "id",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000002"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "eq",
+                "token_address",
+                "0x0000000000000000000000000000000000000002"
+              ]
+            ],
+            "body": {
+              "sync_state": "synced",
+              "sync_error": null,
+              "sync_started_at": null,
+              "last_synced_at": "2026-12-25T00:00:00.000Z",
+              "tick_count": 0,
+              "event_count": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "w4-sync-enqueue-all-error",
+      "kind": "service",
+      "clock_ms": 1798156800000,
+      "errors": {
+        "case_collection_tokens.select": [
+          {
+            "message": "sel-boom",
+            "code": "XX000"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "enqueueSyncAll",
+          "args": {
+            "id": "c1"
+          }
+        }
+      ],
+      "expect": {
+        "results": [
+          {
+            "ok": false,
+            "status": 500,
+            "message": "读取待同步成员失败: sel-boom"
+          }
+        ],
+        "final_state": {
+          "case_collection_tokens": []
+        },
+        "db_calls": [
+          {
+            "table": "case_collection_tokens",
+            "op": "update",
+            "filters": [
+              [
+                "eq",
+                "sync_state",
+                "syncing"
+              ],
+              [
+                "lt",
+                "sync_started_at",
+                "2026-12-25T00:00:00.000Z"
+              ]
+            ],
+            "body": {
+              "sync_state": "failed",
+              "sync_error": "web-server 重启中断（可重试）"
+            }
+          },
+          {
+            "table": "case_collection_tokens",
+            "op": "select",
+            "columns": "token_address, sync_state",
+            "filters": [
+              [
+                "eq",
+                "collection_id",
+                "c1"
+              ],
+              [
+                "in",
+                "sync_state",
+                [
+                  "pending",
+                  "failed"
+                ]
+              ]
+            ],
+            "body": null
+          }
+        ]
+      }
+    }
+  ]
+}

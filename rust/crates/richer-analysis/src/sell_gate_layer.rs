@@ -139,18 +139,20 @@ fn spread_js(entries: &mut Vec<(String, JsVal)>, src: &JsVal) {
 }
 
 fn quiet_defaults() -> JsVal {
+    let d = richer_core::fa_shared_constants::STALL_QUIET_HOLD_DEFAULTS;
     JsVal::object_pairs([
-        ("lowActBnb30s", JsVal::Number(0.49)),
-        ("maxDrawdownPct", JsVal::Number(3.0)),
-        ("mode", JsVal::str("filter")),
-        ("extendIdleSec", JsVal::Number(120.0)),
+        ("lowActBnb30s", JsVal::Number(d.low_act_bnb30s)),
+        ("maxDrawdownPct", JsVal::Number(d.max_drawdown_pct)),
+        ("mode", JsVal::str(d.mode)),
+        ("extendIdleSec", JsVal::Number(d.extend_idle_sec)),
     ])
 }
 
 fn activity_defaults() -> JsVal {
+    let d = richer_core::fa_shared_constants::ACTIVITY_HOLD_DEFAULTS;
     JsVal::object_pairs([
-        ("minActBnb30s", JsVal::Number(0.49)),
-        ("maxLossPct", JsVal::Number(10.0)),
+        ("minActBnb30s", JsVal::Number(d.min_act_bnb30s)),
+        ("maxLossPct", JsVal::Number(d.max_loss_pct)),
     ])
 }
 
@@ -434,7 +436,7 @@ pub fn evaluate_sell_gate_arms(
     let mach_net = prop(f, "machineNetBuy180");
     let bought_ptype = prop(f, "boughtByPointType");
     let gap64 = prop(f, "blockGapLe1Pct64");
-    let idle_sub = prop(f, "idleSecSinceLastSubstantialTick");
+    let idle_sub = prop(f, crate::factor_sell_filter::STALL_SIGNATURE_FACTOR);
     let entry_act = prop(f, "entryActTotalBnb30s");
     let since_buy_dd = prop(f, "drawdownFromHighestSinceLastBuy");
     let act30 = prop(f, "actTotalBnb30s");

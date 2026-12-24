@@ -21,7 +21,7 @@ use richer_fa::util::{
 };
 use richer_fa::{
     FaConfig, FaError, FaLogger, FaTick, FactorAggregator, FactorMap, FactorValue, FlapFitTick,
-    ProcessOptions, SharedFaState, TokenInfo, T4A_KEYS, T4B_KEYS, T4C_KEYS, T4D_KEYS, T4E_KEYS, T4F_KEYS, T4G_KEYS,
+    ProcessOptions, SharedFaState, TokenInfo, T4A_KEYS, T4B_KEYS, T4C_KEYS, T4D_KEYS, T4E_KEYS, T4F_KEYS, T4G_KEYS, T4H_KEYS,
 };
 use richer_fa::rosters::{self, RosterStub};
 use richer_fa::types::{DumpBest, JsKey, SmartPosEv, SmartPosPeak, SmartPosState, TimeMs};
@@ -133,6 +133,7 @@ fn parse_config(v: Option<&Value>, tmp_dir: &str) -> FaConfig {
 fn factor_value_to_json(fv: &FactorValue) -> Value {
     match fv {
         FactorValue::Number(x) => jsnum::encode_number(*x),
+        FactorValue::Bool(b) => Value::Bool(*b),
         FactorValue::Str(s) => Value::String((*s).to_string()),
         FactorValue::StrOwned(s) => Value::String(s.clone()),
         FactorValue::Null => Value::Null,
@@ -1460,16 +1461,20 @@ impl Harness {
                         // T4d-slice count before applying the JS out-of-slice overhead.
                         let t4e_present = map
                             .keys()
-                            .filter(|k| T4E_KEYS.contains(&k.as_str()))
+                            .filter(|k| T4E_KEYS.iter().any(|x| *x == k.as_ref()))
                             .count();
                         let t4f_present = map
                             .keys()
-                            .filter(|k| T4F_KEYS.contains(&k.as_str()))
+                            .filter(|k| T4F_KEYS.iter().any(|x| *x == k.as_ref()))
                             .count();
                         // T4g slice also emits into the probe map; subtract it too.
                         let t4g_present = map
                             .keys()
-                            .filter(|k| T4G_KEYS.contains(&k.as_str()))
+                            .filter(|k| T4G_KEYS.iter().any(|x| *x == k.as_ref()))
+                            .count();
+                        let t4h_present = map
+                            .keys()
+                            .filter(|k| T4H_KEYS.iter().any(|x| *x == k.as_ref()))
                             .count();
                         m.insert(
                             "count".to_string(),
@@ -1478,6 +1483,7 @@ impl Harness {
                                     - t4e_present
                                     - t4f_present
                                     - t4g_present
+                                    - t4h_present
                                     + overhead)
                                     .into(),
                             ),

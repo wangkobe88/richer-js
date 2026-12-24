@@ -194,27 +194,23 @@ pub fn is_profit_lock_exit_condition_value(v: &JsVal) -> Result<bool, String> {
     }
     match v {
         JsVal::String(s) => Ok(is_profit_lock_exit_condition(s)),
-        _ => Err(format!(
-            "{} is not a function",
-            v.js_to_string()
-        ))
+        _ => Err("condText.includes is not a function".to_string()),
     }
 }
 
 /// Value-level `profitLockTierBasis(condText)`; returns the JsVal property string
-/// `'mcapPeakBnb'` / `'marketCap'`.
-pub fn profit_lock_tier_basis_value(v: &JsVal) -> JsVal {
+/// `'mcapPeakBnb'` / `'marketCap'`. Truthy non-string receiver throws in JS.
+pub fn profit_lock_tier_basis_value(v: &JsVal) -> Result<JsVal, String> {
     if !v.js_truthy() {
-        return JsVal::str(PROFIT_LOCK_LEGACY_TIER_MCAP_KEY);
+        return Ok(JsVal::str(PROFIT_LOCK_LEGACY_TIER_MCAP_KEY));
     }
     if let JsVal::String(s) = v {
         if s.contains(PROFIT_LOCK_TIER_MCAP_KEY) {
-            return JsVal::str(PROFIT_LOCK_TIER_MCAP_KEY);
+            return Ok(JsVal::str(PROFIT_LOCK_TIER_MCAP_KEY));
         }
-        return JsVal::str(PROFIT_LOCK_LEGACY_TIER_MCAP_KEY);
+        return Ok(JsVal::str(PROFIT_LOCK_LEGACY_TIER_MCAP_KEY));
     }
-    // Non-string truthy receiver would throw in JS; typed callers use strings.
-    JsVal::str(PROFIT_LOCK_LEGACY_TIER_MCAP_KEY)
+    Err("condText.includes is not a function".to_string())
 }
 
 /// Generic Value-level `buildProfitLockCondition(tiersArg)` where `tiersArg` is
@@ -253,10 +249,7 @@ pub fn build_profit_lock_condition_value(tiers: Option<&JsVal>) -> Result<String
             Ok(format!("({})", parts.join(" OR ")))
         }
         Some(JsVal::Null) => Err("Cannot read properties of null (reading 'map')".to_string()),
-        Some(other) => Err(format!(
-            "tiers.map is not a function ({})",
-            other.js_to_string()
-        )),
+        Some(_) => Err("tiers.map is not a function".to_string()),
     }
 }
 

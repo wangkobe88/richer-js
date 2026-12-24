@@ -1,0 +1,4778 @@
+{
+  "schemaVersion": 1,
+  "generatedBy": "scripts/rust-parity/record-m3-tools-fixtures.cjs",
+  "baselineCommit": "093732b3",
+  "spec": "docs/rust-migration/specs/tools/analysis-tools.md",
+  "specSha256": "128a8a040c166e21883f5b7675b444b47d7ad88f010b229ddc3c02abcde5a741",
+  "nodeVersion": "v23.4.0",
+  "encoding": {
+    "codec": "scripts/rust-parity/core-fixture-codec.cjs",
+    "conventions": "$jsNumber: NaN/Infinity/-Infinity/-0；$jsUndefined；$jsSet；$jsMap；$jsThrow{name,message}；缺失键≠null"
+  },
+  "sourceSha256": {
+    "scripts/buy-point/lib.mjs": "bf625fc5930b7e05b4cf0b0fc5c8e69aee9b940d725211d74da0b29b126be4b2",
+    "scripts/buy-point/mine-ladder.mjs": "8042699b985b9ec1742ea5f31da7f488aefd47b8303eb214b7ae9c127b334ae3",
+    "scripts/cheat-detection/lib.mjs": "1dda41e27c35e631054397648b22da92d6be09003b1f519be9c9ba9988234d41",
+    "scripts/cheat-detection/run.mjs": "1b1424d0f6004bb9d98cbaf8ca402373dc5dba2f47ae4b7522eeaceb2600d2ec",
+    "scripts/daily-model-update/lib/parse.js": "4e390a8d42381df9e27471b52a470561ce033019455f2aedfcd775a1c9fb0862",
+    "scripts/golden-dog-miss/lib.mjs": "8e6f31adb47b3c36102e498622be78ba4bfbaae3344d454aeda32aeb330cf929",
+    "scripts/shared/classifier-constants.js": "886f6be27b1cc27e48058ce8650a09cbfe5b5badd2ff7abbc29bb7c66d138fd8",
+    "scripts/shared/token-classifier.js": "e5e46f5f0f81e647f29a3d79ec1e26fb7615cbc023859c0a32729d4f1091f53a"
+  },
+  "fixtureId": "tools.token_classifier",
+  "description": "token-classifier bsc-v3 pure functions (constants/map/deriver/classify/visible-at)",
+  "sourceTest": "test/_test_build_token_profiles.cjs + spec B6",
+  "notes": null,
+  "ops": [
+    {
+      "op": "tc.constants",
+      "expectId": "const_constants",
+      "input": {},
+      "expect": {
+        "CLASSIFIER_VERSION": "bsc-v3",
+        "MAP_DUST_BNB": 0.001,
+        "MIN_TICKS": 10,
+        "MIN_PRICE_UPDATE_BNB": 0.002,
+        "FLOOR_MC": 2000,
+        "FLASH_CRASH_WINDOW_MS": 8000,
+        "FLASH_CRASH_DROP_THRESHOLD": -50,
+        "FLASH_CRASH_REBOUND_K": 1.3,
+        "VIOLENT_BLOCK_PRE_MS": 3000,
+        "VIOLENT_BLOCK_POST_MS": 10000,
+        "VIOLENT_BLOCK_TOP_K": 2,
+        "VIOLENT_BLOCK_DROP_THRESHOLD": -30,
+        "BLOCK_DUMP_MAX_BLOCKS": 2,
+        "BLOCK_DUMP_DROP_THRESHOLD": -30
+      }
+    },
+    {
+      "op": "tc.scoringParams",
+      "expectId": "const_scoring",
+      "input": {},
+      "expect": {
+        "qualityMarketCapThreshold": 8000,
+        "highMcapMarketCapThreshold": 15000,
+        "pumpDumpPeakSeconds": 15,
+        "pumpDumpDrawdownPct": 60,
+        "pumpDumpMinMarketCap": 9000,
+        "pumpDumpGraduationMinMarketCap": 25000,
+        "pumpDumpGraduationMaxTicks": 50,
+        "pumpDumpGraduationMinDrawdownPct": -6,
+        "washMinMarketCap": 4000,
+        "highMcapWashMarketCapThreshold": 15000,
+        "highMcapWashMaxMinRatio": 2.2,
+        "highMcapWashBlockDropThreshold": -40
+      }
+    },
+    {
+      "op": "tc.opbDefaults",
+      "expectId": "const_opb",
+      "input": {},
+      "expect": {
+        "minTicks": 10,
+        "idleSeconds": 60,
+        "bigIdleSeconds": 600,
+        "bigTickBnb": 0.05,
+        "minAgeSeconds": 10
+      }
+    },
+    {
+      "op": "tc.mapDbTickRow",
+      "expectId": "map_valid_buy",
+      "input": {
+        "t": {
+          "token_address": "0xT",
+          "trader_address": "0xW",
+          "trade_type": "BUY",
+          "block_time": "2026-01-01T00:00:01.250Z",
+          "block_number": 100,
+          "bnb_amount": "0.01",
+          "price_bnb": "0.0005",
+          "price_usd": "0.3",
+          "price_outlier": false,
+          "log_index": 7
+        }
+      },
+      "expect": {
+        "ts": 1767225601250,
+        "isBuy": true,
+        "bnbAmount": 0.01,
+        "priceBnb": 0.0005,
+        "priceUsd": 0.3,
+        "traderAddress": "0xW",
+        "blockNumber": 100,
+        "priceReliable": true,
+        "logIndex": 7
+      }
+    },
+    {
+      "op": "tc.mapDbTickRow",
+      "expectId": "map_sell_dust",
+      "input": {
+        "t": {
+          "token_address": "0xT",
+          "trader_address": "0xW",
+          "trade_type": "SELL",
+          "block_time": "2026-01-01T00:00:01.250Z",
+          "block_number": 100,
+          "bnb_amount": "0.001",
+          "price_bnb": "0.0005",
+          "price_usd": "0.3",
+          "price_outlier": false,
+          "log_index": null
+        }
+      },
+      "expect": {
+        "ts": 1767225601250,
+        "isBuy": false,
+        "bnbAmount": 0.001,
+        "priceBnb": 0.0005,
+        "priceUsd": 0.3,
+        "traderAddress": "0xW",
+        "blockNumber": 100,
+        "priceReliable": true,
+        "logIndex": null
+      }
+    },
+    {
+      "op": "tc.mapDbTickRow",
+      "expectId": "map_dust_below",
+      "input": {
+        "t": {
+          "token_address": "0xT",
+          "trader_address": "0xW",
+          "trade_type": "BUY",
+          "block_time": "2026-01-01T00:00:01.250Z",
+          "block_number": 100,
+          "bnb_amount": "0.000999",
+          "price_bnb": "0.0005",
+          "price_usd": "0.3",
+          "price_outlier": false,
+          "log_index": 7
+        }
+      },
+      "expect": {
+        "ts": 1767225601250,
+        "isBuy": true,
+        "bnbAmount": 0.000999,
+        "priceBnb": 0.0005,
+        "priceUsd": 0.3,
+        "traderAddress": "0xW",
+        "blockNumber": 100,
+        "priceReliable": false,
+        "logIndex": 7
+      }
+    },
+    {
+      "op": "tc.mapDbTickRow",
+      "expectId": "map_outlier",
+      "input": {
+        "t": {
+          "token_address": "0xT",
+          "trader_address": "0xW",
+          "trade_type": "BUY",
+          "block_time": "2026-01-01T00:00:01.250Z",
+          "block_number": 100,
+          "bnb_amount": "0.01",
+          "price_bnb": "0.0005",
+          "price_usd": "0.3",
+          "price_outlier": true,
+          "log_index": 7
+        }
+      },
+      "expect": {
+        "ts": 1767225601250,
+        "isBuy": true,
+        "bnbAmount": 0.01,
+        "priceBnb": 0.0005,
+        "priceUsd": 0.3,
+        "traderAddress": "0xW",
+        "blockNumber": 100,
+        "priceReliable": false,
+        "logIndex": 7
+      }
+    },
+    {
+      "op": "tc.mapDbTickRow",
+      "expectId": "map_zero_px",
+      "input": {
+        "t": {
+          "token_address": "0xT",
+          "trader_address": "0xW",
+          "trade_type": "BUY",
+          "block_time": "2026-01-01T00:00:01.250Z",
+          "block_number": 100,
+          "bnb_amount": "0.01",
+          "price_bnb": "0",
+          "price_usd": "0.3",
+          "price_outlier": false,
+          "log_index": 7
+        }
+      },
+      "expect": {
+        "ts": 1767225601250,
+        "isBuy": true,
+        "bnbAmount": 0.01,
+        "priceBnb": 0,
+        "priceUsd": 0.3,
+        "traderAddress": "0xW",
+        "blockNumber": 100,
+        "priceReliable": false,
+        "logIndex": 7
+      }
+    },
+    {
+      "op": "tc.mapDbTickRow",
+      "expectId": "map_no_token",
+      "input": {
+        "t": {
+          "token_address": null,
+          "trader_address": "0xW",
+          "trade_type": "BUY",
+          "block_time": "2026-01-01T00:00:01.250Z",
+          "block_number": 100,
+          "bnb_amount": "0.01",
+          "price_bnb": "0.0005",
+          "price_usd": "0.3",
+          "price_outlier": false,
+          "log_index": 7
+        }
+      },
+      "expect": null
+    },
+    {
+      "op": "tc.mapDbTickRow",
+      "expectId": "map_no_trader",
+      "input": {
+        "t": {
+          "token_address": "0xT",
+          "trader_address": "",
+          "trade_type": "BUY",
+          "block_time": "2026-01-01T00:00:01.250Z",
+          "block_number": 100,
+          "bnb_amount": "0.01",
+          "price_bnb": "0.0005",
+          "price_usd": "0.3",
+          "price_outlier": false,
+          "log_index": 7
+        }
+      },
+      "expect": null
+    },
+    {
+      "op": "tc.mapDbTickRow",
+      "expectId": "map_bad_time",
+      "input": {
+        "t": {
+          "token_address": "0xT",
+          "trader_address": "0xW",
+          "trade_type": "BUY",
+          "block_time": "not-a-date",
+          "block_number": 100,
+          "bnb_amount": "0.01",
+          "price_bnb": "0.0005",
+          "price_usd": "0.3",
+          "price_outlier": false,
+          "log_index": 7
+        }
+      },
+      "expect": null
+    },
+    {
+      "op": "tc.mapDbTickRow",
+      "expectId": "map_nulls",
+      "input": {
+        "t": {
+          "token_address": "0xT",
+          "trader_address": "0xW",
+          "trade_type": "BUY",
+          "block_time": "2026-01-01T00:00:01.250Z",
+          "block_number": null,
+          "bnb_amount": "0.01",
+          "price_bnb": "0.0005",
+          "price_usd": null,
+          "price_outlier": false,
+          "log_index": {
+            "$jsUndefined": true
+          }
+        }
+      },
+      "expect": {
+        "ts": 1767225601250,
+        "isBuy": true,
+        "bnbAmount": 0.01,
+        "priceBnb": 0.0005,
+        "priceUsd": null,
+        "traderAddress": "0xW",
+        "blockNumber": 0,
+        "priceReliable": true,
+        "logIndex": null
+      }
+    },
+    {
+      "op": "tc.findFlashCrashPeriod",
+      "expectId": "fc_boundary_closed",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 8000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.4,
+            "priceUsd": 0.4,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          }
+        ],
+        "peakTimeMs": 0
+      },
+      "expect": {
+        "peakTime": 0,
+        "peakPrice": 1,
+        "floorTime": 8000,
+        "floorPrice": 0.4
+      }
+    },
+    {
+      "op": "tc.findFlashCrashPeriod",
+      "expectId": "fc_boundary_includes_t_minus_w",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.8,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 2000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1.2,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 10000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.5,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          }
+        ],
+        "peakTimeMs": 0
+      },
+      "expect": {
+        "peakTime": 2000,
+        "peakPrice": 1.2,
+        "floorTime": 10000,
+        "floorPrice": 0.5
+      }
+    },
+    {
+      "op": "tc.findFlashCrashPeriod",
+      "expectId": "fc_no_peak_hit",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 8000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.4,
+            "priceUsd": 0.4,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          }
+        ],
+        "peakTimeMs": 1
+      },
+      "expect": {
+        "peakTime": 0,
+        "peakPrice": 1,
+        "floorTime": 8000,
+        "floorPrice": 0.4
+      }
+    },
+    {
+      "op": "tc.findFlashCrashPeriod",
+      "expectId": "fc_rebound_blocks",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 1000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.4,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 2000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.6,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          }
+        ],
+        "peakTimeMs": 0
+      },
+      "expect": null
+    },
+    {
+      "op": "tc.findFlashCrashPeriod",
+      "expectId": "fc_dust_ignored",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 1000,
+            "isBuy": true,
+            "bnbAmount": 0.001,
+            "priceBnb": 0.2,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 2000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.3,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          }
+        ],
+        "peakTimeMs": 0
+      },
+      "expect": {
+        "peakTime": 0,
+        "peakPrice": 1,
+        "floorTime": 2000,
+        "floorPrice": 0.3
+      }
+    },
+    {
+      "op": "tc.findFlashCrashPeriod",
+      "expectId": "fc_single",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          }
+        ],
+        "peakTimeMs": 0
+      },
+      "expect": null
+    },
+    {
+      "op": "tc.findFlashCrashPeriod",
+      "expectId": "fc_exact_threshold",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 500,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.5,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 4000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.5,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          }
+        ],
+        "peakTimeMs": 0
+      },
+      "expect": {
+        "peakTime": 0,
+        "peakPrice": 1,
+        "floorTime": 500,
+        "floorPrice": 0.5
+      }
+    },
+    {
+      "op": "tc.findBlockDump",
+      "expectId": "bd_two_blocks_rebound",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 10,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 200,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.9,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 10,
+            "priceReliable": true,
+            "logIndex": 1
+          },
+          {
+            "ts": 450,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.7,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 11,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 900,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.6,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 12,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 2000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.8,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 12,
+            "priceReliable": true,
+            "logIndex": 1
+          }
+        ]
+      },
+      "expect": null
+    },
+    {
+      "op": "tc.findBlockDump",
+      "expectId": "bd_max_blocks_2",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 10,
+            "priceReliable": true
+          },
+          {
+            "ts": 450,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.9,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 11,
+            "priceReliable": true
+          },
+          {
+            "ts": 900,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.8,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 12,
+            "priceReliable": true
+          },
+          {
+            "ts": 1350,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.6,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 13,
+            "priceReliable": true
+          }
+        ]
+      },
+      "expect": {
+        "peakTime": 450,
+        "peakPrice": 0.9,
+        "floorTime": 1350,
+        "floorPrice": 0.6,
+        "blocks": 2,
+        "dropPct": -33.333333333333336
+      }
+    },
+    {
+      "op": "tc.findBlockDump",
+      "expectId": "bd_max_blocks_3",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 10,
+            "priceReliable": true
+          },
+          {
+            "ts": 450,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.9,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 11,
+            "priceReliable": true
+          },
+          {
+            "ts": 900,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.8,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 12,
+            "priceReliable": true
+          },
+          {
+            "ts": 1350,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.6,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 13,
+            "priceReliable": true
+          }
+        ],
+        "options": {
+          "maxBlocks": 3
+        }
+      },
+      "expect": {
+        "peakTime": 0,
+        "peakPrice": 1,
+        "floorTime": 1350,
+        "floorPrice": 0.6,
+        "blocks": 3,
+        "dropPct": -40
+      }
+    },
+    {
+      "op": "tc.findBlockDump",
+      "expectId": "bd_gap_breaks",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 10,
+            "priceReliable": true
+          },
+          {
+            "ts": 450,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.6,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 12,
+            "priceReliable": true
+          }
+        ]
+      },
+      "expect": {
+        "peakTime": 0,
+        "peakPrice": 1,
+        "floorTime": 450,
+        "floorPrice": 0.6,
+        "blocks": 1,
+        "dropPct": -40
+      }
+    },
+    {
+      "op": "tc.findBlockDump",
+      "expectId": "bd_exact_threshold",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 10,
+            "priceReliable": true
+          },
+          {
+            "ts": 450,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.7,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 11,
+            "priceReliable": true
+          }
+        ]
+      },
+      "expect": {
+        "peakTime": 0,
+        "peakPrice": 1,
+        "floorTime": 450,
+        "floorPrice": 0.7,
+        "blocks": 1,
+        "dropPct": -30.000000000000004
+      }
+    },
+    {
+      "op": "tc.findBlockDump",
+      "expectId": "bd_threshold_override",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 10,
+            "priceReliable": true
+          },
+          {
+            "ts": 450,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.7,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 11,
+            "priceReliable": true
+          }
+        ],
+        "options": {
+          "dropThreshold": -31
+        }
+      },
+      "expect": null
+    },
+    {
+      "op": "tc.findBlockDump",
+      "expectId": "bd_log_index_order",
+      "input": {
+        "ticks": [
+          {
+            "ts": 100,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 10,
+            "priceReliable": true,
+            "logIndex": 2
+          },
+          {
+            "ts": 50,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.8,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 10,
+            "priceReliable": true,
+            "logIndex": 1
+          },
+          {
+            "ts": 300,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.5,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 11,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 250,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.6,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 11,
+            "priceReliable": true,
+            "logIndex": 1
+          }
+        ]
+      },
+      "expect": {
+        "peakTime": 100,
+        "peakPrice": 1,
+        "floorTime": 250,
+        "floorPrice": 0.6,
+        "blocks": 1,
+        "dropPct": -40
+      }
+    },
+    {
+      "op": "tc.findBlockDump",
+      "expectId": "bd_same_ts",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 10,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.5,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 11,
+            "priceReliable": true,
+            "logIndex": 0
+          }
+        ]
+      },
+      "expect": {
+        "peakTime": 0,
+        "peakPrice": 1,
+        "floorTime": 0,
+        "floorPrice": 0.5,
+        "blocks": 1,
+        "dropPct": -50
+      }
+    },
+    {
+      "op": "tc.findBlockDump",
+      "expectId": "bd_dust_ignored",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 10,
+            "priceReliable": true
+          },
+          {
+            "ts": 450,
+            "isBuy": true,
+            "bnbAmount": 0.0005,
+            "priceBnb": 0.2,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 11,
+            "priceReliable": true
+          }
+        ]
+      },
+      "expect": null
+    },
+    {
+      "op": "tc.findBlockDump",
+      "expectId": "bd_empty",
+      "input": {
+        "ticks": []
+      },
+      "expect": null
+    },
+    {
+      "op": "tc.computeTickMetrics",
+      "expectId": "metrics_twelve",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": false,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 0.5,
+            "traderAddress": "w0",
+            "blockNumber": 10,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 1000,
+            "isBuy": true,
+            "bnbAmount": 0.015,
+            "priceBnb": 1.2,
+            "priceUsd": 0.6,
+            "traderAddress": "w1",
+            "blockNumber": 10,
+            "priceReliable": true,
+            "logIndex": 1
+          },
+          {
+            "ts": 2000,
+            "isBuy": true,
+            "bnbAmount": 0.02,
+            "priceBnb": 0.9,
+            "priceUsd": 0.45,
+            "traderAddress": "w2",
+            "blockNumber": 11,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 3000,
+            "isBuy": false,
+            "bnbAmount": 0.025,
+            "priceBnb": 1.5,
+            "priceUsd": 0.75,
+            "traderAddress": "w3",
+            "blockNumber": 11,
+            "priceReliable": true,
+            "logIndex": 1
+          },
+          {
+            "ts": 4000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1.1,
+            "priceUsd": 0.55,
+            "traderAddress": "w0",
+            "blockNumber": 12,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 5000,
+            "isBuy": true,
+            "bnbAmount": 0.015,
+            "priceBnb": 0.8,
+            "priceUsd": 0.4,
+            "traderAddress": "w1",
+            "blockNumber": 12,
+            "priceReliable": true,
+            "logIndex": 1
+          },
+          {
+            "ts": 6000,
+            "isBuy": false,
+            "bnbAmount": 0.02,
+            "priceBnb": 1.3,
+            "priceUsd": 0.65,
+            "traderAddress": "w2",
+            "blockNumber": 13,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 7000,
+            "isBuy": true,
+            "bnbAmount": 0.025,
+            "priceBnb": 2,
+            "priceUsd": 1,
+            "traderAddress": "w3",
+            "blockNumber": 13,
+            "priceReliable": true,
+            "logIndex": 1
+          },
+          {
+            "ts": 8000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1.4,
+            "priceUsd": 0.7,
+            "traderAddress": "w0",
+            "blockNumber": 14,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 9000,
+            "isBuy": false,
+            "bnbAmount": 0.015,
+            "priceBnb": 1.1,
+            "priceUsd": 0.55,
+            "traderAddress": "w1",
+            "blockNumber": 14,
+            "priceReliable": true,
+            "logIndex": 1
+          },
+          {
+            "ts": 10000,
+            "isBuy": true,
+            "bnbAmount": 0.02,
+            "priceBnb": 0.7,
+            "priceUsd": 0.35,
+            "traderAddress": "w2",
+            "blockNumber": 15,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 11000,
+            "isBuy": true,
+            "bnbAmount": 0.025,
+            "priceBnb": 0.9,
+            "priceUsd": 0.45,
+            "traderAddress": "w3",
+            "blockNumber": 15,
+            "priceReliable": true,
+            "logIndex": 1
+          }
+        ],
+        "totalSupply": 1000
+      },
+      "expect": {
+        "highestPriceBnb": 2,
+        "highestPriceUsd": 1,
+        "peakIdx": 7,
+        "peakTimeSeconds": 7,
+        "firstTickTime": 0,
+        "lastTickTime": 11000,
+        "lastPriceBnb": 0.9,
+        "uniqueTraders": 4,
+        "totalBuyBnb": 0.14,
+        "totalSellBnb": 0.07,
+        "buyCount": 8,
+        "sellCount": 4,
+        "tickCount": 12,
+        "ageSeconds": 11,
+        "drawdownFromHighestPct": -55.00000000000001,
+        "maxMarketCap": 1000,
+        "priceChangePct": -9.999999999999998,
+        "firstUsablePriceBnb": 1,
+        "maxChangePercent": 100,
+        "finalChangePercent": -9.999999999999998,
+        "beforePeakMaxMinRatio": 1
+      }
+    },
+    {
+      "op": "tc.computeTickMetrics",
+      "expectId": "metrics_no_supply",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": false,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 0.5,
+            "traderAddress": "w0",
+            "blockNumber": 10,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 1000,
+            "isBuy": true,
+            "bnbAmount": 0.015,
+            "priceBnb": 1.2,
+            "priceUsd": 0.6,
+            "traderAddress": "w1",
+            "blockNumber": 10,
+            "priceReliable": true,
+            "logIndex": 1
+          },
+          {
+            "ts": 2000,
+            "isBuy": true,
+            "bnbAmount": 0.02,
+            "priceBnb": 0.9,
+            "priceUsd": 0.45,
+            "traderAddress": "w2",
+            "blockNumber": 11,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 3000,
+            "isBuy": false,
+            "bnbAmount": 0.025,
+            "priceBnb": 1.5,
+            "priceUsd": 0.75,
+            "traderAddress": "w3",
+            "blockNumber": 11,
+            "priceReliable": true,
+            "logIndex": 1
+          },
+          {
+            "ts": 4000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1.1,
+            "priceUsd": 0.55,
+            "traderAddress": "w0",
+            "blockNumber": 12,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 5000,
+            "isBuy": true,
+            "bnbAmount": 0.015,
+            "priceBnb": 0.8,
+            "priceUsd": 0.4,
+            "traderAddress": "w1",
+            "blockNumber": 12,
+            "priceReliable": true,
+            "logIndex": 1
+          },
+          {
+            "ts": 6000,
+            "isBuy": false,
+            "bnbAmount": 0.02,
+            "priceBnb": 1.3,
+            "priceUsd": 0.65,
+            "traderAddress": "w2",
+            "blockNumber": 13,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 7000,
+            "isBuy": true,
+            "bnbAmount": 0.025,
+            "priceBnb": 2,
+            "priceUsd": 1,
+            "traderAddress": "w3",
+            "blockNumber": 13,
+            "priceReliable": true,
+            "logIndex": 1
+          },
+          {
+            "ts": 8000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1.4,
+            "priceUsd": 0.7,
+            "traderAddress": "w0",
+            "blockNumber": 14,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 9000,
+            "isBuy": false,
+            "bnbAmount": 0.015,
+            "priceBnb": 1.1,
+            "priceUsd": 0.55,
+            "traderAddress": "w1",
+            "blockNumber": 14,
+            "priceReliable": true,
+            "logIndex": 1
+          },
+          {
+            "ts": 10000,
+            "isBuy": true,
+            "bnbAmount": 0.02,
+            "priceBnb": 0.7,
+            "priceUsd": 0.35,
+            "traderAddress": "w2",
+            "blockNumber": 15,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 11000,
+            "isBuy": true,
+            "bnbAmount": 0.025,
+            "priceBnb": 0.9,
+            "priceUsd": 0.45,
+            "traderAddress": "w3",
+            "blockNumber": 15,
+            "priceReliable": true,
+            "logIndex": 1
+          }
+        ],
+        "totalSupply": 0
+      },
+      "expect": {
+        "highestPriceBnb": 2,
+        "highestPriceUsd": 1,
+        "peakIdx": 7,
+        "peakTimeSeconds": 7,
+        "firstTickTime": 0,
+        "lastTickTime": 11000,
+        "lastPriceBnb": 0.9,
+        "uniqueTraders": 4,
+        "totalBuyBnb": 0.14,
+        "totalSellBnb": 0.07,
+        "buyCount": 8,
+        "sellCount": 4,
+        "tickCount": 12,
+        "ageSeconds": 11,
+        "drawdownFromHighestPct": -55.00000000000001,
+        "maxMarketCap": 0,
+        "priceChangePct": -9.999999999999998,
+        "firstUsablePriceBnb": 1,
+        "maxChangePercent": 100,
+        "finalChangePercent": -9.999999999999998,
+        "beforePeakMaxMinRatio": 1
+      }
+    },
+    {
+      "op": "tc.computeTickMetrics",
+      "expectId": "metrics_no_usable",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": false
+          },
+          {
+            "ts": 1000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          }
+        ],
+        "totalSupply": 1000
+      },
+      "expect": {
+        "highestPriceBnb": 0,
+        "highestPriceUsd": 0,
+        "peakIdx": 0,
+        "peakTimeSeconds": 0,
+        "firstTickTime": 0,
+        "lastTickTime": 1000,
+        "lastPriceBnb": 0,
+        "uniqueTraders": 1,
+        "totalBuyBnb": 0.02,
+        "totalSellBnb": 0,
+        "buyCount": 2,
+        "sellCount": 0,
+        "tickCount": 2,
+        "ageSeconds": 1,
+        "drawdownFromHighestPct": 0,
+        "maxMarketCap": 0,
+        "priceChangePct": -100,
+        "firstUsablePriceBnb": 0,
+        "maxChangePercent": null,
+        "finalChangePercent": null,
+        "beforePeakMaxMinRatio": null
+      }
+    },
+    {
+      "op": "tc.computeTickMetrics",
+      "expectId": "metrics_bnb_exact_002",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.002,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 9000,
+            "isBuy": true,
+            "bnbAmount": 0.002,
+            "priceBnb": 2,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          }
+        ],
+        "totalSupply": 10
+      },
+      "expect": {
+        "highestPriceBnb": 2,
+        "highestPriceUsd": 1,
+        "peakIdx": 1,
+        "peakTimeSeconds": 9,
+        "firstTickTime": 0,
+        "lastTickTime": 9000,
+        "lastPriceBnb": 2,
+        "uniqueTraders": 1,
+        "totalBuyBnb": 0.004,
+        "totalSellBnb": 0,
+        "buyCount": 2,
+        "sellCount": 0,
+        "tickCount": 2,
+        "ageSeconds": 9,
+        "drawdownFromHighestPct": 0,
+        "maxMarketCap": 10,
+        "priceChangePct": 100,
+        "firstUsablePriceBnb": 1,
+        "maxChangePercent": 100,
+        "finalChangePercent": 100,
+        "beforePeakMaxMinRatio": null
+      }
+    },
+    {
+      "op": "tc.computeTickMetrics",
+      "expectId": "metrics_bnb_below_002",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.001999,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 9000,
+            "isBuy": true,
+            "bnbAmount": 0.002,
+            "priceBnb": 2,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          }
+        ],
+        "totalSupply": 10
+      },
+      "expect": {
+        "highestPriceBnb": 2,
+        "highestPriceUsd": 1,
+        "peakIdx": 1,
+        "peakTimeSeconds": 9,
+        "firstTickTime": 0,
+        "lastTickTime": 9000,
+        "lastPriceBnb": 2,
+        "uniqueTraders": 1,
+        "totalBuyBnb": 0.003999,
+        "totalSellBnb": 0,
+        "buyCount": 2,
+        "sellCount": 0,
+        "tickCount": 2,
+        "ageSeconds": 9,
+        "drawdownFromHighestPct": 0,
+        "maxMarketCap": 10,
+        "priceChangePct": 100,
+        "firstUsablePriceBnb": 2,
+        "maxChangePercent": 0,
+        "finalChangePercent": 0,
+        "beforePeakMaxMinRatio": null
+      }
+    },
+    {
+      "op": "tc.computeTickMetrics",
+      "expectId": "metrics_first9s_ratio",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.5,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 9000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 9500,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.6,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 10000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1.5,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 11000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.8,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          }
+        ],
+        "totalSupply": 100
+      },
+      "expect": {
+        "highestPriceBnb": 1.5,
+        "highestPriceUsd": 1,
+        "peakIdx": 3,
+        "peakTimeSeconds": 10,
+        "firstTickTime": 0,
+        "lastTickTime": 11000,
+        "lastPriceBnb": 0.8,
+        "uniqueTraders": 1,
+        "totalBuyBnb": 0.05,
+        "totalSellBnb": 0,
+        "buyCount": 5,
+        "sellCount": 0,
+        "tickCount": 5,
+        "ageSeconds": 11,
+        "drawdownFromHighestPct": -46.666666666666664,
+        "maxMarketCap": 100,
+        "priceChangePct": 60.00000000000001,
+        "firstUsablePriceBnb": 0.5,
+        "maxChangePercent": 200,
+        "finalChangePercent": 60.00000000000001,
+        "beforePeakMaxMinRatio": 2.5
+      }
+    },
+    {
+      "op": "tc.computeViolentCrashBlocks",
+      "expectId": "violent_blocks",
+      "input": {
+        "ticks": [
+          {
+            "ts": -1000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 100,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.6,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 500,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.55,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 2,
+            "priceReliable": true
+          },
+          {
+            "ts": 600,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.5,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 2,
+            "priceReliable": true
+          },
+          {
+            "ts": 11000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.95,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 3,
+            "priceReliable": true
+          },
+          {
+            "ts": 12000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.9,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 3,
+            "priceReliable": true
+          }
+        ],
+        "period": {
+          "peakTime": 0,
+          "peakPrice": 1,
+          "floorTime": 1000,
+          "floorPrice": 0.4
+        }
+      },
+      "expect": [
+        1
+      ]
+    },
+    {
+      "op": "tc.computeMaxBlockDropPct",
+      "expectId": "max_block_drop",
+      "input": {
+        "ticks": [
+          {
+            "ts": -1000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 100,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.6,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 500,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.55,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 2,
+            "priceReliable": true
+          },
+          {
+            "ts": 600,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.5,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 2,
+            "priceReliable": true
+          },
+          {
+            "ts": 11000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.95,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 3,
+            "priceReliable": true
+          },
+          {
+            "ts": 12000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.9,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 3,
+            "priceReliable": true
+          }
+        ],
+        "period": {
+          "peakTime": 0,
+          "peakPrice": 1,
+          "floorTime": 1000,
+          "floorPrice": 0.4
+        }
+      },
+      "expect": -40
+    },
+    {
+      "op": "tc.computeMaxBlockDropPct",
+      "expectId": "max_block_drop_null",
+      "input": {
+        "ticks": [
+          {
+            "ts": -1000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 100,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.6,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 500,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.55,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 2,
+            "priceReliable": true
+          },
+          {
+            "ts": 600,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.5,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 2,
+            "priceReliable": true
+          },
+          {
+            "ts": 11000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.95,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 3,
+            "priceReliable": true
+          },
+          {
+            "ts": 12000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.9,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 3,
+            "priceReliable": true
+          }
+        ],
+        "period": null
+      },
+      "expect": 0
+    },
+    {
+      "op": "tc.isGraduationDump",
+      "expectId": "grad_true",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 26000,
+          "peakTimeSeconds": 30,
+          "drawdownFromHighestPct": -2,
+          "hasFlashCrash": false,
+          "tickCount": 30
+        },
+        "config": {}
+      },
+      "expect": true
+    },
+    {
+      "op": "tc.isGraduationDump",
+      "expectId": "grad_mc_boundary",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 25000,
+          "peakTimeSeconds": 30,
+          "drawdownFromHighestPct": -2,
+          "hasFlashCrash": false,
+          "tickCount": 30
+        },
+        "config": {}
+      },
+      "expect": false
+    },
+    {
+      "op": "tc.isGraduationDump",
+      "expectId": "grad_ticks_boundary",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 26000,
+          "peakTimeSeconds": 30,
+          "drawdownFromHighestPct": -2,
+          "hasFlashCrash": false,
+          "tickCount": 50
+        },
+        "config": {}
+      },
+      "expect": false
+    },
+    {
+      "op": "tc.isGraduationDump",
+      "expectId": "grad_dd_boundary",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 26000,
+          "peakTimeSeconds": 30,
+          "drawdownFromHighestPct": -6,
+          "hasFlashCrash": false,
+          "tickCount": 30
+        },
+        "config": {}
+      },
+      "expect": true
+    },
+    {
+      "op": "tc.isGraduationDump",
+      "expectId": "grad_flash_excluded",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 26000,
+          "peakTimeSeconds": 30,
+          "drawdownFromHighestPct": -2,
+          "hasFlashCrash": true,
+          "tickCount": 30
+        },
+        "config": {}
+      },
+      "expect": false
+    },
+    {
+      "op": "tc.isGraduationDump",
+      "expectId": "grad_config_override",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 26000,
+          "peakTimeSeconds": 30,
+          "drawdownFromHighestPct": -2,
+          "hasFlashCrash": false,
+          "tickCount": 30
+        },
+        "config": {
+          "pumpDumpGraduationMinMarketCap": 30000
+        }
+      },
+      "expect": false
+    },
+    {
+      "op": "tc.isPumpAndDump",
+      "expectId": "pd_inner_true",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 9000,
+          "peakTimeSeconds": 15,
+          "drawdownFromHighestPct": -60,
+          "hasFlashCrash": false,
+          "tickCount": 80
+        },
+        "config": {}
+      },
+      "expect": true
+    },
+    {
+      "op": "tc.isPumpAndDump",
+      "expectId": "pd_inner_peak_boundary",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 9000,
+          "peakTimeSeconds": 15.01,
+          "drawdownFromHighestPct": -60,
+          "hasFlashCrash": false,
+          "tickCount": 80
+        },
+        "config": {}
+      },
+      "expect": false
+    },
+    {
+      "op": "tc.isPumpAndDump",
+      "expectId": "pd_inner_config_peak",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 9000,
+          "peakTimeSeconds": 10,
+          "drawdownFromHighestPct": -60,
+          "hasFlashCrash": false,
+          "tickCount": 80
+        },
+        "config": {
+          "pumpDumpPeakSeconds": 5
+        }
+      },
+      "expect": false
+    },
+    {
+      "op": "tc.isPumpAndDump",
+      "expectId": "pd_inner_dd_boundary",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 9000,
+          "peakTimeSeconds": 5,
+          "drawdownFromHighestPct": -59.999,
+          "hasFlashCrash": false,
+          "tickCount": 80
+        },
+        "config": {}
+      },
+      "expect": false
+    },
+    {
+      "op": "tc.classifyFromMetrics",
+      "expectId": "cm_blockdump_wash",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 4000,
+          "peakTimeSeconds": 30,
+          "drawdownFromHighestPct": 0,
+          "hasFlashCrash": false,
+          "tickCount": 80,
+          "blockDump": {
+            "dropPct": -30.123
+          }
+        },
+        "config": {},
+        "options": {
+          "diagnostic": true
+        }
+      },
+      "expect": {
+        "category": "wash",
+        "reason": "blockDump(≤2块 自上一block末价跌 -30.1% ≤ -30%, 不看回弹, mcap=$4000)"
+      }
+    },
+    {
+      "op": "tc.classifyFromMetrics",
+      "expectId": "cm_blockdump_low_mc",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 3999,
+          "peakTimeSeconds": 30,
+          "drawdownFromHighestPct": 0,
+          "hasFlashCrash": false,
+          "tickCount": 80,
+          "blockDump": {
+            "dropPct": -30
+          }
+        },
+        "config": {},
+        "options": {
+          "diagnostic": true
+        }
+      },
+      "expect": {
+        "category": "low_quality",
+        "reason": {
+          "$jsUndefined": true
+        }
+      }
+    },
+    {
+      "op": "tc.classifyFromMetrics",
+      "expectId": "cm_high_mcap_wash",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 15000,
+          "peakTimeSeconds": 30,
+          "drawdownFromHighestPct": 0,
+          "hasFlashCrash": true,
+          "tickCount": 80,
+          "beforePeakMaxMinRatio": 2.2,
+          "maxBlockDropPct": -39.9
+        },
+        "config": {},
+        "options": {
+          "diagnostic": true
+        }
+      },
+      "expect": {
+        "category": "high_mcap_wash",
+        "reason": "high_mcap_wash: flashCrash(peak rel急跌≤-50% + 谷底后起不来[反弹<1.3]) + mcap=$15000 >= $15000 + 扣前9秒ratio=2.20 >= 2.2 + maxBlockDrop=-39.9% > -40%"
+      }
+    },
+    {
+      "op": "tc.classifyFromMetrics",
+      "expectId": "cm_hmw_ratio_low",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 15000,
+          "peakTimeSeconds": 30,
+          "drawdownFromHighestPct": 0,
+          "hasFlashCrash": true,
+          "tickCount": 80,
+          "beforePeakMaxMinRatio": 2.19,
+          "maxBlockDropPct": 0
+        },
+        "config": {},
+        "options": {}
+      },
+      "expect": {
+        "category": "wash",
+        "reason": {
+          "$jsUndefined": true
+        }
+      }
+    },
+    {
+      "op": "tc.classifyFromMetrics",
+      "expectId": "cm_hmw_ratio_null",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 15000,
+          "peakTimeSeconds": 30,
+          "drawdownFromHighestPct": 0,
+          "hasFlashCrash": true,
+          "tickCount": 80,
+          "beforePeakMaxMinRatio": null,
+          "maxBlockDropPct": 0
+        },
+        "config": {},
+        "options": {
+          "diagnostic": true
+        }
+      },
+      "expect": {
+        "category": "wash",
+        "reason": "flashCrash(peak rel急跌≤-50% + 谷底后起不来[反弹<1.3], mcap=$15000)"
+      }
+    },
+    {
+      "op": "tc.classifyFromMetrics",
+      "expectId": "cm_hmw_blockdrop_threshold",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 15000,
+          "peakTimeSeconds": 30,
+          "drawdownFromHighestPct": 0,
+          "hasFlashCrash": true,
+          "tickCount": 80,
+          "beforePeakMaxMinRatio": 3,
+          "maxBlockDropPct": -40
+        },
+        "config": {},
+        "options": {
+          "diagnostic": true
+        }
+      },
+      "expect": {
+        "category": "wash",
+        "reason": "flashCrash(peak rel急跌≤-50% + 谷底后起不来[反弹<1.3], mcap=$15000)"
+      }
+    },
+    {
+      "op": "tc.classifyFromMetrics",
+      "expectId": "cm_hmw_blockdrop_config",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 15000,
+          "peakTimeSeconds": 30,
+          "drawdownFromHighestPct": 0,
+          "hasFlashCrash": true,
+          "tickCount": 80,
+          "beforePeakMaxMinRatio": 3,
+          "maxBlockDropPct": -41
+        },
+        "config": {
+          "highMcapWashBlockDropThreshold": -45
+        },
+        "options": {
+          "diagnostic": true
+        }
+      },
+      "expect": {
+        "category": "high_mcap_wash",
+        "reason": "high_mcap_wash: flashCrash(peak rel急跌≤-50% + 谷底后起不来[反弹<1.3]) + mcap=$15000 >= $15000 + 扣前9秒ratio=3.00 >= 2.2 + maxBlockDrop=-41.0% > -45%"
+      }
+    },
+    {
+      "op": "tc.classifyFromMetrics",
+      "expectId": "cm_wash_flash",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 4000,
+          "peakTimeSeconds": 30,
+          "drawdownFromHighestPct": 0,
+          "hasFlashCrash": true,
+          "tickCount": 80
+        },
+        "config": {},
+        "options": {
+          "diagnostic": true
+        }
+      },
+      "expect": {
+        "category": "wash",
+        "reason": "flashCrash(peak rel急跌≤-50% + 谷底后起不来[反弹<1.3], mcap=$4000)"
+      }
+    },
+    {
+      "op": "tc.classifyFromMetrics",
+      "expectId": "cm_wash_below_min",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 3999,
+          "peakTimeSeconds": 30,
+          "drawdownFromHighestPct": 0,
+          "hasFlashCrash": true,
+          "tickCount": 80
+        },
+        "config": {},
+        "options": {
+          "diagnostic": true
+        }
+      },
+      "expect": {
+        "category": "low_quality",
+        "reason": {
+          "$jsUndefined": true
+        }
+      }
+    },
+    {
+      "op": "tc.classifyFromMetrics",
+      "expectId": "cm_pump_dump_graduation",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 30000,
+          "peakTimeSeconds": 30,
+          "drawdownFromHighestPct": -2,
+          "hasFlashCrash": false,
+          "tickCount": 30
+        },
+        "config": {},
+        "options": {
+          "diagnostic": true
+        }
+      },
+      "expect": {
+        "category": "pump_dump",
+        "reason": "pump_dump[graduation断流]: maxMC=$30000>$25,000, tickCount=30<50断流, dd=-2.0≥-6末价≈峰, 砸盘在PancakeSwap不可见"
+      }
+    },
+    {
+      "op": "tc.classifyFromMetrics",
+      "expectId": "cm_pump_dump_inner",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 9500,
+          "peakTimeSeconds": 15,
+          "drawdownFromHighestPct": -60,
+          "hasFlashCrash": false,
+          "tickCount": 80
+        },
+        "config": {},
+        "options": {
+          "diagnostic": true
+        }
+      },
+      "expect": {
+        "category": "pump_dump",
+        "reason": "pump_dump[内盘砸盘]: peak≤15s, drawdown≥60%, maxMC≥$9000"
+      }
+    },
+    {
+      "op": "tc.classifyFromMetrics",
+      "expectId": "cm_pump_dump_inner_config",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 9500,
+          "peakTimeSeconds": 10,
+          "drawdownFromHighestPct": -60,
+          "hasFlashCrash": false,
+          "tickCount": 80
+        },
+        "config": {
+          "pumpDumpPeakSeconds": 5,
+          "pumpDumpDrawdownPct": 50,
+          "pumpDumpMinMarketCap": 8000
+        },
+        "options": {
+          "diagnostic": true
+        }
+      },
+      "expect": {
+        "category": "quality",
+        "reason": "maxMarketCap=$9500 >= $8000"
+      }
+    },
+    {
+      "op": "tc.classifyFromMetrics",
+      "expectId": "cm_high_mcap",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 15000,
+          "peakTimeSeconds": 30,
+          "drawdownFromHighestPct": 0,
+          "hasFlashCrash": false,
+          "tickCount": 80
+        },
+        "config": {},
+        "options": {
+          "diagnostic": true
+        }
+      },
+      "expect": {
+        "category": "high_mcap",
+        "reason": "high_mcap: maxMarketCap=$15000 >= $15000"
+      }
+    },
+    {
+      "op": "tc.classifyFromMetrics",
+      "expectId": "cm_quality_8999_early",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 8999,
+          "peakTimeSeconds": 15,
+          "drawdownFromHighestPct": 0,
+          "hasFlashCrash": false,
+          "tickCount": 80
+        },
+        "config": {},
+        "options": {
+          "diagnostic": true
+        }
+      },
+      "expect": {
+        "category": "normal",
+        "reason": "$8K-$9K early peak (15.0s) → normal"
+      }
+    },
+    {
+      "op": "tc.classifyFromMetrics",
+      "expectId": "cm_quality_8999_late",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 8999,
+          "peakTimeSeconds": 15.1,
+          "drawdownFromHighestPct": 0,
+          "hasFlashCrash": false,
+          "tickCount": 80
+        },
+        "config": {},
+        "options": {
+          "diagnostic": true
+        }
+      },
+      "expect": {
+        "category": "quality",
+        "reason": "maxMarketCap=$8999 >= $8000"
+      }
+    },
+    {
+      "op": "tc.classifyFromMetrics",
+      "expectId": "cm_quality_9000_early_hardcoded",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 9000,
+          "peakTimeSeconds": 5,
+          "drawdownFromHighestPct": 0,
+          "hasFlashCrash": false,
+          "tickCount": 80
+        },
+        "config": {},
+        "options": {
+          "diagnostic": true
+        }
+      },
+      "expect": {
+        "category": "quality",
+        "reason": "maxMarketCap=$9000 >= $8000"
+      }
+    },
+    {
+      "op": "tc.classifyFromMetrics",
+      "expectId": "cm_quality_9000_early_config_threshold",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 9000,
+          "peakTimeSeconds": 5,
+          "drawdownFromHighestPct": 0,
+          "hasFlashCrash": false,
+          "tickCount": 80
+        },
+        "config": {
+          "qualityMarketCapThreshold": 7000
+        },
+        "options": {
+          "diagnostic": true
+        }
+      },
+      "expect": {
+        "category": "quality",
+        "reason": "maxMarketCap=$9000 >= $7000"
+      }
+    },
+    {
+      "op": "tc.classifyFromMetrics",
+      "expectId": "cm_quality_8000_boundary",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 8000,
+          "peakTimeSeconds": 30,
+          "drawdownFromHighestPct": 0,
+          "hasFlashCrash": false,
+          "tickCount": 80
+        },
+        "config": {},
+        "options": {
+          "diagnostic": true
+        }
+      },
+      "expect": {
+        "category": "quality",
+        "reason": "maxMarketCap=$8000 >= $8000"
+      }
+    },
+    {
+      "op": "tc.classifyFromMetrics",
+      "expectId": "cm_normal_config_peak",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 8500,
+          "peakTimeSeconds": 20,
+          "drawdownFromHighestPct": 0,
+          "hasFlashCrash": false,
+          "tickCount": 80
+        },
+        "config": {
+          "pumpDumpPeakSeconds": 25
+        },
+        "options": {
+          "diagnostic": true
+        }
+      },
+      "expect": {
+        "category": "normal",
+        "reason": "$8K-$9K early peak (20.0s) → normal"
+      }
+    },
+    {
+      "op": "tc.classifyFromMetrics",
+      "expectId": "cm_low_quality_5999",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 5999,
+          "peakTimeSeconds": 30,
+          "drawdownFromHighestPct": 0,
+          "hasFlashCrash": false,
+          "tickCount": 80
+        },
+        "config": {},
+        "options": {
+          "diagnostic": true
+        }
+      },
+      "expect": {
+        "category": "low_quality",
+        "reason": {
+          "$jsUndefined": true
+        }
+      }
+    },
+    {
+      "op": "tc.classifyFromMetrics",
+      "expectId": "cm_normal_6000",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 6000,
+          "peakTimeSeconds": 30,
+          "drawdownFromHighestPct": 0,
+          "hasFlashCrash": false,
+          "tickCount": 80
+        },
+        "config": {},
+        "options": {
+          "diagnostic": true
+        }
+      },
+      "expect": {
+        "category": "normal",
+        "reason": "noWash(flash=false) noPumpDump, maxMarketCap=$6000 < $8000"
+      }
+    },
+    {
+      "op": "tc.classifyFromMetrics",
+      "expectId": "cm_normal_6000_quality_low",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 6000,
+          "peakTimeSeconds": 30,
+          "drawdownFromHighestPct": 0,
+          "hasFlashCrash": false,
+          "tickCount": 80
+        },
+        "config": {
+          "qualityMarketCapThreshold": 5000
+        },
+        "options": {}
+      },
+      "expect": {
+        "category": "quality",
+        "reason": {
+          "$jsUndefined": true
+        }
+      }
+    },
+    {
+      "op": "tc.classifyFromMetrics",
+      "expectId": "cm_no_diag_no_reason",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 9000,
+          "peakTimeSeconds": 30,
+          "drawdownFromHighestPct": 0,
+          "hasFlashCrash": false,
+          "tickCount": 80
+        },
+        "config": {},
+        "options": {}
+      },
+      "expect": {
+        "category": "quality",
+        "reason": {
+          "$jsUndefined": true
+        }
+      }
+    },
+    {
+      "op": "tc.classifyToken",
+      "expectId": "ct_low_activity_empty",
+      "input": {
+        "ticks": [],
+        "config": {},
+        "options": {
+          "diagnostic": true
+        }
+      },
+      "expect": {
+        "category": "low_activity",
+        "maxMarketCap": 0,
+        "classInfo": null,
+        "flashCrashPeriod": null,
+        "blockDump": null,
+        "violentCrashBlocks": [],
+        "firstTickTime": null,
+        "lastTickTime": null,
+        "maxChangePercent": null,
+        "finalChangePercent": null,
+        "reason": "low_activity: ticks=0 < MIN_TICKS=10"
+      }
+    },
+    {
+      "op": "tc.classifyToken",
+      "expectId": "ct_low_activity_5",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": false,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 0.5,
+            "traderAddress": "w0",
+            "blockNumber": 10,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 1000,
+            "isBuy": true,
+            "bnbAmount": 0.015,
+            "priceBnb": 1.2,
+            "priceUsd": 0.6,
+            "traderAddress": "w1",
+            "blockNumber": 10,
+            "priceReliable": true,
+            "logIndex": 1
+          },
+          {
+            "ts": 2000,
+            "isBuy": true,
+            "bnbAmount": 0.02,
+            "priceBnb": 0.9,
+            "priceUsd": 0.45,
+            "traderAddress": "w2",
+            "blockNumber": 11,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 3000,
+            "isBuy": false,
+            "bnbAmount": 0.025,
+            "priceBnb": 1.5,
+            "priceUsd": 0.75,
+            "traderAddress": "w3",
+            "blockNumber": 11,
+            "priceReliable": true,
+            "logIndex": 1
+          },
+          {
+            "ts": 4000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1.1,
+            "priceUsd": 0.55,
+            "traderAddress": "w0",
+            "blockNumber": 12,
+            "priceReliable": true,
+            "logIndex": 0
+          }
+        ],
+        "config": {
+          "totalSupply": 1000
+        },
+        "options": {
+          "diagnostic": true
+        }
+      },
+      "expect": {
+        "category": "low_activity",
+        "maxMarketCap": 0,
+        "classInfo": null,
+        "flashCrashPeriod": null,
+        "blockDump": null,
+        "violentCrashBlocks": [],
+        "firstTickTime": 0,
+        "lastTickTime": 4000,
+        "maxChangePercent": 50,
+        "finalChangePercent": 10.000000000000009,
+        "reason": "low_activity: ticks=5 < MIN_TICKS=10"
+      }
+    },
+    {
+      "op": "tc.classifyToken",
+      "expectId": "ct_full_twelve",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": false,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 0.5,
+            "traderAddress": "w0",
+            "blockNumber": 10,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 1000,
+            "isBuy": true,
+            "bnbAmount": 0.015,
+            "priceBnb": 1.2,
+            "priceUsd": 0.6,
+            "traderAddress": "w1",
+            "blockNumber": 10,
+            "priceReliable": true,
+            "logIndex": 1
+          },
+          {
+            "ts": 2000,
+            "isBuy": true,
+            "bnbAmount": 0.02,
+            "priceBnb": 0.9,
+            "priceUsd": 0.45,
+            "traderAddress": "w2",
+            "blockNumber": 11,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 3000,
+            "isBuy": false,
+            "bnbAmount": 0.025,
+            "priceBnb": 1.5,
+            "priceUsd": 0.75,
+            "traderAddress": "w3",
+            "blockNumber": 11,
+            "priceReliable": true,
+            "logIndex": 1
+          },
+          {
+            "ts": 4000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1.1,
+            "priceUsd": 0.55,
+            "traderAddress": "w0",
+            "blockNumber": 12,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 5000,
+            "isBuy": true,
+            "bnbAmount": 0.015,
+            "priceBnb": 0.8,
+            "priceUsd": 0.4,
+            "traderAddress": "w1",
+            "blockNumber": 12,
+            "priceReliable": true,
+            "logIndex": 1
+          },
+          {
+            "ts": 6000,
+            "isBuy": false,
+            "bnbAmount": 0.02,
+            "priceBnb": 1.3,
+            "priceUsd": 0.65,
+            "traderAddress": "w2",
+            "blockNumber": 13,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 7000,
+            "isBuy": true,
+            "bnbAmount": 0.025,
+            "priceBnb": 2,
+            "priceUsd": 1,
+            "traderAddress": "w3",
+            "blockNumber": 13,
+            "priceReliable": true,
+            "logIndex": 1
+          },
+          {
+            "ts": 8000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1.4,
+            "priceUsd": 0.7,
+            "traderAddress": "w0",
+            "blockNumber": 14,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 9000,
+            "isBuy": false,
+            "bnbAmount": 0.015,
+            "priceBnb": 1.1,
+            "priceUsd": 0.55,
+            "traderAddress": "w1",
+            "blockNumber": 14,
+            "priceReliable": true,
+            "logIndex": 1
+          },
+          {
+            "ts": 10000,
+            "isBuy": true,
+            "bnbAmount": 0.02,
+            "priceBnb": 0.7,
+            "priceUsd": 0.35,
+            "traderAddress": "w2",
+            "blockNumber": 15,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 11000,
+            "isBuy": true,
+            "bnbAmount": 0.025,
+            "priceBnb": 0.9,
+            "priceUsd": 0.45,
+            "traderAddress": "w3",
+            "blockNumber": 15,
+            "priceReliable": true,
+            "logIndex": 1
+          }
+        ],
+        "config": {
+          "totalSupply": 1000
+        },
+        "options": {
+          "diagnostic": true
+        }
+      },
+      "expect": {
+        "category": "low_quality",
+        "maxMarketCap": 1000,
+        "classInfo": {
+          "maxMarketCap": 1000,
+          "uniqueTraders": 4,
+          "totalBuyBnb": 0.14,
+          "totalSellBnb": 0.07,
+          "priceChangePct": -9.999999999999998,
+          "drawdownFromHighestPct": -55.00000000000001,
+          "highestPriceBnb": 2,
+          "highestPriceUsd": 1,
+          "buyCount": 8,
+          "sellCount": 4,
+          "tickCount": 12,
+          "peakTimeSeconds": 7,
+          "hasFlashCrash": true
+        },
+        "reason": {
+          "$jsUndefined": true
+        },
+        "flashCrashPeriod": {
+          "peakTime": 7000,
+          "peakPrice": 2,
+          "floorTime": 10000,
+          "floorPrice": 0.7
+        },
+        "blockDump": {
+          "peakTime": 1000,
+          "peakPrice": 1.2,
+          "floorTime": 5000,
+          "floorPrice": 0.8,
+          "blocks": 2,
+          "dropPct": -33.33333333333333
+        },
+        "violentCrashBlocks": [],
+        "firstTickTime": 0,
+        "lastTickTime": 11000,
+        "maxChangePercent": 100,
+        "finalChangePercent": -9.999999999999998
+      }
+    },
+    {
+      "op": "tc.classifyToken",
+      "expectId": "ct_full_twelve_nodiag",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": false,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 0.5,
+            "traderAddress": "w0",
+            "blockNumber": 10,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 1000,
+            "isBuy": true,
+            "bnbAmount": 0.015,
+            "priceBnb": 1.2,
+            "priceUsd": 0.6,
+            "traderAddress": "w1",
+            "blockNumber": 10,
+            "priceReliable": true,
+            "logIndex": 1
+          },
+          {
+            "ts": 2000,
+            "isBuy": true,
+            "bnbAmount": 0.02,
+            "priceBnb": 0.9,
+            "priceUsd": 0.45,
+            "traderAddress": "w2",
+            "blockNumber": 11,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 3000,
+            "isBuy": false,
+            "bnbAmount": 0.025,
+            "priceBnb": 1.5,
+            "priceUsd": 0.75,
+            "traderAddress": "w3",
+            "blockNumber": 11,
+            "priceReliable": true,
+            "logIndex": 1
+          },
+          {
+            "ts": 4000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1.1,
+            "priceUsd": 0.55,
+            "traderAddress": "w0",
+            "blockNumber": 12,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 5000,
+            "isBuy": true,
+            "bnbAmount": 0.015,
+            "priceBnb": 0.8,
+            "priceUsd": 0.4,
+            "traderAddress": "w1",
+            "blockNumber": 12,
+            "priceReliable": true,
+            "logIndex": 1
+          },
+          {
+            "ts": 6000,
+            "isBuy": false,
+            "bnbAmount": 0.02,
+            "priceBnb": 1.3,
+            "priceUsd": 0.65,
+            "traderAddress": "w2",
+            "blockNumber": 13,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 7000,
+            "isBuy": true,
+            "bnbAmount": 0.025,
+            "priceBnb": 2,
+            "priceUsd": 1,
+            "traderAddress": "w3",
+            "blockNumber": 13,
+            "priceReliable": true,
+            "logIndex": 1
+          },
+          {
+            "ts": 8000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1.4,
+            "priceUsd": 0.7,
+            "traderAddress": "w0",
+            "blockNumber": 14,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 9000,
+            "isBuy": false,
+            "bnbAmount": 0.015,
+            "priceBnb": 1.1,
+            "priceUsd": 0.55,
+            "traderAddress": "w1",
+            "blockNumber": 14,
+            "priceReliable": true,
+            "logIndex": 1
+          },
+          {
+            "ts": 10000,
+            "isBuy": true,
+            "bnbAmount": 0.02,
+            "priceBnb": 0.7,
+            "priceUsd": 0.35,
+            "traderAddress": "w2",
+            "blockNumber": 15,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 11000,
+            "isBuy": true,
+            "bnbAmount": 0.025,
+            "priceBnb": 0.9,
+            "priceUsd": 0.45,
+            "traderAddress": "w3",
+            "blockNumber": 15,
+            "priceReliable": true,
+            "logIndex": 1
+          }
+        ],
+        "config": {
+          "totalSupply": 1000
+        },
+        "options": {}
+      },
+      "expect": {
+        "category": "low_quality",
+        "maxMarketCap": 1000,
+        "classInfo": {
+          "maxMarketCap": 1000,
+          "uniqueTraders": 4,
+          "totalBuyBnb": 0.14,
+          "totalSellBnb": 0.07,
+          "priceChangePct": -9.999999999999998,
+          "drawdownFromHighestPct": -55.00000000000001,
+          "highestPriceBnb": 2,
+          "highestPriceUsd": 1,
+          "buyCount": 8,
+          "sellCount": 4,
+          "tickCount": 12,
+          "peakTimeSeconds": 7,
+          "hasFlashCrash": true
+        },
+        "reason": {
+          "$jsUndefined": true
+        },
+        "flashCrashPeriod": {
+          "peakTime": 7000,
+          "peakPrice": 2,
+          "floorTime": 10000,
+          "floorPrice": 0.7
+        },
+        "blockDump": {
+          "peakTime": 1000,
+          "peakPrice": 1.2,
+          "floorTime": 5000,
+          "floorPrice": 0.8,
+          "blocks": 2,
+          "dropPct": -33.33333333333333
+        },
+        "violentCrashBlocks": [],
+        "firstTickTime": 0,
+        "lastTickTime": 11000,
+        "maxChangePercent": 100,
+        "finalChangePercent": -9.999999999999998
+      }
+    },
+    {
+      "op": "tc.classifyToken",
+      "expectId": "ct_flash_crash_token",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 1000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1.1,
+            "priceUsd": 1.1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 2000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.9,
+            "priceUsd": 0.9,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 3000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1.2,
+            "priceUsd": 1.2,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 4000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 5000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.8,
+            "priceUsd": 0.8,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 6000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.6,
+            "priceUsd": 0.6,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 7000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.4,
+            "priceUsd": 0.4,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 8000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.35,
+            "priceUsd": 0.35,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 9000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.3,
+            "priceUsd": 0.3,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 10000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.32,
+            "priceUsd": 0.32,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          }
+        ],
+        "config": {
+          "totalSupply": 20000
+        },
+        "options": {
+          "diagnostic": true
+        }
+      },
+      "expect": {
+        "category": "wash",
+        "maxMarketCap": 24000,
+        "classInfo": {
+          "maxMarketCap": 24000,
+          "uniqueTraders": 1,
+          "totalBuyBnb": 0.10999999999999999,
+          "totalSellBnb": 0,
+          "priceChangePct": -68,
+          "drawdownFromHighestPct": -73.33333333333333,
+          "highestPriceBnb": 1.2,
+          "highestPriceUsd": 1.2,
+          "buyCount": 11,
+          "sellCount": 0,
+          "tickCount": 11,
+          "peakTimeSeconds": 3,
+          "hasFlashCrash": true
+        },
+        "reason": "flashCrash(peak rel急跌≤-50% + 谷底后起不来[反弹<1.3], mcap=$24000)",
+        "flashCrashPeriod": {
+          "peakTime": 3000,
+          "peakPrice": 1.2,
+          "floorTime": 6000,
+          "floorPrice": 0.6
+        },
+        "blockDump": null,
+        "violentCrashBlocks": [
+          1
+        ],
+        "firstTickTime": 0,
+        "lastTickTime": 10000,
+        "maxChangePercent": 19.999999999999996,
+        "finalChangePercent": -68
+      }
+    },
+    {
+      "op": "tc.classifyToken",
+      "expectId": "ct_block_dump_token",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 100,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.95,
+            "priceUsd": 0.95,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 450,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.7,
+            "priceUsd": 0.7,
+            "traderAddress": "0xAA",
+            "blockNumber": 2,
+            "priceReliable": true
+          },
+          {
+            "ts": 900,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.6,
+            "priceUsd": 0.6,
+            "traderAddress": "0xAA",
+            "blockNumber": 3,
+            "priceReliable": true
+          },
+          {
+            "ts": 5000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.95,
+            "priceUsd": 0.95,
+            "traderAddress": "0xAA",
+            "blockNumber": 10,
+            "priceReliable": true
+          },
+          {
+            "ts": 6000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 11,
+            "priceReliable": true
+          },
+          {
+            "ts": 7000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1.05,
+            "priceUsd": 1.05,
+            "traderAddress": "0xAA",
+            "blockNumber": 12,
+            "priceReliable": true
+          },
+          {
+            "ts": 8000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1.1,
+            "priceUsd": 1.1,
+            "traderAddress": "0xAA",
+            "blockNumber": 13,
+            "priceReliable": true
+          },
+          {
+            "ts": 9000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1.15,
+            "priceUsd": 1.15,
+            "traderAddress": "0xAA",
+            "blockNumber": 14,
+            "priceReliable": true
+          },
+          {
+            "ts": 10000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1.2,
+            "priceUsd": 1.2,
+            "traderAddress": "0xAA",
+            "blockNumber": 15,
+            "priceReliable": true
+          },
+          {
+            "ts": 11000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1.25,
+            "priceUsd": 1.25,
+            "traderAddress": "0xAA",
+            "blockNumber": 16,
+            "priceReliable": true
+          }
+        ],
+        "config": {
+          "totalSupply": 5000
+        },
+        "options": {
+          "diagnostic": true
+        }
+      },
+      "expect": {
+        "category": "wash",
+        "maxMarketCap": 6250,
+        "classInfo": {
+          "maxMarketCap": 6250,
+          "uniqueTraders": 1,
+          "totalBuyBnb": 0.10999999999999999,
+          "totalSellBnb": 0,
+          "priceChangePct": 25,
+          "drawdownFromHighestPct": 0,
+          "highestPriceBnb": 1.25,
+          "highestPriceUsd": 1.25,
+          "buyCount": 11,
+          "sellCount": 0,
+          "tickCount": 11,
+          "peakTimeSeconds": 11,
+          "hasFlashCrash": false
+        },
+        "reason": "blockDump(≤2块 自上一block末价跌 -36.8% ≤ -30%, 不看回弹, mcap=$6250)",
+        "flashCrashPeriod": {
+          "peakTime": 100,
+          "peakPrice": 0.95,
+          "floorTime": 900,
+          "floorPrice": 0.6,
+          "blocks": 2,
+          "dropPct": -36.8421052631579
+        },
+        "blockDump": {
+          "peakTime": 100,
+          "peakPrice": 0.95,
+          "floorTime": 900,
+          "floorPrice": 0.6,
+          "blocks": 2,
+          "dropPct": -36.8421052631579
+        },
+        "violentCrashBlocks": [],
+        "firstTickTime": 0,
+        "lastTickTime": 11000,
+        "maxChangePercent": 25,
+        "finalChangePercent": 25
+      }
+    },
+    {
+      "op": "tc.classifyToken",
+      "expectId": "ct_key_order",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": false,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 0.5,
+            "traderAddress": "w0",
+            "blockNumber": 10,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 1000,
+            "isBuy": true,
+            "bnbAmount": 0.015,
+            "priceBnb": 1.2,
+            "priceUsd": 0.6,
+            "traderAddress": "w1",
+            "blockNumber": 10,
+            "priceReliable": true,
+            "logIndex": 1
+          },
+          {
+            "ts": 2000,
+            "isBuy": true,
+            "bnbAmount": 0.02,
+            "priceBnb": 0.9,
+            "priceUsd": 0.45,
+            "traderAddress": "w2",
+            "blockNumber": 11,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 3000,
+            "isBuy": false,
+            "bnbAmount": 0.025,
+            "priceBnb": 1.5,
+            "priceUsd": 0.75,
+            "traderAddress": "w3",
+            "blockNumber": 11,
+            "priceReliable": true,
+            "logIndex": 1
+          },
+          {
+            "ts": 4000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1.1,
+            "priceUsd": 0.55,
+            "traderAddress": "w0",
+            "blockNumber": 12,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 5000,
+            "isBuy": true,
+            "bnbAmount": 0.015,
+            "priceBnb": 0.8,
+            "priceUsd": 0.4,
+            "traderAddress": "w1",
+            "blockNumber": 12,
+            "priceReliable": true,
+            "logIndex": 1
+          },
+          {
+            "ts": 6000,
+            "isBuy": false,
+            "bnbAmount": 0.02,
+            "priceBnb": 1.3,
+            "priceUsd": 0.65,
+            "traderAddress": "w2",
+            "blockNumber": 13,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 7000,
+            "isBuy": true,
+            "bnbAmount": 0.025,
+            "priceBnb": 2,
+            "priceUsd": 1,
+            "traderAddress": "w3",
+            "blockNumber": 13,
+            "priceReliable": true,
+            "logIndex": 1
+          },
+          {
+            "ts": 8000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1.4,
+            "priceUsd": 0.7,
+            "traderAddress": "w0",
+            "blockNumber": 14,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 9000,
+            "isBuy": false,
+            "bnbAmount": 0.015,
+            "priceBnb": 1.1,
+            "priceUsd": 0.55,
+            "traderAddress": "w1",
+            "blockNumber": 14,
+            "priceReliable": true,
+            "logIndex": 1
+          },
+          {
+            "ts": 10000,
+            "isBuy": true,
+            "bnbAmount": 0.02,
+            "priceBnb": 0.7,
+            "priceUsd": 0.35,
+            "traderAddress": "w2",
+            "blockNumber": 15,
+            "priceReliable": true,
+            "logIndex": 0
+          },
+          {
+            "ts": 11000,
+            "isBuy": true,
+            "bnbAmount": 0.025,
+            "priceBnb": 0.9,
+            "priceUsd": 0.45,
+            "traderAddress": "w3",
+            "blockNumber": 15,
+            "priceReliable": true,
+            "logIndex": 1
+          }
+        ],
+        "config": {
+          "totalSupply": 1000
+        },
+        "options": {}
+      },
+      "expect": {
+        "category": "low_quality",
+        "maxMarketCap": 1000,
+        "classInfo": {
+          "maxMarketCap": 1000,
+          "uniqueTraders": 4,
+          "totalBuyBnb": 0.14,
+          "totalSellBnb": 0.07,
+          "priceChangePct": -9.999999999999998,
+          "drawdownFromHighestPct": -55.00000000000001,
+          "highestPriceBnb": 2,
+          "highestPriceUsd": 1,
+          "buyCount": 8,
+          "sellCount": 4,
+          "tickCount": 12,
+          "peakTimeSeconds": 7,
+          "hasFlashCrash": true
+        },
+        "reason": {
+          "$jsUndefined": true
+        },
+        "flashCrashPeriod": {
+          "peakTime": 7000,
+          "peakPrice": 2,
+          "floorTime": 10000,
+          "floorPrice": 0.7
+        },
+        "blockDump": {
+          "peakTime": 1000,
+          "peakPrice": 1.2,
+          "floorTime": 5000,
+          "floorPrice": 0.8,
+          "blocks": 2,
+          "dropPct": -33.33333333333333
+        },
+        "violentCrashBlocks": [],
+        "firstTickTime": 0,
+        "lastTickTime": 11000,
+        "maxChangePercent": 100,
+        "finalChangePercent": -9.999999999999998
+      }
+    },
+    {
+      "op": "tc.computeTickMetrics",
+      "expectId": "metrics_empty_throws",
+      "input": {
+        "ticks": [],
+        "totalSupply": 0
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "TypeError",
+          "message": "Cannot read properties of undefined (reading 'ts')"
+        }
+      }
+    },
+    {
+      "op": "tc.computeTickMetrics",
+      "expectId": "metrics_unique_traders_svz",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": 1,
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 1000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1.1,
+            "priceUsd": 1,
+            "traderAddress": "1",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 2000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1.2,
+            "priceUsd": 1,
+            "traderAddress": 1,
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 3000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1.3,
+            "priceUsd": 1,
+            "traderAddress": true,
+            "blockNumber": 1,
+            "priceReliable": true
+          }
+        ],
+        "totalSupply": 10
+      },
+      "expect": {
+        "highestPriceBnb": 1.3,
+        "highestPriceUsd": 1,
+        "peakIdx": 3,
+        "peakTimeSeconds": 3,
+        "firstTickTime": 0,
+        "lastTickTime": 3000,
+        "lastPriceBnb": 1.3,
+        "uniqueTraders": 3,
+        "totalBuyBnb": 0.04,
+        "totalSellBnb": 0,
+        "buyCount": 4,
+        "sellCount": 0,
+        "tickCount": 4,
+        "ageSeconds": 3,
+        "drawdownFromHighestPct": 0,
+        "maxMarketCap": 10,
+        "priceChangePct": 30.000000000000004,
+        "firstUsablePriceBnb": 1,
+        "maxChangePercent": 30.000000000000004,
+        "finalChangePercent": 30.000000000000004,
+        "beforePeakMaxMinRatio": null
+      }
+    },
+    {
+      "op": "tc.computeViolentCrashBlocks",
+      "expectId": "violent_blocks_nan_bn",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": {
+              "$jsNumber": "NaN"
+            },
+            "priceReliable": true
+          },
+          {
+            "ts": 100,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.7,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": {
+              "$jsNumber": "NaN"
+            },
+            "priceReliable": true
+          }
+        ],
+        "period": {
+          "peakTime": 0,
+          "peakPrice": 1,
+          "floorTime": 100,
+          "floorPrice": 0.7
+        }
+      },
+      "expect": [
+        {
+          "$jsNumber": "NaN"
+        }
+      ]
+    },
+    {
+      "op": "tc.computeMaxBlockDropPct",
+      "expectId": "max_block_drop_nan_bn",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": {
+              "$jsNumber": "NaN"
+            },
+            "priceReliable": true
+          },
+          {
+            "ts": 100,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.7,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": {
+              "$jsNumber": "NaN"
+            },
+            "priceReliable": true
+          }
+        ],
+        "period": {
+          "peakTime": 0,
+          "peakPrice": 1,
+          "floorTime": 100,
+          "floorPrice": 0.7
+        }
+      },
+      "expect": -30.000000000000004
+    },
+    {
+      "op": "tc.classifyFromMetrics",
+      "expectId": "cm_string_mcap_throws",
+      "input": {
+        "metrics": {
+          "maxMarketCap": "15000",
+          "peakTimeSeconds": 30,
+          "drawdownFromHighestPct": 0,
+          "hasFlashCrash": false,
+          "tickCount": 80
+        },
+        "config": {},
+        "options": {
+          "diagnostic": true
+        }
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "TypeError",
+          "message": "metrics.maxMarketCap.toFixed is not a function"
+        }
+      }
+    },
+    {
+      "op": "tc.classifyFromMetrics",
+      "expectId": "cm_string_ratio_throws",
+      "input": {
+        "metrics": {
+          "maxMarketCap": 16000,
+          "peakTimeSeconds": 30,
+          "drawdownFromHighestPct": 0,
+          "hasFlashCrash": true,
+          "tickCount": 80,
+          "beforePeakMaxMinRatio": "2.5",
+          "maxBlockDropPct": 0
+        },
+        "config": {},
+        "options": {
+          "diagnostic": true
+        }
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "TypeError",
+          "message": "metrics.beforePeakMaxMinRatio.toFixed is not a function"
+        }
+      }
+    },
+    {
+      "op": "tc.classifyFromMetrics",
+      "expectId": "cm_string_mcap_nondiag",
+      "input": {
+        "metrics": {
+          "maxMarketCap": "15000",
+          "peakTimeSeconds": 30,
+          "drawdownFromHighestPct": 0,
+          "hasFlashCrash": false,
+          "tickCount": 80
+        },
+        "config": {},
+        "options": {}
+      },
+      "expect": {
+        "category": "high_mcap",
+        "reason": {
+          "$jsUndefined": true
+        }
+      }
+    },
+    {
+      "op": "tc.classifyToken",
+      "expectId": "ct_lowact_missing_ts",
+      "input": {
+        "ticks": [
+          {
+            "ts": {
+              "$jsUndefined": true
+            },
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": {
+              "$jsUndefined": true
+            },
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1.1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": {
+              "$jsUndefined": true
+            },
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1.2,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          }
+        ],
+        "config": {
+          "totalSupply": 100
+        },
+        "options": {}
+      },
+      "expect": {
+        "category": "low_activity",
+        "maxMarketCap": 0,
+        "classInfo": null,
+        "flashCrashPeriod": null,
+        "blockDump": null,
+        "violentCrashBlocks": [],
+        "firstTickTime": {
+          "$jsUndefined": true
+        },
+        "lastTickTime": {
+          "$jsUndefined": true
+        },
+        "maxChangePercent": 19.999999999999996,
+        "finalChangePercent": 19.999999999999996,
+        "reason": {
+          "$jsUndefined": true
+        }
+      }
+    },
+    {
+      "op": "tc.findFlashCrashPeriod",
+      "expectId": "fc_missing_ts",
+      "input": {
+        "ticks": [
+          {
+            "ts": {
+              "$jsUndefined": true
+            },
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "w",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 8000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 0.4,
+            "priceUsd": 0.4,
+            "traderAddress": "w",
+            "blockNumber": 2,
+            "priceReliable": true
+          }
+        ],
+        "peakTimeMs": 0
+      },
+      "expect": {
+        "peakTime": {
+          "$jsUndefined": true
+        },
+        "peakPrice": 1,
+        "floorTime": 8000,
+        "floorPrice": 0.4
+      }
+    },
+    {
+      "op": "tc.computeFirstIdleVisibleAt",
+      "expectId": "vis_empty",
+      "input": {
+        "ticks": [],
+        "cfg": {}
+      },
+      "expect": null
+    },
+    {
+      "op": "tc.computeFirstIdleVisibleAt",
+      "expectId": "vis_below_min",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 100000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          }
+        ],
+        "cfg": {}
+      },
+      "expect": null
+    },
+    {
+      "op": "tc.computeFirstIdleVisibleAt",
+      "expectId": "vis_idle_60s",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 1000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 2000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 3000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 4000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 5000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 6000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 7000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 8000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 9000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 70000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 71000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          }
+        ],
+        "cfg": {}
+      },
+      "expect": 69000
+    },
+    {
+      "op": "tc.computeFirstIdleVisibleAt",
+      "expectId": "vis_idle_at_min_ticks",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 1000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 2000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 3000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 4000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 5000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 6000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 7000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 8000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 69000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 69500,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 70000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          }
+        ],
+        "cfg": {}
+      },
+      "expect": null
+    },
+    {
+      "op": "tc.computeFirstIdleVisibleAt",
+      "expectId": "vis_big_idle",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 1000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 2000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 3000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 4000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 5000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 6000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 7000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 8000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 9000,
+            "isBuy": true,
+            "bnbAmount": 0.06,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 609000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          }
+        ],
+        "cfg": {}
+      },
+      "expect": 69000
+    },
+    {
+      "op": "tc.computeFirstIdleVisibleAt",
+      "expectId": "vis_big_idle_broken",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 1000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 2000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 3000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 4000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 5000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 6000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 7000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 8000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 9000,
+            "isBuy": true,
+            "bnbAmount": 0.06,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 109000,
+            "isBuy": true,
+            "bnbAmount": 0.06,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 609000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          }
+        ],
+        "cfg": {}
+      },
+      "expect": 69000
+    },
+    {
+      "op": "tc.computeFirstIdleVisibleAt",
+      "expectId": "vis_cfg_override",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 1000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 2000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 3000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 4000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 5000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 6000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 7000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 8000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 9000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 70000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 71000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          }
+        ],
+        "cfg": {
+          "minTicks": 5,
+          "idleSeconds": 30,
+          "bigIdleSeconds": 120,
+          "bigTickBnb": 0.5
+        }
+      },
+      "expect": 39000
+    },
+    {
+      "op": "tc.computeFirstIdleVisibleAt",
+      "expectId": "vis_both_triggers_min",
+      "input": {
+        "ticks": [
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 1000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 2000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 3000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 4000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 5000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 6000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 7000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 8000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 9000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 70000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 71000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 70000,
+            "isBuy": true,
+            "bnbAmount": 0.06,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 769000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          }
+        ],
+        "cfg": {}
+      },
+      "expect": 69000
+    },
+    {
+      "op": "tc.computeFirstIdleVisibleAt",
+      "expectId": "vis_ts_null_skipped",
+      "input": {
+        "ticks": [
+          {
+            "ts": null,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 0,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 1000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 2000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 3000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 4000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 5000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 6000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 7000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 8000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 9000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          },
+          {
+            "ts": 70000,
+            "isBuy": true,
+            "bnbAmount": 0.01,
+            "priceBnb": 1,
+            "priceUsd": 1,
+            "traderAddress": "0xAA",
+            "blockNumber": 1,
+            "priceReliable": true
+          }
+        ],
+        "cfg": {}
+      },
+      "expect": 69000
+    }
+  ]
+}

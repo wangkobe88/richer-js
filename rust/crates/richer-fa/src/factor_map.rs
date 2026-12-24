@@ -1,7 +1,6 @@
 //! `_buildFactorMap` T4a full-path implementation (38 keys).
 
 use indexmap::IndexMap;
-use richer_core::jsnum::{parse_float, to_fixed, JsValue};
 use indexmap::IndexSet;
 
 use crate::config::FactorParams;
@@ -12,17 +11,9 @@ use crate::state::TokenState;
 use crate::trend_detector::TrendDetector;
 use crate::types::{
     FactorMap, FactorValue, LifetimeVolume, TimeMs, GRADUAL_KEYS, SYBIL_FACTOR_KEYS, T4A_KEYS,
-    T4B_KEYS, T4C_KEYS, T4D_KEYS, T4E_KEYS, T4F_KEYS,
+    T4B_KEYS, T4C_KEYS, T4D_KEYS, T4E_KEYS, T4F_KEYS, T4H_KEYS,
 };
-use crate::util::{js_or, js_or_zero, js_truthy_f64};
-
-fn round_fixed(x: f64, digits: usize) -> f64 {
-    let d = JsValue::Number(digits as f64);
-    match to_fixed(x, Some(&d)) {
-        Ok(s) => parse_float(&s),
-        Err(_) => x,
-    }
-}
+use crate::util::{js_or, js_or_zero, round_fixed};
 
 fn opt_number(x: Option<f64>) -> FactorValue {
     match x {
@@ -65,16 +56,8 @@ pub fn build_factor_map_inner(
     } else {
         0.0
     };
-    let age = if js_truthy_f64(state.created_at_ms) {
-        (now_ms - state.created_at_ms) / 60000.0
-    } else {
-        0.0
-    };
-    let token_age_sec = if js_truthy_f64(state.created_at_ms) {
-        (now_ms - state.created_at_ms) / 1000.0
-    } else {
-        0.0
-    };
+    let age = crate::util::state_age_minutes(state.created_at_ms, now_ms);
+    let token_age_sec = crate::util::state_token_age_sec(state.created_at_ms, now_ms);
     let since_first_trade_sec = if state._first_trade_at_ms > 0.0 {
         Some((now_ms - state._first_trade_at_ms) / 1000.0)
     } else {
@@ -221,7 +204,7 @@ pub fn build_factor_map_inner(
     let lifetime_trade = lv.map(|v| v.buy + v.sell).unwrap_or(0.0);
 
 
-    let mut factors = FactorMap::new();
+    let mut factors = FactorMap::with_capacity(512);
     match &state.platform {
         Some(s) if !s.is_empty() => factors.insert_string("platform", s.clone()),
         _ => factors.insert_null("platform"),
@@ -230,7 +213,7 @@ pub fn build_factor_map_inner(
     factors.insert_number("tokenAgeSec", token_age_sec);
     factors
         .fields
-        .insert("sinceFirstTradeSec".to_string(), opt_number(since_first_trade_sec));
+        .insert("sinceFirstTradeSec".into(), opt_number(since_first_trade_sec));
     factors.insert_number("currentPrice", current_price);
     factors.insert_number("currentPriceBnb", current_price_bnb);
     factors.insert_number("firstPrice", first_price);
@@ -245,7 +228,7 @@ pub fn build_factor_map_inner(
     );
     factors
         .fields
-        .insert("highestPriceTimestamp".to_string(), match state.highest_price_at {
+        .insert("highestPriceTimestamp".into(), match state.highest_price_at {
             Some(ts) => FactorValue::Number(ts),
             None => FactorValue::Null,
         });
@@ -258,70 +241,68 @@ pub fn build_factor_map_inner(
     factors.insert_number("fdv", market_cap);
     factors.insert_number("txVolumeU24h", tx_volume_u24h);
     factors.insert_number("tvl", tvl);
-    factors.fields.insert("tradeCount".to_string(), int_factor(state.trade_count));
-    factors.fields.insert("buyCount".to_string(), int_factor(state.buy_count));
-    factors.fields.insert("sellCount".to_string(), int_factor(state.sell_count));
+    factors.fields.insert("tradeCount".into(), int_factor(state.trade_count));
+    factors.fields.insert("buyCount".into(), int_factor(state.buy_count));
+    factors.fields.insert("sellCount".into(), int_factor(state.sell_count));
     factors.fields.insert(
-        "uniqueTraderCount".to_string(),
+        "uniqueTraderCount".into(),
         int_factor(state.unique_traders.len() as i64),
     );
     factors.insert_number("buyVolumeBnb", state.total_buy_bnb);
     factors.fields.insert(
-        "buyWallets".to_string(),
+        "buyWallets".into(),
         int_factor(state._buyer_addresses.len() as i64),
     );
     factors.insert_number("lifetimeBuyVolumeBnb", lifetime_buy);
     factors.insert_number("lifetimeTradeVolumeBnb", lifetime_trade);
     factors
         .fields
-        .insert("freshWalletHoldPct".to_string(), opt_number(fresh_wallet_hold_pct));
-    factors.fields.insert("holders".to_string(), int_factor(state.holder_count));
+        .insert("freshWalletHoldPct".into(), opt_number(fresh_wallet_hold_pct));
+    factors.fields.insert("holders".into(), int_factor(state.holder_count));
     factors.fields.insert(
-        "holdersExDust".to_string(),
+        "holdersExDust".into(),
         int_factor(state.holder_count_ex_dust),
     );
     factors
         .fields
-        .insert("holdersExSybil".to_string(), int_factor(holders_ex_sybil));
+        .insert("holdersExSybil".into(), int_factor(holders_ex_sybil));
     factors
         .fields
-        .insert("graduationProgress".to_string(), opt_number(graduation_progress));
+        .insert("graduationProgress".into(), opt_number(graduation_progress));
     factors.insert_number("tweetAuthorType", 0.0);
     factors.fields.insert(
-        "dataCollectionRound".to_string(),
+        "dataCollectionRound".into(),
         int_factor(state.data_collection_round),
     );
     factors.fields.insert(
-        "buyCountRatioPct".to_string(),
+        "buyCountRatioPct".into(),
         opt_number(buy_count_ratio_pct),
     );
     factors
         .fields
-        .insert("washWalletCount".to_string(), int_factor(wash_wallet_count));
+        .insert("washWalletCount".into(), int_factor(wash_wallet_count));
     factors.fields.insert(
-        "sinceLaunchTrades".to_string(),
+        "sinceLaunchTrades".into(),
         int_factor(state._total_trades),
     );
     factors.fields.insert(
-        "tradesPerSecSinceLaunch".to_string(),
+        "tradesPerSecSinceLaunch".into(),
         opt_number(trades_per_sec_since_launch),
     );
 
     // T4b 82 keys (spec §4; full path when needed_keys is None).
-    let t4b = crate::t4b_factors::build_t4b_factors(
+    crate::t4b_factors::build_t4b_factors(
         state,
         now_ms,
         fp,
         ignore_launch_price_bnb,
         shared,
         needed_keys,
+        &mut factors.fields,
     );
-    for (k, v) in t4b {
-        factors.fields.insert(k, v);
-    }
 
     // T4c 80-key family (57 literal keys always emitted + 23 progressive keys).
-    let t4c = crate::t4c_factors::build_t4c_factors(
+    crate::t4c_factors::build_t4c_factors(
         state,
         now_ms,
         fp,
@@ -329,40 +310,31 @@ pub fn build_factor_map_inner(
         trend_detector,
         holder_trend_detector,
         needed_keys,
+        &mut factors.fields,
     );
-    for (k, v) in t4c {
-        factors.fields.insert(k, v);
-    }
 
     // T4d 75 keys (spec §5).
-    let t4d = crate::t4d_factors::build_t4d_factors(
+    crate::t4d_factors::build_t4d_factors(
         state,
         now_ms,
         fp,
         shared,
         needed_keys,
+        &mut factors.fields,
     );
-    for (k, v) in t4d {
-        factors.fields.insert(k, v);
-    }
 
     // T4e 81 keys (spec §7).
-    let t4e = crate::t4e_factors::build_t4e_factors(
+    crate::t4e_factors::build_t4e_factors(
         state,
         now_ms,
         fp,
         ignore_launch_price_bnb,
         needed_keys,
+        &mut factors.fields,
     );
-    for (k, v) in t4e {
-        factors.fields.insert(k, v);
-    }
 
     // T4f 36 keys (spec §4).
-    let t4f = crate::t4f_factors::build_t4f_factors(state, now_ms);
-    for (k, v) in t4f {
-        factors.fields.insert(k, v);
-    }
+    crate::t4f_factors::build_t4f_factors(state, now_ms, &mut factors.fields);
 
     // T4g 31 keys (spec §5): group-level slow-path gating + tail state
     // advancement (mmShape/organic) after T4h's future projection slot.
@@ -375,7 +347,8 @@ pub fn build_factor_map_inner(
         + T4D_KEYS.len()
         + T4E_KEYS.len()
         + T4F_KEYS.len()
-        + crate::types::T4G_KEYS.len();
+        + crate::types::T4G_KEYS.len()
+        + T4H_KEYS.len();
     // neededKeys slow path omits 9 conditional T4c keys (holderHistory 7 +
     // holderTrendDataPoints/ExSniper), up to 12 T4e firstBigBuy keys, and
     // secSinceOrganicShape when not requested.
@@ -400,7 +373,7 @@ pub fn merge_gradual_keys(factors: Option<&FactorMap>) -> indexmap::IndexSet<Str
     let mut keys = indexmap::IndexSet::new();
     if let Some(map) = factors {
         for k in map.keys() {
-            keys.insert(k.clone());
+            keys.insert(k.as_ref().to_string());
         }
     }
     for k in GRADUAL_KEYS {

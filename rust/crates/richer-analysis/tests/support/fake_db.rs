@@ -1,6 +1,5 @@
-use std::collections::BTreeMap;
-use std::cell::RefCell;
-use std::rc::Rc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Barrier, Mutex};
 
 use richer_analysis::jstime::{date_ms_of, to_iso_string};
 use richer_analysis::jsutil::{decode_fixture, prop, str_of, to_num};
@@ -62,11 +61,16 @@ fn num_value(x: f64) -> Value {
     }
 }
 
+struct FakeState {
+    queries: Vec<(usize, Value)>,
+    q_index: usize,
+    max_active: usize,
+    active: usize,
+}
+
 pub struct FakeDb {
     spec: Value,
-    pub queries: Rc<RefCell<Vec<Value>>>,
-    q_index: usize,
-    pub max_active_override: Option<usize>,
+    state: Mutex<FakeState>,
 }
 
 pub fn decode_row(v: &Value) -> JsVal {
@@ -159,9 +163,19 @@ impl FakeDb {
     pub fn new(spec: &Value) -> Self {
         FakeDb {
             spec: spec.clone(),
-            queries: Rc::new(RefCell::new(Vec::new())),
-            q_index: 0,
-            max_active_override: None,
+            state: Mutex::new(FakeState {
+                queries: Vec::new(),
+                q_index: 0,
+                max_active: 0,
+                active: 0,
+            }),
+        }
+    }
+
+    fn lock_state(&self) -> std::sync::MutexGuard<'_, FakeState> {
+        match self.state.lock() {
+            Ok(g) => g,
+            Err(p) => p.into_inner(),
         }
     }
 
@@ -316,37 +330,51 @@ impl FakeDb {
         rows
     }
 
-    fn run_query(&mut self, q: Query) -> Result<Vec<JsVal>, String> {
-        self.q_index += 1;
-        let idx = self.q_index;
-        let err = self.error_for(&q.table, idx, &q);
-        self.queries.borrow_mut().push(q.summary());
-        if let Some(msg) = err {
-            return Err(msg);
+    fn run_query(&self, q: Query) -> Result<Vec<JsVal>, String> {
+        let idx = {
+            let mut st = self.lock_state();
+            st.q_index += 1;
+            st.q_index
+        };
+        self.run_query_at(idx, q)
+    }
+
+    fn run_query_at(&self, idx: usize, q: Query) -> Result<Vec<JsVal>, String> {
+        {
+            let mut st = self.lock_state();
+            st.active += 1;
+            if st.active > st.max_active {
+                st.max_active = st.active;
+            }
         }
-        Ok(self.materialize(&q))
+        let err = self.error_for(&q.table, idx, &q);
+        let res = if let Some(msg) = err {
+            Err(msg)
+        } else {
+            Ok(self.materialize(&q))
+        };
+        {
+            let mut st = self.lock_state();
+            st.active -= 1;
+            st.queries.push((idx, q.summary()));
+        }
+        res
     }
 
     pub fn query_count(&self) -> usize {
-        self.q_index
+        self.lock_state().q_index
     }
 
     pub fn stats(&self, max_queries: Option<usize>) -> Value {
         let cap = max_queries.unwrap_or(8);
-        let qs = self.queries.borrow();
-        let max_active = match self.max_active_override {
-            Some(v) => v,
-            None => {
-                if self.q_index > 0 {
-                    1
-                } else {
-                    0
-                }
-            }
-        };
-        let queries: Vec<Value> = qs.iter().take(cap).cloned().collect();
+        let st = self.lock_state();
+        let max_active = st.max_active;
+        let q_index = st.q_index;
+        let mut qs = st.queries.clone();
+        qs.sort_by_key(|(idx, _)| *idx);
+        let queries: Vec<Value> = qs.iter().take(cap).map(|(_, v)| v.clone()).collect();
         json!({
-            "queryCount": self.q_index,
+            "queryCount": q_index,
             "maxActive": max_active,
             "queries": queries,
             "queriesTruncated": qs.len() > cap,
@@ -438,8 +466,9 @@ impl TickStore for FakeDb {
     }
 }
 
+
 impl TokenProfileRepo for FakeDb {
-    fn query_token_profile_chunk(&mut self, batch: &[String]) -> Result<Vec<JsVal>, String> {
+    fn query_token_profile_chunk(&self, batch: &[String]) -> Result<Vec<JsVal>, String> {
         self.run_query(Query {
             table: "token_profiles".to_string(),
             select: Some(
@@ -450,6 +479,93 @@ impl TokenProfileRepo for FakeDb {
             limit: None,
         })
     }
-}
 
-pub fn _unused(_: BTreeMap<String, Value>) {}
+    /// JS fake-supabase semantics: deterministic queryIndex = base + chunk index + 1
+    /// (JS single-threaded workers start in chunk order), while requests genuinely
+    /// overlap (real worker threads + barrier → observable `maxActive`).
+    fn query_token_profile_chunks(
+        &self,
+        batches: &[Vec<String>],
+        max_workers: usize,
+    ) -> Vec<Result<Vec<JsVal>, String>> {
+        if batches.is_empty() {
+            return Vec::new();
+        }
+        let workers = max_workers.max(1).min(batches.len());
+        let base = {
+            let mut st = self.lock_state();
+            let b = st.q_index;
+            st.q_index += batches.len();
+            b
+        };
+        let next = AtomicUsize::new(0);
+        let barrier = Barrier::new(workers);
+        let results: Vec<Mutex<Option<Result<Vec<JsVal>, String>>>> =
+            (0..batches.len()).map(|_| Mutex::new(None)).collect();
+        std::thread::scope(|scope| {
+            for _ in 0..workers {
+                let next_ref = &next;
+                let barrier_ref = &barrier;
+                let results_ref = &results;
+                scope.spawn(move || {
+                    let mut first = true;
+                    loop {
+                        let i = next_ref.fetch_add(1, Ordering::SeqCst);
+                        if i >= batches.len() {
+                            break;
+                        }
+                        let idx = base + i + 1;
+                        {
+                            let mut st = self.lock_state();
+                            st.active += 1;
+                            if st.active > st.max_active {
+                                st.max_active = st.active;
+                            }
+                        }
+                        if first {
+                            barrier_ref.wait();
+                            first = false;
+                        }
+                        std::thread::yield_now();
+                        let q = Query {
+                            table: "token_profiles".to_string(),
+                            select: Some(
+                                "token_address,category,profile,classified_at,category_visible_at"
+                                    .to_string(),
+                            ),
+                            ops: vec![QOp::In("token_address".to_string(), batches[i].clone())],
+                            order: None,
+                            limit: None,
+                        };
+                        let err = self.error_for(&q.table, idx, &q);
+                        let res = if let Some(msg) = err {
+                            Err(msg)
+                        } else {
+                            Ok(self.materialize(&q))
+                        };
+                        {
+                            let mut st = self.lock_state();
+                            st.active -= 1;
+                            st.queries.push((idx, q.summary()));
+                        }
+                        match results_ref[i].lock() {
+                            Ok(mut g) => *g = Some(res),
+                            Err(p) => *p.into_inner() = Some(res),
+                        }
+                    }
+                });
+            }
+        });
+        results
+            .into_iter()
+            .map(|m| match m.into_inner() {
+                Ok(Some(r)) => r,
+                Ok(None) => Ok(Vec::new()),
+                Err(p) => match p.into_inner() {
+                    Some(r) => r,
+                    None => Ok(Vec::new()),
+                },
+            })
+            .collect()
+    }
+}

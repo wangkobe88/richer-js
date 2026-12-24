@@ -1,0 +1,1307 @@
+{
+  "schemaVersion": 1,
+  "generatedBy": "scripts/rust-parity/record-m3-tools-fixtures.cjs",
+  "baselineCommit": "093732b3",
+  "spec": "docs/rust-migration/specs/tools/analysis-tools.md",
+  "specSha256": "128a8a040c166e21883f5b7675b444b47d7ad88f010b229ddc3c02abcde5a741",
+  "nodeVersion": "v23.4.0",
+  "encoding": {
+    "codec": "scripts/rust-parity/core-fixture-codec.cjs",
+    "conventions": "$jsNumber: NaN/Infinity/-Infinity/-0；$jsUndefined；$jsSet；$jsMap；$jsThrow{name,message}；缺失键≠null"
+  },
+  "sourceSha256": {
+    "scripts/buy-point/lib.mjs": "bf625fc5930b7e05b4cf0b0fc5c8e69aee9b940d725211d74da0b29b126be4b2",
+    "scripts/buy-point/mine-ladder.mjs": "8042699b985b9ec1742ea5f31da7f488aefd47b8303eb214b7ae9c127b334ae3",
+    "scripts/cheat-detection/lib.mjs": "1dda41e27c35e631054397648b22da92d6be09003b1f519be9c9ba9988234d41",
+    "scripts/cheat-detection/run.mjs": "1b1424d0f6004bb9d98cbaf8ca402373dc5dba2f47ae4b7522eeaceb2600d2ec",
+    "scripts/daily-model-update/lib/parse.js": "4e390a8d42381df9e27471b52a470561ce033019455f2aedfcd775a1c9fb0862",
+    "scripts/golden-dog-miss/lib.mjs": "8e6f31adb47b3c36102e498622be78ba4bfbaae3344d454aeda32aeb330cf929",
+    "scripts/shared/classifier-constants.js": "886f6be27b1cc27e48058ce8650a09cbfe5b5badd2ff7abbc29bb7c66d138fd8",
+    "scripts/shared/token-classifier.js": "e5e46f5f0f81e647f29a3d79ec1e26fb7615cbc023859c0a32729d4f1091f53a"
+  },
+  "fixtureId": "tools.buy_point_lib",
+  "description": "buy-point lib.mjs pure functions",
+  "sourceTest": "test/_test_buy_point_lib.cjs G/H/I/J/K",
+  "notes": null,
+  "ops": [
+    {
+      "op": "bp.dedupeBuySignals",
+      "expectId": "dedupe_exact_window_dropped",
+      "input": {
+        "signals": [
+          {
+            "id": "1",
+            "token_address": "0xA",
+            "created_at": "2026-01-01T00:00:00.000Z",
+            "signalInfo": {
+              "price": 1,
+              "strategyName": null
+            }
+          },
+          {
+            "id": "2",
+            "token_address": "0xa",
+            "created_at": "2026-01-01T00:01:00.000Z",
+            "signalInfo": {
+              "price": 1,
+              "strategyName": null
+            }
+          },
+          {
+            "id": "3",
+            "token_address": "0xA",
+            "created_at": "2026-01-01T00:01:00.001Z",
+            "signalInfo": {
+              "price": 1,
+              "strategyName": null
+            }
+          },
+          {
+            "id": "4",
+            "token_address": "0xB",
+            "created_at": "2026-01-01T00:00:30.000Z",
+            "signalInfo": {
+              "price": 1,
+              "strategyName": null
+            }
+          },
+          {
+            "id": "0",
+            "token_address": "0xB",
+            "created_at": "2026-01-01T00:00:00.000Z",
+            "signalInfo": {
+              "price": 1,
+              "strategyName": null
+            }
+          }
+        ],
+        "windowSec": 60
+      },
+      "expect": [
+        {
+          "id": "0",
+          "token_address": "0xB",
+          "created_at": "2026-01-01T00:00:00.000Z",
+          "signalInfo": {
+            "price": 1,
+            "strategyName": null
+          }
+        },
+        {
+          "id": "1",
+          "token_address": "0xA",
+          "created_at": "2026-01-01T00:00:00.000Z",
+          "signalInfo": {
+            "price": 1,
+            "strategyName": null
+          }
+        },
+        {
+          "id": "3",
+          "token_address": "0xA",
+          "created_at": "2026-01-01T00:01:00.001Z",
+          "signalInfo": {
+            "price": 1,
+            "strategyName": null
+          }
+        }
+      ]
+    },
+    {
+      "op": "bp.dedupeBuySignals",
+      "expectId": "dedupe_unsorted_same_ms_id",
+      "input": {
+        "signals": [
+          {
+            "id": "b",
+            "token_address": "0xA",
+            "created_at": "2026-01-01T00:00:00.000Z",
+            "signalInfo": {
+              "price": 1,
+              "strategyName": null
+            }
+          },
+          {
+            "id": "a",
+            "token_address": "0xA",
+            "created_at": "2026-01-01T00:00:00.000Z",
+            "signalInfo": {
+              "price": 1,
+              "strategyName": null
+            }
+          },
+          {
+            "id": "c",
+            "token_address": "0xA",
+            "created_at": "2026-01-01T00:00:01.000Z",
+            "signalInfo": {
+              "price": 1,
+              "strategyName": null
+            }
+          },
+          {
+            "id": "x",
+            "token_address": "0xA",
+            "created_at": "not-a-date",
+            "signalInfo": {
+              "price": 1,
+              "strategyName": null
+            }
+          },
+          {
+            "id": "y",
+            "token_address": "",
+            "created_at": "2026-01-01T00:00:00.000Z",
+            "signalInfo": {
+              "price": 1,
+              "strategyName": null
+            }
+          }
+        ],
+        "windowSec": 60
+      },
+      "expect": [
+        {
+          "id": "a",
+          "token_address": "0xA",
+          "created_at": "2026-01-01T00:00:00.000Z",
+          "signalInfo": {
+            "price": 1,
+            "strategyName": null
+          }
+        }
+      ]
+    },
+    {
+      "op": "bp.dedupeBuySignals",
+      "expectId": "dedupe_default_window_zero",
+      "input": {
+        "signals": [
+          {
+            "id": "1",
+            "token_address": "0xA",
+            "created_at": "2026-01-01T00:00:00.000Z",
+            "signalInfo": {
+              "price": 1,
+              "strategyName": null
+            }
+          },
+          {
+            "id": "2",
+            "token_address": "0xA",
+            "created_at": "2026-01-01T00:00:00.001Z",
+            "signalInfo": {
+              "price": 1,
+              "strategyName": null
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "id": "1",
+          "token_address": "0xA",
+          "created_at": "2026-01-01T00:00:00.000Z",
+          "signalInfo": {
+            "price": 1,
+            "strategyName": null
+          }
+        }
+      ]
+    },
+    {
+      "op": "bp.sliceAsOf",
+      "expectId": "slice_ok",
+      "input": {
+        "rows": [
+          {
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "price_bnb": 1,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:01.000Z",
+            "price_bnb": 2,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:10.000Z",
+            "price_bnb": 3,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:20.000Z",
+            "price_bnb": 99,
+            "price_outlier": true
+          },
+          {
+            "block_time": "2026-01-01T00:00:30.000Z",
+            "price_bnb": 2.5,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:01:01.000Z",
+            "price_bnb": 4,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:15:01.000Z",
+            "price_bnb": 5,
+            "price_outlier": false
+          }
+        ],
+        "n": 3
+      },
+      "expect": [
+        {
+          "block_time": "2026-01-01T00:00:00.000Z",
+          "price_bnb": 1,
+          "price_outlier": false
+        },
+        {
+          "block_time": "2026-01-01T00:00:01.000Z",
+          "price_bnb": 2,
+          "price_outlier": false
+        },
+        {
+          "block_time": "2026-01-01T00:00:10.000Z",
+          "price_bnb": 3,
+          "price_outlier": false
+        }
+      ]
+    },
+    {
+      "op": "bp.sliceAsOf",
+      "expectId": "slice_zero",
+      "input": {
+        "rows": [
+          {
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "price_bnb": 1,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:01.000Z",
+            "price_bnb": 2,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:10.000Z",
+            "price_bnb": 3,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:20.000Z",
+            "price_bnb": 99,
+            "price_outlier": true
+          },
+          {
+            "block_time": "2026-01-01T00:00:30.000Z",
+            "price_bnb": 2.5,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:01:01.000Z",
+            "price_bnb": 4,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:15:01.000Z",
+            "price_bnb": 5,
+            "price_outlier": false
+          }
+        ],
+        "n": 0
+      },
+      "expect": []
+    },
+    {
+      "op": "bp.sliceAsOf",
+      "expectId": "slice_throw_short",
+      "input": {
+        "rows": [
+          {
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "price_bnb": 1,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:01.000Z",
+            "price_bnb": 2,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:10.000Z",
+            "price_bnb": 3,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:20.000Z",
+            "price_bnb": 99,
+            "price_outlier": true
+          },
+          {
+            "block_time": "2026-01-01T00:00:30.000Z",
+            "price_bnb": 2.5,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:01:01.000Z",
+            "price_bnb": 4,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:15:01.000Z",
+            "price_bnb": 5,
+            "price_outlier": false
+          }
+        ],
+        "n": 99
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "sliceAsOf: 行数不足（7 < 99）——ticks 文件与 set 锚漂移"
+        }
+      }
+    },
+    {
+      "op": "bp.sliceAsOf",
+      "expectId": "slice_throw_neg",
+      "input": {
+        "rows": [
+          {
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "price_bnb": 1,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:01.000Z",
+            "price_bnb": 2,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:10.000Z",
+            "price_bnb": 3,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:20.000Z",
+            "price_bnb": 99,
+            "price_outlier": true
+          },
+          {
+            "block_time": "2026-01-01T00:00:30.000Z",
+            "price_bnb": 2.5,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:01:01.000Z",
+            "price_bnb": 4,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:15:01.000Z",
+            "price_bnb": 5,
+            "price_outlier": false
+          }
+        ],
+        "n": -1
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "sliceAsOf: n 非法（-1）"
+        }
+      }
+    },
+    {
+      "op": "bp.sliceAsOf",
+      "expectId": "slice_throw_float",
+      "input": {
+        "rows": [
+          {
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "price_bnb": 1,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:01.000Z",
+            "price_bnb": 2,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:10.000Z",
+            "price_bnb": 3,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:20.000Z",
+            "price_bnb": 99,
+            "price_outlier": true
+          },
+          {
+            "block_time": "2026-01-01T00:00:30.000Z",
+            "price_bnb": 2.5,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:01:01.000Z",
+            "price_bnb": 4,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:15:01.000Z",
+            "price_bnb": 5,
+            "price_outlier": false
+          }
+        ],
+        "n": 1.5
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "sliceAsOf: n 非法（1.5）"
+        }
+      }
+    },
+    {
+      "op": "bp.computeForwardReturns",
+      "expectId": "fwd_default_horizons",
+      "input": {
+        "rows": [
+          {
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "price_bnb": 1,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:01.000Z",
+            "price_bnb": 2,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:10.000Z",
+            "price_bnb": 3,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:20.000Z",
+            "price_bnb": 99,
+            "price_outlier": true
+          },
+          {
+            "block_time": "2026-01-01T00:00:30.000Z",
+            "price_bnb": 2.5,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:01:01.000Z",
+            "price_bnb": 4,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:15:01.000Z",
+            "price_bnb": 5,
+            "price_outlier": false
+          }
+        ],
+        "anchorCount": 2
+      },
+      "expect": {
+        "entryPriceBnb": 2,
+        "anchorTimeIso": "2026-01-01T00:00:01.000Z",
+        "horizonsSec": [
+          60,
+          300,
+          900
+        ],
+        "byHorizon": {
+          "60": {
+            "maxRisePct": 100,
+            "lastPct": 100,
+            "pullbackFromMaxPct": 0,
+            "ticks": 3
+          },
+          "300": {
+            "maxRisePct": 100,
+            "lastPct": 100,
+            "pullbackFromMaxPct": 0,
+            "ticks": 3
+          },
+          "900": {
+            "maxRisePct": 150,
+            "lastPct": 150,
+            "pullbackFromMaxPct": 0,
+            "ticks": 4
+          }
+        }
+      }
+    },
+    {
+      "op": "bp.computeForwardReturns",
+      "expectId": "fwd_custom_horizons",
+      "input": {
+        "rows": [
+          {
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "price_bnb": 1,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:01.000Z",
+            "price_bnb": 2,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:10.000Z",
+            "price_bnb": 3,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:20.000Z",
+            "price_bnb": 99,
+            "price_outlier": true
+          },
+          {
+            "block_time": "2026-01-01T00:00:30.000Z",
+            "price_bnb": 2.5,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:01:01.000Z",
+            "price_bnb": 4,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:15:01.000Z",
+            "price_bnb": 5,
+            "price_outlier": false
+          }
+        ],
+        "anchorCount": 2,
+        "horizonsSec": [
+          5,
+          20,
+          100
+        ]
+      },
+      "expect": {
+        "entryPriceBnb": 2,
+        "anchorTimeIso": "2026-01-01T00:00:01.000Z",
+        "horizonsSec": [
+          5,
+          20,
+          100
+        ],
+        "byHorizon": {
+          "5": null,
+          "20": null,
+          "100": {
+            "maxRisePct": 100,
+            "lastPct": 100,
+            "pullbackFromMaxPct": 0,
+            "ticks": 3
+          }
+        }
+      }
+    },
+    {
+      "op": "bp.computeForwardReturns",
+      "expectId": "fwd_bad_anchor",
+      "input": {
+        "rows": [
+          {
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "price_bnb": 1,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:01.000Z",
+            "price_bnb": 2,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:10.000Z",
+            "price_bnb": 3,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:20.000Z",
+            "price_bnb": 99,
+            "price_outlier": true
+          },
+          {
+            "block_time": "2026-01-01T00:00:30.000Z",
+            "price_bnb": 2.5,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:01:01.000Z",
+            "price_bnb": 4,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:15:01.000Z",
+            "price_bnb": 5,
+            "price_outlier": false
+          }
+        ],
+        "anchorCount": 0
+      },
+      "expect": null
+    },
+    {
+      "op": "bp.computeForwardReturns",
+      "expectId": "fwd_no_entry",
+      "input": {
+        "rows": [
+          {
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "price_bnb": 0,
+            "price_outlier": false
+          }
+        ],
+        "anchorCount": 1
+      },
+      "expect": null
+    },
+    {
+      "op": "bp.computeForwardReturns",
+      "expectId": "fwd_anchor_past_rows",
+      "input": {
+        "rows": [
+          {
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "price_bnb": 1,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:01.000Z",
+            "price_bnb": 2,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:10.000Z",
+            "price_bnb": 3,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:20.000Z",
+            "price_bnb": 99,
+            "price_outlier": true
+          },
+          {
+            "block_time": "2026-01-01T00:00:30.000Z",
+            "price_bnb": 2.5,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:01:01.000Z",
+            "price_bnb": 4,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:15:01.000Z",
+            "price_bnb": 5,
+            "price_outlier": false
+          }
+        ],
+        "anchorCount": 4
+      },
+      "expect": {
+        "entryPriceBnb": 3,
+        "anchorTimeIso": "2026-01-01T00:00:20.000Z",
+        "horizonsSec": [
+          60,
+          300,
+          900
+        ],
+        "byHorizon": {
+          "60": {
+            "maxRisePct": 33.33,
+            "lastPct": 33.33,
+            "pullbackFromMaxPct": 0,
+            "ticks": 2
+          },
+          "300": {
+            "maxRisePct": 33.33,
+            "lastPct": 33.33,
+            "pullbackFromMaxPct": 0,
+            "ticks": 2
+          },
+          "900": {
+            "maxRisePct": 66.67,
+            "lastPct": 66.67,
+            "pullbackFromMaxPct": 0,
+            "ticks": 3
+          }
+        }
+      }
+    },
+    {
+      "op": "bp.computeForwardReturns",
+      "expectId": "fwd_string_horizon",
+      "input": {
+        "rows": [
+          {
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "price_bnb": 1,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:01.000Z",
+            "price_bnb": 2,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:10.000Z",
+            "price_bnb": 3,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:00:20.000Z",
+            "price_bnb": 99,
+            "price_outlier": true
+          },
+          {
+            "block_time": "2026-01-01T00:00:30.000Z",
+            "price_bnb": 2.5,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:01:01.000Z",
+            "price_bnb": 4,
+            "price_outlier": false
+          },
+          {
+            "block_time": "2026-01-01T00:15:01.000Z",
+            "price_bnb": 5,
+            "price_outlier": false
+          }
+        ],
+        "anchorCount": 2,
+        "horizonsSec": [
+          "60"
+        ]
+      },
+      "expect": {
+        "entryPriceBnb": 2,
+        "anchorTimeIso": "2026-01-01T00:00:01.000Z",
+        "horizonsSec": [
+          "60"
+        ],
+        "byHorizon": {
+          "60": {
+            "maxRisePct": 100,
+            "lastPct": 100,
+            "pullbackFromMaxPct": 0,
+            "ticks": 3
+          }
+        }
+      }
+    },
+    {
+      "op": "bp.computeForwardReturns",
+      "expectId": "fwd_half_open_boundary",
+      "input": {
+        "rows": [
+          {
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "price_bnb": 1
+          },
+          {
+            "block_time": "2026-01-01T00:00:01.000Z",
+            "price_bnb": 1.1
+          },
+          {
+            "block_time": "2026-01-01T00:01:01.000Z",
+            "price_bnb": 2
+          },
+          {
+            "block_time": "2026-01-01T00:01:01.001Z",
+            "price_bnb": 3
+          }
+        ],
+        "anchorCount": 1,
+        "horizonsSec": [
+          60
+        ]
+      },
+      "expect": {
+        "entryPriceBnb": 1,
+        "anchorTimeIso": "2026-01-01T00:00:00.000Z",
+        "horizonsSec": [
+          60
+        ],
+        "byHorizon": {
+          "60": null
+        }
+      }
+    },
+    {
+      "op": "bp.buildEpisodes",
+      "expectId": "episodes_two_closed_one_open",
+      "input": {
+        "trades": [
+          {
+            "trade_direction": "buy",
+            "executed_at": "2026-01-01T00:00:00.000Z",
+            "created_at": "2026-01-01T00:00:00.000Z",
+            "input_amount": "1",
+            "output_amount": "100"
+          },
+          {
+            "trade_direction": "sell",
+            "created_at": "2026-01-01T00:00:10.000Z",
+            "input_amount": "50",
+            "output_amount": "0.6"
+          },
+          {
+            "trade_direction": "buy",
+            "executed_at": "2026-01-01T00:00:20.000Z",
+            "created_at": "2026-01-01T00:00:20.000Z",
+            "input_amount": "2",
+            "output_amount": "200"
+          },
+          {
+            "trade_direction": "sell",
+            "executed_at": "2026-01-01T00:00:30.000Z",
+            "created_at": "2026-01-01T00:00:30.000Z",
+            "input_amount": "100",
+            "output_amount": "1.5"
+          },
+          {
+            "trade_direction": "buy",
+            "executed_at": "2026-01-01T00:00:40.000Z",
+            "created_at": "2026-01-01T00:00:40.000Z",
+            "input_amount": "0.5",
+            "output_amount": "10"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "trades": [
+            {
+              "trade_direction": "buy",
+              "executed_at": "2026-01-01T00:00:00.000Z",
+              "created_at": "2026-01-01T00:00:00.000Z",
+              "input_amount": "1",
+              "output_amount": "100"
+            },
+            {
+              "trade_direction": "sell",
+              "created_at": "2026-01-01T00:00:10.000Z",
+              "input_amount": "50",
+              "output_amount": "0.6"
+            },
+            {
+              "trade_direction": "buy",
+              "executed_at": "2026-01-01T00:00:20.000Z",
+              "created_at": "2026-01-01T00:00:20.000Z",
+              "input_amount": "2",
+              "output_amount": "200"
+            },
+            {
+              "trade_direction": "sell",
+              "executed_at": "2026-01-01T00:00:30.000Z",
+              "created_at": "2026-01-01T00:00:30.000Z",
+              "input_amount": "100",
+              "output_amount": "1.5"
+            },
+            {
+              "trade_direction": "buy",
+              "executed_at": "2026-01-01T00:00:40.000Z",
+              "created_at": "2026-01-01T00:00:40.000Z",
+              "input_amount": "0.5",
+              "output_amount": "10"
+            }
+          ],
+          "startTs": 1767225600000,
+          "endTs": 1767225640000,
+          "open": true
+        }
+      ]
+    },
+    {
+      "op": "bp.buildEpisodes",
+      "expectId": "episodes_sell_first",
+      "input": {
+        "trades": [
+          {
+            "trade_direction": "sell",
+            "created_at": "2026-01-01T00:00:00.000Z",
+            "input_amount": "10",
+            "output_amount": "1"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "trades": [
+            {
+              "trade_direction": "sell",
+              "created_at": "2026-01-01T00:00:00.000Z",
+              "input_amount": "10",
+              "output_amount": "1"
+            }
+          ],
+          "startTs": 1767225600000,
+          "endTs": 1767225600000,
+          "open": false
+        }
+      ]
+    },
+    {
+      "op": "bp.episodePnlBnb",
+      "expectId": "pnl_closed",
+      "input": {
+        "episode": {
+          "trades": [
+            {
+              "trade_direction": "buy",
+              "executed_at": "2026-01-01T00:00:00.000Z",
+              "created_at": "2026-01-01T00:00:00.000Z",
+              "input_amount": "1",
+              "output_amount": "100"
+            },
+            {
+              "trade_direction": "sell",
+              "created_at": "2026-01-01T00:00:10.000Z",
+              "input_amount": "50",
+              "output_amount": "0.6"
+            },
+            {
+              "trade_direction": "buy",
+              "executed_at": "2026-01-01T00:00:20.000Z",
+              "created_at": "2026-01-01T00:00:20.000Z",
+              "input_amount": "2",
+              "output_amount": "200"
+            },
+            {
+              "trade_direction": "sell",
+              "executed_at": "2026-01-01T00:00:30.000Z",
+              "created_at": "2026-01-01T00:00:30.000Z",
+              "input_amount": "100",
+              "output_amount": "1.5"
+            },
+            {
+              "trade_direction": "buy",
+              "executed_at": "2026-01-01T00:00:40.000Z",
+              "created_at": "2026-01-01T00:00:40.000Z",
+              "input_amount": "0.5",
+              "output_amount": "10"
+            }
+          ],
+          "startTs": 1767225600000,
+          "endTs": 1767225640000,
+          "open": true
+        }
+      },
+      "expect": {
+        "open": true,
+        "openQtyToken": 160,
+        "costBnb": 3.5,
+        "proceedsBnb": 2.1,
+        "pnlBnb": null
+      }
+    },
+    {
+      "op": "bp.episodePnlBnb",
+      "expectId": "pnl_open_no_mark",
+      "input": {
+        "episode": {
+          "$jsUndefined": true
+        }
+      },
+      "expect": null
+    },
+    {
+      "op": "bp.episodePnlBnb",
+      "expectId": "pnl_open_with_mark",
+      "input": {
+        "episode": {
+          "$jsUndefined": true
+        },
+        "markPriceBnb": 0.01
+      },
+      "expect": null
+    },
+    {
+      "op": "bp.episodePnlBnb",
+      "expectId": "pnl_sell_first_null",
+      "input": {
+        "episode": {
+          "$jsUndefined": true
+        }
+      },
+      "expect": null
+    },
+    {
+      "op": "bp.episodePnlBnb",
+      "expectId": "pnl_null",
+      "input": {
+        "episode": null
+      },
+      "expect": null
+    },
+    {
+      "op": "bp.episodePnlBnb",
+      "expectId": "pnl_empty",
+      "input": {
+        "episode": {
+          "trades": []
+        }
+      },
+      "expect": null
+    },
+    {
+      "op": "bp.quoteTokenOf",
+      "expectId": "quote_last_truthy",
+      "input": {
+        "rows": [
+          {
+            "quote_token": "Q1"
+          },
+          {
+            "quote_token": null
+          },
+          {
+            "quote_token": "Q2"
+          },
+          {
+            "quote_token": ""
+          }
+        ]
+      },
+      "expect": "Q2"
+    },
+    {
+      "op": "bp.quoteTokenOf",
+      "expectId": "quote_none",
+      "input": {
+        "rows": [
+          {
+            "quote_token": null
+          }
+        ]
+      },
+      "expect": null
+    },
+    {
+      "op": "bp.buildTradePoints",
+      "expectId": "trade_points_mixed",
+      "input": {
+        "rows": [
+          {
+            "id": 1,
+            "token_address": "0xA",
+            "token_symbol": "AAA",
+            "executed_at": "2026-01-01T00:00:01.000Z",
+            "created_at": "2026-01-01T00:00:00.000Z",
+            "input_currency": "WBNB",
+            "input_amount": "1",
+            "output_amount": "3",
+            "signal_id": "sig1"
+          },
+          {
+            "id": 2,
+            "token_address": "0xB",
+            "token_symbol": "",
+            "created_at": "2026-01-01T00:00:02.000Z",
+            "input_currency": "USDT",
+            "input_amount": "10",
+            "output_amount": "0",
+            "signal_id": null
+          },
+          {
+            "id": 3,
+            "token_address": "0xC",
+            "created_at": "2026-01-01T00:00:03.000Z",
+            "input_currency": "bnb",
+            "input_amount": "0",
+            "output_amount": "5"
+          }
+        ],
+        "expId": "exp-1"
+      },
+      "expect": [
+        {
+          "id": 1,
+          "token_address": "0xA",
+          "token_symbol": "AAA",
+          "created_at": "2026-01-01T00:00:01.000Z",
+          "experiment_id": "exp-1",
+          "signalId": "sig1",
+          "tradeId": 1,
+          "priceBnb": 0.333333333333,
+          "signalInfo": {
+            "price": 0.333333333333,
+            "strategyName": null
+          }
+        },
+        {
+          "id": 2,
+          "token_address": "0xB",
+          "token_symbol": null,
+          "created_at": "2026-01-01T00:00:02.000Z",
+          "experiment_id": "exp-1",
+          "signalId": null,
+          "tradeId": 2,
+          "priceBnb": null,
+          "signalInfo": {
+            "price": null,
+            "strategyName": null
+          }
+        },
+        {
+          "id": 3,
+          "token_address": "0xC",
+          "token_symbol": null,
+          "created_at": "2026-01-01T00:00:03.000Z",
+          "experiment_id": "exp-1",
+          "signalId": null,
+          "tradeId": 3,
+          "priceBnb": null,
+          "signalInfo": {
+            "price": null,
+            "strategyName": null
+          }
+        }
+      ]
+    },
+    {
+      "op": "bp.filterByCheatGrades",
+      "expectId": "filter_grades",
+      "input": {
+        "points": [
+          {
+            "token_address": "0xAA"
+          },
+          {
+            "token_address": "0xBB"
+          },
+          {
+            "token_address": "0xCC"
+          },
+          {
+            "token_address": "0xDD"
+          }
+        ],
+        "gradeMap": {
+          "$jsMap": [
+            [
+              "0xaa",
+              "cheat"
+            ],
+            [
+              "0xbb",
+              "healthy"
+            ],
+            [
+              "0xcc",
+              "unhealthy"
+            ],
+            [
+              "0xdd",
+              null
+            ]
+          ]
+        }
+      },
+      "expect": {
+        "kept": [
+          {
+            "token_address": "0xBB"
+          },
+          {
+            "token_address": "0xDD"
+          }
+        ],
+        "excluded": [
+          {
+            "token": "0xaa",
+            "grade": "cheat"
+          },
+          {
+            "token": "0xcc",
+            "grade": "unhealthy"
+          }
+        ]
+      }
+    },
+    {
+      "op": "bp.filterByCheatGrades",
+      "expectId": "filter_default_map",
+      "input": {
+        "points": [
+          {
+            "token_address": "0xAA"
+          },
+          {
+            "token_address": "0xBB"
+          },
+          {
+            "token_address": "0xCC"
+          },
+          {
+            "token_address": "0xDD"
+          }
+        ]
+      },
+      "expect": {
+        "kept": [
+          {
+            "token_address": "0xAA"
+          },
+          {
+            "token_address": "0xBB"
+          },
+          {
+            "token_address": "0xCC"
+          },
+          {
+            "token_address": "0xDD"
+          }
+        ],
+        "excluded": []
+      }
+    },
+    {
+      "op": "bp.filterByCheatGrades",
+      "expectId": "filter_empty_token_grade",
+      "input": {
+        "points": [
+          {
+            "token_address": ""
+          },
+          {
+            "token_address": "0xAA"
+          }
+        ],
+        "gradeMap": {
+          "$jsMap": [
+            [
+              "",
+              "cheat"
+            ]
+          ]
+        }
+      },
+      "expect": {
+        "kept": [
+          {
+            "token_address": "0xAA"
+          }
+        ],
+        "excluded": [
+          {
+            "token": "",
+            "grade": "cheat"
+          }
+        ]
+      }
+    }
+  ]
+}

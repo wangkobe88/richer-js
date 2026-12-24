@@ -1,0 +1,1122 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "tools.noconv_tokens_match",
+  "generatedBy": "scripts/rust-parity/m3-tools-noconv-fixtures.cjs",
+  "baselineCommit": "093732b3",
+  "spec": "docs/rust-migration/specs/tools/analysis-tools.md",
+  "specSha256": "128a8a040c166e21883f5b7675b444b47d7ad88f010b229ddc3c02abcde5a741",
+  "nodeVersion": "v23.4.0",
+  "clock": 1767225600000,
+  "encoding": "core-fixture-codec.cjs",
+  "sandbox": "scripts/rust-parity/m3-tools-noconv-sandbox.cjs",
+  "sourceSha256": {
+    "scripts/tmp-noconv-tokens.cjs": "5a2219f711ceda153bdde0013be46e9f35e967713aa11d74b7fdb51988ce5f21",
+    "scripts/tmp-round-pnl.cjs": "0a10cf34e9a589ee34ff8e10a355d4f4ddf9a5c80c1b1f568f44ddb485d893da"
+  },
+  "cases": [
+    {
+      "id": "noconv_e1",
+      "description": "单实验：FIFO 回合 + 加宽匹配(0/5650ms/-100ms) + 开仓 + failed 剔除 + 过滤非 buy/未执行信号",
+      "args": [
+        "exp-11111111"
+      ],
+      "tables": {
+        "trades": [
+          {
+            "id": 1,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": null,
+            "trade_direction": "buy",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 0.1,
+            "output_amount": 100,
+            "created_at": "2026-01-01T00:00:00.000Z",
+            "executed_at": "2026-01-01T00:00:00.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 2,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": null,
+            "trade_direction": "sell",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 100,
+            "output_amount": 0.12,
+            "created_at": "2026-01-01T00:00:10.000Z",
+            "executed_at": "2026-01-01T00:00:10.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 3,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": null,
+            "trade_direction": "buy",
+            "status": "failed",
+            "trade_status": "failed",
+            "input_amount": 0.2,
+            "output_amount": 50,
+            "created_at": "2026-01-01T00:00:20.000Z",
+            "executed_at": "2026-01-01T00:00:20.000Z",
+            "success": false,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 7,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": null,
+            "trade_direction": "buy",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 0.1,
+            "output_amount": 100,
+            "created_at": "2026-01-01T00:00:20.000Z",
+            "executed_at": "2026-01-01T00:00:20.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 8,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": null,
+            "trade_direction": "buy",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 0.05,
+            "output_amount": 50,
+            "created_at": "2026-01-01T00:01:40.000Z",
+            "executed_at": "2026-01-01T00:01:40.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 4,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "token_symbol": null,
+            "trade_direction": "buy",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 0.05,
+            "output_amount": 50,
+            "created_at": "2026-01-01T00:00:30.000Z",
+            "executed_at": "2026-01-01T00:00:30.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 5,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "token_symbol": null,
+            "trade_direction": "buy",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 0.05,
+            "output_amount": 50,
+            "created_at": "2026-01-01T00:00:40.000Z",
+            "executed_at": "2026-01-01T00:00:40.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 6,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "token_symbol": null,
+            "trade_direction": "sell",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 50,
+            "output_amount": 0.06,
+            "created_at": "2026-01-01T00:00:50.000Z",
+            "executed_at": "2026-01-01T00:00:50.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 9,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "token_symbol": null,
+            "trade_direction": "buy",
+            "status": "failed",
+            "trade_status": "failed",
+            "input_amount": 0.1,
+            "output_amount": 20,
+            "created_at": "2026-01-01T00:00:05.000Z",
+            "executed_at": "2026-01-01T00:00:05.000Z",
+            "success": false,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 20,
+            "experiment_id": "exp-22222222",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": null,
+            "trade_direction": "buy",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 0.2,
+            "output_amount": 200,
+            "created_at": "2026-01-01T00:00:00.000Z",
+            "executed_at": "2026-01-01T00:00:00.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 21,
+            "experiment_id": "exp-22222222",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": null,
+            "trade_direction": "sell",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 200,
+            "output_amount": 0.24,
+            "created_at": "2026-01-01T00:00:08.000Z",
+            "executed_at": "2026-01-01T00:00:08.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          }
+        ],
+        "strategy_signals": [
+          {
+            "id": 10,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": "AAA",
+            "created_at": "2026-01-01T00:00:00.000Z",
+            "action": "buy",
+            "executed": true,
+            "metadata": {
+              "pointType": {
+                "type": "normal"
+              }
+            }
+          },
+          {
+            "id": 11,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": "AAA",
+            "created_at": "2026-01-01T00:00:14.350Z",
+            "action": "buy",
+            "executed": true,
+            "metadata": {
+              "pointType": {
+                "type": "market_maker_regular_pit"
+              }
+            }
+          },
+          {
+            "id": 15,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": "AAA",
+            "created_at": "2026-01-01T00:01:40.100Z",
+            "action": "buy",
+            "executed": true,
+            "metadata": {
+              "pointType": {
+                "type": "normal"
+              }
+            }
+          },
+          {
+            "id": 12,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "token_symbol": "BBB",
+            "created_at": "2026-01-01T00:00:29.900Z",
+            "action": "buy",
+            "executed": true,
+            "metadata": {
+              "pointType": {
+                "type": "normal"
+              }
+            }
+          },
+          {
+            "id": 13,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "token_symbol": "BBB",
+            "created_at": "2026-01-01T00:00:39.950Z",
+            "action": "buy",
+            "executed": true,
+            "metadata": null
+          },
+          {
+            "id": 16,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": "AAA",
+            "created_at": "2026-01-01T00:00:00.500Z",
+            "action": "buy",
+            "executed": false,
+            "metadata": {
+              "pointType": {
+                "type": "normal"
+              }
+            }
+          },
+          {
+            "id": 17,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": "AAA",
+            "created_at": "2026-01-01T00:00:00.000Z",
+            "action": "sell",
+            "executed": true,
+            "metadata": {
+              "pointType": {
+                "type": "normal"
+              }
+            }
+          },
+          {
+            "id": 25,
+            "experiment_id": "exp-22222222",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": "AAA",
+            "created_at": "2026-01-01T00:00:00.000Z",
+            "action": "buy",
+            "executed": true,
+            "metadata": {
+              "pointType": {
+                "type": "normal"
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "exitCode": 0,
+        "stdout": "TOKENS_RESULT={\"exp\":\"exp-11111111\",\"wideMatched\":1,\"tokens\":[{\"a\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"sym\":\"AAA\",\"pnl\":0.020000000000000018,\"spent\":0.25,\"firstAt\":\"2026-01-01T00:00:00.000Z\",\"firstType\":\"normal\",\"rounds\":[{\"type\":\"normal\",\"pnl\":0.02,\"roi\":20,\"cost\":0.1},{\"type\":\"market_maker_regular_pit\",\"pnl\":0,\"roi\":0,\"cost\":0.1},{\"type\":\"normal\",\"pnl\":0,\"roi\":0,\"cost\":0.05}],\"nBuy\":3},{\"a\":\"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"sym\":\"BBB\",\"pnl\":0.009999999999999995,\"spent\":0.1,\"firstAt\":\"2026-01-01T00:00:29.900Z\",\"firstType\":\"normal\",\"rounds\":[{\"type\":\"normal\",\"pnl\":0.01,\"roi\":20,\"cost\":0.05},{\"type\":\"unknown\",\"pnl\":0,\"roi\":0,\"cost\":0.05}],\"nBuy\":2}]}\n",
+        "stderr": "",
+        "stderrFirstLine": ""
+      }
+    },
+    {
+      "id": "noconv_e1_e2",
+      "description": "多实验顺序输出 + 空实验表",
+      "args": [
+        "exp-22222222",
+        "exp-empty"
+      ],
+      "tables": {
+        "trades": [
+          {
+            "id": 1,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": null,
+            "trade_direction": "buy",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 0.1,
+            "output_amount": 100,
+            "created_at": "2026-01-01T00:00:00.000Z",
+            "executed_at": "2026-01-01T00:00:00.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 2,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": null,
+            "trade_direction": "sell",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 100,
+            "output_amount": 0.12,
+            "created_at": "2026-01-01T00:00:10.000Z",
+            "executed_at": "2026-01-01T00:00:10.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 3,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": null,
+            "trade_direction": "buy",
+            "status": "failed",
+            "trade_status": "failed",
+            "input_amount": 0.2,
+            "output_amount": 50,
+            "created_at": "2026-01-01T00:00:20.000Z",
+            "executed_at": "2026-01-01T00:00:20.000Z",
+            "success": false,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 7,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": null,
+            "trade_direction": "buy",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 0.1,
+            "output_amount": 100,
+            "created_at": "2026-01-01T00:00:20.000Z",
+            "executed_at": "2026-01-01T00:00:20.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 8,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": null,
+            "trade_direction": "buy",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 0.05,
+            "output_amount": 50,
+            "created_at": "2026-01-01T00:01:40.000Z",
+            "executed_at": "2026-01-01T00:01:40.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 4,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "token_symbol": null,
+            "trade_direction": "buy",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 0.05,
+            "output_amount": 50,
+            "created_at": "2026-01-01T00:00:30.000Z",
+            "executed_at": "2026-01-01T00:00:30.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 5,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "token_symbol": null,
+            "trade_direction": "buy",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 0.05,
+            "output_amount": 50,
+            "created_at": "2026-01-01T00:00:40.000Z",
+            "executed_at": "2026-01-01T00:00:40.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 6,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "token_symbol": null,
+            "trade_direction": "sell",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 50,
+            "output_amount": 0.06,
+            "created_at": "2026-01-01T00:00:50.000Z",
+            "executed_at": "2026-01-01T00:00:50.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 9,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "token_symbol": null,
+            "trade_direction": "buy",
+            "status": "failed",
+            "trade_status": "failed",
+            "input_amount": 0.1,
+            "output_amount": 20,
+            "created_at": "2026-01-01T00:00:05.000Z",
+            "executed_at": "2026-01-01T00:00:05.000Z",
+            "success": false,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 20,
+            "experiment_id": "exp-22222222",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": null,
+            "trade_direction": "buy",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 0.2,
+            "output_amount": 200,
+            "created_at": "2026-01-01T00:00:00.000Z",
+            "executed_at": "2026-01-01T00:00:00.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 21,
+            "experiment_id": "exp-22222222",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": null,
+            "trade_direction": "sell",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 200,
+            "output_amount": 0.24,
+            "created_at": "2026-01-01T00:00:08.000Z",
+            "executed_at": "2026-01-01T00:00:08.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          }
+        ],
+        "strategy_signals": [
+          {
+            "id": 10,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": "AAA",
+            "created_at": "2026-01-01T00:00:00.000Z",
+            "action": "buy",
+            "executed": true,
+            "metadata": {
+              "pointType": {
+                "type": "normal"
+              }
+            }
+          },
+          {
+            "id": 11,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": "AAA",
+            "created_at": "2026-01-01T00:00:14.350Z",
+            "action": "buy",
+            "executed": true,
+            "metadata": {
+              "pointType": {
+                "type": "market_maker_regular_pit"
+              }
+            }
+          },
+          {
+            "id": 15,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": "AAA",
+            "created_at": "2026-01-01T00:01:40.100Z",
+            "action": "buy",
+            "executed": true,
+            "metadata": {
+              "pointType": {
+                "type": "normal"
+              }
+            }
+          },
+          {
+            "id": 12,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "token_symbol": "BBB",
+            "created_at": "2026-01-01T00:00:29.900Z",
+            "action": "buy",
+            "executed": true,
+            "metadata": {
+              "pointType": {
+                "type": "normal"
+              }
+            }
+          },
+          {
+            "id": 13,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "token_symbol": "BBB",
+            "created_at": "2026-01-01T00:00:39.950Z",
+            "action": "buy",
+            "executed": true,
+            "metadata": null
+          },
+          {
+            "id": 16,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": "AAA",
+            "created_at": "2026-01-01T00:00:00.500Z",
+            "action": "buy",
+            "executed": false,
+            "metadata": {
+              "pointType": {
+                "type": "normal"
+              }
+            }
+          },
+          {
+            "id": 17,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": "AAA",
+            "created_at": "2026-01-01T00:00:00.000Z",
+            "action": "sell",
+            "executed": true,
+            "metadata": {
+              "pointType": {
+                "type": "normal"
+              }
+            }
+          },
+          {
+            "id": 25,
+            "experiment_id": "exp-22222222",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": "AAA",
+            "created_at": "2026-01-01T00:00:00.000Z",
+            "action": "buy",
+            "executed": true,
+            "metadata": {
+              "pointType": {
+                "type": "normal"
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "exitCode": 0,
+        "stdout": "TOKENS_RESULT={\"exp\":\"exp-22222222\",\"wideMatched\":0,\"tokens\":[{\"a\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"sym\":\"AAA\",\"pnl\":0.03999999999999998,\"spent\":0.2,\"firstAt\":\"2026-01-01T00:00:00.000Z\",\"firstType\":\"normal\",\"rounds\":[{\"type\":\"normal\",\"pnl\":0.04,\"roi\":20,\"cost\":0.2}],\"nBuy\":1}]}\nTOKENS_RESULT={\"exp\":\"exp-empty\",\"wideMatched\":0,\"tokens\":[]}\n",
+        "stderr": "",
+        "stderrFirstLine": ""
+      }
+    },
+    {
+      "id": "noconv_no_args",
+      "description": "无位置参数 → 无输出 exit 0",
+      "args": [],
+      "tables": {
+        "trades": [
+          {
+            "id": 1,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": null,
+            "trade_direction": "buy",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 0.1,
+            "output_amount": 100,
+            "created_at": "2026-01-01T00:00:00.000Z",
+            "executed_at": "2026-01-01T00:00:00.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 2,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": null,
+            "trade_direction": "sell",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 100,
+            "output_amount": 0.12,
+            "created_at": "2026-01-01T00:00:10.000Z",
+            "executed_at": "2026-01-01T00:00:10.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 3,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": null,
+            "trade_direction": "buy",
+            "status": "failed",
+            "trade_status": "failed",
+            "input_amount": 0.2,
+            "output_amount": 50,
+            "created_at": "2026-01-01T00:00:20.000Z",
+            "executed_at": "2026-01-01T00:00:20.000Z",
+            "success": false,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 7,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": null,
+            "trade_direction": "buy",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 0.1,
+            "output_amount": 100,
+            "created_at": "2026-01-01T00:00:20.000Z",
+            "executed_at": "2026-01-01T00:00:20.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 8,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": null,
+            "trade_direction": "buy",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 0.05,
+            "output_amount": 50,
+            "created_at": "2026-01-01T00:01:40.000Z",
+            "executed_at": "2026-01-01T00:01:40.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 4,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "token_symbol": null,
+            "trade_direction": "buy",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 0.05,
+            "output_amount": 50,
+            "created_at": "2026-01-01T00:00:30.000Z",
+            "executed_at": "2026-01-01T00:00:30.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 5,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "token_symbol": null,
+            "trade_direction": "buy",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 0.05,
+            "output_amount": 50,
+            "created_at": "2026-01-01T00:00:40.000Z",
+            "executed_at": "2026-01-01T00:00:40.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 6,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "token_symbol": null,
+            "trade_direction": "sell",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 50,
+            "output_amount": 0.06,
+            "created_at": "2026-01-01T00:00:50.000Z",
+            "executed_at": "2026-01-01T00:00:50.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 9,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "token_symbol": null,
+            "trade_direction": "buy",
+            "status": "failed",
+            "trade_status": "failed",
+            "input_amount": 0.1,
+            "output_amount": 20,
+            "created_at": "2026-01-01T00:00:05.000Z",
+            "executed_at": "2026-01-01T00:00:05.000Z",
+            "success": false,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 20,
+            "experiment_id": "exp-22222222",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": null,
+            "trade_direction": "buy",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 0.2,
+            "output_amount": 200,
+            "created_at": "2026-01-01T00:00:00.000Z",
+            "executed_at": "2026-01-01T00:00:00.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 21,
+            "experiment_id": "exp-22222222",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": null,
+            "trade_direction": "sell",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 200,
+            "output_amount": 0.24,
+            "created_at": "2026-01-01T00:00:08.000Z",
+            "executed_at": "2026-01-01T00:00:08.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          }
+        ],
+        "strategy_signals": [
+          {
+            "id": 10,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": "AAA",
+            "created_at": "2026-01-01T00:00:00.000Z",
+            "action": "buy",
+            "executed": true,
+            "metadata": {
+              "pointType": {
+                "type": "normal"
+              }
+            }
+          },
+          {
+            "id": 11,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": "AAA",
+            "created_at": "2026-01-01T00:00:14.350Z",
+            "action": "buy",
+            "executed": true,
+            "metadata": {
+              "pointType": {
+                "type": "market_maker_regular_pit"
+              }
+            }
+          },
+          {
+            "id": 15,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": "AAA",
+            "created_at": "2026-01-01T00:01:40.100Z",
+            "action": "buy",
+            "executed": true,
+            "metadata": {
+              "pointType": {
+                "type": "normal"
+              }
+            }
+          },
+          {
+            "id": 12,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "token_symbol": "BBB",
+            "created_at": "2026-01-01T00:00:29.900Z",
+            "action": "buy",
+            "executed": true,
+            "metadata": {
+              "pointType": {
+                "type": "normal"
+              }
+            }
+          },
+          {
+            "id": 13,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "token_symbol": "BBB",
+            "created_at": "2026-01-01T00:00:39.950Z",
+            "action": "buy",
+            "executed": true,
+            "metadata": null
+          },
+          {
+            "id": 16,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": "AAA",
+            "created_at": "2026-01-01T00:00:00.500Z",
+            "action": "buy",
+            "executed": false,
+            "metadata": {
+              "pointType": {
+                "type": "normal"
+              }
+            }
+          },
+          {
+            "id": 17,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": "AAA",
+            "created_at": "2026-01-01T00:00:00.000Z",
+            "action": "sell",
+            "executed": true,
+            "metadata": {
+              "pointType": {
+                "type": "normal"
+              }
+            }
+          },
+          {
+            "id": 25,
+            "experiment_id": "exp-22222222",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": "AAA",
+            "created_at": "2026-01-01T00:00:00.000Z",
+            "action": "buy",
+            "executed": true,
+            "metadata": {
+              "pointType": {
+                "type": "normal"
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "exitCode": 0,
+        "stdout": "",
+        "stderr": "",
+        "stderrFirstLine": ""
+      }
+    },
+    {
+      "id": "noconv_two_unmatched_first",
+      "description": "两笔成功买均未匹配（MATCH_MS=1000）→ 报第一笔 + Error: 前缀",
+      "args": [
+        "exp-11111111"
+      ],
+      "tables": {
+        "trades": [
+          {
+            "id": 1,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": null,
+            "trade_direction": "buy",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 0.1,
+            "output_amount": 100,
+            "created_at": "2026-01-01T00:00:00.000Z",
+            "executed_at": "2026-01-01T00:00:00.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 2,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": null,
+            "trade_direction": "sell",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 100,
+            "output_amount": 0.12,
+            "created_at": "2026-01-01T00:00:10.000Z",
+            "executed_at": "2026-01-01T00:00:10.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 3,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": null,
+            "trade_direction": "buy",
+            "status": "failed",
+            "trade_status": "failed",
+            "input_amount": 0.2,
+            "output_amount": 50,
+            "created_at": "2026-01-01T00:00:20.000Z",
+            "executed_at": "2026-01-01T00:00:20.000Z",
+            "success": false,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 7,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": null,
+            "trade_direction": "buy",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 0.1,
+            "output_amount": 100,
+            "created_at": "2026-01-01T00:00:20.000Z",
+            "executed_at": "2026-01-01T00:00:20.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 8,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": null,
+            "trade_direction": "buy",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 0.05,
+            "output_amount": 50,
+            "created_at": "2026-01-01T00:01:40.000Z",
+            "executed_at": "2026-01-01T00:01:40.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 4,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "token_symbol": null,
+            "trade_direction": "buy",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 0.05,
+            "output_amount": 50,
+            "created_at": "2026-01-01T00:00:30.000Z",
+            "executed_at": "2026-01-01T00:00:30.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 5,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "token_symbol": null,
+            "trade_direction": "buy",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 0.05,
+            "output_amount": 50,
+            "created_at": "2026-01-01T00:00:40.000Z",
+            "executed_at": "2026-01-01T00:00:40.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 6,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "token_symbol": null,
+            "trade_direction": "sell",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 50,
+            "output_amount": 0.06,
+            "created_at": "2026-01-01T00:00:50.000Z",
+            "executed_at": "2026-01-01T00:00:50.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 9,
+            "experiment_id": "exp-11111111",
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "token_symbol": null,
+            "trade_direction": "buy",
+            "status": "failed",
+            "trade_status": "failed",
+            "input_amount": 0.1,
+            "output_amount": 20,
+            "created_at": "2026-01-01T00:00:05.000Z",
+            "executed_at": "2026-01-01T00:00:05.000Z",
+            "success": false,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 20,
+            "experiment_id": "exp-22222222",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": null,
+            "trade_direction": "buy",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 0.2,
+            "output_amount": 200,
+            "created_at": "2026-01-01T00:00:00.000Z",
+            "executed_at": "2026-01-01T00:00:00.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          },
+          {
+            "id": 21,
+            "experiment_id": "exp-22222222",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": null,
+            "trade_direction": "sell",
+            "status": "success",
+            "trade_status": "success",
+            "input_amount": 200,
+            "output_amount": 0.24,
+            "created_at": "2026-01-01T00:00:08.000Z",
+            "executed_at": "2026-01-01T00:00:08.000Z",
+            "success": true,
+            "input_currency": "BNB",
+            "output_currency": "TOK"
+          }
+        ],
+        "strategy_signals": []
+      },
+      "matchMs": 1000,
+      "expect": {
+        "exitCode": 1,
+        "stdout": "",
+        "stderr": "TOKENS_FATAL Error: 买信号未匹配：0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 2026-01-01T00:00:00.000Z（该票已执行 BUY 信号 无）",
+        "stderrFirstLine": "TOKENS_FATAL Error: 买信号未匹配：0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 2026-01-01T00:00:00.000Z（该票已执行 BUY 信号 无）",
+        "stderrTruncated": true
+      }
+    }
+  ]
+}

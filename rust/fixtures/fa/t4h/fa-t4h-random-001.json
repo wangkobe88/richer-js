@@ -1,0 +1,2638 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "fa-t4h-random-001",
+  "slice": "M1-T4h",
+  "scope": "independent",
+  "requires": [
+    "T4a",
+    "T4c"
+  ],
+  "segmentExpectIds": {
+    "independent": [
+      "r0_setFp",
+      "r0_build",
+      "r1_build",
+      "r2_setNar",
+      "r2_build",
+      "r3_build",
+      "r4_setNar",
+      "r4_build",
+      "r5_setCheat",
+      "r6_clearAh",
+      "r6_build",
+      "r7_setCheat",
+      "r8_getAh",
+      "r8_build",
+      "r9_setFp",
+      "r10_clearFp",
+      "r10_build",
+      "r11_setCheat",
+      "r12_clearAh",
+      "r12_build",
+      "r13_setFp",
+      "r14_clearFp",
+      "r14_build",
+      "r15_setAh",
+      "r16_setFp",
+      "r16_build",
+      "r17_getFp",
+      "r18_setCheat",
+      "r18_build",
+      "r19_setNar",
+      "r20_setNar",
+      "r20_build",
+      "r21_getFp",
+      "r22_setNar",
+      "r22_build",
+      "r23_build",
+      "r24_build",
+      "r25_getCheat",
+      "r26_setCheat",
+      "r26_build",
+      "r27_setAh",
+      "r28_clearFp",
+      "r28_build",
+      "r29_clearFp",
+      "r30_getCheat",
+      "r30_build",
+      "r31_setAh"
+    ],
+    "integration": []
+  },
+  "file": "fa-t4h-random-001.json",
+  "module": "richer-fa::t4h",
+  "baselineCommit": "093732b3",
+  "nodeVersion": "v23.4.0",
+  "generatedBy": "scripts/rust-parity/record-fa-t4h-fixtures.cjs",
+  "sourceSha256": {
+    "src/services/FourMemeFactorAggregator.js": "46a010caab88d5d05682db64fa2cd33a16c92048e11a78b1d5b6c053cfbfb82f",
+    "src/market-analysis/cheat-grade.js": "1b305b4c37ce4729e0523b176f983fb88cd3faada5b9c79daec358946c6387bd",
+    "src/market-analysis/holder-concentration-factor.js": "1a88f1d2882588f6576347f0b26948aaa2f1dfc6fe4f87afea2f359f0471a227",
+    "src/market-analysis/cheat-shadow-judge.js": "5f2fe79fa2e6b90b273dc3f4b8f0e381c78d23aa066224c6f801925011abf0ae",
+    "src/market-analysis/CheatCheckService.js": "f4e3d83e42daa30fd6e3a57763d8358a8c43147b14025f87162e3b9144236fa9"
+  },
+  "description": "确定性 PRNG(seed=241001) 注入快照 + build 交错（32 步）：narrative/accountHealth/cheat(16 档位+34 锚+codeLevels)/FP 随机边界值（0/-0/NaN/Infinity/-Infinity/字符串/boolean/null/undefined/缺字段）+ clear/get + build；覆盖多 token；排除非规范对象字段与原型 quirk（jsOnly 不进入随机）",
+  "projection": {
+    "slice": "M1-T4h",
+    "mode": "slice",
+    "sliceKeys": [
+      "cheatAbnormalBehaviorRatio",
+      "cheatActivityLevel",
+      "cheatAmountTiering",
+      "cheatAnchorBuySellRatio",
+      "cheatBlocked",
+      "cheatBundledDominance",
+      "cheatBurstMaxGapSec",
+      "cheatBurstSpikeConcentration",
+      "cheatBurstWaveBuyBnb",
+      "cheatBurstWaveWallets",
+      "cheatBuyerWalletCount",
+      "cheatClusterHoldSupplyPct",
+      "cheatCoordinatedSellBack",
+      "cheatCreatorFrontRun",
+      "cheatCreatorPeakHoldSupplyPct",
+      "cheatEqualAmountSplit",
+      "cheatEqualBandHoldCircPct",
+      "cheatEqualBandHoldPct",
+      "cheatExactEqualBlockBuyPct",
+      "cheatGrade",
+      "cheatHoldingsBalance",
+      "cheatInsiderSellBuyPct",
+      "cheatInsiderSellPct",
+      "cheatInsiderSellWallets",
+      "cheatInsiderSupplyCodeLevel",
+      "cheatInsiderSupplySell",
+      "cheatMaxBlockBuyCount",
+      "cheatMaxBlockBuyPct",
+      "cheatMaxBlockPreGapSec",
+      "cheatNoBuySellPct",
+      "cheatNoBuySellVolumePctExCreator",
+      "cheatNoBuySellWalletsExCreator",
+      "cheatRouterEntryBuyPct",
+      "cheatSameAmountWalletPct",
+      "cheatSameBlockBuyWave",
+      "cheatSameBlockHoldCircPct",
+      "cheatSameBlockHoldPct",
+      "cheatSellDispersion",
+      "cheatSlowGrindPump",
+      "cheatSpikeBuyPctInBurst",
+      "cheatSpikeHoldPctAll",
+      "cheatStallBurstWave",
+      "cheatStrongBackerPressure",
+      "cheatStrongbackerLike",
+      "cheatT1PlusClusterSupplyPct",
+      "cheatTop1HoldCircPct",
+      "cheatTop1HoldSupplyPct",
+      "cheatTop1Top2FirstBuyGapSec",
+      "cheatTop1Top2HoldSupplyPct",
+      "cheatTop2HoldSupplyPct",
+      "cheatUnhealthyGrades",
+      "cheatWashPair",
+      "cheatWashPairBuyPct",
+      "cheatWashPairCodeLevel",
+      "cheatWashPairCount",
+      "cheatWashPairSellPct",
+      "preCheatResult",
+      "bpHolderConcentration",
+      "factorPreBuyBlocked",
+      "factorPreBuyReason",
+      "narrativeCategory",
+      "narrativeRating",
+      "narrativeRetryDue",
+      "narrativeRounds",
+      "narrativeSuperIp",
+      "narrativeSuperIpSlogan",
+      "issuerAccountState"
+    ],
+    "sliceKeyCount": 67,
+    "sliceKeySha256": "8246f95ea1b2cb47a359ec7d2eb49e2fb628fabf269287a53861ada01cbd8a00",
+    "fullFactorsProjected": true,
+    "integrationKeys": [],
+    "projectionKeys": [
+      "cheatAbnormalBehaviorRatio",
+      "cheatActivityLevel",
+      "cheatAmountTiering",
+      "cheatAnchorBuySellRatio",
+      "cheatBlocked",
+      "cheatBundledDominance",
+      "cheatBurstMaxGapSec",
+      "cheatBurstSpikeConcentration",
+      "cheatBurstWaveBuyBnb",
+      "cheatBurstWaveWallets",
+      "cheatBuyerWalletCount",
+      "cheatClusterHoldSupplyPct",
+      "cheatCoordinatedSellBack",
+      "cheatCreatorFrontRun",
+      "cheatCreatorPeakHoldSupplyPct",
+      "cheatEqualAmountSplit",
+      "cheatEqualBandHoldCircPct",
+      "cheatEqualBandHoldPct",
+      "cheatExactEqualBlockBuyPct",
+      "cheatGrade",
+      "cheatHoldingsBalance",
+      "cheatInsiderSellBuyPct",
+      "cheatInsiderSellPct",
+      "cheatInsiderSellWallets",
+      "cheatInsiderSupplyCodeLevel",
+      "cheatInsiderSupplySell",
+      "cheatMaxBlockBuyCount",
+      "cheatMaxBlockBuyPct",
+      "cheatMaxBlockPreGapSec",
+      "cheatNoBuySellPct",
+      "cheatNoBuySellVolumePctExCreator",
+      "cheatNoBuySellWalletsExCreator",
+      "cheatRouterEntryBuyPct",
+      "cheatSameAmountWalletPct",
+      "cheatSameBlockBuyWave",
+      "cheatSameBlockHoldCircPct",
+      "cheatSameBlockHoldPct",
+      "cheatSellDispersion",
+      "cheatSlowGrindPump",
+      "cheatSpikeBuyPctInBurst",
+      "cheatSpikeHoldPctAll",
+      "cheatStallBurstWave",
+      "cheatStrongBackerPressure",
+      "cheatStrongbackerLike",
+      "cheatT1PlusClusterSupplyPct",
+      "cheatTop1HoldCircPct",
+      "cheatTop1HoldSupplyPct",
+      "cheatTop1Top2FirstBuyGapSec",
+      "cheatTop1Top2HoldSupplyPct",
+      "cheatTop2HoldSupplyPct",
+      "cheatUnhealthyGrades",
+      "cheatWashPair",
+      "cheatWashPairBuyPct",
+      "cheatWashPairCodeLevel",
+      "cheatWashPairCount",
+      "cheatWashPairSellPct",
+      "preCheatResult",
+      "bpHolderConcentration",
+      "factorPreBuyBlocked",
+      "factorPreBuyReason",
+      "narrativeCategory",
+      "narrativeRating",
+      "narrativeRetryDue",
+      "narrativeRounds",
+      "narrativeSuperIp",
+      "narrativeSuperIpSlogan",
+      "issuerAccountState"
+    ],
+    "projectionKeyCount": 67,
+    "factorKeysProjection": "T4h(67)",
+    "expectIds": [
+      "r0_setFp",
+      "r0_build",
+      "r1_build",
+      "r2_setNar",
+      "r2_build",
+      "r3_build",
+      "r4_setNar",
+      "r4_build",
+      "r5_setCheat",
+      "r6_clearAh",
+      "r6_build",
+      "r7_setCheat",
+      "r8_getAh",
+      "r8_build",
+      "r9_setFp",
+      "r10_clearFp",
+      "r10_build",
+      "r11_setCheat",
+      "r12_clearAh",
+      "r12_build",
+      "r13_setFp",
+      "r14_clearFp",
+      "r14_build",
+      "r15_setAh",
+      "r16_setFp",
+      "r16_build",
+      "r17_getFp",
+      "r18_setCheat",
+      "r18_build",
+      "r19_setNar",
+      "r20_setNar",
+      "r20_build",
+      "r21_getFp",
+      "r22_setNar",
+      "r22_build",
+      "r23_build",
+      "r24_build",
+      "r25_getCheat",
+      "r26_setCheat",
+      "r26_build",
+      "r27_setAh",
+      "r28_clearFp",
+      "r28_build",
+      "r29_clearFp",
+      "r30_getCheat",
+      "r30_build",
+      "r31_setAh"
+    ]
+  },
+  "integrationKeys": [],
+  "expectIds": [
+    "r0_setFp",
+    "r0_build",
+    "r1_build",
+    "r2_setNar",
+    "r2_build",
+    "r3_build",
+    "r4_setNar",
+    "r4_build",
+    "r5_setCheat",
+    "r6_clearAh",
+    "r6_build",
+    "r7_setCheat",
+    "r8_getAh",
+    "r8_build",
+    "r9_setFp",
+    "r10_clearFp",
+    "r10_build",
+    "r11_setCheat",
+    "r12_clearAh",
+    "r12_build",
+    "r13_setFp",
+    "r14_clearFp",
+    "r14_build",
+    "r15_setAh",
+    "r16_setFp",
+    "r16_build",
+    "r17_getFp",
+    "r18_setCheat",
+    "r18_build",
+    "r19_setNar",
+    "r20_setNar",
+    "r20_build",
+    "r21_getFp",
+    "r22_setNar",
+    "r22_build",
+    "r23_build",
+    "r24_build",
+    "r25_getCheat",
+    "r26_setCheat",
+    "r26_build",
+    "r27_setAh",
+    "r28_clearFp",
+    "r28_build",
+    "r29_clearFp",
+    "r30_getCheat",
+    "r30_build",
+    "r31_setAh"
+  ],
+  "eventsExpectCount": 0,
+  "config": {
+    "fourmemeWs": {
+      "maxTrackedTokens": 400,
+      "factorParams": {}
+    },
+    "maintainClassifierTracks": true,
+    "ignoreLaunchPriceBnb": false,
+    "flapP0CachePath": null
+  },
+  "clock": {
+    "nowMs": 1700000000000
+  },
+  "shared": {
+    "marketFeedEnabled": false,
+    "freshWalletProfiles": null,
+    "sybilClusters": null,
+    "rosters": {
+      "smartBot": null,
+      "sniper": null,
+      "copy": null,
+      "gmgnProfiled": null,
+      "famousCopy": null,
+      "notorious": null,
+      "smartMoney": null,
+      "famousBehavior": null,
+      "machine": null,
+      "cheatCrew": null
+    }
+  },
+  "seed": 241001,
+  "notes": "固定种子 mulberry32（无 Math.random / 无墙钟）：同输入两次重放字节一致；均无 tick → currentVsLaunchPct=null（bp 由 cheat anchors 7 输入 + vsLaunch null 计算）。",
+  "jsOnlyExpectIds": [],
+  "ops": [
+    {
+      "op": "registerToken",
+      "token": "0xr1",
+      "info": {
+        "createdAtMs": 1700000000000,
+        "totalSupply": 1000000000,
+        "platform": "fourmeme",
+        "symbol": "T4H"
+      }
+    },
+    {
+      "op": "registerToken",
+      "token": "0xr2",
+      "info": {
+        "createdAtMs": 1700000000000,
+        "totalSupply": 1000000000,
+        "platform": "fourmeme",
+        "symbol": "T4H"
+      }
+    },
+    {
+      "op": "registerToken",
+      "token": "0xr3",
+      "info": {
+        "createdAtMs": 1700000000000,
+        "totalSupply": 1000000000,
+        "platform": "fourmeme",
+        "symbol": "T4H"
+      }
+    },
+    {
+      "op": "setFactorPreBuyFactors",
+      "token": "0xr1",
+      "snapshot": {
+        "blocked": "0",
+        "reason": {
+          "$jsUndefined": true
+        }
+      },
+      "expectId": "r0_setFp"
+    },
+    {
+      "op": "buildFactorMap",
+      "token": "0xr1",
+      "now": 1700000001000,
+      "expectId": "r0_build"
+    },
+    {
+      "op": "buildFactorMap",
+      "token": "0xr2",
+      "now": 1700000002000,
+      "expectId": "r1_build"
+    },
+    {
+      "op": "setNarrativeFactors",
+      "token": "0xr1",
+      "snapshot": {
+        "rating": 0,
+        "rounds": null,
+        "completedAt": 1700000001500,
+        "accountOnly": true,
+        "corpusEmpty": null,
+        "inFlight": 0,
+        "category": {
+          "$jsNumber": "NaN"
+        },
+        "superIp": "1",
+        "recognizedEntitySlogan": null
+      },
+      "expectId": "r2_setNar"
+    },
+    {
+      "op": "buildFactorMap",
+      "token": "0xr1",
+      "now": 1700000003000,
+      "expectId": "r2_build"
+    },
+    {
+      "op": "buildFactorMap",
+      "token": "0xr3",
+      "now": 1700000004000,
+      "expectId": "r3_build"
+    },
+    {
+      "op": "setNarrativeFactors",
+      "token": "0xr2",
+      "snapshot": {
+        "rating": null,
+        "rounds": {
+          "$jsNumber": "NaN"
+        },
+        "completedAt": {
+          "$jsNumber": "NaN"
+        },
+        "accountOnly": false,
+        "corpusEmpty": true,
+        "inFlight": null,
+        "category": {
+          "$jsUndefined": true
+        },
+        "superIp": 0,
+        "recognizedEntitySlogan": 1
+      },
+      "expectId": "r4_setNar"
+    },
+    {
+      "op": "buildFactorMap",
+      "token": "0xr2",
+      "now": 1700000005000,
+      "expectId": "r4_build"
+    },
+    {
+      "op": "setCheatFactors",
+      "token": "0xr2",
+      "snapshot": {
+        "grade": "",
+        "blocked": false,
+        "unhealthyGrades": null,
+        "levels": {
+          "equalAmountSplit": {
+            "$jsNumber": "Infinity"
+          },
+          "coordinatedSellBack": 2,
+          "creatorFrontRun": 0,
+          "stallBurstWave": null,
+          "sameBlockBuyWave": "x",
+          "slowGrindPump": null,
+          "washPair": {
+            "$jsNumber": "NaN"
+          }
+        },
+        "anchors": {
+          "sameBlockHoldCircPct": null,
+          "buyerWalletCount": 2,
+          "washPairCount": true,
+          "washPairSellPct": "",
+          "washPairBuyPct": true,
+          "clusterHoldSupplyPct": {
+            "$jsNumber": "Infinity"
+          },
+          "burstWaveBuyBnb": 2.5,
+          "noBuySellPct": 0,
+          "insiderSellPct": 0,
+          "insiderSellWallets": {
+            "$jsNumber": "-Infinity"
+          },
+          "noBuySellWalletsExCreator": 0,
+          "noBuySellVolumePctExCreator": 1,
+          "maxBlockBuyCount": {
+            "$jsNumber": "-0"
+          },
+          "maxBlockBuyPct": "",
+          "maxBlockPreGapSec": 0,
+          "sameAmountWalletPct": 1,
+          "creatorPeakHoldSupplyPct": "",
+          "anchorBuySellRatio": true,
+          "exactEqualBlockBuyPct": 2.5,
+          "posHolderCount": 2,
+          "top1Top2HoldCircPct": "x"
+        }
+      },
+      "expectId": "r5_setCheat"
+    },
+    {
+      "op": "clearAccountHealthFactors",
+      "token": "0xr1",
+      "expectId": "r6_clearAh"
+    },
+    {
+      "op": "buildFactorMap",
+      "token": "0xr1",
+      "now": 1700000007000,
+      "expectId": "r6_build"
+    },
+    {
+      "op": "setCheatFactors",
+      "token": "0xr2",
+      "snapshot": {
+        "grade": "cheat",
+        "blocked": true,
+        "strongbackerLike": 1,
+        "unhealthyGrades": null,
+        "levels": {
+          "equalAmountSplit": "x",
+          "coordinatedSellBack": "x",
+          "stallBurstWave": false,
+          "amountTiering": true,
+          "insiderSupplySell": {
+            "$jsNumber": "NaN"
+          },
+          "holdingsBalance": "x",
+          "burstSpikeConcentration": null,
+          "bundledDominance": {
+            "$jsNumber": "-Infinity"
+          }
+        },
+        "anchors": {
+          "sameBlockHoldPct": null,
+          "equalBandHoldPct": 1,
+          "equalBandHoldCircPct": 3,
+          "buyerWalletCount": "",
+          "washPairCount": "x",
+          "top1HoldCircPct": null,
+          "top2HoldSupplyPct": 0,
+          "top1Top2HoldSupplyPct": {
+            "$jsNumber": "-0"
+          },
+          "top1Top2FirstBuyGapSec": 2.5,
+          "t1PlusClusterSupplyPct": 1,
+          "burstMaxGapSec": 1,
+          "burstWaveWallets": {
+            "$jsNumber": "-Infinity"
+          },
+          "insiderSellPct": {
+            "$jsNumber": "Infinity"
+          },
+          "insiderSellBuyPct": null,
+          "insiderSellWallets": false,
+          "noBuySellWalletsExCreator": "x",
+          "maxBlockBuyCount": {
+            "$jsNumber": "-0"
+          },
+          "maxBlockPreGapSec": 3,
+          "sameAmountWalletPct": 2.5,
+          "creatorPeakHoldSupplyPct": 2.5,
+          "spikeHoldPctAll": {
+            "$jsNumber": "-0"
+          },
+          "routerEntryBuyPct": {
+            "$jsNumber": "-Infinity"
+          },
+          "posHolderCount": 1,
+          "top1Top2HoldCircPct": "x",
+          "top3HoldCircPct": null
+        },
+        "codeLevels": {
+          "washPair": {
+            "level": 0
+          },
+          "insiderSupplySell": {
+            "level": null
+          }
+        }
+      },
+      "expectId": "r7_setCheat"
+    },
+    {
+      "op": "getAccountHealthFactors",
+      "token": "0xr3",
+      "expectId": "r8_getAh"
+    },
+    {
+      "op": "buildFactorMap",
+      "token": "0xr3",
+      "now": 1700000009000,
+      "expectId": "r8_build"
+    },
+    {
+      "op": "setFactorPreBuyFactors",
+      "token": "0xr1",
+      "snapshot": {
+        "blocked": true,
+        "reason": null
+      },
+      "expectId": "r9_setFp"
+    },
+    {
+      "op": "clearFactorPreBuyFactors",
+      "token": "0xr2",
+      "expectId": "r10_clearFp"
+    },
+    {
+      "op": "buildFactorMap",
+      "token": "0xr2",
+      "now": 1700000011000,
+      "expectId": "r10_build"
+    },
+    {
+      "op": "setCheatFactors",
+      "token": "0xr1",
+      "snapshot": {
+        "grade": null,
+        "blocked": null,
+        "strongbackerLike": 2,
+        "unhealthyGrades": null,
+        "levels": {
+          "equalAmountSplit": {
+            "$jsNumber": "Infinity"
+          },
+          "creatorFrontRun": null,
+          "stallBurstWave": 3,
+          "amountTiering": {
+            "$jsNumber": "-0"
+          },
+          "sameBlockBuyWave": {
+            "$jsNumber": "-Infinity"
+          },
+          "insiderSupplySell": 3,
+          "slowGrindPump": {
+            "$jsNumber": "-0"
+          },
+          "abnormalBehavior": {
+            "$jsNumber": "NaN"
+          }
+        },
+        "anchors": {
+          "sameBlockHoldPct": null,
+          "equalBandHoldCircPct": 1,
+          "buyerWalletCount": 1,
+          "washPairSellPct": {
+            "$jsNumber": "-Infinity"
+          },
+          "top1HoldCircPct": {
+            "$jsNumber": "NaN"
+          },
+          "top1Top2HoldSupplyPct": "x",
+          "top1Top2FirstBuyGapSec": "",
+          "clusterHoldSupplyPct": 3,
+          "t1PlusClusterSupplyPct": {
+            "$jsNumber": "-Infinity"
+          },
+          "burstMaxGapSec": 0,
+          "burstWaveWallets": true,
+          "noBuySellPct": {
+            "$jsNumber": "Infinity"
+          },
+          "insiderSellPct": {
+            "$jsNumber": "-0"
+          },
+          "insiderSellBuyPct": "x",
+          "noBuySellVolumePctExCreator": 0,
+          "maxBlockBuyPct": true,
+          "creatorPeakHoldSupplyPct": "x",
+          "spikeHoldPctAll": 2,
+          "anchorBuySellRatio": null,
+          "routerEntryBuyPct": {
+            "$jsNumber": "NaN"
+          },
+          "exactEqualBlockBuyPct": null,
+          "posHolderCount": "23",
+          "top3HoldCircPct": 70
+        },
+        "codeLevels": {
+          "washPair": {},
+          "insiderSupplySell": {
+            "level": 1
+          }
+        }
+      },
+      "expectId": "r11_setCheat"
+    },
+    {
+      "op": "clearAccountHealthFactors",
+      "token": "0xr3",
+      "expectId": "r12_clearAh"
+    },
+    {
+      "op": "buildFactorMap",
+      "token": "0xr3",
+      "now": 1700000013000,
+      "expectId": "r12_build"
+    },
+    {
+      "op": "setFactorPreBuyFactors",
+      "token": "0xr1",
+      "snapshot": {
+        "blocked": null,
+        "reason": 0
+      },
+      "expectId": "r13_setFp"
+    },
+    {
+      "op": "clearFactorPreBuyFactors",
+      "token": "0xr2",
+      "expectId": "r14_clearFp"
+    },
+    {
+      "op": "buildFactorMap",
+      "token": "0xr2",
+      "now": 1700000015000,
+      "expectId": "r14_build"
+    },
+    {
+      "op": "setAccountHealthFactors",
+      "token": "0xr2",
+      "snapshot": {
+        "state": "tweets_gone"
+      },
+      "expectId": "r15_setAh"
+    },
+    {
+      "op": "setFactorPreBuyFactors",
+      "token": "0xr3",
+      "snapshot": {
+        "reason": 0
+      },
+      "expectId": "r16_setFp"
+    },
+    {
+      "op": "buildFactorMap",
+      "token": "0xr3",
+      "now": 1700000017000,
+      "expectId": "r16_build"
+    },
+    {
+      "op": "getFactorPreBuyFactors",
+      "token": "0xr2",
+      "expectId": "r17_getFp"
+    },
+    {
+      "op": "setCheatFactors",
+      "token": "0xr1",
+      "snapshot": {
+        "strongbackerLike": 0,
+        "unhealthyGrades": 3,
+        "levels": {
+          "equalAmountSplit": false,
+          "coordinatedSellBack": 3,
+          "amountTiering": 1,
+          "washPair": {
+            "$jsNumber": "Infinity"
+          },
+          "holdingsBalance": 2,
+          "burstSpikeConcentration": 3,
+          "strongBackerPressure": 2.5,
+          "bundledDominance": true,
+          "abnormalBehavior": {
+            "$jsNumber": "NaN"
+          }
+        },
+        "anchors": {
+          "equalBandHoldPct": 3,
+          "sameBlockHoldCircPct": {
+            "$jsNumber": "NaN"
+          },
+          "buyerWalletCount": {
+            "$jsNumber": "-0"
+          },
+          "washPairCount": false,
+          "washPairBuyPct": 3,
+          "top2HoldSupplyPct": null,
+          "clusterHoldSupplyPct": {
+            "$jsNumber": "Infinity"
+          },
+          "burstMaxGapSec": 1,
+          "burstWaveBuyBnb": {
+            "$jsNumber": "Infinity"
+          },
+          "insiderSellPct": {
+            "$jsNumber": "NaN"
+          },
+          "insiderSellBuyPct": 2.5,
+          "insiderSellWallets": 2,
+          "noBuySellVolumePctExCreator": {
+            "$jsNumber": "NaN"
+          },
+          "maxBlockBuyCount": 2,
+          "maxBlockPreGapSec": 2.5,
+          "spikeHoldPctAll": 2,
+          "routerEntryBuyPct": null,
+          "posHolderCount": 7,
+          "top3HoldCircPct": 78.5
+        }
+      },
+      "expectId": "r18_setCheat"
+    },
+    {
+      "op": "buildFactorMap",
+      "token": "0xr1",
+      "now": 1700000019000,
+      "expectId": "r18_build"
+    },
+    {
+      "op": "setNarrativeFactors",
+      "token": "0xr1",
+      "snapshot": {
+        "rating": 1,
+        "rounds": 9,
+        "completedAt": "1700000000000",
+        "corpusEmpty": false,
+        "inFlight": null,
+        "category": "x",
+        "superIp": {
+          "$jsUndefined": true
+        },
+        "recognizedEntitySlogan": {
+          "$jsUndefined": true
+        }
+      },
+      "expectId": "r19_setNar"
+    },
+    {
+      "op": "setNarrativeFactors",
+      "token": "0xr2",
+      "snapshot": {
+        "rating": "1",
+        "rounds": 9,
+        "completedAt": {
+          "$jsNumber": "NaN"
+        },
+        "accountOnly": true,
+        "corpusEmpty": {
+          "$jsUndefined": true
+        },
+        "inFlight": false,
+        "category": "event:W",
+        "superIp": "1",
+        "recognizedEntitySlogan": null
+      },
+      "expectId": "r20_setNar"
+    },
+    {
+      "op": "buildFactorMap",
+      "token": "0xr2",
+      "now": 1700000021000,
+      "expectId": "r20_build"
+    },
+    {
+      "op": "getFactorPreBuyFactors",
+      "token": "0xr3",
+      "expectId": "r21_getFp"
+    },
+    {
+      "op": "setNarrativeFactors",
+      "token": "0xr2",
+      "snapshot": {
+        "rating": 1,
+        "rounds": {
+          "$jsNumber": "-0"
+        },
+        "completedAt": 1700000020000,
+        "accountOnly": 1,
+        "inFlight": "false",
+        "category": "event:W",
+        "recognizedEntitySlogan": 0
+      },
+      "expectId": "r22_setNar"
+    },
+    {
+      "op": "buildFactorMap",
+      "token": "0xr2",
+      "now": 1700000023000,
+      "expectId": "r22_build"
+    },
+    {
+      "op": "buildFactorMap",
+      "token": "0xr1",
+      "now": 1700000024000,
+      "expectId": "r23_build"
+    },
+    {
+      "op": "buildFactorMap",
+      "token": "0xr3",
+      "now": 1700000025000,
+      "expectId": "r24_build"
+    },
+    {
+      "op": "getCheatFactors",
+      "token": "0xr2",
+      "expectId": "r25_getCheat"
+    },
+    {
+      "op": "setCheatFactors",
+      "token": "0xr3",
+      "snapshot": {
+        "grade": "healthy",
+        "blocked": false,
+        "strongbackerLike": "1",
+        "unhealthyGrades": null,
+        "levels": {
+          "coordinatedSellBack": 3,
+          "sellDispersion": 2,
+          "stallBurstWave": {
+            "$jsNumber": "NaN"
+          },
+          "sameBlockBuyWave": {
+            "$jsNumber": "-0"
+          },
+          "insiderSupplySell": 3,
+          "burstSpikeConcentration": false,
+          "strongBackerPressure": "x",
+          "bundledDominance": null,
+          "abnormalBehavior": true
+        },
+        "anchors": {
+          "buyerWalletCount": {
+            "$jsNumber": "Infinity"
+          },
+          "washPairBuyPct": "",
+          "top1HoldSupplyPct": 3,
+          "top1HoldCircPct": 3,
+          "top2HoldSupplyPct": 0,
+          "top1Top2HoldSupplyPct": 1,
+          "burstMaxGapSec": 2,
+          "insiderSellBuyPct": false,
+          "insiderSellWallets": {
+            "$jsNumber": "NaN"
+          },
+          "noBuySellWalletsExCreator": 2.5,
+          "noBuySellVolumePctExCreator": {
+            "$jsNumber": "Infinity"
+          },
+          "maxBlockBuyCount": false,
+          "maxBlockBuyPct": {
+            "$jsNumber": "Infinity"
+          },
+          "spikeBuyPctInBurst": "x",
+          "posHolderCount": 3
+        }
+      },
+      "expectId": "r26_setCheat"
+    },
+    {
+      "op": "buildFactorMap",
+      "token": "0xr3",
+      "now": 1700000027000,
+      "expectId": "r26_build"
+    },
+    {
+      "op": "setAccountHealthFactors",
+      "token": "0xr3",
+      "snapshot": {
+        "state": ""
+      },
+      "expectId": "r27_setAh"
+    },
+    {
+      "op": "clearFactorPreBuyFactors",
+      "token": "0xr1",
+      "expectId": "r28_clearFp"
+    },
+    {
+      "op": "buildFactorMap",
+      "token": "0xr1",
+      "now": 1700000029000,
+      "expectId": "r28_build"
+    },
+    {
+      "op": "clearFactorPreBuyFactors",
+      "token": "0xr1",
+      "expectId": "r29_clearFp"
+    },
+    {
+      "op": "getCheatFactors",
+      "token": "0xr3",
+      "expectId": "r30_getCheat"
+    },
+    {
+      "op": "buildFactorMap",
+      "token": "0xr3",
+      "now": 1700000031000,
+      "expectId": "r30_build"
+    },
+    {
+      "op": "setAccountHealthFactors",
+      "token": "0xr3",
+      "snapshot": {
+        "state": "unknown"
+      },
+      "expectId": "r31_setAh"
+    }
+  ],
+  "expect": {
+    "r0_setFp": true,
+    "r0_build": {
+      "cheatAbnormalBehaviorRatio": null,
+      "cheatActivityLevel": null,
+      "cheatAmountTiering": null,
+      "cheatAnchorBuySellRatio": null,
+      "cheatBlocked": 0,
+      "cheatBundledDominance": null,
+      "cheatBurstMaxGapSec": null,
+      "cheatBurstSpikeConcentration": null,
+      "cheatBurstWaveBuyBnb": null,
+      "cheatBurstWaveWallets": null,
+      "cheatBuyerWalletCount": null,
+      "cheatClusterHoldSupplyPct": null,
+      "cheatCoordinatedSellBack": null,
+      "cheatCreatorFrontRun": null,
+      "cheatCreatorPeakHoldSupplyPct": null,
+      "cheatEqualAmountSplit": null,
+      "cheatEqualBandHoldCircPct": null,
+      "cheatEqualBandHoldPct": null,
+      "cheatExactEqualBlockBuyPct": null,
+      "cheatGrade": null,
+      "cheatHoldingsBalance": null,
+      "cheatInsiderSellBuyPct": null,
+      "cheatInsiderSellPct": null,
+      "cheatInsiderSellWallets": null,
+      "cheatInsiderSupplyCodeLevel": null,
+      "cheatInsiderSupplySell": null,
+      "cheatMaxBlockBuyCount": null,
+      "cheatMaxBlockBuyPct": null,
+      "cheatMaxBlockPreGapSec": null,
+      "cheatNoBuySellPct": null,
+      "cheatNoBuySellVolumePctExCreator": null,
+      "cheatNoBuySellWalletsExCreator": null,
+      "cheatRouterEntryBuyPct": null,
+      "cheatSameAmountWalletPct": null,
+      "cheatSameBlockBuyWave": null,
+      "cheatSameBlockHoldCircPct": null,
+      "cheatSameBlockHoldPct": null,
+      "cheatSellDispersion": null,
+      "cheatSlowGrindPump": null,
+      "cheatSpikeBuyPctInBurst": null,
+      "cheatSpikeHoldPctAll": null,
+      "cheatStallBurstWave": null,
+      "cheatStrongBackerPressure": null,
+      "cheatStrongbackerLike": 0,
+      "cheatT1PlusClusterSupplyPct": null,
+      "cheatTop1HoldCircPct": null,
+      "cheatTop1HoldSupplyPct": null,
+      "cheatTop1Top2FirstBuyGapSec": null,
+      "cheatTop1Top2HoldSupplyPct": null,
+      "cheatTop2HoldSupplyPct": null,
+      "cheatUnhealthyGrades": 0,
+      "cheatWashPair": null,
+      "cheatWashPairBuyPct": null,
+      "cheatWashPairCodeLevel": null,
+      "cheatWashPairCount": null,
+      "cheatWashPairSellPct": null,
+      "preCheatResult": null,
+      "bpHolderConcentration": null,
+      "factorPreBuyBlocked": "0",
+      "factorPreBuyReason": {
+        "$jsUndefined": true
+      },
+      "narrativeCategory": null,
+      "narrativeRating": null,
+      "narrativeRetryDue": 0,
+      "narrativeRounds": 0,
+      "narrativeSuperIp": null,
+      "narrativeSuperIpSlogan": null,
+      "issuerAccountState": null
+    },
+    "r1_build": {
+      "cheatAbnormalBehaviorRatio": null,
+      "cheatActivityLevel": null,
+      "cheatAmountTiering": null,
+      "cheatAnchorBuySellRatio": null,
+      "cheatBlocked": 0,
+      "cheatBundledDominance": null,
+      "cheatBurstMaxGapSec": null,
+      "cheatBurstSpikeConcentration": null,
+      "cheatBurstWaveBuyBnb": null,
+      "cheatBurstWaveWallets": null,
+      "cheatBuyerWalletCount": null,
+      "cheatClusterHoldSupplyPct": null,
+      "cheatCoordinatedSellBack": null,
+      "cheatCreatorFrontRun": null,
+      "cheatCreatorPeakHoldSupplyPct": null,
+      "cheatEqualAmountSplit": null,
+      "cheatEqualBandHoldCircPct": null,
+      "cheatEqualBandHoldPct": null,
+      "cheatExactEqualBlockBuyPct": null,
+      "cheatGrade": null,
+      "cheatHoldingsBalance": null,
+      "cheatInsiderSellBuyPct": null,
+      "cheatInsiderSellPct": null,
+      "cheatInsiderSellWallets": null,
+      "cheatInsiderSupplyCodeLevel": null,
+      "cheatInsiderSupplySell": null,
+      "cheatMaxBlockBuyCount": null,
+      "cheatMaxBlockBuyPct": null,
+      "cheatMaxBlockPreGapSec": null,
+      "cheatNoBuySellPct": null,
+      "cheatNoBuySellVolumePctExCreator": null,
+      "cheatNoBuySellWalletsExCreator": null,
+      "cheatRouterEntryBuyPct": null,
+      "cheatSameAmountWalletPct": null,
+      "cheatSameBlockBuyWave": null,
+      "cheatSameBlockHoldCircPct": null,
+      "cheatSameBlockHoldPct": null,
+      "cheatSellDispersion": null,
+      "cheatSlowGrindPump": null,
+      "cheatSpikeBuyPctInBurst": null,
+      "cheatSpikeHoldPctAll": null,
+      "cheatStallBurstWave": null,
+      "cheatStrongBackerPressure": null,
+      "cheatStrongbackerLike": 0,
+      "cheatT1PlusClusterSupplyPct": null,
+      "cheatTop1HoldCircPct": null,
+      "cheatTop1HoldSupplyPct": null,
+      "cheatTop1Top2FirstBuyGapSec": null,
+      "cheatTop1Top2HoldSupplyPct": null,
+      "cheatTop2HoldSupplyPct": null,
+      "cheatUnhealthyGrades": 0,
+      "cheatWashPair": null,
+      "cheatWashPairBuyPct": null,
+      "cheatWashPairCodeLevel": null,
+      "cheatWashPairCount": null,
+      "cheatWashPairSellPct": null,
+      "preCheatResult": null,
+      "bpHolderConcentration": null,
+      "factorPreBuyBlocked": null,
+      "factorPreBuyReason": null,
+      "narrativeCategory": null,
+      "narrativeRating": null,
+      "narrativeRetryDue": 0,
+      "narrativeRounds": 0,
+      "narrativeSuperIp": null,
+      "narrativeSuperIpSlogan": null,
+      "issuerAccountState": null
+    },
+    "r2_setNar": true,
+    "r2_build": {
+      "cheatAbnormalBehaviorRatio": null,
+      "cheatActivityLevel": null,
+      "cheatAmountTiering": null,
+      "cheatAnchorBuySellRatio": null,
+      "cheatBlocked": 0,
+      "cheatBundledDominance": null,
+      "cheatBurstMaxGapSec": null,
+      "cheatBurstSpikeConcentration": null,
+      "cheatBurstWaveBuyBnb": null,
+      "cheatBurstWaveWallets": null,
+      "cheatBuyerWalletCount": null,
+      "cheatClusterHoldSupplyPct": null,
+      "cheatCoordinatedSellBack": null,
+      "cheatCreatorFrontRun": null,
+      "cheatCreatorPeakHoldSupplyPct": null,
+      "cheatEqualAmountSplit": null,
+      "cheatEqualBandHoldCircPct": null,
+      "cheatEqualBandHoldPct": null,
+      "cheatExactEqualBlockBuyPct": null,
+      "cheatGrade": null,
+      "cheatHoldingsBalance": null,
+      "cheatInsiderSellBuyPct": null,
+      "cheatInsiderSellPct": null,
+      "cheatInsiderSellWallets": null,
+      "cheatInsiderSupplyCodeLevel": null,
+      "cheatInsiderSupplySell": null,
+      "cheatMaxBlockBuyCount": null,
+      "cheatMaxBlockBuyPct": null,
+      "cheatMaxBlockPreGapSec": null,
+      "cheatNoBuySellPct": null,
+      "cheatNoBuySellVolumePctExCreator": null,
+      "cheatNoBuySellWalletsExCreator": null,
+      "cheatRouterEntryBuyPct": null,
+      "cheatSameAmountWalletPct": null,
+      "cheatSameBlockBuyWave": null,
+      "cheatSameBlockHoldCircPct": null,
+      "cheatSameBlockHoldPct": null,
+      "cheatSellDispersion": null,
+      "cheatSlowGrindPump": null,
+      "cheatSpikeBuyPctInBurst": null,
+      "cheatSpikeHoldPctAll": null,
+      "cheatStallBurstWave": null,
+      "cheatStrongBackerPressure": null,
+      "cheatStrongbackerLike": 0,
+      "cheatT1PlusClusterSupplyPct": null,
+      "cheatTop1HoldCircPct": null,
+      "cheatTop1HoldSupplyPct": null,
+      "cheatTop1Top2FirstBuyGapSec": null,
+      "cheatTop1Top2HoldSupplyPct": null,
+      "cheatTop2HoldSupplyPct": null,
+      "cheatUnhealthyGrades": 0,
+      "cheatWashPair": null,
+      "cheatWashPairBuyPct": null,
+      "cheatWashPairCodeLevel": null,
+      "cheatWashPairCount": null,
+      "cheatWashPairSellPct": null,
+      "preCheatResult": null,
+      "bpHolderConcentration": null,
+      "factorPreBuyBlocked": "0",
+      "factorPreBuyReason": {
+        "$jsUndefined": true
+      },
+      "narrativeCategory": {
+        "$jsNumber": "NaN"
+      },
+      "narrativeRating": 0,
+      "narrativeRetryDue": 0,
+      "narrativeRounds": 0,
+      "narrativeSuperIp": "1",
+      "narrativeSuperIpSlogan": null,
+      "issuerAccountState": null
+    },
+    "r3_build": {
+      "cheatAbnormalBehaviorRatio": null,
+      "cheatActivityLevel": null,
+      "cheatAmountTiering": null,
+      "cheatAnchorBuySellRatio": null,
+      "cheatBlocked": 0,
+      "cheatBundledDominance": null,
+      "cheatBurstMaxGapSec": null,
+      "cheatBurstSpikeConcentration": null,
+      "cheatBurstWaveBuyBnb": null,
+      "cheatBurstWaveWallets": null,
+      "cheatBuyerWalletCount": null,
+      "cheatClusterHoldSupplyPct": null,
+      "cheatCoordinatedSellBack": null,
+      "cheatCreatorFrontRun": null,
+      "cheatCreatorPeakHoldSupplyPct": null,
+      "cheatEqualAmountSplit": null,
+      "cheatEqualBandHoldCircPct": null,
+      "cheatEqualBandHoldPct": null,
+      "cheatExactEqualBlockBuyPct": null,
+      "cheatGrade": null,
+      "cheatHoldingsBalance": null,
+      "cheatInsiderSellBuyPct": null,
+      "cheatInsiderSellPct": null,
+      "cheatInsiderSellWallets": null,
+      "cheatInsiderSupplyCodeLevel": null,
+      "cheatInsiderSupplySell": null,
+      "cheatMaxBlockBuyCount": null,
+      "cheatMaxBlockBuyPct": null,
+      "cheatMaxBlockPreGapSec": null,
+      "cheatNoBuySellPct": null,
+      "cheatNoBuySellVolumePctExCreator": null,
+      "cheatNoBuySellWalletsExCreator": null,
+      "cheatRouterEntryBuyPct": null,
+      "cheatSameAmountWalletPct": null,
+      "cheatSameBlockBuyWave": null,
+      "cheatSameBlockHoldCircPct": null,
+      "cheatSameBlockHoldPct": null,
+      "cheatSellDispersion": null,
+      "cheatSlowGrindPump": null,
+      "cheatSpikeBuyPctInBurst": null,
+      "cheatSpikeHoldPctAll": null,
+      "cheatStallBurstWave": null,
+      "cheatStrongBackerPressure": null,
+      "cheatStrongbackerLike": 0,
+      "cheatT1PlusClusterSupplyPct": null,
+      "cheatTop1HoldCircPct": null,
+      "cheatTop1HoldSupplyPct": null,
+      "cheatTop1Top2FirstBuyGapSec": null,
+      "cheatTop1Top2HoldSupplyPct": null,
+      "cheatTop2HoldSupplyPct": null,
+      "cheatUnhealthyGrades": 0,
+      "cheatWashPair": null,
+      "cheatWashPairBuyPct": null,
+      "cheatWashPairCodeLevel": null,
+      "cheatWashPairCount": null,
+      "cheatWashPairSellPct": null,
+      "preCheatResult": null,
+      "bpHolderConcentration": null,
+      "factorPreBuyBlocked": null,
+      "factorPreBuyReason": null,
+      "narrativeCategory": null,
+      "narrativeRating": null,
+      "narrativeRetryDue": 0,
+      "narrativeRounds": 0,
+      "narrativeSuperIp": null,
+      "narrativeSuperIpSlogan": null,
+      "issuerAccountState": null
+    },
+    "r4_setNar": true,
+    "r4_build": {
+      "cheatAbnormalBehaviorRatio": null,
+      "cheatActivityLevel": null,
+      "cheatAmountTiering": null,
+      "cheatAnchorBuySellRatio": null,
+      "cheatBlocked": 0,
+      "cheatBundledDominance": null,
+      "cheatBurstMaxGapSec": null,
+      "cheatBurstSpikeConcentration": null,
+      "cheatBurstWaveBuyBnb": null,
+      "cheatBurstWaveWallets": null,
+      "cheatBuyerWalletCount": null,
+      "cheatClusterHoldSupplyPct": null,
+      "cheatCoordinatedSellBack": null,
+      "cheatCreatorFrontRun": null,
+      "cheatCreatorPeakHoldSupplyPct": null,
+      "cheatEqualAmountSplit": null,
+      "cheatEqualBandHoldCircPct": null,
+      "cheatEqualBandHoldPct": null,
+      "cheatExactEqualBlockBuyPct": null,
+      "cheatGrade": null,
+      "cheatHoldingsBalance": null,
+      "cheatInsiderSellBuyPct": null,
+      "cheatInsiderSellPct": null,
+      "cheatInsiderSellWallets": null,
+      "cheatInsiderSupplyCodeLevel": null,
+      "cheatInsiderSupplySell": null,
+      "cheatMaxBlockBuyCount": null,
+      "cheatMaxBlockBuyPct": null,
+      "cheatMaxBlockPreGapSec": null,
+      "cheatNoBuySellPct": null,
+      "cheatNoBuySellVolumePctExCreator": null,
+      "cheatNoBuySellWalletsExCreator": null,
+      "cheatRouterEntryBuyPct": null,
+      "cheatSameAmountWalletPct": null,
+      "cheatSameBlockBuyWave": null,
+      "cheatSameBlockHoldCircPct": null,
+      "cheatSameBlockHoldPct": null,
+      "cheatSellDispersion": null,
+      "cheatSlowGrindPump": null,
+      "cheatSpikeBuyPctInBurst": null,
+      "cheatSpikeHoldPctAll": null,
+      "cheatStallBurstWave": null,
+      "cheatStrongBackerPressure": null,
+      "cheatStrongbackerLike": 0,
+      "cheatT1PlusClusterSupplyPct": null,
+      "cheatTop1HoldCircPct": null,
+      "cheatTop1HoldSupplyPct": null,
+      "cheatTop1Top2FirstBuyGapSec": null,
+      "cheatTop1Top2HoldSupplyPct": null,
+      "cheatTop2HoldSupplyPct": null,
+      "cheatUnhealthyGrades": 0,
+      "cheatWashPair": null,
+      "cheatWashPairBuyPct": null,
+      "cheatWashPairCodeLevel": null,
+      "cheatWashPairCount": null,
+      "cheatWashPairSellPct": null,
+      "preCheatResult": null,
+      "bpHolderConcentration": null,
+      "factorPreBuyBlocked": null,
+      "factorPreBuyReason": null,
+      "narrativeCategory": null,
+      "narrativeRating": null,
+      "narrativeRetryDue": 0,
+      "narrativeRounds": {
+        "$jsNumber": "NaN"
+      },
+      "narrativeSuperIp": 0,
+      "narrativeSuperIpSlogan": 1,
+      "issuerAccountState": null
+    },
+    "r5_setCheat": true,
+    "r6_clearAh": false,
+    "r6_build": {
+      "cheatAbnormalBehaviorRatio": null,
+      "cheatActivityLevel": null,
+      "cheatAmountTiering": null,
+      "cheatAnchorBuySellRatio": null,
+      "cheatBlocked": 0,
+      "cheatBundledDominance": null,
+      "cheatBurstMaxGapSec": null,
+      "cheatBurstSpikeConcentration": null,
+      "cheatBurstWaveBuyBnb": null,
+      "cheatBurstWaveWallets": null,
+      "cheatBuyerWalletCount": null,
+      "cheatClusterHoldSupplyPct": null,
+      "cheatCoordinatedSellBack": null,
+      "cheatCreatorFrontRun": null,
+      "cheatCreatorPeakHoldSupplyPct": null,
+      "cheatEqualAmountSplit": null,
+      "cheatEqualBandHoldCircPct": null,
+      "cheatEqualBandHoldPct": null,
+      "cheatExactEqualBlockBuyPct": null,
+      "cheatGrade": null,
+      "cheatHoldingsBalance": null,
+      "cheatInsiderSellBuyPct": null,
+      "cheatInsiderSellPct": null,
+      "cheatInsiderSellWallets": null,
+      "cheatInsiderSupplyCodeLevel": null,
+      "cheatInsiderSupplySell": null,
+      "cheatMaxBlockBuyCount": null,
+      "cheatMaxBlockBuyPct": null,
+      "cheatMaxBlockPreGapSec": null,
+      "cheatNoBuySellPct": null,
+      "cheatNoBuySellVolumePctExCreator": null,
+      "cheatNoBuySellWalletsExCreator": null,
+      "cheatRouterEntryBuyPct": null,
+      "cheatSameAmountWalletPct": null,
+      "cheatSameBlockBuyWave": null,
+      "cheatSameBlockHoldCircPct": null,
+      "cheatSameBlockHoldPct": null,
+      "cheatSellDispersion": null,
+      "cheatSlowGrindPump": null,
+      "cheatSpikeBuyPctInBurst": null,
+      "cheatSpikeHoldPctAll": null,
+      "cheatStallBurstWave": null,
+      "cheatStrongBackerPressure": null,
+      "cheatStrongbackerLike": 0,
+      "cheatT1PlusClusterSupplyPct": null,
+      "cheatTop1HoldCircPct": null,
+      "cheatTop1HoldSupplyPct": null,
+      "cheatTop1Top2FirstBuyGapSec": null,
+      "cheatTop1Top2HoldSupplyPct": null,
+      "cheatTop2HoldSupplyPct": null,
+      "cheatUnhealthyGrades": 0,
+      "cheatWashPair": null,
+      "cheatWashPairBuyPct": null,
+      "cheatWashPairCodeLevel": null,
+      "cheatWashPairCount": null,
+      "cheatWashPairSellPct": null,
+      "preCheatResult": null,
+      "bpHolderConcentration": null,
+      "factorPreBuyBlocked": "0",
+      "factorPreBuyReason": {
+        "$jsUndefined": true
+      },
+      "narrativeCategory": {
+        "$jsNumber": "NaN"
+      },
+      "narrativeRating": 0,
+      "narrativeRetryDue": 0,
+      "narrativeRounds": 0,
+      "narrativeSuperIp": "1",
+      "narrativeSuperIpSlogan": null,
+      "issuerAccountState": null
+    },
+    "r7_setCheat": true,
+    "r8_getAh": null,
+    "r8_build": {
+      "cheatAbnormalBehaviorRatio": null,
+      "cheatActivityLevel": null,
+      "cheatAmountTiering": null,
+      "cheatAnchorBuySellRatio": null,
+      "cheatBlocked": 0,
+      "cheatBundledDominance": null,
+      "cheatBurstMaxGapSec": null,
+      "cheatBurstSpikeConcentration": null,
+      "cheatBurstWaveBuyBnb": null,
+      "cheatBurstWaveWallets": null,
+      "cheatBuyerWalletCount": null,
+      "cheatClusterHoldSupplyPct": null,
+      "cheatCoordinatedSellBack": null,
+      "cheatCreatorFrontRun": null,
+      "cheatCreatorPeakHoldSupplyPct": null,
+      "cheatEqualAmountSplit": null,
+      "cheatEqualBandHoldCircPct": null,
+      "cheatEqualBandHoldPct": null,
+      "cheatExactEqualBlockBuyPct": null,
+      "cheatGrade": null,
+      "cheatHoldingsBalance": null,
+      "cheatInsiderSellBuyPct": null,
+      "cheatInsiderSellPct": null,
+      "cheatInsiderSellWallets": null,
+      "cheatInsiderSupplyCodeLevel": null,
+      "cheatInsiderSupplySell": null,
+      "cheatMaxBlockBuyCount": null,
+      "cheatMaxBlockBuyPct": null,
+      "cheatMaxBlockPreGapSec": null,
+      "cheatNoBuySellPct": null,
+      "cheatNoBuySellVolumePctExCreator": null,
+      "cheatNoBuySellWalletsExCreator": null,
+      "cheatRouterEntryBuyPct": null,
+      "cheatSameAmountWalletPct": null,
+      "cheatSameBlockBuyWave": null,
+      "cheatSameBlockHoldCircPct": null,
+      "cheatSameBlockHoldPct": null,
+      "cheatSellDispersion": null,
+      "cheatSlowGrindPump": null,
+      "cheatSpikeBuyPctInBurst": null,
+      "cheatSpikeHoldPctAll": null,
+      "cheatStallBurstWave": null,
+      "cheatStrongBackerPressure": null,
+      "cheatStrongbackerLike": 0,
+      "cheatT1PlusClusterSupplyPct": null,
+      "cheatTop1HoldCircPct": null,
+      "cheatTop1HoldSupplyPct": null,
+      "cheatTop1Top2FirstBuyGapSec": null,
+      "cheatTop1Top2HoldSupplyPct": null,
+      "cheatTop2HoldSupplyPct": null,
+      "cheatUnhealthyGrades": 0,
+      "cheatWashPair": null,
+      "cheatWashPairBuyPct": null,
+      "cheatWashPairCodeLevel": null,
+      "cheatWashPairCount": null,
+      "cheatWashPairSellPct": null,
+      "preCheatResult": null,
+      "bpHolderConcentration": null,
+      "factorPreBuyBlocked": null,
+      "factorPreBuyReason": null,
+      "narrativeCategory": null,
+      "narrativeRating": null,
+      "narrativeRetryDue": 0,
+      "narrativeRounds": 0,
+      "narrativeSuperIp": null,
+      "narrativeSuperIpSlogan": null,
+      "issuerAccountState": null
+    },
+    "r9_setFp": true,
+    "r10_clearFp": false,
+    "r10_build": {
+      "cheatAbnormalBehaviorRatio": null,
+      "cheatActivityLevel": null,
+      "cheatAmountTiering": true,
+      "cheatAnchorBuySellRatio": null,
+      "cheatBlocked": 1,
+      "cheatBundledDominance": {
+        "$jsNumber": "-Infinity"
+      },
+      "cheatBurstMaxGapSec": 1,
+      "cheatBurstSpikeConcentration": null,
+      "cheatBurstWaveBuyBnb": null,
+      "cheatBurstWaveWallets": {
+        "$jsNumber": "-Infinity"
+      },
+      "cheatBuyerWalletCount": "",
+      "cheatClusterHoldSupplyPct": null,
+      "cheatCoordinatedSellBack": "x",
+      "cheatCreatorFrontRun": null,
+      "cheatCreatorPeakHoldSupplyPct": 2.5,
+      "cheatEqualAmountSplit": "x",
+      "cheatEqualBandHoldCircPct": 3,
+      "cheatEqualBandHoldPct": 1,
+      "cheatExactEqualBlockBuyPct": null,
+      "cheatGrade": 2,
+      "cheatHoldingsBalance": "x",
+      "cheatInsiderSellBuyPct": null,
+      "cheatInsiderSellPct": {
+        "$jsNumber": "Infinity"
+      },
+      "cheatInsiderSellWallets": false,
+      "cheatInsiderSupplyCodeLevel": null,
+      "cheatInsiderSupplySell": {
+        "$jsNumber": "NaN"
+      },
+      "cheatMaxBlockBuyCount": {
+        "$jsNumber": "-0"
+      },
+      "cheatMaxBlockBuyPct": null,
+      "cheatMaxBlockPreGapSec": 3,
+      "cheatNoBuySellPct": null,
+      "cheatNoBuySellVolumePctExCreator": null,
+      "cheatNoBuySellWalletsExCreator": "x",
+      "cheatRouterEntryBuyPct": {
+        "$jsNumber": "-Infinity"
+      },
+      "cheatSameAmountWalletPct": 2.5,
+      "cheatSameBlockBuyWave": null,
+      "cheatSameBlockHoldCircPct": null,
+      "cheatSameBlockHoldPct": null,
+      "cheatSellDispersion": null,
+      "cheatSlowGrindPump": null,
+      "cheatSpikeBuyPctInBurst": null,
+      "cheatSpikeHoldPctAll": {
+        "$jsNumber": "-0"
+      },
+      "cheatStallBurstWave": false,
+      "cheatStrongBackerPressure": null,
+      "cheatStrongbackerLike": 1,
+      "cheatT1PlusClusterSupplyPct": 1,
+      "cheatTop1HoldCircPct": null,
+      "cheatTop1HoldSupplyPct": null,
+      "cheatTop1Top2FirstBuyGapSec": 2.5,
+      "cheatTop1Top2HoldSupplyPct": {
+        "$jsNumber": "-0"
+      },
+      "cheatTop2HoldSupplyPct": 0,
+      "cheatUnhealthyGrades": 0,
+      "cheatWashPair": null,
+      "cheatWashPairBuyPct": null,
+      "cheatWashPairCodeLevel": 0,
+      "cheatWashPairCount": "x",
+      "cheatWashPairSellPct": null,
+      "preCheatResult": "cheat",
+      "bpHolderConcentration": null,
+      "factorPreBuyBlocked": null,
+      "factorPreBuyReason": null,
+      "narrativeCategory": null,
+      "narrativeRating": null,
+      "narrativeRetryDue": 0,
+      "narrativeRounds": {
+        "$jsNumber": "NaN"
+      },
+      "narrativeSuperIp": 0,
+      "narrativeSuperIpSlogan": 1,
+      "issuerAccountState": null
+    },
+    "r11_setCheat": true,
+    "r12_clearAh": false,
+    "r12_build": {
+      "cheatAbnormalBehaviorRatio": null,
+      "cheatActivityLevel": null,
+      "cheatAmountTiering": null,
+      "cheatAnchorBuySellRatio": null,
+      "cheatBlocked": 0,
+      "cheatBundledDominance": null,
+      "cheatBurstMaxGapSec": null,
+      "cheatBurstSpikeConcentration": null,
+      "cheatBurstWaveBuyBnb": null,
+      "cheatBurstWaveWallets": null,
+      "cheatBuyerWalletCount": null,
+      "cheatClusterHoldSupplyPct": null,
+      "cheatCoordinatedSellBack": null,
+      "cheatCreatorFrontRun": null,
+      "cheatCreatorPeakHoldSupplyPct": null,
+      "cheatEqualAmountSplit": null,
+      "cheatEqualBandHoldCircPct": null,
+      "cheatEqualBandHoldPct": null,
+      "cheatExactEqualBlockBuyPct": null,
+      "cheatGrade": null,
+      "cheatHoldingsBalance": null,
+      "cheatInsiderSellBuyPct": null,
+      "cheatInsiderSellPct": null,
+      "cheatInsiderSellWallets": null,
+      "cheatInsiderSupplyCodeLevel": null,
+      "cheatInsiderSupplySell": null,
+      "cheatMaxBlockBuyCount": null,
+      "cheatMaxBlockBuyPct": null,
+      "cheatMaxBlockPreGapSec": null,
+      "cheatNoBuySellPct": null,
+      "cheatNoBuySellVolumePctExCreator": null,
+      "cheatNoBuySellWalletsExCreator": null,
+      "cheatRouterEntryBuyPct": null,
+      "cheatSameAmountWalletPct": null,
+      "cheatSameBlockBuyWave": null,
+      "cheatSameBlockHoldCircPct": null,
+      "cheatSameBlockHoldPct": null,
+      "cheatSellDispersion": null,
+      "cheatSlowGrindPump": null,
+      "cheatSpikeBuyPctInBurst": null,
+      "cheatSpikeHoldPctAll": null,
+      "cheatStallBurstWave": null,
+      "cheatStrongBackerPressure": null,
+      "cheatStrongbackerLike": 0,
+      "cheatT1PlusClusterSupplyPct": null,
+      "cheatTop1HoldCircPct": null,
+      "cheatTop1HoldSupplyPct": null,
+      "cheatTop1Top2FirstBuyGapSec": null,
+      "cheatTop1Top2HoldSupplyPct": null,
+      "cheatTop2HoldSupplyPct": null,
+      "cheatUnhealthyGrades": 0,
+      "cheatWashPair": null,
+      "cheatWashPairBuyPct": null,
+      "cheatWashPairCodeLevel": null,
+      "cheatWashPairCount": null,
+      "cheatWashPairSellPct": null,
+      "preCheatResult": null,
+      "bpHolderConcentration": null,
+      "factorPreBuyBlocked": null,
+      "factorPreBuyReason": null,
+      "narrativeCategory": null,
+      "narrativeRating": null,
+      "narrativeRetryDue": 0,
+      "narrativeRounds": 0,
+      "narrativeSuperIp": null,
+      "narrativeSuperIpSlogan": null,
+      "issuerAccountState": null
+    },
+    "r13_setFp": true,
+    "r14_clearFp": false,
+    "r14_build": {
+      "cheatAbnormalBehaviorRatio": null,
+      "cheatActivityLevel": null,
+      "cheatAmountTiering": true,
+      "cheatAnchorBuySellRatio": null,
+      "cheatBlocked": 1,
+      "cheatBundledDominance": {
+        "$jsNumber": "-Infinity"
+      },
+      "cheatBurstMaxGapSec": 1,
+      "cheatBurstSpikeConcentration": null,
+      "cheatBurstWaveBuyBnb": null,
+      "cheatBurstWaveWallets": {
+        "$jsNumber": "-Infinity"
+      },
+      "cheatBuyerWalletCount": "",
+      "cheatClusterHoldSupplyPct": null,
+      "cheatCoordinatedSellBack": "x",
+      "cheatCreatorFrontRun": null,
+      "cheatCreatorPeakHoldSupplyPct": 2.5,
+      "cheatEqualAmountSplit": "x",
+      "cheatEqualBandHoldCircPct": 3,
+      "cheatEqualBandHoldPct": 1,
+      "cheatExactEqualBlockBuyPct": null,
+      "cheatGrade": 2,
+      "cheatHoldingsBalance": "x",
+      "cheatInsiderSellBuyPct": null,
+      "cheatInsiderSellPct": {
+        "$jsNumber": "Infinity"
+      },
+      "cheatInsiderSellWallets": false,
+      "cheatInsiderSupplyCodeLevel": null,
+      "cheatInsiderSupplySell": {
+        "$jsNumber": "NaN"
+      },
+      "cheatMaxBlockBuyCount": {
+        "$jsNumber": "-0"
+      },
+      "cheatMaxBlockBuyPct": null,
+      "cheatMaxBlockPreGapSec": 3,
+      "cheatNoBuySellPct": null,
+      "cheatNoBuySellVolumePctExCreator": null,
+      "cheatNoBuySellWalletsExCreator": "x",
+      "cheatRouterEntryBuyPct": {
+        "$jsNumber": "-Infinity"
+      },
+      "cheatSameAmountWalletPct": 2.5,
+      "cheatSameBlockBuyWave": null,
+      "cheatSameBlockHoldCircPct": null,
+      "cheatSameBlockHoldPct": null,
+      "cheatSellDispersion": null,
+      "cheatSlowGrindPump": null,
+      "cheatSpikeBuyPctInBurst": null,
+      "cheatSpikeHoldPctAll": {
+        "$jsNumber": "-0"
+      },
+      "cheatStallBurstWave": false,
+      "cheatStrongBackerPressure": null,
+      "cheatStrongbackerLike": 1,
+      "cheatT1PlusClusterSupplyPct": 1,
+      "cheatTop1HoldCircPct": null,
+      "cheatTop1HoldSupplyPct": null,
+      "cheatTop1Top2FirstBuyGapSec": 2.5,
+      "cheatTop1Top2HoldSupplyPct": {
+        "$jsNumber": "-0"
+      },
+      "cheatTop2HoldSupplyPct": 0,
+      "cheatUnhealthyGrades": 0,
+      "cheatWashPair": null,
+      "cheatWashPairBuyPct": null,
+      "cheatWashPairCodeLevel": 0,
+      "cheatWashPairCount": "x",
+      "cheatWashPairSellPct": null,
+      "preCheatResult": "cheat",
+      "bpHolderConcentration": null,
+      "factorPreBuyBlocked": null,
+      "factorPreBuyReason": null,
+      "narrativeCategory": null,
+      "narrativeRating": null,
+      "narrativeRetryDue": 0,
+      "narrativeRounds": {
+        "$jsNumber": "NaN"
+      },
+      "narrativeSuperIp": 0,
+      "narrativeSuperIpSlogan": 1,
+      "issuerAccountState": null
+    },
+    "r15_setAh": true,
+    "r16_setFp": true,
+    "r16_build": {
+      "cheatAbnormalBehaviorRatio": null,
+      "cheatActivityLevel": null,
+      "cheatAmountTiering": null,
+      "cheatAnchorBuySellRatio": null,
+      "cheatBlocked": 0,
+      "cheatBundledDominance": null,
+      "cheatBurstMaxGapSec": null,
+      "cheatBurstSpikeConcentration": null,
+      "cheatBurstWaveBuyBnb": null,
+      "cheatBurstWaveWallets": null,
+      "cheatBuyerWalletCount": null,
+      "cheatClusterHoldSupplyPct": null,
+      "cheatCoordinatedSellBack": null,
+      "cheatCreatorFrontRun": null,
+      "cheatCreatorPeakHoldSupplyPct": null,
+      "cheatEqualAmountSplit": null,
+      "cheatEqualBandHoldCircPct": null,
+      "cheatEqualBandHoldPct": null,
+      "cheatExactEqualBlockBuyPct": null,
+      "cheatGrade": null,
+      "cheatHoldingsBalance": null,
+      "cheatInsiderSellBuyPct": null,
+      "cheatInsiderSellPct": null,
+      "cheatInsiderSellWallets": null,
+      "cheatInsiderSupplyCodeLevel": null,
+      "cheatInsiderSupplySell": null,
+      "cheatMaxBlockBuyCount": null,
+      "cheatMaxBlockBuyPct": null,
+      "cheatMaxBlockPreGapSec": null,
+      "cheatNoBuySellPct": null,
+      "cheatNoBuySellVolumePctExCreator": null,
+      "cheatNoBuySellWalletsExCreator": null,
+      "cheatRouterEntryBuyPct": null,
+      "cheatSameAmountWalletPct": null,
+      "cheatSameBlockBuyWave": null,
+      "cheatSameBlockHoldCircPct": null,
+      "cheatSameBlockHoldPct": null,
+      "cheatSellDispersion": null,
+      "cheatSlowGrindPump": null,
+      "cheatSpikeBuyPctInBurst": null,
+      "cheatSpikeHoldPctAll": null,
+      "cheatStallBurstWave": null,
+      "cheatStrongBackerPressure": null,
+      "cheatStrongbackerLike": 0,
+      "cheatT1PlusClusterSupplyPct": null,
+      "cheatTop1HoldCircPct": null,
+      "cheatTop1HoldSupplyPct": null,
+      "cheatTop1Top2FirstBuyGapSec": null,
+      "cheatTop1Top2HoldSupplyPct": null,
+      "cheatTop2HoldSupplyPct": null,
+      "cheatUnhealthyGrades": 0,
+      "cheatWashPair": null,
+      "cheatWashPairBuyPct": null,
+      "cheatWashPairCodeLevel": null,
+      "cheatWashPairCount": null,
+      "cheatWashPairSellPct": null,
+      "preCheatResult": null,
+      "bpHolderConcentration": null,
+      "factorPreBuyBlocked": {
+        "$jsUndefined": true
+      },
+      "factorPreBuyReason": 0,
+      "narrativeCategory": null,
+      "narrativeRating": null,
+      "narrativeRetryDue": 0,
+      "narrativeRounds": 0,
+      "narrativeSuperIp": null,
+      "narrativeSuperIpSlogan": null,
+      "issuerAccountState": null
+    },
+    "r17_getFp": null,
+    "r18_setCheat": true,
+    "r18_build": {
+      "cheatAbnormalBehaviorRatio": {
+        "$jsNumber": "NaN"
+      },
+      "cheatActivityLevel": null,
+      "cheatAmountTiering": 1,
+      "cheatAnchorBuySellRatio": null,
+      "cheatBlocked": 0,
+      "cheatBundledDominance": true,
+      "cheatBurstMaxGapSec": 1,
+      "cheatBurstSpikeConcentration": 3,
+      "cheatBurstWaveBuyBnb": {
+        "$jsNumber": "Infinity"
+      },
+      "cheatBurstWaveWallets": null,
+      "cheatBuyerWalletCount": {
+        "$jsNumber": "-0"
+      },
+      "cheatClusterHoldSupplyPct": {
+        "$jsNumber": "Infinity"
+      },
+      "cheatCoordinatedSellBack": 3,
+      "cheatCreatorFrontRun": null,
+      "cheatCreatorPeakHoldSupplyPct": null,
+      "cheatEqualAmountSplit": false,
+      "cheatEqualBandHoldCircPct": null,
+      "cheatEqualBandHoldPct": 3,
+      "cheatExactEqualBlockBuyPct": null,
+      "cheatGrade": null,
+      "cheatHoldingsBalance": 2,
+      "cheatInsiderSellBuyPct": 2.5,
+      "cheatInsiderSellPct": {
+        "$jsNumber": "NaN"
+      },
+      "cheatInsiderSellWallets": 2,
+      "cheatInsiderSupplyCodeLevel": null,
+      "cheatInsiderSupplySell": null,
+      "cheatMaxBlockBuyCount": 2,
+      "cheatMaxBlockBuyPct": null,
+      "cheatMaxBlockPreGapSec": 2.5,
+      "cheatNoBuySellPct": null,
+      "cheatNoBuySellVolumePctExCreator": {
+        "$jsNumber": "NaN"
+      },
+      "cheatNoBuySellWalletsExCreator": null,
+      "cheatRouterEntryBuyPct": null,
+      "cheatSameAmountWalletPct": null,
+      "cheatSameBlockBuyWave": null,
+      "cheatSameBlockHoldCircPct": {
+        "$jsNumber": "NaN"
+      },
+      "cheatSameBlockHoldPct": null,
+      "cheatSellDispersion": null,
+      "cheatSlowGrindPump": null,
+      "cheatSpikeBuyPctInBurst": null,
+      "cheatSpikeHoldPctAll": 2,
+      "cheatStallBurstWave": null,
+      "cheatStrongBackerPressure": 2.5,
+      "cheatStrongbackerLike": 0,
+      "cheatT1PlusClusterSupplyPct": null,
+      "cheatTop1HoldCircPct": null,
+      "cheatTop1HoldSupplyPct": null,
+      "cheatTop1Top2FirstBuyGapSec": null,
+      "cheatTop1Top2HoldSupplyPct": null,
+      "cheatTop2HoldSupplyPct": null,
+      "cheatUnhealthyGrades": 3,
+      "cheatWashPair": {
+        "$jsNumber": "Infinity"
+      },
+      "cheatWashPairBuyPct": 3,
+      "cheatWashPairCodeLevel": null,
+      "cheatWashPairCount": false,
+      "cheatWashPairSellPct": null,
+      "preCheatResult": null,
+      "bpHolderConcentration": 2,
+      "factorPreBuyBlocked": null,
+      "factorPreBuyReason": 0,
+      "narrativeCategory": {
+        "$jsNumber": "NaN"
+      },
+      "narrativeRating": 0,
+      "narrativeRetryDue": 0,
+      "narrativeRounds": 0,
+      "narrativeSuperIp": "1",
+      "narrativeSuperIpSlogan": null,
+      "issuerAccountState": null
+    },
+    "r19_setNar": true,
+    "r20_setNar": true,
+    "r20_build": {
+      "cheatAbnormalBehaviorRatio": null,
+      "cheatActivityLevel": null,
+      "cheatAmountTiering": true,
+      "cheatAnchorBuySellRatio": null,
+      "cheatBlocked": 1,
+      "cheatBundledDominance": {
+        "$jsNumber": "-Infinity"
+      },
+      "cheatBurstMaxGapSec": 1,
+      "cheatBurstSpikeConcentration": null,
+      "cheatBurstWaveBuyBnb": null,
+      "cheatBurstWaveWallets": {
+        "$jsNumber": "-Infinity"
+      },
+      "cheatBuyerWalletCount": "",
+      "cheatClusterHoldSupplyPct": null,
+      "cheatCoordinatedSellBack": "x",
+      "cheatCreatorFrontRun": null,
+      "cheatCreatorPeakHoldSupplyPct": 2.5,
+      "cheatEqualAmountSplit": "x",
+      "cheatEqualBandHoldCircPct": 3,
+      "cheatEqualBandHoldPct": 1,
+      "cheatExactEqualBlockBuyPct": null,
+      "cheatGrade": 2,
+      "cheatHoldingsBalance": "x",
+      "cheatInsiderSellBuyPct": null,
+      "cheatInsiderSellPct": {
+        "$jsNumber": "Infinity"
+      },
+      "cheatInsiderSellWallets": false,
+      "cheatInsiderSupplyCodeLevel": null,
+      "cheatInsiderSupplySell": {
+        "$jsNumber": "NaN"
+      },
+      "cheatMaxBlockBuyCount": {
+        "$jsNumber": "-0"
+      },
+      "cheatMaxBlockBuyPct": null,
+      "cheatMaxBlockPreGapSec": 3,
+      "cheatNoBuySellPct": null,
+      "cheatNoBuySellVolumePctExCreator": null,
+      "cheatNoBuySellWalletsExCreator": "x",
+      "cheatRouterEntryBuyPct": {
+        "$jsNumber": "-Infinity"
+      },
+      "cheatSameAmountWalletPct": 2.5,
+      "cheatSameBlockBuyWave": null,
+      "cheatSameBlockHoldCircPct": null,
+      "cheatSameBlockHoldPct": null,
+      "cheatSellDispersion": null,
+      "cheatSlowGrindPump": null,
+      "cheatSpikeBuyPctInBurst": null,
+      "cheatSpikeHoldPctAll": {
+        "$jsNumber": "-0"
+      },
+      "cheatStallBurstWave": false,
+      "cheatStrongBackerPressure": null,
+      "cheatStrongbackerLike": 1,
+      "cheatT1PlusClusterSupplyPct": 1,
+      "cheatTop1HoldCircPct": null,
+      "cheatTop1HoldSupplyPct": null,
+      "cheatTop1Top2FirstBuyGapSec": 2.5,
+      "cheatTop1Top2HoldSupplyPct": {
+        "$jsNumber": "-0"
+      },
+      "cheatTop2HoldSupplyPct": 0,
+      "cheatUnhealthyGrades": 0,
+      "cheatWashPair": null,
+      "cheatWashPairBuyPct": null,
+      "cheatWashPairCodeLevel": 0,
+      "cheatWashPairCount": "x",
+      "cheatWashPairSellPct": null,
+      "preCheatResult": "cheat",
+      "bpHolderConcentration": null,
+      "factorPreBuyBlocked": null,
+      "factorPreBuyReason": null,
+      "narrativeCategory": "event:W",
+      "narrativeRating": "1",
+      "narrativeRetryDue": 0,
+      "narrativeRounds": 9,
+      "narrativeSuperIp": "1",
+      "narrativeSuperIpSlogan": null,
+      "issuerAccountState": "tweets_gone"
+    },
+    "r21_getFp": {
+      "reason": 0
+    },
+    "r22_setNar": true,
+    "r22_build": {
+      "cheatAbnormalBehaviorRatio": null,
+      "cheatActivityLevel": null,
+      "cheatAmountTiering": true,
+      "cheatAnchorBuySellRatio": null,
+      "cheatBlocked": 1,
+      "cheatBundledDominance": {
+        "$jsNumber": "-Infinity"
+      },
+      "cheatBurstMaxGapSec": 1,
+      "cheatBurstSpikeConcentration": null,
+      "cheatBurstWaveBuyBnb": null,
+      "cheatBurstWaveWallets": {
+        "$jsNumber": "-Infinity"
+      },
+      "cheatBuyerWalletCount": "",
+      "cheatClusterHoldSupplyPct": null,
+      "cheatCoordinatedSellBack": "x",
+      "cheatCreatorFrontRun": null,
+      "cheatCreatorPeakHoldSupplyPct": 2.5,
+      "cheatEqualAmountSplit": "x",
+      "cheatEqualBandHoldCircPct": 3,
+      "cheatEqualBandHoldPct": 1,
+      "cheatExactEqualBlockBuyPct": null,
+      "cheatGrade": 2,
+      "cheatHoldingsBalance": "x",
+      "cheatInsiderSellBuyPct": null,
+      "cheatInsiderSellPct": {
+        "$jsNumber": "Infinity"
+      },
+      "cheatInsiderSellWallets": false,
+      "cheatInsiderSupplyCodeLevel": null,
+      "cheatInsiderSupplySell": {
+        "$jsNumber": "NaN"
+      },
+      "cheatMaxBlockBuyCount": {
+        "$jsNumber": "-0"
+      },
+      "cheatMaxBlockBuyPct": null,
+      "cheatMaxBlockPreGapSec": 3,
+      "cheatNoBuySellPct": null,
+      "cheatNoBuySellVolumePctExCreator": null,
+      "cheatNoBuySellWalletsExCreator": "x",
+      "cheatRouterEntryBuyPct": {
+        "$jsNumber": "-Infinity"
+      },
+      "cheatSameAmountWalletPct": 2.5,
+      "cheatSameBlockBuyWave": null,
+      "cheatSameBlockHoldCircPct": null,
+      "cheatSameBlockHoldPct": null,
+      "cheatSellDispersion": null,
+      "cheatSlowGrindPump": null,
+      "cheatSpikeBuyPctInBurst": null,
+      "cheatSpikeHoldPctAll": {
+        "$jsNumber": "-0"
+      },
+      "cheatStallBurstWave": false,
+      "cheatStrongBackerPressure": null,
+      "cheatStrongbackerLike": 1,
+      "cheatT1PlusClusterSupplyPct": 1,
+      "cheatTop1HoldCircPct": null,
+      "cheatTop1HoldSupplyPct": null,
+      "cheatTop1Top2FirstBuyGapSec": 2.5,
+      "cheatTop1Top2HoldSupplyPct": {
+        "$jsNumber": "-0"
+      },
+      "cheatTop2HoldSupplyPct": 0,
+      "cheatUnhealthyGrades": 0,
+      "cheatWashPair": null,
+      "cheatWashPairBuyPct": null,
+      "cheatWashPairCodeLevel": 0,
+      "cheatWashPairCount": "x",
+      "cheatWashPairSellPct": null,
+      "preCheatResult": "cheat",
+      "bpHolderConcentration": null,
+      "factorPreBuyBlocked": null,
+      "factorPreBuyReason": null,
+      "narrativeCategory": "event:W",
+      "narrativeRating": 1,
+      "narrativeRetryDue": 0,
+      "narrativeRounds": {
+        "$jsNumber": "-0"
+      },
+      "narrativeSuperIp": null,
+      "narrativeSuperIpSlogan": 0,
+      "issuerAccountState": "tweets_gone"
+    },
+    "r23_build": {
+      "cheatAbnormalBehaviorRatio": {
+        "$jsNumber": "NaN"
+      },
+      "cheatActivityLevel": null,
+      "cheatAmountTiering": 1,
+      "cheatAnchorBuySellRatio": null,
+      "cheatBlocked": 0,
+      "cheatBundledDominance": true,
+      "cheatBurstMaxGapSec": 1,
+      "cheatBurstSpikeConcentration": 3,
+      "cheatBurstWaveBuyBnb": {
+        "$jsNumber": "Infinity"
+      },
+      "cheatBurstWaveWallets": null,
+      "cheatBuyerWalletCount": {
+        "$jsNumber": "-0"
+      },
+      "cheatClusterHoldSupplyPct": {
+        "$jsNumber": "Infinity"
+      },
+      "cheatCoordinatedSellBack": 3,
+      "cheatCreatorFrontRun": null,
+      "cheatCreatorPeakHoldSupplyPct": null,
+      "cheatEqualAmountSplit": false,
+      "cheatEqualBandHoldCircPct": null,
+      "cheatEqualBandHoldPct": 3,
+      "cheatExactEqualBlockBuyPct": null,
+      "cheatGrade": null,
+      "cheatHoldingsBalance": 2,
+      "cheatInsiderSellBuyPct": 2.5,
+      "cheatInsiderSellPct": {
+        "$jsNumber": "NaN"
+      },
+      "cheatInsiderSellWallets": 2,
+      "cheatInsiderSupplyCodeLevel": null,
+      "cheatInsiderSupplySell": null,
+      "cheatMaxBlockBuyCount": 2,
+      "cheatMaxBlockBuyPct": null,
+      "cheatMaxBlockPreGapSec": 2.5,
+      "cheatNoBuySellPct": null,
+      "cheatNoBuySellVolumePctExCreator": {
+        "$jsNumber": "NaN"
+      },
+      "cheatNoBuySellWalletsExCreator": null,
+      "cheatRouterEntryBuyPct": null,
+      "cheatSameAmountWalletPct": null,
+      "cheatSameBlockBuyWave": null,
+      "cheatSameBlockHoldCircPct": {
+        "$jsNumber": "NaN"
+      },
+      "cheatSameBlockHoldPct": null,
+      "cheatSellDispersion": null,
+      "cheatSlowGrindPump": null,
+      "cheatSpikeBuyPctInBurst": null,
+      "cheatSpikeHoldPctAll": 2,
+      "cheatStallBurstWave": null,
+      "cheatStrongBackerPressure": 2.5,
+      "cheatStrongbackerLike": 0,
+      "cheatT1PlusClusterSupplyPct": null,
+      "cheatTop1HoldCircPct": null,
+      "cheatTop1HoldSupplyPct": null,
+      "cheatTop1Top2FirstBuyGapSec": null,
+      "cheatTop1Top2HoldSupplyPct": null,
+      "cheatTop2HoldSupplyPct": null,
+      "cheatUnhealthyGrades": 3,
+      "cheatWashPair": {
+        "$jsNumber": "Infinity"
+      },
+      "cheatWashPairBuyPct": 3,
+      "cheatWashPairCodeLevel": null,
+      "cheatWashPairCount": false,
+      "cheatWashPairSellPct": null,
+      "preCheatResult": null,
+      "bpHolderConcentration": 2,
+      "factorPreBuyBlocked": null,
+      "factorPreBuyReason": 0,
+      "narrativeCategory": "x",
+      "narrativeRating": 1,
+      "narrativeRetryDue": 0,
+      "narrativeRounds": 9,
+      "narrativeSuperIp": null,
+      "narrativeSuperIpSlogan": null,
+      "issuerAccountState": null
+    },
+    "r24_build": {
+      "cheatAbnormalBehaviorRatio": null,
+      "cheatActivityLevel": null,
+      "cheatAmountTiering": null,
+      "cheatAnchorBuySellRatio": null,
+      "cheatBlocked": 0,
+      "cheatBundledDominance": null,
+      "cheatBurstMaxGapSec": null,
+      "cheatBurstSpikeConcentration": null,
+      "cheatBurstWaveBuyBnb": null,
+      "cheatBurstWaveWallets": null,
+      "cheatBuyerWalletCount": null,
+      "cheatClusterHoldSupplyPct": null,
+      "cheatCoordinatedSellBack": null,
+      "cheatCreatorFrontRun": null,
+      "cheatCreatorPeakHoldSupplyPct": null,
+      "cheatEqualAmountSplit": null,
+      "cheatEqualBandHoldCircPct": null,
+      "cheatEqualBandHoldPct": null,
+      "cheatExactEqualBlockBuyPct": null,
+      "cheatGrade": null,
+      "cheatHoldingsBalance": null,
+      "cheatInsiderSellBuyPct": null,
+      "cheatInsiderSellPct": null,
+      "cheatInsiderSellWallets": null,
+      "cheatInsiderSupplyCodeLevel": null,
+      "cheatInsiderSupplySell": null,
+      "cheatMaxBlockBuyCount": null,
+      "cheatMaxBlockBuyPct": null,
+      "cheatMaxBlockPreGapSec": null,
+      "cheatNoBuySellPct": null,
+      "cheatNoBuySellVolumePctExCreator": null,
+      "cheatNoBuySellWalletsExCreator": null,
+      "cheatRouterEntryBuyPct": null,
+      "cheatSameAmountWalletPct": null,
+      "cheatSameBlockBuyWave": null,
+      "cheatSameBlockHoldCircPct": null,
+      "cheatSameBlockHoldPct": null,
+      "cheatSellDispersion": null,
+      "cheatSlowGrindPump": null,
+      "cheatSpikeBuyPctInBurst": null,
+      "cheatSpikeHoldPctAll": null,
+      "cheatStallBurstWave": null,
+      "cheatStrongBackerPressure": null,
+      "cheatStrongbackerLike": 0,
+      "cheatT1PlusClusterSupplyPct": null,
+      "cheatTop1HoldCircPct": null,
+      "cheatTop1HoldSupplyPct": null,
+      "cheatTop1Top2FirstBuyGapSec": null,
+      "cheatTop1Top2HoldSupplyPct": null,
+      "cheatTop2HoldSupplyPct": null,
+      "cheatUnhealthyGrades": 0,
+      "cheatWashPair": null,
+      "cheatWashPairBuyPct": null,
+      "cheatWashPairCodeLevel": null,
+      "cheatWashPairCount": null,
+      "cheatWashPairSellPct": null,
+      "preCheatResult": null,
+      "bpHolderConcentration": null,
+      "factorPreBuyBlocked": {
+        "$jsUndefined": true
+      },
+      "factorPreBuyReason": 0,
+      "narrativeCategory": null,
+      "narrativeRating": null,
+      "narrativeRetryDue": 0,
+      "narrativeRounds": 0,
+      "narrativeSuperIp": null,
+      "narrativeSuperIpSlogan": null,
+      "issuerAccountState": null
+    },
+    "r25_getCheat": {
+      "grade": "cheat",
+      "blocked": true,
+      "strongbackerLike": 1,
+      "unhealthyGrades": null,
+      "levels": {
+        "equalAmountSplit": "x",
+        "coordinatedSellBack": "x",
+        "stallBurstWave": false,
+        "amountTiering": true,
+        "insiderSupplySell": {
+          "$jsNumber": "NaN"
+        },
+        "holdingsBalance": "x",
+        "burstSpikeConcentration": null,
+        "bundledDominance": {
+          "$jsNumber": "-Infinity"
+        }
+      },
+      "anchors": {
+        "sameBlockHoldPct": null,
+        "equalBandHoldPct": 1,
+        "equalBandHoldCircPct": 3,
+        "buyerWalletCount": "",
+        "washPairCount": "x",
+        "top1HoldCircPct": null,
+        "top2HoldSupplyPct": 0,
+        "top1Top2HoldSupplyPct": {
+          "$jsNumber": "-0"
+        },
+        "top1Top2FirstBuyGapSec": 2.5,
+        "t1PlusClusterSupplyPct": 1,
+        "burstMaxGapSec": 1,
+        "burstWaveWallets": {
+          "$jsNumber": "-Infinity"
+        },
+        "insiderSellPct": {
+          "$jsNumber": "Infinity"
+        },
+        "insiderSellBuyPct": null,
+        "insiderSellWallets": false,
+        "noBuySellWalletsExCreator": "x",
+        "maxBlockBuyCount": {
+          "$jsNumber": "-0"
+        },
+        "maxBlockPreGapSec": 3,
+        "sameAmountWalletPct": 2.5,
+        "creatorPeakHoldSupplyPct": 2.5,
+        "spikeHoldPctAll": {
+          "$jsNumber": "-0"
+        },
+        "routerEntryBuyPct": {
+          "$jsNumber": "-Infinity"
+        },
+        "posHolderCount": 1,
+        "top1Top2HoldCircPct": "x",
+        "top3HoldCircPct": null
+      },
+      "codeLevels": {
+        "washPair": {
+          "level": 0
+        },
+        "insiderSupplySell": {
+          "level": null
+        }
+      }
+    },
+    "r26_setCheat": true,
+    "r26_build": {
+      "cheatAbnormalBehaviorRatio": true,
+      "cheatActivityLevel": null,
+      "cheatAmountTiering": null,
+      "cheatAnchorBuySellRatio": null,
+      "cheatBlocked": 0,
+      "cheatBundledDominance": null,
+      "cheatBurstMaxGapSec": 2,
+      "cheatBurstSpikeConcentration": false,
+      "cheatBurstWaveBuyBnb": null,
+      "cheatBurstWaveWallets": null,
+      "cheatBuyerWalletCount": {
+        "$jsNumber": "Infinity"
+      },
+      "cheatClusterHoldSupplyPct": null,
+      "cheatCoordinatedSellBack": 3,
+      "cheatCreatorFrontRun": null,
+      "cheatCreatorPeakHoldSupplyPct": null,
+      "cheatEqualAmountSplit": null,
+      "cheatEqualBandHoldCircPct": null,
+      "cheatEqualBandHoldPct": null,
+      "cheatExactEqualBlockBuyPct": null,
+      "cheatGrade": 0,
+      "cheatHoldingsBalance": null,
+      "cheatInsiderSellBuyPct": false,
+      "cheatInsiderSellPct": null,
+      "cheatInsiderSellWallets": {
+        "$jsNumber": "NaN"
+      },
+      "cheatInsiderSupplyCodeLevel": null,
+      "cheatInsiderSupplySell": 3,
+      "cheatMaxBlockBuyCount": false,
+      "cheatMaxBlockBuyPct": {
+        "$jsNumber": "Infinity"
+      },
+      "cheatMaxBlockPreGapSec": null,
+      "cheatNoBuySellPct": null,
+      "cheatNoBuySellVolumePctExCreator": {
+        "$jsNumber": "Infinity"
+      },
+      "cheatNoBuySellWalletsExCreator": 2.5,
+      "cheatRouterEntryBuyPct": null,
+      "cheatSameAmountWalletPct": null,
+      "cheatSameBlockBuyWave": {
+        "$jsNumber": "-0"
+      },
+      "cheatSameBlockHoldCircPct": null,
+      "cheatSameBlockHoldPct": null,
+      "cheatSellDispersion": 2,
+      "cheatSlowGrindPump": null,
+      "cheatSpikeBuyPctInBurst": "x",
+      "cheatSpikeHoldPctAll": null,
+      "cheatStallBurstWave": {
+        "$jsNumber": "NaN"
+      },
+      "cheatStrongBackerPressure": "x",
+      "cheatStrongbackerLike": 0,
+      "cheatT1PlusClusterSupplyPct": null,
+      "cheatTop1HoldCircPct": 3,
+      "cheatTop1HoldSupplyPct": 3,
+      "cheatTop1Top2FirstBuyGapSec": null,
+      "cheatTop1Top2HoldSupplyPct": 1,
+      "cheatTop2HoldSupplyPct": 0,
+      "cheatUnhealthyGrades": 0,
+      "cheatWashPair": null,
+      "cheatWashPairBuyPct": "",
+      "cheatWashPairCodeLevel": null,
+      "cheatWashPairCount": null,
+      "cheatWashPairSellPct": null,
+      "preCheatResult": "healthy",
+      "bpHolderConcentration": 0,
+      "factorPreBuyBlocked": {
+        "$jsUndefined": true
+      },
+      "factorPreBuyReason": 0,
+      "narrativeCategory": null,
+      "narrativeRating": null,
+      "narrativeRetryDue": 0,
+      "narrativeRounds": 0,
+      "narrativeSuperIp": null,
+      "narrativeSuperIpSlogan": null,
+      "issuerAccountState": null
+    },
+    "r27_setAh": true,
+    "r28_clearFp": true,
+    "r28_build": {
+      "cheatAbnormalBehaviorRatio": {
+        "$jsNumber": "NaN"
+      },
+      "cheatActivityLevel": null,
+      "cheatAmountTiering": 1,
+      "cheatAnchorBuySellRatio": null,
+      "cheatBlocked": 0,
+      "cheatBundledDominance": true,
+      "cheatBurstMaxGapSec": 1,
+      "cheatBurstSpikeConcentration": 3,
+      "cheatBurstWaveBuyBnb": {
+        "$jsNumber": "Infinity"
+      },
+      "cheatBurstWaveWallets": null,
+      "cheatBuyerWalletCount": {
+        "$jsNumber": "-0"
+      },
+      "cheatClusterHoldSupplyPct": {
+        "$jsNumber": "Infinity"
+      },
+      "cheatCoordinatedSellBack": 3,
+      "cheatCreatorFrontRun": null,
+      "cheatCreatorPeakHoldSupplyPct": null,
+      "cheatEqualAmountSplit": false,
+      "cheatEqualBandHoldCircPct": null,
+      "cheatEqualBandHoldPct": 3,
+      "cheatExactEqualBlockBuyPct": null,
+      "cheatGrade": null,
+      "cheatHoldingsBalance": 2,
+      "cheatInsiderSellBuyPct": 2.5,
+      "cheatInsiderSellPct": {
+        "$jsNumber": "NaN"
+      },
+      "cheatInsiderSellWallets": 2,
+      "cheatInsiderSupplyCodeLevel": null,
+      "cheatInsiderSupplySell": null,
+      "cheatMaxBlockBuyCount": 2,
+      "cheatMaxBlockBuyPct": null,
+      "cheatMaxBlockPreGapSec": 2.5,
+      "cheatNoBuySellPct": null,
+      "cheatNoBuySellVolumePctExCreator": {
+        "$jsNumber": "NaN"
+      },
+      "cheatNoBuySellWalletsExCreator": null,
+      "cheatRouterEntryBuyPct": null,
+      "cheatSameAmountWalletPct": null,
+      "cheatSameBlockBuyWave": null,
+      "cheatSameBlockHoldCircPct": {
+        "$jsNumber": "NaN"
+      },
+      "cheatSameBlockHoldPct": null,
+      "cheatSellDispersion": null,
+      "cheatSlowGrindPump": null,
+      "cheatSpikeBuyPctInBurst": null,
+      "cheatSpikeHoldPctAll": 2,
+      "cheatStallBurstWave": null,
+      "cheatStrongBackerPressure": 2.5,
+      "cheatStrongbackerLike": 0,
+      "cheatT1PlusClusterSupplyPct": null,
+      "cheatTop1HoldCircPct": null,
+      "cheatTop1HoldSupplyPct": null,
+      "cheatTop1Top2FirstBuyGapSec": null,
+      "cheatTop1Top2HoldSupplyPct": null,
+      "cheatTop2HoldSupplyPct": null,
+      "cheatUnhealthyGrades": 3,
+      "cheatWashPair": {
+        "$jsNumber": "Infinity"
+      },
+      "cheatWashPairBuyPct": 3,
+      "cheatWashPairCodeLevel": null,
+      "cheatWashPairCount": false,
+      "cheatWashPairSellPct": null,
+      "preCheatResult": null,
+      "bpHolderConcentration": 2,
+      "factorPreBuyBlocked": null,
+      "factorPreBuyReason": null,
+      "narrativeCategory": "x",
+      "narrativeRating": 1,
+      "narrativeRetryDue": 0,
+      "narrativeRounds": 9,
+      "narrativeSuperIp": null,
+      "narrativeSuperIpSlogan": null,
+      "issuerAccountState": null
+    },
+    "r29_clearFp": false,
+    "r30_getCheat": {
+      "grade": "healthy",
+      "blocked": false,
+      "strongbackerLike": "1",
+      "unhealthyGrades": null,
+      "levels": {
+        "coordinatedSellBack": 3,
+        "sellDispersion": 2,
+        "stallBurstWave": {
+          "$jsNumber": "NaN"
+        },
+        "sameBlockBuyWave": {
+          "$jsNumber": "-0"
+        },
+        "insiderSupplySell": 3,
+        "burstSpikeConcentration": false,
+        "strongBackerPressure": "x",
+        "bundledDominance": null,
+        "abnormalBehavior": true
+      },
+      "anchors": {
+        "buyerWalletCount": {
+          "$jsNumber": "Infinity"
+        },
+        "washPairBuyPct": "",
+        "top1HoldSupplyPct": 3,
+        "top1HoldCircPct": 3,
+        "top2HoldSupplyPct": 0,
+        "top1Top2HoldSupplyPct": 1,
+        "burstMaxGapSec": 2,
+        "insiderSellBuyPct": false,
+        "insiderSellWallets": {
+          "$jsNumber": "NaN"
+        },
+        "noBuySellWalletsExCreator": 2.5,
+        "noBuySellVolumePctExCreator": {
+          "$jsNumber": "Infinity"
+        },
+        "maxBlockBuyCount": false,
+        "maxBlockBuyPct": {
+          "$jsNumber": "Infinity"
+        },
+        "spikeBuyPctInBurst": "x",
+        "posHolderCount": 3
+      }
+    },
+    "r30_build": {
+      "cheatAbnormalBehaviorRatio": true,
+      "cheatActivityLevel": null,
+      "cheatAmountTiering": null,
+      "cheatAnchorBuySellRatio": null,
+      "cheatBlocked": 0,
+      "cheatBundledDominance": null,
+      "cheatBurstMaxGapSec": 2,
+      "cheatBurstSpikeConcentration": false,
+      "cheatBurstWaveBuyBnb": null,
+      "cheatBurstWaveWallets": null,
+      "cheatBuyerWalletCount": {
+        "$jsNumber": "Infinity"
+      },
+      "cheatClusterHoldSupplyPct": null,
+      "cheatCoordinatedSellBack": 3,
+      "cheatCreatorFrontRun": null,
+      "cheatCreatorPeakHoldSupplyPct": null,
+      "cheatEqualAmountSplit": null,
+      "cheatEqualBandHoldCircPct": null,
+      "cheatEqualBandHoldPct": null,
+      "cheatExactEqualBlockBuyPct": null,
+      "cheatGrade": 0,
+      "cheatHoldingsBalance": null,
+      "cheatInsiderSellBuyPct": false,
+      "cheatInsiderSellPct": null,
+      "cheatInsiderSellWallets": {
+        "$jsNumber": "NaN"
+      },
+      "cheatInsiderSupplyCodeLevel": null,
+      "cheatInsiderSupplySell": 3,
+      "cheatMaxBlockBuyCount": false,
+      "cheatMaxBlockBuyPct": {
+        "$jsNumber": "Infinity"
+      },
+      "cheatMaxBlockPreGapSec": null,
+      "cheatNoBuySellPct": null,
+      "cheatNoBuySellVolumePctExCreator": {
+        "$jsNumber": "Infinity"
+      },
+      "cheatNoBuySellWalletsExCreator": 2.5,
+      "cheatRouterEntryBuyPct": null,
+      "cheatSameAmountWalletPct": null,
+      "cheatSameBlockBuyWave": {
+        "$jsNumber": "-0"
+      },
+      "cheatSameBlockHoldCircPct": null,
+      "cheatSameBlockHoldPct": null,
+      "cheatSellDispersion": 2,
+      "cheatSlowGrindPump": null,
+      "cheatSpikeBuyPctInBurst": "x",
+      "cheatSpikeHoldPctAll": null,
+      "cheatStallBurstWave": {
+        "$jsNumber": "NaN"
+      },
+      "cheatStrongBackerPressure": "x",
+      "cheatStrongbackerLike": 0,
+      "cheatT1PlusClusterSupplyPct": null,
+      "cheatTop1HoldCircPct": 3,
+      "cheatTop1HoldSupplyPct": 3,
+      "cheatTop1Top2FirstBuyGapSec": null,
+      "cheatTop1Top2HoldSupplyPct": 1,
+      "cheatTop2HoldSupplyPct": 0,
+      "cheatUnhealthyGrades": 0,
+      "cheatWashPair": null,
+      "cheatWashPairBuyPct": "",
+      "cheatWashPairCodeLevel": null,
+      "cheatWashPairCount": null,
+      "cheatWashPairSellPct": null,
+      "preCheatResult": "healthy",
+      "bpHolderConcentration": 0,
+      "factorPreBuyBlocked": {
+        "$jsUndefined": true
+      },
+      "factorPreBuyReason": 0,
+      "narrativeCategory": null,
+      "narrativeRating": null,
+      "narrativeRetryDue": 0,
+      "narrativeRounds": 0,
+      "narrativeSuperIp": null,
+      "narrativeSuperIpSlogan": null,
+      "issuerAccountState": ""
+    },
+    "r31_setAh": true
+  },
+  "events": [],
+  "fixtureSha256": "8ff2bd4fcc6eb183e34df7321bbb8bca3372ca0a0e16ad17357f7f029013262a"
+}

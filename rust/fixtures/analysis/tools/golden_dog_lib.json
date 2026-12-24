@@ -1,0 +1,1545 @@
+{
+  "schemaVersion": 1,
+  "generatedBy": "scripts/rust-parity/record-m3-tools-fixtures.cjs",
+  "baselineCommit": "093732b3",
+  "spec": "docs/rust-migration/specs/tools/analysis-tools.md",
+  "specSha256": "128a8a040c166e21883f5b7675b444b47d7ad88f010b229ddc3c02abcde5a741",
+  "nodeVersion": "v23.4.0",
+  "encoding": {
+    "codec": "scripts/rust-parity/core-fixture-codec.cjs",
+    "conventions": "$jsNumber: NaN/Infinity/-Infinity/-0；$jsUndefined；$jsSet；$jsMap；$jsThrow{name,message}；缺失键≠null"
+  },
+  "sourceSha256": {
+    "scripts/buy-point/lib.mjs": "bf625fc5930b7e05b4cf0b0fc5c8e69aee9b940d725211d74da0b29b126be4b2",
+    "scripts/buy-point/mine-ladder.mjs": "8042699b985b9ec1742ea5f31da7f488aefd47b8303eb214b7ae9c127b334ae3",
+    "scripts/cheat-detection/lib.mjs": "1dda41e27c35e631054397648b22da92d6be09003b1f519be9c9ba9988234d41",
+    "scripts/cheat-detection/run.mjs": "1b1424d0f6004bb9d98cbaf8ca402373dc5dba2f47ae4b7522eeaceb2600d2ec",
+    "scripts/daily-model-update/lib/parse.js": "4e390a8d42381df9e27471b52a470561ce033019455f2aedfcd775a1c9fb0862",
+    "scripts/golden-dog-miss/lib.mjs": "8e6f31adb47b3c36102e498622be78ba4bfbaae3344d454aeda32aeb330cf929",
+    "scripts/shared/classifier-constants.js": "886f6be27b1cc27e48058ce8650a09cbfe5b5badd2ff7abbc29bb7c66d138fd8",
+    "scripts/shared/token-classifier.js": "e5e46f5f0f81e647f29a3d79ec1e26fb7615cbc023859c0a32729d4f1091f53a"
+  },
+  "fixtureId": "tools.golden_dog_lib",
+  "description": "golden-dog-miss lib.mjs pure functions",
+  "sourceTest": "test/_test_golden_dog_miss.cjs",
+  "notes": null,
+  "ops": [
+    {
+      "op": "gd.constants",
+      "expectId": "consts",
+      "input": {},
+      "expect": {
+        "DEFAULT_MIN_GAIN": 500,
+        "DEFAULT_EXCLUDE_CATEGORIES": [
+          "wash",
+          "high_mcap_wash",
+          "pump_dump"
+        ],
+        "FAST_GRADUATION_BELOW_BLOCKS": 4,
+        "POINT_TYPE_LABELS": {
+          "downtrend_recovery_reentry": "做市币下跌止损后·涨势恢复回补：做市币被下跌止损清仓后重新走出确认上涨腿",
+          "stall_recovery_reentry": "做市币断流后·交易流恢复回补：做市币被断流止损清仓后交易流恢复且恢复是上涨",
+          "famous_holder_cold_pit": "Famous入场-大户在场-长时间冷寂-有买入的低价坑-二波潜力币",
+          "strongbacker_solo_dance": "一个钱包的独舞：独自持大仓不全卖出的强庄爆拉币",
+          "suspected_weak_zhuang": "疑似弱庄币",
+          "smart_money_trend_climb": "聪明钱已买入-趋势成形-中低速持续拉盘-低位域入场-持续上涨币",
+          "steady_trend_climb": "趋势成形-中低速持续拉盘-低位域入场-持续上涨币",
+          "market_maker_rhythm_pit": "强势做市币-每块有交易-机械阶梯拉盘-中途深砸次低价坑-闪电毕业暴拉币",
+          "market_maker_low_pit": "低位做市币-每块有交易-多块捆绑-庄偏弱-性价比",
+          "mm_early_organic_momentum": "做市币-早买·多渠道强动能：非GMGN主路由包场-开盘快速拉升",
+          "high_momentum_cool_turnover": "高位强势·换手不过热：30秒急涨拉升-近180秒成交笔数克制",
+          "mm_early_organic_absorption": "做市币-早买·多渠道强动能·organic形状后20~30s承接帧（最近一次 organic 满足在20~30秒前 + 连续卖主块 + 承接块：块成交额≥0.3/卖占比≤70/无小额捆绑砸盘）",
+          "market_maker_regular_pit": "普通做市币-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑",
+          "mm_early_sellpoint_block": "做市币-早买·健康卖点回踩：早买底形 + 略大下跌卖块完成后入场（买在卖点而非买点）",
+          "mm_early_sellpoint_famous": "做市币-早买·健康卖点回踩（混合卖主块）+ famous近期派发过滤（recentFamousSellBnb<=0.795）",
+          "mm_early_sellpoint_peakcap": "做市币-早买·健康卖点回踩（混合卖主块）+ 异常最高市值上限（peakMcapBnb<=50）",
+          "mm_early_sellpoint_effective_buy": "做市币-早买·健康卖点回踩（混合卖主块）+ 有效买入下限（curBlockBuyBnb>=0.05）",
+          "mm_early_absorption_rebound": "做市币-早买·持续卖出后承接反弹再买入（早形14子句+承接6子句；做市早期延伸）",
+          "mm_early_sellpoint": "做市币-早买·健康卖点回踩（混合卖主块）+异常最高市值上限+recentFamousSellBnb因子门",
+          "mm_early_confirm": "做市币-早买待确认-同块钱包成对买入-每块有交易-证据未齐先买-3秒内不成做市币即离场",
+          "late_pit_shakeout_reclaim": "做市币-后段做市-波段坑位反弹：做市结构核心 + 急跌坑底反弹确认",
+          "market_maker_late_pit": "做市币-后段做市-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑",
+          "unfired_low_activity": "尚未过火的低活跃度票：成交稀疏、发行以来从未大涨（也非 burst 涌入）",
+          "quiet_hold_low_turnover": "安静站住·低换手（成熟低位低换手）",
+          "high_hold_retail": "高点站住的散户票：拉升后长时间不跌穿市值底线、非快拉接盘",
+          "epr_absorption": "首波后回落站住·卖后有承接（卖主释放后承接帧入场：EPR 结构+连续卖主块+块成交额+卖占比≤70+无小额捆绑砸盘）",
+          "early_pullback_hold_refined": "首波后回落站住再启（强化）：强首波→回撤不破关键价格线/筹码留存/资金结构成立→再启买入",
+          "early_sell_absorption_rebound": "持续卖出后承接反弹再买入：连续卖主块后回弹买主块（早期非做市）",
+          "normal": "未归入任何类型（丢弃不交易）"
+        },
+        "CATEGORY_LABELS": {
+          "wash": "流水盘",
+          "high_mcap_wash": "高市值流水盘",
+          "pump_dump": "拉高出货",
+          "high_mcap": "高市值",
+          "quality": "优质",
+          "normal": "普通",
+          "low_quality": "低质量",
+          "low_activity": "低活跃"
+        }
+      }
+    },
+    {
+      "op": "gd.isFastGraduation",
+      "expectId": "fast_0",
+      "input": {
+        "input": {
+          "createBlock": 100,
+          "graduationBlock": 100
+        }
+      },
+      "expect": true
+    },
+    {
+      "op": "gd.isFastGraduation",
+      "expectId": "fast_3",
+      "input": {
+        "input": {
+          "createBlock": 100,
+          "graduationBlock": 103
+        }
+      },
+      "expect": true
+    },
+    {
+      "op": "gd.isFastGraduation",
+      "expectId": "fast_4",
+      "input": {
+        "input": {
+          "createBlock": 100,
+          "graduationBlock": 104
+        }
+      },
+      "expect": false
+    },
+    {
+      "op": "gd.isFastGraduation",
+      "expectId": "fast_negative",
+      "input": {
+        "input": {
+          "createBlock": 105,
+          "graduationBlock": 104
+        }
+      },
+      "expect": false
+    },
+    {
+      "op": "gd.isFastGraduation",
+      "expectId": "fast_missing",
+      "input": {
+        "input": {
+          "createBlock": 100,
+          "graduationBlock": null
+        }
+      },
+      "expect": false
+    },
+    {
+      "op": "gd.isFastGraduation",
+      "expectId": "fast_strings",
+      "input": {
+        "input": {
+          "createBlock": "100",
+          "graduationBlock": "101"
+        }
+      },
+      "expect": true
+    },
+    {
+      "op": "gd.isFastGraduation",
+      "expectId": "fast_below_override",
+      "input": {
+        "input": {
+          "createBlock": 100,
+          "graduationBlock": 104,
+          "belowBlocks": 5
+        }
+      },
+      "expect": true
+    },
+    {
+      "op": "gd.isFastGraduation",
+      "expectId": "fast_no_args",
+      "input": {
+        "input": {}
+      },
+      "expect": false
+    },
+    {
+      "op": "gd.isFastGraduation",
+      "expectId": "fast_below_null",
+      "input": {
+        "input": {
+          "createBlock": 100,
+          "graduationBlock": 101,
+          "belowBlocks": null
+        }
+      },
+      "expect": false
+    },
+    {
+      "op": "gd.isFastGraduation",
+      "expectId": "fast_null_input",
+      "input": {
+        "input": null
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "TypeError",
+          "message": "Cannot destructure property 'createBlock' of '(intermediate value)(intermediate value)(intermediate value)' as it is null."
+        }
+      }
+    },
+    {
+      "op": "gd.isFastGraduation",
+      "expectId": "fast_undefined_input",
+      "input": {
+        "input": {
+          "$jsUndefined": true
+        }
+      },
+      "expect": false
+    },
+    {
+      "op": "gd.isFastGraduation",
+      "expectId": "fast_primitive_input",
+      "input": {
+        "input": 5
+      },
+      "expect": false
+    },
+    {
+      "op": "gd.selectGoldenDogs",
+      "expectId": "select_default",
+      "input": {
+        "profiles": [
+          {
+            "address": "a",
+            "category": "quality",
+            "max_change_percent": 600,
+            "peak_mcap_usd": 1
+          },
+          {
+            "address": "b",
+            "category": "wash",
+            "max_change_percent": 1000,
+            "peak_mcap_usd": 2
+          },
+          {
+            "address": "c",
+            "category": "quality",
+            "max_change_percent": 499.9,
+            "peak_mcap_usd": 3
+          },
+          {
+            "address": "d",
+            "category": null,
+            "max_change_percent": 900,
+            "peak_mcap_usd": 4
+          },
+          {
+            "address": "e",
+            "category": "",
+            "max_change_percent": 900,
+            "peak_mcap_usd": 5
+          },
+          {
+            "address": "f",
+            "category": "normal",
+            "max_change_percent": "500",
+            "peak_mcap_usd": 6,
+            "categoryLabel": "old"
+          },
+          {
+            "address": "g",
+            "category": "low_activity",
+            "max_change_percent": "not-num",
+            "peak_mcap_usd": 7
+          },
+          {
+            "address": "h",
+            "category": "pump_dump",
+            "max_change_percent": 5000,
+            "peak_mcap_usd": 8
+          }
+        ]
+      },
+      "expect": [
+        {
+          "address": "a",
+          "category": "quality",
+          "max_change_percent": 600,
+          "peak_mcap_usd": 1,
+          "categoryLabel": "优质"
+        },
+        {
+          "address": "f",
+          "category": "normal",
+          "max_change_percent": "500",
+          "peak_mcap_usd": 6,
+          "categoryLabel": "普通"
+        }
+      ]
+    },
+    {
+      "op": "gd.selectGoldenDogs",
+      "expectId": "select_opts",
+      "input": {
+        "profiles": [
+          {
+            "address": "a",
+            "category": "quality",
+            "max_change_percent": 600,
+            "peak_mcap_usd": 1
+          },
+          {
+            "address": "b",
+            "category": "wash",
+            "max_change_percent": 1000,
+            "peak_mcap_usd": 2
+          },
+          {
+            "address": "c",
+            "category": "quality",
+            "max_change_percent": 499.9,
+            "peak_mcap_usd": 3
+          },
+          {
+            "address": "d",
+            "category": null,
+            "max_change_percent": 900,
+            "peak_mcap_usd": 4
+          },
+          {
+            "address": "e",
+            "category": "",
+            "max_change_percent": 900,
+            "peak_mcap_usd": 5
+          },
+          {
+            "address": "f",
+            "category": "normal",
+            "max_change_percent": "500",
+            "peak_mcap_usd": 6,
+            "categoryLabel": "old"
+          },
+          {
+            "address": "g",
+            "category": "low_activity",
+            "max_change_percent": "not-num",
+            "peak_mcap_usd": 7
+          },
+          {
+            "address": "h",
+            "category": "pump_dump",
+            "max_change_percent": 5000,
+            "peak_mcap_usd": 8
+          }
+        ],
+        "opts": {
+          "minGain": 550,
+          "excludeCategories": [
+            "wash"
+          ]
+        }
+      },
+      "expect": [
+        {
+          "address": "h",
+          "category": "pump_dump",
+          "max_change_percent": 5000,
+          "peak_mcap_usd": 8,
+          "categoryLabel": "拉高出货"
+        },
+        {
+          "address": "a",
+          "category": "quality",
+          "max_change_percent": 600,
+          "peak_mcap_usd": 1,
+          "categoryLabel": "优质"
+        }
+      ]
+    },
+    {
+      "op": "gd.selectGoldenDogs",
+      "expectId": "select_empty_opts",
+      "input": {
+        "profiles": [
+          {
+            "address": "a",
+            "category": "quality",
+            "max_change_percent": 600,
+            "peak_mcap_usd": 1
+          },
+          {
+            "address": "b",
+            "category": "wash",
+            "max_change_percent": 1000,
+            "peak_mcap_usd": 2
+          },
+          {
+            "address": "c",
+            "category": "quality",
+            "max_change_percent": 499.9,
+            "peak_mcap_usd": 3
+          },
+          {
+            "address": "d",
+            "category": null,
+            "max_change_percent": 900,
+            "peak_mcap_usd": 4
+          },
+          {
+            "address": "e",
+            "category": "",
+            "max_change_percent": 900,
+            "peak_mcap_usd": 5
+          },
+          {
+            "address": "f",
+            "category": "normal",
+            "max_change_percent": "500",
+            "peak_mcap_usd": 6,
+            "categoryLabel": "old"
+          },
+          {
+            "address": "g",
+            "category": "low_activity",
+            "max_change_percent": "not-num",
+            "peak_mcap_usd": 7
+          },
+          {
+            "address": "h",
+            "category": "pump_dump",
+            "max_change_percent": 5000,
+            "peak_mcap_usd": 8
+          }
+        ],
+        "opts": {}
+      },
+      "expect": [
+        {
+          "address": "a",
+          "category": "quality",
+          "max_change_percent": 600,
+          "peak_mcap_usd": 1,
+          "categoryLabel": "优质"
+        },
+        {
+          "address": "f",
+          "category": "normal",
+          "max_change_percent": "500",
+          "peak_mcap_usd": 6,
+          "categoryLabel": "普通"
+        }
+      ]
+    },
+    {
+      "op": "gd.selectGoldenDogs",
+      "expectId": "select_exclude_string",
+      "input": {
+        "profiles": [
+          {
+            "address": "a",
+            "category": "quality",
+            "max_change_percent": 600,
+            "peak_mcap_usd": 1
+          },
+          {
+            "address": "b",
+            "category": "wash",
+            "max_change_percent": 1000,
+            "peak_mcap_usd": 2
+          },
+          {
+            "address": "c",
+            "category": "quality",
+            "max_change_percent": 499.9,
+            "peak_mcap_usd": 3
+          },
+          {
+            "address": "d",
+            "category": null,
+            "max_change_percent": 900,
+            "peak_mcap_usd": 4
+          },
+          {
+            "address": "e",
+            "category": "",
+            "max_change_percent": 900,
+            "peak_mcap_usd": 5
+          },
+          {
+            "address": "f",
+            "category": "normal",
+            "max_change_percent": "500",
+            "peak_mcap_usd": 6,
+            "categoryLabel": "old"
+          },
+          {
+            "address": "g",
+            "category": "low_activity",
+            "max_change_percent": "not-num",
+            "peak_mcap_usd": 7
+          },
+          {
+            "address": "h",
+            "category": "pump_dump",
+            "max_change_percent": 5000,
+            "peak_mcap_usd": 8
+          }
+        ],
+        "opts": {
+          "excludeCategories": "wash"
+        }
+      },
+      "expect": [
+        {
+          "address": "h",
+          "category": "pump_dump",
+          "max_change_percent": 5000,
+          "peak_mcap_usd": 8,
+          "categoryLabel": "拉高出货"
+        },
+        {
+          "address": "b",
+          "category": "wash",
+          "max_change_percent": 1000,
+          "peak_mcap_usd": 2,
+          "categoryLabel": "流水盘"
+        },
+        {
+          "address": "a",
+          "category": "quality",
+          "max_change_percent": 600,
+          "peak_mcap_usd": 1,
+          "categoryLabel": "优质"
+        },
+        {
+          "address": "f",
+          "category": "normal",
+          "max_change_percent": "500",
+          "peak_mcap_usd": 6,
+          "categoryLabel": "普通"
+        }
+      ]
+    },
+    {
+      "op": "gd.computeLegsAgeUnion",
+      "expectId": "age_union_two",
+      "input": {
+        "buyLegs": [
+          {
+            "condition": "tokenAgeSec >= 900 AND tokenAgeSec <= 1800"
+          },
+          {
+            "condition": "tokenAgeSec >= 600 AND tokenAgeSec <= 3000"
+          }
+        ]
+      },
+      "expect": {
+        "minAgeMinutes": 10,
+        "maxAgeMinutes": 50
+      }
+    },
+    {
+      "op": "gd.computeLegsAgeUnion",
+      "expectId": "age_union_open",
+      "input": {
+        "buyLegs": [
+          {
+            "condition": "tokenAgeSec >= 900 AND tokenAgeSec <= 1800"
+          },
+          {
+            "condition": "tradeCount >= 3"
+          }
+        ]
+      },
+      "expect": null
+    },
+    {
+      "op": "gd.computeLegsAgeUnion",
+      "expectId": "age_union_or",
+      "input": {
+        "buyLegs": [
+          {
+            "condition": "(tokenAgeSec >= 900 AND tokenAgeSec <= 1800) OR (tradeCount >= 3)"
+          }
+        ]
+      },
+      "expect": null
+    },
+    {
+      "op": "gd.computeLegsAgeUnion",
+      "expectId": "age_union_null_cond",
+      "input": {
+        "buyLegs": [
+          {
+            "condition": null
+          }
+        ]
+      },
+      "expect": null
+    },
+    {
+      "op": "gd.computeLegsAgeUnion",
+      "expectId": "age_union_empty",
+      "input": {
+        "buyLegs": []
+      },
+      "expect": null
+    },
+    {
+      "op": "gd.computeLegsAgeUnion",
+      "expectId": "age_union_not_array",
+      "input": {
+        "buyLegs": null
+      },
+      "expect": null
+    },
+    {
+      "op": "gd.computeLegsAgeUnion",
+      "expectId": "age_union_syntax",
+      "input": {
+        "buyLegs": [
+          {
+            "condition": "tokenAgeSec >="
+          }
+        ]
+      },
+      "expect": null
+    },
+    {
+      "op": "gd.classifyMissBySignals",
+      "expectId": "miss_A_bought",
+      "input": {
+        "input": {
+          "bought": true,
+          "signals": [
+            {
+              "executed": true,
+              "pass": false,
+              "blockedCount": 1,
+              "primaryCode": "x",
+              "primaryGate": "g"
+            },
+            {
+              "executed": false,
+              "pass": false,
+              "blockedCount": 1,
+              "primaryCode": "x",
+              "primaryGate": "g"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "bucket": "A",
+        "label": "已买入（非漏）",
+        "executedSignals": 1,
+        "signalCount": 2
+      }
+    },
+    {
+      "op": "gd.classifyMissBySignals",
+      "expectId": "miss_D_zero",
+      "input": {
+        "input": {
+          "bought": false,
+          "signals": []
+        }
+      },
+      "expect": {
+        "bucket": "D",
+        "label": "零 BUY 信号",
+        "signalCount": 0
+      }
+    },
+    {
+      "op": "gd.classifyMissBySignals",
+      "expectId": "miss_A_executed",
+      "input": {
+        "input": {
+          "bought": false,
+          "signals": [
+            {
+              "executed": true,
+              "pass": true,
+              "blockedCount": 0,
+              "primaryCode": null,
+              "primaryGate": null
+            }
+          ]
+        }
+      },
+      "expect": {
+        "bucket": "A",
+        "label": "已买入（信号已执行）",
+        "executedSignals": 1,
+        "signalCount": 1
+      }
+    },
+    {
+      "op": "gd.classifyMissBySignals",
+      "expectId": "miss_B_blocked",
+      "input": {
+        "input": {
+          "bought": false,
+          "signals": [
+            {
+              "executed": false,
+              "pass": false,
+              "primaryCode": "gateA",
+              "primaryGate": "g1",
+              "blockedCount": 1
+            },
+            {
+              "executed": false,
+              "pass": true,
+              "primaryCode": null,
+              "primaryGate": null,
+              "blockedCount": 2
+            },
+            {
+              "executed": false,
+              "pass": false,
+              "primaryCode": "gateA",
+              "primaryGate": "g2",
+              "blockedCount": 1
+            },
+            {
+              "executed": false,
+              "pass": true,
+              "primaryCode": null,
+              "primaryGate": null,
+              "blockedCount": 0
+            }
+          ]
+        }
+      },
+      "expect": {
+        "bucket": "B",
+        "label": "有信号被门链拒",
+        "blockedCount": 3,
+        "primaryCode": "gateA",
+        "primaryGate": "g1",
+        "signalCount": 4
+      }
+    },
+    {
+      "op": "gd.classifyMissBySignals",
+      "expectId": "miss_B_unknown_tie",
+      "input": {
+        "input": {
+          "bought": false,
+          "signals": [
+            {
+              "executed": false,
+              "pass": true,
+              "primaryCode": null,
+              "primaryGate": null,
+              "blockedCount": 0
+            },
+            {
+              "executed": false,
+              "pass": false,
+              "primaryCode": "",
+              "primaryGate": null,
+              "blockedCount": 1
+            }
+          ]
+        }
+      },
+      "expect": {
+        "bucket": "B",
+        "label": "有信号被门链拒",
+        "blockedCount": 1,
+        "primaryCode": "(未知)",
+        "primaryGate": "(未知)",
+        "signalCount": 2
+      }
+    },
+    {
+      "op": "gd.classifyMissBySignals",
+      "expectId": "miss_C_unblocked",
+      "input": {
+        "input": {
+          "bought": false,
+          "signals": [
+            {
+              "executed": false,
+              "pass": true,
+              "blockedCount": 0,
+              "primaryCode": null,
+              "primaryGate": null
+            },
+            {
+              "executed": false,
+              "pass": true,
+              "blockedCount": 0,
+              "primaryCode": null,
+              "primaryGate": null
+            }
+          ]
+        }
+      },
+      "expect": {
+        "bucket": "C",
+        "label": "有信号过门未成交",
+        "signalCount": 2
+      }
+    },
+    {
+      "op": "gd.classifyZeroSignalSubBucket",
+      "expectId": "zero_D1",
+      "input": {
+        "input": {
+          "bornTooLate": true,
+          "minEvaluableAgeMs": 60000,
+          "observedAgeMs": 1000
+        }
+      },
+      "expect": {
+        "sub": "D1",
+        "label": "出生晚于实验活跃期（实验已停/无后续活动）"
+      }
+    },
+    {
+      "op": "gd.classifyZeroSignalSubBucket",
+      "expectId": "zero_D2",
+      "input": {
+        "input": {
+          "bornTooLate": false,
+          "minEvaluableAgeMs": 120000,
+          "observedAgeMs": 30000
+        }
+      },
+      "expect": {
+        "sub": "D2",
+        "label": "未达可评估年龄（prefilter：需 ≥2.00min，实验期内存活 0.50min）"
+      }
+    },
+    {
+      "op": "gd.classifyZeroSignalSubBucket",
+      "expectId": "zero_D2_equal",
+      "input": {
+        "input": {
+          "bornTooLate": false,
+          "minEvaluableAgeMs": 120000,
+          "observedAgeMs": 120000
+        }
+      },
+      "expect": {
+        "sub": "D3_OR_D4",
+        "label": "已达可评估年龄 → 需重放判定（D3 无腿命中 / D4 理论命中未触发）"
+      }
+    },
+    {
+      "op": "gd.classifyZeroSignalSubBucket",
+      "expectId": "zero_D3D4",
+      "input": {
+        "input": {
+          "bornTooLate": false,
+          "minEvaluableAgeMs": 0,
+          "observedAgeMs": 0
+        }
+      },
+      "expect": {
+        "sub": "D3_OR_D4",
+        "label": "已达可评估年龄 → 需重放判定（D3 无腿命中 / D4 理论命中未触发）"
+      }
+    },
+    {
+      "op": "gd.classifyZeroSignalSubBucket",
+      "expectId": "zero_null",
+      "input": {
+        "input": {
+          "bornTooLate": false,
+          "minEvaluableAgeMs": null,
+          "observedAgeMs": null
+        }
+      },
+      "expect": {
+        "sub": "D3_OR_D4",
+        "label": "已达可评估年龄 → 需重放判定（D3 无腿命中 / D4 理论命中未触发）"
+      }
+    },
+    {
+      "op": "gd.normalizeSignal",
+      "expectId": "ns_gl_blocked",
+      "input": {
+        "sig": {
+          "executed": false,
+          "metadata": {
+            "gateLayer": {
+              "pass": false,
+              "primary": {
+                "code": "c1",
+                "gate": "g1"
+              },
+              "pointType": {
+                "type": "normal"
+              }
+            },
+            "factorCheck": {
+              "gates": [
+                {
+                  "blocked": true
+                },
+                {
+                  "blocked": false
+                },
+                {
+                  "blocked": true
+                }
+              ]
+            },
+            "signalGate": {
+              "triggerNo": 2,
+              "legId": "P26"
+            },
+            "execution_status": "blocked",
+            "execution_reason": "r"
+          }
+        }
+      },
+      "expect": {
+        "executed": false,
+        "pass": false,
+        "primaryCode": "c1",
+        "primaryGate": "g1",
+        "blockedCount": 2,
+        "gates": [
+          {
+            "blocked": true
+          },
+          {
+            "blocked": false
+          },
+          {
+            "blocked": true
+          }
+        ],
+        "triggerNo": 2,
+        "legId": "P26",
+        "pointType": "normal",
+        "executionStatus": "blocked",
+        "executionReason": "r"
+      }
+    },
+    {
+      "op": "gd.normalizeSignal",
+      "expectId": "ns_gl_pass",
+      "input": {
+        "sig": {
+          "executed": true,
+          "metadata": {
+            "gateLayer": {
+              "pass": true,
+              "primary": null
+            },
+            "pointType": {
+              "type": "mm"
+            },
+            "signalGate": {
+              "triggerNo": 0,
+              "legId": ""
+            }
+          }
+        }
+      },
+      "expect": {
+        "executed": true,
+        "pass": true,
+        "primaryCode": null,
+        "primaryGate": null,
+        "blockedCount": 0,
+        "gates": [],
+        "triggerNo": 0,
+        "legId": "",
+        "pointType": "mm",
+        "executionStatus": null,
+        "executionReason": null
+      }
+    },
+    {
+      "op": "gd.normalizeSignal",
+      "expectId": "ns_old_chain",
+      "input": {
+        "sig": {
+          "executed": false,
+          "metadata": {
+            "execution_reason": "legacy"
+          }
+        }
+      },
+      "expect": {
+        "executed": false,
+        "pass": null,
+        "primaryCode": null,
+        "primaryGate": null,
+        "blockedCount": 0,
+        "gates": [],
+        "triggerNo": null,
+        "legId": null,
+        "pointType": null,
+        "executionStatus": null,
+        "executionReason": "legacy"
+      }
+    },
+    {
+      "op": "gd.normalizeSignal",
+      "expectId": "ns_no_meta",
+      "input": {
+        "sig": {
+          "executed": false
+        }
+      },
+      "expect": {
+        "executed": false,
+        "pass": null,
+        "primaryCode": null,
+        "primaryGate": null,
+        "blockedCount": 0,
+        "gates": [],
+        "triggerNo": null,
+        "legId": null,
+        "pointType": null,
+        "executionStatus": null,
+        "executionReason": null
+      }
+    },
+    {
+      "op": "gd.normalizeSignal",
+      "expectId": "ns_gateLayer_no_ptype",
+      "input": {
+        "sig": {
+          "metadata": {
+            "gateLayer": {
+              "pass": null,
+              "pointType": null
+            }
+          }
+        }
+      },
+      "expect": {
+        "executed": false,
+        "pass": false,
+        "primaryCode": null,
+        "primaryGate": null,
+        "blockedCount": 0,
+        "gates": [],
+        "triggerNo": null,
+        "legId": null,
+        "pointType": null,
+        "executionStatus": null,
+        "executionReason": null
+      }
+    },
+    {
+      "op": "gd.legsForReplay",
+      "expectId": "replay_legs",
+      "input": {
+        "buyLegs": [
+          {
+            "id": "P26",
+            "priority": 26,
+            "condition": "tradeCount >= 3",
+            "pointType": "market_maker_regular_pit",
+            "description": "mm"
+          },
+          {
+            "priority": 30,
+            "condition": "c2",
+            "label": "lbl"
+          },
+          {
+            "id": "",
+            "priority": 7,
+            "condition": "c3",
+            "pointType": "",
+            "description": ""
+          },
+          {
+            "id": "dup",
+            "priority": 1,
+            "condition": "c4"
+          },
+          {
+            "id": "dup",
+            "priority": 2,
+            "condition": "c5"
+          }
+        ]
+      },
+      "expect": {
+        "legs": [
+          {
+            "id": "P26",
+            "priority": 26,
+            "condition": "tradeCount >= 3",
+            "pointType": "market_maker_regular_pit",
+            "description": "mm"
+          },
+          {
+            "id": "P30",
+            "priority": 30,
+            "condition": "c2",
+            "pointType": null,
+            "description": "lbl"
+          },
+          {
+            "id": "P7",
+            "priority": 7,
+            "condition": "c3",
+            "pointType": null,
+            "description": ""
+          },
+          {
+            "id": "dup",
+            "priority": 1,
+            "condition": "c4",
+            "pointType": null,
+            "description": ""
+          },
+          {
+            "id": "dup",
+            "priority": 2,
+            "condition": "c5",
+            "pointType": null,
+            "description": ""
+          }
+        ],
+        "byId": {
+          "$jsMap": [
+            [
+              "P26",
+              {
+                "id": "P26",
+                "priority": 26,
+                "condition": "tradeCount >= 3",
+                "pointType": "market_maker_regular_pit",
+                "description": "mm"
+              }
+            ],
+            [
+              "P30",
+              {
+                "id": "P30",
+                "priority": 30,
+                "condition": "c2",
+                "pointType": null,
+                "description": "lbl"
+              }
+            ],
+            [
+              "P7",
+              {
+                "id": "P7",
+                "priority": 7,
+                "condition": "c3",
+                "pointType": null,
+                "description": ""
+              }
+            ],
+            [
+              "dup",
+              {
+                "id": "dup",
+                "priority": 2,
+                "condition": "c5",
+                "pointType": null,
+                "description": ""
+              }
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "op": "gd.legsForReplay",
+      "expectId": "replay_leg_null_throws",
+      "input": {
+        "buyLegs": [
+          null
+        ]
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "TypeError",
+          "message": "Cannot read properties of null (reading 'priority')"
+        }
+      }
+    },
+    {
+      "op": "gd.legsForReplay",
+      "expectId": "replay_leg_undef_throws",
+      "input": {
+        "buyLegs": [
+          {
+            "$jsUndefined": true
+          }
+        ]
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "TypeError",
+          "message": "Cannot read properties of undefined (reading 'priority')"
+        }
+      }
+    },
+    {
+      "op": "gd.pickEarliestShouldBuy",
+      "expectId": "pick_hit",
+      "input": {
+        "hits": [
+          {
+            "legId": "P26",
+            "priority": 26,
+            "tsIso": "2026-01-01T00:00:00.000Z",
+            "priceBnb": 1.2,
+            "anchorTickCount": 5
+          }
+        ],
+        "byId": {
+          "$jsMap": [
+            [
+              "P26",
+              {
+                "id": "P26",
+                "priority": 26,
+                "condition": "tradeCount >= 3",
+                "pointType": "market_maker_regular_pit",
+                "description": "mm"
+              }
+            ],
+            [
+              "P30",
+              {
+                "id": "P30",
+                "priority": 30,
+                "condition": "c2",
+                "pointType": null,
+                "description": "lbl"
+              }
+            ],
+            [
+              "P7",
+              {
+                "id": "P7",
+                "priority": 7,
+                "condition": "c3",
+                "pointType": null,
+                "description": ""
+              }
+            ],
+            [
+              "dup",
+              {
+                "id": "dup",
+                "priority": 2,
+                "condition": "c5",
+                "pointType": null,
+                "description": ""
+              }
+            ]
+          ]
+        }
+      },
+      "expect": {
+        "legId": "P26",
+        "priority": 26,
+        "pointType": "market_maker_regular_pit",
+        "pointTypeLabel": "普通做市币-每块有交易-同块钱包成对买入-台阶式拉盘-中途回调次低价坑",
+        "tsIso": "2026-01-01T00:00:00.000Z",
+        "priceBnb": 1.2,
+        "anchorTickCount": 5
+      }
+    },
+    {
+      "op": "gd.pickEarliestShouldBuy",
+      "expectId": "pick_hit_known",
+      "input": {
+        "hits": [
+          {
+            "legId": "dup",
+            "tsIso": "t",
+            "priceBnb": null,
+            "anchorTickCount": 2
+          }
+        ],
+        "byId": {
+          "$jsMap": [
+            [
+              "P26",
+              {
+                "id": "P26",
+                "priority": 26,
+                "condition": "tradeCount >= 3",
+                "pointType": "market_maker_regular_pit",
+                "description": "mm"
+              }
+            ],
+            [
+              "P30",
+              {
+                "id": "P30",
+                "priority": 30,
+                "condition": "c2",
+                "pointType": null,
+                "description": "lbl"
+              }
+            ],
+            [
+              "P7",
+              {
+                "id": "P7",
+                "priority": 7,
+                "condition": "c3",
+                "pointType": null,
+                "description": ""
+              }
+            ],
+            [
+              "dup",
+              {
+                "id": "dup",
+                "priority": 2,
+                "condition": "c5",
+                "pointType": null,
+                "description": ""
+              }
+            ]
+          ]
+        }
+      },
+      "expect": {
+        "legId": "dup",
+        "priority": 2,
+        "pointType": null,
+        "pointTypeLabel": null,
+        "tsIso": "t",
+        "priceBnb": null,
+        "anchorTickCount": 2
+      }
+    },
+    {
+      "op": "gd.pickEarliestShouldBuy",
+      "expectId": "pick_hit_unknown_leg",
+      "input": {
+        "hits": [
+          {
+            "legId": "Z9",
+            "priority": null,
+            "tsIso": "t"
+          }
+        ],
+        "byId": {
+          "$jsMap": [
+            [
+              "P26",
+              {
+                "id": "P26",
+                "priority": 26,
+                "condition": "tradeCount >= 3",
+                "pointType": "market_maker_regular_pit",
+                "description": "mm"
+              }
+            ],
+            [
+              "P30",
+              {
+                "id": "P30",
+                "priority": 30,
+                "condition": "c2",
+                "pointType": null,
+                "description": "lbl"
+              }
+            ],
+            [
+              "P7",
+              {
+                "id": "P7",
+                "priority": 7,
+                "condition": "c3",
+                "pointType": null,
+                "description": ""
+              }
+            ],
+            [
+              "dup",
+              {
+                "id": "dup",
+                "priority": 2,
+                "condition": "c5",
+                "pointType": null,
+                "description": ""
+              }
+            ]
+          ]
+        }
+      },
+      "expect": {
+        "legId": "Z9",
+        "priority": null,
+        "pointType": null,
+        "pointTypeLabel": null,
+        "tsIso": "t",
+        "priceBnb": null,
+        "anchorTickCount": null
+      }
+    },
+    {
+      "op": "gd.pickEarliestShouldBuy",
+      "expectId": "pick_empty",
+      "input": {
+        "hits": [],
+        "byId": {
+          "$jsMap": [
+            [
+              "P26",
+              {
+                "id": "P26",
+                "priority": 26,
+                "condition": "tradeCount >= 3",
+                "pointType": "market_maker_regular_pit",
+                "description": "mm"
+              }
+            ],
+            [
+              "P30",
+              {
+                "id": "P30",
+                "priority": 30,
+                "condition": "c2",
+                "pointType": null,
+                "description": "lbl"
+              }
+            ],
+            [
+              "P7",
+              {
+                "id": "P7",
+                "priority": 7,
+                "condition": "c3",
+                "pointType": null,
+                "description": ""
+              }
+            ],
+            [
+              "dup",
+              {
+                "id": "dup",
+                "priority": 2,
+                "condition": "c5",
+                "pointType": null,
+                "description": ""
+              }
+            ]
+          ]
+        }
+      },
+      "expect": null
+    },
+    {
+      "op": "gd.toCsv",
+      "expectId": "csv_basic",
+      "input": {
+        "rows": [
+          {
+            "addr": "0xA",
+            "gain": 500,
+            "note": "plain"
+          },
+          {
+            "addr": "0xB",
+            "gain": null,
+            "note": "a,b"
+          },
+          {
+            "addr": "0xC",
+            "note": "say \"hi\""
+          },
+          {
+            "addr": "0xD",
+            "note": "line1\nline2"
+          }
+        ],
+        "columns": [
+          {
+            "key": "addr",
+            "label": "地址"
+          },
+          {
+            "key": "gain",
+            "label": "最高涨幅%"
+          },
+          {
+            "key": "note",
+            "label": "备注"
+          }
+        ]
+      },
+      "expect": "﻿地址,最高涨幅%,备注\n0xA,500,plain\n0xB,,\"a,b\"\n0xC,,\"say \"\"hi\"\"\"\n0xD,,\"line1\nline2\"\n"
+    },
+    {
+      "op": "gd.toCsv",
+      "expectId": "csv_empty",
+      "input": {
+        "rows": [],
+        "columns": [
+          {
+            "key": "addr",
+            "label": "地址"
+          },
+          {
+            "key": "gain",
+            "label": "最高涨幅%"
+          },
+          {
+            "key": "note",
+            "label": "备注"
+          }
+        ]
+      },
+      "expect": "﻿地址,最高涨幅%,备注\n"
+    },
+    {
+      "op": "gd.fmtGateRow",
+      "expectId": "gate_blocked",
+      "input": {
+        "g": {
+          "label": "门A",
+          "hit": true,
+          "activated": true,
+          "blocked": true,
+          "value": 12
+        }
+      },
+      "expect": "门A [命中+激活+拦截] 🚫 12"
+    },
+    {
+      "op": "gd.fmtGateRow",
+      "expectId": "gate_id_only",
+      "input": {
+        "g": {
+          "id": "gid",
+          "hit": false,
+          "activated": false,
+          "blocked": false
+        }
+      },
+      "expect": "gid "
+    },
+    {
+      "op": "gd.fmtGateRow",
+      "expectId": "gate_none",
+      "input": {
+        "g": {
+          "value": "v"
+        }
+      },
+      "expect": "? v"
+    }
+  ]
+}

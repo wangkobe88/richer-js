@@ -15,12 +15,16 @@ use super::normalize::{
 use super::point_type::{
     non_normal_point_type_ids, resolve_point_type_override,
 };
-use super::value::{is_js_integer, js_lte, JsVal};
+use super::value::{is_js_integer, js_lte_checked, JsVal};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ValidationOutcome {
     pub valid: bool,
     pub errors: Vec<String>,
+    /// JS validator threw (e.g. ToPrimitive TypeError); no outcome is returned
+    /// in JS, so HTTP callers map this to 500 with the exact message.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub thrown: Option<String>,
 }
 
 impl ValidationOutcome {
@@ -28,7 +32,21 @@ impl ValidationOutcome {
         Self {
             valid: errors.is_empty(),
             errors,
+            thrown: None,
         }
+    }
+
+    pub fn from_thrown(message: impl Into<String>) -> Self {
+        let message = message.into();
+        Self {
+            valid: false,
+            errors: vec![message.clone()],
+            thrown: Some(message),
+        }
+    }
+
+    pub fn is_thrown(&self) -> bool {
+        self.thrown.is_some()
     }
 }
 
@@ -67,29 +85,24 @@ pub fn validate_legs_value(side: &JsVal, legs: &JsVal, key_sets: &FactorKeySets)
     let is_buy = matches!(side, JsVal::String(s) if s == "buy");
     let is_sell = matches!(side, JsVal::String(s) if s == "sell");
     if !is_buy && !is_sell {
-        return ValidationOutcome {
-            valid: false,
-            errors: vec![format!(
-                "side 必须是 'buy' 或 'sell'，实际 {}",
-                side.js_json_stringify()
-            )],
-        };
+        return ValidationOutcome::from_errors(vec![format!(
+            "side 必须是 'buy' 或 'sell'，实际 {}",
+            side.js_json_stringify()
+        )]);
     }
     let side_str = if is_buy { "buy" } else { "sell" };
     let legs_arr: &[JsVal] = match legs {
         JsVal::Array(items) => items.as_slice(),
         _ => {
-            return ValidationOutcome {
-                valid: false,
-                errors: vec!["腿集合必须是非空数组（空腿条目无意义）".to_string()],
-            };
+            return ValidationOutcome::from_errors(vec![
+                "腿集合必须是非空数组（空腿条目无意义）".to_string(),
+            ]);
         }
     };
     if legs_arr.is_empty() {
-        return ValidationOutcome {
-            valid: false,
-            errors: vec!["腿集合必须是非空数组（空腿条目无意义）".to_string()],
-        };
+        return ValidationOutcome::from_errors(vec![
+            "腿集合必须是非空数组（空腿条目无意义）".to_string(),
+        ]);
     }
     let evaluator = ConditionEvaluator::new();
     let mut errors: Vec<String> = Vec::new();
@@ -124,13 +137,21 @@ pub fn validate_legs_value(side: &JsVal, legs: &JsVal, key_sets: &FactorKeySets)
         // C84 mutual exclusion
         let trig = leg.prop("narrativeTriggerCondition");
         let call = leg.prop("narrativeCallCondition");
-        if !js_trim(&trig.js_or_empty_string()).is_empty()
-            && !js_trim(&call.js_or_empty_string()).is_empty()
-        {
-            errors.push(format!(
-                "腿[{}] narrativeTriggerCondition 与 narrativeCallCondition 互斥（C84：触发轮后台分析新链 vs fire 同步直调旧链）",
-                i
-            ));
+        let trig_s = match trig.js_or_empty_string_checked() {
+            Ok(s) => s,
+            Err(e) => return ValidationOutcome::from_thrown(e),
+        };
+        if !js_trim(&trig_s).is_empty() {
+            let call_s = match call.js_or_empty_string_checked() {
+                Ok(s) => s,
+                Err(e) => return ValidationOutcome::from_thrown(e),
+            };
+            if !js_trim(&call_s).is_empty() {
+                errors.push(format!(
+                    "腿[{}] narrativeTriggerCondition 与 narrativeCallCondition 互斥（C84：触发轮后台分析新链 vs fire 同步直调旧链）",
+                    i
+                ));
+            }
         }
         // buyPhase
         let buy_phase = leg.prop("buyPhase");
@@ -151,11 +172,17 @@ pub fn validate_legs_value(side: &JsVal, legs: &JsVal, key_sets: &FactorKeySets)
         // debounce
         if side_str == "sell" {
             let sld = normalize_sell_leg_debounce(leg);
+            if let Some(t) = sld.thrown {
+                return ValidationOutcome::from_thrown(t);
+            }
             if let Some(e) = sld.error {
                 errors.push(format!("腿[{}] {}（T109/T263 卖腿去抖）", i, e));
             }
         } else {
             let sd = normalize_sell_debounce(&leg.prop("sellDebounce"));
+            if let Some(t) = sd.thrown {
+                return ValidationOutcome::from_thrown(t);
+            }
             if let Some(e) = sd.error {
                 errors.push(format!("腿[{}] {}（T109 卖腿确认去抖段）", i, e));
             } else if sd.normalized.is_some() {
@@ -175,13 +202,18 @@ pub fn validate_legs_value(side: &JsVal, legs: &JsVal, key_sets: &FactorKeySets)
         }
         // sellKind / passGate
         let sell_kind_norm = normalize_sell_kind(leg, side_str);
+        if let Some(t) = sell_kind_norm.thrown {
+            return ValidationOutcome::from_thrown(t);
+        }
         if let Some(e) = sell_kind_norm.error {
             errors.push(format!("腿[{}] {}（T29X 卖出信号二分类）", i, e));
         }
         // cheatCheckCondition only-buy
-        if !js_trim(&leg.prop("cheatCheckCondition").js_or_empty_string()).is_empty()
-            && side_str != "buy"
-        {
+        let cheat_s = match leg.prop("cheatCheckCondition").js_or_empty_string_checked() {
+            Ok(s) => s,
+            Err(e) => return ValidationOutcome::from_thrown(e),
+        };
+        if !js_trim(&cheat_s).is_empty() && side_str != "buy" {
             errors.push(format!(
                 "腿[{}] 非买腿携带 cheatCheckCondition（CD158 买信号驱动作弊门：该字段仅买腿可配）",
                 i
@@ -210,6 +242,9 @@ pub fn validate_legs_value(side: &JsVal, legs: &JsVal, key_sets: &FactorKeySets)
         }
         // signalGate
         let sg = normalize_signal_gate(&leg.prop("signalGate"));
+        if let Some(t) = sg.thrown {
+            return ValidationOutcome::from_thrown(t);
+        }
         if let Some(e) = sg.error {
             errors.push(format!("腿[{}] {}（T117 信号源门链）", i, e));
         } else if let Some(sg_norm) = sg.normalized {
@@ -219,13 +254,16 @@ pub fn validate_legs_value(side: &JsVal, legs: &JsVal, key_sets: &FactorKeySets)
                     i
                 ));
             } else {
-                let conflicts: Vec<&str> = SG_CONFLICT_FIELDS
-                    .iter()
-                    .filter(|f| {
-                        !js_trim(&leg.prop(f).js_or_empty_string()).is_empty()
-                    })
-                    .copied()
-                    .collect();
+                let mut conflicts: Vec<&str> = Vec::new();
+                for f in SG_CONFLICT_FIELDS {
+                    let s = match leg.prop(f).js_or_empty_string_checked() {
+                        Ok(s) => s,
+                        Err(e) => return ValidationOutcome::from_thrown(e),
+                    };
+                    if !js_trim(&s).is_empty() {
+                        conflicts.push(*f);
+                    }
+                }
                 if !conflicts.is_empty() {
                     errors.push(format!(
                         "腿[{}] signalGate 与 {} 互斥（T117：纯盘面门链 vs 旧链路门字段，并存行为未定义）",
@@ -303,9 +341,11 @@ pub fn validate_legs(side: &str, legs: &JsVal, key_sets: &FactorKeySets) -> Vali
 }
 
 /// `validateBurstCooldownSection(bc)`.
-pub fn validate_burst_cooldown_section(bc: &JsVal) -> Vec<String> {
+pub fn validate_burst_cooldown_section(bc: &JsVal) -> ValidationOutcome {
     if !bc.is_object_like() || bc.as_array().is_some() {
-        return vec!["burstCooldown 段形状非法（须为对象；{}=全默认启用）".to_string()];
+        return ValidationOutcome::from_errors(vec![
+            "burstCooldown 段形状非法（须为对象；{}=全默认启用）".to_string(),
+        ]);
     }
     let mut errors = Vec::new();
     let check1_sec = bc.prop("check1Sec");
@@ -350,25 +390,33 @@ pub fn validate_burst_cooldown_section(bc: &JsVal) -> Vec<String> {
             "burstCooldown.check2MinAbsorbBnb 须为数值 [0,100]（批2 承接冷盘线 BNB）".to_string(),
         );
     }
-    if js_lte(&c2, &c1) {
+    let c2_le_c1 = match js_lte_checked(&c2, &c1) {
+        Ok(v) => v,
+        Err(e) => return ValidationOutcome::from_thrown(e),
+    };
+    if c2_le_c1 {
+        let c2s = match c2.js_to_string_checked() {
+            Ok(s) => s,
+            Err(e) => return ValidationOutcome::from_thrown(e),
+        };
+        let c1s = match c1.js_to_string_checked() {
+            Ok(s) => s,
+            Err(e) => return ValidationOutcome::from_thrown(e),
+        };
         errors.push(format!(
             "burstCooldown.check2Sec({}) 必须大于 check1Sec({})——批2 观察段为空则快线/兜底永不可达",
-            c2.js_to_string(),
-            c1.js_to_string()
+            c2s, c1s
         ));
     }
-    errors
+    ValidationOutcome::from_errors(errors)
 }
 
 /// `validatePack(definition)`.
 pub fn validate_pack(definition: &JsVal, key_sets: &FactorKeySets) -> ValidationOutcome {
     if !definition.is_plain_object() {
-        return ValidationOutcome {
-            valid: false,
-            errors: vec![
-                "definition 须为对象（策略包：buyLegs/sellLegs/burstCooldown/modules）".to_string(),
-            ],
-        };
+        return ValidationOutcome::from_errors(vec![
+            "definition 须为对象（策略包：buyLegs/sellLegs/burstCooldown/modules）".to_string(),
+        ]);
     }
     let mut errors = Vec::new();
     let unknown_keys: Vec<String> = definition
@@ -388,14 +436,22 @@ pub fn validate_pack(definition: &JsVal, key_sets: &FactorKeySets) -> Validation
     if !buy_is_array || buy_legs.as_array().map(|a| a.is_empty()).unwrap_or(true) {
         errors.push("buyLegs 必须是非空数组".to_string());
     } else {
-        errors.extend(validate_legs("buy", &buy_legs, key_sets).errors);
+        let out = validate_legs("buy", &buy_legs, key_sets);
+        if let Some(t) = out.thrown {
+            return ValidationOutcome::from_thrown(t);
+        }
+        errors.extend(out.errors);
     }
     let sell_legs = definition.prop("sellLegs");
     let sell_is_array = sell_legs.as_array().is_some();
     if !sell_is_array || sell_legs.as_array().map(|a| a.is_empty()).unwrap_or(true) {
         errors.push("sellLegs 必须是非空数组".to_string());
     } else {
-        errors.extend(validate_legs("sell", &sell_legs, key_sets).errors);
+        let out = validate_legs("sell", &sell_legs, key_sets);
+        if let Some(t) = out.thrown {
+            return ValidationOutcome::from_thrown(t);
+        }
+        errors.extend(out.errors);
     }
     let stall_close = definition.prop("stallClose");
     if !matches!(stall_close, JsVal::Undefined | JsVal::Null) {
@@ -403,7 +459,11 @@ pub fn validate_pack(definition: &JsVal, key_sets: &FactorKeySets) -> Validation
     }
     let burst = definition.prop("burstCooldown");
     if !matches!(burst, JsVal::Undefined | JsVal::Null) {
-        errors.extend(validate_burst_cooldown_section(&burst));
+        let out = validate_burst_cooldown_section(&burst);
+        if let Some(t) = out.thrown {
+            return ValidationOutcome::from_thrown(t);
+        }
+        errors.extend(out.errors);
     }
     let gate_policy = definition.prop("gatePolicy");
     if !matches!(gate_policy, JsVal::Undefined | JsVal::Null) {

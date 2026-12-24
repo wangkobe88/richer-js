@@ -101,20 +101,14 @@ pub fn build_keyset_query(token: &str, platform: &str, cursor: f64, head_anchor:
 /// JS `||`: 0/NaN/undefined fall back to 1,000,000.
 pub fn resolve_max_tick_rows(config_value: Option<&JsonValue>) -> f64 {
     const DEFAULT: f64 = (MAX_TICK_PAGES as f64) * (TICK_PAGE_SIZE as f64);
+    // JS: `maxTickRows = backtest.maxTickRows || 1_000_000`. A truthy value is
+    // kept as-is and compared with `rows > maxTickRows` (JS numeric coercion):
+    // e.g. non-numeric string "abc" → NaN → comparison always false (guard
+    // never trips); "100" → 100; `[]` → 0. Mirror that by returning JS
+    // `Number(v)` for truthy inputs (NaN preserved), not falling back to default.
     match config_value {
-        Some(v) => {
-            if v.truthy() {
-                let n = v.js_to_number();
-                if n.is_finite() {
-                    n
-                } else {
-                    DEFAULT
-                }
-            } else {
-                DEFAULT
-            }
-        }
-        None => DEFAULT,
+        Some(v) if v.truthy() => v.js_to_number(),
+        _ => DEFAULT,
     }
 }
 

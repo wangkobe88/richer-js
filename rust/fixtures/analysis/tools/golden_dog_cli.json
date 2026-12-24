@@ -1,0 +1,2553 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "tools.golden_dog_run_cli",
+  "generatedBy": "scripts/rust-parity/record-m3-tools-cli-fixtures.cjs",
+  "baselineCommit": "093732b3",
+  "spec": "docs/rust-migration/specs/tools/analysis-tools.md",
+  "specSha256": "128a8a040c166e21883f5b7675b444b47d7ad88f010b229ddc3c02abcde5a741",
+  "nodeVersion": "v23.4.0",
+  "clock": 1767225600000,
+  "sourceSha256": {
+    "scripts/buy-point/mine-ladder.mjs": "8042699b985b9ec1742ea5f31da7f488aefd47b8303eb214b7ae9c127b334ae3",
+    "scripts/golden-dog-miss/lib.mjs": "8e6f31adb47b3c36102e498622be78ba4bfbaae3344d454aeda32aeb330cf929",
+    "scripts/golden-dog-miss/run.mjs": "7c16bea3275bb67606e9aa41659f18af0e20a5afaf1dcb7a4c3b00ed055e4fd2"
+  },
+  "sandbox": "scripts/rust-parity/m3-tools-golden-dog-sandbox.cjs",
+  "encoding": "core-fixture-codec.cjs",
+  "rootPlaceholder": "__ROOT__",
+  "cases": [
+    {
+      "id": "gd_exp_deep_dry",
+      "description": "exp --deep --dry：null 报告字段（最终/峰值市值）、无 pointType 的 D4 摘要、快出内盘剔除、banner 单次",
+      "args": [
+        "--exp",
+        "exp-12345678",
+        "--deep",
+        "--dry"
+      ],
+      "tables": {
+        "experiments": [
+          {
+            "id": "exp-12345678",
+            "experiment_name": "exp",
+            "status": "stopped",
+            "stopped_at": "2026-01-02T00:00:00Z",
+            "config": {
+              "strategyId": "11111111-1111-1111-1111-111111111111"
+            }
+          }
+        ],
+        "experiment_tokens": [
+          {
+            "experiment_id": "exp-12345678",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": "AAA",
+            "platform": "fourmeme",
+            "status": "sold",
+            "discovered_at": "2026-01-01T00:00:00.000Z"
+          },
+          {
+            "experiment_id": "exp-12345678",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "token_symbol": "BBB",
+            "platform": "flap",
+            "status": "discovered",
+            "discovered_at": "2026-01-01T00:00:00.000Z"
+          },
+          {
+            "experiment_id": "exp-12345678",
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "token_symbol": "CCC",
+            "platform": "flap",
+            "status": "discovered",
+            "discovered_at": "2026-01-01T01:00:00.000Z"
+          },
+          {
+            "experiment_id": "exp-12345678",
+            "token_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+            "token_symbol": "DDD",
+            "platform": "fourmeme",
+            "status": "discovered",
+            "discovered_at": "2026-01-01T02:00:00.000Z"
+          },
+          {
+            "experiment_id": "exp-12345678",
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "token_symbol": null,
+            "platform": "fourmeme",
+            "status": "discovered",
+            "discovered_at": "2026-01-01T03:00:00.000Z"
+          }
+        ],
+        "token_profiles": [
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "category": "quality",
+            "peak_mcap_usd": 9000,
+            "max_change_percent": 900,
+            "final_change_percent": 800,
+            "classifier_version": "bsc-v3"
+          },
+          {
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "category": "wash",
+            "peak_mcap_usd": 9000,
+            "max_change_percent": 2000,
+            "final_change_percent": 1,
+            "classifier_version": "bsc-v3"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "category": "quality",
+            "peak_mcap_usd": null,
+            "max_change_percent": 900,
+            "final_change_percent": null,
+            "classifier_version": "bsc-v3"
+          },
+          {
+            "token_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+            "category": "quality",
+            "peak_mcap_usd": 5000,
+            "max_change_percent": 700,
+            "final_change_percent": 100,
+            "classifier_version": "bsc-v3"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "category": "quality",
+            "peak_mcap_usd": null,
+            "max_change_percent": 600,
+            "final_change_percent": null,
+            "classifier_version": "bsc-v3"
+          }
+        ],
+        "wss_events": [
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "kind": "token_create",
+            "platform": "fourmeme",
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "payload": {
+              "blockNumber": 100,
+              "symbol": "AAA",
+              "totalSupply": 1000
+            }
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "kind": "token_create",
+            "platform": "flap",
+            "block_time": "2026-01-01T01:00:00.000Z",
+            "payload": {
+              "blockNumber": 200,
+              "symbol": "CCC"
+            }
+          },
+          {
+            "token_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+            "kind": "token_create",
+            "platform": "fourmeme",
+            "block_time": "2026-01-01T02:00:00.000Z",
+            "payload": {
+              "blockNumber": 500,
+              "symbol": "DDD",
+              "totalSupply": 1000
+            }
+          },
+          {
+            "token_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+            "kind": "graduation",
+            "platform": "fourmeme",
+            "block_time": "2026-01-01T02:00:01.000Z",
+            "payload": {
+              "blockNumber": 502
+            }
+          }
+        ],
+        "strategy_library": [
+          {
+            "id": "11111111-1111-1111-1111-111111111111",
+            "name": "trading-standard-v1",
+            "version": 7,
+            "updated_at": "2026-01-01T00:00:00Z",
+            "definition": {
+              "modules": {
+                "cheatCheck": "v2",
+                "buyPointCheck": "v2"
+              },
+              "buyLegs": [
+                {
+                  "id": "P1",
+                  "priority": 1,
+                  "condition": "tradeCount >= 1"
+                },
+                {
+                  "id": "P2",
+                  "priority": 2,
+                  "condition": "tradeCount >= 999"
+                }
+              ],
+              "sellLegs": []
+            }
+          }
+        ],
+        "strategy_signals": [],
+        "wss_price_ticks": [
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 100,
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000001",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.05,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 101,
+            "block_time": "2026-01-01T00:00:00.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000002",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 102,
+            "block_time": "2026-01-01T00:00:01.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000003",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.15,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 103,
+            "block_time": "2026-01-01T00:00:01.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000004",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.2,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 104,
+            "block_time": "2026-01-01T00:00:02.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000005",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 100,
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000001",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.05,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 101,
+            "block_time": "2026-01-01T00:00:00.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000002",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 102,
+            "block_time": "2026-01-01T00:00:01.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000003",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.15,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 103,
+            "block_time": "2026-01-01T00:00:01.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000004",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.2,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 104,
+            "block_time": "2026-01-01T00:00:02.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000005",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 100,
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000001",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.05,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 101,
+            "block_time": "2026-01-01T00:00:00.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000002",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 102,
+            "block_time": "2026-01-01T00:00:01.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000003",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.15,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 103,
+            "block_time": "2026-01-01T00:00:01.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000004",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.2,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 104,
+            "block_time": "2026-01-01T00:00:02.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000005",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          }
+        ]
+      },
+      "expect": {
+        "exitCode": 0,
+        "stdout": [
+          "== 宇宙 == exp 实验 exp-1234；token 数=5（去重 5）",
+          "== 金狗 == 涨幅 ≥ 500% 且 分类在场 ∉ {wash,high_mcap_wash,pump_dump} 且 非快出内盘(<4块)：3 只（快出内盘剔除 1 只）",
+          "   0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  AAA        900%  quality [sold]",
+          "   0xcccccccccccccccccccccccccccccccccccccccc  CCC        900%  quality [discovered]",
+          "   0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee             600%  quality [discovered]",
+          "   [剔除·快出内盘 2块] 0xdddddddddddddddddddddddddddddddddddddddd  DDD        700%  quality",
+          "== 策略包 == trading-standard-v1 v7（买 2/2 腿，已按实验有效激活类型过滤）| age 并集=无界 | 激活类型=market_maker_rhythm_pit,mm_early_organic_momentum,high_momentum_cool_turnover,market_maker_regular_pit,mm_early_sellpoint,mm_early_confirm,market_maker_late_pit,quiet_hold_low_turnover,epr_absorption,early_pullback_hold_refined,normal",
+          "\n[dry-run] 未写文件；输出目录 = __ROOT__/scripts/golden-dog-miss/data/2026-01-01T00-00-00-000Z",
+          "\n== 分桶汇总 ==",
+          "   A: 1",
+          "   D·D4: 2",
+          "\n== 理论命中但未买（D4，重点 review） == 2 只",
+          "   0xcccccccccccccccccccccccccccccccccccccccc CCC        900% → P1  @ 2026-01-01T00:00:00.000Z",
+          "   0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee            600% → P1  @ 2026-01-01T00:00:00.000Z"
+        ],
+        "stderr": [],
+        "files": {}
+      }
+    },
+    {
+      "id": "gd_exp_deep_write_files",
+      "description": "exp --deep 非 dry：golden-dogs.json / golden-dogs.csv / report.md / excluded-fast-graduation.json 逐字节",
+      "args": [
+        "--exp",
+        "exp-12345678",
+        "--deep"
+      ],
+      "tables": {
+        "experiments": [
+          {
+            "id": "exp-12345678",
+            "experiment_name": "exp",
+            "status": "stopped",
+            "stopped_at": "2026-01-02T00:00:00Z",
+            "config": {
+              "strategyId": "11111111-1111-1111-1111-111111111111"
+            }
+          }
+        ],
+        "experiment_tokens": [
+          {
+            "experiment_id": "exp-12345678",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": "AAA",
+            "platform": "fourmeme",
+            "status": "sold",
+            "discovered_at": "2026-01-01T00:00:00.000Z"
+          },
+          {
+            "experiment_id": "exp-12345678",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "token_symbol": "BBB",
+            "platform": "flap",
+            "status": "discovered",
+            "discovered_at": "2026-01-01T00:00:00.000Z"
+          },
+          {
+            "experiment_id": "exp-12345678",
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "token_symbol": "CCC",
+            "platform": "flap",
+            "status": "discovered",
+            "discovered_at": "2026-01-01T01:00:00.000Z"
+          },
+          {
+            "experiment_id": "exp-12345678",
+            "token_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+            "token_symbol": "DDD",
+            "platform": "fourmeme",
+            "status": "discovered",
+            "discovered_at": "2026-01-01T02:00:00.000Z"
+          },
+          {
+            "experiment_id": "exp-12345678",
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "token_symbol": null,
+            "platform": "fourmeme",
+            "status": "discovered",
+            "discovered_at": "2026-01-01T03:00:00.000Z"
+          }
+        ],
+        "token_profiles": [
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "category": "quality",
+            "peak_mcap_usd": 9000,
+            "max_change_percent": 900,
+            "final_change_percent": 800,
+            "classifier_version": "bsc-v3"
+          },
+          {
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "category": "wash",
+            "peak_mcap_usd": 9000,
+            "max_change_percent": 2000,
+            "final_change_percent": 1,
+            "classifier_version": "bsc-v3"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "category": "quality",
+            "peak_mcap_usd": null,
+            "max_change_percent": 900,
+            "final_change_percent": null,
+            "classifier_version": "bsc-v3"
+          },
+          {
+            "token_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+            "category": "quality",
+            "peak_mcap_usd": 5000,
+            "max_change_percent": 700,
+            "final_change_percent": 100,
+            "classifier_version": "bsc-v3"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "category": "quality",
+            "peak_mcap_usd": null,
+            "max_change_percent": 600,
+            "final_change_percent": null,
+            "classifier_version": "bsc-v3"
+          }
+        ],
+        "wss_events": [
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "kind": "token_create",
+            "platform": "fourmeme",
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "payload": {
+              "blockNumber": 100,
+              "symbol": "AAA",
+              "totalSupply": 1000
+            }
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "kind": "token_create",
+            "platform": "flap",
+            "block_time": "2026-01-01T01:00:00.000Z",
+            "payload": {
+              "blockNumber": 200,
+              "symbol": "CCC"
+            }
+          },
+          {
+            "token_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+            "kind": "token_create",
+            "platform": "fourmeme",
+            "block_time": "2026-01-01T02:00:00.000Z",
+            "payload": {
+              "blockNumber": 500,
+              "symbol": "DDD",
+              "totalSupply": 1000
+            }
+          },
+          {
+            "token_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+            "kind": "graduation",
+            "platform": "fourmeme",
+            "block_time": "2026-01-01T02:00:01.000Z",
+            "payload": {
+              "blockNumber": 502
+            }
+          }
+        ],
+        "strategy_library": [
+          {
+            "id": "11111111-1111-1111-1111-111111111111",
+            "name": "trading-standard-v1",
+            "version": 7,
+            "updated_at": "2026-01-01T00:00:00Z",
+            "definition": {
+              "modules": {
+                "cheatCheck": "v2",
+                "buyPointCheck": "v2"
+              },
+              "buyLegs": [
+                {
+                  "id": "P1",
+                  "priority": 1,
+                  "condition": "tradeCount >= 1"
+                },
+                {
+                  "id": "P2",
+                  "priority": 2,
+                  "condition": "tradeCount >= 999"
+                }
+              ],
+              "sellLegs": []
+            }
+          }
+        ],
+        "strategy_signals": [],
+        "wss_price_ticks": [
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 100,
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000001",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.05,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 101,
+            "block_time": "2026-01-01T00:00:00.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000002",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 102,
+            "block_time": "2026-01-01T00:00:01.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000003",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.15,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 103,
+            "block_time": "2026-01-01T00:00:01.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000004",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.2,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 104,
+            "block_time": "2026-01-01T00:00:02.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000005",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 100,
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000001",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.05,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 101,
+            "block_time": "2026-01-01T00:00:00.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000002",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 102,
+            "block_time": "2026-01-01T00:00:01.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000003",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.15,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 103,
+            "block_time": "2026-01-01T00:00:01.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000004",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.2,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 104,
+            "block_time": "2026-01-01T00:00:02.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000005",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 100,
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000001",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.05,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 101,
+            "block_time": "2026-01-01T00:00:00.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000002",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 102,
+            "block_time": "2026-01-01T00:00:01.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000003",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.15,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 103,
+            "block_time": "2026-01-01T00:00:01.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000004",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.2,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 104,
+            "block_time": "2026-01-01T00:00:02.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000005",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          }
+        ]
+      },
+      "expect": {
+        "exitCode": 0,
+        "stdout": [
+          "== 宇宙 == exp 实验 exp-1234；token 数=5（去重 5）",
+          "== 金狗 == 涨幅 ≥ 500% 且 分类在场 ∉ {wash,high_mcap_wash,pump_dump} 且 非快出内盘(<4块)：3 只（快出内盘剔除 1 只）",
+          "   0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  AAA        900%  quality [sold]",
+          "   0xcccccccccccccccccccccccccccccccccccccccc  CCC        900%  quality [discovered]",
+          "   0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee             600%  quality [discovered]",
+          "   [剔除·快出内盘 2块] 0xdddddddddddddddddddddddddddddddddddddddd  DDD        700%  quality",
+          "== 策略包 == trading-standard-v1 v7（买 2/2 腿，已按实验有效激活类型过滤）| age 并集=无界 | 激活类型=market_maker_rhythm_pit,mm_early_organic_momentum,high_momentum_cool_turnover,market_maker_regular_pit,mm_early_sellpoint,mm_early_confirm,market_maker_late_pit,quiet_hold_low_turnover,epr_absorption,early_pullback_hold_refined,normal",
+          "\n== 输出 == __ROOT__/scripts/golden-dog-miss/data/2026-01-01T00-00-00-000Z/",
+          "   golden-dogs.json / golden-dogs.csv / report.md",
+          "\n== 分桶汇总 ==",
+          "   A: 1",
+          "   D·D4: 2",
+          "\n== 理论命中但未买（D4，重点 review） == 2 只",
+          "   0xcccccccccccccccccccccccccccccccccccccccc CCC        900% → P1  @ 2026-01-01T00:00:00.000Z",
+          "   0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee            600% → P1  @ 2026-01-01T00:00:00.000Z"
+        ],
+        "stderr": [],
+        "files": {
+          "scripts/golden-dog-miss/data/2026-01-01T00-00-00-000Z/excluded-fast-graduation.json": "[\n  {\n    \"address\": \"0xdddddddddddddddddddddddddddddddddddddddd\",\n    \"symbol\": \"DDD\",\n    \"status\": \"discovered\",\n    \"platform\": \"fourmeme\",\n    \"category\": \"quality\",\n    \"max_change_percent\": 700,\n    \"final_change_percent\": 100,\n    \"peak_mcap_usd\": 5000,\n    \"categoryLabel\": \"优质\",\n    \"graduationBlock\": 502,\n    \"createBlock\": 500,\n    \"blocksToGraduation\": 2,\n    \"excludeReason\": \"fast_graduation\"\n  }\n]",
+          "scripts/golden-dog-miss/data/2026-01-01T00-00-00-000Z/golden-dogs.json": "[\n  {\n    \"address\": \"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n    \"symbol\": \"AAA\",\n    \"status\": \"sold\",\n    \"platform\": \"fourmeme\",\n    \"category\": \"quality\",\n    \"max_change_percent\": 900,\n    \"final_change_percent\": 800,\n    \"peak_mcap_usd\": 9000,\n    \"categoryLabel\": \"优质\",\n    \"bucket\": \"A\",\n    \"label\": \"已买入（非漏）\",\n    \"primary_code\": null,\n    \"signal_count\": 0,\n    \"should_buy_leg\": null,\n    \"should_buy_type\": null,\n    \"should_buy_ts\": null,\n    \"signals\": []\n  },\n  {\n    \"address\": \"0xcccccccccccccccccccccccccccccccccccccccc\",\n    \"symbol\": \"CCC\",\n    \"status\": \"discovered\",\n    \"platform\": \"flap\",\n    \"category\": \"quality\",\n    \"max_change_percent\": 900,\n    \"final_change_percent\": null,\n    \"peak_mcap_usd\": null,\n    \"categoryLabel\": \"优质\",\n    \"bucket\": \"D\",\n    \"label\": \"零信号但理论命中：P1 @ 2026-01-01T00:00:00.000Z\",\n    \"primary_code\": null,\n    \"signal_count\": 0,\n    \"should_buy_leg\": \"P1\",\n    \"should_buy_type\": null,\n    \"should_buy_ts\": \"2026-01-01T00:00:00.000Z\",\n    \"signals\": [],\n    \"sub\": \"D4\",\n    \"tickCount\": 5,\n    \"replayHits\": [\n      {\n        \"legId\": \"P1\",\n        \"priority\": 1,\n        \"tsIso\": \"2026-01-01T00:00:00.000Z\",\n        \"priceBnb\": 1\n      }\n    ]\n  },\n  {\n    \"address\": \"0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\n    \"symbol\": \"\",\n    \"status\": \"discovered\",\n    \"platform\": \"fourmeme\",\n    \"category\": \"quality\",\n    \"max_change_percent\": 600,\n    \"final_change_percent\": null,\n    \"peak_mcap_usd\": null,\n    \"categoryLabel\": \"优质\",\n    \"bucket\": \"D\",\n    \"label\": \"零信号但理论命中：P1 @ 2026-01-01T00:00:00.000Z\",\n    \"primary_code\": null,\n    \"signal_count\": 0,\n    \"should_buy_leg\": \"P1\",\n    \"should_buy_type\": null,\n    \"should_buy_ts\": \"2026-01-01T00:00:00.000Z\",\n    \"signals\": [],\n    \"sub\": \"D4\",\n    \"tickCount\": 5,\n    \"replayHits\": [\n      {\n        \"legId\": \"P1\",\n        \"priority\": 1,\n        \"tsIso\": \"2026-01-01T00:00:00.000Z\",\n        \"priceBnb\": 1\n      }\n    ]\n  }\n]",
+          "scripts/golden-dog-miss/data/2026-01-01T00-00-00-000Z/golden-dogs.csv": "﻿地址,代号,最高涨幅%,最终涨幅%,分类,峰值市值USD,漏买分桶,主拒门,信号数,该买腿,该买类型,该买时刻\n0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,AAA,900,800,quality,9000,A,,0,,,\n0xcccccccccccccccccccccccccccccccccccccccc,CCC,900,,quality,,D,,0,P1,,2026-01-01T00:00:00.000Z\n0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee,,600,,quality,,D,,0,P1,,2026-01-01T00:00:00.000Z\n",
+          "scripts/golden-dog-miss/data/2026-01-01T00-00-00-000Z/report.md": "# 金狗漏买定位报告\n\n- 模式：exp 实验 `exp-12345678`\n- 策略包：trading-standard-v1 v7\n- 圈金狗：最高涨幅 ≥ 500% 且 分类在场 ∉ {wash, high_mcap_wash, pump_dump} 且 非快出内盘（token_create块→graduation块跨度 < 4 块）\n- 快出内盘剔除：0xdddddddddddddddddddddddddddddddddddddddd(2块, 700%)\n- 生成：2026-01-01T00:00:00.000Z\n\n## AAA `0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`\n\n- 最高涨幅 900% / 最终 800% / 分类 quality / 峰值市值 $9000\n- 分桶：**A** 已买入（非漏）\n\n## CCC `0xcccccccccccccccccccccccccccccccccccccccc`\n\n- 最高涨幅 900% / 最终 -% / 分类 quality / 峰值市值 $-\n- 分桶：**D** 零信号但理论命中：P1 @ 2026-01-01T00:00:00.000Z\n- 该买腿：P1 @ 2026-01-01T00:00:00.000Z\n\n## 0xeeeeeeee `0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee`\n\n- 最高涨幅 600% / 最终 -% / 分类 quality / 峰值市值 $-\n- 分桶：**D** 零信号但理论命中：P1 @ 2026-01-01T00:00:00.000Z\n- 该买腿：P1 @ 2026-01-01T00:00:00.000Z\n"
+        }
+      }
+    },
+    {
+      "id": "gd_window_list",
+      "description": "window --list：仅圈金狗 + excluded-fast-graduation.json",
+      "args": [
+        "--window",
+        "2026-01-01T00:00:00Z",
+        "2026-01-02T00:00:00Z",
+        "--list"
+      ],
+      "tables": {
+        "experiments": [
+          {
+            "id": "exp-12345678",
+            "experiment_name": "exp",
+            "status": "stopped",
+            "stopped_at": "2026-01-02T00:00:00Z",
+            "config": {
+              "strategyId": "11111111-1111-1111-1111-111111111111"
+            }
+          }
+        ],
+        "experiment_tokens": [
+          {
+            "experiment_id": "exp-12345678",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": "AAA",
+            "platform": "fourmeme",
+            "status": "sold",
+            "discovered_at": "2026-01-01T00:00:00.000Z"
+          },
+          {
+            "experiment_id": "exp-12345678",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "token_symbol": "BBB",
+            "platform": "flap",
+            "status": "discovered",
+            "discovered_at": "2026-01-01T00:00:00.000Z"
+          },
+          {
+            "experiment_id": "exp-12345678",
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "token_symbol": "CCC",
+            "platform": "flap",
+            "status": "discovered",
+            "discovered_at": "2026-01-01T01:00:00.000Z"
+          },
+          {
+            "experiment_id": "exp-12345678",
+            "token_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+            "token_symbol": "DDD",
+            "platform": "fourmeme",
+            "status": "discovered",
+            "discovered_at": "2026-01-01T02:00:00.000Z"
+          },
+          {
+            "experiment_id": "exp-12345678",
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "token_symbol": null,
+            "platform": "fourmeme",
+            "status": "discovered",
+            "discovered_at": "2026-01-01T03:00:00.000Z"
+          }
+        ],
+        "token_profiles": [
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "category": "quality",
+            "peak_mcap_usd": 9000,
+            "max_change_percent": 900,
+            "final_change_percent": 800,
+            "classifier_version": "bsc-v3"
+          },
+          {
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "category": "wash",
+            "peak_mcap_usd": 9000,
+            "max_change_percent": 2000,
+            "final_change_percent": 1,
+            "classifier_version": "bsc-v3"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "category": "quality",
+            "peak_mcap_usd": null,
+            "max_change_percent": 900,
+            "final_change_percent": null,
+            "classifier_version": "bsc-v3"
+          },
+          {
+            "token_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+            "category": "quality",
+            "peak_mcap_usd": 5000,
+            "max_change_percent": 700,
+            "final_change_percent": 100,
+            "classifier_version": "bsc-v3"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "category": "quality",
+            "peak_mcap_usd": null,
+            "max_change_percent": 600,
+            "final_change_percent": null,
+            "classifier_version": "bsc-v3"
+          }
+        ],
+        "wss_events": [
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "kind": "token_create",
+            "platform": "flap",
+            "block_time": "2026-01-01T01:00:00.000Z",
+            "payload": {
+              "blockNumber": 200,
+              "symbol": "CCC"
+            }
+          },
+          {
+            "token_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+            "kind": "token_create",
+            "platform": "fourmeme",
+            "block_time": "2026-01-01T02:00:00.000Z",
+            "payload": {
+              "blockNumber": 500,
+              "symbol": "DDD",
+              "totalSupply": 1000
+            }
+          },
+          {
+            "token_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+            "kind": "graduation",
+            "platform": "fourmeme",
+            "block_time": "2026-01-01T02:00:01.000Z",
+            "payload": {
+              "blockNumber": 502
+            }
+          }
+        ],
+        "strategy_library": [
+          {
+            "id": "11111111-1111-1111-1111-111111111111",
+            "name": "trading-standard-v1",
+            "version": 7,
+            "updated_at": "2026-01-01T00:00:00Z",
+            "definition": {
+              "modules": {
+                "cheatCheck": "v2",
+                "buyPointCheck": "v2"
+              },
+              "buyLegs": [
+                {
+                  "id": "P1",
+                  "priority": 1,
+                  "condition": "tradeCount >= 1"
+                },
+                {
+                  "id": "P2",
+                  "priority": 2,
+                  "condition": "tradeCount >= 999"
+                }
+              ],
+              "sellLegs": []
+            }
+          }
+        ],
+        "strategy_signals": [],
+        "wss_price_ticks": [
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 100,
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000001",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.05,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 101,
+            "block_time": "2026-01-01T00:00:00.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000002",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 102,
+            "block_time": "2026-01-01T00:00:01.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000003",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.15,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 103,
+            "block_time": "2026-01-01T00:00:01.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000004",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.2,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 104,
+            "block_time": "2026-01-01T00:00:02.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000005",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 100,
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000001",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.05,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 101,
+            "block_time": "2026-01-01T00:00:00.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000002",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 102,
+            "block_time": "2026-01-01T00:00:01.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000003",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.15,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 103,
+            "block_time": "2026-01-01T00:00:01.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000004",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.2,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 104,
+            "block_time": "2026-01-01T00:00:02.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000005",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 100,
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000001",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.05,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 101,
+            "block_time": "2026-01-01T00:00:00.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000002",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 102,
+            "block_time": "2026-01-01T00:00:01.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000003",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.15,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 103,
+            "block_time": "2026-01-01T00:00:01.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000004",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.2,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 104,
+            "block_time": "2026-01-01T00:00:02.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000005",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          }
+        ]
+      },
+      "expect": {
+        "exitCode": 0,
+        "stdout": [
+          "== 宇宙 == window 窗口 2026-01-01T00:00:00Z → 2026-01-02T00:00:00Z；token 数=2（去重 2）",
+          "== 金狗 == 涨幅 ≥ 500% 且 分类在场 ∉ {wash,high_mcap_wash,pump_dump} 且 非快出内盘(<4块)：1 只（快出内盘剔除 1 只）",
+          "   0xcccccccccccccccccccccccccccccccccccccccc             900%  quality",
+          "   [剔除·快出内盘 2块] 0xdddddddddddddddddddddddddddddddddddddddd             700%  quality",
+          "\n== 快出内盘排除清单 == __ROOT__/scripts/golden-dog-miss/data/2026-01-01T00-00-00-000Z/excluded-fast-graduation.json",
+          "\n[--list] 仅圈金狗，不做归因"
+        ],
+        "stderr": [],
+        "files": {
+          "scripts/golden-dog-miss/data/2026-01-01T00-00-00-000Z/excluded-fast-graduation.json": "[\n  {\n    \"address\": \"0xdddddddddddddddddddddddddddddddddddddddd\",\n    \"symbol\": \"\",\n    \"status\": null,\n    \"platform\": \"fourmeme\",\n    \"category\": \"quality\",\n    \"max_change_percent\": 700,\n    \"final_change_percent\": 100,\n    \"peak_mcap_usd\": 5000,\n    \"categoryLabel\": \"优质\",\n    \"graduationBlock\": 502,\n    \"createBlock\": 500,\n    \"blocksToGraduation\": 2,\n    \"excludeReason\": \"fast_graduation\"\n  }\n]"
+        }
+      }
+    },
+    {
+      "id": "gd_window_deep_partial_fail",
+      "description": "window --deep --dry：坏腿条件 → partialFail>0 仍 exit 0（JS async main quirk）+ stderr ⚠ 深挖失败",
+      "args": [
+        "--window",
+        "2026-01-01T00:00:00Z",
+        "2026-01-02T00:00:00Z",
+        "--deep",
+        "--dry"
+      ],
+      "tables": {
+        "experiments": [
+          {
+            "id": "exp-12345678",
+            "experiment_name": "exp",
+            "status": "stopped",
+            "stopped_at": "2026-01-02T00:00:00Z",
+            "config": {
+              "strategyId": "11111111-1111-1111-1111-111111111111"
+            }
+          }
+        ],
+        "experiment_tokens": [
+          {
+            "experiment_id": "exp-12345678",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": "AAA",
+            "platform": "fourmeme",
+            "status": "sold",
+            "discovered_at": "2026-01-01T00:00:00.000Z"
+          },
+          {
+            "experiment_id": "exp-12345678",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "token_symbol": "BBB",
+            "platform": "flap",
+            "status": "discovered",
+            "discovered_at": "2026-01-01T00:00:00.000Z"
+          },
+          {
+            "experiment_id": "exp-12345678",
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "token_symbol": "CCC",
+            "platform": "flap",
+            "status": "discovered",
+            "discovered_at": "2026-01-01T01:00:00.000Z"
+          },
+          {
+            "experiment_id": "exp-12345678",
+            "token_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+            "token_symbol": "DDD",
+            "platform": "fourmeme",
+            "status": "discovered",
+            "discovered_at": "2026-01-01T02:00:00.000Z"
+          },
+          {
+            "experiment_id": "exp-12345678",
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "token_symbol": null,
+            "platform": "fourmeme",
+            "status": "discovered",
+            "discovered_at": "2026-01-01T03:00:00.000Z"
+          }
+        ],
+        "token_profiles": [
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "category": "quality",
+            "peak_mcap_usd": 9000,
+            "max_change_percent": 900,
+            "final_change_percent": 800,
+            "classifier_version": "bsc-v3"
+          },
+          {
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "category": "wash",
+            "peak_mcap_usd": 9000,
+            "max_change_percent": 2000,
+            "final_change_percent": 1,
+            "classifier_version": "bsc-v3"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "category": "quality",
+            "peak_mcap_usd": null,
+            "max_change_percent": 900,
+            "final_change_percent": null,
+            "classifier_version": "bsc-v3"
+          },
+          {
+            "token_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+            "category": "quality",
+            "peak_mcap_usd": 5000,
+            "max_change_percent": 700,
+            "final_change_percent": 100,
+            "classifier_version": "bsc-v3"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "category": "quality",
+            "peak_mcap_usd": null,
+            "max_change_percent": 600,
+            "final_change_percent": null,
+            "classifier_version": "bsc-v3"
+          }
+        ],
+        "wss_events": [
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "kind": "token_create",
+            "platform": "flap",
+            "block_time": "2026-01-01T01:00:00.000Z",
+            "payload": {
+              "blockNumber": 200,
+              "symbol": "CCC"
+            }
+          }
+        ],
+        "strategy_library": [
+          {
+            "id": "11111111-1111-1111-1111-111111111111",
+            "name": "trading-standard-v1",
+            "version": 7,
+            "updated_at": "2026-01-01T00:00:00Z",
+            "definition": {
+              "modules": {
+                "cheatCheck": "v2",
+                "buyPointCheck": "v2"
+              },
+              "buyLegs": [
+                {
+                  "id": "bad",
+                  "priority": 1,
+                  "condition": "tradeCount >="
+                }
+              ],
+              "sellLegs": []
+            }
+          }
+        ],
+        "strategy_signals": [],
+        "wss_price_ticks": [
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 100,
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000001",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.05,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 101,
+            "block_time": "2026-01-01T00:00:00.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000002",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 102,
+            "block_time": "2026-01-01T00:00:01.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000003",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.15,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 103,
+            "block_time": "2026-01-01T00:00:01.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000004",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.2,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 104,
+            "block_time": "2026-01-01T00:00:02.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000005",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 100,
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000001",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.05,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 101,
+            "block_time": "2026-01-01T00:00:00.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000002",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 102,
+            "block_time": "2026-01-01T00:00:01.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000003",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.15,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 103,
+            "block_time": "2026-01-01T00:00:01.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000004",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.2,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 104,
+            "block_time": "2026-01-01T00:00:02.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000005",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 100,
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000001",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.05,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 101,
+            "block_time": "2026-01-01T00:00:00.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000002",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 102,
+            "block_time": "2026-01-01T00:00:01.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000003",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.15,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 103,
+            "block_time": "2026-01-01T00:00:01.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000004",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.2,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 104,
+            "block_time": "2026-01-01T00:00:02.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000005",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          }
+        ]
+      },
+      "expect": {
+        "exitCode": 0,
+        "stdout": [
+          "== 宇宙 == window 窗口 2026-01-01T00:00:00Z → 2026-01-02T00:00:00Z；token 数=1（去重 1）",
+          "== 金狗 == 涨幅 ≥ 500% 且 分类在场 ∉ {wash,high_mcap_wash,pump_dump} 且 非快出内盘(<4块)：1 只（快出内盘剔除 0 只）",
+          "   0xcccccccccccccccccccccccccccccccccccccccc             900%  quality",
+          "== 策略包 == trading-standard-v1 v7（买 1/1 腿）| age 并集=无界",
+          "\n[dry-run] 未写文件；输出目录 = __ROOT__/scripts/golden-dog-miss/data/2026-01-01T00-00-00-000Z",
+          "\n== 分桶汇总 ==",
+          "   D: 1"
+        ],
+        "stderr": [
+          "⚠ 深挖失败 0xcccccccc: ladder 腿条件解析失败 bad: 期望右操作数"
+        ],
+        "files": {}
+      }
+    },
+    {
+      "id": "gd_exp_signals_bucket_b_dry",
+      "description": "exp --dry：signals 被统一门层拒 → bucket B + report 门行（不 deep）；含 observe/blocked 信号",
+      "args": [
+        "--exp",
+        "exp-12345678",
+        "--dry"
+      ],
+      "tables": {
+        "experiments": [
+          {
+            "id": "exp-12345678",
+            "experiment_name": "exp",
+            "status": "stopped",
+            "stopped_at": "2026-01-02T00:00:00Z",
+            "config": {
+              "strategyId": "11111111-1111-1111-1111-111111111111"
+            }
+          }
+        ],
+        "experiment_tokens": [
+          {
+            "experiment_id": "exp-12345678",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": "AAA",
+            "platform": "fourmeme",
+            "status": "sold",
+            "discovered_at": "2026-01-01T00:00:00.000Z"
+          },
+          {
+            "experiment_id": "exp-12345678",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "token_symbol": "BBB",
+            "platform": "flap",
+            "status": "discovered",
+            "discovered_at": "2026-01-01T00:00:00.000Z"
+          },
+          {
+            "experiment_id": "exp-12345678",
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "token_symbol": "CCC",
+            "platform": "flap",
+            "status": "discovered",
+            "discovered_at": "2026-01-01T01:00:00.000Z"
+          },
+          {
+            "experiment_id": "exp-12345678",
+            "token_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+            "token_symbol": "DDD",
+            "platform": "fourmeme",
+            "status": "discovered",
+            "discovered_at": "2026-01-01T02:00:00.000Z"
+          },
+          {
+            "experiment_id": "exp-12345678",
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "token_symbol": null,
+            "platform": "fourmeme",
+            "status": "discovered",
+            "discovered_at": "2026-01-01T03:00:00.000Z"
+          }
+        ],
+        "token_profiles": [
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "category": "quality",
+            "peak_mcap_usd": 9000,
+            "max_change_percent": 900,
+            "final_change_percent": 800,
+            "classifier_version": "bsc-v3"
+          },
+          {
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "category": "wash",
+            "peak_mcap_usd": 9000,
+            "max_change_percent": 2000,
+            "final_change_percent": 1,
+            "classifier_version": "bsc-v3"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "category": "quality",
+            "peak_mcap_usd": null,
+            "max_change_percent": 900,
+            "final_change_percent": null,
+            "classifier_version": "bsc-v3"
+          },
+          {
+            "token_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+            "category": "quality",
+            "peak_mcap_usd": 5000,
+            "max_change_percent": 700,
+            "final_change_percent": 100,
+            "classifier_version": "bsc-v3"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "category": "quality",
+            "peak_mcap_usd": null,
+            "max_change_percent": 600,
+            "final_change_percent": null,
+            "classifier_version": "bsc-v3"
+          }
+        ],
+        "wss_events": [
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "kind": "token_create",
+            "platform": "fourmeme",
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "payload": {
+              "blockNumber": 100,
+              "symbol": "AAA",
+              "totalSupply": 1000
+            }
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "kind": "token_create",
+            "platform": "flap",
+            "block_time": "2026-01-01T01:00:00.000Z",
+            "payload": {
+              "blockNumber": 200,
+              "symbol": "CCC"
+            }
+          },
+          {
+            "token_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+            "kind": "token_create",
+            "platform": "fourmeme",
+            "block_time": "2026-01-01T02:00:00.000Z",
+            "payload": {
+              "blockNumber": 500,
+              "symbol": "DDD",
+              "totalSupply": 1000
+            }
+          },
+          {
+            "token_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+            "kind": "graduation",
+            "platform": "fourmeme",
+            "block_time": "2026-01-01T02:00:01.000Z",
+            "payload": {
+              "blockNumber": 502
+            }
+          }
+        ],
+        "strategy_library": [
+          {
+            "id": "11111111-1111-1111-1111-111111111111",
+            "name": "trading-standard-v1",
+            "version": 7,
+            "updated_at": "2026-01-01T00:00:00Z",
+            "definition": {
+              "modules": {
+                "cheatCheck": "v2",
+                "buyPointCheck": "v2"
+              },
+              "buyLegs": [
+                {
+                  "id": "P1",
+                  "priority": 1,
+                  "condition": "tradeCount >= 1"
+                },
+                {
+                  "id": "P2",
+                  "priority": 2,
+                  "condition": "tradeCount >= 999"
+                }
+              ],
+              "sellLegs": []
+            }
+          }
+        ],
+        "strategy_signals": [
+          {
+            "id": 1,
+            "experiment_id": "exp-12345678",
+            "signal_type": "BUY",
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "created_at": "2026-01-01T01:01:40.000Z",
+            "metadata": {
+              "gateLayer": {
+                "pass": false,
+                "primary": {
+                  "code": "c1",
+                  "gate": "g1"
+                },
+                "pointType": {
+                  "type": "normal"
+                }
+              },
+              "factorCheck": {
+                "gates": [
+                  {
+                    "id": "g",
+                    "label": "门A",
+                    "hit": true,
+                    "activated": true,
+                    "blocked": true,
+                    "value": 12
+                  }
+                ]
+              },
+              "signalGate": {
+                "legId": "buy_3_20",
+                "triggerNo": 1
+              },
+              "execution_status": "blocked",
+              "execution_reason": "门拒"
+            },
+            "executed": false
+          }
+        ],
+        "wss_price_ticks": [
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 100,
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000001",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.05,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 101,
+            "block_time": "2026-01-01T00:00:00.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000002",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 102,
+            "block_time": "2026-01-01T00:00:01.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000003",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.15,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 103,
+            "block_time": "2026-01-01T00:00:01.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000004",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.2,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 104,
+            "block_time": "2026-01-01T00:00:02.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000005",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 100,
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000001",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.05,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 101,
+            "block_time": "2026-01-01T00:00:00.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000002",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 102,
+            "block_time": "2026-01-01T00:00:01.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000003",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.15,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 103,
+            "block_time": "2026-01-01T00:00:01.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000004",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.2,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 104,
+            "block_time": "2026-01-01T00:00:02.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000005",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 100,
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000001",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.05,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 101,
+            "block_time": "2026-01-01T00:00:00.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000002",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 102,
+            "block_time": "2026-01-01T00:00:01.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000003",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.15,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 103,
+            "block_time": "2026-01-01T00:00:01.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000004",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.2,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 104,
+            "block_time": "2026-01-01T00:00:02.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000005",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          }
+        ]
+      },
+      "expect": {
+        "exitCode": 0,
+        "stdout": [
+          "== 宇宙 == exp 实验 exp-1234；token 数=5（去重 5）",
+          "== 金狗 == 涨幅 ≥ 500% 且 分类在场 ∉ {wash,high_mcap_wash,pump_dump} 且 非快出内盘(<4块)：3 只（快出内盘剔除 1 只）",
+          "   0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  AAA        900%  quality [sold]",
+          "   0xcccccccccccccccccccccccccccccccccccccccc  CCC        900%  quality [discovered]",
+          "   0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee             600%  quality [discovered]",
+          "   [剔除·快出内盘 2块] 0xdddddddddddddddddddddddddddddddddddddddd  DDD        700%  quality",
+          "== 策略包 == trading-standard-v1 v7（买 2/2 腿，已按实验有效激活类型过滤）| age 并集=无界 | 激活类型=market_maker_rhythm_pit,mm_early_organic_momentum,high_momentum_cool_turnover,market_maker_regular_pit,mm_early_sellpoint,mm_early_confirm,market_maker_late_pit,quiet_hold_low_turnover,epr_absorption,early_pullback_hold_refined,normal",
+          "\n[dry-run] 未写文件；输出目录 = __ROOT__/scripts/golden-dog-miss/data/2026-01-01T00-00-00-000Z",
+          "\n== 分桶汇总 ==",
+          "   A: 1",
+          "   B: 1",
+          "   D·D3_OR_D4: 1"
+        ],
+        "stderr": [],
+        "files": {}
+      }
+    },
+    {
+      "id": "gd_empty_exp_usage",
+      "description": "空串 --exp \"\" 视为 falsy → usage exit 1（N8）",
+      "args": [
+        "--exp",
+        "",
+        "--min-gain",
+        "",
+        "--exclude-cat",
+        "",
+        "--pack",
+        ""
+      ],
+      "tables": {
+        "experiments": [
+          {
+            "id": "exp-12345678",
+            "experiment_name": "exp",
+            "status": "stopped",
+            "stopped_at": "2026-01-02T00:00:00Z",
+            "config": {
+              "strategyId": "11111111-1111-1111-1111-111111111111"
+            }
+          }
+        ],
+        "experiment_tokens": [
+          {
+            "experiment_id": "exp-12345678",
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token_symbol": "AAA",
+            "platform": "fourmeme",
+            "status": "sold",
+            "discovered_at": "2026-01-01T00:00:00.000Z"
+          },
+          {
+            "experiment_id": "exp-12345678",
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "token_symbol": "BBB",
+            "platform": "flap",
+            "status": "discovered",
+            "discovered_at": "2026-01-01T00:00:00.000Z"
+          },
+          {
+            "experiment_id": "exp-12345678",
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "token_symbol": "CCC",
+            "platform": "flap",
+            "status": "discovered",
+            "discovered_at": "2026-01-01T01:00:00.000Z"
+          },
+          {
+            "experiment_id": "exp-12345678",
+            "token_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+            "token_symbol": "DDD",
+            "platform": "fourmeme",
+            "status": "discovered",
+            "discovered_at": "2026-01-01T02:00:00.000Z"
+          },
+          {
+            "experiment_id": "exp-12345678",
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "token_symbol": null,
+            "platform": "fourmeme",
+            "status": "discovered",
+            "discovered_at": "2026-01-01T03:00:00.000Z"
+          }
+        ],
+        "token_profiles": [
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "category": "quality",
+            "peak_mcap_usd": 9000,
+            "max_change_percent": 900,
+            "final_change_percent": 800,
+            "classifier_version": "bsc-v3"
+          },
+          {
+            "token_address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "category": "wash",
+            "peak_mcap_usd": 9000,
+            "max_change_percent": 2000,
+            "final_change_percent": 1,
+            "classifier_version": "bsc-v3"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "category": "quality",
+            "peak_mcap_usd": null,
+            "max_change_percent": 900,
+            "final_change_percent": null,
+            "classifier_version": "bsc-v3"
+          },
+          {
+            "token_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+            "category": "quality",
+            "peak_mcap_usd": 5000,
+            "max_change_percent": 700,
+            "final_change_percent": 100,
+            "classifier_version": "bsc-v3"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "category": "quality",
+            "peak_mcap_usd": null,
+            "max_change_percent": 600,
+            "final_change_percent": null,
+            "classifier_version": "bsc-v3"
+          }
+        ],
+        "wss_events": [
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "kind": "token_create",
+            "platform": "fourmeme",
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "payload": {
+              "blockNumber": 100,
+              "symbol": "AAA",
+              "totalSupply": 1000
+            }
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "kind": "token_create",
+            "platform": "flap",
+            "block_time": "2026-01-01T01:00:00.000Z",
+            "payload": {
+              "blockNumber": 200,
+              "symbol": "CCC"
+            }
+          },
+          {
+            "token_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+            "kind": "token_create",
+            "platform": "fourmeme",
+            "block_time": "2026-01-01T02:00:00.000Z",
+            "payload": {
+              "blockNumber": 500,
+              "symbol": "DDD",
+              "totalSupply": 1000
+            }
+          },
+          {
+            "token_address": "0xdddddddddddddddddddddddddddddddddddddddd",
+            "kind": "graduation",
+            "platform": "fourmeme",
+            "block_time": "2026-01-01T02:00:01.000Z",
+            "payload": {
+              "blockNumber": 502
+            }
+          }
+        ],
+        "strategy_library": [
+          {
+            "id": "11111111-1111-1111-1111-111111111111",
+            "name": "trading-standard-v1",
+            "version": 7,
+            "updated_at": "2026-01-01T00:00:00Z",
+            "definition": {
+              "modules": {
+                "cheatCheck": "v2",
+                "buyPointCheck": "v2"
+              },
+              "buyLegs": [
+                {
+                  "id": "P1",
+                  "priority": 1,
+                  "condition": "tradeCount >= 1"
+                },
+                {
+                  "id": "P2",
+                  "priority": 2,
+                  "condition": "tradeCount >= 999"
+                }
+              ],
+              "sellLegs": []
+            }
+          }
+        ],
+        "strategy_signals": [],
+        "wss_price_ticks": [
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 100,
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000001",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.05,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 101,
+            "block_time": "2026-01-01T00:00:00.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000002",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 102,
+            "block_time": "2026-01-01T00:00:01.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000003",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.15,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 103,
+            "block_time": "2026-01-01T00:00:01.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000004",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.2,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 104,
+            "block_time": "2026-01-01T00:00:02.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000005",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 100,
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000001",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.05,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 101,
+            "block_time": "2026-01-01T00:00:00.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000002",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 102,
+            "block_time": "2026-01-01T00:00:01.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000003",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.15,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 103,
+            "block_time": "2026-01-01T00:00:01.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000004",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xcccccccccccccccccccccccccccccccccccccccc",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.2,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 104,
+            "block_time": "2026-01-01T00:00:02.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000005",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 100,
+            "block_time": "2026-01-01T00:00:00.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000001",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.05,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 101,
+            "block_time": "2026-01-01T00:00:00.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000002",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.1,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 102,
+            "block_time": "2026-01-01T00:00:01.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000003",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "trade_type": "sell",
+            "trader_address": "0xW1",
+            "sender_address": null,
+            "price_bnb": 1.15,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 103,
+            "block_time": "2026-01-01T00:00:01.500Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000004",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          },
+          {
+            "token_address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "trade_type": "buy",
+            "trader_address": "0xW0",
+            "sender_address": null,
+            "price_bnb": 1.2,
+            "bnb_amount": 0.02,
+            "token_amount": 100,
+            "block_number": 104,
+            "block_time": "2026-01-01T00:00:02.000Z",
+            "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000005",
+            "log_index": 0,
+            "price_outlier": false,
+            "platform": "fourmeme"
+          }
+        ]
+      },
+      "expect": {
+        "exitCode": 1,
+        "stdout": [],
+        "stderr": [
+          "用法见文件头注释。示例：",
+          "  node scripts/golden-dog-miss/run.mjs --exp <expId> [--min-gain 500] [--deep] [--list] [--dry]",
+          "  node scripts/golden-dog-miss/run.mjs --window <startIso> <endIso> [--pack trading-standard-v1] [--deep]"
+        ],
+        "files": {}
+      }
+    }
+  ]
+}

@@ -9,13 +9,16 @@ use richer_analysis::engine_contract::{
 };
 use richer_analysis::factor_sell_filter::{
     judge_factor_sell_filter, normalize_factor_sell_filter_config,
-    normalize_factor_sell_filter_config_value,
+    normalize_factor_sell_filter_config_value, MM_LOSS_BROKEN_GAP64_PCT,
+    MM_LOSS_BROKEN_IDLE_SEC,
 };
 use richer_analysis::jsutil::*;
 use richer_analysis::sell_gate_layer::{
     build_sell_gate_layer_section_from_jsval, decide_sell_gate_layer,
     evaluate_sell_gate_arms, judge_sell_gate_layer, resolve_sell_gate_activation,
-    summarize_sell_gate_layer_value,
+    sell_gate_def, summarize_sell_gate_layer_value, DOWNTREND_LEG_SIGNATURE_FACTOR,
+    PROFIT_LOCK_FAMOUS_SMART_ENFORCED_BUY_TYPES, SELL_GATE_CHAIN, SELL_GATE_EXEMPT_LABELS,
+    SELL_GATE_LAYER_VERSION, SELL_GATE_OFFBY_LABELS, WEAK_ZHUANG_HEAT_MIN_ACT30_BNB,
 };
 use richer_analysis::sell_point_classifier::{
     classify_sell_point_type, classify_sell_point_type_core,
@@ -76,7 +79,8 @@ use serde_json::{json, Value};
 
 use super::fake_db::FakeDb;
 use super::sha256::sha256_hex;
-use super::{OpErr, SharedClock, SharedLogger, StubBuilder, StubScorer};
+use super::{OpErr, SharedClock, SharedLogger, StubBuilder};
+use richer_analysis::wallet::tpa_adapter::{RealWalletProfileBuilder, RealWalletScorer};
 use super::js;
 
 fn prop_or(v: &JsVal, k: &str, d: JsVal) -> JsVal {
@@ -113,6 +117,9 @@ fn jsval_to_str(v: &JsVal) -> String {
 
 pub fn run_op(op: &str, input_raw: &Value) -> Result<Value, OpErr> {
     if let Some(r) = super::buy_point_ops::run_bp_op(op, input_raw) {
+        return r;
+    }
+    if let Some(r) = super::wallet_ops::run_wallet_op(op, input_raw) {
         return r;
     }
     let i = js(input_raw.clone());
@@ -423,7 +430,7 @@ pub fn run_op(op: &str, input_raw: &Value) -> Result<Value, OpErr> {
             if let JsVal::Array(arr) = &texts {
                 for t in arr.iter() {
                     let is_pl = is_profit_lock_exit_condition_value(t).map_err(err_from_string)?;
-                    let basis = profit_lock_tier_basis_value(t);
+                    let basis = profit_lock_tier_basis_value(t).map_err(err_from_string)?;
                     out.push(jobj(vec![
                         ("text", jval(t)),
                         ("isProfitLockExitCondition", Value::Bool(is_pl)),
@@ -613,17 +620,18 @@ fn run_judge_from_input(i: &JsVal) -> richer_analysis::sell_gate_layer::JudgeSel
     let leg = prop_or(i, "leg", JsVal::Undefined);
     let has_active = i.has_own("activeById");
     let has_policy = i.has_own("policyById");
-    // Mirror JS harness positional push: only activeById present → 4th arg is active;
-    // only policyById present → it binds to the 4th param (activeById) and policy stays null.
+    // Mirror JS harness positional push: policyById always binds to the 5th
+    // parameter; when activeById is absent we pass explicit null for the 4th arg
+    // so policyById is never mis-bound to activeById (QA B3).
     let mut active = JsVal::Null;
     let mut policy = JsVal::Null;
-    if has_active {
-        active = prop(i, "activeById");
-        if has_policy {
-            policy = prop(i, "policyById");
+    if has_policy {
+        if has_active {
+            active = prop(i, "activeById");
         }
-    } else if has_policy {
-        active = prop(i, "policyById");
+        policy = prop(i, "policyById");
+    } else if has_active {
+        active = prop(i, "activeById");
     }
     judge_sell_gate_layer(
         Some(&cfg),
@@ -722,83 +730,42 @@ fn judge_summary_json(r: &richer_analysis::sell_gate_layer::JudgeSellGateLayerRe
 
 fn sgl_constants_json() -> Value {
     let mut gates = Vec::new();
-    gates.push((
-        "weak_zhuang".to_string(),
-        jobj(vec![
-            ("label", Value::String("弱庄币且未变热（检测通过）".into())),
-            ("policyKey", Value::Null),
-            ("kind", Value::String("pass".into())),
-        ]),
-    ));
-    for (id, label, pk) in [
-        ("famous_hold", "famous 在场不卖", "famousHold"),
-        ("smart_hold", "聪明钱在场不卖", "smartHold"),
-        ("machine_hold", "机器回调吸筹不卖", "machineHold"),
-        ("recovery_hold", "低位回涨（买点）不卖", "recoveryHold"),
-        (
-            "stall_quiet_hold",
-            "低活跃度断流过滤（价格未跌先不卖）",
-            "stallQuietHold",
-        ),
-        ("activity_hold", "活跃度尚在不小亏离场", "activityHold"),
-    ] {
-        gates.push((
-            id.to_string(),
-            jobj(vec![
-                ("label", Value::String(label.into())),
-                ("policyKey", Value::String(pk.into())),
-            ]),
+    for id in SELL_GATE_CHAIN.iter() {
+        let def = sell_gate_def(id).expect("known sell gate");
+        let mut entries = vec![("label", Value::String(def.label.into()))];
+        entries.push((
+            "policyKey",
+            match def.policy_key {
+                Some(k) => Value::String(k.into()),
+                None => Value::Null,
+            },
         ));
+        if id == &"weak_zhuang" {
+            entries.push(("kind", Value::String(def.kind.into())));
+        }
+        gates.push(((*id).to_string(), jobj(entries)));
     }
-    let exempt = [
-        ("mm_loss_broken", "做市亏损形态失去（T246）"),
-        ("downtrend_confirmed", "下跌趋势确认且亏损（T257b）"),
-        ("famous_cheap_exit", "famous 低价建仓止盈（T219）"),
-        ("spike_trim", "冲高落袋 1 卡腿（T269）"),
-        ("smart_unwound", "聪明钱大持仓已基本卖出（T318）"),
-        ("profit_lock", "高点回撤锁利腿（T360）"),
-        ("dip_bounce_exit", "波段坑位反弹回撤止盈离场腿（T387）"),
-        ("mm_shape_broken", "做市币形态连续破位（T390）"),
-        (
-            "small_sell_bundle_exit",
-            "买入后小额捆绑砸盘确认离场腿（T443）",
-        ),
-    ];
     let exempt_v = Value::Object(
-        exempt
+        SELL_GATE_EXEMPT_LABELS
             .iter()
             .map(|(k, v)| ((*k).to_string(), Value::String((*v).into())))
             .collect(),
     );
-    let offby = [
-        ("policy_skip", "本类型未激活该门"),
-        ("config_off", "实验级配置关闭"),
-        ("not_detection_signal", "本信号非检测信号（通过门不参与）"),
-        ("bound_to_other_pass_gate", "本信号绑定了其它通过门"),
-    ];
     let offby_v = Value::Object(
-        offby
+        SELL_GATE_OFFBY_LABELS
             .iter()
             .map(|(k, v)| ((*k).to_string(), Value::String((*v).into())))
             .collect(),
     );
     jobj(vec![
-        ("SELL_GATE_LAYER_VERSION", Value::String("SG8".into())),
+        ("SELL_GATE_LAYER_VERSION", Value::String(SELL_GATE_LAYER_VERSION.into())),
         (
             "SELL_GATE_CHAIN",
             Value::Array(
-                [
-                    "weak_zhuang",
-                    "famous_hold",
-                    "smart_hold",
-                    "machine_hold",
-                    "recovery_hold",
-                    "stall_quiet_hold",
-                    "activity_hold",
-                ]
-                .iter()
-                .map(|s| Value::String((*s).into()))
-                .collect(),
+                SELL_GATE_CHAIN
+                    .iter()
+                    .map(|s| Value::String((*s).into()))
+                    .collect(),
             ),
         ),
         ("SELL_GATES", Value::Object(gates.into_iter().collect())),
@@ -815,13 +782,18 @@ fn sgl_constants_json() -> Value {
         ),
         (
             "DOWNTREND_LEG_SIGNATURE_FACTOR",
-            Value::String("fallLegSec".into()),
+            Value::String(DOWNTREND_LEG_SIGNATURE_FACTOR.into()),
         ),
         (
             "PROFIT_LOCK_FAMOUS_SMART_ENFORCED_BUY_TYPES",
-            Value::Array(vec![Value::String("market_maker_late_pit".into())]),
+            Value::Array(
+                PROFIT_LOCK_FAMOUS_SMART_ENFORCED_BUY_TYPES
+                    .iter()
+                    .map(|s| Value::String((*s).into()))
+                    .collect(),
+            ),
         ),
-        ("WEAK_ZHUANG_HEAT_MIN_ACT30_BNB", jnum(0.19)),
+        ("WEAK_ZHUANG_HEAT_MIN_ACT30_BNB", jnum(WEAK_ZHUANG_HEAT_MIN_ACT30_BNB)),
         (
             "SPIKE_LEG_SIGNATURE_RE",
             jobj(vec![
@@ -832,21 +804,43 @@ fn sgl_constants_json() -> Value {
         (
             "STALL_QUIET_HOLD_DEFAULTS",
             jobj(vec![
-                ("lowActBnb30s", jnum(0.49)),
-                ("maxDrawdownPct", jnum(3.0)),
-                ("mode", Value::String("filter".into())),
-                ("extendIdleSec", jnum(120.0)),
+                (
+                    "lowActBnb30s",
+                    jnum(richer_core::fa_shared_constants::STALL_QUIET_HOLD_DEFAULTS.low_act_bnb30s),
+                ),
+                (
+                    "maxDrawdownPct",
+                    jnum(richer_core::fa_shared_constants::STALL_QUIET_HOLD_DEFAULTS.max_drawdown_pct),
+                ),
+                (
+                    "mode",
+                    Value::String(
+                        richer_core::fa_shared_constants::STALL_QUIET_HOLD_DEFAULTS
+                            .mode
+                            .into(),
+                    ),
+                ),
+                (
+                    "extendIdleSec",
+                    jnum(richer_core::fa_shared_constants::STALL_QUIET_HOLD_DEFAULTS.extend_idle_sec),
+                ),
             ]),
         ),
         (
             "ACTIVITY_HOLD_DEFAULTS",
             jobj(vec![
-                ("minActBnb30s", jnum(0.49)),
-                ("maxLossPct", jnum(10.0)),
+                (
+                    "minActBnb30s",
+                    jnum(richer_core::fa_shared_constants::ACTIVITY_HOLD_DEFAULTS.min_act_bnb30s),
+                ),
+                (
+                    "maxLossPct",
+                    jnum(richer_core::fa_shared_constants::ACTIVITY_HOLD_DEFAULTS.max_loss_pct),
+                ),
             ]),
         ),
-        ("MM_LOSS_BROKEN_GAP64_PCT", jnum(75.0)),
-        ("MM_LOSS_BROKEN_IDLE_SEC", jnum(55.0)),
+        ("MM_LOSS_BROKEN_GAP64_PCT", jnum(MM_LOSS_BROKEN_GAP64_PCT)),
+        ("MM_LOSS_BROKEN_IDLE_SEC", jnum(MM_LOSS_BROKEN_IDLE_SEC)),
     ])
 }
 
@@ -867,15 +861,15 @@ fn run_type_matrix(i: &JsVal) -> Result<Value, OpErr> {
             let policy_raw = prop(c, "policyById");
             let has_a = c.has_own("activeById") && !matches!(active_raw, JsVal::Undefined);
             let has_p = c.has_own("policyById") && !matches!(policy_raw, JsVal::Undefined);
+            // JS 5-param positional binding: activeById is always the 4th arg,
+            // policyById always the 5th (explicit null when absent).
             let mut active = JsVal::Null;
             let mut policy = JsVal::Null;
             if has_a {
                 active = active_raw;
-                if has_p {
-                    policy = policy_raw;
-                }
-            } else if has_p {
-                active = policy_raw;
+            }
+            if has_p {
+                policy = policy_raw;
             }
             let r = judge_sell_gate_layer(
                 Some(&cfg),
@@ -1190,19 +1184,16 @@ fn run_tpa_service_op(i: &JsVal) -> Result<Value, OpErr> {
         jval(&clock_raw)
     });
     let logger = SharedLogger::new();
-    let calls = Rc::new(RefCell::new(Vec::new()));
     let deps = prop_or(i, "deps", JsVal::Undefined);
     let align = prop(&deps, "alignClassifiedAsOf").js_truthy();
     let config = prop_or(i, "config", JsVal::Undefined);
     let tpa_deps = richer_analysis::tpa_io::TpaDeps {
         clock: Box::new(clock.clone()),
         logger: Box::new(logger.clone()),
-        profile_builder: Box::new(StubBuilder {
-            calls: calls.clone(),
-            marker: false,
-        }),
-        scorer: Box::new(StubScorer),
+        profile_builder: Box::new(RealWalletProfileBuilder),
+        scorer: Box::new(RealWalletScorer::default()),
         align_classified_as_of: align,
+        client_provider: Some(Box::new(richer_analysis::tpa_io::ZeroDbClientProvider)),
     };
     let mut svc = TpaGateService::new(&config, tpa_deps).map_err(OpErr::Error)?;
     let mut steps_out: Vec<Value> = Vec::new();
@@ -1330,12 +1321,7 @@ fn run_tpa_service_op(i: &JsVal) -> Result<Value, OpErr> {
                         "_packProfile" => {
                             let built = arg(0);
                             let runtime = arg(1);
-                            let src = if runtime.js_truthy() {
-                                Some(prop(&runtime, "source"))
-                            } else {
-                                None
-                            };
-                            jval(&TpaGateService::pack_profile(&built, src.as_ref()))
+                            jval(&TpaGateService::pack_profile_with_runtime(&built, &runtime).map_err(OpErr::Error)?)
                         }
                         "_normalizeTokenProfile" => {
                             jval(&TpaGateService::normalize_token_profile(&arg(0)))
@@ -1411,8 +1397,6 @@ fn run_tpa_service_op(i: &JsVal) -> Result<Value, OpErr> {
                     let db_val = jval(&prop_or(step, "db", JsVal::Object(std::sync::Arc::new(vec![]))));
                     let mut fake = FakeDb::new(&db_val);
                     let n = svc.preload_token_profiles(&addrs, &mut fake);
-                    let q = fake.query_count();
-                    fake.max_active_override = Some(q.min(8));
                     let cap = step_cap(step);
                     jobj(vec![
                         ("value", jnum(n as f64)),
@@ -1423,8 +1407,6 @@ fn run_tpa_service_op(i: &JsVal) -> Result<Value, OpErr> {
                     let db_val = jval(&prop_or(step, "db", JsVal::Object(std::sync::Arc::new(vec![]))));
                     let mut fake = FakeDb::new(&db_val);
                     let r = svc.prewarm_token_profiles(&mut fake).map_err(OpErr::Error)?;
-                    let q = fake.query_count();
-                    fake.max_active_override = Some(q.min(8));
                     let cap = step_cap(step);
                     let val = match r {
                         Some(v) => v,
@@ -1562,8 +1544,9 @@ fn run_align_stub(i: &JsVal) -> Result<Value, OpErr> {
             calls: calls.clone(),
             marker: true,
         }),
-        scorer: Box::new(StubScorer),
+        scorer: Box::new(RealWalletScorer::default()),
         align_classified_as_of: align,
+        client_provider: Some(Box::new(richer_analysis::tpa_io::ZeroDbClientProvider)),
     };
     let mut svc = TpaGateService::new(&config, tpa_deps).map_err(OpErr::Error)?;
     if let JsVal::Array(pairs) = prop_or(i, "tokenProfileCache", JsVal::array(vec![])) {
@@ -1625,8 +1608,9 @@ fn run_cache_eviction(i: &JsVal) -> Result<Value, OpErr> {
             calls: calls.clone(),
             marker: false,
         }),
-        scorer: Box::new(StubScorer),
+        scorer: Box::new(RealWalletScorer::default()),
         align_classified_as_of: false,
+        client_provider: Some(Box::new(richer_analysis::tpa_io::ZeroDbClientProvider)),
     };
     let mut svc = TpaGateService::new(&config, tpa_deps).map_err(OpErr::Error)?;
     svc.wallet_ticks_preloaded = Some(indexmap::IndexMap::new());

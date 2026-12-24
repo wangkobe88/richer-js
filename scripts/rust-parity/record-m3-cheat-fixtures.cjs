@@ -569,6 +569,34 @@ function buildStateFixtures() {
     { op: 'state.build', expectId: 'state_post_stall_row', input: { rows: H.postStallRows(), tokenMeta: MICRO_META } },
     { op: 'state.build', expectId: 'state_exact_equal_row', input: { rows: exactStateRows, tokenMeta: MICRO_META } },
     { op: 'state.build', expectId: 'state_empty_rows', input: { rows: [], tokenMeta: MICRO_META } },
+    // QA B2: Math.max(0, Math.round(NaN)) = NaN → 首卖距首买 NaN 秒
+    { op: 'state.build', expectId: 'state_hold_sec_nan', input: {
+      rows: [
+        mkRow(0, 1, 0, 'buy', 0.1, 1e-9, { block_time: 'bad', trader: '0xbbbb000000000000000000000000000000000001', sender: '0xbbbb000000000000000000000000000000000001', tok: 100 }),
+        mkRow(1, 2, 0, 'buy', 0.2, 1e-9, { trader: '0xaaaa000000000000000000000000000000000001', sender: '0xaaaa000000000000000000000000000000000001', tok: 100 }),
+        mkRow(2, 3, 0, 'sell', 0.05, 1e-9, { trader: '0xaaaa000000000000000000000000000000000001', sender: '0xaaaa000000000000000000000000000000000001', tok: 50 }),
+      ],
+      tokenMeta: { address: '0xnh', symbol: 'NH', name: 'NaNHold', platform: 'flap', createdAt: null, totalSupply: 1e9, creatorAddress: null },
+    } },
+    // QA B3: non-number bnb_amount → JS TypeError x.toFixed is not a function
+    { op: 'state.build', expectId: 'state_string_bnb_throws', input: {
+      rows: [
+        mkRow(0, 10, 0, 'buy', '0.1', 1e-9, { trader: '0xaaaa000000000000000000000000000000000001', sender: '0xaaaa000000000000000000000000000000000001', tok: 100 }),
+      ],
+      tokenMeta: { ...MICRO_META, address: '0xsb', symbol: 'SB', name: 'StrBnb' },
+    } },
+    // B3 direct toFixed expression label (d.top1BuyPct.toFixed)
+    { op: 'state.buildSnapshot', expectId: 'state_buildSnapshot_top1_string_throws', input: {
+      snapshot: {
+        tokenMeta: { address: '0xs1', symbol: 'S1', name: 'StrTop1', platform: 'flap', createdAt: null, creatorAddress: null },
+        anchor: { tickCount: 2 }, capped: false, ticks: [], wallets: [],
+        derived: { totalBuyBnb: 0.1, totalSellBnb: 0.2, buyN: 1, sellN: 1, walletCount: 1, top1BuyPct: 'abc' },
+      },
+    } },
+    { op: 'state.fmtSingle', expectId: 'state_fmtSingle_bnb_string_throws', input: { fn: 'fmtBnb', value: '0.1' } },
+    { op: 'state.fmtSingle', expectId: 'state_fmtSingle_bnbFine_string_throws', input: { fn: 'fmtBnbFine', value: '0.1' } },
+    { op: 'state.fmtSingle', expectId: 'state_fmtSingle_bnbFine_object_throws', input: { fn: 'fmtBnbFine', value: {} } },
+    { op: 'state.fmtSingle', expectId: 'state_fmtSingle_price_string_throws', input: { fn: 'fmtPrice', value: '0.1' } },
   ];
   fixtures.push(fx('state_precomputed_branches', 'buildCheatState 条件 PRECOMPUTED 分支：pump 稳定段 / nearDump 贴锚砸出 / postStall 断流重启段 / 精确等额同块 / 空行（价格拱缺失占位）。', 'spec §4.2 + §13 #3', ops2));
   return fixtures;
@@ -821,6 +849,10 @@ function buildGradeFixtures() {
   addS('sb_same_amount_null_false', { burstWaveBuyBnb: 3, top2HoldSupplyPct: 5, sameAmountWalletPct: null, washPairCount: null, activityLevel: 'mid' });
   addS('sb_activity_low_false', { burstWaveBuyBnb: 3, top2HoldSupplyPct: 5, sameAmountWalletPct: 10, washPairCount: null, activityLevel: 'low' });
   addS('sb_activity_null_true', { burstWaveBuyBnb: 3, top2HoldSupplyPct: 5, sameAmountWalletPct: 10, washPairCount: null, activityLevel: null });
+  addS('sb_burst_nan_false', { burstWaveBuyBnb: NaN, top2HoldSupplyPct: 4.5, sameAmountWalletPct: 14.9, washPairCount: null, activityLevel: 'mid' });
+  addS('sb_burst_str_abc_false', { burstWaveBuyBnb: 'abc', top2HoldSupplyPct: 4.5, sameAmountWalletPct: 14.9, washPairCount: null, activityLevel: 'mid' });
+  addS('sb_top2_str_abc_false', { burstWaveBuyBnb: 3, top2HoldSupplyPct: 'abc', sameAmountWalletPct: 14.9, washPairCount: null, activityLevel: 'mid' });
+  addS('sb_burst_numeric_str_true', { burstWaveBuyBnb: '2.5', top2HoldSupplyPct: 4.5, sameAmountWalletPct: 14.9, washPairCount: null, activityLevel: 'mid' });
   addS('sb_null_derived_false', null);
   addS('sb_empty_derived_false', {});
   o(sb, 'grade.strongbackerShapeHit', 'sb_undefined_input', {});
@@ -1566,6 +1598,18 @@ function buildServiceV2Fixtures() {
     o(ops, 'svc.writeRow', 'writeRow_factor_mode_version_CF1', {
       config: { enabled: true }, depsSpec: { factorMode: true, db: {} }, token: '0xzt', calls: [
         { token: '0xzt', meta: {}, pull: writePull, mapped: zMapped, raw: null, context: {}, derived: zSnap.derived },
+      ],
+    });
+    o(ops, 'svc.writeRow', 'writeRow_string_bnb_typeerror', {
+      config: { enabled: true }, depsSpec: { llmVersion: 'D3.77', db: {} }, token: '0xstr', calls: [
+        {
+          token: '0xstr', meta: { platform: 'flap' },
+          pull: {
+            rows: [mkRow(0, 1, 0, 'buy', '0.1', 1e-9, { trader: '0xaaaa000000000000000000000000000000000001', sender: '0xaaaa000000000000000000000000000000000001', tok: 100 })],
+            anchorTickCount: 1, capped: false, watermark: { block: 1, log: 0, key: '1:0' }, quoteToken: null,
+          },
+          mapped: zMapped, raw: { answers: {}, model: 'm', usage: null, state: 'S' }, context: {}, derived: zSnap.derived,
+        },
       ],
     });
     fixtures.push(fx('v2_db_io_contracts', 'active 服务 DB I/O 纯核：_pullTicks mem hit/miss（settleFlushMs + anchorMs 透传）/无 mem；_pullTicksDb 查询形状（select/eq/lte/order/limit、空/未满帽/满帽 head+tail 去重、锚=tail 行数、watermark、latestQuoteToken、错误 throw）；_shadowAudit 对齐/digest（watermark null 跳过、后行过滤、mismatch/error 计数、price_outlier null→false/字符串原样/0）；_normalizeMeta 分支（createdAtMs=0/非法 RangeError/createMeta 兜底）；_loadCreateMeta 查询+缓存（失败 {} 缓存）；_writeRow row+digest 全键（jev_prompt 首行/第二行 null、persist:false、insert 失败、verdict observed/timeout/error、CF1 版本域）。', 'spec §9.5/§9.6/§11/§13 #10 + _test_cheat_detection_service.cjs + _test_cheat_mem_pull_ticks.cjs B', ops, '全部注入 fake dbClient / fake timers（waits 记录）；_writeRow/_shadowAudit 纯构建按 spec 纳入迁移对拍。'));

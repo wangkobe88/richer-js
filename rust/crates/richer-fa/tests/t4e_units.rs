@@ -192,7 +192,7 @@ fn t4e_keys_sha_and_empty_defaults() {
 
     // getFactorKeys probe: T4a∪T4b∪T4c∪T4e = 281 keys (plus T4d 75 = 356 in current slice).
     let keys = fa.get_factor_keys(T0 + 60000.0);
-    assert_eq!(keys.len(), 423);
+    assert_eq!(keys.len(), 490);
     for k in T4E_KEYS.iter() {
         assert!(keys.contains(*k), "probe missing T4e key {}", k);
     }
@@ -264,7 +264,7 @@ fn t4e_needed_keys_and_subset_projection() {
         .build_trigger_factor_map("0xnk", T0 + 9000.0, Some(&req))
         .expect("subset")
         .expect("some");
-    let keys: Vec<String> = sub.keys().cloned().collect();
+    let keys: Vec<String> = sub.keys().map(|k| k.as_ref().to_string()).collect();
     assert_eq!(keys, req);
     let full = build(&mut fa, "0xnk", T0 + 9000.0);
     for k in &req {

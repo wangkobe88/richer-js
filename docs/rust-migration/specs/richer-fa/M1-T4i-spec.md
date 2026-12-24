@@ -688,6 +688,7 @@ Rust test：`fa_t4i_key_integrity` 断言 `get_factor_keys(now)` 排序 join("\n
    - **主目标**：同状态/同请求键集下，Rust 子集/触发路径 vs JS `buildFactorMap`（或等价 JS 基线）**≥2×** 加速；若纯 subset 无法直接对 JS 同函数，则对比 **Rust full build vs JS full build ≥2×**，并报告 subset 相对 Rust full 的加速比。
    - **须附 benchmark 脚本与数据**：提交可复跑脚本（如 `scripts/rust-parity/bench-fa-t4i.cjs` 或 `rust/crates/richer-fa/benches/fa_t4i_bench.rs`）+ 输出数据报告（同机 JS baseline 与 Rust 数据、固定状态/seed/请求键集、预热次数/N、耗时与比值、中位数/分位）；缺脚本或数据不接受。
    - 次要结构性比值（参考）：完整 `build_factor_map`（490 键状态）耗时 ÷ 同 490-key `FactorMap` clone/JSON 解析耗时 **< 4**（镜像 A2）；8 键子集 ≤ 0.25× 完整构建；110 cheap ≤ 0.5× 完整构建；报告同机/seed/环境。
+   - **Lead Q5 口径确认（2026-12-24，依据 QA `qa-m1-T4i-verification.md` 实测）**：≥2× 主目标的同键集样本为 **full（490）/ fast（176）/ cheap（108）**（覆盖生产 85 触发键/53 cheap 键集；实测 2.28–2.36× / 3.80× / 3.06×）；**极小键集（如 8 键）**固定开销占主导，同键集相对 JS 为 ~1.28–1.29× 属参考项不单独判 blocking，但须报告其相对 JS full 加速（实测 27.8×）与相对 Rust full 比值（≤0.25×）。若未来要求在极小键集上也 ≥2×，另立优化任务；A2 镜像以 `full / 同 490-key JSON parse < 4` 为准（`full / clone` 非有效镜像）。
    - 结构/测试锁：`fa_t4i_hot_path_guard`（或 code review 清单）检查 `factor_map`/`subset` 源码不调用 `serde_json`、不 `clone` 全量 `FactorMap`、子集函数不含对完整构建函数的调用；`debug_assert!` 检查完整 base/全量键数（§9.1）与无重复键（**例外**：`fdv` 在字面量插入 0 后由 `factors.fdv = factors.marketCap` 覆盖；按“单次插入时写最终值”或“显式允许 `fdv` 覆盖且保留键位”建模，不得因此触发重复键断言；单测锁 `fdv == marketCap` 与键位置）。
 
 ### 8.3 回归锁对应关系
@@ -723,7 +724,7 @@ pub use crate::organic::ORGANIC_SHAPE_DEPENDENCY_KEYS; // T4g organic.rs 单一�
 pub const GRADUAL_KEYS: [&str; 23]; // T4a 已有
 pub const ALL_FACTOR_KEYS_COUNT: usize = 490;
 pub const ALL_FACTOR_KEYS_SHA256: &str = "07d95b246e88e620210e0d12bdc840b2fe46a09a1c65d6de6f07a1ddb2735039";
-pub const SUBSET_FAST_KEYS_SHA256: &str = "f3d25d08708d3286f99d015948e776273ee7f8cb288cfc736906322caa1c27b";
+pub const SUBSET_FAST_KEYS_SHA256: &str = "f3d25d08708d3286f99d015948e776273ee7f8cb288cfc736906322caac1a27b";
 pub const TRIGGER_CHEAP_KEYS_SHA256: &str = "7a1558dacc1645550531d99e8a57cab97bc3de5d7f6665f786c7214211e4a2cd";
 pub const ORGANIC_SHAPE_DEPENDENCY_KEYS_SHA256: &str = "2cd95ac873601d6e88d30b433f32833fb1e12f4ef0b564991f7dddac398cd8ab";
 
@@ -992,7 +993,7 @@ currentVsLaunchPct, tradedBlkCount, minMaxBlockSpan, gmgnRouterBuySharePct, rise
 | Q2 | T4i 持仓路径/preFilter 豁免 fixture 依赖 T4f 的 `_positions` 类型 | T4f spec 已落盘（`_positions` 强类型 `PositionState` + `setBuyState`/`clearBuyState`）；JS 用 `setBuyState`/`clearBuyState`；T4i 需要 held 票测 `buildTriggerFactorMap` 走完整路径（445 键）与 preFilter 豁免 | **Lead 裁定：T4i 持仓 fixture 引用 T4f 的 `PositionState` 强类型（部分键 patch 编码），fixture 用 T4f 规则种 positions；不再等独立类型。**（§9.2/§10.2） |
 | Q3 | 子集函数内不可达漂移键 | 死发射（仅内部直调可达）：`minVsFirstPricePct`、`maxTickGapAfter20TradesSec`、`HOLDER_HISTORY_FACTOR_KEYS` 7 键；仅 `needAny` 出现无发射（内部直调 `{}`）：`famousCopyWalletSupplyPct`、`top2HolderSupplyPct`、`top3HolderShare`、`top5HolderShare`、`sniperHolderShare`、`gmgnUserPct`；plan 只记前 2 个 | 不修 JS 语义；不加入 fast list；Rust 保持公共 API 不可达（非 fast → 完整路径）；如在 `subset` 核中顺手实现死分支，须保证公共路径不可达且不误加入常量；登记 divergence |
 | Q4 | `tickBuildSkip` 注释 vs 代码默认 | 代码 `_tickBuildSkip = backtestConfig.tickBuildSkip !== false`（默认开）；部分注释/测试标签写“默认 false” | 行为以代码为准（默认开）；T4i fixture/单测按默认开；JS 注释清理不在本迁移范围（如做需另立任务） |
-| Q5 | Rust 热路径性能门槛 | JS A2 比值 <4（本机实测 1.14–1.20）；子集/cheap 相对耗时见 §8.2；M1 Rust benchmark 尚未定绝对阈值 | **Lead 裁定**：定义可测性能目标——同状态/同请求键集下 Rust 子集/触发路径 vs JS `buildFactorMap`（或等价）**≥2×**，须附 benchmark 脚本与数据；若纯 subset 无法直接对 JS 同函数，则对比 Rust full build 与 JS full build **≥2×** 并报告 subset 相对 full 加速（§8.2 item 6） |
+| Q5 | Rust 热路径性能门槛 | JS A2 比值 <4（本机实测 1.14–1.20）；子集/cheap 相对耗时见 §8.2；M1 Rust benchmark 尚未定绝对阈值 | **Lead 裁定**：定义可测性能目标——主目标键集 full（490）/ fast（176）/ cheap（108）同状态/同请求键集 Rust vs JS **≥2×**，须附 benchmark 脚本与数据；极小键集（8 键）固定开销主导，作参考项并报告相对 JS full 与相对 Rust full 比值，不单独判 blocking（2026-12-24 口径确认，见 §8.2 item 6；若未来要求极小键集也 ≥2× 另立优化任务） |
 | Q6 | 消费侧触发键/preFilter 区间辅助函数 crate 归属 | `richer-strategy` 已有 `collect_factor_keys`、`extract_buy_range_from_condition`、`evaluate_tri`、`may_trigger`，但无 `TRIGGER_CHEAP_KEYS`；BacktestEngine 接线在 `richer-backtest`/`richer-engine` | **Lead 裁定：键常量（fast/cheap/organic）留 `richer-fa`；消费侧 `collectFactorKeys`/`evaluateTri`/`mayTrigger` 留 `richer-strategy`（已迁移）；禁止 `richer-fa` 依赖 `richer-strategy` 循环。**引擎层以参数传入 `richer_fa::TRIGGER_CHEAP_KEYS`（§9.3） |
 | Q7 | `getFactorKeys` 探针副作用是否简化 | T4a Q2/Q17 已裁严格复刻（preFilter 出窗 23/1）；feed on memo 写由 T4g 落 | 保持严格复刻；Rust `get_factor_keys(now_ms)` 同 now 建探针与构建；不实现纯静态表。若未来 Lead 允许纯键表须登记 divergence 并改 T4a/T4i 两侧 |
 | Q8 | 常量导出面 | JS `_SUBSET_FAST_KEY_LIST` 私有（仅静态导出 TRIGGER_CHEAP_KEYS、ORGANIC_SHAPE_DEPENDENCY_KEYS、isOrganicShapeMatched） | Rust 推荐公开 `SUBSET_FAST_KEYS`/`TRIGGER_CHEAP_KEYS`/`ORGANIC_SHAPE_DEPENDENCY_KEYS`（只增可测性，不改行为）；若要求与 JS 导出面严格一致则 `SUBSET_FAST_KEYS` 可 `pub(crate)` + 测试可读；由 Lead 定 |

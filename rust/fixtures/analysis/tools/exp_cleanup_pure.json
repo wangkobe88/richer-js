@@ -1,0 +1,1565 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "tools.exp_cleanup_pure",
+  "generatedBy": "scripts/rust-parity/m3-tools-exp-cleanup-fixtures.cjs",
+  "baselineCommit": "093732b3",
+  "spec": "docs/rust-migration/specs/tools/analysis-tools.md",
+  "specSha256": "128a8a040c166e21883f5b7675b444b47d7ad88f010b229ddc3c02abcde5a741",
+  "nodeVersion": "v23.4.0",
+  "encoding": "core-fixture-codec.cjs",
+  "sourceSha256": {
+    "scripts/exp-cleanup.cjs": "dd26ec4bf20eeaa8d1c46946393624897dde5988d3b1f6a248bb2dc41eea4ca0"
+  },
+  "ops": [
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_before_match_keep",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "t1-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          },
+          {
+            "id": "b",
+            "experiment_name": "t1-w1",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T02:00:00+00:00"
+          },
+          {
+            "id": "c",
+            "experiment_name": "t1-w2",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T03:00:00+00:00"
+          },
+          {
+            "id": "d",
+            "experiment_name": "t2-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:30:00+00:00"
+          },
+          {
+            "id": "e",
+            "experiment_name": "live-x",
+            "trading_mode": "live",
+            "created_at": "2026-12-19T00:00:00+00:00"
+          },
+          {
+            "id": "f",
+            "experiment_name": "t1-virtual",
+            "trading_mode": "virtual",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          }
+        ],
+        "opts": {
+          "beforeCreatedAt": "2026-12-20T03:00:00+00:00",
+          "match": "^T1",
+          "keep": [
+            "b",
+            "zzz"
+          ]
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "a",
+            "experiment_name": "t1-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          }
+        ],
+        "keep": [
+          {
+            "id": "b",
+            "experiment_name": "t1-w1",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T02:00:00+00:00"
+          },
+          {
+            "id": "c",
+            "experiment_name": "t1-w2",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T03:00:00+00:00"
+          },
+          {
+            "id": "d",
+            "experiment_name": "t2-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:30:00+00:00"
+          },
+          {
+            "id": "e",
+            "experiment_name": "live-x",
+            "trading_mode": "live",
+            "created_at": "2026-12-19T00:00:00+00:00"
+          },
+          {
+            "id": "f",
+            "experiment_name": "t1-virtual",
+            "trading_mode": "virtual",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          },
+          {
+            "id": "zzz",
+            "experiment_name": "（不在库）"
+          }
+        ],
+        "matchedButKept": [
+          {
+            "id": "b",
+            "experiment_name": "t1-w1",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T02:00:00+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_match_only",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "t1-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          },
+          {
+            "id": "b",
+            "experiment_name": "t1-w1",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T02:00:00+00:00"
+          },
+          {
+            "id": "c",
+            "experiment_name": "t1-w2",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T03:00:00+00:00"
+          },
+          {
+            "id": "d",
+            "experiment_name": "t2-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:30:00+00:00"
+          },
+          {
+            "id": "e",
+            "experiment_name": "live-x",
+            "trading_mode": "live",
+            "created_at": "2026-12-19T00:00:00+00:00"
+          },
+          {
+            "id": "f",
+            "experiment_name": "t1-virtual",
+            "trading_mode": "virtual",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          }
+        ],
+        "opts": {
+          "beforeCreatedAt": "2026-12-20T05:00:00+00:00",
+          "match": "t2"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "d",
+            "experiment_name": "t2-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:30:00+00:00"
+          }
+        ],
+        "keep": [
+          {
+            "id": "a",
+            "experiment_name": "t1-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          },
+          {
+            "id": "b",
+            "experiment_name": "t1-w1",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T02:00:00+00:00"
+          },
+          {
+            "id": "c",
+            "experiment_name": "t1-w2",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T03:00:00+00:00"
+          },
+          {
+            "id": "e",
+            "experiment_name": "live-x",
+            "trading_mode": "live",
+            "created_at": "2026-12-19T00:00:00+00:00"
+          },
+          {
+            "id": "f",
+            "experiment_name": "t1-virtual",
+            "trading_mode": "virtual",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_no_before",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "t1-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          },
+          {
+            "id": "b",
+            "experiment_name": "t1-w1",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T02:00:00+00:00"
+          },
+          {
+            "id": "c",
+            "experiment_name": "t1-w2",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T03:00:00+00:00"
+          },
+          {
+            "id": "d",
+            "experiment_name": "t2-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:30:00+00:00"
+          },
+          {
+            "id": "e",
+            "experiment_name": "live-x",
+            "trading_mode": "live",
+            "created_at": "2026-12-19T00:00:00+00:00"
+          },
+          {
+            "id": "f",
+            "experiment_name": "t1-virtual",
+            "trading_mode": "virtual",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          }
+        ],
+        "opts": {
+          "match": "."
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "a",
+            "experiment_name": "t1-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          },
+          {
+            "id": "b",
+            "experiment_name": "t1-w1",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T02:00:00+00:00"
+          },
+          {
+            "id": "c",
+            "experiment_name": "t1-w2",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T03:00:00+00:00"
+          },
+          {
+            "id": "d",
+            "experiment_name": "t2-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:30:00+00:00"
+          }
+        ],
+        "keep": [
+          {
+            "id": "e",
+            "experiment_name": "live-x",
+            "trading_mode": "live",
+            "created_at": "2026-12-19T00:00:00+00:00"
+          },
+          {
+            "id": "f",
+            "experiment_name": "t1-virtual",
+            "trading_mode": "virtual",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_missing_created",
+      "input": {
+        "allRows": [
+          {
+            "id": "x",
+            "experiment_name": "t",
+            "trading_mode": "backtest",
+            "created_at": null
+          }
+        ],
+        "opts": {
+          "beforeCreatedAt": "2026-12-20T03:00:00+00:00"
+        }
+      },
+      "expect": {
+        "candidates": [],
+        "keep": [
+          {
+            "id": "x",
+            "experiment_name": "t",
+            "trading_mode": "backtest",
+            "created_at": null
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_invalid_before",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "t1-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          },
+          {
+            "id": "b",
+            "experiment_name": "t1-w1",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T02:00:00+00:00"
+          },
+          {
+            "id": "c",
+            "experiment_name": "t1-w2",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T03:00:00+00:00"
+          },
+          {
+            "id": "d",
+            "experiment_name": "t2-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:30:00+00:00"
+          },
+          {
+            "id": "e",
+            "experiment_name": "live-x",
+            "trading_mode": "live",
+            "created_at": "2026-12-19T00:00:00+00:00"
+          },
+          {
+            "id": "f",
+            "experiment_name": "t1-virtual",
+            "trading_mode": "virtual",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          }
+        ],
+        "opts": {
+          "beforeCreatedAt": "not-a-date"
+        }
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "beforeCreatedAt 非法：not-a-date"
+        }
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_keep_missing_id",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "t1-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          },
+          {
+            "id": "b",
+            "experiment_name": "t1-w1",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T02:00:00+00:00"
+          },
+          {
+            "id": "c",
+            "experiment_name": "t1-w2",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T03:00:00+00:00"
+          },
+          {
+            "id": "d",
+            "experiment_name": "t2-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:30:00+00:00"
+          },
+          {
+            "id": "e",
+            "experiment_name": "live-x",
+            "trading_mode": "live",
+            "created_at": "2026-12-19T00:00:00+00:00"
+          },
+          {
+            "id": "f",
+            "experiment_name": "t1-virtual",
+            "trading_mode": "virtual",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          }
+        ],
+        "opts": {
+          "match": "^t2",
+          "keep": [
+            "zzz",
+            "b"
+          ]
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "d",
+            "experiment_name": "t2-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:30:00+00:00"
+          }
+        ],
+        "keep": [
+          {
+            "id": "a",
+            "experiment_name": "t1-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          },
+          {
+            "id": "b",
+            "experiment_name": "t1-w1",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T02:00:00+00:00"
+          },
+          {
+            "id": "c",
+            "experiment_name": "t1-w2",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T03:00:00+00:00"
+          },
+          {
+            "id": "e",
+            "experiment_name": "live-x",
+            "trading_mode": "live",
+            "created_at": "2026-12-19T00:00:00+00:00"
+          },
+          {
+            "id": "f",
+            "experiment_name": "t1-virtual",
+            "trading_mode": "virtual",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          },
+          {
+            "id": "zzz",
+            "experiment_name": "（不在库）"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_empty_match_truthiness",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "t1-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          },
+          {
+            "id": "b",
+            "experiment_name": "t1-w1",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T02:00:00+00:00"
+          },
+          {
+            "id": "c",
+            "experiment_name": "t1-w2",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T03:00:00+00:00"
+          },
+          {
+            "id": "d",
+            "experiment_name": "t2-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:30:00+00:00"
+          },
+          {
+            "id": "e",
+            "experiment_name": "live-x",
+            "trading_mode": "live",
+            "created_at": "2026-12-19T00:00:00+00:00"
+          },
+          {
+            "id": "f",
+            "experiment_name": "t1-virtual",
+            "trading_mode": "virtual",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          }
+        ],
+        "opts": {
+          "match": ""
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "a",
+            "experiment_name": "t1-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          },
+          {
+            "id": "b",
+            "experiment_name": "t1-w1",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T02:00:00+00:00"
+          },
+          {
+            "id": "c",
+            "experiment_name": "t1-w2",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T03:00:00+00:00"
+          },
+          {
+            "id": "d",
+            "experiment_name": "t2-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:30:00+00:00"
+          }
+        ],
+        "keep": [
+          {
+            "id": "e",
+            "experiment_name": "live-x",
+            "trading_mode": "live",
+            "created_at": "2026-12-19T00:00:00+00:00"
+          },
+          {
+            "id": "f",
+            "experiment_name": "t1-virtual",
+            "trading_mode": "virtual",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_null_name",
+      "input": {
+        "allRows": [
+          {
+            "id": "n1",
+            "experiment_name": null,
+            "trading_mode": "backtest"
+          },
+          {
+            "id": "n2",
+            "experiment_name": "  T9  ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "opts": {
+          "match": "^t9$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "n2",
+            "experiment_name": "  T9  ",
+            "trading_mode": "backtest"
+          }
+        ],
+        "keep": [
+          {
+            "id": "n1",
+            "experiment_name": null,
+            "trading_mode": "backtest"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_pattern_alt_class",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "t1-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          },
+          {
+            "id": "b",
+            "experiment_name": "t1-w1",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T02:00:00+00:00"
+          },
+          {
+            "id": "c",
+            "experiment_name": "t1-w2",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T03:00:00+00:00"
+          },
+          {
+            "id": "d",
+            "experiment_name": "t2-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:30:00+00:00"
+          },
+          {
+            "id": "e",
+            "experiment_name": "live-x",
+            "trading_mode": "live",
+            "created_at": "2026-12-19T00:00:00+00:00"
+          },
+          {
+            "id": "f",
+            "experiment_name": "t1-virtual",
+            "trading_mode": "virtual",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          }
+        ],
+        "opts": {
+          "match": "^(t1|t2)-w[01]$"
+        }
+      },
+      "expect": {
+        "candidates": [
+          {
+            "id": "a",
+            "experiment_name": "t1-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          },
+          {
+            "id": "b",
+            "experiment_name": "t1-w1",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T02:00:00+00:00"
+          },
+          {
+            "id": "d",
+            "experiment_name": "t2-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:30:00+00:00"
+          }
+        ],
+        "keep": [
+          {
+            "id": "c",
+            "experiment_name": "t1-w2",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T03:00:00+00:00"
+          },
+          {
+            "id": "e",
+            "experiment_name": "live-x",
+            "trading_mode": "live",
+            "created_at": "2026-12-19T00:00:00+00:00"
+          },
+          {
+            "id": "f",
+            "experiment_name": "t1-virtual",
+            "trading_mode": "virtual",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_case_insensitive",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "t1-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          },
+          {
+            "id": "b",
+            "experiment_name": "t1-w1",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T02:00:00+00:00"
+          },
+          {
+            "id": "c",
+            "experiment_name": "t1-w2",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T03:00:00+00:00"
+          },
+          {
+            "id": "d",
+            "experiment_name": "t2-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:30:00+00:00"
+          },
+          {
+            "id": "e",
+            "experiment_name": "live-x",
+            "trading_mode": "live",
+            "created_at": "2026-12-19T00:00:00+00:00"
+          },
+          {
+            "id": "f",
+            "experiment_name": "t1-virtual",
+            "trading_mode": "virtual",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          }
+        ],
+        "opts": {
+          "match": "^LIVE"
+        }
+      },
+      "expect": {
+        "candidates": [],
+        "keep": [
+          {
+            "id": "a",
+            "experiment_name": "t1-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          },
+          {
+            "id": "b",
+            "experiment_name": "t1-w1",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T02:00:00+00:00"
+          },
+          {
+            "id": "c",
+            "experiment_name": "t1-w2",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T03:00:00+00:00"
+          },
+          {
+            "id": "d",
+            "experiment_name": "t2-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:30:00+00:00"
+          },
+          {
+            "id": "e",
+            "experiment_name": "live-x",
+            "trading_mode": "live",
+            "created_at": "2026-12-19T00:00:00+00:00"
+          },
+          {
+            "id": "f",
+            "experiment_name": "t1-virtual",
+            "trading_mode": "virtual",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          }
+        ],
+        "matchedButKept": []
+      }
+    },
+    {
+      "op": "ec.selectCandidates",
+      "expectId": "sel_bad_regex",
+      "input": {
+        "allRows": [
+          {
+            "id": "a",
+            "experiment_name": "t1-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          },
+          {
+            "id": "b",
+            "experiment_name": "t1-w1",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T02:00:00+00:00"
+          },
+          {
+            "id": "c",
+            "experiment_name": "t1-w2",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T03:00:00+00:00"
+          },
+          {
+            "id": "d",
+            "experiment_name": "t2-w0",
+            "trading_mode": "backtest",
+            "created_at": "2026-12-20T01:30:00+00:00"
+          },
+          {
+            "id": "e",
+            "experiment_name": "live-x",
+            "trading_mode": "live",
+            "created_at": "2026-12-19T00:00:00+00:00"
+          },
+          {
+            "id": "f",
+            "experiment_name": "t1-virtual",
+            "trading_mode": "virtual",
+            "created_at": "2026-12-20T01:00:00+00:00"
+          }
+        ],
+        "opts": {
+          "match": "("
+        }
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "SyntaxError",
+          "message": "Invalid regular expression: /(/i: Unterminated group"
+        }
+      }
+    },
+    {
+      "op": "ec.parseArgs",
+      "expectId": "args_defaults",
+      "input": {
+        "argv": [
+          "--before",
+          "exp-id",
+          "--keep",
+          "k1, k2 ,",
+          "--commit",
+          "--skip-derived"
+        ]
+      },
+      "expect": {
+        "before": "exp-id",
+        "match": null,
+        "keep": [
+          "k1",
+          "k2"
+        ],
+        "archiveDir": null,
+        "concurrency": 8,
+        "httpConcurrency": 24,
+        "batch": 400,
+        "derivedConcurrency": 6,
+        "skipDerived": true,
+        "list": null,
+        "commit": true
+      }
+    },
+    {
+      "op": "ec.parseArgs",
+      "expectId": "args_help",
+      "input": {
+        "argv": [
+          "--help"
+        ]
+      },
+      "expect": {
+        "before": null,
+        "match": null,
+        "keep": [],
+        "archiveDir": null,
+        "concurrency": 8,
+        "httpConcurrency": 24,
+        "batch": 400,
+        "derivedConcurrency": 6,
+        "skipDerived": false,
+        "list": null,
+        "commit": false,
+        "help": true
+      }
+    },
+    {
+      "op": "ec.parseArgs",
+      "expectId": "args_missing",
+      "input": {
+        "argv": []
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "须给 --before <experimentId> 或 --match <正则>（或 --list <step1.json>）"
+        }
+      }
+    },
+    {
+      "op": "ec.parseArgs",
+      "expectId": "args_batch_401",
+      "input": {
+        "argv": [
+          "--before",
+          "x",
+          "--batch",
+          "401"
+        ]
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "--batch 须为 1..400（uuid .in() URL 长度限制）"
+        }
+      }
+    },
+    {
+      "op": "ec.parseArgs",
+      "expectId": "args_batch_zero",
+      "input": {
+        "argv": [
+          "--before",
+          "x",
+          "--batch",
+          "0"
+        ]
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "--batch 须为 1..400（uuid .in() URL 长度限制）"
+        }
+      }
+    },
+    {
+      "op": "ec.parseArgs",
+      "expectId": "args_batch_float",
+      "input": {
+        "argv": [
+          "--before",
+          "x",
+          "--batch",
+          "2.5"
+        ]
+      },
+      "expect": {
+        "before": "x",
+        "match": null,
+        "keep": [],
+        "archiveDir": null,
+        "concurrency": 8,
+        "httpConcurrency": 24,
+        "batch": 2.5,
+        "derivedConcurrency": 6,
+        "skipDerived": false,
+        "list": null,
+        "commit": false
+      }
+    },
+    {
+      "op": "ec.parseArgs",
+      "expectId": "args_batch_nan",
+      "input": {
+        "argv": [
+          "--before",
+          "x",
+          "--batch",
+          "abc"
+        ]
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "--batch 须为 1..400（uuid .in() URL 长度限制）"
+        }
+      }
+    },
+    {
+      "op": "ec.parseArgs",
+      "expectId": "args_concurrency_zero",
+      "input": {
+        "argv": [
+          "--before",
+          "x",
+          "--concurrency",
+          "0"
+        ]
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "--concurrency 须为正数"
+        }
+      }
+    },
+    {
+      "op": "ec.parseArgs",
+      "expectId": "args_http_zero",
+      "input": {
+        "argv": [
+          "--before",
+          "x",
+          "--http-concurrency",
+          "0"
+        ]
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "--httpConcurrency 须为正数"
+        }
+      }
+    },
+    {
+      "op": "ec.parseArgs",
+      "expectId": "args_derived_neg",
+      "input": {
+        "argv": [
+          "--before",
+          "x",
+          "--derived-concurrency",
+          "-1"
+        ]
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "--derivedConcurrency 须为正数"
+        }
+      }
+    },
+    {
+      "op": "ec.parseArgs",
+      "expectId": "args_unknown",
+      "input": {
+        "argv": [
+          "--before",
+          "x",
+          "--bogus"
+        ]
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "未知参数：--bogus"
+        }
+      }
+    },
+    {
+      "op": "ec.parseArgs",
+      "expectId": "args_missing_value",
+      "input": {
+        "argv": [
+          "--before"
+        ]
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "缺参数值：--before"
+        }
+      }
+    },
+    {
+      "op": "ec.parseArgs",
+      "expectId": "args_list_only",
+      "input": {
+        "argv": [
+          "--list",
+          "x.json"
+        ]
+      },
+      "expect": {
+        "before": null,
+        "match": null,
+        "keep": [],
+        "archiveDir": null,
+        "concurrency": 8,
+        "httpConcurrency": 24,
+        "batch": 400,
+        "derivedConcurrency": 6,
+        "skipDerived": false,
+        "list": "x.json",
+        "commit": false
+      }
+    },
+    {
+      "op": "ec.parseArgs",
+      "expectId": "args_list_empty_no_other",
+      "input": {
+        "argv": [
+          "--list",
+          ""
+        ]
+      },
+      "expect": {
+        "$jsThrow": {
+          "name": "Error",
+          "message": "须给 --before <experimentId> 或 --match <正则>（或 --list <step1.json>）"
+        }
+      }
+    },
+    {
+      "op": "ec.parseArgs",
+      "expectId": "args_match_only",
+      "input": {
+        "argv": [
+          "--match",
+          "^t31"
+        ]
+      },
+      "expect": {
+        "before": null,
+        "match": "^t31",
+        "keep": [],
+        "archiveDir": null,
+        "concurrency": 8,
+        "httpConcurrency": 24,
+        "batch": 400,
+        "derivedConcurrency": 6,
+        "skipDerived": false,
+        "list": null,
+        "commit": false
+      }
+    },
+    {
+      "op": "ec.parseArgs",
+      "expectId": "args_all_opts",
+      "input": {
+        "argv": [
+          "--before",
+          "b",
+          "--match",
+          "m",
+          "--keep",
+          "k",
+          "--archive-dir",
+          "/d",
+          "--concurrency",
+          "3",
+          "--http-concurrency",
+          "5",
+          "--batch",
+          "10",
+          "--derived-concurrency",
+          "2",
+          "--skip-derived",
+          "--list",
+          "l.json",
+          "--commit"
+        ]
+      },
+      "expect": {
+        "before": "b",
+        "match": "m",
+        "keep": [
+          "k"
+        ],
+        "archiveDir": "/d",
+        "concurrency": 3,
+        "httpConcurrency": 5,
+        "batch": 10,
+        "derivedConcurrency": 2,
+        "skipDerived": true,
+        "list": "l.json",
+        "commit": true
+      }
+    },
+    {
+      "op": "ec.chunkArray",
+      "expectId": "chunk_7_3",
+      "input": {
+        "arr": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "size": 3
+      },
+      "expect": [
+        [
+          1,
+          2,
+          3
+        ],
+        [
+          4,
+          5,
+          6
+        ],
+        [
+          7
+        ]
+      ]
+    },
+    {
+      "op": "ec.chunkArray",
+      "expectId": "chunk_empty",
+      "input": {
+        "arr": [],
+        "size": 400
+      },
+      "expect": []
+    },
+    {
+      "op": "ec.chunkArray",
+      "expectId": "chunk_1",
+      "input": {
+        "arr": [
+          1,
+          2
+        ],
+        "size": 1
+      },
+      "expect": [
+        [
+          1
+        ],
+        [
+          2
+        ]
+      ]
+    },
+    {
+      "op": "ec.chunkArray",
+      "expectId": "chunk_0",
+      "input": {
+        "arr": [
+          1,
+          2
+        ],
+        "size": 0
+      },
+      "expect": [
+        [
+          1
+        ],
+        [
+          2
+        ]
+      ]
+    },
+    {
+      "op": "ec.chunkArray",
+      "expectId": "chunk_2_5",
+      "input": {
+        "arr": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "size": 2.5
+      },
+      "expect": [
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          5
+        ]
+      ]
+    },
+    {
+      "op": "ec.chunkArray",
+      "expectId": "chunk_neg",
+      "input": {
+        "arr": [
+          1,
+          2
+        ],
+        "size": -1
+      },
+      "expect": [
+        [
+          1
+        ],
+        [
+          2
+        ]
+      ]
+    },
+    {
+      "op": "ec.chunkArray",
+      "expectId": "chunk_null",
+      "input": {
+        "arr": [
+          1,
+          2
+        ],
+        "size": null
+      },
+      "expect": [
+        [
+          1
+        ],
+        [
+          2
+        ]
+      ]
+    },
+    {
+      "op": "ec.isTransientError",
+      "expectId": "tr_fetch",
+      "input": {
+        "hasErr": true,
+        "err": "fetch failed"
+      },
+      "expect": true
+    },
+    {
+      "op": "ec.isTransientError",
+      "expectId": "tr_timeout_cn",
+      "input": {
+        "hasErr": true,
+        "err": "请求超时（超过 72 秒）"
+      },
+      "expect": true
+    },
+    {
+      "op": "ec.isTransientError",
+      "expectId": "tr_503",
+      "input": {
+        "hasErr": true,
+        "err": "503 Service Unavailable"
+      },
+      "expect": true
+    },
+    {
+      "op": "ec.isTransientError",
+      "expectId": "tr_pgrst",
+      "input": {
+        "hasErr": true,
+        "err": "PGRST002 Could not query the database for the schema cache"
+      },
+      "expect": true
+    },
+    {
+      "op": "ec.isTransientError",
+      "expectId": "tr_stmt_timeout",
+      "input": {
+        "hasErr": true,
+        "err": "canceling statement due to statement timeout"
+      },
+      "expect": true
+    },
+    {
+      "op": "ec.isTransientError",
+      "expectId": "tr_deadlock",
+      "input": {
+        "hasErr": true,
+        "err": "deadlock detected"
+      },
+      "expect": true
+    },
+    {
+      "op": "ec.isTransientError",
+      "expectId": "tr_40p01",
+      "input": {
+        "hasErr": true,
+        "err": "ERROR: 40P01: deadlock detected"
+      },
+      "expect": true
+    },
+    {
+      "op": "ec.isTransientError",
+      "expectId": "tr_econn",
+      "input": {
+        "hasErr": true,
+        "err": "ECONNRESET"
+      },
+      "expect": true
+    },
+    {
+      "op": "ec.isTransientError",
+      "expectId": "tr_socket",
+      "input": {
+        "hasErr": true,
+        "err": "socket hang up"
+      },
+      "expect": true
+    },
+    {
+      "op": "ec.isTransientError",
+      "expectId": "tr_bad_request",
+      "input": {
+        "hasErr": true,
+        "err": "Bad Request"
+      },
+      "expect": false
+    },
+    {
+      "op": "ec.isTransientError",
+      "expectId": "tr_uuid",
+      "input": {
+        "hasErr": true,
+        "err": "invalid input syntax for type uuid"
+      },
+      "expect": false
+    },
+    {
+      "op": "ec.isTransientError",
+      "expectId": "tr_dup",
+      "input": {
+        "hasErr": true,
+        "err": "duplicate key value violates unique constraint"
+      },
+      "expect": false
+    },
+    {
+      "op": "ec.isTransientError",
+      "expectId": "tr_perm",
+      "input": {
+        "hasErr": true,
+        "err": "permission denied"
+      },
+      "expect": false
+    },
+    {
+      "op": "ec.isTransientError",
+      "expectId": "tr_empty",
+      "input": {
+        "hasErr": true,
+        "err": ""
+      },
+      "expect": true
+    },
+    {
+      "op": "ec.isTransientError",
+      "expectId": "tr_ws",
+      "input": {
+        "hasErr": true,
+        "err": "   "
+      },
+      "expect": true
+    },
+    {
+      "op": "ec.isTransientError",
+      "expectId": "tr_obj_empty",
+      "input": {
+        "hasErr": true,
+        "err": {
+          "message": ""
+        }
+      },
+      "expect": true
+    },
+    {
+      "op": "ec.isTransientError",
+      "expectId": "tr_obj_msg",
+      "input": {
+        "hasErr": true,
+        "err": {
+          "message": "fetch failed"
+        }
+      },
+      "expect": true
+    },
+    {
+      "op": "ec.isTransientError",
+      "expectId": "tr_obj_json_empty",
+      "input": {
+        "hasErr": true,
+        "err": "{\"message\":\"\"}"
+      },
+      "expect": true
+    },
+    {
+      "op": "ec.isTransientError",
+      "expectId": "tr_labeled_empty",
+      "input": {
+        "hasErr": true,
+        "err": "experiment_tokens readback #0: {\"message\":\"\"}"
+      },
+      "expect": true
+    },
+    {
+      "op": "ec.isTransientError",
+      "expectId": "tr_null",
+      "input": {
+        "hasErr": true,
+        "err": null
+      },
+      "expect": true
+    },
+    {
+      "op": "ec.isTransientError",
+      "expectId": "tr_undefined",
+      "input": {
+        "hasErr": true,
+        "err": {
+          "$jsUndefined": true
+        }
+      },
+      "expect": true
+    },
+    {
+      "op": "ec.isTransientError",
+      "expectId": "tr_zero",
+      "input": {
+        "hasErr": true,
+        "err": 0
+      },
+      "expect": false
+    },
+    {
+      "op": "ec.md5Hex",
+      "expectId": "md5_empty",
+      "input": {
+        "text": ""
+      },
+      "expect": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    {
+      "op": "ec.md5Hex",
+      "expectId": "md5_abc",
+      "input": {
+        "text": "abc"
+      },
+      "expect": "900150983cd24fb0d6963f7d28e17f72"
+    },
+    {
+      "op": "ec.md5Hex",
+      "expectId": "md5_msg",
+      "input": {
+        "text": "message digest"
+      },
+      "expect": "f96b697d7cb7938d525a2f31aaf161d0"
+    },
+    {
+      "op": "ec.md5Hex",
+      "expectId": "md5_unicode",
+      "input": {
+        "text": "héllo"
+      },
+      "expect": "be50e8478cf24ff3595bc7307fb91b50"
+    },
+    {
+      "op": "ec.md5Hex",
+      "expectId": "md5_64",
+      "input": {
+        "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expect": "014842d480b571495a4a0363793f7367"
+    }
+  ]
+}

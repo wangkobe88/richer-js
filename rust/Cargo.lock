@@ -263,6 +263,8 @@ name = "richer-backtest"
 version = "0.1.0"
 dependencies = [
  "richer-core",
+ "richer-strategy",
+ "rust_decimal",
  "serde",
  "serde_json",
 ]
@@ -271,7 +273,13 @@ dependencies = [
 name = "richer-cli"
 version = "0.1.0"
 dependencies = [
+ "indexmap",
+ "richer-analysis",
+ "richer-backtest",
+ "richer-core",
+ "richer-fa",
  "richer-strategy",
+ "serde",
  "serde_json",
 ]
 
@@ -279,7 +287,10 @@ dependencies = [
 name = "richer-collector"
 version = "0.1.0"
 dependencies = [
+ "indexmap",
  "richer-core",
+ "richer-fa",
+ "richer-supabase",
  "serde",
  "serde_json",
 ]
@@ -307,7 +318,12 @@ dependencies = [
 name = "richer-engine"
 version = "0.1.0"
 dependencies = [
+ "indexmap",
+ "richer-analysis",
+ "richer-collector",
  "richer-core",
+ "richer-fa",
+ "richer-strategy",
  "serde",
  "serde_json",
 ]
@@ -327,6 +343,7 @@ name = "richer-strategy"
 version = "0.1.0"
 dependencies = [
  "richer-core",
+ "richer-fa",
  "serde",
  "serde_json",
  "zmij",
@@ -338,13 +355,17 @@ version = "0.1.0"
 dependencies = [
  "richer-core",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
 name = "richer-web"
 version = "0.1.0"
 dependencies = [
+ "richer-analysis",
+ "richer-backtest",
  "richer-core",
+ "richer-strategy",
  "serde",
  "serde_json",
 ]

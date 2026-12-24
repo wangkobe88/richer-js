@@ -9,7 +9,7 @@
 - 对应 `pointtype-arm-matrix.json`：**本 spec 模块不定义任何 pointType / sellPointType / 门臂 / FA 因子键**（无 `active:false` 临时开启项）。唯一关联是跑批闸门读取 `POINT_TYPE_VERSION` / `FACTOR_PREBUY_VERSION` / 普通做市币 `active` 状态（见 §5.4）
 - 本机验证环境（所有「Node 实测」均在此环境，2026-12-24）：Node `v23.4.0` / V8 `12.9.202.28-node.11` / zlib `1.3.0.1-motley` / ICU `76.1` / `Intl` locale `zh-CN` / 宿主 TZ `UTC+8`（`getTimezoneOffset()=-480`） / macOS Darwin。**严格对拍默认环境固定 `TZ=UTC`（Lead 2026-12-24 裁定，§4.0）；本机探针中所有带时区偏移的时间串在 UTC+8 与 UTC 下解析结果一致，无偏移串的差异已按 ST-OQ-3 闭合。**
 - 约束：本 spec 只读取源码、运行只读 Node 探针与既有零 DB 单测；不改任何 JS/Rust/其它 docs。
-- 修订记录：v2（2026-12-24）按 QA 预审 `docs/rust-migration/gates/qa-m2-spec-review-cache-stats.md`（NEEDS-FIX B1–B11 + 非阻断勘误）与 Lead 裁定修订；B1–B11 逐项闭合见 §10。v2.1（2026-12-24，QA 复验 §8.3 非阻断项）：修正 sidecar hash 样例为统一 2026 输入（graduation `2e6d2ca24219e4a6`）、B1 RawValue 透传范围/小写 hex/PostgREST 规范化、B2 retryBase 1.5/3.5、§4.1.4 确定序口径、§4.3 dirty 分支 clamp 文案、TC-OQ-7 对象键引用语义、NaN 文案精度、ST-OQ-10 验收前置说明。
+- 修订记录：v2（2026-12-24）按 QA 预审 `docs/rust-migration/gates/qa-m2-spec-review-cache-stats.md`（NEEDS-FIX B1–B11 + 非阻断勘误）与 Lead 裁定修订；B1–B11 逐项闭合见 §10。v2.1（2026-12-24，QA 复验 §8.3 非阻断项）：修正 sidecar hash 样例为统一 2026 输入（graduation `2e6d2ca24219e4a6`）、B1 RawValue 透传范围/小写 hex/PostgREST 规范化、B2 retryBase 1.5/3.5、§4.1.4 确定序口径、§4.3 dirty 分支 clamp 文案、TC-OQ-7 对象键引用语义、NaN 文案精度、ST-OQ-10 验收前置说明。v2.2（2026-12-25，QA M2 第二批 B4/B5/B6 同步）：§5.3 明示 serial 失败输出顺序（done 块→FAIL note→成功 note→结束/SERIAL_DONE）；§5.4.1 状态写回 payload 三路径（running/initializing/启动失败 failed）与 Rust CLI `BacktestApp` 负责 running 的接口边界（不双写）；§5.4.3 #3 同步；§5.2.1 FROZEN_MODE 空串回落 auto 注记。
 
 ### 0.1 权威边界与切片映射（Lead 2026-12-24 裁定，B10）
 
@@ -1187,7 +1187,7 @@ return `win-${compact(startMs)}_${compact(endMs)}`;
 - env：
   - `EXPECT_FP` = `process.env.EXPECT_FP || 'FP75'`（**缺省已陈旧**，当前 `FP183`）。
   - `MAX_CONCURRENT` = `Math.max(1, Number.parseInt(env.MAX_CONCURRENT || '2', 10) || 2)`（缺省 2；`0`/非数 → 2；负 → 1）。
-  - `FROZEN_MODE` = `process.env.FROZEN_MODE || 'auto'`；不在 `{'auto','all','off'}` → stderr `FROZEN_MODE 仅支持 auto|all|off（当前 X）` exit 1。
+  - `FROZEN_MODE` = `process.env.FROZEN_MODE || 'auto'`（**空串 `""` 同未设 → `auto`**）；不在 `{'auto','all','off'}` → stderr `FROZEN_MODE 仅支持 auto|all|off（当前 X）` exit 1。
 - 工作根 `WT = path.resolve(__dirname, '..')`，进程 `process.chdir(WT)`（**`DEFAULT_CACHE_DIR` 依赖 cwd**）；`LOG_DIR = WT/logs`（不存在 `mkdirSync recursive`）；汇总文件 `logs/run-parallel-<TAG>-summary.txt` 启动即 `writeFileSync('',)` 清空。
 - 日志行格式：`note(...)` → stdout 与追加 summary：`[${new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')}] ${args.join(' ')}`（ISO 秒级 Z）。`fail(msg)`：note `FAIL ...` → summary 追加 `PARALLEL_DONE ${TAG} rc=1` → `process.exit(1)`。`finalize(rc)`：note `并行回测结束 rc=${rc}` → summary `PARALLEL_DONE ${TAG} rc=${rc}` → exit rc。
 
@@ -1307,8 +1307,10 @@ return `win-${compact(startMs)}_${compact(endMs)}`;
     TYPES=$TYPES
     ```
     （**无 MODE/SCOPE/LOG 位置差异**：serial 把 LOG 放在 RC 后；parallel 有 MODE/SCOPE 在 LOG 前。）
-  - `OK=1`；逐条：`ERC == 0`；`E=0 && W=0 && G=0`；日志含 `收益统计已写入`；日志含 `EXPECT_PACK`；日志含 `EXPECT_PT`；任一失败 note `FAIL $ID ...` 并 `OK=0`；失败不中断（继续下一 ID，`RC=1`）；全过 note `$ID 跑批完成（用时 Ns）`。
+  - 输出顺序（B5，stdout 与 summary 同序）：先 `tee done.txt | tee -a summary` 写 done 块（stdout+summary），**之后**逐条 FAIL note（`FAIL $ID 引擎退出码 …` → 完整性三条 → 无收益统计 → 主包 → PT；顺序固定），再成功时 note `$ID 跑批完成（用时 Ns）`；失败不中断（继续下一 ID，`RC=1`）。
+  - `OK=1`；逐条：`ERC == 0`（`$?` 为数值；信号终止时 shell `wait` 得 `128+signal`，如 SIGTERM=143、SIGKILL=137、SIGINT=130——非 parallel 的 `signal:SIGTERM` 字符串）；`E=0 && W=0 && G=0`；日志含 `收益统计已写入`；日志含 `EXPECT_PACK`；日志含 `EXPECT_PT`；任一失败 note `FAIL $ID ...` 并 `OK=0`；全过 note `$ID 跑批完成（用时 Ns）`。
 - 结束：note `串行回测结束 rc=$RC`；追加 `SERIAL_DONE $TAG rc=$RC`；exit `$RC`。
+- `ENGINE_FALLBACK=js`（§5.4.2，serial 同样适用）：仅 spawn 级故障时可在 note `━━ $ID 开始` 之后追加 `▷ $ID ENGINE=rust spawn 级故障，按 ENGINE_FALLBACK=js 回退: <msg>` 并以 JS 命令重试；env 原样继承（serial 不增删 `BACKTEST_TICK_CACHE_FROZEN`）。
 
 **与 parallel 的关键差异表（M2 统一/保留需明确）**：
 
@@ -1342,10 +1344,10 @@ return `win-${compact(startMs)}_${compact(endMs)}`;
   1. 加载 `config/.env`；`dbManager` 连接（service key）。
   2. `acquireExperimentLock(experimentId)`：`os.tmpdir()/richer-js-exp-<id>.lock`，`writeFileSync(wx)` 原子抢锁，payload `{pid, cmd: process.argv.join(' '), acquiredAt: ISO}`；撞锁读 holder → pid 活性（`kill(pid,0)`，EPERM 算活）→ **读 holder.pid 的 OS 命令行** `/proc/<pid>/cmdline`（linux）或 `ps -p pid -o command=`（**不是**读 payload.cmd）→ 命令行含实验 id → 拒启 `EXPERIMENT_LOCK_HELD`（**exit 1 且不改实验状态**）；pid 死/损坏/复用 → 删锁重试（最多 3 轮）；3 轮不收敛 → fail-closed 拒启；`unknown-alive`（cmdline 读不到）→ fail-closed。**跨引擎互操作（非阻断 #9）**：Rust 进程 argv 必须包含实验 id（`-e <id>` / `--experiment-id <id>` 满足）否则 JS 侧/cmdline 检查会误判为 pid 复用；Rust 读锁时也必须按 OS cmdline 判定（不得只读 payload.cmd，遇到 JS 进程写入只含诊断 cmd 也恰是 argv，但读 OS 才是契约）。
   3. 加载实验（experimentFactory.load）；不存在 → 抛错 → `updateStatus(id,'failed')` → exit 1。
-  4. 状态校验：非 `initializing` 时 `--force` → `updateStatus(id,'initializing')` 继续；否则按状态报错（`实验已在运行中/已完成/启动失败/已停止，不能启动…`）→ exit 1。
-  5. 按 `tradingMode` 创建引擎；`backtest` → `BacktestEngine`；`engine.initialize(id)`；`start()`（回测内部管理 running→completed/failed；main.js 不预置 running）；回测自动跑完，不 setupGracefulShutdown/不 `process.stdin.resume()`，不释放锁（正常退出后下次靠 pid 死自愈）。
-  6. 启动期失败捕获（**B7 关键**）：`main.js` 的 `catch` 只捕获 `--force`/load/状态校验/`initialize` 等抛到 `startByExperimentId` 的异常 → 非锁错误 `releaseExperimentLock(id)` + `updateStatus(id,'failed')` + **`process.exit(1)`**；锁拒启 `EXPERIMENT_LOCK_HELD` → **exit 1 且不动状态**。
-  7. 回测引擎运行时：`_runMainLoop` 整体 `try/catch/finally`：回放期任何异常（含尾部 flush 抛错）被 **内部 catch 吞掉**（只 `logger.error('❌ 回放执行失败: ...')` + stack，不外抛），`completedSuccessfully=false` → finally 写终态 `failed`（`_finalStatusSet=true` 若状态写成功）→ 不写 stats → `start()` 正常 resolve → **main.js 退出码 0**；成功路径写 `completed` + stats + 日志，退出 0；`initialize` 期装载失败才走第 6 条 exit 1；finally 状态写失败则日志 `更新实验状态失败: ...`、`_finalStatusSet=false`、不写 stats、退出 0（runner 仍因 ERROR/无 stats 行判败）。具体主流程需 `backtest-engine.md` 覆盖；本 spec 固定其输出面与退出码语义。
+  4. 状态校验：非 `initializing` 时 `--force` → `updateStatus(id,'initializing')`（payload **仅 `{status:'initializing'}`**：无 `updated_at`、不调 Date；`ExperimentFactory.updateStatus` 内部 catch DB 错返回 false，main.js 不因失败中止）继续；否则按状态报错（`实验已在运行中/已完成/启动失败/已停止，不能启动…`）→ exit 1。
+  5. 按 `tradingMode` 创建引擎；`backtest` → `BacktestEngine`；`engine.initialize(id)`；`start()`（**JS 回测 main.js 不预置 running**；`engine.start()` 内 `_updateExperimentStatus('running')` 写 `{status:'running', updated_at, started_at, stopped_at:null}`；完成/停止写 `completed`/`stopped` 且带 `stopped_at`，回放内部失败写 `failed` **不带 `stopped_at`**（`{status:'failed', updated_at}`，同 #7））；回测自动跑完，不 setupGracefulShutdown/不 `process.stdin.resume()`，不释放锁（正常退出后下次靠 pid 死自愈）。**Rust CLI 边界（B4 Lead 裁定）**：`richer-cli backtest` 保持 `BacktestApp` 在 `initialize` 成功后、`engine.start()` 前写 running 的拆法（`StatusUpdate::running` 同一 payload 与 Clock 次序 `ExperimentStatusUpdatedAt`→`ExperimentStatusStartedAt`），与 JS 可观察 DB 序列/Clock 等价；`BacktestEngineRun::start` 不得再写 running（不双写）。
+  6. 启动期失败捕获（**B7 关键**）：`main.js` 的 `catch` 只捕获 `--force`/load/状态校验/`initialize` 等抛到 `startByExperimentId` 的异常 → 非锁错误 `releaseExperimentLock(id)` + `updateStatus(id,'failed')` + **`process.exit(1)`**；`updateStatus('failed')` payload = `{status:'failed', stopped_at: Clock ISO}`（**无 `updated_at`**；JS 两次 `new Date().toISOString()`，后者覆盖 stopped_at → `ExperimentStatusStoppedAt` ×2 取第二次）；锁拒启 `EXPERIMENT_LOCK_HELD` → **exit 1 且不动状态**。
+  7. 回测引擎运行时：`_runMainLoop` 整体 `try/catch/finally`：回放期任何异常（含尾部 flush 抛错）被 **内部 catch 吞掉**（只 `logger.error('❌ 回放执行失败: ...')` + stack，不外抛），`completedSuccessfully=false` → finally 写终态 `failed`（**`_updateExperimentStatus('failed')` → payload `{status:'failed', updated_at}`，不写 stopped_at**；`_finalStatusSet=true` 若状态写成功）→ 不写 stats → `start()` 正常 resolve → **main.js 退出码 0**；成功路径写 `completed` + stats + 日志，退出 0；`initialize` 期装载失败才走第 6 条 exit 1；finally 状态写失败则日志 `更新实验状态失败: ...`、`_finalStatusSet=false`、不写 stats、退出 0（runner 仍因 ERROR/无 stats 行判败）。具体主流程需 `backtest-engine.md` 覆盖；本 spec 固定其输出面与退出码语义。
 - Rust 接管入口契约（**B7 修正统一**）：`richer-cli backtest -e <id> --force`（`--experiment-id <id>` 为长名等价；**不再使用 `--experiment`**）；二进制路径 `RICHER_BIN`（缺省 `rust/target/release/richer-cli`，相对 WT）；必须支持 `-e/--experiment-id` 与 `--force` 及等价副作用（argv 含 id 满足锁检查）。runner `ENGINE=rust` 按此固定调用串。若保留 `start-experiment` 别名，同样支持 `-e/--experiment-id`。
 
 #### 5.4.2 `ENGINE` 分发与回退设计（契约）
@@ -1368,7 +1370,7 @@ return `win-${compact(startMs)}_${compact(endMs)}`;
 |---|---|---|---|
 | 1 | 退出码（**B7 三态**） | ① 锁拒启/实验不存在/load/initialize/启动期异常（`main.js` catch 路径）→ **exit 非 0（JS=1）**（锁拒启不改状态；其它启动失败 `updateStatus failed`）；② **回放期失败 → JS exit 0**（`_runMainLoop` 内部 catch 吞错，终态 `failed` + ERROR `❌ 回放执行失败: ...` + 无 `收益统计已写入`；runner 靠 E>0/无 stats 行判 FAIL）；③ 成功 completed → exit 0。Rust 默认**逐位复刻三态**；若有意改为「回放失败非 0」须 Lead 批准并同步 runner 验收/台账 | runner `RC=` 判 0；故障注入验证 ② 的 JS 实跑退出码=0 且 done 判 FAIL |
 | 2 | 单实例锁 | 同 JS：`<tmpdir>/richer-js-exp-<id>.lock`（`wx` + pid 活性 + **读 OS cmdline** 校验含 id + stale 自愈；锁拒启不改实验状态）；Rust argv 必须含 id；Rust 判他人锁同样读 OS cmdline | 双启并发测试（JS↔Rust 互锁）；锁拒启 exit 非 0 且状态不变 |
-| 3 | 状态迁移 | `initializing` → 运行中 → `completed`/`failed`；`--force` 对非 initializing 置 initializing；启动失败置 failed（锁拒启除外）；回放失败 finally 置 failed | DB 行断言 |
+| 3 | 状态迁移 | `initializing` → 运行中 → `completed`/`failed`；`--force` 对非 initializing 置 initializing（payload 仅 `{status:'initializing'}`）；启动失败置 failed（payload `{status:'failed', stopped_at}`，时钟两次取第二；锁拒启除外）；回放失败 finally 置 failed（payload `{status:'failed', updated_at}` 无 stopped_at）；running payload 含显式 `stopped_at:null` | DB 行断言/时钟脚本断言 |
 | 4 | 日志文件 | `logs/experiment-<id>-<UTC YYYY-MM-DD>.log`，追加写 UTF-8；行格式 `[ISO-Z-ms] [LEVEL][module][expId] message[ | json]`（`LEVEL∈{DEBUG,INFO,WARN,ERROR}`）；同时按 JS Logger 行为 echo 到 stdout/stderr（out 文件）——**quirk（非阻断 #8）**：JS `_consoleEchoDisabledFor(file)` 在 fd1/fd2 与实验日志文件同 dev+ino 时**跳过 console 复读**（防 truncate/append 互踩）；runner 场景 out 文件与实验日志不同 inode，故 echo 同时发生；重定向自测同文件时应禁用 echo | fixture 文本解析；`[ERROR]` 计数；echo 开关 fixture |
 | 5 | 关键 marker 行 | `策略包解析`（含 `v<version>` 与 `modules=...`）、`pointType 模块启用`（含 `PT###`）、`pointType 激活（...）`（含 激活/未激活/停用；供 `TYPES` 前 4 行）、`回放完成`（含 `✅ `）、`收益统计已写入`（含 `📊 `，模板 §4.1.4）、`实验终态: completed|failed` | 跑批器解析断言（fixture 对齐 §5.2.4） |
 | 6 | 版本字符串 | `POINT_TYPE_VERSION`（如 `PT333`）全文出现（经 `pointType 模块启用` 行）；主包 `v<version>` 出现（经 `策略包解析` 行）；FP 版本在闸门子进程已校验（Rust 引擎不参与闸门，但日志建议打印） | `content.includes(EXPECT_PT/EXPECT_PACK)` |

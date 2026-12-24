@@ -8,7 +8,10 @@
 //! Zero DB/network/system-clock in pure paths: clock / DB / pullTicks / waitIdle / sleeper /
 //! logger are injected via traits in this module.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::mpsc::{channel, Receiver, Sender, TryRecvError};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::thread::JoinHandle;
 
 use richer_core::jsnum;
 use richer_core::Clock;
@@ -16,7 +19,7 @@ use richer_strategy::JsVal;
 
 use crate::buy_point::mapper::build_buy_point_observation;
 use crate::buy_point::responder::{answer_buy_point_questions, BUY_POINT_FACTOR_VERSION};
-use crate::buy_point::snapshot::build_buy_point_snapshot;
+use crate::buy_point::snapshot::build_buy_point_snapshot_checked;
 use crate::buy_point::BpError;
 use crate::jstime::{date_ms_of, to_iso_string};
 use crate::jsutil::*;
@@ -73,10 +76,129 @@ impl Sleeper for NoopSleeper {
 }
 
 /// Injected DB client seam (mirrors the three supabase queries used by this service).
-pub trait DbClient {
+pub trait DbClient: Send {
     fn query_arb_bot_page(&mut self, after: Option<&str>, limit: usize) -> Result<Vec<JsVal>, String>;
     fn query_participant_profiles(&mut self, batch: &[String]) -> Result<Vec<JsVal>, String>;
     fn insert_buy_point_analysis(&mut self, row: &JsVal) -> Result<(), String>;
+    /// `wss_price_ticks` tail query: eq token_address (+ optional lte block_time anchor_iso),
+    /// order block_number desc, log_index desc, limit `limit`.
+    fn query_ticks_tail(
+        &mut self,
+        _token: &str,
+        _anchor_iso: Option<&str>,
+        _limit: f64,
+    ) -> Result<Vec<JsVal>, String> {
+        Err("query_ticks_tail_unavailable".to_string())
+    }
+    /// `wss_price_ticks` head query: eq token_address (+ optional lte block_time anchor_iso),
+    /// order block_number asc, log_index asc, limit `limit`.
+    fn query_ticks_head(
+        &mut self,
+        _token: &str,
+        _anchor_iso: Option<&str>,
+        _limit: f64,
+    ) -> Result<Vec<JsVal>, String> {
+        Err("query_ticks_head_unavailable".to_string())
+    }
+    /// `wss_events` token_create lookup: select payload, eq token_address, eq kind='token_create',
+    /// limit 1 -> payload object (or None when no row).
+    fn query_token_create_event(&mut self, _token: &str) -> Result<Option<JsVal>, String> {
+        Err("query_token_create_event_unavailable".to_string())
+    }
+}
+
+/// Latency trace seam (`latency-trace.markActive(token, name, now)`); optional.
+pub trait LatencyTracer {
+    fn mark_active(&mut self, token: &str, name: &str, at_ms: f64);
+}
+
+/// One deferred BP analysis row write job (row payload already built at call time,
+/// mirroring JS `_writeRow` executing synchronously up to the first `await`).
+pub struct DeferredWriteJob {
+    pub token: String,
+    pub prompt_key: String,
+    pub is_first: bool,
+    pub has_raw: bool,
+    pub row: JsVal,
+}
+
+/// Completion of one deferred row write.
+pub enum DeferredWriteOutcome {
+    Written {
+        prompt_key: String,
+        is_first: bool,
+        has_raw: bool,
+    },
+    Failed {
+        token: String,
+        message: String,
+    },
+}
+
+/// Asynchronous write offload seam for `evaluateFactorBp(..., {deferWriteRow:true})`
+/// (LAT-11: live gate pass path must not block on DB insert).
+///
+/// Contract:
+/// - `submit` MUST be non-blocking.
+/// - `poll` returns completed outcomes once (removed from the writer's queue).
+/// - `pending` = submitted jobs whose outcome has not been collected yet.
+/// - `drain` MUST return all still-pending outcomes (already completed-but-unpolled
+///   plus still-running/queued jobs; a real executor waits for in-flight jobs).
+///   It MUST NOT double-execute jobs that already ran in the background.
+/// The default [`ThreadedDeferredWriter`] starts a background worker thread on
+/// first `submit`; M5 may inject another executor-backed implementation.
+pub trait DeferredWriter {
+    fn submit(&mut self, job: DeferredWriteJob);
+    /// Non-blocking collection of completed write outcomes (each returned once).
+    fn poll(&mut self) -> Vec<DeferredWriteOutcome>;
+    /// Number of submitted jobs whose outcome has not yet been collected.
+    fn pending(&self) -> usize;
+    /// Blocking flush: wait for/execute all not-yet-collected jobs and return
+    /// their outcomes in FIFO order (without re-executing completed jobs).
+    fn drain(&mut self, insert: &mut dyn FnMut(&JsVal) -> Result<(), String>) -> Vec<DeferredWriteOutcome>;
+}
+
+#[derive(Default)]
+pub struct QueuedDeferredWriter {
+    jobs: VecDeque<DeferredWriteJob>,
+}
+
+impl QueuedDeferredWriter {
+    pub fn pending_jobs(&self) -> usize {
+        self.jobs.len()
+    }
+}
+
+impl DeferredWriter for QueuedDeferredWriter {
+    fn submit(&mut self, job: DeferredWriteJob) {
+        self.jobs.push_back(job);
+    }
+    fn poll(&mut self) -> Vec<DeferredWriteOutcome> {
+        Vec::new()
+    }
+    fn pending(&self) -> usize {
+        self.jobs.len()
+    }
+    fn drain(
+        &mut self,
+        insert: &mut dyn FnMut(&JsVal) -> Result<(), String>,
+    ) -> Vec<DeferredWriteOutcome> {
+        let mut out = Vec::with_capacity(self.jobs.len());
+        while let Some(job) = self.jobs.pop_front() {
+            match insert(&job.row) {
+                Ok(()) => out.push(DeferredWriteOutcome::Written {
+                    prompt_key: job.prompt_key,
+                    is_first: job.is_first,
+                    has_raw: job.has_raw,
+                }),
+                Err(message) => out.push(DeferredWriteOutcome::Failed {
+                    token: job.token,
+                    message,
+                }),
+            }
+        }
+        out
+    }
 }
 
 pub struct NoopDb;
@@ -108,6 +230,8 @@ pub struct ServiceDeps {
     pub pull_ticks: Option<Box<dyn PullTicks>>,
     pub factor_mode: bool,
     pub prebuy_judge: Option<Box<dyn FactorPreBuyJudge>>,
+    pub deferred_writer: Option<Box<dyn DeferredWriter>>,
+    pub latency_tracer: Option<Box<dyn LatencyTracer>>,
 }
 
 impl Default for ServiceDeps {
@@ -122,7 +246,174 @@ impl Default for ServiceDeps {
             pull_ticks: None,
             factor_mode: false,
             prebuy_judge: None,
+            deferred_writer: None,
+            latency_tracer: None,
         }
+    }
+}
+
+pub type SharedDb = Arc<Mutex<Box<dyn DbClient>>>;
+
+/// Lock the shared DB handle, recovering from poisoning without panicking.
+pub(crate) fn lock_db(db: &SharedDb) -> MutexGuard<'_, Box<dyn DbClient>> {
+    match db.lock() {
+        Ok(g) => g,
+        Err(poisoned) => poisoned.into_inner(),
+    }
+}
+
+enum WriteCommand {
+    Job(DeferredWriteJob),
+    Sync(Sender<()>),
+    Stop,
+}
+
+/// Default deferred writer: lazily starts a real background worker thread that
+/// executes DB inserts via the shared `DbClient`, reporting outcomes through a
+/// channel. `poll` collects completed outcomes; `drain` syncs with the worker
+/// (FIFO: all previously submitted jobs completed) and collects every outcome;
+/// `Drop` stops and joins the worker.
+pub struct ThreadedDeferredWriter {
+    db: SharedDb,
+    cmd_tx: Option<Sender<WriteCommand>>,
+    res_rx: Option<Receiver<DeferredWriteOutcome>>,
+    handle: Option<JoinHandle<()>>,
+    outstanding: usize,
+    local_outcomes: VecDeque<DeferredWriteOutcome>,
+}
+
+impl ThreadedDeferredWriter {
+    pub fn new(db: SharedDb) -> Self {
+        Self {
+            db,
+            cmd_tx: None,
+            res_rx: None,
+            handle: None,
+            outstanding: 0,
+            local_outcomes: VecDeque::new(),
+        }
+    }
+
+    fn ensure_started(&mut self) {
+        if self.handle.is_some() {
+            return;
+        }
+        let worker_db = self.db.clone();
+        let (cmd_tx, cmd_rx) = channel::<WriteCommand>();
+        let (res_tx, res_rx) = channel::<DeferredWriteOutcome>();
+        let join = std::thread::spawn(move || {
+            while let Ok(cmd) = cmd_rx.recv() {
+                match cmd {
+                    WriteCommand::Job(job) => {
+                        let res = {
+                            let mut db = lock_db(&worker_db);
+                            db.insert_buy_point_analysis(&job.row)
+                        };
+                        let outcome = match res {
+                            Ok(()) => DeferredWriteOutcome::Written {
+                                prompt_key: job.prompt_key,
+                                is_first: job.is_first,
+                                has_raw: job.has_raw,
+                            },
+                            Err(message) => DeferredWriteOutcome::Failed {
+                                token: job.token,
+                                message,
+                            },
+                        };
+                        if res_tx.send(outcome).is_err() {
+                            break;
+                        }
+                    }
+                    WriteCommand::Sync(ack) => {
+                        let _ = ack.send(());
+                    }
+                    WriteCommand::Stop => break,
+                }
+            }
+        });
+        self.cmd_tx = Some(cmd_tx);
+        self.res_rx = Some(res_rx);
+        self.handle = Some(join);
+    }
+
+    /// Explicit worker stop (idempotent): drains/stops FIFO then joins the thread.
+    pub fn stop(&mut self) {
+        if let Some(tx) = self.cmd_tx.take() {
+            let _ = tx.send(WriteCommand::Stop);
+        }
+        if let Some(h) = self.handle.take() {
+            let _ = h.join();
+        }
+        self.res_rx = None;
+    }
+
+    fn collect_ready(&mut self) -> Vec<DeferredWriteOutcome> {
+        let mut out = Vec::new();
+        while let Some(o) = self.local_outcomes.pop_front() {
+            self.outstanding = self.outstanding.saturating_sub(1);
+            out.push(o);
+        }
+        if let Some(rx) = &self.res_rx {
+            loop {
+                match rx.try_recv() {
+                    Ok(o) => {
+                        self.outstanding = self.outstanding.saturating_sub(1);
+                        out.push(o);
+                    }
+                    Err(TryRecvError::Empty) | Err(TryRecvError::Disconnected) => break,
+                }
+            }
+        }
+        out
+    }
+}
+
+impl DeferredWriter for ThreadedDeferredWriter {
+    fn submit(&mut self, job: DeferredWriteJob) {
+        self.ensure_started();
+        self.outstanding += 1;
+        let send_err = match &self.cmd_tx {
+            Some(tx) => tx.send(WriteCommand::Job(job)).err(),
+            None => None,
+        };
+        if let Some(err) = send_err {
+            if let WriteCommand::Job(job) = err.0 {
+                self.local_outcomes.push_back(DeferredWriteOutcome::Failed {
+                    token: job.token,
+                    message: "deferred writer worker unavailable".to_string(),
+                });
+            }
+        }
+    }
+    fn poll(&mut self) -> Vec<DeferredWriteOutcome> {
+        self.collect_ready()
+    }
+    fn pending(&self) -> usize {
+        self.outstanding
+    }
+    fn drain(
+        &mut self,
+        _insert: &mut dyn FnMut(&JsVal) -> Result<(), String>,
+    ) -> Vec<DeferredWriteOutcome> {
+        if self.handle.is_none() {
+            return self.collect_ready();
+        }
+        self.ensure_started();
+        if self.outstanding > 0 {
+            if let Some(tx) = &self.cmd_tx {
+                let (ack_tx, ack_rx) = channel::<()>();
+                if tx.send(WriteCommand::Sync(ack_tx)).is_ok() {
+                    let _ = ack_rx.recv();
+                }
+            }
+        }
+        self.collect_ready()
+    }
+}
+
+impl Drop for ThreadedDeferredWriter {
+    fn drop(&mut self) {
+        self.stop();
     }
 }
 
@@ -281,13 +572,16 @@ pub struct BuyPointCheckService {
     arb_bot_wallets: Option<Vec<String>>,
     arb_bot_loaded: bool,
     prompt_written: HashSet<String>,
-    db: Box<dyn DbClient>,
+    db: SharedDb,
     clock: Box<dyn Clock>,
     logger: Box<dyn Logger>,
     wait_idle: Option<Box<dyn WaitIdle>>,
     sleeper: Box<dyn Sleeper>,
     pull_ticks: Option<Box<dyn PullTicks>>,
     prebuy_judge: Option<Box<dyn FactorPreBuyJudge>>,
+    deferred: Box<dyn DeferredWriter>,
+    latency_tracer: Option<Box<dyn LatencyTracer>>,
+    create_meta_cache: HashMap<String, JsVal>,
 }
 
 impl BuyPointCheckService {
@@ -322,6 +616,20 @@ impl BuyPointCheckService {
         };
         let persist = !matches!(prop(&cfg, "persist"), JsVal::Bool(false));
         let factor_mode = deps.factor_mode;
+        let injected_arb = deps.arb_bot_wallets.map(|list| {
+            let mut out: Vec<String> = Vec::new();
+            for s in list {
+                if !out.contains(&s) {
+                    out.push(s);
+                }
+            }
+            out
+        });
+        let db_arc: SharedDb = Arc::new(Mutex::new(deps.db));
+        let deferred: Box<dyn DeferredWriter> = match deps.deferred_writer {
+            Some(w) => w,
+            None => Box::new(ThreadedDeferredWriter::new(db_arc.clone())),
+        };
         let mut svc = Self {
             enabled_flag: enabled,
             factor_enabled_flag: factor_enabled,
@@ -338,16 +646,19 @@ impl BuyPointCheckService {
             gate_await_ms,
             settle_flush_ms,
             stats: BpStats::default(),
-            arb_bot_wallets: deps.arb_bot_wallets,
+            arb_bot_wallets: injected_arb,
             arb_bot_loaded: false,
             prompt_written: HashSet::new(),
-            db: deps.db,
+            db: db_arc,
             clock: deps.clock,
             logger: deps.logger,
             wait_idle: deps.wait_idle,
             sleeper: deps.sleeper,
             pull_ticks: deps.pull_ticks,
             prebuy_judge: deps.prebuy_judge,
+            deferred,
+            latency_tracer: deps.latency_tracer,
+            create_meta_cache: HashMap::new(),
         };
         if (svc.factor_enabled_flag || svc.enabled_flag) && svc.arb_bot_wallets.is_none() {
             let _ = svc.load_arb_bot_wallets();
@@ -404,6 +715,80 @@ impl BuyPointCheckService {
 
     pub fn set_pull_ticks(&mut self, p: Option<Box<dyn PullTicks>>) {
         self.pull_ticks = p;
+    }
+
+    fn mark_active(&mut self, token: &str, name: &str) {
+        let at = self.clock.now_ms();
+        if let Some(tr) = self.latency_tracer.as_mut() {
+            tr.mark_active(token, name, at);
+        }
+    }
+
+    pub fn pending_deferred_writes(&self) -> usize {
+        self.deferred.pending()
+    }
+
+    /// Collect completed deferred writes (non-blocking) and apply their stats/log effects.
+    pub fn poll_deferred_writes(&mut self) -> usize {
+        let outcomes = self.deferred.poll();
+        let n = outcomes.len();
+        for o in outcomes {
+            self.apply_write_outcome(o);
+        }
+        n
+    }
+
+    /// Flush all pending deferred writes: first collect already-completed outcomes
+    /// via `poll`, then block on `drain` for still-pending/in-flight jobs, then
+    /// poll once more. Every outcome is applied (stats/logs) exactly once.
+    pub fn flush_deferred_writes(&mut self) -> usize {
+        let mut total = 0usize;
+        let polled = self.deferred.poll();
+        total += polled.len();
+        for o in polled {
+            self.apply_write_outcome(o);
+        }
+        let outcomes = {
+            let Self { db, deferred, .. } = self;
+            deferred.drain(&mut |row| lock_db(db).insert_buy_point_analysis(row))
+        };
+        total += outcomes.len();
+        for o in outcomes {
+            self.apply_write_outcome(o);
+        }
+        let polled2 = self.deferred.poll();
+        total += polled2.len();
+        for o in polled2 {
+            self.apply_write_outcome(o);
+        }
+        total
+    }
+
+    /// Stop/shutdown hook: flushes pending deferred writes (same as Drop).
+    pub fn shutdown(&mut self) {
+        self.flush_deferred_writes();
+    }
+
+    fn apply_write_outcome(&mut self, outcome: DeferredWriteOutcome) {
+        match outcome {
+            DeferredWriteOutcome::Written {
+                prompt_key,
+                is_first,
+                has_raw,
+            } => {
+                if has_raw && is_first {
+                    self.prompt_written.insert(prompt_key);
+                }
+                self.stats.rows_written += 1;
+            }
+            DeferredWriteOutcome::Failed { token, message } => {
+                self.stats.write_failed += 1;
+                self.log(
+                    "error",
+                    &format!("落库失败（行丢，loud 留痕） | {} {}", token, message),
+                );
+            }
+        }
     }
 
     fn settle_wait(&mut self, token: &str) {
@@ -523,7 +908,11 @@ impl BuyPointCheckService {
         let mut after: Option<String> = None;
         let mut failed: Option<String> = None;
         loop {
-            match self.db.query_arb_bot_page(after.as_deref(), 1000) {
+            let page_res = {
+                let mut db = lock_db(&self.db);
+                db.query_arb_bot_page(after.as_deref(), 1000)
+            };
+            match page_res {
                 Ok(page) => {
                     if page.is_empty() {
                         break;
@@ -539,7 +928,10 @@ impl BuyPointCheckService {
                         if matched {
                             let a = prop(r, "address");
                             let addr = if a.js_truthy() { a.js_to_string() } else { String::new() };
-                            set.push(js_lowercase(&addr));
+                            let lower = js_lowercase(&addr);
+                            if !set.contains(&lower) {
+                                set.push(lower);
+                            }
                         }
                     }
                     let last = page.last().map(|r| prop(r, "address")).unwrap_or(JsVal::Undefined);
@@ -602,8 +994,10 @@ impl BuyPointCheckService {
             ]);
         }
         self.stats.gate_layer_prepared += 1;
+        self.mark_active(&token, "settleStartAt");
         let result = (|| -> Result<JsVal, String> {
             self.settle_wait(&token);
+            self.mark_active(&token, "settleDoneAt");
             let pull_ticks = match self.pull_ticks.as_mut() {
                 None => {
                     self.stats.insufficient_history += 1;
@@ -685,7 +1079,9 @@ impl BuyPointCheckService {
                 ("anchorTickCount", prop(&pull, "anchorTickCount")),
                 ("arbBotWallets", arb),
             ]);
-            let snapshot = build_buy_point_snapshot(&rows_val, &meta, &snap_opts)?;
+            let snapshot = build_buy_point_snapshot_checked(&rows_val, &meta, &snap_opts)
+                .map_err(|e| e.message)?;
+            self.mark_active(&token, "prepareDoneAt");
             Ok(JsVal::object_pairs([
                 ("ok", JsVal::Bool(true)),
                 ("token", JsVal::String(token.clone())),
@@ -711,6 +1107,179 @@ impl BuyPointCheckService {
         }
     }
 
+    /// Build the `buy_point_analyses` row + prompt-key bookkeeping (the synchronous
+    /// part of JS `_writeRow` before `await client.from(...).insert`).
+    fn prepare_write_job(
+        &self,
+        token: &JsVal,
+        meta: &JsVal,
+        pull: &JsVal,
+        mapped: &JsVal,
+        raw: Option<&JsVal>,
+        context: &JsVal,
+        snapshot: &JsVal,
+        participant_profile: &JsVal,
+    ) -> Result<DeferredWriteJob, String> {
+        let token_s = js_template_value(token);
+        let version = self.version();
+        let prompt_key = format!("{}\u{0}{}", token_s, js_template_value(&version));
+        let is_first = !self.prompt_written.contains(&prompt_key);
+        let has_raw = match raw {
+            Some(r) if r.js_truthy() => true,
+            _ => false,
+        };
+        let rows = prop(pull, "rows");
+        let mut buy_bnb = JsVal::Number(0.0);
+        let mut sell_bnb = JsVal::Number(0.0);
+        match &rows {
+            JsVal::Array(items) => {
+                for r in items.iter() {
+                    if r.is_nullish() {
+                        let word = if matches!(r, JsVal::Undefined) {
+                            "undefined"
+                        } else {
+                            "null"
+                        };
+                        return Err(format!(
+                            "Cannot read properties of {} (reading 'trade_type')",
+                            word
+                        ));
+                    }
+                    let b = js_or_zero(&prop(r, "bnb_amount"));
+                    if matches!(prop(r, "trade_type"), JsVal::String(s) if s == "buy") {
+                        buy_bnb = js_add(&buy_bnb, &b);
+                    } else {
+                        sell_bnb = js_add(&sell_bnb, &b);
+                    }
+                }
+            }
+            JsVal::String(_) => {
+                // JS string is iterable; each char has no bnb_amount -> 0 contribution.
+            }
+            JsVal::Object(entries)
+                if entries.len() == 1
+                    && (entries[0].0 == "$jsSet" || entries[0].0 == "$jsMap") => {}
+            _ => return Err("pull.rows is not iterable".to_string()),
+        }
+        let buy_r = js_to_fixed_expr(&buy_bnb, 4, "buyBnb").map_err(|e| e.message)?;
+        let sell_r = js_to_fixed_expr(&sell_bnb, 4, "sellBnb").map_err(|e| e.message)?;
+        let b = if snapshot.js_truthy() {
+            let bd = prop(snapshot, "buyDerived");
+            if bd.js_truthy() { bd } else { JsVal::object() }
+        } else {
+            JsVal::object()
+        };
+        let bp_field = |k: &str| nullish_coalesce(&prop(&b, k), JsVal::Null);
+        let digest = JsVal::object_pairs([
+            ("tickCount", prop(pull, "anchorTickCount")),
+            ("capped", prop(pull, "capped")),
+            ("watermark", prop(pull, "watermark")),
+            (
+                "quoteToken",
+                truthy_or_null(prop(pull, "quoteToken")),
+            ),
+            ("buyBnb", JsVal::Number(buy_r)),
+            ("sellBnb", JsVal::Number(sell_r)),
+            (
+                "assessment",
+                nullish_coalesce(&prop(mapped, "assessment"), JsVal::Null),
+            ),
+            (
+                "qualities",
+                nullish_coalesce(&prop(mapped, "qualities"), JsVal::Null),
+            ),
+            (
+                "dimensions",
+                nullish_coalesce(&prop(mapped, "dimensions"), JsVal::Null),
+            ),
+            (
+                "anchors",
+                nullish_coalesce(&prop(mapped, "anchors"), JsVal::Null),
+            ),
+            (
+                "bp",
+                JsVal::object_pairs([
+                    ("tokenAgeSec", bp_field("tokenAgeSec")),
+                    ("spanSec", bp_field("spanSec")),
+                    ("currentVsAthPct", bp_field("currentVsAthPct")),
+                    ("chg5Pct", bp_field("chg5Pct")),
+                    ("chg10Pct", bp_field("chg10Pct")),
+                    ("chg30Pct", bp_field("chg30Pct")),
+                    ("swingHighCount", bp_field("swingHighCount")),
+                    ("swingLowCount", bp_field("swingLowCount")),
+                    ("swingLastDir", bp_field("swingLastDir")),
+                    ("secSinceSwingHigh", bp_field("secSinceSwingHigh")),
+                    ("currentVsSwingHighPct", bp_field("currentVsSwingHighPct")),
+                    ("currentVsSwingLowPct", bp_field("currentVsSwingLowPct")),
+                    ("swingMaxAmplPct", bp_field("swingMaxAmplPct")),
+                    ("mcapBnb", bp_field("mcapBnb")),
+                    ("mcapPeakBnb", bp_field("mcapPeakBnb")),
+                    ("mcapFromPeakPct", bp_field("mcapFromPeakPct")),
+                    ("holdersNow", bp_field("holdersNow")),
+                    ("holdersDelta60", bp_field("holdersDelta60")),
+                ]),
+            ),
+            ("participantProfile", participant_profile.clone()),
+        ]);
+        let assessment_bucket = {
+            let a = prop(mapped, "assessment");
+            if a.js_truthy() {
+                prop(&a, "bucket")
+            } else {
+                JsVal::Null
+            }
+        };
+        let verdict_raw = prop(mapped, "verdict");
+        let verdict = if verdict_raw.is_nullish() {
+            JsVal::str("assessed")
+        } else {
+            verdict_raw
+        };
+        let answers_raw = match raw {
+            Some(r) if r.js_truthy() => JsVal::object_pairs([
+                ("answers", prop(r, "answers")),
+                ("model", truthy_or_null(prop(r, "model"))),
+                ("usage", truthy_or_null(prop(r, "usage"))),
+            ]),
+            _ => JsVal::Null,
+        };
+        let jev_prompt = match raw {
+            Some(r) if r.js_truthy() && is_first => prop(r, "state"),
+            _ => JsVal::Null,
+        };
+        let row = JsVal::object_pairs([
+            ("token_address", token.clone()),
+            ("platform", truthy_or_null(prop(meta, "platform"))),
+            ("question_version", version),
+            ("verdict", verdict),
+            ("assessment", assessment_bucket),
+            (
+                "dimensions",
+                nullish_coalesce(&prop(mapped, "dimensions"), JsVal::Null),
+            ),
+            ("answers_raw", answers_raw),
+            ("jev_prompt", jev_prompt),
+            ("snapshot_digest", digest),
+            ("anchor_tick_count", prop(pull, "anchorTickCount")),
+            (
+                "fail_reason",
+                truthy_or_null(prop(mapped, "failReason")),
+            ),
+            ("signal_id", truthy_or_null(prop(context, "signalId"))),
+            (
+                "source_experiment_id",
+                truthy_or_null(prop(context, "experimentId")),
+            ),
+        ]);
+        Ok(DeferredWriteJob {
+            token: token_s,
+            prompt_key,
+            is_first,
+            has_raw,
+            row,
+        })
+    }
+
     fn write_row(
         &mut self,
         token: &JsVal,
@@ -727,153 +1296,41 @@ impl BuyPointCheckService {
             return;
         }
         let token_s = js_template_value(token);
-        let version = self.version();
-        let prompt_key = format!("{}\u{0}{}", token_s, js_template_value(&version));
-        let is_first = !self.prompt_written.contains(&prompt_key);
-        let result = (|| -> Result<JsVal, String> {
-            let rows = prop(pull, "rows");
-            let mut buy_bnb = 0.0f64;
-            let mut sell_bnb = 0.0f64;
-            if let JsVal::Array(items) = &rows {
-                for r in items.iter() {
-                    let bnb = num_or_zero(&prop(r, "bnb_amount"));
-                    if matches!(prop(r, "trade_type"), JsVal::String(s) if s == "buy") {
-                        buy_bnb += bnb;
-                    } else {
-                        sell_bnb += bnb;
-                    }
-                }
-            }
-            let b = if snapshot.js_truthy() {
-                let bd = prop(snapshot, "buyDerived");
-                if bd.js_truthy() { bd } else { JsVal::object() }
-            } else {
-                JsVal::object()
-            };
-            let bp_field = |k: &str| nullish_coalesce(&prop(&b, k), JsVal::Null);
-            let digest = JsVal::object_pairs([
-                ("tickCount", prop(pull, "anchorTickCount")),
-                ("capped", prop(pull, "capped")),
-                ("watermark", prop(pull, "watermark")),
-                (
-                    "quoteToken",
-                    truthy_or_null(prop(pull, "quoteToken")),
-                ),
-                ("buyBnb", JsVal::Number(to_fixed_num(buy_bnb, 4))),
-                ("sellBnb", JsVal::Number(to_fixed_num(sell_bnb, 4))),
-                (
-                    "assessment",
-                    nullish_coalesce(&prop(mapped, "assessment"), JsVal::Null),
-                ),
-                (
-                    "qualities",
-                    nullish_coalesce(&prop(mapped, "qualities"), JsVal::Null),
-                ),
-                (
-                    "dimensions",
-                    nullish_coalesce(&prop(mapped, "dimensions"), JsVal::Null),
-                ),
-                (
-                    "anchors",
-                    nullish_coalesce(&prop(mapped, "anchors"), JsVal::Null),
-                ),
-                (
-                    "bp",
-                    JsVal::object_pairs([
-                        ("tokenAgeSec", bp_field("tokenAgeSec")),
-                        ("spanSec", bp_field("spanSec")),
-                        ("currentVsAthPct", bp_field("currentVsAthPct")),
-                        ("chg5Pct", bp_field("chg5Pct")),
-                        ("chg10Pct", bp_field("chg10Pct")),
-                        ("chg30Pct", bp_field("chg30Pct")),
-                        ("swingHighCount", bp_field("swingHighCount")),
-                        ("swingLowCount", bp_field("swingLowCount")),
-                        ("swingLastDir", bp_field("swingLastDir")),
-                        ("secSinceSwingHigh", bp_field("secSinceSwingHigh")),
-                        ("currentVsSwingHighPct", bp_field("currentVsSwingHighPct")),
-                        ("currentVsSwingLowPct", bp_field("currentVsSwingLowPct")),
-                        ("swingMaxAmplPct", bp_field("swingMaxAmplPct")),
-                        ("mcapBnb", bp_field("mcapBnb")),
-                        ("mcapPeakBnb", bp_field("mcapPeakBnb")),
-                        ("mcapFromPeakPct", bp_field("mcapFromPeakPct")),
-                        ("holdersNow", bp_field("holdersNow")),
-                        ("holdersDelta60", bp_field("holdersDelta60")),
-                    ]),
-                ),
-                ("participantProfile", participant_profile.clone()),
-            ]);
-            let assessment_bucket = {
-                let a = prop(mapped, "assessment");
-                if a.js_truthy() {
-                    nullish_coalesce(&prop(&a, "bucket"), JsVal::Null)
-                } else {
-                    JsVal::Null
-                }
-            };
-            let verdict_raw = prop(mapped, "verdict");
-            let verdict = if verdict_raw.is_nullish() {
-                JsVal::str("assessed")
-            } else {
-                verdict_raw
-            };
-            let answers_raw = match raw {
-                Some(r) if r.js_truthy() => JsVal::object_pairs([
-                    ("answers", prop(r, "answers")),
-                    ("model", truthy_or_null(prop(r, "model"))),
-                    ("usage", truthy_or_null(prop(r, "usage"))),
-                ]),
-                _ => JsVal::Null,
-            };
-            let jev_prompt = match raw {
-                Some(r) if r.js_truthy() && is_first => prop(r, "state"),
-                _ => JsVal::Null,
-            };
-            let row = JsVal::object_pairs([
-                ("token_address", token.clone()),
-                ("platform", truthy_or_null(prop(meta, "platform"))),
-                ("question_version", version.clone()),
-                ("verdict", verdict),
-                ("assessment", assessment_bucket),
-                (
-                    "dimensions",
-                    nullish_coalesce(&prop(mapped, "dimensions"), JsVal::Null),
-                ),
-                ("answers_raw", answers_raw),
-                ("jev_prompt", jev_prompt),
-                ("snapshot_digest", digest),
-                ("anchor_tick_count", prop(pull, "anchorTickCount")),
-                (
-                    "fail_reason",
-                    truthy_or_null(prop(mapped, "failReason")),
-                ),
-                ("signal_id", truthy_or_null(prop(context, "signalId"))),
-                (
-                    "source_experiment_id",
-                    truthy_or_null(prop(context, "experimentId")),
-                ),
-            ]);
-            self.db
-                .insert_buy_point_analysis(&row)
-                .map_err(|e| e)?;
-            Ok(row)
-        })();
-        match result {
-            Ok(_) => {
-                if let Some(r) = raw {
-                    if r.js_truthy() && is_first {
-                        self.prompt_written.insert(prompt_key);
-                    }
-                }
-                self.stats.rows_written += 1;
-            }
+        let job = match self.prepare_write_job(
+            token,
+            meta,
+            pull,
+            mapped,
+            raw,
+            context,
+            snapshot,
+            participant_profile,
+        ) {
+            Ok(j) => j,
             Err(msg) => {
-                self.stats.write_failed += 1;
-                self.log(
-                    "error",
-                    &format!("落库失败（行丢，loud 留痕） | {} {}", token_s, msg),
-                );
+                self.apply_write_outcome(DeferredWriteOutcome::Failed {
+                    token: token_s,
+                    message: msg,
+                });
+                return;
             }
-        }
+        };
+        let insert_res = {
+            let mut db = lock_db(&self.db);
+            db.insert_buy_point_analysis(&job.row)
+        };
+        let outcome = match insert_res {
+            Ok(()) => DeferredWriteOutcome::Written {
+                prompt_key: job.prompt_key,
+                is_first: job.is_first,
+                has_raw: job.has_raw,
+            },
+            Err(msg) => DeferredWriteOutcome::Failed {
+                token: job.token,
+                message: msg,
+            },
+        };
+        self.apply_write_outcome(outcome);
     }
 
     pub fn evaluate_factor_bp(
@@ -1079,11 +1536,31 @@ impl BuyPointCheckService {
                 ("usage", prop(&res, "usage")),
                 ("state", JsVal::Null),
             ]);
-            // JS `deferWriteRow:true` fires `_writeRow(...).catch(...)` fire-and-forget
-            // (LAT-11, live pass path must not block broadcast). There is no async
-            // executor in this crate; the write is executed inline and still swallows
-            // errors with the same `writeFailed++` / error log observability.
-            self.write_row(token, meta, pull, &obs, Some(&raw), context, snapshot, &JsVal::Null);
+            if matches!(prop(opts, "deferWriteRow"), JsVal::Bool(true)) {
+                // LAT-11: async write offload — evaluate returns immediately with
+                // rowsWritten=0; completion is applied via poll/flush/Drop.
+                match self.prepare_write_job(
+                    token,
+                    meta,
+                    pull,
+                    &obs,
+                    Some(&raw),
+                    context,
+                    snapshot,
+                    &JsVal::Null,
+                ) {
+                    Ok(job) => self.deferred.submit(job),
+                    Err(msg) => {
+                        let token_s = js_template_value(token);
+                        self.apply_write_outcome(DeferredWriteOutcome::Failed {
+                            token: token_s,
+                            message: msg,
+                        });
+                    }
+                }
+            } else {
+                self.write_row(token, meta, pull, &obs, Some(&raw), context, snapshot, &JsVal::Null);
+            }
         }
         self.stats.analyzed += 1;
         Ok(JsVal::object_pairs([
@@ -1096,7 +1573,177 @@ impl BuyPointCheckService {
         ]))
     }
 
-    /// `evaluateFactorPreBuy` unified prebuilt seam (FP judgment delegated to judge hook).
+    fn load_create_meta(&mut self, token: &str) -> JsVal {
+        if let Some(v) = self.create_meta_cache.get(token) {
+            return v.clone();
+        }
+        let mut out = JsVal::object();
+        let create_res = {
+            let mut db = lock_db(&self.db);
+            db.query_token_create_event(token)
+        };
+        if let Ok(Some(p)) = create_res {
+            if p.js_truthy() {
+                let creator = prop(&p, "creator");
+                let c = if creator.js_truthy() { creator } else { JsVal::Null };
+                let th1 = prop(&p, "txHash");
+                let th2 = prop(&p, "tx_hash");
+                let tx = if th1.js_truthy() {
+                    th1
+                } else if th2.js_truthy() {
+                    th2
+                } else {
+                    JsVal::Null
+                };
+                out = JsVal::object_pairs([("creator", c), ("txHash", tx)]);
+            }
+        }
+        self.create_meta_cache.insert(token.to_string(), out.clone());
+        out
+    }
+
+    fn pull_ticks_db(&mut self, token: &str, anchor_ms: Option<f64>) -> Result<JsVal, String> {
+        let anchor_iso: Option<String> = match anchor_ms {
+            Some(ms) => Some(to_iso_string(ms)?),
+            None => None,
+        };
+        let tail_rows = {
+            let mut db = lock_db(&self.db);
+            db.query_ticks_tail(token, anchor_iso.as_deref(), self.pull_limit)
+        }
+        .map_err(|m| format!("ticks 拉取失败: {}", m))?;
+        if tail_rows.is_empty() {
+            return Ok(JsVal::object_pairs([
+                ("rows", JsVal::array(Vec::new())),
+                ("anchorTickCount", JsVal::Number(0.0)),
+                ("capped", JsVal::Bool(false)),
+                ("watermark", JsVal::Null),
+                ("quoteToken", JsVal::Null),
+            ]));
+        }
+        if (tail_rows.len() as f64) < self.pull_limit {
+            let mut rows = tail_rows;
+            rows.reverse();
+            let rows_val = JsVal::array(rows.clone());
+            return Ok(JsVal::object_pairs([
+                ("rows", rows_val.clone()),
+                ("anchorTickCount", JsVal::Number(rows.len() as f64)),
+                ("capped", JsVal::Bool(false)),
+                ("watermark", Self::watermark_of(&rows_val)),
+                ("quoteToken", Self::latest_quote_token(&rows_val)),
+            ]));
+        }
+        let head_rows = {
+            let mut db = lock_db(&self.db);
+            db.query_ticks_head(token, anchor_iso.as_deref(), self.head_limit)
+        }
+        .map_err(|m| format!("ticks 首段拉取失败: {}", m))?;
+        let mut seen: HashSet<String> = HashSet::new();
+        for r in tail_rows.iter() {
+            seen.insert(format!(
+                "{}:{}",
+                js_template_value(&prop(r, "block_number")),
+                js_template_value(&prop(r, "log_index"))
+            ));
+        }
+        let mut head_only: Vec<JsVal> = Vec::new();
+        for r in head_rows.into_iter() {
+            let key = format!(
+                "{}:{}",
+                js_template_value(&prop(&r, "block_number")),
+                js_template_value(&prop(&r, "log_index"))
+            );
+            if !seen.contains(&key) {
+                head_only.push(r);
+            }
+        }
+        let mut tail_rev = tail_rows;
+        tail_rev.reverse();
+        let anchor_count = tail_rev.len() as f64;
+        let mut rows = head_only;
+        rows.extend(tail_rev);
+        let rows_val = JsVal::array(rows);
+        Ok(JsVal::object_pairs([
+            ("rows", rows_val.clone()),
+            ("anchorTickCount", JsVal::Number(anchor_count)),
+            ("capped", JsVal::Bool(true)),
+            ("watermark", Self::watermark_of(&rows_val)),
+            ("quoteToken", Self::latest_quote_token(&rows_val)),
+        ]))
+    }
+
+    fn pull_ticks_full(&mut self, token: &str, anchor_ms: Option<f64>) -> Result<JsVal, String> {
+        if self.pull_ticks.is_some() {
+            let mem = {
+                let p = self.pull_ticks.as_mut();
+                match p {
+                    Some(p) => p.pull(token, anchor_ms)?,
+                    None => JsVal::Undefined,
+                }
+            };
+            let rows = if mem.js_truthy() {
+                prop(&mem, "rows")
+            } else {
+                JsVal::Undefined
+            };
+            let rows_ok = match &rows {
+                JsVal::Array(items) => !items.is_empty(),
+                _ => false,
+            };
+            if rows_ok {
+                let mem_capped = prop(&mem, "capped");
+                return Ok(JsVal::object_pairs([
+                    ("rows", rows.clone()),
+                    ("anchorTickCount", prop(&mem, "anchorTickCount")),
+                    ("capped", JsVal::Bool(mem_capped.js_truthy())),
+                    ("watermark", Self::watermark_of(&rows)),
+                    ("quoteToken", Self::latest_quote_token(&rows)),
+                    ("fromMem", JsVal::Bool(true)),
+                ]));
+            }
+            let anchor_disp = match anchor_ms {
+                Some(n) => num_str(n),
+                None => "无".to_string(),
+            };
+            self.log(
+                "info",
+                &format!(
+                    "mem拉数miss（600ms+DB 兜底）| {} anchor={}",
+                    token, anchor_disp
+                ),
+            );
+            self.sleeper.sleep_ms(self.settle_flush_ms);
+        }
+        self.pull_ticks_db(token, anchor_ms)
+    }
+
+    fn build_prebuy_judge_opts(opts: &JsVal) -> JsVal {
+        let mut entries: Vec<(String, JsVal)> = Vec::new();
+        if matches!(prop(opts, "armClass"), JsVal::String(ref s) if s == "cheat") {
+            entries.push(("armClass".to_string(), JsVal::str("cheat")));
+        }
+        for key in ["armExempt", "armAllow", "armAdd"] {
+            let v = prop(opts, key);
+            if let JsVal::Array(a) = &v {
+                if !a.is_empty() {
+                    entries.push((key.to_string(), v));
+                }
+            }
+        }
+        if matches!(prop(opts, "pruneInactiveArms"), JsVal::Bool(true)) {
+            entries.push(("pruneInactiveArms".to_string(), JsVal::Bool(true)));
+        }
+        let tf = prop(opts, "trendFactors");
+        if tf.js_truthy() {
+            entries.push(("trendFactors".to_string(), tf));
+        }
+        JsVal::object_from(entries)
+    }
+
+    /// `evaluateFactorPreBuy` (FP gate seam). Prebuilt path uses `opts.prebuilt.snapshot`;
+    /// non-prebuilt path implements the full JS settle -> pullTicks (mem + DB fallback)
+    /// -> minTicks -> loadCreateMeta -> normalizeMeta -> snapshot chain.
+    /// A missing `prebuy_judge` is a wiring error (`Err`) — never a fail-open result.
     pub fn evaluate_factor_pre_buy(
         &mut self,
         token_address: &JsVal,
@@ -1117,6 +1764,9 @@ impl BuyPointCheckService {
                 ("reason", JsVal::str("invalid_token")),
             ]));
         }
+        if self.prebuy_judge.is_none() {
+            return Err(BpError::error("factor_prebuy_judge_unavailable"));
+        }
         self.stats.factor_noted += 1;
         let res = (|| -> Result<JsVal, String> {
             let prebuilt_raw = prop(opts, "prebuilt");
@@ -1130,23 +1780,30 @@ impl BuyPointCheckService {
             let snapshot = if let Some(pb) = prebuilt {
                 prop(&pb, "snapshot")
             } else {
-                let pull_ticks = self.pull_ticks.as_mut().ok_or_else(|| "pullTicks_absent".to_string())?;
+                // settle (waitIdle race cap; when no pullTicks injected, + settleFlushMs)
+                if self.settle_delay_ms > 0.0 {
+                    let has_wait = self.wait_idle.is_some();
+                    let resolved = match self.wait_idle.as_mut() {
+                        Some(w) => w.wait_idle(&token),
+                        None => true,
+                    };
+                    if has_wait {
+                        if !resolved {
+                            self.sleeper.sleep_ms(self.settle_delay_ms);
+                        }
+                        if self.pull_ticks.is_none() {
+                            self.sleeper.sleep_ms(self.settle_flush_ms);
+                        }
+                    } else {
+                        self.sleeper.sleep_ms(self.settle_delay_ms);
+                    }
+                }
                 let anchor_ms: Option<f64> = match prop(opts, "anchorMs") {
                     JsVal::Number(n) if n.is_finite() && n > 0.0 => Some(n),
                     _ => None,
                 };
-                let mem = pull_ticks.pull(&token, anchor_ms)?;
-                let rows = if mem.js_truthy() { prop(&mem, "rows") } else { JsVal::Undefined };
-                let rows_val = rows.clone();
-                let anchor_raw = prop(&mem, "anchorTickCount");
-                let anchor_tc = if anchor_raw.is_nullish() {
-                    match &rows {
-                        JsVal::Array(a) => JsVal::Number(a.len() as f64),
-                        _ => JsVal::Number(0.0),
-                    }
-                } else {
-                    anchor_raw
-                };
+                let pull = self.pull_ticks_full(&token, anchor_ms)?;
+                let anchor_tc = prop(&pull, "anchorTickCount");
                 if js_lt(&anchor_tc, &JsVal::Number(self.min_ticks)) {
                     self.stats.factor_insufficient += 1;
                     return Ok(JsVal::object_pairs([
@@ -1154,34 +1811,23 @@ impl BuyPointCheckService {
                         ("anchorTickCount", anchor_tc),
                     ]));
                 }
-                let mem_capped = prop(&mem, "capped");
-                let pull = JsVal::object_pairs([
-                    ("rows", rows_val.clone()),
-                    ("anchorTickCount", anchor_tc),
-                    ("capped", JsVal::Bool(mem_capped.js_truthy())),
-                    ("watermark", Self::watermark_of(&rows_val)),
-                    ("quoteToken", Self::latest_quote_token(&rows_val)),
-                ]);
-                let meta = Self::normalize_meta(&token, token_meta, &pull, None)?;
+                let create_meta = self.load_create_meta(&token);
+                let meta = Self::normalize_meta(&token, token_meta, &pull, Some(&create_meta))?;
+                let rows_val = prop(&pull, "rows");
                 let arb = self.arb_bot_wallets_jsval();
-                let signal_info = {
-                    let sid = prop(context, "signalId");
-                    if sid.js_truthy() {
-                        JsVal::object_pairs([
-                            ("signalId", sid),
-                            ("createdAt", truthy_or_null(prop(context, "signalCreatedAt"))),
-                            (
-                                "firePriceBnb",
-                                nullish_coalesce(&prop(context, "firePriceBnb"), JsVal::Null),
-                            ),
-                            (
-                                "strategyName",
-                                truthy_or_null(prop(context, "strategyName")),
-                            ),
-                        ])
-                    } else {
-                        JsVal::Null
-                    }
+                let sid = prop(context, "signalId");
+                let signal_info = if sid.js_truthy() {
+                    JsVal::object_pairs([
+                        ("signalId", sid),
+                        ("createdAt", truthy_or_null(prop(context, "signalCreatedAt"))),
+                        (
+                            "firePriceBnb",
+                            nullish_coalesce(&prop(context, "firePriceBnb"), JsVal::Null),
+                        ),
+                        ("strategyName", truthy_or_null(prop(context, "strategyName"))),
+                    ])
+                } else {
+                    JsVal::Null
                 };
                 let snap_opts = JsVal::object_pairs([
                     ("capped", prop(&pull, "capped")),
@@ -1189,14 +1835,27 @@ impl BuyPointCheckService {
                     ("signalInfo", signal_info),
                     ("arbBotWallets", arb),
                 ]);
-                build_buy_point_snapshot(&rows_val, &meta, &snap_opts)?
+                build_buy_point_snapshot_checked(&rows_val, &meta, &snap_opts)
+                    .map_err(|e| e.message)?
             };
+            let judge_opts = Self::build_prebuy_judge_opts(opts);
             let verdict = match self.prebuy_judge.as_mut() {
-                Some(j) => j.judge(&snapshot, opts)?,
+                Some(j) => j.judge(&snapshot, &judge_opts)?,
                 None => return Err("factor_prebuy_judge_unavailable".to_string()),
             };
-            let pass = matches!(prop(&verdict, "pass"), JsVal::Bool(true));
             self.stats.factor_assessed += 1;
+            if verdict.is_nullish() {
+                let word = if matches!(verdict, JsVal::Undefined) {
+                    "undefined"
+                } else {
+                    "null"
+                };
+                return Err(format!(
+                    "Cannot read properties of {} (reading 'pass')",
+                    word
+                ));
+            }
+            let pass = prop(&verdict, "pass").js_truthy();
             if !pass {
                 self.stats.factor_blocked += 1;
             }
@@ -1240,7 +1899,10 @@ impl BuyPointCheckService {
             while i < top.len() {
                 let end = (i + 50).min(top.len());
                 let batch: Vec<String> = top[i..end].iter().map(|(w, _)| w.clone()).collect();
-                let rows = self.db.query_participant_profiles(&batch)?;
+                let rows = {
+                    let mut db = lock_db(&self.db);
+                    db.query_participant_profiles(&batch)?
+                };
                 for r in rows.iter() {
                     let addr = prop(r, "address");
                     let key = js_lowercase(&address_string(&addr));
@@ -1274,7 +1936,7 @@ impl BuyPointCheckService {
             let now_sec = floor(now_ms / 1000.0);
             let opts = JsVal::object_pairs([("nowSec", JsVal::Number(now_sec))]);
             let seg_value = aggregate_participant_profile(&top_val, &map_val, &opts)?;
-            let seg = decode_fixture(&seg_value).unwrap_or(JsVal::Null);
+            let seg = decode_fixture(&seg_value)?;
             self.stats.pp_aggregated += 1;
             Ok(seg)
         })();
@@ -1292,6 +1954,12 @@ impl BuyPointCheckService {
                 ])
             }
         }
+    }
+}
+
+impl Drop for BuyPointCheckService {
+    fn drop(&mut self) {
+        self.flush_deferred_writes();
     }
 }
 

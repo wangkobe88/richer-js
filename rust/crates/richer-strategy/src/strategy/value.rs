@@ -17,6 +17,51 @@ use serde::{Deserialize, Deserializer};
 use crate::js_value::JsValue;
 use crate::numeric::{js_number_parse_str, js_number_to_string, js_trim};
 
+/// Internal marker key used by the richer-web body parser to carry JS
+/// non-finite numbers (`JSON.parse("1e400") === Infinity`) through
+/// `serde_json::Value` until validation / coercion. Output/DB serialization
+/// maps it to `null` (`JSON.stringify(Infinity) === "null"`).
+pub const NONFINITE_NUMBER_KEY: &str = "$jsNonFiniteNumber";
+
+/// Decode a runtime non-finite marker object into ±Infinity.
+pub fn runtime_nonfinite_number(v: &serde_json::Value) -> Option<f64> {
+    if let serde_json::Value::Object(map) = v {
+        if map.len() == 1 {
+            if let Some(s) = map
+                .get(NONFINITE_NUMBER_KEY)
+                .and_then(|x| x.as_str())
+            {
+                return match s {
+                    "Infinity" => Some(f64::INFINITY),
+                    "-Infinity" => Some(f64::NEG_INFINITY),
+                    _ => None,
+                };
+            }
+        }
+    }
+    None
+}
+
+/// Build the runtime marker object for ±Infinity (`None` for other numbers).
+pub fn runtime_nonfinite_marker(n: f64) -> Option<serde_json::Value> {
+    let label = if n == f64::INFINITY {
+        "Infinity"
+    } else if n == f64::NEG_INFINITY {
+        "-Infinity"
+    } else {
+        return None;
+    };
+    let mut map = serde_json::Map::new();
+    map.insert(
+        NONFINITE_NUMBER_KEY.to_string(),
+        serde_json::Value::String(label.to_string()),
+    );
+    Some(serde_json::Value::Object(map))
+}
+
+/// V8 TypeError message for ToPrimitive failure on JSON objects.
+pub const CANNOT_CONVERT_TO_PRIMITIVE: &str = "Cannot convert object to primitive value";
+
 /// Ordered JS value. `Object` keeps JS property insertion order (unique keys).
 #[derive(Debug, Clone)]
 pub enum JsVal {
@@ -73,6 +118,9 @@ impl JsVal {
                 JsVal::Array(Arc::new(items.iter().map(JsVal::from_json_value).collect()))
             }
             serde_json::Value::Object(map) => {
+                if let Some(n) = runtime_nonfinite_number(value) {
+                    return JsVal::Number(n);
+                }
                 // serde_json::Map is BTreeMap (sorted) without `preserve_order`.
                 JsVal::Object(Arc::new(
                     map.iter()
@@ -310,6 +358,30 @@ impl JsVal {
     /// JS `String(value)`.
     pub fn js_to_string(&self) -> String {
         js_to_string_val(self)
+    }
+
+    /// JS ToPrimitive / String with V8 TypeError propagation.
+    pub fn js_to_primitive_checked(&self) -> Result<JsVal, String> {
+        js_to_primitive_val(self)
+    }
+
+    /// JS `String(value)` with ToPrimitive TypeError propagation.
+    pub fn js_to_string_checked(&self) -> Result<String, String> {
+        js_to_string_checked(self)
+    }
+
+    /// JS `Number(value)` with ToPrimitive TypeError propagation.
+    pub fn js_to_number_checked(&self) -> Result<f64, String> {
+        js_to_number_checked(self)
+    }
+
+    /// `String(v || '')` with ToPrimitive TypeError propagation.
+    pub fn js_or_empty_string_checked(&self) -> Result<String, String> {
+        if self.js_truthy() {
+            js_to_string_checked(self)
+        } else {
+            Ok(String::new())
+        }
     }
 
     /// JS `Number(value)` (`ToNumber`).
@@ -556,26 +628,123 @@ pub fn is_js_integer_value(v: &JsVal) -> bool {
     matches!(v, JsVal::Number(n) if is_js_integer(*n))
 }
 
-/// JS relational `a <= b` on arbitrary values (`ToPrimitive` is identity for JSON values).
+/// JS Abstract Equals / relational ToPrimitive (`hint: number` / `string`).
+/// JSON objects have no callable own methods: an own `toString` property
+/// shadows Object.prototype.toString with a non-callable value; valueOf
+/// returns the object itself, so OrdinaryToPrimitive throws TypeError.
+/// Arrays fall back to Array.prototype.toString/join (elements recursively
+/// stringified). Plain objects without own `toString` yield "[object Object]".
+pub fn js_to_primitive_val(v: &JsVal) -> Result<JsVal, String> {
+    match v {
+        JsVal::Undefined | JsVal::Null | JsVal::Bool(_) | JsVal::Number(_) | JsVal::String(_) => {
+            Ok(v.clone())
+        }
+        JsVal::Array(_) => {
+            let mut parts: Vec<String> = Vec::new();
+            if let JsVal::Array(items) = v {
+                for item in items.iter() {
+                    match item {
+                        JsVal::Null | JsVal::Undefined => parts.push(String::new()),
+                        other => parts.push(js_to_string_checked(other)?),
+                    }
+                }
+            }
+            Ok(JsVal::String(parts.join(",")))
+        }
+        JsVal::Object(entries) => {
+            if entries.iter().any(|(k, _)| k == "toString") {
+                Err(CANNOT_CONVERT_TO_PRIMITIVE.to_string())
+            } else {
+                Ok(JsVal::String("[object Object]".to_string()))
+            }
+        }
+    }
+}
+
+fn primitive_to_string(v: &JsVal) -> String {
+    match v {
+        JsVal::Undefined => "undefined".to_string(),
+        JsVal::Null => "null".to_string(),
+        JsVal::Bool(true) => "true".to_string(),
+        JsVal::Bool(false) => "false".to_string(),
+        JsVal::Number(n) => js_number_to_string(*n),
+        JsVal::String(s) => s.clone(),
+        JsVal::Array(_) | JsVal::Object(_) => String::new(),
+    }
+}
+
+fn primitive_to_number(v: &JsVal) -> f64 {
+    match v {
+        JsVal::Undefined => f64::NAN,
+        JsVal::Null => 0.0,
+        JsVal::Bool(b) => {
+            if *b {
+                1.0
+            } else {
+                0.0
+            }
+        }
+        JsVal::Number(n) => *n,
+        JsVal::String(s) => js_number_parse_str(s),
+        JsVal::Array(_) | JsVal::Object(_) => f64::NAN,
+    }
+}
+
+/// JS `String(value)` with ToPrimitive TypeError propagation.
+pub fn js_to_string_checked(v: &JsVal) -> Result<String, String> {
+    match v {
+        JsVal::Array(_) | JsVal::Object(_) => {
+            let prim = js_to_primitive_val(v)?;
+            js_to_string_checked(&prim)
+        }
+        other => Ok(primitive_to_string(other)),
+    }
+}
+
+/// JS `Number(value)` with ToPrimitive TypeError propagation.
+pub fn js_to_number_checked(v: &JsVal) -> Result<f64, String> {
+    let prim = js_to_primitive_val(v)?;
+    Ok(primitive_to_number(&prim))
+}
+
+/// JS relational `a <= b` with ToPrimitive semantics (checked variant).
+pub fn js_lte_checked(a: &JsVal, b: &JsVal) -> Result<bool, String> {
+    js_relational_checked(a, b, |ord| ord != std::cmp::Ordering::Greater)
+}
+
+/// JS relational `a < b` with ToPrimitive semantics (checked variant).
+pub fn js_lt_checked(a: &JsVal, b: &JsVal) -> Result<bool, String> {
+    js_relational_checked(a, b, |ord| ord == std::cmp::Ordering::Less)
+}
+
+/// JS relational `a <= b` (non-throwing wrapper: TypeError -> false).
 pub fn js_lte(a: &JsVal, b: &JsVal) -> bool {
-    js_relational(a, b, |ord| ord != std::cmp::Ordering::Greater)
+    js_lte_checked(a, b).unwrap_or(false)
 }
 
-/// JS relational `a < b`.
+/// JS relational `a < b` (non-throwing wrapper: TypeError -> false).
 pub fn js_lt(a: &JsVal, b: &JsVal) -> bool {
-    js_relational(a, b, |ord| ord == std::cmp::Ordering::Less)
+    js_lt_checked(a, b).unwrap_or(false)
 }
 
-fn js_relational(a: &JsVal, b: &JsVal, accept: impl Fn(std::cmp::Ordering) -> bool) -> bool {
-    if let (JsVal::String(sa), JsVal::String(sb)) = (a, b) {
-        return accept(cmp_utf16(sa, sb));
+fn js_relational_checked(
+    a: &JsVal,
+    b: &JsVal,
+    accept: impl Fn(std::cmp::Ordering) -> bool,
+) -> Result<bool, String> {
+    let pa = js_to_primitive_val(a)?;
+    let pb = js_to_primitive_val(b)?;
+    if let (JsVal::String(sa), JsVal::String(sb)) = (&pa, &pb) {
+        return Ok(accept(cmp_utf16(sa, sb)));
     }
-    let na = a.js_to_number();
-    let nb = b.js_to_number();
+    let na = primitive_to_number(&pa);
+    let nb = primitive_to_number(&pb);
     if na.is_nan() || nb.is_nan() {
-        return false;
+        return Ok(false);
     }
-    accept(na.partial_cmp(&nb).unwrap_or(std::cmp::Ordering::Equal))
+    Ok(accept(
+        na.partial_cmp(&nb).unwrap_or(std::cmp::Ordering::Equal),
+    ))
 }
 
 fn cmp_utf16(a: &str, b: &str) -> std::cmp::Ordering {

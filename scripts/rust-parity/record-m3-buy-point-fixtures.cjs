@@ -216,6 +216,8 @@ function filePrimitives() {
   o(ops, 'primitives.bpTEndOf', 'end_finite_then_nan_keeps_finite', { ticks: [{ dt: 5 }, { dt: NaN }, { dt: 20 }] });
   o(ops, 'primitives.bpTEndOf', 'end_zero', { ticks: [{ dt: 0 }, { dt: -5 }, { dt: 0 }] });
   o(ops, 'primitives.bpTEndOf', 'end_reverse_order', { ticks: [{ dt: 50 }, { dt: 10 }, { dt: 30 }] });
+  o(ops, 'primitives.bpTEndOf', 'end_string_dt_raw', { ticks: [{ dt: '5' }, { dt: 10 }] });
+  o(ops, 'primitives.bpTEndOf', 'end_string_dt_lexicographic', { ticks: [{ dt: '5' }, { dt: '10' }] });
   // bpInWin
   o(ops, 'primitives.bpInWin', 'win_lower_exclusive', { tick: { dt: 25 }, tEnd: 55, W: 30 });
   o(ops, 'primitives.bpInWin', 'win_lower_plus1', { tick: { dt: 26 }, tEnd: 55, W: 30 });
@@ -225,6 +227,8 @@ function filePrimitives() {
   o(ops, 'primitives.bpInWin', 'win_dt_nan_end_finite', { tick: { dt: NaN }, tEnd: 55, W: 30 });
   o(ops, 'primitives.bpInWin', 'win_end_nan', { tick: { dt: 10 }, tEnd: NaN, W: 30 });
   o(ops, 'primitives.bpInWin', 'win_end_null', { tick: { dt: 10 }, tEnd: null, W: 30 });
+  o(ops, 'primitives.bpInWin', 'win_string_both', { tick: { dt: '5' }, tEnd: '5', W: 30 });
+  o(ops, 'primitives.bpInWin', 'win_string_lex_10_vs_5', { tick: { dt: '10' }, tEnd: '5', W: 30 });
   // detectSwings
   const relSpec = [
     { dt: 0, priceBnb: 1.0, price: 1.0 },
@@ -245,6 +249,21 @@ function filePrimitives() {
   ], thrPct: 20 });
   o(ops, 'primitives.detectSwings', 'swings_zero_prices', { rel: [{ dt: 0, priceBnb: 0 }, { dt: 1, priceBnb: 1 }, { dt: 2, priceBnb: 0.5 }], thrPct: 20 });
   o(ops, 'primitives.detectSwings', 'swings_nan_price', { rel: [{ dt: 0, priceBnb: 1 }, { dt: 1, priceBnb: NaN }, { dt: 2, priceBnb: 0.5 }], thrPct: 20 });
+  o(ops, 'primitives.detectSwings', 'swings_string_prices', { rel: [
+    { dt: 0, priceBnb: '1.0' }, { dt: 1, priceBnb: '1.25' }, { dt: 2, priceBnb: '0.75' }, { dt: 3, priceBnb: '1.0' },
+  ], thrPct: 15 });
+  o(ops, 'primitives.detectSwings', 'swings_string_lexicographic', { rel: [
+    { dt: 0, priceBnb: '10' }, { dt: 1, priceBnb: '2' }, { dt: 2, priceBnb: '5' },
+  ] });
+  o(ops, 'primitives.detectSwings', 'swings_mixed_string_number', { rel: [
+    { dt: 0, priceBnb: '10' }, { dt: 1, priceBnb: 2 }, { dt: 2, priceBnb: '5' }, { dt: 3, priceBnb: 3 },
+  ], thrPct: 20 });
+  o(ops, 'primitives.detectSwings', 'swings_null_undefined_price', { rel: [
+    { dt: 0, priceBnb: null }, { dt: 1, priceBnb: undefined }, { dt: 2, priceBnb: '1e-9' }, { dt: 3, priceBnb: '2e-9' },
+  ], thrPct: 20 });
+  o(ops, 'primitives.detectSwings', 'swings_string_zero', { rel: [
+    { dt: 0, priceBnb: '0' }, { dt: 1, priceBnb: '1' }, { dt: 2, priceBnb: '0.5' },
+  ], thrPct: 20 });
   return {
     domain: 'primitives', relFile: 'primitives_swings.json', module: 'richer-analysis::buy_point::primitives',
     jsModule: ['src/market-analysis/buy-point-snapshot.js'],
@@ -1430,6 +1449,24 @@ function fileEvaluateFactorBp() {
   run('eval_full_hit_writeRow_true', { config: baseCfg, prebuiltFromPull: fromPull(STUFFING_ROWS), opts: { writeRow: true } });
   // writeFailed
   run('eval_full_writeFailed', { config: baseCfg, dbSpec: { insertError: 'stub insert fail' }, prebuiltFromPull: fromPull(BP24_ROWS), opts: { writeRow: true } });
+  // B1: _writeRow digest buyBnb/sellBnb toFixed TypeError on non-numeric string bnb_amount (sync & defer)
+  const strBnbPre = {
+    token: tok, meta: { platform: 'flap' },
+    pull: { anchorTickCount: 1, capped: false, watermark: null, quoteToken: null, rows: [{ trade_type: 'sell', bnb_amount: '0.1', price_bnb: 1e-9 }] },
+    snapshot: { buyDerived: {} },
+  };
+  run('eval_writeRow_string_bnb_sync', { config: baseCfg, prebuilt: strBnbPre, opts: { writeRow: true } });
+  run('eval_writeRow_string_bnb_defer', { config: baseCfg, prebuilt: strBnbPre, opts: { writeRow: true, deferWriteRow: true } });
+  run('eval_writeRow_rows_not_iterable', {
+    config: baseCfg,
+    prebuilt: { token: tok, meta: { platform: 'flap' }, pull: { anchorTickCount: 1, capped: false, watermark: null, quoteToken: null, rows: null }, snapshot: { buyDerived: {} } },
+    opts: { writeRow: true },
+  });
+  run('eval_writeRow_null_row', {
+    config: baseCfg,
+    prebuilt: { token: tok, meta: { platform: 'flap' }, pull: { anchorTickCount: 1, capped: false, watermark: null, quoteToken: null, rows: [null] }, snapshot: { buyDerived: {} } },
+    opts: { writeRow: true },
+  });
   // persist false
   run('eval_persist_false_writeRow_true', { config: Object.assign({}, baseCfg, { persist: false }), prebuiltFromPull: fromPull(BP24_ROWS), opts: { writeRow: true } });
   run('eval_persist_false_writeRow_false', { config: Object.assign({}, baseCfg, { persist: false }), prebuiltFromPull: fromPull(BP24_ROWS), opts: { writeRow: false } });
@@ -1816,7 +1853,8 @@ function buildAllDefs() {
     fileStuffingDump(), filePhaseFlow(), fileLaunch(), fileFamous(), fileBurstSquadDefer(),
     fileDtNan(), fileFuzz(), fileMapperGates(), fileMapperProjection(), fileParticipantProfile(),
     filePrepare(), fileArbBotPreload(), fileEvaluateFactorBp(), fileLegacyJsRef(),
-    fileGateLayerBp(), fileRetainedJudges(), fileManualAnchors(),
+    fileGateLayerBp(), fileRetainedJudges(), fileManualAnchors(), fileSnapshotStrings(),
+    fileEvaluateFactorPreBuy(),
   ];
   // fileFuzz carries extra fixture
   for (const d of defs) {
@@ -1914,6 +1952,369 @@ function leakCheck(text) {
   }
   if (/\/private\/var\/|\/tmp\//.test(text)) bad.push('tmp-path');
   return bad;
+}
+
+
+function fileSnapshotStrings() {
+  // B1: non-numeric string bnb_amount / price_bnb / token_amount JS TypeError & output fidelity.
+  const cases = [];
+  const mkCase = (id, rows, meta, options) => cases.push({ id, rows, meta, options });
+  const baseRow = (over = {}) => Object.assign({
+    block_time: at(10), block_number: 1000, log_index: 0, tx_hash: '0xs0',
+    trade_type: 'sell', bnb_amount: 0.1, token_amount: 1, price_bnb: 1e-9,
+    price_outlier: false, trader_address: W_B, sender_address: W_B, quote_token: null,
+  }, over);
+  // QA minimal counterexamples
+  mkCase('str_single_sell_bnb', [baseRow({ bnb_amount: '0.1' })], {}, optsNull());
+  mkCase('str_single_buy_bnb', [baseRow({ trade_type: 'buy', bnb_amount: '0.1' })], {}, optsNull());
+  mkCase('str_single_sell_price', [baseRow({ price_bnb: '1e-9' })], {}, optsNull());
+  mkCase('str_single_buy_price', [baseRow({ trade_type: 'buy', price_bnb: '1e-9' })], {}, optsNull());
+  mkCase('str_single_buy_price_fm', [baseRow({ trade_type: 'buy', price_bnb: '1e-9' })], { platform: 'fourmeme', totalSupply: 1e9 }, optsNull());
+  mkCase('str_single_buy_tok', [baseRow({ trade_type: 'buy', token_amount: '1e6' })], {}, optsNull());
+  mkCase('str_single_sell_tok', [baseRow({ trade_type: 'sell', token_amount: '1e6' })], { platform: 'fourmeme', totalSupply: 1e9 }, optsNull());
+  mkCase('str_zero_bnb_sell', [baseRow({ bnb_amount: '0' })], {}, optsNull());
+  mkCase('str_empty_bnb_buy', [baseRow({ trade_type: 'buy', bnb_amount: '' })], {}, optsNull());
+  mkCase('str_bad_bnb_buy', [baseRow({ trade_type: 'buy', bnb_amount: 'abc' })], {}, optsNull());
+  mkCase('str_bad_price_buy', [baseRow({ trade_type: 'buy', price_bnb: 'abc' })], {}, optsNull());
+  mkCase('str_price_zero_num', [baseRow({ trade_type: 'buy', price_bnb: '0' })], {}, optsNull());
+  mkCase('str_bnb_bool', [baseRow({ trade_type: 'buy', bnb_amount: true })], {}, optsNull());
+  mkCase('str_dt_null_bnb_string', [baseRow({ block_time: 'bad', bnb_amount: '0.1' })], {}, optsNull());
+  mkCase('str_dt_null_bnb_string_buy', [baseRow({ block_time: 'bad', trade_type: 'buy', bnb_amount: '0.1' })], {}, optsNull());
+  // Hand shapes to hit deeper toFixed sites (famous roster injected lower; arbBot injected)
+  const famMeta = { platform: 'fourmeme', totalSupply: 1e9, createdAt: at(0) };
+  const famOpts = { famousRoster: { injected: [W_B.toLowerCase(), W_C.toLowerCase()] } };
+  mkCase('str_two_buys_famous', [
+    baseRow({ trade_type: 'buy', bnb_amount: '0.5', block_number: 1, block_time: at(5), sender_address: W_B, trader_address: W_B, tx_hash: '0xa' }),
+    baseRow({ trade_type: 'buy', bnb_amount: 0.3, block_number: 2, block_time: at(20), sender_address: W_C, trader_address: W_C, tx_hash: '0xb' }),
+  ], famMeta, famOpts);
+  mkCase('str_span_nearseg', [
+    baseRow({ trade_type: 'buy', bnb_amount: '0.5', block_number: 1, block_time: at(0), sender_address: W_B, trader_address: W_B, tx_hash: '0xa' }),
+    baseRow({ trade_type: 'buy', bnb_amount: 0.3, block_number: 2, block_time: at(40), sender_address: W_C, trader_address: W_C, tx_hash: '0xb' }),
+    baseRow({ trade_type: 'sell', bnb_amount: 0.1, block_number: 3, block_time: at(80), sender_address: W_B, trader_address: W_B, tx_hash: '0xc' }),
+  ], famMeta, optsNull());
+  mkCase('str_burst_wave', [
+    baseRow({ trade_type: 'buy', bnb_amount: '0.5', block_number: 1, block_time: at(0), sender_address: W_B, trader_address: W_B, tx_hash: '0xa' }),
+    baseRow({ trade_type: 'buy', bnb_amount: 0.3, block_number: 2, block_time: at(40), sender_address: W_C, trader_address: W_C, tx_hash: '0xb' }),
+    baseRow({ trade_type: 'sell', bnb_amount: 0.1, block_number: 3, block_time: at(80), sender_address: W_B, trader_address: W_B, tx_hash: '0xc' }),
+    baseRow({ trade_type: 'sell', bnb_amount: 0.05, block_number: 4, block_time: at(95), sender_address: W_C, trader_address: W_C, tx_hash: '0xd' }),
+  ], famMeta, optsNull());
+  mkCase('str_phase_split', [
+    baseRow({ trade_type: 'buy', bnb_amount: '0.2', block_number: 1, block_time: at(5), sender_address: W_B, trader_address: W_B, tx_hash: '0xa' }),
+    baseRow({ trade_type: 'buy', bnb_amount: 0.3, block_number: 2, block_time: at(10), sender_address: W_C, trader_address: W_C, tx_hash: '0xb' }),
+    baseRow({ trade_type: 'sell', bnb_amount: 0.1, block_number: 3, block_time: at(15), sender_address: W_D, trader_address: W_D, tx_hash: '0xc' }),
+    baseRow({ trade_type: 'buy', bnb_amount: 0.05, block_number: 4, block_time: at(20), sender_address: W_E, trader_address: W_E, tx_hash: '0xd' }),
+  ], {}, optsNull());
+  mkCase('str_dump_follow', [
+    baseRow({ trade_type: 'buy', bnb_amount: 0.5, price_bnb: 2e-9, block_number: 1, block_time: at(5), sender_address: W_B, trader_address: W_B, tx_hash: '0xa' }),
+    baseRow({ trade_type: 'sell', bnb_amount: 0.4, price_bnb: 1.5e-9, block_number: 2, log_index: 0, block_time: at(10), sender_address: W_C, trader_address: W_C, tx_hash: '0xb' }),
+    baseRow({ trade_type: 'sell', bnb_amount: 0.2, price_bnb: 1.2e-9, block_number: 2, log_index: 1, block_time: at(11), sender_address: W_D, trader_address: W_D, tx_hash: '0xc' }),
+    baseRow({ trade_type: 'buy', bnb_amount: '0.3', price_bnb: 1.25e-9, block_number: 3, log_time: at(15), block_time: at(15), sender_address: W_E, trader_address: W_E, tx_hash: '0xd' }),
+    baseRow({ trade_type: 'sell', bnb_amount: 0.1, price_bnb: 1.1e-9, block_number: 4, block_time: at(30), sender_address: W_B, trader_address: W_B, tx_hash: '0xe' }),
+  ], {}, optsNull());
+  mkCase('str_exact_equal', [
+    baseRow({ trade_type: 'buy', bnb_amount: '0.1', block_number: 1, block_time: at(5), sender_address: W_B, trader_address: W_B, tx_hash: '0xa' }),
+    baseRow({ trade_type: 'buy', bnb_amount: '0.1', block_number: 1, log_index: 1, block_time: at(5), sender_address: W_C, trader_address: W_C, tx_hash: '0xb' }),
+    baseRow({ trade_type: 'buy', bnb_amount: 0.1, block_number: 1, log_index: 2, block_time: at(5), sender_address: W_D, trader_address: W_D, tx_hash: '0xc' }),
+  ], {}, optsNull());
+  mkCase('str_fam_traces', [
+    baseRow({ trade_type: 'buy', bnb_amount: '0.5', block_number: 1, block_time: at(5), sender_address: W_B, trader_address: W_B, tx_hash: '0xa' }),
+    baseRow({ trade_type: 'sell', bnb_amount: '0.2', block_number: 2, block_time: at(15), sender_address: W_B, trader_address: W_B, tx_hash: '0xb' }),
+    baseRow({ trade_type: 'buy', bnb_amount: '0.3', block_number: 3, block_time: at(25), sender_address: W_C, trader_address: W_C, tx_hash: '0xc' }),
+    baseRow({ trade_type: 'buy', bnb_amount: 0.1, block_number: 4, block_time: at(30), sender_address: W_D, trader_address: W_D, tx_hash: '0xd' }),
+  ], famMeta, famOpts);
+  mkCase('str_launch_squad', [
+    baseRow({ trade_type: 'buy', bnb_amount: '0.5', block_number: 1, block_time: at(5), sender_address: W_B, trader_address: W_B, tx_hash: '0xa' }),
+    baseRow({ trade_type: 'buy', bnb_amount: '0.2', block_number: 1, log_index: 1, block_time: at(5), sender_address: W_C, trader_address: W_C, tx_hash: '0xb' }),
+    baseRow({ trade_type: 'buy', bnb_amount: 0.1, block_number: 2, block_time: at(30), sender_address: W_D, trader_address: W_D, tx_hash: '0xc' }),
+    baseRow({ trade_type: 'sell', bnb_amount: 0.1, block_number: 3, block_time: at(60), sender_address: W_E, trader_address: W_E, tx_hash: '0xd' }),
+    baseRow({ trade_type: 'sell', bnb_amount: 0.1, block_number: 4, block_time: at(80), sender_address: W_F, trader_address: W_F, tx_hash: '0xe' }),
+  ], famMeta, optsNull());
+  mkCase('str_launch_defer', [
+    baseRow({ trade_type: 'buy', bnb_amount: '0.05', block_number: 1, block_time: at(5), sender_address: W_B, trader_address: W_B, tx_hash: '0xa' }),
+    baseRow({ trade_type: 'buy', bnb_amount: 0.05, block_number: 2, block_time: at(10), sender_address: W_B, trader_address: W_B, tx_hash: '0xb' }),
+    baseRow({ trade_type: 'buy', bnb_amount: 0.2, block_number: 3, block_time: at(20), sender_address: W_C, trader_address: W_C, tx_hash: '0xc' }),
+    baseRow({ trade_type: 'sell', bnb_amount: 0.1, block_number: 4, block_time: at(40), sender_address: W_D, trader_address: W_D, tx_hash: '0xd' }),
+    baseRow({ trade_type: 'sell', bnb_amount: 0.1, block_number: 5, block_time: at(80), sender_address: W_E, trader_address: W_E, tx_hash: '0xe' }),
+  ], famMeta, famOpts);
+  mkCase('str_oversell_arbbot', [
+    baseRow({ trade_type: 'sell', bnb_amount: '0.5', block_number: 1, block_time: at(5), sender_address: W_B, trader_address: W_B, tx_hash: '0xa' }),
+    baseRow({ trade_type: 'buy', bnb_amount: '0.05', block_number: 2, block_time: at(10), sender_address: W_C, trader_address: W_C, tx_hash: '0xb' }),
+    baseRow({ trade_type: 'sell', bnb_amount: 0.05, block_number: 3, block_time: at(15), sender_address: W_C, trader_address: W_C, tx_hash: '0xc' }),
+    baseRow({ trade_type: 'buy', bnb_amount: 0.1, block_number: 4, block_time: at(20), sender_address: W_D, trader_address: W_D, tx_hash: '0xd' }),
+  ], {}, Object.assign({ arbBotWallets: { injected: [W_C.toLowerCase()] } }, { famousRoster: null }));
+  // B4: ±Infinity accumulation with JS `map.get(k) || 0` NaN reset semantics
+  mkCase('inf_near_pre10_wallets', [
+    baseRow({ trade_type: 'buy', bnb_amount: Infinity, token_amount: 1000, price_bnb: 1e-9, block_time: at(10), block_number: 1, log_index: 0, sender_address: W_B, trader_address: W_B, tx_hash: '0xinf0' }),
+    baseRow({ trade_type: 'sell', bnb_amount: -Infinity, token_amount: 1000, price_bnb: 1e-9, block_time: at(11), block_number: 2, log_index: 0, sender_address: W_B, trader_address: W_B, tx_hash: '0xinf1' }),
+    baseRow({ trade_type: 'buy', bnb_amount: 0.05, token_amount: 1000, price_bnb: 1e-9, block_time: at(12), block_number: 3, log_index: 0, sender_address: W_B, trader_address: W_B, tx_hash: '0xinf2' }),
+    baseRow({ trade_type: 'buy', bnb_amount: 0.1, token_amount: 1000, price_bnb: 1e-9, block_time: at(40), block_number: 4, log_index: 0, sender_address: W_C, trader_address: W_C, tx_hash: '0xinf3' }),
+  ], {}, {});
+  mkCase('inf_buy_sell_by_reset', [
+    baseRow({ trade_type: 'buy', bnb_amount: Infinity, token_amount: 1000, price_bnb: 1e-9, block_time: at(5), block_number: 1, log_index: 0, sender_address: W_B, trader_address: W_B, tx_hash: '0xinfb0' }),
+    baseRow({ trade_type: 'buy', bnb_amount: -Infinity, token_amount: 1000, price_bnb: 1e-9, block_time: at(10), block_number: 2, log_index: 0, sender_address: W_B, trader_address: W_B, tx_hash: '0xinfb1' }),
+    baseRow({ trade_type: 'buy', bnb_amount: 0.2, token_amount: 1000, price_bnb: 1e-9, block_time: at(15), block_number: 3, log_index: 0, sender_address: W_B, trader_address: W_B, tx_hash: '0xinfb2' }),
+    baseRow({ trade_type: 'sell', bnb_amount: 0.1, token_amount: 1000, price_bnb: 1e-9, block_time: at(20), block_number: 4, log_index: 0, sender_address: W_C, trader_address: W_C, tx_hash: '0xinfb3' }),
+  ], { platform: 'fourmeme', totalSupply: 1e9 }, { famousRoster: null });
+  // deterministic seeded fuzz with ±Infinity + strings/nulls/missing (seed 20261226)
+  {
+    let seed = 20261226;
+    const rnd = () => {
+      seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
+    const bnbVals = [Infinity, -Infinity, NaN, 0.05, 0.1, -0.05, 0.2, '0.1', null, 0, undefined];
+    const tokVals = [1000, Infinity, -Infinity, NaN, '1e6', null];
+    const wallets = [W_B, W_C, W_D, null];
+    const metas = [{}, { platform: 'fourmeme' }, { platform: 'flap', totalSupply: 1e9, createdAt: at(0) }];
+    for (let k = 0; k < 45; k++) {
+      const n = 2 + Math.floor(rnd() * 7);
+      const rows = [];
+      for (let i = 0; i < n; i++) {
+        const r = baseRow({
+          block_time: at(Math.floor(rnd() * 140)),
+          block_number: 1 + Math.floor(rnd() * 7),
+          log_index: Math.floor(rnd() * 3),
+          trade_type: rnd() < 0.5 ? 'buy' : 'sell',
+          bnb_amount: pick(bnbVals), token_amount: pick(tokVals),
+          price_bnb: (1 + rnd() * 2) * 1e-9,
+          price_outlier: rnd() < 0.1,
+          trader_address: pick(wallets), sender_address: pick(wallets), tx_hash: '0xif' + k + '_' + i,
+        });
+        if (r.bnb_amount === undefined) delete r.bnb_amount;
+        if (r.token_amount === undefined) delete r.token_amount;
+        rows.push(r);
+      }
+      mkCase('inf_fuzz_' + String(k).padStart(2, '0'), rows, pick(metas), optsNull());
+    }
+  }
+  // deterministic seeded fuzz with strings/nulls/missing (seed 20261225)
+  {
+    let seed = 20261225;
+    const rnd = () => {
+      seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
+    const bnbVals = [0.1, 0.5, '0.1', '0.5', '1e-9', '0', 0, null, undefined, '', 'abc', true];
+    const priceVals = [1e-9, 2e-9, '1e-9', '2e-9', 'abc', 0, null, undefined, ''];
+    const tokVals = [1000, 5000, '1e6', '5000', 0, null, undefined];
+    const wallets = [W_B, W_C, W_D, W_E, W_F, W_G, W_H, null];
+    const metas = [{}, { platform: 'fourmeme' }, { platform: 'flap' }, { platform: 'fourmeme', totalSupply: 1e9, createdAt: at(0) }];
+    for (let k = 0; k < 70; k++) {
+      const n = 1 + Math.floor(rnd() * 8);
+      const rows = [];
+      for (let i = 0; i < n; i++) {
+        const r = baseRow({
+          block_time: at(Math.floor(rnd() * 140)),
+          block_number: 1 + Math.floor(rnd() * 6),
+          log_index: Math.floor(rnd() * 3),
+          trade_type: rnd() < 0.5 ? 'buy' : 'sell',
+          bnb_amount: pick(bnbVals), token_amount: pick(tokVals), price_bnb: pick(priceVals),
+          price_outlier: rnd() < 0.1,
+          trader_address: pick(wallets), sender_address: pick(wallets), tx_hash: '0xf' + k + '_' + i,
+        });
+        if (r.bnb_amount === undefined) delete r.bnb_amount;
+        if (r.price_bnb === undefined) delete r.price_bnb;
+        if (r.token_amount === undefined) delete r.token_amount;
+        rows.push(r);
+      }
+      const meta = pick(metas);
+      const opts = (k % 7 === 0)
+        ? { famousRoster: { injected: [W_B.toLowerCase()] } }
+        : optsNull();
+      mkCase('str_fuzz_' + String(k).padStart(2, '0'), rows, meta, opts);
+    }
+  }
+  const fixtures = cases.map((c) => {
+    const opsF = [];
+    o(opsF, 'snapshot.build', `${c.id}_snapshot`, { rows: c.rows, tokenMeta: c.meta, options: c.options });
+    return fx(c.id, '非数值字符串/边界数值快照（B1 JS TypeError 逐位复刻）', 'QA M3 B1', opsF);
+  });
+  return {
+    domain: 'snapshot_strings',
+    relFile: 'snapshot_strings.json',
+    module: 'richer-analysis::buy_point::snapshot_strings',
+    jsModule: ['src/market-analysis/buy-point-snapshot.js', 'src/market-analysis/cheat-snapshot.js'],
+    description: 'B1 非数值字符串快照锁定：bnb_amount/price_bnb/token_amount 为字符串/布尔/空串/缺失/坏串时的 JS 求值顺序、TypeError 文案（含 V8 截断）与成功输出（字符串保留/数值拼接）；含 QA 最小反例、深路径 toFixed 触发与 seed=20261225 确定性 fuzz 70 例',
+    fixtures,
+  };
+}
+
+
+function fileEvaluateFactorPreBuy() {
+  const TOKEN = '0x' + 'ab'.repeat(20);
+  const fpCfg = (extra = {}) => Object.assign({ factorCheck: { enabled: true }, minTicks: 2 }, extra);
+  const fpRow = (i, over = {}) => bp24Row(i, Object.assign({
+    tx_hash: '0xfp' + i, token_address: TOKEN,
+  }, over));
+  const FP_ROWS = Array.from({ length: 4 }, (_, i) => fpRow(i));
+  const fpMeta = { symbol: 'FP', name: 'Factor PreBuy', platform: 'flap', createdAtMs: Date.parse(T0_BP24), creatorAddress: W_B };
+  const ctx = { signalId: 'S1', signalCreatedAt: '2026-11-25T10:00:00.000Z', firePriceBnb: 0.123, strategyName: 'L1' };
+  const arbInject = { mode: 'inject', list: [] };
+  const base = (over = {}) => Object.assign({
+    config: fpCfg(), tokenAddress: TOKEN, tokenMeta: fpMeta, arbBotSpec: arbInject,
+  }, over);
+  const fromPull = (over = {}) => Object.assign({
+    tokenAddress: TOKEN, tokenMeta: fpMeta, context: {}, pullSpec: { mode: 'ok', rows: FP_ROWS },
+  }, over);
+  const tickRow = (block, log, dt, side, bnb, price, tok, wallet) => ({
+    block_time: at24(dt), block_number: block, log_index: log, tx_hash: '0xt' + block + '_' + log,
+    trade_type: side, bnb_amount: bnb, token_amount: tok, price_bnb: price,
+    price_outlier: false, trader_address: wallet, sender_address: wallet, quote_token: null,
+    token_address: TOKEN,
+  });
+  const DB_TICKS = [
+    tickRow(10, 0, 5, 'buy', 0.1, 1.0e-9, 1e8, W_B),
+    tickRow(11, 0, 15, 'sell', 0.05, 1.1e-9, 5e7, W_C),
+    tickRow(12, 0, 25, 'buy', 0.2, 1.2e-9, 2e8, W_D),
+    tickRow(13, 0, 35, 'buy', 0.15, 1.3e-9, 1.5e8, W_E),
+    tickRow(14, 0, 45, 'sell', 0.08, 1.25e-9, 8e7, W_F),
+  ];
+  const DB_EVENTS = [{
+    token_address: TOKEN, kind: 'token_create',
+    payload: { creator: W_B, txHash: '0xcreatetx', tx_hash: '0xcreate_tx_alt' },
+  }];
+
+  const ops = [];
+  // disabled / invalid
+  o(ops, 'service.evaluateFactorPreBuy', 'fp_disabled', base({ config: {}, tokenAddress: TOKEN, tokenMeta: {} }));
+  o(ops, 'service.evaluateFactorPreBuy', 'fp_invalid_token', base({ tokenAddress: '' }));
+  // prebuilt option filtering
+  o(ops, 'service.evaluateFactorPreBuy', 'fp_prebuilt_filter_extra', base({
+    prebuiltFromPull: fromPull(),
+    opts: { armClass: 'all', armExempt: [], armAllow: [], armAdd: [], pruneInactiveArms: false, trendFactors: { x: 1 }, extra: 123 },
+  }));
+  o(ops, 'service.evaluateFactorPreBuy', 'fp_prebuilt_filter_all_keys', base({
+    prebuiltFromPull: fromPull(),
+    opts: { armClass: 'cheat', armExempt: ['a', 'b'], armAllow: ['c'], armAdd: ['d', 'e'], pruneInactiveArms: true, trendFactors: { t: 12.5 }, extra: 1 },
+  }));
+  o(ops, 'service.evaluateFactorPreBuy', 'fp_prebuilt_filter_nonqualifying', base({
+    prebuiltFromPull: fromPull(),
+    opts: { armClass: 'CHEAT', armExempt: 'notarray', armAllow: [], armAdd: null, pruneInactiveArms: 'true', trendFactors: 0, extra: 1 },
+  }));
+  // verdict pass truthiness & spread
+  o(ops, 'service.evaluateFactorPreBuy', 'fp_prebuilt_pass_number_1', base({
+    prebuiltFromPull: fromPull(), judgeVerdict: { pass: 1, reason: 'ok', version: 'v', extra: true },
+  }));
+  o(ops, 'service.evaluateFactorPreBuy', 'fp_prebuilt_pass_string', base({
+    prebuiltFromPull: fromPull(), judgeVerdict: { pass: 'yes' },
+  }));
+  o(ops, 'service.evaluateFactorPreBuy', 'fp_prebuilt_pass_zero', base({
+    prebuiltFromPull: fromPull(), judgeVerdict: { pass: 0, reason: 'blocked' },
+  }));
+  o(ops, 'service.evaluateFactorPreBuy', 'fp_prebuilt_missing_pass', base({
+    prebuiltFromPull: fromPull(), judgeVerdict: { reason: 'missing' },
+  }));
+  o(ops, 'service.evaluateFactorPreBuy', 'fp_prebuilt_status_override', base({
+    prebuiltFromPull: fromPull(), judgeVerdict: { status: 'custom', pass: true, reason: 'r' },
+  }));
+  o(ops, 'service.evaluateFactorPreBuy', 'fp_prebuilt_verdict_null', base({
+    prebuiltFromPull: fromPull(), judgeVerdict: null,
+  }));
+  o(ops, 'service.evaluateFactorPreBuy', 'fp_prebuilt_verdict_undefined', base({
+    prebuiltFromPull: fromPull(), judgeVerdict: undefined,
+  }));
+  // judge throw fail-open
+  o(ops, 'service.evaluateFactorPreBuy', 'fp_prebuilt_judge_throw', base({
+    prebuiltFromPull: fromPull(), judgeMode: 'throw', judgeErrorMessage: 'judge boom',
+  }));
+  // non-prebuilt mem hit
+  o(ops, 'service.evaluateFactorPreBuy', 'fp_nonprebuilt_mem_hit', base({
+    tokenMeta: fpMeta, context: ctx, pullSpec: { mode: 'ok', rows: FP_ROWS },
+    arbBotSpec: { mode: 'inject', list: [W_B.toLowerCase()] },
+    opts: { armClass: 'cheat' },
+  }));
+  o(ops, 'service.evaluateFactorPreBuy', 'fp_nonprebuilt_mem_hit_no_signal', base({
+    tokenMeta: fpMeta, context: {}, pullSpec: { mode: 'ok', rows: FP_ROWS },
+  }));
+  // non-prebuilt mem miss -> DB tail
+  o(ops, 'service.evaluateFactorPreBuy', 'fp_nonprebuilt_mem_miss_db_tail', base({
+    tokenMeta: { symbol: 'FPDB', platform: 'flap' }, context: ctx,
+    pullSpec: { mode: 'null' }, timerMode: 'virtual', settleFlushMs: 0,
+    dbSpec: { ticksAsc: DB_TICKS, events: DB_EVENTS },
+  }));
+  // non-prebuilt DB capped (tail full + head); pullLimit/headLimit min=10 (config num min)
+  const DB_TICKS_25 = Array.from({ length: 25 }, (_, i) => tickRow(
+    10 + i, 0, 5 + i * 2, i % 2 ? 'sell' : 'buy', 0.05 + (i % 5) * 0.01,
+    (1 + (i % 4) * 0.05) * 1e-9, 1e6, [W_B, W_C, W_D, W_E, W_F][i % 5]));
+  const DB_TICKS_15 = Array.from({ length: 15 }, (_, i) => tickRow(
+    10 + i, 0, 5 + i * 2, i % 2 ? 'sell' : 'buy', 0.04 + (i % 5) * 0.01,
+    (1 + (i % 4) * 0.05) * 1e-9, 1e6, [W_B, W_C, W_D, W_E, W_F][i % 5]));
+  o(ops, 'service.evaluateFactorPreBuy', 'fp_nonprebuilt_db_capped', base({
+    config: fpCfg({ pullLimit: 10, headLimit: 10 }), tokenMeta: fpMeta, context: {},
+    pullSpec: { mode: 'undefined' }, timerMode: 'virtual', settleFlushMs: 0,
+    dbSpec: { ticksAsc: DB_TICKS_25, events: DB_EVENTS },
+  }));
+  o(ops, 'service.evaluateFactorPreBuy', 'fp_nonprebuilt_db_capped_overlap', base({
+    config: fpCfg({ pullLimit: 10, headLimit: 10 }), tokenMeta: fpMeta, context: {},
+    pullSpec: { mode: 'undefined' }, timerMode: 'virtual', settleFlushMs: 0,
+    dbSpec: { ticksAsc: DB_TICKS_15, events: DB_EVENTS },
+  }));
+  o(ops, 'service.evaluateFactorPreBuy', 'fp_nonprebuilt_db_tail_under_limit', base({
+    config: fpCfg({ pullLimit: 10, headLimit: 10 }), tokenMeta: fpMeta, context: {},
+    pullSpec: { mode: 'undefined' }, timerMode: 'virtual', settleFlushMs: 0,
+    dbSpec: { ticksAsc: DB_TICKS.slice(0, 5), events: DB_EVENTS },
+  }));
+  // insufficient ticks mem / db empty / anchorTickCount omitted quirk
+  o(ops, 'service.evaluateFactorPreBuy', 'fp_nonprebuilt_insufficient_mem', base({
+    config: fpCfg({ minTicks: 6 }), pullSpec: { mode: 'ok', rows: FP_ROWS.slice(0, 2) },
+  }));
+  o(ops, 'service.evaluateFactorPreBuy', 'fp_nonprebuilt_insufficient_db_empty', base({
+    config: fpCfg({ minTicks: 2 }), pullSpec: { mode: 'empty' }, timerMode: 'virtual', settleFlushMs: 0,
+    dbSpec: { ticksAsc: [] },
+  }));
+  o(ops, 'service.evaluateFactorPreBuy', 'fp_nonprebuilt_anchor_undefined_quirk', base({
+    pullSpec: { mode: 'ok', rows: FP_ROWS, anchorTickCountOmitted: true },
+  }));
+  // pull throw / snapshot TypeError / db error
+  o(ops, 'service.evaluateFactorPreBuy', 'fp_nonprebuilt_pull_throw', base({
+    pullSpec: { mode: 'throw', message: 'pull boom' },
+  }));
+  o(ops, 'service.evaluateFactorPreBuy', 'fp_nonprebuilt_snapshot_string_error', base({
+    pullSpec: { mode: 'ok', rows: [tickRow(10, 0, 5, 'sell', '0.1', 1.0e-9, 1e8, W_B), tickRow(11, 0, 15, 'buy', 0.2, 1.1e-9, 1e8, W_C)] },
+  }));
+  o(ops, 'service.evaluateFactorPreBuy', 'fp_nonprebuilt_db_error', base({
+    pullSpec: { mode: 'null' }, timerMode: 'virtual', settleFlushMs: 0,
+    dbSpec: { ticksError: 'db down' },
+  }));
+  // settle/ waitIdle branches + anchorMs + prebuilt not ok fallback
+  o(ops, 'service.evaluateFactorPreBuy', 'fp_nonprebuilt_no_pull_waitidle', base({
+    config: fpCfg({ minTicks: 2, settleDelayMs: 5 }), tokenMeta: fpMeta,
+    waitIdleSpec: { mode: 'immediate' }, timerMode: 'virtual',
+    opts: { anchorMs: 1760000000123 },
+    dbSpec: { ticksAsc: DB_TICKS, events: DB_EVENTS },
+  }));
+  o(ops, 'service.evaluateFactorPreBuy', 'fp_nonprebuilt_waitidle_hang', base({
+    config: fpCfg({ minTicks: 2, settleDelayMs: 5 }), tokenMeta: fpMeta,
+    waitIdleSpec: { mode: 'hang' }, timerMode: 'virtual',
+    pullSpec: { mode: 'ok', rows: FP_ROWS },
+  }));
+  o(ops, 'service.evaluateFactorPreBuy', 'fp_nonprebuilt_anchor_ms', base({
+    pullSpec: { mode: 'ok', rows: FP_ROWS },
+    opts: { anchorMs: 1760000000123, armClass: 'cheat' },
+  }));
+  o(ops, 'service.evaluateFactorPreBuy', 'fp_prebuilt_not_ok_fallback_nonprebuilt', base({
+    prebuiltFromPull: fromPull({ pullSpec: { mode: 'ok', rows: FP_ROWS.slice(0, 1) } }),
+    pullSpec: { mode: 'ok', rows: FP_ROWS },
+  }));
+  o(ops, 'service.evaluateFactorPreBuy', 'fp_nonprebuilt_arbbot_not_injected_preload', base({
+    tokenMeta: fpMeta, pullSpec: { mode: 'ok', rows: FP_ROWS },
+    arbBotSpec: undefined,
+    dbSpec: { profiles: [{ address: W_B.toLowerCase(), tags: ['arbitrager'] }] },
+  }));
+  return {
+    domain: 'factor_prebuy',
+    relFile: 'service_evaluate_factor_pre_buy.json',
+    module: 'richer-analysis::buy_point::service_evaluate_factor_pre_buy',
+    jsModule: ['src/market-analysis/BuyPointCheckService.js', 'src/market-analysis/buy-point-snapshot.js', 'src/market-analysis/factor-pre-buy-check.js'],
+    description: 'evaluateFactorPreBuy 接缝：disabled/invalid_token、prebuilt 路径选项白名单过滤（armClass===\"cheat\"/非空数组/prune===true/trendFactors truthy）、verdict.pass truthiness + spread status 覆盖、judge throw fail-open、verdict null/undefined 属性读抛错、非 prebuilt 完整链路（settle/waitIdle、mem命中/错过DB tail、capped tail+head 合并、minTicks 预门、anchorTickCount undefined quirk、loadCreateMeta、arbBot 注入/预载、snapshot TypeError、DB 错误）',
+    fixtures: [fx('fp_seam', 'evaluateFactorPreBuy prebuilt 接缝 + 非 prebuilt 全链路', 'QA M3 B3 / spec §3.5.4', ops)],
+  };
 }
 
 async function buildIndex(metas, defs) {
@@ -2021,7 +2422,11 @@ async function buildIndex(metas, defs) {
       'canonical fixture #29 使用默认 famous roster（config/rosters/famous-copy-wallets.json，51 钱包）以匹配 spec (d) launchDefer.famBlockPct=0；sourceSha256 登记该文件 sha256，若 roster 更新需重录/重跑 --check。其余 snapshot fixtures 显式 famousRoster:null 或固定注入 Set。',
       'fuzz 用例为显式展开的确定性 rows（seed=20261224 写入 fixture id/description），不含录制时随机流；Rust 差分 fuzz 可另按 spec §6.2 扩展，但本 fixture 集已锁非有限/坏时间/非字符串 type/价格 0/块时间逆序/概率非有限与字符串等语义。',
       'mapper CHIP_GATE_ENABLED=true 为源代码字面行内存替换（const CHIP_GATE_ENABLED = false; → true; Module._compile），非仓库 JS 修改；Rust 侧应以参数/常量测 true 分支并保留默认 false；oracle 元数据（替换行 sha256、文件 sha 前后一致）见 mapper_gates.json 的 gate_chip_oracle_info。',
-      'spec §3.5.4 evaluateFactorPreBuy non-prebuilt 分支/旧 _bpGateEvaluate 等未纳入 BP fixture（归 factor-checks.md / Lead Q10 不迁）；retained judges（judgeMaliciousDump/judgeCrashNumeric/judgeCrashForm）在本 fixture 以纯函数 oracle 提供（权威归 factor-checks.md，BP crate 不重复实现）。',
+      'spec §3.5.4 evaluateFactorPreBuy 的 prebuilt 接缝与完整非 prebuilt 链路（settle/waitIdle、mem 命中/错过 DB tail、capped tail+head、minTicks 预门、loadCreateMeta、arbBot、judge 选项白名单/truthiness/throw）现已纳入 service_evaluate_factor_pre_buy.json（judge 经 harness 模块缓存 stub 捕获 opts/snapshot；真实 FP 判据归 factor-checks.md）；旧 _bpGateEvaluate/_chain 仍按 Lead Q10 不迁；retained judges（judgeMaliciousDump/judgeCrashNumeric/judgeCrashForm）在本 fixture 以纯函数 oracle 提供（权威归 factor-checks.md，BP crate 不重复实现）。',
+      'B2/B5 deferWriteRow：JS evaluateFactorBp deferWriteRow:true 立即返回（rowsWritten=0）+ 后台 _writeRow；Rust 以 DeferredWriter 注入缝实现（ServiceDeps.deferred_writer；默认 ThreadedDeferredWriter 首次 submit 启动后台线程执行 DB insert，flush/poll/shutdown/Drop 先 poll 已完成结果再 drain 未决任务并应用统计/日志，不丢 completed-unpolled；M5 可注入其它执行器）。evaluateFactorBp fixture 的 defer 用例由 harness 在 evaluate 返回后 flush 再取终态（等价 JS 等待 setImmediate）。',
+      'B4 ±Infinity 累加 NaN 复位：snapshot_strings.json 含 QA 最小 4 行 nearPre10Wallets=1 反例、buy/sell map 复位与 seed=20261226 ±Infinity fuzz 45 例；Rust 所有 JS `map.get(k) || 0` 累加点以 js_or_zero 对齐（NaN/0/-0/空串/null/undefined/false→0，Infinity 保留）。',
+      'N13 capped fixture：fp_nonprebuilt_db_capped 改为有效 pullLimit=10/headLimit=10 + 25 行（anchor=10/capped=true/20 行），并新增 15 行重叠块去重（共 15 行）与 5 行未满 limit（capped=false）fixture；另有 Rust 直测 15/25 行。',
+      'B1 非数值字符串：snapshot_strings.json 锁定 bnb_amount/price_bnb/token_amount 为字符串/布尔/空串/缺失/坏串时的 JS 求值顺序、TypeError 文案（含 V8 截断如 buyAmts[Math.floor(...)]/(t.bnb || 0)/_win.reduce(...)）与成功输出；cheat_snapshot_units 对 buyDerived 抛错用例显式跳过并计数（非静默）。',
       'evaluateFactorBp 的 mapper_error 通过 prebuilt.snapshot 上的 buyDerived getter 抛错构造（JS 语义：参数求值抛错被内层 catch 捕获）；Rust 侧需可注入 mapper 接缝或等价构造。chain_error 通过 prebuilt.token getter 抛错 / prebuilt=null 构造（外层 catch）。',
       '虚拟定时器语义：setTimeout 按虚拟时间排序（微任务优先于定时器），fire 顺序按 (due, seq)；仅用于测试作用域准备/旧链 op，不改变被测源码。',
       '_participantProfile 内部调用 selectTopBuyers(tickRows) 未传 opts → 默认 topN=10 截断，故 `.in` 查询恒为单批（≤10 地址）；源码 50/批循环在默认 topN 下不可达。fixture 用 55 买家输入锁 topN=10 截断 + 单批，另以 pp.aggregate 55 买家锁聚合大列表；Rust 若保留 50 批循环仍需与 JS 同形（不可观察路径）。',

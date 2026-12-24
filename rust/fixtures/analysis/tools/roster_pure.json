@@ -1,0 +1,2788 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "tools.roster_pure",
+  "generatedBy": "scripts/rust-parity/m3-tools-roster-fixtures.cjs",
+  "baselineCommit": "093732b3",
+  "spec": "docs/rust-migration/specs/tools/analysis-tools.md",
+  "specSha256": "128a8a040c166e21883f5b7675b444b47d7ad88f010b229ddc3c02abcde5a741",
+  "nodeVersion": "v23.4.0",
+  "encoding": "core-fixture-codec.cjs",
+  "sourceSha256": {
+    "scripts/build-sybil-clusters.cjs": "788b30ba98b35dc58409d141f0fbab25204866bba957ab929dc45282bad3a61a",
+    "scripts/shared/sybil-roster-utils.cjs": "2365cd117100ed481d03f3d9976b7892a03be975137bb1c19ffca17cd9f4f9c4",
+    "scripts/shared/copy-roster-build.js": "69f821e7f2ee9fc94fd9aab919252fbbb02c78231627bee2b19f03ddd9e5412f"
+  },
+  "ops": [
+    {
+      "op": "sybil.buildClustersFromPairs",
+      "expectId": "sy_turtle_and",
+      "input": {
+        "pairs": [
+          {
+            "k": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "co": 116,
+            "sellSync": 84,
+            "even": 88
+          },
+          {
+            "k": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xcccccccccccccccccccccccccccccccccccccccc",
+            "co": 116,
+            "sellSync": 84,
+            "even": 88
+          },
+          {
+            "k": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xdddddddddddddddddddddddddddddddddddddddd",
+            "co": 116,
+            "sellSync": 84,
+            "even": 88
+          },
+          {
+            "k": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|0xcccccccccccccccccccccccccccccccccccccccc",
+            "co": 116,
+            "sellSync": 84,
+            "even": 88
+          },
+          {
+            "k": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|0xdddddddddddddddddddddddddddddddddddddddd",
+            "co": 116,
+            "sellSync": 84,
+            "even": 88
+          },
+          {
+            "k": "0xcccccccccccccccccccccccccccccccccccccccc|0xdddddddddddddddddddddddddddddddddddddddd",
+            "co": 116,
+            "sellSync": 84,
+            "even": 88
+          }
+        ],
+        "wallets": null,
+        "opts": {}
+      },
+      "expect": {
+        "clusters": [
+          [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "0xcccccccccccccccccccccccccccccccccccccccc",
+            "0xdddddddddddddddddddddddddddddddddddddddd"
+          ]
+        ],
+        "distributors": [],
+        "tier1Edges": 6,
+        "tier2Edges": 0,
+        "union": [
+          "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "0xcccccccccccccccccccccccccccccccccccccccc",
+          "0xdddddddddddddddddddddddddddddddddddddddd"
+        ]
+      }
+    },
+    {
+      "op": "sybil.buildClustersFromPairs",
+      "expectId": "sy_turtle_or",
+      "input": {
+        "pairs": [
+          {
+            "k": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "co": 116,
+            "sellSync": 84,
+            "even": 88
+          },
+          {
+            "k": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xcccccccccccccccccccccccccccccccccccccccc",
+            "co": 116,
+            "sellSync": 84,
+            "even": 88
+          },
+          {
+            "k": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xdddddddddddddddddddddddddddddddddddddddd",
+            "co": 116,
+            "sellSync": 84,
+            "even": 88
+          },
+          {
+            "k": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|0xcccccccccccccccccccccccccccccccccccccccc",
+            "co": 116,
+            "sellSync": 84,
+            "even": 88
+          },
+          {
+            "k": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|0xdddddddddddddddddddddddddddddddddddddddd",
+            "co": 116,
+            "sellSync": 84,
+            "even": 88
+          },
+          {
+            "k": "0xcccccccccccccccccccccccccccccccccccccccc|0xdddddddddddddddddddddddddddddddddddddddd",
+            "co": 116,
+            "sellSync": 84,
+            "even": 88
+          }
+        ],
+        "wallets": null,
+        "opts": {
+          "edgeMode": "or"
+        }
+      },
+      "expect": {
+        "clusters": [
+          [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "0xcccccccccccccccccccccccccccccccccccccccc",
+            "0xdddddddddddddddddddddddddddddddddddddddd"
+          ]
+        ],
+        "distributors": [],
+        "tier1Edges": 6,
+        "tier2Edges": 0,
+        "union": [
+          "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "0xcccccccccccccccccccccccccccccccccccccccc",
+          "0xdddddddddddddddddddddddddddddddddddddddd"
+        ]
+      }
+    },
+    {
+      "op": "sybil.buildClustersFromPairs",
+      "expectId": "sy_co49_tier2",
+      "input": {
+        "pairs": [
+          {
+            "k": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "co": 49,
+            "sellSync": 49,
+            "even": 49
+          },
+          {
+            "k": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|0xcccccccccccccccccccccccccccccccccccccccc",
+            "co": 49,
+            "sellSync": 49,
+            "even": 49
+          },
+          {
+            "k": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xcccccccccccccccccccccccccccccccccccccccc",
+            "co": 49,
+            "sellSync": 49,
+            "even": 49
+          }
+        ],
+        "wallets": null,
+        "opts": {}
+      },
+      "expect": {
+        "clusters": [
+          [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "0xcccccccccccccccccccccccccccccccccccccccc"
+          ]
+        ],
+        "distributors": [],
+        "tier1Edges": 0,
+        "tier2Edges": 3,
+        "union": [
+          "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "0xcccccccccccccccccccccccccccccccccccccccc"
+        ]
+      }
+    },
+    {
+      "op": "sybil.buildClustersFromPairs",
+      "expectId": "sy_boundary_07",
+      "input": {
+        "pairs": [
+          {
+            "k": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "co": 50,
+            "sellSync": 35,
+            "even": 35
+          },
+          {
+            "k": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|0xcccccccccccccccccccccccccccccccccccccccc",
+            "co": 50,
+            "sellSync": 35,
+            "even": 35
+          },
+          {
+            "k": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xcccccccccccccccccccccccccccccccccccccccc",
+            "co": 50,
+            "sellSync": 35,
+            "even": 35
+          }
+        ],
+        "wallets": null,
+        "opts": {}
+      },
+      "expect": {
+        "clusters": [
+          [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "0xcccccccccccccccccccccccccccccccccccccccc"
+          ]
+        ],
+        "distributors": [],
+        "tier1Edges": 3,
+        "tier2Edges": 0,
+        "union": [
+          "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "0xcccccccccccccccccccccccccccccccccccccccc"
+        ]
+      }
+    },
+    {
+      "op": "sybil.buildClustersFromPairs",
+      "expectId": "sy_below_07",
+      "input": {
+        "pairs": [
+          {
+            "k": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "co": 50,
+            "sellSync": 35,
+            "even": 34
+          },
+          {
+            "k": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|0xcccccccccccccccccccccccccccccccccccccccc",
+            "co": 50,
+            "sellSync": 35,
+            "even": 34
+          },
+          {
+            "k": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xcccccccccccccccccccccccccccccccccccccccc",
+            "co": 50,
+            "sellSync": 35,
+            "even": 34
+          }
+        ],
+        "wallets": null,
+        "opts": {}
+      },
+      "expect": {
+        "clusters": [],
+        "distributors": [],
+        "tier1Edges": 0,
+        "tier2Edges": 0,
+        "union": []
+      }
+    },
+    {
+      "op": "sybil.buildClustersFromPairs",
+      "expectId": "sy_or_single",
+      "input": {
+        "pairs": [
+          {
+            "k": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "co": 50,
+            "sellSync": 25,
+            "even": 0
+          },
+          {
+            "k": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|0xcccccccccccccccccccccccccccccccccccccccc",
+            "co": 50,
+            "sellSync": 25,
+            "even": 0
+          },
+          {
+            "k": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xcccccccccccccccccccccccccccccccccccccccc",
+            "co": 50,
+            "sellSync": 25,
+            "even": 0
+          }
+        ],
+        "wallets": null,
+        "opts": {}
+      },
+      "expect": {
+        "clusters": [],
+        "distributors": [],
+        "tier1Edges": 0,
+        "tier2Edges": 0,
+        "union": []
+      }
+    },
+    {
+      "op": "sybil.buildClustersFromPairs",
+      "expectId": "sy_or_mode",
+      "input": {
+        "pairs": [
+          {
+            "k": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "co": 50,
+            "sellSync": 25,
+            "even": 0
+          },
+          {
+            "k": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|0xcccccccccccccccccccccccccccccccccccccccc",
+            "co": 50,
+            "sellSync": 25,
+            "even": 0
+          },
+          {
+            "k": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xcccccccccccccccccccccccccccccccccccccccc",
+            "co": 50,
+            "sellSync": 25,
+            "even": 0
+          }
+        ],
+        "wallets": null,
+        "opts": {
+          "edgeMode": "or"
+        }
+      },
+      "expect": {
+        "clusters": [
+          [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "0xcccccccccccccccccccccccccccccccccccccccc"
+          ]
+        ],
+        "distributors": [],
+        "tier1Edges": 3,
+        "tier2Edges": 0,
+        "union": [
+          "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "0xcccccccccccccccccccccccccccccccccccccccc"
+        ]
+      }
+    },
+    {
+      "op": "sybil.buildClustersFromPairs",
+      "expectId": "sy_min_size2_drop",
+      "input": {
+        "pairs": [
+          {
+            "k": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "co": 100,
+            "sellSync": 100,
+            "even": 100
+          }
+        ],
+        "wallets": null,
+        "opts": {}
+      },
+      "expect": {
+        "clusters": [],
+        "distributors": [],
+        "tier1Edges": 1,
+        "tier2Edges": 0,
+        "union": []
+      }
+    },
+    {
+      "op": "sybil.buildClustersFromPairs",
+      "expectId": "sy_min_size2_keep",
+      "input": {
+        "pairs": [
+          {
+            "k": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "co": 100,
+            "sellSync": 100,
+            "even": 100
+          }
+        ],
+        "wallets": null,
+        "opts": {
+          "minSize": 2
+        }
+      },
+      "expect": {
+        "clusters": [
+          [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ]
+        ],
+        "distributors": [],
+        "tier1Edges": 1,
+        "tier2Edges": 0,
+        "union": [
+          "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        ]
+      }
+    },
+    {
+      "op": "sybil.buildClustersFromPairs",
+      "expectId": "sy_bad_k",
+      "input": {
+        "pairs": [
+          {
+            "k": "onlyone",
+            "co": 100,
+            "sellSync": 100,
+            "even": 100
+          }
+        ],
+        "wallets": null,
+        "opts": {}
+      },
+      "expect": {
+        "clusters": [],
+        "distributors": [],
+        "tier1Edges": 0,
+        "tier2Edges": 0,
+        "union": []
+      }
+    },
+    {
+      "op": "sybil.buildClustersFromPairs",
+      "expectId": "sy_distributors",
+      "input": {
+        "pairs": [
+          {
+            "k": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "co": 100,
+            "sellSync": 100,
+            "even": 100
+          },
+          {
+            "k": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|0xcccccccccccccccccccccccccccccccccccccccc",
+            "co": 100,
+            "sellSync": 100,
+            "even": 100
+          },
+          {
+            "k": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xcccccccccccccccccccccccccccccccccccccccc",
+            "co": 100,
+            "sellSync": 100,
+            "even": 100
+          }
+        ],
+        "wallets": {
+          "0xAA": {
+            "buys": 0,
+            "sells": 3,
+            "tokens": 50
+          },
+          "0xBB": {
+            "buys": 1,
+            "sells": 3,
+            "tokens": 60
+          },
+          "0xCC": {
+            "buys": 0,
+            "sells": 0,
+            "tokens": 99
+          },
+          "0xDD": {
+            "buys": 0,
+            "sells": 1,
+            "tokens": 49
+          }
+        },
+        "opts": {}
+      },
+      "expect": {
+        "clusters": [
+          [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "0xcccccccccccccccccccccccccccccccccccccccc"
+          ]
+        ],
+        "distributors": [
+          "0xaa"
+        ],
+        "tier1Edges": 3,
+        "tier2Edges": 0,
+        "union": [
+          "0xaa",
+          "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "0xcccccccccccccccccccccccccccccccccccccccc"
+        ]
+      }
+    },
+    {
+      "op": "sybil.buildClustersFromPairs",
+      "expectId": "sy_same_block_tie_order",
+      "input": {
+        "pairs": [
+          {
+            "k": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "co": 116,
+            "sellSync": 84,
+            "even": 88
+          },
+          {
+            "k": "0xcccccccccccccccccccccccccccccccccccccccc|0xdddddddddddddddddddddddddddddddddddddddd",
+            "co": 116,
+            "sellSync": 84,
+            "even": 88
+          },
+          {
+            "k": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|0xcccccccccccccccccccccccccccccccccccccccc",
+            "co": 116,
+            "sellSync": 84,
+            "even": 88
+          },
+          {
+            "k": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb|0xdddddddddddddddddddddddddddddddddddddddd",
+            "co": 116,
+            "sellSync": 84,
+            "even": 88
+          }
+        ],
+        "wallets": null,
+        "opts": {}
+      },
+      "expect": {
+        "clusters": [
+          [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "0xcccccccccccccccccccccccccccccccccccccccc",
+            "0xdddddddddddddddddddddddddddddddddddddddd"
+          ]
+        ],
+        "distributors": [],
+        "tier1Edges": 4,
+        "tier2Edges": 0,
+        "union": [
+          "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "0xcccccccccccccccccccccccccccccccccccccccc",
+          "0xdddddddddddddddddddddddddddddddddddddddd"
+        ]
+      }
+    },
+    {
+      "op": "roster.semanticRosterKey",
+      "expectId": "srk_basic",
+      "input": {
+        "obj": {
+          "version": 1,
+          "generatedAt": "2026-01-01T00:00:00.000Z",
+          "params": {
+            "edgeMode": "and",
+            "coThr": 50
+          },
+          "clusters": [
+            {
+              "id": 0,
+              "size": 3,
+              "maxCo": 100,
+              "pairs": 3,
+              "wallets": [
+                "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "0xcccccccccccccccccccccccccccccccccccccccc"
+              ]
+            }
+          ],
+          "distributors": [],
+          "wallets": [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "0xcccccccccccccccccccccccccccccccccccccccc"
+          ]
+        }
+      },
+      "expect": "{\"params\":{\"edgeMode\":\"and\",\"coThr\":50},\"clusters\":[{\"id\":0,\"size\":3,\"maxCo\":100,\"pairs\":3,\"wallets\":[\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"0xcccccccccccccccccccccccccccccccccccccccc\"]}],\"distributors\":[],\"wallets\":[\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"0xcccccccccccccccccccccccccccccccccccccccc\"]}"
+    },
+    {
+      "op": "roster.semanticRosterKey",
+      "expectId": "srk_reordered_keys",
+      "input": {
+        "obj": {
+          "version": 1,
+          "generatedAt": "2026-02-02T00:00:00.000Z",
+          "params": {
+            "coThr": 50,
+            "edgeMode": "and"
+          },
+          "clusters": [
+            {
+              "id": 0,
+              "size": 3,
+              "maxCo": 100,
+              "pairs": 3,
+              "wallets": [
+                "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "0xcccccccccccccccccccccccccccccccccccccccc"
+              ]
+            }
+          ],
+          "distributors": [],
+          "wallets": [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "0xcccccccccccccccccccccccccccccccccccccccc"
+          ]
+        }
+      },
+      "expect": "{\"params\":{\"coThr\":50,\"edgeMode\":\"and\"},\"clusters\":[{\"id\":0,\"size\":3,\"maxCo\":100,\"pairs\":3,\"wallets\":[\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"0xcccccccccccccccccccccccccccccccccccccccc\"]}],\"distributors\":[],\"wallets\":[\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"0xcccccccccccccccccccccccccccccccccccccccc\"]}"
+    },
+    {
+      "op": "roster.semanticRosterKey",
+      "expectId": "srk_missing",
+      "input": {
+        "obj": {}
+      },
+      "expect": "{\"params\":null,\"clusters\":null,\"distributors\":null,\"wallets\":null}"
+    },
+    {
+      "op": "roster.semanticRosterKey",
+      "expectId": "srk_null",
+      "input": {
+        "obj": null
+      },
+      "expect": ""
+    },
+    {
+      "op": "roster.withStableGeneratedAt",
+      "expectId": "wsg_same_reordered",
+      "input": {
+        "prev": {
+          "version": 1,
+          "generatedAt": "2026-01-01T00:00:00.000Z",
+          "params": {
+            "edgeMode": "and",
+            "coThr": 50
+          },
+          "clusters": [
+            {
+              "id": 0,
+              "size": 3,
+              "maxCo": 100,
+              "pairs": 3,
+              "wallets": [
+                "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "0xcccccccccccccccccccccccccccccccccccccccc"
+              ]
+            }
+          ],
+          "distributors": [],
+          "wallets": [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "0xcccccccccccccccccccccccccccccccccccccccc"
+          ]
+        },
+        "next": {
+          "version": 1,
+          "generatedAt": "2026-02-02T00:00:00.000Z",
+          "params": {
+            "coThr": 50,
+            "edgeMode": "and"
+          },
+          "clusters": [
+            {
+              "id": 0,
+              "size": 3,
+              "maxCo": 100,
+              "pairs": 3,
+              "wallets": [
+                "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "0xcccccccccccccccccccccccccccccccccccccccc"
+              ]
+            }
+          ],
+          "distributors": [],
+          "wallets": [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "0xcccccccccccccccccccccccccccccccccccccccc"
+          ]
+        },
+        "nowIso": "2026-04-04T00:00:00.000Z"
+      },
+      "expect": {
+        "version": 1,
+        "generatedAt": "2026-04-04T00:00:00.000Z",
+        "params": {
+          "coThr": 50,
+          "edgeMode": "and"
+        },
+        "clusters": [
+          {
+            "id": 0,
+            "size": 3,
+            "maxCo": 100,
+            "pairs": 3,
+            "wallets": [
+              "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "0xcccccccccccccccccccccccccccccccccccccccc"
+            ]
+          }
+        ],
+        "distributors": [],
+        "wallets": [
+          "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "0xcccccccccccccccccccccccccccccccccccccccc"
+        ]
+      }
+    },
+    {
+      "op": "roster.withStableGeneratedAt",
+      "expectId": "wsg_same_kept",
+      "input": {
+        "prev": {
+          "version": 1,
+          "generatedAt": "2026-01-01T00:00:00.000Z",
+          "params": {
+            "edgeMode": "and",
+            "coThr": 50
+          },
+          "clusters": [
+            {
+              "id": 0,
+              "size": 3,
+              "maxCo": 100,
+              "pairs": 3,
+              "wallets": [
+                "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "0xcccccccccccccccccccccccccccccccccccccccc"
+              ]
+            }
+          ],
+          "distributors": [],
+          "wallets": [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "0xcccccccccccccccccccccccccccccccccccccccc"
+          ]
+        },
+        "next": {
+          "version": 1,
+          "generatedAt": "2026-02-02T00:00:00.000Z",
+          "params": {
+            "edgeMode": "and",
+            "coThr": 50
+          },
+          "clusters": [
+            {
+              "id": 0,
+              "size": 3,
+              "maxCo": 100,
+              "pairs": 3,
+              "wallets": [
+                "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "0xcccccccccccccccccccccccccccccccccccccccc"
+              ]
+            }
+          ],
+          "distributors": [],
+          "wallets": [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "0xcccccccccccccccccccccccccccccccccccccccc"
+          ]
+        },
+        "nowIso": "2026-04-04T00:00:00.000Z"
+      },
+      "expect": {
+        "version": 1,
+        "generatedAt": "2026-01-01T00:00:00.000Z",
+        "params": {
+          "edgeMode": "and",
+          "coThr": 50
+        },
+        "clusters": [
+          {
+            "id": 0,
+            "size": 3,
+            "maxCo": 100,
+            "pairs": 3,
+            "wallets": [
+              "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "0xcccccccccccccccccccccccccccccccccccccccc"
+            ]
+          }
+        ],
+        "distributors": [],
+        "wallets": [
+          "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "0xcccccccccccccccccccccccccccccccccccccccc"
+        ]
+      }
+    },
+    {
+      "op": "roster.withStableGeneratedAt",
+      "expectId": "wsg_diff",
+      "input": {
+        "prev": {
+          "version": 1,
+          "generatedAt": "2026-01-01T00:00:00.000Z",
+          "params": {
+            "edgeMode": "and",
+            "coThr": 50
+          },
+          "clusters": [
+            {
+              "id": 0,
+              "size": 3,
+              "maxCo": 100,
+              "pairs": 3,
+              "wallets": [
+                "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "0xcccccccccccccccccccccccccccccccccccccccc"
+              ]
+            }
+          ],
+          "distributors": [],
+          "wallets": [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "0xcccccccccccccccccccccccccccccccccccccccc"
+          ]
+        },
+        "next": {
+          "version": 1,
+          "generatedAt": "2026-03-03T00:00:00.000Z",
+          "params": {
+            "edgeMode": "and",
+            "coThr": 50
+          },
+          "clusters": [
+            {
+              "id": 0,
+              "size": 3,
+              "maxCo": 100,
+              "pairs": 3,
+              "wallets": [
+                "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "0xdddddddddddddddddddddddddddddddddddddddd"
+              ]
+            }
+          ],
+          "distributors": [
+            "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          ],
+          "wallets": [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "0xcccccccccccccccccccccccccccccccccccccccc",
+            "0xdddddddddddddddddddddddddddddddddddddddd",
+            "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          ]
+        },
+        "nowIso": "2026-04-04T00:00:00.000Z"
+      },
+      "expect": {
+        "version": 1,
+        "generatedAt": "2026-04-04T00:00:00.000Z",
+        "params": {
+          "edgeMode": "and",
+          "coThr": 50
+        },
+        "clusters": [
+          {
+            "id": 0,
+            "size": 3,
+            "maxCo": 100,
+            "pairs": 3,
+            "wallets": [
+              "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "0xdddddddddddddddddddddddddddddddddddddddd"
+            ]
+          }
+        ],
+        "distributors": [
+          "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        ],
+        "wallets": [
+          "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "0xcccccccccccccccccccccccccccccccccccccccc",
+          "0xdddddddddddddddddddddddddddddddddddddddd",
+          "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        ]
+      }
+    },
+    {
+      "op": "roster.withStableGeneratedAt",
+      "expectId": "wsg_no_prev",
+      "input": {
+        "prev": null,
+        "next": {
+          "version": 1,
+          "generatedAt": "2026-02-02T00:00:00.000Z",
+          "params": {
+            "edgeMode": "and",
+            "coThr": 50
+          },
+          "clusters": [
+            {
+              "id": 0,
+              "size": 3,
+              "maxCo": 100,
+              "pairs": 3,
+              "wallets": [
+                "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "0xcccccccccccccccccccccccccccccccccccccccc"
+              ]
+            }
+          ],
+          "distributors": [],
+          "wallets": [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "0xcccccccccccccccccccccccccccccccccccccccc"
+          ]
+        },
+        "nowIso": "2026-04-04T00:00:00.000Z"
+      },
+      "expect": {
+        "version": 1,
+        "generatedAt": "2026-04-04T00:00:00.000Z",
+        "params": {
+          "edgeMode": "and",
+          "coThr": 50
+        },
+        "clusters": [
+          {
+            "id": 0,
+            "size": 3,
+            "maxCo": 100,
+            "pairs": 3,
+            "wallets": [
+              "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "0xcccccccccccccccccccccccccccccccccccccccc"
+            ]
+          }
+        ],
+        "distributors": [],
+        "wallets": [
+          "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "0xcccccccccccccccccccccccccccccccccccccccc"
+        ]
+      }
+    },
+    {
+      "op": "roster.diffRosters",
+      "expectId": "dr_same",
+      "input": {
+        "prev": {
+          "version": 1,
+          "generatedAt": "2026-01-01T00:00:00.000Z",
+          "params": {
+            "edgeMode": "and",
+            "coThr": 50
+          },
+          "clusters": [
+            {
+              "id": 0,
+              "size": 3,
+              "maxCo": 100,
+              "pairs": 3,
+              "wallets": [
+                "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "0xcccccccccccccccccccccccccccccccccccccccc"
+              ]
+            }
+          ],
+          "distributors": [],
+          "wallets": [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "0xcccccccccccccccccccccccccccccccccccccccc"
+          ]
+        },
+        "next": {
+          "version": 1,
+          "generatedAt": "2026-02-02T00:00:00.000Z",
+          "params": {
+            "edgeMode": "and",
+            "coThr": 50
+          },
+          "clusters": [
+            {
+              "id": 0,
+              "size": 3,
+              "maxCo": 100,
+              "pairs": 3,
+              "wallets": [
+                "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "0xcccccccccccccccccccccccccccccccccccccccc"
+              ]
+            }
+          ],
+          "distributors": [],
+          "wallets": [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "0xcccccccccccccccccccccccccccccccccccccccc"
+          ]
+        }
+      },
+      "expect": {
+        "semantic_changed": false,
+        "added_wallets": 0,
+        "removed_wallets": 0,
+        "wallet_churn_pct": 0,
+        "prev_wallets": 3,
+        "next_wallets": 3,
+        "cluster_delta": 0,
+        "cluster_churn_pct": 0,
+        "distributor_delta": 0,
+        "added_wallet_sample": [],
+        "removed_wallet_sample": []
+      }
+    },
+    {
+      "op": "roster.diffRosters",
+      "expectId": "dr_diff",
+      "input": {
+        "prev": {
+          "version": 1,
+          "generatedAt": "2026-01-01T00:00:00.000Z",
+          "params": {
+            "edgeMode": "and",
+            "coThr": 50
+          },
+          "clusters": [
+            {
+              "id": 0,
+              "size": 3,
+              "maxCo": 100,
+              "pairs": 3,
+              "wallets": [
+                "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "0xcccccccccccccccccccccccccccccccccccccccc"
+              ]
+            }
+          ],
+          "distributors": [],
+          "wallets": [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "0xcccccccccccccccccccccccccccccccccccccccc"
+          ]
+        },
+        "next": {
+          "version": 1,
+          "generatedAt": "2026-03-03T00:00:00.000Z",
+          "params": {
+            "edgeMode": "and",
+            "coThr": 50
+          },
+          "clusters": [
+            {
+              "id": 0,
+              "size": 3,
+              "maxCo": 100,
+              "pairs": 3,
+              "wallets": [
+                "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "0xdddddddddddddddddddddddddddddddddddddddd"
+              ]
+            }
+          ],
+          "distributors": [
+            "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          ],
+          "wallets": [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "0xcccccccccccccccccccccccccccccccccccccccc",
+            "0xdddddddddddddddddddddddddddddddddddddddd",
+            "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          ]
+        }
+      },
+      "expect": {
+        "semantic_changed": true,
+        "added_wallets": 2,
+        "removed_wallets": 0,
+        "wallet_churn_pct": 66.7,
+        "prev_wallets": 3,
+        "next_wallets": 5,
+        "cluster_delta": 0,
+        "cluster_churn_pct": 0,
+        "distributor_delta": 1,
+        "added_wallet_sample": [
+          "0xdddddddddddddddddddddddddddddddddddddddd",
+          "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        ],
+        "removed_wallet_sample": []
+      }
+    },
+    {
+      "op": "roster.diffRosters",
+      "expectId": "dr_no_prev",
+      "input": {
+        "prev": null,
+        "next": {
+          "version": 1,
+          "generatedAt": "2026-03-03T00:00:00.000Z",
+          "params": {
+            "edgeMode": "and",
+            "coThr": 50
+          },
+          "clusters": [
+            {
+              "id": 0,
+              "size": 3,
+              "maxCo": 100,
+              "pairs": 3,
+              "wallets": [
+                "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "0xdddddddddddddddddddddddddddddddddddddddd"
+              ]
+            }
+          ],
+          "distributors": [
+            "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          ],
+          "wallets": [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "0xcccccccccccccccccccccccccccccccccccccccc",
+            "0xdddddddddddddddddddddddddddddddddddddddd",
+            "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          ]
+        }
+      },
+      "expect": {
+        "semantic_changed": true,
+        "added_wallets": 5,
+        "removed_wallets": 0,
+        "wallet_churn_pct": null,
+        "prev_wallets": 0,
+        "next_wallets": 5,
+        "cluster_delta": null,
+        "cluster_churn_pct": null,
+        "distributor_delta": null,
+        "added_wallet_sample": [
+          "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "0xcccccccccccccccccccccccccccccccccccccccc",
+          "0xdddddddddddddddddddddddddddddddddddddddd",
+          "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        ],
+        "removed_wallet_sample": []
+      }
+    },
+    {
+      "op": "roster.checkSanityGate",
+      "expectId": "csg_ok_schema_error",
+      "input": {
+        "prev": null,
+        "next": {
+          "wallets": []
+        }
+      },
+      "expect": {
+        "ok": false,
+        "reasons": [
+          "roster 文件 schema 不符（缺 wallets/clusters 数组）"
+        ],
+        "diff": null
+      }
+    },
+    {
+      "op": "roster.checkSanityGate",
+      "expectId": "csg_small_reasons",
+      "input": {
+        "prev": null,
+        "next": {
+          "clusters": [],
+          "distributors": [],
+          "wallets": []
+        }
+      },
+      "expect": {
+        "ok": false,
+        "reasons": [
+          "簇数 0 < 下限 20",
+          "钱包数 0 < 下限 200"
+        ],
+        "diff": {
+          "semantic_changed": true,
+          "added_wallets": 0,
+          "removed_wallets": 0,
+          "wallet_churn_pct": null,
+          "prev_wallets": 0,
+          "next_wallets": 0,
+          "cluster_delta": null,
+          "cluster_churn_pct": null,
+          "distributor_delta": null,
+          "added_wallet_sample": [],
+          "removed_wallet_sample": []
+        },
+        "limits": {
+          "minClusters": 20,
+          "minWallets": 200,
+          "minTier1Edges": 50,
+          "maxWalletChurnPct": 50,
+          "maxClusterChurnPct": 50
+        },
+        "counts": {
+          "clusters": 0,
+          "distributors": 0,
+          "wallets": 0
+        }
+      }
+    },
+    {
+      "op": "roster.checkSanityGate",
+      "expectId": "csg_ok_big",
+      "input": {
+        "prev": {
+          "version": 1,
+          "generatedAt": "2026-01-01T00:00:00.000Z",
+          "params": {
+            "edgeMode": "and",
+            "coThr": 50
+          },
+          "clusters": [
+            {
+              "id": 0,
+              "size": 3,
+              "maxCo": 100,
+              "pairs": 3,
+              "wallets": [
+                "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "0xcccccccccccccccccccccccccccccccccccccccc"
+              ]
+            }
+          ],
+          "distributors": [],
+          "wallets": [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "0xcccccccccccccccccccccccccccccccccccccccc"
+          ]
+        },
+        "next": {
+          "clusters": [
+            {
+              "id": 0,
+              "size": 3
+            },
+            {
+              "id": 1,
+              "size": 3
+            },
+            {
+              "id": 2,
+              "size": 3
+            },
+            {
+              "id": 3,
+              "size": 3
+            },
+            {
+              "id": 4,
+              "size": 3
+            },
+            {
+              "id": 5,
+              "size": 3
+            },
+            {
+              "id": 6,
+              "size": 3
+            },
+            {
+              "id": 7,
+              "size": 3
+            },
+            {
+              "id": 8,
+              "size": 3
+            },
+            {
+              "id": 9,
+              "size": 3
+            },
+            {
+              "id": 10,
+              "size": 3
+            },
+            {
+              "id": 11,
+              "size": 3
+            },
+            {
+              "id": 12,
+              "size": 3
+            },
+            {
+              "id": 13,
+              "size": 3
+            },
+            {
+              "id": 14,
+              "size": 3
+            },
+            {
+              "id": 15,
+              "size": 3
+            },
+            {
+              "id": 16,
+              "size": 3
+            },
+            {
+              "id": 17,
+              "size": 3
+            },
+            {
+              "id": 18,
+              "size": 3
+            },
+            {
+              "id": 19,
+              "size": 3
+            },
+            {
+              "id": 20,
+              "size": 3
+            },
+            {
+              "id": 21,
+              "size": 3
+            },
+            {
+              "id": 22,
+              "size": 3
+            },
+            {
+              "id": 23,
+              "size": 3
+            },
+            {
+              "id": 24,
+              "size": 3
+            }
+          ],
+          "distributors": [
+            "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          ],
+          "wallets": [
+            "0x00000000000000000000000000000000000003e8",
+            "0x00000000000000000000000000000000000003e9",
+            "0x00000000000000000000000000000000000003ea",
+            "0x00000000000000000000000000000000000003eb",
+            "0x00000000000000000000000000000000000003ec",
+            "0x00000000000000000000000000000000000003ed",
+            "0x00000000000000000000000000000000000003ee",
+            "0x00000000000000000000000000000000000003ef",
+            "0x00000000000000000000000000000000000003f0",
+            "0x00000000000000000000000000000000000003f1",
+            "0x00000000000000000000000000000000000003f2",
+            "0x00000000000000000000000000000000000003f3",
+            "0x00000000000000000000000000000000000003f4",
+            "0x00000000000000000000000000000000000003f5",
+            "0x00000000000000000000000000000000000003f6",
+            "0x00000000000000000000000000000000000003f7",
+            "0x00000000000000000000000000000000000003f8",
+            "0x00000000000000000000000000000000000003f9",
+            "0x00000000000000000000000000000000000003fa",
+            "0x00000000000000000000000000000000000003fb",
+            "0x00000000000000000000000000000000000003fc",
+            "0x00000000000000000000000000000000000003fd",
+            "0x00000000000000000000000000000000000003fe",
+            "0x00000000000000000000000000000000000003ff",
+            "0x0000000000000000000000000000000000000400",
+            "0x0000000000000000000000000000000000000401",
+            "0x0000000000000000000000000000000000000402",
+            "0x0000000000000000000000000000000000000403",
+            "0x0000000000000000000000000000000000000404",
+            "0x0000000000000000000000000000000000000405",
+            "0x0000000000000000000000000000000000000406",
+            "0x0000000000000000000000000000000000000407",
+            "0x0000000000000000000000000000000000000408",
+            "0x0000000000000000000000000000000000000409",
+            "0x000000000000000000000000000000000000040a",
+            "0x000000000000000000000000000000000000040b",
+            "0x000000000000000000000000000000000000040c",
+            "0x000000000000000000000000000000000000040d",
+            "0x000000000000000000000000000000000000040e",
+            "0x000000000000000000000000000000000000040f",
+            "0x0000000000000000000000000000000000000410",
+            "0x0000000000000000000000000000000000000411",
+            "0x0000000000000000000000000000000000000412",
+            "0x0000000000000000000000000000000000000413",
+            "0x0000000000000000000000000000000000000414",
+            "0x0000000000000000000000000000000000000415",
+            "0x0000000000000000000000000000000000000416",
+            "0x0000000000000000000000000000000000000417",
+            "0x0000000000000000000000000000000000000418",
+            "0x0000000000000000000000000000000000000419",
+            "0x000000000000000000000000000000000000041a",
+            "0x000000000000000000000000000000000000041b",
+            "0x000000000000000000000000000000000000041c",
+            "0x000000000000000000000000000000000000041d",
+            "0x000000000000000000000000000000000000041e",
+            "0x000000000000000000000000000000000000041f",
+            "0x0000000000000000000000000000000000000420",
+            "0x0000000000000000000000000000000000000421",
+            "0x0000000000000000000000000000000000000422",
+            "0x0000000000000000000000000000000000000423",
+            "0x0000000000000000000000000000000000000424",
+            "0x0000000000000000000000000000000000000425",
+            "0x0000000000000000000000000000000000000426",
+            "0x0000000000000000000000000000000000000427",
+            "0x0000000000000000000000000000000000000428",
+            "0x0000000000000000000000000000000000000429",
+            "0x000000000000000000000000000000000000042a",
+            "0x000000000000000000000000000000000000042b",
+            "0x000000000000000000000000000000000000042c",
+            "0x000000000000000000000000000000000000042d",
+            "0x000000000000000000000000000000000000042e",
+            "0x000000000000000000000000000000000000042f",
+            "0x0000000000000000000000000000000000000430",
+            "0x0000000000000000000000000000000000000431",
+            "0x0000000000000000000000000000000000000432",
+            "0x0000000000000000000000000000000000000433",
+            "0x0000000000000000000000000000000000000434",
+            "0x0000000000000000000000000000000000000435",
+            "0x0000000000000000000000000000000000000436",
+            "0x0000000000000000000000000000000000000437",
+            "0x0000000000000000000000000000000000000438",
+            "0x0000000000000000000000000000000000000439",
+            "0x000000000000000000000000000000000000043a",
+            "0x000000000000000000000000000000000000043b",
+            "0x000000000000000000000000000000000000043c",
+            "0x000000000000000000000000000000000000043d",
+            "0x000000000000000000000000000000000000043e",
+            "0x000000000000000000000000000000000000043f",
+            "0x0000000000000000000000000000000000000440",
+            "0x0000000000000000000000000000000000000441",
+            "0x0000000000000000000000000000000000000442",
+            "0x0000000000000000000000000000000000000443",
+            "0x0000000000000000000000000000000000000444",
+            "0x0000000000000000000000000000000000000445",
+            "0x0000000000000000000000000000000000000446",
+            "0x0000000000000000000000000000000000000447",
+            "0x0000000000000000000000000000000000000448",
+            "0x0000000000000000000000000000000000000449",
+            "0x000000000000000000000000000000000000044a",
+            "0x000000000000000000000000000000000000044b",
+            "0x000000000000000000000000000000000000044c",
+            "0x000000000000000000000000000000000000044d",
+            "0x000000000000000000000000000000000000044e",
+            "0x000000000000000000000000000000000000044f",
+            "0x0000000000000000000000000000000000000450",
+            "0x0000000000000000000000000000000000000451",
+            "0x0000000000000000000000000000000000000452",
+            "0x0000000000000000000000000000000000000453",
+            "0x0000000000000000000000000000000000000454",
+            "0x0000000000000000000000000000000000000455",
+            "0x0000000000000000000000000000000000000456",
+            "0x0000000000000000000000000000000000000457",
+            "0x0000000000000000000000000000000000000458",
+            "0x0000000000000000000000000000000000000459",
+            "0x000000000000000000000000000000000000045a",
+            "0x000000000000000000000000000000000000045b",
+            "0x000000000000000000000000000000000000045c",
+            "0x000000000000000000000000000000000000045d",
+            "0x000000000000000000000000000000000000045e",
+            "0x000000000000000000000000000000000000045f",
+            "0x0000000000000000000000000000000000000460",
+            "0x0000000000000000000000000000000000000461",
+            "0x0000000000000000000000000000000000000462",
+            "0x0000000000000000000000000000000000000463",
+            "0x0000000000000000000000000000000000000464",
+            "0x0000000000000000000000000000000000000465",
+            "0x0000000000000000000000000000000000000466",
+            "0x0000000000000000000000000000000000000467",
+            "0x0000000000000000000000000000000000000468",
+            "0x0000000000000000000000000000000000000469",
+            "0x000000000000000000000000000000000000046a",
+            "0x000000000000000000000000000000000000046b",
+            "0x000000000000000000000000000000000000046c",
+            "0x000000000000000000000000000000000000046d",
+            "0x000000000000000000000000000000000000046e",
+            "0x000000000000000000000000000000000000046f",
+            "0x0000000000000000000000000000000000000470",
+            "0x0000000000000000000000000000000000000471",
+            "0x0000000000000000000000000000000000000472",
+            "0x0000000000000000000000000000000000000473",
+            "0x0000000000000000000000000000000000000474",
+            "0x0000000000000000000000000000000000000475",
+            "0x0000000000000000000000000000000000000476",
+            "0x0000000000000000000000000000000000000477",
+            "0x0000000000000000000000000000000000000478",
+            "0x0000000000000000000000000000000000000479",
+            "0x000000000000000000000000000000000000047a",
+            "0x000000000000000000000000000000000000047b",
+            "0x000000000000000000000000000000000000047c",
+            "0x000000000000000000000000000000000000047d",
+            "0x000000000000000000000000000000000000047e",
+            "0x000000000000000000000000000000000000047f",
+            "0x0000000000000000000000000000000000000480",
+            "0x0000000000000000000000000000000000000481",
+            "0x0000000000000000000000000000000000000482",
+            "0x0000000000000000000000000000000000000483",
+            "0x0000000000000000000000000000000000000484",
+            "0x0000000000000000000000000000000000000485",
+            "0x0000000000000000000000000000000000000486",
+            "0x0000000000000000000000000000000000000487",
+            "0x0000000000000000000000000000000000000488",
+            "0x0000000000000000000000000000000000000489",
+            "0x000000000000000000000000000000000000048a",
+            "0x000000000000000000000000000000000000048b",
+            "0x000000000000000000000000000000000000048c",
+            "0x000000000000000000000000000000000000048d",
+            "0x000000000000000000000000000000000000048e",
+            "0x000000000000000000000000000000000000048f",
+            "0x0000000000000000000000000000000000000490",
+            "0x0000000000000000000000000000000000000491",
+            "0x0000000000000000000000000000000000000492",
+            "0x0000000000000000000000000000000000000493",
+            "0x0000000000000000000000000000000000000494",
+            "0x0000000000000000000000000000000000000495",
+            "0x0000000000000000000000000000000000000496",
+            "0x0000000000000000000000000000000000000497",
+            "0x0000000000000000000000000000000000000498",
+            "0x0000000000000000000000000000000000000499",
+            "0x000000000000000000000000000000000000049a",
+            "0x000000000000000000000000000000000000049b",
+            "0x000000000000000000000000000000000000049c",
+            "0x000000000000000000000000000000000000049d",
+            "0x000000000000000000000000000000000000049e",
+            "0x000000000000000000000000000000000000049f",
+            "0x00000000000000000000000000000000000004a0",
+            "0x00000000000000000000000000000000000004a1",
+            "0x00000000000000000000000000000000000004a2",
+            "0x00000000000000000000000000000000000004a3",
+            "0x00000000000000000000000000000000000004a4",
+            "0x00000000000000000000000000000000000004a5",
+            "0x00000000000000000000000000000000000004a6",
+            "0x00000000000000000000000000000000000004a7",
+            "0x00000000000000000000000000000000000004a8",
+            "0x00000000000000000000000000000000000004a9",
+            "0x00000000000000000000000000000000000004aa",
+            "0x00000000000000000000000000000000000004ab",
+            "0x00000000000000000000000000000000000004ac",
+            "0x00000000000000000000000000000000000004ad",
+            "0x00000000000000000000000000000000000004ae",
+            "0x00000000000000000000000000000000000004af",
+            "0x00000000000000000000000000000000000004b0",
+            "0x00000000000000000000000000000000000004b1",
+            "0x00000000000000000000000000000000000004b2",
+            "0x00000000000000000000000000000000000004b3",
+            "0x00000000000000000000000000000000000004b4",
+            "0x00000000000000000000000000000000000004b5",
+            "0x00000000000000000000000000000000000004b6",
+            "0x00000000000000000000000000000000000004b7",
+            "0x00000000000000000000000000000000000004b8",
+            "0x00000000000000000000000000000000000004b9",
+            "0x00000000000000000000000000000000000004ba",
+            "0x00000000000000000000000000000000000004bb",
+            "0x00000000000000000000000000000000000004bc",
+            "0x00000000000000000000000000000000000004bd",
+            "0x00000000000000000000000000000000000004be",
+            "0x00000000000000000000000000000000000004bf",
+            "0x00000000000000000000000000000000000004c0",
+            "0x00000000000000000000000000000000000004c1",
+            "0x00000000000000000000000000000000000004c2",
+            "0x00000000000000000000000000000000000004c3",
+            "0x00000000000000000000000000000000000004c4",
+            "0x00000000000000000000000000000000000004c5",
+            "0x00000000000000000000000000000000000004c6",
+            "0x00000000000000000000000000000000000004c7",
+            "0x00000000000000000000000000000000000004c8",
+            "0x00000000000000000000000000000000000004c9",
+            "0x00000000000000000000000000000000000004ca",
+            "0x00000000000000000000000000000000000004cb",
+            "0x00000000000000000000000000000000000004cc",
+            "0x00000000000000000000000000000000000004cd",
+            "0x00000000000000000000000000000000000004ce",
+            "0x00000000000000000000000000000000000004cf",
+            "0x00000000000000000000000000000000000004d0",
+            "0x00000000000000000000000000000000000004d1",
+            "0x00000000000000000000000000000000000004d2",
+            "0x00000000000000000000000000000000000004d3",
+            "0x00000000000000000000000000000000000004d4",
+            "0x00000000000000000000000000000000000004d5",
+            "0x00000000000000000000000000000000000004d6",
+            "0x00000000000000000000000000000000000004d7",
+            "0x00000000000000000000000000000000000004d8",
+            "0x00000000000000000000000000000000000004d9",
+            "0x00000000000000000000000000000000000004da",
+            "0x00000000000000000000000000000000000004db",
+            "0x00000000000000000000000000000000000004dc",
+            "0x00000000000000000000000000000000000004dd",
+            "0x00000000000000000000000000000000000004de",
+            "0x00000000000000000000000000000000000004df",
+            "0x00000000000000000000000000000000000004e0",
+            "0x00000000000000000000000000000000000004e1"
+          ]
+        },
+        "scan": {
+          "pairs": 10,
+          "rows_memory": 5
+        },
+        "build": {
+          "written_wallets": 250,
+          "written_clusters": 25,
+          "tier1_edges": 60,
+          "source_days": 14
+        }
+      },
+      "expect": {
+        "ok": false,
+        "reasons": [
+          "钱包变动 8433.3% > 上限 50%",
+          "簇数变动 2400% > 上限 50%"
+        ],
+        "diff": {
+          "semantic_changed": true,
+          "added_wallets": 250,
+          "removed_wallets": 3,
+          "wallet_churn_pct": 8433.3,
+          "prev_wallets": 3,
+          "next_wallets": 250,
+          "cluster_delta": 24,
+          "cluster_churn_pct": 2400,
+          "distributor_delta": 1,
+          "added_wallet_sample": [
+            "0x00000000000000000000000000000000000003e8",
+            "0x00000000000000000000000000000000000003e9",
+            "0x00000000000000000000000000000000000003ea",
+            "0x00000000000000000000000000000000000003eb",
+            "0x00000000000000000000000000000000000003ec",
+            "0x00000000000000000000000000000000000003ed",
+            "0x00000000000000000000000000000000000003ee",
+            "0x00000000000000000000000000000000000003ef",
+            "0x00000000000000000000000000000000000003f0",
+            "0x00000000000000000000000000000000000003f1"
+          ],
+          "removed_wallet_sample": [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "0xcccccccccccccccccccccccccccccccccccccccc"
+          ]
+        },
+        "limits": {
+          "minClusters": 20,
+          "minWallets": 200,
+          "minTier1Edges": 50,
+          "maxWalletChurnPct": 50,
+          "maxClusterChurnPct": 50
+        },
+        "counts": {
+          "clusters": 25,
+          "distributors": 1,
+          "wallets": 250
+        }
+      }
+    },
+    {
+      "op": "roster.checkSanityGate",
+      "expectId": "csg_churn_build",
+      "input": {
+        "prev": {
+          "version": 1,
+          "generatedAt": "2026-01-01T00:00:00.000Z",
+          "params": {
+            "edgeMode": "and",
+            "coThr": 50
+          },
+          "clusters": [
+            {
+              "id": 0,
+              "size": 3,
+              "maxCo": 100,
+              "pairs": 3,
+              "wallets": [
+                "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "0xcccccccccccccccccccccccccccccccccccccccc"
+              ]
+            }
+          ],
+          "distributors": [],
+          "wallets": [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "0xcccccccccccccccccccccccccccccccccccccccc"
+          ]
+        },
+        "next": {
+          "clusters": [
+            {
+              "id": 0,
+              "size": 3
+            },
+            {
+              "id": 1,
+              "size": 3
+            },
+            {
+              "id": 2,
+              "size": 3
+            },
+            {
+              "id": 3,
+              "size": 3
+            },
+            {
+              "id": 4,
+              "size": 3
+            },
+            {
+              "id": 5,
+              "size": 3
+            },
+            {
+              "id": 6,
+              "size": 3
+            },
+            {
+              "id": 7,
+              "size": 3
+            },
+            {
+              "id": 8,
+              "size": 3
+            },
+            {
+              "id": 9,
+              "size": 3
+            },
+            {
+              "id": 10,
+              "size": 3
+            },
+            {
+              "id": 11,
+              "size": 3
+            },
+            {
+              "id": 12,
+              "size": 3
+            },
+            {
+              "id": 13,
+              "size": 3
+            },
+            {
+              "id": 14,
+              "size": 3
+            },
+            {
+              "id": 15,
+              "size": 3
+            },
+            {
+              "id": 16,
+              "size": 3
+            },
+            {
+              "id": 17,
+              "size": 3
+            },
+            {
+              "id": 18,
+              "size": 3
+            },
+            {
+              "id": 19,
+              "size": 3
+            },
+            {
+              "id": 20,
+              "size": 3
+            },
+            {
+              "id": 21,
+              "size": 3
+            },
+            {
+              "id": 22,
+              "size": 3
+            },
+            {
+              "id": 23,
+              "size": 3
+            },
+            {
+              "id": 24,
+              "size": 3
+            }
+          ],
+          "distributors": [
+            "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          ],
+          "wallets": [
+            "0x00000000000000000000000000000000000003e8",
+            "0x00000000000000000000000000000000000003e9",
+            "0x00000000000000000000000000000000000003ea",
+            "0x00000000000000000000000000000000000003eb",
+            "0x00000000000000000000000000000000000003ec",
+            "0x00000000000000000000000000000000000003ed",
+            "0x00000000000000000000000000000000000003ee",
+            "0x00000000000000000000000000000000000003ef",
+            "0x00000000000000000000000000000000000003f0",
+            "0x00000000000000000000000000000000000003f1",
+            "0x00000000000000000000000000000000000003f2",
+            "0x00000000000000000000000000000000000003f3",
+            "0x00000000000000000000000000000000000003f4",
+            "0x00000000000000000000000000000000000003f5",
+            "0x00000000000000000000000000000000000003f6",
+            "0x00000000000000000000000000000000000003f7",
+            "0x00000000000000000000000000000000000003f8",
+            "0x00000000000000000000000000000000000003f9",
+            "0x00000000000000000000000000000000000003fa",
+            "0x00000000000000000000000000000000000003fb",
+            "0x00000000000000000000000000000000000003fc",
+            "0x00000000000000000000000000000000000003fd",
+            "0x00000000000000000000000000000000000003fe",
+            "0x00000000000000000000000000000000000003ff",
+            "0x0000000000000000000000000000000000000400",
+            "0x0000000000000000000000000000000000000401",
+            "0x0000000000000000000000000000000000000402",
+            "0x0000000000000000000000000000000000000403",
+            "0x0000000000000000000000000000000000000404",
+            "0x0000000000000000000000000000000000000405",
+            "0x0000000000000000000000000000000000000406",
+            "0x0000000000000000000000000000000000000407",
+            "0x0000000000000000000000000000000000000408",
+            "0x0000000000000000000000000000000000000409",
+            "0x000000000000000000000000000000000000040a",
+            "0x000000000000000000000000000000000000040b",
+            "0x000000000000000000000000000000000000040c",
+            "0x000000000000000000000000000000000000040d",
+            "0x000000000000000000000000000000000000040e",
+            "0x000000000000000000000000000000000000040f",
+            "0x0000000000000000000000000000000000000410",
+            "0x0000000000000000000000000000000000000411",
+            "0x0000000000000000000000000000000000000412",
+            "0x0000000000000000000000000000000000000413",
+            "0x0000000000000000000000000000000000000414",
+            "0x0000000000000000000000000000000000000415",
+            "0x0000000000000000000000000000000000000416",
+            "0x0000000000000000000000000000000000000417",
+            "0x0000000000000000000000000000000000000418",
+            "0x0000000000000000000000000000000000000419",
+            "0x000000000000000000000000000000000000041a",
+            "0x000000000000000000000000000000000000041b",
+            "0x000000000000000000000000000000000000041c",
+            "0x000000000000000000000000000000000000041d",
+            "0x000000000000000000000000000000000000041e",
+            "0x000000000000000000000000000000000000041f",
+            "0x0000000000000000000000000000000000000420",
+            "0x0000000000000000000000000000000000000421",
+            "0x0000000000000000000000000000000000000422",
+            "0x0000000000000000000000000000000000000423",
+            "0x0000000000000000000000000000000000000424",
+            "0x0000000000000000000000000000000000000425",
+            "0x0000000000000000000000000000000000000426",
+            "0x0000000000000000000000000000000000000427",
+            "0x0000000000000000000000000000000000000428",
+            "0x0000000000000000000000000000000000000429",
+            "0x000000000000000000000000000000000000042a",
+            "0x000000000000000000000000000000000000042b",
+            "0x000000000000000000000000000000000000042c",
+            "0x000000000000000000000000000000000000042d",
+            "0x000000000000000000000000000000000000042e",
+            "0x000000000000000000000000000000000000042f",
+            "0x0000000000000000000000000000000000000430",
+            "0x0000000000000000000000000000000000000431",
+            "0x0000000000000000000000000000000000000432",
+            "0x0000000000000000000000000000000000000433",
+            "0x0000000000000000000000000000000000000434",
+            "0x0000000000000000000000000000000000000435",
+            "0x0000000000000000000000000000000000000436",
+            "0x0000000000000000000000000000000000000437",
+            "0x0000000000000000000000000000000000000438",
+            "0x0000000000000000000000000000000000000439",
+            "0x000000000000000000000000000000000000043a",
+            "0x000000000000000000000000000000000000043b",
+            "0x000000000000000000000000000000000000043c",
+            "0x000000000000000000000000000000000000043d",
+            "0x000000000000000000000000000000000000043e",
+            "0x000000000000000000000000000000000000043f",
+            "0x0000000000000000000000000000000000000440",
+            "0x0000000000000000000000000000000000000441",
+            "0x0000000000000000000000000000000000000442",
+            "0x0000000000000000000000000000000000000443",
+            "0x0000000000000000000000000000000000000444",
+            "0x0000000000000000000000000000000000000445",
+            "0x0000000000000000000000000000000000000446",
+            "0x0000000000000000000000000000000000000447",
+            "0x0000000000000000000000000000000000000448",
+            "0x0000000000000000000000000000000000000449",
+            "0x000000000000000000000000000000000000044a",
+            "0x000000000000000000000000000000000000044b",
+            "0x000000000000000000000000000000000000044c",
+            "0x000000000000000000000000000000000000044d",
+            "0x000000000000000000000000000000000000044e",
+            "0x000000000000000000000000000000000000044f",
+            "0x0000000000000000000000000000000000000450",
+            "0x0000000000000000000000000000000000000451",
+            "0x0000000000000000000000000000000000000452",
+            "0x0000000000000000000000000000000000000453",
+            "0x0000000000000000000000000000000000000454",
+            "0x0000000000000000000000000000000000000455",
+            "0x0000000000000000000000000000000000000456",
+            "0x0000000000000000000000000000000000000457",
+            "0x0000000000000000000000000000000000000458",
+            "0x0000000000000000000000000000000000000459",
+            "0x000000000000000000000000000000000000045a",
+            "0x000000000000000000000000000000000000045b",
+            "0x000000000000000000000000000000000000045c",
+            "0x000000000000000000000000000000000000045d",
+            "0x000000000000000000000000000000000000045e",
+            "0x000000000000000000000000000000000000045f",
+            "0x0000000000000000000000000000000000000460",
+            "0x0000000000000000000000000000000000000461",
+            "0x0000000000000000000000000000000000000462",
+            "0x0000000000000000000000000000000000000463",
+            "0x0000000000000000000000000000000000000464",
+            "0x0000000000000000000000000000000000000465",
+            "0x0000000000000000000000000000000000000466",
+            "0x0000000000000000000000000000000000000467",
+            "0x0000000000000000000000000000000000000468",
+            "0x0000000000000000000000000000000000000469",
+            "0x000000000000000000000000000000000000046a",
+            "0x000000000000000000000000000000000000046b",
+            "0x000000000000000000000000000000000000046c",
+            "0x000000000000000000000000000000000000046d",
+            "0x000000000000000000000000000000000000046e",
+            "0x000000000000000000000000000000000000046f",
+            "0x0000000000000000000000000000000000000470",
+            "0x0000000000000000000000000000000000000471",
+            "0x0000000000000000000000000000000000000472",
+            "0x0000000000000000000000000000000000000473",
+            "0x0000000000000000000000000000000000000474",
+            "0x0000000000000000000000000000000000000475",
+            "0x0000000000000000000000000000000000000476",
+            "0x0000000000000000000000000000000000000477",
+            "0x0000000000000000000000000000000000000478",
+            "0x0000000000000000000000000000000000000479",
+            "0x000000000000000000000000000000000000047a",
+            "0x000000000000000000000000000000000000047b",
+            "0x000000000000000000000000000000000000047c",
+            "0x000000000000000000000000000000000000047d",
+            "0x000000000000000000000000000000000000047e",
+            "0x000000000000000000000000000000000000047f",
+            "0x0000000000000000000000000000000000000480",
+            "0x0000000000000000000000000000000000000481",
+            "0x0000000000000000000000000000000000000482",
+            "0x0000000000000000000000000000000000000483",
+            "0x0000000000000000000000000000000000000484",
+            "0x0000000000000000000000000000000000000485",
+            "0x0000000000000000000000000000000000000486",
+            "0x0000000000000000000000000000000000000487",
+            "0x0000000000000000000000000000000000000488",
+            "0x0000000000000000000000000000000000000489",
+            "0x000000000000000000000000000000000000048a",
+            "0x000000000000000000000000000000000000048b",
+            "0x000000000000000000000000000000000000048c",
+            "0x000000000000000000000000000000000000048d",
+            "0x000000000000000000000000000000000000048e",
+            "0x000000000000000000000000000000000000048f",
+            "0x0000000000000000000000000000000000000490",
+            "0x0000000000000000000000000000000000000491",
+            "0x0000000000000000000000000000000000000492",
+            "0x0000000000000000000000000000000000000493",
+            "0x0000000000000000000000000000000000000494",
+            "0x0000000000000000000000000000000000000495",
+            "0x0000000000000000000000000000000000000496",
+            "0x0000000000000000000000000000000000000497",
+            "0x0000000000000000000000000000000000000498",
+            "0x0000000000000000000000000000000000000499",
+            "0x000000000000000000000000000000000000049a",
+            "0x000000000000000000000000000000000000049b",
+            "0x000000000000000000000000000000000000049c",
+            "0x000000000000000000000000000000000000049d",
+            "0x000000000000000000000000000000000000049e",
+            "0x000000000000000000000000000000000000049f",
+            "0x00000000000000000000000000000000000004a0",
+            "0x00000000000000000000000000000000000004a1",
+            "0x00000000000000000000000000000000000004a2",
+            "0x00000000000000000000000000000000000004a3",
+            "0x00000000000000000000000000000000000004a4",
+            "0x00000000000000000000000000000000000004a5",
+            "0x00000000000000000000000000000000000004a6",
+            "0x00000000000000000000000000000000000004a7",
+            "0x00000000000000000000000000000000000004a8",
+            "0x00000000000000000000000000000000000004a9",
+            "0x00000000000000000000000000000000000004aa",
+            "0x00000000000000000000000000000000000004ab",
+            "0x00000000000000000000000000000000000004ac",
+            "0x00000000000000000000000000000000000004ad",
+            "0x00000000000000000000000000000000000004ae",
+            "0x00000000000000000000000000000000000004af",
+            "0x00000000000000000000000000000000000004b0",
+            "0x00000000000000000000000000000000000004b1",
+            "0x00000000000000000000000000000000000004b2",
+            "0x00000000000000000000000000000000000004b3",
+            "0x00000000000000000000000000000000000004b4",
+            "0x00000000000000000000000000000000000004b5",
+            "0x00000000000000000000000000000000000004b6",
+            "0x00000000000000000000000000000000000004b7",
+            "0x00000000000000000000000000000000000004b8",
+            "0x00000000000000000000000000000000000004b9",
+            "0x00000000000000000000000000000000000004ba",
+            "0x00000000000000000000000000000000000004bb",
+            "0x00000000000000000000000000000000000004bc",
+            "0x00000000000000000000000000000000000004bd",
+            "0x00000000000000000000000000000000000004be",
+            "0x00000000000000000000000000000000000004bf",
+            "0x00000000000000000000000000000000000004c0",
+            "0x00000000000000000000000000000000000004c1",
+            "0x00000000000000000000000000000000000004c2",
+            "0x00000000000000000000000000000000000004c3",
+            "0x00000000000000000000000000000000000004c4",
+            "0x00000000000000000000000000000000000004c5",
+            "0x00000000000000000000000000000000000004c6",
+            "0x00000000000000000000000000000000000004c7",
+            "0x00000000000000000000000000000000000004c8",
+            "0x00000000000000000000000000000000000004c9",
+            "0x00000000000000000000000000000000000004ca",
+            "0x00000000000000000000000000000000000004cb",
+            "0x00000000000000000000000000000000000004cc",
+            "0x00000000000000000000000000000000000004cd",
+            "0x00000000000000000000000000000000000004ce",
+            "0x00000000000000000000000000000000000004cf",
+            "0x00000000000000000000000000000000000004d0",
+            "0x00000000000000000000000000000000000004d1",
+            "0x00000000000000000000000000000000000004d2",
+            "0x00000000000000000000000000000000000004d3",
+            "0x00000000000000000000000000000000000004d4",
+            "0x00000000000000000000000000000000000004d5",
+            "0x00000000000000000000000000000000000004d6",
+            "0x00000000000000000000000000000000000004d7",
+            "0x00000000000000000000000000000000000004d8",
+            "0x00000000000000000000000000000000000004d9",
+            "0x00000000000000000000000000000000000004da",
+            "0x00000000000000000000000000000000000004db",
+            "0x00000000000000000000000000000000000004dc",
+            "0x00000000000000000000000000000000000004dd",
+            "0x00000000000000000000000000000000000004de",
+            "0x00000000000000000000000000000000000004df",
+            "0x00000000000000000000000000000000000004e0",
+            "0x00000000000000000000000000000000000004e1"
+          ]
+        },
+        "scan": {
+          "pairs": 0,
+          "rows_memory": 0
+        },
+        "build": {
+          "written_wallets": 249,
+          "written_clusters": 24,
+          "tier1_edges": 49,
+          "source_days": 7
+        }
+      },
+      "expect": {
+        "ok": false,
+        "reasons": [
+          "build 写出钱包数 249 ≠ 文件 250",
+          "build 写出簇数 24 ≠ 文件 25",
+          "一档强边 49 < 下限 50",
+          "sourceDays 7 ≠ 14（仅允许过去 14 天窗）",
+          "scan pairs <= 0",
+          "scan rows_memory <= 0",
+          "钱包变动 8433.3% > 上限 50%",
+          "簇数变动 2400% > 上限 50%"
+        ],
+        "diff": {
+          "semantic_changed": true,
+          "added_wallets": 250,
+          "removed_wallets": 3,
+          "wallet_churn_pct": 8433.3,
+          "prev_wallets": 3,
+          "next_wallets": 250,
+          "cluster_delta": 24,
+          "cluster_churn_pct": 2400,
+          "distributor_delta": 1,
+          "added_wallet_sample": [
+            "0x00000000000000000000000000000000000003e8",
+            "0x00000000000000000000000000000000000003e9",
+            "0x00000000000000000000000000000000000003ea",
+            "0x00000000000000000000000000000000000003eb",
+            "0x00000000000000000000000000000000000003ec",
+            "0x00000000000000000000000000000000000003ed",
+            "0x00000000000000000000000000000000000003ee",
+            "0x00000000000000000000000000000000000003ef",
+            "0x00000000000000000000000000000000000003f0",
+            "0x00000000000000000000000000000000000003f1"
+          ],
+          "removed_wallet_sample": [
+            "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "0xcccccccccccccccccccccccccccccccccccccccc"
+          ]
+        },
+        "limits": {
+          "minClusters": 20,
+          "minWallets": 200,
+          "minTier1Edges": 50,
+          "maxWalletChurnPct": 50,
+          "maxClusterChurnPct": 50
+        },
+        "counts": {
+          "clusters": 25,
+          "distributors": 1,
+          "wallets": 250
+        }
+      }
+    },
+    {
+      "op": "roster.buildRoster",
+      "expectId": "cr_incident_rescue",
+      "input": {
+        "pairs": [
+          [
+            "0x77ae5eac1fddd5043a2568415c7737d42615b072|0x8e0f6784f7b8fa6327943f9beaf041e3a983b086",
+            {
+              "co": 1101,
+              "sellSync": 1064,
+              "even": 1101,
+              "laterA": 0,
+              "laterB": 0
+            }
+          ],
+          [
+            "0x8e0f6784f7b8fa6327943f9beaf041e3a983b086|0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            {
+              "co": 100,
+              "sellSync": 80,
+              "even": 80,
+              "laterA": 3,
+              "laterB": 5
+            }
+          ],
+          [
+            "0x77ae5eac1fddd5043a2568415c7737d42615b072|0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            {
+              "co": 100,
+              "sellSync": 80,
+              "even": 80,
+              "laterA": 2,
+              "laterB": 1
+            }
+          ]
+        ],
+        "opts": {
+          "coThr": 50,
+          "sellSyncThr": 5,
+          "evenThr": 10,
+          "minFollowers": 20,
+          "memberNeedsLeader": true,
+          "orphanRescue": true,
+          "extremeCo": 200,
+          "extremeRatio": 0.8,
+          "rescueHops": 1
+        }
+      },
+      "expect": {
+        "wallets": [
+          {
+            "address": "0x77ae5eac1fddd5043a2568415c7737d42615b072",
+            "role": "member",
+            "followers": 2,
+            "coTokens": 1101,
+            "syncedSells": 1144,
+            "evenBuys": 1181,
+            "laterBuys": 2,
+            "rescued": true
+          },
+          {
+            "address": "0x8e0f6784f7b8fa6327943f9beaf041e3a983b086",
+            "role": "member",
+            "followers": 2,
+            "coTokens": 1101,
+            "syncedSells": 1144,
+            "evenBuys": 1181,
+            "laterBuys": 3,
+            "rescued": true
+          },
+          {
+            "address": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "role": "member",
+            "followers": 1,
+            "coTokens": 100,
+            "syncedSells": 80,
+            "evenBuys": 80,
+            "laterBuys": 5,
+            "rescued": true
+          },
+          {
+            "address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "role": "member",
+            "followers": 1,
+            "coTokens": 100,
+            "syncedSells": 80,
+            "evenBuys": 80,
+            "laterBuys": 1,
+            "rescued": true
+          }
+        ],
+        "rescued": [
+          "0x77ae5eac1fddd5043a2568415c7737d42615b072",
+          "0x8e0f6784f7b8fa6327943f9beaf041e3a983b086",
+          "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ]
+      }
+    },
+    {
+      "op": "roster.buildRoster",
+      "expectId": "cr_incident_no_rescue",
+      "input": {
+        "pairs": [
+          [
+            "0x77ae5eac1fddd5043a2568415c7737d42615b072|0x8e0f6784f7b8fa6327943f9beaf041e3a983b086",
+            {
+              "co": 1101,
+              "sellSync": 1064,
+              "even": 1101,
+              "laterA": 0,
+              "laterB": 0
+            }
+          ],
+          [
+            "0x8e0f6784f7b8fa6327943f9beaf041e3a983b086|0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            {
+              "co": 100,
+              "sellSync": 80,
+              "even": 80,
+              "laterA": 3,
+              "laterB": 5
+            }
+          ],
+          [
+            "0x77ae5eac1fddd5043a2568415c7737d42615b072|0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            {
+              "co": 100,
+              "sellSync": 80,
+              "even": 80,
+              "laterA": 2,
+              "laterB": 1
+            }
+          ]
+        ],
+        "opts": {
+          "coThr": 50,
+          "sellSyncThr": 5,
+          "evenThr": 10,
+          "minFollowers": 20,
+          "memberNeedsLeader": true,
+          "orphanRescue": false,
+          "extremeCo": 200,
+          "extremeRatio": 0.8,
+          "rescueHops": 1
+        }
+      },
+      "expect": {
+        "wallets": [],
+        "rescued": []
+      }
+    },
+    {
+      "op": "roster.buildRoster",
+      "expectId": "cr_incident_hops0",
+      "input": {
+        "pairs": [
+          [
+            "0x77ae5eac1fddd5043a2568415c7737d42615b072|0x8e0f6784f7b8fa6327943f9beaf041e3a983b086",
+            {
+              "co": 1101,
+              "sellSync": 1064,
+              "even": 1101,
+              "laterA": 0,
+              "laterB": 0
+            }
+          ],
+          [
+            "0x8e0f6784f7b8fa6327943f9beaf041e3a983b086|0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            {
+              "co": 100,
+              "sellSync": 80,
+              "even": 80,
+              "laterA": 3,
+              "laterB": 5
+            }
+          ],
+          [
+            "0x77ae5eac1fddd5043a2568415c7737d42615b072|0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            {
+              "co": 100,
+              "sellSync": 80,
+              "even": 80,
+              "laterA": 2,
+              "laterB": 1
+            }
+          ]
+        ],
+        "opts": {
+          "coThr": 50,
+          "sellSyncThr": 5,
+          "evenThr": 10,
+          "minFollowers": 20,
+          "memberNeedsLeader": true,
+          "orphanRescue": true,
+          "extremeCo": 200,
+          "extremeRatio": 0.8,
+          "rescueHops": 0
+        }
+      },
+      "expect": {
+        "wallets": [
+          {
+            "address": "0x77ae5eac1fddd5043a2568415c7737d42615b072",
+            "role": "member",
+            "followers": 2,
+            "coTokens": 1101,
+            "syncedSells": 1144,
+            "evenBuys": 1181,
+            "laterBuys": 2,
+            "rescued": true
+          },
+          {
+            "address": "0x8e0f6784f7b8fa6327943f9beaf041e3a983b086",
+            "role": "member",
+            "followers": 2,
+            "coTokens": 1101,
+            "syncedSells": 1144,
+            "evenBuys": 1181,
+            "laterBuys": 3,
+            "rescued": true
+          }
+        ],
+        "rescued": [
+          "0x77ae5eac1fddd5043a2568415c7737d42615b072",
+          "0x8e0f6784f7b8fa6327943f9beaf041e3a983b086"
+        ]
+      }
+    },
+    {
+      "op": "roster.buildRoster",
+      "expectId": "cr_normal_no_gate",
+      "input": {
+        "pairs": [
+          [
+            "0x0101010101010101010101010101010101010101|0x1111111111111111111111111111111111111111",
+            {
+              "co": 100,
+              "sellSync": 80,
+              "even": 80,
+              "laterA": 1,
+              "laterB": 2
+            }
+          ],
+          [
+            "0x0202020202020202020202020202020202020202|0x1111111111111111111111111111111111111111",
+            {
+              "co": 100,
+              "sellSync": 80,
+              "even": 80,
+              "laterA": 2,
+              "laterB": 1
+            }
+          ],
+          [
+            "0x0101010101010101010101010101010101010101|0x0202020202020202020202020202020202020202",
+            {
+              "co": 100,
+              "sellSync": 80,
+              "even": 80,
+              "laterA": 1,
+              "laterB": 1
+            }
+          ],
+          [
+            "0x0303030303030303030303030303030303030303|0x0404040404040404040404040404040404040404",
+            {
+              "co": 100,
+              "sellSync": 80,
+              "even": 80,
+              "laterA": 1,
+              "laterB": 1
+            }
+          ]
+        ],
+        "opts": {
+          "coThr": 50,
+          "sellSyncThr": 0,
+          "evenThr": 0,
+          "minFollowers": 2,
+          "memberNeedsLeader": false,
+          "orphanRescue": true,
+          "extremeCo": 200,
+          "extremeRatio": 0.8,
+          "rescueHops": 1
+        }
+      },
+      "expect": {
+        "wallets": [
+          {
+            "address": "0x0101010101010101010101010101010101010101",
+            "role": "leader",
+            "followers": 2,
+            "coTokens": 100,
+            "syncedSells": 160,
+            "evenBuys": 160,
+            "laterBuys": 2
+          },
+          {
+            "address": "0x1111111111111111111111111111111111111111",
+            "role": "leader",
+            "followers": 2,
+            "coTokens": 100,
+            "syncedSells": 160,
+            "evenBuys": 160,
+            "laterBuys": 3
+          },
+          {
+            "address": "0x0202020202020202020202020202020202020202",
+            "role": "leader",
+            "followers": 2,
+            "coTokens": 100,
+            "syncedSells": 160,
+            "evenBuys": 160,
+            "laterBuys": 3
+          },
+          {
+            "address": "0x0303030303030303030303030303030303030303",
+            "role": "member",
+            "followers": 1,
+            "coTokens": 100,
+            "syncedSells": 80,
+            "evenBuys": 80,
+            "laterBuys": 1
+          },
+          {
+            "address": "0x0404040404040404040404040404040404040404",
+            "role": "member",
+            "followers": 1,
+            "coTokens": 100,
+            "syncedSells": 80,
+            "evenBuys": 80,
+            "laterBuys": 1
+          }
+        ],
+        "rescued": []
+      }
+    },
+    {
+      "op": "roster.buildRoster",
+      "expectId": "cr_normal_leader",
+      "input": {
+        "pairs": [
+          [
+            "0x0101010101010101010101010101010101010101|0x1111111111111111111111111111111111111111",
+            {
+              "co": 100,
+              "sellSync": 80,
+              "even": 80,
+              "laterA": 1,
+              "laterB": 2
+            }
+          ],
+          [
+            "0x0202020202020202020202020202020202020202|0x1111111111111111111111111111111111111111",
+            {
+              "co": 100,
+              "sellSync": 80,
+              "even": 80,
+              "laterA": 2,
+              "laterB": 1
+            }
+          ],
+          [
+            "0x0101010101010101010101010101010101010101|0x0202020202020202020202020202020202020202",
+            {
+              "co": 100,
+              "sellSync": 80,
+              "even": 80,
+              "laterA": 1,
+              "laterB": 1
+            }
+          ],
+          [
+            "0x0303030303030303030303030303030303030303|0x0404040404040404040404040404040404040404",
+            {
+              "co": 100,
+              "sellSync": 80,
+              "even": 80,
+              "laterA": 1,
+              "laterB": 1
+            }
+          ]
+        ],
+        "opts": {
+          "coThr": 50,
+          "sellSyncThr": 5,
+          "evenThr": 10,
+          "minFollowers": 2,
+          "memberNeedsLeader": true,
+          "orphanRescue": true,
+          "extremeCo": 200,
+          "extremeRatio": 0.8,
+          "rescueHops": 1
+        }
+      },
+      "expect": {
+        "wallets": [
+          {
+            "address": "0x0101010101010101010101010101010101010101",
+            "role": "leader",
+            "followers": 2,
+            "coTokens": 100,
+            "syncedSells": 160,
+            "evenBuys": 160,
+            "laterBuys": 2
+          },
+          {
+            "address": "0x1111111111111111111111111111111111111111",
+            "role": "leader",
+            "followers": 2,
+            "coTokens": 100,
+            "syncedSells": 160,
+            "evenBuys": 160,
+            "laterBuys": 3
+          },
+          {
+            "address": "0x0202020202020202020202020202020202020202",
+            "role": "leader",
+            "followers": 2,
+            "coTokens": 100,
+            "syncedSells": 160,
+            "evenBuys": 160,
+            "laterBuys": 3
+          }
+        ],
+        "rescued": []
+      }
+    },
+    {
+      "op": "roster.buildRoster",
+      "expectId": "cr_normal_or_edges",
+      "input": {
+        "pairs": [
+          [
+            "0x0101010101010101010101010101010101010101|0x1111111111111111111111111111111111111111",
+            {
+              "co": 100,
+              "sellSync": 80,
+              "even": 80,
+              "laterA": 1,
+              "laterB": 2
+            }
+          ],
+          [
+            "0x0202020202020202020202020202020202020202|0x1111111111111111111111111111111111111111",
+            {
+              "co": 100,
+              "sellSync": 80,
+              "even": 80,
+              "laterA": 2,
+              "laterB": 1
+            }
+          ],
+          [
+            "0x0101010101010101010101010101010101010101|0x0202020202020202020202020202020202020202",
+            {
+              "co": 100,
+              "sellSync": 80,
+              "even": 80,
+              "laterA": 1,
+              "laterB": 1
+            }
+          ],
+          [
+            "0x0303030303030303030303030303030303030303|0x0404040404040404040404040404040404040404",
+            {
+              "co": 100,
+              "sellSync": 80,
+              "even": 80,
+              "laterA": 1,
+              "laterB": 1
+            }
+          ]
+        ],
+        "opts": {
+          "coThr": 50,
+          "sellSyncThr": 80,
+          "evenThr": 80,
+          "minFollowers": 1,
+          "memberNeedsLeader": false,
+          "orphanRescue": true,
+          "extremeCo": 200,
+          "extremeRatio": 0.8,
+          "rescueHops": 1
+        }
+      },
+      "expect": {
+        "wallets": [
+          {
+            "address": "0x0101010101010101010101010101010101010101",
+            "role": "leader",
+            "followers": 2,
+            "coTokens": 100,
+            "syncedSells": 160,
+            "evenBuys": 160,
+            "laterBuys": 2
+          },
+          {
+            "address": "0x1111111111111111111111111111111111111111",
+            "role": "leader",
+            "followers": 2,
+            "coTokens": 100,
+            "syncedSells": 160,
+            "evenBuys": 160,
+            "laterBuys": 3
+          },
+          {
+            "address": "0x0202020202020202020202020202020202020202",
+            "role": "leader",
+            "followers": 2,
+            "coTokens": 100,
+            "syncedSells": 160,
+            "evenBuys": 160,
+            "laterBuys": 3
+          },
+          {
+            "address": "0x0303030303030303030303030303030303030303",
+            "role": "leader",
+            "followers": 1,
+            "coTokens": 100,
+            "syncedSells": 80,
+            "evenBuys": 80,
+            "laterBuys": 1
+          },
+          {
+            "address": "0x0404040404040404040404040404040404040404",
+            "role": "leader",
+            "followers": 1,
+            "coTokens": 100,
+            "syncedSells": 80,
+            "evenBuys": 80,
+            "laterBuys": 1
+          }
+        ],
+        "rescued": []
+      }
+    },
+    {
+      "op": "roster.buildRoster",
+      "expectId": "cr_boundary_co199",
+      "input": {
+        "pairs": [
+          [
+            "0x77ae5eac1fddd5043a2568415c7737d42615b072|0x8e0f6784f7b8fa6327943f9beaf041e3a983b086",
+            {
+              "co": 199,
+              "sellSync": 199,
+              "even": 199,
+              "laterA": 0,
+              "laterB": 0
+            }
+          ]
+        ],
+        "opts": {
+          "coThr": 50,
+          "sellSyncThr": 5,
+          "evenThr": 10,
+          "minFollowers": 5,
+          "memberNeedsLeader": true,
+          "orphanRescue": true,
+          "extremeCo": 200,
+          "extremeRatio": 0.8,
+          "rescueHops": 1
+        }
+      },
+      "expect": {
+        "wallets": [],
+        "rescued": []
+      }
+    },
+    {
+      "op": "roster.buildRoster",
+      "expectId": "cr_boundary_co200_hops0",
+      "input": {
+        "pairs": [
+          [
+            "0x77ae5eac1fddd5043a2568415c7737d42615b072|0x8e0f6784f7b8fa6327943f9beaf041e3a983b086",
+            {
+              "co": 200,
+              "sellSync": 150,
+              "even": 160,
+              "laterA": 0,
+              "laterB": 0
+            }
+          ],
+          [
+            "0x8e0f6784f7b8fa6327943f9beaf041e3a983b086|0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            {
+              "co": 60,
+              "sellSync": 50,
+              "even": 50,
+              "laterA": 0,
+              "laterB": 0
+            }
+          ]
+        ],
+        "opts": {
+          "coThr": 50,
+          "sellSyncThr": 5,
+          "evenThr": 10,
+          "minFollowers": 5,
+          "memberNeedsLeader": true,
+          "orphanRescue": true,
+          "extremeCo": 200,
+          "extremeRatio": 0.8,
+          "rescueHops": 0
+        }
+      },
+      "expect": {
+        "wallets": [
+          {
+            "address": "0x8e0f6784f7b8fa6327943f9beaf041e3a983b086",
+            "role": "member",
+            "followers": 2,
+            "coTokens": 200,
+            "syncedSells": 200,
+            "evenBuys": 210,
+            "laterBuys": 0,
+            "rescued": true
+          },
+          {
+            "address": "0x77ae5eac1fddd5043a2568415c7737d42615b072",
+            "role": "member",
+            "followers": 1,
+            "coTokens": 200,
+            "syncedSells": 150,
+            "evenBuys": 160,
+            "laterBuys": 0,
+            "rescued": true
+          }
+        ],
+        "rescued": [
+          "0x77ae5eac1fddd5043a2568415c7737d42615b072",
+          "0x8e0f6784f7b8fa6327943f9beaf041e3a983b086"
+        ]
+      }
+    }
+  ]
+}

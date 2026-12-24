@@ -6,6 +6,7 @@
 pub mod block_clock;
 pub mod buy_signal_throttle;
 pub mod compare;
+pub mod crypto;
 pub mod decimal;
 pub mod error;
 pub mod fa_pure_monitors;
@@ -23,6 +24,7 @@ pub mod tick_debouncer;
 pub mod time;
 pub mod timer;
 pub mod types;
+pub mod wallet_profile;
 
 pub use error::{RicherError, RicherResult};
 pub use time::{Clock, FixedClock, ManualClock, SystemClock, TimeMs};

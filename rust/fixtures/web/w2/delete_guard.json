@@ -1,0 +1,4356 @@
+{
+  "schema": "web-case/v1",
+  "id": "w2-delete_guard",
+  "slice": "w2",
+  "description": "W2 delete_guard",
+  "cases": [
+    {
+      "id": "w2-delete-has-data-409-zero-delete",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "trades": [
+            {
+              "id": "t1",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 409,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "231",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true"
+        },
+        "json": {
+          "success": false,
+          "error": "实验存在归属数据（trades），拒绝删除：绝不删有数据的实验（红线①），请只停进程并置 status=stopped 留行，是否删除须由用户裁定",
+          "blockingTables": [
+            "trades"
+          ]
+        },
+        "db_calls": [
+          {
+            "table": "strategy_signals",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "trades",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "portfolio_snapshots",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_monitoring_pool",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "narrative_analysis_rounds",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_events",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_holders",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "early_participant_trades",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_time_series_data",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_position_analyses",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "manual_trade_requests",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "cheat_detection",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "source_experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          }
+        ]
+      },
+      "js_baseline": {
+        "status": 200,
+        "json": {
+          "success": true
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "delete",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      },
+      "divergence": "DIV-M6-001"
+    },
+    {
+      "id": "w2-delete-multiple-hits-ordered",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "strategy_signals": [
+            {
+              "id": "s",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+            }
+          ],
+          "wss_price_ticks": [
+            {
+              "id": 1,
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+            }
+          ],
+          "cheat_detection": [
+            {
+              "id": "c",
+              "source_experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 409,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "319",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true"
+        },
+        "json": {
+          "success": false,
+          "error": "实验存在归属数据（strategy_signals,wss_price_ticks,cheat_detection），拒绝删除：绝不删有数据的实验（红线①），请只停进程并置 status=stopped 留行，是否删除须由用户裁定",
+          "blockingTables": [
+            "strategy_signals",
+            "wss_price_ticks",
+            "cheat_detection"
+          ]
+        },
+        "db_calls": [
+          {
+            "table": "strategy_signals",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "trades",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "portfolio_snapshots",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_monitoring_pool",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "narrative_analysis_rounds",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_events",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_holders",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "early_participant_trades",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_time_series_data",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_position_analyses",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "manual_trade_requests",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "cheat_detection",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "source_experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          }
+        ]
+      },
+      "js_baseline": {
+        "status": 200,
+        "json": {
+          "success": true
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "delete",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      },
+      "divergence": "DIV-M6-001"
+    },
+    {
+      "id": "w2-delete-probe-error-500-zero-delete",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "trades.count_head": {
+            "message": "probe-boom",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "38",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true"
+        },
+        "json": {
+          "success": false,
+          "error": "probe-boom"
+        },
+        "db_calls": [
+          {
+            "table": "strategy_signals",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "trades",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          }
+        ]
+      },
+      "js_baseline": {
+        "status": 200,
+        "json": {
+          "success": true
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "delete",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      },
+      "divergence": "DIV-M6-001"
+    },
+    {
+      "id": "w2-delete-running-409",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "running",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 409,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "150",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true"
+        },
+        "json": {
+          "success": false,
+          "error": "实验正在运行（status=running），拒绝删除：请先停止进程并置 status=stopped 留行",
+          "blockingTables": []
+        },
+        "db_calls": [
+          {
+            "table": "strategy_signals",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "trades",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "portfolio_snapshots",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_monitoring_pool",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "narrative_analysis_rounds",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_events",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_holders",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "early_participant_trades",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_time_series_data",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_position_analyses",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "manual_trade_requests",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "cheat_detection",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "source_experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      },
+      "js_baseline": {
+        "status": 200,
+        "json": {
+          "success": true
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "delete",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      },
+      "divergence": "DIV-M6-001"
+    },
+    {
+      "id": "w2-delete-load-error-500",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "experiments.select": {
+            "message": "load-boom",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "37",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true"
+        },
+        "json": {
+          "success": false,
+          "error": "load-boom"
+        },
+        "db_calls": [
+          {
+            "table": "strategy_signals",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "trades",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "portfolio_snapshots",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_monitoring_pool",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "narrative_analysis_rounds",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_events",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_holders",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "early_participant_trades",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_time_series_data",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_position_analyses",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "manual_trade_requests",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "cheat_detection",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "source_experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      },
+      "js_baseline": {
+        "status": 200,
+        "json": {
+          "success": true
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "delete",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      },
+      "divergence": "DIV-M6-001"
+    },
+    {
+      "id": "w2-delete-empty-ok",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "16",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true"
+        },
+        "json": {
+          "success": true
+        },
+        "db_calls": [
+          {
+            "table": "strategy_signals",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "trades",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "portfolio_snapshots",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_monitoring_pool",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "narrative_analysis_rounds",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_events",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_holders",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "early_participant_trades",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_time_series_data",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_position_analyses",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "manual_trade_requests",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "cheat_detection",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "source_experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "delete",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      },
+      "js_baseline": {
+        "status": 200,
+        "json": {
+          "success": true
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "delete",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      },
+      "divergence": "DIV-M6-001"
+    },
+    {
+      "id": "w2-clear-all-one-has-data-409",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/experiments/clear-all",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "trades": [
+            {
+              "id": "t1",
+              "experiment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 409,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "301",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true"
+        },
+        "json": {
+          "success": false,
+          "error": "存在有数据的实验（1 个），拒绝整体清空：绝不删有数据的实验（红线①）；请只停进程并置 status=stopped 留行，是否删除须由用户裁定",
+          "blockingTables": [
+            "trades"
+          ],
+          "blockingExperimentIds": [
+            "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+          ]
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "limit": 1000,
+            "body": null
+          },
+          {
+            "table": "strategy_signals",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "trades",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "portfolio_snapshots",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_monitoring_pool",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "narrative_analysis_rounds",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_events",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_holders",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "early_participant_trades",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_time_series_data",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_position_analyses",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "manual_trade_requests",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "cheat_detection",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "source_experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      },
+      "js_baseline": {
+        "status": 200,
+        "json": {
+          "success": true,
+          "message": "已清空 1 个实验"
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "limit": 1000,
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "delete",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      },
+      "divergence": "DIV-M6-001"
+    },
+    {
+      "id": "w2-clear-all-running-empty-409",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/experiments/clear-all",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "running",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 409,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "293",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true"
+        },
+        "json": {
+          "success": false,
+          "error": "存在有数据的实验（1 个），拒绝整体清空：绝不删有数据的实验（红线①）；请只停进程并置 status=stopped 留行，是否删除须由用户裁定",
+          "blockingTables": [],
+          "blockingExperimentIds": [
+            "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+          ]
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "limit": 1000,
+            "body": null
+          },
+          {
+            "table": "strategy_signals",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "trades",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "portfolio_snapshots",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_monitoring_pool",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "narrative_analysis_rounds",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_events",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_holders",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "early_participant_trades",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_time_series_data",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_position_analyses",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "manual_trade_requests",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "cheat_detection",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "source_experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      },
+      "js_baseline": {
+        "status": 200,
+        "json": {
+          "success": true,
+          "message": "已清空 1 个实验"
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "limit": 1000,
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "delete",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      },
+      "divergence": "DIV-M6-001"
+    },
+    {
+      "id": "w2-clear-all-empty-ok",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/experiments/clear-all",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "50",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true"
+        },
+        "json": {
+          "success": true,
+          "message": "已清空 1 个实验"
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "limit": 1000,
+            "body": null
+          },
+          {
+            "table": "strategy_signals",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "trades",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "portfolio_snapshots",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_monitoring_pool",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "narrative_analysis_rounds",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_events",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_holders",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "early_participant_trades",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_time_series_data",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_position_analyses",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "manual_trade_requests",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "cheat_detection",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "source_experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "delete",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      },
+      "js_baseline": {
+        "status": 200,
+        "json": {
+          "success": true,
+          "message": "已清空 1 个实验"
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "limit": 1000,
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "delete",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      },
+      "divergence": "DIV-M6-001"
+    },
+    {
+      "id": "w2-clear-all-delete-fail-abort",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/experiments/clear-all",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-24T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "experiments.delete": {
+            "message": "del-boom",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "117",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true"
+        },
+        "json": {
+          "success": false,
+          "error": "清空数据失败：删除实验 aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa 失败",
+          "cleared": 0
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "limit": 1000,
+            "body": null
+          },
+          {
+            "table": "strategy_signals",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "trades",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "portfolio_snapshots",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_monitoring_pool",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "narrative_analysis_rounds",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_events",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_holders",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "early_participant_trades",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_time_series_data",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_position_analyses",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "manual_trade_requests",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "cheat_detection",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "source_experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "strategy_signals",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "trades",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "portfolio_snapshots",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_monitoring_pool",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "narrative_analysis_rounds",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_events",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_holders",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "early_participant_trades",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_time_series_data",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_position_analyses",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "manual_trade_requests",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "cheat_detection",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "source_experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "delete",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      },
+      "js_baseline": {
+        "status": 200,
+        "json": {
+          "success": true,
+          "message": "已清空 2 个实验"
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "limit": 1000,
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "delete",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "delete",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      },
+      "divergence": "DIV-M6-001"
+    },
+    {
+      "id": "w2-clear-all-list-error-200-zero",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/experiments/clear-all",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {
+          "experiments.select": {
+            "message": "list-boom",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "50"
+        },
+        "json": {
+          "success": true,
+          "message": "已清空 0 个实验"
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "limit": 1000,
+            "body": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "w2-delete-empty-not-exists-ok",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/experiment/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {},
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "16",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true"
+        },
+        "json": {
+          "success": true
+        },
+        "db_calls": [
+          {
+            "table": "strategy_signals",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "trades",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "portfolio_snapshots",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_monitoring_pool",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "narrative_analysis_rounds",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_events",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_holders",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "early_participant_trades",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_time_series_data",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_position_analyses",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "manual_trade_requests",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "cheat_detection",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "source_experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "delete",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      },
+      "js_baseline": {
+        "status": 200,
+        "json": {
+          "success": true
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "delete",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      },
+      "divergence": "DIV-M6-001"
+    },
+    {
+      "id": "w2-clear-all-two-one-has-data-409",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/experiments/clear-all",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-24T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ],
+          "trades": [
+            {
+              "id": "t1",
+              "experiment_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+            }
+          ]
+        },
+        "errors": {},
+        "calls": []
+      },
+      "expect": {
+        "status": 409,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "301",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true"
+        },
+        "json": {
+          "success": false,
+          "error": "存在有数据的实验（1 个），拒绝整体清空：绝不删有数据的实验（红线①）；请只停进程并置 status=stopped 留行，是否删除须由用户裁定",
+          "blockingTables": [
+            "trades"
+          ],
+          "blockingExperimentIds": [
+            "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+          ]
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "limit": 1000,
+            "body": null
+          },
+          {
+            "table": "strategy_signals",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "trades",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "portfolio_snapshots",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_monitoring_pool",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "narrative_analysis_rounds",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_events",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_holders",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "early_participant_trades",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_time_series_data",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_position_analyses",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "manual_trade_requests",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "cheat_detection",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "source_experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          },
+          {
+            "table": "strategy_signals",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "trades",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_tokens",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "portfolio_snapshots",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_monitoring_pool",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "narrative_analysis_rounds",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_events",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_holders",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "early_participant_trades",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiment_time_series_data",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "token_position_analyses",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "manual_trade_requests",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "wss_price_ticks",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "cheat_detection",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "source_experiment_id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "single": "single",
+            "body": null
+          }
+        ]
+      },
+      "js_baseline": {
+        "status": 200,
+        "json": {
+          "success": true,
+          "message": "已清空 2 个实验"
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "limit": 1000,
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "delete",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "delete",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      },
+      "divergence": "DIV-M6-001"
+    },
+    {
+      "id": "w2-clear-all-probe-error-second-500",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/experiments/clear-all",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key",
+        "ENCRYPTION_KEY": null
+      },
+      "clock": {
+        "now_ms": 1798156800000
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-25T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            },
+            {
+              "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+              "experiment_name": "exp-a",
+              "experiment_description": "desc-a",
+              "status": "stopped",
+              "config": {
+                "name": "exp-a",
+                "platform": "fourmeme"
+              },
+              "stats": null,
+              "trading_mode": "virtual",
+              "strategy_type": "fourmeme_earlyreturn",
+              "blockchain": "bsc",
+              "kline_type": "1m",
+              "started_at": "2026-12-25T00:00:00.000Z",
+              "stopped_at": "2026-12-25T00:05:00.000Z",
+              "created_at": "2026-12-24T00:00:00.000Z",
+              "updated_at": "2026-12-25T00:00:00.000Z"
+            }
+          ]
+        },
+        "errors": {
+          "trades.count_head": {
+            "message": "probe2-boom",
+            "code": "XX000"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 500,
+        "headers_subset": {
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "39",
+          "vary": "Origin",
+          "access-control-allow-credentials": "true"
+        },
+        "json": {
+          "success": false,
+          "error": "probe2-boom"
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "limit": 1000,
+            "body": null
+          },
+          {
+            "table": "strategy_signals",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          },
+          {
+            "table": "trades",
+            "op": "count_head",
+            "columns": "*",
+            "filters": [
+              [
+                "eq",
+                "experiment_id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "count": "exact",
+            "body": null
+          }
+        ]
+      },
+      "js_baseline": {
+        "status": 200,
+        "json": {
+          "success": true,
+          "message": "已清空 2 个实验"
+        },
+        "db_calls": [
+          {
+            "table": "experiments",
+            "op": "select",
+            "columns": "*",
+            "filters": [
+              [
+                "order",
+                "created_at",
+                "desc"
+              ],
+              [
+                "order",
+                "id",
+                "asc"
+              ]
+            ],
+            "limit": 1000,
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "delete",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+              ]
+            ],
+            "body": null
+          },
+          {
+            "table": "experiments",
+            "op": "delete",
+            "filters": [
+              [
+                "eq",
+                "id",
+                "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+              ]
+            ],
+            "body": null
+          }
+        ]
+      },
+      "divergence": "DIV-M6-001"
+    }
+  ]
+}

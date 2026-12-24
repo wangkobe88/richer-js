@@ -1,162 +1,288 @@
 {
- "schemaVersion": 1,
- "baselineCommit": "093732b3",
- "baselineTag": "rust-migration-base-20261224",
- "rule": "迁移期间 JS 主线的业务语义变更必须登记（commit/文件/摘要/对应 crate/回填状态）；模块切 Rust 后 JS 侧冻结。任一 Gate 必须清零相关 divergence。",
- "entries": [
-  {
-   "id": "DIV-M1-T3-001",
-   "module": "richer-core/sell_debounce",
-   "commit": "baseline 093732b3",
-   "summary": "localeCompare 排序：Node 23.4 实测与本仓库固定语料/主包 40 腿排序一致（冻结8000ms 在 800ms 前）；Rust 采用确定性 UTF-8 字节序，不依赖 ICU/区域设置，跨 locale 差异声明为非契约",
-   "status": "accepted-lead (spec Q6)"
-  },
-  {
-   "id": "DIV-M1-T3-002",
-   "module": "richer-core/sell_debounce",
-   "commit": "baseline 093732b3",
-   "summary": "非字符串 typeKey（数字 5 等）JS 直接返回原值 number 5；Rust 签名 Option<&str> 按 Q9 裁定，对应 fixture 标 jsOnly（不影响生产消费方）",
-   "status": "accepted-lead (spec Q9)"
-  },
-  {
-   "id": "DIV-M1-T3-003",
-   "module": "richer-core/replay_yield",
-   "commit": "baseline 093732b3",
-   "summary": "Rust 无 Node 事件循环 setImmediate 让出；保留两阶段 tick/complete gap 统计与收尾日志语义，replay-yield 决策中性",
-   "status": "accepted-lead (spec §6)"
-  },
-  {
-   "id": "DIV-M1-CORE-001",
-   "module": "richer-core/jsnum",
-   "commit": "baseline 093732b3",
-   "summary": "V8（Node v23.4.0）在「BigInt 在左、数组/对象在右」关系比较存在方向不一致（1n < [12.5] true 而 [12.5] > 1n false）；Rust 遵循 ToPrimitive→StringToBigInt 语义，仅极端合成输入差异（jsnum_diff 2 例、floorLaunchPriceBnb([12.5],1n)），生产不出现；不复刻 V8 bug",
-   "status": "accepted-lead (QA R1)"
-  },
-  {
-   "id": "DIV-M3-001",
-   "module": "richer-strategy/point-type-routing",
-   "commit": "baseline 093732b3",
-   "summary": "JS 对象原型链 `in`/查表在 Rust 用显式 map 实现；仅在合成原型键输入可观测差异，标记 jsOnly fixture 并由 Lead 接受",
-   "status": "accepted-lead (spec §6.3)"
-  },
-  {
-   "id": "DIV-M3-TOOLS-001",
-   "module": "tools/buy-point-build-set",
-   "commit": "baseline 093732b3",
-   "summary": "`loadLadderLegs` 在 v2 DDL 已无 `strategy_library.legs` 列（JS 现行查询必报错 exit1）；Rust 改查 `id,name,version,definition` 并映射 `definition.buyLegs`（缺条目/非法定义 fail-fast）",
-   "status": "accepted-lead (2026-12-24, commit ce54a2c8)"
-  },
-  {
-   "id": "DIV-M3-TOOLS-002",
-   "module": "tools/query-pagination",
-   "commit": "baseline 093732b3",
-   "summary": "Rust 工具默认按 ≤100 地址分页/扫描分页拉全（golden-dog `.in()` 200、scan-unknown 全表无分页 max-rows 1000 为 JS 已知缺口）；严格对拍允许此确定分页差异",
-   "status": "accepted-lead (2026-12-24, commit ce54a2c8)"
-  },
-  {
-   "id": "DIV-M3-002",
-   "module": "richer-strategy/point-type-routing",
-   "commit": "269b3b42 (M3 point-type impl)",
-   "summary": "`effectivePolicyObject` 对含非 BMP 字符（emoji）的字符串参数做 JS UTF-16 码元 spread 会产出孤立代理项（lone surrogate）字符串；Rust UTF-8 字符串不能表示孤立代理项，采用 U+FFFD 有损替换（输入为非生产畸形配置，生产 policy 维度均为合法短 ASCII/中文维度值）；fixture `epo_emoji_utf16` 标 jsOnly/接受差异，不复刻孤立代理项",
-   "status": "accepted-lead (2026-12-24 QA B-1)"
-  },
-  {
-   "id": "DIV-M3-WALLET-001",
-   "module": "WalletProfileBuilder.mergeOfflineProfile",
-   "commit": "baseline 093732b3",
-   "summary": "JS 会变异入参 o.tier2CrashBlockSellCount=0，冻结/truthy 原始值 offline 在 strict 模式抛 TypeError；Rust 纯返回不改入参，冻结/原始值抛错不复刻（jsOnly），返回值语义不变",
-   "status": "accepted-lead (spec §15)"
-  },
-  {
-   "id": "DIV-M3-WALLET-002",
-   "module": "wallet builder/scorer/observable 动态类型强制",
-   "commit": "baseline 093732b3",
-   "summary": "字符串 + 拼接/字典序/.toFixed is not a function 等异常强制：typed 入口只收数值，Value 入口按 JS 动态类型与 $jsThrow 逐位复刻；typed parity 跳过非数",
-   "status": "accepted-lead (spec §15)"
-  },
-  {
-   "id": "DIV-M3-WALLET-003",
-   "module": "Date.parse/new Date TimeClip",
-   "commit": "baseline 093732b3",
-   "summary": "仅实现 observed 支持集（ISO-8601 Z/±hh:mm/无 TZ=UTC、数字 ms TimeClip、null→0、bool→0/1、undefined→NaN、非法/纯数字串→NaN）；V8 legacy 非 ISO 文法不支持",
-   "status": "accepted-lead (spec §15)"
-  },
-  {
-   "id": "DIV-M2-001",
-   "module": "richer-backtest/js_json & gzip & cache decode",
-   "commit": "baseline 093732b3",
-   "summary": "孤立代理项（lone surrogate）在 JS 字符串保留并 JSON.stringify 为 \\\\ud800；Rust UTF-8 字符串不可表示，采用 U+FFFD 有损替换（与 DIV-M3-002 同原则；正常缓存/DB 数据不含孤立代理项）",
-   "status": "accepted-lead (2026-12-24 M2 first-batch QA B2)"
-  },
-  {
-   "id": "DIV-M2-002",
-   "module": "richer-backtest/stats get_trades pagination",
-   "commit": "baseline 093732b3",
-   "summary": "JS 现行 getTrades 仅 order created_at 无 id tie；Rust 严格对拍默认固定 (created_at ASC, id ASC)（同刻跨页更确定）；JS 现行形状保留为已登记 divergence",
-   "status": "accepted-lead (2026-12-24 M2 first-batch QA B5)"
-  },
-  {
-   "id": "DIV-M2-003",
-   "module": "richer-cli round-pnl signals query",
-   "commit": "baseline 093732b3",
-   "summary": "JS tmp-round-pnl signals 查询未选 id 致 fetchAll 翻页依赖 data[last].id（>=1000 行死循环）；Rust 补选 id 并固定确定序分页",
-   "status": "accepted-lead (2026-12-24 M2 ST-OQ-9)"
-  },
-  {
-   "id": "DIV-M3-FC-001",
-   "module": "richer-analysis/factor-checks",
-   "commit": "baseline 093732b3",
-   "summary": "trendFactors `dumpingBuyerMaxBuyBnb` 有限正数且 `dumpingBuyerLastSellSec` 为非 number 非 null（字符串/布尔）时，`armMmBigBuyerDumping` 回填原值，`buildFactorGates` 行模板 `.toFixed(1)` 抛 TypeError: bd.lastSellSec.toFixed is not a function；该畸形输入标 jsOnly/接受差异，Rust typed f64 路径不做该 TypeError；正常 number/null/非有限输入逐位复刻",
-   "status": "accepted-lead (2026-12-24 fixtures 实测)"
-  },
-  {
-   "id": "DIV-M4-001",
-   "module": "richer-engine/external-market watcher init failure",
-   "commit": "baseline 093732b3",
-   "summary": "JS watcher 构造失败(如 ANKR_WS_URL 缺失)时 watcher=null、无 token 进 _externalManagedTokens，旧内盘卖腿仍可走毕业 PCS 路由自动卖；Rust 采用安全契约 fail-closed：保留接管/告警/周期重试，不回落旧内盘卖腿盲卖（CLAUDE 台账安全契约）",
-   "status": "accepted-lead (2026-12-24 EOQ-2)"
-  },
-  {
-   "id": "DIV-M4-002",
-   "module": "richer-engine/external-market restart recovery",
-   "commit": "baseline 093732b3",
-   "summary": "JS 重启 _registerGraduatedHoldingsForExternalMarket 只传 quoteToken/platform 不传 dexPool，且 FA st.graduated 短路不查 DB quoteToken；Rust 恢复时优先从 DB payload(graduation dexPool/quoteToken/quote、token_quote_set.quoteToken)补全 grad info/quote/pool；数据不可用时保持 JS 原路径",
-   "status": "accepted-lead (2026-12-24 EOQ-3 safety fix)"
-  },
-  {
-   "id": "DIV-M4-003",
-   "module": "richer-collector/external-market API",
-   "commit": "baseline 093732b3",
-   "summary": "JS `discoverMainPool` 等内部使用 Date.now 不可注入；Rust 增加 Clock 注入参数/API 形状（行为与 JS 相同），仅测试/确定性用途，不改变生产语义",
-   "status": "accepted-lead (2026-12-24 EOQ-10)"
-  },
-  {
-   "id": "DIV-M5-LIVE-001",
-   "module": "richer-engine/traders FourMemeDirectTrader fallback",
-   "commit": "baseline 093732b3",
-   "summary": "JS buyTokenAMAP→buyToken / 4参→7参 sell 在发送错误时可二次发单（实测可发第二笔 tx，含 nonceGuard fail-closed 仍回退）；Rust 按安全铁律禁止自动二次发单：已尝试发送失败即按失败处理（明确错误/日志），不自动重发；需用户/运维知悉，parity 以 JS 正常路径 + Rust 单测锁定",
-   "status": "accepted-lead safety (2026-12-24 O-24)"
-  },
-  {
-   "id": "DIV-M5-LIVE-002",
-   "module": "richer-engine/traders _receiptViaWssSeen",
-   "commit": "baseline 093732b3",
-   "summary": "JS `_receiptViaWssSeen` 无 try/catch，WSS 路径瞬时 RPC 错可能早于 waitForTransaction reject 致已上链交易被误判失败；Rust 捕获 WSS 快路径异常并回落 waitForTransaction 原路径（不重发、不丢行）",
-   "status": "accepted-lead safety (2026-12-24 O-6)"
-  },
-  {
-   "id": "DIV-M5-LIVE-003",
-   "module": "richer-engine/traders _liveRecordTrade reconciliation",
-   "commit": "baseline 093732b3",
-   "summary": "JS `_liveRecordTrade` 中 `_reconcileLiveCash()` 抛错逃逸，可能把已上链成功的买入判失败/计连败或卖出丢失冷却且 PM 无持仓；Rust 将链上成功后的记账/对账异常与交易成败隔离：已成功交易必须落 Trade/PM 并告警，不以失败重买/重复卖；对账错误记录/告警不覆写链上事实",
-   "status": "accepted-lead safety (2026-12-24 O-21)"
-  },
-  {
-   "id": "DIV-M5-CORPUS",
-   "module": "richer-engine/corpus enrich",
-   "commit": "baseline 093732b3",
-   "summary": "JS M5 默认 corpusEnrich.enabled=true 会异步调用 TokenCorpusEnricher 补采语料并 updateTokenCorpus/raw_api_data；Rust 不迁 TokenCorpusEnricher/IpfsCacheWriter（Gate 0 排除），不补采/不写语料字段，但保留 saveToken 的 narrative_material_id 提取落列；对应 M6/叙事离线语料完整性差异",
-   "status": "accepted-lead (Gate0 narrative exclusion; M5 S11)"
-  }
- ]
+  "schemaVersion": 1,
+  "baselineCommit": "093732b3",
+  "baselineTag": "rust-migration-base-20261224",
+  "rule": "迁移期间 JS 主线的业务语义变更必须登记（commit/文件/摘要/对应 crate/回填状态）；模块切 Rust 后 JS 侧冻结。任一 Gate 必须清零相关 divergence。",
+  "entries": [
+    {
+      "id": "DIV-M1-T3-001",
+      "module": "richer-core/sell_debounce",
+      "commit": "baseline 093732b3",
+      "summary": "localeCompare 排序：Node 23.4 实测与本仓库固定语料/主包 40 腿排序一致（冻结8000ms 在 800ms 前）；Rust 采用确定性 UTF-8 字节序，不依赖 ICU/区域设置，跨 locale 差异声明为非契约",
+      "status": "accepted-lead (spec Q6)"
+    },
+    {
+      "id": "DIV-M1-T3-002",
+      "module": "richer-core/sell_debounce",
+      "commit": "baseline 093732b3",
+      "summary": "非字符串 typeKey（数字 5 等）JS 直接返回原值 number 5；Rust 签名 Option<&str> 按 Q9 裁定，对应 fixture 标 jsOnly（不影响生产消费方）",
+      "status": "accepted-lead (spec Q9)"
+    },
+    {
+      "id": "DIV-M1-T3-003",
+      "module": "richer-core/replay_yield",
+      "commit": "baseline 093732b3",
+      "summary": "Rust 无 Node 事件循环 setImmediate 让出；保留两阶段 tick/complete gap 统计与收尾日志语义，replay-yield 决策中性",
+      "status": "accepted-lead (spec §6)"
+    },
+    {
+      "id": "DIV-M1-CORE-001",
+      "module": "richer-core/jsnum",
+      "commit": "baseline 093732b3",
+      "summary": "V8（Node v23.4.0）在「BigInt 在左、数组/对象在右」关系比较存在方向不一致（1n < [12.5] true 而 [12.5] > 1n false）；Rust 遵循 ToPrimitive→StringToBigInt 语义，仅极端合成输入差异（jsnum_diff 2 例、floorLaunchPriceBnb([12.5],1n)），生产不出现；不复刻 V8 bug",
+      "status": "accepted-lead (QA R1)"
+    },
+    {
+      "id": "DIV-M3-001",
+      "module": "richer-strategy/point-type-routing",
+      "commit": "baseline 093732b3",
+      "summary": "JS 对象原型链 `in`/查表在 Rust 用显式 map 实现；仅在合成原型键输入可观测差异，标记 jsOnly fixture 并由 Lead 接受",
+      "status": "accepted-lead (spec §6.3)"
+    },
+    {
+      "id": "DIV-M3-TOOLS-001",
+      "module": "tools/buy-point-build-set",
+      "commit": "baseline 093732b3",
+      "summary": "`loadLadderLegs` 在 v2 DDL 已无 `strategy_library.legs` 列（JS 现行查询必报错 exit1）；Rust 改查 `id,name,version,definition` 并映射 `definition.buyLegs`（缺条目/非法定义 fail-fast）",
+      "status": "accepted-lead (2026-12-24, commit ce54a2c8)"
+    },
+    {
+      "id": "DIV-M3-TOOLS-002",
+      "module": "tools/query-pagination",
+      "commit": "baseline 093732b3",
+      "summary": "Rust 工具默认按 ≤100 地址分页/扫描分页拉全（golden-dog `.in()` 200、scan-unknown 全表无分页 max-rows 1000 为 JS 已知缺口）；严格对拍允许此确定分页差异",
+      "status": "accepted-lead (2026-12-24, commit ce54a2c8)"
+    },
+    {
+      "id": "DIV-M3-002",
+      "module": "richer-strategy/point-type-routing",
+      "commit": "269b3b42 (M3 point-type impl)",
+      "summary": "`effectivePolicyObject` 对含非 BMP 字符（emoji）的字符串参数做 JS UTF-16 码元 spread 会产出孤立代理项（lone surrogate）字符串；Rust UTF-8 字符串不能表示孤立代理项，采用 U+FFFD 有损替换（输入为非生产畸形配置，生产 policy 维度均为合法短 ASCII/中文维度值）；fixture `epo_emoji_utf16` 标 jsOnly/接受差异，不复刻孤立代理项",
+      "status": "accepted-lead (2026-12-24 QA B-1)"
+    },
+    {
+      "id": "DIV-M3-WALLET-001",
+      "module": "WalletProfileBuilder.mergeOfflineProfile",
+      "commit": "baseline 093732b3",
+      "summary": "JS 会变异入参 o.tier2CrashBlockSellCount=0，冻结/truthy 原始值 offline 在 strict 模式抛 TypeError；Rust 纯返回不改入参，冻结/原始值抛错不复刻（jsOnly），返回值语义不变",
+      "status": "accepted-lead (spec §15)"
+    },
+    {
+      "id": "DIV-M3-WALLET-002",
+      "module": "wallet builder/scorer/observable 动态类型强制",
+      "commit": "baseline 093732b3",
+      "summary": "字符串 + 拼接/字典序/.toFixed is not a function 等异常强制：typed 入口只收数值，Value 入口按 JS 动态类型与 $jsThrow 逐位复刻；typed parity 跳过非数",
+      "status": "accepted-lead (spec §15)"
+    },
+    {
+      "id": "DIV-M3-WALLET-003",
+      "module": "Date.parse/new Date TimeClip",
+      "commit": "baseline 093732b3",
+      "summary": "仅实现 observed 支持集（ISO-8601 Z/±hh:mm/无 TZ=UTC、数字 ms TimeClip、null→0、bool→0/1、undefined→NaN、非法/纯数字串→NaN）；V8 legacy 非 ISO 文法不支持",
+      "status": "accepted-lead (spec §15)"
+    },
+    {
+      "id": "DIV-M2-001",
+      "module": "richer-backtest/js_json & gzip & cache decode",
+      "commit": "baseline 093732b3",
+      "summary": "孤立代理项（lone surrogate）在 JS 字符串保留并 JSON.stringify 为 \\\\ud800；Rust UTF-8 字符串不可表示，采用 U+FFFD 有损替换（与 DIV-M3-002 同原则；正常缓存/DB 数据不含孤立代理项）",
+      "status": "accepted-lead (2026-12-24 M2 first-batch QA B2)"
+    },
+    {
+      "id": "DIV-M2-002",
+      "module": "richer-backtest/stats get_trades pagination",
+      "commit": "baseline 093732b3",
+      "summary": "JS 现行 getTrades 仅 order created_at 无 id tie；Rust 严格对拍默认固定 (created_at ASC, id ASC)（同刻跨页更确定）；JS 现行形状保留为已登记 divergence",
+      "status": "accepted-lead (2026-12-24 M2 first-batch QA B5)"
+    },
+    {
+      "id": "DIV-M2-003",
+      "module": "richer-cli round-pnl signals query",
+      "commit": "baseline 093732b3",
+      "summary": "JS tmp-round-pnl signals 查询未选 id 致 fetchAll 翻页依赖 data[last].id（>=1000 行死循环）；Rust 补选 id 并固定确定序分页",
+      "status": "accepted-lead (2026-12-24 M2 ST-OQ-9)"
+    },
+    {
+      "id": "DIV-M3-FC-001",
+      "module": "richer-analysis/factor-checks",
+      "commit": "baseline 093732b3",
+      "summary": "trendFactors `dumpingBuyerMaxBuyBnb` 有限正数且 `dumpingBuyerLastSellSec` 为非 number 非 null（字符串/布尔）时，`armMmBigBuyerDumping` 回填原值，`buildFactorGates` 行模板 `.toFixed(1)` 抛 TypeError: bd.lastSellSec.toFixed is not a function；该畸形输入标 jsOnly/接受差异，Rust typed f64 路径不做该 TypeError；正常 number/null/非有限输入逐位复刻",
+      "status": "accepted-lead (2026-12-24 fixtures 实测)"
+    },
+    {
+      "id": "DIV-M4-001",
+      "module": "richer-engine/external-market watcher init failure",
+      "commit": "baseline 093732b3",
+      "summary": "JS watcher 构造失败(如 ANKR_WS_URL 缺失)时 watcher=null、无 token 进 _externalManagedTokens，旧内盘卖腿仍可走毕业 PCS 路由自动卖；Rust 采用安全契约 fail-closed：保留接管/告警/周期重试，不回落旧内盘卖腿盲卖（CLAUDE 台账安全契约）",
+      "status": "accepted-lead (2026-12-24 EOQ-2)"
+    },
+    {
+      "id": "DIV-M4-002",
+      "module": "richer-engine/external-market restart recovery",
+      "commit": "baseline 093732b3",
+      "summary": "JS 重启 _registerGraduatedHoldingsForExternalMarket 只传 quoteToken/platform 不传 dexPool，且 FA st.graduated 短路不查 DB quoteToken；Rust 恢复时优先从 DB payload(graduation dexPool/quoteToken/quote、token_quote_set.quoteToken)补全 grad info/quote/pool；数据不可用时保持 JS 原路径",
+      "status": "accepted-lead (2026-12-24 EOQ-3 safety fix)"
+    },
+    {
+      "id": "DIV-M4-003",
+      "module": "richer-collector/external-market API",
+      "commit": "baseline 093732b3",
+      "summary": "JS `discoverMainPool` 等内部使用 Date.now 不可注入；Rust 增加 Clock 注入参数/API 形状（行为与 JS 相同），仅测试/确定性用途，不改变生产语义",
+      "status": "accepted-lead (2026-12-24 EOQ-10)"
+    },
+    {
+      "id": "DIV-M5-LIVE-001",
+      "module": "richer-engine/traders FourMemeDirectTrader fallback",
+      "commit": "baseline 093732b3",
+      "summary": "JS buyTokenAMAP→buyToken / 4参→7参 sell 在发送错误时可二次发单（实测可发第二笔 tx，含 nonceGuard fail-closed 仍回退）；Rust 按安全铁律禁止自动二次发单：已尝试发送失败即按失败处理（明确错误/日志），不自动重发；需用户/运维知悉，parity 以 JS 正常路径 + Rust 单测锁定",
+      "status": "accepted-lead safety (2026-12-24 O-24)"
+    },
+    {
+      "id": "DIV-M5-LIVE-002",
+      "module": "richer-engine/traders _receiptViaWssSeen",
+      "commit": "baseline 093732b3",
+      "summary": "JS `_receiptViaWssSeen` 无 try/catch，WSS 路径瞬时 RPC 错可能早于 waitForTransaction reject 致已上链交易被误判失败；Rust 捕获 WSS 快路径异常并回落 waitForTransaction 原路径（不重发、不丢行）",
+      "status": "accepted-lead safety (2026-12-24 O-6)"
+    },
+    {
+      "id": "DIV-M5-LIVE-003",
+      "module": "richer-engine/traders _liveRecordTrade reconciliation",
+      "commit": "baseline 093732b3",
+      "summary": "JS `_liveRecordTrade` 中 `_reconcileLiveCash()` 抛错逃逸，可能把已上链成功的买入判失败/计连败或卖出丢失冷却且 PM 无持仓；Rust 将链上成功后的记账/对账异常与交易成败隔离：已成功交易必须落 Trade/PM 并告警，不以失败重买/重复卖；对账错误记录/告警不覆写链上事实",
+      "status": "accepted-lead safety (2026-12-24 O-21)"
+    },
+    {
+      "id": "DIV-M5-CORPUS",
+      "module": "richer-engine/corpus enrich",
+      "commit": "baseline 093732b3",
+      "summary": "JS M5 默认 corpusEnrich.enabled=true 会异步调用 TokenCorpusEnricher 补采语料并 updateTokenCorpus/raw_api_data；Rust 不迁 TokenCorpusEnricher/IpfsCacheWriter（Gate 0 排除），不补采/不写语料字段，但保留 saveToken 的 narrative_material_id 提取落列；对应 M6/叙事离线语料完整性差异",
+      "status": "accepted-lead (Gate0 narrative exclusion; M5 S11)"
+    },
+    {
+      "id": "DIV-M6-001",
+      "module": "richer-web/experiment delete",
+      "commit": "baseline 093732b3",
+      "summary": "用户红线①：绝不删有数据的实验行。JS web-server.js:1195-1210/2746-2764 DELETE /api/experiment/:id 与 /api/experiments/clear-all 直接 DB 级联删除（会级联丢 experiment 归属数据）；Rust fail-closed：按固定 14 表归属 count-head 探针检查，任何归属数据存在或实验 running → 409 拒绝且零 DELETE，仅零数据且非 running 的空实验才按 JS 语义删除并 200；探针错误 500 零删除；clear-all 任一有数据/running 整体 409 拒绝",
+      "status": "accepted-lead (safety divergence; user red line; Lead 2026-12-25)"
+    },
+    {
+      "id": "DIV-M6-002",
+      "module": "richer-web/disabled routes",
+      "commit": "baseline 093732b3",
+      "summary": "Gate0 停用服务路由 X 33 条 + 不迁 U 路由统一 404 {success:false,error:'Not found'}；/api/events 去叙事 enrich（summary/details 原样返回）；/token-detail 页面保留但叙事/Twitter API 404 降级；JS 基线页面 200 HTML/API 业务 JSON 且 events enrich 注入叙事字段",
+      "status": "accepted-lead (Lead 2026-12-25)"
+    },
+    {
+      "id": "DIV-M6-003",
+      "module": "richer-web/experiment create gang",
+      "commit": "baseline 093732b3",
+      "summary": "Gate0 gang 不迁：POST /api/experiments platform='gang' 返回 400 fail-fast（platform=gang 已停用且不在 Gate 0 迁移范围（可选 fourmeme / flap / both）），删除 BAW 分支/gangWs 透传与校验；W4/W7 gang 仅历史只读兼容、live-wallets 历史 baw 只读；JS VALID_PLATFORMS 含 gang/BAW/gangWs；非 gang 非法 platform 文案按 spec 可选列表 fourmeme/flap/both（JS baseline 含 gang）",
+      "status": "accepted-lead (Lead 2026-12-25)"
+    },
+    {
+      "id": "DIV-M6-004",
+      "module": "richer-web/experiment metrics",
+      "commit": "baseline 093732b3",
+      "summary": "D 路由 /api/experiment/:id/metrics：JS 调未定义 getRuntimeMetrics → TypeError 500；Rust 不实现 → 404",
+      "status": "accepted-lead (Lead 2026-12-25)"
+    },
+    {
+      "id": "DIV-M6-005",
+      "module": "richer-web/ave-api-client malformed error text",
+      "commit": "baseline 093732b3",
+      "summary": "AVE 客户端畸形响应路径的 JS 运行时 TypeError/JSON.parse 文案不逐字（仅保证 500 {success:false,error} 与正常形状逐位）；见 ave-api-client.md §9",
+      "status": "accepted-lead (Lead 2026-12-25)"
+    },
+    {
+      "id": "DIV-M6-006",
+      "module": "richer-web/api-status providers",
+      "commit": "baseline 093732b3",
+      "summary": "/api/api-status providers 9→4，固定顺序 [apidance, ave, gmgn, ankr]；排除 siliconflow/typesafe/glm-news/news-watch/justoneapi 等停用服务；不读 config/narrative-engine.json / src/narrative/utils；checkedAt 动态 ISO/静态 null；locale en-US；OQ-5 保持默认旧口径不复用此号",
+      "status": "accepted-lead (Lead 2026-12-25)"
+    },
+    {
+      "id": "DIV-M6-007",
+      "module": "richer-web/body content-encoding br",
+      "commit": "baseline 093732b3",
+      "summary": "W1+W2 边界（Lead 2026-12-25 扩展）：JS express.json 默认支持 brotli（合法 404/200、坏体 500 Decompression failed、空 500 unexpected end of file）；Rust 暂不实现 brotli（无离线可用依赖/不引入未批 crate），对 content-encoding: br 统一返回 500 unsupported content encoding \"br\"（W2 请求体路由同样显式留痕 fixture w2-create-body-br-valid，JS baseline 200）；后续 Gate/W 切片评估实现或引入批准解码依赖",
+      "status": "accepted-lead (Lead 2026-12-25 W1+W2 boundary)"
+    },
+    {
+      "id": "DIV-M3-WALLET-004",
+      "module": "richer-analysis/wallet profile scoring",
+      "commit": "baseline 093732b3",
+      "summary": "DEFAULT_PARAMS/STRATEGIES 不可变常量（JS 导出对象未冻结可改写）；Rust 用不可变常量，fixture jsOnly，生产不改导出对象",
+      "status": "accepted-lead (spec §15)"
+    },
+    {
+      "id": "DIV-M3-WALLET-005",
+      "module": "richer-analysis/wallet profile scoring",
+      "commit": "baseline 093732b3",
+      "summary": "_computeWalletProfile(collectBreakdown) wrapper 缓存 quirk：bit-exact 复刻（无行为 divergence）",
+      "status": "accepted-lead (spec §15)"
+    },
+    {
+      "id": "DIV-M3-WALLET-006",
+      "module": "richer-analysis/wallet profile scoring",
+      "commit": "baseline 093732b3",
+      "summary": "_computeWalletProfilesBatch 首行无条件 _getClient()：trait 提供无条件 get_client()；bit-exact",
+      "status": "accepted-lead (spec §15)"
+    },
+    {
+      "id": "DIV-M3-WALLET-007",
+      "module": "richer-analysis/wallet profile scoring",
+      "commit": "baseline 093732b3",
+      "summary": "mergeLowLevelBadAction 双侧键不对称/mergeGoodAction 固定 4 键：值等价 bit-exact，引用同一性 jsOnly",
+      "status": "accepted-lead (spec §15)"
+    },
+    {
+      "id": "DIV-M3-WALLET-008",
+      "module": "richer-analysis/wallet profile scoring",
+      "commit": "baseline 093732b3",
+      "summary": "builder/scorer/observable NaN/Infinity/-0 传播与兜底：f64 逐字复刻（bit-exact，无行为 divergence）",
+      "status": "accepted-lead (spec §15)"
+    },
+    {
+      "id": "DIV-M3-WALLET-009",
+      "module": "richer-analysis/wallet profile scoring",
+      "commit": "baseline 093732b3",
+      "summary": "CLI GlobalTickCache/makeVisitor/spill/arg quirk（漏传 columnsTag/NaN 过窗/undefined→null/初值 0/dry-run false）：bit-exact 复刻",
+      "status": "accepted-lead (spec §15)"
+    },
+    {
+      "id": "DIV-M3-WALLET-010",
+      "module": "richer-analysis/wallet profile scoring",
+      "commit": "baseline 093732b3",
+      "summary": "墙钟面 Clock 显式注入（computed_at/updated_at/meta.savedAt/retry sleep/缺省 nowMs/asOf/TTL）：无行为 divergence，测试固定 Clock",
+      "status": "accepted-lead (spec §15)"
+    },
+    {
+      "id": "DIV-M3-WALLET-011",
+      "module": "richer-analysis/wallet profile scoring",
+      "commit": "baseline 093732b3",
+      "summary": "_badActionByHumanSet 全局单例改为显式快照注入（Option<&HashSet>）；加载/TTL 留适配层；无行为 divergence",
+      "status": "accepted-lead (spec §15)"
+    },
+    {
+      "id": "DIV-M6-008",
+      "module": "richer-web/db HTTP adapter (curl)",
+      "commit": "baseline 093732b3",
+      "summary": "生产 PostgREST adapter 使用系统 curl 子进程（离线无 O-15 HTTP crate 且不新增依赖；复用 richer-supabase 需扩展其缺 headers/count/head/range/update/delete/maybeSingle）：service key/URL 走 0600 临时 curl -K 配置文件（Drop 删除）不进 argv、body 走 stdin、启动 check_curl_available fail-fast、exit28 映射 72s 超时文案、无 shell 插值；纯逻辑/测试 FakeDb 零网络；后续可用 O-15 批准 HTTP crate 替换 adapter",
+      "status": "accepted-lead (Lead 2026-12-25 temporary adapter safety-reviewed)"
+    },
+    {
+      "id": "DIV-M6-009",
+      "module": "richer-web/encryption key missing",
+      "commit": "baseline 093732b3",
+      "summary": "OQ-16：JS CryptoUtils 缺 ENCRYPTION_KEY 生成临时 key（重启不可解）；Rust 加密操作缺 key fail-fast 500 文案「未设置 ENCRYPTION_KEY，无法加密敏感数据（请在 config/.env 配置固定密钥）」零 DB 调用（fixture 记 js_baseline 200）",
+      "status": "accepted-lead (Lead 2026-12-25 OQ-16 safety)"
+    },
+    {
+      "id": "DIV-M6-010",
+      "module": "richer-web/W4 case collections tag ordering",
+      "commit": "baseline 093732b3",
+      "summary": "标签排序（listTags / getCollectionTags）JS `tag.localeCompare` 依赖运行环境默认 locale/ICU；Rust 按确定性 UTF-16 码元序（js::string_cmp_js）实现，按 DIV-M1-T3-001 先例接受（跨 locale 差异非契约）；spec §6.2 加注记、W4 混合排序 fixture 锁定",
+      "status": "accepted-lead (Lead 2026-12-25, DIV-M1-T3-001 precedent)"
+    }
+  ]
 }

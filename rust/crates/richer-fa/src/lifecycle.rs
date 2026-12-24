@@ -330,11 +330,7 @@ impl FactorAggregator {
         let (age, positions) = match self.states.get(token) {
             None => return false,
             Some(state) => {
-                let age = if state.created_at_ms != 0.0 {
-                    (now_ms - state.created_at_ms) / 60000.0
-                } else {
-                    0.0
-                };
+                let age = crate::util::state_age_minutes(state.created_at_ms, now_ms);
                 (age, state.position_count())
             }
         };
@@ -397,124 +393,55 @@ impl FactorAggregator {
         now_ms: TimeMs,
         needed_keys: Option<&[String]>,
     ) -> Result<Option<FactorMap>, FaError> {
+        // JS checks state existence before touching neededKeys.
         if !self.states.contains_key(token) {
             return Ok(None);
         }
         match needed_keys {
             None => Ok(self.build_factor_map(token, now_ms)),
             Some(keys) => {
-                let key_set: IndexSet<String> = keys.iter().cloned().collect();
-                // T4d §5.5 subset fast path: requested keys all inside the T4d
-                // 23-key fast list and no open positions -> compute the full
-                // path then project to the requested keys (values are identical
-                // to full by spec). Any key outside the list falls back to the
-                // slow `opts.neededKeys` full build (T4i completes the rest of
-                // the JS fast list).
-                let is_fast = key_set.iter().all(|k| {
-                    crate::types::SUBSET_FAST_T4D_KEYS.contains(&k.as_str())
-                        || crate::types::SUBSET_FAST_T4E_KEYS.contains(&k.as_str())
-                        || crate::types::SUBSET_FAST_T4F_KEYS.contains(&k.as_str())
-                        || crate::types::SUBSET_FAST_T4G_KEYS.contains(&k.as_str())
-                        || k == "platform"
-                });
+                let mut key_set_borrowed: crate::keys::FastKeySet =
+                    crate::keys::FastKeySet::with_capacity(keys.len());
+                let mut can_subset = true;
+                for k in keys {
+                    if !key_set_borrowed.insert_if_fast(k.as_str()) {
+                        can_subset = false;
+                    }
+                }
                 let no_positions = self
                     .states
                     .get(token)
                     .map(|s| s.position_count() == 0)
                     .unwrap_or(false);
-                if no_positions && is_fast {
+                if no_positions && can_subset {
                     if self.should_skip_tick_build(token, now_ms) {
                         return Ok(None);
                     }
-                    // T4g subset semantics: the JS `_buildSubsetFactorMap` path does
-                    // NOT advance mmShape state, only advances organic when
-                    // `secSinceOrganicShape` is requested, and only touches the
-                    // market minute memo when a market key is requested. The
-                    // current placeholder computes via the full build then projects,
-                    // so snapshot/restore those side effects around it (T4i will
-                    // replace this with a dedicated subset builder).
-                    let want_organic = key_set.contains("secSinceOrganicShape");
-                    let want_market = crate::market::MARKET_SNAPSHOT_FACTOR_KEYS
-                        .iter()
-                        .any(|k| key_set.contains(*k));
-                    let saved_state = self.states.get(token).map(|st| {
-                        (
-                            st._mm_shape_broken_since_ms,
-                            st._mm_shape_last_eval_ms,
-                            st._mm_shape_strict_broken_since_ms,
-                            st._mm_shape_strict_last_eval_ms,
-                            st._organic_shape_last_ms,
-                            st._organic_shape_last_eval_ms,
-                        )
-                    });
-                    let saved_market = if want_market {
-                        None
-                    } else {
-                        let mut guard = crate::lock_shared(&self.shared);
-                        match guard.market_regime.as_mut() {
-                            Some(m) => Some((m.snap_minute, m.snap.clone())),
-                            None => None,
-                        }
+                    let FactorAggregator {
+                        states,
+                        fp,
+                        shared,
+                        lifetime_volumes,
+                        ignore_launch_price_bnb,
+                        ..
+                    } = self;
+                    let state = match states.get_mut(token) {
+                        Some(s) => s,
+                        None => return Ok(None),
                     };
-                    let full = match self.build_factor_map(token, now_ms) {
-                        Some(f) => f,
-                        None => {
-                            if let Some((snap_minute, snap)) = saved_market {
-                                let mut guard = crate::lock_shared(&self.shared);
-                                if let Some(m) = guard.market_regime.as_mut() {
-                                    m.snap_minute = snap_minute;
-                                    m.snap = snap;
-                                }
-                            }
-                            if let (Some(st), Some(saved)) =
-                                (self.states.get_mut(token), saved_state)
-                            {
-                                st._mm_shape_broken_since_ms = saved.0;
-                                st._mm_shape_last_eval_ms = saved.1;
-                                st._mm_shape_strict_broken_since_ms = saved.2;
-                                st._mm_shape_strict_last_eval_ms = saved.3;
-                                if !want_organic {
-                                    st._organic_shape_last_ms = saved.4;
-                                    st._organic_shape_last_eval_ms = saved.5;
-                                }
-                            }
-                            return Ok(None);
-                        }
-                    };
-                    if let Some((snap_minute, snap)) = saved_market {
-                        let mut guard = crate::lock_shared(&self.shared);
-                        if let Some(m) = guard.market_regime.as_mut() {
-                            m.snap_minute = snap_minute;
-                            m.snap = snap;
-                        }
-                    }
-                    if let (Some(st), Some(saved)) = (self.states.get_mut(token), saved_state) {
-                        st._mm_shape_broken_since_ms = saved.0;
-                        st._mm_shape_last_eval_ms = saved.1;
-                        st._mm_shape_strict_broken_since_ms = saved.2;
-                        st._mm_shape_strict_last_eval_ms = saved.3;
-                        if !want_organic {
-                            st._organic_shape_last_ms = saved.4;
-                            st._organic_shape_last_eval_ms = saved.5;
-                        }
-                    }
-                    let mut out = FactorMap::new();
-                    for k in key_set.iter() {
-                        if let Some(v) = full.get(k.as_str()) {
-                            out.fields.insert(k.clone(), v.clone());
-                        }
-                    }
-                    if want_organic {
-                        for dep in crate::organic::ORGANIC_SHAPE_DEPENDENCY_KEYS {
-                            if !out.fields.contains_key(dep) {
-                                if let Some(v) = full.get(dep) {
-                                    out.fields.insert(dep.to_string(), v.clone());
-                                }
-                            }
-                        }
-                    }
-                    return Ok(Some(out));
+                    let mut shared_guard = crate::lock_shared(shared);
+                    let map = crate::subset::build_subset_factor_map_inner(
+                        state,
+                        now_ms,
+                        fp,
+                        &mut *shared_guard,
+                        lifetime_volumes,
+                        *ignore_launch_price_bnb,
+                        &key_set_borrowed,
+                    );
+                    return Ok(Some(map));
                 }
+                let key_set: IndexSet<String> = keys.iter().cloned().collect();
                 Ok(self.build_factor_map_with_needed(token, now_ms, Some(&key_set)))
             }
         }

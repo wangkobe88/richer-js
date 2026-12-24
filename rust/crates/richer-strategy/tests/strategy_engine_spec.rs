@@ -1691,14 +1691,17 @@ fn validate_pack_rules() {
     ]);
     // burstCooldown five exact messages
     assert_eq!(
-        validate_burst_cooldown_section(&JsVal::str("x")),
+        validate_burst_cooldown_section(&JsVal::str("x")).errors,
         vec!["burstCooldown 段形状非法（须为对象；{}=全默认启用）"]
     );
-    assert_eq!(validate_burst_cooldown_section(&js("{}")), Vec::<String>::new());
+    assert_eq!(
+        validate_burst_cooldown_section(&js("{}")).errors,
+        Vec::<String>::new()
+    );
     let bc = validate_burst_cooldown_section(&js(
         r#"{"check1Sec":0,"check1MinAbsorbBnb":-1,"check2ConfirmSec":0,"check2Sec":1,"check2MinAbsorbBnb":101}"#,
     ));
-    assert_eq!(bc, vec![
+    assert_eq!(bc.errors, vec![
         "burstCooldown.check1Sec 须为整数 [1,600]（批1 检查点秒）",
         "burstCooldown.check1MinAbsorbBnb 须为数值 [0,100]（批1 承接冷盘线 BNB）",
         "burstCooldown.check2ConfirmSec 须为整数 [1,600]（批2 枯竭确认窗秒）",
@@ -1707,17 +1710,17 @@ fn validate_pack_rules() {
     ]);
     // c2=1 <= c1=0 is false (no extra error); true comparison case tested below
     assert_eq!(
-        validate_burst_cooldown_section(&js(r#"{"check1Sec":15,"check2Sec":15}"#)),
+        validate_burst_cooldown_section(&js(r#"{"check1Sec":15,"check2Sec":15}"#)).errors,
         vec!["burstCooldown.check2Sec(15) 必须大于 check1Sec(15)——批2 观察段为空则快线/兜底永不可达"]
     );
     // null does not default -> int error, comparison c2=30 <= null(0) false
     assert_eq!(
-        validate_burst_cooldown_section(&js(r#"{"check1Sec":null}"#)),
+        validate_burst_cooldown_section(&js(r#"{"check1Sec":null}"#)).errors,
         vec!["burstCooldown.check1Sec 须为整数 [1,600]（批1 检查点秒）"]
     );
     // string numeric rejected
     assert_eq!(
-        validate_burst_cooldown_section(&js(r#"{"check1Sec":"15"}"#)),
+        validate_burst_cooldown_section(&js(r#"{"check1Sec":"15"}"#)).errors,
         vec!["burstCooldown.check1Sec 须为整数 [1,600]（批1 检查点秒）"]
     );
     // modules

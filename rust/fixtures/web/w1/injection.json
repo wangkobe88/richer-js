@@ -1,0 +1,64 @@
+{
+  "schema": "web-case/v1",
+  "id": "w1-injection",
+  "slice": "w1",
+  "description": "W1 injection surface: fixed Clock timestamp and FakeDb zero-call record",
+  "cases": [
+    {
+      "id": "w1-injection-clock-and-fake-db",
+      "request": {
+        "method": "GET",
+        "path": "/health",
+        "headers": {},
+        "query": {},
+        "body": null
+      },
+      "env": {
+        "API_TOKEN": null,
+        "ALLOWED_ORIGINS": null,
+        "SUPABASE_URL": "http://127.0.0.1:9",
+        "SUPABASE_ANON_KEY": "anon-key",
+        "SUPABASE_SERVICE_KEY": "svc-key"
+      },
+      "clock": {
+        "now_ms": 1700000000123
+      },
+      "fake_db": {
+        "state": {
+          "experiments": [
+            {
+              "id": "x",
+              "experiment_name": "row"
+            }
+          ]
+        },
+        "errors": {
+          "experiments.select": {
+            "message": "boom",
+            "code": "XX000",
+            "details": "d"
+          }
+        },
+        "calls": []
+      },
+      "expect": {
+        "status": 200,
+        "headers_subset": {
+          "vary": "Origin",
+          "access-control-allow-credentials": "true",
+          "content-type": "application/json; charset=utf-8",
+          "content-length": "76"
+        },
+        "json": {
+          "status": "ok",
+          "timestamp": "2023-11-14T22:13:20.123Z",
+          "service": "richer-js"
+        },
+        "raw_body": "{\"status\":\"ok\",\"timestamp\":\"2023-11-14T22:13:20.123Z\",\"service\":\"richer-js\"}",
+        "body_sha256": "1e4fdba70a163fdac98ff23b5e8b12e27964a341d04c8f0cf4bac664b6427b26",
+        "body_length": 76,
+        "db_calls": []
+      }
+    }
+  ]
+}

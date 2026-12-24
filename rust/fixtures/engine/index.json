@@ -1,0 +1,40 @@
+[
+  {
+    "id": "eng-gate0-gang-platform",
+    "file": "fixtures/eng-gate0-gang-platform.json",
+    "sha256": "c6c6c86cb6a605fea24fa7b8183cef05a52d8c6802c9bd3b10efd4a62510a8a4",
+    "areas": [
+      "gate0"
+    ],
+    "coverage": {
+      "pointTypes": [],
+      "sellPointTypes": [],
+      "gateArms": [],
+      "factorKeys": []
+    },
+    "tags": [
+      "gate0",
+      "rust-spec"
+    ],
+    "oracle": "rust-spec"
+  },
+  {
+    "id": "eng-gate0-legacy-leg-field",
+    "file": "fixtures/eng-gate0-legacy-leg-field.json",
+    "sha256": "62bbdc3424c5361693966274aaab1ba61b983ccd2bb31c8e91c1e3c00a5405ad",
+    "areas": [
+      "gate0"
+    ],
+    "coverage": {
+      "pointTypes": [],
+      "sellPointTypes": [],
+      "gateArms": [],
+      "factorKeys": []
+    },
+    "tags": [
+      "gate0",
+      "rust-spec"
+    ],
+    "oracle": "rust-spec"
+  }
+]

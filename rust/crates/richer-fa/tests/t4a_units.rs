@@ -274,29 +274,23 @@ fn t4a_key_lists_hashes_and_probe() {
     let shared = Arc::new(Mutex::new(SharedFaState::default()));
     let mut fa = FactorAggregator::new_simple(richer_fa::FaConfig::default(), shared);
     let keys = fa.get_factor_keys(1_700_000_000_000.0);
-    assert_eq!(keys.len(), 38 + 82 + 57 + 23 + 75 + 81 + 36 + 31);
+    assert_eq!(keys.len(), 38 + 82 + 57 + 23 + 75 + 81 + 36 + 31 + 67);
     for k in T4A_KEYS.iter().chain(GRADUAL_KEYS.iter()) {
         assert!(keys.contains(*k), "probe key missing {}", k);
     }
     assert_eq!(fa.get_pre_filter_skipped(), 0);
     assert!(fa.get_tracked_tokens().is_empty());
 
-    fa.set_pre_filter(Some(vec![richer_fa::AgeRange {
-        min_age_minutes: 5.0,
-        max_age_minutes: 10.0,
-    }]));
+    fa.set_pre_filter(Some(vec![richer_fa::AgeRange::from_number_bounds(5.0, 10.0)]));
     let keys_out = fa.get_factor_keys(1_700_000_000_000.0);
     assert_eq!(keys_out.len(), 23);
     assert_eq!(fa.get_pre_filter_skipped(), 1);
 
     let shared2 = Arc::new(Mutex::new(SharedFaState::default()));
     let mut fa2 = FactorAggregator::new_simple(richer_fa::FaConfig::default(), shared2);
-    fa2.set_pre_filter(Some(vec![richer_fa::AgeRange {
-        min_age_minutes: -1.0,
-        max_age_minutes: 10.0,
-    }]));
+    fa2.set_pre_filter(Some(vec![richer_fa::AgeRange::from_number_bounds(-1.0, 10.0)]));
     let keys_in = fa2.get_factor_keys(1_700_000_000_000.0);
-    assert_eq!(keys_in.len(), 38 + 82 + 57 + 23 + 75 + 81 + 36 + 31);
+    assert_eq!(keys_in.len(), 38 + 82 + 57 + 23 + 75 + 81 + 36 + 31 + 67);
     assert_eq!(fa2.get_pre_filter_skipped(), 0);
 }
 
@@ -1077,10 +1071,7 @@ fn prefilter_errors_and_emit_off() {
     assert_eq!(fa.drain_events().len(), 1);
 
     // preFilter boundary equality does not skip; NaN bounds never skip; negative age.
-    fa.set_pre_filter(Some(vec![richer_fa::AgeRange {
-        min_age_minutes: 2.0,
-        max_age_minutes: 10.0,
-    }]));
+    fa.set_pre_filter(Some(vec![richer_fa::AgeRange::from_number_bounds(2.0, 10.0)]));
     // createdAt=1000 => age at 60_000+1000=2min exactly => in range.
     let f = fa.build_factor_map("0xe", 121_000.0);
     assert!(f.is_some());
@@ -1088,10 +1079,7 @@ fn prefilter_errors_and_emit_off() {
     let f = fa.build_factor_map("0xe", 120_940.0); // age 1.999 -> skip
     assert!(f.is_none());
     assert_eq!(fa.get_pre_filter_skipped(), 1);
-    fa.set_pre_filter(Some(vec![richer_fa::AgeRange {
-        min_age_minutes: f64::NAN,
-        max_age_minutes: 10.0,
-    }]));
+    fa.set_pre_filter(Some(vec![richer_fa::AgeRange::from_number_bounds(f64::NAN, 10.0)]));
     // age 5min: !(5 < NaN || 5 > 10) = true -> not skipped.
     assert!(fa.build_factor_map("0xe", 301_000.0).is_some());
     // age 11min with NaN lower bound still skips via max bound.
@@ -1102,10 +1090,7 @@ fn prefilter_errors_and_emit_off() {
     fa.set_pre_filter(Some(vec![]));
     assert!(fa.get_pre_filter().is_none());
     // shouldSkipTickBuild shares predicate and count.
-    fa.set_pre_filter(Some(vec![richer_fa::AgeRange {
-        min_age_minutes: 5.0,
-        max_age_minutes: 10.0,
-    }]));
+    fa.set_pre_filter(Some(vec![richer_fa::AgeRange::from_number_bounds(5.0, 10.0)]));
     assert!(fa.should_skip_tick_build("0xe", 121_000.0));
     assert_eq!(fa.get_pre_filter_skipped(), 3);
     assert!(!fa.should_skip_tick_build("0xmissing", 121_000.0));
@@ -1225,7 +1210,7 @@ fn event_shape_and_first_price_fallback() {
     assert_eq!(ev.timestamp, 3_000.0);
     assert_eq!(ev.tx_hash.as_deref(), Some("0xabc"));
     assert_eq!(ev.log_index, Some(7));
-    assert_eq!(events[0].factors.len(), 38 + 82 + 57 + 75 + 81 + 36 + 31);
+    assert_eq!(events[0].factors.len(), 38 + 82 + 57 + 75 + 81 + 36 + 31 + 67);
 }
 
 #[test]
