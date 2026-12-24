@@ -6,6 +6,7 @@
 - 目标 crate：**richer-core**（`fa-shared-constants` 族；零 DB、零网络、无内部依赖，仅可依赖 richer-core 既有 `jsnum`/types）
 - 对应裁定：`docs/rust-migration/design/crate-dependency-adjudication.md` §2 #3/#4/#6/#8/#12/#13/#14/#15/#16、§3.2/§3.3、§4.1
 - 对应 `test-matrix.json`：见各节「测试锚」；多数条目当前为 `pending-triage` / `suggestedCrate=richer-analysis`，按裁定应同步为 `richer-core`（详见 §13）
+- QA 预审：`docs/rust-migration/gates/qa-m1-spec-review-core-leaves.md` §3 —— **PASS**（非阻塞勘误已全部清理：基线 F5 红注记 / Math.round 措辞 / fixture header 类型 / holder 用例归属 / sellPointTypes 7 项 / holder falsy / 行号主锚）；已与已录制 `rust/fixtures/core/fa-shared-constants.json`（**19 例**）逐例对齐（见 §12）
 - 范围纪律：只读分析，不改 JS；常量/字符串**逐字**对拍；标 `OPEN-QUESTION` 的由 Lead/用户裁定，不得擅自“优化”。
 
 ---
@@ -24,7 +25,7 @@
 | 8 | `src/trading-engine/core/burst-cooldown-exit.js`（202，仅常量部分） | `BURST_COOLDOWN_DEFAULTS`、`BURST_CREW_LOOKBACK_MS`、`BURST_CREW_WIN_MS`、`BURST_CREW_END_GRACE_MS`、`BURST_CREW_RING_MAX`（函数见 `fa-pure-monitors.md`） | `burst_cooldown_exit.rs`（同模块） | M1 / richer-core | FA（L88）、`FourMemeWssTradingEngine.js`、`BacktestEngine.js` |
 | 9 | `src/market-analysis/holder-concentration-factor.js`（120） | 全部导出（常量与 `judgeHolderConcentration`）——**实现规格归属后续 richer-fa T4h**，本节仅列精确值/引用面 | richer-fa `holder_concentration.rs` | M1 / **richer-fa（T4h）**，本 spec 仅引用登记 | FA L11980 lazy require（`bpHolderConcentration`）、`_test_holder_concentration_factor.cjs` |
 
-> 本 spec 不包含任何 pointType 判据正文、门臂新增或因子新逻辑；只锁定**共享常量/字符串生成器/纯判定**。`pointtype-arm-matrix.json` 中直接对应项：`sellCapLines`、`stallQuietHoldDefaults`、`activityHoldDefaults`、`marketMakerBuyTypes`、`sellPolicyValueDomain`、`sellPointTypes[7]`（常量值/生成文本来源）、factorKeys `bpHolderConcentration`/`secSinceEntrySmallSellBundle`/`entrySmallSellBundleWallets`。
+> 本 spec 不包含任何 pointType 判据正文、门臂新增或因子新逻辑；只锁定**共享常量/字符串生成器/纯判定**。`pointtype-arm-matrix.json` 中直接对应项：`sellCapLines`、`stallQuietHoldDefaults`、`activityHoldDefaults`、`marketMakerBuyTypes`、`sellPolicyValueDomain`、`sellPointTypes`（7 项，常量值/生成文本来源）、factorKeys `bpHolderConcentration`/`secSinceEntrySmallSellBundle`/`entrySmallSellBundleWallets`。
 
 ---
 
@@ -164,7 +165,7 @@ boughtByPointType != 'market_maker_rhythm_pit' AND boughtByPointType != 'mm_earl
 ### 4.3 下游消费者（全量核对）
 
 - 买侧：`point-type-router.js` L44-45 `const MM_BUY_TYPE_COND = marketMakerBuyTypeCondition();`（注册表 condition 生成）。
-- 卖侧：`sell-point-type-router.js` L99/L181 market_maker_loss、L195 mega_cap 条件模板；`mm-shape-monitor.js` L32 用 `MARKET_MAKER_BUY_TYPES` 拼 `_MM_POSITIVE_TYPE_RE`。
+- 卖侧：`sell-point-type-router.js` L99 require；`market_maker_loss` 与 `mega_cap` 的 `condition: () =>` 模板（约 L168–195，以符号名为主锚）使用 `marketMakerBuyTypeCondition()`；`mm-shape-monitor.js` L32 用 `MARKET_MAKER_BUY_TYPES` 拼 `_MM_POSITIVE_TYPE_RE`。
 - 卖门/过滤：`sell-gate-layer.js` L110 `isMarketMakerBuyType`；`factor-sell-filter.js` L101 `isMarketMakerBuyType`（`mmLossBrokenExempt`）；`stall-sell-leg.js` L24/L128/L133 用 `MARKET_MAKER_BUY_TYPES` 静态字面量识别做市卖腿 → `classifyExitKind` 归 `mm_exit`；`AbstractTradingEngine.js` L28/L3334/L3407/L3451 `isMarketMakerBuyType`。
 - 策略包/脚本：`scripts/deploy-trading-strategy.cjs`、`scripts/extract-matrix.cjs` 等条件文本来源。
 - 测试锚：`test/_test_mm_early_organic_absorption.cjs` D1/D3（13 项、新类型、条件包含、卖腿继承）、`test/_test_mm_early_sellpoint.cjs` E1（清单冻结、条件全文逐字）、`test/_test_mm_early_sellpoint_block.cjs` E1、`test/_test_t440_sell_split_legs.cjs` A3/A4（新清单、cond/notCond 全文）、`test/_test_entry_premise.cjs` L759-762（子集断言）、`test/_test_mm_breakdown_low_point.cjs` L32/L96。
@@ -318,7 +319,7 @@ const k = Math.round(bnb * SELL_CAP_USD_PER_BNB / 100) / 10;
 return `$${k}K`;
 ```
 
-- 算法逐字：先 `bnb * 745`，再 `/100`，`Math.round`（JS：`floor(x+0.5)`，负向 +∞ 半边；对正数即四舍五入到整数），再 `/10`，模板字符串转 number 为 JS `Number::toString`（1 位小数，尾零不输出：`10.0 → "10"`、`29.8 → "29.8"`、`0.0 → "0"`），前后缀 `$`/`K`。
+- 算法逐字：先 `bnb * 745`，再 `/100`，`Math.round`（**JS `Math.round` 语义，见 `js-numeric.md` §3.9；不可用 `floor(x+0.5)` 近似**——对 `0.49999999999999994` 等边界会错），再 `/10`，模板字符串转 number 为 JS `Number::toString`（1 位小数，尾零不输出：`10.0 → "10"`、`29.8 → "29.8"`、`0.0 → "0"`），前后缀 `$`/`K`。
 - 精确样例（Node 实测）：
 
 | 输入 `bnb` | 输出 |
@@ -336,12 +337,21 @@ return `$${k}K`;
 | 0.1 | `$0.1K` |
 | 0.67 | `$0.5K` |
 | 0.675 | `$0.5K` |
+| 0.067 | `$0K` |
+| 0.0672 | `$0.1K` |
+| 0.0001 | `$0K` |
+| 0.5 | `$0.4K` |
+| 9.999 | `$7.4K` |
+| 1000 | `$745K` |
 
-- 边界/js 数值语义：`bnb` 假设为非负有限数（注册表只传常量线）；非数/字符串会因 `*` 隐式转数（`'40' → 40`），`null → 0`，`NaN/Infinity` 语义按 JS 原式；Rust typed 入参 `f64`，若需 Value adapter 按 JS 强转。`0.67 * 745 / 100 = 4.9915` → `Math.round=5` → `0.5`；`0.675*745/100=5.02875` → `5` → `0.5`。**舍入必须用 JS `Math.round` 语义**（勿 Rust `.round()` 对负半值的差别；非负域一致，但保守统一用 jsnum）。
+（上表共 19 组，前 13 组为 spec 样例、后 6 组为已录制 fixture 的 edge 样例，全部与 `sell_cap_usd_note_table` 的 `results` 逐项一致。）
+
+- 边界/js 数值语义：`bnb` 假设为非负有限数（注册表只传常量线）；非数/字符串会因 `*` 隐式转数（`'40' → 40`），`null → 0`，`NaN/Infinity` 语义按 JS 原式；Rust typed 入参 `f64`，若需 Value adapter 按 JS 强转。`0.67 * 745 / 100 = 4.9915` → `Math.round=5` → `0.5`；`0.675*745/100=5.02875` → `5` → `0.5`。**舍入必须调用 `richer-core::jsnum` 的 JS `Math.round` 语义**（见 `js-numeric.md` §3.9；勿 Rust `.round()`，也不得用 `floor(x+0.5)` 替代）。
 - 生成文本（`sellPointTypeConditionText`，router 主体，作为本常量/条件生成器集成锚；M1-T2 锁逐字）：
   - `mega_cap` = `(` + `marketMakerBuyTypeCondition()` + `) AND marketCap >= 40 AND tokenAgeAtMcap40Sec <= 180`
   - `market_maker_loss` = `(` + `marketMakerBuyTypeCondition()` + `) AND profitPercent <= -25`
   - 其余（router 主体，行 L176-250）：`ultra_cap` = `marketCap >= 27`；`high_cap` = `marketCap >= 13.4`；`mid_cap` = `marketCap >= 8.1`；`low_cap` = `marketCap >= 6`；`normal` = `null`。
+  - **fixture 归属说明**：`sellPointTypeConditionText` 不在 `fa-shared-constants.json` 中录制（已录制 19 例无此 op），由 T2 `sell-point-type-router` 的 spec/fixture 覆盖；上述两段模板仅作跨 spec 集成锚，不能误当作已录制 fixture。
 - 下游消费者：
   - FA L95-96：`const _MEGA_CAP_MCAP_BNB = _SELL_CAP_LINES.megaCapBnb;`（=40；FA L2759、L4849 用于 `tokenAgeAtMcap40Sec` 首达 40 BNB 锁存；SPT mega_cap 条件引用 `tokenAgeAtMcap40Sec <= 180`，但 FA 不导入 `MEGA_CAP_FIRST_REACH_MAX_AGE_SEC`，条件字符串由 router 生成）；
   - router 主体（`sell-point-type-router.js`）使用 `SELL_CAP_LINES`/`MEGA_CAP_FIRST_REACH_MAX_AGE_SEC`/`sellCapUsdNote`/`SELL_POLICY_VALUE_DOMAIN`/`STALL_QUIET_HOLD_*`/`ACTIVITY_HOLD_DEFAULTS`；
@@ -377,7 +387,7 @@ const SELL_PASS_GATE_IDS = Object.freeze(['weak_zhuang']);
 - 消费者：`src/strategies/StrategyEngine.js` L204-206 lazy `require('../trading-engine/core/sell-gate-layer')` 校验检测腿 `passGate`；不在此白名单 → 返回 `{normalized:null, error: 'passGate 未知通过门 "<pass>"（可用：weak_zhuang）'}`（错误文案中 `SELL_PASS_GATE_IDS.join('/')`）。M3 `sell-gate-layer` 自身使用。
 - 裁定（adjudication §3.2 #2 / §3.3）：**下沉到 richer-core `sell_gate_ids.rs`**，`StrategyEngine`（richer-strategy）与 `sell-gate-layer`（M3）共同引用同一份，避免 `strategy→analysis→strategy` 环；不允许复制字面量。
 - 测试锚：`test/_test_weak_zhuang_system.cjs` L225 源码锁 `const SELL_PASS_GATE_IDS = Object.freeze(['weak_zhuang']);`；`test/_test_sell_gate_layer.cjs`（门层/通过门行为，M3）。
-- fixture：`sell_pass_gate_ids_exact_and_source`：值 `['weak_zhuang']`、length=1、frozen（jsOnly）、并登记来源文件（`sell-gate-layer.js` L147）与 StrategyEngine 错误文案插值。
+- fixture：`sell_pass_gate_ids_exact_and_source`：值 `['weak_zhuang']`、length=1、frozen（jsOnly）、登记来源文件/行号/源码原文（`sell-gate-layer.js` L147 `const SELL_PASS_GATE_IDS = Object.freeze(['weak_zhuang']);`）、`StrategyEngine.normalizeSellKind` 未知 passGate 错误文案 `passGate 未知通过门 "foo"（可用：weak_zhuang）` 与合法通过门归一结果 `{sellKind:'detection', passGate:'weak_zhuang'}`。
 - Rust API：`pub const SELL_PASS_GATE_IDS: [&str; 1] = ["weak_zhuang"];`（或 slice）；校验 helper 由 strategy 使用。
 
 ---
@@ -447,7 +457,7 @@ return typeof condText === 'string'
 
 ### 8.2 下游消费者
 
-- FA（L100-103 常量、L8832+ 块内集合与 `_curBlockSellBundleDump`、L8983+ `_entrySmallSellBundleFactors`）：
+- FA（L100-103 常量、L8832+ 块内集合与 `_curBlockSellBundleDump`〔约 L8976〕、`_entrySmallSellBundleFactors`〔约 L9025+〕；以符号名为准）：
   - 逐 tick 钱包块聚合中，单钱包本块累计卖额 `[MIN_WALLET_BNB, MAX_WALLET_BNB + 1e-9]` 才计合格；合格钱包数 ≥ `MIN_WALLETS`（10）进候选；
   - exact 事件：卖家合格钱包数 `q ≥ 10` 且 `(q - qNoPrior)/q <= MAX_PRIOR_BUY_SHARE + 1e-9`（前买占比 ≤20%+容差）；前买=`firstBuyBlock` 缺失或 `> 卖出块号` 的补集（即首次买入块号 ≤ 卖出块号算前买；同块先买后卖保守归前买）；
   - loose05 分支（`_curBlockSellBundleDump`）：块内卖方钱包数 `n ≥ MIN_WALLETS(5)` ∧ 无前买占比 `noPriorAll/n ≥ MIN_NO_PRIOR_BUY_SHARE - 1e-9` ∧ 块卖额 > 块买额 ∧ 全部卖方块内卖额中位 ≤ `MAX_MEDIAN_BNB(0.055)`；中位偶数取中间两数平均（升序排序后）；
@@ -489,7 +499,7 @@ pub fn is_entry_small_sell_bundle_exit_condition(cond_text: &str) -> bool;
 ### 8.3 fixture 清单（`fa-shared-constants.json`）
 
 1. `entry_small_sell_bundle_constants_leg_exact`：`ENTRY_SMALL_SELL_BUNDLE`、`ENTRY_SMALL_SELL_BUNDLE_LOOSE05`、`ENTRY_SMALL_SELL_BUNDLE_EXIT_CONDITION`、`ENTRY_SMALL_SELL_BUNDLE_EXIT_SELL_LEG` 全字段（含 description 全文、priority=0、maxExecutions=null、frozen jsOnly）。
-2. `entry_small_sell_bundle_signature_fn_table`：`isEntrySmallSellBundleExitCondition` 对 `LEG.condition`→true、`'secSinceEntrySmallSellBundle <= 30'`→true、`'x secSinceEntrySmallSellBundle_y'`→true、`'profitPercent <= -30'`→false、`''`→false、`null`→false、`undefined`→false、`123`→false、`{}`→false、`true`→false。
+2. `entry_small_sell_bundle_signature_fn_table`：已录制 13 组——`leg_condition`/`factor_with_operator`/`factor_embedded`/`factor_suffix_no_boundary`/`factor_only` → true；`other_condition`/`empty_string`/`null`/`undefined`/`number_123`/`object`/`boolean_true`/`array` → false（宽松 `includes`，无词边界；非 string 一律 false）。
 
 ---
 
@@ -548,7 +558,7 @@ BURST_CREW_RING_MAX = 2000;
 
 ### 10.2 `judgeHolderConcentration(a, vsLaunchPct) -> {level, bucket, branch, trace}`（L58-111）
 
-- 输入 `a`: `{posHolderCount, top1HoldCircPct, top1Top2HoldCircPct, top3HoldCircPct, sameBlockHoldCircPct, equalBandHoldCircPct, buyerWalletCount}`；每键经 `fin(v) = typeof number && Number.isFinite ? v : null`（字符串/NaN/Infinity/负？注意 `fin` 不拒负，负有限数保留）。`a` 为 null/undefined → `{}`（不抛）。`vsLaunchPct` 同样 `fin`。
+- 输入 `a`: `{posHolderCount, top1HoldCircPct, top1Top2HoldCircPct, top3HoldCircPct, sameBlockHoldCircPct, equalBandHoldCircPct, buyerWalletCount}`；每键经 `fin(v) = typeof number && Number.isFinite ? v : null`（字符串/NaN/Infinity → null；`fin` 不拒负，负有限数保留）。`a` 为 **falsy**（null/undefined/0/''/false/NaN）→ `a || {}` 统一走 `{}`（不抛）；非对象 truthy 值如数组按对象读属性得 undefined。`vsLaunchPct` 同样 `fin`。
 - `trace` 键序固定：`posHolderCount, top1HoldCircPct, top1Top2HoldCircPct, top3HoldCircPct, sameBlockHoldCircPct, equalBandHoldCircPct, buyerWalletCount, currentVsLaunchPct`（全部经 `fin`，缺失/null/非有限→null）。
 - 分支（严格按顺序）：
   1. 不可评：`holders === null || (top1 === null && top2 === null && top3 === null)` → `{level:null, bucket:null, branch:'unrated', trace}`（`bucket` 为 null，不是 `undefined`）。
@@ -563,7 +573,7 @@ BURST_CREW_RING_MAX = 2000;
   7. 返回 `{ level, bucket: LEVEL_BUCKETS[level], branch, trace }`（键序 `level, bucket, branch, trace`）。
 - 下游：FA L11980 lazy require（唯一 src 消费者）：`factors.bpHolderConcentration = _an ? judgeHolderConcentration({7 锚键取自 _an, 缺→null}, factors.currentVsLaunchPct ?? null).level : null;`（只取 `.level`）；条件串可直接引用 `bpHolderConcentration`（0-3 数值序；null 裸比较恒 false fail-closed）。
 - 测试锚：`test/_test_holder_concentration_factor.cjs` A1-A7（≥10 分层/恰线不过/轴 null）、B1-B4（6~9 佐证/无佐证）、C1-C4（≤5 一人控盘/豁免域）、D1-D5（价格豁免含破边/null）、E1-E4（全缺失/null/unrated/桶序）。
-- fixture（若保留在本文件共享清单）：`holder_concentration_constants_exact`、`holder_concentration_judge_table`（A1-A7/B1-B4/C1-C4/D1-D5/E1-E4 的输入/输出含 trace 逐键；T4h 可搬迁到 richer-fa fixture 并在此登记引用）。Rust 侧 `holder_concentration.rs`（richer-fa）保持 `fin` 逻辑与键序；trace 字段为空时显式 null。
+- fixture 归属（QA 非阻塞勘误已对齐）：`rust/fixtures/core/fa-shared-constants.json` **已录制** `holder_concentration_constants_exact` 与 `holder_concentration_judge_table`（A1-A7/B1-B4/C1-C4/D1-D5/E1-E4 的全分支输入/输出含 trace 逐键）。规范化归属：常量 + 已录制 judge 表当前唯一位于本文件（已录 19 例之一）；T4h 的 `docs/rust-migration/specs/richer-fa/holder-concentration-factor.md` 应**引用同一 fixture id/文件**，不得在 richer-fa fixture 再录一份造成双源漂移；若 Lead 批准把 judge 表迁入 richer-fa fixture，须同步删除本文件对应例并更新本 spec，迁移前以本文件已录制版本为准。Rust 侧 `holder_concentration.rs`（richer-fa）保持 `fin` 逻辑与键序；trace 字段为空时显式 null。
 
 ---
 
@@ -579,12 +589,14 @@ BURST_CREW_RING_MAX = 2000;
 
 ## 12. fixture 清单汇总（`rust/fixtures/core/fa-shared-constants.json`）
 
-文件头按 core-pure-modules §13.0.1 统一编码：
+**已录制文件**：`rust/fixtures/core/fa-shared-constants.json`（**19 例**，`generatedBy=scripts/rust-parity/record-core-shared-fixtures.cjs`，`nodeVersion=v23.4.0`，`baselineCommit=093732b3`，`sourceSha256` 逐源文件；本 spec 与已录制文件逐例对齐）。
+
+已录制文件头（`jsModule` 为**数组**，与旧 `core-pure-modules` 早期样例的单字符串不同；fixture loader 须同时允许 string 与 string[]，或按类型分支）：
 
 ```json
 {
   "schemaVersion": 1,
-  "file": "rust/fixtures/core/fa-shared-constants.json",
+  "file": "fa-shared-constants.json",
   "module": "richer-core::fa_shared_constants",
   "jsModule": [
     "src/trading-engine/pre-check/aggregator-routers.js",
@@ -598,32 +610,37 @@ BURST_CREW_RING_MAX = 2000;
     "src/market-analysis/holder-concentration-factor.js"
   ],
   "baselineCommit": "093732b3",
-  "fixtures": [ /* 下列各 case */ ]
+  "nodeVersion": "v23.4.0",
+  "generatedBy": "scripts/rust-parity/record-core-shared-fixtures.cjs",
+  "sourceSha256": { /* 九个源文件的 sha256 */ },
+  "consumerEvidence": { /* 跨模块消费证据（如 StrategyEngine normalizeSellKind 文案） */ },
+  "fixtures": [ /* 下列 19 例 */ ]
 }
 ```
 
-编码规则（与 `core-pure-modules.md` §13.0.1 一致）：缺失键 ≠ `null`；`NaN`/`±Infinity`/`-0`/`undefined`/`Set`/`Map`/错误用单键对象 `$jsNumber`/`$jsUndefined`/`$jsSet`/`$jsThrow` 编码；数组顺序敏感、对象键序无关；非浮点逐位一致、浮点 abs/rel ≤ 1e-9。
+编码规则（与 `core-pure-modules.md` §13.0.1 一致）：缺失键 ≠ `null`；`NaN`/`±Infinity`/`-0`/`undefined`/`Set`/`Map`/错误用单键对象 `$jsNumber`/`$jsUndefined`/`$jsSet`/`$jsThrow` 编码；数组顺序敏感、对象键序无关；非浮点逐位一致、浮点 abs/rel ≤ 1e-9。已录制用例形状：单次调用 `{ id, module, op, sourceTest, description, input, expected }`；真值表 `input:{cases:[{name,...}]}`、`expected:{results:[{name,result}]}`；仅 JS 可观测事实放可选 `jsOnly`（冻结/引用同一性/插入序/私有符号说明）。
 
-| fixture id | 覆盖输入/操作 | 关键 expected / jsOnly 注 |
-|---|---|---|
-| `routers_constants_exact` | `op:"AGGREGATOR_ROUTER_ADDRS"` | 9 项按序数组、size=9、全小写、GMGN 首项且 `has(GMGN_ROUTER_ADDR)=true`、`GMGN_ROUTER_ADDR` 值 |
-| `routers_lookup_case_contract` | raw `.has`：小写/混合/大写/非字符串/null/空串；consumer lower-case 查询 | 混合/大写 raw=false；consumer lower-case 后混合=true；非字符串 false |
-| `routers_gmgn_member` | `AGGREGATOR_ROUTER_ADDRS.has(GMGN_ROUTER_ADDR)` | true |
-| `mm_types_list_order_frozen` | `MARKET_MAKER_BUY_TYPES` | 13 项逐字顺序；length=13；jsOnly frozen=true |
-| `mm_condition_strings_exact` | `marketMakerBuyTypeCondition()` / `notMarketMakerBuyTypeCondition()` | 两段全文逐字（见 §4.2） |
-| `mm_is_type_truth_table` | 13 id + 非成员/空/null/数字/对象/尾空格 | true×13；其余全 false |
-| `act_stage_constants_and_cold_stage_table` | 常量 + `isColdStage` 20 组输入 | 80；79.999999 T/80 F/80.01 F/-1 T/null F/undefined F/"50" F/false F/NaN F/Infinity F/-Infinity F |
-| `cheat_level_scores_exact_table` | `CHEAT_LEVEL_SCORES` 全量 | 5 子对象逐键值与键集；无 `abnormal` |
-| `cheat_grade_projection_lookup` | FA 投影查表 | healthy→0/unhealthy→1/cheat→2/未知→null |
-| `sell_cap_lines_exact` | `SELL_CAP_LINES` | 5 键 exact；jsOnly frozen=true |
-| `sell_cap_usd_note_table` | `sellCapUsdNote`：40/27/13.4/8.1/6/100/1/5.6/0/0.001/0.1/0.67/0.675 | 见 §7.2 表（`$29.8K`…`$0.5K`） |
-| `sell_policy_domain_modes_defaults_exact` | `SELL_POLICY_VALUE_DOMAIN`、`STALL_QUIET_HOLD_MODES`、`STALL_QUIET_HOLD_DEFAULTS`、`ACTIVITY_HOLD_DEFAULTS` | 键/值/顺序/frozen jsOnly；DOMAIN 未冻结 |
-| `sell_pass_gate_ids_exact_and_source` | `SELL_PASS_GATE_IDS` | `['weak_zhuang']`、length=1、frozen；source 注释 `sell-gate-layer.js L147`（jsOnly） |
-| `entry_small_sell_bundle_constants_leg_exact` | 五个导出全量 | 含 description 全文、condition 全文、priority=0、maxExecutions=null、frozen |
-| `entry_small_sell_bundle_signature_fn_table` | `isEntrySmallSellBundleExitCondition` 10 组 | 见 §8.3-2 |
-| `burst_cooldown_constants_exact` | defaults + ring 常量 | `15/0.1/8/30/0.05`；`60000/5000/5000/2000`；frozen defaults |
-| `holder_concentration_constants_exact` | 12 常量 + `LEVEL_BUCKETS` | 见 §10.1（归属 T4h，可登记引用） |
-| `holder_concentration_judge_table` | A1-A7/B1-B4/C1-C4/D1-D5/E1-E4 输入 | 输出 `{level,bucket,branch,trace}` 逐键（归属 T4h，可搬迁） |
+| # | fixture id（与已录制 19 例一致） | 覆盖输入/操作 | 关键 expected / jsOnly 注 |
+|---:|---|---|---|
+| 1 | `routers_constants_exact` | 9 址 Set + GMGN 值 | 9 项按序数组、`size=9`、`isSet=true`、全小写 0x+40hex、GMGN 首项且 `has(GMGN)=true`、GMGN 值 |
+| 2 | `routers_lookup_case_contract` | raw `.has`（小写/全大写/混合/第二址/尾空格/空串/null/undefined/数字/布尔/对象/数组）+ consumer lower-case 查询（混合/大写/第二址/尾空格/null/undefined/数字/空串） | 20 条 results：raw 仅小写两项 true、其余 false；consumer lower-case 后混合/大写/第二址 true、其余 false |
+| 3 | `routers_gmgn_member` | `AGGREGATOR_ROUTER_ADDRS.has(GMGN_ROUTER_ADDR)` | `true` |
+| 4 | `mm_types_list_order_frozen` | `MARKET_MAKER_BUY_TYPES` 与 `MARKET_MAKER_BUY_TYPE_SET` | `types` 13 项逐字、`length=13`、`setEntries` 同序、`setSize=13`、`setOrderEqualsArray=true`；`jsOnly:{typesFrozen:true,setFrozen:false,setIsSet:true}` |
+| 5 | `mm_condition_strings_exact` | `marketMakerBuyTypeCondition()` / `notMarketMakerBuyTypeCondition()` | 两段全文逐字（见 §4.2） |
+| 6 | `mm_is_type_truth_table` | 13 id + `removed_market_maker_low_pit`/`removed_late_pit_shakeout_reclaim`/`normal`/`high_hold_retail`/空串/null/undefined/数字/布尔/对象/数组/尾空格/大写（26 条） | 13 成员 true；其余全 false |
+| 7 | `act_stage_constants_and_cold_stage_table` | `ACT_STAGE_HOT_MIN_ATH_VS_PCT` + 22 组 `isColdStage` 输入（79.999999/80/80.01/0/-0/-1/-50/79/81/null/undefined/'50'/'79.999999'/''/false/true/对象/数组/NaN/Infinity/-Infinity/no_arg） | 常量 80；仅有限 number 且 <80 为 true（含 `-0`、`-1`）；其余 false |
+| 8 | `cheat_level_scores_exact_table` | `CHEAT_LEVEL_SCORES` 全量 | 5 子对象逐键值与键序、`topKeys`/`subKeys` 数组、`hasAbnormalTopKey=false`、`hasAbnormalLevelKey=false`；`jsOnly:{frozen:false}` |
+| 9 | `cheat_grade_projection_lookup` | FA 投影片段查表（healthy/unhealthy/cheat/unknown/abnormal/''/null/undefined/数字/布尔，10 条） | healthy→0/unhealthy→1/cheat→2；其余全 null |
+| 10 | `sell_cap_lines_exact` | `SELL_CAP_LINES`、`SELL_CAP_USD_PER_BNB`、`MEGA_CAP_FIRST_REACH_MAX_AGE_SEC`、`SELL_POINT_TYPE_VERSION` | 5 键值+`SELL_CAP_LINES_keys` 键序、745、180、`SPT8`；`jsOnly:{SELL_CAP_LINES_frozen:true}` |
+| 11 | `sell_cap_usd_note_table` | `sellCapUsdNote` 19 组（13 spec + 6 edge：0.067/0.0672/0.0001/0.5/9.999/1000） | 见 §7.2 全表（`$29.8K`…`$745K`），每项 `{name,result}` |
+| 12 | `sell_policy_domain_modes_defaults_exact` | `SELL_POLICY_VALUE_DOMAIN`、`STALL_QUIET_HOLD_MODES`、`STALL_QUIET_HOLD_DEFAULTS`、`ACTIVITY_HOLD_DEFAULTS` | 6 键均单元素 `['skip']`、键序/values 长度、MODES/DEFAULTS 键序与值、`activityHoldDefaultsSameRefInSellGateLayer=true`、`stallQuietDefaultsModeEqualsModes0=true`；`jsOnly` 记 DOMAIN 及值数组未冻结、两 DEFAULTS/MODES 冻结 |
+| 13 | `sell_pass_gate_ids_exact_and_source` | `SELL_PASS_GATE_IDS` + 来源 + `StrategyEngine.normalizeSellKind` | `['weak_zhuang']`、length=1；`sourceFile`/`sourceLine=147`/`sourceLineText` 逐字；未知 `foo` 错误文案逐字；合法 `weak_zhuang` → `{sellKind:'detection',passGate:'weak_zhuang'},error:null`；`jsOnly:{frozen:true}` |
+| 14 | `entry_small_sell_bundle_constants_leg_exact` | 五导出全量 | 常量与键序、condition 全文、leg 全字段（含 description 全文、priority=0、maxExecutions=null、leg 键序）、`legConditionEqualsCondition=true`；`jsOnly` 三项 frozen=true |
+| 15 | `entry_small_sell_bundle_signature_fn_table` | `isEntrySmallSellBundleExitCondition` 13 组 | 见 §8.3-2（5 true / 8 false） |
+| 16 | `burst_cooldown_constants_exact` | defaults + 4 crew 常量 | `15/0.1/8/30/0.05`（含键序数组）；`60000/5000/5000/2000`；`jsOnly:{BURST_COOLDOWN_DEFAULTS_frozen:true}` |
+| 17 | `holder_concentration_constants_exact` | 12 常量 + `LEVEL_BUCKETS` + `exportNames` | 见 §10.1；`exportNames` 14 项；`jsOnly:{LEVEL_BUCKETS_frozen:false}`（归属 T4h，当前已录于本文件） |
+| 18 | `holder_concentration_judge_table` | A1-A7/B1-B4/C1-C4/D1-D5/E1-E4 全分支输入 | 输出 `{level,bucket,branch,trace}` 逐键（归属 T4h；当前**已录制于本文件**，T4h 引用同一文件/id，不双录） |
+| 19 | `frozen_flags_summary` | 全共享常量 `Object.isFrozen` 汇总 | `AGGREGATOR_ROUTER_ADDRS_frozen:false`、`MARKET_MAKER_BUY_TYPES_frozen:true`、`MARKET_MAKER_BUY_TYPE_SET_frozen:false`、`CHEAT_LEVEL_SCORES_frozen:false`、`SELL_CAP_LINES_frozen:true`、`SELL_POLICY_VALUE_DOMAIN_frozen:false`、6 个值数组 frozen 均 false、`STALL_QUIET_HOLD_MODES/DEFAULTS/ACTIVITY_HOLD_DEFAULTS` true、`SELL_PASS_GATE_IDS` true、entry-small 三对象 true、`BURST_COOLDOWN_DEFAULTS` true、`LEVEL_BUCKETS` false |
 
 ---
 
@@ -646,7 +663,7 @@ BURST_CREW_RING_MAX = 2000;
 
 ```bash
 node test/_test_gmgn_router_share.cjs
-node test/_test_fa_early_trades_factors.cjs
+node test/_test_fa_early_trades_factors.cjs   # 基线既有红：20 通过 / 1 失败（F5 源码锁 state 仍含 _earlyBuyBnb/_earlyFamousBuyBnb 两字段）；本文件相关 tradesRouterPct 断言全过，非本改动回归
 node test/_test_gmgn_user_pct_factor.cjs
 node test/_test_fa_deferred_wallet_feeding.cjs
 node test/_test_mm_early_organic_absorption.cjs
@@ -662,6 +679,8 @@ node test/_test_entry_small_sell_bundle_exit.cjs
 node test/_test_burst_cooldown_exit.cjs
 node test/_test_holder_concentration_factor.cjs   # 后续 T4h 前置锚
 ```
+
+基线状态注记（QA §0.1 实测，供回归判定，不视为本 spec 改动引入）：`_test_fa_early_trades_factors.cjs` 在基线 `093732b3` 即为 **20 通过 / 1 失败**（失败项 F5：`state` 仍有三字段 `_earlyBuyBnb/_earlyFamousBuyBnb`），但本文件相关的 router 因子断言通过；`_test_entry_premise.cjs` 整文件另有 I1 旧断言既有红（只看 L759-762 段）。其余本表测试在基线全绿。
 
 ### 13.3 inactive pointType / 门臂临时开启对拍
 
@@ -679,7 +698,7 @@ node test/_test_holder_concentration_factor.cjs   # 后续 T4h 前置锚
 
 ## 14. OPEN-QUESTIONS / 需 Lead 确认
 
-1. **`holder-concentration-factor.js` 归属**：裁定 §2 #15 / §3.3 为 `richer-fa`（T4h），但 `test-matrix.json` 当前 `suggestedCrate=richer-analysis`；请 Lead 同步台账并确认 T4h spec 文件名（本文 §10 仅引用面/精确值登记）。**无行为分歧**。
+1. **`holder-concentration-factor.js` 归属与 fixture**：裁定 §2 #15 / §3.3 为 `richer-fa`（T4h），但 `test-matrix.json` 当前 `suggestedCrate=richer-analysis`；请 Lead 同步台账并确认 T4h spec 文件名（本文 §10 仅引用面/精确值登记）。fixture 现状已录制 `holder_concentration_constants_exact`/`holder_concentration_judge_table` 于 `fa-shared-constants.json`（19 例之一）；规范化归属：常量+judge 表由本文件唯一持有，T4h 引用同文件同 id 不双录，若 Lead 批准迁移 judge 表，须同步删本文件对应例与本节/§12 行。**无行为分歧**。
 2. **`SELL_PASS_GATE_IDS` 落点**：裁定建议 core `sell_gate_ids.rs`（当前在 `sell-gate-layer.js`）；本 spec 按 core 写，M3 需同步改引用；若 Lead 决定改放 `richer-strategy`，仅路径变化、值与文案不变。
 3. **`market_maker_low_pit` 在 `MM_SHAPE_EXEMPT_BUY_TYPES` 中但不在 `MARKET_MAKER_BUY_TYPES`**：JS 现状（L52-65 注释称 Round 追加前清单，旧类型留档）且 `_test_mm_shape_monitor.cjs` 未单测该成员；本 spec 按源码锁定两者清单、不合并。请用户/Lead 知悉（若未来删除 `low_pit`，须同步改豁免清单与 fixture）。
 4. **`SELL_POLICY_VALUE_DOMAIN` 未冻结且 `spikeExempt` 值域只列 `'skip'`**：`'active'` 由 router 的 `validatePolicyDims`/覆盖逻辑处理；本常量 spec 原样保留，不将 `'active'` 加进数组（否则改变 `SELL_POLICY_VALUE_DOMAIN` 对拍值）。
