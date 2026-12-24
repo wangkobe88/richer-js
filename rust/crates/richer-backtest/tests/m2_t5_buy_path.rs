@@ -951,3 +951,55 @@ fn t6_b11_burst_cooldown_reason_desc_and_metadata() {
     // burstCooldownInfo (it lives only on the strategy object).
     assert!(sell_sig["metadata"].get("burstCooldownInfo").is_none());
 }
+
+
+#[test]
+fn t6_card_sizing_cooldown_partial_then_full() {
+    let buy = json!({
+        "id": "buy_1", "name": "BuyA", "action": "buy", "priority": 1,
+        "condition": "currentPrice > 0", "cards": 4
+    });
+    let sell = json!({
+        "id": "sell_cards", "name": "SellCards", "action": "sell", "priority": 1,
+        "condition": "currentPrice > 0", "bypassDebounce": true,
+        "cards": 2, "cooldownSec": 10
+    });
+    let mut init = base_init_legs(buy, sell);
+    init.per_card_bnb = Some(0.05);
+    let base = 1_700_000_000_000.0;
+    let (store, outcome) = run_engine(
+        init,
+        vec![
+            tick("0xt", base),
+            tick("0xt", base + 500.0),   // buy fire, first sell (2/4 cards)
+            tick("0xt", base + 2_500.0), // cooldown: sell leg skipped
+            tick("0xt", base + 12_000.0),// cooldown over: full close remaining 2/2 cards
+        ],
+    );
+    assert!(outcome.completed, "{:?}", outcome.error);
+    let g = store.lock().unwrap();
+    let sell_trades: Vec<_> = g
+        .rows_for("trades")
+        .into_iter()
+        .filter(|r| r["trade_direction"] == "sell")
+        .collect();
+    // partial sell + full close remaining (no force sell because position closed)
+    assert_eq!(sell_trades.len(), 2, "trades={:?}", g.rows_for("trades"));
+    let ct1 = &sell_trades[0]["metadata"]["cardTrade"];
+    assert_eq!(ct1["cards"].as_f64(), Some(2.0));
+    assert_eq!(ct1["before"].as_f64(), Some(4.0));
+    assert_eq!(ct1["after"].as_f64(), Some(2.0));
+    assert_eq!(sell_trades[0]["metadata"]["sellPercentage"].as_f64(), Some(0.5));
+    let ct2 = &sell_trades[1]["metadata"]["cardTrade"];
+    assert_eq!(ct2["cards"].as_f64(), Some(2.0));
+    assert_eq!(ct2["before"].as_f64(), Some(2.0));
+    assert_eq!(ct2["after"].as_f64(), Some(0.0));
+    assert_eq!(sell_trades[1]["metadata"]["sellPercentage"].as_f64(), Some(1.0));
+    // only one sell signal per actual execution (cooldown tick suppressed)
+    let sell_sigs: Vec<_> = g
+        .rows_for("strategy_signals")
+        .into_iter()
+        .filter(|r| r["action"] == "sell")
+        .collect();
+    assert_eq!(sell_sigs.len(), 2);
+}
