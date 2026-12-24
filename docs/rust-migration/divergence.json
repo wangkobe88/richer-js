@@ -176,7 +176,7 @@
       "id": "DIV-M6-003",
       "module": "richer-web/experiment create gang",
       "commit": "baseline 093732b3",
-      "summary": "Gate0 gang 不迁：POST /api/experiments platform='gang' 返回 400 fail-fast（platform=gang 已停用且不在 Gate 0 迁移范围（可选 fourmeme / flap / both）），删除 BAW 分支/gangWs 透传与校验；W4/W7 gang 仅历史只读兼容、live-wallets 历史 baw 只读；JS VALID_PLATFORMS 含 gang/BAW/gangWs",
+      "summary": "Gate0 gang 不迁：POST /api/experiments platform='gang' 返回 400 fail-fast（platform=gang 已停用且不在 Gate 0 迁移范围（可选 fourmeme / flap / both）），删除 BAW 分支/gangWs 透传与校验；W4/W7 gang 仅历史只读兼容、live-wallets 历史 baw 只读；JS VALID_PLATFORMS 含 gang/BAW/gangWs；非 gang 非法 platform 文案按 spec 可选列表 fourmeme/flap/both（JS baseline 含 gang）",
       "status": "accepted-lead (Lead 2026-12-25)"
     },
     {
@@ -204,8 +204,8 @@
       "id": "DIV-M6-007",
       "module": "richer-web/body content-encoding br",
       "commit": "baseline 093732b3",
-      "summary": "W1 边界：JS express.json 默认支持 brotli（合法 404、坏体 500 Decompression failed、空 500 unexpected end of file）；Rust W1 暂不实现 brotli（无新依赖），统一返回 500 unsupported content encoding \"br\"；W1 无消费请求体路由，W2 消费请求体前再评估是否实现或引入批准依赖",
-      "status": "accepted-lead (Lead 2026-12-25 W1 boundary)"
+      "summary": "W1+W2 边界（Lead 2026-12-25 扩展）：JS express.json 默认支持 brotli（合法 404/200、坏体 500 Decompression failed、空 500 unexpected end of file）；Rust 暂不实现 brotli（无离线可用依赖/不引入未批 crate），对 content-encoding: br 统一返回 500 unsupported content encoding \"br\"（W2 请求体路由同样显式留痕 fixture w2-create-body-br-valid，JS baseline 200）；后续 Gate/W 切片评估实现或引入批准解码依赖",
+      "status": "accepted-lead (Lead 2026-12-25 W1+W2 boundary)"
     },
     {
       "id": "DIV-M3-WALLET-004",
@@ -262,6 +262,20 @@
       "commit": "baseline 093732b3",
       "summary": "_badActionByHumanSet 全局单例改为显式快照注入（Option<&HashSet>）；加载/TTL 留适配层；无行为 divergence",
       "status": "accepted-lead (spec §15)"
+    },
+    {
+      "id": "DIV-M6-008",
+      "module": "richer-web/db HTTP adapter (curl)",
+      "commit": "baseline 093732b3",
+      "summary": "生产 PostgREST adapter 使用系统 curl 子进程（离线无 O-15 HTTP crate 且不新增依赖；复用 richer-supabase 需扩展其缺 headers/count/head/range/update/delete/maybeSingle）：service key/URL 走 0600 临时 curl -K 配置文件（Drop 删除）不进 argv、body 走 stdin、启动 check_curl_available fail-fast、exit28 映射 72s 超时文案、无 shell 插值；纯逻辑/测试 FakeDb 零网络；后续可用 O-15 批准 HTTP crate 替换 adapter",
+      "status": "accepted-lead (Lead 2026-12-25 temporary adapter safety-reviewed)"
+    },
+    {
+      "id": "DIV-M6-009",
+      "module": "richer-web/encryption key missing",
+      "commit": "baseline 093732b3",
+      "summary": "OQ-16：JS CryptoUtils 缺 ENCRYPTION_KEY 生成临时 key（重启不可解）；Rust 加密操作缺 key fail-fast 500 文案「未设置 ENCRYPTION_KEY，无法加密敏感数据（请在 config/.env 配置固定密钥）」零 DB 调用（fixture 记 js_baseline 200）",
+      "status": "accepted-lead (Lead 2026-12-25 OQ-16 safety)"
     }
   ]
 }
