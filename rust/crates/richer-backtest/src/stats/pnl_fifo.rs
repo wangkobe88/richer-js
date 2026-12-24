@@ -346,13 +346,38 @@ fn same_value_zero(a: &JsonValue, b: &JsonValue) -> bool {
     }
 }
 
+/// Higher-level trades source trait (ST3): allows injecting an already-resolved
+/// source/error without DB-query-shaped wrapping (mirrors JS `svc.getTrades`).
+pub trait TradesSource {
+    fn get_trades(&mut self, experiment_id: &str) -> Result<Vec<JsonValue>, StatsError>;
+}
+
+pub struct RepoTradesSource<'a> {
+    pub repo: &'a mut dyn TradesRepository,
+}
+
+impl<'a> TradesSource for RepoTradesSource<'a> {
+    fn get_trades(&mut self, experiment_id: &str) -> Result<Vec<JsonValue>, StatsError> {
+        get_trades(self.repo, experiment_id)
+    }
+}
+
 /// `calculateExperimentStats(experimentId)`.
 pub fn calculate_experiment_stats(
     repo: &mut dyn TradesRepository,
     experiment_id: &str,
     clock: &dyn Clock,
 ) -> Result<ExperimentStats, StatsError> {
-    let trades_data = get_trades(repo, experiment_id)?;
+    let mut source = RepoTradesSource { repo };
+    calculate_experiment_stats_with_source(&mut source, experiment_id, clock)
+}
+
+pub fn calculate_experiment_stats_with_source(
+    source: &mut dyn TradesSource,
+    experiment_id: &str,
+    clock: &dyn Clock,
+) -> Result<ExperimentStats, StatsError> {
+    let trades_data = source.get_trades(experiment_id)?;
     let now_iso = || {
         time_iso::format_now_iso(clock.now_ms())
             .unwrap_or_else(|_| "1970-01-01T00:00:00.000Z".to_string())
@@ -410,4 +435,9 @@ pub fn format_stats_failure_line(message: &str) -> String {
 pub fn format_calculate_failure_message(experiment_id: &str) -> String {
     let _ = js_string_of(Some(&JsonValue::String(experiment_id.to_string())));
     format!("计算实验统计数据失败 {}:", experiment_id)
+}
+
+/// Full console.error line: `计算实验统计数据失败 <id>: Error: <message>`.
+pub fn format_calculate_console_error(experiment_id: &str, error_name: &str, message: &str) -> String {
+    format!("计算实验统计数据失败 {}: {}: {}", experiment_id, error_name, message)
 }

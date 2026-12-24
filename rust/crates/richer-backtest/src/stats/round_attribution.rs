@@ -444,6 +444,12 @@ pub const TYPE_TABLE_HEADER: &str =
 /// `printTypeTable(title, byType)` text (lines joined by `\n`; first line is
 /// `\n<title>` matching console.log's leading newline).
 pub fn format_type_table(title: &str, by_type: &[(String, TypeAgg)]) -> String {
+    format_type_table_lines(title, by_type).join("\n")
+}
+
+/// Console.log argument lines corresponding to `printTypeTable(title, byType)`
+/// (first argument includes the leading newline).
+pub fn format_type_table_lines(title: &str, by_type: &[(String, TypeAgg)]) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
     lines.push(format!("\n{}", title));
     lines.push(TYPE_TABLE_HEADER.to_string());
@@ -503,7 +509,7 @@ pub fn format_type_table(title: &str, by_type: &[(String, TypeAgg)]) -> String {
     let win_round = jsnum::round(w_total as f64 / js_math_max(1.0, n_total as f64) * 100.0);
     let roi = p_total / js_math_max(1e-9, c_total) * 100.0;
     lines.push(format!(
-        "{} | {} {}% | {} | {} | {}%",
+        "{} | {} {}% | {} | {} | {}% |",
         pad_end("合计（回合口径）", 26),
         pad_start(&js_json::json_number_display(n_total as f64), 3),
         pad_start(&js_json::json_number_display(win_round), 3),
@@ -511,7 +517,7 @@ pub fn format_type_table(title: &str, by_type: &[(String, TypeAgg)]) -> String {
         pad_start(&fixed(c_total, 2), 8),
         pad_start(&fixed(roi, 2), 13)
     ));
-    lines.join("\n")
+    lines
 }
 
 /// Per-experiment summary line printed by CLI.

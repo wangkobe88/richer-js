@@ -5,8 +5,8 @@
 //! limits 100/500, 4-phase flush order, bounded concurrent signal updates,
 //! retry/downgrade ERROR semantics. Synchronous core (no tokio offline).
 
-use std::cell::RefCell;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Condvar, Mutex};
 
 use richer_core::jsnum;
 use richer_core::Clock;
@@ -433,14 +433,17 @@ impl WriteBufferStats {
     }
 }
 
-struct CallResult {
-    ok: bool,
-    error: Option<DbError>,
-    attempts: usize,
+#[derive(Debug, Clone, PartialEq)]
+pub struct DbCallResult {
+    pub ok: bool,
+    pub error: Option<DbError>,
+    pub attempts: usize,
 }
 
+/// Single write call + transient backoff retry (spec §3.5); never throws.
+/// Public so fixture parity / adapter layers can exercise the exact classifier/retry contract.
 #[allow(clippy::too_many_arguments)]
-fn db_call_with_retry<S: WriteSink, F: Fn() -> Result<(), DbError>>(
+pub fn db_call_with_retry<F: Fn() -> Result<(), DbError>>(
     logger: Option<&dyn Logger>,
     sleeper: &dyn Sleeper,
     opts: &WriteBufferOptions,
@@ -448,13 +451,13 @@ fn db_call_with_retry<S: WriteSink, F: Fn() -> Result<(), DbError>>(
     op: &str,
     table: &str,
     f: F,
-) -> CallResult {
-    let _ = std::marker::PhantomData::<S>;
+) -> DbCallResult {
+    let _ = std::marker::PhantomData::<()>;
     let mut last_error: Option<DbError> = None;
     for attempt in 1..=opts.db_write_max_attempts {
         match f() {
             Ok(()) => {
-                return CallResult {
+                return DbCallResult {
                     ok: true,
                     error: None,
                     attempts: attempt,
@@ -466,7 +469,7 @@ fn db_call_with_retry<S: WriteSink, F: Fn() -> Result<(), DbError>>(
         }
         let transient = is_transient_db_error(last_error.as_ref());
         if !transient || attempt >= opts.db_write_max_attempts {
-            return CallResult {
+            return DbCallResult {
                 ok: false,
                 error: last_error,
                 attempts: attempt,
@@ -494,7 +497,7 @@ fn db_call_with_retry<S: WriteSink, F: Fn() -> Result<(), DbError>>(
             sleeper.sleep_ms(jsnum::round(delay) as u64);
         }
     }
-    CallResult {
+    DbCallResult {
         ok: false,
         error: last_error,
         attempts: opts.db_write_max_attempts,
@@ -506,18 +509,20 @@ fn db_call_with_retry<S: WriteSink, F: Fn() -> Result<(), DbError>>(
 pub struct BacktestWriteBuffer<'a, S: WriteSink> {
     sink: &'a S,
     logger: Option<&'a dyn Logger>,
-    clock: &'a dyn Clock,
+    clock: &'a (dyn Clock + Sync),
     sleeper: &'a dyn Sleeper,
     opts: WriteBufferOptions,
-    inner: RefCell<Inner>,
-    in_flush: AtomicBool,
+    inner: Mutex<Inner>,
+    /// Serializes concurrent flush calls (JS `_flushChain` queue semantics).
+    flush_gate: Mutex<bool>,
+    flush_cv: Condvar,
 }
 
 impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
     pub fn new(
         sink: &'a S,
         logger: Option<&'a dyn Logger>,
-        clock: &'a dyn Clock,
+        clock: &'a (dyn Clock + Sync),
         sleeper: &'a dyn Sleeper,
         opts: WriteBufferOptions,
     ) -> Self {
@@ -527,8 +532,9 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
             clock,
             sleeper,
             opts,
-            inner: RefCell::new(Inner::default()),
-            in_flush: AtomicBool::new(false),
+            inner: Mutex::new(Inner::default()),
+            flush_gate: Mutex::new(false),
+            flush_cv: Condvar::new(),
         }
     }
 
@@ -537,15 +543,18 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
     }
 
     pub fn is_flushing(&self) -> bool {
-        self.in_flush.load(Ordering::SeqCst)
+        *self.flush_gate.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     pub fn pending_count(&self) -> usize {
-        self.inner.borrow().pending_count()
+        self.inner
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .pending_count()
     }
 
     pub fn add_signal_insert(&self, db_data: JsonValue) {
-        let mut inner = self.inner.borrow_mut();
+        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         // Seed accumulator: `{...dbData.metadata, ...prev}` (update keys win if any).
         if let Some(id) = obj_get(&db_data, "id").filter(|v| v.truthy()).cloned() {
             if let Some(md) = truthy_metadata(&db_data) {
@@ -561,29 +570,39 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
     }
 
     pub fn add_trade_insert(&self, db_data: JsonValue) {
-        self.inner.borrow_mut().pending_trade_inserts.push(db_data);
+        self.inner
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .pending_trade_inserts
+            .push(db_data);
     }
 
     pub fn add_snapshot_insert(&self, snapshot_data: JsonValue) {
         self.inner
-            .borrow_mut()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
             .pending_snapshot_inserts
             .push(snapshot_data);
     }
 
     pub fn add_token_insert(&self, db_data: JsonValue) {
-        self.inner.borrow_mut().pending_token_inserts.push(db_data);
+        self.inner
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .pending_token_inserts
+            .push(db_data);
     }
 
     pub fn add_token_status_update(&self, entry: TokenStatusUpdate) {
         self.inner
-            .borrow_mut()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
             .pending_token_status_updates
             .push(entry);
     }
 
     pub fn add_signal_update(&self, signal_id: JsonValue, update_data: JsonValue) {
-        let mut inner = self.inner.borrow_mut();
+        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         let mut update = update_data;
         if let Some(update_md) = truthy_metadata(&update) {
             // 1) merge into pending insert row metadata (in place) when found
@@ -593,8 +612,8 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
                     .map(|id| crate::tick_cache::codec::js_strict_equal(id, &signal_id))
                     .unwrap_or(false)
             }) {
-                if let Some(insert_md) = truthy_metadata(insert_row) {
-                    let merged = obj_spread(&insert_md, &update_md);
+                let merged_opt = truthy_metadata(insert_row).map(|insert_md| obj_spread(&insert_md, &update_md));
+                if let Some(merged) = merged_opt {
                     obj_set(insert_row, "metadata", merged.clone());
                     merged_for_update = Some(merged);
                 }
@@ -640,7 +659,7 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
 
     /// Swap-then-write primitive: detach all pending arrays synchronously.
     pub fn take_batch(&self) -> PendingBatch {
-        let mut inner = self.inner.borrow_mut();
+        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         PendingBatch {
             signal_inserts: std::mem::take(&mut inner.pending_signal_inserts),
             trade_inserts: std::mem::take(&mut inner.pending_trade_inserts),
@@ -651,11 +670,82 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
         }
     }
 
+    /// Debug/parity snapshot of pending queues, metadata accumulator and flush gate
+    /// (mirrors JS `snapInternals` in fixture harness).
+    pub fn snapshot_json(&self) -> JsonValue {
+        let flushing = *self.flush_gate.lock().unwrap_or_else(|e| e.into_inner());
+        let inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let key_json = |k: &MetaKey| -> JsonValue {
+            match k {
+                MetaKey::Null => JsonValue::Null,
+                MetaKey::Bool(b) => JsonValue::Bool(*b),
+                MetaKey::Number(bits) => JsonValue::Number(f64::from_bits(*bits)),
+                MetaKey::String(s) => JsonValue::String(s.clone()),
+                MetaKey::Other(_) => JsonValue::Null,
+            }
+        };
+        let meta_acc = JsonValue::Array(
+            inner
+                .signal_meta_acc
+                .iter()
+                .map(|(k, v)| JsonValue::Array(vec![key_json(k), v.clone()]))
+                .collect(),
+        );
+        let pending_updates = JsonValue::Array(
+            inner
+                .pending_signal_updates
+                .iter()
+                .map(|u| {
+                    JsonValue::Object(vec![
+                        ("signalId".into(), u.signal_id.clone()),
+                        ("updateData".into(), u.update_data.clone()),
+                    ])
+                })
+                .collect(),
+        );
+        JsonValue::Object(vec![
+            ("pendingCount".into(), JsonValue::Number(inner.pending_count() as f64)),
+            (
+                "pending".into(),
+                JsonValue::Object(vec![
+                    ("signals".into(), JsonValue::Number(inner.pending_signal_inserts.len() as f64)),
+                    ("trades".into(), JsonValue::Number(inner.pending_trade_inserts.len() as f64)),
+                    ("snapshots".into(), JsonValue::Number(inner.pending_snapshot_inserts.len() as f64)),
+                    ("updates".into(), JsonValue::Number(inner.pending_signal_updates.len() as f64)),
+                    ("tokens".into(), JsonValue::Number(inner.pending_token_inserts.len() as f64)),
+                    ("tokenStatus".into(), JsonValue::Number(inner.pending_token_status_updates.len() as f64)),
+                ]),
+            ),
+            ("metaAcc".into(), meta_acc),
+            (
+                "pendingSignalInserts".into(),
+                JsonValue::Array(inner.pending_signal_inserts.clone()),
+            ),
+            ("pendingSignalUpdates".into(), pending_updates),
+            ("flushChainActive".into(), JsonValue::Bool(flushing)),
+        ])
+    }
+
     pub fn flush(&self, experiment_id: &str) -> WriteBufferStats {
-        self.in_flush.store(true, Ordering::SeqCst);
+        // Serialize concurrent flushes: wait while a prior flush is in flight
+        // (before swapping pending arrays, matching JS `while (_flushChain) await`).
+        {
+            let mut gate = self.flush_gate.lock().unwrap_or_else(|e| e.into_inner());
+            while *gate {
+                gate = self
+                    .flush_cv
+                    .wait(gate)
+                    .unwrap_or_else(|e| e.into_inner());
+            }
+            *gate = true;
+        }
         let batch = self.take_batch();
         let stats = self.do_flush(&batch, experiment_id);
-        self.in_flush.store(false, Ordering::SeqCst);
+        {
+            let mut gate = self.flush_gate.lock().unwrap_or_else(|e| e.into_inner());
+            *gate = false;
+            self.flush_cv.notify_all();
+        }
         stats
     }
 
@@ -687,17 +777,46 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
             stats.signals_inserted =
                 self.batch_insert("strategy_signals", &batch.signal_inserts, experiment_id);
         }
-        // Phase 2: remaining INSERTs (JS Promise.all; sequential here preserves order)
-        if !batch.trade_inserts.is_empty() {
-            stats.trades_inserted = self.batch_insert("trades", &batch.trade_inserts, experiment_id);
-        }
-        if !batch.snapshot_inserts.is_empty() {
-            stats.snapshots_inserted =
-                self.batch_insert("portfolio_snapshots", &batch.snapshot_inserts, experiment_id);
-        }
-        if !batch.token_inserts.is_empty() {
-            stats.tokens_inserted =
-                self.batch_insert("experiment_tokens", &batch.token_inserts, experiment_id);
+        // Phase 2: remaining INSERTs (JS Promise.all; tables independent).
+        // Deterministic round-robin across tables: first batch of each table in
+        // launch order (trades, portfolio_snapshots, experiment_tokens), then next
+        // batches — matches the JS async mock call sequence in fixtures.
+        {
+            let tables: [(&str, &[JsonValue]); 3] = [
+                ("trades", &batch.trade_inserts),
+                ("portfolio_snapshots", &batch.snapshot_inserts),
+                ("experiment_tokens", &batch.token_inserts),
+            ];
+            let max_batches = tables
+                .iter()
+                .map(|(t, rows)| {
+                    let limit = batch_limit_for(t);
+                    if rows.is_empty() {
+                        0
+                    } else {
+                        (rows.len() + limit - 1) / limit
+                    }
+                })
+                .max()
+                .unwrap_or(0);
+            for b in 0..max_batches {
+                for (table, rows) in tables.iter() {
+                    let limit = batch_limit_for(table);
+                    let start = b * limit;
+                    if start >= rows.len() {
+                        continue;
+                    }
+                    let end = (start + limit).min(rows.len());
+                    let inserted =
+                        self.insert_batch(table, &rows[start..end], b + 1, experiment_id);
+                    match *table {
+                        "trades" => stats.trades_inserted += inserted,
+                        "portfolio_snapshots" => stats.snapshots_inserted += inserted,
+                        "experiment_tokens" => stats.tokens_inserted += inserted,
+                        _ => {}
+                    }
+                }
+            }
         }
         // Phase 3: signal UPDATEs (after INSERT)
         if !batch.signal_updates.is_empty() {
@@ -741,9 +860,22 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
         let mut i = 0usize;
         while i < records.len() {
             let end = (i + limit).min(records.len());
-            let batch = &records[i..end];
-            let batch_no = i / limit + 1;
-            let r = db_call_with_retry::<S, _>(
+            inserted += self.insert_batch(table, &records[i..end], i / limit + 1, experiment_id);
+            i += limit;
+        }
+        inserted
+    }
+
+    fn insert_batch(
+        &self,
+        table: &str,
+        batch: &[JsonValue],
+        batch_no: usize,
+        experiment_id: &str,
+    ) -> usize {
+        let mut inserted = 0usize;
+        {
+            let r = db_call_with_retry(
                 self.logger,
                 self.sleeper,
                 &self.opts,
@@ -753,9 +885,7 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
                 || self.sink.insert(table, batch),
             );
             if r.ok {
-                inserted += batch.len();
-                i += limit;
-                continue;
+                return batch.len();
             }
             let error = r.error.clone().unwrap_or_else(|| DbError::message("unknown"));
             let attempt_note = if r.attempts > 1 {
@@ -772,12 +902,11 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
                 ),
             );
             if is_transient_db_error(Some(&error)) {
-                i += limit;
-                continue;
+                return 0;
             }
             // Deterministic error: downgrade to single-row inserts
             for record in batch {
-                let sr = db_call_with_retry::<S, _>(
+                let sr = db_call_with_retry(
                     self.logger,
                     self.sleeper,
                     &self.opts,
@@ -820,7 +949,6 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
                     );
                 }
             }
-            i += limit;
         }
         inserted
     }
@@ -849,7 +977,7 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
                         break;
                     }
                     let u = &updates[idx];
-                    let r = db_call_with_retry::<S, _>(
+                    let r = db_call_with_retry(
                         logger,
                         sleeper,
                         opts,
@@ -895,7 +1023,7 @@ impl<'a, S: WriteSink> BacktestWriteBuffer<'a, S> {
         for u in updates {
             let updated_at = time_iso::format_now_iso(self.clock.now_ms())
                 .unwrap_or_else(|_| "1970-01-01T00:00:00.000Z".to_string());
-            let r = db_call_with_retry::<S, _>(
+            let r = db_call_with_retry(
                 self.logger,
                 self.sleeper,
                 &self.opts,

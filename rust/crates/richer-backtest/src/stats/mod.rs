@@ -2,6 +2,7 @@
 
 pub mod compare;
 pub mod hourly_pure;
+pub mod hourly_service;
 pub mod pnl_fifo;
 pub mod round_attribution;
 

@@ -5,7 +5,7 @@
 //! over `richer-supabase` with exactly the shapes described below.
 
 use crate::js_json::{self, JsonValue};
-use crate::logging::Logger;
+use crate::logging::{LogLevel, Logger};
 use crate::runtime::Sleeper;
 use crate::tick_cache::codec::{TickCacheError, TickRow};
 use crate::tick_cache::state::TickSource;
@@ -181,6 +181,9 @@ pub struct DbTickSource<'a, C: TickQueryClient> {
     pub sleeper: &'a dyn Sleeper,
     pub logger: Option<&'a dyn Logger>,
     pub experiment_id: Option<String>,
+    pub processed_data_points: usize,
+    /// Head anchor fetched up front (engine loader two-platform ordering seam).
+    pub prefetched_head: Option<f64>,
 }
 
 impl<'a, C: TickQueryClient> DbTickSource<'a, C> {
@@ -203,6 +206,8 @@ impl<'a, C: TickQueryClient> DbTickSource<'a, C> {
             sleeper,
             logger: None,
             experiment_id: None,
+            processed_data_points: 0,
+            prefetched_head: None,
         }
     }
 
@@ -262,12 +267,32 @@ impl<'a, C: TickQueryClient> TickSource for DbTickSource<'a, C> {
     }
 
     fn fetch_rows(&mut self, after_id: f64) -> Result<Vec<TickRow>, TickCacheError> {
-        let case = self.case_collection_id.clone();
-        let head = self
-            .with_retry(PAGE_ATTEMPTS, "wss_price_ticks 表头锚获取失败", |client| {
-                client.head_id(case.as_deref())
-            })?
-            .unwrap_or(0.0);
+        let head = match self.prefetched_head.take() {
+            Some(h) => h,
+            None => self.fetch_head_tick_id()?,
+        };
+        self.fetch_rows_with_head(after_id, head)
+    }
+}
+
+impl<'a, C: TickQueryClient> DbTickSource<'a, C> {
+    /// `_fetchPlatformTicksRows` body given an already-fetched head anchor.
+    pub fn fetch_rows_with_head(&mut self, after_id: f64, head: f64) -> Result<Vec<TickRow>, TickCacheError> {
+        if let Some(l) = self.logger {
+            l.log(
+                LogLevel::Info,
+                self.experiment_id.as_deref(),
+                "BacktestEngine",
+                &format!(
+                    "{} ticks 装载锚定 headId={}（闭区间 ({}, {}]，{} token）",
+                    self.platform,
+                    js_json::json_number_display(head),
+                    js_json::json_number_display(after_id),
+                    js_json::json_number_display(head),
+                    self.tokens.len()
+                ),
+            );
+        }
         let queries = build_count_fetch_queries(&self.tokens, &self.platform, after_id, head);
         let mut rows: Vec<TickRow> = Vec::new();
         for q in queries {
@@ -275,9 +300,16 @@ impl<'a, C: TickQueryClient> TickSource for DbTickSource<'a, C> {
         }
         Ok(rows)
     }
-}
 
-impl<'a, C: TickQueryClient> DbTickSource<'a, C> {
+    /// `_fetchHeadTickId`: table head (max id) with up to 3 attempts; empty -> 0.
+    pub fn fetch_head_tick_id(&mut self) -> Result<f64, TickCacheError> {
+        let case = self.case_collection_id.clone();
+        let head = self.with_retry(PAGE_ATTEMPTS, "wss_price_ticks 表头锚获取失败", |client| {
+            client.head_id(case.as_deref())
+        })?;
+        Ok(head.unwrap_or(0.0))
+    }
+
     fn guard(&self, rows: &[TickRow]) -> Result<(), TickCacheError> {
         guard_max_rows(self.prior_row_count, rows.len(), self.max_tick_rows)
     }
@@ -301,9 +333,11 @@ impl<'a, C: TickQueryClient> DbTickSource<'a, C> {
             return Ok(());
         }
         if count <= TICK_UNORDERED_LIMIT as f64 && page.data.len() as f64 == count {
+            let n = page.data.len();
             for r in page.data {
                 rows.push(r);
             }
+            self.processed_data_points += n;
             self.guard(rows)?;
             return Ok(());
         }
@@ -359,6 +393,7 @@ impl<'a, C: TickQueryClient> DbTickSource<'a, C> {
                 got += 1;
                 rows.push(r.clone());
             }
+            self.processed_data_points += page_len;
             self.guard(rows)?;
             if page_len < TICK_PAGE_SIZE {
                 break;

@@ -1,11 +1,13 @@
 //! richer-backtest — M2 pure modules: TickCache codec/store/state/sidecars,
-//! BacktestWriteBuffer, ExperimentStatsService / round attribution / hourly
-//! pure functions, and backtest-parallel-plan scheduling.
+//! BacktestWriteBuffer (+ disabled paths), ExperimentStatsService / round
+//! attribution / hourly pure+orchestration, backtest-parallel-plan scheduling
+//! and runner result parsing, engine tick-load seam.
 //!
 //! See `docs/rust-migration/specs/richer-backtest/tick-cache-writebuffer-stats.md`
-//! (v2, authoritative). Zero DB / zero network bindings: all I/O is injected via
-//! traits and temporary directories in tests.
+//! (v2.1, authoritative). Zero DB / zero network bindings: all I/O is injected
+//! via traits and temporary directories in tests.
 
+pub mod engine_load;
 pub mod gzip;
 pub mod js_json;
 pub mod logging;
@@ -13,10 +15,12 @@ pub mod parallel_plan;
 pub mod runtime;
 pub mod sha;
 pub mod stats;
+pub mod task_result;
 pub mod tick_cache;
 pub mod tick_source;
 pub mod time_iso;
 pub mod write_buffer;
+pub mod write_disabled;
 
 pub const CRATE_NAME: &str = "richer-backtest";
 pub const MIGRATION_STATUS: &str = "M2-batch1";

@@ -134,6 +134,14 @@ impl<'c> TickCache<'c> {
             .log(level, self.experiment_id.as_deref(), TAG, msg);
     }
 
+    /// Number of in-flight pending getOrFetch calls (parity/debug).
+    pub fn pending_len(&self) -> usize {
+        self.pending
+            .lock()
+            .map(|m| m.len())
+            .unwrap_or(0)
+    }
+
     pub fn has(&self, scope: &str, platform: &str) -> bool {
         store::has_base(&self.cache_dir, scope, platform)
     }
@@ -163,6 +171,42 @@ impl<'c> TickCache<'c> {
         let sec = (self.clock.now_ms() - t0) / 1000.0;
         jsnum::to_fixed(sec, Some(&JsValue::Number(1.0)))
             .unwrap_or_else(|_| codec::iso_from_clock(0.0).chars().take(0).collect())
+    }
+
+    /// Raw pre-I/O guard matching JS `getOrFetch` checks for untyped callers.
+    #[allow(clippy::too_many_arguments)]
+    pub fn validate_get_or_fetch_raw(
+        is_object: bool,
+        source_experiment_id: Option<&str>,
+        platform: Option<&str>,
+        has_fetch_rows: bool,
+        has_probe_max_id: bool,
+        has_anchor_exists: bool,
+        frozen: bool,
+        force_refresh: bool,
+    ) -> Result<(), TickCacheError> {
+        if !is_object {
+            return Err(TickCacheError::new(
+                "BacktestTickCache.getOrFetch: 参数必传",
+            ));
+        }
+        let bad_str = |v: Option<&str>| v.map(|s| s.is_empty()).unwrap_or(true);
+        if bad_str(source_experiment_id) || bad_str(platform) {
+            return Err(TickCacheError::new(
+                "BacktestTickCache.getOrFetch: sourceExperimentId/platform 必传",
+            ));
+        }
+        if !has_fetch_rows || !has_probe_max_id || !has_anchor_exists {
+            return Err(TickCacheError::new(
+                "BacktestTickCache.getOrFetch: fetchRows/probeMaxId/anchorExists 必传",
+            ));
+        }
+        if frozen && force_refresh {
+            return Err(TickCacheError::new(
+                "BacktestTickCache.getOrFetch: frozen 与 forceRefresh 互斥（只读冻结模式不能重建缓存）",
+            ));
+        }
+        Ok(())
     }
 
     /// Validate the argument surface (JS `getOrFetch` pre-I/O guards).

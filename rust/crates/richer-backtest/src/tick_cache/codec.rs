@@ -42,6 +42,9 @@ pub struct TickRow {
     pub raw: String,
     pub id_number: f64,
     pub id_text: String,
+    /// Original JS value when constructed from a decoded object (`from_value`);
+    /// preserves distinctions like -0 that the serialized `raw` text loses.
+    pub body: Option<JsonValue>,
 }
 
 impl TickRow {
@@ -56,7 +59,9 @@ impl TickRow {
     /// Construct from a JSON value, serializing with JS `JSON.stringify` rules.
     pub fn from_value(value: &JsonValue) -> TickRow {
         let raw = value.stringify();
-        Self::from_parsed(raw, value)
+        let mut row = Self::from_parsed(raw, value);
+        row.body = Some(value.clone());
+        row
     }
 
     fn from_parsed(raw: String, value: &JsonValue) -> TickRow {
@@ -65,6 +70,7 @@ impl TickRow {
             raw,
             id_number,
             id_text,
+            body: None,
         }
     }
 
@@ -109,6 +115,70 @@ pub fn validate_row_id(row: &TickRow) -> Result<f64, TickCacheError> {
         )));
     }
     Ok(id)
+}
+
+/// JS `_validateRowId(row)` for an arbitrary JS value (used by helper parity and
+/// row construction). Uses `Number(row && row.id)` and JS `JSON.stringify(row)`.
+pub fn validate_row_value(row: &JsonValue) -> Result<f64, TickCacheError> {
+    let id = match row {
+        JsonValue::Null => 0.0,
+        JsonValue::Bool(b) => {
+            if *b {
+                // true && true.id -> true.id = undefined -> NaN
+                f64::NAN
+            } else {
+                0.0
+            }
+        }
+        JsonValue::Number(x) => {
+            // number primitive: 0 falsy -> Number(0)=0; NaN falsy -> Number(NaN)=NaN;
+            // other numbers truthy -> row.id undefined -> NaN.
+            if *x == 0.0 {
+                0.0
+            } else {
+                f64::NAN
+            }
+        }
+        JsonValue::String(s) => {
+            if s.is_empty() {
+                0.0
+            } else {
+                f64::NAN
+            }
+        }
+        JsonValue::Array(_) => f64::NAN,
+        JsonValue::Object(_) => match row.get("id") {
+            Some(v) => v.js_to_number(),
+            None => f64::NAN,
+        },
+        JsonValue::Raw(raw) => return row_from_raw_validate(raw),
+    };
+    if !id.is_finite() {
+        let disp = row.stringify();
+        return Err(TickCacheError(format!(
+            "tick 行 id 非数值（row={}）",
+            crate::js_json::slice_utf16(&disp, 120)
+        )));
+    }
+    if id > MAX_SAFE_INTEGER {
+        let id_text = match row {
+            JsonValue::Object(_) => row
+                .get("id")
+                .map(|v| v.js_to_string())
+                .unwrap_or_else(|| "undefined".to_string()),
+            _ => row.js_to_string(),
+        };
+        return Err(TickCacheError(format!(
+            "tick 行 id={} 超 Number.MAX_SAFE_INTEGER，JSON 往返丢精度，拒绝入缓存",
+            id_text
+        )));
+    }
+    Ok(id)
+}
+
+fn row_from_raw_validate(raw: &str) -> Result<f64, TickCacheError> {
+    let parsed = crate::js_json::parse_json(raw).map_err(TickCacheError::new)?;
+    validate_row_value(&parsed)
 }
 
 /// Sort rows in place with JS `rows.sort((a,b)=>a.id-b.id)` semantics:

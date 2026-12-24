@@ -608,7 +608,7 @@ fn print_type_table_matches_node_oracle() {
             TypeAgg { n: 2, w: 0, pnl: -0.05, cost: 0.4, rois: vec![-10.0, -15.0] },
         ),
     ];
-    let expected = "\n回合口径分类型：\n类型                          | 回合  胜率 | 净额(B)    | 成本(B)  | ROI(净额/成本) | 逐轮中位 | 逐轮均值\nnormal                       |   3  67% |    +0.1234 |     1.50 |          8.23% | +  10.0% | +  8.33%\nmarket_maker_regular_pit     |   2   0% |    -0.0500 |     0.40 |        -12.50% |  -10.0% | -12.50%\n合计（回合口径）                   |   5  40% |    +0.0734 |     1.90 |          3.86%";
+    let expected = "\n回合口径分类型：\n类型                          | 回合  胜率 | 净额(B)    | 成本(B)  | ROI(净额/成本) | 逐轮中位 | 逐轮均值\nnormal                       |   3  67% |    +0.1234 |     1.50 |          8.23% | +  10.0% | +  8.33%\nmarket_maker_regular_pit     |   2   0% |    -0.0500 |     0.40 |        -12.50% |  -10.0% | -12.50%\n合计（回合口径）                   |   5  40% |    +0.0734 |     1.90 |          3.86% |";
     assert_eq!(format_type_table("回合口径分类型：", &by_type), expected);
 
     // NaN med/mean formatting (empty rois)

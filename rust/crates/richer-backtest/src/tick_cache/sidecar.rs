@@ -60,6 +60,7 @@ impl JsMapKey {
 #[derive(Debug, Clone, Default)]
 pub struct JsMap {
     entries: Vec<(JsMapKey, JsonValue)>,
+    key_values: Vec<JsonValue>,
     next_other: u64,
 }
 
@@ -80,15 +81,36 @@ impl JsMap {
         self.entries.iter().find(|(k, _)| k == key).map(|(_, v)| v)
     }
     pub fn set(&mut self, key: JsMapKey, value: JsonValue) {
-        if let Some(slot) = self.entries.iter_mut().find(|(k, _)| *k == key) {
-            slot.1 = value;
+        if let Some(pos) = self.entries.iter().position(|(k, _)| *k == key) {
+            self.entries[pos].1 = value;
         } else {
+            self.key_values.push(JsonValue::Null);
             self.entries.push((key, value));
         }
     }
     pub fn set_from_value(&mut self, key_value: &JsonValue, value: JsonValue) {
         let key = JsMapKey::from_value(key_value, &mut self.next_other);
-        self.set(key, value);
+        if let Some(pos) = self.entries.iter().position(|(k, _)| *k == key) {
+            self.entries[pos].1 = value;
+        } else {
+            self.key_values.push(key_value.clone());
+            self.entries.push((key, value));
+        }
+    }
+    /// Original key JSON values paired with current values in JS Map order.
+    pub fn raw_entries(&self) -> Vec<(JsonValue, JsonValue)> {
+        self.entries
+            .iter()
+            .enumerate()
+            .map(|(i, (_, v))| {
+                let k = self
+                    .key_values
+                    .get(i)
+                    .cloned()
+                    .unwrap_or(JsonValue::Null);
+                (k, v.clone())
+            })
+            .collect()
     }
     pub fn keys(&self) -> Vec<JsMapKey> {
         self.entries.iter().map(|(k, _)| k.clone()).collect()
