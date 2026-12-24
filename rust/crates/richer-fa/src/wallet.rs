@@ -72,6 +72,8 @@ pub(crate) fn apply_wallet_aggregation(
             let held_delta = js_max_zero(cur) - js_max_zero(prev);
             if state._all_hold_tokens.is_none() {
                 state._all_hold_tokens = Some(Some(0.0));
+            }
+            if state._fresh_hold_tokens.is_none() {
                 state._fresh_hold_tokens = Some(Some(0.0));
             }
             state._all_hold_tokens =

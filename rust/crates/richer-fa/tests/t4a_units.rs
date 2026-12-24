@@ -1658,3 +1658,52 @@ fn lazy_holder_tokens_undefined_until_wallet_segment() {
         Some(json!(0))
     );
 }
+
+
+#[test]
+fn lazy_holder_tokens_initialize_independently() {
+    use richer_fa::encode::{encode_state_field, patch_state_field};
+    let mut fa = make_fa(richter_default());
+    fa.register_token(
+        "0xht2",
+        &TokenInfo {
+            created_at_ms: Some(1_000),
+            total_supply: Some(1_000_000_000.0),
+            ..Default::default()
+        },
+        1_000,
+    );
+    // Patch only _freshHoldTokens=50 (all undefined, non-fresh wallet).
+    {
+        let st = fa.get_token_state_mut("0xht2").expect("state");
+        patch_state_field(st, "_freshHoldTokens", &json!(50.0)).expect("patch");
+    }
+    let mut t = tick("0xht2", "buy", 2_000, 1e-5);
+    t.sender_address = Some("0xtrader".to_string());
+    fa.process_tick(&t, ProcessOptions::js_default()).expect("tick");
+    let cur = fa.get_token_state("0xht2").expect("state");
+    assert_eq!(encode_state_field(cur, "_allHoldTokens"), Some(json!(1000)));
+    assert_eq!(encode_state_field(cur, "_freshHoldTokens"), Some(json!(50)));
+
+    // Patch only _allHoldTokens=null; fresh undefined should independently init to 0.
+    let mut fa = make_fa(richter_default());
+    fa.register_token(
+        "0xht3",
+        &TokenInfo {
+            created_at_ms: Some(1_000),
+            total_supply: Some(1_000_000_000.0),
+            ..Default::default()
+        },
+        1_000,
+    );
+    {
+        let st = fa.get_token_state_mut("0xht3").expect("state");
+        patch_state_field(st, "_allHoldTokens", &Value::Null).expect("patch");
+    }
+    let mut t = tick("0xht3", "buy", 2_000, 1e-5);
+    t.sender_address = Some("0xtrader".to_string());
+    fa.process_tick(&t, ProcessOptions::js_default()).expect("tick");
+    let cur = fa.get_token_state("0xht3").expect("state");
+    assert_eq!(encode_state_field(cur, "_allHoldTokens"), Some(json!(1000)));
+    assert_eq!(encode_state_field(cur, "_freshHoldTokens"), Some(json!(0)));
+}
