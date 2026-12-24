@@ -91,6 +91,7 @@
       "pass": true,
       "errors": []
     },
+    "schemaConvention": "M2 small-slice fixtures (M2-T2/T3/T4/T9) use the lightweight input/expected envelope: fixtureId, slice, baselineCommit, locale, tz, versions, coverage, clockScript, idScript, input, expected, expectMode. Full §7.3 skeleton fields (config/dbScript/settleScript/windowCreateTrace/graduationTrace/promiseAllFailureWinner/rosters/statsTradesPages/expect/observation) are required only for fixtures declaring the full shape (see scenario-spec §7.3 lightweight schema note).",
     "schemaGaps": [
       {
         "id": "bt-quirk-case-count-null",
@@ -98,6 +99,7 @@
         "slice": "M2-T2",
         "sha256": "643a8a1efbcb49defbdc705d821f3ffef40c346e5f9d64a3a9f51bb0f0d6d6eb",
         "expectMode": "exact",
+        "schemaMode": "lightweight",
         "indexed": true,
         "schemaOk": false,
         "schemaGaps": [
@@ -117,6 +119,7 @@
         "slice": "M2-T2",
         "sha256": "a7734a02f0761cb3134ba34714fc286d06cfeca41f13d9b33ee6efa0e5602f04",
         "expectMode": "exact",
+        "schemaMode": "lightweight",
         "indexed": true,
         "schemaOk": false,
         "schemaGaps": [
@@ -136,6 +139,7 @@
         "slice": "M2-T2",
         "sha256": "d6b5e228003e01dded919cf21282a6fcef5715dd90c5a9894d9af328f30b36b4",
         "expectMode": "exact",
+        "schemaMode": "lightweight",
         "indexed": true,
         "schemaOk": false,
         "schemaGaps": [
@@ -155,6 +159,7 @@
         "slice": "M2-T2",
         "sha256": "f5b70d314fb7de1e839ee1d815cc415f0d441c1f51363eb74f0ca228ca634213",
         "expectMode": "exact",
+        "schemaMode": "lightweight",
         "indexed": true,
         "schemaOk": false,
         "schemaGaps": [
@@ -174,11 +179,14 @@
         "slice": "M2-T3",
         "sha256": "081a555e230c33f1b2d51aa470be9b55c13f5eb948b396e77c4effb4f2d5fd88",
         "expectMode": "exact",
+        "schemaMode": "full",
         "indexed": true,
         "schemaOk": false,
         "schemaGaps": [
           "missing clockScript",
-          "missing idScript"
+          "missing idScript",
+          "missing dbScript",
+          "missing settleScript"
         ],
         "coverageCounts": {
           "pointTypes": 0,
@@ -193,6 +201,7 @@
         "slice": "M2-T3",
         "sha256": "9fa90d2e554dcdc4774d8361e0dbf0586e10b840e5f8e640595185da08d8ae70",
         "expectMode": "exact",
+        "schemaMode": "lightweight",
         "indexed": true,
         "schemaOk": false,
         "schemaGaps": [
@@ -212,6 +221,7 @@
         "slice": "M2-T4",
         "sha256": "9f03aff281f192aae763a9b40b66df5702828fb41b1ba120dbed6b1d056e975e",
         "expectMode": "exact",
+        "schemaMode": "lightweight",
         "indexed": true,
         "schemaOk": false,
         "schemaGaps": [
@@ -233,6 +243,7 @@
         "slice": "M2-T2",
         "sha256": "643a8a1efbcb49defbdc705d821f3ffef40c346e5f9d64a3a9f51bb0f0d6d6eb",
         "expectMode": "exact",
+        "schemaMode": "lightweight",
         "indexed": true,
         "schemaOk": false,
         "schemaGaps": [
@@ -252,6 +263,7 @@
         "slice": "M2-T2",
         "sha256": "a7734a02f0761cb3134ba34714fc286d06cfeca41f13d9b33ee6efa0e5602f04",
         "expectMode": "exact",
+        "schemaMode": "lightweight",
         "indexed": true,
         "schemaOk": false,
         "schemaGaps": [
@@ -271,6 +283,7 @@
         "slice": "M2-T2",
         "sha256": "d6b5e228003e01dded919cf21282a6fcef5715dd90c5a9894d9af328f30b36b4",
         "expectMode": "exact",
+        "schemaMode": "lightweight",
         "indexed": true,
         "schemaOk": false,
         "schemaGaps": [
@@ -290,6 +303,7 @@
         "slice": "M2-T2",
         "sha256": "f5b70d314fb7de1e839ee1d815cc415f0d441c1f51363eb74f0ca228ca634213",
         "expectMode": "exact",
+        "schemaMode": "lightweight",
         "indexed": true,
         "schemaOk": false,
         "schemaGaps": [
@@ -309,11 +323,14 @@
         "slice": "M2-T3",
         "sha256": "081a555e230c33f1b2d51aa470be9b55c13f5eb948b396e77c4effb4f2d5fd88",
         "expectMode": "exact",
+        "schemaMode": "full",
         "indexed": true,
         "schemaOk": false,
         "schemaGaps": [
           "missing clockScript",
-          "missing idScript"
+          "missing idScript",
+          "missing dbScript",
+          "missing settleScript"
         ],
         "coverageCounts": {
           "pointTypes": 0,
@@ -328,6 +345,7 @@
         "slice": "M2-T3",
         "sha256": "9fa90d2e554dcdc4774d8361e0dbf0586e10b840e5f8e640595185da08d8ae70",
         "expectMode": "exact",
+        "schemaMode": "lightweight",
         "indexed": true,
         "schemaOk": false,
         "schemaGaps": [
@@ -347,6 +365,7 @@
         "slice": "M2-T4",
         "sha256": "9f03aff281f192aae763a9b40b66df5702828fb41b1ba120dbed6b1d056e975e",
         "expectMode": "exact",
+        "schemaMode": "lightweight",
         "indexed": true,
         "schemaOk": false,
         "schemaGaps": [
@@ -366,6 +385,7 @@
         "slice": "M2-T9",
         "sha256": "f6446ebf2bbb50f2f291918ed45e42f3ddf433879e8a9324aded07b7a13e1a50",
         "expectMode": "exact",
+        "schemaMode": "lightweight",
         "indexed": true,
         "schemaOk": true,
         "schemaGaps": [],
@@ -380,8 +400,9 @@
         "id": "bt-t9-mainloop-failed-001",
         "file": "M2-T9/bt-t9-mainloop-failed-001.json",
         "slice": "M2-T9",
-        "sha256": "52b2f8f0209cac3ad6db14881a965f4758babc8502fcc65b458e632474d162bf",
+        "sha256": "e6e737e9dd9cdd04b61485f3175fae6a6eaf35090af34043928bcf1354ea77ca",
         "expectMode": "exact",
+        "schemaMode": "lightweight",
         "indexed": true,
         "schemaOk": true,
         "schemaGaps": [],
@@ -396,8 +417,9 @@
         "id": "bt-t9-mainloop-graduation-001",
         "file": "M2-T9/bt-t9-mainloop-graduation-001.json",
         "slice": "M2-T9",
-        "sha256": "a92a48004663dc2102f5614e8e61f53ed9c30dc46de4d2408496995f495966d5",
+        "sha256": "a5e1594bf483d89c85fb0927ba9626e50358dd7dc02cc6c95215897177fea8b7",
         "expectMode": "exact",
+        "schemaMode": "lightweight",
         "indexed": true,
         "schemaOk": true,
         "schemaGaps": [],
@@ -412,8 +434,9 @@
         "id": "bt-t9-mainloop-stages-001",
         "file": "M2-T9/bt-t9-mainloop-stages-001.json",
         "slice": "M2-T9",
-        "sha256": "88a65f8afc402312c5d86bdc05b76b71c80955af38d746be9da6da4d64577b57",
+        "sha256": "984750f565672bf4c9e3056c6392a31678d2cf0e72c2021845340b2f7857fb63",
         "expectMode": "exact",
+        "schemaMode": "lightweight",
         "indexed": true,
         "schemaOk": true,
         "schemaGaps": [],
@@ -430,6 +453,7 @@
         "slice": "M2-T9",
         "sha256": "ae34978d0e61584a196fcc812a729b0adf679e4954d6557c909a85507f7456a3",
         "expectMode": "exact",
+        "schemaMode": "lightweight",
         "indexed": true,
         "schemaOk": true,
         "schemaGaps": [],
@@ -444,8 +468,9 @@
         "id": "bt-t9-stop-semantics-001",
         "file": "M2-T9/bt-t9-stop-semantics-001.json",
         "slice": "M2-T9",
-        "sha256": "1557d8b226cba2ac0f2c36e9d2725ffb75d284f3f957aa2da82d5da0fe96a529",
+        "sha256": "70d3976efbd2de65caba42a3bd323f3e82a1eb41ffae577167d82194f6d423cf",
         "expectMode": "exact",
+        "schemaMode": "lightweight",
         "indexed": true,
         "schemaOk": true,
         "schemaGaps": [],
@@ -462,6 +487,7 @@
         "slice": "M2-T9",
         "sha256": "d24d12c04adba21296ae5178c3d4a84cf0b895055dddabb4aa65558709b3ff34",
         "expectMode": "exact",
+        "schemaMode": "lightweight",
         "indexed": true,
         "schemaOk": true,
         "schemaGaps": [],
@@ -474,6 +500,50 @@
       }
     ]
   },
+  "knownDifferences": [
+    {
+      "id": "M2-T9-KD-STATUS",
+      "area": "engine internal status after replay",
+      "jsBehavior": "AbstractTradingEngine.start() sets _status=RUNNING; _runMainLoop writes DB completed/failed in finally but leaves _status=RUNNING; getStats().engine.status reports running",
+      "rustBehavior": "ReplayEngine::run() sets self.status=completed/failed (get_stats().engine.status reports final status)",
+      "observableSurface": "DB experimentsWrites payloads and logs match exactly; only internal getStats().engine.status differs",
+      "fixtures": [
+        "bt-t9-mainloop-stages-001",
+        "bt-t9-mainloop-graduation-001",
+        "bt-t9-mainloop-failed-001"
+      ],
+      "handling": "not compared in fixtures; documented in fixture expected.notes and spec §10 T9; pending Lead decision/divergence registration (NOT self-registered; production Rust untouched)"
+    },
+    {
+      "id": "M2-T9-KD-BLOCKCLOCK-RAW",
+      "area": "BlockClock.blockIntervalMs raw property type",
+      "jsBehavior": "constructor stores raw value (numeric string stays string, e.g. \"250\")",
+      "rustBehavior": "from_value coerces via ToNumber and stores f64",
+      "observableSurface": "numeric behavior, cadence, error messages and log text identical; raw property type differs (not exposed by Rust API)",
+      "fixtures": [
+        "bt-t9-block-clock-001"
+      ],
+      "handling": "fixture records blockIntervalMsNumeric + blockIntervalMsRaw; Rust test asserts exact numeric and raw-string numeric coercion; raw-string type retention noted only"
+    },
+    {
+      "id": "M2-T9-KD-IDSCRIPT",
+      "area": "IdKind/idScript recording",
+      "jsBehavior": "Math.random/uuid/crypto.randomUUID patched deterministically by recorder; no calls in the 7 small fixtures",
+      "rustBehavior": "n/a (no IDs generated in these fixtures)",
+      "observableSurface": "all fixtures have idScript={} and Rust tests assert idScript is an empty object",
+      "fixtures": [
+        "all M2-T9 fixtures"
+      ],
+      "handling": "recorder fail-fasts if random/UUID calls occur (no silent drop); full site-mapped IdKind/idScript recording remains an M2-T9 gap"
+    }
+  ],
+  "knownGaps": [
+    "M2-T9 independent coverage for 29 pointTypes / 7 sellPointTypes / 119 gateArms / 490 factorKeys is still 0/0/0/0 (bt-pt-*/bt-spt-*/bt-arm-*/bt-key-* fixtures missing)",
+    "rust/fixtures/backtest default compare.cjs backtest-fixture extension is not landed; T9 small fixtures are replayed by Rust m2_t9_fixtures.rs only",
+    "182 representative windows (w1~w4/golden-dog) warm+frozen large fixtures and real M1-T4+M3+M5 end-to-end Gate are not done",
+    "Full §7.3 skeleton fields are not used by M2 small-slice lightweight fixtures (config/dbScript/settleScript/traces/expect/observation)",
+    "IdKind/idScript full site recording not exercised; random/UUID calls fail-fast; idScript={} asserted"
+  ],
   "backtestCoverage": {
     "m2T9Independent": {
       "fixtures": [
@@ -1964,7 +2034,7 @@
       "m5": {
         "consistency": {
           "pass": true,
-          "indexCount": 184,
+          "indexCount": 207,
           "errors": []
         },
         "coverage": {

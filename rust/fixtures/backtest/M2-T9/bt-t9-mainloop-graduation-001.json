@@ -416,7 +416,7 @@
       "[ERROR]",
       "落库失败"
     ],
-    "notes": "Graduation consume: retry-on-fail (no pointer advance), monitoring token mark-only, tail drain Infinity; real JS _consumeGraduationEvents + _emitGraduationSell + per-token build/sell hooks. Internal engine._status difference same as stages fixture (not compared; DB writes match)."
+    "notes": "Graduation consume: retry-on-fail (no pointer advance), monitoring token mark-only, tail drain Infinity; real JS _consumeGraduationEvents + _emitGraduationSell + per-token build/sell hooks. Internal engine._status difference same as stages fixture (not compared; DB writes match; pending Lead divergence registration)."
   },
   "expectMode": "exact"
 }
