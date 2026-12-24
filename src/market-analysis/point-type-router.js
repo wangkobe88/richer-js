@@ -920,7 +920,7 @@ const POINT_TYPES = [
             // T399 前期主买波次超小额多钱包捆绑（mm_thin_main_blocks，FP123；普通做市币 + 早买待确认已在激活面）——
             //   强势做市币同增：小额捆绑拍出来的「强势做市币」实为无钱弱庄（案源 t398-w0 MiMo 0x5925b973）
             // T446 小额多钱包买入块占比过高（FP152；smallBundle5WalletBuyerSharePct>60 ∧ 非豁免）
-            factorCheckArmActivate: ['mm_micro_bundle_streak', 'mm_first_block_small_bundle', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_thin_main_blocks', 'mm_small_bundle_share_high', 'mm_post_peak_small_buy_dominant'],
+            factorCheckArmActivate: ['mm_micro_bundle_streak', 'mm_first_block_small_bundle', 'mm_uniform_buy_amount', 'mm_dev_partial_sell', 'mm_thin_main_blocks', 'mm_small_bundle_share_high'],
             actFront: 'pass',
             cheatCheck: 'skip',
             buyPoint: 'stuffingOnly',
