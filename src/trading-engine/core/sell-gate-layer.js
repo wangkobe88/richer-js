@@ -120,7 +120,9 @@ const {
  *  SG6=T29X 卖出信号二分类：第九门改为通过门「弱庄币且未变热」〔过滤门=拒绝 / 通过门=通过 两类〕；
  *  SG7=删泵失衡臂门 pump_arm_hold（T113/T183/T186 整族退役，2026-12-04 用户裁定「因子门没有好效果，去掉」）：
  *  门链从 9 门 → 8 门；SG8=删强下跌趋势门 strong_downtrend_hold（2026-12-21 用户裁定：条件并入卖腿
- *  condition，门链 8 → 7 门〔weak_zhuang + famous/smart/machine/recovery/stall_quiet/activity〕）） */
+ *  condition，门链 8 → 7 门〔weak_zhuang + famous/smart/machine/recovery/stall_quiet/activity〕）；
+ *  2026-12-24 新增豁免码 profit_lock_loss（late_pit 高三档 profitLockExit ∧ profitPercent ≤ 0——无利可锁；
+ *  新豁免不 bump SG，先例 T318 smart_unwound / T443 small_sell_bundle_exit：臂识别=代码提交 + 门行 exempt）） */
 const SELL_GATE_LAYER_VERSION = 'SG8';
 /** 门链序（primary = 链序首个 blocked 门；过滤门留痕序 famous>smart>machine>recovery>stall>activity；
  *  通过门「weak_zhuang」排**链首**——检测信号「未检出」是首要拦因（弱庄且未热才放行卖出），须先于过滤门；
@@ -179,6 +181,7 @@ const SELL_GATE_EXEMPT_LABELS = Object.freeze({
     spike_trim: '冲高落袋 1 卡腿（T269）',
     smart_unwound: '聪明钱大持仓已基本卖出（T318）',
     profit_lock: '高点回撤锁利腿（T360）',
+    profit_lock_loss: '高点回撤锁利腿·无利可锁（pp≤0）',
     dip_bounce_exit: '波段坑位反弹回撤止盈离场腿（T387）',
     mm_shape_broken: '做市币形态连续破位（T390）',
     small_sell_bundle_exit: '买入后小额捆绑砸盘确认离场腿（T443）',
@@ -321,8 +324,18 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     const profitLockExempt = profitLockLowTierExempt || profitLockHighTierExempt;
     // T363 续五：market_maker_late_pit 的 profitLockExit 恢复 famous/smart 在场门拦截（其它做市类型维持 profit_lock 豁免）；
     // T360 落定续二：低两档（<15）任何门都不拦，优先于本类型表
-    const profitLockFsExempt = profitLockLowTierExempt
+    const profitLockFsPreservedExempt = profitLockLowTierExempt
         || (profitLockHighTierExempt && !PROFIT_LOCK_FAMOUS_SMART_ENFORCED_BUY_TYPES.includes(boughtPType));
+    // P-20261224-1610（2026-12-24）：late_pit 的 profitLockExit 在 profitPercent <= 0（无利可锁——已无利可锁，
+    // 实质变成亏损回撤止损）时豁免 famous/smart 两在场门（exempt='profit_lock_loss'，与 T246/T257b 同原则）；
+    // pp > 0 的强制拦截完全保留；非数/缺值 fail-closed 不豁免；其它类型/其它腿/其它门判据逐位不变。
+    // 豁免码优先级：既有渠道（低两档 / 高三档 age≤90 非 late_pit）仍 'profit_lock'，仅「未被前序豁免的
+    // late_pit profitLock 腿 ∧ pp≤0」返回 'profit_lock_loss'。
+    const profitLockLossExempt = profitLockLeg && isNum(pp) && pp <= 0
+        && PROFIT_LOCK_FAMOUS_SMART_ENFORCED_BUY_TYPES.includes(boughtPType);
+    const profitLockFsExempt = profitLockFsPreservedExempt || profitLockLossExempt;
+    const profitLockFsExemptCode = profitLockFsPreservedExempt ? 'profit_lock'
+        : (profitLockLossExempt ? 'profit_lock_loss' : null);
     // T387 方案A 续三 波段坑位反弹专属卖腿 dipBounceExit：条件含 `boughtByPointType == 'late_pit_shakeout_reclaim'` ∧
     // `drawdownFromHighestSinceLastBuy` → 风险退出腿（回撤止盈/破位），famous/smart/machine/recovery
     // 四个在场门豁免（exempt='dip_bounce_exit'）——「继续深跌则卖出」不被在场证据拖延；其余门对
@@ -365,7 +378,7 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
     const famousExempt = !famousEvidence ? null
         : (entrySmallSellBundleExitLeg ? 'small_sell_bundle_exit'
             : (dipBounceExitLeg ? 'dip_bounce_exit'
-            : (profitLockFsExempt ? 'profit_lock'
+            : (profitLockFsExempt ? profitLockFsExemptCode
             : (spikeTrimExempt ? 'spike_trim'
                 : (mmLossBrokenExempt ? 'mm_loss_broken'
                     : (mmShapeBrokenLongExempt ? 'mm_shape_broken'
@@ -390,7 +403,7 @@ function evaluateSellGateArms(cfg, factors, leg, policy = null) {
         : (entrySmallSellBundleExitLeg ? 'small_sell_bundle_exit'
             : (dipBounceExitLeg ? 'dip_bounce_exit'
             : (smartUnwound ? 'smart_unwound'
-            : (profitLockFsExempt ? 'profit_lock'
+            : (profitLockFsExempt ? profitLockFsExemptCode
                 : (spikeTrimExempt ? 'spike_trim'
                     : (mmLossBrokenExempt ? 'mm_loss_broken' : (downtrendConfirmedExempt ? 'downtrend_confirmed' : null)))))));
     const smartHit = smartEvidence && !entrySmallSellBundleExitLeg && !dipBounceExitLeg && !profitLockFsExempt && !spikeTrimExempt && !mmLossBrokenExempt && !downtrendConfirmedExempt && !downtrendLeg;

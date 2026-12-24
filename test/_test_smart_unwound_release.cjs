@@ -319,6 +319,62 @@ console.log('E. 门层真值表（smartHold.unwoundReleasePct；2026-12-15 起�
         assert.strictEqual(row.exempt, 'smart_unwound'); assert.strictEqual(row.hit, false); assert.strictEqual(row.activated, true);
     });
     check('E14 豁免文案表含 smart_unwound（信号页直接取用）', () => assert.ok(SGL.SELL_GATE_EXEMPT_LABELS.smart_unwound && SGL.SELL_GATE_EXEMPT_LABELS.smart_unwound.includes('T318')));
+    // ── P-20261224-1610：late_pit 高三档 profitLockExit ∧ pp<=0 → profit_lock_loss 与 smart_unwound 的优先级/边界 ──
+    const PL_LEG = { conditionText: 'mcapPeakBnb >= 15 AND mcapPeakBnb < 27 AND drawdownFromHighestSinceLastBuy <= -30' };
+    const plFrame = (o) => base(Object.assign({
+        boughtByPointType: 'market_maker_late_pit', tokenAgeSec: 200, mcapPeakBnb: 20, drawdownFromHighestSinceLastBuy: -31,
+        profitPercent: -5, machineNetBuy180: 0, fallLegSecAfterEntry: 0, fallLegDepthPctAfterEntry: 0,
+        sinceLastFamousBigBuySec: 2, famousCopyWalletCircPct: 2, sinceLastFamousAnyBuySec: 2,
+        sinceLastSmartAnyBuySec: 30, smartBigPosRemainPct: 0,
+    }, o || {}));
+    const plRow = (r, id) => r.rows.find((x) => x.id === id);
+    check('E15 ★优先级：smartUnwound 与 profit_lock_loss 同时成立 → smart_hold exempt=smart_unwound（既有 T318 优先）；famous_hold 走 profit_lock_loss', () => {
+        const f = plFrame({ smartBigPosRemainPct: 0 });
+        const r = smartRow(CFG_DEF, f, PL_LEG);
+        assert.strictEqual(r.pass, true);
+        assert.strictEqual(plRow(r, 'smart_hold').exempt, 'smart_unwound');
+        assert.strictEqual(plRow(r, 'smart_hold').hit, false);
+        assert.strictEqual(plRow(r, 'smart_hold').blocked, false);
+        assert.strictEqual(plRow(r, 'famous_hold').exempt, 'profit_lock_loss');
+        assert.strictEqual(plRow(r, 'famous_hold').blocked, false);
+    });
+    check('E15b smart 剩余比 >20（未释放）：smart_hold 也走 profit_lock_loss；pp=+0.01 时两者都照旧拦（pp>0 强制保留）', () => {
+        const down = smartRow(CFG_DEF, plFrame({ smartBigPosRemainPct: 50, profitPercent: -5 }), PL_LEG);
+        assert.strictEqual(down.pass, true);
+        assert.strictEqual(plRow(down, 'smart_hold').exempt, 'profit_lock_loss');
+        assert.strictEqual(plRow(down, 'famous_hold').exempt, 'profit_lock_loss');
+        const up = smartRow(CFG_DEF, plFrame({ smartBigPosRemainPct: 50, profitPercent: 0.01 }), PL_LEG);
+        assert.strictEqual(up.pass, false);
+        assert.strictEqual(up.rule, 'famous_hold');
+        assert.strictEqual(plRow(up, 'smart_hold').exempt, null);
+        assert.strictEqual(plRow(up, 'smart_hold').blocked, true);
+        assert.strictEqual(plRow(up, 'famous_hold').exempt, null);
+        // pp>0 但 smart 已释放（≤20）：T318 的 smart_unwound 仍生效，但 famous 照旧强制拦截（pp>0 保留）
+        const upUnwound = smartRow(CFG_DEF, plFrame({ smartBigPosRemainPct: 0, profitPercent: 0.01 }), PL_LEG);
+        assert.strictEqual(upUnwound.pass, false);
+        assert.strictEqual(upUnwound.rule, 'famous_hold');
+        assert.strictEqual(plRow(upUnwound, 'smart_hold').exempt, 'smart_unwound');
+        assert.strictEqual(plRow(upUnwound, 'smart_hold').blocked, false);
+        assert.strictEqual(plRow(upUnwound, 'famous_hold').exempt, null);
+        assert.strictEqual(plRow(upUnwound, 'famous_hold').blocked, true);
+    });
+    check('E16 边界：非 late_pit（逐位不变，无 profit_lock_loss）与非 profitLock 腿（late_pit pp≤0 不触发 profit_lock_loss、smart 照旧）', () => {
+        for (const t of ['market_maker_regular_pit', 'mm_early_confirm', 'market_maker_rhythm_pit', 'mm_early_organic_momentum', 'high_momentum_cool_turnover']) {
+            const at60 = smartRow(CFG_DEF, plFrame({ boughtByPointType: t, tokenAgeSec: 60, profitPercent: -5, smartBigPosRemainPct: 50 }), PL_LEG);
+            assert.strictEqual(at60.pass, true, t);
+            assert.ok(at60.rows.every((x) => x.exempt !== 'profit_lock_loss'), `${t} 不应出现 profit_lock_loss`);
+            assert.strictEqual(plRow(at60, 'smart_hold').exempt, 'profit_lock');
+            const at200 = smartRow(CFG_DEF, plFrame({ boughtByPointType: t, tokenAgeSec: 200, profitPercent: -5, smartBigPosRemainPct: 50 }), PL_LEG);
+            assert.strictEqual(at200.pass, false, t);
+            assert.strictEqual(at200.rule, 'famous_hold', t);
+            assert.ok(at200.rows.every((x) => x.exempt !== 'profit_lock_loss'), `${t} 不应出现 profit_lock_loss`);
+        }
+        const otherLeg = smartRow(CFG_DEF, plFrame({ smartBigPosRemainPct: 50 }), LEG);
+        assert.strictEqual(otherLeg.pass, false);
+        assert.strictEqual(otherLeg.rule, 'famous_hold');
+        assert.ok(otherLeg.rows.every((x) => x.exempt !== 'profit_lock_loss'));
+        assert.strictEqual(plRow(otherLeg, 'smart_hold').exempt, null);
+    });
 }
 
 console.log('F. 配置归一化');

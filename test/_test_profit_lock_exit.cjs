@@ -372,6 +372,153 @@ console.log('D. 卖出门层签名豁免（famous / smart / machine 三在场门
         assert.strictEqual(high.blocked, true);
         assert.strictEqual(high.rule, 'famous_hold');
     });
+
+    // ── P-20261224-1610：late_pit 高三档 profitLockExit ∧ profitPercent <= 0（无利可锁）→ famous/smart 豁免
+    //    profit_lock_loss；pp > 0 强制拦截保留；非数 fail-closed；其它类型/腿/门逐位不变 ──
+    // 注意：CFG 的 machineHold.enabled=true；age>90 时 machine 无 profitLock 豁免 → 隔离测试把 machine 证据置 0，
+    // 另以独立用例证 machine hit 仍拦。
+    const LATE_HIGH = (o) => F(Object.assign({
+        boughtByPointType: 'market_maker_late_pit', tokenAgeSec: 200, profitPercent: 0, machineNetBuy180: 0,
+        fallLegSecAfterEntry: 0, fallLegDepthPctAfterEntry: 0,
+    }, o || {}));
+    check('D17 ★late_pit 高三档 profitLockExit ∧ pp=0 / −0.01 → famous/smart blocked=false、exempt=profit_lock_loss、hit=false、pass=true；summary 计数与不变式', () => {
+        for (const pp of [0, -0.01, -10.43]) {
+            const d = SGL.judgeSellGateLayer(CFG, LATE_HIGH({ profitPercent: pp }), leg, null, null);
+            const rr = rows(d);
+            assert.strictEqual(d.blocked, false, `pp=${pp}`);
+            assert.strictEqual(d.gateLayer.pass, true);
+            for (const id of ['famous_hold', 'smart_hold']) {
+                assert.strictEqual(rr[id].hit, false, `${pp} ${id}`);
+                assert.strictEqual(rr[id].blocked, false, `${pp} ${id}`);
+                assert.strictEqual(rr[id].exempt, 'profit_lock_loss', `${pp} ${id}`);
+            }
+            assert.strictEqual(rr.machine_hold.hit, false);
+            assert.ok(!rr.recovery_hold.exempt || rr.recovery_hold.exempt !== 'profit_lock_loss');
+            assert.strictEqual(d.gateLayer.summary.exempt, 2, `pp=${pp}`);
+            assert.strictEqual(d.gateLayer.pass, !d.gateLayer.rows.some((r) => r.blocked));
+            assert.strictEqual(d.gateLayer.summary.exempt, d.gateLayer.rows.filter((r) => r.exempt).length);
+        }
+    });
+    check('D18 ★pp=+0.01（仍有利可锁）→ 强制拦截完全保留：famous/smart hit=true、exempt=null、blocked=true、rule=famous_hold', () => {
+        const d = SGL.judgeSellGateLayer(CFG, LATE_HIGH({ profitPercent: 0.01 }), leg, null, null);
+        const rr = rows(d);
+        assert.strictEqual(d.blocked, true);
+        assert.strictEqual(d.rule, 'famous_hold');
+        assert.strictEqual(rr.famous_hold.hit, true);
+        assert.strictEqual(rr.famous_hold.exempt, null);
+        assert.strictEqual(rr.famous_hold.blocked, true);
+        assert.strictEqual(rr.smart_hold.hit, true);
+        assert.strictEqual(rr.smart_hold.exempt, null);
+        assert.strictEqual(rr.smart_hold.blocked, true);
+    });
+    check('D19 ★pp=null / undefined / NaN / 字符串 / ±Infinity → 不豁免 fail-closed（照旧被 famous/smart 拦）', () => {
+        for (const pp of [null, undefined, NaN, '0', '-0.01', 'NaN', Infinity, -Infinity]) {
+            const f = LATE_HIGH({ profitPercent: pp });
+            const d = SGL.judgeSellGateLayer(CFG, f, leg, null, null);
+            const rr = rows(d);
+            assert.strictEqual(rr.famous_hold.exempt, null, String(pp));
+            assert.strictEqual(rr.smart_hold.exempt, null, String(pp));
+            assert.notStrictEqual(rr.famous_hold.exempt, 'profit_lock_loss', String(pp));
+            // 决定性 all-active policy 下（排除极端值触发既有类型归类 skip 的干扰）：不豁免 → hit 且 blocked
+            const dec = SGL.decideSellGateLayer({ cfg: CFG, factors: f, leg, policy: {} });
+            assert.strictEqual(dec.pass, false, String(pp));
+            assert.strictEqual(dec.rule, 'famous_hold', String(pp));
+            assert.strictEqual(dec.rows.find((r) => r.id === 'famous_hold').exempt, null, String(pp));
+            assert.strictEqual(dec.rows.find((r) => r.id === 'smart_hold').exempt, null, String(pp));
+        }
+    });
+    check('D20 ★优先级不变：late_pit 低两档 pp≤0 → 仍 profit_lock（T360 续二 逐位不变）；late_pit 高三档 age≤90 pp≤0 → profit_lock_loss（T363 续五 不禁 age）', () => {
+        const low = SGL.judgeSellGateLayer(CFG, LATE_HIGH({ profitPercent: -5, mcapPeakBnb: 12, drawdownFromHighestSinceLastBuy: -41, tokenAgeSec: 5000, machineNetBuy180: 0.5 }), leg, null, null);
+        assert.strictEqual(low.blocked, false);
+        for (const id of ['famous_hold', 'smart_hold', 'machine_hold']) assert.strictEqual(rows(low)[id].exempt, 'profit_lock', `low ${id}`);
+        const at60 = SGL.judgeSellGateLayer(CFG, LATE_HIGH({ profitPercent: -5, tokenAgeSec: 60 }), leg, null, null);
+        assert.strictEqual(at60.blocked, false);
+        assert.strictEqual(rows(at60).famous_hold.exempt, 'profit_lock_loss');
+        assert.strictEqual(rows(at60).smart_hold.exempt, 'profit_lock_loss');
+    });
+    check('D21 ★非 late_pit（regular/early_confirm/rhythm/organic/high_momentum）高三档 pp≤0 逐位不变：age≤90 → profit_lock（非 profit_lock_loss）；age>90 → 照旧被 famous 拦', () => {
+        for (const t of ['market_maker_regular_pit', 'mm_early_confirm', 'market_maker_rhythm_pit', 'mm_early_organic_momentum', 'high_momentum_cool_turnover']) {
+            const at60 = SGL.judgeSellGateLayer(CFG, F({ boughtByPointType: t, tokenAgeSec: 60, profitPercent: -5, machineNetBuy180: 0, fallLegSecAfterEntry: 0, fallLegDepthPctAfterEntry: 0 }), leg, null, null);
+            assert.strictEqual(at60.blocked, false, `${t} @60`);
+            for (const id of ['famous_hold', 'smart_hold']) assert.strictEqual(rows(at60)[id].exempt, 'profit_lock', `${t} ${id}`);
+            const at200 = SGL.judgeSellGateLayer(CFG, F({ boughtByPointType: t, tokenAgeSec: 200, profitPercent: -5, machineNetBuy180: 0, fallLegSecAfterEntry: 0, fallLegDepthPctAfterEntry: 0 }), leg, null, null);
+            assert.strictEqual(at200.blocked, true, `${t} @200`);
+            assert.strictEqual(at200.rule, 'famous_hold', `${t} @200`);
+            assert.strictEqual(rows(at200).famous_hold.exempt, null, `${t} @200`);
+            assert.notStrictEqual(rows(at200).famous_hold.exempt, 'profit_lock_loss', `${t} @200`);
+        }
+    });
+    check('D22 ★非 profitLock 腿逐位不变（spike / profitTP100 / 断流 / 下跌 / 检测腿）：late_pit ∧ pp=-5 不获 profit_lock_loss，豁免留痕与既有逐位相同', () => {
+        const frame = LATE_HIGH({ profitPercent: -5 });
+        const frameDown = LATE_HIGH({ profitPercent: -5, fallLegSecAfterEntry: 15, fallLegDepthPctAfterEntry: 30 });
+        const spike = SGL.judgeSellGateLayer(CFG, frame, { condition: 'chg5Pct >= 30 AND profitPercent >= 20' }, null, null);
+        assert.strictEqual(spike.blocked, true);
+        assert.strictEqual(spike.rule, 'famous_hold');
+        assert.strictEqual(rows(spike).famous_hold.exempt, null);
+        assert.strictEqual(rows(spike).smart_hold.exempt, null);
+        const tp = SGL.judgeSellGateLayer(CFG, frame, { condition: 'profitPercent >= 100 AND fallLegDepthPctAfterEntry >= 5' }, null, null);
+        assert.strictEqual(tp.blocked, true);
+        assert.strictEqual(tp.rule, 'famous_hold');
+        assert.strictEqual(rows(tp).famous_hold.exempt, null);
+        // T257b 下跌腿：既有的 downtrend_confirmed 豁免逐位不变（非 profit_lock_loss）
+        const down = SGL.judgeSellGateLayer(CFG, frameDown, { condition: 'fallLegSecAfterEntry >= 15 AND fallLegDepthPctAfterEntry >= 15 AND profitPercent <= -25' }, null, null);
+        assert.strictEqual(rows(down).famous_hold.exempt, 'downtrend_confirmed');
+        assert.strictEqual(rows(down).smart_hold.exempt, 'downtrend_confirmed');
+        assert.strictEqual(down.blocked, false);
+        // 断流腿：无 profitLock 签名 → 照旧被 famous 拦
+        const stall = SGL.judgeSellGateLayer(CFG, frame, { condition: 'idleSecSinceLastSubstantialTick >= 55' }, null, null);
+        assert.strictEqual(stall.blocked, true);
+        assert.strictEqual(stall.rule, 'famous_hold');
+        assert.strictEqual(rows(stall).famous_hold.exempt, null);
+        // 弱庄检测腿：照旧走通过门，不带 profit_lock_loss
+        const det = SGL.judgeSellGateLayer(CFG, F({ boughtByPointType: 'market_maker_late_pit', tokenAgeSec: 200, profitPercent: -5, machineNetBuy180: 0, entryWeakZhuangShape: 1, actTotalBnb30s: 0.1 }), { sellKind: 'detection', passGate: 'weak_zhuang', condition: 'realHoldDuration >= 60' }, null, null);
+        assert.strictEqual(rows(det).weak_zhuang.hit, true);
+        assert.notStrictEqual(rows(det).famous_hold.exempt, 'profit_lock_loss');
+        assert.notStrictEqual(rows(det).smart_hold.exempt, 'profit_lock_loss');
+    });
+    check('D23 ★其它门判据与留痕零改动：late_pit 高三档 pp=-5 ∧ machine hit 仍拦（rule=machine_hold）；recovery hit 仍拦（rule=recovery_hold）', () => {
+        const mach = SGL.judgeSellGateLayer(CFG, LATE_HIGH({ profitPercent: -5, machineNetBuy180: 0.5 }), leg, null, null);
+        assert.strictEqual(mach.blocked, true);
+        assert.strictEqual(mach.rule, 'machine_hold');
+        assert.strictEqual(rows(mach).famous_hold.exempt, 'profit_lock_loss');
+        assert.strictEqual(rows(mach).smart_hold.exempt, 'profit_lock_loss');
+        assert.strictEqual(rows(mach).machine_hold.hit, true);
+        assert.strictEqual(rows(mach).machine_hold.exempt, null);
+        assert.strictEqual(rows(mach).machine_hold.blocked, true);
+        const rec = SGL.judgeSellGateLayer(CFG, LATE_HIGH({ profitPercent: -5, currentVsLaunchPct: 30, peakProfitPct: 180, chg5Pct: 5 }), leg, null, null);
+        assert.strictEqual(rec.blocked, true);
+        assert.strictEqual(rec.rule, 'recovery_hold');
+        assert.strictEqual(rows(rec).famous_hold.exempt, 'profit_lock_loss');
+        assert.strictEqual(rows(rec).smart_hold.exempt, 'profit_lock_loss');
+        assert.strictEqual(rows(rec).recovery_hold.hit, true);
+        assert.strictEqual(rows(rec).recovery_hold.exempt, null);
+        // activity_hold（下跌腿）与 weak_zhuang 通过门零改动
+        const act = SGL.judgeSellGateLayer(CFG, F({ boughtByPointType: 'market_maker_late_pit', tokenAgeSec: 200, profitPercent: -1, machineNetBuy180: 0, actTotalBnb30s: 1, fallLegSecAfterEntry: 15, fallLegDepthPctAfterEntry: 30 }), { condition: 'fallLegSecAfterEntry >= 15 AND fallLegDepthPctAfterEntry >= 15 AND profitPercent <= -25' }, null, { '*': { activityHold: { minActBnb30s: 0.49, maxLossPct: 10 } } });
+        assert.strictEqual(act.blocked, true);
+        assert.strictEqual(act.rule, 'activity_hold');
+        assert.strictEqual(rows(act).activity_hold.hit, true);
+        assert.strictEqual(rows(act).activity_hold.blocked, true);
+        const wz = SGL.judgeSellGateLayer(CFG, F({ boughtByPointType: 'market_maker_late_pit', tokenAgeSec: 200, profitPercent: -5, machineNetBuy180: 0, entryWeakZhuangShape: 0, actTotalBnb30s: 0.1, sinceLastFamousBigBuySec: null, sinceLastFamousAnyBuySec: null, famousCopyWalletCircPct: 0, sinceLastSmartBigBuySec: null, sinceLastSmartAnyBuySec: null, smartCopyWalletCircPct: 0 }), { sellKind: 'detection', passGate: 'weak_zhuang', condition: 'realHoldDuration >= 60' }, null, null);
+        assert.strictEqual(wz.blocked, true);
+        assert.strictEqual(wz.rule, 'weak_zhuang');
+    });
+    check('D24 ★豁免码标签登记：SELL_GATE_EXEMPT_LABELS.profit_lock_loss = 高点回撤锁利腿·无利可锁（pp≤0）；既有 profit_lock 标签不变', () => {
+        assert.strictEqual(SGL.SELL_GATE_EXEMPT_LABELS.profit_lock_loss, '高点回撤锁利腿·无利可锁（pp≤0）');
+        assert.strictEqual(SGL.SELL_GATE_EXEMPT_LABELS.profit_lock, '高点回撤锁利腿（T360）');
+    });
+    check('D25 ★引擎入口 judgeSellGateLayer（注册表 policy·高市值档）同口径：pp=-5 late_pit 放行且门行 exempt=profit_lock_loss；pp=+5 仍被 famous 拦', () => {
+        const f = LATE_HIGH({ profitPercent: -5 });
+        const d = SGL.judgeSellGateLayer(CFG, f, leg, null, null);
+        assert.strictEqual(d.pointType.type, 'high_cap');
+        assert.strictEqual(d.blocked, false);
+        assert.strictEqual(d.rule, null);
+        assert.strictEqual(rows(d).famous_hold.exempt, 'profit_lock_loss');
+        assert.strictEqual(rows(d).smart_hold.exempt, 'profit_lock_loss');
+        assert.strictEqual(d.gateLayer.v, 'SG8');
+        const up = SGL.judgeSellGateLayer(CFG, LATE_HIGH({ profitPercent: 5 }), leg, null, null);
+        assert.strictEqual(up.blocked, true);
+        assert.strictEqual(up.rule, 'famous_hold');
+    });
 }
 
 console.log('E. 离场 kind（T371 起 P30 已删，mm_exit 仅留分类）');
