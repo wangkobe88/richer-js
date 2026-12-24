@@ -297,6 +297,13 @@
       "commit": "baseline 093732b3",
       "summary": "RealProcProbe 引擎进程探针 fail-closed：JS 基线 catch→空串 fail-open；Rust 区分探针失败与空输出（去掉 || true、检查退出码/stderr），探针失败即报错 exit 1 且不读候选/不删除；unified+legacy 同款",
       "status": "accepted-lead (Lead 2026-12-25 safety red line)"
+    },
+    {
+      "id": "DIV-M6-011",
+      "module": "richer-web/W4 UTF-16 slice surrogate handling",
+      "commit": "baseline 093732b3",
+      "summary": "W4 tag 20 码元/sync_error 500 码元预览按 UTF-16 slice 截断；JS 可保留孤立高代理（JSON 转义输出），Rust UTF-8 不可表示孤立代理项 → U+FFFD；按既有 DIV-M2-001/DIV-M3-002 口径显式覆盖 W4（N1 非阻塞），spec §6.1/§6.2 注记",
+      "status": "accepted-lead (Lead 2026-12-25, DIV-M2-001/DIV-M3-002 precedent)"
     }
   ]
 }
