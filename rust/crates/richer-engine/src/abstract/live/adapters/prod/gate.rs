@@ -1,0 +1,107 @@
+//! Production `GateServices` construction (M3 `BuyPointCheckService` /
+//! `CheatCheckService` / `TpaGateService` wrapped in `AnalysisGateServices`).
+//!
+//! Mirrors JS `_initializeDataSources` step 7/8/18: config sections come from
+//! the merged ws config (`cheatCheck`/`buyPointCheck`), enabled/factor-mode
+//! flags come from the resolved strategy pack modules, and TPA config comes
+//! from `experiment.config.tpaGate`.
+
+use serde_json::{Map, Value};
+
+use richer_analysis::buy_point::service::{BuyPointCheckService, ServiceDeps as BpDeps};
+use richer_analysis::cheat_service::{CheatCheckService, ServiceDeps as CheatDeps};
+use richer_analysis::tpa_io::TpaDeps;
+use richer_analysis::tpa_service::TpaGateService;
+use richer_strategy::JsVal;
+
+use crate::r#abstract::gate_orchestrator::{AnalysisGateServices, FactorChecksPreBuyJudge};
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct GateModuleFlags {
+    pub cheat_check: bool,
+    pub act_front_gate: bool,
+    pub buy_point_check: bool,
+    pub factor_check: bool,
+    pub cheat_factor_mode: bool,
+    pub buy_point_factor_mode: bool,
+}
+
+impl GateModuleFlags {
+    /// Derive flags from a resolved strategy pack `modules` object
+    /// (`_packMod` = key present; `_packFactor` = value === "v2").
+    pub fn from_pack_modules(modules: Option<&Value>) -> Self {
+        let get = |k: &str| modules.and_then(|m| m.get(k));
+        let present = |k: &str| get(k).map(|v| !v.is_null()).unwrap_or(false);
+        let is_v2 = |k: &str| get(k).and_then(|v| v.as_str()) == Some("v2");
+        Self {
+            cheat_check: present("cheatCheck"),
+            act_front_gate: present("actFrontGate"),
+            buy_point_check: present("buyPointCheck"),
+            factor_check: present("factorCheck"),
+            cheat_factor_mode: is_v2("cheatCheck"),
+            buy_point_factor_mode: is_v2("buyPointCheck"),
+        }
+    }
+}
+
+fn section_object(ws_merged: &Value, key: &str) -> Map<String, Value> {
+    ws_merged
+        .get(key)
+        .and_then(|v| v.as_object())
+        .cloned()
+        .unwrap_or_default()
+}
+
+/// Build the unified v2 production gate services.
+pub fn build_production_gate_services(
+    ws_merged: &Value,
+    flags: &GateModuleFlags,
+    experiment_config: &Value,
+) -> Result<AnalysisGateServices, String> {
+    let mut cheat_cfg = section_object(ws_merged, "cheatCheck");
+    cheat_cfg.insert("enabled".to_string(), Value::Bool(flags.cheat_check));
+    let cheat_cfg_js = JsVal::from_json_value(&Value::Object(cheat_cfg));
+    let cheat = CheatCheckService::new(
+        &cheat_cfg_js,
+        CheatDeps {
+            factor_mode: flags.cheat_factor_mode,
+            ..Default::default()
+        },
+    )
+    .map_err(|e| format!("CheatCheckService 构造失败: {}", e.message))?;
+
+    let mut bp_cfg = section_object(ws_merged, "buyPointCheck");
+    bp_cfg.insert("enabled".to_string(), Value::Bool(flags.buy_point_check));
+    let mut fc_cfg = bp_cfg
+        .get("factorCheck")
+        .and_then(|v| v.as_object())
+        .cloned()
+        .unwrap_or_default();
+    fc_cfg.insert("enabled".to_string(), Value::Bool(flags.factor_check));
+    bp_cfg.insert("factorCheck".to_string(), Value::Object(fc_cfg));
+    let bp_cfg_js = JsVal::from_json_value(&Value::Object(bp_cfg));
+    let bp = BuyPointCheckService::new(
+        &bp_cfg_js,
+        BpDeps {
+            factor_mode: flags.buy_point_factor_mode,
+            prebuy_judge: Some(Box::new(FactorChecksPreBuyJudge)),
+            arb_bot_wallets: Some(Vec::new()),
+            ..Default::default()
+        },
+    );
+
+    let tpa_cfg = experiment_config
+        .get("tpaGate")
+        .cloned()
+        .unwrap_or_else(|| Value::Object(Map::new()));
+    let mut tpa_deps = TpaDeps::default();
+    tpa_deps.clock = Box::new(richer_core::SystemClock);
+    tpa_deps.align_classified_as_of = true;
+    let tpa = TpaGateService::new(&JsVal::from_json_value(&tpa_cfg), tpa_deps)?;
+
+    Ok(AnalysisGateServices {
+        buy_point: bp,
+        cheat,
+        tpa: Some(tpa),
+    })
+}

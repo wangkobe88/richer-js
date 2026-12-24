@@ -10,6 +10,7 @@ richer-strategy = { path = "../richer-strategy" }
 richer-fa = { path = "../richer-fa" }
 richer-analysis = { path = "../richer-analysis" }
 richer-collector = { path = "../richer-collector" }
+richer-supabase = { path = "../richer-supabase" }
 serde.workspace = true
 serde_json = { workspace = true, features = ["preserve_order"] }
 indexmap.workspace = true

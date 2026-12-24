@@ -1,4 +1,11 @@
 //! External dependency injection seams for M5 live execution (traders-live §2.2).
+//!
+//! Production adapters live under [`prod`] (safe curl transport, PostgREST
+//! repositories, JSON-RPC `ChainRpc`, trader factory, gate services, system
+//! clock/env/fs/lock/Telegram); everything here remains trait-injected and
+//! zero-network in tests.
+
+pub mod prod;
 
 use std::sync::{Arc, Mutex};
 

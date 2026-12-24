@@ -281,6 +281,7 @@ dependencies = [
  "richer-analysis",
  "richer-backtest",
  "richer-core",
+ "richer-engine",
  "richer-fa",
  "richer-strategy",
  "serde",
@@ -328,6 +329,7 @@ dependencies = [
  "richer-core",
  "richer-fa",
  "richer-strategy",
+ "richer-supabase",
  "serde",
  "serde_json",
 ]

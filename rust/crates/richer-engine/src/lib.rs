@@ -28,10 +28,14 @@
 //! M5-T9 harness/oracle assets: `rust/fixtures/engine/**` (184 fixtures, JS-oracle
 //! recorded via `scripts/rust-parity/record-m5-engine-fixtures.cjs`; coverage gate
 //! `scripts/rust-parity/check-m5-coverage.cjs` 29/7/119/490 diff=0).
-//! Not yet landed (later M5 slices): real DB/collector/external-factory adapters (all
-//! trait injected, O-15), TrendFactors/preBuy whitelist pending OQ-M5-16.
-//! Production adapters (tokio/reqwest/alloy/fs/DB) are intentionally outside this crate's
-//! pure logic (O-15).
+//! Production adapters landed under `abstract::live::adapters::prod` (all still
+//! trait-injected so tests stay zero-network/zero-DB): safe `curl -K` 0600 HTTP
+//! transport, PostgREST repositories, JSON-RPC `ChainRpc` + PCS V2 price oracle,
+//! trader factory bridging `traders::*`, M3 gate services, OS clock/ids/env/fs/
+//! lock/Telegram/sinks. Explicit fail-loud gaps (documented, never faked):
+//! real ANKR WSS collector/external watcher transport (`WSS_TRANSPORT_UNAVAILABLE`)
+//! and secp256k1 transaction signing (`SECP256K1_SIGNER_UNAVAILABLE`).
+//! TrendFactors/preBuy whitelist pending OQ-M5-16.
 
 pub const CRATE_NAME: &str = "richer-engine";
 pub const MIGRATION_STATUS: &str = "M5-core-in-progress";
