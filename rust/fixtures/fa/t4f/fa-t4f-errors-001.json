@@ -1,0 +1,952 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "fa-t4f-errors-001",
+  "slice": "M1-T4f",
+  "file": "fa-t4f-errors-001.json",
+  "module": "richer-fa::t4f",
+  "baselineCommit": "093732b3",
+  "nodeVersion": "v23.4.0",
+  "generatedBy": "scripts/rust-parity/record-fa-t4f-fixtures.cjs",
+  "sourceSha256": {
+    "src/services/FourMemeFactorAggregator.js": "46a010caab88d5d05682db64fa2cd33a16c92048e11a78b1d5b6c053cfbfb82f",
+    "src/trading-engine/core/burst-cooldown-exit.js": "44b1488b168e5b185b1a2481c9c6854a298b6b5716b8abf3326071e2683c240c",
+    "src/market-analysis/entry-small-sell-bundle-exit.js": "8293d71b19582b79e6ed156366cd2096efd1a11dea6c0972fc3f4dd689e64b9c",
+    "src/market-analysis/sell-point-type-router.js": "08d7bc9834b8990b9bdb149f405f49c653c93b5953f1cbad324d5ccc6497bce7"
+  },
+  "description": "错误/空值契约：无 state getters null/[] 与写 API no-op；有 state `setBuyState(null/undefined/missing)` TypeError 逐字 `$jsThrow` + 无 state `setBuyState(null)` 不抛；`setBuyState({})` 合法（buyTime=now）；applyWalletTick 无 state 抛错（T4a）；getSlamNoCoverExit ring<2；getPostFillRtWaveStats nowMs 省略/undefined/null/NaN/±Inf；getEntryPremise 副本隔离；jsOnly 清单（非 bool/非字符串 token 等）",
+  "projection": {
+    "slice": "M1-T4f",
+    "mode": "slice",
+    "sliceKeys": [
+      "buyPrice",
+      "buyPriceBnb",
+      "buySignalAt",
+      "buyExecutedAt",
+      "buyExecutedPriceBnb",
+      "holdDuration",
+      "realHoldDuration",
+      "profitPercent",
+      "highestPriceSinceLastBuy",
+      "drawdownFromHighestSinceLastBuy",
+      "peakMarketCapSinceLastBuy",
+      "entryMarketCap",
+      "highestHolderCountSinceLastBuy",
+      "holderDrawdownFromHighestSinceLastBuy",
+      "peakProfitPct",
+      "secSincePeak",
+      "mcapPeakBnb",
+      "secSinceMcapPeak",
+      "mcapRiseHalfSec",
+      "tokenAgeAtMcap40Sec",
+      "sinceEntryEqualBundleWallets",
+      "sinceEntryFamousLaunchZoneBuyBnb",
+      "sinceEntryFamousLaunchZoneNetBnb",
+      "sinceEntryFamousLaunchZoneSellBnb",
+      "sinceEntryFamousNearLaunchBuyBnb",
+      "sinceEntryFamousNearLaunchBuys",
+      "secSinceEntrySmallSellBundle",
+      "entrySmallSellBundleWallets",
+      "entryActTotalBnb30s",
+      "entryWeakZhuangShape",
+      "entryPremiseFailed",
+      "boughtByPointType",
+      "lastExitKind",
+      "secSinceLastExit",
+      "lastExitWeakZhuang",
+      "rebought"
+    ],
+    "sliceKeyCount": 36,
+    "sliceKeySha256": "212e9eda0ffb03fb51d73d9d29ae2d46f2303c06265c6fee52fb01edf4eb87e7",
+    "fullFactorsProjected": false,
+    "projectionKeys": [
+      "platform",
+      "age",
+      "tokenAgeSec",
+      "sinceFirstTradeSec",
+      "currentPrice",
+      "currentPriceBnb",
+      "firstPrice",
+      "firstPriceBnb",
+      "highestPrice",
+      "highestPriceTimestamp",
+      "drawdownFromHighest",
+      "earlyReturn",
+      "riseSpeed",
+      "collectionPrice",
+      "launchPrice",
+      "marketCap",
+      "fdv",
+      "txVolumeU24h",
+      "tvl",
+      "tradeCount",
+      "buyCount",
+      "sellCount",
+      "uniqueTraderCount",
+      "buyVolumeBnb",
+      "buyWallets",
+      "lifetimeBuyVolumeBnb",
+      "lifetimeTradeVolumeBnb",
+      "freshWalletHoldPct",
+      "holders",
+      "holdersExDust",
+      "holdersExSybil",
+      "graduationProgress",
+      "tweetAuthorType",
+      "dataCollectionRound",
+      "buyCountRatioPct",
+      "washWalletCount",
+      "sinceLaunchTrades",
+      "tradesPerSecSinceLaunch",
+      "buyPrice",
+      "buyPriceBnb",
+      "buySignalAt",
+      "buyExecutedAt",
+      "buyExecutedPriceBnb",
+      "holdDuration",
+      "realHoldDuration",
+      "profitPercent",
+      "highestPriceSinceLastBuy",
+      "drawdownFromHighestSinceLastBuy",
+      "peakMarketCapSinceLastBuy",
+      "entryMarketCap",
+      "highestHolderCountSinceLastBuy",
+      "holderDrawdownFromHighestSinceLastBuy",
+      "peakProfitPct",
+      "secSincePeak",
+      "mcapPeakBnb",
+      "secSinceMcapPeak",
+      "mcapRiseHalfSec",
+      "tokenAgeAtMcap40Sec",
+      "sinceEntryEqualBundleWallets",
+      "sinceEntryFamousLaunchZoneBuyBnb",
+      "sinceEntryFamousLaunchZoneNetBnb",
+      "sinceEntryFamousLaunchZoneSellBnb",
+      "sinceEntryFamousNearLaunchBuyBnb",
+      "sinceEntryFamousNearLaunchBuys",
+      "secSinceEntrySmallSellBundle",
+      "entrySmallSellBundleWallets",
+      "entryActTotalBnb30s",
+      "entryWeakZhuangShape",
+      "entryPremiseFailed",
+      "boughtByPointType",
+      "lastExitKind",
+      "secSinceLastExit",
+      "lastExitWeakZhuang",
+      "rebought"
+    ],
+    "projectionKeyCount": 74,
+    "factorKeysProjection": "T4a∪T4f∪GRADUAL(97)",
+    "getFactorKeysSliceCount": 97,
+    "expectIds": [
+      "errBuild",
+      "errHolder",
+      "errOpen",
+      "errPremise",
+      "errFbGet",
+      "errFbClear",
+      "errPostBuy",
+      "errPostWash",
+      "errPostRt0",
+      "errPostRtNull",
+      "errPostRtNaN",
+      "errSlam",
+      "errBurstView",
+      "errArm",
+      "errSetPremise",
+      "errMarkFailed",
+      "errMarkChecking",
+      "errReleaseChecking",
+      "errConfirm",
+      "errRevert",
+      "errSetBuyNoState",
+      "errClearBuy",
+      "setBuyNullThrow",
+      "setBuyUndefThrow",
+      "setBuyMissingThrow",
+      "errAfterThrowsState",
+      "setBuyEmptyRet",
+      "errEmptyState",
+      "errEmptyBuild",
+      "applyNoStateThrow",
+      "errSlamRing0",
+      "errSlamRing1",
+      "errRtOmitted",
+      "errRtUndef",
+      "errRtNull",
+      "errRtNaN",
+      "errRtInf",
+      "errRtNegInf",
+      "errRtStringNow",
+      "errPremiseCopyProbe",
+      "errActStr",
+      "errActNull",
+      "errWeakStr",
+      "errExitWeakStr",
+      "errExitKindAtStr",
+      "errExitKindBad",
+      "errSetBuyPrimitive",
+      "errPremiseStr",
+      "errConfirmStr"
+    ]
+  },
+  "expectIds": [
+    "errBuild",
+    "errHolder",
+    "errOpen",
+    "errPremise",
+    "errFbGet",
+    "errFbClear",
+    "errPostBuy",
+    "errPostWash",
+    "errPostRt0",
+    "errPostRtNull",
+    "errPostRtNaN",
+    "errSlam",
+    "errBurstView",
+    "errArm",
+    "errSetPremise",
+    "errMarkFailed",
+    "errMarkChecking",
+    "errReleaseChecking",
+    "errConfirm",
+    "errRevert",
+    "errSetBuyNoState",
+    "errClearBuy",
+    "setBuyNullThrow",
+    "setBuyUndefThrow",
+    "setBuyMissingThrow",
+    "errAfterThrowsState",
+    "setBuyEmptyRet",
+    "errEmptyState",
+    "errEmptyBuild",
+    "applyNoStateThrow",
+    "errSlamRing0",
+    "errSlamRing1",
+    "errRtOmitted",
+    "errRtUndef",
+    "errRtNull",
+    "errRtNaN",
+    "errRtInf",
+    "errRtNegInf",
+    "errRtStringNow",
+    "errPremiseCopyProbe",
+    "errActStr",
+    "errActNull",
+    "errWeakStr",
+    "errExitWeakStr",
+    "errExitKindAtStr",
+    "errExitKindBad",
+    "errSetBuyPrimitive",
+    "errPremiseStr",
+    "errConfirmStr"
+  ],
+  "eventsExpectCount": 0,
+  "config": {
+    "fourmemeWs": {
+      "maxTrackedTokens": 300,
+      "factorParams": {}
+    },
+    "maintainClassifierTracks": true,
+    "ignoreLaunchPriceBnb": false,
+    "flapP0CachePath": null
+  },
+  "clock": {
+    "nowMs": 1700000000000
+  },
+  "shared": {
+    "freshWalletProfiles": null,
+    "sybilClusters": null,
+    "rosters": {
+      "smartBot": null,
+      "sniper": null,
+      "copy": null,
+      "gmgnProfiled": null,
+      "famousCopy": null,
+      "notorious": null,
+      "smartMoney": null,
+      "famousBehavior": null,
+      "machine": null,
+      "cheatCrew": null
+    }
+  },
+  "notes": "`setBuyNullThrow`/`setBuyUndefThrow`/`setBuyMissingThrow` 严格复刻（非 jsOnly）：Value 适配层返回 FaError::JsTypeError 同文案；`applyNoStateThrow` 复用 T4a 错误。jsOnly：`errActStr`/`errActNull`（typed as_of_ms f64）、`errWeakStr`（typed bool）、`errExitWeakStr`（typed bool）、`errExitKindAtStr`（typed Option<TimeMs>）、`errSetBuyPrimitive`（typed &BuyState）、`errPremiseStr`（typed PremiseArg）、`errConfirmStr`（typed Option<TimeMs>）、`errRtStringNow`（typed JsOptF64）。tick 字符串 bn/li/timestamp 强转为 typed tick 不可表达，本 fixture 不录 op（见 spec §12 Q4/Q7）。",
+  "jsOnlyExpectIds": [
+    "errActStr",
+    "errActNull",
+    "errWeakStr",
+    "errExitWeakStr",
+    "errExitKindAtStr",
+    "errSetBuyPrimitive",
+    "errPremiseStr",
+    "errConfirmStr",
+    "errRtStringNow"
+  ],
+  "ops": [
+    {
+      "op": "buildFactorMap",
+      "token": "0xmissing",
+      "now": 1700000001000,
+      "expectId": "errBuild"
+    },
+    {
+      "op": "getHolderFactors",
+      "token": "0xmissing",
+      "now": 1700000001000,
+      "expectId": "errHolder"
+    },
+    {
+      "op": "getOpenPositions",
+      "token": "0xmissing",
+      "expectId": "errOpen"
+    },
+    {
+      "op": "getEntryPremise",
+      "token": "0xmissing",
+      "expectId": "errPremise"
+    },
+    {
+      "op": "getFirstBlockBuyerExit",
+      "token": "0xmissing",
+      "expectId": "errFbGet"
+    },
+    {
+      "op": "clearFirstBlockBuyerExit",
+      "token": "0xmissing",
+      "expectId": "errFbClear"
+    },
+    {
+      "op": "getPostFillBuyStats",
+      "token": "0xmissing",
+      "expectId": "errPostBuy"
+    },
+    {
+      "op": "getPostFillWashStats",
+      "token": "0xmissing",
+      "expectId": "errPostWash"
+    },
+    {
+      "op": "getPostFillRtWaveStats",
+      "token": "0xmissing",
+      "expectId": "errPostRt0"
+    },
+    {
+      "op": "getPostFillRtWaveStats",
+      "token": "0xmissing",
+      "nowMs": null,
+      "expectId": "errPostRtNull"
+    },
+    {
+      "op": "getPostFillRtWaveStats",
+      "token": "0xmissing",
+      "nowMs": {
+        "$jsNumber": "NaN"
+      },
+      "expectId": "errPostRtNaN"
+    },
+    {
+      "op": "getSlamNoCoverExit",
+      "token": "0xmissing",
+      "nowMs": 1700000000000,
+      "expectId": "errSlam"
+    },
+    {
+      "op": "getBurstCooldownView",
+      "token": "0xmissing",
+      "expectId": "errBurstView"
+    },
+    {
+      "op": "armBurstCooldown",
+      "token": "0xmissing",
+      "t0Ms": 1700000000000,
+      "ownWallets": [],
+      "expectId": "errArm"
+    },
+    {
+      "op": "setEntryPremise",
+      "token": "0xmissing",
+      "premise": {
+        "confirmTypeId": "mm",
+        "sinceMs": 1700000000000,
+        "timeoutMs": 1
+      },
+      "expectId": "errSetPremise"
+    },
+    {
+      "op": "markEntryPremiseFailed",
+      "token": "0xmissing",
+      "expectId": "errMarkFailed"
+    },
+    {
+      "op": "markEntryPremiseChecking",
+      "token": "0xmissing",
+      "expectId": "errMarkChecking"
+    },
+    {
+      "op": "releaseEntryPremiseChecking",
+      "token": "0xmissing",
+      "expectId": "errReleaseChecking"
+    },
+    {
+      "op": "confirmEntryPremise",
+      "token": "0xmissing",
+      "atMs": 1700000000000,
+      "expectId": "errConfirm"
+    },
+    {
+      "op": "revertEntryAnchors",
+      "token": "0xmissing",
+      "expectId": "errRevert"
+    },
+    {
+      "op": "setBuyState",
+      "token": "0xmissing",
+      "buyState": null,
+      "expectId": "errSetBuyNoState"
+    },
+    {
+      "op": "clearBuyState",
+      "token": "0xmissing",
+      "expectId": "errClearBuy"
+    },
+    {
+      "op": "registerToken",
+      "token": "0xerrstate",
+      "info": {
+        "createdAtMs": 1700000000000,
+        "totalSupply": 1000000000,
+        "platform": "fourmeme",
+        "symbol": "T4F"
+      }
+    },
+    {
+      "op": "setBuyState",
+      "token": "0xerrstate",
+      "buyState": null,
+      "expectId": "setBuyNullThrow"
+    },
+    {
+      "op": "setBuyState",
+      "token": "0xerrstate",
+      "buyState": {
+        "$jsUndefined": true
+      },
+      "expectId": "setBuyUndefThrow"
+    },
+    {
+      "op": "setBuyState",
+      "token": "0xerrstate",
+      "expectId": "setBuyMissingThrow"
+    },
+    {
+      "op": "getTokenState",
+      "token": "0xerrstate",
+      "fields": [
+        "_positions"
+      ],
+      "expectId": "errAfterThrowsState"
+    },
+    {
+      "op": "setBuyState",
+      "token": "0xerrstate",
+      "buyState": {},
+      "now": 1700000005000,
+      "expectId": "setBuyEmptyRet"
+    },
+    {
+      "op": "getTokenState",
+      "token": "0xerrstate",
+      "fields": [
+        "_positions"
+      ],
+      "expectId": "errEmptyState"
+    },
+    {
+      "op": "buildFactorMap",
+      "token": "0xerrstate",
+      "now": 1700000005000,
+      "expectId": "errEmptyBuild"
+    },
+    {
+      "op": "applyWalletTick",
+      "tick": {
+        "token_address": "0xmissing",
+        "trade_type": "buy",
+        "trader_address": "w",
+        "sender_address": "w",
+        "price_bnb": 1e-8,
+        "price_usd": 0.00000745,
+        "bnb_amount": 0.1,
+        "token_amount": 1000,
+        "offers": 0,
+        "funds_bnb": 0,
+        "block_number": 1,
+        "timestamp": 1700000001000,
+        "tx_hash": "0xt4f354",
+        "log_index": 323
+      },
+      "opts": {
+        "emitFactors": false
+      },
+      "expectId": "applyNoStateThrow"
+    },
+    {
+      "op": "registerToken",
+      "token": "0xerrslam",
+      "info": {
+        "createdAtMs": 1700000000000,
+        "totalSupply": 1000000000,
+        "platform": "fourmeme",
+        "symbol": "T4F"
+      }
+    },
+    {
+      "op": "patchTokenState",
+      "token": "0xerrslam",
+      "fields": {
+        "_slamRing": []
+      }
+    },
+    {
+      "op": "getSlamNoCoverExit",
+      "token": "0xerrslam",
+      "nowMs": 1700000000000,
+      "expectId": "errSlamRing0"
+    },
+    {
+      "op": "patchTokenState",
+      "token": "0xerrslam",
+      "fields": {
+        "_slamRing": [
+          {
+            "ts": 1700000001000,
+            "bn": 1,
+            "li": 1,
+            "buy": true,
+            "bnb": 0.1,
+            "w": "w",
+            "p": 1e-8
+          }
+        ]
+      }
+    },
+    {
+      "op": "getSlamNoCoverExit",
+      "token": "0xerrslam",
+      "nowMs": 1700000000000,
+      "expectId": "errSlamRing1"
+    },
+    {
+      "op": "registerToken",
+      "token": "0xerrrt",
+      "info": {
+        "createdAtMs": 1700000000000,
+        "totalSupply": 1000000000,
+        "platform": "fourmeme",
+        "symbol": "T4F"
+      }
+    },
+    {
+      "op": "patchTokenState",
+      "token": "0xerrrt",
+      "fields": {
+        "_positions": {
+          "$jsMap": [
+            [
+              "default",
+              {
+                "buyTime": 1700000001000,
+                "buySignalAt": 1700000001000,
+                "buyPriceBnb": 1e-8,
+                "_pwRtWaveMax": 3
+              }
+            ]
+          ]
+        },
+        "_lastPositionKey": "default"
+      }
+    },
+    {
+      "op": "getPostFillRtWaveStats",
+      "token": "0xerrrt",
+      "expectId": "errRtOmitted"
+    },
+    {
+      "op": "getPostFillRtWaveStats",
+      "token": "0xerrrt",
+      "nowMs": {
+        "$jsUndefined": true
+      },
+      "expectId": "errRtUndef"
+    },
+    {
+      "op": "getPostFillRtWaveStats",
+      "token": "0xerrrt",
+      "nowMs": null,
+      "expectId": "errRtNull"
+    },
+    {
+      "op": "getPostFillRtWaveStats",
+      "token": "0xerrrt",
+      "nowMs": {
+        "$jsNumber": "NaN"
+      },
+      "expectId": "errRtNaN"
+    },
+    {
+      "op": "getPostFillRtWaveStats",
+      "token": "0xerrrt",
+      "nowMs": {
+        "$jsNumber": "Infinity"
+      },
+      "expectId": "errRtInf"
+    },
+    {
+      "op": "getPostFillRtWaveStats",
+      "token": "0xerrrt",
+      "nowMs": {
+        "$jsNumber": "-Infinity"
+      },
+      "expectId": "errRtNegInf"
+    },
+    {
+      "op": "getPostFillRtWaveStats",
+      "token": "0xerrrt",
+      "nowMs": "1000",
+      "expectId": "errRtStringNow"
+    },
+    {
+      "op": "registerToken",
+      "token": "0xerrcopy",
+      "info": {
+        "createdAtMs": 1700000000000,
+        "totalSupply": 1000000000,
+        "platform": "fourmeme",
+        "symbol": "T4F"
+      }
+    },
+    {
+      "op": "setEntryPremise",
+      "token": "0xerrcopy",
+      "premise": {
+        "confirmTypeId": "mm",
+        "sinceMs": 1700000000000,
+        "timeoutMs": 3000
+      }
+    },
+    {
+      "op": "probeEntryPremiseCopy",
+      "token": "0xerrcopy",
+      "expectId": "errPremiseCopyProbe"
+    },
+    {
+      "op": "registerToken",
+      "token": "0xerrjs1",
+      "info": {
+        "createdAtMs": 1700000000000,
+        "totalSupply": 1000000000,
+        "platform": "fourmeme",
+        "symbol": "T4F"
+      }
+    },
+    {
+      "op": "markEntryActivity",
+      "token": "0xerrjs1",
+      "asOfMs": "123",
+      "expectId": "errActStr"
+    },
+    {
+      "op": "markEntryActivity",
+      "token": "0xerrjs1",
+      "asOfMs": null,
+      "expectId": "errActNull"
+    },
+    {
+      "op": "markEntryWeakZhuang",
+      "token": "0xerrjs1",
+      "isWeak": "yes",
+      "expectId": "errWeakStr"
+    },
+    {
+      "op": "markLastExitWeakZhuang",
+      "token": "0xerrjs1",
+      "hit": "yes",
+      "expectId": "errExitWeakStr"
+    },
+    {
+      "op": "markLastExitKind",
+      "token": "0xerrjs1",
+      "kind": "stall",
+      "atMs": "123",
+      "expectId": "errExitKindAtStr"
+    },
+    {
+      "op": "markLastExitKind",
+      "token": "0xerrjs1",
+      "kind": "bad",
+      "atMs": 1700000000000,
+      "expectId": "errExitKindBad"
+    },
+    {
+      "op": "setBuyState",
+      "token": "0xerrjs1",
+      "buyState": 5,
+      "expectId": "errSetBuyPrimitive"
+    },
+    {
+      "op": "setEntryPremise",
+      "token": "0xerrjs1",
+      "premise": "mm",
+      "expectId": "errPremiseStr"
+    },
+    {
+      "op": "confirmEntryPremise",
+      "token": "0xerrjs1",
+      "atMs": "123",
+      "expectId": "errConfirmStr"
+    }
+  ],
+  "expect": {
+    "errBuild": null,
+    "errHolder": null,
+    "errOpen": [],
+    "errPremise": null,
+    "errFbGet": null,
+    "errFbClear": {
+      "$jsUndefined": true
+    },
+    "errPostBuy": null,
+    "errPostWash": null,
+    "errPostRt0": null,
+    "errPostRtNull": null,
+    "errPostRtNaN": null,
+    "errSlam": null,
+    "errBurstView": null,
+    "errArm": false,
+    "errSetPremise": false,
+    "errMarkFailed": false,
+    "errMarkChecking": false,
+    "errReleaseChecking": {
+      "$jsUndefined": true
+    },
+    "errConfirm": false,
+    "errRevert": false,
+    "errSetBuyNoState": {
+      "$jsUndefined": true
+    },
+    "errClearBuy": {
+      "$jsUndefined": true
+    },
+    "setBuyNullThrow": {
+      "$jsThrow": {
+        "name": "TypeError",
+        "message": "Cannot read properties of null (reading 'buyPriceBnb')"
+      }
+    },
+    "setBuyUndefThrow": {
+      "$jsThrow": {
+        "name": "TypeError",
+        "message": "Cannot read properties of undefined (reading 'buyPriceBnb')"
+      }
+    },
+    "setBuyMissingThrow": {
+      "$jsThrow": {
+        "name": "TypeError",
+        "message": "Cannot read properties of undefined (reading 'buyPriceBnb')"
+      }
+    },
+    "errAfterThrowsState": {
+      "_positions": {
+        "$jsMap": []
+      }
+    },
+    "setBuyEmptyRet": {
+      "$jsUndefined": true
+    },
+    "errEmptyState": {
+      "_positions": {
+        "$jsMap": [
+          [
+            "default",
+            {
+              "buyPriceBnb": 0,
+              "buyPriceUsd": null,
+              "buyTime": 1700000005000,
+              "buySignalAt": null,
+              "buyExecutedPriceBnb": null,
+              "entryMarketCapBnb": null,
+              "entryFamousNearLaunchBuys": 0,
+              "entryFamousNearLaunchBuyBnb": 0,
+              "entryFamousLaunchZoneBuyBnb": 0,
+              "entryFamousLaunchZoneSellBnb": 0,
+              "entryMaxEqualBundleWallets": 0,
+              "highestPriceSinceBuyBnb": 0,
+              "highestPriceSinceBuyAt": 1700000005000,
+              "mcap40TokenAgeSec": null,
+              "highestHoldersSinceBuy": 0,
+              "highestHoldersSinceBuyAt": 1700000005000,
+              "peakProfitPct": 0,
+              "_fbExitWatch": {
+                "$jsSet": []
+              },
+              "_fbExitAt": null,
+              "_fbExitWallet": null,
+              "_nbAnchorMs": 1700000005000,
+              "_nbCumBnb": 0,
+              "_pwPairCountAtFill": 0,
+              "_pwRtWaveGroups": {
+                "$jsMap": []
+              },
+              "_pwRtWaveMax": 0
+            }
+          ]
+        ]
+      }
+    },
+    "errEmptyBuild": {
+      "platform": "fourmeme",
+      "age": 0.08333333333333333,
+      "tokenAgeSec": 5,
+      "sinceFirstTradeSec": null,
+      "currentPrice": 0,
+      "currentPriceBnb": 0,
+      "firstPrice": 0,
+      "firstPriceBnb": 0,
+      "highestPrice": 0,
+      "highestPriceTimestamp": null,
+      "drawdownFromHighest": 0,
+      "earlyReturn": 0,
+      "riseSpeed": 0,
+      "collectionPrice": 0,
+      "launchPrice": 0,
+      "marketCap": 0,
+      "fdv": 0,
+      "txVolumeU24h": 0,
+      "tvl": 0,
+      "tradeCount": 0,
+      "buyCount": 0,
+      "sellCount": 0,
+      "uniqueTraderCount": 0,
+      "buyVolumeBnb": 0,
+      "buyWallets": 0,
+      "lifetimeBuyVolumeBnb": 0,
+      "lifetimeTradeVolumeBnb": 0,
+      "freshWalletHoldPct": null,
+      "holders": 0,
+      "holdersExDust": 0,
+      "holdersExSybil": 0,
+      "graduationProgress": null,
+      "tweetAuthorType": 0,
+      "dataCollectionRound": 1,
+      "buyCountRatioPct": null,
+      "washWalletCount": 0,
+      "sinceLaunchTrades": 0,
+      "tradesPerSecSinceLaunch": 0,
+      "buyPrice": 0,
+      "buyPriceBnb": 0,
+      "buySignalAt": 1700000005000,
+      "buyExecutedAt": 1700000005000,
+      "buyExecutedPriceBnb": null,
+      "holdDuration": 0,
+      "realHoldDuration": 0,
+      "profitPercent": 0,
+      "highestPriceSinceLastBuy": 0,
+      "drawdownFromHighestSinceLastBuy": null,
+      "peakMarketCapSinceLastBuy": null,
+      "entryMarketCap": null,
+      "highestHolderCountSinceLastBuy": 0,
+      "holderDrawdownFromHighestSinceLastBuy": null,
+      "peakProfitPct": 0,
+      "secSincePeak": 0,
+      "mcapPeakBnb": null,
+      "secSinceMcapPeak": 0,
+      "mcapRiseHalfSec": 0,
+      "tokenAgeAtMcap40Sec": null,
+      "sinceEntryEqualBundleWallets": 0,
+      "sinceEntryFamousLaunchZoneBuyBnb": 0,
+      "sinceEntryFamousLaunchZoneNetBnb": 0,
+      "sinceEntryFamousLaunchZoneSellBnb": 0,
+      "sinceEntryFamousNearLaunchBuyBnb": 0,
+      "sinceEntryFamousNearLaunchBuys": 0,
+      "secSinceEntrySmallSellBundle": null,
+      "entrySmallSellBundleWallets": 0,
+      "entryActTotalBnb30s": null,
+      "entryWeakZhuangShape": null,
+      "entryPremiseFailed": 0,
+      "boughtByPointType": null,
+      "lastExitKind": null,
+      "secSinceLastExit": null,
+      "lastExitWeakZhuang": null,
+      "rebought": null
+    },
+    "applyNoStateThrow": {
+      "$jsThrow": {
+        "name": "Error",
+        "message": "[FA] applyWalletTick: token 0xmissing 无 state——价格段必须先行（processTick deferWallet）"
+      }
+    },
+    "errSlamRing0": null,
+    "errSlamRing1": null,
+    "errRtOmitted": {
+      "anchorMs": 1700000001000,
+      "rtWaveMax": 3
+    },
+    "errRtUndef": {
+      "anchorMs": 1700000001000,
+      "rtWaveMax": 3
+    },
+    "errRtNull": null,
+    "errRtNaN": null,
+    "errRtInf": null,
+    "errRtNegInf": null,
+    "errRtStringNow": null,
+    "errPremiseCopyProbe": {
+      "mutatedCopy": {
+        "confirmTypeId": "__mutated__",
+        "sinceMs": 1700000000000,
+        "timeoutMs": 3000,
+        "confirmGate": true,
+        "confirmCondition": null,
+        "failed": false,
+        "confirmed": true,
+        "confirmedAtMs": null,
+        "checking": false
+      },
+      "fresh": {
+        "confirmTypeId": "mm",
+        "sinceMs": 1700000000000,
+        "timeoutMs": 3000,
+        "confirmGate": true,
+        "confirmCondition": null,
+        "failed": false,
+        "confirmed": false,
+        "confirmedAtMs": null,
+        "checking": false
+      }
+    },
+    "errActStr": {
+      "$jsUndefined": true
+    },
+    "errActNull": {
+      "$jsUndefined": true
+    },
+    "errWeakStr": {
+      "$jsUndefined": true
+    },
+    "errExitWeakStr": {
+      "$jsUndefined": true
+    },
+    "errExitKindAtStr": {
+      "$jsUndefined": true
+    },
+    "errExitKindBad": {
+      "$jsUndefined": true
+    },
+    "errSetBuyPrimitive": {
+      "$jsUndefined": true
+    },
+    "errPremiseStr": false,
+    "errConfirmStr": false
+  },
+  "events": [],
+  "fixtureSha256": "1a160053878772c284c79435dfb0c0a3c65900358760ca35efa6d1ed430ccd77"
+}
