@@ -282,6 +282,9 @@ impl PendingNonce for DeferredNonce {
             g = self.cv.wait(g).unwrap();
         }
     }
+    fn poll_wait(&self) -> Option<Result<u64, String>> {
+        self.state.lock().ok().and_then(|g| g.clone())
+    }
 }
 
 pub struct FakeWallet {

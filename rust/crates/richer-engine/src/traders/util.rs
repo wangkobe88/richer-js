@@ -187,10 +187,9 @@ pub fn to_checksum_address(addr: &str) -> String {
 /// both `0x`-prefixed and bare 40-hex-char addresses; mixed case is validated
 /// against its EIP-55 checksum, all-lower/all-upper is checksummed.
 pub fn get_address(input: &str) -> Result<String, String> {
-    let body = input
-        .strip_prefix("0x")
-        .or_else(|| input.strip_prefix("0X"))
-        .unwrap_or(input);
+    // ethers getAddress accepts lowercase `0x` prefix or a bare 40-hex body;
+    // uppercase `0X` is INVALID_ARGUMENT (not stripped).
+    let body = input.strip_prefix("0x").unwrap_or(input);
     if body.len() != 40 || !body.chars().all(|c| c.is_ascii_hexdigit()) {
         return Err(format!(
             "invalid address (argument=\"address\", value=\"{}\", code=INVALID_ARGUMENT, version=6.16.0)",
@@ -205,9 +204,10 @@ pub fn get_address(input: &str) -> Result<String, String> {
         if expected == body {
             Ok(checksummed)
         } else {
+            // ethers normalizes the error value to 0x-prefixed lowercase body.
             Err(format!(
-                "bad address checksum (argument=\"address\", value=\"{}\", code=INVALID_ARGUMENT, version=6.16.0)",
-                input
+                "bad address checksum (argument=\"address\", value=\"0x{}\", code=INVALID_ARGUMENT, version=6.16.0)",
+                body
             ))
         }
     } else {

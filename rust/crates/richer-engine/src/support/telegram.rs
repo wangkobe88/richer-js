@@ -250,6 +250,10 @@ impl TelegramNotifier {
     /// timezone (JS `Date.getFullYear/getMonth/getDate/getHours/...`), never
     /// UTC unless the injected offset is 0.
     pub fn format_date(&self, date_ms: f64) -> String {
+        if date_ms.is_nan() {
+            // JS `formatDate(NaN)` local Date fields stringify NaN.
+            return "NaN-NaN-NaN NaN:NaN:NaN".to_string();
+        }
         if !date_ms.is_finite() {
             return "Invalid Date".to_string();
         }
@@ -634,8 +638,10 @@ impl TelegramNotifier {
             .filter(|v| crate::entities::js_truthy(v))
             .unwrap_or_else(|| Value::String(self.clock.now_iso()));
         let calculated_ms = match &calculated_at {
-            Value::String(s) => parse_iso_ms(s).unwrap_or_else(|| self.clock.now_ms()),
-            Value::Number(n) => n.as_f64().unwrap_or_else(|| self.clock.now_ms()),
+            // JS `new Date(unparseableString)` is Invalid Date (NaN fields), not
+            // "now"; numeric values are epoch ms.
+            Value::String(s) => parse_iso_ms(s).unwrap_or(f64::NAN),
+            Value::Number(n) => n.as_f64().unwrap_or(f64::NAN),
             _ => self.clock.now_ms(),
         };
         let numish = |key: &str| -> f64 {

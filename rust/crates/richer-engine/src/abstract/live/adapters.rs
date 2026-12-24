@@ -208,6 +208,14 @@ pub trait ChainRpc: Send + Sync {
 /// `wait` may be called by several concurrent senders and must be repeatable.
 pub trait PendingNonce: Send + Sync {
     fn wait(&self) -> Result<u64, String>;
+
+    /// Non-blocking observation used to emulate JS `prefetchPendingNonce()`
+    /// `.catch` cleanup: a prefetched promise that already rejected is dropped
+    /// before the next allocation; an in-flight promise returns `None` and is
+    /// awaited normally (its rejection is NOT retried internally).
+    fn poll_wait(&self) -> Option<Result<u64, String>> {
+        None
+    }
 }
 
 pub struct ReadyPendingNonce(pub Result<u64, String>);
@@ -215,6 +223,9 @@ pub struct ReadyPendingNonce(pub Result<u64, String>);
 impl PendingNonce for ReadyPendingNonce {
     fn wait(&self) -> Result<u64, String> {
         self.0.clone()
+    }
+    fn poll_wait(&self) -> Option<Result<u64, String>> {
+        Some(self.0.clone())
     }
 }
 

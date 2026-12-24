@@ -185,6 +185,8 @@ fn uint_format_parse_and_wide_math() {
     assert!(parse_units("+1", 18).unwrap_err().contains("invalid FixedNumber string value"));
     assert!(parse_units(" 1 ", 18).unwrap_err().contains("invalid FixedNumber string value"));
     assert!(parse_units("-1", 18).is_err());
+    assert_eq!(parse_units("-0", 18).unwrap(), U256::ZERO);
+    assert_eq!(parse_units("-0.0", 2).unwrap(), U256::ZERO);
     assert!(parse_units("abc", 18).unwrap_err().contains("invalid FixedNumber string value"));
     // ethers rejects scientific notation
     assert!(parse_units("1e-7", 18).unwrap_err().contains("invalid FixedNumber"));
@@ -253,9 +255,12 @@ fn keccak_selectors_and_address_checksum() {
     assert_eq!(get_address(sum).unwrap(), sum);
     let bare = "5aaeb6053f3e94c9b9a09f33669435e7ef1beaed";
     assert_eq!(get_address(bare).unwrap(), sum);
-    assert!(get_address("5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAeD")
+    let bad_checksum_err = get_address("5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAeD").unwrap_err();
+    assert!(bad_checksum_err.starts_with("bad address checksum"));
+    assert!(bad_checksum_err.contains("value=\"0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAeD\""));
+    assert!(get_address("0X5AAEB6053F3E94C9B9A09F33669435E7EF1BEAED")
         .unwrap_err()
-        .starts_with("bad address checksum"));
+        .starts_with("invalid address"));
     assert_eq!(to_checksum_address(lower), sum);
     assert_eq!(get_address("0x0000000000000000000000000000000000000000").unwrap(), "0x0000000000000000000000000000000000000000");
     assert_eq!(
@@ -701,6 +706,9 @@ fn uint_ethers_v6_format_units_oracle() {
         format_units(&parse_units("0.00000000000000001", 18).unwrap(), 20),
         "0.0000000000000000001"
     );
+    assert_eq!(U256::from_u64(1).to_hex_minimal(), "0x1");
+    assert_eq!(U256::from_u64(0x123).to_hex_minimal(), "0x123");
+    assert_eq!(U256::ZERO.to_hex_minimal(), "0x0");
     assert_eq!(format_ether(&U256::ZERO), "0.0");
     assert_eq!(format_ether(&parse_ether("1").unwrap()), "1.0");
     assert_eq!(format_ether(&parse_ether("1.23").unwrap()), "1.23");

@@ -275,15 +275,12 @@ impl U256 {
             return "0x0".to_string();
         }
         let bytes = self.to_be_bytes_32();
-        let mut first = 0usize;
-        while first < 31 && bytes.get(first).copied().unwrap_or(0) == 0 {
-            first += 1;
+        let mut full = String::with_capacity(64);
+        for b in bytes.iter() {
+            full.push_str(&format!("{:02x}", b));
         }
-        let mut s = String::from("0x");
-        for b in bytes.iter().skip(first) {
-            s.push_str(&format!("{:02x}", b));
-        }
-        s
+        let trimmed = full.trim_start_matches('0');
+        format!("0x{}", if trimmed.is_empty() { "0" } else { trimmed })
     }
 
     /// Lossy f64 conversion (matches JS BigInt -> Number rounding closely
@@ -482,6 +479,11 @@ pub fn parse_units(input: &str, decimals: u32) -> Result<U256, String> {
         }
     }
     if neg {
+        // ethers returns 0 for negative zero (`-0`, `-0.0`); true negatives are
+        // rejected by the unsigned U256 return type.
+        if int_part.chars().chain(frac_part.chars()).all(|c| c == '0') {
+            return Ok(U256::ZERO);
+        }
         return Err(format!(
             "negative value not supported by U256 parseUnits (value=\"{}\"): use signed parsing at the boundary",
             input

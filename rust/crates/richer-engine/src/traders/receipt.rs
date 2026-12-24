@@ -119,7 +119,14 @@ pub fn receipt_fast_poll(
         if interval <= 0.0 {
             return None;
         }
-        clock.sleep_ms(interval);
+        // Clamp the sleep to the remaining poll budget so a 120ms interval
+        // after a partially-consumed deadline never overshoots `max_ms`.
+        let remaining = max_ms - (clock.now_ms() - t0);
+        if remaining <= 0.0 {
+            return None;
+        }
+        let sleep_ms = if interval < remaining { interval } else { remaining };
+        clock.sleep_ms(sleep_ms);
     }
 }
 
@@ -177,7 +184,12 @@ fn poll_wss_receipt_after_seen(
         if interval <= 0.0 {
             return WssReceiptOutcome::Pending;
         }
-        clock.sleep_ms(interval);
+        let remaining = deadline - clock.now_ms();
+        if remaining <= 0.0 {
+            return WssReceiptOutcome::Pending;
+        }
+        let sleep_ms = if interval < remaining { interval } else { remaining };
+        clock.sleep_ms(sleep_ms);
     }
 }
 
@@ -373,6 +385,16 @@ fn await_receipt_race(
         WssArmState::PendingForever
     };
     let mut wss_next = start;
+    let mut seen_wait_next = start;
+    // Fallback polling cadence for WSS seen handles without an explicit wake
+    // timestamp (e.g. TxSeenSignal bridge): event wake remains preferred via
+    // `next_wake_ms`; otherwise poll periodically until deadline so late seen
+    // (> fastPoll window) is still observed.
+    let seen_wait_fallback = if seen_interval.is_finite() && seen_interval > 0.0 {
+        seen_interval.min(100.0)
+    } else {
+        100.0
+    };
 
     loop {
         let now = runtime.clock.now_ms();
@@ -413,6 +435,14 @@ fn await_receipt_race(
                         } else {
                             wss_state = WssArmState::PendingForever;
                         }
+                    } else if let Some(due) = seen_handle.next_wake_ms() {
+                        if due > now {
+                            seen_wait_next = due;
+                        } else {
+                            seen_wait_next = now + seen_wait_fallback;
+                        }
+                    } else if now >= seen_wait_next {
+                        seen_wait_next = now + seen_wait_fallback;
                     }
                 }
                 WssArmState::Polling { seen_at_ms } => {
@@ -493,10 +523,12 @@ fn await_receipt_race(
         if let Some(seen_handle) = arms.seen.as_ref() {
             match wss_state {
                 WssArmState::WaitingSeen => {
-                    if let Some(due) = seen_handle.next_wake_ms() {
-                        if due > now2 && due < next_at {
-                            next_at = due;
-                        }
+                    let due = seen_handle
+                        .next_wake_ms()
+                        .filter(|d| *d > now2)
+                        .unwrap_or(seen_wait_next);
+                    if due > now2 && due < next_at {
+                        next_at = due;
                     }
                 }
                 WssArmState::Polling { seen_at_ms } => {
@@ -520,8 +552,10 @@ fn await_receipt_race(
             // Immediate arm due at the current virtual time (e.g. WSS seen
             // just became true on this same tick): re-enter without sleeping.
             let immediate_wss = matches!(wss_state, WssArmState::Polling { .. }) && wss_next <= now2;
+            let immediate_seen_wait =
+                matches!(wss_state, WssArmState::WaitingSeen) && seen_wait_next <= now2;
             let immediate_fast = fast_active && fast_next <= now2;
-            if immediate_wss || immediate_fast {
+            if immediate_wss || immediate_seen_wait || immediate_fast {
                 continue;
             }
             // No progress possible until the overall deadline.
@@ -545,14 +579,26 @@ pub fn await_receipt(
     let timeout_ms = runtime.tunables.tx_wait_timeout_ms;
 
     // Race path requires pollable handles for every active arm. Probe the
-    // WSS arm first (legacy adapters return None without side effects) so a
-    // legacy blocker never leaves a dangling waitForTransaction handle.
-    match runtime.tx_seen {
-        Some(seen_src) => {
-            if let Some(seen_handle) = seen_src.begin_wait_for(tx_hash, timeout_ms) {
-                if let Some(wait_handle) =
-                    runtime.provider.begin_wait_for_transaction(tx_hash, 1, timeout_ms)
-                {
+    // provider wait handle FIRST: a legacy-only provider (None) must not cause
+    // us to create a WSS waiter that would later be dropped and duplicated by
+    // the legacy fallback path.
+    if let Some(wait_handle) =
+        runtime.provider.begin_wait_for_transaction(tx_hash, 1, timeout_ms)
+    {
+        match runtime.tx_seen {
+            None => {
+                return await_receipt_race(
+                    runtime,
+                    tx_hash,
+                    label,
+                    RaceArms {
+                        wait: wait_handle,
+                        seen: None,
+                    },
+                );
+            }
+            Some(seen_src) => {
+                if let Some(seen_handle) = seen_src.begin_wait_for(tx_hash, timeout_ms) {
                     return await_receipt_race(
                         runtime,
                         tx_hash,
@@ -563,21 +609,8 @@ pub fn await_receipt(
                         },
                     );
                 }
-            }
-        }
-        None => {
-            if let Some(wait_handle) =
-                runtime.provider.begin_wait_for_transaction(tx_hash, 1, timeout_ms)
-            {
-                return await_receipt_race(
-                    runtime,
-                    tx_hash,
-                    label,
-                    RaceArms {
-                        wait: wait_handle,
-                        seen: None,
-                    },
-                );
+                // Mixed adapter (pollable wait + legacy blocking seen): fall
+                // through to legacy below; no seen waiter was created above.
             }
         }
     }

@@ -1,10 +1,16 @@
 //! `FastLegacyNonceManager` (traders-live §4.3): shared pending nonce cache
-//! with synchronous delta capture and explicit-gas legacy signing.
+//! with atomic delta reservation and explicit-gas legacy signing.
 //!
 //! JS concurrency invariant:
 //! `const noncePromise = this.getNonce('pending'); this.increment(); const nonce = await noncePromise;`
-//! `get_nonce_pending_start` captures `delta` synchronously and returns the
-//! pending handle; callers increment before resolving.
+//! `allocate_pending_start()` (aliased by `get_nonce_pending_start()`) performs
+//! capture + increment inside one mutex critical section; no separate
+//! `increment()` call is needed or permitted alongside it.
+//!
+//! Rejection semantics match JS: an in-flight pending-base rejection rejects
+//! this call directly (no internal retry); the failed cache entry is cleared
+//! so a later call can refetch. A prefetched base that already rejected is
+//! dropped before allocation (JS `prefetchPendingNonce().catch` cleanup).
 
 use std::sync::{Arc, Mutex};
 
@@ -95,15 +101,24 @@ impl FastLegacyNonceManager {
     /// **not** increment).
     pub fn get_nonce_pending(&self) -> Result<u64, String> {
         let (delta, task) = self.capture_pending_start();
-        match self.resolve_pending(delta, &task) {
-            Ok(n) => Ok(n),
-            Err(first_err) => {
-                // Mirror JS `prefetchPendingNonce().catch(clear)` semantics: a
-                // stale rejected base is dropped and retried once so the next
-                // pending lookup succeeds against a fresh base once RPC is back.
-                let fresh = self.refresh_failed_base(&task);
-                self.resolve_pending(delta, &fresh).map_err(|_| first_err)
+        self.resolve_pending(delta, &task)
+    }
+
+    /// Ensure a usable pending-nonce base exists (dropping a prefetched base
+    /// that already settled with Err, mirroring JS `.catch` clearing) and
+    /// return it. Caller holds the state lock.
+    fn ensure_base_locked(&self, st: &mut NonceState) -> Arc<dyn PendingNonce> {
+        if let Some(cur) = st.base.as_ref() {
+            if let Some(Err(_)) = cur.poll_wait() {
+                st.base = None;
             }
+        }
+        if st.base.is_none() {
+            st.base = Some(self.wallet.begin_pending_nonce());
+        }
+        match st.base.as_ref() {
+            Some(t) => t.clone(),
+            None => self.wallet.begin_pending_nonce(),
         }
     }
 
@@ -114,14 +129,8 @@ impl FastLegacyNonceManager {
             Ok(g) => g,
             Err(p) => p.into_inner(),
         };
-        if st.base.is_none() {
-            st.base = Some(self.wallet.begin_pending_nonce());
-        }
+        let task = self.ensure_base_locked(&mut st);
         let delta = st.delta;
-        let task = match st.base.as_ref() {
-            Some(t) => t.clone(),
-            None => self.wallet.begin_pending_nonce(),
-        };
         (delta, task)
     }
 
@@ -134,20 +143,15 @@ impl FastLegacyNonceManager {
             Ok(g) => g,
             Err(p) => p.into_inner(),
         };
-        if st.base.is_none() {
-            st.base = Some(self.wallet.begin_pending_nonce());
-        }
+        let task = self.ensure_base_locked(&mut st);
         let delta = st.delta;
         st.delta = st.delta.saturating_add(1);
-        let task = match st.base.as_ref() {
-            Some(t) => t.clone(),
-            None => self.wallet.begin_pending_nonce(),
-        };
         (delta, task)
     }
 
-    /// Backwards-compatible name: atomically allocates the next pending nonce
-    /// slot (same contract as JS `getNonce('pending')` + `increment()`).
+    /// Backwards-compatible alias for [`allocate_pending_start`] (atomic
+    /// capture + increment). Do NOT pair with `increment()` — that would
+    /// double-consume a nonce.
     pub fn get_nonce_pending_start(&self) -> (u64, Arc<dyn PendingNonce>) {
         self.allocate_pending_start()
     }
@@ -175,28 +179,6 @@ impl FastLegacyNonceManager {
         }
     }
 
-    /// Replace a failed base task with a fresh one if it is still current.
-    /// Used by `send_transaction` to mirror JS `prefetchPendingNonce().catch`
-    /// clearing the cached rejected promise before the next allocation.
-    fn refresh_failed_base(&self, failed: &Arc<dyn PendingNonce>) -> Arc<dyn PendingNonce> {
-        let mut st = match self.state.lock() {
-            Ok(g) => g,
-            Err(p) => p.into_inner(),
-        };
-        let still_failed = st
-            .base
-            .as_ref()
-            .map(|cur| Arc::ptr_eq(cur, failed))
-            .unwrap_or(true);
-        if still_failed {
-            st.base = Some(self.wallet.begin_pending_nonce());
-        }
-        match st.base.as_ref() {
-            Some(t) => t.clone(),
-            None => self.wallet.begin_pending_nonce(),
-        }
-    }
-
     pub fn get_nonce(&self, block_tag: &str) -> Result<u64, String> {
         if block_tag == "pending" {
             self.get_nonce_pending()
@@ -205,6 +187,9 @@ impl FastLegacyNonceManager {
         }
     }
 
+    /// Legacy JS-parity low-level increment (NOT used by `send_transaction` /
+    /// `get_nonce_pending_start`, which already increment atomically).
+    /// Calling this after either of those double-consumes a nonce.
     pub fn increment(&self) {
         if let Ok(mut st) = self.state.lock() {
             st.delta = st.delta.saturating_add(1);
@@ -228,7 +213,11 @@ impl FastLegacyNonceManager {
         if st.base.is_some() {
             return;
         }
-        st.base = Some(self.wallet.begin_pending_nonce());
+        let task = self.wallet.begin_pending_nonce();
+        if matches!(task.poll_wait(), Some(Err(_))) {
+            return;
+        }
+        st.base = Some(task);
     }
 
     /// `sendTransaction(tx)` — explicit gasLimit/gasPrice required; validates
@@ -246,20 +235,12 @@ impl FastLegacyNonceManager {
         // Atomic capture+reserve: same critical section as JS
         // `getNonce('pending'); increment();` (no await between).
         let (delta, task) = self.allocate_pending_start();
-        let nonce = match self.resolve_pending(delta, &task) {
-            Ok(n) => n,
-            Err(first_err) => {
-                // Cached prefetch/pending base rejected before this send was
-                // allocated: JS's `.catch` clears it so the send retries with a
-                // fresh base. Reuse the already-reserved delta (do not consume
-                // a second slot).
-                let fresh = self.refresh_failed_base(&task);
-                match self.resolve_pending(delta, &fresh) {
-                    Ok(n) => n,
-                    Err(_) => return Err(RpcError::new(first_err)),
-                }
-            }
-        };
+        // JS `await noncePromise` rejects directly on an in-flight pending
+        // base rejection (no internal retry); resolve_pending clears the
+        // failed cache entry for the next call.
+        let nonce = self
+            .resolve_pending(delta, &task)
+            .map_err(RpcError::new)?;
         self.emit_stage("nonceReady");
         let gas_price = tx.gas_price.unwrap_or(U256::ZERO);
         let gas_limit = tx.gas_limit.unwrap_or(U256::ZERO);

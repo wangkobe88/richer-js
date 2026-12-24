@@ -927,4 +927,8 @@ fn telegram_timezone_injection_and_stats_falsy_counts() {
     let msg2 = base.format_stats_message("exp1", "demo", &stats2, "virtual");
     assert!(msg2.contains("🕐 计算时间: `2026-12-24 00:00:00`"));
     assert!(msg2.contains("• 交易代币: `5`个"));
+    assert_eq!(base.format_date(f64::NAN), "NaN-NaN-NaN NaN:NaN:NaN");
+    let bad_time = json!({"tokenCount": 1, "calculatedAt": "not-a-date"});
+    let msg3 = base.format_stats_message("exp1", "demo", &bad_time, "live");
+    assert!(msg3.contains("🕐 计算时间: `NaN-NaN-NaN NaN:NaN:NaN`"), "{msg3}");
 }
